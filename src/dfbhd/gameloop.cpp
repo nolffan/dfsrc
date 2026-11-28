@@ -27,8 +27,6 @@ void FreeObject(OBJECT *obj);                                // 0x4418b0
 int Unknown423730(char *buffer, int size, int a);            // 0x423730
 void Unknown4238a0(int msg, int a, int b, char *buffer, int size); // 0x4238a0
 void Unknown4255d0(void);                                    // 0x4255d0
-void Unknown568fc0(void);                                    // 0x568fc0
-int ReadKey(void);                                           // 0x56a320
 void Unknown423f90(void);                                    // 0x423f90
 void Unknown449410(void);
 void Unknown4b6bd0(void);
@@ -209,9 +207,6 @@ void GMoveTo(int x, int y);                                   // 0x5a9eb0
 void GLineTo(int x, int y);                                   // 0x5aa0a0
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
-int FileExists(char *name);                                  // 0x564040
-void *MemAlloc(int size, int align, int flags, char *tag);   // 0x5638a0
-void MemFree(void *p);                                       // 0x563a20
 void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
 void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
 void SavePCXShot(char *name);                                // 0x4b8550
@@ -453,8 +448,8 @@ void SESSION::Start(void)
 
         if (g_Unknown9f36a0)
             return;
-        Unknown568fc0();
-        c = ReadKey();
+        sys_Pump();
+        c = key_Any();
         if (c && (char)c == 27) {
             g_Unknown9f36a0 = 1;
             return;
@@ -615,7 +610,7 @@ int GameLoop(void)
     int i;
 
     if (g_Unknowna03398 && g_Sys.active && g_AppActive) {
-        Unknown568fc0();
+        sys_Pump();
         if (Unknown4dc2b0()) {
             g_Unknown9f528c = 0;
             g_Unknown9fb14c = 0;
@@ -656,7 +651,7 @@ int GameLoop(void)
     if (g_Multiplayer && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Unknown4a44f0()
         && g_Unknown9f3740 > 0)
         g_Unknown9f3740--;
-    Unknown568fc0();
+    sys_Pump();
     if (!Unknown4dc2b0())
         Unknown461f90(g_Frame);
     Unknown4240c0();
@@ -1451,11 +1446,11 @@ inline void SnapTGA(char *name)
     w = (unsigned short)(rect[2] - rect[0]);
     h = (unsigned short)(rect[3] - rect[1]);
     size = w * h;
-    buffer = MemAlloc(size * 4, 0x20, 0, "Snap Buffer for TGA ss");
+    buffer = fmem_AllocNamed(size * 4, 0x20, 0, "Snap Buffer for TGA ss");
     if (buffer) {
         ReadScreen(0, buffer, size, 1);
         SaveTGA(name, buffer, w, h);
-        MemFree(buffer);
+        fmem_Free(buffer);
     }
 }
 
@@ -1471,7 +1466,7 @@ void Screenshot(void)
         if (!g_ShotDir[0]) {
             for (i = 0; i < 99999; i++) {
                 sprintf(name, "SS%0.5d.tga", i);
-                if (!FileExists(name))
+                if (!file_ExistsEx(name))
                     break;
             }
             if (i < 99999) {
@@ -1485,7 +1480,7 @@ void Screenshot(void)
     } else {
         for (i = 0; i < 99999; i++) {
             sprintf(name, "SS%0.5d.pcx", i);
-            if (!FileExists(name))
+            if (!file_ExistsEx(name))
                 break;
         }
         if (i < 99999)
@@ -1496,7 +1491,7 @@ void Screenshot(void)
 // 0x4b8f10: shows the progress of the load.
 void LoadProgress(int value)
 {
-    Unknown568fc0();
+    sys_Pump();
     if (!Unknown5a9410())
         DrawLoadScreen(value);
 }
@@ -1650,8 +1645,8 @@ void GetServerInfo(void)
 
         if (g_Unknown9f36a0)
             break;
-        Unknown568fc0();
-        c = ReadKey();
+        sys_Pump();
+        c = key_Any();
         if (c && (char)c == 27) {
             g_Unknown9f36a0 = 1;
             break;

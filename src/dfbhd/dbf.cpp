@@ -14,6 +14,7 @@
 #include <string.h>
 #include "object.h"
 #include "game.h"
+#include "nlib.h"
 
 // A sound of the table of the game (0x24 bytes, .data 0x6403d8).
 struct SOUNDNAME {
@@ -84,7 +85,6 @@ extern "C" {
 int LoadSoundBank(char *name, char *bank);                   // 0x5626e0
 void FreeSoundBank(char *bank);                              // 0x5627a0
 int FindBankSound(char *name, char *bank);                   // 0x562a40
-int FileExists2(char *name);                                 // 0x564200
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void ShowMessage2(char *text, int a, int b);                 // 0x462cb0
 void SetChannel(int channel, int on);                        // 0x44dbe0
@@ -97,7 +97,6 @@ void Unknown442460(void);
 void Unknown442890(void);
 void Unknown56ba30(void);
 void StopSound(int sound);                                   // 0x56ba40
-void MemFree(void *p);                                       // 0x563a20
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00
 
 void Unknown4bd570(void);
@@ -184,7 +183,7 @@ void LoadMissionSounds(char *bank, char *bank2)
     g_Unknown9fbacc = 0x14a0000;
     g_Unknowna01fe8 = 0;
     g_HaveBank = LoadSoundBank(bank, g_SoundBank) != 0;
-    if (FileExists2(bank2))
+    if (file_ExistsEx(bank2))
         g_HaveBank2 = LoadSoundBank(bank2, g_SoundBank2) != 0;
     else
         g_HaveBank2 = 0;
@@ -192,7 +191,7 @@ void LoadMissionSounds(char *bank, char *bank2)
         SetChannel(i + 4, 1);
     strcpy(name, g_DialogName[0] ? g_DialogName : g_Unknown9f1f62);
     SetExtension(name, "dbf");
-    if (FileExists2(name)) {
+    if (file_ExistsEx(name)) {
         LoadDialogFile(name);
         SetDialogMax(0x3e);
         SetDialogVolumeFn(DialogVolume);
@@ -227,7 +226,7 @@ void FreeMissionSounds(void)
         }
     for (i = 0; i < g_NumMissionSounds; i++) {
         if (g_MissionSounds[i].flags & 4)
-            MemFree(g_MissionSounds[i].data);
+            fmem_Free(g_MissionSounds[i].data);
         g_MissionSounds[i].data = 0;
         g_MissionSounds[i].flags &= ~4;
     }

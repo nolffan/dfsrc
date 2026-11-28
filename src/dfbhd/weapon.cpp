@@ -9,7 +9,7 @@
 // functions inline each other across the old boundary 0x4ca7c0
 // (SetWeapon 0x4c8b80 inlines DropAngle 0x4cd8f0, 0x4c90e0 inlines
 // WeaponDef 0x4cab90), and its .data 0x642558 is used by both halves.
-// Todo: the functions 0x4c90e0..0x4ca7c0 (the slots and the action
+// Todo: the functions 0x4c9160..0x4ca7c0 (the slots and the action
 // handlers) and the parser ParseWeapon 0x4cb040.
 
 #include <math.h>
@@ -137,6 +137,7 @@ WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner);
 void ClearWeapons(WEAPON *slots, OBJECT *owner);
 void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);
 void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);
+WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from);
 void Unknown45f9c0(int what, int time, int arg, int a, int b);  // 0x45f9c0
 void MoveParticle(int particle, VECTOR *pos, USERPOINT *point);  // 0x55ce20
 int IdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c96e0
@@ -464,6 +465,26 @@ void SaveWeapons(WEAPON *slots, WEAPONSAVE *save)
         save[i].clips = slots[i].clips;
         save[i].unknown08 = slots[i].unknown08;
     }
+}
+
+// 0x4c90e0: the weapon of the definition that from names (its int at
+// +0x178) in slots, started for owner if it is new. The place 0 of the
+// slots gives from itself.
+// near: retail loads from again from its stack slot and pushes esi later.
+WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from)
+{
+    WEAPONDEF *def;
+    WEAPON *w;
+    int n;
+
+    def = WeaponDef(*(int *)(from + 0x178));
+    if (!def)
+        return 0;
+    n = def->slot * 25 + def->index;
+    w = n ? &slots[n] : (WEAPON *)from;
+    if (!w->def)
+        SetWeapon(w, def, owner);
+    return w;
 }
 
 // The item definition with the id id.

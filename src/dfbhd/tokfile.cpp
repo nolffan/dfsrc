@@ -10,13 +10,11 @@
 #include <string.h>
 #include <windows.h>
 #include "tokfile.h"
+#include "nlib.h"
 
 extern "C" {
-int FileExists2(char *name);                                 // 0x564200
 int FileSize(char *name);                                    // 0x5646d0
-void *MemAllocEx2(int size, int align, int flags);           // 0x5638f0
 void LoadFile(char *name, void *data);                       // 0x564b30
-void MemFree(void *p);                                       // 0x563a20
 void Unknown4af9b0(void);
 
 int HasExtension(char *name, char *ext);
@@ -278,12 +276,12 @@ int ParseFile(char *file, PARSEFN fn, int magic)
     int r;
     int line;
 
-    if (!FileExists2(file))
+    if (!file_ExistsEx(file))
         return 1;
     size = FileSize(file);
     if (size == -1)
         return 1;
-    data = (char *)MemAllocEx2(size, 0x10, 0);
+    data = (char *)fmem_Alloc(size, 0x10, 0);
     if (!data)
         return 2;
     LoadFile(file, data);
@@ -314,12 +312,12 @@ int ParseFile(char *file, PARSEFN fn, int magic)
             r = fn(&tokens, line);
         line++;
         if (r) {
-            MemFree(data);
+            fmem_Free(data);
             return r;
         }
     }
     r = fn(0, line);
-    MemFree(data);
+    fmem_Free(data);
     return r;
 }
 
