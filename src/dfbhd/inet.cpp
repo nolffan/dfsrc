@@ -84,7 +84,7 @@ extern "C" NETDRIVER g_InetDriver = {
     inet_StopEnum, inet_Join, inet_Host, inet_Leave, inet_CreatePlayer,
     inet_DestroyPlayer, inet_Zero, inet_Receive, inet_Send, inet_Send,
     inet_SendTo, inet_SendTo, inet_Zero, inet_GetPlayerName, inet_Zero,
-    inet_GetLocalId, inet_StopConnect, inet_SetPorts, inet_SetPortMode,
+    (int (*)(int))inet_GetLocalId, inet_StopConnect, inet_SetPorts, inet_SetPortMode,
     inet_GetPort, inet_SetCompress, inet_GetPlayerAddr, inet_SendRaw,
     inet_Service, inet_GetPlayerAddrPort, inet_Update,
 };

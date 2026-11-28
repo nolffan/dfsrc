@@ -6,6 +6,7 @@
 #ifndef NETLIB_H
 #define NETLIB_H
 
+#include <string.h>
 #include <winsock.h>
 
 // A message of a queue (0x10 bytes).
@@ -358,6 +359,8 @@ struct NETSTATS {
 struct NETECHOSTATE {
     int on;                                     // +0x00
     int key;                                    // +0x04
+
+    NETECHOSTATE() { memset(this, 0, sizeof(*this)); }
 };
 
 // The announce to a master server.
@@ -368,6 +371,8 @@ struct NETMASTER {
     int port;                                   // +0x0c
     int localaddr;                              // +0x10
     int localport;                              // +0x14
+
+    NETMASTER() { memset(this, 0, sizeof(*this)); }
 };
 
 typedef void (*NETNOTIFY)(void);
@@ -396,7 +401,13 @@ public:
     NETECHOSTATE echo;                          // +0x6c
     NETMASTER master;                           // +0x74
 
+    NetAPI();                                   // 0x5bad60
+    ~NetAPI();                                  // 0x5bad90
+    int Open(int driver);                       // 0x5bada0, 1 DirectPlay, 2 the sockets
+    void Close(void);                           // 0x5bae60
+    void SetGuid(GUID *g);                      // 0x5bae90
     void GetGuid(GUID *g);                      // 0x5baed0
+    void FreeSessions(void);                    // 0x5baef0
 };
 
 // The open of a driver: the first field is the name of the local host.
@@ -410,9 +421,9 @@ struct NETDRIVER {
     int (*Init)(void);                                          // +0x00
     void (*Shutdown)(void);                                     // +0x04
     int (*Open)(NETOPEN *o);                                    // +0x08
-    void *u0c;                                                  // +0x0c
-    void *u10;                                                  // +0x10
-    void *u14;                                                  // +0x14
+    int (*Func0c)(void *p);                                     // +0x0c
+    int (*Func10)(void *p);                                     // +0x10
+    int (*Func14)(void);                                        // +0x14
     void (*Close)(void);                                        // +0x18
     int (*Enum)(void);                                          // +0x1c
     int (*StopEnum)(void);                                      // +0x20
@@ -431,7 +442,7 @@ struct NETDRIVER {
     int (*u50)(void);                                           // +0x50
     char *(*GetPlayerName)(int id);                             // +0x54
     int (*u58)(void);                                           // +0x58
-    int (*GetLocalId)(void);                                    // +0x5c
+    int (*GetLocalId)(int arg);                                 // +0x5c
     void (*StopConnect)(void);                                  // +0x60
     int (*SetPorts)(short server, unsigned short local);        // +0x64
     int (*SetPortMode)(int mode);                               // +0x68
@@ -450,6 +461,7 @@ extern "C" {
 
 // netapi.cpp
 extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern NETDRIVER *g_NetPrevDriver;                           // 0xecdc24
 extern int g_NetPlayerId;                                    // 0x65dcb0, of the last player created
 extern int g_NetLocalId;                                     // 0x65dcb4
 extern int g_NetFromId;                                      // 0x65dcb8, of the last message
@@ -467,6 +479,39 @@ NETAPISESSION *netapi_AddSession(NetAPI *api, const char *name, GUID *instance, 
     int password, int numplayers, int maxplayers, int u0, int u1, int u2, int u3,
     int a, int b);                                           // 0x5bab50
 NETAPISESSION *netapi_FindSession(NetAPI *api, GUID *instance); // 0x5bad20
+void netapi_Renumber(NetAPI *api);                           // 0x5bab30
+void netapi_FreeSession(NETAPISESSION **ps);                 // 0x5bacb0
+
+// netapi.cpp: the functions of the game (__stdcall), through g_NetDriver
+void __stdcall NetAPI_Update(void);                          // 0x5baf20
+int __stdcall NetAPI_Open(NETOPEN *o);                       // 0x5baf40
+int __stdcall NetAPI_Func0c(void *p);                        // 0x5baf60
+int __stdcall NetAPI_Func10(void *p);                        // 0x5baf80
+int __stdcall NetAPI_Func14(void);                           // 0x5bafa0
+void __stdcall NetAPI_Close(void);                           // 0x5bafc0
+int __stdcall NetAPI_Enum(void);                             // 0x5bafd0
+int __stdcall NetAPI_Join(NETAPISESSION *s, const char *password); // 0x5bafe0
+int __stdcall NetAPI_Host(const char *name, int unused, int maxplayers, const char *password,
+    int u0, int u1, int u2, int u3);                         // 0x5bb010
+void __stdcall NetAPI_Leave(void);                           // 0x5bb050
+int __stdcall NetAPI_CreatePlayer(const char *name, int host, void *data, int size); // 0x5bb060
+void __stdcall NetAPI_SendId(int to);                        // 0x5bb090
+void *__stdcall NetAPI_Receive(void);                        // 0x5bb0d0
+int __stdcall NetAPI_Send(void *data, int size);             // 0x5bb0e0
+int __stdcall NetAPI_SendTo(void *data, int size, int to);   // 0x5bb100
+int __stdcall NetAPI_SendTo2(void *data, int size, int to);  // 0x5bb130
+int __stdcall NetAPI_GetLocalId(int arg);                    // 0x5bb160
+char *__stdcall NetAPI_GetPlayerName(int id);                // 0x5bb180
+int __stdcall NetAPI_SetPorts(short server, unsigned short local); // 0x5bb1a0
+int __stdcall NetAPI_SetPortMode(int mode);                  // 0x5bb1c0
+int __stdcall NetAPI_GetPort(unsigned long *port);           // 0x5bb1e0
+int __stdcall NetAPI_SetCompress(int on);                    // 0x5bb200
+int __stdcall NetAPI_GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
+int __stdcall NetAPI_SendRaw(void *data, int size, int to, short port); // 0x5bb260
+int __stdcall NetAPI_Service(void);                          // 0x5bb290
+
+// dplay.cpp
+extern NETDRIVER g_DPlayDriver;                              // 0x65dee0
 
 // inet.cpp
 extern void *g_InetBuffer;                                   // 0xecdf84
