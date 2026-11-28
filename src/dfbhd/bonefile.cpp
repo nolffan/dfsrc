@@ -43,10 +43,10 @@ struct BONEFILE {
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
-void *MemAllocEx(int size, int align, int flags, char *tag, int pool); // 0x563930
-int FileExists(char *name);                                  // 0x564200
-unsigned int FileSize(char *name);                           // 0x5646d0
-void LoadFile(char *name, void *buf, int offset, unsigned int size); // 0x564d60
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+int file_ExistsEx(char *name);                                // 0x564200
+int file_FileSizeEx(char *name);                              // 0x5646d0
+int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); // 0x564d60
 BONEFILE *LoadBonesFile(char *name);
 }
 
@@ -64,16 +64,16 @@ BONEFILE *LoadBonesFile(char *name)
     BONEPAIR *p;
     unsigned int i;
 
-    if (!FileExists(name)) {
+    if (!file_ExistsEx(name)) {
         sprintf(buf, "bonefile_LoadBonesFile: Couldn't find %s", name);
         Error(buf);
         return 0;
     }
-    size = FileSize(name);
+    size = file_FileSizeEx(name);
     if (size > 500000)
         return 0;
-    f = (BONEFILE *)MemAllocEx(size, 0x10, 0, "bonefile.cpp line: 81", 0xb001);
-    LoadFile(name, f, 0, size);
+    f = (BONEFILE *)fmem_AllocAlign(size, 0x10, 0, "bonefile.cpp line: 81", 0xb001);
+    file_RawLoadBlockEx(name, f, 0, size);
     FIXUP(f->bones, f, BONE *);
     FIXUP(f->links, f, BONELINK *);
     FIXUP(f->pairs, f, BONEPAIR *);

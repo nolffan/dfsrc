@@ -103,7 +103,7 @@ inline void ClearVisited(void)
 {
     if (g_VisitedSize != NumAINodes() || !g_Visited) {
         if (g_Visited)
-            MemFree(g_Visited);
+            fmem_Free(g_Visited);
         g_VisitedSize = NumAINodes();
         g_Visited = (char *)MemAllocAligned(g_VisitedSize, 0x20, 0);
     }

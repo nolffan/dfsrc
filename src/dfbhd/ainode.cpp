@@ -33,13 +33,13 @@ void ReleaseNode(OBJECT *obj);                               // 0x4759c0
 int ListEmpty(LIST *list);                                   // 0x494cf0
 int NodeHidden(int a, OBJECT *obj, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
 int CanSee(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int dist, int b, int c); // 0x4c3fa0
-void *TempAlloc(int size);                                   // 0x563980
-void TempFree(void *p);                                      // 0x5639f0
-void FileClose(void);                                        // 0x5641e0
-int FileExists(char *name);                                  // 0x564200
-void FileOpen(char *name);                                   // 0x564380
-int FileRead(void *buf, int size);                           // 0x564610
-unsigned int FileSize(char *name);                           // 0x5646d0
+void *fmem_TempAlloc(int size);                               // 0x563980
+void fmem_TempFree(void *p);                                  // 0x5639f0
+int file_CloseEx(void);                                       // 0x5641e0
+int file_ExistsEx(char *name);                                // 0x564200
+int file_OpenEx(char *name);                                  // 0x564380
+int file_ReadEx(void *buf, int size);                          // 0x564610
+int file_FileSizeEx(char *name);                              // 0x5646d0
 }
 
 ARRAY<AINODE> g_AINodes;                                     // 0x680090
@@ -136,13 +136,13 @@ void FreeAINodes(void)
     int i;
 
     for (i = 0; i < 256; i++) {
-        MemFree(g_TeamNodes[i].c.data);
-        MemFree(g_TeamNodes[i].b.data);
-        MemFree(g_TeamNodes[i].a.data);
-        MemFree(g_TeamNodes[i].e.data);
-        MemFree(g_TeamNodes[i].d.data);
-        MemFree(g_TeamNodes[i].f.data);
-        MemFree(g_TeamNodes[i].g.data);
+        fmem_Free(g_TeamNodes[i].c.data);
+        fmem_Free(g_TeamNodes[i].b.data);
+        fmem_Free(g_TeamNodes[i].a.data);
+        fmem_Free(g_TeamNodes[i].e.data);
+        fmem_Free(g_TeamNodes[i].d.data);
+        fmem_Free(g_TeamNodes[i].f.data);
+        fmem_Free(g_TeamNodes[i].g.data);
     }
     memset(g_NodeVars, 0, sizeof(g_NodeVars));
     memset(g_TeamNodes, 0, sizeof(g_TeamNodes));
@@ -512,32 +512,32 @@ int LoadAINodes(char *name)
     for (i = 0; i < g_AINodes.count; i++)
         g_AINodes.data[i].users = 0;
     ResetAINodes();
-    if (!FileExists(name))
+    if (!file_ExistsEx(name))
         return 0;
-    size = FileSize(name);
-    FileOpen(name);
-    FileRead(&magic, 4);
+    size = file_FileSizeEx(name);
+    file_OpenEx(name);
+    file_ReadEx(&magic, 4);
     if (magic == '2IAN') {
-        FileRead(&magic, 4);
+        file_ReadEx(&magic, 4);
         ARRAY_GROW(g_AINodes, magic, AINODE);
         if (!g_AINodes.data)
             return 0;
-        FileRead(g_AINodes.data, magic * sizeof(AINODE));
+        file_ReadEx(g_AINodes.data, magic * sizeof(AINODE));
         g_AINodes.count = magic;
     } else if (magic == '1IAN') {
-        FileRead(&magic, 4);
+        file_ReadEx(&magic, 4);
         ARRAY_GROW(g_AINodes, magic, AINODE);
         if (!g_AINodes.data)
             return 0;
-        FileRead(g_AINodes.data, magic * sizeof(AINODE));
+        file_ReadEx(g_AINodes.data, magic * sizeof(AINODE));
         g_AINodes.count = magic;
         for (i = 0; i < magic; i++)
             g_AINodes.data[i].flags &= ~1;
     } else if (magic == '0IAN') {
-        FileRead(&magic, 4);
-        nodes0 = (AINODE0 *)TempAlloc(magic * sizeof(AINODE0));
+        file_ReadEx(&magic, 4);
+        nodes0 = (AINODE0 *)fmem_TempAlloc(magic * sizeof(AINODE0));
         if (nodes0) {
-            FileRead(nodes0, magic * sizeof(AINODE0));
+            file_ReadEx(nodes0, magic * sizeof(AINODE0));
             ARRAY_GROW(g_AINodes, magic, AINODE);
             g_AINodes.count = magic;
             for (i = 0; i < magic; i++) {
@@ -546,12 +546,12 @@ int LoadAINodes(char *name)
                 g_AINodes.data[i].team2 = g_AINodes.data[i].team;
                 g_AINodes.data[i].flags &= ~1;
             }
-            TempFree(nodes0);
+            fmem_TempFree(nodes0);
         }
     } else {
-        old = (AINODEOLD *)TempAlloc(magic * sizeof(AINODEOLD));
+        old = (AINODEOLD *)fmem_TempAlloc(magic * sizeof(AINODEOLD));
         if (old) {
-            FileRead(old, magic * sizeof(AINODEOLD));
+            file_ReadEx(old, magic * sizeof(AINODEOLD));
             ARRAY_GROW(g_AINodes, magic, AINODE);
             g_AINodes.count = magic;
             for (i = 0; i < magic; i++) {
@@ -570,13 +570,13 @@ int LoadAINodes(char *name)
                 }
                 g_AINodes.data[i].flags &= ~1;
             }
-            TempFree(old);
+            fmem_TempFree(old);
         }
     }
     memset(g_NodeVars, 0, sizeof(g_NodeVars));
     if (magic * sizeof(AINODE) + 4 < size) {
-        if (FileRead(&count, 4) > 0)
-            FileRead(g_NodeVars, count * sizeof(g_NodeVars[0]));
+        if (file_ReadEx(&count, 4) > 0)
+            file_ReadEx(g_NodeVars, count * sizeof(g_NodeVars[0]));
     } else {
         count = 0;
     }
@@ -597,7 +597,7 @@ int LoadAINodes(char *name)
         if (g_AINodes.data[i].kind == 9)
             ARRAY_ADD(g_TeamNodes[g_AINodes.data[i].team].g, i, unsigned short);
     }
-    FileClose();
+    file_CloseEx();
     FreeNodeTree(g_NodeTree);
     g_NodeTree = new KDNODE;
     memset(g_NodeTree, 0, sizeof(KDNODE));

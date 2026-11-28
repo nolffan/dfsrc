@@ -18,8 +18,8 @@ typedef int (*PARSEFN)(TOKENS *tokens, int line);
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
 void ParseFile(char *file, PARSEFN fn, int magic);           // 0x4c6230
-void *MemAllocEx(int size, int align, int flags, char *tag, int pool); // 0x563930
-void MemFree(void *p);                                       // 0x563a20
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+void *fmem_Free(void *p);                                     // 0x563a20
 void LoadSound(int id);                                      // 0x43d6a0
 void PrecacheParticle(PARTDEF *p, void *cache);              // 0x563140
 void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
@@ -103,7 +103,7 @@ void LoadAmmoDefs(char *file)
                 n = 256;
                 Error("D:\\NC\\df4\\code\\ammodef.cpp Attempted to allocate too many AMMODEFS");
             }
-            g_AmmoDefs = (AMMODEF *)MemAllocEx(n * sizeof(AMMODEF), 0x10, 0, "Ammo Defs", 0x4000);
+            g_AmmoDefs = (AMMODEF *)fmem_AllocAlign(n * sizeof(AMMODEF), 0x10, 0, "Ammo Defs", 0x4000);
             if (!g_AmmoDefs) {
                 Error("D:\\NC\\df4\\code\\ammodef.cpp Could not allocate memory for Ammo Defs");
                 g_NumAmmoDefs = 0;
@@ -129,10 +129,10 @@ void FreeAmmoDefs(void)
     if (g_AmmoDefs) {
         for (i = 1; i < g_NumAmmoDefs; i++)
             if (g_AmmoDefs[i].numeffects) {
-                MemFree(g_AmmoDefs[i].effects);
+                fmem_Free(g_AmmoDefs[i].effects);
                 g_AmmoDefs[i].effects = 0;
             }
-        MemFree(g_AmmoDefs);
+        fmem_Free(g_AmmoDefs);
         g_AmmoDefs = 0;
     }
     g_UsedAmmoDefs = 0;
@@ -326,7 +326,7 @@ void SetAmmoEffects(AMMODEF *a)
     if (a == g_AmmoDefs)
         a->effects = g_DefaultEffects;
     else
-        a->effects = (AMMOEFFECT *)MemAllocEx(n * sizeof(AMMOEFFECT), 0x10, 0, "AmmoEffects", 0x4000);
+        a->effects = (AMMOEFFECT *)fmem_AllocAlign(n * sizeof(AMMOEFFECT), 0x10, 0, "AmmoEffects", 0x4000);
     if (g_ParsedEffects[1].type)
         a->unknown80 = g_ParsedEffects[1].sound;
     for (i = 0; i < 24; i++) {

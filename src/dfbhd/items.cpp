@@ -39,15 +39,15 @@ void SetGroupState1(int group);
 void SetGroupState2(int group);
 void AllocObjects(void);
 void FreeObjects(void);
-void SetFileSource(int source);                              // 0x563fa0
-void FileClose(void);                                        // 0x5641e0
-int FileExists(char *name);                                  // 0x564200
-void FileOpen(char *name);                                   // 0x564380
-int FileRead(void *buf, int size);                           // 0x564610
-int PackExists(char *name);                                  // 0x564040
-void PackOpen(char *name);                                   // 0x564080
-int PackRead(void *buf, int size);                           // 0x564170
-void PackClose(void);                                        // 0x564190
+int file_SetDiskFirst(int on);                                // 0x563fa0
+int file_CloseEx(void);                                       // 0x5641e0
+int file_ExistsEx(char *name);                                // 0x564200
+int file_OpenEx(char *name);                                  // 0x564380
+int file_ReadEx(void *buf, int size);                          // 0x564610
+int file_Exists(char *name);                                  // 0x564040
+int file_Open(char *name);                                    // 0x564080
+unsigned int file_Read(void *buf, unsigned int size);         // 0x564170
+int file_Close(void);                                         // 0x564190
 void SoldierUpdate(OBJECT *obj, int event, int arg);         // 0x477310
 void SoldierUpdate2(OBJECT *obj, int event, int arg);        // 0x477350
 void PlayerSoldierUpdate(OBJECT *obj, int event, int arg);   // 0x47ca90
@@ -160,15 +160,15 @@ int ReadMapHeader(char *name, MAPHEADER *h)
 
     memset(h, 0, sizeof(MAPHEADER));
     source = g_FileSource;
-    SetFileSource(0);
-    if (!FileExists(name)) {
-        SetFileSource(source);
+    file_SetDiskFirst(0);
+    if (!file_ExistsEx(name)) {
+        file_SetDiskFirst(source);
         return 0;
     }
-    FileOpen(name);
-    FileRead(h, sizeof(MAPHEADER));
-    FileClose();
-    SetFileSource(source);
+    file_OpenEx(name);
+    file_ReadEx(h, sizeof(MAPHEADER));
+    file_CloseEx();
+    file_SetDiskFirst(source);
     if (h->magic[0] == 'B' && h->magic[1] == 'M' && h->magic[2] == 'S' && h->magic[3] == 0x11)
         return 1;
     memset(h, 0, sizeof(MAPHEADER));
@@ -179,10 +179,10 @@ int ReadMapHeader(char *name, MAPHEADER *h)
 int ReadPackMapHeader(char *name, MAPHEADER *h)
 {
     memset(h, 0, sizeof(MAPHEADER));
-    if (PackExists(name)) {
-        PackOpen(name);
-        PackRead(h, sizeof(MAPHEADER));
-        PackClose();
+    if (file_Exists(name)) {
+        file_Open(name);
+        file_Read(h, sizeof(MAPHEADER));
+        file_Close();
         if (h->magic[0] == 'B' && h->magic[1] == 'M' && h->magic[2] == 'S' && h->magic[3] == 0x11)
             return 1;
         memset(h, 0, sizeof(MAPHEADER));
@@ -198,25 +198,25 @@ int ReadMapHeaderBlocks(char *name, MAPHEADER *h, void *block1, void *block2)
 
     memset(h, 0, sizeof(MAPHEADER));
     source = g_FileSource;
-    SetFileSource(0);
-    if (!FileExists(name)) {
-        SetFileSource(source);
+    file_SetDiskFirst(0);
+    if (!file_ExistsEx(name)) {
+        file_SetDiskFirst(source);
         return 0;
     }
-    FileOpen(name);
-    FileRead(h, sizeof(MAPHEADER));
+    file_OpenEx(name);
+    file_ReadEx(h, sizeof(MAPHEADER));
     if (h->magic[0] == 'B' && h->magic[1] == 'M' && h->magic[2] == 'S' && h->magic[3] == 0x11) {
         if (h->size1)
-            FileRead(block1, h->size1);
+            file_ReadEx(block1, h->size1);
         if (h->size2)
-            FileRead(block2, h->size2);
+            file_ReadEx(block2, h->size2);
         ok = 1;
     } else {
         memset(h, 0, sizeof(MAPHEADER));
         ok = 0;
     }
-    FileClose();
-    SetFileSource(source);
+    file_CloseEx();
+    file_SetDiskFirst(source);
     return ok;
 }
 
@@ -226,21 +226,21 @@ int ReadPackMapHeaderBlocks(char *name, MAPHEADER *h, void *block1, void *block2
     int ok;
 
     memset(h, 0, sizeof(MAPHEADER));
-    if (!PackExists(name))
+    if (!file_Exists(name))
         return 0;
-    PackOpen(name);
-    PackRead(h, sizeof(MAPHEADER));
+    file_Open(name);
+    file_Read(h, sizeof(MAPHEADER));
     if (h->magic[0] == 'B' && h->magic[1] == 'M' && h->magic[2] == 'S' && h->magic[3] == 0x11) {
         if (h->size1)
-            PackRead(block1, h->size1);
+            file_Read(block1, h->size1);
         if (h->size2)
-            PackRead(block2, h->size2);
+            file_Read(block2, h->size2);
         ok = 1;
     } else {
         memset(h, 0, sizeof(MAPHEADER));
         ok = 0;
     }
-    PackClose();
+    file_Close();
     return ok;
 }
 

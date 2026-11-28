@@ -47,8 +47,8 @@ struct ANIMSTATE {
 typedef void (*BONEFN)(void);
 
 extern "C" {
-void *MemAllocEx(int size, int align, int flags, char *tag, int pool); // 0x563930
-void MemFree(void *p);                                       // 0x563a20
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+void *fmem_Free(void *p);                                     // 0x563a20
 void DefaultBoneFn(void);                                    // 0x44dbe0
 void InitBones(int n, int rate, BONEFN fn);
 void FreeBones(void);
@@ -82,8 +82,8 @@ void InitBones(int n, int rate, BONEFN fn)
     g_AnimRate = 0;
     g_AnimRate = (float)rate;
     g_BoneFn = 0;
-    g_BoneMatrices = (char *)MemAllocEx(n * 0x30, 0x10, 0, "bone.cpp ln: 177", 0xb001);
-    g_BonePoints = (char *)MemAllocEx(n * 0xc, 0x10, 0, "bone.cpp ln: 178", 0xb001);
+    g_BoneMatrices = (char *)fmem_AllocAlign(n * 0x30, 0x10, 0, "bone.cpp ln: 177", 0xb001);
+    g_BonePoints = (char *)fmem_AllocAlign(n * 0xc, 0x10, 0, "bone.cpp ln: 178", 0xb001);
     g_BoneFn = DefaultBoneFn;
     if (fn)
         g_BoneFn = fn;
@@ -95,8 +95,8 @@ void InitBones(int n, int rate, BONEFN fn)
 // 0x417180
 void FreeBones(void)
 {
-    MemFree(g_BoneMatrices);
-    MemFree(g_BonePoints);
+    fmem_Free(g_BoneMatrices);
+    fmem_Free(g_BonePoints);
 }
 
 // near: the scheduling of two loads (the same size).

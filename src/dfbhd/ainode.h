@@ -69,9 +69,9 @@ template <class T> struct ARRAY {
 
 #define ARRAY_GROW(a, n, T) \
     { \
-        T *p = (T *)MemAlloc(((a).max + (n)) * sizeof(T), 0x10, 0, "AI NODE ARRAY"); \
+        T *p = (T *)fmem_AllocNamed(((a).max + (n)) * sizeof(T), 0x10, 0, "AI NODE ARRAY"); \
         memcpy(p, (a).data, (a).count * sizeof(T)); \
-        MemFree((a).data); \
+        fmem_Free((a).data); \
         (a).data = p; \
         (a).max += (n); \
     }
@@ -86,7 +86,7 @@ template <class T> struct ARRAY {
 
 #define ARRAY_FREE(a) \
     if ((a).data) { \
-        MemFree((a).data); \
+        fmem_Free((a).data); \
         (a).data = 0; \
         (a).count = 0; \
         (a).max = 0; \
@@ -127,8 +127,8 @@ struct KDNODE {
 };
 
 extern "C" {
-void *MemAlloc(int size, int align, int flags, char *tag);  // 0x5638a0
-void MemFree(void *p);                                      // 0x563a20
+void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); // 0x5638a0
+void *fmem_Free(void *p);                                     // 0x563a20
 int Distance(int adx, int ady, int adz);                    // 0x55e6a0
 }
 
