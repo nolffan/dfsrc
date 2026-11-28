@@ -146,7 +146,8 @@ struct OBJDEF {
 // The per-object data block (OBJECT+0x38): different for each type of
 // object.
 struct OBJINFO {
-    char unknown00[0x14];
+    struct OBJECT *obj;                         // +0x00, 0: the entry is free (items.cpp)
+    char unknown04[0x14 - 0x04];
     char text[0x20];                            // +0x14, the text of the team order
     unsigned int flags;                         // +0x34
     char unknown38[0x40 - 0x38];

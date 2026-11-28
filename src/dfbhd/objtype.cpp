@@ -24,7 +24,7 @@ extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern HITDEF *g_HitDefs;                                    // 0x683ee8
 extern PATH g_Paths[];                                       // 0x70fff0
-extern GROUPSTATE g_Groups[];                                // 0x714440
+extern GROUPSTATE g_Groups[];                                // 0x714430
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJTYPE g_ObjTypes2[];                                // 0x63b1f0 (another object)
 extern int g_NumObjTypes2;                                   // 0x63b4e8

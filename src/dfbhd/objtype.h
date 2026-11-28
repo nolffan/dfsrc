@@ -62,10 +62,17 @@ struct HITDEF {
     char unknownca[2];
 };
 
-struct GROUPSTATE {                             // 0x40 bytes
-    char unknown00[0xc];
-    int active;                                 // +0x0c
-    char unknown10[0x40 - 0x10];
+// The state of a group of objects (0x40 bytes, g_Groups at 0x714430,
+// items.cpp), by OBJECT::group.
+struct GROUPSTATE {
+    int unknown00;                              // +0x00
+    int state;                                  // +0x04, 0..2
+    int count;                                  // +0x08, the objects of the group
+    int alive;                                  // +0x0c, the objects that are not destroyed
+    char unknown10[0x18 - 0x10];
+    int counts;                                 // +0x18, the times that alive was counted
+    int active;                                 // +0x1c
+    char unknown20[0x40 - 0x20];
 };
 
 // A door of the world (0x18 bytes, 0x87a7d8).

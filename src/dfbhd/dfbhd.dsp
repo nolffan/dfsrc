@@ -110,6 +110,10 @@ SOURCE=.\ammodef.cpp
 
 SOURCE=.\animmap.c
 # End Source File
+# Begin Source File
+
+SOURCE=.\items.cpp
+# End Source File
 # End Group
 # End Target
 # End Project
