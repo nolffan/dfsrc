@@ -110,6 +110,34 @@ python3 ext/tools/fpconst.py --targets $H || rc=1
 echo
 echo "vtables and wiring (ext/tools/vtabcheck.py):"
 python3 ext/tools/vtabcheck.py --targets $H || rc=1
+# ... and where our calls go (ext/tools/callcheck.py): the scorer masks call
+# targets, so a call to the wrong function is "identical". dfbhd.exe's
+# objects are not linked yet, so this is the only check of their callees. A
+# WRONG or SPLIT call fails unless progress/calls-known.txt lists it (one
+# line per finding: its first words as callcheck prints them, a TAB, the
+# reason). MERGED (two of our names for one function) is only counted: those
+# names have to agree before the game can link.
+echo
+echo "calls (ext/tools/callcheck.py, dfbhd.exe's objects):"
+python3 ext/tools/callcheck.py out/reference/dfbhd.exe src/built/Release/dfbhd/*.obj > out/progress/calls.txt 2>&1 || true
+python3 - <<'PY' || rc=1
+import sys
+known = [l.split("\t")[0].strip() for l in open("progress/calls-known.txt") if l.strip() and not l.startswith("#")]
+bad, merged = [], 0
+for l in open("out/progress/calls.txt"):
+    l = l.rstrip()
+    if l.startswith("MERGED"):
+        merged += 1
+    elif l.startswith(("WRONG", "SPLIT")) and not any(l.startswith(k) for k in known):
+        bad.append(l)
+for l in bad:
+    print("  NEW " + l)
+print("  %d MERGED (one function, several names of ours: they must agree before the game links; out/progress/calls.txt)" % merged)
+if bad:
+    print("FAIL: %d call(s) to the wrong function; fix them, or list them with their reason in progress/calls-known.txt" % len(bad))
+    sys.exit(1)
+print("PASS: no call to a wrong function that progress/calls-known.txt does not list")
+PY
 # ... and what all of it rested on, kept with the baseline when one is
 # recorded
 echo
