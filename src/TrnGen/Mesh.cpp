@@ -66,16 +66,16 @@ Vertex *MinimumCostEdge()
 	return mn;
 }
 
-static int s_nUnknown;
-static int s_bInput;
+// Set: a border vertex can collapse along a straight border
+int g_bBorders;
 
-int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int unknown)
+int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int borders)
 {
-	s_nUnknown = unknown;
-	s_bInput = TRUE;
+	g_bBorders = borders;
+	g_bClearing = TRUE;
 	triangles.Clear();
 	vertices.Clear();
-	s_bInput = FALSE;
+	g_bClearing = FALSE;
 	AddVertex(vert);
 	AddFaces(tri);
 	ComputeAllEdgeCollapseCosts();
@@ -124,7 +124,8 @@ void ReduceTo(int n)
 	}
 }
 
-float g_fSimplify = 0.01f;
+float g_fSimplify = 0.01f;		// the weight of the corner angles in a collapse cost
+float g_fMaxExtent = 32.0f;		// no collapse makes a triangle larger than this
 
 CMesh *CMesh::s_pList;
 

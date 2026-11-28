@@ -12,19 +12,7 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
-
-class Vector
-{
-public:
-	Vector(float _x = 0.0f, float _y = 0.0f, float _z = 0.0f)
-	{
-		x = _x;
-		y = _y;
-		z = _z;
-	}
-
-	float x, y, z;
-};
+#include "Vector.h"
 
 // Melax's list: element, num, array_size
 template <class Type> class List
@@ -56,11 +44,9 @@ public:
 			memcpy(e, element, array_size * sizeof(Type));
 			free(element);
 			element = e;
-			array_size = s;
-		} else {
+		} else
 			element = (Type *)malloc(s * sizeof(Type));
-			array_size = s;
-		}
+		array_size = s;
 	}
 	void Clear()
 	{
@@ -87,6 +73,31 @@ public:
 			allocate(array_size ? array_size * 2 : 4);
 		element[num++] = t;
 	}
+	void AddUnique(Type t)
+	{
+		if (!Contains(t))
+			Add(t);
+	}
+	int Contains(Type t)
+	{
+		int i;
+		int count = 0;
+
+		for (i = 0; i < num; i++)
+			if (element[i] == t)
+				count++;
+		return count;
+	}
+	void Remove(Type t)
+	{
+		int i;
+
+		for (i = 0; i < num; i++)
+			if (element[i] == t)
+				break;
+		if (i != num)
+			DelIndex(i);
+	}
 	void DelIndex(int i)
 	{
 		num--;
@@ -112,6 +123,9 @@ public:
 	Triangle(Vertex *v0, Vertex *v1, Vertex *v2);
 	~Triangle();
 	void ComputeNormal();
+	float NormalChange(Vertex *vold, Vertex *vnew);
+	float Extent(Vertex *vold, Vertex *vnew);
+	float AngleChange(Vertex *vold, Vertex *vnew);
 	void ReplaceVertex(Vertex *vold, Vertex *vnew);
 	int HasVertex(Vertex *v)
 	{
@@ -128,6 +142,7 @@ public:
 	Vertex(Vector v, int _id) throw();
 	~Vertex();
 	void RemoveIfNonNeighbor(Vertex *n);
+	int IsBorder();
 
 	Vector position;			// +0
 	int id;						// +0xc
@@ -145,15 +160,19 @@ struct tridata
 
 extern List<Vertex *> vertices;
 extern List<Triangle *> triangles;
+extern int g_bClearing;
+extern int g_bBorders;
+extern float g_fSimplify;
+extern float g_fMaxExtent;
 
-float ComputeEdgeCollapseCost(Vertex *u, Vertex *v);
+float ComputeEdgeCollapseCost(Vertex *u, Vertex *v, float *cost2);
 void ComputeEdgeCostAtVertex(Vertex *v);
 void ComputeAllEdgeCollapseCosts();
 void Collapse(Vertex *u, Vertex *v);
 void AddVertex(List<Vector> &vert);
 void AddFaces(List<tridata> &tri);
 Vertex *MinimumCostEdge();
-int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int unknown);
+int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int borders);
 void ReduceByCost(int n, float cost);
 void ReduceTo(int n);
 
