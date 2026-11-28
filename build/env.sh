@@ -42,7 +42,7 @@ dfsrc_make() {
 # ext/toolchains/ as T:, the DirectX 8.1 SDK first on the INCLUDE and LIB
 # paths, src/dfsrc last -- so that a command line copied out of an object's
 # <object>.cmd gives the same object. They use their own Wine prefix,
-# out/tools-wine, so they never touch the build's.
+# out/tools-wine (or $DFSRC_TOOLS_PREFIX), so they never touch the build's.
 #
 #   run_cl /nologo /O2 /c foo.c   cl 12.00.8966 (VC6 SP5), unless CL_REV=<rev>
 #                                 names another toolchain: 8168, 8447, 9044,
@@ -75,7 +75,10 @@ dfsrc_vc() {        # the toolchain directory, and its bin, include and lib name
 dfsrc_tools_env() {  # the prefix, made the first time, with S: and T:
     local vc bin inc lib mfc
     read -r vc bin inc lib mfc < <(dfsrc_vc) || return 1
-    export WINEPREFIX="$REPO/out/tools-wine"
+    # DFSRC_TOOLS_PREFIX: a Wine prefix of one's own. Agents that compile at
+    # the same time must not share one: their compilers' intermediate files
+    # in the prefix's temporary directory mix (C1900 "Il mismatch").
+    export WINEPREFIX="${DFSRC_TOOLS_PREFIX:-$REPO/out/tools-wine}"
     if [ ! -f "$WINEPREFIX/.ready" ]; then
         mkdir -p "$WINEPREFIX"
         wine wineboot -i >/dev/null 2>&1 || true
