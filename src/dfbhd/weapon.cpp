@@ -1,10 +1,16 @@
-// weapon.cpp -- the weapon definitions (weapon.def, "weapon2:"): 60
-// definitions of 0x338 bytes (g_WeaponDefs, 0xa05360), their parser, the
-// models and the animation objects of a weapon, the kill zones of the
-// claymores.
-// Reconstructed for dfsrc from dfbhd.exe (0x4ca7c0..0x4cd9a0). The name
-// of the file is ours. Todo: 0x4ca7c0, 0x4ca990, 0x4caa40, 0x4cac40,
-// 0x4cacb0, 0x4cad00 and the functions from 0x4cadd0.
+// weapon.cpp -- the weapons: the weapons that the objects carry (ten slots
+// of 25 weapons, WEAPON in weapon.h), their actions (fire, reload, change)
+// and their save; the weapon definitions (weapon.def, "weapon2:"; 60
+// definitions of 0x338 bytes, g_WeaponDefs 0xa05360), their parser, the
+// anim objects, the powerups, the ammunition by class and by slot, the aim
+// angles.
+// Reconstructed for dfsrc from dfbhd.exe (0x4c8b70..0x4cd9a0). The name
+// of the file is ours. One object: the XCU entry 0x4c8b70 opens it; its
+// functions inline each other across the old boundary 0x4ca7c0
+// (SetWeapon 0x4c8b80 inlines DropAngle 0x4cd8f0, 0x4c90e0 inlines
+// WeaponDef 0x4cab90), and its .data 0x642558 is used by both halves.
+// Todo: the functions 0x4c90e0..0x4ca7c0 (the slots and the action
+// handlers) and the parser ParseWeapon 0x4cb040.
 
 #include <math.h>
 #include <stdio.h>
@@ -76,15 +82,14 @@ int ClampInt(int *v, int max, int min);
 int DropAngle(WEAPONDEF *def, int range, int *drop);
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_GameFlags;                                      // 0x9f3718 (0x100: the rounds do not run out)
 int g_MaxAmmo[30];                                           // 0xa11494, by class
 
-extern WPNNAME g_AmmoClasses[29];                            // 0x642660 (wpnslots.cpp)
 extern int g_Replay;                                         // 0x9f2190
+extern OBJECT *g_Player;                                     // 0x96c290
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern int g_Ammo[30];                                       // 0x96c2b0, by class
 
-extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 
 extern int g_SlotAmmo[10];                                   // 0x96c328, by slot
 
@@ -100,12 +105,10 @@ AMMODEF *g_KzBite;                                           // 0xa11488
 AMMODEF *g_KzMItemBlast;                                     // 0xa11490
 AMMODEF *g_Satchel;                                          // 0xa1150c
 
-extern WPNMODE g_WeaponModes[9];                             // 0x64255c (wpnslots.cpp)
 
 extern char g_SoundBank[];                                   // 0x9fb900
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
-extern int g_NextItemId;                                     // 0x642558 (wpnslots.cpp), 9900
 
 extern WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                // 0xa05360
 int g_WeaponsLoaded;                                         // 0xa11510
@@ -119,6 +122,349 @@ struct WEAPONPARSE {
 };
 
 WEAPONPARSE g_WeaponParse;                                   // 0xa11518
+
+extern "C" {
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80
+void UpdateWeapon(WEAPON *w);                                // 0x4c8ca0
+void UpdateWeapons(void);
+int Fire(WEAPON *w);
+int FireAt(WEAPON *w, int what, int arg);
+int IsReady(WEAPON *w);
+void Reload(WEAPON *w);
+int Holster(WEAPON *w);
+void Unholster(WEAPON *w);
+WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner);
+void ClearWeapons(WEAPON *slots, OBJECT *owner);
+void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);
+void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);
+void Unknown45f9c0(int what, int time, int arg, int a, int b);  // 0x45f9c0
+void MoveParticle(int particle, VECTOR *pos, USERPOINT *point);  // 0x55ce20
+int IdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c96e0
+int EmptyIdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);       // 0x4c97e0
+int FireAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c98f0
+int RecoilAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);          // 0x4c9b20
+int ReloadAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);          // 0x4c9d70
+int EmptyAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);           // 0x4c9f90
+int SwitchToAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);        // 0x4c9fe0
+int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);      // 0x4ca0c0
+int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);      // 0x4ca230
+}
+
+extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+
+// The handler of an action as UpdateWeapon calls it (three arguments).
+typedef int (*WPNHANDLER)(ACTION *action, WEAPON *w, OBJECT *owner);
+
+extern int g_NumObjects;                                     // 0x683f10
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_Time;                                           // 0x9f374c
+
+// The .data of the object (0x642558): the first item id of the powerups
+// of the weapons, the modes and their default handlers, the names of the
+// flags of weapon.def, the classes of the soldiers (as masks and as
+// indexes), the classes of ammunition.
+int g_NextItemId = 9900;                                     // 0x642558
+
+WPNMODE g_WeaponModes[9] = {                                 // 0x64255c
+    { "idle", IdleAction },
+    { "emptyidle", EmptyIdleAction },
+    { "fire", FireAction },
+    { "recoil", RecoilAction },
+    { "reload", ReloadAction },
+    { "empty", EmptyAction },
+    { "switchto", SwitchToAction },
+    { "switchfrom", SwitchFromAction },
+    { "switchrank", SwitchRankAction },
+};
+
+WPNNAME g_WeaponFlags[15] = {                // 0x6425a4
+    { "Scoped", 0x1 },
+    { "Sighted", 0x2 },
+    { "Underwater", 0x4 },
+    { "AutoLob", 0x8 },
+    { "NoClipsNoDraw", 0x10 },
+    { "Burst", 0x20 },
+    { "NotDropable", 0x40 },
+    { "Emplaced", 0x80 },
+    { "Auto", 0x100 },
+    { "norangecheck", 0x200 },
+    { "Primary", 0x400 },
+    { "Secondary", 0x800 },
+    { "Sniper", 0x1000 },
+    { "OkWhileJumping", 0x2000 },
+    { "teamsabre", 0x4000 },
+};
+
+WPNNAME g_ClassMasks[4] = {                  // 0x642620
+    { "cqb", 1 },
+    { "medic", 2 },
+    { "sniper", 4 },
+    { "gunner", 8 },
+};
+
+WPNNAME g_ClassIndexes[4] = {                // 0x642640
+    { "cqb", 0 },
+    { "medic", 1 },
+    { "sniper", 2 },
+    { "gunner", 3 },
+};
+
+WPNNAME g_AmmoClasses[30] = {                // 0x642660
+    { "CLASS_MANA", 1 },
+    { "CLASS_HP", 2 },
+    { "CLASS_45cal", 3 },
+    { "CLASS_RGRENADE", 4 },
+    { "CLASS_SGSHELL", 5 },
+    { "CLASS_556MM", 6 },
+    { "CLASS_556MMSAW", 7 },
+    { "CLASS_762HPBT", 8 },
+    { "CLASS_9mm", 9 },
+    { "CLASS_GRENADEHE", 10 },
+    { "CLASS_GRENADEFB", 11 },
+    { "CLASS_GRENADESM", 12 },
+    { "CLASS_GRENADECS", 13 },
+    { "CLASS_9MMSMG", 14 },
+    { "CLASS_762MMAUTO", 15 },
+    { "CLASS_50CAL", 16 },
+    { "CLASS_300MAG", 17 },
+    { "CLASS_40MMNADE", 18 },
+    { "CLASS_SATCHEL", 19 },
+    { "CLASS_CLAYMORE", 20 },
+    { "CLASS_AT4", 21 },
+    { "CLASS_POWER1", 22 },
+    { "CLASS_POWER2", 23 },
+    { "CLASS_POWER3", 24 },
+    { "CLASS_POWER4", 25 },
+    { "CLASS_POWER5", 26 },
+    { "CLASS_POWER6", 27 },
+    { "CLASS_POWER7", 28 },
+    { "CLASS_POWER8", 29 },
+    { 0, 0 },
+};
+
+// The initialiser of the global 0x4c8b70 is empty.
+struct WPNSTATE {
+    WPNSTATE() {}
+};
+
+WPNSTATE g_WpnState;
+
+// 0x4c8b80: sets w to a new weapon of def that owner carries.
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner)
+{
+    if (!w)
+        return;
+    memset(w, 0, sizeof(WEAPON));
+    w->mode = 0;
+    w->next = 0;
+    w->last = 0;
+    w->def = def;
+    w->owner = owner;
+    w->clips = 0;
+    if (!def)
+        return;
+    if (def->clipsize)
+        w->clips = def->rounds / def->clipsize;
+    if (def->flags & 3)
+        w->unknown08 = DropAngle(def, (w->clips * def->clipsize) << 16, 0);
+    else
+        w->unknown08 = 0;
+    w->unknown10 = def->unknown34;
+}
+
+// 0x4c8ca0: runs the action of w; changes to the next action when the
+// action allows it.
+void UpdateWeapon(WEAPON *w)
+{
+    ACTION *action;
+    PARTICLE particle;
+    USERPOINT *point;
+
+    if (!w || !w->def)
+        return;
+    if (w->particle) {
+        action = w->def->actions[w->particlemode];
+        memset(&particle, 0, sizeof(particle));
+        point = ParticlePosition(&particle, w->owner, action, w->def);
+        if (point)
+            particle.type = 2;
+        MoveParticle(w->particle, &particle.pos, point);
+        GetAmmoDef(w->def->item);
+    }
+    action = w->def->actions[w->mode];
+    if (w->delay > 0)
+        w->delay--;
+    else if (w->mode != w->next && (w->unknown59 == 4 || w->unknown59 == 0)) {
+        action = w->def->actions[w->next];
+        if (w->mode != 6 && w->mode != 7)
+            w->last = w->mode;
+        w->mode = w->next;
+        w->next = 0;
+        w->delay = action->delaystart;
+        w->unknown59 = 1;
+        g_9d7a7c = 0xffff;
+        ((WPNHANDLER)action->handler)(action, w, w->owner);
+        return;
+    } else if (w->mode != w->next && (w->unknown59 == 0x40 || w->unknown59 == 0)) {
+        action = w->def->actions[w->next];
+        if (w->mode != 6 && w->mode != 7)
+            w->last = w->mode;
+        w->mode = w->next;
+        w->next = 0;
+        w->delay = action->delaystart;
+        w->unknown59 = 1;
+        g_9d7a7c = 0xffff;
+        ((WPNHANDLER)action->handler)(action, w, w->owner);
+        w->unknown59 = 0x40;
+        return;
+    }
+    ((WPNHANDLER)action->handler)(action, w, w->owner);
+}
+
+// 0x4c8df0: runs the weapons of the objects.
+void UpdateWeapons(void)
+{
+    OBJECT *obj;
+    int i;
+
+    obj = g_Objects;
+    for (i = 0; i < g_NumObjects; i++, obj++)
+        if (OBJFIELD(obj, 0xdc) && obj->used)
+            UpdateWeapon((WEAPON *)OBJFIELD(obj, 0xdc));
+}
+
+// 0x4c8e30
+int Fire(WEAPON *w)
+{
+    return FireAt(w, 0x95, 0);
+}
+
+// 0x4c8e50: starts the fire action of w.
+int FireAt(WEAPON *w, int what, int arg)
+{
+    if (w) {
+        w->unknown5b = (char)arg;
+        if (w->def) {
+            if (w->def->flags & 0x100) {
+                switch (w->mode) {
+                case 0:
+                case 3:
+                    w->next = 2;
+                    return 1;
+                case 2:
+                    Unknown45f9c0(what, g_Time, arg, 0, 0);
+                    return 1;
+                case 1:
+                    w->next = 5;
+                    break;
+                }
+            } else if (w->mode == 0) {
+                w->next = 2;
+                return 1;
+            } else if (w->mode == 1) {
+                w->next = 5;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// 0x4c8ee0: can w start an action?
+int IsReady(WEAPON *w)
+{
+    if (!w)
+        return 0;
+    if (w->def->flags & 0x100) {
+        if (w->mode == 0 || (w->mode > 1 && w->mode <= 3))
+            return 1;
+        return 0;
+    }
+    return w->mode == 0;
+}
+
+// 0x4c8f30: starts the reload action of w.
+void Reload(WEAPON *w)
+{
+    if (w && !(w->unknown59 & 0x80) && (w->next == 0 || w->next == 1))
+        w->next = 4;
+}
+
+// 0x4c8f60: puts w away (the action 7).
+int Holster(WEAPON *w)
+{
+    if (!w || w->mode == 7)
+        return 0;
+    if (w->unknown59 == 4 || w->unknown59 == 0x40 || w->unknown59 == 0) {
+        w->delay = 0;
+        w->unknown04 = 0;
+        w->unknown14 = 0;
+        w->next = 7;
+        w->last = 0;
+        w->mode = 0;
+        return 1;
+    }
+    w->next = 0;
+    return 1;
+}
+
+// 0x4c8fb0: takes w out (the action 8).
+void Unholster(WEAPON *w)
+{
+    if (w && w->mode != 8) {
+        if (w->unknown59 != 4 && w->unknown59 != 0x40 && w->unknown59 != 0) {
+            w->next = 0;
+            return;
+        }
+        w->delay = 0;
+        w->next = 8;
+    }
+}
+
+// near: retail adds def->index from memory after the push of esi.
+// 0x4c8ff0: the weapon of def in slots (0 when it is there already).
+WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner)
+{
+    slots += def->slot * 25 + def->index;
+    if (!slots->def) {
+        SetWeapon(slots, def, owner);
+        return slots;
+    }
+    return 0;
+}
+
+// 0x4c9030: clears the 250 weapons of slots.
+void ClearWeapons(WEAPON *slots, OBJECT *owner)
+{
+    int i;
+
+    for (i = 0; i < 250; i++)
+        SetWeapon(&slots[i], 0, owner);
+}
+
+// 0x4c9060: the saved state of the 250 weapons.
+void LoadWeapons(WEAPON *slots, WEAPONSAVE *save)
+{
+    int i;
+
+    for (i = 0; i < 250; i++) {
+        slots[i].unknown10 = save[i].unknown10;
+        slots[i].clips = save[i].clips;
+        slots[i].unknown08 = save[i].unknown08;
+    }
+}
+
+// 0x4c90a0: saves the state of the 250 weapons.
+void SaveWeapons(WEAPON *slots, WEAPONSAVE *save)
+{
+    int i;
+
+    for (i = 0; i < 250; i++) {
+        save[i].unknown10 = slots[i].unknown10;
+        save[i].clips = slots[i].clips;
+        save[i].unknown08 = slots[i].unknown08;
+    }
+}
 
 // The item definition with the id id.
 static OBJDEF *ObjDefById(int id)
@@ -675,8 +1021,8 @@ void UseAmmo(int n, int cls, OBJECT *obj)
     g_Ammo[cls] = v;
 }
 
-// The health of an object (OBJECT+0xe4): the ammunition of the class 1.
-#define OBJHEALTH(obj) (*(short *)((char *)(obj) + 0xe4))
+// The ammunition of the class 1 (CLASS_MANA) is the short at OBJECT+0xe4.
+#define OBJMANA(obj) (*(short *)((char *)(obj) + 0xe4))
 
 // 0x4cd120: fills the clips of the weapons of obj from its ammunition; the
 // weapon in the hands of the player reloads.
@@ -793,8 +1139,8 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n)
 }
 
 #pragma auto_inline(off)
-// 0x4cd480: the rounds of the class cls that obj has (the class 1 is the
-// health).
+// 0x4cd480: the rounds of the class cls that obj has (the class 1,
+// CLASS_MANA, is OBJECT+0xe4).
 // near: retail pushes esi after the test of obj (shrink-wrapping).
 int AmmoCount(int cls, OBJECT *obj)
 {
@@ -806,8 +1152,8 @@ int AmmoCount(int cls, OBJECT *obj)
         return 0;
     if (cls == 1) {
         if (obj->attach)
-            return OBJHEALTH(obj->attached);
-        return OBJHEALTH(obj);
+            return OBJMANA(obj->attached);
+        return OBJMANA(obj);
     }
     if (obj->attach)
         return VehicleAmmo(obj->attached, cls);
@@ -882,10 +1228,10 @@ void TakeAmmo(int n, int cls, OBJECT *obj)
             VehicleUseAmmo(n, obj->attached, 1);
             return;
         }
-        v = OBJHEALTH(obj) - n;
+        v = OBJMANA(obj) - n;
         if (v < 0)
             v = 0;
-        OBJHEALTH(obj) = v;
+        OBJMANA(obj) = v;
         return;
     }
     if (obj->attach) {
@@ -905,10 +1251,10 @@ int AddAmmo(int n, int cls, OBJECT *obj)
     if (cls == 1) {
         if (obj->def->flags & 0x20)
             return VehicleAddAmmo(obj, n, cls);
-        v = OBJHEALTH(obj) + n;
+        v = OBJMANA(obj) + n;
         if (v > g_MaxAmmo[1])
             v = g_MaxAmmo[1];
-        OBJHEALTH(obj) = v;
+        OBJMANA(obj) = v;
         return v;
     }
     if (obj->def->flags & 0x20)
@@ -947,8 +1293,8 @@ int SetAmmo(int n, int cls, OBJECT *obj)
         v = n;
         if (v > g_MaxAmmo[1])
             v = g_MaxAmmo[1];
-        // Retail bug: it sets the health to n, not to the clamped v.
-        OBJHEALTH(obj) = n;
+        // Retail bug: it sets OBJECT+0xe4 to n, not to the clamped v.
+        OBJMANA(obj) = n;
         return v;
     }
     if (obj->def->flags & 0x20)

@@ -129,8 +129,8 @@ Sources: `src/dfbhd/`.
 * `SetupWeaponDefs` (`weapon.cpp`, 0x4ccb40) clears the user point of an
   action (`point`, `fppoint`) before it checks the action pointer for 0.
   `FinishWeaponDef` fills all nine actions, thus the pointer is not 0.
-* `SetAmmo` (`weapon.cpp`, 0x4cd7e0): for the class 1 (the health) it
-  clamps the value to the maximum, but it stores the value that is not
+* `SetAmmo` (`weapon.cpp`, 0x4cd7e0): for the class 1 (`CLASS_MANA`, the short at
+  OBJECT+0xe4) it clamps the value to the maximum, but it stores the value that is not
   clamped.
 
 * `sys_CreateWindow` (`sysmgr.c`, 0x568df0) writes the title of the

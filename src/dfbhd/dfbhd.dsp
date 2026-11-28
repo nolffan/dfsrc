@@ -200,10 +200,6 @@ SOURCE=.\vidtest.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\wpnslots.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\weapon.cpp
 # End Source File
 # Begin Source File
