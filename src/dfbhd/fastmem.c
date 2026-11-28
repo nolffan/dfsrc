@@ -68,7 +68,7 @@ void *fmem_AllocNamed(int size, int unused1, int unused2, char *name)
 }
 
 /* 0x5638f0 */
-void *fmem_Alloc(int size)
+void *fmem_Alloc(int size, int unused1, int unused2)
 {
     HEAP *heap = g_CurHeap;
     void *p;
@@ -135,7 +135,7 @@ void fmem_SetId(void *p, int id)
 }
 
 /* 0x563a60 */
-void *fmem_Realloc(void *p, int size)
+void *fmem_Realloc(void *p, int size, int unused)
 {
     return mm_Realloc(p, size);
 }

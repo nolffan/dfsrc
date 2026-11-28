@@ -62,13 +62,13 @@ int fmem_Init(void);                                               /* 0x5637f0 *
 void fmem_InitTemp(void);                                          /* 0x563820 */
 void fmem_InitSys(void);                                           /* 0x563860 */
 void *fmem_AllocNamed(int size, int unused1, int unused2, char *name);        /* 0x5638a0 */
-void *fmem_Alloc(int size);                                        /* 0x5638f0 */
+void *fmem_Alloc(int size, int unused1, int unused2);                                     /* 0x5638f0 */
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); /* 0x563930 */
 void *fmem_TempAlloc(int size);                                    /* 0x563980 */
 void fmem_TempFree(void *p);                                       /* 0x5639f0 */
 void *fmem_Free(void *p);                                          /* 0x563a20 */
 void fmem_SetId(void *p, int id);                                  /* 0x563a40 */
-void *fmem_Realloc(void *p, int size);                             /* 0x563a60 */
+void *fmem_Realloc(void *p, int size, int unused);                           /* 0x563a60 */
 void *fmem_SysAlloc(int size, char *name);                             /* 0x563a80 */
 void fmem_SysFree(void *p);                                        /* 0x563af0 */
 void fmem_SetName(void *p, char *name);                            /* 0x563b20 */
@@ -173,6 +173,141 @@ TEXTENTRY *text_Entry(TEXTRES *res, unsigned int i);               /* 0x5650b0 *
 char *text_LabelName(TEXTRES *res, unsigned int i);                /* 0x5650d0 */
 unsigned int text_Count(TEXTRES *res);                             /* 0x565110 */
 TEXTENTRY *text_Find(TEXTRES *res, char *label, char *name);       /* 0x565120 */
+
+/* elements.c: a list of the named primitives of the menus. */
+typedef struct PRIMLIST PRIMLIST;
+typedef struct PRIM {
+    PRIMLIST *list;                     /* +0x00 */
+    char name[32];                      /* +0x04 */
+    void *data;                         /* +0x24 */
+    int type;                           /* +0x28 */
+    void (*destroy)(void *data);        /* +0x2c */
+} PRIM;
+struct PRIMLIST {
+    PRIM *items;
+    int count;
+    int capacity;
+};
+PRIM *prim_Find(PRIMLIST *list, char *name);                       /* 0x577840 */
+PRIM *prim_Add(PRIMLIST *list, char *name, void *data, int type, void (*destroy)(void *)); /* 0x577890 */
+int prim_Clear(PRIMLIST *list);                                    /* 0x577960 */
+int prim_Destroy(PRIMLIST *list);                                  /* 0x577980 */
+
+/* A block of a menu resource file: its name and its pairs. */
+typedef struct MNUPAIR {
+    char *key;
+    char *value;
+} MNUPAIR;
+typedef struct MNUBLOCK {
+    int unknown00;
+    char *name;                         /* +0x04 */
+    MNUPAIR *pair;                      /* +0x08 */
+    unsigned int count;                 /* +0x0c */
+} MNUBLOCK;
+
+/* The game (the console): prints a message. */
+void Print(char *fmt, ...);                                        /* 0x5382e0 */
+
+/* image.c: an image of the menus (only the fields that the others use). */
+typedef struct IMAGEPRIM {
+    char unknown00[0x40];
+    unsigned int frames;                /* +0x40 */
+} IMAGEPRIM;
+IMAGEPRIM *image_Load(char *name);                                 /* 0x5766e0 */
+IMAGEPRIM *image_Find(char *name);                                 /* 0x5769a0 */
+void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, int frame, int flags); /* 0x576ce0 */
+
+/* wnd.c: a window of the menus (only the fields that the others use). */
+typedef struct WNDPRIM {
+    char unknown00[0x44];
+    int x;                              /* +0x44 */
+    int y;                              /* +0x48 */
+    char unknown4c[0x10];
+    PRIMLIST prims;                     /* +0x5c */
+} WNDPRIM;
+WNDPRIM *wnd_Find(char *name);                                     /* 0x570d10 */
+
+/* sprite.c */
+#define PRIM_SPRITE 7
+typedef struct SPRITEPRIM {
+    char name[32];
+    char wnd[32];                       /* +0x20 */
+    char image[32];                     /* +0x40 */
+    IMAGEPRIM *img;                     /* +0x60 */
+    int x, y, w, h;                     /* +0x64 */
+    unsigned int rate;                  /* +0x74 */
+    unsigned int count;                 /* +0x78 */
+    unsigned int frame;                 /* +0x7c */
+} SPRITEPRIM;
+extern PRIMLIST g_Sprites;                                         /* 0xf65950 */
+void sprite_Init(void);                                            /* 0x5779e0 */
+SPRITEPRIM *sprite_Add(SPRITEPRIM *s, int type);                   /* 0x577a00 */
+int sprite_Parse(MNUBLOCK *b);                                     /* 0x577a90 */
+void sprite_DestroyAll(void);                                      /* 0x577c60 */
+SPRITEPRIM *sprite_Find(char *name);                               /* 0x577c80 */
+void sprite_Animate(SPRITEPRIM *s);                                /* 0x577cb0 */
+void sprite_AnimateAll(WNDPRIM *wnd);                              /* 0x577d10 */
+void sprite_Draw(SPRITEPRIM *s, int x, int y);                     /* 0x577d50 */
+void sprite_DrawAll(WNDPRIM *wnd);                                 /* 0x577db0 */
+void sprite_LoadImage(SPRITEPRIM *s);                              /* 0x577e00 */
+
+/* cursor.c: the mouse cursor of the menus ([CURSOR]: a sprite and its
+ * hot spot). */
+#define PRIM_CURSOR 8
+typedef struct CURSORPRIM {
+    char name[32];
+    char sprite[32];                    /* +0x20 */
+    SPRITEPRIM spr;                     /* +0x40 */
+    int x, y;                           /* +0xc0 */
+    int hotX, hotY;                     /* +0xc8 */
+} CURSORPRIM;
+extern PRIMLIST g_Cursors;                                         /* 0xf65970 */
+extern int g_MouseX, g_MouseY;                                     /* 0xf655e0 */
+extern float g_MouseScaleX, g_MouseScaleY;                         /* 0xf662f8 */
+void cursor_Init(void);                                            /* 0x577120 */
+CURSORPRIM *cursor_Add(CURSORPRIM *c, int type);                   /* 0x577140 */
+int cursor_Parse(MNUBLOCK *b);                                     /* 0x577190 */
+void cursor_DestroyAll(void);                                      /* 0x5772b0 */
+CURSORPRIM *cursor_Find(char *name);                               /* 0x5772d0 */
+void cursor_Update(void);                                          /* 0x577300 */
+void cursor_Draw(void);                                            /* 0x5773b0 */
+void cursor_Hide(void);                                            /* 0x577430 */
+void cursor_Show(void);                                            /* 0x577440 */
+void cursor_Set(char *name);                                       /* 0x577450 */
+void cursor_Clear(void);                                           /* 0x5774c0 */
+CURSORPRIM *cursor_Get(void);                                      /* 0x5774d0 */
+
+/* string.c */
+char *string_Find(char *name);                                     /* 0x56f500 */
+
+/* elements.c: an element of a screen ([ELEMENTS]: a string or an image
+ * by its name and an index). */
+#define PRIM_ELEMENT 13
+typedef struct ELEMPRIM {
+    char name[32];
+    int type;                           /* +0x20: 0 TEXT, 1 IMAGE */
+    int index;                          /* +0x24 */
+    char target[32];                    /* +0x28 */
+} ELEMPRIM;
+extern PRIMLIST g_Elements;                                        /* 0xf65960 */
+void elem_Init(void);                                              /* 0x577570 */
+ELEMPRIM *elem_Add(ELEMPRIM *e, int type);                         /* 0x577590 */
+int elem_Parse(MNUBLOCK *b);                                       /* 0x5775e0 */
+void elem_DestroyAll(void);                                        /* 0x577740 */
+char *elem_String(char *name, int index);                          /* 0x577760 */
+IMAGEPRIM *elem_Image(char *name, int index);                      /* 0x5777d0 */
+
+/* rgb.c */
+typedef struct RGBPRIM {
+    char name[32];
+    int red, green, blue;
+} RGBPRIM;
+extern PRIMLIST g_Rgbs;                                            /* 0xf65940 */
+void rgb_Init(void);                                               /* 0x577e20 */
+RGBPRIM *rgb_Add(RGBPRIM *rgb, int unused);                        /* 0x577e40 */
+int rgb_Parse(MNUBLOCK *b);                                        /* 0x577e90 */
+void rgb_DestroyAll(void);                                         /* 0x577f90 */
+RGBPRIM *rgb_Find(char *name);                                     /* 0x577fb0 */
 
 #ifdef __cplusplus
 }

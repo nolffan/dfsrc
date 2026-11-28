@@ -73,6 +73,14 @@ Sources: `src/dfbhd/`.
   entries. After a second `que_Free` (or one of a queue that was not
   initialised), the lock stays set, and the next `que_Add` or `que_Get`
   of that queue waits for ever.
+* `sprite_Add` (0x577a00), the sprites of the menus: it looks for the
+  window of the sprite only when the name of the window is "NULL"
+  (`!_stricmp(wnd, "NULL")`). A sprite with a real window is thus never
+  added to the primitives of that window, and `sprite_DrawAll` and
+  `sprite_AnimateAll` of the window do not see it.
+* `elem_Add` (0x577590), the elements of the menus: it gives `Print`
+  (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
+  prints the name of each element as a format string before it frees it.
 
 ## The mod tools
 

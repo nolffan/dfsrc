@@ -184,6 +184,26 @@ SOURCE=.\textmgr.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\cursor.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\elements.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\sprite.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\rgb.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\netsock.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
