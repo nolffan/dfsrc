@@ -248,6 +248,11 @@ SOURCE=.\keyboard.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\joystick.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\wnd.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
