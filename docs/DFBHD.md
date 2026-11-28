@@ -47,7 +47,9 @@ test, `CL_REV=8799` with `build/env.sh`'s `run_cl`. Which objects are the
 21 is not known yet. `IBGL.dll` also has 13 C objects of 8799: probably
 a static library of NovaLogic's that both link. In `dfbhd.exe` the game
 code that the link put after `d3dx8.lib` (0x5a89a0..0x5c1c1f) is library
-code too, and is the first place to test.
+code too, and is the first place to test. "The libraries after D3DX"
+(below) gives the evidence: the network library 0x5baaf0..0x5c1c1f is the
+best candidate.
 
 ## The build while the game is incomplete
 
@@ -151,6 +153,457 @@ Known so far:
 | 0x414c20..0x416fb0 | `items.cpp` (the name is not known): the items of the map (people, vehicles, static things: "OITEMS", "MITEMS", "DITEMS", the `.nfo` file, the "PeopleNames"/"WPNames" strings), the one block of the object arrays (`AllocObjects`, at a random offset), the data blocks of the objects (`g_ObjInfos` 0x683f18, 1456 of 0x184 bytes), the counts of the groups (`g_Groups` 0x714430, `GROUPSTATE` in `objtype.h`), the "BMS" map headers. A C++ object: its empty initialiser is 0x414c20, guard 0x416f90. `.bss` from 0x683f10 (`g_NumObjects`) | 14 of about 30 rows written, all 14 identical (0x416880..0x416e80); 0x414c30..0x416870 and 0x416eb0 todo |
 | 0x416fb0..0x4170f0 | `bonefile.cpp` ("bonefile.cpp line: 81"): `LoadBonesFile`, the bones file in one block whose offsets become pointers | 1 row: identical |
 | 0x4170f0..0x418190 | `bone.cpp` ("bone.cpp ln: 178"): the matrices and points of the bones (`.bss` 0x715918..0x71592c), the animation state of a model (`ANIMSTATE`, 0x38 bytes: one animation or a blend of two) | 5 of 8 functions written: 2 identical (`FreeBones`, `InitAnimState`), 3 near (`InitBones`, `SetAnimChannel`, `BlendAnim`: scheduling); 0x4171a0, 0x417450 (with its interior rows) and 0x418060 todo |
+
+## The map of the whole image
+
+This section divides all of 0x401000..0x5c1c1f into translation units, so
+that several agents can work on different files at the same time. The
+table "Known so far" above gives the state of the files that are written.
+The table below gives the range of each file. Most names are ours (marked
+"(ours)"): only five files have a name in a string.
+
+### How the boundaries were found
+
+The scripts that made the map are not in the repository. These are the
+rules that they use:
+
+* **String literals.** Each literal of `.data` belongs to the first
+  function that uses it. The literals of the objects increase through the
+  link order. A cut between two functions is possible only if all the
+  literals before the cut have lower addresses than all the literals after
+  it. The longest increasing chain of literals removes the 395 literals
+  (of 3,879) that are out of order (shared literals of `/Gf`). Each
+  boundary in the table is a possible cut by this rule. "literal cut" in
+  the table means that the cut is possible and that the subject of the
+  strings changes there.
+* **The `<string>` guards** (16, at the addresses in "The translation
+  units" above) end a file. The guard blocks 0x54b3e0 and 0x559210 have
+  three and two guards: these files also include `<iostream>` (more locale
+  facets).
+* **The constructor table.** The initialisers of a file (and the atexit
+  destructor stubs that they push) make a block of rows. A block opens a
+  file ("XCU block 0x... opens it"): in the known files the initialisers
+  come first (`ainode.cpp`, `aipath.cpp`, `items.cpp`). All the blocks in
+  the game code are possible literal cuts. Where a block is in the
+  literal-free end of a file, the next file starts at the block. Exception:
+  the initialisers of `<iostream>` (they call 0x5d4460 and 0x5d7048) are
+  emitted near the end of their file (0x546df0, 0x558300), and the `.CRT$XCU`
+  order (0x558300 before 0x54b440) joins 0x54b440..0x559250 into one
+  object.
+* **The `.bss` blocks.** Each `.bss` variable is given to one of the
+  functions that use it, so that the variables increase through the
+  functions (the longest chain: 2,784 of 5,855 variables). The `.bss`
+  column gives the range of the variables of the chain in each file. The
+  other variables are externs, or the communal variables of the C objects
+  (0xee22a0..0xf6655f, after the runtime's `.bss`).
+* **The other images.** `dfbhdlc.exe` (the same source without the in-game
+  browser) and `dfbhdmed.exe` (the mission editor) share code with
+  `dfbhd.exe`. Functions with the same instruction sequence were compared
+  (the operands of absolute addresses removed).
+
+Confidence: "known" (a written file), "proven" (a name string, or two hard
+signals such as a guard and the `.CRT$XCU` order), "probable" (a hard
+signal at one end, or a clear change of subject), "uncertain" (only a
+possible literal cut and a change of subject). "several files" marks a
+range that is probably more than one object. The Rich header counts 167
+C++ and 40 C objects of cl 8966 and 21 of cl 8799; the map has 196 rows,
+thus about 30 boundaries are still missing, most of them in the rows marked
+"several files". Each work package must confirm the boundaries of its
+files when it builds them (a boundary is proven when the functions on the
+two sides are identical at the retail addresses).
+
+| Range | File | Subsystem | `.bss` / strings | Boundaries | Rows |
+|---|---|---|---|---|---|
+| 0x401000..0x401fd0 | `action.cpp` | actions | .bss 0x67ac80..0x67ac8c, strings 0x61f380..0x61f4a4 | package 1; known | 15 |
+| 0x401fd0..0x406690 | `objtype.cpp` | objects | strings 0x61f7b4..0x61f82c | package 2; known | 44 |
+| 0x406690..0x408530 | `ainode.cpp` | AI | .bss 0x680090..0x680d68, strings 0x61f84c..0x61f860 | XCU 0x406690; guard 0x408510; known | 25 |
+| 0x408530..0x409640 | `aipath.cpp` | AI | .bss 0x680d88..0x6819ac | XCU 0x408530; guard 0x409620; known | 13 |
+| 0x409640..0x409e00 | `aibrain.cpp` | AI | strings 0x61f870..0x61f870 | guards 0x409620/0x409de0; known | 17 |
+| 0x409e00..0x40d740 | `aitask.cpp` | AI | .bss 0x6819b0..0x6819b4, strings 0x61f888..0x61f928 | guard 0x40d720; known | 76 |
+| 0x40d740..0x40f280 | `aiteam.cpp` | AI | .bss 0x6839b8..0x683bbc | guard 0x40f260; known | 45 |
+| 0x40f280..0x4114b0 | `ammodef.cpp` | weapons | .bss 0x683bc0..0x683ee8, strings 0x61fd8c..0x6201ec | name string; known | 12 |
+| 0x4114b0..0x414c20 | `animmap.c` | animation | .bss 0x683f04..0x683f08, strings 0x6201f8..0x622d44 | name string; C; known | 19 |
+| 0x414c20..0x416fb0 | `items.cpp` | objects | .bss 0x683f10..0x715914, strings 0x622d58..0x622f34 | XCU 0x414c20; guard 0x416f90; known | 27 |
+| 0x416fb0..0x4170f0 | `bonefile.cpp` | animation | strings 0x622f44..0x622f5c | name string; known | 1 |
+| 0x4170f0..0x418190 | `bone.cpp` | animation | .bss 0x715918..0x715928, strings 0x622f88..0x622f9c | name string; known | 11 |
+| 0x418190..0x4194b0 | `chardefs.cpp` (ours) | objects | .bss 0x715ac8..0x715ba8, strings 0x622fb0..0x623124 | XCU 0x418190 (empty ctor) after bone.cpp; strings ATTRIBUTES, RUN_MODIFIER, *_CAMMO, AutoScope; probable | 16 |
+| 0x4194b0..0x41a710 | `soldier.cpp` (ours) | objects | strings 0x623134..0x623134 | literal cut; "Check Divide Error"; large functions without strings, ends before; uncertain | 5 |
+| 0x41a710..0x41a850 | `dcb.cpp` (ours) | objects | .bss 0x718178..0x71819c | XCU block 0x41a710 (6 entries) opens it; "Tried to erase a DCB"; own .bss from 0x718178; probable | 9 |
+| 0x41a850..0x41cb60 | `dcblist.cpp` (ours) | objects | .bss 0x71e0b8..0x71f1a0, strings 0x624048..0x624048 | XCU block 0x41a850 (6 entries: 3 objects with atexit destructors); GetTickCount users; uncertain | 40 |
+| 0x41cb60..0x41d6d0 | `clientutil.cpp` (ours) | network client | .bss 0x71f1a8..0x71f280, strings 0x624068..0x624068 | literal cut; "%s %s"; .bss 0x71f1a8; uncertain | 8 |
+| 0x41d6d0..0x424490 | `clientmsg.cpp` (ours) | network client | .bss 0x71f290..0x7c6500, strings 0x62410c..0x6243bc | literal cut; STRCND*, "Canned Msg", "Fire Missions", EMO%i, STRCLI*, GOTO: the handlers of the messages from the server; probable | 80 |
+| 0x424490..0x4258d0 | `clientovr.cpp` (ours) | UI/HUD | .bss 0x7c6570..0x7c71fc, strings 0x6243fc..0x624524 | literal cut; STRCLI08, !FlagCarrier, "!Kill List", STROVR_*: the client overlays; probable | 22 |
+| 0x4258d0..0x427100 | `gameover.cpp` (ours) | UI/HUD | .bss 0x7c7220..0x7c72a8, strings 0x624530..0x624710 | literal cut; "ClientGameOverStats", the zone statistics; uncertain | 25 |
+| 0x427100..0x427a30 | `clientcmd.cpp` (ours) | network client | strings 0x62471c..0x624a5c | literal cut; GETPLAYERLIST, BAN/UNBAN, DIRTYUPSTREAM (the console commands); uncertain | 3 |
+| 0x427a30..0x429a40 | `neticon.cpp` (ours) | UI/HUD | .bss 0x7c72b0..0x7cfde0, strings 0x624a64..0x624aa4 | XCU block 0x427a30 opens it; literal cut; "ClientNetIcon", neticon1.tga, "!Poof!", "!Fizzle!"; probable | 52 |
+| 0x429a40..0x42fa10 | `cmap.cpp` (ours) | UI/menus | .bss 0x7cfe7c..0x7d09b8, strings 0x624f74..0x6254f4 | literal cut; Cmap, CMAP_* (the command map: waypoints, chat, the server settings of each game type); probable | 28 |
+| 0x42fa10..0x42fef0 | `briefing.cpp` (ours) | UI/menus | .bss 0x7d3ae0..0x7e3fa0, strings 0x625504..0x625504 | literal cut; MBBRIEF; own .bss 0x7d3ae0; uncertain | 11 |
+| 0x42fef0..0x4318c0 | `control.cpp` (ours) | vehicles | .bss 0x7e74a8..0x7e74bc, strings 0x62550c..0x625528 | literal cut; "%s, %s", "UseGun", control, sit; uncertain | 34 |
+| 0x4318c0..0x433010 | `fileutil.cpp` (ours) | file system | .bss 0x7ecbf0..0x7f2c3c, strings 0x625538..0x62585c | XCU block 0x4318c0 opens it; literal cut; _lcreat/_lopen/_hwrite helper with 11 callers; "S: %ld C:%ld"; FindFirstFile; probable | 48 |
+| 0x433010..0x435e60 | `airweapons.cpp` (ours) | weapons | strings 0x625a18..0x625af8 | XCU block 0x433010 opens it; literal cut; AI_STINGER, WPN_HYDRA70, WPN_Hellfire, c4ctrl.cfg, WPN_FLARE, .ldo; probable | 27 |
+| 0x435e60..0x43b560 | `helicopter.cpp` (ours) | vehicles | .bss 0x7f2c5c..0x7f2d90, strings 0x625b00..0x625d0c | literal cut; COMA_MAX_*_ACCEL (Comanche flight), the rotor sound loops, ROTOR_BLADE; probable | 31 |
+| 0x43b560..0x43c000 | `rotor.cpp` (ours) | vehicles | .bss 0x7f2d98..0x7f2e10 | XCU block 0x43b560 (4 empty ctors and one object) opens it; no literals; own .bss 0x7f2d98..0x7f2e10; uncertain | 9 |
+| 0x43c000..0x43d6a0 | `savegame.cpp` (ours) | game loop | strings 0x625d38..0x625ddc | XCU block 0x43c000 (2 empty ctors) opens it; STROVER_SAVEGAME*, STROVER_LOADGAME*; probable | 36 |
+| 0x43d6a0..0x442130 | `dlgitems.cpp` (ours) | UI/menus | .bss 0x7f2e30..0x7f8228, strings 0x625df0..0x625e0c | literal cut; "Missing 3di(s)", "Illegal Item Type, dcb_EnableI..."; guard 0x442110 ends it; probable | 64 |
+| 0x442130..0x442460 | `dlgmgr.cpp` (ours) | UI/menus | .bss 0x7fab24..0x7fab44 | after guard 0x442110; "DlgMgr IDDEFS"; guard 0x442440 ends it; proven | 11 |
+| 0x442460..0x443500 | `missiondlg.cpp` (ours) | sound | .bss 0x7fab58..0x7fb578, strings 0x625e5c..0x625ec8 | after guard 0x442440; "MEMORY DIALOG", %s.pwf/%s.lwf, "Mission Dialog", dlg%.3d, the radio speech (.wav); probable | 19 |
+| 0x443500..0x445b40 | `radiomsg.cpp` (ours) | sound | .bss 0x7fbb20..0x7fc4c4, strings 0x625fec..0x625ff8 | XCU 0x443500 opens it; H_BHawkN, DltB086C.wav (the radio messages); probable | 69 |
+| 0x445b40..0x446c00 | `triggers.cpp` (ours) | game loop | .bss 0x7fc4c8..0x8172f4, strings 0x62600c..0x626058 | literal cut; Triggers, Actions, Events, Win/LoseConditions, STRWINMSG/STRLOSEMSG; probable | 18 |
+| 0x446c00..0x446f60 | `mutex.cpp` (ours) | game loop | .bss 0x8172f8..0x8172f8, strings 0x6260e8..0x6260e8 | XCU 0x446c00 ("Global" object with destructor); CreateMutex/WaitForSingleObject/ReleaseMutex wrappers; probable | 12 |
+| 0x446f60..0x449870 | `farp.cpp` (ours) | vehicles | .bss 0x817340..0x817688, strings 0x6261d8..0x6262c8 | literal cut; farppos.def, Farp, fp_accept, Hellfirecount, Stingercount (the helicopter rearm points); file mapping; probable | 23 |
+| 0x449870..0x44b6a0 | `aiplane.cpp` (ours) | AI | .bss 0x817690..0x824d04, strings 0x6266ac..0x626abc | XCU block 0x449870 opens it; literal cut; PLANE, min_speed, combat_altitude, patrol_altitude (the aircraft AI parameters); probable | 7 |
+| 0x44b6a0..0x44c380 | `flares.cpp` (ours) | weapons | .bss 0x824d08..0x858d10, strings 0x626ac4..0x626ae0 | literal cut; flare, prim, sec, GROUND_FLARE; uncertain | 7 |
+| 0x44c380..0x450a00 | `attach.cpp` (ours) | weapons | .bss 0x858d14..0x858d14, strings 0x626af0..0x626af0 | literal cut; "attach"; .bss 0x858d14; uncertain | 34 |
+| 0x450a00..0x4545a0 | `guns.cpp` (ours) | weapons | strings 0x626af8..0x626af8 | literal cut; 20mm, agun; uncertain | 40 |
+| 0x4545a0..0x455059 | `rockets.cpp` (ours) | weapons | strings 0x626b00..0x626b40 | literal cut; SIDEWINDER, STINGER, AI_ROCKET, AI_LAW, %s.aip; uncertain | 16 |
+| 0x455059..0x45c2b0 | `explode.cpp` (ours) | effects | strings 0x626b48..0x626c78 | literal cut; FX00/FX01, DEAD, Effect_BoatExp_OilFire, Effect_FireballOnly, Effect_ShockWaterBrdg; uncertain | 60 |
+| 0x45c2b0..0x45dcc0 | `keynames.cpp` (ours) | input | strings 0x627168..0x62759c | literal cut; the key name table (XXMouse Whl Up, NUMPAD*, OEM_CLEAR); probable | 10 |
+| 0x45dcc0..0x45e5e0 | `helpmenu.cpp` (ours) | UI/HUD | .bss 0x858d18..0x86e7a0, strings 0x6278f8..0x627aac | literal cut; "!Page %i of %i", HELPTITLE, "!Communications", teammatemenu, NodeEditor, the HUD icons, CHANGE_SCREEN; uncertain | 8 |
+| 0x45e5e0..0x45f230 | `loadout.cpp` (ours) | weapons | .bss 0x8700a0..0x87044c, strings 0x627acc..0x627bc8 | literal cut; weapon.def, loadout_menu_*, weapon_class, WPN_GRENADE*; uncertain | 6 |
+| 0x45f230..0x460550 | `pilot.cpp` (ours) | game loop | .bss 0x87048c..0x87235c, strings 0x627bd8..0x63a840 | literal cut; MAX_SAVES_AVAIL, pilot, QC, debug.nfo, SAVEKEYS; uncertain | 24 |
+| 0x460550..0x464080 | `overlay.cpp` (ours) | UI/HUD | .bss 0x872360..0x879b4c, strings 0x63a84c..0x63aa40 | literal cut; "Save Scores", dfvovrly.mnu, STROVER_SLOT, STRMISC_LOCKGAME_*, KeyPress (STRKEYPRESS_*), "%s: %s"; uncertain | 24 |
+| 0x464080..0x464350 | `rcfile.cpp` (ours) | file system | strings 0x63aa4c..0x63aa4c | literal cut; dfvrc%0.3i.rcf; uncertain | 3 |
+| 0x464350..0x467640 | `itemdefs.cpp` (ours) | objects | .bss 0x87a7c8..0x95b7e0, strings 0x63aa68..0x63b180 | literal cut; "Items: item memory expanded", items.def, husk_sub_part_types, launchups_*, *.nsi, "Item Names", STR_ITM%04i; probable | 29 |
+| 0x467640..0x46acb0 | `main.cpp` (ours) | game loop | .bss 0x95b7e8..0x95d480, strings 0x63b5e4..0x63bdc8 | literal cut; the command line (/vt, /d, /r), autores.bin, MainMenu, "Program Error", dfbhdi.BIK, the CD check (GetVolumeInformation), "Total Memory Used", SYSDUMP.TXT, CC.BIN, the 3D hardware init (GHWINIT_ERR*, Vidtest), "Unable to load game strings/items.def", the CPU report; probable | 54 |
+| 0x46acb0..0x46e1a0 | `terrain.cpp` (ours) | world | .bss 0x95d5f8..0x961638, strings 0x63bde4..0x63bde4 | literal cut; pfx0, "%c%c"; .bss 0x95d5f8..0x961638; uncertain | 27 |
+| 0x46e1a0..0x471ef0 | `mapfile.cpp` (ours) | world | strings 0x63bdf8..0x63c054 | literal cut; cmch, GENERIC, "temp rounds", .pcx/.bmx, claymore/satchel (the map file sections); uncertain | 28 |
+| 0x471ef0..0x472270 | `mission.cpp` (ours) | world | strings 0x63c05c..0x63c05c | literal cut; "%s%d"; XCU block 0x472270 after guard 0x472250 (thus 0x471ef0..0x472270 is one file with <string>; the next file starts at 0x472270); probable | 5 |
+| 0x472270..0x485120 | `bms.cpp` (ours) | world | .bss 0x961640..0x9651a0, strings 0x63c088..0x63c088 | XCU 0x472270 after guard 0x472250; text_default, .bms, item; guard 0x485100 ends it; proven | 77 |
+| 0x485120..0x4865a0 | `novaworld.cpp` (ours) | network | .bss 0x9651d8..0x96521c, strings 0x63c090..0x63c5d8 | after guard 0x485100; novaworld.net, gt.ssc, "bad param, not received packet", POSTIPADDRESS/METIPADDRESS; probable | 26 |
+| 0x4865a0..0x487190 | `serverini.cpp` (ours) | network server | strings 0x63ca54..0x63cd54 | literal cut; VERSION, "// You must run your server as"; uncertain | 2 |
+| 0x487190..0x4884f0 | `waypoint.cpp` (ours) | network | .bss 0x96b618..0x96b670, strings 0x63cd74..0x63cd94 | XCU block 0x487190 opens it; literal cut; 'Waypoint "%s" received from %s', camera; probable | 15 |
+| 0x4884f0..0x48b350 | `player.cpp` (ours) | objects | .bss 0x96b674..0x96c764, strings 0x63cd9c..0x63ce24 | literal cut; player_initplayer, LPLOCKONME, STRMISC_INFAMMO, STRMISC_SCOPESCALE; guard 0x48b330 ends it; probable | 31 |
+| 0x48b350..0x48c6b0 | `powerup.cpp` | objects | .bss 0x96d0e0..0x96d1b8, strings 0x63ce38..0x63cf6c | name string (D:\NC\df4\code\powerup.cpp); "PowerUp Defs", powerup_respawn; proven | 11 |
+| 0x48c6b0..0x48e1c0 | `effects.cpp` (ours) | effects | .bss 0x96d1c0..0x96dec8, strings 0x63cf7c..0x63cf7c | literal cut; EFFECT; uncertain | 24 |
+| 0x48e1c0..0x490bb0 | `rounds.cpp` (ours) | weapons | .bss 0x96eb50..0x9d71c0, strings 0x63d088..0x63d088 | XCU block 0x48e1c0 opens it; literal cut; "Rounds Divide Error"; probable | 19 |
+| 0x490bb0..0x495b30 | `glass.cpp` (ours) | world | .bss 0x9d77e0..0x9d7b38, strings 0x63d0a8..0x63d0c0 | XCU block 0x490bb0 opens it; literal cut; GLASS1..4; probable | 99 |
+| 0x495b30..0x498260 | `script.cpp` (ours) | scripts | .bss 0x9d7b3c..0x9dadd0, strings 0x63dd2c..0x63df20 | literal cut; "Script Report", force anim, WacScript, game.wac, the parser errors ("Unexpected ENDIF"); probable | 56 |
+| 0x498260..0x4991e0 | `serverlog.cpp` (ours) | network server | .bss 0x9ddc10..0x9ddca0, strings 0x63e6d8..0x63e8d8 | XCU block 0x498260 opens it; literal cut; the server status block (NUMMISSIONCOMPLETES, METPROTOCOL, BLOCK "SERVER"), _svrlog.txt; probable | 18 |
+| 0x4991e0..0x4a3320 | `server.cpp` (ours) | network server | .bss 0x9ddcc8..0x9e05d0, strings 0x63e8e4..0x63f178 | XCU block 0x4991e0 opens it; literal cut; "was denied entry", Speedhack, server_ProcessClientRequest, GCRC/ACRC (the CRC checks), STRSRV_*, UNITHELP, banned.txt, ServerGameOverStats, Team Names, server_PlayerAdd, PlayerRemovedCB, ServerCTA, server_ClientFiredRound; uncertain (several files) | 106 |
+| 0x4a3320..0x4ab870 | `srvgame.cpp` (ours) | network server | .bss 0x9e05e0..0x9e065c, strings 0x63f188..0x63f588 | XCU 0x4a3320 opens it; ServerGameOverStats, Team Names, STRMISC_BERZERK, server_PlayerAdd, PlayerRemovedCB, ServerCTA, server_ClientFiredRound; probable | 78 |
+| 0x4ab870..0x4aba70 | `snapshot.cpp` (ours) | network server | strings 0x63f59c..0x63f5e8 | literal cut; "%s%s%s%s%s%s", __%i, _FM/_FB, psp, "---"; uncertain | 1 |
+| 0x4aba70..0x4ad230 | `psp.cpp` (ours) | network server | .bss 0x9e0708..0x9e0b3c, strings 0x63f5ec..0x63f5f0 | XCU 0x4aba70 opens it; psp, "---"; probable | 15 |
+| 0x4ad230..0x4afa70 | `serverstat.cpp` (ours) | network server | .bss 0x9e476c..0x9ed600, strings 0x63f5f4..0x63f9c4 | literal cut; GameServerBaffleKey, MaxPlayers, MissionName, punt.log; uncertain | 11 |
+| 0x4afa70..0x4b3700 | `units.cpp` (ours) | network server | .bss 0x9ed60c..0x9ed6b4, strings 0x63f9d0..0x63fb60 | literal cut; STRSRV23, SPOS/ATT, the units of the players ("Unit #%ld ... disbanded"); uncertain | 44 |
+| 0x4b3700..0x4b4380 | `cheats.cpp` (ours) | network server | strings 0x63fb84..0x63fc20 | literal cut; "ItemDef Mod: Player:%s", "Imposter!!!"; uncertain | 3 |
+| 0x4b4380..0x4b57e0 | `gameloop.cpp` (ours) | game loop | strings 0x63fc40..0x63fc40 | XCU block 0x4b4380 opens it; literal cut; "Game Loop"; probable | 19 |
+| 0x4b57e0..0x4b6bd0 | `textmsg.cpp` (ours) | UI/HUD | .bss 0x9ed6b8..0x9ed6b8, strings 0x63fcd0..0x63ff2c | literal cut; the fonts (Impac38b.fnt, Arial16n.fnt), stdbox, "Triggered Text", "Message from Game Server", LT_PRIMARY_*; uncertain | 8 |
+| 0x4b6bd0..0x4b8360 | `respawn.cpp` (ours) | UI/menus | strings 0x63ff3c..0x64002c | literal cut; mnurelod.pcx, strcli*, STROVER_WNDTITLE_LOADOUT, STROVER_RESPAWN*, STROVER_CALLMEDIC; uncertain | 7 |
+| 0x4b8360..0x4b8910 | `screenshot.cpp` (ours) | renderer | .bss 0x9ed6d8..0x9ed6d8, strings 0x640044..0x640084 | literal cut; "Snap Buffer for TGA ss", SS%0.5d.tga/.pcx; probable | 2 |
+| 0x4b8910..0x4bd200 | `missionload.cpp` (ours) | world | .bss 0x9ededc..0x9fb430, strings 0x64009c..0x6403cc | literal cut; MISSIONNAME, SERVERNAME, "Fatal error loading particle d...", 'Mission:"%s"'; guard 0x4bd1e0 ends it; probable | 19 |
+| 0x4bd200..0x4bd560 | `loadutil.cpp` (ours) | file system | - | after guard 0x4bd1e0; no literals; uncertain | 6 |
+| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours) | file system | .bss 0x9fb440..0x9fbb36, strings 0x6416fc..0x6416fc | XCU 0x4bd560 opens it; dbf; probable | 15 |
+| 0x4be1f0..0x4bf500 | `dlgsound.cpp` (ours) | sound | .bss 0xa012e4..0xa033c0, strings 0x641708..0x641708 | literal cut; dlg%03i; uncertain | 28 |
+| 0x4bf500..0x4c2780 | `score.cpp` (ours) | game loop | .bss 0xa033c8..0xa034f4, strings 0x641de0..0x641e60 | XCU block 0x4bf500 opens it; literal cut; score.ini, "// NovaLogic Score INI file", FIELD/VAR/GAMETYPE; probable | 23 |
+| 0x4c2780..0x4c5ee0 | `errlog.cpp` (ours) | game loop | - | XCU block 0x4c2780 opens it; literal cut; _errlog.txt, the CPU vendor (AuthenticAMD), the dump files (%X.dmp, %s.map), IsDebuggerPresent, the GUID text; probable | 44 |
+| 0x4c5ee0..0x4c6620 | `tokfile.cpp` (ours) | game loop | .bss 0xa03510..0xa0458c, strings 0x642290..0x642290 | literal cut; _errlog.txt (the error log, 25 callers), the token file loader 0x4c6230 (file_OpenEx, then the tokenizer 0x4c64e0; ammodef.cpp calls it); probable | 10 |
+| 0x4c6620..0x4c7bf0 | `sysinfo.cpp` (ours) | game loop | .bss 0xa0498c..0xa04a18, strings 0x6422a0..0x642318 | literal cut; the CPU vendor (AuthenticAMD), GlobalMemoryStatus, the dump files (%X.dmp, %s.cht, %s.map), IsDebuggerPresent, the GUID text; uncertain | 15 |
+| 0x4c7bf0..0x4c8b70 | `vidtest.cpp` (ours) | renderer | .bss 0xa04a3c..0xa05344, strings 0x642348..0x642550 | literal cut; MEETS_REQUIREMENTS, NO_DIRECTX8, RESOLUTION_TEST*, VIDEO_CARD_LIST (the video test dialog); probable | 3 |
+| 0x4c8b70..0x4ca7c0 | `wpnslots.cpp` (ours) | weapons | .bss 0xa05360..0xa053a4, strings 0x6429f8..0x642a8c | XCU block 0x4c8b70 opens it; literal cut; "wpnslots_loadall:", WPN_CAR15M203HE; probable | 36 |
+| 0x4ca7c0..0x4cd9a0 | `weapon.cpp` (ours) | weapons | .bss 0xa05430..0xa11528, strings 0x642abc..0x64307c | literal cut; "weapon2:", weapon.def, the weapon parser ("missing end with weapon"), the anim objects of a weapon, claymorekillzone, kz_*; uncertain | 37 |
+| 0x4cd9a0..0x4cf140 | `wingman.cpp` (ours) | AI | .bss 0xa11628..0xa116a0, strings 0x643084..0x6431e8 | XCU block 0x4cd9a0 opens it; literal cut; wm_fire_at_will, wm_echelon_*, WINGMANMENU; guard 0x4cf120 inside; probable | 10 |
+| 0x4cf140..0x4d2200 | `wingmenu.cpp` (ours) | AI | - | after guard 0x4cf120; no literals (the WINGMANMENU literal at 0x4cf0a0 is the previous file's); uncertain | 19 |
+| 0x4d2200..0x4d4e00 | `arty.cpp` (ours) | weapons | .bss 0xa116a8..0xa116d0, strings 0x643228..0x643230 | literal cut; ARTYRND, USEGUN; uncertain | 33 |
+| 0x4d4e00..0x4d5ea0 | `marker.cpp` (ours) | UI/HUD | .bss 0xa116dc..0xa116e0, strings 0x643240..0x643254 | literal cut; lrgmarked, smlmarked; uncertain | 14 |
+| 0x4d5ea0..0x4d6700 | `menuctrl.cpp` (ours) | UI/menus | strings 0x643260..0x643328 | literal cut; MOUSE_IN_CTRLREG, LBUTTON_CTRLREG, the Bink video calls; uncertain | 5 |
+| 0x4d6700..0x4d7620 | `credits.cpp` (ours) | UI/menus | .bss 0xa116e8..0xa11750, strings 0x643330..0x643388 | XCU block 0x4d6700 opens it; literal cut; nlist.kda, SCROLL_RATE, bB_BackCred; probable | 16 |
+| 0x4d7620..0x4d7900 | `menus.cpp` (ours) | UI/menus | .bss 0xa146e0..0xa341b4, strings 0x644510..0x6468d0 | literal cut; dfvmenus.mnu, dfvplr.sav, prolog.BIK, game.bin; probable | 3 |
+| 0x4d7900..0x4da560 | `options.cpp` (ours) | UI/menus | .bss 0xa341b8..0xa346f8, strings 0x6468dc..0x647ca8 | literal cut; the options file (hostrequiresnovaworldlogin, mp_* options), fgn2.bin, MACRO_0; uncertain | 10 |
+| 0x4da560..0x4dc940 | `mnuplayer.cpp` (ours) | UI/menus | .bss 0xa34708..0xa352f8, strings 0x647cac..0x648060 | literal cut; CS_DEFAULTNAME, PUB*, NW*, tCOMP_SPLoadout*, SINGLEPLAYER/MULTIPLAYER, "update.exe %lu /force", MM_Currentpilot; uncertain | 25 |
+| 0x4dc940..0x4df180 | `mnumulti.cpp` (ours) | UI/menus | .bss 0xa3557c..0xa357f8, strings 0x648070..0x648304 | literal cut; *.bmx, MP_LAN, HG_RECOMMENDED_MAXPLAYERS, HO_SCORE_*, MP_HO_*, MP_STATUS_*, the game types (*_MP), bHost_Mis, ARMORY; uncertain | 41 |
+| 0x4df180..0x4e1a90 | `mnusingle.cpp` (ours) | UI/menus | .bss 0xa35800..0xa78f10, strings 0x64830c..0x6484b0 | literal cut; BRIEFING, *.bms, CS_SUPERFUZZY, CAMPAIGN_NAME%02d, Hyena.MMX, Loadout_SP, MisList.txt, LOCALFILE_PREFIX, Credits, LoadGame_SP; uncertain | 46 |
+| 0x4e1a90..0x4e28d0 | `mnucursor.cpp` (ours) | UI/menus | .bss 0xa78f18..0xa78f58, strings 0x6484c0..0x6485f8 | literal cut; HOURGLASS_CURSOR, df3.cmd, GOODCRC/BADCRC, the fatal error HTML, startup.htm, NWBrowser, ibrowse; uncertain | 14 |
+| 0x4e28d0..0x4e7210 | `keyremap.cpp` (ours) | input | .bss 0xa78fb4..0xa8703c, strings 0x648604..0x64886c | literal cut; REMAP_Keyboard/Joystick/Mouse, JOYBUTTON, keylist.k, def_keys.bin, default.key, userdef.key, the key actions; probable | 91 |
+| 0x4e7210..0x4e7e00 | `mnustats.cpp` (ours) | UI/menus | .bss 0xa870f0..0xaa7a40, strings 0x648a04..0x648a64 | literal cut; TIME_SECONDS, tPilotsStat%d, bBACPMP_Accept; uncertain | 13 |
+| 0x4e7e00..0x4ea570 | `mnupost.cpp` (ours) | UI/menus | .bss 0xaa7a4c..0xaa82d8, strings 0x648acc..0x648f84 | literal cut; MNU_POST, "Generic Error Strings", CV* (the session errors), JOINING_GAME_TITLE, MENUMUS.SBF, TXTWD_*, CHARACTERTYPE; uncertain | 24 |
+| 0x4ea570..0x4eb490 | `boxes.cpp` (ours) | renderer | .bss 0xaa82e0..0xaa8ea0, strings 0x648f94..0x648fb4 | XCU block 0x4ea570 opens it; literal cut; BoxTexA%p, BoxCtr%p; probable | 7 |
+| 0x4eb490..0x4ebea0 | `wake.cpp` (ours) | renderer | .bss 0xaa8eac..0xb1a474, strings 0x648fc0..0x648fd0 | XCU block 0x4eb490 opens it; literal cut; wakegrad.tga, wake5.tga; probable | 21 |
+| 0x4ebea0..0x4ed580 | `dxt.cpp` (ours) | renderer | strings 0x648fdc..0x648fdc | XCU block 0x4ebea0 opens it; literal cut; DXTTEMP; probable | 19 |
+| 0x4ed580..0x4efd52 | `cinema.cpp` (ours) | cinematics | .bss 0xb5a478..0xb5ba70, strings 0x64a0c8..0x64a290 | XCU block 0x4ed580 opens it; literal cut; PRIMARYCAMERA_INDEX, CHAPTERMARKER, LETTERBOX, TELETYPE, TEXTFADE, EDITFADE (the cut scene scripts), couri20b.fnt; probable | 34 |
+| 0x4efd52..0x4f3140 | `epilog.cpp` (ours) | cinematics | .bss 0xb5ba74..0xb5ba78, strings 0x64a2e4..0x64a584 | literal cut; bhd_Epil.tga, Epilog, STREPILOG_*, FLAGS, LOCALE; uncertain | 56 |
+| 0x4f3140..0x4f37f0 | `lod.cpp` (ours) | renderer | .bss 0xb5ba88..0xb5baf4, strings 0x64a598..0x64a598 | XCU block 0x4f3140 opens it; literal cut; LOD_FRAC, HULL; probable | 14 |
+| 0x4f37f0..0x4f43e0 | `hull.cpp` (ours) | renderer | .bss 0xb5bf00..0xb62318, strings 0x64ae78..0x64ae78 | XCU 0x4f37f0 opens it; HULL; probable | 19 |
+| 0x4f43e0..0x4f6150 | `sky.cpp` (ours) | renderer | .bss 0xb63320..0xb63df4, strings 0x64b288..0x64b428 | literal cut; cld_day1.pcx, fsun.3di, env/trn, water_opacity, lightning_rgb, terrain_rgb; probable | 17 |
+| 0x4f6150..0x4f75e0 | `grm.cpp` (ours) | renderer | .bss 0xb63df8..0xb78a34, strings 0x64b430..0x64b430 | XCU block 0x4f6150 opens it; literal cut; .GRM, .MDT, .TGA (PathAddExtension), basetexture, eyetexture; probable | 44 |
+| 0x4f75e0..0x4f8500 | `eyes.cpp` (ours) | renderer | .bss 0xb79230..0xb79a30, strings 0x64b43c..0x64b4dc | XCU 0x4f75e0 opens it; .MDT/.TGA, eyelimits, eyetexture, basetexture; probable | 12 |
+| 0x4f8500..0x4f8ec0 | `rendutil.cpp` (ours) | renderer | .bss 0xb79e28..0xb79e34, strings 0x64b4e8..0x64b4e8 | literal cut; "xxx"; no other literals; uncertain | 6 |
+| 0x4f8ec0..0x4f9f30 | `gsys.cpp` (ours) | renderer | .bss 0xb79ff8..0xb7fe54, strings 0x64b50c..0x64b530 | XCU block 0x4f8ec0 (7 entries) opens it; ReflectRamp, gsys_phong, GSysGray, GSysClip; probable | 32 |
+| 0x4f9f30..0x4fcbd0 | `texcache.cpp` (ours) | renderer | .bss 0xb7fe60..0xb80a68, strings 0x64b53c..0x64b57c | literal cut; the texture names (%s:%c, %s:CA:%c, %s:B:%c, %s:BA:%c), .PCX/.dds, .mdt; uncertain | 28 |
+| 0x4fcbd0..0x5009c0 | `mdtcache.cpp` (ours) | renderer | .bss 0xb80a6c..0xbea808 | XCU 0x4fcbd0 (empty ctor) opens it; no literals; probable | 28 |
+| 0x5009c0..0x506730 | `hud.cpp` (ours) | UI/HUD | .bss 0xbeaab8..0xbf6e4e, strings 0x64b600..0x64bd8c | XCU block 0x5009c0 (4 empty ctors) opens it; 3DIPower*, hudpos.def, hudfx.def, the HUD textures (compring.tga), MFD_*, hud_scope_*, hud_mission, STROVER_GAMETYPE, HUDTARGETCAM*, HUDDECLUT_*; probable (several files) | 54 |
+| 0x506730..0x50b970 | `hudmisc.cpp` (ours) | UI/HUD | .bss 0xbf6e78..0xbf6ef0, strings 0x64bf24..0x64c094 | XCU block 0x506730 opens it; literal cut; "(%s,%d)", Hud_Malfunction, strcli*, MFD1.PCX, "!Taking over ..."; probable | 43 |
+| 0x50b970..0x50c000 | `logfile.cpp` (ours) | file system | strings 0x64c0b0..0x64c0b0 | literal cut; "%s: %ld", ReadFile/WriteFile; uncertain | 5 |
+| 0x50c000..0x50e6f0 | `lights.cpp` (ours) | renderer | .bss 0xbf6f0c..0xc4ef74, strings 0x64c0d0..0x64c198 | XCU block 0x50c000 opens it; literal cut; the pixel shaders (ps.1.1), texlightspot1d, texlight2d; probable | 39 |
+| 0x50e6f0..0x50fb80 | `models.cpp` (ours) | renderer | .bss 0xc4ef78..0xc517b4, strings 0x64c1a8..0x64c1a8 | literal cut; upl.3di; probable (several files) | 12 |
+| 0x50fb80..0x519180 | `gpm.cpp` (ours) | renderer | .bss 0xc517f0..0xd0628c, strings 0x64c1b8..0x64c5e8 | XCU block 0x50fb80 (15 entries: 12 objects with destructors) opens it; GPM VStream/RPSVerts/Lightinfo, ladder volumes, "Model Count", "Created VB - *", "GPM CModel/OccData/RModel", .3DI; probable | 86 |
+| 0x519180..0x51dc70 | `scores.cpp` (ours) | UI/menus | .bss 0xd06300..0xd0c698, strings 0x64c974..0x64d234 | literal cut; "Mission Names", STR_VC%02iM%02i, STROVER_SLOT*, SCORE_*, STROVER_STATFIELD*, "!Mission Over", "!Top Players", STROVER_ENDGAMECOND_*, the objectives (STRWINCOND), Emotes, "MP Game Stats", Stats%03ld.txt; uncertain (several files) | 35 |
+| 0x51dc70..0x51de90 | `scorescr.cpp` (ours) | UI/menus | .bss 0xd0c6a0..0xd0c6a0, strings 0x64d244..0x64d244 | literal cut; STROVER53; uncertain | 3 |
+| 0x51de90..0x521600 | `ocean.cpp` (ours) | renderer | .bss 0xd4c6e8..0xd96860, strings 0x64d4a8..0x64d574 | XCU 0x51de90 opens it; ps.1.1 texm, sky1/sky2, w2a/w2b; probable | 30 |
+| 0x521600..0x526f80 | `render.cpp` (ours) | renderer | .bss 0xd96870..0xdf3724, strings 0x64d57c..0x64d6a4 | XCU block 0x521600 opens it; literal cut; "render_TOC() : too many planes", "render_VPT() : too many global"; probable | 43 |
+| 0x526f80..0x52a8d0 | `scorch.cpp` (ours) | effects | .bss 0xdf4730..0xe04820, strings 0x64d6d8..0x64f704 | XCU block 0x526f80 opens it; literal cut; scorch1.tga, Effect_BldGlassExp, "SCAR RVERTS/RFACES/RDATA"; probable | 29 |
+| 0x52a8d0..0x52ced0 | `shaders.cpp` (ours) | renderer | .bss 0xe04828..0xe07298, strings 0x64f718..0x64faa4 | XCU block 0x52a8d0 opens it; literal cut; the pixel and vertex shaders (ps.1.1, dp4); guard 0x52ceb0 inside; probable | 29 |
+| 0x52ced0..0x533d20 | `vshaders.cpp` (ours) | renderer | .bss 0xe08738..0xe0ca58, strings 0x64fb14..0x6529fc | after guard 0x52ceb0; the vertex shaders (dp4, add r5.xyz) and pixel shaders; uncertain | 37 |
+| 0x533d20..0x536af0 | `shadow.cpp` (ours) | renderer | .bss 0xe0ca78..0xe142a8, strings 0x652a8c..0x652a8c | XCU block 0x533d20 opens it; literal cut; shadowztex; uncertain (several files) | 54 |
+| 0x536af0..0x537450 | `rstream1.cpp` (ours) | renderer | .bss 0xe142b0..0xe19dec | XCU 0x536af0 (object with destructor) opens it; no literals; uncertain | 16 |
+| 0x537450..0x538260 | `rstream2.cpp` (ours) | renderer | .bss 0xe19df0..0xe3b944 | XCU block 0x537450 opens it; no literals; uncertain | 15 |
+| 0x538260..0x538900 | `rstream3.cpp` (ours) | renderer | .bss 0xe3bf98..0xe5d734 | XCU 0x538260 opens it; no literals; uncertain | 11 |
+| 0x538900..0x5397f0 | `polytrn.cpp` (ours) | terrain | .bss 0xe5d738..0xe6d91c, strings 0x652b9c..0x652bb4 | XCU block 0x538900 opens it; LodStorageStream, DPTH/POLY/CPT0 (the streams of the terrain LODs); probable | 19 |
+| 0x5397f0..0x53fa40 | `polytrn2.cpp` (ours) | terrain | .bss 0xe6d924..0xe8ef30, strings 0x652bf0..0x653298 | XCU block 0x5397f0 (7 entries) opens it; TSD_NULL, qburn01.tga, PolyTrn colormap/mips/Shd/Foliagemap/Charmap/Depth; probable | 55 |
+| 0x53fa40..0x542300 | `polytrnmp.cpp` (ours) | terrain | .bss 0xe8ef3c..0xe91910, strings 0x6532a8..0x6535a4 | XCU 0x53fa40 opens it; "PolyTrn MP TileData", c4mapicn.pcx, the sector checks, polytrn_* settings; probable | 24 |
+| 0x542300..0x54b440 | `tiles.cpp` (ours) | terrain | .bss 0xe9191c..0xe91a88, strings 0x6535b4..0x653620 | literal cut; TIL; iostream initialisers 0x546df0; "missing locale facet" (the STL locale COMDATs of its first user); guard block 0x54b3e0 ends it; probable | 242 |
+| 0x54b440..0x559250 | `particle.cpp` (ours) | particles | .bss 0xe91b18..0xe91c50, strings 0x653970..0x65444c | XCU 0x54b440 after the guard block 0x54b3e0; the XCU order 0x558300 (iostream), 0x54b440..0x54b480 joins 0x54b440..0x559250 into one object; particle pool, pdefs, particledef/effectdef/tabledef, _ParticleManager; guard block 0x559210; proven | 185 |
+| 0x559250..0x560c40 | `ptlfiles.cpp` (ours) | particles | .bss 0xe91c58..0xe934fc, strings 0x654c68..0x654ce8 | after guard block 0x559210; ParticlePage, "particle wrap", ptl\*.ptu/.ptg/.ptl, "Particle Effect Not Found!", stockeffect; uncertain | 121 |
+| 0x560c40..0x561590 | `sndbank.cpp` (ours) | sound | strings 0x655700..0x655960 | literal cut; GEcho, SBF0, SCR0 (the sound bank file); 30 communal references; uncertain | 30 |
+| 0x561590..0x562170 | `sndscript.cpp` (ours) | sound | strings 0x655968..0x6559b8 | literal cut; "Script Data Block", "Listing not available"; uncertain | 66 |
+| 0x562170..0x5637f0 | `sndtrig.cpp` (ours) | sound | .bss 0xe93600..0xe93700, strings 0x6559d0..0x655a6c | literal cut; SNDTRIG TRIGGERS/DATA/SOUND/SETS, LAYER MEMBERS; uncertain | 27 |
+| 0x5637f0..0x563ba0 | `fastmem.c` (ours) | C library: memory | strings 0x655a80..0x655a90 | literal cut; _fastmem.txt; communal globals (a C object); uncertain | 15 |
+| 0x563ba0..0x563e90 | `memmgr.c` (ours) | C library: memory | .bss 0xe93708..0xe93708, strings 0x655a98..0x655bd4 | literal cut; "Max Pointers used", mem_DumpStatsToFile, [TEMPMEM]/[SYSMEM]/[MEMMGR]; probable | 9 |
+| 0x563e90..0x565020 | `file.c` (ours) | C library: file system | strings 0x655c00..0x655c98 | literal cut; "LOADED FILE: %s", file_Create, file_OpenEx, file_FileSizeEx, file_LoadFileEx, file_RawLoaderEx, file_RawLoadBlockEx; also in dfbhdmed.exe (0x48f8f0); probable | 23 |
+| 0x565020..0x56534f | `textmgr.c` (ours) | C library: text | strings 0x655cac..0x655cac | literal cut; "TEXTMGR Resource"; uncertain | 9 |
+| 0x56534f..0x566750 | `config.c` (ours) | C library: text | strings 0x655cd4..0x655d5c | literal cut; the config file parser (config labels/elements, string table); uncertain | 16 |
+| 0x566750..0x567d60 | `input.c` (ours) | C library: input | strings 0x655d6c..0x655d6c | literal cut; "%[^=]=%[^; ]", ClientToScreen, SetCursorPos, PeekMessage; uncertain | 25 |
+| 0x567d60..0x56a200 | `window.c` (ours) | C library: game loop | .bss 0xe9371c..0xe93720, strings 0x655f88..0x65644c | literal cut; DefWindowProc, NLGAMECLASS, WinMain 0x569e60, the exception report ("EIP = ", SYSTEM dump), _audovr.txt; probable (several files) | 39 |
+| 0x56a200..0x56afe0 | `keyboard.c` (ours) | C library: input | .bss 0xe93730..0xe937d4, strings 0x656468..0x656468 | literal cut; "Software Error", GetKeyboardState, joyGetDevCaps; uncertain | 22 |
+| 0x56afe0..0x56b980 | `joystick.c` (ours) | C library: input | .bss 0xe937d8..0xe9382c, strings 0x656480..0x656480 | literal cut; "#%ld", joyGetNumDevs, joyGetPosEx; uncertain | 11 |
+| 0x56b980..0x56bbd0 | `audiowav.c` (ours) | C library: sound | strings 0x656488..0x656488 | literal cut; AudioWav; uncertain | 12 |
+| 0x56bbd0..0x56c970 | `reverb.c` (ours) | C library: sound | .bss 0xe93830..0xe93998, strings 0x656494..0x656494 | literal cut; Reverb; uncertain | 19 |
+| 0x56c970..0x56d4c0 | `pff.c` (ours) | C library: file system | strings 0x6564a4..0x6564e8 | literal cut; "PFF ENTRIES", pffmgr, "PFF LOADED FILE"; also in dfbhdmed.exe (0x4903c0); probable | 10 |
+| 0x56d4c0..0x56e010 | `pcx.c` (ours) | C library: images | .bss 0xe9399c..0xe939b0, strings 0x6564f8..0x65652c | literal cut; "Pcx loadimage", "PCX Image"; probable | 14 |
+| 0x56e010..0x56e680 | `dsound.c` (ours) | C library: sound | strings 0x65653c..0x656568 | literal cut; "DirectSound unable to create Primary/Secondary buffer"; probable | 6 |
+| 0x56e680..0x56f2e0 | `memmap.c` (ours) | C library: memory | .bss 0xe939b8..0xe939b8, strings 0x6565a4..0x656790 | literal cut; the memory map dump ("# USED $%8.8lx", "# FREE"); uncertain | 29 |
+| 0x56f2e0..0x56f4c0 | `strres.c` (ours) | C library: menus | strings 0x6567dc..0x656868 | literal cut; [STRING_RESOURCE]; probable | 1 |
+| 0x56f4c0..0x56f75c | `string.c` (ours) | C library: menus | strings 0x656870..0x6568a4 | [STRING_RESOURCE] count; [STRING]; uncertain | 6 |
+| 0x56f75c..0x570490 | `menures.c` (ours) | C library: menus | strings 0x6568d4..0x656a88 | literal cut; the primitive type names (SPRITE, CURSOR, SOUND, LIST, FONT), "Menu resource file", SNEWSCREEN, NO_SOUND, GROUP_DEF_BUTTON; uncertain | 21 |
+| 0x570490..0x570b50 | `screen.c` (ours) | C library: menus | strings 0x656a8c..0x656be4 | literal cut; [SCREEN]; probable | 11 |
+| 0x570b50..0x571820 | `wnd.c` (ours) | C library: menus | .bss 0xe939c8..0xe93a54, strings 0x656c1c..0x656c64 | literal cut; ZORDER, [WND]; probable | 17 |
+| 0x571820..0x572ea0 | `button.c` (ours) | C library: menus | .bss 0xe93a6c..0xe93a84, strings 0x656c98..0x656e94 | literal cut; *_CALLBACK, [BUTTON]; probable | 12 |
+| 0x572ea0..0x573930 | `hotstr.c` (ours) | C library: menus | strings 0x656ed0..0x656ed0 | literal cut; "char* Hot string"; uncertain | 5 |
+| 0x573930..0x574480 | `font.c` (ours) | C library: menus | strings 0x656ee4..0x656f3c | literal cut; NORM_BG/DIS_FG, [FONT]; probable | 19 |
+| 0x574480..0x575230 | `text.c` (ours) | C library: menus | strings 0x656f74..0x657048 | literal cut; MULTI_*, [TEXT]; probable | 18 |
+| 0x575230..0x5766a0 | `scrollbar.c` (ours) | C library: menus | .bss 0xe93a88..0xe93a88, strings 0x657088..0x657140 | literal cut; [SCROLLBAR]; probable | 17 |
+| 0x5766a0..0x576a00 | `image.c` (ours) | C library: menus | strings 0x6571c0..0x657dc0 | literal cut; STANDARD, [IMAGE]; probable | 8 |
+| 0x576a00..0x5772b0 | `list.c` (ours) | C library: menus | strings 0x657df0..0x657e1c | literal cut; CELL_HEIGHT, RENDERCB, CELLS; uncertain | 6 |
+| 0x5772b0..0x5775e0 | `cursor.c` (ours) | C library: menus | .bss 0xe93a8c..0xe93a90, strings 0x657e24..0x657e50 | literal cut; [CURSOR]; probable | 11 |
+| 0x5775e0..0x577a90 | `elements.c` (ours) | C library: menus | strings 0x657e80..0x657e88 | literal cut; TYPE, [ELEMENTS]; probable | 10 |
+| 0x577a90..0x577e90 | `sprite.c` (ours) | C library: menus | strings 0x657eb4..0x657ee8 | literal cut; RATE, [SPRITE]; probable | 10 |
+| 0x577e90..0x577fe0 | `rgb.c` (ours) | C library: menus | strings 0x657f18..0x657f48 | literal cut; BLUE, [RGB]; probable | 3 |
+| 0x577fe0..0x578440 | `token.c` (ours) | C library: text | strings 0x657f74..0x65808c | literal cut; the token parser ("Unexpected new line in quoted string", "Expected '; ' got '%c'"); its 0x4c6230 is called by ammodef.cpp; probable | 1 |
+| 0x578440..0x5a89a0 | (d3dx8.lib) | middleware | - | D3DX 8: d3dxmath.obj's WithinEpsilon to inflate_fast; known | 866 |
+| 0x5a89a0..0x5aa7e0 | `glib.cpp` (ours) | GLib2 | .bss 0xe94898..0xe96840 | XCU block 0x5a89b0 (6 empty ctors, 2 with destructors); the window/device of GLib2; probable | 55 |
+| 0x5aa7e0..0x5aafe0 | `gsnap.cpp` (ours) | GLib2 | .bss 0xe96848..0xe96848, strings 0x65bc6c..0x65bc6c | literal cut; "Taking Snapshot"; uncertain | 7 |
+| 0x5aafe0..0x5ab270 | `gversion.cpp` (ours) | GLib2 | strings 0x65bc80..0x65bc9c | XCU block 0x5aafe0 opens it; literal cut; "Mismatched GLib version!", GLib2; probable | 11 |
+| 0x5ab270..0x5acff0 | `gimage.cpp` (ours) | GLib2 | .bss 0xe96854..0xe96c60, strings 0x65bca4..0x65bdcc | literal cut; GImage, "Setting Gamma", "QA - Please include the following", "GImage semaphore error!!"; uncertain | 36 |
+| 0x5acff0..0x5af170 | `gfont.cpp` (ours) | GLib2 | .bss 0xe96c68..0xe9bc6c, strings 0x65bde8..0x65bdf0 | literal cut; GFONT%8X, FNT0, CreateDIBSection, CreateFont; probable | 25 |
+| 0x5af170..0x5afcd0 | `gsysinfo.cpp` (ours) | GLib2 | strings 0x65c764..0x65c888 | XCU block 0x5af170 opens it; literal cut; the CPU and memory report (GetSystemInfo); probable | 4 |
+| 0x5afcd0..0x5b23c0 | `gdevice.cpp` (ours) | GLib2 | .bss 0xe9e098..0xe9e564, strings 0x65c890..0x65ceb4 | literal cut; "Error: Could not create Direct3D", CreateDevice, "Resetting device", GHW.TXT, the workarounds; ValidateDisplayMode; probable (several files) | 31 |
+| 0x5b23c0..0x5b5330 | `gpermute.cpp` (ours) | GLib2 | .bss 0xe9e634..0xecd078, strings 0x65cee4..0x65cf70 | XCU block 0x5b23c0 opens it; literal cut; "Override 0..3", "Forced Permutation Match"; probable | 42 |
+| 0x5b5330..0x5b6e00 | `gtarget.cpp` (ours) | GLib2 | .bss 0xecd090..0xecd098, strings 0x65cfb0..0x65d050 | literal cut; GTarget::Select, GTarget::GetSnapshot; probable | 17 |
+| 0x5b6e00..0x5b8960 | `gtexture.cpp` (ours) | GLib2 | .bss 0xecd0e8..0xecd978, strings 0x65d0ac..0x65d0ac | XCU block 0x5b6e00 opens it; literal cut; GTexture::InitFromMemory; probable | 33 |
+| 0x5b8960..0x5b8cd0 | `gobject.cpp` (ours) | GLib2 | strings 0x65d0f0..0x65d3cc | literal cut; "All objects have been deallocated", the class names (GMaterial, GEnvCube, GTexture, GTarget), the D3DFMT names, c32_d32; probable | 4 |
+| 0x5b8cd0..0x5baaf0 | `gateapi.c` (ours) | in-game browser interface | .bss 0xecd97c..0xecdb94, strings 0x65d3f0..0x65d3f0 | the code that dfbhdlc.exe does not have (0x5b8cd0..0x5baaf0): one C object of cl 8966 (dfbhdlc.exe has 39, not 40); GATEAPI; the tokenizer 0x5b8d60 is also in IBGL.dll; proven | 50 |
+| 0x5baaf0..0x5bb3f0 | `netapi.cpp` (ours) | network library | .bss 0xecdb98..0xecdc24, strings 0x65dcf4..0x65dcf4 | XCU 0x5baaf0 (object with destructor); NetAPISession; probable | 42 |
+| 0x5bb3f0..0x5bc760 | `msgbuf.cpp` (ours) | network library | .bss 0xecdc28..0xecddd8, strings 0x65e458..0x65e458 | literal cut; MessageBuffer, CoCreateInstance (DirectPlay); uncertain | 26 |
+| 0x5bc760..0x5bc920 | `dplay.cpp` (ours) | network library | .bss 0xecdee0..0xecdee0, strings 0x65e468..0x65e468 | literal cut; DPNAME; uncertain | 5 |
+| 0x5bc920..0x5bd870 | `inet.cpp` (ours) | network library | .bss 0xecdf68..0xecdf88, strings 0x65e500..0x65e564 | XCU block 0x5bc920 opens it; literal cut; "MessageBuffer (inet_Init)", "file buffer (NetFile::Load)", _nstmout.txt, _nsinv.txt, _nsnoj.txt; probable | 44 |
+| 0x5bd870..0x5bfc90 | `netsock.cpp` (ours) | network library | .bss 0xecdfc8..0xece420, strings 0x65e570..0x65e728 | literal cut; NetSock.enumthread, NetSock.serverthread, CUST_ID.DAT, LOSEPCKT.NFO, netdump.txt, "%s joined", "%s removed"; uncertain | 84 |
+| 0x5bfc90..0x5c05e0 | `socket.cpp` (ours) | network library | .bss 0xed0428..0xed042c, strings 0x65eb48..0x65eb48 | literal cut; "local_buffer (socket_CommonInit)"; uncertain | 8 |
+| 0x5c05e0..0x5c0a70 | `compress.cpp` (ours) | network library | .bss 0xed0430..0xee0454, strings 0x65eb6c..0x65eba0 | literal cut; init_compression, CMPRSS??.DLL (LoadLibrary); probable | 12 |
+| 0x5c0a70..0x5c18f0 | `connect.cpp` (ours) | network library | .bss 0xee0458..0xee045c, strings 0x65ebb0..0x65ebb0 | literal cut; connect_data_ptr; uncertain | 35 |
+| 0x5c18f0..0x5c1c1f | `que.cpp` (ours) | network library | .bss 0xee0464..0xee0464, strings 0x65ebc4..0x65ec28 | literal cut; que->QueBuffer, "QUE FULL", "NEGATIVE QUE COUNT"; probable | 7 |
+
+The rows are the rows of the scorer (`progress.py`'s enumeration with the
+splits and the exclusions of `progress/`).
+
+### Notes on the map
+
+* The C objects: `animmap.c`, the C library 0x5637f0..0x578440 (32 rows
+  here) and `gateapi.c` (see below). Their uninitialised globals are
+  communal. The sound files 0x560c40..0x5637f0 have only communal
+  references, no EH and no `new`: they can be C objects too. With them the
+  count is near the 40 C objects of 8966.
+* The C library 0x5637f0..0x578440 is also in `dfbhdmed.exe`
+  (`file.c` at 0x48f8f0, `pff.c` at 0x4903c0, after GLib2). `dfbhdmed.exe`
+  has no object of cl 8799, thus this library is of cl 8966.
+* `0x55bf30`, the empty destructor that each `<string>` guard registers,
+  is a row inside `ptlfiles.cpp` (ours), not in the first file that uses
+  it.
+* `0x4c6230`, the token file loader that `ammodef.cpp` calls, is in
+  `tokfile.cpp` (ours); the token parser `token.c` (ours) is at 0x577fe0.
+
+### The subsystems
+
+The files of a subsystem are not next to each other: the link order mixes
+them. "Range" is from the first to the last file of the subsystem. Use the
+work packages (below) to give work to agents.
+
+| Subsystem | Range | Files | Rows | KiB |
+|---|---|---|---|---|
+| actions | 0x401000..0x401fd0 | 1 | 15 | 3 |
+| objects | 0x401fd0..0x48c6b0 | 9 | 212 | 74 |
+| AI | 0x406690..0x4d2200 | 8 | 212 | 60 |
+| weapons | 0x40f280..0x4d4e00 | 11 | 267 | 102 |
+| animation | 0x4114b0..0x418190 | 3 | 31 | 18 |
+| network client | 0x41cb60..0x427a30 | 3 | 91 | 32 |
+| UI/HUD | 0x424490..0x50b970 | 9 | 250 | 89 |
+| UI/menus | 0x429a40..0x51de90 | 17 | 356 | 133 |
+| vehicles | 0x42fef0..0x449870 | 4 | 97 | 41 |
+| file system | 0x4318c0..0x50c000 | 5 | 77 | 12 |
+| game loop | 0x43c000..0x4c7bf0 | 10 | 255 | 67 |
+| sound | 0x442460..0x5637f0 | 6 | 239 | 29 |
+| effects | 0x455059..0x52a8d0 | 3 | 113 | 49 |
+| input | 0x45c2b0..0x4e7210 | 2 | 101 | 24 |
+| world | 0x46acb0..0x4bd200 | 6 | 255 | 143 |
+| network | 0x485120..0x4884f0 | 2 | 41 | 9 |
+| network server | 0x4865a0..0x4b4380 | 9 | 278 | 115 |
+| scripts | 0x495b30..0x498260 | 1 | 56 | 9 |
+| renderer | 0x4b8360..0x538900 | 25 | 624 | 216 |
+| cinematics | 0x4ed580..0x4f3140 | 2 | 90 | 22 |
+| terrain | 0x538900..0x54b440 | 4 | 340 | 74 |
+| particles | 0x54b440..0x560c40 | 2 | 306 | 86 |
+| C library: memory | 0x5637f0..0x56f2e0 | 3 | 53 | 4 |
+| C library: file system | 0x563e90..0x56d4c0 | 2 | 33 | 7 |
+| C library: text | 0x565020..0x578440 | 3 | 26 | 6 |
+| C library: input | 0x566750..0x56b980 | 3 | 58 | 11 |
+| C library: game loop | 0x567d60..0x56a200 | 1 | 39 | 9 |
+| C library: sound | 0x56b980..0x56e680 | 3 | 37 | 5 |
+| C library: images | 0x56d4c0..0x56e010 | 1 | 14 | 2 |
+| C library: menus | 0x56f2e0..0x577fe0 | 16 | 175 | 35 |
+| middleware | 0x578440..0x5a89a0 | 1 | 866 | 193 |
+| GLib2 | 0x5a89a0..0x5b8cd0 | 11 | 265 | 64 |
+| in-game browser interface | 0x5b8cd0..0x5baaf0 | 1 | 50 | 7 |
+| network library | 0x5baaf0..0x5c1c1f | 9 | 263 | 28 |
+
+### The work packages
+
+Each package is a contiguous range of files. An agent takes one package
+and writes its files in address order.
+
+| Package | Range | KiB | Files | Rows | Contents |
+|---|---|---|---|---|---|
+| P0 | 0x401000..0x418190 | 92 | 12 | 305 | AI, actions, object types, ammunition, animation (packages 1-3, in progress) |
+| P1 | 0x418190..0x429a40 | 70 | 10 | 260 | characters, the object blocks (DCB), the network client and its overlays |
+| P2 | 0x429a40..0x43d6a0 | 79 | 8 | 224 | the command map, the briefing, the vehicles (control, helicopter, rotor), the save games |
+| P3 | 0x43d6a0..0x45c2b0 | 123 | 13 | 380 | the dialogs, the mission speech, the triggers, the FARP, the aircraft AI, the weapons and explosions |
+| P4 | 0x45c2b0..0x46acb0 | 58 | 8 | 158 | the key names, the help and loadout menus, the pilot, the overlays, the item definitions, the game's start-up (`main.cpp`, ours) |
+| P5 | 0x46acb0..0x495b30 | 171 | 12 | 364 | the world: terrain map, the mission and .bms files, NovaWorld, the server ini, the player, powerups, effects, rounds, glass |
+| P6 | 0x495b30..0x4b4380 | 122 | 9 | 332 | the scripts and the game server |
+| P7 | 0x4b4380..0x4d7620 | 140 | 21 | 369 | the game loop, text messages, respawn, screenshots, mission load, score, the token files, sysinfo, the video test, the weapon definitions, wingmen, artillery |
+| P8 | 0x4d7620..0x4ea570 | 75 | 9 | 267 | the menus (options, single and multiplayer, key remap, post-game) |
+| P9 | 0x4ea570..0x50c000 | 134 | 17 | 439 | renderer 1: boxes, wakes, DXT, the cinematics, LOD, sky, models (GRM), GSys, texture cache; the HUD |
+| P10 | 0x50c000..0x538900 | 178 | 14 | 439 | renderer 2: lights, models (GPM), the score screens, ocean, render, scorch, shaders, shadow |
+| P11 | 0x538900..0x5637f0 | 171 | 9 | 769 | the terrain (PolyTrn, tiles), the particles, the sound banks and sound triggers |
+| P12 | 0x5637f0..0x578440 | 83 | 32 | 435 | the C library: memory, files, PFF, text, config, input, the window and WinMain, audio, PCX, DirectSound, the menu primitives, the token parser |
+| - | 0x578440..0x5a89a0 | 193 | 1 | 866 | D3DX (middleware, not written) |
+| P13 | 0x5a89a0..0x5c1c1f | 100 | 21 | 578 | the libraries after D3DX: GLib2, the in-game browser interface, the network library |
+
+### The shared headers: who owns them
+
+The written files have six headers. Each header has one owner package.
+Only the owner changes a header. Another package that needs a change sends
+it to the owner, or puts its declarations in a header of its own.
+
+| Header | Holds now | Owner | Proposal |
+|---|---|---|---|
+| `object.h` | `VECTOR`, `PLACE`, `POINT3`, `MATRIX`, the meshes and `MODEL`, `OBJDEF`, `OBJINFO`, `EFFECT`, `OBJECT`, `PARTICLE`, `PATH`, `FixedMul`/`FixedMul22`/`FixedDiv` | P0 (objects) | Almost all files include it, thus keep it stable. Move the math (`VECTOR`, `PLACE`, `POINT3`, `MATRIX`, the fixed-point inlines) to `vecmath.h`, the meshes and `MODEL` to `model.h` (owner P9, renderer), `PARTICLE` to `particle.h` (owner P11) and `EFFECT` to `effect.h` (owner P5). `object.h` includes them, thus no file changes |
+| `objtype.h` | `OBJTYPE`, `OBJCLASS`, `EFFECTPARAMS`, `EVENT`, `HITDEF`, `GROUPSTATE`, `DOOR` | P0 (objects) | Keep |
+| `ai.h`, `ainode.h`, `aipath.h` | the brains, the teams and the tasks; the AI nodes; the paths | P0 (AI) | Keep. P3 (`aiplane.cpp`) and P7 (`wingman.cpp`) add their declarations in `aiplane.h` and `wingman.h` |
+| `action.h` | `ITEMDEF`, `WEAPONSTATS`, `WEAPONDEF`, `WEAPON`, `ACTION`, `ACTIONFUNC`, `TOKENS` | P0 (actions) | Move `ITEMDEF`, `WEAPONSTATS`, `WEAPONDEF` and `WEAPON` to `weapon.h` (owner P7, `weapon.cpp` and `wpnslots.cpp`); move `TOKENS` and the token file functions to `tokfile.h` (owner P7, `tokfile.cpp`) |
+| `ammodef.h`, `animmap.h` | the ammunition definitions; the animation names | P0 | Keep |
+
+New headers, one owner each:
+
+| Header | Owner | For |
+|---|---|---|
+| `client.h` | P1 | the client messages and overlays |
+| `vehicle.h` | P2 | control, helicopter, rotor, FARP (P3 adds to it through P2) |
+| `dialog.h`, `trigger.h` | P3 | the dialogs, the mission speech, the triggers |
+| `items.h` | P4 | the item definitions (`itemdefs.cpp`); the item arrays of `items.cpp` stay in `object.h` |
+| `world.h`, `effect.h` | P5 | the map and mission files, the player, powerups, effects, rounds |
+| `script.h`, `server.h` | P6 | the scripts, the game server |
+| `game.h`, `weapon.h`, `tokfile.h` | P7 | the game loop, the score, the weapon definitions, the token files |
+| `menu.h` | P8 | the game's menus (over the C library's menu primitives) |
+| `model.h`, `render.h`, `hud.h` | P9, P10 (P9 owns `model.h` and `hud.h`, P10 owns `render.h`) | the renderer and the HUD |
+| `terrain.h`, `particle.h`, `sound.h` | P11 | the terrain, the particles, the game's sound files |
+| `nlib.h` (C, `extern "C"` guards) | P12 | the C library: memory, files, PFF, text, config, input, window, audio, menu primitives, tokens |
+| `glib.h`, `netlib.h`, `gateapi.h` | P13 | GLib2, the network library, the browser interface |
+
+## The libraries after D3DX (0x5a89a0..0x5c1c1f)
+
+The link put three groups of code after `d3dx8.lib`:
+
+1. **GLib2** (0x5a89a0..0x5b8cd0, 11 rows of the map): NovaLogic's graphics
+   library ("GLib2 Release Version", "Mismatched GLib version!"): the
+   window and device of Direct3D 8, `GImage`, `GFont`, the system report,
+   the device workarounds, `GTarget`, `GTexture`, the object list
+   ("All objects have been deallocated"). It is C++: it calls `new`
+   (0x5c1d69) and `delete` (0x5c1d5e) and has EH frames. `dfbhdmed.exe`
+   also has it (0x4822c0..0x48b3f0, in a different order, as a static
+   library gives it), and `dfbhdmed.exe` has no object of cl 8799. Thus
+   GLib2 is probably not of cl 8799.
+2. **The in-game browser interface** (0x5b8cd0..0x5baaf0): `dfbhdlc.exe`
+   does not have these 0x1e20 bytes (its code after them is 0x1e20 bytes
+   lower: 0x5bab30 is 0x5b4d10 there). Its Rich header has one C object
+   of 8966 fewer (39), the same 21 objects of 8799, and no implib 7.10
+   (`IBrowse.lib`). Thus this range is one C object of cl 8966. The
+   tokenizer 0x5b8d60 and the functions 0x5b8e40, 0x5b96d0, 0x5ba290,
+   0x5baac0 have the same instructions as functions of `IBGL.dll`
+   (0x1000cd70, 0x1000cbb0, 0x10010ce0, 0x10010ca0, 0x1000dac0).
+3. **The network library** (0x5baaf0..0x5c1c1f, 9 rows): `NetAPISession`,
+   `MessageBuffer` (DirectPlay through `CoCreateInstance`), `DPNAME`, the
+   `inet` layer and `NetFile`, `NetSock` (the threads, CUST_ID.DAT,
+   LOSEPCKT.NFO, netdump.txt), the sockets, the compression (it loads
+   `CMPRSS??.DLL`), the connections, the message queues. Many small
+   functions are called only through tables. It has no `new`, no
+   `delete` and no EH. `dfbhdmed.exe` and `IBGL.dll` do not have it.
+
+**The 21 objects of cl 8799.** They are not GLib2 and not the C library
+(both are in `dfbhdmed.exe`, which has no 8799 object), and not the
+browser interface (above). The best candidate is the network library: it
+is a static library (after `d3dx8.lib`), only the game links it, and its
+size and its many small objects agree with 17 C++ and 4 C objects. This is
+not proven: no code difference between 8799 and 8966 is known. To test
+it, build one network file with `SP4_FILES` and with 8966 and compare
+them with the retail bytes. `IBGL.dll` has 13 C objects of 8799, but
+`IBGL.dll` does not contain the network library (none of its strings), and
+it shares only the five small functions above with `dfbhd.exe`. Thus
+`IBGL.dll`'s 8799 objects are another library of NovaLogic's.
+
+## The assembly sections
+
+`_text` (0x5e5000..0x60f1a0) and `_TEXT` (0x610000..0x61000c) are the
+objects of `masm 6.14` (build 8444; the Rich header counts 3 objects).
+They are the sound mixer of the C library:
+
+* 0x5e5000..0x5e5150: glue code. It calls the C library's memory
+  (0x5638a0, 0x563a20), the error box (0x469830) and the exit
+  (0x569020).
+* 0x5e5150..0x605320 and 0x6060c0..0x60c380: tables (data in the code
+  section).
+* 0x605320..0x6060c0: the mixer (MMX: `pmulhw`, `paddsw`). `audiowav.c`
+  (ours) and `sndbank.cpp` (ours) call it.
+* 0x60c380..0x60d9d2: the DirectSound glue (`dsound.c` and `window.c`
+  call it; it calls 0x56e490, 0x56de50, 0x56df40).
+* `_TEXT`: one 12-byte thunk (`pusha`, `call 0x562550`, `popa`, `ret`),
+  a callback that keeps all the registers.
+
+The boundaries between the three objects are not known.
+
+## The enumeration
+
+`ext/tools/enumproof.py --target dfbhd.exe` proposes the rows that are
+provably not functions. We applied 369 `NOT A FUNCTION` rows (interior
+blocks of rows that start on 16 bytes) and 4 splits (0x4a7c70, 0x568780,
+0x4ab650, 0x4ab660). We did not apply:
+
+* 83 proposals whose containing row does not start on 16 bytes. These
+  rows are `ptr` rows that the enumerator took from ASCII text in `.data`
+  (for example 0x444141, "AAD") or case blocks of a `switch`. Their decode
+  does not prove anything. They are still wrong rows of the function
+  table.
+* 5 split proposals that are jump tables after the alignment bytes of a
+  `switch` (`8b ff` or `8d 49 00`): 0x434f38, 0x43589c, 0x448b00,
+  0x47c898, 0x4e4f40. The rows before them (0x434e45, 0x435345, 0x4485c1,
+  0x47b404, 0x4e4e4f) are case blocks, not functions.
 
 ## The work
 
