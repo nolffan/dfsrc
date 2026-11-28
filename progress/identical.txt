@@ -271,6 +271,13 @@ dfbhd.exe	sub_408430
 dfbhd.exe	sub_4084b0
 dfbhd.exe	sub_4084e0
 dfbhd.exe	sub_408510
+dfbhd.exe	sub_408540
+dfbhd.exe	sub_4085c0
+dfbhd.exe	sub_408f90
+dfbhd.exe	sub_408fd0
+dfbhd.exe	sub_4093a0
+dfbhd.exe	sub_4094d0
+dfbhd.exe	sub_4095b0
 dfbhd.exe	sub_409620
 dfbhd.exe	sub_409640
 dfbhd.exe	sub_4096c0
@@ -347,6 +354,7 @@ dfbhd.exe	sub_40e050
 dfbhd.exe	sub_40ea50
 dfbhd.exe	sub_40f020
 dfbhd.exe	sub_40f050
+dfbhd.exe	sub_40f260
 dfbhd.exe	sub_4f07c0
 dfbhd.exe	sub_545700
 dfbhd.exe	sub_545e20

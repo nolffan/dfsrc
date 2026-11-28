@@ -45,6 +45,17 @@ Sources: `src/dfbhd/`.
   not read the nodes but continues. The size test for the node variables
   then uses the node count of the file, thus it reads the start of the
   node records as the count of the variables.
+* `FindNodePath` (0x408620), the A* search: the estimate f of a node
+  adds the cost g two times (`NodeCost` adds g to an estimate that
+  already has it), and the distance to the goal is from the current
+  node, not from the next node. The search thus is not a correct A*: the
+  path that it finds is not always the shortest.
+* `CoverCost` (0x4090a0) uses the index of the search record as the
+  index of an AI node (`g_AINodes.data[rec]`). The node that the move
+  comes from is `g_Search.records.data[rec].node`.
+* `AddLinkCost` (0x4094d0) sets the cost of a new entry to 0 only when
+  the bucket grows. Else the new entry adds to the cost of the entry
+  that `DecayLinkCosts` (0x4095b0) removed from that position before.
 * `_AITaskFollow::Update` (0x40a671): before it goes to the second
   target, it tests the node of the first target against 0, not against
   "no node" (0xffff) as the first test (0x40a5b3) does.

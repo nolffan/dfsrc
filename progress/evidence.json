@@ -33,6 +33,7 @@
   "progress/COMPILERS.md": "e1da3f747435f711a501832b2514662a932da50ba1e99a3840871d4819b49d8a",
   "progress/TrnGen-screen-exclude.csv": "16721e2710e31bf9df9da709d71e6835fabfe065afe391bad5a3bf3135b5955f",
   "progress/data-known.txt": "b9a460515b31c902972b2ae0c233f20ab4ecb16634848f4f9d1e6145ea9b4a35",
+  "progress/dfbhd-screen-exclude.csv": "405266731ab3aa5fca3c212527fa484581f5f38f1ef3480930bdcbc8fc3ac2ac",
   "progress/reference.sha256": "d73aa6e1ff751fa042e8a27d0455e72fa0af32ccf668de7fa9fb7790f099b0e7",
   "progress/targets.py": "3d8a4cc5405a36d31f539b44222707d6193d46bb42438f92a52bdb17cff497fe"
  },
@@ -52,8 +53,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "e76475a3cade15defd7982a72ed4cac587589279d72916560cb345d3038c002d",
-  "out/progress/summary.json": "96e7461030cb915de435f4a693311f024b940d997beef8aa766907574a86d4ae"
+  "out/progress/functions.csv": "09a63a67fe676e1843bd1999a154ede6421e3d7e86e0846771277f9900f48848",
+  "out/progress/summary.json": "fe58ee89f3bc098eaf0234feebf4e5a7640769c890a3695a8932a953a72a8690"
  },
  "source": {
   "revision": null

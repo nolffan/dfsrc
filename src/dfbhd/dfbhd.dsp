@@ -88,6 +88,10 @@ SOURCE=.\ainode.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\aipath.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\aibrain.cpp
 # End Source File
 # Begin Source File

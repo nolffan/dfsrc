@@ -181,7 +181,11 @@ struct OBJINFO {
     char unknown144[0x156 - 0x144];
     unsigned short lastainode;                  // +0x156, the AI node it used before
     unsigned short ainode;                      // +0x158, the AI node it uses (ainode.cpp)
-    char unknown15a[0x180 - 0x15a];
+    char unknown15a[0x15c - 0x15a];
+    short pathindex;                            // +0x15c, the next node of its path (aipath.cpp)
+    char unknown15e[0x174 - 0x15e];
+    unsigned short covernode;                   // +0x174, the node that it takes cover at
+    char unknown176[0x180 - 0x176];
     class CAIBrain *brain;                      // +0x180 (ai.h)
 };
 

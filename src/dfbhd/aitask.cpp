@@ -11,19 +11,9 @@
 #include <string>
 #include "ainode.h"
 #include "ai.h"
+#include "aipath.h"
 
-// The path of each object (0x20 bytes, 0x6819a8; aipath.cpp).
-struct OBJPATH {
-    ARRAY<unsigned short> nodes;                // +0x00
-    int valid;                                  // +0x0c
-    char unknown10[0x10];
-};
-
-extern OBJPATH g_ObjPaths[];                                 // 0x6819a8
-extern OBJECT *g_Objects;                                    // 0x715900
 extern unsigned int g_GameTime;                              // 0x9f374c
-
-#define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
 
 extern "C" {
 void MoveToPos(OBJECT *obj, VECTOR *pos);                    // 0x475a30
