@@ -180,6 +180,10 @@ SOURCE=.\score.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\scan.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\tokfile.cpp
 # End Source File
 # Begin Source File

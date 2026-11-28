@@ -108,4 +108,98 @@ struct SORTLIST {
     void SortDown(void);
 };
 
+// A field of an object that object.h does not name yet, as an unsigned
+// short or as a pointer.
+#define OBJWORD(obj, offset) (*(unsigned short *)((char *)(obj) + (offset)))
+#define OBJSHORT(obj, offset) (*(short *)((char *)(obj) + (offset)))
+#define OBJPTR(obj, offset) (*(OBJECT **)((char *)(obj) + (offset)))
+
+// A search for targets around an object (scan.cpp; 0x30 bytes).
+struct SCAN {
+    PLACE *place;                               // +0x00, the eye
+    OBJECT *self;                               // +0x04
+    int flags;                                  // +0x08, SCAN_*
+    int kind;                                   // +0x0c, how the targets are ranked
+    int range2;                                 // +0x10, the ranges of the flags 2, 1, 0x10
+    int range1;                                 // +0x14
+    int range10;                                // +0x18
+    unsigned int fov4;                          // +0x1c, the angles of the flags 4, 2, 1
+    unsigned int fov2;                          // +0x20
+    unsigned int fov1;                          // +0x24
+    short side;                                 // +0x28
+    short unknown2a;
+    int found;                                  // +0x2c, the number of targets found
+};
+
+#define SCAN_1          0x0001
+#define SCAN_2          0x0002
+#define SCAN_4          0x0004
+#define SCAN_ALL        0x0008  // every side
+#define SCAN_10         0x0010
+#define SCAN_OBJECTS    0x0020  // g_Objects
+#define SCAN_OBJECTSB   0x0040  // g_ObjectsB
+#define SCAN_OBJECTS2   0x0080  // g_Objects2
+#define SCAN_100        0x0100
+#define SCAN_ITEMS      0x0200  // the 0x18-byte entries of 0x96ed70
+#define SCAN_NOTGOAL    0x0400
+#define SCAN_NOSIGHT    0x8000  // no line of sight test
+
+// Where a point is from an eye (0x18 bytes): the local position and the
+// angles to it.
+struct BEARING {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int range;                                  // +0x08
+    int yaw;                                    // +0x0c
+    int pitch;                                  // +0x10
+    int unknown14;
+};
+
+// A line through the objects (0x70 bytes; client.h's RAY with all its
+// fields).
+struct HITRAY {
+    VECTOR start;                               // +0x00
+    VECTOR end;                                 // +0x0c
+    VECTOR dir;                                 // +0x18
+    int len;                                    // +0x24
+    VECTOR min;                                 // +0x28
+    VECTOR max;                                 // +0x34
+    int unknown40;                              // +0x40
+    OBJECT *from;                               // +0x44
+    OBJECT *to;                                 // +0x48
+    OBJECT *fromholder;                         // +0x4c
+    OBJECT *toholder;                           // +0x50
+    int unknown54;                              // +0x54
+    int unknown58;                              // +0x58
+    int hit;                                    // +0x5c
+    int t;                                      // +0x60, where the line is blocked
+    int index;                                  // +0x64, the object that blocks it
+    int unknown68;                              // +0x68
+    int unknown6c;                              // +0x6c
+};
+
+// The longer line of 0x48f1f0 and 0x48f6c0 (0x84 bytes): HITRAY with
+// 0x14 more bytes after +0x58.
+struct HITRAY2 {
+    VECTOR start;                               // +0x00
+    VECTOR end;                                 // +0x0c
+    VECTOR dir;                                 // +0x18
+    int len;                                    // +0x24
+    VECTOR min;                                 // +0x28
+    VECTOR max;                                 // +0x34
+    int unknown40;                              // +0x40
+    OBJECT *from;                               // +0x44
+    OBJECT *to;                                 // +0x48
+    OBJECT *fromholder;                         // +0x4c
+    OBJECT *toholder;                           // +0x50
+    int unknown54;                              // +0x54
+    int unknown58;                              // +0x58
+    int unknown5c[5];                           // +0x5c
+    int hit;                                    // +0x70
+    int t;                                      // +0x74
+    int index;                                  // +0x78
+    int unknown7c;                              // +0x7c
+    int unknown80;                              // +0x80
+};
+
 #endif
