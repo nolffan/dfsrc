@@ -499,7 +499,7 @@ void SaveOutput()
 	FILE *fp;
 
 	sprintf(name, "%sOutput.dep", g_szDir);
-	fp = fopen(name, "wb");
+	fp = fopen(name, "wb+");
 	fwrite(g_pOutHeights, 0x200000, 1, fp);
 	fclose(fp);
 }
