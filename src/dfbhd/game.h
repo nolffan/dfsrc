@@ -73,4 +73,20 @@ struct GCOLOR {
     GCOLOR(unsigned int c) { rgb = c; }
 };
 
+// A block of tagged data (a tag, a size, the data; mutex.cpp's methods).
+struct DATABLOCK {
+    char *Data(void);                           // 0x446910
+    int Length(void);                           // 0x446920
+    void Reset(int a);                          // 0x446930
+    void Write(void *data, int size);           // 0x446ad0
+    void Size(int size);                        // 0x446bb0
+    void Tag(char *tag);                        // 0x446bd0
+};
+
+// An entry of a list of names and ids; the last entry has no name.
+struct IDNAME {
+    int id;
+    char *name;
+};
+
 #endif

@@ -215,6 +215,25 @@ void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
 void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
 void SavePCXShot(char *name);                                // 0x4b8550
 void Screenshot(void);
+void LoadProgress(int value);
+void LoadProgressNow(void);
+void LoadMessage(char *text, int line, int value);
+void Unknown4a49b0(void);
+void Unknown498f10(void);
+void Unknown4b8fb0(void);
+int TagIs(char *a, char *b);                                 // 0x431c10
+int Unknown423580(char *buffer, int size, int a);            // 0x423580
+void WriteServerInfo(DATABLOCK *block);
+void ReadServerInfo(DATABLOCK *block);
+void GetServerInfo(void);
+void Unknown429c60(int a);
+void Unknown4be3a0(int a);
+void ToggleMap(void);
+void Unknown4bc790(void);
+IDNAME *FindIdName(IDNAME *list, int id);
+IDNAME *FindNameId(IDNAME *list, char *name);
+void Unknown4bd120(void);
+int ByteSum(unsigned char *p, unsigned int size);
 void EndGame(void);
 void Unknown4b4900(void);
 void Unknown4b4960(void);
@@ -327,6 +346,28 @@ extern int g_FogColor;                                       // 0xb63444
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
+extern char g_MissionFile[];                                 // 0x71569c
+extern char g_CustomText[];                                  // 0x9f2224
+extern char g_ServerName[];                                  // 0x9ed6b8
+extern char g_ServerMission[];                               // 0x9edee0
+extern int g_ServerGameType;                                 // 0x9f5290
+extern char g_ServerText[];                                  // 0x9f9e98
+extern DATABLOCK g_ServerInfo;                               // 0x71e7a0
+extern DATABLOCK g_ServerData;                               // 0x9ea7b8
+extern int g_Unknown71e4bc;                                  // 0x71e4bc
+extern int g_ShowMap;                                        // 0x9f36bc
+extern int g_Unknowna02210;                                  // 0xa02210
+extern int g_Unknowna0220c;                                  // 0xa0220c
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern int g_Unknown96d0d4;                                  // 0x96d0d4
+extern int g_LoadLines;                                      // 0x9ededc
+extern char g_LoadText[][256];                               // 0x9f52c0
+extern int g_LoadLine[];                                     // 0x9fb200
+extern int g_Unknown7c7270;                                  // 0x7c7270
+extern int g_Unknown7c7250;                                  // 0x7c7250
+extern int g_Unknown7c7254;                                  // 0x7c7254
+extern int g_Unknown7c724c;                                  // 0x7c724c
+extern int g_Unknown9ed5e8;                                  // 0x9ed5e8
 extern int g_ShotNumber;                                     // 0x9ed6d8
 extern int g_Unknown63fc38;                                  // 0x63fc38
 extern char g_NoText[];                                      // 0x71e014
@@ -865,14 +906,6 @@ void Unknown4b5100(void)
         if (obj->used && obj->model && *(int *)((char *)obj->model + 0xb8))
             Unknown4ec190(obj);
     }
-}
-
-// Shows the progress of the load when show is not 0.
-inline void LoadProgress(int value)
-{
-    Unknown568fc0();
-    if (!Unknown5a9410())
-        DrawLoadScreen(value);
 }
 
 // The index of an object in the object block.
@@ -1463,4 +1496,262 @@ void Screenshot(void)
         if (i < 99999)
             SavePCXShot(name);
     }
+}
+
+// 0x4b8f10: shows the progress of the load.
+void LoadProgress(int value)
+{
+    Unknown568fc0();
+    if (!Unknown5a9410())
+        DrawLoadScreen(value);
+}
+
+// 0x4b8f30
+void LoadProgressNow(void)
+{
+    LoadProgress(g_LoadProgress);
+}
+
+// 0x4b8f50: adds a line to the texts of the loading screen and shows the
+// progress.
+void LoadMessage(char *text, int line, int value)
+{
+    if (g_Unknown9fb148) {
+        if (*text) {
+            sprintf(g_LoadText[g_LoadLines], text);
+            g_LoadLine[g_LoadLines] = line;
+            g_LoadLines++;
+        }
+        LoadProgress(value);
+    }
+}
+
+// 0x4b8fb0
+void Unknown4b8fb0(void)
+{
+    g_Unknown7c7270 = 0;
+    g_Unknown7c7250 = 0;
+    g_Unknown7c7254 = 0;
+    g_Unknown7c724c = 0;
+    g_Unknown9ed5e8 = 1;
+    g_Unknown7c7274 = 0;
+    g_Unknown9ed5dc = 0;
+    Unknown4a49b0();
+    if (g_Multiplayer)
+        Unknown498f10();
+}
+
+// Copies src (or "") into dst of size bytes; returns the length with the
+// end of the string, or 0 when size is 0.
+inline int PackString(char *dst, char *src, int size)
+{
+    char *end;
+
+    end = dst;
+    if (size > 0) {
+        if (src)
+            StrCopy(dst, src, size);
+        else
+            *dst = 0;
+        end = dst + strlen(dst) + 1;
+    }
+    return end - dst;
+}
+
+// near: retail keeps the size of PackString in ebx and tests it, and
+// subtracts the start of the buffer at each use (source shape not found).
+// 0x4b9000: writes the description of the server to a data block
+// (SERVERNAME, MISSIONNAME, GAMETYPE, CUSTOMTEXT).
+void WriteServerInfo(DATABLOCK *block)
+{
+    char buffer[1024];
+    int n;
+
+    n = PackString(buffer, g_SessionName, sizeof(buffer));
+    block->Tag("SERVERNAME");
+    block->Size(n);
+    block->Write(buffer, n);
+    if (g_Unknown9f21a4 == 2)
+        n = PackString(buffer, g_Unknown9f1fe8, sizeof(buffer));
+    else
+        n = PackString(buffer, g_MissionFile, sizeof(buffer));
+    block->Tag("MISSIONNAME");
+    block->Size(n);
+    block->Write(buffer, n);
+    *(int *)buffer = g_Unknown9f21a4;
+    block->Tag("GAMETYPE");
+    n = 4;
+    block->Size(n);
+    block->Write(buffer, n);
+    n = PackString(buffer, g_CustomText, sizeof(buffer));
+    block->Tag("CUSTOMTEXT");
+    block->Size(n);
+    block->Write(buffer, n);
+}
+
+// 0x4b91d0: reads the description of the server from a data block.
+void ReadServerInfo(DATABLOCK *block)
+{
+    char tag[512];
+    char *p;
+    char *end;
+    char *next;
+    int size;
+
+    g_ServerName[0] = 0;
+    g_ServerMission[0] = 0;
+    g_ServerGameType = 0;
+    g_ServerText[0] = 0;
+    if (!block || !block->Data())
+        return;
+    p = block->Data();
+    end = p + block->Length();
+    while (p < end) {
+        StrCopy(tag, p, sizeof(tag));
+        p += strlen(p) + 1;
+        size = *(int *)p;
+        p += 4;
+        next = p + size;
+        if (TagIs(tag, "SERVERNAME"))
+            StrCopy(g_ServerName, p, 32);
+        else if (TagIs(tag, "MISSIONNAME"))
+            StrCopy(g_ServerMission, p, 64);
+        else if (TagIs(tag, "GAMETYPE")) {
+            g_ServerGameType = *(int *)p;
+            if (g_ServerGameType < 0)
+                g_ServerGameType = 0;
+            else if (g_ServerGameType > 8)
+                g_ServerGameType = 8;
+        } else if (TagIs(tag, "CUSTOMTEXT"))
+            StrCopy(g_ServerText, p, 512);
+        p = next;
+    }
+}
+
+// 0x4b9330: gets the description of the server: on a server from its
+// own data, on a client from the answer of the server.
+void GetServerInfo(void)
+{
+    int time;
+    char *data;
+    int n;
+
+    g_ServerInfo.Reset(0);
+    if (g_Multiplayer) {
+        data = g_ServerData.Data();
+        n = g_ServerData.Length();
+        if (data && n > 0)
+            g_ServerInfo.Write(data, n);
+        ReadServerInfo(&g_ServerInfo);
+        return;
+    }
+    g_Unknown71e4b8 = Unknown423580(g_Unknown71e0b8, 0x400, 0);
+    Unknown4238a0(0x33, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
+    g_Unknown71e4bc = 0;
+    time = GetTickCount();
+    Unknown4255d0();
+    while (!g_Unknown71e4bc) {
+        int c;
+
+        if (g_Unknown9f36a0)
+            break;
+        Unknown568fc0();
+        c = ReadKey();
+        if (c && (char)c == 27) {
+            g_Unknown9f36a0 = 1;
+            break;
+        }
+        Unknown423f90();
+        if (g_Unknown9f369c)
+            break;
+        if ((int)GetTickCount() - time > 50) {
+            time = GetTickCount();
+            Unknown4255d0();
+        }
+    }
+    if (g_Unknown71e4bc)
+        ReadServerInfo(&g_ServerInfo);
+    else
+        ReadServerInfo(0);
+}
+
+// 0x4bc720: shows or hides the map.
+void ToggleMap(void)
+{
+    g_ShowMap = !g_ShowMap;
+    if (g_ShowMap) {
+        if (!(g_Player->flags & 0x1000000) && !Unknown425830())
+            Unknown429c60(0);
+        else
+            Unknown429c60(4);
+        Unknown4be3a0(g_Unknowna02210);
+    } else
+        Unknown4be3a0(g_Unknowna0220c);
+    Unknown5678f0();
+}
+
+// 0x4bc790
+void Unknown4bc790(void)
+{
+    if (++g_Unknown9f36c0 > 2)
+        g_Unknown9f36c0 = 0;
+}
+
+// 0x4bd0a0: the entry of id in a list that ends with a null name.
+IDNAME *FindIdName(IDNAME *list, int id)
+{
+    if (list)
+        for (; list->name; list++)
+            if (list->id == id)
+                return list;
+    return 0;
+}
+
+// near: retail keeps a pointer to the name of the entry (8 bytes
+// longer; source shape not found).
+// 0x4bd0d0: the entry of name (any case) in the same list.
+IDNAME *FindNameId(IDNAME *list, char *name)
+{
+    if (list)
+        while (list->name) {
+            if (!_stricmp(list->name, name))
+                return list;
+            list++;
+        }
+    return 0;
+}
+
+// 0x4bd120: in a game of type 6, finds the first vehicle or thing whose
+// definition has the flag 0x8000: 1 when it is of the side of the player,
+// else 2.
+void Unknown4bd120(void)
+{
+    int i;
+    OBJECT *obj;
+
+    g_Unknown96d0d4 = 0;
+    if (g_Unknown9f21a4 != 6)
+        return;
+    g_Unknown96d0d4 = 0;
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->def && (obj->def->flags & 0x8000))
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->def && (obj->def->flags & 0x8000))
+            goto found;
+    return;
+found:
+    g_Unknown96d0d4 = (obj->side != g_Player->side) + 1;
+}
+
+// 0x4bd1c0: the sum of the first half of the bytes of a block.
+int ByteSum(unsigned char *p, unsigned int size)
+{
+    int sum;
+    unsigned int n;
+
+    sum = 0;
+    for (n = size / 2; n; n--)
+        sum += *p++;
+    return sum;
 }
