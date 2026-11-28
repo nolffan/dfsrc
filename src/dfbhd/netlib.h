@@ -8,6 +8,7 @@
 
 #include <string.h>
 #include <winsock.h>
+#include "gateapi.h"
 
 // A message of a queue (0x10 bytes).
 struct QUEENTRY {
@@ -37,8 +38,6 @@ void net_Free(void *p);                                      // 0x5bca70
 int netfile_Exists(const char *name);                        // 0x5bd600
 void *netfile_Load(const char *name, int *size);             // 0x5bd680
 
-// gateapi.c
-int gate_StrEqual(const char *a, const char *b);             // 0x5b8e40
 
 #ifdef __cplusplus
 }
