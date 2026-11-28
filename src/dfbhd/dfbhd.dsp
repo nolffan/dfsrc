@@ -154,6 +154,11 @@ SOURCE=.\memmgr.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\file.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\socket.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File

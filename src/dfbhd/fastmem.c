@@ -54,12 +54,12 @@ void fmem_InitSys(void)
 }
 
 /* 0x5638a0 */
-void *fmem_AllocId(int size, char *file, int line, int id)
+void *fmem_AllocNamed(int size, int unused1, int unused2, char *name)
 {
     HEAP *heap = g_CurHeap;
     void *p;
 
-    p = mm_Alloc(heap, size, id, heap->align);
+    p = mm_Alloc(heap, size, name, heap->align);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");
@@ -82,12 +82,12 @@ void *fmem_Alloc(int size)
 }
 
 /* 0x563930 */
-void *fmem_AllocAlign(int size, char *file, int line, int id, int align)
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align)
 {
     HEAP *heap = g_CurHeap;
     void *p;
 
-    p = mm_Alloc(heap, size, id, align);
+    p = mm_Alloc(heap, size, name, align);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");
@@ -141,14 +141,14 @@ void *fmem_Realloc(void *p, int size)
 }
 
 /* 0x563a80: a block of the system heap (0 if there is none). */
-void *fmem_SysAlloc(int size, int id)
+void *fmem_SysAlloc(int size, char *name)
 {
     void *p;
 
     if (!g_SysHeap.base)
         return 0;
     g_CurHeap = &g_SysHeap;
-    p = mm_Alloc(&g_SysHeap, size, id, g_SysHeap.align);
+    p = mm_Alloc(&g_SysHeap, size, name, g_SysHeap.align);
     if (!p) {
         MEMBREAK();
         mm_Dump(&g_SysHeap, g_SysHeap.name, 1, "    ");

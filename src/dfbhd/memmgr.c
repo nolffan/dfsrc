@@ -9,7 +9,7 @@
 
 #define MEMBREAK() __asm nop
 
-static int s_Debug;                                                /* 0xe93708 */
+int g_MemDebug = 0;                                                /* 0xe93708, the log of file.c */
 
 /* The blocks of the current heap, their bytes and the bytes between
  * them (fmem_Stats of fastmem.c). */
@@ -110,11 +110,11 @@ void mem_FreeHeap(HEAP *heap)
 }
 
 /* 0x563e10 */
-void *mem_HeapAlloc(HEAP *heap, int size, char *file, int line, int id)
+void *mem_HeapAlloc(HEAP *heap, int size, int unused1, int unused2, char *name)
 {
     void *p;
 
-    p = mm_Alloc(heap, size, id, heap->align);
+    p = mm_Alloc(heap, size, name, heap->align);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");
@@ -138,5 +138,5 @@ void *mem_HeapRealloc(HEAP *heap, void *p, int size)
 /* 0x563e80 */
 void mem_SetDebug(int on)
 {
-    s_Debug = on;
+    g_MemDebug = on;
 }
