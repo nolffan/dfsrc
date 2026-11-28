@@ -102,6 +102,10 @@ SOURCE=.\aitask.cpp
 
 SOURCE=.\aiteam.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\ammodef.cpp
+# End Source File
 # End Group
 # End Target
 # End Project

@@ -64,6 +64,10 @@ Sources: `src/dfbhd/`.
   null pointer.
 * `UpdateTeam` (0x40d2f0) uses the node of the leader with no test
   against "no node" (0xffff) and the node count.
+* `LoadAmmoDefs` (0x40f2e0): with more than 256 "ammo" records it
+  allocates 256 definitions, but `g_NumAmmoDefs` keeps the count of the
+  file. The `memset` and the parse then write after the end of the
+  allocation.
 
 ## The mod tools
 
