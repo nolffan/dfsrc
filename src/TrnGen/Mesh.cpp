@@ -69,6 +69,9 @@ Vertex *MinimumCostEdge()
 // Set: a border vertex can collapse along a straight border
 int g_bBorders;
 
+static int s_nLevel;		// the level that Prepare or Simplify makes
+static int s_bBorders;		// never set
+
 int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int borders)
 {
 	g_bBorders = borders;
@@ -213,12 +216,150 @@ int CMesh::SetTri(int i, int a, int b, int c)
 	return 0;
 }
 
-void CMesh::Prepare()
+// Makes the 16 levels of detail, from maxVerts down to minVerts vertices,
+// then puts the vertices in the order that the levels use them, from the
+// coarsest level: the vertices of a level are then its first nVerts
+int CMesh::Prepare(int maxVerts, int minVerts)
 {
+	List<Vector> vert;
+	List<tridata> tri;
+	Vector v;
+	tridata t;
+	int i, j, n;
+	int *order;
+	int *remap;
+	MESHVERT *verts;
+	WORD *p;
+	float step;
+
+	for (i = 0; i < m_nVerts; i++) {
+		v.x = m_pVerts[i].x;
+		v.y = m_pVerts[i].y;
+		v.z = m_pVerts[i].z;
+		vert.Add(v);
+	}
+	for (i = 0; i < m_nTris; i++) {
+		t.v[0] = m_pTris[i].a;
+		t.v[1] = m_pTris[i].b;
+		t.v[2] = m_pTris[i].c;
+		tri.Add(t);
+	}
+	ProgressiveMesh(vert, tri, s_bBorders);
+	step = (maxVerts - minVerts) * (1.0f / 15);
+	for (int level = 0; level < 16; level++) {
+		s_nLevel = level;
+		ReduceTo((int)(maxVerts - level * step));
+		m_Levels[level].nTris = triangles.num;
+		m_Levels[level].nVerts = vertices.num;
+		m_Levels[level].pTris = (MESHTRI *)realloc(m_Levels[level].pTris, triangles.num * sizeof(MESHTRI));
+		for (j = 0; j < triangles.num; j++) {
+			m_Levels[level].pTris[j].a = (WORD)triangles[j]->vertex[0]->id;
+			m_Levels[level].pTris[j].b = (WORD)triangles[j]->vertex[1]->id;
+			m_Levels[level].pTris[j].c = (WORD)triangles[j]->vertex[2]->id;
+		}
+	}
+	order = new int[m_nVerts];
+	remap = new int[m_nVerts];
+	memset(remap, 0xff, m_nVerts * sizeof(int));
+	n = 0;
+	for (i = 15; i >= 0; i--)
+		for (j = 0; j < m_Levels[i].nTris * 3; j++) {
+			int k = ((WORD *)m_Levels[i].pTris)[j];
+
+			if (remap[k] == -1) {
+				remap[k] = n;
+				order[n++] = k;
+			}
+		}
+	for (i = 0; i < 16; i++)
+		for (j = 0; j < m_Levels[i].nTris * 3; j++) {
+			p = &((WORD *)m_Levels[i].pTris)[j];
+			*p = (WORD)remap[*p];
+		}
+	verts = new MESHVERT[m_nVerts];
+	memcpy(verts, m_pVerts, m_nVerts * sizeof(MESHVERT));
+	for (i = 0; i < m_nVerts; i++)
+		if (order[i] >= 0 && order[i] < m_nVerts)
+			m_pVerts[i] = verts[order[i]];
+	delete order;
+	delete remap;
+	delete verts;
+	m_nVerts = m_Levels[0].nVerts;
+	return 0;
 }
 
-void CMesh::Simplify(int maxVerts, int minVerts, float a, float b)
+// As Prepare, but each level also stops at a collapse cost, from a down to b
+int CMesh::Simplify(int maxVerts, int minVerts, float a, float b)
 {
+	List<Vector> vert;
+	List<tridata> tri;
+	Vector v;
+	tridata t;
+	int i, j, n;
+	int *order;
+	int *remap;
+	MESHVERT *verts;
+	WORD *p;
+	float cstep;
+	float step;
+
+	for (i = 0; i < m_nVerts; i++) {
+		v.x = m_pVerts[i].x;
+		v.y = m_pVerts[i].y;
+		v.z = m_pVerts[i].z;
+		vert.Add(v);
+	}
+	for (i = 0; i < m_nTris; i++) {
+		t.v[0] = m_pTris[i].a;
+		t.v[1] = m_pTris[i].b;
+		t.v[2] = m_pTris[i].c;
+		tri.Add(t);
+	}
+	ProgressiveMesh(vert, tri, s_bBorders);
+	cstep = (a - b) * (1.0f / 15);
+	step = (maxVerts - minVerts) * (1.0f / 15);
+	for (int level = 0; level < 16; level++) {
+		s_nLevel = level;
+		n = (int)(maxVerts - level * step);
+		ReduceTo(n);
+		ReduceByCost(n, a - level * cstep);
+		m_Levels[level].nTris = triangles.num;
+		m_Levels[level].nVerts = vertices.num;
+		m_Levels[level].pTris = (MESHTRI *)realloc(m_Levels[level].pTris, triangles.num * sizeof(MESHTRI));
+		for (j = 0; j < triangles.num; j++) {
+			m_Levels[level].pTris[j].a = (WORD)triangles[j]->vertex[0]->id;
+			m_Levels[level].pTris[j].b = (WORD)triangles[j]->vertex[1]->id;
+			m_Levels[level].pTris[j].c = (WORD)triangles[j]->vertex[2]->id;
+		}
+	}
+	order = new int[m_nVerts];
+	remap = new int[m_nVerts];
+	memset(remap, 0xff, m_nVerts * sizeof(int));
+	n = 0;
+	for (i = 15; i >= 0; i--)
+		for (j = 0; j < m_Levels[i].nTris * 3; j++) {
+			int k = ((WORD *)m_Levels[i].pTris)[j];
+
+			if (remap[k] == -1) {
+				remap[k] = n;
+				order[n++] = k;
+			}
+		}
+	for (i = 0; i < 16; i++)
+		for (j = 0; j < m_Levels[i].nTris * 3; j++) {
+			p = &((WORD *)m_Levels[i].pTris)[j];
+			*p = (WORD)remap[*p];
+		}
+	verts = new MESHVERT[m_nVerts];
+	memcpy(verts, m_pVerts, m_nVerts * sizeof(MESHVERT));
+	for (i = 0; i < m_nVerts; i++)
+		if (order[i] >= 0 && order[i] < m_nVerts)
+			m_pVerts[i] = verts[order[i]];
+	delete order;
+	delete remap;
+	delete verts;
+	m_nVerts = m_Levels[0].nVerts;
+	return 0;
 }
 
 // Appends a level of another mesh: its vertices and its triangles

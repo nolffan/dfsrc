@@ -15,3 +15,6 @@ TrnGen.exe	PMTri.obj	?AngleChange@Triangle@@QAEMPAVVertex@@0@Z	108	4	75e253f5097
 TrnGen.exe	PMTri.obj	?AngleChange@Triangle@@QAEMPAVVertex@@0@Z	736	4	75e253f50979177eba47b2d0805ad36038789108924514d2a761a70de057d16f
 TrnGen.exe	PMTri.obj	?AngleChange@Triangle@@QAEMPAVVertex@@0@Z	962	4	75e253f50979177eba47b2d0805ad36038789108924514d2a761a70de057d16f
 TrnGen.exe	PMTri.obj	?AngleChange@Triangle@@QAEMPAVVertex@@0@Z	1188	4	75e253f50979177eba47b2d0805ad36038789108924514d2a761a70de057d16f
+TrnGen.exe	Mesh.obj	?Prepare@CMesh@@QAEHHH@Z	708	4	caaaa24cfd5af89f2d9429b2d59d05464d14c47dc57d14f22ca9b44254f765ff
+TrnGen.exe	Mesh.obj	?Simplify@CMesh@@QAEHHHMM@Z	699	4	caaaa24cfd5af89f2d9429b2d59d05464d14c47dc57d14f22ca9b44254f765ff
+TrnGen.exe	Mesh.obj	?Simplify@CMesh@@QAEHHHMM@Z	729	4	caaaa24cfd5af89f2d9429b2d59d05464d14c47dc57d14f22ca9b44254f765ff

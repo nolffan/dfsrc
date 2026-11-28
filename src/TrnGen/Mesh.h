@@ -42,8 +42,8 @@ public:
 	int Alloc(int nVerts, int nTris);
 	int SetVert(int i, MESHVERT *vert);
 	int SetTri(int i, int a, int b, int c);
-	void Prepare();
-	void Simplify(int maxVerts, int minVerts, float a, float b);
+	int Prepare(int maxVerts, int minVerts);
+	int Simplify(int maxVerts, int minVerts, float a, float b);
 	int Add(CMesh *mesh, int level);
 	int Merge(CMesh *mesh, int level);
 	int SetLevelTris(int level, MESHTRI *tris, int count);
