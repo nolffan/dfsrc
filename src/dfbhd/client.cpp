@@ -5,10 +5,12 @@
 // twenty-first object of the link. The name of the file is ours (the
 // strings name "ClientGameOverStats").
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
 #include "client.h"
+#include "game.h"
 
 // A list of files (fileutil.cpp).
 class CFileList {
@@ -49,6 +51,9 @@ int key_Any(void);                                            // 0x56a320
 void InitClient(void);
 void ClientReplayLevel(void);
 void FreeClientStats(void);
+void DrawGameOverStats(void *stats);                         // 0x426670
+void DrawClientText(void);
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
 void CloseClient(void);
 void ResetClientOverlay(void);
 void ClientJoin(int unknown);
@@ -107,6 +112,8 @@ extern void *g_ClientStats1;                                 // 0x7c7278
 extern int g_ClientStats1Count;                              // 0x7c727c
 extern void *g_ClientStats2;                                 // 0x7c7280
 extern int g_ClientStats2Count;                              // 0x7c7284
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0
+extern FONT g_GameFonts[4];                                  // 0x95b9b0
 extern void *g_ClientStats3;                                 // 0x7c7294
 extern int g_7c729c;                                         // 0x7c729c
 extern int g_7c72a4;                                         // 0x7c72a4
@@ -538,4 +545,29 @@ void ApplyServerOptions(void)
         ClearCharValue(6);
     if (g_OptionNoScope)
         ClearCharValue(7);
+}
+
+// 0x427010: draws the end of the game statistics, then the text messages
+// of the server (a line goes after 8 seconds).
+void DrawClientText(void)
+{
+    int y;
+    int i;
+    int n;
+    TEXTLINE *l;
+    char text[0x200];
+
+    if (g_ClientStats3)
+        DrawGameOverStats(g_ClientStats3);
+    if (g_ClientState.count > 0 && g_ClientState.show) {
+        if (GetTickCount() - g_ClientState.lines[0].time > 8000)
+            g_ClientState.RemoveFirst();
+        y = 100;
+        n = g_ClientState.count;
+        for (i = 0, l = g_ClientState.lines; i < n; i++, l++) {
+            sprintf(text, "%5.5ld : %s", l->seq, l->text);
+            DrawViewText(&g_Viewport, 0x20, y, 0, text, &g_GameFonts[3], -1, 0);
+            y += 16;
+        }
+    }
 }

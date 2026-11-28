@@ -7,6 +7,34 @@
 #include "object.h"
 #include "client.h"
 
+// A message that waits to be sent (0x71f4e0).
+struct QUEUED {
+    char unknown00[8];
+    QUEUED *next;                               // +0x08
+    unsigned int sent;                          // +0x0c, the packet that took it
+    unsigned short b;                           // +0x10
+    short unknown12;
+    short len;                                  // +0x14
+    unsigned char a;                            // +0x16
+    char unknown17;
+    int type;                                   // +0x18
+    char data[1];                               // +0x1c
+
+    void Unknown4324d0(int a);                  // 0x4324d0
+};
+
+// A packet of the client (0x2000 bytes).
+struct PACKET {
+    unsigned int seq;
+    unsigned int ack;
+    char data[0x2000 - 8];
+};
+
+class CFileList;
+extern CFileList g_ClientFiles;                              // 0x71f3a8
+
+extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+
 extern "C" {
 void DrawScores(int unknown);                                // 0x424490
 void DrawKillList(void);                                     // 0x424f70
@@ -19,6 +47,14 @@ int ReplayState3(void);                                      // 0x4a4480
 int ReplayState4(void);                                      // 0x4a44f0
 void LocalGameOver(void);                                    // 0x48b060
 void DrawOverlay(int unknown);
+void SendQueued(void);
+void ResendPacket(unsigned int seq);
+void ClientNetFrame(void);
+void SendAcks(int mode);
+int Unknown432ab0(int *ids, int max, CNetClient *net, CFileList *files, int all); // 0x432ab0
+int PutQueued(char *buf, int a, int b, int c, void *data, int len); // 0x431cb0
+int Unknown432210(void *buf, int len);                       // 0x432210
+void Unknown4323c0(void *a, int len);                        // 0x4323c0
 int GetScore1(void);
 unsigned short GetScore2(void);
 unsigned short GetScore3(void);
@@ -34,6 +70,20 @@ void SendGameOver(int a, int b, int c);
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
+extern int g_Quit;                                           // 0x9f369c
+extern int g_7f2c28;                                         // 0x7f2c28
+extern unsigned long g_ClientTime0;                          // 0x7c7220
+extern char g_7c6500[];                                      // 0x7c6500
+extern char g_71f4ec;                                        // 0x71f4ec
+extern char g_71f4ed;                                        // 0x71f4ed
+extern char g_71f4ee;                                        // 0x71f4ee
+extern unsigned int g_71f4f0;                                // 0x71f4f0
+extern unsigned int g_71f4f4;                                // 0x71f4f4
+extern struct QUEUED *g_71f4e0;                              // 0x71f4e0
+extern int g_7c725c;                                         // 0x7c725c
+extern int g_DirtyLevel;                                     // 0x9f221c
+extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
+extern unsigned short g_7c7246;                              // 0x7c7246
 extern int g_Ping;                                           // 0x71f4d0
 
 int g_OverlayMode;                                           // 0x7c6568
@@ -56,6 +106,128 @@ void DrawOverlay(int unknown)
         else if (g_OverlayMode == 1)
             DrawKillList();
     }
+}
+
+// 0x4253c0: sends the waiting messages in one packet.
+// near: registers (q and next are swapped).
+void SendQueued(void)
+{
+    unsigned long now;
+    PACKET pkt;
+    QUEUED *e;
+    QUEUED *next;
+    char *q;
+
+    if (g_71f4ec || g_Quit)
+        return;
+    now = GetTickCount();
+    if (!g_71f4ee && !g_71f4ed)
+        return;
+    pkt.seq = ++g_71f4f0;
+    pkt.ack = g_71f4f4;
+    e = g_71f4e0;
+    q = pkt.data;
+    while (e) {
+        next = e->next;
+        if (!e->sent) {
+            if ((char *)&pkt + sizeof(pkt) - q < e->len + 10)
+                next = 0;
+            else {
+                e->sent = g_71f4f0;
+                q += PutQueued(q, e->type, e->a, e->b, e->data, e->len);
+            }
+        }
+        e = next;
+    }
+    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0) {
+        Unknown4323c0(g_7c6500, q - (char *)&pkt);
+        g_ClientTime0 = now;
+    }
+    if (g_7f2c28) {
+        GetTickCount();
+        g_7f2c28 = 0;
+    }
+    g_71f4ed = 0;
+    g_71f4ee = 0;
+}
+
+// 0x4254f0: sends the messages of the packet seq again.
+void ResendPacket(unsigned int seq)
+{
+    PACKET pkt;
+    char *q;
+    QUEUED *e;
+
+    if (seq <= 0 || g_71f4ec || g_Quit)
+        return;
+    GetTickCount();
+    pkt.seq = seq;
+    q = pkt.data;
+    pkt.ack = g_71f4f4;
+    for (e = g_71f4e0; e; e = e->next)
+        if (e->sent == seq)
+            q += PutQueued(q, e->type, e->a, e->b, e->data, e->len);
+    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0)
+        Unknown4323c0(g_7c6500, q - (char *)&pkt);
+    if (seq == g_71f4f0 + 1 && !g_71f4ee)
+        g_71f4f0++;
+}
+
+// 0x4255d0: the network work of the client in each frame: the packets
+// that the "dirty" test sends again (DIRTYUPSTREAM), the waiting messages.
+// near: the order of the first loads.
+void ClientNetFrame(void)
+{
+    unsigned int last = g_71f4f0;
+    int n;
+    QUEUED *e;
+    QUEUED *next;
+
+    if (!g_Replay && !g_7c725c && g_DirtyLevel && !g_DirtyMode) {
+        n = last - g_DirtyLevel;
+        if (n > 0)
+            ResendPacket(n);
+    }
+    SendQueued();
+    if (!g_Replay && !g_7c725c && g_DirtyLevel && g_DirtyMode) {
+        if (last == g_71f4f0)
+            n = g_71f4f0 - g_DirtyLevel;
+        else
+            n = g_71f4f0 - g_DirtyLevel - 1;
+        if (n > 1)
+            ResendPacket(n);
+    }
+    for (e = g_71f4e0; e; e = next) {
+        next = e->next;
+        if (e->sent)
+            e->Unknown4324d0(g_7c7246);
+    }
+}
+
+// 0x425690: sends the ids of the packets that came (all of them in the
+// mode 2) as a packet without a number.
+void SendAcks(int mode)
+{
+    PACKET pkt;
+    char *q;
+    int n;
+    int i;
+    int all;
+    int ids[32];
+
+    if (g_71f4ec || g_Quit)
+        return;
+    pkt.ack = g_71f4f4;
+    pkt.seq = 0;
+    all = 0;
+    q = pkt.data;
+    if (mode == 2)
+        all = 1;
+    n = Unknown432ab0(ids, 32, &g_Net, &g_ClientFiles, all);
+    for (i = 0; i < n; i++)
+        PutInt(q, (char *)&pkt + sizeof(pkt), ids[i]);
+    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0)
+        Unknown4323c0(g_7c6500, q - (char *)&pkt);
 }
 
 // 0x425750

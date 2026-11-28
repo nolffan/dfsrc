@@ -64,6 +64,8 @@ public:
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
+class GImage;
+
 extern "C" {
 void Report(char *text, int color, int unknown);             // 0x462eb0
 int PositionCrc(int x, int y, int z);                        // 0x4c6050
@@ -71,10 +73,11 @@ void InitImage(IMAGEFILE *img);                              // 0x4ed560
 int LoadTGA(IMAGEFILE *img, char *name);                     // 0x4ecd70
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
 void *NewTexture(void);                                      // 0x5acd30
-void CreateTexture(void *tex, void *data, int w, int h, int frameh, int format, int flags); // 0x5acf30
+int GImage_CreateFrames(GImage *img, void *data, int width, int height,
+                        int frameHeight, int format, unsigned long flags); // 0x5acf30
 void NameTexture(void *tex, char *name);                     // 0x5acda0
 void FreeTexture(void *tex);                                 // 0x5acdc0
-void GLibDrawTexture5acef0(void *tex, SRECT *r, int color, int frame); // 0x5acef0
+void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame);  // 0x5acef0
 int BuildMsg4(int *buf, int size, int a, int b, int c, int d);
 void MsgCheckPos(int from, int *msg);
 void SendPoofState(void);
@@ -161,7 +164,7 @@ void CNetIcon::Load()
     if (g_Multiplayer && !LoadTGA(&img, "neticon1.tga")) {
         tex = NewTexture();
         if (tex) {
-            CreateTexture(tex, img.data, img.width, img.height, img.height / 4, 0x451, 0x140000);
+            GImage_CreateFrames((GImage *)tex, img.data, img.width, img.height, img.height / 4, 0x451, 0x140000);
             NameTexture(tex, "ClientNetIcon");
         }
         FreeImage(&img);
@@ -229,7 +232,7 @@ void CNetIcon::Draw()
         r.top = y;
         r.right = w + x;
         r.bottom = h + y;
-        GLibDrawTexture5acef0(t, &r, a << 24, f);
+        GImage_DrawFrame((GImage *)t, (int *)&r, a << 24, f);
     }
 }
 
