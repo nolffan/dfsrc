@@ -335,6 +335,7 @@ dfbhd.exe	sub_40d770
 dfbhd.exe	sub_40d7b0
 dfbhd.exe	sub_40d850
 dfbhd.exe	sub_40d880
+dfbhd.exe	sub_40d900
 dfbhd.exe	sub_40daf0
 dfbhd.exe	sub_40db20
 dfbhd.exe	sub_40dbb0

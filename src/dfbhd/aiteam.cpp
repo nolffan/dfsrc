@@ -32,6 +32,7 @@ void ResetTeamTasks(void);                                   // 0x5382e0
 _AITeamTask *NewAutoAttackRoom(CAITeam *team);               // 0x40c430
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);    // 0x40d650
 void Speak(int id, int voice, int message, int delay);       // 0x498200
+void ThrowTeamGrenade(int mode);                             // 0x40e510
 void InitTeams(void);
 void FreeTeams(void);
 int PlayerTeamId(void);
@@ -93,7 +94,7 @@ void CAITeam::AddBrain(CAIBrain *brain)
 {
     CAITeam *old = brain->team;
     std::vector<CAIBrain *>::iterator it;
-    bool player;
+    int player;
     int i;
 
     if (old) {
@@ -102,14 +103,15 @@ void CAITeam::AddBrain(CAIBrain *brain)
         old->RemoveBrain(brain);
     }
     if (old != this) {
-        player = false;
+        player = 0;
         for (it = members.begin(); it != members.end(); it++) {
             if ((*it)->obj->flags & 1) {
-                player = true;
+                player = 1;
                 break;
             }
         }
-        if (!brain->Unknown409b90() || player) {
+        // The result is tested as a char (test al,al).
+        if (!(char)brain->Unknown409b90() || player) {
             members.push_back(brain);
             brain->unknown14 = members.size() - 1;
         } else {
@@ -129,30 +131,31 @@ int CAITeam::RemoveBrain(CAIBrain *brain)
 {
     std::vector<CAIBrain *>::iterator it;
     int index;
-    bool busy;
+    int busy;
     OBJECT *obj;
 
-    if (brain->team != this)
-        return 0;
-    index = brain->unknown14;
-    busy = false;
-    for (it = members.begin(); it != members.end();) {
-        if (*it == brain) {
-            members.erase(it);
-        } else {
-            obj = (*it)->obj;
-            if (obj && !(obj->flags & 1) && obj->info->path == 0x7e)
-                busy = true;
-            if ((*it)->unknown14 > index)
-                (*it)->unknown14--;
-            it++;
+    if (brain->team == this) {
+        index = brain->unknown14;
+        busy = 0;
+        for (it = members.begin(); it != members.end();) {
+            if (*it == brain) {
+                members.erase(it);
+            } else {
+                obj = (*it)->obj;
+                if (obj && !(obj->flags & 1) && obj->info->path == 0x7e)
+                    busy = 1;
+                if ((*it)->unknown14 > index)
+                    (*it)->unknown14--;
+                it++;
+            }
         }
+        if (!busy)
+            ClearTask();
+        brain->ClearTask();
+        brain->team = 0;
+        return 1;
     }
-    if (!busy)
-        ClearTask();
-    brain->ClearTask();
-    brain->team = 0;
-    return 1;
+    return 0;
 }
 
 // 0x40daf0
@@ -374,6 +377,18 @@ void SetPlayerTeamSpacing(int v)
         else if (v == 10)
             TeamEvent(team, 0, 0xd, 0, 0);
     }
+}
+
+// 0x40e700
+void ThrowTeamGrenade0(void)
+{
+    ThrowTeamGrenade(0);
+}
+
+// 0x40e710
+void ThrowTeamGrenade1(void)
+{
+    ThrowTeamGrenade(1);
 }
 
 // 0x40e720
