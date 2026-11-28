@@ -669,6 +669,11 @@ dfbhd.exe	sub_4cebc0
 dfbhd.exe	sub_4cf0a0
 dfbhd.exe	sub_4cf0f0
 dfbhd.exe	sub_4cf120
+dfbhd.exe	sub_4d47b0
+dfbhd.exe	sub_4d47d0
+dfbhd.exe	sub_4d47e0
+dfbhd.exe	sub_4d4810
+dfbhd.exe	sub_4d4850
 dfbhd.exe	sub_4f07c0
 dfbhd.exe	sub_545700
 dfbhd.exe	sub_545e20
