@@ -78,6 +78,10 @@ LIB32=link.exe -lib
 
 SOURCE=.\action.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\objtype.cpp
+# End Source File
 # End Group
 # End Target
 # End Project

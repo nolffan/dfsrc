@@ -10,7 +10,33 @@ address where it helps), and what is wrong.
 
 ## The game
 
-None recorded yet.
+### `dfbhd.exe`
+
+Sources: `src/dfbhd/`.
+
+* `DefaultAction` (0x401100) starts the control-register fade of the
+  action with the weapon pointer as the start value (`StartFade(action,
+  (int)weapon)`). With a weapon the fade thus starts at the clamp value
+  0xffff, not at 0.
+* `BombUpdate` ("ibom", 0x4023b0) sets the delay of a destroyed bomb to
+  0x1000000 and then to 0x20 (a missing `return`). The bomb is thus
+  updated one time more.
+* `CraneUpdate` ("cran", 0x404217): the "scrane2" search reads
+  `o->model->name` without a check of `o->model`. The "scrane" search
+  (0x4041b6) has the check.
+* `TowerUpdate` ("towr"): it reads `def->sound` (0x404b96) before it
+  checks `def`. When the world does not run (0x404a85), it writes
+  `damage[part]` without the check of `part` against `numparts` that the
+  other branch has.
+* `SlgtThink` (0x405b60) and `PrnhThink` (0x4060f1) calculate
+  `FixedMul(range, info->chance)` and do not use the result: they compare
+  the raw range with `Random()`, thus `chance` has no effect.
+* `PrnhThink` (0x4060e4): when the random test fails after a target was
+  found, the target stays set; `timer` and `firedelay` still change.
+* `SetTeamOrder` (0x40658e) stores the order before it checks the range
+  0..3: an order out of range is stored, with no message.
+* `EnvSoundUpdate` ("envs", 0x403830) plays `def->sound` without a check
+  for 0.
 
 ## The mod tools
 

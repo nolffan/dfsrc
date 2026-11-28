@@ -66,6 +66,9 @@ file.
   defined.
 * Locals: scalars first in declaration order, then aggregates. Locals of
   disjoint blocks share stack slots.
+* At `/Ob2` VC6 also inlines a function that is defined later in the
+  file (`action.cpp`: `StartFade` 0x401230 and `SoundSetAction` 0x401290
+  are inlined into `DefaultAction` 0x401100, which comes before them).
 
 ## The translation units
 
@@ -88,6 +91,7 @@ Known so far:
 | Range | File | State |
 |---|---|---|
 | 0x401000..0x401fd0 | `action.cpp`: the action table (particles, sound sets, control-register fades, delays, animations, functions) and its script parser. `.bss` 0x6632a0..0x67ac8c, strings 0x61f380..0x61f4aa | 12 functions: 10 identical, 2 near (`UpdateFades`, `ParseAction`) |
+| 0x401fd0..0x406690 | `objtype.cpp`: the table of the 32 object types (by the 4-letter tag of the map, `.data` 0x61f4b0..0x61f7b4) and the update functions of the types that it defines (`bldg`, `ibom`, `flag`, `gnrc`/`gnrl`/`gnl2`, `loco`, `org0`/`org1`, `plyr`, `brrl`, `schg`, `smok`, `envs`, `tree`, `bld2`, `cran`, `towr`, `target`, `door`, `sgul`, `peng`, `slgt`, `prnh`), `SetObjectType`, `SetTeamOrder`. Strings 0x61f7b4..0x61f834; no `.bss` of its own was found. Shared structures: `object.h`, `objtype.h` | 39 functions: 32 identical, 6 near (`PlayerUpdate`, `DoorUpdate`, `FindTarget`, `KeepHeight`, `PrnhAttack`, `GenericInit`), `PengUpdate` near but unplaced (todo) |
 
 ## The work
 

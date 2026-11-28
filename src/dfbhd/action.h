@@ -5,20 +5,7 @@
 #ifndef ACTION_H
 #define ACTION_H
 
-struct VECTOR {
-    int x, y, z;                                // 16.16 fixed point
-};
-
-// A point of a model that effects start from (0x30 bytes).
-struct USERPOINT {
-    char unknown00[0x30];
-};
-
-struct MODEL {
-    char unknown00[0xb0];
-    int numpoints;                              // +0xb0
-    USERPOINT *points;                          // +0xb4
-};
+#include "object.h"
 
 struct ITEMDEF {
     char unknown00[0x30];
@@ -59,28 +46,6 @@ struct WEAPON {
     char unknown3c[0x59 - 0x3c];
     char unknown59;                             // +0x59
     char heat;                                  // +0x5a
-};
-
-// An object of the world (the player, a soldier, a vehicle...).
-struct OBJECT {
-    char unknown00[8];
-    VECTOR pos;                                 // +0x08
-    char unknown14[0x130 - 0x14];
-    int attach;                                 // +0x130
-    char unknown134[0x178 - 0x134];
-    int weapondef;                              // +0x178
-};
-
-// The description of a particle effect to spawn (0x30 bytes).
-struct PARTICLE {
-    int type;                                   // +0x00
-    int particle;                               // +0x04
-    int unknown08;
-    OBJECT *target;                             // +0x0c
-    VECTOR pos;                                 // +0x10
-    VECTOR dir;                                 // +0x1c
-    int keep;                                   // +0x28
-    WEAPON *weapon;                             // +0x2c
 };
 
 struct ACTION;
