@@ -649,6 +649,15 @@ make. Remove an item when it is done.
 * 0x56f1f0 (statics 0xe939b8, a function pointer 0xe939c0) is a small
   object of its own between `memmap.c` and `string.c`, owner not decided
   (P12's range).
+* 0x414b80 is `animmap.c`'s `SetAnim(ANIMOBJ *, int)` and 0x414640 stops
+  the animation (P7, in `weapon.cpp`); 0x4c9160 is
+  `LoadWeaponSlots(WEAPON *, OBJECT *, WPNSLOT *)`, which `dcb.cpp` (P1)
+  calls `Unknown4c9160`; `SendObjFlag` (0x423e40) takes an `int`, not the
+  `char` of `clientmsg.cpp`'s declaration (P1).
+* 0x5382e0 is a folded empty function with several names (`Print` and
+  `mnu_Nop` in `nlib.h`, `PrecacheModel`, `Unknown5382e0`): its owner picks
+  one per caller's meaning, or the callers keep distinct names for the
+  distinct functions that the link folded.
 * 21 functions have more than one name of ours (`out/progress/calls.txt`,
   MERGED lines). The owner of each function's file names it.
 
