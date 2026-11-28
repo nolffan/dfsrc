@@ -498,7 +498,11 @@ and writes its files in address order.
 
 ### The shared headers: who owns them
 
-The written files have six headers. Each header has one owner package.
+The written files have these headers. Each header has one owner package.
+The split below is done: `object.h` includes `vecmath.h`, `model.h`,
+`effect.h` and `particle.h`, and `action.h` includes `weapon.h` and
+`tokfile.h`. Every object compiled to the same code after the split (only
+the compiler's local `$L` label numbers changed).
 Only the owner changes a header. Another package that needs a change sends
 it to the owner, or puts its declarations in a header of its own.
 

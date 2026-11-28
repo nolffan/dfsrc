@@ -11,101 +11,10 @@ struct OBJECT;
 
 typedef void (*OBJFN)(OBJECT *obj, int event, int arg);
 
-struct VECTOR {
-    int x, y, z;                                // 16.16 fixed point
-};
-
-// A position and its angles (0x18 bytes, OBJECT+0x08), copied as one block.
-struct PLACE {
-    VECTOR pos;
-    VECTOR angle;                               // x is the yaw
-};
-
-// A position that is given by value (0x0c bytes). Its copy constructor is
-// not inlined at a by-value argument (0x403060).
-struct POINT3 {
-    int x, y, z;
-    POINT3(const VECTOR &v);
-};
-
-inline POINT3::POINT3(const VECTOR &v)
-{
-    x = v.x;
-    y = v.y;
-    z = v.z;
-}
-
-// A 64-byte transform matrix (made from a PLACE).
-struct MATRIX {
-    int m[16];
-};
-
-struct MESHVERT {                               // 8 bytes
-    short x, y, z;
-    short unknown06;
-};
-
-struct MESHFACE {                               // 0x2c bytes
-    short v[3];                                 // +0x00
-    char unknown06[0x28 - 6];
-    char kind;                                  // +0x28, 0x11 is a special surface
-    char unknown29[3];
-};
-
-// One part (group of faces, or user point) of a mesh (0x80 bytes).
-struct MESHPART {
-    char unknown00[8];
-    MESHVERT *verts;                            // +0x08
-    int numfaces;                               // +0x0c
-    MESHFACE *faces;                            // +0x10
-    char unknown14[0x34 - 0x14];
-    VECTOR center;                              // +0x34
-    char unknown40[0x80 - 0x40];
-};
-
-// The geometry of a model.
-struct MESH {
-    char unknown00[0x18];
-    int minx;                                   // +0x18
-    int maxx;                                   // +0x1c
-    int miny;                                   // +0x20
-    int maxy;                                   // +0x24
-    char unknown28[0x40 - 0x28];
-    int density;                                // +0x40, faces per step: step = (density << 8) / 150
-    char unknown44[0x48 - 0x44];
-    int numparts;                               // +0x48
-    MESHPART *parts;                            // +0x4c
-};
-
-struct MESHSET {
-    char unknown00[0x10];
-    int numgroups;                              // +0x10
-};
-
-// A point of a model that effects start from (0x30 bytes).
-struct USERPOINT {
-    char unknown00[0x30];
-};
-
-struct MODEL;
-typedef MATRIX *(*MODELMATRIXFN)(MESH *mesh, OBJECT *obj, int flags);
-
-// The model (shape) of an object.
-struct MODEL {
-    char unknown00[8];
-    char name[0x60 - 8];                        // +0x08, e.g. "scrane"
-    int unknown60;                              // +0x60
-    int radius;                                 // +0x64
-    int height;                                 // +0x68
-    char unknown6c[0x80 - 0x6c];
-    MODELMATRIXFN matrix;                       // +0x80
-    MESH *mesh;                                 // +0x84
-    char unknown88[0x90 - 0x88];
-    MESHSET *set;                               // +0x90
-    char unknown94[0xb0 - 0x94];
-    int numpoints;                              // +0xb0
-    USERPOINT *points;                          // +0xb4
-};
+#include "vecmath.h"
+#include "model.h"
+#include "effect.h"
+#include "particle.h"
 
 // The definition (type) of an object (OBJECT+0x24). The fields from 0x790
 // are different for each type of object.
@@ -188,10 +97,6 @@ struct OBJINFO {
     unsigned short covernode;                   // +0x174, the node that it takes cover at
     char unknown176[0x180 - 0x176];
     class CAIBrain *brain;                      // +0x180 (ai.h)
-};
-
-struct EFFECT {
-    OBJECT *owner;
 };
 
 // An object of the world (0x29c bytes): the player, a soldier, a vehicle,
@@ -314,18 +219,6 @@ struct OBJECT {
     char unknown234[0x29c - 0x234];
 };
 
-// The description of a particle effect to spawn (0x30 bytes).
-struct PARTICLE {
-    int type;                                   // +0x00
-    int particle;                               // +0x04
-    int unknown08;
-    OBJECT *target;                             // +0x0c
-    VECTOR pos;                                 // +0x10
-    VECTOR dir;                                 // +0x1c
-    int keep;                                   // +0x28
-    struct WEAPON *weapon;                      // +0x2c
-};
-
 // A path (0x88 bytes, g_Paths at 0x70fff0).
 struct PATH {
     int flags;                                  // +0x00, bit 0: stop at the end
@@ -333,37 +226,5 @@ struct PATH {
     int nodes[32];                              // +0x08
 };
 
-// (a * b) >> 16 and (a * b) >> 22 with a 64-bit product; the result is in
-// eax.
-#pragma warning(disable: 4035)
-inline int FixedMul(int a, int b)
-{
-    __asm {
-        mov eax, a
-        imul b
-        shrd eax, edx, 16
-    }
-}
-
-inline int FixedMul22(int a, int b)
-{
-    __asm mov eax, a
-    __asm imul b
-    __asm shrd eax, edx, 22
-}
-
-// (a << 16) / b with a 64-bit dividend.
-inline int FixedDiv(int a, int b)
-{
-    __asm {
-        mov eax, a
-        mov ecx, b
-        cdq
-        shld edx, eax, 16
-        shl eax, 16
-        idiv ecx
-    }
-}
-#pragma warning(default: 4035)
 
 #endif
