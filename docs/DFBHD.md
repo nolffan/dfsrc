@@ -602,6 +602,17 @@ and writes its files in address order.
 | - | 0x578440..0x5a89a0 | 193 | 1 | 866 | D3DX (middleware, not written) |
 | P13 | 0x5a89a0..0x5c1c1f | 100 | 21 | 578 | the libraries after D3DX: GLib2, the in-game browser interface, the network library |
 
+### Names between packages
+
+The package that owns a function's file names it, with its C or C++
+linkage as that file defines it. The callers in other packages use that
+name and linkage. Until the owner writes the function, a caller declares
+it in its own header, and the owner fixes the callers when it defines it.
+`ext/tools/callcheck.py` (run by `make progress`, see
+`progress/calls-known.txt`) lists the calls that go to a wrong function
+(WRONG, SPLIT: these fail the check) and the functions that have more than
+one name of ours (MERGED: these must agree before the game links).
+
 ### The shared headers: who owns them
 
 The written files have these headers. Each header has one owner package.
