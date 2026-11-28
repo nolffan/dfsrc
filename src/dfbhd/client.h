@@ -261,6 +261,12 @@ inline int ISqrt(int v)
 }
 #endif
 
+// The last position that the client sent (0x71f4a8).
+struct POSREC {
+    int x, y, z;
+    int time;
+};
+
 // A shot that the client asks for (0x2c bytes, 0x48e2c0).
 struct SHOTREQ {
     PLACE *pl;                                  // +0x00

@@ -844,6 +844,17 @@ dfbhd.exe	sub_5aa040
 dfbhd.exe	sub_5aa080
 dfbhd.exe	sub_5aa0a0
 dfbhd.exe	sub_5aa550
+dfbhd.exe	sub_5aabd0
+dfbhd.exe	sub_5aabf0
+dfbhd.exe	sub_5aaf90
+dfbhd.exe	sub_5aaff0
+dfbhd.exe	sub_5ab000
+dfbhd.exe	sub_5ab1a0
+dfbhd.exe	sub_5ab1e0
+dfbhd.exe	sub_5ab1f0
+dfbhd.exe	sub_5ab210
+dfbhd.exe	sub_5ab230
+dfbhd.exe	sub_5ab250
 dfbhd.exe	sub_5b8e40
 dfbhd.exe	sub_5b8ea0
 dfbhd.exe	sub_5b8ee0

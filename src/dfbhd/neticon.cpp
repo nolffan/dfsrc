@@ -92,12 +92,6 @@ void SendPos(void);
 
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_Slots[60];                                      // 0x870130
-// The last position that the client sent (0x71f4a8).
-struct POSREC {
-    int x, y, z;
-    int time;
-};
-
 extern POSREC g_LastPos;                                     // 0x71f4a8
 
 // The clock of the client (0x1c bytes, 0x7c72b8).

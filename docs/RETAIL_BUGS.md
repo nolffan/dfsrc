@@ -99,10 +99,11 @@ Sources: `src/dfbhd/`.
 * `elem_Add` (0x577590), the elements of the menus: it gives `Print`
   (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
   prints the name of each element as a format string before it frees it.
-* `MsgObject` (`dcb.cpp`, 0x41b950): the object is in `g_Objects`
-  (0x715900), but the handler counts it with its index in `g_ObjectsB`
-  (0x715904) and updates `g_NumObjectsB` (0x70dddc). `g_NumObjects` does
-  not change, and `g_NumObjectsB` can get a wrong value.
+* `MsgObject` (`dcb.cpp`, 0x41b950): the object is `g_Objects[id]`, and
+  the handler counts it in `g_NumObjectsB` (0x70dddc) with its index in
+  `g_ObjectsB` (`g_Objects + 256`). It divides the distance as an
+  unsigned value: for an id below 256 the index is very large, and
+  `g_NumObjectsB` gets that value.
 * `MsgArty` (`clientmsg.cpp`, 0x420a00): the object id of the message
   is a signed `short`, and the handler compares it with 0xffff
   (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1

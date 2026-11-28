@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x41a850..0x41cb60); the
 // sixteenth object of the link. The name of the file is ours.
 
+#include <stdio.h>
 #include <string.h>
 #include "object.h"
 #include "weapon.h"
@@ -36,6 +37,8 @@ struct PATHOBJMSG {
     short count;
     PATHOBJ objs[1];
 };
+
+typedef void (*OBJFN1)(OBJECT *obj);
 
 // A door of the table at 0x87a7d8 (0x18 bytes).
 struct DOORSLOT {
@@ -149,6 +152,28 @@ void MsgPing(int from, char *msg);
 void Unknown4418b0(OBJECT *obj);                             // 0x4418b0
 void Unknown441a80(OBJECT *obj);                             // 0x441a80
 void MsgPathObjects(int from, char *msg);
+void MsgStart(int from, char *msg);
+char *GameText2(char *section, char *key);                   // 0x4b4ea0
+void MsgRespawnObj(int from, char *msg);
+void Unknown442c70(void);                                    // 0x442c70
+void Unknown4bd120(void);                                    // 0x4bd120
+void Unknown43e2f0(OBJECT *obj, int a);                      // 0x43e2f0
+void Unknown441b30(OBJECT *obj);                             // 0x441b30
+void Unknown467880(void);                                    // 0x467880
+PLAYERAMMO *PlayerAmmo(OBJECT *obj);                         // 0x4b1650
+void Unknown4da470(char *dst, char *name);                   // 0x4da470
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
+void Unknown4c9160(WEAPON *slots, OBJECT *obj, char *name);  // 0x4c9160
+void Unknown4c94b0(WEAPON *slots, int *ammo, int a);         // 0x4c94b0
+void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
+void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c90a0
+void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c9060
+int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90
+void Unknown500f90(void);                                    // 0x500f90
+void Unknown489570(int a);                                   // 0x489570
+void Unknown487270(WEAPON *w);                               // 0x487270
+void Unknown489200(void);                                    // 0x489200
+int BuildPosMsg(int *buf, int size, int *pos);               // 0x4280a0
 void MsgShot(int from, char *msg);
 int Unknown48e2c0(SHOTREQ *req);                             // 0x48e2c0
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
@@ -189,7 +214,39 @@ extern int g_PlayerFlag40;                                   // 0x96c3e4
 extern int g_PlayerDeathTime;                                // 0x96c3d8
 extern int g_96c42c;                                         // 0x96c42c
 extern int g_TextColors[];                                   // 0x9f3660
-extern int g_Replay;
+extern char g_96c4b0;                                        // 0x96c4b0
+extern char g_96c4b1;                                        // 0x96c4b1
+extern int g_9f36c0;                                         // 0x9f36c0
+extern int g_96c3e0;                                         // 0x96c3e0
+extern int g_96c4d0;                                         // 0x96c4d0
+extern int g_7c72cc;                                         // 0x7c72cc
+extern int g_ClientUnknown6239e0;                            // 0x6239e0
+extern int g_GameFlags;                                      // 0x9f3718
+extern int g_9f371c;                                         // 0x9f371c
+extern WEAPON *g_96c298;                                     // 0x96c298, the weapons of the player
+extern WEAPONSAVE *g_96c2a0;                                 // 0x96c2a0
+extern char g_96c774[];                                      // 0x96c774
+extern int g_Ammo[30];                                       // 0x96c2b0, by class
+extern int g_SlotAmmo[10];                                   // 0x96c328, by slot
+extern int g_96c3dc;                                         // 0x96c3dc
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_Multiplayer;                                    // 0x9f2188
+extern POSREC g_LastPos;                                     // 0x71f4a8
+extern int g_7eebf8, g_7eebfc, g_7eec00;                     // 0x7eebf8
+extern unsigned int g_7c7264;                                // 0x7c7264
+extern unsigned int g_7c7268;                                // 0x7c7268
+extern int g_96c4cc;                                         // 0x96c4cc
+extern OBJECT *g_96c4d4[];                                   // 0x96c4d4, the objects of the map
+extern int g_96c354;                                         // 0x96c354
+extern OBJECT *g_96c358[32];                                 // 0x96c358, the bases of the side of the player
+extern int g_71f290;                                         // 0x71f290
+extern int g_71f294;                                         // 0x71f294
+extern int g_71f298;                                         // 0x71f298
+extern unsigned long g_71f2a4;                               // 0x71f2a4
+extern char g_7c7236;                                        // 0x7c7236
+extern short g_7c7238;                                       // 0x7c7238
+extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_Replay;                                         // 0x9f2190
 extern int g_e934f8;                                         // 0xe934f8
 extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 extern int g_7c7298;                                         // 0x7c7298
@@ -209,7 +266,25 @@ MSGBUF g_Msg;                                                // 0x71e0b8
 int g_ClientUnknown71f4b8;                                   // 0x71f4b8
 int g_ClientUnknown71f4bc;                                   // 0x71f4bc
 int g_ClientUnknown71f4c0;                                   // 0x71f4c0
+int g_ClientUnknown71f4c4;                                   // 0x71f4c4
 int g_ClientLevel;                                           // 0x71f4c8
+
+// Sends the position of the player to the server, in a game of several
+// players.
+static inline void SendPlayerPos(void)
+{
+    POSREC pos;
+
+    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
+        pos.x = g_Player->pos.x;
+        pos.y = g_Player->pos.y;
+        pos.z = g_Player->pos.z;
+        pos.time = g_7c72cc;
+        g_LastPos = pos;
+        g_Msg.len = BuildPosMsg((int *)g_Msg.data, 0x400, (int *)&pos);
+        g_Net.Send(0x3e, 1, 0, g_Msg.data, g_Msg.len);
+    }
+}
 
 // 0x41a930: the header of the map of the server.
 void MsgMapHeader(int from, char *msg)
@@ -230,6 +305,150 @@ void MsgRespawn(int from, char *msg)
 void MsgClearCharValues(int from, char *msg)
 {
     ClearCharValue(*msg);
+}
+
+// 0x41a9e0: the start of the player in the map: its place and its
+// ammunition, the list of the objects of the map, then the first
+// requests to the server.
+// near: retail reloads g_Player and g_96c354 after each store to
+// g_96c358[]: the globals 0x96c290..0x96c4d4 are one structure (a test
+// with such a structure gives 10 small differences instead of 25).
+void MsgStart(int from, char *msg)
+{
+    char *p;
+    int seq;
+    int x, y, z;
+    int yaw, pitch, roll;
+    int count;
+    int n;
+    int i;
+    int id;
+    int name;
+    OBJECT *obj;
+    char *q;
+    char key[32];
+
+    p = msg;
+    seq = MSGREAD(p, int);
+    x = MSGREAD(p, int);
+    y = MSGREAD(p, int);
+    z = MSGREAD(p, int);
+    yaw = MSGREAD(p, short) << 16;
+    pitch = MSGREAD(p, short) << 16;
+    roll = MSGREAD(p, short) << 16;
+    g_ClientUnknown71f4c4 = seq;
+    for (i = 0; i < 30; i++)
+        g_Ammo[i] = MSGREAD(p, int);
+    count = MSGREAD(p, short);
+    if (!g_Replay) {
+        g_7eebf8 = x;
+        g_7eebfc = y;
+        g_7eec00 = z;
+    }
+    g_ClientUnknown6239e0 = 0;
+    g_7c7264 = 0;
+    g_7c7268 = 0;
+    g_Player->pos.x = x;
+    g_Player->pos.y = y;
+    g_Player->pos.z = z;
+    g_Player->yaw = yaw;
+    g_Player->pitch = pitch;
+    g_Player->roll = roll;
+    g_Player->flags &= ~2;
+    SendPlayerPos();
+    ReloadWeapons(g_SlotAmmo, g_96c298, g_Player);
+    Unknown475460(g_Player);
+    if (g_GameType == 2) {
+        g_96c4cc = count;
+        for (i = 0; i < g_96c4cc; i++) {
+            id = *(short *)p;
+            p += sizeof(short);
+            name = *(short *)p;
+            p += sizeof(short);
+            g_96c4d4[i] = &g_PathObjects[id];
+            sprintf(key, "STRWPNAME%03i", name);
+            strncpy(&OBJF(&g_PathObjects[id], char, 0xc8), GameText2("WPNames", key), 15);
+            OBJF(&g_PathObjects[id], char, 0xd7) = 0;
+        }
+    } else {
+        n = 0;
+        for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+            if (obj->def && (obj->def->flags & 0x8000))
+                g_96c4d4[n++] = obj;
+        for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+            if (obj->def) {
+                if (obj->def->kind == 0xffd || obj->def->kind == 0xffb || obj->def->kind == 0xfff)
+                    g_96c4d4[n++] = obj;
+                if (obj->def->flags & 0x8000)
+                    g_96c4d4[n++] = obj;
+            }
+        for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+            if (obj->def) {
+                if (obj->def->kind == 0x1004 || obj->def->kind == 0x1002
+                    || obj->def->kind == 0x1007 || obj->def->kind == 0x1006)
+                    g_96c4d4[n++] = obj;
+                if (obj->def->kind == 0x1002 && g_Player->side == 1 && g_96c354 < 32)
+                    g_96c358[g_96c354++] = obj;
+                if (obj->def->kind == 0x1004 && g_Player->side == 2 && g_96c354 < 32)
+                    g_96c358[g_96c354++] = obj;
+                if (obj->def->kind == 0x1007 && g_Player->side == 3 && g_96c354 < 32)
+                    g_96c358[g_96c354++] = obj;
+                if (obj->def->kind == 0x1006 && g_Player->side == 4 && g_96c354 < 32)
+                    g_96c358[g_96c354++] = obj;
+            }
+        for (i = 0, obj = g_PathObjects; i < g_NumPathObjects; i++, obj++)
+            if (obj->def && (obj->def->kind == 0x178a || obj->def->kind == 0x178b
+                             || obj->def->kind == 0x178c || obj->def->kind == 0x17cc
+                             || obj->def->kind == 0x17cd))
+                g_96c4d4[n++] = obj;
+        for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+            if (obj->def && (obj->def->flags & 0x80000))
+                g_96c4d4[n++] = obj;
+        g_96c4cc = n;
+    }
+    if (!g_Replay) {
+        q = g_Msg.data;
+        *(int *)q = g_ClientUnknown71f4bc;
+        q += sizeof(int);
+        *(int *)q = g_ClientUnknown71f4c4;
+        q += sizeof(int);
+        *(short *)q = 0;
+        q += sizeof(short);
+        SendMsgEnd(0x28, q);
+        q = g_Msg.data;
+        *(short *)q = 0;
+        q += sizeof(short);
+        SendMsgEnd(0x29, q);
+        SendEmptyMsg(0x2d);
+        SendEmptyMsg(0x32);
+        g_71f290 = 0;
+        g_71f294 = 0;
+        g_71f2a4 = GetTickCount() + 10000;
+        g_71f298 = 0;
+    }
+    g_7c7236 = 0;
+    q = g_Msg.data;
+    *q++ = 0;
+    *q++ = 0x37;
+    SendMsgEnd(0x22, q);
+    SendEmptyMsg(0x23);
+    g_7c7238 = -1;
+    if (!g_Replay && g_ReplayLevelOn && g_NumObjectsB) {
+        for (i = 0, obj = g_ObjectsB; i <= g_NumObjectsB; i++, obj++)
+            if (obj->def && (obj->def->flags & 0x60)) {
+                short s;
+
+                s = ((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
+                g_Net.Send(0x2a, 1, -1, &s, 2);
+                if (obj->unknown134) {
+                    s = ((char *)obj->unknown134 - (char *)g_Objects) / sizeof(OBJECT);
+                    g_Net.Send(0x2a, 1, -1, &s, 2);
+                }
+                g_7c7238 = i;
+                break;
+            }
+    }
+    SendPlayerPos();
 }
 
 // 0x41b110: an order to an object (0xaa, 0xab, 0xad).
@@ -535,7 +754,8 @@ void MsgObjectB(int from, char *msg)
 
 // 0x41b950: an object (a soldier or a thing of the main list) that the
 // server sends. It counts the object in g_NumObjectsB with its index in
-// g_ObjectsB (docs/RETAIL_BUGS.md).
+// g_ObjectsB (g_Objects + 256; for an id below 256 the unsigned index is
+// very large: docs/RETAIL_BUGS.md).
 // near: the order of the stores of the short fields, one addition to p.
 void MsgObject(int from, char *msg)
 {
@@ -975,4 +1195,142 @@ void MsgPing(int from, char *msg)
     *p++ = *(int *)msg;
     *p++ = GetTickCount();
     SendMsgEnd(5, p);
+}
+
+// 0x41c680: an object (or the player) comes back to life at a place.
+// near: the message reads (MSGREAD, docs/DFBHD.md).
+void MsgRespawnObj(int from, char *msg)
+{
+    char *p;
+    int id;
+    int a;
+    int x, y, z;
+    int yaw, pitch, roll;
+    OBJECT *obj;
+    PLAYERAMMO *ammo;
+
+    p = msg;
+    id = MSGREAD(p, short);
+    a = MSGREAD(p, short);
+    x = MSGREAD(p, int);
+    y = MSGREAD(p, int);
+    z = MSGREAD(p, int);
+    yaw = MSGREAD(p, int);
+    pitch = MSGREAD(p, int);
+    roll = MSGREAD(p, int);
+    obj = &g_Objects[id];
+    obj->carrier = 0;
+    Unknown442c70();
+    if (!(obj->flags & 4))
+        return;
+    if (obj == g_Player) {
+        int *q;
+
+        g_96c4b0 = 0;
+        g_96c4b1 = 0;
+        g_9f36c0 = 0;
+        g_96c3e0 = 0;
+        g_PlayerFlag40 = 0;
+        g_PlayerFlag20 = 0;
+        g_96c4d0 = 0;
+        g_96c42c = 0;
+        Unknown4bd120();
+        g_ClientUnknown6239e0 = 0;
+        q = (int *)g_Msg.data;
+        *q++ = g_7c72cc;
+        SendMsgEnd(0x1f, q);
+        if (!g_Replay) {
+            Unknown43e2f0(obj, a);
+            g_GameFlags &= ~0x80;
+            g_9f371c &= ~0x3e;
+            g_Player->flags &= ~0x10;
+            obj->flags &= ~0xc;
+            obj->model = obj->def->model;
+            obj->unknown2c = OBJF(obj->def, int, 0xc0);
+            obj->func224 = OBJF(obj->def, OBJFN, 0x12c);
+            OBJF(obj, OBJFN, 0x228) = OBJF(obj->def, OBJFN, 0x130);
+            obj->partmask = 0;
+            obj->health = 1;
+            Unknown441b30(obj);
+            obj->aim.y = y;
+            obj->pos.y = y;
+            obj->aim.z = z;
+            obj->pos.z = z;
+            obj->aim.x = x;
+            obj->pos.x = x;
+            OBJF(obj, int, 0x60) = yaw;
+            obj->yaw = yaw;
+            obj->motion[0] = 0;
+            obj->motion[1] = 0;
+            obj->motion[2] = 0;
+            OBJF(obj, int, 0x80) = 0;
+            obj->motion[3] = 0;
+            obj->motion[4] = 0;
+            Unknown475460(obj);
+            if (OBJF(obj->def, OBJFN1, 0x11c))
+                OBJF(obj->def, OBJFN1, 0x11c)(obj);
+            Unknown467880();
+        }
+    } else {
+        obj->pos.x = x;
+        obj->pos.y = y;
+        obj->pos.z = z;
+        obj->yaw = yaw;
+        obj->pitch = pitch;
+        obj->roll = roll;
+        obj->motion[0] = 0;
+        obj->motion[1] = 0;
+        obj->motion[2] = 0;
+        OBJF(obj, int, 0x80) = 0;
+        obj->motion[3] = 0;
+        obj->motion[4] = 0;
+        obj->func224 = OBJF(obj->def, OBJFN, 0x12c);
+        OBJF(obj, OBJFN, 0x228) = OBJF(obj->def, OBJFN, 0x130);
+        obj->model = obj->def->model;
+        obj->unknown2c = OBJF(obj->def, int, 0xc0);
+        obj->flags &= ~0xc;
+        obj->partmask = 0;
+        obj->health = 1;
+        OBJF(obj, int, 0x100) = 0;
+        Unknown441b30(obj);
+        if (OBJF(obj->def, OBJFN1, 0x11c))
+            OBJF(obj->def, OBJFN1, 0x11c)(obj);
+    }
+    if (!OBJF(obj, int, 0x248)) {
+        if (g_Replay) {
+            ammo = PlayerAmmo(obj);
+            Unknown4da470((char *)ammo + 0x5ea0, "WPN_CAR15AUTO");
+            ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);
+            Unknown4c9160((WEAPON *)((char *)ammo + 0xe0), obj, (char *)ammo + 0x5ea0);
+            Unknown4c94b0((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
+            ReloadWeapons(ammo->slots, (WEAPON *)((char *)ammo + 0xe0), obj);
+        } else if (g_Player == obj) {
+            SaveWeapons(g_96c298, g_96c2a0);
+            Unknown4da470(g_96c774, "WPN_CAR15AUTO");
+            memset(g_SlotAmmo, 0, sizeof(g_SlotAmmo));
+            ClearWeapons(g_96c298, obj);
+            Unknown4c9160(g_96c298, obj, g_96c774);
+            Unknown4c94b0(g_96c298, g_Ammo, OBJF(g_Player, int, 0x244));
+            ReloadWeapons(g_SlotAmmo, g_96c298, obj);
+            LoadWeapons(g_96c298, g_96c2a0);
+        }
+        if (g_Player == obj) {
+            Unknown500f90();
+            Unknown489570(g_96c3dc);
+            Unknown487270(OBJF(g_Player, WEAPON *, 0xdc));
+            g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
+        }
+    } else {
+        Unknown500f90();
+        if (g_Player == obj) {
+            Unknown500f90();
+            Unknown489570(g_96c3dc);
+            Unknown487270(OBJF(g_Player, WEAPON *, 0xdc));
+            g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
+        }
+    }
+    if (g_Player == obj && (g_GameType == 7 || g_GameType == 8))
+        Unknown489200();
+    OBJF(obj, int, 0x248) = 0;
+    SendPlayerPos();
 }

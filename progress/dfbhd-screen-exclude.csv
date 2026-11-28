@@ -409,3 +409,6 @@ addr,reason
 0x0056a0c9,"NOT A FUNCTION: interior block of 0x00569e60: the __except filter (sys_Filter, inlined); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
 0x0056a16b,"NOT A FUNCTION: interior block of 0x00569e60: the __except handler; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
 0x005a9458,"NOT A FUNCTION: interior block of 0x005a9410: decoded from that start, 0x005a9454 is `mov ecx,0xe966f8` (b9 f8 66 e9 00), so 0x005a9458 is inside it; nothing calls or jumps to 0x005a9458 from outside it and no copy of the address is in the file"
+0x005aae50,"NOT A FUNCTION: interior block of 0x005aadf0: decoded from that start, 0x005aae4e is `mov dword ptr [0xe96744],eax` (a3 44 67 e9 00), so 0x005aae50 is inside it; nothing calls or jumps to 0x005aae50 from outside it and no copy of the address is in the file"
+0x005aaf09,NOT A FUNCTION: interior block of 0x005aadf0: 0x005aae61 `jne 0x5aaf09` (0f 85 a2 00 00 00) in that function branches to it; nothing calls or jumps to 0x005aaf09 from outside it and no copy of the address is in the file
+0x005ab21c,NOT A FUNCTION: interior block of 0x005ab210: 0x005ab216 `jne 0x5ab21c` (75 04) in that function branches to it; nothing calls or jumps to 0x005ab21c from outside it and no copy of the address is in the file
