@@ -239,8 +239,11 @@ void MsgUnknown41b230(int from, char *msg)
 // 0x41b270: the server checks the class of the player.
 void MsgCharCheck(int from, char *msg)
 {
-    *(int *)g_Msg.data = CharAttrCheck(OBJF(g_Player, unsigned char, 0x244), *(int *)msg);
-    SendMsg(0x1c, 4);
+    int *p = (int *)g_Msg.data;
+    int key = *(int *)msg;
+
+    *p++ = CharAttrCheck(OBJF(g_Player, unsigned char, 0x244), key);
+    SendMsgEnd(0x1c, p);
 }
 
 // 0x41b2c0: a new object (a DCB) from the server.
@@ -450,7 +453,9 @@ void MsgWaypoint(int from, char *msg)
 // 0x41c640: the answer to a ping of the server.
 void MsgPing(int from, char *msg)
 {
-    ((int *)g_Msg.data)[0] = *(int *)msg;
-    ((int *)g_Msg.data)[1] = GetTickCount();
-    SendMsg(5, 8);
+    int *p = (int *)g_Msg.data;
+
+    *p++ = *(int *)msg;
+    *p++ = GetTickCount();
+    SendMsgEnd(5, p);
 }

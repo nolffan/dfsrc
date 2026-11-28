@@ -388,3 +388,17 @@ addr,reason
 0x005c01ac,NOT A FUNCTION: interior block of 0x005c01a0: 0x005c01a7 `jne 0x5c01ac` (75 03) in that function branches to it; nothing calls or jumps to 0x005c01ac from outside it and no copy of the address is in the file
 0x00568a63,NOT A FUNCTION: interior block of 0x00568780: 0x005687ba `je 0x568a63` (0f 84 a3 02 00 00) in that function branches to it; nothing calls or jumps to 0x00568a63 from outside it and no copy of the address is in the file
 0x005bb16c,NOT A FUNCTION: interior block of 0x005bb160: 0x005bb167 `jne 0x5bb16c` (75 03) in that function branches to it; nothing calls or jumps to 0x005bb16c from outside it and no copy of the address is in the file
+0x005693ce,"NOT A FUNCTION: interior block of 0x00569060: the __except filter (return 1) of the stack loop; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x005693d4,"NOT A FUNCTION: interior block of 0x00569060: the __except handler of the stack loop; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569ac1,"NOT A FUNCTION: interior block of 0x005694c0: the __except filter (return 1) of the code bytes before EIP; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569ac7,"NOT A FUNCTION: interior block of 0x005694c0: the __except handler of the code bytes before EIP; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569b9c,"NOT A FUNCTION: interior block of 0x005694c0: the __except filter (return 1) of the code bytes at EIP; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569ba2,"NOT A FUNCTION: interior block of 0x005694c0: the __except handler of the code bytes at EIP; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569c61,"NOT A FUNCTION: interior block of 0x005694c0: the __except filter of the stack words ("STACK ERROR"); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569c7b,"NOT A FUNCTION: interior block of 0x005694c0: the __except handler of the stack words; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569cd3,"NOT A FUNCTION: interior block of 0x005694c0: the __except filter of the stack trace ("TRACE STACK ERROR"); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x00569ced,"NOT A FUNCTION: interior block of 0x005694c0: the __except handler of the stack trace; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x0056a093,"NOT A FUNCTION: interior block of 0x00569e60: the __finally entry of the unwind; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x0056a095,"NOT A FUNCTION: interior block of 0x00569e60: the __finally block (WinMain also calls it on the normal path); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x0056a0c9,"NOT A FUNCTION: interior block of 0x00569e60: the __except filter (sys_Filter, inlined); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x0056a16b,"NOT A FUNCTION: interior block of 0x00569e60: the __except handler; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"

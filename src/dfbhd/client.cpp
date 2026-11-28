@@ -55,8 +55,8 @@ extern "C" {
 void Unknown4255d0(void);                                    // 0x4255d0
 void Unknown423f90(void);                                    // 0x423f90
 int BuildJoin(char *buf, int size, JOININFO *join);          // 0x422cd0
-void Unknown428a70(int n);                                   // 0x428a70
-void Unknown428ac0(void);                                    // 0x428ac0
+int InitPlayerList(int n);                                   // 0x428a70
+void FreePlayerList(void);                                   // 0x428ac0
 void Unknown431ac0(int *a, int *b, void *table);             // 0x431ac0
 int Unknown44dbe0(void);                                     // 0x44dbe0
 void CopyName(char *d, char *s, int n);                      // 0x446ed0
@@ -193,7 +193,7 @@ void ClientReplayLevel(void)
             n = 0x33;
         g_7c7235 = n;
         g_7c7234 = 0;
-        Unknown428a70(g_7c7235);
+        InitPlayerList(g_7c7235);
     }
 }
 
@@ -221,7 +221,7 @@ void FreeClientStats(void)
 void CloseClient(void)
 {
     Unknown431ac0(&g_7c72a4, &g_7c72a8, 0);
-    Unknown428ac0();
+    FreePlayerList();
     FreeClientStats();
     g_ClientFiles.Free();
 }
@@ -369,24 +369,28 @@ int ClientWaitJoin(void)
 // 0x426220
 void ClientSendDone(void)
 {
-    *(int *)g_Msg.data = 0;
-    SendMsg(0x16, 4);
+    int *p = (int *)g_Msg.data;
+
+    *p++ = 0;
+    SendMsgEnd(0x16, p);
 }
 
 // 0x426250
 void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char h, char i, char j)
 {
-    g_Msg.data[0] = a;
-    g_Msg.data[1] = c;
-    g_Msg.data[2] = b;
-    g_Msg.data[3] = d;
-    g_Msg.data[4] = e;
-    g_Msg.data[5] = f;
-    g_Msg.data[6] = g;
-    g_Msg.data[7] = h;
-    g_Msg.data[8] = i;
-    g_Msg.data[9] = j;
-    SendMsg(0x2f, 10);
+    char *p = g_Msg.data;
+
+    *p++ = a;
+    *p++ = c;
+    *p++ = b;
+    *p++ = d;
+    *p++ = e;
+    *p++ = f;
+    *p++ = g;
+    *p++ = h;
+    *p++ = i;
+    *p++ = j;
+    SendMsgEnd(0x2f, p);
 }
 
 // 0x426490

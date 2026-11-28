@@ -138,10 +138,15 @@ int GetPing16(void)
 // 0x425870
 void SendGameOver(int a, int b, int c)
 {
-    if (!g_Multiplayer) {
+    int *p;
+
+    if (g_Multiplayer) {
+        if (a >= 0 && b >= 0 && c >= 0) {
+            p = (int *)g_Msg.data;
+            *p++ = 0;
+            SendMsgEnd(0x16, p);
+        }
+    } else {
         LocalGameOver();
-    } else if (a >= 0 && b >= 0 && c >= 0) {
-        *(int *)g_Msg.data = 0;
-        SendMsg(0x16, 4);
     }
 }

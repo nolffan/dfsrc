@@ -20,7 +20,7 @@ struct ARTYPOS {
 };
 
 extern "C" {
-void Unknown428a70(int n);                                   // 0x428a70
+int InitPlayerList(int n);                                   // 0x428a70
 void FireArty(OBJECT *obj, struct ARTYPOS *pos, int kind);   // 0x43cb00
 void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void Unknown45f8b0(int a);                                   // 0x45f8b0
@@ -125,7 +125,7 @@ void MsgJoined(int from, char *msg)
         g_7c7234 = MSGREAD(p, char);
         g_7c7235 = MSGREAD(p, char);
         if (!g_7c72b4)
-            Unknown428a70(g_7c7235);
+            InitPlayerList(g_7c7235);
     }
 }
 
@@ -299,6 +299,7 @@ void MsgCrcRequest(int from, char *msg)
     int slot;
     unsigned short key;
     int crc;
+    char *q;
 
     if (!g_Replay) {
         p = msg;
@@ -308,9 +309,11 @@ void MsgCrcRequest(int from, char *msg)
             crc = CrcAll();
         else
             crc = CrcSlot(slot);
-        *(int *)(g_Msg.data + 1) = crc ^ key;
-        g_Msg.data[0] = slot;
-        SendMsg(0x20, 5);
+        q = g_Msg.data;
+        *q++ = slot;
+        *(int *)q = crc ^ key;
+        q += sizeof(int);
+        SendMsgEnd(0x20, q);
     }
 }
 

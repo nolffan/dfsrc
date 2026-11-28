@@ -84,6 +84,16 @@ inline void SendMsg(int type, int len)
     g_Net.Send(type, 1, -1, g_Msg.data, len);
 }
 
+// Sends g_Msg to the server, up to end. VC6 folds the length into a
+// constant, but it loads it into a register (mov $4,%eax; push %eax;
+// ...; mov %eax,len); a constant length (SendMsg) is pushed as an
+// immediate.
+inline void SendMsgEnd(int type, void *end)
+{
+    g_Msg.len = (char *)end - g_Msg.data;
+    g_Net.Send(type, 1, -1, g_Msg.data, g_Msg.len);
+}
+
 extern "C" {
 int SetCharValue(char id, char attr, float value);           // 0x419010
 void EnableAttr(int attr, int on);                           // 0x418ea0
