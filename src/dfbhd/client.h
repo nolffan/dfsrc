@@ -49,4 +49,54 @@ struct VIEW {
     int scale;                                  // +0x190, the size of the last sphere on the screen
 };
 
+// Reads a value of type T from the message p and moves p past it.
+#define MSGREAD(p, T) (*(T *)(((p) += sizeof(T)) - sizeof(T)))
+
+// A field of an object that object.h does not name yet.
+#define OBJF(o, T, off) (*(T *)((char *)(o) + (off)))
+
+// A message that the client sends (0x404 bytes).
+struct MSGBUF {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+
+// The connection of the client to the server (0x71f4d4).
+class CNetClient {
+public:
+    void Send(int type, int a, int to, void *data, int len); // 0x432640
+};
+
+// A line of sight from a to b, tested against the objects (0x70 bytes).
+struct RAY {
+    VECTOR start;                               // +0x00
+    VECTOR end;                                 // +0x0c
+    VECTOR dir;                                 // +0x18, the unit vector (16.16)
+    int len;                                    // +0x24
+    VECTOR min;                                 // +0x28, the box of the line
+    VECTOR max;                                 // +0x34
+    int unknown40;                              // +0x40
+    struct OBJECT *from;                        // +0x44, the objects at the two ends: not tested
+    union {
+        struct OBJECT *to;                      // +0x48
+        int unknown48;
+    };
+    struct OBJECT *fromholder;                  // +0x4c, from->holder
+    struct OBJECT *toholder;                    // +0x50, to->holder
+    char unknown54[0x60 - 0x54];
+    int t;                                      // +0x60, where the line is blocked
+    char unknown64[0x70 - 0x64];
+};
+
+// The square root of an integer (fild, fsqrt, fistp).
+inline int ISqrt(int v)
+{
+    __asm {
+        fild v
+        fsqrt
+        fistp v
+    }
+    return v;
+}
+
 #endif

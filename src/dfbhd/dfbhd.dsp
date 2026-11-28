@@ -128,6 +128,18 @@ SOURCE=.\chardefs.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\sight.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\actor.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dcb.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
 # End Source File
 # Begin Source File
