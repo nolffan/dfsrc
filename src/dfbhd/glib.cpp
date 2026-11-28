@@ -12,10 +12,8 @@
 
 static RECT s_WindowRect;           // 0xe94898: the window before Ghw_Init
 static LONG s_WindowStyle;          // 0xe948a8
-int g_StatTris;                     // 0xe94ec0
-int g_StatPolys;                    // 0xe94ec4
-int g_StatVerts;                    // 0xe94ed0
-int g_StatPrims;                    // 0xe94ed4
+D3DGAMMARAMP g_GammaRamp;           // 0xe948b0: see Ghw_SetGammaRamp (gversion.cpp)
+int g_Stat[10];                     // 0xe94eb0: see Ghw_StatAdd (gversion.cpp)
 GMaterial *g_MatSolid;              // 0xe94ef0
 WORD g_QuadIndices[512][6];         // 0xe94ef4: two triangles for each quad
 GIndexBuffer g_IB;                  // 0xe966f8
@@ -24,9 +22,7 @@ int g_InScene;                      // 0xe96764
 int g_Ready;                        // 0xe96768
 HWND g_PresentWindow;               // 0xe9676c
 GMaterial *g_Mat[10];               // 0xe96770..0xe96794 (see Ghw_GetMaterial)
-GHWCONFIG g_GhwConfig;              // 0xe96798
-int g_RangeFog;                     // 0xe967e0
-int g_TableFog;                     // 0xe96814
+GHWCAPS g_Caps;                     // 0xe96798
 GFOG g_Fog2;                        // 0xe96730: the fog of the blend modes 4..7
 GFOG g_Fog;                         // 0xe96748: the fog of the blend modes 0..3
 POINT g_LinePos;                    // 0xe96828
@@ -40,7 +36,13 @@ DWORD g_Color;                      // 0xe96840
 DWORD g_ClearColor;                 // 0xe96844
 DWORD g_BackColor;                  // 0xe96848
 char g_DeviceLost;                  // 0xe9684c
+int g_CheckImages = 1;              // 0x65bc44: see GImage::IsValid (gimage.cpp)
 float g_Gamma = 1.0f;               // 0x65bc48
+
+#define g_StatTris      g_Stat[4]   // 0xe94ec0
+#define g_StatPolys     g_Stat[5]   // 0xe94ec4
+#define g_StatVerts     g_Stat[8]   // 0xe94ed0
+#define g_StatPrims     g_Stat[9]   // 0xe94ed4
 
 // The materials of Ghw_GetMaterial (1..6, 8..10 and 16).
 #define g_MatTex        g_Mat[9]    // 0xe96794 (1)
@@ -123,9 +125,9 @@ int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
     g_IB.Init(0x2000);
     GMaterial::DestroyAll();
     GTexture::DestroyAll();
-    g_Ghw.SetGamma(&g_GhwConfig);
-    GTexture::SetLimits(g_GhwConfig.texLimitA, g_GhwConfig.texLimitB);
-    GMaterial::SetFilter(g_GhwConfig.filter);
+    g_Ghw.GetCurrentCaps(&g_Caps);
+    GTexture::SetLimits(g_Caps.maxTexWidth, g_Caps.maxTexHeight);
+    GMaterial::SetFilter(g_Caps.filter);
     g_MatTex = Ghw_CreateMaterial(0, 0x80200);
     g_MatAdd = Ghw_CreateMaterial(0, 0x221);
     g_MatAlpha = Ghw_CreateMaterial(0, 0x226);
@@ -228,18 +230,18 @@ static inline int RestoreDevice()
 }
 
 // 0x5a8fc0
-int Ghw_Reset(int bpp, int width, int height)
+int Ghw_Reset(HWND hwnd, int width, int height)
 {
-    g_Ghw.m_Width = width;
-    g_Ghw.m_Height = height;
-    g_Ghw.m_Bpp = bpp;
+    g_Ghw.m_pp.BackBufferWidth = width;
+    g_Ghw.m_pp.BackBufferHeight = height;
+    g_Ghw.m_pp.hDeviceWindow = hwnd;
     return RestoreDevice();
 }
 
 // 0x5a9210
-void Ghw_SetGamma(GHWCONFIG *cfg)
+void Ghw_GetDeviceCaps(GHWCAPS *caps)
 {
-    g_Ghw.SetGamma(cfg);
+    g_Ghw.GetCurrentCaps(caps);
 }
 
 // 0x5a9220
@@ -293,7 +295,7 @@ int Ghw_DestroyAllObjects()
 {
     g_Ghw.Log("Call to: Ghw.DestroyAllObjects\n");
     GObject_Report();
-    GImage_DestroyAll();
+    GImage_Report();
     GMaterial::DestroyAll();
     GTexture::DestroyAll();
     g_MatTex = Ghw_CreateMaterial(0, 0x80200);
@@ -317,7 +319,7 @@ int Ghw_TestDevice()
     if (FAILED(hr)) {
         if (hr != D3DERR_DEVICELOST) {
             if (hr == D3DERR_DEVICENOTRESET && RestoreDevice() == 0) {
-                GImage_SetGamma(g_Gamma);
+                Ghw_SetGammaRamp(g_Gamma);
                 g_DeviceLost = 0;
             }
             return -1;
@@ -421,7 +423,7 @@ GTexture *Ghw_LoadTextureFromMemory(const char *name, void *data, int size,
 }
 
 // 0x5a9940
-GTexture *Ghw_CreateTexture(const char *name, int format, int width, int height,
+GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
                             int unused, DWORD flags)
 {
     GTexture *t;
@@ -430,7 +432,7 @@ GTexture *Ghw_CreateTexture(const char *name, int format, int width, int height,
     if (t)
         return t;
     t = new GTexture(name);
-    t->Create(width, height, format, flags);
+    t->Create(width, height, data, flags);
     t->SetFlags(flags);
     return t;
 }

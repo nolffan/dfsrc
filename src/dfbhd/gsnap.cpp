@@ -11,8 +11,7 @@ extern GFOG g_Fog;                  // 0xe96748 (glib.cpp)
 extern GFOG g_Fog2;                 // 0xe96730
 extern DWORD g_BlendMode;           // 0xe96820
 extern DWORD g_BackColor;           // 0xe96848
-extern int g_RangeFog;              // 0xe967e0
-extern int g_TableFog;              // 0xe96814
+extern GHWCAPS g_Caps;              // 0xe96798 (glib.cpp)
 extern int g_StageValue[];          // 0xe9e6b8 (gdevice.cpp)
 extern int g_StageSet[];            // 0xe9eab8
 extern int g_E9e6b4;                // 0xe9e6b4
@@ -101,7 +100,7 @@ void Ghw_SetFog(float start, float end, int linear)
         start = (float)log(64.0);
         density = start / end;
         end = start / (end * 3.0f);
-        if (g_TableFog) {
+        if (g_Caps.tableFog) {
             g_Fog.density = density;
             g_Fog.vertexMode = D3DFOG_NONE;
             g_Fog.tableMode = D3DFOG_EXP;
@@ -118,7 +117,7 @@ void Ghw_SetFog(float start, float end, int linear)
         g_Fog.rangeFog = 0;
         g_Fog2.tableMode = D3DFOG_NONE;
         g_Fog2.vertexMode = D3DFOG_EXP;
-        if (g_RangeFog) {
+        if (g_Caps.rangeFog) {
             g_Fog2.rangeFog = 0;
             g_Fog2.density = end;
         } else {

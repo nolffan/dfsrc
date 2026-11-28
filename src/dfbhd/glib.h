@@ -53,13 +53,44 @@ public:
     ~GObject();                 // 0x5b8940
 };
 
-// A 2D image (gimage.cpp): a texture and its frames.
+class GTexture;
+class GMaterial;
+
+// One tile of a GImage: a texture of the largest size that the device
+// allows, and the part of it that the image uses.
+struct GIMAGETILE {
+    unsigned texWidth;          // +0x00
+    unsigned texHeight;         // +0x04
+    unsigned width;             // +0x08
+    unsigned height;            // +0x0c
+    GTexture *tex;              // +0x10
+    GMaterial *mat;             // +0x14
+};
+
+// A 2D image (gimage.cpp, type 3 of GObject): its pixels in tiles of
+// textures, and its frames.
 class GImage : public GObject {
 public:
-    char m_08[0x14 - 0x08];
+    int m_Created;              // +0x08
+    unsigned m_Width;           // +0x0c
+    unsigned m_Height;          // +0x10
     int m_FrameHeight;          // +0x14
-    int Create(void *data, int width, int height, int format, DWORD flags);  // 0x5abfe0
-    void Draw(int *rect, GColor color);                         // 0x5ac3c0
+    GIMAGETILE m_Tiles[32];     // +0x18
+    unsigned m_TilesX;          // +0x318
+    unsigned m_TilesY;          // +0x31c
+    void *m_Creator;            // +0x320: the caller of the constructor
+    void *m_Caller;             // +0x324: the caller of Create
+    char m_Name[16];            // +0x328
+    GImage *m_pNext;            // +0x338
+
+    GImage();                                                   // 0x5abe90
+    ~GImage();                                                  // 0x5abed0
+    static bool IsValid(GImage *img);                           // 0x5abd60
+    void Free();                                                // (inline)
+    int Create(void *data, int width, int height, DWORD blend, DWORD flags);  // 0x5abfe0
+    int CreateFrames(void *data, int width, int height, int frameHeight,
+                     DWORD blend, DWORD flags);                 // 0x5ac390
+    int Draw(int *rect, GColor color);                          // 0x5ac3c0
     void DrawFrame(int *rect, GColor color, int frame);         // 0x5ac5b0
     void DrawScaled(int *rect, GColor color, int frame);        // 0x5ac820
 };
@@ -117,7 +148,9 @@ public:
     void SetFlags(DWORD flags);                                 // 0x5b2560 (folded)
     void Touch(int frame);                                      // 0x5b7990
     void SetLod(int lod);                                       // 0x5b7b30
-    int Create(int width, int height, int format, DWORD flags); // 0x5b7e30
+    void GetPixels(DWORD *dst, int level);                      // 0x5b8770
+    void GetSize(int *width, int *height);                      // 0x5b8850
+    int Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     int CreateTarget(int width, int height, int format, int levels, DWORD flags); // 0x5b7fe0
     int InitFromFile(const char *name, DWORD flags);            // 0x5b81b0
     int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
@@ -128,6 +161,42 @@ public:
     static GTexture *Find(const char *name);                    // 0x5b88a0
 };
 
+// The texture stages of a material (gpermute.cpp keeps a table of the
+// different ones): four colours, four stages of nine states and one
+// value. The game gives this; GLib2 copies it into a GPERM.
+struct GSTAGE {
+    DWORD state[9];
+};
+
+struct GSTAGEDESC {
+    DWORD color[4];             // +0x00
+    GSTAGE stage0;              // +0x10
+    GSTAGE stage1;              // +0x34
+    GSTAGE stage2;              // +0x58
+    GSTAGE stage3;              // +0x7c
+    DWORD value;                // +0xa0
+};
+
+// The descriptor with two words of GLib2's own (0xac bytes).
+struct GPERM : GSTAGEDESC {
+    DWORD m_a4;                 // +0xa4
+    DWORD m_a8;                 // +0xa8
+    GPERM(const GSTAGEDESC &d)
+    {
+        color[0] = d.color[0];
+        color[1] = d.color[1];
+        color[2] = d.color[2];
+        color[3] = d.color[3];
+        stage0 = d.stage0;
+        stage1 = d.stage1;
+        stage2 = d.stage2;
+        stage3 = d.stage3;
+        value = d.value;
+        m_a4 = 0;
+        m_a8 = 0;
+    }
+};
+
 class GMaterial : public GObject {
 public:
     DWORD m_Flags;                  // +0x08
@@ -136,7 +205,8 @@ public:
     DWORD m_Mode;                   // +0x18
     int m_1c, m_20, m_24, m_28;     // +0x1c
     int m_2c, m_30, m_34, m_38;     // +0x2c
-    int m_3c, m_40;                 // +0x3c
+    BYTE m_StageA[4];               // +0x3c: see SetStages
+    BYTE m_StageB[4];               // +0x40
     int m_44;                       // +0x44
     GMaterial *m_pNext;             // +0x48
 
@@ -149,19 +219,27 @@ public:
     void SetMode(DWORD mode);                                   // 0x5b2560
     void SetBlend(DWORD blend);                                 // 0x5b2570
     void SetAlpha(int a, int b);                                // 0x5b2630
+    void SetPermutation(GPERM *perm, int pass);                // 0x5b2660
+    void SetStages(BYTE a, BYTE b);                             // 0x5b2740
     int Select(DWORD flags);                                    // 0x5b2d80
     static void DestroyAll();                                   // 0x5b23e0
     static int IsValid(GMaterial *m);                           // 0x5b2440
     static void SetFilter(int f);                               // 0x5b27d0
 };
 
-// The settings of the device (0xe96798).
-struct GHWCONFIG {
-    float gamma[2];             // +0x00
-    int texLimitA;              // +0x08
-    int texLimitB;              // +0x0c
+// The capabilities of the device that GHW::GetCaps gives (0x84 bytes;
+// glib.cpp keeps those of the current adapter in g_Caps, 0xe96798).
+struct GHWCAPS {
+    int m_00, m_04;
+    unsigned maxTexWidth;       // +0x08
+    unsigned maxTexHeight;      // +0x0c
     int m_10;
     int filter;                 // +0x14
+    char m_18[0x48 - 0x18];
+    int rangeFog;               // +0x48
+    char m_4c[0x7c - 0x4c];
+    int tableFog;               // +0x7c
+    int m_80;
 };
 
 // The hardware: Direct3D 8 and its device (gdevice.cpp's g_Ghw, 0xe9e560).
@@ -169,11 +247,8 @@ class GHW {
 public:
     IDirect3D8 *m_pD3D;             // +0x000
     IDirect3DDevice8 *m_pDevice;    // +0x004
-    int m_Width;                    // +0x008
-    int m_Height;                   // +0x00c
-    int m_10[4];
-    int m_Bpp;                      // +0x020
-    char m_24[0x58 - 0x24];
+    D3DPRESENT_PARAMETERS m_pp;     // +0x008: the window is +0x020
+    char m_40[0x58 - 0x40];
     unsigned m_NumAdapters;         // +0x058
     char m_5c[0xb4 - 0x5c];
     int m_bStencil;                 // +0x0b4
@@ -193,10 +268,11 @@ public:
     int GetAdapterInfo(unsigned n, void *info);                 // 0x5affe0
     int Init(int a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5b0050
+    void Restore();                                             // 0x5b06b0
     int Reset();                                                // 0x5b06d0
     void Shutdown();                                            // 0x5b0750
     void Log(const char *msg);                                  // 0x5b0780
-    void SetGamma(GHWCONFIG *cfg);                              // 0x5b1730
+    void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_5c
     void Flush();                                               // 0x5b1750
     int GetModes(int a, int b, int c, int d);                   // 0x5b1180
     void GetCaps(void *caps, int n);                            // 0x5b13e0
@@ -221,8 +297,7 @@ int GImage_CreateFrames(GImage *img, void *data, int width, int height,
 }
 
 // gimage.cpp, gfont.cpp, gobject.cpp
-void GImage_SetGamma(float gamma);                              // 0x5ab270
-void GImage_DestroyAll();                                       // 0x5abd10
+void GImage_Report();                                           // 0x5abd10
 void GFont_DestroyAll();                                        // 0x5ace10
 void GObject_Report();                                          // 0x5b8960
 
@@ -230,8 +305,8 @@ void GObject_Report();                                          // 0x5b8960
 int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5a8a70
 void Ghw_Shutdown();                                            // 0x5a8f80
-int Ghw_Reset(int bpp, int width, int height);                  // 0x5a8fc0
-void Ghw_SetGamma(GHWCONFIG *cfg);                              // 0x5a9210
+int Ghw_Reset(HWND hwnd, int width, int height);                  // 0x5a8fc0
+void Ghw_GetDeviceCaps(GHWCAPS *caps);                          // 0x5a9210
 void Ghw_GetViewport(RECT *r);                                  // 0x5a9220
 int Ghw_GetStat(int which);                                     // 0x5a9280
 GMaterial *Ghw_GetMaterial(int which);                          // 0x5a92e0
@@ -244,7 +319,7 @@ int Ghw_SetPresentWindow(HWND hwnd);                            // 0x5a97b0
 GTexture *Ghw_LoadTexture(const char *name, int unused, DWORD flags);  // 0x5a97f0
 GTexture *Ghw_LoadTextureFromMemory(const char *name, void *data, int size,
                                     int unused, DWORD flags);   // 0x5a9870
-GTexture *Ghw_CreateTexture(const char *name, int format, int width, int height,
+GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
                             int unused, DWORD flags);           // 0x5a9940
 GTexture *Ghw_CreateTarget(const char *name, int format, int levels, int width,
                            int height, int unused, DWORD flags); // 0x5a99d0
@@ -292,7 +367,8 @@ struct GHWAPI {
 };
 
 void Ghw_Log(const char *msg);                                  // 0x5aaff0
-void Ghw_GetInterface(GHWAPI *api, int version);                // 0x5ab000
+// The game's C files (menures.c) call it: C linkage.
+extern "C" void Ghw_GetInterface(GHWAPI *api, int version);     // 0x5ab000
 int Ghw_Startup();                                              // 0x5ab1a0
 int Ghw_Release();                                              // 0x5ab1c0
 unsigned Ghw_GetAdapterCount();                                 // 0x5ab1d0
@@ -301,6 +377,25 @@ int Ghw_GetAdapterInfo(unsigned n, void *info);                 // 0x5ab1f0
 int Ghw_GetCaps(int n, void *caps);                             // 0x5ab210
 int Ghw_GetModes(int a, int b, int c, int d);                   // 0x5ab230
 void Ghw_SetE9eeb8(int a, int b);                               // 0x5ab250
+void Ghw_SetGammaRamp(float gamma);                             // 0x5ab270
+GTexture *Ghw_FindTexture(const char *name);                    // 0x5ab370
+GMaterial *Ghw_NewMaterial(GTexture *t, DWORD blend);           // 0x5ab380
+GMaterial *Ghw_NewMaterial2(GTexture *t, GTexture *t2, int a, int b); // 0x5ab420
+GMaterial *Ghw_NewColorMaterial(int c, DWORD blend);            // 0x5ab4d0
+GMaterial *Ghw_NewColorMaterial2(int c1, int c2, int a, int b); // 0x5ab570
+GMaterial *Ghw_NewStageMaterial(GTexture *t, GSTAGEDESC *desc, int pass); // 0x5ab620
+GMaterial *Ghw_NewStageMaterial2(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
+                                 int pass);                     // 0x5ab760
+GMaterial *Ghw_NewStageMaterial4(GTexture *t, GTexture *t2, int v14, DWORD mode,
+                                 GSTAGEDESC *desc, DWORD value, int pass); // 0x5ab8b0
+GMaterial *Ghw_NewStageMaterial3(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
+                                 DWORD value, int pass);        // 0x5aba40
+GMaterial *Ghw_NewColorStageMaterial(int c1, int c2, int c3, int c4,
+                                     GPERM *perm, int pass);    // 0x5abba0
+int Ghw_GetTextureSize(GTexture *t, int *width, int *height);  // 0x5abc50
+int Ghw_GetTexturePixels(GTexture *t, DWORD *dst, int level);  // 0x5abc80
+void Ghw_StatSub(int which, int n);                             // 0x5abcb0
+void Ghw_StatAdd(int which, int n);                             // 0x5abce0
 void Ghw_Idle();                                                // (folded into 0x5382e0)
 int Ghw_Zero();                                                 // (folded into 0x44dbe0)
 

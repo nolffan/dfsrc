@@ -1,15 +1,276 @@
-// gimage.cpp -- GLib2's 2D images: the gamma, the image objects, their
-// textures and frames, and the checks of the handles that the game
-// gives.
-// Reconstructed for dfsrc from dfbhd.exe (0x5ab270..0x5acf70; 0x5acf70
+// gimage.cpp -- GLib2's 2D images: the image objects, their tiles of
+// textures and their frames, the checks of the handles that the game
+// gives, and the functions of the game's C files.
+// Reconstructed for dfsrc from dfbhd.exe (0x5abd10..0x5acf70; 0x5acf70
 // is the constructor of GFont, gfont.cpp's).
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <windows.h>
 #include <d3d8.h>
 #include "glib.h"
 
+int g_ImageBusy;                    // 0xe96850: Create is running
+char g_ImageLine[512];              // 0xe96854: the report
+char g_ImageMsg[512];               // 0xe96a54: the message box
 GImage *g_CurImage;                 // 0xe96c54: the image of the last call
 void *g_ImageCaller;                // 0xe96c58: the return address of that call
+GImage *g_ImageList;                // 0xe96c5c
+unsigned g_ImageErrors;             // 0xe96c60: the invalid handles shown
+
+extern int g_CheckImages;           // 0x65bc44 (1)
+
+// 0x5abd10. Writes the images that are left to the log.
+void GImage_Report()
+{
+    GImage *img;
+
+    for (img = g_ImageList; img; img = img->m_pNext) {
+        sprintf(g_ImageLine, "GImage:  %08x   %ldx%ld  %ld  %s\n", img,
+                img->m_Width, img->m_Height, img->m_FrameHeight, img->m_Name);
+        Ghw_Log(g_ImageLine);
+    }
+}
+
+// 0x5abd60. A NULL image is an error; an image that is not in the list
+// is an error the first two times only.
+bool GImage::IsValid(GImage *img)
+{
+    GImage *p;
+
+    if (!img) {
+        if (g_CheckImages) {
+            if (!g_Ghw.m_pp.Windowed) {
+                g_Ghw.Restore();
+                g_Ghw.m_pDevice->Reset(&g_Ghw.m_pp);
+            }
+            sprintf(g_ImageMsg, "%s\r\n%s\r\n\r\n%s%08X %08X",
+                    "Application is trying to use a NULL GImage handle",
+                    "QA - Please include the following data when reporting the problem",
+                    "Call stack: ", g_ImageCaller, g_CurImage);
+            MessageBox(g_Ghw.m_pp.hDeviceWindow, g_ImageMsg, "GLib", MB_OK);
+        }
+        return false;
+    }
+    if (g_CheckImages) {
+        for (p = g_ImageList; p; p = p->m_pNext)
+            if (p == img)
+                break;
+        if (p != img && g_ImageErrors++ < 2) {
+            if (!g_Ghw.m_pp.Windowed) {
+                g_Ghw.Restore();
+                g_Ghw.m_pDevice->Reset(&g_Ghw.m_pp);
+            }
+            sprintf(g_ImageMsg, "%s\r\n%s\r\n\r\n%s%08X %08X",
+                    "Application is trying to use an invalid GImage handle",
+                    "QA - Please include the following data when reporting the problem",
+                    "Call stack: ", g_ImageCaller, g_CurImage);
+            MessageBox(g_Ghw.m_pp.hDeviceWindow, g_ImageMsg, "GLib", MB_OK);
+            return false;
+        }
+    }
+    return true;
+}
+
+// 0x5abe90
+GImage::GImage() : GObject(3)
+{
+    m_Created = 0;
+    m_Creator = g_ImageCaller;
+    m_Name[0] = 0;
+    m_pNext = g_ImageList;
+    g_ImageList = this;
+}
+
+inline void GImage::Free()
+{
+    unsigned x, y;
+    int n;
+
+    if (!IsValid(this) || !m_Created)
+        return;
+    n = 0;
+    for (y = 0; y < m_TilesY; y++) {
+        for (x = 0; x < m_TilesX; x++) {
+            Ghw_DestroyTexture(m_Tiles[n].tex);
+            Ghw_DestroyMaterial(m_Tiles[n].mat);
+            n++;
+        }
+    }
+    m_TilesY = 0;
+    m_TilesX = 0;
+    m_Created = 0;
+}
+
+// 0x5abed0
+GImage::~GImage()
+{
+    GImage *p;
+
+    if (IsValid(this)) {
+        Free();
+        if (g_ImageList == this) {
+            g_ImageList = m_pNext;
+        } else {
+            for (p = g_ImageList; p; p = p->m_pNext)
+                if (p->m_pNext == this)
+                    p->m_pNext = m_pNext;
+        }
+    }
+}
+
+int GetTileSize(unsigned *width, unsigned *height);
+
+// 0x5abfe0. Cuts the pixels (32 bits) into tiles of textures.
+int GImage::Create(void *data, int width, int height, DWORD blend, DWORD flags)
+{
+    unsigned tw, th, h, x;
+    int n;
+    unsigned y;
+    unsigned w, row, col;
+    DWORD *buf, *s, *d;
+    char name[32];
+
+    if (++g_ImageBusy > 1)
+        Ghw_Log("GImage semaphore error!!\n");
+    tw = width;
+    th = height;
+    if (!IsValid(this)) {
+        g_ImageBusy--;
+        return -1;
+    }
+    m_Caller = g_ImageCaller;
+    if (m_Created)
+        Free();
+    GetTileSize(&tw, &th);
+    m_Created = 1;
+    m_Width = width;
+    m_Height = height;
+    m_TilesX = (width + tw - 1) / tw;
+    m_TilesY = (height + th - 1) / th;
+    n = 0;
+    for (y = 0; y < m_TilesY; y++) {
+        for (x = 0; x < m_TilesX; x++) {
+            buf = (DWORD *)malloc(tw * th * 4);
+            if (!buf) {
+                g_ImageBusy--;
+                return -1;
+            }
+            memset(buf, 0, tw * th * 4);
+            w = width - x * tw;
+            h = height - y * th;
+            if (w > tw)
+                w = tw;
+            if (h > th)
+                h = th;
+            for (row = 0; row < h; row++) {
+                d = buf + row * tw;
+                s = (DWORD *)data + (y * th + row) * width + x * tw;
+                for (col = 0; col < w; col++)
+                    *d++ = *s++;
+            }
+            sprintf(name, "GIMG:%p:%ld", this, n);
+            m_Tiles[n].tex = Ghw_CreateTexture(name, buf, tw, th, 0, flags | 1);
+            if (m_Tiles[n].tex)
+                m_Tiles[n].mat = Ghw_CreateMaterial(m_Tiles[n].tex, blend);
+            free(buf);
+            m_Tiles[n].texWidth = tw;
+            m_Tiles[n].texHeight = th;
+            m_Tiles[n].width = w;
+            m_Tiles[n].height = h;
+            n++;
+        }
+    }
+    m_FrameHeight = 0;
+    g_ImageBusy--;
+    return 0;
+}
+
+// 0x5ac2f0. The size of the tiles: the powers of two that hold the
+// image, but not more than the device allows. It returns 1 if one tile
+// holds the whole image. It is not static: a static one is inlined.
+int GetTileSize(unsigned *width, unsigned *height)
+{
+    GHWCAPS caps;
+    unsigned w, h, i;
+
+    Ghw_GetDeviceCaps(&caps);
+    for (i = 1; i < *width; i <<= 1)
+        ;
+    w = min(i, caps.maxTexWidth);
+    for (h = 1; h < *height && h < caps.maxTexHeight; h <<= 1)
+        ;
+    if (h >= caps.maxTexHeight)
+        h = caps.maxTexHeight;
+    if (!w)
+        w = 1;
+    if (!h)
+        h = 1;
+    if (w >= *width && h >= *height) {
+        *width = w;
+        *height = h;
+        return 1;
+    }
+    *width = w;
+    *height = h;
+    return 0;
+}
+
+// 0x5ac390
+int GImage::CreateFrames(void *data, int width, int height, int frameHeight,
+                         DWORD blend, DWORD flags)
+{
+    int r;
+
+    r = Create(data, width, height, blend, flags);
+    m_FrameHeight = frameHeight;
+    return r;
+}
+
+// 0x5ac3c0. Draws the image stretched to rect (left, top, right,
+// bottom), one tile after the other.
+int GImage::Draw(int *rect, GColor color)
+{
+    float sx, sy, du, dv;
+    unsigned x, y;
+    GIMAGETILE *tile;
+    float pos[4];
+    float uv[4];
+
+    if (!IsValid(this))
+        return -1;
+    if (!m_Created)
+        return -1;
+    if (!m_TilesX)
+        return -1;
+    if (!m_TilesY)
+        return -1;
+    sx = (float)(rect[2] - rect[0]) / m_Width;
+    sy = (float)(rect[3] - rect[1]) / m_Height;
+    tile = m_Tiles;
+    Ghw_SetColor(color.color);
+    pos[1] = (float)rect[1];
+    for (y = 0; y < m_TilesY; y++) {
+        pos[3] = pos[1] + tile->height * sy;
+        pos[0] = (float)rect[0];
+        for (x = 0; x < m_TilesX; x++) {
+            pos[2] = pos[0] + tile->width * sx;
+            du = 0.5f / tile->texWidth;
+            dv = 0.5f / tile->texHeight;
+            uv[0] = du;
+            uv[1] = dv;
+            uv[2] = tile->width / (float)tile->texWidth + du;
+            uv[3] = tile->height / (float)tile->texHeight + dv;
+            Ghw_SelectMaterial(tile->mat, 0);
+            Ghw_DrawRect(uv, pos);
+            pos[0] = pos[2];
+            tile++;
+        }
+        pos[1] = pos[3];
+    }
+    return 0;
+}
 
 // Keep the caller's return address and the image (the first argument)
 // for the error report ("Call stack:"); the __asm gives these functions a
