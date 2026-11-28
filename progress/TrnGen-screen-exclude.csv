@@ -8,3 +8,7 @@ addr,reason
 0x00404074,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): cmp $0x100,%cx, the test of the group's index range"
 0x00404075,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): an operand byte of cmp $0x100,%cx at 0x00404074"
 0x0040a2c1,"NOT A FUNCTION: interior of List::DelIndex (0x0040a2b0, to 0x0040a2d7): the loop that moves the elements down, after the push %esi of its shrink-wrapped prologue"
+0x004010d2,"NOT A FUNCTION: interior of CBitStream::Seek (0x004010b0, to 0x004010df): its else branch, after the ret $0x8 of the if branch"
+0x0040714c,"NOT A FUNCTION: interior of PMTri.cpp's _$E6 (0x00407140, to 0x00407152): mov %eax,0x42e7e8, the last store of the List constructor of triangles"
+0x00407156,"NOT A FUNCTION: interior of PMTri.cpp's _$E6 (0x00407140): the alignment padding after its ret at 0x00407151"
+0x004050b1,"NOT A FUNCTION: interior of CTrnGenDlg::LoadProject (0x00405070, to 0x0040516f): the loop, after the ret $0x4 of the path where fopen fails"

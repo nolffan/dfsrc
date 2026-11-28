@@ -286,7 +286,7 @@ ARGS ParseLine(char *line)
 int CTrnGenDlg::LoadProject(char *filename)
 {
 	FILE *fp;
-	char line[700];
+	char line[708];			// the frame is 8 bytes larger than for 700 (fgets reads 700)
 	ARGS args;
 	int result = 0;
 	int lineno = 1;

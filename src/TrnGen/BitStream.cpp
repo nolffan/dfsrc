@@ -44,14 +44,11 @@ void CBitStream::Seek(int pos, int bit)
 {
 	if (bit > 8)
 	{
-		m_nPos = pos + (bit >> 3);
-		m_nBit = bit & 7;
+		pos += bit >> 3;
+		bit &= 7;
 	}
-	else
-	{
-		m_nBit = bit;
-		m_nPos = pos;
-	}
+	m_nPos = pos;
+	m_nBit = bit;
 }
 
 void CBitStream::AlignByte()

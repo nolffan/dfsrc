@@ -84,6 +84,7 @@ TextTool.exe	sub_4068e0
 TrnGen.exe	sub_401000
 TrnGen.exe	sub_401050
 TrnGen.exe	sub_401090
+TrnGen.exe	sub_4010b0
 TrnGen.exe	sub_4010e0
 TrnGen.exe	sub_401100
 TrnGen.exe	sub_401130
@@ -135,6 +136,7 @@ TrnGen.exe	sub_404e50
 TrnGen.exe	sub_404f20
 TrnGen.exe	sub_404f50
 TrnGen.exe	sub_404f70
+TrnGen.exe	sub_405070
 TrnGen.exe	sub_405170
 TrnGen.exe	sub_4053c0
 TrnGen.exe	sub_405470
@@ -171,6 +173,7 @@ TrnGen.exe	sub_407040
 TrnGen.exe	sub_407060
 TrnGen.exe	sub_4070c0
 TrnGen.exe	sub_4070f0
+TrnGen.exe	sub_407140
 TrnGen.exe	sub_407170
 TrnGen.exe	sub_4071b0
 TrnGen.exe	sub_407480
