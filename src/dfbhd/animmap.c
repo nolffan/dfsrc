@@ -1,0 +1,629 @@
+/* animmap.c -- the animation maps: the names of the animations of the
+ * people and their ids, and the ".adm" map files that give the animations
+ * of each model (with "failsafe.bad" when a map is missing).
+ * Reconstructed for dfsrc from dfbhd.exe (0x4114b0..0x414c20); the ninth
+ * object of the link, a C object. The file name is in its error messages
+ * ("animmap.c ln:78").
+ */
+
+#include <stdlib.h>
+#include <string.h>
+#include "animmap.h"
+
+/* The names of the animations and their ids (0x6201f8). */
+ANIMNAME g_AnimNames[158] = {
+    { "reset", 0 },
+    { "idle", 1 },
+    { "idle_2", 2 },
+    { "idle_look", 15 },
+    { "idle_2_look", 16 },
+    { "idle_3", 3 },
+    { "idle_4", 4 },
+    { "idle_5", 5 },
+    { "idle_6", 6 },
+    { "idle_7", 7 },
+    { "idle_8", 8 },
+    { "idle_9", 9 },
+    { "idle_10", 10 },
+    { "idle_11", 11 },
+    { "idle_12", 12 },
+    { "walk_forward", 44 },
+    { "walk_back", 48 },
+    { "jog_forward", 82 },
+    { "stop", 119 },
+    { "climb_idle", 30 },
+    { "climb_up", 31 },
+    { "climb_top", 32 },
+    { "climb_down", 33 },
+    { "climb_left", 35 },
+    { "climb_right", 34 },
+    { "guard", 85 },
+    { "guard_attack", 99 },
+    { "guard_leave", 117 },
+    { "guard_look", 116 },
+    { "guard_cover", 118 },
+    { "run_2", 100 },
+    { "run_3", 101 },
+    { "burn", 89 },
+    { "burn_2", 90 },
+    { "burn_3", 91 },
+    { "burn_4", 92 },
+    { "hover", 93 },
+    { "sit", 94 },
+    { "emplaced", 97 },
+    { "emplaced_2", 98 },
+    { "roll_left", 95 },
+    { "roll_right", 96 },
+    { "emote_1", 21 },
+    { "emote_2", 22 },
+    { "emote_3", 23 },
+    { "emote_4", 24 },
+    { "emote_5", 25 },
+    { "emote_6", 26 },
+    { "emote_7", 27 },
+    { "emote_8", 28 },
+    { "emote_9", 29 },
+    { "crawl_forward", 83 },
+    { "crawl_attack", 84 },
+    { "crawl_die", 245 },
+    { "run_forward", 36 },
+    { "jump_loop", 115 },
+    { "attack", 17 },
+    { "attack_2", 18 },
+    { "attack_3", 19 },
+    { "attack_4", 20 },
+    { "swim_idle", 70 },
+    { "swim_forward", 71 },
+    { "swim_left", 112 },
+    { "swim_right", 113 },
+    { "swim_back", 111 },
+    { "swim_attack", 76 },
+    { "wash_idle", 72 },
+    { "wash_walk", 73 },
+    { "wash_run", 74 },
+    { "cover_idle", 77 },
+    { "cover_run", 78 },
+    { "wounded_walk", 102 },
+    { "wounded_run", 103 },
+    { "dragger_walk", 109 },
+    { "dragger_idle", 108 },
+    { "draggee", 110 },
+    { "grenade_1l", 104 },
+    { "grenade_1r", 105 },
+    { "grenade_2l", 106 },
+    { "grenade_2r", 107 },
+    { "cover_attack", 79 },
+    { "cover_attack_2", 80 },
+    { "out_of_ground", 68 },
+    { "post_attack", 69 },
+    { "reload", 75 },
+    { "hold_rope", 81 },
+    { "pre_attack", 86 },
+    { "run_attack", 87 },
+    { "run_away", 88 },
+    { "death_fire", 242 },
+    { "death_pungi", 243 },
+    { "death_drown", 244 },
+    { "crawl_die", 245 },
+    { "death_grenade_forward", 238 },
+    { "death_grenade_right", 239 },
+    { "death_grenade_back", 240 },
+    { "death_grenade_left", 241 },
+    { "death_bullet_hip_forward", 178 },
+    { "death_bullet_hip_right", 179 },
+    { "death_bullet_hip_back", 180 },
+    { "death_bullet_hip_left", 181 },
+    { "death_bullet_torso_forward", 182 },
+    { "death_bullet_torso_right", 183 },
+    { "death_bullet_torso_back", 184 },
+    { "death_bullet_torso_left", 185 },
+    { "death_bullet_head_forward", 186 },
+    { "death_bullet_head_right", 187 },
+    { "death_bullet_head_back", 188 },
+    { "death_bullet_head_left", 189 },
+    { "death_bullet_rightshoulder_forward", 190 },
+    { "death_bullet_rightshoulder_right", 191 },
+    { "death_bullet_rightshoulder_back", 192 },
+    { "death_bullet_rightshoulder_left", 193 },
+    { "death_bullet_leftshoulder_forward", 194 },
+    { "death_bullet_leftshoulder_right", 195 },
+    { "death_bullet_leftshoulder_back", 196 },
+    { "death_bullet_leftshoulder_left", 197 },
+    { "death_bullet_rightarm_forward", 198 },
+    { "death_bullet_rightarm_right", 199 },
+    { "death_bullet_rightarm_back", 200 },
+    { "death_bullet_rightarm_left", 201 },
+    { "death_bullet_leftarm_forward", 202 },
+    { "death_bullet_leftarm_right", 203 },
+    { "death_bullet_leftarm_back", 204 },
+    { "death_bullet_leftarm_left", 205 },
+    { "death_bullet_righthand_forward", 206 },
+    { "death_bullet_righthand_right", 207 },
+    { "death_bullet_righthand_back", 208 },
+    { "death_bullet_righthand_left", 209 },
+    { "death_bullet_lefthand_forward", 210 },
+    { "death_bullet_lefthand_right", 211 },
+    { "death_bullet_lefthand_back", 212 },
+    { "death_bullet_lefthand_left", 213 },
+    { "death_bullet_rightthigh_forward", 214 },
+    { "death_bullet_rightthigh_right", 215 },
+    { "death_bullet_rightthigh_back", 216 },
+    { "death_bullet_rightthigh_left", 217 },
+    { "death_bullet_leftthigh_forward", 218 },
+    { "death_bullet_leftthigh_right", 219 },
+    { "death_bullet_leftthigh_back", 220 },
+    { "death_bullet_leftthigh_left", 221 },
+    { "death_bullet_rightcalf_forward", 222 },
+    { "death_bullet_rightcalf_right", 223 },
+    { "death_bullet_rightcalf_back", 224 },
+    { "death_bullet_rightcalf_left", 225 },
+    { "death_bullet_leftcalf_forward", 226 },
+    { "death_bullet_leftcalf_right", 227 },
+    { "death_bullet_leftcalf_back", 228 },
+    { "death_bullet_leftcalf_left", 229 },
+    { "death_bullet_rightfoot_forward", 230 },
+    { "death_bullet_rightfoot_right", 231 },
+    { "death_bullet_rightfoot_back", 232 },
+    { "death_bullet_rightfoot_left", 233 },
+    { "death_bullet_leftfoot_forward", 234 },
+    { "death_bullet_leftfoot_right", 235 },
+    { "death_bullet_leftfoot_back", 236 },
+    { "death_bullet_leftfoot_left", 237 },
+    { "?unlisted?", 0 },
+};
+unsigned int g_NumAnimNames = 158;                          /* 0x621aa8 */
+
+/* 0x4114b0: the name of the animation id (the last entry if there is
+ * none). */
+ANIMNAME *AnimName(int id)
+{
+    unsigned int i;
+
+    for (i = 0; i < g_NumAnimNames - 1; i++)
+        if (g_AnimNames[i].id == id)
+            break;
+    return &g_AnimNames[i];
+}
+
+/* buf takes the start of s as long as p; true if it is p. */
+#define PREFIX(s, q) (p = q, strcpy(buf, s), buf[strlen(p)] = 0, !_stricmp(buf, p))
+
+/* near: retail keeps id in its stack slot and reloads it at each return
+ * (volatile gives that); the last name of a group then shares the end of
+ * the function with its return id. */
+/* 0x4114f0: the id of the animation "anim_<name>" of an animation map
+ * (-1 if the name is not known). */
+int AnimId(char *name)
+{
+    volatile int id = -1;
+    char *p;
+    char buf[260];
+
+    if (!name || !*name)
+        return -1;
+    if (PREFIX(name, "anim_reset")) {
+        if (!_stricmp(name, "anim_reset"))
+            return 0;
+        return id;
+    }
+    if (!_stricmp(name, "anim_out_of_ground"))
+        return 0x44;
+    if (!_stricmp(name, "anim_run_away"))
+        return 0x58;
+    if (!_stricmp(name, "anim_run_attack"))
+        return 0x57;
+    if (!_stricmp(name, "anim_cover_attack_2"))
+        return 0x50;
+    if (!_stricmp(name, "anim_pre_attack"))
+        return 0x56;
+    if (!_stricmp(name, "anim_jump_start"))
+        return 0x72;
+    if (!_stricmp(name, "anim_jump_loop"))
+        return 0x73;
+    if (!_stricmp(name, "anim_post_attack"))
+        return 0x45;
+    if (!_stricmp(name, "anim_hold_rope"))
+        return 0x51;
+    if (!_stricmp(name, "anim_swim_idle"))
+        return 0x46;
+    if (!_stricmp(name, "anim_swim_forward"))
+        return 0x47;
+    if (!_stricmp(name, "anim_swim_back"))
+        return 0x6f;
+    if (!_stricmp(name, "anim_swim_right"))
+        return 0x71;
+    if (!_stricmp(name, "anim_swim_left"))
+        return 0x70;
+    if (!_stricmp(name, "anim_wash_idle"))
+        return 0x48;
+    if (!_stricmp(name, "anim_wash_walk"))
+        return 0x49;
+    if (!_stricmp(name, "anim_wash_run"))
+        return 0x4a;
+    if (!_stricmp(name, "anim_reload"))
+        return 0x4b;
+    if (!_stricmp(name, "anim_swim_attack"))
+        return 0x4c;
+    if (!_stricmp(name, "anim_cover_idle"))
+        return 0x4d;
+    if (!_stricmp(name, "anim_cover_run"))
+        return 0x4e;
+    if (!_stricmp(name, "anim_wounded_walk"))
+        return 0x66;
+    if (!_stricmp(name, "anim_wounded_run"))
+        return 0x67;
+    if (!_stricmp(name, "anim_dragger_idle"))
+        return 0x6c;
+    if (!_stricmp(name, "anim_dragger_walk"))
+        return 0x6d;
+    if (!_stricmp(name, "anim_draggee"))
+        return 0x6e;
+    if (!_stricmp(name, "anim_grenade_1l"))
+        return 0x68;
+    if (!_stricmp(name, "anim_grenade_1r"))
+        return 0x69;
+    if (!_stricmp(name, "anim_grenade_2l"))
+        return 0x6a;
+    if (!_stricmp(name, "anim_grenade_2r"))
+        return 0x6b;
+    if (!_stricmp(name, "anim_cover_attack"))
+        return 0x4f;
+    if (!_stricmp(name, "anim_guard"))
+        return 0x55;
+    if (!_stricmp(name, "anim_guard_attack"))
+        return 0x63;
+    if (!_stricmp(name, "anim_guard_leave"))
+        return 0x75;
+    if (!_stricmp(name, "anim_guard_look"))
+        return 0x74;
+    if (!_stricmp(name, "anim_guard_cover"))
+        return 0x76;
+    if (!_stricmp(name, "anim_stop"))
+        return 0x77;
+    if (!_stricmp(name, "anim_run_2"))
+        return 0x64;
+    if (!_stricmp(name, "anim_run_3"))
+        return 0x65;
+    if (!_stricmp(name, "anim_burn"))
+        return 0x59;
+    if (!_stricmp(name, "anim_jog_forward"))
+        return 0x52;
+    if (!_stricmp(name, "anim_crawl_forward"))
+        return 0x53;
+    if (!_stricmp(name, "anim_crawl_attack"))
+        return 0x54;
+    if (!_stricmp(name, "anim_crawl_die"))
+        return 0xf5;
+    if (!_stricmp(name, "anim_burn_2"))
+        return 0x5a;
+    if (!_stricmp(name, "anim_burn_3"))
+        return 0x5b;
+    if (!_stricmp(name, "anim_burn_4"))
+        return 0x5c;
+    if (!_stricmp(name, "anim_hover"))
+        return 0x5d;
+    if (!_stricmp(name, "anim_sit"))
+        return 0x5e;
+    if (!_stricmp(name, "anim_roll_left"))
+        return 0x5f;
+    if (!_stricmp(name, "anim_roll_right"))
+        return 0x60;
+    if (!_stricmp(name, "anim_emplaced"))
+        return 0x61;
+    if (!_stricmp(name, "anim_emplaced_2"))
+        return 0x62;
+    if (!_stricmp(name, "anim_emote_1"))
+        return 0x15;
+    if (!_stricmp(name, "anim_emote_2"))
+        return 0x16;
+    if (!_stricmp(name, "anim_emote_3"))
+        return 0x17;
+    if (!_stricmp(name, "anim_emote_4"))
+        return 0x18;
+    if (!_stricmp(name, "anim_emote_5"))
+        return 0x19;
+    if (!_stricmp(name, "anim_emote_6"))
+        return 0x1a;
+    if (!_stricmp(name, "anim_emote_7"))
+        return 0x1b;
+    if (!_stricmp(name, "anim_emote_8"))
+        return 0x1c;
+    if (!_stricmp(name, "anim_emote_9"))
+        return 0x1d;
+    if (PREFIX(name, "anim_wpn")) {
+        if (!_stricmp(name, "anim_wpn_idle"))
+            return 1;
+        if (!_stricmp(name, "anim_wpn_fire"))
+            return 3;
+        if (!_stricmp(name, "anim_wpn_recoil"))
+            return 4;
+        if (!_stricmp(name, "anim_wpn_reload"))
+            return 5;
+        if (!_stricmp(name, "anim_wpn_empty"))
+            return 6;
+        if (!_stricmp(name, "anim_wpn_switchto"))
+            return 7;
+        if (!_stricmp(name, "anim_wpn_switchfrom"))
+            return 8;
+        if (!_stricmp(name, "anim_wpn_switchrank"))
+            return 9;
+        if (!_stricmp(name, "anim_wpn_empty_idle"))
+            return 2;
+        return id;
+    }
+    if (PREFIX(name, "anim_idle")) {
+        if (!_stricmp(name, "anim_idle"))
+            return 1;
+        if (!_stricmp(name, "anim_idle_2"))
+            return 2;
+        if (!_stricmp(name, "anim_idle_look"))
+            return 0xf;
+        if (!_stricmp(name, "anim_idle_2_look"))
+            return 0x10;
+        if (!_stricmp(name, "anim_idle_3"))
+            return 3;
+        if (!_stricmp(name, "anim_idle_4"))
+            return 4;
+        if (!_stricmp(name, "anim_idle_5"))
+            return 5;
+        if (!_stricmp(name, "anim_idle_6"))
+            return 6;
+        if (!_stricmp(name, "anim_idle_7"))
+            return 7;
+        if (!_stricmp(name, "anim_idle_8"))
+            return 8;
+        if (!_stricmp(name, "anim_idle_9"))
+            return 9;
+        if (!_stricmp(name, "anim_idle_10"))
+            return 0xa;
+        if (!_stricmp(name, "anim_idle_11"))
+            return 0xb;
+        if (!_stricmp(name, "anim_idle_12"))
+            return 0xc;
+        if (!_stricmp(name, "anim_idle_crouch"))
+            return 0xd;
+        if (!_stricmp(name, "anim_idle_prone"))
+            return 0xe;
+        return id;
+    }
+    if (PREFIX(name, "anim_attack")) {
+        if (!_stricmp(name, "anim_attack"))
+            return 0x11;
+        if (!_stricmp(name, "anim_attack_2"))
+            return 0x12;
+        if (!_stricmp(name, "anim_attack_3"))
+            return 0x13;
+        if (!_stricmp(name, "anim_attack_4"))
+            return 0x14;
+        return id;
+    }
+    if (PREFIX(name, "anim_run")) {
+        if (!_stricmp(name, "anim_run_forward"))
+            return 0x24;
+        if (!_stricmp(name, "anim_run_forwardright"))
+            return 0x25;
+        if (!_stricmp(name, "anim_run_right"))
+            return 0x26;
+        if (!_stricmp(name, "anim_run_backright"))
+            return 0x27;
+        if (!_stricmp(name, "anim_run_back"))
+            return 0x28;
+        if (!_stricmp(name, "anim_run_backleft"))
+            return 0x29;
+        if (!_stricmp(name, "anim_run_left"))
+            return 0x2a;
+        if (!_stricmp(name, "anim_run_forwardleft"))
+            return 0x2b;
+        return id;
+    }
+    if (PREFIX(name, "anim_climb")) {
+        if (!_stricmp(name, "anim_climb_idle"))
+            return 0x1e;
+        if (!_stricmp(name, "anim_climb_up"))
+            return 0x1f;
+        if (!_stricmp(name, "anim_climb_top"))
+            return 0x20;
+        if (!_stricmp(name, "anim_climb_down"))
+            return 0x21;
+        if (!_stricmp(name, "anim_climb_right"))
+            return 0x22;
+        if (!_stricmp(name, "anim_climb_left"))
+            return 0x23;
+        return id;
+    }
+    if (PREFIX(name, "anim_walk")) {
+        if (!_stricmp(name, "anim_walk_forward"))
+            return 0x2c;
+        if (!_stricmp(name, "anim_walk_forwardright"))
+            return 0x2d;
+        if (!_stricmp(name, "anim_walk_right"))
+            return 0x2e;
+        if (!_stricmp(name, "anim_walk_backright"))
+            return 0x2f;
+        if (!_stricmp(name, "anim_walk_back"))
+            return 0x30;
+        if (!_stricmp(name, "anim_walk_backleft"))
+            return 0x31;
+        if (!_stricmp(name, "anim_walk_left"))
+            return 0x32;
+        if (!_stricmp(name, "anim_walk_forwardleft"))
+            return 0x33;
+        if (!_stricmp(name, "anim_walk_crouch_forward"))
+            return 0x34;
+        if (!_stricmp(name, "anim_walk_crouch_forwardright"))
+            return 0x35;
+        if (!_stricmp(name, "anim_walk_crouch_right"))
+            return 0x36;
+        if (!_stricmp(name, "anim_walk_crouch_backright"))
+            return 0x37;
+        if (!_stricmp(name, "anim_walk_crouch_back"))
+            return 0x38;
+        if (!_stricmp(name, "anim_walk_crouch_backleft"))
+            return 0x39;
+        if (!_stricmp(name, "anim_walk_crouch_left"))
+            return 0x3a;
+        if (!_stricmp(name, "anim_walk_crouch_forwardleft"))
+            return 0x3b;
+        if (!_stricmp(name, "anim_walk_prone_forward"))
+            return 0x3c;
+        if (!_stricmp(name, "anim_walk_prone_forwardright"))
+            return 0x3d;
+        if (!_stricmp(name, "anim_walk_prone_right"))
+            return 0x3e;
+        if (!_stricmp(name, "anim_walk_prone_backright"))
+            return 0x3f;
+        if (!_stricmp(name, "anim_walk_prone_back"))
+            return 0x40;
+        if (!_stricmp(name, "anim_walk_prone_backleft"))
+            return 0x41;
+        if (!_stricmp(name, "anim_walk_prone_left"))
+            return 0x42;
+        if (!_stricmp(name, "anim_walk_prone_forwardleft"))
+            return 0x43;
+        return id;
+    }
+    if (PREFIX(name, "anim_death")) {
+        if (!_stricmp(name, "anim_death_fire"))
+            return 0xf2;
+        if (!_stricmp(name, "anim_death_pungi"))
+            return 0xf3;
+        if (!_stricmp(name, "anim_death_drown"))
+            return 0xf4;
+        if (PREFIX(name, "anim_death_bullet")) {
+            if (!_stricmp(name, "anim_death_bullet_hip_forward"))
+                return 0xb2;
+            if (!_stricmp(name, "anim_death_bullet_hip_right"))
+                return 0xb3;
+            if (!_stricmp(name, "anim_death_bullet_hip_back"))
+                return 0xb4;
+            if (!_stricmp(name, "anim_death_bullet_hip_left"))
+                return 0xb5;
+            if (!_stricmp(name, "anim_death_bullet_torso_forward"))
+                return 0xb6;
+            if (!_stricmp(name, "anim_death_bullet_torso_right"))
+                return 0xb7;
+            if (!_stricmp(name, "anim_death_bullet_torso_back"))
+                return 0xb8;
+            if (!_stricmp(name, "anim_death_bullet_torso_left"))
+                return 0xb9;
+            if (!_stricmp(name, "anim_death_bullet_head_forward"))
+                return 0xba;
+            if (!_stricmp(name, "anim_death_bullet_head_right"))
+                return 0xbb;
+            if (!_stricmp(name, "anim_death_bullet_head_back"))
+                return 0xbc;
+            if (!_stricmp(name, "anim_death_bullet_head_left"))
+                return 0xbd;
+            if (!_stricmp(name, "anim_death_bullet_rightshoulder_forward"))
+                return 0xbe;
+            if (!_stricmp(name, "anim_death_bullet_rightshoulder_right"))
+                return 0xbf;
+            if (!_stricmp(name, "anim_death_bullet_rightshoulder_back"))
+                return 0xc0;
+            if (!_stricmp(name, "anim_death_bullet_rightshoulder_left"))
+                return 0xc1;
+            if (!_stricmp(name, "anim_death_bullet_leftshoulder_forward"))
+                return 0xc2;
+            if (!_stricmp(name, "anim_death_bullet_leftshoulder_right"))
+                return 0xc3;
+            if (!_stricmp(name, "anim_death_bullet_leftshoulder_back"))
+                return 0xc4;
+            if (!_stricmp(name, "anim_death_bullet_leftshoulder_left"))
+                return 0xc5;
+            if (!_stricmp(name, "anim_death_bullet_rightarm_forward"))
+                return 0xc6;
+            if (!_stricmp(name, "anim_death_bullet_rightarm_right"))
+                return 0xc7;
+            if (!_stricmp(name, "anim_death_bullet_rightarm_back"))
+                return 0xc8;
+            if (!_stricmp(name, "anim_death_bullet_rightarm_left"))
+                return 0xc9;
+            if (!_stricmp(name, "anim_death_bullet_leftarm_forward"))
+                return 0xca;
+            if (!_stricmp(name, "anim_death_bullet_leftarm_right"))
+                return 0xcb;
+            if (!_stricmp(name, "anim_death_bullet_leftarm_back"))
+                return 0xcc;
+            if (!_stricmp(name, "anim_death_bullet_leftarm_left"))
+                return 0xcd;
+            if (!_stricmp(name, "anim_death_bullet_righthand_forward"))
+                return 0xce;
+            if (!_stricmp(name, "anim_death_bullet_righthand_right"))
+                return 0xcf;
+            if (!_stricmp(name, "anim_death_bullet_righthand_back"))
+                return 0xd0;
+            if (!_stricmp(name, "anim_death_bullet_righthand_left"))
+                return 0xd1;
+            if (!_stricmp(name, "anim_death_bullet_lefthand_forward"))
+                return 0xd2;
+            if (!_stricmp(name, "anim_death_bullet_lefthand_right"))
+                return 0xd3;
+            if (!_stricmp(name, "anim_death_bullet_lefthand_back"))
+                return 0xd4;
+            if (!_stricmp(name, "anim_death_bullet_lefthand_left"))
+                return 0xd5;
+            if (!_stricmp(name, "anim_death_bullet_rightthigh_forward"))
+                return 0xd6;
+            if (!_stricmp(name, "anim_death_bullet_rightthigh_right"))
+                return 0xd7;
+            if (!_stricmp(name, "anim_death_bullet_rightthigh_back"))
+                return 0xd8;
+            if (!_stricmp(name, "anim_death_bullet_rightthigh_left"))
+                return 0xd9;
+            if (!_stricmp(name, "anim_death_bullet_leftthigh_forward"))
+                return 0xda;
+            if (!_stricmp(name, "anim_death_bullet_leftthigh_right"))
+                return 0xdb;
+            if (!_stricmp(name, "anim_death_bullet_leftthigh_back"))
+                return 0xdc;
+            if (!_stricmp(name, "anim_death_bullet_leftthigh_left"))
+                return 0xdd;
+            if (!_stricmp(name, "anim_death_bullet_rightcalf_forward"))
+                return 0xde;
+            if (!_stricmp(name, "anim_death_bullet_rightcalf_right"))
+                return 0xdf;
+            if (!_stricmp(name, "anim_death_bullet_rightcalf_back"))
+                return 0xe0;
+            if (!_stricmp(name, "anim_death_bullet_rightcalf_left"))
+                return 0xe1;
+            if (!_stricmp(name, "anim_death_bullet_leftcalf_forward"))
+                return 0xe2;
+            if (!_stricmp(name, "anim_death_bullet_leftcalf_right"))
+                return 0xe3;
+            if (!_stricmp(name, "anim_death_bullet_leftcalf_back"))
+                return 0xe4;
+            if (!_stricmp(name, "anim_death_bullet_leftcalf_left"))
+                return 0xe5;
+            if (!_stricmp(name, "anim_death_bullet_rightfoot_forward"))
+                return 0xe6;
+            if (!_stricmp(name, "anim_death_bullet_rightfoot_right"))
+                return 0xe7;
+            if (!_stricmp(name, "anim_death_bullet_rightfoot_back"))
+                return 0xe8;
+            if (!_stricmp(name, "anim_death_bullet_rightfoot_left"))
+                return 0xe9;
+            if (!_stricmp(name, "anim_death_bullet_leftfoot_forward"))
+                return 0xea;
+            if (!_stricmp(name, "anim_death_bullet_leftfoot_right"))
+                return 0xeb;
+            if (!_stricmp(name, "anim_death_bullet_leftfoot_back"))
+                return 0xec;
+            if (!_stricmp(name, "anim_death_bullet_leftfoot_left"))
+                return 0xed;
+            return id;
+        }
+        if (PREFIX(name, "anim_death_grenade")) {
+            if (!_stricmp(name, "anim_death_grenade_forward"))
+                return 0xee;
+            if (!_stricmp(name, "anim_death_grenade_right"))
+                return 0xef;
+            if (!_stricmp(name, "anim_death_grenade_back"))
+                return 0xf0;
+            if (!_stricmp(name, "anim_death_grenade_left"))
+                return 0xf1;
+            return id;
+        }
+        return id;
+    }
+    return id;
+}

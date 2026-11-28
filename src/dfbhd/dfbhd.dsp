@@ -106,6 +106,10 @@ SOURCE=.\aiteam.cpp
 
 SOURCE=.\ammodef.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\animmap.c
+# End Source File
 # End Group
 # End Target
 # End Project

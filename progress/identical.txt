@@ -363,6 +363,7 @@ dfbhd.exe	sub_40f520
 dfbhd.exe	sub_40f570
 dfbhd.exe	sub_411290
 dfbhd.exe	sub_4112d0
+dfbhd.exe	sub_4114b0
 dfbhd.exe	sub_4f07c0
 dfbhd.exe	sub_545700
 dfbhd.exe	sub_545e20
