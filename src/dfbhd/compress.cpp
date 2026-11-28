@@ -211,7 +211,7 @@ void netsock_SendJoin(int to)
     p->type = 0x1020;
     p->size = sizeof(NETJOIN);
     p->guid = g_NetSock.desc.guid;
-    strcpy(p->name, g_NetSock.desc.name);
+    strcpy(p->name, g_NetSock.desc.password);
     p->id = g_NetSock.sessionid;
     socket_Send(g_NetSock.sysbuffer, p->size, to);
 }

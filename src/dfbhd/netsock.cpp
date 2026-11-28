@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <windows.h>
 #include "netlib.h"
 
@@ -15,6 +16,8 @@ int g_NetJoinable = 1;                                       // 0x65e540
 
 NETSOCK g_NetSock;                                           // 0xecdfc8
 int g_NetInvisible;                                          // 0xece40c
+void *g_NetJoinData;                                         // 0xece41c
+int g_NetJoinDataSize;                                       // 0xece420
 
 // 0x5bd720: the time-out of the connections from _nstmout.txt ("0",
 // "NEVER" or "NONE": no time-out).
@@ -44,7 +47,7 @@ void netsock_LoadTimeout(void)
         g_NetTimeout = 0;
         return;
     }
-    size = atoi(buf);
+    size = atol(buf);
     if (size >= 0)
         g_NetTimeout = size;
 }
@@ -190,7 +193,7 @@ int netsock_Host(NETSESSIONDESC *desc)
     memset(&g_NetSock.server, 0, sizeof(g_NetSock.server));
     g_NetSock.server.desc = *desc;
     g_NetSock.server.desc.numplayers = 0;
-    if (g_NetSock.server.desc.name[0])
+    if (g_NetSock.server.desc.password[0])
         g_NetSock.server.desc.flags |= 8;
     g_NetSock.players = (NETPLAYER *)net_Alloc(desc->maxplayers * sizeof(NETPLAYER), 0, "NetSock.serverthread.netsockplayerarray");
     if (!g_NetSock.players)
@@ -270,7 +273,7 @@ NETPLAYER *netsock_FreePlayer(int *id)
 }
 
 // 0x5bdd80
-NETPLAYER *netsock_NewPlayer(int *id, NETPLAYERINFO *info, int flags, int ctx, NETCONN *conn)
+NETPLAYER *netsock_NewPlayer(int *id, NETPLAYERINFO *info, int flags, int remote, NETCONN *conn)
 {
     int n;
     NETPLAYER *p;
@@ -287,12 +290,12 @@ NETPLAYER *netsock_NewPlayer(int *id, NETPLAYERINFO *info, int flags, int ctx, N
         p->info.userbuffer = 0;
     }
     p->used = 1;
-    p->ctx = ctx;
+    p->remote = remote;
     p->id = n;
     p->conn = conn;
     if (conn) {
         conn->player = 1;
-        conn->ctx = ctx;
+        conn->remote = remote;
     }
     *id = n;
     if (flags & 1)
@@ -626,7 +629,7 @@ int netsock_HostSend(void *data, int size, int to)
     msg = (NETMSG *)g_NetSock.userbuffer;
     msg->type = 0x1081;
     msg->size = size + 0x10;
-    msg->key = p->conn->u18;
+    msg->key = p->conn->key;
     memcpy(msg + 1, data, size);
     que_Add(msg, msg->size, &g_NetSock.sendq, p->conn->addr, p->conn->port, 0);
     netsock_Flush();
@@ -680,9 +683,9 @@ int netsock_GetLocalId(int *id)
 }
 
 // 0x5be7a0
-int netsock_SetOption(int value)
+int netsock_SetCompress(int on)
 {
-    g_NetSock.u40c = value;
+    g_NetSock.compress = on;
     return 0;
 }
 
@@ -800,4 +803,660 @@ void netsock_PingReply(NETPINGREPLY *m)
     g_NetSock.pingreplyaddr = m->addr;
     if (!g_NetSock.server.active)
         netsock_EndJoin();
+}
+
+// 0x5bea60: answers the echo request of a server browser.
+void netsock_Echo(NETECHO *msg)
+{
+    NETMSGHDR r;
+
+    if (g_EchoOn && msg->type == 0x1071 && msg->size == 0x30 && msg->key == g_EchoKey) {
+        memset(&r, 0, sizeof(r));
+        r.type = 0x1072;
+        r.size = 4;
+        socket_SendPort(&r, sizeof(r), msg->addr, msg->port);
+    }
+}
+
+// 0x5beac0
+void netsock_Nop(void *msg)
+{
+    __asm nop
+}
+
+// 0x5bead0: the loss of packets for a test (LOSEPCKT.NFO: a mask of
+// rand() >> 4).
+void netsock_LoadLosePackets(void)
+{
+    char buf[0x100];
+    FILE *f;
+
+    srand(time(0));
+    g_NetSock.losepackets = 0;
+    f = fopen("LOSEPCKT.NFO", "r");
+    if (f) {
+        fgets(buf, 0xff, f);
+        g_NetSock.losepackets = atoi(buf);
+        fclose(f);
+    }
+}
+
+// 0x5beb40: writes the connections and the players to netdump.txt.
+void netsock_Dump(void)
+{
+    FILE *f;
+    NETCONN *c;
+    NETPLAYER *p;
+    unsigned long i;
+    int slot;
+
+    f = fopen("netdump.txt", "wt+");
+    if (!f)
+        return;
+    fprintf(f, "CONNECTIONS\n\n");
+    c = g_NetSock.conns;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, c++)
+        fprintf(f, "Slot %03d - InUse = %d - IP = %8x HasPlayer = %d RecTicks = %4d Remote = %d\n",
+                i, c->used, c->addr, c->player, c->rectime, c->remote);
+    fprintf(f, "PLAYERS\n\n");
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, p++) {
+        if (!p->conn)
+            slot = -1;
+        else
+            slot = ((int)p->conn - (int)g_NetSock.conns) / sizeof(NETCONN);
+        fprintf(f, "Player %3d - InUse = %d - ID = %8x ConSlot = %3d Remote = %d\n",
+                i, p->used, p->id, slot, p->remote);
+    }
+    fclose(f);
+}
+
+// 0x5bec20
+int netsock_SendData(void *data, int size, int to, short port)
+{
+    if (g_NetSock.compress)
+        return compress_SendPort(data, size, to, port);
+    return socket_SendPort(data, size, to, port);
+}
+
+// 0x5bec70: tells the players that the server ends (0x1052).
+void netsock_SendShutdown(void)
+{
+    NETMSGHDR *msg;
+    NETPLAYER *p;
+    unsigned long i;
+
+    msg = (NETMSGHDR *)g_NetSock.sysbuffer;
+    msg->type = 0x1052;
+    msg->size = 4;
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, p++) {
+        if (p->used && p->remote)
+            socket_SendPort(g_NetSock.sysbuffer, msg->size, p->conn->addr, p->conn->port);
+    }
+}
+
+// 0x5bece0
+void netsock_RemoveAllPlayers(void)
+{
+    NETPLAYER *p;
+    unsigned long i;
+
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, p++) {
+        if (p->used)
+            netsock_RemovePlayer(p);
+    }
+}
+
+// 0x5bed20
+void netsock_DropConn(int addr, int port)
+{
+    NETCONN *c;
+
+    c = netsock_FindConn(addr, port);
+    if (c && c->player)
+        netsock_FreeConn(c);
+}
+
+// 0x5bed50: answers a search for sessions of our application.
+void netsock_EnumReply(NETENUMREQ *msg, int addr, int port)
+{
+    NETENUMREPLY *r;
+
+    if (g_NetInvisible)
+        return;
+    if (memcmp(&msg->guid, &g_NetSock.server.desc.guid, sizeof(GUID)))
+        return;
+    if (msg->version != 0x10004)
+        return;
+    netsock_DropConn(addr, port);
+    r = (NETENUMREPLY *)g_NetSock.sysbuffer;
+    r->type = 0x1011;
+    r->size = sizeof(NETENUMREPLY);
+    r->guid = g_NetSock.server.desc.guid;
+    r->version = 0x10004;
+    r->desc = g_NetSock.server.desc;
+    r->seed = g_NetSock.seed;
+    memset(r->desc.password, 0, sizeof(r->desc.password));
+    socket_SendPort(g_NetSock.sysbuffer, r->size, addr, port);
+}
+
+// 0x5bee20: the answer to a join request, with the data of the session.
+void netsock_JoinReply(short result, short reason, int addr, int port, int key, int seed, void *data, int size)
+{
+    NETJOINREPLY *r;
+
+    r = (NETJOINREPLY *)g_NetSock.sysbuffer;
+    if (!data)
+        size = 0;
+    r->type = 0x1021;
+    r->size = size + sizeof(NETJOINREPLY);
+    r->result = result;
+    r->reason = reason;
+    if (g_NetSock.localplayer)
+        r->hostid = g_NetSock.localplayer->id;
+    else
+        r->hostid = -1;
+    r->key = key;
+    r->seed = seed;
+    if (size)
+        memcpy(r + 1, data, size);
+    socket_SendPort(g_NetSock.sysbuffer, r->size, addr, port);
+}
+
+// 0x5beec0
+NETCONN *netsock_FindConn(int addr, int port)
+{
+    NETCONN *c;
+    unsigned long i;
+
+    c = g_NetSock.conns;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, c++) {
+        if (c->used && c->addr == addr && c->port == port)
+            return c;
+    }
+    return 0;
+}
+
+// 0x5bef00: the connection of slot 1 for the reserved address (it
+// disconnects the client that has it).
+NETCONN *netsock_ReuseConn(int addr, int port, int key)
+{
+    NETCONN *c;
+    int oaddr;
+    int oport;
+    int okey;
+
+    if (g_NetSock.server.desc.maxplayers < 2)
+        return 0;
+    c = &g_NetSock.conns[1];
+    if (c->used) {
+        oaddr = c->addr;
+        oport = c->port;
+        okey = c->key;
+        netsock_FreeConn(c);
+        netsock_SendDisconnect(oaddr, oport, okey, 0);
+    }
+    netsock_InitConn(c, addr, port, key);
+    return c;
+}
+
+// 0x5bef60
+void netsock_InitConn(NETCONN *c, int addr, int port, int key)
+{
+    c->addr = addr;
+    c->used = 1;
+    c->rectime = 0;
+    c->player = 0;
+    c->port = port;
+    c->key = key;
+    c->seed = net_RandomSeed();
+}
+
+// 0x5befa0
+NETCONN *netsock_NewConn(int addr, int port, int key)
+{
+    NETCONN *c;
+    unsigned long i;
+
+    c = g_NetSock.conns;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, c++) {
+        if (!c->used) {
+            netsock_InitConn(c, addr, port, key);
+            return c;
+        }
+    }
+    return 0;
+}
+
+// 0x5befe0: a join request (0x1020) to the server. The address
+// 65.211.238.x with the port 0xdead always gets the slot 1.
+void netsock_HandleJoin(NETJOIN *msg, int addr, int port)
+{
+    NETCONN *c;
+
+    if (memcmp(&msg->guid, &g_NetSock.server.desc.guid, sizeof(GUID))) {
+        netsock_JoinReply(2, 2, addr, port, msg->id, 0, 0, 0);
+        return;
+    }
+    if (g_NetSock.server.desc.flags & 8) {
+        if (strcmp(msg->name, g_NetSock.server.desc.password)) {
+            netsock_JoinReply(2, 1, addr, port, msg->id, 0, 0, 0);
+            return;
+        }
+    }
+    if (!g_NetJoinable) {
+        netsock_JoinReply(2, 3, addr, port, msg->id, 0, 0, 0);
+        return;
+    }
+    c = netsock_FindConn(addr, port);
+    if (c) {
+        if (msg->id != c->key)
+            return;
+        netsock_JoinReply(1, 0, addr, port, c->key, c->seed, g_NetJoinData, g_NetJoinDataSize);
+        return;
+    }
+    c = netsock_NewConn(addr, port, msg->id);
+    if (!c) {
+        if ((addr & 0xff) != 0x41 || (addr & 0xff00) != 0xd300 || (addr & 0xff0000) != 0xee0000
+            || port != 0xdead) {
+            netsock_JoinReply(2, 3, addr, port, msg->id, 0, 0, 0);
+            return;
+        }
+        c = netsock_ReuseConn(addr, port, msg->id);
+        if (!c) {
+            netsock_JoinReply(2, 3, addr, port, msg->id, 0, 0, 0);
+            return;
+        }
+    }
+    netsock_JoinReply(1, 0, addr, port, c->key, c->seed, g_NetJoinData, g_NetJoinDataSize);
+}
+
+// 0x5bf1b0
+void netsock_SendCreateReply(int addr, int port, int result, int id, int key)
+{
+    NETCREATEREPLY *r;
+
+    r = (NETCREATEREPLY *)g_NetSock.sysbuffer;
+    r->type = 0x1031;
+    r->size = sizeof(NETCREATEREPLY);
+    r->result = result;
+    r->id = id;
+    r->key = key;
+    socket_SendPort(g_NetSock.sysbuffer, sizeof(NETCREATEREPLY), addr, port);
+}
+
+// 0x5bf200
+NETPLAYER *netsock_FindRemotePlayer(int addr, int port)
+{
+    NETPLAYER *p;
+    unsigned long i;
+
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, p++) {
+        if (p->used && p->remote && p->conn->addr == addr && p->conn->port == port)
+            return p;
+    }
+    return 0;
+}
+
+// 0x5bf250
+void netsock_PostCreate(int id)
+{
+    NETSYSMSG *msg;
+
+    msg = (NETSYSMSG *)g_NetSock.sysbuffer;
+    msg->type = 0x1050;
+    msg->size = sizeof(NETSYSMSG);
+    msg->id = id;
+    que_Add(msg, sizeof(NETSYSMSG), &g_NetSock.recvq, 0, 0, 0);
+    netsock_Flush();
+}
+
+// 0x5bf290
+void netsock_LogJoin(NETPLAYER *p, int addr)
+{
+    time_t t;
+    char buf[0x200];
+
+    time(&t);
+    fprintf(g_NetSock.dumpfile, "%s joined [%s] [id=%x]- %s \n", p->info.name,
+            net_AddressName(*(struct in_addr *)&addr, buf, sizeof(buf), 0), p->id, asctime(localtime(&t)));
+}
+
+// 0x5bf300
+void netsock_LogRemove(NETPLAYER *p, int addr)
+{
+    time_t t;
+    char buf[0x200];
+
+    time(&t);
+    fprintf(g_NetSock.dumpfile, "%s removed [%s] [id=%x]- %s \n", p->info.name,
+            net_AddressName(*(struct in_addr *)&addr, buf, sizeof(buf), 0), p->id, asctime(localtime(&t)));
+}
+
+// 0x5bf370 (near: block order and registers; retail puts the shared
+// refusal before the success, ours after it): the creation of a player
+// of a client.
+void netsock_HandleCreate(NETCREATE *msg, int addr, int port)
+{
+    NETCONN *c;
+    NETPLAYER *p;
+    int id;
+
+    c = netsock_FindConn(addr, port);
+    if (!c || c->seed != msg->seed) {
+        netsock_SendCreateReply(addr, port, 1, -1, 0);
+        return;
+    }
+    p = netsock_FindRemotePlayer(addr, port);
+    if (p) {
+        netsock_SendCreateReply(addr, port, 0, p->id, c->key);
+        return;
+    }
+    msg->info.userbuffer = &msg->info + 1;
+    p = netsock_NewPlayer(&id, &msg->info, 0, 1, c);
+    if (!p) {
+        netsock_SendCreateReply(addr, port, 1, -1, 0);
+        return;
+    }
+    g_NetSock.server.desc.numplayers++;
+    netsock_SendCreateReply(addr, port, 0, id, c->key);
+    netsock_PostCreate(id);
+    if (g_NetSock.dump)
+        netsock_LogJoin(p, addr);
+}
+
+// 0x5bf450: a message of a client.
+void netsock_HandleData(NETMSG *msg, int addr, int port)
+{
+    NETCONN *c;
+    NETPLAYER *p;
+
+    c = netsock_FindConn(addr, port);
+    if (!c || c->seed != msg->key)
+        return;
+    c->rectime = 0;
+    p = netsock_FindRemotePlayer(addr, port);
+    if (!p)
+        return;
+    p->received++;
+    if (!g_NetSock.u414) {
+        que_Add(msg + 1, msg->size - 0x10, &g_NetSock.recvq, p->id, 0, 1);
+        netsock_Flush();
+    }
+}
+
+// 0x5bf4d0
+void netsock_RemovePlayer(NETPLAYER *p)
+{
+    NETSYSMSG *msg;
+
+    msg = (NETSYSMSG *)g_NetSock.sysbuffer;
+    msg->type = 0x1051;
+    msg->size = sizeof(NETSYSMSG);
+    msg->id = p->id;
+    que_Add(msg, sizeof(NETSYSMSG), &g_NetSock.recvq, 0, 0, 1);
+    netsock_Flush();
+    if (g_NetSock.dump) {
+        if (p->conn)
+            netsock_LogRemove(p, p->conn->addr);
+        else
+            netsock_LogRemove(p, 0);
+    }
+    if (p->info.userbuffer) {
+        net_Free(p->info.userbuffer);
+        p->info.userbuffer = 0;
+    }
+    memset(p, 0, sizeof(NETPLAYER));
+    g_NetSock.server.desc.numplayers--;
+}
+
+// 0x5bf560
+void netsock_SendDestroyReply(int addr, int port, int key, int result)
+{
+    NETDESTROY *r;
+
+    r = (NETDESTROY *)g_NetSock.sysbuffer;
+    r->type = 0x1033;
+    r->size = sizeof(NETDESTROY);
+    r->seed = key;
+    r->id = result;
+    socket_SendPort(g_NetSock.sysbuffer, sizeof(NETDESTROY), addr, port);
+}
+
+// 0x5bf5a0: the destruction of a player of a client.
+void netsock_HandleDestroy(NETDESTROY *msg, int addr, int port)
+{
+    NETCONN *c;
+    NETPLAYER *p;
+    int key;
+
+    c = netsock_FindConn(addr, port);
+    if (!c || c->seed != msg->seed)
+        return;
+    p = netsock_FindRemotePlayer(addr, port);
+    if (!p) {
+        netsock_SendDestroyReply(addr, port, 0, 1);
+        return;
+    }
+    if (p->id != msg->id) {
+        netsock_SendDestroyReply(addr, port, 0, 1);
+        return;
+    }
+    key = c->key;
+    netsock_RemovePlayer(p);
+    netsock_SendDestroyReply(addr, port, key, 0);
+}
+
+// 0x5bf630
+void netsock_SendDisconnect(int addr, int port, int key, int reason)
+{
+    NETDISCONNECT *msg;
+
+    msg = (NETDISCONNECT *)g_NetSock.sysbuffer;
+    msg->type = 0x1041;
+    msg->size = sizeof(NETDISCONNECT);
+    msg->key = key;
+    msg->reason = reason;
+    socket_SendPort(g_NetSock.sysbuffer, sizeof(NETDISCONNECT), addr, port);
+}
+
+// 0x5bf670
+void netsock_FreeConn(NETCONN *c)
+{
+    NETPLAYER *p;
+    unsigned long i;
+
+    memset(c, 0, sizeof(NETCONN));
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, p++) {
+        if (p->used && p->conn == c)
+            netsock_RemovePlayer(p);
+    }
+}
+
+// 0x5bf6d0: a client leaves (0x1040).
+void netsock_HandleDisconnect(NETDISCONNECT *msg, int addr, int port)
+{
+    NETCONN *c;
+    int key;
+
+    c = netsock_FindConn(addr, port);
+    if (!c) {
+        netsock_SendDisconnect(addr, port, 0, 1);
+        return;
+    }
+    if (msg->key == c->seed) {
+        key = c->key;
+        netsock_FreeConn(c);
+        netsock_SendDisconnect(addr, port, key, 0);
+    }
+}
+
+// 0x5bf730: a message to the server, in the system buffer.
+void netsock_Dispatch(int addr, int port)
+{
+    void *msg;
+
+    msg = g_NetSock.sysbuffer;
+    switch (((NETMSGHDR *)msg)->type) {
+    case 0x1010:
+        netsock_EnumReply((NETENUMREQ *)msg, addr, port);
+        break;
+    case 0x1020:
+        netsock_HandleJoin((NETJOIN *)msg, addr, port);
+        break;
+    case 0x1030:
+        netsock_HandleCreate((NETCREATE *)msg, addr, port);
+        break;
+    case 0x1032:
+        netsock_HandleDestroy((NETDESTROY *)msg, addr, port);
+        break;
+    case 0x1040:
+        netsock_HandleDisconnect((NETDISCONNECT *)msg, addr, port);
+        break;
+    case 0x1080:
+        netsock_HandleData((NETMSG *)msg, addr, port);
+        break;
+    case 0x1012:
+        netsock_PingReply((NETPINGREPLY *)msg);
+        break;
+    case 0x1071:
+        netsock_Echo((NETECHO *)msg);
+        break;
+    case 0x1072:
+        break;
+    default:
+        g_NetBadMsgs++;
+        break;
+    }
+}
+
+// 0x5bf890
+void netsock_TimeoutConn(NETCONN *c)
+{
+    netsock_FreeConn(c);
+}
+
+// 0x5bf8a0: each second: the time-out of the connections.
+void netsock_ServiceConns(void)
+{
+    NETCONN *c;
+    NETPLAYER *p;
+    unsigned long i;
+
+    c = g_NetSock.conns;
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, c++, p++) {
+        if (c->used && c->addr != -1) {
+            c->rectime++;
+            if (g_NetTimeout && (unsigned long)c->rectime > (unsigned long)g_NetTimeout)
+                netsock_TimeoutConn(c);
+        }
+        if (p->used && p->remote)
+            p->ticks++;
+    }
+}
+
+// 0x5bf910: sends the queued messages.
+void netsock_SendQueued(void)
+{
+    int port;
+    int addr;
+    int size;
+
+    while (que_Get(g_NetSock.sysbuffer, &size, &g_NetSock.sendq, &addr, &port))
+        netsock_SendData(g_NetSock.sysbuffer, size, addr, port);
+}
+
+// 0x5bf980
+void netsock_StartQueues(void)
+{
+    g_NetSock.queues = 1;
+    g_NetSock.lasttick = GetTickCount();
+}
+
+// 0x5bf9a0: receives and handles the datagrams.
+void netsock_Poll(void)
+{
+    int port;
+    u_long from;
+    int size;
+    int keep;
+
+    if (g_NetSock.stopqueues)
+        return;
+    while (socket_Pending()) {
+        port = 0;
+        socket_Receive(g_NetSock.sysbuffer, g_NetSock.buffersize, &from, (unsigned short *)&port, &size);
+        if (g_NetSock.losepackets)
+            keep = (rand() >> 4) & g_NetSock.losepackets;
+        else
+            keep = 1;
+        if (from && keep && port)
+            netsock_Dispatch(from, port);
+    }
+}
+
+// 0x5bfa30
+void netsock_Flush(void)
+{
+    unsigned long t;
+
+    if (g_NetSock.stopqueues)
+        return;
+    netsock_SendQueued();
+    t = GetTickCount();
+    if (t > g_NetSock.lasttick + 1000) {
+        netsock_ServiceConns();
+        g_NetSock.lasttick = t;
+    }
+    netsock_Ping(t);
+}
+
+// 0x5bfa70
+void netsock_FreeQueues(void)
+{
+    que_Free(&g_NetSock.recvq);
+    que_Free(&g_NetSock.sendq);
+    g_NetSock.queues = 0;
+}
+
+// 0x5bfa90
+int netsock_StopQueues(void)
+{
+    g_NetSock.stopqueues = 1;
+    if (g_NetSock.queues)
+        netsock_FreeQueues();
+    return 0;
+}
+
+// 0x5bfab0
+int netsock_InitQueues(void)
+{
+    netsock_StopQueues();
+    g_NetSock.stopqueues = 0;
+    g_NetSock.queues = 0;
+    que_Init(&g_NetSock.recvq);
+    que_Init(&g_NetSock.sendq);
+    netsock_LoadLosePackets();
+    netsock_StartQueues();
+    return 0;
+}
+
+// 0x5bfaf0
+void netsock_ServicePlayers(void)
+{
+    NETCONN *c;
+    NETPLAYER *p;
+    unsigned long i;
+
+    c = g_NetSock.conns;
+    p = g_NetSock.players;
+    for (i = 0; i < g_NetSock.server.desc.maxplayers; i++, c++, p++) {
+        if (c->used && c->addr != -1 && p->used && p->remote)
+            p->services++;
+    }
 }
