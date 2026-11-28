@@ -408,3 +408,4 @@ addr,reason
 0x0056a095,"NOT A FUNCTION: interior block of 0x00569e60: the __finally block (WinMain also calls it on the normal path); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
 0x0056a0c9,"NOT A FUNCTION: interior block of 0x00569e60: the __except filter (sys_Filter, inlined); only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
 0x0056a16b,"NOT A FUNCTION: interior block of 0x00569e60: the __except handler; only the scope table of the __try in .rdata has its address (sysmgr.c, P12)"
+0x005a9458,"NOT A FUNCTION: interior block of 0x005a9410: decoded from that start, 0x005a9454 is `mov ecx,0xe966f8` (b9 f8 66 e9 00), so 0x005a9458 is inside it; nothing calls or jumps to 0x005a9458 from outside it and no copy of the address is in the file"

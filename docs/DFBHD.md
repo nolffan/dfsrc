@@ -201,6 +201,10 @@ linkage has no unwind state for its own `new` expressions either
   (and `/G6`). A frame pointer in a function of `fastmem.c` comes from
   an `__asm nop` (the breakpoint of a debug build) where an allocation
   fails (0x5638c6).
+* GLib2 (from 0x5a89b0) is compiled `/O2 /Ob2` without `/Oy-` and without
+  `/G6` (`# SUBTRACT CPP /Oy- /G6`): `glib.cpp` gives 25 identical
+  functions with `/G6` and 37 without it; `Ghw_TestDevice` (0x5a9410)
+  inlines a `static` function that `Ghw_Reset` (0x5a8fc0) also inlines.
 * Globals that are next to each other and that one function uses
   together can be one structure in the source: a store to an element of
   an array of the structure makes VC6 load the other fields again
@@ -494,7 +498,7 @@ two sides are identical at the retail addresses).
 | 0x577e20..0x577fe0 | `rgb.c` (ours) | C library: menus | strings 0x657f18..0x657f48 | BLUE, [RGB]; known (P12): 5 functions, all identical | 5 |
 | 0x577fe0..0x578440 | `token.c` (ours) | C library: text | strings 0x657f74..0x65808c | literal cut; the token parser ("Unexpected new line in quoted string", "Expected '; ' got '%c'"); its 0x4c6230 is called by ammodef.cpp; probable | 1 |
 | 0x578440..0x5a89a0 | (d3dx8.lib) | middleware | - | D3DX 8: d3dxmath.obj's WithinEpsilon to inflate_fast; known | 866 |
-| 0x5a89a0..0x5aa7e0 | `glib.cpp` (ours) | GLib2 | .bss 0xe94898..0xe96840 | XCU block 0x5a89b0 (6 empty ctors, 2 with destructors); the window/device of GLib2; probable | 55 |
+| 0x5a89a0..0x5aa7e0 | `glib.cpp` (ours) | GLib2 | .bss 0xe94898..0xe96840 | XCU block 0x5a89b0 (6 empty ctors, 2 with destructors: `g_IB` 0xe966f8, `g_VB` 0xe96710); `.bss` from 0xe947f0 (the static vertices of `Ghw_DrawRect` and their guard 0xe94890); the interface `Ghw_*` of GLib2 for the game: the window and the device, the scene, the creation of the textures and the materials, the 2D drawing (`glib.h`); probable; flags: /O2 /Ob2, no /Oy- and no /G6 (`# SUBTRACT CPP /Oy- /G6`); the API has C++ linkage (its `new` expressions have unwind state); 0x5a9458 is not a function (inside `Ghw_TestDevice` 0x5a9410, which inlines the device restore of `Ghw_Reset`); written: 43 functions, 38 identical; near: `Ghw_Init`, `Ghw_SetAlphaRef`, `Ghw_DrawPrimitive`, `Ghw_DrawIndexed` (registers, stack slots, block order) | 55 |
 | 0x5aa7e0..0x5aafe0 | `gsnap.cpp` (ours) | GLib2 | .bss 0xe96848..0xe96848, strings 0x65bc6c..0x65bc6c | literal cut; "Taking Snapshot"; uncertain | 7 |
 | 0x5aafe0..0x5ab270 | `gversion.cpp` (ours) | GLib2 | strings 0x65bc80..0x65bc9c | XCU block 0x5aafe0 opens it; literal cut; "Mismatched GLib version!", GLib2; probable | 11 |
 | 0x5ab270..0x5acff0 | `gimage.cpp` (ours) | GLib2 | .bss 0xe96854..0xe96c60, strings 0x65bca4..0x65bdcc | literal cut; GImage, "Setting Gamma", "QA - Please include the following", "GImage semaphore error!!"; uncertain | 36 |

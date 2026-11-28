@@ -170,6 +170,14 @@ Sources: `src/dfbhd/`.
   `WSAStartup` fails, thus the test `gate_Init() < 0` never stops the
   request. Then `gate_SockOpen` returns 0 (Winsock not started), and the
   port search above does not stop.
+* `Ghw_DrawPrimitive` (`glib.cpp`, 0x5aa0d0), GLib2: when the vertex
+  buffer does not lock, the function draws from the memory of the caller.
+  For a primitive type that it does not know (a point list), it returns a
+  value that it did not set. When the buffer locks, the same type draws
+  nothing and the function returns 0.
+* `Ghw_DrawRect` (`glib.cpp`, 0x5aa550), GLib2: when the vertex buffer
+  does not lock, the function writes the four vertices to a static array
+  and draws nothing.
 
 ## The mod tools
 
