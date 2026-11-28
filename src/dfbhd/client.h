@@ -94,6 +94,20 @@ inline void SendMsgEnd(int type, void *end)
     g_Net.Send(type, 1, -1, g_Msg.data, g_Msg.len);
 }
 
+// Sends a message with no data. The length is 0 in a register (xor
+// %eax,%eax; push %eax; ...; mov %eax,len) only when the code compares the
+// write pointer with the end of the buffer, as the builders do, also when
+// it writes nothing.
+inline void SendEmptyMsg(int type)
+{
+    char *p = g_Msg.data;
+    char *end = g_Msg.data + sizeof(g_Msg.data);
+
+    if (p < end) {
+    }
+    SendMsgEnd(type, p);
+}
+
 extern "C" {
 int SetCharValue(char id, char attr, float value);           // 0x419010
 void EnableAttr(int attr, int on);                           // 0x418ea0
@@ -130,7 +144,9 @@ struct RAY {
     char unknown64[0x70 - 0x64];
 };
 
-// The square root of an integer (fild, fsqrt, fistp).
+// The square root of an integer (fild, fsqrt, fistp). objtype.h has the
+// same function.
+#ifndef OBJTYPE_H
 inline int ISqrt(int v)
 {
     __asm {
@@ -140,6 +156,7 @@ inline int ISqrt(int v)
     }
     return v;
 }
+#endif
 
 // A player of the list of the server (0x2c bytes).
 struct PLAYERLIST;

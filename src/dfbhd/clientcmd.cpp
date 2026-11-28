@@ -224,8 +224,7 @@ int ClientCommand(char *cmd)
         *p++ = 0;
         *p++ = 0x37;
         SendMsgEnd(0x22, p);
-        g_Msg.len = 0;
-        g_Net.Send(0x23, 1, -1, g_Msg.data, g_Msg.len);
+        SendEmptyMsg(0x23);
         return 1;
     }
     return 0;

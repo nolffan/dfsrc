@@ -288,7 +288,7 @@ int ClientLeave(void)
     int key;
 
     PollWindow();
-    SendMsg(7, 0);
+    SendEmptyMsg(7);
     Unknown4255d0();
     PollWindow();
     g_ClientDone = 0;
@@ -325,7 +325,7 @@ int ClientConnect(void)
     g_ClientUnknown6239e0 = 1;
     g_7c729c = 0;
     PollWindow();
-    SendMsg(8, 0);
+    SendEmptyMsg(8);
     Unknown4255d0();
     PollWindow();
     base = g_9fb424;
