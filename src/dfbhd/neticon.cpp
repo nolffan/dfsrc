@@ -10,6 +10,7 @@
 #include "object.h"
 #include "client.h"
 #include "game.h"
+#include "nlib.h"
 
 // A timer of the connection (0x20 bytes, 0x71f288).
 class CNetTimer {
@@ -114,8 +115,6 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_ReplayLevelOn;                                  // 0x9f2194
-extern int g_ScreenW;                                        // 0xf65520
-extern int g_ScreenH;                                        // 0xf65524
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_Poof;                                           // 0x7c724c
@@ -222,10 +221,10 @@ void CNetIcon::Draw()
     int f;
 
     if (g_Multiplayer && g_ReplayLevelOn && (t = tex) != 0 && (a = alpha) != 0) {
-        x = (int)(10.0f * (g_ScreenW * 0.0015625f));
-        y = (int)(20.0f * (g_ScreenH * 0.00208333333f));
-        w = (g_ScreenW << 5) / 800;
-        h = (g_ScreenH << 4) / 600;
+        x = (int)(10.0f * (g_Sys.screenW * 0.0015625f));
+        y = (int)(20.0f * (g_Sys.screenH * 0.00208333333f));
+        w = (g_Sys.screenW << 5) / 800;
+        h = (g_Sys.screenH << 4) / 600;
         if (count < 0x3e)
             f = 0;
         else if (blinkon)
@@ -950,7 +949,7 @@ void ScrollClick(int count);
 int FontHeight(int c, FONT *font);                           // 0x4f70b0
 int TextWidth(char *text, FONT *font);                       // 0x4f7080
 void ViewPoint(VIEWPORT *v, int *x, int *y);                 // 0x52ced0
-void DrawText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52de40
+void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52de40
 void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
@@ -962,8 +961,6 @@ void Nothing(void);                                          // 0x5382e0
 
 extern VIEWPORT g_MenuView;                                  // 0x9f72c0
 extern int g_MenuViewH;                                      // 0x9f72c4
-extern int g_MouseX;                                         // 0xf655e0
-extern int g_MouseY;                                         // 0xf655e4
 extern int g_CmapMouseX;                                     // 0x7cfe88
 extern int g_CmapMouseY;                                     // 0x7cfe8c
 extern int g_CmapPage;                                       // 0x7cfd04, -1: none
@@ -988,7 +985,7 @@ extern SCROLLBAR g_ScrollBars[];                             // 0x7d3ae0
 extern int g_NumButtons;                                     // 0x7e3fa0
 extern int g_NumScrollBars;                                  // 0x7e74c0
 extern BUTTON g_Buttons[256];                                // 0x7e76c8
-extern FONT g_Fonts[4];                                      // 0x95b9b0
+extern FONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_ClickSound;                                     // 0xa02208
 extern char g_NoText[];                                      // 0x71e014
 
@@ -1068,7 +1065,7 @@ int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int
             strncpy(buf, start, count);
             buf[count] = 0;
             if (y + lineh < y2) {
-                DrawText(v, x, y, 0, buf, font, color, 0);
+                DrawMenuText(v, x, y, 0, buf, font, color, 0);
                 y = y + lineh + 2;
             }
         }
@@ -1142,7 +1139,7 @@ BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click)
     g_CurButton->x1 = x;
     g_CurButton->y1 = y;
     x += g_ButtonLeft;
-    x += TextWidth(text, &g_Fonts[3]);
+    x += TextWidth(text, &g_GameFonts[3]);
     y += (g_ButtonTextH + 2) * v->width / 800;
     g_CurButton->x2 = g_ButtonRight + x;
     g_CurButton->y2 = y;
@@ -1234,14 +1231,14 @@ void DrawButtons(VIEWPORT *v)
             SetLineColor(GCOLOR(0xff7f7f7f));
             DrawQuad(uv2, rc2);
             x = b->image->width + 2 + x;
-            w = TextWidth(b->text, &g_Fonts[3]);
+            w = TextWidth(b->text, &g_GameFonts[3]);
             if (b->flags & 0x40)
                 x = b->x2 - g_ButtonRight - w;
             else if (b->flags & 0x20)
                 x = (b->x2 - w + x) >> 1;
-            DrawText(v, x, y, 0, b->text, &g_Fonts[3], color, 0);
+            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
         } else if ((flags & 5) == 1) {
-            w = TextWidth(b->text, &g_Fonts[3]);
+            w = TextWidth(b->text, &g_GameFonts[3]);
             if (b->flags & 0x40)
                 x = b->x2 - g_ButtonRight - w;
             else if (b->flags & 0x20)
@@ -1249,7 +1246,7 @@ void DrawButtons(VIEWPORT *v)
             else
                 x = b->x1 + g_ButtonLeft;
             y += 2;
-            DrawText(v, x, y, 0, b->text, &g_Fonts[3], color, 0);
+            DrawMenuText(v, x, y, 0, b->text, &g_GameFonts[3], color, 0);
         }
         flags = b->flags;
         b->flags = flags & ~0x1000;
