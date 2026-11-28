@@ -124,6 +124,16 @@ SOURCE=.\bone.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\fastmem.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\memmgr.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\que.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
