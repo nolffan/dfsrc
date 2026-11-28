@@ -615,6 +615,24 @@ it in its own header, and the owner fixes the callers when it defines it.
 (WRONG, SPLIT: these fail the check) and the functions that have more than
 one name of ours (MERGED: these must agree before the game links).
 
+### Open items between packages
+
+Changes that a package found and that another package (the owner) has to
+make. Remove an item when it is done.
+
+* The player globals 0x96c290..0x96c4d4 (`g_Player`, the weapon slots,
+  `g_Ammo`, `g_SlotAmmo`, 0x96c354, 0x96c358, 0x96c4cc, 0x96c4d4) are one
+  structure: retail reloads `g_Player` after each store to the array at
+  0x96c358 (P1's `MsgStart` test). Owner: P5 (the player). Until then P1
+  and P7 declare them separately.
+* 0x9f72c0 is `g_Viewport` (gameloop.cpp, P7) and `g_MenuView`
+  (neticon.cpp, P1): one name, `g_Viewport`; P1 renames its own.
+* `action.h`'s `WEAPONDEF` field `stats` (+0x1c8) is `actions[3]`, the
+  "recoil" action of mode 3 (P7); `weapon.h` keeps a union for now. Owner:
+  P0.
+* 21 functions have more than one name of ours (`out/progress/calls.txt`,
+  MERGED lines). The owner of each function's file names it.
+
 ### The shared headers: who owns them
 
 The written files have these headers. Each header has one owner package.
