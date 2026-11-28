@@ -28,7 +28,7 @@ the part of the code of each binary, by size, that those functions make.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `dfbhd.exe` | the game | 0 / 5,696 | 0 / 1,602,189 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 5,696 | 0 |
+| `dfbhd.exe` | the game | 3 / 5,696 | 245 / 1,602,189 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 5,693 | 0 |
 | `dfbhdlc.exe` | the game, without the in-game browser | 0 / 5,593 | 0 / 1,578,580 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 5,593 | 0 |
 | `dfbhdmed.exe` | the mission editor | 0 / 743 | 0 / 385,684 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 743 | 0 |
 | `IBrowse.dll` | the in-game web browser | 0 / 666 | 0 / 156,692 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 666 | 0 |
@@ -38,10 +38,10 @@ the part of the code of each binary, by size, that those functions make.
 | `REVUPDAT.EXE` | the update helper | 4 / 5 | 971 / 1,179 bytes | `████████████████░░░░` 82.3% | 0 | 0 |
 | `pack.exe` | the PFF archive packer | 0 / 79 | 0 / 11,553 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 79 | 0 |
 | `df4oed.exe` | the object editor (mod tool) | 0 / 814 | 0 / 351,089 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 814 | 0 |
-| `TrnGen.exe` | the terrain generator (mod tool) | 69 / 204 | 7,859 / 37,448 bytes | `████░░░░░░░░░░░░░░░░` 20.9% | 86 | 1 |
+| `TrnGen.exe` | the terrain generator (mod tool) | 70 / 204 | 7,899 / 37,448 bytes | `████░░░░░░░░░░░░░░░░` 21.0% | 82 | 1 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **149 / 14,443** | **21,430 / 4,294,823 bytes** | `░░░░░░░░░░░░░░░░░░░░` **0.4%** | **14,225** | **1** |
+| **All** | | **153 / 14,443** | **21,715 / 4,294,823 bytes** | `░░░░░░░░░░░░░░░░░░░░` **0.5%** | **14,218** | **1** |
 <!-- progress:end -->
 
 ## What is scored

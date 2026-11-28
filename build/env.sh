@@ -67,6 +67,7 @@ dfsrc_wpath() {
 dfsrc_vc() {        # the toolchain directory, and its bin, include and lib names
     case "${CL_REV:-8966}" in
         7.10) echo "$TC/msvc-7.10-3077 bin include lib atlmfc" ;;
+        9782) echo "$TC/msvc-6.00-9782/VC98 Bin Include Lib MFC" ;;    # the portable SP6 tree's layout
         *)    [ -d "$TC/msvc-6.00-${CL_REV:-8966}" ] || { echo "error: CL_REV=$CL_REV: no $TC/msvc-6.00-$CL_REV" >&2; return 1; }
               echo "$TC/msvc-6.00-${CL_REV:-8966} BIN INCLUDE LIB MFC" ;;
     esac

@@ -94,8 +94,8 @@ C	TrnGen.exe	00401130	53	bitstream.obj:?Save@CBitStream@@QAEXPAD@Z	13+4,37+4,44+
 C	TrnGen.exe	00401170	114	bitstream.obj:?Write@CBitStream@@QAEXPAXH@Z	18+4,47+4	260148b33efd5524c5a9c179cf4455842f0f71425f53924ffac5aafab576788f
 C	TrnGen.exe	004011f0	29	bitstream.obj:?Write@CBitStream@@QAEXHI@Z	9+4,21+4	c85a7005eebeba8ceec965ebba0ba3204f8b4d685611e06abec72bd2299ac88d
 C	TrnGen.exe	00401210	141	bitstream.obj:?Put@CBitStream@@QAEXI@Z	14+4,54+4	9340ccc1ca2b9dbaafd70f349284f7f2800465fde704461bceb5824b5f485372
-C	TrnGen.exe	004012b0	10	build.obj:_$E203	1+4,6+4	ca34c0ed9d479badab9000276bbae84bbbea38ee18333947c45c888d68010f22
-C	TrnGen.exe	004012d0	10	build.obj:_$E204	1+4,6+4	ca34c0ed9d479badab9000276bbae84bbbea38ee18333947c45c888d68010f22
+C	TrnGen.exe	004012b0	10	build.obj:_$E204	1+4,6+4	ca34c0ed9d479badab9000276bbae84bbbea38ee18333947c45c888d68010f22
+C	TrnGen.exe	004012d0	10	build.obj:_$E205	1+4,6+4	ca34c0ed9d479badab9000276bbae84bbbea38ee18333947c45c888d68010f22
 C	TrnGen.exe	004012e0	128	build.obj:??1BUILDINFO@@QAE@XZ	3+4,9+4,17+4,41+4,54+4,67+4,80+4,93+4,108+4,120+4	c85b8b332944a5aa1bc92b4ffee39cdb47c8e804688446317e5d5f0dec2af89d
 C	TrnGen.exe	00401360	56	build.obj:??0BUILDINFO@@QAE@XZ	4+4,12+4,21+4,30+4,39+4,48+4	65c1a3e6cd08ed5d4efc5e0e837d6c87646c284688acd969185cc4b01a42dbac
 C	TrnGen.exe	00401860	3	build.obj:?Serialize@CObject@@UAEXAAVCArchive@@@Z	-	e598d0c3ba86d917b177d7adde0556aa99bc355543c57aee0a3e50b684dd7e99
@@ -153,4 +153,5 @@ C	TrnGen.exe	004059b0	30	trngendlg.obj:??_GCListBox@@UAEPAXI@Z	4+4,17+4	b40481af
 C	TrnGen.exe	004059d0	30	trngendlg.obj:??_GCEdit@@UAEPAXI@Z	4+4,17+4	b40481af87cc4bcd23da7d559dd5ce54f616e2f51cadc2008081b4c4e057f65d
 C	TrnGen.exe	004059f0	5	trngendlg.obj:??1CAboutDlg@@UAE@XZ	1+4	e8ebd827d1f36d7cfa5e5220610aa6370284d1589989363f48ac40166362d449
 C	TrnGen.exe	00405a00	30	trngendlg.obj:??_GCProgressCtrl@@UAEPAXI@Z	4+4,17+4	b40481af87cc4bcd23da7d559dd5ce54f616e2f51cadc2008081b4c4e057f65d
+C	TrnGen.exe	0040a280	40	obj:Mesh.obj:??1CIntArray@@QAE@XZ	11+4	b4b7120a3edc823b1e446bdfe23cd00768138259ba383c0eb86d2ef02926b2e0
 C	TrnGen.exe	0040a730	26	glib.obj:_$E21	3+4,19+4	53e6c965f94b2c57b0be5955e258212ea0be5b94d96d80c7dc72729c4ed1eb37

@@ -61,7 +61,8 @@ WORKSPACES := \
     src/CMPRSSH1/CMPRSSH1.dsw:CMPRSSH1 \
     src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
     src/TextTool/TextTool.dsw:TextTool \
-    src/TrnGen/TrnGen.dsw:TrnGen
+    src/TrnGen/TrnGen.dsw:TrnGen \
+    src/dfbhd/dfbhd.dsw:dfbhd
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains

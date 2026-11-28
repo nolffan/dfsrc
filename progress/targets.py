@@ -86,6 +86,10 @@ TARGETS = [
     dict(label="dfbhd.exe", what="the game", kind="image",
          shipped=REFERENCE + "/dfbhd.exe", stem="dfbhd",
          built="src/built/Release/dfbhd/dfbhd.exe", optional=True,
+         # While the game does not link yet (src/dfbhd/dfbhd.dsp builds a
+         # library of the objects written so far), its objects are scored
+         # without a map or an image of ours.
+         partial_objs=["src/built/Release/dfbhd/*.obj"],
          # provisional: libcmt.lib from sprintf.obj (0x5c1c1f), libcpmt.lib
          # from 0x5d3770, libcmt.lib again from 0x5e10be to .text's end.
          # _text (0x5e5000..0x60f1a0) and _TEXT (0x610000..0x61000c) are

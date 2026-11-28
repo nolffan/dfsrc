@@ -149,4 +149,8 @@ TrnGen.exe	sub_4059b0
 TrnGen.exe	sub_4059d0
 TrnGen.exe	sub_4059f0
 TrnGen.exe	sub_405a00
+TrnGen.exe	sub_40a280
 TrnGen.exe	sub_40a730
+dfbhd.exe	sub_401000
+dfbhd.exe	sub_4010b0
+dfbhd.exe	sub_4010e0
