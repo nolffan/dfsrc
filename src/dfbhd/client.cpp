@@ -10,23 +10,6 @@
 #include "object.h"
 #include "client.h"
 
-// The join request of the client (0x90 bytes, 0x71f418).
-struct JOININFO {
-    int unknown00;
-    int unknown04;
-    int unknown08;
-    int unknown0c;
-    int unknown10;
-    int version;                                // +0x14
-    int unknown18;                              // +0x18
-    int unknown1c;
-    int unknown20;
-    int unknown24;
-    char name[8];                               // +0x28
-    char player[0x20];                          // +0x30
-    char unknown50[0x90 - 0x50];
-};
-
 // A list of files (fileutil.cpp).
 class CFileList {
 public:
@@ -106,11 +89,6 @@ extern CNetSession g_NetSession;                             // 0x71f4d4
 extern NOTE g_Notes[16];                                     // 0x71e018
 extern int g_Bell0;                                          // 0xa02218
 extern int g_Bell1;                                          // 0xa0221c
-// The marks of a player (one byte each).
-struct MARK {
-    unsigned char marked : 1;
-    unsigned char marked2 : 1;
-};
 
 extern MARK g_Marks[64];                                     // 0x71e8d4
 extern int g_OverlayMode;                                    // 0x7c6568

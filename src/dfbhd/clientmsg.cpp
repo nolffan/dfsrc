@@ -7,10 +7,12 @@
 // functions are written.
 
 #include <stdio.h>
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
 #include "objtype.h"
+#include "ammodef.h"
 #include "client.h"
 
 // The place of an artillery or smoke round.
@@ -25,7 +27,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 extern "C" {
 int InitPlayerList(int n);                                   // 0x428a70
-int BuildJoinMsg(char *buf, int size, struct JOININFO *info); // 0x422cd0
+int BuildJoin(char *buf, int size, JOININFO *join);
 void Unknown468480(int a, int b);                            // 0x468480
 void SendJoinInfo(void);
 void Msg421980(int from, int a, int b);
@@ -68,7 +70,7 @@ void MsgAttrMask(int from, char *msg);
 void MsgServerInfo(int from, char *msg);
 int CrcAll(void);                                            // 0x4ca980
 int CrcSlot(int slot);                                       // 0x4ca990
-int BuildUnknown4233d0(char *buf, int size, int a, int b);   // 0x4233d0
+int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key);
 void SetAttrMask(unsigned int mask);                         // 0x418d80
 int BuildObjId(int *buf, int size, OBJECT *obj);
 int BuildShort(short *buf, int size, short v);
@@ -120,7 +122,105 @@ void Unknown51d380(void);                                    // 0x51d380
 void MsgPlayerValues(int from, char *msg, int len);
 void SetPlayer24(PLAYER *p, int v);                          // 0x4288b0
 int BuildStateMsg(int *buf, int size);                       // 0x428330
+void MsgRemoveObjects(int from, char *msg, int len);
+void MsgFilePart(int from, char *msg, int len);
+void MsgSessionPart(int from, char *msg, int len);
+void MsgTimeRequest(int from, char *msg);
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+PLAYER *FindPlayerId(PLAYERLIST *l, int id);                 // 0x4287a0
+int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n);
+int ClientRecv(char *msg, int len, unsigned int flags);
+void Unknown4254f0(unsigned int seq);                        // 0x4254f0
+void Nothing(void);                                          // 0x5382e0
+void NetDispatch(CNetClient *net, int a, int b, void (*fn)(void), int c, void *data, int len, unsigned int flags); // 0x432b70
+void Unknown4323e0(void *a, int len);                        // 0x4323e0
+int BuildText3(char *buf, int size, char *s, int a, int b, int c);
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);
+int WriteObjState(OBJECT *obj, char *buf, int size, int a, int *len); // 0x485cc0
+int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1,
+              int v2, int v3, int v4, int v5, int d, int e, int f, int g, int h, char i);
+int BuildObjName(char *buf, int size, short v, OBJECT *obj);
+void SendShot(OBJECT *obj, short a, short b, int v0, int v1, int v2, int v3, int v4,
+              int v5, int d, int e, int f, int g, int h, char i);
+int RandomB(void);                                           // 0x55e780
+int Checksum(void *p, int size);                             // 0x4c6010
+int ReplaceText(char *text, char *key, char *value);
+char *ExpandAB(char *text, char *a, char *b);
+void KillObject(int id, int kind, int arg);
+int SendObjFlag(OBJECT *obj, char v);
+void MsgObjFlag(int from, char *msg);
+void SendMark(int index, int on);
+void Unknown4c9e10(OBJECT *obj, int v);                      // 0x4c9e10
 }
+
+// An object and a byte (3 bytes in the messages).
+struct OBJBYTE {
+    unsigned short id;
+    int v;
+};
+
+// Copies n bytes of the message to dst (if dst is not 0); returns n.
+inline int GetBytes(void *dst, char *src, int n)
+{
+    if (dst)
+        memcpy(dst, src, n);
+    return n;
+}
+
+extern MARK g_Marks[64];                                     // 0x71e8d4
+
+extern char g_ExpandBuf[];                                   // 0x71f2a8
+extern char g_NoText[];                                      // 0x71e014
+
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
+extern int g_NumAmmoDefs;                                    // 0x683eec
+
+// The messages that came too early (0x71f3a8).
+struct CFileList;
+
+extern "C" {
+int FindFile(CFileList *l, unsigned int seq);                // 0x432e50
+void AddFile(CFileList *l, unsigned int seq, void *data, int len); // 0x432d50
+}
+
+extern CFileList g_ClientFiles;                              // 0x71f3a8
+extern int g_71f3cc;                                         // 0x71f3cc
+extern int g_71f290;                                         // 0x71f290
+extern int g_71f294;                                         // 0x71f294
+extern unsigned long g_71f2a4;                               // 0x71f2a4
+extern unsigned int g_71f4f0;                                // 0x71f4f0
+extern unsigned int g_71f4f4;                                // 0x71f4f4
+extern unsigned int g_71f4f8;                                // 0x71f4f8
+extern unsigned long g_71f4fc;                               // 0x71f4fc
+extern int g_GameEvents;                                     // 0x7c71d8
+extern char g_7c6500[];                                      // 0x7c6500
+extern unsigned long g_ClientTime1;                          // 0x7c7224
+extern unsigned long g_ClientTime2;                          // 0x7c7228
+extern int g_7c72a4;                                         // 0x7c72a4
+extern int g_7c72a8;                                         // 0x7c72a8
+
+// The description of the session (0xb0 bytes, gameloop.cpp).
+struct SESSION {
+    unsigned char key[32];                      // +0x00
+    int id;                                     // +0x20
+    int maxplayers;                             // +0x24
+    int unknown28;                              // +0x28
+    int port;                                   // +0x2c
+    char name[32];                              // +0x30
+    char unknown50[32];                         // +0x50
+    char unknown70[32];                         // +0x70
+    unsigned char key2[32];                     // +0x90
+
+    void Reset(void);                                        // 0x4b43f0
+};
+
+extern SESSION g_Session;                                    // 0x9fb150
+extern int g_Unknown71e4bc;                                  // 0x71e4bc
+extern int g_Unknown71e4c0;                                  // 0x71e4c0
+extern char g_SessionName[];                                 // 0x9f2008
+extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
+extern int g_ClientPolls;                                    // 0x7c7258
+extern int g_7f2c28;                                         // 0x7f2c28
 
 // The buffer of the statistics of the end of the game (0x71f3e0).
 class CDataBuf {
@@ -168,6 +268,7 @@ struct GAMESTATS {
 };
 
 extern CDataBuf g_StatsBuf;                                  // 0x71f3e0
+extern CDataBuf g_FileBuf;                                   // 0x71e7a0
 extern GAMESTATS g_GameStats;                                // 0x9f72e0
 extern int g_71f1a8;                                         // 0x71f1a8
 extern int g_95baf4;                                         // 0x95baf4
@@ -283,7 +384,8 @@ extern int g_MissionsOver;                                   // 0x9f52bc
 extern char g_SoundCache[];                                  // 0x9fb900
 extern int g_SoundDenied;                                    // 0xa021cc
 extern int g_SoundOk;                                        // 0xa021c8
-extern struct JOININFO g_JoinInfo;                           // 0x71f418
+extern JOININFO g_Join;                                      // 0x71f418
+extern char *g_a34828;                                       // 0xa34828
 extern int g_71f4c8;                                         // 0x71f4c8
 extern int g_9f2190;                                         // 0x9f2190
 extern int g_7c723c;                                         // 0x7c723c, the ping time
@@ -575,7 +677,7 @@ void MsgUnknown421070(int from, char *msg)
         p = msg;
         a = MSGREAD(p, char);
         b = MSGREAD(p, unsigned short);
-        g_Msg.len = BuildUnknown4233d0(g_Msg.data, 0x400, a, b);
+        g_Msg.len = BuildAmmoCrc(g_Msg.data, 0x400, a, b);
         g_Net.Send(0x21, 1, -1, g_Msg.data, g_Msg.len);
     }
 }
@@ -722,7 +824,7 @@ void MsgDoor(int from, char *msg)
 // 0x421400: sends the join request.
 void SendJoinInfo(void)
 {
-    g_Msg.len = BuildJoinMsg(g_Msg.data, 0x400, &g_JoinInfo);
+    g_Msg.len = BuildJoin(g_Msg.data, 0x400, &g_Join);
     g_Net.Send(6, 1, -1, g_Msg.data, g_Msg.len);
 }
 
@@ -1233,6 +1335,61 @@ void Msg422360(int from, int a, int b)
     g_a033c8.Unknown4c2680(a, b);
 }
 
+// 0x4227c0: the objects in the message are removed, with their players.
+// near: retail computes the first end - p; ours tests len.
+void MsgRemoveObjects(int from, char *msg, int len)
+{
+    char *p;
+    char *end;
+    int id;
+    PLAYER *pl;
+
+    if (!g_9f2190) {
+        p = msg;
+        end = msg + len;
+        while (end - p > 0) {
+            id = MSGREAD(p, short);
+            FreeObject(&g_Objects[id]);
+            pl = FindPlayerId(g_PlayerList, id);
+            if (pl && pl->used)
+                RemovePlayer(pl);
+        }
+    }
+}
+
+// 0x422830: a part of a file of the server; the client asks for the next
+// part.
+// near: the message read (MSGREAD).
+void MsgFilePart(int from, char *msg, int len)
+{
+    char *p = msg;
+    char *end = msg + len;
+    int total;
+    int offset;
+    int n;
+    int *q;
+
+    g_7c7270 = MSGREAD(p, int);
+    total = MSGREAD(p, int);
+    offset = MSGREAD(p, int);
+    n = end - p;
+    if (!offset)
+        g_FileBuf.Reset(offset);
+    if (n > 0) {
+        g_FileBuf.Seek(0, offset);
+        g_FileBuf.Write(p, n);
+    }
+    offset += n;
+    if (offset < total) {
+        q = (int *)g_Msg.data;
+        *q++ = g_7c7270;
+        *q++ = offset;
+        SendMsgEnd(0x33, q);
+        return;
+    }
+    g_Unknown71e4bc = 1;
+}
+
 // 0x4228e0
 void Msg4228e0(int from, int *msg)
 {
@@ -1242,12 +1399,136 @@ void Msg4228e0(int from, int *msg)
     g_7c7254 = v;
 }
 
+// 0x422900: a part of the description of the session; the client asks
+// for the next part.
+// near: the message read (MSGREAD).
+void MsgSessionPart(int from, char *msg, int len)
+{
+    char *p = msg;
+    char *end = msg + len;
+    int total;
+    int offset;
+    int n;
+    int *q;
+
+    g_7c7274 = MSGREAD(p, int);
+    total = MSGREAD(p, int);
+    offset = MSGREAD(p, int);
+    n = end - p;
+    if (!offset)
+        g_Session.Reset();
+    if (n > 0)
+        memcpy((char *)&g_Session + offset, p, n);
+    offset += n;
+    if (offset < total) {
+        q = (int *)g_Msg.data;
+        *q++ = g_7c7274;
+        *q++ = offset;
+        SendMsgEnd(0x39, q);
+        return;
+    }
+    g_Unknown71e4c0 = 1;
+    StrCopy(g_SessionName, g_Session.name, 0x20);
+    StrCopy(g_PlayerName2, g_Session.unknown50, 0x20);
+    StrCopy(g_Unknown9f1fe8, g_Session.unknown70, 0x20);
+}
+
 // 0x4229e0
 void Msg4229e0(int from, short *msg)
 {
     g_7c7244 = *msg++;
     g_7c7246 = *msg++;
     g_7c7248 = 0;
+}
+
+// 0x422a10: the server measures the time of the client.
+// near: the message read (MSGREAD).
+void MsgTimeRequest(int from, char *msg)
+{
+    char *p = msg;
+    int a = MSGREAD(p, int);
+    int b = MSGREAD(p, int);
+    int c = MSGREAD(p, int);
+
+    g_Msg.len = BuildTimeMsg(g_Msg.data, 0x400, a, b, g_ClientPolls, c);
+    g_Net.Send(0x3c, 1, -1, g_Msg.data, g_Msg.len);
+    g_7c7248 = 0;
+    g_7f2c28 = GetTickCount();
+}
+
+// 0x422a80: the filter of the messages from the server. A message starts
+// with its sequence number and the number that the server acknowledges;
+// sequence 0 lists the numbers that the server has lost. A message that
+// comes too early is kept in g_ClientFiles. 1: the message is handled.
+// near: registers (retail keeps end in a stack slot).
+int ClientRecv(char *msg, int len, unsigned int flags)
+{
+    char *p;
+    char *end;
+    unsigned long t;
+    unsigned int seq;
+    int ack;
+    int found;
+    unsigned int v;
+
+    if (!msg || len < 8)
+        return 0;
+    end = msg + len;
+    t = GetTickCount();
+    if (flags & 0x10)
+        g_GameEvents += len;
+    p = msg;
+    seq = MSGREAD(p, unsigned int);
+    ack = MSGREAD(p, int);
+    if (!seq && !(flags & 2)) {
+        if (GetTickCount() >= g_71f2a4) {
+            g_71f290 |= 1;
+            g_71f294 = 0x9b;
+        }
+        found = 0;
+        while (end - p > 0) {
+            v = MSGREAD(p, unsigned int);
+            if (!v)
+                v = g_71f4f0 + 1;
+            if (v == g_71f4f0 + 1)
+                found = 1;
+            Unknown4254f0(v);
+        }
+        if (found)
+            g_71f4f0++;
+        return 0;
+    }
+    if (!(flags & 2) && (flags & 0x10)) {
+        if (seq <= g_71f4f4)
+            return 0;
+        if (seq > g_71f4f4 + 1) {
+            if (GetTickCount() >= g_71f2a4) {
+                g_71f290 |= 2;
+                g_71f294 = 0x9b;
+            }
+            if (!FindFile(&g_ClientFiles, seq))
+                AddFile(&g_ClientFiles, seq, msg, len);
+            g_71f3cc = 1;
+            if (seq > g_71f4f8) {
+                NetDispatch(&g_Net, g_7c72a4, g_7c72a8, Nothing, 0, p, end - p, flags | 0x100);
+                g_71f4f8 = seq;
+            }
+            return 0;
+        }
+    }
+    g_71f4fc = t + 10000;
+    g_Net.Ack(ack);
+    if (!(flags & 2))
+        Unknown4323e0(&g_7c6500, len);
+    g_ClientTime1 = t;
+    g_ClientTime2 = t;
+    g_71f4f4 = seq;
+    if (seq > g_71f4f8)
+        g_71f4f8 = seq;
+    else
+        flags |= 0x200;
+    NetDispatch(&g_Net, g_7c72a4, g_7c72a8, Nothing, 0, p, end - p, flags);
+    return 1;
 }
 
 // 0x422ca0: copies n bytes of the message (if dst is not 0); returns n.
@@ -1261,23 +1542,75 @@ int ReadBytes(void *dst, char *src, int n)
     return p - src;
 }
 
+// 0x422cd0: the join request.
+int BuildJoin(char *buf, int size, JOININFO *join)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutInt(p, end, join->unknown00);
+    PutInt(p, end, join->unknown04);
+    PutInt(p, end, join->unknown08);
+    PutInt(p, end, join->unknown0c);
+    PutInt(p, end, join->unknown10);
+    PutInt(p, end, join->version);
+    PutInt(p, end, join->unknown18);
+    PutInt(p, end, join->unknown1c);
+    PutInt(p, end, join->unknown20);
+    PutInt(p, end, join->unknown24);
+    PutText(p, end, join->name);
+    PutInt(p, end, 0xb0);
+    PutInt(p, end, OBJF(g_a34828, int, 0x3548));
+    PutText(p, end, join->player);
+    return p - buf;
+}
+
+// 0x422e00: a text and three values.
+// near: registers; retail computes end - p at the start (also BuildText).
+int BuildText3(char *buf, int size, char *s, int a, int b, int c)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutText(p, end, s);
+    PutInt(p, end, a);
+    PutInt(p, end, b);
+    PutInt(p, end, c);
+    return p - buf;
+}
+
+// 0x422e70: the state of an object that is alive (0x485cc0 writes it).
+// near: retail computes end - p; ours folds it to size.
+int BuildObjState(char *buf, int size, OBJECT *obj, int a)
+{
+    char *p;
+    char *end;
+    int len;
+    char tmp[0x400];
+
+    if (!obj)
+        return 0;
+    if (!obj->health)
+        return 0;
+    if (obj->flags & 4)
+        return 0;
+    p = buf;
+    end = buf + size;
+    if (WriteObjState(obj, tmp, 0x400, a, &len) >= 0 && end - p >= len) {
+        memcpy(p, tmp, len);
+        p += len;
+    }
+    return p - buf;
+}
+
 // 0x4230d0: a char and a text.
 int BuildCharText(char *buf, int size, char c, char *s)
 {
     char *p = buf;
     char *end = buf + size;
-    int n;
 
-    if (++p < end)
-        p[-1] = c;
-    n = end - p;
-    if (n > 0) {
-        if (s)
-            StrCopy(p, s, n);
-        else
-            *p = 0;
-        p += strlen(p) + 1;
-    }
+    PutChar(p, end, c);
+    PutText(p, end, s);
     return p - buf;
 }
 
@@ -1301,6 +1634,63 @@ int BuildShort(short *buf, int size, short v)
     if (++p < end)
         p[-1] = v;
     return (char *)p - (char *)buf;
+}
+
+// 0x423190: a shot of an object (0x2f bytes). The key of the shot is new
+// for each shot of a weapon that has one (obj+0x10c is not -1).
+// Retail bug: without one, the key is not set and the message gets the
+// value that the stack has (docs/RETAIL_BUGS.md).
+// near: registers.
+int BuildShot(char *buf, int size, OBJECT *obj, short a, short b, int v0, int v1,
+              int v2, int v3, int v4, int v5, int d, int e, int f, int g, int h, char i)
+{
+    char *p;
+    char *end;
+    int weapon;
+    int key;
+    int multi;
+
+    if (v0 < 0)
+        v0 = 0;
+    if (v2 < 0)
+        v2 = 0;
+    if (v4 < 0)
+        v4 = 0;
+    if (v1 < 0)
+        v1 = 0;
+    if (v3 < 0)
+        v3 = 0;
+    if (v5 < 0)
+        v5 = 0;
+    weapon = OBJF(obj, int, 0x10c);
+    if (weapon != -1) {
+        OBJF(obj, int, 0x110) = RandomB();
+        while (!OBJF(obj, int, 0x110))
+            OBJF(obj, int, 0x110) = RandomB();
+        key = OBJF(obj, int, 0x110);
+    }
+    multi = g_Multiplayer != 0;
+    p = buf;
+    end = buf + size;
+    PutShort(p, end, a);
+    PutShort(p, end, b);
+    PutShort(p, end, v0);
+    PutShort(p, end, v1);
+    PutShort(p, end, v2);
+    PutShort(p, end, v3);
+    PutShort(p, end, v4);
+    PutShort(p, end, v5);
+    PutInt(p, end, (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT));
+    PutInt(p, end, weapon);
+    PutInt(p, end, key);
+    PutInt(p, end, d);
+    PutInt(p, end, e);
+    PutInt(p, end, f);
+    PutChar(p, end, (unsigned int)g >> 24);
+    PutChar(p, end, (unsigned int)h >> 24);
+    PutChar(p, end, i);
+    PutInt(p, end, multi ? 0x2b98 : 0x9150);
+    return p - buf;
 }
 
 // 0x423340
@@ -1335,20 +1725,61 @@ int BuildKeyMsg(char *buf, int size, char id, char *text)
     return p - buf;
 }
 
+// 0x4233d0: the CRC of an ammunition definition (without its pointers),
+// xor the key of the server.
+// near: the order of the loads of the three fields.
+int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
+{
+    char *p;
+    char *end;
+    unsigned int crc;
+    int a, b, c;
+
+    if (slot < 0 || slot >= g_NumAmmoDefs)
+        crc = 0;
+    else {
+        b = g_AmmoDefs[slot].unknown5c;
+        a = g_AmmoDefs[slot].unknown50;
+        c = (int)g_AmmoDefs[slot].effects;
+        g_AmmoDefs[slot].unknown50 = 0;
+        g_AmmoDefs[slot].unknown5c = 0;
+        g_AmmoDefs[slot].effects = 0;
+        crc = Checksum(&g_AmmoDefs[slot], sizeof(AMMODEF));
+        g_AmmoDefs[slot].unknown50 = a;
+        g_AmmoDefs[slot].unknown5c = b;
+        g_AmmoDefs[slot].effects = (AMMOEFFECT *)c;
+        crc ^= key;
+    }
+    p = buf;
+    end = buf + size;
+    PutChar(p, end, slot);
+    PutInt(p, end, crc);
+    PutInt(p, end, key);
+    return p - buf;
+}
+
 // 0x4234a0: a text.
+// near: retail computes end - p at the start; ours folds it to size.
 int BuildText(char *buf, int size, char *s)
 {
     char *p = buf;
-    char *end = buf + size;
-    int n = end - p;
+    char *end = p + size;
 
-    if (n > 0) {
-        if (s)
-            StrCopy(p, s, n);
-        else
-            *p = 0;
-        p += strlen(p) + 1;
-    }
+    PutText(p, end, s);
+    return p - buf;
+}
+
+// 0x4234f0: a short and the name and the place of an object.
+int BuildObjName(char *buf, int size, short v, OBJECT *obj)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutShort(p, end, v);
+    PutText(p, end, &OBJF(obj, char, 0xc8));
+    PutInt(p, end, obj->pos.x);
+    PutInt(p, end, obj->pos.y);
+    PutInt(p, end, obj->pos.z);
     return p - buf;
 }
 
@@ -1389,6 +1820,27 @@ int BuildUnknown423730(int *buf, int size, int v)
     return (char *)p - (char *)buf;
 }
 
+// 0x423760: the answer to the time request, padded with random bytes to
+// n bytes (at most 0x200).
+// near: registers.
+int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    if (n < 0)
+        n = 0;
+    else if (n > 0x200)
+        n = 0x200;
+    PutInt(p, end, a);
+    PutInt(p, end, b);
+    PutInt(p, end, c);
+    if (p - buf < n)
+        for (n -= p - buf; n; n--)
+            PutChar(p, end, rand() >> 3);
+    return p - buf;
+}
+
 // 0x4237e0: a note replaces the note of the same id, or takes a free
 // entry.
 void AddNote(NOTE *note)
@@ -1405,10 +1857,118 @@ void AddNote(NOTE *note)
     g_Notes[i] = *note;
 }
 
+// 0x423830: sends a shot.
+void SendShot(OBJECT *obj, short a, short b, int v0, int v1, int v2, int v3, int v4,
+              int v5, int d, int e, int f, int g, int h, char i)
+{
+    g_Msg.len = BuildShot(g_Msg.data, 0x400, obj, a, b, v0, v1, v2, v3, v4, v5, d, e, f, g, h, i);
+    g_Net.Send(0x18, 1, -1, g_Msg.data, g_Msg.len);
+}
+
 // 0x4238a0
 void NetSend(int type, int a, int to, void *data, int len)
 {
     g_Net.Send(type, a, to, data, len);
+}
+
+// 0x4238d0: replaces each key in the text (the case is not compared) with
+// value; returns the number of keys. Retail bug: the move of the end of the
+// text copies one byte after its end (docs/RETAIL_BUGS.md).
+// near: the loops (retail moves pointers with an offset).
+int ReplaceText(char *text, char *key, char *value)
+{
+    int grow = strlen(value) - strlen(key);
+    int count = 0;
+    char *p = text;
+    char *k;
+    char *s;
+    char *d;
+    int n;
+
+    while (*p) {
+        for (k = key; p[k - key]; k++)
+            if (toupper(p[k - key]) != toupper(*k))
+                break;
+        if (!*k) {
+            count++;
+            n = strlen(p) - strlen(key) + 1;
+            if (grow && n) {
+                if (grow > 0) {
+                    s = p + strlen(p) + 1;
+                    for (d = s + grow; n >= 0; n--)
+                        *d-- = *s--;
+                } else {
+                    d = p + strlen(value);
+                    for (s = p + strlen(key); n >= 0; n--)
+                        *d++ = *s++;
+                }
+            }
+            for (s = value, d = p; *s; )
+                *d++ = *s++;
+            p += strlen(value);
+        } else
+            p++;
+    }
+    return count;
+}
+
+// 0x423a30: the text with $A and $B replaced (0: an empty text), in a
+// buffer of the client.
+char *ExpandAB(char *text, char *a, char *b)
+{
+    strcpy(g_ExpandBuf, text);
+    if (a)
+        ReplaceText(g_ExpandBuf, "$A", a);
+    else
+        ReplaceText(g_ExpandBuf, "$A", g_NoText);
+    if (b)
+        ReplaceText(g_ExpandBuf, "$B", b);
+    else
+        ReplaceText(g_ExpandBuf, "$B", g_NoText);
+    return g_ExpandBuf;
+}
+
+// 0x423ab0: an object is destroyed (the event kind, the argument of its
+// function).
+void KillObject(int id, int kind, int arg)
+{
+    OBJECT *obj = &g_Objects[id];
+
+    obj->health = 0;
+    if (!(obj->flags & 4)) {
+        GetEvent()->kind = kind;
+        if (obj->func22c)
+            obj->func22c(obj, 4, arg);
+    }
+}
+
+// 0x423e40: sends the state of an object (0xff: its type has flag 0x20).
+int SendObjFlag(OBJECT *obj, char v)
+{
+    OBJBYTE m;
+
+    m.id = (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
+    if (obj->def->flags & 0x20)
+        m.v = -1;
+    else
+        m.v = v;
+    g_Net.Send(0x25, 1, -1, &m, 3);
+    return 0;
+}
+
+// 0x423e90: the server sets the state of an object (of the player through
+// Unknown4c9e10).
+void MsgObjFlag(int from, char *msg)
+{
+    OBJBYTE m;
+    OBJECT *obj;
+
+    GetBytes(&m, msg, 3);
+    obj = &g_Objects[m.id];
+    if (obj == g_Player)
+        Unknown4c9e10(obj, m.v);
+    else
+        OBJF(obj, char, 0x215) = 0x50;
 }
 
 // 0x423f00
@@ -1419,4 +1979,20 @@ void Send13(short v)
     *p++ = v;
     g_Msg.len = (char *)p - g_Msg.data;
     g_Net.Send(0x13, 0, 0, g_Msg.data, g_Msg.len);
+}
+
+// 0x423f30: marks (on) or unmarks a player, and tells the server.
+void SendMark(int index, int on)
+{
+    char *q;
+    int v;
+
+    if (index >= 1 && index < 64) {
+        v = (on != 0) + 1;
+        q = g_Msg.data;
+        *q++ = index;
+        *q++ = v;
+        SendMsgEnd(0x14, q);
+        *(unsigned char *)&g_Marks[index] ^= v;
+    }
 }

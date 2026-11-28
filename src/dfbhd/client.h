@@ -5,7 +5,10 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
+#include <string.h>
 #include "vecmath.h"
+
+extern "C" void StrCopy(char *dst, char *src, int size);    // 0x446ed0
 
 // A character class of "charattr.def" (0x7c bytes, g_CharAttrs at
 // 0x715b80).
@@ -55,6 +58,67 @@ struct VIEW {
 // A field of an object that object.h does not name yet.
 #define OBJF(o, T, off) (*(T *)((char *)(o) + (off)))
 
+// The join request of the client (0x90 bytes, 0x71f418).
+struct JOININFO {
+    int unknown00;
+    int unknown04;
+    int unknown08;
+    int unknown0c;
+    int unknown10;
+    int version;                                // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;
+    int unknown20;
+    int unknown24;
+    char name[8];                               // +0x28
+    char player[0x20];                          // +0x30
+    char unknown50[0x90 - 0x50];
+};
+
+// Writes the int v at p if it fits before end; moves p past it.
+inline void PutInt(char *&p, char *end, int v)
+{
+    p += sizeof(int);
+    if (p < end)
+        ((int *)p)[-1] = v;
+}
+
+// Writes the short v at p if it fits before end; moves p past it.
+inline void PutShort(char *&p, char *end, short v)
+{
+    p += sizeof(short);
+    if (p < end)
+        ((short *)p)[-1] = v;
+}
+
+// Writes the char c at p if it fits before end; moves p past it.
+inline void PutChar(char *&p, char *end, char c)
+{
+    if (++p < end)
+        p[-1] = c;
+}
+
+// Writes the text s (an empty text if s is 0) at p, as much of it as fits
+// before end; moves p past it.
+inline void PutText(char *&p, char *end, char *s)
+{
+    int n = end - p;
+
+    if (n > 0) {
+        if (s)
+            StrCopy(p, s, n);
+        else
+            *p = 0;
+        p += strlen(p) + 1;
+    }
+}
+
+// The marks of a player (one byte each).
+struct MARK {
+    unsigned char marked : 1;
+    unsigned char marked2 : 1;
+};
+
 // A message that the client sends (0x404 bytes).
 struct MSGBUF {
     char data[0x400];
@@ -71,6 +135,7 @@ struct NOTE {
 // The connection of the client to the server (0x71f4d4).
 class CNetClient {
 public:
+    void Ack(int seq);                                       // 0x4325b0
     void Send(int type, int a, int to, void *data, int len); // 0x432640
 };
 
