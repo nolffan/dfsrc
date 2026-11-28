@@ -270,11 +270,28 @@ struct MAPSYMBOL {
     int unknown108[2];
 };
 
+// What the video test found of a video card (VIDEOCARD+0xa4, 0x84
+// bytes).
+struct VIDEOCAPS {
+    char unknown00[0x14];
+    unsigned int textures;                      // +0x14, the texture stages
+    char unknown18[0x30 - 0x18];
+    int win2k;                                  // +0x30
+    char unknown34[0x40 - 0x34];
+    int directx8;                               // +0x40
+    int whql;                                   // +0x44
+    int tnl;                                    // +0x48
+    int vshaders;                               // +0x4c
+    int pshaders;                               // +0x50
+    char unknown54[0x84 - 0x54];
+};
+
 // A video card that the video test knows (sysinfo.cpp, vidtest.cpp;
 // 0x128 bytes, 0xa04998).
 struct VIDEOCARD {
     char name[0x80];                            // +0x00
-    char driver[0x128 - 0x80];                  // +0x80
+    char driver[0xa4 - 0x80];                   // +0x80
+    VIDEOCAPS caps;                             // +0xa4
 };
 
 #endif
