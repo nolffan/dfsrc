@@ -5,10 +5,31 @@
 // seventeenth object of the link. The name of the file is ours. Only
 // some functions are written.
 
+#include <stdio.h>
+#include <string.h>
 #include "object.h"
 #include "client.h"
 
 extern "C" {
+void MsgScores(int from, char *msg);
+void MsgSoldier(int from, char *msg);
+void MsgPlayerState(int from, char *msg);
+void MsgGameOver(int from, char *msg);
+void Unknown449410(void);                                    // 0x449410
+void PlaySample(int sound);                                  // 0x4be3a0
+void Unknown51a2b0(void);                                    // 0x51a2b0
+void Unknown4890f0(void);                                    // 0x4890f0
+void Unknown43d420(OBJECT *obj);                             // 0x43d420
+void Unknown43d310(OBJECT *obj, OBJECT *holder);             // 0x43d310
+void Unknown4418b0(OBJECT *obj);                             // 0x4418b0
+int FindObjDef(int id);                                      // 0x466cc0
+void LoadItem(int item);                                     // 0x43d6a0
+OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
+int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
+void Unknown414840(void *model);                             // 0x414840
+void Unknown414960(OBJECT *obj);                             // 0x414960
+void Unknown441a80(OBJECT *obj);                             // 0x441a80
+void Unknown415740(OBJECT *obj);                             // 0x415740
 void Unlock(int target, int unknown);                        // 0x489680
 void PickUp(OBJECT *obj, int unknown);                       // 0x489a30
 void GiveObject(OBJECT *from, OBJECT *to);                   // 0x489a60
@@ -18,17 +39,374 @@ void MsgPickUp(int from, int *msg);
 void MsgGive(int from, int *msg);
 }
 
+extern int g_7c6564;                                         // 0x7c6564
+extern int g_NumScorePlayers;                                // 0x7c6570
+extern SCOREPLAYER g_ScorePlayers[64];                       // 0x7c6574
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_GameState2;                                     // 0x7c71e0
+extern int g_GameState3;                                     // 0x7c71e4
+extern int g_GameState4;                                     // 0x7c71e8
+extern int g_GameState1;                                     // 0x7c71ec
+extern short g_Score1;                                       // 0x7c71f4
+extern int g_Score2;                                         // 0x7c71f8
+extern int g_Score3;                                         // 0x7c71fc
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f3740;                                         // 0x9f3740
+extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_9f72e0, g_9f72e4, g_9f72e8;                     // 0x9f72e0
+extern int g_9f73b0;                                         // 0x9f73b0
+extern int g_a021c4;                                         // 0xa021c4
+extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_7c7230;                                         // 0x7c7230
 extern int g_95b8c4;                                         // 0x95b8c4
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Replay;                                         // 0x9f2190
 
+// 0x41cb60: the score list of the server: the players (a player that the
+// client does not know is asked for with the message 0x22), then the
+// teams.
+// near: retail adds to p after each read; our compiler folds the additions
+// into the offsets of the reads.
+void MsgScores(int from, char *msg)
+{
+    char *p;
+    int n;
+    int i;
+    int id;
+    int a, b, c;
+    PLAYER *pl;
+    SCOREPLAYER *e;
+    char *q;
+    char text[0x200];
+
+    p = msg;
+    g_7c6564 = MSGREAD(p, unsigned char);
+    n = MSGREAD(p, char);
+    if (n > 64)
+        n = 64;
+    g_NumScorePlayers = 0;
+    for (i = 0; i < n; i++) {
+        id = *p;
+        p++;
+        a = *(short *)p;
+        p += sizeof(short);
+        b = *(short *)p;
+        p += sizeof(short);
+        c = *(short *)p;
+        p += sizeof(short);
+        pl = GetPlayer(g_PlayerList, id);
+        if (!pl) {
+            q = g_Msg.data;
+            *q++ = id;
+            *q++ = 0x37;
+            SendMsgEnd(0x22, q);
+        } else {
+            e = &g_ScorePlayers[g_NumScorePlayers++];
+            if (*pl->text18) {
+                sprintf(text, "%s %s", pl->text18, pl->name);
+                StrCopy(e->name, text, 0x10);
+            } else
+                StrCopy(e->name, pl->name, 0x10);
+            e->b = b;
+            e->c = c;
+            e->a = a;
+            e->id = id;
+        }
+    }
+    g_ScoreTeams.count = *p;
+    p++;
+    for (i = 0; i < g_ScoreTeams.count + 1; i++) {
+        g_ScoreTeams.teams[i].a = *(short *)p;
+        p += sizeof(short);
+        g_ScoreTeams.teams[i].b = *(short *)p;
+        p += sizeof(short);
+        g_ScoreTeams.teams[i].c = *p;
+        p++;
+        g_ScoreTeams.teams[i].d = *p;
+        p++;
+    }
+}
+
+// 0x41ccd0: a soldier (or another object with a data block) that the
+// server sends. The counts of the three object lists take the id less
+// 255 and 1455, one less than the start of the lists (docs/RETAIL_BUGS.md).
+// near: the order of the stores (the message reads).
+void MsgSoldier(int from, char *msg)
+{
+    char *p;
+    short id;
+    short def;
+    char has;
+    unsigned short flags;
+    char side;
+    int u48;
+    char *name;
+    unsigned short goal, carrier, attach;
+    int x, y, z;
+    int yaw, pitch;
+    char u16c, u244;
+    char i10e, i10a, i10b, i10c, i10d, i10f;
+    char u124, u285, u284;
+    OBJECT *obj;
+    int n;
+
+    p = msg;
+    id = MSGREAD(p, short);
+    def = MSGREAD(p, short);
+    has = MSGREAD(p, char);
+    side = MSGREAD(p, char);
+    flags = MSGREAD(p, unsigned short);
+    u48 = MSGREAD(p, int);
+    name = p;
+    p += strlen(p) + 1;
+    goal = MSGREAD(p, unsigned short);
+    carrier = MSGREAD(p, unsigned short);
+    attach = MSGREAD(p, unsigned short);
+    x = MSGREAD(p, int);
+    y = MSGREAD(p, int);
+    z = MSGREAD(p, int);
+    yaw = MSGREAD(p, short) << 16;
+    pitch = MSGREAD(p, short) << 16;
+    u16c = MSGREAD(p, char);
+    u244 = MSGREAD(p, char);
+    i10e = MSGREAD(p, char);
+    i10a = MSGREAD(p, char);
+    i10b = MSGREAD(p, char);
+    i10c = MSGREAD(p, char);
+    i10d = MSGREAD(p, char);
+    i10f = MSGREAD(p, char);
+    p++;
+    u124 = MSGREAD(p, char);
+    u285 = MSGREAD(p, char);
+    u284 = MSGREAD(p, char);
+    n = id;
+    obj = &g_Objects[n];
+    Unknown4418b0(obj);
+    memset(obj, 0, sizeof(OBJECT));
+    if (!has)
+        return;
+    obj->flags = flags;
+    obj->pos.x = x;
+    obj->side = side;
+    OBJF(obj, int, 0x48) = u48;
+    obj->pitch = pitch;
+    obj->pos.y = y;
+    obj->pos.z = z;
+    OBJF(obj, char, 0x124) = u124;
+    obj->wantspeed = u16c;
+    OBJF(obj, int, 0x244) = u244;
+    obj->yaw = yaw;
+    OBJF(obj, char, 0x285) = u285;
+    OBJF(obj, char, 0x284) = u284;
+    obj->used = FindObjDef(def);
+    obj->def = &g_ObjDefs[obj->used];
+    obj->func22c = OBJF(obj->def, OBJFN, 0x10c);
+    obj->func224 = OBJF(obj->def, OBJFN, 0x12c);
+    OBJF(obj, OBJFN, 0x228) = OBJF(obj->def, OBJFN, 0x130);
+    LoadItem(obj->used);
+    obj->model = obj->def->model;
+    obj->unknown2c = OBJF(obj->def, int, 0xc0);
+    OBJF(obj, int, 0x30) = OBJF(obj->def, int, 0xc4);
+    OBJF(obj, int, 0x154) = OBJF(obj->def, int, 0x170);
+    obj->health = obj->def->maxhealth;
+    if (goal)
+        obj->unknown134 = (int)&g_Objects[goal - 1];
+    if (carrier)
+        obj->carrier = &g_Objects[carrier - 1];
+    if (attach)
+        obj->attached = &g_Objects[attach - 1];
+    OBJF(obj, short, 0xe4) = OBJF(obj->def, short, 0x15e);
+    if (obj->def->flags & 0x100000) {
+        NewObjInfo(obj);
+        strcpy(&OBJF(obj, char, 0xc8), name);
+        OBJF(obj->info, char, 0x10a) = i10a;
+        OBJF(obj->info, char, 0x10b) = i10b;
+        OBJF(obj->info, char, 0x10c) = i10c;
+        OBJF(obj->info, char, 0x10d) = i10d;
+        OBJF(obj->info, char, 0x10e) = i10e;
+        OBJF(obj->info, char, 0x10f) = i10f;
+        switch (obj->def->category) {
+        case 3:
+            if (OBJF(obj->def, char, 0x9c)) {
+                LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
+                Unknown414840(obj->def->model);
+                Unknown414840(OBJF(obj->def, void *, 0xc8));
+                Unknown414960(obj);
+            }
+            break;
+        case 1:
+            if (OBJF(obj->def, char, 0x9c)) {
+                LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
+                Unknown414840(obj->def->model);
+                Unknown414960(obj);
+            }
+            break;
+        }
+    }
+    Unknown441a80(obj);
+    if (id < 0xff) {
+        if (n >= g_NumObjects)
+            g_NumObjects = n + 1;
+    } else if (id < 0x5af) {
+        if (n - 0xff >= g_NumObjectsB)
+            g_NumObjectsB = n - 0xfe;
+    } else if (id < 0xa5f) {
+        if (n - 0x5af >= g_NumObjects2)
+            g_NumObjects2 = n - 0x5ae;
+    }
+    Unknown415740(obj);
+    if (OBJF(obj->def, OBJFN1, 0x11c))
+        OBJF(obj->def, OBJFN1, 0x11c)(obj);
+}
+
 // 0x41d120
 void MsgUnknown41d120(int from, int *msg)
 {
     if (!g_Replay)
         g_95b8c4 = *msg;
+}
+
+// 0x41d140: the state of the player that the server sends: the counters,
+// the flags, the health, the state of the game, the object that holds the
+// player.
+// near: the message reads (MSGREAD, docs/DFBHD.md).
+void MsgPlayerState(int from, char *msg)
+{
+    char *p;
+    unsigned char flags;
+    unsigned short holder;
+    unsigned char s2;
+    unsigned char s3;
+    unsigned char s1;
+    unsigned char sc1;
+    short health;
+    short mana;
+    int t;
+    OBJECT *obj;
+
+    p = msg;
+    g_ClientCounts.a = MSGREAD(p, int);
+    g_ClientCounts.b = MSGREAD(p, int);
+    g_ClientCounts.c = MSGREAD(p, int);
+    flags = MSGREAD(p, unsigned char);
+    holder = MSGREAD(p, unsigned short);
+    MSGREAD(p, char);
+    MSGREAD(p, char);
+    s2 = MSGREAD(p, unsigned char);
+    s3 = MSGREAD(p, unsigned char);
+    s1 = MSGREAD(p, unsigned char);
+    sc1 = MSGREAD(p, unsigned char);
+    health = MSGREAD(p, short);
+    mana = MSGREAD(p, short);
+    t = MSGREAD(p, short);
+    if (flags & 4) {
+        g_GameState2 = s2;
+        g_GameState4 = 0;
+        g_GameState3 = s3 & 0x7f;
+        g_GameState1 = s1;
+    } else {
+        g_GameState2 = 0;
+        g_GameState4 = s2;
+        g_GameState1 = 0;
+    }
+    g_Score1 = sc1 << 6;
+    g_Score2 = health;
+    g_Score3 = mana;
+    if (g_Player) {
+        g_Player->flags &= ~0xff;
+        g_Player->flags |= flags;
+        g_Player->health = health;
+        OBJF(g_Player, short, 0xe4) = mana;
+        if (!holder || !(obj = &g_Objects[holder - 1])->def)
+            obj = 0;
+        else if (obj && !g_Player->holder && (g_GameType == 7 || g_GameType == 8))
+            Unknown4890f0();
+        if (g_Player->holder != obj) {
+            if (g_Player->holder)
+                Unknown43d420(g_Player);
+            if (obj)
+                Unknown43d310(g_Player, obj);
+        }
+    }
+    if (!g_Replay) {
+        if (t < 0)
+            g_9f3740 = -1;
+        else
+            g_9f3740 = t * 62;
+    }
+}
+
+// 0x41d320: the end of the game: the winner, the names, the statistics.
+// near: the last read keeps a dead addition to p in retail (MSGREAD).
+void MsgGameOver(int from, char *msg)
+{
+    char *p;
+
+    if (!g_Replay)
+        g_9f3710 = 1;
+    p = msg;
+    g_GameOver.winner = MSGREAD(p, char);
+    g_GameOver.unknown0c = MSGREAD(p, short);
+    g_GameOver.unknown10 = MSGREAD(p, short);
+    g_GameOver.side = MSGREAD(p, char);
+    g_GameOver.unknown18 = MSGREAD(p, char);
+    p += ReadText(g_GameOver.name1, p, 0x10);
+    p += ReadText(g_GameOver.name2, p, 0x10);
+    g_GameOver.unknown3c = MSGREAD(p, char);
+    g_GameOver.stats1[0] = MSGREAD(p, short);
+    g_GameOver.stats1[1] = MSGREAD(p, short);
+    g_GameOver.stats1[2] = MSGREAD(p, short);
+    g_GameOver.stats1[3] = MSGREAD(p, short);
+    g_GameOver.stats1[4] = MSGREAD(p, short);
+    g_GameOver.stats1[5] = MSGREAD(p, short);
+    g_GameOver.stats1[6] = MSGREAD(p, short);
+    g_GameOver.stats1[7] = MSGREAD(p, short);
+    g_GameOver.stats1[8] = MSGREAD(p, short);
+    g_GameOver.stats1[9] = MSGREAD(p, short);
+    g_GameOver.stats1[10] = MSGREAD(p, short);
+    g_GameOver.stats1[11] = MSGREAD(p, short);
+    g_GameOver.stats1[12] = MSGREAD(p, short);
+    g_GameOver.stats1[13] = MSGREAD(p, short);
+    g_GameOver.stats1[14] = MSGREAD(p, short);
+    g_GameOver.stats1[15] = MSGREAD(p, short);
+    g_GameOver.stats1[16] = MSGREAD(p, short);
+    g_GameOver.stats2[0] = MSGREAD(p, short);
+    g_GameOver.stats2[1] = MSGREAD(p, short);
+    g_GameOver.stats2[2] = MSGREAD(p, short);
+    g_GameOver.stats2[3] = MSGREAD(p, short);
+    g_GameOver.stats2[4] = MSGREAD(p, short);
+    g_GameOver.stats2[5] = MSGREAD(p, short);
+    g_GameOver.stats2[6] = MSGREAD(p, short);
+    g_GameOver.stats2[7] = MSGREAD(p, short);
+    g_GameOver.stats2[8] = MSGREAD(p, short);
+    g_GameOver.stats2[9] = MSGREAD(p, short);
+    g_GameOver.stats2[10] = MSGREAD(p, short);
+    g_GameOver.stats2[11] = MSGREAD(p, short);
+    g_GameOver.unknownd8 = MSGREAD(p, short);
+    g_GameOver.side = g_GameOver.unknown3c;
+    Unknown449410();
+    if (g_GameOver.winner == g_GameOver.side)
+        PlaySample(g_a021c4);
+    g_GameOver.unknown00 = 0;
+    g_GameOver.time = GetTickCount();
+    g_9f72e0 = g_GameOver.winner;
+    g_9f72e4 = g_GameOver.unknown0c;
+    g_9f72e8 = g_GameOver.unknown10;
+    g_9f73b0 = 0;
+    Unknown51a2b0();
+    if (g_ReplayLevelOn) {
+        char *q = g_Msg.data;
+
+        *(short *)q = 0;
+        q += sizeof(short);
+        SendMsgEnd(0x2b, q);
+    }
 }
 
 // 0x41d600: the server ends the lock of the player on a target.

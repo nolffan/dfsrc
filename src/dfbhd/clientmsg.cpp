@@ -395,17 +395,6 @@ extern int g_ClientConnected;                                // 0x71f4c0
 
 extern char g_7c7236;                                        // 0x7c7236
 
-// Copies the text at src (at most size bytes) to dst, if dst is not 0;
-// returns the size of the text with its end.
-inline int ReadText(char *dst, char *src, int size)
-{
-    int n = strlen(src);
-
-    if (dst)
-        StrCopy(dst, src, size);
-    return n + 1;
-}
-
 extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_7c721c;                                     // 0x7c721c
 extern DOOR g_Doors[];                                       // 0x87a7d8

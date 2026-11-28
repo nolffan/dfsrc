@@ -55,6 +55,9 @@ struct VIEW {
 // Reads a value of type T from the message p and moves p past it.
 #define MSGREAD(p, T) (*(T *)(((p) += sizeof(T)) - sizeof(T)))
 
+// A function of an object definition with the object only (0x11c).
+typedef void (*OBJFN1)(struct OBJECT *obj);
+
 // A field of an object that object.h does not name yet.
 #define OBJF(o, T, off) (*(T *)((char *)(o) + (off)))
 
@@ -113,6 +116,38 @@ inline void PutText(char *&p, char *end, char *s)
     }
 }
 
+// Copies the text at src (at most size bytes) to dst, if dst is not 0;
+// returns the size of the text with its end.
+inline int ReadText(char *dst, char *src, int size)
+{
+    int n = strlen(src);
+
+    if (dst)
+        StrCopy(dst, src, size);
+    return n + 1;
+}
+
+// The end of the game that the server sends (0xdc bytes, 0x71f1a8).
+struct GAMEOVER {
+    int unknown00;                              // 0x71f1a8
+    unsigned long time;                         // 0x71f1ac, GetTickCount when it came
+    int winner;                                 // 0x71f1b0
+    int unknown0c;                              // 0x71f1b4
+    int unknown10;                              // 0x71f1b8
+    int side;                                   // 0x71f1bc
+    int unknown18;                              // 0x71f1c0
+    char name1[0x10];                           // 0x71f1c4
+    char name2[0x10];                           // 0x71f1d4
+    int unknown3c;                              // 0x71f1e4
+    int stats1[17];                             // 0x71f1e8
+    int unknown84;                              // 0x71f22c
+    int stats2[12];                             // 0x71f230
+    char unknownb8[0xd8 - 0xb8];
+    int unknownd8;                              // 0x71f280
+};
+
+extern GAMEOVER g_GameOver;                                  // 0x71f1a8
+
 // The marks of a player (one byte each).
 struct MARK {
     unsigned char marked : 1;
@@ -169,6 +204,16 @@ inline void CLIENTSTATE::RemoveFirst()
 }
 
 extern CLIENTSTATE g_ClientState;                            // 0x71e918
+
+// Three counters that start at 0 (0x71f3d0).
+struct CLIENTCOUNTS {
+    int a;
+    int b;
+    int c;
+    CLIENTCOUNTS() { a = 0; b = 0; c = 0; }
+};
+
+extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0
 
 // The connection of the client to the server (0x71f4d4).
 class CNetClient {
@@ -281,6 +326,31 @@ struct SHOTREQ {
     int unknown24;                              // +0x24
     int d;                                      // +0x28
 };
+
+// A player of the score list (0x30 bytes, 0x7c6574).
+struct SCOREPLAYER {
+    char name[0x20];                            // +0x00
+    int b;                                      // +0x20
+    int c;                                      // +0x24
+    int a;                                      // +0x28
+    int id;                                     // +0x2c
+};
+
+// A team of the score list (0x10 bytes, 0x7c7178).
+struct SCORETEAM {
+    int a;                                      // +0x00
+    int b;                                      // +0x04
+    int d;                                      // +0x08
+    int c;                                      // +0x0c
+};
+
+// The teams of the score list (0x7c7174).
+struct SCORETEAMS {
+    int count;                                  // the number of teams - 1
+    SCORETEAM teams[6];
+};
+
+extern SCORETEAMS g_ScoreTeams;                              // 0x7c7174
 
 // A player of the list of the server (0x2c bytes).
 struct PLAYERLIST;

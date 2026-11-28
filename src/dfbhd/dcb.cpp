@@ -38,8 +38,6 @@ struct PATHOBJMSG {
     PATHOBJ objs[1];
 };
 
-typedef void (*OBJFN1)(OBJECT *obj);
-
 // A door of the table at 0x87a7d8 (0x18 bytes).
 struct DOORSLOT {
     int state;                                  // +0x00, 0 closed, 2 open
@@ -98,14 +96,6 @@ public:
     CLock();                                    // 0x4467e0
     ~CLock();                                   // 0x446850
     char unknown00[0x10];
-};
-
-// Three counters that start at 0 (0x71f3d0).
-struct CLIENTCOUNTS {
-    int a;
-    int b;
-    int c;
-    CLIENTCOUNTS() { a = 0; b = 0; c = 0; }
 };
 
 extern "C" {

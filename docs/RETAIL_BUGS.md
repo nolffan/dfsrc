@@ -104,6 +104,11 @@ Sources: `src/dfbhd/`.
   `g_ObjectsB` (`g_Objects + 256`). It divides the distance as an
   unsigned value: for an id below 256 the index is very large, and
   `g_NumObjectsB` gets that value.
+* `MsgSoldier` (`clientutil.cpp`, 0x41ccd0): it counts an object with
+  the id 255..1454 in `g_NumObjectsB` as the index `id - 255`, and one
+  with the id 1455..2654 in `g_NumObjects2` as `id - 1455`. The lists
+  start at 256 and 1456 (`AllocObjects` 0x416e10), thus both counts are
+  one too large, and the id 255 counts as an object of `g_ObjectsB`.
 * `MsgArty` (`clientmsg.cpp`, 0x420a00): the object id of the message
   is a signed `short`, and the handler compares it with 0xffff
   (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1

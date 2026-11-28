@@ -42,8 +42,8 @@ int g_GameState3;                                            // 0x7c71e4
 int g_GameState4;                                            // 0x7c71e8
 int g_GameState1;                                            // 0x7c71ec
 short g_Score1;                                              // 0x7c71f4
-unsigned short g_Score2;                                     // 0x7c71f8
-unsigned short g_Score3;                                     // 0x7c71fc
+int g_Score2;                                                // 0x7c71f8
+int g_Score3;                                                // 0x7c71fc
 int g_GameEvents;                                            // 0x7c71d8
 
 // 0x425380: the overlay of the multiplayer game: the scores (mode 0) or
