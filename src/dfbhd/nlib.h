@@ -133,7 +133,7 @@ int GameInit(void);                                                /* 0x468f10 *
 void GameMain(char *cmdline);                                      /* 0x469760 */
 
 /* input.c: the mouse (0xf655e0, 0x20 bytes). */
-typedef void (*MOUSEHANDLER)(int event, int buttons);
+typedef void (*MOUSEHANDLER)(UINT event, int buttons);
 typedef struct MOUSESTATE {
     int x, y;                           /* +0x00 */
     int buttons;                        /* +0x08 */
@@ -148,15 +148,45 @@ extern MOUSESTATE g_Mouse;                                         /* 0xf655e0 *
 void mouse_Init(void);                                             /* 0x567550 */
 void mouse_FreeHandlers(void);                                     /* 0x567580 */
 void input_ShowCursor(void);                                       /* 0x5675b0 */
+void input_HideCursor(void);                                       /* 0x5675c0 */
+void input_ForceCursor(void);                                      /* 0x5675e0 */
+void mouse_SetHandler(MOUSEHANDLER h);                             /* 0x567600 */
+void mouse_AddHandler(MOUSEHANDLER h, unsigned int *slot);         /* 0x567660 */
 void mouse_Event(int buttons, LPARAM pos, UINT msg, int setPos);   /* 0x567710 */
+void mouse_Center(void);                                           /* 0x567880 */
+void mouse_Read(void);                                             /* 0x5678f0 */
 
-/* keyboard.c */
+/* keyboard.c: the keys (0xf64ec0, 0x610 bytes). */
+typedef struct KEYEVENT {
+    BYTE key;                           /* the virtual key */
+    BYTE ch;                            /* its character (WM_CHAR) */
+    WORD flags;                         /* 0x800 control, 0x200 shift, 0x100 extended, 0x80 repeat */
+} KEYEVENT;
+typedef struct KEYSTATE {
+    unsigned int head;                  /* +0x000 */
+    unsigned int tail;                  /* +0x004 */
+    int noQueue;                        /* +0x008 */
+    BYTE down[512];                     /* +0x00c */
+    BYTE unknown20c[512];
+    KEYEVENT *last;                     /* +0x40c */
+    KEYEVENT queue[128];                /* +0x410 */
+} KEYSTATE;
+extern KEYSTATE g_Keys;                                            /* 0xf64ec0 */
+void sys_Error(char *text);                                        /* 0x56a200 */
 void key_Up(WPARAM key, LPARAM data);                              /* 0x56a230 */
 void key_Down(WPARAM key, LPARAM data);                            /* 0x56a270 */
 void key_Char(WPARAM c);                                           /* 0x56a300 */
 int key_Any(void);                                                 /* 0x56a320 */
 void key_Clear(void);                                              /* 0x56a370 */
 void key_Flush(void);                                              /* 0x56a390 */
+void key_Init(void);                                               /* 0x56a350 */
+int key_ScrollLock(void);                                          /* 0x56a3a0 */
+void key_ScrollLockOff(void);                                      /* 0x56a3e0 */
+int key_CapsLock(void);                                            /* 0x56a3f0 */
+void key_CapsLockOff(void);                                        /* 0x56a420 */
+void key_SetNumLock(int on);                                       /* 0x56a430 */
+int key_NumLock(void);                                             /* 0x56a450 */
+void key_SetToggle(int vk, int on);                                /* 0x56a490 */
 
 /* joystick.c, the sound files and the DirectSound glue (assembly). */
 void joy_Shutdown(void);                                           /* 0x56b960 */

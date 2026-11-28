@@ -208,8 +208,18 @@ SOURCE=.\textmgr.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\input.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\sysmgr.c
 # SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\keyboard.c
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 
