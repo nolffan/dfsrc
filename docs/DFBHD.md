@@ -133,6 +133,13 @@ linkage has no unwind state for its own `new` expressions either
   `aiteam.cpp` compile to the same objects with SP4 (8799) as with SP5
   (8966), with `/Ob2` and with `/Ob1` (and `/Ob1` loses functions). The
   cause of the two decisions is not known yet; the pragma stays.
+* The libraries after D3DX (GLib2 from 0x5a89b0, the network library)
+  have no frame pointers in functions with arguments (`/Oy`, the default
+  of `/O2`). The network library is also not scheduled for `/G6`: it is
+  compiled `/O2` with the default `/Oy`, `/Ob1` and `/GB` (the flags of
+  a "Static Library" wizard project). `que.cpp` is identical only so
+  (`# SUBTRACT CPP /Oy- /Ob2 /G6` in `dfbhd.dsp`); with `/G6`,
+  `que_Init` has a different order.
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
@@ -409,7 +416,7 @@ two sides are identical at the retail addresses).
 | 0x5bfc90..0x5c05e0 | `socket.cpp` (ours) | network library | .bss 0xed0428..0xed042c, strings 0x65eb48..0x65eb48 | literal cut; "local_buffer (socket_CommonInit)"; uncertain | 8 |
 | 0x5c05e0..0x5c0a70 | `compress.cpp` (ours) | network library | .bss 0xed0430..0xee0454, strings 0x65eb6c..0x65eba0 | literal cut; init_compression, CMPRSS??.DLL (LoadLibrary); probable | 12 |
 | 0x5c0a70..0x5c18f0 | `connect.cpp` (ours) | network library | .bss 0xee0458..0xee045c, strings 0x65ebb0..0x65ebb0 | literal cut; connect_data_ptr; uncertain | 35 |
-| 0x5c18f0..0x5c1c1f | `que.cpp` (ours) | network library | .bss 0xee0464..0xee0464, strings 0x65ebc4..0x65ec28 | literal cut; que->QueBuffer, "QUE FULL", "NEGATIVE QUE COUNT"; probable | 7 |
+| 0x5c18f0..0x5c1bd0 | `que.cpp` (ours) | network library | strings 0x65ebc4..0x65ec28 | literal cut; que->QueBuffer, "QUE FULL", "NEGATIVE QUE COUNT"; 0x5c1bd0 and later are libcmt (the floating-point init, `sprintf`); written: 5 functions, 4 identical, `que_Add` near | 7 |
 
 The rows are the rows of the scorer (`progress.py`'s enumeration with the
 splits and the exclusions of `progress/`).

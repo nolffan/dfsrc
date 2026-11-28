@@ -68,6 +68,11 @@ Sources: `src/dfbhd/`.
   allocates 256 definitions, but `g_NumAmmoDefs` keeps the count of the
   file. The `memset` and the parse then write after the end of the
   allocation.
+* `que_Free` (0x5c1960), the message queues of the network library: it
+  sets the lock of the queue and releases it only when the queue has
+  entries. After a second `que_Free` (or one of a queue that was not
+  initialised), the lock stays set, and the next `que_Add` or `que_Get`
+  of that queue waits for ever.
 
 ## The mod tools
 

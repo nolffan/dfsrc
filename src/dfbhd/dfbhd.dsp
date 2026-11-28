@@ -122,6 +122,11 @@ SOURCE=.\bonefile.cpp
 
 SOURCE=.\bone.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\que.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
 # End Group
 # End Target
 # End Project

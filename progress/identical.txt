@@ -386,3 +386,7 @@ dfbhd.exe	sub_545e20
 dfbhd.exe	sub_545f40
 dfbhd.exe	sub_5471a0
 dfbhd.exe	sub_547400
+dfbhd.exe	sub_5c18f0
+dfbhd.exe	sub_5c1930
+dfbhd.exe	sub_5c1960
+dfbhd.exe	sub_5c1af0
