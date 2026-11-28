@@ -192,6 +192,10 @@ SOURCE=.\tokfile.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\sysinfo.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File

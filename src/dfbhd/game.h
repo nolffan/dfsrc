@@ -262,4 +262,19 @@ struct CLINKS {
     }
 };
 
+// A symbol of the map file of the program (sysinfo.cpp; 0x110 bytes).
+struct MAPSYMBOL {
+    char name[256];                             // +0x000
+    char *addr;                                 // +0x100
+    int size;                                   // +0x104
+    int unknown108[2];
+};
+
+// A video card that the video test knows (sysinfo.cpp, vidtest.cpp;
+// 0x128 bytes, 0xa04998).
+struct VIDEOCARD {
+    char name[0x80];                            // +0x00
+    char driver[0x128 - 0x80];                  // +0x80
+};
+
 #endif
