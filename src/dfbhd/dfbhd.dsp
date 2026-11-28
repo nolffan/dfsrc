@@ -114,6 +114,14 @@ SOURCE=.\animmap.c
 
 SOURCE=.\items.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\bonefile.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\bone.cpp
+# End Source File
 # End Group
 # End Target
 # End Project

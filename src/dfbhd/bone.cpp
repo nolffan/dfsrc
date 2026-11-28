@@ -1,0 +1,140 @@
+// bone.cpp -- the bones of the animated models: the matrices and points of
+// the bones, and the animation state of a model (one animation, or a blend
+// of two), whose frame comes from its time.
+// Reconstructed for dfsrc from dfbhd.exe (0x4170f0..0x418190); the twelfth
+// object of the link. The file name is in its messages ("bone.cpp ln:
+// 178").
+
+#include <string.h>
+#include "object.h"
+
+struct BONE;
+
+// The header of an animation (a bones file).
+struct ANIM {
+    char unknown00[0x08];
+    unsigned int frames;                        // +0x08
+    unsigned int unknown0c;                     // +0x0c
+    unsigned int flags;                         // +0x10, 2: the bones have points
+    unsigned int numbones;                      // +0x14
+    BONE *bones;                                // +0x18
+    char unknown1c[0x20 - 0x1c];
+    char *keys;                                 // +0x20, 8 bytes for each frame
+    char unknown24[0x44 - 0x24];
+    unsigned int length;                        // +0x44
+};
+
+// One channel of an animation state (0x10 bytes).
+struct ANIMCHANNEL {
+    ANIM *anim;                                 // +0x00
+    float time;                                 // +0x04
+    float speed;                                // +0x08
+    int flags;                                  // +0x0c
+};
+
+// The animation state of a model (0x38 bytes).
+struct ANIMSTATE {
+    ANIMCHANNEL a;                              // +0x00
+    ANIMCHANNEL b;                              // +0x10, the animation that is blended in
+    int steps;                                  // +0x20
+    float blend;                                // +0x24
+    float step;                                 // +0x28
+    ANIM *bind;                                 // +0x2c
+    char *key;                                  // +0x30
+    int unknown34;                              // +0x34
+};
+
+typedef void (*BONEFN)(void);
+
+extern "C" {
+void *MemAllocEx(int size, int align, int flags, char *tag, int pool); // 0x563930
+void MemFree(void *p);                                       // 0x563a20
+void DefaultBoneFn(void);                                    // 0x44dbe0
+void InitBones(int n, int rate, BONEFN fn);
+void FreeBones(void);
+void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time);
+void InitAnimState(ANIMSTATE *s, int unknown);
+void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags);
+}
+
+int g_Unknown715918;                                         // 0x715918
+char *g_BoneMatrices;                                        // 0x71591c, 0x30 bytes for each bone
+char *g_BonePoints;                                          // 0x715920, 0x0c bytes for each bone
+float g_AnimRate;                                            // 0x715924
+BONEFN g_BoneFn;                                             // 0x715928
+
+// The speed of an animation, and the key of its time.
+#define ANIMSPEED(a) ((float)(a)->frames / g_AnimRate / (a)->unknown0c)
+inline char *AnimKey(ANIM *a, float t)
+{
+    return a->keys + (int)(t / ((float)a->length / a->unknown0c)) * 8;
+}
+#define ANIMKEY(a, t) AnimKey(a, t)
+
+// near: retail clears the globals with eax before the first allocation;
+// ours clears them with edi after it.
+// 0x4170f0
+void InitBones(int n, int rate, BONEFN fn)
+{
+    g_Unknown715918 = 0;
+    g_BoneMatrices = 0;
+    g_BonePoints = 0;
+    g_AnimRate = 0;
+    g_AnimRate = (float)rate;
+    g_BoneFn = 0;
+    g_BoneMatrices = (char *)MemAllocEx(n * 0x30, 0x10, 0, "bone.cpp ln: 177", 0xb001);
+    g_BonePoints = (char *)MemAllocEx(n * 0xc, 0x10, 0, "bone.cpp ln: 178", 0xb001);
+    g_BoneFn = DefaultBoneFn;
+    if (fn)
+        g_BoneFn = fn;
+}
+
+// 0x4171a0 (the bones of one animation), 0x417450 (the blend of two):
+// todo.
+
+// 0x417180
+void FreeBones(void)
+{
+    MemFree(g_BoneMatrices);
+    MemFree(g_BonePoints);
+}
+
+// near: the scheduling of two loads (the same size).
+// 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
+// the animation).
+void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
+{
+    c->anim = anim;
+    if (flags & 0x1000)
+        flags = anim->flags;
+    c->flags = flags & 0xffff;
+    c->time = time;
+    c->speed = ANIMSPEED(anim);
+    s->key = ANIMKEY(s->a.anim, s->a.time);
+}
+
+// 0x417f70
+void InitAnimState(ANIMSTATE *s, int unknown)
+{
+    memset(s, 0, sizeof(ANIMSTATE));
+    s->unknown34 = unknown;
+}
+
+// near: the registers and the order of the loads.
+// 0x417f90: blends anim in over steps updates.
+void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
+{
+    if (!s || !anim)
+        return;
+    s->b.anim = anim;
+    if (flags & 0x1000)
+        flags = anim->flags;
+    s->b.time = 0;
+    s->b.flags = flags & 0xffff;
+    s->b.speed = ANIMSPEED(anim);
+    s->key = ANIMKEY(s->a.anim, s->a.time);
+    s->steps = steps;
+    s->blend = 0;
+    s->step = 1.0f / steps;
+    s->key = ANIMKEY(s->b.anim, s->b.time);
+}
