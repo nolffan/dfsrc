@@ -120,23 +120,28 @@ struct NETCONNECT {
     int done;                                   // +0x18
     int result;                                 // +0x1c
     NETPLAYERINFO info;                         // +0x20
-    int ub8;                                    // +0xb8
+    unsigned long createtime;                   // +0xb8
     int id;                                     // +0xbc
     int destroying;                             // +0xc0
     int destroydone;                            // +0xc4
-    int destroytime;                            // +0xc8
+    unsigned long destroytime;                  // +0xc8
     int destroyid;                              // +0xcc
-    int ud0[2];                                 // +0xd0
+    int destroyresult;                          // +0xd0
+    unsigned long destroytries;                 // +0xd4
     int leaving;                                // +0xd8
     int leavedone;                              // +0xdc
-    int leavetime;                              // +0xe0
-    int ue4[2];                                 // +0xe4
+    unsigned long leavetime;                    // +0xe0
+    int leaveresult;                            // +0xe4
+    unsigned long leavetries;                   // +0xe8
     QUE recvq;                                  // +0xec
     QUE sendq;                                  // +0x100
-    int localid;                                // +0x114
-    int u118[4];                                // +0x118
-    int key;                                    // +0x128
-    int u12c;                                   // +0x12c
+    int hostid;                                 // +0x114, the player of the server
+    unsigned long idle;                         // +0x118, the seconds without a message
+    int serverdown;                             // +0x11c
+    unsigned long idlecount;                    // +0x120
+    int key;                                    // +0x124, our session id that the server gave back
+    int seed;                                   // +0x128, of our connection
+    unsigned long lasttick;                     // +0x12c
 };
 
 // The header of a message of the socket layer.
@@ -233,6 +238,16 @@ struct NETENUMREPLY {
     int seed;                                   // +0x118
 };
 
+// The announce (0x40) of a session to a master server (0x30 bytes).
+struct NETHEARTBEAT {
+    int u00;                                    // +0x00
+    unsigned short type;                        // +0x04, 0x40
+    unsigned short port;                        // +0x06
+    int addr;                                   // +0x08
+    int key;                                    // +0x0c
+    int u10[8];                                 // +0x10
+};
+
 // The ping (0x1012) and its answer.
 struct NETPING {
     unsigned short type;                        // +0x00
@@ -265,9 +280,9 @@ struct NETSOCK {
     int enumarg;                                // +0x148
     GUID enumguid;                              // +0x14c
     void *sessionbuffer;                        // +0x15c, "NetSock.enumthread.SessionBuffer"
-    int u160;                                   // +0x160
+    int sessionaddr;                            // +0x160, of the session to join
     int connecting;                             // +0x164
-    int u168;                                   // +0x168
+    int connectdone;                            // +0x168
     int connectresult;                          // +0x16c
     NETSESSIONDESC desc;                        // +0x170, of the session to join
     int stopconnect;                            // +0x270
@@ -297,7 +312,7 @@ struct NETSOCK {
     int compress;                               // +0x40c
     int u410;                                   // +0x410
     int u414;                                   // +0x414
-    int u418;                                   // +0x418
+    int stopclientdata;                         // +0x418
     int pinging;                                // +0x41c
     int pingresult;                             // +0x420, 0x30 an answer, 0x31 no answer
     unsigned short pingport;                    // +0x424
@@ -320,6 +335,14 @@ extern int g_NetTimeout;                                     // 0x65e53c
 extern int g_NetJoinable;                                    // 0x65e540
 extern int g_NetInvisible;                                   // 0xece40c
 extern void *g_NetJoinData;                                  // 0xece41c
+// An address more for the search for sessions (a list).
+struct NETHOST {
+    int u00;                                    // +0x00
+    NETHOST *next;                              // +0x04
+    int addr;                                   // +0x08
+};
+
+extern struct NETHOST *g_NetHosts;                                  // 0xece410
 extern int g_NetJoinDataSize;                                // 0xece420
 void netsock_LoadTimeout(void);                              // 0x5bd720
 void netsock_LoadInvisible(void);                            // 0x5bd810
@@ -409,7 +432,16 @@ int netsock_InitQueues(void);                                // 0x5bfab0
 extern int g_EchoOn;                                         // 0xecdc04
 extern int g_EchoKey;                                        // 0xecdc08
 
+// netapi.cpp (?): the announce to a master server
+extern int g_MasterOn;                                       // 0xecdc0c
+extern int g_MasterKey;                                      // 0xecdc10
+extern int g_MasterAddr;                                     // 0xecdc14
+extern int g_MasterPort;                                     // 0xecdc18
+extern int g_MasterLocalAddr;                                // 0xecdc1c
+extern int g_MasterLocalPort;                                // 0xecdc20
+
 // msgbuf.cpp: the counters of the socket
+extern int g_ClientBadMsgs;                                  // 0xecdbdc
 extern int g_NetBadMsgs;                                     // 0xecdbe0
 extern int g_SockErrors;                                     // 0xecdbe8
 extern int g_SockReceived;                                   // 0xecdbec
@@ -460,13 +492,52 @@ void netsock_SendJoin(int to);                               // 0x5c0990
 void netsock_Join(int addr, short port);                     // 0x5c0a20
 
 // connect.cpp
+// An entry of the session buffer (0x20 entries): a session that the
+// search found.
+struct NETSESSION {
+    int addr;                                   // +0x00
+    short port;                                 // +0x04
+    NETSESSIONDESC desc;                        // +0x08
+    int used;                                   // +0x108
+    int u10c;                                   // +0x10c
+};
+
+extern void *g_ConnectData;                                  // 0xee0458
+extern int g_ConnectDataSize;                                // 0xee045c
+void connect_HandleJoinReply(int addr, int port, NETJOINREPLY *r, int size); // 0x5c0a70
 int connect_FindSession(NETSESSIONDESC *desc);               // 0x5c0bb0
+void connect_Thread(void *arg);                              // 0x5c0c20
 int connect_Start(void);                                     // 0x5c0ce0
+void connect_HandleCreateReply(NETCREATEREPLY *r);           // 0x5c0d30
+void connect_HandleData(NETMSG *m, int from);                // 0x5c0da0
+void connect_DestroyDone(int result);                        // 0x5c0df0
+void connect_HandleDestroyReply(NETDESTROY *r);              // 0x5c0e10
+void connect_LeaveDone(int result);                          // 0x5c0e40
+void connect_HandleDisconnect(NETDISCONNECT *r);             // 0x5c0e60
+void connect_HandleShutdown(void);                           // 0x5c0e90
+void connect_Dispatch(int from);                             // 0x5c0ed0
+void connect_SendCreate(void);                               // 0x5c1050
+void connect_SendDestroy(void);                              // 0x5c10e0
+void connect_SendLeave(void);                                // 0x5c1120
+void connect_RetryCreate(void);                              // 0x5c1160
+void connect_RetryDestroy(void);                             // 0x5c1190
+void connect_RetryLeave(void);                               // 0x5c11f0
+void connect_PostIdle(int seconds);                          // 0x5c1240
+void connect_SendQueued(void);                               // 0x5c1280
+void connect_StartQueues(void);                              // 0x5c12f0
 void connect_Receive(void);                                  // 0x5c1310
 void connect_Update(void);                                   // 0x5c1390
 int connect_Stop(void);                                      // 0x5c1490
-void connect_Begin(void);                                    // 0x5c14b0
+void connect_FreeQueues(void);                               // 0x5c1460
+int connect_Begin(void);                                     // 0x5c14b0
 void connect_ListSessions(void);                             // 0x5c1720
+void connect_SendEnum(int to);                               // 0x5c14f0
+void connect_SendHeartbeat(void);                            // 0x5c15a0
+NETSESSION *connect_FindSessionAddr(int addr, short port);   // 0x5c1620
+NETSESSION *connect_FreeSession(void);                       // 0x5c1650
+void connect_AddSession(NETSESSIONDESC *desc, int addr, short port); // 0x5c1680
+void connect_HandleEnumReply(int addr, short port);          // 0x5c1760
+void connect_EnumThread(void *arg);                          // 0x5c17b0
 int connect_StartEnum(void);                                 // 0x5c18b0
 
 // que.cpp

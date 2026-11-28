@@ -16,6 +16,7 @@ int g_NetJoinable = 1;                                       // 0x65e540
 
 NETSOCK g_NetSock;                                           // 0xecdfc8
 int g_NetInvisible;                                          // 0xece40c
+NETHOST *g_NetHosts;                                         // 0xece410
 void *g_NetJoinData;                                         // 0xece41c
 int g_NetJoinDataSize;                                       // 0xece420
 
@@ -249,7 +250,7 @@ void netsock_StopConnect(void)
 {
     if (g_NetSock.connecting) {
         g_NetSock.stopconnect = 1;
-        g_NetSock.u168 = 1;
+        g_NetSock.connectdone = 1;
         do
             Sleep(10);
         while (g_NetSock.connecting);
@@ -656,7 +657,7 @@ int netsock_ClientSend(void *data, int size)
     msg = (NETMSG *)g_NetSock.userbuffer;
     msg->type = 0x1080;
     msg->size = size + 0x10;
-    msg->key = g_NetSock.connect.key;
+    msg->key = g_NetSock.connect.seed;
     memcpy(msg + 1, data, size);
     que_Add(msg, msg->size, &g_NetSock.connect.sendq, g_NetSock.connect.serveraddr, g_NetSock.serverport, 0);
     connect_Update();
@@ -678,7 +679,7 @@ int netsock_GetLocalId(int *id)
         *id = g_NetSock.localplayer->id;
         return 0;
     }
-    *id = g_NetSock.connect.localid;
+    *id = g_NetSock.connect.hostid;
     return 0;
 }
 

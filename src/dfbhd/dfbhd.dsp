@@ -241,6 +241,11 @@ SOURCE=.\compress.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\connect.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\que.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
