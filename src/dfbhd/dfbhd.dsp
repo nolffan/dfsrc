@@ -128,6 +128,10 @@ SOURCE=.\chardefs.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\gameloop.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
