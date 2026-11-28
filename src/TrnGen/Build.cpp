@@ -1056,9 +1056,86 @@ int CTpm::Load(char *filename)
 	return 0;
 }
 
-// not reconstructed yet (0x4042b0)
+// Makes the mesh of the sector: the heights from the depth map (a corner
+// of the map that is locked wraps in its own 512 x 512 quarter), and the
+// levels of detail from the groups
 void CTpm::ToMesh(CMesh *mesh, WORD *heights, DWORD color, int flags)
 {
+	int *lock;
+	int xmask;
+	int xbase;
+	int ymask;
+	int ybase;
+	int i;
+	int x;
+	int y;
+	int g;
+	float fx;
+	float fy;
+	MESHVERT v;
+
+	if (m_x < 0x200)
+	{
+		if (m_y < 0x200)
+			lock = g_Build.m_LockTopLeft;
+		else
+			lock = g_Build.m_LockBottomLeft;
+	}
+	else
+	{
+		if (m_y < 0x200)
+			lock = g_Build.m_LockTopRight;
+		else
+			lock = g_Build.m_LockBottomRight;
+	}
+	if (lock[0])
+	{
+		xmask = 0x1ff;
+		xbase = m_x & 0x200;
+	}
+	else
+	{
+		xmask = 0x3ff;
+		xbase = 0;
+	}
+	if (lock[1])
+	{
+		ymask = 0x1ff;
+		ybase = m_y & 0x200;
+	}
+	else
+	{
+		ymask = 0x3ff;
+		ybase = 0;
+	}
+	for (i = 0; i < m_nVerts; i++)
+	{
+		x = m_pVerts[i].x + m_x;
+		y = m_pVerts[i].y + m_y;
+		fx = (float)x;
+		v.x = fx;
+		fy = (float)y;
+		v.z = fy;
+		v.y = heights[(x & xmask) + xbase + ((y & ymask) + ybase) * 1024] / 256.0f;
+		v.nx = 0;
+		v.ny = 0.5f;
+		if ((color & 0xffffff) != 0x7f7f7f)
+			v.ny = 1.0f;
+		v.nz = 0;
+		v.u = fx / 1024.0f;
+		v.v = fy / 1024.0f;
+		v.u2 = fx / 4.0f;
+		v.v2 = fy / 4.0f;
+		mesh->SetVert(i, &v);
+	}
+	for (g = 0; g < 16; g++)
+	{
+		if (m_Groups[g].wFlags & 2)
+			mesh->SetLevelIndices(g, m_Groups[g].pIndices, m_Groups[g].nIndices);
+		else
+			mesh->SetLevelTris(g, m_Groups[g].pIndices, m_Groups[g].nIndices);
+		mesh->m_Levels[g].nVerts = m_Groups[g].wRange;
+	}
 }
 
 // not reconstructed yet (0x404480)

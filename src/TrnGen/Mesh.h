@@ -46,7 +46,7 @@ public:
 	int Simplify(int maxVerts, int minVerts, float a, float b);
 	int Add(CMesh *mesh, int level);
 	int Merge(CMesh *mesh, int level);
-	int SetLevelTris(int level, MESHTRI *tris, int count);
+	int SetLevelTris(int level, WORD *tris, int count);
 	int SetLevelIndices(int level, WORD *indices, int count);
 
 	int m_nVerts;				// +0

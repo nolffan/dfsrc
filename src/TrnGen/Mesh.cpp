@@ -422,13 +422,11 @@ int CMesh::Merge(CMesh *mesh, int level)
 	return 0;
 }
 
-int CMesh::SetLevelTris(int level, MESHTRI *tris, int count)
+int CMesh::SetLevelTris(int level, WORD *tris, int count)
 {
-	MESHLEVEL *l = &m_Levels[level];
-
-	l->pTris = (MESHTRI *)realloc(l->pTris, count * sizeof(MESHTRI));
-	memcpy(l->pTris, tris, count * sizeof(MESHTRI));
-	l->nTris = count;
+	m_Levels[level].pTris = (MESHTRI *)realloc(m_Levels[level].pTris, count * sizeof(MESHTRI));
+	memcpy(m_Levels[level].pTris, tris, count * sizeof(MESHTRI));
+	m_Levels[level].nTris = count;
 	return 0;
 }
 
