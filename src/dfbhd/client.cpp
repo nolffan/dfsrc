@@ -36,7 +36,7 @@ public:
 
 extern "C" {
 void Unknown4255d0(void);                                    // 0x4255d0
-void Unknown423f90(void);                                    // 0x423f90
+int Unknown423f90(void);                                     // 0x423f90
 int BuildJoin(char *buf, int size, JOININFO *join);          // 0x422cd0
 int InitPlayerList(int n);                                   // 0x428a70
 void FreePlayerList(void);                                   // 0x428ac0

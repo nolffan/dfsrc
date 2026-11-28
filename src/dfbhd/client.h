@@ -234,7 +234,7 @@ struct PLAYER {
     char used;                                  // +0x10
     char unknown11;                             // +0x11
     unsigned char id;                           // +0x12
-    char unknown13;                             // +0x13
+    unsigned char unknown13;                    // +0x13
     char *name;                                 // +0x14
     char *text18;                               // +0x18
     char *text1c;                               // +0x1c, the PCID (the id of the player's computer)

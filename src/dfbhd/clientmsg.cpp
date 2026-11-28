@@ -10,9 +10,12 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "object.h"
 #include "objtype.h"
 #include "ammodef.h"
+#include "weapon.h"
+#include "game.h"
 #include "client.h"
 
 // The place of an artillery or smoke round.
@@ -151,7 +154,87 @@ int SendObjFlag(OBJECT *obj, char v);
 void MsgObjFlag(int from, char *msg);
 void SendMark(int index, int on);
 void Unknown4c9e10(OBJECT *obj, int v);                      // 0x4c9e10
+int AmmoBar(int scoped, int index);
+int BuildNearList(char *buf, int size);
+int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d);
+int IsThirdPerson(void);                                     // 0x52ce00
+PLAYERAMMO *PlayerAmmo(OBJECT *obj);                         // 0x4b1650
+int Unknown499d40(PLAYERAMMO *ammo, int a);                  // 0x499d40
+void FireShot(struct SHOTINFO *shot);                        // 0x4a9bc0
+OBJECT *Unknown48e210(void);                                 // 0x48e210
+int Unknown48e2c0(struct SHOTREQ *req);                      // 0x48e2c0
+int WeaponItem(int i);                                       // 0x4cad60
+WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
+             short c, short d, int e, char f, char g);
+void Unknown4240c0(void);
+SORTLIST *NewSortList(int max);                              // 0x4bd200
+void FreeSortList(SORTLIST **list);                          // 0x4bd260
+void Unknown487650(void);                                    // 0x487650
+void Unknown432400(void *a);                                 // 0x432400
+void Unknown432420(void *a);                                 // 0x432420
+void Unknown4255d0(void);                                    // 0x4255d0
 }
+
+// The connection timer of neticon.cpp; CNetIcon::Update (0x427bd0) works
+// on it.
+class CNetTimer;
+class CNetIcon {
+public:
+    void Update();
+};
+
+extern CNetTimer g_NetTimer;                                 // 0x71f288
+extern SORTLIST *g_NearList;                                 // 0x7c72a0
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_Ping;                                           // 0x71f4d0
+extern int g_7c7200;                                         // 0x7c7200
+extern int g_7c7240;                                         // 0x7c7240
+extern unsigned long g_7c7264;                               // 0x7c7264
+extern unsigned long g_7c7268;                               // 0x7c7268
+extern int g_7c726c;                                         // 0x7c726c
+extern int g_7c72ac;                                         // 0x7c72ac
+extern int g_Unknown7c72bc;                                  // 0x7c72bc
+extern int g_GameState4;                                     // 0x7c71e8
+extern int g_ClientUnknown6239e0;                            // 0x6239e0
+extern int g_872360;                                         // 0x872360
+extern int g_unk7f2dd0;                                      // 0x7f2dd0
+
+extern int g_96c76c;                                         // 0x96c76c
+extern int g_e934f8;                                         // 0xe934f8
+extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+
+// A shot that is fired (0x5c bytes, 0x4a9bc0).
+struct SHOTINFO {
+    PLAYERAMMO *ammo;                           // +0x00
+    int unknown04;                              // +0x04
+    OBJECT *obj;                                // +0x08
+    int flags;                                  // +0x0c
+    int weapon;                                 // +0x10
+    PLACE place;                                // +0x14
+    PLACE place2;                               // +0x2c
+    int unknown44;                              // +0x44
+    int unknown48;                              // +0x48
+    int unknown4c;                              // +0x4c
+    int bar;                                    // +0x50
+    char c;                                     // +0x54
+    int d;                                      // +0x58
+};
+
+// A shot that the client asks for (0x2c bytes, 0x48e2c0).
+struct SHOTREQ {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08
+    WEAPONDEF *def;                             // +0x0c
+    int bar;                                    // +0x10
+    char c;                                     // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28
+};
 
 // An object and a byte (3 bytes in the messages).
 struct OBJBYTE {
@@ -178,13 +261,25 @@ extern int g_NumAmmoDefs;                                    // 0x683eec
 // The messages that came too early (0x71f3a8).
 struct CFileList;
 
+// A kept message.
+struct FILEENTRY {
+    char unknown00[0x10];
+    void *data;                                 // +0x10
+    int len;                                    // +0x14
+};
+
 extern "C" {
-int FindFile(CFileList *l, unsigned int seq);                // 0x432e50
+int Unknown423f90(void);
+int NetRecv(char *buf, int size, int *len, int a, unsigned int *flags); // 0x432070
+void FreeFile(FILEENTRY **f);                                // 0x432df0
+void Unknown425690(int a);                                   // 0x425690
+FILEENTRY *FindFile(CFileList *l, unsigned int seq);         // 0x432e50
 void AddFile(CFileList *l, unsigned int seq, void *data, int len); // 0x432d50
 }
 
 extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern int g_71f3cc;                                         // 0x71f3cc
+extern int g_71f3c0;                                         // 0x71f3c0
 extern int g_71f290;                                         // 0x71f290
 extern int g_71f294;                                         // 0x71f294
 extern unsigned long g_71f2a4;                               // 0x71f2a4
@@ -390,7 +485,7 @@ extern int g_71f4c8;                                         // 0x71f4c8
 extern int g_9f2190;                                         // 0x9f2190
 extern int g_7c723c;                                         // 0x7c723c, the ping time
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
-extern short g_7c7244, g_7c7246, g_7c7248;                   // 0x7c7244
+extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244
 
 // An object of the game at 0xa033c8.
 class CUnknowna033c8 {
@@ -1603,6 +1698,48 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a)
     return p - buf;
 }
 
+// 0x422f00: a hit of a shot of obj at the place pl (the target, if any),
+// with the place relative to obj.
+int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
+             short c, short d, int e, char f, char g)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutInt(p, end, g_7c7250);
+    PutShort(p, end, (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT));
+    PutChar(p, end, a);
+    PutShort(p, end, b);
+    PutInt(p, end, e);
+    PutInt(p, end, pl->pos.x);
+    PutInt(p, end, pl->pos.y);
+    PutInt(p, end, pl->pos.z);
+    PutInt(p, end, (unsigned int)pl->angle.x >> 16);
+    PutInt(p, end, (unsigned int)pl->angle.y >> 16);
+    if (target)
+        PutShort(p, end, (unsigned int)((char *)target - (char *)g_Objects) / sizeof(OBJECT));
+    else
+        PutShort(p, end, -1);
+    PutShort(p, end, c);
+    PutChar(p, end, (char)d);
+    PutChar(p, end, f);
+    PutChar(p, end, g);
+    if (obj) {
+        PutShort(p, end, (short)pl->pos.x - (short)obj->pos.x);
+        PutShort(p, end, (short)pl->pos.y - (short)obj->pos.y);
+        PutShort(p, end, (short)pl->pos.z - (short)obj->pos.z);
+        PutShort(p, end, (short)pl->angle.x - (short)obj->angle.x);
+        PutShort(p, end, (short)pl->angle.y - (short)obj->angle.y);
+    } else {
+        PutShort(p, end, 0);
+        PutShort(p, end, 0);
+        PutShort(p, end, 0);
+        PutShort(p, end, 0);
+        PutShort(p, end, 0);
+    }
+    return p - buf;
+}
+
 // 0x4230d0: a char and a text.
 int BuildCharText(char *buf, int size, char c, char *s)
 {
@@ -1796,6 +1933,44 @@ int BuildUnknown423580(int *buf, int size, int v)
     return (char *)p - (char *)buf;
 }
 
+// 0x4235b0: the objects of flag 1 near the player, the nearest first: one
+// byte of each (the entries of g_NearList, sorted by the distance).
+// near: registers and the order of the blocks.
+int BuildNearList(char *buf, int size)
+{
+    char *p = buf;
+    char *end = buf + size;
+    int i;
+    OBJECT *obj;
+    SORTENTRY *e;
+    int n;
+
+    if (g_9f2190 || !g_Player)
+        return p - buf;
+    if (g_NearList) {
+        if (g_NearList->max < g_NumObjects)
+            FreeSortList(&g_NearList);
+        if (g_NearList) {
+            g_NearList->Clear();
+            goto fill;
+        }
+    }
+    g_NearList = NewSortList(g_NumObjects);
+    if (!g_NearList)
+        return 0;
+fill:
+    for (i = 0, obj = g_Objects; i <= g_NumObjects; i++, obj++) {
+        if (obj->def && (obj->flags & 1) && obj != g_Player)
+            g_NearList->Add(Distance(abs(obj->pos.x - g_Player->pos.x),
+                                     abs(obj->pos.y - g_Player->pos.y),
+                                     abs(obj->pos.z - g_Player->pos.z)), (int)obj, i, 0);
+    }
+    g_NearList->Sort();
+    for (n = g_NearList->count, e = g_NearList->entries; n > 0; n--, e++)
+        PutChar(p, end, e->b);
+    return p - buf;
+}
+
 // 0x423710
 int BuildUnknown423710(int *buf, int size)
 {
@@ -1942,6 +2117,128 @@ void KillObject(int id, int kind, int arg)
     }
 }
 
+// 0x423b00: the index (0..39) of the ammunition bar of the player's
+// weapon: from its clips and rounds, or from g_96c76c.
+// near: retail does not merge the two tails that clamp the index.
+int AmmoBar(int scoped, int index)
+{
+    WEAPON *w = OBJF(g_Player, WEAPON *, 0xdc);
+    int d;
+    int v;
+
+    if (scoped) {
+        if (!w)
+            return index;
+        if (w->def->flags & 1) {
+            if (w->clips != -1)
+                return 0;
+            d = (g_96c76c + 0xc0000) / 0x190000;
+            if (d < 0)
+                return 0;
+            if (d > 39)
+                return 39;
+            return d;
+        }
+    }
+    if (w && (w->def->flags & 8)) {
+        if (w->clips < 0 || !w->def->clipsize) {
+            d = w->def->clipsize * OBJF(w->def, int, 0x30) << 16;
+            v = g_96c76c;
+            if (v < 0x320000)
+                v = 0x320000;
+            if (v > d)
+                v = d;
+            d = v + 0xc0000;
+        } else
+            d = w->clips * w->def->clipsize << 16;
+        index = d / 0x190000;
+        if (index < 0)
+            return 0;
+        if (index > 39)
+            index = 39;
+    }
+    return index;
+}
+
+// 0x423bf0: a shot of obj from the place pl: in a replay it is fired here;
+// in a game the client sends it to the server (with the ammunition bar of
+// the player, +0x80 in the third person view).
+// near: the order of the stores of the two records and registers.
+int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d)
+{
+    unsigned char b = 0;
+    WEAPONDEF *def = 0;
+    OBJECT *objs;
+    int e;
+    int bar;
+    int third;
+    PLAYERAMMO *ammo;
+    int id;
+    int i;
+    PLACE place;
+    SHOTINFO shot;
+    SHOTREQ req;
+
+    if (g_Player == obj) {
+        third = IsThirdPerson();
+        b = AmmoBar(third, 0xc);
+    } else
+        third = 0;
+    bar = b + (third ? 0x80 : 0);
+    e = g_e934f8;
+    if (g_9f2190) {
+        ammo = PlayerAmmo(obj);
+        if (g_Multiplayer && g_ReplayLevelOn && obj == g_Player && ammo
+            && !Unknown499d40(ammo, g_7c7250))
+            return 0;
+        OBJF(ammo, char, 0xade0a) = 0;
+        memset(&shot, 0, sizeof(shot));
+        shot.flags = flags;
+        shot.weapon = weapon;
+        shot.ammo = ammo;
+        shot.obj = obj;
+        shot.place = *pl;
+        shot.place2 = *pl;
+        shot.bar = bar;
+        shot.unknown44 = 0;
+        shot.unknown48 = g_9d7a7c;
+        shot.unknown4c = 0;
+        shot.unknown04 = 0;
+        shot.c = c;
+        shot.d = d;
+        FireShot(&shot);
+        return 0;
+    }
+    objs = Unknown48e210();
+    if (flags & 1)
+        id = weapon;
+    else if (flags & 2) {
+        WeaponItem(weapon);
+        def = FindWeaponDef(weapon);
+        id = def->item;
+    } else
+        return 0;
+    place = *pl;
+    memset(&req, 0, sizeof(req));
+    req.pl = pl;
+    req.def = def;
+    req.id = id;
+    req.obj = obj;
+    req.bar = bar;
+    req.c = c;
+    req.unknown18 = 0;
+    req.unknown1c = 0;
+    req.unknown20 = 0;
+    req.unknown24 = 0;
+    req.d = d;
+    i = Unknown48e2c0(&req);
+    g_Msg.len = BuildHit(g_Msg.data, 0x400, obj, flags, weapon, &place, target,
+                         OBJF(&objs[i], int, 0x48), OBJF(obj, short, 0xf4), e, bar, c);
+    if (g_Msg.len > 0)
+        g_Net.Send(3, 1, 0x10, g_Msg.data, g_Msg.len);
+    return 0;
+}
+
 // 0x423e40: sends the state of an object (0xff: its type has flag 0x20).
 int SendObjFlag(OBJECT *obj, char v)
 {
@@ -1995,4 +2292,139 @@ void SendMark(int index, int on)
         SendMsgEnd(0x14, q);
         *(unsigned char *)&g_Marks[index] ^= v;
     }
+}
+
+// 0x423f90: reads the messages of the server, then the kept messages that
+// are next in sequence; asks the server again for the lost ones (after
+// 10 s). Returns the number of handled messages.
+// (Named Unknown423f90 because client.cpp and gameloop.cpp call it so.)
+// near: registers in the second loop.
+int Unknown423f90(void)
+{
+    int n = 0;
+    FILEENTRY *f;
+    unsigned int flags;
+    int len;
+    unsigned long t;
+    char buf[0x2000];
+
+    g_71f3cc = 0;
+    while (NetRecv(buf, 0x2000, &len, 0, &flags) >= 0)
+        if (ClientRecv(buf, len, flags | 0x10))
+            n++;
+    for (f = FindFile(&g_ClientFiles, g_71f4f4 + 1); f; f = FindFile(&g_ClientFiles, g_71f4f4 + 1)) {
+        if (ClientRecv((char *)f->data, f->len, 0x24))
+            n++;
+        FreeFile(&f);
+    }
+    if (g_71f3cc) {
+        if ((f = (FILEENTRY *)g_71f3c0) != 0)
+            Unknown425690(1);
+    } else {
+        t = GetTickCount();
+        if (!g_9f2190 && t > g_71f4fc) {
+            Unknown425690(2);
+            g_71f4fc = t + 10000;
+        }
+    }
+    return n;
+}
+
+// 0x4240c0: the work of the client in each frame: the keep-alive, the
+// messages of the server, the timers of the players and of the counter,
+// and (every g_7c7246 frames) the state of the player, the check of the
+// clock of the computer, the ping.
+// (Named Unknown4240c0 because gameloop.cpp calls it so.)
+// near: retail tests the timer of a player with test and jbe; the order of
+// two loads of the clock check.
+void Unknown4240c0(void)
+{
+    int i;
+    PLAYERREF *r;
+    PLAYER *pl;
+    int *q;
+    char *c;
+    unsigned long t1, t2;
+    unsigned int dt;
+    unsigned long t;
+    int tm;
+
+    if (g_7c7250 && ++g_7c7250 - g_7c7254 > 0x7440) {
+        q = (int *)g_Msg.data;
+        *q++ = g_7c7250;
+        SendMsgEnd(0x34, q);
+        g_7c7254 = g_7c7250;
+    }
+    g_7c72ac++;
+    if (g_ReplayLevelOn) {
+        g_96c4b0 = g_96c4b1;
+        if (!g_Player || g_Player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_unk7f2dd0 == 1)
+            g_96c4b0 = 0;
+    }
+    ((CNetIcon *)&g_NetTimer)->Update();
+    g_Ping++;
+    if (Unknown423f90() > 0)
+        g_Ping = 0;
+    if (!g_Unknown7c72bc)
+        Unknown487650();
+    if (++g_7c7200 > 0x3e) {
+        Unknown432400(g_7c6500);
+        Unknown432420(g_7c6500);
+        for (i = 0, r = g_PlayerRefs; i < g_NumPlayerRefs; i++, r++) {
+            pl = r->player;
+            if (pl && pl->used && pl->key && pl->unknown13 > 0)
+                pl->unknown13--;
+        }
+        g_7c7200 = 0;
+    }
+    if (g_CounterTime3 < g_CounterTime)
+        g_CounterTime3++;
+    else if (g_CounterTime == g_CounterTime2) {
+        g_CounterObj = 0;
+        g_CounterTime3 = 0;
+        g_CounterTime = 0;
+        g_CounterTime2 = 0;
+    }
+    if (g_7c7248 && --g_7c7248)
+        return;
+    g_7c7248 = g_7c7246;
+    if (g_Multiplayer && !g_9f2190 && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
+        g_Msg.len = BuildNearList(g_Msg.data, 0x400);
+        g_Net.Send(0x35, 0, 0, g_Msg.data, g_Msg.len);
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 10);
+        if (g_Msg.len > 0)
+            g_Net.Send(0xa, 4, 0, g_Msg.data, g_Msg.len);
+        if (!g_ClientUnknown6239e0) {
+            if (!g_7c7264) {
+                g_7c7268 = GetTickCount();
+                g_7c7264 = GetTickCount();
+                g_7c726c = time(0);
+            } else {
+                t1 = GetTickCount();
+                t2 = GetTickCount();
+                dt = time(0) - g_7c726c;
+                tm = time(0);
+                if (t2 - g_7c7264 > 10000 && dt < 9) {
+                    SetGameScreen(3, 0, 0, 0, 0);
+                    g_GameScreen = 6;
+                }
+                g_7c7268 = t1;
+                g_7c7264 = t2;
+                g_7c726c = tm;
+            }
+        }
+    }
+    if (g_Multiplayer && !g_9f2190 && !g_ClientUnknown6239e0 && !g_9f3710) {
+        t = GetTickCount();
+        if ((g_7c7240 -= g_7c7246) <= 0) {
+            c = g_Msg.data;
+            *(int *)c = t;
+            c += sizeof(int);
+            *c++ = 1;
+            g_7c7240 = 0x3e;
+            g_Msg.len = c - g_Msg.data;
+            g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
+        }
+    }
+    Unknown4255d0();
 }

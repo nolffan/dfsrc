@@ -103,6 +103,18 @@ Sources: `src/dfbhd/`.
   is a signed `short`, and the handler compares it with 0xffff
   (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1
   gives `&g_Objects[-1]`, not "no object", as the shooter of the round.
+* `BuildShot` (`clientmsg.cpp`, 0x423190): the key of the shot is set
+  only when the object has a weapon key (`obj+0x10c` is not -1). Else
+  the message gets the value that is on the stack.
+* `ReplaceText` (`clientmsg.cpp`, 0x4238d0): when it moves the end of the
+  text for a longer or a shorter value, it copies one byte more than the
+  rest of the text and its 0. It reads and writes one byte after the end
+  of the text.
+* `PlayBells` (`client.cpp`, 0x426020): after it removes a bell code (7
+  and two hexadecimal digits), it goes on at the old place of the next
+  letter, three letters too far. It does not see a bell code in the
+  three letters after a removed one, and when fewer than three letters
+  follow, it reads the old tail after the new end of the text.
 * `HexValue` (0x4c6090) calls `strlen(s)` before it checks `s` for 0: a
   null string crashes.
 * `ParseTextFile` (0x4c63f0) writes 0 at `strchr(buffer, '\n')` without a
