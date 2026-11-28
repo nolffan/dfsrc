@@ -667,14 +667,14 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     range = ((SOUNDFILE *)sound)->range << 16;
     dx = pos->x - g_Listener.x;
     ax = abs(dx);
-    if (ax > range)
+    if ((unsigned int)ax > range)
         return;
     dy = pos->y - g_Listener.y;
     ay = abs(dy);
-    if (ay > range)
+    if ((unsigned int)ay > range)
         return;
     az = abs(pos->z - g_Listener.z);
-    if (az > range)
+    if ((unsigned int)az > range)
         return;
     dist = Distance3(ax, ay, az);
     if (dist > range)
@@ -682,7 +682,7 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     heard = (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
     heard += (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
     heard *= dist >> 1;
-    if (heard > range)
+    if ((unsigned int)heard > range)
         return;
     if ((ax > 0x8000 || ay > 0x8000) && g_Player->attached != src && g_Player->carrier != src
         && g_Player != src)

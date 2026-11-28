@@ -85,6 +85,14 @@ Sources: `src/dfbhd/`.
   is a signed `short`, and the handler compares it with 0xffff
   (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1
   gives `&g_Objects[-1]`, not "no object", as the shooter of the round.
+* `HexValue` (0x4c6090) calls `strlen(s)` before it checks `s` for 0: a
+  null string crashes.
+* `ParseTextFile` (0x4c63f0) writes 0 at `strchr(buffer, '\n')` without a
+  check: a last line without an end of line, or a line longer than 1023
+  characters, writes to address 0.
+* `QueueRadio` (0x4be3f0) moves the queue with `i <= count`: it reads one
+  entry past the last one (the array has 9 entries for at most 8
+  messages, thus it stays in the array).
 
 ## The mod tools
 
