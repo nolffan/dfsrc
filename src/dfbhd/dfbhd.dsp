@@ -140,6 +140,10 @@ SOURCE=.\dcb.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\clientutil.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\clientmsg.cpp
 # End Source File
 # Begin Source File

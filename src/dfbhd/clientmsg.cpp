@@ -49,7 +49,19 @@ int CrcAll(void);                                            // 0x4ca980
 int CrcSlot(int slot);                                       // 0x4ca990
 int BuildUnknown4233d0(char *buf, int size, int a, int b);   // 0x4233d0
 void SetAttrMask(unsigned int mask);                         // 0x418d80
+int BuildObjId(int *buf, int size, OBJECT *obj);
+int BuildShort(short *buf, int size, short v);
+int BuildInt2(int *buf, int size, int a, int b);
+int BuildUnknown423580(int *buf, int size, int v);
+int BuildUnknown423710(int *buf, int size);
+int BuildUnknown423730(int *buf, int size, int v);
+void AddNote(NOTE *note);
 }
+
+extern int g_7c7250;                                         // 0x7c7250
+extern int g_7c7270;                                         // 0x7c7270
+extern int g_7c7274;                                         // 0x7c7274
+extern NOTE g_Notes[16];                                     // 0x71e018
 
 // The settings of the server (0x71e4c8).
 struct SERVERINFO {
@@ -351,4 +363,92 @@ void MsgServerInfo(int from, char *msg)
     g_ServerInfo.unknown2e = MSGREAD(p, char);
     g_9f217c = MSGREAD(p, char);
     g_GameType = g_ServerInfo.gametype;
+}
+
+// 0x423130: the index of an object.
+int BuildObjId(int *buf, int size, OBJECT *obj)
+{
+    int *p = buf;
+    int *end = (int *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
+    return (char *)p - (char *)buf;
+}
+
+// 0x423170
+int BuildShort(short *buf, int size, short v)
+{
+    short *p = buf;
+    short *end = (short *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = v;
+    return (char *)p - (char *)buf;
+}
+
+// 0x423340
+int BuildInt2(int *buf, int size, int a, int b)
+{
+    int *p = buf;
+    int *end = (int *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = a;
+    if (++p < end)
+        p[-1] = b;
+    return (char *)p - (char *)buf;
+}
+
+// 0x423580
+int BuildUnknown423580(int *buf, int size, int v)
+{
+    int *p = buf;
+    int *end = (int *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = g_7c7270;
+    if (++p < end)
+        p[-1] = v;
+    return (char *)p - (char *)buf;
+}
+
+// 0x423710
+int BuildUnknown423710(int *buf, int size)
+{
+    int *p = buf;
+    int *end = (int *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = g_7c7250;
+    return (char *)p - (char *)buf;
+}
+
+// 0x423730
+int BuildUnknown423730(int *buf, int size, int v)
+{
+    int *p = buf;
+    int *end = (int *)((char *)buf + size);
+
+    if (++p < end)
+        p[-1] = g_7c7274;
+    if (++p < end)
+        p[-1] = v;
+    return (char *)p - (char *)buf;
+}
+
+// 0x4237e0: a note replaces the note of the same id, or takes a free
+// entry.
+void AddNote(NOTE *note)
+{
+    NOTE *n;
+    int i;
+
+    i = 0;
+    for (n = g_Notes; n->used && n->id != note->id; i++) {
+        n++;
+        if (n >= &g_Notes[16])
+            return;
+    }
+    g_Notes[i] = *note;
 }
