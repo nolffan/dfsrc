@@ -492,7 +492,7 @@ typedef struct MNUPAIR {
     char *value;
 } MNUPAIR;
 typedef struct MNUBLOCK {
-    int unknown00;
+    char *type;                         /* +0x00, "BUTTON", "WND", ... */
     char *name;                         /* +0x04 */
     MNUPAIR *pair;                      /* +0x08 */
     unsigned int count;                 /* +0x0c */
@@ -640,8 +640,94 @@ STRINGPRIM *string_Add(STRINGPRIM *s, int type);                   /* 0x56f290 *
 int string_Parse(MNUBLOCK *b);                                     /* 0x56f2e0 */
 void string_DestroyAll(void);                                      /* 0x56f4c0 */
 char *string_Find(char *name);                                     /* 0x56f500 */
-/* menures.c: a block of memory of the menus. */
-void *mnu_Alloc(void *out, int size, int align, char *name, int id); /* 0x56fa40 */
+/* menures.c: the menu resource files, the update and the draw of the
+ * menus, their sounds. */
+#ifndef __cplusplus
+/* glib.h (C++) has the interface of GLib2 that Ghw_GetInterface fills;
+ * the C files see it so. The C files call Ghw_GetInterface, thus it has C
+ * linkage. */
+typedef struct GHWAPI {
+    void (*fn[0x31])();
+} GHWAPI;
+void Ghw_GetInterface(GHWAPI *api, int version);                   /* 0x5ab000 */
+extern GHWAPI g_MnuGhw;                                            /* 0xf66400 */
+#endif
+typedef void (*MNUPLAYFUNC)(char *name, char *bank);
+/* A button of the menus (button.c; only the fields that the others use). */
+typedef struct BUTTONPRIM {
+    char unknown000[0x140];
+    char sndDown[24];                   /* +0x140 */
+    char sndHoverIn[24];                /* +0x158 */
+    char sndHoverOut[24];               /* +0x170 */
+} BUTTONPRIM;
+extern int g_MnuWidth;                                             /* 0xf663b8 */
+extern int g_MnuHeight;                                            /* 0xf663a8 */
+extern float g_MnuScaleX;                                          /* 0xf663ac, width / 800 */
+extern float g_MnuScaleY;                                          /* 0xf663b0, height / 600 */
+extern int g_MnuFrames;                                            /* 0xf66300 */
+extern int g_MnuDraws;                                             /* 0xf663b4 */
+extern int g_MnuGhwState[0x20];                                    /* 0xf66320 */
+extern char g_SndFile[32];                                         /* 0xf66180 */
+extern char g_SndStart[32];                                        /* 0xf66160 */
+extern char g_SndDown[32];                                         /* 0xf662c0 */
+extern char g_SndHoverIn[32];                                      /* 0xf662a0 */
+extern char g_SndHoverOut[32];                                     /* 0xf66140 */
+extern char g_SndNewScreen[24];                                    /* 0xf662e0 */
+extern char g_SndBank[0xd0];                                       /* 0xf661c0 */
+extern int g_SndLoaded;                                            /* 0xf661a4 */
+extern MNUPLAYFUNC g_SndPlay;                                      /* 0xf661a0 */
+/* Empty functions of the game: the link folds them into 0x5382e0. */
+void mnu_Nop(void);                                                /* 0x5382e0 */
+void mnu_Clip(int x0, int y0, int x1, int y1);                     /* 0x5382e0 */
+/* sndtrig.cpp (C linkage) */
+int LoadSoundBank(char *name, char *bank);                         /* 0x5626e0 */
+void mnu_ResetClip(void);                                          /* 0x56f560 */
+int mnu_Init(int w, int h);                                        /* 0x56f580 */
+void mnu_DestroyAll(void);                                         /* 0x56f650 */
+int mnu_ParseBlock(MNUBLOCK *b);                                   /* 0x56f6a0 */
+int mnu_Load(char *file);                                          /* 0x56f8e0 */
+void mnu_Update(void);                                             /* 0x56f960 */
+void mnu_Draw(void);                                               /* 0x56f9a0 */
+void mnu_Unknown56f9c0(char *name);                                /* 0x56f9c0 */
+void mnu_SetSoundFunc(MNUPLAYFUNC f);                              /* 0x56f9e0 */
+void mnu_Clear(void *p, int size);                                 /* 0x56f9f0 */
+void mnu_AllocRaw(void *out, int size, int unused, char *name, int id); /* 0x56fa10 */
+void mnu_Alloc(void *out, int size, int unused, char *name, int id); /* 0x56fa40 */
+int mnu_ParseSound(MNUBLOCK *b);                                   /* 0x56fa80 */
+void mnu_LoadSounds(void);                                         /* 0x56fc40 */
+void mnu_SoundDown(BUTTONPRIM *b);                                 /* 0x56fc70 */
+void mnu_SoundHoverIn(BUTTONPRIM *b);                              /* 0x56fcd0 */
+void mnu_SoundHoverOut(BUTTONPRIM *b);                             /* 0x56fd30 */
+void mnu_SoundStart(void);                                         /* 0x56fd90 */
+void mnu_SoundNewScreen(void);                                     /* 0x56fdb0 */
+void mnu_SetPlay(MNUPLAYFUNC f);                                   /* 0x56fdd0 */
+void mnu_Play(char *name, char *bank);                             /* 0x56fde0 */
+
+/* The primitives that are not written yet (their names may change). */
+void screen_Init(void);                                            /* 0x56fe00 */
+int screen_Parse(MNUBLOCK *b);                                     /* 0x56fe70 */
+void screen_DestroyAll(void);                                      /* 0x570490 */
+void screen_Unknown570800(char *name);                             /* 0x570800 */
+void screen_Pump(void);                                            /* 0x570a80 */
+void screen_Render(void);                                          /* 0x570ab0 */
+void button_Init(void);                                            /* 0x570fb0 */
+int button_Parse(MNUBLOCK *b);                                     /* 0x571820 */
+int button_ParseEscape(MNUBLOCK *b);                               /* 0x571dd0 */
+int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 */
+void button_DestroyAll(void);                                      /* 0x5720b0 */
+void button_Unknown572120(char *name);                             /* 0x572120 */
+void button_Timer(void);                                           /* 0x572620 */
+void text_Init(void);                                              /* 0x574240 */
+int text_Parse(MNUBLOCK *b);                                       /* 0x574480 */
+void text_DestroyAll(void);                                        /* 0x5747f0 */
+void scroll_Init(void);                                            /* 0x575210 */
+void scroll_DestroyAll(void);                                      /* 0x575230 */
+int scroll_Parse(MNUBLOCK *b);                                     /* 0x5752c0 */
+void image_Init(void);                                             /* 0x576400 */
+void image_DestroyAll(void);                                       /* 0x576840 */
+void image_Unknown5768f0(char *name);                              /* 0x5768f0 */
+int image_Parse(MNUBLOCK *b);                                      /* 0x576a00 */
+int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b));  /* 0x577fe0 */
 
 /* elements.c: an element of a screen ([ELEMENTS]: a string or an image
  * by its name and an index). */
