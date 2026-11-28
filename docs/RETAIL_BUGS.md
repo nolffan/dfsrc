@@ -124,6 +124,14 @@ Sources: `src/dfbhd/`.
 
 * `mouse_AddHandler` (`input.c`, 0x567660): when `fmem_Realloc` fails,
   it keeps the old array and still writes the new handler after its end.
+* `cfg_ParseText` (`config.c`, 0x565b20) allocates `valueStrSize` bytes
+  for the value strings ("data strings"), but it clears `numValues` bytes
+  of them. A file with more values than bytes of value strings (for
+  example many numbers and few words) writes zeros after the end of the
+  block.
+* `CfgGetFirst` (`config.c`, 0x5671f0) compares the first character of
+  the key name with `==` before it calls `_stricmp`: the search for a key
+  of a text file is case-insensitive only after the first character.
 
 ## The mod tools
 

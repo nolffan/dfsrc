@@ -315,6 +315,112 @@ char *text_LabelName(TEXTRES *res, unsigned int i);                /* 0x5650d0 *
 unsigned int text_Count(TEXTRES *res);                             /* 0x565110 */
 TEXTENTRY *text_Find(TEXTRES *res, char *label, char *name);       /* 0x565120 */
 
+/* config.c: a value of a key (0x14 bytes). */
+#define CFG_INT 1
+#define CFG_FLOAT 2
+#define CFG_STRING 4
+typedef struct CFGVALUE {
+    union {
+        int i;
+        float f;
+        char *s;
+    } v;                                /* +0x00 */
+    char *label;                        /* +0x04, the name of its label */
+    char *key;                          /* +0x08, the name of its key */
+    int type;                           /* +0x0c, CFG_INT, CFG_FLOAT, CFG_STRING */
+    int index;                          /* +0x10, from 1 */
+} CFGVALUE;
+/* A key of a label (0x14 bytes). */
+typedef struct CFGKEY {
+    char *name;                         /* +0x00 */
+    unsigned int line;                  /* +0x04 */
+    char *text;                         /* +0x08, its line */
+    int count;                          /* +0x0c, of its values */
+    CFGVALUE *values;                   /* +0x10 */
+} CFGKEY;
+/* A label ("[NAME") of a file (0x1c bytes). */
+typedef struct CFGLABEL {
+    char *name;                         /* +0x00 */
+    unsigned int line;                  /* +0x04, the line after it */
+    char *text;                         /* +0x08, the line after it */
+    int count;                          /* +0x0c, of its keys */
+    CFGKEY *key;                        /* +0x10, the current key */
+    CFGKEY *next;                       /* +0x14, the next key to read */
+    CFGKEY *keys;                       /* +0x18 */
+} CFGLABEL;
+/* A configuration file (0x6c bytes). */
+typedef struct CFGFILE {
+    char *data;                         /* +0x00, the file */
+    int size;                           /* +0x04 */
+    char *cur;                          /* +0x08, the current line */
+    char *last;                         /* +0x0c, the line read last */
+    unsigned int lines;                 /* +0x10 */
+    unsigned int line;                  /* +0x14, the current line */
+    unsigned int numLabels;             /* +0x18 */
+    int parsed;                         /* +0x1c, the tables are made */
+    int unknown20;
+    CFGLABEL *label;                    /* +0x24, the current label */
+    CFGLABEL *labels;                   /* +0x28 */
+    int numKeys;                        /* +0x2c */
+    int numValues;                      /* +0x30 */
+    int labelStrSize;                   /* +0x34 */
+    int keyStrSize;                     /* +0x38 */
+    int valueStrSize;                   /* +0x3c */
+    CFGKEY *keys;                       /* +0x40 */
+    CFGKEY *keyCur;                     /* +0x44 */
+    CFGVALUE *values;                   /* +0x48 */
+    CFGVALUE *valueCur;                 /* +0x4c */
+    char *valueStrs;                    /* +0x50 */
+    char *valueStrCur;                  /* +0x54 */
+    char *labelStrs;                    /* +0x58 */
+    char *labelStrCur;                  /* +0x5c */
+    char *keyStrs;                      /* +0x60 */
+    char *keyStrCur;                    /* +0x64 */
+    int binary;                         /* +0x68, a "CBIN" file */
+} CFGFILE;
+/* The header of a "CBIN" file; the labels, the keys and the values are
+ * records of two ints after it (coded), then the strings. */
+typedef struct CBINHEADER {
+    DWORD magic;                        /* +0x00, "CBIN" */
+    int strOfs;                         /* +0x04, of the strings */
+    int strSize;                        /* +0x08 */
+    unsigned int numStrs;               /* +0x0c */
+    DWORD key;                          /* +0x10, of the code */
+} CBINHEADER;
+typedef struct CBINREC {
+    int value;                          /* a name or a value: a string from 1, 0 none */
+    int count;                          /* the count, or the type of a value */
+} CBINREC;
+extern CFGFILE g_Config;                                           /* 0xf65600 */
+extern int g_CfgSorted;                                            /* 0xf6566c */
+int cfg_IsNumber(char *s);                                         /* 0x565200 */
+void cfg_CountKeys(CFGFILE *f, CFGLABEL *l);                       /* 0x565320 */
+void cfg_ReadKeys(CFGFILE *f, CFGLABEL *l);                        /* 0x565470 */
+int cfg_CompareLabels(const void *a, const void *b);               /* 0x565600 */
+void cfg_ReadLabels(CFGFILE *f);                                   /* 0x565640 */
+void cfg_CountValues(CFGFILE *f);                                  /* 0x5657f0 */
+void cfg_ReadValues(CFGFILE *f);                                   /* 0x565960 */
+int cfg_ParseText(CFGFILE *f);                                     /* 0x565b20 */
+int cfg_ParseBinary(CFGFILE *f);                                   /* 0x565e80 */
+int CfgOpen(char *name, CFGFILE *f);                               /* 0x566200 */
+int cfg_Open(char *name);                                          /* 0x5662e0 */
+int CfgClose(CFGFILE *f);                                          /* 0x566300 */
+int cfg_Close(void);                                               /* 0x5663b0 */
+int cfg_CompareName(const void *name, const void *l);              /* 0x5663c0 */
+int CfgFindSection(char *name, CFGFILE *f);                        /* 0x5663e0 */
+int cfg_FindSection(char *name);                                   /* 0x5664f0 */
+int cfg_ReadParsed(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566510 */
+int CfgReadKey(char *key, char *buf, int size, int *num, CFGFILE *f); /* 0x566750 */
+int cfg_ReadKey(char *label, char *key, char *buf, int size, int *num); /* 0x566990 */
+int cfg_GetParsed(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f); /* 0x5669d0 */
+int CfgGetNext(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f); /* 0x566c50 */
+int cfg_GetNext(char *key, char *buf, int size, void *num, int type, int index); /* 0x566ed0 */
+int cfg_FirstParsed(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f); /* 0x566f00 */
+int CfgGetFirst(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f); /* 0x5671f0 */
+int cfg_GetFirst(char *key, char *buf, int size, void *num, int type, int index); /* 0x567480 */
+int CfgGetValue(char *label, char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f); /* 0x5674b0 */
+int cfg_GetValue(char *label, char *key, char *buf, int size, void *num, int type, int index); /* 0x567500 */
+
 /* elements.c: a list of the named primitives of the menus. */
 typedef struct PRIMLIST PRIMLIST;
 typedef struct PRIM {
