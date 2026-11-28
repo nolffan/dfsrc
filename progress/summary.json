@@ -163,19 +163,19 @@
       "kind": "image",
       "middleware": 0,
       "middleware_bytes": 0,
-      "near": 20,
+      "near": 21,
       "near_contradicted": 0,
       "small": 33,
       "started": true,
-      "todo": 53,
+      "todo": 52,
       "unlinked": 3,
-      "unlinked_bytes": 399,
+      "unlinked_bytes": 335,
       "unplaced": 1,
       "unplaced_bytes": 3,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 53,
-      "unwritten_bytes": 18178
+      "unwritten": 52,
+      "unwritten_bytes": 17929
     },
     "UPDATE.EXE": {
       "attempted": 0,
@@ -380,12 +380,12 @@
     "bytes_total": 4294823,
     "funcs": 14436,
     "identical": 180,
-    "near": 40,
+    "near": 41,
     "small": 34,
-    "todo": 14182,
+    "todo": 14181,
     "unplaced": 5,
     "unplaced_bytes": 3063,
-    "unwritten": 14182,
-    "unwritten_bytes": 4250123
+    "unwritten": 14181,
+    "unwritten_bytes": 4249874
   }
 }

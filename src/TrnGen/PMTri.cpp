@@ -23,8 +23,11 @@ void Triangle::ReplaceVertex(Vertex *vold, Vertex *vnew)
 {
 }
 
-Vertex::Vertex(Vector v, int _id)
+Vertex::Vertex(Vector v, int _id) throw()
 {
+	position = v;
+	id = _id;
+	vertices.Add(this);
 }
 
 Vertex::~Vertex()

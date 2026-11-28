@@ -16,6 +16,13 @@
 class Vector
 {
 public:
+	Vector(float _x = 0.0f, float _y = 0.0f, float _z = 0.0f)
+	{
+		x = _x;
+		y = _y;
+		z = _z;
+	}
+
 	float x, y, z;
 };
 
@@ -118,7 +125,7 @@ public:
 class Vertex
 {
 public:
-	Vertex(Vector v, int _id);
+	Vertex(Vector v, int _id) throw();
 	~Vertex();
 	void RemoveIfNonNeighbor(Vertex *n);
 
