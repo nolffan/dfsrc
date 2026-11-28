@@ -617,8 +617,6 @@ int compress_SendPort(void *data, unsigned int size, int to, short port); // 0x5
 u_long net_Address(const char *name, int lookup);            // 0x5c08a0
 char *net_AddressName(struct in_addr addr, char *buf, int size, int lookup); // 0x5c08f0
 unsigned int net_RandomSeed(void);                           // 0x5c0950
-void netsock_SendJoin(int to);                               // 0x5c0990
-void netsock_Join(int addr, short port);                     // 0x5c0a20
 
 // connect.cpp
 // An entry of the session buffer (0x20 entries): a session that the
@@ -633,6 +631,8 @@ struct NETSESSION {
 
 extern void *g_ConnectData;                                  // 0xee0458
 extern int g_ConnectDataSize;                                // 0xee045c
+void connect_SendJoin(int to);                               // 0x5c0990
+void connect_Join(int addr, short port);                     // 0x5c0a20
 void connect_HandleJoinReply(int addr, int port, NETJOINREPLY *r, int size); // 0x5c0a70
 int connect_FindSession(NETSESSIONDESC *desc);               // 0x5c0bb0
 void connect_Thread(void *arg);                              // 0x5c0c20

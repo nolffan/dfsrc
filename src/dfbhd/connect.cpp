@@ -1,7 +1,7 @@
 // connect.cpp -- the client side of the socket layer of the network
 // library: the join thread, the answers of the server, the queues of the
 // client and the search for sessions.
-// Reconstructed for dfsrc from dfbhd.exe (0x5c0a70..0x5c18f0).
+// Reconstructed for dfsrc from dfbhd.exe (0x5c0990..0x5c18f0).
 
 #include <process.h>
 #include <stdlib.h>
@@ -11,6 +11,34 @@
 
 void *g_ConnectData;                                         // 0xee0458
 int g_ConnectDataSize;                                       // 0xee045c
+
+// 0x5c0990: sends the join request (0x1020) of the session.
+void connect_SendJoin(int to)
+{
+    NETJOIN *p = (NETJOIN *)g_NetSock.sysbuffer;
+
+    p->type = 0x1020;
+    p->size = sizeof(NETJOIN);
+    p->guid = g_NetSock.desc.guid;
+    strcpy(p->name, g_NetSock.desc.password);
+    p->id = g_NetSock.sessionid;
+    socket_Send(g_NetSock.sysbuffer, p->size, to);
+}
+
+// 0x5c0a20
+void connect_Join(int addr, short port)
+{
+    g_NetSock.server.state = 2;
+    g_NetSock.server.active = 1;
+    g_NetSock.server.joinaddr = addr;
+    if (g_NetSock.direct) {
+        g_NetSock.connect.serveraddr = addr;
+        g_NetSock.serverport = port;
+    } else {
+        g_NetSock.connect.serveraddr = g_NetSock.localaddr;
+    }
+    connect_Begin();
+}
 
 // 0x5c0a70 (near: registers, size and r swap ebx and ebp; retail adds
 // -0x14): the answer of the server to the join request.
@@ -39,7 +67,7 @@ void connect_HandleJoinReply(int addr, int port, NETJOINREPLY *r, int size)
         g_NetSock.connect.hostid = r->hostid;
         g_NetSock.connect.key = r->key;
         g_NetSock.connect.seed = r->seed;
-        netsock_Join(addr, port);
+        connect_Join(addr, port);
         g_NetSock.connectresult = 0;
         g_NetSock.connectdone = 1;
         return;
@@ -86,7 +114,7 @@ void connect_Thread(void *arg)
             if (from)
                 connect_HandleJoinReply(from, port, (NETJOINREPLY *)g_NetSock.sysbuffer, size);
         }
-        netsock_SendJoin(g_NetSock.sessionaddr);
+        connect_SendJoin(g_NetSock.sessionaddr);
         if (g_NetSock.connectdone)
             break;
         Sleep(1000);

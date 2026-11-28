@@ -1,7 +1,7 @@
 // compress.cpp -- the compression of the network library (the functions of
 // CMPRSS??.DLL, loaded at run time), the compressed send, the close of the
 // socket and the name and address functions.
-// Reconstructed for dfsrc from dfbhd.exe (0x5c05e0..0x5c0a70).
+// Reconstructed for dfsrc from dfbhd.exe (0x5c05e0..0x5c0990).
 
 #include <string.h>
 #include <io.h>
@@ -201,32 +201,4 @@ unsigned int net_RandomSeed(void)
         pop eax
     }
     return GetTickCount() + lo + hi;
-}
-
-// 0x5c0990: sends the join request (0x1020) of the session.
-void netsock_SendJoin(int to)
-{
-    NETJOIN *p = (NETJOIN *)g_NetSock.sysbuffer;
-
-    p->type = 0x1020;
-    p->size = sizeof(NETJOIN);
-    p->guid = g_NetSock.desc.guid;
-    strcpy(p->name, g_NetSock.desc.password);
-    p->id = g_NetSock.sessionid;
-    socket_Send(g_NetSock.sysbuffer, p->size, to);
-}
-
-// 0x5c0a20
-void netsock_Join(int addr, short port)
-{
-    g_NetSock.server.state = 2;
-    g_NetSock.server.active = 1;
-    g_NetSock.server.joinaddr = addr;
-    if (g_NetSock.direct) {
-        g_NetSock.connect.serveraddr = addr;
-        g_NetSock.serverport = port;
-    } else {
-        g_NetSock.connect.serveraddr = g_NetSock.localaddr;
-    }
-    connect_Begin();
 }

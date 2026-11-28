@@ -80,6 +80,11 @@ Sources: `src/dfbhd/`.
   creation of the player before it checks the key of the answer. An
   answer with a wrong key thus also ends the wait of
   `netsock_JoinPlayer`, with the result of that answer.
+* `inet_GetPlayerName` (0x5bd360), the socket driver of the network
+  library: it copies the name of the player (up to 0x80 bytes) with
+  `strcpy` into `g_InetName` (0xecdf88), which has 0x40 bytes. A name of
+  64 characters or more writes into `g_NetSock` (0xecdfc8), the state of
+  the socket layer.
 * `sprite_Add` (0x577a00), the sprites of the menus: it looks for the
   window of the sprite only when the name of the window is "NULL"
   (`!_stricmp(wnd, "NULL")`). A sprite with a real window is thus never
