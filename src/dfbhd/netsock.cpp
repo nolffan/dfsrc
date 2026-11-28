@@ -811,7 +811,7 @@ void netsock_Echo(NETECHO *msg)
 {
     NETMSGHDR r;
 
-    if (g_EchoOn && msg->type == 0x1071 && msg->size == 0x30 && msg->key == g_EchoKey) {
+    if (g_NetAPI.echo.on && msg->type == 0x1071 && msg->size == 0x30 && msg->key == g_NetAPI.echo.key) {
         memset(&r, 0, sizeof(r));
         r.type = 0x1072;
         r.size = 4;
@@ -1330,7 +1330,7 @@ void netsock_Dispatch(int addr, int port)
     case 0x1072:
         break;
     default:
-        g_NetBadMsgs++;
+        g_NetAPI.netbadmsgs++;
         break;
     }
 }

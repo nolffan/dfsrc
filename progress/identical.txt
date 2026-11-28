@@ -680,8 +680,12 @@ dfbhd.exe	sub_5bcbb0
 dfbhd.exe	sub_5bcbe0
 dfbhd.exe	sub_5bcc10
 dfbhd.exe	sub_5bccb0
+dfbhd.exe	sub_5bcd40
 dfbhd.exe	sub_5bce90
+dfbhd.exe	sub_5bcfe0
 dfbhd.exe	sub_5bd0a0
+dfbhd.exe	sub_5bd270
+dfbhd.exe	sub_5bd2e0
 dfbhd.exe	sub_5bd360
 dfbhd.exe	sub_5bd3d0
 dfbhd.exe	sub_5bd400

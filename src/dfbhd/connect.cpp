@@ -211,7 +211,7 @@ void connect_Dispatch(int from)
     case 0x1071:
         break;
     default:
-        g_ClientBadMsgs++;
+        g_NetAPI.clientbadmsgs++;
         break;
     }
     g_NetSock.connect.idle = 0;
@@ -448,18 +448,18 @@ void connect_SendHeartbeat(void)
     int lport;
     NETHEARTBEAT m;
 
-    on = g_MasterOn;
-    addr = g_MasterAddr;
-    port = g_MasterPort;
-    laddr = g_MasterLocalAddr;
-    lport = g_MasterLocalPort;
+    on = g_NetAPI.master.on;
+    addr = g_NetAPI.master.addr;
+    port = g_NetAPI.master.port;
+    laddr = g_NetAPI.master.localaddr;
+    lport = g_NetAPI.master.localport;
     if (on && addr && port && laddr && lport) {
         memset(&m, 0, sizeof(m));
         m.u00 = 0;
         m.type = 0x40;
         m.addr = laddr;
         m.port = lport;
-        m.key = g_MasterKey;
+        m.key = g_NetAPI.master.key;
         socket_SendPort(&m, sizeof(m), addr, port);
     }
 }

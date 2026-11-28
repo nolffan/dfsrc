@@ -59,7 +59,7 @@ struct NETSESSIONDESC {
     unsigned long flags;                        // +0x04, 8: a password
     unsigned long maxplayers;                   // +0x08
     unsigned long numplayers;                   // +0x0c
-    char u10[0x80];                             // +0x10
+    char name[0x80];                            // +0x10
     char password[0x40];                        // +0x90
     GUID instance;                              // +0xd0
     GUID guid;                                  // +0xe0, of the application
@@ -325,6 +325,158 @@ struct NETSOCK {
     int losepackets;                            // +0x440, LOSEPCKT.NFO
 };
 
+// A session that the search found, in the list of NetAPI (0x58 bytes,
+// "NetAPISession"; the name follows it).
+struct NETAPISESSION {
+    class NetAPI *api;                          // +0x00
+    NETAPISESSION *prev;                        // +0x04
+    NETAPISESSION *next;                        // +0x08
+    int index;                                  // +0x0c
+    char *name;                                 // +0x10
+    GUID instance;                              // +0x14
+    GUID guid;                                  // +0x24, of the application
+    int password;                               // +0x34
+    int numplayers;                             // +0x38
+    int maxplayers;                             // +0x3c
+    int user[4];                                // +0x40
+    int u50;                                    // +0x50
+    int u54;                                    // +0x54
+};
+
+// The counters of the socket (socket.cpp).
+struct NETSTATS {
+    int errors;                                 // +0x00
+    int received;                               // +0x04
+    int banned;                                 // +0x08
+    int toolong;                                // +0x0c
+    int badcrc;                                 // +0x10
+    int noexpand;                               // +0x14
+    int ok;                                     // +0x18
+};
+
+// The answer to the echo of a server browser.
+struct NETECHOSTATE {
+    int on;                                     // +0x00
+    int key;                                    // +0x04
+};
+
+// The announce to a master server.
+struct NETMASTER {
+    int on;                                     // +0x00
+    int key;                                    // +0x04
+    int addr;                                   // +0x08
+    int port;                                   // +0x0c
+    int localaddr;                              // +0x10
+    int localport;                              // +0x14
+};
+
+typedef void (*NETNOTIFY)(void);
+
+// The application side of the network library (0x8c bytes, at 0xecdb98).
+class NetAPI {
+public:
+    int init;                                   // +0x00
+    int state;                                  // +0x04, 2: open
+    int u08;                                    // +0x08
+    GUID guid;                                  // +0x0c, of the application
+    NETNOTIFY onbusy;                           // +0x1c, the send queue is full
+    NETNOTIFY onjoin;                           // +0x20, a player joined
+    NETNOTIFY onremove;                         // +0x24, a player was removed
+    NETNOTIFY u28;                              // +0x28
+    NETNOTIFY onsys52;                          // +0x2c, the message 0x1052
+    void (*onsys53)(int id);                    // +0x30, the message 0x1053
+    NETAPISESSION *first;                       // +0x34
+    NETAPISESSION *last;                        // +0x38
+    int count;                                  // +0x3c
+    int changed;                                // +0x40
+    int clientbadmsgs;                          // +0x44
+    int netbadmsgs;                             // +0x48
+    int joins;                                  // +0x4c
+    NETSTATS stats;                             // +0x50
+    NETECHOSTATE echo;                          // +0x6c
+    NETMASTER master;                           // +0x74
+
+    void GetGuid(GUID *g);                      // 0x5baed0
+};
+
+// The open of a driver: the first field is the name of the local host.
+struct NETOPEN {
+    const char *name;                           // +0x00
+};
+
+// The functions of a driver of NetAPI (0x88 bytes): 0x65dee0 DirectPlay
+// (msgbuf.cpp), 0x65e478 the sockets (inet.cpp).
+struct NETDRIVER {
+    int (*Init)(void);                                          // +0x00
+    void (*Shutdown)(void);                                     // +0x04
+    int (*Open)(NETOPEN *o);                                    // +0x08
+    void *u0c;                                                  // +0x0c
+    void *u10;                                                  // +0x10
+    void *u14;                                                  // +0x14
+    void (*Close)(void);                                        // +0x18
+    int (*Enum)(void);                                          // +0x1c
+    int (*StopEnum)(void);                                      // +0x20
+    int (*Join)(NETAPISESSION *s, const char *password);        // +0x24
+    int (*Host)(const char *name, int unused, int maxplayers, const char *password,
+                int u0, int u1, int u2, int u3);                // +0x28
+    int (*Leave)(void);                                         // +0x2c
+    int (*CreatePlayer)(const char *name, int host, void *data, int size); // +0x30
+    int (*DestroyPlayer)(void);                                 // +0x34
+    int (*u38)(void);                                           // +0x38
+    void *(*Receive)(void);                                     // +0x3c
+    int (*Send)(void *data, int size);                          // +0x40
+    int (*Send2)(void *data, int size);                         // +0x44
+    int (*SendTo)(void *data, int size, int to);                // +0x48
+    int (*SendTo2)(void *data, int size, int to);               // +0x4c
+    int (*u50)(void);                                           // +0x50
+    char *(*GetPlayerName)(int id);                             // +0x54
+    int (*u58)(void);                                           // +0x58
+    int (*GetLocalId)(void);                                    // +0x5c
+    void (*StopConnect)(void);                                  // +0x60
+    int (*SetPorts)(short server, unsigned short local);        // +0x64
+    int (*SetPortMode)(int mode);                               // +0x68
+    int (*GetPort)(unsigned long *port);                        // +0x6c
+    int (*SetCompress)(int on);                                 // +0x70
+    int (*GetPlayerAddr)(int id, int *addr);                    // +0x74
+    int (*SendRaw)(void *data, int size, int to, short port);   // +0x78
+    int (*Service)(void);                                       // +0x7c
+    int (*GetPlayerAddrPort)(int id, int *addr, unsigned short *port); // +0x80
+    void (*Update)(void);                                       // +0x84
+};
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// netapi.cpp
+extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern int g_NetPlayerId;                                    // 0x65dcb0, of the last player created
+extern int g_NetLocalId;                                     // 0x65dcb4
+extern int g_NetFromId;                                      // 0x65dcb8, of the last message
+extern int g_NetPlayers;                                     // 0x65dcbc
+extern int g_NetReceived;                                    // 0x65dcc4
+extern int g_NetSysMsgs;                                     // 0x65dcc8
+extern void *g_NetMsgData;                                   // 0x65dccc
+extern int g_NetMsgSize;                                     // 0x65dcd0
+extern unsigned int g_NetRetries;                            // 0x65dcd4
+extern int g_NetIsHost;                                      // 0x65dcd8
+extern void *g_NetJoinUserData;                              // 0x65dcdc
+extern int g_NetJoinUserSize;                                // 0x65dce0
+extern NETDRIVER *g_NetDriver;                               // 0x65dcf0
+NETAPISESSION *netapi_AddSession(NetAPI *api, const char *name, GUID *instance, GUID *guid,
+    int password, int numplayers, int maxplayers, int u0, int u1, int u2, int u3,
+    int a, int b);                                           // 0x5bab50
+NETAPISESSION *netapi_FindSession(NetAPI *api, GUID *instance); // 0x5bad20
+
+// inet.cpp
+extern void *g_InetBuffer;                                   // 0xecdf84
+extern char g_InetName[0x40];                                // 0xecdf88
+extern NETDRIVER g_InetDriver;                               // 0x65e478
+
+#ifdef __cplusplus
+}
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -427,29 +579,6 @@ void netsock_FreeQueues(void);                               // 0x5bfa70
 int netsock_StopQueues(void);                                // 0x5bfa90
 NETCONN *netsock_NewConn(int addr, int port, int key);       // 0x5befa0
 int netsock_InitQueues(void);                                // 0x5bfab0
-
-// netapi.cpp (?): the answer to the echo of a server browser
-extern int g_EchoOn;                                         // 0xecdc04
-extern int g_EchoKey;                                        // 0xecdc08
-
-// netapi.cpp (?): the announce to a master server
-extern int g_MasterOn;                                       // 0xecdc0c
-extern int g_MasterKey;                                      // 0xecdc10
-extern int g_MasterAddr;                                     // 0xecdc14
-extern int g_MasterPort;                                     // 0xecdc18
-extern int g_MasterLocalAddr;                                // 0xecdc1c
-extern int g_MasterLocalPort;                                // 0xecdc20
-
-// msgbuf.cpp: the counters of the socket
-extern int g_ClientBadMsgs;                                  // 0xecdbdc
-extern int g_NetBadMsgs;                                     // 0xecdbe0
-extern int g_SockErrors;                                     // 0xecdbe8
-extern int g_SockReceived;                                   // 0xecdbec
-extern int g_SockBanned;                                     // 0xecdbf0
-extern int g_SockTooLong;                                    // 0xecdbf4
-extern int g_SockBadCrc;                                     // 0xecdbf8
-extern int g_SockNoExpand;                                   // 0xecdbfc
-extern int g_SockOk;                                         // 0xecdc00
 
 // socket.cpp
 extern int g_SocketMode;                                     // 0xed0428

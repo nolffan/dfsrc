@@ -420,15 +420,15 @@ int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int 
         *size = 0;
         if (WSAGetLastError() == WSAEWOULDBLOCK)
             goto done;
-        g_SockErrors++;
+        g_NetAPI.stats.errors++;
         return WSAGetLastError();
     }
-    g_SockReceived++;
+    g_NetAPI.stats.received++;
     if (socket_IsBanned(sa.sin_addr.s_addr)) {
         *from = 0;
         *port = 0;
         *size = 0;
-        g_SockBanned++;
+        g_NetAPI.stats.banned++;
         return 0x66;
     }
     p = (unsigned char *)g_SocketBuffer;
@@ -439,7 +439,7 @@ int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int 
         *from = 0;
         *port = 0;
         *size = 0;
-        g_SockTooLong++;
+        g_NetAPI.stats.toolong++;
         return WSAEMSGSIZE;
     }
     if (len >= 32) {
@@ -519,7 +519,7 @@ int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int 
         *from = 0;
         *port = 0;
         *size = 0;
-        g_SockBadCrc++;
+        g_NetAPI.stats.badcrc++;
         return WSAEFAULT;
     }
 good:
@@ -528,7 +528,7 @@ good:
             *from = 0;
             *port = 0;
             *size = 0;
-            g_SockNoExpand++;
+            g_NetAPI.stats.noexpand++;
             return 0x6a;
         }
         len = g_ExpandBuffer(data, g_CompressData, sizeof(g_CompressData));
@@ -536,13 +536,13 @@ good:
         *from = sa.sin_addr.s_addr;
         *port = ntohs(sa.sin_port);
         *size = len;
-        g_SockOk++;
+        g_NetAPI.stats.ok++;
         return 0;
     }
     *from = sa.sin_addr.s_addr;
     *port = ntohs(sa.sin_port);
     *size = n - hdr;
 done:
-    g_SockOk++;
+    g_NetAPI.stats.ok++;
     return 0;
 }
