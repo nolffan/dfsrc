@@ -148,6 +148,32 @@ int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); /* 0x564d6
 void file_SetPff(int i, PFF *pff);                                 /* 0x564fc0 */
 PFF *file_GetPff(int i);                                           /* 0x565000 */
 
+/* textmgr.c: a text resource (a file of strings with labels). */
+typedef struct TEXTENTRY {
+    char *text;                         /* +0x00 */
+    int unknown04[3];
+} TEXTENTRY;
+typedef struct TEXTLABEL {
+    char *name;                         /* the first name of the group */
+    unsigned int count;                 /* the names of the group */
+} TEXTLABEL;
+typedef struct TEXTLABELS {
+    unsigned int count;
+    TEXTLABEL label[1];                 /* then the names of the labels */
+} TEXTLABELS;
+typedef struct TEXTRES {
+    int unknown00;
+    TEXTLABELS *labels;                 /* +0x04 */
+    int unknown08;
+    unsigned int count;                 /* +0x0c */
+    TEXTENTRY entry[1];                 /* +0x10, then the strings */
+} TEXTRES;
+TEXTRES *text_Load(char *name, int id);                            /* 0x565020 */
+TEXTENTRY *text_Entry(TEXTRES *res, unsigned int i);               /* 0x5650b0 */
+char *text_LabelName(TEXTRES *res, unsigned int i);                /* 0x5650d0 */
+unsigned int text_Count(TEXTRES *res);                             /* 0x565110 */
+TEXTENTRY *text_Find(TEXTRES *res, char *label, char *name);       /* 0x565120 */
+
 #ifdef __cplusplus
 }
 #endif

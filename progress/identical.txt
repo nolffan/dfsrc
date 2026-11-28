@@ -502,6 +502,9 @@ dfbhd.exe	sub_564b30
 dfbhd.exe	sub_564d60
 dfbhd.exe	sub_564fc0
 dfbhd.exe	sub_565000
+dfbhd.exe	sub_5650b0
+dfbhd.exe	sub_5650d0
+dfbhd.exe	sub_565110
 dfbhd.exe	sub_5bfb80
 dfbhd.exe	sub_5bfbc0
 dfbhd.exe	sub_5bfc20
