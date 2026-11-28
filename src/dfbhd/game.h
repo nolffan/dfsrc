@@ -89,4 +89,23 @@ struct IDNAME {
     char *name;
 };
 
+// An entry of a SORTLIST (0x10 bytes).
+struct SORTENTRY {
+    int key;
+    int a, b, c;
+};
+
+// A list of entries that is sorted by their keys (sortlist.cpp); the
+// entries follow the header in the same block.
+struct SORTLIST {
+    int max;                                    // +0x00
+    SORTENTRY *entries;                         // +0x04
+    int count;                                  // +0x08
+
+    SORTENTRY *Add(int key, int a, int b, int c);
+    void Clear(void);
+    void Sort(void);
+    void SortDown(void);
+};
+
 #endif

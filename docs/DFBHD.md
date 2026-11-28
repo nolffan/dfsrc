@@ -153,6 +153,10 @@ linkage has no unwind state for its own `new` expressions either
 * VC6 can inline a function that has a `static` local (`GameText`
   0x4b4dc0 into 0x4b5ba0): all the inlined copies use the one static of
   the file. This proves that the users are in the same object.
+* A `memset` of a small constant size (16 bytes) in a loop is four
+  stores of a zero register that is set again in each iteration
+  (`SORTLIST::Clear` 0x4bd2c0). A copy of a structure field by field
+  and as one structure give different code (`MoveListener` 0x4bd8f0).
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
@@ -174,6 +178,8 @@ Known so far:
 | 0x416fb0..0x4170f0 | `bonefile.cpp` ("bonefile.cpp line: 81"): `LoadBonesFile`, the bones file in one block whose offsets become pointers | 1 row: identical |
 | 0x4170f0..0x418190 | `bone.cpp` ("bone.cpp ln: 178"): the matrices and points of the bones (`.bss` 0x715918..0x71592c), the animation state of a model (`ANIMSTATE`, 0x38 bytes: one animation or a blend of two) | 5 of 8 functions written: 2 identical (`FreeBones`, `InitAnimState`), 3 near (`InitBones`, `SetAnimChannel`, `BlendAnim`: scheduling); 0x4171a0, 0x417450 (with its interior rows) and 0x418060 todo |
 | 0x4b4380..0x4bd200 | `gameloop.cpp` (ours): one object from the XCU entry 0x4b4380 to the `<string>` guard 0x4bd1e0. The session description (`SESSION`, 0xb0 bytes, `g_Session` 0x9fb150: random keys, an id, the names), the frame of the game (`GameLoop`, the menu "Game Loop" at `.data` 0x63fc40: a name, five handlers, "no menu"), the end of a game, the texts of the string tables (`GameText`, `MenuText`: "&" in a debug mode; their static texts prove the extent of the file), the fonts, the text boxes, the triggered texts, the loading and reload screens, the render of a face of the environment map, the respawn menu, the bars, the screenshots (TGA and PCX), the load of a mission. Shared structures: `game.h` | 43 functions written: 34 identical (and the guard), 9 near (`EndGame`: block order; `GameLoop`, `DrawRespawnMenu`, `Screenshot`: registers; `DrawTextBox`, `DrawTextBox2`: the copies of the arguments; `WriteServerInfo`: the inline string copy; `FindNameId`), 1 small (0x4b4960); todo: the loading screen 0x4b5cf0, 0x4b7110, 0x4b7a90, 0x4b8550 (PCX), 0x4b8910 (TGA), 0x4b8ba0 (the load screen), the mission load 0x4b9460 (12988 bytes), 0x4bc7b0, 0x4bced0 |
+| 0x4bd200..0x4bd560 | `sortlist.cpp` (ours): a list of entries of four ints (`SORTLIST`, `game.h`) and its two Shell sorts (the gaps 1, 4, 13, ...) | 6 functions: 6 identical |
+| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours): the sounds of a mission: the sound banks, the dialog file (`.dbf`), the table of the sound names (`.data` 0x6403d8, 0x24 bytes each), the listener and its velocity, the 511 dialog channels (0x9fbb10, 0x2c bytes). `FreeMissionSounds` is not inlined into its callers (`#pragma auto_inline(off)`, as in `aitask.cpp`) | 15 rows: 12 identical (and the empty initialiser), 1 near (`LoadMissionSounds`: scheduling), `PlayDialog` 0x4bda00 and 0x4bdbf0 todo |
 
 ## The map of the whole image
 
@@ -308,8 +314,8 @@ two sides are identical at the retail addresses).
 | 0x4afa70..0x4b3700 | `units.cpp` (ours) | network server | .bss 0x9ed60c..0x9ed6b4, strings 0x63f9d0..0x63fb60 | literal cut; STRSRV23, SPOS/ATT, the units of the players ("Unit #%ld ... disbanded"); uncertain | 44 |
 | 0x4b3700..0x4b4380 | `cheats.cpp` (ours) | network server | strings 0x63fb84..0x63fc20 | literal cut; "ItemDef Mod: Player:%s", "Imposter!!!"; uncertain | 3 |
 | 0x4b4380..0x4bd200 | `gameloop.cpp` (ours) | game loop | .bss 0x9ed6b8..0x9fb430 (`g_Session` 0x9fb150), strings 0x63fc40..0x6403cc | XCU 0x4b4380 opens it; guard 0x4bd1e0 ends it; the static texts "&" (0x63fc94, 0x63fc9c) of `GameText`/`MenuText` are used through all of it (inlined): the rows `textmsg.cpp`, `respawn.cpp`, `screenshot.cpp` and `missionload.cpp` of the first map are this one object; package P7; proven | 50 |
-| 0x4bd200..0x4bd560 | `loadutil.cpp` (ours) | file system | - | after guard 0x4bd1e0; no literals; uncertain | 6 |
-| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours) | file system | .bss 0x9fb440..0x9fbb36, strings 0x6416fc..0x6416fc | XCU 0x4bd560 opens it; dbf; probable | 15 |
+| 0x4bd200..0x4bd560 | `sortlist.cpp` (ours; `loadutil.cpp` in the first map) | game loop | - | after guard 0x4bd1e0; the sorted list (`SORTLIST`); package P7; known | 6 |
+| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours) | sound | .bss 0x9fb440..0x9fbb36, strings 0x6416fc..0x6416fc | XCU 0x4bd560 (empty ctor) opens it; dbf; package P7; known | 15 |
 | 0x4be1f0..0x4bf500 | `dlgsound.cpp` (ours) | sound | .bss 0xa012e4..0xa033c0, strings 0x641708..0x641708 | literal cut; dlg%03i; uncertain | 28 |
 | 0x4bf500..0x4c2780 | `score.cpp` (ours) | game loop | .bss 0xa033c8..0xa034f4, strings 0x641de0..0x641e60 | XCU block 0x4bf500 opens it; literal cut; score.ini, "// NovaLogic Score INI file", FIELD/VAR/GAMETYPE; probable | 23 |
 | 0x4c2780..0x4c5ee0 | `errlog.cpp` (ours) | game loop | - | XCU block 0x4c2780 opens it; literal cut; _errlog.txt, the CPU vendor (AuthenticAMD), the dump files (%X.dmp, %s.map), IsDebuggerPresent, the GUID text; probable | 44 |
