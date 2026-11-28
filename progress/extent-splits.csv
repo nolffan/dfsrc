@@ -1,3 +1,5 @@
 image,addr,reason
 dfbhd.exe,0x004a7c70,"a function start the enumeration merged into 0x004a7b90: decoded from that start, its code ends at 0x004a7c6f (0x004a7c6e `ret` (c3)), then padding to 0x004a7c70, which nothing in that function branches to; 0 call(s) and 1 copy(ies) of the address elsewhere"
 dfbhd.exe,0x00568780,"a function start the enumeration merged into 0x00568770: decoded from that start, its code ends at 0x0056877a (0x00568779 `ret` (c3)), then padding to 0x00568780, which nothing in that function branches to; 0 call(s) and 1 copy(ies) of the address elsewhere"
+dfbhd.exe,0x004ab650,"a function start the enumeration merged into 0x004aabd0: decoded from that start, its code ends at 0x004ab64a (0x004ab649 `ret` (c3)), then padding to 0x004ab650, which nothing in that function branches to; 0 call(s) and 2 copy(ies) of the address elsewhere"
+dfbhd.exe,0x004ab660,"a function start the enumeration merged into 0x004ab650: decoded from that start, its code ends at 0x004ab65b (0x004ab65a `ret` (c3)), then padding to 0x004ab660, which nothing in that function branches to; 0 call(s) and 2 copy(ies) of the address elsewhere"

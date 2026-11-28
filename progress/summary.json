@@ -236,7 +236,7 @@
     "dfbhd.exe": {
       "attempted": 0,
       "bytes_identical": 31561,
-      "bytes_total": 1602182,
+      "bytes_total": 1602171,
       "crt": 1936,
       "crt_bytes": 140875,
       "driver": 0,
@@ -259,7 +259,7 @@
       "unreferenced": 0,
       "unreferenced_bytes": 0,
       "unwritten": 5053,
-      "unwritten_bytes": 1557310
+      "unwritten_bytes": 1557299
     },
     "dfbhdlc.exe": {
       "attempted": 0,
@@ -377,7 +377,7 @@
   "total": {
     "attempted": 0,
     "bytes_identical": 69690,
-    "bytes_total": 4294816,
+    "bytes_total": 4294805,
     "funcs": 14028,
     "identical": 385,
     "near": 76,
@@ -386,6 +386,6 @@
     "unplaced": 32,
     "unplaced_bytes": 17584,
     "unwritten": 13497,
-    "unwritten_bytes": 4188021
+    "unwritten_bytes": 4188010
   }
 }
