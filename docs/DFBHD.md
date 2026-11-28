@@ -140,6 +140,19 @@ linkage has no unwind state for its own `new` expressions either
   a "Static Library" wizard project). `que.cpp` is identical only so
   (`# SUBTRACT CPP /Oy- /Ob2 /G6` in `dfbhd.dsp`); with `/G6`,
   `que_Init` has a different order.
+* A constant argument that VC6 loads into `eax` and pushes (`mov
+  $0xc0c0c0,%eax; push %eax`, or `xor eax,eax; push eax`) is a 4-byte
+  structure that is given by value through a constructor (`GCOLOR` in
+  `game.h`, the colors of GLib2: `DrawBar` 0x4b8180). A plain `int`
+  gives `push imm32`.
+* A copy of a `VECTOR` as one structure (`v = p->pos`) and as three
+  fields (`v.x = p->pos.x; ...`) give different code: the structure copy
+  addresses the source through a separate register, and it changes the
+  base of an induction pointer (`StartPointEffects` 0x4b4f60 is identical
+  only with the three fields).
+* VC6 can inline a function that has a `static` local (`GameText`
+  0x4b4dc0 into 0x4b5ba0): all the inlined copies use the one static of
+  the file. This proves that the users are in the same object.
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
@@ -160,7 +173,7 @@ Known so far:
 | 0x414c20..0x416fb0 | `items.cpp` (the name is not known): the items of the map (people, vehicles, static things: "OITEMS", "MITEMS", "DITEMS", the `.nfo` file, the "PeopleNames"/"WPNames" strings), the one block of the object arrays (`AllocObjects`, at a random offset), the data blocks of the objects (`g_ObjInfos` 0x683f18, 1456 of 0x184 bytes), the counts of the groups (`g_Groups` 0x714430, `GROUPSTATE` in `objtype.h`), the "BMS" map headers. A C++ object: its empty initialiser is 0x414c20, guard 0x416f90. `.bss` from 0x683f10 (`g_NumObjects`) | 14 of about 30 rows written, all 14 identical (0x416880..0x416e80); 0x414c30..0x416870 and 0x416eb0 todo |
 | 0x416fb0..0x4170f0 | `bonefile.cpp` ("bonefile.cpp line: 81"): `LoadBonesFile`, the bones file in one block whose offsets become pointers | 1 row: identical |
 | 0x4170f0..0x418190 | `bone.cpp` ("bone.cpp ln: 178"): the matrices and points of the bones (`.bss` 0x715918..0x71592c), the animation state of a model (`ANIMSTATE`, 0x38 bytes: one animation or a blend of two) | 5 of 8 functions written: 2 identical (`FreeBones`, `InitAnimState`), 3 near (`InitBones`, `SetAnimChannel`, `BlendAnim`: scheduling); 0x4171a0, 0x417450 (with its interior rows) and 0x418060 todo |
-| 0x4b4380..0x4b57e0 | `gameloop.cpp` (ours): the session description (`SESSION`, 0xb0 bytes, `g_Session` 0x9fb150: random keys, an id, the names), the frame of the game (`GameLoop`, the menu "Game Loop"), the end of a game, the texts of the string tables (`GameText`, `MenuText`: "&" in a debug mode), the effects of the user points of the models, the reload of the object definitions. Shared structures: `game.h` | 19 functions: 16 identical, 2 near (`EndGame`: block order; `GameLoop`: registers), 1 below the size that the scorer counts (0x4b4960) |
+| 0x4b4380..0x4bd200 | `gameloop.cpp` (ours): one object from the XCU entry 0x4b4380 to the `<string>` guard 0x4bd1e0. The session description (`SESSION`, 0xb0 bytes, `g_Session` 0x9fb150: random keys, an id, the names), the frame of the game (`GameLoop`, the menu "Game Loop" at `.data` 0x63fc40: a name, five handlers, "no menu"), the end of a game, the texts of the string tables (`GameText`, `MenuText`: "&" in a debug mode; their static texts prove the extent of the file), the fonts, the text boxes, the triggered texts, the loading and reload screens, the render of a face of the environment map, the respawn menu, the bars, the screenshots (TGA and PCX), the load of a mission. Shared structures: `game.h` | 0x4b4380..0x4b8550: 26 functions: 20 identical (and the guard), 6 near (`EndGame`: block order; `GameLoop`, `DrawRespawnMenu`, `Screenshot`: registers; `DrawTextBox`, `DrawTextBox2`: the copies of the arguments), 1 small (0x4b4960); the loading screen 0x4b5cf0 and 0x4b7110.. todo |
 
 ## The map of the whole image
 
@@ -294,11 +307,7 @@ two sides are identical at the retail addresses).
 | 0x4ad230..0x4afa70 | `serverstat.cpp` (ours) | network server | .bss 0x9e476c..0x9ed600, strings 0x63f5f4..0x63f9c4 | literal cut; GameServerBaffleKey, MaxPlayers, MissionName, punt.log; uncertain | 11 |
 | 0x4afa70..0x4b3700 | `units.cpp` (ours) | network server | .bss 0x9ed60c..0x9ed6b4, strings 0x63f9d0..0x63fb60 | literal cut; STRSRV23, SPOS/ATT, the units of the players ("Unit #%ld ... disbanded"); uncertain | 44 |
 | 0x4b3700..0x4b4380 | `cheats.cpp` (ours) | network server | strings 0x63fb84..0x63fc20 | literal cut; "ItemDef Mod: Player:%s", "Imposter!!!"; uncertain | 3 |
-| 0x4b4380..0x4b57e0 | `gameloop.cpp` (ours) | game loop | .bss 0x9fb150 (`g_Session`), strings 0x63fc40..0x63fcbf | XCU 0x4b4380 opens it; the menu "Game Loop" (`.data` 0x63fc40: name, 5 handlers, "no menu"); package P7; known | 19 |
-| 0x4b57e0..0x4b6bd0 | `textmsg.cpp` (ours) | UI/HUD | .bss 0x9ed6b8..0x9ed6b8, strings 0x63fcd0..0x63ff2c | literal cut; the fonts (Impac38b.fnt, Arial16n.fnt), stdbox, "Triggered Text", "Message from Game Server", LT_PRIMARY_*; uncertain | 8 |
-| 0x4b6bd0..0x4b8360 | `respawn.cpp` (ours) | UI/menus | strings 0x63ff3c..0x64002c | literal cut; mnurelod.pcx, strcli*, STROVER_WNDTITLE_LOADOUT, STROVER_RESPAWN*, STROVER_CALLMEDIC; uncertain | 7 |
-| 0x4b8360..0x4b8910 | `screenshot.cpp` (ours) | renderer | .bss 0x9ed6d8..0x9ed6d8, strings 0x640044..0x640084 | literal cut; "Snap Buffer for TGA ss", SS%0.5d.tga/.pcx; probable | 2 |
-| 0x4b8910..0x4bd200 | `missionload.cpp` (ours) | world | .bss 0x9ededc..0x9fb430, strings 0x64009c..0x6403cc | literal cut; MISSIONNAME, SERVERNAME, "Fatal error loading particle d...", 'Mission:"%s"'; guard 0x4bd1e0 ends it; probable | 19 |
+| 0x4b4380..0x4bd200 | `gameloop.cpp` (ours) | game loop | .bss 0x9ed6b8..0x9fb430 (`g_Session` 0x9fb150), strings 0x63fc40..0x6403cc | XCU 0x4b4380 opens it; guard 0x4bd1e0 ends it; the static texts "&" (0x63fc94, 0x63fc9c) of `GameText`/`MenuText` are used through all of it (inlined): the rows `textmsg.cpp`, `respawn.cpp`, `screenshot.cpp` and `missionload.cpp` of the first map are this one object; package P7; proven | 50 |
 | 0x4bd200..0x4bd560 | `loadutil.cpp` (ours) | file system | - | after guard 0x4bd1e0; no literals; uncertain | 6 |
 | 0x4bd560..0x4be1f0 | `dbf.cpp` (ours) | file system | .bss 0x9fb440..0x9fbb36, strings 0x6416fc..0x6416fc | XCU 0x4bd560 opens it; dbf; probable | 15 |
 | 0x4be1f0..0x4bf500 | `dlgsound.cpp` (ours) | sound | .bss 0xa012e4..0xa033c0, strings 0x641708..0x641708 | literal cut; dlg%03i; uncertain | 28 |

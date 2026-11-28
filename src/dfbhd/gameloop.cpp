@@ -1,11 +1,18 @@
 // gameloop.cpp -- the frame of the game: the description of the session
 // (its key, its id, its names), the loop that runs one frame of the game
-// ("Game Loop"), the end of a game and the menus that the frame opens.
-// Reconstructed for dfsrc from dfbhd.exe (0x4b4380..0x4b57e0). The name
-// of the file is ours.
+// ("Game Loop"), the end of a game and the menus that the frame opens,
+// the texts of the string tables, the fonts, the loading and reload
+// screens, the respawn menu, the screenshots and the load of a mission.
+// Reconstructed for dfsrc from dfbhd.exe (0x4b4380..0x4bd200): one
+// object, from the constructor table entry 0x4b4380 to the <string>
+// guard 0x4bd1e0. The static texts "&" of the text functions
+// (0x63fc94..0x63fca8) are used through all of it: the functions that
+// use them inline GameText and MenuText. The name of the file is ours.
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 #include <windows.h>
 #include "object.h"
 #include "game.h"
@@ -59,7 +66,7 @@ void Unknown536f60(void);
 void Unknown445090(void);
 void Unknown4da7a0(void);
 void Unknown4a3180(void);
-void Unknown4f6b60(void *p);
+void FreeFont(FONT *font);                                   // 0x4f6b60
 void Unknown518730(void);
 void Unknown467a70(void);
 void Unknown542640(void);
@@ -148,6 +155,66 @@ int Unknown444ff0(void);
 void Unknown443730(void);
 void ReloadObjects(int show);
 void StartAllPointEffects(void);
+void LoadFont(char *name, FONT *font, int scale);            // 0x4f6ba0
+int FindImage(char *name);                                   // 0x4ea5d0
+void ViewPoint(VIEWPORT *view, int *x, int *y);                    // 0x52ced0
+void DrawBox(int image, int *box, int width, float scale, int color); // 0x4ead00
+int TextWidth(char *text, FONT *font);                       // 0x4f7080
+void DrawFontText(FONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
+void ShowMessage(char *text, int a, int b);                  // 0x462eb0
+void Unknown5a9760(void);
+void Unknown561040(void);
+void Unknown4a8410(void);
+void Unknown4b7110(void);
+void LoadGameFonts(int width);
+void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color);
+void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text);
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color);
+void TriggeredText(int id);
+void Unknown4b5c20(void);
+void GameLoopRestart(void);
+int NewTexture(void);                                        // 0x5acd30
+void FreeTexture(int texture);                               // 0x5acdc0
+void InitImage(IMAGE *image);                                // 0x4ed560
+void LoadPicture(IMAGE *image, char *name);                    // 0x4ed1c0
+void FreeImage(IMAGE *image);                                // 0x4ec3f0
+void TextureFromImage(int texture, void *data, int width, int height, int format, int flags); // 0x5ace40
+void NameTexture(int texture, char *name);                   // 0x5acda0
+int BeginScene(void);                                        // 0x5a9690
+void EndScene(void);                                         // 0x5a96e0
+void FlipScreen(void);                                       // 0x5a9760
+void ClearRect(int *rect, int flags);                        // 0x5a9dd0
+void DrawTexture(int texture, int *rect, int color);         // 0x5ace80
+void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0
+void SetColor(GCOLOR color);                                 // 0x5a9d10
+void SetFogDensity(float density);                           // 0x5a9d40
+void Unknown542d20(void);
+void Unknown4f9d20(void);
+void Unknown542ec0(int a);
+void Unknown542dc0(void);
+void Unknown4fd330(void);
+void Unknown4f9980(int width, int height);
+void Unknown50ea20(void);
+void Unknown50f190(void);
+void Unknown4f9e40(void);
+
+void ShowReloadScreen(void);
+void RenderEnvFace(int unused, int face, int size);
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawRespawnMenu(void);
+void GetOrigin(int *origin);                                 // 0x5a9220
+void SetLineColor(GCOLOR color);                             // 0x5a9d20
+void GMoveTo(int x, int y);                                   // 0x5a9eb0
+void GLineTo(int x, int y);                                   // 0x5aa0a0
+void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
+void SetUnknown63fc38(int value);
+int FileExists(char *name);                                  // 0x564040
+void *MemAlloc(int size, int align, int flags, char *tag);   // 0x5638a0
+void MemFree(void *p);                                       // 0x563a20
+void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
+void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
+void SavePCXShot(char *name);                                // 0x4b8550
+void Screenshot(void);
 void EndGame(void);
 void Unknown4b4900(void);
 void Unknown4b4960(void);
@@ -161,9 +228,6 @@ struct SCOREINFO {
     void Unknown4c24b0(void);                                // 0x4c24b0
 };
 
-struct UNKNOWN0C {
-    int a, b, c;
-};
 
 extern int g_IsServer;                                       // 0x9f2188
 extern int g_Multiplayer;                                    // 0x9f2190
@@ -194,7 +258,7 @@ extern int g_Unknown9f20a0;                                  // 0x9f20a0
 extern int g_Unknown9f72e0;                                  // 0x9f72e0
 extern int g_Unknown9f3744;                                  // 0x9f3744
 extern int g_Unknown9f2468;                                  // 0x9f2468
-extern UNKNOWN0C g_Unknown95b9b0[4];                         // 0x95b9b0
+extern FONT g_Fonts[4];                                      // 0x95b9b0
 extern int g_Unknown9fb148;                                  // 0x9fb148
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
@@ -251,6 +315,32 @@ extern int g_Unknown71571c;                                  // 0x71571c
 extern unsigned char g_Character;                            // 0x9f2150
 extern int g_LoadProgress;                                   // 0x9fb424
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern int g_ScreenWidth;                                    // 0x9f72c0
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0
+extern int g_Unknown9f3700;                                  // 0x9f3700
+
+extern int g_ScreenW;                                        // 0x95b8ac
+extern int g_ScreenH;                                        // 0x95b8b0
+extern int g_EnvPos[3];                                      // 0x9fb13c
+extern char g_Camera[];                                      // 0x715930
+extern int g_FogColor;                                       // 0xb63444
+
+extern int g_ShotFlags;                                      // 0x95b9e8
+extern char g_ShotDir[];                                     // 0x95ba70
+extern int g_ShotNumber;                                     // 0x9ed6d8
+extern int g_Unknown63fc38;                                  // 0x63fc38
+extern char g_NoText[];                                      // 0x71e014
+extern int g_NumPlayers;                                     // 0x7c7284
+struct PLAYERSLOT {
+    int unknown00;
+    struct PLAYERINFO {
+        char unknown00[0x10];
+        char used;                              // +0x10
+        char unknown11[0x20 - 0x11];
+        OBJECT *obj;                            // +0x20
+    } *player;                                  // +0x04
+};
+extern PLAYERSLOT *g_Players;                                // 0x7c7280
 
 // The description of the session (0xb0 bytes, g_Session at 0x9fb150).
 struct SESSION {
@@ -421,10 +511,10 @@ void EndGame(void)
     Unknown4da7a0();
     if (g_Multiplayer)
         Unknown4a3180();
-    Unknown4f6b60(&g_Unknown95b9b0[0]);
-    Unknown4f6b60(&g_Unknown95b9b0[1]);
-    Unknown4f6b60(&g_Unknown95b9b0[2]);
-    Unknown4f6b60(&g_Unknown95b9b0[3]);
+    FreeFont(&g_Fonts[0]);
+    FreeFont(&g_Fonts[1]);
+    FreeFont(&g_Fonts[2]);
+    FreeFont(&g_Fonts[3]);
     Unknown518730();
     Unknown467a70();
     Unknown542640();
@@ -922,4 +1012,455 @@ void StartAllPointEffects(void)
         if (g_Objects2[i].used && *((char *)g_Objects2[i].def + 0x294)
             && !(g_Objects2[i].def->flags & 2))
             StartPointEffects(&g_Objects2[i]);
+}
+
+// 0x4b57e0: loads the fonts of the game for a screen width.
+void LoadGameFonts(int width)
+{
+    char normal[32];
+    char big[32];
+    char impact22[32];
+    char impact38[32];
+    int base;
+    int scale;
+
+    FreeFont(&g_Fonts[0]);
+    FreeFont(&g_Fonts[1]);
+    FreeFont(&g_Fonts[2]);
+    FreeFont(&g_Fonts[3]);
+    base = 640;
+    if (width <= 640) {
+        sprintf(big, "Arial12b.fnt");
+        sprintf(normal, "Arial14n.fnt");
+        base = 640;
+    } else if (width == 800) {
+        sprintf(big, "Arial14b.fnt");
+        sprintf(normal, "Arial14n.fnt");
+        base = 800;
+    } else if (width >= 1024) {
+        sprintf(big, "Arial16b.fnt");
+        sprintf(normal, "Arial16n.fnt");
+        base = 1024;
+    }
+    scale = (width << 16) / base;
+    LoadFont(normal, &g_Fonts[0], scale);
+    LoadFont(big, &g_Fonts[1], scale);
+    sprintf(impact22, "Impac22b.fnt");
+    scale = (width << 16) / 800;
+    LoadFont(impact22, &g_Fonts[2], scale);
+    sprintf(impact38, "Impac38b.fnt");
+    LoadFont(impact38, &g_Fonts[3], scale);
+}
+
+// near: retail stores the copies of y, x2 and y2 back to their own
+// argument slots, and keeps the image in ebx earlier (source shape not
+// found).
+// 0x4b5930: draws a box ("stdbox") from (x, y) to (x2, y2) with a text
+// in it.
+void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color)
+{
+    int px;
+    int tx, ty;
+    int box[4];
+    int image;
+    float scale;
+    unsigned int width;
+    unsigned int margin;
+
+    px = x;
+    tx = x + 15;
+    ty = y + 2;
+    image = FindImage("stdbox");
+    scale = g_ScreenWidth * 0.000625f;
+    ViewPoint(view, &px, &y);
+    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &tx, &ty);
+    box[0] = px;
+    box[1] = y;
+    box[2] = x2;
+    box[3] = y2;
+    if (!text || !*text) {
+        DrawBox(image, box, 0, scale, color);
+        return;
+    }
+    width = TextWidth(text, &g_Fonts[1]) + 2;
+    margin = (unsigned int)(scale * 12.0f);
+    if (width > margin)
+        width -= margin;
+    DrawBox(image, box, width, scale, color);
+    DrawFontText(&g_Fonts[1], tx, ty, text, -1, 1);
+}
+
+// near: as DrawTextBox.
+// 0x4b5a50: the same with a wider margin and a fixed color.
+void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
+{
+    int px;
+    int tx, ty;
+    int box[4];
+    int image;
+    float scale;
+    unsigned int width;
+    unsigned int margin;
+
+    px = x;
+    tx = x + 20;
+    ty = y + 2;
+    image = FindImage("stdbox");
+    scale = g_ScreenWidth * 0.000625f;
+    ViewPoint(view, &px, &y);
+    ViewPoint(view, &x2, &y2);
+    ViewPoint(view, &tx, &ty);
+    box[0] = px;
+    box[1] = y;
+    box[2] = x2;
+    box[3] = y2;
+    if (!text) {
+        DrawBox(image, box, 0, scale, 0xff);
+        return;
+    }
+    width = TextWidth(text, &g_Fonts[1]) + 2;
+    margin = (unsigned int)(scale * 24.0f);
+    if (width > margin)
+        width -= margin;
+    DrawBox(image, box, width, scale, 0xff);
+    DrawFontText(&g_Fonts[1], tx, ty, text, -1, 0);
+}
+
+// 0x4b5b70
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color)
+{
+    DrawTextBox(view, x, y, x2, y2, text, color);
+}
+
+// 0x4b5ba0: shows the triggered text number id ("Triggered Text",
+// "ID%03i").
+void TriggeredText(int id)
+{
+    char key[32];
+    char *text;
+
+    sprintf(key, "ID%03i", id);
+    text = GameText("Triggered Text", key);
+    if (strlen(text))
+        ShowMessage(text, -1, 0x3a2);
+}
+
+// 0x4b5c20
+void Unknown4b5c20(void)
+{
+    Unknown5a9760();
+    __asm emms
+}
+
+// 0x4b5c30: the fourth handler of the menu "Game Loop".
+void GameLoopRestart(void)
+{
+    int i;
+    OBJECT *obj;
+
+    if (!g_Unknown7c72bc)
+        Unknown561040();
+    if (g_Dedicated && g_Multiplayer && g_IsServer) {
+        if (g_Unknown9f3700)
+            Unknown4a8410();
+        else
+            Unknown4b7110();
+    } else if (g_Multiplayer && g_IsServer)
+        Unknown4a8410();
+    else
+        Unknown4b7110();
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        obj->flags &= ~0x1800;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        obj->flags &= ~0x1800;
+    g_Unknown9f3720++;
+    g_Unknown9f3748 = 1;
+}
+
+// 0x4b6bd0: shows the picture of the reload (mnurelod.pcx) on the two
+// buffers of the screen.
+void ShowReloadScreen(void)
+{
+    IMAGE image;
+    int rect[4];
+    int texture;
+
+    texture = NewTexture();
+    if (!texture)
+        return;
+    InitImage(&image);
+    LoadPicture(&image, "mnurelod.pcx");
+    if (!image.data) {
+        FreeTexture(texture);
+        return;
+    }
+    TextureFromImage(texture, image.data, image.width, image.height, 0x300600, 0x40000);
+    NameTexture(texture, "mnurelod.pcx");
+    FreeImage(&image);
+    rect[0] = 0;
+    rect[1] = 0;
+    rect[2] = g_ScreenW;
+    rect[3] = g_ScreenH;
+    BeginScene();
+    ClearRect(0, 3);
+    DrawTexture(texture, rect, 0x7f7f7f);
+    EndScene();
+    FlipScreen();
+    BeginScene();
+    ClearRect(0, 3);
+    DrawTexture(texture, rect, 0x7f7f7f);
+    EndScene();
+    FlipScreen();
+    FreeTexture(texture);
+}
+
+// 0x4b6cd0: renders one face (0..5) of the environment cube map from
+// g_EnvPos.
+void RenderEnvFace(int unused, int face, int size)
+{
+    CAMERA view;
+
+    view.pos[0] = g_EnvPos[2];
+    view.pos[1] = g_EnvPos[1];
+    view.pos[2] = g_EnvPos[0];
+    switch (face) {
+    case 0:
+        view.yaw = 0xc0000000;
+        view.pitch = 0;
+        break;
+    case 1:
+        view.yaw = 0x40000000;
+        view.pitch = 0;
+        break;
+    case 2:
+        view.yaw = 0;
+        view.pitch = 0x40000000;
+        break;
+    case 3:
+        view.yaw = 0;
+        view.pitch = 0xc0000000;
+        break;
+    case 4:
+        view.yaw = 0;
+        view.pitch = 0;
+        break;
+    case 5:
+        view.yaw = 0x80000000;
+        view.pitch = 0;
+        break;
+    }
+    view.roll = 0;
+    view.width = size;
+    view.height = size;
+    view.left = 0;
+    view.top = 0;
+    view.right = size - 1;
+    view.bottom = size - 1;
+    view.fov = 0x5a0000;
+    SetCamera(g_Camera, &view);
+    face = g_FogColor;
+    ((unsigned char *)&face)[3] = 0xff;
+    SetColor(*(GCOLOR *)&face);
+    SetFogDensity(0.999969482421875f);
+    ClearRect(0, 3);
+    Unknown542d20();
+    if (!BeginScene()) {
+        Unknown4f9d20();
+        Unknown542ec0(1);
+        Unknown542dc0();
+        Unknown4fd330();
+        Unknown4f9980(size, size);
+        Unknown50ea20();
+        Unknown50f190();
+        Unknown4f9e40();
+        EndScene();
+    }
+}
+
+// near: registers (y and the loop index are in the other registers).
+// 0x4b6e00: the respawn menu of a cooperative game: the title of the
+// side of the player, then the four classes (CQB, medic, sniper, gunner)
+// with the players of each.
+void DrawRespawnMenu(void)
+{
+    char *text;
+    int y;
+    int c;
+    int i;
+    PLAYERSLOT *slot;
+    PLAYERSLOT::PLAYERINFO *player;
+    OBJECT *obj;
+
+    if (!g_Unknown9f21a4 || g_Unknown9f21a4 == 4 || g_Unknown9f21a4 == 9)
+        return;
+    text = g_NoText;
+    if (g_Player)
+        switch (g_Player->side) {
+        case 1:
+            text = MenuText("client", "strcli05");
+            break;
+        case 2:
+            text = MenuText("client", "strcli06");
+            break;
+        case 3:
+            text = MenuText("client", "strcli17");
+            break;
+        case 4:
+            text = MenuText("client", "strcli18");
+            break;
+        }
+    DrawTextBox(&g_Viewport, 0x18, 0x40, 0xf0, 0x2c0, text, 0xff);
+    y = 0x60;
+    for (c = 5; c <= 8; c++) {
+        text = g_NoText;
+        switch (c) {
+        case 5:
+            text = MenuText("Overlays", "STROVR_CQB");
+            break;
+        case 6:
+            text = MenuText("Overlays", "STROVR_MEDIC");
+            break;
+        case 7:
+            text = MenuText("Overlays", "STROVR_SNIPER");
+            break;
+        case 8:
+            text = MenuText("Overlays", "STROVR_GUNNER");
+            break;
+        }
+        DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_Fonts[1], -0x60, 0);
+        y += 0x12;
+        for (i = 0, slot = g_Players; i < g_NumPlayers; i++, slot++) {
+            player = slot->player;
+            if (player && player->used && (obj = player->obj) != 0 && !(obj->flags & 2)
+                && (OBJFIELD(obj, 0x244) == c || OBJFIELD(obj, 0x244) == c + 4)) {
+                DrawViewText(&g_Viewport, 0x40, y, 0, (char *)obj + 0xc8, &g_Fonts[1],
+                             0xff00ff00, 0);
+                y += 0x10;
+            }
+        }
+        y += 10;
+    }
+}
+
+// 0x4b8180: draws a bar of percent (a black, grey and black frame, then
+// the bar: green to 90, yellow to 100, red to 150, then blinking); mark:
+// the width of 100% and a grey line there, or 0.
+void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
+{
+    int origin[4];
+    int rect[4];
+    int end;
+    int c;
+
+    if (percent < 0)
+        percent = 0;
+    GetOrigin(origin);
+    rect[0] = origin[0] + x;
+    rect[1] = origin[1] + y;
+    rect[2] = rect[0] + w + 6;
+    rect[3] = rect[1] + h + 6;
+    SetColor(GCOLOR(0));
+    ClearRect(rect, 1);
+    rect[0]++;
+    rect[1]++;
+    rect[2]--;
+    rect[3]--;
+    SetColor(GCOLOR(0xc0c0c0));
+    ClearRect(rect, 1);
+    rect[0]++;
+    rect[1]++;
+    rect[2]--;
+    rect[3]--;
+    SetColor(GCOLOR(0));
+    ClearRect(rect, 1);
+    if (mark)
+        end = mark * percent / 100 + rect[0] + 2;
+    else
+        end = (rect[2] - rect[0]) * percent / 100 + rect[0] + 2;
+    if (end < rect[2])
+        rect[2] = end;
+    ClearRect(rect, 1);
+    if (mark) {
+        SetLineColor(GCOLOR(0xa0a0a0));
+        GMoveTo(rect[0] + mark + 1, rect[1]);
+        GLineTo(rect[0] + mark + 1, rect[3]);
+    }
+    rect[0]++;
+    rect[1]++;
+    rect[2]--;
+    rect[3]--;
+    if (percent <= 90)
+        c = 0xff00;
+    else if (percent <= 100)
+        c = 0xe0e000;
+    else if (percent <= 150)
+        c = 0xff0000;
+    else
+        c = (GetTickCount() & 0x100) ? 0xff4040 : 0xa02020;
+    if (color)
+        c = color;
+    SetColor(GCOLOR(c));
+    ClearRect(rect, 1);
+}
+
+// 0x4b8350
+void SetUnknown63fc38(int value)
+{
+    g_Unknown63fc38 = value;
+}
+
+// Saves the screen in the TGA file name.
+inline void SnapTGA(char *name)
+{
+    int rect[4];
+    int w;
+    int h;
+    int size;
+    void *buffer;
+
+    GetOrigin(rect);
+    w = (unsigned short)(rect[2] - rect[0]);
+    h = (unsigned short)(rect[3] - rect[1]);
+    size = w * h;
+    buffer = MemAlloc(size * 4, 0x20, 0, "Snap Buffer for TGA ss");
+    if (buffer) {
+        ReadScreen(0, buffer, size, 1);
+        SaveTGA(name, buffer, w, h);
+        MemFree(buffer);
+    }
+}
+
+// near: registers (retail keeps the size in edi and the buffer in ebx).
+// 0x4b8360: saves a screenshot: SS<n>.tga (or <dir>SS<n>.tga, numbered
+// from g_ShotNumber) or SS<n>.pcx, in the first free number.
+void Screenshot(void)
+{
+    char name[128];
+    int i;
+
+    if (g_ShotFlags & 2) {
+        if (!g_ShotDir[0]) {
+            for (i = 0; i < 99999; i++) {
+                sprintf(name, "SS%0.5d.tga", i);
+                if (!FileExists(name))
+                    break;
+            }
+            if (i < 99999) {
+                SnapTGA(name);
+            }
+        } else if (g_ShotNumber != 99999) {
+            sprintf(name, "%sSS%0.5d.tga", g_ShotDir, g_ShotNumber);
+            SnapTGA(name);
+            g_ShotNumber++;
+        }
+    } else {
+        for (i = 0; i < 99999; i++) {
+            sprintf(name, "SS%0.5d.pcx", i);
+            if (!FileExists(name))
+                break;
+        }
+        if (i < 99999)
+            SavePCXShot(name);
+    }
 }

@@ -30,4 +30,47 @@ struct MODELPOINT {
 #define OBJDEFSIZE 0x7b8
 #define OBJDEFAT(i) ((OBJDEF *)((char *)g_ObjDefs + (i) * OBJDEFSIZE))
 
+// A font (0x0c bytes; g_Fonts, 0x95b9b0: the small and big Arial fonts
+// and the Impact fonts of 22 and 38 points).
+struct FONT {
+    int unknown00[3];
+};
+
+// A picture that is loaded from a file (0x2c bytes).
+struct IMAGE {
+    char unknown00[0x20];
+    short width;                                // +0x20
+    short height;                               // +0x22
+    char unknown24[0x28 - 0x24];
+    void *data;                                 // +0x28
+};
+
+// A view of the world to render (0x40 bytes).
+struct CAMERA {
+    int unknown00;
+    int pos[3];                                 // +0x04
+    int yaw;                                    // +0x10
+    int pitch;                                  // +0x14
+    int roll;                                   // +0x18
+    int width;                                  // +0x1c
+    int height;                                 // +0x20
+    int left;                                   // +0x24
+    int top;                                    // +0x28
+    int right;                                  // +0x2c
+    int bottom;                                 // +0x30
+    int unknown34[2];
+    int fov;                                    // +0x3c, 16.16 degrees
+};
+
+// The view that the menus and the HUD draw in (g_Viewport, 0x9f72c0).
+struct VIEWPORT {
+    int width;                                  // +0x00
+};
+
+// A color of the graphics library (0x00rrggbb), given by value.
+struct GCOLOR {
+    unsigned int rgb;
+    GCOLOR(unsigned int c) { rgb = c; }
+};
+
 #endif
