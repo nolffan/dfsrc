@@ -182,12 +182,13 @@ void mnu_Draw(void)
     cursor_Draw();
 }
 
-/* 0x56f9c0 */
-void mnu_Unknown56f9c0(char *name)
+/* 0x56f9c0: gives the callbacks of the game (by their names) to the
+ * buttons, the screens and the images. */
+void mnu_Bind(void *cb)
 {
-    button_Unknown572120(name);
-    screen_Unknown570800(name);
-    image_Unknown5768f0(name);
+    button_Unknown572120(cb);
+    screen_Bind(cb);
+    image_Unknown5768f0(cb);
 }
 
 /* 0x56f9e0 */

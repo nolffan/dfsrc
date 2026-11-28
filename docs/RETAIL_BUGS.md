@@ -172,6 +172,12 @@ Sources: `src/dfbhd/`.
   of the used or free list (`next`), not with the link by address
   (`anext`, `memmap.c`). Thus it counts the wrong blocks, and the "wasted"
   bytes between two blocks of a list are not the gaps of the heap.
+* `screen_Parse` (`screen.c`, 0x56fe70) reads the default button of a
+  GROUP from the key "GROUP_DEFAULT_BUTTON", but it skips the key
+  "GROUP_DEF_BUTTON" as a companion key. Thus each "GROUP_DEFAULT_BUTTON"
+  pair also becomes an item of type 0 of the screen.
+* `screen_Close` (`screen.c`, 0x570720) calls `cursor_Clear` (0x5774c0)
+  with the name of the cursor, but `cursor_Clear` has no parameter.
 
 * `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
   port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus

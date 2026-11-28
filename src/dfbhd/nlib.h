@@ -688,7 +688,7 @@ int mnu_ParseBlock(MNUBLOCK *b);                                   /* 0x56f6a0 *
 int mnu_Load(char *file);                                          /* 0x56f8e0 */
 void mnu_Update(void);                                             /* 0x56f960 */
 void mnu_Draw(void);                                               /* 0x56f9a0 */
-void mnu_Unknown56f9c0(char *name);                                /* 0x56f9c0 */
+void mnu_Bind(void *cb);                                           /* 0x56f9c0 */
 void mnu_SetSoundFunc(MNUPLAYFUNC f);                              /* 0x56f9e0 */
 void mnu_Clear(void *p, int size);                                 /* 0x56f9f0 */
 void mnu_AllocRaw(void *out, int size, int unused, char *name, int id); /* 0x56fa10 */
@@ -703,19 +703,101 @@ void mnu_SoundNewScreen(void);                                     /* 0x56fdb0 *
 void mnu_SetPlay(MNUPLAYFUNC f);                                   /* 0x56fdd0 */
 void mnu_Play(char *name, char *bank);                             /* 0x56fde0 */
 
-/* The primitives that are not written yet (their names may change). */
+/* screen.c: an item of a screen ([SCREEN], 0xd8 bytes): one pair of the
+ * block, by its type. */
+#define SCR_WND 1
+#define SCR_MUSIC 2
+#define SCR_CURSOR 4
+#define SCR_SCROLL 5
+#define SCR_INIT 6
+#define SCR_GROUP 7
+#define SCR_PUMP 8
+#define SCR_UNINIT 9
+#define SCR_RENDER 10
+#define SCR_BMS 11
+#define SCR_CINE 12
+typedef int (*SCREENFUNC)();
+typedef struct SCREENITEM {
+    char name[32];                      /* the name of the screen */
+    int type;                           /* +0x20 */
+    union {                             /* +0x24 */
+        char name[32];                  /* WND, CURSOR */
+        struct {
+            int var, val;               /* MUSICVARNUM, MUSICVAL */
+        } music;
+        struct {
+            SCREENFUNC fn;              /* +0x24 */
+            char func[32];              /* +0x28 */
+            char data[32];              /* +0x48 */
+        } cb;                           /* INIT, UNINIT, PUMP, RENDER */
+        struct {
+            SCREENFUNC fn;
+            char func[32];
+            float rate;                 /* +0x48, PUMP_RATE (seconds) */
+        } pump;
+        struct {
+            int group;                  /* +0x24 */
+            char button[32];            /* +0x28, GROUP_DEFAULT_BUTTON */
+        } group;
+        struct {
+            char name[32];              /* +0x24 */
+            char func[32];              /* +0x44 */
+            SCREENFUNC fn;              /* +0x64 */
+        } bms;                          /* BMS, CINE */
+        struct {
+            char line[32];              /* +0x24, the value (scroll_Split) */
+            char b[32];                 /* +0x44 */
+            char c[32];                 /* +0x64 */
+            char func[32];              /* +0x84 */
+            char e[32];                 /* +0xa4 */
+            int n[4];                   /* +0xc4 */
+            SCREENFUNC fn;              /* +0xd4 */
+        } scroll;
+    } u;
+} SCREENITEM;
+/* A callback of the game by its name (screen_Bind; 0x28 bytes). */
+typedef struct SCREENCB {
+    char name[32];
+    SCREENFUNC fn;                      /* +0x20 */
+    int unknown24;
+} SCREENCB;
+extern PRIMLIST g_Screens;                                         /* 0xf66120 */
+extern int g_PumpStep;                                             /* 0xf6611c */
+extern SCREENFUNC g_RenderFunc;                                    /* 0xf6612c */
+extern SCREENFUNC g_PumpFunc;                                      /* 0xf66130 */
+extern unsigned int g_PumpTime;                                    /* 0xf66134 */
+void screen_Destroy(void *p);          /* an empty function: folded into 0x5382e0 */
 void screen_Init(void);                                            /* 0x56fe00 */
+SCREENITEM *screen_Add(SCREENITEM *s, int type);                   /* 0x56fe20 */
 int screen_Parse(MNUBLOCK *b);                                     /* 0x56fe70 */
 void screen_DestroyAll(void);                                      /* 0x570490 */
-void screen_Unknown570800(char *name);                             /* 0x570800 */
+void screen_Open(char *name, int value);                           /* 0x5704b0 */
+void screen_Close(char *name);                                     /* 0x570720 */
+void screen_Bind(SCREENCB *cb);                                    /* 0x570800 */
+void screen_SetPump(SCREENITEM *s);                                /* 0x570a30 */
+void screen_SetRender(SCREENITEM *s);                              /* 0x570a70 */
 void screen_Pump(void);                                            /* 0x570a80 */
 void screen_Render(void);                                          /* 0x570ab0 */
+/* The game's music (sndscript.cpp?). */
+void SetMusicVar(int var, int val);                                /* 0x561140 */
+
+/* The primitives that are not written yet (their names may change). */
+void button_SetGroup(int group, char *button);                     /* 0x5724e0 */
+void mnu_Unknown5737e0(void);                                      /* 0x5737e0 */
+int scroll_Split(char *line, char *b, char *c, char *func, char *e,
+                 int *n1, int *n2, int *n3, int *n0);              /* 0x575530 */
+int scroll_Count(char *name);                                      /* 0x5755d0 */
+void scroll_Open(char *name, char *b, char *c, SCREENFUNC fn, char *e, int n1, int n0); /* 0x5755f0 */
+void scroll_Select(char *name, int value);                         /* 0x575980 */
+void scroll_SetSize(char *name, int n2, int n3);                   /* 0x575d40 */
+void image_Unknown576420(void);                                    /* 0x576420 */
+void image_Unknown576460(void);                                    /* 0x576460 */
 void button_Init(void);                                            /* 0x570fb0 */
 int button_Parse(MNUBLOCK *b);                                     /* 0x571820 */
 int button_ParseEscape(MNUBLOCK *b);                               /* 0x571dd0 */
 int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 */
 void button_DestroyAll(void);                                      /* 0x5720b0 */
-void button_Unknown572120(char *name);                             /* 0x572120 */
+void button_Unknown572120(void *cb);                               /* 0x572120 */
 void button_Timer(void);                                           /* 0x572620 */
 void text_Init(void);                                              /* 0x574240 */
 int text_Parse(MNUBLOCK *b);                                       /* 0x574480 */
@@ -725,7 +807,7 @@ void scroll_DestroyAll(void);                                      /* 0x575230 *
 int scroll_Parse(MNUBLOCK *b);                                     /* 0x5752c0 */
 void image_Init(void);                                             /* 0x576400 */
 void image_DestroyAll(void);                                       /* 0x576840 */
-void image_Unknown5768f0(char *name);                              /* 0x5768f0 */
+void image_Unknown5768f0(void *cb);                                /* 0x5768f0 */
 int image_Parse(MNUBLOCK *b);                                      /* 0x576a00 */
 int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b));  /* 0x577fe0 */
 

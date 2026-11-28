@@ -269,6 +269,11 @@ SOURCE=.\menures.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\screen.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\wnd.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
