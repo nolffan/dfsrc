@@ -94,6 +94,10 @@ SOURCE=.\aibrain.cpp
 
 SOURCE=.\aitask.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\aiteam.cpp
+# End Source File
 # End Group
 # End Target
 # End Project

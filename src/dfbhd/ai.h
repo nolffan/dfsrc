@@ -94,11 +94,21 @@ public:
 // A team of soldiers (aiteam.cpp).
 class CAITeam {
 public:
+    CAITeam(int i)
+        : id(i), task(0), unknown1c(0), unknown20(0), unknown24(0), unknown28(0)
+    {
+        unknown2c = 1;
+        unknown30 = 1;
+        unknown34 = 0x34000;
+    }
     virtual ~CAITeam();
 
-    void Update();                              // 0x40dbb0
+    void AddBrain(CAIBrain *brain);             // 0x40d900
+    int RemoveBrain(CAIBrain *brain);           // 0x40d9f0
     void ClearTask();                           // 0x40daf0
-    void RemoveBrain(CAIBrain *brain);          // 0x40d9f0
+    void Reset(CAIBrain *except);               // 0x40db20
+    int Update();                               // 0x40dbb0
+    void Arrange();                             // 0x40dbf0
     CAIBrain *Leader()
     {
         return members.empty() ? 0 : members.front();
@@ -380,7 +390,7 @@ OBJECT *FindObjectById(int id);                              // 0x43c040
 _AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t);   // 0x40d530
 CAITeam *FindTeam(int id);                                   // 0x40e000
 void JoinTeam(CAITeam *team, OBJECT *obj);                   // 0x40e020
-void TeamEvent(CAITeam *team, CAIBrain *brain, int a, int b, int c); // 0x40ea50
+void TeamEvent(CAITeam *team, CAIBrain *brain, int message, int delay, int unused); // 0x40ea50
 }
 
 #endif
