@@ -5,11 +5,12 @@
 // ("bonefile.cpp line: 81").
 
 #include <stdio.h>
+#include <string.h>
 #include "object.h"
 
 // A bone (100 bytes).
 struct BONE {
-    char unknown00[0x28];
+    char name[0x28];                            // +0x00, upper-cased when loaded
     void *unknown28;                            // +0x28
     struct BONE *parent;                        // +0x2c
     char unknown30[100 - 0x30];
@@ -46,7 +47,6 @@ void *MemAllocEx(int size, int align, int flags, char *tag, int pool); // 0x5639
 int FileExists(char *name);                                  // 0x564200
 unsigned int FileSize(char *name);                           // 0x5646d0
 void LoadFile(char *name, void *buf, int offset, unsigned int size); // 0x564d60
-void SetupBone(BONE *b);                                     // 0x5e10be
 BONEFILE *LoadBonesFile(char *name);
 }
 
@@ -80,7 +80,7 @@ BONEFILE *LoadBonesFile(char *name)
     FIXUP(f->unknown40, f, void *);
     FIXUP(f->unknown4c, f, void *);
     for (i = 0, b = f->bones; i < f->numbones; i++, b++) {
-        SetupBone(b);
+        _strupr(b->name);
         if (b->parent)
             FIXUP(b->parent, f, BONE *);
         if (b->unknown28)
