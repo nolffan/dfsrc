@@ -16,6 +16,7 @@
 #include <windows.h>
 #include "object.h"
 #include "game.h"
+#include "nlib.h"
 
 extern "C" {
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
@@ -270,14 +271,13 @@ extern int g_Unknown9fa938;                                  // 0x9fa938
 extern int g_GameState;                                      // 0x9f3704
 extern char g_Unknown9f2f0d;                                 // 0x9f2f0d
 extern CLIENTSTATE g_Client;                                 // 0x71f288
-extern int g_Unknownf65528;                                  // 0xf65528
 extern int g_Unknown95b850;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
 extern int g_Unknown9f72e0;                                  // 0x9f72e0
 extern int g_Unknown9f3744;                                  // 0x9f3744
 extern int g_Unknown9f2468;                                  // 0x9f2468
-extern FONT g_Fonts[4];                                      // 0x95b9b0
+extern FONT g_GameFonts[4];                                      // 0x95b9b0
 extern int g_Unknown9fb148;                                  // 0x9fb148
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
@@ -286,14 +286,10 @@ extern int g_Unknown9f25a0;                                  // 0x9f25a0
 extern int g_Unknown9f259c;                                  // 0x9f259c
 extern int g_Unknown9f211c;                                  // 0x9f211c
 extern int g_Unknowna03398;                                  // 0xa03398
-extern int g_Unknownf65504;                                  // 0xf65504
-extern int g_Unknown655d7c;                                  // 0x655d7c
 extern int g_Unknown9f528c;                                  // 0x9f528c
 extern int g_Unknown9fb14c;                                  // 0x9fb14c
 extern int g_Unknown9fb290;                                  // 0x9fb290
 extern int g_Unknown9f5294;                                  // 0x9f5294
-extern int g_MouseX;                                         // 0xf655ec
-extern int g_MouseY;                                         // 0xf655f0
 extern int g_Unknowna02248;                                  // 0xa02248
 extern int g_Unknowna0224c;                                  // 0xa0224c
 extern int g_Unknown9f3750;                                  // 0x9f3750
@@ -315,7 +311,6 @@ extern int g_Unknown9f3724;                                  // 0x9f3724
 extern int g_Unknown9f3728;                                  // 0x9f3728
 extern int g_Unknown9f3734;                                  // 0x9f3734
 extern int g_Unknown9f3738;                                  // 0x9f3738
-extern int g_Unknownf655a8;                                  // 0xf655a8
 extern int g_Unknown9f372c;                                  // 0x9f372c
 extern int g_Unknown9f36b0;                                  // 0x9f36b0
 extern int g_Unknown95baf0;                                  // 0x95baf0
@@ -545,17 +540,17 @@ void EndGame(void)
     Unknown536f60();
     if (g_Multiplayer)
         Unknown445090();
-    g_Unknown9f209c = g_Unknownf65528;
+    g_Unknown9f209c = g_Sys.windowed;
     g_Unknown9f20a0 = g_Unknown95b850;
     if (!g_IsServer && g_Unknown9f72e0 == 1)
         g_Unknown9f2468 = g_Unknown9f3744;
     Unknown4da7a0();
     if (g_Multiplayer)
         Unknown4a3180();
-    FreeFont(&g_Fonts[0]);
-    FreeFont(&g_Fonts[1]);
-    FreeFont(&g_Fonts[2]);
-    FreeFont(&g_Fonts[3]);
+    FreeFont(&g_GameFonts[0]);
+    FreeFont(&g_GameFonts[1]);
+    FreeFont(&g_GameFonts[2]);
+    FreeFont(&g_GameFonts[3]);
     Unknown518730();
     Unknown467a70();
     Unknown542640();
@@ -619,7 +614,7 @@ int GameLoop(void)
     int x, y, dx, dy, n;
     int i;
 
-    if (g_Unknowna03398 && g_Unknownf65504 && g_Unknown655d7c) {
+    if (g_Unknowna03398 && g_Sys.active && g_AppActive) {
         Unknown568fc0();
         if (Unknown4dc2b0()) {
             g_Unknown9f528c = 0;
@@ -628,8 +623,8 @@ int GameLoop(void)
             g_Unknown9f5294 = 0;
         } else {
             Unknown5678f0();
-            x = g_MouseX * 4;
-            y = g_MouseY * 4;
+            x = g_Mouse.dx * 4;
+            y = g_Mouse.dy * 4;
             n = g_Unknowna02248;
             dx = x / n;
             dy = y / n;
@@ -639,12 +634,12 @@ int GameLoop(void)
             g_Unknown9f5294 = y - dy * n;
             g_Unknown9fb290 = dy;
         }
-    } else if (g_Unknowna0224c && g_Unknownf65504 && g_Unknown655d7c) {
+    } else if (g_Unknowna0224c && g_Sys.active && g_AppActive) {
         g_Unknown9f528c = g_Unknown9fb14c;
         g_Unknown9fb290 = g_Unknown9f5294;
     }
-    g_MouseX = g_Unknown9f3750 + g_Unknown9f528c;
-    g_MouseY = g_Unknown9fb280 + g_Unknown9fb290;
+    g_Mouse.dx = g_Unknown9f3750 + g_Unknown9f528c;
+    g_Mouse.dy = g_Unknown9fb280 + g_Unknown9fb290;
     g_Unknown9f3750 = g_Unknown9f528c;
     g_Unknown9fb280 = g_Unknown9fb290;
     if (CurrentMenu())
@@ -693,8 +688,8 @@ int GameLoop(void)
         g_Unknown9f3724 = g_Unknown9f3720;
         g_Unknown9f3720 = 0;
         g_Unknown9fb400 -= 62;
-        g_Unknown9f3734 = g_Unknownf655a8 - g_Unknown9f3728;
-        g_Unknown9f3728 = g_Unknownf655a8;
+        g_Unknown9f3734 = g_Timer.ticks - g_Unknown9f3728;
+        g_Unknown9f3728 = g_Timer.ticks;
         Unknown425810(&g_Unknown9f3738);
     }
     if (g_Unknowna0224c) {
@@ -720,7 +715,7 @@ int GameLoop(void)
             Unknown55c820();
             if (g_Multiplayer)
                 Unknown445090();
-            g_Unknown9f209c = g_Unknownf65528;
+            g_Unknown9f209c = g_Sys.windowed;
             g_Unknown9f20a0 = g_Unknown95b850;
             if (!g_IsServer && g_Unknown9f72e0 == 1)
                 g_Unknown9f2468 = g_Unknown9f3744;
@@ -1057,10 +1052,10 @@ void LoadGameFonts(int width)
     int base;
     int scale;
 
-    FreeFont(&g_Fonts[0]);
-    FreeFont(&g_Fonts[1]);
-    FreeFont(&g_Fonts[2]);
-    FreeFont(&g_Fonts[3]);
+    FreeFont(&g_GameFonts[0]);
+    FreeFont(&g_GameFonts[1]);
+    FreeFont(&g_GameFonts[2]);
+    FreeFont(&g_GameFonts[3]);
     base = 640;
     if (width <= 640) {
         sprintf(big, "Arial12b.fnt");
@@ -1076,13 +1071,13 @@ void LoadGameFonts(int width)
         base = 1024;
     }
     scale = (width << 16) / base;
-    LoadFont(normal, &g_Fonts[0], scale);
-    LoadFont(big, &g_Fonts[1], scale);
+    LoadFont(normal, &g_GameFonts[0], scale);
+    LoadFont(big, &g_GameFonts[1], scale);
     sprintf(impact22, "Impac22b.fnt");
     scale = (width << 16) / 800;
-    LoadFont(impact22, &g_Fonts[2], scale);
+    LoadFont(impact22, &g_GameFonts[2], scale);
     sprintf(impact38, "Impac38b.fnt");
-    LoadFont(impact38, &g_Fonts[3], scale);
+    LoadFont(impact38, &g_GameFonts[3], scale);
 }
 
 // near: retail stores the copies of y, x2 and y2 back to their own
@@ -1116,12 +1111,12 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
         DrawBox(image, box, 0, scale, color);
         return;
     }
-    width = TextWidth(text, &g_Fonts[1]) + 2;
+    width = TextWidth(text, &g_GameFonts[1]) + 2;
     margin = (unsigned int)(scale * 12.0f);
     if (width > margin)
         width -= margin;
     DrawBox(image, box, width, scale, color);
-    DrawFontText(&g_Fonts[1], tx, ty, text, -1, 1);
+    DrawFontText(&g_GameFonts[1], tx, ty, text, -1, 1);
 }
 
 // near: as DrawTextBox.
@@ -1152,12 +1147,12 @@ void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
         DrawBox(image, box, 0, scale, 0xff);
         return;
     }
-    width = TextWidth(text, &g_Fonts[1]) + 2;
+    width = TextWidth(text, &g_GameFonts[1]) + 2;
     margin = (unsigned int)(scale * 24.0f);
     if (width > margin)
         width -= margin;
     DrawBox(image, box, width, scale, 0xff);
-    DrawFontText(&g_Fonts[1], tx, ty, text, -1, 0);
+    DrawFontText(&g_GameFonts[1], tx, ty, text, -1, 0);
 }
 
 // 0x4b5b70
@@ -1361,13 +1356,13 @@ void DrawRespawnMenu(void)
             text = MenuText("Overlays", "STROVR_GUNNER");
             break;
         }
-        DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_Fonts[1], -0x60, 0);
+        DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_GameFonts[1], -0x60, 0);
         y += 0x12;
         for (i = 0, slot = g_Players; i < g_NumPlayers; i++, slot++) {
             player = slot->player;
             if (player && player->used && (obj = player->obj) != 0 && !(obj->flags & 2)
                 && (OBJFIELD(obj, 0x244) == c || OBJFIELD(obj, 0x244) == c + 4)) {
-                DrawViewText(&g_Viewport, 0x40, y, 0, (char *)obj + 0xc8, &g_Fonts[1],
+                DrawViewText(&g_Viewport, 0x40, y, 0, (char *)obj + 0xc8, &g_GameFonts[1],
                              0xff00ff00, 0);
                 y += 0x10;
             }

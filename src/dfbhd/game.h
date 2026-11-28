@@ -30,7 +30,7 @@ struct MODELPOINT {
 #define OBJDEFSIZE 0x7b8
 #define OBJDEFAT(i) ((OBJDEF *)((char *)g_ObjDefs + (i) * OBJDEFSIZE))
 
-// A font (0x0c bytes; g_Fonts, 0x95b9b0: the small and big Arial fonts
+// A font (0x0c bytes; g_GameFonts, 0x95b9b0: the small and big Arial fonts
 // and the Impact fonts of 22 and 38 points).
 struct FONT {
     int unknown00[3];
