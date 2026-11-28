@@ -18,6 +18,8 @@
 #include "game.h"
 #include "nlib.h"
 
+struct GImage;                                               // glib.h
+
 extern "C" {
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 void DebugPrint(char *text);                                 // 0x5aaff0
@@ -177,13 +179,15 @@ void FreeTexture(int texture);                               // 0x5acdc0
 void InitImage(IMAGE *image);                                // 0x4ed560
 void LoadPicture(IMAGE *image, char *name);                    // 0x4ed1c0
 void FreeImage(IMAGE *image);                                // 0x4ec3f0
-void TextureFromImage(int texture, void *data, int width, int height, int format, int flags); // 0x5ace40
+int GImage_CreateTexture(GImage *img, void *data, int width, int height, int format, unsigned long flags); // 0x5ace40 (glib.h)
 void NameTexture(int texture, char *name);                   // 0x5acda0
 int BeginScene(void);                                        // 0x5a9690
 void EndScene(void);                                         // 0x5a96e0
 void FlipScreen(void);                                       // 0x5a9760
 void ClearRect(int *rect, int flags);                        // 0x5a9dd0
-void DrawTexture(int texture, int *rect, int color);         // 0x5ace80
+// glib.h gives the color as a GColor (0x00rrggbb by value); its constructor
+// is not inline, and the call pushes the constant: thus unsigned long here.
+void GImage_Draw(GImage *img, int *rect, unsigned long color);    // 0x5ace80 (glib.h)
 void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0
 void SetColor(GCOLOR color);                                 // 0x5a9d10
 void SetFogDensity(float density);                           // 0x5a9d40
@@ -1218,7 +1222,7 @@ void ShowReloadScreen(void)
         FreeTexture(texture);
         return;
     }
-    TextureFromImage(texture, image.data, image.width, image.height, 0x300600, 0x40000);
+    GImage_CreateTexture((GImage *)texture, image.data, image.width, image.height, 0x300600, 0x40000);
     NameTexture(texture, "mnurelod.pcx");
     FreeImage(&image);
     rect[0] = 0;
@@ -1227,12 +1231,12 @@ void ShowReloadScreen(void)
     rect[3] = g_ScreenH;
     BeginScene();
     ClearRect(0, 3);
-    DrawTexture(texture, rect, 0x7f7f7f);
+    GImage_Draw((GImage *)texture, rect, 0x7f7f7f);
     EndScene();
     FlipScreen();
     BeginScene();
     ClearRect(0, 3);
-    DrawTexture(texture, rect, 0x7f7f7f);
+    GImage_Draw((GImage *)texture, rect, 0x7f7f7f);
     EndScene();
     FlipScreen();
     FreeTexture(texture);

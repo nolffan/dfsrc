@@ -9,16 +9,23 @@
 // functions inline each other across the old boundary 0x4ca7c0
 // (SetWeapon 0x4c8b80 inlines DropAngle 0x4cd8f0, 0x4c90e0 inlines
 // WeaponDef 0x4cab90), and its .data 0x642558 is used by both halves.
-// Todo: the functions 0x4c9160..0x4ca7c0 (the slots and the action
-// handlers) and the parser ParseWeapon 0x4cb040.
+// Todo: the parser ParseWeapon 0x4cb040.
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "object.h"
 #include "action.h"
 #include "game.h"
 #include "ammodef.h"
+#include "objtype.h"
+
+// The function that a particle of a weapon calls at its end.
+typedef void (*PARTICLEDONE)(int particle, WEAPON *w);
+
+// StartFade (action.cpp) as the weapons call it (three arguments).
+typedef int (*FADEFN)(ACTION *action, WEAPON *w, OBJECT *owner);
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
@@ -26,7 +33,8 @@ unsigned int Crc32(char *p, int n);                          // 0x4c6010
 int FindObjDef(int id);                                      // 0x466cc0
 OBJDEF *NewObjDef(void);                                     // 0x466e10
 void SetPowerupDef(OBJDEF *def);                             // 0x48b3d0
-void FreeModel(void *model, int all);                        // 0x414b80
+void SetAnim(ANIMOBJ *obj, int anim);                        // 0x414b80 (animmap.c)
+void StopAnim(ANIMOBJ *obj);                                 // 0x414640 (animmap.c)
 int LoadAnimMap(char *name, int magic, ANIMOBJ **obj);       // 0x413260
 int AnimId(char *name);                                      // 0x4114f0
 int ActionCheck(ACTION *action);                             // 0x44dbe0 (return 0)
@@ -48,7 +56,7 @@ void MakeWeaponPowerup(WEAPONDEF *def);
 int WeaponCount(void);
 unsigned int WeaponDefCrc(int i);
 void InitWeaponDefs(void);
-void FreeWeaponModels(void);
+void ResetWeaponAnims(void);
 WEAPONDEF *WeaponDef(int i);
 WEAPONDEF *FindWeaponDef(int id);
 WEAPON *FindWeapon(WEAPONDEF *def, WEAPON *slots);
@@ -138,6 +146,32 @@ void ClearWeapons(WEAPON *slots, OBJECT *owner);
 void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);
 void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from);
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);
+void SlotsAmmo(WEAPON *slots, int *ammo, int mode);
+int WeaponRounds(WEAPONDEF *def, int mode);
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);
+void WeaponParticleEnd(int particle, WEAPON *w);
+int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE done);
+int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE done);
+int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done);
+int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done);
+int HasRounds(WEAPON *w, OBJECT *obj);
+void ReloadWeapon(OBJECT *obj, int n);
+int Unknown462830(int what);                                 // 0x462830
+void WeaponShotPlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
+int SoundLength(int sound);                                  // 0x4be1d0
+void Debris(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
+int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
+void Unknown48b090(int a);                                   // 0x48b090
+int SendObjFlag(OBJECT *obj, int v);                         // 0x423e40 (clientmsg.cpp: a char)
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
+int CanFire(WEAPON *w, OBJECT *obj);
+int BelowWater(int z);                                       // 0x43c020
+int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d);  // 0x423bf0
+void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
+void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
+void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);   // 0x4ec330
 void Unknown45f9c0(int what, int time, int arg, int a, int b);  // 0x45f9c0
 void MoveParticle(int particle, VECTOR *pos, USERPOINT *point);  // 0x55ce20
 int IdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c96e0
@@ -151,7 +185,18 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);   
 int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);      // 0x4ca230
 }
 
-extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+extern unsigned short g_9d7a7c;
+extern int g_9f212c;                                         // 0x9f212c
+extern int g_unk7f2dd0;                                      // 0x7f2dd0
+extern int g_IsServer;                                       // 0x9f2188
+extern WEAPON *g_PlayerWeapons;                              // 0x96c298
+extern WEAPON *g_NextWeapon;                                 // 0x96c294, the player's weapon after the change
+extern int g_SwitchTime;                                     // 0x96c2ac
+extern VECTOR g_Recoil;                                      // 0x96c498, the kick of the player's view
+extern int g_AutoReload;                                     // 0x9f2184
+extern int g_96c3e0;                                         // 0x96c3e0
+extern WEAPON *g_PlayerGrenades;                             // 0x96c2a4
+extern int g_PlayerGrenades2;                                // 0x96c2a8                              // 0x9d7a7c
 
 // The handler of an action as UpdateWeapon calls it (three arguments).
 typedef int (*WPNHANDLER)(ACTION *action, WEAPON *w, OBJECT *owner);
@@ -422,16 +467,18 @@ void Unholster(WEAPON *w)
     }
 }
 
-// near: retail adds def->index from memory after the push of esi.
+// near: retail adds def->index from memory after the push of esi, and
+// it does not fold slots into the address of w->def.
 // 0x4c8ff0: the weapon of def in slots (0 when it is there already).
 WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner)
 {
-    slots += def->slot * 25 + def->index;
-    if (!slots->def) {
-        SetWeapon(slots, def, owner);
-        return slots;
-    }
-    return 0;
+    WEAPON *w;
+
+    w = &slots[def->slot * 25 + def->index];
+    if (w->def)
+        return 0;
+    SetWeapon(w, def, owner);
+    return w;
 }
 
 // 0x4c9030: clears the 250 weapons of slots.
@@ -486,6 +533,747 @@ WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from)
         SetWeapon(w, def, owner);
     return w;
 }
+
+// The weapon of slots of the definition i, if the object has it.
+static WEAPON *SlotWeapon(WEAPON *slots, int i)
+{
+    WEAPONDEF *def;
+    WEAPON *w;
+
+    w = 0;
+    if (i) {
+        def = WeaponDef(i);
+        if (def) {
+            w = &slots[def->slot * 25 + def->index];
+            if (!w->def)
+                w = 0;
+        }
+    }
+    return w;
+}
+
+// 0x4c9160: gives owner the weapons of the list list (60 entries) in
+// slots. For the player, it also finds the weapon of the grenades
+// (g_PlayerGrenades): the M203 of the CAR-15 or of the M16, else the
+// medical pack.
+// near: the inlined AddWeapon (as AddWeapon) and the tail of the search
+// for the medical pack (retail returns from its loop).
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list)
+{
+    char text2[128];
+    char text1[128];
+    char text[128];
+    WEAPONDEF *def;
+    WEAPON *w;
+    int n;
+    int i;
+
+    for (n = 0; n < 60; n++) {
+        if (!list[n].used)
+            continue;
+        list[n].def = 0;
+        i = FindWeaponIndex(list[n].name);
+        if (i < 0) {
+            sprintf(text1, "wpnslots_loadall: couldn't find wpn index %s", list[n].name);
+            Error(text1);
+            continue;
+        }
+        def = WeaponDef(i);
+        if (!def) {
+            sprintf(text, "wpnslots_loadall: couldn't find wpn %s", list[n].name);
+            Error(text);
+            continue;
+        }
+        list[n].def = def;
+        if (!AddWeapon(slots, def, owner)) {
+            sprintf(text2, "wpnslots_loadall: overloading wpn %s in category %i rank %i, with wpn %s",
+                def->name, def->slot, def->index, list[n].name);
+            Error(text2);
+        }
+    }
+    if (owner != g_Player)
+        return;
+    g_PlayerGrenades = 0;
+    g_PlayerGrenades2 = 0;
+    w = SlotWeapon(slots, FindWeaponIndex("WPN_CAR15M203HE"));
+    if (!w) {
+        w = SlotWeapon(slots, FindWeaponIndex("WPN_M16M203HE"));
+        FindWeaponIndex("WPN_MEDPACK");
+        if (!w)
+            w = SlotWeapon(slots, FindWeaponIndex("WPN_MEDPACK"));
+    }
+    g_PlayerGrenades = w;
+}
+
+// 0x4c94b0: the rounds of each class of ammunition (30 classes) that the
+// weapons of slots give for the mode mode.
+void SlotsAmmo(WEAPON *slots, int *ammo, int mode)
+{
+    WEAPONDEF *def;
+    int n;
+    int i;
+
+    memset(ammo, 0, 30 * sizeof(int));
+    for (i = 0; i < 250; i++) {
+        def = slots[i].def;
+        if (!def)
+            continue;
+        n = def->unknown10;
+        switch (mode) {
+        case 5:
+        case 9:
+            if (def->modeRounds[0])
+                n = def->modeRounds[0];
+            break;
+        case 6:
+        case 10:
+            if (def->modeRounds[1])
+                n = def->modeRounds[1];
+            break;
+        case 7:
+        case 11:
+            if (def->modeRounds[2])
+                n = def->modeRounds[2];
+            break;
+        case 8:
+        case 12:
+            if (def->modeRounds[3])
+                n = def->modeRounds[3];
+            break;
+        }
+        ammo[def->ammoclass] += n;
+    }
+}
+
+// 0x4c9550: the rounds of def for the mode mode: the modes 5..8 and 9..12
+// have their own counts, if they are set.
+int WeaponRounds(WEAPONDEF *def, int mode)
+{
+    int n;
+
+    n = 0;
+    if (def) {
+        n = def->unknown10;
+        switch (mode) {
+        case 5:
+        case 9:
+            if (def->modeRounds[0])
+                return def->modeRounds[0];
+            break;
+        case 6:
+        case 10:
+            if (def->modeRounds[1])
+                return def->modeRounds[1];
+            break;
+        case 7:
+        case 11:
+            if (def->modeRounds[2])
+                return def->modeRounds[2];
+            break;
+        case 8:
+        case 12:
+            if (def->modeRounds[3])
+                return def->modeRounds[3];
+            break;
+        }
+    }
+    return n;
+}
+
+// 0x4c95c0: the shot of obj from pl with the ammunition ammo: its sound,
+// its effect (in the direction of pl) and the shake of the camera.
+// near: retail keeps cy in the home slot of pl and cp in a frame slot (the
+// order of the declarations does not change it).
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo)
+{
+    EFFECTPARAMS params;
+    AMMODEF *def;
+    int sy, cy, sp, cp;
+
+    ClientShot(pl, obj, 0, 1, ammo, 0, 0);
+    def = &g_AmmoDefs[ammo];
+    if (def->unknown50)
+        PlaySoundDelayed(def->unknown50, &pl->pos, obj);
+    if (!def->unknown54)
+        return;
+    memset(&params, 0, sizeof(params));
+    SinCos2(pl->angle.x, &sy, &cy);
+    SinCos2(pl->angle.y, &sp, &cp);
+    *(int *)(params.unknown00 + 0x18) += FixedMul22(FixedMul22(cy, cp), 0x10000);
+    *(int *)(params.unknown00 + 0x1c) += FixedMul22(FixedMul22(sy, cp), 0x10000);
+    *(int *)(params.unknown00 + 0x20) += FixedMul22(sp, 0x10000);
+    SpawnEffect(obj, &params, &pl->pos, def->unknown54);
+    if (DEFFIELD(def, 0x30))
+        ShakeCamera(obj, &pl->pos, DEFFIELD(def, 0x34));
+}
+
+// 0x4c96e0: the action of the mode idle: it starts the animation 1;
+// without rounds in the clip, it reloads (when the automatic reload is on
+// and there are rounds) or changes to the mode emptyidle.
+int IdleAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    int ammo;
+    int clip;
+
+    if (w->delay || !w->def || w->unknown59 == 4) {
+        WeaponActionEnd(action, w, owner, 0);
+        return 0;
+    }
+    if (w->def->animobj)
+        SetAnim(w->def->animobj, 1);
+    w->unknown59 = 4;
+    if (w->def->unknown0c != -1) {
+        ammo = AmmoCount(w->def->ammoclass, owner);
+        if (w->def->ammoslot)
+            clip = GetSlotAmmo(w->def->ammoslot, owner);
+        else
+            clip = w->rounds;
+        if (!clip) {
+            if (ammo <= 0 || !g_AutoReload) {
+                w->next = 1;
+                if (g_Player != owner && w->def->unknown0c == 1)
+                    g_96c3e0 = 0;
+                return 0;
+            }
+            Reload(w);
+        }
+    }
+    return ((WPNHANDLER)DefaultAction)(action, w, owner);
+}
+
+// 0x4c97e0: the action of the mode emptyidle: it starts the animation 2;
+// it reloads when there are rounds.
+int EmptyIdleAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    int ammo;
+    int clip;
+
+    if (w->delay || !w->def || w->unknown59 == 4) {
+        WeaponActionEnd2(action, w, owner, 0);
+        return 0;
+    }
+    if (w->def->animobj)
+        SetAnim(w->def->animobj, 2);
+    if (w->def->unknown0c != -1) {
+        ammo = AmmoCount(w->def->ammoclass, owner);
+        if (w->def->ammoslot)
+            clip = GetSlotAmmo(w->def->ammoslot, owner);
+        else
+            clip = w->rounds;
+        if (!clip) {
+            if (ammo > 0)
+                Reload(w);
+            else {
+                w->next = 1;
+                if (g_Player != owner && w->def->unknown0c == 1)
+                    g_96c3e0 = 0;
+            }
+        }
+    }
+    w->unknown59 = 4;
+    return ((WPNHANDLER)DefaultAction)(action, w, owner);
+}
+
+// 0x4c98d0: the particle particle of w has ended.
+void WeaponParticleEnd(int particle, WEAPON *w)
+{
+    if (particle == w->particle) {
+        w->particle = 0;
+        w->particlemode = 0;
+    }
+}
+
+// 0x4c98f0: the action of the mode fire: at its start (when the weapon
+// cannot fire it ends); the shot from the place of the weapon, the use of
+// the round, the bursts (the flag "Burst": three shots), the change to
+// the mode recoil, the particle, the noise of the shot, the sound and
+// the heat of the weapon.
+// near: retail loads obj->weapondef again for the second test of
+// unknown44 (after the store of a byte of obj).
+int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
+{
+    PLACE pl;
+    OBJECT *owner;
+    OBJECT *o;
+    int arg;
+    int len;
+
+    owner = w->owner;
+    arg = *(int *)w->unknown5c;
+    if (!owner)
+        return 0;
+    if (w->unknown59 == 1 && !CanFire(w, obj)) {
+        w->delay = action->delay;
+        o = w->owner;
+        if (w->unknown59 == 2)
+            SoundSetEndAction(action, w, o, &o->pos);
+        w->unknown59 = 4;
+        w->delay = 0;
+        return 0;
+    }
+    if (w->delay || !w->def || w->unknown59 == 4) {
+        WeaponActionEnd2(action, w, obj, 0);
+        return 0;
+    }
+    if (obj) {
+        memset(&pl, 0, sizeof(pl));
+        if (g_WeaponDefs[obj->weapondef].unknown44 == 1)
+            *((char *)obj + 0x216) = 0x28;
+        if (g_WeaponDefs[obj->weapondef].unknown44 == 2)
+            *((char *)obj + 0x215) = 8;
+        WeaponShotPlace(&pl, obj, w);
+        ClientShot(&pl, owner, 0, 2, owner->weapondef, w->unknown5b, arg);
+        if (w->def->unknown0c != -1)
+            UseRound(w, owner);
+        if (w->def->flags & 0x20) {
+            if (!w->unknown04)
+                w->unknown04 = 2;
+            else
+                w->unknown04--;
+        }
+        w->next = 3;
+    }
+    WeaponActionEnd(action, w, obj, WeaponParticleEnd);
+    if (action->soundset) {
+        len = SoundLength(action->soundset);
+        if (len)
+            Debris(&owner->pos, len, owner->side, 2, 0, (int)owner, 0x3e);
+    }
+    if (!w->heat && w->def->soundset && obj)
+        PlaySoundSet(w->def->soundset, &obj->pos, obj);
+    w->heat += w->def->stats->unknown24 + w->def->stats->unknown20 + w->unknown00 + 4;
+    if (w->heat > 20)
+        w->heat = 20;
+    w->delay = action->delay;
+    o = w->owner;
+    if (w->unknown59 == 2)
+        SoundSetEndAction(action, w, o, &o->pos);
+    w->unknown59 = 4;
+    return 0;
+}
+
+// 0x4c9b20: the action of the mode recoil: the automatic fire of the
+// player's weapon (the flag "Auto"), the particle, then the change to the
+// next mode: reload, emptyidle, fire (a burst) or idle; and the kick of
+// the player's view (g_Recoil).
+int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
+{
+    OBJECT *owner;
+    int vehicle;
+    int kick;
+    int clip;
+    int ammo;
+
+    vehicle = 0;
+    owner = w->owner;
+    if (w->def)
+        kick = (unsigned char)g_AmmoDefs[w->def->item].unknowncb;
+    else
+        kick = 0x18;
+    if (w->def->unknown0c == -1)
+        clip = 1;
+    else if (w->def->ammoslot)
+        clip = GetSlotAmmo(w->def->ammoslot, obj);
+    else
+        clip = w->rounds;
+    WeaponActionEnd(action, w, obj, 0);
+    if (!w->def || w->unknown59 == 4 || (!action->delaystart && !action->delay)) {
+        if ((w->delay == 1 || w->delay == 0) && owner == g_Player && clip
+            && (w->def->flags & 0x100) && w->unknown04 <= 0 && Unknown462830(0x95))
+            Unknown45f9c0(0x95, g_Time, 0, 0, 0);
+        if (action->delaystart || action->delay)
+            return 0;
+    }
+    if (w->delay)
+        return 0;
+    if (obj->attached && (obj->attached->def->flags & 0x20))
+        vehicle = 1;
+    if (obj != g_Player || (action->particle && w->mode == 3 && (g_9f212c & 1)) || vehicle)
+        ParticleAction(action, w, owner, 0);
+    w->unknown59 = 4;
+    ammo = AmmoCount(w->def->ammoclass, obj);
+    if (owner == g_Player) {
+        if (w->def->unknown0c != -1 && !clip) {
+            if (ammo >= w->def->ammoper * w->def->unknown0c && g_AutoReload) {
+                w->next = 4;
+                return 0;
+            }
+            w->next = 1;
+            if (g_Player != obj && w->def->unknown0c == 1)
+                g_96c3e0 = 0;
+            return 0;
+        }
+        w->next = w->unknown04 ? 2 : 0;
+        if (kick) {
+            int r;
+            int a;
+            int sn, cs;
+
+            g_Recoil.x = -0x800;
+            r = 0x200;
+            a = rand() << 17;
+            SinCos2(a, &sn, &cs);
+            g_Recoil.y = FixedMul22(sn, r);
+            g_Recoil.z = FixedMul22(cs, r);
+        }
+    }
+    w->delay = action->delay;
+    return 0;
+}
+
+// 0x4c9d70: the action of the mode reload: at its start it sends the
+// reload of w (its place in the slots); at its end it changes to idle.
+// near: retail adds slot * 25 to index (ours: index to slot * 25).
+int ReloadAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    OBJECT *o;
+
+    if (!(w->unknown59 & 0x80) && (w->unknown59 & 1)) {
+        SendObjFlag(owner, w->def->slot * 25 + w->def->index);
+        w->unknown59 |= 0x80;
+    }
+    WeaponActionEnd(action, w, owner, 0);
+    if (!w->delay && w->def && w->unknown59 != 4) {
+        w->delay = action->delay;
+        o = w->owner;
+        w->next = 0;
+        if (w->unknown59 == 2)
+            SoundSetEndAction(action, w, o, &o->pos);
+        w->unknown59 = 4;
+        w->unknown04 = 0;
+    }
+    return 0;
+}
+
+// 0x4c9e10: the reload of the weapon n (its place in the slots) of obj:
+// the rounds of the clip go back to the ammunition, and a full clip (or
+// what there is) comes from it.
+void ReloadWeapon(OBJECT *obj, int n)
+{
+    WEAPON *w;
+    int clip;
+    int rounds;
+    int ammo;
+
+    if (obj->def->flags & 0x20)
+        w = VehicleWeapon(obj);
+    else {
+        *((char *)obj + 0x215) = 0x50;
+        if (g_Replay && g_IsServer)
+            w = (WEAPON *)((char *)PlayerAmmo(obj) + 0xe0) + n;
+        else if (g_Player == obj)
+            w = &g_PlayerWeapons[n];
+        else
+            return;
+    }
+    if (!w->def)
+        return;
+    w->unknown59 &= 0x7f;
+    if (w->def->unknown0c == -1)
+        return;
+    if (w->def->ammoslot)
+        clip = GetSlotAmmo(w->def->ammoslot, obj);
+    else
+        clip = w->rounds;
+    if (clip)
+        AddAmmo(clip * w->def->ammoper, w->def->ammoclass, obj);
+    rounds = w->def->ammoper * w->def->unknown0c;
+    ammo = AmmoCount(w->def->ammoclass, obj);
+    if (rounds > ammo)
+        rounds = ammo;
+    TakeAmmo(rounds, w->def->ammoclass, obj);
+    if (w->def->ammoslot)
+        SetSlotAmmo(w->def->ammoslot, obj, rounds / w->def->ammoper);
+    else
+        w->rounds = rounds / w->def->ammoper;
+}
+
+// 0x4c9f90: the action of the mode empty: at its end it changes to
+// emptyidle.
+int EmptyAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    WeaponActionEnd(action, w, owner, 0);
+    if (!w->delay && w->def && w->unknown59 != 4) {
+        w->delay = action->delay;
+        w->next = 1;
+        w->unknown59 = 4;
+    }
+    return 0;
+}
+
+// 0x4c9fe0: the action of the mode switchto: the weapon comes out; the
+// time of the change (w->unknown14, g_SwitchTime for the player) counts
+// up to 0 in steps of 30.
+int SwitchToAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    WeaponActionEnd(action, w, owner, 0);
+    if (!w->delay && w->def && w->unknown59 != 4 && w->unknown59 != 0x40) {
+        w->unknown14 = -900;
+        if (owner == g_Player)
+            g_SwitchTime = -900;
+        w->delay = action->delay;
+        w->next = w->last;
+        w->unknown59 = 4;
+        return 0;
+    }
+    if (owner == g_Player && g_NextWeapon && (g_NextWeapon->def->flags & 0x80))
+        w->unknown14 = -901;
+    if (w->unknown14 > 0) {
+        w->unknown14 = 0;
+        w->delay = 0;
+        w->unknown59 = 4;
+        if (owner == g_Player)
+            ActionCheck((ACTION *)DEFFIELD(w->def, 0xd4));
+    } else {
+        w->unknown14 += 30;
+        w->delay = action->delay;
+    }
+    if (owner == g_Player)
+        g_SwitchTime = w->unknown14;
+    return 0;
+}
+
+// 0x4ca0c0: the action of the mode switchfrom: the weapon goes away; at
+// the end of the time the player's next weapon (g_NextWeapon) becomes the
+// weapon of the player and comes out (the mode switchto).
+int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    WEAPON *cur;
+
+    WeaponActionEnd(action, w, owner, 0);
+    if (!w->delay && w->def && w->unknown59 != 4 && w->unknown59 != 0x40) {
+        w->unknown14 = 0;
+        if (owner == g_Player) {
+            g_SwitchTime = 0;
+            ActionCheck(0);
+        }
+        w->delay = action->delay;
+        w->next = w->last;
+        w->unknown59 = 4;
+        ((FADEFN)StartFade)(action, w, owner);
+        return 0;
+    }
+    if (owner == g_Player && g_NextWeapon
+        && (((WEAPON *)OBJFIELD(owner, 0xdc))->def->flags & 0x80))
+        w->unknown14 = -901;
+    if (w->unknown14 < -900) {
+        w->unknown14 = 0;
+        w->delay = 0;
+        w->unknown59 = 4;
+        if (owner != g_Player)
+            return 0;
+        OBJFIELD(owner, 0xdc) = (int)g_NextWeapon;
+        g_NextWeapon = 0;
+        g_Player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
+        cur = (WEAPON *)OBJFIELD(owner, 0xdc);
+        if (cur && cur->mode != 6) {
+            if (cur->unknown59 == 4 || cur->unknown59 == 0)
+                cur->next = 6;
+            else
+                cur->next = 0;
+        }
+        Unknown48b090(1);
+        w->unknown14 = -901;
+    } else {
+        w->unknown14 -= 30;
+        w->delay = action->delay;
+    }
+    if (owner == g_Player)
+        g_SwitchTime = w->unknown14;
+    return 0;
+}
+
+// 0x4ca230: the action of the mode switchrank: the player's next weapon
+// of the same slot becomes the weapon of the player at once.
+int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
+{
+    if (w->delay || !w->def || w->unknown59 == 4) {
+        WeaponActionEnd2(action, w, owner, 0);
+        return 0;
+    }
+    if (owner == g_Player && g_NextWeapon) {
+        OBJFIELD(owner, 0xdc) = (int)g_NextWeapon;
+        g_NextWeapon = 0;
+        g_Player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
+        w->unknown14 = 0;
+        g_SwitchTime = 0;
+        if (!(((WEAPON *)OBJFIELD(owner, 0xdc))->def->flags & 3))
+            g_96c3e0 = 0;
+        ActionCheck((ACTION *)DEFFIELD(w->def, 0xd4));
+    }
+    w->delay = action->delay;
+    w->next = 0;
+    w->unknown59 = 4;
+    return 0;
+}
+
+// 0x4ca330: the step of an action of w: at its start (the state 1, or
+// 0x40 for a repeat) it starts the animation of the action (for the
+// player), its sound set and its fade, and the particle of the action
+// (with the end function done); later it stops the animation. Retail
+// does not inline it, nor the functions after it to CanFire.
+#pragma auto_inline(off)
+int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE done)
+{
+    OBJECT *owner;
+
+    owner = w->owner;
+    if (w->unknown59 & 1) {
+        w->unknown59 = 2;
+        if (action->unknown14 != -1 && owner == g_Player)
+            SetAnim(w->def->animobj, action->unknown14);
+        SoundSetAction(action, w, owner, &owner->pos);
+        ((FADEFN)StartFade)(action, w, owner);
+        if (done && !w->particle) {
+            ParticleAction(action, w, owner, (int)done);
+            return 0;
+        }
+    } else if (w->unknown59 & 0x40) {
+        w->unknown59 = 2;
+        if (action->unknown14 != -1 && owner == g_Player)
+            SetAnim(w->def->animobj, action->unknown14);
+        SoundSetAction(action, w, owner, &owner->pos);
+        ((FADEFN)StartFade)(action, w, owner);
+        if (action->particle && w->next == 3 && w->mode == 2) {
+            ParticleAction(action, w, owner, (int)done);
+            return 0;
+        }
+    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+        StopAnim(w->def->animobj);
+    return 0;
+}
+
+// 0x4ca450: WeaponActionStep without the particle.
+int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE done)
+{
+    OBJECT *owner;
+
+    owner = w->owner;
+    if (w->unknown59 & 1) {
+        w->unknown59 = 2;
+        if (action->unknown14 != -1 && owner == g_Player)
+            SetAnim(w->def->animobj, action->unknown14);
+        ((FADEFN)StartFade)(action, w, owner);
+        SoundSetAction(action, w, owner, &owner->pos);
+    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+        StopAnim(w->def->animobj);
+    return 0;
+}
+
+// 0x4ca4e0: the step of an action of w. The particle of the player's
+// weapon is drawn only in a vehicle that shows it (the flag 0x20 of its
+// definition) or in the third person view.
+// near: retail pushes the arguments once, before the test of particle, and
+// keeps the call for the other objects apart (ours merges it with the
+// first call).
+int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
+{
+    int particle;
+
+    particle = 0;
+    if (g_Player == owner) {
+        if (owner->attached && (owner->attached->def->flags & 0x20))
+            particle = 1;
+        if ((g_9f212c & 1) && (!g_96c3e0 || g_unk7f2dd0))
+            particle = 1;
+        if (particle)
+            return WeaponActionStep(action, w, owner, done);
+        return WeaponActionStep2(action, w, owner, done);
+    }
+    return WeaponActionStep(action, w, owner, done);
+}
+
+// 0x4ca570: the step of an action of w without its particle; a repeat
+// (the state 0x40) starts only the animation.
+int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE done)
+{
+    OBJECT *owner;
+
+    owner = w->owner;
+    if (w->unknown59 & 1) {
+        w->unknown59 = 2;
+        if (action->unknown14 != -1 && owner == g_Player)
+            SetAnim(w->def->animobj, action->unknown14);
+        SoundSetAction(action, w, owner, &owner->pos);
+        ((FADEFN)StartFade)(action, w, owner);
+    } else if (w->unknown59 & 0x40) {
+        w->unknown59 = 2;
+        if (action->unknown14 != -1 && owner == g_Player)
+            SetAnim(w->def->animobj, action->unknown14);
+    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+        StopAnim(w->def->animobj);
+    return 0;
+}
+
+// 0x4ca630: has w rounds (in its clip, or of its class that obj carries)?
+int HasRounds(WEAPON *w, OBJECT *obj)
+{
+    OBJECT *owner;
+    int clip;
+
+    if (!w || !w->def)
+        return 0;
+    owner = w->owner;
+    if (w->def->unknown0c != -1) {
+        if (w->def->ammoslot)
+            clip = GetSlotAmmo(w->def->ammoslot, owner);
+        else
+            clip = w->rounds;
+        if (clip || AmmoCount(w->def->ammoclass, obj))
+            return 1;
+    } else if (AmmoCount(w->def->ammoclass, obj))
+        return 1;
+    return 0;
+}
+
+// 0x4ca6a0: can w fire for obj? Not in a jump (without "OkWhileJumping"),
+// not under the water (without "Underwater": the mode empty); without
+// rounds it changes to the mode emptyidle, or reloads (the mode recoil).
+int CanFire(WEAPON *w, OBJECT *obj)
+{
+    OBJECT *owner;
+    int clip;
+    int n;
+
+    if (!w)
+        return 0;
+    if (!w->def)
+        return 0;
+    owner = w->owner;
+    if (!(w->def->flags & 0x2000) && obj && (obj->flags & 0x2000) && obj->motion[2] > 0)
+        return 0;
+    if ((owner->flags & 0x20000) && BelowWater(owner->pos.z) && !(w->def->flags & 4)) {
+        w->next = 5;
+        return 0;
+    }
+    if (w->def->unknown0c != -1) {
+        if (w->def->ammoslot)
+            clip = GetSlotAmmo(w->def->ammoslot, owner);
+        else
+            clip = w->rounds;
+        if (clip)
+            return 1;
+        if (!AmmoCount(w->def->ammoclass, obj)) {
+            w->next = 1;
+            return 0;
+        }
+        w->next = 3;
+        return 0;
+    }
+    n = AmmoCount(w->def->ammoclass, obj);
+    if (g_GameFlags & 0x100)
+        return 1;
+    if (n >= 0 && n < w->def->ammoper) {
+        w->next = 1;
+        return 0;
+    }
+    if (n > 0 && n < w->def->ammoper) {
+        w->next = 1;
+        return 0;
+    }
+    return 1;
+}
+#pragma auto_inline(on)
 
 // The item definition with the id id.
 static OBJDEF *ObjDefById(int id)
@@ -595,7 +1383,7 @@ void InitWeaponDefs(void)
         def->unknown0c = 1;
         def->unknown10 = -1;
         def->slot = 0;
-        memset(def->unknown14, 0, sizeof(def->unknown14));
+        memset(def->modeRounds, 0, sizeof(def->modeRounds));
         def->item = -1;
         def->fpmodel = 0;
         def->unknownc4 = 0;
@@ -615,8 +1403,8 @@ void InitWeaponDefs(void)
     FinishWeaponDef(def);
 }
 
-// 0x4cab60: frees the models of the weapon definitions.
-void FreeWeaponModels(void)
+// 0x4cab60: sets the anim objects of the definitions to the animation 1.
+void ResetWeaponAnims(void)
 {
     int i;
     WEAPONDEF *def;
@@ -624,7 +1412,7 @@ void FreeWeaponModels(void)
     def = g_WeaponDefs;
     for (i = NUMWEAPONDEFS; i; i--, def++)
         if (def->animobj)
-            FreeModel(def->animobj, 1);
+            SetAnim(def->animobj, 1);
 }
 
 // 0x4cab90: the definition i (1..59), if it is loaded.
@@ -876,7 +1664,7 @@ void FinishWeaponDef(WEAPONDEF *def)
         }
     }
     if (def->animobj)
-        FreeModel(def->animobj, 1);
+        SetAnim(def->animobj, 1);
     MakeWeaponPowerup(def);
 }
 

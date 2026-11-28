@@ -29,7 +29,7 @@ struct WEAPONDEF {
     int id;                                     // +0x08
     int unknown0c;                              // +0x0c, 1 by default; -1: no reload
     int unknown10;                              // +0x10, -1 by default
-    int unknown14[4];                           // +0x14
+    int modeRounds[4];                          // +0x14, the rounds for the modes 5..8 (and 9..12)
     int item;                                   // +0x24, the ammunition (g_AmmoDefs)
     unsigned int flags;                         // +0x28
     int unknown2c;                              // +0x2c
@@ -37,7 +37,9 @@ struct WEAPONDEF {
     int unknown34;                              // +0x34
     int clipsize;                               // +0x38
     int rounds;                                 // +0x3c
-    char unknown40[0x54 - 0x40];
+    int unknown40;                              // +0x40
+    int unknown44;                              // +0x44, 1 and 2 set bytes of the shooter (FireAction)
+    char unknown48[0x54 - 0x48];
     int itemid;                                 // +0x54, the id of its item (powerup) definition
     int ammoclass;                              // +0x58, the class of its ammunition (CLASS_*)
     int ammoslot;                               // +0x5c, 1..9: the clips are counted in g_SlotAmmo
@@ -102,7 +104,7 @@ struct WEAPON {
     char unknown40[0x59 - 0x40];
     char unknown59;                             // +0x59, the state of the action
     char heat;                                  // +0x5a
-    char unknown5b;                             // +0x5b
+    unsigned char unknown5b;                    // +0x5b, the argument of FireAt
     char unknown5c[0x60 - 0x5c];
 };
 
@@ -160,6 +162,15 @@ struct PLAYERAMMO {
 
 // The action of a weapon definition for a mode.
 #define WPNACTION(def, i) (((WEAPONDEF *)(def))->actions[i])
+
+// An entry of a list of the weapons that an object carries (0x28 bytes,
+// 60 entries; LoadWeaponSlots): a flag (0: the entry is free), the name
+// of the weapon and its definition.
+struct WPNSLOT {
+    char used;
+    char name[0x23];                            // +0x01
+    WEAPONDEF *def;                             // +0x24
+};
 
 // The saved state of a weapon (0x0c bytes).
 struct WEAPONSAVE {
