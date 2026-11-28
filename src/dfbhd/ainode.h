@@ -126,9 +126,11 @@ struct KDNODE {
     LIST nodes;                                 // the AI nodes of a leaf
 };
 
+extern "C" {
 void *MemAlloc(int size, int align, int flags, char *tag);  // 0x5638a0
 void MemFree(void *p);                                      // 0x563a20
 int Distance(int adx, int ady, int adz);                    // 0x55e6a0
+}
 
 inline int Dist(int dx, int dy, int dz)
 {
@@ -137,6 +139,32 @@ inline int Dist(int dx, int dy, int dz)
 
 #define DIST(dx, dy, dz) Distance(abs(dx), abs(dy), abs(dz))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+// The functions of ainode.cpp (C linkage, as all the functions of the
+// game).
+extern "C" {
+int ResetAINodes(void);
+void FreeAINodes(void);
+void FreeNodeTree(KDNODE *tree);
+int SplitNodeTree(KDNODE *tree);
+int NumAINodes(void);
+int NodeRadius(unsigned short node);
+float NodeCover(unsigned short n, OBJECT *obj);
+unsigned short FindNearestNode(VECTOR *pos, int maxdist, OBJECT *obj);
+int GetUnk680d0c(void);
+void UseNode(OBJECT *obj);
+void UnuseNode(OBJECT *obj);
+int NodeDistance(unsigned short a, unsigned short b);
+int CompareNodes(const void *a, const void *b);
+int FindNodeLink(unsigned short a, unsigned short b);
+unsigned char NodeLinkFlags(unsigned short n, int link);
+void SortNodes(VECTOR *pos, unsigned short *nodes, int count);
+TEAMNODES *GetTeamNodes(int team);
+int LoadAINodes(char *name);
+void LoadMapAINodes(void);
+int GetNodeVars(int *vars);
+void SetNodeVars(int *vars, int size);
+}
 
 extern ARRAY<AINODE> g_AINodes;                             // 0x680090
 extern TEAMNODES g_TeamNodes[256];                          // 0x67ac90

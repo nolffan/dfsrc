@@ -24,6 +24,7 @@ extern int g_NumObjects;                                     // 0x683f10
 extern char g_MapName[];                                     // 0x9f1f62
 
 // Functions of other objects.
+extern "C" {
 void ListInit(LIST *list, int size);                         // 0x467540
 void ListFree(LIST *list);                                   // 0x467560
 LINK *ListAdd(LIST *list);                                   // 0x4675b0
@@ -39,6 +40,7 @@ int FileExists(char *name);                                  // 0x564200
 void FileOpen(char *name);                                   // 0x564380
 int FileRead(void *buf, int size);                           // 0x564610
 unsigned int FileSize(char *name);                           // 0x5646d0
+}
 
 ARRAY<AINODE> g_AINodes;                                     // 0x680090
 VECTOR *g_SortPos;                                           // 0x68009c
@@ -83,8 +85,6 @@ int g_unk61f83c = 1;
 int g_unk61f840 = 0x24;
 int g_unk61f844 = 8;
 extern int g_unk7f2e18, g_unk7f2e1c, g_unk7f2e20;
-
-void FreeNodeTree(KDNODE *tree);
 
 // 0x4066d0
 int ResetAINodes(void)

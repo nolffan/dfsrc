@@ -45,6 +45,9 @@ Sources: `src/dfbhd/`.
   not read the nodes but continues. The size test for the node variables
   then uses the node count of the file, thus it reads the start of the
   node records as the count of the variables.
+* `_AITaskFollow::Update` (0x40a671): before it goes to the second
+  target, it tests the node of the first target against 0, not against
+  "no node" (0xffff) as the first test (0x40a5b3) does.
 
 ## The mod tools
 
