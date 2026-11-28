@@ -414,7 +414,7 @@ two sides are identical at the retail addresses).
 | 0x5bc920..0x5bd870 | `inet.cpp` (ours) | network library | .bss 0xecdf68..0xecdf88, strings 0x65e500..0x65e564 | XCU block 0x5bc920 opens it; literal cut; "MessageBuffer (inet_Init)", "file buffer (NetFile::Load)", _nstmout.txt, _nsinv.txt, _nsnoj.txt; probable | 44 |
 | 0x5bd870..0x5bfc90 | `netsock.cpp` (ours) | network library | .bss 0xecdfc8..0xece420, strings 0x65e570..0x65e728 | literal cut; NetSock.enumthread, NetSock.serverthread, CUST_ID.DAT, LOSEPCKT.NFO, netdump.txt, "%s joined", "%s removed"; uncertain | 84 |
 | 0x5bfc90..0x5c05e0 | `socket.cpp` (ours) | network library | .bss 0xed0428..0xed042c, strings 0x65eb48..0x65eb48 | literal cut; "local_buffer (socket_CommonInit)"; uncertain | 8 |
-| 0x5c05e0..0x5c0a70 | `compress.cpp` (ours) | network library | .bss 0xed0430..0xee0454, strings 0x65eb6c..0x65eba0 | literal cut; init_compression, CMPRSS??.DLL (LoadLibrary); probable | 12 |
+| 0x5c05e0..0x5c0a70 | `compress.cpp` (ours) | network library | .bss 0xed0430..0xee0454, strings 0x65eb6c..0x65eba0 | literal cut; init_compression, CMPRSS??.DLL (LoadLibrary); `socket.cpp` (ours) writes its `g_Socket` (0xed043c) and its buffer (0xee0444): the two are probably one object; written: 12 functions, 11 identical, `net_Address` near | 12 |
 | 0x5c0a70..0x5c18f0 | `connect.cpp` (ours) | network library | .bss 0xee0458..0xee045c, strings 0x65ebb0..0x65ebb0 | literal cut; connect_data_ptr; uncertain | 35 |
 | 0x5c18f0..0x5c1bd0 | `que.cpp` (ours) | network library | strings 0x65ebc4..0x65ec28 | literal cut; que->QueBuffer, "QUE FULL", "NEGATIVE QUE COUNT"; 0x5c1bd0 and later are libcmt (the floating-point init, `sprintf`); written: 5 functions, 4 identical, `que_Add` near | 7 |
 
