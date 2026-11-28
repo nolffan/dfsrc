@@ -21,8 +21,8 @@ void que_Init(QUE *q)
 // 0x5c1930
 void que_Log(const char *msg, int count)
 {
-    if (g_NetDump && g_NetDumpFile)
-        fprintf(g_NetDumpFile, "\n***** %s [num msgs = %d] *****\n\n", msg, count);
+    if (g_NetSock.dump && g_NetSock.dumpfile)
+        fprintf(g_NetSock.dumpfile, "\n***** %s [num msgs = %d] *****\n\n", msg, count);
 }
 
 // 0x5c1960. When the queue has no entries, it stays locked (see

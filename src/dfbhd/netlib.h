@@ -33,6 +33,15 @@ extern "C" {
 // inet.cpp
 void *net_Alloc(int size, int flags, const char *name);      // 0x5bc960
 void net_Free(void *p);                                      // 0x5bca70
+int netfile_Exists(const char *name);                        // 0x5bd600
+void *netfile_Load(const char *name, int *size);             // 0x5bd680
+
+// gateapi.c
+int gate_StrEqual(const char *a, const char *b);             // 0x5b8e40
+
+#ifdef __cplusplus
+}
+#endif
 
 // The join request (0x1020) of a client (0x58 bytes).
 struct NETJOIN {
@@ -43,23 +52,231 @@ struct NETJOIN {
     char name[0x40];                            // +0x18
 };
 
-// gateapi.c
-int gate_StrEqual(const char *a, const char *b);             // 0x5b8e40
+// The description of a session (0x100 bytes; DirectPlay's DPSESSIONDESC2
+// has a similar start).
+struct NETSESSIONDESC {
+    unsigned long size;                         // +0x00, 0x100
+    unsigned long flags;                        // +0x04, 8: a password
+    unsigned long maxplayers;                   // +0x08
+    unsigned long numplayers;                   // +0x0c
+    char u10[0x80];                             // +0x10
+    char name[0x50];                            // +0x90, of the player or the password
+    GUID guid;                                  // +0xe0
+    int uf0[4];                                 // +0xf0
+};
+
+// The data of a player that the caller gives (0x98 bytes).
+struct NETPLAYERINFO {
+    char u00[0x80];                             // +0x00
+    void *userbuffer;                           // +0x80
+    unsigned long usersize;                     // +0x84
+    char custid[16];                            // +0x88, from CUST_ID.DAT
+};
+
+// A connection of the server (0x20 bytes).
+struct NETCONN {
+    int used;                                   // +0x00
+    int addr;                                   // +0x04
+    int u08;                                    // +0x08
+    int player;                                 // +0x0c
+    int ctx;                                    // +0x10
+    int port;                                   // +0x14
+    int u18;                                    // +0x18
+    int u1c;                                    // +0x1c
+};
+
+// A player of the server (0xbc bytes).
+struct NETPLAYER {
+    NETPLAYERINFO info;                         // +0x00
+    int ctx;                                    // +0x98
+    int used;                                   // +0x9c
+    int id;                                     // +0xa0, 0x10000 + the index
+    NETCONN *conn;                              // +0xa4
+    int ua8[5];                                 // +0xa8
+};
+
+// The state of the server ("NetSock.serverthread", 0x10c bytes).
+struct NETSERVER {
+    int active;                                 // +0x00
+    NETSESSIONDESC desc;                        // +0x04
+    int state;                                  // +0x104, 1 the host, 2 a client
+    int joinaddr;                               // +0x108
+};
+
+// The state of the connection to a server (0x130 bytes).
+struct NETCONNECT {
+    int serveraddr;                             // +0x00
+    int u04;                                    // +0x04
+    int stop;                                   // +0x08
+    int running;                                // +0x0c
+    int joins;                                  // +0x10
+    int joining;                                // +0x14
+    int done;                                   // +0x18
+    int result;                                 // +0x1c
+    NETPLAYERINFO info;                         // +0x20
+    int ub8;                                    // +0xb8
+    int id;                                     // +0xbc
+    int destroying;                             // +0xc0
+    int destroydone;                            // +0xc4
+    int destroytime;                            // +0xc8
+    int destroyid;                              // +0xcc
+    int ud0[2];                                 // +0xd0
+    int leaving;                                // +0xd8
+    int leavedone;                              // +0xdc
+    int leavetime;                              // +0xe0
+    int ue4[2];                                 // +0xe4
+    QUE recvq;                                  // +0xec
+    QUE sendq;                                  // +0x100
+    int localid;                                // +0x114
+    int u118[4];                                // +0x118
+    int key;                                    // +0x128
+    int u12c;                                   // +0x12c
+};
+
+// The header of a message of the session (0xc bytes, then the data).
+struct NETMSG {
+    unsigned short type;                        // +0x00
+    unsigned short size;                        // +0x02, with a header of 0x10 bytes
+    int key;                                    // +0x04
+    int u08;                                    // +0x08
+};
+
+// The ping (0x1012) and its answer.
+struct NETPING {
+    unsigned short type;                        // +0x00
+    unsigned short timehi;                      // +0x02
+    unsigned short size;                        // +0x04
+    unsigned short timelo;                      // +0x06
+};
+
+struct NETPINGREPLY {
+    NETPING ping;                               // +0x00
+    unsigned short port;                        // +0x08
+    int addr;                                   // +0x0c
+};
+
+// The callback of the search for sessions: an entry of the session
+// buffer (0x110 bytes) and the context.
+typedef void (*NETENUMCALLBACK)(void *session, void *ctx);
+
+// The state of the socket layer ("NetSock", 0x444 bytes, at 0xecdfc8).
+struct NETSOCK {
+    int init;                                   // +0x000
+    int open;                                   // +0x004
+    char localname[0x20];                       // +0x008
+    int localaddr;                              // +0x028
+    NETSERVER server;                           // +0x02c
+    int enumrunning;                            // +0x138
+    int stopenum;                               // +0x13c
+    NETENUMCALLBACK enumcallback;               // +0x140
+    void *enumctx;                              // +0x144
+    int enumarg;                                // +0x148
+    GUID enumguid;                              // +0x14c
+    void *sessionbuffer;                        // +0x15c, "NetSock.enumthread.SessionBuffer"
+    int u160;                                   // +0x160
+    int connecting;                             // +0x164
+    int u168;                                   // +0x168
+    int connectresult;                          // +0x16c
+    NETSESSIONDESC desc;                        // +0x170, of the session to join
+    int stopconnect;                            // +0x270
+    int sessionid;                              // +0x274
+    int u278;                                   // +0x278
+    NETCONN *conns;                             // +0x27c
+    NETPLAYER *players;                         // +0x280
+    NETPLAYER *localplayer;                     // +0x284
+    unsigned char u288[8];                      // +0x288
+    QUE recvq;                                  // +0x290
+    QUE sendq;                                  // +0x2a4
+    int u2b8;                                   // +0x2b8
+    int seed;                                   // +0x2bc
+    NETCONNECT connect;                         // +0x2c0
+    void *sysbuffer;                            // +0x3f0
+    void *userbuffer;                           // +0x3f4
+    int buffersize;                             // +0x3f8
+    int dump;                                   // +0x3fc
+    struct _iobuf *dumpfile;                    // +0x400
+    unsigned short serverport;                  // +0x404
+    unsigned short localport;                   // +0x406
+    int portmode;                               // +0x408
+    int u40c;                                   // +0x40c
+    int u410;                                   // +0x410
+    int u414;                                   // +0x414
+    int u418;                                   // +0x418
+    int pinging;                                // +0x41c
+    int pingresult;                             // +0x420, 0x30 an answer, 0x31 no answer
+    unsigned short pingport;                    // +0x424
+    int pingaddr;                               // +0x428
+    unsigned long pingtime;                     // +0x42c, the start, then the time of the answer
+    unsigned long pinglast;                     // +0x430
+    unsigned short pingreplyport;               // +0x434
+    int pingreplyaddr;                          // +0x438
+    int direct;                                 // +0x43c, the local address was not found
+    int losepackets;                            // +0x440, LOSEPCKT.NFO
+};
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 // netsock.cpp
-extern int g_LocalAddr;                                      // 0xecdff0
-extern int g_NetJoining;                                     // 0xecdff4
-extern int g_NetState;                                       // 0xece0f8
-extern int g_JoinAddr;                                       // 0xece0fc
-extern char g_PlayerName[];                                  // 0xece1c8
-extern GUID g_SessionGuid;                                   // 0xece218
-extern int g_SessionId;                                      // 0xece23c
-extern int g_ServerAddr;                                     // 0xece288
-extern void *g_NetPacket;                                    // 0xece3b8
-extern int g_NetDump;                                        // 0xece3c4
-extern struct _iobuf *g_NetDumpFile;                         // 0xece3c8
-extern short g_ServerPort;                                   // 0xece3cc
-extern int g_NetDirect;                                      // 0xece404
+extern NETSOCK g_NetSock;                                    // 0xecdfc8
+extern int g_NetTimeout;                                     // 0x65e53c
+extern int g_NetJoinable;                                    // 0x65e540
+extern int g_NetInvisible;                                   // 0xece40c
+void netsock_LoadTimeout(void);                              // 0x5bd720
+void netsock_LoadInvisible(void);                            // 0x5bd810
+void netsock_LoadJoinable(void);                             // 0x5bd840
+int netsock_Init(void);                                      // 0x5bd870
+int netsock_SetPorts(unsigned short local, short server);    // 0x5bd910
+int netsock_SetPortMode(int mode);                           // 0x5bd940
+int netsock_GetPort(unsigned long *port);                    // 0x5bd960
+int netsock_Open(const char *name);                          // 0x5bd990
+int netsock_Close(void);                                     // 0x5bda60
+int netsock_Shutdown(void);                                  // 0x5bdab0
+int netsock_Host(NETSESSIONDESC *desc);                      // 0x5bdb00
+int netsock_Connect(NETSESSIONDESC *desc);                   // 0x5bdc60
+void netsock_StopConnect(void);                              // 0x5bdd10
+NETPLAYER *netsock_FreePlayer(int *id);                      // 0x5bdd40
+NETPLAYER *netsock_NewPlayer(int *id, NETPLAYERINFO *info, int flags, int ctx, NETCONN *conn); // 0x5bdd80
+int netsock_AddPlayer(int *id, NETPLAYERINFO *info, int flags); // 0x5bde80
+void netsock_ReadCustId(NETPLAYERINFO *info);                // 0x5bdeb0
+int netsock_JoinPlayer(int *id, NETPLAYERINFO *info, int flags); // 0x5bdf50
+int netsock_CreatePlayer(int *id, NETPLAYERINFO *info, int flags); // 0x5bdfe0
+void netsock_EndHost(void);                                  // 0x5be060
+void netsock_EndJoin(void);                                  // 0x5be0b0
+int netsock_Leave(void);                                     // 0x5be100
+int netsock_Enum(NETSESSIONDESC *desc, int unused, NETENUMCALLBACK callback, void *ctx, int arg); // 0x5be150
+int netsock_StopEnum(void);                                  // 0x5be210
+NETPLAYER *netsock_GetPlayer(unsigned long id);                       // 0x5be260
+int netsock_HostPlayerInfo(int id, NETPLAYERINFO *info);     // 0x5be2a0
+int netsock_SendTo(void *data, int size, int to, short port); // 0x5be2d0
+int netsock_ClientPlayerInfo(int id, NETPLAYERINFO *info);   // folded into 0x44dbe0
+int netsock_GetPlayerInfo(int id, NETPLAYERINFO *info);      // 0x5be310
+int netsock_HostDestroyPlayer(int id);                       // 0x5be390
+int netsock_ClientDestroyPlayer(int id);                     // 0x5be3c0
+int netsock_DestroyPlayer(int id);                           // 0x5be410
+int netsock_HostReceive(void *data, int *size, int *from);   // 0x5be470
+int netsock_ClientReceive(void *data, int *size, int *from); // 0x5be4c0
+int netsock_Receive(void *data, int *size, int *from);       // 0x5be510
+int netsock_HostSend(void *data, int size, int to);          // 0x5be580
+int netsock_ClientSend(void *data, int size);                // 0x5be680
+int netsock_GetLocalId(int *id);                             // 0x5be740
+int netsock_SetOption(int value);                            // 0x5be7a0
+int netsock_GetPlayerAddr(int id, int *addr);                // 0x5be7b0
+int netsock_GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5be840
+int netsock_Service(void);                                   // 0x5be910
+void netsock_Ping(unsigned long time);                       // 0x5be940
+void netsock_PingReply(NETPINGREPLY *m);                         // 0x5be9f0
+void netsock_Dump(void);                                     // 0x5beb40
+void netsock_SendShutdown(void);                             // 0x5bec70
+void netsock_RemoveAllPlayers(void);                         // 0x5bece0
+void netsock_RemovePlayer(NETPLAYER *p);                     // 0x5bf4d0
+void netsock_ServicePlayers(void);                           // 0x5bfaf0
+void netsock_Poll(void);                                     // 0x5bf9a0
+void netsock_Flush(void);                                    // 0x5bfa30
+int netsock_StopQueues(void);                                // 0x5bfa90
+NETCONN *netsock_NewConn(int a, int b, int c);               // 0x5befa0
+int netsock_InitQueues(void);                                // 0x5bfab0
 
 // msgbuf.cpp: the counters of the socket
 extern int g_SockErrors;                                     // 0xecdbe8
@@ -111,7 +328,14 @@ void netsock_SendJoin(int to);                               // 0x5c0990
 void netsock_Join(int addr, short port);                     // 0x5c0a20
 
 // connect.cpp
-void connect_Start(void);                                    // 0x5c14b0
+int connect_FindSession(NETSESSIONDESC *desc);               // 0x5c0bb0
+int connect_Start(void);                                     // 0x5c0ce0
+void connect_Receive(void);                                  // 0x5c1310
+void connect_Update(void);                                   // 0x5c1390
+int connect_Stop(void);                                      // 0x5c1490
+void connect_Begin(void);                                    // 0x5c14b0
+void connect_ListSessions(void);                             // 0x5c1720
+int connect_StartEnum(void);                                 // 0x5c18b0
 
 // que.cpp
 void que_Init(QUE *q);                                       // 0x5c18f0

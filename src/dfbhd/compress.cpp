@@ -206,27 +206,27 @@ unsigned int net_RandomSeed(void)
 // 0x5c0990: sends the join request (0x1020) of the session.
 void netsock_SendJoin(int to)
 {
-    NETJOIN *p = (NETJOIN *)g_NetPacket;
+    NETJOIN *p = (NETJOIN *)g_NetSock.sysbuffer;
 
     p->type = 0x1020;
     p->size = sizeof(NETJOIN);
-    p->guid = g_SessionGuid;
-    strcpy(p->name, g_PlayerName);
-    p->id = g_SessionId;
-    socket_Send(g_NetPacket, p->size, to);
+    p->guid = g_NetSock.desc.guid;
+    strcpy(p->name, g_NetSock.desc.name);
+    p->id = g_NetSock.sessionid;
+    socket_Send(g_NetSock.sysbuffer, p->size, to);
 }
 
 // 0x5c0a20
 void netsock_Join(int addr, short port)
 {
-    g_NetState = 2;
-    g_NetJoining = 1;
-    g_JoinAddr = addr;
-    if (g_NetDirect) {
-        g_ServerAddr = addr;
-        g_ServerPort = port;
+    g_NetSock.server.state = 2;
+    g_NetSock.server.active = 1;
+    g_NetSock.server.joinaddr = addr;
+    if (g_NetSock.direct) {
+        g_NetSock.connect.serveraddr = addr;
+        g_NetSock.serverport = port;
     } else {
-        g_ServerAddr = g_LocalAddr;
+        g_NetSock.connect.serveraddr = g_NetSock.localaddr;
     }
-    connect_Start();
+    connect_Begin();
 }
