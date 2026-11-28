@@ -13,7 +13,8 @@ file defines its global objects.
 | 0x404970..0x405a20 | `TrnGenDlg.cpp` (`CAboutDlg`, `CTrnGenDlg`) | Done, except `LoadProject` (one trailing `nop`) |
 | 0x405a20..0x4070b0 | not written: one file, the stripifier (`CTpm::Optimise` calls 0x4068e0, 0x406a70, 0x406ac0, 0x406b00) | |
 | 0x4070b0..0x40a430 | `Mesh.cpp` (`CMesh`): stubs only. Its first function (0x4070b0) is a static initialiser; `g_fSimplify` (0x42a460, 0.01) is its data | |
-| 0x40a430..0x40a8ca | not written: NovaLogic's "GLib" (a very large object, 0x8e84 bytes and more: `ghw.txt` log with a GUID, "GLib Release Version", a byte table at 0x43a6ac, a list at 0x43b2a0 freed at exit) | |
+| 0x40a370..0x40a830 | `GLib.cpp` (`CGLib`, `CGTexture`): NovaLogic's graphics library, the part TrnGen.exe links. Compiled with **cl 12.00.8168** (VC6 RTM, `build/build.mk`'s `CL_TrnGen__GLib`): one of the Rich header's seven 8168 C++ objects. No precompiled header. | The table filler (0x40a730) identical; the five empty and one `g_GLib` static initialisers small; `Log` (0x40a430: the argument pushes' order), the constructor (0x40a660: where the `memset` of +0x8e10 is set up), `~CGTexture` (0x40a790: `s_nBytes -= 4` as load-sub-store, retail `subl $4` in memory) and the exit loop near |
+| 0x40a830..0x40a8ca | MFC's (unaligned `/O1` code: `CSimpleException`'s inline constructor and destructor, `CObject::operator delete`): not the app's | |
 
 `Build.cpp`, in the retail order:
 
@@ -63,6 +64,8 @@ Its methods: 0x4091d0 constructor, 0x4091f0 destructor, 0x4092a0
 `Alloc(nVerts, nTris)`, 0x409310 `SetVert`, 0x409380 `SetTri`, 0x409400
 `Prepare`, 0x409950 `Simplify(maxVerts, minVerts, a, b)`, 0x409ed0
 `Add(mesh, flags)`, 0x409fa0 `Merge(mesh, flags)`.
+
+GLib's data (0x42a464..0x42a740) has Direct3D/DirectDraw GUIDs, a table of 32-byte pixel-format entries and `texfmt.txt`, which no linked code uses: the rest of GLib (the renderer, a texture-format dump) was in the source and removed by `/OPT:REF`. `CGLib` is at least 0x8f24 bytes; its `m_pDevice` (+0x8e84) has the device GUID at +0x958.
 
 The depth map's modification time (not its size) is `BUILDINFO::
 m_DepthMapTime` (0x42ddd0): a sector's `.tml` file older than it is built

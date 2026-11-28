@@ -122,6 +122,11 @@ endef
 # The toolchain of each project that is not the default (progress/COMPILERS.md)
 $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
+# TrnGen.exe's GLib.cpp, NovaLogic's graphics library: one of the Rich
+# header's seven C++ objects of cl 12.00.8168 (VC6 RTM); the rest of
+# TrnGen.exe is VC6 SP5's
+CL_TrnGen__GLib  := $(VC8168)/BIN/cl.exe
+ENV_TrnGen__GLib := $(call ENV_VC6,$(VC8168))
 
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).

@@ -153,3 +153,4 @@ C	TrnGen.exe	004059b0	30	trngendlg.obj:??_GCListBox@@UAEPAXI@Z	4+4,17+4	b40481af
 C	TrnGen.exe	004059d0	30	trngendlg.obj:??_GCEdit@@UAEPAXI@Z	4+4,17+4	b40481af87cc4bcd23da7d559dd5ce54f616e2f51cadc2008081b4c4e057f65d
 C	TrnGen.exe	004059f0	5	trngendlg.obj:??1CAboutDlg@@UAE@XZ	1+4	e8ebd827d1f36d7cfa5e5220610aa6370284d1589989363f48ac40166362d449
 C	TrnGen.exe	00405a00	30	trngendlg.obj:??_GCProgressCtrl@@UAEPAXI@Z	4+4,17+4	b40481af87cc4bcd23da7d559dd5ce54f616e2f51cadc2008081b4c4e057f65d
+C	TrnGen.exe	0040a730	26	glib.obj:_$E21	3+4,19+4	53e6c965f94b2c57b0be5955e258212ea0be5b94d96d80c7dc72729c4ed1eb37

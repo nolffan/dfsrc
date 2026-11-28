@@ -98,6 +98,11 @@ SOURCE=.\TrnGenDlg.cpp
 
 SOURCE=.\Mesh.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\GLib.cpp
+# SUBTRACT CPP /YX /Yc /Yu
+# End Source File
 # End Group
 # End Target
 # End Project

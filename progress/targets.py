@@ -162,11 +162,13 @@ TARGETS = [
     dict(label="TrnGen.exe", what="the terrain generator (mod tool)", kind="image",
          shipped=REFERENCE + "/TrnGen.exe", stem="TrnGen",
          built="src/built/Release/TrnGen/TrnGen.exe", optional=True,
-         # static MFC 6 (nafxcw.lib, build 8569). provisional: nafxcw.lib's
-         # CObject::operator delete at 0x40a8ca (libscan.py --min=8), then
-         # wincore.obj from 0x40a950, libcmt.lib from 0x40af19, and
-         # nafxcw.lib again from 0x419072
-         app=[(0x00401000, 0x0040a8ca)]),
+         # static MFC 6 (nafxcw.lib, build 8569). The image's own code ends
+         # with GLib.cpp's last function (0x40a790..0x40a82f); from 0x40a830
+         # is MFC's (unaligned /O1 code: CSimpleException's constructor and
+         # destructor, then CObject::operator delete at 0x40a8ca, which
+         # libscan.py --min=8 places), wincore.obj from 0x40a950,
+         # libcmt.lib from 0x40af19, and nafxcw.lib again from 0x419072
+         app=[(0x00401000, 0x0040a830)]),
     dict(label="TextTool.exe", what="the text tool (mod tool)", kind="image",
          shipped=REFERENCE + "/TextTool.exe", stem="TextTool",
          built="src/built/Release/TextTool/TextTool.exe", optional=True,

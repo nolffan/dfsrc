@@ -2,17 +2,9 @@
 ## their reason (ext/tools/datacheck.py; `make progress-update` drops the ones
 ## that are gone). <image><TAB><retail|ours><TAB><string>
 
-# TrnGen.exe is not written whole yet: the GLib log library (0x40a430..0x40a8ca:
-# ghw.txt, texfmt.txt, its WINMM and DDRAW imports) and the mesh code are
 # stubs, so their text and imports are missing, and the import list differs
 TrnGen.exe	ours	SHELL32.dll
-TrnGen.exe	retail	<BREAK>
-TrnGen.exe	retail	<GUID>
 TrnGen.exe	retail	DDRAW.dll
 TrnGen.exe	retail	ELL32.dll
-TrnGen.exe	retail	GHW.TXT - LOG FILE - %i/%i/%i, %i:%02i:%02i\n
-TrnGen.exe	retail	GLib Release Version\n
 TrnGen.exe	retail	WINMM.dll
-TrnGen.exe	retail	ghw.txt
-TrnGen.exe	retail	import KERNEL32.dll GetLocalTime
 TrnGen.exe	retail	texfmt.txt
