@@ -261,6 +261,16 @@ SOURCE=.\rgb.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\netapi.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\dplay.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\inet.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
@@ -270,11 +280,6 @@ SOURCE=.\netsock.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
 # Begin Source File
-SOURCE=.\netapi.cpp
-# SUBTRACT CPP /Oy- /Ob2 /G6
-# End Source File
-# Begin Source File
-
 
 SOURCE=.\socket.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6

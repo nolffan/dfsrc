@@ -85,6 +85,12 @@ Sources: `src/dfbhd/`.
   `strcpy` into `g_InetName` (0xecdf88), which has 0x40 bytes. A name of
   64 characters or more writes into `g_NetSock` (0xecdfc8), the state of
   the socket layer.
+* `dplay_FindError` (0x5bbbb0), the DirectPlay driver of the network
+  library: it reads the table of the DPERR names (`g_DPlayErrors`,
+  0x65dd08, 59 entries) up to an entry without a name, but the table has
+  no such end entry. For an error that is not in the table, it reads past
+  the table (into the driver table and the strings after it) until it
+  finds a zero dword at a name position.
 * `sprite_Add` (0x577a00), the sprites of the menus: it looks for the
   window of the sprite only when the name of the window is "NULL"
   (`!_stricmp(wnd, "NULL")`). A sprite with a real window is thus never

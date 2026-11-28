@@ -1,7 +1,8 @@
 // netapi.cpp -- the interface of the network library to the game
 // ("NetAPI"): the list of the sessions that a search found, the choice of
 // the driver (DirectPlay, dplay.cpp, or the sockets, inet.cpp) and the
-// functions of the game, which call the functions of the driver.
+// functions of the game (members of NetAPI that call the functions of
+// the driver).
 // Reconstructed for dfsrc from dfbhd.exe (0x5baaf0..0x5bb2a0).
 
 #include <string.h>
@@ -12,7 +13,7 @@ int g_NetPlayerId = 0;                                       // 0x65dcb0
 int g_NetLocalId = 0;                                        // 0x65dcb4
 int g_NetFromId = 0;                                         // 0x65dcb8
 int g_NetPlayers = 0;                                        // 0x65dcbc
-int g_unk65dcc0 = 0;                                         // 0x65dcc0
+int g_unk65dcc0 = 0;                                         // 0x65dcc0, the messages sent
 int g_NetReceived = 0;                                       // 0x65dcc4
 int g_NetSysMsgs = 0;                                        // 0x65dcc8
 void *g_NetMsgData = 0;                                      // 0x65dccc
@@ -221,53 +222,53 @@ void NetAPI::FreeSessions(void)
 }
 
 // 0x5baf20
-void __stdcall NetAPI_Update(void)
+void NetAPI::Update(void)
 {
     if (g_NetDriver && g_NetDriver->Update)
         g_NetDriver->Update();
 }
 
 // 0x5baf40
-int __stdcall NetAPI_Open(NETOPEN *o)
+int NetAPI::OpenTcp(NETOPEN *o)
 {
     if (!g_NetDriver)
         return 1;
-    return g_NetDriver->Open(o);
+    return g_NetDriver->OpenTcp(o);
 }
 
 // 0x5baf60
-int __stdcall NetAPI_Func0c(void *p)
+int NetAPI::OpenModem(void *p)
 {
     if (!g_NetDriver)
         return 1;
-    return g_NetDriver->Func0c(p);
+    return g_NetDriver->OpenModem(p);
 }
 
 // 0x5baf80
-int __stdcall NetAPI_Func10(void *p)
+int NetAPI::OpenSerial(void *p)
 {
     if (!g_NetDriver)
         return 1;
-    return g_NetDriver->Func10(p);
+    return g_NetDriver->OpenSerial(p);
 }
 
 // 0x5bafa0
-int __stdcall NetAPI_Func14(void)
+int NetAPI::OpenIpx(void)
 {
     if (!g_NetDriver)
         return 1;
-    return g_NetDriver->Func14();
+    return g_NetDriver->OpenIpx();
 }
 
 // 0x5bafc0
-void __stdcall NetAPI_Close(void)
+void NetAPI::Disconnect(void)
 {
     if (g_NetDriver)
-        g_NetDriver->Close();
+        g_NetDriver->Disconnect();
 }
 
 // 0x5bafd0
-int __stdcall NetAPI_Enum(void)
+int NetAPI::Enum(void)
 {
     if (!g_NetDriver)
         return -1;
@@ -275,7 +276,7 @@ int __stdcall NetAPI_Enum(void)
 }
 
 // 0x5bafe0
-int __stdcall NetAPI_Join(NETAPISESSION *s, const char *password)
+int NetAPI::Join(NETAPISESSION *s, const char *password)
 {
     if (!g_NetDriver)
         return -1;
@@ -283,7 +284,7 @@ int __stdcall NetAPI_Join(NETAPISESSION *s, const char *password)
 }
 
 // 0x5bb010
-int __stdcall NetAPI_Host(const char *name, int unused, int maxplayers, const char *password,
+int NetAPI::Host(const char *name, int unused, int maxplayers, const char *password,
     int u0, int u1, int u2, int u3)
 {
     if (!g_NetDriver)
@@ -292,34 +293,34 @@ int __stdcall NetAPI_Host(const char *name, int unused, int maxplayers, const ch
 }
 
 // 0x5bb050
-void __stdcall NetAPI_Leave(void)
+void NetAPI::Leave(void)
 {
     if (g_NetDriver)
         g_NetDriver->Leave();
 }
 
 // 0x5bb060
-int __stdcall NetAPI_CreatePlayer(const char *name, int host, void *data, int size)
+int NetAPI::CreatePlayer(const char *name, int host, void *data, int size)
 {
     if (!g_NetDriver)
         return 0;
     return g_NetDriver->CreatePlayer(name, host, data, size);
 }
 
-// 0x5bb090 (near: registers): sends the message 0x4001 with the local id to a player.
-void __stdcall NetAPI_SendId(int to)
+// 0x5bb090: sends the message 0x4001 with the local id to a player.
+void NetAPI::SendId(int to)
 {
     NETSYSMSG m;
 
     if (g_NetAPI.init) {
         m.id = g_NetLocalId;
         m.type = 0x4001;
-        NetAPI_SendTo2(&m, sizeof(m), to);
+        SendTo2(&m, sizeof(m), to);
     }
 }
 
 // 0x5bb0d0
-void *__stdcall NetAPI_Receive(void)
+void *NetAPI::Receive(void)
 {
     if (!g_NetDriver)
         return 0;
@@ -327,7 +328,7 @@ void *__stdcall NetAPI_Receive(void)
 }
 
 // 0x5bb0e0
-int __stdcall NetAPI_Send(void *data, int size)
+int NetAPI::Send(void *data, int size)
 {
     if (!g_NetDriver)
         return 0;
@@ -335,7 +336,7 @@ int __stdcall NetAPI_Send(void *data, int size)
 }
 
 // 0x5bb100
-int __stdcall NetAPI_SendTo(void *data, int size, int to)
+int NetAPI::SendTo(void *data, int size, int to)
 {
     if (!g_NetDriver)
         return 0;
@@ -343,7 +344,7 @@ int __stdcall NetAPI_SendTo(void *data, int size, int to)
 }
 
 // 0x5bb130
-int __stdcall NetAPI_SendTo2(void *data, int size, int to)
+int NetAPI::SendTo2(void *data, int size, int to)
 {
     if (!g_NetDriver)
         return 0;
@@ -351,7 +352,7 @@ int __stdcall NetAPI_SendTo2(void *data, int size, int to)
 }
 
 // 0x5bb160
-int __stdcall NetAPI_GetLocalId(int arg)
+int NetAPI::GetLocalId(int arg)
 {
     if (!g_NetDriver)
         return 0;
@@ -359,7 +360,7 @@ int __stdcall NetAPI_GetLocalId(int arg)
 }
 
 // 0x5bb180
-char *__stdcall NetAPI_GetPlayerName(int id)
+char *NetAPI::GetPlayerName(int id)
 {
     if (!g_NetDriver)
         return 0;
@@ -367,7 +368,7 @@ char *__stdcall NetAPI_GetPlayerName(int id)
 }
 
 // 0x5bb1a0
-int __stdcall NetAPI_SetPorts(short server, unsigned short local)
+int NetAPI::SetPorts(short server, unsigned short local)
 {
     if (!g_NetDriver)
         return 0;
@@ -375,7 +376,7 @@ int __stdcall NetAPI_SetPorts(short server, unsigned short local)
 }
 
 // 0x5bb1c0
-int __stdcall NetAPI_SetPortMode(int mode)
+int NetAPI::SetPortMode(int mode)
 {
     if (!g_NetDriver)
         return 0;
@@ -383,7 +384,7 @@ int __stdcall NetAPI_SetPortMode(int mode)
 }
 
 // 0x5bb1e0
-int __stdcall NetAPI_GetPort(unsigned long *port)
+int NetAPI::GetPort(unsigned long *port)
 {
     if (!g_NetDriver)
         return 0;
@@ -391,7 +392,7 @@ int __stdcall NetAPI_GetPort(unsigned long *port)
 }
 
 // 0x5bb200
-int __stdcall NetAPI_SetCompress(int on)
+int NetAPI::SetCompress(int on)
 {
     if (!g_NetDriver)
         return 0;
@@ -399,7 +400,7 @@ int __stdcall NetAPI_SetCompress(int on)
 }
 
 // 0x5bb220
-int __stdcall NetAPI_GetPlayerAddrPort(int id, int *addr, unsigned short *port)
+int NetAPI::GetPlayerAddrPort(int id, int *addr, unsigned short *port)
 {
     if (!g_NetDriver) {
         *addr = 0;
@@ -410,7 +411,7 @@ int __stdcall NetAPI_GetPlayerAddrPort(int id, int *addr, unsigned short *port)
 }
 
 // 0x5bb260
-int __stdcall NetAPI_SendRaw(void *data, int size, int to, short port)
+int NetAPI::SendRaw(void *data, int size, int to, short port)
 {
     if (!g_NetDriver)
         return 0;
@@ -418,7 +419,7 @@ int __stdcall NetAPI_SendRaw(void *data, int size, int to, short port)
 }
 
 // 0x5bb290
-int __stdcall NetAPI_Service(void)
+int NetAPI::Service(void)
 {
     if (!g_NetDriver)
         return 0;
