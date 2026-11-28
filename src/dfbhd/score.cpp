@@ -1,0 +1,441 @@
+// score.cpp -- the score of the game: the statistics of each player,
+// the fields of the score file (score.ini, "// NovaLogic Score INI
+// file"), the teams.
+// Reconstructed for dfsrc from dfbhd.exe (0x4bf500..0x4c2780). The name
+// of the file is ours.
+
+#include <stdlib.h>
+#include <windows.h>
+#include <string.h>
+#include "object.h"
+#include "game.h"
+
+// A pair of the score (a team and its value).
+struct SCOREPAIR {
+    int team;
+    int value;
+};
+
+// The score of the game from the server (0x12c bytes, g_Score at
+// 0xa033c8).
+struct CSCORE {
+    int used;                                   // +0x00
+    char name[32];                              // +0x04
+    char mission[64];                           // +0x24
+    int unknown64;                              // +0x64
+    int unknown68;                              // +0x68
+    int time;                                   // +0x6c
+    int start;                                  // +0x70, GetTickCount
+    int values[29];                             // +0x74
+    int count;                                  // +0xe8
+    SCOREPAIR pairs[8];                         // +0xec
+
+    CSCORE() { memset(this, 0, sizeof(*this)); }
+    ~CSCORE() { Reset(); }
+    void Reset(void);
+    int Value(int i);
+    int Time(void);
+    SCOREPAIR *Pair(int i);
+    void Read(char *data, int size);
+};
+
+// The statistics of a player (0x98 bytes).
+struct PLAYERSTATS {
+    int stat[0x25];                             // +0x00, by event 1..27
+    int dirty;                                  // +0x94
+
+    void Clear(void);
+    int Get(int what, int def);
+    int Event(int event, int value);
+};
+
+// A field of the score file (8 bytes).
+struct SCOREFIELD {
+    int id;
+    char kind;
+};
+
+// The score of a game type (0x14c bytes, nine of them): the fields of
+// its line of the score file and its values.
+struct SCORETEAM {
+    char unknown00[0x14];
+    int count;                                  // +0x14
+    SCOREFIELD fields[24];                      // +0x18
+    int values[29];                             // +0xd8
+};
+
+extern "C" {
+void StrCopy(char *dst, char *src, int size);                // 0x446ed0
+SCOREFIELD *AddScoreField(SCORETEAM *line, int id, char kind);
+SCORETEAM *ScoreTeam(SCORETEAM *score, int team);
+SCORETEAM *LoadScoreFile(void);                              // 0x4c00d0
+int ReadLine(char *src, char **next, char *dst, int size);
+int LoadScore(void);
+void FreeScore(void);
+void GetScoreFields(void);
+int ScoreValue(int unused, int i);
+}
+
+CSCORE g_Score;                                              // 0xa033c8
+
+extern SCORETEAM *g_ScoreData;                               // 0xa034f4
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_NumScoreFields;                                 // 0x9f72ec
+extern SCOREFIELD g_ScoreFields[24];                         // 0x9f72f0
+
+// 0x4bf540
+void PLAYERSTATS::Clear(void)
+{
+    memset(this, 0, sizeof(*this));
+}
+
+// 0x4bf550: a value of the statistics for the score.
+int PLAYERSTATS::Get(int what, int def)
+{
+    switch (what) {
+    case 2:
+        return stat[26];
+    case 0:
+    case 1:
+        return stat[2];
+    case 3:
+    case 4:
+        return def;
+    case 5:
+    case 6:
+        return stat[9];
+    case 7:
+    case 8:
+    case 9:
+        return stat[7];
+    }
+    return 0;
+}
+
+// near: VC6 merges the tails "dirty = 1; return 0" of the cases 25 and
+// 26 with the next case (retail keeps them).
+// 0x4bf5c0: counts an event (1..27) of the player; -1 for an unknown
+// event.
+int PLAYERSTATS::Event(int event, int value)
+{
+    int old;
+
+    switch (event) {
+    case 1:
+        stat[0]++;
+        dirty = 1;
+        return 0;
+    case 2:
+        stat[1]++;
+        dirty = 1;
+        return 0;
+    case 3:
+        stat[2]++;
+        dirty = 1;
+        return 0;
+    case 4:
+        stat[3]++;
+        dirty = 1;
+        return 0;
+    case 5:
+        stat[4]++;
+        stat[6] += value;
+        dirty = 1;
+        return 0;
+    case 6:
+        stat[7]++;
+        dirty = 1;
+        return 0;
+    case 7:
+        stat[8]++;
+        dirty = 1;
+        return 0;
+    case 8:
+        stat[9]++;
+        dirty = 1;
+        return 0;
+    case 9:
+        stat[10]++;
+        dirty = 1;
+        return 0;
+    case 10:
+        stat[11]++;
+        dirty = 1;
+        return 0;
+    case 11:
+        stat[12]++;
+        dirty = 1;
+        return 0;
+    case 12:
+        stat[13]++;
+        dirty = 1;
+        return 0;
+    case 13:
+        stat[14]++;
+        dirty = 1;
+        return 0;
+    case 14:
+        stat[15]++;
+        dirty = 1;
+        return 0;
+    case 16:
+        stat[17]++;
+        dirty = 1;
+        return 0;
+    case 17:
+        stat[18]++;
+        dirty = 1;
+        return 0;
+    case 18:
+        stat[19]++;
+        dirty = 1;
+        return 0;
+    case 19:
+        stat[20]++;
+        dirty = 1;
+        return 0;
+    case 20:
+        stat[21]++;
+        dirty = 1;
+        return 0;
+    case 21:
+        stat[22]++;
+        dirty = 1;
+        return 0;
+    case 22:
+        stat[23]++;
+        dirty = 1;
+        return 0;
+    case 23:
+        stat[24]++;
+        dirty = 1;
+        return 0;
+    case 24:
+        stat[25]++;
+        dirty = 1;
+        return 0;
+    case 25:
+        old = stat[26];
+        stat[26] += value;
+        if (stat[26] == old)
+            return 0;
+        dirty = 1;
+        return 0;
+    case 26:
+        old = stat[27];
+        stat[27] += value;
+        if (stat[27] < 0)
+            stat[27] = 0;
+        if (stat[27] == old)
+            return 0;
+        dirty = 1;
+        return 0;
+    case 27:
+        stat[28]++;
+        dirty = 1;
+        return 0;
+    }
+    return -1;
+}
+
+// 0x4bf870: adds a field to a line of the score file (at most 24).
+SCOREFIELD *AddScoreField(SCORETEAM *line, int id, char kind)
+{
+    SCOREFIELD *f;
+
+    if (!line)
+        return 0;
+    if (line->count >= 24)
+        return 0;
+    f = &line->fields[line->count];
+    f->id = id;
+    f->kind = kind;
+    line->count++;
+    return f;
+}
+
+// 0x4bf8a0: the score of a game type (0..8).
+SCORETEAM *ScoreTeam(SCORETEAM *score, int team)
+{
+    if (!score)
+        return 0;
+    if (team < 0)
+        return 0;
+    if (team > 8)
+        return 0;
+    return &score[team];
+}
+
+// near: registers (retail keeps dst and size in their own registers).
+// 0x4c20a0: copies a line of text (to the end of the line, at most size
+// - 1 characters) and gives the start of the next line; -2 at the end of
+// the text, -1 for bad arguments.
+int ReadLine(char *src, char **next, char *dst, int size)
+{
+    char *p;
+    int n;
+    char c;
+
+    if (!src)
+        return -1;
+    if (!dst)
+        return -1;
+    if (size < 1)
+        return -1;
+    p = src;
+    if (!*src) {
+        if (next)
+            *next = src;
+        return -2;
+    }
+    for (n = 0; size > 1; n++, size--) {
+        c = *p;
+        if (!c || c == '\n')
+            break;
+        if (c == '\r') {
+            if (p[1] == '\n')
+                n++;
+            break;
+        }
+        *dst++ = c;
+        p++;
+    }
+    *dst = 0;
+    if (next)
+        *next = src + n + 1;
+    return n;
+}
+
+// 0x4c2130: loads the score file; -1 when it cannot.
+int LoadScore(void)
+{
+    FreeScore();
+    g_ScoreData = LoadScoreFile();
+    return (g_ScoreData != 0) - 1;
+}
+
+// 0x4c2170
+void FreeScore(void)
+{
+    if (g_ScoreData) {
+        free(g_ScoreData);
+        g_ScoreData = 0;
+    }
+}
+
+// 0x4c2190: the fields of the score of the game type.
+void GetScoreFields(void)
+{
+    SCORETEAM *t;
+    int i;
+
+    g_NumScoreFields = 0;
+    t = ScoreTeam(g_ScoreData, g_GameType);
+    if (!t)
+        return;
+    g_NumScoreFields = t->count;
+    for (i = 0; i < t->count; i++) {
+        g_ScoreFields[i].id = t->fields[i].id;
+        g_ScoreFields[i].kind = t->fields[i].kind;
+    }
+}
+
+// 0x4c2200: the value i (0..28) of the score of the game type.
+int ScoreValue(int unused, int i)
+{
+    SCORETEAM *t;
+
+    if (i < 0)
+        return 0;
+    if (i > 28)
+        return 0;
+    t = ScoreTeam(g_ScoreData, g_GameType);
+    if (!t)
+        return 0;
+    return t->values[i];
+}
+
+// 0x4c24b0
+void CSCORE::Reset(void)
+{
+    memset(this, 0, sizeof(*this));
+    used = 0;
+}
+
+// 0x4c24d0
+int CSCORE::Value(int i)
+{
+    if (!used)
+        return 0;
+    if (i < 0)
+        return 0;
+    if (i > 28)
+        return 0;
+    return values[i];
+}
+
+// 0x4c2500: the time of the game.
+int CSCORE::Time(void)
+{
+    if (!used)
+        return 0;
+    return GetTickCount() + (time - start);
+}
+
+// 0x4c2520
+SCOREPAIR *CSCORE::Pair(int i)
+{
+    if (i < 0)
+        return 0;
+    if (i >= count)
+        return 0;
+    return &pairs[i];
+}
+
+// Copies the string at src into dst (when there is one); returns the
+// next string.
+inline char *ReadString(char *dst, char *src, int size)
+{
+    int n;
+
+    n = strlen(src);
+    if (dst)
+        StrCopy(dst, src, size);
+    return src + n + 1;
+}
+
+// near: the order of the pointer increments of the reads.
+// 0x4c2680: reads the score from a message of the server.
+void CSCORE::Read(char *data, int size)
+{
+    int i;
+    int n;
+    int team;
+    int value;
+
+    Reset();
+    data = ReadString(name, data, sizeof(name));
+    data = ReadString(mission, data, sizeof(mission));
+    unknown64 = (unsigned char)*data++;
+    unknown68 = (unsigned char)*data++;
+    time = *(int *)data;
+    data += 4;
+    for (i = 0; i < 29; i++) {
+        values[i] = *(int *)data;
+        data += 4;
+    }
+    count = 0;
+    n = (unsigned char)*data++;
+    for (; n > 0; n--) {
+        team = (unsigned char)*data++;
+        value = *(int *)data;
+        data += 4;
+        if (count < 8 && team >= 0 && team <= 8) {
+            pairs[count].team = team;
+            pairs[count].value = value;
+            count++;
+        }
+    }
+    start = GetTickCount();
+    used = 1;
+}

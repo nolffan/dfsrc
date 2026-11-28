@@ -172,6 +172,10 @@ SOURCE=.\dbf.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\score.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
