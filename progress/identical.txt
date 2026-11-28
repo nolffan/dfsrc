@@ -149,6 +149,18 @@ TrnGen.exe	sub_4059b0
 TrnGen.exe	sub_4059d0
 TrnGen.exe	sub_4059f0
 TrnGen.exe	sub_405a00
+TrnGen.exe	sub_4070c0
+TrnGen.exe	sub_4070f0
+TrnGen.exe	sub_407170
+TrnGen.exe	sub_408790
+TrnGen.exe	sub_4087c0
+TrnGen.exe	sub_408cd0
+TrnGen.exe	sub_408d00
+TrnGen.exe	sub_408d40
+TrnGen.exe	sub_408f60
+TrnGen.exe	sub_409030
+TrnGen.exe	sub_409080
+TrnGen.exe	sub_409180
 TrnGen.exe	sub_4091d0
 TrnGen.exe	sub_4091f0
 TrnGen.exe	sub_4092a0
@@ -157,8 +169,6 @@ TrnGen.exe	sub_409380
 TrnGen.exe	sub_409ed0
 TrnGen.exe	sub_409fa0
 TrnGen.exe	sub_40a220
-TrnGen.exe	sub_40a280
-TrnGen.exe	sub_40a2b0
 TrnGen.exe	sub_40a2e0
 TrnGen.exe	sub_40a430
 TrnGen.exe	sub_40a660
@@ -167,3 +177,7 @@ TrnGen.exe	sub_40a790
 dfbhd.exe	sub_401000
 dfbhd.exe	sub_4010b0
 dfbhd.exe	sub_4010e0
+dfbhd.exe	sub_401230
+dfbhd.exe	sub_401290
+dfbhd.exe	sub_4012d0
+dfbhd.exe	sub_4013f0

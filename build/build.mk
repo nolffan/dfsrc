@@ -123,14 +123,18 @@ endef
 # The toolchain of each project that is not the default (progress/COMPILERS.md)
 $(eval $(call toolchain,CMPRSSH1,8168))
 $(eval $(call toolchain,REVUPDAT,8168))
-# TrnGen.exe's GLib.cpp (NovaLogic's graphics library) and Mesh.cpp (its
-# mesh class): of the Rich header's seven C++ objects of cl 12.00.8168
+# TrnGen.exe's GLib.cpp (NovaLogic's graphics library), Mesh.cpp (its mesh
+# class) and PMTri.cpp, PMCost.cpp (the progressive mesh): of the Rich header's seven C++ objects of cl 12.00.8168
 # (VC6 RTM), compiled /G6 (the .dsp); the rest of TrnGen.exe is VC6 SP5's.
 # (Mesh.cpp's code is the same with 8966 /G6; GLib's needs 8168.)
 CL_TrnGen__GLib  := $(VC8168)/BIN/cl.exe
 ENV_TrnGen__GLib := $(call ENV_VC6,$(VC8168))
 CL_TrnGen__Mesh  := $(VC8168)/BIN/cl.exe
 ENV_TrnGen__Mesh := $(call ENV_VC6,$(VC8168))
+CL_TrnGen__PMTri  := $(VC8168)/BIN/cl.exe
+ENV_TrnGen__PMTri := $(call ENV_VC6,$(VC8168))
+CL_TrnGen__PMCost  := $(VC8168)/BIN/cl.exe
+ENV_TrnGen__PMCost := $(call ENV_VC6,$(VC8168))
 
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).

@@ -3,10 +3,126 @@
 // Compiled with VC6 RTM, /G6, without the precompiled header (build.mk, .dsp).
 //
 
-#include <windows.h>
-#include <stdlib.h>
-#include <string.h>
+#include "PMesh.h"
 #include "Mesh.h"
+
+// The start of this file is the progressive mesh's (PMesh.h): the collapse,
+// the input of a mesh, and the reductions
+
+static List<Vertex *> tmp;
+
+void Collapse(Vertex *u, Vertex *v)
+{
+	int i;
+
+	if (v == NULL) {
+		delete u;
+		return;
+	}
+	for (i = 0; i < u->neighbor.num; i++)
+		tmp.Add(u->neighbor[i]);
+	for (i = u->face.num - 1; i >= 0; i--)
+		if (u->face[i]->HasVertex(v))
+			delete u->face[i];
+	for (i = u->face.num - 1; i >= 0; i--)
+		u->face[i]->ReplaceVertex(u, v);
+	delete u;
+	for (i = 0; i < tmp.num; i++)
+		ComputeEdgeCostAtVertex(tmp[i]);
+	tmp.num = 0;
+}
+
+void AddVertex(List<Vector> &vert)
+{
+	int i;
+
+	vertices.SetSize(vert.num);
+	for (i = 0; i < vert.num; i++)
+		new Vertex(vert[i], i);
+}
+
+void AddFaces(List<tridata> &tri)
+{
+	int i;
+
+	triangles.SetSize(tri.num);
+	for (i = 0; i < tri.num; i++)
+		new Triangle(vertices[tri[i].v[0]], vertices[tri[i].v[1]], vertices[tri[i].v[2]]);
+}
+
+Vertex *MinimumCostEdge()
+{
+	Vertex *mn = vertices[0];
+	int found = 0;
+	int i;
+
+	for (i = 0; i < vertices.num; i++)
+		if (vertices[i]->objdist <= mn->objdist) {
+			mn = vertices[i];
+			found = 1;
+		}
+	if (!found)
+		return NULL;
+	return mn;
+}
+
+static int s_nUnknown;
+static int s_bInput;
+
+int ProgressiveMesh(List<Vector> &vert, List<tridata> &tri, int unknown)
+{
+	s_nUnknown = unknown;
+	s_bInput = TRUE;
+	triangles.Clear();
+	vertices.Clear();
+	s_bInput = FALSE;
+	AddVertex(vert);
+	AddFaces(tri);
+	ComputeAllEdgeCollapseCosts();
+	return vertices.num;
+}
+
+// Collapses the cheapest edges until a tenth of n vertices are left, or the
+// cheapest costs more than `cost`
+void ReduceByCost(int n, float cost)
+{
+	int fails = 0;
+	int done = 0;
+	int target = (int)(n * 0.1f);
+	Vertex *mn;
+
+	for (;;) {
+		if (fails >= 10)
+			break;
+		mn = MinimumCostEdge();
+		if (mn->objdist2 > cost)
+			done = 1;
+		else if (mn != NULL && mn->collapse != NULL)
+			Collapse(mn, mn->collapse);
+		else
+			fails++;
+		if (vertices.num <= target || done)
+			break;
+	}
+}
+
+// Collapses the cheapest edges until n vertices are left
+void ReduceTo(int n)
+{
+	int fails = 0;
+	Vertex *mn;
+
+	while (vertices.num > n && fails < 10) {
+		mn = MinimumCostEdge();
+		if (mn != NULL)
+			Collapse(mn, mn->collapse);
+		else
+			fails++;
+		if ((vertices.num & 0x1ff) == 0) {
+			__asm nop
+		}
+	}
+}
 
 float g_fSimplify = 0.01f;
 
@@ -180,39 +296,4 @@ int CMesh::SetLevelIndices(int level, WORD *indices, int count)
 	memcpy(m_Levels[level].pIndices, indices, count * sizeof(WORD));
 	m_Levels[level].nIndices = count;
 	return 0;
-}
-
-CIntArray::~CIntArray()
-{
-	if (m_pData != NULL)
-		free(m_pData);
-	m_pData = NULL;
-	m_nCount = 0;
-	m_nSize = 0;
-}
-
-void CIntArray::RemoveAt(int i)
-{
-	m_nCount--;
-	for (; i < m_nCount; i++)
-		m_pData[i] = m_pData[i + 1];
-}
-
-void CIntArray::SetSize(int size)
-{
-	int *data;
-
-	if (m_pData != NULL) {
-		data = (int *)malloc(size * sizeof(int));
-		memset(data, 0, size * sizeof(int));
-		if (m_nSize > size)
-			m_nSize = size;
-		memcpy(data, m_pData, m_nSize * sizeof(int));
-		free(m_pData);
-		m_pData = data;
-		m_nSize = size;
-	} else {
-		m_pData = (int *)malloc(size * sizeof(int));
-		m_nSize = size;
-	}
 }

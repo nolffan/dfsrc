@@ -55,5 +55,9 @@ Source: `src/TrnGen/`.
   that it adds), not with `m_pVerts[j]` (the vertex that it compares).
   Thus it welds vertices whose normals are different, and does not weld
   some that are the same.
+* `ReduceByCost` (0x409110) reads the cost of the vertex that
+  `MinimumCostEdge` returns before it checks that the vertex is not NULL
+  (`MinimumCostEdge` returns NULL when no vertex costs less than or as
+  much as the first one).
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.

@@ -96,6 +96,18 @@ SOURCE=.\TrnGenDlg.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\PMTri.cpp
+# ADD CPP /G6
+# SUBTRACT CPP /YX /Yc /Yu
+# End Source File
+# Begin Source File
+
+SOURCE=.\PMCost.cpp
+# ADD CPP /G6
+# SUBTRACT CPP /YX /Yc /Yu
+# End Source File
+# Begin Source File
+
 SOURCE=.\Mesh.cpp
 # ADD CPP /G6
 # SUBTRACT CPP /YX /Yc /Yu

@@ -63,17 +63,4 @@ public:
 	static CMesh *s_pList;
 };
 
-// A growing array of ints (the simplification's lists)
-class CIntArray
-{
-public:
-	~CIntArray();
-	void RemoveAt(int i);
-	void SetSize(int size);
-
-	int *m_pData;
-	int m_nCount;
-	int m_nSize;
-};
-
 #endif // !defined(AFX_MESH_H__TRNGEN__INCLUDED_)
