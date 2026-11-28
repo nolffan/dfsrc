@@ -1,0 +1,87 @@
+## The retail game the build takes its data from: Delta Force: Black Hawk
+## Down (USA, V1.5.0.11), as its setup installs it ("Large Install"), with
+## its expansion Team Sabre (USA, V1.2.0.0) installed over it, and the
+## movies the game plays from the disc. This list holds no game data. It
+## tells build/discs.py (`make retail`) which bytes of which disc image make
+## each file, and what each file must be (its size and SHA-256).
+## `build/discs.py scan` writes it again from the discs.
+##
+## D <id> <volume label> <volume blocks> <image size> <image SHA-256> <redump name>
+##   One disc image. A disc image is recognised by its volume label and its
+##   volume size (blocks of 2048 bytes). The image size and SHA-256 are those
+##   of the .iso made from the redump .bin (2048-byte sectors).
+## F <path> <size> <SHA-256>
+##   One installed file: its path in the install (game/: the game directory;
+##   cd/: the files the game reads from the disc), its size and SHA-256.
+## W copy|is <id>:<offset>:<length> ...
+##   How to read the file before it: those byte ranges of the images (of a
+##   disc image's 2048-byte-sector form), joined, are the file (copy), or
+##   the InstallShield cabinet data that it is stored as (is: a run of
+##   chunks, each a 16-bit length and a raw deflate stream).
+## The fields are separated by one TAB.
+D	bhd	DFBHD	268971	550852608	42c79b3acf8591a2bf480a64baf3b07bece6d1f685cd73c7c7f165e3f7a279fd	Delta Force - Black Hawk Down (USA) (v1.5.0.5)
+D	ts	DFBHD	337901	692021248	b6580ceec4b9c2dd806db9fb27c39075bdf380779704d8774f95f4427d3f094b	Delta Force - Black Hawk Down - Team Sabre (USA) (v1.5.0.5)
+F	cd/DFBHD/DFBHDi.bik	30888360	60c33fb45ccebd3d8ec9ff38646e1b0be606566b95b39ba4f6fc59b5b52d3f76
+W	copy	bhd:479682560:30888360
+F	cd/DFBHD/DFBHDm.bik	11545628	6020d97b68294e3bf4369b44cb7ac621f98d9f792d0ce448e2c01f345cd32748
+W	copy	bhd:513091584:11545628
+F	cd/DFBHD/DFBHDo.bik	17572232	a65499a05663d55236e5912a970f595043faaa503f61e48da48c96a0f7418cfc
+W	copy	bhd:524638208:17572232
+F	game/APIClient.dll	49152	3ddc078a29d11b27012df8d162f3a8e4d46bf1853bd2ed57cd67ee62eb73a4af
+W	is	bhd:182063554:17746
+F	game/binkw32.dll	377856	d118512ff119b85e4ba98d8623ff2cc91d426cf4975838f056a7cd87f9979af9
+W	is	bhd:182592085:154918
+F	game/CC.BIN	6	b95f118872adee43b0cb93f83f7405de425f3eb9d390e8e9c3b7d6abedb44adf
+W	is	bhd:8577536:10
+F	game/CMPRSSH1.DLL	28672	0aa0cd993e1e1def785cb8b6514c0dbddd9763a99c0f8e843284cc529b7cfb4c
+W	is	bhd:182081300:11174
+F	game/dfbhd.exe	2547712	28c86d6bb34ec2968250f494765ea578b1d4773f049a7a42e9ee83c5cddc9a8e
+W	is	bhd:182747003:1138776
+F	game/dfbhdlc.exe	2519040	aee8c8a9450101fddbcf68243438acc1416560c7135766522b5167746e52e13b
+W	copy	bhd:510572544:2519040
+F	game/dfbhdmed.exe	839680	c1e83175a8b5c4b9ee03bf44d7c2dec8900b449f688c6b43e70d6cc677a57aad
+W	is	bhd:183885779:368615
+F	game/EARLYERR.TXT	218	d9bf8f5e5cf890167407e3cc8d6ed6ecb4e6bede2feb12e0478226d5bff2d2e3
+W	is	bhd:182092474:169
+F	game/EXP1.PFF	296279493	1e9b6fe2f61016a4e0f1fe17ac1592a0302e0f0b17daa5419a811fb938e75521
+W	is	ts:86827535:154206940
+F	game/EXP1.sbf	107648944	c1eb994ea965e1a29797f150280b30dfc2458bde7b314badfd8bf1d5fce43ed4
+W	is	ts:241034475:92799298
+F	game/gamemus.sbf	175894072	feaaa6bf406fd58599b22a8d8ab7fdbd9ed2b4cb3cfb787f85313d464fa8a623
+W	is	bhd:184254394:149616522
+F	game/IBGL.dll	143360	a7f665ed087ce348bae777707ed6d4d7c3e0d25a65cc2d11c15323d8b0c51dd9
+W	is	bhd:182092643:73592
+F	game/IBrowse.dll	311296	eac3aa5e6faa37968dadabd3bb00a563c08bf214ee1de1c44d960bdeaf335e11
+W	is	bhd:182166235:167337
+F	game/localres.pff	230708887	6245589769512e4edde80edc8219eee264880b8dbf73132bd672ab016d979413
+W	is	bhd:333870916:117820138
+F	game/med.pff	21147227	a5219f773fe30b87b541ec3f6eceaac996eded732614afc757ec7638fd51bd09
+W	is	bhd:451691054:15089243
+F	game/menumus.sbf	12973568	3e1c80dc40b47f4afbb540c873f9fa4a9e8718c1cd72768d4c4e8f9a6e56e2d3
+W	is	ts:333834186:11142158
+F	game/MSVCRT.DLL	277776	e390b0529fb9ee1214bb68302a4658b578134d92ab76bc5eb48f3badd843d210
+W	is	bhd:182333572:146268
+F	game/pack.exe	86016	cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c
+W	is	bhd:479625632:38673
+F	game/ReadMe.txt	8987	2b7ceae26c185e9b7fe74f992795a6f2ab4808ffc51524bce40e6ccd467020d9
+W	is	bhd:182492771:3452
+F	game/resource.pff	379116473	072a64584f0ad137d40087c7ab4766103f13c364b836ff8a8fcf950a3c9f7c5d
+W	is	bhd:8577546:173486008
+F	game/REVUPDAT.EXE	32768	a4c4b4c2ddd8cf6c2726900e6386a2c064c0b44fbc8df2a0090590ad5e909433
+W	is	bhd:182479840:12931
+F	game/sample.mis	75204	e1a1ad41ea7a256debaeba5709328eda648faa30eacdadb144c1aa27596c4cc6
+W	is	bhd:479664305:6766
+F	game/Startup.htm	561	f18e355a194ad91c32a811abcf9ce4977e30d677e996e422a16438a0172915c6
+W	is	ts:333833773:326
+F	game/startup.PNG	11204	24f19eda289c3e9bbfebdfbadf1cb80d1a034bcc037332c749cab53bae92c8f8
+W	is	bhd:479671071:10190
+F	game/TSReadMe.txt	12240	72552e93a78d12e06c6519b89be349866b8b6670f8f77873d7de566a635a4b76
+W	is	ts:86823424:4111
+F	game/Uninst.ico	25214	779d2b97b9355a808c2e8f2e904a516945ec04b25cd5a0f2553c9d468319067b
+W	is	bhd:182578530:13504
+F	game/UPDATE.EXE	172032	f17341f78a25a720e8accad90d560733328cfd22a18365960e2c3e0a7ff03411
+W	is	bhd:182496540:81904
+F	game/UPDATE.WIZ	85	0270f0cb74b1c0999fd9e968c6254084604ce0343bf15f55cea8e11d00899d1f
+W	is	ts:333834099:87
+F	game/VERSION.TXT	47	09d335c9194818d77fecc61f7ebbc84b1c36fc2dd86421b45e40a8157001086b
+W	is	bhd:182592034:51

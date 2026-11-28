@@ -1,0 +1,155 @@
+"""What the scoreboard scores: the binaries of Delta Force: Black Hawk Down
+(V1.5.0.11) with Team Sabre (V1.2.0.0), and where each one's own code, and
+ours, is.
+
+ext/tools/progress.py and ext/tools/ratchet.py read this file and nothing
+else about the project, so they know no binary by name: a binary is added
+here, not in the tools. Plain data, with the evidence for every address
+beside it.
+
+TARGETS, one dict per shipped binary, in the README's order:
+
+  label      the binary's name, as the README and functions.csv show it
+  what       what it is, for the README
+  kind       "image": scored function by function against the shipped
+             image's code; "resources": a resource-only image
+  shipped    the retail binary, copied by build/reference.sh
+  stem       the prefix of its files here and in out/reference/
+             (<stem>-functions.csv)
+  built      our build of it: a path or glob under the repository, or None
+             while it has no source. Its link is read from the response
+             file beside it (<built>.rsp): every object and library of ours
+             it names is scored, and its .map places our functions. A
+             target without a build scores as all unwritten
+  optional   True: a missing build is expected (no source yet)
+  app        [(lo, hi)]: the image's own code -- everything the scoreboard
+             counts. Above it is the C runtime (the static parts of
+             libcmt.lib and libcpmt.lib, the import thunks): status `crt`,
+             listed, not counted
+  middleware [(lo, hi)]: third-party code linked inside `app`: status
+             `middleware`, listed, not counted
+  third_party  link inputs of ours (file names) that build `middleware`:
+             left out of our side
+
+The reconstruction tools (ext/tools/tgt.py) read the same entries: a tool
+is given a target by label or stem (`dfbhd.exe`, `dfbhd`).
+
+How the ranges were found: `ext/tools/libscan.py <image> <lib>...` puts
+each library's functions in the image. The libraries are those of the
+toolchain the Rich header names (COMPILERS.md): msvc-6.00-8966's libcmt.lib
+and libcpmt.lib for the VC6 SP5 images, msvc-6.00-8168's libcmt.lib for the
+VC6 RTM ones, msvc-7.10-3077's libcmt.lib for the VC .NET 2003 ones (and,
+until a Visual C++ .NET 2002 toolchain is held, for the two 2002 ones), and
+the DirectX 8.1 SDK's d3dx8.lib. Every one of these images links the C
+runtime statically. The image's own code ends where the runtime's first
+unique hit starts. Until a binary has a link of ours, that boundary is
+"provisional", to be pinned from our .map (which names the library of
+every function) once there is one, as nolf2src did.
+
+The three game images link D3DX (d3dx8.lib: cl 13.00.9178, masm 6.14.8444,
+and the Intel-compiled SSE objects d3dxmathsse*.obj, ssefasttable*.obj, the
+Rich header's objects without a @comp.id) as one block inside their own
+code: it is `middleware`. D3DX carries its own copies of the IJG JPEG
+library (6a) and of zlib (`inflate_fast@D3DX`, its last member); the game's
+references to libjpeg's message table are D3DX's. The block ends with
+inflate_fast (2624 bytes). After it, before the runtime, is more of the
+game's own code, compiled as the code before D3DX is (16-byte alignment,
+0x90 padding; its first functions are static initializers that register
+destructors with atexit), which the link took after d3dx8.lib: so `app`
+runs on to the runtime.
+"""
+
+REFERENCE = "out/reference"     # build/reference.sh writes it
+OUT = "out/progress"            # each run's functions.csv and summary.json
+DATA = "progress"               # the recorded baseline and the evidence
+
+# Every hex address cited in these source trees marks the address
+# `attempted` in a target with `cites`.
+CITED_SRC = []
+
+# No prebuilt static library of the game's ships: every library is built
+# from source and scored inside the binaries that link it.
+LIBS = []
+SHIPPED_LIB = None
+SHIPPED_AS = {}
+SHIPPED_ENV = None
+
+DRIVER_OBJS = set()
+
+D3DX_SIZE_INFLATE_FAST = 2624   # d3dx8.lib's last member in each image
+
+TARGETS = [
+    # ---- the game ------------------------------------------------------
+    dict(label="dfbhd.exe", what="the game", kind="image",
+         shipped=REFERENCE + "/dfbhd.exe", stem="dfbhd",
+         built="src/built/Release/dfbhd/dfbhd.exe", optional=True,
+         # provisional: libcmt.lib from sprintf.obj (0x5c1c1f), libcpmt.lib
+         # from 0x5d3770, libcmt.lib again from 0x5e10be to .text's end.
+         # _text (0x5e5000..0x60f1a0) and _TEXT (0x610000..0x61000c) are
+         # the segments of the hand-written assembly objects; they are not
+         # in `app` until the objects that make them are known.
+         app=[(0x00401000, 0x005c1c1f)],
+         # D3DX: d3dxmath.obj's WithinEpsilon (0x578440) to the end of
+         # inflate_fast (0x5a7f60 + 2624)
+         middleware=[(0x00578440, 0x005a7f60 + D3DX_SIZE_INFLATE_FAST)],
+         third_party=["d3dx8.lib"]),
+    dict(label="dfbhdlc.exe", what="the game, without the in-game browser",
+         kind="image",
+         shipped=REFERENCE + "/dfbhdlc.exe", stem="dfbhdlc",
+         built="src/built/Release/dfbhdlc/dfbhdlc.exe", optional=True,
+         # The same source as dfbhd.exe, linked seven minutes later, without
+         # IBrowse.dll (its import table does not name it, and its Rich
+         # header has no implib 7.10 row); the "Large Install" setup type
+         # copies it from the disc. provisional: libcmt.lib from sprintf.obj
+         # (0x5bbd7f)
+         app=[(0x00401000, 0x005bbd7f)],
+         middleware=[(0x00574430, 0x005a3f42 + D3DX_SIZE_INFLATE_FAST)],
+         third_party=["d3dx8.lib"]),
+    dict(label="dfbhdmed.exe", what="the mission editor", kind="image",
+         shipped=REFERENCE + "/dfbhdmed.exe", stem="dfbhdmed",
+         built="src/built/Release/dfbhdmed/dfbhdmed.exe", optional=True,
+         # provisional: libcmt.lib from ftol.obj (0x490a30)
+         app=[(0x00401000, 0x00490a30)],
+         middleware=[(0x004523dc, 0x00481ce3 + D3DX_SIZE_INFLATE_FAST)],
+         third_party=["d3dx8.lib"]),
+    # ---- the game's DLLs -----------------------------------------------
+    dict(label="APIClient.dll", what="NovaLogic's API client", kind="image",
+         shipped=REFERENCE + "/APIClient.dll", stem="APIClient",
+         built="src/built/Release/APIClient/APIClient.dll", optional=True,
+         # provisional: libcmt.lib from onexit.obj (0x10001c1a)
+         app=[(0x10001000, 0x10001c1a)]),
+    dict(label="IBrowse.dll", what="the in-game web browser", kind="image",
+         shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",
+         built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
+         # provisional: libcmt.lib (7.10) from strncpy.obj (0x100280b0)
+         app=[(0x10001000, 0x100280b0)]),
+    dict(label="IBGL.dll", what="the in-game browser's network library",
+         kind="image",
+         shipped=REFERENCE + "/IBGL.dll", stem="IBGL",
+         built="src/built/Release/IBGL/IBGL.dll", optional=True,
+         # provisional: libcmt.lib (7.10) from toupper.obj (0x100117ce)
+         app=[(0x10001000, 0x100117ce)]),
+    dict(label="CMPRSSH1.DLL", what="the compression library", kind="image",
+         shipped=REFERENCE + "/CMPRSSH1.DLL", stem="CMPRSSH1",
+         built="src/built/Release/CMPRSSH1/CMPRSSH1.DLL", optional=True,
+         # provisional: libcmt.lib (8168) from dllcrt0.obj (0x10001490)
+         app=[(0x10001000, 0x10001490)]),
+    # ---- the updaters and the tools ------------------------------------
+    dict(label="UPDATE.EXE", what="the online updater", kind="image",
+         shipped=REFERENCE + "/UPDATE.EXE", stem="UPDATE",
+         built="src/built/Release/UPDATE/UPDATE.EXE", optional=True,
+         # provisional: libcmt.lib (7.10, standing in for 7.00) from
+         # free.obj (0x407f14)
+         app=[(0x00401000, 0x00407f14)]),
+    dict(label="REVUPDAT.EXE", what="the update helper", kind="image",
+         shipped=REFERENCE + "/REVUPDAT.EXE", stem="REVUPDAT",
+         built="src/built/Release/REVUPDAT/REVUPDAT.EXE", optional=True,
+         # provisional: libcmt.lib (8168) from sprintf.obj (0x4014b0)
+         app=[(0x00401000, 0x004014b0)]),
+    dict(label="pack.exe", what="the PFF archive packer", kind="image",
+         shipped=REFERENCE + "/pack.exe", stem="pack",
+         built="src/built/Release/pack/pack.exe", optional=True,
+         # provisional: libcmt.lib (7.10, standing in for 7.00) from
+         # chkstk.obj (0x403f90)
+         app=[(0x00401000, 0x00403f90)]),
+]

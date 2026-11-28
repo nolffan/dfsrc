@@ -1,0 +1,28 @@
+{
+ "build": {},
+ "config": {
+  "progress/COMPILERS.md": "e77c7a6f7a7505a1c0fa6988b86ed5f9cab25cde4477f8cf064c45f22b111ff9",
+  "progress/reference.sha256": "9707b90350488bb251af795e51271591c49763d5d770f8b8de8897aa0d3531bb",
+  "progress/targets.py": "9d591821f6d55fbeae357ef20265b3f3c0173686cc74d706fbaad6e8498bbb9f"
+ },
+ "reference": {
+  "out/reference/APIClient.dll": "3ddc078a29d11b27012df8d162f3a8e4d46bf1853bd2ed57cd67ee62eb73a4af",
+  "out/reference/CMPRSSH1.DLL": "0aa0cd993e1e1def785cb8b6514c0dbddd9763a99c0f8e843284cc529b7cfb4c",
+  "out/reference/IBGL.dll": "a7f665ed087ce348bae777707ed6d4d7c3e0d25a65cc2d11c15323d8b0c51dd9",
+  "out/reference/IBrowse.dll": "eac3aa5e6faa37968dadabd3bb00a563c08bf214ee1de1c44d960bdeaf335e11",
+  "out/reference/REVUPDAT.EXE": "a4c4b4c2ddd8cf6c2726900e6386a2c064c0b44fbc8df2a0090590ad5e909433",
+  "out/reference/UPDATE.EXE": "f17341f78a25a720e8accad90d560733328cfd22a18365960e2c3e0a7ff03411",
+  "out/reference/dfbhd.exe": "28c86d6bb34ec2968250f494765ea578b1d4773f049a7a42e9ee83c5cddc9a8e",
+  "out/reference/dfbhdlc.exe": "aee8c8a9450101fddbcf68243438acc1416560c7135766522b5167746e52e13b",
+  "out/reference/dfbhdmed.exe": "c1e83175a8b5c4b9ee03bf44d7c2dec8900b449f688c6b43e70d6cc677a57aad",
+  "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
+ },
+ "result": {
+  "out/progress/functions.csv": "7c4abff487d4025ceebfccdeb3d7b6c8e3d2a75be66bebf690cdb11304186fb7",
+  "out/progress/summary.json": "724f2db91a7b5b9dcec2f9ee6cf19cfcb951f849446b2df1688c229670a24104"
+ },
+ "source": {
+  "revision": null
+ },
+ "toolchains": {}
+}
