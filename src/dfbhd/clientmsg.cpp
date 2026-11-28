@@ -1,0 +1,354 @@
+// clientmsg.cpp -- the handlers of the messages from the server to the
+// client: the canned messages and the chat (STRCND*, STRCLI*), the fire
+// missions, the emotes, the end of the mission, the state of the vehicles,
+// the GOTO orders; and the builders of the messages of the client.
+// Reconstructed for dfsrc from dfbhd.exe (0x41d6d0..0x424490); the
+// eighteenth object of the link. The name of the file is ours. Only some
+// functions are written.
+
+#include <stdio.h>
+#include <string.h>
+#include "object.h"
+#include "client.h"
+
+// The place of an artillery or smoke round.
+struct ARTYPOS {
+    int x, y, z;
+    int radius;                                 // +0x0c
+    int unknown10;
+    int z2;                                     // +0x14
+};
+
+extern "C" {
+void Unknown428a70(int n);                                   // 0x428a70
+void FireArty(OBJECT *obj, struct ARTYPOS *pos, int kind);   // 0x43cb00
+void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
+void Unknown45f8b0(int a);                                   // 0x45f8b0
+void SetGameScreen(int a, int b, int c, int d, int e);       // 0x45f8c0
+void ShowMessage(void *text);                                // 0x462cb0
+void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
+void *FormatText(char *group, char *id, int color, int unknown); // 0x4b4e50
+void PlaySample(int sound);                                  // 0x4be3a0
+void *FindSound(char *name, void *cache);                    // 0x562a40
+void MsgJoined(int from, char *msg);
+void MsgReplayTime(int from, short *msg);
+void MsgArty(int from, char *msg);
+void MsgFireMission(int from, char *msg);
+void MsgUnknown420b20(int from, unsigned char *msg);
+void MsgMissionOver(int from, char *msg);
+void MsgSide(int from, char *msg);
+void MsgUnknown420be0(int from, char *msg);
+void MsgPlayerNames(int from, char *msg);
+void MsgEmote(int from, unsigned char *msg);
+void MsgEnd(int from, char *msg);
+void MsgCrcRequest(int from, char *msg);
+void MsgUnknown421070(int from, char *msg);
+void MsgAttrMask(int from, char *msg);
+void MsgServerInfo(int from, char *msg);
+int CrcAll(void);                                            // 0x4ca980
+int CrcSlot(int slot);                                       // 0x4ca990
+int BuildUnknown4233d0(char *buf, int size, int a, int b);   // 0x4233d0
+void SetAttrMask(unsigned int mask);                         // 0x418d80
+}
+
+// The settings of the server (0x71e4c8).
+struct SERVERINFO {
+    int unknown00;
+    int unknown04;
+    int unknown08;
+    int gametype;                               // +0x0c
+    int unknown10;
+    int unknown14;
+    int unknown18;
+    int unknown1c;
+    int unknown20;
+    int unknown24;
+    char unknown28;
+    char unknown29;
+    char unknown2a;
+    char unknown2b;
+    char unknown2c;
+    char unknown2d;
+    char unknown2e;
+};
+
+extern SERVERINFO g_ServerInfo;                              // 0x71e4c8
+extern int g_GameType;                                       // 0x9f21a4
+
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_ClientLevel;                                    // 0x71f4c8
+extern char g_ServerName[];                                  // 0x7c6524
+extern int g_ClientJoined;                                   // 0x7c71c8
+extern char g_7c7234;                                        // 0x7c7234
+extern char g_7c7235;                                        // 0x7c7235
+extern int g_7c72b4;                                         // 0x7c72b4
+extern int g_96c3e0;                                         // 0x96c3e0
+extern int g_96c42c;                                         // 0x96c42c
+extern char g_96c4b0;                                        // 0x96c4b0
+extern char g_96c4b1;                                        // 0x96c4b1
+extern int g_96c4c8;                                         // 0x96c4c8
+extern char g_PlayerName2[];                                 // 0x9f1f62
+extern int g_9f217c;                                         // 0x9f217c
+extern int g_Replay;                                         // 0x9f2190
+extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_ReportColor2;                                   // 0x9f3674
+extern int g_9f36c0;                                         // 0x9f36c0
+extern int g_GameScreen;                                     // 0x9f3704
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_ReplayTime;                                     // 0x9f3740
+extern int g_MissionsOver;                                   // 0x9f52bc
+extern char g_SoundCache[];                                  // 0x9fb900
+extern int g_SoundDenied;                                    // 0xa021cc
+extern int g_SoundOk;                                        // 0xa021c8
+
+// 0x420970: the server accepts the client.
+void MsgJoined(int from, char *msg)
+{
+    char *p = msg;
+
+    g_ClientJoined = MSGREAD(p, int);
+    if (g_ClientJoined >= 0 && g_ClientJoined) {
+        p += 0x10;
+        g_9f217c = MSGREAD(p, char);
+        g_7c7234 = MSGREAD(p, char);
+        g_7c7235 = MSGREAD(p, char);
+        if (!g_7c72b4)
+            Unknown428a70(g_7c7235);
+    }
+}
+
+// 0x4209c0
+void MsgReplayTime(int from, short *msg)
+{
+    if (g_Replay) {
+        if (*msg < 0)
+            g_ReplayTime = -1;
+        else
+            g_ReplayTime = *msg * 0x3e;
+    }
+}
+
+// 0x420a00: an artillery or smoke round of another player.
+void MsgArty(int from, char *msg)
+{
+    char *p;
+    int kind;
+    int sub;
+    int id;
+    ARTYPOS pos;
+    OBJECT *obj;
+
+    if (!g_Replay) {
+        p = msg;
+        kind = MSGREAD(p, char);
+        sub = MSGREAD(p, char);
+        id = MSGREAD(p, short);
+        pos.x = MSGREAD(p, int);
+        pos.y = MSGREAD(p, int);
+        pos.z = MSGREAD(p, int);
+        pos.radius = MSGREAD(p, short) << 16;
+        // The retail compares the sign-extended id with 0xffff: an id of
+        // -1 never gives "no object" (docs/RETAIL_BUGS.md).
+        if (id == 0xffff)
+            obj = 0;
+        else
+            obj = &g_Objects[id];
+        pos.z2 = pos.z;
+        if (kind == 0)
+            FireArty(obj, &pos, sub);
+        else if (kind == 2)
+            FireSmoke(obj, &pos, sub);
+    }
+}
+
+// 0x420ab0: the answer to a fire mission request.
+void MsgFireMission(int from, char *msg)
+{
+    if (*msg) {
+        PlaySample(g_SoundOk);
+        ShowMessage(FormatText("Fire Missions", "REQUESTOK", g_ReportColor2, 0x3a2));
+    } else {
+        PlaySample(g_SoundDenied);
+        ShowMessage(FormatText("Fire Missions", "REQUESTDENIED", g_ReportColor2, 0x3a2));
+    }
+}
+
+// 0x420b20
+void MsgUnknown420b20(int from, unsigned char *msg)
+{
+    g_96c4c8 = *msg;
+}
+
+// 0x420b40: the mission is over.
+void MsgMissionOver(int from, char *msg)
+{
+    if (!g_Replay) {
+        Unknown45f8b0(0);
+        g_9f3710 = 1;
+        g_GameScreen = 4;
+        g_96c4b0 = 0;
+        g_96c4b1 = 0;
+        g_9f36c0 = 0;
+        g_96c3e0 = 0;
+        g_96c42c = 0;
+    }
+    g_MissionsOver++;
+}
+
+// 0x420b90: the side and the class of an object.
+void MsgSide(int from, char *msg)
+{
+    OBJECT *obj;
+    char c;
+
+    if (!g_Replay) {
+        c = msg[2];
+        obj = &g_Objects[msg[0]];
+        if (obj->used) {
+            obj->side = msg[1];
+            obj->wantspeed = c & 0x7f;
+        }
+    }
+}
+
+// 0x420be0
+void MsgUnknown420be0(int from, char *msg)
+{
+    if (!g_Replay)
+        SetGameScreen(3, 0, 0, 0, 0);
+}
+
+// 0x420c00: the names of the server and of the player.
+void MsgPlayerNames(int from, char *msg)
+{
+    char *name2;
+
+    if (!g_Replay) {
+        if (g_ClientLevel < 1)
+            g_ClientLevel = 1;
+        name2 = msg + strlen(msg) + 1;
+        strcpy(g_ServerName, msg);
+        strcpy(g_PlayerName2, name2);
+    }
+}
+
+// 0x420c80: an emote of a player.
+void MsgEmote(int from, unsigned char *msg)
+{
+    char name[20];
+    unsigned int emote;
+    OBJECT *obj;
+    int *anims;
+
+    if (g_ReplayLevelOn) {
+        emote = msg[0];
+        sprintf(name, "EMO%i", emote);
+        obj = &g_Objects[msg[1]];
+        if (obj->used) {
+            anims = *(int **)(OBJF(obj, char *, 0x27c) + 0x48);
+            if (anims[emote + 0x14] != anims[0]) {
+                OBJF(obj, int, 0x164) = emote + 0x14;
+                OBJF(obj, int, 0x160) = 0;
+            }
+            PlayEffect(FindSound(name, g_SoundCache), obj);
+        }
+    }
+}
+
+// 0x420d20: the end of the game (the reason).
+void MsgEnd(int from, char *msg)
+{
+    if (!g_Replay) {
+        switch (*msg) {
+        case 2:
+            SetGameScreen(0x2e, 0, 0, 0, 0);
+            return;
+        case 3:
+            g_GameScreen = 7;
+            return;
+        case 4:
+            g_GameScreen = 9;
+            return;
+        case 5:
+            g_GameScreen = 10;
+            return;
+        case 6:
+            g_GameScreen = 11;
+            return;
+        }
+        SetGameScreen(3, 0, 0, 0, 0);
+    }
+}
+
+// 0x421000: the server asks for the CRC of a weapon slot (-1: all).
+void MsgCrcRequest(int from, char *msg)
+{
+    char *p;
+    int slot;
+    unsigned short key;
+    int crc;
+
+    if (!g_Replay) {
+        p = msg;
+        slot = MSGREAD(p, char);
+        key = MSGREAD(p, unsigned short);
+        if (slot == -1)
+            crc = CrcAll();
+        else
+            crc = CrcSlot(slot);
+        *(int *)(g_Msg.data + 1) = crc ^ key;
+        g_Msg.data[0] = slot;
+        SendMsg(0x20, 5);
+    }
+}
+
+// 0x421070
+void MsgUnknown421070(int from, char *msg)
+{
+    char *p;
+    int a;
+    unsigned short b;
+
+    if (!g_Replay) {
+        p = msg;
+        a = MSGREAD(p, char);
+        b = MSGREAD(p, unsigned short);
+        g_Msg.len = BuildUnknown4233d0(g_Msg.data, 0x400, a, b);
+        g_Net.Send(0x21, 1, -1, g_Msg.data, g_Msg.len);
+    }
+}
+
+// 0x421180
+void MsgAttrMask(int from, char *msg)
+{
+    SetAttrMask(*(unsigned short *)msg);
+}
+
+// 0x4211a0: the settings of the server.
+void MsgServerInfo(int from, char *msg)
+{
+    char *p;
+
+    if (g_ClientLevel < 1)
+        g_ClientLevel = 1;
+    p = msg;
+    g_ServerInfo.unknown00 = MSGREAD(p, int);
+    g_ServerInfo.unknown04 = MSGREAD(p, int);
+    g_ServerInfo.unknown08 = MSGREAD(p, int);
+    g_ServerInfo.gametype = MSGREAD(p, int);
+    g_ServerInfo.unknown10 = MSGREAD(p, int);
+    g_ServerInfo.unknown14 = MSGREAD(p, int);
+    g_ServerInfo.unknown18 = MSGREAD(p, int);
+    g_ServerInfo.unknown1c = MSGREAD(p, int);
+    g_ServerInfo.unknown20 = MSGREAD(p, int);
+    g_ServerInfo.unknown24 = MSGREAD(p, int);
+    g_ServerInfo.unknown28 = MSGREAD(p, char);
+    g_ServerInfo.unknown29 = MSGREAD(p, char);
+    g_ServerInfo.unknown2a = MSGREAD(p, char);
+    g_ServerInfo.unknown2b = MSGREAD(p, char);
+    g_ServerInfo.unknown2c = MSGREAD(p, char);
+    g_ServerInfo.unknown2d = MSGREAD(p, char);
+    g_ServerInfo.unknown2e = MSGREAD(p, char);
+    g_9f217c = MSGREAD(p, char);
+    g_GameType = g_ServerInfo.gametype;
+}

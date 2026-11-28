@@ -81,6 +81,10 @@ Sources: `src/dfbhd/`.
 * `elem_Add` (0x577590), the elements of the menus: it gives `Print`
   (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
   prints the name of each element as a format string before it frees it.
+* `MsgArty` (`clientmsg.cpp`, 0x420a00): the object id of the message
+  is a signed `short`, and the handler compares it with 0xffff
+  (`cmp ecx,0xffff` after `movsx`). The test is never true: an id of -1
+  gives `&g_Objects[-1]`, not "no object", as the shooter of the round.
 
 ## The mod tools
 
