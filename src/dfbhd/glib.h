@@ -23,6 +23,18 @@ struct GVERTEX {
     ~GVERTEX() {}
 };
 
+// The fog states of Ghw_SetBlendMode (gsnap.cpp): the render states
+// D3DRS_FOGTABLEMODE, FOGVERTEXMODE, RANGEFOGENABLE, FOGSTART, FOGEND
+// and FOGDENSITY.
+struct GFOG {
+    DWORD tableMode;            // +0x00
+    DWORD vertexMode;           // +0x04
+    DWORD rangeFog;             // +0x08
+    float start;                // +0x0c
+    float end;                  // +0x10
+    float density;              // +0x14
+};
+
 // The base of the counted objects (gobject.cpp): a type and a serial
 // number; the counts of each type are in gobject.cpp.
 class GObject {
@@ -142,7 +154,9 @@ public:
     int m_Height;                   // +0x00c
     int m_10[4];
     int m_Bpp;                      // +0x020
-    char m_24[0xb4 - 0x24];
+    char m_24[0x58 - 0x24];
+    unsigned m_NumAdapters;         // +0x058
+    char m_5c[0xb4 - 0x5c];
     int m_bStencil;                 // +0x0b4
     int m_bColor32;                 // +0x0b8
     char m_bc[0xf8 - 0xbc];
@@ -153,6 +167,11 @@ public:
     int m_Dirty;                    // +0x148
     int m_Frames;                   // +0x14c
 
+    int Create();                                               // 0x5afcd0
+    int Release();                                              // 0x5aff60
+    unsigned GetAdapterCount();                                 // 0x5aff80
+    const char *GetAdapterName(unsigned n);                     // 0x5aff90
+    int GetAdapterInfo(unsigned n, void *info);                 // 0x5affe0
     int Init(int a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5b0050
     int Reset();                                                // 0x5b06d0
@@ -160,6 +179,8 @@ public:
     void Log(const char *msg);                                  // 0x5b0780
     void SetGamma(GHWCONFIG *cfg);                              // 0x5b1730
     void Flush();                                               // 0x5b1750
+    int GetModes(int a, int b, int c, int d);                   // 0x5b1180
+    void GetCaps(void *caps, int n);                            // 0x5b13e0
 };
 
 extern GHW g_Ghw;                                               // 0xe9e560
@@ -222,5 +243,34 @@ int Ghw_DrawPrimitive(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned count);  // 0x
 int Ghw_DrawIndexed(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned nverts,
                     WORD *idx, unsigned nidx);                  // 0x5aa320
 int Ghw_DrawRect(const float *uv, const float *pos);            // 0x5aa550
+
+// gsnap.cpp
+int Ghw_Snapshot(void *ctx, DWORD *dst, int count);             // 0x5aa7e0
+void Ghw_Draw2D(int a, int b, int c);                           // 0x5aabd0
+void Ghw_SetBlendMode(DWORD mode);                              // 0x5aabf0
+void Ghw_SetFog(float start, float end, int linear);           // 0x5aadf0
+IDirect3DDevice8 *Ghw_GetDevice();                              // 0x5aaf80
+int Ghw_SetStageOverride(int stage, int value);                 // 0x5aaf90
+void Ghw_SetE9e6b4(int v);                                      // 0x5aafd0
+void GMaterial_Draw2D(int a, int b, int c);                     // 0x5b2bd0
+
+// gversion.cpp: the table of the interface that the game gets.
+#define GHW_VERSION 3
+struct GHWAPI {
+    void *fn[0x31];             // the functions above, see Ghw_GetInterface
+};
+
+void Ghw_Log(const char *msg);                                  // 0x5aaff0
+void Ghw_GetInterface(GHWAPI *api, int version);                // 0x5ab000
+int Ghw_Startup();                                              // 0x5ab1a0
+int Ghw_Release();                                              // 0x5ab1c0
+unsigned Ghw_GetAdapterCount();                                 // 0x5ab1d0
+const char *Ghw_GetAdapterName(unsigned n);                     // 0x5ab1e0
+int Ghw_GetAdapterInfo(unsigned n, void *info);                 // 0x5ab1f0
+int Ghw_GetCaps(int n, void *caps);                             // 0x5ab210
+int Ghw_GetModes(int a, int b, int c, int d);                   // 0x5ab230
+void Ghw_SetE9eeb8(int a, int b);                               // 0x5ab250
+void Ghw_Idle();                                                // (folded into 0x5382e0)
+int Ghw_Zero();                                                 // (folded into 0x44dbe0)
 
 #endif

@@ -25,9 +25,13 @@ int g_Ready;                        // 0xe96768
 HWND g_PresentWindow;               // 0xe9676c
 GMaterial *g_Mat[10];               // 0xe96770..0xe96794 (see Ghw_GetMaterial)
 GHWCONFIG g_GhwConfig;              // 0xe96798
+int g_RangeFog;                     // 0xe967e0
+int g_TableFog;                     // 0xe96814
+GFOG g_Fog2;                        // 0xe96730: the fog of the blend modes 4..7
+GFOG g_Fog;                         // 0xe96748: the fog of the blend modes 0..3
 POINT g_LinePos;                    // 0xe96828
 GMaterial *g_UserMat;               // 0xe96824
-int g_Frame;                        // 0xe96820
+DWORD g_BlendMode;                  // 0xe96820: see Ghw_SetBlendMode
 DWORD g_AlphaRef;                   // 0xe96830
 float g_Z;                          // 0xe96834
 float g_ClearZ;                     // 0xe96838
@@ -165,7 +169,7 @@ int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
     g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_MAXANISOTROPY, 2);
     g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_MIPMAPLODBIAS, *(DWORD *)&bias);
     g_Ghw.m_bReady = 1;
-    g_Frame = -1;
+    g_BlendMode = -1;
     g_Ready = 1;
     return 0;
 }
