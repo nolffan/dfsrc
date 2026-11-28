@@ -350,6 +350,19 @@ inline int FixedMul22(int a, int b)
     __asm imul b
     __asm shrd eax, edx, 22
 }
+
+// (a << 16) / b with a 64-bit dividend.
+inline int FixedDiv(int a, int b)
+{
+    __asm {
+        mov eax, a
+        mov ecx, b
+        cdq
+        shld edx, eax, 16
+        shl eax, 16
+        idiv ecx
+    }
+}
 #pragma warning(default: 4035)
 
 #endif

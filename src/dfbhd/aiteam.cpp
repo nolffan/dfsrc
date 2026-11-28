@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x40d740..0x40f280); the seventh
 // object of the link.
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
@@ -32,6 +33,8 @@ void ResetTeamTasks(void);                                   // 0x5382e0
 _AITeamTask *NewAutoAttackRoom(CAITeam *team);               // 0x40c430
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);    // 0x40d650
 void Speak(int id, int voice, int message, int delay);       // 0x498200
+VECTOR *AimPoint(OBJECT *obj, int a, int b, int dist);       // 0x480820
+void TraceAim(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3a30
 void ThrowTeamGrenade(int mode);                             // 0x40e510
 void InitTeams(void);
 void FreeTeams(void);
@@ -198,6 +201,120 @@ int CAITeam::Update()
         task = 0;
     }
     return 1;
+}
+
+// near: in Leader() retail calls the out-of-line vector::size (0x40d700),
+// as _AITeamTaskFollowLeader::Update does; ours inlines it, and the
+// registers differ (docs/DFBHD.md, the 8799 objects).
+// 0x40dbf0: puts the members in their order: the first member that can
+// lead goes to the front, then the members by rank (unknown18) and by
+// their distance from the leader (unknown1c). unknown20 becomes the first
+// member with a rank; such a member that is more than 3.0 from the
+// members before it (and 1.0 more than before) loses its rank.
+void CAITeam::Arrange()
+{
+    int n;
+    int i;
+    CAIBrain *b;
+    int index;
+    CAIBrain *leader;
+    VECTOR lp;
+    int last;
+    int maxrank;
+    char sorted;
+    int key;
+    int rank;
+    int best;
+    int bestkey;
+    int bestrank;
+    int j;
+    int d;
+    int dz;
+
+    n = members.size();
+    if (n <= 1)
+        return;
+    for (i = 0; i < n; i++) {
+        b = members[i];
+        if ((char)b->Unknown409b90() && i) {
+            index = b->unknown14;
+            if (index) {
+                members[index] = members[0];
+                members[0] = b;
+                members[index]->unknown14 = index;
+                b->unknown14 = 0;
+            }
+            break;
+        }
+    }
+    leader = Leader();
+    lp = leader->obj->pos;
+    last = 0;
+    maxrank = 0;
+    unknown20 = -1;
+    sorted = 1;
+    for (i = 0; i < n; i++) {
+        b = members[i];
+        dz = abs(lp.z - b->obj->pos.z);
+        key = Distance(abs(lp.x - b->obj->pos.x), abs(lp.y - b->obj->pos.y), dz) + dz
+            + (members[i]->unknown14 << 18);
+        b->unknown1c = key;
+        rank = b->unknown18;
+        if (rank > maxrank) {
+            maxrank = rank;
+            if (unknown20 == -1)
+                unknown20 = i;
+        } else if (rank < maxrank || key < last)
+            sorted = 0;
+        last = key;
+    }
+    if (!sorted) {
+        for (i = 0; i < n - 1; i++) {
+            b = members[i];
+            bestrank = b->unknown18;
+            bestkey = b->unknown1c;
+            best = 0;
+            for (j = i + 1; j < n; j++) {
+                rank = members[j]->unknown18;
+                key = members[j]->unknown1c;
+                if (rank < bestrank || (rank == bestrank && key < bestkey)) {
+                    best = j;
+                    bestkey = key;
+                    bestrank = rank;
+                }
+            }
+            if (best && i != best)
+                Swap(i, best);
+        }
+        unknown20 = -1;
+        for (i = 1; i < n; i++)
+            if (members[i]->unknown18) {
+                unknown20 = i;
+                break;
+            }
+    }
+    if (unknown20 == -1)
+        unknown20 = n;
+    for (i = unknown20; i < n; i++) {
+        b = members[i];
+        lp = b->obj->pos;
+        best = -1;
+        for (j = 0; j < unknown20; j++) {
+            d = DIST(lp.x - members[j]->obj->pos.x, lp.y - members[j]->obj->pos.y,
+                     lp.z - members[j]->obj->pos.z);
+            if (d < best || best == -1)
+                best = d;
+        }
+        if (best > b->unknown20 + 0x10000 && b->unknown20 != -1) {
+            if (best > 0x30000) {
+                if (i != unknown20)
+                    Swap(i, unknown20);
+                unknown20++;
+                b->unknown18 = 0;
+            }
+        } else if (best < b->unknown20 || b->unknown20 == -1)
+            b->unknown20 = best;
+    }
 }
 
 // 0x40df60
@@ -377,6 +494,53 @@ void SetPlayerTeamSpacing(int v)
         else if (v == 10)
             TeamEvent(team, 0, 0xd, 0, 0);
     }
+}
+
+// near: the PlayerTeam loop (as in its other users); retail also copies
+// the dividend of the second and third FixedDiv to a stack slot.
+// 0x40e510: the second member of the team of the player throws a grenade
+// (mode 0 or 1) at the middle of the player and the point that he aims
+// at.
+void ThrowTeamGrenade(int mode)
+{
+    CAITeam *team = GetTeam(PlayerTeam());
+    CAIBrain *b;
+    VECTOR *aim;
+    VECTOR d;
+    int len;
+
+    if (!team || (int)team->members.size() <= 1)
+        return;
+    b = 1 < team->members.size() ? team->members[1] : 0;
+    if (!b)
+        return;
+    switch (mode) {
+    case 0:
+        TeamEvent(team, g_Player->info->brain, 9, 0, 0);
+        break;
+    case 1:
+        TeamEvent(team, g_Player->info->brain, 10, 0, 0);
+        break;
+    }
+    aim = AimPoint(g_Player, 0, 1, 0x640000);
+    TraceAim(g_Player, &g_Player->pos, aim);
+    d.x = g_Player->pos.x - aim->x;
+    d.y = g_Player->pos.y - aim->y;
+    d.z = g_Player->pos.z - aim->z;
+    len = (int)sqrt((double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z);
+    if (len) {
+        d.x = FixedDiv(d.x, len);
+        d.y = FixedDiv(d.y, len);
+        d.z = FixedDiv(d.z, len);
+    } else {
+        d.z = 0;
+        d.y = 0;
+        d.x = 0;
+    }
+    d.x = (d.x >> 1) + aim->x;
+    d.y = (d.y >> 1) + aim->y;
+    d.z = (d.z >> 1) + aim->z;
+    b->ThrowGrenade(&d, 1, mode, 1);
 }
 
 // 0x40e700

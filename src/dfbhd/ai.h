@@ -113,6 +113,21 @@ public:
     {
         return members.empty() ? 0 : members.front();
     }
+    // Exchanges the members a and b; the key of the leader is 0.
+    void Swap(int a, int b)
+    {
+        CAIBrain *ta = members[a];
+        CAIBrain *tb = members[b];
+
+        members[a] = tb;
+        members[b] = ta;
+        ta->unknown14 = b;
+        tb->unknown14 = a;
+        if (a == 0)
+            tb->unknown1c = 0;
+        if (b == 0)
+            ta->unknown1c = 0;
+    }
 
     int Unknown24();                            // 0x40df60
     void SetUnknown24(int v);                   // 0x40df70
