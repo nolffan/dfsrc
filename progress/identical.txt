@@ -605,6 +605,12 @@ dfbhd.exe	sub_4c8fb0
 dfbhd.exe	sub_4c9030
 dfbhd.exe	sub_4c9060
 dfbhd.exe	sub_4c90a0
+dfbhd.exe	sub_4cab60
+dfbhd.exe	sub_4cab90
+dfbhd.exe	sub_4cabe0
+dfbhd.exe	sub_4cac10
+dfbhd.exe	sub_4cad60
+dfbhd.exe	sub_4cad90
 dfbhd.exe	sub_4f07c0
 dfbhd.exe	sub_545700
 dfbhd.exe	sub_545e20

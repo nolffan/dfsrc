@@ -71,6 +71,13 @@ struct WEAPON {
     char unknown5c[0x60 - 0x5c];
 };
 
+// The weapon definitions (weapon.cpp): 60 of 0x338 bytes at 0xa05360.
+#define WEAPONDEFSIZE 0x338
+#define NUMWEAPONDEFS 60
+#define WPNDEFID(def) (*(int *)((char *)(def) + 0x08))
+#define WPNDEFUSED(def) (*((char *)(def) + 0x1e3))
+#define WPNDEFMODEL(def) (*(void **)((char *)(def) + 0xd0))
+
 // The action of a weapon definition for a mode (the table at +0x1bc
 // covers the modes 0..8, over the fields after it).
 #define WPNACTION(def, i) (((ACTION **)((char *)(def) + 0x1bc))[i])
