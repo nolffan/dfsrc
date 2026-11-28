@@ -79,9 +79,10 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
    binary (`src/<binary>/`), `ext/tools/dsp2mk.py` and `build/build.mk`,
    each project with its own toolchain under Wine. The small binaries
    proved it: `CMPRSSH1.DLL` (7 / 7 functions) and `REVUPDAT.EXE`
-   (4 / 5), both VC6 RTM. Next: `TextTool.exe` and `TrnGen.exe` (VC6
-   SP5, the game's toolchain) to prove `msvc-6.00-8966` and the static
-   MFC.
+   (4 / 5), both VC6 RTM. `TextTool.exe` (69 / 90) and `TrnGen.exe`
+   (68 / 210 so far: its stripifier, mesh class and GLib log library are
+   not written yet; `src/TrnGen/README.md` has its state) proved
+   `msvc-6.00-8966`, the game's toolchain, and the static MFC 6.
 3. `dfbhd.exe`: the entry point and WinMain, then the systems one by one
    (file system and PFF archives, rendering, input, sound, network, game
    logic). Pin each `app` boundary from our `.map` when the link is ours.

@@ -59,7 +59,9 @@ DFSRC_RCFLAGS ?=
 # optional until its workspace is here.
 WORKSPACES := \
     src/CMPRSSH1/CMPRSSH1.dsw:CMPRSSH1 \
-    src/REVUPDAT/REVUPDAT.dsw:REVUPDAT
+    src/REVUPDAT/REVUPDAT.dsw:REVUPDAT \
+    src/TextTool/TextTool.dsw:TextTool \
+    src/TrnGen/TrnGen.dsw:TrnGen
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains

@@ -1,0 +1,93 @@
+# src/TrnGen/ -- TrnGen.exe, the terrain generator (Team Sabre mod tools)
+
+An MFC AppWizard dialog application with MFC linked statically, Visual C++
+6.0 SP5 (`progress/COMPILERS.md`). The source files are in the order of
+the retail image's code. Static initialiser stubs (`$E`) mark where each
+file defines its global objects.
+
+| Retail code | File | State |
+|---|---|---|
+| 0x401000..0x4012a0 | `BitStream.cpp` (`CBitStream`) | Done (`Seek`, 0x4010b0, near: it is linked only now) |
+| 0x4012a0..0x404610 | `Build.cpp` | See below |
+| 0x404610..0x4046c0 | `TrnGen.cpp` (`CTrnGenApp`) | Done |
+| 0x404970..0x405a20 | `TrnGenDlg.cpp` (`CAboutDlg`, `CTrnGenDlg`) | Done, except `LoadProject` (one trailing `nop`) |
+| 0x405a20..0x4070b0 | not written: one file, the stripifier (`CTpm::Optimise` calls 0x4068e0, 0x406a70, 0x406ac0, 0x406b00) | |
+| 0x4070b0..0x40a430 | `Mesh.cpp` (`CMesh`): stubs only. Its first function (0x4070b0) is a static initialiser; `g_fSimplify` (0x42a460, 0.01) is its data | |
+| 0x40a430..0x40a8ca | not written: NovaLogic's "GLib" (a very large object, 0x8e84 bytes and more: `ghw.txt` log with a GUID, "GLib Release Version", a byte table at 0x43a6ac, a list at 0x43b2a0 freed at exit) | |
+
+`Build.cpp`, in the retail order:
+
+| Retail | Function | State |
+|---|---|---|
+| 0x4013a0 | `BuildThread` | near (register allocation) |
+| 0x4018d0 | `NumBits` | done |
+| 0x4018f0 | `ExportCPT` | near: two store orders and one register |
+| 0x401fb0 | `ConvertToStrips` | done |
+| 0x4023a0 | `CTime::operator>=` (out of line, MFC's inline) | done |
+| 0x4023b0, 0x4023c0 | the `$E` of `g_DepthMapTime` (a `CTime`) | done (small) |
+| 0x4023d0, 0x402520 | `CQuad` constructors (root, child) | near: one stack slot of the `new` temporary |
+| 0x4026a0 | `~CQuad` | done |
+| 0x402730 | `CQuad::Load` | near |
+| 0x402920 | `CQuad::Save` | done |
+| 0x4029c0 | `SaveOutput` | near (`lea 0x0(%esp)` encoding) |
+| 0x402a20 | `CQuad::Rasterize` | near, far off (x87 order) |
+| 0x402d20 | `MakeTemplates` | stub: the four 65 x 65 template meshes (see below) |
+| 0x403470 | `CQuad::Build` | near |
+| 0x403850 | `TriangulateDepthMap` | done |
+| 0x4038f0 | `BuildLOD` | near |
+| 0x403a80..0x403ab0 | `~CTpm`, `CTpm()` | done |
+| 0x403ad0 | `CTpm(CMesh *)` | stub |
+| 0x403cd0 | `CTpm::Pack8` | done |
+| 0x403d70, 0x403da0 | `Encrypt`, `Decrypt` | done |
+| 0x403dd0 | `CTpm::Pack10` | done |
+| 0x403e70, 0x403ef0 | `Unpack8`, `Unpack10` | near (the loop's registers) |
+| 0x403f80, 0x403fb0 | `CTpm::Read`, `CTpm::Write` | done |
+| 0x403fe0 | `CTpm::Save` | near (the file handle's register) |
+| 0x404100 | `CTpm::Load` | near |
+| 0x4042b0 | `CTpm::ToMesh` | stub |
+| 0x404480 | `CTpm::Optimise` | stub (calls the stripifier) |
+| 0x404610 | `CTpm::Strip` (a tail call of `Optimise`) | done |
+
+`MakeTemplates` (0x402d20): for each of the 4 variants (bit 0: the x
+edge, bit 1: the y edge stitched), a `CMesh` of 0x1041 vertices (65 x 65:
+x, y = 0.1 at every 4th point (x & 3 == 2 and z & 3 == 2) else 0, z,
+normal (0, 1, 0), u, v = x, z / 1024, u2, v2 = x, z / 4) and 0x2000
+triangles, refined from 2 levels, then `CMesh::Prepare`, then
+`g_pTemplates[i] = new CTpm(mesh)`. `CQuad::Build` picks a leaf's
+template by `((x >> 6) & 1) + ((y >> 5) & 2)`.
+
+`CMesh` (0x1ec bytes) as far as the stages show it: +0 vertex count, +0x20
+`MESHVERT *` (0x28 bytes: position, normal, two UV sets), +0x2c `MESHTRI *`,
++0x30 triangle count, +0x3c and +0x1e0 the counts that "VRange" logs.
+Its methods: 0x4091d0 constructor, 0x4091f0 destructor, 0x4092a0
+`Alloc(nVerts, nTris)`, 0x409310 `SetVert`, 0x409380 `SetTri`, 0x409400
+`Prepare`, 0x409950 `Simplify(maxVerts, minVerts, a, b)`, 0x409ed0
+`Add(mesh, flags)`, 0x409fa0 `Merge(mesh, flags)`.
+
+The depth map's modification time (not its size) is `BUILDINFO::
+m_DepthMapTime` (0x42ddd0): a sector's `.tml` file older than it is built
+again.
+
+The link has `/opt:noicf`. The retail image keeps identical functions
+apart (for example `CAboutDlg::DoDataExchange` and `CObject::Serialize`,
+both `ret 4`).
+
+Facts for the code that is not written yet:
+
+* `CTpm` (0xcc bytes): `WORD x, y`, the packed vertices, their count, and
+  16 groups of 12 bytes (index pointer, count, index range, flags: 1 a
+  triangle list, 2 strips). A group's indices are stored as 3 per 3 bytes
+  if the range is up to 256, 3 per dword (10, 11 and 11 bits; read back
+  as 3 x 10 bits) if up to 1024, else as WORDs. The write (0x403fe0), load (0x404100), export
+  and optimise (0x404480) loops step 0x18 bytes, 8 times: they process
+  only every other group. The constructor (0x403ad0) and the destructor
+  process all 16. This is possibly a retail bug.
+* The `.cpt` file (0x4018f0): a 0xa0-byte header ("CPT1", terrain name
+  64, creator 64, user 16), a "DPTH" chunk (`Output.dep`, 0x200000 bytes),
+  a "POLY" chunk: the sectors of a quadtree, each from `S<n>.<ext>` or
+  `S<n>_<x>_<y>.<ext>` ("TPM1", `.tml` lists, `.tms` strips), written as
+  bit fields (`CBitStream`).
+* `CQuad::Build` makes the message "Loaded in Sector ..." and never logs
+  it: only "Generating Data ..." reaches the log. (`RETAIL_BUGS.md`)
+* The TPM files are rotated byte by byte with the key 0xa55b1eed
+  (`CTpm::Encrypt`, `CTpm::Decrypt`).

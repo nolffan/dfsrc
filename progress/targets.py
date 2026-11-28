@@ -163,9 +163,10 @@ TARGETS = [
          shipped=REFERENCE + "/TrnGen.exe", stem="TrnGen",
          built="src/built/Release/TrnGen/TrnGen.exe", optional=True,
          # static MFC 6 (nafxcw.lib, build 8569). provisional: nafxcw.lib's
-         # wincore.obj from 0x40a950, then libcmt.lib from 0x40af19, then
+         # CObject::operator delete at 0x40a8ca (libscan.py --min=8), then
+         # wincore.obj from 0x40a950, libcmt.lib from 0x40af19, and
          # nafxcw.lib again from 0x419072
-         app=[(0x00401000, 0x0040a950)]),
+         app=[(0x00401000, 0x0040a8ca)]),
     dict(label="TextTool.exe", what="the text tool (mod tool)", kind="image",
          shipped=REFERENCE + "/TextTool.exe", stem="TextTool",
          built="src/built/Release/TextTool/TextTool.exe", optional=True,

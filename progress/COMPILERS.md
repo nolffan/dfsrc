@@ -24,8 +24,8 @@ library's.
 | `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
 | `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
 | `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | **not held**: Visual C++ .NET 2002, plus D3DX from `dxsdk-8.1` | Needed |
-| `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | Provisional |
-| `TextTool.exe` | cl 12.00.**8966** C ×7 | (no row) | `msvc-6.00-8966` | Provisional |
+| `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | **Proven** for its first files: 68 / 210 functions |
+| `TextTool.exe` | cl 12.00.**8966** C ×7 | (no row) | `msvc-6.00-8966` | **Proven**: 69 / 90 functions |
 | `nlascexp.dle` | cl 12.00.**8168** C++ ×6, C ×4 | link 6.00.8447 | `msvc-6.00-8168`, and the **3ds Max 5.1 SDK (not held)** | Needed |
 
 "Provisional" means that the Rich header names the toolchain, and no

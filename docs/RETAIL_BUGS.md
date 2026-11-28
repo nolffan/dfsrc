@@ -1,0 +1,53 @@
+# Retail bugs
+
+This file records the bugs of the retail binaries that the decompilation
+finds. The legacy build keeps each bug, because it must be the retail
+code. The modern build of the game fixes the bugs of the game. The bugs of
+the tools are fixed later, when the tools are implemented again.
+
+Each entry gives the binary, the function (by our name, and its retail
+address where it helps), and what is wrong.
+
+## The game
+
+None recorded yet.
+
+## The mod tools
+
+### `TextTool.exe`
+
+Source: `src/TextTool/texttool.c`.
+
+* `WinMain` does not load an accelerator table. `TranslateAccelerator`
+  always gets a NULL handle, thus the menu's shortcut keys do not work.
+* `LoadRcFile` keeps the texts of the loaded document for reuse also when
+  it loads into a different document (the document of a merge). The
+  pointers of those texts then point into the other document.
+* `MergeFile` and `MergeFiles` release only the first text of the merged
+  file. They never release their match table (a memory leak).
+* `ImportFile` processes the values of the last line two times at the end
+  of the file: `fscanf` returns -1 there, and the function does not count
+  that as an error.
+* `GroupsDlgProc`: for keys other than its own, `WM_VKEYTOITEM` continues
+  into the `WM_COMMAND` case (a missing `break`).
+* The Export dialog has the title "Load Import Text File".
+* `SaveRcFile` shows "Unable to create RC file" for all `.rc` failures.
+* The Justify Type column always shows "LEFT".
+* Spelling mistakes in messages: "umatched", "Arguemnt".
+
+### `TrnGen.exe`
+
+Source: `src/TrnGen/`.
+
+* The mesh class (`TPM1`) has 16 index groups of 12 bytes. Its write,
+  load, export and optimise loops step 0x18 bytes, 8 times: they use only
+  every second group. The constructor and the destructor use all 16.
+  (Not confirmed yet: a loop body that uses two groups at a time would
+  explain the step too. Confirm it when these loops are written.)
+* The dialog adds "About..." to the system menu only if `IDS_ABOUTBOX`
+  loads. The retail string table does not have that string, thus the
+  item never shows.
+* `CQuad::Build` formats "Loaded in Sector %ld %02x,%02x" but does not
+  write it to the log. Only "Generating Data ..." gets to the log.
+* `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
+  for that level, and does not load its `.tml`.
