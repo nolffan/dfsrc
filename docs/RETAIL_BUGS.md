@@ -132,6 +132,10 @@ Sources: `src/dfbhd/`.
 * `CfgGetFirst` (`config.c`, 0x5671f0) compares the first character of
   the key name with `==` before it calls `_stricmp`: the search for a key
   of a text file is case-insensitive only after the first character.
+* `pff_Load` (`pff.c`, 0x56c970) sets the error flag of the archive after
+  it frees the archive (when the file does not open), and `pff_Free`
+  (0x56caf0) clears it after the free. It also reads the header with the
+  size that the file gives, into a header of 0x14 bytes.
 
 * `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
   port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus

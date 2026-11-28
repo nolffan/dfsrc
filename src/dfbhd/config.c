@@ -170,7 +170,7 @@ void cfg_ReadLabels(CFGFILE *f)
             l->name = f->labelStrCur;
             f->labelStrCur += len;
             strcpy(l->name, name);
-            _strupr(l->name);
+            _strlwr(l->name);
             l->line = f->line + 1;
             l->text = f->cur + strlen(f->cur) + 1;
             l++;
@@ -465,7 +465,7 @@ int cfg_ParseBinary(CFGFILE *f)
         l->count = r->count;
         if (r->value) {
             l->name = table[r->value - 1];
-            _strupr(l->name);
+            _strlwr(l->name);
         }
     }
 
@@ -642,7 +642,7 @@ int CfgFindSection(char *name, CFGFILE *f)
     if (!f)
         return 0;
     strcpy(buf, name);
-    _strupr(buf);
+    _strlwr(buf);
     if (g_CfgSorted)
         l = bsearch(buf, f->labels, f->numLabels, sizeof(CFGLABEL), cfg_CompareName);
     else

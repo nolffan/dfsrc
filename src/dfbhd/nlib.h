@@ -231,16 +231,44 @@ void mem_SetDebug(int on);                                         /* 0x563e80 *
 /* The game (main.cpp): a message box. */
 int ErrorBox(HWND hwnd, char *text, char *caption, int type);      /* 0x46a760 */
 
-/* pff.c: a PFF archive (only the fields that file.c uses). */
+/* pff.c: an entry of a PFF archive (0x24 bytes). */
+typedef struct PFFENTRY {
+    DWORD flags;                        /* +0x00, 1: the file is coded */
+    int offset;                         /* +0x04 */
+    int size;                           /* +0x08 */
+    DWORD time;                         /* +0x0c */
+    char name[16];                      /* +0x10 */
+    DWORD unknown20;
+} PFFENTRY;
+/* The header of a PFF archive ("PFF3"). */
+typedef struct PFFHEADER {
+    int size;                           /* +0x00, of the header */
+    DWORD magic;                        /* +0x04 */
+    unsigned int count;                 /* +0x08, of the entries */
+    int entrySize;                      /* +0x0c */
+    int offset;                         /* +0x10, of the entries */
+} PFFHEADER;
+/* A PFF archive (0xbc bytes). */
 typedef struct PFF {
-    int unknown00;
-    char name[0xac];                    /* +0x04 */
+    HFILE handle;                       /* +0x00 */
+    char name[0x80];                    /* +0x04 */
+    PFFHEADER hdr;                      /* +0x84 */
+    PFFENTRY *entries;                  /* +0x98 */
+    PFFENTRY *cur;                      /* +0x9c, the open file */
+    int unknowna0[2];
+    int pos;                            /* +0xa8, in the open file */
+    int loaded;                         /* +0xac */
     int size;                           /* +0xb0, of the last file */
     int error;                          /* +0xb4 */
+    int showErrors;                     /* +0xb8 */
 } PFF;
+int pff_Compare(const void *a, const void *b);                     /* 0x56c8e0 */
+int pff_CompareName(const void *name, const void *e);              /* 0x56c930 */
+PFF *pff_Load(char *name);                                         /* 0x56c970 */
+void pff_Free(PFF *pff);                                           /* 0x56caf0 */
 int pff_Exists(char *name, PFF *pff);                              /* 0x56cb30 */
 int pff_Open(char *name, PFF *pff);                                /* 0x56cbf0 */
-int pff_Read(void *buf, int size, PFF *pff);                       /* 0x56cd30 */
+void pff_Read(void *buf, int size, PFF *pff);                      /* 0x56cd30 */
 int pff_Seek(int offset, int whence, PFF *pff);                    /* 0x56cd60 */
 void *pff_LoadFile(char *name, PFF *pff);                          /* 0x56cde0 */
 int pff_RawLoader(char *name, void *buf, PFF *pff);                /* 0x56cff0 */
