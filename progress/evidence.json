@@ -33,7 +33,8 @@
   "progress/COMPILERS.md": "e1da3f747435f711a501832b2514662a932da50ba1e99a3840871d4819b49d8a",
   "progress/TrnGen-screen-exclude.csv": "16721e2710e31bf9df9da709d71e6835fabfe065afe391bad5a3bf3135b5955f",
   "progress/data-known.txt": "b9a460515b31c902972b2ae0c233f20ab4ecb16634848f4f9d1e6145ea9b4a35",
-  "progress/dfbhd-screen-exclude.csv": "405266731ab3aa5fca3c212527fa484581f5f38f1ef3480930bdcbc8fc3ac2ac",
+  "progress/dfbhd-screen-exclude.csv": "c654472346c997915716ccb1f17f468e2466920a7a8ef4acf0bf57abd0b914aa",
+  "progress/extent-splits.csv": "919139695e99c33971b3728edca29aa32aacf3ea05f20d988dfb1bec5c09e50e",
   "progress/reference.sha256": "d73aa6e1ff751fa042e8a27d0455e72fa0af32ccf668de7fa9fb7790f099b0e7",
   "progress/targets.py": "3d8a4cc5405a36d31f539b44222707d6193d46bb42438f92a52bdb17cff497fe"
  },
@@ -53,8 +54,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "eef10d9feed457ad6aca98c0baedee347ff8c195ae7a812cf52d1b9dc71ac24f",
-  "out/progress/summary.json": "bc6b48917f334c28c9315b1ed77a5e5002d039a4e88c82b5607666c4c96fc286"
+  "out/progress/functions.csv": "98b7c86b719d0bb50b1345f20f099c917b088923d7c0ce3a17159f3757282231",
+  "out/progress/summary.json": "dcf6d5a037eaa92f039ab03866cbe3bf18d1af409093d296e82def09f3a4c10f"
  },
  "source": {
   "revision": null
