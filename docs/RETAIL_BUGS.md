@@ -73,6 +73,13 @@ Sources: `src/dfbhd/`.
   entries. After a second `que_Free` (or one of a queue that was not
   initialised), the lock stays set, and the next `que_Add` or `que_Get`
   of that queue waits for ever.
+* `netsock_GetPlayerAddrPort` (0x5be840), the socket layer of the
+  network library: it checks `addr` for 0 but not `port`. With a player
+  that has no connection, it writes 0 to `*port` also when `port` is 0.
+* `connect_HandleCreateReply` (0x5c0d30): it sets the result of the
+  creation of the player before it checks the key of the answer. An
+  answer with a wrong key thus also ends the wait of
+  `netsock_JoinPlayer`, with the result of that answer.
 * `sprite_Add` (0x577a00), the sprites of the menus: it looks for the
   window of the sprite only when the name of the window is "NULL"
   (`!_stricmp(wnd, "NULL")`). A sprite with a real window is thus never
