@@ -114,7 +114,7 @@ void *mem_HeapAlloc(HEAP *heap, int size, int unused1, int unused2, char *name)
 {
     void *p;
 
-    p = mm_Alloc(heap, size, name, heap->align);
+    p = mm_Alloc(heap, size, name, heap->id);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");

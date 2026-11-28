@@ -167,6 +167,11 @@ Sources: `src/dfbhd/`.
   it frees the archive (when the file does not open), and `pff_Free`
   (0x56caf0) clears it after the free. It also reads the header with the
   size that the file gives, into a header of 0x14 bytes.
+* `fmem_Stats` (`fastmem.c`, 0x563b40) starts at the first block of the
+  heap by address (`first`), but it goes to the next block with the link
+  of the used or free list (`next`), not with the link by address
+  (`anext`, `memmap.c`). Thus it counts the wrong blocks, and the "wasted"
+  bytes between two blocks of a list are not the gaps of the heap.
 
 * `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
   port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus

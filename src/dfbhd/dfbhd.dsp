@@ -254,6 +254,11 @@ SOURCE=.\pff.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\memmap.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
 SOURCE=.\string.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File

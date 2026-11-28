@@ -56,7 +56,7 @@ void *fmem_AllocNamed(int size, int unused1, int unused2, char *name)
     HEAP *heap = g_CurHeap;
     void *p;
 
-    p = mm_Alloc(heap, size, name, heap->align);
+    p = mm_Alloc(heap, size, name, heap->id);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");
@@ -70,7 +70,7 @@ void *fmem_Alloc(int size, int unused1, int unused2)
     HEAP *heap = g_CurHeap;
     void *p;
 
-    p = mm_Alloc(heap, size, 0, heap->align);
+    p = mm_Alloc(heap, size, 0, heap->id);
     if (!p) {
         MEMBREAK();
         mm_Dump(heap, heap->name, 1, "    ");
@@ -100,7 +100,7 @@ void *fmem_TempAlloc(int size)
     if (!g_TempHeap.base)
         return 0;
     g_CurHeap = &g_TempHeap;
-    p = mm_Alloc(&g_TempHeap, size, 0, g_TempHeap.align);
+    p = mm_Alloc(&g_TempHeap, size, 0, g_TempHeap.id);
     if (!p) {
         MEMBREAK();
         mm_Dump(&g_TempHeap, g_TempHeap.name, 1, "    ");
@@ -145,7 +145,7 @@ void *fmem_SysAlloc(int size, char *name)
     if (!g_SysHeap.base)
         return 0;
     g_CurHeap = &g_SysHeap;
-    p = mm_Alloc(&g_SysHeap, size, name, g_SysHeap.align);
+    p = mm_Alloc(&g_SysHeap, size, name, g_SysHeap.id);
     if (!p) {
         MEMBREAK();
         mm_Dump(&g_SysHeap, g_SysHeap.name, 1, "    ");

@@ -16,14 +16,15 @@ extern "C" {
 #endif
 
 /* The header of a block of a heap (32 bytes, before the memory that it
- * gives). */
+ * gives). Each block is in the list of the heap by address and in the
+ * list of the used or of the free blocks. */
 typedef struct MEMBLOCK {
     struct HEAP *heap;                  /* +0x00 */
-    int unknown04;
-    int unknown08;
-    struct MEMBLOCK *prev;              /* +0x0c */
+    struct MEMBLOCK *aprev;             /* +0x04, by address */
+    struct MEMBLOCK *anext;             /* +0x08 */
+    struct MEMBLOCK *prev;              /* +0x0c, used or free list */
     struct MEMBLOCK *next;              /* +0x10 */
-    unsigned int size;                  /* +0x14 */
+    int size;                           /* +0x14, after the header */
     char *name;                         /* +0x18, 0 if the block is free */
     int id;                             /* +0x1c */
 } MEMBLOCK;
@@ -32,23 +33,40 @@ typedef struct MEMBLOCK {
 typedef struct HEAP {
     char *base;                         /* +0x00 */
     unsigned int size;                  /* +0x04 */
-    int align;                          /* +0x08 */
-    MEMBLOCK *first;                    /* +0x0c */
-    int unknown10[10];
+    int id;                             /* +0x08, the id of a block without one */
+    MEMBLOCK *first;                    /* +0x0c, by address */
+    MEMBLOCK *last;                     /* +0x10 */
+    int count;                          /* +0x14 */
+    MEMBLOCK *usedFirst;                /* +0x18 */
+    MEMBLOCK *usedLast;                 /* +0x1c */
+    int usedCount;                      /* +0x20 */
+    int usedBytes;                      /* +0x24 */
+    MEMBLOCK *freeFirst;                /* +0x28 */
+    MEMBLOCK *freeLast;                 /* +0x2c */
+    int freeCount;                      /* +0x30 */
+    int freeBytes;                      /* +0x34 */
     char name[32];                      /* +0x38 */
     int unknown58[8];
-    int unknown78;
+    int allocs;                         /* +0x78 */
 } HEAP;
 
 /* memmap.c */
-int mm_Init(HEAP *heap, int size, int align, char *name);          /* 0x56e4b0 */
+extern char g_NoText[];                 /* 0x71e014 (a C++ object's "") */
+extern char *g_mmName;                                             /* 0x656598 */
+extern int g_mmFirst;                                              /* 0x65659c */
+extern char *g_mmPrefix;                                           /* 0x6565a0 */
+int mm_Init(HEAP *heap, int size, int id, char *name);             /* 0x56e4b0 */
 void mm_FreeHeap(HEAP *heap);                                      /* 0x56e610 */
-void mm_Dump(HEAP *heap, char *name, int full, char *prefix);      /* 0x56e680 */
-void *mm_Alloc(HEAP *heap, int size, char *name, int align);           /* 0x56ee90 */
+int mm_Dump(HEAP *heap, char *file, int append, char *prefix);     /* 0x56e680 */
+MEMBLOCK *mm_Join(MEMBLOCK *a, MEMBLOCK *b);                       /* 0x56ebb0 */
+MEMBLOCK *mm_Split(MEMBLOCK *b, int size);                         /* 0x56ec70 */
+void mm_Use(MEMBLOCK *b, char *name, int id);                      /* 0x56ed30 */
+void mm_Release(MEMBLOCK *b);                                      /* 0x56ede0 */
+void *mm_Alloc(HEAP *heap, int size, char *name, int id);          /* 0x56ee90 */
 void mm_Free(void *p);                                             /* 0x56ef20 */
 void *mm_Realloc(void *p, int size);                               /* 0x56ef80 */
 void mm_SetId(void *p, int id);                                    /* 0x56f150 */
-void mm_SetName(void *p, char *name);                              /* 0x56f160 */
+void *mm_SetName(void *p, char *name);                             /* 0x56f160 */
 
 /* sysmgr.c: the state of the system (0xf654e0, 0xbc bytes; WinMain sets
  * it to zero). */
