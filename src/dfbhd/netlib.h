@@ -61,22 +61,49 @@ extern struct _iobuf *g_NetDumpFile;                         // 0xece3c8
 extern short g_ServerPort;                                   // 0xece3cc
 extern int g_NetDirect;                                      // 0xece404
 
+// msgbuf.cpp: the counters of the socket
+extern int g_SockErrors;                                     // 0xecdbe8
+extern int g_SockReceived;                                   // 0xecdbec
+extern int g_SockBanned;                                     // 0xecdbf0
+extern int g_SockTooLong;                                    // 0xecdbf4
+extern int g_SockBadCrc;                                     // 0xecdbf8
+extern int g_SockNoExpand;                                   // 0xecdbfc
+extern int g_SockOk;                                         // 0xecdc00
+
 // socket.cpp
-extern int g_SocketPort;                                     // 0xed0428
+extern int g_SocketMode;                                     // 0xed0428
 void net_StrCopy(char *dst, const char *src, int size);      // 0x5bfb40
-int socket_Open(int port, struct sockaddr_in *addr);         // 0x5bfd10
+int socket_GetSendBuf(void);                                 // 0x5bfb80
+int socket_SetSendBuf(int size);                             // 0x5bfbc0
+int socket_GetRecvBuf(void);                                 // 0x5bfc20
+int socket_SetRecvBuf(int size);                             // 0x5bfc60
+int socket_CommonInit(void);                                 // 0x5bfc90
+int socket_Open(int mode, unsigned short *port);             // 0x5bfd10
+int socket_Init(int mode, unsigned short *port, short sendport); // 0x5bfe80
 int socket_Send(void *data, int size, int to);               // 0x5bff30
 int socket_SendPacket(void *data, int size, int to, int compressed); // 0x5c0040
+int socket_SendPort(void *data, int size, int to, short port); // 0x5c0160
+int socket_IsBanned(u_long addr);                            // 0x5c01a0
+int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int *size); // 0x5c0200
 
 // compress.cpp
+typedef int (*COMPRESSBUFFER)(void *src, int size, void *dst, int max);
+typedef int (*EXPANDBUFFER)(void *src, void *dst, int max);
+extern COMPRESSBUFFER g_CompressBuffer;                      // 0xed0430
+extern EXPANDBUFFER g_ExpandBuffer;                          // 0xed0434
 extern SOCKET g_Socket;                                      // 0xed043c
+extern char g_CompressData[0x10000];                         // 0xed0440
+extern short g_SendPort;                                     // 0xee0440
+extern void *g_SocketBuffer;                                 // 0xee0444
+extern unsigned short g_Port;                                // 0xee0448
+extern int g_Compression;                                    // 0xee0454
 int compress_Init(const char *dll);                          // 0x5c05e0
 void compress_Shutdown(void);                                // 0x5c0700
 int socket_Shutdown(void);                                   // 0x5c0730
 int socket_Reopen(void);                                     // 0x5c0780
 u_long socket_Pending(void);                                 // 0x5c07c0
 int compress_Send(void *data, unsigned int size, int to);    // 0x5c07f0
-int compress_SendFlags(void *data, unsigned int size, int to, short flags); // 0x5c0860
+int compress_SendPort(void *data, unsigned int size, int to, short port); // 0x5c0860
 u_long net_Address(const char *name, int lookup);            // 0x5c08a0
 char *net_AddressName(struct in_addr addr, char *buf, int size, int lookup); // 0x5c08f0
 unsigned int net_RandomSeed(void);                           // 0x5c0950

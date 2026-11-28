@@ -430,6 +430,13 @@ dfbhd.exe	sub_563e00
 dfbhd.exe	sub_563e10
 dfbhd.exe	sub_563e50
 dfbhd.exe	sub_563e60
+dfbhd.exe	sub_5bfb80
+dfbhd.exe	sub_5bfbc0
+dfbhd.exe	sub_5bfc20
+dfbhd.exe	sub_5bfc60
+dfbhd.exe	sub_5bfc90
+dfbhd.exe	sub_5bfd10
+dfbhd.exe	sub_5bfe80
 dfbhd.exe	sub_5c05e0
 dfbhd.exe	sub_5c0700
 dfbhd.exe	sub_5c0730

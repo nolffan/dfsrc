@@ -9,17 +9,15 @@
 #include "netlib.h"
 
 typedef void (*INITCOMPRESSION)(void);
-typedef int (*COMPRESSBUFFER)(void *src, int size, void *dst, int max);
-typedef int (*EXPANDBUFFER)(void *src, int size, void *dst, int max);
 
 COMPRESSBUFFER g_CompressBuffer;                             // 0xed0430
 EXPANDBUFFER g_ExpandBuffer;                                 // 0xed0434
 HINSTANCE g_hCompress;                                       // 0xed0438
 SOCKET g_Socket;                                             // 0xed043c
 char g_CompressData[0x10000];                                // 0xed0440
-short g_SendFlags;                                           // 0xee0440
+short g_SendPort;                                            // 0xee0440
 void *g_SocketBuffer;                                        // 0xee0444
-struct sockaddr_in g_BroadcastAddr;                          // 0xee0448
+unsigned short g_Port;                                        // 0xee0448
 int g_Compression;                                           // 0xee0454
 
 // 0x5c05e0: loads the compression DLL (the first CMPRSS??.DLL when dll is
@@ -86,10 +84,10 @@ int socket_Shutdown(void)
 // 0x5c0780
 int socket_Reopen(void)
 {
-    if (g_BroadcastAddr.sin_family) {
+    if (g_Port) {
         if (closesocket(g_Socket))
             return WSAGetLastError();
-        if (socket_Open(g_SocketPort, &g_BroadcastAddr) == 1)
+        if (socket_Open(g_SocketMode, &g_Port) == 1)
             return WSAGetLastError();
     }
     return 0;
@@ -122,15 +120,15 @@ int compress_Send(void *data, unsigned int size, int to)
     return socket_SendPacket(g_CompressData, bytes, to, 1);
 }
 
-// 0x5c0860
-int compress_SendFlags(void *data, unsigned int size, int to, short flags)
+// 0x5c0860: compress_Send to another port.
+int compress_SendPort(void *data, unsigned int size, int to, short port)
 {
-    short old = g_SendFlags;
+    short old = g_SendPort;
     int r;
 
-    g_SendFlags = flags;
+    g_SendPort = port;
     r = compress_Send(data, size, to);
-    g_SendFlags = old;
+    g_SendPort = old;
     return r;
 }
 
