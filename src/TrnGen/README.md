@@ -76,9 +76,25 @@ The depth map's modification time (not its size) is `BUILDINFO::
 m_DepthMapTime` (0x42ddd0): a sector's `.tml` file older than it is built
 again.
 
-The link has `/opt:noicf`. The retail image keeps identical functions
-apart (for example `CAboutDlg::DoDataExchange` and `CObject::Serialize`,
-both `ret 4`).
+The link folds identical COMDATs (`/OPT:ICF`, the default with
+`/OPT:REF`). The retail image has one `List` destructor for all the lists
+(the unwind code of `~Vertex`, `Prepare` and `Simplify` jumps to 0x40a280),
+one `allocate` for `List<Vertex *>` and `List<Triangle *>`, and
+`CWnd::DoDataExchange` in `CListBox`'s vtable is `CObject::Serialize`
+(0x401860). `~CException` is `~CVertCache` (0x406130). Only the inline
+(select-any) COMDATs fold: `CAboutDlg::DoDataExchange` and the `ret` static
+initialisers stay apart.
+
+`Build.cpp` is compiled without the precompiled header: then VC6 puts the
+inline functions after their first user, as the retail image does
+(`CFileException`'s after `BuildThread`, `CTime::operator>=` at 0x4023a0
+after `ConvertToStrips`). With `/Yu` it puts them later. The other app files
+use the precompiled header (`TrnGenDlg.cpp`'s inline functions are in the
+retail order only with it).
+
+One difference of the layout stays: our link keeps the folded
+`CObject::Serialize` / `CWnd::DoDataExchange` in `TrnGenDlg.obj`, the retail
+link in `Build.obj` (after `BuildThread`).
 
 **`/G6`**: the library files (`GLib.cpp`, `Mesh.cpp`, and likely the stripifier) were compiled for the Pentium Pro; with the default blend their code schedules differently (the order of a `rep stos`'s setup, a compare before a register copy). The app's own files are not `/G6`.
 
@@ -111,3 +127,7 @@ of triangles, not of indices.
 The function table has false starts inside `CTpm::Save` (0x404044 ..
 0x404075) and `List::DelIndex` (0x40a2c1). `progress/TrnGen-screen-exclude.csv`
 removes them, so that each function is one row.
+
+`TrnGen.rc`: the retail `.rsrc` has the icon after the menu (its data
+follows the menu's) and AppWizard's `IDS_ABOUTBOX` string. With these, all
+27 resources and their layout are as in the retail image.
