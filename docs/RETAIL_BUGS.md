@@ -133,6 +133,15 @@ Sources: `src/dfbhd/`.
   the key name with `==` before it calls `_stricmp`: the search for a key
   of a text file is case-insensitive only after the first character.
 
+* `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
+  port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus
+  the test is always false: when no port is free, the function does not
+  stop (it tries the ports again and again).
+* `gate_Open` (`gateapi.c`, 0x5b9870): `gate_Init` returns 0 also when
+  `WSAStartup` fails, thus the test `gate_Init() < 0` never stops the
+  request. Then `gate_SockOpen` returns 0 (Winsock not started), and the
+  port search above does not stop.
+
 ## The mod tools
 
 ### `TextTool.exe`
