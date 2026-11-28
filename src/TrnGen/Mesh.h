@@ -41,11 +41,11 @@ public:
 	~CMesh();
 	int Alloc(int nVerts, int nTris);
 	int SetVert(int i, MESHVERT *vert);
-	int SetTri(int i, WORD a, WORD b, WORD c);
+	int SetTri(int i, int a, int b, int c);
 	void Prepare();
 	void Simplify(int maxVerts, int minVerts, float a, float b);
-	void Add(CMesh *mesh, int flags);
-	void Merge(CMesh *mesh, int flags);
+	int Add(CMesh *mesh, int level);
+	int Merge(CMesh *mesh, int level);
 	int SetLevelTris(int level, MESHTRI *tris, int count);
 	int SetLevelIndices(int level, WORD *indices, int count);
 

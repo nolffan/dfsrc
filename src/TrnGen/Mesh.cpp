@@ -80,7 +80,7 @@ int CMesh::SetVert(int i, MESHVERT *vert)
 	return 0;
 }
 
-int CMesh::SetTri(int i, WORD a, WORD b, WORD c)
+int CMesh::SetTri(int i, int a, int b, int c)
 {
 	if (m_pTris == NULL || i >= m_nMaxTris) {
 		m_pTris = (MESHTRI *)realloc(m_pTris, (i + 1) * sizeof(MESHTRI));
@@ -88,9 +88,9 @@ int CMesh::SetTri(int i, WORD a, WORD b, WORD c)
 	}
 	if (m_pTris == NULL)
 		return -1;
-	m_pTris[i].a = a;
-	m_pTris[i].b = b;
-	m_pTris[i].c = c;
+	m_pTris[i].a = (WORD)a;
+	m_pTris[i].b = (WORD)b;
+	m_pTris[i].c = (WORD)c;
 	if (i + 1 > m_nTris)
 		m_nTris = i + 1;
 	return 0;
@@ -104,12 +104,64 @@ void CMesh::Simplify(int maxVerts, int minVerts, float a, float b)
 {
 }
 
-void CMesh::Add(CMesh *mesh, int flags)
+// Appends a level of another mesh: its vertices and its triangles
+int CMesh::Add(CMesh *mesh, int level)
 {
+	int nTris = m_nTris;
+	MESHLEVEL *l = &mesh->m_Levels[level];
+	int nVerts = m_nVerts;
+	int i;
+
+	Alloc(m_nVerts + l->nVerts, m_nTris + l->nTris);
+	for (i = 0; i < l->nVerts; i++)
+		SetVert(nVerts + i, &mesh->m_pVerts[i]);
+	for (i = 0; i < l->nTris; i++)
+		SetTri(nTris + i, l->pTris[i].a + nVerts, l->pTris[i].b + nVerts,
+			   l->pTris[i].c + nVerts);
+	return 0;
 }
 
-void CMesh::Merge(CMesh *mesh, int flags)
+// Appends a level of another mesh, as one vertex each vertex of it that this
+// mesh does not have already (RETAIL_BUGS.md: the normals are compared with
+// the wrong vertex)
+int CMesh::Merge(CMesh *mesh, int level)
 {
+	int nTris = m_nTris;
+	MESHLEVEL *l = &mesh->m_Levels[level];
+	int nVerts;
+	int *remap;
+	int i, j;
+
+	Alloc(m_nVerts + l->nVerts, m_nTris + l->nTris);
+	nVerts = m_nVerts;
+	remap = new int[l->nVerts];
+	for (i = 0; i < l->nVerts; i++) {
+		remap[i] = -1;
+		for (j = 0; j < m_nVerts; j++)
+			if (mesh->m_pVerts[i].x == m_pVerts[j].x &&
+				mesh->m_pVerts[i].y == m_pVerts[j].y &&
+				mesh->m_pVerts[i].z == m_pVerts[j].z &&
+				mesh->m_pVerts[i].u == m_pVerts[j].u &&
+				mesh->m_pVerts[i].v == m_pVerts[j].v &&
+				mesh->m_pVerts[i].u2 == m_pVerts[j].u2 &&
+				mesh->m_pVerts[i].v2 == m_pVerts[j].v2 &&
+				mesh->m_pVerts[i].nx == m_pVerts[i].nx &&
+				mesh->m_pVerts[i].ny == m_pVerts[i].ny &&
+				mesh->m_pVerts[i].nz == m_pVerts[i].nz)
+				remap[i] = j;
+		if (remap[i] == -1) {
+			remap[i] = nVerts;
+			m_pVerts[nVerts] = mesh->m_pVerts[i];
+			nVerts++;
+		}
+	}
+	if (nVerts > m_nVerts)
+		m_nVerts = nVerts;
+	Alloc(nVerts, -1);
+	for (i = 0; i < l->nTris; i++)
+		SetTri(nTris + i, remap[l->pTris[i].a], remap[l->pTris[i].b], remap[l->pTris[i].c]);
+	delete remap;
+	return 0;
 }
 
 int CMesh::SetLevelTris(int level, MESHTRI *tris, int count)

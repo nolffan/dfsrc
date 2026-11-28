@@ -49,5 +49,11 @@ Source: `src/TrnGen/`.
   item never shows.
 * `CQuad::Build` formats "Loaded in Sector %ld %02x,%02x" but does not
   write it to the log. Only "Generating Data ..." gets to the log.
+* `CMesh::Merge` (0x409fa0) welds a vertex to one of the mesh's when the
+  positions, the two sets of texture coordinates and the normals are the
+  same. It compares the normal with `m_pVerts[i]` (the index of the vertex
+  that it adds), not with `m_pVerts[j]` (the vertex that it compares).
+  Thus it welds vertices whose normals are different, and does not weld
+  some that are the same.
 * `ConvertToStrips` does not convert level 0. It writes an empty `.tms`
   for that level, and does not load its `.tml`.
