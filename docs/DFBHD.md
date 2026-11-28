@@ -83,8 +83,16 @@ boundaries, use the signals of `ext/tools/guides/16_tu_mapping.md`:
 * dead code (with `/O2`'s `/Gy`, a function that nothing references was
   removed; one that stays proves an object without `/Gy`).
 
-The game does not use the STL `<string>`, thus its guard initialisers do
-not mark the file ends.
+Some files include `<string>` (or a header that includes it). Each of
+them ends with the 32-byte guarded initialiser of
+`std::ctype<unsigned short>::id` (guard bit 0xee0ea4, it registers the
+empty destructor 0x55bf30 with `atexit`), and its `.CRT$XCU` entry is the
+last of the group of that file. These guards are at 0x408510, 0x409620,
+0x409de0, 0x40d720, 0x40f260, 0x416f90, 0x442110, 0x442440, 0x472250,
+0x485100, 0x48b330, 0x4bd1e0, 0x4cf120, 0x52ceb0, 0x54b3e0 and 0x559210.
+`/O2` implies `/Gf`: a string literal is one COMDAT for all the objects
+(`"AI NODE ARRAY"`, 0x61f84c, is used by two files), in the `.data` of
+its first user.
 
 Known so far:
 
@@ -92,6 +100,7 @@ Known so far:
 |---|---|---|
 | 0x401000..0x401fd0 | `action.cpp`: the action table (particles, sound sets, control-register fades, delays, animations, functions) and its script parser. `.bss` 0x6632a0..0x67ac8c, strings 0x61f380..0x61f4aa | 12 functions: 10 identical, 2 near (`UpdateFades`, `ParseAction`) |
 | 0x401fd0..0x406690 | `objtype.cpp`: the table of the 32 object types (by the 4-letter tag of the map, `.data` 0x61f4b0..0x61f7b4) and the update functions of the types that it defines (`bldg`, `ibom`, `flag`, `gnrc`/`gnrl`/`gnl2`, `loco`, `org0`/`org1`, `plyr`, `brrl`, `schg`, `smok`, `envs`, `tree`, `bld2`, `cran`, `towr`, `target`, `door`, `sgul`, `peng`, `slgt`, `prnh`), `SetObjectType`, `SetTeamOrder`. Strings 0x61f7b4..0x61f834; no `.bss` of its own was found. Shared structures: `object.h`, `objtype.h` | 39 functions: 32 identical, 6 near (`PlayerUpdate`, `DoorUpdate`, `FindTarget`, `KeepHeight`, `PrnhAttack`, `GenericInit`), `PengUpdate` near but unplaced (todo) |
+| 0x406690..0x408530 | `ainode.cpp`: the AI nodes of the map (the `.ain` file: "NAI2", "NAI1", "NAI0" and the first format with no magic), the k-d tree that finds the nearest node, the node lists of the 256 teams, the node variables. Two `POS3` globals with constructors (0x406690, 0x4066b0), `<string>` guard 0x408510. `.bss` 0x67ac90..0x680d6c, `.data` 0x61f838..0x61f86c. Shared structures: `ainode.h` | 21 functions: 16 identical, 5 near (`SplitNodeTree`, `NodeCover`, `FindNearestNode`, `CompareNodes`, `FindNodeLink`; register allocation) |
 
 ## The work
 

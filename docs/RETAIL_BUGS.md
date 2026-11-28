@@ -37,6 +37,14 @@ Sources: `src/dfbhd/`.
   0..3: an order out of range is stored, with no message.
 * `EnvSoundUpdate` ("envs", 0x403830) plays `def->sound` without a check
   for 0.
+* `GetTeamNodes` (0x407540) accepts the team 256 (`team > 256` is the
+  test). The table has 256 entries, thus team 256 gives the address after
+  the table (the node array `g_AINodes`).
+* `LoadAINodes` (0x407570), the old formats ("NAI0" and the format with no
+  magic): when the temporary buffer is not available, the function does
+  not read the nodes but continues. The size test for the node variables
+  then uses the node count of the file, thus it reads the start of the
+  node records as the count of the variables.
 
 ## The mod tools
 

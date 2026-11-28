@@ -98,7 +98,7 @@ C	TrnGen.exe	004012b0	10	build.obj:_$E204	1+4,6+4	ca34c0ed9d479badab9000276bbae8
 C	TrnGen.exe	004012d0	10	build.obj:_$E205	1+4,6+4	ca34c0ed9d479badab9000276bbae84bbbea38ee18333947c45c888d68010f22
 C	TrnGen.exe	004012e0	128	build.obj:??1BUILDINFO@@QAE@XZ	3+4,9+4,17+4,41+4,54+4,67+4,80+4,93+4,108+4,120+4	c85b8b332944a5aa1bc92b4ffee39cdb47c8e804688446317e5d5f0dec2af89d
 C	TrnGen.exe	00401360	56	build.obj:??0BUILDINFO@@QAE@XZ	4+4,12+4,21+4,30+4,39+4,48+4	65c1a3e6cd08ed5d4efc5e0e837d6c87646c284688acd969185cc4b01a42dbac
-C	TrnGen.exe	00401860	3	build.obj:?Serialize@CObject@@UAEXAAVCArchive@@@Z	-	e598d0c3ba86d917b177d7adde0556aa99bc355543c57aee0a3e50b684dd7e99
+C	TrnGen.exe	00401860	3	trngendlg.obj:?DoDataExchange@CWnd@@MAEXPAVCDataExchange@@@Z	-	e598d0c3ba86d917b177d7adde0556aa99bc355543c57aee0a3e50b684dd7e99
 C	TrnGen.exe	00401870	30	build.obj:??_GCFileException@@UAEPAXI@Z	4+4,17+4	b40481af87cc4bcd23da7d559dd5ce54f616e2f51cadc2008081b4c4e057f65d
 C	TrnGen.exe	00401890	63	build.obj:??1CFileException@@UAE@XZ	3+4,9+4,17+4,28+4,44+4,55+4	cd2e5ddad3cb01783a16a279ffb5586f143382f373ca5ef9549d8eb2898103d3
 C	TrnGen.exe	004018d0	18	build.obj:?NumBits@@YAHI@Z	-	09dc65883d716c091164c02fcde8726bb51148470a1bc00d2d3e4b44db6dba98
@@ -210,7 +210,7 @@ C	TrnGen.exe	00409fa0	535	mesh.obj:?Merge@CMesh@@QAEHPAV1@H@Z	56+4,74+4,429+4,49
 C	TrnGen.exe	0040a1c0	81	mesh.obj:?SetLevelTris@CMesh@@QAEHHPAGH@Z	37+4	17129c8ec27f8ff73e04c2ec646c442ac4dbe28b21d59b5a0b96479c1b9314bb
 C	TrnGen.exe	0040a220	96	mesh.obj:?SetLevelIndices@CMesh@@QAEHHPAGH@Z	37+4	e4e1337c77f78ebc92de8f0de6b9fb9874277e17c4e2547258f808e58ffa4e34
 C	TrnGen.exe	0040a280	40	mesh.obj:??1?$List@VVector@@@@QAE@XZ	11+4	b4b7120a3edc823b1e446bdfe23cd00768138259ba383c0eb86d2ef02926b2e0
-C	TrnGen.exe	0040a2e0	144	pmcost.obj:?allocate@?$List@PAVTriangle@@@@QAEXH@Z	24+4,91+4,127+4	d831cb79978e4b5d30319f80146196e6f18be645fb386ae2c8bf505d6abe5de1
+C	TrnGen.exe	0040a2e0	144	mesh.obj:?allocate@?$List@PAVTriangle@@@@QAEXH@Z	24+4,91+4,127+4	d831cb79978e4b5d30319f80146196e6f18be645fb386ae2c8bf505d6abe5de1
 C	TrnGen.exe	0040a430	558	glib.obj:?Log@CGLib@@QAEXPBD@Z	1+4,21+4,26+4,31+4,55+4,60+4,66+4,135+4,141+4,146+4,152+4,269+4,275+4,280+4,286+4,295+4,306+4,311+4,316+4,339+4,345+4,474+4,480+4,489+4,506+4,512+4,524+4,533+4,542+4	780ff9d08e5bbfeb9477b85bb2c917e215c5f2a80b4cd213402c02bf718df347
 C	TrnGen.exe	0040a660	184	glib.obj:??0CGLib@@QAE@XZ	149+4,157+4,163+4,168+4,178+4	87ce46fa44d2a1ef3c5ae843a82aa978ca417b18fbe76c0dd441757262c7f23a
 C	TrnGen.exe	0040a730	26	glib.obj:_$E21	3+4,19+4	53e6c965f94b2c57b0be5955e258212ea0be5b94d96d80c7dc72729c4ed1eb37
