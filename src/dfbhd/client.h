@@ -132,6 +132,44 @@ struct NOTE {
     char unknown02[8];
 };
 
+// A line of the text messages on the screen (0x88 bytes).
+struct TEXTLINE {
+    int time;                                   // +0x00, GetTickCount when it came
+    int seq;                                    // +0x04
+    char text[0x80];                            // +0x08
+};
+
+// The text messages of the client (0x88c bytes, 0x71e918).
+struct CLIENTSTATE {
+    TEXTLINE lines[16];                         // 0x71e918
+    int count;                                  // +0x880 (0x71f198)
+    int show;                                   // +0x884 (0x71f19c)
+    int seq;                                    // +0x888 (0x71f1a0)
+    CLIENTSTATE();
+    void RemoveFirst();
+};
+
+inline CLIENTSTATE::CLIENTSTATE()
+{
+    memset(this, 0, sizeof(*this));
+    show = 1;
+}
+
+// Removes the oldest line.
+inline void CLIENTSTATE::RemoveFirst()
+{
+    if (count) {
+        if (count == 1)
+            count = 0;
+        else {
+            memmove(&lines[0], &lines[1], (count - 1) * sizeof(TEXTLINE));
+            count--;
+        }
+    }
+}
+
+extern CLIENTSTATE g_ClientState;                            // 0x71e918
+
 // The connection of the client to the server (0x71f4d4).
 class CNetClient {
 public:
@@ -222,6 +260,21 @@ inline int ISqrt(int v)
     return v;
 }
 #endif
+
+// A shot that the client asks for (0x2c bytes, 0x48e2c0).
+struct SHOTREQ {
+    PLACE *pl;                                  // +0x00
+    struct OBJECT *obj;                         // +0x04
+    int id;                                     // +0x08
+    struct WEAPONDEF *def;                      // +0x0c
+    int bar;                                    // +0x10
+    char c;                                     // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28
+};
 
 // A player of the list of the server (0x2c bytes).
 struct PLAYERLIST;

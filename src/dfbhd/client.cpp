@@ -42,11 +42,10 @@ int InitPlayerList(int n);                                   // 0x428a70
 void FreePlayerList(void);                                   // 0x428ac0
 void Unknown431ac0(int *a, int *b, void *table);             // 0x431ac0
 int Unknown44dbe0(void);                                     // 0x44dbe0
-void CopyName(char *d, char *s, int n);                      // 0x446ed0
 void Unknown4b8f10(int n);                                   // 0x4b8f10
 void Unknown4b8f30(void);                                    // 0x4b8f30
-void PollWindow(void);                                       // 0x568fc0
-int GetKey(void);                                            // 0x56a320
+void sys_Pump(void);                                         // 0x568fc0
+int key_Any(void);                                            // 0x56a320
 void InitClient(void);
 void ClientReplayLevel(void);
 void FreeClientStats(void);
@@ -236,17 +235,17 @@ void ClientJoin(int unknown)
     g_Join.unknown1c = Unknown44dbe0();
     g_Join.unknown20 = Unknown44dbe0();
     g_Join.unknown24 = Unknown44dbe0();
-    CopyName(g_Join.name, g_MapName, 8);
-    CopyName(g_Join.player, g_PlayerName, 0x20);
+    StrCopy(g_Join.name, g_MapName, 8);
+    StrCopy(g_Join.player, g_PlayerName, 0x20);
     g_ClientJoined = 0;
-    PollWindow();
+    sys_Pump();
     g_ClientTime1 = GetTickCount();
     g_ClientTime2 = GetTickCount();
     g_7f2c28 = 0;
     g_Msg.len = BuildJoin(g_Msg.data, 0x400, &g_Join);
     g_Net.Send(6, 1, -1, g_Msg.data, g_Msg.len);
     Unknown4255d0();
-    PollWindow();
+    sys_Pump();
 }
 
 // 0x425d50
@@ -265,16 +264,16 @@ int ClientLeave(void)
     unsigned long t;
     int key;
 
-    PollWindow();
+    sys_Pump();
     SendEmptyMsg(7);
     Unknown4255d0();
-    PollWindow();
+    sys_Pump();
     g_ClientDone = 0;
     t = GetTickCount();
     while (!g_ClientDone) {
         Unknown4b8f30();
-        PollWindow();
-        key = GetKey();
+        sys_Pump();
+        key = key_Any();
         if (key && (char)key == 0x1b)
             return 3;
         Unknown423f90();
@@ -302,18 +301,18 @@ int ClientConnect(void)
     g_Ping = 0;
     g_ClientUnknown6239e0 = 1;
     g_7c729c = 0;
-    PollWindow();
+    sys_Pump();
     SendEmptyMsg(8);
     Unknown4255d0();
-    PollWindow();
+    sys_Pump();
     base = g_9fb424;
     g_ClientConnected = 0;
     g_ClientLevel = 0;
     t = GetTickCount();
     while (!g_ClientConnected) {
         Unknown4b8f10(g_ClientLevel + base);
-        PollWindow();
-        key = GetKey();
+        sys_Pump();
+        key = key_Any();
         if (key && (char)key == 0x1b)
             return 3;
         if ((int)(GetTickCount() - t) >= 0x32) {
@@ -434,16 +433,16 @@ void ClientPoll(void)
 {
     if (!g_Multiplayer || g_Replay)
         return;
-    PollWindow();
+    sys_Pump();
     Unknown4255d0();
-    PollWindow();
+    sys_Pump();
 }
 
 // 0x4261f0
 int ClientWaitJoin(void)
 {
     if (!g_ClientJoined) {
-        PollWindow();
+        sys_Pump();
         Unknown423f90();
         Unknown4255d0();
         g_ClientPolls++;

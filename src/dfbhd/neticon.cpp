@@ -74,7 +74,7 @@ void *NewTexture(void);                                      // 0x5acd30
 void CreateTexture(void *tex, void *data, int w, int h, int frameh, int format, int flags); // 0x5acf30
 void NameTexture(void *tex, char *name);                     // 0x5acda0
 void FreeTexture(void *tex);                                 // 0x5acdc0
-void DrawTexture(void *tex, SRECT *r, int color, int frame); // 0x5acef0
+void GLibDrawTexture5acef0(void *tex, SRECT *r, int color, int frame); // 0x5acef0
 int BuildMsg4(int *buf, int size, int a, int b, int c, int d);
 void MsgCheckPos(int from, int *msg);
 void SendPoofState(void);
@@ -235,7 +235,7 @@ void CNetIcon::Draw()
         r.top = y;
         r.right = w + x;
         r.bottom = h + y;
-        DrawTexture(t, &r, a << 24, f);
+        GLibDrawTexture5acef0(t, &r, a << 24, f);
     }
 }
 

@@ -221,21 +221,6 @@ struct SHOTINFO {
     int d;                                      // +0x58
 };
 
-// A shot that the client asks for (0x2c bytes, 0x48e2c0).
-struct SHOTREQ {
-    PLACE *pl;                                  // +0x00
-    OBJECT *obj;                                // +0x04
-    int id;                                     // +0x08
-    WEAPONDEF *def;                             // +0x0c
-    int bar;                                    // +0x10
-    char c;                                     // +0x14
-    int unknown18;                              // +0x18
-    int unknown1c;                              // +0x1c
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
-    int d;                                      // +0x28
-};
-
 // An object and a byte (3 bytes in the messages).
 struct OBJBYTE {
     unsigned short id;
@@ -1029,9 +1014,9 @@ void ClientGoto(int from, char *text)
 
     argc = SplitArgs(text, buf, argv);
     if (argc >= 1 && SameWord(argv[0], "GOTO") && obj && argc == 4) {
-        obj->pos.x = atoi(argv[1]);
-        obj->pos.y = atoi(argv[2]);
-        obj->pos.z = atoi(argv[3]);
+        obj->pos.x = atol(argv[1]);
+        obj->pos.y = atol(argv[2]);
+        obj->pos.z = atol(argv[3]);
     }
 }
 
