@@ -397,11 +397,13 @@ dfbhd.exe	sub_41a930
 dfbhd.exe	sub_41a960
 dfbhd.exe	sub_41a9a0
 dfbhd.exe	sub_41b270
+dfbhd.exe	sub_41be50
 dfbhd.exe	sub_41bfa0
 dfbhd.exe	sub_41bfb0
 dfbhd.exe	sub_41bfc0
 dfbhd.exe	sub_41bff0
 dfbhd.exe	sub_41c010
+dfbhd.exe	sub_41c030
 dfbhd.exe	sub_41c640
 dfbhd.exe	sub_41d120
 dfbhd.exe	sub_41d650
@@ -602,6 +604,8 @@ dfbhd.exe	sub_4c7b00
 dfbhd.exe	sub_4c7b30
 dfbhd.exe	sub_4c7b90
 dfbhd.exe	sub_4c7bf0
+dfbhd.exe	sub_4c8b80
+dfbhd.exe	sub_4c8ca0
 dfbhd.exe	sub_4c8df0
 dfbhd.exe	sub_4c8e30
 dfbhd.exe	sub_4c8e50

@@ -294,17 +294,13 @@ int file_OpenEx(char *name)
 /* near: retail has the two calls of pff_Read apart; our compiler joins
  * their tails (perhaps two functions of pff.c that the link folded). */
 /* 0x564610 */
-void file_ReadEx(void *buf, int size)
+int file_ReadEx(void *buf, int size)
 {
-    if (g_File.inPffs) {
-        pff_Read(buf, size, *g_File.slot);
-        return;
-    }
-    if (g_File.inPff) {
-        pff_Read(buf, size, g_File.pff);
-        return;
-    }
-    _lread(g_File.handle, buf, size);
+    if (g_File.inPffs)
+        return pff_Read(buf, size, *g_File.slot);
+    if (g_File.inPff)
+        return pff_Read(buf, size, g_File.pff);
+    return _lread(g_File.handle, buf, size);
 }
 
 /* near: as file_ReadEx (pff_Seek). */

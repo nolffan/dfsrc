@@ -144,10 +144,14 @@ int pff_Open(char *name, PFF *pff)
 }
 
 /* 0x56cd30 */
-void pff_Read(void *buf, int size, PFF *pff)
+int pff_Read(void *buf, int size, PFF *pff)
 {
+    int n;
+
     g_File.handle = pff->handle;
-    pff->pos += file_Read(buf, size);
+    n = file_Read(buf, size);
+    pff->pos += n;
+    return n;
 }
 
 /* 0x56cd60: moves in the open file; the new position. */

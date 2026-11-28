@@ -268,7 +268,7 @@ PFF *pff_Load(char *name);                                         /* 0x56c970 *
 void pff_Free(PFF *pff);                                           /* 0x56caf0 */
 int pff_Exists(char *name, PFF *pff);                              /* 0x56cb30 */
 int pff_Open(char *name, PFF *pff);                                /* 0x56cbf0 */
-void pff_Read(void *buf, int size, PFF *pff);                      /* 0x56cd30 */
+int pff_Read(void *buf, int size, PFF *pff);                       /* 0x56cd30 */
 int pff_Seek(int offset, int whence, PFF *pff);                    /* 0x56cd60 */
 void *pff_LoadFile(char *name, PFF *pff);                          /* 0x56cde0 */
 int pff_RawLoader(char *name, void *buf, PFF *pff);                /* 0x56cff0 */
@@ -308,7 +308,7 @@ UINT file_Write(void *buf, UINT size);                             /* 0x5641c0 *
 int file_CloseEx(void);                                            /* 0x5641e0 */
 int file_ExistsEx(char *name);                                     /* 0x564200 */
 int file_OpenEx(char *name);                                       /* 0x564380 */
-void file_ReadEx(void *buf, int size);                             /* 0x564610 */
+int file_ReadEx(void *buf, int size);                              /* 0x564610 */
 void file_SeekEx(int offset, int whence);                          /* 0x564670 */
 int file_FileSizeEx(char *name);                                   /* 0x5646d0 */
 void *file_LoadFileEx(char *name);                                 /* 0x564890 */
