@@ -217,15 +217,48 @@ IMAGEPRIM *image_Load(char *name);                                 /* 0x5766e0 *
 IMAGEPRIM *image_Find(char *name);                                 /* 0x5769a0 */
 void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, int frame, int flags); /* 0x576ce0 */
 
-/* wnd.c: a window of the menus (only the fields that the others use). */
+/* wnd.c: a window of the menus ([WND]: IMAGE, X, Y, WIDTH, HEIGHT,
+ * ZORDER) and the primitives in it. */
+#define PRIM_WND 5
 typedef struct WNDPRIM {
-    char unknown00[0x44];
+    char name[32];
+    char image[32];                     /* +0x20 */
+    IMAGEPRIM *img;                     /* +0x40 */
     int x;                              /* +0x44 */
     int y;                              /* +0x48 */
-    char unknown4c[0x10];
+    int w, h;                           /* +0x4c */
+    int zorder;                         /* +0x54, 0..10 */
+    int active;                         /* +0x58 */
     PRIMLIST prims;                     /* +0x5c */
 } WNDPRIM;
+extern PRIMLIST g_Wnds;                                            /* 0xf66110 */
+void wnd_Init(void);                                               /* 0x570ac0 */
+void wnd_Destroy(void *w);                                         /* 0x570ae0 */
+WNDPRIM *wnd_Add(WNDPRIM *w, int type);                            /* 0x570b00 */
+int wnd_Parse(MNUBLOCK *b);                                        /* 0x570b50 */
+void wnd_DestroyAll(void);                                         /* 0x570cf0 */
 WNDPRIM *wnd_Find(char *name);                                     /* 0x570d10 */
+void wnd_DrawAll(void);                                            /* 0x570d70 */
+void wnd_UpdateAll(void);                                          /* 0x570de0 */
+void wnd_Load(WNDPRIM *w);                                         /* 0x570e80 */
+void wnd_Unload(WNDPRIM *w);                                       /* 0x570ed0 */
+void wnd_Open(char *name);                                         /* 0x570f20 */
+void wnd_Close(char *name);                                        /* 0x570f50 */
+void wnd_Draw(WNDPRIM *w);                                         /* 0x570f80 */
+
+/* The other primitives of a window and the state of the screen. */
+extern int g_ScreenChanged;                                        /* 0xf663a4 */
+extern int g_ButtonFocus;                                          /* 0xe93a68 */
+extern int g_TextEntry;                                            /* 0xe93a84 */
+void button_UpdateAll(WNDPRIM *w);                                 /* 0x572670 */
+void button_Keys(void);                                            /* 0x572ca0 */
+void button_DrawAll(WNDPRIM *w);                                   /* 0x5730f0 */
+void text_DrawAll(WNDPRIM *w);                                     /* 0x574a60 */
+void text_Keys(void);                                              /* 0x574e20 */
+void scroll_UpdateAll(WNDPRIM *w);                                 /* 0x575d70 */
+void scroll_DrawAll(WNDPRIM *w);                                   /* 0x576090 */
+void image_Unload(char *name);                                     /* 0x576750 */
+void image_DrawImage(IMAGEPRIM *img, int x, int y, int w, int h, int flags); /* 0x576f00 */
 
 /* sprite.c */
 #define PRIM_SPRITE 7
@@ -276,6 +309,29 @@ void cursor_Show(void);                                            /* 0x577440 *
 void cursor_Set(char *name);                                       /* 0x577450 */
 void cursor_Clear(void);                                           /* 0x5774c0 */
 CURSORPRIM *cursor_Get(void);                                      /* 0x5774d0 */
+
+/* font.c: a font of the menus ([FONT]: FILE and the names of the [RGB]
+ * colours of the six states). */
+typedef struct FONTPRIM {
+    char name[32];
+    char file[16];                      /* +0x20 */
+    char colour[6][32];                 /* +0x30: NORM, LIT, DIS (FG, BG) */
+    unsigned int rgb[6];                /* +0xf0 */
+    void *gfont;                        /* +0x108 */
+    int unknown10c;
+} FONTPRIM;
+extern PRIMLIST g_Fonts;                                           /* 0xf65ce0 */
+void *GFont_New(void);                                             /* 0x5af020 */
+void GFont_Delete(void *gfont);                                    /* 0x5af080 */
+void GFont_Load(void *gfont, void *data);                          /* 0x5af0a0 */
+void GFont_Free(void *gfont);                                      /* 0x5af160 */
+void font_Init(void);                                              /* 0x573880 */
+FONTPRIM *font_Add(FONTPRIM *f, int type);                         /* 0x5738a0 */
+int font_Parse(MNUBLOCK *b);                                       /* 0x573930 */
+void font_Destroy(void *f);                                        /* 0x573b40 */
+void font_DestroyAll(void);                                        /* 0x573b70 */
+void font_Colour(char *name, unsigned int *rgb);                   /* 0x573b90 */
+FONTPRIM *font_Find(char *name);                                   /* 0x573bd0 */
 
 /* string.c */
 char *string_Find(char *name);                                     /* 0x56f500 */
