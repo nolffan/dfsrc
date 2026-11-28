@@ -13,11 +13,16 @@
 #include "ai.h"
 #include "aipath.h"
 
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
 extern unsigned int g_GameTime;                              // 0x9f374c
 
 extern "C" {
 void MoveToPos(OBJECT *obj, VECTOR *pos);                    // 0x475a30
 void MoveState(OBJECT *obj, int *state);                     // 0x475f60
+int NodeHidden(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
+void TurnTo(OBJECT *obj, VECTOR *pos);                       // 0x484f90
 int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
 void DrawLine(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
 void DrawCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
@@ -486,6 +491,153 @@ void _AITaskOverwatch::Load(TASKSAVE *s, CAIBrain *b, CAITeam *t)
     brain = b;
 }
 
+// near: the loops end with a jump back to their test, as in aipath.cpp
+// (docs/DFBHD.md, the 8799 objects); retail also puts the return 2 at
+// the end of the function.
+// 0x40a980: goes to the place nearest to the soldier from which it can
+// throw at the best of the points, then turns to the point and throws.
+// With unknown38 set, the points within 5.0 are thrown at from where the
+// soldier is.
+int _AITaskThrowGrenade::Update()
+{
+    int st = brain->state;
+    OBJECT *obj;
+    int index;
+    int ok;
+    int bestdist;
+    int best;
+    int i;
+    int d;
+    int distant;
+    VECTOR v;
+    int k;
+    unsigned short prev;
+    int found;
+    VECTOR a;
+    VECTOR m;
+    VECTOR *p;
+    int a1, a2;
+    int sn, cs;
+    int left;
+    VECTOR dir;
+    int x, y;
+
+    if (!unknown30) {
+        if (brain->obj) {
+            if (brain->obj->unknown164 == 0x68 || brain->obj->unknown164 == 0x69
+                || brain->obj->unknown164 == 0x6a || brain->obj->unknown164 == 0x6b)
+                return 0;
+            brain->SetState(1);
+            brain->ClearTask();
+        }
+        return 1;
+    }
+    obj = brain->obj;
+    if (!obj)
+        return 2;
+    index = OBJINDEX(obj);
+    if (unknown34 || !g_ObjPaths[index].valid) {
+        pos = *(VEC3 *)&obj->pos;
+        ok = 1;
+        bestdist = 0x7fffffff;
+        best = 0;
+        for (i = 0; i < numpoints; i++) {
+            d = DIST(obj->pos.x - points[i].x, obj->pos.y - points[i].y, obj->pos.z - points[i].z);
+            if (!unknown38 || d > 0x50000) {
+                distant = 1;
+                ok = 0;
+            } else
+                distant = 0;
+            v = obj->pos;
+            if (distant) {
+                FindNodePath(obj, obj->info->ainode, FindNearestNode((VECTOR *)&points[i], 0x80000, 0));
+                v = obj->pos;
+                if (g_ObjPaths[index].nodes.count > 1) {
+                    prev = g_ObjPaths[index].nodes.data[g_ObjPaths[index].nodes.count - 1];
+                    k = g_ObjPaths[index].nodes.count - 1;
+                    found = 0;
+                    while (k > 0) {
+                        if (NodeHidden(obj, 0, &g_AINodes.data[g_ObjPaths[index].nodes.data[k]],
+                                       (VECTOR *)&points[i], 0)) {
+                            v = *(VECTOR *)&g_AINodes.data[g_ObjPaths[index].nodes.data[k]];
+                            a = *(VECTOR *)&g_AINodes.data[prev];
+                            while (DIST(v.x - a.x, v.y - a.y, v.z - a.z) > 0x4000) {
+                                m.x = (a.x + v.x) >> 1;
+                                m.y = (a.y + v.y) >> 1;
+                                m.z = (a.z + v.z) >> 1;
+                                if (NodeHidden(obj, 0, (AINODE *)&m, (VECTOR *)&points[i], 0))
+                                    v = m;
+                                else
+                                    a = m;
+                            }
+                            found = 1;
+                        }
+                        prev = g_ObjPaths[index].nodes.data[k];
+                        k--;
+                        if (found)
+                            break;
+                    }
+                }
+            }
+            d = DIST(v.x - obj->pos.x, v.y - obj->pos.y, v.z - obj->pos.z);
+            if (d < bestdist) {
+                pos = *(VEC3 *)&v;
+                bestdist = d;
+                best = i;
+            }
+        }
+        if (unknown38 && ok)
+            unknown30 = 0;
+        else
+            unknown3c = best;
+        if (unknown34) {
+            FindPath(obj, (VECTOR *)&points[unknown3c], 0, 0, 0xffff);
+            MoveState(obj, &st);
+            brain->SetState(0x2c);
+            obj->speed = 0x2c;
+        }
+        unknown34 = 0;
+    }
+    if (DIST(obj->pos.x - pos.x, obj->pos.y - pos.y, obj->pos.z - pos.z) > 0x20000) {
+        if (!g_ObjPaths[OBJINDEX(brain->obj)].valid)
+            FindPath(brain->obj, (VECTOR *)&points[unknown3c], 0, 0, 0xffff);
+        MoveState(brain->obj, &st);
+        brain->SetState(st);
+        return 0;
+    }
+    p = (VECTOR *)&points[unknown3c];
+    a1 = (int)(atan2((double)(p->y - obj->pos.y), (double)(p->x - obj->pos.x)) * RAD2ANGLE);
+    a2 = (int)(atan2((double)(p->y - start.y), (double)(p->x - start.x)) * RAD2ANGLE);
+    if (a1 < a2) {
+        SinCos2(a1 + 0x40000000, &sn, &cs);
+        left = 1;
+    } else {
+        SinCos2(a1 - 0x40000000, &sn, &cs);
+        left = 0;
+    }
+    // The side of the throw; the result is not used.
+    dir.x = 0x10000;
+    dir.y = 0;
+    dir.z = 0;
+    x = FixedMul22(dir.x, cs) + FixedMul22(dir.y, sn);
+    y = FixedMul22(-dir.x, sn) + FixedMul22(dir.y, cs);
+    dir.x = x;
+    dir.y = y;
+    obj->pos = *(VECTOR *)&pos;
+    TurnTo(obj, (VECTOR *)&points[unknown3c]);
+    switch (unknown0c) {
+    case 0:
+        brain->SetState(left ? 0x68 : 0x69);
+        break;
+    case 1:
+        brain->SetState(left ? 0x6a : 0x6b);
+        break;
+    }
+    unknown30 = 0;
+    unknown34 = 0;
+    return 0;
+}
+
 // 0x40af70 (one copy of the identical Draw of four tasks)
 void _AITaskThrowGrenade::Draw()
 {
@@ -571,8 +723,6 @@ _AITeamTask::~_AITeamTask()
         team->ClearTask();
 }
 
-// near: our compiler inlines AttackRoomPriority (defined later); retail
-// calls it. The same in _AITeamTaskAttackRoom::Priority.
 // 0x40b140: the task that the team should do now: the current one, follow
 // the leader, or attack a room.
 _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
@@ -586,7 +736,7 @@ _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
         if (pri >= 1.0f)
             return task;
     }
-    if (!task || 0.0f > pri) {
+    if (!task || 0.1f > pri) {
         pri = 0.1f;
         change = 1;
     } else if (pri >= 1.0f) {
@@ -628,6 +778,70 @@ _AITeamTask *NewFollowLeader(CAITeam *team)
     return new _AITeamTaskFollowLeader(team, team->Unknown34());
 }
 
+// near: in Leader() retail calls the out-of-line vector::size (0x40d700);
+// ours inlines it, and the registers differ from there (docs/DFBHD.md,
+// the 8799 objects).
+// 0x40b320: the members follow the leader: the second member follows
+// the leader, each other member follows the leader and the nearest member
+// before it.
+int _AITeamTaskFollowLeader::Update()
+{
+    int n = team->members.size();
+    CAIBrain *leader = team->Leader();
+    int i;
+    _AITask *t;
+    VECTOR lp;
+    int m;
+    CAIBrain *b;
+    int best;
+    CAIBrain *nearest;
+    int j;
+    CAIBrain *o;
+    int d;
+
+    if (!team->Unknown24() && !team->Unknown28())
+        team->Arrange();
+    for (i = 1; i < n; i++) {
+        t = team->members[i]->task;
+        if (t && !_stricmp(t->GetName(), "_AITaskFollow")) {
+            ((_AITaskFollow *)t)->target = leader->obj;
+            if (i == 1)
+                ((_AITaskFollow *)t)->target2 = 0;
+            else
+                ((_AITaskFollow *)t)->target2 = team->members[i - 1]->obj;
+            ((_AITaskFollow *)t)->dist = unknown0c;
+        }
+    }
+    lp = leader->obj->pos;
+    m = team->members.size();
+    for (i = 1; i < m; i++) {
+        b = team->members[i];
+        if (b->task)
+            continue;
+        if (i == 1) {
+            b->SetTask(new _AITaskFollow(b, leader->obj, unknown0c, 0));
+            continue;
+        }
+        best = DIST(b->obj->pos.x - lp.x, b->obj->pos.y - lp.y, b->obj->pos.z - lp.z);
+        nearest = leader;
+        for (j = 1; j < i; j++) {
+            o = j < team->members.size() ? team->members[j] : 0;
+            d = DIST(b->obj->pos.x - o->obj->pos.x, b->obj->pos.y - o->obj->pos.y,
+                     b->obj->pos.z - o->obj->pos.z);
+            if (d < best) {
+                best = d;
+                nearest = o;
+            }
+        }
+        b->SetTask(new _AITaskFollow(b, leader->obj, unknown0c, nearest->obj));
+    }
+    for (; i < n; i++) {
+        b = team->members[i];
+        b->SetTask(new _AITaskOverwatch(b));
+    }
+    return 0;
+}
+
 // 0x40b760
 _AITeamTask *NewAttackRoom(CAITeam *team)
 {
@@ -647,6 +861,12 @@ float _AITeamTaskAttackRoom::Priority()
 {
     return AttackRoomPriority(team, 1);
 }
+
+// Retail calls AttackRoomPriority from ChooseTeamTask and from
+// _AITeamTaskAttackRoom::Priority, which come before it; cl 8966 inlines
+// it. The compiler of this object did not inline forward (docs/DFBHD.md);
+// the pragma gives its decision.
+#pragma auto_inline(off)
 
 // 0x40b830: how much the team wants to attack a room: 0.75 when the leader
 // has just gone from one room into another (with the room flag set).
@@ -669,6 +889,8 @@ float AttackRoomPriority(CAITeam *team, bool force)
     }
     return pri;
 }
+
+#pragma auto_inline(on)
 
 struct ATTACKROOMSAVE {
     unsigned char type;

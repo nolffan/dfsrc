@@ -322,6 +322,7 @@ dfbhd.exe	sub_40b6f0
 dfbhd.exe	sub_40b710
 dfbhd.exe	sub_40b730
 dfbhd.exe	sub_40b760
+dfbhd.exe	sub_40b800
 dfbhd.exe	sub_40b810
 dfbhd.exe	sub_40b830
 dfbhd.exe	sub_40c260

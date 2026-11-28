@@ -81,18 +81,6 @@ OBJPATH g_ObjPaths[256];                                     // 0x6819a8
 char *g_Visited;                                             // 0x6839b0
 int g_VisitedSize;                                           // 0x6839b4
 
-// The 16.16 product of a and b.
-#pragma warning(disable: 4035)
-inline int FixMul(int a, int b)
-{
-    __asm {
-        mov eax, a
-        imul b
-        shrd eax, edx, 16
-    }
-}
-#pragma warning(default: 4035)
-
 // The extra cost of the link from a to b (0 if there is none).
 inline int LinkCost(unsigned short a, unsigned short b)
 {
@@ -371,7 +359,7 @@ static int CoverCost(unsigned short node, unsigned short rec, int cost, VECTOR *
     b.x = from->x - n->x;
     b.y = from->y - n->y;
     b.z = from->z - n->z;
-    d = FixMul(a.x, b.x) + FixMul(a.y, b.y) + FixMul(a.z, b.z);
+    d = FixedMul(a.x, b.x) + FixedMul(a.y, b.y) + FixedMul(a.z, b.z);
     if (d < 0)
         g -= d;
     return g;

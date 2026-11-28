@@ -102,9 +102,11 @@ of `_AITaskGuardTeammate` (0x40a070) has no EH frame only when
 linkage has no unwind state for its own `new` expressions either
 (`NewFollowLeader`, 0x40b280, has one, thus it has C++ linkage).
 * A 16.16 product `(int)(((__int64)a * b) >> 16)` calls `__allshr` in
-  VC6. The game has `imul` then `shrd eax,edx,16`: it is an inline
-  function with `__asm` (`FixMul` in `aipath.cpp`). At `/O2` VC6
-  inlines it, and the operands are in stack slots.
+  VC6. The game has `imul` then `shrd eax,edx,16` (or 22): these are
+  inline functions with `__asm` (`FixedMul`, `FixedMul22` in
+  `object.h`). At `/O2` VC6 inlines them, and the operands are in stack
+  slots. The optimiser does not remove them when their result is not
+  used (0x40ae38).
 * A global of a class with an empty inline constructor has an
   initialiser that is only `ret` (0x408530, `PATHSEARCH`).
 * The objects of cl 8799 (not proven). Some objects have two decisions

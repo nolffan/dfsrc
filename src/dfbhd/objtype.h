@@ -74,26 +74,6 @@ struct DOOR {
     char unknown04[0x18 - 4];
 };
 
-// (a * b) >> 16 and (a * b) >> 22 with a 64-bit product; the result is in
-// eax.
-#pragma warning(disable: 4035)
-inline int FixedMul(int a, int b)
-{
-    __asm {
-        mov eax, a
-        imul b
-        shrd eax, edx, 16
-    }
-}
-
-inline int FixedMul22(int a, int b)
-{
-    __asm mov eax, a
-    __asm imul b
-    __asm shrd eax, edx, 22
-}
-#pragma warning(default: 4035)
-
 // The integer square root, rounded by the FPU.
 inline int ISqrt(int n)
 {

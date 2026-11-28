@@ -203,6 +203,12 @@ public:
         target = 0;
         target2 = 0;
     }
+    // The distance d is replaced by the spacing of the team.
+    _AITaskFollow(CAIBrain *b, OBJECT *t, int d, OBJECT *t2)
+        : _AITask(b), target(t), dist(d), target2(t2)
+    {
+        dist = team->Unknown34();
+    }
     virtual const char *GetName() { return "_AITaskFollow"; }
     virtual ~_AITaskFollow() { brain->obj->flags &= ~0x200000; }
     virtual int Update();
@@ -218,6 +224,8 @@ public:
 
 class _AITaskOverwatch : public _AITask {
 public:
+    _AITaskOverwatch() {}
+    _AITaskOverwatch(CAIBrain *b) : _AITask(b) {}
     virtual const char *GetName() { return "_AITaskOverwatch"; }
     virtual int Update();
     virtual void Draw();
