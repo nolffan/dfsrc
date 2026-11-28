@@ -630,6 +630,18 @@ make. Remove an item when it is done.
 * `action.h`'s `WEAPONDEF` field `stats` (+0x1c8) is `actions[3]`, the
   "recoil" action of mode 3 (P7); `weapon.h` keeps a union for now. Owner:
   P0.
+* `Ghw_GetInterface` (0x5ab000) must have C linkage: the C object
+  `menures.c` calls it (`nlib.h` has a C view of `GHWAPI` for now). Owner:
+  P13 (GLib2).
+* 0x71e014 (an empty string in a C++ object's `.bss`) is `g_NoText` in
+  `clientmsg.cpp` (P1, C++ linkage) and `g_unk71e014` in `inet.cpp` (P13);
+  `memmap.c` uses it as `g_NoText` with C linkage: one name, defined
+  `extern "C"` by its owner.
+* `LoadSoundBank` (0x5626e0) keeps C linkage, as `dbf.cpp` declares it;
+  0x561140 is `SetMusicVar(var, val)`. Owner: P11 (sound).
+* 0x56f1f0 (statics 0xe939b8, a function pointer 0xe939c0) is a small
+  object of its own between `memmap.c` and `string.c`, owner not decided
+  (P12's range).
 * 21 functions have more than one name of ours (`out/progress/calls.txt`,
   MERGED lines). The owner of each function's file names it.
 
