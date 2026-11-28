@@ -97,10 +97,13 @@ SOURCE=.\TrnGenDlg.cpp
 # Begin Source File
 
 SOURCE=.\Mesh.cpp
+# ADD CPP /G6
+# SUBTRACT CPP /YX /Yc /Yu
 # End Source File
 # Begin Source File
 
 SOURCE=.\GLib.cpp
+# ADD CPP /G6
 # SUBTRACT CPP /YX /Yc /Yu
 # End Source File
 # End Group

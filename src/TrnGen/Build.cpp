@@ -525,9 +525,9 @@ void CQuad::Rasterize()
 	float d;
 	float h;
 
-	for (t = 0; t < m_pMesh->m_nTris; t++)
+	for (t = 0; t < m_pMesh->m_Levels[0].nTris; t++)
 	{
-		tri = &m_pMesh->m_pTris[t];
+		tri = &m_pMesh->m_Levels[0].pTris[t];
 		v0 = &m_pMesh->m_pVerts[tri->a];
 		v1 = &m_pMesh->m_pVerts[tri->b];
 		v2 = &m_pMesh->m_pVerts[tri->c];
@@ -658,7 +658,7 @@ void CQuad::Build(int mapSize)
 		m_pMesh->Simplify(n - ((n - target) >> 4), target, a * 0.8f, b * 0.8f);
 		Save();
 		sprintf(msg, "Generating Data %ld   %02x/%02x VRange:%ld-%ld (%ld%%)", m_nDepth, m_x >> 4, m_y >> 4,
-			m_pMesh->m_nMinVerts, m_pMesh->m_nCurVerts, m_pMesh->m_nCurVerts * 100 / target);
+			m_pMesh->m_Levels[0].nVerts, m_pMesh->m_Levels[15].nVerts, m_pMesh->m_Levels[15].nVerts * 100 / target);
 		Log(msg);
 	}
 	if (m_bLeaf)
