@@ -26,20 +26,23 @@ struct ACTION;
 struct WEAPONDEF {
     int slot;                                   // +0x00, the weapon slots 0..9
     int index;                                  // +0x04, the place in the slot 0..24
-    int id;                                     // +0x08
-    int unknown0c;                              // +0x0c, 1 by default; -1: no reload
-    int unknown10;                              // +0x10, -1 by default
-    int modeRounds[4];                          // +0x14, the rounds for the modes 5..8 (and 9..12)
-    int item;                                   // +0x24, the ammunition (g_AmmoDefs)
+    int id;                                     // +0x08, "statid"
+    int unknown0c;                              // +0x0c, "clipsize": 1 by default; -1: no reload
+    int unknown10;                              // +0x10, "startrounds": -1 by default
+    int classrounds[4];                         // +0x14, "classrounds": for cqb, medic, sniper, gunner
+    int item;                                   // +0x24, "round_type": the ammunition (g_AmmoDefs)
     unsigned int flags;                         // +0x28
     int unknown2c;                              // +0x2c
     int unknown30;                              // +0x30
     int unknown34;                              // +0x34
     int clipsize;                               // +0x38
     int rounds;                                 // +0x3c
-    int unknown40;                              // +0x40
-    int unknown44;                              // +0x44, 1 and 2 set bytes of the shooter (FireAction)
-    char unknown48[0x54 - 0x48];
+    int specialhold;                            // +0x40, "special_hold"
+    int attackanim;                             // +0x44, "attack_anim" (FireAction: 1 and 2 set bytes of the shooter)
+    int runanim;                                // +0x48, "run_anim"
+    int errorup;                                // +0x4c, "error_up"
+    int errorhip;                               // +0x50, "error_hip"
+
     int itemid;                                 // +0x54, the id of its item (powerup) definition
     int ammoclass;                              // +0x58, the class of its ammunition (CLASS_*)
     int ammoslot;                               // +0x5c, 1..9: the clips are counted in g_SlotAmmo

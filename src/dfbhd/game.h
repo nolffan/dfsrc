@@ -289,6 +289,13 @@ struct VIDEOCAPS {
 
 // A video card that the video test knows (sysinfo.cpp, vidtest.cpp;
 // 0x128 bytes, 0xa04998).
+// The video card that the player chose (0xa341d0, in the options of the
+// menus): its name and its driver.
+struct VIDEOSEL {
+    char name[0x20];                            // +0x00
+    char driver[0x24];                          // +0x20
+};
+
 struct VIDEOCARD {
     char name[0x80];                            // +0x00
     char driver[0xa4 - 0x80];                   // +0x80

@@ -45,8 +45,7 @@ extern int g_MapInSymbol;                                    // 0x641e84
 extern unsigned int g_MinAvailPhys;                          // 0x641e88
 extern unsigned int g_MinAvailPageFile;                      // 0x641e8c
 extern char g_SubstText[];                                  // 0xa0358c
-extern char g_VideoName[];                                   // 0xa341d0
-extern char g_VideoDriver[];                                 // 0xa341f0
+extern VIDEOSEL g_VideoSel;                                  // 0xa341d0
 extern VIDEOCARD g_VideoCards[];                             // 0xa04998
 extern int g_VideoCard;                                      // 0x95b84c
 extern char g_GuidText[];                                    // 0xa04f10
@@ -315,8 +314,8 @@ char *GuidText(GUID *guid)
 // video test?
 int VideoCardChanged(void)
 {
-    if (!strncmp(g_VideoName, g_VideoCards[g_VideoCard].name, 31)
-        && !_stricmp(g_VideoDriver, g_VideoCards[g_VideoCard].driver))
+    if (!strncmp(g_VideoSel.name, g_VideoCards[g_VideoCard].name, 31)
+        && !_stricmp(g_VideoSel.driver, g_VideoCards[g_VideoCard].driver))
         return 0;
     return 1;
 }

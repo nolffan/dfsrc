@@ -622,23 +622,23 @@ void SlotsAmmo(WEAPON *slots, int *ammo, int mode)
         switch (mode) {
         case 5:
         case 9:
-            if (def->modeRounds[0])
-                n = def->modeRounds[0];
+            if (def->classrounds[0])
+                n = def->classrounds[0];
             break;
         case 6:
         case 10:
-            if (def->modeRounds[1])
-                n = def->modeRounds[1];
+            if (def->classrounds[1])
+                n = def->classrounds[1];
             break;
         case 7:
         case 11:
-            if (def->modeRounds[2])
-                n = def->modeRounds[2];
+            if (def->classrounds[2])
+                n = def->classrounds[2];
             break;
         case 8:
         case 12:
-            if (def->modeRounds[3])
-                n = def->modeRounds[3];
+            if (def->classrounds[3])
+                n = def->classrounds[3];
             break;
         }
         ammo[def->ammoclass] += n;
@@ -646,7 +646,8 @@ void SlotsAmmo(WEAPON *slots, int *ammo, int mode)
 }
 
 // 0x4c9550: the rounds of def for the mode mode: the modes 5..8 and 9..12
-// have their own counts, if they are set.
+// are the soldier classes cqb, medic, sniper and gunner ("classrounds"
+// of weapon.def), if their counts are set.
 int WeaponRounds(WEAPONDEF *def, int mode)
 {
     int n;
@@ -657,23 +658,23 @@ int WeaponRounds(WEAPONDEF *def, int mode)
         switch (mode) {
         case 5:
         case 9:
-            if (def->modeRounds[0])
-                return def->modeRounds[0];
+            if (def->classrounds[0])
+                return def->classrounds[0];
             break;
         case 6:
         case 10:
-            if (def->modeRounds[1])
-                return def->modeRounds[1];
+            if (def->classrounds[1])
+                return def->classrounds[1];
             break;
         case 7:
         case 11:
-            if (def->modeRounds[2])
-                return def->modeRounds[2];
+            if (def->classrounds[2])
+                return def->classrounds[2];
             break;
         case 8:
         case 12:
-            if (def->modeRounds[3])
-                return def->modeRounds[3];
+            if (def->classrounds[3])
+                return def->classrounds[3];
             break;
         }
     }
@@ -817,9 +818,9 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
     }
     if (obj) {
         memset(&pl, 0, sizeof(pl));
-        if (g_WeaponDefs[obj->weapondef].unknown44 == 1)
+        if (g_WeaponDefs[obj->weapondef].attackanim == 1)
             *((char *)obj + 0x216) = 0x28;
-        if (g_WeaponDefs[obj->weapondef].unknown44 == 2)
+        if (g_WeaponDefs[obj->weapondef].attackanim == 2)
             *((char *)obj + 0x215) = 8;
         WeaponShotPlace(&pl, obj, w);
         ClientShot(&pl, owner, 0, 2, owner->weapondef, w->unknown5b, arg);
@@ -1383,7 +1384,7 @@ void InitWeaponDefs(void)
         def->unknown0c = 1;
         def->unknown10 = -1;
         def->slot = 0;
-        memset(def->modeRounds, 0, sizeof(def->modeRounds));
+        memset(def->classrounds, 0, sizeof(def->classrounds));
         def->item = -1;
         def->fpmodel = 0;
         def->unknownc4 = 0;
