@@ -123,6 +123,15 @@ Sources: `src/dfbhd/`.
 * `QueueRadio` (0x4be3f0) moves the queue with `i <= count`: it reads one
   entry past the last one (the array has 9 entries for at most 8
   messages, thus it stays in the array).
+* `PrecacheWeaponSounds` (`weapon.cpp`, 0x4cac40): when an action of a
+  weapon has an end sound set, it loads `soundset` again, not
+  `soundsetend`.
+* `SetupWeaponDefs` (`weapon.cpp`, 0x4ccb40) clears the user point of an
+  action (`point`, `fppoint`) before it checks the action pointer for 0.
+  `FinishWeaponDef` fills all nine actions, thus the pointer is not 0.
+* `SetAmmo` (`weapon.cpp`, 0x4cd7e0): for the class 1 (the health) it
+  clamps the value to the maximum, but it stores the value that is not
+  clamped.
 
 * `sys_CreateWindow` (`sysmgr.c`, 0x568df0) writes the title of the
   window ("%s %s", the title and the version) only when both are set.

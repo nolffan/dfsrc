@@ -30,6 +30,9 @@ extern int g_NumObjects;                                     // 0x683f10
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_Time;                                           // 0x9f374c
 
+// The first item id of the powerups of the weapons (weapon.cpp).
+int g_NextItemId = 9900;                                     // 0x642558
+
 // The initialiser of the global 0x4c8b70 is empty.
 struct WPNSTATE {
     WPNSTATE() {}
