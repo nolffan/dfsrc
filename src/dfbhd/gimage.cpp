@@ -272,6 +272,68 @@ int GImage::Draw(int *rect, GColor color)
     return 0;
 }
 
+// 0x5ac5b0. Draws frame `frame' (rows of m_FrameHeight pixels) stretched
+// to rect. The frame must be inside one row of tiles.
+int GImage::DrawFrame(int *rect, GColor color, int frame)
+{
+    float sx, du, dv;
+    int top, bottom, y;
+    unsigned x, row;
+    GIMAGETILE *tile;
+    float pos[4];
+    float uv[4];
+
+    if (!IsValid(this))
+        return -1;
+    if (!m_Created)
+        return -1;
+    if (!m_TilesX)
+        return -1;
+    if (!m_TilesY)
+        return -1;
+    sx = (float)(rect[2] - rect[0]) / m_Width;
+    tile = m_Tiles;
+    Ghw_SetColor(color.color);
+    top = m_FrameHeight * frame;
+    bottom = (frame + 1) * m_FrameHeight;
+    y = 0;
+    if (top < 0)
+        return 0xffff0100;
+    if (bottom > (int)m_Height)
+        return 0xffff0100;
+    row = 0;
+    // Retail bug: y gets the height of the next row, not of the row that
+    // it steps over (see docs/RETAIL_BUGS.md).
+    while ((int)tile->height + y < top) {
+        tile += m_TilesX;
+        y += tile->height;
+        row++;
+        if (row >= m_TilesY)
+            break;
+    }
+    if (row >= m_TilesY)
+        return -1;
+    top -= y;
+    bottom -= y;
+    pos[1] = (float)rect[1];
+    pos[3] = (float)rect[3];
+    pos[0] = (float)rect[0];
+    for (x = 0; x < m_TilesX; x++) {
+        pos[2] = pos[0] + tile->width * sx;
+        du = 0.5f / tile->texWidth;
+        dv = 0.5f / tile->texHeight;
+        uv[0] = du;
+        uv[1] = (float)top / tile->texHeight + dv;
+        uv[2] = tile->width / (float)tile->texWidth + du;
+        uv[3] = (float)bottom / tile->texHeight + dv;
+        Ghw_SelectMaterial(tile->mat, 0);
+        Ghw_DrawRect(uv, pos);
+        pos[0] = pos[2];
+        tile++;
+    }
+    return 0;
+}
+
 // Keep the caller's return address and the image (the first argument)
 // for the error report ("Call stack:"); the __asm gives these functions a
 // frame pointer.
@@ -280,6 +342,40 @@ int GImage::Draw(int *rect, GColor color)
     __asm { mov g_ImageCaller, eax } \
     __asm { mov eax, [ebp + 8] } \
     __asm { mov g_CurImage, eax }
+
+// 0x5acd30
+GImage *GImage_New(void)
+{
+    GIMAGE_ENTER();
+    return new GImage;
+}
+
+// 0x5acda0. The name is not kept.
+int GImage_SetName(GImage *img, const char *name)
+{
+    GIMAGE_ENTER();
+    return 0;
+}
+
+// 0x5acdc0
+int GImage_Delete(GImage *img)
+{
+    GIMAGE_ENTER();
+    if (!GImage::IsValid(img))
+        return -1;
+    delete img;
+    return 0;
+}
+
+// 0x5ace10
+// near: retail keeps the NULL test of the delete in the loop (two tests
+// of the head).
+int GImage_DestroyAll()
+{
+    while (g_ImageList)
+        delete g_ImageList;
+    return 0;
+}
 
 // 0x5ace40
 int GImage_CreateTexture(GImage *img, void *data, int width, int height,

@@ -195,6 +195,12 @@ Sources: `src/dfbhd/`.
 * `Ghw_DrawRect` (`glib.cpp`, 0x5aa550), GLib2: when the vertex buffer
   does not lock, the function writes the four vertices to a static array
   and draws nothing.
+* `GImage::DrawFrame` (`gimage.cpp`, 0x5ac5b0) and `GImage::DrawScaled`
+  (0x5ac820), GLib2: to find the row of tiles that holds the frame, the
+  loop adds the height of the next row of tiles, not the height of the
+  row that it steps over. When the rows have different heights (the last
+  row is smaller), a frame in the last row is drawn from the wrong part
+  of the texture.
 
 ## The mod tools
 

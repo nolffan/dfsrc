@@ -91,7 +91,7 @@ public:
     int CreateFrames(void *data, int width, int height, int frameHeight,
                      DWORD blend, DWORD flags);                 // 0x5ac390
     int Draw(int *rect, GColor color);                          // 0x5ac3c0
-    void DrawFrame(int *rect, GColor color, int frame);         // 0x5ac5b0
+    int DrawFrame(int *rect, GColor color, int frame);          // 0x5ac5b0
     void DrawScaled(int *rect, GColor color, int frame);        // 0x5ac820
 };
 
@@ -287,6 +287,9 @@ extern GHW g_Ghw;                                               // 0xe9e560
 // gimage.cpp: the functions of the game's C files (C linkage). Each one
 // keeps its caller's return address for the error report.
 extern "C" {
+GImage *GImage_New(void);                                       // 0x5acd30
+int GImage_SetName(GImage *img, const char *name);              // 0x5acda0: does nothing
+int GImage_Delete(GImage *img);                                 // 0x5acdc0
 int GImage_CreateTexture(GImage *img, void *data, int width, int height,
                          int format, DWORD flags);              // 0x5ace40
 void GImage_Draw(GImage *img, int *rect, GColor color);         // 0x5ace80
@@ -298,7 +301,7 @@ int GImage_CreateFrames(GImage *img, void *data, int width, int height,
 
 // gimage.cpp, gfont.cpp, gobject.cpp
 void GImage_Report();                                           // 0x5abd10
-void GFont_DestroyAll();                                        // 0x5ace10
+int GImage_DestroyAll();                                        // 0x5ace10
 void GObject_Report();                                          // 0x5b8960
 
 // glib.cpp

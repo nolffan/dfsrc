@@ -179,7 +179,7 @@ int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
 // 0x5a8f80
 void Ghw_Shutdown()
 {
-    GFont_DestroyAll();
+    GImage_DestroyAll();
     GMaterial::DestroyAll();
     GTexture::DestroyAll();
     g_VB.Free();

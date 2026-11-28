@@ -942,6 +942,7 @@ dfbhd.exe	sub_5abfe0
 dfbhd.exe	sub_5ac2f0
 dfbhd.exe	sub_5ac390
 dfbhd.exe	sub_5ac3c0
+dfbhd.exe	sub_5ac5b0
 dfbhd.exe	sub_5acd30
 dfbhd.exe	sub_5acda0
 dfbhd.exe	sub_5acdc0
