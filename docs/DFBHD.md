@@ -167,6 +167,15 @@ linkage has no unwind state for its own `new` expressions either
   (8168, 8447, 8799, 8966, 9044, 9782) push the immediate. The source form
   is not known (a plain store, an inline function, an assignment in the
   argument and a member function give the immediate).
+* The C library 0x5637f0..0x578440 (P12) is compiled with `/O2` only:
+  no `/Oy-` (`mem_DumpStats` 0x563ba0 uses `ebp` as a register) and no
+  `/Ob2` (`fmem_InitTemp` 0x563820 calls `fmem_Init`). `fastmem.c`,
+  `memmgr.c`, `file.c` and `textmgr.c` are `/G6`; the menu primitives
+  (`cursor.c`, `elements.c`, `sprite.c`, `rgb.c`) are identical only
+  without `/G6`. Their `.dsp` entries have `# SUBTRACT CPP /Oy- /Ob2`
+  (and `/G6`). A frame pointer in a function of `fastmem.c` comes from
+  an `__asm nop` (the breakpoint of a debug build) where an allocation
+  fails (0x5638c6).
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
@@ -396,11 +405,11 @@ two sides are identical at the retail addresses).
 | 0x560c40..0x561590 | `sndbank.cpp` (ours) | sound | strings 0x655700..0x655960 | literal cut; GEcho, SBF0, SCR0 (the sound bank file); 30 communal references; uncertain | 30 |
 | 0x561590..0x562170 | `sndscript.cpp` (ours) | sound | strings 0x655968..0x6559b8 | literal cut; "Script Data Block", "Listing not available"; uncertain | 66 |
 | 0x562170..0x5637f0 | `sndtrig.cpp` (ours) | sound | .bss 0xe93600..0xe93700, strings 0x6559d0..0x655a6c | literal cut; SNDTRIG TRIGGERS/DATA/SOUND/SETS, LAYER MEMBERS; uncertain | 27 |
-| 0x5637f0..0x563ba0 | `fastmem.c` (ours) | C library: memory | strings 0x655a80..0x655a90 | literal cut; _fastmem.txt; communal globals (a C object); uncertain | 15 |
-| 0x563ba0..0x563e90 | `memmgr.c` (ours) | C library: memory | .bss 0xe93708..0xe93708, strings 0x655a98..0x655bd4 | literal cut; "Max Pointers used", mem_DumpStatsToFile, [TEMPMEM]/[SYSMEM]/[MEMMGR]; probable | 9 |
-| 0x563e90..0x565020 | `file.c` (ours) | C library: file system | strings 0x655c00..0x655c98 | literal cut; "LOADED FILE: %s", file_Create, file_OpenEx, file_FileSizeEx, file_LoadFileEx, file_RawLoaderEx, file_RawLoadBlockEx; also in dfbhdmed.exe (0x48f8f0); probable | 23 |
-| 0x565020..0x56534f | `textmgr.c` (ours) | C library: text | strings 0x655cac..0x655cac | literal cut; "TEXTMGR Resource"; uncertain | 9 |
-| 0x56534f..0x566750 | `config.c` (ours) | C library: text | strings 0x655cd4..0x655d5c | literal cut; the config file parser (config labels/elements, string table); uncertain | 16 |
+| 0x5637f0..0x563ba0 | `fastmem.c` (ours) | C library: memory | strings 0x655a80..0x655a90 | literal cut; _fastmem.txt; communal globals (a C object); known (P12): 15 rows, all identical | 15 |
+| 0x563ba0..0x563e90 | `memmgr.c` (ours) | C library: memory | .bss 0xe93708..0xe93708, strings 0x655a98..0x655bd4 | literal cut; "Max Pointers used", mem_DumpStatsToFile, [TEMPMEM]/[SYSMEM]/[MEMMGR]; known (P12): 9 rows, 8 identical, `mem_DumpStats` near (block order) | 9 |
+| 0x563e90..0x565020 | `file.c` (ours) | C library: file system | strings 0x655c00..0x655c98 | literal cut; "LOADED FILE: %s", file_Create, file_OpenEx, file_FileSizeEx, file_LoadFileEx, file_RawLoaderEx, file_RawLoadBlockEx; also in dfbhdmed.exe (0x48f8f0); known (P12): 21 functions, 18 identical, 3 near (`file_ReadEx`, `file_SeekEx`: retail keeps the two pff calls apart; `file_LoadFileEx`: registers); the rows 0x564e45 and 0x564f46 are inside `file_RawLoadBlockEx` | 23 |
+| 0x565020..0x565200 | `textmgr.c` (ours) | C library: text | strings 0x655cac..0x655cac | literal cut; "TEXTMGR Resource"; known (P12): 5 functions, 3 identical, 2 near (`text_Load`, `text_Find`: registers) | 5 |
+| 0x565200..0x566750 | `config.c` (ours) | C library: text | strings 0x655cc0..0x655d5c | the config file parser (config labels/elements, string table); starts at 0x565200 (the number test that the parser calls; 0x56534f is inside 0x565320, and the rows 0x565345, 0x565347, 0x56534f are inside it); todo | 20 |
 | 0x566750..0x567d60 | `input.c` (ours) | C library: input | strings 0x655d6c..0x655d6c | literal cut; "%[^=]=%[^; ]", ClientToScreen, SetCursorPos, PeekMessage; uncertain | 25 |
 | 0x567d60..0x56a200 | `window.c` (ours) | C library: game loop | .bss 0xe9371c..0xe93720, strings 0x655f88..0x65644c | literal cut; DefWindowProc, NLGAMECLASS, WinMain 0x569e60, the exception report ("EIP = ", SYSTEM dump), _audovr.txt; probable (several files) | 39 |
 | 0x56a200..0x56afe0 | `keyboard.c` (ours) | C library: input | .bss 0xe93730..0xe937d4, strings 0x656468..0x656468 | literal cut; "Software Error", GetKeyboardState, joyGetDevCaps; uncertain | 22 |
@@ -422,11 +431,11 @@ two sides are identical at the retail addresses).
 | 0x574480..0x575230 | `text.c` (ours) | C library: menus | strings 0x656f74..0x657048 | literal cut; MULTI_*, [TEXT]; probable | 18 |
 | 0x575230..0x5766a0 | `scrollbar.c` (ours) | C library: menus | .bss 0xe93a88..0xe93a88, strings 0x657088..0x657140 | literal cut; [SCROLLBAR]; probable | 17 |
 | 0x5766a0..0x576a00 | `image.c` (ours) | C library: menus | strings 0x6571c0..0x657dc0 | literal cut; STANDARD, [IMAGE]; probable | 8 |
-| 0x576a00..0x5772b0 | `list.c` (ours) | C library: menus | strings 0x657df0..0x657e1c | literal cut; CELL_HEIGHT, RENDERCB, CELLS; uncertain | 6 |
-| 0x5772b0..0x5775e0 | `cursor.c` (ours) | C library: menus | .bss 0xe93a8c..0xe93a90, strings 0x657e24..0x657e50 | literal cut; [CURSOR]; probable | 11 |
-| 0x5775e0..0x577a90 | `elements.c` (ours) | C library: menus | strings 0x657e80..0x657e88 | literal cut; TYPE, [ELEMENTS]; probable | 10 |
-| 0x577a90..0x577e90 | `sprite.c` (ours) | C library: menus | strings 0x657eb4..0x657ee8 | literal cut; RATE, [SPRITE]; probable | 10 |
-| 0x577e90..0x577fe0 | `rgb.c` (ours) | C library: menus | strings 0x657f18..0x657f48 | literal cut; BLUE, [RGB]; probable | 3 |
+| 0x576a00..0x577120 | `list.c` (ours) | C library: menus | strings 0x657df0..0x657e1c | literal cut; CELL_HEIGHT, RENDERCB, CELLS; uncertain | 3 |
+| 0x577120..0x577570 | `cursor.c` (ours) | C library: menus | .bss 0xe93a8c..0xe93a90, strings 0x657e24..0x657e50 | [CURSOR]; init, add and parse at 0x577120 (the pattern of the primitive files); known (P12): 13 functions, 12 identical, 0x5774e0 todo; 0x577430 is inside the row 0x5773b0 (a missing split) | 14 |
+| 0x577570..0x5779e0 | `elements.c` (ours) | C library: menus | strings 0x657e80..0x657e88 | TYPE, [ELEMENTS]; also the lists of named primitives (`prim_Find`, `prim_Add`, `prim_Destroy`); known (P12): 10 functions, all identical | 10 |
+| 0x5779e0..0x577e20 | `sprite.c` (ours) | C library: menus | strings 0x657eb4..0x657ee8 | RATE, [SPRITE]; known (P12): 10 functions, all identical | 10 |
+| 0x577e20..0x577fe0 | `rgb.c` (ours) | C library: menus | strings 0x657f18..0x657f48 | BLUE, [RGB]; known (P12): 5 functions, all identical | 5 |
 | 0x577fe0..0x578440 | `token.c` (ours) | C library: text | strings 0x657f74..0x65808c | literal cut; the token parser ("Unexpected new line in quoted string", "Expected '; ' got '%c'"); its 0x4c6230 is called by ammodef.cpp; probable | 1 |
 | 0x578440..0x5a89a0 | (d3dx8.lib) | middleware | - | D3DX 8: d3dxmath.obj's WithinEpsilon to inflate_fast; known | 866 |
 | 0x5a89a0..0x5aa7e0 | `glib.cpp` (ours) | GLib2 | .bss 0xe94898..0xe96840 | XCU block 0x5a89b0 (6 empty ctors, 2 with destructors); the window/device of GLib2; probable | 55 |
