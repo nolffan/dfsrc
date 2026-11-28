@@ -431,15 +431,15 @@ two sides are identical at the retail addresses).
 | 0x56e680..0x56f2e0 | `memmap.c` (ours) | C library: memory | .bss 0xe939b8..0xe939b8, strings 0x6565a4..0x656790 | literal cut; the memory map dump ("# USED $%8.8lx", "# FREE"); uncertain | 29 |
 | 0x56f2e0..0x56f4c0 | `strres.c` (ours) | C library: menus | strings 0x6567dc..0x656868 | literal cut; [STRING_RESOURCE]; probable | 1 |
 | 0x56f4c0..0x56f75c | `string.c` (ours) | C library: menus | strings 0x656870..0x6568a4 | [STRING_RESOURCE] count; [STRING]; uncertain | 6 |
-| 0x56f75c..0x570490 | `menures.c` (ours) | C library: menus | strings 0x6568d4..0x656a88 | literal cut; the primitive type names (SPRITE, CURSOR, SOUND, LIST, FONT), "Menu resource file", SNEWSCREEN, NO_SOUND, GROUP_DEF_BUTTON; uncertain | 21 |
-| 0x570490..0x570b50 | `screen.c` (ours) | C library: menus | strings 0x656a8c..0x656be4 | literal cut; [SCREEN]; probable | 11 |
-| 0x570b50..0x571820 | `wnd.c` (ours) | C library: menus | .bss 0xe939c8..0xe93a54, strings 0x656c1c..0x656c64 | literal cut; ZORDER, [WND]; probable | 17 |
-| 0x571820..0x572ea0 | `button.c` (ours) | C library: menus | .bss 0xe93a6c..0xe93a84, strings 0x656c98..0x656e94 | literal cut; *_CALLBACK, [BUTTON]; probable | 12 |
-| 0x572ea0..0x573930 | `hotstr.c` (ours) | C library: menus | strings 0x656ed0..0x656ed0 | literal cut; "char* Hot string"; uncertain | 5 |
-| 0x573930..0x574480 | `font.c` (ours) | C library: menus | strings 0x656ee4..0x656f3c | literal cut; NORM_BG/DIS_FG, [FONT]; probable | 19 |
-| 0x574480..0x575230 | `text.c` (ours) | C library: menus | strings 0x656f74..0x657048 | literal cut; MULTI_*, [TEXT]; probable | 18 |
-| 0x575230..0x5766a0 | `scrollbar.c` (ours) | C library: menus | .bss 0xe93a88..0xe93a88, strings 0x657088..0x657140 | literal cut; [SCROLLBAR]; probable | 17 |
-| 0x5766a0..0x576a00 | `image.c` (ours) | C library: menus | strings 0x6571c0..0x657dc0 | literal cut; STANDARD, [IMAGE]; probable | 8 |
+| 0x56f75c..0x56fe00 | `menures.c` (ours) | C library: menus | strings 0x6568d4..0x656a88 | literal cut; the primitive type names (SPRITE, CURSOR, SOUND, LIST, FONT), "Menu resource file", SNEWSCREEN, NO_SOUND, GROUP_DEF_BUTTON; uncertain | 21 |
+| 0x56fe00..0x570ac0 | `screen.c` (ours) | C library: menus | strings 0x6568d4..0x656be4 | [SCREEN]; its init at 0x56fe00 and its parse 0x56fe70 (the keys SNEWSCREEN..BMS, 0x6568d4..0x656a88) open it (the pattern of the primitive files); todo | 14 |
+| 0x570ac0..0x570fb0 | `wnd.c` (ours) | C library: menus | strings 0x656c1c..0x656c64 | ZORDER, [WND]; its init 0x570ac0 opens it; known (P12): 13 functions, all identical (no `/G6`) | 13 |
+| 0x570fb0..0x572ea0 | `button.c` (ours) | C library: menus | .bss 0xe93a6c..0xe93a84, strings 0x656c98..0x656e94 | literal cut; *_CALLBACK, [BUTTON]; its init 0x570fb0 opens it (P12); probable | 12 |
+| 0x572ea0..0x573880 | `hotstr.c` (ours) | C library: menus | strings 0x656ed0..0x656ed0 | literal cut; "char* Hot string"; uncertain | 5 |
+| 0x573880..0x574480 | `font.c` (ours) | C library: menus | strings 0x656ee4..0x656f3c | NORM_BG/DIS_FG, [FONT]; its init 0x573880 opens it; 7 of 21 rows written, all identical (no `/G6`); 0x573c30 and after todo | 21 |
+| 0x574480..0x575210 | `text.c` (ours) | C library: menus | strings 0x656f74..0x657048 | literal cut; MULTI_*, [TEXT]; probable | 18 |
+| 0x575210..0x576400 | `scrollbar.c` (ours) | C library: menus | .bss 0xe93a88..0xe93a88, strings 0x657088..0x657140 | literal cut; [SCROLLBAR]; its init 0x575210 opens it (P12); probable | 17 |
+| 0x576400..0x576a00 | `image.c` (ours) | C library: menus | strings 0x6571c0..0x657dc0 | literal cut; STANDARD, [IMAGE]; its init 0x576400 opens it (P12); probable | 8 |
 | 0x576a00..0x577120 | `list.c` (ours) | C library: menus | strings 0x657df0..0x657e1c | literal cut; CELL_HEIGHT, RENDERCB, CELLS; uncertain | 3 |
 | 0x577120..0x577570 | `cursor.c` (ours) | C library: menus | .bss 0xe93a8c..0xe93a90, strings 0x657e24..0x657e50 | [CURSOR]; init, add and parse at 0x577120 (the pattern of the primitive files); known (P12): 13 functions, 12 identical, 0x5774e0 todo; 0x577430 is inside the row 0x5773b0 (a missing split) | 14 |
 | 0x577570..0x5779e0 | `elements.c` (ours) | C library: menus | strings 0x657e80..0x657e88 | TYPE, [ELEMENTS]; also the lists of named primitives (`prim_Find`, `prim_Add`, `prim_Destroy`); known (P12): 10 functions, all identical | 10 |
