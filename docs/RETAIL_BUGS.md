@@ -42,8 +42,13 @@ Source: `src/TrnGen/`.
 * The mesh class (`TPM1`) has 16 index groups of 12 bytes. Its write,
   load, export and optimise loops step 0x18 bytes, 8 times: they use only
   every second group. The constructor and the destructor use all 16.
-  (Not confirmed yet: a loop body that uses two groups at a time would
-  explain the step too. Confirm it when these loops are written.)
+  This is confirmed: the bodies of these loops (for example
+  `CTpm::Optimise`, 0x404480) use one group only. Thus the odd groups are
+  not stripped, not written to the `.tml` and `.tms` files and not
+  exported.
+* `CTpm::Optimise` does not free the strip indices that `Stripify`
+  returns. It copies them to a new buffer and keeps the copy (a memory
+  leak for each group that it strips).
 * The dialog adds "About..." to the system menu only if `IDS_ABOUTBOX`
   loads. The retail string table does not have that string, thus the
   item never shows.

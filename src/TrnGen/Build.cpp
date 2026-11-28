@@ -7,6 +7,7 @@
 #include "Build.h"
 #include "BitStream.h"
 #include "Mesh.h"
+#include "TriStrip.h"
 
 BUILDINFO g_Build;
 char g_szOutput[260];
@@ -1061,8 +1062,53 @@ void CTpm::ToMesh(CMesh *mesh, WORD *heights, DWORD color, int flags)
 }
 
 // not reconstructed yet (0x404480)
+// Makes strips of the triangle lists (TriStrip.cpp), then puts the vertices
+// in the order of their first use, from the last group. Only every second
+// group (RETAIL_BUGS.md); the strip that Stripify returns is not freed
 void CTpm::Optimise()
 {
+	int g;
+	int n;
+	int i;
+	int max;
+	WORD *strip;
+	WORD *order;
+	WORD *remap;
+	TPMVERT *verts;
+
+	for (g = 0; g < 16; g += 2)
+		if (!(m_Groups[g].wFlags & 2))
+		{
+			n = Stripify(m_Groups[g].nIndices, m_Groups[g].pIndices, NULL, &strip);
+			delete m_Groups[g].pIndices;
+			m_Groups[g].pIndices = new WORD[n];
+			m_Groups[g].nIndices = n;
+			m_Groups[g].wFlags = 2;
+			memcpy(m_Groups[g].pIndices, strip, n * sizeof(WORD));
+		}
+	BeginVertexPermutation(m_nVerts);
+	for (g = 14; g >= 0; g -= 2)
+		AddVertexPermutation(m_Groups[g].nIndices, m_Groups[g].pIndices);
+	EndVertexPermutation(&order, &remap);
+	verts = new TPMVERT[m_nVerts];
+	memcpy(verts, m_pVerts, m_nVerts * sizeof(TPMVERT));
+	for (i = 0; i < m_nVerts; i++)
+		verts[i] = m_pVerts[order[i]];
+	delete m_pVerts;
+	m_pVerts = verts;
+	for (g = 0; g < 16; g += 2)
+	{
+		max = 0;
+		for (i = 0; i < m_Groups[g].nIndices; i++)
+		{
+			m_Groups[g].pIndices[i] = remap[m_Groups[g].pIndices[i]];
+			if (m_Groups[g].pIndices[i] > max)
+				max = m_Groups[g].pIndices[i];
+		}
+		m_Groups[g].wRange = max + 1;
+	}
+	delete order;
+	delete remap;
 }
 
 void CTpm::Strip()
