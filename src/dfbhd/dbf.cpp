@@ -1,9 +1,15 @@
 // dbf.cpp -- the sounds of a mission: the sound banks, the dialog file
 // (.dbf), the sound table, the position and velocity of the listener,
-// the sounds of the dialogs.
-// Reconstructed for dfsrc from dfbhd.exe (0x4bd560..0x4be1f0). The name
-// of the file is ours (from the extension "dbf").
+// the sounds of the dialogs, the dialogs by number (dlg%03i), the sounds
+// with a timeout, the sounds that start after a delay (the time that the
+// sound takes to come to the listener), the radio queue of the player,
+// the sounds at a position.
+// Reconstructed for dfsrc from dfbhd.exe (0x4bd560..0x4bf500?): one
+// object; ObjectAmbient (0x4beba0) inlines ClearDialogSound (0x4bdbc0).
+// The name of the file is ours (from the extension "dbf").
 
+#include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "object.h"
@@ -330,4 +336,420 @@ int SoundLength(SOUNDDATA *data)
     if (!data)
         return 0;
     return data->length << 16;
+}
+
+#define RAD2ANGLE 683565275.57643158                // 2^31/pi
+
+// A sound file (its range at +0x48).
+struct SOUNDFILE {
+    char unknown00[0x48];
+    unsigned int range;                         // +0x48
+};
+
+// The parameters of a sound of the bank (0x1c bytes).
+struct SOUNDPARAMS {
+    int unknown00;                              // +0x00, 0x10000
+    int pan;                                    // +0x04
+    int volume;                                 // +0x08
+    int unknown0c;                              // +0x0c
+    int distance;                               // +0x10
+    int unknown14;                              // +0x14
+    int unknown18;                              // +0x18
+};
+
+// A sound with a timeout (8 bytes, 32 of them at 0xa01ee4).
+struct TIMEDSOUND {
+    int sound;
+    int time;
+};
+
+// A sound that starts after a delay (0x18 bytes, 128 of them at
+// 0xa012e4).
+struct DELAYSOUND {
+    int flags;                                  // +0x00, 1: used, 2: a sound of the bank
+    int delay;                                  // +0x04, in frames
+    int sound;                                  // +0x08
+    VECTOR pos;                                 // +0x0c
+};
+
+extern "C" {
+void PlayNamedDialog(char *name);                            // 0x442900
+void PlayBankSound(int sound, SOUNDPARAMS *p, char *bank);   // 0x562cf0
+void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume);
+int Distance3(int dx, int dy, int dz);                       // 0x55e6a0
+void Unknown4cac40(void);
+void Unknown40f570(void);
+
+void PlayDialogNumber(int n);
+int AddTimedSound(int sound, int time);
+void Unknown4be280(void);
+void UpdateTimedSounds(void);
+void UpdateDelayedSounds(void);
+void PlayBankSoundEx(int sound, int distance, int pan);
+void PlayMenuSound(int sound);
+void QueueRadio(OBJECT *obj, int sound);
+void PlayRadio(SOUNDFILE *sound, VECTOR *pos);
+void PlaySound3(int sound, VECTOR *pos, OBJECT *src);
+void AddDelayedSound(int sound, VECTOR *pos, int delay, int flags);
+void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src);
+int LineBlocked(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
+void PlaySound2(int sound, VECTOR *pos);
+void PlaySoundVolume(int sound, VECTOR *pos, int volume);
+void ObjectAmbient(OBJECT *obj, int channel, int volume);
+void MuteSounds(void);
+void UnmuteSounds(void);
+void ScaleUnknowna033a0(float scale);
+}
+
+extern TIMEDSOUND g_TimedSounds[32];                         // 0xa01ee4
+extern DELAYSOUND g_DelaySounds[128];                        // 0xa012e4
+extern int g_SoundsOn;                                       // 0x9f2194
+extern int g_SoundVolume;                                    // 0x9f213c
+extern int g_DialogVolume;                                   // 0x9f2138
+extern char g_SoundBank[];                                   // 0x9fb900
+extern OBJECT *g_Player;                                     // 0x96c290
+extern int g_Frame;                                          // 0x9f374c
+// The radio queue of the player (0x96c73c).
+struct RADIOQUEUE {
+    int time;                                   // +0x00, the frame of the last message
+    int count;                                  // +0x04
+    int sounds[9];                              // +0x08
+};
+
+extern RADIOQUEUE g_Radio;                                   // 0x96c73c
+#define g_ListenerYaw g_Listener.unknown0c
+extern int g_SavedVolume;                                    // 0xa01fe4
+extern unsigned int g_Unknowna033a0;                         // 0xa033a0
+extern int g_SoundSpeed;                                     // 0x9fbacc, 16.16
+
+// 0x4be1f0: plays the dialog number n.
+void PlayDialogNumber(int n)
+{
+    char name[32];
+
+    if (n) {
+        sprintf(name, "dlg%03i", n);
+        PlayNamedDialog(name);
+    }
+}
+
+// 0x4be220: keeps a sound for time frames; 0 when it is already kept or
+// when there is no free entry.
+int AddTimedSound(int sound, int time)
+{
+    int i;
+    int free;
+
+    if (!sound)
+        return 0;
+    free = -1;
+    for (i = 0; i < 32; i++) {
+        if (g_TimedSounds[i].sound == sound)
+            return 0;
+        if (!g_TimedSounds[i].sound && free == -1)
+            free = i;
+    }
+    if (free == -1)
+        return 0;
+    g_TimedSounds[free].sound = sound;
+    g_TimedSounds[free].time = time;
+    return 1;
+}
+
+// 0x4be280
+void Unknown4be280(void)
+{
+    Unknown4cac40();
+    Unknown40f570();
+}
+
+// 0x4be290
+void UpdateTimedSounds(void)
+{
+    int i;
+
+    for (i = 0; i < 32; i++)
+        if (g_TimedSounds[i].sound && !--g_TimedSounds[i].time)
+            g_TimedSounds[i].sound = 0;
+}
+
+// 0x4be2b0: plays the delayed sounds whose time came.
+void UpdateDelayedSounds(void)
+{
+    int i;
+    SOUNDPARAMS p;
+
+    for (i = 0; i < 128; i++) {
+        if (!(g_DelaySounds[i].flags & 1) || --g_DelaySounds[i].delay)
+            continue;
+        if (g_DelaySounds[i].flags & 2) {
+            if (g_SoundsOn) {
+                p.unknown00 = 0x10000;
+                p.pan = 0;
+                p.volume = g_SoundVolume;
+                p.unknown0c = 0;
+                p.distance = 0;
+                p.unknown14 = 0;
+                p.unknown18 = 0;
+                PlayBankSound(g_DelaySounds[i].sound, &p, g_SoundBank);
+            }
+        } else
+            PlaySoundAt(g_DelaySounds[i].sound, &g_DelaySounds[i].pos, 0, 0xff);
+        memset(&g_DelaySounds[i], 0, sizeof(DELAYSOUND));
+    }
+}
+
+// 0x4be350
+void PlayBankSoundEx(int sound, int distance, int pan)
+{
+    SOUNDPARAMS p;
+
+    p.unknown00 = 0x10000;
+    p.pan = pan;
+    p.volume = g_SoundVolume;
+    p.unknown0c = 0;
+    p.distance = distance;
+    p.unknown14 = 0;
+    p.unknown18 = 0;
+    PlayBankSound(sound, &p, g_SoundBank);
+}
+
+// 0x4be3a0
+void PlayMenuSound(int sound)
+{
+    SOUNDPARAMS p;
+
+    if (g_SoundsOn) {
+        p.unknown00 = 0x10000;
+        p.pan = 0;
+        p.volume = g_SoundVolume;
+        p.unknown0c = 0;
+        p.distance = 0;
+        p.unknown14 = 0;
+        p.unknown18 = 0;
+        PlayBankSound(sound, &p, g_SoundBank);
+    }
+}
+
+// 0x4be3f0: the radio messages of the player: plays one when the radio is
+// quiet, else keeps it (at most 8); sound 0 plays the next one, -1 clears
+// the queue.
+void QueueRadio(OBJECT *obj, int sound)
+{
+    int t;
+    int i;
+
+    if (g_Player != obj)
+        return;
+    t = g_Frame - g_Radio.time;
+    if (sound == -1) {
+        g_Radio.time = 0;
+        g_Radio.count = 0;
+        return;
+    }
+    if (sound) {
+        if (t > 0xba && !g_Radio.count) {
+            PlayRadio((SOUNDFILE *)sound, &obj->pos);
+            g_Radio.time = g_Frame;
+            return;
+        }
+        if (g_Radio.count < 8) {
+            g_Radio.sounds[g_Radio.count] = sound;
+            g_Radio.count++;
+        }
+        return;
+    }
+    if (t > 0x7c && g_Radio.count) {
+        if (g_SoundsOn)
+            PlayRadio((SOUNDFILE *)g_Radio.sounds[0], &obj->pos);
+        if (--g_Radio.count)
+            for (i = 0; i <= g_Radio.count; i++)
+                g_Radio.sounds[i] = g_Radio.sounds[i + 1];
+        g_Radio.time = g_Frame;
+    }
+}
+
+// 0x4be4d0: plays a radio sound with the pan of its direction from the
+// listener.
+void PlayRadio(SOUNDFILE *sound, VECTOR *pos)
+{
+    int dx, dy, dz;
+    int ax, ay;
+    unsigned int dist;
+    int pan;
+    SOUNDPARAMS p;
+
+    if (!g_SoundsOn || !sound)
+        return;
+    dx = pos->x - g_Listener.x;
+    dy = pos->y - g_Listener.y;
+    dz = pos->z - g_Listener.z;
+    ay = abs(dy);
+    ax = abs(dx);
+    dist = Distance3(ax, ay, abs(dz));
+    if (dist >> 16 > sound->range)
+        return;
+    if (ax <= 0x4000 && ay <= 0x4000)
+        pan = 0;
+    else
+        pan = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)
+                             - g_ListenerYaw) >> 24;
+    memset(&p, 0, sizeof(p));
+    p.unknown00 = 0x10000;
+    p.volume = g_DialogVolume;
+    p.pan = pan;
+    p.unknown0c = 0;
+    p.distance = dist;
+    PlayBankSound((int)sound, &p, g_SoundBank);
+}
+
+// 0x4be5d0
+void PlaySound3(int sound, VECTOR *pos, OBJECT *src)
+{
+    PlaySoundAt(sound, pos, src, 0xff);
+}
+
+// 0x4be5f0: keeps a sound to play after delay frames.
+void AddDelayedSound(int sound, VECTOR *pos, int delay, int flags)
+{
+    int i;
+
+    for (i = 0; i < 128; i++)
+        if (!(g_DelaySounds[i].flags & 1)) {
+            g_DelaySounds[i].flags = flags | 1;
+            g_DelaySounds[i].sound = sound;
+            g_DelaySounds[i].pos = *pos;
+            g_DelaySounds[i].delay = delay;
+            if (!delay)
+                g_DelaySounds[i].delay = 1;
+            return;
+        }
+}
+
+// 0x4be660: plays a sound at a position; a far sound starts after the
+// time that it takes to come to the listener.
+void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
+{
+    int dx, dy, dz;
+    unsigned int dist;
+
+    if (!g_SoundsOn || !sound)
+        return;
+    dx = pos->x - g_Listener.x;
+    dy = pos->y - g_Listener.y;
+    dz = pos->z - g_Listener.z;
+    dist = Distance3(abs(dx), abs(dy), abs(dz)) >> 16;
+    if (dist > sound->range)
+        return;
+    if (dist >= 30 && g_SoundSpeed) {
+        AddDelayedSound((int)sound, pos, dist * 62 / (g_SoundSpeed >> 16) >> 2, 0);
+        return;
+    }
+    PlaySoundAt((int)sound, pos, src, 0xff);
+}
+
+// near: registers (the sound and the volume are in other registers).
+// 0x4be770: plays a sound at a position, with its distance (longer when
+// the way from the listener is blocked) and its pan; src: the object
+// that makes it.
+void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
+{
+    unsigned int range;
+    int dx, dy;
+    int ax, ay, az;
+    unsigned int dist;
+    int heard;
+    int pan;
+    SOUNDPARAMS p;
+
+    if (!g_SoundsOn || !sound)
+        return;
+    range = ((SOUNDFILE *)sound)->range << 16;
+    dx = pos->x - g_Listener.x;
+    ax = abs(dx);
+    if (ax > range)
+        return;
+    dy = pos->y - g_Listener.y;
+    ay = abs(dy);
+    if (ay > range)
+        return;
+    az = abs(pos->z - g_Listener.z);
+    if (az > range)
+        return;
+    dist = Distance3(ax, ay, az);
+    if (dist > range)
+        return;
+    heard = (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
+    heard += (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
+    heard *= dist >> 1;
+    if (heard > range)
+        return;
+    if ((ax > 0x8000 || ay > 0x8000) && g_Player->attached != src && g_Player->carrier != src
+        && g_Player != src)
+        pan = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)
+                             - g_ListenerYaw) >> 24;
+    else
+        pan = 0;
+    memset(&p, 0, sizeof(p));
+    p.unknown00 = 0x10000;
+    p.volume = g_SoundVolume * volume >> 8;
+    p.pan = pan;
+    p.unknown0c = 0;
+    p.distance = heard;
+    PlayBankSound(sound, &p, g_SoundBank);
+}
+
+// 0x4be910
+void PlaySound2(int sound, VECTOR *pos)
+{
+    PlaySoundAt(sound, pos, 0, 0xff);
+}
+
+// 0x4be930
+void PlaySoundVolume(int sound, VECTOR *pos, int volume)
+{
+    PlaySoundAt(sound, pos, 0, volume);
+}
+
+// 0x4beba0: plays the ambient sound of an object that moves, or stops it.
+void ObjectAmbient(OBJECT *obj, int channel, int volume)
+{
+    DLGSOUND s;
+
+    if (obj->speed && obj->def->ambient) {
+        s.sound = obj->def->ambient;
+        s.unknown00 = (int)obj;
+        s.unknown08 = (int)&obj->pos;
+        s.channel = channel;
+        s.unknown14 = 10;
+        s.volume = volume;
+        s.unknown1c = -1;
+        s.unknown0c = 0;
+        PlayDialog(&s);
+    } else
+        ClearDialogSound((int)obj);
+}
+
+// 0x4bec30: mutes the sounds (keeps their volume).
+void MuteSounds(void)
+{
+    if (!g_SavedVolume) {
+        g_SavedVolume = g_SoundVolume;
+        g_SoundVolume = 0;
+    }
+}
+
+// 0x4bec50
+void UnmuteSounds(void)
+{
+    if (g_SavedVolume) {
+        g_SoundVolume = g_SavedVolume;
+        g_SavedVolume = 0;
+    }
+}
+
+// 0x4bec70
+void ScaleUnknowna033a0(float scale)
+{
+    g_Unknowna033a0 = (unsigned int)(g_Unknowna033a0 * scale);
 }

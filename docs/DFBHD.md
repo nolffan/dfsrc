@@ -176,6 +176,14 @@ linkage has no unwind state for its own `new` expressions either
   (and `/G6`). A frame pointer in a function of `fastmem.c` comes from
   an `__asm nop` (the breakpoint of a debug build) where an allocation
   fails (0x5638c6).
+* Globals that are next to each other and that one function uses
+  together can be one structure in the source: a store to an element of
+  an array of the structure makes VC6 load the other fields again
+  (`RADIOQUEUE`, `QueueRadio` 0x4be3f0). Separate globals do not alias.
+* A loop over a global array written with an index (`a[i].f`) gives a
+  compare of the address with the end (`cmp $end,%esi; jl`); the same
+  loop with a pointer and a counter gives a counter (`UpdateDelayedSounds`
+  0x4be2b0, `AddDelayedSound` 0x4be5f0).
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
@@ -207,7 +215,7 @@ Known so far:
 | 0x427a30..0x429a40 | `neticon.cpp` (ours): the connection timer (`CNetTimer`, its initialiser and atexit destructor), the network icon (`CNetIcon`), the position CRC check, poof and teleport, the slots of the game, the position messages of the player | 18 of 52 written: 10 identical (with the 2 initialisers), the others near (the length constant, scheduling, `SendPos` inlines `SendDeltaPos` and retail does not); 0x428330..0x429890 todo |
 | 0x4b4380..0x4bd200 | `gameloop.cpp` (ours): one object from the XCU entry 0x4b4380 to the `<string>` guard 0x4bd1e0. The session description (`SESSION`, 0xb0 bytes, `g_Session` 0x9fb150: random keys, an id, the names), the frame of the game (`GameLoop`, the menu "Game Loop" at `.data` 0x63fc40: a name, five handlers, "no menu"), the end of a game, the texts of the string tables (`GameText`, `MenuText`: "&" in a debug mode; their static texts prove the extent of the file), the fonts, the text boxes, the triggered texts, the loading and reload screens, the render of a face of the environment map, the respawn menu, the bars, the screenshots (TGA and PCX), the load of a mission. Shared structures: `game.h` | 43 functions written: 34 identical (and the guard), 9 near (`EndGame`: block order; `GameLoop`, `DrawRespawnMenu`, `Screenshot`: registers; `DrawTextBox`, `DrawTextBox2`: the copies of the arguments; `WriteServerInfo`: the inline string copy; `FindNameId`), 1 small (0x4b4960); todo: the loading screen 0x4b5cf0, 0x4b7110, 0x4b7a90, 0x4b8550 (PCX), 0x4b8910 (TGA), 0x4b8ba0 (the load screen), the mission load 0x4b9460 (12988 bytes), 0x4bc7b0, 0x4bced0 |
 | 0x4bd200..0x4bd560 | `sortlist.cpp` (ours): a list of entries of four ints (`SORTLIST`, `game.h`) and its two Shell sorts (the gaps 1, 4, 13, ...) | 6 functions: 6 identical |
-| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours): the sounds of a mission: the sound banks, the dialog file (`.dbf`), the table of the sound names (`.data` 0x6403d8, 0x24 bytes each), the listener and its velocity, the 511 dialog channels (0x9fbb10, 0x2c bytes). `FreeMissionSounds` is not inlined into its callers (`#pragma auto_inline(off)`, as in `aitask.cpp`) | 15 rows: 12 identical (and the empty initialiser), 1 near (`LoadMissionSounds`: scheduling), `PlayDialog` 0x4bda00 and 0x4bdbf0 todo |
+| 0x4bd560..0x4bf500 | `dbf.cpp` (ours): the sounds of a mission: the sound banks, the dialog file (`.dbf`), the table of the sound names (`.data` 0x6403d8, 0x24 bytes each), the listener and its velocity, the 511 dialog channels (0x9fbb10, 0x2c bytes), the dialogs by number (`dlg%03i`), the 32 sounds with a timeout (0xa01ee4), the 128 delayed sounds (0xa012e4: the time that the sound takes to come to the listener), the radio queue of the player (`RADIOQUEUE` 0x96c73c: its fields must be one structure, as they alias), the sounds at a position with their pan and the test of a blocked line. `FreeMissionSounds` is not inlined into its callers (`#pragma auto_inline(off)`, as in `aitask.cpp`) | 34 written: 30 identical (and the empty initialiser), 2 near (`LoadMissionSounds`: scheduling; `PlaySoundAt`: registers); todo: `PlayDialog` 0x4bda00, 0x4bdbf0, 0x4be950, 0x4bea30 (floating point), 0x4beca0..0x4bf4a0 |
 
 ## The map of the whole image
 
@@ -343,8 +351,7 @@ two sides are identical at the retail addresses).
 | 0x4b3700..0x4b4380 | `cheats.cpp` (ours) | network server | strings 0x63fb84..0x63fc20 | literal cut; "ItemDef Mod: Player:%s", "Imposter!!!"; uncertain | 3 |
 | 0x4b4380..0x4bd200 | `gameloop.cpp` (ours) | game loop | .bss 0x9ed6b8..0x9fb430 (`g_Session` 0x9fb150), strings 0x63fc40..0x6403cc | XCU 0x4b4380 opens it; guard 0x4bd1e0 ends it; the static texts "&" (0x63fc94, 0x63fc9c) of `GameText`/`MenuText` are used through all of it (inlined): the rows `textmsg.cpp`, `respawn.cpp`, `screenshot.cpp` and `missionload.cpp` of the first map are this one object; package P7; proven | 50 |
 | 0x4bd200..0x4bd560 | `sortlist.cpp` (ours; `loadutil.cpp` in the first map) | game loop | - | after guard 0x4bd1e0; the sorted list (`SORTLIST`); package P7; known | 6 |
-| 0x4bd560..0x4be1f0 | `dbf.cpp` (ours) | sound | .bss 0x9fb440..0x9fbb36, strings 0x6416fc..0x6416fc | XCU 0x4bd560 (empty ctor) opens it; dbf; package P7; known | 15 |
-| 0x4be1f0..0x4bf500 | `dlgsound.cpp` (ours) | sound | .bss 0xa012e4..0xa033c0, strings 0x641708..0x641708 | literal cut; dlg%03i; uncertain | 28 |
+| 0x4bd560..0x4bf500 | `dbf.cpp` (ours) | sound | .bss 0x9fb440..0xa033c0, strings 0x6416fc..0x641708 | XCU 0x4bd560 (empty ctor) opens it; `ObjectAmbient` 0x4beba0 inlines `ClearDialogSound` 0x4bdbc0: the `dlgsound.cpp` row of the first map is this object; no literal after 0x4beca0, its end at the XCU block 0x4bf500 is not proven; package P7; probable | 43 |
 | 0x4bf500..0x4c2780 | `score.cpp` (ours) | game loop | .bss 0xa033c8..0xa034f4, strings 0x641de0..0x641e60 | XCU block 0x4bf500 opens it; literal cut; score.ini, "// NovaLogic Score INI file", FIELD/VAR/GAMETYPE; probable | 23 |
 | 0x4c2780..0x4c5ee0 | `errlog.cpp` (ours) | game loop | - | XCU block 0x4c2780 opens it; literal cut; _errlog.txt, the CPU vendor (AuthenticAMD), the dump files (%X.dmp, %s.map), IsDebuggerPresent, the GUID text; probable | 44 |
 | 0x4c5ee0..0x4c6620 | `tokfile.cpp` (ours) | game loop | .bss 0xa03510..0xa0458c, strings 0x642290..0x642290 | literal cut; _errlog.txt (the error log, 25 callers), the token file loader 0x4c6230 (file_OpenEx, then the tokenizer 0x4c64e0; ammodef.cpp calls it); probable | 10 |
