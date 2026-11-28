@@ -140,6 +140,14 @@ SOURCE=.\dcb.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\clientovr.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\client.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
 # End Source File
 # Begin Source File

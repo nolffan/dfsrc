@@ -30,13 +30,6 @@ struct MAPHDR {
     char unknown088[0x268 - 0x88];
 };
 
-// A note of the server (10 bytes; 16 of them at 0x71e018).
-struct NOTE {
-    char id;                                    // +0x00
-    char used;                                  // +0x01
-    char unknown02[8];
-};
-
 static inline void CopyNote(NOTE *d, NOTE *s)
 {
     if (d)
@@ -150,7 +143,6 @@ extern int g_Replay;                                         // 0x9f2190
 extern int g_Time;                                           // 0x9f374c
 extern char g_SoundCache[];                                  // 0x9fb900
 extern int g_RespawnEffect;                                  // 0xa02138
-extern CNetClient g_Net;                                     // 0x71f4d4
 
 CLIENTSTATE g_ClientState;                                   // 0x71e918 (0x41a850)
 CFileList g_ClientFiles;                                     // 0x71f3a8 (0x41a870)
@@ -183,12 +175,7 @@ void MsgRespawn(int from, char *msg)
 // 0x41a9a0: the server turns an attribute of the classes off.
 void MsgClearCharValues(int from, char *msg)
 {
-    char attr = *msg;
-    int i;
-
-    for (i = 1; i <= 14; i++)
-        SetCharValue(i, attr, 0);
-    EnableAttr(attr, 0);
+    ClearCharValue(*msg);
 }
 
 // 0x41b110: an order to an object (0xaa, 0xab, 0xad).
@@ -253,8 +240,7 @@ void MsgUnknown41b230(int from, char *msg)
 void MsgCharCheck(int from, char *msg)
 {
     *(int *)g_Msg.data = CharAttrCheck(OBJF(g_Player, unsigned char, 0x244), *(int *)msg);
-    g_Msg.len = 4;
-    g_Net.Send(0x1c, 1, -1, g_Msg.data, g_Msg.len);
+    SendMsg(0x1c, 4);
 }
 
 // 0x41b2c0: a new object (a DCB) from the server.
@@ -466,6 +452,5 @@ void MsgPing(int from, char *msg)
 {
     ((int *)g_Msg.data)[0] = *(int *)msg;
     ((int *)g_Msg.data)[1] = GetTickCount();
-    g_Msg.len = 8;
-    g_Net.Send(5, 1, -1, g_Msg.data, g_Msg.len);
+    SendMsg(5, 8);
 }

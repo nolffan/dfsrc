@@ -1,0 +1,453 @@
+// client.cpp -- the session of the network client: the start and the end
+// of the client, the join request, the wait for the answers of the server
+// (leave, connect), the statistics of the end of the game.
+// Reconstructed for dfsrc from dfbhd.exe (0x4258d0..0x427100); the
+// twenty-first object of the link. The name of the file is ours (the
+// strings name "ClientGameOverStats").
+
+#include <stdlib.h>
+#include <string.h>
+#include "object.h"
+#include "client.h"
+
+// The join request of the client (0x90 bytes, 0x71f418).
+struct JOININFO {
+    int unknown00;
+    int unknown04;
+    int unknown08;
+    int unknown0c;
+    int unknown10;
+    int version;                                // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;
+    int unknown20;
+    int unknown24;
+    char name[8];                               // +0x28
+    char player[0x20];                          // +0x30
+    char unknown50[0x90 - 0x50];
+};
+
+// A list of files (fileutil.cpp).
+class CFileList {
+public:
+    void Free();                                // 0x432e90
+    void Reset();                               // 0x432f30
+};
+
+// A lock (0x4467e0).
+class CLock {
+public:
+    void Free();                                // 0x446850
+    void Init(int size, char *name);            // 0x446870
+};
+
+class CUnknown7f0c20 {
+public:
+    void Reset();                               // 0x432f40
+};
+
+class CNetSession {
+public:
+    void Open(int mode);                        // 0x432510
+};
+
+extern "C" {
+void Unknown4255d0(void);                                    // 0x4255d0
+void Unknown423f90(void);                                    // 0x423f90
+int BuildJoin(char *buf, int size, JOININFO *join);          // 0x422cd0
+void Unknown428a70(int n);                                   // 0x428a70
+void Unknown428ac0(void);                                    // 0x428ac0
+void Unknown431ac0(int *a, int *b, void *table);             // 0x431ac0
+int Unknown44dbe0(void);                                     // 0x44dbe0
+void CopyName(char *d, char *s, int n);                      // 0x446ed0
+void Unknown4b8f10(int n);                                   // 0x4b8f10
+void Unknown4b8f30(void);                                    // 0x4b8f30
+void PollWindow(void);                                       // 0x568fc0
+int GetKey(void);                                            // 0x56a320
+void InitClient(void);
+void ClientReplayLevel(void);
+void FreeClientStats(void);
+void CloseClient(void);
+void ResetClientOverlay(void);
+void ClientJoin(int unknown);
+void NextOverlayMode(void);
+int ClientLeave(void);
+int ClientConnect(void);
+void ClientPoll(void);
+int ClientWaitJoin(void);
+void ClientSendDone(void);
+void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char h, char i, char j);
+int IsMarked2(OBJECT *obj);
+int IsMarked1(OBJECT *obj);
+void ClearMark(OBJECT *obj);
+void SendUseDoor(OBJECT *obj, int door);
+int ClientIdle(void);
+void ApplyServerOptions(void);
+}
+
+extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+
+extern OBJECT *g_Objects;                                    // 0x715900
+extern char g_ClientBlock[0xa7d94];                          // 0x71f4b8
+extern int g_ClientDone;                                     // 0x71f4b8
+extern int g_ClientConnected;                                // 0x71f4c0
+extern int g_ClientLevel;                                    // 0x71f4c8
+extern int g_Ping;                                           // 0x71f4d0
+extern CFileList g_ClientFiles;                              // 0x71f3a8
+extern CLock g_ClientLock1;                                  // 0x71f3e0
+extern CNetSession g_NetSession;                             // 0x71f4d4
+extern NOTE g_Notes[16];                                     // 0x71e018
+// The marks of a player (one byte each).
+struct MARK {
+    unsigned char marked : 1;
+    unsigned char marked2 : 1;
+};
+
+extern MARK g_Marks[64];                                     // 0x71e8d4
+extern int g_OverlayMode;                                    // 0x7c6568
+extern int g_7c656c;                                         // 0x7c656c
+extern int g_7c6570;                                         // 0x7c6570
+extern int g_ClientJoined;                                   // 0x7c71c8
+extern int g_7c71f0;                                         // 0x7c71f0
+extern int g_7c721c;                                         // 0x7c721c
+extern unsigned long g_ClientTime0;                          // 0x7c7220
+extern unsigned long g_ClientTime1;                          // 0x7c7224
+extern unsigned long g_ClientTime2;                          // 0x7c7228
+extern char g_7c7234;                                        // 0x7c7234
+extern char g_7c7235;                                        // 0x7c7235
+extern char g_7c7236;                                        // 0x7c7236
+extern int g_ClientPolls;                                    // 0x7c7258
+extern void *g_ClientStats1;                                 // 0x7c7278
+extern int g_ClientStats1Count;                              // 0x7c727c
+extern void *g_ClientStats2;                                 // 0x7c7280
+extern int g_ClientStats2Count;                              // 0x7c7284
+extern void *g_ClientStats3;                                 // 0x7c7294
+extern int g_7c729c;                                         // 0x7c729c
+extern int g_7c72a4;                                         // 0x7c72a4
+extern int g_7c72a8;                                         // 0x7c72a8
+extern int g_ClientUnknown6239e0;                            // 0x6239e0
+extern int g_ClientTable[];                                  // 0x6239e8
+extern int g_Version;                                        // 0x625530
+extern int g_65dcb0;                                         // 0x65dcb0
+extern CUnknown7f0c20 g_7f0c20;                              // 0x7f0c20
+extern int g_7f2c28;                                         // 0x7f2c28
+extern char g_MapName[];                                     // 0x95bb00
+extern char g_PlayerName[];                                  // 0x95d3f8
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
+extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_ReplayLevel;                                    // 0x9f2198
+extern int g_Quit;                                           // 0x9f369c
+extern int g_Abort;                                          // 0x9f36a0
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_9fb424;                                         // 0x9fb424
+extern int g_7c7230;                                         // 0x7c7230
+extern int g_OptionNoFlags;                                  // 0x9f2154
+extern int g_OptionNoRecoil;                                 // 0x9f2158
+extern int g_OptionNoXhair;                                  // 0x9f215c
+extern int g_OptionNoScope;                                  // 0x9f2160
+
+// An entry of the item table (0x18 bytes, 0x87a7c8).
+struct ITEMSLOT {
+    char unknown00[0x10];
+    int id;                                     // +0x10
+    int unknown14;
+};
+
+extern ITEMSLOT g_ItemSlots[];                               // 0x87a7c8
+
+JOININFO g_Join;                                             // 0x71f418
+
+// 0x4258d0
+void InitClient(void)
+{
+    unsigned long t = GetTickCount();
+    int i;
+
+    g_ClientFiles.Reset();
+    Unknown431ac0(&g_7c72a4, &g_7c72a8, g_ClientTable);
+    memset(g_ClientBlock, 0, sizeof(g_ClientBlock));
+    g_ClientTime0 = t;
+    g_ClientTime1 = t;
+    g_ClientTime2 = t;
+    g_7f0c20.Reset();
+    if (g_Replay)
+        g_NetSession.Open(6);
+    else
+        g_NetSession.Open(2);
+    g_65dcb0 = 0;
+    for (i = 0; i < 16; i++)
+        g_Notes[i].used = 0;
+    memset(g_Marks, 0, sizeof(g_Marks));
+    g_ClientLock1.Init(0x400, "ClientGameOverStats");
+}
+
+// 0x425980
+void ClientReplayLevel(void)
+{
+    int n;
+
+    if (g_Replay && g_ReplayLevelOn) {
+        n = g_ReplayLevel;
+        if (n > 0x33)
+            n = 0x33;
+        g_7c7235 = n;
+        g_7c7234 = 0;
+        Unknown428a70(g_7c7235);
+    }
+}
+
+// 0x4259c0
+void FreeClientStats(void)
+{
+    if (g_ClientStats1) {
+        free(g_ClientStats1);
+        g_ClientStats1 = 0;
+    }
+    g_ClientStats1Count = 0;
+    if (g_ClientStats2) {
+        free(g_ClientStats2);
+        g_ClientStats2 = 0;
+    }
+    g_ClientStats2Count = 0;
+    if (g_ClientStats3) {
+        free(g_ClientStats3);
+        g_ClientStats3 = 0;
+    }
+    g_ClientLock1.Free();
+}
+
+// 0x425a30
+void CloseClient(void)
+{
+    Unknown431ac0(&g_7c72a4, &g_7c72a8, 0);
+    Unknown428ac0();
+    FreeClientStats();
+    g_ClientFiles.Free();
+}
+
+// 0x425ac0
+void ResetClientOverlay(void)
+{
+    g_7c6570 = 0;
+    g_7c71f0 = 0;
+    g_7c7236 = (char)0xff;
+    g_7c721c = 0;
+}
+
+// 0x425c50: sends the join request.
+void ClientJoin(int unknown)
+{
+    memset(&g_Join, 0, sizeof(g_Join));
+    g_Join.unknown00 = 0;
+    g_Join.unknown04 = 1;
+    g_Join.unknown08 = 1;
+    g_Join.unknown0c = 0;
+    g_Join.unknown10 = 0x3b;
+    g_Join.version = g_Version;
+    g_Join.unknown18 = unknown;
+    g_Join.unknown1c = Unknown44dbe0();
+    g_Join.unknown20 = Unknown44dbe0();
+    g_Join.unknown24 = Unknown44dbe0();
+    CopyName(g_Join.name, g_MapName, 8);
+    CopyName(g_Join.player, g_PlayerName, 0x20);
+    g_ClientJoined = 0;
+    PollWindow();
+    g_ClientTime1 = GetTickCount();
+    g_ClientTime2 = GetTickCount();
+    g_7f2c28 = 0;
+    g_Msg.len = BuildJoin(g_Msg.data, 0x400, &g_Join);
+    g_Net.Send(6, 1, -1, g_Msg.data, g_Msg.len);
+    Unknown4255d0();
+    PollWindow();
+}
+
+// 0x425d50
+void NextOverlayMode(void)
+{
+    if (++g_OverlayMode > 2)
+        g_OverlayMode = 0;
+    else if (g_OverlayMode == 1)
+        g_7c656c = 0;
+}
+
+// 0x425d80: leaves the server and waits for its answer. 0: done, 1, 4:
+// the game ends, 3: aborted.
+int ClientLeave(void)
+{
+    unsigned long t;
+    int key;
+
+    PollWindow();
+    SendMsg(7, 0);
+    Unknown4255d0();
+    PollWindow();
+    g_ClientDone = 0;
+    t = GetTickCount();
+    while (!g_ClientDone) {
+        Unknown4b8f30();
+        PollWindow();
+        key = GetKey();
+        if (key && (char)key == 0x1b)
+            return 3;
+        Unknown423f90();
+        if ((int)(GetTickCount() - t) > 100) {
+            t = GetTickCount();
+            Unknown4255d0();
+        }
+        if (g_9f3710)
+            return 1;
+        if (g_Quit)
+            return 4;
+        if (g_Abort)
+            return 3;
+    }
+    return 0;
+}
+
+// 0x425e40: connects to the server and waits for its answer.
+int ClientConnect(void)
+{
+    int base;
+    unsigned long t;
+    int key;
+
+    g_Ping = 0;
+    g_ClientUnknown6239e0 = 1;
+    g_7c729c = 0;
+    PollWindow();
+    SendMsg(8, 0);
+    Unknown4255d0();
+    PollWindow();
+    base = g_9fb424;
+    g_ClientConnected = 0;
+    g_ClientLevel = 0;
+    t = GetTickCount();
+    while (!g_ClientConnected) {
+        Unknown4b8f10(g_ClientLevel + base);
+        PollWindow();
+        key = GetKey();
+        if (key && (char)key == 0x1b)
+            return 3;
+        if ((int)(GetTickCount() - t) >= 0x32) {
+            t = GetTickCount();
+            Unknown423f90();
+            Unknown4255d0();
+            if (g_9f3710)
+                return 1;
+            if (g_Quit)
+                return 4;
+            if (g_Abort)
+                return 3;
+        }
+    }
+    return 0;
+}
+
+// 0x4261c0
+void ClientPoll(void)
+{
+    if (!g_Multiplayer || g_Replay)
+        return;
+    PollWindow();
+    Unknown4255d0();
+    PollWindow();
+}
+
+// 0x4261f0
+int ClientWaitJoin(void)
+{
+    if (!g_ClientJoined) {
+        PollWindow();
+        Unknown423f90();
+        Unknown4255d0();
+        g_ClientPolls++;
+    }
+    return g_ClientJoined;
+}
+
+// 0x426220
+void ClientSendDone(void)
+{
+    *(int *)g_Msg.data = 0;
+    SendMsg(0x16, 4);
+}
+
+// 0x426250
+void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char h, char i, char j)
+{
+    g_Msg.data[0] = a;
+    g_Msg.data[1] = c;
+    g_Msg.data[2] = b;
+    g_Msg.data[3] = d;
+    g_Msg.data[4] = e;
+    g_Msg.data[5] = f;
+    g_Msg.data[6] = g;
+    g_Msg.data[7] = h;
+    g_Msg.data[8] = i;
+    g_Msg.data[9] = j;
+    SendMsg(0x2f, 10);
+}
+
+// 0x426490
+int IsMarked2(OBJECT *obj)
+{
+    if (!obj)
+        return 0;
+    if (!(obj->flags & 1))
+        return 0;
+    return g_Marks[OBJF(obj, char, 0x124)].marked2;
+}
+
+// 0x4264c0
+int IsMarked1(OBJECT *obj)
+{
+    if (!obj)
+        return 0;
+    if (!(obj->flags & 1))
+        return 0;
+    return g_Marks[OBJF(obj, char, 0x124)].marked;
+}
+
+// 0x4264f0
+void ClearMark(OBJECT *obj)
+{
+    if (obj && (obj->flags & 1))
+        *(unsigned char *)&g_Marks[OBJF(obj, char, 0x124)] = 0;
+}
+
+// 0x426510: asks the server to use the door door (1..) of obj.
+void SendUseDoor(OBJECT *obj, int door)
+{
+    int i;
+
+    if (obj) {
+        i = obj->firstdoor + door - 1;
+        if (i > -1 && door && door <= obj->def->numdoors) {
+            ((short *)g_Msg.data)[0] = obj - g_Objects;
+            ((short *)g_Msg.data)[1] = g_ItemSlots[i].id;
+            g_Msg.data[4] = door;
+            SendMsg(0x1a, 5);
+        }
+    }
+}
+
+// 0x4265a0
+int ClientIdle(void)
+{
+    return g_7c7230 == 0;
+}
+
+// 0x4265b0: the attributes of the classes that the options of the server
+// turn off.
+void ApplyServerOptions(void)
+{
+    if (g_OptionNoFlags)
+        ClearCharValue(0);
+    if (g_OptionNoRecoil)
+        ClearCharValue(5);
+    if (g_OptionNoXhair)
+        ClearCharValue(6);
+    if (g_OptionNoScope)
+        ClearCharValue(7);
+}

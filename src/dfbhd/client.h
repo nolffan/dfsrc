@@ -61,11 +61,43 @@ struct MSGBUF {
     int len;                                    // +0x400
 };
 
+// A note of the server (10 bytes; 16 of them at 0x71e018).
+struct NOTE {
+    char id;                                    // +0x00
+    char used;                                  // +0x01
+    char unknown02[8];
+};
+
 // The connection of the client to the server (0x71f4d4).
 class CNetClient {
 public:
     void Send(int type, int a, int to, void *data, int len); // 0x432640
 };
+
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+extern CNetClient g_Net;                                     // 0x71f4d4
+
+// Sends the len bytes of g_Msg to the server.
+inline void SendMsg(int type, int len)
+{
+    g_Msg.len = len;
+    g_Net.Send(type, 1, -1, g_Msg.data, len);
+}
+
+extern "C" {
+int SetCharValue(char id, char attr, float value);           // 0x419010
+void EnableAttr(int attr, int on);                           // 0x418ea0
+}
+
+// Sets the attribute attr of all the classes to 0 and turns it off.
+inline void ClearCharValue(char attr)
+{
+    int i;
+
+    for (i = 1; i <= 14; i++)
+        SetCharValue(i, attr, 0);
+    EnableAttr(attr, 0);
+}
 
 // A line of sight from a to b, tested against the objects (0x70 bytes).
 struct RAY {
