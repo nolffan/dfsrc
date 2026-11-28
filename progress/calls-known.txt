@@ -2,4 +2,3 @@
 ## retail calls do, known and not fixed yet (build/progress.sh's call check,
 ## ext/tools/callcheck.py). One line per finding: the start of the line that
 ## callcheck prints, a TAB, the reason. Remove a line when it is fixed.
-SPLIT  _DrawTexture	P1 (neticon.cpp, 0x5acef0) and P7 (gameloop.cpp, 0x5ace80) give the name to two GLib2 functions; P13 (GLib2) names them
