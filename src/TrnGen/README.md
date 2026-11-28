@@ -35,12 +35,12 @@ file defines its global objects.
 | 0x402920 | `CQuad::Save` | done |
 | 0x4029c0 | `SaveOutput` | near (`lea 0x0(%esp)` encoding) |
 | 0x402a20 | `CQuad::Rasterize` | near, far off (x87 order) |
-| 0x402d20 | `MakeTemplates` | stub: the four 65 x 65 template meshes (see below) |
+| 0x402d20 | `MakeTemplates` | near: retail keeps more of the loop invariants of the fan loops in stack slots (its frame is 16 bytes larger) and the registers differ; the code is the same |
 | 0x403470 | `CQuad::Build` | near |
 | 0x403850 | `TriangulateDepthMap` | done |
 | 0x4038f0 | `BuildLOD` | near |
 | 0x403a80..0x403ab0 | `~CTpm`, `CTpm()` | done |
-| 0x403ad0 | `CTpm(CMesh *)` | stub |
+| 0x403ad0 | `CTpm(CMesh *)` | done |
 | 0x403cd0 | `CTpm::Pack8` | done |
 | 0x403d70, 0x403da0 | `Encrypt`, `Decrypt` | done |
 | 0x403dd0 | `CTpm::Pack10` | done |
@@ -52,12 +52,16 @@ file defines its global objects.
 | 0x404480 | `CTpm::Optimise` | done |
 | 0x404610 | `CTpm::Strip` (a tail call of `Optimise`) | done |
 
-`MakeTemplates` (0x402d20): for each of the 4 variants (bit 0: the x
-edge, bit 1: the y edge stitched), a `CMesh` of 0x1041 vertices (65 x 65:
-x, y = 0.1 at every 4th point (x & 3 == 2 and z & 3 == 2) else 0, z,
-normal (0, 1, 0), u, v = x, z / 1024, u2, v2 = x, z / 4) and 0x2000
-triangles, refined from 2 levels, then `CMesh::Prepare`, then
-`g_pTemplates[i] = new CTpm(mesh)`. `CQuad::Build` picks a leaf's
+`MakeTemplates` (0x402d20): for each of the 4 variants (bit 0: the
+coarse edge is the last column, else the first; bit 1: the last row, else
+the first), a `CMesh` of 0x1081 vertices (65 x 65: x, y = 0.1 at every 4th
+point (x & 3 == 2 and z & 3 == 2) else 0, z, normal (0, 1, 0), u, v = x,
+z / 1024, u2, v2 = x, z / 4) with space for 0x2000 triangles: cells of
+1 x 1 away from the coarse edges (the diagonal alternates), then along the
+coarse edges fans of 4 x 4 and 2 x 2 cells around their centres. Then
+`g_fSimplify = 0.01`, `CMesh::Prepare(0x1081, 0x1080)` and
+`g_pTemplates[i] = new CTpm(&mesh)`. The vertex loop ends on the vertex
+count (`n <= 64 * 65`), not on z. `CQuad::Build` picks a leaf's
 template by `((x >> 6) & 1) + ((y >> 5) & 2)`.
 
 `CMesh` (0x1ec bytes, `Mesh.h`): the counts that "VRange" logs are the vertex counts of levels 0 and 15.
@@ -97,3 +101,13 @@ Facts for the code that is not written yet:
   it: only "Generating Data ..." reaches the log. (`RETAIL_BUGS.md`)
 * The TPM files are rotated byte by byte with the key 0xa55b1eed
   (`CTpm::Encrypt`, `CTpm::Decrypt`).
+
+`CTpm(CMesh *)` (0x403ad0) counts the levels that have triangle lists and
+the levels that have strips over every other level only (as the write and
+load loops do), and then copies all 16 levels as strips, or as triangle
+lists if more levels have lists. For a list group `nIndices` is the count
+of triangles, not of indices.
+
+The function table has false starts inside `CTpm::Save` (0x404044 ..
+0x404075) and `List::DelIndex` (0x40a2c1). `progress/TrnGen-screen-exclude.csv`
+removes them, so that each function is one row.

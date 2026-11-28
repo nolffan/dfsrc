@@ -1,0 +1,10 @@
+addr,reason
+0x00404044,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0, to 0x004040f4): push %ecx, an argument of its CTpm::Write call at 0x00404048"
+0x00404045,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): push %edi, an argument of its CTpm::Write call at 0x00404048"
+0x00404065,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0, to 0x004040f4): testb $0x2,0x6(%ebx), the loop over the groups after the _lwrite of the header"
+0x00404067,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): an operand byte of testb $0x2,0x6(%ebx) at 0x00404065"
+0x0040406c,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): an operand byte of jne 0x404070 at 0x0040406b"
+0x0040406f,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): an operand byte of lea (%eax,%eax,2),%eax at 0x0040406d"
+0x00404074,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): cmp $0x100,%cx, the test of the group's index range"
+0x00404075,"NOT A FUNCTION: interior of CTpm::Save (0x00403fe0): an operand byte of cmp $0x100,%cx at 0x00404074"
+0x0040a2c1,"NOT A FUNCTION: interior of List::DelIndex (0x0040a2b0, to 0x0040a2d7): the loop that moves the elements down, after the push %esi of its shrink-wrapped prologue"

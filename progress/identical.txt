@@ -106,6 +106,7 @@ TrnGen.exe	sub_403850
 TrnGen.exe	sub_4038f0
 TrnGen.exe	sub_403a80
 TrnGen.exe	sub_403ab0
+TrnGen.exe	sub_403ad0
 TrnGen.exe	sub_403cd0
 TrnGen.exe	sub_403d70
 TrnGen.exe	sub_403da0

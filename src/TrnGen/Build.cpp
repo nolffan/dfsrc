@@ -579,10 +579,156 @@ void CQuad::Rasterize()
 	}
 }
 
-// not reconstructed yet (0x402d20): the four meshes of a 64 x 64 sector
-// that the leaves are made of, one for each way its edges join
+// The four meshes of a 64 x 64 sector that the leaves are made of, one for
+// each way its edges join: bit 0 of the variant puts the coarse edge at the
+// last column (else at the first), bit 1 at the last row (else at the first).
+// The cells along the coarse edges are refined from 4 x 4 to 1 x 1 in two
+// levels, which join the 4 x 4 cells of the next sector.
 void MakeTemplates()
 {
+	int i;
+	int z;
+	int x;
+	int n;
+	int ex;
+	int ey;
+	int level;
+	int off;
+	int end;
+	int step;
+	int h;
+	int xs;
+	int xe;
+	int ys;
+	int ye;
+	int v;
+	int c;
+	float fx;
+	float fz;
+	MESHVERT vert;
+	CMesh mesh;
+
+	for (i = 0; i < 4; i++)
+	{
+		if (g_pTemplates[i])
+		{
+			delete g_pTemplates[i];
+			g_pTemplates[i] = NULL;
+		}
+		mesh.Alloc(65 * 65, 0x2000);
+		n = 0;
+		for (z = 0; n <= 64 * 65; z++)
+		{
+			fz = (float)z;
+			for (x = 0; x <= 64; x++)
+			{
+				fx = (float)x;
+				vert.x = fx;
+				if ((x & 3) == 2 && (z & 3) == 2)
+					vert.y = 0.1f;
+				else if (x & z & 3)
+					vert.y = 0.0f;
+				else
+					vert.y = 0.0f;
+				vert.z = fz;
+				vert.nx = 0.0f;
+				vert.ny = 1.0f;
+				vert.nz = 0.0f;
+				vert.u = fx / 1024.0f;
+				vert.v = fz / 1024.0f;
+				vert.u2 = fx / 4.0f;
+				vert.v2 = fz / 4.0f;
+				mesh.SetVert(n, &vert);
+				n++;
+			}
+		}
+
+		// the cells of 1 x 1 away from the coarse edges
+		n = 0;
+		ex = i & 1;
+		ey = i & 2;
+		xs = ex ? 0 : 3;
+		ys = ey ? 0 : 3;
+		xe = ex ? 61 : 64;
+		ye = ey ? 61 : 64;
+		for (z = ys; z < ye; z++)
+		{
+			for (x = xs; x < xe; x++)
+			{
+				v = z * 65 + x;
+				if ((x ^ z) & 1)
+				{
+					mesh.SetTri(n++, v + 1, v + 65, v + 66);
+					mesh.SetTri(n++, v + 1, v, v + 65);
+				}
+				else
+				{
+					mesh.SetTri(n++, v, v + 66, v + 1);
+					mesh.SetTri(n++, v, v + 65, v + 66);
+				}
+			}
+		}
+
+		// the cells of 4 x 4, then 2 x 2, along the coarse edges, each a fan
+		// around its centre
+		off = 0;
+		end = 64;
+		for (level = 2; level > 0; level--)
+		{
+			step = 1 << level;
+			h = step >> 1;
+			xs = ex ? 0 : off;
+			ys = ey ? 0 : off;
+			xe = ex ? end : 64;
+			ye = ey ? end : 64;
+			for (z = ys; z < ye; z += step)
+			{
+				for (x = xs; x < xe; x += step)
+				{
+					v = z * 65 + x;
+					c = (z + h) * 65 + x + h;
+					if (z == ys && !ey)
+					{
+						mesh.SetTri(n++, v, c, c - h * 64);
+						if (x > xs || ex)
+							mesh.SetTri(n++, v, c - h, c);
+						if (x < xe - step || !ex)
+							mesh.SetTri(n++, c - h * 64, c, c + h);
+					}
+					if (z >= ye - step && ey)
+					{
+						mesh.SetTri(n++, c, c + h * 64, c + h * 66);
+						if (x > xs || ex)
+							mesh.SetTri(n++, c - h, c + h * 64, c);
+						if (x < xe - step || !ex)
+							mesh.SetTri(n++, c, c + h * 66, c + h);
+					}
+					if (x == xs && !ex)
+					{
+						mesh.SetTri(n++, v, c + h * 64, c);
+						if (z > ys || ey)
+							mesh.SetTri(n++, v, c, c - h * 65);
+						if (z < ye - step || !ey)
+							mesh.SetTri(n++, c + h * 64, c + h * 65, c);
+					}
+					if (x >= xe - step && ex)
+					{
+						mesh.SetTri(n++, c, c + h * 66, c - h * 64);
+						if (z > ys || ey)
+							mesh.SetTri(n++, c, c - h * 64, c - h * 65);
+						if (z < ye - step || !ey)
+							mesh.SetTri(n++, c, c + h * 65, c + h * 66);
+					}
+				}
+			}
+			off += h;
+			end -= h;
+		}
+
+		g_fSimplify = 0.01f;
+		mesh.Prepare(65 * 65, 65 * 65 - 1);
+		g_pTemplates[i] = new CTpm(&mesh);
+	}
 }
 
 void CQuad::Build(int mapSize)
@@ -757,10 +903,76 @@ CTpm::CTpm()
 	memset(this, 0, sizeof(CTpm));
 }
 
-// not reconstructed yet (0x403ad0): the mesh as a TPM
+// The mesh as a TPM: its vertices from the corner of the smallest x and z,
+// and each level as strips, or as triangle lists if more of the levels have
+// triangle lists than strips (it counts only every other level)
 CTpm::CTpm(CMesh *mesh)
 {
+	int i;
+	int x;
+	int y;
+	int minX;
+	int minY;
+	int lists;
+	int strips;
+
 	memset(this, 0, sizeof(CTpm));
+	m_nVerts = mesh->m_Levels[0].nVerts;
+	m_pVerts = new TPMVERT[m_nVerts];
+	minX = 0x40000000;
+	minY = 0x40000000;
+	for (i = 0; i < m_nVerts; i++)
+	{
+		x = (int)mesh->m_pVerts[i].x;
+		y = (int)mesh->m_pVerts[i].z;
+		if (x < minX)
+			minX = x;
+		if (y < minY)
+			minY = y;
+	}
+	m_x = (WORD)minX;
+	m_y = (WORD)minY;
+	for (i = 0; i < m_nVerts; i++)
+	{
+		y = (int)mesh->m_pVerts[i].z;
+		x = (int)mesh->m_pVerts[i].x;
+		m_pVerts[i].x = (WORD)x - m_x;
+		m_pVerts[i].y = (WORD)y - m_y;
+	}
+	lists = 0;
+	strips = 0;
+	for (i = 0; i < 16; i += 2)
+	{
+		if (mesh->m_Levels[i].pTris)
+			lists++;
+		if (mesh->m_Levels[i].pIndices)
+			strips++;
+	}
+	if (strips >= lists)
+	{
+		for (i = 0; i < 16; i++)
+		{
+			x = mesh->m_Levels[i].nIndices;
+			m_Groups[i].pIndices = new WORD[x];
+			m_Groups[i].nIndices = x;
+			m_Groups[i].wRange = (WORD)mesh->m_Levels[i].nVerts;
+			m_Groups[i].wFlags = 2;
+			memcpy(m_Groups[i].pIndices, mesh->m_Levels[i].pIndices, x * sizeof(WORD));
+		}
+	}
+	else
+	{
+		for (i = 0; i < 16; i++)
+		{
+			x = mesh->m_Levels[i].nTris;
+			y = x * 3;
+			m_Groups[i].pIndices = new WORD[y];
+			m_Groups[i].nIndices = x;
+			m_Groups[i].wRange = (WORD)mesh->m_Levels[i].nVerts;
+			m_Groups[i].wFlags = 1;
+			memcpy(m_Groups[i].pIndices, mesh->m_Levels[i].pTris, y * sizeof(WORD));
+		}
+	}
 }
 
 // The indices of a group, three in 3 bytes (all below 256)
