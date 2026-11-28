@@ -148,7 +148,19 @@ SOURCE=.\client.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\neticon.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\sortlist.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dbf.cpp
 # End Source File
 # Begin Source File
 
