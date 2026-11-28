@@ -131,3 +131,17 @@ removes them, so that each function is one row.
 `TrnGen.rc`: the retail `.rsrc` has the icon after the menu (its data
 follows the menu's) and AppWizard's `IDS_ABOUTBOX` string. With these, all
 27 resources and their layout are as in the retail image.
+
+The whole image against the retail one (besides the near functions):
+
+* The Rich header: the retail link has 3 more 8966 and 3 more 8168 C++
+  objects, one cl 13.00.9178 object, 3 import objects of lib 7.00 (9210),
+  one more masm object (7291) and 4 more C objects of the runtime. Their
+  code is gone (`/OPT:REF`), but their data stays: the retail `.data` is
+  0x223a8 bytes, ours 0x11c48 (0x10760 bytes of `.bss` more), and the retail
+  `.rdata` names DDRAW.dll, WINMM.dll and `texfmt.txt`
+  (`progress/data-known.txt`).
+* The library code: the same functions, but the members of MFC and the C
+  runtime are linked in another order (from 0x40a830), so the import
+  tables have the same functions of the same DLLs in another order.
+* The resources are identical.
