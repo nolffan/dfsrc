@@ -50,10 +50,122 @@ void *mm_Realloc(void *p, int size);                               /* 0x56ef80 *
 void mm_SetId(void *p, int id);                                    /* 0x56f150 */
 void mm_SetName(void *p, char *name);                              /* 0x56f160 */
 
+/* sysmgr.c: the state of the system (0xf654e0, 0xbc bytes; WinMain sets
+ * it to zero). */
+typedef LRESULT (*WNDHOOK)(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+typedef struct SYSINFO {
+    char *title;                        /* +0x00 */
+    char *version;                      /* +0x04 */
+    int timerRate;                      /* +0x08, ms */
+    int unknown0c;
+    int memSize;                        /* +0x10 */
+    int tempMemSize;                    /* +0x14 */
+    int sysMemSize;                     /* +0x18 */
+    HWND hWnd;                          /* +0x1c */
+    HINSTANCE hInst;                    /* +0x20 */
+    int active;                         /* +0x24 */
+    int capture;                        /* +0x28 */
+    int captured;                       /* +0x2c */
+    int winLeft, winRight;              /* +0x30, the window */
+    int winTop, winBottom;              /* +0x38 */
+    int screenW, screenH;               /* +0x40 */
+    int windowed;                       /* +0x48 */
+    int waitOnCrash;                    /* +0x4c */
+    int noTaskSwitch;                   /* +0x50 */
+    int noMinimize;                     /* +0x54 */
+    int noScreenSave;                   /* +0x58 */
+    int timerAlways;                    /* +0x5c */
+    int dumpOn;                         /* +0x60 */
+    char *mapName;                      /* +0x64 */
+    char *dumpFile;                     /* +0x68 */
+    int unknown6c;
+    int quit;                           /* +0x70 */
+    void (*onDestroy)(void);            /* +0x74 */
+    void (*onCrash)(void);              /* +0x78 */
+    void (*onExit)(void);               /* +0x7c */
+    void (*onKillFocus)(void);          /* +0x80 */
+    void (*onSetFocus)(void);           /* +0x84 */
+    int (*userHook)(int unused, LPARAM lParam, LPARAM *result); /* +0x88 */
+    WNDHOOK wndHook;                    /* +0x8c */
+    DWORD style;                        /* +0x90 */
+    WNDCLASS wc;                        /* +0x94 */
+} SYSINFO;
+extern SYSINFO g_Sys;                                              /* 0xf654e0 */
+#define g_MemSize g_Sys.memSize                                    /* 0xf654f0 */
+#define g_TempMemSize g_Sys.tempMemSize                            /* 0xf654f4 */
+#define g_SysMemSize g_Sys.sysMemSize                              /* 0xf654f8 */
+#define g_hWnd g_Sys.hWnd                                          /* 0xf654fc */
+
+/* sysmgr.c: the multimedia timer (0xf655a0, 0x28 bytes). The 64-bit
+ * time has its high half first (inline assembly adds it). */
+typedef struct SYSTIMER {
+    UINT id;                            /* +0x00 */
+    UINT res;                           /* +0x04 */
+    int ticks;                          /* +0x08 */
+    int step;                           /* +0x0c */
+    __int64 time;                       /* +0x10 */
+    __int64 timeStep;                   /* +0x18 */
+    DWORD start;                        /* +0x20 */
+    int on;                             /* +0x24 */
+} SYSTIMER;
+extern SYSTIMER g_Timer;                                           /* 0xf655a0 */
+extern int g_AppActive;                                            /* 0x655d7c */
+extern int g_TraceStack;                                           /* 0x655d80 */
+extern char g_ErrorMsg[512];                                       /* 0x655d84 */
+extern int g_MinimizeOnSwitch;                                     /* 0x655f84 */
+void sys_SetOnDestroy(void (*func)(void));                         /* 0x568750 */
+void sys_SetOnCrash(void (*func)(void));                           /* 0x568760 */
+void sys_SetOnExit(void (*func)(void));                            /* 0x568770 */
+LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); /* 0x568780 */
+WNDHOOK sys_SetWndHook(WNDHOOK hook);                              /* 0x568de0 */
+int sys_CreateWindow(HINSTANCE hInst, int nCmdShow);               /* 0x568df0 */
+void CALLBACK sys_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2); /* 0x568f60 */
+void sys_Pump(void);                                               /* 0x568fc0 */
+void sys_Exit(void);                                               /* 0x569020 */
+void sys_SetDumpFile(char *name);                                  /* 0x569040 */
+void sys_SetDump(int on);                                          /* 0x569050 */
+void sys_DumpStack(FILE *f, DWORD *stack, int count, DWORD eip);   /* 0x569060 */
+void sys_DumpException(EXCEPTION_POINTERS *info, char *file);      /* 0x5694c0 */
+void sys_Capture(void);                                            /* 0x569e40 */
+
+/* The game (main.cpp): its start and its main loop. */
+int GameInit(void);                                                /* 0x468f10 */
+void GameMain(char *cmdline);                                      /* 0x469760 */
+
+/* input.c: the mouse (0xf655e0, 0x20 bytes). */
+typedef void (*MOUSEHANDLER)(int event, int buttons);
+typedef struct MOUSESTATE {
+    int x, y;                           /* +0x00 */
+    int buttons;                        /* +0x08 */
+    int dx, dy;                         /* +0x0c */
+    int wheel;                          /* +0x14 */
+    MOUSEHANDLER *handlers;             /* +0x18 */
+    unsigned int count;                 /* +0x1c */
+} MOUSESTATE;
+extern MOUSESTATE g_Mouse;                                         /* 0xf655e0 */
+#define g_MouseX g_Mouse.x
+#define g_MouseY g_Mouse.y
+void mouse_Init(void);                                             /* 0x567550 */
+void mouse_FreeHandlers(void);                                     /* 0x567580 */
+void input_ShowCursor(void);                                       /* 0x5675b0 */
+void mouse_Event(int buttons, LPARAM pos, UINT msg, int setPos);   /* 0x567710 */
+
+/* keyboard.c */
+void key_Up(WPARAM key, LPARAM data);                              /* 0x56a230 */
+void key_Down(WPARAM key, LPARAM data);                            /* 0x56a270 */
+void key_Char(WPARAM c);                                           /* 0x56a300 */
+int key_Any(void);                                                 /* 0x56a320 */
+void key_Clear(void);                                              /* 0x56a370 */
+void key_Flush(void);                                              /* 0x56a390 */
+
+/* joystick.c, the sound files and the DirectSound glue (assembly). */
+void joy_Shutdown(void);                                           /* 0x56b960 */
+void snd_Pause(int on);                                            /* 0x56c860 */
+void snd_Timer(void);                                              /* 0x56dfb0 */
+void dsnd_Restore(void);                                           /* 0x60d8bf */
+void dsnd_Suspend(void);                                           /* 0x60d8c5 */
+
 /* fastmem.c */
-extern int g_MemSize;                                              /* 0xf654f0 */
-extern int g_TempMemSize;                                          /* 0xf654f4 */
-extern int g_SysMemSize;                                           /* 0xf654f8 */
 extern HEAP *g_CurHeap;                                            /* 0x655a7c */
 extern HEAP g_SysHeap;                                             /* 0xf65700 */
 extern HEAP g_TempHeap;                                            /* 0xf65780 */
@@ -75,7 +187,6 @@ void fmem_SetName(void *p, char *name);                            /* 0x563b20 *
 void fmem_Stats(int *count, unsigned int *used, unsigned int *wasted);     /* 0x563b40 */
 
 /* memmgr.c */
-extern HWND g_hWnd;                                                /* 0xf654fc */
 void mem_DumpStats(FILE *f);                                       /* 0x563ba0 */
 void mem_DumpMain(char *name);                                     /* 0x563d10 */
 void mem_DumpStatsToFile(char *file);                              /* 0x563d40 */
@@ -295,7 +406,6 @@ typedef struct CURSORPRIM {
     int hotX, hotY;                     /* +0xc8 */
 } CURSORPRIM;
 extern PRIMLIST g_Cursors;                                         /* 0xf65970 */
-extern int g_MouseX, g_MouseY;                                     /* 0xf655e0 */
 extern float g_MouseScaleX, g_MouseScaleY;                         /* 0xf662f8 */
 void cursor_Init(void);                                            /* 0x577120 */
 CURSORPRIM *cursor_Add(CURSORPRIM *c, int type);                   /* 0x577140 */

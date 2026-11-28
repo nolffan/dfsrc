@@ -106,6 +106,16 @@ Sources: `src/dfbhd/`.
   entry past the last one (the array has 9 entries for at most 8
   messages, thus it stays in the array).
 
+* `sys_CreateWindow` (`sysmgr.c`, 0x568df0) writes the title of the
+  window ("%s %s", the title and the version) only when both are set.
+  Without them, `CreateWindowEx` gets an uninitialised stack buffer as the
+  title.
+* `sys_DumpStack` (`sysmgr.c`, 0x569060) makes the name of the map file
+  from the command line: it cuts it at the first "." (`strstr`). A
+  directory name with a "." gives a wrong name.
+* `sys_DumpException` (`sysmgr.c`, 0x5694c0) writes "an invalid
+  dispostion" (a spelling error) for `EXCEPTION_INVALID_DISPOSITION`.
+
 ## The mod tools
 
 ### `TextTool.exe`

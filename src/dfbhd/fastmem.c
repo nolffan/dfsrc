@@ -15,9 +15,6 @@
 #define MEMBREAK() __asm nop
 
 HEAP *g_CurHeap = &g_MainHeap;                                     /* 0x655a7c */
-int g_MemSize;
-int g_TempMemSize;
-int g_SysMemSize;
 HEAP g_SysHeap;
 HEAP g_TempHeap;
 HEAP g_MainHeap;

@@ -200,6 +200,11 @@ SOURCE=.\textmgr.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\sysmgr.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
 SOURCE=.\wnd.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
