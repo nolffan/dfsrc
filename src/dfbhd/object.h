@@ -50,6 +50,7 @@ struct OBJDEF {
             char firstnode;                     // +0x791
         };
     };
+    char unknown798[0x7b8 - 0x798];          // the definition is 0x7b8 bytes (g_ObjDefs)
 };
 
 // The per-object data block (OBJECT+0x38): different for each type of
