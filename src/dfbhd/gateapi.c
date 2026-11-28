@@ -19,27 +19,27 @@
 GATEERROR *dplay_FindError(GATEERROR *t, long code);    /* 0x5bbbb0 */
 void net_StrCopy(char *dst, const char *src, int size); /* 0x5bfb40 */
 
-/* The state (.bss 0xecd97c..0xecdb98). */
-static int s_init;                      /* 0xecd97c */
-static GATEREQ *s_last;                 /* 0xecd980 */
-static GATEREQ *s_first;                /* 0xecd984 */
-static int s_count;                     /* 0xecd988 */
-static char s_error[512];               /* 0xecd98c: the last Winsock error */
-static int *s_opt;                      /* 0xecdb8c */
-static int s_wsa;                       /* 0xecdb90 */
-static int s_seed;                      /* 0xecdb94 */
+/* The state (.bss 0xecd97c..0xecdb98). VC6 orders a file's statics by
+   their names: these names give the retail order. */
+static int g_initialized;               /* 0xecd97c */
+static GATEREQ *g_tail;                 /* 0xecd980 */
+static GATEREQ *g_head;                 /* 0xecd984 */
+static int g_numrequests;               /* 0xecd988 */
+static char g_szError[512];             /* 0xecd98c: the last Winsock error */
+static int *g_opt;                      /* 0xecdb8c */
+static int g_WSAInit;                   /* 0xecdb90 */
+static int g_holdrand;                  /* 0xecdb94 */
 
 int g_GateOptions[11];                  /* 0xf664e0 */
-int g_GateMul = 0x4b05731;              /* 0x65dcac */
 
 /* The options of gate_Open's socket. */
-#define GATE_OPTIONS(port) (s_opt = g_GateOptions, \
-    *s_opt++ = GATEOPT_PORT, *s_opt++ = (port), \
-    *s_opt++ = GATEOPT_SNDBUF, *s_opt++ = 0x10000, \
-    *s_opt++ = GATEOPT_RCVBUF, *s_opt++ = 0x10000, \
-    *s_opt++ = GATEOPT_BROADCAST, *s_opt++ = 0, \
-    *s_opt++ = GATEOPT_SEARCH, *s_opt++ = 1, \
-    *s_opt = 0, g_GateOptions)
+#define GATE_OPTIONS(port) (g_opt = g_GateOptions, \
+    *g_opt++ = GATEOPT_PORT, *g_opt++ = (port), \
+    *g_opt++ = GATEOPT_SNDBUF, *g_opt++ = 0x10000, \
+    *g_opt++ = GATEOPT_RCVBUF, *g_opt++ = 0x10000, \
+    *g_opt++ = GATEOPT_BROADCAST, *g_opt++ = 0, \
+    *g_opt++ = GATEOPT_SEARCH, *g_opt++ = 1, \
+    *g_opt = 0, g_GateOptions)
 
 #define GATE_ERR(e) { e, #e }
 
@@ -436,9 +436,9 @@ int gate_ReadAddress(char *s, unsigned long *addr, char **end)
 /* 0x5b96b0: starts the interface once. */
 int gate_Init(void)
 {
-    if (!s_init) {
+    if (!g_initialized) {
         gate_Startup();
-        s_init = 1;
+        g_initialized = 1;
     }
     return 0;
 }
@@ -446,9 +446,9 @@ int gate_Init(void)
 /* 0x5b96d0: stops the interface. */
 void gate_Shutdown(void)
 {
-    if (s_init) {
+    if (g_initialized) {
         gate_Cleanup();
-        s_init = 0;
+        g_initialized = 0;
     }
 }
 
@@ -524,11 +524,11 @@ GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, 
         return 0;
     if (localport < 0x1000)
         localport = 0x1000;
-    if (!s_init && gate_Init() < 0)
+    if (!g_initialized && gate_Init() < 0)
         return 0;
     mutex = gate_MutexCreate();
     if (!mutex) {
-        if (!s_count)
+        if (!g_numrequests)
             gate_Shutdown();
         return 0;
     }
@@ -536,7 +536,7 @@ GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, 
         /* retail bug: the test is always false (0 or 1 >= 0xffff) */
         if (!++localport >= 0xffff) {
             gate_MutexClose(mutex);
-            if (!s_count)
+            if (!g_numrequests)
                 gate_Shutdown();
             return 0;
         }
@@ -546,7 +546,7 @@ GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, 
     if (!req) {
         gate_SockClose(sock);
         gate_MutexClose(mutex);
-        if (!s_count)
+        if (!g_numrequests)
             gate_Shutdown();
         return 0;
     }
@@ -565,17 +565,17 @@ GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, 
     req->stop = 0;
     req->state = 0;
     req->replylen = 0;
-    req->next = s_first;
+    req->next = g_head;
     req->prev = 0;
-    if (s_first)
-        s_first->prev = req;
+    if (g_head)
+        g_head->prev = req;
     else
-        s_last = req;
+        g_tail = req;
     if (req->prev)
         req->prev->next = req;
     else
-        s_first = req;
-    s_count++;
+        g_head = req;
+    g_numrequests++;
     return req;
 }
 
@@ -593,14 +593,14 @@ void gate_Close(GATEREQ *req)
     if (req->next)
         req->next->prev = req->prev;
     else
-        s_last = req->prev;
+        g_tail = req->prev;
     if (req->prev)
         req->prev->next = req->next;
     else
-        s_first = req->next;
-    s_count--;
+        g_head = req->next;
+    g_numrequests--;
     free(req);
-    if (!s_count)
+    if (!g_numrequests)
         gate_Shutdown();
 }
 
@@ -750,78 +750,6 @@ int gate_GetVar(char *reply, char *name, int type, void *out, int size)
     return -1;
 }
 
-/* The names of the Winsock errors. */
-GATEERROR g_GateErrors[] = {            /* 0x65d7f8 */
-    GATE_ERR(WSAEINTR),
-    GATE_ERR(WSAEBADF),
-    GATE_ERR(WSAEACCES),
-    GATE_ERR(WSAEFAULT),
-    GATE_ERR(WSAEINVAL),
-    GATE_ERR(WSAEMFILE),
-    GATE_ERR(WSAEWOULDBLOCK),
-    GATE_ERR(WSAEINPROGRESS),
-    GATE_ERR(WSAEALREADY),
-    GATE_ERR(WSAENOTSOCK),
-    GATE_ERR(WSAEDESTADDRREQ),
-    GATE_ERR(WSAEMSGSIZE),
-    GATE_ERR(WSAEPROTOTYPE),
-    GATE_ERR(WSAENOPROTOOPT),
-    GATE_ERR(WSAEPROTONOSUPPORT),
-    GATE_ERR(WSAESOCKTNOSUPPORT),
-    GATE_ERR(WSAEOPNOTSUPP),
-    GATE_ERR(WSAEPFNOSUPPORT),
-    GATE_ERR(WSAEAFNOSUPPORT),
-    GATE_ERR(WSAEADDRINUSE),
-    GATE_ERR(WSAEADDRNOTAVAIL),
-    GATE_ERR(WSAENETDOWN),
-    GATE_ERR(WSAENETUNREACH),
-    GATE_ERR(WSAENETRESET),
-    GATE_ERR(WSAECONNABORTED),
-    GATE_ERR(WSAECONNRESET),
-    GATE_ERR(WSAENOBUFS),
-    GATE_ERR(WSAEISCONN),
-    GATE_ERR(WSAENOTCONN),
-    GATE_ERR(WSAESHUTDOWN),
-    GATE_ERR(WSAETOOMANYREFS),
-    GATE_ERR(WSAETIMEDOUT),
-    GATE_ERR(WSAECONNREFUSED),
-    GATE_ERR(WSAELOOP),
-    GATE_ERR(WSAENAMETOOLONG),
-    GATE_ERR(WSAEHOSTDOWN),
-    GATE_ERR(WSAEHOSTUNREACH),
-    GATE_ERR(WSAENOTEMPTY),
-    GATE_ERR(WSAEPROCLIM),
-    GATE_ERR(WSAEUSERS),
-    GATE_ERR(WSAEDQUOT),
-    GATE_ERR(WSAESTALE),
-    GATE_ERR(WSAEREMOTE),
-    GATE_ERR(WSAEDISCON),
-    GATE_ERR(WSASYSNOTREADY),
-    GATE_ERR(WSAVERNOTSUPPORTED),
-    GATE_ERR(WSANOTINITIALISED),
-    GATE_ERR(WSAHOST_NOT_FOUND),
-    GATE_ERR(WSATRY_AGAIN),
-    GATE_ERR(WSANO_RECOVERY),
-    GATE_ERR(WSANO_DATA),
-    GATE_ERR(WSANO_ADDRESS),
-    { 0, 0 }
-};
-char *g_GateUnknown = "???";            /* 0x65d9a0 (not used) */
-
-/* 0x5b9fa0: puts the name of the last Winsock error in s_error. */
-void gate_SockError(void)
-{
-    GATEERROR *e;
-    int err;
-
-    err = WSAGetLastError();
-    e = dplay_FindError(g_GateErrors, err);
-    if (!e)
-        sprintf(s_error, "<%ld>", err);
-    else
-        strcpy(s_error, e->name);
-}
-
 /* The CRC-32 (polynomial 0x04c11db7, MSB first) of the datagrams, as
    socket.cpp has it. */
 unsigned long g_GateCrcTable[256] = {   /* 0x65d3f8 */
@@ -890,6 +818,82 @@ unsigned long g_GateCrcTable[256] = {   /* 0x65d3f8 */
     0xafb010b1, 0xab710d06, 0xa6322bdf, 0xa2f33668,
     0xbcb4666d, 0xb8757bda, 0xb5365d03, 0xb1f740b4,
 };
+
+/* The names of the Winsock errors. */
+GATEERROR g_GateErrors[] = {            /* 0x65d7f8 */
+    GATE_ERR(WSAEINTR),
+    GATE_ERR(WSAEBADF),
+    GATE_ERR(WSAEACCES),
+    GATE_ERR(WSAEFAULT),
+    GATE_ERR(WSAEINVAL),
+    GATE_ERR(WSAEMFILE),
+    GATE_ERR(WSAEWOULDBLOCK),
+    GATE_ERR(WSAEINPROGRESS),
+    GATE_ERR(WSAEALREADY),
+    GATE_ERR(WSAENOTSOCK),
+    GATE_ERR(WSAEDESTADDRREQ),
+    GATE_ERR(WSAEMSGSIZE),
+    GATE_ERR(WSAEPROTOTYPE),
+    GATE_ERR(WSAENOPROTOOPT),
+    GATE_ERR(WSAEPROTONOSUPPORT),
+    GATE_ERR(WSAESOCKTNOSUPPORT),
+    GATE_ERR(WSAEOPNOTSUPP),
+    GATE_ERR(WSAEPFNOSUPPORT),
+    GATE_ERR(WSAEAFNOSUPPORT),
+    GATE_ERR(WSAEADDRINUSE),
+    GATE_ERR(WSAEADDRNOTAVAIL),
+    GATE_ERR(WSAENETDOWN),
+    GATE_ERR(WSAENETUNREACH),
+    GATE_ERR(WSAENETRESET),
+    GATE_ERR(WSAECONNABORTED),
+    GATE_ERR(WSAECONNRESET),
+    GATE_ERR(WSAENOBUFS),
+    GATE_ERR(WSAEISCONN),
+    GATE_ERR(WSAENOTCONN),
+    GATE_ERR(WSAESHUTDOWN),
+    GATE_ERR(WSAETOOMANYREFS),
+    GATE_ERR(WSAETIMEDOUT),
+    GATE_ERR(WSAECONNREFUSED),
+    GATE_ERR(WSAELOOP),
+    GATE_ERR(WSAENAMETOOLONG),
+    GATE_ERR(WSAEHOSTDOWN),
+    GATE_ERR(WSAEHOSTUNREACH),
+    GATE_ERR(WSAENOTEMPTY),
+    GATE_ERR(WSAEPROCLIM),
+    GATE_ERR(WSAEUSERS),
+    GATE_ERR(WSAEDQUOT),
+    GATE_ERR(WSAESTALE),
+    GATE_ERR(WSAEREMOTE),
+    GATE_ERR(WSAEDISCON),
+    GATE_ERR(WSASYSNOTREADY),
+    GATE_ERR(WSAVERNOTSUPPORTED),
+    GATE_ERR(WSANOTINITIALISED),
+    GATE_ERR(WSAHOST_NOT_FOUND),
+    GATE_ERR(WSATRY_AGAIN),
+    GATE_ERR(WSANO_RECOVERY),
+    GATE_ERR(WSANO_DATA),
+    GATE_ERR(WSANO_ADDRESS),
+    { 0, 0 }
+};
+char *g_GateUnknown = "???";            /* 0x65d9a0 (not used) */
+
+/* The multiplier of the generator of gate_Encode. */
+int g_GateMul = 0x4b05731;              /* 0x65dcac */
+
+/* 0x5b9fa0: puts the name of the last Winsock error in g_szError. */
+void gate_SockError(void)
+{
+    GATEERROR *e;
+    int err;
+
+    err = WSAGetLastError();
+    e = dplay_FindError(g_GateErrors, err);
+    if (!e)
+        sprintf(g_szError, "<%ld>", err);
+    else
+        strcpy(g_szError, e->name);
+}
+
 
 /* 0x5ba000 (near: registers; retail counts down in ebp and copies with
    the offset dst - src, as socket_Send): the datagram of len bytes of src in dst (*size bytes): a
@@ -1035,10 +1039,10 @@ int gate_Startup(void)
 {
     WSADATA wsa;
 
-    if (!s_wsa) {
+    if (!g_WSAInit) {
         if (WSAStartup(0x101, &wsa))
             return -1;
-        s_wsa = 1;
+        g_WSAInit = 1;
     }
     return 0;
 }
@@ -1046,9 +1050,9 @@ int gate_Startup(void)
 /* 0x5ba2d0 */
 void gate_Cleanup(void)
 {
-    if (s_wsa) {
+    if (g_WSAInit) {
         WSACleanup();
-        s_wsa = 0;
+        g_WSAInit = 0;
     }
 }
 
@@ -1071,7 +1075,7 @@ GATESOCK *gate_SockOpen(int *opts)
     int user;
     int size;
 
-    if (!s_wsa)
+    if (!g_WSAInit)
         return 0;
     port = 0x400;
     sndbuf = 0x10000;
@@ -1190,7 +1194,7 @@ int gate_SendTo(GATESOCK *sock, unsigned long addr, int port, char *buf, int len
     struct sockaddr_in sa;
     int n;
 
-    if (!s_wsa)
+    if (!g_WSAInit)
         return -1;
     if (!sock)
         return -1;
@@ -1255,13 +1259,13 @@ void gate_Encode(char *buf, int len, char *key)
 
     if (!buf || len < 1)
         return;
-    s_seed = gate_KeyHash(key);
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    a = (unsigned char)s_seed;
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    b = (unsigned char)s_seed;
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    odd = s_seed & 1;
+    g_holdrand = gate_KeyHash(key);
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    a = (unsigned char)g_holdrand;
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    b = (unsigned char)g_holdrand;
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    odd = g_holdrand & 1;
     gate_AddKey(buf, len, key);
     if (odd)
         gate_Reverse(buf, len);
@@ -1278,13 +1282,13 @@ void gate_Decode(char *buf, int len, char *key)
 
     if (!buf || len < 1)
         return;
-    s_seed = gate_KeyHash(key);
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    a = (unsigned char)s_seed;
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    b = (unsigned char)s_seed;
-    s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-    odd = s_seed & 1;
+    g_holdrand = gate_KeyHash(key);
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    a = (unsigned char)g_holdrand;
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    b = (unsigned char)g_holdrand;
+    g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+    odd = g_holdrand & 1;
     gate_SubRandom(buf, len);
     gate_SubRamp(buf, len, a, b);
     if (odd)
@@ -1375,8 +1379,8 @@ void gate_AddRandom(char *buf, int len)
     if (!buf || len < 1)
         return;
     for (i = 0; i < len; i++) {
-        s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-        *buf++ += (char)s_seed;
+        g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+        *buf++ += (char)g_holdrand;
     }
 }
 
@@ -1388,8 +1392,8 @@ void gate_SubRandom(char *buf, int len)
     if (!buf || len < 1)
         return;
     for (i = 0; i < len; i++) {
-        s_seed = (g_GateMul * s_seed + 1) & 0xffff;
-        *buf++ -= (char)s_seed;
+        g_holdrand = (g_GateMul * g_holdrand + 1) & 0xffff;
+        *buf++ -= (char)g_holdrand;
     }
 }
 
