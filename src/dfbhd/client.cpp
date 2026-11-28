@@ -73,6 +73,13 @@ void ClientJoin(int unknown);
 void NextOverlayMode(void);
 int ClientLeave(void);
 int ClientConnect(void);
+int SendKeyCommand(char *text);
+int PlayBells(char *text);
+int BuildKeyMsg(char *buf, int size, int id, char *text);  // 0x423370
+void PlaySample(int sound);                                  // 0x4be3a0
+int toupper(int c);                                          // 0x5c3035
+int isdigit(int c);                                          // 0x5c32a2
+int isupper(int c);                                          // 0x5c327a
 void ClientPoll(void);
 int ClientWaitJoin(void);
 void ClientSendDone(void);
@@ -97,6 +104,8 @@ extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern CLock g_ClientLock1;                                  // 0x71f3e0
 extern CNetSession g_NetSession;                             // 0x71f4d4
 extern NOTE g_Notes[16];                                     // 0x71e018
+extern int g_Bell0;                                          // 0xa02218
+extern int g_Bell1;                                          // 0xa0221c
 // The marks of a player (one byte each).
 struct MARK {
     unsigned char marked : 1;
@@ -342,6 +351,104 @@ int ClientConnect(void)
         }
     }
     return 0;
+}
+
+// 0x425f40: a text that starts with a key word of the server (its
+// letters are stored xor 0xfe) goes to the server as that command.
+int SendKeyCommand(char *text)
+{
+    int i;
+    int j;
+    int ok;
+
+    while (*text == ' ')
+        text++;
+    for (i = 0; i < 16; i++) {
+        if (g_Notes[i].used) {
+            ok = 1;
+            for (j = 0; j < g_Notes[i].used; j++)
+                if (toupper(text[j]) != (g_Notes[i].unknown02[j] ^ 0xfe))
+                    ok = 0;
+            if (ok) {
+                text += j;
+                while (*text == ' ')
+                    text++;
+                g_Msg.len = BuildKeyMsg(g_Msg.data, 0x400, g_Notes[i].id, text);
+                g_Net.Send(4, 1, 0x50, g_Msg.data, g_Msg.len);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Moves the text s (with its end) to d.
+inline void MoveText(char *d, char *s)
+{
+    int n = strlen(s) + 1;
+    int i;
+
+    for (i = 0; i < n; i++)
+        d[i] = s[i];
+}
+
+// 0x426020: removes the bell codes (7 and two hexadecimal digits) from
+// the text and plays their sounds. 1: a code was found. The search goes
+// on after the removed code, thus it skips the next three letters.
+// near: registers of the copy loop and of the constant 1.
+int PlayBells(char *text)
+{
+    int found = 0;
+    char *s;
+    int code;
+
+    if (!text)
+        return 0;
+    s = text;
+    while (*s) {
+        if (*s == 7) {
+            text = s;
+            s++;
+            if (!*s) {
+                MoveText(text, s);
+                return found;
+            }
+            if (isdigit(*s))
+                code = *s - '0';
+            else if (isupper(*s))
+                code = *s - 'A' + 10;
+            else
+                code = *s - 'a' + 10;
+            s++;
+            if (!*s) {
+                MoveText(text, s);
+                return found;
+            }
+            if (isdigit(*s))
+                code = code * 16 + *s - '0';
+            else if (isupper(*s))
+                code = code * 16 + *s - 'A' + 10;
+            else
+                code = code * 16 + *s - 'a' + 10;
+            s++;
+            MoveText(text, s);
+            if (code == 0) {
+                PlaySample(g_Bell0);
+                found = 1;
+            } else if (code == 1) {
+                PlaySample(g_Bell1);
+                found = 1;
+            } else if (code == 2) {
+                PlaySample(g_Bell1);
+                found = 1;
+            } else {
+                found = 1;
+            }
+        } else {
+            s++;
+        }
+    }
+    return found;
 }
 
 // 0x4261c0
