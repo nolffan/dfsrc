@@ -2,7 +2,11 @@
 ## their reason (ext/tools/datacheck.py; `make progress-update` drops the ones
 ## that are gone). <image><TAB><retail|ours><TAB><string>
 
-# stubs, so their text and imports are missing, and the import list differs
+# TrnGen.exe: the retail image's .rdata names DDRAW.dll and WINMM.dll (and
+# SHELL32.dll in a form the check cuts to "ELL32.dll") that its import table
+# does not import, and its .data keeps texfmt.txt, which no linked code uses:
+# text that the rest of GLib (removed by /OPT:REF) and the libraries left.
+# Our link does not reproduce them yet; ours names SHELL32.dll whole.
 TrnGen.exe	ours	SHELL32.dll
 TrnGen.exe	retail	DDRAW.dll
 TrnGen.exe	retail	ELL32.dll
