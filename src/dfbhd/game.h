@@ -6,6 +6,7 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include <string.h>
 #include "object.h"
 
 // A user point of a model (MODEL+0xb4, 0x30 bytes; model.h's USERPOINT
