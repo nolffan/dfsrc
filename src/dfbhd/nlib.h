@@ -607,8 +607,23 @@ void font_DestroyAll(void);                                        /* 0x573b70 *
 void font_Colour(char *name, unsigned int *rgb);                   /* 0x573b90 */
 FONTPRIM *font_Find(char *name);                                   /* 0x573bd0 */
 
-/* string.c */
+/* string.c: a string of the menus (0x2c bytes). */
+typedef struct STRINGPRIM {
+    char name[32];
+    int index;                          /* +0x20, in the resource */
+    char *text;                         /* +0x24 */
+    int hot;                            /* +0x28, the position of the hot key, -1 none */
+} STRINGPRIM;
+extern PRIMLIST g_Strings;                                         /* 0xf663c0 */
+extern TEXTRES *g_StringRes;                                       /* 0xf663bc */
+void string_Init(void);                                            /* 0x56f250 */
+void string_Destroy(void *p);                                      /* 0x56f270 */
+STRINGPRIM *string_Add(STRINGPRIM *s, int type);                   /* 0x56f290 */
+int string_Parse(MNUBLOCK *b);                                     /* 0x56f2e0 */
+void string_DestroyAll(void);                                      /* 0x56f4c0 */
 char *string_Find(char *name);                                     /* 0x56f500 */
+/* menures.c: a block of memory of the menus. */
+void *mnu_Alloc(void *out, int size, int align, char *name, int id); /* 0x56fa40 */
 
 /* elements.c: an element of a screen ([ELEMENTS]: a string or an image
  * by its name and an index). */
