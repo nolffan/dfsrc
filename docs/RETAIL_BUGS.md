@@ -116,6 +116,9 @@ Sources: `src/dfbhd/`.
 * `sys_DumpException` (`sysmgr.c`, 0x5694c0) writes "an invalid
   dispostion" (a spelling error) for `EXCEPTION_INVALID_DISPOSITION`.
 
+* `mouse_AddHandler` (`input.c`, 0x567660): when `fmem_Realloc` fails,
+  it keeps the old array and still writes the new handler after its end.
+
 ## The mod tools
 
 ### `TextTool.exe`
