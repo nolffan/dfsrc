@@ -631,9 +631,14 @@ make. Remove an item when it is done.
 * `action.h`'s `WEAPONDEF` field `stats` (+0x1c8) is `actions[3]`, the
   "recoil" action of mode 3 (P7); `weapon.h` keeps a union for now. Owner:
   P0.
-* `Ghw_GetInterface` (0x5ab000) must have C linkage: the C object
-  `menures.c` calls it (`nlib.h` has a C view of `GHWAPI` for now). Owner:
-  P13 (GLib2).
+* GLib2's names for the functions that the game calls under names of its
+  own (`glib.h`, P13): 0x5acd30 `GImage_New`, 0x5acda0 `GImage_SetName`,
+  0x5acdc0 `GImage_Delete` (C linkage; `neticon.cpp`'s `NewTexture`,
+  `NameTexture`, `FreeTexture`, and `gameloop.cpp`'s `NewTexture`),
+  0x5ace10 `GImage_DestroyAll` (not `GFont_DestroyAll`), 0x5ace80
+  `GImage_Draw` (P7's `DrawTexture`), 0x5ace40 `GImage_CreateTexture`
+  (P7's `TextureFromImage`), 0x5ac390 `GImage::CreateFrames` (called by
+  P11 at 0x54185c). P1 and P7 rename theirs.
 * 0x71e014 (an empty string in a C++ object's `.bss`) is `g_NoText` in
   `clientmsg.cpp` (P1, C++ linkage) and `g_unk71e014` in `inet.cpp` (P13);
   `memmap.c` uses it as `g_NoText` with C linkage: one name, defined
