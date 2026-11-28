@@ -136,6 +136,18 @@ ENV_TrnGen__PMTri := $(call ENV_VC6,$(VC8168))
 CL_TrnGen__PMCost  := $(VC8168)/BIN/cl.exe
 ENV_TrnGen__PMCost := $(call ENV_VC6,$(VC8168))
 
+# dfbhd.exe's objects of cl 12.00.8799 (VC6 SP4, msvc-6.00-8799; the Rich
+# header's 21 objects of that build): name each one's base name in
+# SP4_FILES when it is found (docs/DFBHD.md). None is yet: aipath, aitask
+# and aiteam compile to the same objects with SP4 as with SP5.
+VC8799  := $(TC)/msvc-6.00-8799
+SP4_FILES :=
+define sp4file
+CL_dfbhd__$(1)  := $(VC8799)/BIN/cl.exe
+ENV_dfbhd__$(1) := $(call ENV_VC6,$(VC8799))
+endef
+$(foreach f,$(SP4_FILES),$(eval $(call sp4file,$(f))))
+
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).
 $(PFX)/.ready:

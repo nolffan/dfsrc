@@ -38,10 +38,16 @@ method is that of `ext/tools/guides/` (start with `02_the_loop.md` and
 | `/Ob2` | `InitAction` (0x4010b0) is inlined into `FindAction` and also called from other objects: it is not an `inline` function of a header, thus the compiler inlined it by itself |
 | `/G6` | the instruction order: `action.cpp`'s functions are identical only with `/G6` |
 
-The Rich header also has 21 objects of cl 12.00.8799, which we do not
-have, and 13 objects without a `@comp.id` (8 of them are D3DX's
-Intel-compiled SSE objects). Find which objects they are before you
-compile them.
+The Rich header also has 21 objects of cl 12.00.8799 and 13 objects
+without a `@comp.id` (8 of them are D3DX's Intel-compiled SSE objects).
+Build 8799 is **Visual C++ 6.0 SP4**: `ext/toolchains/msvc-6.00-8799`
+(a test object's `@comp.id` is 0x0a225f). To compile an object with it,
+name its base name in `SP4_FILES` in `build/build.mk`; for a one-file
+test, `CL_REV=8799` with `build/env.sh`'s `run_cl`. Which objects are the
+21 is not known yet. `IBGL.dll` also has 13 C objects of 8799: probably
+a static library of NovaLogic's that both link. In `dfbhd.exe` the game
+code that the link put after `d3dx8.lib` (0x5a89a0..0x5c1c1f) is library
+code too, and is the first place to test.
 
 ## The build while the game is incomplete
 
@@ -121,8 +127,10 @@ linkage has no unwind state for its own `new` expressions either
   - At the end of a `while` loop the code jumps back to the test of the
     loop (`FindNodePath` 0x408927, `FindCoverPath` 0x408e17). Our
     compilers copy the test to the end of the loop (also with `goto`).
-  These objects can be the 21 objects of cl 12.00.8799: `aipath.cpp`,
-  and possibly `aitask.cpp`.
+  These are not the 8799 objects: `aipath.cpp`, `aitask.cpp` and
+  `aiteam.cpp` compile to the same objects with SP4 (8799) as with SP5
+  (8966), with `/Ob2` and with `/Ob1` (and `/Ob1` loses functions). The
+  cause of the two decisions is not known yet; the pragma stays.
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
