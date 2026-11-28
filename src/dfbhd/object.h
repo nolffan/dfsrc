@@ -178,7 +178,8 @@ struct OBJINFO {
     int unknown138;                             // +0x138
     int path;                                   // +0x13c, index in g_Paths
     int node;                                   // +0x140, node of the path
-    char unknown144[0x158 - 0x144];
+    char unknown144[0x156 - 0x144];
+    unsigned short lastainode;                  // +0x156, the AI node it used before
     unsigned short ainode;                      // +0x158, the AI node it uses (ainode.cpp)
     char unknown15a[0x180 - 0x15a];
     class CAIBrain *brain;                      // +0x180 (ai.h)

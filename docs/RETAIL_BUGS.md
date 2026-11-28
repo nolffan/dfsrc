@@ -48,6 +48,11 @@ Sources: `src/dfbhd/`.
 * `_AITaskFollow::Update` (0x40a671): before it goes to the second
   target, it tests the node of the first target against 0, not against
   "no node" (0xffff) as the first test (0x40a5b3) does.
+* `NewAutoAttackRoom` (0x40c430) and `CreateTask` (0x40d530) do not test
+  the result of `new`: with no memory they call a virtual function of a
+  null pointer.
+* `UpdateTeam` (0x40d2f0) uses the node of the leader with no test
+  against "no node" (0xffff) and the node count.
 
 ## The mod tools
 

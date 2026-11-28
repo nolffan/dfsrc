@@ -31,7 +31,36 @@ void MoveState(OBJECT *obj, int *state);                     // 0x475f60
 int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
 void DrawLine(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
 void DrawCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
+void UpdateTeam(CAITeam *team);                              // 0x40d2f0
+int FindObjDef(int id);                                      // 0x466cc0
+void DrawObject(OBJECT *obj, int a, int b);                  // 0x521d80
+void FlushObjects(void);                                     // 0x4f9e40
+int RoomPending(void);
+void ClearPendingRoom(void);
+void ShowPendingRoom(void);
+_AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);
 }
+
+extern OBJECT *g_Player;                                     // 0x96c290
+// The object definitions (0x7b8 bytes each).
+struct OBJDEFREC {
+    OBJDEF def;
+    char unknown798[0x7b8 - sizeof(OBJDEF)];
+};
+
+extern OBJDEFREC *g_ObjDefs;                                 // 0x87a7c8
+
+_AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task);
+_AITeamTask *NewAutoAttackRoom(CAITeam *team);
+_AITeamTask *NewFollowLeader(CAITeam *team);
+_AITeamTask *NewAttackRoom(CAITeam *team);
+float AttackRoomPriority(CAITeam *team, bool force);
+
+// The variables of the AI nodes (ainode.cpp), one for each team.
+extern struct NODEVAR {
+    int value;                                  // bit 0: the room is to be attacked
+    int unknown[2];
+} g_NodeVars[256];                                           // 0x6800b8
 
 // The saved fields of the tasks (TASKSAVE).
 struct GUARDSAVE {
@@ -486,4 +515,491 @@ void _AITaskGuardTeammate::Draw()
 void _AITaskOverwatch::Draw()
 {
     DrawCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
+}
+
+struct GRENADESAVE {
+    unsigned char type;
+    char unknown01[0x0b];
+    int unknown0c;                              // +0x0c
+    VEC3 points[10];                            // +0x10
+    VEC3 pos;                                   // +0x88
+    VEC3 start;                                 // +0x94
+    int numpoints;                              // +0xa0
+    int unknown30;                              // +0xa4
+    int unknown34;                              // +0xa8
+    int unknown38;                              // +0xac
+    int unknown3c;                              // +0xb0
+};
+
+// 0x40af90
+void _AITaskThrowGrenade::Save(TASKSAVE *s)
+{
+    GRENADESAVE *g = (GRENADESAVE *)s;
+
+    memset(s, 0, sizeof(TASKSAVE));
+    g->type = 0x85;
+    g->unknown0c = unknown0c;
+    memcpy(g->points, points, numpoints * sizeof(VEC3));
+    g->pos = pos;
+    g->start = start;
+    g->numpoints = numpoints;
+    g->unknown30 = unknown30;
+    g->unknown34 = unknown34;
+    g->unknown38 = unknown38;
+    g->unknown3c = unknown3c;
+}
+
+// 0x40b040
+void _AITaskThrowGrenade::Load(TASKSAVE *s, CAIBrain *b, CAITeam *t)
+{
+    GRENADESAVE *g = (GRENADESAVE *)s;
+
+    team = t;
+    brain = b;
+    unknown0c = g->unknown0c;
+    numpoints = g->numpoints;
+    points = new VEC3[numpoints];
+    memcpy(points, g->points, numpoints * sizeof(VEC3));
+    pos = g->pos;
+    start = g->start;
+    unknown30 = g->unknown30;
+    unknown34 = g->unknown34;
+    unknown38 = g->unknown38;
+    unknown3c = g->unknown3c;
+}
+
+// 0x40b100
+const char *_AITeamTask::GetName()
+{
+    return "_AITeamTask";
+}
+
+// 0x40b810 (0x40b110 is the deleting destructor)
+_AITeamTask::~_AITeamTask()
+{
+    if (team->task == this)
+        team->ClearTask();
+}
+
+// near: our compiler inlines AttackRoomPriority (defined later); retail
+// calls it. The same in _AITeamTaskAttackRoom::Priority.
+// 0x40b140: the task that the team should do now: the current one, follow
+// the leader, or attack a room.
+_AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
+{
+    int change = 0;
+    float pri;
+
+    UpdateTeam(team);
+    if (task) {
+        pri = task->Priority();
+        if (pri >= 1.0f)
+            return task;
+    }
+    if (!task || 0.0f > pri) {
+        pri = 0.1f;
+        change = 1;
+    } else if (pri >= 1.0f) {
+        return task;
+    }
+    if (AttackRoomPriority(team, 0) > pri)
+        change = 2;
+    else if (!change)
+        return task;
+    if (task)
+        delete task;
+    switch (change) {
+    case 1:
+        return NewFollowLeader(team);
+    case 2:
+        return NewAttackRoom(team);
+    }
+    return task;
+}
+
+// 0x40b200
+// near: the registers of the vtable loads, as in _AITask::Save.
+void _AITeamTask::Save(TEAMTASKSAVE *s)
+{
+    memset(s, 0, sizeof(TEAMTASKSAVE));
+    if (!_stricmp(GetName(), "_AITeamTaskFollowLeader") || !_stricmp(GetName(), "_AITeamTaskAttackRoom")
+        || !_stricmp(GetName(), "_AITeamTaskAutoAttackRoom"))
+        Save(s);
+}
+
+// 0x40b270
+void _AITeamTask::Load(TEAMTASKSAVE *s, CAITeam *t)
+{
+}
+
+// 0x40b280
+_AITeamTask *NewFollowLeader(CAITeam *team)
+{
+    return new _AITeamTaskFollowLeader(team, team->Unknown34());
+}
+
+// 0x40b760
+_AITeamTask *NewAttackRoom(CAITeam *team)
+{
+    unsigned short node = team->Leader()->obj->info->ainode;
+
+    return new _AITeamTaskAttackRoom(team, node, g_AINodes.data[node].team);
+}
+
+// 0x40b7f0
+const char *_AITeamTaskAttackRoom::GetName()
+{
+    return "_AITeamTaskAttackRoom";
+}
+
+// 0x40b800
+float _AITeamTaskAttackRoom::Priority()
+{
+    return AttackRoomPriority(team, 1);
+}
+
+// 0x40b830: how much the team wants to attack a room: 0.75 when the leader
+// has just gone from one room into another (with the room flag set).
+float AttackRoomPriority(CAITeam *team, bool force)
+{
+    float pri = 0.0f;
+    OBJECT *obj;
+    unsigned short node, last;
+
+    if (force)
+        return 1.0f;
+    obj = team->Leader()->obj;
+    if (obj) {
+        node = obj->info->ainode;
+        last = obj->info->lastainode;
+        if (node != 0xffff && node < g_AINodes.count && last != 0xffff && last < g_AINodes.count
+            && g_AINodes.data[node].team != g_AINodes.data[last].team
+            && (g_NodeVars[g_AINodes.data[node].team].value & 1))
+            pri = 0.75f;
+    }
+    return pri;
+}
+
+struct ATTACKROOMSAVE {
+    unsigned char type;
+    char unknown01[3];
+    unsigned short node;                        // +0x04
+    unsigned char room;                         // +0x06
+    unsigned char count;                        // +0x07
+    SHORTS10 nodes;                             // +0x08
+    INTS5 unknown20;                            // +0x1c
+    INTS5 unknown34;                            // +0x30
+    int unknown48;                              // +0x44
+    int unknown4c;                              // +0x48
+    INTS10 unknown50;                           // +0x4c
+    INTS10 unknown78;                           // +0x74
+    INTS10 unknowna0;                           // +0x9c
+};
+
+struct AUTOATTACKSAVE {
+    unsigned char type;
+    char unknown01[3];
+    unsigned short node;                        // +0x04
+    unsigned char room;                         // +0x06
+    unsigned char count;                        // +0x07
+    int brain;                                  // +0x08, the id of the object
+    VECTOR pos;                                 // +0x0c
+    SHORTS10 nodes;                             // +0x18
+    INTS5 unknown30;                            // +0x2c
+    INTS5 unknown44;                            // +0x40
+    int unknown58;                              // +0x54
+    int unknown5c;                              // +0x58
+    INTS10 unknown60;                           // +0x5c
+    INTS10 unknown88;                           // +0x84
+    INTS10 unknownb0;                           // +0xac
+};
+
+// 0x40c290: a line from each member to its node.
+void _AITeamTaskAttackRoom::Draw()
+{
+    int i;
+
+    if (count) {
+        for (i = 0; i < (int)team->members.size(); i++)
+            DrawLine(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
+    }
+}
+
+// 0x40c300
+void _AITeamTaskAttackRoom::Load(TEAMTASKSAVE *s, CAITeam *t)
+{
+    ATTACKROOMSAVE *a = (ATTACKROOMSAVE *)s;
+
+    team = t;
+    node = a->node;
+    room = a->room;
+    count = a->count;
+    nodes = a->nodes;
+    unknown20 = a->unknown20;
+    unknown34 = a->unknown34;
+    unknown48 = a->unknown48;
+    unknown4c = a->unknown4c;
+    unknown50 = a->unknown50;
+    unknown78 = a->unknown78;
+    unknowna0 = a->unknowna0;
+}
+
+// 0x40c390
+void _AITeamTaskAttackRoom::Save(TEAMTASKSAVE *s)
+{
+    ATTACKROOMSAVE *a = (ATTACKROOMSAVE *)s;
+
+    memset(s, 0, sizeof(TEAMTASKSAVE));
+    a->type = 2;
+    a->node = node;
+    a->room = room;
+    a->count = count;
+    a->nodes = nodes;
+    a->unknown20 = unknown20;
+    a->unknown34 = unknown34;
+    a->unknown48 = unknown48;
+    a->unknown4c = unknown4c;
+    a->unknown50 = unknown50;
+    a->unknown78 = unknown78;
+    a->unknowna0 = unknowna0;
+}
+
+// 0x40c430: a task to attack the room that the leader has just entered,
+// if its node variable asks for it (bit 1) and it was not attacked yet
+// (bit 3, set here).
+_AITeamTask *NewAutoAttackRoom(CAITeam *team)
+{
+    CAIBrain *leader = team->Leader();
+    unsigned short node;
+    AINODE *n;
+    int room;
+    _AITeamTask *task;
+
+    if (leader) {
+        node = leader->obj->info->ainode;
+        if (node != 0xffff && node < g_AINodes.count) {
+            n = &g_AINodes.data[node];
+            if (n->kind == 2 && n->team2 != n->team) {
+                room = n->team2;
+                if ((g_NodeVars[room].value & 2) && !(g_NodeVars[room].value & 8)) {
+                    g_NodeVars[room].value |= 8;
+                    if (room != -1) {
+                        task = new _AITeamTaskAutoAttackRoom(team, node, room);
+                        // RETAIL BUG: no test of the new task.
+                        task->Update();
+                        return task;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
+}
+
+// 0x40c530
+const char *_AITeamTaskAutoAttackRoom::GetName()
+{
+    return "_AITeamTaskAutoAttackRoom";
+}
+
+// 0x40c540
+float _AITeamTaskAutoAttackRoom::Priority()
+{
+    return 1.0f;
+}
+
+// 0x40d0d0
+void _AITeamTaskAutoAttackRoom::Draw()
+{
+    int i;
+
+    if (count) {
+        for (i = 0; i < (int)team->members.size(); i++)
+            DrawLine(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
+    }
+}
+
+// 0x40d140
+void _AITeamTaskAutoAttackRoom::Load(TEAMTASKSAVE *s, CAITeam *t)
+{
+    AUTOATTACKSAVE *a = (AUTOATTACKSAVE *)s;
+    OBJECT *obj;
+
+    team = t;
+    node = a->node;
+    room = a->room;
+    count = a->count;
+    obj = FindObjectById(a->brain);
+    if (obj)
+        brain = obj->info->brain;
+    pos = a->pos;
+    nodes = a->nodes;
+    unknown30 = a->unknown30;
+    unknown44 = a->unknown44;
+    unknown58 = a->unknown58;
+    unknown5c = a->unknown5c;
+    unknown60 = a->unknown60;
+    unknown88 = a->unknown88;
+    unknownb0 = a->unknownb0;
+}
+
+// 0x40d210
+void _AITeamTaskAutoAttackRoom::Save(TEAMTASKSAVE *s)
+{
+    AUTOATTACKSAVE *a = (AUTOATTACKSAVE *)s;
+
+    memset(s, 0, sizeof(TEAMTASKSAVE));
+    a->type = 3;
+    a->node = node;
+    a->room = room;
+    a->count = count;
+    a->brain = brain->obj->pathid;
+    a->pos = pos;
+    a->nodes = nodes;
+    a->unknown30 = unknown30;
+    a->unknown44 = unknown44;
+    a->unknown58 = unknown58;
+    a->unknown5c = unknown5c;
+    a->unknown60 = unknown60;
+    a->unknown88 = unknown88;
+    a->unknownb0 = unknownb0;
+}
+
+unsigned short g_PendingRoom = 0xffff;                       // 0x61f884
+
+// 0x40d2d0
+int RoomPending(void)
+{
+    return g_PendingRoom != 0xffff;
+}
+
+// 0x40d2e0
+void ClearPendingRoom(void)
+{
+    g_PendingRoom = 0xffff;
+}
+
+// 0x40d2f0: when the leader (the player's team) enters a room that is to
+// be attacked, tells the team (event 0x16, one time) and sets the room as
+// the pending room if it was not attacked yet.
+void UpdateTeam(CAITeam *team)
+{
+    CAIBrain *leader;
+    OBJECT *obj;
+    unsigned short node;
+    unsigned char *room;
+
+    if (!g_AINodes.count)
+        return;
+    leader = team->Leader();
+    if (!leader)
+        return;
+    obj = leader->obj;
+    if (!obj || !obj->info)
+        return;
+    node = obj->info->ainode;
+    if (!(obj->flags & 1))
+        return;
+    if (team->task && !_stricmp(team->task->GetName(), "_AITeamTaskAutoAttackRoom"))
+        return;
+    g_PendingRoom = 0xffff;
+    // RETAIL BUG: node is not tested against 0xffff and the node count.
+    if (g_AINodes.data[node].kind != 2)
+        return;
+    room = &g_AINodes.data[node].team2;
+    if (*room == g_AINodes.data[node].team)
+        return;
+    if (!(g_NodeVars[*room].value & 2) || !(obj->flags & 1))
+        return;
+    if (!(g_NodeVars[*room].value & 4)) {
+        TeamEvent(team, g_Player->info->brain, 0x16, 0, 0);
+        room = &g_AINodes.data[node].team2;
+        g_NodeVars[*room].value |= 4;
+    }
+    if (!(g_NodeVars[*room].value & 8))
+        g_PendingRoom = *room;
+}
+
+// 0x40d430: puts a marker object at each node of kind 9 of the pending
+// room.
+void ShowPendingRoom(void)
+{
+    TEAMNODES *nodes;
+    OBJECT marker;
+    AINODE *n;
+    int i;
+
+    if (g_PendingRoom == 0xffff)
+        return;
+    nodes = GetTeamNodes(g_PendingRoom);
+    if (!nodes)
+        return;
+    memset(&marker, 0, sizeof(OBJECT));
+    marker.def = &g_ObjDefs[FindObjDef(0x85f)].def;
+    marker.model = marker.def->model;
+    for (i = 0; i < nodes->g.count; i++) {
+        n = &g_AINodes.data[nodes->g.data[i]];
+        marker.pos = *(VECTOR *)n;
+        marker.yaw = (g_AINodes.data[nodes->g.data[i]].sectors & 0xf0) << 24;
+        DrawObject(&marker, 0x1000000, 0);
+    }
+    FlushObjects();
+}
+
+// near: retail keeps task (0) in esi and uses it as the zero of the
+// constructors and of the null tests; ours uses xor ecx,ecx in each case.
+// 0x40d530: a task from its save record.
+_AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t)
+{
+    _AITask *task = 0;
+
+    switch (s->type) {
+    case 0x80:
+        task = new _AITaskGuard;
+        break;
+    case 0x81:
+        task = new _AITaskGuardTeammate;
+        break;
+    case 0x82:
+        task = new _AITaskGoTo;
+        break;
+    case 0x83:
+        task = new _AITaskFollow;
+        break;
+    case 0x84:
+        task = new _AITaskOverwatch;
+        break;
+    case 0x85:
+        task = new _AITaskThrowGrenade;
+        break;
+    default:
+        return task;
+    }
+    // RETAIL BUG: no test of the new task.
+    task->Load(s, b, t);
+    return task;
+}
+
+// near: retail keeps a 0 in esi and another in eax (the default return);
+// ours sets esi in each case.
+// 0x40d650: a team task from its save record.
+_AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
+{
+    _AITeamTask *task = 0;
+
+    switch (s->type) {
+    case 1:
+        task = new _AITeamTaskFollowLeader;
+        task->Load(s, t);
+        return task;
+    case 2:
+        task = new _AITeamTaskAttackRoom;
+        task->Load(s, t);
+        return task;
+    case 3:
+        task = new _AITeamTaskAutoAttackRoom;
+        task->Load(s, t);
+        return task;
+    }
+    return 0;
 }

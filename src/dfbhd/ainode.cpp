@@ -46,8 +46,8 @@ ARRAY<AINODE> g_AINodes;                                     // 0x680090
 VECTOR *g_SortPos;                                           // 0x68009c
 ARRAY<int> g_Array6800a8;                                    // 0x6800a8
 unsigned short g_Node6800b4;                                          // 0x6800b4
-struct {
-    int value;
+struct NODEVAR {
+    int value;                                  // bit 0: the room is to be attacked
     int unknown[2];
 } g_NodeVars[256];                                           // 0x6800b8
 unsigned short g_Node680cd0;                                          // 0x680cd0

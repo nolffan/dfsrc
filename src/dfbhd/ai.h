@@ -8,6 +8,7 @@
 
 #include <vector>
 #include "object.h"
+#include "ainode.h"
 
 class CAIBrain;
 class CAITeam;
@@ -96,6 +97,7 @@ public:
     virtual ~CAITeam();
 
     void Update();                              // 0x40dbb0
+    void ClearTask();                           // 0x40daf0
     void RemoveBrain(CAIBrain *brain);          // 0x40d9f0
     CAIBrain *Leader()
     {
@@ -125,6 +127,7 @@ public:
 class _AITask {
 public:
     _AITask(CAIBrain *b);
+    _AITask() : brain(0), team(0) {}
     virtual const char *GetName();
     virtual ~_AITask();
     virtual int Update() = 0;
@@ -142,7 +145,7 @@ struct GUARDDATA {
 
 class _AITaskGuard : public _AITask {
 public:
-    _AITaskGuard(CAIBrain *b) : _AITask(b) {}
+    _AITaskGuard() { unknown48 = 0; }
     virtual const char *GetName() { return "_AITaskGuard"; }
     virtual int Update();
     virtual void Draw();
@@ -156,6 +159,7 @@ public:
 class _AITaskGuardTeammate : public _AITask {
 public:
     _AITaskGuardTeammate(CAIBrain *b, VECTOR *pos);
+    _AITaskGuardTeammate() {}
     virtual const char *GetName();
     virtual int Update();
     virtual void Draw();
@@ -184,6 +188,11 @@ public:
 
 class _AITaskFollow : public _AITask {
 public:
+    _AITaskFollow()
+    {
+        target = 0;
+        target2 = 0;
+    }
     virtual const char *GetName() { return "_AITaskFollow"; }
     virtual ~_AITaskFollow() { brain->obj->flags &= ~0x200000; }
     virtual int Update();
@@ -222,6 +231,11 @@ public:
         unknown3c = 0;
         start = *(VEC3 *)&b->obj->pos;
     }
+    _AITaskThrowGrenade()
+    {
+        numpoints = 0;
+        points = 0;
+    }
     virtual const char *GetName() { return "_AITaskThrowGrenade"; }
     virtual ~_AITaskThrowGrenade() { delete points; }
     virtual int Update();
@@ -240,6 +254,124 @@ public:
     int unknown3c;                              // +0x3c
 };
 
+
+struct SHORTS10 {
+    unsigned short v[10];
+};
+
+struct INTS5 {
+    int v[5];
+};
+
+struct INTS10 {
+    int v[10];
+};
+
+// The task of a team. Priority gives how much the team wants the task
+// (0..1); Update gives 0 while the task runs.
+class _AITeamTask {
+public:
+    _AITeamTask(CAITeam *t) : team(t) {}
+    _AITeamTask() : team(0) {}
+    virtual const char *GetName();
+    virtual ~_AITeamTask();
+    virtual float Priority() = 0;
+    virtual int Update() = 0;
+    virtual void Draw() {}
+    virtual void Save(TEAMTASKSAVE *s);
+    virtual void Load(TEAMTASKSAVE *s, CAITeam *t);
+
+    CAITeam *team;                              // +0x04
+};
+
+class _AITeamTaskFollowLeader : public _AITeamTask {
+public:
+    _AITeamTaskFollowLeader(CAITeam *t, int u)
+        : _AITeamTask(t), formation(-1), unknown0c(u)
+    {
+        formation = team->unknown1c;
+        if (formation == -1)
+            formation = 1;
+        team->unknown1c = formation;
+    }
+    _AITeamTaskFollowLeader() {}
+    virtual const char *GetName() { return "_AITeamTaskFollowLeader"; }
+    virtual float Priority() { return 0.2f; }
+    virtual int Update();
+    virtual void Save(TEAMTASKSAVE *s)
+    {
+        memset(s, 0, sizeof(TEAMTASKSAVE));
+        s->type = 1;
+        s->data[1] = unknown0c;
+        s->data[0] = formation;
+    }
+    virtual void Load(TEAMTASKSAVE *s, CAITeam *t)
+    {
+        team = t;
+        unknown0c = s->data[1];
+        formation = s->data[0];
+    }
+
+    int formation;                              // +0x08
+    int unknown0c;                              // +0x0c
+};
+
+class _AITeamTaskAttackRoom : public _AITeamTask {
+public:
+    _AITeamTaskAttackRoom(CAITeam *t, unsigned short n, unsigned char r)
+        : _AITeamTask(t), node(n), room(r), count(0),
+          unknown48(0), unknown4c(0)
+    {
+    }
+    _AITeamTaskAttackRoom() {}
+    virtual const char *GetName();
+    virtual float Priority();
+    virtual int Update();
+    virtual void Draw();
+    virtual void Save(TEAMTASKSAVE *s);
+    virtual void Load(TEAMTASKSAVE *s, CAITeam *t);
+
+    unsigned short node;                        // +0x08
+    unsigned char room;                         // +0x0a
+    unsigned char count;                        // +0x0b, the members with a node
+    SHORTS10 nodes;                             // +0x0c, the node of each member
+    INTS5 unknown20;                            // +0x20
+    INTS5 unknown34;                            // +0x34
+    int unknown48;                              // +0x48
+    int unknown4c;                              // +0x4c
+    INTS10 unknown50;                           // +0x50
+    INTS10 unknown78;                           // +0x78
+    INTS10 unknowna0;                           // +0xa0
+};
+
+class _AITeamTaskAutoAttackRoom : public _AITeamTask {
+public:
+    _AITeamTaskAutoAttackRoom(CAITeam *t, unsigned short n, unsigned char r)
+        : _AITeamTask(t), node(n), room(r), count(0), unknown58(0), unknown5c(0)
+    {
+    }
+    _AITeamTaskAutoAttackRoom() {}
+    virtual const char *GetName();
+    virtual float Priority();
+    virtual int Update();
+    virtual void Draw();
+    virtual void Save(TEAMTASKSAVE *s);
+    virtual void Load(TEAMTASKSAVE *s, CAITeam *t);
+
+    unsigned short node;                        // +0x08
+    unsigned char room;                         // +0x0a
+    unsigned char count;                        // +0x0b
+    CAIBrain *brain;                            // +0x0c
+    VECTOR pos;                                 // +0x10
+    SHORTS10 nodes;                             // +0x1c
+    INTS5 unknown30;                            // +0x30
+    INTS5 unknown44;                            // +0x44
+    int unknown58;                              // +0x58
+    int unknown5c;                              // +0x5c
+    INTS10 unknown60;                           // +0x60
+    INTS10 unknown88;                           // +0x88
+    INTS10 unknownb0;                           // +0xb0
+};
 
 // The functions of the game have C linkage: a call to them cannot throw
 // (/GX), thus it needs no unwind state.
