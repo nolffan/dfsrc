@@ -8,3 +8,8 @@ __pycache__/
 *.log
 # agents' worktrees (ext/tools/agentwt.sh)
 /.worktrees/
+# build/build.mk's Wine prefix, generated rules and header dependencies
+/.wine/
+/.build/
+# the project files put every output in src/built/
+/src/built/

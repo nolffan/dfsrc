@@ -9,3 +9,11 @@
 ##   compared. <offsets> is a comma-separated list: `<offset>` for a call (a
 ##   rel32), `<offset><+addend>` for an address of a datum. The hash is of
 ##   the symbol each reaches (the first by name at that address), one a line.
+W	CMPRSSH1.DLL	_compress_buffer	12,49+0,55+4,85,105,114,135+2052,148+2048,156,170+2048,183,188+2048,197	0c7d7a3a478857400df65e76171169a79456577b9cc362fe47c346beeaec8c6e
+W	CMPRSSH1.DLL	_convert_tree_to_code	51	bf88eaeab233efea9dea9030c1edd6064b5755f5155f6e2f47d1dc640d38cfa9
+W	CMPRSSH1.DLL	_expand_buffer	11,24+0,31,48+8,60+4	b47b00990318a45a085cf74c2c878a5410162b69cd0a3dc8c02ffa997d8512b3
+W	CMPRSSH1.DLL	_init_compression	9+0,21+0,28+0,56+0,62+3072,71,81+0,86+0,91+0,96	539f31b9fa7ce2815613dc088e8feac32c2bcc3754bf0daeb8642f03a14d2377
+W	REVUPDAT.EXE	_CenterWindow	12+0,18+0,98+0	32ac1adfe4e59679a9870c4850cdef37c9f84fb01c2e6d0cc5415a312527fc39
+W	REVUPDAT.EXE	_Fail	14+0,20+0,27+0,35+0	0731015cdef74440766ba0cb63e24a9d724bfbcba3f03ad61b067e67e3373366
+W	REVUPDAT.EXE	_WinMain@16	22+0,28+0,74+0,85+0,106+0,116+0,134+0,139+0,146+0,153+0,161+0,169,178+0,187+0,192+0,199+0,205+0,226+0,233+0	3d20d363ca68a0a5d4baa379e051adbd6987f50d41d8cbc187dddb4ba8c1121f
+W	REVUPDAT.EXE	_WndProc@16	63+0,81+0,105+0,113+0,150+0,193+0,219+0,240+0,246+0,251+0,259+0,275+0,291,299+0,304+0,310+0,326+0,342,350+0,358+0,376+0,394,413+0,429,440+0,468+0,475+0,499+0,506+0,522+0	7586f17ae4f66bc83b7712253ce38cd0e917f2bc561b506bfa228fadd31458f8

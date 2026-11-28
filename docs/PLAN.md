@@ -30,11 +30,15 @@ gives the toolchain of each.
 | `IBGL.dll` | 66 KB, 256 functions | its network library (VC .NET 2003) |
 | `UPDATE.EXE` | 28 KB, 117 functions | the online updater (VC .NET 2002) |
 | `pack.exe` | 12 KB, 79 functions | the PFF packer, a mod tool (VC .NET 2002) |
-| `APIClient.dll` | 3 KB, 46 functions | NovaLogic's API client (VC6 SP5) |
 | `REVUPDAT.EXE` | 1 KB, 6 functions | an update helper (VC6 RTM) |
 | `CMPRSSH1.DLL` | 1 KB, 7 functions | a compression library (VC6 RTM) |
+| `df4oed.exe` | 351 KB, 814 functions | the object editor, a mod tool (VC .NET 2002) |
+| `nlascexp.dle` | 53 KB, 173 functions | the 3ds Max 5.1 exporter, a mod tool (VC6 RTM) |
+| `TrnGen.exe` | 38 KB, 223 functions | the terrain generator, a mod tool (VC6 SP5, MFC) |
+| `TextTool.exe` | 22 KB, 96 functions | the text tool, a mod tool (VC6 SP5) |
 
-`binkw32.dll` (RAD) and `MSVCRT.DLL` (Microsoft) are third-party. The game
+`binkw32.dll` (RAD), `APIClient.dll` (Ideazon's Zboard keyboard client)
+and `MSVCRT.DLL` (Microsoft) are third-party, and not scored. The game
 imports Direct3D 8, DirectInput 8, DirectSound, DirectPlay and Winsock,
 and links D3DX 8.1 statically.
 
@@ -44,10 +48,9 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
 
 ## What helps
 
-* **The mod tools** on the *Team Sabre* disc (`MODTools/`): `pack.exe`,
-  `df4oed.exe` (the object editor), `TrnGen.exe`, `TextTool.exe`, the
-  definition files `ITEMS.DEF`, `ammo.def`, `weapon.def`, and manuals for
-  the file formats. They are not installed by setup; they are on the disc.
+* **The mod tools** on the *Team Sabre* disc (`modtools/` of the
+  install): their definition files `ITEMS.DEF`, `ammo.def`, `weapon.def`,
+  and the manuals for the file formats. The tools are scored too.
 * **The mission editor** (`dfbhdmed.exe`) shares code with the game.
 * **The Joint Operations demo** on the *Team Sabre* disc
   (`JODemo/JO_DEMO_031804_US.exe`): a later game on the same engine.
@@ -62,8 +65,9 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
   and `_TEXT` sections show hand-written assembly. Identify the assembler.
 * The cl 12.00.8799 objects (C++ ×17, C ×4 in the game; C ×13 in
   `IBGL.dll`). No held toolchain emits build 8799.
-* The Visual C++ .NET 2002 toolchain (cl 13.00.9466) for `UPDATE.EXE`
-  and `pack.exe`. Add it to `ext/toolchains/`.
+* The Visual C++ .NET 2002 toolchain (cl 13.00.9466) for `UPDATE.EXE`,
+  `pack.exe` and `df4oed.exe`. Add it to `ext/toolchains/`.
+* The 3ds Max 5.1 SDK for `nlascexp.dle`. Add it to `ext/toolchains/`.
 * The code of the game after D3DX (0x5a89a0 to 0x5c1c1f in `dfbhd.exe`).
   It is compiled like the game's code before D3DX. Find which library it
   is.
@@ -71,10 +75,13 @@ wrapper. The game checks for the disc: it looks for a CDFS volume with a
 ## The order of the work
 
 1. `make retail` and the scoreboard (done).
-2. The build system: `msvc-6.00-8966` under Wine, as in our other
-   projects. Start with the small binaries (`APIClient.dll`,
-   `CMPRSSH1.DLL`, `REVUPDAT.EXE`) to prove the toolchains and the
-   flags.
+2. The build system (done): a Visual C++ 6 workspace and project per
+   binary (`src/<binary>/`), `ext/tools/dsp2mk.py` and `build/build.mk`,
+   each project with its own toolchain under Wine. The small binaries
+   proved it: `CMPRSSH1.DLL` (7 / 7 functions) and `REVUPDAT.EXE`
+   (4 / 5), both VC6 RTM. Next: `TextTool.exe` and `TrnGen.exe` (VC6
+   SP5, the game's toolchain) to prove `msvc-6.00-8966` and the static
+   MFC.
 3. `dfbhd.exe`: the entry point and WinMain, then the systems one by one
    (file system and PFF archives, rendering, input, sound, network, game
    logic). Pin each `app` boundary from our `.map` when the link is ours.

@@ -1,3 +1,14 @@
 # Every function the scoreboard has verified byte-identical to the retail binaries
 # (target<TAB>function). Written by tools/ratchet.py update; `make progress`
 # fails if one of them stops matching.
+CMPRSSH1.DLL	sub_10001000
+CMPRSSH1.DLL	sub_100010f0
+CMPRSSH1.DLL	sub_10001160
+CMPRSSH1.DLL	sub_100011d0
+CMPRSSH1.DLL	sub_10001300
+CMPRSSH1.DLL	sub_100013e0
+CMPRSSH1.DLL	sub_10001430
+REVUPDAT.EXE	sub_4010d0
+REVUPDAT.EXE	sub_401140
+REVUPDAT.EXE	sub_401170
+REVUPDAT.EXE	sub_401290

@@ -1,0 +1,6 @@
+LIBRARY      Cmprssh0.dll
+
+EXPORTS
+    compress_buffer
+    expand_buffer
+    init_compression

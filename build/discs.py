@@ -57,6 +57,9 @@ the real one (the files overlap each other and the files after them on the
 disc). The real size is in the Bink header: the file ends where the next
 file on the disc starts. `install` writes them to <outdir>/cd/DFBHD/.
 
+The mod tools are the MODTools folder of the Team Sabre disc. No setup
+copies them. `install` writes them, as they are, into <outdir>/modtools/.
+
 `install` writes the game into <outdir>/game/ and the movies into
 <outdir>/cd/ (the build uses out/retail/dfbhd-ts-usa/). A file that is
 already correct stays. Each file is written to <name>.part, checked, and
@@ -493,11 +496,21 @@ def verify(outdir):
 # --- scan: the list, written again from the discs -----------------------------
 
 class Iso:
-    """The ISO 9660 file system of an image: {path: (extent, size)}."""
+    """The file system of an image: {path: (extent, size)}. The Joliet
+    directory when the disc has one (the long names that setup and the
+    game use), or else the ISO 9660 one (8.3 names)."""
     def __init__(self, img):
         self.img, self.files = img, {}
-        pvd = img.read(16 * SECTOR, SECTOR)
-        root = pvd[156:190]
+        root, self.joliet = None, False
+        for sec in range(16, 32):
+            vd = img.read(sec * SECTOR, SECTOR)
+            if vd[1:6] != b"CD001" or vd[0] == 255:
+                break
+            if vd[0] == 1 and root is None:
+                root = vd[156:190]
+            elif vd[0] == 2 and vd[88:91] in (b"%/@", b"%/C", b"%/E"):
+                root, self.joliet = vd[156:190], True
+                break
         self._walk(*struct.unpack_from("<I4xI", root, 2), "")
 
     def _walk(self, extent, size, prefix):
@@ -514,7 +527,7 @@ class Iso:
             p += n
             if name in (b"\0", b"\1"):
                 continue
-            name = name.decode("latin-1").split(";")[0]
+            name = name.decode("utf-16-be" if self.joliet else "latin-1").split(";")[0]
             if flags & 2:
                 self._walk(ext, sz, prefix + name + "/")
             else:
@@ -610,13 +623,15 @@ SETUPS = [
 ]
 MOVIES = ["DFBHD/DFBHDi.bik", "DFBHD/DFBHDm.bik", "DFBHD/DFBHDo.bik"]
 MOVIE_DISC = "bhd"
+MODTOOLS, MODTOOLS_DISC = "MODTools", "ts"
 HEAD = """\
 ## The retail game the build takes its data from: Delta Force: Black Hawk
 ## Down (USA, V1.5.0.11), as its setup installs it ("Large Install"), with
-## its expansion Team Sabre (USA, V1.2.0.0) installed over it, and the
-## movies the game plays from the disc. This list holds no game data. It
-## tells build/discs.py (`make retail`) which bytes of which disc image make
-## each file, and what each file must be (its size and SHA-256).
+## its expansion Team Sabre (USA, V1.2.0.0) installed over it, the movies
+## the game plays from the disc, and the mod tools of the Team Sabre disc.
+## This list holds no game data. It tells build/discs.py (`make retail`)
+## which bytes of which disc image make each file, and what each file must
+## be (its size and SHA-256).
 ## `build/discs.py scan` writes it again from the discs.
 ##
 ## D <id> <volume label> <volume blocks> <image size> <image SHA-256> <redump name>
@@ -625,7 +640,8 @@ HEAD = """\
 ##   of the .iso made from the redump .bin (2048-byte sectors).
 ## F <path> <size> <SHA-256>
 ##   One installed file: its path in the install (game/: the game directory;
-##   cd/: the files the game reads from the disc), its size and SHA-256.
+##   cd/: the files the game reads from the disc; modtools/: the Team Sabre
+##   disc's MODTools folder), its size and SHA-256.
 ## W copy|is <id>:<offset>:<length> ...
 ##   How to read the file before it: those byte ranges of the images (of a
 ##   disc image's 2048-byte-sector form), joined, are the file (copy), or
@@ -690,13 +706,20 @@ def scan(args):
     img = found[MOVIE_DISC][0]
     iso = Iso(img)
     for m in MOVIES:
-        _, (ext, _false_size) = iso.find(m)
+        real, (ext, _false_size) = iso.find(m)
         head = img.read(ext * SECTOR, 8)
         if head[:3] != b"BIK":
             raise ValueError(f"{m}: not a Bink file")
         size = struct.unpack_from("<I", head, 4)[0] + 8
-        path = "cd/" + m                # the Joliet name (as setup and the game name it)
+        path = "cd/" + real
         files[path.lower()] = (path, "copy", [(MOVIE_DISC, ext * SECTOR, size)])
+    # The mod tools: the disc's MODTools folder, as it is (no setup copies
+    # it; the player copies it from the disc)
+    img = found[MODTOOLS_DISC][0]
+    for real, (ext, size) in sorted(Iso(img).files.items()):
+        if real.lower().startswith(MODTOOLS.lower() + "/"):
+            path = "modtools/" + real[len(MODTOOLS) + 1:]
+            files[path.lower()] = (path, "copy", [(MODTOOLS_DISC, ext * SECTOR, size)])
     images = {i: found[i][0] for i in found}
     for _k, (path, kind, ranges) in sorted(files.items()):
         h, size = hashlib.sha256(), 0

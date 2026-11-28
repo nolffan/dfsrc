@@ -1,7 +1,9 @@
 # Delta Force: Black Hawk Down and Team Sabre, built from source.
 #
+#   make          build every binary that has source into src/built/Release/
 #   make retail   install the retail game from your two disc images (once),
 #                 and check it
+#   make progress how much of the build is byte-identical to the retail game
 #   make help     everything else
 #
 # Needs only docker on the host, the submodules (`git submodule update
@@ -22,17 +24,22 @@ DFSRC_ISOS ?=
 ISO_MOUNT := $(if $(DFSRC_ISOS),-v $(abspath $(DFSRC_ISOS)):/isos:ro -e DFSRC_ISOS=/isos)
 
 DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
-	-u $(shell id -u):$(shell id -g) -e HOME=/tmp/home \
+	-u $(shell id -u):$(shell id -g) -e HOME=/tmp/home $(if $(JOBS),-e DFSRC_JOBS=$(JOBS)) \
 	$(if $(DFSRC_IMAGE_CHECK),-e DFSRC_IMAGE_CHECK=$(DFSRC_IMAGE_CHECK)) \
 	$(if $(DFSRC_SKIP_RETAIL_CHECK),-e DFSRC_SKIP_RETAIL_CHECK=$(DFSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all image retail retail-list reference progress progress-update progress-ci \
+.PHONY: all game check-toolchain image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
-all: retail
+# Parallel compile jobs inside the build (build/build.mk); empty: one per CPU
+JOBS ?=
+
+all: game
 
 help:
+	@echo "make            build every binary that has source (build/compile.sh) into"
+	@echo "                src/built/Release/; make progress scores them"
 	@echo "make retail     install the retail game, Black Hawk Down with Team Sabre over it,"
 	@echo "                from your two disc images in isos/ into out/retail/dfbhd-ts-usa/"
 	@echo "                (once; game/ is the game, cd/ the movies it plays from the disc),"
@@ -42,17 +49,27 @@ help:
 	@echo "make reference  copy the retail binaries and their function tables into out/reference/"
 	@echo "make progress   score the build against the retail binaries; fails if a"
 	@echo "                function recorded in progress/identical.txt stops matching"
-	@echo "make progress-update  record the score in progress/ and README.md"
+	@echo "make progress-update  record the score in progress/ and its README.md"
 	@echo "make progress-ci  the check without the retail game: the build against"
 	@echo "                progress/hashes/ (finds no new matches)"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
-	@echo "make clean      remove out/ (and with it the installed retail game)"
+	@echo "make clean      remove out/ (and with it the installed retail game) and every build output"
 	@echo "make distclean  clean, and remove the docker image too"
 	@echo
 	@echo "Variables: DFSRC_ISOS=<dir> (your disc images, if not in isos/)"
 	@echo "           DFSRC_IMAGE_CHECK=0 (accept images not in isos/SHA256SUMS)"
 	@echo "           IMAGE_BUILD=0 (use the docker image as it is, as CI does)"
+
+TOOLCHAIN_FILES = ext/toolchains/msvc-6.00-8966/BIN/cl.exe ext/toolchains/msvc-6.00-8168/BIN/cl.exe \
+	ext/toolchains/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE ext/toolchains/msvc-7.10-3077/bin/cl.exe \
+	ext/toolchains/dxsdk-8.1/include/d3d8.h
+
+game: check-toolchain check-tools image
+	$(DOCKER_RUN) bash build/compile.sh
+
+check-toolchain:
+	@for f in $(TOOLCHAIN_FILES); do [ -f $$f ] || { echo "error: $$f not found -- the compilers are the ext/toolchains/ submodule: run git submodule update --init (ext/toolchains/README.md)" >&2; exit 1; }; done
 
 # IMAGE_BUILD=0: use $(IMAGE) as it is.
 IMAGE_BUILD ?= 1
@@ -98,7 +115,7 @@ shell: image
 	  -v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE) bash
 
 clean:
-	rm -rf out/
+	rm -rf out/ .build/ .wine/ src/built/
 
 distclean: clean
 	-docker rmi $(IMAGE)

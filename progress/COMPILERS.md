@@ -17,21 +17,27 @@ library's.
 | `dfbhd.exe` | cl 12.00.**8966** C++ ×167, C ×40 | link 6.00.8447 | `msvc-6.00-8966` | Provisional |
 | `dfbhdlc.exe` | cl 12.00.**8966** C++ ×167, C ×39 | link 6.00.8447 | `msvc-6.00-8966` | Provisional |
 | `dfbhdmed.exe` | cl 12.00.**8966** C++ ×20, C ×52; C 8168 ×2 | link 6.00 (no row) | `msvc-6.00-8966` | Provisional |
-| `APIClient.dll` | cl 12.00.**8966** C++ ×3 | link 6.00.8447 | `msvc-6.00-8966` | Provisional |
-| `CMPRSSH1.DLL` | cl 12.00.**8168** C ×24, C++ ×1 | link 6.00.8168 | `msvc-6.00-8168` | Provisional |
-| `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | Provisional |
+| `CMPRSSH1.DLL` | cl 12.00.**8168** C ×24, C++ ×1 | link 6.00.8168 | `msvc-6.00-8168` | **Proven**: 7 / 7 functions |
+| `REVUPDAT.EXE` | cl 12.00.**8168** C ×44, C++ ×1 | (no row) | `msvc-6.00-8168` | **Proven**: 4 / 5 functions |
 | `IBrowse.dll` | cl 13.10.**3077** C ×148, C++ ×33 | link 7.10.3077 | `msvc-7.10-3077` | Provisional |
 | `IBGL.dll` | cl 13.10.**3077** C ×113, C++ ×8 | link 7.10.3077 | `msvc-7.10-3077` | Provisional |
 | `UPDATE.EXE` | cl 13.00.**9466** C ×146, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
 | `pack.exe` | cl 13.00.**9466** C ×117, C++ ×2 | link 7.00 | **not held**: Visual C++ .NET 2002 | Needed |
+| `df4oed.exe` | cl 13.00.**9466** C ×166, C++ ×70 | link 7.00 | **not held**: Visual C++ .NET 2002, plus D3DX from `dxsdk-8.1` | Needed |
+| `TrnGen.exe` | cl 12.00.**8966** C++ ×10; C++ 8168 ×7 | (no row) | `msvc-6.00-8966`, static MFC 6 | Provisional |
+| `TextTool.exe` | cl 12.00.**8966** C ×7 | (no row) | `msvc-6.00-8966` | Provisional |
+| `nlascexp.dle` | cl 12.00.**8168** C++ ×6, C ×4 | link 6.00.8447 | `msvc-6.00-8168`, and the **3ds Max 5.1 SDK (not held)** | Needed |
 
 "Provisional" means that the Rich header names the toolchain, and no
 function has been compiled with it yet. A row becomes "proven" when the
 build matches functions with it.
 
-Not scored: `binkw32.dll` (RAD Game Tools, cl 13.00.9466) and
-`MSVCRT.DLL` (Microsoft). The modern build replaces `binkw32.dll` with an
-open-source Bink player.
+Not scored, because they are third-party: `binkw32.dll` (RAD Game Tools,
+cl 13.00.9466), `APIClient.dll` (Ideazon's client of the Zboard keyboard
+software: its `WM_ZBOARD_*` messages and `SOFTWARE\Ideazon\Zboard`; VC6
+SP5, 26 February 2003) and `MSVCRT.DLL` (Microsoft). The modern build
+replaces `binkw32.dll` with an open-source Bink player, and
+`APIClient.dll` with a stub.
 
 ## The game: `dfbhd.exe`, `dfbhdlc.exe`
 
@@ -63,11 +69,37 @@ Visual C++ 6.0 SP5 (`msvc-6.00-8966`), with the same CRT and D3DX rows as
 the game. Two C objects of build 8168 (VC6 RTM) are possibly from a static
 library. The link time is 22:30:09 on 22 December 2003.
 
+## The mod tools
+
+The *Team Sabre* disc has a `MODTools` folder. `make retail` copies it to
+`modtools/`. Its `pack.exe` is the same file as the game directory's.
+
+* `df4oed.exe`, the object editor (22 July 2003): Visual C++ .NET 2002
+  (9466). It links D3DX (cl 13.00.9178, masm 6.14.8444, 8 objects without
+  `@comp.id`) like the game. Three C++ objects of build 9044 (VC6 SP5 with
+  the Processor Pack, `msvc-6.00-9044`) are possibly from a static library.
+* `TrnGen.exe`, the terrain generator (15 October 2003): an MFC
+  application. The 55 C++ objects of build 8569 are the static MFC 6
+  (`nafxcw.lib` of `msvc-6.00-8966` is 8569). NovaLogic's code is 8966
+  ×10 and 8168 ×7; 18 objects have no `@comp.id`.
+* `TextTool.exe` (17 January 2003): VC6 SP5 and its static CRT. 5 objects
+  have no `@comp.id`.
+* `nlascexp.dle` (29 April 2003): a 3ds Max exporter plug-in. VC6 RTM
+  (8168), with the C runtime as `MSVCRT.dll`. Its `LibVersion` returns
+  0x13ec0800: `MAX_RELEASE` 5100, `MAX_API_NUM` 8. It needs the 3ds Max
+  5.1 SDK; `ext/toolchains/` has only the 3.0 and 4.0 SDKs. The
+  `implib 7.10.2179` rows are the SDK's import libraries.
+
 ## The DLLs and the updaters
 
-* `APIClient.dll` (26 February 2003): VC6 SP5 and its static CRT.
-* `CMPRSSH1.DLL` (5 November 2000) and `REVUPDAT.EXE`: VC6 RTM
-  (`msvc-6.00-8168`) and its static CRT.
+* `CMPRSSH1.DLL` (5 November 2000) and `REVUPDAT.EXE` (26 February 1999):
+  VC6 RTM (`msvc-6.00-8168`) and its static CRT, `/O2`. **Proven** by the
+  build (`src/CMPRSSH1/`, `src/REVUPDAT/`): the other revisions that we
+  hold (8447, 8966) give the same code for these sources, so the Rich
+  header decides. `CMPRSSH1.DLL` links to the retail file except for the
+  link time and two `KERNEL32` imports in each other's IAT slots (as
+  nolfsrc's `ltmsg.dll`, with the same linker). `REVUPDAT.EXE`'s
+  `RunProcess` stays near (its source tells why).
 * `IBrowse.dll` (17 December 2003) and `IBGL.dll` (15 January 2004):
   Visual C++ .NET 2003 (`msvc-7.10-3077`) with its static CRT. Each also
   has VC6 C objects (8966 ×19 in `IBrowse.dll`, 8799 ×13 in `IBGL.dll`):

@@ -1,9 +1,10 @@
 ## The retail game the build takes its data from: Delta Force: Black Hawk
 ## Down (USA, V1.5.0.11), as its setup installs it ("Large Install"), with
-## its expansion Team Sabre (USA, V1.2.0.0) installed over it, and the
-## movies the game plays from the disc. This list holds no game data. It
-## tells build/discs.py (`make retail`) which bytes of which disc image make
-## each file, and what each file must be (its size and SHA-256).
+## its expansion Team Sabre (USA, V1.2.0.0) installed over it, the movies
+## the game plays from the disc, and the mod tools of the Team Sabre disc.
+## This list holds no game data. It tells build/discs.py (`make retail`)
+## which bytes of which disc image make each file, and what each file must
+## be (its size and SHA-256).
 ## `build/discs.py scan` writes it again from the discs.
 ##
 ## D <id> <volume label> <volume blocks> <image size> <image SHA-256> <redump name>
@@ -12,7 +13,8 @@
 ##   of the .iso made from the redump .bin (2048-byte sectors).
 ## F <path> <size> <SHA-256>
 ##   One installed file: its path in the install (game/: the game directory;
-##   cd/: the files the game reads from the disc), its size and SHA-256.
+##   cd/: the files the game reads from the disc; modtools/: the Team Sabre
+##   disc's MODTools folder), its size and SHA-256.
 ## W copy|is <id>:<offset>:<length> ...
 ##   How to read the file before it: those byte ranges of the images (of a
 ##   disc image's 2048-byte-sector form), joined, are the file (copy), or
@@ -85,3 +87,71 @@ F	game/UPDATE.WIZ	85	0270f0cb74b1c0999fd9e968c6254084604ce0343bf15f55cea8e11d008
 W	is	ts:333834099:87
 F	game/VERSION.TXT	47	09d335c9194818d77fecc61f7ebbc84b1c36fc2dd86421b45e40a8157001086b
 W	is	bhd:182592034:51
+F	modtools/ammo.def	132002	eebdda645ed041856da40cf4301f68942c3af96afca8516517a88d0455ee390d
+W	copy	ts:589262848:132002
+F	modtools/df4oed.exe	839680	ee775cfe471997a15131c35804d122aedcad0426179a574c52a53c73fde4ab8b
+W	copy	ts:589395968:839680
+F	modtools/ITEMS.DEF	329469	24eceb78c302b4a586b238574dd459118a862ff436111f2cb6b44076e37c9f56
+W	copy	ts:590235648:329469
+F	modtools/MisList.txt	2046	2949faf195864770e88d15e6e92bb46f0759865222cf0992c1f9897e9e80c239
+W	copy	ts:590565376:2046
+F	modtools/Mod Tools List & Overview.pdf	59743	82cdc5f000f2b01bd31ab2eaca68527239bd19e6868b8151b11656ee39c2b9ff
+W	copy	ts:590567424:59743
+F	modtools/nlascexp.dle	94208	7067208ed8200b207f5f22da6a1f0b7026bcb153849936596cfd7d1450e33108
+W	copy	ts:590628864:94208
+F	modtools/Object Creation Tutorial.pdf	92518	2b4787548e3ac56a572320b64b9c3e74654cf1e24d0e1a586bcbd2c0685e0cb3
+W	copy	ts:590723072:92518
+F	modtools/OED Manual.pdf	295726	544d9885be4207d6a36ae2a2564323045bbb596e1345f130cafc98eeb119c598
+W	copy	ts:590817280:295726
+F	modtools/Pack tool Overview.pdf	62415	f316665b482a82d134730b03817455c91f2c9848eb5bbe152767c2dc82367b7c
+W	copy	ts:591114240:62415
+F	modtools/pack.exe	86016	cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c
+W	copy	ts:591177728:86016
+F	modtools/Sample Files/Jrubble1.tga	131116	d6c550e86eca55dc92f7457d04b5be58215ecfbd28c0c78271529b8410c99ca5
+W	copy	ts:566001664:131116
+F	modtools/Sample Files/KBulb.tga	49196	111f7082d5716d93ada68d9d4eba1db98c861f4d9682ad6762ed74bbb9559ce9
+W	copy	ts:566134784:49196
+F	modtools/Sample Files/oceil1.tga	196652	d0266e31a882e5c02846ca22b11517675aee483edd48f2401e51eb753046e30d
+W	copy	ts:566185984:196652
+F	modtools/Sample Files/packPFF.bat	375	01633b1019396b891013490814e6a384fee46ea49cc9f8f1a899c21bd59f07c5
+W	copy	ts:566384640:375
+F	modtools/Sample Files/quad_layout.jpg	10935	10097fe554445208378b092350e15cca7b798bb6e6890fe5bbfd5cac154079e2
+W	copy	ts:566386688:10935
+F	modtools/Sample Files/sample.cpt	5373159	69767bbcb58f147260cb02519c44e01011690a5e802683b652e346f48d0b2011
+W	copy	ts:566398976:5373159
+F	modtools/Sample Files/Sample.tga	786476	53265d0c88c32e06039bef68f30d302084cd3e4155b8f2983560338a087cfab5
+W	copy	ts:571772928:786476
+F	modtools/Sample Files/Sample.tpj	266	2b96d320f0dfa0ce5b4f197bea9a89715ab2ad0ef420a561ba4ca08b94cda314
+W	copy	ts:572561408:266
+F	modtools/Sample Files/Sample.trn	2245	73e7b22a61779ea4a3c50ae9a94d1339a674625a79044c7c7abb80e4c4fcba18
+W	copy	ts:572563456:2245
+F	modtools/Sample Files/Sample_c.psd	9381693	d5c6472b47c524212be3a26dcb878ab612e34a8e9c4c4ab68fdf1ecac557495d
+W	copy	ts:572567552:9381693
+F	modtools/Sample Files/Sample_c.tga	4194348	38b69ef60a62ac14b439c304d081305229f274296bdd8ea55d8e67c772a77b38
+W	copy	ts:581949440:4194348
+F	modtools/Sample Files/Sample_d.psd	1736697	91bebd33d9f389b1ad075463784961caf4054bacb608c1c012013454f0d0d0ea
+W	copy	ts:586145792:1736697
+F	modtools/Sample Files/Sample_d.raw	1048576	2a75246127832ea3d0cfef1a0bf60342d1ff8db7e49dc02cc31931ff230f58d5
+W	copy	ts:587882496:1048576
+F	modtools/Sample Files/Sample_f.pcx	3457	a767a8275b2b3d1e1a1c1063784202a262e0c07f8695b8f6303bd28919cf532d
+W	copy	ts:588931072:3457
+F	modtools/Sample Files/Sample_m.pcx	10113	a3da22b94ba559f2d95833057d363bdfa70ba02ce14a2dd17a888ae680ee377f
+W	copy	ts:588935168:10113
+F	modtools/Sample Files/Shed.3di	20450	4b77435709a0b58d2e3becb2527a95bad8af0a0745f56e78d9d1536515b8bc07
+W	copy	ts:588945408:20450
+F	modtools/Sample Files/ShedH.3da	6543	c2bcd1cd331b2f6380acb052c9eec265be7d661e608b7598efc2940a10ac70a1
+W	copy	ts:588965888:6543
+F	modtools/Sample Files/ShedH.ASE	114990	eee240fae5cf8f68b2f08e7d22c1abe022dc2a2746664aa64ced91b5eec43174
+W	copy	ts:588974080:114990
+F	modtools/Sample Files/ShedH.max	172032	3a77a80b9e4ecc6ae1ffdb886b0e67a18721aa2f080fa553f35db9563d6d3ab1
+W	copy	ts:589090816:172032
+F	modtools/Terrain Generator Overview.pdf	90784	07392c3f9914ead26c1cef5bf7f3ff9071c3eecc87c4b5a4781faaa916345d5e
+W	copy	ts:591263744:90784
+F	modtools/Text Tool Overview.pdf	85845	168125bbe64501d4269735d98c7a4318f20d64168f109152c093486a9599e691
+W	copy	ts:591355904:85845
+F	modtools/TextTool.exe	81920	61f4cdbc66d9314310bf1d86f6b46e2a460a3df1e2361a61ced1b255b079f3e0
+W	copy	ts:591441920:81920
+F	modtools/TrnGen.exe	204800	d019a645d22fd8647403b770eb1ed28f3b180478e6ed64d077499d314d957808
+W	copy	ts:591523840:204800
+F	modtools/weapon.def	115132	960e5ea739ab5d5c97e2f53663050c6982c61f9b4c8889da9c90287ec8debba7
+W	copy	ts:591728640:115132

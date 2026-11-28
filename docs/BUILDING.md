@@ -48,6 +48,8 @@ It does this one time; later runs only check the files.
 
 * `game/` is the game directory: *Black Hawk Down* as its setup installs
   it ("Large Install"), with *Team Sabre* installed over it.
+* `modtools/` is the `MODTools` folder of the *Team Sabre* disc, as it
+  is: the mod tools, their manuals and sample files. No setup installs it.
 * `cd/DFBHD/` holds the three movies (`DFBHDi.bik`, `DFBHDm.bik`,
   `DFBHDo.bik`). The game plays them from the disc; no setup installs
   them.
@@ -76,6 +78,27 @@ times the real size. Thus the files overlap each other and the files after
 them on the disc. The real size is in the Bink header. Each movie ends
 where the next file on the disc starts. Both discs have the same three
 movies.
+
+## `make`: the build
+
+`make` compiles and links each binary that has source into
+`src/built/Release/<binary>/` (`build/compile.sh`, `build/build.mk`). Each
+binary is a Visual C++ 6 project in a workspace of its own
+(`src/<binary>/<binary>.dsw`, `.dsp`), written for this project with the
+settings that the retail binary shows. `ext/tools/dsp2mk.py` reads the
+projects and writes the make rules (`.build/`). Each project has its own
+toolchain (`progress/COMPILERS.md`; `build/build.mk` sets it). The
+compilers run under Wine in the build container, in the prefix `.wine/`.
+They see `src/` as drive `S:` and `ext/toolchains/` as drive `T:`.
+
+A rebuild does again only what changed: a source, a header that it
+includes, or a command line (each output keeps its command in
+`<output>.cmd`). `JOBS=<n>` sets the number of parallel jobs.
+
+For one function at a time, `make shell` and `source build/env.sh` give
+`run_cl`, `run_link`, `run_lib` and `run_rc` (`CL_REV=<rev>` selects
+another toolchain), in the same environment as the build
+(`ext/tools/guides/02_the_loop.md`).
 
 ## The scoreboard
 

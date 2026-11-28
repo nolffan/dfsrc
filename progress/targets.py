@@ -37,16 +37,18 @@ is given a target by label or stem (`dfbhd.exe`, `dfbhd`).
 How the ranges were found: `ext/tools/libscan.py <image> <lib>...` puts
 each library's functions in the image. The libraries are those of the
 toolchain the Rich header names (COMPILERS.md): msvc-6.00-8966's libcmt.lib
-and libcpmt.lib for the VC6 SP5 images, msvc-6.00-8168's libcmt.lib for the
+and libcpmt.lib for the VC6 SP5 images (and nafxcw.lib, the static MFC,
+for TrnGen.exe), msvc-6.00-8168's libcmt.lib for the
 VC6 RTM ones, msvc-7.10-3077's libcmt.lib for the VC .NET 2003 ones (and,
 until a Visual C++ .NET 2002 toolchain is held, for the two 2002 ones), and
 the DirectX 8.1 SDK's d3dx8.lib. Every one of these images links the C
-runtime statically. The image's own code ends where the runtime's first
+runtime statically, except nlascexp.dle (MSVCRT.dll, msvc-6.00-8168's
+msvcrt.lib). The image's own code ends where the runtime's first
 unique hit starts. Until a binary has a link of ours, that boundary is
 "provisional", to be pinned from our .map (which names the library of
 every function) once there is one, as nolf2src did.
 
-The three game images link D3DX (d3dx8.lib: cl 13.00.9178, masm 6.14.8444,
+The three game images and df4oed.exe link D3DX (d3dx8.lib: cl 13.00.9178, masm 6.14.8444,
 and the Intel-compiled SSE objects d3dxmathsse*.obj, ssefasttable*.obj, the
 Rich header's objects without a @comp.id) as one block inside their own
 code: it is `middleware`. D3DX carries its own copies of the IJG JPEG
@@ -62,6 +64,7 @@ runs on to the runtime.
 REFERENCE = "out/reference"     # build/reference.sh writes it
 OUT = "out/progress"            # each run's functions.csv and summary.json
 DATA = "progress"               # the recorded baseline and the evidence
+README = "progress/README.md"   # the progress table (ext/tools/ratchet.py)
 
 # Every hex address cited in these source trees marks the address
 # `attempted` in a target with `cites`.
@@ -113,11 +116,6 @@ TARGETS = [
          middleware=[(0x004523dc, 0x00481ce3 + D3DX_SIZE_INFLATE_FAST)],
          third_party=["d3dx8.lib"]),
     # ---- the game's DLLs -----------------------------------------------
-    dict(label="APIClient.dll", what="NovaLogic's API client", kind="image",
-         shipped=REFERENCE + "/APIClient.dll", stem="APIClient",
-         built="src/built/Release/APIClient/APIClient.dll", optional=True,
-         # provisional: libcmt.lib from onexit.obj (0x10001c1a)
-         app=[(0x10001000, 0x10001c1a)]),
     dict(label="IBrowse.dll", what="the in-game web browser", kind="image",
          shipped=REFERENCE + "/IBrowse.dll", stem="IBrowse",
          built="src/built/Release/IBrowse/IBrowse.dll", optional=True,
@@ -152,4 +150,32 @@ TARGETS = [
          # provisional: libcmt.lib (7.10, standing in for 7.00) from
          # chkstk.obj (0x403f90)
          app=[(0x00401000, 0x00403f90)]),
+    # ---- the mod tools (the Team Sabre disc's MODTools folder) -----------
+    dict(label="df4oed.exe", what="the object editor (mod tool)", kind="image",
+         shipped=REFERENCE + "/df4oed.exe", stem="df4oed",
+         built="src/built/Release/df4oed/df4oed.exe", optional=True,
+         # provisional: libcmt.lib (7.10, standing in for 7.00) from
+         # atof.obj (0x48837c)
+         app=[(0x00401000, 0x0048837c)],
+         middleware=[(0x0044bfc0, 0x0047b982 + D3DX_SIZE_INFLATE_FAST)],
+         third_party=["d3dx8.lib"]),
+    dict(label="TrnGen.exe", what="the terrain generator (mod tool)", kind="image",
+         shipped=REFERENCE + "/TrnGen.exe", stem="TrnGen",
+         built="src/built/Release/TrnGen/TrnGen.exe", optional=True,
+         # static MFC 6 (nafxcw.lib, build 8569). provisional: nafxcw.lib's
+         # wincore.obj from 0x40a950, then libcmt.lib from 0x40af19, then
+         # nafxcw.lib again from 0x419072
+         app=[(0x00401000, 0x0040a950)]),
+    dict(label="TextTool.exe", what="the text tool (mod tool)", kind="image",
+         shipped=REFERENCE + "/TextTool.exe", stem="TextTool",
+         built="src/built/Release/TextTool/TextTool.exe", optional=True,
+         # provisional: libcmt.lib from isctype.obj (0x40696c)
+         app=[(0x00401000, 0x0040696c)]),
+    dict(label="nlascexp.dle", what="the 3ds Max 5.1 ASCII exporter (mod tool)",
+         kind="image",
+         shipped=REFERENCE + "/nlascexp.dle", stem="nlascexp",
+         built="src/built/Release/nlascexp/nlascexp.dle", optional=True,
+         # links the C runtime as MSVCRT.dll; provisional: msvcrt.lib's
+         # atonexit.obj from 0x1000e4cc
+         app=[(0x10001000, 0x1000e4cc)]),
 ]
