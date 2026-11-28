@@ -156,6 +156,10 @@ SOURCE=.\client.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\clientcmd.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\neticon.cpp
 # End Source File
 # Begin Source File
