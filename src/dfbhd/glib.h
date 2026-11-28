@@ -23,6 +23,14 @@ struct GVERTEX {
     ~GVERTEX() {}
 };
 
+// A color given by value (0x00rrggbb). Its constructor is not inline:
+// the link folded it into the game's identical CColor::CColor (0x41a7a0).
+struct GColor {
+    unsigned long color;
+    GColor(unsigned long c);
+    GColor(const GColor &c) { color = c.color; }
+};
+
 // The fog states of Ghw_SetBlendMode (gsnap.cpp): the render states
 // D3DRS_FOGTABLEMODE, FOGVERTEXMODE, RANGEFOGENABLE, FOGSTART, FOGEND
 // and FOGDENSITY.
@@ -43,6 +51,17 @@ public:
     int m_Id;                   // +0x04
     GObject(int type);          // 0x5b8900
     ~GObject();                 // 0x5b8940
+};
+
+// A 2D image (gimage.cpp): a texture and its frames.
+class GImage : public GObject {
+public:
+    char m_08[0x14 - 0x08];
+    int m_FrameHeight;          // +0x14
+    int Create(void *data, int width, int height, int format, DWORD flags);  // 0x5abfe0
+    void Draw(int *rect, GColor color);                         // 0x5ac3c0
+    void DrawFrame(int *rect, GColor color, int frame);         // 0x5ac5b0
+    void DrawScaled(int *rect, GColor color, int frame);        // 0x5ac820
 };
 
 // A vertex buffer that is filled from the start again when it is full
@@ -188,6 +207,18 @@ extern GHW g_Ghw;                                               // 0xe9e560
 // The interface of the library has C++ linkage: the functions that
 // create objects with `new` have unwind state for it, which a function
 // with C linkage does not have.
+
+// gimage.cpp: the functions of the game's C files (C linkage). Each one
+// keeps its caller's return address for the error report.
+extern "C" {
+int GImage_CreateTexture(GImage *img, void *data, int width, int height,
+                         int format, DWORD flags);              // 0x5ace40
+void GImage_Draw(GImage *img, int *rect, GColor color);         // 0x5ace80
+void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
+void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame);  // 0x5acef0
+int GImage_CreateFrames(GImage *img, void *data, int width, int height,
+                        int frameHeight, int format, DWORD flags); // 0x5acf30
+}
 
 // gimage.cpp, gfont.cpp, gobject.cpp
 void GImage_SetGamma(float gamma);                              // 0x5ab270
