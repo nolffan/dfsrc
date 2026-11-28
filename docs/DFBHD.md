@@ -87,7 +87,7 @@ Known so far:
 
 | Range | File | State |
 |---|---|---|
-| 0x401000.. | `action.cpp`: the action table (particles, sound sets, delays, animations, functions) | 3 functions |
+| 0x401000..0x401fd0 | `action.cpp`: the action table (particles, sound sets, control-register fades, delays, animations, functions) and its script parser. `.bss` 0x6632a0..0x67ac8c, strings 0x61f380..0x61f4aa | 12 functions: 10 identical, 2 near (`UpdateFades`, `ParseAction`) |
 
 ## The work
 

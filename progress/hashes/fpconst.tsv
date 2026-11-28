@@ -2,3 +2,10 @@
 ## retail images, for the check without them (`fpconst.py --targets --ci`;
 ## written by `--targets --hashes`). No retail bytes: SHA-256 hashes.
 ## <target> <module> <function> <offset> <width> <SHA-256 of the shipped constant>
+TrnGen.exe	Vector.obj	?normalize@@YA?AVVector@@V1@@Z	32	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+TrnGen.exe	Vector.obj	?normalize@@YA?AVVector@@V1@@Z	50	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
+TrnGen.exe	PMTri.obj	?ComputeNormal@Triangle@@QAEXXZ	250	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+TrnGen.exe	PMTri.obj	?NormalChange@Triangle@@QAEMPAVVertex@@0@Z	318	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+TrnGen.exe	PMTri.obj	?NormalChange@Triangle@@QAEMPAVVertex@@0@Z	334	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+TrnGen.exe	PMTri.obj	?Extent@Triangle@@QAEMPAVVertex@@0@Z	7	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+TrnGen.exe	PMTri.obj	?Extent@Triangle@@QAEMPAVVertex@@0@Z	189	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119

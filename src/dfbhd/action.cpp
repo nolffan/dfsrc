@@ -1,42 +1,60 @@
 // action.cpp -- the action table: named actions (particle effects, sound
-// sets, animations, functions), parsed from the game's action scripts.
-// Reconstructed for dfsrc from dfbhd.exe (0x401000..); the first object of
-// the link.
+// sets, control-register fades, animations, functions), parsed from the
+// game's action scripts. Reconstructed for dfsrc from dfbhd.exe
+// (0x401000..0x401fd0); the first object of the link.
 //
 // The table is 512 entries of 0xbc bytes (0x663480), set up the first
-// time it is searched. Only the fields that the code below touches are
-// named yet.
+// time it is searched. A script gives an action as
+//
+//     action <name>
+//         particle <name>            soundset <name>   soundsetend <name>
+//         particleuserpoint <name>   ctrlreg <name>    ctrlreginc <n>
+//         delaystart <n|auto>        delay <n|auto>    anim <name>
+//         function <name> [<n> ...]
+//     end
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include "action.h"
 
-struct ACTION {
-    int (*handler)(ACTION *action, char *args, int count);  // +0x00
-    int unknown04;
-    int unknown08;
-    int unknown0c;
-    int unknown10;
-    int unknown14;                                           // -1 when free
-    int unknown18;
-    int unknown1c;                                           // 0x2000
-    char unknown20[0x6a - 0x20];
-    char name[0xbc - 0x6a];                                  // +0x6a
+int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
+WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+int IsThirdPerson(void);                                     // 0x52ce00
+int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
+ITEMDEF *GetItemDef(int id);                                 // 0x40f4f0
+void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);      // 0x4ec330
+void AttachPoint(int *place, VECTOR *dir, int matrix[16], int attach, int, USERPOINT *point); // 0x4d3f30
+void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECTOR *pos,
+                  int firstperson, int flags);               // 0x481100
+void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
+                   USERPOINT *point, MODEL *model);          // 0x4ebec0
+int FindParticle(char *name);                                // 0x55cb30
+int FindSoundSet(char *name, void *sets);                    // 0x562a40
+int FindCtrlReg(char *name);                                 // 0x4f3770
+void Error(char *message);                                   // 0x4c5ee0
+
+extern OBJECT *g_Player;                                     // 0x96c290
+extern int g_unk7f2dd0;                                      // 0x7f2dd0
+extern int g_CtrlRegs[];                                     // 0xb5baf4
+extern char g_SoundSets[];                                   // 0x9fb900
+extern ACTIONFUNC g_ActionFuncs[];                           // 0x63b430
+extern int g_NumActionFuncs;                                 // 0x63b4f4
+
+// A running control-register fade: the register of the action goes up and
+// down by the action's step.
+struct FADE {
+    ACTION *action;
+    int count;
+    int value;
+    int step;
 };
 
-int DefaultAction(ACTION *action, char *args, int count);   // 0x401100
-
-ACTION g_Actions[512] = {{0}};                               // 0x663480
+FADE g_Fades[30];                                            // 0x6632a0
+ACTION g_Actions[512];                                       // 0x663480
 int g_ActionsInit;                                           // 0x67ac80
-
-// 0x4010b0
-void InitAction(ACTION *action)
-{
-    memset(action, 0, sizeof(ACTION));
-    action->handler = DefaultAction;
-    action->unknown08 = 0;
-    action->unknown0c = 0;
-    action->unknown14 = -1;
-    action->unknown1c = 0x2000;
-}
+int g_FadesInit;                                             // 0x67ac84
+ACTION *g_CurAction;                                         // 0x67ac88
 
 // 0x401000
 ACTION *FindAction(char *name)
@@ -55,6 +73,17 @@ ACTION *FindAction(char *name)
     return 0;
 }
 
+// 0x4010b0
+void InitAction(ACTION *action)
+{
+    memset(action, 0, sizeof(ACTION));
+    action->handler = DefaultAction;
+    action->soundset = 0;
+    action->soundsetend = 0;
+    action->unknown14 = -1;
+    action->ctrlreginc = 0x2000;
+}
+
 // 0x4010e0
 ACTION *FreeAction(void)
 {
@@ -64,5 +93,351 @@ ACTION *FreeAction(void)
     for (i = 0; i < 512; i++, action++)
         if (!action->name[0])
             return action;
+    return 0;
+}
+
+// 0x401100
+int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
+{
+    if (!action)
+        return 0;
+    StartFade(action, (int)weapon);
+    if (!target)
+        return 0;
+    SoundSetAction(action, weapon, target, &target->pos);
+    if (!weapon || weapon->unknown59 == 0x40)
+        SoundSetEndAction(action, weapon, target, &target->pos);
+    if (action->particle)
+        ParticleAction(action, weapon, target, 0);
+    if (weapon && weapon->mode == 2) {
+        if (!weapon->heat && weapon->def->soundset)
+            PlaySoundSet(weapon->def->soundset, &target->pos, target);
+        weapon->heat += weapon->def->stats->unknown24 + weapon->def->stats->unknown20
+            + weapon->unknown00 + 4;
+        if (weapon->heat > 20)
+            weapon->heat = 20;
+    }
+    return 0;
+}
+
+// 0x401230
+int StartFade(ACTION *action, int value)
+{
+    int i;
+
+    if (action->ctrlreg) {
+        for (i = 0; i < 30; i++) {
+            if (!g_Fades[i].action) {
+                g_Fades[i].action = action;
+                g_Fades[i].value = value;
+                g_Fades[i].step = action->ctrlreginc;
+                g_Fades[i].count = 1;
+                return 0;
+            }
+        }
+    }
+    return 0;
+}
+
+// 0x401290
+int SoundSetAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
+{
+    if (action->soundset) {
+        if (target == g_Player) {
+            PlaySoundSet(action->soundset, &target->pos, target);
+            return 0;
+        }
+        PlaySoundSet(action->soundset, pos, target);
+    }
+    return 0;
+}
+
+// 0x4012d0
+int SoundSetEndAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
+{
+    if (action->soundsetend) {
+        if (target == g_Player) {
+            PlaySoundSet(action->soundsetend, &target->pos, target);
+            return 0;
+        }
+        PlaySoundSet(action->soundsetend, pos, target);
+    }
+    return 0;
+}
+
+// 0x401310
+int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep)
+{
+    WEAPONDEF *def;
+    int id;
+    ITEMDEF *item;
+    PARTICLE particle;
+
+    if (!action->particle)
+        return 0;
+    if (weapon && weapon->def)
+        def = weapon->def;
+    else
+        def = FindWeaponDef(target->weapondef);
+    memset(&particle, 0, sizeof(particle));
+    if (ParticlePosition(&particle, target, action, def))
+        particle.type = 2;
+    particle.particle = action->particle;
+    particle.keep = keep;
+    particle.weapon = weapon;
+    particle.target = target;
+    id = SpawnParticle(&particle, 0);
+    if (weapon) {
+        item = GetItemDef(def->item);
+        if (item->shake && weapon->mode == 2)
+            ShakeCamera(target, &particle.pos, item->shakeamount);
+        if (keep) {
+            weapon->particle = id;
+            weapon->particlemode = weapon->mode;
+        }
+    }
+    return 0;
+}
+
+// 0x4013f0
+USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, WEAPONDEF *def)
+{
+    int firstperson;
+    VECTOR dir;
+    int place[6];
+    int matrix[16];
+    USERPOINT *point;
+    MODEL *model;
+
+    if (g_Player == target && !g_unk7f2dd0 && !IsThirdPerson())
+        firstperson = 1;
+    else
+        firstperson = 0;
+    model = def->model;
+    point = 0;
+    if (model && action->point && model->numpoints)
+        point = &model->points[action->point - 1];
+    if (target == g_Player && firstperson && def->fpmodel) {
+        model = def->fpmodel;
+        if (model && action->fppoint && model->points)
+            point = &model->points[action->fppoint - 1];
+    }
+    if (!point || !model || !model->points) {
+        particle->pos = target->pos;
+        return point;
+    }
+    if (target->attach && (!def->fpmodel || !firstperson)) {
+        memset(place, 0, sizeof(place));
+        AttachPoint(place, &dir, matrix, target->attach, 0, point);
+    } else {
+        if (g_Player == target)
+            ObjectMatrix(target, point, matrix, (VECTOR *)place, firstperson, 0);
+        else
+            ObjectMatrix(target, point, matrix, (VECTOR *)place, 0, 0);
+        if ((def->fpmodel && firstperson) || !target->attach)
+            PointPosition((VECTOR *)place, matrix, &dir, target, point, model);
+    }
+    particle->pos = *(VECTOR *)place;
+    particle->particle = action->particle;
+    particle->dir = dir;
+    particle->type = 2;
+    return point;
+}
+
+// 0x4015d0
+// near: the add of value and step has its operands in the other order
+// (retail loads value, then adds step; ours loads step, then adds value).
+void UpdateFades(void)
+{
+    int step;
+    int value;
+    int i;
+
+    if (!g_FadesInit) {
+        for (i = 0; i < 30; i++) {
+            g_Fades[i].action = 0;
+            g_Fades[i].count = 0;
+        }
+        g_FadesInit = 1;
+    }
+    for (i = 0; i < 30; i++) {
+        if (!g_Fades[i].action || g_Fades[i].action < g_Actions || g_Fades[i].action > &g_Actions[511])
+            continue;
+        step = g_Fades[i].step;
+        value = g_Fades[i].value + step;
+        if (value < 0) {
+            value = 0;
+            step = -step;
+            if (--g_Fades[i].count <= 0) {
+                g_Fades[i].action = 0;
+                continue;
+            }
+        } else if (value > 0xffff) {
+            value = 0xffff;
+            step = -step;
+        }
+        if (value > 0x10000)
+            g_CtrlRegs[g_Fades[i].action->ctrlreg] = 0x10000;
+        else
+            g_CtrlRegs[g_Fades[i].action->ctrlreg] = value;
+        g_Fades[i].value = value;
+        g_Fades[i].step = step;
+    }
+}
+
+// 0x401680
+ACTION *CurrentAction(void)
+{
+    return g_CurAction;
+}
+
+static void ActionError(char *msg, char *name, char *what)
+{
+    sprintf(msg, "Error parsing action %s", name);
+    if (what) {
+        strcat(msg, ": ");
+        strcat(msg, what);
+    }
+    Error(msg);
+}
+
+static ACTIONFUNC *FindActionFunc(char *name)
+{
+    int i;
+
+    for (i = 0; i < g_NumActionFuncs; i++)
+        if (!_stricmp(name, g_ActionFuncs[i].name))
+            return &g_ActionFuncs[i];
+    return 0;
+}
+
+// 0x401690
+// near: ours keeps the constant 0 in edi for the whole function (the
+// "g_CurAction = 0" of "end" makes the allocator do it; without that store
+// the tests are retail's "mov; test"). Retail stores the zero in eax that
+// the _stricmp returned. Also the two "delaystart"/"delay" blocks share
+// their atoi tails in the other direction (retail jumps from the first
+// block into the second).
+int ParseAction(TOKENS *tokens, int unused, char *prefix)
+{
+    char name[64];
+    char msg[256];
+    char *key;
+    ACTION *action;
+    ACTIONFUNC *func;
+
+    if (tokens) {
+    key = tokens->token[0];
+    if (!_stricmp(key, "action")) {
+        if (g_CurAction) {
+            ActionError(msg, tokens->token[1], "forgot an end");
+            return 1;
+        }
+        if (prefix) {
+            strcpy(name, prefix);
+            strcat(name, "_");
+            strcat(name, tokens->token[1]);
+        } else
+            strcpy(name, tokens->token[1]);
+        action = FindAction(name);
+        if (!action)
+            action = FreeAction();
+        if (!action) {
+            ActionError(msg, tokens->token[1], "ran out of action table space");
+            return 1;
+        }
+        InitAction(action);
+        strcpy(action->name, name);
+        g_CurAction = action;
+        return 0;
+    }
+    if (!_stricmp(key, "end")) {
+        g_CurAction = 0;
+        return 0;
+    }
+    if (!g_CurAction)
+        return 0;
+    if (!_stricmp(key, "particle")) {
+        int particle = FindParticle(tokens->token[1]);
+        if (!particle) {
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 1;
+        }
+        g_CurAction->particle = particle;
+    } else if (!_stricmp(key, "particleuserpoint")) {
+        strcpy(g_CurAction->userpoint, tokens->token[1]);
+    } else if (!_stricmp(key, "soundset")) {
+        int soundset = FindSoundSet(tokens->token[1], g_SoundSets);
+        if (!soundset) {
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 1;
+        }
+        g_CurAction->soundset = soundset;
+    } else if (!_stricmp(key, "soundsetend")) {
+        int soundset = FindSoundSet(tokens->token[1], g_SoundSets);
+        if (!soundset) {
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 1;
+        }
+        g_CurAction->soundsetend = soundset;
+    } else if (!_stricmp(key, "delaystart")) {
+        g_CurAction->delaystart = !_stricmp("auto", tokens->token[1]) ? -1 : atoi(tokens->token[1]);
+    } else if (!_stricmp(key, "delay") || !_stricmp(key, "delayend")) {
+        g_CurAction->delay = !_stricmp("auto", tokens->token[1]) ? -1 : atoi(tokens->token[1]);
+    } else if (!_stricmp(key, "ctrlreginc")) {
+        g_CurAction->ctrlreginc = atoi(tokens->token[1]);
+    } else if (!_stricmp(key, "ctrlreg")) {
+        int ctrlreg = FindCtrlReg(tokens->token[1]);
+        if (!ctrlreg) {
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 1;
+        }
+        g_CurAction->ctrlreg = ctrlreg;
+    } else if (!_stricmp(key, "anim")) {
+        strcpy(g_CurAction->anim, tokens->token[1]);
+    } else if (!_stricmp(key, "function")) {
+        func = FindActionFunc(tokens->token[1]);
+        if (!func) {
+            g_CurAction->handler = DefaultAction;
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 0;
+        }
+        g_CurAction->handler = func->handler;
+        if (tokens->count - 2 < func->params) {
+            sprintf(msg, "Couldn't find %s (%s) for action (%s)", "bad function params", tokens->token[1], g_CurAction->name);
+            Error(msg);
+            return 1;
+        }
+        switch (tokens->count) {
+        case 3:
+            g_CurAction->param = atoi(tokens->token[2]);
+            break;
+        case 4:
+            g_CurAction->param = atoi(tokens->token[2]) << 16;
+            g_CurAction->param |= atoi(tokens->token[3]) & 0xffff;
+            break;
+        case 5:
+            g_CurAction->param = atoi(tokens->token[2]) << 16;
+            g_CurAction->param |= (unsigned char)atoi(tokens->token[3]) << 8;
+            g_CurAction->param |= atoi(tokens->token[4]) & 0xff;
+            break;
+        case 6:
+            g_CurAction->param = atoi(tokens->token[2]) << 24;
+            g_CurAction->param |= (atoi(tokens->token[3]) & 0xff) << 16;
+            g_CurAction->param |= (unsigned char)atoi(tokens->token[4]) << 8;
+            g_CurAction->param |= atoi(tokens->token[5]) & 0xff;
+            break;
+        }
+    } else if (!_stricmp(key, "delaystart")) {
+        g_CurAction->delaystart = !_stricmp("auto", tokens->token[1]) ? -1 : atoi(tokens->token[1]);
+    } else if (!_stricmp(key, "delay") || !_stricmp(key, "delayend")) {
+        g_CurAction->delay = !_stricmp("auto", tokens->token[1]) ? -1 : atoi(tokens->token[1]);
+    }
+    }
     return 0;
 }
