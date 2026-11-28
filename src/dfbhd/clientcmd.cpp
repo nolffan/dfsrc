@@ -26,21 +26,8 @@ void SendUnknown30(void);
 void Unknown427a10(void);
 }
 
-// A player of the list of the server (neticon.cpp).
-struct PLAYER {
-    char unknown00[0x10];
-    char used;                                  // +0x10
-    char unknown11[0x14 - 0x11];
-    char *name;                                 // +0x14
-    char *text18;                               // +0x18
-    char *pcid;                                 // +0x1c
-};
-
-extern "C" PLAYER *GetPlayer(void *l, int i);                // 0x428730
-
 extern int g_ClientDebugMsgs;                                // 0x71f19c
 extern char g_7c7236;                                        // 0x7c7236
-extern void *g_PlayerList;                                   // 0x7c72b4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_NovaWorld;                                      // 0x9f218c
 extern int g_9f2190;                                         // 0x9f2190
@@ -156,17 +143,17 @@ int ClientCommand(char *cmd)
             n = atol(argv[1]);
             pl = GetPlayer(g_PlayerList, n);
             if (pl && pl->used) {
-                if (!*pl->pcid) {
+                if (!*pl->text1c) {
                     sprintf(text, "Player #%ld's PCID is not known.", n);
                     Report(text, g_ReportColor, 0x3a2);
                     return 1;
                 }
-                if (FindBan(g_BanList, pl->pcid)) {
+                if (FindBan(g_BanList, pl->text1c)) {
                     sprintf(text, "Player #%ld \"%s\" already in ban list.", n, pl->name);
                     Report(text, g_ReportColor, 0x3a2);
                     return 1;
                 }
-                if (AddBan(g_BanList, pl->pcid, pl->name))
+                if (AddBan(g_BanList, pl->text1c, pl->name))
                     SaveBans("banlist.txt");
                 sprintf(text, "Added player #%ld \"%s\" to ban list.", n, pl->name);
                 Report(text, g_ReportColor, 0x3a2);
@@ -198,12 +185,12 @@ int ClientCommand(char *cmd)
                 Report(text, g_ReportColor, 0x3a2);
                 return 1;
             }
-            if (!*pl->pcid) {
+            if (!*pl->text1c) {
                 sprintf(text, "Player #%ld's PCID is not known.", n);
                 Report(text, g_ReportColor, 0x3a2);
                 return 1;
             }
-            ban = FindBan(g_BanList, pl->pcid);
+            ban = FindBan(g_BanList, pl->text1c);
             if (ban) {
                 if (g_BanList) {
                     RemoveBan(&ban);

@@ -2,8 +2,9 @@
 // the CRC-32 of a block, the hexadecimal numbers, the tokenizer of the
 // script lines and the parsers of the token files (a plain text file, or
 // a coded file that starts with "SCR\1").
-// Reconstructed for dfsrc from dfbhd.exe (0x4c5ee0..0x4c6620). The name
-// of the file is ours.
+// Reconstructed for dfsrc from dfbhd.exe (0x4c5e90..0x4c6620). The name
+// of the file is ours; HasExtension (0x4c5e90) is put here for its subject
+// (the boundary with links.cpp is not proven).
 
 #include <stdio.h>
 #include <string.h>
@@ -18,6 +19,7 @@ void LoadFile(char *name, void *data);                       // 0x564b30
 void MemFree(void *p);                                       // 0x563a20
 void Unknown4af9b0(void);
 
+int HasExtension(char *name, char *ext);
 void Error(char *message);
 void Unknown4c5f80(void);
 void SetExtension(char *name, char *ext);
@@ -34,6 +36,21 @@ extern unsigned int g_CrcTable[256];                         // 0x641e90
 extern char g_NoText[];                                      // 0x71e014
 extern TOKENS g_Tokens;                                      // 0xa03510
 extern char g_TokenLine[1001];                               // 0xa0458c
+
+// 0x4c5e90: has name the extension ext (with its dot)? Two names of 0
+// are equal.
+int HasExtension(char *name, char *ext)
+{
+    if (!name) {
+        if (!ext)
+            return 1;
+    } else if (ext) {
+        while (*name && *name != '.')
+            name++;
+        return !_stricmp(ext, name);
+    }
+    return 0;
+}
 
 // 0x4c5ee0: writes a message and the time to _errlog.txt.
 void Error(char *message)

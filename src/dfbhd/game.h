@@ -202,4 +202,64 @@ struct HITRAY2 {
     int unknown80;                              // +0x80
 };
 
+// An entry of the first list of a CLINKS (0x0c bytes).
+struct LINK {
+    int a;
+    int b;
+    int value;
+};
+
+// An entry of the second list of a CLINKS (0x14 bytes).
+struct LINK2 {
+    int key;                                    // +0x00
+    int b;                                      // +0x04
+    unsigned int count;                         // +0x08
+    unsigned int limit;                         // +0x0c
+    int unknown10;
+};
+
+// Two lists that grow (links.cpp; 0x20 bytes).
+struct CLINKS {
+    int grow;                                   // +0x00, 64
+    int max;                                    // +0x04
+    LINK *links;                                // +0x08
+    int count;                                  // +0x0c
+    int grow2;                                  // +0x10, 8
+    int max2;                                   // +0x14
+    LINK2 *links2;                              // +0x18
+    int count2;                                 // +0x1c
+
+    CLINKS();
+    ~CLINKS();
+    void Free(void);
+    int Resize(int n);
+    LINK *Add(int a, int b, int c);
+    int Resize2(int n);
+    LINK *Find(int a, int b)
+    {
+        LINK *link;
+        int i;
+
+        link = links;
+        for (i = count; i > 0; i--, link++)
+            if (link->a == a && link->b == b)
+                return link;
+        return 0;
+    }
+    void Reset(void)
+    {
+        Resize(0);
+        Resize2(0);
+        memset(this, 0, sizeof(*this));
+        max = 0;
+        links = 0;
+        count = 0;
+        max2 = 0;
+        links2 = 0;
+        count2 = 0;
+        grow = 64;
+        grow2 = 8;
+    }
+};
+
 #endif

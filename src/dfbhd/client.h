@@ -141,4 +141,71 @@ inline int ISqrt(int v)
     return v;
 }
 
+// A player of the list of the server (0x2c bytes).
+struct PLAYERLIST;
+
+struct PLAYER {
+    PLAYERLIST *list;                           // +0x00
+    PLAYER *prev;                               // +0x04
+    PLAYER *next;                               // +0x08
+    int index;                                  // +0x0c
+    char used;                                  // +0x10
+    char unknown11;                             // +0x11
+    unsigned char id;                           // +0x12
+    char unknown13;                             // +0x13
+    char *name;                                 // +0x14
+    char *text18;                               // +0x18
+    char *text1c;                               // +0x1c, the PCID (the id of the player's computer)
+    int key;                                    // +0x20
+    int unknown24;                              // +0x24
+    char unknown28;                             // +0x28
+    char unknown29;                             // +0x29
+};
+
+// A chain of the players of the list.
+struct PLAYERCHAIN {
+    PLAYER *head;
+    PLAYER *tail;
+    int count;
+
+    void Add(PLAYER *p);
+};
+
+// The players of the server (0x2c bytes and the entries and texts that
+// follow them in the same block).
+struct PLAYERLIST {
+    int count;                                  // +0x00
+    int namesize;                               // +0x04
+    int size1c;                                 // +0x08
+    int size18;                                 // +0x0c
+    PLAYERCHAIN used;                           // +0x10
+    PLAYERCHAIN avail;                          // +0x1c, the free entries
+    PLAYER *players;                            // +0x28
+};
+
+inline void PLAYERCHAIN::Add(PLAYER *p)
+{
+    PLAYER *last = tail;
+
+    p->prev = last;
+    p->next = 0;
+    if (last)
+        last->next = p;
+    else
+        head = p;
+    if (p->next)
+        p->next->prev = p;
+    else
+        tail = p;
+    count++;
+}
+
+extern PLAYERLIST *g_PlayerList;                             // 0x7c72b4
+
+extern "C" {
+PLAYER *GetPlayer(PLAYERLIST *l, int i);                     // 0x428730
+PLAYER *FindPlayerKey(PLAYERLIST *l, int key);               // 0x428770
+void SetPlayer13(PLAYER *p, char a, char b);                 // 0x428890
+}
+
 #endif

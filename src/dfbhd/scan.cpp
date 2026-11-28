@@ -411,7 +411,7 @@ int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle)
             }
         }
     done:
-        rank = base + (-angle >> 12);
+        rank = base + ((0 - angle) >> 12);
         if (obj->def->category == 3 && (obj->flags & 0x20000))
             rank = 0x7fffffff;
         break;
