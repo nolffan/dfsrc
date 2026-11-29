@@ -12,9 +12,6 @@ extern GFOG g_Fog2;                 // 0xe96730
 extern DWORD g_BlendMode;           // 0xe96820
 extern DWORD g_BackColor;           // 0xe96848
 extern GHWCAPS g_Caps;              // 0xe96798 (glib.cpp)
-extern int g_StageValue[];          // 0xe9e6b8 (gdevice.cpp)
-extern int g_StageSet[];            // 0xe9eab8
-extern int g_E9e6b4;                // 0xe9e6b4
 
 // 0x5aa7e0: Ghw_Snapshot, todo.
 
@@ -151,17 +148,17 @@ int Ghw_SetStageOverride(int stage, int value)
 {
     if (stage <= 0 || stage > 6)
         return -1;
-    g_StageValue[stage] = value;
+    g_Ghw.m_OverrideVal[stage] = value;
     if (value == -1) {
-        g_StageSet[stage] = 0;
+        g_Ghw.m_Override[stage] = 0;
         return 0;
     }
-    g_StageSet[stage] = 1;
+    g_Ghw.m_Override[stage] = 1;
     return 0;
 }
 
 // 0x5aafd0
 void Ghw_SetE9e6b4(int v)
 {
-    g_E9e6b4 = v;
+    g_Ghw.m_154 = v;
 }

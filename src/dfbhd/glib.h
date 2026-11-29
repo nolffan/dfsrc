@@ -183,9 +183,12 @@ struct GSTAGEDESC {
 };
 
 // The descriptor with two words of GLib2's own (0xac bytes).
-struct GPERM : GSTAGEDESC {
+struct GPERMDATA : GSTAGEDESC {
     DWORD m_a4;                 // +0xa4
     DWORD m_a8;                 // +0xa8
+};
+
+struct GPERM : GPERMDATA {
     GPERM(const GSTAGEDESC &d)
     {
         color[0] = d.color[0];
@@ -202,17 +205,30 @@ struct GPERM : GSTAGEDESC {
     }
 };
 
+// One entry of gpermute.cpp's table of the different texture stages
+// (0xe9f868, 1024 entries): the blend mode that made it (or -1 for a
+// descriptor that the game gave) and the descriptor.
+struct GPERMENTRY {
+    DWORD key;                      // +0x00
+    int m_04;                       // +0x04
+    GPERMDATA perm;                 // +0x08
+};
+
 class GMaterial : public GObject {
 public:
-    DWORD m_Flags;                  // +0x08
+    DWORD m_Flags;                  // +0x08: 1 colours, 2 m_44, 4
     GTexture *m_pTex;               // +0x0c
-    int m_10, m_14;                 // +0x10
+    GTexture *m_pTex2;              // +0x10
+    int m_14;                       // +0x14
     DWORD m_Mode;                   // +0x18
-    int m_1c, m_20, m_24, m_28;     // +0x1c
-    int m_2c, m_30, m_34, m_38;     // +0x2c
+    int m_Color[4];                 // +0x1c
+    DWORD m_Blend;                  // +0x2c
+    int m_Alpha;                    // +0x30
+    GPERMENTRY *m_pPerm;            // +0x34
+    int m_38;                       // +0x38
     BYTE m_StageA[4];               // +0x3c: see SetStages
     BYTE m_StageB[4];               // +0x40
-    int m_44;                       // +0x44
+    BYTE m_44[4];                   // +0x44
     GMaterial *m_pNext;             // +0x48
 
     GMaterial();                                                // 0x5b2470
@@ -225,7 +241,14 @@ public:
     void SetBlend(DWORD blend);                                 // 0x5b2570
     void SetAlpha(int a, int b);                                // 0x5b2630
     void SetPermutation(GPERM *perm, int pass);                // 0x5b2660
+    void SetStage(int i, BYTE a, BYTE b);                       // 0x5b2720
     void SetStages(BYTE a, BYTE b);                             // 0x5b2740
+    void ClearFlag4();                                          // 0x5b2770
+    void Set44(BYTE *v);                                        // 0x5b2780
+    void Set44(BYTE a, BYTE b, BYTE c, BYTE d);                 // 0x5b27a0
+    int SetTextures();                                          // 0x5b27e0
+    int SetLighting(DWORD flags);                               // 0x5b2a90
+    int SetStageStates();                                       // 0x5b2b30
     int Select(DWORD flags);                                    // 0x5b2d80
     static void DestroyAll();                                   // 0x5b23e0
     static int IsValid(GMaterial *m);                           // 0x5b2440
@@ -258,17 +281,26 @@ public:
     int m_OS;                       // +0x054: 1 Windows 95, 2 98, 3 NT, 4 2000, 5 XP
     unsigned m_NumAdapters;         // +0x058
     unsigned m_Adapter;             // +0x05c
-    char m_60[0xb4 - 0x60];
+    char m_60[0xac - 0x60];
+    int m_ForceStates;              // +0x0ac: set the render states also when they seem set
+    int m_b0;                       // +0x0b0
     int m_bStencil;                 // +0x0b4
     int m_bColor32;                 // +0x0b8
-    char m_bc[0xf8 - 0xbc];
+    int m_bc;                       // +0x0bc
+    int m_c0, m_c4, m_c8, m_cc, m_d0; // +0x0c0: from the flags of Select
+    int m_TexClamp[4];              // +0x0d4: of the textures of the stages
+    int m_TexFlag1[4];              // +0x0e4
+    int m_f4;                       // +0x0f4
     int m_InClear;                  // +0x0f8
     int m_ClearColor;               // +0x0fc
     int m_bReady;                   // +0x100
     char m_104[0x148 - 0x104];
     int m_Dirty;                    // +0x148
     int m_Frames;                   // +0x14c
-    char m_150[0x958 - 0x150];
+    int m_150;                      // +0x150
+    int m_154;                      // +0x154: Ghw_SetE9e6b4
+    int m_OverrideVal[0x100];       // +0x158: Ghw_SetStageOverride
+    int m_Override[0x100];          // +0x558
     void (*m_pfnLost)();            // +0x958: before a reset
     void (*m_pfnRestored)();        // +0x95c: after it
 
@@ -305,7 +337,6 @@ public:
     static void RestoreAll();                                   // 0x5b5bf0
 };
 
-void GMaterial_ResetStates();                                   // 0x5b3090
 
 extern GHW g_Ghw;                                               // 0xe9e560
 
@@ -472,7 +503,10 @@ void Ghw_SetFog(float start, float end, int linear);           // 0x5aadf0
 IDirect3DDevice8 *Ghw_GetDevice();                              // 0x5aaf80
 int Ghw_SetStageOverride(int stage, int value);                 // 0x5aaf90
 void Ghw_SetE9e6b4(int v);                                      // 0x5aafd0
-void GMaterial_Draw2D(int a, int b, int c);                     // 0x5b2bd0
+void GMaterial_Draw2D(int stage, int mode, int matrix);          // 0x5b2bd0
+
+// gpermute.cpp
+void GMaterial_ResetStates();                                   // 0x5b3090
 
 // gversion.cpp: the table of the interface that the game gets.
 #define GHW_VERSION 3

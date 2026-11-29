@@ -1,0 +1,551 @@
+// gpermute.cpp -- GLib2's materials: their textures and their blend, the
+// table of the different texture stage descriptors ("permutations")
+// that the materials share, and the selection of a material on the
+// device.
+// Reconstructed for dfsrc from dfbhd.exe (0x5b23c0..0x5b5330).
+
+#include <stdio.h>
+#include <string.h>
+#include <windows.h>
+#include <d3d8.h>
+#include "glib.h"
+
+GTexture *g_StageTex[32];           // 0xe9f728: the textures that SetColors names
+BYTE g_ForceB[4];                   // 0xe9f7a8: the stages that override
+BYTE g_ForceA[4];                   // 0xe9f7ac: those of the materials
+BYTE g_StageMode[4];                // 0xe9f7b0: the mode of each stage now
+int g_NumStages;                    // 0xe9f7b4
+int g_NumPerms;                     // 0xe9f864
+GPERMENTRY g_Perms[1024];           // 0xe9f868
+GMaterial *g_MatList;               // 0xecc868
+int g_SrcBlend;                     // 0xe9f7bc: the blend states now
+int g_DestBlend;                    // 0xe9f7c0
+int g_BlendOn;                      // 0xe9f7c4
+extern int g_83c;                   // 0xe9683c (glib.cpp)
+extern char g_Msg[];                // 0xe9f028
+extern BYTE g_StageDesc[][64];      // 0xe9f128
+
+GPERMDATA *MakePermutation(DWORD blend);                            // 0x5b3500
+void SelectPermutation(GPERMDATA *perm);                            // 0x5b3110
+GPERMENTRY *FindAlphaPermutation(DWORD blend, int alpha);       // 0x5b2ed0
+void SelectBlend(GPERMDATA *perm);                              // 0x5b2f70
+GPERMDATA *MakeAlphaPermutation(DWORD blend, int alpha);       // 0x5b3770
+void GetOverridePermutation(int n, GPERMDATA *perm, int a);   // 0x5b4850
+
+// 0x5b23e0
+void GMaterial::DestroyAll()
+{
+    g_NumPerms = 0;
+    while (g_MatList)
+        delete g_MatList;
+    memset(g_StageTex, 0, sizeof(g_StageTex));
+    *(DWORD *)g_ForceA = 0;
+    *(DWORD *)g_ForceB = 0;
+    *(DWORD *)g_StageMode = 0;
+}
+
+// 0x5b2440
+int GMaterial::IsValid(GMaterial *m)
+{
+    GMaterial *p;
+
+    for (p = g_MatList; p; p = p->m_pNext)
+        if (p == m)
+            return 1;
+    return 0;
+}
+
+// 0x5b2470
+GMaterial::GMaterial() : GObject(2)
+{
+    m_Flags = (m_Flags & ~3) | 4;
+    m_pTex = m_pTex2 = (GTexture *)(m_14 = m_Mode = 0);
+    m_Color[0] = m_Color[1] = m_Color[2] = m_Color[3] = 0;
+    m_Blend = 0;
+    m_Alpha = 0;
+    m_pPerm = 0;
+    m_38 = 0;
+    memset(m_StageA, 0, sizeof(m_StageA));
+    memset(m_StageB, 0, sizeof(m_StageB));
+    m_pNext = g_MatList;
+    g_MatList = this;
+}
+
+// 0x5b24d0
+GMaterial::~GMaterial()
+{
+    GMaterial *p;
+
+    if (g_MatList == this) {
+        g_MatList = m_pNext;
+    } else {
+        for (p = g_MatList; p; p = p->m_pNext)
+            if (p->m_pNext == this)
+                p->m_pNext = m_pNext;
+    }
+}
+
+// 0x5b2500. The material takes its four textures from g_StageTex.
+void GMaterial::SetColors(int a, int b, int c, int d)
+{
+    m_Flags |= 1;
+    m_Color[0] = a;
+    m_Color[1] = b;
+    m_Color[2] = c;
+    m_Color[3] = d;
+}
+
+// 0x5b2530
+void GMaterial::SetTexture(GTexture *t)
+{
+    m_pTex = t;
+}
+
+// 0x5b2540
+void GMaterial::SetTexture2(GTexture *t)
+{
+    m_pTex2 = t;
+}
+
+// 0x5b2550
+void GMaterial::Set14(int v)
+{
+    m_14 = v;
+}
+
+// 0x5b2560
+void GMaterial::SetMode(DWORD mode)
+{
+    m_Mode = mode;
+}
+
+// The entry of a blend mode: from the table, or made and added to it.
+static GPERMENTRY *FindBlendPermutation(DWORD blend)
+{
+    GPERMENTRY *e;
+    GPERMDATA *p;
+    int i;
+
+    blend &= 0x3fff;
+    e = g_Perms;
+    for (i = 0; i < g_NumPerms; i++, e++) {
+        if (e->key == blend && e->perm.color[0] == 1) {
+            SelectPermutation(&e->perm);
+            return e;
+        }
+    }
+    if (g_NumPerms < 1024) {
+        p = MakePermutation(blend | 0x80000);
+        if (p) {
+            e->perm = *p;
+            e->key = blend;
+            g_NumPerms++;
+            return e;
+        }
+    }
+    return 0;
+}
+
+// 0x5b2570
+void GMaterial::SetBlend(DWORD blend)
+{
+    m_Blend = blend;
+    m_Alpha = 0;
+    SetTextures();
+    m_pPerm = FindBlendPermutation(blend);
+}
+
+// 0x5b2630
+void GMaterial::SetAlpha(int a, int b)
+{
+    m_Blend = a;
+    m_Alpha = b;
+    SetTextures();
+    m_pPerm = FindAlphaPermutation(a, b);
+}
+
+// The entry of the stages that the game gives: from the table, or added
+// to it.
+static GPERMENTRY *FindPermutation(GPERM *perm)
+{
+    GPERMENTRY *e;
+    int i;
+
+    if (!perm)
+        return 0;
+    e = g_Perms;
+    for (i = 0; i < g_NumPerms; i++, e++) {
+        if (e->key == (DWORD)-1 && !memcmp(&e->perm, perm, sizeof(GPERMDATA))) {
+            SelectPermutation(&e->perm);
+            return e;
+        }
+    }
+    if (g_NumPerms >= 1024)
+        return 0;
+    e->perm = *perm;
+    g_NumPerms++;
+    e->key = (DWORD)-1;
+    return e;
+}
+
+// 0x5b2660
+void GMaterial::SetPermutation(GPERM *perm, int pass)
+{
+    m_Blend = pass;
+    m_Alpha = -1;
+    SetTextures();
+    m_pPerm = FindPermutation(perm);
+}
+
+// 0x5b2720
+void GMaterial::SetStage(int i, BYTE a, BYTE b)
+{
+    if (i >= 0 && i < 4) {
+        m_StageA[i] = a;
+        m_StageB[i] = b;
+    }
+}
+
+// 0x5b2740
+void GMaterial::SetStages(BYTE a, BYTE b)
+{
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        m_StageA[i] = a;
+        m_StageB[i] = b;
+    }
+}
+
+// 0x5b2770
+void GMaterial::ClearFlag4()
+{
+    m_Flags &= ~4;
+}
+
+// 0x5b2780
+void GMaterial::Set44(BYTE *v)
+{
+    m_Flags |= 2;
+    if (v)
+        *(DWORD *)m_44 = *(DWORD *)v;
+    else
+        m_44[0] = 0;
+}
+
+// 0x5b27a0
+void GMaterial::Set44(BYTE a, BYTE b, BYTE c, BYTE d)
+{
+    m_Flags |= 2;
+    m_44[0] = a != 0;
+    m_44[1] = b;
+    m_44[2] = c;
+    m_44[3] = d;
+}
+
+// 0x5b27d0
+void GMaterial::SetFilter(int f)
+{
+    g_NumStages = f;
+}
+
+// The texture of one stage.
+static inline void SetStageTexture(int stage, GTexture *t)
+{
+    if (t) {
+        t->Touch(g_Ghw.m_Frames);
+        if (t->m_pTex)
+            g_Ghw.m_pDevice->SetTexture(stage, t->m_pTex);
+        else
+            g_Ghw.m_pDevice->SetTexture(stage, 0);
+        g_Ghw.m_TexClamp[stage] = ~t->m_Flags >> 1 & 1;
+        g_Ghw.m_TexFlag1[stage] = t->m_Flags & 1;
+    } else {
+        g_Ghw.m_pDevice->SetTexture(stage, 0);
+    }
+}
+
+// 0x5b27e0. Sets the textures of the stages.
+int GMaterial::SetTextures()
+{
+    GTexture *t0, *t1, *t2, *t3;
+
+    if (!g_Ghw.m_pDevice)
+        return -1;
+    if (m_Flags & 1) {
+        t0 = g_StageTex[m_Color[0]];
+        t1 = g_StageTex[m_Color[1]];
+        t2 = g_StageTex[m_Color[2]];
+        t3 = g_StageTex[m_Color[3]];
+    } else {
+        t0 = m_pTex;
+        t1 = m_pTex2;
+        t2 = (GTexture *)m_14;
+        t3 = (GTexture *)m_Mode;
+    }
+    // Retail bug: the messages of the overrides 1..3 show the texture of
+    // stage 0 (see docs/RETAIL_BUGS.md).
+    if (g_Ghw.m_Override[2]) {
+        t0 = (GTexture *)g_Ghw.m_OverrideVal[2];
+        sprintf(g_Msg, "Override 0 - %8x\n", t0);
+    }
+    if (g_Ghw.m_Override[3]) {
+        t1 = (GTexture *)g_Ghw.m_OverrideVal[3];
+        sprintf(g_Msg, "Override 1 - %8x\n", t0);
+    }
+    if (g_Ghw.m_Override[4]) {
+        t2 = (GTexture *)g_Ghw.m_OverrideVal[4];
+        sprintf(g_Msg, "Override 2 - %8x\n", t0);
+    }
+    if (g_Ghw.m_Override[5]) {
+        t3 = (GTexture *)g_Ghw.m_OverrideVal[5];
+        sprintf(g_Msg, "Override 3 - %8x\n", t0);
+    }
+    SetStageTexture(0, t0);
+    SetStageTexture(1, t1);
+    if (g_NumStages >= 3)
+        SetStageTexture(2, t2);
+    if (g_NumStages >= 4)
+        SetStageTexture(3, t3);
+    return 0;
+}
+
+// 0x5b2a90. The lighting of the material (m_44: on, the sources of the
+// diffuse, emissive and ambient colours).
+int GMaterial::SetLighting(DWORD flags)
+{
+    if (flags & 0x10000000) {
+        g_Ghw.m_pDevice->SetRenderState(D3DRS_LIGHTING, FALSE);
+    } else if (m_Flags & 2) {
+        if (m_44[0]) {
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_LIGHTING, TRUE);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, m_44[1]);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, m_44[3]);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, m_44[2]);
+        } else {
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_LIGHTING, FALSE);
+        }
+    }
+    return 0;
+}
+
+// 0x5b2b30. near: retail tests the byte of a stage before it widens
+// it.
+// The states of the four stages.
+int GMaterial::SetStageStates()
+{
+    int i, a, b;
+
+    if (!(m_Flags & 4)) {
+        GMaterial_Draw2D(0, 1, 0);
+        GMaterial_Draw2D(1, 1, 0);
+        GMaterial_Draw2D(2, 1, 0);
+        GMaterial_Draw2D(3, 1, 0);
+        return 0;
+    }
+    for (i = 0; i < 4; i++) {
+        if (g_ForceA[i]) {
+            a = g_ForceA[i];
+            b = g_ForceB[i];
+        } else {
+            if (!m_StageA[i])
+                continue;
+            a = m_StageA[i];
+            b = m_StageB[i];
+        }
+        GMaterial_Draw2D(i, a, b ? (int)g_StageDesc[b] : 0);
+    }
+    return 0;
+}
+
+// 0x5b2bd0. The texture coordinates of a stage: their source (mode 2..5:
+// the set 0..3; 8, 9: their own; 12..14: the camera space position;
+// 16..18: the reflection vector) and their transform (matrix).
+void GMaterial_Draw2D(int stage, int mode, int matrix)
+{
+    if (mode != g_StageMode[stage]) {
+        switch (mode) {
+        case 2:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
+            break;
+        case 3:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 1);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
+            break;
+        case 4:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 2);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
+            break;
+        case 5:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 3);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
+            break;
+        case 8:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, stage);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 2);
+            break;
+        case 9:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, stage);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 3);
+            break;
+        case 12:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 2);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x20000);
+            break;
+        case 13:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 3);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x20000);
+            break;
+        case 14:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0x103);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x20000);
+            break;
+        case 16:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 2);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x30000);
+            break;
+        case 17:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 3);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x30000);
+            break;
+        case 18:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0x103);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, 0x30000);
+            break;
+        default:
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, stage);
+            g_Ghw.m_pDevice->SetTextureStageState(stage, D3DTSS_TEXTURETRANSFORMFLAGS, 0);
+            break;
+        }
+        g_StageMode[stage] = mode;
+    }
+    if (matrix)
+        g_Ghw.m_pDevice->SetTransform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage),
+                                      (D3DMATRIX *)matrix);
+}
+
+// 0x5b2d80. Puts the material on the device.
+int GMaterial::Select(DWORD flags)
+{
+    SetTextures();
+    if (m_pPerm) {
+        if (m_pPerm->perm.m_a4) {
+            SelectBlend(&m_pPerm->perm);
+            g_Ghw.m_pDevice->SetPixelShader(m_pPerm->perm.m_a4);
+        } else {
+            SelectPermutation(&m_pPerm->perm);
+            g_Ghw.m_pDevice->SetPixelShader(0);
+        }
+        if (m_pPerm->perm.m_a8)
+            g_Ghw.m_pDevice->SetVertexShader(m_pPerm->perm.m_a8);
+    }
+    SetLighting(flags);
+    SetStageStates();
+    flags |= m_Blend;
+    g_Ghw.m_c0 = ~flags >> 20 & 1;
+    g_Ghw.m_c4 = ~flags >> 21 & 1;
+    g_Ghw.m_cc = flags & 0x20000;
+    g_Ghw.m_c8 = flags & 0x40000;
+    g_Ghw.m_d0 = flags & 0x10000;
+    if (flags & 0x1000000)
+        g_Ghw.m_TexFlag1[0] = 1;
+    if (flags & 0x2000000)
+        g_Ghw.m_TexFlag1[1] = 1;
+    g_Ghw.m_f4 = g_83c;
+    g_Ghw.m_InClear = m_38;
+    g_Ghw.m_bReady = (flags & 0x400000) ? 1 : (g_Ghw.m_154 ? 2 : 3);
+    if (g_Ghw.m_Override[1])
+        g_Ghw.m_InClear = g_Ghw.m_OverrideVal[1];
+    g_Ghw.Flush();
+    return 0;
+}
+
+// 0x5b2ed0. The entry of a blend mode with an alpha mode: from the table,
+// or made and added to it. Retail does not inline it into SetAlpha, which
+// is before it (see docs/DFBHD.md, the facts of cl 8799).
+#pragma auto_inline(off)
+GPERMENTRY *FindAlphaPermutation(DWORD blend, int alpha)
+{
+    GPERMENTRY *e;
+    GPERMDATA *p;
+    int i;
+
+    blend &= 0x3fff;
+    e = g_Perms;
+    for (i = 0; i < g_NumPerms; i++, e++) {
+        if (e->key == blend && e->perm.color[0] >= 2 && e->m_04 == alpha) {
+            SelectPermutation(&e->perm);
+            return e;
+        }
+    }
+    if (g_NumPerms < 1024) {
+        p = MakeAlphaPermutation(blend | 0x80000, alpha);
+        if (p) {
+            e->perm = *p;
+            e->key = blend;
+            g_NumPerms++;
+            return e;
+        }
+    }
+    return 0;
+}
+#pragma auto_inline(on)
+
+// 0x5b2f70. The blend states of a descriptor (or of the override 6).
+void SelectBlend(GPERMDATA *perm)
+{
+    GPERMDATA tmp;
+    int force;
+
+    force = g_Ghw.m_ForceStates;
+    if (g_Ghw.m_Override[6]) {
+        GetOverridePermutation(g_Ghw.m_OverrideVal[6], &tmp, 0);
+        perm = &tmp;
+    }
+    if (force) {
+        g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, perm->color[3]);
+        if (perm->color[3]) {
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_SRCBLEND, perm->color[1]);
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_DESTBLEND, perm->color[2]);
+        }
+        g_BlendOn = perm->color[3];
+    } else {
+        if (perm->color[3] != (DWORD)g_BlendOn)
+            g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, perm->color[3]);
+        g_BlendOn = perm->color[3];
+        if (!perm->color[3])
+            return;
+        if (perm->color[1] == (DWORD)g_SrcBlend && perm->color[2] == (DWORD)g_DestBlend)
+            return;
+        g_Ghw.m_pDevice->SetRenderState(D3DRS_SRCBLEND, perm->color[1]);
+        g_Ghw.m_pDevice->SetRenderState(D3DRS_DESTBLEND, perm->color[2]);
+    }
+    g_SrcBlend = perm->color[1];
+    g_DestBlend = perm->color[2];
+}
+
+// 0x5b3090. near: the order of the stores to the descriptor (registers).
+// Sets all the states of the device again (after a reset).
+void GMaterial_ResetStates()
+{
+    GPERMDATA p;
+    int force;
+
+    force = g_Ghw.m_ForceStates;
+    memset(g_StageTex, 0, sizeof(g_StageTex));
+    memset(&p, 0, sizeof(p));
+    p.color[0] = 1;
+    p.color[1] = 2;
+    p.color[2] = 1;
+    p.color[3] = 0;
+    p.stage0.state[0] = 2;
+    p.stage0.state[2] = 0;
+    p.stage0.state[3] = 1;
+    p.stage0.state[4] = 2;
+    p.stage0.state[6] = 0;
+    p.stage0.state[7] = 1;
+    g_Ghw.m_ForceStates = 1;
+    SelectPermutation(&p);
+    g_Ghw.m_ForceStates = force;
+}

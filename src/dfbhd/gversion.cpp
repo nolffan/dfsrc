@@ -12,7 +12,6 @@
 #include <d3d8.h>
 #include "glib.h"
 
-extern int g_E9eeb8[2];             // 0xe9eeb8 (gdevice.cpp)
 extern float g_Gamma;               // 0x65bc48 (glib.cpp)
 extern D3DGAMMARAMP g_GammaRamp;    // 0xe948b0 (glib.cpp)
 extern int g_Stat[10];              // 0xe94eb0 (glib.cpp)
@@ -131,8 +130,8 @@ int Ghw_GetModes(int a, int b, int c, int d)
 // 0x5ab250
 void Ghw_SetE9eeb8(int a, int b)
 {
-    g_E9eeb8[0] = a;
-    g_E9eeb8[1] = b;
+    g_Ghw.m_pfnLost = (void (*)())a;
+    g_Ghw.m_pfnRestored = (void (*)())b;
 }
 
 // 0x5ab270. The ramp is i^gamma, scaled so that its largest value is
