@@ -176,6 +176,28 @@ GTexture::~GTexture()
     }
 }
 
+// 0x5b7b30. Copies 32-bit pixels (the argument of Ghw_SetTextureLod)
+// into the first level and makes the other levels from it.
+void GTexture::SetLod(int pixels)
+{
+    IDirect3DSurface8 *surf;
+    RECT r;
+
+    if (!m_pTex)
+        return;
+    if (m_pTex->GetSurfaceLevel(0, &surf) >= 0) {
+        r.left = 0;
+        r.top = 0;
+        r.right = m_0c;
+        r.bottom = m_10;
+        D3DXLoadSurfaceFromMemory(surf, 0, 0, (LPCVOID)pixels, D3DFMT_A8R8G8B8,
+                                  m_0c * 4, 0, &r, D3DX_FILTER_NONE, 0);
+        surf->Release();
+    }
+    if (m_68 > 1)
+        D3DXFilterTexture(m_pTex, 0, 0, D3DX_FILTER_BOX);
+}
+
 // 0x5b7bc0. The mean of each 2x2 square of src (2*width by 2*height
 // pixels) into dst.
 void BoxFilter(DWORD *dst, DWORD *src, unsigned width, unsigned height)
@@ -256,6 +278,38 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
         src = dst;
     } while (--n);
     return dst;
+}
+
+// 0x5b81b0. near: retail keeps a test of flag 0x100000 whose two
+// formats are the same.
+// Loads the texture from a file with D3DX (flag 0x10000000:
+// not at all; 0x40000: one level; 0x80000: three levels at most;
+// 0x80000000: one level in the format of the file).
+void GTexture::InitFromFile(const char *name, DWORD flags)
+{
+    D3DXIMAGE_INFO info;
+    D3DFORMAT fmt;
+
+    if (flags & 0x10000000)
+        return;
+    m_68 = 4;
+    if (flags & 0x40000)
+        m_68 = 1;
+    if (flags & 0x80000)
+        m_68 = m_68 > 3 ? 3 : m_68;
+    if (flags & 0x80000000) {
+        m_68 = fmt = D3DFMT_UNKNOWN;
+    } else {
+        fmt = (flags & 0x100000) ? D3DFMT_A8R8G8B8 : D3DFMT_A8R8G8B8;
+    }
+    D3DXCreateTextureFromFileExA(g_Ghw.m_pDevice, name, D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0,
+                                 fmt, D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR,
+                                 0, &info, 0, &m_pTex);
+    m_10 = info.Height;
+    m_0c = info.Width;
+    m_Size = info.Height * info.Width * 4;
+    g_TexMem += m_Size;
+    Ghw_StatAdd(1, m_Size);
 }
 
 // 0x5b8770. Copies the pixels of a level (32 bits) to dst.

@@ -15,12 +15,14 @@ BYTE g_ForceB[4];                   // 0xe9f7a8: the stages that override
 BYTE g_ForceA[4];                   // 0xe9f7ac: those of the materials
 BYTE g_StageMode[4];                // 0xe9f7b0: the mode of each stage now
 int g_NumStages;                    // 0xe9f7b4
+DWORD g_NumUsedStages;              // 0xe9f7b8
 int g_NumPerms;                     // 0xe9f864
 GPERMENTRY g_Perms[1024];           // 0xe9f868
 GMaterial *g_MatList;               // 0xecc868
 int g_SrcBlend;                     // 0xe9f7bc: the blend states now
 int g_DestBlend;                    // 0xe9f7c0
 int g_BlendOn;                      // 0xe9f7c4
+GSTAGE g_CurStage[4];               // 0xe9f7c8
 extern int g_83c;                   // 0xe9683c (glib.cpp)
 extern char g_Msg[];                // 0xe9f028
 extern BYTE g_StageDesc[][64];      // 0xe9f128
@@ -548,6 +550,71 @@ void GMaterial_ResetStates()
     g_Ghw.m_ForceStates = 1;
     SelectPermutation(&p);
     g_Ghw.m_ForceStates = force;
+}
+
+// 0x5b3110. Puts the blend and the stages of a descriptor on the device;
+// color[0] is the count of its stages.
+void SelectPermutation(GPERMDATA *p)
+{
+    SelectBlend(p);
+    if (p->color[0] >= 1) {
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_ALPHAOP, p->stage0.state[0]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, p->stage0.state[2]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_ALPHAARG2, p->stage0.state[3]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_COLOROP, p->stage0.state[4]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_COLORARG1, p->stage0.state[6]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_COLORARG2, p->stage0.state[7]);
+        g_Ghw.m_pDevice->SetTextureStageState(0, D3DTSS_RESULTARG,
+                                              p->stage0.state[8] ? D3DTA_TEMP : D3DTA_CURRENT);
+        g_CurStage[0] = p->stage0;
+    }
+    if (p->color[0] >= 2) {
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, p->stage1.state[0]);
+        if (p->stage1.state[1])
+            g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAARG0, p->stage1.state[1]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAARG1, p->stage1.state[2]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAARG2, p->stage1.state[3]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_COLOROP, p->stage1.state[4]);
+        if (p->stage1.state[5])
+            g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_COLORARG0, p->stage1.state[5]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_COLORARG1, p->stage1.state[6]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_COLORARG2, p->stage1.state[7]);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_RESULTARG,
+                                              p->stage1.state[8] ? D3DTA_TEMP : D3DTA_CURRENT);
+        g_CurStage[1] = p->stage1;
+    } else {
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        g_Ghw.m_pDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    }
+    if (p->color[0] >= 3) {
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_ALPHAOP, p->stage2.state[0]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_ALPHAARG1, p->stage2.state[2]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_ALPHAARG2, p->stage2.state[3]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_COLOROP, p->stage2.state[4]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_COLORARG1, p->stage2.state[6]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_COLORARG2, p->stage2.state[7]);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_RESULTARG,
+                                              p->stage2.state[8] ? D3DTA_TEMP : D3DTA_CURRENT);
+        g_CurStage[2] = p->stage2;
+    } else if (g_NumStages + 1 >= 3) {
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        g_Ghw.m_pDevice->SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    }
+    if (p->color[0] >= 4) {
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_ALPHAOP, p->stage3.state[0]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_ALPHAARG1, p->stage3.state[2]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_ALPHAARG2, p->stage3.state[3]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_COLOROP, p->stage3.state[4]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_COLORARG1, p->stage3.state[6]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_COLORARG2, p->stage3.state[7]);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_RESULTARG,
+                                              p->stage3.state[8] ? D3DTA_TEMP : D3DTA_CURRENT);
+        g_CurStage[3] = p->stage3;
+    } else if (g_NumStages + 1 >= 4) {
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    }
+    g_NumUsedStages = p->color[0];
 }
 
 // 0x5b4850. The blend states of an override mode (0..13: the source and

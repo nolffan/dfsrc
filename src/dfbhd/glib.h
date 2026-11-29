@@ -164,7 +164,7 @@ public:
     DWORD *Reduce(DWORD *pix, DWORD flags);                     // 0x5b7d30
     int Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     int CreateTarget(int width, int height, int format, int levels, DWORD flags); // 0x5b7fe0
-    int InitFromFile(const char *name, DWORD flags);            // 0x5b81b0
+    void InitFromFile(const char *name, DWORD flags);           // 0x5b81b0
     int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
     static void ResetStats();                                   // 0x5b7980
     static void DestroyAll();                                   // 0x5b79c0

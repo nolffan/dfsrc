@@ -1100,6 +1100,7 @@ dfbhd.exe	sub_5b2bd0
 dfbhd.exe	sub_5b2d80
 dfbhd.exe	sub_5b2ed0
 dfbhd.exe	sub_5b2f70
+dfbhd.exe	sub_5b3110
 dfbhd.exe	sub_5b4850
 dfbhd.exe	sub_5b5060
 dfbhd.exe	sub_5b5120
@@ -1126,6 +1127,7 @@ dfbhd.exe	sub_5b79c0
 dfbhd.exe	sub_5b7a00
 dfbhd.exe	sub_5b7a20
 dfbhd.exe	sub_5b7a90
+dfbhd.exe	sub_5b7b30
 dfbhd.exe	sub_5b7bc0
 dfbhd.exe	sub_5b8770
 dfbhd.exe	sub_5b8850
