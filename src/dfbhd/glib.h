@@ -162,7 +162,7 @@ public:
     void GetPixels(DWORD *dst, int level);                      // 0x5b8770
     void GetSize(int *width, int *height);                      // 0x5b8850
     DWORD *Reduce(DWORD *pix, DWORD flags);                     // 0x5b7d30
-    int Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
+    void Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     int CreateTarget(int width, int height, int format, int levels, DWORD flags); // 0x5b7fe0
     void InitFromFile(const char *name, DWORD flags);           // 0x5b81b0
     int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
@@ -311,7 +311,9 @@ public:
     int m_OS;                       // +0x054: 1 Windows 95, 2 98, 3 NT, 4 2000, 5 XP
     unsigned m_NumAdapters;         // +0x058
     unsigned m_Adapter;             // +0x05c
-    char m_60[0xac - 0x60];
+    char m_60[0x98 - 0x60];
+    int m_b16Bit;                   // +0x098: 16-bit textures
+    char m_9c[0xac - 0x9c];
     int m_ForceStates;              // +0x0ac: set the render states also when they seem set
     int m_b0;                       // +0x0b0
     int m_bStencil;                 // +0x0b4

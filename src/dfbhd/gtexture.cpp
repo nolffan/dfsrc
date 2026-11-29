@@ -31,7 +31,7 @@ void Ghw_SetClipRect(const RECT *r)
 // The clip of a line from a to b at an edge: out gets the point on
 // the edge. 0: both are inside, -1: both are outside, 1: a is outside,
 // 2: b is outside.
-int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *out, GCLIPVERTEX *b, float e)
+int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
 {
     float t, s;
     int r;
@@ -60,7 +60,7 @@ int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *out, GCLIPVERTEX *b, float e)
 }
 
 // 0x5b6f40: near (see ClipLeft).
-int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *out, GCLIPVERTEX *b, float e)
+int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
 {
     float t, s;
     int r;
@@ -278,6 +278,64 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
         src = dst;
     } while (--n);
     return dst;
+}
+
+// 0x5b7e30. near: as InitFromFile (the test of flag 0x100000).
+// Makes the texture from 32-bit pixels (made smaller first,
+// see Reduce) with its levels.
+void GTexture::Create(int width, int height, void *data, DWORD flags)
+{
+    DWORD *pix;
+    int levels, n;
+    D3DFORMAT fmt;
+    IDirect3DSurface8 *surf;
+    RECT r;
+
+    if (flags & 0x10000000)
+        return;
+    m_10 = height;
+    m_0c = width;
+    pix = Reduce((DWORD *)data, flags);
+    m_Size = m_0c * m_10 * 4;
+    g_TexMem += m_Size;
+    levels = 0;
+    for (n = m_0c < m_10 ? m_0c : m_10; n > 2; n >>= 1)
+        levels++;
+    if (levels > 4)
+        levels = 4;
+    m_68 = levels;
+    if (flags & 0x40000)
+        m_68 = 1;
+    if (flags & 0x80000)
+        m_68 = m_68 > 3 ? 3 : m_68;
+    if (g_Ghw.m_b16Bit) {
+        if (flags & 0x100000)
+            fmt = D3DFMT_A4R4G4B4;
+        else
+            fmt = (flags & 0x200000) ? D3DFMT_A8R8G8B8 : D3DFMT_R5G6B5;
+    } else {
+        fmt = (flags & 0x100000) ? D3DFMT_A8R8G8B8 : D3DFMT_A8R8G8B8;
+    }
+    D3DXCreateTexture(g_Ghw.m_pDevice, m_0c, m_10, m_68, 0, fmt, D3DPOOL_MANAGED, &m_pTex);
+    if (!m_pTex) {
+        if (pix != data)
+            delete pix;
+        return;
+    }
+    Ghw_StatAdd(1, m_Size);
+    if (m_pTex->GetSurfaceLevel(0, &surf) >= 0) {
+        r.left = 0;
+        r.top = 0;
+        r.right = width;
+        r.bottom = height;
+        D3DXLoadSurfaceFromMemory(surf, 0, 0, pix, D3DFMT_A8R8G8B8, m_0c * 4, 0, &r,
+                                  D3DX_FILTER_NONE, 0);
+        surf->Release();
+    }
+    if (m_68 > 1)
+        D3DXFilterTexture(m_pTex, 0, 0, D3DX_FILTER_BOX);
+    if (pix != data)
+        delete pix;
 }
 
 // 0x5b81b0. near: retail keeps a test of flag 0x100000 whose two
