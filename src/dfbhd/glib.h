@@ -284,6 +284,74 @@ extern GHW g_Ghw;                                               // 0xe9e560
 // create objects with `new` have unwind state for it, which a function
 // with C linkage does not have.
 
+// The state of a text that GFont draws: the styles that the tags of the
+// text (<b>, <u>, <i>, <c...>, <t...>; <-x> turns x off) change.
+struct GTEXTSTATE {
+    BYTE bold;                  // +0x00: <b>, flag 0x10
+    BYTE underline;             // +0x01: <u>, flag 0x40
+    BYTE italic;                // +0x02: <i>, flag 0x20
+    BYTE raw;                   // +0x03: flag 0x100: no tags
+    DWORD color;                // +0x04: <cRRGGBB>
+    DWORD baseColor;            // +0x08: <co> goes back to it
+    int tab;                    // +0x0c: <tN>
+};
+
+// One character of a font: its page and its place on that page.
+struct GGLYPH {
+    int page;                   // +0x00
+    float u0, v0, u1, v1;       // +0x04
+};
+
+// The header of a font file ("FNT0"); the glyphs follow it, then the
+// pages of 256x256 32-bit pixels.
+struct GFONTFILE {
+    DWORD magic;                // +0x00: "FNT0"
+    unsigned size;              // +0x04
+    int numPages;               // +0x08
+    int spacing;                // +0x0c
+    int m_10[4];                // +0x10
+    GGLYPH glyphs[0xe0];        // +0x20: the characters 0x20..0xff
+};
+
+// A font (gfont.cpp, type 6 of GObject): the characters 0x20..0xff drawn
+// with GDI into pages of textures.
+class GFont : public GObject {
+public:
+    char m_Name[0x50];          // +0x008
+    unsigned m_Size;            // +0x058
+    DWORD m_Flags;              // +0x05c
+    GTexture *m_Tex[16];        // +0x060
+    GMaterial *m_Mat[16];       // +0x0a0
+    DWORD *m_Pixels[16];        // +0x0e0: flag 0x100 (malloc)
+    DWORD *m_Copy[16];          // +0x120: when m_KeepCopy (new)
+    int m_NumPages;             // +0x160
+    int m_Spacing;              // +0x164
+    int m_Tab;                  // +0x168
+    GGLYPH m_Glyphs[0xe0];      // +0x16c
+    float m_Scale;              // +0x12ec
+    int m_KeepCopy;             // +0x12f0
+    DWORD *m_Buf;               // +0x12f4: the target of the software draw
+    int m_Pitch;                // +0x12f8
+    GTEXTSTATE m_State;         // +0x12fc
+    int m_130c;                 // +0x130c
+    GFont *m_pNext;             // +0x1310
+
+    GFont();                                                    // 0x5acf70
+    ~GFont();                                                   // 0x5acfb0
+    int Load(GFONTFILE *data);                                  // 0x5acff0
+    void Filter(DWORD *pix);                                    // 0x5ad320
+    int Create(const char *name, int height, DWORD flags);     // 0x5ad4a0
+    int Free();                                                 // 0x5ad9b0
+    static void RestoreAll();                                   // 0x5ada40
+    int SetTab(int tab);                                        // 0x5ada60
+    int GetCharSize(unsigned char c, int *size);                // 0x5ada90
+    int GetTextSize(const unsigned char *text, int *size, GTEXTSTATE *state); // 0x5adb60
+    bool ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state);   // 0x5add50
+    int Draw(float x, float y, DWORD color, const unsigned char *text, float sx,
+              float sy, DWORD flags, float z, GTEXTSTATE *state); // 0x5adfc0
+    void Restore() {}
+};
+
 // gimage.cpp: the functions of the game's C files (C linkage). Each one
 // keeps its caller's return address for the error report.
 extern "C" {
@@ -297,6 +365,20 @@ void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); 
 void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame);  // 0x5acef0
 int GImage_CreateFrames(GImage *img, void *data, int width, int height,
                         int frameHeight, int format, DWORD flags); // 0x5acf30
+}
+
+// gfont.cpp: the functions of the game (font.c and others; C linkage).
+extern "C" {
+GFont *GFont_New(void);                                         // 0x5af020
+int GFont_Delete(GFont *f);                                     // 0x5af080
+int GFont_Load(GFont *f, GFONTFILE *data);                      // 0x5af0a0
+int GFont_Draw(GFont *f, float x, float y, DWORD color, const unsigned char *text,
+                float sx, float sy, DWORD flags);               // 0x5af0b0
+int GFont_Measure(GFont *f, const unsigned char *text, int *size,
+                      GTEXTSTATE *state);                       // 0x5af0f0
+int GFont_CharSize(GFont *f, unsigned char c, int *size);    // 0x5af110
+int GFont_SetTab(GFont *f, int tab);                            // 0x5af130
+int GFont_Free(GFont *f);                                       // 0x5af160
 }
 
 // gimage.cpp, gfont.cpp, gobject.cpp

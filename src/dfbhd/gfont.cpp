@@ -1,0 +1,433 @@
+// gfont.cpp -- GLib2's fonts: the characters 0x20..0xff of a Windows
+// font drawn with GDI into a 1024x1024 bitmap, made smaller into pages
+// of 256x256 textures, the font files ("FNT0"), the size and the draw of
+// a text with its tags, and the functions of the game's C files.
+// Reconstructed for dfsrc from dfbhd.exe (0x5acf70..0x5af170).
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <windows.h>
+#include <d3d8.h>
+#include "glib.h"
+
+GFont *g_FontList;                  // 0xe9bc6c
+
+// 0x5acf70
+GFont::GFont() : GObject(6)
+{
+    m_Name[0] = 0;
+    m_Size = 0;
+    m_Flags = 0;
+    m_NumPages = 0;
+    m_Spacing = 0;
+    m_Tab = 0;
+    m_pNext = g_FontList;
+    g_FontList = this;
+}
+
+// 0x5acfb0
+GFont::~GFont()
+{
+    GFont *p;
+
+    if (g_FontList == this) {
+        g_FontList = m_pNext;
+    } else {
+        for (p = g_FontList; p; p = p->m_pNext)
+            if (p->m_pNext == this)
+                p->m_pNext = m_pNext;
+    }
+}
+
+// 0x5acff0. Takes the glyphs and the pages of a font file.
+int GFont::Load(GFONTFILE *data)
+{
+    DWORD *pix;
+    GGLYPH *s;
+    int i, n;
+    char name[256];
+
+    s = data->glyphs;
+    pix = (DWORD *)(s + 0xe0);
+    if (data->magic != *(DWORD *)"FNT0")
+        return -1;
+    m_NumPages = data->numPages;
+    m_Scale = 800.0f / data->size;
+    m_Spacing = data->spacing;
+    for (n = 0; n < 0xe0; n++)
+        m_Glyphs[n] = s[n];
+    for (i = 0; i < m_NumPages; i++) {
+        sprintf(name, "GFONT%8X:%02ld", this, i);
+        m_Tex[i] = Ghw_CreateTexture(name, pix, 0x100, 0x100, 0, 0x140001);
+        m_Mat[i] = Ghw_CreateMaterial(m_Tex[i], 0x651);
+        if (m_KeepCopy) {
+            m_Copy[i] = new DWORD[0x10000];
+            memcpy(m_Copy[i], pix, 0x40000);
+        } else {
+            m_Copy[i] = 0;
+        }
+        pix += 0x10000;
+    }
+    return 0;
+}
+
+// 0x5ad150. near: registers (retail keeps size in ebp and computes
+// size - 1 again for each row).
+// Makes the characters thicker: each pixel of a 2x2 square
+// whose sum is 255 or more sets the four.
+void GrowPixels(DWORD *pix, int size, int passes)
+{
+    DWORD *tmp, *s, *d;
+    int n, x, y;
+    DWORD m;
+
+    n = size * size * 4;
+    tmp = (DWORD *)operator new(n);
+    for (; passes > 0; passes--) {
+        memcpy(tmp, pix, n);
+        s = tmp;
+        d = pix;
+        for (y = size - 1; y > 0; y--) {
+            for (x = size - 1; x > 0; x--) {
+                m = ((s[0] & 0xff) + (s[1] & 0xff) + (s[size] & 0xff)
+                     + (s[size + 1] & 0xff) < 0xff) - 1;
+                d[0] |= m;
+                d[1] |= m;
+                d[size] |= m;
+                d[size + 1] |= m;
+                s++;
+                d++;
+            }
+            s++;
+            d++;
+        }
+    }
+    operator delete(tmp);
+}
+
+// 0x5ad250. near: retail keeps the sum of the alphas as `and 0x3fc; shl
+// 22`, ours as `shr 2; shl 24`.
+// Makes a picture of 2*size pixels square half as large: the
+// mean of each 2x2 square.
+void ShrinkPixels(DWORD *dst, DWORD *src, int size)
+{
+    DWORD *row, *s;
+    int x, y;
+    DWORD a, b, c, d, v;
+
+    row = src;
+    for (y = size; y > 0; y--) {
+        s = row;
+        for (x = size; x > 0; x--) {
+            d = s[size * 2 + 1];
+            c = s[size * 2];
+            b = s[1];
+            a = s[0];
+            s += 2;
+            v = ((a & 0xff) + (b & 0xff) + (c & 0xff) + (d & 0xff)) >> 2;
+            *dst++ = v * 0x10101 + (((a >> 24) + (b >> 24) + (c >> 24) + (d >> 24)) >> 2) * 0x1000000;
+        }
+        row += size * 4;
+    }
+}
+
+// 0x5ad320. Makes the 1024x1024 picture of the characters (white in
+// its blue byte) a page of 256x256: thicker (flag 4), with a shadow
+// (flag 8), made smaller, and with its colours divided by its alpha.
+void GFont::Filter(DWORD *pix)
+{
+    DWORD *a, *b;
+    int i, c, al;
+    unsigned n;
+
+    if (m_Flags & 4)
+        GrowPixels(pix, 0x400, 2);
+    if (m_Flags & 8) {
+        a = (DWORD *)operator new(0x400000);
+        b = (DWORD *)operator new(0x400000);
+        memcpy(a, pix, 0x400000);
+        memcpy(b, pix, 0x400000);
+        GrowPixels(b, 0x400, 4);
+        for (i = 0; i < 0x100000; i++) {
+            if (a[i] & 0xffffff)
+                pix[i] = (a[i] & 0xffffff) | (b[i] & 0xff000000);
+            else
+                pix[i] = (a[i] & 0xffffff) + ((b[i] >> 1) & 0x7f000000);
+        }
+        operator delete(a);
+        operator delete(b);
+    } else {
+        for (i = 0; i < 0x100000; i++)
+            pix[i] = (pix[i] & 0xff) * 0x1010101 | 0xffffff;
+    }
+    n = 0x400;
+    do {
+        n >>= 1;
+        ShrinkPixels(pix, pix, n);
+    } while (n > 0x100);
+    for (i = 0; i < 0x100000; i++) {
+        c = pix[i] & 0xff;
+        al = pix[i] >> 24;
+        if (al) {
+            c = c * 255 / al;
+            if (c > 255)
+                c = 255;
+        }
+        pix[i] = (al << 24) + c * 0x10101;
+    }
+}
+
+// 0x5ad9b0. Destroys the pages.
+int GFont::Free()
+{
+    int i;
+
+    for (i = 0; i < m_NumPages; i++) {
+        Ghw_DestroyMaterial(m_Mat[i]);
+        Ghw_DestroyTexture(m_Tex[i]);
+        m_Mat[i] = 0;
+        m_Tex[i] = 0;
+        if ((m_Flags & 0x100) && m_Pixels[i]) {
+            free(m_Pixels[i]);
+            m_Pixels[i] = 0;
+        }
+        if (m_Copy[i]) {
+            delete m_Copy[i];
+            m_Copy[i] = 0;
+        }
+    }
+    return 0;
+}
+
+// 0x5ada40. The fonts have nothing to restore after a reset.
+void GFont::RestoreAll()
+{
+    GFont *f;
+
+    for (f = g_FontList; f; f = f->m_pNext)
+        f->Restore();
+}
+
+// 0x5ada60
+int GFont::SetTab(int tab)
+{
+    if (tab >= 0) {
+        m_Tab = tab;
+        return 0;
+    }
+    m_Tab = 0;
+    return 0;
+}
+
+// 0x5ada90. near: retail keeps c in its stack slot and computes the
+// glyph address without its offset.
+// The width of a character and the height of the font.
+int GFont::GetCharSize(unsigned char c, int *size)
+{
+    GGLYPH *g;
+
+    if (!size)
+        return -1;
+    if (c == '\t') {
+        if (m_Tab) {
+            size[0] = m_Tab;
+            goto height;
+        }
+        c = ' ';
+    } else if (c < ' ') {
+        size[0] = 0;
+        size[1] = 0;
+        return -1;
+    }
+    g = &m_Glyphs[c - 0x20];
+    size[0] = (int)floor(((g->u1 - g->u0) * 256.0f + m_Spacing - 1.0f) * m_Scale + 0.5f);
+height:
+    size[1] = (int)((m_Glyphs[0].v1 - m_Glyphs[0].v0) * m_Scale * 256.0f);
+    return 0;
+}
+
+// 0x5adb60. near: retail computes the glyph address without its offset
+// (as in GetCharSize).
+// The size of a text: its widest line and its lines.
+int GFont::GetTextSize(const unsigned char *text, int *size, GTEXTSTATE *state)
+{
+    GTEXTSTATE st;
+    float x, w, y, line, t;
+    unsigned char c;
+    int n, tab;
+
+    if (!text || !size)
+        return -1;
+    if (state) {
+        st = *state;
+    } else {
+        st.bold = 0;
+        st.underline = 0;
+        st.italic = 0;
+        st.raw = 0;
+        st.tab = m_Tab;
+    }
+    line = (m_Glyphs[0].v1 - m_Glyphs[0].v0) * 256.0f;
+    x = 0;
+    w = 0;
+    y = line;
+    while (*text) {
+        c = *text;
+        text++;
+        if (c == '<') {
+            if (!st.raw) {
+                n = 0;
+                if (ParseTag(text - 1, &n, &st)) {
+                    text += n;
+                    continue;
+                }
+            }
+        } else if (c == '\n') {
+            y += line;
+            x = 0;
+            continue;
+        } else if (c == '\t') {
+            tab = m_Tab;
+            if (tab) {
+                for (t = 0.0f; t <= x; t += tab)
+                    ;
+                x = t;
+                continue;
+            }
+            c = ' ';
+        } else if (c < ' ' || c == 0x7f || c == 0x80 || c == 0x81) {
+            continue;
+        }
+        x += (m_Glyphs[c - 0x20].u1 - m_Glyphs[c - 0x20].u0) * 256.0f + (m_Spacing - 1);
+        if (x > w)
+            w = x;
+    }
+    size[0] = (int)(w * m_Scale);
+    size[1] = (int)(y * m_Scale);
+    return 0;
+}
+
+// 0x5add50. near: registers (retail keeps the text in ebp and the tag
+// character in cl).
+// Reads a tag at text[*pos] ("<b>", "<-u>", "<cFF8000>",
+// "<co>", "<t40>"); false for a tag that does not end.
+bool GFont::ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state)
+{
+    int i, off;
+    unsigned char c;
+    DWORD v;
+    GTEXTSTATE st;
+
+    i = *pos;
+    st = *state;
+    if (text[i] == '<') {
+        off = 0;
+        c = text[++i];
+        do {
+            switch (c) {
+            case 0:
+                continue;
+            case '-':
+                off = 1;
+                break;
+            case 'B':
+            case 'b':
+                st.bold = !off;
+                break;
+            case 'U':
+            case 'u':
+                st.underline = !off;
+                break;
+            case 'I':
+            case 'i':
+                st.italic = !off;
+                break;
+            case 'C':
+            case 'c':
+                v = 0;
+                for (c = text[++i]; c && c != '>'; c = text[++i]) {
+                    if (c >= '0' && c <= '9')
+                        v = v * 16 + c - '0';
+                    if (c >= 'A' && c <= 'F')
+                        v = v * 16 + c - 'A' + 10;
+                    if (c >= 'a' && c <= 'f')
+                        v = v * 16 + c - 'a' + 10;
+                    if (c == 'o' || c == 'O')
+                        v = st.baseColor;
+                }
+                if (v)
+                    st.color = v | 0xff000000;
+                continue;
+            case 'T':
+            case 't':
+                v = 0;
+                for (c = text[++i]; c && c != '>'; c = text[++i])
+                    if (c >= '0' && c <= '9')
+                        v = v * 10 + c - '0';
+                if (v)
+                    st.tab = v;
+                continue;
+            }
+            c = text[++i];
+        } while (c && c != '>');
+        if (c != '>')
+            return false;
+    }
+    *pos = i;
+    *state = st;
+    return true;
+}
+
+// 0x5af020
+GFont *GFont_New(void)
+{
+    return new GFont;
+}
+
+// 0x5af080
+int GFont_Delete(GFont *f)
+{
+    if (f)
+        delete f;
+    return 0;
+}
+
+// 0x5af0a0
+int GFont_Load(GFont *f, GFONTFILE *data)
+{
+    return f->Load(data);
+}
+
+// 0x5af0b0
+int GFont_Draw(GFont *f, float x, float y, DWORD color, const unsigned char *text,
+                float sx, float sy, DWORD flags)
+{
+    return f->Draw(x, y, color, text, sx, sy, flags, 0.5f, 0);
+}
+
+// 0x5af0f0
+int GFont_Measure(GFont *f, const unsigned char *text, int *size,
+                      GTEXTSTATE *state)
+{
+    return f->GetTextSize(text, size, state);
+}
+
+// 0x5af110
+int GFont_CharSize(GFont *f, unsigned char c, int *size)
+{
+    return f->GetCharSize(c, size);
+}
+
+// 0x5af130
+int GFont_SetTab(GFont *f, int tab)
+{
+    return f->SetTab(tab);
+}
+
+// 0x5af160
+int GFont_Free(GFont *f)
+{
+    return f->Free();
+}
