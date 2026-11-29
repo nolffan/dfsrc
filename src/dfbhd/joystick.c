@@ -13,32 +13,6 @@
 #include <dinput.h>
 #include "nlib.h"
 
-/* A joystick of the list (0x88 bytes, then its two names). */
-typedef struct JOYDEV {
-    struct JOYDEV *next;                /* +0x00 */
-    struct JOYDEV *prev;                /* +0x04 */
-    int type;                           /* +0x08, JOY_DINPUT or JOY_WINMM */
-    char *name;                         /* +0x0c */
-    char *product;                      /* +0x10 */
-    GUID guidInstance;                  /* +0x14 */
-    GUID guidProduct;                   /* +0x24 */
-    UINT id;                            /* +0x34, of joyGetPosEx */
-    BYTE flags;                         /* +0x38: 1 attached, then its axes */
-    BYTE unknown39[3];
-    int unknown3c[8];
-    DWORD pov[4];                       /* +0x5c */
-    DWORD buttons[4];                   /* +0x6c */
-    int unknown7c;
-    LPDIRECTINPUTDEVICE8 dev;           /* +0x80 */
-    int unknown84;
-} JOYDEV;
-#define JOY_DINPUT 1
-#define JOY_WINMM 2
-typedef struct JOYLIST {
-    JOYDEV *head;
-    JOYDEV *tail;
-    int count;
-} JOYLIST;
 /* The description of the selected joystick (0xa8 bytes). */
 typedef struct JOYCAPS2 {
     BYTE has[8];                        /* the bits of its flags */
@@ -63,8 +37,8 @@ void joy_Done(void);
 static JOYCAPS2 s_Caps;                 /* at 0xe93730, of the selected joystick */
 static JOYSTATE s_Data;                 /* at 0xe937d8 */
 static JOYLIST s_Devices;               /* at 0xe93820 */
-static JOYDEV *s_Joy;                   /* at 0xe9382c, the selected joystick */
-static LPDIRECTINPUT8 s_DirectInput;     /* at 0xe93830 */
+JOYDEV *g_JoySel = 0;                   /* at 0xe9382c, the selected joystick */
+LPDIRECTINPUT8 g_DirectInput = 0;        /* at 0xe93830 */
 static int s_Init;                      /* at 0xe93834 */
 static HINSTANCE s_Inst;                /* at 0xe93838 */
 static HWND s_Wnd;                      /* at 0xe9383c */
@@ -180,10 +154,10 @@ void joy_Select(JOYDEV *d)
     s_Caps.name[0] = 0;
     s_Caps.product[0] = 0;
     if (!d) {
-        s_Joy = 0;
+        g_JoySel = 0;
         return;
     }
-    s_Joy = d;
+    g_JoySel = d;
     if (d->flags & 1)
         s_Caps.has[0] = 1;
     if (d->flags & 2)
@@ -209,7 +183,7 @@ void joy_Select(JOYDEV *d)
 /* Takes a device out of the list and frees it. */
 static __inline void joy_Free(JOYDEV *d)
 {
-    if (d == s_Joy)
+    if (d == g_JoySel)
         joy_Select(0);
     if (d->prev)
         d->prev->next = d->next;
@@ -236,8 +210,8 @@ void joy_Enumerate(void)
     JOYDEV *d;
 
     joy_FreeAll();
-    if (s_DirectInput) {
-        IDirectInput8_EnumDevices(s_DirectInput, DI8DEVCLASS_GAMECTRL, joy_EnumCallback, 0,
+    if (g_DirectInput) {
+        IDirectInput8_EnumDevices(g_DirectInput, DI8DEVCLASS_GAMECTRL, joy_EnumCallback, 0,
                                  DIEDFL_ATTACHEDONLY);
         return;
     }
@@ -285,8 +259,8 @@ int joy_Init(HINSTANCE hInst, HWND hWnd)
     joy_Select(0);
     joy_ClearState();
     if (DirectInput8Create(hInst, DIRECTINPUT_VERSION, &IID_IDirectInput8,
-                           (LPVOID *)&s_DirectInput, 0) < 0)
-        s_DirectInput = 0;
+                           (LPVOID *)&g_DirectInput, 0) < 0)
+        g_DirectInput = 0;
     joy_Enumerate();
     joy_Select(joy_Best());
     g_JoyDeadZone = 3;
@@ -300,9 +274,9 @@ void joy_Done(void)
     if (!s_Init)
         return;
     joy_FreeAll();
-    if (s_DirectInput) {
-        IDirectInput8_Release(s_DirectInput);
-        s_DirectInput = 0;
+    if (g_DirectInput) {
+        IDirectInput8_Release(g_DirectInput);
+        g_DirectInput = 0;
     }
     s_Init = 0;
 }

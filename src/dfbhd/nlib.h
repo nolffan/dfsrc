@@ -207,6 +207,36 @@ int key_NumLock(void);                                             /* 0x56a450 *
 void key_SetToggle(int vk, int on);                                /* 0x56a490 */
 
 /* joystick.c, the sound files and the DirectSound glue (assembly). */
+#ifdef DIRECTINPUT_VERSION
+/* joystick.c: A joystick of the list (0x88 bytes, then its two names). */
+typedef struct JOYDEV {
+    struct JOYDEV *next;                /* +0x00 */
+    struct JOYDEV *prev;                /* +0x04 */
+    int type;                           /* +0x08, JOY_DINPUT or JOY_WINMM */
+    char *name;                         /* +0x0c */
+    char *product;                      /* +0x10 */
+    GUID guidInstance;                  /* +0x14 */
+    GUID guidProduct;                   /* +0x24 */
+    UINT id;                            /* +0x34, of joyGetPosEx */
+    BYTE flags;                         /* +0x38: 1 attached, then its axes */
+    BYTE unknown39[3];
+    int unknown3c[8];
+    DWORD pov[4];                       /* +0x5c */
+    DWORD buttons[4];                   /* +0x6c */
+    int unknown7c;
+    LPDIRECTINPUTDEVICE8 dev;           /* +0x80 */
+    int unknown84;
+} JOYDEV;
+#define JOY_DINPUT 1
+#define JOY_WINMM 2
+typedef struct JOYLIST {
+    JOYDEV *head;
+    JOYDEV *tail;
+    int count;
+} JOYLIST;
+extern JOYDEV *g_JoySel;                                           /* 0xe9382c */
+extern LPDIRECTINPUT8 g_DirectInput;                               /* 0xe93830 */
+#endif
 /* audiowav.c: the mixer (_text, assembly: registers) and the wave files. */
 extern int g_SndOn;                                                /* 0xf644d0 */
 extern int g_SndMode;                                              /* 0xf64eac */
@@ -280,7 +310,20 @@ void *wav_Data(void *snd);                                         /* 0x56bb50 *
 void *wav_Make(void *data, char *name);                            /* 0x56bb60 */
 int snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */
 int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d); /* 0x56bba0 */
-void snd_Pause(int on);                                            /* 0x56c860 */
+/* reverb.c: the reverb file and the force feedback of the joystick. */
+extern int g_FFOn;                                                 /* 0x6564a0 */
+extern void *g_RevData;                                            /* 0xf64ea4 */
+extern int g_RevSize;                                              /* 0xf64ea8 */
+void *reverb_Load(char *name);                                     /* 0x56bbd0 */
+int ff_Open(void);                                                 /* 0x56c110 */
+void ff_StopForce(void);                                           /* 0x56c430 */
+void ff_StopSpring(void);                                          /* 0x56c610 */
+void ff_SetPeriodic(int v);                                        /* 0x56c630 */
+void ff_StopPeriodic(void);                                        /* 0x56c710 */
+void ff_SetShake(int v, unsigned int time);                        /* 0x56c720 */
+void ff_StopShake(void);                                           /* 0x56c830 */
+void ff_StopAll(void);                                             /* 0x56c840 */
+void ff_Pause(int on);                                             /* 0x56c860 */
 void dsnd_Restore(void);                                           /* 0x60d8bf */
 void dsnd_Suspend(void);                                           /* 0x60d8c5 */
 

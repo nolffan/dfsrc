@@ -262,6 +262,11 @@ SOURCE=.\audiowav.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\reverb.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\pff.c
 # SUBTRACT CPP /Oy-
 # End Source File

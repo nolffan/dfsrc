@@ -550,9 +550,9 @@ LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_ACTIVATE:
         if (!wParam)
-            snd_Pause(1);
+            ff_Pause(1);
         else
-            snd_Pause(0);
+            ff_Pause(0);
         return 0;
     case WM_ACTIVATEAPP:
         if (wParam) {
