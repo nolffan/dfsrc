@@ -890,7 +890,8 @@ typedef struct BUTTONPRIM {
     char sndDown[24];                   /* +0x140 */
     char sndHoverIn[24];                /* +0x158 */
     char sndHoverOut[24];               /* +0x170 */
-    char unknown188[0x58];
+    char unknown188[0x54];
+    struct IMAGEPRIM *img;              /* +0x1dc */
     STRINGPRIM *str;                    /* +0x1e0 */
     FONTPRIM *fnt;                      /* +0x1e4 */
     char unknown1e8[0x100];
@@ -1026,6 +1027,9 @@ void SetMusicVar(int var, int val);                                /* 0x561140 *
 void button_SetGroup(int group, char *button);                     /* 0x5724e0 */
 void mnu_Unknown5737e0(void);                                      /* 0x5737e0 */
 void button_Init(void);                                            /* 0x570fb0 */
+extern PRIMLIST g_MnuButtons;                                      /* 0xf66100 */
+void button_Lock(int lock);                                        /* 0x570fe0 */
+void button_Destroy(void *b);                                      /* 0x5720d0 */
 int button_Parse(MNUBLOCK *b);                                     /* 0x571820 */
 int button_ParseEscape(MNUBLOCK *b);                               /* 0x571dd0 */
 int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 */

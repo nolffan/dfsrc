@@ -312,6 +312,11 @@ SOURCE=.\wnd.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\button.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\font.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
