@@ -7,6 +7,7 @@
 #ifndef GLIB_H
 #define GLIB_H
 
+#include <string.h>
 #include <windows.h>
 #include <d3d8.h>
 #include <stdio.h>
@@ -160,6 +161,7 @@ public:
     void SetLod(int lod);                                       // 0x5b7b30
     void GetPixels(DWORD *dst, int level);                      // 0x5b8770
     void GetSize(int *width, int *height);                      // 0x5b8850
+    DWORD *Reduce(DWORD *pix, DWORD flags);                     // 0x5b7d30
     int Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     int CreateTarget(int width, int height, int format, int levels, DWORD flags); // 0x5b7fe0
     int InitFromFile(const char *name, DWORD flags);            // 0x5b81b0
@@ -170,6 +172,29 @@ public:
     static int IsValid(GTexture *t);                            // 0x5b8870
     static GTexture *Find(const char *name);                    // 0x5b88a0
 };
+
+// A second kind of texture with its own list (gtexture.cpp, 0xecd618;
+// memory count 10); the game deletes it (0x50c90c). Its name and its
+// constructor are not known.
+class GUserTexture : public GObject {
+public:
+    IUnknown *m_pTex;               // +0x08
+    int m_0c[4];                    // +0x0c
+    int m_Size;                     // +0x1c
+    char m_20[0x6c - 0x20];
+    GUserTexture *m_pNext;          // +0x6c
+    ~GUserTexture();                                            // 0x5b78e0
+};
+
+// The vertex of the clipped 2D draws (0x20 bytes).
+struct GCLIPVERTEX {
+    float x, y, z, rhw;         // +0x00
+    DWORD diffuse;              // +0x10
+    DWORD specular;             // +0x14
+    float u, v;                 // +0x18
+};
+
+void Ghw_SetClipRect(const RECT *r);                            // 0x5b6e30
 
 // The texture stages of a material (gpermute.cpp keeps a table of the
 // different ones): four colours, four stages of nine states and one
@@ -308,6 +333,9 @@ public:
     int m_Override[0x100];          // +0x558
     void (*m_pfnLost)();            // +0x958: before a reset
     void (*m_pfnRestored)();        // +0x95c: after it
+
+    GHW() { memset(this, 0, sizeof(*this)); }
+    ~GHW() {}
 
     int Create();                                               // 0x5afcd0
     int Release();                                              // 0x5aff60

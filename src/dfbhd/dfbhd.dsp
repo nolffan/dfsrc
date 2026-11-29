@@ -377,6 +377,11 @@ SOURCE=.\gfont.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\gsysinfo.cpp
+# SUBTRACT CPP /Oy- /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\gdevice.cpp
 # SUBTRACT CPP /Oy- /G6
 # End Source File

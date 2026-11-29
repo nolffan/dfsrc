@@ -30,7 +30,7 @@ void SelectPermutation(GPERMDATA *perm);                            // 0x5b3110
 GPERMENTRY *FindAlphaPermutation(DWORD blend, int alpha);       // 0x5b2ed0
 void SelectBlend(GPERMDATA *perm);                              // 0x5b2f70
 GPERMDATA *MakeAlphaPermutation(DWORD blend, int alpha);       // 0x5b3770
-void GetOverridePermutation(int n, GPERMDATA *perm, int a);   // 0x5b4850
+int GetOverridePermutation(int mode, GPERMDATA *p, int a);    // 0x5b4850
 
 // 0x5b23e0
 void GMaterial::DestroyAll()
@@ -548,4 +548,81 @@ void GMaterial_ResetStates()
     g_Ghw.m_ForceStates = 1;
     SelectPermutation(&p);
     g_Ghw.m_ForceStates = force;
+}
+
+// 0x5b4850. The blend states of an override mode (0..13: the source and
+// destination blends and their enable); a is the alpha of mode 2.
+int GetOverridePermutation(int mode, GPERMDATA *p, int a)
+{
+    mode &= 0xf;
+    if (mode == 0) {
+        p->color[1] = 2;
+        p->color[2] = 1;
+        p->color[3] = 0;
+    } else if (mode == 1) {
+        p->color[1] = 5;
+        p->color[2] = 6;
+        p->color[3] = 1;
+    } else if (mode == 2) {
+        if (!a) {
+            p->color[1] = D3DBLEND_ONE;
+            p->color[2] = D3DBLEND_ONE;
+            p->color[3] = TRUE;
+            return 0;
+        }
+        if (a == 1) {
+            p->color[1] = D3DBLEND_SRCALPHA;
+            p->color[2] = D3DBLEND_ONE;
+            p->color[3] = TRUE;
+            return 0;
+        }
+        p->color[1] = D3DBLEND_SRCALPHA;
+        p->color[2] = D3DBLEND_INVSRCALPHA;
+        p->color[3] = TRUE;
+    } else if (mode == 3) {
+        p->color[1] = 1;
+        p->color[2] = 6;
+        p->color[3] = 1;
+    } else if (mode == 4) {
+        p->color[1] = 9;
+        p->color[2] = 2;
+        p->color[3] = 1;
+    } else if (mode == 5) {
+        p->color[1] = 5;
+        p->color[2] = 1;
+        p->color[3] = 1;
+    } else if (mode == 6) {
+        p->color[1] = 1;
+        p->color[2] = 3;
+        p->color[3] = 1;
+    } else if (mode == 7) {
+        p->color[1] = 1;
+        p->color[2] = 2;
+        p->color[3] = 1;
+    } else if (mode == 8) {
+        p->color[1] = 9;
+        p->color[2] = 3;
+        p->color[3] = 1;
+    } else if (mode == 9) {
+        p->color[1] = 3;
+        p->color[2] = 1;
+        p->color[3] = 1;
+    } else if (mode == 10) {
+        p->color[1] = 3;
+        p->color[2] = 2;
+        p->color[3] = 1;
+    } else if (mode == 11) {
+        p->color[1] = 2;
+        p->color[2] = 5;
+        p->color[3] = 1;
+    } else if (mode == 12) {
+        p->color[1] = 2;
+        p->color[2] = 6;
+        p->color[3] = 1;
+    } else if (mode == 13) {
+        p->color[1] = 5;
+        p->color[2] = 3;
+        p->color[3] = 1;
+    }
+    return 1;
 }
