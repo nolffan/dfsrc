@@ -142,3 +142,20 @@ CURSORPRIM *cursor_Get(void)
 {
     return s_Cursor;
 }
+
+/* 0x5774e0: makes an image of the menus (one frame of GLib2) for a picture
+ * of the game: its name, its width and height as text. */
+void cursor_MakeImage(MNUPICTURE *p)
+{
+    IMAGEPRIM img;
+
+    memset(&img, 0, sizeof(img));
+    strncpy(img.name, p->name, 32);
+    img.w = atoi(p->width);
+    img.h = atoi(p->height);
+    img.flags = 0x300600;
+    img.frames = 1;
+    img.gimage = GImage_New();
+    img.state = 1;
+    p->img = image_Add(&img, PRIM_IMAGE);
+}

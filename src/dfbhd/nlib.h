@@ -726,6 +726,15 @@ void cursor_Show(void);                                            /* 0x577440 *
 void cursor_Set(char *name);                                       /* 0x577450 */
 void cursor_Clear(void);                                           /* 0x5774c0 */
 CURSORPRIM *cursor_Get(void);                                      /* 0x5774d0 */
+/* A picture of the game that cursor_MakeImage makes an image for (only the
+ * fields that it uses). */
+typedef struct MNUPICTURE {
+    char name[0x188];
+    char width[0x20];                   /* +0x188 */
+    char height[0x34];                  /* +0x1a8 */
+    struct IMAGEPRIM *img;              /* +0x1dc */
+} MNUPICTURE;
+void cursor_MakeImage(MNUPICTURE *p);                              /* 0x5774e0 */
 
 /* font.c: a font of the menus ([FONT]: FILE and the names of the [RGB]
  * colours of the six states). */
@@ -774,6 +783,15 @@ void font_Print(char *text, FONTPRIM *f, int *x, int *y, int state, int align,
                 int unused, float scale);                          /* 0x574110 */
 void font_PrintEx(char *text, FONTPRIM *f, int *x, int *y, int state, int align,
                   int unused, float scale, int flags);             /* 0x574150 */
+
+/* extcall.c: a call through a function given at run time. */
+typedef struct EXTARGS {
+    int size;                           /* 0x2c */
+    int a, b, c;                        /* +0x04 */
+    int unknown10[4];
+} EXTARGS;
+typedef int (*EXTFUNC)(EXTARGS *args);
+int ext_Call(int a, int b, int c);                                 /* 0x56f1f0 */
 
 /* string.c: a string of the menus (0x2c bytes). */
 typedef struct STRINGPRIM {

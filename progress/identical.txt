@@ -818,6 +818,7 @@ dfbhd.exe	sub_56ee90
 dfbhd.exe	sub_56ef20
 dfbhd.exe	sub_56f150
 dfbhd.exe	sub_56f160
+dfbhd.exe	sub_56f1f0
 dfbhd.exe	sub_56f270
 dfbhd.exe	sub_56f290
 dfbhd.exe	sub_56f4c0
@@ -918,6 +919,7 @@ dfbhd.exe	sub_5772d0
 dfbhd.exe	sub_577300
 dfbhd.exe	sub_5773b0
 dfbhd.exe	sub_577450
+dfbhd.exe	sub_5774e0
 dfbhd.exe	sub_577590
 dfbhd.exe	sub_5775e0
 dfbhd.exe	sub_577740
