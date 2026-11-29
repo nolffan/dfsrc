@@ -257,8 +257,18 @@ SOURCE=.\joystick.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\audiowav.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\pff.c
 # SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
+SOURCE=.\pcx.c
+# SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
 

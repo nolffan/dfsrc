@@ -491,7 +491,7 @@ LRESULT CALLBACK sys_WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return r;
     switch (msg) {
     case WM_DESTROY:
-        joy_Shutdown();
+        snd_Shutdown();
         if (g_Timer.on) {
             timeEndPeriod(g_Timer.res);
             timeKillEvent(g_Timer.id);

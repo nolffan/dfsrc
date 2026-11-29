@@ -207,7 +207,63 @@ int key_NumLock(void);                                             /* 0x56a450 *
 void key_SetToggle(int vk, int on);                                /* 0x56a490 */
 
 /* joystick.c, the sound files and the DirectSound glue (assembly). */
-void joy_Shutdown(void);                                           /* 0x56b960 */
+/* audiowav.c: the mixer (_text, assembly: registers) and the wave files. */
+extern int g_SndOn;                                                /* 0xf644d0 */
+extern int g_SndMode;                                              /* 0xf64eac */
+extern int g_WavSize;                                              /* 0xf64eb0 */
+extern int g_SndResult;                                            /* 0xf64eb4 */
+extern void *g_WavData;                                            /* 0xf64eb8 */
+void mix_Init(void);                                               /* 0x605b31 */
+void mix_Load(void);                                               /* 0x60561f */
+void mix_605e75(void);                                             /* 0x605e75 */
+void mix_5e50ba(void);                                             /* 0x5e50ba */
+void mix_605e62(void);                                             /* 0x605e62 */
+void mix_5e5047(void);                                             /* 0x5e5047 */
+void mix_605de3(void);                                             /* 0x605de3 */
+void mix_605e8e(void);                                             /* 0x605e8e */
+void mix_60534d(void);                                             /* 0x60534d */
+void mix_5e50a3(void);                                             /* 0x5e50a3 */
+void mix_605d34(void);                                             /* 0x605d34 */
+void dsound_Close(void);                                           /* 0x56df40 */
+/* pcx.c: the .pcx and .bmp files in pixels of the screen's format. */
+extern unsigned short g_Pal16[256];                                /* 0xf64540 */
+extern unsigned int g_Pal32[256];                                  /* 0xf64740 */
+extern unsigned char g_Pal[0x300];                                 /* 0xf64b40 */
+extern unsigned int g_ImgWidth, g_ImgHeight;                       /* 0xf64e40 */
+extern unsigned int g_ImgSize;                                            /* 0xf64e48 */
+extern unsigned int g_ImgColours;                                  /* 0xf64e4c */
+extern unsigned int g_ImgBits;                                     /* 0xf64e50, of the file */
+extern int g_RShift16, g_GShift16, g_BShift16;                     /* 0xf64e60 */
+extern int g_RBits16, g_GBits16, g_BBits16;                        /* 0xf64e6c */
+extern int g_RShift32, g_GShift32, g_BShift32;                     /* 0xf64e84 */
+extern unsigned int g_ImgDepth;                                    /* 0xf64e9c, of the result */
+void *pcx_Load(char *name);                                        /* 0x56d4c0 */
+int pcx_Type(void);                                                /* 0x56d900 */
+void pcx_Header(void);                                             /* 0x56d940 */
+void pcx_Palette(void);                                            /* 0x56d9d0 */
+void bmp_Flip(unsigned char *p);                                   /* 0x56d9f0 */
+void bmp_Header(void);                                             /* 0x56da80 */
+void bmp_Read32(unsigned int *out);                                /* 0x56db10 */
+void bmp_Palette(void);                                            /* 0x56dc20 */
+void pcx_Make16(void);                                             /* 0x56dc90 */
+void pcx_Make32(void);                                             /* 0x56dd30 */
+void bmp_8To16(unsigned short *d, unsigned char *s, int n);        /* 0x56dda0 */
+void bmp_24To16(unsigned short *d, unsigned char *s, int n);       /* 0x56ddd0 */
+void snd_Init(void);                                               /* 0x56b940 */
+void snd_Shutdown(void);                                           /* 0x56b960 */
+void snd_SetMode(int mode);                                        /* 0x56b970 */
+void *wav_Load(char *name);                                        /* 0x56b980 */
+void snd_Unknown56ba30(void);                                      /* 0x56ba30 */
+int snd_Unknown56ba40(void *snd);                                  /* 0x56ba40 */
+int snd_Unknown56ba70(void *snd, char a, char b, char c, int d);   /* 0x56ba70 */
+int snd_Unknown56baa0(void *snd, char a, char b, char c, int d, int e); /* 0x56baa0 */
+int snd_Unknown56bad0(void *snd, char a, char b, char c, int d);   /* 0x56bad0 */
+void snd_SetVolume(unsigned int v);                                /* 0x56bb10 */
+int snd_Unknown56bb30(void);                                       /* 0x56bb30 */
+void *wav_Data(void *snd);                                         /* 0x56bb50 */
+void *wav_Make(void *data, char *name);                            /* 0x56bb60 */
+int snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */
+int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d); /* 0x56bba0 */
 void snd_Pause(int on);                                            /* 0x56c860 */
 void snd_Timer(void);                                              /* 0x56dfb0 */
 void dsnd_Restore(void);                                           /* 0x60d8bf */
@@ -327,7 +383,7 @@ int file_CloseEx(void);                                            /* 0x5641e0 *
 int file_ExistsEx(char *name);                                     /* 0x564200 */
 int file_OpenEx(char *name);                                       /* 0x564380 */
 int file_ReadEx(void *buf, int size);                              /* 0x564610 */
-void file_SeekEx(int offset, int whence);                          /* 0x564670 */
+int file_SeekEx(int offset, int whence);                           /* 0x564670 */
 int file_FileSizeEx(char *name);                                   /* 0x5646d0 */
 void *file_LoadFileEx(char *name);                                 /* 0x564890 */
 int file_RawLoaderEx(char *name, void *buf);                       /* 0x564b30 */

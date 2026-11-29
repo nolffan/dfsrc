@@ -805,6 +805,9 @@ dfbhd.exe	sub_56cde0
 dfbhd.exe	sub_56cff0
 dfbhd.exe	sub_56d190
 dfbhd.exe	sub_56d340
+dfbhd.exe	sub_56d900
+dfbhd.exe	sub_56d9d0
+dfbhd.exe	sub_56dda0
 dfbhd.exe	sub_56e4b0
 dfbhd.exe	sub_56e610
 dfbhd.exe	sub_56ebb0

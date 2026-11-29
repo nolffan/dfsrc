@@ -305,17 +305,13 @@ int file_ReadEx(void *buf, int size)
 
 /* near: as file_ReadEx (pff_Seek). */
 /* 0x564670 */
-void file_SeekEx(int offset, int whence)
+int file_SeekEx(int offset, int whence)
 {
-    if (g_File.inPffs) {
-        pff_Seek(offset, whence, *g_File.slot);
-        return;
-    }
-    if (g_File.inPff) {
-        pff_Seek(offset, whence, g_File.pff);
-        return;
-    }
-    _llseek(g_File.handle, offset, whence);
+    if (g_File.inPffs)
+        return pff_Seek(offset, whence, *g_File.slot);
+    if (g_File.inPff)
+        return pff_Seek(offset, whence, g_File.pff);
+    return _llseek(g_File.handle, offset, whence);
 }
 
 /* 0x5646d0 */
