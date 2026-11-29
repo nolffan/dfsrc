@@ -201,6 +201,14 @@ Sources: `src/dfbhd/`.
   row that it steps over. When the rows have different heights (the last
   row is smaller), a frame in the last row is drawn from the wrong part
   of the texture.
+* `GMaterial::SetTextures` (`gpermute.cpp`, 0x5b27e0), GLib2: the
+  messages of the texture overrides 1, 2 and 3 ("Override 1 - %8x") show
+  the texture of stage 0, not the texture of the override. The messages
+  go only to a buffer, thus the bug has no effect that a user sees.
+* `GTarget_New` and `GTarget_NewDepth` (`gtarget.cpp`, 0x5b5850,
+  0x5b58e0), GLib2: when `new` fails, the functions call `Create` on a
+  NULL target. The game then stops with an access violation instead of
+  getting NULL.
 
 ## The mod tools
 

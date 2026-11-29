@@ -1,0 +1,397 @@
+// gtarget.cpp -- GLib2's render targets: the textures and the cube
+// textures that the device draws into, their depth surfaces, the save
+// and the restore of the target of the device, and their loss and
+// remaking at a reset.
+// Reconstructed for dfsrc from dfbhd.exe (0x5b5060..0x5b6e00; the start
+// is not proven: 0x5b5060 is the destructor of GTarget).
+
+#include <stdio.h>
+#include <windows.h>
+#include <d3d8.h>
+#include <d3dx8.h>
+#include "glib.h"
+
+char g_TargetMsg[512];              // 0xecc870
+IDirect3DSurface8 *g_SavedDS;       // 0xecd070
+IDirect3DSurface8 *g_SavedRT;       // 0xecd074
+D3DVIEWPORT8 g_SavedViewport;       // 0xecd078
+GTarget *GTarget::s_List;           // 0xecd090
+int g_TargetSaved;                  // 0xecd094
+GEnvCube *g_CubeList;               // 0xecd098
+
+extern int g_TexMem;                // 0xecd830 (gtexture.cpp)
+extern D3DDEVTYPE g_DevType;        // 0x65be08 (gdevice.cpp)
+
+// The depth formats to try, for a target of 32 and of 16 bits.
+static D3DFORMAT s_TargetDepth32[] = {
+    D3DFMT_D24S8, D3DFMT_D24X8, D3DFMT_D32, D3DFMT_D16, (D3DFORMAT)0
+};                                  // 0x65cf90
+static D3DFORMAT s_TargetDepth16[] = {
+    D3DFMT_D16, D3DFMT_D15S1, (D3DFORMAT)0
+};                                  // 0x65cfa4
+
+// 0x5b5060
+GTarget::~GTarget()
+{
+    GTarget *p;
+
+    Ghw_StatSub(5, (m_bDepth ? 2 : 1) * m_Height * m_Width * 4);
+    if (m_pTex) {
+        m_pTex->Release();
+        m_pTex = 0;
+    }
+    if (m_pDepth) {
+        m_pDepth->Release();
+        m_pDepth = 0;
+    }
+    if (s_List == this) {
+        s_List = m_pNext;
+    } else {
+        for (p = s_List; p; p = p->m_pNext)
+            if (p->m_pNext == this)
+                p->m_pNext = m_pNext;
+    }
+}
+
+// 0x5b5120
+void GTarget::LoseAll()
+{
+    GTarget *t;
+
+    for (t = s_List; t; t = t->m_pNext) {
+        if (t->m_pTex) {
+            t->m_pTex->Release();
+            t->m_pTex = 0;
+        }
+        if (t->m_pDepth) {
+            t->m_pDepth->Release();
+            t->m_pDepth = 0;
+        }
+    }
+}
+
+// 0x5b5160
+void GTarget::RestoreAll()
+{
+    GTarget *t;
+
+    for (t = s_List; t; t = t->m_pNext)
+        t->Create();
+}
+
+// 0x5b5180. Makes the texture (32 bits with alpha when the device
+// allows it) and its depth surface.
+int GTarget::Create()
+{
+    D3DFORMAT fmt;
+    D3DFORMAT *p;
+    HRESULT hr;
+
+    fmt = g_Ghw.m_pp.BackBufferFormat;
+    if (fmt == D3DFMT_X8R8G8B8)
+        fmt = D3DFMT_A8R8G8B8;
+    if (g_Ghw.m_pD3D->CheckDeviceFormat(g_Ghw.m_Adapter, g_DevType, (D3DFORMAT)g_Ghw.m_3c,
+            D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_A8R8G8B8) >= 0)
+        fmt = D3DFMT_A8R8G8B8;
+    hr = D3DXCreateTexture(g_Ghw.m_pDevice, m_Width, m_Height, 1, D3DUSAGE_RENDERTARGET,
+                           fmt, D3DPOOL_DEFAULT, &m_pTex);
+    if (hr < 0)
+        return 0xffff9003;
+    if (m_bDepth) {
+        switch (fmt) {
+        case D3DFMT_A8R8G8B8:
+            p = s_TargetDepth32;
+            break;
+        case D3DFMT_R5G6B5:
+        case D3DFMT_X1R5G5B5:
+        case D3DFMT_A1R5G5B5:
+        case D3DFMT_A4R4G4B4:
+        case D3DFMT_X4R4G4B4:
+            p = s_TargetDepth16;
+            break;
+        default:
+            p = s_TargetDepth16;
+            break;
+        }
+        for (; *p; p++) {
+            hr = g_Ghw.m_pDevice->CreateDepthStencilSurface(m_Width, m_Height, *p,
+                                                            D3DMULTISAMPLE_NONE, &m_pDepth);
+            if (hr >= 0)
+                return 0;
+        }
+        if (hr < 0)
+            return 0xffff9004;
+    }
+    return 0;
+}
+
+// 0x5b5280. Keeps the target of the device for Ghw_RestoreTarget.
+void Ghw_SaveTarget(void)
+{
+    IDirect3DDevice8 *dev;
+
+    dev = g_Ghw.m_pDevice;
+    dev->GetViewport(&g_SavedViewport);
+    dev->GetRenderTarget(&g_SavedRT);
+    dev->GetDepthStencilSurface(&g_SavedDS);
+    g_TargetSaved = 1;
+}
+
+// 0x5b52c0
+void Ghw_RestoreTarget(void)
+{
+    IDirect3DDevice8 *dev;
+
+    dev = g_Ghw.m_pDevice;
+    if (g_TargetSaved) {
+        if (dev->SetRenderTarget(g_SavedRT, g_SavedDS) < 0)
+            return;
+        g_SavedRT->Release();
+        g_SavedDS->Release();
+        if (dev->SetViewport(&g_SavedViewport) < 0)
+            return;
+    }
+    dev->SetRenderState(D3DRS_ZENABLE, TRUE);
+    g_TargetSaved = 0;
+}
+
+// 0x5b5330. The device draws into the target; color 0xabcdabcd keeps
+// its pixels.
+int GTarget::Select(DWORD color, float z)
+{
+    IDirect3DDevice8 *dev;
+    IDirect3DSurface8 *surf;
+    D3DVIEWPORT8 vp;
+    HRESULT hr;
+
+    dev = g_Ghw.m_pDevice;
+    if (!m_pTex) {
+        sprintf(g_TargetMsg, "GTarget::Select()   m_pTex is NULL\n");
+        g_Ghw.Log(g_TargetMsg);
+        return -1;
+    }
+    if (!g_TargetSaved) {
+        dev->GetViewport(&m_Viewport);
+        dev->GetRenderTarget(&m_pOldRT);
+        dev->GetDepthStencilSurface(&m_pOldDS);
+    } else {
+        dev->GetViewport(&m_Viewport);
+    }
+    vp = m_Viewport;
+    vp.Width = m_Width;
+    vp.Height = m_Height;
+    vp.X = 0;
+    vp.Y = 0;
+    m_pTex->GetSurfaceLevel(0, &surf);
+    hr = dev->SetRenderTarget(surf, m_pDepth);
+    if (hr < 0) {
+        sprintf(g_TargetMsg, "GTarget::Select()   Error calling SetRenderTarget()   (%08x)\n", hr);
+        g_Ghw.Log(g_TargetMsg);
+        return 0xffff9000;
+    }
+    surf->Release();
+    hr = dev->SetViewport(&vp);
+    if (hr < 0) {
+        sprintf(g_TargetMsg, "GTarget::Select()   Error calling SetViewport()   (%08x)\n", hr);
+        g_Ghw.Log(g_TargetMsg);
+        return 0xffff9001;
+    }
+    if (!m_bDepth) {
+        dev->SetRenderState(D3DRS_ZENABLE, FALSE);
+        if (color != 0xabcdabcd)
+            dev->Clear(0, 0, D3DCLEAR_TARGET, color, z, 0);
+        return 0;
+    }
+    if (color != 0xabcdabcd)
+        dev->Clear(0, 0, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, color, z, 0);
+    else
+        dev->Clear(0, 0, D3DCLEAR_ZBUFFER, 0, z, 0);
+    return 0;
+}
+
+// 0x5b5850. Retail bug: the target is used also when new fails (see
+// docs/RETAIL_BUGS.md).
+GTarget *GTarget_New(int width, int height)
+{
+    GTarget *t;
+
+    t = new GTarget(width, height, 1);
+    t->Create();
+    return t;
+}
+
+// 0x5b58e0
+GTarget *GTarget_NewDepth(int width, int height, int depth)
+{
+    GTarget *t;
+
+    t = new GTarget(width, height, depth);
+    t->Create();
+    return t;
+}
+
+// 0x5b5980
+int GTarget_Delete(GTarget *t)
+{
+    if (t) {
+        delete t;
+        return 0;
+    }
+    return -1;
+}
+
+// 0x5b59b0
+int GTarget_Select(GTarget *t, DWORD color, float z)
+{
+    return t->Select(color, z);
+}
+
+// 0x5b59d0. The device draws into its target of before GTarget_Select
+// again.
+int GTarget_End(GTarget *t)
+{
+    IDirect3DDevice8 *dev;
+
+    dev = g_Ghw.m_pDevice;
+    if (!t->m_pTex)
+        return -1;
+    if (!g_TargetSaved) {
+        if (dev->SetRenderTarget(t->m_pOldRT, t->m_pOldDS) < 0)
+            return 0xffff9002;
+        t->m_pOldRT->Release();
+        t->m_pOldDS->Release();
+        if (dev->SetViewport(&t->m_Viewport) < 0)
+            return 0xffff9002;
+        if (!t->m_bDepth)
+            dev->SetRenderState(D3DRS_ZENABLE, TRUE);
+    }
+    return 0;
+}
+
+// 0x5b5a50
+void GTarget_SetTexture(GTarget *t, int stage)
+{
+    g_Ghw.m_pDevice->SetTexture(stage, t->m_pTex);
+}
+
+// 0x5b5a80
+GEnvCube::GEnvCube(int size, int unused, int bits) : GObject(4)
+{
+    m_14 = 0;
+    m_18 = 0;
+    m_Mem = 0;
+    m_20 = 0;
+    m_24 = 0;
+    m_pCube = 0;
+    m_pDepth = 0;
+    m_Size = size;
+    m_Size2 = size;
+    m_Bits = 0;
+    if (bits == 16 || bits == 32)
+        m_Bits = bits;
+    m_34 = 0;
+    m_Mem = size * size * 26;
+    Ghw_StatAdd(4, m_Mem);
+    m_pNext = g_CubeList;
+    g_CubeList = this;
+}
+
+// 0x5b5af0
+GEnvCube::~GEnvCube()
+{
+    GEnvCube *p;
+
+    g_TexMem -= m_Mem;
+    if (m_pDepth) {
+        m_pDepth->Release();
+        m_pDepth = 0;
+    }
+    if (m_pCube) {
+        m_pCube->Release();
+        m_pCube = 0;
+    }
+    Ghw_StatSub(4, m_Mem);
+    if (g_CubeList == this) {
+        g_CubeList = m_pNext;
+    } else {
+        for (p = g_CubeList; p; p = p->m_pNext)
+            if (p->m_pNext == this)
+                p->m_pNext = m_pNext;
+    }
+}
+
+// 0x5b5bb0
+void GEnvCube::LoseAll()
+{
+    GEnvCube *c;
+
+    for (c = g_CubeList; c; c = c->m_pNext) {
+        if (!c->m_34) {
+            if (c->m_pDepth) {
+                c->m_pDepth->Release();
+                c->m_pDepth = 0;
+            }
+            if (c->m_pCube) {
+                c->m_pCube->Release();
+                c->m_pCube = 0;
+            }
+        }
+    }
+}
+
+// 0x5b5bf0
+void GEnvCube::RestoreAll()
+{
+    GEnvCube *c;
+
+    for (c = g_CubeList; c; c = c->m_pNext)
+        if (!c->m_34)
+            c->Create();
+}
+
+static D3DFORMAT s_CubeDepth32[] = {
+    D3DFMT_D24S8, D3DFMT_D24X8, D3DFMT_D32, D3DFMT_D16, (D3DFORMAT)0
+};                                  // 0x65d08c
+static D3DFORMAT s_CubeDepth16[] = {
+    D3DFMT_D16, D3DFMT_D15S1, (D3DFORMAT)0
+};                                  // 0x65d0a0
+
+// 0x5b5c20
+int GEnvCube::Create()
+{
+    D3DFORMAT fmt;
+    D3DFORMAT *p;
+    HRESULT hr;
+
+    fmt = g_Ghw.m_pp.BackBufferFormat;
+    if (!m_34) {
+        hr = g_Ghw.m_pDevice->CreateCubeTexture(m_Size, 1, D3DUSAGE_RENDERTARGET, fmt,
+                                                D3DPOOL_DEFAULT, &m_pCube);
+        if (hr < 0)
+            return -1;
+        switch (fmt) {
+        case D3DFMT_A8R8G8B8:
+            p = s_CubeDepth32;
+            break;
+        case D3DFMT_R5G6B5:
+        case D3DFMT_X1R5G5B5:
+        case D3DFMT_A1R5G5B5:
+        case D3DFMT_A4R4G4B4:
+        case D3DFMT_X4R4G4B4:
+            p = s_CubeDepth16;
+            break;
+        default:
+            p = s_CubeDepth16;
+            break;
+        }
+        for (; *p; p++) {
+            hr = g_Ghw.m_pDevice->CreateDepthStencilSurface(m_Size, m_Size, *p,
+                                                            D3DMULTISAMPLE_NONE, &m_pDepth);
+            if (hr >= 0)
+                return 0;
+        }
+        if (hr < 0)
+            return 0xffff9004;
+    }
+    return 0;
+}

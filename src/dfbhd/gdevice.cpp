@@ -17,6 +17,7 @@ char g_AdapterName[1024];               // 0xe9d864
 D3DADAPTER_IDENTIFIER8 g_AdapterNameId; // 0xe9dc68
 D3DADAPTER_IDENTIFIER8 g_AdapterId;     // 0xe9e098
 OSVERSIONINFO g_OSVersion;              // 0xe9e4c8
+D3DDEVTYPE g_DevType = D3DDEVTYPE_HAL;  // 0x65be08
 
 // 0x5afcd0. Makes the Direct3D object and writes its adapters to the log.
 int GHW::Create()
@@ -138,15 +139,15 @@ int GHW::GetAdapterInfo(unsigned n, void *guid)
     return 0;
 }
 
-// 0x5b06b0. Before a reset: the game, the fonts, the cube textures and
-// the render targets let go of what the device holds.
+// 0x5b06b0. Before a reset: the game, the fonts, the render targets and
+// the cube textures let go of what the device holds.
 void GHW::Restore()
 {
     if (m_pfnLost)
         m_pfnLost();
     GFont::RestoreAll();
-    GEnvCube::LoseAll();
     GTarget::LoseAll();
+    GEnvCube::LoseAll();
 }
 
 // 0x5b06d0
@@ -157,8 +158,8 @@ int GHW::Reset()
         Restore();
         if (m_pDevice->Reset(&m_pp) == D3D_OK) {
             m_pDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, FALSE);
-            GTarget::RestoreAll();
             GEnvCube::RestoreAll();
+            GTarget::RestoreAll();
             GFont::RestoreAll();
             GMaterial_ResetStates();
             if (m_pfnRestored)

@@ -46,6 +46,11 @@ struct GFOG {
 
 // The base of the counted objects (gobject.cpp): a type and a serial
 // number; the counts of each type are in gobject.cpp.
+// The memory counts (gversion.cpp) have C linkage: GEnvCube's
+// constructor calls one and has no unwind state.
+extern "C" void Ghw_StatSub(int which, int n);                  // 0x5abcb0
+extern "C" void Ghw_StatAdd(int which, int n);                  // 0x5abce0
+
 class GObject {
 public:
     int m_Type;                 // +0x00: 1 GTexture, 2 GMaterial, ...
@@ -322,21 +327,81 @@ public:
     void GetCaps(void *caps, int n);                         // 0x5b13e0
 };
 
-// The cube textures (gtarget.cpp; their list is 0xecd090) and the render
-// targets (0xecd098) lose their surfaces before a reset of the device and
-// make them again after it.
-class GEnvCube {
+// A texture that the device draws into (gtarget.cpp, type 5 of
+// GObject, list 0xecd090), with a depth surface when m_bDepth.
+class GTarget : public GObject {
 public:
+    IDirect3DTexture8 *m_pTex;      // +0x08
+    int m_Width;                    // +0x0c
+    int m_Height;                   // +0x10
+    int m_14, m_18, m_1c, m_20, m_24; // +0x14
+    IDirect3DSurface8 *m_pDepth;    // +0x28
+    D3DVIEWPORT8 m_Viewport;        // +0x2c: the one before Select
+    IDirect3DSurface8 *m_pOldRT;    // +0x44
+    IDirect3DSurface8 *m_pOldDS;    // +0x48
+    int m_bDepth;                   // +0x4c
+    GTarget *m_pNext;               // +0x50
+
+    GTarget(int width, int height, int depth) : GObject(5)
+    {
+        m_14 = 0;
+        m_18 = 0;
+        m_1c = 0;
+        m_20 = 0;
+        m_24 = 0;
+        m_Width = width;
+        m_Height = height;
+        m_bDepth = depth;
+        m_pTex = 0;
+        m_pDepth = 0;
+        m_pOldRT = 0;
+        m_pOldDS = 0;
+        Ghw_StatAdd(5, (depth ? 2 : 1) * width * height * 4);
+        m_pNext = s_List;
+        s_List = this;
+    }
+    ~GTarget();                                                 // 0x5b5060
+    int Create();                                               // 0x5b5180
+    int Select(DWORD color, float z);                           // 0x5b5330
     static void LoseAll();                                      // 0x5b5120
     static void RestoreAll();                                   // 0x5b5160
+    static GTarget *s_List;                                     // 0xecd090
 };
 
-class GTarget {
+// A cube texture that the device draws into (gtarget.cpp, type 4 of
+// GObject, list 0xecd098).
+class GEnvCube : public GObject {
 public:
+    IDirect3DCubeTexture8 *m_pCube; // +0x08
+    int m_Size;                     // +0x0c
+    int m_Size2;                    // +0x10
+    int m_14, m_18;                 // +0x14
+    int m_Mem;                      // +0x1c: its bytes
+    int m_20, m_24;                 // +0x20
+    IDirect3DSurface8 *m_pDepth;    // +0x28
+    int m_Bits;                     // +0x2c: 16 or 32
+    int m_30;                       // +0x30
+    int m_34;                       // +0x34
+    GEnvCube *m_pNext;              // +0x38
+
+    GEnvCube(int size, int unused, int bits);                   // 0x5b5a80
+    ~GEnvCube();                                                // 0x5b5af0
+    int Create();                                               // 0x5b5c20
     static void LoseAll();                                      // 0x5b5bb0
     static void RestoreAll();                                   // 0x5b5bf0
 };
 
+// gtarget.cpp: the functions of the game (C linkage).
+extern "C" {
+GTarget *GTarget_New(int width, int height);                    // 0x5b5850
+GTarget *GTarget_NewDepth(int width, int height, int depth);    // 0x5b58e0
+int GTarget_Delete(GTarget *t);                                 // 0x5b5980
+int GTarget_Select(GTarget *t, DWORD color, float z);          // 0x5b59b0
+int GTarget_End(GTarget *t);                                    // 0x5b59d0
+void GTarget_SetTexture(GTarget *t, int stage);                 // 0x5b5a50
+void Ghw_SaveTarget(void);                                      // 0x5b5280
+void Ghw_RestoreTarget(void);                                   // 0x5b52c0
+}
 
 extern GHW g_Ghw;                                               // 0xe9e560
 
@@ -542,8 +607,6 @@ GMaterial *Ghw_NewColorStageMaterial(int c1, int c2, int c3, int c4,
                                      GPERM *perm, int pass);    // 0x5abba0
 int Ghw_GetTextureSize(GTexture *t, int *width, int *height);  // 0x5abc50
 int Ghw_GetTexturePixels(GTexture *t, DWORD *dst, int level);  // 0x5abc80
-void Ghw_StatSub(int which, int n);                             // 0x5abcb0
-void Ghw_StatAdd(int which, int n);                             // 0x5abce0
 void Ghw_Idle();                                                // (folded into 0x5382e0)
 int Ghw_Zero();                                                 // (folded into 0x44dbe0)
 
