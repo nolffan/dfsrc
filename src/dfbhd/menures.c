@@ -60,7 +60,7 @@ int mnu_Init(int w, int h)
     wnd_Init();
     rgb_Init();
     font_Init();
-    text_Init();
+    txt_Init();
     string_Init();
     image_Init();
     sprite_Init();
@@ -78,7 +78,7 @@ void mnu_DestroyAll(void)
     wnd_DestroyAll();
     rgb_DestroyAll();
     font_DestroyAll();
-    text_DestroyAll();
+    txt_DestroyAll();
     string_DestroyAll();
     image_DestroyAll();
     sprite_DestroyAll();
@@ -100,7 +100,7 @@ int mnu_ParseBlock(MNUBLOCK *b)
     if (!_stricmp(b->type, "ENTERCB"))
         return button_ParseEnter(b);
     if (!_stricmp(b->type, "TEXT"))
-        return text_Parse(b);
+        return txt_Parse(b);
     if (!_stricmp(b->type, "WND"))
         return wnd_Parse(b);
     if (!_stricmp(b->type, "SCREEN"))

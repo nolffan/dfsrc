@@ -542,12 +542,12 @@ void wnd_Draw(WNDPRIM *w);                                         /* 0x570f80 *
 /* The other primitives of a window and the state of the screen. */
 extern int g_ScreenChanged;                                        /* 0xf663a4 */
 extern int g_ButtonFocus;                                          /* 0xe93a68 */
-extern int g_TextEntry;                                            /* 0xe93a84 */
+extern struct TEXTPRIM *g_TextEntry;                               /* 0xe93a84 */
 void button_UpdateAll(WNDPRIM *w);                                 /* 0x572670 */
 void button_Keys(void);                                            /* 0x572ca0 */
 void button_DrawAll(WNDPRIM *w);                                   /* 0x5730f0 */
-void text_DrawAll(WNDPRIM *w);                                     /* 0x574a60 */
-void text_Keys(void);                                              /* 0x574e20 */
+void txt_DrawAll(WNDPRIM *w);                                       /* 0x574a60 */
+void txt_Keys(void);                                                /* 0x574e20 */
 void scroll_UpdateAll(WNDPRIM *w);                                 /* 0x575d70 */
 void scroll_DrawAll(WNDPRIM *w);                                   /* 0x576090 */
 void image_Unload(char *name);                                     /* 0x576750 */
@@ -617,6 +617,16 @@ void *GFont_New(void);                                             /* 0x5af020 *
 void GFont_Delete(void *gfont);                                    /* 0x5af080 */
 void GFont_Load(void *gfont, void *data);                          /* 0x5af0a0 */
 void GFont_Free(void *gfont);                                      /* 0x5af160 */
+void GFont_Draw(void *gfont, float x, float y, unsigned int colour, char *text,
+                float sx, float sy, int flags);                    /* 0x5af0b0 */
+/* The options of GFont_Measure (16 bytes). */
+typedef struct GFONTOPT {
+    unsigned char unknown0[3];
+    unsigned char one;                  /* +0x03: 1 */
+    int unknown4[3];
+} GFONTOPT;
+void GFont_Measure(void *gfont, char *text, int *size, GFONTOPT *opt); /* 0x5af0f0 */
+void GFont_CharSize(void *gfont, char c, int *size);               /* 0x5af110 */
 void font_Init(void);                                              /* 0x573880 */
 FONTPRIM *font_Add(FONTPRIM *f, int type);                         /* 0x5738a0 */
 int font_Parse(MNUBLOCK *b);                                       /* 0x573930 */
@@ -624,6 +634,21 @@ void font_Destroy(void *f);                                        /* 0x573b40 *
 void font_DestroyAll(void);                                        /* 0x573b70 */
 void font_Colour(char *name, unsigned int *rgb);                   /* 0x573b90 */
 FONTPRIM *font_Find(char *name);                                   /* 0x573bd0 */
+extern int g_FontAlign;                                            /* 0xf65cec */
+void font_DrawEx(char *text, FONTPRIM *f, int x, int y, unsigned int fg,
+                 unsigned int bg, int unused, float scale, int flags); /* 0x573c30 */
+void font_Draw(char *text, FONTPRIM *f, int x, int y, unsigned int fg,
+               unsigned int bg, int unused, float scale);          /* 0x573cd0 */
+void font_Lines(char *text, FONTPRIM *f, int width, int height, float scale,
+                int *fit, int *lines);                             /* 0x573d10 */
+void font_DrawWrap(char *text, FONTPRIM *f, int x, int y, int width, int height,
+                   int state, int align, int unused, float scale, int skip); /* 0x573e50 */
+void font_Size(char *text, FONTPRIM *f, int *w, int *h, float scale); /* 0x574060 */
+void font_SizeEx(char *text, FONTPRIM *f, int *w, int *h, float scale, int unused); /* 0x574090 */
+void font_Print(char *text, FONTPRIM *f, int *x, int *y, int state, int align,
+                int unused, float scale);                          /* 0x574110 */
+void font_PrintEx(char *text, FONTPRIM *f, int *x, int *y, int state, int align,
+                  int unused, float scale, int flags);             /* 0x574150 */
 
 /* string.c: a string of the menus (0x2c bytes). */
 typedef struct STRINGPRIM {
@@ -799,9 +824,6 @@ int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 *
 void button_DestroyAll(void);                                      /* 0x5720b0 */
 void button_Unknown572120(void *cb);                               /* 0x572120 */
 void button_Timer(void);                                           /* 0x572620 */
-void text_Init(void);                                              /* 0x574240 */
-int text_Parse(MNUBLOCK *b);                                       /* 0x574480 */
-void text_DestroyAll(void);                                        /* 0x5747f0 */
 void scroll_Init(void);                                            /* 0x575210 */
 void scroll_DestroyAll(void);                                      /* 0x575230 */
 int scroll_Parse(MNUBLOCK *b);                                     /* 0x5752c0 */
@@ -810,6 +832,68 @@ void image_DestroyAll(void);                                       /* 0x576840 *
 void image_Unknown5768f0(void *cb);                                /* 0x5768f0 */
 int image_Parse(MNUBLOCK *b);                                      /* 0x576a00 */
 int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b));  /* 0x577fe0 */
+
+/* text.c: a text of the menus ([TEXT]: WND, STRING, FONT, ALIGNMENT, X,
+ * Y, WIDTH, HEIGHT, SCALE, INTENSITY; 0xd8 bytes), a string or a line of
+ * text entry. */
+#define PRIM_TEXT 4
+typedef void (*TEXTFUNC)(void);
+typedef struct TEXTPRIM {
+    char name[32];
+    char string[32];                    /* +0x20 */
+    char font[32];                      /* +0x40 */
+    char wnd[32];                       /* +0x60 */
+    STRINGPRIM *str;                    /* +0x80 */
+    FONTPRIM *fnt;                      /* +0x84 */
+    char *text;                         /* +0x88 */
+    int size;                           /* +0x8c, of the buffer */
+    int unknown90;
+    TEXTFUNC escape;                    /* +0x94 */
+    TEXTFUNC enter;                     /* +0x98 */
+    int x, y, w, h;                     /* +0x9c */
+    int unknownac;
+    float scale;                        /* +0xb0 */
+    int intensity;                      /* +0xb4, 0x10000 is 1 */
+    int align;                          /* +0xb8: 0 LEFT, 1 CENTER, 2 RIGHT, 3..5 MULTI_* */
+    int state;                          /* +0xbc */
+    int editing;                        /* +0xc0 */
+    int entry;                          /* +0xc4, a buffer was given */
+    int skip;                           /* +0xc8, the first line */
+    int cursor;                         /* +0xcc */
+    int sel;                            /* +0xd0, the other end of the selection */
+    int unknownd4;
+} TEXTPRIM;
+extern PRIMLIST g_Texts;                                           /* 0xf65bc0 */
+extern int g_TextBlinkTime;                                        /* 0x656f6c */
+extern int g_TextBlink;                                            /* 0x656f70 */
+extern char g_TextOrig[256];                                       /* 0xf659a0 */
+extern int g_UndoSel;                                              /* 0xf65aa0 */
+extern char g_UndoText[256];                                       /* 0xf65ac0 */
+extern int g_UndoCursor;                                           /* 0xf65bcc */
+extern char g_Clipboard[256];                                      /* 0xf65be0 */
+void button_SetFocus(int focus);                                   /* 0x570fd0 */
+void txt_Destroy(void *p);            /* an empty function: folded into 0x5382e0 */
+void txt_Init(void);                                              /* 0x574240 */
+void txt_Move(char *dst, char *src);                              /* 0x574260 */
+void txt_DeleteSel(TEXTPRIM *t);                                  /* 0x5742c0 */
+void txt_Copy(TEXTPRIM *t);                                       /* 0x574320 */
+void txt_Paste(TEXTPRIM *t);                                      /* 0x574380 */
+TEXTPRIM *txt_Add(TEXTPRIM *t, int type);                         /* 0x574400 */
+int txt_Parse(MNUBLOCK *b);                                       /* 0x574480 */
+void txt_DestroyAll(void);                                        /* 0x5747f0 */
+TEXTPRIM *txt_Find(char *name);                                   /* 0x574810 */
+void txt_Draw(TEXTPRIM *t);                                       /* 0x574840 */
+void txt_DrawName(char *name);                                    /* 0x574a40 */
+void txt_SetBuffer(char *name, char *buf, int size, TEXTFUNC enter, TEXTFUNC escape); /* 0x574aa0 */
+void txt_Activate(char *name);                                    /* 0x574af0 */
+void txt_End(void);                                               /* 0x574be0 */
+int txt_Insert(TEXTPRIM *t, char c, int size);                    /* 0x574c40 */
+void txt_Delete(TEXTPRIM *t, int key);                            /* 0x574d70 */
+void txt_SaveUndo(void);                                          /* 0x574dd0 */
+void txt_SetText(char *name, char *text);                         /* 0x575150 */
+void txt_SetState(char *name, int state);                         /* 0x5751c0 */
+int txt_IsActive(void);                                           /* 0x5751f0 */
+TEXTPRIM *txt_Active(void);                                       /* 0x575200 */
 
 /* elements.c: an element of a screen ([ELEMENTS]: a string or an image
  * by its name and an index). */

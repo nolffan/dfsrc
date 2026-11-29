@@ -99,7 +99,7 @@ void wnd_DrawAll(void)
                 wnd_Draw(w);
                 sprite_DrawAll(w);
                 button_DrawAll(w);
-                text_DrawAll(w);
+                txt_DrawAll(w);
                 scroll_DrawAll(w);
             }
         }
@@ -135,7 +135,7 @@ void wnd_UpdateAll(void)
             if (!g_ButtonFocus)
                 button_Keys();
         } else
-            text_Keys();
+            txt_Keys();
     }
 }
 

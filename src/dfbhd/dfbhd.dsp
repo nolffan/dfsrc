@@ -292,6 +292,11 @@ SOURCE=.\font.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\text.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\cursor.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
