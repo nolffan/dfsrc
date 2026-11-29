@@ -695,7 +695,7 @@ void CALLBACK sys_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2)
 {
     if (g_Sys.active || g_Sys.timerAlways) {
         g_Timer.ticks += g_Timer.step;
-        snd_Timer();
+        dsound_Update();
         __asm {
             mov eax, dword ptr [g_Timer + 0x14]
             mov ebx, dword ptr [g_Timer + 0x10]

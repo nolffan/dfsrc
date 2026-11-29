@@ -224,7 +224,23 @@ void mix_605e8e(void);                                             /* 0x605e8e *
 void mix_60534d(void);                                             /* 0x60534d */
 void mix_5e50a3(void);                                             /* 0x5e50a3 */
 void mix_605d34(void);                                             /* 0x605d34 */
+/* dsound.c: the DirectSound glue; the mixer's data in _text. */
+extern int g_DsRate;                                               /* 0x60d9e8 */
+extern int g_DsBlockAlign;                                         /* 0x60d9ec */
+extern int g_DsMode;                                               /* 0x60d9f0: 0 none, 1 primary, 2 secondary */
+extern int g_DsChannels;                                           /* 0x60d9f4 */
+extern void *g_MixPtr;                                             /* 0xf644d8 */
+extern unsigned long g_MixLen;                                     /* 0xf64480 */
+unsigned long mix_Fill(void);                                      /* 0x60c380 */
+void dsound_Open(void);                                            /* 0x56de50 */
 void dsound_Close(void);                                           /* 0x56df40 */
+void dsound_Update(void);                                          /* 0x56dfb0 */
+void dsound_CreatePrimary(void);                                   /* 0x56e010 */
+void dsound_CreateSecondary(void);                                 /* 0x56e190 */
+#ifdef __DSOUND_INCLUDED__
+void dsound_Fill(LPDIRECTSOUNDBUFFER b);                           /* 0x56e310 */
+#endif
+void dsound_Restart(void);                                         /* 0x56e490 */
 /* pcx.c: the .pcx and .bmp files in pixels of the screen's format. */
 extern unsigned short g_Pal16[256];                                /* 0xf64540 */
 extern unsigned int g_Pal32[256];                                  /* 0xf64740 */
@@ -265,7 +281,6 @@ void *wav_Make(void *data, char *name);                            /* 0x56bb60 *
 int snd_Unknown56bb80(void *snd);                                  /* 0x56bb80 */
 int snd_Unknown56bba0(int e, void *snd, char a, char b, char c, int d); /* 0x56bba0 */
 void snd_Pause(int on);                                            /* 0x56c860 */
-void snd_Timer(void);                                              /* 0x56dfb0 */
 void dsnd_Restore(void);                                           /* 0x60d8bf */
 void dsnd_Suspend(void);                                           /* 0x60d8c5 */
 

@@ -272,6 +272,11 @@ SOURCE=.\pcx.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\dsound.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
 SOURCE=.\memmap.c
 # SUBTRACT CPP /Oy-
 # End Source File
