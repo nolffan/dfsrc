@@ -342,6 +342,11 @@ SOURCE=.\gfont.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\gdevice.cpp
+# SUBTRACT CPP /Oy- /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\gateapi.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File

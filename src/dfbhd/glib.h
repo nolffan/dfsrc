@@ -9,6 +9,7 @@
 
 #include <windows.h>
 #include <d3d8.h>
+#include <stdio.h>
 
 // The pre-transformed vertex of the 2D functions (FVF 0x2c4: XYZRHW,
 // DIFFUSE, SPECULAR, TEX2; 0x28 bytes).
@@ -111,7 +112,9 @@ public:
     int Init(DWORD fvf, unsigned stride, unsigned count);       // 0x5b1e20
     int Free();                                                 // 0x5b1e90
     int Lock(unsigned count, unsigned *start, void **data);    // 0x5b1ed0
+    int LockAll(unsigned *count, unsigned *start, void **data); // 0x5b1fb0: the rest of it
     int Unlock();                                               // 0x5b2070
+    int Unlock(unsigned used);                                  // 0x5b20a0
 };
 
 // The index buffer of the same kind (glib.cpp's g_IB, 0xe966f8).
@@ -128,7 +131,9 @@ public:
     int Init(unsigned count);                                   // 0x5b2110
     int Free();                                                 // 0x5b2170
     int Lock(unsigned count, unsigned *start, void **data);    // 0x5b21a0
+    int LockAll(unsigned *count, unsigned *start, void **data); // 0x5b2270
     int Unlock();                                               // 0x5b2340
+    int Unlock(unsigned used);                                  // 0x5b2370
 };
 
 class GTexture : public GObject {
@@ -248,9 +253,12 @@ public:
     IDirect3D8 *m_pD3D;             // +0x000
     IDirect3DDevice8 *m_pDevice;    // +0x004
     D3DPRESENT_PARAMETERS m_pp;     // +0x008: the window is +0x020
-    char m_40[0x58 - 0x40];
+    int m_3c, m_40;                 // +0x03c
+    GUID m_Guid;                    // +0x044: of the adapter
+    int m_OS;                       // +0x054: 1 Windows 95, 2 98, 3 NT, 4 2000, 5 XP
     unsigned m_NumAdapters;         // +0x058
-    char m_5c[0xb4 - 0x5c];
+    unsigned m_Adapter;             // +0x05c
+    char m_60[0xb4 - 0x60];
     int m_bStencil;                 // +0x0b4
     int m_bColor32;                 // +0x0b8
     char m_bc[0xf8 - 0xbc];
@@ -260,23 +268,44 @@ public:
     char m_104[0x148 - 0x104];
     int m_Dirty;                    // +0x148
     int m_Frames;                   // +0x14c
+    char m_150[0x958 - 0x150];
+    void (*m_pfnLost)();            // +0x958: before a reset
+    void (*m_pfnRestored)();        // +0x95c: after it
 
     int Create();                                               // 0x5afcd0
     int Release();                                              // 0x5aff60
     unsigned GetAdapterCount();                                 // 0x5aff80
     const char *GetAdapterName(unsigned n);                     // 0x5aff90
-    int GetAdapterInfo(unsigned n, void *info);                 // 0x5affe0
+    int GetAdapterInfo(unsigned n, void *guid);                 // 0x5affe0
     int Init(int a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e);                       // 0x5b0050
     void Restore();                                             // 0x5b06b0
     int Reset();                                                // 0x5b06d0
-    void Shutdown();                                            // 0x5b0750
-    void Log(const char *msg);                                  // 0x5b0780
-    void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_5c
+    int Shutdown();                                             // 0x5b0750
+    int Log(const char *msg);                                   // 0x5b0780
+    void LogSysInfo(FILE *f);                                   // 0x5af3b0
+    void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_Adapter
     void Flush();                                               // 0x5b1750
     int GetModes(int a, int b, int c, int d);                   // 0x5b1180
-    void GetCaps(void *caps, int n);                            // 0x5b13e0
+    void GetCaps(void *caps, int n);                         // 0x5b13e0
 };
+
+// The cube textures (gtarget.cpp; their list is 0xecd090) and the render
+// targets (0xecd098) lose their surfaces before a reset of the device and
+// make them again after it.
+class GEnvCube {
+public:
+    static void LoseAll();                                      // 0x5b5120
+    static void RestoreAll();                                   // 0x5b5160
+};
+
+class GTarget {
+public:
+    static void LoseAll();                                      // 0x5b5bb0
+    static void RestoreAll();                                   // 0x5b5bf0
+};
+
+void GMaterial_ResetStates();                                   // 0x5b3090
 
 extern GHW g_Ghw;                                               // 0xe9e560
 
