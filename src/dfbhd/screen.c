@@ -188,13 +188,13 @@ void screen_Open(char *name, int value)
         if (s && !_stricmp(s->name, name) && s->type == SCR_SCROLL) {
             scroll_Open(s->u.scroll.line, s->u.scroll.b, s->u.scroll.c, s->u.scroll.fn,
                         s->u.scroll.e, s->u.scroll.n[1], s->u.scroll.n[0]);
-            scroll_SetSize(s->u.scroll.line, s->u.scroll.n[2], s->u.scroll.n[3]);
+            scroll_SetColours(s->u.scroll.line, s->u.scroll.n[2], s->u.scroll.n[3]);
             if (s->u.scroll.fn)
-                value = s->u.scroll.fn(scroll_Count(s->u.scroll.line), -1);
+                value = s->u.scroll.fn(scroll_Find(s->u.scroll.line), -1);
             scroll_Select(s->u.scroll.line, value);
         }
     }
-    image_Unknown576460();
+    image_FreeUnused();
 }
 
 /* 0x570720: stops the items of the screen. */
@@ -213,7 +213,7 @@ void screen_Close(char *name)
         if (s && !_stricmp(s->name, name) && s->type == SCR_UNINIT && s->u.cb.fn)
             s->u.cb.fn(s);
     }
-    image_Unknown576420();
+    image_KeepAll();
     for (i = 0, p = g_Screens.items; i < g_Screens.count; p++, i++) {
         s = p->data;
         if (s && !_stricmp(s->name, name)) {

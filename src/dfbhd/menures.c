@@ -188,7 +188,7 @@ void mnu_Bind(void *cb)
 {
     button_Unknown572120(cb);
     screen_Bind(cb);
-    image_Unknown5768f0(cb);
+    image_Bind(cb);
 }
 
 /* 0x56f9e0 */

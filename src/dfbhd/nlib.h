@@ -501,14 +501,83 @@ typedef struct MNUBLOCK {
 /* The game (the console): prints a message. */
 void Print(char *fmt, ...);                                        /* 0x5382e0 */
 
-/* image.c: an image of the menus (only the fields that the others use). */
+/* image.c: an image of the menus ([IMAGE]: FILE, CELLS, CELL_HEIGHT,
+ * FLAGS, INITCB, INIT_DATA, UNINITCB, RENDERCB; 0xcc bytes): a .tga or
+ * .pcx file in frames of GLib2, or an image that the game draws itself
+ * (callbacks). */
+#define PRIM_IMAGE 6
+typedef int (*IMAGEFUNC)();
 typedef struct IMAGEPRIM {
-    char unknown00[0x40];
-    unsigned int frames;                /* +0x40 */
+    char name[32];
+    char file[16];                      /* +0x20 */
+    int state;                          /* +0x30: 0 not loaded, 1 loaded, 2 drawn by callbacks */
+    int w, h;                           /* +0x34 */
+    unsigned int flags;                 /* +0x3c, STANDARD ... */
+    unsigned int frames;                /* +0x40, CELLS */
+    int cellHeight;                     /* +0x44 */
+    void *gimage;                       /* +0x48 */
+    unsigned int refs;                  /* +0x4c */
+    int unknown50;
+    int keep;                           /* +0x54 */
+    char render[32];                    /* +0x58, RENDERCB */
+    char init[32];                      /* +0x78, INITCB */
+    char **data;                        /* +0x98, INIT_DATA */
+    char count;                         /* +0x9c */
+    char uninit[32];                    /* +0x9d, UNINITCB */
+    IMAGEFUNC renderFn;                 /* +0xc0 */
+    IMAGEFUNC initFn;                   /* +0xc4 */
+    IMAGEFUNC uninitFn;                 /* +0xc8 */
 } IMAGEPRIM;
+/* A callback of the game by its name (image_Bind; 0x28 bytes). */
+typedef struct IMAGECB {
+    char name[32];
+    IMAGEFUNC fn;                       /* +0x20 */
+    int unknown24;
+} IMAGECB;
+/* The flags of the images by name (STANDARD, ...; 0x44 bytes each). */
+typedef struct IMAGEMODE {
+    char name[64];
+    unsigned int flags;                 /* +0x40 */
+} IMAGEMODE;
+extern IMAGEMODE g_ImageModes[];                                   /* 0x6571c0 */
+extern PRIMLIST g_Images;                                          /* 0xf65980 */
+#ifndef __cplusplus
+/* The image files of the game (C linkage; neticon.cpp and gameloop.cpp
+ * have their own declarations). */
+typedef struct IMAGEFILE {
+    char unknown00[0x20];
+    short width;                        /* +0x20 */
+    short height;                       /* +0x22 */
+    char unknown24[4];
+    void *data;                         /* +0x28 */
+} IMAGEFILE;
+void InitImage(IMAGEFILE *img);                                    /* 0x4ed560 */
+int LoadTGA(IMAGEFILE *img, char *name);                           /* 0x4ecd70 */
+int LoadPicture(IMAGEFILE *img, char *name);                       /* 0x4ed1c0 */
+void FreeImage(IMAGEFILE *img);                                    /* 0x4ec3f0 */
+/* GLib2's images (glib.h has them for C++). */
+void *GImage_New(void);                                            /* 0x5acd30 */
+int GImage_SetName(void *img, char *name);                         /* 0x5acda0 */
+int GImage_Delete(void *img);                                      /* 0x5acdc0 */
+void GImage_Draw(void *img, int *rect, unsigned long color);       /* 0x5ace80 */
+void GImage_DrawFrame(void *img, int *rect, unsigned long color, int frame); /* 0x5acef0 */
+int GImage_CreateFrames(void *img, void *data, int width, int height,
+                        int frameHeight, int format, unsigned long flags); /* 0x5acf30 */
+#endif
+void image_Init(void);                                             /* 0x576400 */
+void image_KeepAll(void);                                          /* 0x576420 */
+void image_FreeUnused(void);                                       /* 0x576460 */
+void image_LoadFile(IMAGEPRIM *img);                               /* 0x5764c0 */
+unsigned int image_Mode(char *name);                               /* 0x5766a0 */
 IMAGEPRIM *image_Load(char *name);                                 /* 0x5766e0 */
+void image_Unload(char *name);                                     /* 0x576750 */
+void image_Free(void *img);                                        /* 0x576790 */
+IMAGEPRIM *image_Add(IMAGEPRIM *img, int type);                    /* 0x5767f0 */
+void image_DestroyAll(void);                                       /* 0x576840 */
+void image_Bind(IMAGECB *cb);                                      /* 0x5768f0 */
 IMAGEPRIM *image_Find(char *name);                                 /* 0x5769a0 */
-void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, int frame, int flags); /* 0x576ce0 */
+int image_Parse(MNUBLOCK *b);                                      /* 0x576a00 */
+void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, unsigned int frame, int arg); /* 0x576ce0 */
 
 /* wnd.c: a window of the menus ([WND]: IMAGE, X, Y, WIDTH, HEIGHT,
  * ZORDER) and the primitives in it. */
@@ -550,8 +619,8 @@ void txt_DrawAll(WNDPRIM *w);                                       /* 0x574a60 
 void txt_Keys(void);                                                /* 0x574e20 */
 void scroll_UpdateAll(WNDPRIM *w);                                 /* 0x575d70 */
 void scroll_DrawAll(WNDPRIM *w);                                   /* 0x576090 */
-void image_Unload(char *name);                                     /* 0x576750 */
-void image_DrawImage(IMAGEPRIM *img, int x, int y, int w, int h, int flags); /* 0x576f00 */
+void image_DrawImage(IMAGEPRIM *img, int x, int y, unsigned int w, unsigned int h,
+                     int arg);                                     /* 0x576f00 */
 
 /* sprite.c */
 #define PRIM_SPRITE 7
@@ -680,10 +749,25 @@ extern GHWAPI g_MnuGhw;                                            /* 0xf66400 *
 typedef void (*MNUPLAYFUNC)(char *name, char *bank);
 /* A button of the menus (button.c; only the fields that the others use). */
 typedef struct BUTTONPRIM {
-    char unknown000[0x140];
+    char name[32];
+    char wnd[32];                       /* +0x020 */
+    char unknown040[0x20];
+    char string[32];                    /* +0x060 */
+    char font[32];                      /* +0x080 */
+    char unknown0a0[0xa0];
     char sndDown[24];                   /* +0x140 */
     char sndHoverIn[24];                /* +0x158 */
     char sndHoverOut[24];               /* +0x170 */
+    char unknown188[0x58];
+    STRINGPRIM *str;                    /* +0x1e0 */
+    FONTPRIM *fnt;                      /* +0x1e4 */
+    char unknown1e8[0x100];
+    struct SCROLLPRIM *scroll;          /* +0x2e8 */
+    int unknown2ec;
+    int x, y;                           /* +0x2f0 */
+    char unknown2f8[0x20];
+    int laidOut;                        /* +0x318 */
+    int x0, y0, x1, y1;                 /* +0x31c, the rectangle */
 } BUTTONPRIM;
 extern int g_MnuWidth;                                             /* 0xf663b8 */
 extern int g_MnuHeight;                                            /* 0xf663a8 */
@@ -809,14 +893,6 @@ void SetMusicVar(int var, int val);                                /* 0x561140 *
 /* The primitives that are not written yet (their names may change). */
 void button_SetGroup(int group, char *button);                     /* 0x5724e0 */
 void mnu_Unknown5737e0(void);                                      /* 0x5737e0 */
-int scroll_Split(char *line, char *b, char *c, char *func, char *e,
-                 int *n1, int *n2, int *n3, int *n0);              /* 0x575530 */
-int scroll_Count(char *name);                                      /* 0x5755d0 */
-void scroll_Open(char *name, char *b, char *c, SCREENFUNC fn, char *e, int n1, int n0); /* 0x5755f0 */
-void scroll_Select(char *name, int value);                         /* 0x575980 */
-void scroll_SetSize(char *name, int n2, int n3);                   /* 0x575d40 */
-void image_Unknown576420(void);                                    /* 0x576420 */
-void image_Unknown576460(void);                                    /* 0x576460 */
 void button_Init(void);                                            /* 0x570fb0 */
 int button_Parse(MNUBLOCK *b);                                     /* 0x571820 */
 int button_ParseEscape(MNUBLOCK *b);                               /* 0x571dd0 */
@@ -824,13 +900,6 @@ int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 *
 void button_DestroyAll(void);                                      /* 0x5720b0 */
 void button_Unknown572120(void *cb);                               /* 0x572120 */
 void button_Timer(void);                                           /* 0x572620 */
-void scroll_Init(void);                                            /* 0x575210 */
-void scroll_DestroyAll(void);                                      /* 0x575230 */
-int scroll_Parse(MNUBLOCK *b);                                     /* 0x5752c0 */
-void image_Init(void);                                             /* 0x576400 */
-void image_DestroyAll(void);                                       /* 0x576840 */
-void image_Unknown5768f0(void *cb);                                /* 0x5768f0 */
-int image_Parse(MNUBLOCK *b);                                      /* 0x576a00 */
 int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b));  /* 0x577fe0 */
 
 /* text.c: a text of the menus ([TEXT]: WND, STRING, FONT, ALIGNMENT, X,
@@ -894,6 +963,59 @@ void txt_SetText(char *name, char *text);                         /* 0x575150 */
 void txt_SetState(char *name, int state);                         /* 0x5751c0 */
 int txt_IsActive(void);                                           /* 0x5751f0 */
 TEXTPRIM *txt_Active(void);                                       /* 0x575200 */
+
+/* scrollbar.c: the styles of the scroll bars ([SCROLLBAR], 0xb4 bytes: a
+ * list of their own) and the scroll bars between two buttons (0xb0 bytes). */
+#define PRIM_SCROLL 11
+typedef int (*SCROLLFUNC)();
+typedef struct SCROLLSTYLE {
+    char name[32];
+    char up[32];                        /* +0x20, UP_BTN */
+    char down[32];                      /* +0x40, DN_BTN */
+    unsigned int flags;                 /* +0x60, FLAGS: 1 NO_BORDER */
+    unsigned int colour1;               /* +0x64 */
+    unsigned int colour2;               /* +0x68 */
+    char callback[32];                  /* +0x6c */
+    char button[32];                    /* +0x8c */
+    int items;                          /* +0xac */
+    struct SCROLLSTYLE *next;           /* +0xb0 */
+} SCROLLSTYLE;
+typedef struct SCROLLPRIM {
+    char name[32];
+    char wnd[32];                       /* +0x20 */
+    char button[32];                    /* +0x40 */
+    SCROLLFUNC fn;                      /* +0x60 */
+    unsigned int flags;                 /* +0x64 */
+    int hidden;                         /* +0x68 */
+    int x0, y0, x1, y1;                 /* +0x6c, the track */
+    unsigned int border;                /* +0x7c, the colour */
+    int tx, ty, tw, th;                 /* +0x80, the thumb */
+    unsigned int colour;                /* +0x90, of the thumb */
+    int max;                            /* +0x94, the last position */
+    int items;                          /* +0x98, visible */
+    int pos;                            /* +0x9c */
+    int horiz;                          /* +0xa0 */
+    int ext;                            /* +0xa4 */
+    float step;                         /* +0xa8, pixels for a position */
+    int drag;                           /* +0xac */
+} SCROLLPRIM;
+extern PRIMLIST g_Scrolls;                                         /* 0xf65990 */
+BUTTONPRIM *button_Find(char *name);                               /* 0x5720f0 */
+void hot_Layout(BUTTONPRIM *b);                                    /* 0x572ea0 */
+void scroll_Init(void);                                            /* 0x575210 */
+void scroll_DestroyAll(void);                                      /* 0x575230 */
+SCROLLPRIM *scroll_Add(SCROLLPRIM *s, int type);                   /* 0x575270 */
+int scroll_Parse(MNUBLOCK *b);                                     /* 0x5752c0 */
+int scroll_Split(char *name, char *up, char *down, char *callback, char *button,
+                 int *items, int *colour1, int *colour2, int *flags); /* 0x575530 */
+SCROLLPRIM *scroll_Find(char *name);                               /* 0x5755d0 */
+int scroll_Open(char *name, char *up, char *down, SCROLLFUNC fn, char *button,
+                int items, unsigned int flags);                    /* 0x5755f0 */
+void scroll_Select(char *name, int count);                         /* 0x575980 */
+void scroll_Move(SCROLLPRIM *s, int delta);                        /* 0x575b20 */
+void scroll_MoveEx(SCROLLPRIM *s, int delta, int notify);          /* 0x575b40 */
+void scroll_Drag(char *name, int x, int y);                        /* 0x575c30 */
+void scroll_SetColours(char *name, unsigned int colour, unsigned int border); /* 0x575d40 */
 
 /* elements.c: an element of a screen ([ELEMENTS]: a string or an image
  * by its name and an index). */

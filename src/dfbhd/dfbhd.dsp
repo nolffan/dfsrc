@@ -297,6 +297,16 @@ SOURCE=.\text.c
 # End Source File
 # Begin Source File
 
+SOURCE=.\scrollbar.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\image.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\cursor.c
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File
