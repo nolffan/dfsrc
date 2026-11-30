@@ -332,6 +332,26 @@ SOURCE=.\server.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\srvgame.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\psp.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\serverstat.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\units.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\cheats.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
 # End Source File
 # Begin Source File
@@ -361,26 +381,6 @@ SOURCE=.\tokfile.cpp
 # Begin Source File
 
 SOURCE=.\sysinfo.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\srvgame.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\psp.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\serverstat.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\units.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\cheats.cpp
 # End Source File
 # Begin Source File
 
@@ -560,6 +560,26 @@ SOURCE=.\polytrn.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\polytrn2.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\polytrnmp.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\tiles.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\particle.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ptlfiles.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fixmath.cpp
 # End Source File
 # Begin Source File
@@ -628,26 +648,6 @@ SOURCE=.\joystick.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
 # Begin Source File
-SOURCE=.\polytrn2.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\polytrnmp.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\tiles.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\particle.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\ptlfiles.cpp
-# End Source File
-# Begin Source File
-
 
 SOURCE=.\audiowav.c
 # SUBTRACT CPP /Oy- /Ob2

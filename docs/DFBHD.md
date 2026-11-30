@@ -809,6 +809,15 @@ make. Remove an item when it is done.
 * `script.cpp` starts at 0x494400, inside P5's `glass.cpp` row (P6 wrote
   0x494400..0x495b30); `nlib.h`'s `snd_Unknown56bba0`/`snd_Unknown56bad0`
   take `int`, not `char` (P12).
+* P6 names the server functions that other packages call (`server.h`,
+  C linkage): 0x49fcd0 `ServerSend` (`Unknown49fcd0` in `control.cpp`,
+  `explode.cpp`, `helicopter.cpp`), its filter 0x9e4798 `g_SendFlags`
+  (`g_9e4798`), the message 0x9e47b0 `g_ServerMsg` (an `MSGBUF`, as
+  `explode.cpp` has it; `helicopter.cpp` declares two globals), 0x49e130
+  `BuildCoded` (`explode.cpp`'s `Unknown49e130`), 0x4a58e0
+  `Destroyed(OBJECT *, int)` and 0x4a8230 `FinishObject(OBJECT *)` (both
+  C linkage; the C++ declarations of the callers change). The callers
+  rename theirs.
 * 37 functions have more than one name of ours (`out/progress/calls.txt`,
   MERGED lines). The owner of each function's file names it.
 
@@ -820,15 +829,6 @@ The split below is done: `object.h` includes `vecmath.h`, `model.h`,
 `tokfile.h`. Every object compiled to the same code after the split (only
 the compiler's local `$L` label numbers changed).
 Only the owner changes a header. Another package that needs a change sends
-* P6 names the server functions that other packages call (`server.h`,
-  C linkage): 0x49fcd0 `ServerSend` (`Unknown49fcd0` in `control.cpp`,
-  `explode.cpp`, `helicopter.cpp`), its filter 0x9e4798 `g_SendFlags`
-  (`g_9e4798`), the message 0x9e47b0 `g_ServerMsg` (an `MSGBUF`, as
-  `explode.cpp` has it; `helicopter.cpp` declares two globals), 0x49e130
-  `BuildCoded` (`explode.cpp`'s `Unknown49e130`), 0x4a58e0
-  `Destroyed(OBJECT *, int)` and 0x4a8230 `FinishObject(OBJECT *)` (both
-  C linkage; the C++ declarations of the callers change). The callers
-  rename theirs.
 it to the owner, or puts its declarations in a header of its own.
 
 | Header | Holds now | Owner | Proposal |
