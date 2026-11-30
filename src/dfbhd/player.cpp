@@ -20,7 +20,7 @@ void InitOverlayMenu(void);                                  // 0x4e9990
 
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 
-int CanFire(OBJECT *obj);
+int PlayerCanFire(OBJECT *obj);
 void ResetZoom(void);
 int WeaponMode1(void);
 int WeaponMode2(void);
@@ -54,7 +54,7 @@ int g_ShownLevel;                                            // 0x96c6e0
 // 0x7f2dd0 blocks; another object: not in a vehicle)
 // near: retail jumps from the test of the vehicle of another object to
 // the last return 0 (a merged tail).
-int CanFire(OBJECT *obj)
+int PlayerCanFire(OBJECT *obj)
 {
     WEAPON *w;
     WEAPONDEF *def;

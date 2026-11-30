@@ -268,6 +268,14 @@ SOURCE=.\glass.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mission.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\bms.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\script.cpp
 # End Source File
 # Begin Source File
