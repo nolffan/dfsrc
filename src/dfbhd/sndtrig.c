@@ -1,0 +1,484 @@
+/* sndtrig.c -- the sound banks of the game (the SNDTRIG files: the sounds,
+ * the triggers and the sound sets with their layers), the loaders of their
+ * sounds (from the bank file, or from wave files for the '1FWL' banks),
+ * and the precache and the play of the sound sets.
+ * Reconstructed for dfsrc from dfbhd.exe (0x5625a0..0x5637f0). A C object,
+ * /O2 /Ob2 /G6 without /Oy- (FindSound and FindSoundSet are inlined into
+ * the functions after them).
+ */
+
+#include <windows.h>
+#include <string.h>
+#include "nlib.h"
+#include "sound.h"
+
+int g_SoundOption = 6;                                             /* 0x655a08 */
+int g_SetPlay[48];                                                 /* 0xf65880 */
+unsigned int g_SetSeed = 0x2b0749c1;                               /* 0x655a04 */
+
+/* r = a random number 0..n-1 (n < 256): the next value of g_SetSeed. */
+#define RANDOM(n, r) \
+    __asm mov eax, g_SetSeed \
+    __asm rol eax, 11 \
+    __asm add eax, g_SetSeed \
+    __asm rol eax, 3 \
+    __asm mov g_SetSeed, eax \
+    __asm and eax, 0FFh \
+    __asm imul eax, n \
+    __asm shr eax, 8 \
+    __asm mov r, eax
+
+/* 0x5625a0: loads the header, the sounds, the triggers and the sets of a
+ * bank (once). */
+int OpenSoundBank(char *name, SNDBANK *bank, int heap)
+{
+    int size;
+
+    if (!bank->loaded) {
+        memset(bank, 0, sizeof(SNDBANK));
+        if (file_OpenEx(name) == -1)
+            return 0;
+        bank->heap = heap;
+        strcpy(bank->name, name);
+        file_ReadEx(&size, 4);
+        file_SeekEx(0, 0);
+        file_ReadEx(bank, size);
+        bank->loader = bank->type == BANK_FILES ? LoadFileSound : LoadBankSound;
+        bank->sounds = fmem_AllocAlign(bank->numSounds * sizeof(SNDENTRY), 4, 0,
+                                       "SNDTRIG DATA", bank->heap);
+        file_ReadEx(bank->sounds, bank->numSounds * sizeof(SNDENTRY));
+        bank->triggers = fmem_AllocAlign(bank->numTriggers * 12, 4, 0,
+                                         "SNDTRIG TRIGGERS", bank->heap);
+        file_ReadEx(bank->triggers, bank->numTriggers * 12);
+        LoadSoundSets(bank);
+        bank->loaded = 1;
+        file_CloseEx();
+        if (!g_SoundDoneSet)
+            InitSoundDone();
+    }
+    return 1;
+}
+
+/* 0x5626e0 */
+int LoadSoundBank(char *name, char *bank)
+{
+    return OpenSoundBank(name, (SNDBANK *)bank, -1);
+}
+
+/* 0x562700: frees all of a bank. */
+void CloseSoundBank(SNDBANK *bank)
+{
+    SNDENTRY *e;
+    unsigned int i;
+
+    if (bank) {
+        if (bank->sounds) {
+            e = bank->sounds;
+            for (i = 0; i < bank->numSounds; i++, e++) {
+                if (e->data && e->loaded) {
+                    fmem_Free(e->data);
+                    e->data = 0;
+                    e->loaded = 0;
+                }
+            }
+            fmem_Free(bank->sounds);
+            bank->sounds = 0;
+        }
+        if (bank->triggers) {
+            fmem_Free(bank->triggers);
+            bank->triggers = 0;
+        }
+        if (bank->sets)
+            FreeSoundSets(bank);
+        if (bank->type == BANK_FILES)
+            fmem_Free(bank->names);
+        memset(bank, 0, sizeof(SNDBANK));
+    }
+}
+
+/* 0x5627a0: frees the loaded sounds of a bank. */
+void FreeSoundBank(char *p)
+{
+    SNDBANK *bank = (SNDBANK *)p;
+    SNDENTRY *e;
+    unsigned int i;
+
+    if (bank) {
+        if (bank->sounds) {
+            e = bank->sounds;
+            for (i = 0; i < bank->numSounds; i++, e++) {
+                if (e->data && e->loaded) {
+                    fmem_Free(e->data);
+                    e->data = 0;
+                    e->loaded = 0;
+                }
+            }
+        }
+        if (bank->sets)
+            UnloadSoundSets(bank);
+    }
+}
+
+/* 0x562800 */
+SNDENTRY *FindSound(char *name, SNDBANK *bank)
+{
+    SNDENTRY *e = bank->sounds;
+    unsigned int i;
+
+    for (i = 0; i < bank->numSounds; i++, e++) {
+        if (!_stricmp(e->name, name)) {
+            if (bank->type == BANK_FILES || e->size)
+                return e;
+            return 0;
+        }
+    }
+    return 0;
+}
+
+/* 0x562850: loads a sound from the bank file. */
+void LoadBankSound(SNDENTRY *e, SNDBANK *bank, int arg)
+{
+    void *data;
+    void *snd;
+
+    if (!e->loaded) {
+        data = fmem_AllocNamed(e->size, 4, 0, "SNDTRIG SOUND");
+        if (!data) {
+            e->data = data;
+            return;
+        }
+        file_OpenEx(bank->name);
+        file_SeekEx(e->offset, 0);
+        file_ReadEx(data, e->size);
+        file_CloseEx();
+        snd = wav_Make(data, bank->name);
+        if (snd != data) {
+            fmem_Free(data);
+            data = snd;
+        }
+        e->loaded = 1;
+        e->data = data;
+        fmem_SetId(data, e->id);
+    }
+}
+
+/* 0x5628e0: loads a sound from its wave file. */
+void LoadFileSound(SNDENTRY *e, SNDBANK *bank, int arg)
+{
+    void *snd;
+
+    if (!e->loaded) {
+        snd = wav_Load((char *)e->id);
+        if (snd) {
+            e->loaded = 1;
+            e->data = snd;
+            return;
+        }
+        e->loaded = 0;
+    }
+}
+
+/* 0x562910 */
+void LoadSound(SNDENTRY *e, SNDBANK *bank, int arg)
+{
+    if (bank->loader)
+        bank->loader(e, bank, arg);
+}
+
+/* 0x562930: the data of a sound (loaded if it is not). */
+void *GetSound(char *name, SNDBANK *bank)
+{
+    SNDENTRY *e;
+
+    if (!bank)
+        return 0;
+    e = FindSound(name, bank);
+    if (!e)
+        return 0;
+    if (!e->loaded && bank->loader)
+        bank->loader(e, bank, 0);
+    fmem_SetId(e->data, bank->heap);
+    return e->data;
+}
+
+/* 0x5629d0 */
+int GetSoundFlags(char *name, SNDBANK *bank)
+{
+    SNDENTRY *e = FindSound(name, bank);
+
+    if (!e)
+        return -1;
+    return e->flags;
+}
+
+/* 0x562a30 */
+int SetSoundOption(int value)
+{
+    int old = g_SoundOption;
+
+    g_SoundOption = value;
+    return old;
+}
+
+/* 0x562a40 */
+SNDSET *FindSoundSet(char *name, SNDBANK *bank)
+{
+    SNDSET *set = bank->sets;
+    unsigned int i;
+
+    for (i = 0; i < bank->numSets; i++, set++)
+        if (!_stricmp(set->name, name))
+            return set;
+    return 0;
+}
+
+/* 0x562a90: picks a sound of the first layer of a set that g_SoundOption
+ * selects; gives its volume (the pitch of the set times the volume of the
+ * member, both with a random part), its parameters and its pan.
+ * near: retail has five stack slots (the random number of the shuffle has
+ * a slot of its own, which the pitch shares); this gives four. */
+void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
+{
+    SNDLAYER **layer;
+    unsigned int i;
+    SNDLAYER *l;
+    unsigned short count;
+    SNDMEMBER *m;
+    SNDENTRY *e;
+    void *data;
+    int n;
+    int r;
+    int pitch;
+    int range;
+    int vol;
+
+    if (!set)
+        return 0;
+    layer = set->layers;
+    for (i = 0; i < set->count; i++, layer++) {
+        l = *layer;
+        count = l->count;
+        if (!count)
+            continue;
+        if (!(l->flags & g_SoundOption & 6))
+            continue;
+        if ((set->flags & 1) && ((l->flags ^ g_SoundOption) & 0x20))
+            continue;
+        if (l->flags & 0x10) {
+            m = l->members[l->current];
+            if (++l->current >= count)
+                l->current = 0;
+        } else if (l->flags & 0x80) {
+            if (!(l->flags & 0x100)) {
+                n = count;
+                RANDOM(n, r);
+                l->start = r;
+                m = l->members[l->start];
+                l->flags |= 0x100;
+            } else {
+                m = l->members[l->current];
+                if (++l->current >= count)
+                    l->current = 0;
+                if (l->current == l->start)
+                    l->flags &= ~0x100;
+            }
+        } else {
+            n = count;
+            RANDOM(n, r);
+            m = l->members[r];
+        }
+        e = m->entry;
+        if (e) {
+            if (!e->loaded) {
+                data = wav_Load((char *)e->id);
+                if (data) {
+                    e->loaded = 1;
+                    e->data = data;
+                } else {
+                    e->loaded = 0;
+                }
+            }
+            data = e->data;
+            range = set->pitchRange;
+            RANDOM(range, r);
+            pitch = set->pitch + r;
+            range = m->volumeRange;
+            RANDOM(range, r);
+            vol = m->volume + r;
+            __asm {
+                push edx
+                mov eax, pitch
+                imul vol
+                shrd eax, edx, 16
+                mov edx, volume
+                mov [edx], eax
+                pop edx
+            }
+            *params = m->params;
+            *pan = l->pan << 16;
+            return data;
+        }
+    }
+    return 0;
+}
+
+/* 0x563140: loads the current member of each layer of a set. Each layer
+ * loads its current member once for each of its members. */
+int PrecacheSoundSet(SNDSET *set, SNDBANK *bank)
+{
+    SNDLAYER **layer;
+    unsigned int i;
+    unsigned int j;
+    SNDLAYER *l;
+    SNDENTRY *e;
+
+    if (!set)
+        return 0;
+    memset(g_SetPlay, 0, sizeof(g_SetPlay));
+    layer = set->layers;
+    for (i = 0; i < set->count; i++, layer++) {
+        l = *layer;
+        if (l->count) {
+            for (j = 0; j < l->count; j++) {
+                e = l->members[l->current]->entry;
+                if (e && !e->loaded) {
+                    if (bank->loader)
+                        bank->loader(e, bank, 0);
+                    fmem_SetId(e->data, bank->heap);
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+/* 0x563210 */
+int PlaySoundSet(char *name, void *params, SNDBANK *bank)
+{
+    SNDSET *set;
+
+    if (name && bank && bank->setOffset) {
+        set = FindSoundSet(name, bank);
+        if (set)
+            return PlayBankSound(set, params, bank);
+    }
+    return 0;
+}
+
+/* 0x5635d0: frees the sets, their layers and their loaded sounds. */
+void FreeSoundSets(SNDBANK *bank)
+{
+    SNDSET *set;
+    SNDLAYER *l;
+    SNDMEMBER *m;
+    SNDENTRY *e;
+    unsigned int i;
+    unsigned int j;
+    unsigned int k;
+
+    if (bank && bank->sets) {
+        set = bank->sets;
+        for (i = 0; i < bank->numSets; i++, set++) {
+            if (set->count) {
+                for (j = 0; j < set->count; j++) {
+                    l = set->layers[j];
+                    m = l->members[0];
+                    for (k = 0; k < l->count; k++, m++) {
+                        e = m->entry;
+                        if (e->loaded) {
+                            fmem_Free(e->data);
+                            e->loaded = 0;
+                        }
+                    }
+                    fmem_Free(l->members[0]);
+                }
+                fmem_Free(set->layers[0]);
+            }
+        }
+        fmem_Free(bank->sets);
+        bank->sets = 0;
+    }
+}
+
+/* 0x5636c0: frees the loaded sounds of the sets. */
+void UnloadSoundSets(SNDBANK *bank)
+{
+    SNDSET *set;
+    SNDLAYER *l;
+    SNDMEMBER *m;
+    SNDENTRY *e;
+    unsigned int i;
+    unsigned int j;
+    unsigned int k;
+
+    if (bank && bank->sets) {
+        set = bank->sets;
+        for (i = 0; i < bank->numSets; i++, set++) {
+            for (j = 0; j < set->count; j++) {
+                l = set->layers[j];
+                m = l->members[0];
+                for (k = 0; k < l->count; k++, m++) {
+                    e = m->entry;
+                    if (e->loaded) {
+                        fmem_Free(e->data);
+                        e->data = 0;
+                        e->loaded = 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/* 0x563790: the volume (bits 0..7) and the level (bits 8..15) of a sound
+ * at a distance: 0 out of the range, else (1 - dist/range) squared. */
+#pragma warning(disable: 4035)
+int SoundVolume(int dist, int range, int vol, int max)
+{
+    __asm {
+        push ecx
+        push edx
+        push ebx
+        push esi
+        mov eax, dist
+        mov ebx, range
+        xor ecx, ecx
+        cmp eax, ebx
+        mov edx, dist
+        jge zero
+        shl eax, 16
+        sar edx, 16
+        mov ecx, vol
+        div ebx
+        mov esi, max
+        xor eax, 0FFFFh
+        mov ebx, eax
+        mul eax
+        mul ecx
+        mov eax, ebx
+        mov ebx, edx
+        mul esi
+        cmp ebx, esi
+        jb level
+        mov ebx, esi
+    level:
+        test ebx, ebx
+        je zero
+        shr eax, 15
+        cmp eax, esi
+        jb both
+        mov eax, esi
+    both:
+        shl ebx, 8
+        or eax, ebx
+        jmp done
+    zero:
+        xor eax, eax
+    done:
+        pop esi
+        pop ebx
+        pop edx
+        pop ecx
+    }
+}
+#pragma warning(default: 4035)

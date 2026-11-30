@@ -242,6 +242,24 @@ Sources: `src/dfbhd/`.
   is NULL, but it then calls `strlen` on the key: a NULL key stops the
   game with an access violation.
 
+* `OpenBank` (0x560c40, `sndbank.c`): after it closes an open music bank,
+  it clears `g_MusicOn`, not `g_BankOpen`. `CloseBank` clears
+  `g_BankOpen` itself, thus there is no effect.
+* `FixProgram` (0x5614c0, `sndbank.c`) moves its pointer to the next entry
+  point of a script program only when the entry point is not 0. After an
+  entry point of 0, it examines the same entry again: the entry points
+  after it stay offsets, not pointers.
+* The `&&` and `||` opcodes of the music scripts (`op_LogAnd` 0x561af0,
+  `op_LogOr` 0x561b10, `sndbank.c`) make the two truth values and then do
+  not use them: the result is the bitwise `and` or `or` of the operands.
+* The call opcode of the music scripts (`op_Call` 0x561d20, `sndbank.c`)
+  writes the return address at the top of the call stack, but it moves
+  the value stack (`ebp`), not the call stack (`edi`). The return opcode
+  then reads the entry before it.
+* `PrecacheSoundSet` (0x563140, `sndtrig.c`) loads the current member of
+  each layer once for each member of the layer; it does not load the
+  other members.
+
 ## The mod tools
 
 ### `TextTool.exe`

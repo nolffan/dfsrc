@@ -264,6 +264,30 @@ SOURCE=.\keyremap.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\fixmath.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\sndbank.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\snddebug.c
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
+SOURCE=.\snddone.c
+# SUBTRACT CPP /Oy- /Ob2
+# End Source File
+# Begin Source File
+
+SOURCE=.\sndtrig.c
+# SUBTRACT CPP /Oy-
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
