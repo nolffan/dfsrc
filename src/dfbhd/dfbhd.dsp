@@ -164,7 +164,19 @@ SOURCE=.\neticon.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\briefing.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\control.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\netmsg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\helicopter.cpp
 # End Source File
 # Begin Source File
 

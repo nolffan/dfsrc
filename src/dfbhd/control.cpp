@@ -1,0 +1,602 @@
+// control.cpp -- the control of the vehicles and of the fixed guns: a
+// soldier takes the controls, a seat or a gun of a vehicle and leaves it;
+// the messages of the client and of the server about it ("UseGun",
+// "control", "sit").
+// Reconstructed for dfsrc from dfbhd.exe (0x42fef0..0x4318c0; the start of
+// the object is not proven, the first functions are the callbacks of the
+// command map). The name of the file is ours. Written so far:
+// 0x430de0..0x4318c0.
+
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include "object.h"
+#include "vehicle.h"
+#include "cmap.h"
+#include "game.h"
+
+// The message of a control (6 bytes): the soldier, the vehicle, the seat
+// and the kind (0: the controls, 1: a seat, 2: a gun).
+struct CTRLMSG {
+    unsigned short obj;                         // +0x00
+    unsigned short veh;                         // +0x02
+    unsigned char seat;                         // +0x04
+    unsigned char kind;                         // +0x05
+};
+
+// An array of pointers that grows.
+class CPtrArray {
+public:
+    int grow;                                   // +0x00
+    int max;                                    // +0x04
+    void **data;                                // +0x08
+    int count;                                  // +0x0c
+
+    CPtrArray();                                // 0x431640
+    ~CPtrArray();                               // 0x4316c0
+    void Init(int g);                           // 0x431680
+    int SetSize(int n);                         // 0x4316d0
+    void **Add(void *p);                        // 0x4317e0
+    int Get(int i, void **out);                 // 0x431850
+
+    void Clear() { memset(this, 0, sizeof(*this)); }
+    void **Find(void *p)
+    {
+        void **q = data;
+        int i;
+
+        for (i = count; i > 0; i--, q++) {
+            if (*q == p)
+                return q;
+        }
+        return 0;
+    }
+};
+
+// A player in the list of the command map (0x34 bytes, 0x7d0710).
+struct CMAPPLAYER {
+    OBJECT *obj;
+    char unknown04[0x34 - 0x04];
+};
+
+// A scroll bar of the command map (0x4c bytes, 0x7d3ae0; neticon.cpp has
+// the whole structure).
+struct SCROLLBAR {
+    char unknown00[0x2c];
+    int pos;                                    // +0x2c
+    char unknown30[0x34 - 0x30];
+    BUTTON *buttons[5];                         // +0x34
+    char unknown48[0x4c - 0x48];
+};
+
+extern int g_NumScrolls;                                     // 0x7e74c0
+extern SCROLLBAR g_Scrolls[];                                // 0x7d3ae0
+
+// Frees a button of a scroll bar.
+inline void FreeButton(BUTTON *b)
+{
+    if (b >= g_Buttons && b < g_Buttons + CMAP_BUTTONS) {
+        b->used = 0;
+        g_NumButtons--;
+    }
+}
+
+extern "C" {
+void SetTeamOrder(OBJECT *obj, int order);                  // 0x406530
+void SendMark(int index, int on);                            // 0x423f30
+// 0x426220 takes no arguments: the call of CmapSetWay pushes six that it
+// does not read (the link folded it with ClientSendDone?).
+void ClientSendDone(int a, int b, int c, int d, int e, int f); // 0x426220
+void Unknown4890c0(OBJECT *obj);                             // 0x4890c0
+int BuildText(char *buf, int size, char *s);                 // 0x4234a0
+int BuildObjName(char *buf, int size, short v, OBJECT *obj); // 0x4234f0
+void CmapShowWaypoint(VIEWPORT *view, OBJECT *way);          // 0x42aca0
+char *MenuText(char *section, char *key);                    // 0x4b4e50
+void AskText(char *title, int a, void (*fn)(char *text), int max); // 0x4622b0
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
+int Unknown45c070(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
+int Unknown45c0d0(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
+int Unknown47c8c0(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x47c8c0
+int Unknown47ca40(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
+void Unknown49fcd0(int type, int a, int b, void *buf, int len); // 0x49fcd0
+int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
+int Unknown4d4480(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
+}
+
+extern OBJECT *g_Player;                                     // 0x96c290
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0
+extern char g_PlanNamesA[][0x20];                            // 0x624c8c
+extern char g_PlanNamesB[][0x20];                            // 0x624d2c
+extern int g_PlanA;                                          // 0x7ecae0
+extern int g_PlanB;                                          // 0x7ecae4
+
+struct MSGBUF {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+extern SCROLLBAR *g_CurScroll;                               // 0x7c73e0
+extern OBJECT *g_CmapSel;                                    // 0x7cfd08, the selected waypoint
+extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll4, g_Scroll5; // 0x7cfec4..0x7cfed4
+extern int g_CmapDone;                                       // 0x7cfed8
+extern CMAPPLAYER g_CmapPlayers[];                           // 0x7d0710
+extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc
+extern int g_9e4798;                                         // 0x9e4798
+extern int g_Replay;                                         // 0x9f2190
+
+extern OBJECT *g_Objects;                                    // 0x715900
+#define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
+#define OBJAT(i) (&g_Objects[i])
+#define OBJ_CHAR(o, off) (*((char *)(o) + (off)))
+#define OBJ_BYTEPTR(o, off) (*(char **)((char *)(o) + (off)))
+
+extern "C" {
+
+// 0x42fef0: the plan of the team (two parts: the button's line has the
+// part in its bit 4); the text goes to the server.
+void CmapSetPlanPart(int up)
+{
+    char text[0x100];
+    int v;
+
+    if (!up) {
+        v = g_CurButton->bar;
+        if (v & 0x10)
+            g_PlanB = v & 0xf;
+        else
+            g_PlanA = v & 0xf;
+        if (!g_PlanA) {
+            if (!g_PlanB)
+                strcpy(text, MenuText("Cmap", "CMAP_PLANNONE"));
+            else
+                sprintf(text, "%s", g_PlanNamesB[g_PlanB]);
+        } else if (!g_PlanB)
+            sprintf(text, "%s", g_PlanNamesA[g_PlanA]);
+        else
+            sprintf(text, "%s, %s", g_PlanNamesA[g_PlanA], g_PlanNamesB[g_PlanB]);
+        g_Msg.len = BuildText(g_Msg.data, 0x400, text);
+        NetSend(0x15, 1, -1, g_Msg.data, g_Msg.len);
+    }
+}
+
+// 0x430020: the plan of a team mate (the button of the order 0..3).
+void CmapSetPlan(int up)
+{
+    if (!up) {
+        if (g_CurButton->bar == 0)
+            SetTeamOrder(g_CmapSel, 0);
+        if (g_CurButton->bar == 1)
+            SetTeamOrder(g_CmapSel, 1);
+        if (g_CurButton->bar == 2)
+            SetTeamOrder(g_CmapSel, 2);
+        if (g_CurButton->bar == 3)
+            SetTeamOrder(g_CmapSel, 3);
+    }
+}
+
+// 0x4300a0: unmutes a player.
+void CmapUnmute(int up)
+{
+    OBJECT *o;
+
+    if (!up) {
+        o = g_CmapPlayers[g_CurButton->bar].obj;
+        if (o->flags & 1)
+            SendMark(OBJ_CHAR(o, 0x124), 2);
+    }
+}
+
+// 0x4300e0
+void CmapSelect(void)
+{
+    Unknown4890c0(g_CmapSel);
+}
+
+// 0x4300f0
+void CmapSetDone(void)
+{
+    g_CmapDone = 1;
+}
+
+// 0x430100: sends the selected waypoint to the server and closes its
+// page.
+void CmapSendWaypoint(void)
+{
+    OBJECT *sel;
+    int i;
+
+    g_Msg.len = BuildObjName(g_Msg.data, 0x400, -1, g_CmapSel);
+    NetSend(0x17, 1, -1, g_Msg.data, g_Msg.len);
+    g_CmapDone = 0;
+    for (i = 0; i < g_NumScrolls; i++) {
+        FreeButton(g_Scrolls[i].buttons[0]);
+        FreeButton(g_Scrolls[i].buttons[1]);
+        FreeButton(g_Scrolls[i].buttons[2]);
+        FreeButton(g_Scrolls[i].buttons[3]);
+        FreeButton(g_Scrolls[i].buttons[4]);
+    }
+    sel = g_CmapSel;
+    g_NumScrolls = 0;
+    RemoveButtons(2);
+    RemoveButtons(3);
+    CmapShowWaypoint(&g_Viewport, sel);
+}
+
+void CmapRename(char *name);
+
+// Tests that the selected object is a waypoint.
+#define SELWAYPOINT() (g_CmapSel && g_CmapSel->def && g_CmapSel->def->kind == 0x17c9)
+
+// 0x430270: deletes the selected waypoint.
+void CmapDelete(int up)
+{
+    if (!up && SELWAYPOINT()) {
+        memset(g_CmapSel, 0, sizeof(OBJECT));
+        g_CmapSel = 0;
+        RemoveButtons(2);
+        RemoveButtons(3);
+        CmapShowWaypoint(&g_Viewport, 0);
+    }
+}
+
+// 0x430320: makes the player the owner of the selected waypoint.
+void CmapSetOwner(void)
+{
+    OBJECT *sel;
+
+    if (SELWAYPOINT()) {
+        g_CmapSel->unknown134 = (int)g_Player;
+        sel = g_CmapSel;
+        RemoveButtons(2);
+        RemoveButtons(3);
+        CmapShowWaypoint(&g_Viewport, sel);
+    }
+}
+
+// 0x4303c0: asks for the new name of the selected waypoint.
+void CmapAskRename(int up)
+{
+    if (!up && SELWAYPOINT())
+        AskText(MenuText("Cmap", "CMAP_WPNAME"), 0, CmapRename, 0x10);
+}
+
+// 0x430410: mutes a player.
+void CmapMute(int up)
+{
+    OBJECT *o;
+
+    if (!up) {
+        o = g_CmapPlayers[g_CurButton->bar].obj;
+        if (o->flags & 1)
+            SendMark(OBJ_CHAR(o, 0x124), 1);
+    }
+}
+
+// 0x430450: sets the waypoint.
+void CmapSetWay(int up)
+{
+    if (!up)
+        ClientSendDone(g_Way3, g_Way1, g_Way2, g_Way5, g_Way6, g_Way4);
+}
+
+// 0x430490: the positions of the scroll bars.
+void CmapScroll1(void)
+{
+    g_Scroll1 = g_CurScroll->pos;
+}
+
+// 0x4304a0
+void CmapScroll2(void)
+{
+    g_Scroll2 = g_CurScroll->pos;
+}
+
+// 0x4304b0
+void CmapScroll3(void)
+{
+    g_Scroll3 = g_CurScroll->pos;
+}
+
+// 0x4304c0
+void CmapScroll4(void)
+{
+    g_Scroll4 = g_CurScroll->pos;
+}
+
+// 0x4304d0
+void CmapScroll5(void)
+{
+    g_Scroll5 = g_CurScroll->pos;
+}
+
+// 0x4304e0: renames the selected waypoint.
+void CmapRename(char *name)
+{
+    if (name && *name && g_CmapSel && g_CmapSel->def && g_CmapSel->def->kind == 0x17c9)
+        strcpy((char *)g_CmapSel + 0xc8, name);
+}
+
+// 0x430de0: the player asks the server for a control of a vehicle.
+void SendControl(OBJECT *obj, OBJECT *veh, int kind)
+{
+    CTRLMSG m;
+
+    if (veh && obj == g_Player) {
+        switch (kind) {
+        case 2:
+            m.obj = OBJINDEX(obj);
+            m.veh = OBJINDEX(veh);
+            m.kind = 2;
+            NetSend(0x27, 1, -1, &m, sizeof(m));
+            break;
+        case 1:
+            m.obj = OBJINDEX(obj);
+            m.veh = OBJINDEX(veh);
+            m.kind = 1;
+            NetSend(0x27, 1, -1, &m, sizeof(m));
+            break;
+        case 0:
+            m.obj = OBJINDEX(obj);
+            m.veh = OBJINDEX(veh);
+            m.kind = 0;
+            NetSend(0x27, 1, -1, &m, sizeof(m));
+            break;
+        }
+    }
+}
+
+// 0x430ee0: a soldier leaves a control; the server tells the clients.
+void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
+{
+    CTRLMSG m;
+
+    switch (kind) {
+    case 2:
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.kind = 2;
+        if (g_Player == obj)
+            OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
+        Unknown4d4480(obj, veh);
+        if (g_Replay) {
+            g_9e4798 = 0xc;
+            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+        }
+        break;
+    case 1:
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.kind = 1;
+        Unknown45c0d0(obj, veh);
+        if (g_Replay) {
+            g_9e4798 = 0xc;
+            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+        }
+        break;
+    case 0:
+        m.obj = OBJINDEX(obj);
+        m.veh = OBJINDEX(veh);
+        m.kind = 0;
+        Unknown47ca40(obj, veh);
+        if (g_Replay) {
+            g_9e4798 = 0xc;
+            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+        }
+        break;
+    }
+}
+
+// 0x431040: the message of the server: a soldier takes a control.
+void MsgTakeControl(int from, CTRLMSG *m)
+{
+    OBJECT *obj, *veh;
+
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    switch (m->kind) {
+    case 2:
+        if (g_Player == obj)
+            OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
+        Unknown4d43f0(obj, veh, m->seat, 1);
+        break;
+    case 1:
+        Unknown45c070(obj, veh, m->seat);
+        break;
+    case 0:
+        Unknown47c8c0(obj, veh, m->seat);
+        break;
+    }
+}
+
+// 0x4310e0: the message of a client: a soldier asks for a control. The
+// server answers with the control or with its end.
+void MsgAskControl(int from, void *data)
+{
+    OBJECT *obj, *veh;
+    int ok;
+    CTRLMSG *m;
+
+    m = (CTRLMSG *)data;
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    switch (m->kind) {
+    case 2:
+        ok = Unknown4d43f0(obj, veh, m->seat, 0);
+        break;
+    case 1:
+        ok = Unknown45c070(obj, veh, m->seat);
+        break;
+    case 0:
+        ok = Unknown47c8c0(obj, veh, m->seat);
+        break;
+    default:
+        goto refuse;
+    }
+    if (ok) {
+        g_9e4798 = 0xc;
+        Unknown49fcd0(0x47, 1, -1, m, sizeof(*m));
+        return;
+    }
+refuse:
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    if (g_Player == obj)
+        OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
+    Unknown4d4480(obj, veh);
+    g_9e4798 = 4;
+    // retail bug: the answer is the address of the pointer, not the message
+    Unknown49fcd0(0x48, 1, -1, &m, sizeof(*m));
+}
+
+// 0x4311f0: the message of the server: a soldier leaves a control.
+void MsgLeaveControl(int from, CTRLMSG *m)
+{
+    OBJECT *obj, *veh;
+
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    switch (m->kind) {
+    case 2:
+        if (g_Player == obj)
+            OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
+        Unknown4d4480(obj, veh);
+        break;
+    case 1:
+        Unknown45c0d0(obj, veh);
+        break;
+    case 0:
+        Unknown47ca40(obj, veh);
+        break;
+    }
+}
+
+// 0x431280: the message of a client: a soldier leaves a control.
+void MsgAskLeave(int from, CTRLMSG *m)
+{
+    OBJECT *obj, *veh;
+    int ok;
+
+    obj = OBJAT(m->obj);
+    veh = OBJAT(m->veh);
+    switch (m->kind) {
+    case 2:
+        ok = Unknown4d4480(obj, veh);
+        break;
+    case 1:
+        ok = Unknown45c0d0(obj, veh);
+        break;
+    case 0:
+        ok = Unknown47ca40(obj, veh);
+        break;
+    default:
+        return;
+    }
+    if (ok) {
+        g_9e4798 = 0xc;
+        Unknown49fcd0(0x48, 1, -1, m, sizeof(*m));
+    }
+}
+
+}
+
+// 0x431640
+CPtrArray::CPtrArray()
+{
+    Clear();
+    Init(0x40);
+}
+
+// 0x431680: empties the array and sets the step of its growth.
+void CPtrArray::Init(int g)
+{
+    SetSize(0);
+    if (g < 1)
+        g = 1;
+    Clear();
+    grow = g;
+    max = 0;
+    data = 0;
+    count = 0;
+}
+
+// 0x4316c0
+CPtrArray::~CPtrArray()
+{
+    SetSize(0);
+}
+
+// 0x4316d0: changes the room of the array to n pointers.
+int CPtrArray::SetSize(int n)
+{
+    void **p;
+
+    if (n < 0)
+        return -1;
+    if (max != n) {
+        if (n == 0) {
+            if (data)
+                free(data);
+            data = 0;
+            count = 0;
+            max = 0;
+            return 0;
+        }
+        p = (void **)malloc(n * sizeof(void *));
+        if (!p)
+            return -1;
+        if (data) {
+            if (n <= max) {
+                if (n > 0)
+                    memcpy(p, data, n * sizeof(void *));
+            } else {
+                memcpy(p, data, max * sizeof(void *));
+                memset(p + max, 0, (n - max) * sizeof(void *));
+            }
+            free(data);
+        } else
+            memset(p, 0, n * sizeof(void *));
+        data = p;
+        max = n;
+        if (count > n)
+            count = n;
+    }
+    return 0;
+}
+
+// 0x4317e0: adds a pointer (once). Returns its place.
+void **CPtrArray::Add(void *x)
+{
+    void **q;
+
+    if ((q = Find(x)) != 0)
+        return q;
+    if (count == max && SetSize(max + grow) < 0)
+        return 0;
+    if (!data)
+        return 0;
+    q = &data[count++];
+    *q = x;
+    return q;
+}
+
+// 0x431850
+int CPtrArray::Get(int i, void **out)
+{
+    void **q;
+
+    if (out)
+        *out = 0;
+    if (!count)
+        return -2;
+    if (i < 0)
+        return -2;
+    if (i >= count)
+        return -2;
+    q = &data[i];
+    if (!q)
+        return -2;
+    if (out)
+        *out = *q;
+    return 0;
+}

@@ -226,6 +226,22 @@ Sources: `src/dfbhd/`.
   position + 4. The test is thus nearly always true, and the text of the
   slider is written again at each call.
 
+* `AddIdKey` (0x4327a0, `netmsg.cpp`) puts a new key at the head of the
+  list of its identifier, but it does not link the old head to it (the
+  `next` of the new key stays 0). Only the last key of an identifier is
+  thus found again; the others are lost from the list.
+* `ReleaseFileReq` (0x432c50, `netmsg.cpp`) moves a request to the list
+  of the requests that are done, but it takes the `prev` of the request
+  from the tail of the pending list, not from the tail of the done list.
+* `MsgAskControl` (0x4310e0, `control.cpp`): when the server refuses a
+  control, it sends the address of the message pointer (6 bytes of its
+  stack) to the clients, not the message.
+* `FreeBay` (0x43ad90, `helicopter.cpp`) searches the bays two times
+  with the same loop; the second search can find nothing new.
+* `Scramble` (0x43b400, `helicopter.cpp`) uses a fixed seed when the key
+  is NULL, but it then calls `strlen` on the key: a NULL key stops the
+  game with an access violation.
+
 ## The mod tools
 
 ### `TextTool.exe`
