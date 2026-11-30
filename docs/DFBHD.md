@@ -682,7 +682,26 @@ make. Remove an item when it is done.
   `mnu_Nop` in `nlib.h`, `PrecacheModel`, `Unknown5382e0`): its owner picks
   one per caller's meaning, or the callers keep distinct names for the
   distinct functions that the link folded.
-* 21 functions have more than one name of ours (`out/progress/calls.txt`,
+* P2's `netmsg.h` defines the network classes that P1 declares empty or
+  unnamed: `CNetClient` (`int Send(int type, unsigned int flags, int
+  retries, void *data, int len)`, `Ack(unsigned int)`, `Open(int)`),
+  `NETQUEUE` (P1's `CUnknown7f0c20`), `CFileList`, `FILEENTRY.seq` (`int`).
+  P1 renames its callers: `Unknown4324d0` `QUEUED::Tick`, `Unknown432ab0`
+  `ListMissing`, `Unknown432210` `SendToHost`, `Unknown4323c0`/`4323e0`/
+  `432400`/`432420` `CountSent`/`CountReceived`/`MarkCounts`/`ClearCounts`,
+  `Unknown431ac0` `BuildIndex`, `Unknown43c370` `LoadGame`,
+  `Unknown43d420`/`43d310` `DropObject`/`TakeObject`, `SetupMarkers`
+  `AddMarker`, `Debris` `AddTimedMark`; gameloop's `TagIs` is `SameWord`
+  (P7); objtype's `AttachHit`/`AttachHitLocal` are `SendControl`/
+  `LeaveControl` (P0).
+* P8 named 0x561110 `SetMusicVolume` (P11's range) and 0x4bf3d0/0x4bf4a0
+  `ScreenGoto`/`ScreenBack` (P7's `dbf.cpp`); `menus.cpp` starts at
+  0x4d7590, inside P7's `credits.cpp` row (P7 ends that row there);
+  `glib.h`'s `Ghw_SetBackColor` takes its colour by value (P13).
+* `script.cpp` starts at 0x494400, inside P5's `glass.cpp` row (P6 wrote
+  0x494400..0x495b30); `nlib.h`'s `snd_Unknown56bba0`/`snd_Unknown56bad0`
+  take `int`, not `char` (P12).
+* 37 functions have more than one name of ours (`out/progress/calls.txt`,
   MERGED lines). The owner of each function's file names it.
 
 ### The shared headers: who owns them
