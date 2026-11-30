@@ -164,6 +164,10 @@ SOURCE=.\neticon.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\netmsg.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
 # End Source File
 # Begin Source File
