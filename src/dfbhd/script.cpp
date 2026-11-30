@@ -23,7 +23,6 @@ void Unknown4be350(int sound, int a, int b);                 // 0x4be350
 int Unknown441360(int id);                                   // 0x441360
 int Unknown4413f0(int id);                                   // 0x4413f0
 int Unknown404c70(OBJECT *obj);                              // 0x404c70
-void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0
 int Unknown4d4880(OBJECT *obj);                              // 0x4d4880
 void Unknown407320(OBJECT *obj);                             // 0x407320
 void Unknown4d4480(OBJECT *obj, int attach);                 // 0x4d4480
@@ -182,6 +181,8 @@ int ScriptRun(int code);
 int ScriptFree(void);
 void ScriptSquadEvent(int a, int b, int id, int time);
 }
+
+void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0 (objtype.cpp)
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_PlayerLocation;                                 // 0x96c350
