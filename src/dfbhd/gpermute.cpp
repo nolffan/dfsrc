@@ -1003,3 +1003,295 @@ int GetOverridePermutation(int mode, GPERMDATA *p, int a)
     }
     return 1;
 }
+
+// 0x5b49e0. The alpha operation and arguments of the stage for the
+// mode of the blend (bits 8..13; blend -1: a plain texture) and its
+// alternative n, as GetColorPermutation; spec is the temporary register
+// on a device with 32-bit colour, else the specular colour.
+int GetAlphaPermutation(DWORD blend, GPERMDATA *p, int stage, int n)
+{
+    int arg, spec;
+
+    if (blend == 0xffffffff) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = 1;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 1;
+            return 1;
+        }
+    }
+    arg = stage ? 1 : 2;
+    spec = g_Ghw.m_bColor32 ? 5 : 4;
+    if (blend == 0x1000) {
+        (&p->stage0)[stage].state[4] = 4;
+        (&p->stage0)[stage].state[6] = 1;
+        (&p->stage0)[stage].state[7] = 1;
+        return 1;
+    }
+    if (blend == 0x80000001) {
+        (&p->stage0)[stage].state[4] = 4;
+        (&p->stage0)[stage].state[6] = 2;
+        (&p->stage0)[stage].state[7] = 0x22;
+        return 1;
+    }
+    blend &= 0x3f00;
+    if (blend == 0x100) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 3;
+            return 1;
+        }
+    }
+    else if (blend == 0x200) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 4) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 5) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 6) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 7) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 2;
+            return 0;
+        }
+        else if (n == 8) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 2;
+            (&p->stage0)[stage].state[7] = 0;
+            return 1;
+        }
+    }
+    else if (blend == 0x300) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = 0;
+            return 1;
+        }
+    }
+    else if (blend == 0x400) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 1;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 1;
+            (&p->stage0)[stage].state[7] = arg;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[4] = 2;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[4] = 3;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = arg;
+            return 0;
+        }
+        else if (n == 4) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = arg;
+            return 0;
+        }
+        else if (n == 5) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 6) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = arg;
+            return 0;
+        }
+        else if (n == 7) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 0;
+            return 1;
+        }
+    }
+    else if (blend == 0x500) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = arg;
+            return 1;
+        }
+    }
+    else if (blend == 0x600) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = arg;
+            return 1;
+        }
+    }
+    else if (blend == 0x700) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = arg | 0x20;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 4;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = arg | 0x20;
+            return 1;
+        }
+    }
+    else if (blend == 0x800) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 0x18;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 0x18;
+            (&p->stage0)[stage].state[6] = 3;
+            (&p->stage0)[stage].state[7] = arg;
+            return 1;
+        }
+    }
+    else if (blend == 0x900) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 0x18;
+            (&p->stage0)[stage].state[6] = arg;
+            (&p->stage0)[stage].state[7] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 0x18;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = arg;
+            return 1;
+        }
+    }
+    else if (blend == 0xf00) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 1;
+            (&p->stage0)[stage].state[7] = 2;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = spec;
+            (&p->stage0)[stage].state[6] = 2;
+            (&p->stage0)[stage].state[7] = 1;
+            return 1;
+        }
+    }
+    else if (blend == 0xe00) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 0xa;
+            (&p->stage0)[stage].state[6] = 1;
+            (&p->stage0)[stage].state[7] = 2;
+            return 1;
+        }
+    }
+    else if (blend == 0xd00) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[4] = 7;
+            (&p->stage0)[stage].state[6] = 0;
+            (&p->stage0)[stage].state[7] = 2;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[4] = 7;
+            (&p->stage0)[stage].state[6] = 2;
+            (&p->stage0)[stage].state[7] = 0;
+            return 1;
+        }
+    }
+    else if (blend == 0x1000) {
+        (&p->stage0)[stage].state[4] = 4;
+        (&p->stage0)[stage].state[6] = 1;
+        (&p->stage0)[stage].state[7] = 1;
+        return 1;
+    }
+    else if (blend == 0x2000) {
+        (&p->stage0)[stage].state[4] = spec;
+        (&p->stage0)[stage].state[6] = arg;
+        (&p->stage0)[stage].state[7] = arg | 0x20;
+        return 1;
+    }
+    return 1;
+}

@@ -235,7 +235,7 @@
     },
     "dfbhd.exe": {
       "attempted": 0,
-      "bytes_identical": 167877,
+      "bytes_identical": 169529,
       "bytes_total": 1602171,
       "crt": 1936,
       "crt_bytes": 140875,
@@ -244,22 +244,22 @@
       "encrypted": 0,
       "encrypted_bytes": 0,
       "funcs": 5270,
-      "identical": 1216,
+      "identical": 1217,
       "kind": "image",
       "middleware": 866,
       "middleware_bytes": 197965,
       "near": 168,
       "small": 142,
       "started": false,
-      "todo": 3744,
+      "todo": 3743,
       "unlinked": 0,
       "unlinked_bytes": 0,
       "unplaced": 166,
       "unplaced_bytes": 57647,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 3744,
-      "unwritten_bytes": 1359460
+      "unwritten": 3743,
+      "unwritten_bytes": 1357808
     },
     "dfbhdlc.exe": {
       "attempted": 0,
@@ -376,16 +376,16 @@
   },
   "total": {
     "attempted": 0,
-    "bytes_identical": 206006,
+    "bytes_identical": 207658,
     "bytes_total": 4294805,
     "funcs": 14001,
-    "identical": 1430,
+    "identical": 1431,
     "near": 208,
     "small": 175,
-    "todo": 12188,
+    "todo": 12187,
     "unplaced": 166,
     "unplaced_bytes": 57647,
-    "unwritten": 12188,
-    "unwritten_bytes": 3990171
+    "unwritten": 12187,
+    "unwritten_bytes": 3988519
   }
 }
