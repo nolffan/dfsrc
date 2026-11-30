@@ -515,7 +515,7 @@ int Unknown4ea530(void);                                     // 0x4ea530
 void Unknown50c950(void);                                    // 0x50c950
 void Unknown50c9a0(void);                                    // 0x50c9a0
 void Unknown4f90c0(int size);                                // 0x4f90c0
-void Unknown4fc100(int a, int b, int c);                     // 0x4fc100
+void SetGameFog(int a, int b, int c);                     // 0x4fc100
 void InitLights(void);                                    // 0x50c7f0
 void FreeLights(void);                                    // 0x50c8c0
 void Unknown4d66d0(void);                                    // 0x4d66d0

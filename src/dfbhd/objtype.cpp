@@ -57,7 +57,7 @@ void DoorPartLocal(OBJECT *obj, int door);                   // 0x426510
 void AttachHit(OBJECT *obj, OBJECT *attach, int kind);       // 0x430de0
 void AttachHitLocal(OBJECT *obj, OBJECT *attach, int kind);  // 0x430ee0
 OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930
-void SetupMarkers(int x, int y, int z, int r, int a, int b, int c, int d); // 0x43d1b0
+extern "C" void AddMarker(int x, int y, int z, int r, int a, int b, int c, int d); // 0x43d1b0
 extern "C" void DropObject(OBJECT *obj);                                // 0x43d420
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00
 extern "C" void RemoveObject(OBJECT *obj);                              // 0x43e2d0
@@ -99,11 +99,11 @@ void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
 extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
 extern "C" void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 extern "C" void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
-int FindEffect(char *name);                                  // 0x55cb30
+extern "C" int FindParticle(char *name);                                  // 0x55cb30
 void FreeEffect(EFFECT *effect);                             // 0x55d190
 void SetModel(OBJECT *obj, char *name);                      // 0x55d1b0
 extern "C" int Distance(int adx, int ady, int adz);                     // 0x55e6a0
-void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
+extern "C" void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 extern "C" int RandomB(void);                                           // 0x55e780, a second generator
 extern "C" int Random(void);                                            // 0x55e820
 extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
@@ -1103,7 +1103,7 @@ void Bld2Update(OBJECT *obj, int msg)
         maxx = mesh->maxx;
         maxy = mesh->maxy;
         if (obj->collapse == 0 && obj->def->effect[0]
-            && (fx = FindEffect(obj->def->effect)) != 0) {
+            && (fx = FindParticle(obj->def->effect)) != 0) {
             nx = (maxx - minx) / 0x60000;
             if (nx < 2)
                 nx = 2;
@@ -1148,7 +1148,7 @@ void Bld2Update(OBJECT *obj, int msg)
             MapMarkPoint(obj->pos.x, obj->pos.y, 7, model->unknown60);
         }
         if (obj->collapse == 0)
-            SetupMarkers(obj->pos.x, obj->pos.y, obj->pos.z, 500, 0, 0, 0, 0);
+            AddMarker(obj->pos.x, obj->pos.y, obj->pos.z, 500, 0, 0, 0, 0);
         obj->collapse++;
         obj->delay = 8;
         return;
@@ -1240,7 +1240,7 @@ linked:
         maxx = mesh->maxx;
         maxy = mesh->maxy;
         if (obj->collapse == 0 && obj->def->effect[0]
-            && (fx = FindEffect(obj->def->effect)) != 0) {
+            && (fx = FindParticle(obj->def->effect)) != 0) {
             nx = (maxx - minx) / 0x60000;
             if (nx < 2)
                 nx = 2;
@@ -1285,7 +1285,7 @@ linked:
             MapMarkPoint(obj->pos.x, obj->pos.y, 0, model->unknown60);
         }
         if (obj->collapse == 0)
-            SetupMarkers(obj->pos.x, obj->pos.y, obj->pos.z, 500, 0, 0, 0, 0);
+            AddMarker(obj->pos.x, obj->pos.y, obj->pos.z, 500, 0, 0, 0, 0);
         obj->collapse++;
         obj->delay = 8;
         return;

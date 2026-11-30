@@ -17,8 +17,9 @@
 #include "pdef.h"
 
 extern "C" void *mem_HeapFree(HEAP *heap, void *p);         // 0x563e50
-extern "C" void *Ghw_GetDevice();                           // 0x5aaf80 (glib.h)
-extern "C" int Ghw_DestroyTexture(GTexture *t);              // 0x5a9a90 (glib.h)
+struct IDirect3DDevice8;
+IDirect3DDevice8 *Ghw_GetDevice();                           // 0x5aaf80 (glib.h)
+int Ghw_DestroyTexture(GTexture *t);              // 0x5a9a90 (glib.h)
 
 D3DXVECTOR3 g_PtlLightDir(-0.577f, -0.577f, 0.577f);        // 0xe91b38 (0x54b440)
 D3DXVECTOR3 g_PtlAxis(1.0f, 0.0f, 0.0f);                     // 0xe91b18 (0x54b460)

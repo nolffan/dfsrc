@@ -107,7 +107,7 @@ int menus_Load(void)
             g_GameText = text_Load("game.bin", 0x2000);
         input_HideCursor();
         Unknown4f90c0(0x400);
-        Unknown4fc100(0, 0, 1);
+        SetGameFog(0, 0, 1);
         Ghw_SetBackColor(0xffffff);
         Ghw_SetBlendMode(0);
         InitLights();

@@ -45,7 +45,7 @@ void ToggleParticles(void);
 void LoadStockEffects(void);
 void DrawParticles(void);
 void Error(char *message);                                   // 0x4c5ee0 (startup.h)
-void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0 (glib.h)
+extern "C++" void Ghw_SetBlendMode(DWORD mode);              // 0x5aabf0 (glib.h)
 void SetParticleScale(float scale);
 }
 

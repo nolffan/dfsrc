@@ -37,7 +37,7 @@ int Unknown440f90(int id);                                   // 0x440f90
 int Unknown43d570(int group);                                // 0x43d570
 int Unknown43f3a0(int group);                                // 0x43f3a0
 void Unknown4f54c0(int *color, int time);                    // 0x4f54c0
-void Unknown4fc100(float a, float b, int c);                 // 0x4fc100
+void SetGameFog(float a, float b, int c);                 // 0x4fc100
 void Unknown43f040(int a, int b);                            // 0x43f040
 void Unknown440cf0(int a, int b);                            // 0x440cf0
 void StartEffectObjects(int id);                             // 0x446730
@@ -1401,7 +1401,7 @@ int ScSkyHeight(int *v)
 int ScFogType(int *v)
 {
     g_FogType = *v;
-    Unknown4fc100(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
     return 0;
 }
 

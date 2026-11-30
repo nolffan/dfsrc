@@ -226,7 +226,7 @@ void WriteServerInfo(DATABLOCK *block);
 void ReadServerInfo(DATABLOCK *block);
 void GetServerInfo(void);
 void Unknown429c60(int a);
-void Unknown4be3a0(int a);
+void PlayMenuSound(int a);
 void ToggleMap(void);
 void Unknown4bc790(void);
 IDNAME *FindIdName(IDNAME *list, int id);
@@ -1677,9 +1677,9 @@ void ToggleMap(void)
             Unknown429c60(0);
         else
             Unknown429c60(4);
-        Unknown4be3a0(g_Unknowna02210);
+        PlayMenuSound(g_Unknowna02210);
     } else
-        Unknown4be3a0(g_Unknowna0220c);
+        PlayMenuSound(g_Unknowna0220c);
     mouse_Read();
 }
 

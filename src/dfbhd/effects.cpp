@@ -16,13 +16,13 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void PlaceMatrix2(MATRIX *m, PLACE *place);                  // 0x55f600
 void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);           // 0x55ea70
-void TranslateMatrix(MATRIX *m, int x, int y, int z);        // 0x55ea30
+void TranslationMatrix(MATRIX *m, int x, int y, int z);        // 0x55ea30
 void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60
 void FPlaceMatrixEx(FMATRIX *m, PLACE *place, int a);        // 0x55dcd0
 void FPlaceMatrix2(FMATRIX *m, PLACE *place);                // 0x55de40
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400
-void DrawModelParts(GMODEL *model, FMATRIX *m);              // 0x4ffb20
-void DrawModelParts2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
+void DrawModels(GMODEL *model, FMATRIX *m);              // 0x4ffb20
+void DrawModels2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
 FMATRIX *AnimateParts(GMODEL *model, FMATRIX *m, int a);     // 0x4fd850
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 int BoneAnim(int anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
@@ -136,7 +136,7 @@ void DrawBuilding(GMODEL *model, int unused, OBJECT *obj)
     }
     if (obj->part) {
         pivot = (int *)(FIELD(obj->model->mesh, 0x4c, char *) + (unsigned char)obj->part * 0x80);
-        TranslateMatrix(&t, -pivot[13], -pivot[14], -pivot[15]);
+        TranslationMatrix(&t, -pivot[13], -pivot[14], -pivot[15]);
         if (obj->unknown12c)
             PlaceMatrixEx(&place, &obj->place, obj->unknown12c);
         else if (obj->def && obj->def->unknown184)
@@ -153,7 +153,7 @@ void DrawBuilding(GMODEL *model, int unused, OBJECT *obj)
         if ((obj->partmask | g_HiddenParts) & (1 << i))
             FIELD(&g_DrawMatrices[i].m[15], 0, int) = 0;
     }
-    DrawModelParts(model, g_DrawMatrices);
+    DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;
 }
 
@@ -227,7 +227,7 @@ void DrawWeapon(GMODEL *model, int unused, OBJECT *obj)
     } else
         FIELD(&g_DrawMatrices[2].m[15], 0, int) = 0;
     g_AnimFrame = g_MuzzleFrame;
-    DrawModelParts(model, g_DrawMatrices);
+    DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;
 }
 
@@ -293,9 +293,9 @@ void DrawGeneric(GMODEL *model, int unused, OBJECT *obj)
         }
     }
     if (model->flags & 1)
-        DrawModelParts2(model, g_DrawMatrices);
+        DrawModels2(model, g_DrawMatrices);
     else
-        DrawModelParts(model, g_DrawMatrices);
+        DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;
 }
 
@@ -311,7 +311,7 @@ void DrawPlain(GMODEL *model, int unused, OBJECT *obj)
         FMatrixFrom(&m, OBJMATRIX(obj));
     for (i = 0; i < model->numparts; i++)
         g_DrawMatrices[i] = m;
-    DrawModelParts(model, g_DrawMatrices);
+    DrawModels(model, g_DrawMatrices);
 }
 
 // 0x48d210 ("tree"): all the parts with the matrix of the object.
@@ -362,9 +362,9 @@ void DrawDoor(GMODEL *model, int unused, OBJECT *obj)
             g_DoorAnim[i] = FIELD(&g_Doors[d], 4, int);
     }
     if (model->flags & 1)
-        DrawModelParts2(model, g_DrawMatrices);
+        DrawModels2(model, g_DrawMatrices);
     else
-        DrawModelParts(model, g_DrawMatrices);
+        DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;
 }
 
@@ -548,7 +548,7 @@ void DrawBfst(GMODEL *model, int unused, OBJECT *obj)
     for (i = 0; i < model->numparts; i++)
         m[i] = *FMulMatrix(&m[i], &f);
     if (model->flags & 1)
-        DrawModelParts2(model, m);
+        DrawModels2(model, m);
     else
-        DrawModelParts(model, m);
+        DrawModels(model, m);
 }

@@ -60,8 +60,8 @@ void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USER
 void PointPosition(VECTOR *pos, MATRIX *m, VECTOR *dir, OBJECT *obj, USERPOINT *point, MODEL *model); // 0x4ebec0
 void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400
-void DrawModelParts(GMODEL *model, FMATRIX *m);              // 0x4ffb20
-void DrawModelParts2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
+void DrawModels(GMODEL *model, FMATRIX *m);              // 0x4ffb20
+void DrawModels2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
 void Nothing2(OBJECT *obj, int a);                           // 0x5382e0 (a folded empty function)
 void RemoveObject(OBJECT *obj);                              // 0x43e2d0
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
@@ -438,9 +438,9 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
         }
     }
     if (model->flags & 1)
-        DrawModelParts2(model, g_DrawMatrices);
+        DrawModels2(model, g_DrawMatrices);
     else
-        DrawModelParts(model, g_DrawMatrices);
+        DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;
 }
 
