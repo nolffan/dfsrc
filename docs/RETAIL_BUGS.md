@@ -296,9 +296,11 @@ Sources: `src/dfbhd/`.
 * `CCineText::Load` (0x4f2110, P9) makes a font and, when
   `couri20b.fnt` is missing, makes a second one in its place: the first
   is lost.
+* `ClearCtrlRegs` (0x4f37c0, P9 `lod.cpp`) steps through the names of
   the control registers 0x21 bytes at a time (they are 0x20 bytes apart)
   and stops at the first name that is not empty. The first name is
   "LOD_FRAC", thus it clears no register.
+* `LoadMfdTexture` (0x50ae90, P9 `hudmisc.cpp`): when the sides of
   MFD1.PCX are not powers of 2, it keeps the texture without a material,
   does not free the picture and does not set `g_FileSource` (0xf65694)
   back.
