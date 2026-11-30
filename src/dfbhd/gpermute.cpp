@@ -33,6 +33,13 @@ GPERMENTRY *FindAlphaPermutation(DWORD blend, int alpha);       // 0x5b2ed0
 void SelectBlend(GPERMDATA *perm);                              // 0x5b2f70
 GPERMDATA *MakeAlphaPermutation(DWORD blend, int alpha);       // 0x5b3770
 int GetOverridePermutation(int mode, GPERMDATA *p, int a);    // 0x5b4850
+int GetColorPermutation(DWORD blend, GPERMDATA *p, int stage, int n); // 0x5b4410
+int GetAlphaPermutation(DWORD blend, GPERMDATA *p, int stage, int n); // 0x5b49e0
+
+// The type of MakePermutation's static descriptor (an empty destructor).
+struct GPERMSTATIC : GPERMDATA {
+    ~GPERMSTATIC() {}
+};
 
 // 0x5b23e0
 void GMaterial::DestroyAll()
@@ -615,6 +622,71 @@ void SelectPermutation(GPERMDATA *p)
         g_Ghw.m_pDevice->SetTextureStageState(3, D3DTSS_COLOROP, D3DTOP_DISABLE);
     }
     g_NumUsedStages = p->color[0];
+}
+
+// 0x5b3500. The stage descriptor of a blend that the device can draw:
+// a forced one (GHW::m_pForced), else the first combination of the
+// override, colour and alpha modes (with and then without flag 0x80000)
+// that ValidateDevice accepts, else the modes 0. The value of the
+// descriptor keeps the combination.
+GPERMDATA *MakePermutation(DWORD blend)
+{
+    static GPERMSTATIC s;
+    GFORCEDPERM *f;
+    int pass, i, j, k;
+    int lastI, lastJ, lastK;
+    DWORD passes;
+    DWORD code;
+    DWORD m;
+
+    if (g_Ghw.m_pForced) {
+        for (f = g_Ghw.m_pForced; f->blend != 0xffffffff; f++) {
+            if (f->blend == (blend & ~0x80000) && f->m_0 == 0) {
+                g_Ghw.Log("Forced Permutation Match S\n");
+                m = f->modes;
+                GetOverridePermutation(blend, &s, (m >> 8) & 0xf);
+                GetColorPermutation(blend, &s, 0, (m >> 4) & 0xf);
+                GetAlphaPermutation(blend & ~0x80000, &s, 0, m & 0xf);
+                SelectPermutation(&s);
+                s.value = m;
+                return &s;
+            }
+        }
+    }
+    memset(&s, 0, sizeof(GPERMDATA));
+    s.color[0] = 1;
+    for (pass = 0; pass < 2; pass++) {
+        i = 0;
+        do {
+            lastI = GetOverridePermutation(blend, &s, i);
+            j = 0;
+            do {
+                lastJ = GetColorPermutation(blend, &s, 0, j);
+                k = 0;
+                do {
+                    if (pass == 0 && g_Ghw.m_bColor32)
+                        lastK = GetAlphaPermutation(blend, &s, 0, k);
+                    else
+                        lastK = GetAlphaPermutation(blend & ~0x80000, &s, 0, k);
+                    code = pass * 0x80000000 + i * 0x100 + j * 0x10 + k;
+                    SelectPermutation(&s);
+                    if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0) {
+                        s.value = code;
+                        return &s;
+                    }
+                    k++;
+                } while (!lastK);
+                j++;
+            } while (!lastJ);
+            i++;
+        } while (!lastI);
+    }
+    GetColorPermutation(blend, &s, 0, 0);
+    GetOverridePermutation(blend, &s, 0);
+    GetAlphaPermutation(blend, &s, 0, 0);
+    SelectPermutation(&s);
+    s.value = 0;
+    return &s;
 }
 
 // 0x5b4850. The blend states of an override mode (0..13: the source and

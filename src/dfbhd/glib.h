@@ -301,6 +301,15 @@ struct GHWCAPS {
 };
 
 // The hardware: Direct3D 8 and its device (gdevice.cpp's g_Ghw, 0xe9e560).
+// A permutation that the game forces for a blend (GHW::m_pForced):
+// the override, colour and alpha modes in bits 8..11, 4..7, 0..3.
+struct GFORCEDPERM {
+    int m_0;                    // +0x00: 0 to use it
+    int m_4;                    // +0x04
+    DWORD blend;                // +0x08
+    DWORD modes;                // +0x0c
+};
+
 class GHW {
 public:
     IDirect3D8 *m_pD3D;             // +0x000
@@ -311,7 +320,9 @@ public:
     int m_OS;                       // +0x054: 1 Windows 95, 2 98, 3 NT, 4 2000, 5 XP
     unsigned m_NumAdapters;         // +0x058
     unsigned m_Adapter;             // +0x05c
-    char m_60[0x98 - 0x60];
+    char m_60[0x7c - 0x60];
+    struct GFORCEDPERM *m_pForced;  // +0x07c: the permutations to use (blend -1 ends it)
+    char m_80[0x98 - 0x80];
     int m_b16Bit;                   // +0x098: 16-bit textures
     char m_9c[0xac - 0x9c];
     int m_ForceStates;              // +0x0ac: set the render states also when they seem set
@@ -356,6 +367,8 @@ public:
     int GetModes(int a, int b, int c, int d);                   // 0x5b1180
     void GetCaps(void *caps, int n);                         // 0x5b13e0
 };
+
+unsigned GetCpuSpeed();                                         // 0x5af1a0 (gsysinfo.cpp)
 
 // A texture that the device draws into (gtarget.cpp, type 5 of
 // GObject, list 0xecd090), with a depth surface when m_bDepth.
