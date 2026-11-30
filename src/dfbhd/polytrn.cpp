@@ -32,6 +32,23 @@ LodStorageStream *GetLodStream(int i);
 }
 
 LodStorageStream g_LodStreams[8];                            // 0xe5d780
+
+// A bit stream of rstream1.cpp (CBitStream, render.h: it conflicts with
+// this file's fmem_Free, thus only its constructor here), whose destructor
+// is the empty function 0x5382e0.
+class CBitStream {
+public:
+    char unknown00[0x20];
+    CBitStream(int n);                                          // 0x5372d0
+};
+
+class CTerrainBits : public CBitStream {
+public:
+    CTerrainBits(int n) : CBitStream(n) {}
+    ~CTerrainBits();                                             // 0x5382e0
+};
+
+CTerrainBits g_TerrainBits(0);                               // 0xe5d750 (0x538960)
 int g_TerrainA;                                              // 0xe5d748
 int g_TerrainB;                                              // 0xe5d74c
 int g_TerrainC;                                              // 0xe5d770
@@ -92,6 +109,34 @@ LodStorageStream *GetLodStream(int i)
 void LodStorageStream::SetUnknown2010(int value)
 {
     unknown2010 = value;
+}
+
+extern "C" {
+void InitLods(int size, int min, int c, int d);
+void LoadLods(int d);                                        // 0x538b60
+}
+
+extern int g_LodLoaded;                                      // 0xe5d744
+int g_LodSize;                                               // 0xe5d778
+int g_LodMask;                                               // 0xe6d908
+int g_LodParam;                                              // 0xe6d91c
+
+// 0x538ab0: the size of the terrain (a power of 2), the number of its LODs
+// down to the size min.
+// near: the schedule of the first loads and stores.
+void InitLods(int size, int min, int c, int d)
+{
+    int n = 0;
+
+    g_LodSize = size;
+    g_LodParam = c;
+    g_LodMask = size - 1;
+    while (size >= min) {
+        size >>= 1;
+        n++;
+    }
+    g_LodLoaded = n;
+    LoadLods(d);
 }
 
 extern "C" {

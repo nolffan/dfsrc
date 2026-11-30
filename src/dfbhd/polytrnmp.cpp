@@ -19,6 +19,9 @@ extern "C" {
 int InSector(int x, int y, int r);
 int TileFlagsAt(int x, int y);
 int GroundZ(int x, int y);
+void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s);
+void MapPoint(D3DXVECTOR3 *out, VECTOR *p);
+float MapDistance(int d);
 }
 
 extern unsigned short *g_HeightMap;                          // 0xe722d0
@@ -32,6 +35,13 @@ extern int g_BlockY0;                                        // 0xe730d8
 extern int g_BlockXMask;                                     // 0xe71014
 extern int g_BlockYMask;                                     // 0xe75a20
 extern int g_Blocks[256];                                    // 0xe75a24
+extern int g_MapX0;                                          // 0xe71028
+extern int g_MapY0;                                          // 0xe7102c
+extern float g_MapScale;                                     // 0xe75238
+extern int g_MapCX;                                          // 0xe6f31c
+extern int g_MapCY;                                          // 0xe6f320
+extern float g_MapCos;                                       // 0xe75224
+extern float g_MapSin;                                       // 0xe6f2fc
 
 // 0x540650: the circle (x, y, r) touches a sector (0x100000 square).
 // near: retail loads the sector pointer inside the loop.
@@ -88,4 +98,38 @@ int GroundZ(int x, int y)
     if (n & 2)
         px += 0x200;
     return g_HeightMap[(py << 10) + px] << 8;
+}
+
+// 0x540de0: a point of the world on the map, turned by (c, s).
+void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
+{
+    float x = (p->x - g_MapX0) / g_MapScale * (1.0f / 65536.0f);
+    float y = (p->y - g_MapY0) / g_MapScale * (-1.0f / 65536.0f);
+    float z = p->z / g_MapScale * (1.0f / 65536.0f);
+
+    out->x = x * c + g_MapCX - y * s;
+    out->y = g_MapCY + x * s + y * c;
+    out->z = z;
+}
+
+// 0x540e70: a point of the world on the map, turned as the map is.
+// near: the stack slots of x and of a temporary (swapped).
+void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
+{
+    float x, y, z;
+    float c = g_MapCos;
+    float s = g_MapSin;
+
+    x = (p->x - g_MapX0) / g_MapScale * (1.0f / 65536.0f);
+    y = (p->y - g_MapY0) / g_MapScale * (-1.0f / 65536.0f);
+    z = p->z / g_MapScale * (1.0f / 65536.0f);
+    out->x = x * c + g_MapCX - y * s;
+    out->y = x * s + y * c + g_MapCY;
+    out->z = z;
+}
+
+// 0x540f10: a distance of the world on the map.
+float MapDistance(int d)
+{
+    return d / g_MapScale * (1.0f / 65536.0f);
 }

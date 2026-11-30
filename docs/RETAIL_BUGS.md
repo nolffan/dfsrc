@@ -264,6 +264,13 @@ Sources: `src/dfbhd/`.
 * `PrecacheSoundSet` (0x563140, `sndtrig.c`) loads the current member of
   each layer once for each member of the layer; it does not load the
   other members.
+* `TrimString` (0x543de0, `tiles.cpp`, the particle definition files)
+  starts its loop of the trailing blanks at `end() - 1`. For an empty
+  text (a value of only blanks) this is the address before NULL, and the
+  game reads it: an access violation.
+* `ResolveTable` (0x54fa30, `particle.cpp`) clears the table pointer of
+  the reference before it tests the reference for NULL. A reference
+  without a name is also resolved (the result is 1), with no table.
 
 * `UpdateMarks` (0x51e030, P10) counts down the time of only the first
   256 of the 512 marks of the map (`ClearMarks` clears all 512).

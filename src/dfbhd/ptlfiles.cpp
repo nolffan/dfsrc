@@ -5,6 +5,7 @@
 
 #define PARTICLE_API
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include <d3dx8math.h>
 #include "object.h"
@@ -31,7 +32,7 @@ void MoveObjectEffect(OBJECT *obj);
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name);
 void RestartParticles(void);
 void ParticlesLost(void);
-void ParticlesDraw(void);
+void FreeParticleTextures(void);
 void ParticlesRestore(void);
 void StopNamedEffects(OBJECT *owner, char *name);
 void SetEffectDir(EFFECT *effect, VECTOR *dir);
@@ -41,6 +42,10 @@ SNDSET *PlayEffectSound(char *name, SNDSET *set, D3DXVECTOR3 *pos);
 SNDSET *FindEffectSound(char *name);
 int EffectVisible(struct EFFECTMASK *e);
 void ToggleParticles(void);
+void LoadStockEffects(void);
+void DrawParticles(void);
+void Error(char *message);                                   // 0x4c5ee0 (startup.h)
+void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0 (glib.h)
 void SetParticleScale(float scale);
 }
 
@@ -73,6 +78,73 @@ FLOAT (*g_Vec3Dot)(CONST D3DXVECTOR3 *, CONST D3DXVECTOR3 *) = D3DXVec3Dot;
 
 _ParticleManager *g_ParticleManager;                         // 0xe91f14
 int g_ParticlesOn = 1;                                       // 0x654460
+
+// The two emitters of this file (0x19c bytes; vtables 0x612148 and
+// 0x61219c). Their constructors are inline (the factories), their
+// destructors only end the emitter (the link folded them into one,
+// 0x55b3b0).
+class _PtlEmitterA : public _PtlEmitter {
+public:
+    char unknown14c[0x19c - 0x14c];
+
+    _PtlEmitterA(int a, _ParticleManager *m) : _PtlEmitter(a, m) {}
+    ~_PtlEmitterA();                                             // (0x55b3b0)
+    void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
+};
+
+class _PtlEmitterB : public _PtlEmitter {
+public:
+    char unknown14c[0x19c - 0x14c];
+
+    _PtlEmitterB(int a, _ParticleManager *m) : _PtlEmitter(a, m) {}
+    ~_PtlEmitterB();                                             // 0x55b3b0
+    void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x55b3c0
+};
+
+_PtlEmitter *CreateEmitterA(_ParticleManager *m, int a);
+_PtlEmitter *CreateEmitterB(_ParticleManager *m, int a);
+int EmitterBFlag(unsigned char flags);
+
+// 0x559250: makes the first emitter known to the particle system.
+void RegisterEmitterA(_ParticleManager *pm)
+{
+    pm->AddHandler(CreateEmitterA, 0, 0x7ffedf7, 7, 0);
+}
+
+_PtlEmitterA::~_PtlEmitterA()
+{
+}
+
+// 0x55b2e0
+_PtlEmitter *CreateEmitterA(_ParticleManager *m, int a)
+{
+    return new _PtlEmitterA(a, m);
+}
+
+// 0x55b340: makes the second emitter known to the particle system.
+void RegisterEmitterB(_ParticleManager *pm)
+{
+    pm->AddHandler(CreateEmitterB, (int)EmitterBFlag, 0x7ffedff, 7, 0);
+}
+
+// 0x55b360: bit 3 of the flags.
+// near: retail masks the argument with 0xff (and eax,0xff); this loads
+// a byte.
+int EmitterBFlag(unsigned char flags)
+{
+    return flags >> 3 & 1;
+}
+
+// 0x55b3b0
+_PtlEmitterB::~_PtlEmitterB()
+{
+}
+
+// 0x55bdc0
+_PtlEmitter *CreateEmitterB(_ParticleManager *m, int a)
+{
+    return new _PtlEmitterB(a, m);
+}
 
 // 0x55bf40: spawns the effect that p describes (by its number, else by its
 // name) at p->pos, in the direction of params->vel (or p->dir).
@@ -171,6 +243,33 @@ int FreeParticles(void)
     return 0;
 }
 
+// The effects that the game spawns by their numbers (0x654468): the name
+// of each and the global that keeps its number.
+struct STOCKEFFECT {
+    char *name;
+    int *id;
+};
+
+extern STOCKEFFECT g_StockEffects[75];                       // 0x654468
+
+// 0x55c790: finds the numbers of the stock effects.
+void LoadStockEffects(void)
+{
+    STOCKEFFECT *e;
+    char buf[0x80];
+
+    if (!g_ParticleManager->Ready())
+        return;
+    for (e = g_StockEffects; e < g_StockEffects + 75; e++) {
+        *e->id = FindParticle(e->name);
+        if (!*e->id) {
+            sprintf(buf, "Particle Effect Not Found! (%s)", e->name);
+            Error(buf);
+        }
+    }
+    g_ParticleManager->Restart();
+}
+
 // 0x55c800
 void ResetParticles(void)
 {
@@ -182,6 +281,22 @@ void ResetParticles(void)
 void UpdateParticles(void)
 {
     g_ParticleManager->Update();
+}
+
+// 0x55cac0: draws the effects, seen from the camera.
+void DrawParticles(void)
+{
+    D3DXMATRIX m;
+    float det;
+
+    if (!g_ParticlesOn)
+        return;
+    Ghw_SetBlendMode(0);
+    m = *(D3DXMATRIX *)((char *)&g_Camera + 0xfc);
+    D3DXMatrixInverse(&m, &det, &m);
+    g_ParticleManager->BeginDraw();
+    g_ParticleManager->DrawEffects(&m);
+    g_ParticleManager->EndDraw();
 }
 
 // 0x55ce20
@@ -296,9 +411,9 @@ void ParticlesLost(void)
 }
 
 // 0x55ceb0
-void ParticlesDraw(void)
+void FreeParticleTextures(void)
 {
-    g_ParticleManager->Draw();
+    g_ParticleManager->FreeTextures();
 }
 
 // 0x55cec0

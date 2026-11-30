@@ -28,6 +28,15 @@ void FTranslation(FMATRIX *m, float x, float y, float z);
 void FRotationX(FMATRIX *m, float a);
 void FRotationY(FMATRIX *m, float a);
 void FRotationZ(FMATRIX *m, float a);
+FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);
+FMATRIX *FMatrixInvert(FMATRIX *m);
+void FAxisMatrix(FMATRIX *m, int axis, int c, int s);
+void FPlaceMatrix(FMATRIX *m, PLACE *p);
+void FPlaceMatrixEx(FMATRIX *m, PLACE *p, unsigned int scale);
+void FPlaceMatrix2(FMATRIX *m, PLACE *p);
+FMATRIX *FMatrixFromDir(D3DXVECTOR3 *dir);
+void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out);
+void FTransform4(FMATRIX *m, D3DXVECTOR3 *in, D3DXVECTOR4 *out);
 void MatrixRow2(MATRIX *m, VECTOR *v);
 void MatrixRow1(MATRIX *m, VECTOR *v);
 void MatrixRow0(MATRIX *m, VECTOR *v);
@@ -56,6 +65,9 @@ void MatrixColumn0(MATRIX *m, VECTOR *v);
 void RotateMatrix(MATRIX *m, int x, int y, int z);
 void PointAhead(VECTOR *out, PLACE *place, int dist);
 void QuatToMatrix3(float *q, MATRIX3F *m);
+void MatrixToQuat3(MATRIX3F *m, float *q);
+void QuatSlerp(float *from, float *to, float t, float *res);
+void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out);
 void TransposeMatrix3(MATRIX3F *m, MATRIX3F *out);
 void Matrix3ToMatrix4(MATRIX3F *m, float *out);
 }
@@ -184,6 +196,256 @@ void FRotationZ(FMATRIX *m, float a)
     m->m[1] = s;
     m->m[4] = -s;
     m->m[5] = c;
+}
+
+// 0x55d780: a * b (the last column of both is 0, 0, 0, 1), in a static
+// matrix.
+FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b)
+{
+    static FMATRIX r;
+
+    memset(&r, 0, sizeof(r));
+    r.m[0] = a->m[0] * b->m[0] + a->m[1] * b->m[4] + a->m[2] * b->m[8];
+    r.m[1] = a->m[0] * b->m[1] + a->m[1] * b->m[5] + a->m[2] * b->m[9];
+    r.m[2] = a->m[0] * b->m[2] + a->m[1] * b->m[6] + a->m[2] * b->m[10];
+    r.m[3] = 0.0f;
+    r.m[4] = a->m[4] * b->m[0] + a->m[5] * b->m[4] + a->m[6] * b->m[8];
+    r.m[5] = a->m[4] * b->m[1] + a->m[5] * b->m[5] + a->m[6] * b->m[9];
+    r.m[6] = a->m[4] * b->m[2] + a->m[5] * b->m[6] + a->m[6] * b->m[10];
+    r.m[7] = 0.0f;
+    r.m[8] = a->m[8] * b->m[0] + a->m[9] * b->m[4] + a->m[10] * b->m[8];
+    r.m[9] = a->m[8] * b->m[1] + a->m[9] * b->m[5] + a->m[10] * b->m[9];
+    r.m[10] = a->m[8] * b->m[2] + a->m[9] * b->m[6] + a->m[10] * b->m[10];
+    r.m[11] = 0.0f;
+    r.m[12] = a->m[12] * b->m[0] + a->m[13] * b->m[4] + a->m[14] * b->m[8] + b->m[12];
+    r.m[13] = a->m[12] * b->m[1] + a->m[13] * b->m[5] + a->m[14] * b->m[9] + b->m[13];
+    r.m[14] = a->m[12] * b->m[2] + a->m[13] * b->m[6] + a->m[14] * b->m[10] + b->m[14];
+    r.m[15] = 1.0f;
+    return &r;
+}
+
+// 0x55d920: the inverse of a matrix (its last column is 0, 0, 0, 1), in a
+// static matrix.
+// near: retail stores d and multiplies c0 by it from memory (fstps,
+// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping).
+FMATRIX *FMatrixInvert(FMATRIX *m)
+{
+    static FMATRIX r;
+    float *a = m->m;
+    float c0 = a[5] * a[10] - a[9] * a[6];
+    float d = 1.0f / (c0 * a[0] - (a[4] * a[10] - a[8] * a[6]) * a[1]
+        + (a[9] * a[4] - a[8] * a[5]) * a[2]);
+
+    r.m[0] = d * c0;
+    r.m[1] = -((a[1] * a[10] - a[9] * a[2]) * d);
+    r.m[2] = (a[1] * a[6] - a[2] * a[5]) * d;
+    r.m[3] = 0.0f;
+    r.m[4] = -((a[4] * a[10] - a[8] * a[6]) * d);
+    r.m[5] = (a[0] * a[10] - a[8] * a[2]) * d;
+    r.m[6] = -((a[0] * a[6] - a[4] * a[2]) * d);
+    r.m[7] = 0.0f;
+    r.m[8] = (a[9] * a[4] - a[8] * a[5]) * d;
+    r.m[9] = -((a[9] * a[0] - a[8] * a[1]) * d);
+    r.m[10] = (a[5] * a[0] - a[4] * a[1]) * d;
+    r.m[11] = 0.0f;
+    r.m[12] = -(r.m[0] * a[12] + r.m[8] * a[14] + r.m[4] * a[13]);
+    r.m[13] = -(r.m[1] * a[12] + r.m[9] * a[14] + r.m[5] * a[13]);
+    r.m[14] = -(r.m[2] * a[12] + r.m[10] * a[14] + r.m[6] * a[13]);
+    r.m[15] = 1.0f;
+    return &r;
+}
+
+// 0x55dad0: a rotation about the axis 0, 1 or 2 by the cosine c and the
+// sine s (2.22).
+void FAxisMatrix(FMATRIX *m, int axis, int c, int s)
+{
+    float fc = c * (1.0f / 4194304.0f);
+    float fs;
+
+    memset(m, 0, sizeof(*m));
+    fs = s * (1.0f / 4194304.0f);
+    m->m[0] = m->m[5] = m->m[10] = m->m[15] = 1.0f;
+    if (axis == 1) {
+        m->m[5] = fc;
+        m->m[6] = fs;
+        m->m[9] = -fs;
+        m->m[10] = fc;
+    } else if (axis == 0) {
+        m->m[0] = fc;
+        m->m[1] = fs;
+        m->m[4] = -fs;
+        m->m[5] = fc;
+    } else if (axis == 2) {
+        m->m[0] = fc;
+        m->m[2] = -fs;
+        m->m[8] = fs;
+        m->m[10] = fc;
+    }
+}
+
+// 0x55db60: the matrix of Direct3D of a place (the rotations about z, y
+// and x of the game, then the position).
+void FPlaceMatrix(FMATRIX *m, PLACE *p)
+{
+    FMATRIX r;
+    int s, c;
+
+    FIdentity(&r);
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        FAxisMatrix(m, 0, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        FAxisMatrix(m, 1, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        FAxisMatrix(m, 2, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    FTranslation(m, -p->pos.y * (1.0f / 65536.0f), p->pos.z * (1.0f / 65536.0f),
+        p->pos.x * (1.0f / 65536.0f));
+    *m = *FMulMatrix(&r, m);
+}
+
+// 0x55dcd0: the same with a uniform scale (16.16).
+void FPlaceMatrixEx(FMATRIX *m, PLACE *p, unsigned int scale)
+{
+    FMATRIX r;
+    int s, c;
+
+    memset(&r, 0, sizeof(r));
+    r.m[15] = 1.0f;
+    r.m[0] = r.m[5] = r.m[10] = scale * (1.0f / 65536.0f);
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        FAxisMatrix(m, 0, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        FAxisMatrix(m, 1, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        FAxisMatrix(m, 2, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    FTranslation(m, -p->pos.y * (1.0f / 65536.0f), p->pos.z * (1.0f / 65536.0f),
+        p->pos.x * (1.0f / 65536.0f));
+    *m = *FMulMatrix(&r, m);
+}
+
+// 0x55de40: the same about the position: the inverse translation first.
+void FPlaceMatrix2(FMATRIX *m, PLACE *p)
+{
+    FMATRIX r;
+    int s, c;
+
+    memset(&r, 0, sizeof(r));
+    r.m[15] = r.m[0] = r.m[5] = r.m[10] = 1.0f;
+    r.m[12] = p->pos.y * (1.0f / 65536.0f);
+    r.m[13] = -p->pos.z * (1.0f / 65536.0f);
+    r.m[14] = -p->pos.x * (1.0f / 65536.0f);
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        FAxisMatrix(m, 0, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        FAxisMatrix(m, 1, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        FAxisMatrix(m, 2, c, -s);
+        r = *FMulMatrix(&r, m);
+    }
+    FTranslation(m, -p->pos.y * (1.0f / 65536.0f), p->pos.z * (1.0f / 65536.0f),
+        p->pos.x * (1.0f / 65536.0f));
+    *m = *FMulMatrix(&r, m);
+}
+
+// A vector of length 1 (a vector of length 0 stays 0).
+inline void NormalizeF(D3DXVECTOR3 &v)
+{
+    float len = D3DXVec3Length(&v);
+
+    if (len != 0.0f) {
+        len = 1.0f / len;
+        v.x *= len;
+        v.y *= len;
+        v.z *= len;
+    } else {
+        v.x = v.y = v.z = 0.0f;
+    }
+}
+
+// 0x55dfe0: a rotation whose z axis is the direction dir (Direct3D), in a
+// static matrix.
+// near: the stack slots of x and y (4 loads; the order of declaration
+// does not change them).
+FMATRIX *FMatrixFromDir(D3DXVECTOR3 *dir)
+{
+    static FMATRIX r;
+    D3DXVECTOR3 x, y, z;
+
+    z = *dir;
+    NormalizeF(z);
+    x.x = z.z;
+    x.y = 0.0f;
+    x.z = -z.x;
+    NormalizeF(x);
+    D3DXVec3Cross(&y, &z, &x);
+    NormalizeF(y);
+
+    memset(&r, 0, sizeof(r));
+    r.m[0] = x.x;
+    r.m[1] = y.x;
+    r.m[2] = z.x;
+    r.m[4] = x.y;
+    r.m[5] = y.y;
+    r.m[6] = z.y;
+    r.m[8] = x.z;
+    r.m[9] = y.z;
+    r.m[10] = z.z;
+    r.m[15] = 1.0f;
+    return &r;
+}
+
+// 0x55e1a0: out = in * m (16.16 points; the axes are not exchanged).
+// near: the order of the terms on the FPU stack.
+void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out)
+{
+    float x = (float)in->x;
+    float y = (float)in->y;
+    float z = (float)in->z;
+    int rx, ry, rz;
+
+    ry = (int)(x * m->m[1] + y * m->m[5] + z * m->m[9] + m->m[13] * 65536.0f);
+    rz = (int)(x * m->m[2] + y * m->m[6] + z * m->m[10] + m->m[14] * 65536.0f);
+    rx = (int)(x * m->m[0] + y * m->m[4] + z * m->m[8] + m->m[12] * 65536.0f);
+
+    out->y = ry;
+    out->z = rz;
+    out->x = rx;
+}
+
+// 0x55e230: out = (in, 1) * m.
+void FTransform4(FMATRIX *m, D3DXVECTOR3 *in, D3DXVECTOR4 *out)
+{
+    D3DXVECTOR4 r;
+
+    r.x = m->m[0] * in->x + m->m[4] * in->y + m->m[8] * in->z + m->m[12];
+    r.y = m->m[1] * in->x + m->m[5] * in->y + m->m[9] * in->z + m->m[13];
+    r.z = m->m[2] * in->x + m->m[6] * in->y + m->m[10] * in->z + m->m[14];
+    r.w = m->m[3] * in->x + m->m[7] * in->y + m->m[11] * in->z + m->m[15];
+    *out = r;
 }
 
 // A row of a matrix (2.22) times a vector, with a 64-bit sum, rounded.
@@ -328,7 +590,10 @@ int Distance(int a, int b, int c)
 }
 
 // 0x55e6e0: the sine and the cosine of an angle (0x100000000 is a turn),
-// interpolated between the 1024 steps of the table.
+// interpolated between the 1024 steps of the table. Not inlined into the
+// matrices of Direct3D before it (0x55db60): see docs/DFBHD.md, the
+// objects of cl 8799.
+#pragma auto_inline(off)
 void SinCos2(int angle, int *sin, int *cos)
 {
     unsigned int i = (unsigned int)angle >> 22;
@@ -359,6 +624,7 @@ void SinCos2(int angle, int *sin, int *cos)
         mov [ecx], eax
     }
 }
+#pragma auto_inline(on)
 
 // 0x55e750: the sine and the cosine of the nearest step of the table.
 void SinCos(int angle, int *sin, int *cos)
@@ -579,6 +845,22 @@ void PointAhead(VECTOR *out, PLACE *place, int dist)
     out->z += place->pos.z;
 }
 
+// A quaternion (x, y, z, w).
+struct QUAT {
+    float x, y, z, w;
+
+    QUAT();
+};
+
+// 0x560470
+QUAT::QUAT()
+{
+    x = 0.0f;
+    y = 0.0f;
+    z = 0.0f;
+    w = 0.0f;
+}
+
 // 0x560480: the rotation of a quaternion (x, y, z, w).
 void QuatToMatrix3(float *q, MATRIX3F *m)
 {
@@ -604,6 +886,105 @@ void QuatToMatrix3(float *q, MATRIX3F *m)
     m->m[2][0] = xz + wy;
     m->m[2][1] = yz - wx;
     m->m[2][2] = 1.0f - (xx + yy);
+}
+
+// 0x560550: the quaternion (x, y, z, w) of a rotation.
+void MatrixToQuat3(MATRIX3F *m, float *q)
+{
+    float tr = m->m[1][1] + m->m[0][0] + m->m[2][2];
+    float s;
+    int i;
+
+    if (tr > 0.0f) {
+        s = (float)sqrt(tr + 1.0f);
+        q[3] = s * 0.5f;
+        s = 0.5f / s;
+        q[0] = (m->m[1][2] - m->m[2][1]) * s;
+        q[1] = (m->m[2][0] - m->m[0][2]) * s;
+        q[2] = (m->m[0][1] - m->m[1][0]) * s;
+        return;
+    }
+    if (m->m[0][0] > m->m[1][1])
+        i = m->m[2][2] > m->m[0][0] ? 2 : 0;
+    else
+        i = m->m[2][2] > m->m[1][1] ? 2 : 1;
+    switch (i) {
+    case 2:
+        s = (float)sqrt(m->m[2][2] - m->m[0][0] - m->m[1][1] + 1.0f);
+        q[2] = s * 0.5f;
+        s = 0.5f / s;
+        q[0] = (m->m[2][0] + m->m[0][2]) * s;
+        q[1] = (m->m[2][1] + m->m[1][2]) * s;
+        q[3] = (m->m[0][1] - m->m[1][0]) * s;
+        break;
+    case 1:
+        s = (float)sqrt(m->m[1][1] - m->m[2][2] - m->m[0][0] + 1.0f);
+        q[1] = s * 0.5f;
+        s = 0.5f / s;
+        q[2] = (m->m[2][1] + m->m[1][2]) * s;
+        q[0] = (m->m[1][0] + m->m[0][1]) * s;
+        q[3] = (m->m[2][0] - m->m[0][2]) * s;
+        break;
+    case 0:
+        s = (float)sqrt(m->m[0][0] - m->m[1][1] - m->m[2][2] + 1.0f);
+        q[0] = s * 0.5f;
+        s = 0.5f / s;
+        q[1] = (m->m[1][0] + m->m[0][1]) * s;
+        q[2] = (m->m[2][0] + m->m[0][2]) * s;
+        q[3] = (m->m[1][2] - m->m[2][1]) * s;
+        break;
+    }
+}
+
+// 0x5606d0: the spherical interpolation of two quaternions.
+// near: the order of the terms on the FPU stack.
+void QuatSlerp(float *from, float *to, float t, float *res)
+{
+    float to1[4];
+    float cosom, omega, sinom;
+    double scale0, scale1;
+
+    cosom = from[0] * to[0] + from[1] * to[1] + to[2] * from[2] + to[3] * from[3];
+    if (cosom < 0.0f) {
+        cosom = -cosom;
+        to1[0] = -to[0];
+        to1[1] = -to[1];
+        to1[2] = -to[2];
+        to1[3] = -to[3];
+    } else {
+        to1[0] = to[0];
+        to1[1] = to[1];
+        to1[2] = to[2];
+        to1[3] = to[3];
+    }
+    if (1.0f - cosom > 0.01f) {
+        omega = (float)acos(cosom);
+        sinom = (float)sin(omega);
+        scale0 = sin((1.0f - t) * omega) / sinom;
+        scale1 = sin(t * omega) / sinom;
+    } else {
+        scale0 = 1.0f - t;
+        scale1 = t;
+    }
+    res[0] = (float)(scale1 * to1[0] + scale0 * from[0]);
+    res[1] = (float)(scale1 * to1[1] + scale0 * from[1]);
+    res[2] = (float)(scale1 * to1[2] + scale0 * from[2]);
+    res[3] = (float)(scale1 * to1[3] + scale0 * from[3]);
+}
+
+// 0x5607e0: out = a * b.
+// near: the order of the terms (a and b in other registers).
+void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
+{
+    out->m[0][0] = b->m[1][0] * a->m[0][1] + b->m[2][0] * a->m[0][2] + a->m[0][0] * b->m[0][0];
+    out->m[0][1] = b->m[2][1] * a->m[0][2] + a->m[0][0] * b->m[0][1] + b->m[1][1] * a->m[0][1];
+    out->m[0][2] = b->m[2][2] * a->m[0][2] + b->m[1][2] * a->m[0][1] + b->m[0][2] * a->m[0][0];
+    out->m[1][0] = a->m[1][0] * b->m[0][0] + b->m[1][0] * a->m[1][1] + a->m[1][2] * b->m[2][0];
+    out->m[1][1] = a->m[1][2] * b->m[2][1] + a->m[1][0] * b->m[0][1] + b->m[1][1] * a->m[1][1];
+    out->m[1][2] = b->m[1][2] * a->m[1][1] + b->m[0][2] * a->m[1][0] + a->m[1][2] * b->m[2][2];
+    out->m[2][0] = a->m[2][2] * b->m[2][0] + a->m[2][1] * b->m[1][0] + a->m[2][0] * b->m[0][0];
+    out->m[2][1] = a->m[2][2] * b->m[2][1] + a->m[2][0] * b->m[0][1] + a->m[2][1] * b->m[1][1];
+    out->m[2][2] = b->m[0][2] * a->m[2][0] + a->m[2][1] * b->m[1][2] + a->m[2][2] * b->m[2][2];
 }
 
 // 0x560b70

@@ -6,11 +6,9 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <string>
-#include <vector>
-#include <map>
-#include <fstream>
-#include <sstream>
+#include <stdio.h>
+#include <iostream>
+#include "pdef.h"
 #include "render.h"
 #include "render1.h"
 #include "ptrlist.h"
@@ -313,51 +311,124 @@ int FileFind::Get(FINDINFO *f)
     return found != 0;
 }
 
-// The definitions of the particle files (the sections of a file, by
-// name): the value type of the std::map whose code (the COMDATs of
-// <map>, <string>, <fstream> and <sstream>) the link put in this object,
-// 0x543de0..0x54b3e0.
-struct PDEFVALUE {
-    std::string name;
-    int a, b, c;
-};
+// The parser of the particle definition files (pdef.h).
 
-struct PDEFSECTION {
-    std::string name;
-    std::vector<PDEFVALUE> values;
-};
-
-typedef std::map<std::string, PDEFSECTION> PDEFMAP;
-
-PDEFMAP g_PdefSections;
-
-// Not in the game: it uses the library templates as the functions of
-// 0x543de0..0x5449ff (todo) do, so that the compiler emits them here.
-// Remove it when those functions are written.
-int UsePdefTemplates(char *file)
+// 0x543de0
+std::string TrimString(const std::string &in)
 {
-    std::ifstream in(file);
-    std::string line;
-    PDEFSECTION sec;
-    PDEFVALUE v;
-    int x;
-    float f;
-    char buf[256];
+    std::string s(in);
+    std::string::iterator i;
+    while ((i = s.begin()) != s.end() && *i == ' ')
+        s.erase(i);
+    for (i = s.end() - 1; i != s.end(); --i) {
+        if (*i == ' ')
+            s.erase(i);
+        if (*i != '\t')
+            break;
+        s.erase(i);
+    }
+    return s;
+}
 
-    in.getline(buf, sizeof(buf));
-    std::istringstream is(buf);
-    is >> line >> x >> f;
-    v.name = line;
-    sec.values.push_back(v);
-    g_PdefSections[line] = sec;
-    g_PdefSections.insert(PDEFMAP::value_type(line, sec));
-    PDEFMAP::iterator i = g_PdefSections.find(line);
-    if (i != g_PdefSections.end())
-        g_PdefSections.erase(i);
-    std::ostringstream os;
-    os << x << f << line;
-    g_PdefSections.clear();
-    return x;
+// 0x543fc0
+PDEFVALUE::PDEFVALUE(std::string s)
+{
+    text = s;
+    sscanf(text.c_str(), "%f", &f);
+    sscanf(text.c_str(), "%d", &i);
+}
+
+// 0x544090
+// near: the loops of SkipToValue (pdef.h): retail jumps back to the
+// start of the loop, our compilers copy its first test to the end (the
+// loop of FindNodePath 0x408927, docs/DFBHD.md).
+PDEFSECTION::PDEFSECTION(std::string n, std::istream &in)
+{
+    char q;
+
+    name = TrimString(n);
+    while (!in.eof()) {
+        std::strstream list;
+        std::strstream quoted;
+        in.get(*list.rdbuf(), in.widen('"'));
+        if (in.peek() == '"') {
+            in.read(&q, 1);
+            in.get(*quoted.rdbuf(), in.widen('"'));
+        }
+        SkipToValue(list);
+        while (!list.eof()) {
+            char buf[0x200] = {0};
+            list.getline(buf, sizeof(buf), list.widen(','));
+            PDEFVALUE v(TrimString(std::string(buf)));
+            values.push_back(v);
+            SkipToValue(list);
+        }
+        if (quoted.pcount() > 0) {
+            char text[0x400] = {0};
+            text[0] = '"';
+            quoted.read(text + 1, quoted.pcount());
+            text[quoted.pcount() + 1] = '"';
+            PDEFVALUE v(text);
+            values.push_back(v);
+            in.read(&q, 1);
+        }
+        SkipToValue(in);
+    }
+}
+
+// 0x5445b0
+// near: as PDEFSECTION::PDEFSECTION.
+PDEFGROUP::PDEFGROUP(std::string n, std::istream &in)
+{
+    name = TrimString(n);
+    if (!in.eof()) {
+        char c = ' ';
+        while (c != '{' && !in.eof())
+            in.read(&c, 1);
+        std::strstream body;
+        in.get(*body.rdbuf(), in.widen('}'));
+        in.read(&c, 1);
+        while (!body.eof()) {
+            SkipToValue(body);
+            std::strstream entry;
+            body.get(*entry.rdbuf(), body.widen(';'));
+            char key[0x200] = {0};
+            entry.getline(key, sizeof(key), entry.widen('='));
+            std::strstream rest;
+            entry.read(&c, 1);
+            entry.get(*rest.rdbuf());
+            PDEFSECTION sec(key, rest);
+            sections[sec.name] = sec;
+            body.read(&c, 1);
+            SkipToValue(body);
+        }
+    }
+}
+
+// 0x544be0
+PDEFFILE::PDEFFILE(std::istream &in)
+{
+    while (!in.eof()) {
+        char c = ' ';
+        while (c != '[' && !in.eof())
+            in.read(&c, 1);
+        if (c != '[')
+            break;
+        char name[0x400];
+        in.getline(name, sizeof(name), ']');
+        in.read(&c, 1);
+        PDEFGROUP g(name, in);
+        groups.push_back(g);
+    }
+}
+
+// Not in the game: a function that writes the values of a section. The
+// link removed it (nothing calls it), but it instantiated the number
+// output of the streams (num_put, numpunct) here, and the C++ library's
+// locale (0x5d6621, 0x5d66d7) uses these copies (0x549c70..0x54b3e0).
+void PdefWriteValue(std::ostream &os, PDEFVALUE *v)
+{
+    os << v->i << v->f;
 }
 
 // 0x543bf0

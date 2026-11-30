@@ -65,6 +65,43 @@ QUADNODE::~QUADNODE()
     delete child[3];
 }
 
+// A line of a tile set file (name = value).
+struct TSDLINE {
+    int unknown00;
+    char *name;                                 // +0x04
+    char *value;                                // +0x08
+};
+
+extern "C" int TsdIndex(TSDLINE *l);
+// A name of a tile set (0x40 bytes).
+struct TSDNAME {
+    char name[0x40];
+};
+
+extern TSDNAME g_TsdNames[];                                 // 0x652bf0, "TSD_NULL", ...
+extern char g_TileTsd[];                                     // 0xe73108
+
+// 0x53d1d0: a line INDEX_n = name: the number of the name for the tile n.
+// near: retail tests the address of the table before the loop.
+int TsdIndex(TSDLINE *l)
+{
+    int idx = 0;
+    int n;
+    TSDNAME *t;
+
+    if (l) {
+        for (n = 0, t = g_TsdNames; t->name; n++, t++) {
+            if (!_stricmp(l->value, t->name)) {
+                idx = n;
+                break;
+            }
+        }
+        if (!_strnicmp(l->name, "INDEX_", 6))
+            g_TileTsd[atoi(l->name + 6)] = (char)idx;
+    }
+    return 0;
+}
+
 // 0x53d250
 void FreeTerrainTextures(void)
 {

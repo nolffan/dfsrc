@@ -48,13 +48,16 @@ void FreeEffect(EFFECT *effect);                             // 0x55d1a0
 // PARTICLE_API.
 #ifdef PARTICLE_API
 
+#include <string.h>
 #include "ptrlist.h"
 
 struct HEAP;
 struct _D3DVECTOR;
 struct D3DXVECTOR3;
+struct D3DXMATRIX;
 struct FMATRIX;
 struct SNDSET;
+struct PDEFFILE;
 
 // A growing array of elements of elemsize bytes (0x18 bytes).
 class PtlArray {
@@ -101,10 +104,121 @@ inline void *PtlArray::At(int i)
     return Get(i);
 }
 
-// A definition of a particle effect (particledef, effectdef, tabledef).
+// A definition of the particle system (particledef, effectdef, tabledef):
+// the interface of the three classes below.
 class _ParticleDef {
 public:
-    virtual char *Name();
+    virtual char *Name() = 0;                                   // +0x00
+    virtual void SetName(char *s) = 0;                          // +0x04
+    virtual int Vf08() = 0;
+    virtual int Vf0c() = 0;
+    virtual void SetClass(char *s) = 0;                         // +0x10
+    virtual char *GetClass() = 0;                               // +0x14
+    virtual int Vf18() = 0;
+    virtual ~_ParticleDef() {}                                  // +0x1c
+    virtual char *TypeName() = 0;                               // +0x20
+};
+
+// A table of values (tabledef, vtable 0x6120c0).
+class _PtlTableDef : public _ParticleDef {
+public:
+    char classname[0x108 - 0x004];              // +0x004
+    char name[0x40];                            // +0x108
+    unsigned char data[0x100];                  // +0x148, the values
+    int flags;                                  // +0x248, 1 inverted, 2 reversed
+    class _ParticleManager *mgr;                // +0x24c
+
+    _PtlTableDef(int f) { flags = f; }
+    char *Name() { return name; }                               // 0x553280
+    void SetName(char *s) { strcpy(name, s); }                  // 0x553290
+    int Vf08() { return 1; }                                    // 0x558ff0 (folded)
+    int Vf0c() { return 1; }                                    // 0x558ff0 (folded)
+    void SetClass(char *s) { strcpy(classname, s); }            // 0x553390
+    char *GetClass() { return classname; }                      // 0x5533c0
+    int Vf18();                                                 // 0x556a00
+    char *TypeName() { return "TableDef"; }                     // 0x5533d0
+};
+
+struct GTexture;
+
+// A texture of the particle system.
+class PtlTexture {
+public:
+    int unknown00;
+    int unknown04;
+    GTexture *tex;                              // +0x08
+    char *data;                                 // +0x0c
+
+    ~PtlTexture();                                               // 0x556c50
+    void Release();                                              // 0x556e00
+};
+
+// A D3DXVECTOR3 (the files that include this one need not include
+// d3dx8math.h).
+struct PTLVEC3 {
+    float x, y, z;
+};
+
+// The start of an effect that the emitters get.
+struct PTLSPAWN {
+    PTLVEC3 pos;                                // +0x00
+    PTLVEC3 dir;                                // +0x0c
+    int lod;                                    // +0x18
+    float scale;                                // +0x1c
+    int unknown20;
+};
+
+// A reference to a table by its name (0x48 bytes).
+struct PTLTABLEREF {
+    char name[0x40];                            // +0x00
+    int unknown40;                              // +0x40
+    void *table;                                // +0x44, the values of the table
+};
+
+// The definitions that have a name at +0x08 (effectdef, particledef).
+class _PtlNamedDef : public _ParticleDef {
+public:
+    int unknown04;
+    char name[0x40];                            // +0x08
+
+    char *Name() { return name; }                               // 0x5534d0
+};
+
+// A definition of an effect (effectdef, vtable 0x61204c).
+class _PtlEffectDef : public _PtlNamedDef {
+public:
+    char classname[0x40];                       // +0x48
+    char unknown88[0x14c - 0x88];
+    int unknown14c;                             // +0x14c
+
+    void SetClass(char *s) { strcpy(classname, s); }            // 0x5533e0
+    char *GetClass() { return classname; }                      // 0x553410
+    void SetName(char *s) { strcpy(name, s); }                  // 0x553440
+    char *TypeName() { return "EffectDef"; }                    // 0x553470
+    int Vf08();                                                 // 0x5514a0
+    int Vf0c();                                                 // 0x5515a0
+    int Vf18();                                                 // 0x5515b0
+    class _ParticleEffect *Create();                            // 0x5513a0
+};
+
+// A definition of a particle (particledef, vtable 0x612028).
+class _PtlParticleDef : public _PtlNamedDef {
+public:
+    char unknown48[0x88 - 0x48];
+    int unknown88;                              // +0x88
+    char unknown8c[0x1248 - 0x8c];
+    char classname[0x40];                       // +0x1248
+    char unknown1288[0x1350 - 0x1288];
+    int unknown1350;                            // +0x1350
+    int unknown1354;                            // +0x1354
+
+    void SetClass(char *s) { strcpy(classname, s); }            // 0x553480
+    char *GetClass() { return classname; }                      // 0x5534c0
+    void SetName(char *s) { strcpy(name, s); }                  // 0x5534e0
+    char *TypeName() { return "ParticleDef"; }                  // 0x553510
+    int Vf08();                                                 // 0x551c90
+    int Vf0c();                                                 // 0x551c60
+    int Vf18();                                                 // 0x5521b0
 };
 
 class _ParticleManager;
@@ -112,9 +226,10 @@ class _ParticleManager;
 // An emitter of an effect (vtable 0x612070).
 class _PtlEmitter {
 public:
-    virtual ~_PtlEmitter();                                      // 0x553a70
-    virtual void Vf04();
-    virtual void Vf08();
+    _PtlEmitter(int a, _ParticleManager *m);                     // 0x553a20
+    virtual ~_PtlEmitter();                                      // 0x553ab0 (0x553a70)
+    virtual void Start(struct PTLSPAWN *s, class _ParticleEffect *e); // +0x04
+    virtual int Vf08();                                          // 0x554000
     virtual void Vf0c();
     virtual void Vf10();
     virtual void Vf14();
@@ -126,10 +241,30 @@ public:
     virtual void Vf2c();
     virtual void Vf30();
     virtual void Vf34();
-    virtual void Vf38();
-    virtual void Stop();                                         // +0x3c
-    char unknown004[0x108 - 0x004];
+    virtual int Vf38();                                          // 0x556850
+    virtual void Stop();                                         // 0x556530
+    virtual void GetInfo(int *a, int *b, int *c, int *d);        // 0x556890
+    int unknown04;                              // +0x04
+    _ParticleManager *mgr;                      // +0x08
+    int unknown0c;
+    int unknown10;
+    int unknown14;
+    char unknown18[0xec - 0x18];
+    void *buf;                                  // +0xec, in the heap of mgr
+    int unknownf0;
+    int unknownf4;
+    int unknownf8;                              // +0xf8
+    char unknownfc[0x104 - 0xfc];
+    int unknown104;                             // +0x104
     int stopped;                                // +0x108
+    int unknown10c;
+    float unknown110;                           // +0x110
+    int unknown114[2];
+    int unknown11c;                             // +0x11c
+    int unknown120;                             // +0x120
+    char unknown124[0x144 - 0x124];
+    int unknown144;                             // +0x144
+    int unknown148;
 };
 
 // A running particle effect. EFFECT (the owner) is its first field.
@@ -170,12 +305,15 @@ public:
     char unknown000[0xa4];
     PtrList handlers;                           // +0xa4, PTLHANDLER
     PtrList defs;                               // +0xd4, _ParticleDef
-    PtrList unknown104[2];                      // +0x104
+    PtrList unknown104;                         // +0x104
+    PtrList tables;                             // +0x134, _PtlTableDef
     PtrList effects;                            // +0x164, _ParticleEffect
-    PtrList unknown194[3];                      // +0x194
+    PtrList textures;                           // +0x194, PtlTexture
+    PtrList unknown1c4[2];                      // +0x1c4
     PTLLOGFN logfn;                             // +0x224
     void *logdata;                              // +0x228
-    char unknown22c[0x2ec - 0x22c];
+    char unknown22c[0x270 - 0x22c];
+    char heap[0x2ec - 0x270];                   // +0x270, a HEAP
     char path[0x3f8 - 0x2ec];                   // +0x2ec
     int unknown3f8[3];
     float scale;                                // +0x404
@@ -188,13 +326,23 @@ public:
     void SetPath(char *path);                                    // 0x54ba10
     void AddHandler(void *fn, int a, int b, int c, int d);       // 0x54ba50
     void Reset();                                                // 0x54be50
-    void Draw();                                                 // 0x54c2d0
+    void FreeTextures();                                         // 0x54c2d0
     _ParticleEffect *Spawn(_ParticleDef *def, D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, int lod); // 0x54c3b0
     void Update();                                               // 0x54c4a0
     int Count();                                                 // 0x54c5c0
     _ParticleEffect *Get(int i);                                 // 0x54c5d0
     _ParticleDef *FindDef(char *name);                           // 0x54c5f0
+    int LoadDefs(char *file);                                    // 0x54ea40
+    int LoadDefs(char *buf, int len, char *name);                // 0x54ed60
+    int ParseDefs(PDEFFILE &f, char *name);                      // 0x54ee50
     void Restart();                                              // 0x54f700
+    _ParticleDef *FindDef2(char *name);                          // 0x54f840
+    _PtlTableDef *FindTable(char *name, int a);                  // 0x54f8a0
+    int ResolveTable(PTLTABLEREF *r);                            // 0x54fa30
+    void BeginDraw();                                            // 0x54fc10
+    void EndDraw();                                              // 0x54fe10
+    void Fn550710(int a);                                        // 0x550710
+    void DrawEffects(D3DXMATRIX *view);                          // 0x54fe30
     void Lost();                                                 // 0x54fa90
     void Restore();                                              // 0x54fb70
 };
