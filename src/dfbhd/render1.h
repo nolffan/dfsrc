@@ -116,9 +116,12 @@ struct HULLSOUND {
     void Clear() { memset(this, 0, sizeof(*this)); }
 };
 struct HULL {
-    char unknown00[0x88];
+    int used;                                   // +0x00
+    char unknown04[0x88 - 0x04];
     float unknown88;                            // +0x88
-    char unknown8c[0xb4 - 0x8c];
+    char unknown8c[0xac - 0x8c];
+    void (*update)(HULL *h);                    // +0xac
+    char unknownb0[0xb4 - 0xb0];
 };
 extern "C" {
 int FindHullType(char *name);                                // 0x4f3800
@@ -129,6 +132,8 @@ void RemoveHullSound(OBJECT *owner, SOUNDFILE *sound);       // 0x4f3900
 void UpdateHullSounds(void);                                 // 0x4f3940
 void ResetHulls(void);                                       // 0x4f39b0
 HULL *NewHull(void);                                         // 0x4f39e0
+void UpdateHulls(void);                                      // 0x4f3dd0
+int RandomRange(float min, float max);                       // 0x4f3e10
 }
 
 // sky.cpp: the settings of the sky, the fog and the far terrain
@@ -172,7 +177,7 @@ struct SPLASH {
     int x;                                      // +0x04
     int z;                                      // +0x08
     int time;                                   // +0x0c, frames since the start
-    int size;                                   // +0x10
+    float size;                                 // +0x10
     float scale;                                // +0x14
     SPLASH() { memset(this, 0, sizeof(*this)); }
     ~SPLASH() {}
@@ -195,7 +200,7 @@ void InitWakeBuffers(void);                                  // 0x4ebb30
 void LoadWakeTextures(void);                                 // 0x4ebb60
 void FreeWakeBuffers(void);                                  // 0x4ebbe0
 void FreeWakeTextures(void);                                 // 0x4ebc30
-void AddSplash(int x, int z, int size);                      // 0x4ebc70
+void AddSplash(int x, int z, float size);                    // 0x4ebc70
 void DrawSplashes(void);                                     // 0x4ebcd0
 void UpdateWakes(void);                                      // 0x4ebcf0
 void DrawWakePrims(int type, void *verts, unsigned count);   // 0x4ebd70
@@ -230,6 +235,7 @@ int LoadPictureFile(PICTURE *pic, char *name);               // 0x4ecc20
 void InitPicture(PICTURE *pic);                              // 0x4ed540
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
+void MuzzleLight(struct LIGHTOWNER *obj, VECTOR *pos);       // 0x4ec330 (action.cpp, weapon.cpp: ShakeCamera)
 }
 
 // The arrays of a mesh, that grow by 16 (with new): the faces (0x2c
@@ -408,6 +414,8 @@ void PushGClip(void);                                        // 0x4f9d90
 void PopGClip(void);                                         // 0x4f9dc0
 void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0
 void ClearUnknownbe8b70(void);                               // 0x4f9e20
+void SunDirF(float *v);                                      // 0x4f9e50
+void SunDir(VECTOR *v);                                      // 0x4f9ed0
 void FlushObjects(void);                                    // 0x4f9e40
 }
 

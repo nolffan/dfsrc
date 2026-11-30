@@ -19,7 +19,7 @@ CActor *g_Actors;                                         // 0xb5a478
 int g_CinemaOn;                                              // 0xb5b908
 int g_Unknownb5b90c;                                         // 0xb5b90c
 int g_CinemaMode;                                            // 0xb5b900
-int g_Unknownb5ba78;                                         // 0xb5ba78
+int g_CinemaTyping;                                         // 0xb5ba78
 int g_CinemaTime;                                            // 0xb5b400
 int g_CinemaStart;                                           // 0xb5b3f8
 int g_CinemaEnd;                                             // 0xb5b3dc
@@ -29,7 +29,7 @@ CINECAMERA g_CinemaCameras[32];                              // 0xb5b910
 // 0x4eef70
 void UpdateCinema(void)
 {
-    g_Unknownb5ba78 = 0;
+    g_CinemaTyping = 0;
     if (g_CinemaOn) {
         Unknown4f0500();
         switch (g_CinemaMode) {

@@ -125,3 +125,21 @@ void LightsOff(void)
     dev->LightEnable(2, FALSE);
     dev->LightEnable(3, FALSE);
 }
+
+extern D3DMATRIX g_ViewMatrix;                               // 0xe9f3a8 (in the .bss of GLib2, P13)
+extern D3DMATRIX g_ProjMatrix;                               // 0xe9f3e8
+
+// 0x4fb7e0: the matrices of the view to the vertex shader constants 0x20
+// and 0x24 (Unknown4fb510 makes them; with 1 first, kept in the globals).
+void SetShaderMatrices(int a, int b, int c, int d)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DMATRIX m1, m2;
+
+    Unknown4fb510(&m1, &m2, a, b, c, d, 1);
+    g_ViewMatrix = m1;
+    g_ProjMatrix = m2;
+    Unknown4fb510(&m1, &m2, a, b, c, d, 0);
+    dev->SetVertexShaderConstant(0x20, &m1, 4);
+    dev->SetVertexShaderConstant(0x24, &m2, 4);
+}

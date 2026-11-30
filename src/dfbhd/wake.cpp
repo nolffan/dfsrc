@@ -34,6 +34,37 @@ GTexture *g_WakeTex;                                         // 0xb19858
 GTexture *g_WakeGrad;                                        // 0xb1a468
 int g_NumWakes;                                              // 0xb19860
 
+// 0x4eb670: the splashes grow for 12 frames and shrink for 20; then they
+// are removed (the later ones move down). near: retail keeps a pointer for
+// each field and computes the index from the pointer of `used`.
+static const float s_PhaseStep = 0.6032639741897583f;
+static const float s_PhaseAdd = 2.0f;
+static const float s_PhaseScale = 0.00390625f;
+
+void UpdateSplashes(void)
+{
+    int i, j, t;
+
+    g_WakePhase += (sin(++g_WakeFrame * s_PhaseStep) + s_PhaseAdd) * s_PhaseScale;
+    for (i = 0; i < 128; i++) {
+        if (!SPLASH::all[i].used)
+            continue;
+        t = ++SPLASH::all[i].time;
+        if (t < 12) {
+            SPLASH::all[i].scale = t * 0.0833333358168602f * SPLASH::all[i].size;
+        } else if (t < 32) {
+            SPLASH::all[i].scale = (32 - t) * 0.05f * SPLASH::all[i].size;
+        } else {
+            SPLASH::all[i].used = 0;
+            if (i < 127) {
+                for (j = i; j < 127; j++)
+                    SPLASH::all[j] = SPLASH::all[j + 1];
+            }
+            i--;
+        }
+    }
+}
+
 // 0x4eb560: before the device is reset.
 void ReleaseRender(void)
 {
@@ -129,7 +160,7 @@ static inline SPLASH *FreeSplash(void)
 }
 
 // 0x4ebc70
-void AddSplash(int x, int z, int size)
+void AddSplash(int x, int z, float size)
 {
     SPLASH *s = FreeSplash();
 

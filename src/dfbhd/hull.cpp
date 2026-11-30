@@ -85,7 +85,8 @@ void RemoveHullSound(OBJECT *owner, SOUNDFILE *sound)
     }
 }
 
-// 0x4f3940
+// 0x4f3940 (not inlined into UpdateHulls).
+#pragma auto_inline(off)
 void UpdateHullSounds(void)
 {
     HULLSOUND *s = g_HullSounds;
@@ -103,6 +104,8 @@ void UpdateHullSounds(void)
         }
     }
 }
+
+#pragma auto_inline(on)
 
 // 0x4f39b0. near: retail stores the 0 of g_NextHull as an immediate, ours
 // takes the zero register of the memsets (also as one structure).
@@ -123,4 +126,29 @@ HULL *NewHull(void)
     memset(h, 0, sizeof(*h));
     h->unknown88 = 1.0f;
     return h;
+}
+
+// 0x4f3dd0
+void UpdateHulls(void)
+{
+    HULL *h = g_Hulls;
+    int i;
+
+    for (i = 0; i < 128; i++, h++) {
+        if (h->used && h->update)
+            h->update(h);
+    }
+    UpdateHullSounds();
+}
+
+// 0x4f3e10: a random value between min and max (in degrees? 11930464 is
+// 2^32 / 360).
+int RandomRange(float min, float max)
+{
+    int lo = (int)(min * 11930464.0f);
+    int v = (int)((int)(max * 11930464.0f) * ((rand() % 100) * 0.01f));
+
+    if (v < lo)
+        v = lo;
+    return v;
 }

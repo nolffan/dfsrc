@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "render1.h"
+#include "vecmath.h"
 
 // The C library (nlib.h; it does not go with glib.h).
 extern "C" {
@@ -88,4 +89,30 @@ void InitPicture(PICTURE *pic)
 void InitImage(IMAGEFILE *img)
 {
     memset(img, 0, sizeof(*img));
+}
+
+// What has a light of its own (an object): the light + 1, 0 if none.
+struct LIGHTOWNER {
+    char unknown000[0x158];
+    unsigned short light;                       // +0x158
+};
+
+extern "C" {
+int AddLight(VECTOR *pos, int radius, GColor color, int mode, int time); // 0x50ca40 (lights.cpp, P10)
+void SetLightIntensity(int id, float v);                     // 0x50cbf0
+void SetLightFade(int id, int mode, int time);               // 0x50ccb0
+void SetLightOwner(int id, LIGHTOWNER *owner, int owner2);   // 0x50ccf0
+void MoveLight(int id, VECTOR *pos);                         // 0x50cd30
+}
+
+// 0x4ec330: the light of a shot (action.cpp and weapon.cpp call it
+// ShakeCamera).
+void MuzzleLight(LIGHTOWNER *obj, VECTOR *pos)
+{
+    if (!obj->light)
+        obj->light = AddLight(pos, 0x18000, GColor(0xffe0a0), 3, -1);
+    SetLightFade(obj->light, 4, 5);
+    SetLightOwner(obj->light, obj, 0);
+    MoveLight(obj->light, pos);
+    SetLightIntensity(obj->light, 1.0f);
 }

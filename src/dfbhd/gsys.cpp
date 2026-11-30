@@ -7,6 +7,8 @@
 #include <string.h>
 #include "render1.h"
 
+extern "C" void SinCos2(int angle, int *sin, int *cos);     // 0x55e6e0 (fixmath.cpp)
+
 // The initialisers 0x4f8ec0..0x4f8f00 and 0x4f8f30 are only `ret`: six
 // globals of classes with empty constructors (not known yet).
 struct GSYSUNKNOWN {
@@ -189,4 +191,27 @@ void FreeEnvCubes(void)
         delete g_EnvCube3;
         g_EnvCube3 = 0;
     }
+}
+
+// 0x4f9e50: the direction of the sun (floats; 0xa0000000 - 0xa00 is its
+// angle).
+void SunDirF(float *v)
+{
+    VECTOR d;
+
+    SunDir(&d);
+    *(DWORD *)&v[0] = 0xbe31d000;
+    v[1] = d.z * (1.0f / 65536);
+    v[2] = d.x * (1.0f / 65536);
+}
+
+// 0x4f9ed0: the same in 16.16 fixed point.
+void SunDir(VECTOR *v)
+{
+    int s, c;
+
+    SinCos2(0x9ffff600, &s, &c);
+    v->x = FixedMul(0xfc1c, s >> 6);
+    v->y = 0x2c74;
+    v->z = FixedMul(0xfc1c, -c >> 6);
 }

@@ -6,6 +6,7 @@
 // first four bytes are the pointer to the virtual table).
 
 #include <stdio.h>
+#include <string.h>
 #include "glib.h"
 
 extern "C" void ScaleUnknowna033a0(float scale);            // 0x4bec70 (dbf.cpp)
@@ -13,6 +14,7 @@ extern "C" void ScaleUnknowna033a0(float scale);            // 0x4bec70 (dbf.cpp
 extern FILE *g_CinemaFile;                                   // 0xb5a470, the script that is saved
 extern int g_CinemaOn;                                       // 0xb5b908 (cinema.cpp)
 extern int g_CinemaCamera;                                   // 0xb5b3fc (cinema.cpp)
+extern int g_CinemaTyping;                                   // 0xb5ba78 (cinema.cpp)
 int g_Unknownb5b36c;                                         // 0xb5b36c
 int g_Unknownb5a998;                                         // 0xb5a998
 int g_Unknownb5b044;                                         // 0xb5b044
@@ -29,6 +31,7 @@ struct CINEFADE {
     float alpha;                                // +0x13c
     void Start();                                                // 0x4f1210
     void Update();                                               // 0x4f1250
+    void Draw();                                                 // 0x4f12d0
     void Free();                                                 // 0x4f1340
 };
 
@@ -70,6 +73,23 @@ void CINEFADE::Update()
     case 3:
         alpha = 1.0f;
         break;
+    }
+}
+
+int g_CinemaRect[4];                                         // 0xb5b358, the rectangle of the scene
+
+// 0x4f12d0: the picture with the alpha of the fade.
+void CINEFADE::Draw()
+{
+    int rect[4];
+
+    rect[0] = g_CinemaRect[0];
+    rect[1] = g_CinemaRect[1];
+    rect[2] = g_CinemaRect[2];
+    rect[3] = g_CinemaRect[3];
+    if (image) {
+        DWORD c = 0x7f7f7f - ((int)(alpha * -255.0f) << 24);
+        image->Draw(rect, *(GColor *)&c);
     }
 }
 
@@ -199,16 +219,23 @@ void CINEEND::Start()
         ScaleUnknowna033a0(1.66f);
 }
 
-// The teletype texts (+0x70, +0x74) and (+0x80, +0x84).
+// The teletype and the text fade.
 struct CINETEXT {
-    char unknown00[0x70];
-    int pos;                                    // +0x70
-    int state;                                  // +0x74
-    char unknown78[0x80 - 0x78];
-    int unknown80;                              // +0x80
-    int unknown84;                              // +0x84
+    char unknown00[0x08];
+    int length;                                 // +0x08
+    char unknown0c[0x60 - 0x0c];
+    char *text;                                 // +0x60
+    char unknown64[0x70 - 0x64];
+    unsigned int pos;                           // +0x70
+    int state;                                  // +0x74, frames to wait
+    int fadein;                                 // +0x78
+    int fadeout;                                // +0x7c
+    float alpha;                                // +0x80
+    int tick;                                   // +0x84
     void Start();                                                // 0x4f2220
+    void Update();                                               // 0x4f2230
     void Reset();                                                // 0x4f25a0
+    void UpdateFade();                                           // 0x4f25b0
 };
 
 // 0x4f2220
@@ -218,11 +245,45 @@ void CINETEXT::Start()
     state = 4;
 }
 
+// 0x4f2230: one more character of the text each 4 frames, 12 at the end
+// of a line.
+void CINETEXT::Update()
+{
+    if (state) {
+        state--;
+        return;
+    }
+    if (pos < strlen(text)) {
+        pos++;
+        if (text[pos] == '\n') {
+            state = 12;
+        } else {
+            state = 4;
+            g_CinemaTyping = 1;
+            return;
+        }
+    }
+    g_CinemaTyping = 0;
+}
+
 // 0x4f25a0
 void CINETEXT::Reset()
 {
-    unknown80 = 0;
-    unknown84 = 0;
+    alpha = 0;
+    tick = 0;
+}
+
+// 0x4f25b0
+void CINETEXT::UpdateFade()
+{
+    int t = ++tick;
+
+    if (t < fadein)
+        alpha = (float)t / fadein;
+    else if (t > length - fadeout)
+        alpha = (float)(length - t + 1) / fadeout;
+    else
+        alpha = 1.0f;
 }
 
 // The edit fade (+0x440, +0x444).
