@@ -202,6 +202,164 @@ static __inline void joy_Free(JOYDEV *d)
     free(d);
 }
 
+/* 0x56aab0: adds a joystick to the list: a device of DirectInput (its
+ * axes and POV hats by GetObjectInfo, force feedback) or a joystick of
+ * joyGetDevCaps; the two names follow the structure.
+ * near: retail adds 0x89 and 1 apart in the size, sets the flag 0x80
+ * through a register, and loads the Release slot into edx. */
+JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UINT id)
+{
+    JOYDEV *d;
+    DIDEVCAPS caps;
+    DIDEVICEOBJECTINSTANCE oi;
+    JOYCAPS jc;
+
+    if (!name || !product)
+        return 0;
+    if (type == JOY_DINPUT) {
+        if (!g_DirectInput || !inst || !prod)
+            return 0;
+        if (IDirectInput8_CreateDevice(g_DirectInput, inst, &g_JoyDevice, 0) < 0)
+            return 0;
+        if (IDirectInputDevice8_SetDataFormat(g_JoyDevice, &c_dfDIJoystick2) < 0) {
+            IDirectInputDevice8_Release(g_JoyDevice);
+            g_JoyDevice = 0;
+            return 0;
+        }
+        if (IDirectInputDevice8_SetCooperativeLevel(g_JoyDevice, s_Wnd, DISCL_EXCLUSIVE | DISCL_BACKGROUND) < 0) {
+            IDirectInputDevice8_Release(g_JoyDevice);
+            g_JoyDevice = 0;
+            return 0;
+        }
+        d = malloc(strlen(name) + sizeof(JOYDEV) + 1 + strlen(product) + 1);
+        if (!d) {
+            IDirectInputDevice8_Release(g_JoyDevice);
+            return 0;
+        }
+        d->name = (char *)(d + 1);
+        d->product = d->name + strlen(name) + 1;
+        d->type = JOY_DINPUT;
+        strcpy(d->name, name);
+        strcpy(d->product, product);
+        d->guidInstance = *inst;
+        d->guidProduct = *prod;
+        d->id = -1;
+        d->flags = 0;
+        d->dev = g_JoyDevice;
+        d->rzOffset = 0;
+        d->buttons[0] = 0;
+        d->buttons[1] = 0;
+        d->buttons[2] = 0;
+        d->buttons[3] = 0;
+        d->axis[0] = 0;
+        d->axis[1] = 0;
+        d->axis[3] = 0;
+        d->axis[4] = 0;
+        d->axis[2] = 0x3ff;
+        d->axis[5] = 0;
+        d->pov[0] = 0xffff;
+        d->pov[1] = 0xffff;
+        d->pov[2] = 0xffff;
+        d->pov[3] = 0xffff;
+        d->prev = s_Devices.tail;
+        d->next = 0;
+        if (d->prev)
+            d->prev->next = d;
+        else
+            s_Devices.head = d;
+        if (d->next)
+            d->next->prev = d;
+        else
+            s_Devices.tail = d;
+        s_Devices.count++;
+        caps.dwSize = sizeof(caps);
+        if (IDirectInputDevice8_GetCapabilities(g_JoyDevice, &caps) >= 0 && (caps.dwFlags & DIDC_ATTACHED))
+            d->flags |= 1;
+        if (d->flags & 1) {
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_SLIDER(0), DIPH_BYOFFSET) >= 0)
+                d->flags |= 2;
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_RZ, DIPH_BYOFFSET) >= 0)
+                d->flags |= 4;
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(0), DIPH_BYOFFSET) >= 0)
+                d->flags |= 8;
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(1), DIPH_BYOFFSET) >= 0)
+                d->flags |= 0x10;
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(2), DIPH_BYOFFSET) >= 0)
+                d->flags |= 0x20;
+            oi.dwSize = sizeof(oi);
+            if (IDirectInputDevice8_GetObjectInfo(g_JoyDevice, &oi, DIJOFS_POV(3), DIPH_BYOFFSET) >= 0)
+                d->flags |= 0x40;
+            if (caps.dwFlags & DIDC_FORCEFEEDBACK)
+                d->flags |= 0x80;
+        }
+        return d;
+    }
+    if (type == JOY_WINMM) {
+        d = malloc(strlen(name) + sizeof(JOYDEV) + 1 + strlen(product) + 1);
+        if (!d)
+            return 0;
+        d->name = (char *)(d + 1);
+        d->product = d->name + strlen(name) + 1;
+        d->type = JOY_WINMM;
+        strcpy(d->name, name);
+        strcpy(d->product, product);
+        memset(&d->guidInstance, 0, sizeof(GUID));
+        memset(&d->guidProduct, 0, sizeof(GUID));
+        d->guidInstance.Data1 = id;
+        d->guidProduct.Data1 = id;
+        d->id = id;
+        d->flags = 0;
+        d->dev = 0;
+        d->rzOffset = 0;
+        d->buttons[0] = 0;
+        d->buttons[1] = 0;
+        d->buttons[2] = 0;
+        d->buttons[3] = 0;
+        d->axis[0] = 0;
+        d->axis[1] = 0;
+        d->axis[3] = 0;
+        d->axis[4] = 0;
+        d->axis[2] = 0x3ff;
+        d->axis[5] = 0;
+        d->pov[0] = 0xffff;
+        d->pov[1] = 0xffff;
+        d->pov[2] = 0xffff;
+        d->pov[3] = 0xffff;
+        d->prev = s_Devices.tail;
+        d->next = 0;
+        if (d->prev)
+            d->prev->next = d;
+        else
+            s_Devices.head = d;
+        if (d->next)
+            d->next->prev = d;
+        else
+            s_Devices.tail = d;
+        s_Devices.count++;
+        memset(&jc, 0, sizeof(jc));
+        if (!joyGetDevCaps(id, &jc, sizeof(jc))) {
+            d->flags |= 1;
+            if (jc.wCaps & JOYCAPS_HASZ)
+                d->flags |= 2;
+            if (jc.wCaps & JOYCAPS_HASR)
+                d->flags |= 4;
+            if (jc.wCaps & JOYCAPS_HASPOV)
+                d->flags |= 8;
+        }
+        if (d->flags & 1) {
+            joy_Read(d);
+            d->rzOffset = 0x8000 - d->axis[5];
+        }
+        return d;
+    }
+    return 0;
+}
+
 /* 0x56afe0: makes the list of the joysticks. */
 void joy_Enumerate(void)
 {
