@@ -260,6 +260,13 @@ Sources: `src/dfbhd/`.
   each layer once for each member of the layer; it does not load the
   other members.
 
+* `UpdateMarks` (0x51e030, P10) counts down the time of only the first
+  256 of the 512 marks of the map (`ClearMarks` clears all 512).
+* `ImpactMark` (0x5283d0, P10) reads `obj->def->flags` before it checks
+  `obj->def` for 0.
+* `GetScoreTab` (0x51de20, P10) gives both of its results from the same
+  entry of the table at 0xd0c6a0.
+
 ## The mod tools
 
 ### `TextTool.exe`

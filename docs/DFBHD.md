@@ -247,6 +247,34 @@ linkage has no unwind state for its own `new` expressions either
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
 
+* (P10) A global whose `atexit` destructor tests a bit of a guard (and
+  whose initialiser does not) is an explicit specialization of a static
+  data member of a class template: `std::deque<CSkinned *>
+  CModelList<CSkinned>::s_Sys;` (`gpm.cpp` 0x50fb90..0x510c70), the pools
+  of `shadow.cpp`, `rstream2.cpp` and `rstream3.cpp`. Each definition
+  takes the next bit of the guard in definition order, eight to a guard
+  byte; the bit 4 gives a longer form (`mov $4,%ebx`, 0x50feb0). A plain
+  global has no guard; a template's own member definition guards the
+  initialiser too.
+* (P10) A loop over a global array of structures with a pointer that is
+  incremented beside the counter (`l = g_Lights; for (i = 0; i < n; i++,
+  l++)`) and the same loop with `l = &g_Lights[i]` in its body give
+  different inductions: the base of the pointer and the order of the
+  set-up of the pointers (`UpdateLights` 0x50cdb0, `FindLights` 0x50ce70
+  are identical only with the explicit pointer).
+* (P10) A byte of an `int` that is read as `((unsigned char *)&c)[2]`
+  copies `c` to a stack slot and loads a dword at the byte offset, then
+  `and $0xff` (`UpdateLights` 0x50cdb0, `AddLight` 0x50ca40, also for a
+  parameter); `(c >> 16) & 0xff` of a register value gives shifts.
+* (P10) A function that returns a `float` leaves it on the x87 stack
+  after its last stores (`NormalizeVec` 0x5271f0 returns the length).
+* (P10) A function that starts with `nop` (0x51a2b0) has an `__asm nop`
+  as its first statement.
+* (P10) Two calls in the branches of an `if` with the same last
+  arguments (`if (a) f(x, g(k1), c, 1); else f(x, g(k2), c, 1);`) push
+  those arguments once before the branch and share the call (`DrawQuitBox`
+  0x51b120); `f(x, g(a ? k1 : k2), c, 1)` gives a register.
+
 Known so far:
 
 | Range | File | State |

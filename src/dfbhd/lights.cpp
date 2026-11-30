@@ -1,0 +1,642 @@
+// lights.cpp -- the dynamic lights: the table of the lights (muzzle
+// flashes, explosions, flares), their fades, the search of the lights
+// that touch a box, the lights of Direct3D and the pixel shaders of the
+// lit textures (texlightspot1d, texlight2d).
+// Reconstructed for dfsrc from dfbhd.exe (0x50c000..0x50e6f0).
+
+#include <string.h>
+#include "render.h"
+
+extern int g_RandIndex;                                      // 0xb635d8
+extern int g_RandTable[256];                                 // 0xb635dc
+extern int g_FlickerRand;                                    // 0xb5bb18
+
+int g_LightBase = 6;                                         // 0x64c0b8, the first light of Direct3D
+float g_LightColor[3] = { 1.0f, 1.0f, 1.0f };                // 0x64c0c0
+extern int g_AmbientColor;                                   // 0xb6356c
+extern int g_SavedScales[4];                                 // 0xb5bb74
+
+int g_NumFound;                                              // 0xbf6f08
+int g_LightScale[4];                                         // 0xbf6f14
+int g_ViewOwner2;                                            // 0xbf6f28
+int g_ViewOwner;                                             // 0xbf6f30
+int g_LightFrame;                                            // 0xbf6f34
+GUserTexture *g_LightTexture;                                // 0xbf6f38
+int g_ViewOwner2b;                                           // 0xbf6f40
+LIGHT g_Lights[MAX_LIGHTS];                                  // 0xbf6f48
+int g_FoundLights[MAX_LIGHTS];                               // 0xc4af4c
+float g_AmbientB;                                            // 0xc4ef4c
+int g_NumSet;                                                // 0xc4ef50
+float g_AmbientR;                                            // 0xc4ef54
+float g_AmbientG;                                            // 0xc4ef58
+DWORD g_LightShader;                                         // 0xc4ef5c
+int g_NumLights;                                             // 0xc4ef68
+int g_ViewOwnerB;                                            // 0xc4ef6c
+int g_LightsOff;                                             // 0xc4ef74
+
+// 0x50c010
+void SetLightScale(int i, int on)
+{
+    if (i >= 0 && i <= 3) {
+        if (on)
+            g_LightScale[i] = 0x10000;
+        else
+            g_LightScale[i] = 0;
+    }
+}
+
+// 0x50c040
+void GetLightScales(int *out)
+{
+    int i;
+
+    if (out) {
+        for (i = 0; i < 4; i++)
+            out[i] = g_LightScale[i];
+    }
+}
+
+// 0x50c070
+void SetLightScales(int *in)
+{
+    int i;
+
+    if (in) {
+        for (i = 0; i < 4; i++)
+            g_LightScale[i] = in[i];
+    }
+}
+
+// 0x50c7f0
+void InitLights(void)
+{
+    memset(g_Lights, 0, sizeof(g_Lights));
+    g_NumLights = 0;
+    g_LightsOff = 0;
+    g_LightFrame = 0;
+    g_LightScale[0] = 0x10000;
+    g_LightScale[1] = 0x10000;
+    g_LightScale[2] = 0x10000;
+    g_LightScale[3] = 0x10000;
+    g_NumFound = 0;
+    g_NumSet = 0;
+    InitLightShaders();
+}
+
+// 0x50c840
+void ResetLights(void)
+{
+    DisableAllLights();
+    memset(g_Lights, 0, sizeof(g_Lights));
+    g_NumLights = 0;
+    g_LightsOff = 0;
+    g_LightFrame = 0;
+    g_LightScale[0] = 0x10000;
+    g_LightScale[1] = 0x10000;
+    g_LightScale[2] = 0x10000;
+    g_LightScale[3] = 0x10000;
+}
+
+// 0x50c8c0
+void FreeLights(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    DisableAllLights();
+    if (g_LightTexture) {
+        delete g_LightTexture;
+        g_LightTexture = 0;
+    }
+    if (g_LightShader) {
+        dev->DeletePixelShader(g_LightShader);
+        g_LightShader = 0;
+    }
+    g_NumLights = 0;
+}
+
+// 0x50c950
+void FreeLightShaders(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    if (g_LightShader) {
+        dev->DeletePixelShader(g_LightShader);
+        g_LightShader = 0;
+    }
+    if (g_LightTexture) {
+        delete g_LightTexture;
+        g_LightTexture = 0;
+    }
+}
+
+// 0x50c9a0
+void RestoreLightShaders(void)
+{
+    InitLightShaders();
+}
+
+// 0x50c9b0
+void SaveLightScales(void)
+{
+    g_LightFrame++;
+    g_SavedScales[0] = g_LightScale[0];
+    g_SavedScales[1] = g_LightScale[1];
+    g_SavedScales[2] = g_LightScale[2];
+    g_SavedScales[3] = g_LightScale[3];
+}
+
+// 0x50c9f0
+void EndLightFades(void)
+{
+    LIGHT *l = g_Lights;
+    int i;
+
+    for (i = 0; i < g_NumLights; i++, l++) {
+        if (l->flags) {
+            if (l->mode == 3) {
+                l->intensity = 0;
+                l->flags |= 2;
+            } else if (l->mode == 4) {
+                l->mode = 5;
+                l->duration = l->time;
+            }
+        }
+    }
+}
+
+extern int g_unkb8075c, g_unkb80758, g_unkb80754, g_unkb80788;
+
+// 0x50ca40
+int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
+{
+    LIGHT *l = 0;
+    int i;
+
+    if (!g_unkb8075c || !g_unkb80758 || !g_unkb80754 || g_unkb80788)
+        return 0;
+    if (g_NumLights > 0) {
+        for (i = 0; i < g_NumLights; i++) {
+            if (!g_Lights[i].flags)
+                l = &g_Lights[i];
+        }
+        if (l)
+            goto found;
+    }
+    if (g_NumLights >= MAX_LIGHTS)
+        return 0;
+    l = &g_Lights[g_NumLights++];
+found:
+    l->flags = 1;
+    l->pos = *pos;
+    l->min.x = pos->x - radius;
+    l->min.y = pos->y - radius;
+    l->min.z = pos->z - radius;
+    l->max.x = pos->x + radius;
+    l->max.y = pos->y + radius;
+    l->max.z = pos->z + radius;
+    l->radius = radius;
+    l->r = ((unsigned char *)&color)[2] * (1.0f / 256);
+    l->g = ((unsigned char *)&color)[1] * (1.0f / 256);
+    l->b = ((unsigned char *)&color)[0] * (1.0f / 256);
+    l->mode = mode;
+    l->time = time;
+    l->duration = time;
+    l->intensity = 1.0f;
+    l->flicker = 0;
+    return (l - g_Lights) | LIGHT_ID;
+}
+
+// 0x50cbb0
+void RemoveLight(int id)
+{
+    int i;
+
+    if (id & LIGHT_ID) {
+        i = id & 0x7fff;
+        if (i < MAX_LIGHTS)
+            memset(&g_Lights[i], 0, sizeof(LIGHT));
+    }
+}
+
+// 0x50cbf0
+void SetLightIntensity(int id, float v)
+{
+    LIGHT *l;
+
+    if (id & LIGHT_ID) {
+        l = &g_Lights[id & 0x7fff];
+        l->intensity = v;
+        if (v < 0.001f)
+            l->flags |= 2;
+        else
+            l->flags &= ~2;
+    }
+}
+
+// 0x50cc40
+void SetLightFlags(int id, int set, int mask)
+{
+    LIGHT *l;
+
+    if (id & LIGHT_ID) {
+        l = &g_Lights[id & 0x7fff];
+        l->flags = l->flags & ~mask | set;
+    }
+}
+
+// 0x50cc80
+void SetLightFlicker(int id, int flicker)
+{
+    if (id & LIGHT_ID)
+        g_Lights[id & 0x7fff].flicker = flicker;
+}
+
+// 0x50ccb0
+void SetLightFade(int id, int mode, int time)
+{
+    LIGHT *l;
+
+    if (id & LIGHT_ID) {
+        l = &g_Lights[id & 0x7fff];
+        l->mode = mode;
+        l->duration = time;
+        l->time = time;
+    }
+}
+
+// 0x50ccf0
+void SetLightOwner(int id, int owner, int owner2)
+{
+    LIGHT *l;
+
+    if (id & LIGHT_ID) {
+        l = &g_Lights[id & 0x7fff];
+        l->owner = owner;
+        l->owner2 = owner2;
+    }
+}
+
+// 0x50cd30
+void MoveLight(int id, VECTOR *pos)
+{
+    LIGHT *l;
+
+    if (id & LIGHT_ID) {
+        l = &g_Lights[id & 0x7fff];
+        l->pos = *pos;
+        l->min.x = pos->x - l->radius;
+        l->min.y = pos->y - l->radius;
+        l->min.z = pos->z - l->radius;
+        l->max.x = l->radius + pos->x;
+        l->max.y = pos->y + l->radius;
+        l->max.z = pos->z + l->radius;
+    }
+}
+
+// 0x50cdb0
+void UpdateLights(void)
+{
+    LIGHT *l;
+    int i;
+    int c;
+
+    l = g_Lights;
+    for (i = 0; i < g_NumLights; i++, l++) {
+        if (l->flags) {
+            if (l->time > 0 && --l->time == 0) {
+                if (l->mode != 5)
+                    memset(l, 0, sizeof(LIGHT));
+                else
+                    l->flags |= 2;
+            }
+            if (l->mode != 1 && (l->mode == 2 || l->mode == 5))
+                l->intensity = (float)l->time / l->duration;
+        }
+    }
+    c = g_AmbientColor;
+    g_AmbientR = ((unsigned char *)&c)[2] * (1.0f / 128);
+    g_AmbientG = ((unsigned char *)&c)[1] * (1.0f / 128);
+    g_AmbientB = ((unsigned char *)&c)[0] * (1.0f / 128);
+}
+
+// A light that touches a box and its distance to the centre of the box.
+struct LIGHTDIST {
+    int i;
+    int dist;
+};
+
+// 0x50ce70: the lights that touch the box min..max, the nearest first
+// (64 at most); *count is the number to use (max_count at most).
+int *FindLights(VECTOR *min, VECTOR *max, int *count, int max_count)
+{
+    int n;
+    int dx, dy, dz;
+    int i, j;
+    LIGHTDIST t;
+    LIGHTDIST list[64];
+    LIGHT *l;
+
+    n = 0;
+    g_NumFound = 0;
+    g_NumSet = 0;
+    if (g_LightsOff) {
+        *count = 0;
+        return g_FoundLights;
+    }
+    l = g_Lights;
+    for (i = 0; i < g_NumLights; i++, l++) {
+        if (l->flags && !(l->flags & 2)
+            && l->min.x <= max->x && l->min.y <= max->y && l->min.z <= max->z
+            && l->max.x >= min->x && l->max.y >= min->y && l->max.z >= min->z) {
+            list[n].i = i;
+            dx = l->pos.x - ((min->x + max->x) >> 1);
+            dy = l->pos.y - ((min->y + max->y) >> 1);
+            dz = l->pos.z - ((min->z + max->z) >> 1);
+            list[n].dist = FixedMul(dx, dx) + FixedMul(dy, dy) + FixedMul(dz, dz);
+            if (++n >= 64)
+                break;
+        }
+    }
+    for (i = 0; i < n - 1; i++) {
+        for (j = 0; j < n - 1; j++) {
+            if (list[j].dist > list[j + 1].dist) {
+                t = list[j];
+                list[j] = list[j + 1];
+                list[j + 1] = t;
+            }
+        }
+    }
+    g_NumSet = n;
+    for (i = 0; i < n; i++)
+        g_FoundLights[i] = list[i].i | LIGHT_ID;
+    if (n > max_count)
+        n = max_count;
+    g_NumFound = n;
+    *count = n;
+    return g_FoundLights;
+}
+
+// 0x50d030: the light of Direct3D for a light; -1 if the light is off.
+int GetD3DLight(int id, D3DLIGHT8 *out)
+{
+    LIGHT *l = &g_Lights[id & 0x7fff];
+    D3DVECTOR pos;
+    D3DCOLORVALUE c;
+
+    if (!l->flags)
+        return -1;
+    if (l->flags & 2)
+        return -1;
+    VecToD3D(&pos, &l->pos);
+    memset(out, 0, sizeof(D3DLIGHT8));
+    out->Type = D3DLIGHT_POINT;
+    out->Diffuse.r = l->r * l->intensity * g_LightColor[0] * 1.5f;
+    out->Diffuse.g = l->g * l->intensity * g_LightColor[1] * 1.5f;
+    out->Diffuse.b = l->b * l->intensity * g_LightColor[2] * 1.5f;
+    if (l->flicker) {
+        g_FlickerRand = g_RandTable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_RandIndex + (l->pos.z >> 15)) & 0xff];
+        c = FlickerColor(l->flicker);
+        out->Diffuse.r = c.r * out->Diffuse.r;
+        out->Diffuse.g = c.g * out->Diffuse.g;
+        out->Diffuse.b = c.b * out->Diffuse.b;
+    }
+    out->Position.x = pos.x;
+    out->Position.y = pos.y;
+    out->Position.z = pos.z;
+    out->Range = l->radius * (1.25f / 65536);
+    out->Attenuation0 = 1.0f;
+    out->Attenuation1 = 0;
+    out->Attenuation2 = 15.0f / (out->Range * out->Range);
+    return 0;
+}
+
+// 0x50d1a0
+void SetAllLights(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DLIGHT8 light;
+    int i;
+
+    for (i = 0; i < g_NumLights; i++) {
+        if (!GetD3DLight(i, &light))
+            dev->SetLight(g_LightBase + i, &light);
+    }
+}
+
+// 0x50d1f0
+void SetLightView(int owner, int owner2)
+{
+    g_ViewOwner = owner;
+    g_ViewOwnerB = owner2;
+}
+
+// 0x50d210
+void SetLightView2(int owner, int owner2)
+{
+    g_ViewOwner2 = owner;
+    g_ViewOwner2b = owner2;
+}
+
+// 0x50d230
+int LightVisible(int id)
+{
+    LIGHT *l = &g_Lights[id & 0x7fff];
+
+    if (l->owner) {
+        if (l->owner != g_ViewOwner)
+            return l->owner == g_ViewOwner2;
+        if (g_ViewOwnerB) {
+            if (l->owner2 != g_ViewOwnerB)
+                return 0;
+        } else if (l->owner2 != g_ViewOwner2b)
+            return 0;
+    }
+    return 1;
+}
+
+// 0x50d2a0: the constants of the light shaders for a light: its
+// position and 1/radius, its colour and its attenuation.
+int GetLightConsts(int id, float *pos, float *color, float *atten)
+{
+    LIGHT *l = &g_Lights[id & 0x7fff];
+    float range;
+    D3DCOLORVALUE c;
+
+    if (!(id & LIGHT_ID))
+        return -1;
+    if (!l->flags)
+        return -1;
+    if (l->flags & 2)
+        return -1;
+    VecToD3D((D3DVECTOR *)pos, &l->pos);
+    pos[3] = 65536.0f / l->radius;
+    color[0] = l->r * l->intensity * g_LightColor[0];
+    color[1] = l->g * l->intensity * g_LightColor[1];
+    color[2] = l->b * l->intensity * g_LightColor[2];
+    color[3] = 1.0f;
+    if (l->flicker) {
+        g_FlickerRand = g_RandTable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_RandIndex + (l->pos.z >> 15)) & 0xff];
+        c = FlickerColor(l->flicker);
+        color[0] = c.r * color[0];
+        color[1] = c.g * color[1];
+        color[2] = c.b * color[2];
+    }
+    range = l->radius * (1.25f / 65536);
+    atten[0] = 1.0f;
+    atten[1] = 0;
+    atten[3] = 1.0f;
+    atten[2] = 15.0f / (range * range);
+    return 0;
+}
+
+// 0x50d3f0
+void DisableAllLights(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int i;
+
+    for (i = 0; i < g_NumLights; i++)
+        dev->LightEnable(g_LightBase + i, FALSE);
+}
+
+// 0x50d430
+void DisableFoundLights(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int i;
+
+    for (i = 0; i < g_NumSet; i++)
+        dev->LightEnable((g_FoundLights[i] & 0x7fff) + g_LightBase, FALSE);
+    g_NumSet = 0;
+    g_NumFound = 0;
+}
+
+
+// 0x50d4a0 (near: the add of the last loop has its registers swapped):
+// FindLights for the box min..max that also sets the lights of
+// Direct3D: it disables all of them and enables the nearest four.
+void SetBoxLights(VECTOR *min, VECTOR *max)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int n;
+    int i, j;
+    int in;
+    int count;
+    int dx, dy, dz;
+    LIGHTDIST t;
+    LIGHTDIST list[64];
+    LIGHT *l;
+
+    count = 0;
+    n = 0;
+    g_NumFound = 0;
+    g_NumSet = 0;
+    if (g_LightsOff)
+        return;
+    l = g_Lights;
+    for (i = 0; i < g_NumLights; i++, l++) {
+        in = 1;
+        if (!l->flags || (l->flags & 2))
+            in = 0;
+        else {
+            if (l->min.x > max->x)
+                in = 0;
+            if (l->min.y > max->y)
+                in = 0;
+            if (l->min.z > max->z)
+                in = 0;
+            if (l->max.x < min->x)
+                in = 0;
+            if (l->max.y < min->y)
+                in = 0;
+            if (l->max.z < min->z || (in && ++count >= 64))
+                in = 0;
+        }
+        dev->LightEnable(g_LightBase + i, FALSE);
+        if (in) {
+            list[n].i = i;
+            dx = l->pos.x - ((min->x + max->x) >> 1);
+            dy = l->pos.y - ((min->y + max->y) >> 1);
+            dz = l->pos.z - ((min->z + max->z) >> 1);
+            list[n].dist = FixedMul(dx, dx) + FixedMul(dy, dy) + FixedMul(dz, dz);
+            n++;
+        }
+    }
+    for (i = 0; i < n - 1; i++) {
+        for (j = 0; j < n - 1; j++) {
+            if (list[j].dist > list[j + 1].dist) {
+                t = list[j];
+                list[j] = list[j + 1];
+                list[j + 1] = t;
+            }
+        }
+    }
+    g_NumSet = n;
+    for (i = 0; i < n; i++)
+        g_FoundLights[i] = list[i].i | LIGHT_ID;
+    if (n > 4)
+        n = 4;
+    for (i = 0; i < n; i++)
+        dev->LightEnable(list[i].i + g_LightBase, TRUE);
+    g_NumFound = n;
+}
+
+// 0x50d6c0 (near: the compiler puts the block of the owner before the
+// disable, retail after it): enables the lights that FindLights found and that the view
+// can see (four at most) and disables the others.
+int EnableFoundLights(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int n = 0;
+    int i;
+    int id;
+    int light;
+    LIGHT *l;
+
+    for (i = 0; i < g_NumSet; i++) {
+        id = g_FoundLights[i] & 0x7fff;
+        light = g_LightBase + id;
+        l = &g_Lights[id];
+        if (!l->owner)
+            goto on;
+        if (l->owner == g_ViewOwner)
+            goto owner;
+        if (l->owner == g_ViewOwner2)
+            goto on;
+off:
+        dev->LightEnable(light, FALSE);
+        continue;
+owner:
+        if (g_ViewOwnerB) {
+            if (l->owner2 != g_ViewOwnerB)
+                goto off;
+        } else if (l->owner2 != g_ViewOwner2b)
+            goto off;
+on:
+        if (n >= 4)
+            goto off;
+        dev->LightEnable(light, TRUE);
+        n++;
+    }
+    return 1;
+}
+
+// 0x50dd90
+void SetLightsOff(int off)
+{
+    g_LightsOff = off;
+}
+
+// 0x50dda0
+void EnableLight(int id)
+{
+    Ghw_GetDevice()->LightEnable((id & 0x7fff) + g_LightBase, TRUE);
+}
+
+// 0x50ddd0: the colour of all the lights, from 0..255 to 0..4.
+void SetLightColor(int color)
+{
+    g_LightColor[0] = ((unsigned char *)&color)[2] * (1.0f / 64);
+    g_LightColor[1] = ((unsigned char *)&color)[1] * (1.0f / 64);
+    g_LightColor[2] = ((unsigned char *)&color)[0] * (1.0f / 64);
+}

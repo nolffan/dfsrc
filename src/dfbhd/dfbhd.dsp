@@ -264,6 +264,58 @@ SOURCE=.\keyremap.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\lights.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\models.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gpm.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\scores.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ocean.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\render.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\scorch.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\shaders.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\vshaders.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\shadow.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rstream1.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rstream2.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rstream3.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\polytrn.cpp
 # End Source File
 # Begin Source File

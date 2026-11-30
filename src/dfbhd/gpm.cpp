@@ -1,0 +1,392 @@
+// gpm.cpp -- the models of the GPM format (.3DI): the load of the models,
+// the lists of the models of each kind of vertex buffer (segmented,
+// skinned, with tangents; in system or in video memory), the vertex
+// buffers, the user points and the frame of the models.
+// Reconstructed for dfsrc from dfbhd.exe (0x50fb80..0x519180).
+
+#pragma warning(disable: 4786)
+#include <stdio.h>
+#include <string.h>
+#include <deque>
+#include "render.h"
+
+// The lists of the models of each kind: the models whose vertex buffer is
+// in system memory and those in video memory. The definitions are
+// explicit specializations of a template's static members: each has its
+// own constructor and a destructor that is guarded (0x50fb90..0x510c10).
+template <class T> class CModelList {
+public:
+    static std::deque<T *> s_Sys;
+    static std::deque<T *> s_Vid;
+};
+
+std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Sys;       // 0xd06198
+std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Sys;       // 0xd06220
+std::deque<CSegTangent *> CModelList<CSegTangent>::s_Sys;       // 0xd06030
+std::deque<CSkinned *> CModelList<CSkinned>::s_Sys;             // 0xc517f0
+std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Sys;     // 0xd06250
+std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Sys;       // 0xc51858
+std::deque<CSegmented1 *> CModelList<CSegmented1>::s_Vid;       // 0xd061c8
+std::deque<CSegmented2 *> CModelList<CSegmented2>::s_Vid;       // 0xc51fe0
+std::deque<CSegTangent *> CModelList<CSegTangent>::s_Vid;       // 0xc51828
+std::deque<CSkinned *> CModelList<CSkinned>::s_Vid;             // 0xc517b8
+std::deque<CSkinTangent *> CModelList<CSkinTangent>::s_Vid;     // 0xc51fb0
+std::deque<CSkinnedOld *> CModelList<CSkinnedOld>::s_Vid;       // 0xd06068
+
+// The vertex and index buffers of the models in video memory: static
+// members of a template too (their destructors are guarded).
+template <class T> class CModelBuffers {
+public:
+    static GVertexBuffer s_VB;
+    static GIndexBuffer s_IB;
+};
+
+GVertexBuffer CModelBuffers<CModel>::s_VB;                   // 0xc51f88
+GIndexBuffer CModelBuffers<CModel>::s_IB;                    // 0xc51910
+#define g_ModelVB CModelBuffers<CModel>::s_VB
+#define g_ModelIB CModelBuffers<CModel>::s_IB
+
+CModel *g_ModelList;                                         // 0xc51fa4
+int g_LoadFlags;                                             // 0xc51fa8
+int g_LoadMask = -1;                                         // 0x64c1b0
+int g_ModelDetail = 0x10000;                                 // 0x64c1b4 (?)
+int g_LodScale;                                              // 0xd061fc
+int g_ModelLight = -1;                                       // 0xd06218
+int g_MapHeader;                                             // 0xd06284
+int g_NoShadowMask;                                          // 0xc51f7c
+int g_NumVB;                                                 // 0xd061f8
+int g_NumMaterials;                                          // 0xd06280
+int g_VBSize;                                                // 0xd06288
+int g_IBSize;                                                // 0xd0628c
+GHWCAPS g_ModelCaps;                                         // 0xc51888
+int g_ShaderOff[4];                                          // 0xc518d0
+int *g_ModelIds;                                             // 0xc51928
+int g_ModelMemUsed;                                          // 0xc5192c
+unsigned int g_NumModelIds;                                  // 0xc52010
+GPMMATERIAL g_Materials[0x1000];                             // 0xc52018
+IUnknown *g_unkd06018[2];                                    // 0xd06018
+IUnknown *g_unkd06200[2];                                    // 0xd06200
+MODELVB g_VBs[64];                                           // 0xc51930
+char g_ModelText[0x100];                                     // 0xd06098
+
+// 0x511de0: releases the textures and the materials of the model.
+void CModel::Release()
+{
+    GPMOBJ *o;
+    GPMSURF *surf;
+    int i, j;
+
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        if (o && o->numsurf) {
+            for (j = 0; j < o->numsurf; j++) {
+                surf = &o->surf[j];
+                if (surf->mat2)
+                    Ghw_DestroyMaterial(surf->mat2);
+                if (surf->mat)
+                    Ghw_DestroyMaterial(surf->mat);
+                if (surf->tex)
+                    Ghw_DestroyTexture(surf->tex);
+                surf->mat2 = 0;
+                surf->mat = 0;
+                surf->tex = 0;
+            }
+        }
+    }
+}
+
+// 0x511eb0: starts the animation id of the model.
+void CModel::SetAnim(int a, int b, int c, int d, int e, int arg, int id)
+{
+    if (animid[0] == id) {
+        anim[0].a = a;
+        anim[0].b = b;
+        anim[0].c = c;
+        anim[0].d = d;
+        anim[0].e = e;
+        if (id == 1)
+            anim[0].loop = 1;
+        else if (id == 2)
+            anim[0].loop = 0;
+    }
+    if (animid[1] == id) {
+        anim[1].a = a;
+        anim[1].b = b;
+        anim[1].c = c;
+        anim[1].d = d;
+        anim[1].e = e;
+        if (id == 1)
+            anim[1].loop = 1;
+        else if (id == 2)
+            anim[1].loop = 0;
+    }
+    animarg = arg;
+    animtime = time;
+}
+
+// 0x511f70 (near: retail loads numparts again after the test): reports the models without bounding data and the models
+// with ladder volumes (into a text that nothing shows).
+void ReportModels(void)
+{
+    CModel *m;
+    GPMPART *part;
+    int *face;
+    int i, j;
+    int n;
+
+    for (m = g_ModelList; m; m = m->next) {
+        if (!m->mesh->bounds)
+            sprintf(g_ModelText, "'%s' has no bounding data\n", m->name);
+    }
+    for (m = g_ModelList; m; m = m->next) {
+        if (m->mesh->numparts) {
+            part = m->mesh->parts;
+            n = 0;
+            for (i = 0; i < m->mesh->numparts; i++, part++) {
+                face = (int *)part->volumes;
+                for (j = 0; j < part->numvolumes; j++, face += 0x18) {
+                    if (*face == 4)
+                        n++;
+                }
+            }
+            if (n)
+                sprintf(g_ModelText, "'%s' has %d ladder volume(s)\n", m->name, n);
+        }
+    }
+}
+
+// 0x512020: the list of the ids of the models that are not copies.
+void MakeModelIds(void)
+{
+    CModel *m;
+    int n = 0;
+    int i;
+
+    for (m = g_ModelList; m; m = m->next) {
+        if (!m->copy)
+            n++;
+    }
+    g_NumModelIds = n;
+    g_ModelMemUsed = n;
+    g_ModelIds = (int *)fmem_Alloc(n * 4, 16, 0);
+    memset(g_ModelIds, 0, g_ModelMemUsed * 4);
+    i = 0;
+    for (m = g_ModelList; m; m = m->next) {
+        if (!m->copy)
+            g_ModelIds[i++] = m->id[0] + m->id[1] + m->id[2] + m->id[3];
+    }
+}
+
+// 0x514c80: releases the vertex and index buffers of the models.
+void FreeModelLists(void)
+{
+    int i;
+
+    for (i = g_NumVB - 1; i >= 0; i--) {
+        if (g_VBs[i].vb)
+            g_VBs[i].vb->Release();
+        g_VBs[i].vb = 0;
+        if (g_VBs[i].ib)
+            g_VBs[i].ib->Release();
+        g_VBs[i].ib = 0;
+    }
+    g_NumVB = 0;
+    if (g_unkd06018[0])
+        g_unkd06018[0]->Release();
+    if (g_unkd06018[1])
+        g_unkd06018[1]->Release();
+    if (g_unkd06200[0])
+        g_unkd06200[0]->Release();
+    if (g_unkd06200[1])
+        g_unkd06200[1]->Release();
+    g_unkd06018[0] = 0;
+    g_unkd06018[1] = 0;
+    g_unkd06200[0] = 0;
+    g_unkd06200[1] = 0;
+    g_ModelIB.Free();
+    g_ModelVB.Free();
+}
+
+// 0x514d40
+void GetIdList(int **list, unsigned int *count)
+{
+    if (list)
+        *list = g_ModelIds;
+    if (count)
+        *count = g_NumModelIds;
+}
+
+// 0x518080
+void FreeModelBuffers(void)
+{
+    FreeModelLists();
+    FreeShadows();
+    FreeShadowTextures();
+}
+
+// 0x518630
+void SetMapHeader(int header)
+{
+    g_MapHeader = header;
+}
+
+// 0x518640
+void SetLoadFlags(int flags, int mask)
+{
+    g_LoadFlags = flags;
+    g_LoadMask = ~mask;
+}
+
+// 0x518660
+void SetLodScale(int mode)
+{
+    if (mode == 2)
+        g_LodScale = 0x20000;
+    else
+        g_LodScale = mode == 1 ? 0x10000 : 0;
+}
+
+// 0x518690: frees all the models and the materials.
+void ResetGpmModels(int flags)
+{
+    while (g_ModelList)
+        delete g_ModelList;
+    g_NumVB = 0;
+    memset(g_Materials, 0, sizeof(g_Materials));
+    g_NumMaterials = 0;
+    Ghw_GetDeviceCaps(&g_ModelCaps);
+    if (flags & 1)
+        g_ShaderOff[0] = 0;
+    if (flags & 2)
+        g_ShaderOff[1] = 0;
+    if (flags & 4)
+        g_ShaderOff[2] = 0;
+    if (flags & 8)
+        g_ShaderOff[3] = 0;
+    InitShaders(flags);
+    InitVertexShaders();
+    InitShadows();
+}
+
+// 0x518730
+void FreeModels(void)
+{
+    ReportModels();
+    while (g_ModelList)
+        delete g_ModelList;
+    FreeModelLists();
+    FreeShadows();
+    FreeShadowTextures();
+}
+
+// 0x518770
+void ResetModelLight(void)
+{
+    g_ModelLight = -1;
+}
+
+// 0x518780
+void SetNoShadowMask(int mask)
+{
+    g_NoShadowMask = ~mask;
+}
+
+// 0x518790
+void SetModelDetail(int detail)
+{
+    g_ModelDetail = detail;
+}
+
+// 0x518950
+void RestoreModels(void)
+{
+    CModel *m;
+
+    RestoreShadows();
+    RestoreModelShaders();
+    for (m = g_ModelList; m; m = m->next) {
+        m->Restore();
+        LoadProgressNow();
+    }
+    MakeModelIds();
+}
+
+// 0x518980
+void ReleaseModels(void)
+{
+    GPMMATERIAL *mat;
+    int i, j;
+
+    for (i = 0; i < g_NumMaterials; i++) {
+        mat = &g_Materials[i];
+        for (j = 0; j < mat->numstages; j++) {
+            if (mat->stage[j].mat) {
+                Ghw_DestroyMaterial(mat->stage[j].mat);
+                mat->stage[j].mat = 0;
+            }
+        }
+        memset(mat, 0, sizeof(GPMMATERIAL));
+    }
+    g_NumMaterials = 0;
+    for (CModel *m = g_ModelList; m; m = m->next)
+        m->Release();
+    Nothing();
+    fmem_Free(g_ModelIds);
+    g_ModelMemUsed = 0;
+    g_NumModelIds = 0;
+}
+
+// 0x518a40
+void InitModelVB(void)
+{
+    int n;
+
+    PrintVBStats();
+    n = g_VBSize;
+    if (n <= 200)
+        n = 200;
+    g_ModelVB.Init(0x252, 0x2c, n);
+    g_ModelIB.Init(g_IBSize);
+    g_unkd06018[0] = 0;
+    g_unkd06018[1] = 0;
+    g_unkd06200[0] = 0;
+    g_unkd06200[1] = 0;
+}
+
+// 0x518a90
+void ClearModelFrames(void)
+{
+    CModel *m;
+
+    for (m = g_ModelList; m; m = m->next)
+        m->frame = 0;
+    FreeModelLists();
+}
+
+// 0x518ab0
+USERPOINT *FindUserPoint(MODEL *model, char *name)
+{
+    USERPOINT *p;
+    int i;
+
+    if (model && *name) {
+        p = model->points;
+        for (i = 0; i < model->numpoints; i++, p++) {
+            if (!_stricmp((char *)p + 0x20, name))
+                return p;
+        }
+    }
+    return 0;
+}
+
+// 0x518b20
+void DrawModel(int a, int b, int c, int d, int e, int f, int g)
+{
+    DrawModelEx(a, b, c, d, e, f, g);
+}
+
+// 0x518b50
+void SetModelDrawn(CModel *m)
+{
+    m->drawn = 1;
+}
