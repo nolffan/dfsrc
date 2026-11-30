@@ -1,0 +1,252 @@
+// farp.cpp -- the FARP (the forward arming and refuelling point of the
+// helicopters): the rearm points of farppos.def, the rearm of the bays
+// (Hellfirecount, Stingercount), the shared file mapping of the FARP.
+// Reconstructed for dfsrc from dfbhd.exe (0x446f60..0x449870).
+
+#include <windows.h>
+#include <stdlib.h>
+#include <string.h>
+#include "dialog.h"
+#include "tokfile.h"
+#include "client.h"
+
+// The file mapping of the FARP.
+struct FARPMAP {
+    void *view;                                 // +0x00
+    HANDLE handle;                              // +0x04
+};
+
+extern int g_GameType;                                       // 0x9f21a4
+extern char g_71e4f0;                                        // 0x71e4f0
+extern char g_71e4f1;                                        // 0x71e4f1
+extern int g_RefuelSound;                                    // 0xa02018
+
+OBJECT *g_FarpObject;                                        // 0x817340
+int g_FarpDef;                                               // 0x817640
+int g_817644;                                                // 0x817644
+int g_817648;                                                // 0x817648
+FARPMAP *g_FarpMap;                                          // 0x817654
+int g_817650;                                                // 0x817650
+int g_817658[11];                                            // 0x817658
+int *g_817684;                                               // 0x817684
+int g_817688;                                                // 0x817688
+extern char *g_MapName;                                      // 0x626c80, "Delta Force"
+extern char g_872398;                                        // 0x872398
+char g_FarpNames[9][13];                                     // 0x8175c8
+int g_FarpModels[9][3];                                      // 0x81755c
+
+int ParseFarp(TOKENS *tokens, int line);                     // 0x448e70
+int GetState4(void);                                         // 0x425830
+int FreeBay(OBJECT *obj);                                    // 0x43ad90
+void ClearBay(OBJECT *obj, int bay);                         // 0x43ade0
+int FindBayWeapon(OBJECT *obj, unsigned int weapon);         // 0x43ae00
+int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
+
+void RearmHeli(OBJECT *obj);                                 // 0x43b080
+int LoadBays(OBJECT *obj, int *bays);                        // 0x43b190
+
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+int g_FarpBays[8];                                           // 0x817360
+
+extern "C" {
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
+void Unknown433040(OBJECT *obj);                             // 0x433040
+void Unknown433160(OBJECT *obj);                             // 0x433160
+void Unknown433f10(OBJECT *obj);                             // 0x433f10
+void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
+void Unknown502d10(char *name, int *model);                  // 0x502d10
+void ff_StopAll(void);                                       // 0x56c840
+void FarpCheck(VECTOR *pos, OBJECT **farp);                  // 0x448cf0
+}
+
+int Unknown448bc0(OBJECT *obj);                              // 0x448bc0
+void Unknown447c70(OBJECT *obj);                             // 0x447c70
+
+// 0x446f60: reads the FARP positions.
+void LoadFarps(void)
+{
+    g_817644 = 0;
+    g_872398 = 0;
+    g_FarpObject = 0;
+    ParseFile("farppos.def", ParseFarp, 0x2a5a8ead);
+}
+
+// 0x446f90: loads the definition of the FARP.
+void LoadFarpDef(void)
+{
+    g_FarpDef = FindObjDef(0x1104);
+    LoadItem(g_FarpDef);
+    if (!g_Multiplayer)
+        g_817648 = 0;
+}
+
+// Sends the state of the player's object to the server.
+inline void SendPlayerState(OBJECT *obj, int kind)
+{
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_Player) {
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, kind);
+        if (g_Msg.len > 0)
+            NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+    }
+}
+
+// 0x447af0: near: the compiler drops the second test of `replay` (4
+// bytes). Refuels and rearms the helicopter of the player.
+int FarpRefuel(OBJECT *obj)
+{
+    if (obj == g_Player) {
+        QueueRadio(obj, g_RefuelSound);
+        if (g_71e4f0)
+            SetBay(obj, 6, 500);
+        Unknown433f10(obj);
+        SendPlayerState(obj, 3);
+        RearmHeli(obj);
+        if (g_Multiplayer) {
+            int replay = g_Replay;
+            OBJECT *player = g_Player;
+
+            if (!replay && g_9f2194 && obj == player) {
+                g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
+                if (g_Msg.len > 0)
+                    NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+            } else if (replay && obj == player)
+                Unknown433040(obj);
+        }
+    }
+    return 0;
+}
+
+// 0x447c10: tests the player against the FARP of a multiplayer game.
+void FarpPlayer(OBJECT *obj)
+{
+    VECTOR pos;
+
+    if (g_Multiplayer && obj == g_Player && !GetState4() && g_GameType != 2) {
+        pos = obj->pos;
+        FarpCheck(&pos, &g_FarpObject);
+    }
+}
+
+// 0x447f20: near: retail shares the `return 0` of the second branch with
+// the third (tail merge). Rearms (1), unloads one (-1) or all (0) of the bays of a
+// helicopter.
+int FarpBays(OBJECT *obj, int how)
+{
+    int bay;
+
+    if (!g_71e4f1)
+        return 0;
+    if (how == 1) {
+        bay = FreeBay(obj);
+        if (bay == -1)
+            return 0;
+        SetBay(obj, 3, bay);
+        return 1;
+    }
+    if (how == -1) {
+        bay = FindBayWeapon(obj, 3);
+        if (bay == -1)
+            return 0;
+        ClearBay(obj, bay);
+        return 1;
+    }
+    if (how == 0) {
+        bay = FindBayWeapon(obj, 3);
+        if (bay == -1)
+            return 0;
+        do {
+            ClearBay(obj, bay);
+        } while ((bay = FindBayWeapon(obj, 3)) != -1);
+    }
+    return 1;
+}
+
+// 0x448b90
+void FarpCheckPlayer(OBJECT *obj)
+{
+    if (obj == g_Player && Unknown448bc0(obj) <= 0x1800)
+        Unknown447c70(obj);
+}
+
+// 0x448e00: tests that an object is a FARP.
+int IsFarp(OBJECT *obj)
+{
+    if (g_Multiplayer && obj == g_FarpObject)
+        return 0;
+    return (int)obj->used == g_FarpDef;
+}
+
+// 0x448e30: loads the models of the FARP.
+void LoadFarpModels(void)
+{
+    int i;
+
+    for (i = 0; i < 9; i++) {
+        if (strlen(g_FarpNames[i]))
+            Unknown502d10(g_FarpNames[i], g_FarpModels[i]);
+    }
+}
+
+// Maps the shared memory.
+inline void *MapShared(void)
+{
+    FARPMAP *m;
+
+    m = g_FarpMap = (FARPMAP *)malloc(sizeof(FARPMAP));
+    m->handle = CreateFileMapping((HANDLE)0xffffffff, 0, PAGE_READWRITE, 0, 0x2c, g_MapName);
+    if (m->handle == 0)
+        return 0;
+    return m->view = MapViewOfFile(m->handle, FILE_MAP_WRITE, 0, 0, 0);
+}
+
+// 0x4492e0: rearms the helicopter of the player at the FARP of a
+// multiplayer game and tells the server.
+void FarpRearmPlayer(OBJECT *obj)
+{
+    if (g_Multiplayer && obj == g_Player) {
+        if (!g_817648) {
+            Unknown433160(obj);
+            return;
+        }
+        LoadBays(obj, g_FarpBays);
+        RearmHeli(obj);
+        if (!g_Replay) {
+            if (g_9f2194 && obj == g_Player) {
+                g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 2);
+                if (g_Msg.len > 0)
+                    NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+            }
+        } else
+            Unknown433040(obj);
+    }
+}
+
+// 0x449390: opens the shared memory of the FARP.
+void OpenFarpMap(void)
+{
+    ff_StopAll();
+    g_817684 = (int *)MapShared();
+    memset(g_817684, 0, sizeof(g_817658));
+    memset(g_817658, 0, sizeof(g_817658));
+    g_817650 = 0;
+    g_817688 = 0;
+}
+
+// 0x449410
+void ClearFarp(void)
+{
+    memset(g_817684, 0, sizeof(g_817658));
+    memset(g_817658, 0, sizeof(g_817658));
+    ff_StopAll();
+}
+
+// 0x449440: closes the file mapping.
+void CloseFarpMap(void)
+{
+    if (g_FarpMap) {
+        UnmapViewOfFile(g_FarpMap->view);
+        CloseHandle(g_FarpMap->handle);
+    }
+}

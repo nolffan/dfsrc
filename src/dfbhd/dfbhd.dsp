@@ -184,6 +184,54 @@ SOURCE=.\savegame.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\dlgitems.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dlgmgr.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\missiondlg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\radiomsg.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\triggers.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\farp.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\aiplane.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\flares.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\attach.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\guns.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rockets.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\explode.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\terrain.cpp
 # End Source File
 # Begin Source File

@@ -1,0 +1,65 @@
+// trigger.h -- the triggers of a mission (triggers.cpp, package P3).
+
+#ifndef TRIGGER_H
+#define TRIGGER_H
+
+#include "script.h"
+
+// An action of a trigger (0x20 bytes).
+struct TRIGACTION {
+    int unknown00;                              // +0x00
+    int type;                                   // +0x04
+    int arg;                                    // +0x08
+    int unknown0c;                              // +0x0c
+    int unknown10;                              // +0x10
+    char unknown14[0x20 - 0x14];
+};
+
+// A trigger (0x18 bytes).
+struct TRIGGER {
+    unsigned char flags;                        // +0x00
+    char unknown01[0x04 - 0x01];
+    TRIGACTION *conds;                          // +0x04, the conditions
+    TRIGACTION *actions;                        // +0x08
+    char unknown0c[0x15 - 0x0c];
+    char numconds;                              // +0x15
+    char numactions;                            // +0x16
+    char unknown17;
+};
+
+extern short g_NumAreas;                                     // 0x7158d8
+extern AREA g_Areas[];                                       // 0x70dde8
+extern int g_NumTriggers;                                    // 0x8172dc
+extern TRIGGER *g_Triggers;                                  // 0x8172e0
+extern int g_TriggerPhase;                                   // 0x80e8d4
+extern int g_7fc4c4;                                         // 0x7fc4c4
+extern int g_8172d8;                                         // 0x8172d8
+extern int g_80dacc;                                         // 0x80dacc
+extern int g_80e0d0;                                         // 0x80e0d0
+
+extern "C" {
+void UpdateOutTime(void);                                    // 0x43cf90
+void RunTrigger(TRIGGER *t);                                 // 0x444e60
+void UpdateTriggers(void);                                   // 0x444f80
+int HasAction27(void);                                       // 0x444ff0
+void RunTriggers2(void);                                     // 0x445050
+void RunTriggers4(void);                                     // 0x445090
+void GetTrigValues4458f0(int *a, int *b);                    // 0x4458f0
+void GetTrigValues445910(int *a, int *b);                    // 0x445910
+void PathNodeReached(int who, int path, int node);           // 0x444960
+void PathNodeScript(unsigned int id, int path, int node);    // 0x444990
+void SetTrigBit4449c0(int a, int b);                         // 0x4449c0
+void SetTrigBit4449f0(int a, int b);                         // 0x4449f0
+void SetTrigBit444a20(int a, int b);                         // 0x444a20
+void SetTrigBit444a50(unsigned int a, int b);                // 0x444a50
+void SetTrigBit444a80(unsigned int a, int b);                // 0x444a80
+void SetTrigBit444ab0(unsigned int a, int b);                // 0x444ab0
+void SetTrigBit444ae0(int b, unsigned int a);                // 0x444ae0
+void SetTrigBit444b10(int b, unsigned int a);                // 0x444b10
+void SetTrigBit444b40(int b, unsigned int a);                // 0x444b40
+void SetTrigBit444b70(unsigned int a, unsigned int b);       // 0x444b70
+void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
+void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
+}
+
+#endif
