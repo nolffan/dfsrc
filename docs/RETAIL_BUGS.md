@@ -221,6 +221,10 @@ Sources: `src/dfbhd/`.
 * `LoadPlayers` (0x4da560, `menus.cpp`) accepts a `player_index` of 5
   from dfv.cfg (the test is `> 5`), but there are only five players
   (0..4). The current player is then the memory after the players.
+* `MSense_slider` (0x4e2730, `mnucursor.cpp`) compares the stored
+  sensitivity with the position of the scroll bar, but it stores the
+  position + 4. The test is thus nearly always true, and the text of the
+  slider is written again at each call.
 
 ## The mod tools
 

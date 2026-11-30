@@ -81,7 +81,7 @@ void menus_Init(void)
     int i;
 
     menus_Load();
-    menus_Open();
+    LoadPlayers();
     g_a34708 = 1;
     Unknown467ca0(g_Options.unknown13c);
     if (!g_a34714) {

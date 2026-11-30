@@ -70,7 +70,7 @@ struct PLAYER {
     int unknown2454;                            // +0x2454
     int unknown2458;                            // +0x2458
     int unknown245c;                            // +0x245c
-    char unknown2460[0x2464 - 0x2460];
+    int unknown2460;                            // +0x2460
     char loadout[5][0x258];                     // +0x2464
     char unknown301c[0x3544 - 0x301c];
     int unknown3544;                            // +0x3544
@@ -323,7 +323,6 @@ void menus_Start(void);                                      // 0x4dbce0
 void menus_TextDone(void);                                   // 0x4dccc0
 
 // The other menu files.
-void menus_Open(void);                                       // 0x4da560
 void menus_Sound(char *name, char *bank);                    // 0x4e92f0
 void menus_StopSound(void);                                  // 0x4e92e0
 void menus_Unknown4e92a0(void);                              // 0x4e92a0
@@ -440,7 +439,13 @@ void Unknown56f19c(void *pixels);                            // 0x56f19c
 
 // keyremap.cpp
 void Unknown4e39e0(int pos, char *name);                     // 0x4e39e0
+int keylist_scroll(SCROLLPRIM *s, int pos);                  // 0x4e3420
+void Key_listDOWN(BUTTONPRIM *b, int state);                 // 0x4e3490
 void Unknown4e3e40(int pos, char *name);                     // 0x4e3e40
+int playcreditsnow(BUTTONPRIM *b, int state);                // 0x4e6ae0
+void slip_control(BUTTONPRIM *b, int state);                 // 0x4e6600
+void limit_cyclic(BUTTONPRIM *b, int state);                 // 0x4e66a0
+void rotor_damage(BUTTONPRIM *b, int state);                 // 0x4e6740
 int Maplist_scroll(SCROLLPRIM *s, int pos);                  // 0x4e4f70
 void Map_listUP(BUTTONPRIM *b, int state);                   // 0x4e4fd0
 int MainVol_slider(SCROLLPRIM *s, int pos);                  // 0x4e5020
@@ -610,6 +615,8 @@ extern unsigned int g_BrowseShift;                           // 0xa78f1c
 extern unsigned int g_a78f18;                                // 0xa78f18
 extern int g_a78f28;                                         // 0xa78f28
 extern int g_a8703c;                                         // 0xa8703c
+extern int g_a87034;                                         // 0xa87034
+extern int g_a87038;                                         // 0xa87038
 extern char g_a78ff0[];                                      // 0xa78ff0
 extern char g_HaveJoyAxis0;                                  // 0xe93730
 

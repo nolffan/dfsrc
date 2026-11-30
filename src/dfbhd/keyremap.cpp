@@ -11,6 +11,33 @@
 #include <windows.h>
 #include "menu.h"
 
+// 0x4e3420: the scroll bar "keylist_scroll": the list of the keys.
+int keylist_scroll(SCROLLPRIM *s, int pos)
+{
+    if (pos == -1) {
+        s->pos = 0;
+        g_a8703c = 0;
+        g_a87034 = s->items;
+        Unknown4e39e0(0, g_a78ff0);
+        return g_a87038;
+    }
+    if (g_a8703c != s->pos) {
+        g_a8703c = s->pos;
+        Unknown4e39e0(s->pos, s->button);
+    }
+    return 0;
+}
+
+// 0x4e3490: the buttons "Key_listDOWN" and "Key_listUP".
+void Key_listDOWN(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        scroll_Move(b->scroll, state);
+        g_a8703c = b->scroll->pos;
+        Unknown4e39e0(b->scroll->pos, b->param1);
+    }
+}
+
 // 0x4e4f70: the scroll bar "Maplist_scroll": the keys of the player.
 int Maplist_scroll(SCROLLPRIM *s, int pos)
 {
@@ -240,6 +267,54 @@ int altlckonoff(BUTTONPRIM *b, int state)
     return g_Options.AltLock;
 }
 
+// 0x4e6600: the button "slip_control".
+void slip_control(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2454 == 1) {
+            b->pending |= 4;
+        } else if (b->state == 2) {
+            b->pending ^= 4;
+            b->state = 0;
+        }
+    } else {
+        g_Pilot->unknown2454 ^= state;
+    }
+    b->unknown2ec = g_Pilot->unknown2454;
+}
+
+// 0x4e66a0: the button "limit_cyclic".
+void limit_cyclic(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2458 == 1) {
+            b->pending |= 4;
+        } else if (b->state == 2) {
+            b->pending ^= 4;
+            b->state = 0;
+        }
+    } else {
+        g_Pilot->unknown2458 ^= state;
+    }
+    b->unknown2ec = g_Pilot->unknown2458;
+}
+
+// 0x4e6740: the button "rotor_damage".
+void rotor_damage(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2460 == 1) {
+            b->pending |= 4;
+        } else if (b->state == 2) {
+            b->pending ^= 4;
+            b->state = 0;
+        }
+    } else {
+        g_Pilot->unknown2460 ^= state;
+    }
+    b->unknown2ec = g_Pilot->unknown2460;
+}
+
 // 0x4e6920: the button "playintro".
 int playintro(BUTTONPRIM *b, int state)
 {
@@ -367,4 +442,14 @@ void CB_ParticleDensity(BUTTONPRIM *b, int state)
             g_Options.particle_density = 0;
     }
     b->unknown2ec = g_Options.particle_density;
+}
+
+// 0x4e6ae0: the button "playcreditsnow".
+int playcreditsnow(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        ScreenGoto("Credits");
+        return 1;
+    }
+    return 0;
 }
