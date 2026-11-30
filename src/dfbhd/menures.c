@@ -186,7 +186,7 @@ void mnu_Draw(void)
  * buttons, the screens and the images. */
 void mnu_Bind(void *cb)
 {
-    button_Unknown572120(cb);
+    button_Bind(cb);
     screen_Bind(cb);
     image_Bind(cb);
 }

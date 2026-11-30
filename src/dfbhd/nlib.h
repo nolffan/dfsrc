@@ -725,6 +725,7 @@ void wnd_Draw(WNDPRIM *w);                                         /* 0x570f80 *
 /* The other primitives of a window and the state of the screen. */
 extern int g_ScreenChanged;                                        /* 0xf663a4 */
 extern int g_ButtonFocus;                                          /* 0xe93a68 */
+extern int (*g_ButtonKeyFunc)(int key);                            /* 0xe93a80 */
 extern struct TEXTPRIM *g_TextEntry;                               /* 0xe93a84 */
 void button_UpdateAll(WNDPRIM *w);                                 /* 0x572670 */
 void button_Keys(void);                                            /* 0x572ca0 */
@@ -879,29 +880,63 @@ void Ghw_GetInterface(GHWAPI *api, int version);                   /* 0x5ab000 *
 extern GHWAPI g_MnuGhw;                                            /* 0xf66400 */
 #endif
 typedef void (*MNUPLAYFUNC)(char *name, char *bank);
-/* A button of the menus (button.c; only the fields that the others use). */
+/* A button of the menus (button.c; [BUTTON], 0x33c bytes). */
+#define PRIM_BUTTON 9
+#define BTN_LEFT 0x01
+#define BTN_CENTER 0x02
+#define BTN_RIGHT 0x04
+#define BTN_ACTIVE_ON_DOWN 0x08
+#define BTN_TEXT_ENTRY 0x10
+#define BTN_NOGROUPINIT 0x20
+#define BTN_BROWSER 0x40
+#define BTN_CHECKBOX 0x80
+typedef int (*BUTTONFUNC)();
 typedef struct BUTTONPRIM {
     char name[32];
     char wnd[32];                       /* +0x020 */
-    char unknown040[0x20];
+    char image[32];                     /* +0x040 */
     char string[32];                    /* +0x060 */
     char font[32];                      /* +0x080 */
-    char unknown0a0[0xa0];
-    char sndDown[24];                   /* +0x140 */
-    char sndHoverIn[24];                /* +0x158 */
-    char sndHoverOut[24];               /* +0x170 */
-    char unknown188[0x54];
+    char dblButton[32];                 /* +0x0a0, DOUBLECLICK_CALLBTN */
+    char dblCallback[32];               /* +0x0c0, DOUBLECLICK_CALLBACK */
+    char callback[32];                  /* +0x0e0, CALLBACK */
+    char hoverIn[32];                   /* +0x100, IN_HOVER_CALLBACK */
+    char hoverOut[32];                  /* +0x120, OUT_HOVER_CALLBACK */
+    char sndDown[24];                   /* +0x140, SOUND */
+    char sndHoverIn[24];                /* +0x158, IN_SOUND */
+    char sndHoverOut[24];               /* +0x170, OUT_SOUND */
+    char param1[32];                    /* +0x188 */
+    char param2[32];                    /* +0x1a8 */
+    BUTTONFUNC callbackFn;              /* +0x1c8 */
+    BUTTONFUNC hoverInFn;               /* +0x1cc */
+    BUTTONFUNC hoverOutFn;              /* +0x1d0 */
+    BUTTONFUNC dblCallbackFn;           /* +0x1d4 */
+    int data;                           /* +0x1d8, of the CALLBACK */
     struct IMAGEPRIM *img;              /* +0x1dc */
     STRINGPRIM *str;                    /* +0x1e0 */
     FONTPRIM *fnt;                      /* +0x1e4 */
     char unknown1e8[0x100];
     struct SCROLLPRIM *scroll;          /* +0x2e8 */
     int unknown2ec;
-    int x, y;                           /* +0x2f0 */
-    char unknown2f8[0x20];
+    int x, y, w, h;                     /* +0x2f0 */
+    unsigned int flags;                 /* +0x300, BTN_* */
+    float scale;                        /* +0x304 */
+    int intensity;                      /* +0x308, 0x10000 is 1 */
+    unsigned int time;                  /* +0x30c, GetTickCount: the end of the press */
+    int state;                          /* +0x310: 2 selected, 3 its group is selected */
+    unsigned int pending;               /* +0x314, 2: activate */
     int laidOut;                        /* +0x318 */
     int x0, y0, x1, y1;                 /* +0x31c, the rectangle */
+    int key;                            /* +0x32c, of [ESCAPE] and [ENTER] */
+    int unknown330[2];
+    unsigned int group;                 /* +0x338, bit 31: ... */
 } BUTTONPRIM;
+/* A callback of the game by its name (button_Bind; 0x28 bytes). */
+typedef struct BUTTONCB {
+    char name[32];
+    BUTTONFUNC fn;                      /* +0x20 */
+    int data;                           /* +0x24 */
+} BUTTONCB;
 extern int g_MnuWidth;                                             /* 0xf663b8 */
 extern int g_MnuHeight;                                            /* 0xf663a8 */
 extern float g_MnuScaleX;                                          /* 0xf663ac, width / 800 */
@@ -1034,7 +1069,7 @@ int button_Parse(MNUBLOCK *b);                                     /* 0x571820 *
 int button_ParseEscape(MNUBLOCK *b);                               /* 0x571dd0 */
 int button_ParseEnter(MNUBLOCK *b);                                /* 0x571f40 */
 void button_DestroyAll(void);                                      /* 0x5720b0 */
-void button_Unknown572120(void *cb);                               /* 0x572120 */
+void button_Bind(BUTTONCB *cb);                                    /* 0x572120 */
 void button_Timer(void);                                           /* 0x572620 */
 int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b));  /* 0x577fe0 */
 

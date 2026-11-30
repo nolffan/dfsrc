@@ -178,6 +178,10 @@ Sources: `src/dfbhd/`.
   pair also becomes an item of type 0 of the screen.
 * `screen_Close` (`screen.c`, 0x570720) calls `cursor_Clear` (0x5774c0)
   with the name of the cursor, but `cursor_Clear` has no parameter.
+* `button_SetGroup` (`button.c`, 0x5724e0) selects the default button
+  of a group by its name and then calls the CALLBACK of that button
+  without a test for 0. A default button without a callback thus makes
+  a call to address 0.
 
 * `gate_Open` (`gateapi.c`, 0x5b9870) stops its search for a free local
   port with `if (!++localport >= 0xffff)`. The left side is 0 or 1, thus
