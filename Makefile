@@ -15,7 +15,8 @@
 # /repo, as you.
 
 IMAGE     ?= dfsrc-build
-CONTAINER ?= dfsrc-build
+# One name for each run: two runs at once (agents in parallel) must not collide.
+CONTAINER ?= dfsrc-build-$(shell date +%s%N)
 
 # Your disc images, if they are not in isos/: DFSRC_ISOS=<directory>
 # (mounted read-only). DFSRC_IMAGE_CHECK=0 accepts images that are not in
