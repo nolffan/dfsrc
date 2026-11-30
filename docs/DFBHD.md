@@ -305,6 +305,15 @@ linkage has no unwind state for its own `new` expressions either
   of the parameters: `AddHull` (0x4f3e60) puts its `fild` temporary into
   the slot of the first parameter only when the second one (stored to a
   `char` field) is an `int`, not a `char`.
+* (P3) A float field that is set to `0.0f` is a `movl $0` store; an
+  integer zero can make VC6 take a zero register for all the zero stores
+  of the function (`VEHMSG`'s time +0x08: `VehicleDead` 0x450d50,
+  `VehicleFloat` 0x454150).
+* (P3) A loop over an array with an index (`a[i]`) puts the start address
+  of the induction pointer after the test of the count; the same loop with
+  a pointer that the `for` sets puts it before the test (`LoadPlaneDef`
+  0x44b500, `VehicleSink` 0x453e20). A `do`-`while` behind an `if` of the
+  count also puts it after the test (`UpdateVehMsgs` 0x44b9c0).
 
 Known so far:
 
