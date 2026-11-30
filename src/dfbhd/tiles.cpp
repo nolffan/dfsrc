@@ -170,6 +170,149 @@ void DrawTerrainView(void)
     v.unknown70 = 0;
     DrawTerrain(&v);
 }
+extern "C" {
+void Unknown497f50(void);                                    // 0x497f50
+void Unknown4f56e0(void);                                    // 0x4f56e0
+void UpdateLights(void);                                     // 0x50cdb0
+void AddWeaponCrater(int x, int y, int kind);                // 0x53f8f0
+void AddSizedCrater(int x, int y, int kind, int size);       // 0x53f9a0
+void InvalidateTargets2(int *lo, int *hi);                   // 0x53fa20
+void Unknown53fa50(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x53fa50
+int Unknown5400a0(int a, int b, int c);                      // 0x5400a0
+void Unknown4ebc70(int a, int b, int c);                     // 0x4ebc70
+void UpdateTerrainLights(void);
+void MapCrater(int x, int y, int kind);
+void MapMarkPoint(int x, int y, int a, int b);
+int TerrainRay(VECTOR *a, VECTOR *dir, int len);
+int TerrainFn543330(int a, int b);
+void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);
+void ClearPair(int *a, int *b);
+void TerrainFn543500(int a, int b, int c, int d);
+void MapUpdateBox(VECTOR *lo, VECTOR *hi);
+void SetLodDist(int d);
+}
+
+extern "C" int g_Unknown7c72c0;                              // 0x7c72c0
+extern "C" char g_NoText[];                                  // 0x71e014
+
+// The search of the files of a directory (0x11c bytes).
+struct FINDINFO {
+    int found;                                  // +0x00
+    int unknown04;
+    int unknown08;
+    char name[0x100];                           // +0x0c
+};
+
+class FileFind {
+public:
+    char *unknown00;                            // +0x00
+    int unknown04;
+    int unknown08;
+    int found;                                  // +0x0c
+    int unknown10;                              // +0x10
+    int unknown14;                              // +0x14
+    char name[0x100];                           // +0x18
+    char *unknown118;                           // +0x118
+
+    FileFind();                                                  // 0x543560
+    ~FileFind();                                                 // 0x5435c0
+    int Get(FINDINFO *f);                                        // 0x543b90
+};
+
+// 0x5432c0
+void UpdateTerrainLights(void)
+{
+    Unknown497f50();
+    Unknown4f56e0();
+    if (!g_Unknown7c72c0)
+        UpdateLights();
+}
+
+// 0x5432e0
+void MapCrater(int x, int y, int kind)
+{
+    AddWeaponCrater(x, y, kind);
+}
+
+// 0x543300
+void MapMarkPoint(int x, int y, int a, int b)
+{
+    AddSizedCrater(x, y, a, b);
+}
+
+// 0x543320
+int TerrainRay(VECTOR *a, VECTOR *dir, int len)
+{
+    return 1;
+}
+
+// 0x543330
+int TerrainFn543330(int a, int b)
+{
+    return Unknown5400a0(a, b, 0);
+}
+
+// 0x543350
+void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out)
+{
+    Unknown53fa50(eye, in, out);
+}
+
+// 0x5434e0
+void ClearPair(int *a, int *b)
+{
+    *a = 0;
+    *b = 0;
+}
+
+// 0x543500
+void TerrainFn543500(int a, int b, int c, int d)
+{
+    Unknown4ebc70(a, b, d);
+}
+
+// 0x543520
+void MapUpdateBox(VECTOR *lo, VECTOR *hi)
+{
+    InvalidateTargets2((int *)lo, (int *)hi);
+}
+
+// 0x543540
+void SetLodDist(int d)
+{
+    g_Lod.SetDist(d * (1.0f / 65536.0f));
+}
+
+// 0x543560
+FileFind::FileFind()
+{
+    unknown00 = 0;
+    found = 0;
+    strcpy(name, g_NoText);
+    unknown118 = new char;
+    unknown04 = 0;
+    unknown08 = 0;
+}
+
+// 0x5435c0
+FileFind::~FileFind()
+{
+    if (unknown00)
+        delete unknown00;
+    if (unknown118)
+        delete unknown118;
+}
+
+// 0x543b90
+int FileFind::Get(FINDINFO *f)
+{
+    f->found = found;
+    strcpy(f->name, name);
+    f->unknown04 = unknown10;
+    f->unknown08 = unknown14;
+    return found != 0;
+}
+
 // The definitions of the particle files (the sections of a file, by
 // name): the value type of the std::map whose code (the COMDATs of
 // <map>, <string>, <fstream> and <sstream>) the link put in this object,
