@@ -21,6 +21,27 @@ int g_Ripples[0x140e];                                       // 0xe14db0
 int g_RippleMode;                                            // 0xe19de0
 BITPOS g_StreamPos;                                          // 0xe19de8
 
+extern "C" {
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
+}
+
+// The sun (0xe19db0): its height (in degrees), its direction and its
+// distance, and its place.
+struct SUN {
+    int elev;                                   // 0xe19db0
+    int angle;                                  // 0xe19db4
+    int dist;                                   // 0xe19db8
+    int r;                                      // 0xe19dbc
+    int x;                                      // 0xe19dc0
+    int y;                                      // 0xe19dc4
+    int z;                                      // 0xe19dc8
+    int hx;                                     // 0xe19dcc
+    int hy;                                     // 0xe19dd0
+};
+
+SUN g_Sun;
+
 // 0x536f60
 void ClearRipples(void)
 {
@@ -31,6 +52,56 @@ void ClearRipples(void)
 void SetRippleMode(int mode)
 {
     g_RippleMode = mode;
+}
+
+// 0x5370e0 (near: the order of the first computations): the sun at the
+// height elev (in degrees) and the distance
+// dist.
+void SetSun(int elev, int dist)
+{
+    int a;
+    int r;
+
+    a = (90 - elev) * 65536 / 360;
+    g_Sun.dist = dist;
+    g_Sun.elev = elev;
+    r = ((dist * 1000) << 16) / 60 / 60 / 65;
+    a <<= 16;
+    g_Sun.angle = a;
+    {
+        int c, s;
+
+        SinCos2(a + 0x80000000, &s, &c);
+        g_Sun.r = r;
+        g_Sun.x = FixedMul22(c, r);
+        g_Sun.y = FixedMul22(s, r);
+    }
+    g_Sun.z = 0;
+    g_Sun.hx = g_Sun.x >> 1;
+    g_Sun.hy = g_Sun.y >> 1;
+}
+
+// 0x5371d0: a sun at a random place.
+void RandomSun(void)
+{
+    int elev, dist, a;
+    int c, s;
+    int r;
+
+    elev = FixedMul(0x168, RandomB());
+    dist = RandomB();
+    a = ((90 - elev) * 65536 / 360) << 16;
+    g_Sun.elev = elev;
+    g_Sun.angle = a;
+    g_Sun.dist = dist >> 11;
+    SinCos2(a, &s, &c);
+    r = (((dist >> 11) * 1000) << 16) / 60 / 60 / 65;
+    g_Sun.r = r;
+    g_Sun.x = FixedMul22(c, r);
+    g_Sun.y = FixedMul22(s, r);
+    g_Sun.z = 0;
+    g_Sun.hx = g_Sun.x >> 1;
+    g_Sun.hy = g_Sun.y >> 1;
 }
 
 // 0x5372d0

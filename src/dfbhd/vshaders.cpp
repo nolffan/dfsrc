@@ -193,6 +193,21 @@ void DrawDiamond(VIEWPORT *view, int x, int y, int a, int size, int color)
     DrawViewLine(view, x, y - size, a, x - size, y, a, color);
 }
 
+// 0x52e580: an octagon around the point x, y.
+void DrawOctagon(VIEWPORT *view, int x, int y, int a, int size, int color)
+{
+    int k = size * 45 >> 6;
+
+    DrawViewLine(view, x - size, y, a, x - k, y + k, a, color);
+    DrawViewLine(view, x - k, y + k, a, x, y + size, a, color);
+    DrawViewLine(view, x, y + size, a, x + k, y + k, a, color);
+    DrawViewLine(view, x + k, y + k, a, x + size, y, a, color);
+    DrawViewLine(view, x + size, y, a, x + k, y - k, a, color);
+    DrawViewLine(view, x + k, y - k, a, x, y - size, a, color);
+    DrawViewLine(view, x, y - size, a, x - k, y - k, a, color);
+    DrawViewLine(view, x - k, y - k, a, x - size, y, a, color);
+}
+
 // 0x52e6c0: a triangle that points to the right.
 void DrawTriangle(VIEWPORT *view, int x, int y, int a, int size, int color)
 {

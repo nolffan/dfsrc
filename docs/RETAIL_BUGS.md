@@ -278,6 +278,11 @@ Sources: `src/dfbhd/`.
   `obj->def` for 0.
 * `GetScoreTab` (0x51de20, P10) gives both of its results from the same
   entry of the table at 0xd0c6a0.
+* `DrawZoneMeter` (0x51dc70, P10) finds the largest percent of the zones
+  that hold the player, but its text shows the percent of the last zone
+  that it tested (`pct`, not `best`).
+* `GetLodTile` (0x538770, P10) clamps the level to `n` (`if (l > n - 1)
+  l = n`), one after the last level of the tile.
 * `AddHudTarget` (0x50af40, P9) puts a new target at the index
   count + 1, but it searches only the indices 0 .. count - 1. Thus it
   does not find a target that it added, and it adds the target again at

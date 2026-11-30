@@ -132,7 +132,8 @@ public:
     char name[0x12c - 0x10c];                   // +0x10c
     int drawn;                                  // +0x12c
     int copy;                                   // +0x130, not 0: the model shares the data of another
-    char unknown134[0x13c - 0x134];
+    unsigned int flagsor;                       // +0x134, set in the flags of each surface
+    unsigned int flagsand;                      // +0x138, kept of the flags of each surface
     GPMANIM anim[2];                            // +0x13c
     int animarg;                                // +0x16c
     int animtime;                               // +0x170
@@ -140,9 +141,41 @@ public:
     int animid[2];                              // +0x178
     int id[4];                                  // +0x180
     ~CModel();                                                  // 0x510c90
+    unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
     void Release();                                             // 0x511de0
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
+};
+
+// The description of a surface in a .3DI file.
+struct GPMSURFDESC {
+    char unknown00[0x10];
+    unsigned int flags;                         // +0x10
+    char unknown14[0x38 - 0x14];
+    unsigned char blend;                        // +0x38
+    unsigned char alpha;                        // +0x39
+    char unknown3a[2];
+    unsigned char light;                        // +0x3c
+    unsigned char env;                          // +0x3d
+    char unknown3e[0x60 - 0x3e];
+    unsigned char format;                       // +0x60
+    char unknown61[0xa8 - 0x61];
+    unsigned char flagsa8;                      // +0xa8
+};
+
+// The states of a stage of a material that a surface gives.
+struct GPMSTAGEDESC {
+    char unknown00[0x20];
+    unsigned char op[3];                        // +0x20
+    unsigned char b23;                          // +0x23
+    unsigned char b24;                          // +0x24
+    unsigned char b25;                          // +0x25
+    unsigned char b26;                          // +0x26
+    unsigned char b27;                          // +0x27
+    unsigned char b28;                          // +0x28
+    unsigned char b29;                          // +0x29
+    unsigned char b2a;                          // +0x2a
+    unsigned char b2b;                          // +0x2b
 };
 
 // The six kinds of models of the vertex buffers (the "Model Count" and
@@ -204,10 +237,19 @@ public:
 extern "C" {
 void ClearRipples(void);                                     // 0x536f60
 void SetRippleMode(int mode);                                // 0x536f80
+void SetSun(int elev, int dist);                             // 0x5370e0
+void RandomSun(void);                                        // 0x5371d0
 void SetStreamKeys(struct RKEYS *keys);                      // 0x5374e0
 unsigned char StreamKeyMask(char c);                         // 0x537500
+void InitStreams(int size, int unused, unsigned short *heights); // 0x537580
+void SetStreamColors(GColor fog, GColor ambient);            // 0x5379f0
+void FindStreamTiles(int i, int *ids, int n);                // 0x5380b0
+int GetStreamTile(int i, int id, int unused, struct RTILEINFO *out); // 0x538100
+void FreeStreams(void);                                      // 0x5381c0
+void ResetStreams(void);                                     // 0x538230
 void SetLodDetail(float detail);                             // 0x5382f0
-int FindLod(int i, int a, int b, int c);                     // 0x538720
+int FindLod(int i, int *ids, int n, int max);                // 0x538720
+int GetLodTile(int i, int id, int detail, struct LODINFO *out); // 0x538770
 void FreeLodStreams(void);                                   // 0x538830
 void RestoreLodStreams(void);                                // 0x538880
 void ReportModels(void);                                     // 0x511f70
@@ -232,6 +274,7 @@ void SetModelDrawn(CModel *m);                               // 0x518b50
 void PrintVBStats(void);                                     // 0x512b00
 void FreeModelLists(void);                                   // 0x514c80
 void DrawModelEx(int a, int b, int c, int d, int e, int f, int g); // 0x515280
+void MakeStageDesc(struct GPMSTAGEDESC *d, struct GPMSURFDESC *s); // 0x517c60
 void RestoreModelShaders(void);                              // 0x517d20
 void FreeModelBuffers(void);                                 // 0x518080
 
@@ -239,26 +282,46 @@ void FreeModelBuffers(void);                                 // 0x518080
 void LoadWeatherModels(void);                                // 0x50e6f0
 void ClearWeatherModels(void);                               // 0x50e7d0
 void InitWeather(void);                                      // 0x50e7f0
+void DrawRain(void);                                         // 0x50ea20
+int SunOnWater(int depth, VECTOR *out);                      // 0x50edd0
+void DrawSnow(void);                                         // 0x50f190
+void DrawSunGlare(void);                                     // 0x50f490
 CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cpp)
 
 // scores.cpp
 void InitScores(void);                                       // 0x519180
+int CountSavedGames(void);                                   // 0x5192f0
+void SlotInfo(int player, int slot, char *out);              // 0x519360
 void ScoreSlot(int a, int b);                                // 0x519460
+void DrawSlots(struct VIEWPORT *view, int load);             // 0x519480
+void DrawTimeBar(struct VIEWPORT *view, int x, int y);       // 0x519940
+void DrawStatHeader(int y, int color);                       // 0x519ca0
+void StartScores(void);                                      // 0x519a40
 void InitScoreScroll(void);                                  // 0x51a2b0
+char *GameTypeName(int type);                                // 0x51b020
 void DrawQuitBox(struct VIEWPORT *view);                     // 0x51b120
+void DrawAskBox(struct VIEWPORT *view, int x, int y);        // 0x51b1b0
+void BriefingPage(int d);                                    // 0x51b240
+void DrawBriefing(void);                                     // 0x51b2f0
+void DrawTextLog(struct VIEWPORT *view, int x, int unused, int y); // 0x51c580
 void ShowScoreText(char *text);                              // 0x51c630
 void SetStatsTitle(char *title, int mode);                   // 0x51c660
 void SetStatsName(char *name);                               // 0x51c6a0
+void ShowObjective(int i, int win, int show);                // 0x51c6d0
+void DrawDirectives(struct VIEWPORT *view);                  // 0x51c7b0
 void ToggleMarks(void);                                      // 0x51d360
 void ScrollScores(int n);                                    // 0x51dc30
+void DrawZoneMeter(struct VIEWPORT *view, int x, int y);     // 0x51dc70
 void GetScoreTab(int i, int *a, int *b);                     // 0x51de20
 void FreeScoreIcons(void);                                   // 0x51de40
 
 // ocean.cpp
+void DrawMarks(int a, int b, int c, int d, int e, int f);    // 0x51dea0
 void UpdateMarks(int dt);                                    // 0x51e030
 void ClearMarks(void);                                       // 0x51e070
 void CreateOceanTarget(void);                                // 0x51ea30
 void FreeOceanTarget(void);                                  // 0x51eb60
+void FreeOceanMaterials(void);                               // 0x51ea70
 void FreeOceanVB(void);                                      // 0x51eb80
 void InitOceanVB(void);                                      // 0x51eb90
 void DrawOcean(void);                                        // 0x520f80
@@ -268,9 +331,14 @@ void DrawOceanFrom(PLACE *p);                                // 0x520fd0
 void DrawObject(OBJECT *obj, int a, int b);                  // 0x521d80
 void DrawPlayerIn(OBJECT *obj);                              // 0x5220c0
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0
+void SetObjectLights(OBJECT *obj);                           // 0x523b50
+void PrepareRender(void);                                    // 0x523370
+void MarkVehicleParts(void);                                 // 0x523380
+void DrawReflection(void);                                   // 0x524b50
 int ObjectMask(OBJECT *obj, int bit);                        // 0x524c10
 void ClearRenderItems(void);                                 // 0x526060
 int AddRenderItem(int a, int b, int c, int d);               // 0x526070
+void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0
 
 // scorch.cpp
 void InitScorch(void);                                       // 0x527050
@@ -290,6 +358,18 @@ void FreeObjectScars(OBJECT *obj);                           // 0x528e50
 int GetShaderVersion(void);                                  // 0x52a900
 void InitShaderCaps(void);                                   // 0x52a910
 void FreeShaderTargets(void);                                // 0x52a970
+void FreeShaderMaterials(void);                              // 0x52aef0
+void DrawCameraView(void);                                   // 0x52b0d0
+void DrawSightView(PLACE *p, int a, int b);                  // 0x52b160
+void DrawZoomView(PLACE *p, int a);                          // 0x52b250
+void DrawWideView(PLACE *p, int a);                          // 0x52b320
+void DrawShaderGlow(void);                                   // 0x52b3e0
+void DrawShaderBlur(int a);                                  // 0x52b5b0
+void DrawWorldView(PLACE *place, int fov, float aspect, int a, int b, int c, DWORD color); // 0x52b7e0
+void DrawShaderTargets(void);                                // 0x52bdb0
+void DrawShaderPass0(void);                                  // 0x52bf30
+void DrawShaderPass1(void);                                  // 0x52bf40
+void DrawShaderPass(int a);                                  // 0x52c630
 void CreateShaderTargets(void);                              // 0x52afd0
 void DrawShaderRect(void);                                   // 0x52b050
 int IsThirdPerson(void);                                     // 0x52ce00
@@ -304,6 +384,7 @@ void DrawMenuText(struct VIEWPORT *view, int x, int y, int a, char *text, struct
 void DrawViewTextFlags(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color, int align, int flags); // 0x52dec0
 void DrawMenuTextFlags(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color, int align, int flags); // 0x52df70
 void DrawViewTextA(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color, int align); // 0x52dff0
+void DrawViewLineB(struct VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52cf50
 void DrawViewLine(struct VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d600
 void ResetViewClip(struct VIEWPORT *view);                   // 0x52e250
 void SetViewClip(struct VIEWPORT *view, int x0, int y0, int x1, int y1); // 0x52e290
@@ -311,6 +392,7 @@ void DrawFrame(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int a, int
 void FillFrame(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void FillBox(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int a, int color); // 0x52e440
 void DrawDiamond(struct VIEWPORT *view, int x, int y, int a, int size, int color); // 0x52e4e0
+void DrawOctagon(struct VIEWPORT *view, int x, int y, int a, int size, int color); // 0x52e580
 void DrawTriangle(struct VIEWPORT *view, int x, int y, int a, int size, int color); // 0x52e6c0
 void DrawPlus(struct VIEWPORT *view, int x, int y, int a, int size, int color); // 0x52e730
 void DrawCross(struct VIEWPORT *view, int x, int y, int a, int size, int color); // 0x52e780
@@ -319,11 +401,19 @@ void DrawCross(struct VIEWPORT *view, int x, int y, int a, int size, int color);
 void InitShadowStates(void);                                 // 0x534610
 void ReleaseShadowBuffers(void);                             // 0x5347c0
 void InitShadowDepth(void);                                  // 0x534800
+void InitShadowLight(void);                                  // 0x534810
 GMaterial *LoadShadowMaterial(char *name);                   // 0x534af0
 void RestoreShadowStates(void);                              // 0x534b50
 void CreateShadowTargets(void);                              // 0x534b60
 void FreeShadowTargets(void);                                // 0x534ba0
 void RemoveShadow(OBJECT *obj);                              // 0x534bd0
+int AddShadow(OBJECT *obj, int kind);                        // 0x534c20
+void DrawShadows(void);                                      // 0x5354a0
+void ShadowLightsOff(void);                                  // 0x536070
+void ShadowLightsOn(void);                                   // 0x5360b0
+void SetShadowTime(int t, int n);                            // 0x536100
+void CreateShadowTarget2(void);                              // 0x536170
+void FreeShadowTarget2(void);                                // 0x536190
 
 // shaders.cpp, vshaders.cpp, shadow.cpp
 void InitShaders(int flags);                                 // 0x52e7e0

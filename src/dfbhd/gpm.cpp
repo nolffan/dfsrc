@@ -177,6 +177,41 @@ void MakeModelIds(void)
     }
 }
 
+// The reports of the lists of the models of each kind (not written yet).
+void ReportList(int a, std::deque<CSegmented1 *> *list, int mem);   // 0x513240
+void ReportList(int a, std::deque<CSegmented2 *> *list, int mem);   // 0x513780
+void ReportList(int a, std::deque<CSegTangent *> *list, int mem);   // 0x512c00
+void ReportList(int a, std::deque<CSkinned *> *list, int mem);      // 0x5141d0
+void ReportList(int a, std::deque<CSkinTangent *> *list, int mem);  // 0x514710
+void ReportList(int a, std::deque<CSkinnedOld *> *list, int mem);   // 0x513ca0
+extern "C" void ReportModelCount(void);                      // 0x5120c0
+
+// 0x512b00: the counts of the models (in video memory, then in system
+// memory) and the memory of the vertex buffers.
+void PrintVBStats(void)
+{
+    int total;
+    int i;
+
+    ReportModelCount();
+    ReportList(0, &CModelList<CSegmented1>::s_Vid, 2);
+    ReportList(0, &CModelList<CSegmented2>::s_Vid, 2);
+    ReportList(0, &CModelList<CSegTangent>::s_Vid, 2);
+    ReportList(0, &CModelList<CSkinned>::s_Vid, 2);
+    ReportList(0, &CModelList<CSkinTangent>::s_Vid, 2);
+    ReportList(0, &CModelList<CSkinnedOld>::s_Vid, 2);
+    ReportList(0, &CModelList<CSegmented1>::s_Sys, 1);
+    ReportList(0, &CModelList<CSegmented2>::s_Sys, 1);
+    ReportList(0, &CModelList<CSegTangent>::s_Sys, 1);
+    ReportList(0, &CModelList<CSkinned>::s_Sys, 1);
+    ReportList(0, &CModelList<CSkinTangent>::s_Sys, 1);
+    ReportList(0, &CModelList<CSkinnedOld>::s_Sys, 1);
+    total = 0;
+    for (i = 0; i < g_NumVB; i++)
+        total += g_VBs[i].size;
+    sprintf(g_ModelText, "Total VB Usage: %3.2fMb\n", total * (1.0f / 1048576.0f));
+}
+
 // 0x514c80: releases the vertex and index buffers of the models.
 void FreeModelLists(void)
 {
@@ -214,6 +249,84 @@ void GetIdList(int **list, unsigned int *count)
         *list = g_ModelIds;
     if (count)
         *count = g_NumModelIds;
+}
+
+// 0x5163f0: the flags of the material of the surface s.
+unsigned int CModel::SurfFlags(GPMSURFDESC *s)
+{
+    unsigned int f = 0;
+
+    if (s->blend == 1)
+        f = 0x200;
+    if (s->blend == 2)
+        f |= 0x600;
+    if (s->alpha == 0)
+        f |= 0x20;
+    if (s->alpha == 1)
+        f |= 0x20;
+    if (s->alpha == 2)
+        f |= 0x50;
+    if (s->light == 2)
+        f |= 1;
+    if (s->light == 3)
+        f |= 0xb;
+    if (s->light == 4)
+        f |= 2;
+    if (s->light == 5)
+        f |= 8;
+    if (s->light > 1)
+        f |= 0x100000;
+    if (s->light <= 2)
+        f |= 0x20000;
+    if (s->flags & 2)
+        f |= 0x40000;
+    if (s->flags & 4)
+        f |= 0x40000;
+    if (s->flags & 8)
+        f |= 0x1000000;
+    if (s->env && (s->flagsa8 & 8))
+        f |= 0x2000000;
+    if (s->flags & 1)
+        f |= 0x400000;
+    return (flagsand & f) | flagsor;
+}
+
+// 0x517c60: the states of the stage of the material of the surface s.
+// near: retail adds 1 to the whole register of the test (inc ebx).
+void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
+{
+    char alpha1 = s->alpha == 1;
+    char blend1 = s->blend == 1;
+    char tex = s->format == 0x18 || s->format == 0x71 || (s->format & 0xf0) == 0x30;
+    char bump;
+    unsigned char *op;
+
+    bump = s->format == 0x72 || (s->format & 0xf0) == 0x40;
+    op = d->op;
+    memset(op, 0, 12);
+    d->b27 = 3;
+    d->b26 = (alpha1 != 0) + 1;
+    if (tex) {
+        d->b2a = 0;
+        d->b28 = 0;
+        d->b29 = 0;
+        op[0] = 4;
+    } else if (bump) {
+        d->b2a = 0;
+        d->b28 = 0;
+        d->b29 = 0;
+        op[2] = 4;
+    } else {
+        d->b2a = 0;
+        d->b28 = 0;
+        d->b29 = 0;
+    }
+    if (!(s->flags & 0x100)) {
+        d->b24 = 1;
+        d->b23 = 6;
+    }
+    d->b2b = 10;
+    d->b25 = (blend1 != 0) + 1;
 }
 
 // 0x518080
