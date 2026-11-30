@@ -163,7 +163,7 @@ public:
     void GetSize(int *width, int *height);                      // 0x5b8850
     DWORD *Reduce(DWORD *pix, DWORD flags);                     // 0x5b7d30
     void Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
-    int CreateTarget(int width, int height, int format, int levels, DWORD flags); // 0x5b7fe0
+    void CreatePaletted(int width, int height, const BYTE *data, const RGBQUAD *palette, DWORD flags); // 0x5b7fe0
     void InitFromFile(const char *name, DWORD flags);           // 0x5b81b0
     int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
     static void ResetStats();                                   // 0x5b7980
@@ -561,8 +561,8 @@ GTexture *Ghw_LoadTextureFromMemory(const char *name, void *data, int size,
                                     int unused, DWORD flags);   // 0x5a9870
 GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
                             int unused, DWORD flags);           // 0x5a9940
-GTexture *Ghw_CreateTarget(const char *name, int format, int levels, int width,
-                           int height, int unused, DWORD flags); // 0x5a99d0
+GTexture *Ghw_CreatePalettedTexture(const char *name, void *data, void *palette, int width,
+                                      int height, int unused, DWORD flags); // 0x5a99d0: P8 pixels and an RGBQUAD palette
 int Ghw_SetTextureLod(GTexture *t, int lod);                    // 0x5a9a70
 int Ghw_DestroyTexture(GTexture *t);                            // 0x5a9a90
 GMaterial *Ghw_CreateMaterial(GTexture *t, DWORD blend);        // 0x5a9ad0

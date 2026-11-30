@@ -438,8 +438,8 @@ GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
 }
 
 // 0x5a99d0
-GTexture *Ghw_CreateTarget(const char *name, int format, int levels, int width,
-                           int height, int unused, DWORD flags)
+GTexture *Ghw_CreatePalettedTexture(const char *name, void *data, void *palette, int width,
+                                    int height, int unused, DWORD flags)
 {
     GTexture *t;
 
@@ -447,7 +447,7 @@ GTexture *Ghw_CreateTarget(const char *name, int format, int levels, int width,
     if (t)
         return t;
     t = new GTexture(name);
-    t->CreateTarget(width, height, format, levels, flags);
+    t->CreatePaletted(width, height, (const BYTE *)data, (const RGBQUAD *)palette, flags);
     t->SetFlags(flags);
     return t;
 }

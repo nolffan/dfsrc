@@ -44,7 +44,7 @@ extern "C" void Ghw_GetInterface(GHWAPI *api, int version)
         api->fn[0x0f] = (void *)Ghw_LoadTexture;
         api->fn[0x10] = (void *)Ghw_CreateTexture;
         api->fn[0x11] = (void *)Ghw_LoadTextureFromMemory;
-        api->fn[0x12] = (void *)Ghw_CreateTarget;
+        api->fn[0x12] = (void *)Ghw_CreatePalettedTexture;
         api->fn[0x13] = (void *)Ghw_SetTextureLod;
         api->fn[0x14] = (void *)Ghw_DestroyTexture;
         api->fn[0x15] = (void *)Ghw_CreateMaterial;

@@ -604,6 +604,68 @@ void GTexture::Create(int width, int height, void *data, DWORD flags)
         delete pix;
 }
 
+// 0x5b7fe0. Makes the texture (32-bit, with its levels) from 8-bit
+// pixels and a palette of 256 RGBQUAD (none: a grey ramp, the index is
+// also the alpha). The scopes of surf and of the counters let retail
+// put the counter of the palette loop in the stack slot of surf.
+void GTexture::CreatePaletted(int width, int height, const BYTE *data,
+                              const RGBQUAD *palette, DWORD flags)
+{
+    int levels, n;
+    PALETTEENTRY pal[256];
+
+    if (flags & 0x10000000)
+        return;
+    m_0c = width;
+    m_10 = height;
+    m_Size = width * height * 4;
+    g_TexMem += m_Size;
+    levels = 0;
+    for (n = m_0c < m_10 ? m_0c : m_10; n > 2; n >>= 1)
+        levels++;
+    if (levels > 4)
+        levels = 4;
+    m_68 = levels;
+    if (flags & 0x40000)
+        m_68 = 1;
+    if (flags & 0x80000)
+        m_68 = m_68 > 3 ? 3 : m_68;
+    D3DXCreateTexture(g_Ghw.m_pDevice, m_0c, m_10, m_68, 0, D3DFMT_A8R8G8B8,
+                      D3DPOOL_MANAGED, &m_pTex);
+    if (!m_pTex)
+        return;
+    Ghw_StatAdd(1, m_Size);
+    if (palette) {
+        int i;
+        for (i = 0; i < 256; i++) {
+            pal[i].peRed = palette[i].rgbRed;
+            pal[i].peGreen = palette[i].rgbGreen;
+            pal[i].peBlue = palette[i].rgbBlue;
+            pal[i].peFlags = palette[i].rgbReserved;
+        }
+    } else {
+        int i;
+        for (i = 0; i < 256; i++)
+            pal[i].peRed = pal[i].peGreen = pal[i].peBlue = pal[i].peFlags = (BYTE)i;
+    }
+    {
+        IDirect3DSurface8 *surf;
+        RECT r;
+
+        if (m_pTex->GetSurfaceLevel(0, &surf) >= 0) {
+            r.left = 0;
+            r.top = 0;
+            r.right = width;
+            r.bottom = height;
+            D3DXLoadSurfaceFromMemory(surf, 0, 0, data, D3DFMT_P8, width, pal, &r,
+                                      D3DX_FILTER_NONE, 0);
+            surf->Release();
+        }
+    }
+    if (m_68 > 1)
+        D3DXFilterTexture(m_pTex, 0, 0, D3DX_FILTER_BOX);
+}
+
 // 0x5b81b0. near: retail keeps a test of flag 0x100000 whose two
 // formats are the same.
 // Loads the texture from a file with D3DX (flag 0x10000000:
