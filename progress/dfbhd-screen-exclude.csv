@@ -412,3 +412,4 @@ addr,reason
 0x005aae50,"NOT A FUNCTION: interior block of 0x005aadf0: decoded from that start, 0x005aae4e is `mov dword ptr [0xe96744],eax` (a3 44 67 e9 00), so 0x005aae50 is inside it; nothing calls or jumps to 0x005aae50 from outside it and no copy of the address is in the file"
 0x005aaf09,NOT A FUNCTION: interior block of 0x005aadf0: 0x005aae61 `jne 0x5aaf09` (0f 85 a2 00 00 00) in that function branches to it; nothing calls or jumps to 0x005aaf09 from outside it and no copy of the address is in the file
 0x005ab21c,NOT A FUNCTION: interior block of 0x005ab210: 0x005ab216 `jne 0x5ab21c` (75 04) in that function branches to it; nothing calls or jumps to 0x005ab21c from outside it and no copy of the address is in the file
+0x004e6e6f,"NOT A FUNCTION: interior of Gamma_slider 0x004e6e40 (P8, keyremap.cpp): 0x004e6e6f `call 0x5c1d08` follows the fadds at 0x004e6e6a inside it; nothing calls or jumps to 0x004e6e6f from outside it"
