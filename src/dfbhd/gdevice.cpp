@@ -246,6 +246,12 @@ int GHW::Log(const char *msg)
     return 0;
 }
 
+// 0x5b09a0. Not inline: GTexture::InitFromMemory calls it.
+int GHW::GetTexOption()
+{
+    return m_TexOption;
+}
+
 // 0x5b1730
 void GHW::GetCurrentCaps(GHWCAPS *caps)
 {

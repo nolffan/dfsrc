@@ -324,7 +324,8 @@ public:
     struct GFORCEDPERM *m_pForced;  // +0x07c: the permutations to use (blend -1 ends it)
     char m_80[0x98 - 0x80];
     int m_b16Bit;                   // +0x098: 16-bit textures
-    char m_9c[0xac - 0x9c];
+    int m_TexOption;                // +0x09c: GTexture::InitFromMemory takes another way when set
+    char m_a0[0xac - 0xa0];
     int m_ForceStates;              // +0x0ac: set the render states also when they seem set
     int m_b0;                       // +0x0b0
     int m_bStencil;                 // +0x0b4
@@ -361,6 +362,7 @@ public:
     int Reset();                                                // 0x5b06d0
     int Shutdown();                                             // 0x5b0750
     int Log(const char *msg);                                   // 0x5b0780
+    int GetTexOption();                                         // 0x5b09a0
     void LogSysInfo(FILE *f);                                   // 0x5af3b0
     void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_Adapter
     void Flush();                                               // 0x5b1750
