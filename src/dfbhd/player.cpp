@@ -32,6 +32,13 @@ void SelectWeapon(WEAPON *w);                                // 0x487270
 int PickupWeapon(OBJECT *obj, OBJECT *item);
 void ToggleScope(void);
 int Distance(int a, int b, int c);                           // 0x55e6a0
+void NearestFlagBase(void);
+int DropWeapon(OBJECT *obj);
+int SelectWeaponId(int n);
+void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
+int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90 (weapon.cpp)
+void SendShot(OBJECT *obj, int a, int b, int v0, int v1, int v2, int v3, int v4,
+              int v5, int x, int y, int z, int yaw, int pitch, int flags); // 0x423830 (clientmsg.cpp: short a, b, char flags)
 void NearestBase(void);
 void LowerWeapon(int raise);
 void ResetZoom(void);
@@ -78,8 +85,8 @@ int g_ShownLevel;                                            // 0x96c6e0
 // 0x488920: can obj fire its weapon? (the player: a weapon with a
 // first-person model and its ammunition, not in a vehicle that the flag
 // 0x7f2dd0 blocks; another object: not in a vehicle)
-// near: retail jumps from the test of the vehicle of another object to
-// the last return 0 (a merged tail).
+// Retail jumps from the test of the vehicle of another object to the last
+// return 0: a goto to it gives the same code.
 int PlayerCanFire(OBJECT *obj)
 {
     WEAPON *w;
@@ -91,7 +98,7 @@ int PlayerCanFire(OBJECT *obj)
         w = CURWEAPON(obj);
         if (obj != g_PlayerState.player) {
             if (obj->attached)
-                return 0;
+                goto no;
             if (w && (def = w->def) != 0 && (def->flags & 0x10) && !AmmoCount(def->ammoclass, obj))
                 return 0;
         } else {
@@ -103,7 +110,7 @@ int PlayerCanFire(OBJECT *obj)
             if (!w->def->fpmodel)
                 return 0;
             if (obj->attached && (obj->attached->def->flags & 0x20) && g_7f2dd0)
-                return 0;
+no:             return 0;
         }
     }
     return 1;
@@ -182,6 +189,39 @@ void SetTarget(OBJECT *obj)
         g_PlayerState.unknown240 = (int)obj;
 }
 
+// 0x4890f0: in the games of the types 7 and 8, the nearest base of the
+// side of the player (the object kinds 0x1002, 0x1004, 0x1007, 0x1006 for
+// the sides 1..4) is his target.
+// near: retail keeps the player in edi (loaded again after the call) and
+// the pointer and the counter of the loop in stack slots (as NearestBase).
+void NearestFlagBase(void)
+{
+    int best;
+    int i;
+    OBJECT **p;
+    OBJECT *b;
+    int d;
+
+    if ((g_GameType == 7 || g_GameType == 8) && g_PlayerState.unknown23c > 1) {
+        best = 0x7fffffff;
+        for (i = 0, p = g_PlayerState.objects; i < g_PlayerState.unknown23c; i++, p++) {
+            b = *p;
+            if (b && b->def
+                && (g_PlayerState.player->side != 2 || b->def->kind == 0x1004)
+                && (g_PlayerState.player->side != 1 || b->def->kind == 0x1002)
+                && (g_PlayerState.player->side != 3 || b->def->kind == 0x1007)
+                && (g_PlayerState.player->side != 4 || b->def->kind == 0x1006)) {
+                d = Distance(abs(abs(g_PlayerState.player->pos.x - b->pos.x)),
+                             abs(abs(g_PlayerState.player->pos.y - b->pos.y)), 0);
+                if (d < best) {
+                    g_PlayerState.unknown240 = (int)*p;
+                    best = d;
+                }
+            }
+        }
+    }
+}
+
 // 0x489200: in the games of the types 7 and 8, the nearest base of the
 // side of the player (the object types 0xffb and 0xffd) is his target.
 // near: retail keeps the pointer and the counter of the loop in stack
@@ -210,6 +250,49 @@ void NearestBase(void)
             }
         }
     }
+}
+
+// The weapon of the player becomes w (and its index, OBJECT+0x178).
+inline void SetPlayerWeapon(OBJECT *pl, WEAPON *w)
+{
+    CURWEAPON(pl) = w;
+    g_PlayerState.player->weapondef = WeaponDefIndex(CURWEAPON(g_PlayerState.player)->def);
+}
+
+// 0x489570: the player takes the weapon n (slot * 25 + place); without
+// it, the first weapon of the slot; else his first weapon. 0 when he has
+// none.
+int SelectWeaponId(int n)
+{
+    OBJECT *pl;
+    WEAPON *w;
+    int slot;
+    int idx;
+    int i;
+
+    pl = g_PlayerState.player;
+    w = g_PlayerState.weapons;
+    if (n != -1) {
+        slot = n / 25;
+        idx = n - slot * 25;
+        if (pl && w[slot * 25 + idx].def) {
+            SetPlayerWeapon(pl, &w[slot * 25 + idx]);
+            return 1;
+        }
+        for (i = 0; i < 25; i++)
+            if (w[slot * 25 + i].def) {
+                if (pl)
+                    SetPlayerWeapon(pl, &w[slot * 25 + i]);
+                return 1;
+            }
+    }
+    for (i = 0; i < 250; i++)
+        if (w[i].def) {
+            if (pl)
+                SetPlayerWeapon(pl, &w[i]);
+            return 1;
+        }
+    return 0;
 }
 
 // 0x489860: a new random direction of the sway of the aim.
@@ -243,6 +326,43 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
     e = g_HudObjects + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
     FIELD(e, 0x2c, int) = 6;
     FIELD(e, 0x30, int) = 10;
+}
+
+// 0x489940: obj throws its weapon (the next one of the player, if he
+// changes) one unit in front of it; a weapon with the flag 0x40 cannot be
+// thrown. The player leaves the vehicle that he controls.
+// near: retail loads the item id of def after the stack fix of the call
+// of WeaponDefIndex (scheduling).
+int DropWeapon(OBJECT *obj)
+{
+    WEAPON *w;
+    WEAPONDEF *def;
+    int x;
+    int y;
+    int z;
+    int f;
+    int c;
+    int s;
+
+    w = CURWEAPON(obj);
+    def = w ? w->def : 0;
+    if (!def)
+        return 0;
+    if (g_PlayerState.player->attached && g_PlayerState.player->attached->unknown134 == (int)g_PlayerState.player)
+        SendControl(g_PlayerState.player, g_PlayerState.player->attached, 2);
+    if (g_PlayerState.next)
+        w = g_PlayerState.next;
+    def = w->def;
+    if (def->flags & 0x40)
+        return 0;
+    SinCos2(obj->yaw, &s, &c);
+    x = obj->pos.x + FixedMul22(0x10000, c);
+    y = obj->pos.y + FixedMul22(0x10000, s);
+    z = obj->pos.z;
+    f = ((unsigned int)obj->flags & 0x10 | 0x20) >> 4;
+    SendShot(obj, def->itemid, WeaponDefIndex(def), 0, 0, 0, 0, 0, 0, x, y, z,
+             obj->yaw, obj->pitch, f);
+    return 1;
 }
 
 // 0x489a30

@@ -751,3 +751,97 @@ void ScaleUnknowna033a0(float scale)
 {
     g_Unknowna033a0 = (unsigned int)(g_Unknowna033a0 * scale);
 }
+
+// The record of a menu screen that the menus go to and come back from
+// (0x54 bytes).
+struct MENUREC {
+    char name[0x20];                            // +0x00, the screen that it leaves
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int unknown28;                              // +0x28
+    int unknown2c;                              // +0x2c
+    int unknown30;                              // +0x30
+    char next[0x20];                            // +0x34, the screen that it goes to
+};
+
+MENUREC *g_CurMenu;                                          // 0xa02250
+int g_a02254;                                                // 0xa02254
+// The stack of the menu records (0x106c bytes). The top is one structure
+// with the records: retail loads it again after each store to a record.
+struct MENUSTACK {
+    MENUREC rec[50];                            // 0xa02320
+    int top;                                    // 0xa0338c (menu.h: g_a0338c)
+};
+
+MENUSTACK g_Menus;                                           // 0xa02320
+int g_a03390;                                                // 0xa03390
+extern int g_a03394;                                         // 0xa03394 (menu.h)
+
+extern "C" {
+void SetGameMenu(MENUREC *rec);
+void Unknown4bf260(char *name);                              // 0x4bf260
+void key_Flush(void);                                        // 0x56a390
+int TakeA03390(void);
+void ScreenGoto(char *name);
+void ScreenBack(char *name);
+}
+
+// 0x4bf120: the record rec of the menus goes on the top of their stack
+// (at most 50; the last place is written again); it becomes 0xa02254.
+// near: retail pushes the saved registers before the call of key_Flush
+// (ours after the test of rec; also with SP4).
+void SetGameMenu(MENUREC *rec)
+{
+    MENUREC *r;
+
+    key_Flush();
+    g_a02254 = (int)rec;
+    if (!rec)
+        return;
+    if (g_Menus.top < 49)
+        r = &g_Menus.rec[++g_Menus.top];
+    else
+        r = &g_Menus.rec[g_Menus.top];
+    strcpy(r->name, rec->name);
+    g_Menus.rec[g_Menus.top].unknown20 = rec->unknown20;
+    g_Menus.rec[g_Menus.top].unknown24 = rec->unknown24;
+    g_Menus.rec[g_Menus.top].unknown2c = rec->unknown2c;
+    g_Menus.rec[g_Menus.top].unknown30 = rec->unknown30;
+    strcpy(g_Menus.rec[g_Menus.top].next, rec->next);
+}
+
+// 0x4bf3c0: the value of 0xa03390; it is cleared.
+int TakeA03390(void)
+{
+    int v = g_a03390;
+
+    g_a03390 = 0;
+    return v;
+}
+
+// 0x4bf3d0: the menus go to the screen name (from the current one).
+void ScreenGoto(char *name)
+{
+    MENUREC rec;
+
+    strcpy(rec.name, g_CurMenu->name);
+    rec.unknown20 = g_CurMenu->unknown20;
+    rec.unknown24 = g_CurMenu->unknown24;
+    rec.unknown2c = g_CurMenu->unknown2c;
+    rec.unknown30 = g_CurMenu->unknown30;
+    strcpy(rec.next, name);
+    screen_Close(g_Menus.rec[g_Menus.top].next);
+    SetGameMenu(&rec);
+    g_a02254 = 0;
+    screen_Open(g_Menus.rec[g_Menus.top].next, 0);
+    mnu_SoundNewScreen();
+}
+
+// 0x4bf4a0: the menus go back to the screen name.
+void ScreenBack(char *name)
+{
+    screen_Close(g_Menus.rec[g_Menus.top].next);
+    Unknown4bf260(name);
+    screen_Open(g_Menus.rec[g_Menus.top].next, g_a03394);
+    mnu_SoundNewScreen();
+}

@@ -4,8 +4,11 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x46acb0..0x46e1a0). The name of
 // the file is ours.
 
+#define PARTICLE_API
+#include <stdio.h>
 #include <stdlib.h>
 #include "world.h"
+#include "glib.h"
 
 // The opening of a door (0x18 bytes).
 struct DOORANIM {
@@ -17,17 +20,80 @@ struct DOORANIM {
     int door;                                   // +0x14
 };
 
+// The clip rectangle of a view (VIEWPORT, vshaders.cpp; game.h has only
+// its width).
+struct MAPVIEW {
+    int unknown00;                              // +0x00
+    int unknown04;                              // +0x04
+    int left;                                   // +0x08
+    int top;                                    // +0x0c
+    int right;                                  // +0x10
+    int bottom;                                 // +0x14
+};
+
+// A circle that DrawViewCircle draws (0x18 bytes).
+struct MAPCIRCLE {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int unknown08;                              // +0x08
+    int radius;                                 // +0x0c
+    int color;                                  // +0x10
+    int unknown14;                              // +0x14
+};
+
+// An area of the map that is drawn as a circle.
+struct MAPAREA {
+    int unknown00;                              // +0x00
+    int radius;                                 // +0x04, 16.16
+    int x;                                      // +0x08, 16.16
+    int z;                                      // +0x0c, 16.16
+};
+
+// A sound that a dialog plays (0x20 bytes; dbf.cpp).
+struct DLGSOUND {
+    OBJECT *obj;                                // +0x00, that makes it
+    int sound;                                  // +0x04
+    VECTOR *pos;                                // +0x08
+    int unknown0c;                              // +0x0c
+    int channel;                                // +0x10
+    int kind;                                   // +0x14
+    int volume;                                 // +0x18, 16.16
+    short unknown1c;                            // +0x1c
+};
+
+struct GAMEFONT;
+
 extern "C" {
+void DrawViewLine(MAPVIEW *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d600
+void DrawMenuText(MAPVIEW *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52de40
+
+void DrawViewCircle(MAPVIEW *view, MAPCIRCLE *c);           // 0x52e0a0
+
+void DrawGridLineX(MAPVIEW *v, int y1, int y2, int x, char *label);
+void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label);
+void DrawMapLine(MAPVIEW *v, MAPAREA *a, MAPAREA *b, int flags);
+void DrawMapArea(MAPVIEW *v, MAPAREA *a);
+char *MapGridName(int *pos);
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void DrawDoor(GMODEL *model, int unused, OBJECT *obj);       // 0x48d7d0 (effects.cpp)
 MATRIX *DoorMatrices(MODEL *model, OBJECT *obj);             // 0x48d920 (effects.cpp)
 
 int NearestMapPoint(int x, int y);
 void MapToWorld(int unused, int *x, int *z);
+void FreeMapTexture(void);
+void PlayAmbientSounds(OBJECT *obj);
+void PlayDialog(DLGSOUND *sound);                            // 0x4bda00 (dbf.cpp)
 void DoorPartRemote(OBJECT *obj, int door);                  // 0x4afea0
-void Unknown46c4b0(OBJECT *obj);                             // 0x46c4b0
+void TurnToTarget(OBJECT *obj);
+void ObjectEffects(OBJECT *obj, int event, int arg);         // 0x46c230
+int GroundHeight(int x, int y);                              // 0x5409a0
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void DeathEffectUpdate(OBJECT *obj, int event, int arg);
 
 void FloatOnCarrier(OBJECT *obj);
+void LiftUpdate(OBJECT *obj, int event, int arg);
 void SinkObject(OBJECT *obj);
 void DoorModelFns(OBJECT *obj);
 void UpdateDoorAnim(DOORANIM *d);
@@ -35,6 +101,24 @@ void Unknown46d670(OBJECT *obj);
 }
 
 extern int g_Replay;                                         // 0x9f2190
+extern int g_ReportColor;                                    // 0x9f3660 (pilot.h)
+extern int g_ShadowColor;                                    // 0x9f3664
+extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
+extern int g_TextColor;                                      // 0x9f3690 (pilot.h)
+extern GAMEFONT g_SmallFont;                                 // 0x95b9bc (pilot.h)
+
+// A text with a shadow: the shadow one pixel up and to the left.
+inline void ShadowText(MAPVIEW *v, int x, int y, char *text, GAMEFONT *font, int color, int shadow, int align)
+{
+    DrawMenuText(v, x - 1, y - 1, 0, text, font, shadow, align);
+    DrawMenuText(v, x, y, 0, text, font, color, align);
+}
+
+// The matrix of an object (OBJECT+0x88).
+#define OBJMATRIX(obj) FIELD(obj, 0x88, MATRIX)
+
+// v modulo n for a negative v (n - 1 - v is unsigned).
+#define WRAP(v, n) if ((v) < 0) (v) += (unsigned)((n) - 1 - (v)) / (n) * (n)
 
 // A point of the map (0x10 bytes).
 struct MAPPOINT {
@@ -48,9 +132,115 @@ int g_WorldX0;                                               // 0x95d5f8
 int g_WorldZ0;                                               // 0x95d5fc
 int g_MapX0;                                                 // 0x95d600
 int g_MapZ0;                                                 // 0x95d604
+int g_MapRange;                                              // 0x95d608, the half size of the map (16.16)
 int g_MapScale;                                              // 0x95d60c
+char g_GridName[16];                                         // 0x95d61c
+GTexture *g_MapTexture;                                      // 0x95d614
+GMaterial *g_MapMaterial;                                    // 0x95d62c
 MAPPOINT g_MapPoints[1024];                                  // 0x95d630
 int g_NumMapPoints;                                          // 0x961630
+
+// 0x46b5c0: the line of the grid of the map at the world x (from y1 to
+// y2 in the view), and the label of the next line (50 m on) at its top.
+void DrawGridLineX(MAPVIEW *v, int y1, int y2, int x, char *label)
+{
+    int mx;
+
+    x -= g_WorldX0;
+    if (abs(x) <= g_MapRange) {
+        mx = (FixedDiv(x, g_MapScale) >> 16) + g_MapX0;
+        DrawViewLine(v, mx, y1, 0, mx, y2, 0, g_TextColor);
+        x += 0x320000;
+        if (abs(x) <= g_MapRange) {
+            mx = (FixedDiv(x, g_MapScale) >> 16) + g_MapX0;
+            if (label && mx - 16 >= v->left && mx + 16 <= v->right)
+                ShadowText(v, mx, y1 + 1, label, &g_SmallFont, g_ReportColor, g_ShadowColor, 2);
+        }
+    }
+}
+
+// 0x46b6d0: the line of the grid of the map at the world z (from x1 to
+// x2 in the view), and the label of the next line at its left.
+void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
+{
+    int my;
+
+    z -= g_WorldZ0;
+    if (abs(z) <= g_MapRange) {
+        my = g_MapZ0 - (FixedDiv(z, g_MapScale) >> 16);
+        DrawViewLine(v, x1, my, 0, x2, my, 0, g_TextColor);
+        z += 0x320000;
+        if (abs(z) <= g_MapRange) {
+            my = g_MapZ0 - (FixedDiv(z, g_MapScale) >> 16) - 5;
+            if (label && my >= v->top && my + 10 <= v->bottom)
+                ShadowText(v, x1 + 2, my + 1, label, &g_SmallFont, g_ReportColor, g_ShadowColor, 0);
+        }
+    }
+}
+
+// 0x46bf60: the circle of an area on the map.
+// near: retail loads v after the zero register of the last stores (the
+// order of the last loads).
+void DrawMapArea(MAPVIEW *v, MAPAREA *a)
+{
+    int dz;
+    int color;
+    int dx;
+    int x;
+    int y;
+    MAPCIRCLE c;
+
+    if (a) {
+        color = g_ReportColor2;
+        dx = a->x - g_WorldX0;
+        dz = a->z - g_WorldZ0;
+        if (abs(dx) <= g_MapRange && abs(dz) <= g_MapRange) {
+            x = FixedDiv(dx, g_MapScale);
+            y = FixedDiv(dz, g_MapScale);
+            x = (x >> 16) + g_MapX0;
+            y = g_MapZ0 - (y >> 16);
+            c.radius = FixedDiv(a->radius, g_MapScale) >> 16;
+            c.unknown14 = 0;
+            c.unknown08 = 0;
+            c.color = color;
+            c.x = x;
+            c.y = y;
+            DrawViewCircle(v, &c);
+        }
+    }
+}
+
+// 0x46b7e0: a line on the map from a to b; with the flag 0x1000 it has a
+// dark outline.
+void DrawMapLine(MAPVIEW *v, MAPAREA *a, MAPAREA *b, int flags)
+{
+    int dz;
+    int dx;
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+
+    dx = a->x - g_WorldX0;
+    dz = a->z - g_WorldZ0;
+    x1 = FixedDiv(dx, g_MapScale);
+    y1 = FixedDiv(dz, g_MapScale);
+    x1 = (x1 >> 16) + g_MapX0;
+    y1 = g_MapZ0 - (y1 >> 16);
+    dx = b->x - g_WorldX0;
+    dz = b->z - g_WorldZ0;
+    x2 = FixedDiv(dx, g_MapScale);
+    y2 = FixedDiv(dz, g_MapScale);
+    x2 = (x2 >> 16) + g_MapX0;
+    y2 = g_MapZ0 - (y2 >> 16);
+    if (flags & 0x1000) {
+        DrawViewLine(v, x1 - 1, y1, 0, x2 - 1, y2, 0, 0x10101);
+        DrawViewLine(v, x1 + 1, y1, 0, x2 + 1, y2, 0, 0x10101);
+        DrawViewLine(v, x1, y1 - 1, 0, x2, y2 - 1, 0, 0x10101);
+        DrawViewLine(v, x1, y1 + 1, 0, x2, y2 + 1, 0, 0x10101);
+    }
+    DrawViewLine(v, x1, y1, 0, x2, y2, 0, g_TextColor);
+}
 
 // 0x46b950: the id of the point of the map that is nearest to (x, y)
 // (nearer than 1000 squared), or 0.
@@ -78,6 +268,31 @@ int NearestMapPoint(int x, int y)
     return id;
 }
 
+// 0x46c050: the name of the square of the grid of the map at the world
+// position pos (x, z): the column letters (A..Z, then AA..), then the row
+// number (from 1 at the north edge; squares of 100 m).
+char *MapGridName(int *pos)
+{
+    char row[4];
+    int c;
+    int r;
+    char col[4];
+
+    c = (pos[0] + 0x3e80000) >> 16;
+    WRAP(c, 70200);
+    c /= 100;
+    WRAP(c, 702);
+    if (c < 26)
+        sprintf(col, "%c", c + 'A');
+    else
+        sprintf(col, "%c%c", c / 26 + '@', c % 26 + 'A');
+    r = 0x3e80000 - pos[1];
+    WRAP(r, 0x27100000);
+    sprintf(row, "%d", r / 0x640000 + 1);
+    sprintf(g_GridName, "%s%s", col, row);
+    return g_GridName;
+}
+
 // 0x46c190: a position of the map to the world (16.16).
 void MapToWorld(int unused, int *x, int *z)
 {
@@ -90,6 +305,177 @@ void MapToWorld(int unused, int *x, int *z)
     dz = FixedMul(dz, g_MapScale);
     *x = (dx << 16) + g_WorldX0;
     *z = (dz << 16) + g_WorldZ0;
+}
+
+// 0x46c1f0: frees the material and the texture of the map.
+void FreeMapTexture(void)
+{
+    if (g_MapMaterial) {
+        Ghw_DestroyMaterial(g_MapMaterial);
+        g_MapMaterial = 0;
+    }
+    if (g_MapTexture) {
+        Ghw_DestroyTexture(g_MapTexture);
+        g_MapTexture = 0;
+    }
+}
+
+// 0x46c3d0: the seven ambient sounds of obj (OBJDEF+0x234) at its place
+// moved by OBJECT+0x268.
+void PlayAmbientSounds(OBJECT *obj)
+{
+    int kind;
+    int i;
+    VECTOR pos;
+    DLGSOUND s;
+
+    switch (obj->def->category) {
+    case 2:
+    case 5:
+    case 6:
+        kind = 0x1f;
+        break;
+    case 7:
+        kind = 0x3e;
+        break;
+    case 4:
+        kind = 0x48;
+        break;
+    case 1:
+    case 3:
+    case 8:
+    case 9:
+        kind = 10;
+        break;
+    default:
+        kind = 10;
+        break;
+    }
+    pos = obj->pos;
+    pos.x += FIELD(obj, 0x268, int);
+    pos.y += FIELD(obj, 0x26c, int);
+    pos.z += FIELD(obj, 0x270, int);
+    s.kind = kind;
+    s.obj = obj;
+    s.pos = &pos;
+    s.unknown0c = 0;
+    s.volume = 0x10000;
+    s.unknown1c = -1;
+    for (i = 0; i < 7; i++)
+        if ((&obj->def->ambient)[i]) {
+            s.sound = (&obj->def->ambient)[i];
+            s.channel = i + 1;
+            PlayDialog(&s);
+        }
+}
+
+// 0x46c4b0: obj (a gun) turns to its target yaw (OBJECT+0x14c) and pitch
+// (+0x19c); the speed of the yaw (+0x198) grows and falls by an eighth of
+// the maximum (OBJDEF+0x794); +0x174 is the turn of this frame.
+void TurnToTarget(OBJECT *obj)
+{
+    int yaw;
+    int d;
+    int ad;
+    int max;
+    int speed;
+    int pitch;
+
+    FIELD(obj, 0x174, int) = 0;
+    yaw = obj->place.angle.x;
+    if (yaw != FIELD(obj, 0x14c, int)) {
+        speed = FIELD(obj, 0x198, int);
+        d = (FIELD(obj, 0x14c, int) - yaw) >> 16;
+        ad = abs(d);
+        max = FIELD(obj->def, 0x794, int);
+        if (ad > max * 8) {
+            if (speed < max)
+                FIELD(obj, 0x198, int) = speed + (max >> 3);
+        } else if (speed > max >> 3)
+            FIELD(obj, 0x198, int) = speed - (max >> 3);
+        if (ad < speed)
+            obj->place.angle.x = FIELD(obj, 0x14c, int);
+        else {
+            if (d > 0)
+                obj->place.angle.x = yaw + (speed << 16);
+            else {
+                obj->place.angle.x = yaw - (speed << 16);
+                speed = -speed;
+            }
+            FIELD(obj, 0x174, int) = speed << 16;
+        }
+    }
+    pitch = obj->place.angle.y;
+    if (pitch != FIELD(obj, 0x19c, int)) {
+        max = FIELD(obj->def, 0x794, int);
+        d = (FIELD(obj, 0x19c, int) - pitch) >> 16;
+        if (abs(d) < max) {
+            obj->place.angle.y = FIELD(obj, 0x19c, int);
+            return;
+        }
+        if (d > 0)
+            obj->place.angle.y = pitch + (max << 16);
+        else
+            obj->place.angle.y = pitch - (max << 16);
+    }
+}
+
+// 0x46c5b0: the fall of a crane (objtype.cpp, C++ linkage there): it falls
+// faster each frame to the ground (under its partner, by the box of the
+// model of the partner); there it is dead and its update becomes
+// ObjectEffects.
+// near: retail loads the model of the partner into eax (registers).
+void CraneFall(OBJECT *obj, int event, int arg)
+{
+    int h;
+    MESHPART *part;
+
+    h = GroundHeight(obj->pos.x, obj->pos.y);
+    if (obj->partner) {
+        part = obj->partner->model->mesh->parts;
+        h += abs(FIELD(part, 0x50, int)) - abs(FIELD(part, 0x54, int));
+    }
+    obj->vel.z -= 0x10000;
+    obj->pos.z += obj->vel.z;
+    if (obj->pos.z <= h) {
+        obj->health = -1;
+        obj->delay = 0;
+        obj->func224 = ObjectEffects;
+        FIELD(obj, 0x228, int) = 0;
+        obj->pos.z = h;
+    }
+}
+
+// 0x46c650: the death effect of obj (OBJDEF+0x2c4) rises along the z of
+// its matrix (OBJECT+0x88, made once, scaled by OBJECT+0x12c or else
+// OBJDEF+0x184) by 4 each frame from OBJECT+0x1e0 to OBJECT+0x1dc; then
+// the update ends.
+void DeathEffectUpdate(OBJECT *obj, int event, int arg)
+{
+    VECTOR v;
+
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJMATRIX(obj), &obj->place);
+        obj->flags |= 0x80000;
+    }
+    v.x = 0;
+    v.y = 0;
+    if (FIELD(obj, 0x1e0, unsigned int) < FIELD(obj, 0x1dc, unsigned int)) {
+        v.z = FIELD(obj, 0x1e0, int);
+        TransformPoint(&OBJMATRIX(obj), &v, &v);
+        SpawnNamedEffect(obj, 0, OBJMATRIX(obj).m[3], OBJMATRIX(obj).m[7], OBJMATRIX(obj).m[11], obj->def->effect);
+        FIELD(obj, 0x1e0, int) += 0x40000;
+    } else {
+        v.z = FIELD(obj, 0x1dc, int);
+        SpawnNamedEffect(obj, 0, OBJMATRIX(obj).m[3], OBJMATRIX(obj).m[7], OBJMATRIX(obj).m[11], obj->def->effect);
+        obj->func224 = 0;
+        FIELD(obj, 0x228, int) = 0;
+    }
 }
 
 // 0x46d3e0: an object that floats with the object at OBJECT+0x170: its
@@ -111,6 +497,63 @@ void FloatOnCarrier(OBJECT *obj)
     }
     SinCos2(obj->pos.y << 11, &s, &c);
     obj->roll = c * 4;
+}
+
+// 0x46d440: a lift: it faces up (yaw 0x40000000) or down (0xc0000000) and
+// moves by its speed (OBJECT+0x160) / 64 each frame, or with the object at
+// OBJECT+0x170; its speed goes to the wanted speed (+0x16c) by OBJDEF+0x790
+// (twice that when the flag 4 is set).
+// near: retail moves down with an add to memory and keeps -(speed >> 6) in
+// edx (source shape not found).
+void LiftUpdate(OBJECT *obj, int event, int arg)
+{
+    int up;
+    int speed;
+    int d;
+    int step;
+    OBJECT *with;
+
+    if ((unsigned int)obj->yaw < 0x80000000) {
+        up = 1;
+        obj->yaw = 0x40000000;
+    } else {
+        up = 0;
+        obj->yaw = 0xc0000000;
+    }
+    speed = FIELD(obj, 0x160, int);
+    if (speed) {
+        if (up) {
+            d = speed >> 6;
+            obj->vel.y = d;
+            obj->pos.y += d;
+        } else {
+            obj->vel.y = -(speed >> 6);
+            obj->pos.y += obj->vel.y;
+        }
+    } else {
+        with = FIELD(obj, 0x170, OBJECT *);
+        if (with) {
+            if (with->vel.y) {
+                obj->vel.y = with->vel.y;
+                obj->pos.y += with->vel.y;
+            }
+        } else
+            obj->vel.y = 0;
+    }
+    if (speed != FIELD(obj, 0x16c, int)) {
+        step = FIELD(obj->def, 0x790, int);
+        d = FIELD(obj, 0x16c, int) - speed;
+        if (obj->flags & 4)
+            step <<= 1;
+        if (abs(d) < step) {
+            FIELD(obj, 0x160, int) = FIELD(obj, 0x16c, int);
+            return;
+        }
+        if (d > 0)
+            FIELD(obj, 0x160, int) = speed + step;
+        else
+            FIELD(obj, 0x160, int) = speed - step;
+    }
 }
 
 // 0x46d520: an object that sinks: its pitch grows with its time
@@ -178,15 +621,15 @@ void Unknown46d670(OBJECT *obj)
     target = obj->info->target;
     if (!(obj->flags & 4)) {
         if (!g_Replay) {
-            Unknown46c4b0(obj);
+            TurnToTarget(obj);
             return;
         }
         if (obj->unknown18c) {
             if (target) {
-                Unknown46c4b0(obj);
+                TurnToTarget(obj);
                 return;
             }
-            Unknown46c4b0(obj);
+            TurnToTarget(obj);
             if (!obj->holder) {
                 t = -obj->turning;
                 obj->turning = t;

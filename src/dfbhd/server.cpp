@@ -283,6 +283,11 @@ public:
     int Build(char *buf, int size, int *len);   // 0x4c2550
 };
 
+extern SVRTEAM g_Teams[70];                                  // 0x9e06b8 (srvgame.cpp)
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_CheckTurn;                                      // 0x9ed62c (units.cpp)
+extern "C" int RandomB(void);                                // 0x55e780 (fixmath.cpp)
+extern "C" WEAPONDEF *WeaponDef(int i);                      // 0x4cab90 (weapon.cpp)
 extern CScore g_Score;                                       // 0xa033c8
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9dae04;                                         // 0x9dae04
@@ -402,12 +407,14 @@ void ServerRespawnRequest(SVRPLAYER *pl, unsigned short *msg)
 void ServerObjectRequest(SVRPLAYER *pl, short *msg)
 {
     int id = *msg;
+    OBJECT *obj;
 
     if (id < 0 || id > 0x5b0 || !pl->obj)
         return;
+    obj = &g_Objects[id];
     g_SendFlags = SEND_PLAYER;
     g_SendPlayer = pl;
-    g_ServerMsg.len = BuildObject(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl, &g_Objects[id]);
+    g_ServerMsg.len = BuildObject(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl, obj);
     ServerSend(0x13, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
@@ -582,7 +589,7 @@ void ServerSoundRequest(SVRPLAYER *pl, char *msg)
 // 0x49c200: a player asks for the object of the link id (message 0x4e).
 void ServerLinkRequest(SVRPLAYER *pl, unsigned short *msg)
 {
-    unsigned short id = *msg;
+    int id = *msg;
     OBJECT *obj;
     char *p;
 
@@ -684,10 +691,10 @@ void ServerPlayerTextMsg(SVRPLAYER *pl, char *msg, int len)
 // 0x49c640
 void ServerPlayerTime2(SVRPLAYER *pl, int *msg)
 {
-    int t = pl->unknownade00;
     int end = *msg + 15;
+    int t = pl->unknownade00;
 
-    if (t && t <= *msg && t < end) {
+    if (t && *msg >= t && end > t) {
         pl->unknownade0a = 1;
         pl->unknownade00 = end;
     }
@@ -1125,4 +1132,158 @@ void ServerMuteRequest(SVRPLAYER *pl, char *msg)
     g_SendFlags = SEND_PLAYER;
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, id, 0, 0, 0);
     ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// The reader of a message: its data, its length, its end and the place of
+// the next read (as ROUNDDATA, novaworld.cpp).
+struct MSGREADER {
+    char *data;
+    int len;
+    char *end;
+    char *cur;
+};
+
+// 0x4a1900: the reader r of the message data (len bytes).
+void ReaderInit(MSGREADER *r, char *data, int len)
+{
+    r->data = data;
+    r->len = len;
+    r->end = data + len;
+    r->cur = data;
+}
+
+// 0x4a1920: a ping to the player pl (message 0x40: its number); a ping
+// that has no answer yet is sent again with the same number.
+// near: retail pushes esi and edi before the test of g_Replay.
+void ServerPing(SVRPLAYER *pl)
+{
+    int *p;
+
+    if (g_Replay) {
+        if (!pl->pingfirst)
+            pl->pingfirst = GetTickCount();
+        if (!pl->pingsent) {
+            pl->pingid++;
+            pl->pingsent = GetTickCount();
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = (int *)g_ServerMsg.data;
+            *p++ = pl->pingid;
+        } else {
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = (int *)g_ServerMsg.data;
+            *p++ = pl->pingid;
+        }
+        g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+        ServerSend(0x40, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+}
+
+// 0x4a19c0: a text of the kind kind to the player pl (message 0xf).
+// near: retail loads kind into al after the store of pl (ours: cl before).
+void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
+{
+    char *p;
+    char *end;
+
+    if (g_Replay && text && strlen(text)) {
+        g_SendPlayer = pl;
+        g_ServerMsg.data[0] = kind;
+        g_SendFlags = SEND_PLAYER;
+        p = g_ServerMsg.data + 1;
+        end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+        PutText(p, end, text);
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+    }
+}
+
+// 0x4a1f30: an explosion of the type type at place (message 0x1d to the
+// players in the states 8, 9 that are not bots).
+void ExplodeAt(int type, PLACE *place, int size)
+{
+    if (g_Replay) {
+        g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+        g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0, size,
+                                      (OBJECT *)type, (int *)place, 0);
+        ServerSend(0x1d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        Unknown43cb00(type, place, size);
+    }
+}
+
+// 0x4a1f90: in turn, each human player in the game gets the random key of
+// the check (message 0x2c: 0xff and the key), or a random key of his
+// weapon.
+// near: retail loads the key as an int and stores 0xff late (the order of
+// the stores of the message).
+void ServerCheckKeys(void)
+{
+    SVRPLAYER *pl;
+    int i;
+    char *p;
+    char *end;
+
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+        if (pl->used && !pl->bot && pl->state == 8 && pl->obj && !(pl->obj->flags & 4)) {
+            if (g_CheckTurn) {
+                if (!pl->checkkey)
+                    pl->checkkey = RandomB();
+                g_SendFlags = SEND_PLAYER;
+                g_SendPlayer = pl;
+                p = g_ServerMsg.data;
+                end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+                PutChar(p, end, (char)0xff);
+                PutShort(p, end, pl->checkkey);
+                g_ServerMsg.len = p - g_ServerMsg.data;
+                ServerSend(0x2c, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+            } else if (WeaponDef(pl->obj->weapondef) && !pl->weaponkey)
+                pl->weaponkey = RandomB();
+        }
+    g_CheckTurn ^= 1;
+}
+
+// 0x4a2ae0: the points of each team: the sum of the points of its players
+// in the game (not in the games of the types 0, 4, 9).
+void UpdateTeamPoints(void)
+{
+    int i;
+    SVRTEAM *t;
+    SVRPLAYER *pl;
+
+    if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+        return;
+    CountTeams();
+    for (i = 0, t = g_Teams; i < 70; i++, t++) {
+        t->points = 0;
+        if (t->count > 0)
+            t->unknowne4++;
+        else
+            t->unknowne4 = 0;
+    }
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+        if (pl->used && pl->state == 8) {
+            t = &g_Teams[pl->obj->side];
+            t->points += pl->points;
+        }
+}
+
+// 0x4a30d0: the addresses and the names of the players to banned.txt.
+// Retail bug: the file is not closed.
+void WriteBanned(void)
+{
+    int ip;
+    FILE *f;
+    int i;
+    char buf[0x40];
+
+    if (g_Addr.count && g_Addr.unknown04) {
+        f = fopen("banned.txt", "w");
+        if (f)
+            for (i = 0; i < g_Addr.count; i++) {
+                ip = g_Addr.addrs[i];
+                sprintf(buf, "%i.%i.%i.%i", ip & 0xff, (ip >> 8) & 0xff, (ip >> 16) & 0xff, (ip >> 24) & 0xff);
+                fprintf(f, "%20s   \"%s\"\n", buf, g_Addr.names[i]);
+            }
+    }
 }

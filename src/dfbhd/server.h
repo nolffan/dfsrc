@@ -113,9 +113,10 @@ struct SVRSTATUS {
 // A team of the server (0xe8 bytes; 70 at g_Teams 0x9e06b8).
 struct SVRTEAM {
     char name[0x20];                            // +0x00
-    char unknown20[0xe0 - 0x20];
+    char unknown20[0xdc - 0x20];
+    int points;                                 // +0xdc, the sum of the points of its players
     int count;                                  // +0xe0, the players in the game
-    int unknowne4;
+    int unknowne4;                              // +0xe4, the frames with players
 };
 
 // A punt of the punt log (0x5c bytes; 256 at g_Punts 0x9e4bb8).
@@ -283,13 +284,23 @@ struct SVRPLAYER {
     VECTOR spawn;                               // +0xada14, the place of the respawn
     char unknownada20[0xada30 - 0xada20];
     int unknownada30;                           // +0xada30
-    char unknownada34[0xada44 - 0xada34];
+    char unknownada34[0xada38 - 0xada34];
+    int checkkey;                               // +0xada38, a random key of the check (message 0x2c)
+    int weaponkey;                              // +0xada3c, a random key of the weapon
+    char unknownada40[0xada44 - 0xada40];
     int unknownada44;                           // +0xada44
-    char unknownada48[0xada7c - 0xada48];
+    char unknownada48[0xada58 - 0xada48];
+    unsigned int pingfirst;                     // +0xada58, GetTickCount of the first ping
+    unsigned int pingsent;                      // +0xada5c, of the ping that waits for its answer (0: none)
+    char unknownada60[0xada70 - 0xada60];
+    int pingid;                                 // +0xada70, the number of the last ping
+    char unknownada74[0xada7c - 0xada74];
     int unknownada7c[4];                        // +0xada7c
     char unknownada8c[0xadb20 - 0xada8c];
     int unknownadb20;                           // +0xadb20
-    char unknownadb24[0xadb40 - 0xadb24];
+    char unknownadb24[0xadb2c - 0xadb24];
+    int points;                                 // +0xadb2c
+    char unknownadb30[0xadb40 - 0xadb30];
     short score;                                // +0xadb40
     char unknownadb42[0xadb70 - 0xadb42];
     char unknownadb70[0x20];                    // +0xadb70
@@ -426,6 +437,17 @@ struct TEXTBUF {
 };
 
 // The functions of the server (C linkage).
+// The addresses of the players (one structure: retail loads the count
+// again after the copy of a name).
+struct ADDRS {
+    int count;                                  // 0x9dddd8
+    int unknown04;                              // 0x9ddddc, 1: write banned.txt
+    unsigned int addrs[0x200];                  // 0x9ddde0
+    char names[0x200][0x10];                    // 0x9de5e0
+};
+
+extern ADDRS g_Addr;                                         // 0x9dddd8 (srvgame.cpp)
+
 extern "C" {
 void ServerPlayerWait(SVRPLAYER *pl);                                  // 0x499c50
 void ServerPlayerSync(SVRPLAYER *pl);                                  // 0x499c70
@@ -481,6 +503,15 @@ int BuildScores(char *buf, int size);                                   // 0x49f
 int BuildData(char *buf, int size, int from);                          // 0x49fad0
 int BuildSession(char *buf, int size, int from);                       // 0x49fbb0
 int BuildBlock(char *buf, int size, int from);                         // 0x49f990
+struct MSGREADER;
+void ReaderInit(MSGREADER *r, char *data, int len);                    // 0x4a1900
+void ServerPing(SVRPLAYER *pl);                                        // 0x4a1920
+void ServerTextTo(SVRPLAYER *pl, int kind, char *text);               // 0x4a19c0
+void ExplodeAt(int type, PLACE *place, int size);                      // 0x4a1f30
+void ServerCheckKeys(void);                                            // 0x4a1f90
+void UpdateTeamPoints(void);                                           // 0x4a2ae0
+void WriteBanned(void);                                                // 0x4a30d0
+void Unknown43cb00(int type, PLACE *place, int size);                  // 0x43cb00
 void ServerCommand(SVRPLAYER *pl, char *msg);                          // 0x4a0670
 void ServerRespawn(SVRPLAYER *pl, int id);                             // 0x4a95f0
 int BuildRandom(char *buf, int size, int unused, int a, int n, int b);  // 0x49fc50

@@ -76,7 +76,7 @@ void HitImpulse(OBJECT *obj, int a, int b, POINT3 pos, int c); // 0x4755b0
 void HitEffect(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
 extern "C" void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 extern "C" EVENT *GetEvent(void);                                       // 0x494110
-void ExplodeAt(int type, PLACE *place, int size);            // 0x4a1f30
+extern "C" void ExplodeAt(int type, PLACE *place, int size); // 0x4a1f30 (server.cpp)
 void SpawnEffectAt(VECTOR *pos, int effect, int unknown);    // 0x4a3330
 extern "C" void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void HitBy(OBJECT *source, OBJECT *obj, int a, int b);       // 0x4a60a0

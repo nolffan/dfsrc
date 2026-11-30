@@ -341,6 +341,13 @@ Sources: `src/dfbhd/`.
 * `NewVehAI` (0x44b6a0, P3 `flares.cpp`) sets the field +0x318 of the AI
   of a plane (kinds 1 and 2) from the field +0xb4 of the definition and
   then at once from the field +0x94: the first value is never used.
+* `WriteAmmoSection` (0x4710c0, P5 `mapfile.cpp`) saves the clips of the
+  ammo slots for all 30 classes of ammunition, but a player has 10 ammo
+  slots (`SVRPLAYER::slotammo`): the classes 10..29 get the 20 ints after
+  the array (the class of the soldier, its CRC, ...). `ReadAmmoSection`
+  (0x46f0d0) gives these values back to `SetSlotAmmo` for the 30 classes.
+* `WriteBanned` (0x4a30d0, P6 `server.cpp`) opens `banned.txt` and writes
+  the addresses, but it does not close the file.
 
 ## The mod tools
 

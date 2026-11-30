@@ -301,6 +301,12 @@ void DebuggerPresent(void)
     GetProcAddress(h, "IsDebuggerPresent");
 }
 
+// 0x4c7b20: the time in milliseconds (GetTickCount).
+extern "C" unsigned int SysTicks(void)
+{
+    return GetTickCount();
+}
+
 // 0x4c7b30: the text of a GUID (in a static buffer).
 char *GuidText(GUID *guid)
 {

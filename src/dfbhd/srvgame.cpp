@@ -27,6 +27,13 @@ BANLIST *NameListLoad(char *file);                           // 0x4865a0
 BANLIST *NameListNew2(void);                                 // 0x486500
 int Unknown467290(int a);                                    // 0x467290
 char *MenuText(char *section, char *key);                    // 0x4b4e50
+void ServerLogLine(char *text);                              // 0x499080 (serverlog.cpp)
+void InitStats(void);
+void FlagTaken(OBJECT *obj, OBJECT *flag);
+void NearestFlagBase(void);                                  // 0x4890f0 (player.cpp)
+void ServerRemovePlayer(SVRPLAYER *pl);                      // 0x4a7900
+void PlayerRemovedCB(void);
+void ReportNoStrikes(void);
 void Report(char *text, int a, int b);                  // 0x462eb0
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 void PlayerKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5b10
@@ -54,12 +61,14 @@ extern BANLIST *g_BanList;                                   // 0x9ed5d4
 extern void *g_9ed5fc;                                       // 0x9ed5fc
 
 extern int g_Replay;                                         // 0x9f2190
+extern "C" int g_NetFromId;                                  // 0x65dcb8 (netapi.cpp)
 extern int g_9f21a4;                                         // 0x9f21a4
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9e0624[8];                                      // 0x9e0624
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects;                                     // 0x683f10
+extern unsigned char g_SideList[8];                          // 0x715754, the sides of the mission (0 or 0xff ends it)
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_9f2154, g_9f2158, g_9f215c, g_9f2160;          // 0x9f2154..: options of the game
@@ -76,6 +85,7 @@ extern int g_9f217c;                                         // 0x9f217c, -1: ea
 
 SVRTEAM g_Teams[70];                                         // 0x9e06b8
 int g_StatAI;                                                // 0x9eaa30
+int g_StatSides;                                             // 0x9eaa34
 int g_StatEnemies;                                           // 0x9eaa38
 int g_StatVehicles;                                          // 0x9eaa3c
 int g_StatSoldiers;                                          // 0x9eaa40
@@ -162,8 +172,8 @@ short HostHealth(void)
     OBJECT *obj;
     short v;
 
-    obj = g_Server->players->obj;
     v = 0;
+    obj = g_Server->players->obj;
     if (obj)
         v = obj->health;
     return v;
@@ -175,8 +185,8 @@ short HostUnknownE4(void)
     OBJECT *obj;
     short v;
 
-    obj = g_Server->players->obj;
     v = 0;
+    obj = g_Server->players->obj;
     if (obj)
         v = OBJ_FIELD(obj, short, 0xe4);
     return v;
@@ -305,11 +315,37 @@ void CountKill(OBJECT *obj)
         g_StatAircraft++;
         return;
     case 1:
+    case 2:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
     case 10:
+        g_StatSoldiers++;
+        return;
     default:
         g_StatSoldiers++;
         break;
     }
+}
+
+// 0x4a59d0: the statistics of the game start again: the count of the sides
+// of the mission and the objects that can be killed.
+void InitStats(void)
+{
+    int i;
+
+    for (i = 0; i < 8; i++)
+        if (!g_SideList[i] || g_SideList[i] == 0xff)
+            break;
+    g_StatSides = i;
+    g_StatAI = 0;
+    g_StatEnemies = 0;
+    g_StatVehicles = 0;
+    g_StatSoldiers = 0;
+    g_StatAircraft = 0;
+    for (i = 0; i < g_NumObjects; i++)
+        CountKill(&g_Objects[i]);
 }
 
 // 0x4a5ab0: the points of a score (the difficulty changes them).
@@ -399,6 +435,29 @@ void ShowServerCounts(void)
 }
 
 
+// 0x4a6b20: obj takes the flag flag (message 0x19 to the players in the
+// states 8, 9); a base, a flag or a bomb (the kinds 0xffb, 0xffd, 0xfff)
+// also sends its links (message 0x2b).
+void FlagTaken(OBJECT *obj, OBJECT *flag)
+{
+    int kind;
+
+    if (!g_Replay)
+        return;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x14,
+                                      (char)OBJINDEX(obj), 0, flag->pos.x, flag->pos.y);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    if (obj == g_Player)
+        NearestFlagBase();
+    kind = flag->def->kind;
+    if (kind == 0xffb || kind == 0xffd || kind == 0xfff) {
+        g_SendFlags = SEND_STATE89;
+        g_ServerMsg.len = BuildObjectLinks(g_ServerMsg.data, sizeof(g_ServerMsg.data), flag->flags & 0xff, flag);
+        ServerSend(0x2b, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+    }
+}
+
 // 0x4a6c00: the object obj takes the weapon of from (message 0x32 to the
 // players in the states 8, 9 that are not bots).
 void TakeWeapon(OBJECT *obj, OBJECT *from)
@@ -433,6 +492,25 @@ void ServerText(char *text, short v)
     PutShort(p, end, v);
     g_ServerMsg.len = p - g_ServerMsg.data;
     ServerSend(0x24, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4a7c70: the network library removed the player of its last message
+// (g_NetFromId): he is removed from the game.
+void PlayerRemovedCB(void)
+{
+    SVRPLAYER *pl;
+    int id;
+    int i;
+
+    if (!g_Replay)
+        return;
+    id = g_NetFromId;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+        if (pl->used && pl->netid == id) {
+            ServerRemovePlayer(pl);
+            return;
+        }
+    ServerLogLine("PlayerRemovedCB(): Unable to find player!?");
 }
 
 // 0x4a7cd0: the players that wait to join join now.
@@ -588,6 +666,12 @@ void ClearServerCounts(void)
     g_9dadfc = 0;
 }
 
+// 0x4ab660: the report of the text STRSRV16 of the server.
+void ReportNoStrikes(void)
+{
+    Report(MenuText("Server", "STRSRV16"), g_9f3660, 0x3a2);
+}
+
 // 0x4ab690
 void SetStrikesLeft(int unused, int n)
 {
@@ -682,15 +766,6 @@ struct ADDRREC {
     int kind;                                   // +0x00, 1: no name
     char *ip;                                   // +0x04, "a.b.c.d"
     char *name;                                 // +0x08
-};
-
-// The addresses of the players (one structure: retail loads the count
-// again after the copy of a name).
-struct ADDRS {
-    int count;                                  // 0x9dddd8
-    int unknown04;
-    unsigned int addrs[0x200];                  // 0x9ddde0
-    char names[0x200][0x10];                    // 0x9de5e0
 };
 
 ADDRS g_Addr;                                                // 0x9dddd8

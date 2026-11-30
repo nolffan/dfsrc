@@ -44,6 +44,9 @@ void SetHudMode(int mode);                                   // 0x501830
 
 void VideoDone(void);
 void VideoFrame(void);
+void StartMenuGame(char *mission);
+void Unknown4b8fb0(void);                                    // 0x4b8fb0 (gameloop.cpp)
+void Unknown4b9460(int a);                                   // 0x4b9460 (gameloop.cpp)
 void credits_Unknown4d6e80(void);
 int credits_Unknown4d6eb0(void);
 void credits_Unknown4d6ed0(void);
@@ -62,6 +65,19 @@ int g_a11728;                                                // 0xa11728, a game
 CREDITS g_Credits;                                           // 0xa11730
 CREDITLINE *g_CreditLines;                                   // 0xa11750
 extern char g_9f25a9;                                        // 0x9f25a9
+extern short g_9f246e;                                       // 0x9f246e
+extern int g_IsServer;                                       // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
+extern int g_Network;                                        // 0x9f2194
+extern int g_MaxPlayers;                                     // 0x9f2198
+extern int g_9f21a0;                                         // 0x9f21a0
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f212c;                                         // 0x9f212c
+extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_SysWidth;                                       // 0xf65520
+extern int g_SysHeight;                                      // 0xf65524
+extern int g_SysWindowed;                                    // 0xf65528
 
 // 0x4d6710: the end of the video: its interface is released.
 void VideoDone(void)
@@ -77,6 +93,40 @@ void VideoFrame(void)
 {
     if (g_VideoOpen)
         VideoUpdate();
+}
+
+// 0x4d6da0: the menus start the game of the mission (a game of type 2,
+// as a client of itself); full screen, the cursor stays in the screen.
+void StartMenuGame(char *mission)
+{
+    RECT r;
+
+    if (!g_a11728) {
+        strcpy(g_9f1f62, mission);
+        g_9f246e = 0;
+        g_IsServer = 0;
+        g_Replay = 1;
+        g_Network = 1;
+        g_MaxPlayers = 1;
+        g_9f21a0 = 1;
+        g_GameType = 2;
+        g_9f52bc = 0;
+        Unknown4b8fb0();
+        g_9f25a9 = 1;
+        Unknown4b9460(0);
+        g_a35594 = 1;
+        g_a11728 = 1;
+        g_9f212c = 0;
+        SetHudMode(0);
+        g_7f2dd0 = 0;
+        if (!g_SysWindowed) {
+            r.left = 0;
+            r.right = g_SysWidth;
+            r.top = 0;
+            r.bottom = g_SysHeight;
+            ClipCursor(&r);
+        }
+    }
 }
 
 // 0x4d6e80: the end of the game that the menus started.

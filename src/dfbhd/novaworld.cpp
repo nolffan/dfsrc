@@ -24,6 +24,7 @@ NAMELIST *NameListNew2(void);
 void NameListFree(NAMELIST **plist);
 OBJECT *FindRound(int id);                                   // 0x4941a0 (glass.cpp)
 void MsgRoundData(char *msg, short len);
+void ServerRoundData(char *pl, char *msg, int len);
 }
 
 // The data of a round that a message gives to the function of its
@@ -40,6 +41,8 @@ struct ROUNDDATA {
 };
 
 extern int g_9f2194;                                         // 0x9f2194
+extern int g_Replay;                                         // 0x9f2190
+extern OBJECT *g_Objects;                                    // 0x715900
 extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
 extern char g_NoText[];                                      // 0x71e014
 extern unsigned int g_NwCrcTable[256];                       // 0x63c618
@@ -82,6 +85,38 @@ void SubtractKey(char *p, int n, char *key)
     }
 }
 
+// 0x485b30: a message of a player (pl: an SVRPLAYER, server.h) with data
+// for its own object (the number of the object at +0, a count at +4, the
+// data from +5): the function of the definition (OBJDEF+0x13c) of the
+// object.
+// near: retail loads msg[4] before it adds the end of the data (the
+// order of the stores of d, as MsgRoundData).
+void ServerRoundData(char *pl, char *msg, int len)
+{
+    OBJECT *o;
+    char *data;
+    ROUNDDATA d;
+
+    if (g_Replay && pl) {
+        int n = len - 5;
+
+        o = &g_Objects[*(short *)msg];
+        data = msg + 5;
+        if (o == FIELD(pl, 0x18, OBJECT *) && o->def && FIELD(o->def, 0x13c, OBJFN)) {
+            memset(&d, 0, sizeof(d));
+            d.len = n;
+            d.end = data + n;
+            d.round = o;
+            d.data = data;
+            d.cur = data;
+            d.kind = 4;
+            d.n = msg[4];
+            d.unknown1c = (int)pl;
+            ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
+        }
+    }
+}
+
 // 0x485eb0: a message with data for a round (its number at +2, a count
 // at +4, the data from +5): the function of the definition of the round.
 // near: retail takes the address of d into eax before the stores
@@ -116,14 +151,16 @@ void MsgRoundData(char *msg, short len)
 
 // 0x485f60: the CRC of the n bytes of p (n at least 1; no final
 // complement).
-// near: retail keeps the mask 0xff of the index, and p in esi, n in edi.
 unsigned int NwCrc(char *p, int n)
 {
     unsigned int crc;
+    unsigned int i;
 
     crc = 0xffffffff;
     do {
-        crc = (crc << 8) ^ g_NwCrcTable[((crc >> 24) ^ (unsigned char)*p++) & 0xff];
+        i = crc >> 24;
+        i ^= (unsigned char)*p++;
+        crc = (crc << 8) ^ g_NwCrcTable[i & 0xff];
     } while (--n);
     return crc;
 }

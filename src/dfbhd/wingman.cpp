@@ -33,13 +33,13 @@ extern int g_WingSound;                                      // 0xa02010, the so
 extern char g_872398;                                        // 0x872398
 extern int g_8172f4;                                         // 0x8172f4
 
-// The state of the wingman menu (0xa11628). Its destructor is empty.
-// near: the initialiser 0x4cd9a0: retail stores 0 to unknown00 before it
-// stores 1 (ours removes the first store).
+// The state of the wingman menu (0xa11628). Its destructor is empty. The
+// constructor clears it with a memset: retail keeps the store of 0 before
+// the store of 1 (the initialiser 0x4cd9a0).
 struct WINGSTATE {
     int unknown00;
     int unknown04;
-    WINGSTATE() : unknown00(0), unknown04(0) { unknown00 = 1; }
+    WINGSTATE() { memset(this, 0, sizeof(*this)); unknown00 = 1; }
     ~WINGSTATE() {}
 };
 

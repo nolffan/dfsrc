@@ -13,6 +13,15 @@ extern "C" {
 void SoldierUpdate2(OBJECT *obj);                            // 0x477350
 VECTOR *AimPoint(OBJECT *obj, int a, int b, int dist);       // 0x480820
 void AnimStep(void *state, int anim, OBJECT *obj);           // 0x413f30 (animmap.c)
+int MoveSoldier(OBJECT *obj, int a, int b);                  // 0x473600
+void ObjectNop(OBJECT *obj);                                 // 0x5382e0 (an empty function, folded)
+void MoveObjectEffect(OBJECT *obj);                          // 0x55ccf0 (ptlfiles.cpp)
+void Unknown535110(int index, OBJECT *obj);                  // 0x535110 (shadow.cpp?)
+void SetInstPos(int index, OBJECT *obj);                     // 0x4f69c0 (grm.cpp: a GRMPOS *)
+void UpdateObjectsLate(void);
+int Unknown474f00(void *ray, int *dist, int a, OBJECT *obj);  // 0x474f00
+void FindStaticHit(VECTOR *pos, int *plane, int *hit);
+void AnimMove(OBJECT *obj);
 
 void Unknown472440(OBJECT *obj);                             // 0x472440
 void UnuseNode(OBJECT *obj);                                 // 0x407320 (ainode.cpp)
@@ -49,6 +58,22 @@ void SetSoldierGoal(OBJECT *obj, VECTOR *goal);
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_Unknown7c72bc;                                  // 0x7c72bc
+extern int g_Network;                                        // 0x9f2194
+extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
+
+// The test of a point against the static objects (0x20 bytes).
+struct STATICRAY {
+    VECTOR pos;                                 // +0x00
+    char unknown0c[0x20 - 0x0c];
+};
+
+int g_HitUnknown961640;                                      // 0x961640
+int g_HitPlane[4];                                           // 0x96165c
+int g_HitObject;                                             // 0x63c064 (.data)
+
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
 
@@ -120,6 +145,36 @@ void ResetSoldierPath(OBJECT *obj)
     FIELD(info, 0x178, int) = 0;
 }
 
+// 0x4753a0: the plane (four ints) of the static object (category 5) that
+// pos hits, and its number.
+// near: our compiler keeps the zero in ebx for the test of the count
+// (retail: ecx for the stores, test for the count).
+void FindStaticHit(VECTOR *pos, int *plane, int *hit)
+{
+    int i;
+    OBJECT *o;
+    int dist;
+    STATICRAY r;
+
+    r.pos = *pos;
+    g_HitPlane[0] = 0;
+    g_HitPlane[1] = 0;
+    g_HitPlane[2] = 0;
+    dist = 0x8000;
+    g_HitPlane[3] = 0;
+    g_HitObject = 0;
+    g_HitUnknown961640 = 0;
+    o = g_Objects2;
+    for (i = 0; i < g_NumObjects2; i++, o++)
+        if (o->def && o->def->category == 5)
+            Unknown474f00(&r, &dist, 1, o);
+    plane[0] = g_HitPlane[0];
+    plane[1] = g_HitPlane[1];
+    plane[2] = g_HitPlane[2];
+    plane[3] = g_HitPlane[3];
+    *hit = g_HitObject;
+}
+
 // 0x475920: obj is attached to the static thing with the path id id, at
 // its user point "attach" (the last one); 0 detaches it.
 // near: retail keeps the name pointer in the slot of id and j in ebx.
@@ -186,6 +241,36 @@ int DropCarried(OBJECT *obj, int what)
     return 1;
 }
 
+// A function of an object with the object only.
+typedef void (*OBJFN1)(OBJECT *obj);
+
+// 0x480340: the late update of each object (OBJECT+0x228; the player's
+// only in a network game), the move of its effect and of its positions
+// for the renderer (OBJECT+0x15a with shadows, +0x15c).
+void UpdateObjectsLate(void)
+{
+    OBJECT *o;
+    int i;
+    OBJFN1 fn;
+
+    if (g_Unknown7c72bc || !g_PlayerState.player)
+        return;
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (o == g_PlayerState.player && !g_Network)
+            continue;
+        fn = FIELD(o, 0x228, OBJFN1);
+        if (fn == ObjectNop || !fn)
+            continue;
+        fn(o);
+        if (o->effect)
+            MoveObjectEffect(o);
+        if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
+            Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+        if (FIELD(o, 0x15c, unsigned short))
+            SetInstPos(FIELD(o, 0x15c, unsigned short), o);
+    }
+}
+
 // 0x480410: the place and the target of obj (OBJINFO+0x5c).
 // near: registers (eax and ecx exchanged in the last store).
 MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
@@ -200,6 +285,33 @@ MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
     }
     return &g_AimMatrix2;
 }
+
+#pragma auto_inline(off)
+// 0x480820: the point at dist in the direction of the eye of obj; unless
+// keep, it is moved to what blocks the line. Retail does not inline it
+// into Unknown480990 (0x480990).
+VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
+{
+    PLACE eye;
+    VECTOR v;
+
+    EyePlace(&eye, obj, FIELD(obj, 0xdc, char *));
+    PlaceMatrix(&g_AimMatrix, &eye);
+    g_AimPoint2.x = 0;
+    g_AimPoint2.y = 0;
+    g_AimPoint2.z = 0;
+    v.x = dist;
+    v.y = 0;
+    v.z = 0;
+    CopyMatrix(&g_AimMatrix2, &g_AimMatrix);
+    TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
+    if (!keep) {
+        Unknown4f6080(&eye, &g_AimPoint, &g_AimPoint);
+        Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
+    }
+    return &g_AimPoint;
+}
+#pragma auto_inline(on)
 
 // 0x4808d0: the point at dist in the direction of the eye of obj (turned
 // by dyaw and dpitch).
@@ -241,6 +353,28 @@ void SkipAnimation(OBJECT *obj)
     if (obj && FIELD(obj, 0x27c, int)) {
         for (i = 0xba; i; i--)
             AnimStep(state, FIELD(obj, 0x27c, int), obj);
+    }
+}
+
+// 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
+// up and down; it stays on what is under it.
+// near: our compiler joins the first add and the sub of pos.z (retail
+// stores the add, then subtracts in memory).
+void AnimMove(OBJECT *obj)
+{
+    int h;
+    int step[5];
+
+    if (obj->info && FIELD(obj, 0x27c, int)) {
+        AnimStep(step, FIELD(obj, 0x27c, int), obj);
+        obj->pos.z += step[2];
+        FIELD(obj, 0x217, char) = 0;
+        obj->pos.z -= step[3];
+        h = MoveSoldier(obj, step[3], step[4]);
+        obj->pos.z += step[3];
+        FIELD(obj, 0x217, char) = 0;
+        if (h < 0x10000)
+            obj->pos.z -= h;
     }
 }
 

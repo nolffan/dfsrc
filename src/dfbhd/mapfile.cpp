@@ -9,6 +9,7 @@
 #include "action.h"
 #include "objtype.h"
 #include "world.h"
+#include "server.h"
 
 struct TEAMSAVE;
 struct BRAINSAVE;
@@ -21,25 +22,54 @@ int LoadMapFileB(char *name, void *data);                    // 0x46f460
 int LoadMapFileA(char *name, void *data);                    // 0x471540
 void SetLightScales(int *in);                                // 0x50c070 (lights.cpp)
 
+void SetObjectFns(char *tag, OBJDEF *def);
 int ObjectNumber(OBJECT *obj);
 OBJECT *ObjectByNumber(int n);
 int LoadMapFile(void *data, char *name, int kind);
 int ReadTeamsSection(HANDLE f, char *header);
 int ReadBrainsSection(HANDLE f, char *header);
 int ReadLightsSection(HANDLE f, char *header);
+int ReadAmmoSection(HANDLE f, char *header);
+void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420 (weapon.cpp)
+int SetAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd7e0 (weapon.cpp)
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880 (items.cpp)
 void ResetHealth(OBJECT *obj);                               // 0x441ad0
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260 (animmap.c)
-void Unknown414840(void *model);                             // 0x414840
+void SetModelFns(void *model);                             // 0x414840
 void Unknown414960(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                               // 0x441a80
 void Unknown415740(OBJECT *obj);                             // 0x415740
 
 void SetObjectDef(int *rec, OBJECT *obj);
+int WriteAmmoSection(HANDLE f, char *header);
 int WriteAiSections(HANDLE f, char *header);
 int WriteWeaponsSection(HANDLE f, char *header);
 int WriteDoorsSection(HANDLE f, char *header);
 }
+
+// The section of the ammunition of the player in a saved map (0x550
+// bytes).
+struct AMMOSAVE {
+    int rounds[250];                            // +0x000, in the clip of each weapon
+    struct {
+        int unknown00;
+        int slot;                               // the clips of the ammo slot
+        int ammo;                               // the rounds of the class
+    } classes[30];                              // +0x3e8
+};
+
+// The functions of an object type by its tag (0x10 bytes): the update
+// (OBJDEF+0x12c) and OBJDEF+0x130.
+struct OBJFNS {
+    char tag[8];
+    OBJFN update;
+    OBJFN fn130;
+};
+
+extern OBJFNS g_ObjFns[];                                    // 0x63b328 (another object: "cmch", ...)
+extern int g_NumObjFns;                                      // 0x63b4ec
+extern OBJFNS g_MapObjFns[];                                 // 0x63bdf8 ("null", "envs", "ewep", ...)
+extern int g_NumMapObjFns;                                   // 0x63bf68
 
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
@@ -47,6 +77,28 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern DOOR g_Doors[0x9600];                                 // 0x87a7d8
 extern char g_80ecd8[0x8000];                                // 0x80ecd8
 extern char g_7fc8c8[0x10000];                               // 0x7fc8c8
+
+// 0x46e1a0: the functions of def from its tag: the first table, then
+// that of the map; else those of "null".
+void SetObjectFns(char *tag, OBJDEF *def)
+{
+    int i;
+
+    for (i = 0; i < g_NumObjFns; i++)
+        if (!_stricmp(g_ObjFns[i].tag, tag)) {
+            FIELD(def, 0x12c, OBJFN) = g_ObjFns[i].update;
+            FIELD(def, 0x130, OBJFN) = g_ObjFns[i].fn130;
+            return;
+        }
+    for (i = 0; i < g_NumMapObjFns; i++)
+        if (!_stricmp(g_MapObjFns[i].tag, tag)) {
+            FIELD(def, 0x12c, OBJFN) = g_MapObjFns[i].update;
+            FIELD(def, 0x130, OBJFN) = g_MapObjFns[i].fn130;
+            return;
+        }
+    FIELD(def, 0x12c, OBJFN) = g_MapObjFns[0].update;
+    FIELD(def, 0x130, OBJFN) = g_MapObjFns[0].fn130;
+}
 
 // 0x46e270: the number of obj (1 for the first object), 0 for none.
 int ObjectNumber(OBJECT *obj)
@@ -138,6 +190,33 @@ int ReadLightsSection(HANDLE f, char *header)
     return 1;
 }
 
+// 0x46f0d0: the section of the ammunition of the player (the header gives
+// its offset at +0x128, the size of a record at +0x12c and their count at
+// +0x130): the ammunition of each class and the rounds in the clips.
+int ReadAmmoSection(HANDLE f, char *header)
+{
+    DWORD n;
+    SVRPLAYER *pl;
+    int size;
+    int i;
+    AMMOSAVE s;
+
+    pl = FindPlayer(g_PlayerState.player);
+    SetFilePointer(f, FIELD(header, 0x128, int), 0, FILE_BEGIN);
+    size = FIELD(header, 0x130, int) * FIELD(header, 0x12c, int);
+    ReadFile(f, &s, size, &n, 0);
+    if (n != (DWORD)size)
+        return 0;
+    for (i = 0; i < 30; i++) {
+        SetSlotAmmo(i, g_PlayerState.player, s.classes[i].slot);
+        SetAmmo(s.classes[i].ammo, i, g_PlayerState.player);
+    }
+    for (i = 0; i < 250; i++)
+        if (pl->weapons[0][i].def && !pl->weapons[0][i].def->ammoslot)
+            pl->weapons[0][i].rounds = s.rounds[i];
+    return 1;
+}
+
 // 0x46f320: the definition of obj from a record of the map (its first
 // int is the index of the definition): its model, its animations, its
 // functions; nothing when it has it already.
@@ -157,8 +236,8 @@ void SetObjectDef(int *rec, OBJECT *obj)
             ResetHealth(obj);
             if (((char *)obj->def + 0x9c)[0]) {
                 LoadAnimMap((char *)obj->def + 0x9c, 0x2a5a8ead, 0);
-                Unknown414840(obj->def->model);
-                Unknown414840(FIELD(obj->def, 0xc8, void *));
+                SetModelFns(obj->def->model);
+                SetModelFns(FIELD(obj->def, 0xc8, void *));
                 Unknown414960(obj);
             }
             TouchObject(obj);
@@ -189,6 +268,35 @@ int WriteAiSections(HANDLE f, char *header)
     FIELD(header, 0x250, int) = 4;
     WriteFile(f, g_7fc8c8, sizeof(g_7fc8c8), &n, 0);
     return n == sizeof(g_7fc8c8);
+}
+
+// 0x4710c0: the section of the ammunition of the player (one record of
+// 0x550 bytes; see ReadAmmoSection).
+// Retail bug: the clips of the ammo slots are taken for all 30 classes,
+// but the player has 10 ammo slots: the classes 10..29 get the 20 ints
+// after slotammo (the class of the soldier, ...).
+int WriteAmmoSection(HANDLE f, char *header)
+{
+    DWORD n;
+    SVRPLAYER *pl;
+    int i;
+    AMMOSAVE s;
+
+    pl = FindPlayer(g_PlayerState.player);
+    memset(&s, 0, sizeof(s));
+    FIELD(header, 0x128, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x12c, int) = 1;
+    FIELD(header, 0x130, int) = sizeof(s);
+    for (i = 0; i < 30; i++) {
+        s.classes[i].slot = pl->slotammo[i];
+        s.classes[i].ammo = pl->ammo[i];
+        s.classes[i].unknown00 = i;
+    }
+    for (i = 0; i < 250; i++)
+        if (pl->weapons[0][i].def && !pl->weapons[0][i].def->ammoslot)
+            s.rounds[i] = pl->weapons[0][i].rounds;
+    WriteFile(f, &s, sizeof(s), &n, 0);
+    return n == sizeof(s);
 }
 
 // 0x4711a0: the 250 weapons of the player (the definitions as their ids,

@@ -99,26 +99,31 @@ void SetExtension(char *name, char *ext)
     name[n + j] = 0;
 }
 
-// near: retail masks the index with 0xff again (2 instructions more).
 // 0x4c6010: the CRC-32 of a block (n > 0).
 unsigned int Crc32(char *p, int n)
 {
     unsigned int crc;
+    unsigned int i;
 
     crc = 0xffffffff;
-    do
-        crc = crc << 8 ^ g_CrcTable[(crc >> 24 ^ (unsigned char)*p++) & 0xff];
-    while (--n);
+    do {
+        i = crc >> 24;
+        i ^= (unsigned char)*p++;
+        crc = crc << 8 ^ g_CrcTable[i & 0xff];
+    } while (--n);
     return crc;
 }
 
-// near: as Crc32.
 // 0x4c6050: the CRC-32 of a block that continues crc.
 unsigned int Crc32More(char *p, int n, unsigned int crc)
 {
-    do
-        crc = crc << 8 ^ g_CrcTable[(crc >> 24 ^ (unsigned char)*p++) & 0xff];
-    while (--n);
+    unsigned int i;
+
+    do {
+        i = crc >> 24;
+        i ^= (unsigned char)*p++;
+        crc = crc << 8 ^ g_CrcTable[i & 0xff];
+    } while (--n);
     return crc;
 }
 
