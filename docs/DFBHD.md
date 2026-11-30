@@ -228,6 +228,21 @@ linkage has no unwind state for its own `new` expressions either
   not (`RayHitObject` 0x4c3d80).
 * VC6 turns a tail call of a function to itself into a jump: it stores
   the new arguments in the slots of the parameters (`SortRange` 0x4c7760).
+* A list operation that is a macro reads its pointer argument again at
+  each use (`(*pq)->prev`, `(*pq)->next`, ...); the same operation as an
+  inline function reads it once (`ReleaseQueued` 0x432440, `LIST_REMOVE`
+  and `LIST_ADDTAIL` in `netmsg.h`).
+* `memset(this, 0, sizeof(*this))` of a small object is stores through a
+  copy of `this` that VC6 keeps when the fields are written again after
+  it; the same stores written field by field are removed (`CPtrArray`
+  0x431640, `control.cpp`).
+* A loop `for (i = 6; i < 14; i++) a[i] &= m;` becomes a pointer loop
+  whose test is `p - a < 14` with `-a` kept in a register (`SetWings`
+  0x43b030); a loop on a pointer with `p - a < 14` as its test gives a
+  different code.
+* A tail of the form `if (c) f(a); else f(b);` also holds when an
+  argument comes before the branch: `push 0` is then before the `jcc`
+  (`HeliCrash` 0x43b310).
 * `_stricmp` (0x5c3570) is a call; `strcmp` is the intrinsic. The task
   classes compare their names with `_stricmp`, `SetPlayerTeamSpacing`
   (0x40e400) with `strcmp`.
