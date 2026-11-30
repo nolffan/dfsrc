@@ -1,0 +1,126 @@
+// hull.cpp -- the hull types of the models ("HULL", ...), the sounds that
+// the objects play again and again, and the hulls. Reconstructed for
+// dfsrc from dfbhd.exe (0x4f37f0..0x4f43e0). The name of the file is ours.
+
+#include <stdlib.h>
+#include <string.h>
+#include "object.h"
+#include "render1.h"
+
+extern "C" void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
+
+// The initialiser 0x4f37f0 is only `ret` (a class with an empty
+// constructor; not known yet).
+struct HULLUNKNOWN {
+    int unknown00;
+    HULLUNKNOWN() {}
+};
+HULLUNKNOWN g_HullUnknown;                                   // (0x4f37f0)
+
+extern HULLTYPE g_HullTypes[];                               // 0x64ae78
+HULLSOUND g_HullSounds[128];                                 // 0xb5bf00
+int g_NextHull;                                              // 0xb5c900
+HULL g_Hulls[128];                                           // 0xb5c908
+
+// 0x4f3800
+int FindHullType(char *name)
+{
+    HULLTYPE *t = g_HullTypes;
+    int i;
+
+    for (i = 0; t->name[0]; i++, t++) {
+        if (!_stricmp(name, t->name))
+            return i;
+    }
+    return 0;
+}
+
+// 0x4f3840
+HULLTYPE *GetHullType(int i)
+{
+    return &g_HullTypes[i];
+}
+
+// 0x4f3860
+void AddHullSound(int min, int max, SOUNDFILE *sound, OBJECT *owner)
+{
+    HULLSOUND *s = g_HullSounds;
+    int i;
+
+    for (i = 0; i < 128; s++, i++) {
+        if (!s->owner) {
+            s->owner = owner;
+            s->sound = sound;
+            s->min = min;
+            s->time = rand() % 62;
+            if (max <= 0)
+                max = 1;
+            s->max = max;
+            return;
+        }
+    }
+}
+
+// 0x4f38c0
+void RemoveHullSounds(OBJECT *owner)
+{
+    HULLSOUND *s = g_HullSounds;
+    int i;
+
+    for (i = 0; i < 128; i++, s++) {
+        if (s->owner == owner)
+            s->Clear();
+    }
+}
+
+// 0x4f3900
+void RemoveHullSound(OBJECT *owner, SOUNDFILE *sound)
+{
+    HULLSOUND *s = g_HullSounds;
+    int i;
+
+    for (i = 0; i < 128; i++, s++) {
+        if (s->owner == owner && s->sound == sound)
+            s->Clear();
+    }
+}
+
+// 0x4f3940
+void UpdateHullSounds(void)
+{
+    HULLSOUND *s = g_HullSounds;
+    int i;
+
+    for (i = 0; i < 128; i++, s++) {
+        if (s->owner && s->sound && --s->time <= 0) {
+            int n, t;
+            PlaySoundDelayed(s->sound, &s->owner->pos, s->owner);
+            t = s->min;
+            n = s->max - t;
+            if (n > 0)
+                t = rand() % n + s->min;
+            s->time = t * 62;
+        }
+    }
+}
+
+// 0x4f39b0. near: retail stores the 0 of g_NextHull as an immediate, ours
+// takes the zero register of the memsets (also as one structure).
+void ResetHulls(void)
+{
+    memset(g_Hulls, 0, sizeof(g_Hulls));
+    memset(g_HullSounds, 0, sizeof(g_HullSounds));
+    g_NextHull = 0;
+}
+
+// 0x4f39e0
+HULL *NewHull(void)
+{
+    HULL *h = &g_Hulls[g_NextHull];
+
+    if (++g_NextHull >= 128)
+        g_NextHull = 0;
+    memset(h, 0, sizeof(*h));
+    h->unknown88 = 1.0f;
+    return h;
+}

@@ -1,0 +1,192 @@
+// gsys.cpp -- GSys, the state of the model renderer: the stack of the
+// states (GSTATE, render1.h), the matrices, the render targets of the
+// shadows, the phong and gray ramps (ReflectRamp, gsys_phong, GSysGray,
+// GSysClip). Reconstructed for dfsrc from dfbhd.exe (0x4f8ec0..0x4f9f30).
+// The name of the file is ours.
+
+#include <string.h>
+#include "render1.h"
+
+// The initialisers 0x4f8ec0..0x4f8f00 and 0x4f8f30 are only `ret`: six
+// globals of classes with empty constructors (not known yet).
+struct GSYSUNKNOWN {
+    int unknown00;
+    GSYSUNKNOWN() {}
+};
+GSYSUNKNOWN g_GSysUnknown1;                                  // (0x4f8ec0)
+GSYSUNKNOWN g_GSysUnknown2;                                  // (0x4f8ed0)
+GSYSUNKNOWN g_GSysUnknown3;                                  // (0x4f8ee0)
+GSYSUNKNOWN g_GSysUnknown4;                                  // (0x4f8ef0)
+GSYSUNKNOWN g_GSysUnknown5;                                  // (0x4f8f00)
+static const float s_One = 1.0f;
+float g_Unknownbea6f8 = 1.0f / s_One;                        // 0xbea6f8 (0x4f8f10)
+GSYSUNKNOWN g_GSysUnknown6;                                  // (0x4f8f30)
+
+GSTATE g_GStates[16];                                        // 0xb7a248
+GSTATE *g_GState = g_GStates;                                // 0x64b4f4
+extern MATRIX g_GMatrix;                                     // 0xe9f428 (in the .bss of GLib2, P13)
+GTarget *g_ModelTarget;                                      // 0xbea74c
+GTarget *g_ModelTarget2;                                     // 0xb79ff8
+int g_Unknownbea744;                                         // 0xbea744
+int g_Unknownb807ac;                                         // 0xb807ac
+int g_Unknownb807a8;                                         // 0xb807a8
+int g_GSysFlags;                                             // 0xbea80c
+GHWCAPS g_GSysCaps;                                          // 0xb80720
+int g_Unknown64b4fc;                                         // 0x64b4fc
+RECT g_GClipSaved;                                           // 0xb7fe48
+int g_Unknownb7a040;                                         // 0xb7a040
+RECT g_GClipStack;                                           // 0xbea750
+
+// 0x4f8f40
+void PushGState(void)
+{
+    GSTATE *st;
+
+    g_GState[1] = g_GState[0];
+    st = ++g_GState;
+    st->flags |= 0x20000;
+    st->unknown1c = 0;
+    st->unknown28 = 1;
+}
+
+// 0x4f8f80
+void PopGState(void)
+{
+    if (g_GState > g_GStates)
+        g_GState--;
+}
+
+// 0x4f8fa0
+void PushGState2(void)
+{
+    g_GState[1] = g_GState[0];
+    g_GState++;
+    g_GState->unknown24 = 1;
+}
+
+// 0x4f8fd0
+void PushGMatrix(MATRIX *m)
+{
+    GSTATE *st;
+
+    g_GState[1] = g_GState[0];
+    st = ++g_GState;
+    st->unknown2c = st->unknown30 = 1;
+    g_GMatrix = *m;
+    st->unknown38 = 0x80;
+}
+
+// 0x4f9020
+void SetModelTarget(GTarget *t)
+{
+    g_ModelTarget = t;
+}
+
+// 0x4f9030
+void SetModelTarget2(GTarget *t)
+{
+    g_ModelTarget2 = t;
+}
+
+// 0x4f9040
+void SetGSys3(int a, int b, int c)
+{
+    g_Unknownbea744 = a;
+    g_Unknownb807ac = b;
+    g_Unknownb807a8 = c;
+}
+
+// 0x4f9060: the flags turn features of the card off.
+void SetGSysFlags(int flags)
+{
+    g_GSysFlags = flags;
+    Ghw_GetDeviceCaps(&g_GSysCaps);
+    if (g_GSysFlags & 1)
+        g_GSysCaps.rangeFog = 0;
+    if (g_GSysFlags & 2)
+        ((int *)&g_GSysCaps)[0x4c / 4] = 0;
+    if (g_GSysFlags & 4)
+        ((int *)&g_GSysCaps)[0x50 / 4] = 0;
+    if (g_GSysFlags & 8)
+        ((int *)&g_GSysCaps)[0x54 / 4] = 0;
+}
+
+// 0x4f90b0
+void SetGSysUnknown64b4fc(int v)
+{
+    g_Unknown64b4fc = v;
+}
+
+// 0x4f9d20
+void ResetBlendMode(void)
+{
+    Ghw_SetBlendMode(-1);
+    Ghw_SetBlendMode(0);
+}
+
+// 0x4f9d40. near: the order of the loads and stores (the scheduling).
+void SaveGClip(void)
+{
+    g_GClipSaved.left = g_GClip.left;
+    g_GClip.left = 0;
+    g_GClipSaved.top = g_GClip.top;
+    g_GClip.top = 0;
+    g_GClipSaved.right = g_GClip.right;
+    g_GClip.right = 0;
+    g_GClipSaved.bottom = g_GClip.bottom;
+    g_GClip.bottom = 0;
+    g_Unknownb7a040 = 0;
+}
+
+// 0x4f9d90
+void PushGClip(void)
+{
+    g_GClipStack = g_GClip;
+}
+
+// 0x4f9dc0
+void PopGClip(void)
+{
+    g_GClip = g_GClipStack;
+}
+
+// 0x4f9df0
+void GetGClip(int *x, int *y, int *z)
+{
+    *x = g_GClip.left;
+    *y = g_GClip.top;
+    *z = g_GClip.bottom + g_GClipSaved.right;
+}
+
+// 0x4f9e20
+void ClearUnknownbe8b70(void)
+{
+    memset(g_Unknownbe8b70, 0, sizeof(g_Unknownbe8b70));
+}
+
+// 0x4f9e40
+void FlushObjects(void)
+{
+    Unknown4fe810();
+}
+
+GEnvCube *g_EnvCube1;                                        // 0xb807a4
+GEnvCube *g_EnvCube2;                                        // 0xbea748
+GEnvCube *g_EnvCube3;                                        // 0xb807b4
+
+// 0x4f9910
+void FreeEnvCubes(void)
+{
+    if (g_EnvCube1) {
+        delete g_EnvCube1;
+        g_EnvCube1 = 0;
+    }
+    if (g_EnvCube2) {
+        delete g_EnvCube2;
+        g_EnvCube2 = 0;
+    }
+    if (g_EnvCube3) {
+        delete g_EnvCube3;
+        g_EnvCube3 = 0;
+    }
+}

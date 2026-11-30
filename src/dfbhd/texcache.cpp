@@ -1,0 +1,127 @@
+// texcache.cpp -- the texture cache: the textures by name (%s:%c,
+// %s:CA:%c, %s:B:%c, %s:BA:%c), the .PCX and .dds files and the .mdt
+// files; the render states and the viewport of the 3D view.
+// Reconstructed for dfsrc from dfbhd.exe (0x4f9f30..0x4fcbd0). The name
+// of the file is ours.
+
+#include <string.h>
+#include "render1.h"
+
+D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
+float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec
+float g_Float64b4f0 = 0.2f;                                  // 0x64b4f0
+
+// 0x4fb430
+void LightingOff(void)
+{
+    Ghw_GetDevice()->SetRenderState(D3DRS_LIGHTING, 0);
+}
+
+// 0x4fb450
+void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DVIEWPORT8 vp;
+
+    vp.X = x;
+    vp.Y = y;
+    vp.Width = w;
+    vp.Height = h;
+    vp.MinZ = 0.0f;
+    vp.MaxZ = 0.999969482421875f;
+    g_Viewport3D = vp;
+    dev->SetViewport(&vp);
+}
+
+// 0x4fb4b0: the same with the far plane at 0.1.
+void SetViewportNear(DWORD x, DWORD y, DWORD w, DWORD h)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DVIEWPORT8 vp;
+
+    vp.X = x;
+    vp.Y = y;
+    vp.Width = w;
+    vp.Height = h;
+    vp.MinZ = 0.0f;
+    vp.MaxZ = 0.1f;
+    g_Viewport3D = vp;
+    dev->SetViewport(&vp);
+}
+
+// 0x4fbc80: the previous value.
+float SetFloat64b4ec(float v)
+{
+    float old = g_Float64b4ec;
+
+    g_Float64b4ec = v;
+    return old;
+}
+
+// 0x4fbca0
+float SetFloat64b4f0(float v)
+{
+    float old = g_Float64b4f0;
+
+    g_Float64b4f0 = v;
+    return old;
+}
+
+// 0x4fc0e0
+void SetWorldMatrix(D3DMATRIX *m)
+{
+    Ghw_GetDevice()->SetTransform(D3DTS_WORLD, m);
+}
+
+float g_FogStart;                                            // 0xb808c0
+float g_FogEnd;                                              // 0xb7fe58
+
+// 0x4fc100: mode 0: no fog; 2 and 3: the fog starts at a half and at a
+// quarter of its end.
+void SetGameFog(float start, float end, int mode)
+{
+    if (mode == 0)
+        Ghw_SetFog(start, end, 0);
+    else if (mode == 2) {
+        start = end * 0.5;
+        Ghw_SetFog(start, end, 1);
+    } else if (mode == 3) {
+        start = end * 0.25;
+        Ghw_SetFog(start, end, 1);
+    } else
+        Ghw_SetFog(start, end, 1);
+    g_FogStart = start;
+    g_FogEnd = end;
+}
+
+int g_Unknownb807bc;                                         // 0xb807bc, the time of the frame (timeGetTime)
+
+// 0x4fc2c0
+D3DCOLORVALUE FlickerColor(int flicker)
+{
+    return FlickerColorAt(flicker, ((unsigned)g_Unknownb807bc << 8) / 1000);
+}
+
+// 0x4fc310
+int PackColor(float r, float g, float b)
+{
+    return (int)(b * 255.0f) - ((((int)(r * -255.0f) << 8) + (int)(g * -255.0f)) << 8);
+}
+
+// 0x4fcb70
+void Unknown4fcb70(int a)
+{
+    Ghw_GetDevice();
+    Unknown4fc4a0(a);
+}
+
+// 0x4fcb90
+void LightsOff(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    dev->LightEnable(0, FALSE);
+    dev->LightEnable(1, FALSE);
+    dev->LightEnable(2, FALSE);
+    dev->LightEnable(3, FALSE);
+}

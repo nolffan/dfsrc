@@ -1,0 +1,195 @@
+// wake.cpp -- the wakes and the splashes on the water, and the release
+// and restore of the renderer's device objects (they call the other
+// renderer files). Reconstructed for dfsrc from dfbhd.exe
+// (0x4eb490..0x4ebea0). The name of the file is ours.
+
+#include <math.h>
+#include <string.h>
+#include "glib.h"
+#include "render1.h"
+
+extern char g_NoText[];                                      // 0x71e014 (clientmsg.cpp)
+extern int g_Unknowne90a0c;                                  // 0xe90a0c
+
+// A static member of the class: its destructor at exit has a guard
+// (0x4eb4c0, the flag 0xaa8eac); that of a global array has none.
+SPLASH SPLASH::all[128];                                     // 0xb19868 (0x4eb490)
+
+// The vertices of the wakes (0x4eb4f0: an empty constructor).
+struct WAKEVERTS {
+    char data[0x70000];
+    WAKEVERTS() {}
+};
+WAKEVERTS g_WakeVerts;                                       // 0xaa9848
+GVertexBuffer g_WakeVB;                                      // 0xaa9828 (0x4eb500)
+GIndexBuffer g_WakeIB;                                       // 0xaa9810 (0x4eb530)
+
+WAKE g_Wakes[100];                                           // 0xaa8eb0
+int g_WakeFrame;                                             // 0xaa8ea8
+float g_WakePhase;                                           // 0xb19848
+IDirect3DIndexBuffer8 *g_SplashIB;                           // 0xaa9844
+IDirect3DVertexBuffer8 *g_SplashVB;                          // 0xb1984c
+GMaterial *g_WakeMat;                                        // 0xb19854
+GTexture *g_WakeTex;                                         // 0xb19858
+GTexture *g_WakeGrad;                                        // 0xb1a468
+int g_NumWakes;                                              // 0xb19860
+
+// 0x4eb560: before the device is reset.
+void ReleaseRender(void)
+{
+    Unknown5382e0();
+    FreeLightShaders();
+    g_Lod.Release();
+    Unknown51eb80();
+    Unknown5347c0();
+    FreeWakeBuffers();
+    Unknown527160();
+    Unknown55cec0();
+    Unknown518080();
+    Unknown53f6e0();
+    Unknown52a970();
+}
+
+// 0x4eb5e0: after the device is reset.
+void RestoreRender(void)
+{
+    Unknown52afd0();
+    Unknown53f6f0();
+    Unknown518090();
+    Unknown55cea0();
+    Unknown527110();
+    InitWakeBuffers();
+    Unknown534800();
+    Unknown51eb90();
+    g_Lod.Restore();
+    Unknown4fd330();
+    g_Unknowne90a0c = 0;
+    Unknown4f9790();
+    RestoreLightShaders();
+}
+
+// 0x4ebb30
+void InitWakeBuffers(void)
+{
+    CreateWakeBuffers();
+    g_WakeVB.Init(0x2c2, 0x24, 0x400);
+    g_WakeIB.Init(0x400);
+}
+
+// 0x4ebb60. near: the jump of the test of g_WakeMat goes to the return
+// after Set44 in retail, to the shared return at the end in ours.
+void LoadWakeTextures(void)
+{
+    g_WakeTex = LoadTexture2("wake5.tga", g_NoText, 0, 0x100000);
+    g_WakeGrad = LoadTexture2("wakegrad.tga", g_NoText, 0, 0x100000);
+    if (g_WakeTex && g_WakeGrad) {
+        g_WakeMat = Ghw_NewMaterial2(g_WakeTex, g_WakeGrad, 0x651, 2);
+        if (g_WakeMat)
+            g_WakeMat->Set44(1, 0, 0, 0);
+    } else {
+        g_WakeMat = 0;
+    }
+}
+
+// 0x4ebbe0
+void FreeWakeBuffers(void)
+{
+    g_WakeIB.Free();
+    g_WakeVB.Free();
+    if (g_SplashIB) {
+        g_SplashIB->Release();
+        g_SplashIB = 0;
+    }
+    if (g_SplashVB) {
+        g_SplashVB->Release();
+        g_SplashVB = 0;
+    }
+}
+
+// 0x4ebc30
+void FreeWakeTextures(void)
+{
+    Ghw_DestroyMaterial(g_WakeMat);
+    Ghw_DestroyTexture(g_WakeTex);
+    Ghw_DestroyTexture(g_WakeGrad);
+    g_WakeMat = 0;
+    g_WakeTex = 0;
+    g_WakeGrad = 0;
+}
+
+static inline SPLASH *FreeSplash(void)
+{
+    int i;
+
+    for (i = 0; i < 128; i++) {
+        if (!SPLASH::all[i].used)
+            return &SPLASH::all[i];
+    }
+    return 0;
+}
+
+// 0x4ebc70
+void AddSplash(int x, int z, int size)
+{
+    SPLASH *s = FreeSplash();
+
+    if (s) {
+        s->used = 1;
+        s->x = x & 0xfffe0000;
+        s->z = z & 0xfffe0000;
+        s->size = size;
+        s->time = 0;
+    }
+}
+
+// 0x4ebcd0
+void DrawSplashes(void)
+{
+    int i;
+
+    for (i = 0; i < 128; i++) {
+        if (SPLASH::all[i].used)
+            SPLASH::all[i].Draw();
+    }
+}
+
+// 0x4ebcf0
+void UpdateWakes(void)
+{
+    int i;
+
+    UpdateSplashes();
+    for (i = 0; i < g_NumWakes; i++) {
+        if (g_Wakes[i].time && --g_Wakes[i].time == 0) {
+            g_Wakes[i] = g_Wakes[g_NumWakes - 1];
+            i--;
+            g_NumWakes--;
+        }
+    }
+}
+
+// 0x4ebd70: draw vertices (0x24 bytes each) through the wake buffer.
+void DrawWakePrims(int type, void *verts, unsigned count)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    unsigned start;
+    void *data;
+
+    dev->SetVertexShader(0x2c2);
+    dev->SetStreamSource(0, g_WakeVB.m_pVB, 0x24);
+    data = 0;
+    if (g_WakeVB.Lock(count, &start, &data))
+        return;
+    memcpy(data, verts, count * 0x24);
+    g_WakeVB.Unlock();
+    if (type == D3DPT_TRIANGLELIST)
+        dev->DrawPrimitive(D3DPT_TRIANGLELIST, start, count / 3);
+    else if (type == D3DPT_TRIANGLESTRIP)
+        dev->DrawPrimitive(D3DPT_TRIANGLESTRIP, start, count - 2);
+    else if (type == D3DPT_TRIANGLEFAN)
+        dev->DrawPrimitive(D3DPT_TRIANGLEFAN, start, count - 2);
+    else if (type == D3DPT_LINELIST)
+        dev->DrawPrimitive(D3DPT_LINELIST, start, count / 2);
+    else if (type == D3DPT_LINESTRIP)
+        dev->DrawPrimitive(D3DPT_LINESTRIP, start, count - 1);
+}

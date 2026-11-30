@@ -271,6 +271,11 @@ Sources: `src/dfbhd/`.
   `obj->def` for 0.
 * `GetScoreTab` (0x51de20, P10) gives both of its results from the same
   entry of the table at 0xd0c6a0.
+* `AddHudTarget` (0x50af40, P9) puts a new target at the index
+  count + 1, but it searches only the indices 0 .. count - 1. Thus it
+  does not find a target that it added, and it adds the target again at
+  each call. The entry 0 is never used, and the 64th target goes after
+  the end of the array (to 0xbeaf48).
 
 ## The mod tools
 

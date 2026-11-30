@@ -356,6 +356,74 @@ SOURCE=.\polytrn.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\boxes.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\wake.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dxt.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\cinema.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\epilog.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lod.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\hull.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\sky.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\grm.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\eyes.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rendutil.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gsys.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\texcache.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mdtcache.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\hud.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\hudmisc.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\logfile.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fixmath.cpp
 # End Source File
 # Begin Source File
