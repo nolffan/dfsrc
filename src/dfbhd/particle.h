@@ -139,7 +139,7 @@ public:
     char *TypeName() { return "TableDef"; }                     // 0x5533d0
 };
 
-struct GTexture;
+class GTexture;                     // a class in GLib2 (glib.h): the C++ names must agree
 
 // A texture of the particle system.
 class PtlTexture {
