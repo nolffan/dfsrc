@@ -35,8 +35,8 @@ void NewVehAI(OBJECT *obj, char *name)
     memset(ai, 0, sizeof(*ai));
     VEHAI_OF(obj) = ai;
     ai->obj = obj;
-    ai->extra = g_VehData.extra[i];
-    memset(ai->extra, 0, 0x20);
+    ai->extra = &g_VehData.extra[i];
+    memset(ai->extra, 0, sizeof(VEHEXTRA));
     def = LoadPlaneDef(name);
     ai->def = def;
     ai->state = ai->laststate = ai->unknown18 = *(int *)(def + 0x18);
@@ -192,9 +192,10 @@ void FireFlares(OBJECT *obj)
     obj->weapondef = weapon;
 }
 
-// 0x44c2a0: the vehicles of the side of obj that are near it (100 units)
+// 0x44c2a0: the vehicles of the side of obj that are near it (100 units;
+// the range that the callers give is not used)
 // are alerted.
-void AlertVehicles(OBJECT *obj)
+void AlertVehicles(OBJECT *obj, int range)
 {
     OBJECT *o;
     VEHAI *ai;

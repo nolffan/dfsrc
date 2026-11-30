@@ -2,11 +2,19 @@
 // take-off and the landing ("attach").
 // Reconstructed for dfsrc from dfbhd.exe (0x44c380..0x450a00).
 
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "dialog.h"
+#include "trigger.h"
 
 
 extern int g_WaterLevel;                                     // 0xb63374
+extern int g_Frame;                                          // 0x9f374c
+extern PATH g_Paths[];                                       // 0x70fff0
+extern int g_6262d8;                                         // 0x6262d8, the turn of the next plane
+extern char g_626540[];                                      // 0x626540
+extern char g_626568[];                                      // 0x626568
 
 extern "C" {
 int Unknown47fd80(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
@@ -16,6 +24,45 @@ int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
 int Unknown44d9f0(OBJECT *obj, int *msg);                    // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
+OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
+void Unknown44dbf0(OBJECT *obj, VEHAI *ai);                  // 0x44dbf0
+int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
+int Unknown4801f0(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
+}
+
+// 0x44c910: near: retail reads the AI again after the loop and keeps the
+// value of a blend in edi. The two blends of a vehicle (+0x1c8: mode +0x1b8, step
+// +0x1c0) run to 0x10000 or 0, and the height of its "attach" point bobs.
+void VehicleBob(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VECTOR v;
+    float t;
+    int *p;
+    int i;
+    int n;
+
+    if (!ai)
+        return;
+    for (i = 2, p = &OBJ_FIELD(ai, int, 0x1c8); i; i--, p++) {
+        if (!p[-4])
+            continue;
+        if (p[-4] == 1) {
+            if ((*p += p[-2]) > 0x10000) {
+                *p = 0x10000;
+                p[-4] = 0;
+            }
+        } else if ((*p -= p[-2]) < 0) {
+            *p = 0;
+            p[-4] = 0;
+        }
+    }
+    n = OBJ_FIELD(ai, int, 0x1c8) * 2 / 3;
+    t = (float)(g_Frame * 4) * 0.00390625f;
+    Unknown4801f0(obj, "attach", &v, 0);
+    OBJ_FIELD(ai, int, 0x228) = OBJ_FIELD(ai, int, 0x230);
+    OBJ_FIELD(ai, int, 0x230) = v.z;
+    OBJ_FIELD(ai, int, 0x22c) = (int)(cos(t * 4.1 + 14.0) * 3224.0) - n * 28 + v.z;
 }
 
 // 0x44ca10
@@ -114,6 +161,62 @@ int Unknown44d360(OBJECT *obj, int r)
         h += ai->height;
     }
     return h;
+}
+
+// 0x44d450: near: registers (retail keeps obj in ecx and dz in ebx). The
+// heading and an estimate of the distance from obj to the
+// next node of its path (mode 1) or to its point (mode 3); -1 when there
+// is no way.
+int Unknown44d450(VEHPATH *p, OBJECT *obj)
+{
+    VECTOR d;
+    int dz;
+    int ax;
+    int ay;
+    int az;
+    OBJECT *o;
+
+    switch (p->mode) {
+    case 1:
+        if (!p->path)
+            return -1;
+        if (!g_Paths[p->path].count)
+            return -1;
+        o = &g_PathObjects[g_Paths[p->path].nodes[p->node]];
+        p->nodeobj = o;
+        d.x = o->pos.x - obj->pos.x;
+        d.y = o->pos.y - obj->pos.y;
+        dz = o->pos.z - obj->pos.z;
+        ax = abs(d.x);
+        ay = abs(d.y);
+        az = abs(dz);
+        if (ax > ay)
+            p->dist = ax + ((az + ay) * 5 >> 16);
+        else
+            p->dist = ay + ((az + ax) * 5 >> 16);
+        p->heading = (int)(atan2((double)d.y, (double)d.x) * 683565275.5764316);
+        p->unknown28 = p->nodeobj->speed04;
+        p->unknown2c = p->nodeobj->yaw;
+        return 0;
+    case 2:
+        return 0;
+    case 3:
+        d.x = p->pos.x - obj->pos.x;
+        d.y = p->pos.y - obj->pos.y;
+        dz = p->pos.z - obj->pos.z;
+        ax = abs(d.x);
+        ay = abs(d.y);
+        az = abs(dz);
+        if (ax > ay)
+            p->dist = ax + ((az + ay) * 5 >> 16);
+        else
+            p->dist = ay + ((az + ax) * 5 >> 16);
+        p->heading = (int)(atan2((double)d.y, (double)d.x) * 683565275.5764316);
+        p->unknown28 = p->speed;
+        p->unknown2c = 0;
+        return 0;
+    }
+    return -1;
 }
 
 // 0x44d5e0: near: retail keeps ai in ecx and the kind in eax (registers).
@@ -236,6 +339,70 @@ int VehicleCommand(OBJECT *obj, int *msg)
     return 1;
 }
 
+// The flares of a plane (def+0x60 bit 0x10) while its flare time runs.
+inline void UpdateFlares(OBJECT *obj, VEHAI *ai, char *def)
+{
+    if (def[0x60] & 0x10) {
+        if (ai->flaretime > 0)
+            FireFlares(obj);
+        else
+            ai->flaretime = 0;
+    }
+    if (ai->flaretime > 0)
+        ai->flaretime -= ai->mode;
+    else
+        ai->flaretime = 0;
+}
+
+// 0x44e810: near: retail adds def+0xe8 through ecx, not edx (registers).
+// A plane flies its current mode (VEHEXTRA): when the mode ends,
+// it goes back to its state; a dead plane falls (the command 4, or 3 on
+// the ground).
+void PlaneUpdate(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+    char *def;
+    VEHMSG m;
+    int h;
+
+    if (!ai)
+        return;
+    x = ai->extra;
+    def = ai->def;
+    if (*(int *)(def + 0x14) == 2) {
+        UpdateFlares(obj, ai, def);
+        return;
+    }
+    if (obj->health > 0) {
+        UpdateFlares(obj, ai, def);
+        x->result = ((VEHMODE *)x->table)->fn(obj);
+        if (!x->result) {
+            if (!(def[0x64] & 2))
+                ai->state = 8;
+            else
+                ai->state = ai->unknown18;
+        }
+        h = GroundAround(obj) + *(int *)(def + 0xe8);
+        if (ai->ground < h)
+            ai->ground = h;
+        return;
+    }
+    if (Unknown44d360(obj, 0) > obj->pos.z) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    } else {
+        m.type = 3;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    }
+}
+
 // 0x44e9b0
 void ClearAI218(OBJECT *obj)
 {
@@ -251,6 +418,97 @@ void ClearAI218b(OBJECT *obj)
     if (ai) {
         ai->unknown218 = 0;
         ai->unknown314 = 0;
+    }
+}
+
+// 0x44e9f0: a plane is hit (mode 1): its group is hit and the vehicles
+// near it are alerted; it turns away, left and right in turn.
+void PlaneHit(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
+    if (*(int *)(ai->def + 0x14) == 2)
+        ai->extra->table = g_626568;
+    else
+        ai->extra->table = g_626540;
+    if (!OBJ_FIELD(ai, int, 0xb8))
+        OBJ_FIELD(ai, int, 0xb8) = (--g_6262d8 & 1) ? -1 : 1;
+    ai->mode = 1;
+}
+
+// 0x450050
+void VehicleMode10c(OBJECT *obj)
+{
+    VEHAI_OF(obj)->mode = 0x10;
+}
+
+// 0x450610: the same as 0x450050.
+void VehicleMode10d(OBJECT *obj)
+{
+    VEHAI_OF(obj)->mode = 0x10;
+}
+
+// 0x450630: near: retail keeps a zero in ebx (t) for the compares and
+// the stores of zero. A vehicle looks for a target (it attacks it: the state 8, and
+// the bits of the triggers of the two groups and paths); a dead vehicle
+// falls (the command 4, or 3 on the ground).
+void Unknown450630(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    OBJECT *t = 0;
+    VEHMSG m;
+
+    if (!ai)
+        return;
+    if (obj->health > 0) {
+        if (!(ai->def[0x64] & 2))
+            t = Unknown44de30(obj);
+        UpdateFlares(obj, ai, ai->def);
+        if (t) {
+            SetTrigBit4449c0(obj->group, t->group);
+            SetTrigBit444a50(obj->pathid, t->group);
+            SetTrigBit444ae0(obj->group, t->pathid);
+            SetTrigBit444b70(obj->pathid, t->pathid);
+            if (VEHAI_OF(t)) {
+                SetVehicleTarget(obj, t);
+                ai->unknowna4 = 0;
+                ai->unknowna8 = *(int *)(ai->def + 0x68);
+                if (ai->unknowna8)
+                    ai->unknowna8 += Random() % 62;
+            } else {
+                SetVehicleTarget(obj, t);
+                ai->unknowna4 = 0;
+                ai->unknowna8 = *(int *)(ai->def + 0x68);
+                if (ai->unknowna8)
+                    ai->unknowna8 += Random() % 62;
+            }
+            ai->state = 8;
+            SetTrigBit444a20(obj->group, t->group);
+            SetTrigBit444ab0(obj->pathid, t->group);
+            SetTrigBit444b40(obj->group, t->pathid);
+            SetTrigBit444bf0(obj->pathid, t->pathid);
+        } else
+            Unknown44dbf0(obj, ai);
+        return;
+    }
+    if (Unknown44d360(obj, 0) > obj->pos.z) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    } else {
+        m.type = 3;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
     }
 }
 

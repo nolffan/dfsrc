@@ -43,6 +43,7 @@ int FindBayWeapon(OBJECT *obj, unsigned int weapon);         // 0x43ae00
 int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
 
 void RearmHeli(OBJECT *obj);                                 // 0x43b080
+void Unknown43b1f0(OBJECT *obj);                             // 0x43b1f0
 int LoadBays(OBJECT *obj, int *bays);                        // 0x43b190
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
@@ -58,7 +59,7 @@ void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 void Unknown502d10(char *name, int *model);                  // 0x502d10
 void ff_StopAll(void);                                       // 0x56c840
-void FarpCheck(VECTOR *pos, OBJECT **farp);                  // 0x448cf0
+int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 }
 
 int Unknown448bc0(OBJECT *obj);                              // 0x448bc0
@@ -129,6 +130,39 @@ void FarpPlayer(OBJECT *obj)
     }
 }
 
+// 0x447e00: near: as 0x447af0, the compiler drops the second test of
+// `replay` (4 bytes). The helicopter of the player lands at the FARP (it is
+// refuelled once); in a multiplayer game it looks for the nearest FARP.
+void FarpLand(OBJECT *obj)
+{
+    if (obj != g_Player)
+        return;
+    if (obj->flags & 4) {
+        g_FarpObject = 0;
+        return;
+    }
+    if (!g_817644)
+        return;
+    g_817644 = 0;
+    g_872398 = 0;
+    Unknown43b1f0(obj);
+    QueueRadio(obj, g_RefuelSound);
+    if (!g_Multiplayer)
+        return;
+    {
+        int replay = g_Replay;
+        OBJECT *player = g_Player;
+
+        if (!replay && g_9f2194 && obj == player) {
+            g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
+            if (g_Msg.len > 0)
+                NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+        } else if (replay && obj == player)
+            Unknown433040(obj);
+    }
+    FarpPlayer(obj);
+}
+
 // 0x447f20: near: retail shares the `return 0` of the second branch with
 // the third (tail merge). Rearms (1), unloads one (-1) or all (0) of the bays of a
 // helicopter.
@@ -168,6 +202,52 @@ void FarpCheckPlayer(OBJECT *obj)
 {
     if (obj == g_Player && Unknown448bc0(obj) <= 0x1800)
         Unknown447c70(obj);
+}
+
+// 0x448cf0: near: retail loads pos->y first (the order of the first
+// loads). The nearest FARP to pos (not the FARP of the player); pos
+// becomes its place. 0 if there is none.
+int FarpCheck(VECTOR *pos, OBJECT **found)
+{
+    int i;
+    int x;
+    int y;
+    int z;
+    unsigned int best;
+    unsigned int dist;
+    VECTOR d;
+    OBJECT *o;
+
+    x = pos->x;
+    y = pos->y;
+    z = pos->z;
+    *found = 0;
+    best = 0xffffffff;
+    for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+        if (o->used != g_FarpDef || o == g_FarpObject)
+            continue;
+        dist = abs(x - o->pos.x);
+        if (dist > best)
+            continue;
+        d.x = (int)dist >> 8;
+        dist = abs(y - o->pos.y);
+        if (dist > best)
+            continue;
+        d.y = (int)dist >> 8;
+        d.z = z - o->pos.z;
+        dist = ISqrt(FixedMul(d.x, d.x) + FixedMul(d.y, d.y)) << 16;
+        if (dist <= best) {
+            best = dist;
+            *found = o;
+        }
+    }
+    if (*found) {
+        pos->x = (*found)->pos.x;
+        pos->y = (*found)->pos.y;
+        pos->z = (*found)->pos.z;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x448e00: tests that an object is a FARP.

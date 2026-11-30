@@ -1,14 +1,85 @@
 // guns.cpp -- the AI of the armed vehicles (the guns: "20mm", "agun").
 // Reconstructed for dfsrc from dfbhd.exe (0x450a00..0x4545a0).
 
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include "dialog.h"
+#include "ammodef.h"
+#include "trigger.h"
+
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
+extern int g_Frame;                                          // 0x9f374c
+extern int g_WaterLevel;                                     // 0xb63374
+extern char g_626530[];                                      // 0x626530
+extern PATH g_Paths[];                                       // 0x70fff0
 
 extern "C" {
 int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
 int Unknown44d9f0(OBJECT *obj, int *msg);                    // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 void Unknown4539d0(OBJECT *obj);                             // 0x4539d0
+OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
+int Unknown44d450(VEHPATH *path, OBJECT *obj);               // 0x44d450
 void Unknown4545a0(OBJECT *obj);                             // 0x4545a0
+void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0
+}
+
+// Puts the command 4 of the vehicle of ai into the queue.
+inline void SendVehMsg4(VEHAI *ai)
+{
+    VEHMSG m;
+
+    m.type = 4;
+    m.vehicle = ai - g_VehAIs;
+    m.unknown04 = 0;
+    *(float *)&m.unknown08 = 0.0f;
+    AddVehMsg(&m);
+}
+
+// 0x450a00: near: retail adds the offset of the name to the address of the
+// definition (1 instruction more), and stores the mode between two pushes.
+// A vehicle is hit (the state 0x13): a vehicle above the ground with a
+// gun that is not "20mm" falls; its group is hit and the vehicles near it are alerted.
+void VehicleHit(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (_stricmp(g_AmmoDefs[OBJ_FIELD(obj->info, int, 0xd4)].name, "20mm")
+        && !(obj->flags & 8) && Unknown44d360(obj, 0) < obj->pos.z) {
+        Unknown458090(obj, 1, 0);
+        if (g_Replay && g_Multiplayer)
+            Destroyed(obj, 0);
+    }
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    ai->mode = 0x10;
+    ai->unknown220 = 0x538;
+    if (Unknown44d360(obj, 0) > obj->pos.z)
+        SendVehMsg4(ai);
+}
+
+// 0x450b40: a hit vehicle falls (the command 4 when it is on the ground).
+void VehicleFall(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (!ai)
+        return;
+    if (Unknown44d360(obj, 0) >= obj->pos.z) {
+        SendVehMsg4(ai);
+        return;
+    }
+    ai->unknown220 += 0x538;
+    ai->ground = -1;
+    ai->unknown20c = obj->yaw + 0x7fffffff;
+    ai->unknown210 = 0;
+    ai->unknown214 = 0;
+    ai->unknown21c = OBJ_FIELD(ai, int, 0xcc);
 }
 
 // 0x450c20
@@ -22,6 +93,35 @@ int VehicleCommand450c20(OBJECT *obj, int *msg)
     return 1;
 }
 
+// 0x450c50: a vehicle is destroyed (mode 0x80).
+void VehicleDestroyed(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (!ai)
+        return;
+    if (!(obj->flags & 8)) {
+        Unknown458090(obj, 0, 0);
+        if (g_Replay && g_Multiplayer)
+            Destroyed(obj, 0);
+    }
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    obj->flags |= 0xc;
+    if (!obj->deathtime)
+        obj->deathtime = g_Frame;
+    ForgetVehObject(obj);
+    if (ai->target) {
+        if (!(ai->def[0x64] & 8))
+            OBJ_FIELD(ai->target, short, 0x282)--;
+        SetVehicleTarget(obj, 0);
+    }
+    ai->mode = 0x80;
+}
+
 // 0x450d20
 void VehicleMode40(OBJECT *obj)
 {
@@ -33,7 +133,7 @@ void VehicleMode40(OBJECT *obj)
     ai->unknownbc = 0;
 }
 
-// 0x450d50: near: VC6 keeps zero in a register (9 bytes). A dead vehicle sends the command 5.
+// 0x450d50: a dead vehicle sends the command 5.
 void VehicleDead(OBJECT *obj)
 {
     VEHMSG msg;
@@ -42,7 +142,7 @@ void VehicleDead(OBJECT *obj)
         msg.type = 5;
         msg.vehicle = VEHAI_OF(obj) - g_VehAIs;
         msg.unknown04 = 0;
-        msg.unknown08 = 0;
+        *(float *)&msg.unknown08 = 0.0f;
         AddVehMsg(&msg);
     }
 }
@@ -60,6 +160,356 @@ int VehicleCommand450dd0(OBJECT *obj, int *msg)
     return 1;
 }
 
+// 0x451810: a mode of a vehicle: it flies low (0x2e8 steps) and turns to
+// its target.
+int VehMode451810(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+    OBJECT *t;
+    int h;
+
+    if (ai) {
+        x = ai->extra;
+        ai->unknown21c = 0;
+        ai->unknown220 = (*(int *)(ai->def + 0xdc) >> 1) * 3;
+        ai->unknown214 = 0;
+        ai->unknown210 = 0;
+        if (x->count < 0x2e8) {
+            h = Unknown44d360(obj, 0x50000);
+            ai->unknown200 = obj->pos.x;
+            ai->unknown204 = obj->pos.y;
+            ai->ground = h + 0x50000;
+            if (!ai->unknownc4) {
+                ai->unknown20c = obj->yaw + 0x7fffffff;
+                ai->unknown218 = 0;
+            } else {
+                ai->unknown20c = obj->yaw;
+                ai->unknown218 = ai->unknownb8 << 14;
+            }
+            t = ai->target;
+            if (!t) {
+                if (ai->def[0x64] & 2)
+                    goto next;
+                t = (OBJECT *)ai->unknowna0;
+                if (!t)
+                    t = Unknown44de30(obj);
+                SetVehicleTarget(obj, t);
+                if (!t)
+                    goto next;
+            }
+            if (!(ai->def[0x64] & 2) && !ai->unknownc4) {
+                ai->unknown20c = (int)(atan2((double)(t->pos.y - obj->pos.y),
+                                             (double)(t->pos.x - obj->pos.x)) * 683565275.5764316);
+                if (x->count > 0x174) {
+                    ai->state = 8;
+                    return 0;
+                }
+            }
+next:
+            x->count += ai->mode;
+            return 1;
+        }
+        if (!(ai->def[0x64] & 2)) {
+            ai->state = 8;
+            return 0;
+        }
+        ai->state = ai->unknown18;
+    }
+    return 0;
+}
+
+// 0x4519a0: a mode of a vehicle: it flies on (0x1f0 steps), then goes
+// back to its state.
+int VehMode4519a0(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+
+    if (!ai)
+        return 0;
+    x = ai->extra;
+    ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
+    ai->unknown220 = *(int *)(ai->def + 0xdc);
+    ai->unknown214 = 0;
+    ai->unknown210 = 0;
+    ai->ground = *(int *)(ai->def + 0xd8) + OBJ_FIELD(ai, int, 0xd0);
+    ai->unknown20c = obj->yaw;
+    if (x->count > 0x1f0) {
+        if (!(ai->def[0x64] & 2)) {
+            ai->state = 8;
+            return 0;
+        }
+        ai->state = ai->unknown18;
+        return 0;
+    }
+    x->count += ai->mode;
+    return 1;
+}
+
+// 0x451a40: near: retail keeps the speed in edi, not &ai->unknown38
+// (registers). A vehicle follows its path (slower near the end of a leg).
+void VehFollowPath(OBJECT *obj, VEHAI *ai)
+{
+    int speed;
+
+    if (ai->laststate == 0x11)
+        speed = ai->unknowncc;
+    else
+        speed = ai->unknownc8;
+    if (Unknown44d450((VEHPATH *)&ai->unknown38, obj) != -1) {
+        if (ai->unknown5c < ai->unknown60) {
+            PathNodeReached(obj->group, ai->path, ai->node);
+            PathNodeScript(obj->pathid, ai->path, ai->node);
+            if (++ai->node >= g_Paths[ai->path].count) {
+                if (!(g_Paths[ai->path].flags & 1)) {
+                    ai->node = 0;
+                    goto next;
+                }
+                ai->node = g_Paths[ai->path].count - 1;
+                ai->unknown38 = 0;
+                goto stop;
+            }
+        }
+next:
+        if (ai->laststate == 0x12) {
+            if (ai->unknown5c - ai->unknown60 < speed << 4)
+                speed >>= 1;
+        } else if (ai->unknown5c - ai->unknown60 < ai->mode * speed)
+            speed >>= 1;
+        ai->unknown200 = ai->nodeobj->pos.x;
+        ai->unknown204 = ai->nodeobj->pos.y;
+        ai->unknown21c = speed;
+        ai->unknown20c = ai->unknown58;
+        ai->unknown210 = 0;
+        ai->unknown214 = 0;
+        return;
+    }
+stop:
+    *(PLACE *)&ai->unknown200 = obj->place;
+    ai->unknown21c = 0;
+}
+
+// 0x451fe0: a helicopter is hit (mode 0x10): it turns half round; one
+// that attacks (def+0x60 bit 1) or escorts (bit 4) changes its state; a
+// dead one falls (the command 4 when it has stopped, else 3).
+void HeliHit(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHMSG m;
+    int flags;
+
+    if (!ai)
+        return;
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    flags = *(int *)(ai->def + 0x60);
+    if (flags & 1) {
+        if (ai->target)
+            ai->state = 0x12;
+        else
+            ai->state = 0x11;
+        g_VehStates[ai->state].enter(ai->obj);
+        return;
+    }
+    if (flags & 4) {
+        ai->state = 0x12;
+        g_VehStates[0x12].enter(ai->obj);
+        return;
+    }
+    if (obj->health <= 0) {
+        if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421) {
+            m.type = 4;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        } else {
+            m.type = 3;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        }
+        return;
+    }
+    ai->extra->table = (void *)1;
+    ai->extra->unknown04 = 0x7fffffff;
+    ai->extra->unknown08 = 1;
+    ai->unknown20c = ai->extra->unknown04 + obj->yaw;
+    ai->unknown210 = 0;
+    ai->unknown214 = 0;
+    ai->unknown21c = ai->unknownc8;
+    ai->mode = 0x10;
+}
+
+// 0x4521c0: a helicopter turns until it faces its wanted direction
+// (def+0xc8: the tolerance); a dead helicopter falls (the command 4 when
+// it has stopped, else 3).
+void HeliTurn(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    char *p;
+    VEHEXTRA *x;
+    VEHMSG m;
+
+    if (!ai)
+        return;
+    p = ai->def + 0x3c;
+    x = ai->extra;
+    if (obj->health > 0) {
+        if (p[0x24] & 0x10) {
+            if (ai->flaretime > 0)
+                FireFlares(obj);
+            else
+                ai->flaretime = 0;
+        }
+        if (ai->flaretime > 0)
+            ai->flaretime -= ai->mode;
+        else
+            ai->flaretime = 0;
+        if (x->unknown08) {
+            unsigned int want = ai->unknown20c;
+            unsigned int tol = *(int *)(p + 0x8c);
+
+            if ((unsigned int)obj->yaw < tol + want && (unsigned int)obj->yaw > want - tol)
+                x->unknown08 = 0;
+            return;
+        }
+        if (!(ai->def[0x64] & 2))
+            ai->state = 0x12;
+        else
+            ai->state = ai->unknown18;
+        return;
+    }
+    if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    } else {
+        m.type = 3;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    }
+}
+
+// 0x452350: a vehicle is hit (mode 1): its group is hit and the vehicles
+// near it are alerted.
+void VehicleHit1(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (ai) {
+        obj->info->unknown108 = 2;
+        ai->unknownc0 = 2;
+        ai->unknownbc = 2;
+        GroupHit(obj->group);
+        AlertVehicles(obj, 0x640000);
+        ai->mode = 1;
+    }
+}
+
+// 0x4515d0: a mode of a vehicle (the table 0x626518): it climbs (0xf8
+// steps).
+int VehMode4515d0(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+
+    if (!ai)
+        return 0;
+    x = ai->extra;
+    ai->unknown220 = (*(int *)(ai->def + 0xdc) >> 1) * 3;
+    ai->unknown218 = 0;
+    ai->unknown214 = 0;
+    ai->unknown210 = 0;
+    if (x->count < 0xf8) {
+        ai->ground = GroundAround(obj) + 0x50000;
+        x->count += ai->mode;
+        return 1;
+    }
+    x->table = g_626530;
+    ai->extra->count = 0;
+    return 0;
+}
+
+// 0x451650: a mode of a vehicle: it climbs (0x174 steps) and turns to
+// its target in the middle (0xba).
+int VehMode451650(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+    OBJECT *t;
+
+    if (ai) {
+        x = ai->extra;
+        ai->unknown220 = (*(int *)(ai->def + 0xdc) >> 1) * 3;
+        ai->unknown218 = 0;
+        ai->unknown214 = 0;
+        ai->unknown210 = 0;
+        ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
+        if (x->count < 0x174) {
+            ai->ground = GroundAround(obj) + 0x50000;
+            if (x->count >= 0xba) {
+                t = ai->target;
+                if (!t) {
+                    if (ai->def[0x64] & 2)
+                        goto next;
+                    t = (OBJECT *)ai->unknowna0;
+                    if (!t)
+                        t = Unknown44de30(obj);
+                    SetVehicleTarget(obj, t);
+                    if (!t)
+                        goto next;
+                }
+                ai->unknown20c = (int)(atan2((double)(t->pos.y - obj->pos.y),
+                                             (double)(t->pos.x - obj->pos.x)) * 683565275.5764316);
+            } else if (x->count + ai->mode >= 0xba) {
+                if (ai->extra->unknown14)
+                    ai->unknown20c += 0x3fffffc0;
+                else
+                    ai->unknown20c += 0xc0000040;
+            }
+next:
+            x->count += ai->mode;
+            return 1;
+        }
+        x->table = g_626530;
+        ai->extra->count = 0;
+    }
+    return 0;
+}
+
+// 0x451790: the same for 0x1b2 steps.
+int VehMode451790(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+
+    if (!ai)
+        return 0;
+    x = ai->extra;
+    ai->unknown220 = (*(int *)(ai->def + 0xdc) >> 1) * 3;
+    ai->unknown218 = 0;
+    ai->unknown214 = 0;
+    ai->unknown210 = 0;
+    if (x->count < 0x1b2) {
+        ai->ground = GroundAround(obj) + 0x50000;
+        x->count += ai->mode;
+        return 1;
+    }
+    x->table = g_626530;
+    ai->extra->count = 0;
+    return 0;
+}
+
 // 0x4523a0
 void ClearAI314(OBJECT *obj)
 {
@@ -72,6 +522,31 @@ void SetAIMode10(OBJECT *obj)
 {
     if (VEHAI_OF(obj))
         VEHAI_OF(obj)->mode = 0x10;
+}
+
+// 0x453c90: a command to a vehicle.
+int VehicleCommand453c90(OBJECT *obj, int *msg)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+        switch (*msg) {
+        case 1:
+            ai->unknowna0 = msg[3];
+            if (ai->state != 22 && ai->laststate != 22 && !(ai->def[0x60] & 2))
+                ai->state = 19;
+            break;
+        case 3:
+            ai->state = 22;
+            return 1;
+        case 4:
+            ai->state = 24;
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    return 1;
 }
 
 // 0x453d30
@@ -93,6 +568,92 @@ void Call4539d0(OBJECT *obj)
     Unknown4539d0(obj);
 }
 
+// 0x453d80: the same as 0x453c90.
+int VehicleCommand453d80(OBJECT *obj, int *msg)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+        switch (*msg) {
+        case 1:
+            ai->unknowna0 = msg[3];
+            if (ai->state != 22 && ai->laststate != 22 && !(ai->def[0x60] & 2))
+                ai->state = 19;
+            break;
+        case 3:
+            ai->state = 22;
+            return 1;
+        case 4:
+            ai->state = 24;
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// A soldier that rides on a vehicle (8 bytes, VEHAI+0x240).
+struct VEHRIDER {
+    OBJECT *obj;
+    int unknown04;
+};
+
+// 0x453e20: a vehicle is killed (mode 0x10): its riders die (when its
+// definition says so; def+0x4f6), the command 4 when it has stopped.
+void VehicleSink(OBJECT *obj)
+{
+    VEHAI *ai;
+    VEHRIDER *r;
+    int i;
+
+    if (!(obj->flags & 8)) {
+        KillObjectBy(obj, 0);
+        if (g_Replay && g_Multiplayer)
+            Destroyed(obj, 0);
+    }
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    if (*((char *)obj->def + 0x4f6)) {
+        for (i = 0; i < OBJ_FIELD(ai, int, 0x238); i++) {
+            r = &((VEHRIDER *)((char *)ai + 0x240))[i];
+            if (r->obj->health > 0) {
+                EVENT *e = GetEvent();
+
+                r->obj->health = 0;
+                OBJ_FIELD(e, int, 0x30) = 0;
+                r->obj->func22c(r->obj, 1, 0);
+            }
+        }
+    }
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    ai->mode = 0x10;
+    if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421)
+        SendVehMsg4(ai);
+}
+
+// 0x453f90: a vehicle that has stopped (speed under 0x421) sends the
+// command 4.
+void VehicleStopped(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (!ai)
+        return;
+    if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421) {
+        SendVehMsg4(ai);
+        return;
+    }
+    ai->unknown210 = 0;
+    ai->unknown214 = 0;
+    ai->unknown21c = 0;
+}
+
 // 0x454040
 int VehicleCommand454040(OBJECT *obj, int *msg)
 {
@@ -102,6 +663,29 @@ int VehicleCommand454040(OBJECT *obj, int *msg)
         VEHAI_OF(obj)->state = 24;
     }
     return 1;
+}
+
+// 0x454070: a vehicle is killed (mode 0x80).
+void VehicleKilled(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    if (!(obj->flags & 8)) {
+        KillObjectBy(obj, 0);
+        if (g_Replay && g_Multiplayer)
+            Destroyed(obj, 0);
+    }
+    if (!obj->deathtime)
+        obj->deathtime = g_Frame;
+    ForgetVehObject(obj);
+    if (ai->target)
+        SetVehicleTarget(obj, 0);
+    ai->mode = 0x80;
 }
 
 // 0x454120
@@ -115,6 +699,55 @@ void VehicleMode40b(OBJECT *obj)
         ai->unknownbc = 0;
         ai->mode = 0x40;
     }
+}
+
+// 0x454150: a boat (kind 1) that is dead sends the command 3, else it
+// stays on the water; another vehicle that is dead sends the command 5.
+void VehicleFloat(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHMSG m;
+
+    if (!ai)
+        return;
+    if (*(int *)(ai->def + 0x14) == 1) {
+        if (obj->health <= 0) {
+            m.type = 3;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            m.unknown08 = 0;
+            AddVehMsg(&m);
+            return;
+        }
+        *(PLACE *)&ai->unknown200 = obj->place;
+        ai->ground = g_WaterLevel;
+    } else if (obj->health <= 0) {
+        m.type = 5;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    }
+}
+
+// 0x454240: a command to a vehicle.
+int VehicleCommand454240(OBJECT *obj, int *msg)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+
+    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+        switch (*msg) {
+        case 3:
+            ai->state = 22;
+            break;
+        case 5:
+            ai->state = 24;
+            return 1;
+        default:
+            return 0;
+        }
+    }
+    return 1;
 }
 
 // 0x454580

@@ -31,6 +31,7 @@ extern int g_Replay;                                         // 0x9f2190
 
 extern "C" {
 void Unknown416a10(void);                                    // 0x416a10
+void GroupHit(int group);                                    // 0x416df0
 void Unknown4742a0(void);                                    // 0x4742a0
 EVENT *GetEvent(void);                                       // 0x494110
 void FinishObject(OBJECT *obj);                              // 0x4a8230
@@ -60,32 +61,79 @@ extern PLACE g_7f2dd8;                                       // 0x7f2dd8
 
 void ChangeTeam(OBJECT *obj, int from, int to);              // 0x40e050
 
+// A mode of a vehicle (8 bytes, the tables from 0x626518).
+struct VEHMODE {
+    int id;                                     // +0x00
+    int (*fn)(OBJECT *obj);                     // +0x04, 0: the mode ends
+};
+
+// The mode data of a vehicle (0x20 bytes, VEHAI+0x08).
+struct VEHEXTRA {
+    void *table;                                // +0x00, the current mode (VEHMODE, 0x626530...)
+    int unknown04;                              // +0x04
+    int unknown08;                              // +0x08
+    int result;                                 // +0x0c, the result of the mode function
+    int count;                                  // +0x10
+    int unknown14;                              // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+};
+
+// The way of a vehicle (0x30 bytes, VEHAI+0x38).
+struct VEHPATH {
+    int mode;                                   // +0x00, 1: a path, 2: none, 3: a point
+    int path;                                   // +0x04
+    int node;                                   // +0x08
+    OBJECT *nodeobj;                            // +0x0c
+    VECTOR pos;                                 // +0x10, the point (mode 3)
+    int speed;                                  // +0x1c, the speed to the point
+    int heading;                                // +0x20
+    int dist;                                   // +0x24, an estimate of the distance
+    int unknown28;                              // +0x28
+    int unknown2c;                              // +0x2c
+};
+
 // The AI of a vehicle (OBJECT+0x34).
 struct VEHAI {
     OBJECT *obj;                                // +0x00, 0: the entry is free
     char *def;                                  // +0x04 (LoadPlaneDef)
-    char *extra;                                // +0x08, 0x20 bytes (VEHDATA)
+    VEHEXTRA *extra;                            // +0x08 (VEHDATA)
     char *link;                                 // +0x0c
     int laststate;                              // +0x10
     int state;                                  // +0x14
     int unknown18;                              // +0x18
     int mode;                                   // +0x1c
-    char unknown20[0x28 - 0x20];
+    char unknown20[0x24 - 0x20];
+    int flaretime;                              // +0x24
     int flare;                                  // +0x28, the next flare point
     char unknown2c[0x30 - 0x2c];
     int height;                                 // +0x30
     int height2;                                // +0x34, when it is dead or empty
-    char unknown38[0x98 - 0x38];
+    int unknown38;                              // +0x38, the path data (VEHPATH, Unknown44d450)
+    int path;                                   // +0x3c
+    int node;                                   // +0x40
+    OBJECT *nodeobj;                            // +0x44
+    char unknown48[0x58 - 0x48];
+    int unknown58;                              // +0x58
+    int unknown5c;                              // +0x5c
+    int unknown60;                              // +0x60
+    char unknown64[0x98 - 0x64];
     int unknown98;                              // +0x98
     OBJECT *target;                             // +0x9c
     int unknowna0;                              // +0xa0
-    char unknowna4[0xb0 - 0xa4];
+    int unknowna4;                              // +0xa4
+    int unknowna8;                              // +0xa8
+    char unknownac[0xb0 - 0xac];
     int unknownb0;                              // +0xb0
     int unknownb4;                              // +0xb4
-    char unknownb8[0xbc - 0xb8];
+    int unknownb8;                              // +0xb8
     int unknownbc;                              // +0xbc
     int unknownc0;                              // +0xc0
-    char unknownc4[0xe0 - 0xc4];
+    int unknownc4;                              // +0xc4
+    int unknownc8;                              // +0xc8
+    int unknowncc;                              // +0xcc
+    int unknownd0;                              // +0xd0
+    char unknownd4[0xe0 - 0xd4];
     int numprim;                                // +0xe0
     VECTOR *prim[0x10];                         // +0xe4, the points of the primary weapons
     int numsec;                                 // +0x124
@@ -135,9 +183,10 @@ struct VEHQUEUE {
 // ClearPlanes clears all of it).
 struct VEHDATA {
     VEHQUEUE queue;                             // +0x00000 (0x818100)
-    char unknown05004[0xcc08 - 0x5004];
+    char planedefs[0x80][0xf8];                 // +0x05004 (0x81d104), the plane definitions (%s.aip)
+    int numplanedefs;                           // +0x0cc04 (0x824d04)
     VEHAI ais[0x100];                           // +0x0cc08 (0x824d08), 800 bytes each
-    char extra[0x100][0x20];                    // +0x3ec08 (0x856d08), VEHAI+0x08 of each
+    VEHEXTRA extra[0x100];                      // +0x3ec08 (0x856d08), VEHAI+0x08 of each
 };
 
 extern VEHDATA g_VehData;                                    // 0x818100 (aiplane.cpp)
@@ -159,10 +208,15 @@ inline void AddVehMsg(VEHMSG *msg)
 extern "C" char *LoadPlaneDef(char *name);                   // 0x44b500
 
 // attach.cpp
-extern "C" void ForgetVehObject(OBJECT *obj);                // 0x44d1a0
+extern "C" {
+void ForgetVehObject(OBJECT *obj);                           // 0x44d1a0
+int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
+}
+int GroundAround(OBJECT *obj);                               // 0x44d2b0
 
 // explode.cpp
 void SetVehicleTarget(OBJECT *obj, OBJECT *target);          // 0x4573e0
+void KillObjectBy(OBJECT *obj, int arg);                     // 0x45bfb0
 
 // flares.cpp
 extern int g_FlareAmmo;                                      // 0x858d0c (aiplane.cpp)
@@ -173,7 +227,7 @@ void QueueVehMsg(VEHMSG *msg);                               // 0x44b980
 void UpdateVehMsgs(void);                                    // 0x44b9c0
 void NewVehAI(OBJECT *obj, char *name);                      // 0x44b6a0
 void FireFlares(OBJECT *obj);                                // 0x44c0f0
-void AlertVehicles(OBJECT *obj);                             // 0x44c2a0
+void AlertVehicles(OBJECT *obj, int range);                  // 0x44c2a0
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
 }
 
