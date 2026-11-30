@@ -26,7 +26,7 @@ void ServerClearPlayers(void);
 // 0x498260 (its destructor 0x498280)
 CLINKS g_ServerLinks;                                        // 0x9e4728
 // 0x498290 (its destructor 0x4982b0)
-CUnknown431640 g_Unknown9eab08;                              // 0x9eab08
+CPtrArray g_ServerLinks2;                                     // 0x9eab08
 // 0x4982c0 (its destructor 0x4982e0)
 CLock g_ServerLock;                                          // 0x9eaad0
 // 0x4982f0 (its destructor 0x498310)

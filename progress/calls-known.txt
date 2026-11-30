@@ -2,3 +2,5 @@
 ## retail calls do, known and not fixed yet (build/progress.sh's call check,
 ## ext/tools/callcheck.py). One line per finding: the start of the line that
 ## callcheck prints, a TAB, the reason. Remove a line when it is fixed.
+SPLIT  _malloc is called from several of our functions	P6: server.cpp and units.cpp call the C library malloc (0x5c2969) as retail does; the callers that reach 0x5c1d69 (operator new) declare new as malloc (owners of those files)
+SPLIT  _free is called from several of our functions	P6: server.cpp and units.cpp call the C library free (0x5c2aa3) as retail does; the callers that reach 0x5c1d5e (operator delete) declare delete as free (owners of those files)

@@ -332,6 +332,26 @@ SOURCE=.\sysinfo.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\srvgame.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\psp.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\serverstat.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\units.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\cheats.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\vidtest.cpp
 # End Source File
 # Begin Source File

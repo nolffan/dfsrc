@@ -1,0 +1,570 @@
+// units.cpp -- the units of the players on the server: the messages of
+// the flags and of the doors, the sequence numbers of the players, the
+// search of a player (by its soldier, its number, its network id), the
+// state of a player and the time in each state.
+// Reconstructed for dfsrc from dfbhd.exe (0x4afa70..0x4b3700). The name
+// of the file is ours.
+
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "game.h"
+#include "objtype.h"
+#include "server.h"
+
+extern DOOR g_Doors[];                                       // 0x87a7c0
+int g_9e0650;                                                // 0x9e0650
+
+// 0x4afc80
+void Toggle9e0650(void)
+{
+    g_9e0650 ^= 1;
+}
+
+// 0x4afd70: a flag is taken (how 1) or returned (how 2) by obj (message
+// 0x19 to the players in the states 8, 9).
+void ServerFlagEvent(OBJECT *flag, int how, OBJECT *obj)
+{
+    int kind;
+    int id;
+
+    if (!flag || !flag->def || !(flag->def->flags & 0x40000))
+        return;
+    if (how == 2)
+        kind = 0x2a;
+    else if (how == 1)
+        kind = 0x29;
+    else
+        return;
+    id = obj ? OBJINDEX(obj) : -1;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, id, 0, 0, 0);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4afe00: the flag is captured by obj (message 0x19 to the players in
+// the states 8, 9).
+void ServerFlagCaptured(OBJECT *flag, OBJECT *obj)
+{
+    int kind;
+    int id;
+
+    if (!flag || !flag->def || !(flag->def->flags & 0x40000))
+        return;
+    if (flag->side == 2)
+        kind = 0x2c;
+    else if (flag->side == 1)
+        kind = 0x2b;
+    else
+        return;
+    id = obj ? OBJINDEX(obj) : -1;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, id, 0, 0, 0);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4afea0: the state of the door n of obj (message 0x34 to the players
+// in the states 8, 9 that are not bots).
+void ServerDoorState(OBJECT *obj, int n)
+{
+    int state;
+    char *p;
+
+    if (!obj)
+        return;
+    if (n <= obj->def->numdoors)
+        state = g_Doors[obj->firstdoor + n].state;
+    else
+        state = 0;
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    p = g_ServerMsg.data;
+    *(short *)p = obj - g_Objects;
+    p += 2;
+    *(short *)p = state;
+    p += 2;
+    *p++ = n;
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x34, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b1340: the next sequence number of the player.
+short NextSeq(SVRPLAYER *pl)
+{
+    return ++pl->seq;
+}
+
+// 0x4b1360
+short ResetSeq(SVRPLAYER *pl)
+{
+    pl->seq = 0;
+    return 0;
+}
+
+// 0x4b1380: the weapons of the player of the object obj, or 0.
+WEAPON *PlayerWeapons(OBJECT *obj)
+{
+    SVRPLAYER *pl = FindPlayer(obj);
+
+    if (pl)
+        return pl->weapons[0];
+    return 0;
+}
+
+// 0x4b15e0: the player i, or 0.
+SVRPLAYER *ServerGetPlayer(int i)
+{
+    if (i < 0)
+        return 0;
+    if (i >= g_Server->count)
+        return 0;
+    return &g_Server->players[i];
+}
+
+// 0x4b1610: the player of the network id netid, or 0.
+SVRPLAYER *FindPlayerById(int netid)
+{
+    int n = g_Server->count;
+    SVRPLAYER *pl = g_Server->players;
+
+    for (; n > 0; n--, pl++)
+        if (pl->used && pl->netid == netid)
+            return pl;
+    return 0;
+}
+
+// 0x4b1650: the player of the object obj, or 0.
+SVRPLAYER *FindPlayer(OBJECT *obj)
+{
+    SVRPLAYER *pl;
+    int n;
+
+    if (obj && g_Server)
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used && pl->obj == obj)
+                return pl;
+    return 0;
+}
+
+extern "C" {
+void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
+}
+
+extern int g_Replay;                                         // 0x9f2190
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_9f21a4;                                         // 0x9f21a4
+extern CLINKS g_ServerLinks;                                 // 0x9e4728
+int g_UnitIds;                                               // 0x9ed6ac
+
+// 0x4b1540: the lists of the used and of the free players.
+void ServerSortPlayers(SERVER *s)
+{
+    int n = s->count;
+    SVRPLAYER *pl = s->players;
+    int i;
+
+    s->used.head = 0;
+    s->used.tail = 0;
+    s->used.count = 0;
+    s->free.head = 0;
+    s->free.tail = 0;
+    s->free.count = 0;
+    for (i = 0; i < n; i++, pl++)
+        if (pl->used)
+            LIST_ADDTAIL(s->used, pl)
+        else
+            LIST_ADDTAIL(s->free, pl)
+}
+
+// 0x4b18f0: adds a link to the server's list.
+void ServerAddLink(int a, int b, int c)
+{
+    if (g_Replay)
+        g_ServerLinks.Add(a, b, c);
+}
+
+// 0x4b1a00: the score of a soldier of a player that killed obj.
+void UnitScore(OBJECT *obj, OBJECT *soldier)
+{
+    SVRPLAYER *pl;
+
+    if (!obj || !soldier || !g_Multiplayer || !g_9f21a4 || g_9f21a4 == 4 || g_9f21a4 == 9)
+        return;
+    pl = FindPlayer(soldier);
+    if (!pl)
+        return;
+    if (!obj->side)
+        ScoreEvent(g_9f21a4, soldier, 7, 0, 0);
+    else
+        ScoreEvent(g_9f21a4, soldier, 8, 0, 0);
+}
+
+// 0x4b1aa0: adds the soldier obj to the unit.
+UNITNODE *UnitAdd(UNIT *unit, OBJECT *obj)
+{
+    UNITNODE *node;
+
+    if (!unit)
+        return 0;
+    if (!obj)
+        return 0;
+    node = (UNITNODE *)malloc(sizeof(UNITNODE));
+    if (!node)
+        return 0;
+    memset(node, 0, sizeof(UNITNODE));
+    node->id = ++g_UnitIds;
+    node->obj = obj;
+    node->unit = unit;
+    LIST_ADDTAIL(*unit, node)
+    return node;
+}
+
+// 0x4b1b40: removes the soldier *pnode from its unit.
+void UnitRemove(UNITNODE **pnode)
+{
+    UNIT *unit;
+
+    if (!*pnode)
+        return;
+    unit = (*pnode)->unit;
+    LIST_REMOVE(*unit, *pnode)
+    free(*pnode);
+    *pnode = 0;
+}
+
+UNITLIST *g_Units;                                           // 0x9ed6b4
+
+// 0x4b1c40: frees the unit *punit and its soldiers. (Retail does not
+// inline it into UnitsInit.)
+#pragma auto_inline(off)
+void UnitFree(UNIT **punit)
+{
+    UNITNODE *node;
+    UNITLIST *list;
+
+    if (!*punit)
+        return;
+    while ((node = (*punit)->head) != 0)
+        UnitRemove(&node);
+    list = (*punit)->list;
+    LIST_REMOVE(*list, *punit)
+    free(*punit);
+    *punit = 0;
+}
+#pragma auto_inline(on)
+
+// A new empty list of the units.
+static inline UNITLIST *NewUnitList(void)
+{
+    UNITLIST *list = (UNITLIST *)malloc(sizeof(UNITLIST));
+
+    if (!list)
+        return 0;
+    memset(list, 0, sizeof(UNITLIST));
+    list->head = 0;
+    list->tail = 0;
+    list->count = 0;
+    return list;
+}
+
+// 0x4b1cf0: a new empty list of the units.
+void UnitsInit(void)
+{
+    UnitsFree();
+    g_Units = NewUnitList();
+}
+
+// 0x4b1d70: frees the units.
+void UnitsFree(void)
+{
+    UNIT *unit;
+
+    if (!g_Units)
+        return;
+    while ((unit = g_Units->head) != 0)
+        UnitFree(&unit);
+    free(g_Units);
+    g_Units = 0;
+}
+
+// Sends the text (message 0xf, kind 8) with the filters that are set.
+static inline void SendText(char *text)
+{
+    char *p = g_ServerMsg.data;
+    char *end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+
+    PutChar(p, end, 8);
+    PutText(p, end, text);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b1dc0: a text to the player pl.
+void SendTextToPlayer(SVRPLAYER *pl, char *text)
+{
+    g_SendPlayer = pl;
+    g_SendFlags = SEND_PLAYER;
+    SendText(text);
+}
+
+// 0x4b1e50: a text to the players of the key (that are in the states
+// 8, 9).
+void SendTextToKey(int key, char *text)
+{
+    if (!key)
+        return;
+    g_SendKey = key;
+    g_SendFlags = SEND_KEY | SEND_STATE89;
+    SendText(text);
+}
+
+// 0x4b1ee0: a text to the team (in the states 8, 9).
+void SendTextToTeam(int team, char *text)
+{
+    g_SendTeam = team;
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    SendText(text);
+}
+
+extern unsigned int g_9dae04;                                // 0x9dae04
+extern int g_9ed5e8;                                         // 0x9ed5e8
+
+// 0x4b1690: the player pl changes to the state s (-1..9); it adds the
+// time in the last state.
+void SetPlayerState(SVRPLAYER *pl, int s)
+{
+    if (!pl || s < -1 || s > 9 || s == pl->state)
+        return;
+    switch (pl->state) {
+    case 0:
+        pl->statetime = GetTickCount();
+        pl->playtime = 0;
+        pl->time8 = 0;
+        pl->time9 = 0;
+        break;
+    case 1:
+    case 2:
+        break;
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+        pl->playtime += GetTickCount() - pl->statetime;
+        break;
+    case 8:
+        pl->time8 += GetTickCount() - pl->statetime;
+        pl->unknownaee34 = 0;
+        break;
+    case 9:
+        pl->time9 += GetTickCount() - pl->statetime;
+        break;
+    }
+    pl->statetime = GetTickCount();
+    pl->state = s;
+    switch (s) {
+    case -1:
+    case 0:
+    case 1:
+    case 2:
+    case 3:
+    case 5:
+    case 7:
+        break;
+    case 4:
+    case 6:
+        pl->status.SetState(1);
+        break;
+    case 8:
+        if (g_9dae04 > 0)
+            pl->status.SetState(2);
+        else
+            pl->status.SetState(3);
+        pl->flags |= 1;
+        pl->unknownaee34 = g_9ed5e8 - 1;
+        break;
+    case 9:
+        pl->status.SetState(4);
+        break;
+    }
+}
+
+extern OBJECT *g_ObjectsB;                                   // 0x715904, 1200 static things
+extern OBJECT *g_Objects2;                                   // 0x715908, 1200 vehicles
+extern int g_SideState[60];                                  // 0x9f316c
+int g_CountMarked;                                           // 0x9ed60c
+int g_CountB;                                                // 0x9ed610
+int g_Count2;                                                // 0x9ed614
+
+// 0x4b0930: counts the static things and the vehicles (and those that
+// are marked).
+void CountStaticObjects(void)
+{
+    OBJECT *obj;
+    int n;
+
+    g_CountMarked = 0;
+    g_CountB = 0;
+    g_Count2 = 0;
+    for (n = 1200, obj = g_ObjectsB; n; n--, obj++)
+        if (obj->def && obj->used) {
+            g_CountB++;
+            if (obj->flags & 2)
+                g_CountMarked++;
+        }
+    for (n = 1200, obj = g_Objects2; n; n--, obj++)
+        if (obj->def && obj->used) {
+            g_Count2++;
+            if (obj->flags & 2)
+                g_CountMarked++;
+        }
+}
+
+// 0x4b2bf0: the sides whose state is 0 or 2: their count, then each
+// number and state.
+int BuildFreeSides(char *buf, int size)
+{
+    char *p = buf;
+    char *end = buf + size;
+    int *s;
+    char n;
+    int i;
+
+    n = 0;
+    for (s = g_SideState; s < &g_SideState[60]; s++)
+        if (*s == 0 || *s == 2)
+            n++;
+    PutChar(p, end, n);
+    i = 0;
+    for (s = g_SideState; s < &g_SideState[60]; s++, i++)
+        if (*s == 0 || *s == 2) {
+            PutChar(p, end, i);
+            PutChar(p, end, *s);
+        }
+    return p - buf;
+}
+
+// 0x4b33f0: a place of a player (msg: the number, then the place).
+void ServerPlaceMsg(SVRPLAYER *pl, int *msg)
+{
+    SPAWNPT pt;
+
+    pt.n = msg[0];
+    pt.x = msg[1];
+    pt.y = msg[2];
+    pt.z = msg[3];
+    ServerAddPlace(pl, &pt);
+}
+
+// 0x4b3430: a move of a player from its last place (msg: three shorts).
+void ServerMoveMsg(SVRPLAYER *pl, char *msg)
+{
+    SPAWNPT pt;
+    int i;
+
+    pt.x = MSGREAD(msg, short);
+    pt.y = MSGREAD(msg, short);
+    pt.z = MSGREAD(msg, short);
+    pt.n = 1;
+    if (!pl->unknownaf28c)
+        return;
+    i = 0x3f;
+    if (pl->spawnnext)
+        i = pl->spawnnext - 1;
+    pt.x += pl->spawnrec[i].x;
+    pt.y += pl->spawnrec[i].y;
+    pt.z += pl->spawnrec[i].z;
+    pt.n = pl->spawnrec[i].n + 1;
+    ServerAddPlace(pl, &pt);
+}
+
+// 0x4b1810: the time synchronization of the player starts (on: with a
+// random key) or stops (message 0x5e with the key).
+void ServerSyncStart(SVRPLAYER *pl, int on)
+{
+    int *p;
+    int key;
+
+    if (on) {
+        pl->unknownaddf0 = GetTickCount();
+        pl->unknownaddf4 = 0;
+        key = ((rand() & 0xff) << 16) + 1;
+        pl->unknownaddf8 = key;
+        pl->unknownade04 = key;
+        pl->unknownaddfc = key;
+        pl->unknownade00 = key;
+        pl->unknownade08 = 1;
+        p = (int *)g_ServerMsg.data;
+        *p++ = key;
+        g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ServerSend(0x5e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    pl->unknownaddf4 = GetTickCount();
+    pl->unknownaddf8 = 0;
+    pl->unknownade04 = 0;
+    pl->unknownade08 = 0;
+    p = (int *)g_ServerMsg.data;
+    *p++ = 0;
+    g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    ServerSend(0x5e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+extern CPtrArray g_ServerLinks2;                             // 0x9eab08
+
+// 0x4afc90: a door opens or closes (message 0x19 to the players in the
+// states 8, 9; then its place).
+void ServerDoorEvent(OBJECT *obj)
+{
+    int kind;
+
+    if (!obj || !obj->def)
+        return;
+    kind = obj->def->kind;
+    if (kind == 0xffb)
+        kind = 0x23;
+    else if (kind == 0xffd)
+        kind = 0x24;
+    else if (kind == 0xfff)
+        kind = 0x25;
+    else
+        return;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, 0, 0, 0, 0);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    SendDoor(obj);
+}
+
+// 0x4b1920: the object obj changes to the side (message 0x4d in a game
+// of the network).
+void ServerSetSide(OBJECT *obj, int side)
+{
+    SVRPLAYER *pl;
+    char *p;
+
+    if (!g_Replay || obj->side == side)
+        return;
+    obj->side = side;
+    if (obj->flags & 1) {
+        pl = FindPlayer(obj);
+        if (pl) {
+            pl->team = side;
+            pl->unknownadb20 = 1;
+        }
+    }
+    if (g_Multiplayer) {
+        g_SendFlags = SEND_STATE89;
+        p = g_ServerMsg.data;
+        *(short *)p = OBJINDEX(obj);
+        p += 2;
+        *p++ = obj->side;
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        if (g_ServerMsg.len > 0)
+            ServerSend(0x4d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+    g_ServerLinks2.Add(obj);
+}
