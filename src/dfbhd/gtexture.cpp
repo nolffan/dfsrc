@@ -26,8 +26,10 @@ void Ghw_SetClipRect(const RECT *r)
     g_ClipRect = *r;
 }
 
-// 0x5b6e60. near (as 0x5b6f40): retail computes t * b->rhw before
-// s * a->rhw; our compiler puts the products of a first.
+// 0x5b6e60. near (as 0x5b6f40, 0x5b7020, 0x5b7100): retail computes
+// t * b->rhw before s * a->rhw; our compiler puts the products of a
+// first, in all orders of the source, also with temporaries and inline
+// functions. The other lines are identical.
 // The clip of a line from a to b at an edge: out gets the point on
 // the edge. 0: both are inside, -1: both are outside, 1: a is outside,
 // 2: b is outside.
@@ -52,8 +54,8 @@ int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->y = s * a->y + t * b->y;
     out->z = s * a->z + t * b->z;
     out->rhw = t * b->rhw + s * a->rhw;
-    out->u = (b->u * b->rhw * t + s * a->u * a->rhw) / out->rhw;
-    out->v = (b->v * b->rhw * t + s * a->v * a->rhw) / out->rhw;
+    out->u = (t * (b->u * b->rhw) + s * a->u * a->rhw) / out->rhw;
+    out->v = (t * (b->v * b->rhw) + s * a->v * a->rhw) / out->rhw;
     out->diffuse = a->diffuse;
     out->specular = a->specular;
     return r;
@@ -81,11 +83,275 @@ int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->y = s * a->y + t * b->y;
     out->z = s * a->z + t * b->z;
     out->rhw = t * b->rhw + s * a->rhw;
-    out->u = (b->u * b->rhw * t + s * a->u * a->rhw) / out->rhw;
-    out->v = (b->v * b->rhw * t + s * a->v * a->rhw) / out->rhw;
+    out->u = (t * (b->u * b->rhw) + s * a->u * a->rhw) / out->rhw;
+    out->v = (t * (b->v * b->rhw) + s * a->v * a->rhw) / out->rhw;
     out->diffuse = a->diffuse;
     out->specular = a->specular;
     return r;
+}
+
+// 0x5b7020: near (see ClipLeft).
+int ClipTop(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
+{
+    float t, s;
+    int r;
+
+    if (a->y < e) {
+        if (b->y < e)
+            return -1;
+        t = (a->y - e) / (a->y - b->y);
+        r = 1;
+    } else {
+        if (!(b->y < e))
+            return 0;
+        t = (e - a->y) / (b->y - a->y);
+        r = 2;
+    }
+    s = 1.0f - t;
+    out->x = s * a->x + t * b->x;
+    out->y = e;
+    out->z = s * a->z + t * b->z;
+    out->rhw = t * b->rhw + s * a->rhw;
+    out->u = (a->u * a->rhw * s + b->u * b->rhw * t) / out->rhw;
+    out->v = (a->v * a->rhw * s + b->v * b->rhw * t) / out->rhw;
+    out->diffuse = a->diffuse;
+    out->specular = a->specular;
+    return r;
+}
+
+// 0x5b7100: near (see ClipLeft).
+int ClipBottom(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
+{
+    float t, s;
+    int r;
+
+    if (a->y > e) {
+        if (b->y > e)
+            return -1;
+        t = (a->y - e) / (a->y - b->y);
+        r = 1;
+    } else {
+        if (!(b->y > e))
+            return 0;
+        t = (e - a->y) / (b->y - a->y);
+        r = 2;
+    }
+    s = 1.0f - t;
+    out->x = s * a->x + t * b->x;
+    out->y = e;
+    out->z = s * a->z + t * b->z;
+    out->rhw = t * b->rhw + s * a->rhw;
+    out->u = (a->u * a->rhw * s + b->u * b->rhw * t) / out->rhw;
+    out->v = (a->v * a->rhw * s + b->v * b->rhw * t) / out->rhw;
+    out->diffuse = a->diffuse;
+    out->specular = a->specular;
+    return r;
+}
+
+// 0x5b71e0. The clip of a polygon (the indices idx of n vertices of v) at
+// an edge: the new indices go to out, the new vertices are added at
+// v[*pCount]. Returns the count of the new indices.
+int ClipPolyLeft(GVERTEX *v, int *pCount, int n, WORD *idx, WORD *out, float e)
+{
+    int count;
+    GVERTEX *prev;
+    int r;
+
+    count = 0;
+    prev = &v[idx[n - 1]];
+    while (n--) {
+        if (prev->x < e || v[*idx].x < e) {
+            r = ClipLeft((GCLIPVERTEX *)prev, (GCLIPVERTEX *)&v[*idx],
+                (GCLIPVERTEX *)&v[*pCount], e);
+            if (r > 0) {
+                *out++ = (WORD)*pCount;
+                count++;
+                (*pCount)++;
+                if (r == 1) {
+                    *out++ = *idx;
+                    count++;
+                }
+            }
+        } else {
+            *out++ = *idx;
+            count++;
+        }
+        prev = &v[*idx++];
+    }
+    return count;
+}
+
+// 0x5b72d0: as ClipPolyLeft.
+int ClipPolyRight(GVERTEX *v, int *pCount, int n, WORD *idx, WORD *out, float e)
+{
+    int count;
+    GVERTEX *prev;
+    int r;
+
+    count = 0;
+    prev = &v[idx[n - 1]];
+    while (n--) {
+        if (prev->x > e || v[*idx].x > e) {
+            r = ClipRight((GCLIPVERTEX *)prev, (GCLIPVERTEX *)&v[*idx],
+                (GCLIPVERTEX *)&v[*pCount], e);
+            if (r > 0) {
+                *out++ = (WORD)*pCount;
+                count++;
+                (*pCount)++;
+                if (r == 1) {
+                    *out++ = *idx;
+                    count++;
+                }
+            }
+        } else {
+            *out++ = *idx;
+            count++;
+        }
+        prev = &v[*idx++];
+    }
+    return count;
+}
+
+// 0x5b73c0: as ClipPolyLeft.
+int ClipPolyTop(GVERTEX *v, int *pCount, int n, WORD *idx, WORD *out, float e)
+{
+    int count;
+    GVERTEX *prev;
+    int r;
+
+    count = 0;
+    prev = &v[idx[n - 1]];
+    while (n--) {
+        if (prev->y < e || v[*idx].y < e) {
+            r = ClipTop((GCLIPVERTEX *)prev, (GCLIPVERTEX *)&v[*idx],
+                (GCLIPVERTEX *)&v[*pCount], e);
+            if (r > 0) {
+                *out++ = (WORD)*pCount;
+                count++;
+                (*pCount)++;
+                if (r == 1) {
+                    *out++ = *idx;
+                    count++;
+                }
+            }
+        } else {
+            *out++ = *idx;
+            count++;
+        }
+        prev = &v[*idx++];
+    }
+    return count;
+}
+
+// 0x5b74b0: as ClipPolyLeft.
+int ClipPolyBottom(GVERTEX *v, int *pCount, int n, WORD *idx, WORD *out, float e)
+{
+    int count;
+    GVERTEX *prev;
+    int r;
+
+    count = 0;
+    prev = &v[idx[n - 1]];
+    while (n--) {
+        if (prev->y > e || v[*idx].y > e) {
+            r = ClipBottom((GCLIPVERTEX *)prev, (GCLIPVERTEX *)&v[*idx],
+                (GCLIPVERTEX *)&v[*pCount], e);
+            if (r > 0) {
+                *out++ = (WORD)*pCount;
+                count++;
+                (*pCount)++;
+                if (r == 1) {
+                    *out++ = *idx;
+                    count++;
+                }
+            }
+        } else {
+            *out++ = *idx;
+            count++;
+        }
+        prev = &v[*idx++];
+    }
+    return count;
+}
+
+// The clip rectangle as floats (Ghw_SetClipRect copies the four values).
+struct GCLIPRECT { float left, top, right, bottom; };
+#define CLIPRECT (*(GCLIPRECT *)&g_ClipRect)
+// The same bits (an exact compare of two floats).
+#define SAME(a, b) (*(DWORD *)&(a) == *(DWORD *)&(b))
+
+static GVERTEX s_ClipVerts[32];     // 0xecd0e8: the vertices of the clip
+static WORD s_ClipIdxB[8];          // 0xecd5e8
+static WORD s_ClipIdxA[8];          // 0xecd5f8
+
+// 0x5b75a0. near: registers (retail keeps the count of the clips in eax
+// and the loop in its own stack slot; ours copies it into ecx).
+// The clip of the triangle idx[0..2] of v at g_ClipRect: the indices of
+// the new triangle fan go to out; the new vertices are added at
+// v[*pCount], or a vertex from v[first] on with the same x, y, z, u0
+// and v0 is used again. Returns the count of the indices (0: all
+// outside). The test of the fast path uses v[0..2], not v[idx[0..2]]
+// (it is correct only for the indices 0, 1 and 2).
+int ClipTriangle(GVERTEX *v, int *pCount, WORD *idx, WORD *out, int first)
+{
+    int nVerts;
+    int n, i;
+    WORD k;
+    GVERTEX *src, *w;
+    unsigned j;
+
+    if (v[0].x >= CLIPRECT.left && v[0].x <= CLIPRECT.right
+     && v[0].y >= CLIPRECT.top && v[0].y <= CLIPRECT.bottom
+     && v[1].x >= CLIPRECT.left && v[1].x <= CLIPRECT.right
+     && v[1].y >= CLIPRECT.top && v[1].y <= CLIPRECT.bottom
+     && v[2].x >= CLIPRECT.left && v[2].x <= CLIPRECT.right
+     && v[2].y >= CLIPRECT.top && v[2].y <= CLIPRECT.bottom) {
+        *out++ = *idx++;
+        out[0] = idx[0];
+        out[1] = idx[1];
+        return 3;
+    }
+    s_ClipVerts[0] = v[idx[0]];
+    s_ClipVerts[1] = v[idx[1]];
+    s_ClipVerts[2] = v[idx[2]];
+    s_ClipIdxA[0] = 0;
+    s_ClipIdxA[1] = 1;
+    s_ClipIdxA[2] = 2;
+    nVerts = 3;
+    n = ClipPolyLeft(s_ClipVerts, &nVerts, 3, s_ClipIdxA, s_ClipIdxB, CLIPRECT.left);
+    if (!n)
+        return 0;
+    n = ClipPolyRight(s_ClipVerts, &nVerts, n, s_ClipIdxB, s_ClipIdxA, CLIPRECT.right);
+    if (!n)
+        return 0;
+    n = ClipPolyTop(s_ClipVerts, &nVerts, n, s_ClipIdxA, s_ClipIdxB, CLIPRECT.top);
+    if (!n)
+        return 0;
+    n = ClipPolyBottom(s_ClipVerts, &nVerts, n, s_ClipIdxB, s_ClipIdxA, CLIPRECT.bottom);
+    if (!n)
+        return 0;
+    for (i = 0; i < n; i++) {
+        k = s_ClipIdxA[i];
+        if (k < 3) {
+            *out++ = idx[k];
+            continue;
+        }
+        src = &s_ClipVerts[k];
+        w = &v[first];
+        for (j = *pCount - first; j-- > 0; w++) {
+            if (SAME(src->x, w->x) && SAME(src->y, w->y) && SAME(src->u0, w->u0)
+             && SAME(src->v0, w->v0) && SAME(src->z, w->z)) {
+                *out++ = (WORD)(w - v);
+                goto next;
+            }
+        }
+        v[*pCount] = *src;
+        *out++ = (WORD)*pCount;
+        (*pCount)++;
+    next:
+        ;
+    }
+    return n;
 }
 
 // 0x5b78e0
