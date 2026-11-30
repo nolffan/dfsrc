@@ -184,6 +184,42 @@ SOURCE=.\savegame.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\terrain.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mapfile.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\novaworld.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\waypoint.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\player.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\powerup.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\effects.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rounds.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\glass.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\script.cpp
 # End Source File
 # Begin Source File

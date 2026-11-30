@@ -1,0 +1,339 @@
+// glass.cpp -- the rounds in flight and what they hit: the new rounds (the
+// ring of 512 objects of rounds.cpp), the marks of the hits (HOLE), the
+// objects that are tracked (TRACK), the hits on the side of the shooter,
+// the glass of the windows (GLASS1..4) and the event of a hit.
+// Reconstructed for dfsrc from dfbhd.exe (0x490bb0..0x494400). The name of
+// the file is ours.
+
+#include <string.h>
+#include "ammodef.h"
+#include "objtype.h"
+#include "game.h"
+#include "world.h"
+
+extern "C" {
+int MaxHealth(OBJECT *obj);                                  // 0x441b90
+void FreeObjectEffect(OBJECT *obj);                          // 0x55ce50
+void FreeLight(int light);                                   // 0x50cbb0
+void UntouchObject(OBJECT *obj);                             // 0x441ab0
+void TouchObject(OBJECT *obj);                               // 0x441a80
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void ServerTeamKill(OBJECT *obj, OBJECT *src);               // 0x4aee40
+void ServerTeamHurt(OBJECT *obj, OBJECT *src);               // 0x4af0d0
+
+void RoundDrag(OBJECT *r);
+OBJECT *NewRound(void);
+void MoveRound(OBJECT *r);
+void MoveRounds(void);
+void AddPointHoles(OBJECT *src, OBJECT *obj, MODEL *model, char *name, short b);
+void AddHole(OBJECT *obj, VECTOR *pos, int a, short b, int u1, int u2, int u3, float c);
+void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz);
+void FriendlyHit(OBJECT *obj, char *hit);
+EVENT *GetEvent(void);
+void MakeEvent(OBJECT *obj, EVENT *e);
+OBJECT *FindRound(int id);
+TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);
+}
+
+extern int g_Replay;                                         // 0x9f2190
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
+extern int g_SkyHeight;                                      // 0xb63374
+extern VECTOR g_Wind;                                        // 0xe19dc0
+extern OBJECT g_Rounds[512];                                 // 0x983970
+extern char g_RoundUsed[512];                                // 0x96eb50
+extern int g_NumHoles;                                       // 0x96ed50
+extern HOLE g_Holes[30];                                     // 0x9d71c8
+extern TRACK g_Tracks[128];                                  // 0x96ed70
+extern int g_TrackIndex;                                     // 0x9d7170
+extern EVENT g_Event;                                        // 0x9d7178
+
+extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
+
+int g_RoundId;                                               // 0x9d7a7c, -1: a new number
+int g_NumTracks;                                             // 0x9d7a80
+int g_RoundIndex;                                            // 0x9d7a84
+int g_RoundSeq;                                              // 0x9d7a88
+
+// 0x491930: the drag of the air on a round (AMMODEF+0x1c, 16.16) above
+// the height at 0xb63374 the drag is relative to the wind.
+void RoundDrag(OBJECT *r)
+{
+    int drag;
+
+    drag = g_AmmoDefs[r->wantspeed].unknown1c;
+    if (drag != 0x10000) {
+        if (r->pos.z > g_SkyHeight) {
+            r->vel.x += g_Wind.x;
+            r->vel.y += g_Wind.y;
+            r->vel.z += g_Wind.z;
+            r->vel.x = FixedMul(r->vel.x, drag);
+            r->vel.y = FixedMul(r->vel.y, drag);
+            r->vel.z = FixedMul(r->vel.z, drag);
+            r->vel.x -= g_Wind.x;
+            r->vel.y -= g_Wind.y;
+            r->vel.z -= g_Wind.z;
+            return;
+        }
+        r->vel.x = FixedMul(r->vel.x, drag);
+        r->vel.y = FixedMul(r->vel.y, drag);
+        r->vel.z = FixedMul(r->vel.z, drag);
+    }
+}
+
+// 0x491a40: the move of the rounds in flight (the flags of use are
+// tested four at a time), the end of the tracks.
+void MoveRounds(void)
+{
+    OBJECT *r;
+    unsigned int *used;
+    unsigned int u;
+    int n;
+    int i;
+    TRACK *t;
+
+    r = g_Rounds;
+    used = (unsigned int *)g_RoundUsed;
+    n = 128;
+    do {
+        u = *used;
+        if (u) {
+            if (u & 0xff)
+                MoveRound(r);
+            r++;
+            if (u & 0xff00)
+                MoveRound(r);
+            r++;
+            if (u & 0xff0000)
+                MoveRound(r);
+            r++;
+            if (u & 0xff000000)
+                MoveRound(r);
+            r++;
+        } else
+            r += 4;
+        used++;
+    } while (--n);
+    t = g_Tracks;
+    for (i = 0; i < g_NumTracks; i++, t++) {
+        if (t->obj && --t->arg == 0)
+            t->obj = 0;
+    }
+}
+
+// 0x492970: the next round of the ring of 512; a round that is in use
+// is removed, except one with the flag 0x10000000 (OBJECT+0xd8). Its number
+// is g_RoundId, or a new one of the slot of the player.
+OBJECT *NewRound(void)
+{
+    int start;
+    unsigned short id;
+    OBJECT *r;
+    unsigned int n;
+
+    start = g_RoundIndex;
+    if ((short)g_RoundId == -1) {
+        g_RoundSeq = (g_RoundSeq + 1) & 0x1ff;
+        id = g_7c7234 << 9 | g_RoundSeq;
+    } else
+        id = g_RoundId;
+    g_RoundIndex = (g_RoundIndex + 1) & 0x1ff;
+    r = &g_Rounds[g_RoundIndex];
+    while (g_RoundUsed[g_RoundIndex] && start != g_RoundIndex) {
+        if (FIELD(r, 0xd8, int) & 0x10000000) {
+            g_RoundIndex = (g_RoundIndex + 1) & 0x1ff;
+            r = &g_Rounds[g_RoundIndex];
+        } else {
+            if (r->effect)
+                FreeObjectEffect(r);
+            n = (unsigned int)((char *)r - (char *)g_Rounds) / sizeof(OBJECT);
+            if (r->speed) {
+                TrackObject(r, (TRACK *)r->speed, 0);
+                r->speed = 0;
+            }
+            if (FIELD(r, 0x158, unsigned short)) {
+                FreeLight(FIELD(r, 0x158, unsigned short));
+                FIELD(r, 0x158, unsigned short) = 0;
+            }
+            UntouchObject(r);
+            g_RoundUsed[n] = 0;
+            r->delay = 0;
+        }
+    }
+    memset(r, 0, sizeof(OBJECT));
+    FIELD(r, 0x48, int) = id;
+    TouchObject(r);
+    g_RoundUsed[g_RoundIndex] = 1;
+    return r;
+}
+
+// A new mark (inlined): 0 when there are 30.
+static HOLE *NewHole(void)
+{
+    HOLE *h;
+
+    if (g_NumHoles >= 30)
+        return 0;
+    h = &g_Holes[g_NumHoles];
+    memset(h, 0, sizeof(HOLE));
+    g_NumHoles++;
+    return h;
+}
+
+// 0x492ae0: marks of src at the user points name of the model of obj
+// (AddHole is inlined).
+void AddPointHoles(OBJECT *src, OBJECT *obj, MODEL *model, char *name, short b)
+{
+    int i;
+    char *point;
+    VECTOR v;
+
+    point = (char *)model->points;
+    for (i = 0; i < model->numpoints; i++, point += 0x30) {
+        if (!_stricmp(point + 0x20, name)) {
+            if (!(obj->flags & 0x80000)) {
+                if (obj->unknown12c)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+                else if (obj->def && obj->def->unknown184)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+                else
+                    PlaceMatrix(OBJMATRIX(obj), &obj->place);
+            }
+            v.x = FIELD(point, 0, int);
+            v.y = FIELD(point, 4, int);
+            v.z = FIELD(point, 8, int);
+            TransformPoint(OBJMATRIX(obj), &v, &v);
+            AddHole(src, &v, 0, b, 0, 0, 0, 5.0f);
+        }
+    }
+}
+
+// 0x492c50: a mark on obj at pos.
+void AddHole(OBJECT *obj, VECTOR *pos, int a, short b, int u1, int u2, int u3, float c)
+{
+    HOLE *h;
+
+    h = NewHole();
+    if (h && obj) {
+        h->pos = *pos;
+        h->angle.x = 0;
+        h->angle.y = 0;
+        h->angle.z = 0;
+        h->id = FIELD(obj, 0x38, unsigned short);
+        h->obj = obj;
+        h->unknown20 = a;
+        h->unknown24 = 0;
+        h->unknown28 = b;
+        h->unknown2c = c;
+    }
+}
+
+// 0x492ce0: a mark on obj at a place moved by (dx, dy, dz).
+// near: retail stores d (+0x24) last, after the id (scheduling).
+void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz)
+{
+    HOLE *h;
+
+    h = NewHole();
+    if (h) {
+        h->pos.x = place->pos.x + dx;
+        h->pos.y = place->pos.y + dy;
+        h->pos.z = place->pos.z + dz;
+        h->angle.x = place->angle.x;
+        h->angle.y = place->angle.y;
+        h->angle.z = place->angle.z;
+        h->id = FIELD(obj, 0x38, unsigned short);
+        h->obj = obj;
+        h->unknown20 = a;
+        h->unknown28 = b;
+        h->unknown2c = 0;
+        h->unknown24 = d;
+    }
+}
+
+// 0x492ee0: a hit of a soldier (category 3) by a soldier of his side: the
+// server is told of the kill or of the hurt.
+void FriendlyHit(OBJECT *obj, char *hit)
+{
+    if (obj->def->category == 3) {
+        if (obj != FIELD(hit, 0x20, OBJECT *) && !(FIELD(hit, 0x20, OBJECT *)->flags & 4)
+            && obj->side == FIELD(hit, 0x20, OBJECT *)->side) {
+            if (obj->flags & 4) {
+                if (!FIELD(obj, 0x248, int) && g_Replay)
+                    ServerTeamKill(obj, FIELD(hit, 0x20, OBJECT *));
+            } else if (obj->health < MaxHealth(obj) && g_Replay)
+                ServerTeamHurt(obj, FIELD(hit, 0x20, OBJECT *));
+        }
+    }
+}
+
+// 0x494110: the event of the hit that is handled.
+EVENT *GetEvent(void)
+{
+    return &g_Event;
+}
+
+// 0x494120: the event of the round obj (its place, its velocity, its
+// owner). The event is 0x50 bytes (objtype.h's EVENT names 0x44).
+void MakeEvent(OBJECT *obj, EVENT *e)
+{
+    memset(e, 0, 0x50);
+    e->place.pos.x = obj->pos.x;
+    e->place.pos.y = obj->pos.y;
+    e->place.pos.z = obj->pos.z;
+    e->place.angle.x = obj->angle.x;
+    e->place.angle.y = obj->angle.y;
+    e->place.angle.z = obj->angle.z;
+    FIELD(e, 0x18, int) = obj->motion[0];
+    FIELD(e, 0x1c, int) = obj->motion[1];
+    FIELD(e, 0x20, int) = obj->motion[2];
+    FIELD(e, 0x24, int) = obj->motion[3];
+    FIELD(e, 0x28, int) = obj->motion[4];
+    FIELD(e, 0x2c, int) = obj->motion[5];
+    e->source = obj;
+    FIELD(e, 0x44, int) = obj->unknown134;
+    FIELD(e, 0x4c, short) = FIELD(obj, 0x15e, short);
+}
+
+// 0x4941a0: the round with the number id (OBJECT+0x48).
+OBJECT *FindRound(int id)
+{
+    OBJECT *r;
+    int i;
+
+    r = g_Rounds;
+    for (i = 0; i < 512; i++, r++) {
+        if (FIELD(r, 0x48, int) == id)
+            return r;
+    }
+    return 0;
+}
+
+// 0x4941d0: obj is tracked: a new entry of the ring of 128 (t is 0), or
+// the entry t again (arg 0 ends it).
+TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg)
+{
+    if (t && obj) {
+        if (t->obj != obj)
+            return 0;
+        if (arg) {
+            t->arg = arg;
+            t->pos = obj->pos;
+            t->time = 0x20000;
+            return t;
+        }
+        t->obj = 0;
+        return t;
+    }
+    if (++g_TrackIndex >= 128)
+        g_TrackIndex = 0;
+    if (++g_NumTracks > 128)
+        g_NumTracks = 128;
+    t = &g_Tracks[g_TrackIndex];
+    t->arg = arg;
+    t->obj = obj;
+    t->pos = obj->pos;
+    t->time = FIELD(obj, 0x274, int);
+    return t;
+}

@@ -125,6 +125,11 @@ Sources: `src/dfbhd/`.
   letter, three letters too far. It does not see a bell code in the
   three letters after a removed one, and when fewer than three letters
   follow, it reads the old tail after the new end of the text.
+* `AddPowerup` (0x48c5b0, `powerup.cpp`) tests `count <= g_NumPowerups`:
+  the parse of one definition more than the first pass counted writes the
+  record after the end of the table "PowerUp Defs".
+* `DrawWeapon` ("ewpn", 0x48cd90, `effects.cpp`) multiplies the matrix of
+  the turret with a local matrix that it does not set (`0x55d780`).
 * `HexValue` (0x4c6090) calls `strlen(s)` before it checks `s` for 0: a
   null string crashes.
 * `ParseTextFile` (0x4c63f0) writes 0 at `strchr(buffer, '\n')` without a

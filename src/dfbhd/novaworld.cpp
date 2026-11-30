@@ -1,0 +1,325 @@
+// novaworld.cpp -- NovaWorld: the coded blocks of the NovaWorld messages
+// (the key of a text, a generator of 16-bit numbers, the order of the
+// bytes reversed), the CRC of a block, the lists of names with values
+// (novaworld.net, gt.ssc), the lines and the words of a text.
+// Reconstructed for dfsrc from dfbhd.exe (0x485120..0x4865a0). The name of
+// the file is ours.
+
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#include "world.h"
+
+extern "C" {
+void ReverseBytes(char *p, int n);
+void SubtractKey(char *p, int n, char *key);
+unsigned int NwCrc(char *p, int n);
+int HexLetters(unsigned char *text, unsigned char *out, int size);
+NAMEVALUE *NameValueAdd(NAMELIST *list, char *name, char *value);
+void NameValueRemove(NAMEVALUE **pnode);
+NAMEVALUE *NameValueFind(NAMELIST *list, char *name);
+int ReadTextLine(char *text, char **next, char *line, int size);
+int SplitWords(char *text, char *out, char **words);
+NAMELIST *NameListNew2(void);
+void NameListFree(NAMELIST **plist);
+}
+
+extern char g_NoText[];                                      // 0x71e014
+extern unsigned int g_NwCrcTable[256];                       // 0x63c618
+
+// 0x485120: the next number of the generator.
+void NWRANDOM::Next(void)
+{
+    seed = (mult * seed + 1) & 0xffff;
+    count++;
+}
+
+// 0x485140: the n bytes of p in the other order.
+void ReverseBytes(char *p, int n)
+{
+    char *q;
+    char c;
+
+    if (p && n >= 1) {
+        q = p + n - 1;
+        for (n >>= 1; n > 0; n--) {
+            c = *p;
+            *p++ = *q;
+            *q-- = c;
+        }
+    }
+}
+
+// 0x485180: subtract the text key from the n bytes of p, again and again.
+void SubtractKey(char *p, int n, char *key)
+{
+    int len;
+    int i;
+
+    if (p && n >= 1) {
+        len = strlen(key);
+        if (len > 0) {
+            for (i = 0; i < n; i++)
+                p[i] -= key[i % len];
+        }
+    }
+}
+
+// 0x485f60: the CRC of the n bytes of p (n at least 1; no final
+// complement).
+// near: retail keeps the mask 0xff of the index, and p in esi, n in edi.
+unsigned int NwCrc(char *p, int n)
+{
+    unsigned int crc;
+
+    crc = 0xffffffff;
+    do {
+        crc = (crc << 8) ^ g_NwCrcTable[((crc >> 24) ^ (unsigned char)*p++) & 0xff];
+    } while (--n);
+    return crc;
+}
+
+// The unlink of node from list (a macro: it reads node again at each use).
+#define NV_UNLINK(list, node) \
+    if ((node)->prev) \
+        (node)->prev->next = (node)->next; \
+    else \
+        (list)->head = (node)->next; \
+    if ((node)->next) \
+        (node)->next->prev = (node)->prev; \
+    else \
+        (list)->tail = (node)->prev; \
+    (list)->count--;
+
+// 0x486150: the bytes of a text of letters 'A'..'P' (two for each byte,
+// the low half first). The count of bytes, or -1.
+// near: retail keeps text in esi (registers).
+int HexLetters(unsigned char *text, unsigned char *out, int size)
+{
+    int n;
+    int i;
+    unsigned char c;
+
+    n = strlen((char *)text);
+    if (!(n & 1)) {
+        n >>= 1;
+        if (size >= n) {
+            for (i = n; i > 0; i--) {
+                c = *text++;
+                if (c < 'A' || c > 'P')
+                    return -1;
+                *out = c - 'A';
+                c = *text++;
+                if (c < 'A' || c > 'P')
+                    return -1;
+                *out |= (c - 'A') << 4;
+                out++;
+            }
+            return n;
+        }
+    }
+    return -1;
+}
+
+// 0x4861c0: a new node name = value at the end of list.
+NAMEVALUE *NameValueAdd(NAMELIST *list, char *name, char *value)
+{
+    int size;
+    NAMEVALUE *node;
+
+    if (!list)
+        return 0;
+    if (!name)
+        return 0;
+    if (!*name)
+        return 0;
+    if (!value)
+        value = g_NoText;
+    size = strlen(name) + strlen(value) + sizeof(NAMEVALUE) + 2;
+    node = (NAMEVALUE *)malloc(size);
+    if (!node)
+        return 0;
+    memset(node, 0, size);
+    node->name = (char *)(node + 1);
+    node->value = node->name + strlen(name) + 1;
+    strcpy(node->name, name);
+    strcpy(node->value, value);
+    node->list = list;
+    node->prev = list->tail;
+    node->next = 0;
+    if (node->prev)
+        node->prev->next = node;
+    else
+        list->head = node;
+    if (node->next)
+        node->next->prev = node;
+    else
+        list->tail = node;
+    list->count++;
+    return node;
+}
+
+// 0x4862e0: remove the node *pnode from its list and free it.
+void NameValueRemove(NAMEVALUE **pnode)
+{
+    NAMELIST *list;
+
+    if (*pnode) {
+        list = (*pnode)->list;
+        NV_UNLINK(list, *pnode);
+        free(*pnode);
+        *pnode = 0;
+    }
+}
+
+// 0x486340: the node of list with this name (the case is ignored).
+// near: retail keeps the name of the node in esi and tests it first
+// (registers and block order).
+NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
+{
+    NAMEVALUE *node;
+    char *b;
+    char *a;
+
+    if (list && name) {
+        for (node = list->head; node; node = node->next) {
+            a = node->name;
+            if (a) {
+                for (b = name; *a && *b; a++, b++) {
+                    if (toupper(*a) != toupper(*b))
+                        break;
+                }
+                if (!*a && !*b)
+                    return node;
+            }
+        }
+    }
+    return 0;
+}
+
+// 0x4863c0: the first line of text into line (at most size - 1
+// characters); *next is the start of the next line. The count of the
+// characters that were read (with the end of the line), -2 at the end of
+// the text, -1 for bad arguments.
+// near: registers.
+int ReadTextLine(char *text, char **next, char *line, int size)
+{
+    char *p;
+    int n;
+    char c;
+
+    if (!text)
+        return -1;
+    if (!line)
+        return -1;
+    if (size < 1)
+        return -1;
+    p = text;
+    if (!*p) {
+        if (next)
+            *next = text;
+        return -2;
+    }
+    n = 0;
+    while (size > 1 && (c = *p) != 0) {
+        if (c == '\n') {
+            n++;
+            break;
+        }
+        if (c == '\r') {
+            n++;
+            if (p[1] == '\n')
+                n++;
+            break;
+        }
+        *line++ = c;
+        p++;
+        n++;
+        size--;
+    }
+    *line = 0;
+    if (next)
+        *next = text + n;
+    return n;
+}
+
+// 0x486450: the words of text (separated by white space; a text in quotes
+// is one word) into out, with a pointer to each in words. The count of
+// the words.
+int SplitWords(char *text, char *out, char **words)
+{
+    int inword;
+    int quote;
+    int n;
+    char c;
+
+    inword = 0;
+    if (!text)
+        return 0;
+    if (!out)
+        return 0;
+    if (!words)
+        return 0;
+    quote = 0;
+    n = 0;
+    if (*text) {
+        do {
+            if (!isspace(*text) || quote) {
+                if (!inword) {
+                    n++;
+                    *words++ = out;
+                    inword = 1;
+                }
+                c = *text;
+                if (c == '"')
+                    quote = !quote;
+                else if (c == '\\')
+                    *out++ = c;
+                else
+                    *out++ = c;
+            } else if (inword) {
+                *out++ = 0;
+                inword = 0;
+            }
+        } while (*++text);
+        if (inword)
+            *out = 0;
+    }
+    return n;
+}
+
+// 0x486500: a new empty list.
+NAMELIST *NameListNew2(void)
+{
+    NAMELIST *list;
+
+    list = (NAMELIST *)malloc(sizeof(NAMELIST));
+    if (!list)
+        return 0;
+    memset(list, 0, sizeof(NAMELIST));
+    list->head = 0;
+    list->tail = 0;
+    list->count = 0;
+    return list;
+}
+
+// 0x486530: free the list *plist and its nodes.
+// near: retail loads the list of the node after the test of prev
+// (registers).
+void NameListFree(NAMELIST **plist)
+{
+    NAMEVALUE *node;
+    NAMELIST *list;
+
+    if (*plist) {
+        node = (*plist)->head;
+        while (node) {
+            list = node->list;
+            NV_UNLINK(list, node);
+            free(node);
+            node = (*plist)->head;
+        }
+        free(*plist);
+        *plist = 0;
+    }
+}
