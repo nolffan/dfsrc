@@ -243,7 +243,7 @@
       "driver_bytes": 0,
       "encrypted": 0,
       "encrypted_bytes": 0,
-      "funcs": 5022,
+      "funcs": 5016,
       "identical": 3085,
       "kind": "image",
       "middleware": 866,
@@ -251,14 +251,14 @@
       "near": 311,
       "small": 361,
       "started": false,
-      "todo": 1265,
+      "todo": 1259,
       "unlinked": 0,
       "unlinked_bytes": 0,
       "unplaced": 259,
       "unplaced_bytes": 78640,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 1265,
+      "unwritten": 1259,
       "unwritten_bytes": 1072646
     },
     "dfbhdlc.exe": {
@@ -378,14 +378,14 @@
     "attempted": 0,
     "bytes_identical": 853545,
     "bytes_total": 4293967,
-    "funcs": 13082,
+    "funcs": 13076,
     "identical": 6300,
     "near": 657,
     "small": 756,
-    "todo": 5369,
+    "todo": 5363,
     "unplaced": 604,
     "unplaced_bytes": 173314,
-    "unwritten": 5369,
+    "unwritten": 5363,
     "unwritten_bytes": 3189309
   }
 }
