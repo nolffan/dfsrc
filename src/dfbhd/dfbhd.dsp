@@ -216,6 +216,14 @@ SOURCE=.\arty.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\menus.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mnumain.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File

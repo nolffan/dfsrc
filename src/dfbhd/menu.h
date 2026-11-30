@@ -1,0 +1,436 @@
+// menu.h -- the menus of the game (package P8, docs/DFBHD.md: menus.cpp,
+// mnumulti.cpp, mnusingle.cpp, mnucursor.cpp, keyremap.cpp, mnuopts.cpp,
+// mnustats.cpp, mnupost.cpp), built over the menu primitives of the C
+// library (nlib.h). Only the fields that the code uses are named; the
+// others keep their offsets.
+
+#ifndef MENU_H
+#define MENU_H
+
+#include <string.h>
+#include <windows.h>
+#include "nlib.h"
+#include "tokfile.h"
+
+// A key of the key map (0x40 bytes; g_KeyDefs, 0xa11760: g_NumKeys of them).
+struct KEYDEF {
+    short id;                                   // +0x00
+    char unknown02[0x14 - 0x02];
+    short bind[4];                              // +0x14
+    char bind1c;                                // +0x1c
+    char bind1d;                                // +0x1d
+    char name[0x40 - 0x1e];                     // +0x1e
+};
+
+// A name of a list of names (0x28 bytes): used, and the name.
+struct NAMEITEM {
+    char used;
+    char name[0x27];
+};
+
+// A player (a pilot) of the menus (0x655c bytes; g_Players, 0xa146e8:
+// five of them in dfvplr.sav).
+struct PLAYER {
+    char version[4];                            // +0x0000, "0133"
+    char name[0x14 - 0x04];                     // +0x0004
+    int unknown14;                              // +0x0014
+    char unknown18[0x20d4 - 0x18];
+    char macros[10][0x28];                      // +0x20d4, MACRO_0..9
+    int unknown2264;                            // +0x2264
+    char unknown2268[0x23c4 - 0x2268];
+    int unknown23c4;                            // +0x23c4
+    int unknown23c8;
+    int unknown23cc;                            // +0x23cc
+    char unknown23d0[0x23ec - 0x23d0];
+    int intro;                                  // +0x23ec, -1: never played
+    int unknown23f0;                            // +0x23f0
+    int unknown23f4;                            // +0x23f4
+    int unknown23f8;                            // +0x23f8
+    int unknown23fc;                            // +0x23fc
+    int unknown2400;                            // +0x2400
+    int unknown2404;                            // +0x2404
+    int unknown2408;                            // +0x2408
+    int unknown240c;                            // +0x240c
+    char unknown2410[0x2418 - 0x2410];
+    int unknown2418;                            // +0x2418
+    int unknown241c;
+    int unknown2420;                            // +0x2420
+    int unknown2424;                            // +0x2424
+    char unknown2428[0x2434 - 0x2428];
+    int unknown2434;                            // +0x2434
+    int unknown2438;                            // +0x2438
+    int unknown243c;                            // +0x243c
+    char unknown2440[0x2444 - 0x2440];
+    int unknown2444;                            // +0x2444
+    int unknown2448;                            // +0x2448
+    int unknown244c;                            // +0x244c
+    int unknown2450;                            // +0x2450
+    int unknown2454;                            // +0x2454
+    int unknown2458;                            // +0x2458
+    int unknown245c;                            // +0x245c
+    char unknown2460[0x2464 - 0x2460];
+    char loadout[5][0x258];                     // +0x2464
+    char unknown301c[0x35d8 - 0x301c];
+    int numKeys;                                // +0x35d8
+    KEYDEF keys[190];                           // +0x35dc
+};
+
+// A saved game of the list of the menus (0x730 bytes; g_Saves, 0xa3f688).
+struct SAVEGAME {
+    char name[0x20f];                           // +0x000, the file
+    char desc[0x501];                           // +0x20f
+    int valid;                                  // +0x710
+    int selected;                               // +0x714
+    char unknown718[0x720 - 0x718];
+    FILETIME time;                              // +0x720, of its creation
+    char unknown728[0x730 - 0x728];
+};
+
+// The options (dfv.cfg; g_Options, 0xa341b8, 0x538 bytes). The names
+// are those of the keys of the file.
+struct OPTIONS {
+    int player_index;                           // +0x000
+    int unknown004;                             // +0x004
+    int play_exit_credits;                      // +0x008
+    int version;                                // +0x00c
+    int windowed;                               // +0x010
+    char unknown014[0x018 - 0x014];
+    char hw3d_name[0x20];                   // +0x018
+    char hw3d_guid[0x24];                   // +0x038
+    unsigned int res512x384 : 1;               // +0x05c, hw3d_res*
+    unsigned int res640x480 : 1;
+    unsigned int res800x600 : 1;
+    unsigned int res1024x768 : 1;
+    unsigned int res1280x1024 : 1;
+    unsigned int res1600x1200 : 1;
+    unsigned int res1920x1440 : 1;
+    unsigned int res2048x1536 : 1;
+    int hw3d_matchz;                            // +0x060
+    int game_res;                               // +0x064
+    int bit_depth;                              // +0x068
+    char unknown06c[0x070 - 0x06c];
+    int disable_vshaders;                       // +0x070
+    int disable_pshaders;                       // +0x074
+    char unknown078[0x07c - 0x078];
+    int no_anim;                                // +0x07c
+    float gamma;                                // +0x080
+    int unknown084;                             // +0x084
+    int window_size;                            // +0x088
+    int dual_cpu;                               // +0x08c
+    char unknown090[0x114 - 0x090];
+    int terrain_detail;                         // +0x114
+    int object_detail;                          // +0x118
+    int texture_res;                            // +0x11c
+    int water_quality;                          // +0x120
+    int shadow_quality;                         // +0x124
+    int particle_density;                       // +0x128
+    int antialias_mode;                         // +0x12c
+    int foliage;                                // +0x130
+    int rotorwash;                              // +0x134
+    int grouping;                               // +0x138
+    char unknown13c[0x164 - 0x13c];
+    int NoBlood;                                // +0x164
+    int NoSmoke;                                // +0x168
+    int NoCasings;                              // +0x16c
+    int AltLock;                                // +0x170
+    int AltLockType;                            // +0x174
+    int crosshairs;                             // +0x178
+    int showgun;                                // +0x17c
+    int picinpic;                               // +0x180
+    int preempt_pff;                            // +0x184
+    char unknown188[0x18c - 0x188];
+    int unknown18c;                             // +0x18c
+    int unknown190;                             // +0x190
+    int unknown194;                             // +0x194
+    int unknown198;                             // +0x198
+    int unknown19c;                             // +0x19c
+    int map_infrared;                           // +0x1a0
+    int map_iff;                                // +0x1a4
+    int map_AWAC;                               // +0x1a8
+    char unknown1ac[0x1bc - 0x1ac];
+    int windows_volume;                         // +0x1bc
+    int music_volume;                           // +0x1c0
+    int SFXLevel;                               // +0x1c4
+    int DialogueLevel;                          // +0x1c8
+    int rotor_volume;                           // +0x1cc
+    int audio_channels;                         // +0x1d0
+    int mp_eula_accepted;                       // +0x1d4
+    int mpattrib;                               // +0x1d8
+    int mp_gameport;                            // +0x1dc
+    int mp_vonport;                             // +0x1e0
+    int mp_usealtnwport;                        // +0x1e4
+    char host_password[0x11];               // +0x1e8
+    char join_password[0x11];               // +0x1f9
+    char team_password[0x11];               // +0x20a
+    char red_password[0x11];                // +0x21b
+    char blue_password[0x11];               // +0x22c
+    char yellow_password[0x11];             // +0x23d
+    char violet_password[0x11];             // +0x24e
+    char game_name[0x20];                   // +0x25f
+    char country[0x4];                     // +0x27f
+    char phone_number[0x20];                // +0x283
+    char internet_address[0x21];            // +0x2a3
+    int mp_gametype;                            // +0x2c4
+    int maxplayers;                             // +0x2c8
+    int dedicated;                              // +0x2cc
+    int com_port;                               // +0x2d0
+    int baud_rate;                              // +0x2d4
+    int max_team_lives;                         // +0x2d8
+    int max_kills;                              // +0x2dc
+    int startdelay;                             // +0x2e0
+    int destroybuild;                           // +0x2e4
+    int deathmes;                               // +0x2e8
+    int flagreturntime;                         // +0x2ec
+    int team_req;                               // +0x2f0
+    int replay;                                 // +0x2f4
+    int time_limit;                             // +0x2f8
+    int koth_limit;                             // +0x2fc
+    int timeout;                                // +0x300
+    int mp_service;                             // +0x304
+    int mp_difficulty;                          // +0x308
+    int mp_numteams;                            // +0x30c
+    int mp_NoCharAbilities;                     // +0x310
+    int mp_NoWeaponRecoil;                      // +0x314
+    int mp_NoScopeDrift;                        // +0x318
+    int mp_NoCrossHairSpread;                   // +0x31c
+    int mp_gpsicons;                            // +0x320
+    int mp_wind;                                // +0x324
+    int mp_DroppedWeaponDisappear;              // +0x328
+    int mp_NoDropWeapons;                       // +0x32c
+    int mp_NoRespawnWithPrimary;                // +0x330
+    int showtags;                               // +0x334
+    int contest;                                // +0x338
+    int level_restricted;                       // +0x33c
+    int min_level;                              // +0x340
+    int max_level;                              // +0x344
+    char unknown348[0x34c - 0x348];
+    int ping;                                   // +0x34c
+    int sendplayerlist;                         // +0x350
+    int teamchange_time;                        // +0x354
+    char msg[0x18];                         // +0x358
+    int hud_color_index;                        // +0x370
+    int hud_detail;                             // +0x374
+    int whichbrowser;                           // +0x378
+    int turbo;                                  // +0x37c
+    int mp_verbose;                             // +0x380
+    int crosshairs_color;                       // +0x384
+    int mp_ServerGamePort;                      // +0x388
+    int mp_ClientGamePort;                      // +0x38c
+    int allowcustomskins;                       // +0x390
+    int hostrequiresnovaworldlogin;             // +0x394
+    int oneshotonekill;                         // +0x398
+    int fatbullets;                             // +0x39c
+    int unknown3a0;                             // +0x3a0
+    int nwisptype;                              // +0x3a4
+    int lanmode;                                // +0x3a8
+    int minping;                                // +0x3ac
+    int dominpingcheck;                         // +0x3b0
+    int maxping;                                // +0x3b4
+    int domaxpingcheck;                         // +0x3b8
+    int dirtyupstream;                          // +0x3bc
+    int dirtyupstreampost;                      // +0x3c0
+    char servermsg[0x80];                   // +0x3c4
+    int numallowablefriendlykills;              // +0x444
+    int avail[60];                            // +0x448
+};
+
+// The header of dfvplr.sav (0x10 bytes).
+struct PLAYERHDR {
+    unsigned int magic;                         // "FPBC"
+    char version[4];                            // +0x04
+    unsigned int flags;                         // +0x08
+    char unknown0c[4];
+};
+
+// A color given by value (GLib2's GColor; the game's own copy has an
+// inline constructor).
+struct MCOLOR {
+    unsigned long color;
+    MCOLOR(unsigned long c) { color = c; }
+};
+
+// GLib2 (glib.h, C++ linkage).
+void Ghw_SetBackColor(MCOLOR c);                             // 0x5a9d00
+void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0
+void Ghw_SetE9eeb8(int a, int b);                            // 0x5ab250
+struct GHWCAPS;
+void Ghw_GetDeviceCaps(GHWCAPS *caps);                       // 0x5a9210
+void Ghw_SetGammaRamp(float gamma);                          // 0x5ab270
+
+extern "C" {
+// menus.cpp
+void CopyString(char *dst, char *src, int size);             // 0x4d7590
+char **GetText(TEXTRES *res, char *label, char *name);       // 0x4d75d0
+void menus_Init(void);                                       // 0x4d7620
+int menus_Load(void);                                        // 0x4d77f0
+void menus_Free(void);                                       // 0x4d78c0
+void SaveOptions(void);                                      // 0x4d7900
+void ResetOptions(void);                                     // 0x4d8400
+void LoadOptions(void);                                      // 0x4d87d0
+void CheckOptions(void);                                     // 0x4d8830
+int ParseOptions2(TOKENS *t, int line);                      // 0x4d8970
+int ParseOptions(TOKENS *t, int line);                       // 0x4d8c30
+void SavePlayers(void);                                      // 0x4da140
+void InitPlayer(PLAYER *p, char *loadout);                   // 0x4da1d0
+void SetNames(NAMEITEM *list, char *names);                  // 0x4da470
+void MergeKeys(KEYDEF *dst, KEYDEF *src, int n);             // 0x4da4d0
+void LoadPlayers(void);                                      // 0x4da560
+void SetResolutions(void);                                   // 0x4dbc10
+void menus_Unknown4dbcc0(void);                              // 0x4dbcc0
+void menus_Unknown4dbcd0(void);                              // 0x4dbcd0
+void menus_Start(void);                                      // 0x4dbce0
+
+// mnumulti.cpp
+void menus_TextDone(void);                                   // 0x4dccc0
+
+// The other menu files.
+void menus_Open(void);                                       // 0x4da560
+void menus_Sound(char *name, char *bank);                    // 0x4e92f0
+void menus_StopSound(void);                                  // 0x4e92e0
+void menus_Unknown4e92a0(void);                              // 0x4e92a0
+void Unknown4e7730(void);                                    // 0x4e7730
+int PlayMovie(char *name);                                   // 0x4e6890
+
+// mnumain.cpp
+int menus_Pump(void);                                        // 0x4dc0e0
+void menus_Unknown4dc140(void);                              // 0x4dc140
+void menus_Unknown4dc160(void);                              // 0x4dc160
+void menus_End(void);                                        // 0x4dc1a0
+void menus_LoadMenu(char *file, void (*init)(void));         // 0x4dc1f0
+void menus_FreeMenu(void);                                   // 0x4dc280
+int menus_Loaded(void);                                      // 0x4dc2b0
+int change_screen(BUTTONPRIM *b, int state);                 // 0x4dc2c0
+void mp_change_screen(BUTTONPRIM *b, int state);             // 0x4dc350
+void menus_Back(BUTTONPRIM *b, int state);                   // 0x4dc3e0
+void menus_BackNR(BUTTONPRIM *b, int state);                 // 0x4dc430
+void menus_accept(BUTTONPRIM *b, int state);                 // 0x4dc450
+void menus_exit(BUTTONPRIM *b, int state);                   // 0x4dc4e0
+int RunProcess(char *cmd, int wait, DWORD *exit, char *log);  // 0x4dc500
+void update_game(BUTTONPRIM *b, int state);                  // 0x4dc610
+int loadgame_slct(BUTTONPRIM *b, int state);                 // 0x4dc690
+void loadgame_del(BUTTONPRIM *b, int state);                 // 0x4dc740
+void initloadgame(void);                                     // 0x4dc7e0
+int FindSaves(void);                                         // 0x4dc940
+void SortSaves(int n);                                       // 0x4dca20
+void loadgame_play(BUTTONPRIM *b, int state);                // 0x4dcac0
+void SetGameOptions(void);                                   // 0x4dcbd0
+void textentry(BUTTONPRIM *b, int state);                    // 0x4dccd0
+void PostAccept(BUTTONPRIM *b, int state);                   // 0x4dcd50
+int hostgame_use_stat_srvr(BUTTONPRIM *b);                   // 0x4dcd90
+int menus_disable(BUTTONPRIM *b);                            // 0x4dcdc0
+int EulaLine(TOKENS *t, int line);                           // 0x4dcde0
+void splash_init(SCREENITEM *s);                             // 0x4dce40
+void initEULA(SCREENITEM *s);                                // 0x4dce80
+void eula_accept(BUTTONPRIM *b, int state);                  // 0x4dcef0
+void EULA_DN(BUTTONPRIM *b, int state);                      // 0x4dcf20
+int scroll_EULA(SCROLLPRIM *s, int pos);                     // 0x4dcf40
+void initmp(void);                                           // 0x4dd010
+void hostgame_inc_players(BUTTONPRIM *b, int state);         // 0x4dd0c0
+void hostsrvplay(BUTTONPRIM *b, int state);                  // 0x4ddab0
+void hostslcttype_up(BUTTONPRIM *b, int state);              // 0x4ddaf0
+void connecttype(BUTTONPRIM *b, int state);                  // 0x4ddc20
+void select_team(BUTTONPRIM *b, int state);                  // 0x4ddcc0
+void menus_StopNetwork(void);                                // 0x4de810
+int menus_JoinSelected(BUTTONPRIM *b, int state);            // 0x4de860
+void uninitmp(SCREENITEM *s);                                // 0x4dea10
+void inithostgame(SCREENITEM *s);                            // 0x4dea80
+void Unknown4e1020(int a, char *name, int c);                // 0x4e1020
+int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150
+void Unknown4b8fb0(void);                                    // 0x4b8fb0
+void ApplyServerOptions(void);                               // 0x4265b0
+void Unknown4e29c0(void);                                    // 0x4e29c0
+void Unknown45e100(void);                                    // 0x45e100
+int Unknown431a00(int isp, int a, int dedicated);            // 0x431a00
+int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
+void Unknown4ad230(int a);                                   // 0x4ad230
+void Unknown4a4530(void);                                    // 0x4a4530
+void Unknown4a49b0(void);                                    // 0x4a49b0
+void CloseClient(void);                                      // 0x425a30
+void InitClient(void);                                       // 0x4258d0
+void Unknown4e9290(int game);                                // 0x4e9290
+
+// The other packages.
+void SetGameMenu(char *name);                                // 0x4bf120
+void ScreenGoto(char *name);                                 // 0x4bf3d0
+void ScreenBack(char *name);                                 // 0x4bf4a0
+void Unknown4628b0(void);                                    // 0x4628b0
+void credits_Unknown4d6e80(void);                            // 0x4d6e80
+int credits_Unknown4d6eb0(void);                             // 0x4d6eb0
+void credits_Unknown4d6ed0(void);                            // 0x4d6ed0
+void Unknown4e6b10(void);                                    // 0x4e6b10
+void Unknown4ea490(void);                                    // 0x4ea490
+void Unknown4ea4f0(void);                                    // 0x4ea4f0
+int Unknown4ea530(void);                                     // 0x4ea530
+void Unknown50c950(void);                                    // 0x50c950
+void Unknown50c9a0(void);                                    // 0x50c9a0
+void Unknown4f90c0(int size);                                // 0x4f90c0
+void Unknown4fc100(int a, int b, int c);                     // 0x4fc100
+void Unknown50c7f0(void);                                    // 0x50c7f0
+void Unknown50c8c0(void);                                    // 0x50c8c0
+void Unknown4d66d0(void);                                    // 0x4d66d0
+void Unknown4d66f0(void);                                    // 0x4d66f0
+void Unknown4f9910(void);                                    // 0x4f9910
+void Unknown467ca0(void *p);                                 // 0x467ca0
+}
+
+// menus.cpp
+extern OPTIONS g_Options;                                    // 0xa341b8
+extern TEXTRES *g_GameText;                                  // 0xa146e0
+extern PLAYER g_Players[5];                                  // 0xa146e8
+extern int g_NumKeys;                                        // 0xa11758
+extern KEYDEF g_KeyDefs[190];                                   // 0xa11760
+extern char *g_UnknownText;                                       // 0xa346f8
+extern int g_MenusInit;                                      // 0xa3470c
+extern HANDLE g_MenuMutex;                                   // 0xa3471c
+extern PLAYER *g_Pilot;                                      // 0xa34828
+
+
+// The text buffers of the screens (menus_Start).
+extern int g_a35580;                                         // 0xa35580
+extern int g_a03388;                                         // 0xa03388
+extern int g_af65550;                                        // 0xf65550
+extern int g_a35378;                                         // 0xa35378
+extern char g_PilotName[0x10];                               // 0xa352f8
+extern char g_VersionText[0x20];                             // 0x95bb4c
+extern char *g_GameStatus;                                   // 0xaa7a74
+extern char g_HostStatus[0x80];                              // 0xa3576c
+extern char g_PlayerLimit[8];                                // 0xa35648
+extern char g_RecMaxPL[0x80];                                // 0xa35598
+extern char g_TimeLimit[0x20];                               // 0xa3574c
+extern char g_RespawnTime[0x20];                             // 0xa3572c
+extern char g_ScoreLimit[8];                                 // 0xa356d8
+extern char g_FFKills[0x20];                                 // 0xa35624
+extern char g_SPLoadoutPrimary[0x80];                        // 0xa3f600
+extern char g_SPLoadoutSecondary[0x80];                      // 0xa35804
+extern char g_SPLoadoutAccessory[0x80];                      // 0xa78e90
+extern char g_LOPrimary[0x80];                               // 0x8702a0
+extern char g_LOSecondary[0x80];                             // 0x8720c4
+extern char g_LOAccessory[0x80];                             // 0x870220
+extern char g_LOPrimaryDesc[0x80];                           // 0x8703a0
+extern char g_LOSecondaryDesc[0x80];                         // 0x870320
+extern char g_LOAccessoryDesc[0x80];                         // 0x8700a8
+extern char g_MaxSavesAvail[0x80];                           // 0x872044
+extern char g_SearchStat[0x80];                              // 0xa35658
+extern int g_a34714;                                         // 0xa34714
+extern int g_a34718;                                         // 0xa34718
+extern int g_a0338c;                                         // 0xa0338c
+extern char g_Screens0[][0x54];                              // 0xa02354
+extern int g_a34708;                                         // 0xa34708
+extern int g_a34720;                                         // 0xa34720
+extern int g_a35594;                                         // 0xa35594
+extern int g_GameState;                                      // 0x9f3704
+extern int g_a11728;                                         // 0xa11728
+extern int g_ScreenW;                                        // 0x95b8ac
+extern int g_ScreenH;                                        // 0x95b8b0
+extern float g_Gamma;                                        // 0x95b8c0
+extern BUTTONCB g_MenuCallbacks[];                           // 0x644510
+extern SAVEGAME g_Saves[128];                                // 0xa3f688
+extern int g_NumSaves;                                       // 0xa3483c
+extern int g_a34840;                                         // 0xa34840
+extern int g_a03394;                                         // 0xa03394
+extern int g_a357ec;                                         // 0xa357ec
+extern int g_a78e8c;                                         // 0xa78e8c
+extern int g_aa7a40;                                         // 0xaa7a40
+extern TEXTRES *g_ErrText;                                   // 0x95b8d0
+
+#endif

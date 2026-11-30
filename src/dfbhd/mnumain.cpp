@@ -1,0 +1,940 @@
+// mnumain.cpp -- the menu "MainMenu" of the game loop: its start (the text
+// buffers of the screens, the first screen), its pump and its end; the
+// resolutions that the options allow.
+// Reconstructed for dfsrc from dfbhd.exe (0x4dbc10..0x4dc940). The name of
+// the file is ours. It starts after menus.cpp: menus.cpp's functions inline
+// the later functions of their file, but LoadOptions (0x4d87d0) calls
+// SetResolutions (0x4dbc10) and menus_Start (0x4dbce0) calls menus_Init
+// (0x4d7620); its .data starts with the menu "MainMenu" (0x647cf0).
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include "menu.h"
+#include "netlib.h"
+
+extern int g_ResAvail[11];                                   // 0x95b858
+extern int g_CurRes;                                         // 0x95b850
+extern int g_CurDepth;                                       // 0x95b8b4
+extern int g_CurAA;                                          // 0x95b8b8
+extern int g_a95b8cc;                                        // 0x95b8cc
+extern int g_CursorW;                                        // 0xf65520
+extern int g_CursorH;                                        // 0xf65524
+extern char g_LoadName[];                                    // 0x9f2470
+extern short g_9f246e;                                       // 0x9f246e
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_9f218c;                                         // 0x9f218c
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_9f2198;                                         // 0x9f2198
+extern int g_9f21a0;                                         // 0x9f21a0
+extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_9f25a4;                                         // 0x9f25a4
+extern int g_9f2110;                                         // 0x9f2110
+extern int g_9f210c;                                         // 0x9f210c
+extern int g_9f20dc;                                         // 0x9f20dc
+extern int g_9f20f0;                                         // 0x9f20f0
+extern int g_9f2114;                                         // 0x9f2114
+extern int g_9f20e0;                                         // 0x9f20e0
+extern int g_9f20f4;                                         // 0x9f20f4
+extern int g_9f20f8;                                         // 0x9f20f8
+extern int g_9f2100;                                         // 0x9f2100
+extern char g_9f2f0d;                                        // 0x9f2f0d
+extern int g_EulaLines;                                      // 0xa3557c
+extern char g_Eula[10][0x100];                               // 0xa348e8
+extern int g_a348d8;                                         // 0xa348d8
+extern int g_a348d0;                                         // 0xa348d0
+extern int g_a356e8;                                         // 0xa356e8
+extern int g_a357f0;                                         // 0xa357f0
+extern int g_aa7a48;                                         // 0xaa7a48
+
+// 0x4dbc10: the resolutions that the options allow; game_res is one of
+// them (else 800x600, or 640x480).
+void SetResolutions(void)
+{
+    memset(g_ResAvail, 0, sizeof(g_ResAvail));
+    if (g_Options.res512x384)
+        g_ResAvail[3] = 1;
+    if (g_Options.res640x480)
+        g_ResAvail[4] = 1;
+    if (g_Options.res800x600)
+        g_ResAvail[5] = 1;
+    if (g_Options.res1024x768)
+        g_ResAvail[6] = 1;
+    if (g_Options.res1280x1024)
+        g_ResAvail[7] = 1;
+    if (g_Options.res1600x1200)
+        g_ResAvail[8] = 1;
+    if (g_Options.res1920x1440)
+        g_ResAvail[9] = 1;
+    if (g_Options.res2048x1536)
+        g_ResAvail[10] = 1;
+    if (g_Options.game_res < 1 || g_Options.game_res > 10)
+        g_Options.game_res = (g_ResAvail[5] != 0) + 4;
+    else if (!g_ResAvail[g_Options.game_res])
+        g_Options.game_res = (g_ResAvail[5] != 0) + 4;
+}
+
+// 0x4dbcc0
+void menus_Unknown4dbcc0(void)
+{
+    Unknown50c950();
+}
+
+// 0x4dbcd0
+void menus_Unknown4dbcd0(void)
+{
+    Unknown50c9a0();
+}
+
+// 0x4dbce0: the start of the menu "MainMenu": the text buffers of the
+// screens, then the first screen.
+void menus_Start(void)
+{
+    STRINGPRIM *status;
+    STRINGPRIM *nothing;
+
+    g_a35580 = 0;
+    g_a03388 = 0;
+    g_af65550 = 0;
+    g_a35378 = 0;
+    if (!g_a34708)
+        menus_Init();
+    Ghw_SetE9eeb8((int)menus_Unknown4dbcc0, (int)menus_Unknown4dbcd0);
+    txt_SetBuffer("tServerMsg", g_Options.servermsg, 0x80, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("mpgamename", g_Options.game_name, 0x20, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("mphostpw", g_Options.host_password, 0x11, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("mpjoinpw", g_Options.join_password, 0x11, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("mplocation", g_Options.country, 3, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("blue_pwd", g_Options.blue_password, 0x11, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("red_pwd", g_Options.red_password, 0x11, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("team_pwd", g_Options.team_password, 0x11, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCOMP_Pilot", g_PilotName, 0x10, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCOMP_Version", g_VersionText, 0x20, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCP_Tab0", g_Players[0].name, 0x10, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCP_Tab1", g_Players[1].name, 0x10, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCP_Tab2", g_Players[2].name, 0x10, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tCP_Tab3", g_Players[3].name, 0x10, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("tGameStatus", g_GameStatus, 0x80, menus_TextDone, menus_TextDone);
+    txt_SetBuffer("TXTHOST_Status", g_HostStatus, 0x80, NULL, NULL);
+    txt_SetBuffer("TXTMP_PlayerLimit", g_PlayerLimit, 8, NULL, NULL);
+    txt_SetBuffer("TXTMP_RecMaxPL", g_RecMaxPL, 0x80, NULL, NULL);
+    txt_SetBuffer("TXTMP_TimeLimit", g_TimeLimit, 0x20, NULL, NULL);
+    txt_SetBuffer("TXTMP_RespawnTime", g_RespawnTime, 0x20, NULL, NULL);
+    txt_SetBuffer("TXTMP_ScoreLimit", g_ScoreLimit, 8, NULL, NULL);
+    txt_SetBuffer("TXTHTEAM_FFKills", g_FFKills, 0x20, NULL, NULL);
+    txt_SetBuffer("tCOMP_SPLoadoutPrimary", g_SPLoadoutPrimary, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_SPLoadoutSecondary", g_SPLoadoutSecondary, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_SPLoadoutAccessory", g_SPLoadoutAccessory, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOPrimary", g_LOPrimary, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOSecondary", g_LOSecondary, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOAccessory", g_LOAccessory, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOPrimaryDesc", g_LOPrimaryDesc, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOSecondaryDesc", g_LOSecondaryDesc, 0x80, NULL, NULL);
+    txt_SetBuffer("tCOMP_LOAccessoryDesc", g_LOAccessoryDesc, 0x80, NULL, NULL);
+    txt_SetBuffer("tMaxSavesAvail", g_MaxSavesAvail, 0x80, NULL, NULL);
+    Unknown4e7730();
+    txt_SetBuffer("TXTMP_SearchStat", g_SearchStat, 0x80, NULL, NULL);
+    status = (STRINGPRIM *)string_Find("MP_STATUS_STRING");
+    nothing = (STRINGPRIM *)string_Find("MP_STATUS_NOTHING");
+    g_SearchStat[0] = 0;
+    if (status)
+        sprintf(g_SearchStat, "%s %s", status->text, nothing->text);
+    menus_Unknown4e92a0();
+    if (g_a34714) {
+        g_a0338c = g_a34718;
+        screen_Open(g_Screens0[g_a34718], 0);
+        g_a34714 = 0;
+    } else {
+        screen_Open("Startup", 0);
+    }
+}
+
+// 0x4dc0e0: the pump of the menu "MainMenu": not 0 ends it.
+int menus_Pump(void)
+{
+    if (g_GameState == 2) {
+        SetGameMenu(NULL);
+        return 1;
+    }
+    if (Unknown4ea530())
+        return 1;
+    if (g_a11728 && credits_Unknown4d6eb0())
+        return 1;
+    if (g_a03388 == 1)
+        return 1;
+    return g_a35580 == 1;
+}
+
+// 0x4dc140
+void menus_Unknown4dc140(void)
+{
+    if (g_a11728)
+        credits_Unknown4d6ed0();
+    else
+        Unknown4ea490();
+}
+
+// 0x4dc160
+void menus_Unknown4dc160(void)
+{
+    if (!g_a11728) {
+        if (g_GameState == 2)
+            SetGameMenu(NULL);
+        else if (!Unknown4ea530() && g_a11728)
+            credits_Unknown4d6eb0();
+    }
+    Unknown4ea4f0();
+}
+
+// 0x4dc1a0: the end of the menu "MainMenu".
+void menus_End(void)
+{
+    screen_Close("Startup");
+    if (g_a35594) {
+        screen_Close("Startup");
+        g_a35594 = 0;
+        mnu_DestroyAll();
+        Unknown4628b0();
+    } else {
+        menus_Free();
+    }
+    credits_Unknown4d6e80();
+}
+
+// 0x4dc1f0: loads the menus of a file (init: after the callbacks are
+// bound) and opens its screen "Startup".
+void menus_LoadMenu(char *file, void (*init)(void))
+{
+    RECT r;
+
+    g_a35580 = 0;
+    g_a03388 = 0;
+    g_af65550 = 0;
+    g_a35378 = 0;
+    mnu_Init(g_ScreenW, g_ScreenH);
+    if (mnu_Load(file)) {
+        mnu_Bind(g_MenuCallbacks);
+        init();
+        screen_Open("Startup", 0);
+        g_a35594 = 1;
+    }
+    r.left = 0;
+    r.right = g_CursorW;
+    r.top = 0;
+    r.bottom = g_CursorH;
+    ClipCursor(&r);
+}
+
+// 0x4dc280
+void menus_FreeMenu(void)
+{
+    screen_Close("Startup");
+    g_a35594 = 0;
+    mnu_DestroyAll();
+    Unknown4628b0();
+}
+
+// 0x4dc2b0
+int menus_Loaded(void)
+{
+    return g_a35594;
+}
+
+// 0x4dc2c0: the button "change_screen": PARAM1 is the screen; the single
+// and multiplayer buttons are grey if 0x95b8cc is 0. Retail does not
+// inline it into menus_JoinSelected (0x4de860).
+#pragma auto_inline(off)
+int change_screen(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+            b->state = 3;
+    } else if (state == 1) {
+        ScreenGoto(b->param1);
+    } else {
+        ScreenGoto(b->param2);
+    }
+    return 1;
+}
+#pragma auto_inline(on)
+
+// 0x4dc350: the button "mp_change_screen": PARAM2 until the license of
+// the multiplayer game is accepted.
+void mp_change_screen(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+            b->state = 3;
+    } else if (g_Options.mp_eula_accepted != 1) {
+        ScreenGoto(b->param2);
+    } else {
+        ScreenGoto(b->param1);
+    }
+}
+
+// 0x4dc3e0: the button "menus_Back": the options and the players again
+// from their files.
+void menus_Back(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        LoadOptions();
+        Ghw_GetDeviceCaps((GHWCAPS *)g_Options.unknown090);
+        Unknown467ca0(g_Options.unknown13c);
+        Ghw_SetGammaRamp(g_Gamma);
+        LoadPlayers();
+        ScreenBack(b->param1);
+    }
+}
+
+// 0x4dc430
+void menus_BackNR(BUTTONPRIM *b, int state)
+{
+    if (state)
+        ScreenBack(b->param1);
+}
+
+// 0x4dc450: the buttons "menus_accept" and "menus_BackAccept": saves the
+// options and the players; a new mode of the screen.
+void menus_accept(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        SaveOptions();
+        SavePlayers();
+        if (g_Options.game_res != g_CurRes || g_Options.bit_depth != g_CurDepth
+            || g_Options.antialias_mode != g_CurAA) {
+            g_CurDepth = g_Options.bit_depth;
+            g_CurAA = g_Options.antialias_mode;
+            Unknown4e6b10();
+        }
+        if (g_a34720 && g_Pilot->unknown243c)
+            g_a34720 = 0;
+        ScreenBack(b->param1);
+    }
+}
+
+// 0x4dc4e0
+void menus_exit(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        g_a03388 = 1;
+        SetGameMenu(NULL);
+    }
+}
+
+// 0x4dc500: runs a command with its output in the file log; with wait,
+// waits for its end (exit: its exit code). -1 if it does not start.
+int RunProcess(char *cmd, int wait, DWORD *exit, char *log)
+{
+    STARTUPINFO si;
+    PROCESS_INFORMATION pi;
+    HANDLE h;
+    BOOL ok;
+
+    h = CreateFileA(log, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE)
+        return -1;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    si.lpReserved = NULL;
+    si.lpDesktop = NULL;
+    si.lpTitle = NULL;
+    si.dwX = 0;
+    si.dwY = 0;
+    si.dwXSize = 0;
+    si.dwYSize = 0;
+    si.dwXCountChars = 0;
+    si.dwYCountChars = 0;
+    si.dwFillAttribute = 0;
+    si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
+    si.wShowWindow = SW_SHOWMINNOACTIVE;
+    si.cbReserved2 = 0;
+    si.lpReserved2 = NULL;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    si.hStdOutput = h;
+    si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
+    ok = CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_SEPARATE_WOW_VDM | NORMAL_PRIORITY_CLASS,
+                        NULL, NULL, &si, &pi);
+    CloseHandle(h);
+    if (!ok)
+        return -1;
+    if (wait) {
+        DWORD code = STILL_ACTIVE;
+        while (code == STILL_ACTIVE) {
+            sys_Pump();
+            if (g_af65550)
+                return 0;
+            GetExitCodeProcess(pi.hProcess, &code);
+        }
+        if (exit)
+            *exit = code;
+    }
+    return 0;
+}
+
+// 0x4dc610: the button "update_game": runs update.exe.
+void update_game(BUTTONPRIM *b, int state)
+{
+    char cmd[256];
+
+    if (state && !g_a35378) {
+        g_a35378 = 1;
+        sprintf(cmd, "update.exe %lu /force /log", g_hWnd);
+        RunProcess(cmd, 1, NULL, "$$TMPEXE.$$");
+        if (!g_af65550) {
+            g_a35378 = 0;
+            ShowWindow(g_hWnd, SW_RESTORE);
+        }
+    }
+}
+
+// 0x4dc690: the button "loadgame_slct": a saved game (the button's index).
+int loadgame_slct(BUTTONPRIM *b, int state)
+{
+    int i;
+
+    if (!b)
+        return 0;
+    if (state) {
+        if (state == 3) {
+            for (i = 0; i < 128; i++)
+                g_Saves[i].selected = 0;
+            if (file_ExistsEx(g_Saves[b->unknown2ec].name))
+                g_Saves[b->unknown2ec].selected = 1;
+        }
+        return 0;
+    }
+    return file_ExistsEx(g_Saves[b->unknown2ec].name) != 0;
+}
+
+// 0x4dc740: the button "loadgame_del": deletes the selected saved games.
+void loadgame_del(BUTTONPRIM *b, int state)
+{
+    int i;
+
+    if (state) {
+        for (i = 0; i < g_NumSaves; i++) {
+            if (g_Saves[i].selected && file_ExistsEx(g_Saves[i].name))
+                DeleteFileA(g_Saves[i].name);
+        }
+        g_NumSaves = FindSaves();
+        Unknown4e1020(g_a34840, b->param1, 0);
+        g_a03394 = g_NumSaves;
+        button_SetGroup(b->group & 0x7fffffff, NULL);
+    }
+}
+
+// 0x4dc7e0: the screen "initloadgame": the current pilot, and the message
+// of a game that the server refused.
+void initloadgame(void)
+{
+    STRINGPRIM *s;
+    TEXTENTRY *e = NULL;
+
+    g_a357ec = 0;
+    g_a78e8c = 0;
+    s = (STRINGPRIM *)string_Find("MM_Currentpilot");
+    if (s && s->text)
+        sprintf(g_PilotName, "%s%s", s->text, g_Pilot->name);
+    else
+        sprintf(g_PilotName, "%s%s", "!CURRENT PILOT: ", g_Pilot->name);
+    if (g_GameState == 9 || g_GameState == 10 || g_GameState == 11) {
+        switch (g_GameState) {
+        case 9:
+            e = text_Find(g_ErrText, "MP Errors", "PING_TOO_LOW");
+            break;
+        case 10:
+            e = text_Find(g_ErrText, "MP Errors", "PING_TOO_HIGH");
+            break;
+        case 11:
+            e = text_Find(g_ErrText, "MP Errors", "BBONLY");
+            break;
+        }
+        if (e && e->text) {
+            wnd_Close("MAIN");
+            wnd_Close("MAIN_TXT");
+            wnd_Close("MAIN_BUTTONS");
+            wnd_Open("wPOSTGAME");
+            txt_SetBuffer("tPostMsg", e->text, strlen(e->text), menus_TextDone, menus_TextDone);
+            g_aa7a40 = 0;
+            return;
+        }
+    }
+    wnd_Open("MAIN");
+    wnd_Open("MAIN_BUTTONS");
+    wnd_Open("MAIN_TXT");
+    wnd_Close("wPOSTGAME");
+    g_aa7a40 = 0;
+}
+
+// The header of a saved game (ReadSaveHeader, 0x428 bytes).
+struct SAVEHDR {
+    char unknown00[0x20];
+    char desc[0x428 - 0x20];                    // +0x20
+};
+
+// 0x4dc940: the saved games (*.bmx), the newest first.
+int FindSaves(void)
+{
+    WIN32_FIND_DATA fd;
+    SAVEHDR hdr;
+    HANDLE h;
+    int n;
+
+    memset(g_Saves, 0, sizeof(g_Saves));
+    n = 0;
+    file_GetPff(5);
+    h = FindFirstFileA("*.bmx", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ReadSaveHeader(fd.cFileName, &hdr);
+            strncpy(g_Saves[n].name, fd.cFileName, MAX_PATH);
+            strncpy(g_Saves[n].desc, hdr.desc, 0xff);
+            g_Saves[n].valid = 1;
+            g_Saves[n].time.dwHighDateTime = fd.ftCreationTime.dwHighDateTime;
+            g_Saves[n].time.dwLowDateTime = fd.ftCreationTime.dwLowDateTime;
+            n++;
+        } while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    SortSaves(n);
+    return n;
+}
+
+// 0x4dca20: sorts the saved games, the newest first.
+void SortSaves(int n)
+{
+    SAVEGAME t;
+    int swapped;
+    int i;
+
+    if (n < 2)
+        return;
+    do {
+        swapped = 0;
+        for (i = 0; i < n - 1; i++) {
+            if (g_Saves[i].time.dwHighDateTime < g_Saves[i + 1].time.dwHighDateTime
+                || (g_Saves[i].time.dwHighDateTime == g_Saves[i + 1].time.dwHighDateTime
+                    && g_Saves[i].time.dwLowDateTime < g_Saves[i + 1].time.dwLowDateTime)) {
+                t = g_Saves[i];
+                g_Saves[i] = g_Saves[i + 1];
+                g_Saves[i + 1] = t;
+                swapped = 1;
+            }
+        }
+    } while (swapped);
+}
+
+// 0x4dcac0: the button "loadgame_play": loads the selected saved game.
+void loadgame_play(BUTTONPRIM *b, int state)
+{
+    int i;
+    int sel;
+    int found;
+
+    sel = 0;
+    i = 0;
+    if (state) {
+        found = 0;
+        for (; i < g_NumSaves; i++) {
+            if (g_Saves[i].selected && file_ExistsEx(g_Saves[i].name)) {
+                sel = i;
+                found = 1;
+            }
+        }
+        if (found) {
+            SetGameOptions();
+            strcpy(g_LoadName, g_Saves[sel].name);
+            g_9f246e = 1;
+            g_Multiplayer = 0;
+            g_Replay = 1;
+            g_9f2194 = 1;
+            g_9f2198 = 1;
+            g_9f21a0 = 1;
+            g_9f21a4 = 2;
+            g_9f52bc = 0;
+            Unknown4b8fb0();
+            if (g_Multiplayer == 0)
+                ApplyServerOptions();
+            SetGameMenu("Game Loop");
+            g_a03388 = 1;
+        }
+    }
+}
+
+// 0x4dcbd0: the options of the game from the options and the player.
+// Retail calls it from loadgame_play (above): not inlined (see "The
+// objects of cl 8799" in docs/DFBHD.md).
+#pragma auto_inline(off)
+void SetGameOptions(void)
+{
+    g_9f25a4 = g_Options.player_index;
+    g_9f218c = g_Options.mp_service;
+    g_9f2110 = g_Options.AltLock;
+    g_9f210c = g_Options.AltLockType;
+    if (!g_Multiplayer)
+        g_9f2194 = 1;
+    else if (!g_Replay)
+        g_9f2194 = 1;
+    else
+        g_9f2194 = g_Options.dedicated == 0;
+    g_9f20dc = g_Pilot->unknown23f4;
+    g_9f20f0 = g_Pilot->unknown2400;
+    if (g_Pilot->unknown2400 && g_Pilot->unknown240c)
+        g_9f2114 = 1;
+    else
+        g_9f2114 = 0;
+    g_9f20e0 = g_Pilot->unknown23fc;
+    g_9f20f4 = g_Pilot->unknown2404;
+    g_9f20f8 = g_Pilot->unknown2408;
+    g_9f2100 = g_Pilot->unknown2418;
+    g_9f2f0d = 0;
+    Unknown4e29c0();
+    Unknown45e100();
+}
+#pragma auto_inline(on)
+
+// 0x4dccc0: the end of a text entry.
+void menus_TextDone(void)
+{
+    button_Lock(0);
+}
+
+// 0x4dccd0: the button "textentry": the entry of its text.
+void textentry(BUTTONPRIM *b, int state)
+{
+    TEXTPRIM *t;
+
+    if (state == 0) {
+        t = txt_Find(b->string);
+        if (txt_Active() == t && txt_IsActive())
+            return;
+        if (b->state == 2) {
+            b->state = 0;
+            b->pending &= ~4;
+        }
+    } else {
+        b->pending |= 4;
+        b->state = 2;
+        txt_Activate(b->string);
+    }
+}
+
+// 0x4dcd50: the button "PostAccept": back to the main screen.
+void PostAccept(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        wnd_Open("MAIN");
+        wnd_Open("MAIN_TXT");
+        wnd_Open("MAIN_BUTTONS");
+        wnd_Close("wPOSTGAME");
+    }
+}
+
+// 0x4dcd90: the button "hostgame_use_stat_srvr": not there.
+int hostgame_use_stat_srvr(BUTTONPRIM *b)
+{
+    if (b && b->state != 3) {
+        b->image[0] = 0;
+        b->string[0] = 0;
+        b->state = 3;
+    }
+    return 0;
+}
+
+// 0x4dcdc0: the button "disable".
+int menus_disable(BUTTONPRIM *b)
+{
+    if (b)
+        b->state = 3;
+    return 0;
+}
+
+// 0x4dcde0: a line of the license.
+int EulaLine(TOKENS *t, int line)
+{
+    if (!t)
+        return 1;
+    if (*t->token[0] && g_EulaLines < 10) {
+        strcpy(g_Eula[g_EulaLines], t->token[0]);
+        g_EulaLines++;
+    }
+    return 0;
+}
+
+// 0x4dce40: the screen "splash_init": the license (its file is the data
+// of the callback).
+void splash_init(SCREENITEM *s)
+{
+    g_EulaLines = 0;
+    if (file_ExistsEx(s->u.cb.data))
+        ParseFile(s->u.cb.data, EulaLine, 0);
+}
+
+// 0x4dce80: the screen "initEULA": back if the license is accepted.
+void initEULA(SCREENITEM *s)
+{
+    BUTTONPRIM *b;
+
+    g_a348d8 = 0;
+    if (g_Options.mp_eula_accepted == 1) {
+        b = button_Find(s->u.cb.data);
+        if (b)
+            menus_Back(b, 1);
+    }
+}
+
+// 0x4dcef0: the button "eula_accept".
+void eula_accept(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        g_Options.mp_eula_accepted = 1;
+        ScreenGoto(b->param1);
+    }
+}
+
+// 0x4dcf20: the buttons "EULA_DN" and "EULA_UP".
+void EULA_DN(BUTTONPRIM *b, int state)
+{
+    if (state)
+        scroll_Move(b->scroll, state);
+}
+
+// 0x4dcf40: the scroll bar "scroll_EULA": the lines of the license.
+int scroll_EULA(SCROLLPRIM *s, int pos)
+{
+    TEXTPRIM *t;
+    STRINGPRIM *str;
+    FONTPRIM *f;
+    int fit;
+    int lines;
+
+    if (pos == -1) {
+        t = txt_Find(s->button);
+        if (t) {
+            str = (STRINGPRIM *)string_Find(t->string);
+            if (str) {
+                f = font_Find(t->font);
+                if (f) {
+                    t->skip = 0;
+                    font_Lines(str->text, f, t->w, t->h, t->scale, &fit, &lines);
+                    g_a348d8 = 0;
+                    return lines - fit;
+                }
+            }
+        }
+    } else if (g_a348d8 != s->pos) {
+        g_a348d8 = s->pos;
+        t = txt_Find(s->button);
+        if (t)
+            t->skip = g_a348d8;
+    }
+    return 0;
+}
+
+// 0x4dd010: the screen "initmp".
+void initmp(void)
+{
+    TEXTPRIM *t;
+
+    g_a357ec = 1;
+    t = txt_Find("TXTMP_PlayerName");
+    if (t)
+        t->text = g_Players[g_Options.player_index].name;
+    g_a356e8 = 0;
+    if (g_Options.mp_service < 1)
+        g_Options.mp_service = 2;
+    else if (g_Options.mp_service > 2)
+        g_Options.mp_service = 1;
+    if (g_Options.mp_service == 1)
+        wnd_Close("MP_LAN");
+    memset(g_Saves, 0, sizeof(g_Saves));
+    g_NumSaves = 0;
+    g_a348d0 = -1;
+    g_a357f0 = 0;
+}
+
+// 0x4dd0c0: the button "hostgame_inc_players": the most players.
+void hostgame_inc_players(BUTTONPRIM *b, int state)
+{
+    STRINGPRIM *s;
+
+    if (state == 0) {
+        if (g_Options.mp_service == 1 && g_Options.maxplayers > 50)
+            sprintf(g_PlayerLimit, "%d", 50);
+        else
+            sprintf(g_PlayerLimit, "%d", g_Options.maxplayers);
+        s = (STRINGPRIM *)string_Find("HG_RECOMMENDED_MAXPLAYERS");
+        if (s)
+            sprintf(g_RecMaxPL, s->text, g_Options.mp_service == 1
+                    ? Unknown431a00(g_Options.nwisptype, g_Options.unknown3a0, g_Options.dedicated) : 50);
+    } else {
+        if (g_Options.maxplayers > 51)
+            g_Options.maxplayers = 51;
+        g_Options.maxplayers += atoi(b->param1);
+        if (g_Options.maxplayers < 1)
+            g_Options.maxplayers = 50;
+        else if (g_Options.maxplayers > 50)
+            g_Options.maxplayers = 1;
+    }
+}
+
+// 0x4ddab0: the button "hostsrvplay": a dedicated server or not.
+void hostsrvplay(BUTTONPRIM *b, int state)
+{
+    if (state)
+        g_Options.dedicated = g_Options.dedicated == 0;
+    b->unknown2ec = g_Options.dedicated;
+}
+
+// 0x4ddaf0: the buttons "hostslcttype_up" and "hostslcttype_dn": the type
+// of the game (2 and 4 are not used).
+void hostslcttype_up(BUTTONPRIM *b, int state)
+{
+    SCREENITEM s;
+
+    if (state) {
+        g_Options.mp_gametype += state;
+        if (g_Options.mp_gametype == 2 || g_Options.mp_gametype == 4)
+            g_Options.mp_gametype += state;
+        if (g_Options.mp_gametype >= 9)
+            g_Options.mp_gametype = 0;
+        else if (g_Options.mp_gametype < 0)
+            g_Options.mp_gametype = 8;
+        switch (g_Options.mp_gametype) {
+        case 0:
+        case 1:
+        case 8:
+            wnd_Open("MP_HGAME_SCORE");
+            wnd_Close("MP_HGAME_KOTHTIME");
+            break;
+        case 3:
+        case 4:
+            wnd_Close("MP_HGAME_SCORE");
+            wnd_Open("MP_HGAME_KOTHTIME");
+            break;
+        default:
+            wnd_Close("MP_HGAME_SCORE");
+            wnd_Close("MP_HGAME_KOTHTIME");
+            break;
+        }
+        memset(&s, 0, sizeof(s));
+        strcpy(s.u.cb.data, b->param1);
+        inithostgame(&s);
+        b->unknown2ec = g_Options.mp_gametype;
+    }
+    b->unknown2ec = g_Options.mp_gametype;
+}
+
+// 0x4ddc20: the button "connecttype": the network (1 the Internet, 2 the
+// local network).
+void connecttype(BUTTONPRIM *b, int state)
+{
+    BUTTONPRIM *o;
+
+    if (state) {
+        g_Options.mp_service += atoi(b->param2);
+        if (g_a356e8) {
+            o = button_Find(b->param1);
+            if (o)
+                ((int (*)(BUTTONPRIM *, int))o->callbackFn)(o, 1);
+        }
+        if (g_Options.mp_service < 1)
+            g_Options.mp_service = 2;
+        else if (g_Options.mp_service > 2)
+            g_Options.mp_service = 1;
+    }
+    b->unknown2ec = g_Options.mp_service;
+}
+
+// 0x4ddcc0: the button "select_team": the teams of the players.
+void select_team(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (b->state == 3) {
+            txt_SetState(b->param2, 0);
+            b->state = 0;
+        }
+    } else {
+        g_Options.team_req += atoi(b->param2);
+        if (g_Options.team_req > 2)
+            g_Options.team_req = 0;
+        else if (g_Options.team_req < 0)
+            g_Options.team_req = 2;
+    }
+    b->unknown2ec = g_Options.team_req;
+}
+
+// 0x4de810: the end of the network game of the menus.
+void menus_StopNetwork(void)
+{
+    Unknown4ad230(1);
+    g_Multiplayer = 0;
+    g_9f218c = g_Options.mp_service;
+    g_Replay = 0;
+    g_9f2194 = 0;
+    g_9f2198 = 0;
+    g_9f21a4 = 0;
+    Unknown4a4530();
+    CloseClient();
+    g_NetAPI.Leave();
+    Unknown4a49b0();
+    InitClient();
+}
+
+// 0x4de860: the button that joins the selected game.
+int menus_JoinSelected(BUTTONPRIM *b, int state)
+{
+    BUTTONPRIM *o;
+    int sel;
+
+    sel = g_a348d0 >= 0;
+    if (state == 0) {
+        if (sel) {
+            if (b->state == 3)
+                b->state = 0;
+        } else {
+            b->state = 3;
+        }
+        return 0;
+    }
+    if (g_a356e8) {
+        o = button_Find(b->param1);
+        if (!o)
+            return 0;
+        ((int (*)(BUTTONPRIM *, int))o->callbackFn)(o, 1);
+    }
+    if (sel) {
+        Unknown4e9290(g_a348d0);
+        g_Multiplayer = 1;
+        g_9f218c = g_Options.mp_service;
+        g_Replay = 0;
+        g_9f2194 = 1;
+        g_9f52bc = 0;
+        Unknown4b8fb0();
+        g_aa7a48 = 0;
+        change_screen(b, 2);
+    }
+    return 0;
+}
+
+// 0x4dea10: the screen "uninitmp": saves the options and the players.
+void uninitmp(SCREENITEM *s)
+{
+    BUTTONPRIM *b;
+
+    SaveOptions();
+    SavePlayers();
+    wnd_Close("MP_HGAME");
+    wnd_Close("MP_HWEAP");
+    wnd_Close("MP_HTEAM");
+    if (g_a356e8) {
+        b = button_Find(s->u.cb.data);
+        if (b)
+            ((int (*)(BUTTONPRIM *, int))b->callbackFn)(b, 1);
+        g_a356e8 = 0;
+    }
+}

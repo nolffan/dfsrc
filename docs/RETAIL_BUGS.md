@@ -214,6 +214,14 @@ Sources: `src/dfbhd/`.
   NULL target. The game then stops with an access violation instead of
   getting NULL.
 
+* `ParseOptions` (0x4d8c30, `menus.cpp`) sets the bit of 1600x1200 for
+  the keys `hw3d_res1920x1440` and `hw3d_res2048x1536` of dfv.cfg (the
+  compiler merged the three equal blocks). The two highest resolutions
+  thus cannot be turned on from the file.
+* `LoadPlayers` (0x4da560, `menus.cpp`) accepts a `player_index` of 5
+  from dfv.cfg (the test is `> 5`), but there are only five players
+  (0..4). The current player is then the memory after the players.
+
 ## The mod tools
 
 ### `TextTool.exe`
