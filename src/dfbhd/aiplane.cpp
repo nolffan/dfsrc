@@ -27,17 +27,17 @@ int g_8180ec;                                                // 0x8180ec
 int g_8180f0;                                                // 0x8180f0
 int g_8180f4;                                                // 0x8180f4
 int g_8180fc;                                                // 0x8180fc
-int g_Planes[0x10302];                                       // 0x818100
+VEHDATA g_VehData;                                           // 0x818100
 int g_858d08;                                                // 0x858d08
-int g_858d0c;                                                // 0x858d0c
-int g_858d10;                                                // 0x858d10
+int g_FlareAmmo;                                             // 0x858d0c, "FLARE"
+int g_GroundFlareAmmo;                                       // 0x858d10, "GROUND_FLARE"
 
 // 0x4498b0: clears the planes.
 void ClearPlanes(void)
 {
-    memset(g_Planes, 0, sizeof(g_Planes));
-    g_858d0c = 0;
-    g_858d10 = 0;
+    memset(&g_VehData, 0, sizeof(g_VehData));
+    g_FlareAmmo = 0;
+    g_GroundFlareAmmo = 0;
     g_8180f0 = 0;
     g_858d08 = 0;
     g_8176e4 = 0;

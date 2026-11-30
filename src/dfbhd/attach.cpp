@@ -25,6 +25,39 @@ void ClearAI98(VEHAI *ai, int flag)
         ai->unknown98 = 0;
 }
 
+// The vehicles of a list of objects forget obj.
+static inline void ForgetIn(OBJECT *objs, int n, OBJECT *obj)
+{
+    OBJECT *o;
+    VEHAI *ai;
+    OBJECT *p;
+    int i;
+
+    for (i = 0, o = objs; i < n; i++, o++) {
+        ai = VEHAI_OF(o);
+        if (ai) {
+            if (ai->target == obj)
+                SetVehicleTarget(obj, 0);
+            if ((OBJECT *)ai->unknown98 == obj)
+                ai->unknown98 = 0;
+            if ((OBJECT *)ai->unknowna0 == obj)
+                ai->unknowna0 = 0;
+            if (ai->link && OBJ_FIELD(ai->link, OBJECT *, 0x34) == obj)
+                OBJ_FIELD(ai->link, OBJECT *, 0x34) = 0;
+        } else if (o->info && o->info->target == obj)
+            o->info->target = 0;
+    }
+}
+
+// 0x44d1a0: the vehicles and the soldiers forget the object obj (it is
+// freed). (Retail bug: a vehicle that aims at obj clears the target of obj,
+// not its own.)
+void ForgetVehObject(OBJECT *obj)
+{
+    ForgetIn(g_Objects, g_NumObjects, obj);
+    ForgetIn(g_ObjectsB, g_NumObjectsB, obj);
+}
+
 // 0x44d2b0: near: register allocation of the compares. The highest ground under and around an object.
 int GroundAround(OBJECT *obj)
 {
@@ -81,6 +114,79 @@ int Unknown44d360(OBJECT *obj, int r)
         h += ai->height;
     }
     return h;
+}
+
+// 0x44d5e0: near: retail keeps ai in ecx and the kind in eax (registers).
+// The state of a vehicle for a mode of its orders (planes of
+// the kinds 1 and 2).
+void SetVehMode(VEHAI *ai, int mode)
+{
+    if (!ai)
+        return;
+    if (*(int *)(ai->def + 0x10) == 1) {
+        switch (mode) {
+        case 1:
+            ai->state = ai->unknown18 = 11;
+            break;
+        case 2:
+            ai->state = ai->unknown18 = 12;
+            break;
+        case 3:
+            ai->state = ai->unknown18 = 14;
+            break;
+        case 4:
+            ai->state = ai->unknown18 = 6;
+            break;
+        case 5:
+            ai->state = ai->unknown18 = 7;
+            break;
+        }
+    } else if (*(int *)(ai->def + 0x10) == 2) {
+        switch (mode) {
+        case 1:
+            ai->state = ai->unknown18 = 20;
+            break;
+        case 2:
+            ai->state = ai->unknown18 = 21;
+            break;
+        case 3:
+            ai->state = ai->unknown18 = 23;
+            break;
+        case 5:
+            ai->state = ai->unknown18 = 17;
+            break;
+        }
+    }
+}
+
+// 0x44e2c0: the vehicle takes off (a command 4 to itself when it is
+// below the ground).
+void VehicleTakeOff(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHMSG m;
+    int h;
+
+    obj->info->unknown108 = 0;
+    ai->unknownc0 = 0;
+    ai->unknownbc = 0;
+    ai->mode = 8;
+    h = Unknown44d360(obj, 0);
+    ai->unknown220 = *(int *)(ai->def + 0xd0) >> 1;
+    ai->unknown200 = obj->pos.x;
+    ai->unknown204 = obj->pos.y;
+    ai->ground = h;
+    ai->unknown20c = obj->yaw;
+    ai->unknown210 = 0;
+    ai->unknown214 = 0;
+    ai->unknown21c = 0;
+    if (h - 0x4000 > obj->pos.z) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        m.unknown08 = 0;
+        AddVehMsg(&m);
+    }
 }
 
 // 0x44e3a0: the vehicle lands.

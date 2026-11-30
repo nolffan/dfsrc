@@ -26,7 +26,7 @@ int Unknown404c70(OBJECT *obj);                              // 0x404c70
 int Unknown4d4880(OBJECT *obj);                              // 0x4d4880
 void Unknown407320(OBJECT *obj);                             // 0x407320
 void Unknown4d4480(OBJECT *obj, int attach);                 // 0x4d4480
-void Unknown44b980(VEHMSG *msg);                             // 0x44b980
+void QueueVehMsg(VEHMSG *msg);                               // 0x44b980
 void Unknown440900(int a, int b, int c);                     // 0x440900
 void Unknown43e0c0(int a, int b, int c);                     // 0x43e0c0
 void ShowText(char *text, int color, int time);          // 0x462cb0
@@ -40,7 +40,7 @@ void Unknown4f54c0(int *color, int time);                    // 0x4f54c0
 void Unknown4fc100(float a, float b, int c);                 // 0x4fc100
 void Unknown43f040(int a, int b);                            // 0x43f040
 void Unknown440cf0(int a, int b);                            // 0x440cf0
-void Unknown446730(int a);                                   // 0x446730
+void StartEffectObjects(int id);                             // 0x446730
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
 int Random(void);                                            // 0x55e820
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
@@ -865,7 +865,7 @@ int ScSSNCSpd(int *id, int *speed)
                 msg.unknown08 = 0;
                 msg.value = *speed;
                 msg.unknown10 = 0;
-                Unknown44b980(&msg);
+                QueueVehMsg(&msg);
             }
             return 1;
         }
@@ -889,7 +889,7 @@ int ScSSNPSpd(int *id, int *speed)
                 msg.unknown08 = 0;
                 msg.value = *speed;
                 msg.unknown10 = 0;
-                Unknown44b980(&msg);
+                QueueVehMsg(&msg);
             }
             return 1;
         }
@@ -1651,7 +1651,7 @@ int ScTeleSSN(int *a, int *b)
 // 0x496590: "targetfx a"
 int ScTargetFx(int *a)
 {
-    Unknown446730(*a);
+    StartEffectObjects(*a);
     return 0;
 }
 

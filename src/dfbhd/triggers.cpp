@@ -19,22 +19,39 @@ unsigned int g_TrigBits80dad0[0x40][2];                      // 0x80dad0
 unsigned int g_TrigBits80dcd0[0x80][2];                      // 0x80dcd0
 unsigned int g_TrigBits80e0d4[0x80][4];                      // 0x80e0d4
 unsigned int g_TrigBits80e8d8[0x80][2];                      // 0x80e8d8
-int g_PathNodeBits[0x80 * 0x80];                              // 0x80ecd8
+int g_PathNodeBits[0x40 * 0x80];                              // 0x80ecd8
 unsigned int g_TrigBits816cd8[0x40][2];                      // 0x816cd8
 unsigned int g_TrigBits816ed8[0x80][2];                      // 0x816ed8
+int g_7fc4c4;                                                // 0x7fc4c4
+int g_80dacc;                                                // 0x80dacc
+int g_80e0d0;                                                // 0x80e0d0
+int g_TriggerPhase;                                          // 0x80e8d4
+int g_8172d8;                                                // 0x8172d8
+int g_NumTriggers;                                           // 0x8172dc
+TRIGGER *g_Triggers;                                         // 0x8172e0
+int g_NumConds;                                              // 0x8172e4
+TRIGACTION *g_Conds;                                         // 0x8172e8
+int g_NumActions;                                            // 0x8172ec
+TRIGACTION *g_Actions;                                       // 0x8172f0
+int g_8172f4;                                                // 0x8172f4
+int g_626008 = 1;                                            // 0x626008, changes at each load
 
-// 0x444960: near: retail ORs into the array in memory. An object reached the node of a path.
+// 0x444960: an object reached the node of a path.
 void PathNodeReached(int who, int path, int node)
 {
+    int i = who * 0x80;
+
     if (node < 32)
-        g_PathNodeBits[who * 0x80 + path] |= 1 << node;
+        g_PathNodeBits[i + path] |= 1 << node;
 }
 
-// 0x444990: near (as 0x444960). The same for the scripts.
+// 0x444990: the same for the scripts.
 void PathNodeScript(unsigned int id, int path, int node)
 {
-    if (id < 0x80 && node < 32)
-        g_PathScriptBits[id * 0x80 + path] |= 1 << node;
+    if (id < 0x80 && node < 32) {
+        int i = id * 0x80 + path;
+        g_PathScriptBits[i] |= 1 << node;
+    }
 }
 
 #define SETBIT(a, i, b) (a)[i][(b) >> 5] |= 1 << ((b) & 31)
@@ -230,6 +247,161 @@ void ResolveAreas(void)
                 t->conds[j].type = 0;
                 t->conds[j].arg = 0;
             }
+        }
+    }
+}
+
+// 0x445a40: the actions on an area: the area is copied into the action;
+// an action on an empty or unknown area is removed. (Retail writes the
+// index of the area to +0x0c and then x1 to the same field.)
+void ResolveActionAreas(void)
+{
+    TRIGGER *t;
+    TRIGACTION *a;
+    AREA *ar;
+    int i;
+    int j;
+    int k;
+
+    for (i = 0, t = g_Triggers; i < g_NumTriggers; i++, t++) {
+        for (j = 0; j < t->numactions; j++) {
+            a = &t->actions[j];
+            if (a->type == 0xc || a->type == 0xd) {
+                for (k = 0, ar = g_Areas; k < g_NumAreas; k++, ar++) {
+                    if (ar->id == a->unknown0c) {
+                        if (ar->x1 == ar->x2 || ar->y1 == ar->y2) {
+                            a->type = 0;
+                        } else {
+                            a->unknown0c = k;
+                            t->actions[j].unknown0c = ar->x1;
+                            t->actions[j].unknown14 = ar->y1;
+                            t->actions[j].unknown18 = ar->x2;
+                            t->actions[j].unknown1c = ar->y2;
+                        }
+                        break;
+                    }
+                }
+                if (k == g_NumAreas)
+                    t->actions[j].type = 0;
+            }
+        }
+    }
+}
+
+// 0x445b40: loads the triggers from a file (f), or from the open file of
+// file.c (f is 0).
+void LoadTriggers(FILE *f)
+{
+    int size1;
+    int size2;
+    int size3;
+    int i;
+
+    ClearTriggers();
+    if (f) {
+        fread(&g_NumTriggers, 4, 1, f);
+        fread(&g_NumConds, 4, 1, f);
+        fread(&g_NumActions, 4, 1, f);
+    } else {
+        file_ReadEx(&g_NumTriggers, 4);
+        file_ReadEx(&g_NumConds, 4);
+        file_ReadEx(&g_NumActions, 4);
+    }
+    size1 = g_NumTriggers * sizeof(TRIGGER);
+    size2 = g_NumConds * sizeof(TRIGACTION);
+    size3 = g_NumActions * sizeof(TRIGACTION);
+    g_Triggers = (TRIGGER *)fmem_AllocNamed(size1, 0x10, 0, "Events");
+    g_Conds = (TRIGACTION *)fmem_AllocNamed(size2, 0x10, 0, "Triggers");
+    g_Actions = (TRIGACTION *)fmem_AllocNamed(size3, 0x10, 0, "Actions");
+    if (f) {
+        fread(g_Triggers, size1, 1, f);
+        fread(g_Conds, size2, 1, f);
+        fread(g_Actions, size3, 1, f);
+    } else {
+        file_ReadEx(g_Triggers, size1);
+        file_ReadEx(g_Conds, size2);
+        file_ReadEx(g_Actions, size3);
+    }
+    for (i = 0; i < g_NumTriggers; i++) {
+        g_Triggers[i].conds = &g_Conds[(int)g_Triggers[i].conds];
+        g_Triggers[i].actions = &g_Actions[(int)g_Triggers[i].actions];
+    }
+    ResolveAreas();
+    ResolveActionAreas();
+    g_8172f4 = 0;
+    g_TriggerPhase = 0;
+    g_626008 ^= 1;
+}
+
+// 0x445cf0: frees the triggers and clears the bits of the events.
+void ClearTriggers(void)
+{
+    if (g_Triggers) {
+        fmem_Free(g_Triggers);
+        g_Triggers = 0;
+    }
+    if (g_Conds) {
+        fmem_Free(g_Conds);
+        g_Conds = 0;
+    }
+    if (g_Actions) {
+        fmem_Free(g_Actions);
+        g_Actions = 0;
+    }
+    memset(g_PathNodeBits, 0, sizeof(g_PathNodeBits));
+    memset(g_PathScriptBits, 0, sizeof(g_PathScriptBits));
+    memset(g_TrigBits80dad0, 0, sizeof(g_TrigBits80dad0));
+    memset(g_TrigBits80d0c8, 0, sizeof(g_TrigBits80d0c8));
+    memset(g_TrigBits816cd8, 0, sizeof(g_TrigBits816cd8));
+    memset(g_TrigBits816ed8, 0, sizeof(g_TrigBits816ed8));
+    memset(g_TrigBits80dcd0, 0, sizeof(g_TrigBits80dcd0));
+    memset(g_TrigBits7fc4c8, 0, sizeof(g_TrigBits7fc4c8));
+    memset(g_TrigBits80d2c8, 0, sizeof(g_TrigBits80d2c8));
+    memset(g_TrigBits80d6c8, 0, sizeof(g_TrigBits80d6c8));
+    memset(g_TrigBits80e8d8, 0, sizeof(g_TrigBits80e8d8));
+    memset(g_TrigBits7fbcc4, 0, sizeof(g_TrigBits7fbcc4));
+    memset(g_TrigBits80c8c8, 0, sizeof(g_TrigBits80c8c8));
+    g_NumTriggers = 0;
+    g_NumConds = 0;
+    g_NumActions = 0;
+    memset(g_TrigBits80e0d4, 0, sizeof(g_TrigBits80e0d4));
+    g_7fc4c4 = 0;
+    g_8172d8 = 0;
+    g_80dacc = 0;
+    g_80e0d0 = 0;
+    g_8172f4 = 0;
+    ResetOutTime();
+}
+
+// 0x446700: the effect of an object ends.
+void EffectObjectFn(EFFECT *effect, OBJECT *obj)
+{
+    if (obj && effect == obj->effect)
+        obj->effect = 0;
+}
+
+// 0x446730: starts the effects of the effect objects (0x17c8) with the
+// identifier id.
+void StartEffectObjects(int id)
+{
+    PARTICLE p;
+    OBJECT *obj = g_PathObjects;
+    int i;
+
+    memset(&p, 0, sizeof(p));
+    for (i = 0; i < g_NumPathObjects; i++, obj++) {
+        if (obj->def && obj->def->kind == 0x17c8 && obj->speed == id) {
+            p.name = (char *)&obj->doormask;
+            p.particle = 0;
+            p.target = obj;
+            p.type = 1;
+            p.pos = obj->pos;
+            p.dir.x = 0;
+            p.dir.y = 0;
+            p.dir.z = 0;
+            p.keep = (int)EffectObjectFn;
+            p.weapon = (WEAPON *)obj;
+            obj->effect = SpawnParticle(&p, 0);
         }
     }
 }

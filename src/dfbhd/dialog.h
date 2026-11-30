@@ -62,44 +62,87 @@ void ChangeTeam(OBJECT *obj, int from, int to);              // 0x40e050
 
 // The AI of a vehicle (OBJECT+0x34).
 struct VEHAI {
-    char unknown00[0x04];
-    char *def;                                  // +0x04
-    char unknown08[0x10 - 0x08];
+    OBJECT *obj;                                // +0x00, 0: the entry is free
+    char *def;                                  // +0x04 (LoadPlaneDef)
+    char *extra;                                // +0x08, 0x20 bytes (VEHDATA)
+    char *link;                                 // +0x0c
     int laststate;                              // +0x10
     int state;                                  // +0x14
-    char unknown18[0x1c - 0x18];
+    int unknown18;                              // +0x18
     int mode;                                   // +0x1c
-    char unknown20[0x30 - 0x20];
+    char unknown20[0x28 - 0x20];
+    int flare;                                  // +0x28, the next flare point
+    char unknown2c[0x30 - 0x2c];
     int height;                                 // +0x30
     int height2;                                // +0x34, when it is dead or empty
     char unknown38[0x98 - 0x38];
     int unknown98;                              // +0x98
     OBJECT *target;                             // +0x9c
     int unknowna0;                              // +0xa0
-    char unknowna4[0xbc - 0xa4];
+    char unknowna4[0xb0 - 0xa4];
+    int unknownb0;                              // +0xb0
+    int unknownb4;                              // +0xb4
+    char unknownb8[0xbc - 0xb8];
     int unknownbc;                              // +0xbc
     int unknownc0;                              // +0xc0
-    char unknownc4[0x208 - 0xc4];
+    char unknownc4[0xe0 - 0xc4];
+    int numprim;                                // +0xe0
+    VECTOR *prim[0x10];                         // +0xe4, the points of the primary weapons
+    int numsec;                                 // +0x124
+    VECTOR *sec[0x10];                          // +0x128, the points of the secondary weapons
+    int numflares;                              // +0x168
+    VECTOR *flares[0x10];                       // +0x16c, the flare points
+    char unknown1ac[0x1b4 - 0x1ac];
+    int unknown1b4;                             // +0x1b4
+    char unknown1b8[0x200 - 0x1b8];
+    int unknown200;                             // +0x200
+    int unknown204;                             // +0x204
     int ground;                                 // +0x208
-    char unknown20c[0x218 - 0x20c];
+    int unknown20c;                             // +0x20c
+    int unknown210;                             // +0x210
+    int unknown214;                             // +0x214
     int unknown218;                             // +0x218
     int unknown21c;                             // +0x21c
     int unknown220;                             // +0x220
-    char unknown224[0x314 - 0x224];
+    char unknown224[0x2bc - 0x224];
+    PLACE place;                                // +0x2bc
+    int unknown2d4;                             // +0x2d4
+    int unknown2d8;                             // +0x2d8
+    char unknown2dc[0x314 - 0x2dc];
     char unknown314;                            // +0x314
-    char unknown315[0x320 - 0x315];
+    char unknown315[0x318 - 0x315];
+    int unknown318;                             // +0x318
+    char unknown31c[0x320 - 0x31c];
 };
 
-extern VEHAI g_VehAIs[];                                     // 0x824d08, 800 bytes each
+// A state of the AI of a vehicle (0x10 bytes, the table at 0x626388).
+struct VEHSTATE {
+    void (*enter)(OBJECT *obj);                 // +0x00
+    int unknown04;                              // +0x04
+    void (*leave)(OBJECT *obj);                 // +0x08
+    void (*message)(OBJECT *obj, VEHMSG *msg);  // +0x0c
+};
 
-// The start of the data of the planes (0x818100; aiplane.cpp clears all
-// 0x40c08 bytes of it): the queue of the commands of the vehicles.
+extern VEHSTATE g_VehStates[];                               // 0x626388
+
+// The queue of the commands of the vehicles.
 struct VEHQUEUE {
     VEHMSG msgs[0x400];                         // +0x0000
     int count;                                  // +0x5000 (0x81d100)
 };
 
-extern VEHQUEUE g_VehQueue;                                  // 0x818100
+// The data of the vehicles and the planes (0x818100, 0x40c08 bytes:
+// ClearPlanes clears all of it).
+struct VEHDATA {
+    VEHQUEUE queue;                             // +0x00000 (0x818100)
+    char unknown05004[0xcc08 - 0x5004];
+    VEHAI ais[0x100];                           // +0x0cc08 (0x824d08), 800 bytes each
+    char extra[0x100][0x20];                    // +0x3ec08 (0x856d08), VEHAI+0x08 of each
+};
+
+extern VEHDATA g_VehData;                                    // 0x818100 (aiplane.cpp)
+#define g_VehQueue g_VehData.queue
+#define g_VehAIs g_VehData.ais
 
 // Puts a command into the queue (0x44b980).
 inline void AddVehMsg(VEHMSG *msg)
@@ -111,6 +154,28 @@ inline void AddVehMsg(VEHMSG *msg)
 }
 
 #define VEHAI_OF(o) OBJ_FIELD(o, VEHAI *, 0x34)
+
+// aiplane.cpp
+extern "C" char *LoadPlaneDef(char *name);                   // 0x44b500
+
+// attach.cpp
+extern "C" void ForgetVehObject(OBJECT *obj);                // 0x44d1a0
+
+// explode.cpp
+void SetVehicleTarget(OBJECT *obj, OBJECT *target);          // 0x4573e0
+
+// flares.cpp
+extern int g_FlareAmmo;                                      // 0x858d0c (aiplane.cpp)
+extern int g_GroundFlareAmmo;                                // 0x858d10 (aiplane.cpp)
+
+extern "C" {
+void QueueVehMsg(VEHMSG *msg);                               // 0x44b980
+void UpdateVehMsgs(void);                                    // 0x44b9c0
+void NewVehAI(OBJECT *obj, char *name);                      // 0x44b6a0
+void FireFlares(OBJECT *obj);                                // 0x44c0f0
+void AlertVehicles(OBJECT *obj);                             // 0x44c2a0
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
+}
 
 // dlgitems.cpp
 extern "C" {
@@ -156,7 +221,7 @@ int SaveObjectLinks(OBJECT *obj, char *save, int event);     // 0x441da0
 int SaveObjectLinks2(OBJECT *obj, char *save, int event);    // 0x441ea0
 int LoadObjectInfo(OBJECT *obj, char *save, int event);      // 0x441ec0
 int SaveEffectObject(OBJECT *obj, char *save, int event);    // 0x442070
-void EffectObjectFn(void);                                   // 0x446700
+void EffectObjectFn(EFFECT *effect, OBJECT *obj);            // 0x446700
 }
 
 // missiondlg.cpp

@@ -298,6 +298,16 @@ Sources: `src/dfbhd/`.
   turn matrix for a flare of an aircraft (`AngleMatrix` 0x55fe00), but
   it does not use it: the flare leaves the aircraft always in the same
   direction (left or right in turn).
+* `ForgetVehObject` (0x44d1a0, P3 `attach.cpp`): when an object is freed,
+  a vehicle that aims at it calls `SetVehicleTarget(obj, 0)` with the
+  freed object, not with itself. The vehicle thus keeps the freed object
+  as its target.
+* `ResolveActionAreas` (0x445a40, P3 `triggers.cpp`) writes the index of
+  the area to the field +0x0c of the action and then writes `x1` of the
+  area to the same field: the index is lost.
+* `NewVehAI` (0x44b6a0, P3 `flares.cpp`) sets the field +0x318 of the AI
+  of a plane (kinds 1 and 2) from the field +0xb4 of the definition and
+  then at once from the field +0x94: the first value is never used.
 
 ## The mod tools
 

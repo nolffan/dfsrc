@@ -216,6 +216,18 @@ SOURCE=.\triggers.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\databuf.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\memlist.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mutex.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\farp.cpp
 # End Source File
 # Begin Source File

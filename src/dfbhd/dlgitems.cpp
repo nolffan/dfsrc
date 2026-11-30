@@ -3,6 +3,7 @@
 // a group (the side, the group, the health, the four values of the group).
 // Reconstructed for dfsrc from dfbhd.exe (0x43d6a0..0x442130).
 
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include "dialog.h"
@@ -45,10 +46,69 @@ void Unknown43e680(RECTCOND *c, OBJECT *obj);                // 0x43e680
 
 void Unknown43e680(RECTCOND *c, OBJECT *obj);                // 0x43e680
 
+// The place of an artillery or smoke strike.
+struct ARTYPOS {
+    int x, y, z;
+    int radius;                                 // +0x0c
+    int unknown10;
+    int z2;                                     // +0x14
+};
+
+struct PARTDEF;
+struct EFFECTPARAMS;
+
+extern int g_e91d90;                                         // 0xe91d90, the smoke effect
+
+int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00
+
 extern "C" {
+PARTDEF *AmmoParticle(int id);                               // 0x40f280
+void AddMarker(int x, int y, int z, int r, int kind, int flags, int perm, int value); // 0x43d1b0
+void FireSmoke(OBJECT *obj, ARTYPOS *pos, int n);            // 0x43dd70
+int FireRound(PLACE *place, OBJECT *owner, int speed);       // 0x48ed90
+void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660
+EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
+int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0
+void Unknown475460(OBJECT *obj);                             // 0x475460
+void ServerDoor(OBJECT *obj);                                // 0x4ace00
+OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3cb0
 void Unknown416db0(int group);                               // 0x416db0
 void Unknown416dd0(int group);                               // 0x416dd0
 extern "C" void GroupHit(int group);                               // 0x416df0
+}
+
+// 0x43dc00: near: retail swaps ecx and edx (side, type). The animation of a hit (type 1: of the kind and side; 2: of
+// the side; 3..5: fixed).
+int ChooseAnim(OBJECT *obj, int kind, int side, int type)
+{
+    int anim = 0xb2;
+
+    if (kind >= 32)
+        kind = 0;
+    if (side >= 4)
+        side = 0;
+    switch (type) {
+    case 1:
+        anim = side + 0xb2;
+        if (kind) {
+            int kinds[32] = {
+                0, 1, 1, 1, 1, 3, 4, 9, 10, 5, 6, 11, 12, 2, 2, 8,
+                7, 13, 14, 7, 7, 7, 8, 8, 8, 7, 7, 8, 8, 1, 1, 1,
+            };
+
+            anim += kinds[kind] * 4;
+        }
+        break;
+    case 2:
+        return side + 0xee;
+    case 3:
+        return 0xf2;
+    case 4:
+        return 0xf3;
+    case 5:
+        return 0xf4;
+    }
+    return anim;
 }
 
 // 0x43dd30: the model that the player sees for an object.
@@ -62,6 +122,32 @@ MODEL *ObjectModel(OBJECT *obj)
     if ((obj->flags & 8) && (m = (MODEL *)obj->unknown2c) != 0)
         return m;
     return obj->model;
+}
+
+// 0x43dd70: a smoke strike at pos (n rounds, at most 8): the effect, the
+// sound, the marks of the replay and the rounds around it.
+void FireSmoke(OBJECT *obj, ARTYPOS *pos, int n)
+{
+    PLACE r;
+    int a;
+    int b;
+
+    if (n > 8)
+        n = 8;
+    SpawnEffect(0, 0, (VECTOR *)pos, g_e91d90);
+    if (obj)
+        PlaySoundDelayed(AmmoParticle(obj->wantspeed), (VECTOR *)pos, obj);
+    else
+        PlaySoundDelayed(AmmoParticle(0), (VECTOR *)pos, 0);
+    AddMarker(pos->x, pos->y, pos->z, 0xc80000, 0, 0, 0, 0);
+    r.pos = *(VECTOR *)pos;
+    for (; n > 0; n--) {
+        a = Random() << 16;
+        b = Random() << 14;
+        r.angle.x = pos->radius + a;
+        r.angle.y = b;
+        FireRound(&r, obj, (Random() | 0x100) * 30);
+    }
 }
 
 // 0x43e2d0
@@ -98,6 +184,64 @@ void SetScriptTimer(int n, int seconds)
 {
     if (n >= 0 && n < 64)
         g_ScriptTimers[n].time = seconds * 256000 / 60 * 256 / 60;
+}
+
+// 0x43e3d0: near: retail keeps the height in edi for the two points
+// (registers). A flag that is not at its home goes back to it (when it is
+// near its home, it is only put there again). 1 if it moved.
+int ReturnFlag(OBJECT *obj)
+{
+    OBJINFO *info;
+    PLACE *place;
+    VECTOR to;
+    VECTOR from;
+    int dx;
+    int x;
+    int y;
+    int z;
+
+    if (!obj)
+        return 0;
+    info = obj->info;
+    if (!info)
+        return 0;
+    place = &obj->place;
+    if (obj->pos.x == info->home.x && obj->pos.y == info->home.y
+        && obj->pos.z == info->home.z && obj->yaw == OBJ_FIELD(info, int, 0x78))
+        return 0;
+    dx = obj->pos.x - info->home.x;
+    if (Distance(abs(dx), abs(obj->pos.y - info->home.y), 0) < 0x20000
+        && abs(obj->pos.z - obj->info->home.z) < 0x20000) {
+        Unknown475460(obj);
+        if (g_Replay && g_Multiplayer)
+            ServerDoor(obj);
+        return 0;
+    }
+    info = obj->info;
+    obj->pos.x = info->home.x;
+    obj->pos.y = info->home.y;
+    obj->pos.z = info->home.z;
+    obj->yaw = OBJ_FIELD(info, int, 0x78);
+    if (obj->unknown12c)
+        PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), place, obj->def->unknown184);
+    else
+        PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), place);
+    x = place->pos.x;
+    y = place->pos.y;
+    z = place->pos.z;
+    from.x = x;
+    from.y = y;
+    from.z = z + 0x8000;
+    to.x = x;
+    to.y = y;
+    to.z = z - 0xa0000;
+    obj->carrier = RayHit0(obj, &from, &to);
+    Unknown475460(obj);
+    if (g_Replay && g_Multiplayer)
+        ServerDoor(obj);
+    return 1;
 }
 
 // 0x43e570: an action on the objects of a group.
