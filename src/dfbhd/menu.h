@@ -417,10 +417,10 @@ void loadgame_Start(BUTTONPRIM *b, int state);               // 0x4e1870
 void loadgame_image(BUTTONPRIM *b, int state);               // 0x4e1930
 void menus_backloadout(BUTTONPRIM *b, int state);            // 0x4e19e0
 void newgame_Start(BUTTONPRIM *b, int state);                // 0x4e0370
-void Unknown4721d0(int player, char *dir, int slot, char *file); // 0x4721d0
+void SaveGameName(int player, char *dir, int slot, char *file); // 0x4721d0
 void Unknown4bf260(char *name);                              // 0x4bf260
 void Unknown4e1180(char *loadout);                           // 0x4e1180
-void Unknown45eb10(char *loadout);                           // 0x45eb10
+void SetLoadout(char *loadout);                           // 0x45eb10
 
 // mnucursor.cpp
 void browse_Unknown4e1a60(void);                             // 0x4e1a60
@@ -493,7 +493,7 @@ void Unknown4e29c0(void);                                    // 0x4e29c0
 void Unknown45e100(void);                                    // 0x45e100
 int Unknown431a00(int isp, int a, int dedicated);            // 0x431a00
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
-void Unknown4ad230(int a);                                   // 0x4ad230
+void ServerReport(int a);                                   // 0x4ad230
 void Unknown4a4530(void);                                    // 0x4a4530
 void Unknown4a49b0(void);                                    // 0x4a49b0
 void CloseClient(void);                                      // 0x425a30
@@ -516,8 +516,8 @@ void Unknown50c950(void);                                    // 0x50c950
 void Unknown50c9a0(void);                                    // 0x50c9a0
 void Unknown4f90c0(int size);                                // 0x4f90c0
 void Unknown4fc100(int a, int b, int c);                     // 0x4fc100
-void Unknown50c7f0(void);                                    // 0x50c7f0
-void Unknown50c8c0(void);                                    // 0x50c8c0
+void InitLights(void);                                    // 0x50c7f0
+void FreeLights(void);                                    // 0x50c8c0
 void Unknown4d66d0(void);                                    // 0x4d66d0
 void Unknown4d66f0(void);                                    // 0x4d66f0
 void Unknown4f9910(void);                                    // 0x4f9910

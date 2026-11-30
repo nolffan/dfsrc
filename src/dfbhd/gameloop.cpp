@@ -27,10 +27,10 @@ char *CurrentMenu(void);                                     // 0x4bf250
 void SetGameMenu(char *name);                                  // 0x4bf120
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 int Unknown423730(char *buffer, int size, int a);            // 0x423730
-void Unknown4238a0(int msg, int a, int b, char *buffer, int size); // 0x4238a0
+void NetSend(int msg, int a, int b, char *buffer, int size); // 0x4238a0
 void Unknown4255d0(void);                                    // 0x4255d0
 void Unknown423f90(void);                                    // 0x423f90
-void Unknown449410(void);
+void ClearFarp(void);
 void Unknown4b6bd0(void);
 void Unknown460240(void);
 void Unknown460200(void);
@@ -40,7 +40,7 @@ void Unknown40f460(void);
 void Unknown48b000(void);
 void Unknown4bd8a0(void);
 void Unknown5610b0(void);
-void Unknown56ba30(void);
+void snd_Unknown56ba30(void);
 void Unknown4bd7c0(void);
 void Unknown4f65c0(void);
 void Unknown52aef0(void);
@@ -89,10 +89,10 @@ void Unknown5a9370(void);
 void Unknown413090(void);
 void Unknown567600(int a);
 void Unknown5ab250(int a, int b);
-int Unknown52ce00(void);
+int IsThirdPerson(void);
 void Unknown480340(void);
 int Unknown4dc2b0(void);
-void Unknown5678f0(void);
+void mouse_Read(void);
 void Unknown431c90(void);
 void Unknown443140(int a);
 int Unknown4c7b20(void);
@@ -104,7 +104,7 @@ void Unknown4be2b0(void);
 void Unknown4be290(void);
 void Unknown48b030(void);
 void Unknown4aabd0(void);
-int Unknown425830(void);
+extern "C++" int GetState4(void);
 void Unknown472ab0(int frame);
 void Unknown444890(void);
 void Unknown4f69f0(void);
@@ -123,14 +123,13 @@ void Unknown4bd850(void);
 void Unknown4b9460(int a);
 
 int GameLoop(void);
-void *TextFind(int table, char *section, char *key);         // 0x565120
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
 EFFECT *SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
-void Unknown441a80(OBJECT *obj);
+void TouchObject(OBJECT *obj);
 void Unknown4ec190(OBJECT *obj);
 char *GameText(char *section, char *key);
 char *MenuTextDefault(char *section, char *key, char *def);
@@ -141,14 +140,14 @@ void GameLoopInit(void);
 void StartPointEffects(OBJECT *obj);
 void Unknown4b5100(void);
 int CharItem(int character, int slot);                       // 0x418f20
-int ItemIndex(int id);                                       // 0x466cc0
+int FindObjDef(int id);                                       // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
 void Unknown43d680(void);
 int Unknown5a9410(void);
 void DrawLoadScreen(int value);                              // 0x4b8ba0
 void Unknown467680(void);
 void Unknown423ab0(int index, int a, int b);
-void Unknown441ad0(OBJECT *obj);
+void ResetHealth(OBJECT *obj);
 void LoadAnimMap(char *name, int magic, int a);              // 0x413260
 void Unknown414840(MODEL *model);
 void Unknown414960(OBJECT *obj);
@@ -162,7 +161,7 @@ void ViewPoint(VIEWPORT *view, int *x, int *y);                    // 0x52ced0
 void DrawBox(int image, int *box, int width, float scale, int color); // 0x4ead00
 int TextWidth(char *text, FONT *font);                       // 0x4f7080
 void DrawFontText(FONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
-void ShowMessage(char *text, int a, int b);                  // 0x462eb0
+void Report(char *text, int a, int b);                  // 0x462eb0
 void Unknown5a9760(void);
 void Unknown561040(void);
 void Unknown4a8410(void);
@@ -174,13 +173,13 @@ void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int 
 void TriggeredText(int id);
 void Unknown4b5c20(void);
 void GameLoopRestart(void);
-int NewTexture(void);                                        // 0x5acd30
-void FreeTexture(int texture);                               // 0x5acdc0
+int GImage_New(void);                                        // 0x5acd30
+void GImage_Delete(int texture);                               // 0x5acdc0
 void InitImage(IMAGE *image);                                // 0x4ed560
 void LoadPicture(IMAGE *image, char *name);                    // 0x4ed1c0
 void FreeImage(IMAGE *image);                                // 0x4ec3f0
 int GImage_CreateTexture(GImage *img, void *data, int width, int height, int format, unsigned long flags); // 0x5ace40 (glib.h)
-void NameTexture(int texture, char *name);                   // 0x5acda0
+void GImage_SetName(int texture, char *name);                   // 0x5acda0
 int BeginScene(void);                                        // 0x5a9690
 void EndScene(void);                                         // 0x5a96e0
 void FlipScreen(void);                                       // 0x5a9760
@@ -199,14 +198,14 @@ void Unknown4fd330(void);
 void Unknown4f9980(int width, int height);
 void Unknown50ea20(void);
 void Unknown50f190(void);
-void Unknown4f9e40(void);
+void FlushObjects(void);
 
 void ShowReloadScreen(void);
 void RenderEnvFace(int unused, int face, int size);
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
 void DrawRespawnMenu(void);
 void GetOrigin(int *origin);                                 // 0x5a9220
-void SetLineColor(GCOLOR color);                             // 0x5a9d20
+extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 void GMoveTo(int x, int y);                                   // 0x5a9eb0
 void GLineTo(int x, int y);                                   // 0x5aa0a0
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
@@ -221,7 +220,7 @@ void LoadMessage(char *text, int line, int value);
 void Unknown4a49b0(void);
 void Unknown498f10(void);
 void Unknown4b8fb0(void);
-int TagIs(char *a, char *b);                                 // 0x431c10
+int SameWord(char *a, char *b);                                 // 0x431c10
 int Unknown423580(char *buffer, int size, int a);            // 0x423580
 void WriteServerInfo(DATABLOCK *block);
 void ReadServerInfo(DATABLOCK *block);
@@ -443,7 +442,7 @@ void SESSION::Start(void)
         return;
     }
     g_Unknown71e4b8 = Unknown423730(g_Unknown71e0b8, 0x400, 0);
-    Unknown4238a0(0x39, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
+    NetSend(0x39, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
     g_Unknown71e4c0 = 0;
     time = GetTickCount();
     Unknown4255d0();
@@ -476,7 +475,7 @@ void EndGame(void)
     int reload;
     int i;
 
-    Unknown449410();
+    ClearFarp();
     g_ScoreInfo.Unknown4c24b0();
     DebugPrint("Sniper_Clear()\n");
     reload = 0;
@@ -502,7 +501,7 @@ void EndGame(void)
         g_Unknown9f2f0d = 0;
     Unknown4bd8a0();
     Unknown5610b0();
-    Unknown56ba30();
+    snd_Unknown56ba30();
     Unknown4bd7c0();
     if (g_IsServer && g_Multiplayer && !g_Dedicated) {
         Unknown55ceb0();
@@ -586,7 +585,7 @@ void EndGame(void)
 // 0x4b4900
 void Unknown4b4900(void)
 {
-    if (Unknown52ce00()) {
+    if (IsThirdPerson()) {
         if (++g_Unknown9f25a0 > 10)
             g_Unknown9f25a0 = 0;
     } else if (++g_Unknown9f259c > 10) {
@@ -621,7 +620,7 @@ int GameLoop(void)
             g_Unknown9fb290 = 0;
             g_Unknown9f5294 = 0;
         } else {
-            Unknown5678f0();
+            mouse_Read();
             x = g_Mouse.dx * 4;
             y = g_Mouse.dy * 4;
             n = g_Unknowna02248;
@@ -664,7 +663,7 @@ int GameLoop(void)
     Unknown48b030();
     if (g_Multiplayer && !g_Unknown7c72bc)
         Unknown4aabd0();
-    if (!Unknown425830() && (!g_IsServer || !g_Unknown9f3710)) {
+    if (!GetState4() && (!g_IsServer || !g_Unknown9f3710)) {
         Unknown472ab0(g_Frame);
         Unknown444890();
     }
@@ -752,7 +751,7 @@ char *GameText(char *section, char *key)
     if (g_GameTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)TextFind(g_GameTexts, section, key);
+        text = (char **)text_Find((TEXTRES *)g_GameTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -768,7 +767,7 @@ char *MenuTextDefault(char *section, char *key, char *def)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)TextFind(g_MenuTexts, section, key);
+        text = (char **)text_Find((TEXTRES *)g_MenuTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -784,7 +783,7 @@ char *MenuText(char *section, char *key)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)TextFind(g_MenuTexts, section, key);
+        text = (char **)text_Find((TEXTRES *)g_MenuTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -800,7 +799,7 @@ char *GameText2(char *section, char *key)
     if (g_GameTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)TextFind(g_GameTexts, section, key);
+        text = (char **)text_Find((TEXTRES *)g_GameTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -816,7 +815,7 @@ char *MenuText2Default(char *section, char *key, char *def)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)TextFind(g_MenuTexts2, section, key);
+        text = (char **)text_Find((TEXTRES *)g_MenuTexts2, section, key);
         if (text && *text)
             return *text;
     }
@@ -881,7 +880,7 @@ void StartPointEffects(OBJECT *obj)
     obj->effect = SpawnNamedEffect((int)obj, 0, obj->pos.x, obj->pos.y, obj->pos.z,
                                    (char *)obj->def + 0x294);
 done:
-    Unknown441a80(obj);
+    TouchObject(obj);
 }
 
 // 0x4b5100: the objects (things and vehicles) whose model has ... (+0xb8).
@@ -915,29 +914,29 @@ void ReloadObjects(int show)
     OBJECT *obj;
 
     if (g_IsServer) {
-        LoadItem(ItemIndex((int)(float)CharItem(5, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(6, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(7, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(8, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(9, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(10, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(11, 10)));
-        LoadItem(ItemIndex((int)(float)CharItem(12, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(5, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(6, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(7, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(8, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(9, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(10, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(11, 10)));
+        LoadItem(FindObjDef((int)(float)CharItem(12, 10)));
     } else {
         switch (g_Unknown71571c) {
         case 1:
-            item = ItemIndex((int)(float)CharItem(g_Character, 10));
+            item = FindObjDef((int)(float)CharItem(g_Character, 10));
             break;
         case 2:
-            item = ItemIndex((int)(float)CharItem(g_Character, 12));
+            item = FindObjDef((int)(float)CharItem(g_Character, 12));
             break;
         default:
-            item = ItemIndex((int)(float)CharItem(g_Character, 11));
+            item = FindObjDef((int)(float)CharItem(g_Character, 11));
             break;
         }
         LoadItem(item);
     }
-    LoadItem(ItemIndex(0x85f));
+    LoadItem(FindObjDef(0x85f));
     Unknown43d680();
     if (show)
         LoadProgress(g_LoadProgress);
@@ -961,7 +960,7 @@ void ReloadObjects(int show)
         OBJFIELD(obj, 0x154) = DEFFIELD(obj->def, 0x170);
         obj->health = obj->def->maxhealth;
         *(short *)((char *)obj + 0xe4) = *(short *)((char *)obj->def + 0x15e);
-        Unknown441a80(obj);
+        TouchObject(obj);
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
@@ -984,7 +983,7 @@ void ReloadObjects(int show)
         OBJFIELD(obj, 0x154) = DEFFIELD(obj->def, 0x170);
         obj->health = obj->def->maxhealth;
         *(short *)((char *)obj + 0xe4) = *(short *)((char *)obj->def + 0x15e);
-        Unknown441a80(obj);
+        TouchObject(obj);
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
@@ -1000,13 +999,13 @@ void ReloadObjects(int show)
         if (!g_Multiplayer && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         if (obj->flags & 1)
-            obj->used = ItemIndex((int)(float)CharItem(*((unsigned char *)obj + 0x244), 10));
+            obj->used = FindObjDef((int)(float)CharItem(*((unsigned char *)obj + 0x244), 10));
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
         obj->model = obj->def->model;
         obj->unknown2c = DEFFIELD(obj->def, 0xc0);
         OBJFIELD(obj, 0x30) = DEFFIELD(obj->def, 0xc4);
-        Unknown441ad0(obj);
+        ResetHealth(obj);
         *(short *)((char *)obj + 0xe4) = *(short *)((char *)obj->def + 0x15e);
         if (*((char *)obj->def + 0x9c)) {
             LoadAnimMap((char *)obj->def + 0x9c, 0x2a5a8ead, 0);
@@ -1014,7 +1013,7 @@ void ReloadObjects(int show)
             Unknown414840((MODEL *)DEFFIELD(obj->def, 0xc8));
             Unknown414960(obj);
         }
-        Unknown441a80(obj);
+        TouchObject(obj);
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
@@ -1170,7 +1169,7 @@ void TriggeredText(int id)
     sprintf(key, "ID%03i", id);
     text = GameText("Triggered Text", key);
     if (strlen(text))
-        ShowMessage(text, -1, 0x3a2);
+        Report(text, -1, 0x3a2);
 }
 
 // 0x4b5c20
@@ -1213,17 +1212,17 @@ void ShowReloadScreen(void)
     int rect[4];
     int texture;
 
-    texture = NewTexture();
+    texture = GImage_New();
     if (!texture)
         return;
     InitImage(&image);
     LoadPicture(&image, "mnurelod.pcx");
     if (!image.data) {
-        FreeTexture(texture);
+        GImage_Delete(texture);
         return;
     }
     GImage_CreateTexture((GImage *)texture, image.data, image.width, image.height, 0x300600, 0x40000);
-    NameTexture(texture, "mnurelod.pcx");
+    GImage_SetName(texture, "mnurelod.pcx");
     FreeImage(&image);
     rect[0] = 0;
     rect[1] = 0;
@@ -1239,7 +1238,7 @@ void ShowReloadScreen(void)
     GImage_Draw((GImage *)texture, rect, 0x7f7f7f);
     EndScene();
     FlipScreen();
-    FreeTexture(texture);
+    GImage_Delete(texture);
 }
 
 // 0x4b6cd0: renders one face (0..5) of the environment cube map from
@@ -1300,7 +1299,7 @@ void RenderEnvFace(int unused, int face, int size)
         Unknown4f9980(size, size);
         Unknown50ea20();
         Unknown50f190();
-        Unknown4f9e40();
+        FlushObjects();
         EndScene();
     }
 }
@@ -1409,7 +1408,7 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
         rect[2] = end;
     ClearRect(rect, 1);
     if (mark) {
-        SetLineColor(GCOLOR(0xa0a0a0));
+        Ghw_SetColor(GCOLOR(0xa0a0a0));
         GMoveTo(rect[0] + mark + 1, rect[1]);
         GLineTo(rect[0] + mark + 1, rect[3]);
     }
@@ -1606,17 +1605,17 @@ void ReadServerInfo(DATABLOCK *block)
         size = *(int *)p;
         p += 4;
         next = p + size;
-        if (TagIs(tag, "SERVERNAME"))
+        if (SameWord(tag, "SERVERNAME"))
             StrCopy(g_ServerName, p, 32);
-        else if (TagIs(tag, "MISSIONNAME"))
+        else if (SameWord(tag, "MISSIONNAME"))
             StrCopy(g_ServerMission, p, 64);
-        else if (TagIs(tag, "GAMETYPE")) {
+        else if (SameWord(tag, "GAMETYPE")) {
             g_ServerGameType = *(int *)p;
             if (g_ServerGameType < 0)
                 g_ServerGameType = 0;
             else if (g_ServerGameType > 8)
                 g_ServerGameType = 8;
-        } else if (TagIs(tag, "CUSTOMTEXT"))
+        } else if (SameWord(tag, "CUSTOMTEXT"))
             StrCopy(g_ServerText, p, 512);
         p = next;
     }
@@ -1640,7 +1639,7 @@ void GetServerInfo(void)
         return;
     }
     g_Unknown71e4b8 = Unknown423580(g_Unknown71e0b8, 0x400, 0);
-    Unknown4238a0(0x33, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
+    NetSend(0x33, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
     g_Unknown71e4bc = 0;
     time = GetTickCount();
     Unknown4255d0();
@@ -1674,14 +1673,14 @@ void ToggleMap(void)
 {
     g_ShowMap = !g_ShowMap;
     if (g_ShowMap) {
-        if (!(g_Player->flags & 0x1000000) && !Unknown425830())
+        if (!(g_Player->flags & 0x1000000) && !GetState4())
             Unknown429c60(0);
         else
             Unknown429c60(4);
         Unknown4be3a0(g_Unknowna02210);
     } else
         Unknown4be3a0(g_Unknowna0220c);
-    Unknown5678f0();
+    mouse_Read();
 }
 
 // 0x4bc790

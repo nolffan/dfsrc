@@ -18,13 +18,13 @@
 #include <string.h>
 #include "action.h"
 
-int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
-int IsThirdPerson(void);                                     // 0x52ce00
-int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
-ITEMDEF *GetItemDef(int id);                                 // 0x40f4f0
+extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
+extern "C" WEAPONDEF *WeaponDef(int id);                            // 0x4cab90
+extern "C" int IsThirdPerson(void);                                     // 0x52ce00
+extern "C" int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
+extern "C" ITEMDEF *GetAmmoDef(int id);                                 // 0x40f4f0
 void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);      // 0x4ec330
-void AttachPoint(int *place, VECTOR *dir, int matrix[16], int attach, int, USERPOINT *point); // 0x4d3f30
+extern "C" void VehicleEye(int *place, VECTOR *dir, int matrix[16], int attach, int, USERPOINT *point); // 0x4d3f30
 void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECTOR *pos,
                   int firstperson, int flags);               // 0x481100
 void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
@@ -111,7 +111,7 @@ int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
         ParticleAction(action, weapon, target, 0);
     if (weapon && weapon->mode == 2) {
         if (!weapon->heat && weapon->def->soundset)
-            PlaySoundSet(weapon->def->soundset, &target->pos, target);
+            PlaySound3(weapon->def->soundset, &target->pos, target);
         weapon->heat += weapon->def->stats->unknown24 + weapon->def->stats->unknown20
             + weapon->unknown00 + 4;
         if (weapon->heat > 20)
@@ -144,10 +144,10 @@ int SoundSetAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
 {
     if (action->soundset) {
         if (target == g_Player) {
-            PlaySoundSet(action->soundset, &target->pos, target);
+            PlaySound3(action->soundset, &target->pos, target);
             return 0;
         }
-        PlaySoundSet(action->soundset, pos, target);
+        PlaySound3(action->soundset, pos, target);
     }
     return 0;
 }
@@ -157,10 +157,10 @@ int SoundSetEndAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *po
 {
     if (action->soundsetend) {
         if (target == g_Player) {
-            PlaySoundSet(action->soundsetend, &target->pos, target);
+            PlaySound3(action->soundsetend, &target->pos, target);
             return 0;
         }
-        PlaySoundSet(action->soundsetend, pos, target);
+        PlaySound3(action->soundsetend, pos, target);
     }
     return 0;
 }
@@ -178,7 +178,7 @@ int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep)
     if (weapon && weapon->def)
         def = weapon->def;
     else
-        def = FindWeaponDef(target->weapondef);
+        def = WeaponDef(target->weapondef);
     memset(&particle, 0, sizeof(particle));
     if (ParticlePosition(&particle, target, action, def))
         particle.type = 2;
@@ -188,7 +188,7 @@ int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep)
     particle.target = target;
     id = SpawnParticle(&particle, 0);
     if (weapon) {
-        item = GetItemDef(def->item);
+        item = GetAmmoDef(def->item);
         if (item->shake && weapon->mode == 2)
             ShakeCamera(target, &particle.pos, item->shakeamount);
         if (keep) {
@@ -228,7 +228,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
     }
     if (target->attach && (!def->fpmodel || !firstperson)) {
         memset(place, 0, sizeof(place));
-        AttachPoint(place, &dir, matrix, target->attach, 0, point);
+        VehicleEye(place, &dir, matrix, target->attach, 0, point);
     } else {
         if (g_Player == target)
             ObjectMatrix(target, point, matrix, (VECTOR *)place, firstperson, 0);

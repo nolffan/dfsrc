@@ -308,7 +308,7 @@ struct VIDEOCARD {
 // artillery and the land mines use (projectile.cpp, arty.cpp, marker.cpp).
 extern "C" {
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
-void AngleMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
 void IdentityMatrix(MATRIX *m);                              // 0x55e960
 void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240

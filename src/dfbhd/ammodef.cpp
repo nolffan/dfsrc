@@ -21,9 +21,9 @@ void ParseFile(char *file, PARSEFN fn, int magic);           // 0x4c6230
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
 void *fmem_Free(void *p);                                     // 0x563a20
 void LoadSound(int id);                                      // 0x43d6a0
-void PrecacheParticle(PARTDEF *p, void *cache);              // 0x563140
+void PrecacheSoundSet(PARTDEF *p, void *cache);              // 0x563140
 void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
-void PlaySound3D(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
 void FadeLight(int light, int a, int b);                     // 0x50cc40
@@ -170,7 +170,7 @@ void PrecacheAmmoDefs(void)
             if (g_AmmoDefs[i].numeffects)
                 for (j = 0, e = g_AmmoDefs[i].effects; j < g_AmmoDefs[i].numeffects; j++, e++)
                     if (e->particle)
-                        PrecacheParticle(e->particle, g_ParticleCache);
+                        PrecacheSoundSet(e->particle, g_ParticleCache);
 }
 
 // near: retail pushes unknown98 before it loads unknown90 (the same
@@ -196,7 +196,7 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
     if (e->particle && (p->flags & 0x80000000))
         SpawnParticle(e->particle, &p->pos, p->unknown18);
     if (e->sound && (p->flags & 0x40000000))
-        PlaySound3D(p->unknown04, p->unknown00, &p->pos, e->sound);
+        SpawnEffect(p->unknown04, p->unknown00, &p->pos, e->sound);
     if (p->unknown00)
         ImpactMark(p->unknown04, p->unknown00, p->pos.x, p->pos.y, p->pos.z, a->unknown86);
     if (a->unknown94 && (p->flags & 0x40000000)) {

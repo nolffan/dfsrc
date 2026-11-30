@@ -294,7 +294,7 @@ void mis_UseDefaultLoadout(BUTTONPRIM *b, int state)
     } else if (g_CurMission) {
         if (g_CurMission->loadout[0]) {
             CopyString(g_Pilot->loadout[0], g_CurMission->loadout, 0x258);
-            Unknown45eb10(g_Pilot->loadout[0]);
+            SetLoadout(g_Pilot->loadout[0]);
             Unknown4e1180(g_Pilot->loadout[0]);
         }
     }
@@ -383,7 +383,7 @@ void SlotLabel(int player, int slot, char *out)
     s = (STRINGPRIM *)string_Find("LOADSLOT_LABEL");
     if (!s || !s->text)
         return;
-    Unknown4721d0(player, g_9f1f62, slot, file);
+    SaveGameName(player, g_9f1f62, slot, file);
     if (!ReadSaveHeader(file, &hdr))
         return;
     t = hdr.time;
@@ -474,7 +474,7 @@ void menus_backloadout(BUTTONPRIM *b, int state)
     if (state) {
         if (g_CurMission && g_CurMission->loadout[0]) {
             CopyString(g_Pilot->loadout[0], g_CurMission->loadout, 0x258);
-            Unknown45eb10(g_Pilot->loadout[0]);
+            SetLoadout(g_Pilot->loadout[0]);
             Unknown4e1180(g_Pilot->loadout[0]);
         }
         menus_Backmp(b, state);

@@ -27,7 +27,7 @@ BANLIST *NameListLoad(char *file);                           // 0x4865a0
 BANLIST *NameListNew2(void);                                 // 0x486500
 int Unknown467290(int a);                                    // 0x467290
 char *MenuText(char *section, char *key);                    // 0x4b4e50
-void ShowMessage(char *text, int a, int b);                  // 0x462eb0
+void Report(char *text, int a, int b);                  // 0x462eb0
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 void PlayerKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5b10
 void ObjectKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5e60
@@ -42,7 +42,7 @@ void FireSmoke(OBJECT *obj, int *pos, int kind);             // 0x43dd70
 void Unknown4da470(char *dst, char *name);                   // 0x4da470
 int Distance(int a, int b, int c);                           // 0x55e6a0
 void DropObject(OBJECT *obj);                                // 0x43d420
-void Unknown43e3d0(OBJECT *obj);                             // 0x43e3d0
+void ReturnFlag(OBJECT *obj);                             // 0x43e3d0
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -131,7 +131,7 @@ void ServerPickup(OBJECT *obj, OBJECT *item)
         return;
     }
     DropObject(obj);
-    Unknown43e3d0(item);
+    ReturnFlag(item);
 }
 
 // 0x4a4460
@@ -395,7 +395,7 @@ void ShowServerCounts(void)
 
     sprintf(text, "1:%i 2:%i 3:%i 4:%i 5:%i 6:%i 7:%i 8:%i", g_9e0624[0], g_9e0624[1], g_9e0624[2],
             g_9e0624[3], g_9e0624[4], g_9e0624[5], g_9e0624[6], g_9e0624[7]);
-    ShowMessage(text, -1, 0x3a2);
+    Report(text, -1, 0x3a2);
 }
 
 
@@ -476,7 +476,7 @@ void ServerKick(int id)
     g_ServerMsg.len = p - g_ServerMsg.data;
     ServerSend(0x2a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     sprintf(text, "%s %s", MenuText("Server", "STRSRV20"), pl->name);
-    ShowMessage(text, g_9f3660, 0x3a2);
+    Report(text, g_9f3660, 0x3a2);
     if (!pl->bot && !pl->unknownade0b) {
         pl->unknownad9fc = 1;
         pl->unknownad9bd = 1;

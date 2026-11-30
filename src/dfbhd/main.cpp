@@ -494,7 +494,7 @@ void CheckCD(void)
         if (size >= 300000000) {
             sprintf(root, "%s\\", g_GameDir);
             GetVolumeInformation(root, volname, 0x100, &serial, &maxlen, &flags, fsname, 0x100);
-            if (!strncmp(volname, "DFBHD", 8) && !strcmp(fsname, "CDFS"))
+            if (!_strnicmp(volname, "DFBHD", 8) && !strcmp(fsname, "CDFS"))
                 g_HaveCD = 1;
         }
     }

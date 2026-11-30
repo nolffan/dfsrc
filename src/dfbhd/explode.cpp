@@ -46,7 +46,7 @@ void Unknown45b790(OBJECT *obj, int a, int b);               // 0x45b790
 void Unknown4d5530(OBJECT *obj);                             // 0x4d5530
 void Unknown45bdb0(OBJECT *obj, int a);                      // 0x45bdb0
 int Unknown49e130(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
-void Unknown49fcd0(int type, int a, int b, void *buf, int len); // 0x49fcd0
+void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 }
 
 // 0x457390: near: register allocation. The place and the object of the target of a vehicle.
@@ -83,7 +83,7 @@ void SetVehicleTarget(OBJECT *obj, OBJECT *target)
                 g_ServerMsg.len = Unknown49e130(g_ServerMsg.data, 0x400, obj, 1);
                 if (g_ServerMsg.len > 0) {
                     g_9e4798 = 0xc;
-                    Unknown49fcd0(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+                    ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
                 }
             }
         }

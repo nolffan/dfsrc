@@ -818,8 +818,20 @@ make. Remove an item when it is done.
   `Destroyed(OBJECT *, int)` and 0x4a8230 `FinishObject(OBJECT *)` (both
   C linkage; the C++ declarations of the callers change). The callers
   rename theirs.
-* 37 functions have more than one name of ours (`out/progress/calls.txt`,
-  MERGED lines). The owner of each function's file names it.
+* The rename pass is done: 7 addresses have more than one name of ours
+  (`out/progress/calls.txt`, MERGED lines). Five of them are folds of the
+  link (identical code, one copy): 0x44dbe0, 0x5382e0, 0x446850
+  (`~CLock`, `CLock::Free`), 0x5b2560 (`GTexture::SetFlags`,
+  `GMaterial::SetMode`), 0x5e1064 (`htons`, `ntohs`). Keep them. The other
+  two are for P13: `Ghw_SetColor` (0x5a9d20) and `Ghw_SetBackColor`
+  (0x5a9d00) take a 4-byte colour structure by value, not an `int`. With an
+  `int` argument, four identical callers change (0x4b8180, 0x4d7620,
+  0x4d77f0, 0x4f3740). `glib.cpp` and `glib.h` must take `GColor`, and
+  `menu.h`'s `MCOLOR` must become `GColor`.
+* 0x5d2570 is `_strnicmp`, not `strncmp` (it compares without case):
+  `main.cpp`, `sysinfo.cpp` and `token.c` now call `_strnicmp`.
+* `MsgFireMission` 0x420ab0 calls `Report` with only the text (91 bytes;
+  retail has 100). Retail probably gives the colour and the time too.
 
 ### The shared headers: who owns them
 

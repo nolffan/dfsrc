@@ -51,17 +51,17 @@ extern int g_TreeEffect1;                                    // 0xe91db8
 extern int g_TreeEffect2;                                    // 0xe91dbc
 
 // Functions of other objects.
-void GroupHit(int group);                                    // 0x416df0
+extern "C" void GroupHit(int group);                                    // 0x416df0
 int LineOfSight(OBJECT *from, VECTOR *frompos, OBJECT *to, VECTOR *topos); // 0x41a270
 void DoorPartLocal(OBJECT *obj, int door);                   // 0x426510
 void AttachHit(OBJECT *obj, OBJECT *attach, int kind);       // 0x430de0
 void AttachHitLocal(OBJECT *obj, OBJECT *attach, int kind);  // 0x430ee0
 OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930
 void SetupMarkers(int x, int y, int z, int r, int a, int b, int c, int d); // 0x43d1b0
-void DropObject(OBJECT *obj);                                // 0x43d420
+extern "C" void DropObject(OBJECT *obj);                                // 0x43d420
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00
-void RemoveObject(OBJECT *obj);                              // 0x43e2d0
-void ReturnFlag(OBJECT *obj);                                // 0x43e3d0
+extern "C" void RemoveObject(OBJECT *obj);                              // 0x43e2d0
+extern "C" void ReturnFlag(OBJECT *obj);                                // 0x43e3d0
 void PathNodeReached(int who, int path, int node);           // 0x444960
 void PathNodeScript(int id, int path, int node);             // 0x444990
 void Link4449c0(int a, int b);                               // 0x4449c0
@@ -69,47 +69,47 @@ void Link444a50(int a, int b);                               // 0x444a50
 void Link444ae0(int a, int b);                               // 0x444ae0
 void Link444b70(int a, int b);                               // 0x444b70
 void KillObjectBy(OBJECT *obj, int arg);                     // 0x45bfb0
-void ShowMessage(char *text, unsigned int color, int time);  // 0x462eb0
+extern "C" void Report(char *text, unsigned int color, int time);  // 0x462eb0
 void CraneFall(OBJECT *obj, int event, int arg);             // 0x46c5b0
 void PartUpdate(OBJECT *obj, int event, int arg);            // 0x46c780
 void HitImpulse(OBJECT *obj, int a, int b, POINT3 pos, int c); // 0x4755b0
 void HitEffect(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
-void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
-EVENT *GetEvent(void);                                       // 0x494110
+extern "C" void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
+extern "C" EVENT *GetEvent(void);                                       // 0x494110
 void ExplodeAt(int type, PLACE *place, int size);            // 0x4a1f30
 void SpawnEffectAt(VECTOR *pos, int effect, int unknown);    // 0x4a3330
-void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
+extern "C" void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void HitBy(OBJECT *source, OBJECT *obj, int a, int b);       // 0x4a60a0
 void DamageArea(int x0, int y0, int z0, int x1, int y1, int z1); // 0x4a6860
 void GroupSound(int a, VECTOR *pos);                         // 0x4a8000
-void FinishObject(OBJECT *obj);                              // 0x4a8230
+extern "C" void FinishObject(OBJECT *obj);                              // 0x4a8230
 void ExplodeObject(int type, OBJECT *obj);                   // 0x4aa710
 void Explode(int type, VECTOR *pos);                         // 0x4aa810
 void ResetObject(OBJECT *obj);                               // 0x4afc90
 void DoorPartRemote(OBJECT *obj, int door);                  // 0x4afea0
-char *GetString(char *section, char *key);                   // 0x4b4e50
+extern "C" char *MenuText(char *section, char *key);                   // 0x4b4e50
 void PlayAmbient(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
-int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
-void PlaySound(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
+extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
+extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
 void SendObject(OBJECT *obj, int a, int b);                  // 0x4beba0
 int TraceLine(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
 int GroundHeight(int x, int y);                              // 0x5409a0
 void MapMarkPoint(int x, int y, int a, int b);               // 0x543300
 void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
-EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
-void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
-void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
+extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
+extern "C" void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
+extern "C" void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
 int FindEffect(char *name);                                  // 0x55cb30
 void FreeEffect(EFFECT *effect);                             // 0x55d190
 void SetModel(OBJECT *obj, char *name);                      // 0x55d1b0
-int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+extern "C" int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
-int RandomB(void);                                           // 0x55e780, a second generator
-int Random(void);                                            // 0x55e820
-void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
-void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
-void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
+extern "C" int RandomB(void);                                           // 0x55e780, a second generator
+extern "C" int Random(void);                                            // 0x55e820
+extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+extern "C" void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
+extern "C" void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+extern "C" void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 
 // The functions of this object.
 void SetObjectDelay(OBJECT *obj, int delay);
@@ -426,7 +426,7 @@ void GenericUpdate(OBJECT *obj, int event, int arg)
 static void DeathEffects(OBJECT *obj)
 {
     if (obj->def->deathsound)
-        PlaySound(obj->def->deathsound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     if (obj->def->effect[0])
         SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, obj->def->effect);
 }
@@ -810,7 +810,7 @@ void PlayerUpdate(OBJECT *obj, int event)
         }
     } else if (event == 4) {
         if (obj->def->deathsound)
-            PlaySoundSet(obj->def->deathsound, &obj->pos, obj);
+            PlaySound3(obj->def->deathsound, &obj->pos, obj);
         if (g_WorldRunning && obj->attached)
             NotifyAttach(obj, event);
     }
@@ -924,7 +924,7 @@ void SmokeUpdate(OBJECT *obj, int event)
 void EnvSoundUpdate(OBJECT *obj, int event)
 {
     if (obj->def && !event) {
-        PlaySound(obj->def->sound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = obj->def->delay + FixedMul(Random(), obj->def->delayrandom);
     }
 }
@@ -938,7 +938,7 @@ void TreeUpdate(OBJECT *obj, int event)
 
     if (!event) {
         if (obj->def->sound) {
-            PlaySound(obj->def->sound, &obj->pos, obj);
+            PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
             obj->delay = ((Random() >> 14) + 5) * 62;
         } else {
             obj->delay = delay;
@@ -1084,7 +1084,7 @@ void Bld2Update(OBJECT *obj, int msg)
         return;
     if (msg == 4) {
         if (obj->def->deathsound)
-            PlaySound(obj->def->deathsound, &obj->pos, obj);
+            PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
@@ -1092,7 +1092,7 @@ void Bld2Update(OBJECT *obj, int msg)
         if (obj->def->deadname[0])
             SetModel(obj, obj->def->deadname);
     } else if (msg == 0 && !(obj->flags & 0xc) && obj->health > 0) {
-        PlaySound(obj->def->sound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = ((Random() >> 14) + 5) * 64;
         return;
     }
@@ -1164,7 +1164,7 @@ void Bld2Update(OBJECT *obj, int msg)
         return;
     if (obj->health <= 0) {
     if (obj->def->deathsound)
-        PlaySound(obj->def->deathsound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
     Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
@@ -1221,7 +1221,7 @@ link:
 linked:
     if (msg == 4) {
         if (obj->def->deathsound)
-            PlaySound(obj->def->deathsound, &obj->pos, obj);
+            PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
@@ -1229,7 +1229,7 @@ linked:
         if (!_stricmp(model->name, "scrane") && obj->partner)
             obj->partner->func224 = CraneFall;
     } else if (msg == 0 && !(obj->flags & 0xc) && obj->health > 0) {
-        PlaySound(obj->def->sound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = ((Random() >> 14) + 5) * 62;
         return;
     }
@@ -1301,7 +1301,7 @@ linked:
         return;
     if (obj->health <= 0) {
     if (obj->def->deathsound)
-        PlaySound(obj->def->deathsound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
     Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
@@ -1453,7 +1453,7 @@ void TowerUpdate(OBJECT *obj, int event)
         obj->flags &= ~4;
     }
     if (obj->def->sound && obj->def && event == 0) {
-        PlaySound(obj->def->sound, &obj->pos, obj);
+        PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = obj->def->delay + FixedMul(Random(), obj->def->delayrandom);
     }
 }
@@ -1500,11 +1500,11 @@ static void DoorSound(OBJECT *obj, int n, int sound)
             pos.y = node->center.y;
             pos.z = node->center.z;
             TransformPoint(&matrix, &pos, &pos);
-            PlaySound(sound, &pos, obj);
+            PlaySoundDelayed(sound, &pos, obj);
             return;
         }
     }
-    PlaySound(sound, &obj->pos, obj);
+    PlaySoundDelayed(sound, &obj->pos, obj);
 }
 
 // near: the switch: retail places the blocks of case 1, case 3 and the
@@ -1614,7 +1614,7 @@ void SgulUpdate(OBJECT *obj)
         obj->flags |= 0xc;
         obj->wantspeed = 0;
         obj->state = 0;
-        PlaySoundSet(g_SoundSetSgulDie, &obj->pos, obj);
+        PlaySound3(g_SoundSetSgulDie, &obj->pos, obj);
         return;
     }
     rank = -1;
@@ -1633,7 +1633,7 @@ void SgulUpdate(OBJECT *obj)
         obj->counter = 0x400000;
         obj->wantyaw += 0x1000000;
         if ((Random() & 0xf) == 0)
-            PlaySoundSet(g_SoundSetSgulCall, &obj->pos, obj);
+            PlaySound3(g_SoundSetSgulCall, &obj->pos, obj);
     } else {
         leader = FindLeader(obj);
         obj->counter = leader->counter;
@@ -1711,7 +1711,7 @@ void PengUpdate(OBJECT *obj, int event)
     if (!g_WorldRunning) {
         if (event == 4) {
             RemoveObject(obj);
-            PlaySoundSet(g_SoundSetPengDie, &obj->pos, obj);
+            PlaySound3(g_SoundSetPengDie, &obj->pos, obj);
             obj->flags |= 0xc;
         }
         obj->delay = 0x400;
@@ -1723,7 +1723,7 @@ void PengUpdate(OBJECT *obj, int event)
     }
     if (obj->health <= 0) {
         RemoveObject(obj);
-        PlaySoundSet(g_SoundSetPengDie, &obj->pos, obj);
+        PlaySound3(g_SoundSetPengDie, &obj->pos, obj);
         obj->wantspeed = 0;
         obj->flags |= 0xc;
         return;
@@ -2292,20 +2292,20 @@ void SetTeamOrder(OBJECT *obj, int order)
         obj->info->order = order;
         switch (order) {
         case 0:
-            ShowMessage(GetString("Misc", "STRMISC34"), 0xff00ff00, 0x3a2);
-            strcpy(obj->info->text, GetString("TeamOrders", "L_NONE"));
+            Report(MenuText("Misc", "STRMISC34"), 0xff00ff00, 0x3a2);
+            strcpy(obj->info->text, MenuText("TeamOrders", "L_NONE"));
             break;
         case 1:
-            ShowMessage(GetString("Misc", "STRMISC35"), 0xff00ff00, 0x3a2);
-            strcpy(obj->info->text, GetString("TeamOrders", "L_HPHF"));
+            Report(MenuText("Misc", "STRMISC35"), 0xff00ff00, 0x3a2);
+            strcpy(obj->info->text, MenuText("TeamOrders", "L_HPHF"));
             break;
         case 2:
-            ShowMessage(GetString("Misc", "STRMISC36"), 0xff00ff00, 0x3a2);
-            strcpy(obj->info->text, GetString("TeamOrders", "L_HPCM"));
+            Report(MenuText("Misc", "STRMISC36"), 0xff00ff00, 0x3a2);
+            strcpy(obj->info->text, MenuText("TeamOrders", "L_HPCM"));
             break;
         case 3:
-            ShowMessage(GetString("Misc", "STRMISC37"), 0xff00ff00, 0x3a2);
-            strcpy(obj->info->text, GetString("TeamOrders", "L_HP"));
+            Report(MenuText("Misc", "STRMISC37"), 0xff00ff00, 0x3a2);
+            strcpy(obj->info->text, MenuText("TeamOrders", "L_HP"));
             break;
         }
     }

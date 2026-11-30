@@ -110,7 +110,7 @@ int menus_Load(void)
         Unknown4fc100(0, 0, 1);
         Ghw_SetBackColor(0xffffff);
         Ghw_SetBlendMode(0);
-        Unknown50c7f0();
+        InitLights();
         Unknown4d66d0();
         mnu_Init(g_ScreenW, g_ScreenH);
         mnu_SetSoundFunc(menus_Sound);
@@ -129,7 +129,7 @@ void menus_Free(void)
         menus_StopSound();
         CloseHandle(g_MenuMutex);
         mnu_DestroyAll();
-        Unknown50c8c0();
+        FreeLights();
         Unknown4f9910();
         Unknown4d66f0();
         g_MenusInit = 0;

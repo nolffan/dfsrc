@@ -72,11 +72,11 @@ int PositionCrc(int x, int y, int z);                        // 0x4c6050
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
 int LoadTGA(IMAGEFILE *img, char *name);                     // 0x4ecd70
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
-void *NewTexture(void);                                      // 0x5acd30
+void *GImage_New(void);                                      // 0x5acd30
 int GImage_CreateFrames(GImage *img, void *data, int width, int height,
                         int frameHeight, int format, unsigned long flags); // 0x5acf30
-void NameTexture(void *tex, char *name);                     // 0x5acda0
-void FreeTexture(void *tex);                                 // 0x5acdc0
+void GImage_SetName(void *tex, char *name);                     // 0x5acda0
+void GImage_Delete(void *tex);                                 // 0x5acdc0
 void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame);  // 0x5acef0
 int BuildMsg4(int *buf, int size, int a, int b, int c, int d);
 void MsgCheckPos(int from, int *msg);
@@ -162,10 +162,10 @@ void CNetIcon::Load()
 
     InitImage(&img);
     if (g_Multiplayer && !LoadTGA(&img, "neticon1.tga")) {
-        tex = NewTexture();
+        tex = GImage_New();
         if (tex) {
             GImage_CreateFrames((GImage *)tex, img.data, img.width, img.height, img.height / 4, 0x451, 0x140000);
-            NameTexture(tex, "ClientNetIcon");
+            GImage_SetName(tex, "ClientNetIcon");
         }
         FreeImage(&img);
     }
@@ -175,7 +175,7 @@ void CNetIcon::Load()
 void CNetIcon::Free()
 {
     if (tex) {
-        FreeTexture(tex);
+        GImage_Delete(tex);
         tex = 0;
     }
 }
@@ -950,7 +950,7 @@ void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int 
 void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
-void SetLineColor(GCOLOR color);                             // 0x5a9d20
+extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 void DrawQuad(float *uv, float *rect);                       // 0x5aa550
 void PlaySample(int sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
@@ -1207,7 +1207,7 @@ void DrawButtons(VIEWPORT *v)
             rc[2] = img->width + (float)x + 0.5f;
             rc[3] = img->height + (float)y + 0.5f;
             SetTexture(img->tex, 0x300000);
-            SetLineColor(GCOLOR(0xff7f7f7f));
+            Ghw_SetColor(GCOLOR(0xff7f7f7f));
             DrawQuad(uv, rc);
         } else if ((flags & 5) == 5) {
             frame = b->state;
@@ -1225,7 +1225,7 @@ void DrawButtons(VIEWPORT *v)
             rc2[2] = img->width + (float)x + 0.5f;
             rc2[3] = img->height + (float)y + 0.5f;
             SetTexture(img->tex, 0x300000);
-            SetLineColor(GCOLOR(0xff7f7f7f));
+            Ghw_SetColor(GCOLOR(0xff7f7f7f));
             DrawQuad(uv2, rc2);
             x = b->image->width + 2 + x;
             w = TextWidth(b->text, &g_GameFonts[3]);

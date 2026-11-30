@@ -16,7 +16,7 @@ extern "C" {
 char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
-void Unknown462cb0(char *text, int a, int b);                // 0x462cb0
+void ShowText(char *text, int a, int b);                // 0x462cb0
 void Unknown519360(int a, int b, int c);                     // 0x519360
 }
 
@@ -176,7 +176,7 @@ void DrawQuitBox(VIEWPORT *view)
 void ShowScoreText(char *text)
 {
     if (text && *text)
-        Unknown462cb0(text, -1, 0x3a2);
+        ShowText(text, -1, 0x3a2);
 }
 
 // 0x51c660

@@ -29,8 +29,8 @@ void Unknown4d4480(OBJECT *obj, int attach);                 // 0x4d4480
 void Unknown44b980(VEHMSG *msg);                             // 0x44b980
 void Unknown440900(int a, int b, int c);                     // 0x440900
 void Unknown43e0c0(int a, int b, int c);                     // 0x43e0c0
-void ShowMessage2(char *text, int color, int time);          // 0x462cb0
-void ShowMessage(char *text, int color, int time);           // 0x462eb0
+void ShowText(char *text, int color, int time);          // 0x462cb0
+void Report(char *text, int color, int time);           // 0x462eb0
 
 int Unknown43f9b0(int id);                                   // 0x43f9b0
 int Unknown440f90(int id);                                   // 0x440f90
@@ -1212,7 +1212,7 @@ int ScriptSpeechUpdate(void)
 // 0x495a70: "text text"
 int ScText(char *text)
 {
-    ShowMessage2(text, -1, 0x3a2);
+    ShowText(text, -1, 0x3a2);
     return 0;
 }
 
@@ -1222,14 +1222,14 @@ int ScTextN(char *text, int *n)
     char buf[128];
 
     sprintf(buf, "%s %i", text, *n);
-    ShowMessage2(buf, -1, 0x3a2);
+    ShowText(buf, -1, 0x3a2);
     return 0;
 }
 
 // 0x495ad0: "consol text"
 int ScConsol(char *text)
 {
-    ShowMessage(text, -1, 0x3a2);
+    Report(text, -1, 0x3a2);
     return 0;
 }
 
@@ -1239,7 +1239,7 @@ int ScConsolN(char *text, int *n)
     char buf[128];
 
     sprintf(buf, "%s %i", text, *n);
-    ShowMessage(buf, -1, 0x3a2);
+    Report(buf, -1, 0x3a2);
     return 0;
 }
 
@@ -1834,7 +1834,7 @@ int ScForceAnim(int *anim)
         sprintf(buf, "force anim OFF");
     else
         sprintf(buf, "force anim_%s", AnimName(*anim));
-    ShowMessage(buf, -1, 0x3a2);
+    Report(buf, -1, 0x3a2);
     g_ForceAnim = *anim;
     return 0;
 }

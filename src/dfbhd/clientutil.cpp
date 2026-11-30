@@ -15,20 +15,20 @@ void MsgScores(int from, char *msg);
 void MsgSoldier(int from, char *msg);
 void MsgPlayerState(int from, char *msg);
 void MsgGameOver(int from, char *msg);
-void Unknown449410(void);                                    // 0x449410
+void ClearFarp(void);                                    // 0x449410
 void PlaySample(int sound);                                  // 0x4be3a0
 void Unknown51a2b0(void);                                    // 0x51a2b0
 void Unknown4890f0(void);                                    // 0x4890f0
 void Unknown43d420(OBJECT *obj);                             // 0x43d420
 void Unknown43d310(OBJECT *obj, OBJECT *holder);             // 0x43d310
-void Unknown4418b0(OBJECT *obj);                             // 0x4418b0
+void FreeObject(OBJECT *obj);                             // 0x4418b0
 int FindObjDef(int id);                                      // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void Unknown414840(void *model);                             // 0x414840
 void Unknown414960(OBJECT *obj);                             // 0x414960
-void Unknown441a80(OBJECT *obj);                             // 0x441a80
+void TouchObject(OBJECT *obj);                             // 0x441a80
 void Unknown415740(OBJECT *obj);                             // 0x415740
 void Unlock(int target, int unknown);                        // 0x489680
 void PickUp(OBJECT *obj, int unknown);                       // 0x489a30
@@ -187,7 +187,7 @@ void MsgSoldier(int from, char *msg)
     u284 = MSGREAD(p, char);
     n = id;
     obj = &g_Objects[n];
-    Unknown4418b0(obj);
+    FreeObject(obj);
     memset(obj, 0, sizeof(OBJECT));
     if (!has)
         return;
@@ -249,7 +249,7 @@ void MsgSoldier(int from, char *msg)
             break;
         }
     }
-    Unknown441a80(obj);
+    TouchObject(obj);
     if (id < 0xff) {
         if (n >= g_NumObjects)
             g_NumObjects = n + 1;
@@ -390,7 +390,7 @@ void MsgGameOver(int from, char *msg)
     g_GameOver.stats2[11] = MSGREAD(p, short);
     g_GameOver.unknownd8 = MSGREAD(p, short);
     g_GameOver.side = g_GameOver.unknown3c;
-    Unknown449410();
+    ClearFarp();
     if (g_GameOver.winner == g_GameOver.side)
         PlaySample(g_a021c4);
     g_GameOver.unknown00 = 0;

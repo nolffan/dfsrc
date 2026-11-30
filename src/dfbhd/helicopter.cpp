@@ -42,7 +42,7 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a); // 0x422e70
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
 void RemoveObject(OBJECT *obj);                              // 0x43e2d0
 void Unknown447e00(OBJECT *obj);                             // 0x447e00
-void Unknown449410(void);                                    // 0x449410
+void ClearFarp(void);                                    // 0x449410
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
 int Unknown47fd80(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
@@ -50,7 +50,7 @@ int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, char *buf, int len); // 0x49fcd0
 void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void Unknown4cebc0(OBJECT *obj);                             // 0x4cebc0
-void PlaySound3D(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 }
 
 struct MSGBUF {
@@ -576,7 +576,7 @@ void HeliCrash(OBJECT *obj)
             Unknown458090(obj, 1, 0);
         else
             Unknown458090(obj, 0, 0);
-        PlaySound3D((int)obj, 0, &obj->pos, g_ArtySound);
+        SpawnEffect((int)obj, 0, &obj->pos, g_ArtySound);
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
@@ -588,7 +588,7 @@ void HeliCrash(OBJECT *obj)
         Unknown447e00(obj);
         Unknown4cebc0(obj);
         if (obj == g_Player)
-            Unknown449410();
+            ClearFarp();
     }
 }
 

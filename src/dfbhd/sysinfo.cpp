@@ -314,7 +314,7 @@ char *GuidText(GUID *guid)
 // video test?
 int VideoCardChanged(void)
 {
-    if (!strncmp(g_VideoSel.name, g_VideoCards[g_VideoCard].name, 31)
+    if (!_strnicmp(g_VideoSel.name, g_VideoCards[g_VideoCard].name, 31)
         && !_stricmp(g_VideoSel.driver, g_VideoCards[g_VideoCard].driver))
         return 0;
     return 1;

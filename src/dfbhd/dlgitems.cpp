@@ -48,7 +48,7 @@ void Unknown43e680(RECTCOND *c, OBJECT *obj);                // 0x43e680
 extern "C" {
 void Unknown416db0(int group);                               // 0x416db0
 void Unknown416dd0(int group);                               // 0x416dd0
-void Unknown416df0(int group);                               // 0x416df0
+extern "C" void GroupHit(int group);                               // 0x416df0
 }
 
 // 0x43dd30: the model that the player sees for an object.
@@ -120,7 +120,7 @@ void GroupAction(RECTCOND *c)
                 if (o->group == group)
                     Unknown43e680(c, o);
             if (c->on == 5)
-                Unknown416df0(group);
+                GroupHit(group);
             else if (c->on == 6)
                 Unknown416db0(group);
             else if (c->on == 22)

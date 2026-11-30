@@ -40,7 +40,7 @@ int token_Parse(char *data, int size, int (*block)(MNUBLOCK *b))
     for (p = data; p < data + size; ) {
         if (*p == '\n')
             line++;
-        if (!strncmp(p, "//", 2)) {
+        if (!_strnicmp(p, "//", 2)) {
             while (p < data + size) {
                 if (*p == '\n') {
                     if (p < data + size)

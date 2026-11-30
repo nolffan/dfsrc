@@ -86,7 +86,7 @@ int LoadSoundBank(char *name, char *bank);                   // 0x5626e0
 void FreeSoundBank(char *bank);                              // 0x5627a0
 int FindBankSound(char *name, char *bank);                   // 0x562a40
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
-void ShowMessage2(char *text, int a, int b);                 // 0x462cb0
+void ShowText(char *text, int a, int b);                 // 0x462cb0
 void SetChannel(int channel, int on);                        // 0x44dbe0
 void LoadDialogFile(char *name);                             // 0x4425a0
 void SetDialogMax(int n);                                    // 0x442c40
@@ -95,8 +95,7 @@ void SetDialogTextFn(void (*fn)(char *));                    // 0x442c60
 void Unknown442c70(void);
 void Unknown442460(void);
 void Unknown442890(void);
-void Unknown56ba30(void);
-void StopSound(int sound);                                   // 0x56ba40
+void snd_Unknown56ba30(void);
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00
 
 void Unknown4bd570(void);
@@ -170,7 +169,7 @@ int DialogVolume(DLGVOLUME *v)
 void DialogText(char *text)
 {
     if (text && strlen(text))
-        ShowMessage2(text, -1, 0x3a2);
+        ShowText(text, -1, 0x3a2);
 }
 
 // 0x4bd620: loads the sound banks and the dialog file of a mission and
@@ -209,7 +208,7 @@ void LoadMissionSounds(char *bank, char *bank2)
 // 0x4bd7a0
 void Unknown4bd7a0(void)
 {
-    Unknown56ba30();
+    snd_Unknown56ba30();
     memset(g_Sounds, 0, sizeof(g_Sounds));
 }
 
@@ -221,7 +220,7 @@ void FreeMissionSounds(void)
 
     for (i = 0; i < 6; i++)
         if (g_Sounds[i]) {
-            StopSound(g_Sounds[i]);
+            snd_Unknown56ba40((void *)g_Sounds[i]);
             g_Sounds[i] = 0;
         }
     for (i = 0; i < g_NumMissionSounds; i++) {
@@ -241,7 +240,7 @@ void EndMissionSounds(void)
     int i;
 
     Unknown442c70();
-    Unknown56ba30();
+    snd_Unknown56ba30();
     FreeMissionSounds();
     Unknown442460();
     for (i = 0; i < 6; i++)
@@ -256,7 +255,7 @@ void EndMissionSounds2(void)
     int i;
 
     Unknown442c70();
-    Unknown56ba30();
+    snd_Unknown56ba30();
     FreeMissionSounds();
     Unknown442460();
     for (i = 0; i < 6; i++)
@@ -375,7 +374,7 @@ extern "C" {
 void PlayNamedDialog(char *name);                            // 0x442900
 void PlayBankSound(int sound, SOUNDPARAMS *p, char *bank);   // 0x562cf0
 void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume);
-int Distance3(int dx, int dy, int dz);                       // 0x55e6a0
+int Distance(int dx, int dy, int dz);                       // 0x55e6a0
 void Unknown4cac40(void);
 void Unknown40f570(void);
 
@@ -585,7 +584,7 @@ void PlayRadio(SOUNDFILE *sound, VECTOR *pos)
     dz = pos->z - g_Listener.z;
     ay = abs(dy);
     ax = abs(dx);
-    dist = Distance3(ax, ay, abs(dz));
+    dist = Distance(ax, ay, abs(dz));
     if (dist >> 16 > sound->range)
         return;
     if (ax <= 0x4000 && ay <= 0x4000)
@@ -637,7 +636,7 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
     dx = pos->x - g_Listener.x;
     dy = pos->y - g_Listener.y;
     dz = pos->z - g_Listener.z;
-    dist = Distance3(abs(dx), abs(dy), abs(dz)) >> 16;
+    dist = Distance(abs(dx), abs(dy), abs(dz)) >> 16;
     if (dist > sound->range)
         return;
     if (dist >= 30 && g_SoundSpeed) {
@@ -675,7 +674,7 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     az = abs(pos->z - g_Listener.z);
     if ((unsigned int)az > range)
         return;
-    dist = Distance3(ax, ay, az);
+    dist = Distance(ax, ay, az);
     if (dist > range)
         return;
     heard = (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);

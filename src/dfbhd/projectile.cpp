@@ -66,7 +66,7 @@ void AflrInit(OBJECT *obj, int event, int arg)
         if (t > 0x16c16c0)
             t = 0x16c16c0;
         // the turn is not used (docs/RETAIL_BUGS.md)
-        AngleMatrix(&turn, s * t, 0, 0);
+        RotateMatrix(&turn, s * t, 0, 0);
         TransformDir(&m, &v, &v);
         obj->motion[0] = OBJPTR(obj, 0x134)->motion[0] + v.x;
         obj->motion[1] = OBJPTR(obj, 0x134)->motion[1] + v.y;

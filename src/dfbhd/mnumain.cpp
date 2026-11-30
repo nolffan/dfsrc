@@ -865,7 +865,7 @@ void select_team(BUTTONPRIM *b, int state)
 // 0x4de810: the end of the network game of the menus.
 void menus_StopNetwork(void)
 {
-    Unknown4ad230(1);
+    ServerReport(1);
     g_Multiplayer = 0;
     g_9f218c = g_Options.mp_service;
     g_Replay = 0;

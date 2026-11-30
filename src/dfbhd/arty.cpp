@@ -77,7 +77,7 @@ void StngInit(OBJECT *obj, int event, int arg);
 void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def);
 void TurnRound(OBJECT *obj, int *turn, int speed);
 // control.cpp (P1) declares seat as an int; retail gives a char (0x4d4a24).
-void UseControl(OBJECT *obj, OBJECT *veh, int kind, char seat); // 0x430950
+extern "C" void UseControl(OBJECT *obj, OBJECT *veh, int kind, char seat); // 0x430950
 
 // The length of (x, y, z) (script.h).
 inline int Length3(int x, int y, int z)
@@ -246,7 +246,7 @@ void TurnRound(OBJECT *obj, int *turn, int speed)
     obj->motion[1] = 0;
     obj->motion[2] = 0;
     IdentityMatrix(&m);
-    AngleMatrix(&m, yaw, pitch, 0);
+    RotateMatrix(&m, yaw, pitch, 0);
     TransformDir(&m, &obj->vel, &obj->vel);
     obj->yaw = yaw;
     obj->pitch = pitch;

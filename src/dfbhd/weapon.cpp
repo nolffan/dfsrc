@@ -46,7 +46,8 @@ int VehicleAddAmmo(OBJECT *obj, int n, int cls);             // 0x4d4810
 int VehicleSetAmmo(OBJECT *obj, int n, int cls);             // 0x4d4850
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
-int TextureBlend(void *texture, int mode);                   // 0x5a9ad0
+class GMaterial; class GTexture;
+extern "C++" GMaterial *Ghw_CreateMaterial(GTexture *texture, unsigned long mode);                   // 0x5a9ad0
 void PrecacheSoundSet(int soundset, void *bank);             // 0x563140
 void PrecacheModel(MODEL *model, int all);                   // 0x5382e0 (empty)
 void ParseFile(char *file, PARSEFN fn, int magic);           // 0x4c6230
@@ -1693,7 +1694,7 @@ void LoadWeaponTexture(char *name, WPNTEXTURE *tex, char *blend)
         else if (!_stricmp(blend, "multiplyat"))
             mode = 0x40638;
     }
-    tex->blend = TextureBlend(tex->texture, mode);
+    tex->blend = (int)Ghw_CreateMaterial((GTexture *)tex->texture, mode);
 }
 
 // 0x4ccb40: the user points, the sound sets and the names of the

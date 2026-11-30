@@ -45,7 +45,7 @@ void FreePlayerList(void);                                   // 0x428ac0
 void Unknown431ac0(int *a, int *b, void *table);             // 0x431ac0
 int Unknown44dbe0(void);                                     // 0x44dbe0
 void Unknown4b8f10(int n);                                   // 0x4b8f10
-void Unknown4b8f30(void);                                    // 0x4b8f30
+void LoadProgressNow(void);                                    // 0x4b8f30
 void sys_Pump(void);                                         // 0x568fc0
 int key_Any(void);                                            // 0x56a320
 void InitClient(void);
@@ -278,7 +278,7 @@ int ClientLeave(void)
     g_ClientDone = 0;
     t = GetTickCount();
     while (!g_ClientDone) {
-        Unknown4b8f30();
+        LoadProgressNow();
         sys_Pump();
         key = key_Any();
         if (key && (char)key == 0x1b)

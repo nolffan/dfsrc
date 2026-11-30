@@ -10,7 +10,7 @@
 
 extern "C" {
 void MakeDropTables(void);                                   // 0x4cce30 (weapon.cpp)
-int Unknown488d90(void);                                     // 0x488d90 (package P5)
+int WeaponMode1(void);                                     // 0x488d90 (package P5)
 int Unknown488dc0(void);                                     // 0x488dc0
 int Unknown488df0(void);                                     // 0x488df0
 }
@@ -125,7 +125,7 @@ int IsThirdPerson(void)
         return 0;
     if ((g_Player->flags & 0x2004) || (!g_9f2128 && g_7f2dd0)
         || ((OBJFLAGS100(g_Player) & 0x180000) && !Unknown488dc0())
-        || (!Unknown488d90() && !Unknown488dc0()))
+        || (!WeaponMode1() && !Unknown488dc0()))
         third = 0;
     if (!Unknown488dc0() && (g_Player->flags & 0x20000) && g_Player->pos.z < g_WaterLevel - 0x7333)
         third = 0;

@@ -102,7 +102,7 @@ unsigned char WriteSaveGame(char *name, int unknown);                // 0x470200
 int Unknown472030(int a, int b);                             // 0x472030
 void SaveGameName(int a, char *player, int slot, char *name); // 0x4721d0
 void Unknown4742a0(void);                                    // 0x4742a0
-void Unknown40e050(OBJECT *obj, int group, int newgroup);    // 0x40e050
+extern "C++" void ChangeTeam(OBJECT *obj, int group, int newgroup);    // 0x40e050
 PARTDEF *AmmoParticle(int id);                               // 0x40f280
 void Unknown4a6b20(OBJECT *holder, OBJECT *obj);             // 0x4a6b20
 void Unknown4ace00(OBJECT *obj);                             // 0x4ace00
@@ -117,7 +117,7 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
 void Unknown528be0(OBJECT *obj);                             // 0x528be0
 int GroundHeight(int x, int y);                              // 0x5409a0
-void PlaySound3D(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
+void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int Random(void);                                            // 0x55e820
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
@@ -549,7 +549,7 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
 
     if (n > 8)
         n = 8;
-    PlaySound3D(0, 0, (VECTOR *)pos, g_ArtySound);
+    SpawnEffect(0, 0, (VECTOR *)pos, g_ArtySound);
     Notify(g_KzM406HE, (VECTOR *)pos, obj, 0, 0, 0, 0, 0);
     if (obj)
         part = AmmoParticle(OBJ_INT(obj, 0x16c));
@@ -626,7 +626,7 @@ void ChangeGroup(int group, int newgroup)
         }
         for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
             if (o->group == group && !(o->flags & 4)) {
-                Unknown40e050(o, group, newgroup);
+                ChangeTeam(o, group, newgroup);
                 o->group = newgroup;
             }
         }

@@ -108,7 +108,7 @@ void Report(char *text, int color, int unknown);             // 0x462eb0
 int FindObjDef(int id);                                      // 0x466cc0
 void InitObject(OBJECT *obj);                                // 0x466ee0
 void *GetUnknown494110(void);                                // 0x494110
-void PlaceObject(int unknown, VECTOR *pos);                  // 0x4be910
+void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
 void Unknown51e070(void);                                    // 0x51e070
 void Unknown51e0a0(short a, char b, char c, char d);         // 0x51e0a0
@@ -139,8 +139,8 @@ void MsgUnknown41c010(int from, int a, int b);
 void MsgObjText(int from, char *msg);
 void MsgWaypoint(int from, char *msg);
 void MsgPing(int from, char *msg);
-void Unknown4418b0(OBJECT *obj);                             // 0x4418b0
-void Unknown441a80(OBJECT *obj);                             // 0x441a80
+void FreeObject(OBJECT *obj);                             // 0x4418b0
+void TouchObject(OBJECT *obj);                             // 0x441a80
 void MsgPathObjects(int from, char *msg);
 void MsgStart(int from, char *msg);
 char *GameText2(char *section, char *key);                   // 0x4b4ea0
@@ -176,7 +176,7 @@ void Unknown475460(OBJECT *obj);                             // 0x475460
 void MsgObjectB(int from, char *msg);
 void MsgObjects2(int from, char *msg);
 int NewDoor(void);                                           // 0x466df0
-void Unknown4b8f30(void);                                    // 0x4b8f30
+void LoadProgressNow(void);                                    // 0x4b8f30
 void MsgText(int from, char *msg);
 int PlayBells(char *text);                                   // 0x426020
 void ShowText(char *text, int color, int unknown);           // 0x462cb0
@@ -288,7 +288,7 @@ void MsgRespawn(int from, char *msg)
 {
     g_96c42c = 0xff;
     OBJF(g_Player, int, 0x248) = 1;
-    PlaceObject(g_RespawnEffect, &g_Player->pos);
+    PlaySound2(g_RespawnEffect, &g_Player->pos);
 }
 
 // 0x41a9a0: the server turns an attribute of the classes off.
@@ -625,7 +625,7 @@ void MsgSound(int from, char *msg)
         s = FindSound(p, g_SoundCache);
         SpawnEffect(0, 0, &pos, sound);
         if (s)
-            PlaceObject(s, &pos);
+            PlaySound2(s, &pos);
     }
 }
 
@@ -701,7 +701,7 @@ void MsgObjectB(int from, char *msg)
     u285 = MSGREAD(p, char);
     u284 = MSGREAD(p, char);
     obj = &g_ObjectsB[id];
-    Unknown4b8f30();
+    LoadProgressNow();
     memset(obj, 0, sizeof(OBJECT));
     obj->flags = flags;
     obj->pos.x = x;
@@ -733,7 +733,7 @@ void MsgObjectB(int from, char *msg)
             obj->info->home.y = home2;
         }
     }
-    Unknown441a80(obj);
+    TouchObject(obj);
     if (flags & 4) {
         obj->health = 0;
         obj->flags |= 8;
@@ -829,7 +829,7 @@ void MsgObject(int from, char *msg)
     n = ((char *)obj - (char *)g_ObjectsB) / sizeof(OBJECT);
     if (n >= g_NumObjectsB)
         g_NumObjectsB = n + 1;
-    Unknown441a80(obj);
+    TouchObject(obj);
     Unknown475460(obj);
 }
 
@@ -852,7 +852,7 @@ void MsgObjects2(int from, char *msg)
 
     if (g_ClientLevel < 2)
         g_ClientLevel = 2;
-    Unknown4b8f30();
+    LoadProgressNow();
     p = msg;
     first = MSGREAD(p, short);
     count = MSGREAD(p, short);
@@ -911,7 +911,7 @@ void MsgObjects2(int from, char *msg)
                     }
                 }
             }
-            Unknown441a80(obj);
+            TouchObject(obj);
         }
     }
     if (first + count >= g_NumObjects2)
@@ -946,7 +946,7 @@ void MsgPathObjects(int from, char *msg)
         obj->func22c = OBJF(&g_ObjDefs[def], OBJFN, 0x10c);
         obj->func224 = OBJF(&g_ObjDefs[def], OBJFN, 0x12c);
         OBJF(obj, OBJFN, 0x228) = OBJF(&g_ObjDefs[def], OBJFN, 0x130);
-        Unknown441a80(obj);
+        TouchObject(obj);
     }
     if (m->count + m->first >= g_NumPathObjects)
         g_NumPathObjects = m->count + m->first;
@@ -974,7 +974,7 @@ void MsgUnknown41bfb0(int from, char *msg)
 void MsgUnknown41bfc0(int from, char *msg)
 {
     if (!g_Replay)
-        Unknown4418b0(&g_Objects[*(short *)msg]);
+        FreeObject(&g_Objects[*(short *)msg]);
 }
 
 // 0x41bff0

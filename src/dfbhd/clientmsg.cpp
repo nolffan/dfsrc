@@ -50,8 +50,7 @@ int BuildText(char *buf, int size, char *s);
 void FireArty(OBJECT *obj, struct ARTYPOS *pos, int kind);   // 0x43cb00
 void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void Unknown45f8b0(int a);                                   // 0x45f8b0
-void SetGameScreen(int a, int b, int c, int d, int e);       // 0x45f8c0
-void ShowMessage(void *text);                                // 0x462cb0
+void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
 void *FormatText(char *group, char *id, int color, int unknown); // 0x4b4e50
 void PlaySample(int sound);                                  // 0x4be3a0
@@ -529,15 +528,17 @@ void MsgArty(int from, char *msg)
     }
 }
 
-// 0x420ab0: the answer to a fire mission request.
+// 0x420ab0: the answer to a fire mission request. Not placed yet (ours 91
+// bytes, retail 100): retail probably gives Report (0x462eb0) its color and
+// time too; the calls here give only the text.
 void MsgFireMission(int from, char *msg)
 {
     if (*msg) {
         PlaySample(g_SoundOk);
-        ShowMessage(FormatText("Fire Missions", "REQUESTOK", g_ReportColor2, 0x3a2));
+        ((void (*)(void *))Report)(FormatText("Fire Missions", "REQUESTOK", g_ReportColor2, 0x3a2));
     } else {
         PlaySample(g_SoundDenied);
-        ShowMessage(FormatText("Fire Missions", "REQUESTDENIED", g_ReportColor2, 0x3a2));
+        ((void (*)(void *))Report)(FormatText("Fire Missions", "REQUESTDENIED", g_ReportColor2, 0x3a2));
     }
 }
 
@@ -583,7 +584,7 @@ void MsgSide(int from, char *msg)
 void MsgUnknown420be0(int from, char *msg)
 {
     if (!g_Replay)
-        SetGameScreen(3, 0, 0, 0, 0);
+        QueueCommand(3, 0, 0, 0, 0);
 }
 
 // 0x420c00: the names of the server and of the player.
@@ -629,7 +630,7 @@ void MsgEnd(int from, char *msg)
     if (!g_Replay) {
         switch (*msg) {
         case 2:
-            SetGameScreen(0x2e, 0, 0, 0, 0);
+            QueueCommand(0x2e, 0, 0, 0, 0);
             return;
         case 3:
             g_GameScreen = 7;
@@ -644,7 +645,7 @@ void MsgEnd(int from, char *msg)
             g_GameScreen = 11;
             return;
         }
-        SetGameScreen(3, 0, 0, 0, 0);
+        QueueCommand(3, 0, 0, 0, 0);
     }
 }
 
@@ -2379,7 +2380,7 @@ void Unknown4240c0(void)
                 dt = time(0) - g_7c726c;
                 tm = time(0);
                 if (t2 - g_7c7264 > 10000 && dt < 9) {
-                    SetGameScreen(3, 0, 0, 0, 0);
+                    QueueCommand(3, 0, 0, 0, 0);
                     g_GameScreen = 6;
                 }
                 g_7c7268 = t1;
