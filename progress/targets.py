@@ -107,8 +107,12 @@ TARGETS = [
          # The same source as dfbhd.exe, linked seven minutes later, without
          # IBrowse.dll (its import table does not name it, and its Rich
          # header has no implib 7.10 row); the "Large Install" setup type
-         # copies it from the disc. provisional: libcmt.lib from sprintf.obj
-         # (0x5bbd7f)
+         # copies it from the disc. While the game does not link, it is
+         # scored from the objects of dfbhd.exe, as dfbhd.exe is: the code
+         # of the two links is the same, only the addresses differ (the
+         # browser's code is not in it). provisional: libcmt.lib from
+         # sprintf.obj (0x5bbd7f)
+         partial_objs=["src/built/Release/dfbhd/*.obj"],
          app=[(0x00401000, 0x005bbd7f)],
          middleware=[(0x00574430, 0x005a3f42 + D3DX_SIZE_INFLATE_FAST)],
          third_party=["d3dx8.lib"]),
