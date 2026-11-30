@@ -237,6 +237,133 @@ void joy_FreeAll(void)
         joy_Free(d);
 }
 
+/* 0x56b180: reads the axes, the buttons and the POV hats of a joystick
+ * (DirectInput or joyGetPosEx); its flag 1 says that it answers. */
+void joy_Read(JOYDEV *d)
+{
+    JOYINFOEX ji;
+    DIJOYSTATE2 js;
+    int i;
+
+    if (!d)
+        return;
+    d->pov[0] = 0xffff;
+    d->pov[1] = 0xffff;
+    d->pov[2] = 0xffff;
+    d->pov[3] = 0xffff;
+    d->buttons[0] = 0;
+    d->buttons[1] = 0;
+    d->buttons[2] = 0;
+    d->buttons[3] = 0;
+    d->axis[0] = 0;
+    d->axis[1] = 0;
+    d->axis[3] = 0;
+    d->axis[4] = 0;
+    d->axis[2] = 0x3ff;
+    d->axis[5] = 0;
+    if (d->type == JOY_DINPUT) {
+        if (!(d->flags & 1) || !d->dev)
+            return;
+        i = IDirectInputDevice8_Acquire(d->dev);
+        if (i != DI_OK && i != S_FALSE)
+            return;
+        if (IDirectInputDevice8_Poll(d->dev) < 0)
+            return;
+        memset(&js, 0, sizeof(js));
+        js.rgdwPOV[0] = 0xffff;
+        js.rgdwPOV[1] = 0xffff;
+        js.rgdwPOV[2] = 0xffff;
+        js.rgdwPOV[3] = 0xffff;
+        js.lX = 0;
+        js.lY = 0;
+        js.lZ = 0;
+        js.lRz = 0;
+        js.lRx = 0;
+        js.lRy = 0;
+        js.rglSlider[0] = -1023;
+        js.rglSlider[1] = 0;
+        if (IDirectInputDevice8_GetDeviceState(d->dev, sizeof(js), &js) < 0)
+            return;
+        for (i = 0; i < 128; i++)
+            d->buttons[i >> 5] |= (js.rgbButtons[i] >> 7) << (i & 31);
+        if (d->flags & 8)
+            d->pov[0] = js.rgdwPOV[0];
+        if (d->flags & 0x10)
+            d->pov[1] = js.rgdwPOV[1];
+        if (d->flags & 0x20)
+            d->pov[2] = js.rgdwPOV[2];
+        if (d->flags & 0x40)
+            d->pov[3] = js.rgdwPOV[3];
+        d->axis[0] = js.lX;
+        d->axis[1] = js.lY;
+        d->axis[2] = js.rglSlider[0];
+        d->axis[5] = js.lRz;
+        d->axis[3] = js.lRx;
+        d->axis[4] = js.lRy;
+        d->axis[6] = js.lZ;
+        d->axis[7] = js.rglSlider[1];
+    } else if (d->type == JOY_WINMM) {
+        memset(&ji, 0, sizeof(ji));
+        ji.dwSize = sizeof(ji);
+        ji.dwFlags = JOY_RETURNALL | JOY_RETURNCENTERED;
+        ji.dwButtons = 0;
+        ji.dwXpos = 0;
+        ji.dwYpos = 0;
+        ji.dwZpos = 0x3ff;
+        ji.dwRpos = -d->rzOffset;
+        ji.dwUpos = 0;
+        ji.dwVpos = 0;
+        ji.dwPOV = 0xffff;
+        if (joyGetPosEx(d->id, &ji)) {
+            d->flags &= ~1;
+            return;
+        }
+        d->flags |= 1;
+        if (ji.dwButtons & JOY_BUTTON1)
+            d->buttons[0] |= 0x2;
+        if (ji.dwButtons & JOY_BUTTON2)
+            d->buttons[0] |= 0x4;
+        if (ji.dwButtons & JOY_BUTTON3)
+            d->buttons[0] |= 0x8;
+        if (ji.dwButtons & JOY_BUTTON4)
+            d->buttons[0] |= 0x10;
+        if (ji.dwButtons & JOY_BUTTON5)
+            d->buttons[0] |= 0x20;
+        if (ji.dwButtons & JOY_BUTTON6)
+            d->buttons[0] |= 0x40;
+        if (ji.dwButtons & JOY_BUTTON7)
+            d->buttons[0] |= 0x80;
+        if (ji.dwButtons & JOY_BUTTON8)
+            d->buttons[0] |= 0x100;
+        if (ji.dwButtons & JOY_BUTTON9)
+            d->buttons[0] |= 0x200;
+        if (ji.dwButtons & JOY_BUTTON10)
+            d->buttons[0] |= 0x400;
+        if (ji.dwButtons & JOY_BUTTON11)
+            d->buttons[0] |= 0x800;
+        if (ji.dwButtons & JOY_BUTTON12)
+            d->buttons[0] |= 0x1000;
+        if (ji.dwButtons & JOY_BUTTON13)
+            d->buttons[0] |= 0x2000;
+        if (ji.dwButtons & JOY_BUTTON14)
+            d->buttons[0] |= 0x4000;
+        if (ji.dwButtons & JOY_BUTTON15)
+            d->buttons[0] |= 0x8000;
+        if (ji.dwButtons & JOY_BUTTON16)
+            d->buttons[0] |= 0x10000;
+        d->axis[0] = (short)ji.dwXpos;
+        d->axis[1] = (short)ji.dwYpos;
+        d->axis[3] = 0;
+        d->axis[4] = 0;
+        if (d->flags & 2)
+            d->axis[2] = (short)ji.dwZpos;
+        if (d->flags & 4)
+            d->axis[5] = (short)d->rzOffset + (short)ji.dwRpos;
+        if (d->flags & 8)
+            d->pov[0] = ji.dwPOV & 0xffff;
+    }
+}
+
 /* 0x56b4a0: the first joystick that works, else the last one. */
 JOYDEV *joy_Best(void)
 {
@@ -285,4 +412,70 @@ void joy_Done(void)
 void joy_SetDeadZone(int n)
 {
     g_JoyDeadZone = n;
+}
+
+/* An axis of 0..0xffff as -1023..1023, with a dead zone of 0x800 around
+ * the centre. */
+static __inline int joy_Scale(int v)
+{
+    v -= 0x8000;
+    if (v < 0) {
+        v += 0x800;
+        if (v > 0)
+            v = 0;
+        v = (v * 2182 + 0x8000) >> 16;
+    }
+    if (v > 0) {
+        v -= 0x800;
+        if (v < 0)
+            v = 0;
+        v = (v * 2182 + 0x8000) >> 16;
+    }
+    return v & 0xffff;
+}
+
+/* 0x56b5b0: reads the selected joystick and makes its axes and bits (the
+ * buttons, then the POV hats); the bits 160..319 keep only the buttons
+ * that are still down. */
+void joy_Update(void)
+{
+    JOYDEV *d = g_JoySel;
+    int i;
+
+    if (!d) {
+        joy_ClearState();
+        return;
+    }
+    joy_Read(d);
+    if (!(d->flags & 1)) {
+        joy_ClearState();
+        return;
+    }
+    for (i = 0; i < 128; i++) {
+        if (d->buttons[i >> 5] & (1 << (i & 31)))
+            joy_SetBit(i);
+        else
+            joy_ClearBit(i);
+    }
+    if (d->flags & 8)
+        joy_SetPov(d->pov[0], 0x80);
+    if (d->flags & 0x10)
+        joy_SetPov(d->pov[1], 0x84);
+    if (d->flags & 0x20)
+        joy_SetPov(d->pov[2], 0x88);
+    if (d->flags & 0x40)
+        joy_SetPov(d->pov[3], 0x8c);
+    s_Data.axis[0] = joy_Scale(d->axis[0]);
+    s_Data.axis[1] = joy_Scale(d->axis[1]);
+    s_Data.axis[2] = joy_Scale(d->axis[2]);
+    s_Data.axis[3] = joy_Scale(d->axis[5]);
+    s_Data.axis[4] = joy_Scale(d->axis[3]);
+    s_Data.axis[5] = joy_Scale(d->axis[4]);
+    s_Data.axis[6] = (short)d->axis[6];
+    s_Data.axis[7] = (short)d->axis[7];
+    s_Data.bits[5] &= s_Data.bits[0];
+    s_Data.bits[6] &= s_Data.bits[1];
+    s_Data.bits[7] &= s_Data.bits[2];
+    s_Data.bits[8] &= s_Data.bits[3];
+    s_Data.bits[9] &= s_Data.bits[4];
 }

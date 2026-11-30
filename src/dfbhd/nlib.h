@@ -218,14 +218,13 @@ typedef struct JOYDEV {
     GUID guidInstance;                  /* +0x14 */
     GUID guidProduct;                   /* +0x24 */
     UINT id;                            /* +0x34, of joyGetPosEx */
-    BYTE flags;                         /* +0x38: 1 attached, then its axes */
-    BYTE unknown39[3];
-    int unknown3c[8];
+    DWORD flags;                        /* +0x38: 1 attached, then its axes */
+    int axis[8];                        /* +0x3c: X, Y, slider 0, Rx, Ry, Rz, Z, slider 1 */
     DWORD pov[4];                       /* +0x5c */
     DWORD buttons[4];                   /* +0x6c */
     int unknown7c;
     LPDIRECTINPUTDEVICE8 dev;           /* +0x80 */
-    int unknown84;
+    int rzOffset;                       /* +0x84, of the R axis of joyGetPosEx */
 } JOYDEV;
 #define JOY_DINPUT 1
 #define JOY_WINMM 2
@@ -236,7 +235,9 @@ typedef struct JOYLIST {
 } JOYLIST;
 extern JOYDEV *g_JoySel;                                           /* 0xe9382c */
 extern LPDIRECTINPUT8 g_DirectInput;                               /* 0xe93830 */
+void joy_Read(JOYDEV *d);                                          /* 0x56b180 */
 #endif
+void joy_Update(void);                                             /* 0x56b5b0 */
 /* audiowav.c: the mixer (_text, assembly: registers) and the wave files. */
 extern int g_SndOn;                                                /* 0xf644d0 */
 extern int g_SndMode;                                              /* 0xf64eac */
@@ -317,6 +318,7 @@ extern int g_RevSize;                                              /* 0xf64ea8 *
 void *reverb_Load(char *name);                                     /* 0x56bbd0 */
 int ff_Open(void);                                                 /* 0x56c110 */
 void ff_StopForce(void);                                           /* 0x56c430 */
+void ff_SetSpring(int x, int y, unsigned int time, int shake);     /* 0x56c440 */
 void ff_StopSpring(void);                                          /* 0x56c610 */
 void ff_SetPeriodic(int v);                                        /* 0x56c630 */
 void ff_StopPeriodic(void);                                        /* 0x56c710 */

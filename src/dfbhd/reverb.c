@@ -3,7 +3,7 @@
  * direction, a periodic force, conditions; a list of the devices that
  * have them).
  * Reconstructed for dfsrc from dfbhd.exe (0x56bbd0..0x56c8e0); a C object
- * of NovaLogic's C library. ff_Create 0x56bc50 is todo.
+ * of NovaLogic's C library.
  */
 
 #define DIRECTINPUT_VERSION 0x0800
@@ -21,6 +21,8 @@ typedef struct FFDEV {
     LPDIRECTINPUTEFFECT fx[5];          /* +0x1c */
     int caps[4];                        /* +0x30 */
 } FFDEV;
+
+extern LPDIRECTINPUTDEVICE8 g_JoyDevice;   /* joystick.c, at 0xf64ebc */
 
 int g_FFOn = 1;
 
@@ -40,6 +42,7 @@ static int s_Unknown88 = 0;
 static FFDEV *s_Head = 0;
 static FFDEV *s_Tail = 0;
 static int s_Count = 0;
+static int s_Axes = 0;
 static FFDEV *s_Cur = 0;
 
 FFDEV *ff_Create(GUID *g);
@@ -70,6 +73,144 @@ BOOL CALLBACK ff_CountAxes(LPCDIDEVICEOBJECTINSTANCE o, LPVOID count)
     if (o->dwFlags & DIDOI_FFACTUATOR)
         (*(int *)count)++;
     return DIENUM_CONTINUE;
+}
+
+/* 0x56bc50: adds the device of the GUID to the list (on the joystick's
+ * device of DirectInput) and makes its five effects: a constant force, a
+ * spring (a constant force and a square wave with an envelope), a sine
+ * wave, a shake (a square wave with an envelope). */
+FFDEV *ff_Create(GUID *g)
+{
+    DIEFFECT e;
+    DWORD axes[2] = { DIJOFS_X, DIJOFS_Y };
+    LONG dir[2] = { 0, 0 };
+    DICONSTANTFORCE cf = { 0 };
+    DIPERIODIC per = { 10000, 0, 0, 50000 };
+    DIENVELOPE env = { sizeof(DIENVELOPE), 0, 0, 0, 0 };
+    DIPROPDWORD prop;
+    FFDEV *d;
+
+    if (!g)
+        return 0;
+    memset(&e, 0, sizeof(e));
+    d = malloc(sizeof(FFDEV));
+    if (!d)
+        return 0;
+    d->prev = s_Tail;
+    d->next = 0;
+    if (d->prev)
+        d->prev->next = d;
+    else
+        s_Head = d;
+    if (d->next)
+        d->next->prev = d;
+    else
+        s_Tail = d;
+    s_Count++;
+    d->guid = *g;
+    d->dev = 0;
+    d->fx[0] = 0;
+    d->fx[1] = 0;
+    d->fx[2] = 0;
+    d->fx[3] = 0;
+    d->fx[4] = 0;
+    d->caps[0] = 0;
+    d->caps[1] = 0;
+    d->caps[2] = 0;
+    d->caps[3] = 0;
+    d->dev = g_JoyDevice;
+    prop.diph.dwSize = sizeof(DIPROPDWORD);
+    prop.diph.dwHeaderSize = sizeof(DIPROPHEADER);
+    prop.diph.dwObj = 0;
+    prop.diph.dwHow = DIPH_DEVICE;
+    prop.dwData = DIPROPAUTOCENTER_ON;
+    IDirectInputDevice8_SetProperty(d->dev, DIPROP_AUTOCENTER, &prop.diph);
+    IDirectInputDevice8_EnumObjects(d->dev, ff_CountAxes, &s_Axes, DIDFT_AXIS);
+
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = INFINITE;
+    e.dwSamplePeriod = 0;
+    e.dwGain = DI_FFNOMINALMAX;
+    e.dwTriggerButton = DIEB_NOTRIGGER;
+    e.dwTriggerRepeatInterval = 0;
+    e.dwStartDelay = 0;
+    e.cAxes = 2;
+    e.rgdwAxes = axes;
+    e.rglDirection = dir;
+    e.lpEnvelope = 0;
+    e.cbTypeSpecificParams = sizeof(cf);
+    e.lpvTypeSpecificParams = &cf;
+    d->caps[0] = IDirectInputDevice8_CreateEffect(d->dev, &GUID_ConstantForce, &e, &d->fx[0], 0) >= 0;
+
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = 1;
+    e.dwSamplePeriod = 0;
+    e.dwGain = DI_FFNOMINALMAX;
+    e.dwTriggerButton = DIEB_NOTRIGGER;
+    e.dwTriggerRepeatInterval = 0;
+    e.dwStartDelay = 0;
+    e.cAxes = 2;
+    e.rgdwAxes = axes;
+    e.rglDirection = dir;
+    e.lpEnvelope = &env;
+    e.cbTypeSpecificParams = sizeof(cf);
+    e.lpvTypeSpecificParams = &cf;
+    IDirectInputDevice8_CreateEffect(d->dev, &GUID_ConstantForce, &e, &d->fx[1], 0);
+
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = 1;
+    e.dwSamplePeriod = 0;
+    e.dwGain = DI_FFNOMINALMAX;
+    e.dwTriggerButton = DIEB_NOTRIGGER;
+    e.dwTriggerRepeatInterval = 0;
+    e.dwStartDelay = 0;
+    e.cAxes = 2;
+    e.rgdwAxes = axes;
+    e.rglDirection = dir;
+    e.lpEnvelope = &env;
+    e.cbTypeSpecificParams = sizeof(per);
+    e.lpvTypeSpecificParams = &per;
+    IDirectInputDevice8_CreateEffect(d->dev, &GUID_Square, &e, &d->fx[2], 0);
+    if (d->fx[1] && d->fx[2])
+        d->caps[1] = 1;
+    else
+        d->caps[1] = 0;
+
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = 1;
+    e.dwSamplePeriod = 0;
+    e.dwGain = DI_FFNOMINALMAX;
+    e.dwTriggerButton = DIEB_NOTRIGGER;
+    e.dwTriggerRepeatInterval = 0;
+    e.dwStartDelay = 0;
+    e.cAxes = 2;
+    e.rgdwAxes = axes;
+    e.rglDirection = dir;
+    e.lpEnvelope = 0;
+    e.cbTypeSpecificParams = sizeof(per);
+    e.lpvTypeSpecificParams = &per;
+    d->caps[2] = IDirectInputDevice8_CreateEffect(d->dev, &GUID_Sine, &e, &d->fx[3], 0) >= 0;
+
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = 1;
+    e.dwSamplePeriod = 0;
+    e.dwGain = DI_FFNOMINALMAX;
+    e.dwTriggerButton = DIEB_NOTRIGGER;
+    e.dwTriggerRepeatInterval = 0;
+    e.dwStartDelay = 0;
+    e.cAxes = 2;
+    e.rgdwAxes = axes;
+    e.rglDirection = dir;
+    e.lpEnvelope = &env;
+    e.cbTypeSpecificParams = sizeof(per);
+    e.lpvTypeSpecificParams = &per;
+    d->caps[3] = IDirectInputDevice8_CreateEffect(d->dev, &GUID_Square, &e, &d->fx[4], 0) >= 0;
+    return d;
 }
 
 /* 0x56c050 */
