@@ -168,6 +168,14 @@ SOURCE=.\netmsg.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\script.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\serverlog.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\gameloop.cpp
 # End Source File
 # Begin Source File

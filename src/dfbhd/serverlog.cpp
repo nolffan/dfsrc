@@ -1,0 +1,178 @@
+// serverlog.cpp -- the log of the game server: the globals of the server
+// that have constructors, the state of the server and the time in each
+// state, the punt log (_PUNT.TXT) and the server log (_svrlog.txt, 20
+// lines at a time).
+// Reconstructed for dfsrc from dfbhd.exe (0x498260..0x4991e0). The name
+// of the file is ours.
+
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <time.h>
+#include "game.h"
+#include "server.h"
+
+extern "C" {
+void Unknown4322c0(char *file, char *text);                  // 0x4322c0
+void ServerStatusReport(void);                               // 0x498a80
+void ServerLog(SVRPLAYER *pl, char *a, char *b);
+void ServerReset(void);
+void ServerLogLine(char *text);
+void ServerClearPlayers(void);
+}
+
+// 0x498260 (its destructor 0x498280)
+CLINKS g_ServerLinks;                                        // 0x9e4728
+// 0x498290 (its destructor 0x4982b0)
+CUnknown431640 g_Unknown9eab08;                              // 0x9eab08
+// 0x4982c0 (its destructor 0x4982e0)
+CLock g_ServerLock;                                          // 0x9eaad0
+// 0x4982f0 (its destructor 0x498310)
+CLock g_ServerLock2;                                         // 0x9ea7b8
+// 0x498320 (its destructor 0x498390)
+SVRSTATUS g_ServerStatus;                                    // 0x9e4748
+
+// 0x4983f0: three values that start at 0.
+struct SVRCOUNTS {
+    int a, b, c;
+    SVRCOUNTS()
+    {
+        a = 0;
+        b = 0;
+        c = 0;
+    }
+};
+
+SVRCOUNTS g_ServerCounts;                                    // 0x9e06a8
+
+extern int g_PuntLog;                                        // 0x9ed5f4
+extern SERVER *g_Server;                                     // 0x9ed600
+int g_LogCount;                                              // 0x9ed604
+int g_LogOn;                                                 // 0x9ed608
+char g_LogLines[20][512];                                    // 0x9eab18
+
+// The time as a text, without the end of the line.
+static inline char *TimeText(char *buf)
+{
+    time_t t;
+    char *p;
+    int n;
+
+    if (buf) {
+        time(&t);
+        strcpy(buf, ctime(&t));
+        n = strlen(buf);
+        for (p = &buf[n - 1]; n > 0; n--) {
+            if (isdigit(*p))
+                break;
+            *p-- = 0;
+        }
+    }
+    return buf;
+}
+
+// near: retail computes the end pointer of the time after its test of the
+// length.
+// 0x498410: a line of the punt log: the time, the player and two texts.
+void ServerLog(SVRPLAYER *pl, char *a, char *b)
+{
+    char line[512];
+    char now[512];
+
+    TimeText(now);
+    if (pl)
+        sprintf(line, "%s : %2.2ld : \"%s\" : %s : %s", now, pl->id, pl->name, a, b);
+    else
+        sprintf(line, "%s : %s : %s", now, a, b);
+    if (g_PuntLog)
+        Unknown4322c0("_PUNT.TXT", line);
+}
+
+// 0x498510: the server changes to the state s; it adds the time of the
+// last state.
+void SVRSTATUS::SetState(int s)
+{
+    int now;
+
+    if (state == s)
+        return;
+    now = GetTickCount();
+    switch (state) {
+    case 1:
+        times[0] += now - time;
+        break;
+    case 2:
+        times[1] += now - time;
+        break;
+    case 3:
+        times[2] += now - time;
+        break;
+    case 4:
+        times[3] += now - time;
+        if (s == 1)
+            count1++;
+        break;
+    }
+    state = s;
+    time = now;
+    if (s == 4)
+        count4++;
+}
+
+// near: retail stores the tick count before the other fields of Reset;
+// ours after them.
+// 0x499010: the end of the server: the last report of its state.
+void ServerReset(void)
+{
+    g_ServerStatus.SetState(0);
+    ServerStatusReport();
+    g_ServerStatus.Reset();
+}
+
+// 0x499080: keeps a line of the server log; each 20 lines go to the file
+// with the date and the time.
+void ServerLogLine(char *text)
+{
+    SYSTEMTIME st;
+    FILE *f;
+    int n;
+    int i;
+
+    if (!g_LogOn)
+        return;
+    n = strlen(text);
+    if (n >= 512)
+        n = 511;
+    strncpy(g_LogLines[g_LogCount], text, n);
+    if (++g_LogCount < 20)
+        return;
+    f = fopen("_svrlog.txt", "a");
+    if (!f)
+        return;
+    for (i = 0; i < 20; i++) {
+        fwrite(g_LogLines[i], 1, strlen(g_LogLines[i]), f);
+        GetLocalTime(&st);
+        fprintf(f, " - %i/%i/%i, %i:%02i:%02i\n", st.wMonth, st.wDay, st.wYear, st.wHour,
+                st.wMinute, st.wSecond);
+    }
+    fclose(f);
+    g_LogCount = 0;
+    memset(g_LogLines, 0, sizeof(g_LogLines));
+}
+
+// 0x4991a0: clears three values of each player.
+void ServerClearPlayers(void)
+{
+    SVRPLAYER *pl;
+    int i;
+
+    if (!g_Server)
+        return;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        OBJ_FIELD(pl, int, 0xadb40) = 0;
+        OBJ_FIELD(pl, short, 0xadb44) = 0;
+        OBJ_FIELD(pl, short, 0xadb46) = 0;
+    }
+}

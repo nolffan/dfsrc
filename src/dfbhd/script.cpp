@@ -1,0 +1,2124 @@
+// script.cpp -- the mission scripts: the conditions and the commands of a
+// script (the table of their names at .data 0x63d0c8: a name of 12
+// characters, the function and the count of its arguments), the speech of
+// a script, the state that a save game keeps.
+// Reconstructed for dfsrc from dfbhd.exe (0x494400..0x498260). The name
+// of the file is ours.
+
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "object.h"
+#include "objtype.h"
+#include "nlib.h"
+#include "script.h"
+
+extern "C" {
+int Unknown563790(int dist, int range, int a, int b);        // 0x563790
+void *Unknown562a90(char *name, int *a, int *b, int *c);     // 0x562a90
+void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
+void Unknown4be350(int sound, int a, int b);                 // 0x4be350
+int Unknown441360(int id);                                   // 0x441360
+int Unknown4413f0(int id);                                   // 0x4413f0
+int Unknown404c70(OBJECT *obj);                              // 0x404c70
+void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0
+int Unknown4d4880(OBJECT *obj);                              // 0x4d4880
+void Unknown407320(OBJECT *obj);                             // 0x407320
+void Unknown4d4480(OBJECT *obj, int attach);                 // 0x4d4480
+void Unknown44b980(VEHMSG *msg);                             // 0x44b980
+void Unknown440900(int a, int b, int c);                     // 0x440900
+void Unknown43e0c0(int a, int b, int c);                     // 0x43e0c0
+void ShowMessage2(char *text, int color, int time);          // 0x462cb0
+void ShowMessage(char *text, int color, int time);           // 0x462eb0
+
+int Unknown43f9b0(int id);                                   // 0x43f9b0
+int Unknown440f90(int id);                                   // 0x440f90
+int Unknown43d570(int group);                                // 0x43d570
+int Unknown43f3a0(int group);                                // 0x43f3a0
+void Unknown4f54c0(int *color, int time);                    // 0x4f54c0
+void Unknown4fc100(float a, float b, int c);                 // 0x4fc100
+void Unknown43f040(int a, int b);                            // 0x43f040
+void Unknown440cf0(int a, int b);                            // 0x440cf0
+void Unknown446730(int a);                                   // 0x446730
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
+int Random(void);                                            // 0x55e820
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
+int Unknown472290(VECTOR *pos, int a, int b, int c);         // 0x472290
+int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
+char *AnimName(int id);                                      // 0x4114b0
+
+void ScriptSpeech(void *sound);
+void ScriptSay(char *name, OBJECT *obj);
+int ScElapse(int *t);
+int ScChain(int *t);
+int ScPrevious(void);
+int ScLink(int *n, int *t);
+int ScOnTick(int *t);
+int ScPast(int *t);
+int ScBefore(int *t);
+int ScOutside(void);
+int ScSquadEvent(int *id);
+int ScArea(int *id);
+int ScArea3D(int *id);
+int ScLocation(int *id);
+int ScGroupDead(int *group);
+int ScGroupAlive(int *group);
+int ScSSNLoc(int *id, int *loc);
+int ScSSNArea3D(int *id, int *area);
+int ScSSNArea(int *id, int *area);
+int ScSSNGun(int *id);
+int ScEvent(int *n);
+int ScMeRide(int *id);
+int ScSSNRide(int *id);
+int ScSSNRideSSN(int *id, int *id2);
+int ScSSNDead(int *id);
+int ScSSNAlive(int *id);
+int ScSSNWounded(int *id);
+int ScDoorOpen(int *group);
+int ScTrue(int *v);
+int ScFalse(int *v);
+int ScEq(int *a, int *b);
+int ScNe(int *a, int *b);
+int ScLt(int *a, int *b);
+int ScGt(int *a, int *b);
+int ScLe(int *a, int *b);
+int ScGe(int *a, int *b);
+int ScRandom(int *n);
+int ScNever(void);
+int ScWeaponFired(int *n);
+int ScWaveReady(void);
+int ScSquadClear(void);
+int ScSSNFace(int *id, int *face);
+int ScSSNUse(int *id);
+int ScSSNGuard(int *id, int *on);
+int ScSSNTurn(int *id, int *yaw);
+int ScSSN2SSN(int *id, int *node);
+int ScSSNRelease(int *id);
+int ScSSNCSpd(int *id, int *speed);
+int ScSSNPSpd(int *id, int *speed);
+int ScSSNtoWP(int *id, int *wp);
+int ScGtoWP(int *group, int *wp);
+int ScQuake(int *n);
+int ScFlash(void);
+int ScFarFlash(void);
+int ScSet(int *a, int *b);
+int ScAdd(int *a, int *b);
+int ScSub(int *a, int *b);
+int ScInc(int *a);
+int ScDec(int *a);
+int ScSS2SSN(int *sound, int *id);
+int ScSound(int *sound, int *range, int *volume);
+int ScNearAnim(int *anim);
+int ScAnim(int *anim);
+int ScFace(int *face);
+int ScNearFace(int *face);
+int ScSSNAnim(int *id, int *anim);
+int ScWave(char *name, int *range);
+int ScNearWave(char *name, int *range);
+int ScSSNWave(int *id, char *name, int *range);
+int ScSSNRadio(int *id, char *name);
+int ScriptSpeechUpdate(void);
+int ScText(char *text);
+int ScTextN(char *text, int *n);
+int ScConsol(char *text);
+int ScConsolN(char *text, int *n);
+int ScReport(char *text);
+int ScReportN(char *text, int *n);
+int ScKillSSN(int *id);
+int ScRemoveSSN(int *id);
+int ScKill(int *group);
+int ScRemove(int *group);
+int ScColorFade(int *t);
+int ScSun(int *r, int *g, int *b);
+int ScSky(int *r, int *g, int *b);
+int ScGain(int *r, int *g, int *b);
+int ScGround(int *r, int *g, int *b);
+int ScCloud(int *r, int *g, int *b);
+int ScCeiling(int *r, int *g, int *b);
+int ScFloor(int *r, int *g, int *b);
+int ScLightning(int *r, int *g, int *b);
+int ScFogColor(int *r, int *g, int *b);
+int ScSkyFogColor(int *r, int *g, int *b);
+int ScFov(int *v);
+int ScSkySpeed(int *v);
+int ScSkyHeight(int *v);
+int ScFogType(int *v);
+int ScSunFade(int *v, int *t);
+int ScMoveFog(int *v, int *t);
+int ScFogDist(int *v);
+int ScSSNMin(int *id, int *v);
+int ScSSNSpawn(int *id, int *v);
+int ScGroupSpawn(int *group, int *v);
+int ScGroupHP(int *group, int *v);
+int ScSSNHP(int *id, int *v);
+int ScBlockFire(int *n, int *on);
+int ScSSNMax(int *id, int *v);
+int ScSSNAtt(int *id, int *v);
+int ScGroupMin(int *group, int *v);
+int ScGroupMax(int *group, int *v);
+int ScGroupAtt(int *group, int *v);
+int ScOpenDoors(int *group);
+int ScCloseDoors(int *group);
+int ScTeleport(int *a, int *b);
+int ScTeleSSN(int *a, int *b);
+int ScTargetFx(int *a);
+int ScSound2Tgt(int *sound, int *tgt);
+int ScAmmoRain(int *ammo);
+int ScAmmoArea(int *ammo, int *area);
+int ScFxRain(int *fx);
+int ScFx2Tgt(int *fx, int *tgt);
+int ScAmmo2Tgt(int *ammo, int *tgt);
+int ScForceAnim(int *anim);
+void ScriptSave(SCRIPTSTATE *s);
+void ScriptLoad(SCRIPTSTATE *s);
+void ScriptVars(void);
+int ScriptInit(void);
+void ScriptCompile(char *name, unsigned int **code, unsigned int *data, char *text, int size);
+void SetExtension(char *name, char *ext);                     // 0x4c5f90
+int ScriptTick(void);
+int ScriptRun(int code);
+int ScriptFree(void);
+void ScriptSquadEvent(int a, int b, int id, int time);
+}
+
+extern OBJECT *g_Player;                                     // 0x96c290
+extern int g_PlayerLocation;                                 // 0x96c350
+extern char g_96c4b0;                                        // 0x96c4b0
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern AREA g_Areas[128];                                    // 0x70dde8
+extern int g_NumRegions;                                     // 0x70ede8
+extern REGION g_Regions[];                                   // 0x70edf0
+extern GROUPSTATE g_Groups[64];                              // 0x714430
+extern int g_NumEvents;                                      // 0x71574c
+extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
+extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
+extern FACESTATE g_Faces[];                                  // 0xb63e10
+extern int g_Quake;                                          // 0xb635bc
+extern int g_Flash;                                          // 0xb635c8
+extern int g_FarFlash;                                       // 0xb635cc
+extern int g_SoundsOn;                                       // 0x9f2194
+extern int g_DialogVolume;                                   // 0x9f2138
+extern LISTENER g_Listener;                                  // 0x9fbaa0
+extern OBJECT *g_NearObject;                                 // 0x9d7b30
+
+extern int g_Sun;                                            // 0xb63470
+extern int g_Sky;                                            // 0xb634a0
+extern int g_Gain;                                           // 0xb63500
+extern int g_Ground;                                         // 0xb634d0
+extern int g_Cloud;                                          // 0xb633b0
+extern int g_Ceiling;                                        // 0xb63380
+extern int g_Floor;                                          // 0xb633e0
+extern int g_Lightning;                                      // 0xb6337c
+extern int g_FogColor;                                       // 0xb63410
+extern int g_SkyFogColor;                                    // 0xb63440
+extern int g_Fov;                                            // 0xb635a4
+extern int g_SkySpeed;                                       // 0xb635b4
+extern int g_SkyHeight;                                      // 0xb635ac
+extern int g_FogType;                                        // 0xb6357c
+extern int g_FogDist;                                        // 0xb63584
+extern int g_FogDistWant;                                    // 0xb63588
+extern int g_FogDistStep;                                    // 0xb6358c
+extern int g_SunFade;                                        // 0xb63590
+extern int g_SunFadeWant;                                    // 0xb63594
+extern int g_SunFadeStep;                                    // 0xb63598
+extern int g_FogDistMax;                                     // 0xb635b8
+extern int g_ForceAnim;                                      // 0x7c72c4
+int g_ColorFade;                                             // 0x9d7b1c
+extern SCRIPTCMD g_ScriptConds[];                            // 0x63d0c8
+extern SCRIPTCMD g_ScriptCmds[];                             // 0x63d3c0
+unsigned int *g_ScriptCode;                                  // 0x9d7b40
+int g_ScriptPaused;                                          // 0x9d84a4
+unsigned int *g_ScriptData;                                  // 0x9d7b3c
+int g_Unknown9d7b48;                                         // 0x9d7b48
+int g_Unknown9d7b68;                                         // 0x9d7b68
+int g_Unknown9d7b80;                                         // 0x9d7b80
+char g_Unknown9d7a98;                                        // 0x9d7a98
+char g_TokenClass[256];                                      // 0x9d7b94
+int g_Unknown9d7c94;                                         // 0x9d7c94
+unsigned int *g_ScriptEnd;                                   // 0x9d84b0
+int g_Unknown9d9d70;                                         // 0x9d9d70
+int g_Unknown9d9d94;                                         // 0x9d9d94
+extern char g_MissionName[];                                 // 0x9f1f62
+extern int g_GameType;                                       // 0x9f3704
+int g_Unknown9d84a8;                                         // 0x9d84a8
+int g_ScriptResult;                                          // 0x9d9d88
+int g_SpeechRange;                                           // 0x9d7b38
+int g_RandomValue;                                           // 0x9d7b44
+int g_SquadA;                                                // 0x9d7b54
+int g_SquadB;                                                // 0x9d7b78
+int g_ScriptLine;                                            // 0x9d7b7c
+int g_SpeechVolume;                                          // 0x9d84b4
+int g_SquadIndex;                                            // 0x9d84b8
+SCRIPTSTATE g_ScriptState;                                   // 0x9d84c0
+void *g_SpeechFile;                                          // 0x9d9d68
+int g_SpeechPitch;                                           // 0x9d9d80
+void *g_SpeechWave;                                          // 0x9d9d90
+void *g_Speech;                                              // 0x9dadc8
+OBJECT *g_SpeechObj;                                         // 0x9dadcc
+OBJECT *g_SpeechObj2;                                        // 0x9dadd0
+
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
+// near: snd_Unknown56bba0 has char parameters in nlib.h; retail passes
+// ints (it keeps the `and $0xff` of vol & 0xff).
+// 0x494400: plays the speech of a script with the distance and the pan
+// of the object that speaks.
+void ScriptSpeech(void *sound)
+{
+    int dx, dy, dz;
+    int dist;
+    int pan;
+    int vol;
+
+    if (g_SpeechObj == g_Player) {
+        dist = 0;
+        pan = 0;
+    } else {
+        dx = g_SpeechObj->pos.x - g_Listener.x;
+        dy = g_SpeechObj->pos.y - g_Listener.y;
+        dz = g_SpeechObj->pos.z - g_Listener.z;
+        dist = Length3(abs(dx), abs(dy), abs(dz));
+        if (abs(dx) + abs(dy) < 0x4000)
+            pan = 0;
+        else
+            pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
+    }
+    vol = Unknown563790(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
+    g_Speech = (void *)snd_Unknown56bba0(0, sound, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
+}
+
+// 0x4944f0: an object says a sound of the speech bank.
+void ScriptSay(char *name, OBJECT *obj)
+{
+    if (g_Speech) {
+        PlaySound3((int)name, &obj->pos, obj);
+        return;
+    }
+    snd_Unknown56ba40(0);
+    if (g_SpeechWave)
+        fmem_Free(g_SpeechWave);
+    g_SpeechWave = 0;
+    g_SpeechObj = obj;
+    g_SpeechObj2 = obj;
+    g_SpeechFile = Unknown562a90(name, &g_SpeechPitch, &g_SpeechVolume, &g_SpeechRange);
+    ScriptSpeech(g_SpeechFile);
+}
+
+// 0x494570: "elapse t": t after the line became true.
+int ScElapse(int *t)
+{
+    if (g_ScriptState.times[g_ScriptLine] != -1
+        && g_ScriptState.time - g_ScriptState.times[g_ScriptLine] - *t < 0)
+        return 0;
+    return 1;
+}
+
+// 0x4945a0: "chain t": t after the line before became true, when it
+// became true after this one.
+int ScChain(int *t)
+{
+    if (g_ScriptLine < 1)
+        return 0;
+    if (g_ScriptState.times[g_ScriptLine - 1] == -1)
+        return 0;
+    if (g_ScriptState.times[g_ScriptLine] - g_ScriptState.times[g_ScriptLine - 1] >= 0)
+        return 0;
+    return g_ScriptState.time - g_ScriptState.times[g_ScriptLine - 1] - *t >= 0;
+}
+
+// 0x4945f0: "previous"
+int ScPrevious(void)
+{
+    int start;
+
+    if (g_ScriptLine < 1)
+        return 0;
+    start = g_ScriptState.times[g_ScriptLine - 1];
+    if (start == -1)
+        return 0;
+    if (g_ScriptState.times[g_ScriptLine] - start >= 0)
+        return 0;
+    return g_ScriptState.time - start >= 0;
+}
+
+// 0x494630: "link n t": as chain, with the line n lines away.
+int ScLink(int *n, int *t)
+{
+    if (*n + g_ScriptLine < 1)
+        return 0;
+    if (g_ScriptState.times[*n + g_ScriptLine] == -1)
+        return 0;
+    if (g_ScriptState.times[g_ScriptLine] - g_ScriptState.times[*n + g_ScriptLine] >= 0)
+        return 0;
+    return g_ScriptState.time - g_ScriptState.times[*n + g_ScriptLine] - *t >= 0;
+}
+
+// 0x494680: "ontick t"
+int ScOnTick(int *t)
+{
+    return !(g_ScriptState.time - *t);
+}
+
+// 0x4946a0: "past t"
+int ScPast(int *t)
+{
+    return g_ScriptState.time - *t >= 0;
+}
+
+// 0x4946c0: "before t"
+int ScBefore(int *t)
+{
+    return g_ScriptState.time - *t < 0;
+}
+
+// 0x4946e0: "outside": the player is not in a vehicle.
+int ScOutside(void)
+{
+    return OBJ_FIELD(g_Player, int, 0x234) == 0;
+}
+
+// 0x494700: "squadevent id"
+int ScSquadEvent(int *id)
+{
+    int i;
+
+    for (i = 0; i < 4; i++)
+        if (g_ScriptState.squadon[i] && g_ScriptState.squadid[i] == *id) {
+            g_SquadA = g_ScriptState.squada[i];
+            g_SquadB = g_ScriptState.squadb[i];
+            g_SquadIndex = i;
+            return 1;
+        }
+    return 0;
+}
+
+// 0x494760: "area id": the player is in the area (x and y).
+int ScArea(int *id)
+{
+    AREA *a = g_Areas;
+    int i;
+
+    if (*id)
+        for (i = 0; i < 128; i++, a++)
+            if (a->id == *id) {
+                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
+                    || g_Player->pos.y < a->y1)
+                    return 0;
+                return g_Player->pos.y <= a->y2;
+            }
+    return 0;
+}
+
+// 0x4947c0: "area3D id": the player is in the area.
+int ScArea3D(int *id)
+{
+    AREA *a = g_Areas;
+    int i;
+
+    if (*id)
+        for (i = 0; i < 128; i++, a++)
+            if (a->id == *id) {
+                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
+                    || g_Player->pos.y < a->y1 || g_Player->pos.y > a->y2
+                    || g_Player->pos.z < a->z1)
+                    return 0;
+                return g_Player->pos.z <= a->z2;
+            }
+    return 0;
+}
+
+// 0x494820: "location id"
+int ScLocation(int *id)
+{
+    return g_PlayerLocation == *id;
+}
+
+// 0x494840: "groupdead g"
+int ScGroupDead(int *group)
+{
+    return g_Groups[*group].alive <= 0;
+}
+
+// 0x494860: "groupalive g"
+int ScGroupAlive(int *group)
+{
+    return g_Groups[*group].alive > 0;
+}
+
+// 0x494880: "ssnloc id loc": the location of an object.
+int ScSSNLoc(int *id, int *loc)
+{
+    OBJECT *obj;
+    int id0 = *id;
+    int n, i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == id0)
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == id0)
+            goto found;
+    return 0;
+found:
+    n = 0;
+    for (i = 0; i < g_NumRegions; i++)
+        if (g_Regions[i].type == 5 && obj->pos.x > g_Regions[i].x1 && obj->pos.x < g_Regions[i].x2
+            && obj->pos.y > g_Regions[i].y1 && obj->pos.y < g_Regions[i].y2
+            && obj->pos.z > g_Regions[i].z1 && obj->pos.z < g_Regions[i].z2)
+            n = g_Regions[i].id;
+    if (OBJ_FIELD(obj, unsigned int, 0x234))
+        n = OBJ_FIELD(g_Objects2[OBJ_FIELD(obj, unsigned int, 0x234) >> 20].def, short, 0x17e);
+    return n == *loc;
+}
+
+// 0x494960: "ssnarea3D id area"
+int ScSSNArea3D(int *id, int *area)
+{
+    AREA *a = g_Areas;
+    OBJECT *obj;
+    int n = *id;
+    int i;
+
+    int ar = *area;
+
+    if (!n || !ar)
+        return 0;
+    for (i = 0; i < 128; i++, a++)
+        if (a->id == ar)
+            goto search;
+    return 0;
+search:
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == n)
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == n)
+            goto found;
+    return 0;
+found:
+    if (obj->pos.x < a->x1 || obj->pos.x > a->x2 || obj->pos.y < a->y1
+        || obj->pos.y > a->y2 || obj->pos.z < a->z1)
+        return 0;
+    return obj->pos.z <= a->z2;
+}
+
+// 0x494a10: "ssnarea id area"
+int ScSSNArea(int *id, int *area)
+{
+    AREA *a = g_Areas;
+    OBJECT *obj;
+    int n = *id;
+    int i;
+
+    int ar = *area;
+
+    if (!n || !ar)
+        return 0;
+    for (i = 0; i < 128; i++, a++)
+        if (a->id == ar)
+            goto search;
+    return 0;
+search:
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == n)
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == n)
+            goto found;
+    return 0;
+found:
+    if (obj->pos.x < a->x1 || obj->pos.x > a->x2 || obj->pos.y < a->y1)
+        return 0;
+    return obj->pos.y <= a->y2;
+}
+
+// 0x494ab0: "ssngun id": the person is at a gun.
+int ScSSNGun(int *id)
+{
+    OBJECT *obj;
+    int n = *id;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == n) {
+            if (!obj->attach || (obj->flags & 4))
+                return 0;
+            return 1;
+        }
+    return 0;
+}
+
+// 0x494b00: "event n"
+int ScEvent(int *n)
+{
+    if (*n >= g_NumEvents)
+        return 0;
+    return g_Events[*n * 0x18 + 0x14];
+}
+
+// 0x494b30: "meride id": the player rides the vehicle.
+int ScMeRide(int *id)
+{
+    if (!(g_Player->flags & 4) && g_Player->carrier && g_Player->carrier->pathid == *id)
+        return 1;
+    return 0;
+}
+
+// 0x494b60: "ssnride id": a person rides the vehicle.
+int ScSSNRide(int *id)
+{
+    OBJECT *obj;
+    int n = *id;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (!(obj->flags & 4) && obj->carrier && obj->carrier->pathid == n)
+            return 1;
+    return 0;
+}
+
+// 0x494bb0: "ssnridessn id id2": the one rides the other.
+int ScSSNRideSSN(int *id, int *id2)
+{
+    OBJECT *obj;
+    int n = *id;
+    int n2 = *id2;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if ((obj->pathid == n || obj->pathid == n2) && !(obj->flags & 4) && obj->carrier
+            && (obj->carrier->pathid == n || obj->carrier->pathid == n2))
+            return 1;
+    return 0;
+}
+
+// 0x494c20: "ssndead id"
+int ScSSNDead(int *id)
+{
+    return !Unknown441360(*id);
+}
+
+// 0x494c40: "ssnalive id"
+int ScSSNAlive(int *id)
+{
+    return Unknown441360(*id);
+}
+
+// 0x494c60: "ssnwounded id"
+int ScSSNWounded(int *id)
+{
+    return Unknown4413f0(*id);
+}
+
+// 0x494c80: "dooropen group"
+int ScDoorOpen(int *group)
+{
+    OBJECT *obj;
+    int g = *group;
+    int i;
+
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->group == g && obj->func22c == DoorUpdate)
+            return Unknown404c70(obj);
+    return 0;
+}
+
+// 0x494cd0: "true v"
+int ScTrue(int *v)
+{
+    return *v != 0;
+}
+
+// 0x494cf0: "false v"
+int ScFalse(int *v)
+{
+    return *v == 0;
+}
+
+// 0x494d10: "eq a b"
+int ScEq(int *a, int *b)
+{
+    return *a == *b;
+}
+
+// 0x494d30: "ne a b"
+int ScNe(int *a, int *b)
+{
+    return *a != *b;
+}
+
+// 0x494d50: "lt a b"
+int ScLt(int *a, int *b)
+{
+    return *a < *b;
+}
+
+// 0x494d70: "gt a b"
+int ScGt(int *a, int *b)
+{
+    return *a > *b;
+}
+
+// 0x494d90: "le a b"
+int ScLe(int *a, int *b)
+{
+    return *a <= *b;
+}
+
+// 0x494db0: "ge a b"
+int ScGe(int *a, int *b)
+{
+    return *a >= *b;
+}
+
+// 0x494dd0: "random n": true one time in n.
+int ScRandom(int *n)
+{
+    int r;
+
+    __asm {
+        push edx
+        mov eax, g_ScriptState.seed
+        rol eax, 9
+        mov edx, eax
+        sar edx, 31
+        and edx, 0x1abb09
+        add eax, edx
+        mov edx, n
+        mov g_ScriptState.seed, eax
+        mov edx, [edx]
+        shl eax, 16
+        mul edx
+        inc edx
+        mov r, edx
+        mov g_RandomValue, edx
+        pop edx
+    }
+    return r == 1;
+}
+
+// 0x494e20: "never": the line is not true yet.
+int ScNever(void)
+{
+    return g_ScriptState.times[g_ScriptLine] == -1;
+}
+
+// 0x494e40: "weaponfired n"
+int ScWeaponFired(int *n)
+{
+    if (*n >= 10)
+        return 0;
+    return g_ScriptState.fired[*n];
+}
+
+// 0x494e60: "waveready": no speech plays.
+int ScWaveReady(void)
+{
+    return g_Speech == 0;
+}
+
+// 0x494e70: "squadclear"
+int ScSquadClear(void)
+{
+    int i = g_SquadIndex;
+
+    g_ScriptState.squada[i] = 0;
+    g_ScriptState.squadb[i] = 0;
+    g_ScriptState.squadid[i] = 0;
+    g_ScriptState.squadon[i] = 0;
+    g_SquadA = 0;
+    g_SquadB = 0;
+    return 0;
+}
+
+// 0x494eb0: "ssnface id face"
+int ScSSNFace(int *id, int *face)
+{
+    OBJECT *obj;
+    FACESTATE *f;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (OBJ_FIELD(obj, unsigned short, 0x15c)) {
+                f = &g_Faces[OBJ_FIELD(obj, unsigned short, 0x15c) & 0x7fff];
+                f->face = *face;
+                f->time = 80;
+            }
+            return 0;
+        }
+    return 1;
+}
+
+// 0x494f20: "ssnuse id": the person takes the gun next to it.
+int ScSSNUse(int *id)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (!obj->attach)
+                OBJ_FIELD(obj, int, 0xdc) = Unknown4d4880(obj);
+            return 0;
+        }
+    return 1;
+}
+
+// 0x494f80: "ssnguard id on"
+int ScSSNGuard(int *id, int *on)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (*on)
+                obj->info->flags |= 2;
+            else
+                obj->info->flags &= ~2;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x494fe0: "ssnturn id yaw"
+int ScSSNTurn(int *id, int *yaw)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            obj->wantyaw = ((90 - *yaw) << 16) / 360 << 16;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x495050: "ssn2ssn id node": the persons go to a node.
+int ScSSN2SSN(int *id, int *node)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            Unknown407320(obj);
+            obj->info->path = 0x7d;
+            obj->info->node = *node;
+            obj->info->goal = 0;
+        }
+    return 1;
+}
+
+// 0x4950d0: "ssnrelease id": the person leaves its gun.
+int ScSSNRelease(int *id)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (obj->attach) {
+                Unknown4d4480(obj, obj->attach);
+                if (!(obj->flags & 1)) {
+                    OBJ_FIELD(obj, int, 0xdc) = 0;
+                    obj->weapondef = 0;
+                    OBJ_FIELD(obj, short, 0xf4) = 0;
+                    OBJ_FIELD(obj, int, 0x170) = 0;
+                }
+                if (obj->info->path == 0x7d) {
+                    obj->info->path = 0;
+                    obj->info->mode = 0;
+                }
+            }
+            return 0;
+        }
+    return 1;
+}
+
+// 0x495160: "ssncspd id speed": the speed of a vehicle.
+int ScSSNCSpd(int *id, int *speed)
+{
+    OBJECT *obj;
+    VEHMSG msg;
+    int n = *id;
+    int i;
+
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == n) {
+            if (OBJ_FIELD(obj, char *, 0x34)) {
+                msg.vehicle = (short)((OBJ_FIELD(obj, char *, 0x34) - g_Vehicles) / 800);
+                msg.type = 10;
+                msg.unknown04 = 0;
+                msg.unknown08 = 0;
+                msg.value = *speed;
+                msg.unknown10 = 0;
+                Unknown44b980(&msg);
+            }
+            return 1;
+        }
+    return 0;
+}
+
+// 0x4951f0: "ssnpspd id speed"
+int ScSSNPSpd(int *id, int *speed)
+{
+    OBJECT *obj;
+    VEHMSG msg;
+    int n = *id;
+    int i;
+
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == n) {
+            if (OBJ_FIELD(obj, char *, 0x34)) {
+                msg.vehicle = (short)((OBJ_FIELD(obj, char *, 0x34) - g_Vehicles) / 800);
+                msg.type = 11;
+                msg.unknown04 = 0;
+                msg.unknown08 = 0;
+                msg.value = *speed;
+                msg.unknown10 = 0;
+                Unknown44b980(&msg);
+            }
+            return 1;
+        }
+    return 0;
+}
+
+// 0x495280: "SSNtoWP id wp"
+int ScSSNtoWP(int *id, int *wp)
+{
+    Unknown440900(*id, *wp, -1);
+    return 0;
+}
+
+// 0x4952a0: "GtoWP group wp"
+int ScGtoWP(int *group, int *wp)
+{
+    Unknown43e0c0(*group, *wp, -1);
+    return 0;
+}
+
+// 0x4952c0: "quake n"
+int ScQuake(int *n)
+{
+    g_Quake = *n * 6;
+    return 0;
+}
+
+// 0x4952e0: "flash"
+int ScFlash(void)
+{
+    g_Flash = 16;
+    return 0;
+}
+
+// 0x4952f0: "farflash"
+int ScFarFlash(void)
+{
+    g_FarFlash = 32;
+    return 0;
+}
+
+// 0x495300: "set a b"
+int ScSet(int *a, int *b)
+{
+    return *a = *b;
+}
+
+// 0x495310: "add a b"
+int ScAdd(int *a, int *b)
+{
+    return *a += *b;
+}
+
+// 0x495330: "sub a b"
+int ScSub(int *a, int *b)
+{
+    if (*a < *b)
+        *a = 0;
+    else
+        *a -= *b;
+    return *a;
+}
+
+// 0x495360: "inc a"
+int ScInc(int *a)
+{
+    return ++*a;
+}
+
+// 0x495370: "dec a"
+int ScDec(int *a)
+{
+    if (*a)
+        --*a;
+    return *a;
+}
+
+// 0x495390: "SS2SSN sound id": a sound at an object.
+int ScSS2SSN(int *sound, int *id)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    for (i = 0, obj = g_PathObjects; i < g_NumPathObjects; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    return 1;
+found:
+    if (g_SoundsOn)
+        PlaySound3(*sound, &obj->pos, obj);
+    return 0;
+}
+
+// 0x495450: "sound sound range volume"
+int ScSound(int *sound, int *range, int *volume)
+{
+    if (g_SoundsOn)
+        Unknown4be350(*sound, *range << 16, *volume);
+    return 0;
+}
+
+// 0x495480: "nearanim anim"
+int ScNearAnim(int *anim)
+{
+    if (!g_NearObject)
+        return 1;
+    g_NearObject->unknown164 = *anim;
+    return 0;
+}
+
+// 0x4954b0: "anim anim"
+int ScAnim(int *anim)
+{
+    if (!g_Player)
+        return 1;
+    g_Player->unknown164 = *anim;
+    return 0;
+}
+
+// 0x4954e0: "face face"
+int ScFace(int *face)
+{
+    FACESTATE *f;
+
+    if (!g_Player)
+        return 1;
+    if (OBJ_FIELD(g_Player, unsigned short, 0x15c)) {
+        f = &g_Faces[OBJ_FIELD(g_Player, unsigned short, 0x15c) & 0x7fff];
+        f->face = *face;
+        f->time = 80;
+    }
+    return 0;
+}
+
+// 0x495530: "nearface face"
+int ScNearFace(int *face)
+{
+    FACESTATE *f;
+
+    if (!g_NearObject)
+        return 1;
+    if (OBJ_FIELD(g_NearObject, unsigned short, 0x15c)) {
+        f = &g_Faces[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff];
+        f->face = *face;
+        f->time = 80;
+    }
+    return 0;
+}
+
+// 0x495580: "SSNanim id anim"
+int ScSSNAnim(int *id, int *anim)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            obj->unknown164 = *anim;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x4955d0: "wave name range": the player says a wave file.
+int ScWave(char *name, int *range)
+{
+    if (!g_Player)
+        return 1;
+    snd_Unknown56ba40(g_Speech);
+    if (g_SpeechWave)
+        fmem_Free(g_SpeechWave);
+    g_SpeechObj = g_Player;
+    g_SpeechObj2 = g_Player;
+    g_SpeechWave = wav_Load(name);
+    g_SpeechPitch = 0x10000;
+    g_SpeechRange = *range << 16;
+    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
+    if (!g_SpeechWave)
+        return 1;
+    ScriptSpeech(g_SpeechWave);
+    return 0;
+}
+
+// 0x495680: "nearwave name range"
+int ScNearWave(char *name, int *range)
+{
+    if (!g_NearObject)
+        return 1;
+    snd_Unknown56ba40(g_Speech);
+    if (g_SpeechWave)
+        fmem_Free(g_SpeechWave);
+    g_SpeechObj = g_NearObject;
+    g_SpeechObj2 = g_NearObject;
+    g_SpeechWave = wav_Load(name);
+    g_SpeechPitch = 0x10000;
+    g_SpeechRange = *range << 16;
+    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
+    if (!g_SpeechWave)
+        return 1;
+    ScriptSpeech(g_SpeechWave);
+    return 0;
+}
+
+// 0x495730: "SSNwave id name range"
+int ScSSNWave(int *id, char *name, int *range)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            snd_Unknown56ba40(g_Speech);
+            if (g_SpeechWave)
+                fmem_Free(g_SpeechWave);
+            g_SpeechObj = obj;
+            g_SpeechObj2 = obj;
+            g_SpeechWave = wav_Load(name);
+            g_SpeechRange = *range << 16;
+            g_SpeechPitch = 0x10000;
+            g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
+            if (!g_SpeechWave)
+                return 1;
+            ScriptSpeech(g_SpeechWave);
+            return 0;
+        }
+    return 1;
+}
+
+// near: retail pushes the name in each branch and jumps to one call of
+// wav_Load; the order of the stores after it.
+// 0x495800: "SSNradio id name": a radio message of a person (0: of
+// nobody) that the player hears.
+int ScSSNRadio(int *id, char *name)
+{
+    OBJECT *obj = g_Objects;
+    int i;
+
+    if (!*id) {
+        snd_Unknown56ba40(g_Speech);
+        if (g_SpeechWave)
+            fmem_Free(g_SpeechWave);
+        g_SpeechObj = g_Player;
+        g_SpeechObj2 = 0;
+        g_SpeechWave = wav_Load(name);
+    } else {
+        for (i = 0; i < g_NumObjects; i++, obj++)
+            if (obj->pathid == *id)
+                goto found;
+        return 1;
+found:
+        snd_Unknown56ba40(g_Speech);
+        if (g_SpeechWave)
+            fmem_Free(g_SpeechWave);
+        g_SpeechObj = g_Player;
+        g_SpeechObj2 = obj;
+        g_SpeechWave = wav_Load(name);
+    }
+    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
+    g_SpeechRange = 0x640000;
+    g_SpeechPitch = 0x10000;
+    if (!g_SpeechWave)
+        return 1;
+    ScriptSpeech(g_SpeechWave);
+    return 0;
+}
+
+// near: retail keeps 0 in ebx through the function, and the char
+// parameters of snd_Unknown56bad0 (see ScriptSpeech).
+// 0x495910: the speech of a script in each frame: it ends when its
+// object is gone, and follows the object.
+int ScriptSpeechUpdate(void)
+{
+    int dx, dy, dz;
+    int dist;
+    int pan;
+    int vol;
+
+    if (!g_Speech)
+        return 0;
+    if (!g_SpeechObj || !g_SpeechObj->def || (g_SpeechObj->flags & 4)) {
+        snd_Unknown56ba40(g_Speech);
+        g_Speech = 0;
+        g_SpeechObj = 0;
+        g_SpeechObj2 = 0;
+    }
+    g_Speech = (void *)snd_Unknown56bb80(g_Speech);
+    if (!g_Speech) {
+        if (g_SpeechWave)
+            fmem_Free(g_SpeechWave);
+        g_SpeechWave = 0;
+        return 0;
+    }
+    if (g_SpeechObj == g_Player) {
+        dist = 0;
+        pan = 0;
+    } else {
+        dx = g_SpeechObj->pos.x - g_Listener.x;
+        dy = g_SpeechObj->pos.y - g_Listener.y;
+        dz = g_SpeechObj->pos.z - g_Listener.z;
+        dist = Length3(abs(dx), abs(dy), abs(dz));
+        if (abs(dx) + abs(dy) < 0x4000)
+            pan = 0;
+        else
+            pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
+    }
+    vol = Unknown563790(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
+    snd_Unknown56bad0(g_Speech, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
+    return 0;
+}
+
+// 0x495a70: "text text"
+int ScText(char *text)
+{
+    ShowMessage2(text, -1, 0x3a2);
+    return 0;
+}
+
+// 0x495a90: "text# text n"
+int ScTextN(char *text, int *n)
+{
+    char buf[128];
+
+    sprintf(buf, "%s %i", text, *n);
+    ShowMessage2(buf, -1, 0x3a2);
+    return 0;
+}
+
+// 0x495ad0: "consol text"
+int ScConsol(char *text)
+{
+    ShowMessage(text, -1, 0x3a2);
+    return 0;
+}
+
+// 0x495af0: "consol# text n"
+int ScConsolN(char *text, int *n)
+{
+    char buf[128];
+
+    sprintf(buf, "%s %i", text, *n);
+    ShowMessage(buf, -1, 0x3a2);
+    return 0;
+}
+
+// 0x495b30: "report text": a message box; Cancel ends the game.
+int ScReport(char *text)
+{
+    if (ErrorBox(g_hWnd, text, "Script Report", 1) != 1)
+        sys_Exit();
+    return 0;
+}
+
+// 0x495b60: "report# text n"
+int ScReportN(char *text, int *n)
+{
+    char buf[128];
+
+    sprintf(buf, "%s %i", text, *n);
+    if (ErrorBox(g_hWnd, buf, "Script Report", 1) != 1)
+        sys_Exit();
+    return 0;
+}
+
+// 0x495bb0: "killSSN id"
+int ScKillSSN(int *id)
+{
+    Unknown43f9b0(*id);
+    return 0;
+}
+
+// 0x495bd0: "removeSSN id"
+int ScRemoveSSN(int *id)
+{
+    Unknown440f90(*id);
+    return 0;
+}
+
+// 0x495bf0: "kill group"
+int ScKill(int *group)
+{
+    Unknown43d570(*group);
+    return 0;
+}
+
+// 0x495c10: "remove group"
+int ScRemove(int *group)
+{
+    Unknown43f3a0(*group);
+    return 0;
+}
+
+// 0x495c30: "colorfade t": the time of the colour changes (in seconds).
+int ScColorFade(int *t)
+{
+    g_ColorFade = *t * 62;
+    return 0;
+}
+
+// 0x495c50: "sun r g b"
+int ScSun(int *r, int *g, int *b)
+{
+    g_Sun = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Sun, g_ColorFade);
+    return 0;
+}
+
+// 0x495c90: "sky r g b"
+int ScSky(int *r, int *g, int *b)
+{
+    g_Sky = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Sky, g_ColorFade);
+    return 0;
+}
+
+// 0x495cd0: "gain r g b"
+int ScGain(int *r, int *g, int *b)
+{
+    g_Gain = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Gain, g_ColorFade);
+    return 0;
+}
+
+// 0x495d10: "ground r g b"
+int ScGround(int *r, int *g, int *b)
+{
+    g_Ground = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Ground, g_ColorFade);
+    return 0;
+}
+
+// 0x495d50: "cloud r g b"
+int ScCloud(int *r, int *g, int *b)
+{
+    g_Cloud = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Cloud, g_ColorFade);
+    return 0;
+}
+
+// 0x495d90: "ceiling r g b"
+int ScCeiling(int *r, int *g, int *b)
+{
+    g_Ceiling = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Ceiling, g_ColorFade);
+    return 0;
+}
+
+// 0x495dd0: "floor r g b"
+int ScFloor(int *r, int *g, int *b)
+{
+    g_Floor = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_Floor, g_ColorFade);
+    return 0;
+}
+
+// 0x495e10: "lightning r g b"
+int ScLightning(int *r, int *g, int *b)
+{
+    g_Lightning = (((*r << 8) + *g) << 8) + *b;
+    return 0;
+}
+
+// 0x495e40: "fogcolor r g b" and "fog r g b"
+int ScFogColor(int *r, int *g, int *b)
+{
+    g_FogColor = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_FogColor, g_ColorFade);
+    return 0;
+}
+
+// 0x495e80: "skyfogcolor r g b" and "skyfog r g b"
+int ScSkyFogColor(int *r, int *g, int *b)
+{
+    g_SkyFogColor = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_SkyFogColor, g_ColorFade);
+    return 0;
+}
+
+// 0x495ec0: "fov v"
+int ScFov(int *v)
+{
+    g_Fov = *v << 16;
+    return 0;
+}
+
+// 0x495ee0: "skyspeed v"
+int ScSkySpeed(int *v)
+{
+    g_SkySpeed = *v << 10;
+    return 0;
+}
+
+// 0x495f00: "skyheight v"
+int ScSkyHeight(int *v)
+{
+    g_SkyHeight = *v << 16;
+    return 0;
+}
+
+// 0x495f20: "fogtype v"
+int ScFogType(int *v)
+{
+    g_FogType = *v;
+    Unknown4fc100(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    return 0;
+}
+
+// 0x495f50: "sunfade v t"
+int ScSunFade(int *v, int *t)
+{
+    int want = *v << 16;
+    int time = *t * 62;
+
+    if (!time)
+        time = 1;
+    if (want > 0x640000)
+        want = 0x640000;
+    g_SunFadeWant = want;
+    g_SunFadeStep = abs((time >> 1) - g_SunFade + want) / time;
+    return 0;
+}
+
+// 0x495fb0: "movefog v t"
+int ScMoveFog(int *v, int *t)
+{
+    int want = *v << 16;
+    int time = *t * 62;
+
+    if (want > g_FogDistMax)
+        want = g_FogDistMax;
+    if (want < 0x20000)
+        want = 0x20000;
+    if (!time)
+        time = 1;
+    g_FogDistWant = want;
+    g_FogDistStep = abs((time >> 1) - g_FogDist + want) / time;
+    return 0;
+}
+
+// 0x496020: "fogdist v"
+int ScFogDist(int *v)
+{
+    int want = *v << 16;
+
+    if (want > g_FogDistMax)
+        want = g_FogDistMax;
+    if (want < 0x20000)
+        want = 0x20000;
+    g_FogDistWant = want;
+    g_FogDistStep = abs(want - g_FogDist);
+    return 0;
+}
+
+// 0x496060: "SSNMin id v"
+int ScSSNMin(int *id, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (obj->info)
+                OBJ_FIELD(obj->info, int, 0xa8) = *v << 16;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x4960b0: "SSNSpawn id v"
+int ScSSNSpawn(int *id, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            OBJ_FIELD(obj, short, 0x206) = *v;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x496100: "GroupSpawn group v"
+int ScGroupSpawn(int *group, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->group == *group)
+            OBJ_FIELD(obj, short, 0x206) = *v;
+    return 1;
+}
+
+// 0x496160: "GroupHP group v"
+int ScGroupHP(int *group, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->group == *group)
+            obj->health = *v;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->group == *group)
+            obj->health = *v;
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->group == *group)
+            obj->health = *v;
+    return 1;
+}
+
+// near: registers (the object and the counter of the loops swap eax and
+// ecx).
+// 0x496210: "SSNHP id v"
+int ScSSNHP(int *id, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->pathid == *id)
+            goto found;
+    return 1;
+found:
+    obj->health = *v;
+    return 0;
+}
+
+// 0x4962a0: "blockfire n on"
+int ScBlockFire(int *n, int *on)
+{
+    if (*n >= 10)
+        return 0;
+    g_ScriptState.blockfire[*n] = *on != 0;
+    return 1;
+}
+
+// 0x4962d0: "SSNMax id v"
+int ScSSNMax(int *id, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (obj->info)
+                OBJ_FIELD(obj->info, int, 0xac) = *v << 16;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x496320: "SSNAtt id v"
+int ScSSNAtt(int *id, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->pathid == *id) {
+            if (obj->info)
+                OBJ_FIELD(obj->info, int, 0xa4) = *v << 16;
+            return 0;
+        }
+    return 1;
+}
+
+// 0x496370: "GroupMin group v"
+int ScGroupMin(int *group, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->group == *group && obj->info)
+            OBJ_FIELD(obj->info, int, 0xa8) = *v << 16;
+    return 0;
+}
+
+// 0x4963d0: "GroupMax group v"
+int ScGroupMax(int *group, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->group == *group && obj->info)
+            OBJ_FIELD(obj->info, int, 0xac) = *v << 16;
+    return 0;
+}
+
+// 0x496430: "GroupAtt group v"
+int ScGroupAtt(int *group, int *v)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
+        if (obj->group == *group && obj->info)
+            OBJ_FIELD(obj->info, int, 0xa4) = *v << 16;
+    return 0;
+}
+
+// 0x496490: "opendoors group"
+int ScOpenDoors(int *group)
+{
+    OBJECT *obj;
+    int g = *group;
+    int i;
+
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->group == g && obj->func22c == DoorUpdate)
+            DoorUpdate(obj, 7, 0);
+    return 0;
+}
+
+// 0x4964f0: "closedoors group"
+int ScCloseDoors(int *group)
+{
+    OBJECT *obj;
+    int g = *group;
+    int i;
+
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->group == g && obj->func22c == DoorUpdate)
+            DoorUpdate(obj, 8, 0);
+    return 0;
+}
+
+// 0x496550: "teleport a b"
+int ScTeleport(int *a, int *b)
+{
+    Unknown43f040(*a, *b);
+    return 0;
+}
+
+// 0x496570: "teleSSN a b"
+int ScTeleSSN(int *a, int *b)
+{
+    Unknown440cf0(*a, *b);
+    return 0;
+}
+
+// 0x496590: "targetfx a"
+int ScTargetFx(int *a)
+{
+    Unknown446730(*a);
+    return 0;
+}
+
+// The target of a script number (a path object of the kind 0x17c8).
+static inline OBJECT *FindTarget(int id)
+{
+    OBJECT *obj;
+    int i;
+
+    for (i = 0, obj = g_PathObjects; i < g_NumPathObjects; i++, obj++)
+        if (obj->def && obj->def->kind == 0x17c8 && obj->speed == id)
+            return obj;
+    return 0;
+}
+
+// 0x4965b0: "sound2tgt sound tgt"
+int ScSound2Tgt(int *sound, int *tgt)
+{
+    OBJECT *obj = FindTarget(*tgt);
+
+    if (!obj)
+        return 1;
+    if (!*sound)
+        return 1;
+    PlaySound3(*sound, &obj->pos, obj);
+    return 0;
+}
+
+// 0x496630: "ammorain ammo": a round falls next to the player.
+int ScAmmoRain(int *ammo)
+{
+    PLACE pl;
+    unsigned int r;
+
+    if (!*ammo)
+        return 1;
+    __asm {
+        push edx
+        mov eax, g_ScriptState.seed
+        rol eax, 9
+        mov edx, eax
+        sar edx, 31
+        and edx, 0x1abb09
+        add eax, edx
+        mov edx, ammo
+        mov g_ScriptState.seed, eax
+        pop edx
+    }
+    r = g_ScriptState.seed;
+    pl.angle.x = 0;
+    pl.angle.y = 0xc0000040;
+    pl.pos.x = g_Player->pos.x + ((int)(r << 8) >> 15) * 25;
+    pl.pos.y = g_Player->pos.y + ((int)(r << 16) >> 15) * 25;
+    pl.pos.z = g_Player->pos.z + ((r & 0xffffff00) + 0x30000) * 10;
+    ShotEffects(&pl, g_Player, *ammo);
+    return 0;
+}
+
+// near: retail adds the offsets into the registers of x1 and y1.
+// 0x4966e0: "ammoarea ammo area": a round falls in the area.
+int ScAmmoArea(int *ammo, int *area)
+{
+    AREA *a = g_Areas;
+    PLACE pl;
+    int i;
+    int x, y, w, h, d;
+
+    if (*ammo)
+        for (i = 0; i < 128; i++, a++)
+            if (a->id == *area) {
+                x = a->x1;
+                y = a->y1;
+                w = a->x2 - x;
+                h = a->y2 - y;
+                w = FixedMul(w, Random());
+                h = FixedMul(h, Random());
+                x += w;
+                y += h;
+                pl.angle.x = 0;
+                pl.angle.y = 0xc0000040;
+                pl.pos.x = x;
+                pl.pos.y = y;
+                pl.pos.z = a->z1 + 0x1900000;
+                d = FixedMul(0x320000, Random());
+                pl.pos.z = Unknown472290(&pl.pos, 0, 0, 0) + d + 0xc80000;
+                ShotEffects(&pl, 0, *ammo);
+                return 0;
+            }
+    return 1;
+}
+
+// 0x4967d0: "fxrain fx": a particle effect next to the player.
+int ScFxRain(int *fx)
+{
+    PARTICLE p;
+
+    if (!*fx)
+        return 1;
+    memset(&p, 0, sizeof(p));
+    __asm {
+        push edx
+        mov eax, g_ScriptState.seed
+        rol eax, 9
+        mov edx, eax
+        sar edx, 31
+        and edx, 0x1abb09
+        add eax, edx
+        mov edx, fx
+        mov g_ScriptState.seed, eax
+        pop edx
+    }
+    p.particle = *fx;
+    p.pos.x = g_Player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
+    p.pos.y = g_Player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
+    p.pos.z = g_Player->pos.z + 0x80000;
+    p.type = 1;
+    p.target = g_Player;
+    p.dir.x = 0;
+    p.dir.y = 0;
+    p.dir.z = -0x8000;
+    p.unknown08 = 0;
+    SpawnParticle(&p, 0);
+    return 0;
+}
+
+// near: stack slots (retail keeps sy and sp in the home slots of fx and
+// tgt; the order of the declarations does not change it).
+// 0x4968a0: "fx2tgt fx tgt": a particle effect at a target, in its
+// direction.
+int ScFx2Tgt(int *fx, int *tgt)
+{
+    OBJECT *obj = FindTarget(*tgt);
+    PARTICLE p;
+    int sp, sy, cp, cy;
+
+    if (!obj)
+        return 1;
+    if (!*fx)
+        return 1;
+    memset(&p, 0, sizeof(p));
+    SinCos(obj->yaw, &sy, &cy);
+    SinCos(obj->pitch, &sp, &cp);
+    p.particle = *fx;
+    p.pos = obj->pos;
+    p.type = 1;
+    p.target = g_Player;
+    p.dir.x = FixedMul22(cy, cp) >> 6;
+    p.dir.y = FixedMul22(sy, cp) >> 6;
+    p.dir.z = sp >> 6;
+    p.unknown08 = 0;
+    SpawnParticle(&p, 0);
+    return 0;
+}
+
+// 0x4969c0: "ammo2tgt ammo tgt": a round from a target.
+int ScAmmo2Tgt(int *ammo, int *tgt)
+{
+    OBJECT *obj = FindTarget(*tgt);
+    PLACE pl;
+
+    if (!obj)
+        return 1;
+    if (!*ammo)
+        return 1;
+    pl.angle.x = obj->angle.x;
+    pl.angle.y = obj->angle.y;
+    pl.pos.x = obj->pos.x;
+    pl.pos.y = obj->pos.y;
+    pl.pos.z = obj->pos.z;
+    ShotEffects(&pl, obj, *ammo);
+    return 0;
+}
+
+// 0x496a70: "forceanim anim"
+int ScForceAnim(int *anim)
+{
+    char buf[128];
+
+    if (!*anim)
+        sprintf(buf, "force anim OFF");
+    else
+        sprintf(buf, "force anim_%s", AnimName(*anim));
+    ShowMessage(buf, -1, 0x3a2);
+    g_ForceAnim = *anim;
+    return 0;
+}
+
+// 0x496ae0: copies the state of the scripts to a save game.
+void ScriptSave(SCRIPTSTATE *s)
+{
+    *s = g_ScriptState;
+}
+
+// 0x496b00: the state of the scripts from a save game.
+void ScriptLoad(SCRIPTSTATE *s)
+{
+    g_ScriptState = *s;
+}
+
+// A script file: it compiles the text of the file to the code.
+static inline void LoadScriptFile(char *name, unsigned int **code, unsigned int *data)
+{
+    int size;
+    char *text;
+    int n;
+
+    if (!file_ExistsEx(name))
+        return;
+    size = file_RawLoaderEx(name, 0);
+    if (size == -1)
+        return;
+    text = (char *)fmem_TempAlloc(size);
+    if (!text)
+        return;
+    n = file_RawLoaderEx(name, text);
+    if (!n)
+        return;
+    ScriptCompile(name, code, data, text, n);
+    fmem_TempFree(text);
+}
+
+// near: the order of the stores of the token classes (VC6 groups the
+// stores of 5 after those of 7).
+// 0x496b20: loads the scripts of the mission: game.wac, then the .wac
+// file of the mission; and runs them one time.
+int ScriptInit(void)
+{
+    char name[32];
+    unsigned int *code;
+    unsigned int *data;
+    int i;
+
+    if (g_SpeechWave)
+        fmem_Free(g_SpeechWave);
+    g_SpeechWave = 0;
+    g_Speech = 0;
+    g_SpeechObj = 0;
+    g_SpeechObj2 = 0;
+    g_Unknown9d84a8 = 0;
+    if (g_ScriptCode)
+        fmem_Free(g_ScriptCode);
+    memset(g_TokenClass, 0, sizeof(g_TokenClass));
+    g_TokenClass[0x73] = 7;
+    g_TokenClass[0x17] = 7;
+    g_TokenClass[0x76] = 7;
+    g_TokenClass[0x59] = 7;
+    g_TokenClass[0x5a] = 7;
+    g_TokenClass[0x5b] = 7;
+    g_TokenClass[0x5c] = 7;
+    g_TokenClass[0x58] = 7;
+    g_TokenClass[0x4d] = 7;
+    g_TokenClass[0x4e] = 7;
+    g_TokenClass[0x4f] = 7;
+    g_TokenClass[0x50] = 7;
+    g_ScriptCode = 0;
+    g_TokenClass[0x0e] = 8;
+    g_TokenClass[0x0d] = 8;
+    g_TokenClass[0x72] = 5;
+    g_TokenClass[0x15] = 3;
+    g_TokenClass[0x16] = 8;
+    g_TokenClass[0x18] = 8;
+    g_TokenClass[0x19] = 3;
+    g_TokenClass[0x1a] = 1;
+    g_TokenClass[0x1b] = 1;
+    g_TokenClass[0x1c] = 8;
+    g_TokenClass[0x1d] = 1;
+    g_TokenClass[0x02] = 8;
+    g_TokenClass[0x55] = 8;
+    g_TokenClass[0x1e] = 8;
+    g_TokenClass[0x48] = 8;
+    g_TokenClass[0x46] = 8;
+    g_TokenClass[0x10] = 5;
+    g_TokenClass[0x01] = 1;
+    g_TokenClass[0x0f] = 3;
+    g_TokenClass[0x03] = 6;
+    g_TokenClass[0x74] = 3;
+    g_TokenClass[0x75] = 3;
+    g_TokenClass[0x63] = 4;
+    g_TokenClass[0x11] = 4;
+    g_TokenClass[0x12] = 4;
+    g_TokenClass[0x13] = 4;
+    g_TokenClass[0x14] = 4;
+    g_TokenClass[0x56] = 5;
+    g_TokenClass[0x45] = 1;
+    g_TokenClass[0x57] = 6;
+    g_TokenClass[0x66] = 2;
+    g_TokenClass[0x67] = 2;
+    g_TokenClass[0x6c] = 2;
+    g_TokenClass[0x6d] = 6;
+    g_Unknown9d7a98 = 0;
+    g_ScriptCode = (unsigned int *)fmem_AllocNamed(0x4000, 0x10, 0, "WacScript");
+    code = g_ScriptCode;
+    data = g_ScriptCode ? g_ScriptCode + 0xff4 : 0;
+    g_ScriptData = data;
+    g_ScriptLine = 0;
+    g_Unknown9d7b80 = 0;
+    g_Unknown9d7c94 = 0;
+    g_Unknown9d9d70 = 1;
+    LoadScriptFile("game.wac", &code, data);
+    strcpy(name, g_MissionName);
+    SetExtension(name, "wac");
+    LoadScriptFile(name, &code, g_ScriptData);
+    *code++ = 0x78787878;
+    g_ScriptEnd = code;
+    g_Unknown9d7b68 = g_Unknown9d7b80;
+    g_Unknown9d9d94 = g_Unknown9d9d70;
+    g_Unknown9d7b48 = g_ScriptLine;
+    memset(g_ScriptState.vars, 0, sizeof(g_ScriptState.vars));
+    memset(g_ScriptState.times, -1, sizeof(g_ScriptState.times));
+    if (g_GameType != 8)
+        memset(g_ScriptState.gvars, 0, sizeof(g_ScriptState.gvars));
+    g_ForceAnim = 0;
+    g_ScriptPaused = 0;
+    g_ScriptState.unknown1894 = -1;
+    g_ScriptState.time = -1;
+    g_ScriptState.seed = 0x12333333;
+    g_ColorFade = 0;
+    for (i = 0; i < 10; i++) {
+        g_ScriptState.fired[i] = 0;
+        g_ScriptState.blockfire[i] = 0;
+    }
+    g_SquadA = 0;
+    g_SquadB = 0;
+    g_SquadIndex = 0;
+    for (i = 0; i < 4; i++) {
+        g_ScriptState.squadon[i] = 0;
+        g_ScriptState.squada[i] = 0;
+        g_ScriptState.squadb[i] = 0;
+        g_ScriptState.squadid[i] = 0;
+    }
+    ScriptTick();
+    return 0;
+}
+
+// 0x497f50: the scripts in each frame: they run at each 64th frame.
+int ScriptTick(void)
+{
+    if (++g_ScriptState.unknown1894 & 0x3f)
+        return 0;
+    if (g_ScriptPaused)
+        return 0;
+    g_ScriptState.time++;
+    return ScriptRun((int)g_ScriptCode);
+}
+
+// near: registers (retail keeps the result of a call in eax and the kind
+// in ebx; ours keeps the result in ebx and the kind in a stack slot).
+// 0x497f90: runs the compiled script: each word is an operation (the
+// high byte: 'E' a jump, 'I' the number of a line, 'T' a jump when the
+// condition is false, else a condition or a command, combined with 'A',
+// 'O', 'X'), the arguments follow it; "xxxx" ends it.
+int ScriptRun(int code)
+{
+    unsigned int *p = (unsigned int *)code;
+    unsigned int op;
+    SCRIPTFN fn;
+    int kind;
+    int i;
+
+    ScriptVars();
+    g_ScriptResult = 0;
+    g_ScriptLine = 0;
+    for (op = *p; op != 0x78787878; op = *++p) {
+        kind = (int)op >> 24;
+        switch (kind & 0xff) {
+        case 'E':
+            p = &g_ScriptCode[(op & 0xffffff) - 1];
+            break;
+        case 'I':
+            g_ScriptLine = op & 0xffffff;
+            break;
+        case 'T':
+            if (!g_ScriptResult)
+                p = &g_ScriptCode[(op & 0xffffff) - 1];
+            else
+                g_ScriptState.times[g_ScriptLine] = g_ScriptState.time;
+            break;
+        default:
+            if (op & 0x8000)
+                fn = g_ScriptCmds[op & 0x7fff].fn;
+            else
+                fn = g_ScriptConds[op & 0x7fff].fn;
+            switch (((int)op >> 16) & 0xff) {
+            case 0:
+                code = ((int (*)(void))fn)();
+                break;
+            case 1:
+                code = ((int (*)(int))fn)(p[1]);
+                p += 1;
+                break;
+            case 2:
+                code = ((int (*)(int, int))fn)(p[1], p[2]);
+                p += 2;
+                break;
+            case 3:
+                code = ((int (*)(int, int, int))fn)(p[1], p[2], p[3]);
+                p += 3;
+                break;
+            case 4:
+                code = ((int (*)(int, int, int, int))fn)(p[1], p[2], p[3], p[4]);
+                p += 4;
+                break;
+            case 5:
+                code = ((int (*)(int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5]);
+                p += 5;
+                break;
+            case 6:
+                code = ((int (*)(int, int, int, int, int, int))fn)(p[1], p[2], p[3], p[4], p[5], p[6]);
+                p += 6;
+                break;
+            }
+            if (op & 0x80000000)
+                code = !code;
+            switch (kind & 0x7f) {
+            case 'A':
+                g_ScriptResult &= code;
+                break;
+            case 'O':
+                g_ScriptResult |= code;
+                break;
+            case 'X':
+                g_ScriptResult ^= code;
+                break;
+            default:
+                g_ScriptResult = code;
+                break;
+            }
+            break;
+        }
+    }
+    for (i = 0; i < 4; i++)
+        if (g_ScriptState.squadon[i])
+            g_ScriptState.squadon[i]--;
+    memset(g_ScriptState.fired, 0, sizeof(g_ScriptState.fired));
+    return 0;
+}
+
+// 0x4981b0: frees the script and its speech.
+int ScriptFree(void)
+{
+    if (g_SpeechWave)
+        fmem_Free(g_SpeechWave);
+    g_SpeechWave = 0;
+    g_Speech = 0;
+    g_SpeechObj = 0;
+    g_SpeechObj2 = 0;
+    g_Unknown9d84a8 = 0;
+    if (g_ScriptCode)
+        fmem_Free(g_ScriptCode);
+    g_ScriptCode = 0;
+    return 0;
+}
+
+// 0x498200: a squad event for the scripts, in the slot that has the least
+// time left.
+void ScriptSquadEvent(int a, int b, int id, int time)
+{
+    int best = 0;
+    int min = 10000;
+    int i;
+
+    for (i = 0; i < 4; i++)
+        if (g_ScriptState.squadon[i] < min) {
+            min = g_ScriptState.squadon[i];
+            best = i;
+        }
+    g_ScriptState.squada[best] = a;
+    g_ScriptState.squadb[best] = b;
+    g_ScriptState.squadid[best] = id;
+    g_ScriptState.squadon[best] = time;
+}
