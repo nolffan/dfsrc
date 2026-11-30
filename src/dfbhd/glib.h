@@ -504,6 +504,7 @@ public:
     bool ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state);   // 0x5add50
     int Draw(float x, float y, DWORD color, const unsigned char *text, float sx,
               float sy, DWORD flags, float z, GTEXTSTATE *state); // 0x5adfc0
+    void BlendGlyph(int x, int y, DWORD color, GGLYPH *g);     // 0x5aee60: software draw
     void Restore() {}
 };
 

@@ -380,6 +380,40 @@ bool GFont::ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state)
     return true;
 }
 
+// 0x5aee60. The software draw of one glyph into m_Buf (m_Pitch pixels a
+// row) from the copy of its page: the alpha of the glyph blends the
+// colour (multiplied by the glyph) with the pixels there.
+void GFont::BlendGlyph(int x, int y, DWORD color, GGLYPH *g)
+{
+    int w, h, i, j;
+    DWORD *dst, *src;
+    DWORD s, t, a, ia, cr, cg, cb;
+    float u, v;
+
+    u = g->u0;
+    v = g->v0;
+    w = (int)((g->u1 - u) * 256.0f);
+    h = (int)((g->v1 - v) * 256.0f);
+    cr = (color >> 16) & 0xff;
+    cg = (color >> 8) & 0xff;
+    cb = color & 0xff;
+    dst = m_Buf + y * m_Pitch + x;
+    src = m_Copy[g->page] + (int)(v * 256.0f) * 256 + (int)(u * 256.0f);
+    for (j = 0; j <= h; j++) {
+        for (i = 0; i < w; i++) {
+            s = src[i];
+            t = dst[i];
+            a = s >> 24;
+            ia = 256 - a;
+            dst[i] = (((((s & 0xff0000) * cr >> 8) * a + (t & 0xff0000) * ia) & 0xff0000ff)
+                  | ((((s & 0xff) * cb >> 8) * a + (t & 0xff) * ia) & 0xff00)
+                  | ((((s & 0xff00) * cg >> 8) * a + (t & 0xff00) * ia) & 0xff0000)) >> 8;
+        }
+        dst += m_Pitch;
+        src += 256;
+    }
+}
+
 // 0x5af020
 GFont *GFont_New(void)
 {
