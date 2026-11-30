@@ -376,6 +376,26 @@ int _PtlEmitter::Vf08()
     return unknown0c ? 0x54 : 0x48;
 }
 
+// A box of an emitter (its bounds).
+struct PTLBOX {
+    D3DXVECTOR3 min;                            // +0x00
+    D3DXVECTOR3 max;                            // +0x0c
+
+    void Sphere(PSPHERE *s);                                     // 0x554450
+};
+
+// 0x554450: the sphere around the box.
+void PTLBOX::Sphere(PSPHERE *s)
+{
+    D3DXVECTOR3 d;
+
+    s->x = (min.x + max.x) * 0.5f;
+    s->y = (min.y + max.y) * 0.5f;
+    s->z = (min.z + max.z) * 0.5f;
+    d = max - min;
+    s->radius = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 0.5f;
+}
+
 // 0x556530
 void _PtlEmitter::Stop()
 {
