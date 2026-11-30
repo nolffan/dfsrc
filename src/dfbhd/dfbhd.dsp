@@ -264,6 +264,10 @@ SOURCE=.\keyremap.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\polytrn.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fixmath.cpp
 # End Source File
 # Begin Source File
