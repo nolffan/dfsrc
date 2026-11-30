@@ -276,6 +276,10 @@ Sources: `src/dfbhd/`.
   does not find a target that it added, and it adds the target again at
   each call. The entry 0 is never used, and the 64th target goes after
   the end of the array (to 0xbeaf48).
+* `AflrInit` ("aflr", 0x4cf140, P7 `projectile.cpp`) makes a random
+  turn matrix for a flare of an aircraft (`AngleMatrix` 0x55fe00), but
+  it does not use it: the flare leaves the aircraft always in the same
+  direction (left or right in turn).
 
 ## The mod tools
 

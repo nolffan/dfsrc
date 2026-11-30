@@ -6,9 +6,117 @@
 // Written: the ammunition of the vehicles 0x4d47b0..0x4d4880. Todo: the
 // other functions.
 
+#define PARTICLE_API
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include "object.h"
 #include "action.h"
+#include "ammodef.h"
+#include "objtype.h"
+#include "weapon.h"
+#include "world.h"
 #include "game.h"
+
+// The state of a round of artillery (OBJECT+0x18c, 0x14 bytes).
+struct ARTYSTATE {
+    int unknown00;
+    int time;                                   // +0x04, the frame of the start
+    int unknown08;                              // +0x08
+    int count;                                  // +0x0c
+    int unknown10;                              // +0x10
+};
+#define ARTY(obj) ((ARTYSTATE *)((char *)(obj) + 0x18c))
+
+// The state of an emplaced weapon or of the weapon of a vehicle
+// (OBJECT+0x18c, 0x88 bytes).
+struct EWEP {
+    int unknown00;
+    int ammo;                                   // +0x04, OBJECT+0x190: -1, it does not run out
+    char unknown08[0x18 - 0x08];
+    WEAPON w;                                   // +0x18, OBJECT+0x1a4
+    char unknown78[0x80 - 0x78];
+    int sound;                                  // +0x80
+    char camera;                                // +0x84, the user point "CAMERA" + 1
+    char seat;                                  // +0x85
+    char usegun;                                // +0x86, the user point "USEGUN" + 1
+    char unknown87;
+};
+#define EWEPOF(obj) ((EWEP *)((char *)(obj) + 0x18c))
+#define DEFCHAR(def, offset) (*(char *)((char *)(def) + (offset)))
+
+void EwepInit(OBJECT *obj, int event, int arg);
+void EwepUpdate(OBJECT *obj, int event, int arg);
+void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
+void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
+extern int g_7f2dd0;                                         // 0x7f2dd0
+extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+extern int g_AnimFrame;                                      // 0xbe8b74
+extern int g_HiddenParts;                                    // 0x96d1c0
+extern FMATRIX g_DrawMatrices[50];                           // 0x96d208
+extern "C" {
+void DrawEwep(GMODEL *model, int unused, OBJECT *obj);
+void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USERPOINT *pt);
+void PointPosition(VECTOR *pos, MATRIX *m, VECTOR *dir, OBJECT *obj, USERPOINT *point, MODEL *model); // 0x4ebec0
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400
+void DrawModelParts(GMODEL *model, FMATRIX *m);              // 0x4ffb20
+void DrawModelParts2(GMODEL *model, FMATRIX *m);             // 0x4ffba0
+void Nothing2(OBJECT *obj, int a);                           // 0x5382e0 (a folded empty function)
+void RemoveObject(OBJECT *obj);                              // 0x43e2d0
+void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+EVENT *GetEvent(void);                                       // 0x494110
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0
+void ServerObjectKilled(OBJECT *killer, OBJECT *obj);        // 0x4aa710
+}
+
+void ArtyInit(OBJECT *obj, int event, int arg);
+void MissileInit(OBJECT *obj, int event, int arg);
+void RoktThink(OBJECT *obj, int event, int arg);
+void StngInit(OBJECT *obj, int event, int arg);
+void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def);
+void TurnRound(OBJECT *obj, int *turn, int speed);
+// control.cpp (P1) declares seat as an int; retail gives a char (0x4d4a24).
+void UseControl(OBJECT *obj, OBJECT *veh, int kind, char seat); // 0x430950
+
+// The length of (x, y, z) (script.h).
+inline int Length3(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+extern "C" {
+OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max);      // 0x4c2790 (scan.cpp)
+OBJECT *FindRoundTarget(OBJECT *obj);
+void SelectWeapon(WEAPON *w);                                // 0x487270
+int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force);
+int EwepLeave(OBJECT *obj, OBJECT *veh);
+void BeforeEwep(OBJECT *obj);
+WEAPON *TakeNearestGun(OBJECT *obj);
+void EwepAttach(OBJECT *obj, OBJECT *gun);
+void EwepPlace(OBJECT *obj);
+void LocalBearing(BEARING *out, MATRIX *m, PLACE *p);
+}
+
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
+
+extern int g_b5bbc8;                                         // 0xb5bbc8
+extern int g_b5bbcc;                                         // 0xb5bbcc
+extern int g_b5bbd0;                                         // 0xb5bbd0
+
+SCAN g_RoundScan;                                            // 0xa116a8
 
 extern "C" {
 WEAPON *VehicleWeapon(OBJECT *obj);
@@ -16,6 +124,475 @@ int VehicleAmmo(OBJECT *obj, int cls);
 int VehicleUseAmmo(int n, OBJECT *obj, int cls);
 int VehicleAddAmmo(OBJECT *obj, int n, int cls);
 int VehicleSetAmmo(OBJECT *obj, int n, int cls);
+}
+
+// 0x4d2200: the start of a round of artillery.
+void ArtyInit(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    ARTYSTATE *st;
+
+    st = ARTY(obj);
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    memset(st, 0, sizeof(*st));
+    st->time = g_Frame;
+    st->count = 10;
+    st->unknown08 = a->unknown08;
+    st->unknown10 = a->unknown0c;
+    OBJFIELD(obj, 0x178) = FindAmmoDef("ARTYRND");
+}
+
+// 0x4d2270: the start of a missile (rokt, stng, hlfr, arty).
+void MissileInit(OBJECT *obj, int event, int arg)
+{
+    obj->delay = 0x1000000;
+}
+
+// 0x4d2290
+void RoktThink(OBJECT *obj, int event, int arg)
+{
+    if (!OBJSHORT(obj, 0x18e))
+        OBJSHORT(obj, 0x18e) = 1;
+}
+
+// 0x4d22b0
+void StngInit(OBJECT *obj, int event, int arg)
+{
+    int *p;
+
+    p = &OBJFIELD(obj, 0x1ac);
+    if (g_IsServer && !g_Multiplayer)
+        *p = -1;
+    else
+        *p = 15;
+}
+
+// 0x4d3260: the velocity out along dir that takes a round of the speed
+// of a (AMMODEF+0x04) from b to a in the time of the flight.
+void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def)
+{
+    int speed;
+    int dx, dy, dz;
+    int d;
+    int t;
+
+    speed = (def->unknown04 << 16) / 62;
+    dx = a->x - b->x;
+    dy = a->y - b->y;
+    dz = a->z - b->z;
+    d = FixedMul(dx >> 8, dx >> 8) + FixedMul(dy >> 8, dy >> 8) + FixedMul(dz >> 8, dz >> 8);
+    d = ISqrt(d) << 16;
+    t = FixedDiv(d, speed) >> 16;
+    out->x = dir->x * t;
+    out->y = dir->y * t;
+    out->z = dir->z * t;
+}
+
+// 0x4d3330: where the place p is from the matrix m: the distance in the
+// plane and in space, and the angles.
+void LocalBearing(BEARING *out, MATRIX *m, PLACE *p)
+{
+    MATRIX inv;
+    VECTOR v;
+    int d2;
+    int r;
+
+    InvertMatrix(m, &inv);
+    v.x = p->pos.x - m->m[3];
+    v.y = p->pos.y - m->m[7];
+    v.z = p->pos.z - m->m[11];
+    TransformDir(&inv, &v, &v);
+    d2 = FixedMul(v.x >> 8, v.x >> 8) + FixedMul(v.y >> 8, v.y >> 8);
+    r = d2 + FixedMul(v.z >> 8, v.z >> 8);
+    d2 = ISqrt(d2) << 16;
+    out->x = d2;
+    out->range = ISqrt(r) << 16;
+    out->pitch = (int)(atan2((double)v.z, (double)d2) * RAD2ANGLE);
+    out->yaw = (int)(atan2((double)v.y, (double)v.x) * RAD2ANGLE);
+}
+
+// v, to -max..max.
+#define LIMIT(v, max) (abs(v) > (max) ? ((v) > 0 ? (max) : -(max)) : (v))
+
+// 0x4d3420: turns the round obj by turn (pitch, yaw), to the limits of
+// its ammunition (AMMODEF+0x60, +0x64), and sets its speed.
+void TurnRound(OBJECT *obj, int *turn, int speed)
+{
+    MATRIX m;
+    int maxpitch;
+    int maxyaw;
+    AMMODEF *a;
+    int dp;
+    int dy;
+    int yaw;
+    int pitch;
+
+    maxpitch = 0x66c43e;
+    maxyaw = maxpitch;
+    if (OBJFIELD(obj, 0x16c)) {
+        a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+        if (a->unknown60 > 0)
+            maxpitch = a->unknown60;
+        if (a->unknown64 > 0)
+            maxyaw = a->unknown64;
+    }
+    yaw = obj->yaw;
+    pitch = obj->pitch;
+    dp = turn[0];
+    dy = turn[1];
+    pitch += LIMIT(dp, maxpitch);
+    yaw += LIMIT(dy, maxyaw);
+    obj->motion[0] = speed;
+    obj->motion[1] = 0;
+    obj->motion[2] = 0;
+    IdentityMatrix(&m);
+    AngleMatrix(&m, yaw, pitch, 0);
+    TransformDir(&m, &obj->vel, &obj->vel);
+    obj->yaw = yaw;
+    obj->pitch = pitch;
+}
+
+// 0x4d3500: the search for a target of the round obj (the range and the
+// angle of its ammunition).
+OBJECT *FindRoundTarget(OBJECT *obj)
+{
+    AMMODEF *a;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    g_RoundScan.place = &obj->place;
+    g_RoundScan.kind = g_IsServer ? 11 : 6;
+    g_RoundScan.self = obj;
+    g_RoundScan.range2 = a->unknown74 << 16;
+    g_RoundScan.range1 = 0;
+    g_RoundScan.range10 = 0;
+    g_RoundScan.fov4 = 0;
+    g_RoundScan.fov1 = 0;
+    g_RoundScan.fov2 = a->unknown68;
+    if (OBJPTR(obj, 0x134))
+        g_RoundScan.side = OBJPTR(obj, 0x134)->side;
+    else
+        g_RoundScan.side = obj->side;
+    g_RoundScan.flags = 0x662;
+    return ScanTargets(&g_RoundScan, 0, 0);
+}
+
+// 0x4d43f0: obj takes the emplaced weapon veh (force: also when another
+// object holds it). The player takes its weapon in his hands.
+// near: the registers (retail: veh in ebx, ok in edi).
+int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force)
+{
+    int ok;
+    WEAPON *w;
+
+    ok = 0;
+    if (force)
+        ok = 1;
+    if (g_Multiplayer && (!OBJPTR(veh, 0x134) || OBJPTR(veh, 0x134) == obj))
+        ok = 1;
+    else if (!ok)
+        goto end;
+    if (obj == g_PlayerState.player && OBJFIELD(obj, 0xdc)) {
+        w = (WEAPON *)((char *)veh + 0x1a4);
+        if ((WEAPON *)OBJFIELD(obj, 0xdc) != w)
+            OBJFIELD(veh, 0x194) = OBJFIELD(obj, 0xdc);
+        SelectWeapon(w);
+    }
+    if (ok) {
+        obj->flags &= ~0x2000;
+        OBJPTR(obj, 0x130) = veh;
+        OBJPTR(veh, 0x134) = obj;
+        OBJPTR(veh, 0x1e0) = obj;
+    }
+end:
+    return ok;
+}
+
+// 0x4d4480: obj leaves the emplaced weapon veh. The player takes his own
+// weapon again.
+// near: retail saves ebx and edi before the first test (no shrink-wrapping)
+// and keeps w in ebx.
+int EwepLeave(OBJECT *obj, OBJECT *veh)
+{
+    WEAPON *w;
+
+    if (!veh)
+        return 0;
+    if (!veh->def)
+        return 0;
+    w = (WEAPON *)((char *)veh + 0x1a4);
+    if (w->delay)
+        w->delay = 7;
+    if (obj->def && obj->used && DEFFIELD(veh->def, 0x13c)) {
+        if (obj == g_PlayerState.player && OBJPTR(obj, 0x130) == veh) {
+            if ((WEAPON *)OBJFIELD(veh, 0x194) != w) {
+                SelectWeapon((WEAPON *)OBJFIELD(veh, 0x194));
+                if ((WEAPON *)OBJFIELD(g_PlayerState.player, 0xdc) == w)
+                    SelectWeapon(&g_PlayerState.weapons[g_PlayerState.unknown14c]);
+            } else
+                SelectWeapon(&g_PlayerState.weapons[g_PlayerState.unknown14c]);
+        }
+        OBJFIELD(veh, 0x194) = 0;
+    }
+    OBJPTR(obj, 0x130) = 0;
+    OBJPTR(veh, 0x134) = 0;
+    return 1;
+}
+
+// 0x4d4550: before the model of an emplaced weapon is drawn: the angles
+// of its parts (OBJECT+0x204). The object is the first argument
+// (effects.cpp declares it as the third).
+void BeforeEwep(OBJECT *obj)
+{
+    g_b5bbc8 = OBJWORD(obj, 0x204);
+    g_b5bbcc = OBJWORD(obj, 0x206);
+    g_b5bbd0 = OBJWORD(obj, 0x208);
+}
+
+// 0x4d4880: obj takes the nearest emplaced weapon of its list (OBJECT+0x21c,
+// +0x220) that is free and in 3 m of it; its weapon, or 0.
+WEAPON *TakeNearestGun(OBJECT *obj)
+{
+    MATRIX m;
+    OBJECT *best;
+    char seat;
+    WEAPON *w;
+    int range;
+    OBJECT *gun;
+    int i;
+    int n;
+    OBJECT **list;
+    int dx, dy, dz;
+    int d;
+
+    n = OBJFIELD(obj, 0x220);
+    list = (OBJECT **)OBJFIELD(obj, 0x21c);
+    best = 0;
+    seat = 0;
+    w = 0;
+    if (!n)
+        return 0;
+    range = 0x30000;
+    for (i = 0; i < n; i++) {
+        gun = list[i];
+        if (!gun->def || !(gun->def->flags & 0x20))
+            continue;
+        if (OBJPTR(gun, 0x134) && OBJPTR(gun, 0x134) != obj)
+            continue;
+        if (!OBJCHAR(gun, 0x212) || (gun->flags & 4))
+            continue;
+        UpdateObjMatrix(gun);
+        UserPointMatrix(&m, OBJMATRIX(gun), gun, &gun->model->points[OBJCHAR(gun, 0x212) - 1], gun->model);
+        dx = abs(m.m[3] - obj->pos.x);
+        if (dx > range)
+            continue;
+        dy = abs(m.m[7] - obj->pos.y);
+        if (dy > range)
+            continue;
+        dz = abs(m.m[11] - obj->pos.z);
+        if (dz > range)
+            continue;
+        d = Length3(dx, dy, dz);
+        if (d > range)
+            continue;
+        best = gun;
+        seat = OBJCHAR(gun, 0x212);
+        w = (WEAPON *)((char *)gun + 0x1a4);
+        range = d;
+    }
+    if (best) {
+        UseControl(obj, best, 2, seat);
+        EwepAttach(obj, best);
+        OBJPTR(obj, 0x130) = best;
+        OBJPTR(best, 0x134) = obj;
+        w->owner = obj;
+    }
+    return w;
+}
+
+// 0x4d3dd0 ("ewep"): the draw of an emplaced weapon, but not while the
+// player uses it with a first-person model; as effects.cpp's DrawGeneric.
+void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
+{
+    FMATRIX m;
+    int i;
+
+    if (g_PlayerState.player && OBJPTR(g_PlayerState.player, 0x130) == obj && !g_7f2dd0
+        && EWEPOF(obj)->w.def->fpmodel)
+        return;
+    if (obj->def && DEFFIELD(obj->def, 0x118))
+        ((void (*)(OBJECT *))DEFFIELD(obj->def, 0x118))(obj);
+    if (model->anim.rate && &model->anim) {
+        g_AnimFrame = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimFrame %= model->anim.frames;
+    }
+    if (!(obj->flags & 0x80000))
+        FPlaceMatrix(&m, &obj->place);
+    else
+        FMatrixFrom(&m, OBJMATRIX(obj));
+    for (i = 0; i < model->numparts; i++)
+        g_DrawMatrices[i] = m;
+    if (!OBJFIELD(obj, 0x30)) {
+        for (i = 0; i < model->numparts; i++) {
+            if ((obj->partmask | g_HiddenParts) & (1 << i))
+                *(int *)&g_DrawMatrices[i].m[15] = 0;
+        }
+    }
+    if (model->flags & 1)
+        DrawModelParts2(model, g_DrawMatrices);
+    else
+        DrawModelParts(model, g_DrawMatrices);
+    g_AnimFrame = 0;
+}
+
+// 0x4d3f30: the place of the eye of the weapon w (the weapon of the
+// vehicle veh when it is 0): the user point pt (or the point of its
+// definition) of its model, else the place of veh.
+// near: retail keeps two copies of the place of veh (one for a weapon
+// without a model or point); ours merges them into one.
+void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USERPOINT *pt)
+{
+    WEAPONDEF *def;
+    MODEL *model;
+    char point;
+
+    if (!veh->def)
+        goto plain;
+    if (DEFFIELD(veh->def, 0x118))
+        ((void (*)(OBJECT *))DEFFIELD(veh->def, 0x118))(veh);
+    if (!w)
+        w = (WEAPON *)((char *)veh + 0x1a4);
+    if (!w || (def = w->def) == 0)
+        goto plain;
+    model = def->model;
+    point = def->point;
+    if (!point || !model) {
+        out->pos = veh->pos;
+        out->angle.x = veh->yaw;
+        out->angle.y = veh->pitch;
+        out->angle.z = veh->roll;
+        PlaceMatrix(m, out);
+        return;
+    }
+    if (!pt) {
+        pt = &model->points[point - 1];
+        if (!pt)
+            return;
+    }
+    UpdateObjMatrix(veh);
+    PointPosition(&out->pos, OBJMATRIX(veh), dir, veh, pt, model);
+    PlaceMatrix(m, out);
+    return;
+plain:
+    out->pos = veh->pos;
+    out->angle.x = veh->yaw;
+    out->angle.y = veh->pitch;
+    out->angle.z = veh->roll;
+    PlaceMatrix(m, out);
+}
+
+// 0x4d40c0: the start of an emplaced weapon: its weapon (the definition
+// of the name at OBJDEF+0x4f9), its camera and the place of its gunner.
+void EwepInit(OBJECT *obj, int event, int arg)
+{
+    EWEP *e;
+    OBJDEF *d;
+    int id;
+    WEAPONDEF *def;
+    MODEL *model;
+    USERPOINT *pt;
+
+    e = EWEPOF(obj);
+    d = obj->def;
+    memset(e, 0, sizeof(*e));
+    if (DEFCHAR(d, 0x4f9)) {
+        id = FindWeaponIndex(&DEFCHAR(d, 0x4f9));
+        def = WeaponDef(id);
+        OBJFIELD(obj, 0x178) = id;
+        OBJSHORT(obj, 0xf4) = (short)def->item;
+        e->w.def = def;
+        e->w.clips = -1;
+        e->w.unknown10 = def->unknown34;
+        e->ammo = def->unknown10;
+        model = obj->model;
+        pt = 0;
+        if (model)
+            pt = FindUserPoint(model, "CAMERA");
+        if (pt)
+            e->camera = pt - model->points + 1;
+        else
+            e->camera = 0;
+        if (model)
+            pt = FindUserPoint(model, "USEGUN");
+        if (pt)
+            e->usegun = pt - model->points + 1;
+        else
+            e->usegun = 0;
+        e->sound = d->sound;
+    }
+    if (obj->carrier) {
+        e->seat = DEFCHAR(obj->carrier->def, 0x28c + OBJCHAR(obj, 0x284));
+        EwepPlace(obj);
+    }
+}
+
+// 0x4d41f0: the update of an emplaced weapon: the angles of its parts
+// follow its gunner; it is destroyed (event 4, or no health on the
+// server).
+// near: retail tests the flag 8 in memory and loads the angles of the
+// gunner into registers first (scheduling).
+void EwepUpdate(OBJECT *obj, int event, int arg)
+{
+    EVENT *e;
+
+    if (obj->flags & 8) {
+        obj->delay = 0x3e0;
+        return;
+    }
+    if (OBJPTR(obj, 0x134)) {
+        OBJWORD(obj, 0x206) = (unsigned int)(obj->pitch - OBJPTR(obj, 0x134)->spin - OBJPTR(obj, 0x134)->pitch) >> 16;
+        OBJWORD(obj, 0x204) = (unsigned int)(obj->yaw - OBJPTR(obj, 0x134)->yaw) >> 16;
+        obj->delay = 1;
+    }
+    if (!g_Multiplayer) {
+        if (event != 4)
+            return;
+        obj->flags |= 0xc;
+        if (!obj->deathtime)
+            obj->deathtime = g_Frame;
+        obj->delay = 0x3e0;
+        Nothing2(obj, 1);
+        RemoveObject(obj);
+        if (obj->def->deathsound)
+            PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
+        if (!obj->def->effect[0])
+            return;
+    } else if (obj->flags & 4) {
+        e = GetEvent();
+        if (OBJPTR(obj, 0x134))
+            LeaveControl(OBJPTR(obj, 0x134), obj, 2);
+        Destroyed(obj, e->kind);
+        obj->flags |= 8;
+        if (!obj->deathtime)
+            obj->deathtime = g_Frame;
+        obj->delay = 0x1f;
+        return;
+    } else {
+        if (obj->health > 0)
+            return;
+        if (OBJPTR(obj, 0x134) && OBJPTR(OBJPTR(obj, 0x134), 0x130) == obj)
+            SendControl(OBJPTR(obj, 0x134), obj, 2);
+        Nothing2(obj, 1);
+        RemoveObject(obj);
+        obj->flags |= 0xc;
+        obj->delay = 0x1f;
+        obj->deathtime = g_Frame;
+        ServerObjectKilled((OBJECT *)obj->explosion, obj);
+        if (obj->def->deathsound)
+            PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
+        if (!obj->def->effect[0])
+            return;
+    }
+    SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, obj->def->effect);
 }
 
 // The ammunition of a vehicle and its maximum (the definition at +0x1dc).

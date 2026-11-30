@@ -113,6 +113,7 @@ struct SORTLIST {
 // short or as a pointer.
 #define OBJWORD(obj, offset) (*(unsigned short *)((char *)(obj) + (offset)))
 #define OBJSHORT(obj, offset) (*(short *)((char *)(obj) + (offset)))
+#define OBJCHAR(obj, offset) (*(char *)((char *)(obj) + (offset)))
 #define OBJPTR(obj, offset) (*(OBJECT **)((char *)(obj) + (offset)))
 
 // A search for targets around an object (scan.cpp; 0x30 bytes).
@@ -301,5 +302,45 @@ struct VIDEOCARD {
     char driver[0xa4 - 0x80];                   // +0x80
     VIDEOCAPS caps;                             // +0xa4
 };
+
+
+// The functions and globals of other files that the projectiles, the
+// artillery and the land mines use (projectile.cpp, arty.cpp, marker.cpp).
+extern "C" {
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void AngleMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
+void IdentityMatrix(MATRIX *m);                              // 0x55e960
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
+int GroundHeight(int x, int y);                              // 0x5409a0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+void FinishObject(OBJECT *obj);                              // 0x4a8230
+USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
+struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+void UserPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, USERPOINT *pt, MODEL *model); // 0x4ebfe0
+}
+extern int g_Frame;                                          // 0x9f374c
+extern int g_IsServer;                                       // 0x9f2188
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_Multiplayer;                                    // 0x9f2190
+
+// The matrix of an object from its place (and its scale), unless the
+// flag 0x80000 keeps the matrix that it has.
+inline void UpdateObjMatrix(OBJECT *obj)
+{
+    if (obj->flags & 0x80000)
+        return;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+}
+
+// A short field of an object definition that object.h does not name yet.
+#define DEFSHORT(def, offset) (*(short *)((char *)(def) + (offset)))
 
 #endif

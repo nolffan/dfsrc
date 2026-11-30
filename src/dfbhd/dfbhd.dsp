@@ -364,7 +364,23 @@ SOURCE=.\wingman.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\projectile.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\arty.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\landmine.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\menuctrl.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\credits.cpp
 # End Source File
 # Begin Source File
 
