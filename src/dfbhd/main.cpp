@@ -1,0 +1,947 @@
+// main.cpp -- the game's start-up: the command line, the hardware and the
+// files of the game, the error boxes, the CPU report, and the small
+// functions that the frame of the game calls.
+// Reconstructed for dfsrc from dfbhd.exe (0x467640..0x46acb0).
+
+#include <stdio.h>
+#include <string.h>
+#include "startup.h"
+#include "netlib.h"
+
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290
+
+float g_Score2Avg;                                           // 0x95b7e8
+float g_Score3Avg;                                           // 0x95b7ec
+char g_Expanded[0x400];                                     // 0x95bcf4
+
+// 0x467640
+// near: retail puts the "return 1" block before the "return 0" block.
+int IsComanche(char *name)
+{
+    return !_stricmp(name, "comanche") || !_stricmp(name, "comanche2");
+}
+
+// 0x467680: loads the vehicles of the game and their definitions.
+void LoadVehicleItems(void)
+{
+    LoadItem(FindObjDef(0x1194));
+    LoadItem(FindObjDef(0x1195));
+    LoadItem(FindObjDef(0x1196));
+    LoadItem(FindObjDef(0x1197));
+    LoadItem(FindObjDef(0x1198));
+    LoadItem(FindObjDef(0x1132));
+    LoadItem(FindObjDef(0x1133));
+    LoadHeliControls(0x2a5a8ead);
+    LoadFarpDef();
+}
+
+// 0x467710: the running averages of the two scores.
+void UpdateScoreAvg(void)
+{
+    Unknown4542b0();
+    UpdateWakes();
+    UpdateCinema();
+    g_Score2Avg = ((short)GetScore2() + g_Score2Avg * 7.0f) * 0.125f;
+    g_Score3Avg = ((short)GetScore3() + g_Score3Avg * 7.0f) * 0.125f;
+}
+
+// 0x467780: the health bars of the player (16.16) from the averages.
+// near: retail stores max2 and keeps max on the x87 stack (8 bytes).
+void UpdateHealthBars(void)
+{
+    OBJDEF *def;
+    float max;
+    float max2;
+    float r;
+
+    def = g_PlayerState.player->def;
+    max = def->maxhealth;
+    max2 = DEFSHORT(def, 0x15e);
+    r = g_Score2Avg / max;
+    if (r < 0.0f)
+        g_HealthBar = 0;
+    else if (r > 1.0f)
+        g_HealthBar = 0x10000;
+    else
+        g_HealthBar = (int)(r * 65536.0f);
+    r = g_Score3Avg / max2;
+    if (r < 0.0f)
+        g_HealthBar2 = 0;
+    else if (r > 1.0f)
+        g_HealthBar2 = 0x10000;
+    else
+        g_HealthBar2 = (int)(r * 65536.0f);
+}
+
+// 0x467ca0: the default video settings of the menus from the hardware.
+// near: retail keeps 2 in eax, ours in edi (scheduling).
+void DefaultVideo2(int *cfg)
+{
+    int big;
+    int fog;
+
+    if (cfg) {
+        memset(cfg, 0, 10 * sizeof(int));
+        cfg[8] = 1;
+        Ghw_GetDeviceCaps(&g_HwCaps);
+        big = (unsigned)HWCAPS(0x20) > 0x8000000;
+        if (HWCAPS(0x48)) {
+            fog = HWCAPS(0x50) && HWCAPS(0x4c);
+            cfg[7] = 1;
+            cfg[6] = 4;
+            cfg[1] = 2;
+            cfg[2] = 0;
+            cfg[0] = (big != 0) + 2;
+            cfg[4] = 3;
+            cfg[5] = 2;
+            cfg[9] = 0;
+            cfg[3] = (fog != 0) + 2;
+        } else {
+            cfg[6] = 4;
+            cfg[0] = 1;
+            cfg[1] = 1;
+            cfg[2] = 1;
+            cfg[3] = 1;
+            cfg[4] = 1;
+            cfg[5] = 1;
+            cfg[7] = 0;
+            cfg[9] = 1;
+        }
+    }
+}
+
+// 0x467860
+void ResetCamAngle(void)
+{
+    g_CamScale = 0x10000;
+    g_CamAngle = 0;
+    g_CamAngle2 = 0;
+}
+
+// 0x467880
+void ResetCamera(void)
+{
+    ClearCamera();
+    SetVehicleCamera(g_PlayerState.player, g_CamMode);
+    ResetCamAngle();
+}
+
+// 0x4678c0: the cinematic of the mission (its .cin file).
+void StartCinema(int skip)
+{
+    char name[0x80];
+
+    strcpy(name, g_9f1f62);
+    SetExtension(name, "cin");
+    Unknown4ed5f0();
+    if (!skip && !g_7fab10 && !g_IsServer) {
+        Unknown4ed780(name);
+        ResetCinemaTime();
+        UpdateCinema();
+    }
+}
+
+// 0x467940
+void Hook467940(void)
+{
+    Nothing();
+}
+
+// 0x467950
+void Hook467950(OBJECT *obj, int a, int b)
+{
+    Unknown480990(obj, a, b);
+}
+
+// 0x467970
+void Hook467970(int a, int b)
+{
+    Unknown480460(a, b);
+}
+
+// 0x467990
+void Hook467990(int a, int b)
+{
+    Nothing2(a, b);
+}
+
+// 0x4679b0: the light of an object: its flicker and the lights of the
+// vehicle that it is in.
+void ObjectLight(OBJECT *obj)
+{
+    char *v;
+    int i;
+    int kind;
+
+    v = *(char **)((char *)obj + 0x34);
+    i = ((obj->pos.x >> 14) + (obj->pos.y >> 14) + g_RandIndex + (obj->pos.z >> 15)) & 0xff;
+    g_FlickerRand = g_RandTable[i];
+    g_FlickerRand2 = g_RandTable2[i];
+    if (v) {
+        kind = *(int *)(*(char **)(v + 4) + 0x10);
+        if (kind == 2) {
+            g_b5bbe4 = *(unsigned int *)(v + 0x1dc) >> 16;
+            g_b5bbe8 = *(unsigned int *)(v + 0x1e0) >> 16;
+        } else if (kind == 1) {
+            g_b5bbc0 = *(unsigned int *)(v + 0x1dc) >> 16;
+            g_b5bbc4 = *(unsigned int *)(v + 0x1e0) >> 16;
+        }
+        if (!(obj->def->flags & 0x1000))
+            g_b5bc04 = *(int *)(v + 0x1c8);
+        g_b5bc08 = *(int *)(v + 0x1cc);
+    }
+}
+
+// 0x467a70
+void Hook467a70(void)
+{
+    Unknown4ed5f0();
+}
+
+// 0x467a80
+void Hook467a80(void)
+{
+    UpdateCinema();
+}
+
+// 0x467a90
+void Hook467a90(void)
+{
+    StepCinema();
+}
+
+// 0x467aa0
+void Hook467aa0(void)
+{
+    Unknown4ef150();
+}
+
+// 0x467ab0
+void Hook467ab0(void)
+{
+    Unknown4ef1e0();
+}
+
+// 0x467ac0
+int Hook467ac0(void)
+{
+    return CinemaRunning();
+}
+
+// 0x467ad0
+int Hook467ad0(int a, int b, int c, int d, int e)
+{
+    if (Unknown448130(a, b, c, d, e))
+        return 1;
+    if (Unknown4cebf0(a, b, c, d, e))
+        return 1;
+    return Unknown4ef390(a, b, c, d, e) != 0;
+}
+
+// 0x4681c0: all the parts with the matrix of the object (the same code
+// as effects.cpp's TreeMatrices, 0x48d210).
+MATRIX *ObjectMatrices(MODEL *model, OBJECT *obj)
+{
+    int i;
+
+    if (obj->unknown12c)
+        PlaceMatrixEx(&g_PartMatrices[0], &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(&g_PartMatrices[0], &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(&g_PartMatrices[0], &obj->place);
+    g_PartMatrices[0].m[15] = 0;
+    for (i = 1; i < *(int *)((char *)model + 0x48); i++)
+        g_PartMatrices[i] = g_PartMatrices[0];
+    return g_PartMatrices;
+}
+
+// 0x468260: the update of a thing that breaks: its death when the
+// server says so (event 4) or when its health is gone.
+void BreakUpdate(OBJECT *obj, int event, int arg)
+{
+    void *snd;
+
+    GetEvent();
+    if (!g_Server9f2190) {
+        if (event == 4) {
+            RemoveObject(obj);
+            if ((snd = (void *)obj->def->deathsound) != 0)
+                PlaySoundDelayed(snd, &obj->pos, obj);
+            obj->flags |= 0xc;
+            if (!obj->deathtime) {
+                obj->deathtime = g_Frame;
+                Unknown5432e0(obj->pos.x, obj->pos.y, 8);
+            }
+        }
+    } else if (obj->flags & 4) {
+        obj->delay = 0x400;
+    } else if (obj->health <= 0) {
+        obj->health = 0;
+        Destroyed(obj, -1);
+        RemoveObject(obj);
+        if ((snd = (void *)obj->def->deathsound) != 0)
+            PlaySoundDelayed(snd, &obj->pos, obj);
+        obj->flags |= 0xc;
+        if (!obj->deathtime) {
+            obj->deathtime = g_Frame;
+            Unknown5432e0(obj->pos.x, obj->pos.y, 8);
+        }
+        obj->delay = 0x400;
+    } else {
+        obj->delay = 0x40;
+    }
+}
+
+// 0x468380: the models of the user points of an object (their names up
+// to a space) go to OBJECT+0x18c.
+// near: the stack slots of i and out are exchanged.
+void LoadPointModels(OBJECT *obj)
+{
+    int i;
+    int *out;
+    int size;
+    MODEL *m;
+    char name[0x20];
+
+    m = obj->model;
+    out = (int *)((char *)obj + 0x18c);
+    if (m || (m = obj->def->model) != 0) {
+        for (i = 0; i < *(int *)((char *)m + 0xb0); i++) {
+            strcpy(name, (*(MODELPOINT **)((char *)m + 0xb4))[i].name);
+            if (strstr(name, " "))
+                *strstr(name, " ") = 0;
+            *out++ = (int)LoadGpmModel(name, &size);
+        }
+    }
+}
+
+// 0x468460
+void Hook468460(int a, int b, int c, int d)
+{
+    Unknown5415a0(b, c, a, d);
+}
+
+// 0x468480
+void Hook468480(int a, int b)
+{
+    Unknown541690(a, b);
+}
+
+// 0x468cb0: the line from a to b: its direction, its length and its
+// box; 1 if it is shorter than 16.
+int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h)
+{
+    VECTOR d;
+    int len;
+    float inv;
+
+    memset(ray, 0, sizeof(HITRAY));
+    d.x = b->x - a->x;
+    d.y = b->y - a->y;
+    d.z = b->z - a->z;
+    len = RayLength(d.x, d.y, d.z);
+    if (len < 16)
+        return 1;
+    ray->unknown40 = h;
+    inv = 65536.0f / len;
+    ray->dir.x = (int)(d.x * inv);
+    ray->dir.y = (int)(d.y * inv);
+    ray->dir.z = (int)(d.z * inv);
+    ray->start.x = a->x;
+    ray->start.y = a->y;
+    ray->start.z = a->z;
+    ray->end.x = b->x;
+    ray->end.y = b->y;
+    ray->end.z = b->z;
+    ray->len = len;
+    if (ray->start.x < ray->end.x) {
+        ray->min.x = ray->start.x;
+        ray->max.x = ray->end.x;
+    } else {
+        ray->min.x = ray->end.x;
+        ray->max.x = ray->start.x;
+    }
+    if (ray->start.y < ray->end.y) {
+        ray->min.y = ray->start.y;
+        ray->max.y = ray->end.y;
+    } else {
+        ray->min.y = ray->end.y;
+        ray->max.y = ray->start.y;
+    }
+    if (ray->start.z < ray->end.z) {
+        ray->min.z = ray->start.z;
+        ray->max.z = ray->end.z;
+    } else {
+        ray->min.z = ray->end.z;
+        ray->max.z = ray->start.z;
+    }
+    return 0;
+}
+
+// 0x468de0: b can be seen from a.
+int ObjectsVisible(OBJECT *a, OBJECT *b)
+{
+    PLACE pa;
+    PLACE pb;
+
+    GetPlace(&pa, a);
+    GetPlace(&pb, b);
+    return Visible(a, b, &pa.pos, &pb.pos, 0);
+}
+
+// 0x468e20: opens the PFF files of the game (here, in MOD, or in dir);
+// 0 if one of them is open.
+int LoadPffs(char *dir)
+{
+    char path[0x80];
+    int n;
+    int i;
+
+    n = 0;
+    if (g_NumPffs > 0) {
+        for (i = 0; i < g_NumPffs; i++)
+            g_Pffs[i] = 0;
+        for (i = 0; i < g_NumPffs; i++) {
+            if ((g_Pffs[i] = pff_Load(g_PffNames[i])) == 0) {
+                sprintf(path, "%s\\%s", "MOD", g_PffNames[i]);
+                if ((g_Pffs[i] = pff_Load(path)) == 0) {
+                    sprintf(path, "%s\\%s", dir, g_PffNames[i]);
+                    g_Pffs[i] = pff_Load(path);
+                }
+            }
+            if (g_Pffs[i]) {
+                file_SetPff(i, g_Pffs[i]);
+                n++;
+            }
+        }
+        if (n)
+            return 0;
+    }
+    return 1;
+}
+
+// 0x469760: the game: the start, the menus, the end.
+void GameMain(char *cmdline)
+{
+    LoadScore();
+    AllocObjects();
+    sys_SetDumpFile("SYSDUMP.TXT");
+    _strupr(cmdline);
+    if (GameStart(cmdline) == 1) {
+        LoadCharAttrs();
+        if (g_AutoRes == 1 && file_Exists("autores.bin")) {
+            menus_Load();
+            LoadPlayers();
+            if (Unknown4de010("autores.bin")) {
+                g_Pilot = &g_Players[g_a341b8];
+                g_9f52bc = 0;
+                Unknown4b8fb0();
+                menus_Free();
+                Unknown4beca0("PreMenu");
+            } else {
+                Unknown4beca0("MainMenu");
+            }
+        } else {
+            Unknown4beca0("MainMenu");
+        }
+    }
+    SaveOptions();
+    GameShutdown();
+    FreeObjects();
+    FreeScore();
+}
+
+// 0x469830: a fatal error: the message, then the exit.
+void FatalError(char *text)
+{
+    Ghw_EndScene();
+    Ghw_Shutdown();
+    MessageBox(g_hWnd, text, "Program Error", 0);
+    sys_Exit();
+}
+
+// 0x469860 (the same code as 0x469830)
+void FatalError2(char *text)
+{
+    Ghw_EndScene();
+    Ghw_Shutdown();
+    MessageBox(g_hWnd, text, "Program Error", 0);
+    sys_Exit();
+}
+
+// 0x4699d0: the game runs from its CD (dfbhdi.BIK of 300 MB or more on
+// a CDFS volume named DFBHD).
+void CheckCD(void)
+{
+    DWORD maxlen;
+    DWORD flags;
+    DWORD serial;
+    char root[0x20];
+    char path[0x80];
+    char volname[0x100];
+    char fsname[0x100];
+    FILE *f;
+    int size;
+
+    g_HaveCD = 0;
+    sprintf(path, "%s\\%s\\%s", g_GameDir, "dfbhd", "dfbhdi.BIK");
+    f = fopen(path, "rb");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        size = ftell(f);
+        fclose(f);
+        if (size >= 300000000) {
+            sprintf(root, "%s\\", g_GameDir);
+            GetVolumeInformation(root, volname, 0x100, &serial, &maxlen, &flags, fsname, 0x100);
+            if (!strncmp(volname, "DFBHD", 8) && !strcmp(fsname, "CDFS"))
+                g_HaveCD = 1;
+        }
+    }
+}
+
+// 0x469b00
+void SetGameOver(void)
+{
+    g_GameState = 2;
+}
+
+// 0x469b10: the end of the game: frees everything, puts the keyboard
+// lights back.
+void GameShutdown(void)
+{
+    char msg[0x100];
+    int i;
+
+    sys_SetOnDestroy(0);
+    FreePowerups();
+    FreeAmmoDefs();
+    snd_Unknown56ba30();
+    CloseBank();
+    Sleep(100);
+    snd_Shutdown();
+    Sleep(100);
+    FreeParticles();
+    ClearFarp();
+    CloseFarpMap();
+    ff_Close();
+    joy_Done();
+    Ghw_Shutdown();
+    Ghw_Release();
+    sys_Pump();
+    Sleep(100);
+    g_NetAPI.Close();
+    Unknown4a30d0();
+    input_ShowCursor();
+    g_Quit = 1;
+    DeleteFile("lstartup.htm");
+    ((void (*)(int))key_ScrollLockOff)(g_ScrollLock);
+    key_SetNumLock(g_NumLock);
+    ((void (*)(int))key_CapsLockOff)(g_CapsLock);
+    sprintf(msg, "Total Memory Used: %ldMb", (unsigned int)PageFileUsed() >> 20);
+    Error(msg);
+    Unknown4c5f80();
+    for (i = 0; i < g_NumPffs; i++) {
+        if (g_Pffs[i]) {
+            pff_Free(g_Pffs[i]);
+            g_Pffs[i] = 0;
+        }
+    }
+}
+
+// 0x469c30
+void SysDumpSaved(void)
+{
+    input_ShowCursor();
+    MessageBox(g_hWnd, "SYSDUMP.TXT saved", "Program Error", 0);
+    input_HideCursor();
+}
+
+// 0x469c60
+void AddError(int code, char *where, char *detail)
+{
+    if (g_NumErrors < 64) {
+        g_Errors[g_NumErrors].code = code;
+        g_Errors[g_NumErrors].where = where;
+        if (detail)
+            strcpy(g_Errors[g_NumErrors].detail, detail);
+        else
+            g_Errors[g_NumErrors].detail[0] = 0;
+        g_NumErrors++;
+    }
+}
+
+// 0x469cd0
+int ErrorCount(void)
+{
+    return g_NumErrors;
+}
+
+// 0x469f70: the 3D devices (at most 3); 0 and a message if there is
+// none.
+// near: retail jumps from n = 3 to the test of the loop; ours copies the
+// test.
+int ListDevices(void)
+{
+    int caps[0x21];
+    GUID guid;
+    int r;
+    int i;
+
+    memset(g_Devices, 0, sizeof(g_Devices));
+    memset(caps, 0, sizeof(caps));
+    g_NumDevices = 0;
+    r = Ghw_Startup();
+    if (r) {
+        if (r != -32766) {
+            if (r == -32765)
+                MessageBox(0, MenuText("Vidtest", "GHWINIT_ERR"),
+                           MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
+            else
+                MessageBox(0, MenuText("Vidtest", "GHWINIT_ERR"),
+                           MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
+        } else {
+            MessageBox(0, MenuText("Vidtest", "GHWINIT_ERR_D3DVERSION"),
+                       MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
+        }
+        return 0;
+    }
+    g_NumDevices = Ghw_GetAdapterCount();
+    if (g_NumDevices > 3)
+        g_NumDevices = 3;
+    else if (g_NumDevices == 0)
+        goto none;
+    for (i = 0; i < g_NumDevices; i++) {
+        strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
+        Ghw_GetCaps(i, caps);
+        memcpy(g_Devices[i].caps, caps, sizeof(caps));
+        Ghw_GetAdapterInfo(i, &guid);
+        strcpy(g_Devices[i].guid, GuidText(&guid));
+    }
+    return 1;
+none:
+    MessageBox(0, MenuText("Vidtest", "NO_3DCARDS"),
+               MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
+    return 0;
+}
+
+// 0x46a110
+char ApiTrue(void)
+{
+    return 1;
+}
+
+// 0x46a120
+bool ApiRegister(char a, char b, char c)
+{
+    if (a == 1 && b == 14 && c == 1)
+        g_ApiRegistered = 1;
+    if (RegisterClient(0))
+        return true;
+    return false;
+}
+
+// 0x46a760: a message box with the cursor shown.
+int ErrorBox(HWND hwnd, char *text, char *caption, int type)
+{
+    int r;
+
+    input_ForceCursor();
+    r = MessageBox(hwnd, text, caption, type);
+    input_HideCursor();
+    return r;
+}
+
+// 0x46a790
+void ShowErrorBox(char *caption, char *text)
+{
+    HWND hwnd;
+
+    if (!caption)
+        caption = "NULL";
+    if (!text)
+        text = "NULL";
+    hwnd = g_hWnd;
+    input_ForceCursor();
+    MessageBox(hwnd, text, caption, 0);
+    input_HideCursor();
+}
+
+// 0x46a7d0: the box of the information of the system.
+void SystemInfoBox(void)
+{
+    CPUSYSINFO info;
+    char cache[0x40];
+    char mmx[0x40];
+    char vendor[0x40];
+    char physfree[0x40];
+    char ncpu[0x40];
+    char pagefree[0x40];
+    char cpu[0x40];
+    char pagemem[0x40];
+    char physmem[0x40];
+    char os[0x100];
+    char msg[0x200];
+
+    GetSysInfo(&info);
+    if (info.os == 1)
+        sprintf(os, "OS: Windows %i.%i, %s", info.major, info.minor, info.csd);
+    else if (info.os == 2)
+        sprintf(os, "OS: NT %i.%i, %s", info.major, info.minor, info.csd);
+    sprintf(ncpu, "Num CPU's: %i", info.numcpus);
+    sprintf(vendor, "CPU Vendor: %s", info.vendor);
+    sprintf(cpu, "CPU type/family/model/stepping: %i/%i/%i/%i", info.type, info.family,
+            info.model, info.stepping);
+    if (info.cache)
+        sprintf(cache, "L1 chip cache: %iK/%iK (code/data)\nL2 chip cache: %iK", info.l1data,
+                info.l1code, info.l2);
+    else
+        sprintf(cache, "chip cache: unknown");
+    sprintf(mmx, "MMX/3DNow/SIMD: %i/%i/%i", info.mmx, info.amd3dnow, info.simd);
+    sprintf(physmem, "Physical Mem: %iK", info.physmem >> 10);
+    sprintf(physfree, "  Available: %iK", info.physfree >> 10);
+    sprintf(pagemem, "Page File Mem: %iK", info.pagemem >> 10);
+    sprintf(pagefree, "  Available: %iK", info.pagefree >> 10);
+    sprintf(msg, "%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s", os, ncpu, vendor, cpu, cache, mmx,
+            physmem, physfree, pagemem, pagefree);
+    MessageBox(g_hWnd, msg, "System Information", 0);
+}
+
+// 0x46aa10: the video mode (3..10: 512x384 .. 2048x1536); 0 if the
+// hardware does not take it.
+// Retail bug: the centred window is clamped at left and right, not at
+// left and top (docs/RETAIL_BUGS.md).
+// near: register allocation (retail keeps windowed in ebx, bits and mode
+// in memory).
+int SetVideoMode(int mode)
+{
+    RECT win;
+    RECT desk;
+    int r;
+    int w, h;
+    int bits;
+    int windowed;
+
+    windowed = g_Windowed;
+    Ghw_Shutdown();
+    sys_SetWndHook(0);
+    switch (mode) {
+    case 3:
+        w = 512;
+        h = 384;
+        break;
+    case 4:
+        w = 640;
+        h = 480;
+        break;
+    case 5:
+        w = 800;
+        h = 600;
+        break;
+    case 6:
+        w = 1024;
+        h = 768;
+        break;
+    case 7:
+        w = 1280;
+        h = 1024;
+        break;
+    case 8:
+        w = 1600;
+        h = 1200;
+        break;
+    case 9:
+        w = 1920;
+        h = 1440;
+        break;
+    case 10:
+        w = 2048;
+        h = 1536;
+        break;
+    default:
+        h = mode;
+        w = mode;
+        break;
+    }
+    if (g_Bits)
+        bits = g_Bits;
+    else
+        bits = g_DefBits;
+    if (!windowed)
+        SetWindowLong(g_hWnd, GWL_STYLE, GetWindowLong(g_hWnd, GWL_STYLE) & 0xff3fffff);
+    if (g_Device)
+        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_Device);
+    else
+        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_a342e4);
+    if (r)
+        return 0;
+    if (windowed) {
+        GetWindowRect(GetDesktopWindow(), &desk);
+        GetWindowRect(g_hWnd, &win);
+        desk.left = (win.left - win.right - desk.left + desk.right) >> 1;
+        desk.top = (win.top - win.bottom - desk.top + desk.bottom) >> 1;
+        if (desk.left < 0)
+            desk.left = 0;
+        if (desk.right < 0)
+            desk.right = 0;
+        MoveWindow(g_hWnd, desk.left, desk.top, win.right - win.left, win.bottom - win.top, 1);
+    }
+    Ghw_SetClearZ(0.99997f);
+    Ghw_SetAlphaRef(0x80);
+    sys_SetWndHook(Nop44dbe0);
+    Ghw_SetGammaRamp(g_Gamma);
+    g_VideoMode = mode;
+    g_ScreenW = w;
+    g_ScreenH = h;
+    ((int *)&g_Viewport)[0] = w;
+    ((int *)&g_Viewport)[1] = h;
+    g_SysWidth = w;
+    g_SysHeight = h;
+    g_SysWindowed = windowed;
+    ResetViewClip(&g_Viewport);
+    g_9f36e0 = h;
+    g_9f36e4 = h;
+    g_9f36dc = 0;
+    g_ViewTop = 0;
+    g_9f36f4 = 0;
+    g_ViewBottom = 0x300;
+    g_9f36f0 = 0x300;
+    g_9f36f8 = 0x300;
+    return 1;
+}
+
+// 0x46aca0 (its global is in terrain.cpp's .bss: this function can be
+// the first of terrain.cpp)
+void SetTerrainFlag(int v)
+{
+    g_TerrainFlag = v;
+}
+
+// 0x469890: fmt with $A, $B and $C replaced by a, b and c.
+char *ExpandText(char *fmt, char *a, char *b, char *c)
+{
+    int n;
+
+    g_Expanded[0] = 0;
+    if (strlen(fmt)) {
+        n = 0;
+        while (*fmt) {
+            if (*fmt == '$' && fmt[1] == 'A') {
+                if (a) {
+                    strcpy(&g_Expanded[n], a);
+                    n += strlen(a);
+                }
+                fmt += 2;
+            } else if (*fmt == '$' && fmt[1] == 'B') {
+                if (b) {
+                    strcpy(&g_Expanded[n], b);
+                    n += strlen(b);
+                }
+                fmt += 2;
+            } else if (*fmt == '$' && fmt[1] == 'C') {
+                if (c) {
+                    strcpy(&g_Expanded[n], c);
+                    n += strlen(c);
+                }
+                fmt += 2;
+            } else {
+                g_Expanded[n] = *fmt;
+                fmt++;
+                n++;
+            }
+        }
+        g_Expanded[n] = 0;
+    }
+    return g_Expanded;
+}
+
+// 0x469ce0: the text of the error i.
+// Retail bug: another code than 1..3 leaves msg without a value.
+char *ErrorText(int i)
+{
+    char *msg;
+
+    if (i < g_NumErrors) {
+        switch (g_Errors[i].code) {
+        case 1:
+            msg = "Memory allocation failed";
+            break;
+        case 2:
+            msg = "Critical file not found";
+            break;
+        case 3:
+            msg = "Too much memory allocated";
+            break;
+        }
+        if (g_Errors[i].detail[0])
+            sprintf(g_ErrorLine, "%s: %s - '%s'", g_Errors[i].where, msg, g_Errors[i].detail);
+        else
+            sprintf(g_ErrorLine, "%s: %s", g_Errors[i].where, msg);
+        return g_ErrorLine;
+    }
+    return 0;
+}
+
+// 0x469d80: the first two characters of CC.BIN.
+void ReadCCBin(char *out, int size)
+{
+    char path[0x80];
+    char buf[0x40];
+    char *p;
+    FILE *f;
+
+    if (out && size >= 1) {
+        memset(out, 0, size);
+        p = buf;
+        sprintf(path, "%s\\%s\\%s", g_GameDir, "dfbhd", "CC.BIN");
+        f = fopen(path, "rb");
+        if (f) {
+            if (fread(buf, 1, 1, f) > 0) {
+                p = buf + 1;
+                if (fread(buf + 1, 1, 1, f) > 0)
+                    p = buf + 2;
+            }
+            fclose(f);
+        }
+        *p = 0;
+        StrCopy(out, buf, size);
+    }
+}
+
+// 0x469e50: the functions of each definition from its names.
+void SetDefFns(void)
+{
+    OBJDEF *def;
+    char *name;
+    int tag;
+    int i;
+
+    for (i = 0; i < g_NumObjDefs; i++) {
+        def = &g_ObjDefs[i];
+        if (*((char *)def + 0x104))
+            SetObjectType((char *)def + 0x104, def);
+        else
+            SetObjectType("Null", def);
+        name = (char *)&g_ObjDefs[i] + 0x110;
+        if (*name) {
+            ((char *)&tag)[0] = name[3];
+            ((char *)&tag)[1] = name[2];
+            ((char *)&tag)[2] = name[1];
+            ((char *)&tag)[3] = name[0];
+            GetModelFns(tag, (char *)&g_ObjDefs[i] + 0x114, (char *)&g_ObjDefs[i] + 0x118);
+        } else {
+            DEFINT(&g_ObjDefs[i], 0x114) = 0;
+            DEFINT(&g_ObjDefs[i], 0x118) = 0;
+        }
+        def = &g_ObjDefs[i];
+        if (*((char *)def + 0x124))
+            Unknown46e1a0((char *)def + 0x124, def);
+        else
+            Unknown46e1a0("Null", def);
+        def = &g_ObjDefs[i];
+        if (*((char *)def + 0x140))
+            FindElemFns((char *)def + 0x140, (char *)def);
+        else
+            FindElemFns("Null", (char *)def);
+    }
+}

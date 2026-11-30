@@ -276,6 +276,24 @@ Sources: `src/dfbhd/`.
   does not find a target that it added, and it adds the target again at
   each call. The entry 0 is never used, and the 64th target goes after
   the end of the array (to 0xbeaf48).
+* `SelectLoadout` (0x45f350, P4 `loadout.cpp`) sets the text and the
+  description buffers only for the weapon classes 0, 1 and 2. For a
+  weapon of class 3 (`weapon_class grenade`) it copies the texts to
+  pointers that have no value (the index of the weapon).
+* `LoadoutButtonName` (0x45f570, P4) uses an index that has no value
+  when the tag of the button is not 'P', 'S' or 'A'.
+* `ChatFilter` (0x463f50, P4 `overlay.cpp`) moves the history of the
+  chat down with `h[j] = h[j + 1]` for j up to 15, thus it reads one
+  entry (0x44 bytes) after the end of the history. The last entry is
+  then written again, so nothing is lost.
+* `ErrorText` (0x469ce0, P4 `main.cpp`) uses a message pointer that
+  has no value for an error code other than 1, 2 or 3.
+* `CmdActive` (0x462830, P4) does not test for a command without a
+  mouse button: it then tests bit 31 of the word before the mouse
+  state (index -1).
+* `SetVideoMode` (0x46aa10, P4) centres the window and then clamps
+  `left` and `right` to 0, not `left` and `top`: a window that is
+  higher than the desktop can get a negative top.
 * `AflrInit` ("aflr", 0x4cf140, P7 `projectile.cpp`) makes a random
   turn matrix for a flare of an aircraft (`AngleMatrix` 0x55fe00), but
   it does not use it: the flare leaves the aircraft always in the same

@@ -244,6 +244,38 @@ SOURCE=.\explode.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\keynames.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\helpmenu.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\loadout.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\pilot.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\overlay.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rcfile.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\itemdefs.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\main.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\terrain.cpp
 # End Source File
 # Begin Source File
