@@ -93,3 +93,43 @@ void LodStorageStream::SetUnknown2010(int value)
 {
     unknown2010 = value;
 }
+
+extern "C" {
+void FreeLodData(void);
+int LodValue1(int i);
+int LodValue2(int i);
+void fmem_Free(void *p);                                     // 0x563a20
+}
+
+int g_LodLoaded;                                             // 0xe5d744
+void *g_LodBuffer;                                           // 0xe6d918
+
+// 0x538b00
+void FreeLodData(void)
+{
+    LodStorageStream *s;
+
+    for (s = g_LodStreams; s->used; s++) {
+        if (s->data) {
+            free(s->data);
+            s->data = 0;
+        }
+    }
+    g_LodLoaded = 0;
+    if (g_LodBuffer) {
+        fmem_Free(g_LodBuffer);
+        g_LodBuffer = 0;
+    }
+}
+
+// 0x5390c0
+int LodValue1(int i)
+{
+    return g_LodStreams[i].unknown2014[0];
+}
+
+// 0x5390e0
+int LodValue2(int i)
+{
+    return g_LodStreams[i].unknown2014[1];
+}

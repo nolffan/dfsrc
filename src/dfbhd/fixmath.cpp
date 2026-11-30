@@ -1,14 +1,17 @@
-// fixmath.cpp -- the fixed-point math of the game: the sine table, the
-// distance estimate, the random generators, the matrices of a place and
-// the transforms of points and directions.
-// Reconstructed for dfsrc from dfbhd.exe (0x55e6a0..0x560c40; the start of
-// the object is not known yet: docs/DFBHD.md gives the range of the
-// particle files 0x559250..0x560c40, and the .bss of the sine table
-// 0xe920e8 is used from 0x55e350).
+// fixmath.cpp -- the fixed-point math of the game: the conversions to the
+// vectors and matrices of Direct3D, the sine table, the distance estimate,
+// the random generators, the matrices of a place and the transforms of
+// points and directions.
+// Reconstructed for dfsrc from dfbhd.exe (0x55d400..0x560c40). The start
+// is probable: ptlfiles.cpp calls VecToD3D (0x55d5d0) and D3DToVec
+// (0x55d610) and does not inline them (/Ob2 inlines the functions of the
+// same file, also those that come later), thus they are in another object.
 
 #include <math.h>
 #include <string.h>
+#include <d3dx8math.h>
 #include "object.h"
+#include "world.h"
 
 // A 3x3 matrix of floats.
 struct MATRIX3F {
@@ -16,6 +19,15 @@ struct MATRIX3F {
 };
 
 extern "C" {
+void FMatrixFrom(FMATRIX *m, MATRIX *from);
+void MatrixFromF(MATRIX *m, FMATRIX *from);
+void VecToD3D(D3DVECTOR *out, VECTOR *v);
+void D3DToVec(VECTOR *out, D3DVECTOR *v);
+void FIdentity(FMATRIX *m);
+void FTranslation(FMATRIX *m, float x, float y, float z);
+void FRotationX(FMATRIX *m, float a);
+void FRotationY(FMATRIX *m, float a);
+void FRotationZ(FMATRIX *m, float a);
 void MatrixRow2(MATRIX *m, VECTOR *v);
 void MatrixRow1(MATRIX *m, VECTOR *v);
 void MatrixRow0(MATRIX *m, VECTOR *v);
@@ -54,6 +66,125 @@ int g_SeedB;                                                 // 0xe934f0
 int g_SeedD;                                                 // 0xe934f4
 int g_Seed;                                                  // 0xe934f8
 int g_SeedC;                                                 // 0xe934fc
+
+// 0x55d400: the matrix of Direct3D of a matrix of the game (2.22; the
+// translation 16.16).
+void FMatrixFrom(FMATRIX *m, MATRIX *from)
+{
+    m->m[8] = (float)-from->m[4] * (1.0f / 4194304.0f);
+    m->m[0] = (float)from->m[5] * (1.0f / 4194304.0f);
+    m->m[4] = (float)-from->m[6] * (1.0f / 4194304.0f);
+    m->m[12] = (float)-from->m[7] * (1.0f / 65536.0f);
+    m->m[9] = (float)from->m[8] * (1.0f / 4194304.0f);
+    m->m[1] = (float)-from->m[9] * (1.0f / 4194304.0f);
+    m->m[5] = (float)from->m[10] * (1.0f / 4194304.0f);
+    m->m[13] = (float)from->m[11] * (1.0f / 65536.0f);
+    m->m[10] = (float)from->m[0] * (1.0f / 4194304.0f);
+    m->m[2] = (float)-from->m[1] * (1.0f / 4194304.0f);
+    m->m[6] = (float)from->m[2] * (1.0f / 4194304.0f);
+    m->m[14] = (float)from->m[3] * (1.0f / 65536.0f);
+    m->m[3] = 0.0f;
+    m->m[7] = 0.0f;
+    m->m[11] = 0.0f;
+    m->m[15] = 1.0f;
+}
+
+// 0x55d4e0: the matrix of the game of a matrix of Direct3D.
+void MatrixFromF(MATRIX *m, FMATRIX *from)
+{
+    m->m[0] = (int)(from->m[10] * 4194304.0f);
+    m->m[1] = (int)(from->m[2] * -4194304.0f);
+    m->m[2] = (int)(from->m[6] * 4194304.0f);
+    m->m[3] = (int)(from->m[14] * 65536.0f);
+    m->m[4] = (int)(from->m[8] * -4194304.0f);
+    m->m[5] = (int)(from->m[0] * 4194304.0f);
+    m->m[6] = (int)(from->m[4] * -4194304.0f);
+    m->m[7] = (int)(from->m[12] * -65536.0f);
+    m->m[8] = (int)(from->m[9] * 4194304.0f);
+    m->m[9] = (int)(from->m[1] * -4194304.0f);
+    m->m[10] = (int)(from->m[5] * 4194304.0f);
+    m->m[11] = (int)(from->m[13] * 65536.0f);
+    m->m[12] = 0;
+    m->m[13] = 0;
+    m->m[14] = 0;
+    m->m[15] = 0;
+}
+
+// 0x55d5d0: (x, y, z) of the game is (z, -x, y) of Direct3D.
+void VecToD3D(D3DVECTOR *out, VECTOR *v)
+{
+    out->x = (float)-v->y * (1.0f / 65536.0f);
+    out->y = (float)v->z * (1.0f / 65536.0f);
+    out->z = (float)v->x * (1.0f / 65536.0f);
+}
+
+// 0x55d610
+void D3DToVec(VECTOR *out, D3DVECTOR *v)
+{
+    out->x = (int)(v->z * 65536.0f);
+    out->y = (int)(v->x * -65536.0f);
+    out->z = (int)(v->y * 65536.0f);
+}
+
+// 0x55d650
+void FIdentity(FMATRIX *m)
+{
+    memset(m, 0, sizeof(*m));
+    m->m[0] = m->m[5] = m->m[10] = m->m[15] = 1.0f;
+}
+
+// 0x55d680
+void FTranslation(FMATRIX *m, float x, float y, float z)
+{
+    memset(m, 0, sizeof(*m));
+    m->m[0] = m->m[5] = m->m[10] = m->m[15] = 1.0f;
+    m->m[12] = x;
+    m->m[13] = y;
+    m->m[14] = z;
+}
+
+// 0x55d6c0
+void FRotationX(FMATRIX *m, float a)
+{
+    float c = (float)cos(a);
+
+    memset(m, 0, sizeof(*m));
+    m->m[0] = m->m[15] = 1.0f;
+    m->m[5] = c;
+    m->m[6] = (float)sin(a);
+    m->m[9] = -m->m[6];
+    m->m[10] = c;
+}
+
+// 0x55d700
+void FRotationY(FMATRIX *m, float a)
+{
+    float c = (float)cos(a);
+    float s;
+
+    memset(m, 0, sizeof(*m));
+    m->m[5] = m->m[15] = 1.0f;
+    m->m[0] = c;
+    s = (float)sin(a);
+    m->m[2] = -s;
+    m->m[8] = s;
+    m->m[10] = c;
+}
+
+// 0x55d740
+void FRotationZ(FMATRIX *m, float a)
+{
+    float c = (float)cos(a);
+    float s;
+
+    memset(m, 0, sizeof(*m));
+    m->m[10] = m->m[15] = 1.0f;
+    m->m[0] = c;
+    s = (float)sin(a);
+    m->m[1] = s;
+    m->m[4] = -s;
+    m->m[5] = c;
+}
 
 // A row of a matrix (2.22) times a vector, with a 64-bit sum, rounded.
 #pragma warning(disable: 4035)

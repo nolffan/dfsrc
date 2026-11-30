@@ -1,0 +1,423 @@
+// ptlfiles.cpp -- the interface of the game to the particle system: spawn
+// an effect, move it, stop it, the effects at the points of a model, the
+// sounds of the effects; the files of the effects.
+// Reconstructed for dfsrc from dfbhd.exe (0x559250..0x55d400).
+
+#define PARTICLE_API
+#include <math.h>
+#include <string.h>
+#include <d3dx8math.h>
+#include "object.h"
+#include "objtype.h"
+#include "world.h"
+#include "client.h"
+#include "sound.h"
+#include "particle.h"
+
+extern "C" {
+int ClipSphere(VIEW *v, VECTOR *p, int r);                   // 0x4187e0
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
+USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
+void PlaySoundVolume(SNDSET *set, VECTOR *pos, int volume);  // 0x4be930
+void LightAtPoint(VECTOR *pos, void *out, int *unknown);     // 0x4753a0
+int FreeParticles(void);
+void ResetParticles(void);
+void UpdateParticles(void);
+void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data);
+void MoveObjectEffect(OBJECT *obj);
+int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name);
+void RestartParticles(void);
+void ParticlesLost(void);
+void ParticlesDraw(void);
+void ParticlesRestore(void);
+void StopNamedEffects(OBJECT *owner, char *name);
+void SetEffectDir(EFFECT *effect, VECTOR *dir);
+void StopEffect2(EFFECT *effect);
+int SphereVisible(PSPHERE *s);
+SNDSET *PlayEffectSound(char *name, SNDSET *set, D3DXVECTOR3 *pos);
+SNDSET *FindEffectSound(char *name);
+int EffectVisible(struct EFFECTMASK *e);
+void ToggleParticles(void);
+void SetParticleScale(float scale);
+}
+
+extern "C" char g_Dedicated;                                 // 0x9f25a9
+extern "C" SNDBANK g_SoundBank;                              // 0x9fb900
+extern "C" VIEW g_Camera;                                    // 0x715930
+extern "C" int g_ObjectMasks[0x4b1];                         // 0xdc3e54
+
+// The matrix of an object (OBJECT+0x88).
+#define OBJMATRIX(obj) (&OBJF(obj, MATRIX, 0x88))
+
+// A point of a model where effects start (0x30 bytes).
+struct EFFECTPOINT {
+    VECTOR pos;                                 // +0x00
+    VECTOR dir;                                 // +0x0c
+    char unknown18[0x20 - 0x18];
+    char name[0x10];                            // +0x20
+};
+
+// The copies of the inline functions of d3dx8math.inl that are not
+// inlined (0x55bd70..0x55bf2e): the image has them in this object. Their
+// callers are not written yet; these references emit them.
+D3DXVECTOR3 &(D3DXVECTOR3::*g_Vec3AddTo)(CONST D3DXVECTOR3 &) = &D3DXVECTOR3::operator+=;
+D3DXVECTOR3 &(D3DXVECTOR3::*g_Vec3SubFrom)(CONST D3DXVECTOR3 &) = &D3DXVECTOR3::operator-=;
+D3DXVECTOR3 &(D3DXVECTOR3::*g_Vec3ScaleBy)(FLOAT) = &D3DXVECTOR3::operator*=;
+D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Plus)(CONST D3DXVECTOR3 &) const = &D3DXVECTOR3::operator+;
+D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Times)(FLOAT) const = &D3DXVECTOR3::operator*;
+FLOAT (*g_Vec3Length)(CONST D3DXVECTOR3 *) = D3DXVec3Length;
+FLOAT (*g_Vec3Dot)(CONST D3DXVECTOR3 *, CONST D3DXVECTOR3 *) = D3DXVec3Dot;
+
+_ParticleManager *g_ParticleManager;                         // 0xe91f14
+int g_ParticlesOn = 1;                                       // 0x654460
+
+// 0x55bf40: spawns the effect that p describes (by its number, else by its
+// name) at p->pos, in the direction of params->vel (or p->dir).
+// near: retail keeps the address of g_ParticleDefs->capacity in a local
+// (the inline At), and reads z of the position through the pointer.
+EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params)
+{
+    _ParticleEffect *effect;
+    VECTOR *pos;
+    VECTOR from;
+    VECTOR dir;
+    D3DXVECTOR3 d3dpos;
+    D3DXVECTOR3 d3ddir;
+    _ParticleDef *def;
+    int n;
+    int unknown;
+    int lod;
+
+    effect = 0;
+    if (g_Dedicated)
+        return 0;
+    pos = &p->pos;
+    from = *pos;
+    if (params)
+        dir = *(VECTOR *)(params->unknown00 + 0x18);
+    else if (!(p->type & 3)) {
+        dir.x = 0;
+        dir.y = 0;
+        dir.z = 0;
+    } else
+        dir = p->dir;
+    VecToD3D(&d3dpos, &from);
+    VecToD3D(&d3ddir, &dir);
+    n = p->particle;
+    if (n > 0)
+        def = *(_ParticleDef **)g_ParticleDefs->At(n - 1);
+    else
+        def = g_ParticleManager->FindDef(p->name);
+    if (def) {
+        lod = 1;
+        if (g_LodMin && g_LodMax && p->particle >= g_LodMin && p->particle <= g_LodMax)
+            lod = 0;
+        effect = g_ParticleManager->Spawn(def, &d3dpos, &d3ddir, lod);
+        effect->owner = p->target;
+        if (p->keep)
+            effect->SetCallback(p->keep, p->weapon);
+        LightAtPoint(pos, &effect->light, &unknown);
+    }
+    return effect;
+}
+
+// 0x55c0e0
+EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect)
+{
+    PARTICLE p;
+
+    memset(&p, 0, sizeof(p));
+    p.pos.x = pos->x;
+    p.pos.y = pos->y;
+    p.pos.z = pos->z;
+    p.target = owner;
+    p.particle = effect;
+    return SpawnParticle(&p, params);
+}
+
+// 0x55c130
+EFFECT *SpawnNamedEffect(OBJECT *owner, EFFECTPARAMS *params, int x, int y, int z, char *name)
+{
+    PARTICLE p;
+
+    memset(&p, 0, sizeof(p));
+    p.pos.x = x;
+    p.pos.y = y;
+    p.pos.z = z;
+    p.target = owner;
+    p.name = name;
+    return SpawnParticle(&p, params);
+}
+
+// 0x55c180
+void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data)
+{
+    if (fn && effect)
+        ((_ParticleEffect *)effect)->SetCallback(fn, data);
+}
+
+// 0x55c1a0
+// near: retail tests the pointer in ecx and saves esi after the test.
+int FreeParticles(void)
+{
+    if (g_ParticleManager) {
+        delete g_ParticleManager;
+        g_ParticleManager = 0;
+        return 0;
+    }
+    return 0;
+}
+
+// 0x55c800
+void ResetParticles(void)
+{
+    if (g_ParticleManager->Ready())
+        g_ParticleManager->Reset();
+}
+
+// 0x55c820
+void UpdateParticles(void)
+{
+    g_ParticleManager->Update();
+}
+
+// 0x55ce20
+void MoveParticle(EFFECT *effect, VECTOR *pos)
+{
+    D3DXVECTOR3 v;
+
+    VecToD3D(&v, pos);
+    ((_ParticleEffect *)effect)->SetPos(&v);
+}
+
+// 0x55ce50
+void FreeObjectEffect(OBJECT *obj)
+{
+    _ParticleEffect *effect = (_ParticleEffect *)obj->effect;
+
+    if (effect && effect->owner == obj) {
+        effect->Stop();
+        obj->effect = 0;
+    }
+}
+
+// 0x55ccf0: moves the effect of an object to the object (or to its user
+// point of the effect).
+void MoveObjectEffect(OBJECT *obj)
+{
+    VECTOR *dir;
+    USERPOINT *point;
+    PLACE place;
+    D3DXVECTOR3 pos;
+    D3DXVECTOR3 d3ddir;
+
+    if (!obj || !obj->effect)
+        return;
+    dir = 0;
+    if (obj->model && obj->def
+        && (point = FindUserPoint(obj->model, (char *)obj->def + 0x2b4)) != 0) {
+        if (!(obj->flags & 0x80000)) {
+            if (obj->unknown12c)
+                PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+            else if (obj->def && obj->def->unknown184)
+                PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+            else
+                PlaceMatrix(OBJMATRIX(obj), &obj->place);
+        }
+        TransformPoint(OBJMATRIX(obj), (VECTOR *)point, &place.pos);
+        dir = (VECTOR *)(point->unknown00 + 0xc);
+    } else {
+        place = obj->place;
+    }
+    VecToD3D(&pos, &place.pos);
+    ((_ParticleEffect *)obj->effect)->SetPos(&pos);
+    if (dir) {
+        VecToD3D(&d3ddir, dir);
+        ((_ParticleEffect *)obj->effect)->SetVel(&d3ddir);
+    }
+}
+
+// 0x55ced0: spawns the effect name at each point of the model whose name
+// is point; gives the count.
+// near: registers (retail keeps obj in edi, the count in a stack slot).
+int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name)
+{
+    PARTICLE p;
+    EFFECTPOINT *pt;
+    VECTOR v;
+    int count;
+    int i;
+
+    pt = OBJF(model, EFFECTPOINT *, 0xb4);
+    memset(&p, 0, sizeof(p));
+    p.name = name;
+    count = 0;
+    for (i = 0; i < OBJF(model, int, 0xb0); i++, pt++) {
+        if (!_stricmp(pt->name, point)) {
+            if (!(obj->flags & 0x80000)) {
+                if (obj->unknown12c)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+                else if (obj->def && obj->def->unknown184)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+                else
+                    PlaceMatrix(OBJMATRIX(obj), &obj->place);
+            }
+            v.x = pt->pos.x;
+            v.y = pt->pos.y;
+            v.z = pt->pos.z;
+            TransformPoint(OBJMATRIX(obj), &v, &p.pos);
+            v.x = pt->dir.x;
+            v.y = pt->dir.y;
+            v.z = pt->dir.z;
+            TransformDir(OBJMATRIX(obj), &v, &p.dir);
+            p.type = 2;
+            p.target = obj;
+            SpawnParticle(&p, 0);
+            count++;
+        }
+    }
+    return count;
+}
+
+// 0x55ce80
+void RestartParticles(void)
+{
+    g_ParticleManager->Restart();
+    g_ParticleManager->Reset();
+}
+
+// 0x55cea0
+void ParticlesLost(void)
+{
+    g_ParticleManager->Lost();
+}
+
+// 0x55ceb0
+void ParticlesDraw(void)
+{
+    g_ParticleManager->Draw();
+}
+
+// 0x55cec0
+void ParticlesRestore(void)
+{
+    g_ParticleManager->Restore();
+}
+
+// 0x55d190
+void StopEffect(EFFECT *effect)
+{
+    ((_ParticleEffect *)effect)->Stop();
+}
+
+// 0x55d1a0
+void FreeEffect(EFFECT *effect)
+{
+    ((_ParticleEffect *)effect)->Free();
+}
+
+// 0x55d1b0: stops the effects of owner whose name is name.
+void StopNamedEffects(OBJECT *owner, char *name)
+{
+    int i;
+    _ParticleEffect *effect;
+
+    for (i = 0; i < g_ParticleManager->Count(); i++) {
+        effect = g_ParticleManager->Get(i);
+        if (effect->owner == owner && !_stricmp(effect->def->Name(), name))
+            effect->Stop();
+    }
+}
+
+// 0x55d210
+void SetEffectDir(EFFECT *effect, VECTOR *dir)
+{
+    D3DXVECTOR3 v;
+    D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+
+    VecToD3D(&v, dir);
+    ((_ParticleEffect *)effect)->SetDir(&v, &up);
+}
+
+// 0x55d250
+void StopEffect2(EFFECT *effect)
+{
+    ((_ParticleEffect *)effect)->Stop();
+}
+
+// 0x55d260: the sphere is not outside the view.
+int SphereVisible(PSPHERE *s)
+{
+    VECTOR v;
+    VECTOR out;
+    int r;
+
+    D3DToVec(&v, (D3DVECTOR *)s);
+    r = (int)(s->radius * 65536.0f);
+    TransformPoint((MATRIX *)g_Camera.unknownbc, &v, &out);
+    return ClipSphere(&g_Camera, &out, r) != 1;
+}
+
+// 0x55d2c0
+SNDSET *PlayEffectSound(char *name, SNDSET *set, D3DXVECTOR3 *pos)
+{
+    VECTOR v;
+
+    D3DToVec(&v, pos);
+    if (set || (set = FindSoundSet(name, &g_SoundBank)) != 0)
+        PlaySoundVolume(set, &v, 255);
+    return set;
+}
+
+// 0x55d310
+SNDSET *FindEffectSound(char *name)
+{
+    return FindSoundSet(name, &g_SoundBank);
+}
+
+// The parts of objects that an effect is hidden by (only the fields that
+// EffectVisible uses).
+struct EFFECTMASK {
+    int on;                                     // +0x00
+    char unknown04[0x1c - 0x04];
+    unsigned int ids[4];                        // +0x1c, object << 20 | bit << 12
+};
+
+// 0x55d330: one of the masks is set in g_ObjectMasks (the index is
+// (n * 668) / 668: an index made from a pointer difference).
+int EffectVisible(EFFECTMASK *e)
+{
+    unsigned int *p;
+    int i;
+    int vis;
+    unsigned int v;
+
+    if (!e->on || !e->ids[0])
+        return 1;
+    vis = 0;
+    p = e->ids;
+    for (i = 4; i; i--, p++) {
+        v = *p;
+        if (v) {
+            if (g_ObjectMasks[(int)((v >> 20) * 668) / 668] & (1 << ((v >> 12) & 31)))
+                vis = 1;
+        }
+    }
+    return vis != 0;
+}
+
+// 0x55d3c0
+void ToggleParticles(void)
+{
+    g_ParticlesOn = !g_ParticlesOn;
+}
+
+// 0x55d3e0
+void SetParticleScale(float scale)
+{
+    g_ParticleManager->scale = scale;
+}
+
