@@ -6,7 +6,7 @@
 #include "render.h"
 
 extern "C" {
-int Unknown538a50(int i);                                    // 0x538a50 (polytrn.cpp, package P11)
+int LodUsed(int i);                                          // 0x538a50 (polytrn.cpp, package P11)
 }
 
 // A stream of the levels of detail (0x2ef0 bytes).
@@ -32,7 +32,7 @@ public:
 };
 
 LODSTREAM CLodPool<LODSTREAM>::s_Items[8];                   // 0xe3bfa0
-#define g_LodStreams CLodPool<LODSTREAM>::s_Items
+#define g_LodPool CLodPool<LODSTREAM>::s_Items
 
 float g_LodDetail;                                           // 0xe5372c
 int g_LodShift;                                              // 0xe5d734
@@ -49,8 +49,8 @@ void SetLodDetail(float detail)
     g_LodDetail = detail;
     g_LodShift = 12 - (int)(detail * -32.0f);
     for (i = 0; i < 8; i++) {
-        if (Unknown538a50(i))
-            g_LodStreams[i].Reset(i);
+        if (LodUsed(i))
+            g_LodPool[i].Reset(i);
     }
 }
 
@@ -61,7 +61,7 @@ int FindLod(int i, int a, int b, int c)
     int r = 0;
 
     if (i >= 0 && i < 8) {
-        s = &g_LodStreams[i];
+        s = &g_LodPool[i];
         if (s->vb) {
             s->result = r;
             s->Find(a, b, c);
@@ -77,15 +77,15 @@ void FreeLodStreams(void)
     int i;
 
     for (i = 0; i < 8; i++) {
-        if (g_LodStreams[i].vb) {
-            g_LodStreams[i].vb->Release();
-            g_LodStreams[i].vb = 0;
+        if (g_LodPool[i].vb) {
+            g_LodPool[i].vb->Release();
+            g_LodPool[i].vb = 0;
         }
-        if (g_LodStreams[i].ib) {
-            g_LodStreams[i].ib->Release();
-            g_LodStreams[i].ib = 0;
+        if (g_LodPool[i].ib) {
+            g_LodPool[i].ib->Release();
+            g_LodPool[i].ib = 0;
         }
-        memset(&g_LodStreams[i], 0, sizeof(LODSTREAM));
+        memset(&g_LodPool[i], 0, sizeof(LODSTREAM));
     }
 }
 
