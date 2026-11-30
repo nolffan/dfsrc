@@ -689,6 +689,244 @@ GPERMDATA *MakePermutation(DWORD blend)
     return &s;
 }
 
+// 0x5b4410. The colour operation and arguments of the stage for the mode of the
+// blend (bits 4..7; blend -1: a plain texture) and its alternative n
+// (state 0: the operation, 2 and 3: the arguments; arg is the texture
+// for stage 0 and for flag 0x80000000, else the current colour).
+// Returns 1 when n is the last alternative. (Compiled alone, the merge
+// of its equal blocks is not that of retail; in this file it is.)
+int GetColorPermutation(DWORD blend, GPERMDATA *p, int stage, int n)
+{
+    int arg;
+    DWORD mode;
+
+    arg = stage ? 1 : 2;
+    if (blend & 0x80000000)
+        arg = 2;
+    if (blend == 0xffffffff) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 1;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 1;
+            return 1;
+        }
+    }
+    mode = blend & 0xf0;
+    if (mode == 0x0) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x10) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x20) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x30) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 1;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 1;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x40) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 3;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = 3;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x50) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = arg;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = arg;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0x60) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 2;
+            (&p->stage0)[stage].state[3] = 1;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 1;
+            (&p->stage0)[stage].state[3] = 2;
+            return 0;
+        }
+        else if (n == 2) {
+            (&p->stage0)[stage].state[0] = 3;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 2;
+            return 0;
+        }
+        else if (n == 3) {
+            (&p->stage0)[stage].state[0] = 2;
+            (&p->stage0)[stage].state[2] = 2;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    else if (mode == 0xf0) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = 1;
+            (&p->stage0)[stage].state[3] = 2;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 4;
+            (&p->stage0)[stage].state[2] = 2;
+            (&p->stage0)[stage].state[3] = 1;
+            return 1;
+        }
+    }
+    else if (mode == 0xe0) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 10;
+            (&p->stage0)[stage].state[2] = 1;
+            (&p->stage0)[stage].state[3] = 2;
+            return 1;
+        }
+    }
+    else if (mode == 0xd0) {
+        if (n == 0) {
+            (&p->stage0)[stage].state[0] = 7;
+            (&p->stage0)[stage].state[2] = 0;
+            (&p->stage0)[stage].state[3] = 2;
+            return 0;
+        }
+        else if (n == 1) {
+            (&p->stage0)[stage].state[0] = 7;
+            (&p->stage0)[stage].state[2] = 2;
+            (&p->stage0)[stage].state[3] = 0;
+            return 1;
+        }
+    }
+    return 1;
+}
+
 // 0x5b4850. The blend states of an override mode (0..13: the source and
 // destination blends and their enable); a is the alpha of mode 2.
 int GetOverridePermutation(int mode, GPERMDATA *p, int a)

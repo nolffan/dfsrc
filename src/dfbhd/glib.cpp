@@ -569,8 +569,6 @@ void Ghw_SetZ(float z)
 }
 
 // 0x5a9d60
-// near: retail loads the vtable in each branch and negates before the
-// first call; VC6 here loads it once before the test.
 // A negative value selects D3DCMP_LESSEQUAL with its
 // negation as the reference, else D3DCMP_GREATER.
 void Ghw_SetAlphaRef(DWORD ref)
@@ -581,10 +579,8 @@ void Ghw_SetAlphaRef(DWORD ref)
     if (ref & 0x80000000) {
         ref = -(int)ref;
         g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_LESSEQUAL);
-        g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHAREF, ref);
-        return;
-    }
-    g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+    } else
+        g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
     g_Ghw.m_pDevice->SetRenderState(D3DRS_ALPHAREF, ref);
 }
 
