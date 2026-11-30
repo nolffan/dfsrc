@@ -312,9 +312,9 @@ int ClientConnect(void)
     SendEmptyMsg(8);
     Unknown4255d0();
     sys_Pump();
-    base = g_9fb424;
     g_ClientConnected = 0;
     g_ClientLevel = 0;
+    base = g_9fb424;
     t = GetTickCount();
     while (!g_ClientConnected) {
         Unknown4b8f10(g_ClientLevel + base);
@@ -512,6 +512,8 @@ void ClearMark(OBJECT *obj)
 }
 
 // 0x426510: asks the server to use the door door (1..) of obj.
+// near: retail loads the id of the slot as a dword and stores it before the
+// index of the object.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;
@@ -519,10 +521,14 @@ void SendUseDoor(OBJECT *obj, int door)
     if (obj) {
         i = obj->firstdoor + door - 1;
         if (i > -1 && door && door <= obj->def->numdoors) {
-            ((short *)g_Msg.data)[0] = obj - g_Objects;
-            ((short *)g_Msg.data)[1] = g_ItemSlots[i].id;
-            g_Msg.data[4] = door;
-            SendMsg(0x1a, 5);
+            char *p = g_Msg.data;
+
+            *(short *)p = obj - g_Objects;
+            p += 2;
+            *(short *)p = g_ItemSlots[i].id;
+            p += 2;
+            *p++ = door;
+            SendMsgEnd(0x1a, p);
         }
     }
 }

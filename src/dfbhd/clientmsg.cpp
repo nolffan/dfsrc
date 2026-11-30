@@ -52,7 +52,6 @@ void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void Unknown45f8b0(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
-void *FormatText(char *group, char *id, int color, int unknown); // 0x4b4e50
 void PlaySample(int sound);                                  // 0x4be3a0
 void *FindSound(char *name, void *cache);                    // 0x562a40
 void MsgJoined(int from, char *msg);
@@ -73,7 +72,7 @@ void MsgServerInfo(int from, char *msg);
 int CrcAll(void);                                            // 0x4ca980
 int CrcSlot(int slot);                                       // 0x4ca990
 int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key);
-void SetAttrMask(unsigned int mask);                         // 0x418d80
+void SetAttrMask(unsigned short mask);                       // 0x418d80 (chardefs.cpp defines it with an unsigned int; this caller sees a short)
 int BuildObjId(int *buf, int size, OBJECT *obj);
 int BuildShort(short *buf, int size, short v);
 int BuildInt2(int *buf, int size, int a, int b);
@@ -88,6 +87,7 @@ void TakeObject(OBJECT *holder, OBJECT *obj);                // 0x43d310
 void Unknown4890f0(void);                                    // 0x4890f0
 void Unknown475460(OBJECT *obj);                             // 0x475460
 char *MenuText(char *section, char *key);                    // 0x4b4e50
+void ShowText(char *text, int color, int time);              // 0x462cb0
 char *ExpandText(char *text, char *a, char *b, char *c);     // 0x469890
 void Report(char *text, int color, int unknown);             // 0x462eb0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
@@ -223,7 +223,7 @@ struct SHOTINFO {
 // An object and a byte (3 bytes in the messages).
 struct OBJBYTE {
     unsigned short id;
-    int v;
+    unsigned char v;
 };
 
 // Copies n bytes of the message to dst (if dst is not 0); returns n.
@@ -432,7 +432,7 @@ extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_ClientLevel;                                    // 0x71f4c8
 extern char g_ServerName[];                                  // 0x7c6524
 extern int g_ClientJoined;                                   // 0x7c71c8
-extern char g_7c7234;                                        // 0x7c7234
+extern unsigned char g_7c7234;                                    // 0x7c7234
 extern char g_7c7235;                                        // 0x7c7235
 extern int g_96c3e0;                                         // 0x96c3e0
 extern int g_96c42c;                                         // 0x96c42c
@@ -475,10 +475,15 @@ void MsgJoined(int from, char *msg)
 
     g_ClientJoined = MSGREAD(p, int);
     if (g_ClientJoined >= 0 && g_ClientJoined) {
+        char a, b, c;
+
         p += 0x10;
-        g_9f217c = MSGREAD(p, char);
-        g_7c7234 = MSGREAD(p, char);
-        g_7c7235 = MSGREAD(p, char);
+        a = MSGREAD(p, char);
+        b = MSGREAD(p, char);
+        c = MSGREAD(p, char);
+        g_9f217c = a;
+        g_7c7234 = b;
+        g_7c7235 = c;
         if (!g_PlayerList)
             InitPlayerList(g_7c7235);
     }
@@ -528,17 +533,15 @@ void MsgArty(int from, char *msg)
     }
 }
 
-// 0x420ab0: the answer to a fire mission request. Not placed yet (ours 91
-// bytes, retail 100): retail probably gives Report (0x462eb0) its color and
-// time too; the calls here give only the text.
+// 0x420ab0: the answer to a fire mission request.
 void MsgFireMission(int from, char *msg)
 {
     if (*msg) {
         PlaySample(g_SoundOk);
-        ((void (*)(void *))Report)(FormatText("Fire Missions", "REQUESTOK", g_ReportColor2, 0x3a2));
+        ShowText(MenuText("Fire Missions", "REQUESTOK"), g_ReportColor2, 0x3a2);
     } else {
         PlaySample(g_SoundDenied);
-        ((void (*)(void *))Report)(FormatText("Fire Missions", "REQUESTDENIED", g_ReportColor2, 0x3a2));
+        ShowText(MenuText("Fire Missions", "REQUESTDENIED"), g_ReportColor2, 0x3a2);
     }
 }
 
@@ -602,17 +605,20 @@ void MsgPlayerNames(int from, char *msg)
 }
 
 // 0x420c80: an emote of a player.
+// near: retail keeps the last, dead increment of msg (the MSGREAD cause).
 void MsgEmote(int from, unsigned char *msg)
 {
     char name[20];
     unsigned int emote;
+    unsigned int id;
     OBJECT *obj;
     int *anims;
 
     if (g_ReplayLevelOn) {
-        emote = msg[0];
+        emote = MSGREAD(msg, unsigned char);
+        id = MSGREAD(msg, unsigned char);
         sprintf(name, "EMO%i", emote);
-        obj = &g_Objects[msg[1]];
+        obj = &g_Objects[id];
         if (obj->used) {
             anims = *(int **)(OBJF(obj, char *, 0x27c) + 0x48);
             if (anims[emote + 0x14] != anims[0]) {
@@ -1078,7 +1084,8 @@ void MsgPlayers(int from, char *msg)
 }
 
 // 0x4218f0: a player of the list is gone; asks for the list again.
-// near: retail loads g_7c7234 with mov and and $0xff.
+// Retail loads g_7c7234 as a dword and masks the byte: the source read it
+// through an int.
 void MsgPlayerGone(int from, char *msg)
 {
     int index = *msg;
@@ -1087,7 +1094,7 @@ void MsgPlayerGone(int from, char *msg)
 
     if (pl)
         SetPlayer13(pl, 0, 0);
-    if (index != (unsigned char)g_7c7234) {
+    if (index != (*(int *)&g_7c7234 & 0xff)) {
         q = g_Msg.data;
         *q++ = index;
         *q++ = 0x37;
@@ -1729,23 +1736,21 @@ int BuildCharText(char *buf, int size, char c, char *s)
 // 0x423130: the index of an object.
 int BuildObjId(int *buf, int size, OBJECT *obj)
 {
-    int *p = buf;
-    int *end = (int *)((char *)buf + size);
+    char *p = (char *)buf;
+    char *end = p + size;
 
-    if (++p < end)
-        p[-1] = (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT);
-    return (char *)p - (char *)buf;
+    PutInt(p, end, (unsigned int)((char *)obj - (char *)g_Objects) / sizeof(OBJECT));
+    return p - (char *)buf;
 }
 
 // 0x423170
 int BuildShort(short *buf, int size, short v)
 {
-    short *p = buf;
-    short *end = (short *)((char *)buf + size);
+    char *p = (char *)buf;
+    char *end = p + size;
 
-    if (++p < end)
-        p[-1] = v;
-    return (char *)p - (char *)buf;
+    PutShort(p, end, v);
+    return p - (char *)buf;
 }
 
 // 0x423190: a shot of an object (0x2f bytes). The key of the shot is new
@@ -1949,12 +1954,11 @@ fill:
 // 0x423710
 int BuildUnknown423710(int *buf, int size)
 {
-    int *p = buf;
-    int *end = (int *)((char *)buf + size);
+    char *p = (char *)buf;
+    char *end = p + size;
 
-    if (++p < end)
-        p[-1] = g_7c7250;
-    return (char *)p - (char *)buf;
+    PutInt(p, end, g_7c7250);
+    return p - (char *)buf;
 }
 
 // 0x423730
@@ -1971,12 +1975,13 @@ int BuildUnknown423730(int *buf, int size, int v)
 }
 
 // 0x423760: the answer to the time request, padded with random bytes to
-// n bytes (at most 0x200).
-// near: registers.
+// n bytes (at most 0x200). Retail calls rand() also for a byte that does
+// not fit.
 int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n)
 {
     char *p = buf;
     char *end = buf + size;
+    int i;
 
     if (n < 0)
         n = 0;
@@ -1985,9 +1990,12 @@ int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n)
     PutInt(p, end, a);
     PutInt(p, end, b);
     PutInt(p, end, c);
-    if (p - buf < n)
-        for (n -= p - buf; n; n--)
-            PutChar(p, end, rand() >> 3);
+    for (i = p - buf; i < n; i++) {
+        if (++p >= end)
+            rand();
+        else
+            p[-1] = rand() >> 3;
+    }
     return p - buf;
 }
 

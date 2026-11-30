@@ -8,7 +8,16 @@
 #include <string.h>
 #include "object.h"
 
-struct BONE;
+// A 3x3 matrix of floats (fixmath.cpp).
+struct MATRIX3F {
+    float m[3][3];
+};
+
+// A bone (100 bytes, bonefile.cpp): its rest matrix at +0x40.
+struct BONE {
+    char unknown00[0x40];
+    MATRIX3F rest;                              // +0x40
+};
 
 // The header of an animation (a bones file).
 struct ANIM {
@@ -55,13 +64,31 @@ void FreeBones(void);
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time);
 void InitAnimState(ANIMSTATE *s, int unknown);
 void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags);
+void AnimBones(ANIM *anim, float time);                      // 0x4171a0
+void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend);  // 0x417450
+void ComputeBones(ANIMSTATE *s, float *out);
+void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out);    // 0x5607e0
+void TransposeMatrix3(MATRIX3F *m, MATRIX3F *out);           // 0x560b70
+void Matrix3ToMatrix4(MATRIX3F *m, float *out);              // 0x560bd0
 }
 
-int g_Unknown715918;                                         // 0x715918
-char *g_BoneMatrices;                                        // 0x71591c, 0x30 bytes for each bone
-char *g_BonePoints;                                          // 0x715920, 0x0c bytes for each bone
-float g_AnimRate;                                            // 0x715924
-BONEFN g_BoneFn;                                             // 0x715928
+// The state of the bones (0x715918). InitBones clears it field by field:
+// as one structure the stores stay in source order.
+struct BONES {
+    int unknown00;                              // 0x715918
+    char *matrices;                             // 0x71591c, 0x30 bytes for each bone
+    char *points;                               // 0x715920, 0x0c bytes for each bone
+    float rate;                                 // 0x715924
+    BONEFN fn;                                  // 0x715928
+};
+
+BONES g_Bones;                                               // 0x715918
+
+#define g_Unknown715918 g_Bones.unknown00
+#define g_BoneMatrices g_Bones.matrices
+#define g_BonePoints g_Bones.points
+#define g_AnimRate g_Bones.rate
+#define g_BoneFn g_Bones.fn
 
 // The speed of an animation, and the key of its time.
 #define ANIMSPEED(a) ((float)(a)->frames / g_AnimRate / (a)->unknown0c)
@@ -71,17 +98,13 @@ inline char *AnimKey(ANIM *a, float t)
 }
 #define ANIMKEY(a, t) AnimKey(a, t)
 
-// near: retail clears the globals with eax before the first allocation;
-// ours clears them with edi after it.
+// near: the last store of g_BoneFn is after "pop esi" in retail, before it
+// in ours (the memset of the structure gives the zero stores of retail).
 // 0x4170f0
 void InitBones(int n, int rate, BONEFN fn)
 {
-    g_Unknown715918 = 0;
-    g_BoneMatrices = 0;
-    g_BonePoints = 0;
-    g_AnimRate = 0;
+    memset(&g_Bones, 0, sizeof(g_Bones));
     g_AnimRate = (float)rate;
-    g_BoneFn = 0;
     g_BoneMatrices = (char *)fmem_AllocAlign(n * 0x30, 0x10, 0, "bone.cpp ln: 177", 0xb001);
     g_BonePoints = (char *)fmem_AllocAlign(n * 0xc, 0x10, 0, "bone.cpp ln: 178", 0xb001);
     g_BoneFn = DefaultBoneFn;
@@ -137,4 +160,54 @@ void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
     s->blend = 0;
     s->step = 1.0f / steps;
     s->key = ANIMKEY(s->b.anim, s->b.time);
+}
+
+// 0x418060: the 4x4 matrices (by columns, 0x40 bytes each) of the bones of
+// the state s: the bones of its animation (or of the blend), relative to
+// the rest matrices of the bones of the bind animation (the animation if
+// there is none). With the points of the bones when the animation has
+// them (flag 2).
+// near: ours keeps a zero in esi for the tests; retail keeps anim in the
+// slot of s and the second loop's counter on the stack.
+void ComputeBones(ANIMSTATE *s, float *out)
+{
+    ANIM *anim;
+    MATRIX3F t;
+    MATRIX3F m;
+    char *mats;
+    BONE *bone;
+    float *pts;
+    unsigned int i;
+
+    if (s->b.anim)
+        BlendBones(s, &s->b, s->blend);
+    else
+        AnimBones(s->a.anim, s->a.time);
+    mats = g_BoneMatrices;
+    anim = s->bind ? s->bind : s->a.anim;
+    bone = (BONE *)anim->bones;
+    if (!(anim->flags & 2)) {
+        for (i = 0; i < anim->numbones; i++) {
+            TransposeMatrix3(&bone->rest, &t);
+            MulMatrix3(&t, (MATRIX3F *)mats, &m);
+            Matrix3ToMatrix4(&m, out);
+            out += 16;
+            bone++;
+            mats += 0x30;
+        }
+    } else {
+        pts = (float *)g_BonePoints;
+        for (i = 0; i < anim->numbones; i++) {
+            TransposeMatrix3(&bone->rest, &t);
+            MulMatrix3(&t, (MATRIX3F *)mats, &m);
+            Matrix3ToMatrix4(&m, out);
+            out[12] = pts[0];
+            out[13] = pts[1];
+            out[14] = pts[2];
+            bone++;
+            mats += 0x30;
+            out += 16;
+            pts += 3;
+        }
+    }
 }

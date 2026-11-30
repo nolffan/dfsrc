@@ -10,6 +10,18 @@
 #include <string.h>
 #include "animmap.h"
 
+/* bone.cpp, bonefile.cpp, effects.cpp and the C library (C linkage) */
+void InitBones(int n, int rate, int (*fn)(ANIMOWNER *owner));                       /* 0x4170f0 */
+void SetAnimChannel(void *s, void *c, void *anim, unsigned int flags, float time); /* 0x417ef0 */
+void BlendAnim(void *s, void *anim, int steps, unsigned int flags);                /* 0x417f90 */
+void *LoadBonesFile(char *name);                                                   /* 0x416fb0 */
+void GetModelFns(int tag, void **draw, void **before);                             /* 0x48da20 */
+void *GetMatrixFn(int tag);                                                        /* 0x48dac0 */
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align);  /* 0x563930 */
+void *fmem_Free(void *p);                                                          /* 0x563a20 */
+
+ANIMMAPS *g_AnimMaps;                                       /* 0x683f08 */
+
 /* The names of the animations and their ids (0x6201f8). */
 ANIMNAME g_AnimNames[158] = {
     { "reset", 0 },
@@ -626,4 +638,231 @@ int AnimId(char *name)
         return id;
     }
     return id;
+}
+
+/* 0x412fc0: the first call sets the bones up and loads the failsafe
+ * bones; the next calls start the first animation of each anim object. */
+void InitAnimMaps(void)
+{
+    ANIMMAP *map;
+    ANIMOBJ *obj;
+
+    if (!g_AnimMaps) {
+        InitBones(0x40, 0x3e, NextAnim);
+        g_AnimMaps = (ANIMMAPS *)fmem_AllocAlign(sizeof(ANIMMAPS), 0x10, 0, "animmap.c ln:78", 0xb000);
+        g_AnimMaps->init = 0;
+        g_AnimMaps->maps = 0;
+        g_AnimMaps->nummaps = 0;
+        g_AnimMaps->cur = 0;
+        g_AnimMaps->bones = LoadBonesFile("failsafe.bad");
+        g_AnimMaps->init = 1;
+    } else {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            for (obj = map->objs; obj; obj = ANIMOBJ_NEXT(obj)) {
+                if (obj->anims[0])
+                    SetAnimChannel(obj, obj, obj->anims[0]->data, 0x1000, 0.0f);
+            }
+        }
+    }
+}
+
+/* 0x413560: a line of a map file: the name of an animation, then its
+ * files (up to a comment, "/"). 1 at the end of the file. */
+int AnimMapLine(ANIMTOKENS *t)
+{
+    char name[256];
+    int id;
+    int i;
+    ANIMSEQ *seq;
+
+    if (!t || !t->count)
+        return 1;
+    name[0] = 0;
+    id = AnimId(t->token[0]);
+    if (id != -1) {
+        for (i = 1; i < t->count; i++) {
+            strcpy(name, t->token[i]);
+            if (name[0] == '/')
+                break;
+            if (name[0]) {
+                seq = LoadAnimSeq(name);
+                if (seq)
+                    AddAnimSeq(seq, g_AnimMaps->cur, id);
+            }
+        }
+    }
+    return 0;
+}
+
+/* The map file that has the anim object obj, or 0. */
+static ANIMMAP *FindAnimMap(ANIMOBJ *obj)
+{
+    ANIMMAP *map;
+    ANIMOBJ *o;
+
+    if (obj) {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
+                if (o == obj)
+                    return map;
+            }
+        }
+    }
+    return 0;
+}
+
+/* 0x413920: adds the animation seq to the id id of the map file of obj (a
+ * new map file if obj has none yet). The animations of an id are a ring of
+ * variants; the ids without an animation take the animation 0.
+ * near: retail keeps the head of the ring in esi and the walk in eax; ours
+ * the other way. */
+void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id)
+{
+    ANIMMAP *map;
+    ANIMSEQ *head;
+    ANIMSEQ *p;
+    int i;
+
+    if (g_AnimMaps && seq && obj) {
+        map = FindAnimMap(obj);
+        if (!map) {
+            map = (ANIMMAP *)fmem_AllocAlign(sizeof(ANIMMAP), 0x10, 0, "animmap.c ln:437", 0xb000);
+            memset(map, 0, sizeof(ANIMMAP));
+            map->next = g_AnimMaps->maps;
+            g_AnimMaps->maps = map;
+            g_AnimMaps->nummaps++;
+            ANIMOBJ_NEXT(obj) = 0;
+        }
+        head = map->anims[id];
+        p = head;
+        if (p && id && p != map->anims[0]) {
+            while (p->next != head)
+                p = p->next;
+            seq->next = head;
+            p->next = seq;
+            map->anims[id] = seq;
+        } else {
+            map->anims[id] = seq;
+            seq->next = seq;
+        }
+        map->count++;
+        if (!id) {
+            for (i = 1; i < 256; i++) {
+                if (!map->anims[i])
+                    map->anims[i] = map->anims[0];
+            }
+        }
+        obj->anims = map->anims;
+        map->objs = obj;
+    }
+}
+
+/* 0x414560: the motion of the channel c at its time, between two keys.
+ * near: in the second branch retail loads out after the first fld (x
+ * only). */
+void AnimMotion(ANIMCHAN *c, ANIMMOVE *out)
+{
+    ANIMDEF *anim = c->anim;
+    float t = anim->frames * c->time / anim->nummoves;
+    unsigned int i = (unsigned int)t;
+    ANIMMOVE *k;
+    float s;
+
+    t -= i;
+    k = &anim->moves[i];
+    s = 1.0f - t;
+    if (c->flags & 0x10000) {
+        out->x = 0;
+        out->y = 0;
+        out->z = 0;
+        out->unknown10 = s * k[0].unknown10 + t * k[1].unknown10;
+        out->unknown0c = s * k[0].unknown0c + t * k[1].unknown0c;
+        out->unknown14 = 0;
+    } else {
+        out->x = s * k[0].x + t * k[1].x;
+        out->y = s * k[0].y + t * k[1].y;
+        out->z = s * k[0].z + t * k[1].z;
+        out->unknown10 = s * k[0].unknown10 + t * k[1].unknown10;
+        out->unknown0c = s * k[0].unknown0c + t * k[1].unknown0c;
+        out->unknown14 = k[0].unknown14;
+    }
+}
+
+/* 0x414840: the draw functions of the parts of a model from their type
+ * tags (a tag that is not "bfst" becomes "bone"). */
+void SetModelFns(MODELTAGS *model)
+{
+    void *before;
+    int i;
+
+    if (g_AnimMaps && model) {
+        for (i = 0; i < model->numtags; i++) {
+            if (model->tags[i] != 'bfst')
+                model->tags[i] = 'bone';
+        }
+        GetModelFns(model->tags[0], &model->draw[0], &before);
+        GetModelFns(model->tags[1], &model->draw[1], &before);
+        GetModelFns(model->tags[2], &model->draw[2], &before);
+        GetModelFns(model->tags[3], &model->draw[3], &before);
+        model->matrices = GetMatrixFn(model->tags[0]);
+    }
+}
+
+/* 0x4148e0: removes the anim object of an object (+0x27c) from its map
+ * file and frees it. */
+void FreeAnimObj(void *obj)
+{
+    ANIMOBJ *a;
+    ANIMMAP *map;
+    ANIMOBJ *o;
+    ANIMOBJ *prev;
+
+    if (g_AnimMaps) {
+        a = *(ANIMOBJ **)((char *)obj + 0x27c);
+        map = FindAnimMap(a);
+        prev = 0;
+        for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
+            if (o == a)
+                break;
+            prev = o;
+        }
+        if (prev)
+            ANIMOBJ_NEXT(prev) = ANIMOBJ_NEXT(o);
+        else
+            map->objs = ANIMOBJ_NEXT(o);
+        if (o)
+            fmem_Free(o);
+    }
+}
+
+/* 0x414b80: starts the animation anim of obj (the next of its variants). */
+void SetAnim(ANIMOBJ *obj, int anim)
+{
+    ANIMSEQ *seq;
+
+    if (anim) {
+        seq = obj->anims[anim];
+        obj->anims[anim] = seq->next;
+        SetAnimChannel(obj, obj, seq->data, 0x1000, 0.0f);
+        obj->seq = seq;
+        obj->cur = anim;
+        obj->data = seq->data;
+    }
+}
+
+/* 0x414bd0: blends the next variant of the current animation in (8
+ * steps). 0: the animation has no other variant. */
+int NextAnim(ANIMOWNER *owner)
+{
+    ANIMOBJ *obj = owner->animobj;
+    ANIMSEQ **p = &obj->anims[obj->cur];
+    ANIMSEQ *seq = *p;
+
+    *p = seq->next;
+    if (obj->seq == seq)
+        return 0;
+    BlendAnim(obj, seq->data, 8, 0x1000);
+    obj->seq = seq;
+    obj->data = seq->data;
+    return 1;
 }

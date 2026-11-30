@@ -330,12 +330,14 @@ void MsgPoof(int from, int *msg)
 }
 
 // 0x427f80: the slots of the game (1: free; the server sends 0 or 2).
+// near: retail increments msg after each read and does not fold the
+// increments into the addresses (the MSGREAD cause).
 void MsgSlots(int from, unsigned char *msg)
 {
     unsigned char n;
     unsigned char slot;
     unsigned char state;
-    int i;
+    unsigned int i;
 
     for (i = 0; i < 60; i++)
         g_Slots[i] = 1;

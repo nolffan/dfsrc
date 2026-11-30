@@ -393,24 +393,27 @@ int TeamSize(int id)
 {
     CAITeam *team = GetTeam(id);
 
-    if (!team)
-        return 0;
-    return team->members.size();
+    if (team)
+        return team->members.size();
+    return 0;
 }
 
-// The id of the team of the player, or 0.
-// near (in all its users): retail jumps from the loop straight to the
-// found code; ours tests i < g_NumTeams again after the loop.
+// The id of the team of the player, or 0. Retail has the layout of a
+// do-while loop behind a test of the count (the found code follows the
+// loop) and keeps the count in a register of its own.
 inline int PlayerTeam()
 {
-    int i;
+    int n = g_NumTeams;
+    int i = 0;
 
-    for (i = 0; i < g_NumTeams; i++) {
-        if (g_Player && g_Player->info && g_Player->info->brain
-            && g_Player->info->brain->team == g_Teams[i])
-            break;
+    if (n > 0) {
+        do {
+            if (g_Player && g_Player->info && g_Player->info->brain
+                && g_Player->info->brain->team == g_Teams[i])
+                return g_Teams[i]->id;
+        } while (++i < n);
     }
-    return i < g_NumTeams ? g_Teams[i]->id : 0;
+    return 0;
 }
 
 // 0x40e0f0
@@ -487,12 +490,17 @@ void SetPlayerTeamSpacing(int v)
         team->unknown34 = v * 0x10000 + 0x14000;
         if (team->task && !strcmp(team->task->GetName(), "_AITeamTaskFollowLeader"))
             ((_AITeamTaskFollowLeader *)team->task)->unknown0c = team->unknown34;
-        if (v == 2)
+        switch (v) {
+        case 2:
             TeamEvent(team, 0, 0xb, 0, 0);
-        else if (v == 5)
+            break;
+        case 5:
             TeamEvent(team, 0, 0xc, 0, 0);
-        else if (v == 10)
+            break;
+        case 10:
             TeamEvent(team, 0, 0xd, 0, 0);
+            break;
+        }
     }
 }
 
@@ -560,9 +568,9 @@ int PlayerTeamSize(void)
 {
     CAITeam *team = GetTeam(PlayerTeam());
 
-    if (!team)
-        return 0;
-    return team->members.size();
+    if (team)
+        return team->members.size();
+    return 0;
 }
 
 // 0x40e790
@@ -700,9 +708,9 @@ int PlayerTeamFollows(void)
 {
     CAITeam *team = GetTeam(PlayerTeam());
 
-    if (!team || !team->task)
-        return 0;
-    return _stricmp(team->task->GetName(), "_AITeamTaskFollowLeader") != 0;
+    if (team && team->task)
+        return _stricmp(team->task->GetName(), "_AITeamTaskFollowLeader") != 0;
+    return 0;
 }
 
 // 0x40ece0

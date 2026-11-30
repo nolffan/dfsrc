@@ -99,6 +99,7 @@ Sources: `src/dfbhd/`.
 * `elem_Add` (0x577590), the elements of the menus: it gives `Print`
   (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
   prints the name of each element as a format string before it frees it.
+* `FreeAnimObj` (`animmap.c`, 0x4148e0) does not test the map file that it finds for the anim object of the object: when the object has no anim object, or one that is in no map file, it reads the list of the map file at the address 0x444 and the game stops.
 * `MsgObject` (`dcb.cpp`, 0x41b950): the object is `g_Objects[id]`, and
   the handler counts it in `g_NumObjectsB` (0x70dddc) with its index in
   `g_ObjectsB` (`g_Objects + 256`). It divides the distance as an
