@@ -7,7 +7,20 @@
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
+#include "glib.h"
+#include "tokfile.h"
 #include "render1.h"
+
+extern "C" {
+void UnmuteSounds(void);                                     // 0x4bec50 (dbf.cpp)
+int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230 (tokfile.cpp)
+void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfile.cpp)
+void DeleteSceneActors(void);                                // 0x41a810 (actor.cpp)
+int CinemaToken(TOKENS *tokens, int line);                   // 0x4ed9d0
+}
+extern char g_9f1f62[];                                      // 0x9f1f62
+extern unsigned char g_Unknown71816c;                        // 0x71816c
+extern int g_Unknown95bb14;                                  // 0x95bb14
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Unknown7f2dd0;                                  // 0x7f2dd0
@@ -31,7 +44,7 @@ void UpdateCinema(void)
 {
     g_CinemaTyping = 0;
     if (g_CinemaOn) {
-        Unknown4f0500();
+        UpdateActors();
         switch (g_CinemaMode) {
         case 1:
             Unknown4ef9b0();
@@ -50,7 +63,7 @@ void ResetCinemaTime(void)
 }
 
 // The first and the last time of the actors; at the end, the scene stops.
-static inline int CinemaEnded(void)
+static inline void CinemaTimes(void)
 {
     CActor *a;
 
@@ -62,6 +75,11 @@ static inline int CinemaEnded(void)
         if (a->time + a->length > g_CinemaEnd)
             g_CinemaEnd = a->time + a->length;
     }
+}
+
+static inline int CinemaEnded(void)
+{
+    CinemaTimes();
     if (g_CinemaTime >= g_CinemaEnd) {
         g_CinemaOn = 0;
         g_Unknownb5b90c = 0;
@@ -107,6 +125,17 @@ void StepCinema(void)
         Unknown4f0bf0();
 }
 
+extern int g_Unknownb5b394;                                  // 0xb5b394
+
+// 0x4ef150: the scene as the picture of the game.
+void DrawCinema(void)
+{
+    if (!g_CinemaOn)
+        return;
+    if (!CinemaEnded() && !g_Unknownb5b394)
+        RenderCinema(0);
+}
+
 int g_CinemaTargetWidth;                                     // 0xb5a594
 int g_CinemaTargetHeight;                                    // 0xb5b8e4
 GTarget *g_CinemaTarget;                                     // 0xb5b880
@@ -143,4 +172,1004 @@ void DrawActors(void)
         if ((a->flags & 1) && g_CinemaTime >= a->time && g_CinemaTime <= a->time + a->length)
             a->Draw();
     }
+}
+
+// A font of the scripts (0x10c bytes, 16 at 0x6490f0).
+struct CINEFONT {
+    char name[0x100];                           // +0x000
+    int height;                                 // +0x100
+    int flags;                                  // +0x104
+    GFont *font;                                // +0x108
+};
+CINEFONT g_CinemaFonts[16] = {                               // 0x648fe8
+    { "Courier New", 20, 9 },
+};
+char g_CinemaName[0x80];                                     // 0xb5a480
+int g_NumActors;                                             // 0xb5ba74
+CActor *g_LastActor;                                         // 0xb5b904
+
+static inline void FreeCinemaFont(CINEFONT *f)
+{
+    if (f->font) {
+        f->font->Free();
+        delete f->font;
+        f->font = 0;
+    }
+}
+
+// 0x4ed5f0: the end of the scene: all actors and fonts are freed.
+void FreeCinema(void)
+{
+    CActor *a;
+    int i;
+
+    UnmuteSounds();
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    for (i = 0; i < 16; i++)
+        FreeCinemaFont(&g_CinemaFonts[i]);
+}
+
+// 0x4ed700
+void CActor::Reset()
+{
+    Free();
+    Load();
+    Start();
+}
+
+// 0x4f03f0: the actor goes into the list, which is sorted by time.
+CActor::CActor()
+{
+    CActor *a;
+
+    scene = 0;
+    flags = 0;
+    if (!g_Actors) {
+        g_NumActors = 1;
+        prev = 0;
+        next = 0;
+        g_CinemaFile = 0;
+        g_Actors = this;
+        g_LastActor = this;
+        return;
+    }
+    g_NumActors++;
+    if (time < g_Actors->time) {
+        prev = 0;
+        next = g_Actors;
+        g_Actors->prev = this;
+        g_Actors = this;
+        return;
+    }
+    if (time >= g_LastActor->time) {
+        prev = g_LastActor;
+        next = 0;
+        g_LastActor->next = this;
+        g_LastActor = this;
+        return;
+    }
+    for (a = g_Actors; a->next; a = a->next) {
+        if (time < a->next->time) {
+            prev = a;
+            next = a->next;
+            a->next->prev = this;
+            a->next = this;
+            return;
+        }
+    }
+}
+
+// 0x4f04b0
+CActor::~CActor()
+{
+    g_NumActors--;
+    if (this == g_Actors)
+        g_Actors = next;
+    if (this == g_LastActor)
+        g_LastActor = prev;
+    if (prev)
+        prev->next = next;
+    if (next)
+        next->prev = prev;
+}
+
+int g_Unknownb5b8f0[3];                                    // 0xb5b8f0
+int g_Unknownb5b030[3];                                    // 0xb5b030
+int g_Unknownb5b02c;                                         // 0xb5b02c
+
+// 0x4f0500: the next frame of the scene. near: retail clears the two
+// arrays with two zero registers (ecx, edx); ours with edi, which it
+// also compares with the actor.
+void UpdateActors(void)
+{
+    CActor *a;
+
+    g_CinemaTime++;
+    g_Unknownb5b8f0[0] = g_Unknownb5b8f0[1] = g_Unknownb5b8f0[2] = 0;
+    g_Unknownb5b030[0] = g_Unknownb5b030[1] = g_Unknownb5b030[2] = 0;
+    g_Unknownb5b02c = 1;
+    for (a = g_Actors; a; a = a->next) {
+        if (g_CinemaTime >= a->time && g_CinemaTime <= a->time + a->length) {
+            a->frac = (float)(g_CinemaTime - a->time) / a->length;
+            if (g_CinemaTime == a->time)
+                a->Start();
+            a->Update();
+            if (g_CinemaTime == a->time + a->length)
+                a->End();
+        }
+    }
+}
+
+// The names of the flags of an actor.
+struct CINEFLAG {
+    char *name;
+    unsigned int bit;
+};
+CINEFLAG g_CinemaFlags[] = {                                 // 0x64a0a8
+    { "RENDER_LAST", 1 },
+    { 0, 0xffffffff },
+};
+
+// 0x4f0630
+void CActor::SaveFlags()
+{
+    int i;
+
+    if (flags) {
+        fprintf(g_CinemaFile, "\tFLAGS          ");
+        for (i = 0; g_CinemaFlags[i].name; i++) {
+            if (flags & g_CinemaFlags[i].bit)
+                fprintf(g_CinemaFile, "%s", g_CinemaFlags[i].name);
+        }
+        fprintf(g_CinemaFile, "\n");
+    }
+}
+
+// An actor (actor.cpp's CActor): the colour of its text at +0x1a4.
+struct CINEACTORC {
+    char unknown000[0x1a4];
+    int color;                                  // +0x1a4
+};
+extern "C" CINEACTORC *FindActor(int id);                    // 0x41a7b0 (actor.cpp)
+
+int g_CinemaColor;                                           // 0xb5b050
+int g_CinemaColor2;                                          // 0xb5b8e8
+int g_CinemaCamera2;                                         // 0xb5b38c
+
+// 0x4f0ba0: the colours of the actors of the two cameras.
+void SetCinemaColors(void)
+{
+    CINEACTORC *a;
+
+    g_CinemaColor = g_CinemaColor2 = 0x500000;
+    a = FindActor(g_CinemaCamera);
+    if (a)
+        g_CinemaColor = a->color;
+    a = FindActor(g_CinemaCamera2);
+    if (a)
+        g_CinemaColor2 = a->color;
+}
+
+int g_Unknownb5ab40;                                         // 0xb5ab40
+int g_Unknownb5b394;                                         // 0xb5b394
+
+// 0x4f06a0: loads a scene (its name, or that of the mission with .cin).
+void LoadCinema(char *name)
+{
+    char path[128];
+    CActor *a;
+
+    if (name && *name) {
+        ParseFile(name, CinemaToken, 0x2a5a8ead);
+    } else {
+        strcpy(path, g_9f1f62);
+        SetExtension(path, "cin");
+        ParseFile(path, CinemaToken, 0x2a5a8ead);
+    }
+    g_Unknownb5ab40 = g_CinemaCamera;
+    if (g_Unknown71816c & 2) {
+        DeleteSceneActors();
+        if (!g_Unknown95bb14) {
+            AddLoadScreen();
+            AddLocaleText();
+        }
+    }
+    SetCinemaColors();
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+}
+
+// The rectangles of the letterbox: the picture between two bars.
+struct FRECT {
+    float left, top, right, bottom;
+};
+int g_CinemaRect[4];                                         // 0xb5b358, the rectangle of the scene
+FRECT g_CinemaInner;                                         // 0xb5b3e8
+FRECT g_CinemaTop;                                           // 0xb5b378
+FRECT g_CinemaBottom;                                        // 0xb5b868
+
+// 0x4f07f0: the bars make the picture 16:9. near: retail keeps four of
+// the values in stack slots and copies them with integer moves (the
+// parameters of an inline function?).
+void SetLetterbox(void)
+{
+    int h;
+    float right, bottom, top, ibottom;
+
+    Ghw_GetViewport((RECT *)g_CinemaRect);
+    g_CinemaInner.left = (float)g_CinemaRect[0];
+    h = ((g_CinemaRect[0] - g_CinemaRect[2]) * 9 / 16 - g_CinemaRect[1] + g_CinemaRect[3]) >> 1;
+    g_CinemaInner.top = top = h + (float)g_CinemaRect[1];
+    g_CinemaTop.bottom = top;
+    g_CinemaInner.right = right = (float)g_CinemaRect[2];
+    g_CinemaTop.right = right;
+    g_CinemaBottom.right = right;
+    bottom = (float)g_CinemaRect[3];
+    g_CinemaBottom.bottom = bottom;
+    g_CinemaInner.bottom = ibottom = bottom - h;
+    g_CinemaBottom.top = ibottom;
+    g_CinemaTop.left = g_CinemaInner.left;
+    g_CinemaTop.top = (float)g_CinemaRect[1];
+    g_CinemaBottom.left = g_CinemaInner.left;
+}
+
+// The camera that the renderer takes (game.h's CAMERA).
+struct CINEVIEW {
+    int unknown00;
+    PLACE place;                                // +0x04
+    int width;                                  // +0x1c
+    int height;                                 // +0x20
+    int left;                                   // +0x24
+    int top;                                    // +0x28
+    int right;                                  // +0x2c
+    int bottom;                                 // +0x30
+    int unknown34[2];
+    int fov;                                    // +0x3c
+};
+extern "C" {
+void SetCamera(void *camera, CINEVIEW *view);               // 0x4181a0 (chardefs.cpp)
+void Unknown542720(void);                                    // 0x542720
+void Unknown542800(int a);                                   // 0x542800
+}
+extern char g_Camera[];                                      // 0x715930
+
+// 0x4f08c0: the camera of the scene, on the screen or in the render
+// target.
+void SetCinemaCamera(int camera, int target, int fov)
+{
+    CINEVIEW view;
+
+    view.place = g_CinemaCameras[camera].place;
+    if (target) {
+        view.width = g_CinemaTargetWidth;
+        view.height = g_CinemaTargetHeight;
+        view.left = 0;
+        view.top = 0;
+        view.right = g_CinemaTargetWidth - 1;
+        view.bottom = g_CinemaTargetHeight - 1;
+    } else {
+        view.width = g_CinemaRect[2] - g_CinemaRect[0];
+        view.height = g_CinemaRect[3] - g_CinemaRect[1];
+        view.left = g_CinemaRect[0];
+        view.top = g_CinemaRect[1];
+        view.right = g_CinemaRect[2] - 1;
+        view.bottom = g_CinemaRect[3] - 1;
+    }
+    view.fov = fov;
+    SetCamera(g_Camera, &view);
+    Unknown542720();
+    Unknown542800(0);
+}
+
+// ---------------------------------------------------------------------
+// The actors of the scripts (the first map had them as epilog.cpp: one
+// object with the above, as LoadCinema 0x4f06a0 and CEditFade::Update
+// 0x4f1da0 both inline SetCinemaColors, and the .bss and the literals
+// are one block).
+
+extern "C" void ScaleUnknowna033a0(float scale);            // 0x4bec70 (dbf.cpp)
+extern "C" char *GameText2(char *section, char *key);        // 0x4b4ea0 (gameloop.cpp)
+extern "C" void *file_LoadFileEx(char *name);                // 0x564890 (nlib.h)
+extern "C" void *fmem_Free(void *p);                         // 0x563a20 (nlib.h)
+
+int g_Unknownb5b36c;                                         // 0xb5b36c
+int g_Unknownb5a998;                                         // 0xb5a998
+int g_Unknownb5b044;                                         // 0xb5b044
+float g_CinemaFade;                                          // 0xb5b370
+float g_CinemaBlend;                                         // 0xb5b388, the part of the second camera
+
+// IMAGEFADE (vtable 0x6119fc): a picture or a colour that fades.
+class CImageFade : public CActor {
+public:
+    char file[0x100];                           // +0x020
+    DWORD color;                                // +0x120
+    int kind;                                   // +0x124, 1: in, 2: out, 3: stay
+    int source;                                 // +0x128, 0: the picture, else the colour
+    int start;                                  // +0x12c, the pause
+    float speed;                                // +0x130
+    GImage *image;                              // +0x134
+    int wait;                                   // +0x138
+    float alpha;                                // +0x13c
+    CImageFade(int time, int length, char *file, int kind, int pause)
+    {
+        flags = 0;
+        this->time = time;
+        this->length = length;
+        strcpy(this->file, file);
+        this->kind = kind;
+        start = pause;
+        source = 0;
+        color = 0;
+        image = 0;
+    }
+    void Start();                                                // 0x4f1210
+    void Update();                                               // 0x4f1250
+    void Draw();                                                 // 0x4f12d0
+    void Free();                                                 // 0x4f1340
+    void Save();                                                 // 0x4f1360
+    void Load();                                                 // 0x4f1080
+    void End() {}                               // (folded into 0x5382e0)
+    int Type();                                                  // 0x558ff0 (folded)
+};
+
+// 0x4f1080: the picture (PCX, else TGA) or a block of 4x4 pixels of the
+// colour (a grey blue when the picture is missing).
+void CImageFade::Load()
+{
+    IMAGEFILE pic;
+    DWORD pixels[16];
+    DWORD c = 0xff303060;
+    int i;
+
+    speed = 1.0f / (length - start);
+    InitImage(&pic);
+    if (!source) {
+        if (!LoadPicture(&pic, file)) {
+            image = new GImage;
+            image->Create(pic.data, pic.width, pic.height, 0x300621, 0x40000);
+            FreeImage(&pic);
+            return;
+        }
+        if (!LoadTGA(&pic, file)) {
+            image = new GImage;
+            image->Create(pic.data, pic.width, pic.height, 0x300621, 0x40000);
+            FreeImage(&pic);
+            return;
+        }
+    } else if (source == 1) {
+        c = color;
+    }
+    for (i = 0; i < 16; i++)
+        pixels[i] = c;
+    image = new GImage;
+    image->Create(pixels, 4, 4, 0x300621, 0x40000);
+}
+
+// 0x4f1210
+void CImageFade::Start()
+{
+    wait = start;
+    switch (kind) {
+    case 1:
+        alpha = 0.0f;
+        break;
+    case 2:
+        alpha = 1.0f;
+        break;
+    case 3:
+        alpha = 1.0f;
+        break;
+    }
+}
+
+// 0x4f1250
+void CImageFade::Update()
+{
+    if (wait > 0) {
+        wait--;
+        return;
+    }
+    switch (kind) {
+    case 1:
+        alpha += speed;
+        if (alpha > 1.0f)
+            alpha = 1.0f;
+        break;
+    case 2:
+        alpha -= speed;
+        if (alpha < 0.0f)
+            alpha = 0.0f;
+        break;
+    case 3:
+        alpha = 1.0f;
+        break;
+    }
+}
+
+// 0x4f12d0: the picture with the alpha of the fade.
+void CImageFade::Draw()
+{
+    int rect[4];
+
+    rect[0] = g_CinemaRect[0];
+    rect[1] = g_CinemaRect[1];
+    rect[2] = g_CinemaRect[2];
+    rect[3] = g_CinemaRect[3];
+    if (image) {
+        DWORD c = 0x7f7f7f - ((int)(alpha * -255.0f) << 24);
+        image->Draw(rect, *(GColor *)&c);
+    }
+}
+
+// 0x4f1340
+void CImageFade::Free()
+{
+    if (image)
+        delete image;
+}
+
+// 0x4f1360
+void CImageFade::Save()
+{
+    DWORD c;
+
+    if (g_CinemaFile) {
+        fprintf(g_CinemaFile, "BEGIN IMAGEFADE\n");
+        SaveFlags();
+        fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+        fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+        fprintf(g_CinemaFile, "\tPAUSETICKS     %d\n", start);
+        fprintf(g_CinemaFile, "\tFADETYPE       %s\n", kind == 1 ? "FADEIN" : kind == 2 ? "FADEOUT" : "FADESTAY");
+        fprintf(g_CinemaFile, "\tFADESOURCE     %s\n", !source ? "IMAGE" : "RGB");
+        fprintf(g_CinemaFile, "\tFILENAME       \"%s\"\n", file);
+        c = color;
+        fprintf(g_CinemaFile, "\tRGB            %d, %d, %d\n", (c >> 16) & 0xff,
+                (c >> 8) & 0xff, c & 0xff);
+        fprintf(g_CinemaFile, "END\n\n");
+    }
+}
+
+// LETTERBOX (vtable 0x6119d0): the bars fade in or out.
+class CLetterbox : public CActor {
+public:
+    float step;                                 // +0x20
+    int kind;                                   // +0x24, 1: in, 2: out
+    float alpha;                                // +0x28
+    CLetterbox(int time, int length, int kind)
+    {
+        flags = 0;
+        this->time = time;
+        this->length = length;
+        this->kind = kind;
+    }
+    void Start();                                                // 0x4f14a0
+    void Update();                                               // 0x4f14d0
+    void End();                                                  // 0x4f1530
+    void Save();                                                 // 0x4f1560
+    void Load() {}                              // (folded into 0x5382e0)
+    void Draw() {}
+    void Free() {}
+    int Type();                                                  // 0x4eef00
+};
+
+// 0x4f14a0
+void CLetterbox::Start()
+{
+    step = 1.0f / length;
+    switch (kind) {
+    case 1:
+        alpha = 0.0f;
+        break;
+    case 2:
+        alpha = 1.0f;
+        break;
+    }
+}
+
+// 0x4f14d0
+void CLetterbox::Update()
+{
+    switch (kind) {
+    case 1:
+        alpha += step;
+        if (alpha > 1.0f)
+            alpha = 1.0f;
+        break;
+    case 2:
+        alpha -= step;
+        if (alpha < 0.0f)
+            alpha = 0.0f;
+        break;
+    }
+    g_CinemaFade = alpha;
+    g_Unknownb5a998 = 1;
+    g_Unknownb5b044 = 0;
+}
+
+// 0x4f1530
+void CLetterbox::End()
+{
+    switch (kind) {
+    case 1:
+        g_Unknownb5a998 = 0;
+        g_Unknownb5b044 = 1;
+        break;
+    case 2:
+        g_Unknownb5a998 = 0;
+        g_Unknownb5b044 = 0;
+        break;
+    }
+}
+
+// 0x4f1560
+void CLetterbox::Save()
+{
+    if (!g_CinemaFile)
+        return;
+    fprintf(g_CinemaFile, "BEGIN LETTERBOX\n");
+    SaveFlags();
+    fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+    fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+    fprintf(g_CinemaFile, "\tFADETYPE       %s\n", kind == 1 ? "FADEIN" : "FADEOUT");
+    fprintf(g_CinemaFile, "END\n\n");
+}
+
+// EDITFADE (vtable 0x6119a4): the cut from one camera to another, with
+// a blend of the two.
+class CEditFade : public CActor {
+public:
+    int first;                                  // +0x20, CINDEX_BEGIN
+    int second;                                 // +0x24, CINDEX_END
+    float last;                                 // +0x28, frac of the last frame
+    void Start();                                                // 0x4f1d80
+    void Update();                                               // 0x4f1da0
+    void End();                                                  // 0x4f1e70
+    void Save();                                                 // 0x4f1f70
+};
+
+// 0x4f1d80
+void CEditFade::Start()
+{
+    last = frac;
+    if (g_CinemaOn)
+        ScaleUnknowna033a0(1.66f);
+}
+
+// 0x4f1da0: the first half shows the first camera, the second half the
+// second one.
+void CEditFade::Update()
+{
+    if (frac < 0.5f) {
+        g_CinemaCamera = first;
+        g_Unknownb5b36c = 1;
+        g_CinemaCamera2 = second;
+        g_CinemaBlend = frac;
+        last = frac;
+        return;
+    }
+    if (last < 0.5)
+        SetCinemaColors();
+    g_CinemaCamera = second;
+    g_Unknownb5b36c = 1;
+    g_CinemaCamera2 = first;
+    g_CinemaBlend = 1.0f - frac;
+    last = frac;
+}
+
+// 0x4f1e70
+void CEditFade::End()
+{
+    g_CinemaCamera = second;
+    g_Unknownb5b36c = 0;
+    if (g_CinemaOn)
+        ScaleUnknowna033a0(1.0f / 1.66f);
+}
+
+// 0x4f1f70
+void CEditFade::Save()
+{
+    if (!g_CinemaFile)
+        return;
+    fprintf(g_CinemaFile, "BEGIN EDITFADE\n");
+    SaveFlags();
+    fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+    fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+    fprintf(g_CinemaFile, "\tCINDEX_BEGIN   CAMERA%.1d\n", first);
+    fprintf(g_CinemaFile, "\tCINDEX_END     CAMERA%.1d\n", second);
+    fprintf(g_CinemaFile, "END\n\n");
+}
+
+// A text of a scene: TELETYPE and TEXTFADE.
+class CCineText : public CActor {
+public:
+    char ttid[0x40];                            // +0x20, the key of the text
+    char *text;                                 // +0x60
+    int font;                                   // +0x64, in g_CinemaFonts
+    float x;                                    // +0x68, of 1024
+    float y;                                    // +0x6c, of 768
+    void Load();                                                 // 0x4f2110
+};
+
+// TELETYPE (vtable 0x611a9c)
+class CTeletype : public CCineText {
+public:
+    unsigned int pos;                           // +0x70
+    int state;                                  // +0x74, frames to wait
+    CTeletype(int time, int length, char *ttid, int x, int y, int font, int flags); // 0x4f2010
+    void Start();                                                // 0x4f2220
+    void Update();                                               // 0x4f2230
+    void Draw();                                                 // 0x4f2290
+    void Save();                                                 // 0x4f2380
+    void End() {}                               // (folded into 0x5382e0)
+    void Free() {}
+    int Type();                                                  // 0x4f2100
+};
+
+// 0x4f1010: the text "LOCALE" of the scene. Its new has an unwind state
+// only when the constructor is defined after it in the file (and it has
+// C++ linkage).
+void AddLocaleText()
+{
+    (new CTeletype(0x5d, 0x174, "LOCALE", 0x28, 0x258, 0, 0))->scene = 1;
+}
+
+// 0x4f2110: the font of the text (couri20b.fnt, else the system font).
+// A retail bug: without the file the first font is lost.
+void CCineText::Load()
+{
+    CINEFONT *f;
+    void *data;
+
+    if (g_CinemaFonts[font].font)
+        return;
+    f = &g_CinemaFonts[font];
+    f->font = new GFont;
+    data = file_LoadFileEx("couri20b.fnt");
+    if (data) {
+        f->font->Load((GFONTFILE *)data);
+        fmem_Free(data);
+        return;
+    }
+    f->font = new GFont;
+    f->font->Create(f->name, f->height, f->flags);
+}
+
+// 0x4f2010: the time of the text is 62 frames, 4 more for each
+// character and 12 for each line; at most three lines. near: as
+// CTextFade's constructor (retail computes this->ttid again for
+// GameText2 and pushes esi first).
+CTeletype::CTeletype(int time, int length, char *ttid, int x, int y, int font, int flags)
+{
+    int lines = 0;
+    int ticks = 0x3e;
+    char *p;
+
+    strcpy(this->ttid, ttid ? ttid : "!EMPTY_TTID");
+    text = GameText2("CineText", this->ttid);
+    if (!text)
+        text = this->ttid;
+    for (p = text; *p; p++) {
+        if (*p == '\n') {
+            ticks += 12;
+            if (++lines == 3) {
+                *p = 0;
+                break;
+            }
+        } else if (*p != '\r') {
+            ticks += 4;
+        }
+    }
+    this->flags = flags;
+    this->time = time;
+    this->length = ticks > length ? ticks : length;
+    this->x = (float)x;
+    this->font = font;
+    pos = 0;
+    state = 4;
+    this->y = (float)y;
+}
+
+// 0x4f2220
+void CTeletype::Start()
+{
+    pos = 0;
+    state = 4;
+}
+
+// 0x4f2230: one more character of the text each 4 frames, 12 at the end
+// of a line.
+void CTeletype::Update()
+{
+    if (state) {
+        state--;
+        return;
+    }
+    if (pos < strlen(text)) {
+        pos++;
+        if (text[pos] == '\n') {
+            state = 12;
+        } else {
+            state = 4;
+            g_CinemaTyping = 1;
+            return;
+        }
+    }
+    g_CinemaTyping = 0;
+}
+
+char g_TeleText[0x400];                                      // 0xb5b460
+
+// 0x4f2290: the text to the cursor, which blinks.
+void CTeletype::Draw()
+{
+    CINEFONT *f = &g_CinemaFonts[font];
+    float w, s;
+    int h;
+
+    strcpy(g_TeleText, text);
+    if (g_CinemaTime & 0x18) {
+        g_TeleText[pos] = '_';
+        g_TeleText[pos + 1] = 0;
+    } else {
+        g_TeleText[pos] = 0;
+    }
+    w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
+    h = g_CinemaRect[3] - g_CinemaRect[1];
+    s = w * 0.0015625f;
+    f->font->Draw(x * 0.0009765625f * w + g_CinemaRect[0], y * 0.0013020834f * h + g_CinemaRect[1],
+                  0xff808080, (unsigned char *)g_TeleText, s, s, 0, 0.5f, 0);
+}
+
+// 0x4f2380
+void CTeletype::Save()
+{
+    if (!g_CinemaFile)
+        return;
+    fprintf(g_CinemaFile, "BEGIN TELETYPE\n");
+    SaveFlags();
+    fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+    fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+    fprintf(g_CinemaFile, "\tTTID           %s\n", ttid);
+    fprintf(g_CinemaFile, "\tTEXT_POINT     %.3d %.3d\n", (int)x, (int)y);
+    fprintf(g_CinemaFile, "\tFONTINDEX      %d\n", font);
+    fprintf(g_CinemaFile, "END\n\n");
+}
+
+// TEXTFADE (vtable 0x611acc)
+class CTextFade : public CCineText {
+public:
+    float w;                                    // +0x70
+    float h;                                    // +0x74
+    int fadein;                                 // +0x78
+    int fadeout;                                // +0x7c
+    float alpha;                                // +0x80
+    int tick;                                   // +0x84
+    CTextFade(int time, int length, char *section, char *ttid, int x, int y, int font,
+              int fadein, int fadeout, int w, int h, int flags);  // 0x4f2440
+    void Load();                                                 // 0x4f2500
+    void Start();                                                // 0x4f25a0
+    void Update();                                               // 0x4f25b0
+    void Save();                                                 // 0x4f2790
+};
+
+// 0x4f2440. near: the order of the pushes and of the last stores. A
+// retail bug: the constructor of CActor sorts the actor by
+// its time before the time is set.
+CTextFade::CTextFade(int time, int length, char *section, char *ttid, int x, int y, int font,
+                     int fadein, int fadeout, int w, int h, int flags)
+{
+    this->length = length;
+    this->flags = flags;
+    this->time = time;
+    strcpy(this->ttid, ttid ? ttid : "!NO_TTID");
+    text = GameText2(section, this->ttid);
+    if (!text || !*text)
+        text = this->ttid;
+    this->x = (float)x;
+    this->y = (float)y;
+    this->font = font;
+    this->fadein = fadein;
+    this->fadeout = fadeout;
+    this->w = (float)w;
+    this->h = (float)h;
+}
+
+// 0x4f2500: the font of the text (couri20b.fnt). near: retail keeps the
+// byte offset of the font (i * 0x10c) in a register, ours the index.
+void CTextFade::Load()
+{
+    int i = font;
+    void *data;
+
+    if (i < 0)
+        return;
+    if (g_CinemaFonts[i].font)
+        return;
+    g_CinemaFonts[i].font = new GFont;
+    data = file_LoadFileEx("couri20b.fnt");
+    g_CinemaFonts[i].font->Load((GFONTFILE *)data);
+    fmem_Free(data);
+}
+
+// 0x4f25a0
+void CTextFade::Start()
+{
+    alpha = 0;
+    tick = 0;
+}
+
+// 0x4f25b0
+void CTextFade::Update()
+{
+    int t = ++tick;
+
+    if (t < fadein)
+        alpha = (float)t / fadein;
+    else if (t > length - fadeout)
+        alpha = (float)(length - t + 1) / fadeout;
+    else
+        alpha = 1.0f;
+}
+
+// 0x4f2790
+void CTextFade::Save()
+{
+    if (!g_CinemaFile)
+        return;
+    fprintf(g_CinemaFile, "BEGIN TEXTFADE\n");
+    SaveFlags();
+    fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+    fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+    fprintf(g_CinemaFile, "\tTTID           %s\n", ttid);
+    fprintf(g_CinemaFile, "\tTEXT_POINT     %.3d %.3d\n", (int)x, (int)y);
+    fprintf(g_CinemaFile, "\tTEXT_DIMENSION %.3d %.3d\n", (int)w, (int)h);
+    fprintf(g_CinemaFile, "\tFONTINDEX      %d\n", font);
+    fprintf(g_CinemaFile, "\tFADEIN_TICKS   %d\n", fadein);
+    fprintf(g_CinemaFile, "\tFADEOUT_TICKS  %d\n", fadeout);
+    fprintf(g_CinemaFile, "END\n\n");
+}
+
+// The edit fade of a text (+0x440, +0x444; vtable 0x611a2c).
+class CCineEdit : public CActor {
+public:
+    char label[0x400];                          // +0x020
+    int target;                                 // +0x420
+    int step;                                   // +0x424
+    int value;                                  // +0x428
+    int max;                                    // +0x42c
+    float x0;                                   // +0x430, of 1024: the label
+    float x1;                                   // +0x434: value/max
+    float x2;                                   // +0x438: pos
+    float y;                                    // +0x43c, of 768
+    int pos;                                    // +0x440
+    int state;                                  // +0x444
+    void Start();                                                // 0x4f28b0
+    void Update();                                               // 0x4f28d0
+    void Draw();                                                 // 0x4f2960
+};
+
+// 0x4f28b0
+void CCineEdit::Start()
+{
+    pos = 0;
+    state = 4;
+}
+
+extern "C" void PlayMenuSound(int sound);                    // 0x4be3a0 (dbf.cpp)
+extern int g_Unknowna02124;                                  // 0xa02124, a sound
+
+// 0x4f28d0: pos goes to target by step each 4 frames, with a sound at
+// the end.
+void CCineEdit::Update()
+{
+    if (pos != target)
+        g_CinemaTyping = 1;
+    if (state) {
+        state--;
+        return;
+    }
+    if (pos != target) {
+        if (target > 0) {
+            pos += step;
+            if (pos > target)
+                pos = target;
+        } else if (target < 0) {
+            pos -= step;
+            if (pos < target)
+                pos = target;
+        }
+        if (pos == target)
+            PlayMenuSound(g_Unknowna02124);
+    }
+    state = 4;
+}
+
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
+
+// 0x4f2960: the label, value/max and pos on one line. near: ours shares
+// the product of the width and 1/1024 between the three places.
+void CCineEdit::Draw()
+{
+    float w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
+    float px1 = x1 / 1024.0f * w + g_CinemaRect[0];
+    float px2 = x2 / 1024.0f * w + g_CinemaRect[0];
+    int py = (int)(y / 768.0f * (g_CinemaRect[3] - g_CinemaRect[1]) + g_CinemaRect[1]);
+    char buf[32];
+
+    DrawFontText(&g_GameFonts[2], (int)(x0 / 1024.0f * w + g_CinemaRect[0]), py, label, -1, 0);
+    if (value >= 0) {
+        if (max >= 0)
+            sprintf(buf, "%ld/%ld", value, max);
+        else
+            sprintf(buf, "%ld", value);
+        DrawFontText3(&g_GameFonts[2], (int)px1, py, buf, -1, 0);
+    }
+    if (target != -1 || step != -1) {
+        sprintf(buf, "%ld", pos);
+        DrawFontText3(&g_GameFonts[2], (int)px2, py, buf, -1, 0);
+    }
+}
+
+// CHAPTERMARKER (vtable 0x611978)
+class CChapterMarker : public CActor {
+public:
+    void Save();                                                 // 0x4f2ab0
+};
+
+// 0x4f2ab0
+void CChapterMarker::Save()
+{
+    if (!g_CinemaFile)
+        return;
+    fprintf(g_CinemaFile, "BEGIN CHAPTERMARKER\n");
+    SaveFlags();
+    fprintf(g_CinemaFile, "\tTICKS_START    %d\n", time);
+    fprintf(g_CinemaFile, "\tTICKS_DURATION %d\n", length);
+    fprintf(g_CinemaFile, "END\n\n");
+}
+
+// 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
+// inlines ~CActor into the delete loop, retail calls it here (and inlines
+// it into FreeCinema).
+void ShowCinemaImage(char *file)
+{
+    CActor *a;
+    CImageFade *f;
+
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaCamera = 0;
+    f = new CImageFade(0, 0x5d, file, 2, 0);
+    f->scene = 1;
+    g_Unknownb5ab40 = g_CinemaCamera;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+}
+
+// 0x4f0eb0: the scene of the loading screen: loadscrn.pcx fades out,
+// with the bars of the letterbox in and out.
+void AddLoadScreen(void)
+{
+    CActor *a;
+
+    a = new CImageFade(0, 0x5d, "loadscrn.pcx", 2, 0x17);
+    a->scene = 1;
+    a = new CLetterbox(0, 0x3e, 1);
+    a->scene = 1;
+    CinemaTimes();
+    a = new CLetterbox(g_CinemaEnd, 0x3e, 2);
+    a->scene = 1;
 }

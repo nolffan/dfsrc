@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "render1.h"
+#include <shlwapi.h>
 
 // The initialiser 0x4f75e0 is only `ret` (a class with an empty
 // constructor; not known yet).
@@ -17,7 +18,7 @@ EYESUNKNOWN g_EyesUnknown;                                   // (0x4f75e0)
 // 0x4f75f0
 GRMMESH::GRMMESH()
 {
-    name = 0;
+    name[0] = 0;
     tex = 0;
     mat = 0;
     eyetex = 0;
@@ -138,4 +139,36 @@ void GRMMESH::FreeTextures()
         tex320 = 0;
         tex31c = 0;
     }
+}
+
+// 0x4f79e0: the textures of the mesh (the base texture as .TGA and its
+// .MDT, the eye and the environment textures) and their materials.
+void GRMMESH::LoadTextures()
+{
+    char base[MAX_PATH];
+    char eye[MAX_PATH];
+    char env[MAX_PATH];
+
+    strcpy(base, name);
+    strcpy(eye, eyename);
+    strcpy(env, envname);
+    PathStripPathA(base);
+    PathStripPathA(eye);
+    PathStripPathA(env);
+    PathRemoveExtensionA(base);
+    PathAddExtensionA(base, ".TGA");
+    tex = LoadTexture(base, 0, 0x100000);
+    PathRemoveExtensionA(base);
+    PathAddExtensionA(base, ".MDT");
+    eyetex = LoadTexture(base, 0, 0x100000);
+    PathRemoveExtensionA(eye);
+    PathAddExtensionA(eye, ".TGA");
+    tex320 = LoadTexture(eye, 0, 0x100000);
+    PathRemoveExtensionA(env);
+    PathAddExtensionA(env, ".TGA");
+    tex31c = LoadTexture(env, 0, 0x100000);
+    mat = Ghw_NewMaterial(tex, 0x430);
+    eyemat = Ghw_NewMaterial(eyetex, 0x430);
+    mat324 = Ghw_NewMaterial2(tex320, tex31c, 0x431, 2);
+    mat328 = Ghw_NewMaterial2(tex320, tex31c, 0x421, 2);
 }

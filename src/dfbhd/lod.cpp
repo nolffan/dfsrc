@@ -86,7 +86,7 @@ void DrawLod(void)
 }
 
 // The control registers of the models, by name (0x20 bytes each).
-char g_CtrlRegs[][0x20] = {
+char g_CtrlRegNames[][0x20] = {
     "LOD_FRAC", "LOD_FADE_IN", "LOD_FADE_OUT", "AUDIO_BEAT", "HUD_HEALTH",
     "HUD_MANA", "HUD_COMPASS", "WPN_TRIGGER", "WPN_HAMMER", "FLICKER", "SWING",
     "NVG_FLIP", "TALK", "DEATH", "ORG_GUNPITCH", "DOOR_00", "DOOR_01",
@@ -110,9 +110,31 @@ int FindCtrlReg(char *name)
 {
     int i;
 
-    for (i = 0; g_CtrlRegs[i][0]; i++) {
-        if (!_stricmp(name, g_CtrlRegs[i]))
+    for (i = 0; g_CtrlRegNames[i][0]; i++) {
+        if (!_stricmp(name, g_CtrlRegNames[i]))
             return i;
     }
     return 0;
+}
+
+// The values of the control registers (0xb5baf4).
+int g_CtrlRegs[256];                                       // 0xb5baf4
+
+// The names as 0x21 bytes each, as the clear has them.
+struct CTRLNAME {
+    char name[0x21];
+};
+
+// 0x4f37c0: clears the values of the registers. Two retail bugs: the
+// names are 0x20 bytes apart, not 0x21, and the loop stops at the first
+// name that is not empty (the first one), thus it clears nothing.
+void ClearCtrlRegs(void)
+{
+    int i;
+
+    for (i = 0; i < 256; i++) {
+        if (((CTRLNAME *)g_CtrlRegNames)[i].name[0])
+            break;
+        g_CtrlRegs[i] = 0;
+    }
 }

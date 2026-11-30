@@ -276,6 +276,20 @@ Sources: `src/dfbhd/`.
   does not find a target that it added, and it adds the target again at
   each call. The entry 0 is never used, and the 64th target goes after
   the end of the array (to 0xbeaf48).
+* `CActor::CActor` (0x4f03f0, P9 `cinema.cpp`) puts the actor into the
+  list of the scene, which is sorted by time, before the constructor of
+  the derived class sets the time (`CTextFade` 0x4f2440, `CTeletype`
+  0x4f2010, and the inline constructors of `CImageFade` and
+  `CLetterbox`): it sorts by a time that has no value yet.
+* `CCineText::Load` (0x4f2110, P9) makes a font and, when
+  `couri20b.fnt` is missing, makes a second one in its place: the first
+  is lost.
+  the control registers 0x21 bytes at a time (they are 0x20 bytes apart)
+  and stops at the first name that is not empty. The first name is
+  "LOD_FRAC", thus it clears no register.
+  MFD1.PCX are not powers of 2, it keeps the texture without a material,
+  does not free the picture and does not set `g_FileSource` (0xf65694)
+  back.
 * `SelectLoadout` (0x45f350, P4 `loadout.cpp`) sets the text and the
   description buffers only for the weapon classes 0, 1 and 2. For a
   weapon of class 3 (`weapon_class grenade`) it copies the texts to

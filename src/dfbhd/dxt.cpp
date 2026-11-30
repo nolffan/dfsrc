@@ -52,10 +52,90 @@ void AllocPicture(PICTURE *pic, int width, int height)
     }
     memset(pic, 0, sizeof(*pic));
     pic->size = width * height;
-    pic->data = fmem_Alloc(pic->size * 4, 0x20, 0);
+    pic->data = (unsigned char *)fmem_Alloc(pic->size * 4, 0x20, 0);
     pic->height = height;
     pic->width = width;
     memset(pic->data, 0, pic->size * 4);
+}
+
+// 0x4ec7c0: the name of the picture (without the path), the bits and
+// masks of its sides when they are powers of 2, and the flag of a zero
+// (transparent) pixel.
+void SetPictureInfo(PICTURE *pic, char *path)
+{
+    int n = strlen(path);
+    int i;
+
+    while (n > 0 && path[n - 1] != '\\')
+        n--;
+    strcpy(pic->name, path + n);
+    for (i = 1; i < 15; i++) {
+        if ((1 << i) == pic->width) {
+            pic->wbits = i;
+            break;
+        }
+    }
+    for (i = 1; i < 15; i++) {
+        if ((1 << i) == pic->height) {
+            pic->hbits = i;
+            break;
+        }
+    }
+    if ((1 << pic->wbits) == pic->width && (1 << pic->hbits) == pic->height)
+        pic->flags |= 0x10;
+    pic->wmask = 0;
+    for (i = 0; i < pic->wbits; i++)
+        pic->wmask |= 1 << i;
+    pic->hmask = 0;
+    for (i = 0; i < pic->hbits; i++)
+        pic->hmask |= 1 << i;
+    for (i = 0; i < pic->size; i++) {
+        if (!pic->data[i]) {
+            pic->flags |= 1;
+            break;
+        }
+    }
+}
+
+// 0x4ec8d0: the same for an image file: its name is at most 8
+// characters, without the extension.
+void SetImageInfo(IMAGEFILE *img, char *path)
+{
+    int n = strlen(path);
+    int i;
+    char c;
+
+    while (n > 0 && path[n - 1] != '\\')
+        n--;
+    for (i = n; i < n + 9; i++) {
+        c = path[i];
+        if (!c || c == '.') {
+            img->name[i - n] = 0;
+            break;
+        }
+        img->name[i - n] = c;
+    }
+    img->name[8] = 0;
+    for (i = 1; i < 15; i++) {
+        if ((1 << i) == img->width) {
+            img->wbits = i;
+            break;
+        }
+    }
+    for (i = 1; i < 15; i++) {
+        if ((1 << i) == img->height) {
+            img->hbits = i;
+            break;
+        }
+    }
+    if ((1 << img->wbits) == img->width && (1 << img->hbits) == img->height)
+        img->flags |= 0x10;
+    img->wmask = 0;
+    for (i = 0; i < img->wbits; i++)
+        img->wmask |= 1 << i;
+    img->hmask = 0;
+    for (i = 0; i < img->hbits; i++)
+        img->hmask |= 1 << i;
 }
 
 // 0x4ecc20: the whole file in memory. 1: there is no file; 2: no memory.
@@ -74,8 +154,37 @@ int LoadPictureFile(PICTURE *pic, char *name)
     file_OpenEx(name);
     file_ReadEx(data, size);
     file_CloseEx();
-    pic->data = data;
+    pic->data = (unsigned char *)data;
     pic->size = size;
+    return 0;
+}
+
+// 0x4ecc90: a DXT file, through a texture, as 32-bit pixels.
+int LoadDxtPicture(PICTURE *pic, char *name)
+{
+    int size, width, height;
+    void *data;
+    GTexture *tex;
+
+    if (!file_ExistsEx(name))
+        return 1;
+    file_OpenEx(name);
+    size = file_FileSizeEx(name);
+    data = fmem_Alloc(size, 0x20, 0);
+    if (!data)
+        return 2;
+    file_OpenEx(name);
+    file_ReadEx(data, size);
+    file_CloseEx();
+    tex = Ghw_LoadTextureFromMemory("DXTTEMP", data, size, 0, 0xc0000000);
+    fmem_Free(data);
+    Ghw_GetTextureSize(tex, &width, &height);
+    pic->width = width;
+    pic->height = height;
+    pic->size = width * height;
+    pic->data = (unsigned char *)fmem_Alloc(pic->size * 4, 0x10, 0);
+    Ghw_GetTexturePixels(tex, (DWORD *)pic->data, 0);
+    Ghw_DestroyTexture(tex);
     return 0;
 }
 

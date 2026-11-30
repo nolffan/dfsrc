@@ -8,6 +8,7 @@
 
 class GMaterial;
 class GTexture;
+class GImage;
 
 // A texture of the HUD with its size (0x0c bytes).
 struct HUDTEX {
@@ -45,13 +46,20 @@ void SetHudOn(int on);                                       // 0x500f70
 int HudOn(void);                                             // 0x500f80
 void ResetHud(void);                                         // 0x500f90 (dcb.cpp: Unknown500f90)
 void FreeHudImages(void);                                    // 0x501550
+void InitMfdVerts(void);                                     // 0x5015a0
 void ResetHudState(void);                                    // 0x5016d0
+GImage *LoadHudImage(char *name, int format, unsigned long flags); // 0x501700
+int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n);     // 0x501840
+int DrawHudCircle(VECTOR *c, int r, int color, int n);       // 0x501c80
 void ToggleHudMode(void);                                    // 0x501810
 void SetHudMode(int mode);                                   // 0x501830
 void FlushHudPrims(void);                                    // 0x506750
+void GridLetters(int x, char *buf);                          // 0x507c50
 void SetHudValue(int i, int v);                              // 0x50a990
 void SetHudItems(int bit);                                   // 0x50ae50
+void LoadMfdTexture(void);                                   // 0x50ae90
 void AddHudTarget(struct OBJECT *obj);                       // 0x50af40
+void AddHudHit(int kind, VECTOR *pos, int arg);              // 0x50afb0
 char HealthState(struct OBJECT *obj);                        // 0x50be60
 int HealthLevel(struct OBJECT *obj, char state);             // 0x50bed0
 int LoadHudState(void *file, SAVEDIR *dir);                   // 0x50bf40

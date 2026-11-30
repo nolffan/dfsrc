@@ -53,7 +53,7 @@ void Unknown4f6590(void)
     int i;
 
     for (i = 0; i < g_NumModels; i++)
-        GRMMODEL::all[i].mesh.Unknown4f79e0();
+        GRMMODEL::all[i].mesh.LoadTextures();
 }
 
 // 0x4f65c0
@@ -295,8 +295,9 @@ void DrawFontText3(GAMEFONT *font, int x, int y, char *text, int color, int flag
 
 #pragma auto_inline(on)
 
-// 0x4f6d50: the same with the alpha of the colour. near: retail pushes
-// the z in the branches and merges the rest of the call.
+// 0x4f6d50: the same with the alpha of the colour. near (also 0x4f6e40,
+// 0x4f6f30): retail pushes the z in the branches and shares the rest of
+// the call (with `fl | 4` in esi); ours has two calls.
 void DrawFontTextA(GAMEFONT *font, int x, int y, char *text, int color, int flags)
 {
     GFont *f;
@@ -307,14 +308,90 @@ void DrawFontTextA(GAMEFONT *font, int x, int y, char *text, int color, int flag
     fl = 0;
     if (flags & 0x100)
         fl = 0x100;
-    if (flags & 2) {
-        fl |= 4;
+    if (flags & 2)
         f->Draw((float)x, (float)y, color, (unsigned char *)text,
-                font->sx, font->sy, fl, g_TextZ, 0);
-    } else {
+                font->sx, font->sy, fl | 4, g_TextZ, 0);
+    else
         f->Draw((float)x, (float)y, color, (unsigned char *)text,
                 font->sx, font->sy, fl, 0.5f, 0);
+}
+
+// 0x4f6e40
+void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int flags)
+{
+    GFont *f;
+    DWORD fl;
+
+    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
+    f = font->font;
+    fl = 1;
+    if (flags & 0x100)
+        fl = 0x101;
+    if (flags & 2)
+        f->Draw((float)x, (float)y, color, (unsigned char *)text,
+                font->sx, font->sy, fl | 4, g_TextZ, 0);
+    else
+        f->Draw((float)x, (float)y, color, (unsigned char *)text,
+                font->sx, font->sy, fl, 0.5f, 0);
+}
+
+// 0x4f6f30
+void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int flags)
+{
+    GFont *f;
+    DWORD fl;
+
+    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
+    f = font->font;
+    fl = 2;
+    if (flags & 0x100)
+        fl = 0x102;
+    if (flags & 2)
+        f->Draw((float)x, (float)y, color, (unsigned char *)text,
+                font->sx, font->sy, fl | 4, g_TextZ, 0);
+    else
+        f->Draw((float)x, (float)y, color, (unsigned char *)text,
+                font->sx, font->sy, fl, 0.5f, 0);
+}
+
+// 0x4f6fa0: the lines of a text that is broken at spaces to fit the
+// width (the next lines start with an indent of two spaces). near:
+// registers (font in ecx), and retail tests the first character from
+// memory.
+int CountLines(GAMEFONT *font, char *text, int width, int indent)
+{
+    GFont *f;
+    char *space;
+    int lines;
+    int size[2];
+    int w;
+
+    f = font->font;
+    space = 0;
+    lines = 0;
+    if (!f)
+        return 0;
+    f->GetTextSize((unsigned char *)text, size, 0);
+    if (size[0] < width + indent)
+        return 1;
+    w = indent;
+    while (*text) {
+        if (*text == ' ')
+            space = text;
+        f->GetCharSize(*text, size);
+        w += size[0] + 1;
+        if (w > width) {
+            if (!space)
+                return 1;
+            *space = 0;
+            lines = 1;
+            text = space + 1;
+            break;
+        }
+        text++;
     }
+    f->GetCharSize(' ', size);
+    return CountLines(font, text, width, strlen("  ") * size[0]) + lines;
 }
 
 // 0x4f7080

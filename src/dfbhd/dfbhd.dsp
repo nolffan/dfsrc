@@ -464,10 +464,6 @@ SOURCE=.\cinema.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\epilog.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\lod.cpp
 # End Source File
 # Begin Source File

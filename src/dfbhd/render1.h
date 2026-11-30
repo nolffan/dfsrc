@@ -30,26 +30,27 @@ void FreeImages(void);                                       // 0x4ea620
 // list 0xb5a478 is cinema.cpp's).
 class CActor {
 public:
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void Draw();                        // +0x0c
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual int Type();                         // +0x24
-    ~CActor();                                  // 0x4f04b0
+    CActor();                                                    // 0x4f03f0
+    ~CActor();                                                   // 0x4f04b0
+    virtual void Load() = 0;                    // +0x00
+    virtual void Start() = 0;                   // +0x04, at its first time
+    virtual void Update() = 0;                  // +0x08, each frame
+    virtual void Draw() = 0;                    // +0x0c
+    virtual void End() = 0;                     // +0x10, at its last time
+    virtual void Free() = 0;                    // +0x14
+    virtual void Save() = 0;                    // +0x18
+    virtual void v1c() {}                       // +0x1c (folded into 0x55bf30)
+    virtual void Reset();                       // +0x20, 0x4ed700
+    virtual int Type() = 0;                     // +0x24
+    virtual void SaveFlags();                   // +0x28, 0x4f0630
 
     int time;                                   // +0x04, when it starts
     int length;                                 // +0x08
-    char unknown0c[0x10 - 0x0c];
+    float frac;                                 // +0x0c, the part of its time that is done
     int scene;                                  // +0x10, 1: of the current scene
     unsigned int flags;                         // +0x14, 1: drawn in the second pass
     CActor *prev;                               // +0x18
     CActor *next;                               // +0x1c
-    int id;                                     // +0x20
 };
 struct CINECAMERA {
     PLACE place;                                // +0x00
@@ -65,11 +66,21 @@ void GetCinemaPlace(PLACE *place);                           // 0x4ef050 (dialog
 int CinemaCameraOn(void);                                    // 0x4ef0b0
 void StepCinema(void);                                       // 0x4ef0d0
 void Unknown4ef9b0(void);                                    // 0x4ef9b0
-void Unknown4f0500(void);                                    // 0x4f0500
+void UpdateActors(void);                                     // 0x4f0500
 void Unknown4f0bf0(void);                                    // 0x4f0bf0
 void Unknown4f2cd0(void);                                    // 0x4f2cd0
 void DrawActors(void);                                       // 0x4f05b0
+void FreeCinema(void);                                       // 0x4ed5f0
+void LoadCinema(char *name);                                 // 0x4f06a0
+void SetLetterbox(void);                                     // 0x4f07f0
+void SetCinemaCamera(int camera, int target, int fov);       // 0x4f08c0
+void SetCinemaColors(void);                                  // 0x4f0ba0
+void DrawCinema(void);                                       // 0x4ef150
+void RenderCinema(int target);                               // 0x4f0970
+void ShowCinemaImage(char *file);                            // 0x4f0d70
+void AddLoadScreen(void);                                    // 0x4f0eb0
 }
+void AddLocaleText();                                        // 0x4f1010 (C++ linkage)
 
 // lod.cpp: the levels of detail (0x6c bytes, 0xb5ba88).
 class CLod {
@@ -97,6 +108,7 @@ extern CLod g_Lod;                                           // 0xb5ba88
 extern "C" {
 void DrawLod(void);                                          // 0x4f3740
 int FindCtrlReg(char *name);                                 // 0x4f3770
+void ClearCtrlRegs(void);                                    // 0x4f37c0
 }
 
 // hull.cpp: the hull types (0x50 bytes; "HULL", .data 0x64ae78), the
@@ -115,13 +127,37 @@ struct HULLSOUND {
     SOUNDFILE *sound;                           // +0x10
     void Clear() { memset(this, 0, sizeof(*this)); }
 };
+// The model of a hull and its levels of detail.
+struct MESH;
+struct GMODEL;
+struct HULLMODEL {
+    char unknown00[0x1c];
+    int numlods;                                // +0x1c
+    int lod[3];                                 // +0x20, the distances of the levels 0..2
+    char unknown2c[0x60 - 0x2c];
+    int radius;                                 // +0x60
+    char unknown64[0x84 - 0x64];
+    MESH *mesh;                                 // +0x84
+    char unknown88[0x90 - 0x88];
+    GMODEL *lods[4];                            // +0x90, the model of each level
+};
+struct HULLDRAW;
 struct HULL {
-    int used;                                   // +0x00
-    char unknown04[0x88 - 0x04];
-    float unknown88;                            // +0x88
+    HULLMODEL *model;                           // +0x00, 0: free
+    PLACE place;                                // +0x04
+    VECTOR vel;                                 // +0x1c
+    int spin[3];                                // +0x28, the turn of each frame
+    MATRIX matrix;                              // +0x34
+    char kind;                                  // +0x74
+    char unknown75;                             // +0x75
+    char unknown76[0x7c - 0x76];
+    unsigned int hidden;                        // +0x7c, the parts that are not drawn
+    char unknown80[0x84 - 0x80];
+    int radius;                                 // +0x84
+    float unknown88;                            // +0x88, the scale
     char unknown8c[0xac - 0x8c];
     void (*update)(HULL *h);                    // +0xac
-    char unknownb0[0xb4 - 0xb0];
+    void (*draw)(HULLDRAW *d, int lod);         // +0xb0
 };
 extern "C" {
 int FindHullType(char *name);                                // 0x4f3800
@@ -132,6 +168,12 @@ void RemoveHullSound(OBJECT *owner, SOUNDFILE *sound);       // 0x4f3900
 void UpdateHullSounds(void);                                 // 0x4f3940
 void ResetHulls(void);                                       // 0x4f39b0
 HULL *NewHull(void);                                         // 0x4f39e0
+void FindHulls(void);                                        // 0x4f3a30
+void DrawHull(HULLDRAW *d, int lod);                         // 0x4f3b60
+void AddHull(HULLMODEL *model, int kind, VECTOR *vel, PLACE *place); // 0x4f3e60
+void HullUpdate(HULL *h);                                    // 0x4f3fb0
+void HullDraw(HULLDRAW *d, int lod);                         // 0x4f41e0
+void DrawHulls(void);                                        // 0x4f3cf0
 void UpdateHulls(void);                                      // 0x4f3dd0
 int RandomRange(float min, float max);                       // 0x4f3e10
 }
@@ -141,11 +183,15 @@ int RandomRange(float min, float max);                       // 0x4f3e10
 struct SKYINFO {
     char lodtex[16];                            // +0x000, the textures of CLod
     char lodtex2[16];                           // +0x010
-    char unknown020[0xf4 - 0x20];
+    char unknown020[0x54 - 0x20];
+    int water;                                  // +0x054, the height of the water
+    char unknown058[0xf4 - 0x58];
     DWORD color0f4;                             // +0x0f4
     char unknown0f8[0x124 - 0xf8];
     DWORD color124;                             // +0x124
-    char unknown128[0xacc - 0x128];
+    char unknown128[0x264 - 0x128];
+    int hullmargin;                             // +0x264, added to the radius of a hull
+    char unknown268[0xacc - 0x268];
 };
 extern SKYINFO g_Sky;                                        // 0xb63320
 
@@ -162,10 +208,12 @@ extern "C" {
 void SetSky(SKYINFO *sky);                                   // 0x4f6110
 void GetSky(SKYINFO *sky);                                   // 0x4f6130
 void InitColorFade(COLORFADE *f);                            // 0x4f4f80
+void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out);          // 0x4f6080
 }
 
 // texcache.cpp, mdtcache.cpp
 extern "C" {
+GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30
 GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0
 void Unknown4f9790(void);                                    // 0x4f9790
 void Unknown4fd330(void);                                    // 0x4fd330
@@ -209,45 +257,70 @@ void DrawWakePrims(int type, void *verts, unsigned count);   // 0x4ebd70
 // dxt.cpp: a picture in memory (0x30 bytes); IMAGEFILE (nlib.h) is the
 // same without the last field (0x2c bytes).
 struct PICTURE {
-    char unknown00[0x10];
+    char name[0x10];                            // +0x00, without the path
     int size;                                   // +0x10, pixels or bytes
-    char unknown14[0x20 - 0x14];
+    unsigned int flags;                         // +0x14, 1: has a zero pixel, 0x10: powers of 2
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
     short width;                                // +0x20
     short height;                               // +0x22
-    char unknown24[4];
-    void *data;                                 // +0x28
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
+    unsigned char *data;                        // +0x28
     int unknown2c;                              // +0x2c
 };
 
 // The image file of the C library's C files (nlib.h declares it for C).
 struct IMAGEFILE {
-    char unknown00[0x20];
+    char name[0x10];                            // +0x00, 8 characters without the extension
+    int size;                                   // +0x10
+    unsigned int flags;                         // +0x14, 0x10: the sides are powers of 2
+    int wmask;                                  // +0x18
+    int hmask;                                  // +0x1c
     short width;                                // +0x20
     short height;                               // +0x22
-    char unknown24[4];
+    short wbits;                                // +0x24
+    short hbits;                                // +0x26
     void *data;                                 // +0x28
 };
 
 extern "C" {
 void FreePicture(PICTURE *pic);                              // 0x4ec3c0
+void SetPictureInfo(PICTURE *pic, char *path);               // 0x4ec7c0
+void SetImageInfo(IMAGEFILE *img, char *path);               // 0x4ec8d0
 void AllocPicture(PICTURE *pic, int width, int height);      // 0x4ec420
 int LoadPictureFile(PICTURE *pic, char *name);               // 0x4ecc20
+int LoadDxtPicture(PICTURE *pic, char *name);                // 0x4ecc90
 void InitPicture(PICTURE *pic);                              // 0x4ed540
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
+int LoadTGA(IMAGEFILE *img, char *name);                // 0x4ecd70
+int LoadPicture(IMAGEFILE *img, char *name);                // 0x4ed1c0
 void MuzzleLight(struct LIGHTOWNER *obj, VECTOR *pos);       // 0x4ec330 (action.cpp, weapon.cpp: ShakeCamera)
 }
 
 // The arrays of a mesh, that grow by 16 (with new): the faces (0x2c
 // bytes), the points (0x0c bytes) and the parts (0x524 bytes).
 struct GRMFACE {
-    char unknown00[0x2c];
+    char unknown00[9];
+    char name[0x1f];                            // +0x09
+    char id;                                    // +0x28, in g_MeshNames
+    char unknown29[3];
 };
 struct GRMPOINT {
     char unknown00[0x0c];
 };
+// An entry of a part (0x28 bytes): a name, and two floats at +0x20.
+struct GRMPARTENTRY {
+    char name[0x1f];                            // +0x00
+    char id;                                    // +0x1f
+    float u;                                    // +0x20
+    float v;                                    // +0x24
+};
 struct GRMPART {
-    char unknown000[0x524];
+    char name[0x20];                            // +0x000
+    GRMPARTENTRY entries[32];                   // +0x020
+    int numentries;                             // +0x520
 };
 struct GRMBUF {
     void *data;                                 // +0x00
@@ -258,8 +331,9 @@ struct GRMBUF {
 // eyes.cpp: the mesh of a GRM model (0x350 bytes, GRMMODEL+0x20).
 class GRMMESH {
 public:
-    char name;                                  // +0x000
-    char unknown001[0x30c - 1];
+    char name[0x104];                           // +0x000, of the base texture
+    char envname[0x104];                        // +0x104
+    char eyename[0x104];                        // +0x208
     GTexture *tex;                              // +0x30c, basetexture
     GMaterial *mat;                             // +0x310
     GTexture *eyetex;                           // +0x314, eyetexture
@@ -268,18 +342,26 @@ public:
     GTexture *tex320;                           // +0x320
     GMaterial *mat324;                          // +0x324
     GMaterial *mat328;                          // +0x328
-    GRMBUF buf[3];                              // +0x32c
-    char unknown350[0x378 - 0x350];
+    GRMBUF buf[3];                              // +0x32c, faces, points, parts (GRMPART)
+    float params[8];                            // +0x350
+    int part0;                                  // +0x370
+    int part1;                                  // +0x374
     int unknown378;                             // +0x378
     int unknown37c;                             // +0x37c
     GRMMESH();                                                   // 0x4f75f0
     ~GRMMESH();                                                  // (folded into 0x5382e0)
     void FreeTextures();                                         // 0x4f7930
-    void Unknown4f79e0();                                        // 0x4f79e0
+    void LoadTextures();                                         // 0x4f79e0
     void GrowFaces(int n);                                       // 0x4f7660
     void GrowPoints(int n);                                      // 0x4f7750
     void GrowParts(int n);                                       // 0x4f7830
     void FreeBufs();                                             // 0x4f84a0
+    int ParseLine(struct TOKENS *tokens, int line);              // 0x4f7be0
+    struct TOKENS Tokens(char *line);                            // 0x4f80a0
+    int LoadText(char *name);                                    // 0x4f81a0
+    int Load(char *name);                                        // 0x4f82f0
+    void CollectNames();                                         // 0x4f8500
+    void FindParts(char *a, char *b);                            // 0x4f8610
     void SetUnknown378(int a, int b);                            // 0x4f87d0
 };
 
@@ -375,6 +457,9 @@ void DrawFontText(GAMEFONT *font, int x, int y, char *text, int color, int flags
 void DrawFontTextA(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6d50
 void DrawFontText2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0
 void DrawFontText3(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6eb0
+void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
+void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6f30
+int CountLines(GAMEFONT *font, char *text, int width, int indent); // 0x4f6fa0
 int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 int FontHeight(int c, GAMEFONT *font);                           // 0x4f70b0
 void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
@@ -431,6 +516,8 @@ void SetGameFog(float start, float end, int mode);           // 0x4fc100
 D3DCOLORVALUE FlickerColorAt(int flicker, unsigned time);    // 0x4fc170
 D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
 int PackColor(float r, float g, float b);                    // 0x4fc310
+float CtrlValue(struct CTRLSPEC *c, int time);               // 0x4fc350
+float CtrlValueNow(struct CTRLSPEC *c);                      // 0x4fc3f0
 void Unknown4fc4a0(int a);                                   // 0x4fc4a0
 void Unknown4fcb70(int a);                                   // 0x4fcb70
 void LightsOff(void);                                        // 0x4fcb90

@@ -41,3 +41,37 @@ void InitColorFade(COLORFADE *f)
     f->d[1] = 0x2800000;
     f->d[0] = 0x2800000;
 }
+
+// 0x4f6080: the point where the line a-b crosses the water level (out is
+// not changed when it does not cross it). near: retail keeps the point b
+// in stack slots and the differences in the slots of the parameters.
+void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out)
+{
+    int ax, ay, az, bx, by, bz, dx, dy, dz;
+    int h;
+
+    ax = a->x;
+    ay = a->y;
+    az = a->z;
+    bx = b->x;
+    by = b->y;
+    bz = b->z;
+    dx = bx - ax;
+    dy = by - ay;
+    dz = bz - az;
+
+    if (dz < 0) {
+        ax = bx;
+        ay = by;
+        az = bz;
+        dx = -dx;
+        dy = -dy;
+        dz = -dz;
+    }
+    h = g_Sky.water - az;
+    if (h >= 0 && h <= dz && dz) {
+        out->z = g_Sky.water;
+        out->x = dx * h / dz + ax;
+        out->y = dy * h / dz + ay;
+    }
+}

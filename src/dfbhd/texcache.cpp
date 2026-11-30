@@ -108,6 +108,61 @@ int PackColor(float r, float g, float b)
     return (int)(b * 255.0f) - ((((int)(r * -255.0f) << 8) + (int)(g * -255.0f)) << 8);
 }
 
+// A value that a control register or a wave gives (6 bytes and the
+// range): the kind (0x18: the low end, 0x71: a control register, else a
+// wave of CWaveTables), the register or the phase, the rate.
+struct CTRLSPEC {
+    unsigned char kind;                         // +0x00
+    unsigned char reg;                          // +0x01
+    unsigned short rate;                        // +0x02
+    short lo;                                   // +0x04
+    short hi;                                   // +0x06
+};
+
+class CWaveTables {
+public:
+    int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)
+};
+extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+
+// 0x4fc350: the value at the time, of 255 (1.0 without a kind). near:
+// retail keeps the kind in cl and shares the tail of 0x18 and the wave.
+float CtrlValue(CTRLSPEC *c, int time)
+{
+    float r = 1.0f;
+    int lo, range;
+
+    if (c->kind & 0xf0) {
+        lo = c->lo;
+        range = c->hi - lo;
+        if (c->kind == 0x18)
+            r = lo * (1.0f / 255.0f);
+        else if (c->kind == 0x71)
+            r = (((g_CtrlRegs[c->reg] * range) >> 16) + lo) * (1.0f / 255.0f);
+        else
+            r = (((g_WaveTables.Value(c->kind, (unsigned short)(c->rate * time) + (c->reg << 8)) * range) >> 16) + c->lo) * (1.0f / 255.0f);
+    }
+    return r;
+}
+
+// 0x4fc3f0: the value now (the time of the frame in 1/256 s), << 8.
+// near: registers and the order of the loads.
+float CtrlValueNow(CTRLSPEC *c)
+{
+    int lo, range;
+
+    if (!(c->kind & 0xf0))
+        return 0.0f;
+    lo = c->lo << 8;
+    range = c->hi - c->lo;
+    if (c->kind == 0x18)
+        return (float)lo;
+    if (c->kind == 0x71)
+        return (float)(((g_CtrlRegs[c->reg] * range) >> 8) + lo);
+    return (float)(((g_WaveTables.Value(c->kind, (unsigned short)((((unsigned int)g_Unknownb807bc << 8) / 1000) * c->rate) + (c->reg << 8)) * range) >> 8) + lo);
+}
+
 // 0x4fcb70
 void Unknown4fcb70(int a)
 {
