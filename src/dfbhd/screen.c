@@ -177,7 +177,7 @@ void screen_Open(char *name, int value)
     }
     if (g_ScreenChanged)
         return;
-    mnu_Unknown5737e0();
+    button_Reset();
     for (i = 0, p = g_Screens.items; i < g_Screens.count; p++, i++) {
         s = p->data;
         if (s && !_stricmp(s->name, name) && s->type == SCR_GROUP)

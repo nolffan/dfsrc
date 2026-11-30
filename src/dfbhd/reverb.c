@@ -3,8 +3,7 @@
  * direction, a periodic force, conditions; a list of the devices that
  * have them).
  * Reconstructed for dfsrc from dfbhd.exe (0x56bbd0..0x56c8e0); a C object
- * of NovaLogic's C library. ff_Create 0x56bc50 and ff_SetSpring 0x56c440
- * are todo.
+ * of NovaLogic's C library. ff_Create 0x56bc50 is todo.
  */
 
 #define DIRECTINPUT_VERSION 0x0800
@@ -48,7 +47,7 @@ void ff_Free(FFDEV *d);
 void ff_Close(void);
 void ff_Select(FFDEV *d);
 void ff_SetForce(int x, int y);
-void ff_SetSpring(int a, int b, int c, int d);
+void ff_SetSpring(int x, int y, unsigned int time, int shake);
 
 /* 0x56bbd0: loads the reverb file. */
 void *reverb_Load(char *name)
@@ -258,6 +257,75 @@ void ff_SetForce(int x, int y)
 void ff_StopForce(void)
 {
     ff_SetForce(0, 0);
+}
+
+/* 0x56c440: a spring by the direction x, y (its magnitude 0..10000) for
+ * the time (INFINITE: for ever), and with shake a periodic force of half
+ * the magnitude that fades in that time. */
+void ff_SetSpring(int x, int y, unsigned int time, int shake)
+{
+    LONG dir[2];
+    DIPERIODIC p;
+    DIENVELOPE env;
+    DIEFFECT e;
+    DICONSTANTFORCE cf;
+    int mag, half;
+    unsigned int dur;
+
+    if (!g_FFOn || !s_Fx[1] || !s_Fx[2])
+        return;
+    memset(&env, 0, sizeof(env));
+    memset(&p, 0, sizeof(p));
+    memset(&e, 0, sizeof(e));
+    dir[0] = x;
+    dir[1] = y;
+    if (!x && !y) {
+        mag = 0;
+        half = 0;
+    } else {
+        mag = (int)sqrt((double)y * y + (double)x * x);
+        if (mag < 0)
+            mag = 0;
+        else if (mag > 10000)
+            mag = 10000;
+        half = mag >> 1;
+    }
+    dur = time == INFINITE ? INFINITE : time / 2;
+    cf.lMagnitude = mag;
+    e.dwSize = sizeof(e);
+    e.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
+    e.dwDuration = INFINITE;
+    if (time != INFINITE)
+        e.dwDuration = dur;
+    e.cAxes = 2;
+    e.rglDirection = dir;
+    e.lpEnvelope = 0;
+    e.cbTypeSpecificParams = sizeof(cf);
+    e.lpvTypeSpecificParams = &cf;
+    IDirectInputDevice8_Acquire(s_Dev);
+    IDirectInputEffect_SetParameters(s_Fx[1], &e, DIEP_START | DIEP_TYPESPECIFICPARAMS | DIEP_DIRECTION | DIEP_DURATION);
+    if (shake) {
+        p.dwMagnitude = half;
+        p.lOffset = 0;
+        p.dwPhase = 0;
+        p.dwPeriod = 50000;
+        env.dwSize = sizeof(env);
+        env.dwAttackLevel = half;
+        env.dwAttackTime = 0;
+        env.dwFadeLevel = 0;
+        env.dwFadeTime = time == INFINITE ? 0 : time;
+        e.dwSize = sizeof(e);
+        e.dwFlags = DIEFF_OBJECTIDS | DIEFF_OBJECTOFFSETS;
+        e.dwDuration = INFINITE;
+        if (time != INFINITE)
+            e.dwDuration = time;
+        e.cAxes = 0;
+        e.rglDirection = 0;
+        e.lpEnvelope = &env;
+        e.cbTypeSpecificParams = sizeof(p);
+        e.lpvTypeSpecificParams = &p;
+        IDirectInputEffect_SetParameters(s_Fx[2], &e, DIEP_START | DIEP_TYPESPECIFICPARAMS | DIEP_ENVELOPE | DIEP_DURATION);
+    }
 }
 
 /* 0x56c610 */

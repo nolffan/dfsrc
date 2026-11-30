@@ -927,8 +927,9 @@ typedef struct BUTTONPRIM {
     unsigned int pending;               /* +0x314, 2: activate */
     int laidOut;                        /* +0x318 */
     int x0, y0, x1, y1;                 /* +0x31c, the rectangle */
-    int key;                            /* +0x32c, of [ESCAPE] and [ENTER] */
-    int unknown330[2];
+    int key;                            /* +0x32c, the hot key; VK_ESCAPE, VK_RETURN */
+    int hotX;                           /* +0x330, the width of the text before the hot key */
+    int hotW;                           /* +0x334, the width of the hot key */
     unsigned int group;                 /* +0x338, bit 31: ... */
 } BUTTONPRIM;
 /* A callback of the game by its name (button_Bind; 0x28 bytes). */
@@ -1060,7 +1061,7 @@ void SetMusicVar(int var, int val);                                /* 0x561140 *
 
 /* The primitives that are not written yet (their names may change). */
 void button_SetGroup(int group, char *button);                     /* 0x5724e0 */
-void mnu_Unknown5737e0(void);                                      /* 0x5737e0 */
+void button_Reset(void);                                           /* 0x5737e0 */
 void button_Init(void);                                            /* 0x570fb0 */
 extern PRIMLIST g_MnuButtons;                                      /* 0xf66100 */
 void button_Lock(int lock);                                        /* 0x570fe0 */

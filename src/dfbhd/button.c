@@ -1,8 +1,8 @@
 /* button.c -- the buttons of the menus ([BUTTON], *_CALLBACK): their
  * groups, the focus of the keys, the clicks of the mouse.
  * Reconstructed for dfsrc from dfbhd.exe (0x570fb0..0x572ea0); a C object
- * of NovaLogic's C library. Todo: the text of a button 0x5713b0 and
- * button_UpdateAll 0x572670.
+ * of NovaLogic's C library. Todo: button_UpdateAll 0x572670 and
+ * button_DrawAll 0x5730f0.
  */
 
 #include <stdlib.h>
@@ -141,6 +141,100 @@ void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
     *y += (unsigned int)b->img->h / 2 / b->img->frames;
     font_SizeEx(" ", b->fnt, &cw, &th, b->scale, 0);
     *y -= th >> 1;
+}
+
+/* 0x5713b0: draws the text of a button in its window: the place as
+ * button_TextPos; in a button with an image the text is cut at the left
+ * and at the right to stay in the image.
+ * near: the order of the loads and the registers of the two loops. */
+void button_DrawText(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
+{
+    int align;
+    int tw;
+    char ch[2];
+    int flags;
+    int cw;
+    int hi;
+    int th;
+    char *p;
+    int lo;
+    char buf[256];
+
+    flags = 0;
+    if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name))
+        flags = 0x100;
+    ch[1] = 0;
+    *x = b->x + w->x;
+    *y = b->y + w->y;
+    strcpy(buf, text);
+    if (b->img) {
+        lo = *x + 5;
+        hi = *x + b->img->w - 5;
+    }
+    font_SizeEx(text, b->fnt, &tw, &th, b->scale, flags);
+    align = 1;
+    if (b->flags & BTN_LEFT)
+        align = 0;
+    else if (b->flags & BTN_RIGHT)
+        align = 2;
+    if (b->img) {
+        if (b->flags & BTN_CHECKBOX) {
+            switch (align) {
+            case 0:
+                *x -= 5;
+                align = 2;
+                break;
+            case 1:
+                *x += (unsigned int)b->img->w / 2;
+                break;
+            case 2:
+                *x += b->img->w + 5;
+                align = 0;
+                break;
+            }
+        } else {
+            switch (align) {
+            case 0:
+                *x += 5;
+                break;
+            case 1:
+                *x += (unsigned int)b->img->w / 2 - (tw >> 1);
+                align = 0;
+                break;
+            case 2:
+                *x += b->img->w - tw - 5;
+                align = 0;
+                break;
+            }
+            if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name)) {
+                cw = *x;
+                *x = cw + g_TextEntry->unknownd4;
+                g_TextEntry->unknownd4 = cw;
+                buf[g_TextEntry->cursor] = 0;
+                font_SizeEx(buf, b->fnt, &cw, &th, b->scale, flags);
+                if (*x + cw < lo)
+                    *x = lo - cw;
+                if (*x + cw > hi)
+                    *x = hi - cw;
+                g_TextEntry->unknownd4 = *x - g_TextEntry->unknownd4;
+            }
+            strcpy(buf, text);
+            p = text + 1;
+            while (*x < lo) {
+                ch[0] = buf[0];
+                font_SizeEx(ch, b->fnt, &cw, &th, b->scale, flags);
+                *x += cw;
+                tw -= cw;
+                strcpy(buf, p++);
+            }
+            while (*x + tw > hi) {
+                buf[strlen(buf) - 1] = 0;
+                font_SizeEx(buf, b->fnt, &tw, &th, b->scale, flags);
+            }
+        }
+        *y += (unsigned int)b->img->h / 2 / b->img->frames - (th >> 1);
+    }
+    font_PrintEx(buf, b->fnt, x, y, b->state, align, b->intensity, b->scale, flags);
 }
 
 /* 0x5717b0: adds a copy of the button, also to its window. */
@@ -510,6 +604,88 @@ void button_Keys(void)
                         g_ScreenChanged = 1;
                     }
                 }
+            }
+        }
+    }
+}
+
+/* 0x572ea0: the rectangle of a button (its image, or its text with a
+ * border of 5) and the place, the width and the key of the hot key of its
+ * string ("{hot}"). */
+void hot_Layout(BUTTONPRIM *b)
+{
+    int w, h;
+    int x, y;
+    int align;
+    char *buf;
+
+    if (!(b->flags & BTN_BROWSER) && !b->img && strlen(b->image) &&
+        _stricmp(b->image, "NULL")) {
+        b->img = image_Find(b->image);
+        image_Load(b->image);
+    }
+    if (b->img) {
+        b->x0 = b->x;
+        b->y0 = b->y;
+        b->x1 = b->x + b->img->w;
+        b->y1 = (unsigned int)b->img->h / b->img->frames + b->y;
+    } else if (b->fnt && b->str) {
+        font_Size(b->str->text, b->fnt, &w, &h, b->scale);
+        align = 1;
+        if (b->flags & BTN_LEFT)
+            align = 0;
+        else if (b->flags & BTN_RIGHT)
+            align = 2;
+        x = b->x;
+        y = b->y;
+        switch (align) {
+        case 1:
+            x -= w >> 1;
+            break;
+        case 2:
+            x -= w;
+            break;
+        }
+        b->x0 = x - 5;
+        b->y0 = y - 5;
+        b->x1 = x + w + 5;
+        b->y1 = y + h + 5;
+    }
+    if (b->str && b->str->hot != -1) {
+        mnu_Alloc(&buf, b->str->hot + 2, 4, "char* Hot string", 0);
+        if (buf) {
+            strncpy(buf, b->str->text, b->str->hot);
+            font_Size(buf, b->fnt, &w, &h, b->scale);
+            b->hotX = w;
+            memset(buf, 0, b->str->hot + 2);
+            strncpy(buf, b->str->text + b->str->hot, 1);
+            font_Size(buf, b->fnt, &w, &h, b->scale);
+            b->hotW = w;
+            b->key = toupper(*buf);
+            fmem_Free(buf);
+        }
+    }
+    b->laidOut = 1;
+}
+
+/* 0x5737e0: the buttons of the active windows are not selected; each
+ * callback is asked (data 0) at the open of a screen. */
+void button_Reset(void)
+{
+    int i, j;
+    PRIM *p, *q;
+    WNDPRIM *w;
+    BUTTONPRIM *b;
+
+    for (i = 0, p = g_Wnds.items; i < g_Wnds.count; p++, i++) {
+        w = p->data;
+        if (!w || w->active != 1)
+            continue;
+        for (j = 0, q = w->prims.items; j < w->prims.count; q++, j++) {
+            if (q->type == PRIM_BUTTON && (b = q->data)) {
+                b->state = 0;
+                if (b->callbackFn)
+                    b->callbackFn(b, 0);
             }
         }
     }
