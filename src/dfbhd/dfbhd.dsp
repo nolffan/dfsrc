@@ -168,6 +168,10 @@ SOURCE=.\netmsg.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\savegame.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\script.cpp
 # End Source File
 # Begin Source File

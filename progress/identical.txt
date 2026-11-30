@@ -963,6 +963,16 @@ dfbhd.exe	sub_4e17a0
 dfbhd.exe	sub_4e1870
 dfbhd.exe	sub_4e1930
 dfbhd.exe	sub_4e19e0
+dfbhd.exe	sub_4e1a70
+dfbhd.exe	sub_4e1a90
+dfbhd.exe	sub_4e1af0
+dfbhd.exe	sub_4e21a0
+dfbhd.exe	sub_4e2580
+dfbhd.exe	sub_4e2610
+dfbhd.exe	sub_4e2730
+dfbhd.exe	sub_4e27b0
+dfbhd.exe	sub_4e2800
+dfbhd.exe	sub_4e2880
 dfbhd.exe	sub_4f07c0
 dfbhd.exe	sub_545700
 dfbhd.exe	sub_545e20
