@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <d3d8.h>
 #include <stdio.h>
+#include "gcolor.h"
 
 // The pre-transformed vertex of the 2D functions (FVF 0x2c4: XYZRHW,
 // DIFFUSE, SPECULAR, TEX2; 0x28 bytes).
@@ -25,13 +26,7 @@ struct GVERTEX {
     ~GVERTEX() {}
 };
 
-// A color given by value (0x00rrggbb). Its constructor is not inline:
-// the link folded it into the game's identical CColor::CColor (0x41a7a0).
-struct GColor {
-    unsigned long color;
-    GColor(unsigned long c);
-    GColor(const GColor &c) { color = c.color; }
-};
+// GColor (GLib2's colour) and CColor (the game's): gcolor.h.
 
 // The fog states of Ghw_SetBlendMode (gsnap.cpp): the render states
 // D3DRS_FOGTABLEMODE, FOGVERTEXMODE, RANGEFOGENABLE, FOGSTART, FOGEND
@@ -531,7 +526,7 @@ int GImage_SetName(GImage *img, const char *name);              // 0x5acda0: doe
 int GImage_Delete(GImage *img);                                 // 0x5acdc0
 int GImage_CreateTexture(GImage *img, void *data, int width, int height,
                          int format, DWORD flags);              // 0x5ace40
-void GImage_Draw(GImage *img, int *rect, GColor color);         // 0x5ace80
+void GImage_Draw(GImage *img, int *rect, unsigned long color);  // 0x5ace80
 void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
 void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame);  // 0x5acef0
 int GImage_CreateFrames(GImage *img, void *data, int width, int height,
@@ -586,10 +581,10 @@ GMaterial *Ghw_CreateMaterial2(GTexture *t, GTexture *t2, int a, int b); // 0x5a
 GMaterial *Ghw_CreateColorMaterial(int c1, int c2, int a, int b); // 0x5a9c00
 int Ghw_SelectMaterial(GMaterial *m, DWORD flags);              // 0x5a9ca0
 int Ghw_DestroyMaterial(GMaterial *m);                          // 0x5a9cc0
-void Ghw_SetBackColor(int c);                                   // 0x5a9d00
-void Ghw_SetClearColor(int c);                                  // 0x5a9d10
-void Ghw_SetColor(int c);                                       // 0x5a9d20
-void Ghw_Set83c(int v);                                         // 0x5a9d30
+void Ghw_SetBackColor(GColor c);                                // 0x5a9d00
+void Ghw_SetClearColor(GColor c);                               // 0x5a9d10
+void Ghw_SetColor(GColor c);                                    // 0x5a9d20
+void Ghw_Set83c(GColor v);                                      // 0x5a9d30
 void Ghw_SetClearZ(float z);                                    // 0x5a9d40
 void Ghw_SetZ(float z);                                         // 0x5a9d50
 void Ghw_SetAlphaRef(DWORD ref);                                // 0x5a9d60

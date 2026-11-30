@@ -43,7 +43,7 @@ void FreeTerrainBuffers(void);                               // 0x53d2a0
 void ReleaseTerrainBuffers(void);                            // 0x53d300
 void RestoreTerrainStates(void);                             // 0x53d310
 void CreateTerrainBuffers(void);                             // 0x53d340
-void SetTerrainFog(GColor fog, GColor ambient);              // 0x53d3d0
+void SetTerrainFog(CColor fog, CColor ambient);              // 0x53d3d0
 void LoadTerrainTextures(void);                              // 0x53d580
 void ResetTerrainMaps(void);                                 // 0x53f5e0
 void ResetTerrainState(void);                                // 0x53f7d0

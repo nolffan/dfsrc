@@ -8,7 +8,6 @@
 
 extern char g_NoText[];                                      // 0x71e014 (clientmsg.cpp)
 
-void Ghw_SetBackColor(GColor c);                             // 0x5a9d00 (glib.h)
 
 CLod g_Lod;                                                  // 0xb5ba88 (0x4f3140)
 
@@ -80,9 +79,9 @@ void CLod::SetDist(float d)
 // 0x4f3740
 void DrawLod(void)
 {
-    Ghw_SetBackColor(*(GColor *)&g_Sky.color124);
+    Ghw_SetBackColor(g_Sky.color124);
     g_Lod.Draw();
-    Ghw_SetBackColor(*(GColor *)&g_Sky.color0f4);
+    Ghw_SetBackColor(g_Sky.color0f4);
 }
 
 // The control registers of the models, by name (0x20 bytes each).

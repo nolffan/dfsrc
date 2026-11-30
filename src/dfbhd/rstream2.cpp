@@ -274,7 +274,7 @@ next:   ;
 
 // 0x5379f0: the colour of the streams, between the colour of the fog and
 // the ambient colour.
-void SetStreamColors(GColor fog, GColor ambient)
+void SetStreamColors(CColor fog, CColor ambient)
 {
     D3DXCOLOR f, a, c;
     int n;

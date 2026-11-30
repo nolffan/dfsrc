@@ -532,28 +532,28 @@ int Ghw_DestroyMaterial(GMaterial *m)
 }
 
 // 0x5a9d00
-void Ghw_SetBackColor(int c)
+void Ghw_SetBackColor(GColor c)
 {
-    g_BackColor = c;
-    g_Ghw.m_ClearColor = c;
+    g_BackColor = c.color;
+    g_Ghw.m_ClearColor = c.color;
 }
 
 // 0x5a9d10
-void Ghw_SetClearColor(int c)
+void Ghw_SetClearColor(GColor c)
 {
-    g_ClearColor = c;
+    g_ClearColor = c.color;
 }
 
 // 0x5a9d20
-void Ghw_SetColor(int c)
+void Ghw_SetColor(GColor c)
 {
-    g_Color = c;
+    g_Color = c.color;
 }
 
 // 0x5a9d30
-void Ghw_Set83c(int v)
+void Ghw_Set83c(GColor v)
 {
-    g_83c = v;
+    g_83c = v.color;
 }
 
 // 0x5a9d40

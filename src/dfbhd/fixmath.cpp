@@ -419,21 +419,20 @@ FMATRIX *FMatrixFromDir(D3DXVECTOR3 *dir)
 }
 
 // 0x55e1a0: out = in * m (16.16 points; the axes are not exchanged).
-// near: the order of the terms on the FPU stack.
 void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out)
 {
-    float x = (float)in->x;
-    float y = (float)in->y;
     float z = (float)in->z;
+    float y = (float)in->y;
+    float x = (float)in->x;
     int rx, ry, rz;
 
     ry = (int)(x * m->m[1] + y * m->m[5] + z * m->m[9] + m->m[13] * 65536.0f);
     rz = (int)(x * m->m[2] + y * m->m[6] + z * m->m[10] + m->m[14] * 65536.0f);
     rx = (int)(x * m->m[0] + y * m->m[4] + z * m->m[8] + m->m[12] * 65536.0f);
 
+    out->x = rx;
     out->y = ry;
     out->z = rz;
-    out->x = rx;
 }
 
 // 0x55e230: out = (in, 1) * m.

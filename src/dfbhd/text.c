@@ -49,27 +49,25 @@ void txt_Move(char *dst, char *src)
     }
 }
 
-/* 0x5742c0: removes the selected characters.
- * near: retail keeps the end of the selection in edi. */
+/* 0x5742c0: removes the selected characters. */
 void txt_DeleteSel(TEXTPRIM *t)
 {
     if (t->cursor != t->sel) {
-        txt_Move(t->text + (t->cursor < t->sel ? t->cursor : t->sel),
-                  t->text + (t->cursor > t->sel ? t->cursor : t->sel));
-        t->cursor = t->sel = t->cursor < t->sel ? t->cursor : t->sel;
+        char *end = t->text + (t->cursor > t->sel ? t->cursor : t->sel);
+        txt_Move(t->text + (t->cursor < t->sel ? t->cursor : t->sel), end);
+        t->sel = t->cursor = t->cursor < t->sel ? t->cursor : t->sel;
     }
 }
 
-/* 0x574320: copies the selected characters to the clipboard.
- * near: the registers of the min and the max. */
+/* 0x574320: copies the selected characters to the clipboard. */
 void txt_Copy(TEXTPRIM *t)
 {
     char *src, *dst;
     int n;
 
     if (t->cursor != t->sel) {
-        dst = g_Clipboard;
         src = t->text + (t->cursor < t->sel ? t->cursor : t->sel);
+        dst = g_Clipboard;
         n = (t->cursor > t->sel ? t->cursor : t->sel) -
             (t->cursor < t->sel ? t->cursor : t->sel);
         if (n > 254)
@@ -305,19 +303,16 @@ void txt_End(void)
 }
 
 /* 0x574c40: inserts c at the cursor if the text stays narrower than its
- * box.
- * near: the registers of the cursor and of the text (one byte longer). */
+ * box. */
 int txt_Insert(TEXTPRIM *t, char c, int size)
 {
     int w, h;
-    char *p;
 
     if (t) {
         if (t->cursor != t->sel)
             txt_DeleteSel(t);
         if ((int)strlen(t->text) < size - 1) {
-            p = t->text + t->cursor;
-            txt_Move(p + 1, p);
+            txt_Move(t->text + t->cursor + 1, t->text + t->cursor);
             t->text[t->cursor] = c;
             t->sel = ++t->cursor;
             if (t->fnt)
@@ -325,9 +320,9 @@ int txt_Insert(TEXTPRIM *t, char c, int size)
             else
                 font_Size(t->text, font_Find(t->font), &w, &h, t->scale);
             if (w > t->w) {
-                p = t->text + --t->cursor;
+                t->cursor--;
                 t->sel--;
-                txt_Move(p, p + 1);
+                txt_Move(t->text + t->cursor, t->text + t->cursor + 1);
             }
             return 1;
         }

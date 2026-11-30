@@ -54,7 +54,7 @@ struct QUADNODE {
     ~QUADNODE();
 };
 
-typedef int (*SELECTFN)(GTarget *t, GColor color, float z);
+typedef int (*SELECTFN)(GTarget *t, CColor color, float z);
 
 // 0x539ec0
 QUADNODE::~QUADNODE()

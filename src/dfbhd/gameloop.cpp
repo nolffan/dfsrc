@@ -78,7 +78,7 @@ void Unknown527190(void);
 void Unknown50e7d0(void);
 void Unknown5016d0(void);
 void Unknown4ea620(void);
-void Unknown46c1f0(void);
+void FreeMapTexture(void);                                   // 0x46c1f0 (terrain.cpp)
 void Unknown4f9910(void);
 void Unknown406860(void);
 void Unknown4085c0(void);
@@ -143,13 +143,12 @@ int CharItem(int character, int slot);                       // 0x418f20
 int FindObjDef(int id);                                       // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
 void Unknown43d680(void);
-int Unknown5a9410(void);
 void DrawLoadScreen(int value);                              // 0x4b8ba0
 void Unknown467680(void);
 void Unknown423ab0(int index, int a, int b);
 void ResetHealth(OBJECT *obj);
 void LoadAnimMap(char *name, int magic, int a);              // 0x413260
-void Unknown414840(MODEL *model);
+void SetModelFns(MODEL *model);
 void Unknown414960(OBJECT *obj);
 int Unknown444ff0(void);
 void Unknown443730(void);
@@ -180,16 +179,8 @@ void LoadPicture(IMAGE *image, char *name);                    // 0x4ed1c0
 void FreeImage(IMAGE *image);                                // 0x4ec3f0
 int GImage_CreateTexture(GImage *img, void *data, int width, int height, int format, unsigned long flags); // 0x5ace40 (glib.h)
 void GImage_SetName(int texture, char *name);                   // 0x5acda0
-int BeginScene(void);                                        // 0x5a9690
-void EndScene(void);                                         // 0x5a96e0
-void FlipScreen(void);                                       // 0x5a9760
-void ClearRect(int *rect, int flags);                        // 0x5a9dd0
-// glib.h gives the color as a GColor (0x00rrggbb by value); its constructor
-// is not inline, and the call pushes the constant: thus unsigned long here.
 void GImage_Draw(GImage *img, int *rect, unsigned long color);    // 0x5ace80 (glib.h)
 void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0
-void SetColor(GCOLOR color);                                 // 0x5a9d10
-void SetFogDensity(float density);                           // 0x5a9d40
 void Unknown542d20(void);
 void Unknown4f9d20(void);
 void Unknown542ec0(int a);
@@ -205,7 +196,17 @@ void RenderEnvFace(int unused, int face, int size);
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
 void DrawRespawnMenu(void);
 void GetOrigin(int *origin);                                 // 0x5a9220
-extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
+// GLib2 (glib.h, C++ linkage).
+extern "C++" {
+int Ghw_TestDevice();                                        // 0x5a9410
+int Ghw_BeginScene();                                        // 0x5a9690
+int Ghw_EndScene();                                          // 0x5a96e0
+int Ghw_Present();                                           // 0x5a9760
+void Ghw_SetClearColor(GCOLOR color);                        // 0x5a9d10
+void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
+void Ghw_SetClearZ(float z);                                 // 0x5a9d40
+void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
+}
 void GMoveTo(int x, int y);                                   // 0x5a9eb0
 void GLineTo(int x, int y);                                   // 0x5aa0a0
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
@@ -562,7 +563,7 @@ void EndGame(void)
     Unknown50e7d0();
     Unknown5016d0();
     Unknown4ea620();
-    Unknown46c1f0();
+    FreeMapTexture();
     Unknown4f9910();
     Unknown406860();
     Unknown4085c0();
@@ -1009,8 +1010,8 @@ void ReloadObjects(int show)
         *(short *)((char *)obj + 0xe4) = *(short *)((char *)obj->def + 0x15e);
         if (*((char *)obj->def + 0x9c)) {
             LoadAnimMap((char *)obj->def + 0x9c, 0x2a5a8ead, 0);
-            Unknown414840(obj->def->model);
-            Unknown414840((MODEL *)DEFFIELD(obj->def, 0xc8));
+            SetModelFns(obj->def->model);
+            SetModelFns((MODEL *)DEFFIELD(obj->def, 0xc8));
             Unknown414960(obj);
         }
         TouchObject(obj);
@@ -1228,16 +1229,16 @@ void ShowReloadScreen(void)
     rect[1] = 0;
     rect[2] = g_ScreenW;
     rect[3] = g_ScreenH;
-    BeginScene();
-    ClearRect(0, 3);
+    Ghw_BeginScene();
+    Ghw_Clear(0, 3);
     GImage_Draw((GImage *)texture, rect, 0x7f7f7f);
-    EndScene();
-    FlipScreen();
-    BeginScene();
-    ClearRect(0, 3);
+    Ghw_EndScene();
+    Ghw_Present();
+    Ghw_BeginScene();
+    Ghw_Clear(0, 3);
     GImage_Draw((GImage *)texture, rect, 0x7f7f7f);
-    EndScene();
-    FlipScreen();
+    Ghw_EndScene();
+    Ghw_Present();
     GImage_Delete(texture);
 }
 
@@ -1287,11 +1288,11 @@ void RenderEnvFace(int unused, int face, int size)
     SetCamera(g_Camera, &view);
     face = g_FogColor;
     ((unsigned char *)&face)[3] = 0xff;
-    SetColor(*(GCOLOR *)&face);
-    SetFogDensity(0.999969482421875f);
-    ClearRect(0, 3);
+    Ghw_SetClearColor(*(GCOLOR *)&face);
+    Ghw_SetClearZ(0.999969482421875f);
+    Ghw_Clear(0, 3);
     Unknown542d20();
-    if (!BeginScene()) {
+    if (!Ghw_BeginScene()) {
         Unknown4f9d20();
         Unknown542ec0(1);
         Unknown542dc0();
@@ -1300,7 +1301,7 @@ void RenderEnvFace(int unused, int face, int size)
         Unknown50ea20();
         Unknown50f190();
         FlushObjects();
-        EndScene();
+        Ghw_EndScene();
     }
 }
 
@@ -1386,27 +1387,27 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
     rect[1] = origin[1] + y;
     rect[2] = rect[0] + w + 6;
     rect[3] = rect[1] + h + 6;
-    SetColor(GCOLOR(0));
-    ClearRect(rect, 1);
+    Ghw_SetClearColor(GCOLOR(0));
+    Ghw_Clear((RECT *)rect, 1);
     rect[0]++;
     rect[1]++;
     rect[2]--;
     rect[3]--;
-    SetColor(GCOLOR(0xc0c0c0));
-    ClearRect(rect, 1);
+    Ghw_SetClearColor(GCOLOR(0xc0c0c0));
+    Ghw_Clear((RECT *)rect, 1);
     rect[0]++;
     rect[1]++;
     rect[2]--;
     rect[3]--;
-    SetColor(GCOLOR(0));
-    ClearRect(rect, 1);
+    Ghw_SetClearColor(GCOLOR(0));
+    Ghw_Clear((RECT *)rect, 1);
     if (mark)
         end = mark * percent / 100 + rect[0] + 2;
     else
         end = (rect[2] - rect[0]) * percent / 100 + rect[0] + 2;
     if (end < rect[2])
         rect[2] = end;
-    ClearRect(rect, 1);
+    Ghw_Clear((RECT *)rect, 1);
     if (mark) {
         Ghw_SetColor(GCOLOR(0xa0a0a0));
         GMoveTo(rect[0] + mark + 1, rect[1]);
@@ -1426,8 +1427,8 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
         c = (GetTickCount() & 0x100) ? 0xff4040 : 0xa02020;
     if (color)
         c = color;
-    SetColor(GCOLOR(c));
-    ClearRect(rect, 1);
+    Ghw_SetClearColor(GCOLOR(c));
+    Ghw_Clear((RECT *)rect, 1);
 }
 
 // 0x4b8350
@@ -1495,7 +1496,7 @@ void Screenshot(void)
 void LoadProgress(int value)
 {
     sys_Pump();
-    if (!Unknown5a9410())
+    if (!Ghw_TestDevice())
         DrawLoadScreen(value);
 }
 

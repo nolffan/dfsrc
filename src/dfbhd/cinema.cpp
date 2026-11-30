@@ -604,7 +604,7 @@ void CImageFade::Draw()
     rect[3] = g_CinemaRect[3];
     if (image) {
         DWORD c = 0x7f7f7f - ((int)(alpha * -255.0f) << 24);
-        image->Draw(rect, *(GColor *)&c);
+        image->Draw(rect, c);
     }
 }
 

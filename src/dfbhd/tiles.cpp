@@ -35,7 +35,6 @@ void DrawTerrainView(void);
 void Unknown4f4ff0(void);                                    // 0x4f4ff0
 void Unknown496b20(void);                                    // 0x496b20
 void Unknown4f50c0(void);                                    // 0x4f50c0
-void Unknown5379f0(GColor a, GColor b);                      // 0x5379f0
 void Unknown4981b0(void);                                    // 0x4981b0
 void Unknown5348e0(void);                                    // 0x5348e0
 void Unknown534810(void);                                    // 0x534810
@@ -44,7 +43,7 @@ void Unknown534810(void);                                    // 0x534810
 extern "C" int g_ShadowLevel;                                // 0x9f20c4
 extern "C" int g_LodDist;                                    // 0xb635a8
 extern "C" int g_FogColor;                                   // 0xb63474
-extern "C" GColor g_AmbientColor;                            // 0xb634a4
+extern "C" CColor g_AmbientColor;                            // 0xb634a4
 extern "C" int g_FarClip;                                    // 0xb63584
 extern "C" char g_Camera[];                                 // 0x715930 (VIEWCAM)
 #define g_ViewCam (*(VIEWCAM *)g_Camera)
@@ -126,7 +125,7 @@ void SetTerrainColors(void)
     Unknown496b20();
     Unknown4f50c0();
     SetTerrainFog(g_FogColor, g_AmbientColor);
-    Unknown5379f0(g_FogColor, g_AmbientColor);
+    SetStreamColors(g_FogColor, g_AmbientColor);
 }
 
 // 0x542640

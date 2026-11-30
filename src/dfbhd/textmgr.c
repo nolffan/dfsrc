@@ -8,7 +8,6 @@
 #include <string.h>
 #include "nlib.h"
 
-/* near: registers (the counts in edi). */
 /* 0x565020: loads the resource and makes its offsets into pointers. */
 TEXTRES *text_Load(char *name, int id)
 {
@@ -16,6 +15,8 @@ TEXTRES *text_Load(char *name, int id)
     unsigned int i;
     char *base;
     TEXTLABELS *labels;
+    TEXTENTRY *e;
+    TEXTLABEL *l;
 
     res = file_LoadFileEx(name);
     if (!res)
@@ -26,11 +27,11 @@ TEXTRES *text_Load(char *name, int id)
     fmem_SetName(res, "TEXTMGR Resource");
     res->labels = (TEXTLABELS *)((char *)res + (int)res->labels);
     base = (char *)&res->entry[res->count];
-    for (i = 0; i < res->count; i++)
-        res->entry[i].text += (int)base;
+    for (i = 0, e = res->entry; i < res->count; i++, e++)
+        e->text += (int)base;
     labels = res->labels;
-    for (i = 0; i < labels->count; i++)
-        labels->label[i].name += (int)labels->label;
+    for (i = 0, l = labels->label; i < labels->count; i++, l++)
+        l->name += (int)labels->label;
     return res;
 }
 

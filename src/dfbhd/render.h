@@ -242,7 +242,7 @@ void RandomSun(void);                                        // 0x5371d0
 void SetStreamKeys(struct RKEYS *keys);                      // 0x5374e0
 unsigned char StreamKeyMask(char c);                         // 0x537500
 void InitStreams(int size, int unused, unsigned short *heights); // 0x537580
-void SetStreamColors(GColor fog, GColor ambient);            // 0x5379f0
+void SetStreamColors(CColor fog, CColor ambient);            // 0x5379f0
 void FindStreamTiles(int i, int *ids, int n);                // 0x5380b0
 int GetStreamTile(int i, int id, int unused, struct RTILEINFO *out); // 0x538100
 void FreeStreams(void);                                      // 0x5381c0

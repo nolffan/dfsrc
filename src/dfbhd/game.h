@@ -8,6 +8,7 @@
 
 #include <string.h>
 #include "object.h"
+#include "gcolor.h"
 
 // A user point of a model (MODEL+0xb4, 0x30 bytes; model.h's USERPOINT
 // with its fields).
@@ -68,11 +69,9 @@ struct VIEWPORT {
     int width;                                  // +0x00
 };
 
-// A color of the graphics library (0x00rrggbb), given by value.
-struct GCOLOR {
-    unsigned int rgb;
-    GCOLOR(unsigned int c) { rgb = c; }
-};
+// A color of the graphics library (0x00rrggbb), given by value: GLib2's
+// GColor (gcolor.h).
+typedef GColor GCOLOR;
 
 // A block of tagged data (a tag, a size, the data; mutex.cpp's methods).
 struct DATABLOCK {

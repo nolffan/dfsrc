@@ -45,18 +45,6 @@ int g_NoShaderFog;                                           // 0xe049cc
 GMaterial *g_GlowMat;                                        // 0xe049b0
 GMaterial *g_GlowMat2;                                       // 0xe049b8
 
-// glib.h gives Ghw_SetColor and Ghw_Set83c an int: they take the colour
-// by value, as a structure with an inline constructor and an inline copy
-// constructor (it is made in the place of the argument: push ecx; mov
-// eax,esp; movl $c,(eax)). docs/DFBHD.md, "Open items between packages".
-struct GCOLORARG {
-    unsigned long color;
-    GCOLORARG(unsigned long c) { color = c; }
-    GCOLORARG(const GCOLORARG &c) { color = c.color; }
-};
-extern "C++" void Ghw_SetColor(GCOLORARG color);             // 0x5a9d20
-extern "C++" void Ghw_Set83c(GCOLORARG color);               // 0x5a9d30
-
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 
 // 0x52a900
@@ -252,23 +240,23 @@ void DrawShaderTargets(void)
     pos[3] = (float)((int *)&g_Viewport)[5];
     Ghw_SetZ(0.5f);
     if (g_SquareTargets) {
-        Ghw_SetColor(GCOLORARG(0xff408040));
+        Ghw_SetColor(0xff408040);
         Ghw_SelectMaterial(g_GlowMat, 0x1700000);
         GTarget_SetTexture(g_ShaderTarget[0], 0);
         Ghw_DrawRect(uv, pos);
-        Ghw_SetColor(GCOLORARG(0xff808080));
+        Ghw_SetColor(0xff808080);
         Ghw_SelectMaterial(g_GlowMat2, 0x1700000);
         GTarget_SetTexture(g_ShaderTarget[1], 0);
         Ghw_DrawRect(uv, pos);
     } else {
-        Ghw_SetColor(GCOLORARG(0xff084808));
+        Ghw_SetColor(0xff084808);
         Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
         Ghw_DrawRect(uv, pos);
         if (g_NoShaderFog)
-            Ghw_SetColor(GCOLORARG(0xff30ff30));
+            Ghw_SetColor(0xff30ff30);
         else
-            Ghw_SetColor(GCOLORARG(0xff308030));
-        Ghw_Set83c(GCOLORARG(0x20e0ffe0));
+            Ghw_SetColor(0xff308030);
+        Ghw_Set83c(0x20e0ffe0);
         Ghw_SelectMaterial(g_GlowMat, 0x1700000);
         GTarget_SetTexture(g_ShaderTarget[0], 0);
         Ghw_DrawRect(uv, pos);

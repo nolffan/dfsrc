@@ -249,7 +249,7 @@ int GImage::Draw(int *rect, GColor color)
     sx = (float)(rect[2] - rect[0]) / m_Width;
     sy = (float)(rect[3] - rect[1]) / m_Height;
     tile = m_Tiles;
-    Ghw_SetColor(color.color);
+    Ghw_SetColor(color);
     pos[1] = (float)rect[1];
     for (y = 0; y < m_TilesY; y++) {
         pos[3] = pos[1] + tile->height * sy;
@@ -293,7 +293,7 @@ int GImage::DrawFrame(int *rect, GColor color, int frame)
         return -1;
     sx = (float)(rect[2] - rect[0]) / m_Width;
     tile = m_Tiles;
-    Ghw_SetColor(color.color);
+    Ghw_SetColor(color);
     top = m_FrameHeight * frame;
     bottom = (frame + 1) * m_FrameHeight;
     y = 0;
@@ -386,7 +386,7 @@ int GImage_CreateTexture(GImage *img, void *data, int width, int height,
 }
 
 // 0x5ace80
-void GImage_Draw(GImage *img, int *rect, GColor color)
+void GImage_Draw(GImage *img, int *rect, unsigned long color)
 {
     GIMAGE_ENTER();
     img->Draw(rect, color);

@@ -207,7 +207,7 @@ struct LIGHTOWNER {
 };
 
 extern "C" {
-int AddLight(VECTOR *pos, int radius, GColor color, int mode, int time); // 0x50ca40 (lights.cpp, P10)
+int AddLight(VECTOR *pos, int radius, CColor color, int mode, int time); // 0x50ca40 (lights.cpp, P10)
 void SetLightIntensity(int id, float v);                     // 0x50cbf0
 void SetLightFade(int id, int mode, int time);               // 0x50ccb0
 void SetLightOwner(int id, LIGHTOWNER *owner, int owner2);   // 0x50ccf0
@@ -219,7 +219,7 @@ void MoveLight(int id, VECTOR *pos);                         // 0x50cd30
 void MuzzleLight(LIGHTOWNER *obj, VECTOR *pos)
 {
     if (!obj->light)
-        obj->light = AddLight(pos, 0x18000, GColor(0xffe0a0), 3, -1);
+        obj->light = AddLight(pos, 0x18000, CColor(0xffe0a0), 3, -1);
     SetLightFade(obj->light, 4, 5);
     SetLightOwner(obj->light, obj, 0);
     MoveLight(obj->light, pos);

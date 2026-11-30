@@ -316,8 +316,7 @@ void _ParticleEffect::SetCallback(int f, WEAPON *d)
     data = d;
 }
 
-// 0x553520: removes all the emitters.
-// near: as RemoveEmitter (inlined here).
+// 0x553520: removes all the emitters (RemoveEmitter is inlined here).
 void _ParticleEffect::Free()
 {
     while (emitters.Count())
@@ -338,13 +337,17 @@ void _ParticleEffect::Stop()
 }
 
 // 0x5539d0
-// near: retail loads logdata before the test of logfn.
 void _ParticleEffect::RemoveEmitter(PtrNode *n)
 {
     _PtlEmitter *e = (_PtlEmitter *)n->data;
 
+    _ParticleManager *m;
+    void *data;
+
     emitters.Remove(n);
-    if (!mgr->logfn || mgr->logfn(mgr, 3, (char *)e, mgr->logdata)) {
+    m = mgr;
+    data = m->logdata;
+    if (!m->logfn || m->logfn(m, 3, (char *)e, data)) {
         if (e)
             delete e;
     }
