@@ -11,11 +11,16 @@
 #include <windows.h>
 #include "nlib.h"
 #include "tokfile.h"
+#include "gcolor.h"
 
 // A key of the key map (0x40 bytes; g_KeyDefs, 0xa11760: g_NumKeys of them).
 struct KEYDEF {
     short id;                                   // +0x00
-    char unknown02[0x14 - 0x02];
+    char unknown02[0x04 - 0x02];
+    int cmd;                                    // +0x04, the index of the command (KEYCMD)
+    unsigned int flags;                         // +0x08
+    int order;                                  // +0x0c, in the list; 0 last
+    char unknown10[0x14 - 0x10];
     short bind[4];                              // +0x14
     char bind1c;                                // +0x1c
     char bind1d;                                // +0x1d
@@ -34,7 +39,9 @@ struct PLAYER {
     char version[4];                            // +0x0000, "0133"
     char name[0x14 - 0x04];                     // +0x0004
     int unknown14;                              // +0x0014
-    char unknown18[0xb4 - 0x18];
+    char unknown18[0x30 - 0x18];
+    int campaign;                               // +0x0030, the campaign of the chooser
+    char unknown34[0xb4 - 0x34];
     signed char progress[0x20d4 - 0xb4];        // +0x00b4, of the campaigns
     char macros[10][0x28];                      // +0x20d4, MACRO_0..9
     int unknown2264;                            // +0x2264
@@ -52,7 +59,8 @@ struct PLAYER {
     int unknown2404;                            // +0x2404
     int unknown2408;                            // +0x2408
     int unknown240c;                            // +0x240c
-    char unknown2410[0x2418 - 0x2410];
+    int unknown2410;                            // +0x2410
+    int unknown2414;                            // +0x2414
     int unknown2418;                            // +0x2418
     int unknown241c;
     int unknown2420;                            // +0x2420
@@ -62,7 +70,7 @@ struct PLAYER {
     int unknown2434;                            // +0x2434
     int unknown2438;                            // +0x2438
     int unknown243c;                            // +0x243c
-    char unknown2440[0x2444 - 0x2440];
+    int unknown2440;                            // +0x2440
     int unknown2444;                            // +0x2444
     int unknown2448;                            // +0x2448
     int unknown244c;                            // +0x244c
@@ -72,9 +80,12 @@ struct PLAYER {
     int unknown245c;                            // +0x245c
     int unknown2460;                            // +0x2460
     char loadout[5][0x258];                     // +0x2464
-    char unknown301c[0x3544 - 0x301c];
+    char unknown301c[0x34cc - 0x301c];
+    int numCampaigns;                           // +0x34cc
+    char unknown34d0[0x3544 - 0x34d0];
     int unknown3544;                            // +0x3544
-    char unknown3548[0x35d8 - 0x3548];
+    int unknown3548;                            // +0x3548, autocry (0: on)
+    char unknown354c[0x35d8 - 0x354c];
     int numKeys;                                // +0x35d8
     KEYDEF keys[190];                           // +0x35dc
 };
@@ -154,9 +165,13 @@ struct OPTIONS {
     int unknown084;                             // +0x084
     int window_size;                            // +0x088
     int dual_cpu;                               // +0x08c
-    char unknown090[0xf0 - 0x090];              // +0x090, the caps of the device (GHWCAPS)
+    char unknown090[0xec - 0x090];              // +0x090, the caps of the device (GHWCAPS)
+    unsigned int aaModes;                       // +0x0ec, the modes of the antialiasing
     int canGamma;                               // +0x0f0
-    char unknown0f4[0x114 - 0x0f4];
+    char unknown0f4[0x100 - 0x0f4];
+    int unknown100;                             // +0x100
+    int unknown104;                             // +0x104
+    char unknown108[0x114 - 0x108];
     int terrain_detail;                         // +0x114
     int object_detail;                          // +0x118
     int texture_res;                            // +0x11c
@@ -281,12 +296,8 @@ struct PLAYERHDR {
     char unknown0c[4];
 };
 
-// A color given by value (GLib2's GColor; the game's own copy has an
-// inline constructor).
-struct MCOLOR {
-    unsigned long color;
-    MCOLOR(unsigned long c) { color = c; }
-};
+// A color given by value: GLib2's GColor (gcolor.h).
+typedef GColor MCOLOR;
 
 // GLib2 (glib.h, C++ linkage).
 void Ghw_SetBackColor(MCOLOR c);                             // 0x5a9d00
@@ -295,6 +306,13 @@ void Ghw_SetE9eeb8(int a, int b);                            // 0x5ab250
 struct GHWCAPS;
 void Ghw_GetDeviceCaps(GHWCAPS *caps);                       // 0x5a9210
 void Ghw_SetGammaRamp(float gamma);                          // 0x5ab270
+int Ghw_TestDevice();                                        // 0x5a9410
+int Ghw_BeginScene();                                        // 0x5a9690
+int Ghw_EndScene();                                          // 0x5a96e0
+int Ghw_Present();                                           // 0x5a9760
+void Ghw_SetClearColor(GColor c);                            // 0x5a9d10
+void Ghw_SetClearZ(float z);                                 // 0x5a9d40
+void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
 
 extern "C" {
 // menus.cpp
@@ -327,7 +345,7 @@ void menus_Sound(char *name, char *bank);                    // 0x4e92f0
 void menus_StopSound(void);                                  // 0x4e92e0
 void menus_Unknown4e92a0(void);                              // 0x4e92a0
 void Unknown4e7730(void);                                    // 0x4e7730
-int PlayMovie(char *name);                                   // 0x4e6890
+void PlayMovie(char *name);                                  // 0x4e6890
 
 // mnumain.cpp
 int menus_Pump(void);                                        // 0x4dc0e0
@@ -354,7 +372,7 @@ void loadgame_play(BUTTONPRIM *b, int state);                // 0x4dcac0
 void SetGameOptions(void);                                   // 0x4dcbd0
 void textentry(BUTTONPRIM *b, int state);                    // 0x4dccd0
 void PostAccept(BUTTONPRIM *b, int state);                   // 0x4dcd50
-int hostgame_use_stat_srvr(BUTTONPRIM *b);                   // 0x4dcd90
+int hostgame_use_stat_srvr(BUTTONPRIM *b, int state);        // 0x4dcd90
 int menus_disable(BUTTONPRIM *b);                            // 0x4dcdc0
 int EulaLine(TOKENS *t, int line);                           // 0x4dcde0
 void splash_init(SCREENITEM *s);                             // 0x4dce40
@@ -508,7 +526,7 @@ void Unknown4628b0(void);                                    // 0x4628b0
 void credits_Unknown4d6e80(void);                            // 0x4d6e80
 int credits_Unknown4d6eb0(void);                             // 0x4d6eb0
 void credits_Unknown4d6ed0(void);                            // 0x4d6ed0
-void Unknown4e6b10(void);                                    // 0x4e6b10
+void menus_SetVideo(void);                                   // 0x4e6b10
 void Unknown4ea490(void);                                    // 0x4ea490
 void Unknown4ea4f0(void);                                    // 0x4ea4f0
 int Unknown4ea530(void);                                     // 0x4ea530
@@ -567,6 +585,9 @@ extern int g_a34718;                                         // 0xa34718
 extern int g_a0338c;                                         // 0xa0338c
 extern char g_Screens0[][0x54];                              // 0xa02354
 extern int g_a34708;                                         // 0xa34708
+extern int g_a34710;                                         // 0xa34710
+extern int g_ResAvail[11];                                   // 0x95b858, the resolutions of the device
+void PlayBink(char *path);                                   // 0x4d6750 (credits.cpp)
 extern int g_a34720;                                         // 0xa34720
 extern int g_a35594;                                         // 0xa35594
 extern int g_GameState;                                      // 0x9f3704
@@ -615,9 +636,20 @@ extern unsigned int g_BrowseShift;                           // 0xa78f1c
 extern unsigned int g_a78f18;                                // 0xa78f18
 extern int g_a78f28;                                         // 0xa78f28
 extern int g_a8703c;                                         // 0xa8703c
+extern int g_a78fb4;                                         // 0xa78fb4, the device of the remap
+extern int g_a78fa8;                                         // 0xa78fa8
+extern int g_a87040;                                         // 0xa87040, the version line of userdef.key was read
+extern "C" int HexValue(char *s);                            // 0x4c6090 (tokfile.cpp)
+extern int g_a78fbc;                                         // 0xa78fbc
+extern int g_a78fc0;                                         // 0xa78fc0
+void Unknown4e37e0(void);                                    // 0x4e37e0
+int Unknown4e34e0(void);                                     // 0x4e34e0
 extern int g_a87034;                                         // 0xa87034
 extern int g_a87038;                                         // 0xa87038
 extern char g_a78ff0[];                                      // 0xa78ff0
 extern char g_HaveJoyAxis0;                                  // 0xe93730
+extern char g_HaveJoyAxis1;                                  // 0xe93731
+extern char g_HaveJoyAxis2;                                  // 0xe93732
+extern char g_HaveJoyFF;                                     // 0xe93737
 
 #endif

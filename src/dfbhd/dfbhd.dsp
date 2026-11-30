@@ -448,6 +448,14 @@ SOURCE=.\keyremap.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mnustats.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\mnupost.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\boxes.cpp
 # End Source File
 # Begin Source File

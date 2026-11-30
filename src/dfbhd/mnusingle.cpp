@@ -10,6 +10,19 @@
 #include <string.h>
 #include <windows.h>
 #include "menu.h"
+#include "pilot.h"
+
+extern int g_a78f10;                                         // 0xa78f10 (pilot.h)
+extern int g_872144;                                         // 0x872144
+extern short g_9f246e;                                       // 0x9f246e
+extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2190
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_9f2198;                                         // 0x9f2198
+extern int g_9f21a0;                                         // 0x9f21a0
+extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_a3f5b8;                                         // 0xa3f5b8
 
 // 0x4df740: the button "hostgame_diff": the difficulty (-1..1).
 void hostgame_diff(BUTTONPRIM *b, int state)
@@ -239,6 +252,37 @@ void SetMission_ia(BUTTONPRIM *b, int state)
     SetMission(b, state, &g_a35800, 1);
 }
 
+// 0x4dff00: the buttons "SetCampaign_chooser", "Chooser_UP" and
+// "Chooser_DN": the campaign (PARAM1 is the step); the chooser shows its
+// name.
+void SetCampaign_chooser(BUTTONPRIM *b, int state)
+{
+    STRINGDATA *s;
+    char **t;
+    int step;
+
+    if (state) {
+        step = atoi(b->param1);
+        g_Pilot->campaign += step;
+        b->state = 0;
+        g_CurMission = 0;
+        g_a3f5b8 = 0;
+        s = (STRINGDATA *)string_Find("SELECT_MISSION");
+        if (s && s->text)
+            txt_SetBuffer("tSP_MisBrief", s->text, strlen(s->text), menus_TextDone, menus_TextDone);
+    }
+    if (g_Pilot->campaign > g_Pilot->numCampaigns)
+        g_Pilot->campaign = 1;
+    if (g_Pilot->campaign <= 0)
+        g_Pilot->campaign = 1;
+    if (!_stricmp(b->name, "bCAMP_Chooser")) {
+        sprintf(b->unknown1e8, "CAMPAIGN_NAME%02d", g_Pilot->campaign);
+        t = GetText(g_GameText, "Menu", b->unknown1e8);
+        if (t)
+            strcpy(b->unknown1e8, *t);
+    }
+}
+
 // 0x4e02c0: the button "MissionHoverIn_camp".
 void MissionHoverIn_camp(BUTTONPRIM *b, int state)
 {
@@ -266,6 +310,44 @@ void newgame_HoverOut(BUTTONPRIM *b, int state)
         s = (STRINGPRIM *)string_Find("SELECT_MISSION");
         if (s && s->text)
             txt_SetBuffer(b->param2, s->text, strlen(s->text), menus_TextDone, menus_TextDone);
+    }
+}
+
+// 0x4e0370: the button "newgame_Start": starts the mission (after its
+// video, the first time).
+void newgame_Start(BUTTONPRIM *b, int state)
+{
+    if (state == 1) {
+        if (!_stricmp(g_9f1f62, "Hyena.MMX")) {
+            change_screen(b, 2);
+            return;
+        }
+        if ((g_CurMission->flags & 0x40) && !(g_CurMission->flags & 1)) {
+            if (!g_a78f10) {
+                g_a78f10 = 1;
+                PlayMovie(g_CurMission->unknown110);
+                return;
+            }
+            g_a78f10 = 0;
+        }
+        g_872144 = 0;
+        SavePlayers();
+        menus_StopSound();
+        SetGameOptions();
+        g_9f246e = 0;
+        g_IsServer = 0;
+        g_Multiplayer = 1;
+        g_9f2194 = 1;
+        g_9f2198 = 1;
+        g_9f21a0 = 1;
+        g_9f21a4 = 2;
+        g_9f52bc = 0;
+        Unknown4b8fb0();
+        if (!g_IsServer)
+            ApplyServerOptions();
+        screen_Close(g_Screens0[g_a0338c]);
+        SetGameMenu("Game Loop");
+        g_a03388 = 1;
     }
 }
 

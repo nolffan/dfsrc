@@ -513,8 +513,10 @@ int HostRecv(int *slot, void *buf, int size, int *len, int *source)
 // the local player).
 int HostSendTo(int to, void *data, int size)
 {
-    if (g_NetLocalId == to)
+    if (to == g_NetLocalId)
         return g_LoopQueue.Put(data, size);
+    // near: the inlined Put's two failures jump to the second "return -1"
+    // (retail: to the first one).
     if (g_LossOut) {
         if (g_LossOut == 100)
             return -1;

@@ -541,8 +541,13 @@ OBJECT *SpawnObject(OBJECT *t)
 // 0x43cb00: the rounds of an artillery strike at pos (n at most 8): the
 // sound, the explosion, the marks of the replay and, in a single player
 // game, the rounds around it.
+// near: the two Random() values in locals before the stores (as FireSmoke)
+// give the retail loops; retail keeps n in edi and pos in esi, ours the
+// other way round.
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
 {
+    int a;
+    int b;
     ROUNDPOS r;
     PARTDEF *part;
     int i;
@@ -563,13 +568,17 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
         r.y = pos->y;
         r.z = pos->z;
         for (i = n; i > 0; i--) {
-            r.yaw = pos->unknown0c + (Random() << 16);
-            r.pitch = Random() << 15;
+            a = Random() << 16;
+            b = Random() << 15;
+            r.yaw = pos->unknown0c + a;
+            r.pitch = b;
             Unknown48ed90(&r, obj, (Random() | 0x100) * 20);
         }
         for (; n > 0; n--) {
-            r.yaw = pos->unknown0c + (Random() << 16);
-            r.pitch = Random() << 16;
+            a = Random() << 16;
+            b = Random() << 16;
+            r.yaw = pos->unknown0c + a;
+            r.pitch = b;
             Unknown48ed90(&r, obj, (Random() | 0x100) * 20);
         }
     }

@@ -10,6 +10,128 @@
 #include <string.h>
 #include <windows.h>
 #include "menu.h"
+#include "pilot.h"
+#include "startup.h"
+
+// 0x4e28d0: the buttons "select_control": the device of the remap
+// (PARAM1: 0 the keyboard, 1 the mouse, 2 the joystick); the name of
+// the button without its last character is the text of the device.
+int select_control(BUTTONPRIM *b, int state)
+{
+    char name[0x40];
+
+    // near: retail pops the argument of string_Find with those of
+    // txt_SetBuffer (add $0x18 after the shared call); ours pops it after
+    // string_Find.
+    if (state) {
+        g_a78fb4 = atoi(b->param1);
+        strncpy(name, b->name, 0x40);
+        name[strlen(name) - 1] = 0;
+        switch (g_a78fb4) {
+        case 0:
+            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Keyboard"))->text, 0x80,
+                          menus_TextDone, menus_TextDone);
+            break;
+        case 1:
+            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Mouse"))->text, 0x80,
+                          menus_TextDone, menus_TextDone);
+            break;
+        case 2:
+            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Joystick"))->text, 0x80,
+                          menus_TextDone, menus_TextDone);
+            break;
+        }
+        Unknown4e39e0(g_a8703c, b->param2);
+    }
+    return 1;
+}
+
+// 0x4e29c0: copies the keys of the player into the commands of the game.
+void SetGameKeys(void)
+{
+    PLAYER *p = g_Pilot;
+    int i;
+
+    for (i = 0; i < p->numKeys; i++) {
+        KEYDEF *k = &p->keys[i];
+        int n = k->cmd;
+
+        g_KeyCmdDefs[n].flags = k->flags;
+        g_KeyCmdDefs[n].key = k->bind[0];
+        g_KeyCmdDefs[n].key3 = k->bind[1];
+        g_KeyCmdDefs[n].key2 = k->bind[2];
+        g_KeyCmdDefs[n].key4 = k->bind[3];
+        g_KeyCmdDefs[n].button = k->bind1c;
+        g_KeyCmdDefs[n].button2 = k->bind1d;
+    }
+}
+
+// 0x4e3270: gives the key (the fourth binding) to the command k and takes
+// it from the commands that have it as their third.
+void remap_SetKey4(int k, int key)
+{
+    int i;
+
+    short *p;
+
+    // near: retail keeps both the count and the offset of the key, and
+    // clears the binding through a pointer (lea); ours folds the pointer.
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        p = &g_Pilot->keys[i].bind[2];
+        if (*p == key)
+            *p = 0;
+    }
+    g_Pilot->keys[k].bind[3] = key;
+    g_Pilot->keys[k].bind1d = 0;
+    Unknown4e37e0();
+    Unknown4e39e0(g_a8703c, g_a78ff0);
+}
+
+// 0x4e32f0: gives the button to the command k (and takes it from the
+// commands that have it).
+void remap_SetButton(int k, int button)
+{
+    int i;
+
+    char *p;
+
+    // near: as remap_SetKey4 (the pointer of the binding, registers).
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        p = &g_Pilot->keys[i].bind1c;
+        if ((unsigned char)*p == button)
+            *p = 0;
+    }
+    g_Pilot->keys[k].bind1d = button;
+    Unknown4e37e0();
+    Unknown4e39e0(g_a8703c, g_a78ff0);
+}
+
+// 0x4e3370: the mouse handler of the remap: the button or the axis that
+// the player moves.
+void remap_Mouse(UINT event, int buttons)
+{
+    switch (event) {
+    case 1:
+        if (g_Mouse.dx | g_Mouse.dy)
+            g_a78fc0 = abs(g_Mouse.dx) > abs(g_Mouse.dy) ? 0x100000 : 0x200000;
+        break;
+    case 2:
+        g_a78fbc = 1;
+        break;
+    case 8:
+        g_a78fbc = 2;
+        break;
+    case 0x20:
+        g_a78fbc = 0x10;
+        break;
+    case 0x100:
+        g_a78fbc = 0x400;
+        break;
+    case 0x200:
+        g_a78fbc = 0x800;
+        break;
+    }
+}
 
 // 0x4e3420: the scroll bar "keylist_scroll": the list of the keys.
 int keylist_scroll(SCROLLPRIM *s, int pos)
@@ -36,6 +158,124 @@ void Key_listDOWN(BUTTONPRIM *b, int state)
         g_a8703c = b->scroll->pos;
         Unknown4e39e0(b->scroll->pos, b->param1);
     }
+}
+
+// 0x4e3780: the start of the screen of the remap (DATA: the name of the
+// list of the keys).
+int initkeyremap(SCREENITEM *s)
+{
+    strcpy(g_a78ff0, s->u.cb.data);
+    g_a78fb4 = 0;
+    g_a87038 = Unknown4e34e0();
+    g_a03394 = g_Pilot->numKeys;
+    return g_Pilot->numKeys;
+}
+
+// 0x4e42b0: the order of the keys of the list: by their flags, then by
+// their order (0 is after the others).
+int CompareKeys(const void *a, const void *b)
+{
+    KEYDEF *ka = (KEYDEF *)a;
+    KEYDEF *kb = (KEYDEF *)b;
+    int d;
+    int oa, ob;
+
+    d = ka->flags - kb->flags;
+    if (d == 0) {
+        oa = ka->order;
+        ob = kb->order;
+        if (!oa)
+            oa = 999999;
+        if (!ob)
+            ob = 999999;
+        d = oa - ob;
+    }
+    return d;
+}
+
+// 0x4e42e0: a line of a key file: the version, then the index, the
+// command and the bindings of a key (hexadecimal).
+int ParseKeyLine(TOKENS *t, int line)
+{
+    char ver[0x20];
+    char *first;
+    int i;
+    int id;
+
+    if (t) {
+        first = t->token[0];
+        if (!g_a87040) {
+            sprintf(ver, "v-0x%08x", *(int *)"0133");
+            if (!_stricmp(first, ver)) {
+                g_a87040 = 1;
+                return 0;
+            }
+        }
+        i = atoi(t->token[0]);
+        id = HexValue(t->token[1]);
+        if (g_KeyDefs[i].id == id) {
+            g_KeyDefs[i].bind[0] = HexValue(t->token[2]);
+            g_KeyDefs[i].bind[1] = HexValue(t->token[3]);
+            g_KeyDefs[i].bind[2] = HexValue(t->token[4]);
+            g_KeyDefs[i].bind[3] = HexValue(t->token[5]);
+            g_KeyDefs[i].bind1c = HexValue(t->token[6]);
+            g_KeyDefs[i].bind1d = HexValue(t->token[7]);
+        }
+    }
+    return 0;
+}
+
+// 0x4e4940: may the button of the joystick be given to a key? Not when a
+// key that is not an axis (0x800) has it.
+int JoyButtonFree(int button)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if ((g_Pilot->keys[i].bind1d & 0xff) == button)
+            return 1;
+        if (!(g_Pilot->keys[i].flags & 0x800) && !g_Pilot->keys[i].bind1d
+            && (unsigned char)g_Pilot->keys[i].bind1c == button)
+            return 0;
+    }
+    return 1;
+}
+
+// 0x4e49a0: may the buttons of the mouse (bits) be given to a key? Not
+// when a key that is not one of the axes (0x800) has one of them.
+int MouseFree(unsigned int bits)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if (bits & g_Pilot->keys[i].bind[3])
+            return 1;
+        if (!(g_Pilot->keys[i].flags & 0x800) && (bits & g_Pilot->keys[i].bind[2]))
+            return 0;
+    }
+    return 1;
+}
+
+// 0x4e49f0: may the key be given? Not when a command of the game that is
+// not an axis has it.
+int KeyFree(unsigned char key)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if (g_Pilot->keys[i].flags & 0x4000800) {
+            if (g_Pilot->keys[i].bind[1] == (short)key)
+                return 1;
+            if (g_Pilot->keys[i].bind[0] == (short)key)
+                return 1;
+        }
+    }
+    for (i = 0; i < 768; i++) {
+        if (!(g_KeyCmdDefs[i].flags & 0x4000800)
+            && ((short)key == g_KeyCmdDefs[i].key || (short)key == g_KeyCmdDefs[i].key3))
+            return 0;
+    }
+    return 1;
 }
 
 // 0x4e4f70: the scroll bar "Maplist_scroll": the keys of the player.
@@ -172,6 +412,89 @@ void RotorVolup(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4e5710: the buttons "flightctrl_set": the mode of the flight controls
+// (PARAM1: 1..4).
+void flightctrl_set(BUTTONPRIM *b, int state)
+{
+    int mode;
+
+    if (state) {
+        mode = atoi(b->param1);
+        g_Pilot->unknown243c = mode;
+        switch (mode) {
+        case 3:
+            g_Pilot->unknown2434 = 2;
+            break;
+        case 2:
+            g_Pilot->unknown2434 = 1;
+            break;
+        case 1:
+            g_Pilot->unknown2434 = 0;
+            break;
+        case 4:
+            g_Pilot->unknown243c = 4;
+            break;
+        default:
+            g_Pilot->unknown243c = 0;
+            break;
+        }
+        return;
+    }
+    if (g_Pilot->unknown243c == atoi(b->param1)) {
+        b->state = 2;
+        return;
+    }
+    if (g_Pilot->unknown243c != atoi(b->param1) && b->state == 2)
+        b->state = 0;
+}
+
+// 0x4e5820: the buttons "view_set": the view (PARAM1: 1..3).
+void view_set(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2434 == atoi(b->param1) - 1)
+            b->state = 2;
+        else if (b->state == 2)
+            b->state = 0;
+        return;
+    }
+    g_Pilot->unknown2434 = atoi(b->param1) - 1;
+    if (g_Pilot->unknown2434 < 0)
+        g_Pilot->unknown2434 = 0;
+    else if (g_Pilot->unknown2434 > 2)
+        g_Pilot->unknown2434 = 2;
+    switch (g_Pilot->unknown2434) {
+    case 0:
+        g_Pilot->unknown243c = 1;
+        break;
+    case 1:
+        g_Pilot->unknown243c = 2;
+        break;
+    case 2:
+        g_Pilot->unknown243c = 3;
+        break;
+    }
+    b->unknown2ec = g_Pilot->unknown2434;
+}
+
+// 0x4e5930: the buttons "targeting_set" (PARAM1: 1..2).
+void targeting_set(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2438 == atoi(b->param1) - 1)
+            b->state = 2;
+        else
+            b->state = 0;
+        return;
+    }
+    g_Pilot->unknown2438 = atoi(b->param1) - 1;
+    if (g_Pilot->unknown2438 < 0)
+        g_Pilot->unknown2438 = 0;
+    else if (g_Pilot->unknown2438 > 1)
+        g_Pilot->unknown2438 = 1;
+    b->unknown2ec = g_Pilot->unknown2438;
+}
+
 // 0x4e59e0: the button "mouseonoff".
 int mouseonoff(BUTTONPRIM *b, int state)
 {
@@ -249,6 +572,300 @@ void flipjoystick(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4e5bd0: the buttons "flight_control": the device of the flight
+// (PARAM1: 1 the mouse, 2 the joystick, 3 both; 1 without a joystick).
+void flight_control(BUTTONPRIM *b, int state)
+{
+    int n = atoi(b->param1);
+
+    if (state == 0) {
+        if (!g_HaveJoyAxis0) {
+            g_Pilot->unknown2448 = 1;
+            if (n & 2) {
+                if (b->state != 3) {
+                    txt_SetState(b->param2, 3);
+                    b->state = 3;
+                }
+            } else if (n == 1 && b->state != 2) {
+                txt_SetState(b->param2, 0);
+                b->state = 2;
+            }
+        } else {
+            txt_SetState(b->param2, 0);
+            if (g_Pilot->unknown2448 == n)
+                b->state = 2;
+        }
+        return;
+    }
+    g_Pilot->unknown2448 = n;
+    if (g_Pilot->unknown2448 < 1)
+        g_Pilot->unknown2448 = 1;
+    else if (g_Pilot->unknown2448 > 3)
+        g_Pilot->unknown2448 = 3;
+    switch (g_Pilot->unknown2448) {
+    case 1:
+        g_Pilot->unknown23f4 = 1;
+        g_Pilot->unknown2400 = 0;
+        g_Pilot->unknown2444 = 1;
+        g_Pilot->unknown2438 = 0;
+        break;
+    case 2:
+        g_Pilot->unknown23f4 = 0;
+        g_Pilot->unknown2400 = 1;
+        g_Pilot->unknown2444 = 2;
+        g_Pilot->unknown2438 = 1;
+        break;
+    case 3:
+        g_Pilot->unknown23f4 = 1;
+        g_Pilot->unknown2400 = 1;
+        g_Pilot->unknown2444 = 2;
+        g_Pilot->unknown2438 = 0;
+        break;
+    }
+}
+
+// 0x4e5d90: the button "target_device": the device of the targeting
+// (PARAM1 is the step; 1..2).
+void target_device(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2444 == 1) {
+            b->pending |= 4;
+        } else if (b->state == 2) {
+            b->pending ^= 4;
+            b->state = 0;
+        }
+        return;
+    }
+    if (g_Pilot->unknown2448 == 1)
+        return;
+    g_Pilot->unknown2444 += atoi(b->param1);
+    if (g_Pilot->unknown2444 > 2)
+        g_Pilot->unknown2444 = 1;
+    if (g_Pilot->unknown2444 == 2 && !(g_Pilot->unknown2448 & 1))
+        g_Pilot->unknown23f4 = 0;
+    else
+        g_Pilot->unknown23f4 = 1;
+}
+
+// 0x4e5e50: the button "throttleonoff" (grey without a throttle axis).
+void throttleonoff(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (!g_HaveJoyAxis1) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+            g_Pilot->unknown2408 = 0;
+        } else if (g_Pilot->unknown2448 == 1) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown2408)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown2408 ^= state;
+        b->unknown2ec = g_Pilot->unknown2408;
+    }
+}
+
+// 0x4e5f30: the button "reverse_throttle".
+void reverse_throttle(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2448 == 1 || !g_Pilot->unknown2408) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown2414)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown2414 ^= state;
+        b->unknown2ec = g_Pilot->unknown2414;
+    }
+}
+
+// 0x4e5fe0: the button "rudderonoff" (grey without a rudder axis).
+void rudderonoff(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2448 == 1 || !g_HaveJoyAxis2) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown2418)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown2418 ^= state;
+        b->unknown2ec = g_Pilot->unknown2418;
+    }
+}
+
+// 0x4e6090: the button "reverse_rudder".
+void reverse_rudder(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2448 == 1 || !g_Pilot->unknown2418) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown2410)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown2410 ^= state;
+        b->unknown2ec = g_Pilot->unknown2410;
+    }
+}
+
+// 0x4e6140: the button "joyforcefeedback" (grey without force feedback).
+void joyforcefeedback(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (!g_HaveJoyFF) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+            g_Pilot->unknown240c = 0;
+        } else if (g_Pilot->unknown2448 == 1) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown240c)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown240c ^= state;
+        b->unknown2ec = g_Pilot->unknown240c;
+    }
+}
+
+// The index of the key of the player with the command id; -1 if none.
+inline int FindPilotKey(int id)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if (g_Pilot->keys[i].id == id)
+            return i;
+    }
+    return -1;
+}
+
+// Gives the axis (flag 0x1000) to the key k alone.
+inline void SetAxisKey(int k)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if (g_Pilot->keys[i].flags & 0x1000) {
+            g_Pilot->keys[i].flags &= ~0x1000;
+            g_Pilot->keys[i].bind1d = 0;
+        }
+    }
+    g_Pilot->keys[k].flags &= 0xffc00fff;
+    g_Pilot->keys[k].flags |= 0x1000;
+    Unknown4e37e0();
+    Unknown4e39e0(g_a8703c, g_a78ff0);
+}
+
+// 0x4e6220: the button "mix_fantail": the rudder axis turns the tail
+// rotor (command 0x10b) or not (0x10d).
+// near: in the loop of SetAxisKey retail stores bind1d before the flags
+// (through a pointer) and counts in ebx; registers.
+void mix_fantail(BUTTONPRIM *b, int state)
+{
+    int k;
+
+    if (state == 0) {
+        if (g_Pilot->unknown2448 == 1) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+            return;
+        }
+        if (!g_Pilot->unknown244c && g_a78fa8 != 1 && !g_Pilot->unknown2418)
+            mix_fantail(b, 1);
+        if (g_Pilot->unknown244c)
+            b->pending |= 4;
+        if (b->state == 3) {
+            txt_SetState(b->param2, 0);
+            b->state = 0;
+        }
+        return;
+    }
+    g_Pilot->unknown244c ^= atoi(b->param1);
+    if (g_Pilot->unknown244c) {
+        k = FindPilotKey(0x10b);
+        if (k != -1)
+            SetAxisKey(k);
+    } else {
+        k = FindPilotKey(0x10d);
+        if (k != -1)
+            SetAxisKey(k);
+    }
+}
+
+// 0x4e6460: the button "hat_switch".
+void hat_switch(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2448 == 1) {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+        } else {
+            if (g_Pilot->unknown2450)
+                b->pending |= 4;
+            if (b->state == 3) {
+                txt_SetState(b->param2, 0);
+                b->state = 0;
+            }
+        }
+    } else {
+        g_Pilot->unknown2450 ^= state;
+    }
+}
+
+// 0x4e64e0: the button "target_friendlies".
+void target_friendlies(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (g_Pilot->unknown2438 == 1) {
+            g_Pilot->unknown2440 = 0;
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+            b->pending &= ~4;
+        } else if (b->state == 3) {
+            txt_SetState(b->param2, 0);
+            b->state = 0;
+        }
+        if (g_Pilot->unknown2440)
+            b->pending |= 4;
+    } else {
+        g_Pilot->unknown2440 ^= state;
+    }
+}
+
 // 0x4e6580: the button "altaslagl": the type of the altitude lock.
 int altaslagl(BUTTONPRIM *b, int state)
 {
@@ -315,6 +932,35 @@ void rotor_damage(BUTTONPRIM *b, int state)
     b->unknown2ec = g_Pilot->unknown2460;
 }
 
+// 0x4e67e0: the button "difficulty" (-1..1, PARAM1 is the step).
+void difficulty(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        g_Pilot->unknown23cc += atoi(b->param1);
+        if (g_Pilot->unknown23cc < -1)
+            g_Pilot->unknown23cc = 1;
+        else if (g_Pilot->unknown23cc > 1)
+            g_Pilot->unknown23cc = -1;
+    }
+    b->unknown2ec = g_Pilot->unknown23cc;
+}
+
+// 0x4e6890: plays a Bink video (from the current directory, else from
+// the directory dfbhd of the game), not with the option no_anim.
+void PlayMovie(char *name)
+{
+    OFSTRUCT of;
+    char path[0x200];
+
+    if (g_Options.no_anim == 1)
+        return;
+    if (OpenFile(name, &of, OF_EXIST) != HFILE_ERROR)
+        sprintf(path, "%s", name);
+    else
+        sprintf(path, "%s\\%s\\%s", g_GameDir, "dfbhd", name);
+    PlayBink(path);
+}
+
 // 0x4e6920: the button "playintro".
 int playintro(BUTTONPRIM *b, int state)
 {
@@ -331,6 +977,171 @@ int playcredits(BUTTONPRIM *b, int state)
         g_Pilot->unknown23f0 ^= state;
     b->unknown2ec = g_Pilot->unknown23f0;
     return g_Pilot->unknown23f0;
+}
+
+// 0x4e69a0: the button "play_bink_now": PARAM1 is the video; PARAM2, if
+// it is not 0, is the mission (campaign * 100 + mission) that the player
+// must have done before (the pilot CS_SUPERFUZZY sees all of them).
+int play_bink_now(BUTTONPRIM *b, int state)
+{
+    int need;
+
+    if (state == 0) {
+        if (b->state != 3 && (need = atoi(b->param2)) != 0) {
+            if (!_stricmp(g_Pilot->name, *GetText(g_GameText, "Menu", "CS_SUPERFUZZY"))) {
+                b->param2[0] = 0;
+                return 0;
+            }
+            if (g_Pilot->progress[need / 100] < need % 100)
+                hostgame_use_stat_srvr(b, 0);
+        }
+        return 0;
+    }
+    PlayMovie(b->param1);
+    return 0;
+}
+
+// 0x4e6ae0: the button "playcreditsnow".
+int playcreditsnow(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        ScreenGoto("Credits");
+        return 1;
+    }
+    return 0;
+}
+
+// 0x4e6b10: sets the new mode of the screen (the lower resolutions if it
+// fails) and starts the menus again.
+void menus_SetVideo(void)
+{
+    int ok;
+
+    menus_Free();
+    g_a34710 = 0;
+    if (g_Options.game_res >= 7)
+        g_Options.antialias_mode = 1;
+    ok = SetVideoMode(g_Options.game_res);
+    while (!ok && g_Options.game_res > 4) {
+        ok = SetVideoMode(g_Options.game_res);
+        if (!ok) {
+            switch (g_Options.game_res) {
+            case 5:
+                g_Options.res800x600 = 0;
+                break;
+            case 6:
+                g_Options.res1024x768 = 0;
+                break;
+            case 7:
+                g_Options.res1280x1024 = 0;
+                break;
+            case 8:
+                g_Options.res1600x1200 = 0;
+                break;
+            case 9:
+                g_Options.res1920x1440 = 0;
+                break;
+            case 10:
+                g_Options.res2048x1536 = 0;
+                break;
+            }
+            if (g_Options.game_res == g_Options.unknown084)
+                g_Options.unknown084--;
+        }
+        if (g_Options.game_res > 4)
+            g_Options.game_res--;
+    }
+    g_a34708 = 0;
+    g_a34714 = 1;
+    g_a34718 = g_a0338c;
+    menus_Start();
+}
+
+// 0x4e6c20: the button "CB_Resolution": the next resolution that the
+// device has (0..10).
+// Retail bug: below 0 it goes to 11, which is after the end of
+// g_ResAvail (11 entries).
+int CB_Resolution(BUTTONPRIM *b, int state)
+{
+    int old = g_Options.game_res;
+    int res = old;
+    int i;
+
+    // near: retail loads game_res into res (esi) and copies it to old
+    // (edi); ours the other way round.
+    b->unknown2ec = res;
+    if (state) {
+        for (i = 0; i < 11; i++) {
+            res += atoi(b->param1);
+            if (res >= 11)
+                res = 0;
+            else if (res < 0)
+                res = 11;
+            if (res == old)
+                break;
+            if (g_ResAvail[res]) {
+                b->unknown2ec = res;
+                g_Options.game_res = res;
+                return res;
+            }
+        }
+    }
+    return old;
+}
+
+// 0x4e6ca0: the button "CB_FSAntiAlias": the next mode of the
+// antialiasing that the device has (grey without one, or above
+// 1024x768).
+void CB_FSAntiAlias(BUTTONPRIM *b, int state)
+{
+    int old = g_Options.antialias_mode;
+    int mode = old;
+    int i;
+
+    if (state == 0) {
+        if ((g_Options.unknown100 || g_Options.unknown104) && g_Options.aaModes
+            && g_Options.game_res < 7) {
+            txt_SetState(b->param2, 0);
+            b->unknown2ec = old;
+            b->state = 0;
+        } else {
+            txt_SetState(b->param2, 3);
+            b->state = 3;
+            b->unknown2ec = 1;
+        }
+        return;
+    }
+    state = atoi(b->param1);
+    for (i = 0; i < 16; i++) {
+        mode += state;
+        if (mode == old)
+            break;
+        if (mode < 1)
+            mode = g_Options.unknown13c[6];
+        else if (mode > g_Options.unknown13c[6])
+            mode = 1;
+        if (g_Options.aaModes & (1 << mode)) {
+            g_Options.antialias_mode = mode;
+            break;
+        }
+    }
+    b->unknown2ec = mode;
+}
+
+// 0x4e6da0: the button "CB_BitDepth" (2..3; grey with hw3d_matchz).
+void CB_BitDepth(BUTTONPRIM *b, int state)
+{
+    if (state == 0) {
+        if (b && g_Options.hw3d_matchz)
+            b->state = 3;
+    } else {
+        g_Options.bit_depth += atoi(b->param1);
+        if (g_Options.bit_depth < 2)
+            g_Options.bit_depth = 3;
+        else if (g_Options.bit_depth > 3)
+            g_Options.bit_depth = 2;
+    }
+    b->unknown2ec = g_Options.bit_depth;
 }
 
 // 0x4e6e40: the scroll bar "Gamma_slider" (0.5..2.0 in steps of 0.1;
@@ -442,14 +1253,4 @@ void CB_ParticleDensity(BUTTONPRIM *b, int state)
             g_Options.particle_density = 0;
     }
     b->unknown2ec = g_Options.particle_density;
-}
-
-// 0x4e6ae0: the button "playcreditsnow".
-int playcreditsnow(BUTTONPRIM *b, int state)
-{
-    if (state) {
-        ScreenGoto("Credits");
-        return 1;
-    }
-    return 0;
 }

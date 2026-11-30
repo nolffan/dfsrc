@@ -26,7 +26,7 @@ struct KEYCMD {
     unsigned char button;                       // +0x14, of the mouse: 1..
     char unknown15;
     short key3;                                 // +0x16
-    char unknown18[0x1a - 0x18];
+    short key4;                                 // +0x18
     unsigned char button2;                      // +0x1a
     char text[0x43 - 0x1b];                     // +0x1b, the English text
     char name[0x64 - 0x43];                     // +0x43, the key of the text

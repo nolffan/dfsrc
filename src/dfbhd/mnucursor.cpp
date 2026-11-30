@@ -128,6 +128,42 @@ void SMSense_up(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4e20a0: reads a page of the browser (startup.htm) into a new buffer:
+// the two characters of key replace the first copy of the text key + 2.
+// Without the file, a page of the error.
+void browse_ReadPage(char *name, char *key, char **buf, DWORD *size)
+{
+    int ok = 0;
+    HANDLE h;
+    DWORD n;
+    DWORD got;
+    char *p;
+
+    h = CreateFile(name, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h != INVALID_HANDLE_VALUE) {
+        n = GetFileSize(h, 0);
+        *buf = (char *)malloc(n + 0x800);
+        *size = n;
+        ReadFile(h, *buf, n, &got, 0);
+        if (got == n) {
+            (*buf)[n] = 0;
+            p = strstr(*buf, key + 2);
+            if (p) {
+                p[0] = key[0];
+                p[1] = key[1];
+            }
+            *size = strlen(*buf);
+            ok = 1;
+        } else
+            free(*buf);
+        CloseHandle(h);
+        if (ok)
+            return;
+    }
+    *buf = _strdup("<HTML>\n<BODY>\n<H1>Fatal Error</H1>\nCannot locate or parse STARTUP.HTM\n</BODY>\n</HTML>\n");
+    *size = strlen(*buf);
+}
+
 // 0x4e21a0: the keys of the menus while the browser is open (the low byte
 // the virtual key, the high byte the character); not Escape.
 int browse_Key(int key)

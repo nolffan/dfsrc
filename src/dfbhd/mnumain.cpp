@@ -14,7 +14,6 @@
 #include "menu.h"
 #include "netlib.h"
 
-extern int g_ResAvail[11];                                   // 0x95b858
 extern int g_CurRes;                                         // 0x95b850
 extern int g_CurDepth;                                       // 0x95b8b4
 extern int g_CurAA;                                          // 0x95b8b8
@@ -307,7 +306,7 @@ void menus_accept(BUTTONPRIM *b, int state)
             || g_Options.antialias_mode != g_CurAA) {
             g_CurDepth = g_Options.bit_depth;
             g_CurAA = g_Options.antialias_mode;
-            Unknown4e6b10();
+            menus_SetVideo();
         }
         if (g_a34720 && g_Pilot->unknown243c)
             g_a34720 = 0;
@@ -629,7 +628,7 @@ void PostAccept(BUTTONPRIM *b, int state)
 }
 
 // 0x4dcd90: the button "hostgame_use_stat_srvr": not there.
-int hostgame_use_stat_srvr(BUTTONPRIM *b)
+int hostgame_use_stat_srvr(BUTTONPRIM *b, int state)
 {
     if (b && b->state != 3) {
         b->image[0] = 0;
@@ -911,6 +910,44 @@ int menus_JoinSelected(BUTTONPRIM *b, int state)
         Unknown4b8fb0();
         g_aa7a48 = 0;
         change_screen(b, 2);
+    }
+    return 0;
+}
+
+// 0x4de930: the buttons "joingame_slct": a game of the list (PARAM1 is
+// the line; PARAM2 the button that the choice presses).
+int joingame_slct(BUTTONPRIM *b, int state)
+{
+    int i = atoi(b->param1) + g_a34840;
+    SAVEGAME *s = &g_Saves[i];
+    BUTTONPRIM *o;
+
+    if (b) {
+        switch (state) {
+        case 0:
+            if (!s->name[0]) {
+                b->state = 3;
+                return 0;
+            }
+            if (i == g_a348d0) {
+                if (b->state != 2) {
+                    b->state = 2;
+                    MissionHoverIn(b, 1);
+                    return 0;
+                }
+            } else if (b->state == 3)
+                b->state = 0;
+            break;
+        case 1:
+            if (g_a356e8) {
+                o = button_Find(b->param2);
+                if (!o)
+                    return 0;
+                ((int (*)(BUTTONPRIM *, int))o->callbackFn)(o, 1);
+            }
+            g_a348d0 = i;
+            return 0;
+        }
     }
     return 0;
 }
