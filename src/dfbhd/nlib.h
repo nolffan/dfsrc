@@ -725,6 +725,7 @@ void wnd_Draw(WNDPRIM *w);                                         /* 0x570f80 *
 /* The other primitives of a window and the state of the screen. */
 extern int g_ScreenChanged;                                        /* 0xf663a4 */
 extern int g_ButtonFocus;                                          /* 0xe93a68 */
+extern int g_ButtonLock;                                           /* 0xe93a6c */
 extern int (*g_ButtonKeyFunc)(int key);                            /* 0xe93a80 */
 extern struct TEXTPRIM *g_TextEntry;                               /* 0xe93a84 */
 void button_UpdateAll(WNDPRIM *w);                                 /* 0x572670 */

@@ -10,7 +10,7 @@
 #include "nlib.h"
 
 int g_ButtonFocus = 0;
-static int s_Lock = 0;
+int g_ButtonLock = 0;
 static unsigned int s_ClickTime = 0;
 static int s_Buttons = 0;
 int (*g_ButtonKeyFunc)(int key) = 0;
@@ -42,7 +42,7 @@ void button_SetFocus(int focus)
 /* 0x570fe0 */
 void button_Lock(int lock)
 {
-    s_Lock = lock;
+    g_ButtonLock = lock;
     button_SetFocus(lock);
 }
 

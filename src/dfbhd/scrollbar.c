@@ -2,8 +2,7 @@
  * UP_BTN, DN_BTN, ITEMS, COLOR1, COLOR2, CALLBACK, BUTTON, FLAGS) and the
  * scroll bars that a screen opens between its two buttons.
  * Reconstructed for dfsrc from dfbhd.exe (0x575210..0x576400); a C object
- * of NovaLogic's C library. scroll_UpdateAll 0x575d70 and scroll_DrawAll
- * 0x576090 are todo.
+ * of NovaLogic's C library.
  */
 
 #include <windows.h>
@@ -341,5 +340,163 @@ void scroll_SetColours(char *name, unsigned int colour, unsigned int border)
     if (s) {
         s->border = border;
         s->colour = colour;
+    }
+}
+
+/* 0x575d70: the mouse on the scroll bars of a window: a press on the
+ * thumb (or on its line when the thumb has no EXT) starts a drag, which
+ * goes on 10 pixels beside the bar. */
+void scroll_UpdateAll(WNDPRIM *w)
+{
+    int i;
+    PRIM *p;
+    SCROLLPRIM *s;
+    int old;
+    POINT pt;
+    CURSORPRIM *c;
+    RECT r;
+
+    if (!w)
+        return;
+    for (i = 0, p = w->prims.items; i < w->prims.count; p++, i++) {
+        if (p->type != PRIM_SCROLL || !(s = p->data) || s->hidden)
+            continue;
+        old = s->pos;
+        pt.x = g_Mouse.x;
+        pt.y = g_Mouse.y;
+        c = cursor_Get();
+        if (c) {
+            pt.x += c->hotX;
+            pt.y += c->hotY;
+        }
+        pt.x = (int)(pt.x * g_MouseScaleX) - w->x;
+        pt.y = (int)(pt.y * g_MouseScaleY) - w->y;
+        r = *(RECT *)&s->x0;
+        if (s->drag) {
+            if (!s->horiz) {
+                r.left -= 10;
+                r.right += 10;
+            } else {
+                r.top -= 10;
+                r.bottom += 10;
+            }
+        }
+        if (PtInRect(&r, pt)) {
+            r.left = s->tx;
+            r.top = s->ty;
+            r.right = s->tx + s->tw;
+            r.bottom = s->ty + s->th;
+            if (!s->horiz) {
+                if (!s->ext) {
+                    r.top = s->y0;
+                    r.bottom = s->y1;
+                } else {
+                    r.top += (s->th >> 1) - s->ext;
+                    r.bottom += s->ext - (s->th >> 1);
+                }
+                if (s->drag) {
+                    r.left -= 10;
+                    r.right += 10;
+                }
+            } else {
+                if (!s->ext) {
+                    r.left = s->x0;
+                    r.right = s->x1;
+                } else {
+                    r.left += (s->tw >> 1) - s->ext;
+                    r.right += s->ext - (s->tw >> 1);
+                }
+                if (s->drag) {
+                    r.top -= 10;
+                    r.bottom += 10;
+                }
+            }
+            if (PtInRect(&r, pt) && s->drag)
+                scroll_Drag(s->name, pt.x, pt.y);
+            else if (!(g_Mouse.buttons & 1) && s->drag) {
+                if (!s->horiz)
+                    pt.y = pt.y < r.top ? r.top : r.bottom;
+                else
+                    pt.x = pt.x < r.left ? r.left : r.right;
+                scroll_Drag(s->name, pt.x, pt.y);
+            }
+            if (!g_ButtonLock && (g_Mouse.buttons & 1))
+                s->drag = 1;
+            else
+                s->drag = 0;
+        } else if ((g_Mouse.buttons & 1) && s->drag)
+            scroll_Drag(s->name, pt.x, pt.y);
+        else
+            s->drag = 0;
+        if (old == s->pos && s->fn)
+            s->fn(s, s->pos);
+    }
+}
+
+/* 0x576090: draws the scroll bars of a window: a border (no NO_BORDER)
+ * and the thumb, filled with lines.
+ * near: retail keeps w in ebx and the right edge in edi (the left edge and
+ * wx on the stack). */
+void scroll_DrawAll(WNDPRIM *w)
+{
+    int i;
+    PRIM *p;
+    SCROLLPRIM *s;
+    int wx, wy;
+    int tx, ty, tw, th;
+    int x, y;
+    RECT r;
+
+    if (!w)
+        return;
+    g_MnuGhw.fn[0x19](((int (*)())g_MnuGhw.fn[7])(1), 0x300000);
+    for (i = 0, p = w->prims.items; i < w->prims.count; p++, i++) {
+        if (p->type != PRIM_SCROLL || !(s = p->data) || s->hidden)
+            continue;
+        r = *(RECT *)&s->x0;
+        wx = (int)(w->x * g_MnuScaleX + 0.5);
+        r.left = (int)(r.left * g_MnuScaleX + 0.5) + wx;
+        r.right = (int)(r.right * g_MnuScaleX + 0.5) + wx;
+        wy = (int)(w->y * g_MnuScaleY);
+        r.top = (int)(r.top * g_MnuScaleY + 0.5) + wy - 1;
+        r.bottom = (int)(r.bottom * g_MnuScaleY + 0.5) + wy - 1;
+        if (!(s->flags & 1)) {
+            g_MnuGhw.fn[0x1d](s->border);
+            g_MnuGhw.fn[0x27](r.left, r.top, r.right, r.top);
+            g_MnuGhw.fn[0x27](r.left, r.bottom, r.right + 1, r.bottom);
+            g_MnuGhw.fn[0x27](r.left, r.top, r.left, r.bottom);
+            g_MnuGhw.fn[0x27](r.right, r.top, r.right, r.bottom);
+        }
+        if (!s->colour)
+            continue;
+        g_MnuGhw.fn[0x1d](s->colour);
+        tx = s->tx + w->x;
+        ty = s->ty + w->y;
+        if (tx < s->x0 + w->x + 2)
+            tx = s->x0 + w->x + 2;
+        else if (tx > s->x1 + w->x - 1)
+            tx = s->x1 + w->x - 1;
+        if (ty < s->y0 + w->y + 2)
+            ty = s->y0 + w->y + 2;
+        else if (ty > s->y1 + w->y - 1)
+            ty = s->y1 + w->y - 1;
+        if (s->flags & 1) {
+            tw = (int)((s->tw + 4) * g_MnuScaleX + 0.5);
+            th = (int)((s->th + 4) * g_MnuScaleY);
+            tx = (int)((tx - 2) * g_MnuScaleX + 0.5);
+            ty = (int)((ty - 2) * g_MnuScaleY);
+        } else {
+            tw = (int)((s->tw - 2) * g_MnuScaleX + 0.5);
+            th = (int)((s->th - 2) * g_MnuScaleY);
+            tx = (int)(tx * g_MnuScaleX + 0.5);
+            ty = (int)(ty * g_MnuScaleY);
+        }
+        if (!s->horiz) {
+            for (x = r.left + 3; x < r.right - 2; x++)
+                g_MnuGhw.fn[0x27](x, ty, x, ty + th);
+        } else {
+            for (y = r.top + 3; y < r.bottom - 2; y++)
+                g_MnuGhw.fn[0x27](tx, y, tx + tw, y);
+        }
     }
 }
