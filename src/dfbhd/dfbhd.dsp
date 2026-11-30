@@ -164,6 +164,10 @@ SOURCE=.\neticon.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\cmap.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\briefing.cpp
 # End Source File
 # Begin Source File
@@ -176,7 +180,15 @@ SOURCE=.\netmsg.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\airweapons.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\helicopter.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rotor.cpp
 # End Source File
 # Begin Source File
 

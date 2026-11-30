@@ -7,6 +7,11 @@
 
 #include "object.h"
 
+// A field of an object that object.h does not name yet (as dialog.h).
+#ifndef OBJ_FIELD
+#define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
+#endif
+
 #define HELI_BAYS   14                          // 6 inner bays, 8 bays on the wings
 
 #define HELI_WINGS  0x40                        // HELI.flags: the wings are on
@@ -15,12 +20,27 @@
 // The part of OBJECT that a helicopter uses (from OBJECT+0x18c).
 struct HELI {
     unsigned int flags;                         // +0x00 (OBJECT+0x18c)
-    char unknown04[0x44 - 0x04];
+    unsigned int unknown04;                     // +0x04 (0x190)
+    unsigned int unknown08;                     // +0x08 (0x194)
+    char unknown0c[0x26 - 0x0c];
+    unsigned short unknown26;                   // +0x26 (0x1b2)
+    unsigned short gauges[4];                   // +0x28 (0x1b4)
+    char unknown30[0x34 - 0x30];
+    short viewx;                                // +0x34 (0x1c0), the angles of the view
+    short viewy;                                // +0x36 (0x1c2)
+    short viewdx;                               // +0x38 (0x1c4), their change in a frame
+    short viewdy;                               // +0x3a (0x1c6)
+    short unknown3c;                            // +0x3c (0x1c8)
+    short unknown3e;                            // +0x3e (0x1ca)
+    short unknown40;                            // +0x40 (0x1cc)
+    unsigned short unknown42;                   // +0x42 (0x1ce)
     short rounds;                               // +0x44 (0x1d0), the rounds of the gun
     unsigned char bays[HELI_BAYS];              // +0x46 (0x1d2): the weapon (low 4 bits) and its count
-    char unknown54[0x64 - 0x54];
+    char unknown54[0x60 - 0x54];
+    unsigned short sound;                       // +0x60 (0x1ec)
+    short unknown62;                            // +0x62 (0x1ee)
     short boost;                                // +0x64 (0x1f0)
-    char unknown66;
+    char unknown66;                             // +0x66 (0x1f2)
     char unknown67;                             // +0x67 (0x1f3)
 };
 

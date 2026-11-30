@@ -3,12 +3,15 @@
 // (BAY_L1..BAY_R3, WPN_HYDRA70, WPN_Hellfire, WPN_Stinger, WPN_20MM),
 // the ranges of their sensors, their crash, and the scramble of a block.
 // Reconstructed for dfsrc from dfbhd.exe (0x435e60..0x43b560). The name
-// of the file is ours. Written so far: 0x43ac90..0x43b560.
+// of the file is ours. Written so far: the small functions of the flight
+// model (0x4364d0, 0x436d80, 0x4380c0, 0x43a960, 0x43aa70) and
+// 0x43ac90..0x43b560.
 
 #include <string.h>
 #include <stdlib.h>
 #include "object.h"
 #include "vehicle.h"
+#include "game.h"
 
 // A line of a loadout file: the bay and the weapon in it.
 struct LOADLINE {
@@ -43,8 +46,8 @@ void Unknown449410(void);                                    // 0x449410
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
 int Unknown47fd80(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
-int Unknown49e130(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
-void Unknown49fcd0(int type, int a, int b, char *buf, int len); // 0x49fcd0
+int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
+void ServerSend(int type, int a, int b, char *buf, int len); // 0x49fcd0
 void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
 void Unknown4cebc0(OBJECT *obj);                             // 0x4cebc0
 void PlaySound3D(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
@@ -58,9 +61,8 @@ struct MSGBUF {
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_PlayerKeys[8];                                  // 0x96c71c
-extern char g_ServerMsg[0x400];                              // 0x9e47b0
-extern int g_ServerMsgLen;                                   // 0x9e4bb0
-extern int g_9e4798;                                         // 0x9e4798
+extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
+extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_ReplayLevelOn;                                  // 0x9f2194
@@ -73,8 +75,189 @@ extern BAYNAME g_BayNames[14];                               // 0x625910
 extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
 extern unsigned int g_ScrambleMul;                           // 0x625d30
 extern unsigned int g_ScrambleSeed;                          // 0x7f2d90
+extern VECTOR g_HeliAim;                                     // 0x7f2cf8
+extern MATRIX g_HeliMatrix;                                  // 0x7f2c50
+extern PLACE g_HeliEyePlace;                                 // 0x7f2cf8
+extern PLACE g_HeliTarget;                                   // 0xa034f8, the point that the gun aims at
+extern int g_SvrTargeting;                                   // 0x9f22c8
+extern unsigned char g_AirCfg[8];                            // 0x71e4f0 (+6: the targeting)
+extern int g_TargetKind;                                     // 0x96c6f4
+extern OBJECT *g_Targets[8];                                 // 0x96c6fc
+extern int g_LastTarget;                                     // 0x96c6f8
+extern OBJECT *g_LastTargets[8];                             // 0x96c71c
+extern int g_9f2170;                                         // 0x9f2170
+
+struct TOKENS;
 
 extern "C" {
+int ParseTextFile(char *file, int (*fn)(TOKENS *tokens, int line)); // 0x4c63f0
+int ControlLine(TOKENS *tokens, int line);                   // 0x435e60
+
+// 0x4364d0: reads the controls of the helicopter (c4ctrl.cfg).
+void LoadHeliControls(void)
+{
+    ParseTextFile("c4ctrl.cfg", ControlLine);
+}
+
+// 0x436d80: the aim of a helicopter: its point (+0x1e0) and its target.
+// near: retail loads target into eax and the target of the AI into ecx.
+VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target)
+{
+    if (obj) {
+        if (pos)
+            *pos = OBJ_FIELD(obj, VECTOR, 0x1e0);
+        if (target) {
+            if ((*target = (int)obj->info->target) == 0)
+                *target = OBJ_FIELD(obj, int, 0x1ac);
+        }
+    }
+    return &g_HeliAim;
+}
+
+// 0x4380c0: moves *v by step to the value to and keeps it between min and
+// max. Returns -1 when it was kept, 1 when it reached to, else 0.
+// near: retail tests reached and returns 1 or 0 with branches; ours uses
+// setne.
+int Approach(int *v, int to, int step, int max, int min)
+{
+    int clamped = 0;
+    int reached = 0;
+    int d;
+
+    d = *v - to;
+    if (abs(d) < step) {
+        *v = to;
+        reached = 1;
+    } else if (d < 0)
+        *v += step;
+    else
+        *v -= step;
+    if (*v > max) {
+        *v = max;
+        clamped = 1;
+    }
+    if (*v < min) {
+        *v = min;
+        return -1;
+    }
+    if (clamped)
+        return -1;
+    if (!reached)
+        return 0;
+    return 1;
+}
+
+int HeliWeaponOf(HELI *h, int slot);                         // 0x436dd0
+void HeliGunPlace(OBJECT *obj, int w, MATRIX *m, PLACE *eye, int a, int b); // 0x4364f0
+void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
+void Unknown4f6080(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
+void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
+
+// 0x43a960: the point that the weapon of a helicopter aims at: 750 units
+// in front of the gun, or the target of its AI.
+PLACE *HeliAimPoint(OBJECT *obj, int keep, int a)
+{
+    VECTOR fwd;
+    PLACE p;
+    PLACE eye;
+    HELI *h = HELIOF(obj);
+    int w;
+
+    w = HeliWeaponOf(h, OBJ_FIELD(obj, short, 0xf4));
+    HeliGunPlace(obj, w, &g_HeliMatrix, &eye, a, 0);
+    g_HeliTarget.angle.x = 0;
+    g_HeliTarget.angle.y = 0;
+    g_HeliTarget.angle.z = 0;
+    fwd.x = 0x2ee0000;
+    fwd.y = 0;
+    fwd.z = 0;
+    CopyMatrix(&g_HeliEyePlace, &g_HeliMatrix);
+    TransformPoint(&g_HeliMatrix, &fwd, &g_HeliTarget.pos);
+    if (keep)
+        return &g_HeliTarget;
+    if (obj->info->target) {
+        p.angle.y = 0;
+        p.angle.x = 0;
+        p.angle.z = 0;
+        p.pos = OBJ_FIELD(h, VECTOR, 0x54);
+        GetPlace(&p, obj->info->target);
+        OBJ_FIELD(h, VECTOR, 0x54) = p.pos;
+        return &g_HeliTarget;
+    }
+    Unknown4f6080(&eye, &g_HeliTarget.pos, &g_HeliTarget.pos);
+    Unknown543350(&eye, &g_HeliTarget.pos, &g_HeliTarget.pos);
+    return &g_HeliTarget;
+}
+
+OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max);      // 0x4c2790
+OBJECT *PickUnused(OBJECT *unused, int n, OBJECT **list, OBJECT **used, int m); // 0x4c3420
+
+// 0x43aa70: the next target of the player's helicopter (when targeting
+// is on); the server or the host tells the change.
+// near: 36 bytes short; retail keeps obj in esi from the start and the
+// old target in edi and in the slot of obj.
+void HeliNextTarget(OBJECT *obj)
+{
+    OBJECT *old;
+    OBJECT *t;
+    SCAN scan;
+
+    if (!(g_Replay ? g_SvrTargeting : g_AirCfg[6]))
+        return;
+    old = g_Player->info->target;
+    g_LastTargets[g_LastTarget] = old;
+    if (++g_LastTarget == 3)
+        g_LastTarget = 0;
+    HeliAimPoint(g_Player, 1, 1);
+    scan.self = g_Player;
+    scan.fov2 = 0x15555540;
+    scan.fov1 = 0x15555540;
+    scan.fov4 = 0x15555540;
+    scan.place = &g_HeliEyePlace;
+    scan.range2 = 0x7d00000;
+    scan.range1 = 0x7d00000;
+    scan.range10 = 0xc80000;
+    scan.side = g_Player->side;
+    scan.kind = g_TargetKind;
+    scan.flags = 0xf7;
+    if (g_9f2170 && scan.kind != 4)
+        scan.flags = 0xff;
+    t = ScanTargets(&scan, g_Targets, 8);
+    if (t) {
+        switch (g_TargetKind) {
+        case 4:
+            t = PickUnused(g_Player->info->target, 3, g_Targets, g_LastTargets, 3);
+            break;
+        case 6:
+            break;
+        default:
+            t = PickUnused(g_Player->info->target, 8, g_Targets, g_LastTargets, 3);
+            break;
+        }
+        g_Player->info->target = t;
+        OBJ_FIELD(obj, int, 0x1ac) = 0;
+    } else {
+        g_Player->info->target = 0;
+        memset(g_LastTargets, 0, sizeof(g_LastTargets));
+    }
+    if (!g_Multiplayer)
+        return;
+    if (g_Player->info->target == old)
+        return;
+    if (g_Replay) {
+        g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
+        if (g_ServerMsg.len > 0) {
+            g_SendFlags = 0xc;
+            ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        }
+    } else if (g_ReplayLevelOn && obj == g_Player) {
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1);
+        if (g_Msg.len > 0)
+            NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+    }
+}
 
 // 0x43ac90: clears the kills of an object and tells it to the others.
 void ClearKills(OBJECT *obj)
@@ -87,9 +270,9 @@ void ClearKills(OBJECT *obj)
         memset(g_PlayerKeys, 0, sizeof(g_PlayerKeys));
     if (g_Multiplayer && old != obj->info->time) {
         if (g_Replay) {
-            if ((g_ServerMsgLen = Unknown49e130(g_ServerMsg, 0x400, obj, 1)) > 0) {
-                g_9e4798 = 0xc;
-                Unknown49fcd0(0x12, 1, 0x50, g_ServerMsg, g_ServerMsgLen);
+            if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
+                g_SendFlags = 0xc;
+                ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
             }
         } else if (g_ReplayLevelOn && obj == g_Player) {
             if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1)) > 0)

@@ -4,8 +4,8 @@
 // "control", "sit").
 // Reconstructed for dfsrc from dfbhd.exe (0x42fef0..0x4318c0; the start of
 // the object is not proven, the first functions are the callbacks of the
-// command map). The name of the file is ours. Written so far:
-// 0x430de0..0x4318c0.
+// command map). The name of the file is ours. Not written yet: 0x430630
+// (the search for the nearest control).
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -59,28 +59,6 @@ struct CMAPPLAYER {
     char unknown04[0x34 - 0x04];
 };
 
-// A scroll bar of the command map (0x4c bytes, 0x7d3ae0; neticon.cpp has
-// the whole structure).
-struct SCROLLBAR {
-    char unknown00[0x2c];
-    int pos;                                    // +0x2c
-    char unknown30[0x34 - 0x30];
-    BUTTON *buttons[5];                         // +0x34
-    char unknown48[0x4c - 0x48];
-};
-
-extern int g_NumScrolls;                                     // 0x7e74c0
-extern SCROLLBAR g_Scrolls[];                                // 0x7d3ae0
-
-// Frees a button of a scroll bar.
-inline void FreeButton(BUTTON *b)
-{
-    if (b >= g_Buttons && b < g_Buttons + CMAP_BUTTONS) {
-        b->used = 0;
-        g_NumButtons--;
-    }
-}
-
 extern "C" {
 void SetTeamOrder(OBJECT *obj, int order);                  // 0x406530
 void SendMark(int index, int on);                            // 0x423f30
@@ -98,7 +76,7 @@ int Unknown45c070(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
 int Unknown45c0d0(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
 int Unknown47c8c0(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x47c8c0
 int Unknown47ca40(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
-void Unknown49fcd0(int type, int a, int b, void *buf, int len); // 0x49fcd0
+void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
 int Unknown4d4480(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
 }
@@ -122,7 +100,21 @@ extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll4, g_Scroll5; // 0x7cfec4..0
 extern int g_CmapDone;                                       // 0x7cfed8
 extern CMAPPLAYER g_CmapPlayers[];                           // 0x7d0710
 extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc
-extern int g_9e4798;                                         // 0x9e4798
+extern int g_SendFlags;                                         // 0x9e4798
+extern int g_Unknown9d84a8;                                  // 0x9d84a8
+extern int g_PlayerFlag40;                                   // 0x96c3e4
+extern int g_PlayerFlag20;                                   // 0x96c3e8
+extern int g_SendTo;                                         // 0x9e479c
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern int g_NumObjectsB;                                    // 0x70dddc
+// The next object of g_ObjectsB to tell (0x7c7238; retail knows that it is
+// aligned to 4 bytes).
+union NEXTLINK {
+    unsigned short i;
+    int align;
+};
+
+extern NEXTLINK g_NextLink;                                  // 0x7c7238
 extern int g_Replay;                                         // 0x9f2190
 
 extern OBJECT *g_Objects;                                    // 0x715900
@@ -209,15 +201,15 @@ void CmapSendWaypoint(void)
     g_Msg.len = BuildObjName(g_Msg.data, 0x400, -1, g_CmapSel);
     NetSend(0x17, 1, -1, g_Msg.data, g_Msg.len);
     g_CmapDone = 0;
-    for (i = 0; i < g_NumScrolls; i++) {
-        FreeButton(g_Scrolls[i].buttons[0]);
-        FreeButton(g_Scrolls[i].buttons[1]);
-        FreeButton(g_Scrolls[i].buttons[2]);
-        FreeButton(g_Scrolls[i].buttons[3]);
-        FreeButton(g_Scrolls[i].buttons[4]);
+    for (i = 0; i < g_NumScrollBars; i++) {
+        FreeButton(g_ScrollBars[i].buttons[0]);
+        FreeButton(g_ScrollBars[i].buttons[1]);
+        FreeButton(g_ScrollBars[i].buttons[2]);
+        FreeButton(g_ScrollBars[i].buttons[3]);
+        FreeButton(g_ScrollBars[i].buttons[4]);
     }
     sel = g_CmapSel;
-    g_NumScrolls = 0;
+    g_NumScrollBars = 0;
     RemoveButtons(2);
     RemoveButtons(3);
     CmapShowWaypoint(&g_Viewport, sel);
@@ -317,6 +309,99 @@ void CmapRename(char *name)
         strcpy((char *)g_CmapSel + 0xc8, name);
 }
 
+void SendControl(OBJECT *obj, OBJECT *veh, int kind);
+OBJECT *CarriedObject(OBJECT *obj);                          // 0x47c8b0
+int AboveGround(OBJECT *obj);                                // 0x44b900
+int FindControl(OBJECT *obj, OBJECT **veh, int *gun, int *seat, int *dist); // 0x430630
+void UseControl(OBJECT *obj, OBJECT *veh, int gun, int seat); // 0x430950
+void MsgAskControl(int from, void *data);                    // 0x4310e0
+void *FindPlayer(OBJECT *obj);                               // 0x4b1650
+int BuildStopMsg(char *buf, int size, int what);             // 0x423170
+
+// 0x430540: a soldier uses what is near him: the gun or the seat that he
+// is attached to, the vehicle that he carries, or the nearest control.
+void UseVehicle(OBJECT *obj)
+{
+    OBJECT *carried;
+    int gun;
+    OBJECT *veh;
+    int dist;
+    int seat;
+    int kind;
+
+    if (OBJ_FIELD(obj, int *, 0xdc)) {
+        kind = OBJ_FIELD(obj, int *, 0xdc)[0x2c / 4];
+        if (kind != 5 && kind != 1 && kind != 0)
+            return;
+    }
+    if (obj->attached) {
+        if (g_Unknown9d84a8)
+            return;
+        if (!obj->attached->def)
+            return;
+        if (obj->attached->def->flags & 0x20)
+            SendControl(obj, obj->attached, 2);
+        else
+            SendControl(obj, obj->attached, 1);
+        return;
+    }
+    carried = CarriedObject(obj);
+    if (carried) {
+        if (!AboveGround(carried) && !g_Unknown9d84a8)
+            SendControl(obj, carried, 0);
+        return;
+    }
+    if (FindControl(obj, &veh, &gun, &seat, &dist))
+        UseControl(obj, veh, gun, seat);
+}
+
+// Asks for a control: a client sends the request, the host answers it
+// itself.
+inline void AskControl(OBJECT *obj, OBJECT *veh, int seat, int kind)
+{
+    CTRLMSG m;
+
+    m.obj = OBJINDEX(obj);
+    m.seat = seat;
+    m.veh = OBJINDEX(veh);
+    m.kind = kind;
+    if (!g_Replay) {
+        NetSend(0x26, 1, -1, &m, sizeof(m));
+        if (kind == 0 && g_Replay)
+            Unknown47c8c0(obj, veh, seat);
+        return;
+    }
+    FindPlayer(obj);
+    MsgAskControl(0, &m);
+}
+
+#pragma auto_inline(off)
+
+// 0x430950: a soldier takes a control of a vehicle (0: the controls, 1: a
+// seat, 2: a gun).
+// near: retail inlines MsgAskControl (0x4310e0) into each case; ours
+// calls it (485 bytes of 1159).
+void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
+{
+    switch (kind) {
+    case 0:
+        AskControl(obj, veh, seat, 0);
+        break;
+    case 1:
+        AskControl(obj, veh, seat, 1);
+        break;
+    case 2:
+        if (obj == g_Player && (g_PlayerFlag20 || g_PlayerFlag40)) {
+            g_Msg.len = BuildStopMsg(g_Msg.data, 0x400, 0xad);
+            NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        }
+        AskControl(obj, veh, seat, 2);
+        break;
+    }
+}
+
+#pragma auto_inline(on)
+
 // 0x430de0: the player asks the server for a control of a vehicle.
 void SendControl(OBJECT *obj, OBJECT *veh, int kind)
 {
@@ -360,8 +445,8 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
         Unknown4d4480(obj, veh);
         if (g_Replay) {
-            g_9e4798 = 0xc;
-            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+            g_SendFlags = 0xc;
+            ServerSend(0x48, 1, -1, &m, sizeof(m));
         }
         break;
     case 1:
@@ -370,8 +455,8 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.kind = 1;
         Unknown45c0d0(obj, veh);
         if (g_Replay) {
-            g_9e4798 = 0xc;
-            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+            g_SendFlags = 0xc;
+            ServerSend(0x48, 1, -1, &m, sizeof(m));
         }
         break;
     case 0:
@@ -380,8 +465,8 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.kind = 0;
         Unknown47ca40(obj, veh);
         if (g_Replay) {
-            g_9e4798 = 0xc;
-            Unknown49fcd0(0x48, 1, -1, &m, sizeof(m));
+            g_SendFlags = 0xc;
+            ServerSend(0x48, 1, -1, &m, sizeof(m));
         }
         break;
     }
@@ -434,8 +519,8 @@ void MsgAskControl(int from, void *data)
         goto refuse;
     }
     if (ok) {
-        g_9e4798 = 0xc;
-        Unknown49fcd0(0x47, 1, -1, m, sizeof(*m));
+        g_SendFlags = 0xc;
+        ServerSend(0x47, 1, -1, m, sizeof(*m));
         return;
     }
 refuse:
@@ -444,9 +529,9 @@ refuse:
     if (g_Player == obj)
         OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
     Unknown4d4480(obj, veh);
-    g_9e4798 = 4;
+    g_SendFlags = 4;
     // retail bug: the answer is the address of the pointer, not the message
-    Unknown49fcd0(0x48, 1, -1, &m, sizeof(*m));
+    ServerSend(0x48, 1, -1, &m, sizeof(*m));
 }
 
 // 0x4311f0: the message of the server: a soldier leaves a control.
@@ -493,9 +578,93 @@ void MsgAskLeave(int from, CTRLMSG *m)
         return;
     }
     if (ok) {
-        g_9e4798 = 0xc;
-        Unknown49fcd0(0x48, 1, -1, m, sizeof(*m));
+        g_SendFlags = 0xc;
+        ServerSend(0x48, 1, -1, m, sizeof(*m));
     }
+}
+
+// The message of the links of an object: the object, the object that it
+// is attached to (+0x130), the object that carries it (+0x13c) and the
+// object at +0x134 (the indexes + 1; 0: none).
+struct LINKMSG {
+    unsigned short obj;                         // +0x00
+    unsigned short attach;                      // +0x02
+    unsigned short carrier;                     // +0x04
+    unsigned short link;                        // +0x06
+};
+
+// 0x431310: the message of the server: the links of an object. The client
+// asks for the objects that it does not know, and for the next linked
+// object of g_ObjectsB.
+// near: retail keeps id in the upper half of the slot of m (16-bit
+// stores); ours stores 32 bits.
+void MsgObjLinks(int from, LINKMSG *m)
+{
+    OBJECT *obj, *carrier, *attach, *link, *p;
+    short id;
+    int i;
+
+    obj = OBJAT(m->obj);
+    carrier = m->carrier ? OBJAT(m->carrier - 1) : 0;
+    attach = m->attach ? OBJAT(m->attach - 1) : 0;
+    link = m->link ? OBJAT(m->link - 1) : 0;
+    if (obj->unknown134 && (OBJECT *)obj->unknown134 != link) {
+        id = OBJINDEX(obj->unknown134);
+        NetSend(0x2a, 1, -1, &id, 2);
+    }
+    if (obj->attached && obj->attached != attach) {
+        id = OBJINDEX(obj->attached);
+        NetSend(0x2a, 1, -1, &id, 2);
+    }
+    obj->attached = attach;
+    obj->unknown134 = (int)link;
+    obj->carrier = carrier;
+    if (attach && (OBJECT *)attach->unknown134 != obj) {
+        id = OBJINDEX(attach);
+        NetSend(0x2a, 1, -1, &id, 2);
+    }
+    if (obj->unknown134 && ((OBJECT *)obj->unknown134)->attached != obj) {
+        id = OBJINDEX(obj->unknown134);
+        NetSend(0x2a, 1, -1, &id, 2);
+    }
+    if (g_NextLink.i < g_NumObjectsB) {
+        g_NextLink.i++;
+        for (i = g_NextLink.i, p = &g_ObjectsB[i]; i <= g_NumObjectsB; i++, p++) {
+            if (p->def && (p->def->flags & 0x60)) {
+                id = OBJINDEX(p);
+                NetSend(0x2a, 1, -1, &id, 2);
+                if (p->unknown134) {
+                    id = OBJINDEX(p->unknown134);
+                    NetSend(0x2a, 1, -1, &id, 2);
+                }
+                g_NextLink.i = i;
+                break;
+            }
+        }
+        if (g_NextLink.i == i)
+            return;
+    }
+    g_NextLink.i = 0xffff;
+}
+
+// 0x431580: the server tells a client the links of an object.
+void SendObjLinks(int to, unsigned short *id)
+{
+    LINKMSG m;
+    OBJECT *obj;
+
+    memset(&m, 0, sizeof(m));
+    obj = OBJAT(*id);
+    m.obj = *id;
+    if (obj->attached)
+        m.attach = OBJINDEX(obj->attached) + 1;
+    if (obj->unknown134)
+        m.link = OBJINDEX(obj->unknown134) + 1;
+    if (obj->carrier)
+        m.carrier = OBJINDEX(obj->carrier) + 1;
+    g_SendFlags = 1;
+    g_SendTo = to;
+    ServerSend(0x52, 1, -1, &m, sizeof(m));
 }
 
 }

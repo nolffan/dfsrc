@@ -4,10 +4,12 @@
 // its zoom.
 // Reconstructed for dfsrc from dfbhd.exe (0x42fa10..0x42fef0; the
 // boundaries are those of the map, not proven). The name of the file is
-// ours. Written so far: 0x42fc80..0x42fef0.
+// ours.
 
+#include <string.h>
 #include "object.h"
 #include "cmap.h"
+#include "nlib.h"
 
 extern int g_CmapBuildings;                                  // 0x7cfea0
 extern int g_CmapVehicles;                                   // 0x7cfea4
@@ -19,8 +21,60 @@ extern int g_CmapSendToAll;                                  // 0x7cfebc
 extern int g_CmapZoom;                                       // 0x96c3fc
 extern int g_CmapPerm;                                       // 0x96c408
 extern int g_Unknown715720;                                  // 0x715720
+extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
+extern int g_9f1fc4;                                         // 0x9f1fc4
+extern TEXTRES *g_MissionText;                               // 0xa146e4
+extern FONT g_SmallFont;                                     // 0x95b9bc
+extern char g_7d3fa0[];                                      // 0x7d3fa0, the text of the right side
+extern int g_Scroll4, g_Scroll5;                             // 0x7cfed0, 0x7cfed4
 
 extern "C" {
+char *ExpandNames(char *text);                               // 0x42d770
+void CmapScroll4(void);                                      // 0x4304c0
+void CmapScroll5(void);                                      // 0x4304d0
+
+// 0x42fa10: the briefing page of the command map: the text MBBRIEF of the
+// mission (MenuText of the mission's name) and the text at 0x7d3fa0, each
+// with a scroll bar.
+void CmapBriefing(VIEWPORT *v)
+{
+    char *text;
+    SCROLLBAR *s;
+    TEXTENTRY *e;
+    char name[16];
+    int n;
+
+    text = g_NoText;
+    memset(name, 0, sizeof(name));
+    strncpy(name, g_9f1f62, 6);
+    if (!g_9f1fc4) {
+        e = text_Find(g_MissionText, "MBBRIEF", name);
+        if (e && e->text)
+            text = ExpandNames(e->text);
+    }
+    RemoveButtons(0);
+    if (!g_NumScrollBars) {
+        RemoveButtons(2);
+        s = NewBar(v, 0x260, 0xd8, 0x2c0, CmapScroll4, 0x14, 0x10);
+        s->pos = g_Scroll4;
+        PlaceThumb(s);
+        s = NewBar(v, 0x3b0, 0xd8, 0x2c0, CmapScroll5, 0x14, 0x10);
+        s->pos = g_Scroll5;
+        PlaceThumb(s);
+    }
+    n = DrawWrapped(v, text, &g_SmallFont, 0x40, 0xd8, 0x260, 0x2c0, 0x9600, g_Scroll4, 0);
+    g_ScrollBars[0].min = 0;
+    g_ScrollBars[0].max = n + 1;
+    g_ScrollBars[0].page = 0x12;
+    PlaceThumb(&g_ScrollBars[0]);
+    n = DrawWrapped(v, g_7d3fa0, &g_SmallFont, 0x2c0, 0xd8, 0x3c0, 0x2c0, 0x9600, g_Scroll5, 1);
+    g_ScrollBars[1].min = 0;
+    g_ScrollBars[1].max = n + 1;
+    g_ScrollBars[1].page = 0x12;
+    PlaceThumb(&g_ScrollBars[1]);
+    DrawButtons(v);
+    DrawScrollBars(v);
+}
 
 // 0x42fc80: the button of the buildings (state 0: it was pressed).
 void CmapBuildings(int up)

@@ -1,0 +1,516 @@
+// airweapons.cpp -- the helicopters of the player, part 1: the limits of
+// the loadout (the settings of the server or of the player), the default
+// loadouts, the update of the view of the player's helicopter, the matrix
+// and the eye of a helicopter, the missiles and the flares (AI_STINGER,
+// WPN_HYDRA70, WPN_Hellfire, WPN_FLARE, c4ctrl.cfg, .ldo).
+// Reconstructed for dfsrc from dfbhd.exe (0x433010..0x435e60). The name
+// of the file is ours. The .bss that these functions use is between the
+// .bss of helicopter.cpp (0x7f2c90, 0x7f2d20..0x7f2d28): the two files can
+// be one object (not proven).
+
+#include <string.h>
+#include <stdlib.h>
+#include "dialog.h"
+#include "vehicle.h"
+
+// The loadout that the player permits (0x71e4f0): not 0, the weapon can
+// be used.
+struct AIRCONFIG {
+    unsigned char gun;                          // +0x00
+    unsigned char hellfire;                     // +0x01
+    unsigned char hydra;                        // +0x02
+    unsigned char stinger;                      // +0x03
+    unsigned char wings;                        // +0x04
+};
+
+extern unsigned char g_AirCfg[8];                                // 0x71e4f0
+extern int g_SvrGun;                                         // 0x9f22b0, the same from the server
+extern int g_SvrHellfire;                                    // 0x9f22b4
+extern int g_SvrHydra;                                       // 0x9f22b8
+extern int g_SvrStinger;                                     // 0x9f22bc
+extern int g_SvrWings;                                       // 0x9f22c0
+extern int g_9f212c;                                         // 0x9f212c
+extern unsigned int g_FrameCount;                            // 0xa0339c
+extern int g_HealSound;                                      // 0xa0201c
+extern MATRIX g_PartMatrices[50];                            // 0x96dec8
+extern WEAPON g_HeliWeapon;                                  // 0x7f2d28
+
+// The gauges of the cockpit (0xb5bb8c..).
+extern int g_GaugeCollective;                                // 0xb5bb8c
+extern int g_GaugeB90;                                       // 0xb5bb90
+extern int g_GaugeB94;                                       // 0xb5bb94
+extern int g_GaugeB98;                                       // 0xb5bb98
+extern int g_GaugeB9c;                                       // 0xb5bb9c
+extern int g_GaugeSpeed;                                     // 0xb5bba8
+extern int g_GaugeBac;                                       // 0xb5bbac
+extern int g_GaugeViewX;                                     // 0xb5bbb0
+extern int g_GaugeViewY;                                     // 0xb5bbb4
+extern int g_GaugeBb8;                                       // 0xb5bbb8
+extern int g_GaugeBbc;                                       // 0xb5bbbc
+extern int g_GaugeBc0;                                       // 0xb5bbc0
+extern int g_GaugeBc4;                                       // 0xb5bbc4
+extern int g_GaugeC04;                                       // 0xb5bc04
+extern int g_GaugeC08;                                       // 0xb5bc08
+
+extern "C" {
+void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+void RotateMatrix(MATRIX *m, int x, int y, int z);           // 0x55fe00
+void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80
+int HasWingmen(void);                                        // 0x4cf0f0
+}
+
+#define OBJ_SHORT(o, off) OBJ_FIELD(o, short, off)
+#define OBJ_MATRIX(o) (&OBJ_FIELD(o, MATRIX, 0x88))
+
+extern "C" {
+
+void UpdateHeli(OBJECT *obj);
+
+// 0x433010, 0x433020, 0x433030: the empty initialisers of the object.
+
+// 0x433040: takes from the bays of a helicopter the weapons that the
+// settings do not permit.
+void LimitLoadout(OBJECT *obj)
+{
+    HELI *h = HELIOF(obj);
+    int gun, hellfire, hydra, stinger, wings;
+    int i;
+
+    if (g_Replay) {
+        hydra = g_SvrHydra;
+        stinger = g_SvrStinger;
+        gun = g_SvrGun;
+        hellfire = g_SvrHellfire;
+        wings = g_SvrWings;
+    } else {
+        gun = g_AirCfg[0];
+        hellfire = g_AirCfg[1];
+        hydra = g_AirCfg[2];
+        stinger = g_AirCfg[3];
+        wings = g_AirCfg[4];
+    }
+    if (!wings)
+        h->flags &= ~HELI_WINGS;
+    if (!gun)
+        h->rounds = 0;
+    else if (g_9f217c == -1)
+        h->rounds = 999;
+    else
+        h->rounds = 500;
+    for (i = 0; i < HELI_BAYS; i++) {
+        if (!wings && i > 5)
+            h->bays[i] = 0;
+        switch (h->bays[i] & 0xf) {
+        case 6:
+            if (!gun)
+                h->bays[i] = 0;
+            break;
+        case 3:
+            if (!hellfire)
+                h->bays[i] = 0;
+            break;
+        case 1:
+            if (!hydra)
+                h->bays[i] = 0;
+            break;
+        case 5:
+            if (!stinger)
+                h->bays[i] = 0;
+            break;
+        case 9:
+            break;
+        default:
+            h->bays[i] = 0;
+            break;
+        }
+    }
+}
+
+// 0x433160: puts a permitted weapon into each empty bay.
+void FillLoadout(OBJECT *obj)
+{
+    HELI *h = HELIOF(obj);
+    int hellfire, hydra, stinger, wings;
+    int i;
+
+    if (g_Replay) {
+        hellfire = g_SvrHellfire;
+        hydra = g_SvrHydra;
+        stinger = g_SvrStinger;
+        wings = g_SvrWings;
+    } else {
+        hellfire = g_AirCfg[1];
+        hydra = g_AirCfg[2];
+        stinger = g_AirCfg[3];
+        wings = g_AirCfg[4];
+    }
+    for (i = 0; i < HELI_BAYS; i++) {
+        if (!wings && i > 5)
+            h->bays[i] = 0;
+        else if (!h->bays[i]) {
+            if (hydra)
+                h->bays[i] = 0x29;
+            else if (hellfire)
+                h->bays[i] = 0x43;
+            else if (stinger)
+                h->bays[i] = 0x15;
+        }
+    }
+}
+
+// 0x433210: the update of a helicopter; for the player's, a quarter of
+// the turn and of the move of each frame goes to the matrix of the view.
+void UpdateHeliView(OBJECT *obj)
+{
+    if (!(g_FrameCount & 3))
+        UpdateHeli(obj);
+    HELI *h = HELIOF(obj);
+    if (g_Player != obj)
+        return;
+    h->viewx += (h->viewdx + 2) >> 2;
+    h->viewy += (h->viewdy + 2) >> 2;
+    OBJ_MATRIX(obj)->m[3] += (obj->aim.x + 2) >> 2;
+    OBJ_MATRIX(obj)->m[7] += (obj->aim.y + 2) >> 2;
+    OBJ_MATRIX(obj)->m[11] += (obj->aim.z + 2) >> 2;
+    RotateMatrix(OBJ_MATRIX(obj), (obj->motion[3] + 2) >> 2, (obj->motion[4] + 2) >> 2,
+                 (obj->motion[5] + 2) >> 2);
+    CopyMatrix(&obj->place, OBJ_MATRIX(obj));
+    obj->flags |= 0x80000;
+    UpdateListener();
+}
+
+// 0x433d60: the matrices of the parts of a helicopter (the model's
+// matrix function): all are the matrix of the object.
+MATRIX *HeliMatrix(MESH *mesh, OBJECT *obj, int flags)
+{
+    int i;
+
+    if (obj->flags & 0x80000)
+        g_PartMatrices[0] = *OBJ_MATRIX(obj);
+    else if (obj->unknown12c)
+        PlaceMatrixEx(&g_PartMatrices[0], &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(&g_PartMatrices[0], &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(&g_PartMatrices[0], &obj->place);
+    g_PartMatrices[0].m[15] = 0;
+    for (i = 1; i < mesh->numparts; i++)
+        g_PartMatrices[i] = g_PartMatrices[0];
+    return g_PartMatrices;
+}
+
+// 0x433e10: the place of the eye of a helicopter (the first point of its
+// model; with the 0x9f212c flags 1 and 4, the second one).
+void HeliEye(OBJECT *obj, PLACE *place)
+{
+    MODEL *model;
+    MESH *mesh;
+    MATRIX m;
+    VECTOR v;
+    int x, y;
+
+    if (!obj->def)
+        return;
+    model = (MODEL *)OBJ_FIELD(obj->def, MODEL *, 0x100);
+    if (!model) {
+        model = obj->model;
+        if (!model)
+            return;
+    }
+    mesh = model->mesh;
+    m = *OBJ_MATRIX(obj);
+    y = OBJ_SHORT(obj, 0x1c2) << 16;
+    x = OBJ_SHORT(obj, 0x1c0) << 16;
+    if ((g_9f212c & 1) && (g_9f212c & 4)) {
+        v.x = OBJ_FIELD(mesh, int *, 0x54)[6];
+        v.y = OBJ_FIELD(mesh, int *, 0x54)[7];
+        v.z = OBJ_FIELD(mesh, int *, 0x54)[8];
+    } else {
+        v.x = OBJ_FIELD(mesh, int *, 0x54)[9];
+        v.y = OBJ_FIELD(mesh, int *, 0x54)[10];
+        v.z = OBJ_FIELD(mesh, int *, 0x54)[11];
+    }
+    TransformPoint(&m, &v, &v);
+    if (!(HELIOF(obj)->flags & 0x4000) && (g_9f212c & 1)) {
+        x = 0;
+        y = 0;
+    }
+    RotateMatrix(&m, x, y, 0);
+    CopyMatrix(place, &m);
+    place->pos = v;
+}
+
+// 0x433f10: heals a helicopter (the sound when its health grew).
+void HealHeli(OBJECT *obj)
+{
+    HELI *h = HELIOF(obj);
+    int health = obj->health;
+
+    HealObject(obj);
+    h->unknown62 = 0;
+    if (health < obj->health)
+        QueueRadio(obj, g_HealSound);
+}
+
+// 0x433f50: a default loadout (2: Hellfires, 3: Stingers, 4: Hydras,
+// other: a mix).
+void DefaultLoadout(OBJECT *obj, int kind)
+{
+    HELI *h = HELIOF(obj);
+    int i;
+
+    if (g_9f217c == -1)
+        h->rounds = 999;
+    else
+        h->rounds = 500;
+    h->unknown67 = (char)200;
+    switch (kind) {
+    case 2:
+        h->flags |= HELI_WINGS;
+        for (i = 0; i < HELI_BAYS; i++)
+            SetBay(obj, 3, i);
+        break;
+    case 3:
+        h->flags |= HELI_WINGS;
+        for (i = 0; i < HELI_BAYS; i++)
+            SetBay(obj, 5, i);
+        break;
+    case 4:
+        h->flags |= HELI_WINGS;
+        for (i = 0; i < HELI_BAYS; i++)
+            SetBay(obj, 1, i);
+        break;
+    default:
+        h->flags |= HELI_WINGS;
+        for (i = 0; i < 6; i++)
+            SetBay(obj, 3, i);
+        SetBay(obj, 5, 6);
+        SetBay(obj, 5, 7);
+        SetBay(obj, 1, 8);
+        SetBay(obj, 1, 9);
+        SetBay(obj, 5, 10);
+        SetBay(obj, 5, 11);
+        SetBay(obj, 1, 12);
+        SetBay(obj, 1, 13);
+        break;
+    }
+}
+
+// 0x434070: the gauges of the cockpit of a helicopter.
+void HeliGauges(OBJECT *obj)
+{
+    HELI *h = HELIOF(obj);
+    int c;
+    unsigned short x;
+
+    c = obj->motion[3] >> 8;
+    if (c < -0x7fff)
+        c = -0x7fff;
+    else if (c > 0x7fff)
+        c = 0x7fff;
+    c += 0x8000;
+    if (!(h->flags & 0x10000))
+        c = 0x8000;
+    g_GaugeCollective = c;
+    g_GaugeB90 = h->gauges[0];
+    g_GaugeB94 = h->gauges[1];
+    g_GaugeB98 = h->gauges[2];
+    g_GaugeB9c = h->gauges[3];
+    g_GaugeSpeed = h->unknown08 >> 16;
+    g_GaugeViewX = h->viewx;
+    g_GaugeViewY = h->viewy;
+    g_GaugeBb8 = h->unknown3c;
+    g_GaugeBbc = h->unknown3e;
+    g_GaugeBc0 = h->unknown40;
+    x = h->unknown42;
+    if (x < 0x7fff && x > 0x57c)
+        x = 0x57c;
+    g_GaugeBc4 = x;
+}
+
+// 0x434750: the gauges of the cockpit of a vehicle that has an AI.
+void VehicleGauges(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    unsigned short x;
+
+    if (ai) {
+        g_GaugeBc0 = -OBJ_FIELD(ai, int, 0x1dc) >> 16;
+        g_GaugeC04 = OBJ_FIELD(ai, int, 0x1c8);
+        g_GaugeC08 = OBJ_FIELD(ai, int, 0x1cc);
+        x = OBJ_FIELD(ai, unsigned int, 0x1e0) >> 16;
+        if (x < 0x7fff && x > 0x57c)
+            x = 0x57c;
+        g_GaugeBc4 = x;
+    }
+    x = 0xffff - OBJ_FIELD(obj, unsigned short, 0x1dc);
+    g_GaugeSpeed = (obj->unknown190 >> 16) & 0xffff;
+    g_GaugeBac = (obj->unknown190 >> 16) & 0xffff;
+    g_GaugeB94 = x;
+    g_GaugeB90 = x;
+    g_GaugeB98 = x;
+    g_GaugeCollective = 0x8000;
+    g_GaugeB9c = 0xffff;
+    g_GaugeViewX = 0;
+    g_GaugeViewY = 0;
+    g_GaugeBb8 = 0;
+    g_GaugeBbc = 0;
+}
+
+// 0x434d60: the next weapon of a helicopter (dir > 0) or the one before:
+// 1 Stinger, 3 Hydra, 5 Hellfire, 6 and 8 the gun, 7 the artillery (8:
+// the player has a team).
+void NextHeliWeapon(OBJECT *obj, int dir)
+{
+    WEAPONDEF *def;
+    int n;
+    int w;
+    int x;
+
+    if (!dir || !obj)
+        return;
+    switch (OBJ_SHORT(obj, 0xf4)) {
+    case 3:
+        n = dir > 0 ? 1 : 6;
+        break;
+    case 1:
+        n = dir > 0 ? 5 : 3;
+        break;
+    case 5:
+        n = dir > 0 ? 7 : 1;
+        break;
+    case 7:
+        if (dir > 0)
+            n = HasWingmen() ? 8 : 6;
+        else
+            n = 5;
+        break;
+    case 8:
+        n = dir > 0 ? 6 : 5;
+        break;
+    default:
+        if (dir > 0)
+            n = 3;
+        else
+            n = HasWingmen() ? 8 : 7;
+        break;
+    }
+    switch (n) {
+    case 6:
+    case 8:
+        w = FindWeaponIndex("WPN_20MM");
+        break;
+    case 3:
+        w = FindWeaponIndex("WPN_HYDRA70");
+        break;
+    case 1:
+        w = FindWeaponIndex("WPN_Stinger");
+        break;
+    case 5:
+        w = FindWeaponIndex("WPN_HELLFIRE");
+        break;
+    case 7:
+        w = FindWeaponIndex("WPN_ARTY");
+        break;
+    }
+    if (w == -1)
+        w = FindWeaponIndex("WPN_20MM");
+    OBJ_SHORT(obj, 0xf4) = n;
+    obj->weapondef = w;
+    if (obj == g_Player) {
+        def = WeaponDef(w);
+        if (def) {
+            SetWeapon(&g_HeliWeapon, def, obj);
+            OBJ_FIELD(obj, WEAPON *, 0xdc) = &g_HeliWeapon;
+        } else
+            OBJ_FIELD(obj, WEAPON *, 0xdc) = 0;
+    }
+    if (!obj->info->target) {
+        def = WeaponDef(obj->weapondef);
+        x = OBJ_SHORT(obj, 0x1c0) << 16;
+        if (x > OBJ_FIELD(def, int, 0xb4))
+            x = OBJ_FIELD(def, int, 0xb4);
+        if (x < OBJ_FIELD(def, int, 0xb8))
+            x = OBJ_FIELD(def, int, 0xb8);
+        OBJ_SHORT(obj, 0x1cc) = x >> 16;
+        x = OBJ_SHORT(obj, 0x1c2) << 16;
+        if (x > OBJ_FIELD(def, int, 0xac))
+            x = OBJ_FIELD(def, int, 0xac);
+        if (x < OBJ_FIELD(def, int, 0xb0))
+            x = OBJ_FIELD(def, int, 0xb0);
+        OBJ_SHORT(obj, 0x1ce) = x >> 16;
+    }
+}
+
+// 0x434f80: the weapon of the player's helicopter from a key (2..6).
+void SelectHeliWeapon(int key, int a)
+{
+    OBJECT *obj = g_Player;
+    WEAPONDEF *def;
+    int n;
+    int w;
+    int x;
+
+    switch (key) {
+    case 2:
+        w = FindWeaponIndex("WPN_HYDRA70");
+        n = 3;
+        break;
+    case 3:
+        w = FindWeaponIndex("WPN_Stinger");
+        n = 1;
+        break;
+    case 4:
+        w = FindWeaponIndex("WPN_Hellfire");
+        n = 5;
+        break;
+    case 5:
+        w = FindWeaponIndex("WPN_ARTY");
+        n = 7;
+        break;
+    case 6:
+        w = FindWeaponIndex("WPN_20MM");
+        n = 8;
+        break;
+    default:
+        w = FindWeaponIndex("WPN_20MM");
+        n = 6;
+        break;
+    }
+    if (w == -1)
+        w = FindWeaponIndex("WPN_20MM");
+    OBJ_SHORT(obj, 0xf4) = n;
+    obj->weapondef = w;
+    if (obj == g_Player) {
+        def = WeaponDef(w);
+        if (def) {
+            SetWeapon(&g_HeliWeapon, def, obj);
+            OBJ_FIELD(obj, WEAPON *, 0xdc) = &g_HeliWeapon;
+        } else
+            OBJ_FIELD(obj, WEAPON *, 0xdc) = 0;
+    }
+    if (obj->info && !obj->info->target) {
+        def = WeaponDef(obj->weapondef);
+        if (def) {
+            x = OBJ_SHORT(obj, 0x1c0) << 16;
+            if (x > OBJ_FIELD(def, int, 0xb4))
+                x = OBJ_FIELD(def, int, 0xb4);
+            if (x < OBJ_FIELD(def, int, 0xb8))
+                x = OBJ_FIELD(def, int, 0xb8);
+            OBJ_SHORT(obj, 0x1cc) = x >> 16;
+            x = OBJ_SHORT(obj, 0x1c2) << 16;
+            if (x > OBJ_FIELD(def, int, 0xac))
+                x = OBJ_FIELD(def, int, 0xac);
+            if (x < OBJ_FIELD(def, int, 0xb0))
+                x = OBJ_FIELD(def, int, 0xb0);
+            OBJ_SHORT(obj, 0x1ce) = x >> 16;
+        } else {
+            OBJ_SHORT(obj, 0x1cc) = 0;
+            OBJ_SHORT(obj, 0x1ce) = 0;
+        }
+    }
+}
+
+}
