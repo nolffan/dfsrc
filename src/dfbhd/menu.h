@@ -34,7 +34,8 @@ struct PLAYER {
     char version[4];                            // +0x0000, "0133"
     char name[0x14 - 0x04];                     // +0x0004
     int unknown14;                              // +0x0014
-    char unknown18[0x20d4 - 0x18];
+    char unknown18[0xb4 - 0x18];
+    signed char progress[0x20d4 - 0xb4];        // +0x00b4, of the campaigns
     char macros[10][0x28];                      // +0x20d4, MACRO_0..9
     int unknown2264;                            // +0x2264
     char unknown2268[0x23c4 - 0x2268];
@@ -70,20 +71,55 @@ struct PLAYER {
     int unknown245c;                            // +0x245c
     char unknown2460[0x2464 - 0x2460];
     char loadout[5][0x258];                     // +0x2464
-    char unknown301c[0x35d8 - 0x301c];
+    char unknown301c[0x3544 - 0x301c];
+    int unknown3544;                            // +0x3544
+    char unknown3548[0x35d8 - 0x3548];
     int numKeys;                                // +0x35d8
     KEYDEF keys[190];                           // +0x35dc
 };
 
+// The header of a saved game (ReadSaveHeader, 0x428 bytes).
+struct SAVEHDR {
+    char unknown00[0x20];
+    char desc[0x50 - 0x20];                     // +0x20
+    int time;                                   // +0x50, in frames (62 a second)
+    char unknown54[0x428 - 0x54];
+};
+
 // A saved game of the list of the menus (0x730 bytes; g_Saves, 0xa3f688).
 struct SAVEGAME {
-    char name[0x20f];                           // +0x000, the file
-    char desc[0x501];                           // +0x20f
+    char name[0x10c];                           // +0x000, the file
+    unsigned int flags;                         // +0x10c, of a mission: 1, 2
+    char unknown110[0x20f - 0x110];
+    char desc[0x201];                           // +0x20f
+    void *image;                                // +0x410
+    char text[0x100];                           // +0x414
+    int unknown514;                             // +0x514
+    int unknown518;
+    char loadout[0x710 - 0x51c];                // +0x51c
     int valid;                                  // +0x710
     int selected;                               // +0x714
     char unknown718[0x720 - 0x718];
     FILETIME time;                              // +0x720, of its creation
     char unknown728[0x730 - 0x728];
+};
+
+// A weapon of the host's list of the weapons (0x78 bytes; 0x870440).
+struct WPNAVAIL {
+    int used;
+    int unknown04;
+    char *name;                                 // +0x08
+    char unknown0c[0x78 - 0x0c];
+};
+
+// A campaign of the single player game (0x12c bytes; g_Campaigns,
+// 0xa35fb8).
+struct CAMPAIGN {
+    char name[0x20];
+    int num;                                    // +0x20
+    int needed;                                 // +0x24
+    unsigned int flags;                         // +0x28
+    char unknown2c[0x12c - 0x2c];
 };
 
 // The options (dfv.cfg; g_Options, 0xa341b8, 0x538 bytes). The names
@@ -334,6 +370,55 @@ void menus_StopNetwork(void);                                // 0x4de810
 int menus_JoinSelected(BUTTONPRIM *b, int state);            // 0x4de860
 void uninitmp(SCREENITEM *s);                                // 0x4dea10
 void inithostgame(SCREENITEM *s);                            // 0x4dea80
+void ScrollListDown(BUTTONPRIM *b, int state);               // 0x4dec70
+int mpgame_scroll(SCROLLPRIM *s, int pos);                   // 0x4decb0
+void hostgame_WeapDn(BUTTONPRIM *b, int state);              // 0x4def40
+int hostgame_weap_scroll(SCROLLPRIM *s, int pos);            // 0x4def60
+int set_replay(BUTTONPRIM *b, int state);                    // 0x4defb0
+int set_delay(BUTTONPRIM *b, int state);                     // 0x4df040
+int hostgame_SelMisson(BUTTONPRIM *b, int state);            // 0x4df0d0
+void Unknown4df630(void);                                    // 0x4df630
+
+// mnusingle.cpp
+void hostgame_diff(BUTTONPRIM *b, int state);                // 0x4df740
+void hostgame_nw_login(BUTTONPRIM *b, int state);            // 0x4df7c0
+void hostgame_skins(BUTTONPRIM *b, int state);               // 0x4df800
+void hostgame_internet_speed(BUTTONPRIM *b, int state);      // 0x4df840
+void menus_Backmp(BUTTONPRIM *b, int state);                 // 0x4df8d0
+int CampaignsOpen(void);                                     // 0x4df900
+void briefing_adjust(BUTTONPRIM *b, int state);              // 0x4df9a0
+int briefing_scroll(SCROLLPRIM *s, int pos);                 // 0x4dfa00
+int misScroll_camp(SCROLLPRIM *s, int pos);                  // 0x4dfa80
+int misScroll_ia(SCROLLPRIM *s, int pos);                    // 0x4dfaf0
+int misScroll(SCROLLPRIM *s, int pos);                       // 0x4dfb60
+void misScrollDown_camp(BUTTONPRIM *b, int state);           // 0x4dfbb0
+void misScrollDown_ia(BUTTONPRIM *b, int state);             // 0x4dfc00
+void misScrollDown(BUTTONPRIM *b, int state);                // 0x4dfc50
+int SetMission(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4dfca0
+void SetMission_camp(BUTTONPRIM *b, int state);              // 0x4dfec0
+void SetMission_ia(BUTTONPRIM *b, int state);                // 0x4dfee0
+int MissionHover(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4e0010
+void MissionHoverIn_camp(BUTTONPRIM *b, int state);          // 0x4e02c0
+void MissionHoverIn_ia(BUTTONPRIM *b, int state);            // 0x4e02e0
+void MissionHoverIn(BUTTONPRIM *b, int state);               // 0x4e0300
+void newgame_HoverOut(BUTTONPRIM *b, int state);             // 0x4e0320
+void SP_changeloadout(BUTTONPRIM *b, int state);             // 0x4e0480
+void mis_UseDefaultLoadout(BUTTONPRIM *b, int state);        // 0x4e04d0
+void loadsavedgame(BUTTONPRIM *b, int state);                // 0x4e0560
+void newgame_PreStartJump(BUTTONPRIM *b, int state);         // 0x4e05a0
+void uninitnewgame(void);                                    // 0x4e14a0
+void newgame_LoadGame(BUTTONPRIM *b, int state);             // 0x4e14f0
+void exitLoadGameSP(void);                                   // 0x4e1540
+void SlotLabel(int player, int slot, char *out);             // 0x4e16b0
+void SetLoadGame(BUTTONPRIM *b, int state);                  // 0x4e17a0
+void loadgame_Start(BUTTONPRIM *b, int state);               // 0x4e1870
+void loadgame_image(BUTTONPRIM *b, int state);               // 0x4e1930
+void menus_backloadout(BUTTONPRIM *b, int state);            // 0x4e19e0
+void newgame_Start(BUTTONPRIM *b, int state);                // 0x4e0370
+void Unknown4721d0(int player, char *dir, int slot, char *file); // 0x4721d0
+void Unknown4bf260(char *name);                              // 0x4bf260
+void Unknown4e1180(char *loadout);                           // 0x4e1180
+void Unknown45eb10(char *loadout);                           // 0x45eb10
 void Unknown4e1020(int a, char *name, int c);                // 0x4e1020
 int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
@@ -432,5 +517,25 @@ extern int g_a357ec;                                         // 0xa357ec
 extern int g_a78e8c;                                         // 0xa78e8c
 extern int g_aa7a40;                                         // 0xaa7a40
 extern TEXTRES *g_ErrText;                                   // 0x95b8d0
+extern int g_NumWpnAvail;                                    // 0x870128
+extern WPNAVAIL g_WpnAvail[];                                // 0x870440
+extern SCROLLPRIM *g_a35644;                                 // 0xa35644
+extern char g_a34850[];                                      // 0xa34850
+extern char g_a356ec[];                                      // 0xa356ec
+extern int g_a78e88;                                         // 0xa78e88
+extern CAMPAIGN g_Campaigns[];                               // 0xa35fb8
+extern int g_a3484c;                                         // 0xa3484c
+extern int g_a348d4;                                         // 0xa348d4
+extern int g_a3f5fc;                                         // 0xa3f5fc
+extern int g_a35800;                                         // 0xa35800
+extern SAVEGAME *g_CurMission;                               // 0xa3f680
+extern int g_a35fb4;                                         // 0xa35fb4
+extern IMAGEPRIM g_SlotImages[9];                            // 0xa35888
+extern int g_a35884;                                         // 0xa35884
+extern char g_9f1f62[];                                      // 0x9f1f62
+extern int g_LoadoutPrimary;                                 // 0x872040
+extern int g_LoadoutSecondary;                               // 0x87012c
+extern int g_LoadoutAccessory;                               // 0x8700a0
+extern char g_a3537c[];                                      // 0xa3537c
 
 #endif

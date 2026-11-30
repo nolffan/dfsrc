@@ -470,12 +470,6 @@ void initloadgame(void)
     g_aa7a40 = 0;
 }
 
-// The header of a saved game (ReadSaveHeader, 0x428 bytes).
-struct SAVEHDR {
-    char unknown00[0x20];
-    char desc[0x428 - 0x20];                    // +0x20
-};
-
 // 0x4dc940: the saved games (*.bmx), the newest first.
 int FindSaves(void)
 {
@@ -937,4 +931,143 @@ void uninitmp(SCREENITEM *s)
             ((int (*)(BUTTONPRIM *, int))b->callbackFn)(b, 1);
         g_a356e8 = 0;
     }
+}
+
+// 0x4dec70: the buttons "ScrollListDown" and "ScrollListUp".
+void ScrollListDown(BUTTONPRIM *b, int state)
+{
+    if (state) {
+        scroll_Move(b->scroll, state);
+        g_a34840 = b->scroll->pos;
+    }
+}
+
+// 0x4decb0: the scroll bar "mpgame_scroll": the list of the games (ten
+// buttons, PARAM1 and the index).
+int mpgame_scroll(SCROLLPRIM *s, int pos)
+{
+    char name[256];
+    char *p;
+    BUTTONPRIM *b;
+    int i;
+
+    if (pos == -1) {
+        s->pos = 0;
+        strcpy(g_a34850, s->name);
+        strcpy(g_a356ec, s->button);
+        return g_NumSaves;
+    }
+    if (g_a34840 != s->pos) {
+        g_a34840 = s->pos;
+        p = g_Saves[g_a34840].text;
+        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+            sprintf(name, "%s%d", g_a356ec, i);
+            b = button_Find(name);
+            if (b) {
+                if (*p)
+                    strncpy(b->unknown1e8, p, 0xff);
+                else
+                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+            }
+        }
+    }
+    return 0;
+}
+
+// 0x4def40: the buttons "hostgame_WeapDn" and "hostgame_WeapUp".
+void hostgame_WeapDn(BUTTONPRIM *b, int state)
+{
+    if (state)
+        scroll_Move(b->scroll, state);
+}
+
+// 0x4def60: the scroll bar "hostgame_weap_scroll": the weapons.
+int hostgame_weap_scroll(SCROLLPRIM *s, int pos)
+{
+    int n;
+    int i;
+
+    if (pos == -1) {
+        n = 0;
+        for (i = 0; i < g_NumWpnAvail; i++) {
+            if (g_WpnAvail[i].used)
+                n++;
+        }
+        g_a35644 = s;
+        s->pos = 0;
+        s->max = n;
+        return n;
+    }
+    Unknown4df630();
+    return 0;
+}
+
+// 0x4defb0: the button "set_replay".
+int set_replay(BUTTONPRIM *b, int state)
+{
+    if (!b)
+        return 0;
+    switch (state) {
+    case 0:
+        b->unknown2ec = g_Options.replay;
+        break;
+    case 1:
+        g_Options.replay += atoi(b->param1);
+        if (g_Options.replay > 2)
+            g_Options.replay = 0;
+        else if (g_Options.replay < 0)
+            g_Options.replay = 2;
+        b->unknown2ec = g_Options.replay;
+        break;
+    }
+    return 1;
+}
+
+// 0x4df040: the button "set_delay".
+int set_delay(BUTTONPRIM *b, int state)
+{
+    if (!b)
+        return 0;
+    switch (state) {
+    case 0:
+        b->unknown2ec = g_Options.startdelay;
+        break;
+    case 1:
+        g_Options.startdelay += (int)atof(b->param1);
+        if (g_Options.startdelay > 3)
+            g_Options.startdelay = 0;
+        else if (g_Options.startdelay < 0)
+            g_Options.startdelay = 3;
+        b->unknown2ec = g_Options.startdelay;
+        break;
+    }
+    return 1;
+}
+
+// 0x4df0d0: the button "hostgame_SelMisson": a mission of the list.
+int hostgame_SelMisson(BUTTONPRIM *b, int state)
+{
+    int i;
+
+    i = atoi(b->param1) + g_a34840;
+    switch (state) {
+    case 0:
+        if (!g_Saves[i].name[0]) {
+            b->state = 3;
+            return 0;
+        }
+        if (i == g_a348d0) {
+            if (b->state != 2) {
+                b->state = 2;
+                MissionHoverIn(b, 1);
+            }
+        } else if (b->state == 3 || b->state == 2) {
+            b->state = 0;
+        }
+        break;
+    case 1:
+        g_a348d0 = i;
+        break;
+    }
+    return 0;
 }
