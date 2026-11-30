@@ -3,6 +3,8 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4884f0..0x48b350). The name of
 // the file is ours.
 
+#include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <string>
 #include "action.h"
@@ -21,6 +23,17 @@ void InitOverlayMenu(void);                                  // 0x4e9990
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 
 int PlayerCanFire(OBJECT *obj);
+void HudHitMark(OBJECT *obj, VECTOR *pos, int color);        // 0x50afb0
+void PlayerHitFlash(OBJECT *obj, VECTOR *pos);
+WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from); // 0x4c90e0
+int BuildInt2(int *buf, int size, int a, int b);             // 0x423340
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
+void SelectWeapon(WEAPON *w);                                // 0x487270
+int PickupWeapon(OBJECT *obj, OBJECT *item);
+void ToggleScope(void);
+int Distance(int a, int b, int c);                           // 0x55e6a0
+void NearestBase(void);
+void LowerWeapon(int raise);
 void ResetZoom(void);
 int WeaponMode1(void);
 int WeaponMode2(void);
@@ -36,6 +49,19 @@ void ToggleOverlayMenu(void);
 
 extern int g_9f72e0;                                         // 0x9f72e0
 extern int g_7f2dd0;                                         // 0x7f2dd0
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_GameType;                                       // 0x9f21a4
+extern VIEWSTATE g_View;                                     // 0x96b618 (waypoint.cpp)
+extern VIEWSTATE g_View2;                                    // 0x96c230 (waypoint.cpp)
+
+// A message to send (client.h).
+struct MSGBUF {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+extern char g_HudObjects[];                                  // 0xb63e10, 100 bytes each
 
 // The player and his weapons (P1 and P7 declare the fields as globals of
 // their own: g_Player, g_Ammo, g_SlotAmmo...).
@@ -81,6 +107,31 @@ int PlayerCanFire(OBJECT *obj)
         }
     }
     return 1;
+}
+
+// 0x488cc0: the scope of the weapon of the player in or out (the places
+// at WEAPONDEF+0x7c and +0x94).
+void ToggleScope(void)
+{
+    WEAPONDEF *def;
+
+    if (g_PlayerState.player && CURWEAPON(g_PlayerState.player)
+        && (def = CURWEAPON(g_PlayerState.player)->def) != 0 && (def->flags & 3) && !g_View.moving) {
+        if (g_PlayerState.unknown150) {
+            if (!g_View.start)
+                g_View.Move(0xf, (VECTOR *)((char *)def + 0x94), (PLACE *)((char *)def + 0x7c));
+            else
+                g_View.Move(1, (VECTOR *)((char *)def + 0x94), (PLACE *)((char *)def + 0x7c));
+            g_View.zoom = 0;
+            g_PlayerState.unknown150 = 0;
+            g_View.start = 1;
+            return;
+        }
+        g_View.zoom = 1;
+        def = CURWEAPON(g_PlayerState.player)->def;
+        g_View.Move(0xf, (VECTOR *)((char *)def + 0x7c), (PLACE *)((char *)def + 0x94));
+        g_View.start = 0;
+    }
 }
 
 // 0x4889f0: the zoom of the player back to 1.
@@ -131,6 +182,36 @@ void SetTarget(OBJECT *obj)
         g_PlayerState.unknown240 = (int)obj;
 }
 
+// 0x489200: in the games of the types 7 and 8, the nearest base of the
+// side of the player (the object types 0xffb and 0xffd) is his target.
+// near: retail keeps the pointer and the counter of the loop in stack
+// slots and loads the player again after the call.
+void NearestBase(void)
+{
+    int best;
+    int i;
+    OBJECT **p;
+    OBJECT *b;
+    int d;
+
+    if ((g_GameType == 7 || g_GameType == 8) && g_PlayerState.unknown23c > 1) {
+        best = 0x7fffffff;
+        for (i = 0, p = g_PlayerState.objects; i < g_PlayerState.unknown23c; i++, p++) {
+            b = *p;
+            if (b && b->def && !(b->flags & 2)
+                && (g_PlayerState.player->side != 2 || b->def->kind == 0xffb)
+                && (g_PlayerState.player->side != 1 || b->def->kind == 0xffd)) {
+                d = Distance(abs(abs(g_PlayerState.player->pos.x - b->pos.x)),
+                             abs(abs(g_PlayerState.player->pos.y - b->pos.y)), 0);
+                if (d < best) {
+                    g_PlayerState.unknown240 = (int)*p;
+                    best = d;
+                }
+            }
+        }
+    }
+}
+
 // 0x489860: a new random direction of the sway of the aim.
 void NewSway(void)
 {
@@ -144,6 +225,26 @@ void NewSway(void)
     g_PlayerState.swayy = s * 8;
 }
 
+// 0x4898b0: the flashes of a hit on the player.
+void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
+{
+    char *e;
+
+    FIELD(&g_PlayerState, 0x194, int) += 0x78;
+    if (FIELD(&g_PlayerState, 0x194, int) > 0xff)
+        FIELD(&g_PlayerState, 0x194, int) = 0xff;
+    FIELD(&g_PlayerState, 0x190, int) += 10;
+    if (FIELD(&g_PlayerState, 0x190, int) > 0xff)
+        FIELD(&g_PlayerState, 0x190, int) = 0xff;
+    if (obj == g_PlayerState.player)
+        HudHitMark(obj, pos, 0xff);
+    else
+        HudHitMark(obj, pos, 0);
+    e = g_HudObjects + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
+    FIELD(e, 0x2c, int) = 6;
+    FIELD(e, 0x30, int) = 10;
+}
+
 // 0x489a30
 int PlayerUse(OBJECT *obj, int arg)
 {
@@ -152,6 +253,23 @@ int PlayerUse(OBJECT *obj, int arg)
     if (!ClientIdle())
         return 0;
     return UseObject(obj, arg);
+}
+
+// 0x489a60: the player picks up the weapon item: the server is told.
+int PickupWeapon(OBJECT *obj, OBJECT *item)
+{
+    WEAPON *w;
+
+    if (obj == g_PlayerState.player && obj && item && !(obj->flags & 4) && !FIELD(item, 0x125, char)) {
+        w = GiveWeapon(g_PlayerState.weapons, g_PlayerState.player, (char *)item);
+        if (w) {
+            g_Msg.len = BuildInt2((int *)g_Msg.data, sizeof(g_Msg.data), (unsigned int)((char *)item - (char *)g_Objects) / sizeof(OBJECT), -1);
+            NetSend(0x19, 1, -1, g_Msg.data, g_Msg.len);
+            SelectWeapon(w);
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // 0x48b000: a copy of the weapons of the player and his weapon.
@@ -184,6 +302,69 @@ void ToggleOverlayMenu(void)
         }
         menus_LoadMenu("dfvovrly.mnu", InitOverlayMenu);
     }
+}
+
+// 0x48b090: the weapon of the player down (raise 0) or up again.
+// Retail bug: without a weapon it reads WEAPON+0x38 of a null pointer.
+void LowerWeapon(int raise)
+{
+    WEAPON *w;
+    PLACE low;
+
+    low.pos.x = -100;
+    low.pos.y = -20;
+    low.pos.z = -300;
+    g_View2.weapon = CURWEAPON(g_PlayerState.player);
+    g_View2.start = raise == 0;
+    if (raise) {
+        w = CURWEAPON(g_PlayerState.player);
+        if (!w || !w->def || !(w->def->flags & 0x80))
+            g_View2.Move(0x1f, &low.pos, (PLACE *)((char *)w->def + 0x7c));
+        else
+            g_View2.Move(1, &low.pos, (PLACE *)((char *)w->def + 0x7c));
+    } else
+        g_View2.Move(0x1f, (VECTOR *)((char *)CURWEAPON(g_PlayerState.player)->def + 100), &low);
+}
+
+// 0x48b140: one step of the move of the view; the place of the view of
+// the weapon (0x96c4a4).
+void VIEWSTATE::Step(void)
+{
+    float c;
+
+    if (!weapon) {
+        moving = 0;
+        return;
+    }
+    if (!weapon->def) {
+        moving = 0;
+        return;
+    }
+    if (step.x == 0.0f && step.y == 0.0f && step.z == 0.0f) {
+        moving = 0;
+        return;
+    }
+    target.x -= step.x;
+    c = (float)cur.pos.x;
+    if (fabs(target.x - c) < fabs(step.x)) {
+        step.x = 0.0f;
+        target.x = c;
+    }
+    target.y -= step.y;
+    c = (float)cur.pos.y;
+    if (fabs(target.y - c) < fabs(step.y)) {
+        step.y = 0.0f;
+        target.y = c;
+    }
+    target.z -= step.z;
+    c = (float)cur.pos.z;
+    if (fabs(target.z - c) < fabs(step.z)) {
+        step.z = 0.0f;
+        target.z = c;
+    }
+    g_PlayerState.weaponview.x = (int)((target.x - FIELD(weapon->def, 0x7c, int)) * 256.0f);
+    g_PlayerState.weaponview.y = (int)((target.y - FIELD(weapon->def, 0x80, int)) * 256.0f);
+    g_PlayerState.weaponview.z = (int)((target.z - FIELD(weapon->def, 0x84, int)) * 256.0f);
 }
 
 // 0x48b280: the move of the view from the place from to the position to

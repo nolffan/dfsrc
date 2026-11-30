@@ -22,8 +22,25 @@ int ReadTextLine(char *text, char **next, char *line, int size);
 int SplitWords(char *text, char *out, char **words);
 NAMELIST *NameListNew2(void);
 void NameListFree(NAMELIST **plist);
+OBJECT *FindRound(int id);                                   // 0x4941a0 (glass.cpp)
+void MsgRoundData(char *msg, short len);
 }
 
+// The data of a round that a message gives to the function of its
+// definition (OBJDEF+0x13c; 0x20 bytes).
+struct ROUNDDATA {
+    char *data;                                 // +0x00
+    int len;                                    // +0x04
+    char *end;                                  // +0x08
+    char *cur;                                  // +0x0c
+    OBJECT *round;                              // +0x10
+    int kind;                                   // +0x14, 2
+    int n;                                      // +0x18
+    int unknown1c;                              // +0x1c
+};
+
+extern int g_9f2194;                                         // 0x9f2194
+extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
 extern char g_NoText[];                                      // 0x71e014
 extern unsigned int g_NwCrcTable[256];                       // 0x63c618
 
@@ -61,6 +78,38 @@ void SubtractKey(char *p, int n, char *key)
         if (len > 0) {
             for (i = 0; i < n; i++)
                 p[i] -= key[i % len];
+        }
+    }
+}
+
+// 0x485eb0: a message with data for a round (its number at +2, a count
+// at +4, the data from +5): the function of the definition of the round.
+// near: retail takes the address of d into eax before the stores
+// (registers).
+void MsgRoundData(char *msg, short len)
+{
+    char n;
+    char *data;
+    OBJECT *r;
+    ROUNDDATA d;
+
+    if (g_9f2194) {
+        n = msg[4];
+        data = msg + 5;
+        if (g_AmmoDefs) {
+            r = FindRound(*(short *)(msg + 2));
+            if (r && r->delay > 0 && r->def && FIELD(r->def, 0x13c, OBJFN)) {
+                memset(&d, 0, sizeof(d));
+                d.len = (short)(len - 5);
+                d.end = data + d.len;
+                d.round = r;
+                d.data = data;
+                d.cur = data;
+                d.kind = 2;
+                d.n = n;
+                d.unknown1c = 0;
+                ((void (*)(ROUNDDATA *))FIELD(r->def, 0x13c, OBJFN))(&d);
+            }
         }
     }
 }

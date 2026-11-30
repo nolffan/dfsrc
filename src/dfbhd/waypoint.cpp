@@ -21,6 +21,11 @@ void PlaySample(int sound);                                  // 0x4be3a0
 int DropAngle(WEAPONDEF *def, int range, int *pdrop);        // 0x4cd8f0
 void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
 
+void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj);   // 0x4cd290
+void SlotsAmmo(WEAPON *slots, int *ammo, int mode);          // 0x4c94b0
+void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj);  // 0x4cd120
+char *PlayerAmmo(OBJECT *obj);                               // 0x4b1650
+void PlayerAmmoPowerup(OBJECT *obj);
 void ChangeRange(int delta);
 void CycleWeapon(int dir);
 int ClampZoom(void);
@@ -30,6 +35,7 @@ void EyePlace(PLACE *out, OBJECT *obj, char *cam);
 extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 
 extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
 extern int g_SessionPort;                                    // 0x9fb17c (g_Session+0x2c)
 extern int g_RangeSound;                                     // 0xa02024
 
@@ -110,6 +116,32 @@ void CycleWeapon(int dir)
             g_PlayerState.unknown14c = i;
             SelectWeapon(w);
         }
+    }
+}
+
+// 0x488150: the ammunition powerup: the weapons of obj (the player, or
+// his record on the server) are filled again.
+void PlayerAmmoPowerup(OBJECT *obj)
+{
+    char *rec;
+
+    if (g_Replay) {
+        rec = PlayerAmmo(obj);
+        if (rec) {
+            EmptyWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
+            SlotsAmmo((WEAPON *)(rec + 0xe0), (int *)(rec + 0x6800), FIELD(rec, 0x68a0, int));
+            ReloadWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
+            return;
+        }
+        if (obj == g_PlayerState.player) {
+            EmptyWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+            SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, FIELD(g_PlayerState.player, 0x244, int));
+            ReloadWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+        }
+    } else if (obj == g_PlayerState.player) {
+        EmptyWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+        SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, FIELD(g_PlayerState.player, 0x244, int));
+        ReloadWeapons((int)g_PlayerState.slotammo, g_PlayerState.weapons, obj);
     }
 }
 

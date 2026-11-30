@@ -74,6 +74,24 @@ struct NAMELIST {
     int count;
 };
 
+// The length of (x, y, z), rounded by the FPU (as script.h's Length3).
+inline int VecLength(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
 // A position and angles in floats whose position starts at 0 (VIEWSTATE).
 struct ZPLACE {
     float x, y, z;
@@ -93,6 +111,7 @@ struct VIEWSTATE {
     int zoom;                                   // +0x50
     int start;                                  // +0x54
     VIEWSTATE();
+    void Step(void);                            // 0x48b140
     void Move(unsigned int frames, VECTOR *to, PLACE *from); // 0x48b280
 };
 
@@ -177,7 +196,7 @@ struct PLAYERSTATE {
     int unknown19c;                             // 0x96c42c
     char unknown1a0[0x208 - 0x1a0];
     VECTOR recoil;                              // 0x96c498, the kick of the view
-    char unknown214[0x220 - 0x214];
+    VECTOR weaponview;                          // 0x96c4a4, the place of the view of the weapon
     char unknown220;                            // 0x96c4b0
     char unknown221;                            // 0x96c4b1
     char unknown222[0x224 - 0x222];

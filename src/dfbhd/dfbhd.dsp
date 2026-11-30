@@ -240,6 +240,14 @@ SOURCE=.\mapfile.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mission.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\bms.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\novaworld.cpp
 # End Source File
 # Begin Source File
@@ -265,14 +273,6 @@ SOURCE=.\rounds.cpp
 # Begin Source File
 
 SOURCE=.\glass.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\mission.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\bms.cpp
 # End Source File
 # Begin Source File
 

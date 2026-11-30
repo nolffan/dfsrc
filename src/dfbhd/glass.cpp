@@ -35,6 +35,9 @@ EVENT *GetEvent(void);
 void MakeEvent(OBJECT *obj, EVENT *e);
 OBJECT *FindRound(int id);
 TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);
+int IsThirdPerson(void);                                     // 0x52ce00
+int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
+void TracerSound(OBJECT *r);
 }
 
 extern int g_Replay;                                         // 0x9f2190
@@ -52,6 +55,11 @@ extern EVENT g_Event;                                        // 0x9d7178
 extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
 
 int g_RoundId;                                               // 0x9d7a7c, -1: a new number
+extern VECTOR g_EyePos;                                      // 0x715934
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290
+extern int g_TracerNear;                                     // 0xb5bbd4
+extern int g_TracerFar;                                      // 0xb5bbd8
+
 int g_NumTracks;                                             // 0x9d7a80
 int g_RoundIndex;                                            // 0x9d7a84
 int g_RoundSeq;                                              // 0x9d7a88
@@ -336,4 +344,39 @@ TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg)
     t->pos = obj->pos;
     t->time = FIELD(obj, 0x274, int);
     return t;
+}
+
+// 0x494290 ("trcr", before the draw): the volumes of the sound of a
+// tracer by the nearest of its speed and its flight (0xb5bbd4), and by
+// its distance to the eye (0xb5bbd8, a quarter in the scope).
+void TracerSound(OBJECT *r)
+{
+    int speed;
+    int flight;
+    int dist;
+    int v;
+
+    speed = VecLength(r->vel.x, r->vel.y, r->vel.z);
+    flight = VecLength(r->pos.x - r->aim.x, r->pos.y - r->aim.y, r->pos.z - r->aim.z);
+    dist = VecLength(g_EyePos.x - r->pos.x, g_EyePos.y - r->pos.y, g_EyePos.z - r->pos.z);
+    if (flight < speed)
+        speed = flight;
+    if (speed <= 0x842)
+        g_TracerNear = 0;
+    else if (speed >= 0x14a529)
+        g_TracerNear = 0xffff;
+    else {
+        speed -= 0x842;
+        g_TracerNear = FixedDiv(speed, 0x14a529);
+    }
+    g_TracerNear &= 0xffff;
+    if (dist <= 0xa0000)
+        v = 0;
+    else if (dist >= 0x5000000)
+        v = 0xffff;
+    else
+        v = FixedDiv(dist - 0xa0000, 0x5000000);
+    if ((IsThirdPerson() && WeaponMode1()) || g_PlayerState.unknown220)
+        v /= 4;
+    g_TracerFar = v & 0xffff;
 }
