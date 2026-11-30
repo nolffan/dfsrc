@@ -57,7 +57,8 @@ struct PLAYER {
     int unknown241c;
     int unknown2420;                            // +0x2420
     int unknown2424;                            // +0x2424
-    char unknown2428[0x2434 - 0x2428];
+    char unknown2428[0x2430 - 0x2428];
+    int unknown2430;                            // +0x2430
     int unknown2434;                            // +0x2434
     int unknown2438;                            // +0x2438
     int unknown243c;                            // +0x243c
@@ -153,7 +154,9 @@ struct OPTIONS {
     int unknown084;                             // +0x084
     int window_size;                            // +0x088
     int dual_cpu;                               // +0x08c
-    char unknown090[0x114 - 0x090];
+    char unknown090[0xf0 - 0x090];              // +0x090, the caps of the device (GHWCAPS)
+    int canGamma;                               // +0x0f0
+    char unknown0f4[0x114 - 0x0f4];
     int terrain_detail;                         // +0x114
     int object_detail;                          // +0x118
     int texture_res;                            // +0x11c
@@ -164,7 +167,7 @@ struct OPTIONS {
     int foliage;                                // +0x130
     int rotorwash;                              // +0x134
     int grouping;                               // +0x138
-    char unknown13c[0x164 - 0x13c];
+    int unknown13c[(0x164 - 0x13c) / 4];        // +0x13c, the limits of the details
     int NoBlood;                                // +0x164
     int NoSmoke;                                // +0x168
     int NoCasings;                              // +0x16c
@@ -419,6 +422,64 @@ void Unknown4721d0(int player, char *dir, int slot, char *file); // 0x4721d0
 void Unknown4bf260(char *name);                              // 0x4bf260
 void Unknown4e1180(char *loadout);                           // 0x4e1180
 void Unknown45eb10(char *loadout);                           // 0x45eb10
+
+// mnucursor.cpp
+void browse_Unknown4e1a60(void);                             // 0x4e1a60
+void browse_Unknown4e1a70(void);                             // 0x4e1a70
+void browse_SetCursor(int type);                                  // 0x4e1a90
+void browse_ResetCursor(void);                                  // 0x4e1ae0
+int browse_UpdateImage(void);                                // 0x4e1af0
+int MSense_slider(SCROLLPRIM *s, int pos);                   // 0x4e2730
+void MSense_up(BUTTONPRIM *b, int state);                    // 0x4e27b0
+int SMSense_slider(SCROLLPRIM *s, int pos);                  // 0x4e2800
+void SMSense_up(BUTTONPRIM *b, int state);                   // 0x4e2880
+int browse_Key(int key);                                     // 0x4e21a0
+void uninitibrowse(void);                                    // 0x4e2580
+void browse_Mouse(UINT event, int buttons);                  // 0x4e2610
+void Unknown56f19c(void *pixels);                            // 0x56f19c
+
+// keyremap.cpp
+void Unknown4e39e0(int pos, char *name);                     // 0x4e39e0
+void Unknown4e3e40(int pos, char *name);                     // 0x4e3e40
+int Maplist_scroll(SCROLLPRIM *s, int pos);                  // 0x4e4f70
+void Map_listUP(BUTTONPRIM *b, int state);                   // 0x4e4fd0
+int MainVol_slider(SCROLLPRIM *s, int pos);                  // 0x4e5020
+void Main_Volup(BUTTONPRIM *b, int state);                   // 0x4e5050
+int FxVol_slider(SCROLLPRIM *s, int pos);                    // 0x4e5090
+void FxVolup(BUTTONPRIM *b, int state);                      // 0x4e50c0
+int MusVol_slider(SCROLLPRIM *s, int pos);                   // 0x4e5100
+void MusVolup(BUTTONPRIM *b, int state);                     // 0x4e5140
+int DialVol_slider(SCROLLPRIM *s, int pos);                  // 0x4e5190
+void DialVolup(BUTTONPRIM *b, int state);                    // 0x4e51c0
+int RotorVol_slider(SCROLLPRIM *s, int pos);                 // 0x4e5200
+void RotorVolup(BUTTONPRIM *b, int state);                   // 0x4e5270
+void SetMusicVolume(int volume);                             // 0x561110
+int mouseonoff(BUTTONPRIM *b, int state);                    // 0x4e59e0
+int joystickonoff(BUTTONPRIM *b, int state);                 // 0x4e5a10
+void flipmouse(BUTTONPRIM *b, int state);                    // 0x4e5a70
+void wdmsound(BUTTONPRIM *b, int state);                     // 0x4e5ab0
+void flipjoystick(BUTTONPRIM *b, int state);                 // 0x4e5b30
+int altaslagl(BUTTONPRIM *b, int state);                     // 0x4e6580
+int altlckonoff(BUTTONPRIM *b, int state);                   // 0x4e65c0
+int playintro(BUTTONPRIM *b, int state);                     // 0x4e6920
+int playcredits(BUTTONPRIM *b, int state);                   // 0x4e6960
+int Gamma_slider(SCROLLPRIM *s, int pos);                    // 0x4e6e40
+void CB_Gamma(BUTTONPRIM *b, int state);                     // 0x4e6ee0
+void CB_TerrainDetail(BUTTONPRIM *b, int state);             // 0x4e6f50
+void CB_ObjectDetail(BUTTONPRIM *b, int state);              // 0x4e6fc0
+void CB_TextureQuality(BUTTONPRIM *b, int state);            // 0x4e7030
+void CB_WaterQuality(BUTTONPRIM *b, int state);              // 0x4e70b0
+void CB_ShadowQuality(BUTTONPRIM *b, int state);             // 0x4e7130
+void CB_ParticleDensity(BUTTONPRIM *b, int state);           // 0x4e71a0
+void Unknown56f1a2(int a);                                   // 0x56f1a2
+void Unknown56f1ba(int key);                                 // 0x56f1ba
+void Unknown56f1c0(int c);                                   // 0x56f1c0
+void Unknown56f1c6(int key);                                 // 0x56f1c6
+void Unknown56f1d2(int which, void (*fn)(void));             // 0x56f1d2
+void Unknown56f1de(void);                                    // 0x56f1de
+void Unknown56f1e4(int x, int y, int flags);                 // 0x56f1e4
+int GImage_CreateFrames(void *img, void *data, int width, int height,
+                        int frameHeight, int format, unsigned long flags); // 0x5acf30
 void Unknown4e1020(int a, char *name, int c);                // 0x4e1020
 int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
@@ -537,5 +598,19 @@ extern int g_LoadoutPrimary;                                 // 0x872040
 extern int g_LoadoutSecondary;                               // 0x87012c
 extern int g_LoadoutAccessory;                               // 0x8700a0
 extern char g_a3537c[];                                      // 0xa3537c
+extern int g_a78f9c;                                         // 0xa78f9c
+extern int g_a78fa0;                                         // 0xa78fa0
+extern void *g_BrowsePixels;                                 // 0xa78f40
+extern BUTTONPRIM *g_BrowseButton;                           // 0xa78f44
+extern int g_BrowseW;                                        // 0xa78f50
+extern int g_BrowseH;                                        // 0xa78f54
+extern int g_BrowseX;                                        // 0xa78f48
+extern int g_BrowseY;                                        // 0xa78f4c
+extern unsigned int g_BrowseShift;                           // 0xa78f1c
+extern unsigned int g_a78f18;                                // 0xa78f18
+extern int g_a78f28;                                         // 0xa78f28
+extern int g_a8703c;                                         // 0xa8703c
+extern char g_a78ff0[];                                      // 0xa78ff0
+extern char g_HaveJoyAxis0;                                  // 0xe93730
 
 #endif

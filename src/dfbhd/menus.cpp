@@ -24,7 +24,6 @@ extern char *g_DefGameName;                                  // 0x646888
 extern char g_HaveFgn2;                                      // 0x9f2f0c
 extern char *g_a63b61c;                                      // 0x63b61c
 extern char g_DefLoadout[6][0x258];                          // 0x643700
-extern char g_HaveJoyAxis0;                                  // 0xe93730
 extern char g_HaveJoyAxis1;                                  // 0xe93731
 extern char g_HaveJoyAxis2;                                  // 0xe93732
 

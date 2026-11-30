@@ -244,6 +244,14 @@ SOURCE=.\mnusingle.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\mnucursor.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\keyremap.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\fastmem.c
 # SUBTRACT CPP /Oy- /Ob2
 # End Source File
