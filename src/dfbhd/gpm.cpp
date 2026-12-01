@@ -10,6 +10,8 @@
 #include <deque>
 #include "render.h"
 
+extern "C" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (render1.h)
+
 // The lists of the models of each kind: the models whose vertex buffer is
 // in system memory and those in video memory. The definitions are
 // explicit specializations of a template's static members: each has its
@@ -69,6 +71,169 @@ IUnknown *g_unkd06018[2];                                    // 0xd06018
 IUnknown *g_unkd06200[2];                                    // 0xd06200
 MODELVB g_VBs[64];                                           // 0xc51930
 char g_ModelText[0x100];                                     // 0xd06098
+
+// 0x510c90: frees the data of the model and takes it out of the list.
+CModel::~CModel()
+{
+    int i;
+    CModel *m;
+    GPMMESH *msh;
+    GPMOBJ *o;
+
+    msh = mesh;
+    if (msh) {
+        if (msh->data)
+            fmem_Free(msh->data);
+        delete msh;
+    }
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        if (o) {
+            if (o->data)
+                fmem_Free(o->data);
+            delete o;
+        }
+    }
+    if (bufb8)
+        delete bufb8;
+    if (buff0)
+        delete buff0;
+    bufb8 = 0;
+    buff0 = 0;
+    if (time)
+        fmem_Free((void *)time);
+    if (bufcc)
+        fmem_Free(bufcc);
+    if (bufc4)
+        fmem_Free(bufc4);
+    if (bufd0)
+        fmem_Free(bufd0);
+    if (bufbc)
+        fmem_Free(bufbc);
+    if (bufd8)
+        fmem_Free(bufd8);
+    time = 0;
+    bufcc = 0;
+    bufc4 = 0;
+    bufd0 = 0;
+    bufbc = 0;
+    bufd8 = 0;
+    if (g_ModelList == this)
+        g_ModelList = next;
+    else {
+        for (m = g_ModelList; m; m = m->next) {
+            if (m->next == this)
+                m->next = next;
+        }
+    }
+    g_ModelCount--;
+}
+
+// 0x511b10 (near: registers; retail keeps a in ecx): the counts of the
+// records of the surfaces of the objects
+// that have indices: with the flag +0x0c not set in *a, set in *b.
+void CModel::CountRecords(int *a, int *b)
+{
+    GPMOBJ *o;
+    int i, j, k;
+    GPMRECLIST *l;
+    char *r;
+
+    *a = 0;
+    *b = 0;
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        if (!o)
+            continue;
+        if (unknownf8) {
+            if (unknownfc != 3)
+                continue;
+            l = *o->reclist;
+            r = l->a;
+            for (k = 0; k < l->numa; k++) {
+                if (GPMREC_COUNT(r)) {
+                    if (GPMREC_FLAG(r))
+                        (*b)++;
+                    else
+                        (*a)++;
+                }
+                r += 0x30 + GPMREC_COUNT(r) * 2;
+            }
+        } else {
+            for (j = 0; j < o->numgroups; j++) {
+                l = *(GPMRECLIST **)(o->groups + j * 0x48);
+                r = l->a;
+                for (k = 0; k < l->numa; k++) {
+                    if (GPMREC_COUNT(r))
+                        (*(GPMREC_FLAG(r) ? b : a))++;
+                    r += 0x28 + GPMREC_COUNT(r) * 2;
+                }
+                r = l->b;
+                for (k = 0; k < l->numb; k++) {
+                    if (GPMREC_COUNT(r))
+                        (*(GPMREC_FLAG(r) ? b : a))++;
+                    r += 0x28 + GPMREC_COUNT(r) * 2;
+                }
+            }
+        }
+    }
+}
+
+// 0x511c50 (near: retail stores mat before it loads tex for the second
+// material): makes the vertex and index buffers of the surfaces again (the
+// memory of the vertex buffers in id[1]) and loads the textures and the
+// materials of the surfaces.
+void CModel::Restore()
+{
+    int mem;
+    int i, j, k;
+    GPMOBJ *o;
+    char *e;
+    char *x;
+    char *y;
+    char *vb;
+    char *ib;
+    unsigned char env;
+    GPMSURF *surf;
+
+    mem = 0;
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        if (!o)
+            continue;
+        for (k = 0; k < o->numdescs; k++) {
+            e = o->descs + k * 0x98;
+            if (unknownf8)
+                MakeSurfBuffers((GPMSURFDESC *)e);
+            else
+                MakeSurfBuffers2((GPMSURFDESC *)e);
+            x = 0;
+            y = 0;
+            if (*(char **)(e + 0x74))
+                x = *(char **)(e + 0x74);
+            env = e[0x3d];
+            if (env)
+                y = *(char **)(e + 0x98 + 0x74);
+            vb = x ? *(char **)(x + 0x2c) : 0;
+            ib = y ? *(char **)(y + 0x30) : 0;
+            if (vb)
+                mem += *(int *)(vb + 0x24);
+            if (ib)
+                mem += *(int *)(ib + 0x24);
+            if (env)
+                k++;
+        }
+        if (o->numsurf) {
+            for (j = 0; j < o->numsurf; j++) {
+                surf = &o->surf[j];
+                surf->tex = LoadTexture(*(char **)(surf->texinfo + 0x74) + 0x10, 0, 0x40001);
+                surf->mat = Ghw_NewMaterial(surf->tex, 0x406);
+                surf->mat2 = Ghw_CreateMaterial(surf->tex, 0x632);
+            }
+        }
+    }
+    id[1] = mem;
+}
 
 // 0x511de0: releases the textures and the materials of the model.
 void CModel::Release()
@@ -335,6 +500,59 @@ void FreeModelBuffers(void)
     FreeModelLists();
     FreeShadows();
     FreeShadowTextures();
+}
+
+// 0x518090 (near: retail adds the offset of the entry to its base in
+// another register): makes the shaders, the shadows, the vertex and index buffers
+// and the materials of the models again (a new device).
+void RebuildModels(void)
+{
+    CModel *m;
+    GPMMATERIAL *mat;
+    GPMOBJ *o;
+    char *e;
+    int i, j, k;
+
+    InitVertexShaders();
+    InitShadows();
+    RestoreShadows();
+    for (m = g_ModelList; m; m = m->next)
+        m->frame = 0;
+    PrintVBStats();
+    g_ModelVB.Init(0x252, 0x2c, g_VBSize > 200 ? g_VBSize : 200);
+    g_ModelIB.Init(g_IBSize);
+    g_unkd06018[0] = 0;
+    g_unkd06018[1] = 0;
+    g_unkd06200[0] = 0;
+    g_unkd06200[1] = 0;
+    for (i = 0; i < g_NumMaterials; i++) {
+        mat = &g_Materials[i];
+        for (j = 0; j < mat->numstages; j++) {
+            if (mat->stage[j].mat) {
+                Ghw_DestroyMaterial(mat->stage[j].mat);
+                mat->stage[j].mat = 0;
+            }
+        }
+        memset(mat, 0, sizeof(*mat));
+    }
+    g_NumMaterials = 0;
+    RestoreModelShaders();
+    for (m = g_ModelList; m; m = m->next) {
+        for (i = 0; i < m->numobjs; i++) {
+            o = m->objs[i];
+            if (!o)
+                continue;
+            for (k = 0; k < o->numdescs; k++) {
+                e = o->descs + k * 0x98;
+                if (m->unknownf8)
+                    m->MakeSurfBuffers((GPMSURFDESC *)e);
+                else
+                    m->MakeSurfBuffers2((GPMSURFDESC *)e);
+                if (e[0x3d])
+                    k++;
+            }
+        }
+    }
 }
 
 // 0x518630

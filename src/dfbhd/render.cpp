@@ -3,6 +3,7 @@
 // the render.
 // Reconstructed for dfsrc from dfbhd.exe (0x521600..0x526f80).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
@@ -31,12 +32,125 @@ int g_NumRenderItems2;                                       // 0xdf3720
 int g_NumRenderItems;                                        // 0xdf3724
 int g_ObjectMasks[0x4b1];                                    // 0xdc3e54
 
+// A view through a portal of the render (0x14 bytes, at 0xdc5118): the
+// views are drawn in the order of their distance, the farthest first.
+struct RVIEW {
+    int unknown00;
+    int unknown04;
+    int dist;                                   // +0x08
+    int unknown0c;
+    int unknown10;
+};
+
+int g_NumViews;                                              // 0xdc3e50
+RVIEW g_Views[0x80];                                         // 0xdc5118 (?)
+int g_d99164;                                                // 0xd99164
+int g_d99168;                                                // 0xd99168
+int g_d99214;                                                // 0xd99214
+int g_d99338;                                                // 0xd99338
+int g_d99210;                                                // 0xd99210
+float g_RenderScale;                                         // 0xd99330
+
+// A round (a bullet, a rocket) that is drawn in this frame (0x18 bytes, at
+// 0xdc5b20; g_d99214 counts them).
+struct RROUND {
+    OBJECT *obj;                                // +0x00
+    int unknown04;                              // +0x04, g_715ac0
+    int clip;                                   // +0x08, the clip flags
+    short x;                                    // +0x0c, the place in the view
+    short y;                                    // +0x0e
+    int z;                                      // +0x10
+    int unknown14;
+};
+
+RROUND g_RenderRounds[0x200];                                // 0xdc5b20 (?)
+
+// A part of kind 2 of the model of a vehicle in the world (0x1c bytes, at
+// 0xd99340; g_NumVehParts counts them).
+struct VEHPART {
+    OBJECT *obj;                                // +0x00
+    MODEL *model;                               // +0x04
+    char *parts;                                // +0x08
+    int index;                                  // +0x0c
+    D3DXVECTOR3 pos;                            // +0x10, in the world
+};
+
+VEHPART g_VehParts[0x100];                                   // 0xd99340 (?)
+int g_NumVehParts;                                           // 0xdef314
+
+// A link between the parts of kind 2 of two vehicles that are near each
+// other (0x18 bytes, at 0xda0750): each pair has a link in each direction.
+struct VEHLINK {
+    OBJECT *obj;                                // +0x00
+    int b;                                      // +0x04, byte +1 of the part
+    int index;                                  // +0x08
+    OBJECT *obj2;                               // +0x0c
+    int index2;                                 // +0x10
+    int b2;                                     // +0x14
+};
+
+VEHLINK g_VehLinks[0x100];                                   // 0xda0750 (?)
+int g_NumVehLinks;                                           // 0xda074c
+
+// The levels of detail of an object (OBJECT +0x30): four distances, a
+// draw function and its data for each level.
+typedef void (*LODFN)(void *data, int a, OBJECT *obj, int lod);
+struct LODSET {
+    char unknown00[0x1c];
+    int num;                                    // +0x1c
+    int dist[4];                                // +0x20
+    char unknown30[0x70 - 0x30];
+    LODFN fn[4];                                // +0x70
+    char unknown80[0x90 - 0x80];
+    void *data[4];                              // +0x90
+    char unknowna0[0xb0 - 0xa0];
+    int unknownb0;                              // +0xb0
+};
+
+int g_ForcedLod;                                             // 0xdef318, 1..4; 0: by the distance
+float g_LodBlend;                                            // 0xdef31c
+
+// The width of the view (game.h's VIEWPORT).
+struct VIEWPORT {
+    int width;                                  // +0x00
+};
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+
 extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_7f2dd4;                                         // 0x7f2dd4
 extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_NumObjects2;                                    // 0x683f14
+extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128 (dialog.h)
+extern struct GAMEFONT g_SmallFont;                          // 0x95b9bc (pilot.h)
+extern int g_Unknown9f20b8;                                  // 0x9f20b8, a detail setting
+extern int g_ShotFlags;                                      // 0x95b9e8
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern char g_RoundUsed[512];                                // 0x96eb50
+extern int g_FarClip;                                        // 0xb63584
+extern int g_715ac0;                                         // 0x715ac0
+extern int g_b63384;                                         // 0xb63384, a colour of the world
+extern int g_b633e4;                                         // 0xb633e4, a colour of the world
+extern int g_b63504;                                         // 0xb63504, the colour of the flash
+extern int g_96c4bc;                                         // 0x96c4bc
+extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
+extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
+extern int g_Unknown715720;                                  // 0x715720
+extern int g_9f371c;                                         // 0x9f371c
+extern int g_GameFlags;                                      // 0x9f3718
+extern int g_ddd2bc;                                         // 0xddd2bc
+extern int g_b80738;                                         // 0xb80738
+extern DWORD g_b63574;                                       // 0xb63574, the colour of the water
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+extern int g_be8b80;                                         // 0xbe8b80, the side of the object drawn
+extern int g_b63474;                                         // 0xb63474, a colour of the objects
+extern int g_b634a4;                                         // 0xb634a4, a colour of the objects
+extern int g_b634d4;                                         // 0xb634d4, a colour of the objects
 
 // A part of a model (0x3c bytes; MODEL +0xd0 counts them, +0xd4 points to
 // them): +0x00 is its kind.
@@ -56,20 +170,373 @@ void FindHulls(void);                                        // 0x4f3a30 (render
 void DrawHulls(void);                                        // 0x4f3cf0 (render1.h)
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
 void DrawParticles(void);                                    // 0x55cac0 (ptlfiles.cpp)
-void Unknown5244a0(void);                                    // 0x5244a0
 void Unknown523810(void);                                    // 0x523810
-void Unknown523690(void);                                    // 0x523690
 void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
-void Unknown524670(void);                                    // 0x524670
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
 int Unknown540c80(int x, int y, int z);                      // 0x540c80 (P11)
-void Unknown524200(OBJECT *obj, int light);                  // 0x524200
-void Unknown523450(void);                                    // 0x523450
 void Unknown523c30(void);                                    // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void Unknown525800(int flags);                               // 0x525800
+void Unknown524c70(void);                                    // 0x524c70
+void Unknown525c20(OBJECT *objs, int n, int flags, int a);   // 0x525c20
+void DrawFontText2(struct GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0 (render1.h)
+void Unknown5382e0(...);                                     // 0x5382e0 (folded empty function; render1.h)
+void Unknown4fcb70(void *l);                                 // 0x4fcb70 (texcache.cpp; render1.h: int)
+void ClearUnknownbe8b70(void);                               // 0x4f9e20 (render1.h)
+void SetEmissive(DWORD color);                               // 0x4fcd10 (render1.h)
+void LightingOff(void);                                      // 0x4fb430 (render1.h)
+void SetSeaView(int a, int forced);                          // 0x542f70 (tiles.cpp)
+void Unknown50f5a0(void);                                    // 0x50f5a0 (models.cpp)
+void Unknown50ee90(void);                                    // 0x50ee90 (models.cpp)
+void Unknown50eb00(void);                                    // 0x50eb00 (models.cpp)
+void Unknown528660(void);                                    // 0x528660 (scorch.cpp)
+void Unknown50f760(OBJECT *obj, LODSET *l);                  // 0x50f760 (models.cpp)
+MODEL *ObjectModel(OBJECT *obj);                             // 0x43dd30 (dlgitems.cpp)
+void Unknown52a510(OBJECT *obj, int lod);                    // 0x52a510 (scorch.cpp)
+int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit); // 0x4c3fa0 (scan.cpp)
+extern char g_Camera[];                                      // 0x715930 (client.h's VIEW)
+OBJECT *GetRounds(void);                                     // 0x48e210 (P5)
+int ClipSphere(struct VIEW *v, VECTOR *p, int r);            // 0x4187e0 (chardefs.cpp)
 }
 
+#define OBJINT(o, off) (*(int *)((char *)(o) + (off)))
 #define OBJHELD(obj) (*(unsigned int *)((char *)(obj) + 0x234))
+
+// 0x521620 (near: the order of the stores of the corners, as DrawViewQuad):
+// a quad over the whole view in the colour color with the alpha
+// alpha (material 2).
+void DrawAlphaQuad(void *cam, DWORD color, int alpha)
+{
+    static GVERTEX v[4];
+    RECT r;
+
+
+    Ghw_GetViewport(&r);
+    v[2].x = v[0].x = (float)r.left;
+    v[1].y = v[0].y = (float)r.top;
+    v[1].x = v[3].x = (float)r.right;
+    v[3].y = v[2].y = (float)r.bottom;
+    v[0].z = v[1].z = v[2].z = v[3].z = 0.5f;
+    v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+    v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = alpha << 24 | color;
+    v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+    Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, v, 4);
+}
+
+#define CAMINT(off) (*(int *)(g_Camera + (off)))
+#define OBJNAME(o) ((char *)(o) + 0xc8)
+
+// 0x521760: the names of the 128 objects of g_ObjectsEnd over them, with a
+// line from the object up to the name.
+void DrawObjectNames(void)
+{
+    int cx;
+    int cy;
+    int focal;
+    OBJECT *obj;
+    int i;
+    int s;
+    int x;
+    int y;
+    VECTOR out;
+
+    cx = CAMINT(0x44) << 16;
+    cy = CAMINT(0x48) << 16;
+    focal = CAMINT(0x40) << 16;
+    obj = g_ObjectsEnd;
+    for (i = 0; i < 0x80; i++, obj++) {
+        if (!obj->used || !*(short *)(OBJNAME(obj) + 0x1e) || !OBJNAME(obj)[0])
+            continue;
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &obj->pos, &out);
+        if (out.x < CAMINT(0x78))
+            continue;
+        s = FixedDiv(0x10000, out.x);
+        s = FixedMul(s, focal);
+        x = FixedMul(out.y, s);
+        y = FixedMul(out.z, s);
+        x = (cx - x) >> 16;
+        y = (cy - y) >> 16;
+        DrawViewLine(&g_Viewport, x, y, 0, x, y - (s >> 16), 0, 0xff00ff00);
+        DrawFontText2(&g_SmallFont, x, y - (s >> 16) - 15, OBJNAME(obj), 0xff00ff00, 1);
+    }
+}
+
+// 0x5218a0: draws obj at the level of detail of its distance dist (or at
+// the forced level), with the draw function of its definition (OBJDEF
+// +0x114) or of the level.
+void DrawObjectLod(OBJECT *obj, int dist, int a)
+{
+    LODSET *l;
+    int lod;
+    LODFN fn;
+    LODFN deffn;
+    int d;
+
+    l = *(LODSET **)((char *)obj + 0x30);
+    if (!l)
+        return;
+    if (g_ForcedLod) {
+        lod = g_ForcedLod - 1;
+        g_LodBlend = 0;
+        fn = 0;
+    } else {
+        d = (int)(dist * g_RenderScale);
+        if (d <= 0xc000)
+            return;
+        if (d > l->dist[0] || l->num == 1) {
+            lod = 0;
+            g_LodBlend = 0;
+            fn = l->fn[0];
+        } else if (d > l->dist[1]) {
+            g_LodBlend = (float)(d - l->dist[1]) / (l->dist[0] - l->dist[1]);
+            lod = 1;
+            fn = l->fn[1];
+        } else if (d > l->dist[2]) {
+            g_LodBlend = (float)(d - l->dist[2]) / (l->dist[1] - l->dist[2]);
+            lod = 2;
+            fn = l->fn[2];
+        } else if (d > l->dist[3]) {
+            g_LodBlend = (float)(d - l->dist[3]) / (l->dist[2] - l->dist[3]);
+            lod = 3;
+            fn = l->fn[3];
+        } else {
+            g_LodBlend = (float)(d - l->dist[3]) / (l->dist[2] - l->dist[3]);
+            lod = 3;
+            fn = l->fn[3];
+            if (!fn) {
+                g_LodBlend = (float)(d - l->dist[2]) / (l->dist[1] - l->dist[2]);
+                lod = 2;
+                fn = l->fn[2];
+                if (!fn) {
+                    g_LodBlend = (float)(d - l->dist[1]) / (l->dist[0] - l->dist[1]);
+                    lod = 1;
+                    fn = l->fn[1];
+                    if (!fn) {
+                        g_LodBlend = 0;
+                        fn = l->fn[0];
+                        lod = 0;
+                    }
+                }
+            }
+        }
+    }
+    deffn = *(LODFN *)((char *)obj->def + 0x114);
+    if (deffn) {
+        if (l->data[lod] && fn)
+            deffn(l->data[lod], a, obj, lod);
+    } else if (g_ForcedLod) {
+        if (g_ForcedLod > l->num)
+            return;
+        switch (g_ForcedLod) {
+        case 1:
+            fn = l->fn[0];
+            break;
+        case 2:
+            fn = l->fn[1];
+            break;
+        case 3:
+            fn = l->fn[2];
+            break;
+        case 4:
+            fn = l->fn[3];
+            break;
+        default:
+            return;
+        }
+        if (fn)
+            fn(l->data[g_ForcedLod - 1], a, obj, g_ForcedLod - 1);
+    } else if (l->data[lod] && fn)
+        fn(l->data[lod], a, obj, lod);
+    if (l->unknownb0)
+        Unknown50f760(obj, l);
+}
+
+// The clamp of a fade to the control register r: 0 before the start,
+// 0x10000 after the end.
+#define SETFADEREG(r, f)                \
+    if (f < 0.0f)                       \
+        g_CtrlRegs[r] = 0;              \
+    else if (f > 1.0f)                  \
+        g_CtrlRegs[r] = 0x10000;        \
+    else                                \
+        g_CtrlRegs[r] = (int)(f * 65536.0f)
+
+// 0x521ad0: the control registers 62..67 of the fade of obj (after the
+// delay OBJECT +0x154 from the time +0x150): five stages of the length of
+// the definition (OBJDEF +0x174, 50 frames) that start each a step (+0x178,
+// 25 frames) after the last, and the whole fade. Returns the whole fade.
+float SetFadeRegs(OBJECT *obj)
+{
+    int total;
+    int step;
+    int t;
+    float f;
+
+    g_CtrlRegs[63] = 0;
+    g_CtrlRegs[64] = 0;
+    g_CtrlRegs[65] = 0;
+    g_CtrlRegs[66] = 0;
+    g_CtrlRegs[67] = 0;
+    g_CtrlRegs[62] = 0;
+    total = 50;
+    step = 25;
+    if (OBJINT(obj, 0x154)) {
+        if (g_Frame - OBJINT(obj, 0x150) < OBJINT(obj, 0x154))
+            return 0.0f;
+        OBJINT(obj, 0x154) = 0;
+        OBJINT(obj, 0x150) = g_Frame;
+    }
+    if (OBJINT(obj->def, 0x174))
+        total = OBJINT(obj->def, 0x174);
+    if (OBJINT(obj->def, 0x178))
+        step = OBJINT(obj->def, 0x178);
+    t = g_Frame - OBJINT(obj, 0x150);
+    f = (float)t / (float)total;
+    SETFADEREG(63, f);
+    f = (float)(t - step) / (float)total;
+    SETFADEREG(64, f);
+    f = (float)(t - step * 2) / (float)total;
+    SETFADEREG(65, f);
+    f = (float)(t - step * 3) / (float)total;
+    SETFADEREG(66, f);
+    f = (float)(t - step * 4) / (float)total;
+    SETFADEREG(67, f);
+    f = (float)t / (float)(step * 4 + total);
+    SETFADEREG(62, f);
+    return f;
+}
+
+// The fade of the model of an object (OBJDEF +0x168).
+struct DEFFADE {
+    char unknown00[0x168];
+    float length;                               // +0x168
+    float delay;                                // +0x16c
+};
+#define DEFFADEOF(d) ((DEFFADE *)(d))
+
+// 0x521d80: draws obj at the distance dist: its model (or the model of
+// its fade, OBJECT +0x2c, while it fades to the model +0x30) at the level
+// of detail of the distance.
+void DrawObject(OBJECT *obj, int dist, int a)
+{
+    LODSET *l;
+    int lod;
+    LODFN fn;
+    LODFN deffn;
+    int d;
+    float f;
+    float t;
+
+    if (!(obj->flags & 8) || !(l = *(LODSET **)((char *)obj + 0x2c)))
+        l = (LODSET *)obj->model;
+    if (obj->flags & 1)
+        l = (LODSET *)ObjectModel(obj);
+    if (!l)
+        return;
+    if ((obj->flags & 8) && OBJINT(obj, 0x30)) {
+        f = SetFadeRegs(obj);
+        if (DEFFADEOF(obj->def)->delay == 0.0f) {
+            if (f < 1.0f) {
+                if (!(f < DEFFADEOF(obj->def)->length))
+                    DrawObjectLod(obj, dist, a);
+            } else {
+                OBJINT(obj, 0x2c) = OBJINT(obj, 0x30);
+                OBJINT(obj, 0x30) = 0;
+                l = *(LODSET **)((char *)obj + 0x2c);
+            }
+        } else {
+            t = (float)(g_Frame - OBJINT(obj, 0x150));
+            if (!(t < DEFFADEOF(obj->def)->delay)) {
+                if (t - DEFFADEOF(obj->def)->delay < DEFFADEOF(obj->def)->length)
+                    DrawObjectLod(obj, dist, a);
+                else {
+                    OBJINT(obj, 0x2c) = OBJINT(obj, 0x30);
+                    OBJINT(obj, 0x30) = 0;
+                    l = *(LODSET **)((char *)obj + 0x2c);
+                }
+            }
+        }
+    }
+    g_be8b80 = obj->side;
+    if (g_ForcedLod) {
+        lod = g_ForcedLod - 1;
+        g_LodBlend = 0;
+        fn = 0;
+    } else {
+        d = (int)(dist * g_RenderScale);
+        if (d <= 0xc000)
+            return;
+        if (d > l->dist[0] || l->num == 1) {
+            lod = 0;
+            g_LodBlend = 0;
+            fn = l->fn[0];
+        } else if (d > l->dist[1]) {
+            g_LodBlend = (float)(d - l->dist[1]) / (l->dist[0] - l->dist[1]);
+            lod = 1;
+            fn = l->fn[1];
+        } else if (d > l->dist[2]) {
+            g_LodBlend = (float)(d - l->dist[2]) / (l->dist[1] - l->dist[2]);
+            lod = 2;
+            fn = l->fn[2];
+        } else if (d > l->dist[3]) {
+            g_LodBlend = (float)(d - l->dist[3]) / (l->dist[2] - l->dist[3]);
+            lod = 3;
+            fn = l->fn[3];
+        } else {
+            g_LodBlend = (float)(d - l->dist[3]) / (l->dist[2] - l->dist[3]);
+            lod = 3;
+            fn = l->fn[3];
+            if (!fn) {
+                g_LodBlend = (float)(d - l->dist[2]) / (l->dist[1] - l->dist[2]);
+                lod = 2;
+                fn = l->fn[2];
+                if (!fn) {
+                    g_LodBlend = (float)(d - l->dist[1]) / (l->dist[0] - l->dist[1]);
+                    lod = 1;
+                    fn = l->fn[1];
+                    if (!fn) {
+                        g_LodBlend = 0;
+                        fn = l->fn[0];
+                        lod = 0;
+                    }
+                }
+            }
+        }
+    }
+    deffn = *(LODFN *)((char *)obj->def + 0x114);
+    if (deffn) {
+        if (l->data[lod] && fn)
+            deffn(l->data[lod], a, obj, lod);
+    } else if (g_ForcedLod) {
+        if (g_ForcedLod > l->num)
+            return;
+        switch (g_ForcedLod) {
+        case 1:
+            fn = l->fn[0];
+            break;
+        case 2:
+            fn = l->fn[1];
+            break;
+        case 3:
+            fn = l->fn[2];
+            break;
+        case 4:
+            fn = l->fn[3];
+            break;
+        default:
+            return;
+        }
+        if (fn)
+            fn(l->data[g_ForcedLod - 1], a, obj, g_ForcedLod - 1);
+    } else if (l->data[lod] && fn)
+        fn(l->data[lod], a, obj, lod);
+    if (OBJINT(obj, 0x28c) && !(g_GameFlags & 0x80000))
+        Unknown52a510(obj, lod);
+    if (l->unknownb0)
+        Unknown5382e0(obj, l);
+}
 
 // 0x5220c0: draws the player when he is in or on obj.
 void DrawPlayerIn(OBJECT *obj)
@@ -86,8 +553,8 @@ void DrawPlayerIn(OBJECT *obj)
 // 0x523370
 void PrepareRender(void)
 {
-    Unknown523690();
-    Unknown523450();
+    FindVehicleParts();
+    LinkVehicleParts();
     MarkVehicleParts();
 }
 
@@ -121,6 +588,90 @@ void MarkVehicleParts(void)
     }
 }
 
+// 0x523450 (near: the loop form, see below): links the parts of kind 2 of two vehicles that are nearer
+// than 0.8 (the parts become of kind 5) and removes them from the list.
+void LinkVehicleParts(void)
+{
+    int i, j;
+    VEHLINK *l;
+    float dx, dy, dz;
+
+    g_NumVehLinks = 0;
+    for (i = 0; i < g_NumVehParts; i++) {
+        for (j = i + 1; j < g_NumVehParts; j++) {
+            dx = g_VehParts[i].pos.x - g_VehParts[j].pos.x;
+            dy = g_VehParts[i].pos.y - g_VehParts[j].pos.y;
+            dz = g_VehParts[i].pos.z - g_VehParts[j].pos.z;
+            if ((float)sqrt(dx * dx + dy * dy + dz * dz) <= 0.8f
+                && g_VehParts[i].obj != g_VehParts[j].obj)
+                goto found;
+        }
+        // near: retail jumps from here to the increment of the outer loop;
+        // VC6 copies the increment and the test (the loops of aipath.cpp)
+        continue;
+found:
+        l = &g_VehLinks[g_NumVehLinks++];
+        l->obj = g_VehParts[i].obj;
+        l->obj2 = g_VehParts[j].obj;
+        l->index = g_VehParts[i].index;
+        l->index2 = g_VehParts[j].index;
+        l->b = (unsigned char)g_VehParts[i].parts[g_VehParts[i].index * 0x3c + 1];
+        l->b2 = (unsigned char)g_VehParts[j].parts[g_VehParts[j].index * 0x3c + 1];
+        l = &g_VehLinks[g_NumVehLinks++];
+        l->obj = g_VehParts[j].obj;
+        l->obj2 = g_VehParts[i].obj;
+        l->index = g_VehParts[j].index;
+        l->index2 = g_VehParts[i].index;
+        l->b = (unsigned char)g_VehParts[j].parts[g_VehParts[j].index * 0x3c + 1];
+        l->b2 = (unsigned char)g_VehParts[i].parts[g_VehParts[i].index * 0x3c + 1];
+        g_VehParts[i].parts[g_VehParts[i].index * 0x3c] = 5;
+        g_VehParts[j].parts[g_VehParts[j].index * 0x3c] = 5;
+        g_NumVehParts--;
+        if (j != g_NumVehParts)
+            g_VehParts[j] = g_VehParts[g_NumVehParts];
+        g_NumVehParts--;
+        if (i != g_NumVehParts)
+            g_VehParts[i] = g_VehParts[g_NumVehParts];
+        i--;
+    }
+}
+
+// 0x523690: the parts of kind 2 of the models of the vehicles, with their
+// place in the world.
+void FindVehicleParts(void)
+{
+    int i, j;
+    OBJECT *o;
+    MODEL *m;
+    char *p;
+    VEHPART *v;
+    D3DXMATRIX mat;
+    D3DXVECTOR3 pos;
+
+    g_NumVehParts = 0;
+    for (i = 0; i < g_NumObjects2; i++) {
+        o = &g_Objects2[i];
+        if (o->used && o->def && o->def->category == 5 && o->model && MODELPARTS(o->model)) {
+            m = o->model;
+            FPlaceMatrix(&mat, &o->place);
+            for (j = 0; j < MODELNUMPARTS(m); j++) {
+                p = MODELPARTS(m) + j * 0x3c;
+                if (*p == 2) {
+                    v = &g_VehParts[g_NumVehParts++];
+                    v->obj = o;
+                    v->model = m;
+                    v->parts = MODELPARTS(m);
+                    v->index = j;
+                    pos.x = mat._31 * ((float *)p)[3] + mat._11 * ((float *)p)[1] + mat._21 * ((float *)p)[2] + mat._41;
+                    pos.y = mat._32 * ((float *)p)[3] + mat._12 * ((float *)p)[1] + mat._22 * ((float *)p)[2] + mat._42;
+                    pos.z = mat._33 * ((float *)p)[3] + mat._13 * ((float *)p)[1] + mat._23 * ((float *)p)[2] + mat._43;
+                    v->pos = pos;
+                }
+            }
+        }
+    }
+}
+
 // 0x523b50: the lights of obj: those of the vehicle that holds it, or
 // those of its place.
 // near: the registers of the arguments of 0x540c80 and of the last sum.
@@ -139,12 +690,12 @@ void SetObjectLights(OBJECT *obj)
         part = (OBJHELD(obj) >> 12) & 0x1f;
         if (m) {
             FPlaceMatrix(&mat, &c->place);
-            Unknown524670();
+            SetWorldLight();
             Unknown4fcbf0(m, &mat);
             SetLightView((int)c, part);
         }
     } else {
-        Unknown524200(obj, Unknown540c80(obj->pos.x, obj->pos.y, obj->pos.z));
+        SetObjectLightAt(obj, Unknown540c80(obj->pos.x, obj->pos.y, obj->pos.z));
         SetLightView(0, 0);
     }
     min.x = obj->pos.x - obj->radius;
@@ -186,12 +737,268 @@ void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
     Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, v, 4);
 }
 
+// The lights of the world that texcache.cpp's Unknown4fcb70 sets (0x60
+// bytes; shadow.cpp gives it all zero).
+struct WORLDLIGHT {
+    int unknown00;
+    float r0, g0, b0, a0;                       // +0x04
+    int unknown14;                              // +0x14
+    char unknown18[0x38 - 0x18];
+    float r1, g1, b1, a1;                       // +0x38
+    float r2, g2, b2, a2;                       // +0x48
+    float unknown58;                            // +0x58
+    int unknown5c;
+};
+
+// 0x524200 (near: retail reloads obj->pos.z and the copy p from memory in
+// the test of the roof; ours keeps them in registers): the lights of the
+// world for obj (SetObjectLight): the first
+// colour by the light of obj (0x10000 - light / 2) and, when obj is under a
+// roof (OBJECT +0x220), by the part of the four lines from it to the sky
+// that nothing blocks.
+void SetObjectLightAt(OBJECT *obj, int light)
+{
+    VECTOR p;
+    WORLDLIGHT l;
+    int c;
+    int n;
+    float f;
+
+    p.x = obj->pos.x;
+    p.y = obj->pos.y;
+    p.z = obj->pos.z;
+    memset(&l, 0, sizeof(l));
+    light = 0x10000 - (light >> 1);
+    l.unknown00 = 1;
+    c = g_b63474;
+    n = 4;
+    if (OBJINT(obj, 0x220)) {
+        p.z += 0x640000;
+        obj->pos.z += OBJINT(obj, 0x270);
+        p.x -= 0x320000;
+        n -= !VisibleParts(obj, obj, &obj->pos, &p, 0, 1, 0);
+        n -= !VisibleParts(obj, obj, &obj->pos, &p, 0x4000, 1, 0);
+        n -= !VisibleParts(obj, obj, &obj->pos, &p, -0x4000, 1, 0);
+        obj->pos.z -= OBJINT(obj, 0x270);
+    }
+    f = n * light * (1.0f / (4.0f * 65536.0f * 255.0f));
+    l.r0 = ((unsigned char *)&c)[2] * f;
+    l.g0 = ((unsigned char *)&c)[1] * f;
+    l.b0 = (c & 0xff) * f;
+    c = g_b634a4;
+    l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b1 = (c & 0xff) * (1.0f / 255.0f);
+    c = g_b634d4;
+    l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b2 = (c & 0xff) * (1.0f / 255.0f);
+    if (g_96c4bc && !g_7f2dd0) {
+        float r;
+        float g;
+        float b;
+
+        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 400.0f);
+        l.r1 = l.r1 * 0.25f + r;
+        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 400.0f);
+        l.g1 = l.g1 * 0.25f + g;
+        b = (g_b63504 & 0xff) * (1.0f / 400.0f);
+        l.b1 = l.b1 * 0.25f + b;
+        l.r2 = l.r2 * 0.25f + r;
+        l.g2 = l.g2 * 0.25f + g;
+        l.b2 = l.b2 * 0.25f + b;
+    }
+    l.unknown58 = 1.0f;
+    Unknown4fcb70(&l);
+}
+
+// 0x5244a0: the three colours of the objects in the lights of the world,
+// with a quarter of their light and the colour of the flash added when it
+// is on.
+void SetObjectLight(void)
+{
+    WORLDLIGHT l;
+    int c;
+
+    memset(&l, 0, sizeof(l));
+    l.unknown00 = 1;
+    c = g_b63474;
+    l.r0 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g0 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b0 = (c & 0xff) * (1.0f / 255.0f);
+    c = g_b634a4;
+    l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b1 = (c & 0xff) * (1.0f / 255.0f);
+    c = g_b634d4;
+    l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b2 = (c & 0xff) * (1.0f / 255.0f);
+    if (g_96c4bc && !g_7f2dd0) {
+        float r;
+        float g;
+        float b;
+
+        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 640.0f);
+        l.r1 = l.r1 * 0.25f + r;
+        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 640.0f);
+        l.g1 = l.g1 * 0.25f + g;
+        b = (g_b63504 & 0xff) * (1.0f / 640.0f);
+        l.b1 = l.b1 * 0.25f + b;
+        l.r2 = l.r2 * 0.25f + r;
+        l.g2 = l.g2 * 0.25f + g;
+        l.b2 = l.b2 * 0.25f + b;
+    }
+    l.unknown58 = 1.0f;
+    Unknown4fcb70(&l);
+}
+
+// 0x524670: the two colours of the world in the lights of the world, with a
+// quarter of their light and the colour of the flash added when it is on.
+void SetWorldLight(void)
+{
+    WORLDLIGHT l;
+    int c;
+
+    memset(&l, 0, sizeof(l));
+    l.unknown00 = 0;
+    l.unknown14 = 0;
+    c = g_b63384;
+    l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b1 = (c & 0xff) * (1.0f / 255.0f);
+    c = g_b633e4;
+    l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
+    l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
+    l.b2 = (c & 0xff) * (1.0f / 255.0f);
+    if (g_96c4bc && !g_7f2dd0) {
+        float r;
+        float g;
+        float b;
+
+        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 640.0f);
+        l.r1 = l.r1 * 0.25f + r;
+        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 640.0f);
+        l.g1 = l.g1 * 0.25f + g;
+        b = (g_b63504 & 0xff) * (1.0f / 640.0f);
+        l.b1 = l.b1 * 0.25f + b;
+        l.r2 = l.r2 * 0.25f + r;
+        l.g2 = l.g2 * 0.25f + g;
+        l.b2 = l.b2 * 0.25f + b;
+    }
+    l.unknown58 = 1.0f;
+    Unknown4fcb70(&l);
+}
+
+// 0x5247f0 (near: as DrawReflection, retail pushes &g_ReflectMatrix before
+// the float subtraction): draws the world from the camera cam: the frame, the rain, the
+// objects, the sea, the scars, the particles, the water, and a quad of the
+// colour of the water over the view when the camera is under the water.
+void DrawWorld(RCAMERA *cam, int a)
+{
+    DWORD c;
+
+    SetShadowTime(g_da0744, g_d96910);
+    g_d99338 = g_d96910;
+    g_d99210 = g_da0744;
+    g_da0744 = 0;
+    g_d96910 = 0;
+    g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / CAMINT(0x1c));
+    if (g_ShotFlags)
+        g_RenderScale = 4.0f;
+    ClearUnknownbe8b70();
+    memset(&g_ReflectMatrix, 0, sizeof(g_ReflectMatrix));
+    g_ReflectMatrix._11 = 0;
+    g_ReflectMatrix._21 = 1.0f;
+    g_ReflectMatrix._41 = 0.5f - g_WaterLevel * (1.0f / 65536.0f);
+    g_ReflectMatrix._31 = 0;
+    g_ReflectMatrix._44 = 1.0f;
+    g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
+    g_Reflecting = 0;
+    SetObjectLight();
+    RenderFrame();
+    DrawRain();
+    if (g_Unknown715720 & 0x100000)
+        Unknown50f5a0();
+    FlushObjects();
+    Unknown523810();
+    Unknown523c30();
+    DrawHulls();
+    SetObjectLight();
+    if (!(g_9f371c & 8) || g_ddd2bc)
+        SetSeaView(0, g_ddd2bc);
+    FlushObjects();
+    Unknown50de30(1);
+    if (!(g_9f371c & 8) || g_ddd2bc)
+        SetSeaView(1, g_ddd2bc);
+    if (!(g_GameFlags & 0x80000))
+        Unknown528660();
+    DrawParticles();
+    FlushObjects();
+    if (g_WaterLevel)
+        Unknown50ee90();
+    FlushObjects();
+    if (cam->pos.z <= g_WaterLevel) {
+        c = g_b63574;
+        if (!g_b80738)
+            c = (c >> 1) & 0x7f7f7f;
+        DrawAlphaQuad(cam, (c >> 1) & 0x7f7f7f, 0x80);
+    }
+    SetEmissive(0xff404040);
+    Unknown50eb00();
+    FlushObjects();
+    SetEmissive(g_b63504);
+    LightingOff();
+}
+
+// 0x5249f0: the views of the frame: the scale of the details, the views
+// sorted by their distance (14 at most), then the objects of the three
+// lists. a: not 0 for the reflection in the water.
+void RenderViews(int a)
+{
+    RVIEW t;
+    int n;
+    int i;
+    int j;
+
+    g_d99164 = 0;
+    g_d99168 = 0;
+    g_d99214 = 0;
+    g_NumViews = 0;
+    g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / g_Viewport.width);
+    if (g_ShotFlags)
+        g_RenderScale = 4.0f;
+    Unknown525800(0x2000000);
+    n = g_NumViews;
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < g_NumViews - 1; j++) {
+            if (g_Views[j].dist < g_Views[j + 1].dist) {
+                t = g_Views[j];
+                g_Views[j] = g_Views[j + 1];
+                g_Views[j + 1] = t;
+            }
+        }
+    }
+    if (g_NumViews > 14)
+        g_NumViews = 14;
+    Unknown524c70();
+    if (!a) {
+        Unknown525c20(g_Objects2, g_NumObjects2, 0x2000000, 0);
+        Unknown525c20(g_Objects, g_NumObjects, 0x2000000, 0);
+        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0x2000000, 0);
+    } else {
+        Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
+        Unknown525c20(g_Objects, g_NumObjects, 0, 0);
+        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+    }
+}
+
 // 0x524b50: the world in the water, upside down.
 // near: retail puts a push and two stores before the float subtraction.
 void DrawReflection(void)
 {
     Unknown4fd330();
-    Unknown5244a0();
+    SetObjectLight();
     memset(&g_ReflectMatrix, 0, sizeof(g_ReflectMatrix));
     g_ReflectMatrix._11 = 0;
     g_ReflectMatrix._21 = 1.0f;
@@ -224,6 +1031,163 @@ int ObjectMask(OBJECT *obj, int bit)
     if (i > 0x4b0)
         return 1;
     return (g_ObjectMasks[i] & (1 << bit)) != 0;
+}
+
+// 0x5253f0: the views of the frame (without the scale of the details of
+// RenderViews), the objects of the three lists, the scars, the hulls and
+// the rounds near the camera that are in the view.
+void RenderFrame(void)
+{
+    RVIEW t;
+    int n;
+    int i;
+    int j;
+    OBJECT *r;
+    int rad;
+    int clip;
+    int k;
+    char *used;
+    VECTOR out;
+
+    g_d99164 = 0;
+    g_d99168 = 0;
+    g_d99214 = 0;
+    g_NumViews = 0;
+    Unknown525800(0);
+    n = g_NumViews;
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < g_NumViews - 1; j++) {
+            if (g_Views[j].dist < g_Views[j + 1].dist) {
+                t = g_Views[j];
+                g_Views[j] = g_Views[j + 1];
+                g_Views[j + 1] = t;
+            }
+        }
+    }
+    if (g_NumViews > 14)
+        g_NumViews = 14;
+    Unknown524c70();
+    Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
+    Unknown525c20(g_Objects, g_NumObjects, 0, 0);
+    Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+    Unknown5382e0();
+    FindVisibleScars();
+    FindHulls();
+    r = GetRounds();
+    used = g_RoundUsed;
+    for (k = 0; k < 0x200; k++, used++, r++) {
+        if (!*used)
+            continue;
+        if (abs(r->pos.x - ((VECTOR *)(g_Camera + 4))->x) > g_FarClip)
+            continue;
+        if (abs(r->pos.y - ((VECTOR *)(g_Camera + 4))->y) > g_FarClip)
+            continue;
+        if (abs(r->pos.z - ((VECTOR *)(g_Camera + 4))->z) > g_FarClip)
+            continue;
+        if (r->delay <= 0 || (r->partmask & 1) || !r->used || !r->model)
+            continue;
+        rad = r->model->unknown60 << 2;
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &r->pos, &out);
+        if (abs(out.x) >= g_FarClip)
+            continue;
+        clip = ClipSphere((struct VIEW *)g_Camera, &out, rad);
+        if (clip == 1)
+            continue;
+        g_RenderRounds[g_d99214].obj = r;
+        g_RenderRounds[g_d99214].unknown04 = g_715ac0;
+        g_RenderRounds[g_d99214].clip = clip;
+        g_RenderRounds[g_d99214].x = (short)(out.x >> 16);
+        g_RenderRounds[g_d99214].y = (short)(out.y >> 16);
+        g_RenderRounds[g_d99214].z = out.z;
+        g_d99214++;
+    }
+}
+
+// The integer square root, rounded by the FPU (objtype.h's ISqrt).
+inline int RenderSqrt(int n)
+{
+    __asm {
+        fild n
+        fsqrt
+        fistp n
+    }
+    return n;
+}
+
+// (x * x + y * y + z * z) >> 16 with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int RenderLenSq(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+
+// 0x525640 (near: registers, obj in edi, not esi): the centre (OBJECT
+// +0x268) and the radius (+0x274) of the box
+// of the model of obj, scaled by the scale of the object or of its
+// definition.
+void SetObjectBounds(OBJECT *obj)
+{
+    int scale = 0;
+    int s;
+    int *b;
+    int minx, miny, minz;
+    int maxx, maxy, maxz;
+    int cx, cy, cz;
+    int ex, ey, ez;
+
+    if (!obj || !obj->model)
+        return;
+    if ((s = obj->unknown12c) != 0 || (s = obj->def->unknown184) != 0)
+        scale = s;
+    b = *(int **)((char *)obj->model + 0x84);
+    minx = miny = minz = 0x40000000;
+    maxx = maxy = maxz = 0xc0000000;
+    if (b[6] < minx)
+        minx = b[6];
+    if (b[8] < miny)
+        miny = b[8];
+    if (b[10] < minz)
+        minz = b[10];
+    if (b[7] > maxx)
+        maxx = b[7];
+    if (b[9] > maxy)
+        maxy = b[9];
+    if (b[11] > maxz)
+        maxz = b[11];
+    cx = minx + ((maxx - minx) >> 1);
+    cy = miny + ((maxy - miny) >> 1);
+    cz = minz + ((maxz - minz) >> 1);
+    ex = abs(maxx - cx) >> 4;
+    ey = abs(maxy - cy) >> 4;
+    ez = abs(maxz - cz) >> 4;
+    OBJINT(obj, 0x268) = cx;
+    OBJINT(obj, 0x26c) = cy;
+    OBJINT(obj, 0x270) = cz;
+    if (scale) {
+        OBJINT(obj, 0x268) = FixedMul(OBJINT(obj, 0x268), scale);
+        OBJINT(obj, 0x26c) = FixedMul(OBJINT(obj, 0x26c), scale);
+        OBJINT(obj, 0x270) = FixedMul(OBJINT(obj, 0x270), scale);
+        ex = FixedMul(ex, scale);
+        ey = FixedMul(ey, scale);
+        ez = FixedMul(ez, scale);
+    }
+    OBJINT(obj, 0x274) = RenderSqrt(RenderLenSq(ex, ey, ez)) << 12;
 }
 
 // 0x526060
@@ -276,15 +1240,51 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
     }
 }
 
-// The integer square root, rounded by the FPU (objtype.h's ISqrt).
-inline int RenderSqrt(int n)
+// 0x526550 (near: VC6 folds p->z - (pos.z - k) into p->z - pos.z + k;
+// retail computes the point on the axis first): the item of the render
+// whose box holds p and whose axis
+// (the third row of its matrix) passes near p (within its range c3): its
+// id (index | 0x8000), the strength of the hit in *strength (1 at the
+// axis, 0 at the range) and the direction from the axis to p in *dir; 0
+// if none.
+int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
 {
-    __asm {
-        fild n
-        fsqrt
-        fistp n
+    int i;
+    RITEM *r;
+    int ax, ay, az;
+    int t;
+    int x, y, z;
+    int d;
+    VECTOR v;
+
+    for (i = 0; i < g_NumRenderItems; i++) {
+        r = &g_RenderItems[i];
+        if (r->d < 0x2000
+            || p->x < r->min.x || p->y < r->min.y || p->z < r->min.z
+            || p->x > r->max.x || p->y > r->max.y || p->z > r->max.z)
+            continue;
+        ax = -r->m.m[8] >> 6;
+        ay = -r->m.m[9] >> 6;
+        az = -r->m.m[10] >> 6;
+        t = -FixedMul(ax, p->x) - FixedMul(ay, p->y) - FixedMul(az, p->z)
+            + FixedMul(ax, r->pos.x) + FixedMul(ay, r->pos.y) + FixedMul(az, r->pos.z);
+        x = r->pos.x - FixedMul(ax, t);
+        y = r->pos.y - FixedMul(ay, t);
+        z = r->pos.z - FixedMul(az, t);
+        v.x = p->x - x;
+        v.y = p->y - y;
+        v.z = p->z - z;
+        d = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
+        if (d < r->c3) {
+            *strength = (int)(65536.0f - d * 65536.0f / r->d);
+            d = FixedDiv(0x10000, d);
+            dir->x = FixedMul(v.x, d);
+            dir->y = FixedMul(v.y, d);
+            dir->z = FixedMul(v.z, d);
+            return (r - g_RenderItems) | 0x8000;
+        }
     }
-    return n;
+    return 0;
 }
 
 // 0x526b00: the item of the render (an id: index | 0x8000) whose box holds

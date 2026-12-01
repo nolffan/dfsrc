@@ -23,6 +23,46 @@ extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_9f21a4;                                         // 0x9f21a4
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_a3f5b8;                                         // 0xa3f5b8
+extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
+
+// 0x4df630 (near: registers, the scroll bar in edx, not eax): the names of
+// the weapons of the multiplayer host in the
+// texts "t<button><n>" of the visible lines of the scroll bar.
+void Unknown4df630(void)
+{
+    TEXTPRIM *t;
+    int i;
+    int n;
+    int first;
+    int last;
+    char name[256];
+
+    if (g_a35644) {
+        first = g_a35644->pos;
+        last = g_a35644->items + first;
+        n = 0;
+        for (i = 0; i < g_NumWpnAvail; i++) {
+            if (g_WpnAvail[i].used) {
+                if (n >= first && n < last) {
+                    sprintf(name, "t%s%d", g_a35644->button, n - first);
+                    t = txt_Find(name);
+                    if (!t)
+                        return;
+                    if (!t->fnt) {
+                        t->fnt = font_Find(t->font);
+                        if (!t->fnt)
+                            return;
+                    }
+                    txt_SetBuffer(name, g_WpnAvail[i].name, strlen(g_WpnAvail[i].name),
+                                  menus_TextDone, menus_TextDone);
+                }
+                if (++n >= last)
+                    return;
+            }
+        }
+    }
+}
 
 // 0x4df740: the button "hostgame_diff": the difficulty (-1..1).
 void hostgame_diff(BUTTONPRIM *b, int state)
@@ -444,6 +484,41 @@ void exitLoadGameSP(void)
             g_SlotImages[i].gimage = NULL;
         }
     }
+}
+
+// 0x4e1570: the screen "initLoadGameSP": the banner of the mission and
+// the pictures (LoadSlot_<n>, the .pcx of the saved game) of the slots
+// <data><n> that have a saved game.
+void initLoadGameSP(SCREENITEM *s)
+{
+    TEXTPRIM *t;
+    int old;
+    int i;
+    char file[32];
+
+    t = txt_Find("tSP_LoadGameBanner");
+    memset(g_SlotImages, 0, sizeof(g_SlotImages));
+    if (t && g_CurMission) {
+        t->str = 0;
+        t->text = g_CurMission->text ? g_CurMission->text : g_CurMission->name;
+    }
+    old = g_FileSource;
+    g_FileSource = 1;
+    for (i = 0; i < 9; i++) {
+        sprintf(g_a3537c, "%s%d", s->u.cb.data, i);
+        if (!button_Find(g_a3537c))
+            continue;
+        SaveGameName(g_Options.player_index, (char *)g_CurMission, i + 1, file);
+        if (!file[0] || !file_ExistsEx(file))
+            continue;
+        sprintf(g_SlotImages[i].name, "LoadSlot_%d", i + 1);
+        SetExtension(file, "pcx");
+        strncpy(g_SlotImages[i].file, file, 15);
+        g_SlotImages[i].frames = 1;
+        g_SlotImages[i].flags = 0x300600;
+    }
+    g_FileSource = old;
+    g_a35884 = -1;
 }
 
 // 0x4e16b0: the label of a slot of the saved games (LOADSLOT_LABEL: the

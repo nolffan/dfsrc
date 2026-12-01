@@ -26,6 +26,22 @@ GHWCAPS g_ShaderCaps;                                        // 0xe0c998
 int g_unke0c95c;                                             // 0xe0c95c
 int g_unke0c960;                                             // 0xe0c960
 
+// The handles of the pixel shaders of the models (InitVertexShaders).
+DWORD g_PShadere088b8;                                       // 0xe088b8
+DWORD g_PShadere088bc;                                       // 0xe088bc
+DWORD g_PShadere088c0;                                       // 0xe088c0
+DWORD g_PShadere088e0;                                       // 0xe088e0
+DWORD g_PShadere08910;                                       // 0xe08910
+DWORD g_PShadere08924;                                       // 0xe08924
+DWORD g_PShadere0c954;                                       // 0xe0c954
+DWORD g_PShadere0c964;                                       // 0xe0c964
+DWORD g_PShadere0c96c;                                       // 0xe0c96c
+DWORD g_PShadere0c970;                                       // 0xe0c970
+DWORD g_PShadere0c984;                                       // 0xe0c984
+DWORD g_PShadere0c990;                                       // 0xe0c990
+DWORD g_PShadere0ca2c;                                       // 0xe0ca2c
+DWORD g_PShadere0ca30;                                       // 0xe0ca30
+
 // 0x52ced0: a point from the units of the view (1024 x 768) to pixels.
 void ViewPoint(VIEWPORT *view, int *x, int *y)
 {
@@ -332,4 +348,67 @@ void InitShaders(int flags)
         CAPSINT(g_ShaderCaps, 0x54) = 0;
     g_unke0c95c = 0;
     g_unke0c960 = 0;
+}
+
+// 0x533350: deletes the pixel shaders of the models.
+void FreePixelShaders(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    if (g_PShadere088b8) {
+        dev->DeletePixelShader(g_PShadere088b8);
+        g_PShadere088b8 = 0;
+    }
+    if (g_PShadere088bc) {
+        dev->DeletePixelShader(g_PShadere088bc);
+        g_PShadere088bc = 0;
+    }
+    if (g_PShadere0c990) {
+        dev->DeletePixelShader(g_PShadere0c990);
+        g_PShadere0c990 = 0;
+    }
+    if (g_PShadere0c970) {
+        dev->DeletePixelShader(g_PShadere0c970);
+        g_PShadere0c970 = 0;
+    }
+    if (g_PShadere0c96c) {
+        dev->DeletePixelShader(g_PShadere0c96c);
+        g_PShadere0c96c = 0;
+    }
+    if (g_PShadere0c954) {
+        dev->DeletePixelShader(g_PShadere0c954);
+        g_PShadere0c954 = 0;
+    }
+    if (g_PShadere0ca30) {
+        dev->DeletePixelShader(g_PShadere0ca30);
+        g_PShadere0ca30 = 0;
+    }
+    if (g_PShadere0ca2c) {
+        dev->DeletePixelShader(g_PShadere0ca2c);
+        g_PShadere0ca2c = 0;
+    }
+    if (g_PShadere088c0) {
+        dev->DeletePixelShader(g_PShadere088c0);
+        g_PShadere088c0 = 0;
+    }
+    if (g_PShadere08910) {
+        dev->DeletePixelShader(g_PShadere08910);
+        g_PShadere08910 = 0;
+    }
+    if (g_PShadere0c964) {
+        dev->DeletePixelShader(g_PShadere0c964);
+        g_PShadere0c964 = 0;
+    }
+    if (g_PShadere0c984) {
+        dev->DeletePixelShader(g_PShadere0c984);
+        g_PShadere0c984 = 0;
+    }
+    if (g_PShadere08924) {
+        dev->DeletePixelShader(g_PShadere08924);
+        g_PShadere08924 = 0;
+    }
+    if (g_PShadere088e0) {
+        dev->DeletePixelShader(g_PShadere088e0);
+        g_PShadere088e0 = 0;
+    }
 }

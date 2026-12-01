@@ -13,6 +13,27 @@
 #include "pilot.h"
 #include "startup.h"
 
+extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+
+// A line of the list of the remap (0x12c bytes, at 0xa790f0): the bindings
+// of a key of the player and their text.
+struct REMAPLINE {
+    int id;                                     // +0x00
+    unsigned int flags;                         // +0x04
+    int order;                                  // +0x08
+    int order2;                                 // +0x0c
+    short bind[4];                              // +0x10
+    char bind1c;                                // +0x18
+    char bind1d;                                // +0x19
+    char unknown1a[0x1c - 0x1a];
+    int cmd;                                    // +0x1c
+    int index;                                  // +0x20, of the key of the player
+    char desc[0x80];                            // +0x24
+    char text[0x12c - 0xa4];                    // +0xa4
+};
+extern REMAPLINE g_RemapLines[190];                          // 0xa790f0
+int CompareKeys(const void *a, const void *b);               // 0x4e42b0
+
 // 0x4e28d0: the buttons "select_control": the device of the remap
 // (PARAM1: 0 the keyboard, 1 the mouse, 2 the joystick); the name of
 // the button without its last character is the text of the device.
@@ -160,6 +181,60 @@ void Key_listDOWN(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4e34e0 (near: the bias of the pointer of the line and the test of the
+// count): the lines of the list of the remap: the keys of the player
+// that can be remapped (flag 0x800, not 0x20), with their texts, sorted
+// (CompareKeys); their count.
+int Unknown4e34e0(void)
+{
+    char mod[0x20];
+    char key[0x20];
+    REMAPLINE *l;
+    int n;
+    short i;
+    KEYDEF *k;
+    char *t;
+
+    memset(g_RemapLines, 0, sizeof(g_RemapLines));
+    n = 0;
+    l = g_RemapLines;
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        k = &g_Pilot->keys[i];
+        if ((k->flags & 0x20) || !(k->flags & 0x800))
+            continue;
+        l->id = k->id;
+        l->flags = k->flags;
+        l->order = k->order;
+        l->order2 = k->order2;
+        l->bind[0] = k->bind[0];
+        l->bind[1] = k->bind[1];
+        l->bind[2] = k->bind[2];
+        l->bind[3] = k->bind[3];
+        l->bind1c = k->bind1c;
+        l->bind1d = k->bind1d;
+        l->cmd = k->cmd;
+        l->index = i;
+        strcpy(l->desc, MenuText2Default("Text", k->name, g_KeyCmdDefs[k->cmd].text));
+        KeyName(mod, key, k->bind[0]);
+        if (k->bind[0]) {
+            t = l->text;
+            *t = 0;
+            if (k->flags & 0x100)
+                strcat(t, MenuText2Default("Keys", "Ctrl-", "XXCtrl - "));
+            if (k->flags & 0x80)
+                strcat(t, MenuText2Default("Keys", "Alt-", "XXAlt - "));
+            if (k->bind[1] == 0x10)
+                strcat(t, MenuText2Default("Keys", "Shift-", "XXShift - "));
+            strcat(t, MenuText2Default("Keys", mod, key));
+        }
+        l++;
+        if (++n >= 190)
+            break;
+    }
+    qsort(g_RemapLines, n, sizeof(REMAPLINE), CompareKeys);
+    return n;
+}
+
 // 0x4e3780: the start of the screen of the remap (DATA: the name of the
 // list of the keys).
 int initkeyremap(SCREENITEM *s)
@@ -169,6 +244,51 @@ int initkeyremap(SCREENITEM *s)
     g_a87038 = Unknown4e34e0();
     g_a03394 = g_Pilot->numKeys;
     return g_Pilot->numKeys;
+}
+
+// 0x4e37e0: the texts of the bindings of the lines of the remap (the
+// keys of the player without flag 0x20): Ctrl-, Alt-, Shift- and the key.
+void Unknown4e37e0(void)
+{
+    char mod[0x20];
+    char key[0x20];
+    short n;
+    short i;
+    REMAPLINE *l;
+    KEYDEF *k;
+    char *t;
+
+    if (!g_a87038)
+        return;
+    n = 0;
+    l = g_RemapLines;
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        k = &g_Pilot->keys[l->index];
+        if (k->flags & 0x20)
+            continue;
+        t = l->text;
+        l->text[0] = 0;
+        l->flags = k->flags;
+        l->bind[0] = k->bind[0];
+        l->bind[1] = k->bind[1];
+        l->bind[2] = k->bind[2];
+        l->bind[3] = k->bind[3];
+        l->bind1c = k->bind1c;
+        l->bind1d = k->bind1d;
+        KeyName(mod, key, k->bind[0]);
+        if (k->bind[0]) {
+            *t = 0;
+            if (k->flags & 0x100)
+                strcat(t, MenuText2Default("Keys", "Ctrl-", "XXCtrl - "));
+            if (k->flags & 0x80)
+                strcat(t, MenuText2Default("Keys", "Alt-", "XXAlt - "));
+            if (k->bind[1] == 0x10)
+                strcat(t, MenuText2Default("Keys", "Shift-", "XXShift - "));
+            strcat(t, MenuText2Default("Keys", mod, key));
+        }
+        n++;
+        l = &g_RemapLines[n];
+    }
 }
 
 // 0x4e42b0: the order of the keys of the list: by their flags, then by
@@ -223,6 +343,173 @@ int ParseKeyLine(TOKENS *t, int line)
         }
     }
     return 0;
+}
+
+// 0x4e43d0: writes the key map in keylist.key (a text: the version, then
+// each key with its bindings and its description).
+void WriteKeyList(void)
+{
+    char text[0x80];
+    char line[0x100];
+    char key[0x80];
+    int i;
+    FILE *f;
+    char *s2;
+    char *s3;
+    char *s1;
+    KEYDEF *d;
+
+    DeleteFileA("keylist.key");
+    f = fopen("keylist.key", "a+t");
+    if (!f)
+        return;
+    sprintf(line, "v-0x%08x  %d If the Version is out of sync, the CommandCodes may not work sync\n",
+            *(int *)"0133", g_NumKeys);
+    fprintf(f, line);
+    sprintf(line, "//Index ,    SEQ , Base Key,  Mod Key,  Mouse , MMouse,  Joy, MJoy,          Description\n");
+    fprintf(f, line);
+    for (i = 0; i < g_NumKeys; i++) {
+        d = &g_KeyDefs[i];
+        if (d->flags & 0x800000)
+            s3 = " Action on Key Up only";
+        else
+            s3 = " ";
+        if (d->flags & 0x800)
+            s1 = "*";
+        else
+            s1 = " ";
+        if (d->flags & 0x4000000)
+            s2 = "*";
+        else
+            s2 = " ";
+        key[0] = 0;
+        KeyCmdName(&g_KeyCmdDefs[d->cmd], key);
+        strcpy(text, MenuText2Default("Text", d->name, g_KeyCmdDefs[d->cmd].text));
+        sprintf(line, "%4d,      0x%04x,   0x%04x,  0x%04x,   0x%04x, 0x%04x, 0x%02x, 0x%02x, %4d, %s%s, %27s    ,%s    %s\n",
+                i, d->id, d->bind[0], d->bind[1], d->bind[2], d->bind[3],
+                (unsigned char)d->bind1c, (unsigned char)d->bind1d, d->cmd, s1, s2, text, key, s3);
+        fprintf(f, line);
+    }
+    fclose(f);
+}
+
+// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx): the
+// key map of the game: def_keys.bin (a player), else the
+// commands of the table that can be remapped (190 at most); then the keys
+// of zboard.key (when the API is registered) and of default.key.
+void LoadKeyDefs(void)
+{
+    PLAYER p;
+    FILE *f;
+    short i;
+    KEYDEF *d;
+    int n;
+    int old;
+
+    f = fopen("def_keys.bin", "rb");
+    if (f) {
+        fseek(f, 0x10, SEEK_SET);
+        fread(&p, 1, sizeof(p), f);
+        memcpy(g_KeyDefs, p.keys, sizeof(g_KeyDefs));
+        fclose(f);
+        n = p.numKeys;
+    } else {
+        memset(g_KeyDefs, 0, sizeof(g_KeyDefs));
+        n = 0;
+        for (i = 0; i < 0x300; i++) {
+            if (!(g_KeyCmdDefs[i].flags & 0x4000000))
+                continue;
+            d = &g_KeyDefs[n];
+            d->cmd = i;
+            d->id = g_KeyCmdDefs[i].id;
+            d->flags = g_KeyCmdDefs[i].flags;
+            d->order = g_KeyCmdDefs[i].type;
+            d->order2 = g_KeyCmdDefs[i].order;
+            d->bind[0] = g_KeyCmdDefs[i].key;
+            d->bind[1] = g_KeyCmdDefs[i].key3;
+            d->bind[2] = g_KeyCmdDefs[i].key2;
+            d->bind[3] = g_KeyCmdDefs[i].key4;
+            d->bind1c = g_KeyCmdDefs[i].button;
+            d->bind1d = g_KeyCmdDefs[i].button2;
+            strcpy(d->name, g_KeyCmdDefs[i].name);
+            if (++n == 190)
+                break;
+        }
+    }
+    g_NumKeys = n;
+    if (g_ApiRegistered) {
+        old = g_FileSource;
+        g_a87040 = 0;
+        g_FileSource = 1;
+        ParseFile("zboard.key", ParseKeyLine, 0);
+        g_FileSource = old;
+        g_a87040 = 1;
+    }
+    if (file_ExistsEx("default.key")) {
+        old = g_FileSource;
+        g_a87040 = 0;
+        g_FileSource = 1;
+        ParseFile("default.key", ParseKeyLine, 0);
+        g_FileSource = old;
+        g_a87040 = 1;
+    }
+}
+
+// 0x4e47b0: the buttons "Key_default": the keys of the key file PARAM2
+// (zboard.key, userdef.key, ...) for the keys of the player that have the
+// same order (the keys of flag 0x20 only when the file has a version);
+// without a press, the button is off for zboard.key when the API is not
+// registered and for userdef.key when there is none.
+void Key_default(BUTTONPRIM *b, int state)
+{
+    int old;
+    int i;
+    KEYDEF *d;
+    KEYDEF *k;
+
+    if (state) {
+        g_a87040 = 0;
+        if (b->param2) {
+            old = g_FileSource;
+            g_a87040 = 0;
+            g_FileSource = 1;
+            ParseFile(b->param2, ParseKeyLine, 0);
+            g_FileSource = old;
+            g_a87040 = 1;
+        }
+        for (i = 0; i < g_NumKeys; i++) {
+            d = &g_KeyDefs[i];
+            k = &g_Pilot->keys[i];
+            if (!(d->flags & 0x20) || g_a87040) {
+                if (k->order == d->order) {
+                    k->flags = d->flags;
+                    k->order = d->order;
+                    k->order2 = d->order2;
+                    k->bind[0] = d->bind[0];
+                    k->bind[1] = d->bind[1];
+                    k->bind[2] = d->bind[2];
+                    k->bind[3] = d->bind[3];
+                    k->bind1c = d->bind1c;
+                    k->bind1d = d->bind1d;
+                }
+            }
+        }
+        Unknown4e37e0();
+        Unknown4e39e0(g_a8703c, b->param1);
+        return;
+    }
+    if (b->param2) {
+        if (!_stricmp(b->param2, "zboard.key") && !g_ApiRegistered) {
+            b->state = 3;
+            b->image[0] = 0;
+            b->string[0] = 0;
+        }
+        if (!_stricmp(b->param2, "userdef.key") && !file_Exists("userdef.key")) {
+            b->state = 3;
+            b->image[0] = 0;
+            b->string[0] = 0;
+        }
+    }
 }
 
 // 0x4e4940: may the button of the joystick be given to a key? Not when a

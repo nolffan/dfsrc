@@ -20,7 +20,7 @@ struct KEYDEF {
     int cmd;                                    // +0x04, the index of the command (KEYCMD)
     unsigned int flags;                         // +0x08
     int order;                                  // +0x0c, in the list; 0 last
-    char unknown10[0x14 - 0x10];
+    int order2;                                 // +0x10, the order of the command
     short bind[4];                              // +0x14
     char bind1c;                                // +0x1c
     char bind1d;                                // +0x1d
@@ -315,6 +315,12 @@ void Ghw_SetClearZ(float z);                                 // 0x5a9d40
 void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
 
 extern "C" {
+// mnumain.cpp
+int Unknown4de010(char *name);                               // 0x4de010 (startup.h)
+void mp_joingame(BUTTONPRIM *b, int state);                  // 0x4de140
+void searchgames(BUTTONPRIM *b, int state);                  // 0x4de340
+void hostgame_OptionTab(BUTTONPRIM *b, int state);           // 0x4dd830
+int Unknown4df180(unsigned int mask);                        // 0x4df180 (mnusingle.cpp)
 // menus.cpp
 void CopyString(char *dst, char *src, int size);             // 0x4d7590
 char **GetText(TEXTRES *res, char *label, char *name);       // 0x4d75d0
@@ -429,6 +435,7 @@ void newgame_PreStartJump(BUTTONPRIM *b, int state);         // 0x4e05a0
 void uninitnewgame(void);                                    // 0x4e14a0
 void newgame_LoadGame(BUTTONPRIM *b, int state);             // 0x4e14f0
 void exitLoadGameSP(void);                                   // 0x4e1540
+void initLoadGameSP(SCREENITEM *s);                          // 0x4e1570
 void SlotLabel(int player, int slot, char *out);             // 0x4e16b0
 void SetLoadGame(BUTTONPRIM *b, int state);                  // 0x4e17a0
 void loadgame_Start(BUTTONPRIM *b, int state);               // 0x4e1870
@@ -457,6 +464,9 @@ void Unknown56f19c(void *pixels);                            // 0x56f19c
 
 // keyremap.cpp
 void Unknown4e39e0(int pos, char *name);                     // 0x4e39e0
+void WriteKeyList(void);                                     // 0x4e43d0
+void LoadKeyDefs(void);                                      // 0x4e45c0
+void Key_default(BUTTONPRIM *b, int state);                  // 0x4e47b0
 int keylist_scroll(SCROLLPRIM *s, int pos);                  // 0x4e3420
 void Key_listDOWN(BUTTONPRIM *b, int state);                 // 0x4e3490
 void Unknown4e3e40(int pos, char *name);                     // 0x4e3e40

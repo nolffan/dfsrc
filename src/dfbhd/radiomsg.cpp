@@ -51,7 +51,7 @@ void Unknown414960(OBJECT *obj);                             // 0x414960
 void Unknown415740(OBJECT *obj);                             // 0x415740
 OBJECT *CopyToObjectsB(OBJECT *t);                           // 0x43c890
 OBJECT *NewRadioHeli(POSYAW *place);                         // 0x443a80
-void Unknown525640(OBJECT *obj);                             // 0x525640
+void SetObjectBounds(OBJECT *obj);                           // 0x525640 (render.cpp)
 void RadioConvoy(int id, int marker);                        // 0x443c20
 void RadioHeli(int id, int marker);                          // 0x443df0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -289,7 +289,7 @@ OBJECT *NewRadioHeli(POSYAW *place)
             o->info->obj = o;
             strncpy(&OBJ_FIELD(o->info, char, 0x144), &OBJ_FIELD(&info, char, 0x144), 0x10);
         }
-        Unknown525640(o);
+        SetObjectBounds(o);
     }
     return o;
 }

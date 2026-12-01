@@ -31,6 +31,13 @@ struct LIGHT {
     int owner2;                                 // +0x50
 };
 
+// The camera of the render (g_Camera, 0x715930: client.h's VIEW,
+// terrain.h's VIEWCAM): only the place.
+struct RCAMERA {
+    int unknown00;
+    VECTOR pos;                                 // +0x04
+};
+
 extern "C" {
 void SetLightScale(int i, int on);                           // 0x50c010
 void GetLightScales(int *out);                               // 0x50c040
@@ -85,7 +92,9 @@ struct GPMPART {
 };
 
 struct GPMMESH {
-    char unknown00[0x48];
+    char unknown00[0x08];
+    void *data;                                 // +0x08 (fmem)
+    char unknown0c[0x48 - 0x0c];
     int numparts;                               // +0x48
     GPMPART *parts;                             // +0x4c
     char unknown50[0x60 - 0x50];
@@ -94,7 +103,8 @@ struct GPMMESH {
 
 // A surface of an object of a model (0xe8 bytes).
 struct GPMSURF {
-    char unknown00[0x84];
+    char unknown00[0x80];
+    char *texinfo;                              // +0x80, +0x74 points to its name - 0x10
     GTexture *tex;                              // +0x84
     GMaterial *mat;                             // +0x88
     GMaterial *mat2;                            // +0x8c
@@ -102,10 +112,31 @@ struct GPMSURF {
 };
 
 struct GPMOBJ {
-    char unknown00[0x68];
+    char unknown00[0x04];
+    void *data;                                 // +0x04 (fmem)
+    int numdescs;                               // +0x08
+    char *descs;                                // +0x0c, 0x98 bytes each (GPMSURFDESC); one with env
+                                                // set (+0x3d) takes the next one too
+    int numgroups;                              // +0x10
+    char *groups;                               // +0x14, 0x48 bytes each: +0x00 points to a GPMRECLIST
+    char unknown18[0x54 - 0x18];
+    struct GPMRECLIST **reclist;                // +0x54
+    char unknown58[0x68 - 0x58];
     int numsurf;                                // +0x68
     GPMSURF *surf;                              // +0x6c
 };
+
+// Two lists of the records of the surfaces of an object. A record has a
+// count of indices at +0x08 (unsigned short) and a flag at +0x0c; its
+// indices (two bytes each) follow it.
+struct GPMRECLIST {
+    char *a;                                    // +0x00
+    int numa;                                   // +0x04
+    char *b;                                    // +0x08
+    int numb;                                   // +0x0c
+};
+#define GPMREC_COUNT(r) (*(unsigned short *)((r) + 0x08))
+#define GPMREC_FLAG(r) (*(int *)((r) + 0x0c))
 
 // An animation of a model (0x18 bytes, two at CModel+0x13c).
 struct GPMANIM {
@@ -129,7 +160,21 @@ public:
     GPMOBJ *objs[7];                            // +0x94
     int numpoints;                              // +0xb0
     USERPOINT *points;                          // +0xb4
-    char unknownb8[0x10c - 0xb8];
+    void *bufb8;                                // +0xb8 (delete)
+    void *bufbc;                                // +0xbc (fmem)
+    int unknownc0;
+    void *bufc4;                                // +0xc4 (fmem)
+    int unknownc8;
+    void *bufcc;                                // +0xcc (fmem)
+    void *bufd0;                                // +0xd0 (fmem)
+    int unknownd4;
+    void *bufd8;                                // +0xd8 (fmem)
+    char unknowndc[0xf0 - 0xdc];
+    void *buff0;                                // +0xf0 (delete)
+    int unknownf4;
+    int unknownf8;                              // +0xf8
+    int unknownfc;                              // +0xfc
+    char unknown100[0x10c - 0x100];
     char name[0x12c - 0x10c];                   // +0x10c
     int drawn;                                  // +0x12c
     int copy;                                   // +0x130, not 0: the model shares the data of another
@@ -144,8 +189,11 @@ public:
     CModel() { memset(this, 0, sizeof(*this)); }
     ~CModel();                                                  // 0x510c90
     int Load(char *file);                                       // 0x510e10, 0: loaded
+    void CountRecords(int *a, int *b);                          // 0x511b10
     unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
+    void MakeSurfBuffers(struct GPMSURFDESC *s);                // 0x5164b0
+    void MakeSurfBuffers2(struct GPMSURFDESC *s);               // 0x516e70
     void Release();                                             // 0x511de0
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
 };
@@ -280,6 +328,7 @@ void DrawModelEx(int a, int b, int c, int d, int e, int f, int g); // 0x515280
 void MakeStageDesc(struct GPMSTAGEDESC *d, struct GPMSURFDESC *s); // 0x517c60
 void RestoreModelShaders(void);                              // 0x517d20
 void FreeModelBuffers(void);                                 // 0x518080
+void RebuildModels(void);                                    // 0x518090
 
 // models.cpp
 void LoadWeatherModels(void);                                // 0x50e6f0
@@ -330,18 +379,35 @@ void InitOceanVB(void);                                      // 0x51eb90
 void DrawOcean(void);                                        // 0x520f80
 void DrawOceanFrom(PLACE *p);                                // 0x520fd0
 
+// scorch.cpp
+void FindVisibleScars(void);                                 // 0x5284c0
+
 // render.cpp
+void DrawAlphaQuad(void *cam, DWORD color, int alpha);       // 0x521620
+void DrawObjectNames(void);                                  // 0x521760
+void DrawObjectLod(OBJECT *obj, int dist, int a);            // 0x5218a0
+float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
 void DrawObject(OBJECT *obj, int a, int b);                  // 0x521d80
 void DrawPlayerIn(OBJECT *obj);                              // 0x5220c0
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0
 void SetObjectLights(OBJECT *obj);                           // 0x523b50
 void PrepareRender(void);                                    // 0x523370
 void MarkVehicleParts(void);                                 // 0x523380
+void LinkVehicleParts(void);                                 // 0x523450
+void FindVehicleParts(void);                                 // 0x523690
+void SetObjectLightAt(OBJECT *obj, int light);               // 0x524200
+void SetObjectLight(void);                                   // 0x5244a0
+void SetWorldLight(void);                                    // 0x524670
+void DrawWorld(struct RCAMERA *cam, int a);                  // 0x5247f0
+void RenderViews(int a);                                     // 0x5249f0
 void DrawReflection(void);                                   // 0x524b50
 int ObjectMask(OBJECT *obj, int bit);                        // 0x524c10
+void RenderFrame(void);                                      // 0x5253f0
+void SetObjectBounds(OBJECT *obj);                           // 0x525640
 void ClearRenderItems(void);                                 // 0x526060
 int AddRenderItem(int a, int b, int c, int d);               // 0x526070
 void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0
+int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550
 
 // scorch.cpp
 void InitScorch(void);                                       // 0x527050
@@ -421,6 +487,7 @@ void FreeShadowTarget2(void);                                // 0x536190
 // shaders.cpp, vshaders.cpp, shadow.cpp
 void InitShaders(int flags);                                 // 0x52e7e0
 void InitVertexShaders(void);                                // 0x52e830
+void FreePixelShaders(void);                                 // 0x533350
 void FreeShadowTextures(void);                               // 0x532fb0
 void FreeShadows(void);                                      // 0x533350
 void InitShadows(void);                                      // 0x5334c0

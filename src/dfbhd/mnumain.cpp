@@ -48,6 +48,16 @@ extern int g_a348d0;                                         // 0xa348d0
 extern int g_a356e8;                                         // 0xa356e8
 extern int g_a357f0;                                         // 0xa357f0
 extern int g_aa7a48;                                         // 0xaa7a48
+extern char g_PlayerName[];                                  // 0x9f1f28, a block of 0x1334 bytes
+extern int g_SearchTime;                                     // 0xa357f8
+extern int g_SearchDots;                                     // 0xa357f4
+extern int g_a356e0;                                         // 0xa356e0
+extern "C" int Unknown425ae0(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
+extern "C" {
+void NameListNew(int max);                                   // 0x499240 (server.cpp)
+void NameListAdd(char *name, int value);                     // 0x4992c0 (server.cpp)
+void NameListFind(char *name);                               // 0x499320 (server.cpp)
+}
 
 // 0x4dbc10: the resolutions that the options allow; game_res is one of
 // them (else 800x600, or 640x480).
@@ -861,6 +871,163 @@ void select_team(BUTTONPRIM *b, int state)
     b->unknown2ec = g_Options.team_req;
 }
 
+// 0x4de010: reads the state of the menus that a multiplayer game saved
+// (autores.bin: the saved games, the options, the pilot); for a server of
+// a replay, the list of the names of the saved games. 1 then.
+int Unknown4de010(char *name)
+{
+    fpos_t pos = 15;
+    FILE *f;
+    int i;
+
+    f = fopen(name, "rb");
+    if (!f)
+        return 0;
+    fsetpos(f, &pos);
+    g_NumSaves = _getw(f);
+    fread(g_PlayerName, 1, 0x1334, f);
+    fread(&g_Options, 1, sizeof(g_Options), f);
+    fread(&g_Pilot, 1, sizeof(g_Pilot), f);
+    fread(g_Saves, 1, sizeof(g_Saves), f);
+    fclose(f);
+    if (!g_Multiplayer || !g_Replay || g_9f2194)
+        return 0;
+    g_a0338c = 0;
+    NameListNew(g_NumSaves);
+    for (i = 0; i < g_NumSaves; i++)
+        NameListAdd(g_Saves[i].name, g_Saves[i].valid);
+    NameListFind(g_Saves[g_a348d0].name);
+    return 1;
+}
+
+// 0x4de140: the button "mp_joingame": the status of the search for games
+// (with 0..7 dots while it searches); without a press, the button is off
+// while it searches or when there is no game; with one, the NovaWorld
+// screen or the search.
+void mp_joingame(BUTTONPRIM *b, int state)
+{
+    STRINGPRIM *s;
+    int i;
+
+    g_SearchTime++;
+    if (!g_a356e8) {
+        g_SearchDots = 0;
+        s = (STRINGPRIM *)string_Find("MP_STATUS_NOTHING");
+        g_SearchStat[0] = 0;
+        if (s)
+            sprintf(g_SearchStat, "%s", s->text);
+    } else {
+        s = (STRINGPRIM *)string_Find("MP_STATUS_SEARCHING");
+        if (g_SearchTime > 0x100) {
+            g_SearchTime = 0;
+            g_SearchDots = (g_SearchDots + 1) % 8;
+        }
+        g_SearchStat[0] = 0;
+        if (s)
+            sprintf(g_SearchStat, "%s", s->text);
+        for (i = g_SearchDots; i; i--)
+            strcat(g_SearchStat, ".");
+    }
+    if (g_Options.mp_service == 1) {
+        s = (STRINGPRIM *)string_Find("MP_STATUS_NOVA");
+        g_SearchStat[0] = 0;
+        if (s)
+            sprintf(g_SearchStat, "%s", s->text);
+    }
+    if (!state) {
+        if (g_a356e8) {
+            b->unknown2ec = 1;
+            b->state = 3;
+        } else if (b->state == 3 && (g_a348d0 >= 0 || g_Options.mp_service == 1)) {
+            b->unknown2ec = 0;
+            b->state = 0;
+        }
+        if (!g_NumSaves && g_Options.mp_service != 1)
+            b->state = 3;
+        if (g_Options.mp_service == 1)
+            wnd_Close("MP_LAN");
+        else
+            wnd_Open("MP_LAN");
+    } else if (g_Options.mp_service == 1)
+        ScreenGoto("NovaWorld");
+    else
+        menus_JoinSelected(button_Find("bMPSearch"), 1);
+}
+
+// 0x4de340 (near: registers; retail keeps the result in ebx, also its zero
+// register): the button "searchgames": starts the search for games of the
+// network of the options (2 TCP/IP, 3 the LAN, 4 the Internet, 5 a modem,
+// 6 a serial cable); a second press stops it.
+void searchgames(BUTTONPRIM *b, int state)
+{
+    char *address;
+    char *phone;
+    int serial[5] = { 0 };
+    char name[0x100];
+    int r;
+    int i;
+    char *p;
+    BUTTONPRIM *bt;
+
+    r = 0;
+    phone = 0;
+    address = 0;
+    if (!state)
+        return;
+    if (g_a356e8) {
+        g_a356e8 = 0;
+        b->unknown2ec = 0;
+        return;
+    }
+    memset(g_Saves, 0, sizeof(g_Saves));
+    p = g_Saves[g_a34840].text;
+    g_NumSaves = 0;
+    g_a348d0 = -1;
+    for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+        sprintf(name, "%s%d", g_a356ec, i);
+        bt = button_Find(name);
+        if (bt) {
+            if (*p)
+                strncpy(bt->unknown1e8, p, 0xff);
+            else
+                strncpy(bt->unknown1e8, p - 0x205, 0xff);
+        }
+    }
+    b->unknown2ec = 1;
+    switch (g_Options.mp_service) {
+    case 3:
+        r = Unknown425ae0(3, 0, 0, 0, 0);
+        break;
+    case 2:
+        address = "255.255.255.255";
+        if (g_Options.mp_gameport)
+            r = Unknown425ae0(2, 0, 0, &address, g_Options.mp_gameport);
+        else
+            r = Unknown425ae0(2, 0, 0, &address, 0x4447);
+        break;
+    case 4:
+        address = g_Options.internet_address;
+        if (g_Options.mp_gameport)
+            r = Unknown425ae0(4, 0, 0, &address, g_Options.mp_gameport);
+        else
+            r = Unknown425ae0(4, 0, 0, &address, 0x4447);
+        break;
+    case 5:
+        phone = g_Options.phone_number;
+        r = Unknown425ae0(5, &phone, 0, 0, 0);
+        break;
+    case 6:
+        serial[0] = g_Options.com_port;
+        serial[1] = g_Options.baud_rate;
+        r = Unknown425ae0(6, 0, serial, 0, 0);
+        break;
+    }
+    g_NetAPI.FreeSessions();
+    g_NetAPI.Enum();
+    if (r)
+        g_a356e8 = 1;
+}
+
 // 0x4de810: the end of the network game of the menus.
 void menus_StopNetwork(void)
 {
@@ -967,6 +1134,88 @@ void uninitmp(SCREENITEM *s)
         if (b)
             ((int (*)(BUTTONPRIM *, int))b->callbackFn)(b, 1);
         g_a356e8 = 0;
+    }
+}
+
+// 0x4dea80 (near: as mpgame_scroll, the pointer of the list and the zero
+// register): the screen "inithostgame": the missions of the game type of
+// the options in the list (the buttons <data><n>, else bHost_Mis<n>) and
+// in its scroll bar.
+void inithostgame(SCREENITEM *s)
+{
+    char name[0x100];
+    int i;
+    char *p;
+    unsigned int mask;
+    BUTTONPRIM *b;
+    SCROLLPRIM *sc;
+
+    g_a356e0 = 0;
+    hostgame_OptionTab(0, 1);
+    mask = 0;
+    switch (g_Options.mp_gametype) {
+    case 0:
+        mask = 0x2000000;
+        break;
+    case 1:
+        mask = 0x20000000;
+        break;
+    case 4:
+        mask = 0x4000000;
+        break;
+    case 3:
+        mask = 0x40000000;
+        break;
+    case 7:
+        mask = 0x10000000;
+        break;
+    case 5:
+        mask = 0x80000000;
+        break;
+    case 6:
+        mask = 0x800000;
+        break;
+    case 8:
+        mask = 0x8000000;
+        break;
+    case 9:
+        mask = 0xa000000;
+        break;
+    }
+    g_a34840 = 0;
+    g_a348d0 = -1;
+    g_NumSaves = Unknown4df180(mask);
+    if (s) {
+        p = g_Saves[g_a34840].text;
+        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+            sprintf(name, "%s%d", s->u.cb.data, i);
+            b = button_Find(name);
+            if (b) {
+                if (*p)
+                    strncpy(b->unknown1e8, p, 0xff);
+                else
+                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+            }
+        }
+    } else {
+        p = g_Saves[g_a34840].text;
+        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+            sprintf(name, "%s%d", "bHost_Mis", i);
+            b = button_Find(name);
+            if (b) {
+                if (*p)
+                    strncpy(b->unknown1e8, p, 0xff);
+                else
+                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+            }
+        }
+    }
+    g_a03394 = g_NumSaves;
+    sc = scroll_Find(g_a34850);
+    if (sc) {
+        sc->max = g_NumSaves;
+        scroll_Select(sc->name, g_NumSaves);
+        g_a34840 = 0;
     }
 }
 

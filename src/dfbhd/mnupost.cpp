@@ -50,6 +50,18 @@ extern int g_GrenadeMax[5];                                  // 0xaa7e7c
 extern int g_Grenades[5];                                    // 0xaa7e88
 extern OBJECT *g_Player;                                     // 0x96c290
 
+// A list of the weapons of the weapons dialog (0x118 bytes; three at
+// 0xaa7f8c: the primary, the secondary and the accessory weapons).
+struct WDLIST {
+    int ids[60];                                // +0x00, the weapon definitions
+    char name[32];                              // +0xf0, of the selected one
+    int index;                                  // +0x110, the selected one
+    int count;                                  // +0x114
+};
+extern WDLIST g_WdLists[3];                                  // 0xaa7f8c
+extern "C" struct WEAPONDEF *WeaponDef(int i);               // 0x4cab90 (weapon.cpp)
+#define WEAPONTITLE(d) (*(char **)((char *)(d) + 0x280))
+
 // OBJECT +0x244 (object.h does not name it): the character.
 #define OBJCHARACTER(o) (*(int *)((char *)(o) + 0x244))
 
@@ -299,6 +311,42 @@ void wd_charactertypechange(BUTTONPRIM *b, int state)
             g_aa82d4 = 5;
         Unknown4e9340();
     }
+}
+
+// 0x4ea2a0: the buttons "wd_primary_wep_change", "wd_secondary_wep_change"
+// and "wd_accessory_wep_change" (state 1..3 is the list; PARAM1 is the
+// step): the selected weapon of each list and its name.
+void wd_primary_wep_change(BUTTONPRIM *b, int state)
+{
+    switch (state) {
+    case 1:
+        g_WdLists[0].index += atoi(b->param1);
+        if (g_WdLists[0].index < 0)
+            g_WdLists[0].index = g_WdLists[0].count - 1;
+        if (g_WdLists[0].index >= g_WdLists[0].count)
+            g_WdLists[0].index = 0;
+        break;
+    case 2:
+        g_WdLists[1].index += atoi(b->param1);
+        if (g_WdLists[1].index < 0)
+            g_WdLists[1].index = g_WdLists[1].count - 1;
+        if (g_WdLists[1].index >= g_WdLists[1].count)
+            g_WdLists[1].index = 0;
+        break;
+    case 3:
+        g_WdLists[2].index += atoi(b->param1);
+        if (g_WdLists[2].index < 0)
+            g_WdLists[2].index = g_WdLists[2].count - 1;
+        if (g_WdLists[2].index >= g_WdLists[2].count)
+            g_WdLists[2].index = 0;
+        break;
+    }
+    if (g_WdLists[0].count > 0)
+        strcpy(g_WdLists[0].name, WEAPONTITLE(WeaponDef(g_WdLists[0].ids[g_WdLists[0].index])));
+    if (g_WdLists[1].count > 0)
+        strcpy(g_WdLists[1].name, WEAPONTITLE(WeaponDef(g_WdLists[1].ids[g_WdLists[1].index])));
+    if (g_WdLists[2].count > 0)
+        strcpy(g_WdLists[2].name, WEAPONTITLE(WeaponDef(g_WdLists[2].ids[g_WdLists[2].index])));
 }
 
 // 0x4ea460: the render callback "render_wep": the menus end when the
