@@ -871,7 +871,7 @@ void menus_StopNetwork(void)
     g_9f2194 = 0;
     g_9f2198 = 0;
     g_9f21a4 = 0;
-    Unknown4a4530();
+    ServerShutdown();
     CloseClient();
     g_NetAPI.Leave();
     Unknown4a49b0();

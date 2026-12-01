@@ -512,7 +512,7 @@ void Unknown45e100(void);                                    // 0x45e100
 int Unknown431a00(int isp, int a, int dedicated);            // 0x431a00
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 void ServerReport(int a);                                   // 0x4ad230
-void Unknown4a4530(void);                                    // 0x4a4530
+void ServerShutdown(void);                                   // 0x4a4530 (srvgame.cpp)
 void Unknown4a49b0(void);                                    // 0x4a49b0
 void CloseClient(void);                                      // 0x425a30
 void InitClient(void);                                       // 0x4258d0

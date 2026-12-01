@@ -35,15 +35,6 @@ CLock g_ServerLock2;                                         // 0x9ea7b8
 SVRSTATUS g_ServerStatus;                                    // 0x9e4748
 
 // 0x4983f0: three values that start at 0.
-struct SVRCOUNTS {
-    int a, b, c;
-    SVRCOUNTS()
-    {
-        a = 0;
-        b = 0;
-        c = 0;
-    }
-};
 
 SVRCOUNTS g_ServerCounts;                                    // 0x9e06a8
 

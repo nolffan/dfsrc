@@ -356,6 +356,11 @@ Sources: `src/dfbhd/`.
   (0x46f0d0) gives these values back to `SetSlotAmmo` for the 30 classes.
 * `WriteBanned` (0x4a30d0, P6 `server.cpp`) opens `banned.txt` and writes
   the addresses, but it does not close the file.
+* `ServerShutdown` (0x4a4530, P6 `srvgame.cpp`) writes each line of the
+  server log to `_svrlog.txt` with `fprintf(f, line)`: the line is the
+  format. A `%` in a line (for example in the name of a player) reads
+  arguments that are not there. `ServerLogLine` (0x499080) writes the
+  same lines with `fwrite`.
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
   list of dialogs and adds it to the list before it tests the allocation.
   When the allocation fails, the game writes to address 0.

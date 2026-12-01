@@ -74,6 +74,7 @@ void ArtyInit(OBJECT *obj, int event, int arg);
 void MissileInit(OBJECT *obj, int event, int arg);
 void RoktThink(OBJECT *obj, int event, int arg);
 void StngInit(OBJECT *obj, int event, int arg);
+void ArtyUpdate(OBJECT *obj, int event, int arg);
 void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def);
 void TurnRound(OBJECT *obj, int *turn, int speed);
 // control.cpp (P1) declares seat as an int; retail gives a char (0x4d4a24).
@@ -165,6 +166,77 @@ void StngInit(OBJECT *obj, int event, int arg)
         *p = -1;
     else
         *p = 15;
+}
+
+extern "C" {
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+int Unknown53fb90(int x, int y);                             // 0x53fb90
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0 (weapon.cpp)
+int Unknown485be0(OBJECT *obj, char *buf, int size, int kind, int *len); // 0x485be0
+int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
+}
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+
+// 0x4d30d0: the frame of a round of artillery: after its delay, a shell
+// falls at a random place near it on each 32nd frame, until its count
+// is 0. The server sends the state of the round (message 0x41).
+// near: retail puts seed at -8 and sin at -4 (ours: the other way).
+void ArtyUpdate(OBJECT *obj, int event, int arg)
+{
+    char buf[0x80];
+    int retries;
+    PLACE p;
+    int seed;
+    int a;
+    ARTYSTATE *st;
+    int n;
+
+    obj->vel.x = 0;
+    obj->vel.y = 0;
+    obj->vel.z = 0;
+    retries = g_Multiplayer ? 0x50 : -1;
+    st = ARTY(obj);
+    if (st->time && st->count && (n = g_Frame - st->time) > st->unknown10
+        && (int)(((unsigned int)obj->roll >> 16) & 0x1f) == (n & 0x1f)) {
+        seed = obj->pitch;
+        __asm {
+            mov eax, seed
+            rol eax, 11
+            add eax, seed
+            rol eax, 4
+            xor eax, 1
+            mov a, eax
+            mov seed, eax
+            rol eax, 11
+            add eax, seed
+            rol eax, 4
+            xor eax, 1
+            mov seed, eax
+        }
+        obj->pitch = seed;
+        p = obj->place;
+        {
+            int sin;
+            int cos;
+
+            SinCos(obj->yaw - (seed << 16), &sin, &cos);
+            seed = FixedMul(0x320000, a & 0x1ffff);
+            p.pos.x += FixedMul22(seed, cos);
+            p.pos.y += FixedMul22(seed, sin);
+        }
+        p.pos.z = Unknown53fb90(p.pos.x, p.pos.y) + 0x2bc0000;
+        p.angle.y = 0xc0000040;
+        ShotEffects(&p, (OBJECT *)obj->unknown134, obj->weapondef);
+        st->count--;
+    }
+    if (g_IsServer) {
+        int len;
+
+        if (Unknown485be0(obj, buf, sizeof(buf), 9, &len) >= 0) {
+            g_SendFlags = 0xc;
+            ServerSend(0x41, 1, retries, buf, len);
+        }
+    }
 }
 
 // 0x4d3260: the velocity out along dir that takes a round of the speed

@@ -756,6 +756,15 @@ int BuildNamed(char *buf, int size, int *v, short s, char *rec)
     return p - buf;
 }
 
+// Copies n bytes of src to p if they fit before end; moves p past them.
+inline void PutData(char *&p, char *end, char *src, int n)
+{
+    if (end - p >= n) {
+        memcpy(p, src, n);
+        p += n;
+    }
+}
+
 // 0x49e130: a coded block (Unknown485a40) as the message.
 int BuildCoded(char *buf, int size, int a, int b)
 {
@@ -764,10 +773,8 @@ int BuildCoded(char *buf, int size, int a, int b)
     char tmp[0x400];
     int len;
 
-    if (Unknown485a40(a, tmp, sizeof(tmp), b, &len) >= 0 && end - p >= len) {
-        memcpy(p, tmp, len);
-        p += len;
-    }
+    if (Unknown485a40(a, tmp, sizeof(tmp), b, &len) >= 0)
+        PutData(p, end, tmp, len);
     return p - buf;
 }
 
@@ -822,10 +829,10 @@ int BuildScores(char *buf, int size)
 {
     char *p = buf;
     char *end = buf + size;
-    SVRPLAYER *pl;
+    SVRPLAYER *pl = g_Server->players;
     int i;
 
-    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+    for (i = 0; i < g_Server->count; i++, pl++)
         if (pl->used && pl->state == 8) {
             PutChar(p, end, (char)pl->id);
             PutShort(p, end, pl->score);
@@ -837,64 +844,83 @@ int BuildScores(char *buf, int size)
 // 200 bytes.
 int BuildData(char *buf, int size, int from)
 {
-    char *p = buf;
-    char *end = buf + size;
+    char *p;
+    char *end;
     int n;
+    int start;
 
+    start = from;
     if (from < 0)
-        from = 0;
+        start = 0;
     else if (from > g_ServerLock2.Length())
-        from = g_ServerLock2.Length();
-    n = g_ServerLock2.Length() - from;
+        start = g_ServerLock2.Length();
+    n = g_ServerLock2.Length() - start;
     if (n > 200)
         n = 200;
+    p = buf;
+    end = buf + size;
     PutInt(p, end, g_9ed5d8);
-    PutInt(p, end, g_ServerLock2.Length());
-    PutInt(p, end, from);
-    if (n > 0 && end - p >= n) {
-        memcpy(p, g_ServerLock2.Data() + from, n);
-        p += n;
-    }
+    if ((p += sizeof(int)) >= end)
+        g_ServerLock2.Length();
+    else
+        ((int *)p)[-1] = g_ServerLock2.Length();
+    PutInt(p, end, start);
+    if (n > 0)
+        PutData(p, end, g_ServerLock2.Data() + start, n);
     return p - buf;
 }
 
 // 0x49fbb0: the description of the session from from, at most 200 bytes.
 int BuildSession(char *buf, int size, int from)
 {
-    char *p = buf;
-    char *end = buf + size;
+    char *p;
+    char *end;
     int n;
+    int start;
 
+    start = from;
     if (from < 0)
-        from = 0;
+        start = 0;
     else if ((unsigned int)from > sizeof(g_Session))
-        from = sizeof(g_Session);
-    n = sizeof(g_Session) - from;
+        start = sizeof(g_Session);
+    n = sizeof(g_Session) - start;
     if (n > 200)
         n = 200;
+    p = buf;
+    end = buf + size;
     PutInt(p, end, g_9ed5dc);
     PutInt(p, end, sizeof(g_Session));
-    PutInt(p, end, from);
-    if (n > 0 && end - p >= n) {
-        memcpy(p, (char *)&g_Session + from, n);
-        p += n;
-    }
+    PutInt(p, end, start);
+    if (n > 0)
+        PutData(p, end, (char *)&g_Session + start, n);
     return p - buf;
 }
 
 // 0x49fc50: the time, two values and random bytes to the length n.
+// A value that is a call is computed also when it does not fit (retail
+// calls GetTickCount and rand in both branches of the bound test).
 int BuildRandom(char *buf, int size, int unused, int a, int n, int b)
 {
     char *p = buf;
     char *end = buf + size;
     int i;
 
-    PutInt(p, end, GetTickCount());
+    if ((p += sizeof(int)) >= end)
+        GetTickCount();
+    else
+        ((int *)p)[-1] = GetTickCount();
     PutInt(p, end, a);
     PutInt(p, end, b);
-    if (p - buf < n)
-        for (i = n - (p - buf); i; i--)
-            PutChar(p, end, rand() >> 3);
+    i = p - buf;
+    if (i < n) {
+        i = n - i;
+        do {
+            if (++p >= end)
+                rand();
+            else
+                p[-1] = rand() >> 3;
+        } while (--i);
+    }
     return p - buf;
 }
 
@@ -1181,7 +1207,6 @@ void ServerPing(SVRPLAYER *pl)
 }
 
 // 0x4a19c0: a text of the kind kind to the player pl (message 0xf).
-// near: retail loads kind into al after the store of pl (ours: cl before).
 void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
 {
     char *p;
@@ -1189,9 +1214,9 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
 
     if (g_Replay && text && strlen(text)) {
         g_SendPlayer = pl;
-        g_ServerMsg.data[0] = kind;
         g_SendFlags = SEND_PLAYER;
         p = g_ServerMsg.data + 1;
+        g_ServerMsg.data[0] = kind;
         end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
         PutText(p, end, text);
         g_ServerMsg.len = p - g_ServerMsg.data;
@@ -1286,4 +1311,507 @@ void WriteBanned(void)
                 fprintf(f, "%20s   \"%s\"\n", buf, g_Addr.names[i]);
             }
     }
+}
+
+// 0x49feb0: the rates of the counts in each second since start.
+void NETSTATS::Update(void)
+{
+    elapsed = GetTickCount() - start;
+    if (count > 0 && elapsed != 0) {
+        rate8 = count8 * 1000 / elapsed;
+        ratec = countc * 1000 / elapsed;
+        rate10 = count10 * 1000 / elapsed;
+        rate = count * 1000 / elapsed;
+        mid = (min + max) / 2;
+    } else {
+        rate8 = 0;
+        ratec = 0;
+        rate10 = 0;
+        rate = 0;
+        mid = 0;
+    }
+}
+
+// 0x49ff50: adds a record if there is space.
+void NETSTATS::Add(int time, int a, int b, int c)
+{
+    NETREC *r;
+
+    if (nrecs < maxrecs && recs) {
+        r = &recs[nrecs++];
+        r->time = time;
+        r->a = a;
+        r->b = b;
+        r->c = c;
+    }
+}
+
+extern "C" {
+WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner);    // 0x4c8ff0 (weapon.cpp)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);                    // 0x4c9030 (weapon.cpp)
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 (weapon.cpp)
+}
+
+// 0x49bd90: the six weapons that a player chose (message: six chars);
+// only for a soldier with the flag 0x1000000 or when 0x9dae04 is set.
+// near: the reads of the message (MSGREAD) and the reload of pl.
+void ServerSetWeapons(SVRPLAYER *pl, char *msg)
+{
+    int a, b, c, d, e, f;
+    int *id;
+    int i;
+    WEAPONDEF *def;
+
+    if (!(pl->obj->flags & 0x1000000) && !g_9dae04)
+        return;
+    a = MSGREAD(msg, char);
+    b = MSGREAD(msg, char);
+    c = MSGREAD(msg, char);
+    d = MSGREAD(msg, char);
+    e = MSGREAD(msg, char);
+    f = MSGREAD(msg, char);
+    int ids[6] = { b, a, c, d, e, f };
+    for (i = 6, id = ids; i; i--, id++)
+        if (*id <= 0 && (def = WeaponDef(*id)) != 0)
+            AddWeapon(&pl->weapons[0][0], def, pl->obj);
+    ClearWeapons(&pl->weapons[0][0], pl->obj);
+    LoadWeaponSlots(&pl->weapons[0][0], pl->obj, (WPNSLOT *)pl->wpnames);
+}
+
+// 0x49f990: a block of the data of the server (g_ServerLock) from from,
+// at most 200 bytes.
+int BuildBlock(char *buf, int size, int from)
+{
+    char *p;
+    char *end;
+    int n;
+
+    if (from < 0)
+        return 0;
+    if (from > g_ServerLock.Length())
+        return 0;
+    n = g_ServerLock.Length() - from;
+    if (n > 200)
+        n = 200;
+    p = buf;
+    end = buf + size;
+    if ((p += sizeof(short)) >= end)
+        g_ServerLock.Length();
+    else
+        ((short *)p)[-1] = g_ServerLock.Length();
+    PutShort(p, end, from);
+    if (n > 0)
+        PutData(p, end, g_ServerLock.Data() + from, n);
+    return p - buf;
+}
+
+// 0x49e380: the state of the game (message 0x11): the flags, the items
+// (at most 64) and the items2.
+int BuildUpdate(char *buf, int size, UPDATEMSG *u)
+{
+    char *p;
+    char *end;
+    int n;
+    int *e;
+
+    n = u->count;
+    if (n > 64)
+        n = 64;
+    p = buf;
+    end = buf + size;
+    PutChar(p, end, u->flags);
+    PutChar(p, end, n);
+    for (e = &u->items[0].a; n > 0; n--, e += 4) {
+        PutChar(p, end, e[0]);
+        PutShort(p, end, e[1]);
+        PutShort(p, end, e[2]);
+        PutShort(p, end, e[3]);
+    }
+    PutChar(p, end, u->count2);
+    for (e = &u->items2[0].x, n = u->count2 + 1; n > 0; n--, e += 4) {
+        PutShort(p, end, e[0]);
+        PutShort(p, end, e[1]);
+        PutChar(p, end, e[2]);
+        PutChar(p, end, e[3]);
+    }
+    return p - buf;
+}
+
+extern "C" char g_NoText[];                                  // 0x71e014
+
+// 0x49de00: the message of an object (its number, its kind, an empty
+// text, its flags, its place, its angles and its side) and of the values
+// a..h.
+int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutShort(p, end, OBJINDEX(obj));
+    PutShort(p, end, obj->def->kind);
+    PutText(p, end, g_NoText);
+    PutInt(p, end, obj->flags);
+    PutInt(p, end, obj->pos.x);
+    PutInt(p, end, obj->pos.y);
+    PutInt(p, end, obj->pos.z);
+    PutShort(p, end, (unsigned int)obj->yaw >> 16);
+    PutShort(p, end, (unsigned int)obj->pitch >> 16);
+    PutChar(p, end, obj->side);
+    PutShort(p, end, a);
+    PutShort(p, end, b);
+    PutChar(p, end, c);
+    PutShort(p, end, d);
+    PutChar(p, end, e);
+    PutShort(p, end, f);
+    PutChar(p, end, g);
+    PutShort(p, end, h);
+    return p - buf;
+}
+
+extern PATH g_Paths[];                                       // 0x70fff0
+extern OBJECT *g_PathObjects;                                // 0x71590c
+
+// 0x49d6f0: the state of the player pl: the time, the place and the
+// angles of its soldier, its ammunition and, for a soldier of the side 1,
+// the first path with the flag 2 (its nodes and their values).
+int BuildPlayerState(char *buf, int size, SVRPLAYER *pl)
+{
+    OBJECT *obj = pl->obj;
+    char *p = buf;
+    char *end = buf + size;
+    int i;
+    int j;
+
+    PutInt(p, end, GetTickCount());
+    PutInt(p, end, obj->pos.x);
+    PutInt(p, end, obj->pos.y);
+    PutInt(p, end, obj->pos.z);
+    PutShort(p, end, (unsigned int)obj->yaw >> 16);
+    PutShort(p, end, (unsigned int)obj->pitch >> 16);
+    PutShort(p, end, (unsigned int)obj->roll >> 16);
+    for (i = 0; i < 30; i++)
+        PutInt(p, end, pl->ammo[i]);
+    if (obj->side == 1)
+        for (i = 0; i < 128; i++)
+            if (g_Paths[i].flags & 2) {
+                int n;
+
+                obj->info->path = i;
+                n = g_Paths[i].count;
+                if (n > 128)
+                    n = 128;
+                PutShort(p, end, n);
+                for (j = 0; j < n; j++) {
+                    PutShort(p, end, g_Paths[i].nodes[j]);
+                    PutShort(p, end, g_PathObjects[g_Paths[i].nodes[j]].unknown164);
+                }
+                return p - buf;
+            }
+    PutShort(p, end, 0);
+    return p - buf;
+}
+
+// The player whose soldier is obj (as srvgame.cpp's FindPlayerIn and
+// units.cpp's FindPlayer 0x4b1650).
+static inline SVRPLAYER *FindPlayerOf(OBJECT *obj)
+{
+    SVRPLAYER *pl;
+    int n;
+
+    if (obj && g_Server)
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used && pl->obj == obj)
+                return pl;
+    return 0;
+}
+
+#define INFOCHAR(obj, off) OBJ_FIELD((obj)->info, char, off)
+
+// 0x49d8c0: the message of an object: its number, its category (0: the
+// end), its kind, its name, its flags, its place and yaw and other bytes
+// (those of its info only when it is not the soldier of a player) and the
+// number + 1 of the object that it is attached to (0: none).
+// near: retail keeps 0 in edx for the compares with 0 (source not found).
+int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj)
+{
+    SVRPLAYER *pl = FindPlayerOf(obj);
+    char *p = buf;
+    char *end = buf + size;
+
+    PutShort(p, end, OBJINDEX(obj));
+    if (!obj->def->category) {
+        PutChar(p, end, 0);
+        return p - buf;
+    }
+    PutChar(p, end, obj->def->category);
+    PutShort(p, end, obj->def->kind);
+    PutInt(p, end, OBJ_FIELD(obj, int, 0x48));
+    PutText(p, end, (char *)obj + 0xc8);
+    PutShort(p, end, obj->flags);
+    PutInt(p, end, obj->pos.x);
+    PutInt(p, end, obj->pos.y);
+    PutInt(p, end, obj->pos.z);
+    PutInt(p, end, obj->yaw);
+    PutChar(p, end, obj->side);
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x16c));
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x244));
+    PutChar(p, end, INFOCHAR(obj, 0x80));
+    if (!pl && obj->info) {
+        PutChar(p, end, INFOCHAR(obj, 0x10e));
+        PutChar(p, end, INFOCHAR(obj, 0x10a));
+        PutChar(p, end, INFOCHAR(obj, 0x10b));
+        PutChar(p, end, INFOCHAR(obj, 0x10c));
+        PutChar(p, end, INFOCHAR(obj, 0x10d));
+        PutChar(p, end, INFOCHAR(obj, 0x10f));
+    } else {
+        PutChar(p, end, 0);
+        PutChar(p, end, 0);
+        PutChar(p, end, 0);
+        PutChar(p, end, 0);
+        PutChar(p, end, 0);
+        PutChar(p, end, 0);
+    }
+    PutChar(p, end, 0);
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x124));
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x285));
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x284));
+    if (obj->attached)
+        PutShort(p, end, OBJINDEX(obj->attached) + 1);
+    else
+        PutShort(p, end, 0);
+    return p - buf;
+}
+
+// 0x49dbe0: the message of the object obj under the number id: its kind,
+// its name (an empty text unless its definition has the flag 0x100000),
+// its flags, its place, its hit mask, its angles, its side, the numbers
+// + 1 of the objects at +0x134 and +0x13c, the state of a 0x1012 object
+// and the aim of its info (0 unless the flag 0x100000).
+int BuildObjectFull(char *buf, int size, short id, OBJECT *obj)
+{
+    char *p = buf;
+    char *end = buf + size;
+
+    PutShort(p, end, id);
+    PutShort(p, end, obj->def->kind);
+    if (obj->def->flags & 0x100000)
+        PutText(p, end, (char *)obj + 0xc8);
+    else
+        PutText(p, end, g_NoText);
+    PutInt(p, end, obj->flags);
+    PutInt(p, end, obj->pos.x);
+    PutInt(p, end, obj->pos.y);
+    PutInt(p, end, obj->pos.z);
+    PutInt(p, end, obj->hitmask);
+    PutShort(p, end, (unsigned int)obj->yaw >> 16);
+    PutShort(p, end, (unsigned int)obj->pitch >> 16);
+    PutChar(p, end, obj->side);
+    if (obj->unknown134)
+        PutShort(p, end, OBJINDEX(obj->unknown134) + 1);
+    else
+        PutShort(p, end, 0);
+    if (obj->carrier)
+        PutShort(p, end, OBJINDEX(obj->carrier) + 1);
+    else
+        PutShort(p, end, 0);
+    if (obj->def->kind == 0x1012)
+        PutChar(p, end, OBJ_FIELD(obj, char, 0x18c));
+    else
+        PutChar(p, end, 0);
+    PutChar(p, end, OBJ_FIELD(obj, char, 0xe6));
+    if ((obj->def->flags & 0x100000) && obj->info) {
+        PutInt(p, end, obj->info->home.x);
+        PutInt(p, end, obj->info->home.y);
+    } else {
+        PutInt(p, end, 0);
+        PutInt(p, end, 0);
+    }
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x285));
+    PutChar(p, end, OBJ_FIELD(obj, char, 0x284));
+    return p - buf;
+}
+
+extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp)
+
+// 0x49e7a0: the status of the player pl: the counts of the server, the
+// flags of its soldier, the numbers + 1 of its holder and of what it is
+// attached to, its team, its values, its health and the time of the game
+// in seconds (-1: none).
+int BuildPlayerStatus(char *buf, int size, SVRPLAYER *pl)
+{
+    OBJECT *obj = pl->obj;
+    unsigned char flags = (unsigned char)obj->flags;
+    unsigned char c;
+    char *p;
+    char *end;
+
+    if (pl->unknownade09 && pl->unknownaee24 && !pl->unknownaee28)
+        flags &= ~2;
+    if (g_9dae04)
+        flags &= ~4;
+    p = buf;
+    end = buf + size;
+    PutInt(p, end, g_ServerCounts.a);
+    PutInt(p, end, g_ServerCounts.b);
+    PutInt(p, end, g_ServerCounts.c);
+    PutChar(p, end, flags);
+    if (obj->holder)
+        PutShort(p, end, OBJINDEX(obj->holder) + 1);
+    else
+        PutShort(p, end, 0);
+    if (obj->attached)
+        PutShort(p, end, OBJINDEX(obj->attached) + 1);
+    else
+        PutShort(p, end, 0);
+    if (g_9dae04)
+        PutChar(p, end, g_9dae04);
+    else if (obj->flags & 4)
+        PutChar(p, end, pl->unknown70);
+    else
+        PutChar(p, end, 0);
+    c = pl->unknown78 & 0x7f;
+    if (pl->unknown68c9)
+        c |= 0x80;
+    if (obj->flags & 4)
+        PutChar(p, end, c);
+    else
+        PutChar(p, end, 0);
+    PutChar(p, end, pl->unknown74);
+    PutChar(p, end, pl->unknownb4 >> 6);
+    PutShort(p, end, obj->health);
+    PutShort(p, end, OBJ_FIELD(obj, short, 0xe4));
+    if (!g_9dae04 && g_ReplayTime > 0)
+        PutShort(p, end, g_ReplayTime / 62);
+    else
+        PutShort(p, end, -1);
+    return p - buf;
+}
+
+extern int g_Network;                                        // 0x9f2194 (credits.cpp)
+
+// Writes the number of the object obj (-1: none) at q.
+static inline void PutObjNumber(char *q, OBJECT *obj)
+{
+    if (obj)
+        *(short *)q = OBJINDEX(obj);
+    else
+        *(short *)q = -1;
+}
+
+// 0x49f400: the players in the game (when pl is used and a is set): for
+// each player of the team of pl (of all the teams when its byte
+// +0xade09 is set) its id and the number of its soldier. The bots only
+// when 0x9f2194 is set.
+// near: the stack slots (retail: a frame of 0xb0 bytes) and the branch
+// order of on.
+int BuildState(char *buf, int size, SVRPLAYER *pl, int a)
+{
+    int count;
+    char *p = buf;
+    char *end = buf + size;
+    int on;
+
+    if (pl && pl->used)
+        on = a;
+    else
+        on = 0;
+    {
+        int team = pl->team;
+        int all = (unsigned char)pl->unknownade09;
+        int n;
+        int k;
+        char *q;
+        char tmp[0xa4];
+        SVRPLAYER *other;
+
+        if (!on)
+            PutChar(p, end, on);
+        else {
+            count = g_Server->count;
+            other = g_Server->players;
+            k = 0;
+            q = tmp;
+            for (n = count; n > 0; n--, other++) {
+                if (!other->used || !other->obj)
+                    continue;
+                if (other->bot && !g_Network)
+                    continue;
+                if (other->unknownade09 && other->unknownaee24)
+                    continue;
+                if (team != other->team && !all)
+                    continue;
+                if (k >= count)
+                    continue;
+                *q++ = (char)other->id;
+                PutObjNumber(q, other->obj);
+                q += 2;
+                k++;
+            }
+            PutChar(p, end, k);
+            for (q = tmp, n = k; n > 0; n--) {
+                PutChar(p, end, *q);
+                q++;
+                PutShort(p, end, *(short *)q);
+                q += 2;
+            }
+        }
+    }
+    return p - buf;
+}
+
+// 0x49f630: the information of the player pl (when a is set): its id, its
+// names, its statistics and those of its team (when the game has teams).
+// near: retail keeps a pointer to the team (with a pointer local, VC6
+// changes the registers of the whole function).
+int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a)
+{
+    char *p = buf;
+    char *end = buf + size;
+    int side;
+
+    if (a) {
+        PutChar(p, end, pl->id);
+        PutText(p, end, pl->name);
+        PutText(p, end, pl->unknownad9cc);
+        PutInt(p, end, pl->unknownadaf4);
+        PutInt(p, end, pl->unknownadaf8);
+        PutInt(p, end, pl->unknownada8c);
+        PutInt(p, end, pl->unknownada90);
+        PutInt(p, end, pl->unknownada94);
+        PutInt(p, end, pl->unknownada98);
+        PutInt(p, end, pl->points);
+        PutInt(p, end, pl->unknownadaa8);
+        PutInt(p, end, pl->unknownadaac);
+        PutInt(p, end, pl->unknownadab0);
+        PutInt(p, end, pl->unknownadab4);
+        PutInt(p, end, pl->unknownadab8);
+        PutInt(p, end, pl->unknownadabc);
+        PutInt(p, end, pl->unknownadac0);
+        PutInt(p, end, pl->unknownadac4);
+        if (!pl->obj || !g_GameType || g_GameType == 4 || g_GameType == 9
+            || !&g_Teams[side = pl->obj->side])
+            PutChar(p, end, 0);
+        else {
+            PutChar(p, end, 1);
+            PutChar(p, end, pl->obj->side);
+            PutInt(p, end, g_Teams[side].values[35]);
+            PutInt(p, end, g_Teams[side].values[36]);
+            PutInt(p, end, g_Teams[side].values[9]);
+            PutInt(p, end, g_Teams[side].values[10]);
+            PutInt(p, end, g_Teams[side].values[11]);
+            PutInt(p, end, g_Teams[side].values[12]);
+            PutInt(p, end, g_Teams[side].unknowne4);
+            PutInt(p, end, g_Teams[side].values[16]);
+            PutInt(p, end, g_Teams[side].values[17]);
+            PutInt(p, end, g_Teams[side].values[18]);
+            PutInt(p, end, g_Teams[side].values[19]);
+            PutInt(p, end, g_Teams[side].values[20]);
+            PutInt(p, end, g_Teams[side].values[21]);
+            PutInt(p, end, g_Teams[side].values[22]);
+            PutInt(p, end, g_Teams[side].values[23]);
+            PutInt(p, end, g_Teams[side].count);
+            PutInt(p, end, g_Teams[side].unknowne4);
+        }
+    }
+    return p - buf;
 }

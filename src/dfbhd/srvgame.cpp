@@ -61,7 +61,8 @@ extern BANLIST *g_BanList;                                   // 0x9ed5d4
 extern void *g_9ed5fc;                                       // 0x9ed5fc
 
 extern int g_Replay;                                         // 0x9f2190
-extern "C" int g_NetFromId;                                  // 0x65dcb8 (netapi.cpp)
+extern int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
+extern void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
 extern int g_9f21a4;                                         // 0x9f21a4
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9e0624[8];                                      // 0x9e0624
@@ -95,6 +96,8 @@ int g_StatPoints;                                            // 0x9eaa7c
 
 OBJECT g_EffectObj;                                          // 0x9ed338
 int g_9ed618;                                                // 0x9ed618
+void *g_9ed61c;                                              // 0x9ed61c, an index (BuildIndex)
+int g_9ed620;                                                // 0x9ed620, its count
 
 // The player of the object obj, or 0 (a count down).
 static inline SVRPLAYER *FindPlayerIn(OBJECT *obj)
@@ -142,6 +145,309 @@ void ServerPickup(OBJECT *obj, OBJECT *item)
     }
     DropObject(obj);
     ReturnFlag(item);
+}
+
+extern "C" int HostSendTo(int to, void *data, int size);     // 0x431fb0 (netmsg.cpp)
+
+// A packet of the server to a player (as clientovr.cpp's).
+struct SVRPACKET {
+    unsigned int seq;
+    unsigned int ack;
+    char data[0x2000 - 8];
+};
+
+extern void *g_StatsBlock;                                   // 0x7f2c38 (netmsg.cpp)
+extern int g_KeepStats;                                      // 0x7f2c3c (netmsg.cpp)
+extern "C" int PutQueued(char *buf, int flags, char type, int unused, void *data, int size); // 0x431cb0 (netmsg.cpp)
+
+// 0x4a4030: sends the waiting messages of the player pl in one packet
+// (as the client's SendQueued 0x4253c0); a player in the game (states
+// 8, 9) with the bytes +0xad9bc and +0xad9bd gets a message 0x3a instead.
+// near: registers (retail loads the bytes +0xad9bc again; the increment
+// of the sequence number uses two registers), as SendQueued.
+void ServerSendQueued(SVRPLAYER *pl)
+{
+    SVRPACKET pkt;
+    char *q;
+    QUEUED *e;
+    QUEUED *next;
+    char m[0x40];
+    int *w;
+    int n;
+
+    if (!pl->used || pl->net.full)
+        return;
+    if (!(pl->unknownad9bd && pl->unknownad9bc) && !pl->net.changed && !pl->net.unknown19)
+        return;
+    pl->net.unknown1c = pkt.seq = pl->net.unknown1c + 1;
+    pkt.ack = pl->net.unknown20;
+    q = pkt.data;
+    if ((pl->state == 8 || pl->state == 9) && pl->unknownad9bc && pl->unknownad9bd) {
+        w = (int *)m;
+        *w++ = pl->unknownad9c0;
+        n = (char *)w - m;
+        q += PutQueued(q, 0, 0x3a, 0, m, n);
+        if (g_KeepStats)
+            AddIdKey((IDTABLE *)g_StatsBlock, 0x3a, n);
+    } else {
+        e = pl->net.used.head;
+        while (e) {
+            next = e->next;
+            if (!e->seq) {
+                if ((char *)&pkt + sizeof(pkt) - q < e->len + 10)
+                    next = 0;
+                else {
+                    e->seq = pl->net.unknown1c;
+                    q += PutQueued(q, e->flags, e->type, e->sent, e->data, e->len);
+                    if (g_KeepStats)
+                        AddIdKey((IDTABLE *)g_StatsBlock, e->type, e->len);
+                }
+            }
+            e = next;
+        }
+    }
+    if (HostSendTo(pl->netid, &pkt, q - (char *)&pkt) >= 0)
+        CountSent((NETCOUNTS *)pl->net.unknowna702c, q - (char *)&pkt);
+    pl->net.unknown19 = 0;
+    pl->net.changed = 0;
+}
+
+// 0x4a4200: sends the messages of the packet seq of the player pl again
+// (as the client's ResendPacket 0x4254f0); a player in the game (states
+// 8, 9) with the bytes +0xad9bc and +0xad9bd gets a message 0x3a instead.
+void ServerResendPacket(SVRPLAYER *pl, unsigned int seq)
+{
+    SVRPACKET pkt;
+    char *q;
+    QUEUED *e;
+    char m[0x40];
+    int *w;
+    int n;
+
+    if (!seq || !pl->used || pl->net.full)
+        return;
+    pkt.ack = pl->net.unknown20;
+    pkt.seq = seq;
+    q = pkt.data;
+    if ((pl->state == 8 || pl->state == 9) && pl->unknownad9bc && pl->unknownad9bd) {
+        w = (int *)m;
+        *w++ = pl->unknownad9c0;
+        n = (char *)w - m;
+        q += PutQueued(q, 0, 0x3a, 0, m, n);
+        if (g_KeepStats)
+            AddIdKey((IDTABLE *)g_StatsBlock, 0x3a, n);
+    } else {
+        for (e = pl->net.used.head; e; e = e->next)
+            if (e->seq == seq) {
+                q += PutQueued(q, e->flags, e->type, e->sent, e->data, e->len);
+                if (g_KeepStats)
+                    AddIdKey((IDTABLE *)g_StatsBlock, e->type, e->len);
+            }
+    }
+    if (HostSendTo(pl->netid, &pkt, q - (char *)&pkt) >= 0)
+        CountSent((NETCOUNTS *)pl->net.unknowna702c, q - (char *)&pkt);
+    if (seq == (unsigned int)pl->net.unknown1c + 1 && !pl->net.changed)
+        pl->net.unknown1c++;
+}
+
+// 0x4a4380: sends the ids of the packets that came from the player pl
+// (all of them in the mode 2) as a packet without a number (as the
+// client's SendAcks 0x425690).
+void ServerSendAcks(SVRPLAYER *pl, int mode)
+{
+    SVRPACKET pkt;
+    char *q;
+    int n;
+    int i;
+    int all;
+    int ids[32];
+
+    if (pl->net.full)
+        return;
+    pkt.ack = pl->net.unknown20;
+    pkt.seq = 0;
+    all = 0;
+    q = pkt.data;
+    if (mode == 2)
+        all = 1;
+    n = ListMissing(ids, 32, &pl->net, (CFileList *)pl->files, all);
+    for (i = 0; i < n; i++)
+        PutInt(q, (char *)&pkt + sizeof(pkt), ids[i]);
+    if (HostSendTo(pl->netid, &pkt, q - (char *)&pkt) >= 0)
+        CountSent((NETCOUNTS *)pl->net.unknowna702c, q - (char *)&pkt);
+    pl->acks++;
+}
+
+extern int g_LogCount;                                       // 0x9ed604 (serverlog.cpp)
+extern int g_LogOn;                                          // 0x9ed608 (serverlog.cpp)
+extern char g_LogLines[20][512];                             // 0x9eab18 (serverlog.cpp)
+extern "C" int BuildIndex(void *ptable, int *pcount, void *list); // 0x431ac0 (netmsg.cpp)
+
+// 0x4a4530: the end of the server: the team 0, the players and their
+// connections, the index, the session; the lines of the server log go
+// to _svrlog.txt. Retail bug: each line is given to fprintf as its
+// format.
+void ServerShutdown(void)
+{
+    SYSTEMTIME st;
+    FILE *f;
+    SVRPLAYER *pl;
+    int n;
+    int i;
+
+    ServerInitTeam(0);
+    if (g_Server) {
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used) {
+                pl->netconn = 0;
+                pl->unknownad9b8 = 0;
+            }
+        if (g_Server) {
+            free(g_Server);
+            g_Server = 0;
+        }
+    }
+    BuildIndex(&g_9ed61c, &g_9ed620, 0);
+    EndSession();
+    if (g_LogOn && (f = fopen("_svrlog.txt", "a")) != 0) {
+        for (i = 0; i < g_LogCount; i++) {
+            fprintf(f, g_LogLines[i]);
+            GetLocalTime(&st);
+            fprintf(f, " - %i/%i/%i, %i:%02i:%02i\n", st.wMonth, st.wDay, st.wYear, st.wHour,
+                    st.wMinute, st.wSecond);
+        }
+        fclose(f);
+        g_LogCount = 0;
+        memset(g_LogLines, 0, sizeof(g_LogLines));
+    }
+}
+
+// 0x4a37d0: the value of the statistic stat (1..30) of the record v (n:
+// the factor of the statistic 5; 21 is a ratio, -1 when its divisor is 0).
+// near: retail puts the one body of the cases 18 and 28 at the place of
+// 28 (ours: of 18; with "case 18: case 28:" the registers of 19, 20 change).
+int StatValue(int stat, int *v, int n)
+{
+    switch (stat) {
+    case 1:
+        return v[0];
+    case 2:
+        return v[1];
+    case 3:
+        return v[2];
+    case 4:
+        return v[3];
+    case 5:
+        return v[4] * n;
+    case 6:
+        return v[7];
+    case 7:
+        return v[8];
+    case 8:
+        return v[9];
+    case 9:
+        return v[10];
+    case 10:
+        return v[11];
+    case 11:
+        return v[12];
+    case 12:
+        return v[13];
+    case 13:
+        return v[14];
+    case 14:
+        return v[15];
+    case 15:
+        return v[16];
+    case 16:
+        return v[17];
+    case 17:
+        return v[18];
+    case 18:
+        return v[20];
+    case 19:
+        return v[26];
+    case 20:
+        return v[27];
+    case 21:
+        if (v[2])
+            return v[10] / v[2];
+        return -1;
+    case 22:
+        return v[21];
+    case 23:
+        return v[22];
+    case 24:
+        return v[23];
+    case 25:
+        return v[24];
+    case 26:
+        return v[25];
+    case 27:
+        return v[19];
+    case 28:
+        return v[20];
+    case 29:
+        return v[21];
+    case 30:
+        return v[28];
+    default:
+        return 0;
+    }
+}
+
+char g_ClassText[0x20];                                      // 0x9ea7ec
+
+// 0x4a82a0: the text of the class c of a soldier (section "ServerCTA";
+// "?" when there is none).
+char *ClassText(int c)
+{
+    char key[32];
+    char *text;
+
+    if (!c)
+        strcpy(key, "?");
+    else if (c == 1)
+        strcpy(key, "Delta");
+    else if (c == 2)
+        strcpy(key, "Ranger");
+    else if (c == 3)
+        strcpy(key, "Tenth");
+    else if (c == 4)
+        strcpy(key, "SAS");
+    else if (c == 5)
+        strcpy(key, "Cqb");
+    else if (c == 6)
+        strcpy(key, "Medic");
+    else if (c == 7)
+        strcpy(key, "Sniper");
+    else if (c == 8)
+        strcpy(key, "Gunner");
+    else if (c == 9)
+        strcpy(key, "Cqb");
+    else if (c == 10)
+        strcpy(key, "Medic");
+    else if (c == 11)
+        strcpy(key, "Sniper");
+    else if (c == 12)
+        strcpy(key, "Gunner");
+    else
+        strcpy(key, "?");
+    text = MenuText("ServerCTA", key);
+    if (!text)
+        strcpy(g_ClassText, "?");
+    else
+        strcpy(g_ClassText, text);
+    return g_ClassText;
+}
+
+// 0x4a4440 (clientovr.cpp's ReplayState2; the function table has no row
+// for it: its call is a jump)
+int ReplayState2(void)
+{
+    if (!g_Multiplayer)
+        return 0;
+    return g_Server->players->unknown70;
 }
 
 // 0x4a4460
@@ -494,6 +800,70 @@ void ServerText(char *text, short v)
     ServerSend(0x24, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// The data that a player sends with its join (g_NetJoinUserData).
+struct JOINUSER {
+    char name[0x11];                            // +0x00
+    char a;                                     // +0x11
+    char b;                                     // +0x12
+    char unknown13[0x16 - 0x13];
+    short c;                                    // +0x16
+    char unknown18[0x20 - 0x18];
+    char text[0x20];                            // +0x20
+    unsigned short len;                         // +0x40
+    char data[1];                               // +0x42
+};
+
+// A join of a player to the server (0x1044 bytes).
+struct JOINREQ {
+    int unknown00;                              // +0x00
+    int from;                                   // +0x04, the network id
+    char name[0x11];                            // +0x08
+    char a;                                     // +0x19
+    char b;                                     // +0x1a
+    char unknown1b[0x1e - 0x1b];
+    short c;                                    // +0x1e
+    char text[0x20];                            // +0x20
+    char data[0x1000];                          // +0x40
+    int len;                                    // +0x1040
+};
+
+extern "C" void ServerJoinPlayer(JOINREQ *req);              // 0x4a7040
+
+// 0x4a7b90: the callback of a join in a network game: the data of the
+// player to ServerJoinPlayer.
+void ServerJoinCB(void)
+{
+    JOINREQ req;
+    char *u;
+    char *p;
+    int len;
+
+    memset(&req, 0, sizeof(req));
+    if (!g_Replay)
+        return;
+    u = (char *)g_NetJoinUserData;
+    if (!u)
+        return;
+    p = u;
+    req.from = g_NetFromId;
+    req.unknown00 = 0;
+    u += 0x40;
+    StrCopy(req.name, p, sizeof(req.name));
+    req.a = p[0x11];
+    req.b = p[0x12];
+    req.c = *(short *)(p + 0x16);
+    req.len = 0;
+    p += 0x20;
+    StrCopy(req.text, p, sizeof(req.text));
+    len = *(unsigned short *)u;
+    if (len > 0 && len <= 0x1000) {
+        req.len = len;
+        memcpy(req.data, u + 2, len);
+        req.data[0xfff] = 0;
+    }
+    ServerJoinPlayer(&req);
+}
+
 // 0x4a7c70: the network library removed the player of its last message
 // (g_NetFromId): he is removed from the game.
 void PlayerRemovedCB(void)
@@ -696,6 +1066,36 @@ void ServerSetHost(char *name, int a, int b, char charid)
     host->charid = charid;
     host->unknownada30 |= 4;
     Unknown4da470(host->wpnames[0], host->unknownadb70);
+}
+
+extern int g_95b8c4;                                         // 0x95b8c4 (clientutil.cpp)
+extern int g_9f21a0;                                         // 0x9f21a0
+
+// 0x4ab750: the delay of the network game (0..100 frames) to the players
+// in the states 8, 9 that are not bots (message 0x16), with a text.
+void ServerSetDelay(int delay)
+{
+    char text[100];
+    int *q;
+    char *p;
+    char *end;
+
+    if (!g_Multiplayer || !g_Replay || delay < 0 || delay > 100)
+        return;
+    g_95b8c4 = delay;
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    q = (int *)g_ServerMsg.data;
+    *q++ = delay;
+    g_ServerMsg.len = (char *)q - g_ServerMsg.data;
+    ServerSend(0x16, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    sprintf(text, "Delay set to %ldms", g_9f21a0 * delay * 1000 / 62);
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    p = g_ServerMsg.data + 1;
+    g_ServerMsg.data[0] = 0;
+    end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    PutText(p, end, text);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0xf, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x4a7d20: the nearest soldier of a player of another side (in the

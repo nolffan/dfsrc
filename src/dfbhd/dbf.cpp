@@ -397,6 +397,7 @@ void ObjectAmbient(OBJECT *obj, int channel, int volume);
 void MuteSounds(void);
 void UnmuteSounds(void);
 void ScaleUnknowna033a0(float scale);
+void FixInterp(int *out, int x, int x0, int x1, int y0, int y1);
 }
 
 extern TIMEDSOUND g_TimedSounds[32];                         // 0xa01ee4
@@ -707,6 +708,35 @@ void PlaySound2(int sound, VECTOR *pos)
 void PlaySoundVolume(int sound, VECTOR *pos, int volume)
 {
     PlaySoundAt(sound, pos, 0, volume);
+}
+
+// 0x4be950: the value at x (16.16) of the line from (x0, y0) to (x1, y1),
+// y0 before x0 and y1 after x1; nothing if x1 is not after x0.
+void FixInterp(int *out, int x, int x0, int x1, int y0, int y1)
+{
+    float t;
+
+    if (x0 >= x1)
+        return;
+    if (y1 >= y0) {
+        if (x < x0)
+            *out = y0;
+        else if (x > x1)
+            *out = y1;
+        else {
+            t = (((float)x - x0) / 65535.0f) / (((float)x1 - x0) / 65535.0f);
+            *out = y0 - (int)(t * (((float)y1 - y0) / 65535.0f) * -65535.0f);
+        }
+    } else {
+        if (x < x0)
+            *out = y0;
+        else if (x > x1)
+            *out = y1;
+        else {
+            t = (((float)x - x0) / 65535.0f) / (((float)x1 - x0) / 65535.0f);
+            *out = y0 - (int)(t * (((float)y0 - y1) / 65535.0f) * 65535.0f);
+        }
+    }
 }
 
 // 0x4beba0: plays the ambient sound of an object that moves, or stops it.

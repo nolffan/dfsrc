@@ -318,6 +318,7 @@ USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
 int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
 void UserPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, USERPOINT *pt, MODEL *model); // 0x4ebfe0
+void FixInterp(int *out, int x, int x0, int x1, int y0, int y1); // 0x4be950 (dbf.cpp)
 }
 extern int g_Frame;                                          // 0x9f374c
 extern int g_IsServer;                                       // 0x9f2188

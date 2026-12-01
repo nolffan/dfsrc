@@ -18,6 +18,69 @@ extern char *g_PuntReasons[];                                // 0x63df3c
 
 PUNT g_Punts[256];                                           // 0x9e4bb8
 
+// A record of an event that the server keeps for its players (0x2c
+// bytes; 256 at 0x9dae20; BuildRecord sends 0x29 bytes of it).
+struct EVENTREC {
+    int time;                                   // +0x00
+    int obj;                                    // +0x04, the number + 1 of its object (0: none)
+    char unknown08[0x2c - 0x08];
+};
+
+extern EVENTREC g_EventRecs[256];                            // 0x9dae20
+extern int g_NumEventRecs;                                   // 0x9dda20
+extern void *g_9ed5fc;                                       // 0x9ed5fc, a SORTLIST (srvgame.cpp)
+extern int g_9ed5e8;                                         // 0x9ed5e8
+
+extern "C" {
+SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
+void FreeSortList(void **list);                              // 0x4bd260 (sortlist.cpp)
+int Unknown4a33d0(EVENTREC *r, SVRPLAYER *pl);               // 0x4a33d0 (srvgame.cpp)
+void ServerSendEvents(SVRPLAYER *pl);
+}
+
+// 0x4af590: the events since the last call that are not of the soldier
+// of the player pl, at most 12, the most important first (message 3).
+void ServerSendEvents(SVRPLAYER *pl)
+{
+    EVENTREC *r;
+    SORTENTRY *e;
+    int n;
+    int i;
+
+    if (!pl->unknownaee34)
+        return;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < 0x100)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(0x100);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    for (n = g_NumEventRecs, r = g_EventRecs; n > 0; n--, r++)
+        if (r->time > pl->unknownaee34) {
+            if (!r->obj || &g_Objects[r->obj - 1] != pl->obj)
+                ((SORTLIST *)g_9ed5fc)->Add(Unknown4a33d0(r, pl), (int)r, 0, 0);
+        } else
+            __asm nop;
+    ((SORTLIST *)g_9ed5fc)->SortDown();
+    if (((SORTLIST *)g_9ed5fc)->count > 0)
+        for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
+            char *rec;
+
+            if (i >= 12)
+                break;
+            rec = (char *)e->a;
+            if (e->key < 0)
+                break;
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = BuildRecord(g_ServerMsg.data, sizeof(g_ServerMsg.data), rec);
+            ServerSend(3, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+        }
+    pl->unknownaee34 = g_9ed5e8;
+}
+
 // 0x4af6e0: counts the players in the game of each team.
 void CountTeams(void)
 {

@@ -232,6 +232,29 @@ void UnitRemove(UNITNODE **pnode)
     *pnode = 0;
 }
 
+int g_UnitNumbers;                                           // 0x9ed6b0
+
+// 0x4b1ba0: a new unit of the name name in the list.
+UNIT *UnitNew(UNITLIST *list, char *name, char kind)
+{
+    UNIT *unit;
+
+    if (!list)
+        return 0;
+    if (!name)
+        return 0;
+    unit = (UNIT *)malloc(sizeof(UNIT));
+    if (!unit)
+        return 0;
+    memset(unit, 0, sizeof(UNIT));
+    unit->id = ++g_UnitNumbers;
+    StrCopy(unit->name, name, sizeof(unit->name));
+    unit->kind = kind;
+    unit->list = list;
+    LIST_ADDTAIL(*list, unit)
+    return unit;
+}
+
 UNITLIST *g_Units;                                           // 0x9ed6b4
 
 // 0x4b1c40: frees the unit *punit and its soldiers. (Retail does not
@@ -395,6 +418,49 @@ extern int g_SideState[60];                                  // 0x9f316c
 int g_CountMarked;                                           // 0x9ed60c
 int g_CountB;                                                // 0x9ed610
 int g_Count2;                                                // 0x9ed614
+
+extern int g_7c72cc;                                         // 0x7c72cc
+
+// 0x4b0820: clears the state of the player pl (also its pings and
+// its places unless keep is set).
+void ServerResetPlayer(SVRPLAYER *pl, int keep)
+{
+    if (!keep) {
+        pl->pingfirst = 0;
+        pl->pingsent = 0;
+        pl->unknownada60 = 0;
+        pl->unknownada64 = 0;
+        pl->unknownada68 = 0;
+        pl->unknownada6c = 0;
+        pl->unknownada74 = 0;
+        pl->pingid = 0;
+    }
+    pl->unknownad9f4 = 0x26c;
+    pl->unknownad9f8 = 0;
+    pl->unknownade14 = 0;
+    pl->unknownade1c = 0x3e;
+    pl->unknownaee20 = 0;
+    memset(pl->unknownade20, 0, sizeof(pl->unknownade20));
+    memset(pl->unknownae620, 0, sizeof(pl->unknownae620));
+    memset(pl->spawnrec, 0, sizeof(pl->spawnrec));
+    pl->spawnnext = 0;
+    pl->unknownaf28c = 0;
+    pl->unknownaf298 = 0;
+    pl->unknownaf29c = 0;
+    pl->unknownaf2a0 = 0;
+    pl->unknownaf290 = g_7c72cc;
+    pl->unknownaf294 = 1;
+    pl->unknownaf2a4 = 0;
+    pl->unknownaf2a5 = 0;
+    if (!keep) {
+        pl->spawnrec[0].n = 0;
+        pl->unknownaf2a8 = 0;
+    }
+    pl->unknownaf2b0 = 0;
+    pl->unknownaf2ac = 0;
+    pl->crctime = g_7c72cc;
+    pl->unknownaf2b8 = 0;
+}
 
 // 0x4b0930: counts the static things and the vehicles (and those that
 // are marked).
