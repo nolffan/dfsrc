@@ -15,10 +15,16 @@ float g_Score3Avg;                                           // 0x95b7ec
 char g_Expanded[0x400];                                     // 0x95bcf4
 
 // 0x467640
-// near: retail puts the "return 1" block before the "return 0" block.
+// The two tests jump to one "return 1" block after the "return 0" block.
 int IsComanche(char *name)
 {
-    return !_stricmp(name, "comanche") || !_stricmp(name, "comanche2");
+    if (!_stricmp(name, "comanche"))
+        goto yes;
+    if (!_stricmp(name, "comanche2"))
+        goto yes;
+    return 0;
+yes:
+    return 1;
 }
 
 // 0x467680: loads the vehicles of the game and their definitions.

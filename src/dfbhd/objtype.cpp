@@ -2029,23 +2029,23 @@ track:
     obj->delay = 0x20;
 }
 
-// near: the else-if arm computes low+(band-z); retail computes (low-z)+band (one register)
 // 0x405d30: moves the height of the object to the band low..low+band.
 void KeepHeight(OBJECT *obj, int low, int band, int fast)
 {
+    int d;
     int ground = GroundHeight(obj->pos.x, obj->pos.y);
     obj->unknown194 = obj->pos.z - ground;
     if (obj->pos.z < low)
-        low = low - obj->pos.z;
+        d = low - obj->pos.z;
     else if (obj->pos.z > low + band)
-        low = low - obj->pos.z + band;
+        d = low - obj->pos.z + band;
     else
-        low = 0;
+        d = 0;
     obj->unknown190 = 0;
-    if (low < 0) {
+    if (d < 0) {
         if (obj->unknown18c > -0x100)
             obj->unknown190 = -0x40;
-    } else if (low > 0) {
+    } else if (d > 0) {
         if (obj->unknown18c < 0x100)
             obj->unknown190 = 0x40;
     } else if (obj->unknown18c > 0) {
@@ -2057,7 +2057,6 @@ void KeepHeight(OBJECT *obj, int low, int band, int fast)
         obj->unknown190 >>= 3;
 }
 
-// near: the midpoint loads; retail loads obj->pos.x to a register first (scheduling only)
 // 0x405de0: turns to the target, attacks it when it is near.
 void PrnhAttack(OBJECT *obj)
 {
@@ -2068,7 +2067,6 @@ void PrnhAttack(OBJECT *obj)
     int dist;
     int yaw;
     int z, top;
-    VECTOR mid;
 
     if (!target)
         return;
@@ -2112,6 +2110,8 @@ void PrnhAttack(OBJECT *obj)
         obj->wantyaw += 0x11000000;
     if (dist < 0xc000) {
         if (info->firedelay <= 0) {
+            VECTOR mid;
+
             mid.x = (obj->pos.x + target->pos.x) >> 1;
             mid.y = (target->pos.y + obj->pos.y) >> 1;
             mid.z = (target->pos.z + obj->pos.z) >> 1;

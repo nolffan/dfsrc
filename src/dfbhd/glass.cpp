@@ -238,7 +238,6 @@ void AddHole(OBJECT *obj, VECTOR *pos, int a, short b, int u1, int u2, int u3, f
 }
 
 // 0x492ce0: a mark on obj at a place moved by (dx, dy, dz).
-// near: retail stores d (+0x24) last, after the id (scheduling).
 void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz)
 {
     HOLE *h;
@@ -254,9 +253,9 @@ void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, 
         h->id = FIELD(obj, 0x38, unsigned short);
         h->obj = obj;
         h->unknown20 = a;
+        h->unknown24 = d;
         h->unknown28 = b;
         h->unknown2c = 0;
-        h->unknown24 = d;
     }
 }
 

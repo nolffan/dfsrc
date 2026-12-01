@@ -69,8 +69,7 @@ void RandomSpread(int *x, int *y, int spread)
 // 0x48ed90: a new round of the current ammunition (g_AmmoType) from
 // place, at speed (16.16, in the direction of place) and of owner. Its
 // number, or 0.
-// near: retail keeps speed >> 6 in ebx and copies the place with other
-// registers.
+// near: the stack slots of a and b are exchanged (5 instructions).
 int FireRound(PLACE *place, OBJECT *owner, int speed)
 {
     AMMODEF *ammo;
@@ -80,7 +79,6 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
     int c;
     int d;
     int yaw;
-    int s;
 
     ammo = &g_AmmoDefs[g_AmmoType];
     if (!g_AmmoType)
@@ -91,19 +89,19 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
     SinCos2(yaw, &c, &d);
     d = FixedMul22(d, a);
     c = FixedMul22(c, a);
-    s = speed >> 6;
-    r->vel.x = FixedMul22(d, s);
-    r->vel.y = FixedMul22(c, s);
-    r->vel.z = FixedMul22(b, s);
+    speed >>= 6;
+    r->vel.x = FixedMul22(d, speed);
+    r->vel.y = FixedMul22(c, speed);
+    r->vel.z = FixedMul22(b, speed);
     FIELD(r, 0xd8, int) = 0x10;
     r->angle.x = place->angle.x;
     r->angle.y = place->angle.y;
     r->pos.x = place->pos.x;
     r->pos.y = place->pos.y;
     r->pos.z = place->pos.z;
+    r->unknown134 = (int)owner;
     r->delay = 400;
     r->anim = 400;
-    r->unknown134 = (int)owner;
     r->unknown164 = 0;
     r->used = 0;
     r->def = 0;
@@ -116,13 +114,14 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
 }
 
 // 0x48f190: no rounds.
-// near: retail clears the three counts with a new zero register.
 void ClearRounds(void)
 {
     memset(g_96f970, 0, sizeof(g_96f970));
     memset(g_Rounds, 0, sizeof(g_Rounds));
     memset(g_RoundUsed, 0, sizeof(g_RoundUsed));
     memset(&g_Event, 0, sizeof(g_Event));
+    g_NumHoles = 0;
     memset(g_Tracks, 0, sizeof(g_Tracks));
-    g_NumHoles = g_NumTracks = g_TrackIndex = 0;
+    g_NumTracks = 0;
+    g_TrackIndex = 0;
 }

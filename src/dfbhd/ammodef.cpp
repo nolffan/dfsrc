@@ -173,8 +173,8 @@ void PrecacheAmmoDefs(void)
                         PrecacheSoundSet(e->particle, g_ParticleCache);
 }
 
-// near: retail pushes unknown98 before it loads unknown90 (the same
-// size).
+// The colour of the light is a local: retail pushes unknown98 before it
+// loads unknown90.
 // 0x40f5f0: the effects of an impact of the kind type (the default
 // effect if the ammunition has none of that kind).
 void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
@@ -183,6 +183,7 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
     int i;
     VECTOR pos;
     int light;
+    int color;
 
     if (type >= 24)
         type = 4;
@@ -202,7 +203,8 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
     if (a->unknown94 && (p->flags & 0x40000000)) {
         pos = p->pos;
         pos.z += a->unknown94 >> 1;
-        light = AddLight(&pos, a->unknown94, a->unknown90, 2, a->unknown98);
+        color = a->unknown90;
+        light = AddLight(&pos, a->unknown94, color, 2, a->unknown98);
         FadeLight(light, 0x100, 0);
     }
     if (e->unknown0c)

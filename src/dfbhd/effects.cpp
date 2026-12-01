@@ -194,8 +194,6 @@ MATRIX *TurretMatrices(MODEL *model, OBJECT *obj)
 // turn with the object at OBJECT+0x134; the flash of its fire (part 2)
 // has three frames.
 // Retail bug: the product is made with a matrix (r) that is not set.
-// near: retail tests the attached object with test, ours with a zero
-// register that it keeps for the stores of 0 (registers).
 void DrawWeapon(GMODEL *model, int unused, OBJECT *obj)
 {
     OBJECT *t;
@@ -225,7 +223,7 @@ void DrawWeapon(GMODEL *model, int unused, OBJECT *obj)
         if (++g_MuzzleFrame > 3)
             g_MuzzleFrame = 1;
     } else
-        FIELD(&g_DrawMatrices[2].m[15], 0, int) = 0;
+        g_DrawMatrices[2].m[15] = 0.0f;
     g_AnimFrame = g_MuzzleFrame;
     DrawModels(model, g_DrawMatrices);
     g_AnimFrame = 0;

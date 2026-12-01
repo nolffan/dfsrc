@@ -126,16 +126,15 @@ void FaceTo(OBJECT *obj, VECTOR *p)
 }
 
 // 0x4759c0: obj has no path of AI nodes.
-// near: retail sets its zero register before the constant 0xffff.
 void ResetSoldierPath(OBJECT *obj)
 {
     OBJINFO *info;
 
     info = obj->info;
     UnuseNode(obj);
+    FIELD(info, 0x154, short) = 0;
     info->ainode = 0xffff;
     info->lastainode = 0xffff;
-    FIELD(info, 0x154, short) = 0;
     info->pathindex = 0;
     FIELD(info, 0x160, int) = 0;
     FIELD(info, 0x168, int) = 0;

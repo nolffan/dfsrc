@@ -49,6 +49,7 @@ struct EVENT {
     };
     char unknown3c[0x40 - 0x3c];
     OBJECT *source;                             // +0x40
+    char unknown44[0x50 - 0x44];
 };
 
 // One entry of the table at 0x683ee8 (0xcc bytes), indexed by OBJECT+0x16c

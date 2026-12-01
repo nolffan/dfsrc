@@ -245,8 +245,8 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
 }
 
 // 0x4015d0
-// near: the add of value and step has its operands in the other order
-// (retail loads value, then adds step; ours loads step, then adds value).
+// The test of the loop is written 30 > i: i < 30 gives other registers
+// for the add of value and step.
 void UpdateFades(void)
 {
     int step;
@@ -260,7 +260,7 @@ void UpdateFades(void)
         }
         g_FadesInit = 1;
     }
-    for (i = 0; i < 30; i++) {
+    for (i = 0; 30 > i; i++) {
         if (!g_Fades[i].action || g_Fades[i].action < g_Actions || g_Fades[i].action > &g_Actions[511])
             continue;
         step = g_Fades[i].step;

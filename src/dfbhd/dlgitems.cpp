@@ -117,7 +117,7 @@ extern OBJECT *g_96c414;                                     // 0x96c414
 extern WEAPON *g_PlayerWeapons;                              // 0x96c298 (world.h: g_PlayerState.weapons)
 extern int g_96c3dc;                                         // 0x96c3dc (world.h: g_PlayerState.unknown14c)
 
-// 0x43dc00: near: retail swaps ecx and edx (side, type). The animation of a hit (type 1: of the kind and side; 2: of
+// 0x43dc00: the animation of a hit (type 1: of the kind and side; 2: of
 // the side; 3..5: fixed).
 int ChooseAnim(OBJECT *obj, int kind, int side, int type)
 {
@@ -140,7 +140,8 @@ int ChooseAnim(OBJECT *obj, int kind, int side, int type)
         }
         break;
     case 2:
-        return side + 0xee;
+        anim = side + 0xee;
+        break;
     case 3:
         return 0xf2;
     case 4:

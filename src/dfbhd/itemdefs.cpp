@@ -153,16 +153,15 @@ void LoadItemNames(TEXTRES *res)
 }
 
 // 0x466df0
-// near: retail copies the count to eax before the jge.
 int NewDoor(void)
 {
-    int n;
+    int n = g_NumDoors;
 
-    if (g_NumDoors < 0x9600)
-        n = g_NumDoors++;
-    else
-        n = -1;
-    return n;
+    if (g_NumDoors < 0x9600) {
+        g_NumDoors++;
+        return n;
+    }
+    return -1;
 }
 
 // 0x466e10: a new definition (the array grows by 50).
