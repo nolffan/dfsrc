@@ -459,14 +459,14 @@ struct GRMINST {
     static GRMINST all[256];                    // 0xb63e10
 };
 
-// near (0x4f6230): retail keeps -1 in ecx from before the zero stores.
+// 0x4f6230 (the copy that grm.cpp makes)
 inline GRMINST::GRMINST()
 {
     memset(this, 0, sizeof(*this));
     unknown20 = 0;
     unknown24 = 0;
-    unknown28 = 0;
     unknown34 = -1;
+    unknown28 = 0;
     unknown2c = -1;
 }
 

@@ -196,7 +196,7 @@ struct HUDPOINT {
     HUDPOINT() {}
     HUDPOINT(const HUDPOINT &p);
 };
-extern "C" void DrawHudBox(HUDRECT r, HUDPOINT c, float size);  // 0x507650
+extern "C" void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size); // 0x507650
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern "C" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
@@ -278,7 +278,7 @@ void DrawViewBox(int x1, int y1, int x2, int y2)
     h = 0;
     ViewPoint(&g_Viewport, &w, &h);
     size = (r.x2 - r.x1) * 0.5f - w;
-    DrawHudBox(r, c, size);
+    DrawHudRectBox(r, c, size);
 }
 
 // 0x5092b0
