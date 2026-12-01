@@ -17,7 +17,11 @@ struct VIEWCAM {
     int x0, y0, x1, y1;                         // +0x24, the viewport
     char unknown34[0x3c - 0x34];
     int fov;                                    // +0x3c (16.16)
-    char unknown40[0xfc - 0x40];
+    char unknown40[0xbc - 0x40];
+    int up[3];                                  // +0xbc, a row of the view (16.16)
+    char unknownc8[0xdc - 0xc8];
+    int side[3];                                // +0xdc, a row of the view (16.16)
+    char unknowne8[0xfc - 0xe8];
     D3DXMATRIX matrix;                          // +0xfc, the view matrix
 };
 
@@ -37,6 +41,33 @@ struct TERRAINVIEW {
     int unknown70;
 };
 
+// The settings of the polygon terrain of a map (the file of LoadSky), and
+// the 16x16 cells of its sectors (one structure: a store to a cell makes
+// VC6 load the shift again).
+struct POLYTRN {
+    char unknown000[0x100];
+    char colormap[0x100];                       // +0x100
+    char detailmap[0x300];                      // +0x200
+    char polydata[0x100];                       // +0x500
+    char tga[0x100];                            // +0x600
+    char tsd[0x100];                            // +0x700
+    char til[0x100];                            // +0x800
+    char til2[0x300];                           // +0x900
+    int left;                                   // +0xc00
+    int up;                                     // +0xc04
+    int cells[16][16];                          // +0xc08
+    int unknown1008[2];                         // +0x1008
+    int unknown1010;                            // +0x1010
+    int unknown1014[8];                         // +0x1014
+    int unknown1034;                            // +0x1034
+    int unknown1038;                            // +0x1038
+    int shiftx;                                 // +0x103c
+    int shifty;                                 // +0x1040
+    char unknown1044[0x18a4 - 0x1044];
+};
+
+extern POLYTRN g_Polytrn;                                    // 0xe8ef48 (polytrnmp.cpp)
+
 extern "C" {
 // fixmath.cpp
 void VecToD3D(D3DVECTOR *out, VECTOR *v);                    // 0x55d5d0
@@ -54,7 +85,7 @@ void ResetTerrainMaps(void);                                 // 0x53f5e0
 void ResetTerrainState(void);                                // 0x53f7d0
 // polytrnmp.cpp
 int GroundZ(int x, int y);                                   // 0x540900
-void LoadTerrainMaps(void);                                  // 0x5417a0
 }
+void LoadTerrainMaps(void);                                  // 0x5417a0 (C++: its new has an unwind state)
 
 #endif

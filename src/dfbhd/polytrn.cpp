@@ -14,10 +14,13 @@ public:
     LodStorageStream();
     ~LodStorageStream();
     void SetUnknown2010(int value);
+    void Select(int key);
+    void ReadHeights(short *out, int *count, int *base, int *flag);
 
-    int unknown0000;
+    int tile;                                   // +0x0000, the size of a tile
     int used;                                   // +0x0004
-    char unknown0008[0x2008 - 0x8];
+    int offset1[0x400];                         // +0x0008
+    int offset2[0x400];                         // +0x1008
     void *data;                                 // +0x2008
     int unknown200c;
     int unknown2010;                            // +0x2010
@@ -38,8 +41,47 @@ LodStorageStream g_LodStreams[8];                            // 0xe5d780
 // is the empty function 0x5382e0.
 class CBitStream {
 public:
-    char unknown00[0x20];
+    char *data;                                 // +0x00
+    int size;                                   // +0x04
+    int owned;                                  // +0x08
+    int nbits;                                  // +0x0c, of the last read
+    int pos;                                    // +0x10, the byte
+    int bit;                                    // +0x14, the bit of the byte
+    int mask;                                   // +0x18, of the last read
+    int unknown1c;
     CBitStream(int n);                                          // 0x5372d0
+    void SetData(void *p, int n);                               // 0x537310
+    void Seek(int byte, int bits);                              // 0x537350
+
+    void AlignByte();                                           // 0x5373b0
+    void SetBits(int n)
+    {
+        nbits = n;
+        mask = (1 << n) - 1;
+    }
+    int Read()
+    {
+        int v = *(unsigned int *)(data + pos) >> bit & mask;
+
+        Skip(nbits);
+        return v;
+    }
+    void Skip(int n)
+    {
+        bit += n;
+        pos += bit >> 3;
+        bit &= 7;
+    }
+    int Get(int n)
+    {
+        int v;
+
+        nbits = n;
+        mask = (1 << n) - 1;
+        v = *(unsigned int *)(data + pos) >> bit & mask;
+        Skip(n);
+        return v;
+    }
 };
 
 class CTerrainBits : public CBitStream {
@@ -177,4 +219,58 @@ int LodValue1(int i)
 int LodValue2(int i)
 {
     return g_LodStreams[i].unknown2014[1];
+}
+
+extern void *g_LodData;                                      // 0xe6d918
+extern int g_LodDataSize;                                    // 0xe6d904
+extern int g_LodE6d900;                                      // 0xe6d900
+
+// 0x539460: the stream of the tile key (x | y << 16) of the LOD.
+void LodStorageStream::Select(int key)
+{
+    int i = (key & 0xfff) / tile * (g_LodSize / tile) + (int)((unsigned int)key >> 16 & 0xfff) / tile;
+
+    g_TerrainBits.SetData(g_LodData, g_LodDataSize);
+    g_TerrainBits.Seek(unknown200c ? offset1[0] : offset1[i], 0);
+    g_TerrainBits.Skip(10);
+    g_TerrainBits.Skip(10);
+    g_TerrainBits.Skip(16);
+    g_TerrainBits.Skip(4);
+    g_TerrainBits.Skip(7);
+    g_TerrainBits.Skip(1);
+    g_LodE6d900 = g_TerrainBits.Get(8);
+    g_TerrainBits.Seek(unknown200c ? offset2[0] : offset2[i], 0);
+}
+
+// 0x5395b0: the heights of the selected tile: count values, in runs of
+// at most g_LodE6d900, each run a width of bits and a base.
+// near: retail loads the byte position again at the top of the inner loop
+// (here after the store of a height).
+void LodStorageStream::ReadHeights(short *out, int *count, int *base, int *flag)
+{
+    int n, b, f;
+    int left, done, run;
+    int bits, lo;
+    int j;
+
+    g_TerrainBits.AlignByte();
+    n = g_TerrainBits.Get(16);
+    b = g_TerrainBits.Get(15);
+    f = g_TerrainBits.Get(1);
+    left = n;
+    done = 0;
+    for (; left > 0; left -= g_LodE6d900) {
+        run = g_LodE6d900;
+        if (left <= run)
+            run = left;
+        bits = g_TerrainBits.Get(4);
+        lo = g_TerrainBits.Get(12);
+        g_TerrainBits.SetBits(bits);
+        for (j = 0; j < run; j++)
+            out[done + j] = lo + g_TerrainBits.Read();
+        done += run;
+    }
+    *count = n;
+    *base = b;
+    *flag = f;
 }

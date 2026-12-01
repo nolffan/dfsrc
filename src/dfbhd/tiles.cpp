@@ -55,7 +55,7 @@ void TerrainFn53f750(int *lo, int *hi);                      // 0x53f750
 void TerrainFn53f790(TERRAINVIEW *v);                        // 0x53f790
 void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, int a, int b); // 0x4fbed0
-void Unknown5244a0(void);                                    // 0x5244a0
+void SetObjectLight(void);                                   // 0x5244a0 (render.cpp)
 void Unknown520c50(int a);                                   // 0x520c50
 void Unknown535810(int shadows);                             // 0x535810
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
@@ -99,6 +99,81 @@ extern "C" unsigned long g_AmbientColor;                            // 0xb634a4
 extern "C" int g_FarClip;                                    // 0xb63584
 extern "C" char g_Camera[];                                 // 0x715930 (VIEWCAM)
 #define g_ViewCam (*(VIEWCAM *)g_Camera)
+
+extern "C" {
+void SetTerrainDetail(float detail, int a, int b, int c);    // 0x53f110 (polytrn2.cpp)
+void SetTerrainColor(unsigned int c);                        // 0x53f180 (polytrn2.cpp)
+void LoadProgressNow(void);                                  // 0x4b8f30
+void SetExtension(char *name, char *ext);                    // 0x4c5f90
+void LoadTerrainSets(void *settings);                        // 0x53f1b0 (polytrn2.cpp)
+void InitTerrain(int water, int b);
+}
+extern "C" int g_Multiplayer;                                // 0x9f2188
+extern "C" int g_Replay;                                     // 0x9f2190
+extern "C" int g_ReplayLevelOn;                              // 0x9f2194
+extern "C" int g_TerrainHigh;                                // 0x9f20d0
+extern "C" int g_Unknown9f20b4;                              // 0x9f20b4
+extern "C" char g_9f1f62[];                                  // 0x9f1f62
+extern "C" unsigned int g_SkyTerrainColor;                   // 0xb63568 (g_Sky +0x248)
+extern "C" int g_SkyTerrainMode;                             // 0xb635b8 (g_Sky +0x298)
+extern "C" int g_TerrainFlag;                                // 0xe9191c
+extern "C" int g_TerrainE907f8[0x84];                        // 0xe907f8
+
+// 0x542300: the start of the terrain of a level: its detail, its colour,
+// the mode of its render targets, the water level (with the bit 31), the
+// tile files and the sets of the map.
+// near: retail sets the zero of the memset after the count, and stores the
+// last 0 as an immediate.
+void InitTerrain(int water, int b)
+{
+    int replay = g_Multiplayer && g_Replay && !g_ReplayLevelOn ? 1 : 0;
+    int mode;
+    GHWCAPS caps;
+
+    if (g_TerrainHigh) {
+        switch (g_Unknown9f20b4) {
+        case 0:
+            mode = 1;
+            break;
+        case 1:
+            mode = 1;
+            break;
+        case 2:
+            mode = 2;
+            break;
+        case 3:
+            mode = 2;
+            break;
+        default:
+            mode = 1;
+            break;
+        }
+    } else
+        mode = 0;
+    SetTerrainDetail((g_Unknown9f20b4 + 1) * 0.33f, g_Unknown9f20b4 >= 2, g_ShadowLevel, mode);
+    SetTerrainColor(g_SkyTerrainColor);
+    g_TerrainFlag = b;
+    if ((g_SkyTerrainColor & 0xc0c0c0) != 0xc0c0c0)
+        g_TerrainFlag = 1;
+    Ghw_GetDeviceCaps(&caps);
+    g_SkyTerrainMode = caps.rangeFog ? 0x4000000 : 0x3000000;
+    if (replay)
+        g_SkyTerrainMode = 0x4000000;
+    if (water & 0x80000000)
+        g_WaterLevel = water & 0x7fffffff;
+    if (g_ShadowLevel > 0)
+        Unknown534810();
+    LoadProgressNow();
+    strcpy(g_Polytrn.til2, g_9f1f62);
+    SetExtension(g_Polytrn.til, "TIL");
+    SetExtension(g_Polytrn.til2, "TIL");
+    SetStreamKeys((struct RKEYS *)g_Polytrn.unknown1044);
+    LoadProgressNow();
+    LoadTerrainSets(&g_Polytrn);
+    LoadProgressNow();
+    memset(g_TerrainE907f8, 0, sizeof(g_TerrainE907f8));
+    g_Unknowne90a0c = 0;
+}
 
 // 0x5424b0
 void LoadTerrainPart(int part)
@@ -297,7 +372,7 @@ void DrawTerrainLit(int zoom)
     SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
                   g_ViewCam.y1 - g_ViewCam.y0 + 1);
     SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
-    Unknown5244a0();
+    SetObjectLight();
     Ghw_SetBlendMode(0);
     v.matrix = g_ViewCam.matrix;
     v.eye.x = x;
@@ -331,7 +406,7 @@ void DrawTerrainLit2(void)
     SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
                   g_ViewCam.y1 - g_ViewCam.y0 + 1);
     SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
-    Unknown5244a0();
+    SetObjectLight();
     Ghw_SetBlendMode(0);
     v.matrix = g_ViewCam.matrix;
     v.eye.x = x;
@@ -363,7 +438,7 @@ void DrawTerrainLitAt(int a, int b)
     SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
                   g_ViewCam.y1 - g_ViewCam.y0 + 1);
     SetViewMatrixAt(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f), a, b);
-    Unknown5244a0();
+    SetObjectLight();
     Ghw_SetBlendMode(0);
     v.matrix = g_ViewCam.matrix;
     v.eye.x = x;
@@ -395,7 +470,7 @@ void DrawTerrainLitAt2(int a, int b)
     SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
                   g_ViewCam.y1 - g_ViewCam.y0 + 1);
     SetViewMatrixAt(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f), a, b);
-    Unknown5244a0();
+    SetObjectLight();
     Ghw_SetBlendMode(0);
     v.matrix = g_ViewCam.matrix;
     v.eye.x = x;
@@ -452,7 +527,7 @@ void DrawTerrainLitNear(void)
     SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
                   g_ViewCam.y1 - g_ViewCam.y0 + 1);
     SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
-    Unknown5244a0();
+    SetObjectLight();
     Ghw_SetBlendMode(0);
     v.matrix = g_ViewCam.matrix;
     v.eye.x = x;
@@ -580,7 +655,8 @@ void UpdateLights(void);                                     // 0x50cdb0
 void AddWeaponCrater(int x, int y, int kind);                // 0x53f8f0
 void AddSizedCrater(int x, int y, int kind, int size);       // 0x53f9a0
 void InvalidateTargets2(int *lo, int *hi);                   // 0x53fa20
-void Unknown53fa50(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x53fa50
+int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit);       // 0x53fa50 (polytrnmp.cpp)
+int TerrainSight(VECTOR *a, VECTOR *b, int flags);           // 0x53fcd0
 int Unknown5400a0(int a, int b, int c);                      // 0x5400a0
 void Unknown4ebc70(int a, int b, int c);                     // 0x4ebc70
 void UpdateTerrainLights(void);
@@ -589,6 +665,7 @@ void MapMarkPoint(int x, int y, int a, int b);
 int TerrainRay(VECTOR *a, VECTOR *dir, int len);
 int TerrainFn543330(int a, int b);
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);
+int PointHidden(VECTOR *p, int h);
 void ClearPair(int *a, int *b);
 void TerrainFn543500(int a, int b, int c, int d);
 void MapUpdateBox(VECTOR *lo, VECTOR *hi);
@@ -634,7 +711,45 @@ int TerrainFn543330(int a, int b)
 // 0x543350
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out)
 {
-    Unknown53fa50(eye, in, out);
+    TerrainRayHit((VECTOR *)eye, in, out);
+}
+
+// 0x543370: the terrain hides the point p (raised by h) from the camera:
+// the point itself, then moved down and to the side by a fraction of h, then
+// to the other side.
+// near: the stack slots (retail has three scalar slots under the vectors;
+// this puts one above them and one in the home slot of p).
+int PointHidden(VECTOR *p, int h)
+{
+    VECTOR eye;
+    VECTOR t;
+    int ux, uy, uz;
+    int sx, sy, sz;
+
+    eye = g_ViewCam.pos;
+    t.x = p->x;
+    t.y = p->y;
+    t.z = p->z + h;
+    if (TerrainSight(&eye, &t, 0))
+        return 1;
+    ux = FixedMul(g_ViewCam.up[0], h);
+    uy = FixedMul(g_ViewCam.up[1], h);
+    uz = FixedMul(g_ViewCam.up[2], h);
+    sx = FixedMul(g_ViewCam.side[0], h >> 1);
+    sy = FixedMul(g_ViewCam.side[1], h >> 1);
+    sz = FixedMul(g_ViewCam.side[2], h >> 1);
+    t.x -= sx >> 6;
+    t.y -= sy >> 6;
+    t.z -= sz >> 6;
+    t.x -= ux >> 6;
+    t.y -= uy >> 6;
+    t.z -= uz >> 6;
+    if (TerrainSight(&eye, &t, 0))
+        return 1;
+    t.x += ux >> 5;
+    t.y += uy >> 5;
+    t.z += uz >> 5;
+    return TerrainSight(&eye, &t, 0) != 0;
 }
 
 // 0x5434e0

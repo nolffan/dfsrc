@@ -68,6 +68,8 @@ void QuatToMatrix3(float *q, MATRIX3F *m);
 void MatrixToQuat3(MATRIX3F *m, float *q);
 void QuatSlerp(float *from, float *to, float t, float *res);
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out);
+void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z);
+void Matrix3ToAngles(MATRIX3F *m, float *x, float *y, float *z);
 void TransposeMatrix3(MATRIX3F *m, MATRIX3F *out);
 void Matrix3ToMatrix4(MATRIX3F *m, float *out);
 }
@@ -984,6 +986,78 @@ void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
     out->m[2][0] = a->m[2][2] * b->m[2][0] + a->m[2][1] * b->m[1][0] + a->m[2][0] * b->m[0][0];
     out->m[2][1] = a->m[2][2] * b->m[2][1] + a->m[2][0] * b->m[0][1] + a->m[2][1] * b->m[1][1];
     out->m[2][2] = b->m[0][2] * a->m[2][0] + a->m[2][1] * b->m[1][2] + a->m[2][2] * b->m[2][2];
+}
+
+// The sine and cosine of a (double) into the floats s and c.
+#define FSINCOS(a, s, c) __asm fld a __asm fsincos __asm fstp c __asm fstp s
+// The rotation of the pair (u, v) by the angle of c and s.
+#define ROT(u, v) { float u0 = u, v0 = v; u = u0 * c - v0 * s; v = u0 * s + v0 * c; }
+
+// 0x5608d0: the rotation of the angles x, y, z (degrees): about z, then y,
+// then x.
+// near: the schedule of the first lines (push edi) and one fxch more.
+void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z)
+{
+    double a;
+    float c, s;
+
+    memset(m, 0, sizeof(*m));
+    a = -z * 0.017453292519943295;
+    m->m[0][0] = 1.0f;
+    m->m[1][1] = 1.0f;
+    m->m[2][2] = 1.0f;
+    FSINCOS(a, s, c);
+    ROT(m->m[0][0], m->m[0][1]);
+    ROT(m->m[1][0], m->m[1][1]);
+    ROT(m->m[2][0], m->m[2][1]);
+    a = -y * 0.017453292519943295;
+    FSINCOS(a, s, c);
+    ROT(m->m[0][1], m->m[0][2]);
+    ROT(m->m[1][1], m->m[1][2]);
+    {
+        float u0 = m->m[2][1], v0 = m->m[2][2];
+        m->m[2][1] = u0 * c - v0 * s;
+        m->m[2][2] = v0 * c + u0 * s;
+    }
+    a = -x * 0.017453292519943295;
+    FSINCOS(a, s, c);
+    ROT(m->m[0][0], m->m[0][2]);
+    ROT(m->m[1][0], m->m[1][2]);
+    ROT(m->m[2][0], m->m[2][2]);
+}
+
+// 0x560a80: the angles x, y, z (degrees) of a rotation; each output may be
+// 0.
+// near: the operands of the products (retail loads m.. and multiplies by c,
+// s in memory; this loads c, s).
+void Matrix3ToAngles(MATRIX3F *m, float *x, float *y, float *z)
+{
+    float m10, m11, m12, m20, m21, m22;
+    double a;
+    float c, s, t;
+
+    m10 = m->m[1][0];
+    m11 = m->m[1][1];
+    m12 = m->m[1][2];
+    m20 = m->m[2][0];
+    m21 = m->m[2][1];
+    m22 = m->m[2][2];
+    a = atan2(m20, m22);
+    if (x)
+        *x = (float)(a * 57.29577951308232);
+    if (!y && !z)
+        return;
+    FSINCOS(a, s, c);
+    t = m10;
+    m10 = t * c - m12 * s;
+    m12 = m12 * c + t * s;
+    a = atan2(m21, m20 * s + m22 * c);
+    if (y)
+        *y = (float)(a * 57.29577951308232);
+    if (!z)
+        return;
+    FSINCOS(a, s, c);
+    *z = (float)(atan2(m10, m11 * c - m12 * s) * 57.29577951308232);
 }
 
 // 0x560b70

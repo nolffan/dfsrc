@@ -365,6 +365,99 @@ int PlaySoundSet(char *name, void *params, SNDBANK *bank)
     return 0;
 }
 
+/* 0x563280: loads the sets of a bank, their layers and their members (8
+ * at most of each); the members of a layer with the flag 0x40 are
+ * precached. A bank of files loads the names of its files. */
+void LoadSoundSets(SNDBANK *bank)
+{
+    int size;
+    SNDSET *set;
+    SNDLAYER *l;
+    SNDMEMBER *m;
+    SNDENTRY *e;
+    SNDENTRY *s;
+    char *names;
+    unsigned int i;
+    unsigned int j;
+    unsigned int k;
+
+    if (!bank || !bank->setOffset)
+        return;
+    file_SeekEx(bank->setOffset, 0);
+    file_ReadEx(&size, 4);
+    file_SeekEx(bank->setOffset, 0);
+    file_ReadEx(&bank->unknown24, size);
+    bank->sets = fmem_AllocAlign(bank->numSets * sizeof(SNDSET), 4, 0, "SNDTRIG SETS", bank->heap);
+    file_SeekEx(bank->setsOffset, 0);
+    if (!bank->sets)
+        return;
+    file_ReadEx(bank->sets, bank->numSets * sizeof(SNDSET));
+    set = bank->sets;
+    for (i = 0; i < bank->numSets; i++, set++) {
+        if (!set->count)
+            continue;
+        l = fmem_AllocAlign(set->count * sizeof(SNDLAYER), 4, 0, "SET LAYERS", bank->heap);
+        if (!l)
+            continue;
+        for (j = 0; j < set->count; j++, l++) {
+            if (j >= 8) {
+                set->count = 8;
+                break;
+            }
+            file_SeekEx((int)set->layers[j], 0);
+            file_ReadEx(l, sizeof(SNDLAYER));
+            set->layers[j] = l;
+            if (!l->count)
+                continue;
+            m = fmem_AllocAlign(l->count * sizeof(SNDMEMBER), 4, 0, "LAYER MEMBERS", bank->heap);
+            if (!m)
+                continue;
+            for (k = 0; k < l->count; k++, m++) {
+                if (k >= 8) {
+                    l->count = 8;
+                    break;
+                }
+                file_SeekEx((int)l->members[k], 0);
+                file_ReadEx(m, sizeof(SNDMEMBER));
+                if ((unsigned int)m->entry >= bank->numSounds)
+                    m->entry = 0;
+                m->entry = &bank->sounds[(int)m->entry];
+                l->members[k] = m;
+                if (l->flags & 0x40) {
+                    e = m->entry;
+                    if (e && !e->loaded) {
+                        s = FindSound(e->name, bank);
+                        if (s)
+                            s->precache = 1;
+                    }
+                }
+            }
+        }
+    }
+    if (bank->type == BANK_FILES) {
+        k = bank->numSounds << 8;
+        names = fmem_AllocAlign(k, 4, 0, "ENTRY_FNAMES", bank->heap);
+        if (!names)
+            return;
+        file_SeekEx((int)bank->names, 0);
+        file_ReadEx(names, k);
+        bank->names = names;
+        e = bank->sounds;
+        for (i = 0; i < bank->numSounds; i++, e++) {
+            e->id = (int)names;
+            names += 0x100;
+        }
+    }
+    e = bank->sounds;
+    for (i = 0; i < bank->numSounds; i++, e++) {
+        if (e->precache) {
+            if (bank->loader)
+                bank->loader(e, bank, 0);
+            fmem_SetId(e->data, bank->heap);
+        }
+    }
+}
+
 /* 0x5635d0: frees the sets, their layers and their loaded sounds. */
 void FreeSoundSets(SNDBANK *bank)
 {

@@ -64,6 +64,36 @@ _ParticleDef *NewPtlDef(int kind)
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
 int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
 
+extern "C" int mem_InitHeap(HEAP *heap, int align, int size, char *name); // 0x563de0
+extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
+extern "C" char g_NoText[];                                  // 0x71e014
+_PtlEmitter *CreateEmitter(_ParticleManager *m, int a);      // 0x54bbd0
+
+// 0x54b490: the pools, the lists, the heap of the particles and the factory
+// of the plain emitter.
+_ParticleManager::_ParticleManager()
+    : pool0(0x20, 300), pool1(4, 300), pool2(8, 3000), pool3(2, 3000)
+{
+    unknown3f8[0] = -1;
+    unknown3f8[1] = -1;
+    curTex = 0;
+    vb = 0;
+    ib = 0;
+    maxParticles = 0;
+    unknown80 = 0;
+    unknown84 = 0;
+    unknown88 = 0;
+    unknown18 = 0;
+    unknown38 = 0;
+    scale = 1.0f;
+    strcpy(path, g_NoText);
+    logfn = 0;
+    unknown26c = 0;
+    mem_InitHeap((HEAP *)heap, 0x924, 0x200000, "particle pool");
+    AddHandler((void *)CreateEmitter, 0, 0x7b700f7, 3, 0);
+    ready = 0;
+}
+
 // 0x54b9a0
 int _ParticleManager::Ready()
 {
@@ -101,11 +131,49 @@ void _ParticleManager::AddHandler(void *fn, int a, int b, int c, int d)
     PTLHANDLER *h = new PTLHANDLER;
 
     h->fn = fn;
-    h->unknown04 = a;
-    h->unknown08 = b;
-    h->unknown0c = c;
-    h->unknown10 = d;
+    h->check = (int (*)(int, int, int))a;
+    h->mask1 = b;
+    h->mask2 = c;
+    h->data = d;
     handlers.AddTail(h);
+}
+
+// The number of the bits of v that are set.
+inline int BitCount(unsigned int v)
+{
+    int n = 0;
+
+    while (v) {
+        if (v & 1)
+            n++;
+        v >>= 1;
+    }
+    return n;
+}
+
+// 0x54ba90: the factory whose masks have all the bits of a and b and that
+// accepts them; of several, the first with fewer bits than the first one
+// found (retail does not keep the count of a better one).
+PTLHANDLER *_ParticleManager::FindHandler(int a, int b)
+{
+    PTLHANDLER *best = 0;
+    int bits = 0;
+    PTLHANDLER *h;
+
+    for (h = (PTLHANDLER *)handlers.GetFirst(1); h; h = (PTLHANDLER *)handlers.GetNext()) {
+        if ((h->mask1 & a) != a || (h->mask2 & b) != b)
+            continue;
+        if (!best) {
+            if (!h->check || h->check(a, b, h->data)) {
+                best = h;
+                bits = BitCount(h->mask1) + BitCount(h->mask2);
+            }
+        } else if (BitCount(h->mask1) + BitCount(h->mask2) < bits) {
+            if (!h->check || h->check(a, b, h->data))
+                best = h;
+        }
+    }
+    return best;
 }
 
 // 0x54bbd0: the factory of the plain emitter.
@@ -545,6 +613,41 @@ void _ParticleManager::DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long c
     dev->SetRenderState(D3DRS_ZFUNC, zfunc);
 }
 
+// 0x550710: draws the particles written since the last flush; the
+// buffers start again from their start when they are full or at the last
+// flush of the frame.
+void _ParticleManager::Fn550710(int last)
+{
+    int drawn = 0;
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    if (unknown88) {
+        vb->Unlock();
+        ib->Unlock();
+        unknown88 = 0;
+        drawn = 1;
+        dev->SetIndices(ib, 0);
+        dev->SetVertexShader(0x1c2);
+        dev->SetStreamSource(0, vb, 0x1c);
+        dev->SetRenderState((D3DRENDERSTATETYPE)0x99, 0);
+        if (unknown84)
+            dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, unknown80 * 4, unknown84 * 4,
+                                      unknown80 * 6, unknown84 * 2);
+        unknowna0++;
+        unknown9c += unknown84;
+    }
+    unknown80 += unknown84;
+    if (unknown80 < maxParticles && !last) {
+        if (drawn)
+            unknown74 = 1;
+    } else {
+        unknown80 = 0;
+        if (drawn)
+            unknown74 = 0;
+    }
+    unknown84 = 0;
+}
+
 // 0x550bf0: the order of two particles by the difference of two of their
 // coordinates (the axis is *axis).
 int CompareDepth(const void *a, const void *b, int *axis)
@@ -601,7 +704,7 @@ _ParticleEffect *_PtlEffectDef::Create()
     for (pd = (_PtlParticleDef *)pdefs.GetFirst(1); pd; pd = (_PtlParticleDef *)pdefs.GetNext()) {
         h = (PTLHANDLER *)pd->unknown04;
         if (h) {
-            em = ((PTLFACTORY)h->fn)(pd->unknown1244, pd, h->unknown10);
+            em = ((PTLFACTORY)h->fn)(pd->unknown1244, pd, h->data);
             if (em)
                 e->emitters.AddTail(em);
         }
@@ -667,6 +770,63 @@ int _PtlEffectDef::Save(void *file)
     return 1;
 }
 
+// Four values (a rectangle, -1: none).
+struct PTL4 {
+    int a, b, c, d;
+
+    void Clear()
+    {
+        a = -1;
+        b = -1;
+        c = -1;
+        d = -1;
+    }
+};
+
+#define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
+
+// 0x551aa0: the default values of the data of a particle definition; its
+// four parts get the shared values.
+// near: retail stores the -1s through a copy of the pointer to them, and
+// keeps 1.0 and 10.0 in two registers.
+void PtlDefaults(PTLPARTICLEDATA *d)
+{
+    PTL4 *r;
+    int i;
+    PTLPARTDEF *p;
+
+    memset(d, 0, 0x123c);
+    r = &PDF(d, PTL4, 0xe08);
+    r->Clear();
+    PDF(d, float, 0xe1c) = 10.0f;
+    PDF(d, float, 0xf28) = 10.0f;
+    PDF(d, float, 0xce4) = 1.0f;
+    PDF(d, float, 0xe90) = 1.0f;
+    PDF(d, float, 0xf40) = 1.0f;
+    PDF(d, float, 0xf44) = 1.0f;
+    PDF(d, float, 0xf48) = 1.0f;
+    PDF(d, float, 0xe80) = 3.0f;
+    PDF(d, float, 0xe24) = 2.0f;
+    PDF(d, float, 0xf3c) = 50.0f;
+    PDF(d, int, 0xce0) = 1;
+    PDF(d, int, 0xe78) = 1;
+    PDF(d, int, 0x88) = 1;
+    for (i = 0; i < 4; i++) {
+        p = &d->parts[i];
+        PDF(p, PTL4, 0x2bc) = *r;
+        p->unknown198 = PDF(d, int, 0xce4);
+        PDF(p, int, 0x148) = PDF(d, int, 0xe90);
+        PDF(p, int, 0x14c) = PDF(d, int, 0xe98);
+        PDF(p, int, 0x2cc) = 1;
+        PDF(p, int, 0x2d0) = 8;
+        p->table0 = d->table6;
+        p->table1 = d->table1;
+        p->table2 = d->table2;
+        p->table3 = d->table3;
+        p->table4 = d->table4;
+    }
+}
+
 // 0x551c60
 int _PtlParticleDef::Vf0c()
 {
@@ -679,7 +839,9 @@ void PtlArray::Free()
     mem_HeapFree(heap, data);
 }
 
-// 0x5531c0
+// 0x5531c0 (not inlined into Depths 0x555500: see docs/DFBHD.md, the
+// objects of cl 8799)
+#pragma auto_inline(off)
 void *PtlArray::Get(int i)
 {
     if (i < capacity)
@@ -688,6 +850,7 @@ void *PtlArray::Get(int i)
         return 0;
     return Get(i);
 }
+#pragma auto_inline(on)
 
 // 0x5532d0
 _ParticleEffect::~_ParticleEffect()
@@ -731,6 +894,62 @@ void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
         (D3DXVECTOR3 &)em->pos = *pos;
         (D3DXVECTOR3 &)em->unknowne0 = (D3DXVECTOR3 &)em->unknowne0 + d;
         (D3DXVECTOR3 &)em->unknownd4 += d;
+    }
+}
+
+// 0x5536c0: the frame of the emitters that move with the effect: the
+// direction vel (y of the frame), and its inverse.
+// near: the order of the factors of two products of the second cross
+// product (fwd.z is loaded first here).
+void _ParticleEffect::SetVel(D3DXVECTOR3 *vel)
+{
+    PtrNode *n = emitters.First(1);
+    D3DXVECTOR3 dir = *vel;
+    D3DXVECTOR3 fwd;
+    D3DXVECTOR3 right;
+    D3DXVECTOR3 up;
+    D3DXMATRIX m;
+    float det;
+    D3DXMATRIX inv;
+    _PtlEmitter *em;
+    char *def;
+
+    D3DXMatrixIdentity(&m);
+    D3DXVec3Normalize(&dir, &dir);
+    if ((float)fabs(D3DXVec3Dot(&dir, &D3DXVECTOR3(0.0f, 1.0f, 0.0f))) != 1.0f) {
+        fwd = dir;
+        up.x = 0.0f;
+        up.y = 0.0f;
+        up.z = 1.0f;
+        if (dir.z == 1.0f) {
+            up.y = -1.0f;
+            up.z = 0.0f;
+        }
+        D3DXVec3Cross(&right, &dir, &up);
+        D3DXVec3Normalize(&right, &right);
+        D3DXVec3Cross(&up, &right, &fwd);
+        D3DXVec3Normalize(&up, &up);
+        m._11 = right.x;
+        m._12 = right.y;
+        m._13 = right.z;
+        m._21 = fwd.x;
+        m._22 = fwd.y;
+        m._23 = fwd.z;
+        m._31 = up.x;
+        m._32 = up.y;
+        m._33 = up.z;
+    }
+    D3DXMatrixInverse(&inv, &det, &m);
+    for (; n && !n->sentinel; n = n->next) {
+        em = (_PtlEmitter *)n->data;
+        def = (char *)em->unknown04;
+        if (*(int *)(def + 0x8c) & 0x10000) {
+            *(PTLVEC3 *)((char *)em + 0x30) = *(PTLVEC3 *)vel;
+            *(D3DXMATRIX *)((char *)em + 0x3c) = m;
+            *(D3DXMATRIX *)((char *)em + 0x7c) = inv;
+        }
+        D3DXVec3TransformCoord((D3DXVECTOR3 *)((char *)em + 0xbc), (D3DXVECTOR3 *)(def + 0xf48),
+            (D3DXMATRIX *)((char *)em + 0x3c));
     }
 }
 
@@ -822,6 +1041,41 @@ void PTLBOX::Sphere(PSPHERE *s)
     s->z = (min.z + max.z) * 0.5f;
     d = max - min;
     s->radius = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 0.5f;
+}
+
+// A vector with an empty destructor (the static of Depths: its atexit
+// destructor is the folded empty function 0x55bf30).
+struct PTLDVEC {
+    float x, y, z;
+    ~PTLDVEC() {}
+};
+
+// 0x555500: the depths of the particles in the view, to the elements start..
+// of out (stride bytes apart); returns their number.
+// near: in the first inline Reserve retail loads this again between the
+// stores of the capacity and of the count.
+short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
+{
+    PTLMATRIX *v = &mgr->view;
+    char *d;
+    char *p;
+    int i;
+
+    out->Reserve(start + unknownf8);
+    d = (char *)out->At(start);
+    if (!d)
+        return 0;
+    p = (char *)buf;
+    for (i = 0; i < unknownf8; i++) {
+        static PTLDVEC t;
+        t.x = ((PTLVEC3 *)(p + 0x18))->x - v->m[12];
+        t.y = ((PTLVEC3 *)(p + 0x18))->y - v->m[13];
+        t.z = ((PTLVEC3 *)(p + 0x18))->z - v->m[14];
+        *(float *)d = t.x * v->m[2] + t.z * v->m[10] + t.y * v->m[6];
+        p += unknownfc;
+        d += stride;
+    }
+    return unknownf8;
 }
 
 // 0x556530

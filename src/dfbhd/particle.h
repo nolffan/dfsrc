@@ -69,6 +69,8 @@ public:
     int capacity;                               // +0x10
     HEAP *heap;                                 // +0x14
 
+    PtlArray(int size, int n);
+    ~PtlArray();
     void Free();                                                 // 0x5531b0
     void *Get(int i);                                            // 0x5531c0
     int Reserve(int n);                                          // 0x553230
@@ -77,6 +79,22 @@ public:
 
 // nlib.h declares it with three arguments (memmgr.c ignores the fourth).
 extern "C" void *mem_HeapRealloc(HEAP *heap, void *p, int size, int align); // 0x563e60
+extern "C" void *mem_HeapAlloc(HEAP *heap, int size, int unused1, int unused2, char *name); // 0x563e10
+extern "C" void *mem_HeapFree(HEAP *heap, void *p);         // 0x563e50
+extern HEAP g_PtlHeap;                                       // 0xe91e98 (ptlfiles.cpp)
+
+inline PtlArray::PtlArray(int size, int n)
+{
+    data = (char *)mem_HeapAlloc(&g_PtlHeap, size * n, 16, 0, 0);
+    elemsize = size;
+    count = capacity = n;
+    heap = &g_PtlHeap;
+}
+
+inline PtlArray::~PtlArray()
+{
+    mem_HeapFree(heap, data);
+}
 
 inline int PtlArray::Reserve(int n)
 {
@@ -350,7 +368,7 @@ public:
     virtual void Vf20();
     virtual void Draw(int pass);                                 // +0x24
     virtual void Vf28();
-    virtual void Vf2c();
+    virtual short Depths(class PtlArray *out, int stride, int start); // +0x2c, 0x555500
     virtual void Vf30();
     virtual void Vf34();
     virtual int Vf38();                                          // 0x556850
@@ -368,8 +386,9 @@ public:
     void *buf;                                  // +0xec, in the heap of mgr
     int unknownf0;
     int unknownf4;
-    int unknownf8;                              // +0xf8
-    char unknownfc[0x104 - 0xfc];
+    int unknownf8;                              // +0xf8, the number of particles
+    int unknownfc;                              // +0xfc, the size of a particle
+    int unknown100;
     int unknown104;                             // +0x104
     int stopped;                                // +0x108
     int unknown10c;
@@ -417,21 +436,22 @@ typedef int (*PTLLOGFN)(void *pm, int level, char *text, void *data);
 // A factory of the effects that the particle system knows (0x14 bytes).
 struct PTLHANDLER {
     void *fn;                                   // +0x00
-    int unknown04;
-    int unknown08;
-    int unknown0c;
-    int unknown10;
+    int (*check)(int a, int b, int data);       // +0x04, 0: any
+    int mask1;                                  // +0x08
+    int mask2;                                  // +0x0c
+    int data;                                   // +0x10
 };
 
 // The particle system (one, g_ParticleManager).
 class _ParticleManager {
 public:
-    char unknown000[0x18];
+    PtlArray pool0;                             // +0x00, 0x20 bytes
     int unknown18;                              // +0x18
     int pass;                                   // +0x1c, of DrawEffects
-    char unknown020[0x38 - 0x20];
+    PtlArray pool1;                             // +0x20, 4 bytes
     int unknown38;                              // +0x38
-    char unknown03c[0x6c - 0x3c];
+    PtlArray pool2;                             // +0x3c, 8 bytes
+    PtlArray pool3;                             // +0x54, 2 bytes
     int unknown6c;                              // +0x6c
     class PtlTexture *curTex;                   // +0x70
     int unknown74;                              // +0x74
@@ -456,13 +476,14 @@ public:
     PTLLOGFN logfn;                             // +0x224
     void *logdata;                              // +0x228
     PTLMATRIX view;                             // +0x22c
-    char unknown26c[0x270 - 0x26c];
+    int unknown26c;                             // +0x26c
     char heap[0x2ec - 0x270];                   // +0x270, a HEAP
     char path[0x3f8 - 0x2ec];                   // +0x2ec
     int unknown3f8[3];
     float scale;                                // +0x404
     int ready;                                  // +0x408
 
+    _ParticleManager();                                          // 0x54b490
     ~_ParticleManager();                                         // 0x54b6c0
     int Ready();                                                 // 0x54b9a0
     PTLTEXREF *AddTexture(char *name, int format);               // 0x54bc30
@@ -471,6 +492,7 @@ public:
     void Log(char *fmt, ...);                                    // 0x54b9c0
     void SetPath(char *path);                                    // 0x54ba10
     void AddHandler(void *fn, int a, int b, int c, int d);       // 0x54ba50
+    PTLHANDLER *FindHandler(int a, int b);                       // 0x54ba90
     void Reset();                                                // 0x54be50
     void FreeTextures();                                         // 0x54c2d0
     _ParticleEffect *Spawn(_ParticleDef *def, D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, int lod); // 0x54c3b0

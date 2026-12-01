@@ -30,6 +30,7 @@ void UpdateParticles(void);
 void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data);
 void MoveObjectEffect(OBJECT *obj);
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name);
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max);
 void RestartParticles(void);
 void ParticlesLost(void);
 void FreeParticleTextures(void);
@@ -85,11 +86,14 @@ int g_ParticlesOn = 1;                                       // 0x654460
 // 0x55b3b0).
 class _PtlEmitterA : public _PtlEmitter {
 public:
-    char unknown14c[0x19c - 0x14c];
+    int unknown14c;                             // +0x14c
+    char unknown150[0x15c - 0x150];
+    D3DXMATRIX frame;                           // +0x15c
 
     _PtlEmitterA(int a, _ParticleManager *m) : _PtlEmitter(a, m) {}
     ~_PtlEmitterA();                                             // (0x55b3b0)
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
+    int Vf08();                                                  // 0x5594c0
 };
 
 class _PtlEmitterB : public _PtlEmitter {
@@ -113,6 +117,42 @@ void RegisterEmitterA(_ParticleManager *pm)
 
 _PtlEmitterA::~_PtlEmitterA()
 {
+}
+
+// 0x5592a0: starts the emitter; its frame turns the axes onto the
+// direction of the definition.
+void _PtlEmitterA::Start(PTLSPAWN *s, _ParticleEffect *e)
+{
+    float *d = (float *)((char *)unknown04 + 8);
+
+    _PtlEmitter::Start(s, e);
+    unknown14c = _PtlEmitter::Vf08() + (int)buf;
+    D3DXVECTOR3 dir(d[0x3c7], d[0x3c8], d[0x3c9]);
+    D3DXVECTOR3 up(0.0f, 0.0f, 1.0f);
+    D3DXVECTOR3 right;
+    D3DXVec3Normalize(&dir, &dir);
+    if (fabs(D3DXVec3Dot(&up, &dir)) > 0.95)
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    D3DXVec3Cross(&right, &dir, &up);
+    D3DXVec3Normalize(&right, &right);
+    D3DXVec3Cross(&up, &right, &dir);
+    D3DXVec3Normalize(&up, &up);
+    D3DXMatrixIdentity(&frame);
+    frame._11 = right.x;
+    frame._12 = right.y;
+    frame._13 = right.z;
+    frame._21 = dir.x;
+    frame._22 = dir.y;
+    frame._23 = dir.z;
+    frame._31 = up.x;
+    frame._32 = up.y;
+    frame._33 = up.z;
+}
+
+// 0x5594c0
+int _PtlEmitterA::Vf08()
+{
+    return _PtlEmitter::Vf08() + 0x14;
 }
 
 // 0x55b2e0
@@ -420,6 +460,56 @@ void FreeParticleTextures(void)
 void ParticlesRestore(void)
 {
     g_ParticleManager->FreeGfx();
+}
+
+// 0x55d020: spawns the effect number effect at each point of the model
+// whose name is point; gives the effects in out (max at most) and their
+// count.
+// near: stack slots (as SpawnPointEffects: retail keeps the count and the
+// index in slots of their own, the out pointer in the slot of effect).
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max)
+{
+    PARTICLE p;
+    EFFECTPOINT *pt;
+    VECTOR v;
+    int count;
+    int i;
+    EFFECT *e;
+    EFFECT **o;
+
+    pt = OBJF(model, EFFECTPOINT *, 0xb4);
+    memset(&p, 0, sizeof(p));
+    p.particle = effect;
+    count = 0;
+    o = out;
+    for (i = 0; i < OBJF(model, int, 0xb0); i++, pt++) {
+        if (!_stricmp(pt->name, point)) {
+            if (!(obj->flags & 0x80000)) {
+                if (obj->unknown12c)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+                else if (obj->def && obj->def->unknown184)
+                    PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+                else
+                    PlaceMatrix(OBJMATRIX(obj), &obj->place);
+            }
+            v.x = pt->pos.x;
+            v.y = pt->pos.y;
+            v.z = pt->pos.z;
+            TransformPoint(OBJMATRIX(obj), &v, &p.pos);
+            v.x = pt->dir.x;
+            v.y = pt->dir.y;
+            v.z = pt->dir.z;
+            TransformDir(OBJMATRIX(obj), &v, &p.dir);
+            p.type = 2;
+            p.target = obj;
+            e = SpawnParticle(&p, 0);
+            if (count < max)
+                *o = e;
+            count++;
+            o++;
+        }
+    }
+    return count;
 }
 
 // 0x55d190

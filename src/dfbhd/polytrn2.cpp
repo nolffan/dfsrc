@@ -49,9 +49,21 @@ int g_TerrainTargetSize;                                     // 0xe89efc
 
 // A node of the quad tree of the terrain.
 struct QUADNODE {
-    char unknown00[0x40];
+    int unknown00;
+    int leaf;                                   // +0x04
+    int id;                                     // +0x08
+    int ox;                                     // +0x0c
+    int oy;                                     // +0x10
+    int unknown14;
+    float x0, y0, z0;                           // +0x18, the bounds in the block
+    float x1, y1, z1;                           // +0x24
+    int unknown30;
+    float height;                               // +0x34
+    int unknown38[2];
     QUADNODE *child[4];                         // +0x40
     ~QUADNODE();
+    void Collect();                                              // 0x53a330
+    void Draw(TERRAINVIEW *v, int a, int b);                     // 0x53a530
 };
 
 typedef int (*SELECTFN)(GTarget *t, CColor color, float z);
@@ -106,6 +118,258 @@ extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermu
 extern "C" int g_TerrainFrame;                               // 0xe6f304
 extern "C" GTexture *g_TerrainTex4;                          // 0xe75308
 
+extern "C" float g_TerrainDetail2;                           // 0x652bd4
+extern "C" float g_TerrainFar;                               // 0x652bec
+extern float g_ViewEyeX;                                     // 0xe75220
+extern float g_ViewEyeY;                                     // 0xe89eb4
+extern float g_ViewEyeZ;                                     // 0xe8ef08
+extern int g_View5c;                                         // 0xe6f270
+extern int g_TerrainDrawing;                                 // 0xe6d93c
+extern int g_View60;                                         // 0xe75e40
+extern int g_ViewNoSea;                                      // 0xe7522c
+extern int g_View68;                                         // 0xe6d9e4
+extern int g_View50;                                         // 0xe71024
+extern float g_ViewDetail;                                   // 0xe75228
+extern int g_View6c;                                         // 0xe6d924
+extern int g_View70;                                         // 0xe75e48
+extern D3DVECTOR g_TerrainE89ec0;                            // 0xe89ec0, the lower bound of the drawn
+extern D3DVECTOR g_TerrainE6d950;                            // 0xe6d950, the upper bound
+extern int g_DrawBlockY;                                     // 0xe89eb8
+extern int g_DrawBlockX;                                     // 0xe722b4
+extern int g_DrawBlockKey;                                   // 0xe6f30c
+extern QUADNODE *g_QuadTree;                                 // 0xe75e44
+extern int g_BlockX0;                                        // 0xe7521c
+extern int g_BlockY0;                                        // 0xe730d8
+extern int g_BlockXMask;                                     // 0xe71014
+extern int g_BlockYMask;                                     // 0xe75a20
+extern int g_Blocks[256];                                    // 0xe75a24
+
+// A static of DrawTerrainMain with an empty destructor (its atexit
+// function is 0x53b060).
+struct TERRAINSTATIC {
+    ~TERRAINSTATIC() {}
+};
+
+// A leaf of the quad tree near the eye (0x1c bytes).
+struct NEARTILE {
+    int key;                                    // +0x00
+    int id;                                     // +0x04
+    int unknown08;
+    int bx, by;                                 // +0x0c, the corner of the block
+    float dist;                                 // +0x14
+    QUADNODE *node;                             // +0x18
+};
+
+extern NEARTILE g_NearTiles[0x80];                           // 0xe722d8
+extern int g_NumNearTiles;                                   // 0xe752f8
+extern int g_NearKeys[0x80];                                 // 0xe720b0
+extern int g_NumNearKeys;                                    // 0xe75e50
+extern "C" int g_TerrainAc;                                  // 0x652bdc
+
+// 0x53a330: the leaves of the tree within 48 of the eye (96 when the
+// detail is 1 or g_View70 is set), into g_NearTiles and g_NearKeys.
+void QUADNODE::Collect()
+{
+    int bx, by;
+    float x0, x1, z0, z1;
+    float dx, dz, dy;
+    float d;
+    float h;
+    int key;
+
+    if (!leaf) {
+        child[0]->Collect();
+        child[1]->Collect();
+        child[2]->Collect();
+        child[3]->Collect();
+        return;
+    }
+    h = height;
+    bx = g_DrawBlockY << 9;
+    by = g_DrawBlockX << 9;
+    x0 = bx + this->x0;
+    z0 = by + this->z0;
+    x1 = bx + this->x1;
+    z1 = by + this->z1;
+    if (g_ViewEyeX < x0)
+        dx = (float)fabs(x0 - g_ViewEyeX);
+    else if (g_ViewEyeX > x1)
+        dx = (float)fabs(g_ViewEyeX - x1);
+    else
+        dx = 0.0f;
+    if (g_ViewEyeZ < z0)
+        dz = (float)fabs(z0 - g_ViewEyeZ);
+    else if (g_ViewEyeZ > z1)
+        dz = (float)fabs(g_ViewEyeZ - z1);
+    else
+        dz = 0.0f;
+    dy = (float)fabs(h - g_ViewEyeY);
+    d = (float)sqrt(dy * dy + dz * dz + dx * dx);
+    if (g_TerrainAc == 1 || g_View70)
+        d += d;
+    if (d > 48.0f)
+        return;
+    key = g_DrawBlockKey + (((g_DrawBlockX << 10) + oy) & 0x7fff) * 0x10000
+        + (((g_DrawBlockY << 10) + ox) & 0x7fff);
+    if (g_NumNearTiles < 0x80) {
+        g_NearTiles[g_NumNearTiles].key = key;
+        g_NearTiles[g_NumNearTiles].id = id;
+        g_NearTiles[g_NumNearTiles].unknown08 = 0;
+        g_NearTiles[g_NumNearTiles].bx = bx;
+        g_NearTiles[g_NumNearTiles].by = by;
+        g_NearTiles[g_NumNearTiles].dist = d;
+        g_NearTiles[g_NumNearTiles].node = this;
+        g_NumNearTiles++;
+    }
+    if (g_NumNearKeys < 0x80)
+        g_NearKeys[g_NumNearKeys++] = key;
+}
+
+// A tile of the terrain to draw into its render target (0x1c bytes).
+struct DRAWTILE {
+    int a;                                      // +0x00
+    int b;                                      // +0x04
+    int unknown08;
+    int c;                                      // +0x0c
+    int d;                                      // +0x10
+    int unknown14[2];
+};
+
+extern int g_LodCounts[7];                                   // 0xe75e24
+extern int g_LodIds[7][32];                                  // 0xe70bb4
+extern int g_TerrainE70fe8;                                  // 0xe70fe8
+extern int g_NumDrawTiles;                                   // 0xe6f328
+extern DRAWTILE g_DrawTiles[];                               // 0xe6f330
+extern "C" int FindLod(int i, int *ids, int n, int max);     // 0x538720 (rstream3.cpp)
+extern "C" void DrawTile(int a, int b, int c, int d);        // 0x53c730
+
+// 0x53ac30: draws the 11x11 blocks of the map around the eye as DrawTerrainMain,
+// then finds the LODs of the visible tiles and draws the tiles into their
+// render targets.
+extern "C" void DrawTerrain(TERRAINVIEW *v)
+{
+    static TERRAINSTATIC s;
+    int ex, ez;
+    int j;
+    int x, y;
+    int k;
+    int n;
+    int bx, by;
+    int i;
+
+    g_ViewEyeX = v->eye.x;
+    g_ViewEyeY = v->eye.y;
+    g_ViewEyeZ = v->eye.z;
+    g_View5c = v->unknown5c;
+    g_TerrainDrawing = 1;
+    g_View60 = v->unknown60;
+    g_ViewNoSea = v->unknown64;
+    g_View68 = v->unknown68;
+    g_View50 = v->unknown50;
+    g_ViewDetail = g_TerrainDetail2 * v->unknown54;
+    g_View6c = v->unknown6c;
+    g_View70 = v->unknown70;
+    if (v->farclip > 0.0f)
+        g_TerrainFar = v->farclip;
+    memset(g_LodCounts, 0, sizeof(g_LodCounts));
+    g_TerrainE70fe8 = 0;
+    g_NumNearKeys = 0;
+    g_NumNearTiles = 0;
+    g_NumDrawTiles = 0;
+    ex = (int)v->eye.x >> 9;
+    ez = (int)v->eye.z >> 9;
+    for (j = -5; j <= 5; j++) {
+        for (k = -5; k <= 5; k++) {
+            y = ex + j;
+            x = ez + k;
+            g_DrawBlockY = y;
+            g_DrawBlockX = x;
+            bx = x - g_BlockX0;
+            by = y - g_BlockY0;
+            if (bx & g_BlockXMask)
+                bx = ~(bx >> 31);
+            if (by & g_BlockYMask)
+                by = ~(by >> 31);
+            n = g_Blocks[(by & 15) * 16 + (bx & 15)];
+            if (n) {
+                g_DrawBlockKey = 0;
+                g_QuadTree->child[n - 1]->Draw(v, 1, 0);
+            } else {
+                g_DrawBlockKey = 0x80000000;
+                if (!g_ViewNoSea)
+                    g_QuadTree->child[0]->Draw(v, 1, 0);
+            }
+        }
+    }
+    for (i = 0; i < 7; i++)
+        if (g_LodCounts[i] && FindLod(i, g_LodIds[i], g_LodCounts[i], 1))
+            break;
+    Ghw_SaveTarget();
+    for (i = 0; i < g_NumDrawTiles; i++)
+        DrawTile(g_DrawTiles[i].b, g_DrawTiles[i].a, g_DrawTiles[i].c, g_DrawTiles[i].d);
+    Ghw_RestoreTarget();
+}
+
+// 0x53ae80: draws the 11x11 blocks of the map around the eye: the tree of
+// each block (an empty block draws the tree of the sea, unless there is no
+// sea).
+extern "C" void DrawTerrainMain(TERRAINVIEW *v)
+{
+    static TERRAINSTATIC s;
+    int ex, ez;
+    int j;
+    int x, y;
+    int k;
+    int n;
+    int bx, by;
+
+    g_ViewEyeX = v->eye.x;
+    g_ViewEyeY = v->eye.y;
+    g_ViewEyeZ = v->eye.z;
+    g_View5c = v->unknown5c;
+    g_TerrainDrawing = 1;
+    g_View60 = v->unknown60;
+    g_ViewNoSea = v->unknown64;
+    g_View68 = v->unknown68;
+    g_View50 = v->unknown50;
+    g_ViewDetail = g_TerrainDetail2 * v->unknown54;
+    g_View6c = v->unknown6c;
+    g_View70 = v->unknown70;
+    if (v->farclip > 0.0f)
+        g_TerrainFar = v->farclip;
+    g_TerrainE89ec0.x = 1073741824.0f;
+    g_TerrainE89ec0.y = 1073741824.0f;
+    g_TerrainE89ec0.z = 1073741824.0f;
+    g_TerrainE6d950.x = -1073741824.0f;
+    g_TerrainE6d950.y = -1073741824.0f;
+    g_TerrainE6d950.z = -1073741824.0f;
+    ex = (int)v->eye.x >> 9;
+    ez = (int)v->eye.z >> 9;
+    for (j = -5; j <= 5; j++) {
+        for (k = -5; k <= 5; k++) {
+            y = ex + j;
+            x = ez + k;
+            g_DrawBlockY = y;
+            g_DrawBlockX = x;
+            bx = x - g_BlockX0;
+            by = y - g_BlockY0;
+            if (bx & g_BlockXMask)
+                bx = ~(bx >> 31);
+            if (by & g_BlockYMask)
+                by = ~(by >> 31);
+            n = g_Blocks[(by & 15) * 16 + (bx & 15)];
+            if (n) {
+                g_DrawBlockKey = 0;
+                g_QuadTree->child[n - 1]->Draw(v, 0, 1);
+            } else {
+                g_DrawBlockKey = 0x80000000;
+                if (!g_ViewNoSea)
+                    g_QuadTree->child[0]->Draw(v, 0, 1);
+            }
+        }
+    }
+}
+
 // 0x53c260: the render target of the tile (level, key, ox, oy) and the
 // textures of the terrain to the stages of the material.
 extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy)
@@ -148,6 +412,50 @@ struct TSDNAME {
 
 extern TSDNAME g_TsdNames[];                                 // 0x652bf0, "TSD_NULL", ...
 extern char g_TileTsd[];                                     // 0xe73108
+
+extern "C" {
+int file_ExistsEx(char *name);                               // 0x564200
+int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
+}
+extern "C" int g_ColorMapSum;                                // 0x9f52ac
+GTexture *g_ColorMapTex;                                     // 0xe73100
+GMaterial *g_ColorMapMat;                                    // 0xe73104
+int g_ColorMapW;                                             // 0xe730e0
+int g_ColorMapH;                                             // 0xe730e4
+int g_ColorMapCellsX;                                        // 0xe730e8
+int g_ColorMapCellsY;                                        // 0xe730ec
+float g_ColorMapCellU;                                       // 0xe730f0
+float g_ColorMapCellV;                                       // 0xe730f4
+float g_ColorMapU;                                           // 0xe730f8
+float g_ColorMapV;                                           // 0xe730fc
+
+// 0x53d0a0: the colour map of the terrain (a TGA file): its texture, its
+// size in cells of 64 pixels.
+extern "C" void LoadColorMap(char *name)
+{
+    IMAGEFILE img;
+
+    g_ColorMapCellsX = 1;
+    InitImage(&img);
+    if (!file_ExistsEx(name))
+        return;
+    if (LoadTGA(&img, name))
+        return;
+    g_ColorMapSum = ByteSum((unsigned char *)img.data, img.width * img.height * 4);
+    g_ColorMapTex = Ghw_CreateTexture(name, img.data, img.width, img.height, 0, 0x100003);
+    g_ColorMapMat = Ghw_CreateMaterial(g_ColorMapTex, 0x631);
+    g_ColorMapW = img.width;
+    g_ColorMapH = img.height;
+    g_ColorMapCellsX = img.width / 64;
+    g_ColorMapCellsY = img.height / 64;
+    if (!g_ColorMapCellsX)
+        g_ColorMapCellsX = 1;
+    g_ColorMapCellU = 1.0f / g_ColorMapCellsX;
+    g_ColorMapCellV = 1.0f / g_ColorMapCellsY;
+    g_ColorMapU = 1.0f / g_ColorMapW;
+    g_ColorMapV = 1.0f / g_ColorMapH;
+    FreeImage(&img);
+}
 
 // 0x53d1d0: a line INDEX_n = name: the number of the name for the tile n.
 // near: retail tests the address of the table before the loop.
@@ -267,6 +575,85 @@ extern int g_TileFlagsShift;                                 // 0xe6f2f8
 extern int g_TileFlagsPitch;                                 // 0xe722b0
 extern char g_FoliageMapName[];                              // 0xe71a30
 
+extern "C" {
+void AddError(int code, char *where, char *detail);          // 0x469c60
+void SaveImage(IMAGEFILE *img, char *name);                  // 0x4ec4a0
+void SetExtension(char *name, char *ext);                    // 0x4c5f90
+void LoadProgressNow(void);                                  // 0x4b8f30
+}
+extern unsigned short *g_TerrainE75e54;                      // 0xe75e54, the shadow map
+extern "C" char g_9f1f62[];                                  // 0x9f1f62, the name of the map
+extern "C" int g_MakeShadows;                                // 0x95bb1c
+
+// 0x53e9f0: the shadow map of the terrain (1024x1024
+// heights): the file .smp of the map, else made from the height map (the
+// sun is low in y), and saved when g_MakeShadows is set.
+// near: registers of the loops (retail keeps y in esi, and the row of x
+// shifted 16 bits left and right).
+extern "C" void LoadShadowMap(void)
+{
+    char path[0x104];
+    IMAGEFILE img;
+    int y, x;
+    int p, h, lit, k, row, idx, hh, lim, i, v;
+    int *buf;
+
+    if (!g_HeightMap)
+        return;
+    g_TerrainE75e54 = (unsigned short *)fmem_AllocAlign(0x200000, 16, 0, "PolyTrn Shd", 0xa100);
+    if (!g_TerrainE75e54) {
+        AddError(1, "Polytrn", "shadowmap");
+        return;
+    }
+    memset(g_TerrainE75e54, 0, 0x200000);
+    strcpy(path, g_9f1f62);
+    SetExtension(path, "smp");
+    if (file_ExistsEx(path) && !g_MakeShadows) {
+        InitImage(&img);
+        if (!LoadPicture(&img, path))
+            for (i = 0, k = 0; i < 0x400000; i += 4, k++)
+                g_TerrainE75e54[k] = ((char *)img.data)[i] & 0xff;
+        FreeImage(&img);
+        return;
+    }
+    for (y = 0; y < 0x400; y++) {
+        LoadProgressNow();
+        v = (y << 16) - 0xb33300;
+        for (x = 0; x < 0x400; x++) {
+            p = v;
+            lim = x << 16;
+            row = ((lim >> 16) & 0x3ff) << 10;
+            h = 0x1000000;
+            lit = 0;
+            for (k = 0; k < 0x100; k++) {
+                p += 0xb333;
+                idx = ((p >> 16) & 0x3ff) + row;
+                hh = g_HeightMap[idx];
+                h -= 0x10000;
+                lim = h >> 8;
+                if (hh >= lim)
+                    lit = 1;
+                else if (!lit)
+                    continue;
+                if (g_TerrainE75e54[idx] < lim)
+                    g_TerrainE75e54[idx] = lim;
+            }
+        }
+    }
+    if (g_MakeShadows) {
+        buf = new int[0x100000];
+        for (i = 0; i < 0x100000; i++) {
+            v = g_TerrainE75e54[i] >> 7;
+            buf[i] = ((((v << 8) + v) << 8) + v << 8) + v;
+        }
+        img.data = buf;
+        img.width = 0x400;
+        img.height = 0x400;
+        SaveImage(&img, path);
+        delete buf;
+    }
+}
+
 // 0x53ec40: the foliage map (the flags of the tiles).
 extern "C" void LoadFoliageMap(void)
 {
@@ -379,7 +766,7 @@ struct SECTOR;
 extern void *g_SectorData;                                   // 0xe6f274
 extern SECTOR *g_Sectors;                                    // 0xe6f300
 extern int g_NumSectors;                                     // 0xe722cc
-extern void *g_TerrainE75e54;                                // 0xe75e54
+extern unsigned short *g_TerrainE75e54;                      // 0xe75e54, the shadow map
 extern void *g_TerrainE75330;                                // 0xe75330
 extern void *g_TerrainE70fec;                                // 0xe70fec
 extern void *g_TerrainE722b8;                                // 0xe722b8
