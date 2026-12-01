@@ -27,7 +27,7 @@ void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
 void FadeLight(int light, int a, int b);                     // 0x50cc40
-void Debris(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
+void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
 int ParseAmmoDef(TOKENS *tokens, int line);
 AMMODEF *NewAmmoDef(char *name);
 void AmmoDefaults(AMMODEF *a);
@@ -208,7 +208,7 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
         FadeLight(light, 0x100, 0);
     }
     if (e->unknown0c)
-        Debris(&p->pos, e->unknown0c, 0, p->flags, 0, 0, 0xba);
+        AddTimedMark(&p->pos, e->unknown0c, 0, p->flags, 0, 0, 0xba);
 }
 
 // Copies at most n - 1 characters of src to dst, with the end 0.

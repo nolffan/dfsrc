@@ -161,7 +161,7 @@ void ReloadWeapon(OBJECT *obj, int n);
 int Unknown462830(int what);                                 // 0x462830
 void WeaponShotPlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
-void Debris(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
+void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
 int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
 void Unknown48b090(int a);                                   // 0x48b090
 int SendObjFlag(OBJECT *obj, int v);                         // 0x423e40 (clientmsg.cpp: a char)
@@ -839,7 +839,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
     if (action->soundset) {
         len = SoundLength(action->soundset);
         if (len)
-            Debris(&owner->pos, len, owner->side, 2, 0, (int)owner, 0x3e);
+            AddTimedMark(&owner->pos, len, owner->side, 2, 0, (int)owner, 0x3e);
     }
     if (!w->heat && w->def->soundset && obj)
         PlaySoundSet(w->def->soundset, &obj->pos, obj);

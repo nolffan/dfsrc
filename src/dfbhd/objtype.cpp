@@ -93,7 +93,7 @@ extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d
 extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
 void SendObject(OBJECT *obj, int a, int b);                  // 0x4beba0
 int TraceLine(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
-int GroundHeight(int x, int y);                              // 0x5409a0
+extern "C" int GroundHeight(int x, int y);                              // 0x5409a0
 void MapMarkPoint(int x, int y, int a, int b);               // 0x543300
 void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
 extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
