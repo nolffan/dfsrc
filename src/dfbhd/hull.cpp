@@ -139,13 +139,12 @@ void UpdateHullSounds(void)
 
 #pragma auto_inline(on)
 
-// 0x4f39b0. near: retail stores the 0 of g_NextHull as an immediate, ours
-// takes the zero register of the memsets (also as one structure).
+// 0x4f39b0
 void ResetHulls(void)
 {
+    g_NextHull = 0;
     memset(g_Hulls, 0, sizeof(g_Hulls));
     memset(g_HullSounds, 0, sizeof(g_HullSounds));
-    g_NextHull = 0;
 }
 
 // 0x4f39e0

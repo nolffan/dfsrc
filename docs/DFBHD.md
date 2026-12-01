@@ -427,6 +427,40 @@ linkage has no unwind state for its own `new` expressions either
   local` does not store it. Locals declared in the two branches of an `if`
   take the home slots of two different dead parameters (`SaveObjectRecord`
   0x46e310).
+* (P7-P10) A store of 0 that is written after a `memset` uses the zero
+  register of the `rep stos`. Retail stores an immediate 0 after the
+  `memset` when the source writes the store before the `memset`
+  (`ResetHulls` 0x4f39b0, `ResetLights` 0x50c840).
+* (P7-P10) Parentheses around a float product (`(x1 / 1024.0f) * w`)
+  stop VC6 from sharing the product of the constant and `w` between some
+  expressions (`CCineEdit::Draw` 0x4f2960). Without them, `x * k * w`
+  can be computed as `w * x * k`.
+* (P7-P10) The place of a conversion to float in the statements sets the
+  x87 order: `fw = (float)w; ...; v[1].x = fw; fh = (float)h;` gives
+  retail's `fild; fsts; fild` (`DarkenScreen` 0x4f9980).
+* (P7-P10) A function that seems `void` but leaves its result in `eax`
+  returns it: `UseAmmo` 0x4cd0b0 returns the rest of the rounds, and
+  `TakeAmmo` 0x4cd620 returns that and the result of `VehicleUseAmmo`.
+  The register of the result decides the other registers.
+* (P7-P10) A pointer local that the declaration initialises at the start
+  of the function (`MINEFIELD *m = MINES(obj);`) loads its base before
+  the first test of a parameter (`LndmFn2` 0x4d54d0).
+* (P7-P10) A `short` local for a value read as `short` gives `mov
+  -2(%eax),%ax; movswl %ax,%eax`; an `int` local gives one `movswl`
+  (`LndmFn4` 0x4d5420). A `switch` whose cases `break` to a shared
+  `return 0` and whose `default` returns -1 gives retail's order of the
+  return blocks.
+* (P7-P10) `d->b = c ? 2 : 1` (a `char` flag) gives `setne; inc %ecx`;
+  `(c != 0) + 1` gives `inc %cl` (`MakeStageDesc` 0x517c60).
+* (P7-P10) A step of a second variable in the `for` header (`for (i = 0;
+  i < 4; i++, ty += 0x18)`) puts its add after the step of the induction
+  pointer; in the body it comes before (`DrawTextLog` 0x51c580). A count
+  down that ends at `i > -1` gives `jg`; `i >= 0` gives `jge`.
+* (P7-P10) The order of independent stores of fields follows the source
+  order. To find it, permute the statements and compile each order
+  (`InitColorFade` 0x4f4f80, `StartColorFade` 0x4f54c0: red, green, blue,
+  then alpha). The order of the declarations of locals did not change
+  the registers in 6 tests.
 
 Known so far:
 

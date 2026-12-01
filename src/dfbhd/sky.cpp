@@ -97,8 +97,8 @@ void GetSky(SKYINFO *sky)
     *sky = g_Sky;
 }
 
-// 0x4f4f80: start a fade at the colour (the components << 20). near: the
-// order of the byte loads and of the stores.
+// 0x4f4f80: start a fade at the colour (the components << 20, red, green,
+// blue, then alpha).
 void InitColorFade(COLORFADE *f)
 {
     union {
@@ -109,8 +109,8 @@ void InitColorFade(COLORFADE *f)
     u.c = f->color;
     f->cur = u.c;
     f->v[2] = u.b[2] << 20;
-    f->v[0] = u.b[0] << 20;
     f->v[1] = u.b[1] << 20;
+    f->v[0] = u.b[0] << 20;
     f->v[3] = u.b[3] << 20;
     f->time = 0;
     f->d[3] = 0x2800000;
@@ -160,8 +160,7 @@ void ApplySkyFog(void)
     Ghw_SetBackColor(g_Sky.fades[3].cur);
 }
 
-// 0x4f54c0: the steps of a fade to its colour in the frames time. near:
-// retail keeps half in esi and the components 1, 2 in ebx, edx.
+// 0x4f54c0: the steps of a fade to its colour in the frames time.
 void StartColorFade(COLORFADE *f, int time)
 {
     union {
@@ -175,10 +174,10 @@ void StartColorFade(COLORFADE *f, int time)
     if (!time)
         time = 1;
     c[0] = u.b[0] << 20;
-    c[3] = u.b[3] << 20;
     c[2] = u.b[2] << 20;
-    half = time >> 1;
     c[1] = u.b[1] << 20;
+    c[3] = u.b[3] << 20;
+    half = time >> 1;
     f->d[2] = abs(half - f->v[2] + c[2]) / time;
     f->d[1] = abs(half - f->v[1] + c[1]) / time;
     f->d[0] = abs(half - f->v[0] + c[0]) / time;

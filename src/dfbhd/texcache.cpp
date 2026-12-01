@@ -62,8 +62,8 @@ GTexture *LoadBrightTexture(char *name, int c, unsigned flags)
 
 // 0x4fa360: the texture of the file in the colour c ("%s:%c", c + '1'),
 // from the cache or loaded (.TGA, .MDT or .PCX; the PCX pixels become the
-// alpha of white), with a sum of its bytes in m_24. near: retail counts
-// the loop of the sum down ((n + 1) / 2) on a pointer.
+// alpha of white), with a sum of its bytes in m_24. near: retail keeps
+// the sum in esi and counts in eax (ours: the sum in edx, the count in esi).
 GTexture *LoadColorTexture(char *name, int c, unsigned flags)
 {
     char key[0x100];
@@ -96,9 +96,10 @@ GTexture *LoadColorTexture(char *name, int c, unsigned flags)
             ((DWORD *)img.data)[i] = (((DWORD *)img.data)[i] << 24) | 0xffffff;
     }
     tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
+    n = img.width * img.height * 4;
     p = (unsigned char *)img.data;
     sum = 0;
-    for (j = 0; j < img.width * img.height * 4; j += 2) {
+    for (j = 0; j < n; j += 2) {
         sum += *p;
         p += 2;
     }

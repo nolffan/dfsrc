@@ -893,20 +893,20 @@ void DrawChatBox(VIEWPORT *view)
 
 // 0x51c580: the last four lines of the log of the text (or of the log
 // of the replay).
-// near: the order of the first loads, and the registers of the arguments.
 void DrawTextLog(VIEWPORT *view, int x, int unused, int y)
 {
     int i;
-    int ty = y + 8;
+    int ty;
 
     if (!g_ReplayLevelOn) {
-        for (i = 0; i < 4; i++) {
+        ty = y + 8;
+        for (i = 0; i < 4; i++, ty += 0x18) {
             if (g_TextLogs[0].lines[3 - i].text[0])
                 DrawViewTextFlags(view, x, ty, 0, g_TextLogs[0].lines[3 - i].text, &g_GameFonts[1], g_TextLogs[0].lines[3 - i].color, 0, 0x100);
-            ty += 0x18;
         }
     } else {
-        for (i = 3; i >= 0; i--) {
+        ty = y + 8;
+        for (i = 3; i > -1; i--) {
             if (g_TextLogs[1].lines[i].text[0])
                 DrawViewTextFlags(view, x, ty, 0, g_TextLogs[1].lines[i].text, &g_GameFonts[1], g_TextLogs[1].lines[i].color, 0, 0x100);
             ty += 0x18;

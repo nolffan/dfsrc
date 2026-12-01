@@ -50,13 +50,12 @@ extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AREA g_Areas[128];                                    // 0x70dde8
 
-// 0x4d5420: the save (op 1) and the load (op 2) of the armed mines.
-// near: retail puts the return of -1 after the cases and keeps the write
-// pointer in edi.
+// 0x4d5420: the save (op 1) and the load (op 2) of the armed mines. The
+// save of a kind other than 11 and 12 returns -1.
 int LndmFn4(OBJIO *io)
 {
     MINEFIELD *f;
-    int mask;
+    short mask;
     int i;
 
     f = MINES(io->obj);
@@ -69,31 +68,35 @@ int LndmFn4(OBJIO *io)
             for (i = 0; i < 14; i++)
                 if (!(mask & 1 << i))
                     f->armed[i] = 0;
+            return 0;
         }
-        return 0;
+        break;
     case 1:
         for (i = 0; i < 14; i++)
             if (f->armed[i] > 0)
                 mask |= 1 << i;
-        if (io->kind >= 11 && io->kind <= 12) {
-            io->p += 2;
-            if (io->p < io->end)
-                ((short *)io->p)[-1] = mask;
-        }
-        return 0;
+        if (io->kind < 11 || io->kind > 12)
+            return -1;
+        io->p += 2;
+        if (io->p < io->end)
+            ((short *)io->p)[-1] = mask;
+        break;
+    default:
+        return -1;
     }
-    return -1;
+    return 0;
 }
 
 // 0x4d54d0: the ammunition of the mines (OBJDEF+0x519, +0x539).
-// near: retail loads obj before the test of arg.
 int LndmFn2(OBJECT *obj, int event, int arg)
 {
+    MINEFIELD *m = MINES(obj);
+
     if (!arg) {
         if (*((char *)obj->def + 0x519))
-            MINES(obj)->ammo = FindAmmoDef((char *)obj->def + 0x519);
+            m->ammo = FindAmmoDef((char *)obj->def + 0x519);
         if (*((char *)obj->def + 0x539))
-            MINES(obj)->ammo2 = FindAmmoDef((char *)obj->def + 0x539);
+            m->ammo2 = FindAmmoDef((char *)obj->def + 0x539);
     }
     return 0;
 }

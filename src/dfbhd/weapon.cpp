@@ -41,7 +41,7 @@ int ActionCheck(ACTION *action);                             // 0x44dbe0 (return
 void *LoadTexture(char *name, int a, int b);                 // 0x4f9f30
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int VehicleAmmo(OBJECT *obj, int cls);                       // 0x4d47d0
-void VehicleUseAmmo(int n, OBJECT *obj, int cls);            // 0x4d47e0
+int VehicleUseAmmo(int n, OBJECT *obj, int cls);             // 0x4d47e0
 int VehicleAddAmmo(OBJECT *obj, int n, int cls);             // 0x4d4810
 int VehicleSetAmmo(OBJECT *obj, int n, int cls);             // 0x4d4850
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
@@ -75,7 +75,7 @@ void SetupWeaponDefs(void);
 void MakeDropTables(void);
 int AmmoClass(char *name);
 int GetAmmo(int cls, OBJECT *obj);
-void UseAmmo(int n, int cls, OBJECT *obj);
+int UseAmmo(int n, int cls, OBJECT *obj);
 void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj);
 void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj);
 int SetWeaponAmmo(WEAPON *w, OBJECT *obj, int n);
@@ -84,7 +84,7 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n);
 int AmmoCount(int cls, OBJECT *obj);
 int WeaponAmmo(WEAPON *w, OBJECT *obj, int *ammo, int *clip);
 void UseRound(WEAPON *w, OBJECT *obj);
-void TakeAmmo(int n, int cls, OBJECT *obj);
+int TakeAmmo(int n, int cls, OBJECT *obj);
 int AddAmmo(int n, int cls, OBJECT *obj);
 int SetAmmo(int n, int cls, OBJECT *obj);
 int ClampInt(int *v, int max, int min);
@@ -1804,9 +1804,8 @@ int GetAmmo(int cls, OBJECT *obj)
     return g_Ammo[cls];
 }
 
-// 0x4cd0b0: takes n rounds of the class cls from obj.
-// near: retail keeps p in ecx and the count in eax.
-void UseAmmo(int n, int cls, OBJECT *obj)
+// 0x4cd0b0: takes n rounds of the class cls from obj; returns the rest.
+int UseAmmo(int n, int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
     int v;
@@ -1818,18 +1817,19 @@ void UseAmmo(int n, int cls, OBJECT *obj)
             if (v < 0)
                 v = 0;
             p->ammo[cls] = v;
-            return;
+            return v;
         }
         v = g_Ammo[cls] - n;
         if (v < 0)
             v = 0;
         g_Ammo[cls] = v;
-        return;
+        return v;
     }
     v = g_Ammo[cls] - n;
     if (v < 0)
         v = 0;
     g_Ammo[cls] = v;
+    return v;
 }
 
 // The ammunition of the class 1 (CLASS_MANA) is the short at OBJECT+0xe4.
@@ -2028,28 +2028,26 @@ void UseRound(WEAPON *w, OBJECT *obj)
 }
 
 #pragma auto_inline(off)
-// 0x4cd620: takes n rounds of the class cls from obj (UseAmmo inlined).
-// near: as UseAmmo.
-void TakeAmmo(int n, int cls, OBJECT *obj)
+// 0x4cd620: takes n rounds of the class cls from obj (UseAmmo inlined);
+// returns the rest.
+int TakeAmmo(int n, int cls, OBJECT *obj)
 {
     int v;
 
     if (cls == 1) {
         if (obj->attach) {
-            VehicleUseAmmo(n, obj->attached, 1);
-            return;
+            return VehicleUseAmmo(n, obj->attached, 1);
         }
         v = OBJMANA(obj) - n;
         if (v < 0)
             v = 0;
         OBJMANA(obj) = v;
-        return;
+        return v;
     }
     if (obj->attach) {
-        VehicleUseAmmo(n, obj->attached, cls);
-        return;
+        return VehicleUseAmmo(n, obj->attached, cls);
     }
-    UseAmmo(n, cls, obj);
+    return UseAmmo(n, cls, obj);
 }
 
 // 0x4cd6e0: gives n rounds of the class cls to obj, to the maximum.

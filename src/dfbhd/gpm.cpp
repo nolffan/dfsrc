@@ -293,7 +293,6 @@ unsigned int CModel::SurfFlags(GPMSURFDESC *s)
 }
 
 // 0x517c60: the states of the stage of the material of the surface s.
-// near: retail adds 1 to the whole register of the test (inc ebx).
 void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
 {
     char alpha1 = s->alpha == 1;
@@ -306,7 +305,7 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
     op = d->op;
     memset(op, 0, 12);
     d->b27 = 3;
-    d->b26 = (alpha1 != 0) + 1;
+    d->b26 = alpha1 ? 2 : 1;
     if (tex) {
         d->b2a = 0;
         d->b28 = 0;
@@ -316,7 +315,7 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
         d->b2a = 0;
         d->b28 = 0;
         d->b29 = 0;
-        op[2] = 4;
+        d->op[2] = 4;
     } else {
         d->b2a = 0;
         d->b28 = 0;
@@ -327,7 +326,7 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
         d->b23 = 6;
     }
     d->b2b = 10;
-    d->b25 = (blend1 != 0) + 1;
+    d->b25 = blend1 ? 2 : 1;
 }
 
 // 0x518080

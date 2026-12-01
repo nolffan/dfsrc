@@ -471,6 +471,8 @@ void SESSION::Start(void)
 // near: the blocks of the client and of the listen server are in the
 // other order (VC6 puts the short block first; source shape not found).
 // 0x4b4610: ends the game and frees what the mission loaded.
+// near: retail puts the three calls of the server after the block of the
+// client (the inverted condition gives the same code as ours).
 void EndGame(void)
 {
     int reload;
@@ -1309,6 +1311,8 @@ void RenderEnvFace(int unused, int face, int size)
 // 0x4b6e00: the respawn menu of a cooperative game: the title of the
 // side of the player, then the four classes (CQB, medic, sniper, gunner)
 // with the players of each.
+// near: retail keeps y in edi and i in esi (ours: the reverse; the order of
+// the declarations and an index loop do not change it).
 void DrawRespawnMenu(void)
 {
     char *text;
@@ -1359,7 +1363,10 @@ void DrawRespawnMenu(void)
         y += 0x12;
         for (i = 0, slot = g_Players; i < g_NumPlayers; i++, slot++) {
             player = slot->player;
-            if (player && player->used && (obj = player->obj) != 0 && !(obj->flags & 2)
+            if (!player)
+                continue;
+            obj = player->obj;
+            if (player->used && obj && !(obj->flags & 2)
                 && (OBJFIELD(obj, 0x244) == c || OBJFIELD(obj, 0x244) == c + 4)) {
                 DrawViewText(&g_Viewport, 0x40, y, 0, (char *)obj + 0xc8, &g_GameFonts[1],
                              0xff00ff00, 0);

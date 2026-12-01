@@ -179,31 +179,32 @@ struct SCREENVERT {
     float u1, v1;
 };
 
-// 0x4f9980: the screen (w by h) multiplied by a grey (0x606060). near:
-// the order of the stores of the corners (the scheduling).
+// 0x4f9980: the screen (w by h) multiplied by a grey (0x606060).
 void DarkenScreen(int w, int h)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     SCREENVERT v[4];
-    float fw = (float)w;
-    float fh = (float)h;
+    float fw;
+    float fh;
 
+    fw = (float)w;
     v[0].x = 0;
     v[0].y = 0;
     v[1].x = fw;
+    fh = (float)h;
     v[1].y = 0;
     v[2].x = 0;
     v[2].y = fh;
     v[3].x = fw;
     v[3].y = fh;
-    v[0].z = 0.5f;
-    v[1].z = 0.5f;
-    v[2].z = 0.5f;
     v[3].z = 0.5f;
-    v[0].rhw = 0.5f;
-    v[1].rhw = 0.5f;
-    v[2].rhw = 0.5f;
+    v[2].z = 0.5f;
+    v[1].z = 0.5f;
+    v[0].z = 0.5f;
     v[3].rhw = 0.5f;
+    v[2].rhw = 0.5f;
+    v[1].rhw = 0.5f;
+    v[0].rhw = 0.5f;
     v[0].u0 = 0;
     v[0].v0 = 0;
     v[1].u0 = 1.0f;

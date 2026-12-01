@@ -1031,7 +1031,8 @@ void CTeletype::Update()
 
 char g_TeleText[0x400];                                      // 0xb5b460
 
-// 0x4f2290: the text to the cursor, which blinks.
+// 0x4f2290: the text to the cursor, which blinks. near: retail loads y
+// before the push of the place of the argument x (ours after it).
 void CTeletype::Draw()
 {
     CINEFONT *f = &g_CinemaFonts[font];
@@ -1048,7 +1049,7 @@ void CTeletype::Draw()
     w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
     h = g_CinemaRect[3] - g_CinemaRect[1];
     s = w * 0.0015625f;
-    f->font->Draw(x * 0.0009765625f * w + g_CinemaRect[0], y * 0.0013020834f * h + g_CinemaRect[1],
+    f->font->Draw((x * 0.0009765625f) * w + g_CinemaRect[0], (y * 0.0013020834f) * h + g_CinemaRect[1],
                   0xff808080, (unsigned char *)g_TeleText, s, s, 0, 0.5f, 0);
 }
 
@@ -1218,17 +1219,16 @@ void CCineEdit::Update()
 
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
 
-// 0x4f2960: the label, value/max and pos on one line. near: ours shares
-// the product of the width and 1/1024 between the three places.
+// 0x4f2960: the label, value/max and pos on one line.
 void CCineEdit::Draw()
 {
     float w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
-    float px1 = x1 / 1024.0f * w + g_CinemaRect[0];
-    float px2 = x2 / 1024.0f * w + g_CinemaRect[0];
-    int py = (int)(y / 768.0f * (g_CinemaRect[3] - g_CinemaRect[1]) + g_CinemaRect[1]);
+    float px1 = (x1 / 1024.0f) * w + g_CinemaRect[0];
+    float px2 = (x2 / 1024.0f) * w + g_CinemaRect[0];
+    int py = (int)((y / 768.0f) * (g_CinemaRect[3] - g_CinemaRect[1]) + g_CinemaRect[1]);
     char buf[32];
 
-    DrawFontText(&g_GameFonts[2], (int)(x0 / 1024.0f * w + g_CinemaRect[0]), py, label, -1, 0);
+    DrawFontText(&g_GameFonts[2], (int)((x0 / 1024.0f) * w + g_CinemaRect[0]), py, label, -1, 0);
     if (value >= 0) {
         if (max >= 0)
             sprintf(buf, "%ld/%ld", value, max);
