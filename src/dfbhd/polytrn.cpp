@@ -123,14 +123,14 @@ int g_LodParam;                                              // 0xe6d91c
 
 // 0x538ab0: the size of the terrain (a power of 2), the number of its LODs
 // down to the size min.
-// near: the schedule of the first loads and stores.
 void InitLods(int size, int min, int c, int d)
 {
-    int n = 0;
+    int n;
 
     g_LodSize = size;
-    g_LodParam = c;
     g_LodMask = size - 1;
+    g_LodParam = c;
+    n = 0;
     while (size >= min) {
         size >>= 1;
         n++;

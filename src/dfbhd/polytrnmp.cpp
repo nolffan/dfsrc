@@ -44,15 +44,16 @@ extern float g_MapCos;                                       // 0xe75224
 extern float g_MapSin;                                       // 0xe6f2fc
 
 // 0x540650: the circle (x, y, r) touches a sector (0x100000 square).
-// near: retail loads the sector pointer inside the loop.
 int InSector(int x, int y, int r)
 {
     int i;
-    SECTOR *s;
+    int sx, sy;
 
-    for (i = 0, s = g_Sectors; i < g_NumSectors; i++, s++) {
-        if (s->x <= x + r && -s->y <= y + r && s->x + 0x100000 >= x - r
-            && -s->y + 0x100000 >= y - r)
+    for (i = 0; i < g_NumSectors; i++) {
+        sy = -g_Sectors[i].y;
+        sx = g_Sectors[i].x;
+        if (sx <= x + r && sy <= y + r && sx + 0x100000 >= x - r
+            && sy + 0x100000 >= y - r)
             return 1;
     }
     return 0;

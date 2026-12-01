@@ -367,7 +367,10 @@ int socket_SendPort(void *data, int size, int to, short port)
 }
 
 // 0x5c01a0 (near: retail shares the hi = x - 1 of the start and of the
-// loop): 1 when addr is in a banned range (a binary search).
+// loop; a form with two labels, "again: hi = mid - 1;" and "test: if
+// (hi >= lo)", with the start in a local, gives that shape, but lo and hi
+// are then in the other registers): 1 when addr is in a banned range
+// (a binary search).
 int socket_IsBanned(u_long addr)
 {
     int lo;

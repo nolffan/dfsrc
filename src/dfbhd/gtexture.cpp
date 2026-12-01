@@ -667,7 +667,8 @@ void GTexture::CreatePaletted(int width, int height, const BYTE *data,
 }
 
 // 0x5b81b0. near: retail keeps a test of flag 0x100000 whose two
-// formats are the same.
+// formats are the same (if/else, a switch and a dead local in the two
+// branches all lose the test here).
 // Loads the texture from a file with D3DX (flag 0x10000000:
 // not at all; 0x40000: one level; 0x80000: three levels at most;
 // 0x80000000: one level in the format of the file).

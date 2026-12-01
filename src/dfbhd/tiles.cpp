@@ -200,15 +200,18 @@ void ResetTerrain2(void)
 }
 
 // 0x542680
-// near: the schedule of the float conversions.
 void DrawTerrainView(void)
 {
+    float x, y, z;
     TERRAINVIEW v;
 
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
     v.matrix = g_ViewCam.matrix;
-    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
-    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
-    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
     v.unknown54 = 1.0f;
     v.farclip = (float)(g_FarClip >> 16);
     v.unknown5c = 0;
@@ -222,16 +225,19 @@ void DrawTerrainView(void)
 
 // 0x542720: the terrain from the camera; is the sea visible (the eye or
 // the far point under the level of the water)?
-// near: the schedule of the float conversions (as DrawTerrainView).
 void DrawTerrainScene(void)
 {
+    float x, y, z;
     TERRAINVIEW v;
     int lo, hi;
 
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
     v.matrix = g_ViewCam.matrix;
-    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
-    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
-    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
     v.unknown54 = 1.0f;
     v.farclip = (float)(g_FarClip >> 16);
     v.unknown5c = 0;
@@ -253,15 +259,18 @@ void DrawTerrainScene(void)
 }
 
 // 0x542800
-// near: the schedule of the float conversions (as DrawTerrainView).
 void DrawTerrainZoom(int zoom)
 {
+    float x, y, z;
     TERRAINVIEW v;
 
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
     v.matrix = g_ViewCam.matrix;
-    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
-    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
-    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
     v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
     v.unknown54 = 1.0f;
     if (zoom)
@@ -407,15 +416,18 @@ void DrawTerrainLitAt2(int a, int b)
 }
 
 // 0x542d20
-// near: the schedule of the float conversions (as DrawTerrainView).
 void DrawTerrainNear(void)
 {
+    float x, y, z;
     TERRAINVIEW v;
 
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
     v.matrix = g_ViewCam.matrix;
-    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
-    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
-    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
     v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
     v.unknown54 = 0.1f;
     v.farclip = (float)(g_FarClip >> 16);

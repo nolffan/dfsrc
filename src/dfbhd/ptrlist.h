@@ -55,8 +55,9 @@ public:
     }
     void *GetNext()                                              // 0x551c40
     {
-        PtrNode *n = Peek();
+        PtrNode *n = cur;
 
+        n = n->next ? (n->next->sentinel ? 0 : n->next) : 0;
         if (n) {
             cur = n;
             return n->data;

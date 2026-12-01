@@ -339,7 +339,8 @@ int GMaterial::SetLighting(DWORD flags)
 }
 
 // 0x5b2b30. near: retail tests the byte of a stage before it widens
-// it.
+// it (with b a pointer to the byte, only the address of the load
+// differs; with b an unsigned char, VC6 spills it).
 // The states of the four stages.
 int GMaterial::SetStageStates()
 {

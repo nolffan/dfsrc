@@ -115,7 +115,7 @@ public:
     virtual void SetClass(char *s) = 0;                         // +0x10
     virtual char *GetClass() = 0;                               // +0x14
     virtual int Save(void *file) = 0;                           // +0x18
-    virtual ~_ParticleDef() {}                                  // +0x1c
+    virtual _ParticleDef *Clone(char *name) = 0;                // +0x1c
     virtual char *TypeName() = 0;                               // +0x20
 };
 
@@ -154,7 +154,7 @@ public:
                 data[i] = v;
         }
     }
-    _PtlTableDef *Clone(char *name);                            // 0x5568e0
+    _ParticleDef *Clone(char *name);                            // 0x5568e0
     char *Name() { return name; }                               // 0x553280
     void SetName(char *s) { strcpy(name, s); }                  // 0x553290
     int Vf08() { return 1; }                                    // 0x558ff0 (folded)
@@ -307,6 +307,7 @@ public:
     int Vf08();                                                 // 0x5514a0
     int Vf0c();                                                 // 0x5515a0
     int Save(void *file);                                       // 0x5515b0
+    _ParticleDef *Clone(char *name);                            // 0x551690
     class _ParticleEffect *Create();                            // 0x5513a0
 };
 
@@ -329,6 +330,7 @@ public:
     int Vf08();                                                 // 0x551c90
     int Vf0c();                                                 // 0x551c60
     int Save(void *file);                                       // 0x5521b0
+    _ParticleDef *Clone(char *name);                            // 0x552030
 };
 
 class _ParticleManager;

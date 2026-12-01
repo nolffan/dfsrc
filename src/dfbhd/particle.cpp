@@ -152,7 +152,6 @@ int _ParticleManager::TextureSize(PTLTEXREF *r)
 }
 
 // 0x54c2d0: frees the textures; clears the entries of the second list.
-// near: one register in the second loop (eax for ecx).
 void _ParticleManager::FreeTextures()
 {
     PtlTexture *t;
@@ -310,7 +309,6 @@ _ParticleDef *_ParticleManager::FindDef2(char *name)
 
 // 0x54f8a0: the table name with the flags; made from the table without
 // flags when there is none.
-// near: retail has an EH frame for the new (as Clone 0x5568e0).
 _PtlTableDef *_ParticleManager::FindTable(char *name, int flags)
 {
     PtrNode *n;
@@ -326,11 +324,12 @@ _PtlTableDef *_ParticleManager::FindTable(char *name, int flags)
                 base = t;
         }
     }
-    if (!base)
-        return 0;
-    t = new _PtlTableDef(base, flags, this);
-    tables.AddTail(t);
-    return t;
+    if (base) {
+        t = new _PtlTableDef(base, flags, this);
+        tables.AddTail(t);
+        return t;
+    }
+    return 0;
 }
 
 // 0x54fa30: finds the table that r names (a reference without a name is
@@ -589,7 +588,6 @@ void _ParticleManager::DrawMarker(PTLMARKER *m)
 typedef _PtlEmitter *(*PTLFACTORY)(int a, _PtlParticleDef *def, int b);
 
 // 0x5513a0: a new effect with an emitter for each particle definition.
-// near: one register (eax for ecx) in the step of the loop.
 _ParticleEffect *_PtlEffectDef::Create()
 {
     _ParticleEffect *e;
@@ -854,10 +852,9 @@ void _PtlEmitter::GetInfo(int *a, int *b, int *c, int *d)
     }
 }
 
-// 0x5568e0: a copy of the table with another name.
-// near: our code sets one more EH state in the constructor, and the
-// operands of the load of src->data[i] are swapped (registers).
-_PtlTableDef *_PtlTableDef::Clone(char *n)
+// 0x5568e0: a copy of the table with another name (slot +0x1c of the
+// vtable).
+_ParticleDef *_PtlTableDef::Clone(char *n)
 {
     _PtlTableDef *t = new _PtlTableDef(this, 0, mgr);
 

@@ -290,8 +290,10 @@ extern "C" void LoadFoliageMap(void)
 }
 
 // 0x53efb0: frees the render targets of the tiles inside the bounds.
-// near: VC6 folds ((k >> 16 & 0x1ff) + ox) << 16 into one mask and add;
-// retail shifts the sum.
+// near: the pointer of the loop points at key in retail, at oy here (the
+// other offsets follow). "* 0x10000" keeps the shift of the sum (with
+// "<< 16" VC6 folds it into one mask and add). x adds oy (+0x0c) and y
+// adds ox (+0x08), as in retail.
 void InvalidateTargets(int *lo, int *hi)
 {
     int i;
@@ -305,8 +307,8 @@ void InvalidateTargets(int *lo, int *hi)
         if (key == -1)
             continue;
         size = 0x400 >> g_TerrainTargets[i].level;
-        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].ox) << 16;
-        y = -((key & 0x1ff) + g_TerrainTargets[i].oy) << 16;
+        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
+        y = -((key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
         if (lo[0] <= x + (size << 16) && lo[1] <= y && hi[0] >= x
             && hi[1] >= y - (size << 16)) {
             g_TerrainTargets[i].key = -1;
@@ -317,7 +319,7 @@ void InvalidateTargets(int *lo, int *hi)
 
 // 0x53f040: the loop of InvalidateTargets is written again here (retail
 // does not inline this function into its callers).
-// near: as InvalidateTargets.
+// near: as InvalidateTargets (the pointer of the loop).
 void AddCrater(int kind, int x, int y, int w, int h)
 {
     CRATER *c;
@@ -342,8 +344,8 @@ void AddCrater(int kind, int x, int y, int w, int h)
         if (key == -1)
             continue;
         size = 0x400 >> g_TerrainTargets[i].level;
-        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].ox) << 16;
-        y = -((key & 0x1ff) + g_TerrainTargets[i].oy) << 16;
+        x = (((key >> 16) & 0x1ff) + g_TerrainTargets[i].oy) * 0x10000;
+        y = -((key & 0x1ff) + g_TerrainTargets[i].ox) * 0x10000;
         if (lo[0] <= x + (size << 16) && lo[1] <= y && hi[0] >= x
             && hi[1] >= y - (size << 16)) {
             g_TerrainTargets[i].key = -1;

@@ -395,7 +395,11 @@ void pcx_Make16(void)
     g_Pal16[0] = 0;
 }
 
-/* 0x56dd30: the palette in pixels of 32 bits (colour 0 is 0). */
+/* 0x56dd30: the palette in pixels of 32 bits (colour 0 is 0).
+ * near: retail keeps the blue and green shifts in registers and points
+ * the loop at the green byte; ours keeps blue and red (the order of the
+ * terms, the order of the definitions and a local pointer do not change
+ * it). */
 void pcx_Make32(void)
 {
     int i;
