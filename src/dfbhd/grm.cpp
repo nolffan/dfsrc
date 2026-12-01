@@ -3,9 +3,14 @@
 // of the model shadows, the .GRM, .MDT and .TGA files. Reconstructed for
 // dfsrc from dfbhd.exe (0x4f6150..0x4f75e0). The name of the file is ours.
 
+#include <stdlib.h>
 #include <string.h>
+#include <windows.h>
+#include <shlwapi.h>
 #include "glib.h"
 #include "render1.h"
+#include "terrain.h"
+#include "object.h"
 
 extern "C" {
 void *fmem_Free(void *p);                                    // 0x563a20
@@ -107,7 +112,160 @@ void FreeModelInst(GRMOWNER *owner)
     }
 }
 
-extern "C" void Unknown4f6860(void);                         // 0x4f6860
+// The models of the objects sorted by their distance from the camera.
+struct GRMSORT {
+    GRMINST *inst;                              // +0x00
+    int dist;                                   // +0x04
+};
+GRMSORT g_ModelSort[256];                                    // 0xb78a30
+extern OBJECT *g_Player;                                     // 0x96c290
+extern int g_7f2dd0;                                         // 0x7f2dd0
+extern "C" VIEWCAM g_Camera;                                 // 0x715930
+
+// 0x4f6860: the models of the objects sorted by their distance (0x40000000:
+// not drawn); the three nearest get the render targets of the shadows.
+// near: the last loop has ecx and edx swapped.
+void Unknown4f6860(void)
+{
+    GRMINST *inst;
+    GRMSORT t;
+    int i, j, k, a, b, sorted, pass;
+
+    for (i = 0; i < g_Unknownb6a210; i++) {
+        inst = &GRMINST::all[i];
+        g_ModelSort[i].inst = inst;
+        a = abs(inst->pos.a - g_Camera.pos.x);
+        b = abs(inst->pos.b - g_Camera.pos.y);
+        if (a > b)
+            g_ModelSort[i].dist = a + (b >> 1);
+        else
+            g_ModelSort[i].dist = b + (a >> 1);
+        if (inst->obj) {
+            if (inst->obj->flags & 2)
+                g_ModelSort[i].dist = 0x40000000;
+            if (inst->obj == g_Player && !g_7f2dd0)
+                g_ModelSort[i].dist = 0x40000000;
+        } else
+            g_ModelSort[i].dist = 0x40000000;
+    }
+    for (pass = 0; pass < g_Unknownb6a210 - 1; pass++) {
+        sorted = 1;
+        for (j = 0; j < g_Unknownb6a210 - 1; j++) {
+            if (g_ModelSort[j].dist > g_ModelSort[j + 1].dist) {
+                t = g_ModelSort[j];
+                g_ModelSort[j] = g_ModelSort[j + 1];
+                g_ModelSort[j + 1] = t;
+                sorted = 0;
+            }
+        }
+        if (sorted)
+            break;
+    }
+    k = 0;
+    for (i = 0; i < g_Unknownb6a210; i++) {
+        inst = g_ModelSort[i].inst;
+        if (k < 3 && g_ModelSort[i].dist < 0x40000000) {
+            j = k++;
+            if (inst->target == j) {
+                inst->unknown08 = 0;
+                inst->unknown00 = 1;
+            } else {
+                inst->target = j;
+                inst->unknown08 = 1;
+                inst->unknown00 = 1;
+            }
+        } else {
+            inst->target = -1;
+            inst->unknown00 = 0;
+            inst->unknown08 = 0;
+        }
+        inst->unknown18 = g_ModelSort[i].dist;
+    }
+}
+
+// 0x4f6260: the next frame of the eyes: the blink (the frames of the
+// lids: 5 when the object is dead, else one at random) and the look.
+void GRMINST::Unknown4f6260()
+{
+    unknown28 += 0.125f;
+    if (!(g_Unknownb6a214 & 0x3f)) {
+        wantx = (rand() - 0x4000) * (1.0f / 16384);
+        wanty = (rand() - 0x4000) * (1.0f / 16384);
+    }
+    if (unknown28 >= 1.0f) {
+        unknown28 = 0;
+        unknown20 = unknown24;
+        if (obj->flags & 4)
+            unknown24 = 5;
+        else if (unknown2c != -1) {
+            unknown24 = unknown2c;
+            if (--unknown30 < 0)
+                unknown2c = -1;
+        } else
+            unknown24 = unknown34;
+        if (unknown24 == -1)
+            unknown24 = (GetTickCount() >> 10) % 9;
+    }
+    if (obj->flags & 4) {
+        eyex += (0.0f - eyex) * 0.05f;
+        eyey += (-2.2f - eyey) * 0.05f;
+    } else if (look) {
+        look--;
+        eyex += (lookx - eyex) * 0.25f;
+        eyey += (looky - eyey) * 0.25f;
+    } else {
+        eyex += (wantx - eyex) * 0.25f;
+        eyey += (wanty - eyey) * 0.25f;
+    }
+    if (unknown20 == unknown24)
+        unknown28 = 1.0f;
+}
+
+// 0x4f66d0: the model of the file (its name with .GRM), loaded once;
+// -1 when it does not load.
+int LoadModel(char *file)
+{
+    char name[0x104];
+    int i, found;
+
+    strcpy(name, file);
+    PathStripPathA(name);
+    PathRemoveExtensionA(name);
+    PathAddExtensionA(name, ".GRM");
+    found = -1;
+    for (i = 0; i < g_NumModels; i++) {
+        if (!_stricmp(name, GRMMODEL::all[i].name))
+            found = i;
+    }
+    if (found < 0) {
+        found = g_NumModels;
+        strcpy(GRMMODEL::all[found].name, name);
+        if (GRMMODEL::all[found].mesh.Load(name))
+            return -1;
+        g_NumModels++;
+    }
+    return found;
+}
+
+// 0x4f67e0: a new model of an object (its index + 0x8000), 0 when there
+// is no free one or the model does not load.
+int NewModelInst(int a, char *file)
+{
+    GRMINST *inst;
+    int m, r = 0;
+
+    if (g_Unknownb6a210 < 0x100) {
+        inst = &GRMINST::all[g_Unknownb6a210];
+        m = LoadModel(file);
+        if (m < 0)
+            return 0;
+        inst->unknown0c = a;
+        inst->unknown00 = 0;
+        inst->mesh = &GRMMODEL::all[m].mesh;
+        r = g_Unknownb6a210++ | 0x8000;
+    }
+    return r;
+}
 
 // 0x4f69c0
 void SetInstPos(int index, GRMPOS *pos)
@@ -181,6 +339,48 @@ int FindBlendMode(char *name)
             return i;
     }
     return -1;
+}
+
+// 0x4f63a0: the eyes of the model into its two render targets (A: the
+// first pass, B: the second), each fourth frame when it is far. near:
+// retail keeps 0 in ebx for the tests and the rectangle.
+void GRMINST::Unknown4f63a0()
+{
+    float t;
+    RECT r;
+    DWORD color = 0x808080;
+    int size;
+
+    if (!obj || !unknown00)
+        return;
+    if (obj != g_Player && ((this - GRMINST::all) ^ g_Unknownb63dfc) & 3 && !unknown08 && unknown18 > 0x14000)
+        return;
+    size = g_TargetSize[target];
+    r.right = size;
+    r.bottom = size;
+    r.left = 0;
+    r.top = 0;
+    mesh->FindParts((char *)s_BlendModes[unknown20], (char *)s_BlendModes[unknown24]);
+    t = unknown28;
+    GetTickCount();
+    mesh->SetUnknown378(eyex * 0.02f, eyey * 0.01f);
+    GTarget_Select(g_TargetB[target], color, 0.99996f);
+    if (!Ghw_BeginScene()) {
+        Ghw_Draw2D(0, 1, 0);
+        Ghw_Draw2D(1, 1, 0);
+        SetRendRect(&r);
+        mesh->Unknown4f8820(t, 1);
+        Ghw_EndScene();
+    }
+    GTarget_End(g_TargetB[target]);
+    GTarget_Select(g_TargetA[target], color, 0.99996f);
+    if (!Ghw_BeginScene()) {
+        SetRendRect(&r);
+        mesh->Unknown4f8820(t, 0);
+        Ghw_EndScene();
+    }
+    GTarget_End(g_TargetA[target]);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
 }
 
 // 0x4f6b40

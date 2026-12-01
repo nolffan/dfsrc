@@ -4,12 +4,147 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4f9f30..0x4fcbd0). The name
 // of the file is ours.
 
+#include <stdio.h>
 #include <string.h>
 #include "render1.h"
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec
 float g_Float64b4f0 = 0.2f;                                  // 0x64b4f0
+
+char g_TexturePath[0x100];                                   // 0xb7a044
+
+// 0x4fa1b0: the texture of the file in the colour c ("%s:%c", c + '1')
+// at twice the brightness, from the cache or loaded (.TGA or .PCX).
+GTexture *LoadBrightTexture(char *name, int c, unsigned flags)
+{
+    char key[0x100];
+    char path[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    int i, err;
+
+    img.data = 0;
+    sprintf(key, "%s:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    for (i = 0; i < img.width * img.height; i++) {
+        DWORD p = ((DWORD *)img.data)[i];
+        int r = (p & 0xff0000) << 1;
+        int g = (p & 0xff00) << 1;
+        int b = (p & 0xff) << 1;
+        if (r > 0xff0000)
+            r = 0xff0000;
+        if (g > 0xff00)
+            g = 0xff00;
+        if (b > 0xff)
+            b = 0xff;
+        ((DWORD *)img.data)[i] = (p & 0xff000000) + b + g + r;
+    }
+    if (strstr(path, ".TGA"))
+        flags |= 0x100000;
+    tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
+    FreeImage(&img);
+    return tex;
+}
+
+// 0x4fa360: the texture of the file in the colour c ("%s:%c", c + '1'),
+// from the cache or loaded (.TGA, .MDT or .PCX; the PCX pixels become the
+// alpha of white), with a sum of its bytes in m_24. near: retail counts
+// the loop of the sum down ((n + 1) / 2) on a pointer.
+GTexture *LoadColorTexture(char *name, int c, unsigned flags)
+{
+    char key[0x100];
+    char path[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    int i, err, sum, n, j;
+    unsigned char *p;
+
+    img.data = 0;
+    sprintf(key, "%s:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".MDT"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (strstr(name, ".PCX")) {
+        for (i = 0; i < img.width * img.height; i++)
+            ((DWORD *)img.data)[i] = (((DWORD *)img.data)[i] << 24) | 0xffffff;
+    }
+    tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
+    p = (unsigned char *)img.data;
+    sum = 0;
+    for (j = 0; j < img.width * img.height * 4; j += 2) {
+        sum += *p;
+        p += 2;
+    }
+    tex->m_24 = sum;
+    FreeImage(&img);
+    return tex;
+}
+
+// 0x4fa500: the alpha texture of the file in the colour c ("%s:CA:%c",
+// c + '1'): its pixels become the alpha of white (inverted with the flag
+// 0x100).
+GTexture *LoadAlphaTexture(char *name, int c, unsigned flags)
+{
+    char key[0x100];
+    char path[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    int i, err;
+
+    img.data = 0;
+    sprintf(key, "%s:CA:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (flags & 0x100) {
+        for (i = 0; i < img.width * img.height; i++)
+            ((DWORD *)img.data)[i] = ~(((DWORD *)img.data)[i] << 24) | 0xffffff;
+    } else {
+        for (i = 0; i < img.width * img.height; i++)
+            ((DWORD *)img.data)[i] = (((DWORD *)img.data)[i] << 24) | 0xffffff;
+    }
+    tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags | 0x100000);
+    FreeImage(&img);
+    return tex;
+}
 
 // 0x4fb430
 void LightingOff(void)

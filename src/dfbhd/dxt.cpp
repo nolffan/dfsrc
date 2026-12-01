@@ -6,6 +6,7 @@
 #include <string.h>
 #include "render1.h"
 #include "vecmath.h"
+#include "object.h"
 
 // The C library (nlib.h; it does not go with glib.h).
 extern "C" {
@@ -26,6 +27,72 @@ struct DXTUNKNOWN {
 };
 DXTUNKNOWN g_DxtUnknown1;                                    // (0x4ebea0)
 DXTUNKNOWN g_DxtUnknown2;                                    // (0x4ebeb0)
+
+struct FMATRIX {
+    float m[16];
+};
+// The model of the renderer (world.h's GMODEL).
+struct GMODEL {
+    char unknown00[0x10];
+    unsigned numparts;                          // +0x10
+};
+// A drawn instance of a model: its model at +0x90.
+struct GMODELINST {
+    char unknown00[0x90];
+    GMODEL *model;                              // +0x90
+};
+// A user point of a model: its place, the part it is on.
+struct PARTPOINT {
+    VECTOR pos;                                 // +0x00
+    VECTOR dir;                                 // +0x0c
+    unsigned part;                              // +0x18, -1: none
+};
+extern "C" {
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
+void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
+void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
+FMATRIX *PartMatrices(GMODEL *model, FMATRIX *mats, int a);  // 0x4fd850 (mdtcache.cpp)
+}
+
+// 0x4ebec0: the place of a user point of a drawn model in the world, from
+// the matrix of the object and the matrix of its part (and its direction
+// in dir); the place of the object when it has no definition. near:
+// retail keeps the part in ebx and the copy pointer of the loop in a
+// stack slot; ours the reverse.
+void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, OBJECT *obj, PARTPOINT *pt, GMODELINST *inst)
+{
+    FMATRIX mats[64];
+    MATRIX pm;
+    VECTOR v;
+    unsigned part;
+    GMODEL *model;
+    int i;
+
+    if (!obj->def) {
+        *out = obj->place;
+        return;
+    }
+    part = pt->part;
+    if (part == (unsigned)-1 || part > inst->model->numparts)
+        part = 0;
+    FMatrixFrom(&mats[0], m);
+    model = inst->model;
+    for (i = 1; i < (int)model->numparts; i++)
+        mats[i] = mats[0];
+    MatrixFromF(&pm, PartMatrices(model, mats, 0) + part);
+    v.x = pt->pos.x;
+    v.y = pt->pos.y;
+    v.z = pt->pos.z;
+    TransformPoint(&pm, &v, &v);
+    MatrixAngles(out, &pm);
+    out->pos.x = v.x;
+    out->pos.y = v.y;
+    out->pos.z = v.z;
+    if (dir)
+        TransformDir(&pm, &pt->dir, dir);
+}
 
 // 0x4ec3c0
 void FreePicture(PICTURE *pic)

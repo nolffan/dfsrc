@@ -38,8 +38,59 @@ struct HUDTARGET {
 };
 extern HUDTARGET g_HudTargets[64];                           // 0xbeab48 (hud.cpp)
 
+// What the HUD shows as an icon that fades in (its texture at +0xe0).
+struct HUDICON {
+    char unknown00[0x0c];
+    int mode;                                   // +0x0c, 1: count g_HudRounds
+    char unknown10[0x58 - 0x10];
+    int unknown58;                              // +0x58
+    int unknown5c;                              // +0x5c
+    char unknown60[0xe0 - 0x60];
+    HUDTEX tex;                                 // +0xe0
+    char unknownec[0x180 - 0xec];
+    HUDTEX tex1;                                // +0x180, the picture of the ammunition
+    int x1;                                     // +0x18c
+    int y1;                                     // +0x190
+    HUDTEX tex2;                                // +0x194, one round or clip
+    int x2;                                     // +0x1a0
+    int y2;                                     // +0x1a4
+    int dx;                                     // +0x1a8, from one round to the next
+    int dy;                                     // +0x1ac
+    char unknown1b0[0x1e3 - 0x1b0];
+    char name[0x20];                            // +0x1e3, the key of its name in WepDes
+};
+extern HUDICON *g_HudIcon;                                   // 0xbf01b4 (hudmisc.cpp)
+extern int g_HudRounds;                                      // 0xbf008c (hudmisc.cpp), -1: none
+extern int g_HudClips;                                       // 0xbf0090 (hudmisc.cpp), -1: none
+
+struct D3DXVECTOR3;
+struct VIEWPORT;
+struct HUDCIRCLE;
 extern "C" {
+void MapPoint(D3DXVECTOR3 *out, VECTOR *p);                  // 0x540e70 (polytrnmp.cpp, P11)
+int FlagColor(struct OBJECT *obj, int *kind, DWORD *color);  // 0x506c20
+void DrawMapCircle(VIEWPORT *view, HUDCIRCLE *c);               // 0x506d50
+void DrawObjectCircle(struct OBJECT *obj, int a, int b, int c, int d, int alpha); // 0x506e30
+void DrawObjMark(struct OBJECT *obj, int a, int b, int c, int d, int e, int f, int color, int kind); // 0x506f00
+void DrawMapObject(struct OBJECT *obj, int a, int b, int c, int d, int e, int f); // 0x507480
+void DrawViewBox(int x1, int y1, int x2, int y2);            // 0x5091e0
+void DrawGridRef(int x, int y, int color);                   // 0x5092d0
+void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color); // 0x502a60
+void DrawHealthBar(void);                                    // 0x50a010
+void DrawChargeBar(void);                                    // 0x50a190
+void DrawAmmoIcons(void);                                    // 0x50a350
+void DrawHelpKey(void);                                      // 0x50a510
+void DrawTeamText(void);                                     // 0x50ab20
+void DrawWeaponIcon(void);                                      // 0x50a8e0
+void DrawFadeLines(void);                                    // 0x50ace0
+void UpdateHudHits(int frame);                               // 0x50a9d0
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
+void DrawHudItems(int a);                                    // 0x503230
+void DrawAmmoText(void);                                     // 0x503c80
+int ParseHudPicture(struct TOKENS *tokens, int line);        // 0x500a00
+void DrawWaypointDist(void);                                 // 0x503f10
+void DrawMsText(void);                                       // 0x5040d0
+void WaypointName(struct OBJECT *obj, char **name);          // 0x503de0
 GTexture *LoadHudTexture(char *name, int *width, int *height); // 0x502be0
 void LoadHudTex(char *name, HUDTEX *tex);                    // 0x502d10
 void SetHudOn(int on);                                       // 0x500f70
@@ -56,6 +107,7 @@ void SetHudMode(int mode);                                   // 0x501830
 void FlushHudPrims(void);                                    // 0x506750
 void GridLetters(int x, char *buf);                          // 0x507c50
 void SetHudValue(int i, int v);                              // 0x50a990
+void DrawTakeOver(void);                                     // 0x50b5c0
 void SetHudItems(int bit);                                   // 0x50ae50
 void LoadMfdTexture(void);                                   // 0x50ae90
 void AddHudTarget(struct OBJECT *obj);                       // 0x50af40

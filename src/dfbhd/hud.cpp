@@ -4,10 +4,14 @@
 // (0x5009c0..0x506730). The name of the file is ours.
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "render1.h"
 #include "hud.h"
+#include "tokfile.h"
 #include "object.h"
+#include "world.h"
+#include "render.h"
 
 extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
@@ -31,8 +35,7 @@ extern int g_Unknown9f2124;                                  // 0x9f2124, a bit 
 
 int g_HudOn;                                                 // 0xbf6b50
 HUDTARGET g_HudTargets[64];                                  // 0xbeab48
-int g_Unknownbeaf48;                                         // 0xbeaf48
-int g_Unknownbeaf4c;                                         // 0xbeaf4c
+unsigned short g_HitSides[4];                                // 0xbeaf48, frames to show a hit on each side
 int g_Unknownbf5d20[0x300];                                  // 0xbf5d20
 int g_HudItemOn[23];                                         // 0xbf6ddc
 unsigned char g_HudItemMask[23];                             // 0xbf6e38
@@ -41,6 +44,53 @@ int g_Unknownbf6ef0;                                         // 0xbf6ef0
 int g_Unknownbf6ea0;                                         // 0xbf6ea0
 int g_Unknownbf6e90;                                         // 0xbf6e90
 int g_Unknownbf6eb0;                                         // 0xbf6eb0
+
+// The names of the HUD pictures: 3DIHud and 3DIPower1..8.
+char g_HudPictures[9][16];                                   // 0xbeaab8
+
+// 0x500a00: a line of the file of the HUD pictures; 1 when it is known.
+int ParseHudPicture(TOKENS *tokens, int line)
+{
+    if (!tokens)
+        return 0;
+    if (!_stricmp(tokens->token[0], "3DIHud")) {
+        strcpy(g_HudPictures[0], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower1")) {
+        strcpy(g_HudPictures[1], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower2")) {
+        strcpy(g_HudPictures[2], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower3")) {
+        strcpy(g_HudPictures[3], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower4")) {
+        strcpy(g_HudPictures[4], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower5")) {
+        strcpy(g_HudPictures[5], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower6")) {
+        strcpy(g_HudPictures[6], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower7")) {
+        strcpy(g_HudPictures[7], tokens->token[1]);
+        return 1;
+    }
+    if (!_stricmp(tokens->token[0], "3DIPower8")) {
+        strcpy(g_HudPictures[8], tokens->token[1]);
+        return 1;
+    }
+    return 0;
+}
 
 // 0x500f70
 void SetHudOn(int on)
@@ -54,16 +104,14 @@ int HudOn(void)
     return g_HudOn;
 }
 
-// 0x500f90. near: retail clears count and pos with the zero register of
-// the memsets (eax), ours with edi.
+// 0x500f90
 void ResetHud(void)
 {
     int i;
 
     memset(g_HudTargets, 0, sizeof(g_HudTargets));
     memset(g_Unknownbf5d20, 0, sizeof(g_Unknownbf5d20));
-    g_Unknownbeaf48 = 0;
-    g_Unknownbeaf4c = 0;
+    memset(g_HitSides, 0, sizeof(g_HitSides));
     for (i = 0; i < 23; i++)
         g_HudItemOn[i] = (g_HudItemMask[i] & (1 << g_Unknown9f2124)) != 0;
     g_Unknownbf6eec = 0;
@@ -168,6 +216,7 @@ void ResetHudState(void)
 }
 
 int g_HudMode = 3;                                           // 0x64b5f8
+DWORD g_HudColor = 0xff800f00;                               // 0x64b5fc
 
 // 0x501700: a picture of the HUD (.TGA, else .PCX; with the flag
 // 0x200000 the PCX pixels become an alpha mask).
@@ -236,6 +285,270 @@ void ToggleHudMode(void)
 void SetHudMode(int mode)
 {
     g_HudMode = mode;
+}
+
+extern "C" {
+char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+}
+extern int g_IsServer;                                       // 0x9f2188
+
+extern DWORD g_HudColor;                                     // 0x64b5fc
+extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+int g_AmmoTextX;                                             // 0xbf69a4
+int g_AmmoTextY;                                             // 0xbf69a8
+int g_WeaponNameX;                                           // 0xbf699c
+int g_WeaponNameY;                                           // 0xbf69a0
+
+// 0x503c80: the rounds (and the clips) of the weapon as text, and the
+// name of the weapon. near: retail compares the mode with the zero of
+// none (esi) and has esi and edi swapped.
+void DrawAmmoText(void)
+{
+    int y, x, w, h;
+    char text[0x10];
+    int rounds = g_HudRounds;
+    int none = 0;
+    int clips = g_HudClips;
+    int single, mode;
+
+    if (!g_HudIcon)
+        return;
+    x = g_AmmoTextX;
+    y = g_AmmoTextY;
+    h = 0;
+    w = 0;
+    ViewPoint(&g_Viewport, &x, &y);
+    mode = g_HudIcon->mode;
+    single = mode == 0 || mode == 1;
+    if (rounds == -1 || mode == -1)
+        none = 1;
+    if (clips != -1 && !single)
+        sprintf(text, "%d/%d", clips, rounds);
+    else if (!none)
+        sprintf(text, "%d", rounds);
+    if (!none) {
+        TextSize(text, &g_SmallFont, &w, &h);
+        DrawFontText3(&g_SmallFont, w + x - 3, y + 2, text, g_HudColor, 1);
+    }
+    x = g_WeaponNameX;
+    y = g_WeaponNameY;
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText(&g_SmallFont, x, y, MenuText("WepDes", g_HudIcon->name), g_HudColor, 1);
+}
+
+extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
+extern int g_MsCount;                                        // 0x7c723c
+int g_MsTextX;                                               // 0xbf6a3c
+int g_MsTextY;                                               // 0xbf6a40
+int g_MsTextCentred;                                         // 0xbf6a44
+
+extern OBJECT *g_MapObj;                                     // 0xbf01b0 (hudmisc.cpp)
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+extern "C" int Distance(int adx, int ady, int adz);          // 0x55e6a0 (fixmath.cpp)
+int g_WaypointTextX;                                         // 0xbf6a2c
+int g_WaypointTextY;                                         // 0xbf6a30
+
+// 0x503f10: the name of the waypoint of the player and its distance in a
+// frame, when it is one of the objects of the map. near: the registers of
+// y + h - 1 (lea) are swapped.
+void DrawWaypointDist(void)
+{
+    int x, y, w;
+    char *name;
+    int h;
+    char num[0x10];
+    char text[0x80];
+    OBJECT *wp;
+    int d, i;
+
+    x = g_WaypointTextX;
+    y = g_WaypointTextY;
+    if (!g_PlayerState.unknown23c)
+        return;
+    wp = (OBJECT *)g_PlayerState.unknown240;
+    if (!wp)
+        return;
+    d = Distance(abs(wp->pos.x - g_MapObj->pos.x), abs(wp->pos.y - g_MapObj->pos.y), 0) / 65536;
+    for (i = 0; i < g_PlayerState.unknown23c; i++) {
+        if (wp == g_PlayerState.objects[i])
+            goto found;
+    }
+    return;
+found:
+    name = 0;
+    WaypointName(wp, &name);
+    ViewPoint(&g_Viewport, &x, &y);
+    if (name) {
+        sprintf(text, "%s %s", MenuText("hud", "mto"), name);
+        DrawFontText3(&g_SmallFont, x, y, text, g_HudColor, 1);
+        TextSize(text, &g_SmallFont, &w, &h);
+        x += -2 - w;
+    }
+    sprintf(num, "%5d", d);
+    TextSize(num, &g_SmallFont, &w, &h);
+    DrawFrame(&g_Viewport, x - w, y - 2, x, y + h - 1, 0, g_HudColor);
+    DrawFontText3(&g_SmallFont, x - 4, y, num, g_HudColor, 1);
+}
+
+// 0x5040d0: the count of "MS" (with a second text that is always empty).
+void DrawMsText(void)
+{
+    int y, x;
+    char text[0x200];
+    char a[0x200];
+    char b[0x200];
+
+    x = g_MsTextX;
+    text[0] = 0;
+    a[0] = 0;
+    b[0] = 0;
+    y = g_MsTextY;
+    if (!g_MsCount)
+        return;
+    sprintf(a, "%ld %s", g_MsCount, MenuTextDefault("Overlays", "MS", "!MS"));
+    if (a[0]) {
+        if (b[0])
+            sprintf(text, "%s, %s", a, b);
+        else
+            strcpy(text, a);
+    } else if (b[0])
+        strcpy(text, b);
+    if (!text[0])
+        return;
+    ViewPoint(&g_Viewport, &x, &y);
+    if (g_MsTextCentred)
+        DrawFontText3(&g_SmallFont, x, y, text, g_HudColor, 1);
+    else
+        DrawFontText(&g_SmallFont, x, y, text, g_HudColor, 1);
+}
+
+extern "C" {
+void Unknown503880(int a);                                   // 0x503880
+void Unknown50a600(void);                                    // 0x50a600 (hudmisc.cpp)
+void Unknown50b050(void);                                    // 0x50b050 (hudmisc.cpp)
+}
+extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
+extern int g_FlagColor;                                      // 0x9f368c
+HUDTEX g_CarryTex;                                           // 0xbf6b90, what the player carries
+HUDTEX g_CarryFlagTex;                                       // 0xbf6b9c, a flag
+int g_CarryX;                                                // 0xbf6cbc
+int g_CarryY;                                                // 0xbf6cc0
+int g_ReplayTextX;                                           // 0xbf69d0
+int g_ReplayTextY;                                           // 0xbf69d4
+
+// 0x503230: the items of the HUD that are on.
+void DrawHudItems(int a)
+{
+    int x;
+    char text[0x40];
+    HUDTEX *tex;
+    OBJECT *held;
+    int k, s, m;
+
+    Unknown503880(a);
+    if (g_HudItemOn[8]) {
+        DrawAmmoText();
+        DrawAmmoIcons();
+        Unknown50a600();
+        DrawWeaponIcon();
+    }
+    held = g_MapObj->holder;
+    if (held && held->def) {
+        k = held->def->kind;
+        tex = (k == 0xffb || k == 0xffd || k == 0xfff) ? &g_CarryFlagTex : &g_CarryTex;
+        if (tex)
+            DrawHudQuad(g_CarryX, g_CarryY, tex->width, tex->height, tex->width, tex->height, tex->mat, g_FlagColor);
+    }
+    DrawHelpKey();
+    if (g_HudItemOn[22] && g_IsServer && g_ReplayTime >= 0) {
+        s = g_ReplayTime / 62;
+        m = s / 60;
+        sprintf(text, "%s %i:%02i:%02i", MenuText("Overlays", "STROVER50"), m / 60, m % 60, s % 60);
+        x = g_ReplayTextX;
+        a = g_ReplayTextY;
+        ViewPoint(&g_Viewport, &x, &a);
+        DrawFontText(&g_SmallFont, x, a, text, g_HudColor, 1);
+    }
+    if (!IsThirdPerson())
+        Unknown50b050();
+    if (g_HudOn && g_HudItemOn[2])
+        DrawWaypointDist();
+    if (g_HudItemOn[7])
+        DrawHealthBar();
+    if (g_HudItemOn[21])
+        DrawChargeBar();
+    if (g_HudItemOn[20])
+        DrawTeamText();
+}
+
+// 0x503de0: the name of a waypoint: of its kind in the multiplayer games
+// (an armory, a target, a flag, a flag bay), else STRWPNAME and its number.
+void WaypointName(OBJECT *obj, char **name)
+{
+    char key[0x20];
+    int n;
+
+    if (!obj)
+        return;
+    n = obj->unknown164;
+    *name = 0;
+    key[0] = 0;
+    if (g_IsServer) {
+        n++;
+        if (obj->def) {
+            if (obj->def->flags & 0x80000)
+                sprintf(key, "STRWPNAMEARMORY");
+            else if (obj->def->flags & 0x8000)
+                sprintf(key, "STRWPNAMETARGET");
+            else {
+                int k = obj->def->kind;
+                if (k == 0xffb || k == 0xffd || k == 0xfff || k == 0x1000 || k == 0x1001)
+                    sprintf(key, "STRWPNAMEFLAG");
+                else if (k == 0x1002 || k == 0x1004 || k == 0x1005 || k == 0x1006 || k == 0x1007)
+                    sprintf(key, "STRWPNAMEFLAGBAY");
+            }
+            *name = MenuText("WPNames", key);
+        }
+    }
+    if (*name && **name)
+        return;
+    sprintf(key, "STRWPNAME%03i", n);
+    *name = GameText("WPNames", key);
+    if (*name && **name)
+        return;
+    *name = MenuText("WPNames", key);
+}
+
+// 0x502be0: a texture of the HUD from a .TGA or a .PCX file (the PCX
+// pixels become the alpha of white) and its size; 0 when it does not load.
+GTexture *LoadHudTexture(char *name, int *width, int *height)
+{
+    char up[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    int i, err;
+
+    strcpy(up, name);
+    _strupr(up);
+    InitImage(&img);
+    if (strstr(up, ".TGA"))
+        err = LoadTGA(&img, name);
+    else if (strstr(up, ".PCX"))
+        err = LoadPicture(&img, name);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (strstr(up, ".PCX")) {
+        for (i = 0; i < img.width * img.height; i++)
+            ((DWORD *)img.data)[i] = (((DWORD *)img.data)[i] << 24) | 0xffffff;
+    }
+    tex = Ghw_CreateTexture(name, img.data, img.width, img.height, 0, 0x140000);
+    *width = img.width;
+    *height = img.height;
+    FreeImage(&img);
+    return tex;
 }
 
 // 0x502d10. near: retail keeps width in the home slot of name and pops

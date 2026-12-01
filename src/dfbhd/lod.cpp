@@ -79,9 +79,9 @@ void CLod::SetDist(float d)
 // 0x4f3740
 void DrawLod(void)
 {
-    Ghw_SetBackColor(g_Sky.color124);
+    Ghw_SetBackColor(g_Sky.fades[4].cur);
     g_Lod.Draw();
-    Ghw_SetBackColor(g_Sky.color0f4);
+    Ghw_SetBackColor(g_Sky.fades[3].cur);
 }
 
 // The control registers of the models, by name (0x20 bytes each).

@@ -201,8 +201,53 @@ void GRMMESH::FindParts(char *a, char *b)
         part1 = part0;
 }
 
+// The entry of the part with the id of a face, or 0.
+static GRMPARTENTRY *FindEntry(GRMPART *p, char id)
+{
+    int i;
+
+    for (i = 0; i < p->numentries; i++) {
+        if (p->entries[i].id == id)
+            return &p->entries[i];
+    }
+    return 0;
+}
+
+// 0x4f86c0: the texture place of a face, moved by the entries of its id
+// in the two parts (part0 by 1 - t, part1 by t).
+void GRMMESH::FaceUV(GRMFACE *f, float *u, float *v, float t)
+{
+    GRMPARTENTRY *e;
+    float du = 0;
+    float dv;
+    char id;
+
+    *u = f->u;
+    *v = f->v;
+    id = f->id;
+    dv = 0;
+    if (id) {
+        if (part0 >= 0) {
+            e = FindEntry(&((GRMPART *)buf[2].data)[part0], id);
+            if (e) {
+                du = (1.0f - t) * e->u;
+                dv = (1.0f - t) * e->v;
+            }
+        }
+        if (part1 >= 0) {
+            e = FindEntry(&((GRMPART *)buf[2].data)[part1], id);
+            if (e) {
+                du += t * e->u;
+                dv = t * e->v + dv;
+            }
+        }
+    }
+    *u += du;
+    *v += dv;
+}
+
 // 0x4f87d0
-void GRMMESH::SetUnknown378(int a, int b)
+void GRMMESH::SetUnknown378(float a, float b)
 {
     unknown378 = a;
     unknown37c = b;

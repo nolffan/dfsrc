@@ -10,6 +10,14 @@
 #include "object.h"
 #include "render1.h"
 #include "hud.h"
+#include "weapon.h"
+#include "game.h"
+#include "render.h"
+#include <d3dx8math.h>
+
+#ifndef OBJ_FIELD
+#define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
+#endif
 
 // The initialisers 0x506730 and 0x506740 are only `ret`: two globals of
 // classes with empty constructors (not known yet).
@@ -54,6 +62,556 @@ void FlushHudPrims(void)
     g_NumHudTris = 0;
 }
 
+extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+extern int g_IsServer;                                       // 0x9f2188
+extern int g_GameType;                                       // 0x9f21a4
+
+// 0x506c20: the colour of a flag or a base of the game types 7 and 8 on
+// the map (kind 2: the flags 0xffb..0xfff, kind 6: the bases
+// 0x1002..0x1007).
+// near: retail keeps the two equal last blocks of the bases apart; VC6
+// merges ours.
+int FlagColor(OBJECT *obj, int *kind, DWORD *color)
+{
+    int type;
+
+    if (!g_IsServer || (obj->flags & 2))
+        return 0;
+    if (g_GameType < 7 || g_GameType > 8)
+        return 0;
+    type = obj->def->kind;
+    if (type == 0x1002 || type == 0x1004 || type == 0x1006 || type == 0x1007) {
+        *kind = 6;
+        type = obj->def->kind;
+        if (type == 0x1002) {
+            *color = 0xff304080;
+            return 1;
+        }
+        if (type == 0x1004) {
+            *color = 0xff802020;
+            return 1;
+        }
+        if (type == 0x1006) {
+            *color = 0xff208020;
+            return 1;
+        }
+        *color = 0xff208020;
+        return 1;
+    }
+    if (type == 0xffb || type == 0xffd || type == 0xfff) {
+        *kind = 2;
+        type = obj->def->kind;
+        if (type == 0xffb) {
+            *color = 0xff304080;
+            return 1;
+        }
+        if (type == 0xffd) {
+            *color = 0xff802020;
+            return 1;
+        }
+        *color = 0xff208020;
+        return 1;
+    }
+    return 0;
+}
+
+// A circle of the HUD (in screen pixels).
+struct HUDCIRCLE {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int z;                                      // +0x08
+    int r;                                      // +0x0c
+    DWORD color;                                // +0x10
+    int unknown14;                              // +0x14
+};
+
+// 0x506d50: a circle as a line strip of 1..64 segments.
+void DrawMapCircle(VIEWPORT *view, HUDCIRCLE *c)
+{
+    HUDVERT v[65];
+    float r, step;
+    DWORD color = c->color;
+    int n, i;
+
+    if (!color)
+        return;
+    r = (float)c->r;
+    n = (int)(r * 6.28318f);
+    if (n == 0)
+        n = 1;
+    else if (n > 64)
+        n = 64;
+    step = 6.28318f / n;
+    for (i = 0; i <= n; i++) {
+        float a = i * step;
+        v[i].x = (float)sin(a) * r + c->x;
+        v[i].y = (float)cos(a) * r + c->y;
+        v[i].z = 0.5f;
+        v[i].diffuse = color;
+        v[i].specular = 0xff000000;
+        v[i].rhw = 1.0f;
+    }
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+    Ghw_DrawPrimitive(D3DPT_LINESTRIP, (GVERTEX *)v, n + 1);
+}
+
+// 0x506e30: the circle of an object on the map, in the colour of its side.
+void DrawObjectCircle(OBJECT *obj, int a, int b, int c, int d, int alpha)
+{
+    VECTOR p;
+    D3DXVECTOR3 s;
+    HUDCIRCLE circle;
+
+    p.x = obj->pos.x;
+    p.y = obj->pos.y;
+    p.z = obj->radius;
+    MapPoint(&s, &p);
+    circle.x = (int)s.x;
+    circle.y = (int)s.y;
+    circle.r = (int)s.z;
+    switch (obj->side) {
+    case 1:
+        circle.color = ((alpha & 0xff) << 24) + 0x4060ff;
+        break;
+    case 2:
+        circle.color = ((alpha & 0xff) << 24) + 0xff2020;
+        break;
+    default:
+        circle.color = ((alpha & 0xff) << 24) + 0xffff20;
+        break;
+    }
+    circle.unknown14 = 0;
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x100000);
+    DrawMapCircle(&g_Viewport, &circle);
+}
+
+// A rectangle of the screen in floats.
+struct HUDRECT {
+    float x1, y1, x2, y2;
+};
+// A point of the screen in floats, with a copy constructor that is not
+// inlined (0x5092b0).
+struct HUDPOINT {
+    float x, y, z;
+    HUDPOINT() {}
+    HUDPOINT(const HUDPOINT &p);
+};
+extern "C" void DrawHudBox(HUDRECT r, HUDPOINT c, float size);  // 0x507650
+
+extern OBJECT *g_Player;                                     // 0x96c290
+extern "C" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
+extern int g_7c72cc;                                         // 0x7c72cc, 0x10: dim the player, 0x20: dim the others
+
+// 0x507480: the mark of an object on the map, in the colour of its kind
+// and of its side. near: VC6 makes the colour of side 2 or the rest
+// without a jump (setne); retail keeps the jumps.
+void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
+{
+    int kind;
+    DWORD color;
+    OBJDEF *def = obj->def;
+
+    if (!def)
+        return;
+    if (def->category == 5) {
+        kind = 0;
+        color = obj->side == 1 ? 0xff304080 : obj->side == 2 ? 0xff802020 : 0xff707070;
+    } else if (def->category == 3) {
+        kind = 3;
+        color = obj->side == 1 ? 0xff304080 : obj->side == 2 ? 0xff802020 : 0xff208020;
+        if ((obj->flags & 4) && obj == g_Player && (g_7c72cc & 0x10))
+            color = ((int)color >> 1) & 0x7f7f7f7f;
+    } else if (def->category == 2) {
+        if (!IsFarp(obj))
+            return;
+        kind = 5;
+        color = 0xff808000;
+    } else {
+        if (def->flags & 0x20) {
+            if (obj->carrier && obj->carrier->def->category == 1)
+                return;
+            if (obj->flags & 4)
+                return;
+            kind = 4;
+            color = 0xff907000;
+        } else if (!FlagColor(obj, &kind, &color)) {
+            kind = 0;
+            if (obj->side == 1)
+                color = 0xff304080;
+            else if (obj->side == 2)
+                color = 0xff802020;
+            else
+                color = obj->side ? 0xff70d070 : 0xff208020;
+        }
+        if (obj->def->flags & 0x20000) {
+            if (!obj->side && OBJ_FIELD(obj, char, 0x266)) {
+                if (!(g_7c72cc & 0x20))
+                    ;
+                else if (OBJ_FIELD(obj, char, 0x266) == 1)
+                    color = 0xff304080;
+                else if (OBJ_FIELD(obj, char, 0x266) == 2)
+                    color = 0xff802020;
+            } else if (g_7c72cc & 0x20)
+                color = ((int)color >> 1) & 0x7f7f7f7f;
+        }
+    }
+    DrawObjMark(obj, a, b, c, d, e, f, color, kind);
+}
+
+// 0x5091e0: the box of the HUD between two points of the 3D view.
+void DrawViewBox(int x1, int y1, int x2, int y2)
+{
+    int w, h;
+    float size;
+    HUDPOINT c;
+    HUDRECT r;
+
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    r.x1 = (float)x1;
+    r.y1 = (float)y1;
+    r.x2 = (float)x2;
+    r.y2 = (float)y2;
+    c.x = (r.x2 + r.x1) * 0.5f;
+    c.y = (r.y2 + r.y1) * 0.5f;
+    w = 4;
+    h = 0;
+    ViewPoint(&g_Viewport, &w, &h);
+    size = (r.x2 - r.x1) * 0.5f - w;
+    DrawHudBox(r, c, size);
+}
+
+// 0x5092b0
+HUDPOINT::HUDPOINT(const HUDPOINT &p)
+{
+    x = p.x;
+    y = p.y;
+    z = p.z;
+}
+
+OBJECT *g_GridObj;                                           // 0xbf6ef8
+extern OBJECT *g_MapObj;                                     // 0xbf01b0
+
+// 0x5092d0: the grid reference of the 50 m square of g_GridObj, from
+// g_MapObj (letters and a number), at x, y of the 3D view.
+void DrawGridRef(int x, int y, int color)
+{
+    float f;
+    VECTOR g;
+    char letters[0x40];
+    char text[0x40];
+
+    if (g_GridObj) {
+        g.x = g_GridObj->pos.x / 3276800 * 3276800;
+        g.y = g_GridObj->pos.y / 3276800 * 3276800;
+    } else {
+        g.x = 0;
+        g.y = 0;
+    }
+    ViewPoint(&g_Viewport, &x, &y);
+    f = g_MapObj->pos.y * (1.0f / 3276800.0f) - g.y * (1.0f / 3276800.0f) - 1.0f;
+    GridLetters((int)((float)(g_MapObj->pos.x - 0x190000) - g.x), letters);
+    sprintf(text, "(%s,%d)", letters, (int)(f > 0.0f ? f + 1.0f : f));
+    DrawFontText3(&g_SmallFont, x, y, text, color, 1);
+}
+
+extern "C" void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color); // 0x502a60
+extern int g_Frame;                                          // 0x9f374c
+extern int g_Unknownbf6eb0;                                  // 0xbf6eb0 (hud.cpp): the start of the fade
+HUDICON *g_HudIcon;                                          // 0xbf01b4
+HUDICON *g_LastHudIcon;                                      // 0xbf6eb4
+int g_IconFade;                                              // 0xbf69b4, frames
+int g_IconAlphaMin;                                          // 0xbf69ac
+int g_IconAlphaMax;                                          // 0xbf69b0
+int g_IconX;                                                 // 0xbf6ea8
+int g_IconY;                                                 // 0xbf6eac
+
+extern DWORD g_HudColor;                                     // 0x64b5fc (hud.cpp)
+extern "C" char *MenuText(char *section, char *key);         // 0x4b4e50 (gameloop.cpp)
+RECT g_HealthBar;                                            // 0xbf6aa8: x, y, width, height
+int g_HealthFrac;                                            // 0xbf00ac, 16.16
+
+// 0x50a010: the bar of the health of the player (a frame and a bar in
+// it), "Hud_Malfunction" under it and the health as a number above it.
+// near: retail keeps the place of the text in its stack slots, ours in
+// registers.
+void DrawHealthBar(void)
+{
+    POINT p;
+    POINT size;
+    POINT t;
+    char text[0x40];
+    int w;
+    char *s;
+
+    p.x = g_HealthBar.left;
+    p.y = g_HealthBar.top;
+    size.x = g_HealthBar.right;
+    size.y = g_HealthBar.bottom;
+    ViewPoint(&g_Viewport, (int *)&p.x, (int *)&p.y);
+    ViewPoint(&g_Viewport, (int *)&size.x, (int *)&size.y);
+    w = FixedMul(g_HealthFrac, size.x);
+    DrawFrame(&g_Viewport, p.x, p.y, p.x + size.x, p.y + size.y, 0, g_HudColor);
+    FillBox(&g_Viewport, p.x + 1, p.y + 1, w + p.x, p.y + size.y - 1, 0, g_HudColor);
+    p.x = p.x + (w + 1) / 2 - 3;
+    p.y = p.y + size.y + 3;
+    t = p;
+    s = MenuText("hud", "Hud_Malfunction");
+    if (!*s)
+        s = "Hud_Malfunction";
+    DrawFontText2(&g_SmallFont, t.x, t.y, s, g_HudColor, 1);
+    p.x = g_HealthBar.left;
+    p.y = g_HealthBar.top;
+    ViewPoint(&g_Viewport, (int *)&p.x, (int *)&p.y);
+    p.y -= 15;
+    sprintf(text, "%d", g_Player->health);
+    DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
+}
+
+extern "C" int HasRounds(WEAPON *w, OBJECT *obj);            // 0x4ca630 (weapon.cpp)
+extern int g_ChargeStart;                                    // 0x96c764 (player.cpp): the frame
+RECT g_ChargeBar;                                            // 0xbf6ab8: x, y, width, height
+
+// 0x50a190: the bar of the charge of the weapon of the player (of the
+// weapons of the kind 3: 93 frames to full) and the charge in per cent.
+void DrawChargeBar(void)
+{
+    int y, x, w, h;
+    float f;
+    int frac;
+    char text[0x40];
+    OBJECT *obj;
+    WEAPON *wpn;
+    int bar;
+
+    obj = g_MapObj;
+    if (obj != g_Player || !g_HudIcon)
+        return;
+    wpn = OBJ_FIELD(obj, WEAPON *, 0xdc);
+    if (!wpn || OBJ_FIELD(wpn->def, int, 0x288) != 3 || !g_ChargeStart)
+        return;
+    if (!HasRounds(wpn, obj))
+        return;
+    f = (g_Frame - g_ChargeStart) * (1.0f / 93.0f);
+    if (f > 1.0f)
+        f = 1.0f;
+    frac = (int)(f * 65536.0f);
+    x = g_ChargeBar.left;
+    y = g_ChargeBar.top;
+    w = g_ChargeBar.right;
+    h = g_ChargeBar.bottom;
+    ViewPoint(&g_Viewport, &x, &y);
+    ViewPoint(&g_Viewport, &w, &h);
+    bar = FixedMul(w, frac);
+    DrawFrame(&g_Viewport, x, y, x + w, y + h, 0, g_HudColor);
+    FillBox(&g_Viewport, x + 1, y + 1, bar + x, y + h - 1, 0, g_HudColor);
+    x = g_ChargeBar.left;
+    y = g_ChargeBar.top;
+    ViewPoint(&g_Viewport, &x, &y);
+    y -= 15;
+    sprintf(text, "%d%c", (int)(f * 100.0f), '%');
+    DrawFontText(&g_SmallFont, x, y, text, g_HudColor, 1);
+}
+
+class CWaveTables {
+public:
+    int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)
+};
+extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
+extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
+// pilot.h (its menu.h does not go with glib.h): a command of the keys
+// (0x64 bytes).
+struct KEYCMD;
+extern KEYCMD g_KeyCmdDefs[768];                             // 0x627bf0 (pilot.cpp)
+extern "C" void KeyCmdName(KEYCMD *cmd, char *out);          // 0x45c2b0 (keynames.cpp)
+int g_ShowHelpKey;                                           // 0xbf006c
+HUDTEX g_HelpKeyTex;                                         // 0xbf6ba8
+int g_HelpKeyTexX;                                           // 0xbf6cc4
+int g_HelpKeyTexY;                                           // 0xbf6cc8
+int g_HelpKeyX;                                              // 0xbf6ccc
+int g_HelpKeyY;                                              // 0xbf6cd0
+
+int g_HudRounds;                                             // 0xbf008c, -1: none
+int g_HudClips;                                              // 0xbf0090, -1: none
+extern unsigned char g_HudRoundsPer;                         // 0xbf01cb, rounds to one picture
+int g_HudBaseX;                                              // 0xbf6aa0
+int g_HudBaseY;                                              // 0xbf6aa4
+int g_LastAmmoIcon;                                          // 0xbf6e98
+int g_LastRounds;                                            // 0xbf6e9c
+int g_AmmoFadeStart;                                         // 0xbf6ea0
+int g_LastAmmo58;                                            // 0xbf6ea4
+
+// 0x50a350: the ammunition of the icon: its picture and one picture for
+// each round (or clip), faded in from the frame they changed.
+void DrawAmmoIcons(void)
+{
+    int fade;
+    int y, x;
+    DWORD color;
+    int dx, dy;
+    DWORD base;
+    int rounds, t, a, n, i, px, py;
+    HUDTEX *tex;
+
+    fade = g_IconFade;
+    if (!fade || !g_HudIcon)
+        return;
+    rounds = g_HudRounds;
+    if (rounds == -1 || g_HudClips == -1)
+        return;
+    if (g_LastAmmoIcon != g_HudIcon->unknown5c || g_LastRounds != rounds || g_LastAmmo58 != g_HudIcon->unknown58) {
+        g_LastAmmoIcon = g_HudIcon->unknown5c;
+        g_LastRounds = rounds;
+        g_LastAmmo58 = g_HudIcon->unknown58;
+        g_AmmoFadeStart = g_Frame;
+    }
+    t = g_Frame - g_AmmoFadeStart;
+    if (t > fade)
+        t = fade;
+    a = g_IconAlphaMin - ((((t << 16) / fade - 1) >> 8) & 0xff) + 255;
+    if (a > g_IconAlphaMax)
+        a = g_IconAlphaMax;
+    x = g_HudIcon->x2;
+    y = g_HudIcon->y2;
+    dx = g_HudIcon->dx;
+    tex = &g_HudIcon->tex2;
+    dy = g_HudIcon->dy;
+    base = (g_IconAlphaMin << 24) | 0xffffff;
+    if (g_HudIcon->tex1.mat)
+        DrawHudQuad(g_HudIcon->x1 + g_HudBaseX, g_HudIcon->y1 + g_HudBaseY, g_HudIcon->tex1.width, g_HudIcon->tex1.height,
+                    g_HudIcon->tex1.width, g_HudIcon->tex1.height, g_HudIcon->tex1.mat, base);
+    color = (base & 0xffffff) | (a << 24);
+    if (!tex->mat)
+        return;
+    n = g_HudIcon->mode != 1 ? g_HudClips : g_HudRounds;
+    if (g_HudRoundsPer > 1)
+        n = (n + 1) / g_HudRoundsPer;
+    py = g_HudBaseY + y;
+    px = g_HudBaseX + x;
+    for (i = 0; i < n; i++) {
+        DrawHudQuad(px, py, tex->width, tex->height, tex->width, tex->height, tex->mat, color);
+        px += dx;
+        py += dy;
+    }
+}
+
+// 0x50a510: the key of the command 218 (the help), pulsing, and its
+// texture. near: retail moves the time to eax before the shift.
+void DrawHelpKey(void)
+{
+    POINT p;
+    char text[0x40];
+    int color, a;
+    HUDTEX *tex;
+
+    if (!g_ShowHelpKey)
+        return;
+    p.x = g_HelpKeyX;
+    p.y = g_HelpKeyY;
+    color = g_ReportColor2;
+    a = g_WaveTables.Value(2, (timeGetTime() * 256 / 1000 * 128) & 0xffff);
+    a = (a * 175 >> 16) + 80;
+    color = (a << 24) + (color & 0xffffff);
+    KeyCmdName((KEYCMD *)((char *)g_KeyCmdDefs + 218 * 0x64), text);
+    ViewPoint(&g_Viewport, (int *)&p.x, (int *)&p.y);
+    DrawFontTextA(&g_SmallFont, p.x, p.y, text, color, 1);
+    tex = &g_HelpKeyTex;
+    if (tex)
+        DrawHudQuad(g_HelpKeyTexX, g_HelpKeyTexY, tex->width, tex->height, tex->width, tex->height, tex->mat, color);
+}
+
+extern int g_ChatColor;                                      // 0x9f3668
+extern int g_TeamColor;                                      // 0x9f366c
+extern int g_Unknown96d0d4;                                  // 0x96d0d4
+extern char g_HudTeam;                                       // 0xbf01ca
+int g_TeamTextX;                                             // 0xbf6b18
+int g_TeamTextY;                                             // 0xbf6b1c
+
+// 0x50ab20: the team of the player in the team games (strcli*), and in
+// the game type 6 what it has to do.
+void DrawTeamText(void)
+{
+    int y, x;
+    DWORD color = g_HudColor;
+    char *text;
+    int w;
+
+    x = g_TeamTextX;
+    y = g_TeamTextY;
+    ViewPoint(&g_Viewport, &x, &y);
+    if (!g_GameType || g_GameType == 4 || g_GameType == 9 || !g_IsServer)
+        return;
+    switch (g_HudTeam) {
+    case 0:
+        text = MenuText("client", "strcli19");
+        color = g_ChatColor;
+        break;
+    case 1:
+        text = MenuText("client", "strcli05");
+        color = g_TeamColor;
+        break;
+    case 2:
+        text = MenuText("client", "strcli06");
+        color = g_ReportColor2;
+        break;
+    case 3:
+        text = MenuText("client", "strcli17");
+        color = 0xffffff00;
+        break;
+    case 4:
+        text = MenuText("client", "strcli18");
+        color = 0xffff027f;
+        break;
+    default:
+        text = MenuText("client", "strcli01");
+        break;
+    }
+    DrawFontText(&g_SmallFont, x, y, text, color, 1);
+    if (g_GameType != 6)
+        return;
+    w = 0;
+    if (text)
+        w = TextWidth(text, &g_SmallFont);
+    if (g_Unknown96d0d4 & 2)
+        text = MenuText("client", "strcli20");
+    else if (g_Unknown96d0d4 & 1)
+        text = MenuText("client", "strcli21");
+    else
+        return;
+    if (text)
+        DrawFontText(&g_SmallFont, w + x + 5, y, text, color, 1);
+}
+
+// 0x50a8e0: the icon, faded in from the frame it changed.
+// near: VC6 reassociates 255 - b + avg; retail computes 255 - b first.
+void DrawWeaponIcon(void)
+{
+    HUDICON *icon;
+    HUDTEX *tex;
+    int t, a;
+
+    if (!g_IconFade)
+        return;
+    icon = g_HudIcon;
+    if (!icon)
+        return;
+    if (g_LastHudIcon != icon) {
+        g_LastHudIcon = icon;
+        g_Unknownbf6eb0 = g_Frame;
+    }
+    t = g_Frame - g_Unknownbf6eb0;
+    if (t > g_IconFade)
+        t = g_IconFade;
+    if (!t)
+        t = 1;
+    a = 255 - ((((t << 16) / g_IconFade - 1) >> 8) & 0xff) + (g_IconAlphaMin + g_IconAlphaMax) / 2;
+    if (a > g_IconAlphaMax)
+        a = g_IconAlphaMax;
+    tex = &icon->tex;
+    if (tex->mat)
+        DrawHudQuad(g_IconX, g_IconY, tex->width, tex->height, tex->width, tex->height, tex->mat, (a << 24) | 0xffffff);
+}
+
 // 0x50a990
 void SetHudValue(int i, int v)
 {
@@ -62,6 +620,59 @@ void SetHudValue(int i, int v)
     g_HudValue[i] = v;
     for (j = 0; j < 23; j++)
         g_HudItemOn[j] = g_HudItemMask[j] & 1;
+}
+
+// A line of text that fades out (0x80 bytes).
+struct FADELINE {
+    char text[0x78];                            // +0x00
+    DWORD color;                                // +0x78
+    int time;                                   // +0x7c, frames to show
+};
+extern FADELINE g_FadeLines1[4];                             // 0x875f88, the lines 1..3
+extern FADELINE g_FadeLines2[4];                             // 0x87738c, the lines 1..3
+int g_FadeLines1X;                                           // 0xbf6a88
+int g_FadeLines1Y;                                           // 0xbf6a8c
+int g_FadeLines2X;                                           // 0xbf6a90
+int g_FadeLines2Y;                                           // 0xbf6a94
+
+// 0x50ace0: the two lists of lines, the last first; the lines of the
+// first list fade out in their last 186 frames.
+void DrawFadeLines(void)
+{
+    int y, x;
+    int step, i, a;
+
+    step = g_Viewport.width * 12 / 640;
+    if (!g_FadeLines1[1].time && !g_FadeLines2[1].time)
+        return;
+    x = g_FadeLines1X;
+    y = g_FadeLines1Y;
+    ViewPoint(&g_Viewport, &x, &y);
+    for (i = 3; i > 0; i--) {
+        a = g_FadeLines1[i].time * 255 / 186;
+        if (a < 0)
+            a = 0;
+        if (a > 255)
+            a = 255;
+        if (a > 0) {
+            DrawFontTextA(&g_SmallFont, x, y, g_FadeLines1[i].text, (g_FadeLines1[i].color & 0xffffff) + (a << 24), 0x101);
+            y += step;
+        }
+    }
+    x = g_FadeLines2X;
+    y = g_FadeLines2Y;
+    ViewPoint(&g_Viewport, &x, &y);
+    for (i = 3; i > 0; i--) {
+        a = g_FadeLines2[i].time * 255 / 186;
+        if (a < 0)
+            a = 0;
+        if (a > 255)
+            a = 255;
+        if (a > 0) {
+            DrawFontTextA(&g_SmallFont, x, y, g_FadeLines2[i].text, g_FadeLines2[i].color, 0x101);
+            y += step;
+        }
+    }
 }
 
 // 0x50ae50: the items of the HUD for the game type (a bit of their masks).
@@ -73,6 +684,7 @@ void SetHudItems(int bit)
         g_HudItemOn[i] = (g_HudItemMask[i] & (1 << bit)) != 0;
 }
 
+#pragma auto_inline(off)
 // 0x507c50: the letters of the grid square of x (50 m squares: A..Z,
 // then AA..ZZ; negative x counts down from ZZ).
 void GridLetters(int x, char *buf)
@@ -94,6 +706,7 @@ void GridLetters(int x, char *buf)
     if (n >= 26)
         sprintf(buf, "%c%c", n / 26 + 'A' + k, n % 26 + 'A');
 }
+#pragma auto_inline(on)
 
 // A hit on the player that the HUD shows (0x18 bytes, 128 at 0xbf5d20).
 struct HUDHIT {
@@ -102,10 +715,9 @@ struct HUDHIT {
     int time;                                   // +0x10, frames to show
     int arg;                                    // +0x14
 };
-extern int g_Unknownbeaf48;                                  // 0xbeaf48 (hud.cpp): short[4], the four sides
+extern unsigned short g_HitSides[4];                         // 0xbeaf48 (hud.cpp): the four sides
 extern int g_Unknownbf5d20[0x300];                           // 0xbf5d20 (hud.cpp): HUDHIT[128]
 extern unsigned int g_GameFlags;                             // 0x9fb17c
-extern OBJECT *g_Player;                                     // 0x96c290
 
 // 0x50afb0: a hit from the point pos: its side (of four, from the angle of
 // the player) and a free entry of the hits.
@@ -117,7 +729,7 @@ void AddHudHit(int kind, VECTOR *pos, int arg)
     if (g_GameFlags & 1)
         return;
     dir = (int)(atan2((double)(pos->x - g_Player->place.pos.x), (double)(g_Player->place.pos.y - pos->y)) * 683565275.5764316);
-    ((short *)&g_Unknownbeaf48)[(unsigned int)(dir - g_Player->place.angle.x - 0x1fffffe0) >> 30] = 0x1f;
+    g_HitSides[(unsigned int)(dir - g_Player->place.angle.x - 0x1fffffe0) >> 30] = 0x1f;
     h = (HUDHIT *)g_Unknownbf5d20;
     for (i = 0; i < 128; i++, h++) {
         if (!h->time) {
@@ -128,6 +740,106 @@ void AddHudHit(int kind, VECTOR *pos, int arg)
             return;
         }
     }
+}
+
+extern int g_Unknownbf6ef0;                                  // 0xbf6ef0 (hud.cpp): the frame of the last update
+extern "C" void UpdateMarks(int dt);                         // 0x51e030 (ocean.cpp, render.h)
+// The sectors of the hits for the HUD: 12 sectors around the player, of
+// the hits of kind 0 and of kind 1.
+char g_HitSectors[2][12];                                    // 0xbf6920
+
+// 0x50a9d0: counts down the hits and marks the sectors that they come
+// from (and the four sides). A retail bug: a hit of kind 0xff marks the
+// sectors from the index of the hit to 11 with the index of the loop of
+// the hits, thus the loop skips the hits after it.
+void UpdateHudHits(int frame)
+{
+    HUDHIT *h;
+    OBJECT *view;
+    unsigned dir;
+    int dt, i;
+
+    if (g_Unknownbf6ef0 == frame)
+        return;
+    dt = frame - g_Unknownbf6ef0;
+    memset(g_HitSectors[0], 0, sizeof(g_HitSectors[0]));
+    memset(g_HitSectors[1], 0, sizeof(g_HitSectors[1]));
+    view = g_MapObj;
+    g_Unknownbf6ef0 = frame;
+    h = (HUDHIT *)g_Unknownbf5d20;
+    for (i = 0; i < 128; i++, h++) {
+        if (h->time) {
+            if (h->time > dt) {
+                dir = (int)(atan2((double)(h->pos.x - view->place.pos.x), (double)(view->place.pos.y - h->pos.y)) * 683565275.5764316) - view->place.angle.x - 0xaaaa800;
+                h->time -= dt;
+                if (h->arg == 0)
+                    g_HitSectors[0][(dir >> 16) * 12 >> 16] |= 1;
+                else if (h->arg == 1)
+                    g_HitSectors[1][(dir >> 16) * 12 >> 16] |= 1;
+                else if (h->arg == 0xff) {
+                    for (; i < 12; i++)
+                        g_HitSectors[0][i] |= 1;
+                }
+            } else
+                h->time = 0;
+        }
+    }
+    for (i = 0; i < 4; i++) {
+        if (g_HitSides[i]) {
+            if (g_HitSides[i] > dt)
+                g_HitSides[i] -= dt;
+            else
+                g_HitSides[i] = 0;
+        }
+    }
+    UpdateMarks(dt);
+}
+
+extern OBJECT *g_CounterObj;                                 // 0x7c7204: what the player takes over
+extern int g_CounterState;                                   // 0x7c720c
+extern int g_CounterTime2;                                   // 0x7c7214
+extern int g_CounterTime3;                                   // 0x7c7218
+extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
+extern "C" void DrawProgressBar(int x1, int y1, int x2, int y2, DWORD c1, DWORD c2, float frac, int vertical); // 0x50b390
+
+// 0x50b5c0: the bar of the take-over of an object and its text.
+void DrawTakeOver(void)
+{
+    int bottom, left, right, top;
+    char text[0x80];
+    DWORD color;
+
+    left = 16;
+    top = 180;
+    right = 200;
+    bottom = 196;
+    if (!g_CounterTime2)
+        return;
+    if (g_CounterState == 1)
+        color = g_TeamColor;
+    else if (g_CounterState == 2)
+        color = g_ReportColor2;
+    else
+        color = g_HudColor;
+    ViewPoint(&g_Viewport, &left, &top);
+    ViewPoint(&g_Viewport, &right, &bottom);
+    DrawProgressBar(left, top, right, bottom, color, color, (float)g_CounterTime3 / g_CounterTime2, 0);
+    if (g_CounterObj->def->flags & 0x40000) {
+        if (g_CounterObj->def->category == 5)
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVERBLDPSP", "!Taking over building PSP"));
+        else if (g_CounterObj->def->category == 1)
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVERVEHPSP", "!Taking over vehicle PSP"));
+        else
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVERPSP", "!Taking over spawn point"));
+    } else {
+        if (g_CounterObj->def->category == 5)
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVERBLD", "!Taking over building"));
+        else if (g_CounterObj->def->category == 1)
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVERVEH", "!Taking over vehicle"));
+        else
+            sprintf(text, MenuTextDefault("Overlays", "STROVER_TAKINGOVEROBJ", "!Taking over object"));
+    }
+    DrawFontText(&g_SmallFont, left, bottom + 2, text, color, 1);
 }
 
 // 0x50ae90: the texture of the MFD screens (MFD1.PCX). A retail bug:

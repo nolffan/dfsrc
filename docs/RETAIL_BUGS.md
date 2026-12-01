@@ -305,6 +305,14 @@ Sources: `src/dfbhd/`.
   the control registers 0x21 bytes at a time (they are 0x20 bytes apart)
   and stops at the first name that is not empty. The first name is
   "LOD_FRAC", thus it clears no register.
+* `UpdateHudHits` (0x50a9d0, P9 `hudmisc.cpp`): for a hit of the kind
+  0xff it marks the sectors from the index of the hit to 11, and it uses
+  the counter of the loop over the 128 hits for this. Thus it marks no
+  sector when the index of the hit is 12 or more, and the loop then skips
+  the hits up to index 12.
+* `CCameraMove::CCameraMove` (0x4f15f0, P9 `cinema.cpp`) has the same
+  bug as the constructors above: the camera move is sorted before its
+  time is set.
 * `LoadMfdTexture` (0x50ae90, P9 `hudmisc.cpp`): when the sides of
   MFD1.PCX are not powers of 2, it keeps the texture without a material,
   does not free the picture and does not set `g_FileSource` (0xf65694)

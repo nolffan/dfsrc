@@ -53,7 +53,14 @@ struct MESHSET {
 
 // A point of a model that effects start from (0x30 bytes).
 struct USERPOINT {
-    char unknown00[0x30];
+    union {
+        char unknown00[0x30];                   // (flares.cpp reads the name at +0x20)
+        struct {
+            VECTOR pos;                         // +0x00
+            char unknown0c[0x20 - 0x0c];
+            char name[0x10];                    // +0x20
+        };
+    };
 };
 
 struct MODEL;

@@ -223,6 +223,47 @@ void CActor::Reset()
     Start();
 }
 
+extern int g_Unknown7c72bc;                                  // 0x7c72bc
+
+// 0x4ef390: a key in a scene: 1 when the scene takes it. near: retail has
+// a jump of its own for the key 0x22 (to the same return).
+int CinemaKey(int key)
+{
+    if (!g_CinemaOn || !g_CinemaCamera)
+        return 0;
+    switch (key) {
+    case 0x15:
+    case 0x95:
+    case 0x99:
+        g_Unknown7c72bc = 0;
+        return 1;
+    case 0xa4:
+    case 0xaf:
+    case 0xfc:
+    case 0xfe:
+    case 0xff:
+    case 0x100:
+    case 0x101:
+    case 0x102:
+    case 0x103:
+    case 0x104:
+    case 0x105:
+    case 0x106:
+    case 0x107:
+    case 0x108:
+    case 0x109:
+    case 0x10a:
+    case 0x10b:
+    case 0x10c:
+    case 0x10d:
+    case 0x10e:
+        return !g_CinemaMode;
+    case 0x22:
+        return 0;
+    }
+    return 0;
+}
+
 // 0x4f03f0: the actor goes into the list, which is sorted by time.
 CActor::CActor()
 {
@@ -721,6 +762,64 @@ void CLetterbox::Save()
     fprintf(g_CinemaFile, "END\n\n");
 }
 
+// A move of the camera between two places (vtable 0x611a70, type 10).
+class CCameraMove : public CActor {
+public:
+    int camera;                                 // +0x020
+    char name1[0x3c];                           // +0x024
+    char name2[0x3c];                           // +0x060
+    CINECAMERA from;                            // +0x09c
+    CINECAMERA to;                              // +0x0f4
+    CINECAMERA cur;                             // +0x14c
+    int unknown1a4;                             // +0x1a4
+    int unknown1a8;                             // +0x1a8
+    int unknown1ac;                             // +0x1ac
+    int skip;                                   // +0x1b0, the frames before the start of the scene
+    int unknown1b4;                             // +0x1b4
+    int unknown1b8;                             // +0x1b8
+    CCameraMove(int time, int length, int camera, CINECAMERA *from, CINECAMERA *to,
+                int a, int b, int c, char *name1, char *name2, int flags); // 0x4f15f0
+    void Load() {}
+    void Start() {}
+    void Update();                                               // 0x4f19a0
+    void Draw() {}
+    void End() {}
+    void Free() {}
+    void Save() {}
+    int Type() { return 10; }                                    // 0x4f16e0
+};
+
+// 0x4f15f0: a move that starts before the scene starts at 0 with the
+// frames before it in skip.
+CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CINECAMERA *to,
+                         int a, int b, int c, char *name1, char *name2, int flags)
+{
+    this->flags = flags;
+    this->time = time;
+    this->length = length;
+    if (time < 0) {
+        skip = -time;
+        this->time = 0;
+        this->length = length - skip;
+    }
+    this->camera = camera;
+    memset(this->name1, 0, sizeof(this->name1));
+    memset(this->name2, 0, sizeof(this->name2));
+    if (name1)
+        memcpy(this->name1, name1, sizeof(this->name1));
+    if (name2)
+        memcpy(this->name2, name2, sizeof(this->name2));
+    this->from = *from;
+    this->to = *to;
+    cur = *from;
+    unknown1a4 = a;
+    unknown1a8 = b;
+    unknown1ac = c;
+    unknown1b4 = 0;
+    unknown1b8 = 0;
+    scene = 1;
+}
+
 // EDITFADE (vtable 0x6119a4): the cut from one camera to another, with
 // a blend of the two.
 class CEditFade : public CActor {
@@ -730,6 +829,7 @@ public:
     float last;                                 // +0x28, frac of the last frame
     void Start();                                                // 0x4f1d80
     void Update();                                               // 0x4f1da0
+    void Draw();                                                 // 0x4f1ea0
     void End();                                                  // 0x4f1e70
     void Save();                                                 // 0x4f1f70
 };
@@ -770,6 +870,31 @@ void CEditFade::End()
     g_Unknownb5b36c = 0;
     if (g_CinemaOn)
         ScaleUnknowna033a0(1.0f / 1.66f);
+}
+
+// 0x4f1ea0: the render target of the second camera over the scene, with
+// the alpha of the blend.
+void CEditFade::Draw()
+{
+    float uv[4];
+    float pos[4];
+
+    Ghw_SelectMaterial(g_CinemaMat, 0x300000);
+    GTarget_SetTexture(g_CinemaTarget, 0);
+    uv[0] = 0;
+    uv[1] = 0;
+    uv[2] = 1.0f;
+    uv[3] = 1.0f;
+    Ghw_SetColor(0x7f7f7f - ((int)(g_CinemaBlend * -255.0f) << 24));
+    if (g_Unknown95bb14) {
+        pos[0] = (float)g_CinemaRect[0];
+        pos[1] = (float)g_CinemaRect[1];
+        pos[2] = (float)g_CinemaRect[2];
+        pos[3] = (float)g_CinemaRect[3];
+        Ghw_DrawRect(uv, pos);
+    } else
+        Ghw_DrawRect(uv, (float *)&g_CinemaInner);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
 }
 
 // 0x4f1f70

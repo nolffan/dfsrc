@@ -379,3 +379,36 @@ void HullDraw(HULLDRAW *d, int lod)
     else
         DrawModels((int)g, (int)g_DrawMatrices);
 }
+
+#define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))
+
+// 0x4f42f0: the point of the model (the one numbered n of those with
+// the name) in the world, from the matrix of the object (made again
+// unless the flag 0x80000 is set); 0 when there is none.
+int ModelPoint(OBJECT *obj, MODEL *model, char *name, VECTOR *out, int n)
+{
+    USERPOINT *p = model->points;
+    int i;
+
+    for (i = 0; i < model->numpoints; i++, p++) {
+        if (!_stricmp(p->name, name)) {
+            if (!n) {
+                if (!(obj->flags & 0x80000)) {
+                    if (obj->unknown12c)
+                        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+                    else if (obj->def && obj->def->unknown184)
+                        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+                    else
+                        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+                }
+                out->x = p->pos.x;
+                out->y = p->pos.y;
+                out->z = p->pos.z;
+                TransformPoint(OBJMATRIX(obj), out, out);
+                return 1;
+            }
+            n--;
+        }
+    }
+    return 0;
+}

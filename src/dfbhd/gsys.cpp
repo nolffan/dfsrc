@@ -126,17 +126,11 @@ void ResetBlendMode(void)
     Ghw_SetBlendMode(0);
 }
 
-// 0x4f9d40. near: the order of the loads and stores (the scheduling).
+// 0x4f9d40
 void SaveGClip(void)
 {
-    g_GClipSaved.left = g_GClip.left;
-    g_GClip.left = 0;
-    g_GClipSaved.top = g_GClip.top;
-    g_GClip.top = 0;
-    g_GClipSaved.right = g_GClip.right;
-    g_GClip.right = 0;
-    g_GClipSaved.bottom = g_GClip.bottom;
-    g_GClip.bottom = 0;
+    g_GClipSaved = g_GClip;
+    memset(&g_GClip, 0, sizeof(g_GClip));
     g_Unknownb7a040 = 0;
 }
 
@@ -175,6 +169,68 @@ void FlushObjects(void)
 GEnvCube *g_EnvCube1;                                        // 0xb807a4
 GEnvCube *g_EnvCube2;                                        // 0xbea748
 GEnvCube *g_EnvCube3;                                        // 0xb807b4
+
+// A vertex of the screen (GVERTEX without its destructor).
+struct SCREENVERT {
+    float x, y, z, rhw;
+    DWORD diffuse;
+    DWORD specular;
+    float u0, v0;
+    float u1, v1;
+};
+
+// 0x4f9980: the screen (w by h) multiplied by a grey (0x606060). near:
+// the order of the stores of the corners (the scheduling).
+void DarkenScreen(int w, int h)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    SCREENVERT v[4];
+    float fw = (float)w;
+    float fh = (float)h;
+
+    v[0].x = 0;
+    v[0].y = 0;
+    v[1].x = fw;
+    v[1].y = 0;
+    v[2].x = 0;
+    v[2].y = fh;
+    v[3].x = fw;
+    v[3].y = fh;
+    v[0].z = 0.5f;
+    v[1].z = 0.5f;
+    v[2].z = 0.5f;
+    v[3].z = 0.5f;
+    v[0].rhw = 0.5f;
+    v[1].rhw = 0.5f;
+    v[2].rhw = 0.5f;
+    v[3].rhw = 0.5f;
+    v[0].u0 = 0;
+    v[0].v0 = 0;
+    v[1].u0 = 1.0f;
+    v[1].v0 = 0;
+    v[2].u0 = 0;
+    v[2].v0 = 1.0f;
+    v[3].u0 = 1.0f;
+    v[3].v0 = 1.0f;
+    v[1].v1 = 0;
+    v[1].u1 = 0;
+    v[0].v1 = 0;
+    v[0].u1 = 0;
+    v[3].v1 = 0;
+    v[3].u1 = 0;
+    v[2].v1 = 0;
+    v[2].u1 = 0;
+    Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+    dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+    dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+    v[3].diffuse = 0xff606060;
+    v[2].diffuse = 0xff606060;
+    v[1].diffuse = 0xff606060;
+    v[0].diffuse = 0xff606060;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+}
 
 // 0x4f9910
 void FreeEnvCubes(void)
