@@ -3,9 +3,11 @@
 // buffers and render targets, its draw.
 // Reconstructed for dfsrc from dfbhd.exe (0x5397f0..0x53fa40).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
+#include "render1.h"
 #include "terrain.h"
 
 // A render target of a tile of the terrain (0x18 bytes).
@@ -32,8 +34,6 @@ unsigned int TerrainLightAt(int x, int y);
 void AddWeaponCrater(int x, int y, int kind);
 void AddSizedCrater(int x, int y, int kind, int size);
 void InvalidateTargets2(int *lo, int *hi);
-void Unknown5381c0(void);                                    // 0x5381c0
-void Unknown537580(int a, int b, unsigned short *c);         // 0x537580
 }
 
 extern "C" float g_LodDetail;                                // 0x652bd0
@@ -56,13 +56,81 @@ struct QUADNODE {
 
 typedef int (*SELECTFN)(GTarget *t, CColor color, float z);
 
-// 0x539ec0
+// 0x539ec0 (ResetTerrainMaps 0x53f5e0 calls it: not inline)
+#pragma auto_inline(off)
 QUADNODE::~QUADNODE()
 {
     delete child[0];
     delete child[1];
     delete child[2];
     delete child[3];
+}
+#pragma auto_inline(on)
+
+float g_DetailAngle = 45.0f;                                 // 0x652bc8
+float g_DetailAngle2 = 36.0f;                                // 0x652bcc
+float g_DetailRot1[4];                                       // 0xe75320
+float g_DetailRot2[4];                                       // 0xe6d940
+float g_DetailRot3[4];                                       // 0xe75310
+float g_DetailRot4[4];                                       // 0xe75208
+
+// 0x539f30: the rotations of the texture coordinates of the two detail
+// layers (the angle in degrees).
+extern "C" void SetDetailAngle(float a)
+{
+    double c;
+
+    g_DetailRot1[1] = 0;
+    g_DetailRot1[3] = 0;
+    g_DetailRot2[1] = 0;
+    g_DetailRot2[3] = 0;
+    g_DetailAngle = a * 0.5f;
+    g_DetailRot3[0] = 0;
+    g_DetailRot3[3] = 0;
+    g_DetailRot4[0] = 0;
+    g_DetailRot4[3] = 0;
+    g_DetailAngle2 = 0.5f * (a * 0.8333333f);
+    c = cos(g_DetailAngle * 0.01745327777777778);
+    g_DetailRot1[0] = (float)c;
+    g_DetailRot1[2] = (float)sin(g_DetailAngle * 0.01745327777777778);
+    g_DetailRot2[0] = (float)-c;
+    g_DetailRot2[2] = g_DetailRot1[2];
+    c = cos(g_DetailAngle2 * 0.01745327777777778);
+    g_DetailRot3[1] = (float)c;
+    g_DetailRot3[2] = (float)sin(g_DetailAngle2 * 0.01745327777777778);
+    g_DetailRot4[1] = (float)-c;
+    g_DetailRot4[2] = g_DetailRot3[2];
+}
+
+extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
+extern "C" int g_TerrainFrame;                               // 0xe6f304
+extern "C" GTexture *g_TerrainTex4;                          // 0xe75308
+
+// 0x53c260: the render target of the tile (level, key, ox, oy) and the
+// textures of the terrain to the stages of the material.
+extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy)
+{
+    int i;
+    int all = key & 0x80000000;
+
+    if (all) {
+        level = 0;
+        ox = 0;
+        key = all;
+        oy = 0;
+    }
+    g_StageTex[1] = 0;
+    for (i = 0; i < 72; i++) {
+        if (g_TerrainTargets[i].level == level && g_TerrainTargets[i].key == key
+            && g_TerrainTargets[i].ox == ox && g_TerrainTargets[i].oy == oy) {
+            g_StageTex[1] = (GTexture *)g_TerrainTargets[i].target;
+            g_TerrainTargets[i].unknown10 = g_TerrainFrame;
+            break;
+        }
+    }
+    g_StageTex[2] = g_TerrainTex2;
+    g_StageTex[3] = g_TerrainTex3;
+    g_StageTex[25] = g_TerrainTex4;
 }
 
 // A line of a tile set file (name = value).
@@ -135,14 +203,14 @@ void FreeTerrainBuffers(void)
 void ReleaseTerrainBuffers(void)
 {
     FreeLodStreams();
-    Unknown5381c0();
+    FreeStreams();
 }
 
 // 0x53d310
 void RestoreTerrainStates(void)
 {
     SetLodDetail(g_LodDetail);
-    Unknown537580(0x400, 0x20, g_HeightMap);
+    InitStreams(0x400, 0x20, g_HeightMap);
 }
 
 // 0x53d340
@@ -164,8 +232,6 @@ void CreateTerrainBuffers(void)
 }
 
 extern "C" {
-void Unknown538880(void);                                    // 0x538880
-void Unknown538230(void);                                    // 0x538230
 void TerrainFn53b070(int a);                                 // 0x53b070
 void TerrainFn53b6b0(int a);                                 // 0x53b6b0
 }
@@ -191,6 +257,37 @@ struct CRATER {
 };
 
 CRATER g_Craters[0x1000];                                    // 0xe75eb0
+
+extern "C" {
+int LoadPictureAny(PICTURE *pic, char *name);                // 0x4ec9e0
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+}
+extern unsigned char *g_TileFlags;                           // 0xe71010
+extern int g_TileFlagsShift;                                 // 0xe6f2f8
+extern int g_TileFlagsPitch;                                 // 0xe722b0
+extern char g_FoliageMapName[];                              // 0xe71a30
+
+// 0x53ec40: the foliage map (the flags of the tiles).
+extern "C" void LoadFoliageMap(void)
+{
+    PICTURE pic;
+    int n, w, i;
+
+    InitPicture(&pic);
+    if (!LoadPictureAny(&pic, g_FoliageMapName)) {
+        g_TileFlags = (unsigned char *)fmem_AllocAlign(pic.width * pic.height, 16, 0,
+                                                       "PolyTrn Foliagemap", 0xa100);
+        memcpy(g_TileFlags, pic.data, pic.width * pic.height);
+        g_TileFlagsPitch = pic.width;
+        n = 0;
+        for (w = pic.width; (unsigned)w > 1; w = (unsigned)w >> 1)
+            n++;
+        g_TileFlagsShift = n;
+        for (i = 0; i < pic.width * pic.height; i++)
+            g_TileFlags[i] = StreamKeyMask(g_TileFlags[i]);
+    }
+    FreePicture(&pic);
+}
 
 // 0x53efb0: frees the render targets of the tiles inside the bounds.
 // near: VC6 folds ((k >> 16 & 0x1ff) + ox) << 16 into one mask and add;
@@ -276,13 +373,68 @@ void SetTerrainColor(unsigned int c)
     g_TerrainShade = ((c >> 1) & 0x7f7f7f) | 0xff000000;
 }
 
+struct SECTOR;
+extern void *g_SectorData;                                   // 0xe6f274
+extern SECTOR *g_Sectors;                                    // 0xe6f300
+extern int g_NumSectors;                                     // 0xe722cc
+extern void *g_TerrainE75e54;                                // 0xe75e54
+extern void *g_TerrainE75330;                                // 0xe75330
+extern void *g_TerrainE70fec;                                // 0xe70fec
+extern void *g_TerrainE722b8;                                // 0xe722b8
+extern QUADNODE *g_QuadTree;                                 // 0xe75e44
+extern "C" void FreeLodData(void);                           // 0x538b00
+
+// 0x53f5e0: frees the maps of the terrain.
+void ResetTerrainMaps(void)
+{
+    if (g_SectorData) {
+        fmem_Free(g_SectorData);
+        g_SectorData = 0;
+        g_Sectors = 0;
+        g_NumSectors = 0;
+    }
+    if (g_HeightMap) {
+        fmem_Free(g_HeightMap);
+        g_HeightMap = 0;
+    }
+    if (g_TerrainE75e54) {
+        fmem_Free(g_TerrainE75e54);
+        g_TerrainE75e54 = 0;
+    }
+    if (g_TerrainE75330) {
+        fmem_Free(g_TerrainE75330);
+        g_TerrainE75330 = 0;
+    }
+    if (g_TileFlags) {
+        fmem_Free(g_TileFlags);
+        g_TileFlags = 0;
+    }
+    if (g_TerrainColors) {
+        fmem_Free(g_TerrainColors);
+        g_TerrainColors = 0;
+    }
+    if (g_TerrainE70fec) {
+        fmem_Free(g_TerrainE70fec);
+        g_TerrainE70fec = 0;
+    }
+    if (g_TerrainE722b8) {
+        fmem_Free(g_TerrainE722b8);
+        g_TerrainE722b8 = 0;
+    }
+    if (g_QuadTree) {
+        delete g_QuadTree;
+        g_QuadTree = 0;
+    }
+    FreeLodData();
+}
+
 // 0x53f6f0
 void ResetTerrainTargets(void)
 {
     int i;
 
-    Unknown538880();
-    Unknown538230();
+    RestoreLodStreams();
+    ResetStreams();
     for (i = 0; i < 72; i++) {
         g_TerrainTargets[i].key = -1;
         g_TerrainTargets[i].level = -1;

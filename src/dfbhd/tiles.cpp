@@ -9,10 +9,17 @@
 #include <stdio.h>
 #include <iostream>
 #include "pdef.h"
+// render.h declares SetStreamColors (0x5379f0, rstream2.cpp) with a CColor
+// ambient colour. The callers here show a GColor (no copy constructor):
+// the copy of a local is `mov; push` (DrawWorldTerrain 0x543110). The
+// declaration below replaces that of render.h.
+#define SetStreamColors SetStreamColors_render
 #include "render.h"
+#undef SetStreamColors
 #include "render1.h"
 #include "ptrlist.h"
 #include "terrain.h"
+#include "filefind.h"
 
 // The empty method of CLod that the renderer calls (the link folded it
 // into 0x5382e0).
@@ -40,10 +47,55 @@ void Unknown5348e0(void);                                    // 0x5348e0
 void Unknown534810(void);                                    // 0x534810
 }
 
+extern "C" {
+void SetStreamColors(CColor fog, GColor ambient);            // 0x5379f0
+void DrawTerrainMain(TERRAINVIEW *v);                       // 0x53ae80
+void TerrainFn53f720(TERRAINVIEW *v);                        // 0x53f720
+void TerrainFn53f750(int *lo, int *hi);                      // 0x53f750
+void TerrainFn53f790(TERRAINVIEW *v);                        // 0x53f790
+void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, int a, int b); // 0x4fbed0
+void Unknown5244a0(void);                                    // 0x5244a0
+void Unknown520c50(int a);                                   // 0x520c50
+void Unknown535810(int shadows);                             // 0x535810
+void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
+void RenderEnvFace(int unused, int face, int size);          // 0x4b6cd0
+void DrawTerrainScene(void);
+void DrawTerrainZoom(int zoom);
+void DrawTerrainLit(int zoom);
+void DrawTerrainLit2(void);
+void DrawTerrainLitAt(int a, int b);
+void DrawTerrainLitAt2(int a, int b);
+void DrawTerrainNear(void);
+void DrawTerrainLitNear(void);
+void DrawLodView(void);
+void DrawLodViewAt(int unused, int a, int b);
+void SetSeaView(int a, int forced);
+void UpdateEnvMap(void);
+void DrawShadowPass(void);
+void DrawWorldTerrain(void);
+}
+
+extern "C" int g_WaterLevel;                                 // 0xb63374
+extern "C" int g_SkyColor;                                   // 0xb63504
+extern "C" int g_ShotFlags;                                  // 0x95b9e8
+extern "C" OBJECT *g_Player;                                 // 0x96c290
+extern "C" int g_EnvPos[3];                                  // 0x9fb13c
+extern "C" unsigned char g_LightsOff;                        // 0x9f2f0e
+extern "C" int g_Unknown96c4bc;                              // 0x96c4bc
+extern "C" int g_Unknown7f2dd0;                              // 0x7f2dd0
+extern "C" int g_Unknown7f2dd4;                              // 0x7f2dd4
+extern "C" int g_Unknowne90a0c;                              // 0xe90a0c
+extern "C" int g_EnvLocked;                                  // 0xe8ef38
+extern "C" int g_SeaVisible;                                 // 0xe8ef40
+extern "C" int g_SeaDrawn;                                   // 0xe8ef44
+extern "C" int g_TerrainHi;                                  // 0xe907f0
+extern "C" int g_TerrainLo;                                  // 0xe907f4
+extern "C" int g_SeaForced;                                  // 0xe91914
 extern "C" int g_ShadowLevel;                                // 0x9f20c4
 extern "C" int g_LodDist;                                    // 0xb635a8
 extern "C" int g_FogColor;                                   // 0xb63474
-extern "C" CColor g_AmbientColor;                            // 0xb634a4
+extern "C" unsigned long g_AmbientColor;                            // 0xb634a4
 extern "C" int g_FarClip;                                    // 0xb63584
 extern "C" char g_Camera[];                                 // 0x715930 (VIEWCAM)
 #define g_ViewCam (*(VIEWCAM *)g_Camera)
@@ -167,6 +219,348 @@ void DrawTerrainView(void)
     v.unknown70 = 0;
     DrawTerrain(&v);
 }
+
+// 0x542720: the terrain from the camera; is the sea visible (the eye or
+// the far point under the level of the water)?
+// near: the schedule of the float conversions (as DrawTerrainView).
+void DrawTerrainScene(void)
+{
+    TERRAINVIEW v;
+    int lo, hi;
+
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    v.farclip = (float)(g_FarClip >> 16);
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    DrawTerrainMain(&v);
+    TerrainFn53f750(&lo, &hi);
+    if (lo > g_WaterLevel && hi > g_WaterLevel)
+        g_SeaVisible = 0;
+    else
+        g_SeaVisible = 1;
+    if (g_SeaForced)
+        g_SeaVisible = 1;
+    g_TerrainLo = lo;
+    g_TerrainHi = hi;
+}
+
+// 0x542800
+// near: the schedule of the float conversions (as DrawTerrainView).
+void DrawTerrainZoom(int zoom)
+{
+    TERRAINVIEW v;
+
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    if (zoom)
+        v.unknown54 = 1.33f;
+    v.farclip = (float)(g_FarClip >> 16);
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    TerrainFn53f720(&v);
+}
+
+// 0x5428b0
+void DrawTerrainLit(int zoom)
+{
+    float x, y, z;
+    TERRAINVIEW v;
+
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
+    Unknown5244a0();
+    Ghw_SetBlendMode(0);
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    if (zoom)
+        v.unknown54 = 1.66f;
+    v.farclip = 0.0f;
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    TerrainFn53f790(&v);
+    if (g_ShadowLevel > 0)
+        DrawShadows();
+}
+
+// 0x5429d0
+void DrawTerrainLit2(void)
+{
+    float x, y, z;
+    TERRAINVIEW v;
+
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
+    Unknown5244a0();
+    Ghw_SetBlendMode(0);
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    v.farclip = 0.0f;
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 1;
+    TerrainFn53f790(&v);
+    if (g_ShadowLevel > 0)
+        DrawShadows();
+}
+
+// 0x542af0
+void DrawTerrainLitAt(int a, int b)
+{
+    float x, y, z;
+    TERRAINVIEW v;
+
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrixAt(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f), a, b);
+    Unknown5244a0();
+    Ghw_SetBlendMode(0);
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    v.farclip = 0;
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    TerrainFn53f790(&v);
+    if (g_ShadowLevel > 0)
+        DrawShadows();
+}
+
+// 0x542c00
+void DrawTerrainLitAt2(int a, int b)
+{
+    float x, y, z;
+    TERRAINVIEW v;
+
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrixAt(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f), a, b);
+    Unknown5244a0();
+    Ghw_SetBlendMode(0);
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 1.0f;
+    v.farclip = 0.0f;
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 1;
+    v.unknown6c = 100;
+    v.unknown70 = 1;
+    TerrainFn53f790(&v);
+    if (g_ShadowLevel > 0)
+        DrawShadows();
+}
+
+// 0x542d20
+// near: the schedule of the float conversions (as DrawTerrainView).
+void DrawTerrainNear(void)
+{
+    TERRAINVIEW v;
+
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    v.eye.y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    v.eye.z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 0.1f;
+    v.farclip = (float)(g_FarClip >> 16);
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 0;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    TerrainFn53f720(&v);
+}
+
+// 0x542dc0
+void DrawTerrainLitNear(void)
+{
+    float x, y, z;
+    TERRAINVIEW v;
+
+    x = (float)-g_ViewCam.pos.y * (1.0f / 65536.0f);
+    y = (float)g_ViewCam.pos.z * (1.0f / 65536.0f);
+    z = (float)g_ViewCam.pos.x * (1.0f / 65536.0f);
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
+    Unknown5244a0();
+    Ghw_SetBlendMode(0);
+    v.matrix = g_ViewCam.matrix;
+    v.eye.x = x;
+    v.eye.y = y;
+    v.eye.z = z;
+    v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
+    v.unknown54 = 0.1f;
+    v.farclip = (float)(g_FarClip >> 16);
+    v.unknown5c = 0;
+    v.unknown60 = 0;
+    v.unknown64 = 0;
+    v.unknown68 = 0;
+    v.unknown6c = 100;
+    v.unknown70 = 0;
+    TerrainFn53f790(&v);
+}
+
+// 0x542ec0
+void DrawLodView(void)
+{
+    Unknown4fd330();
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrix(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f));
+    DrawLod();
+}
+
+// 0x542f10
+void DrawLodViewAt(int unused, int a, int b)
+{
+    Unknown4fd330();
+    SetViewport3D(g_ViewCam.x0, g_ViewCam.y0, g_ViewCam.x1 - g_ViewCam.x0 + 1,
+                  g_ViewCam.y1 - g_ViewCam.y0 + 1);
+    SetViewMatrixAt(&g_ViewCam.matrix, (float)g_ViewCam.fov * (1.0f / 65536.0f), a, b);
+    DrawLod();
+}
+
+// 0x542f70
+void SetSeaView(int a, int forced)
+{
+    if (g_SeaVisible) {
+        Unknown520c50(a);
+        g_SeaDrawn = 1;
+        g_SeaForced = forced;
+    } else
+        g_SeaForced = forced;
+}
+
+// 0x542fb0: the faces of the cube map of the environment, from above the
+// player.
+void UpdateEnvMap(void)
+{
+    float x, y, z;
+    GHWCAPS caps;
+    int n, i, gz;
+
+    Ghw_GetDeviceCaps(&caps);
+    if (!caps.rangeFog || !*(int *)&caps.m_18[0x24 - 0x18])
+        return;
+    n = 0;
+    if (g_ShotFlags || g_Unknowne90a0c <= 6)
+        n = 6;
+    for (i = n; i > 0; i--) {
+        if (!g_EnvLocked) {
+            g_EnvPos[2] = g_Player->pos.x;
+            g_EnvPos[1] = g_Player->pos.y;
+            g_EnvPos[0] = g_Player->pos.z + 0x10000;
+            gz = GroundZ(g_EnvPos[2], g_EnvPos[1]) + 0xa0000;
+            if (g_EnvPos[0] < gz)
+                g_EnvPos[0] = gz;
+        }
+        x = (float)-g_EnvPos[1] * (1.0f / 65536.0f);
+        y = (float)g_EnvPos[0] * (1.0f / 65536.0f);
+        z = (float)g_EnvPos[2] * (1.0f / 65536.0f);
+        SetLightsOff(1);
+        RenderCubeMap(x, y, z, RenderEnvFace);
+        SetLightsOff(g_LightsOff);
+    }
+    g_Unknowne90a0c += n;
+}
+
+// 0x5430d0
+void DrawShadowPass(void)
+{
+    int on = 1, saved;
+
+    if (!g_ShadowLevel)
+        on = 0;
+    saved = g_Unknown7f2dd4;
+    g_Unknown7f2dd4 = 0;
+    Unknown535810(on);
+    g_Unknown7f2dd4 = saved;
+}
+
+// 0x543110
+void DrawWorldTerrain(void)
+{
+    SetLightsOff(g_LightsOff);
+    DrawShadowPass();
+    g_SeaDrawn = 0;
+    DrawTerrainScene();
+    if (g_SeaVisible)
+        DrawOcean();
+    UpdateEnvMap();
+    ((CLodEx *)&g_Lod)->Nop();
+    if (g_Unknown96c4bc && !g_Unknown7f2dd0) {
+        GColor c = g_AmbientColor;
+        ((unsigned char *)&c)[2] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[2] * 0.3984375f
+            + ((unsigned char *)&c)[2] * 0.25f);
+        ((unsigned char *)&c)[1] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[1] * 0.3984375f
+            + ((unsigned char *)&c)[1] * 0.25f);
+        ((unsigned char *)&c)[0] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[0] * 0.3984375f
+            + ((unsigned char *)&c)[0] * 0.25f);
+        SetTerrainFog(g_FogColor, c);
+        SetStreamColors(g_FogColor, c);
+    } else {
+        SetTerrainFog(g_FogColor, g_AmbientColor);
+        SetStreamColors(g_FogColor, g_AmbientColor);
+    }
+}
 extern "C" {
 void Unknown497f50(void);                                    // 0x497f50
 void Unknown4f56e0(void);                                    // 0x4f56e0
@@ -191,30 +585,6 @@ void SetLodDist(int d);
 
 extern "C" int g_Unknown7c72c0;                              // 0x7c72c0
 extern "C" char g_NoText[];                                  // 0x71e014
-
-// The search of the files of a directory (0x11c bytes).
-struct FINDINFO {
-    int found;                                  // +0x00
-    int unknown04;
-    int unknown08;
-    char name[0x100];                           // +0x0c
-};
-
-class FileFind {
-public:
-    char *unknown00;                            // +0x00
-    int unknown04;
-    int unknown08;
-    int found;                                  // +0x0c
-    int unknown10;                              // +0x10
-    int unknown14;                              // +0x14
-    char name[0x100];                           // +0x18
-    char *unknown118;                           // +0x118
-
-    FileFind();                                                  // 0x543560
-    ~FileFind();                                                 // 0x5435c0
-    int Get(FINDINFO *f);                                        // 0x543b90
-};
 
 // 0x5432c0
 void UpdateTerrainLights(void)
@@ -298,6 +668,19 @@ FileFind::~FileFind()
         delete unknown00;
     if (unknown118)
         delete unknown118;
+}
+
+// 0x543b70
+char *FileFind::Lock()
+{
+    unknown04 = 1;
+    return unknown00;
+}
+
+// 0x543b80
+void FileFind::Unlock()
+{
+    unknown04 = 0;
 }
 
 // 0x543b90

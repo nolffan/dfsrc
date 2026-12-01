@@ -58,6 +58,41 @@ int InSector(int x, int y, int r)
     return 0;
 }
 
+// 0x5407f0: the flags of the tile at (x, y) of the map of 16 blocks.
+// near: as GroundZ (registers, the order of the first loads).
+extern "C" int BlockTileFlags(int x, int y)
+{
+    unsigned char *flags = g_TileFlags;
+    int bx;
+    int by;
+    int ny;
+    int n;
+    int px;
+    int py;
+    int shift;
+
+    if (!flags)
+        return 0;
+    bx = (x >> 25) - g_BlockX0;
+    ny = -y;
+    by = (ny >> 25) - g_BlockY0;
+    if (bx & g_BlockXMask)
+        bx = ~(bx >> 31);
+    if (by & g_BlockYMask)
+        by = ~(by >> 31);
+    n = g_Blocks[(by & 15) * 16 + (bx & 15)] - 1;
+    if (n < 0)
+        return 0;
+    px = (x >> 16) & 0x1ff;
+    py = (ny >> 16) & 0x1ff;
+    if (n & 1)
+        py += 0x200;
+    if (n & 2)
+        px += 0x200;
+    shift = 10 - g_TileFlagsShift;
+    return flags[(py >> shift) * g_TileFlagsPitch + (px >> shift)];
+}
+
 // 0x5408b0
 int TileFlagsAt(int x, int y)
 {

@@ -15,14 +15,22 @@
 #include <fstream>
 #include "object.h"
 #include "pdef.h"
+#include "filefind.h"
 
 extern "C" void *mem_HeapFree(HEAP *heap, void *p);         // 0x563e50
 struct IDirect3DDevice8;
 IDirect3DDevice8 *Ghw_GetDevice();                           // 0x5aaf80 (glib.h)
 int Ghw_DestroyTexture(GTexture *t);              // 0x5a9a90 (glib.h)
+void Ghw_Log(const char *msg);                               // 0x5aaff0 (glib.h)
+class GMaterial;
+GMaterial *Ghw_GetMaterial(int which);                       // 0x5a92e0 (glib.h)
+int Ghw_SelectMaterial(GMaterial *m, DWORD flags);           // 0x5a9ca0 (glib.h)
+void Ghw_Draw2D(int a, int b, int c);                        // 0x5aabd0 (glib.h)
+void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0 (glib.h)
 
 D3DXVECTOR3 g_PtlLightDir(-0.577f, -0.577f, 0.577f);        // 0xe91b38 (0x54b440)
 D3DXVECTOR3 g_PtlAxis(1.0f, 0.0f, 0.0f);                     // 0xe91b18 (0x54b460)
+extern D3DXVECTOR3 g_PtlViewDir;                             // 0xe91b28
 
 // The copies of the inline functions of PtrList that are not inlined
 // (0x551c00..0x552030): the image has them in this object. Their callers
@@ -55,6 +63,12 @@ _ParticleDef *NewPtlDef(int kind)
 
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
 int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
+
+// 0x54b9a0
+int _ParticleManager::Ready()
+{
+    return ready;
+}
 
 // 0x54b9b0
 void _ParticleManager::SetReady(int r)
@@ -100,6 +114,43 @@ _PtlEmitter *CreateEmitter(_ParticleManager *m, int a)
     return new _PtlEmitter(a, m);
 }
 
+// 0x54bc30: the reference to the texture file name of the format; a new
+// one if there is none.
+// near: the result of the new is in edx, retail moves it to esi before the
+// join of the null test (registers).
+PTLTEXREF *_ParticleManager::AddTexture(char *name, int format)
+{
+    PTLTEXREF *r;
+
+    for (r = (PTLTEXREF *)texrefs.GetFirst(1); r; r = (PTLTEXREF *)texrefs.GetNext()) {
+        if (format == r->format && !_stricmp(r->name, name))
+            goto found;
+    }
+    r = new PTLTEXREF(name, format);
+    texrefs.AddTail(r);
+found:
+    r->refs++;
+    return r;
+}
+
+// 0x54bd20: the size of the texture file of r.
+int _ParticleManager::TextureSize(PTLTEXREF *r)
+{
+    FileFind f;
+    FINDINFO info;
+    char file[0x104];
+
+    strcpy(file, path);
+    strcat(file, r->name);
+    if (f.Find(file, 1)) {
+        f.Get(&info);
+        r->width = info.unknown04;
+        r->height = info.unknown08;
+        return 1;
+    }
+    return 0;
+}
+
 // 0x54c2d0: frees the textures; clears the entries of the second list.
 // near: one register in the second loop (eax for ecx).
 void _ParticleManager::FreeTextures()
@@ -112,7 +163,7 @@ void _ParticleManager::FreeTextures()
         delete t;
     }
     textures.RemoveAll();
-    for (p = (int *)unknown1c4[0].GetFirst(1); p; p = (int *)unknown1c4[0].GetNext())
+    for (p = (int *)texrefs.GetFirst(1); p; p = (int *)texrefs.GetNext())
         *p = 0;
 }
 
@@ -142,6 +193,26 @@ _ParticleEffect *_ParticleManager::Spawn(_ParticleDef *def, D3DXVECTOR3 *pos, D3
     }
     e->SetVel(dir);
     return e;
+}
+
+// 0x54c4a0: frees all the effects (the log function can keep one).
+void _ParticleManager::FreeEffects()
+{
+    PtrNode *n;
+    _ParticleEffect *e;
+    int keep;
+
+    while (effects.Count()) {
+        n = effects.First(1);
+        e = (_ParticleEffect *)n->data;
+        effects.Remove(n);
+        keep = 1;
+        if (logfn && !logfn(this, 1, (char *)e, logdata))
+            keep = 0;
+        e->Free();
+        if (keep && e)
+            delete e;
+    }
 }
 
 // 0x54c5c0
@@ -188,6 +259,41 @@ int _ParticleManager::LoadDefs(char *buf, int len, char *name)
     return ParseDefs(f, name);
 }
 
+// 0x54f620
+PTLPARTICLEDATA::PTLPARTICLEDATA()
+{
+}
+
+// 0x54f6b0
+PTLPARTDEF::PTLPARTDEF()
+{
+}
+
+// 0x54f700: makes the tables with flags again from their tables, and
+// checks the definitions.
+int _ParticleManager::Restart()
+{
+    int ok = 1;
+    PtrNode *n;
+    _PtlTableDef *t, *base;
+
+    for (n = tables.First(1); n && !n->sentinel; n = n->next) {
+        t = (_PtlTableDef *)n->data;
+        if (t->flags) {
+            base = FindTable(t->Name(), 0);
+            if (base)
+                t->Fill(base);
+        }
+    }
+    for (n = defs.First(1); n && !n->sentinel; n = n->next)
+        if (!((_ParticleDef *)n->data)->Vf08())
+            ok = 0;
+    for (n = unknown104.First(1); n && !n->sentinel; n = n->next)
+        if (!((_ParticleDef *)n->data)->Vf08())
+            ok = 0;
+    return ok;
+}
+
 // 0x54f840: the definition of the second list whose name is name.
 _ParticleDef *_ParticleManager::FindDef2(char *name)
 {
@@ -204,14 +310,12 @@ _ParticleDef *_ParticleManager::FindDef2(char *name)
 
 // 0x54f8a0: the table name with the flags; made from the table without
 // flags when there is none.
-// near: retail has an EH frame for the new (and other code); todo.
+// near: retail has an EH frame for the new (as Clone 0x5568e0).
 _PtlTableDef *_ParticleManager::FindTable(char *name, int flags)
 {
     PtrNode *n;
     _PtlTableDef *t;
     _PtlTableDef *base = 0;
-    int i;
-    unsigned char v;
 
     for (n = tables.First(1); n && !n->sentinel; n = n->next) {
         t = (_PtlTableDef *)n->data;
@@ -224,18 +328,7 @@ _PtlTableDef *_ParticleManager::FindTable(char *name, int flags)
     }
     if (!base)
         return 0;
-    t = new _PtlTableDef(flags);
-    strcpy(t->name, base->Name());
-    t->mgr = this;
-    for (i = 0; i < 0x100; i++) {
-        v = base->data[i];
-        if (t->flags & 1)
-            v = 0xff - v;
-        if (t->flags & 2)
-            t->data[0xff - i] = v;
-        else
-            t->data[i] = v;
-    }
+    t = new _PtlTableDef(base, flags, this);
     tables.AddTail(t);
     return t;
 }
@@ -258,11 +351,199 @@ int _ParticleManager::ResolveTable(PTLTABLEREF *r)
     return 1;
 }
 
+// 0x54fa90: the vertex and index buffers of the particles (after a reset
+// of the device).
+void _ParticleManager::InitGfx()
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    PtrNode *n, *m;
+
+    if (!dev)
+        return;
+    maxParticles = 10000;
+    if (dev->CreateVertexBuffer(0x111700, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, 0,
+                                D3DPOOL_DEFAULT, &vb) < 0) {
+        Ghw_Log("_ParticleManager::InitGfx()  failed to create vertex buffer\n");
+        return;
+    }
+    if (dev->CreateIndexBuffer(maxParticles * 12, D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC,
+                               D3DFMT_INDEX16, D3DPOOL_DEFAULT, &ib) < 0) {
+        Ghw_Log("_ParticleManager::InitGfx()  failed to create index buffer\n");
+        return;
+    }
+    for (n = effects.First(1); n && !n->sentinel; n = n->next) {
+        _ParticleEffect *e = (_ParticleEffect *)n->data;
+        for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
+            ((_PtlEmitter *)m->data)->Vf34();
+    }
+}
+
+// 0x54fb70: frees the buffers of the particles (before a reset of the
+// device).
+void _ParticleManager::FreeGfx()
+{
+    PtrNode *n, *m;
+
+    Ghw_GetDevice();
+    Fn550710(0);
+    if (vb)
+        vb->Release();
+    vb = 0;
+    if (ib)
+        ib->Release();
+    ib = 0;
+    for (n = effects.First(1); n && !n->sentinel; n = n->next) {
+        _ParticleEffect *e = (_ParticleEffect *)n->data;
+        for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
+            ((_PtlEmitter *)m->data)->Vf30();
+    }
+}
+
+// 0x54fc10: the transforms and the vertex shader of the particles.
+void _ParticleManager::BeginDraw()
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DXMATRIX m, proj, view;
+
+    D3DXMatrixIdentity(&m);
+    dev->SetTransform(D3DTS_WORLD, &m);
+    dev->GetTransform(D3DTS_VIEW, &view);
+    dev->GetTransform(D3DTS_PROJECTION, &proj);
+    D3DXMatrixMultiply(&m, &view, &proj);
+    D3DXMatrixTranspose(&m, &m);
+    dev->SetVertexShaderConstant(0, &m, 4);
+    dev->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
+    unknown80 = 0;
+    unknown84 = 0;
+    unknown88 = 0;
+    unknown74 = 0;
+    unknown9c = 0;
+    unknowna0 = 0;
+    curTex = 0;
+}
+
+// 0x54fd40: selects the texture t (its blend and its material).
+int _ParticleManager::SetTexture(PtlTexture *t, int n)
+{
+    if (unknown88)
+        unknown84 -= n;
+    Fn550710(0);
+    Ghw_GetDevice();
+    if (!t) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x10500000);
+        curTex = t;
+        return 1;
+    }
+    Ghw_Draw2D(1, 3, 0);
+    switch (t->kind) {
+    case 1:
+    case 2:
+    case 6:
+        Ghw_SetBlendMode(2);
+        break;
+    case 4:
+        Ghw_SetBlendMode(3);
+        break;
+    case 5:
+        Ghw_SetBlendMode(1);
+        break;
+    default:
+        Ghw_SetBlendMode(0);
+        break;
+    }
+    Ghw_SelectMaterial(t->mat, 0x500000);
+    curTex = t;
+    return 1;
+}
+
 // 0x54fe10
 void _ParticleManager::EndDraw()
 {
     Ghw_GetDevice();
     Fn550710(0);
+}
+
+// Draws the emitters of the effect in the pass.
+inline void _ParticleEffect::Draw(int pass)
+{
+    PtrNode *n;
+
+    if (unknown64)
+        for (n = emitters.First(1); n && !n->sentinel; n = n->next)
+            ((_PtlEmitter *)n->data)->Draw(pass);
+}
+
+// 0x54fe30: draws the effects in two passes.
+// near: retail calls the copy of PtrList::Head (0x551c00) in the first
+// loop of the emitters (the inline Draw); here it is inlined.
+void _ParticleManager::DrawEffects(D3DXMATRIX *v)
+{
+    PtrNode *n, *m;
+    _ParticleEffect *e;
+
+    unknown18 = 0;
+    unknown38 = 0;
+    unknown6c = 0;
+    view = *(PTLMATRIX *)v;
+    g_PtlViewDir.x = view.m[8];
+    g_PtlViewDir.y = view.m[9];
+    g_PtlViewDir.z = view.m[10];
+    pass = 0;
+    unknown78 = 0;
+    for (n = effects.First(1); n && !n->sentinel; n = n->next)
+        ((_ParticleEffect *)n->data)->Draw(pass);
+    Fn550850();
+    Fn550710(0);
+    pass = 1;
+    unknown78 = 0;
+    for (n = effects.First(1); n && !n->sentinel; n = n->next) {
+        e = (_ParticleEffect *)n->data;
+        if (e->unknown64)
+            for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
+                ((_PtlEmitter *)m->data)->Draw(pass);
+    }
+    Fn550850();
+}
+
+// A vertex of the debug lines (D3DFVF_XYZRHW | D3DFVF_DIFFUSE).
+struct PTLLINEVERTEX {
+    float x, y, z, rhw;
+    unsigned long color;
+};
+
+// 0x5502d0: the outline of the box (lo, hi) on the screen.
+void _ParticleManager::DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long color)
+{
+    PTLLINEVERTEX v[5];
+    IDirect3DDevice8 *dev;
+    IDirect3DBaseTexture8 *tex;
+    DWORD shader;
+    DWORD zfunc;
+
+    v[0].z = lo->z;
+    v[0].rhw = 0.5f;
+    v[0].color = color;
+    v[1] = v[2] = v[3] = v[0];
+    v[0].x = lo->x;
+    v[0].y = lo->y;
+    v[1].x = hi->x;
+    v[1].y = lo->y;
+    v[2].x = hi->x;
+    v[2].y = hi->y;
+    v[3].x = lo->x;
+    v[3].y = hi->y;
+    v[4] = v[0];
+    dev = Ghw_GetDevice();
+    dev->GetTexture(0, &tex);
+    dev->GetVertexShader(&shader);
+    dev->GetRenderState(D3DRS_ZFUNC, &zfunc);
+    dev->SetTexture(0, 0);
+    dev->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+    dev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+    dev->DrawPrimitiveUP(D3DPT_LINESTRIP, 4, v, sizeof(PTLLINEVERTEX));
+    dev->SetTexture(0, tex);
+    dev->SetVertexShader(shader);
+    dev->SetRenderState(D3DRS_ZFUNC, zfunc);
 }
 
 // 0x550bf0: the order of two particles by the difference of two of their
@@ -291,10 +572,101 @@ int CompareFloat(const void *a, const void *b)
     return 0;
 }
 
+// 0x551330: a flat box at the marker.
+void _ParticleManager::DrawMarker(PTLMARKER *m)
+{
+    D3DXVECTOR3 lo = *(D3DXVECTOR3 *)&m->pos;
+    D3DXVECTOR3 hi;
+
+    lo.x -= m->w;
+    lo.y -= m->h;
+    hi = *(D3DXVECTOR3 *)&m->pos;
+    hi.x += m->w;
+    hi.y += m->h;
+    DrawBox(&lo, &hi, 0xff00ff00);
+}
+
+typedef _PtlEmitter *(*PTLFACTORY)(int a, _PtlParticleDef *def, int b);
+
+// 0x5513a0: a new effect with an emitter for each particle definition.
+// near: one register (eax for ecx) in the step of the loop.
+_ParticleEffect *_PtlEffectDef::Create()
+{
+    _ParticleEffect *e;
+    _PtlParticleDef *pd;
+    PTLHANDLER *h;
+    _PtlEmitter *em;
+
+    if (!unknown14c)
+        return 0;
+    e = new _ParticleEffect(this, (_ParticleManager *)unknown04);
+    for (pd = (_PtlParticleDef *)pdefs.GetFirst(1); pd; pd = (_PtlParticleDef *)pdefs.GetNext()) {
+        h = (PTLHANDLER *)pd->unknown04;
+        if (h) {
+            em = ((PTLFACTORY)h->fn)(pd->unknown1244, pd, h->unknown10);
+            if (em)
+                e->emitters.AddTail(em);
+        }
+    }
+    return e;
+}
+
+// 0x5514a0: finds the particle definitions of the effect by their names.
+int _PtlEffectDef::Vf08()
+{
+    int i;
+    _ParticleDef *def;
+
+    pdefs.RemoveAll();
+    unknown14c = 0;
+    for (i = 0; i < numdefs; i++) {
+        def = ((_ParticleManager *)unknown04)->FindDef2(defnames[i]);
+        if (!def) {
+            ((_ParticleManager *)unknown04)->Log("UNRESOLVED: EFFDEF %s missing PARDEF %s",
+                                                 Name(), defnames[i]);
+            pdefs.RemoveAll();
+            return 0;
+        }
+        if (!def->Vf08()) {
+            pdefs.RemoveAll();
+            return 0;
+        }
+        pdefs.AddTail(def);
+    }
+    unknown14c = 1;
+    return 1;
+}
+
 // 0x5515a0
 int _PtlEffectDef::Vf0c()
 {
     return unknown14c;
+}
+
+// 0x5515b0: writes the definition to a definition file.
+int _PtlEffectDef::Save(void *file)
+{
+    FILE *f = (FILE *)file;
+    char *s;
+    int i;
+
+    fprintf(f, "\n[effectdef]\n{\n");
+    fprintf(f, "\tid = %s;\n", name);
+    for (i = 0; i < numdefs; i++) {
+        if (unknown14c)
+            s = ((_ParticleDef *)pdefs.GetNode(i)->data)->Name();
+        else
+            s = defnames[i];
+        if (i == 0)
+            fprintf(f, "\tpdefs = ");
+        fprintf(f, "%s", s);
+        if (i == numdefs - 1)
+            fprintf(f, ";\n");
+        else
+            fprintf(f, ", ");
+    }
+    fprintf(f, "\n}\n");
+    return 1;
 }
 
 // 0x551c60
@@ -309,6 +681,30 @@ void PtlArray::Free()
     mem_HeapFree(heap, data);
 }
 
+// 0x5531c0
+void *PtlArray::Get(int i)
+{
+    if (i < capacity)
+        return data + elemsize * i;
+    if (!Reserve(i + 1))
+        return 0;
+    return Get(i);
+}
+
+// 0x5532d0
+_ParticleEffect::~_ParticleEffect()
+{
+    _PtlEmitter *em;
+
+    if (fn)
+        ((void (*)(_ParticleEffect *, WEAPON *))fn)(this, data);
+    for (em = (_PtlEmitter *)emitters.GetFirst(1); em; em = (_PtlEmitter *)emitters.GetNext())
+        delete em;
+    emitters.RemoveAll();
+    if (owner && this == *(_ParticleEffect **)((char *)owner + 0x230))
+        *(_ParticleEffect **)((char *)owner + 0x230) = 0;
+}
+
 // 0x553420
 void _ParticleEffect::SetCallback(int f, WEAPON *d)
 {
@@ -321,6 +717,36 @@ void _ParticleEffect::Free()
 {
     while (emitters.Count())
         RemoveEmitter(emitters.First(1));
+}
+
+// 0x5535a0: moves the emitters to pos.
+// near: retail calls the copy of the constructor D3DXVECTOR3(x, y, z)
+// (0x5536a0) for the first sum; here every operator is inlined.
+void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
+{
+    PtrNode *n;
+    _PtlEmitter *em;
+
+    for (n = emitters.First(1); n && !n->sentinel; n = n->next) {
+        em = (_PtlEmitter *)n->data;
+        D3DXVECTOR3 d = *pos - (D3DXVECTOR3 &)em->pos;
+        (D3DXVECTOR3 &)em->pos = *pos;
+        (D3DXVECTOR3 &)em->unknowne0 = (D3DXVECTOR3 &)em->unknowne0 + d;
+        (D3DXVECTOR3 &)em->unknownd4 += d;
+    }
+}
+
+// 0x553940: turns the emitters that run.
+void _ParticleEffect::SetDir(D3DXVECTOR3 *dir, D3DXVECTOR3 *up)
+{
+    PtrNode *n;
+    _PtlEmitter *em;
+
+    for (n = emitters.First(1); n && !n->sentinel; n = n->next) {
+        em = (_PtlEmitter *)n->data;
+        if (!em->stopped)
+            em->Aim(dir, up, 0, 0, -1, 0, 0);
+    }
 }
 
 // 0x553990: stops the emitters.
@@ -428,6 +854,44 @@ void _PtlEmitter::GetInfo(int *a, int *b, int *c, int *d)
     }
 }
 
+// 0x5568e0: a copy of the table with another name.
+// near: our code sets one more EH state in the constructor, and the
+// operands of the load of src->data[i] are swapped (registers).
+_PtlTableDef *_PtlTableDef::Clone(char *n)
+{
+    _PtlTableDef *t = new _PtlTableDef(this, 0, mgr);
+
+    t->SetName(n);
+    t->SetClass(GetClass());
+    mgr->tables.AddTail(t);
+    return t;
+}
+
+// 0x556a00: writes the table to a definition file.
+int _PtlTableDef::Save(void *file)
+{
+    FILE *f = (FILE *)file;
+    char key[0x10];
+    int i, j;
+
+    if (!flags) {
+        fprintf(f, "\n[tabledef]\n{\n");
+        fprintf(f, "\tid = %s;\n", name);
+        for (i = 0; i < 32; i++) {
+            sprintf(key, "tl%d", i + 1);
+            fprintf(f, "\t%s = ", key);
+            for (j = 0; j < 8; j++) {
+                fprintf(f, "%u", data[i * 8 + j]);
+                if (j < 7)
+                    fprintf(f, ", ");
+            }
+            fprintf(f, ";\n");
+        }
+        fprintf(f, "\n}\n");
+    }
+    return 1;
+}
+
 // 0x556af0: the flags of a text: 2 for "reverse", 1 for "invert".
 int ParseFlags(char *s)
 {
@@ -449,6 +913,24 @@ void SplitTableRef(PTLTABLEREF *r)
         *p++ = 0;
         r->unknown40 = ParseFlags(p);
     }
+}
+
+// 0x556b90: the blend of a texture by its name.
+int ParseBlend(char *s)
+{
+    if (strstr(s, "additive"))
+        return 1;
+    if (strstr(s, "blend"))
+        return 0;
+    if (strstr(s, "premult"))
+        return 2;
+    if (strstr(s, "bump"))
+        return 3;
+    if (strstr(s, "mod"))
+        return 4;
+    if (strstr(s, "mod2x"))
+        return 5;
+    return strstr(s, "bumpadd") ? 6 : 0;
 }
 
 // 0x556c50

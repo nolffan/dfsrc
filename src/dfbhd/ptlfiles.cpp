@@ -280,7 +280,7 @@ void ResetParticles(void)
 // 0x55c820
 void UpdateParticles(void)
 {
-    g_ParticleManager->Update();
+    g_ParticleManager->FreeEffects();
 }
 
 // 0x55cac0: draws the effects, seen from the camera.
@@ -407,7 +407,7 @@ void RestartParticles(void)
 // 0x55cea0
 void ParticlesLost(void)
 {
-    g_ParticleManager->Lost();
+    g_ParticleManager->InitGfx();
 }
 
 // 0x55ceb0
@@ -419,7 +419,7 @@ void FreeParticleTextures(void)
 // 0x55cec0
 void ParticlesRestore(void)
 {
-    g_ParticleManager->Restore();
+    g_ParticleManager->FreeGfx();
 }
 
 // 0x55d190

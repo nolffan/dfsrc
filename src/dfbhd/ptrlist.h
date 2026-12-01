@@ -25,6 +25,7 @@ public:
     int count;                                  // +0x2c
 
     PtrList();                                                   // 0x543bf0
+    ~PtrList() { RemoveAll(); }
     void RemoveAll();                                            // 0x543c20
     PtrNode *Insert(void *data, PtrNode *before);                // 0x543c80
     PtrNode *AddTail(void *data);                                // 0x543cf0

@@ -13,7 +13,11 @@
 struct VIEWCAM {
     int unknown00;
     VECTOR pos;                                 // +0x04
-    char unknown10[0xfc - 0x10];
+    char unknown10[0x24 - 0x10];
+    int x0, y0, x1, y1;                         // +0x24, the viewport
+    char unknown34[0x3c - 0x34];
+    int fov;                                    // +0x3c (16.16)
+    char unknown40[0xfc - 0x40];
     D3DXMATRIX matrix;                          // +0xfc, the view matrix
 };
 
@@ -21,7 +25,8 @@ struct VIEWCAM {
 struct TERRAINVIEW {
     D3DXMATRIX matrix;                          // +0x00
     D3DXVECTOR3 eye;                            // +0x40
-    int unknown4c[2];
+    float fov;                                  // +0x4c
+    int unknown50;
     float unknown54;                            // +0x54
     float farclip;                              // +0x58
     int unknown5c;
@@ -43,11 +48,12 @@ void FreeTerrainBuffers(void);                               // 0x53d2a0
 void ReleaseTerrainBuffers(void);                            // 0x53d300
 void RestoreTerrainStates(void);                             // 0x53d310
 void CreateTerrainBuffers(void);                             // 0x53d340
-void SetTerrainFog(CColor fog, CColor ambient);              // 0x53d3d0
+void SetTerrainFog(CColor fog, GColor ambient);              // 0x53d3d0
 void LoadTerrainTextures(void);                              // 0x53d580
 void ResetTerrainMaps(void);                                 // 0x53f5e0
 void ResetTerrainState(void);                                // 0x53f7d0
 // polytrnmp.cpp
+int GroundZ(int x, int y);                                   // 0x540900
 void LoadTerrainMaps(void);                                  // 0x5417a0
 }
 
