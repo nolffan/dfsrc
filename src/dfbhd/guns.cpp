@@ -16,14 +16,14 @@ extern PATH g_Paths[];                                       // 0x70fff0
 
 extern "C" {
 int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
-int Unknown44d9f0(OBJECT *obj, int *msg);                    // 0x44d9f0
+int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 void VehHunt(OBJECT *obj);                                   // 0x4539d0
 OBJECT *Unknown451b70(OBJECT *obj);                          // 0x451b70
 int RandomB(void);                                           // 0x55e780
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
 int Unknown44d450(VEHPATH *path, OBJECT *obj);               // 0x44d450
-void Unknown4545a0(OBJECT *obj);                             // 0x4545a0
+void GunVehicleInit(OBJECT *obj);                            // 0x4545a0 (rockets.cpp)
 void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0
 }
@@ -155,7 +155,7 @@ int VehicleCommand450dd0(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         if (*msg != 5)
             return 0;
         ai->state = 15;
@@ -603,7 +603,7 @@ int VehicleCommand453c90(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -647,7 +647,7 @@ int VehicleCommand453d80(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -809,7 +809,7 @@ int VehicleCommand454240(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 3:
             ai->state = 22;
@@ -827,5 +827,93 @@ int VehicleCommand454240(OBJECT *obj, int *msg)
 // 0x454580
 void Call4545a0(OBJECT *obj)
 {
-    Unknown4545a0(obj);
+    GunVehicleInit(obj);
+}
+
+// 0x4542c0: the soldiers of the same team byte (+0x285) as the vehicle
+// obj become its riders (at most 16); each takes the nearest free "agun"
+// point of its model as its seat. MoveRiders then moves them with it.
+// near: the induction pointers of the two loops over pos (retail points
+// at .z) and registers.
+void SeatRiders(OBJECT *obj)
+{
+    VEHAI *ai;
+    OBJECT *o;
+    USERPOINT *pt;
+    MODEL *model;
+    VECTOR *offs[16];
+    MATRIX m;
+    VECTOR pos[16];
+    VECTOR v;
+    OBJECT *r;
+    unsigned int bestd;
+    unsigned int d;
+    int best;
+    int dx, dy, dz;
+    int n;
+    int count;
+    int i;
+    int j;
+
+    ai = VEHAI_OF(obj);
+    count = 0;
+    if (!ai)
+        return;
+    n = 0;
+    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+        if (obj != o && OBJ_FIELD(obj, char, 0x285) && OBJ_FIELD(obj, char, 0x285) == OBJ_FIELD(o, char, 0x285)) {
+            ai->seats[n].obj = o;
+            if (++n >= 16)
+                break;
+        }
+    }
+    if (!n)
+        return;
+    ai->carryfn = (void (*)(OBJECT *))obj->func224;
+    obj->func224 = (OBJFN)MoveRiders;
+    OBJ_FIELD(obj, int, 0x228) = 0;
+    ai->numseats = n;
+    model = obj->model;
+    pt = model->points;
+    for (i = 0; i < model->numpoints; i++, pt++) {
+        if (!_strnicmp(pt->name, "agun", 4)) {
+            offs[count] = &pt->pos;
+            if (++count >= 16)
+                break;
+        }
+    }
+    if (obj->unknown12c)
+        PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+    else if (obj->def && OBJ_FIELD(obj->def, int, 0x184))
+        PlaceMatrixEx(&m, &obj->place, OBJ_FIELD(obj->def, int, 0x184));
+    else
+        PlaceMatrix(&m, &obj->place);
+    for (i = 0; i < count; i++) {
+        v = *offs[i];
+        TransformPoint(&m, &v, &v);
+        pos[i].x = v.x;
+        pos[i].y = v.y;
+        pos[i].z = v.z;
+    }
+    for (i = 0; i < ai->numseats; i++) {
+        r = ai->seats[i].obj;
+        bestd = 0xffffffff;
+        best = -1;
+        for (j = 0; j < count; j++) {
+            if (!offs[j])
+                continue;
+            dx = r->pos.x - pos[j].x;
+            dy = r->pos.y - pos[j].y;
+            dz = r->pos.z - pos[j].z;
+            d = FixedMul(dx, dx) + FixedMul(dy, dy) + FixedMul(dz, dz);
+            if (d < bestd) {
+                best = j;
+                bestd = d;
+            }
+        }
+        if (best >= 0) {
+            ai->seats[i].offset = offs[best];
+            offs[best] = 0;
+        }
+    }
 }

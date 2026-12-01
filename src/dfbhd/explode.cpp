@@ -24,11 +24,18 @@ extern int g_WaterLevel;                                     // 0xb63374
 extern void *g_a0534c;                                       // 0xa0534c
 extern void *g_a0208c;                                       // 0xa0208c, a sound
 extern void *g_a0209c;                                       // 0xa0209c, a sound
+extern void *g_a020a0;                                       // 0xa020a0, a sound
 extern void *g_a020a4;                                       // 0xa020a4, a sound
 extern void *g_a020ac;                                       // 0xa020ac, a sound
 extern void *g_a11490;                                       // 0xa11490
 extern int g_e91e2c;                                         // 0xe91e2c, an effect
+extern int g_e91de0;                                         // 0xe91de0, an effect
+extern int g_e91df0;                                         // 0xe91df0, an effect
+extern int g_e91df4;                                         // 0xe91df4, an effect
+extern int g_e91e20;                                         // 0xe91e20, an effect
 extern int g_e91e70;                                         // 0xe91e70, an effect
+extern int g_e91e7c;                                         // 0xe91e7c, an effect
+extern int g_e91e80;                                         // 0xe91e80, an effect
 extern int g_Frame;                                          // 0x9f374c
 // The death effect of a kind of object (0x10 bytes).
 struct DEATHFX {
@@ -54,11 +61,19 @@ void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, in
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 void Unknown45b790(OBJECT *obj, int a, int b);               // 0x45b790
 void Unknown4d5530(OBJECT *obj);                             // 0x4d5530
-void Unknown45bdb0(OBJECT *obj, int a);                      // 0x45bdb0
+void StartDeathEffects(OBJECT *obj, int b);                  // 0x45bdb0
+int GroundHeight(int x, int y);                              // 0x5409a0
+void AddPointHoles(void *list, OBJECT *obj, MODEL *model, char *name, int a, int b, int c, int d); // 0x492ae0 (glass.cpp)
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
+int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max); // 0x55d020 (ptlfiles.cpp)
+void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
 int Unknown49e130(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 void Unknown455050(OBJECT *obj);                             // 0x455050
-void Unknown45b420(OBJECT *obj);                             // 0x45b420
+void MoveDeathEffects(OBJECT *obj);                          // 0x45b420
+int ModelPoint(OBJECT *obj, MODEL *model, char *name, VECTOR *out, int n); // 0x4f42f0
+void MoveParticle(EFFECT *effect, VECTOR *pos, int a);       // 0x55ce20
+int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
 void StopObjectMove(OBJECT *obj);                            // 0x45b370
 void RemoveHullSounds(OBJECT *owner);                        // 0x4f38c0
 EFFECT *SpawnNamedEffect(OBJECT *owner, struct EFFECTPARAMS *params, int x, int y, int z, char *name); // 0x55c130
@@ -66,7 +81,9 @@ void StopEffect(EFFECT *effect);                             // 0x55d190
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 int RandomRange(float min, float max);                       // 0x4f3e10
 EFFECT *SpawnEffect(OBJECT *owner, struct EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
-void Unknown457ea0(OBJECT *obj, int event, int arg);         // 0x457ea0
+void FallMove(OBJECT *obj, int event, int arg);              // 0x457ea0
+int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all); // 0x480090 (bms.cpp)
+void Unknown5432e0(int x, int y, int n);                     // 0x5432e0
 void Unknown458090(OBJECT *obj, int fall, int b);            // 0x458090
 }
 
@@ -151,7 +168,7 @@ void TurnPitch(OBJECT *obj)
     }
     if (abs(d) < 0x2d82d80) {
         obj->pitch = want;
-        Unknown45b420(obj);
+        MoveDeathEffects(obj);
         return;
     }
     if (d < -0x16c16c0)
@@ -159,7 +176,216 @@ void TurnPitch(OBJECT *obj)
     else if (d > 0x16c16c0)
         d = 0x16c16c0;
     obj->pitch = pitch - d;
-    Unknown45b420(obj);
+    MoveDeathEffects(obj);
+}
+
+void NoTarget(OBJECT *obj, int *out);
+
+// 0x45aed0: the death of a ship: four effects on the water at its place
+// and one at each side (a quarter of its model's +0x60 out), the sound;
+// it sinks (fn moves it) and turns.
+// near: registers (retail keeps &obj->pos in ebx, the model in edi) and
+// the order of the blocks of the matrix.
+void DeathShipFire(OBJECT *obj, int fn, int b)
+{
+    VECTOR p;
+    int model;
+    int r;
+
+    GroundHeight(obj->pos.x, obj->pos.y);
+    model = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
+    if (!model)
+        return;
+    Unknown45b790(obj, fn, b);
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    p.x = obj->pos.x;
+    p.y = obj->pos.y;
+    p.z = g_WaterLevel;
+    SpawnEffect(obj, 0, &p, g_e91df0);
+    SpawnEffect(obj, 0, &p, g_e91de0);
+    SpawnEffect(obj, 0, &p, g_e91df4);
+    SpawnEffect(obj, 0, &p, g_e91e20);
+    r = ((MODEL *)model)->unknown60 << 1 >> 3;
+    p.x = r;
+    p.y = 0;
+    p.z = 0;
+    TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &p, &p);
+    p.z = g_WaterLevel;
+    SpawnEffect(obj, 0, &p, g_e91de0);
+    p.x = -r;
+    p.y = 0;
+    p.z = 0;
+    TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &p, &p);
+    p.z = g_WaterLevel;
+    SpawnEffect(obj, 0, &p, g_e91de0);
+    PlaySoundDelayed(g_a020a0, &obj->pos, obj);
+    obj->func224 = (OBJFN)fn;
+    OBJ_FIELD(obj, int, 0x228) = 0;
+    obj->motion[3] = RandomRange(1.5f, 2.5f) / 62;
+    obj->motion[5] = -RandomRange(35.0f, 65.0f);
+    obj->motion[2] = 0;
+}
+
+// 0x45bdb0: the effects of a destroyed object start (b bit 0: none, only
+// the sound is kept off): its death sound, the effects at the user points
+// Dead (or at the object), Fire and Other of its model with the marks KZ;
+// each effect clears its slot when it ends (NoTarget).
+void StartDeathEffects(OBJECT *obj, int b)
+{
+    MODEL *model;
+    EFFECT **e;
+    int i;
+
+    model = (MODEL *)(OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c);
+    b &= 1;
+    if (!b && OBJ_FIELD(obj->def, void *, 0x754))
+        PlaySoundDelayed(OBJ_FIELD(obj->def, void *, 0x754), &obj->pos, obj);
+    memset(&OBJ_FIELD(obj, EFFECT *, 0x18c), 0, 4 * sizeof(EFFECT *));
+    memset(&OBJ_FIELD(obj, EFFECT *, 0x19c), 0, 4 * sizeof(EFFECT *));
+    memset(&OBJ_FIELD(obj, EFFECT *, 0x1ac), 0, 4 * sizeof(EFFECT *));
+    memset(&OBJ_FIELD(obj, EFFECT *, 0x1bc), 0, 4 * sizeof(EFFECT *));
+    if (b || !model)
+        return;
+    if (*((char *)obj->def + 0x2c4)) {
+        if (obj->effect) {
+            StopEffect(obj->effect);
+            obj->effect = 0;
+        }
+        if (!SpawnPointEffectsN(obj, model, "Dead", (int)((char *)obj->def + 0x2c4), &OBJ_FIELD(obj, EFFECT *, 0x1ac), 4))
+            OBJ_FIELD(obj, EFFECT *, 0x1ac) = SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, (char *)obj->def + 0x2c4);
+        for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1ac); i < 4; i++, e++)
+            if (*e)
+                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+        AddPointHoles(g_a0534c, obj, model, "KZ", 0, 0, 0, 0);
+    }
+    if (*((char *)obj->def + 0x2e4)) {
+        SpawnPointEffectsN(obj, model, "Fire", (int)((char *)obj->def + 0x2e4), &OBJ_FIELD(obj, EFFECT *, 0x19c), 4);
+        for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x19c); i < 4; i++, e++)
+            if (*e)
+                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+    }
+    if (*((char *)obj->def + 0x304)) {
+        SpawnPointEffectsN(obj, model, "Other", (int)((char *)obj->def + 0x304), &OBJ_FIELD(obj, EFFECT *, 0x1bc), 4);
+        for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1bc); i < 4; i++, e++)
+            if (*e)
+                SetEffectCallback(*e, (int)NoTarget, (WEAPON *)e);
+    }
+}
+
+// 0x45b420: the effects of a destroyed object follow the user points of
+// its model: DEAD (+0x1ac), FIRE (+0x19c: with random sparks, started
+// again out of the water) and OTHER (+0x1bc); under the water they stop.
+void MoveDeathEffects(OBJECT *obj)
+{
+    VECTOR pos;
+    MODEL *model;
+    EFFECT **e;
+    int i;
+
+    model = (MODEL *)(OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c);
+    if (!model)
+        return;
+    for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1ac); i < 4; i++, e++) {
+        if (ModelPoint(obj, model, "DEAD", &pos, i) && *e) {
+            MoveParticle(*e, &pos, 0);
+            if (pos.z < g_WaterLevel) {
+                StopEffect(*e);
+                *e = 0;
+            }
+        }
+    }
+    for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x19c); i < 4; i++, e++) {
+        if (!ModelPoint(obj, model, "FIRE", &pos, i))
+            continue;
+        if (RandomD() < 16 && pos.z >= g_WaterLevel) {
+            SpawnEffect(0, 0, &pos, g_e91e80);
+            PlaySoundDelayed(g_a0209c, &obj->pos, obj);
+        }
+        if (*e) {
+            MoveParticle(*e, &pos, 0);
+            if (pos.z < g_WaterLevel) {
+                StopEffect(*e);
+                *e = 0;
+                SpawnEffect(0, 0, &pos, g_e91e7c);
+            }
+        } else if (pos.z >= g_WaterLevel && *((char *)obj->def + 0x2e4))
+            *e = SpawnNamedEffect(0, 0, pos.x, pos.y, pos.z, (char *)obj->def + 0x2e4);
+    }
+    for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1bc); i < 4; i++, e++) {
+        if (ModelPoint(obj, model, "OTHER", &pos, i) && *e) {
+            MoveParticle(*e, &pos, 0);
+            if (pos.z < g_WaterLevel) {
+                StopEffect(*e);
+                *e = 0;
+            }
+        }
+    }
+}
+
+// 0x457ea0: the move of a destroyed object that falls (OBJECT+0x224):
+// it slows down in the water, else it turns and falls faster; on the
+// ground it stops and turns to the pitch of the ground (TurnPitch).
+// The splash where it enters the water uses p, which is never set (a
+// retail bug).
+// near: retail keeps the speed down (motion[2]) in edi from the start.
+void FallMove(OBJECT *obj, int event, int arg)
+{
+    VECTOR p;
+    int pitch;
+    int roll;
+    int h;
+
+    if (obj->pos.z < g_WaterLevel) {
+        if (obj->pos.z - obj->motion[2] >= g_WaterLevel) {
+            obj->motion[2] = -1;
+            obj->motion[5] = 0;
+            obj->motion[4] = 0;
+            SpawnEffect(0, 0, &p, g_e91e2c);
+            PlaySoundDelayed(g_a020a4, &obj->pos, obj);
+        }
+        obj->motion[0] >>= 1;
+        obj->motion[1] >>= 1;
+        obj->motion[2] <<= 1;
+        if (obj->motion[2] < -0x800)
+            obj->motion[2] = -0x800;
+    } else {
+        obj->roll += obj->motion[5];
+        obj->pitch += obj->motion[4];
+        obj->motion[2] -= 0x14e;
+    }
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
+    obj->pos.z += obj->motion[2];
+    MoveDeathEffects(obj);
+    h = GroundTilt(obj, &pitch, &roll, 1);
+    if (obj->pos.z > g_WaterLevel && obj->pos.z < h) {
+        obj->pos.z = h - 0x8000;
+        obj->func224 = (OBJFN)TurnPitch;
+        obj->motion[4] = pitch;
+        SpawnEffect(0, 0, &obj->pos, g_e91e70);
+        Unknown5432e0(obj->pos.x, obj->pos.y, 7);
+        if (g_Replay) {
+            Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+            Notify(g_a11490, &obj->pos, obj, 0, 0, 0, 0, 0);
+        }
+        PlaySoundDelayed(g_a020a0, &obj->pos, obj);
+    }
+    obj->flags &= ~0x80000;
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
 }
 
 // 0x458090: an object is destroyed: the effect and the sound of the
@@ -177,7 +403,7 @@ void Unknown458090(OBJECT *obj, int fall, int b)
         Notify(g_a11490, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
     Unknown45b790(obj, 0, b);
-    Unknown45bdb0(obj, b);
+    StartDeathEffects(obj, b);
     if (!fall) {
         if (!(b & 1)) {
             if (obj->pos.z > g_WaterLevel) {
@@ -200,7 +426,7 @@ void Unknown458090(OBJECT *obj, int fall, int b)
             else
                 PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
         }
-        obj->func224 = Unknown457ea0;
+        obj->func224 = FallMove;
     }
     obj->flags |= 0xc;
     OBJ_FIELD(obj, int, 0x80) = RandomRange(0.45f, 0.65f);
@@ -418,12 +644,184 @@ void KillObjectBy(OBJECT *obj, int arg)
             if (d->kind == OBJ_FIELD(obj->def, unsigned char, 0x166)) {
                 d->fn(obj, d->arg, arg);
                 obj->flags |= d->flags;
-                Unknown45bdb0(obj, arg);
+                StartDeathEffects(obj, arg);
                 return;
             }
         }
         Unknown45b790(obj, 0, arg);
         obj->flags = (obj->flags & ~0x80000) | 0xc;
     }
-    Unknown45bdb0(obj, arg);
+    StartDeathEffects(obj, arg);
+}
+
+// A matrix of floats (world.h).
+struct FMATRIX {
+    float m[16];
+};
+
+// A 3D vector of floats (d3d8types.h's D3DVECTOR).
+struct FVECTOR {
+    float x, y, z;
+};
+
+// The model of a part of an object type with its levels of detail (as
+// render1.h's HULLMODEL; GMODEL+0x10 is its count of parts).
+struct LODMODEL {
+    char unknown00[0x1c];
+    int numlods;                                // +0x1c
+    char unknown20[0x90 - 0x20];
+    char *lods[4];                              // +0x90, GMODEL
+};
+
+extern FMATRIX g_DrawMatrices[50];                           // 0x96d208
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern "C" {
+FMATRIX *GetUnknownbe96e0(void);                             // 0x4fd840
+void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
+void VecToD3D(FVECTOR *out, VECTOR *v);                      // 0x55d5d0 (fixmath.cpp)
+void DrawModels(char *model, FMATRIX *m);                    // 0x4ffb20
+}
+
+// 0x458ca0: the draw of the muzzle flash of the weapon that a vehicle has
+// chosen (type 0x1132, or 0x1133 for flag 0x1000), at the level lod of
+// its model: at the place of the weapon in the matrix of the vehicle.
+// near: registers (retail keeps obj in edi and i in esi).
+void DrawVehicleFlash(OBJECT *obj, int lod)
+{
+    FMATRIX f;
+    MATRIX m;
+    int *w;
+    int i;
+    int n;
+    LODMODEL *model;
+    char *part;
+    VECTOR v;
+    FVECTOR d;
+    int def;
+
+    i = VehicleWeapon2(obj, (int *)&w);
+    if (i == -1)
+        return;
+    if (obj->flags & 0x1000)
+        def = FindObjDef(0x1133);
+    else
+        def = FindObjDef(0x1132);
+    model = (LODMODEL *)g_ObjDefs[def].model;
+    if (!model || !model->lods)
+        return;
+    if (lod >= model->numlods)
+        lod = model->numlods - 1;
+    if (lod < 0)
+        return;
+    part = model->lods[lod];
+    if (!part)
+        return;
+    f = GetUnknownbe96e0()[i];
+    MatrixFromF(&m, &f);
+    v.x = w[0];
+    v.y = w[1];
+    v.z = w[2];
+    TransformPoint(&m, &v, &v);
+    VecToD3D(&d, &v);
+    *(FVECTOR *)&f.m[12] = d;
+    for (n = 0; n < *(int *)(part + 0x10); n++)
+        g_DrawMatrices[n] = f;
+    DrawModels(part, g_DrawMatrices);
+}
+
+// 0x455c50: the riders of a vehicle move with it: each takes the place of
+// its seat (and the speed of the vehicle while it lives).
+// near: scheduling (retail loads the rider for its test before the store
+// of z, and reloads ai before obj at the end of the loop).
+void MoveRiders(OBJECT *obj)
+{
+    MATRIX m;
+    VEHAI *ai;
+    int i;
+    VECTOR v;
+    VECTOR *off;
+    OBJECT *r;
+    PLACE *p;
+
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    if (ai->carryfn)
+        ai->carryfn(obj);
+    if (!ai->numseats)
+        return;
+    if (obj->unknown12c)
+        PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+    else if (obj->def && OBJ_FIELD(obj->def, int, 0x184))
+        PlaceMatrixEx(&m, &obj->place, OBJ_FIELD(obj->def, int, 0x184));
+    else
+        PlaceMatrix(&m, &obj->place);
+    for (i = 0; i < ai->numseats; i++) {
+        off = ai->seats[i].offset;
+        if (!off)
+            continue;
+        r = ai->seats[i].obj;
+        p = &r->place;
+        *p = obj->place;
+        v = *off;
+        TransformPoint(&m, &v, &v);
+        p->pos.x = v.x;
+        p->pos.y = v.y;
+        p->pos.z = v.z;
+        if (r->health <= 0 || (r->flags & 0xc))
+            memset(r->motion, 0, sizeof(r->motion));
+        else
+            memcpy(r->motion, obj->motion, sizeof(r->motion));
+    }
+}
+
+extern int g_Replay;                                         // 0x9f2190
+
+// 0x45b600: the death of a bridge: the marks "KZ" in a network game and a
+// shock wave on the water at each user point "DEAD" of its model.
+// near: retail loads the count of the points before the three stores to p.
+void DeathBridge(OBJECT *obj, int a, int b)
+{
+    PARTICLE p;
+    VECTOR v;
+    MODEL *model;
+    USERPOINT *pt;
+    int i;
+
+    Unknown45b790(obj, a, b);
+    if (OBJ_FIELD(obj, int, 0x30))
+        model = (MODEL *)OBJ_FIELD(obj, int, 0x30);
+    else
+        model = (MODEL *)obj->unknown2c;
+    if (!model)
+        return;
+    if (g_Replay)
+        AddPointHoles(g_a0534c, obj, model, "KZ", 0, 0, 0, 0);
+    pt = model->points;
+    memset(&p, 0, sizeof(p));
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx((MATRIX *)((char *)obj + 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && OBJ_FIELD(obj->def, int, 0x184))
+            PlaceMatrixEx((MATRIX *)((char *)obj + 0x88), &obj->place, OBJ_FIELD(obj->def, int, 0x184));
+        else
+            PlaceMatrix((MATRIX *)((char *)obj + 0x88), &obj->place);
+    }
+    p.name = "Effect_ShockWaterBrdg";
+    p.type = 2;
+    p.target = obj;
+    for (i = 0; i < model->numpoints; i++, pt++) {
+        if (_stricmp(pt->name, "DEAD"))
+            continue;
+        v.x = pt->pos.x;
+        v.y = pt->pos.y;
+        v.z = pt->pos.z;
+        TransformPoint((MATRIX *)((char *)obj + 0x88), &v, &p.pos);
+        p.pos.z = g_WaterLevel;
+        v.x = OBJ_FIELD(pt, int, 0x0c);
+        v.y = OBJ_FIELD(pt, int, 0x10);
+        v.z = OBJ_FIELD(pt, int, 0x14);
+        TransformDir((MATRIX *)((char *)obj + 0x88), &v, &p.dir);
+        SpawnParticle(&p, 0);
+    }
 }

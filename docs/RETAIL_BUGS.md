@@ -365,6 +365,7 @@ Sources: `src/dfbhd/`.
   arguments that are not there. `ServerLogLine` (0x499080) writes the
   same lines with `fwrite`.
 
+* `FallMove` (0x457ea0, P3 `explode.cpp`) starts the splash where a falling wreck enters the water at a local position that it never sets.
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
   list of dialogs and adds it to the list before it tests the allocation.
   When the allocation fails, the game writes to address 0.

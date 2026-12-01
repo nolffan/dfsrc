@@ -112,15 +112,12 @@ void SVRSTATUS::SetState(int s)
         count4++;
 }
 
-// near: retail stores the tick count before the other fields of Reset;
-// ours after them.
 // 0x499010: the end of the server: the last report of its state.
 void ServerReset(void)
 {
     g_ServerStatus.SetState(0);
     ServerStatusReport();
     g_ServerStatus.Reset();
-    __asm nop;                                  // retail has a nop here (0x499070)
 }
 
 // 0x499080: keeps a line of the server log; each 20 lines go to the file

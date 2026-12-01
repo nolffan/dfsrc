@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "game.h"
 #include "server.h"
 
@@ -50,6 +51,14 @@ void Unknown4da470(char *dst, char *name);                   // 0x4da470
 int Distance(int a, int b, int c);                           // 0x55e6a0
 void DropObject(OBJECT *obj);                                // 0x43d420
 void ReturnFlag(OBJECT *obj);                             // 0x43e3d0
+void ServerReceive(void);                                    // 0x4aa9e0
+int HostRecv(int *slot, void *buf, int size, int *len, int *source); // 0x431e10 (netmsg.cpp)
+void sys_Pump(void);                                         // 0x568fc0 (nlib.h)
+unsigned int NwCrc(char *p, int n);                          // 0x485f60 (novaworld.cpp)
+void NwDecode(char *data, int n, char *key);                 // 0x485fa0 (novaworld.cpp)
+int HexLetters(unsigned char *text, unsigned char *out, int size); // 0x486150 (novaworld.cpp)
+void *NameValueFind(BANLIST *list, char *name);              // 0x486340 (novaworld.cpp)
+int FindKeyValue(char *buf, int len, char *key, char *out, int size); // 0x4a6d50
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -61,6 +70,8 @@ extern BANLIST *g_BanList;                                   // 0x9ed5d4
 extern void *g_9ed5fc;                                       // 0x9ed5fc
 
 extern int g_Replay;                                         // 0x9f2190
+extern int g_9f218c;                                         // 0x9f218c, 1: the server
+extern int g_9f21f8;                                         // 0x9f21f8, the PUBPCID check is on
 extern int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
 extern void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
 extern int g_9f21a4;                                         // 0x9f21a4
@@ -85,14 +96,29 @@ extern int g_9ddcc4;                                         // 0x9ddcc4
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 
 SVRTEAM g_Teams[70];                                         // 0x9e06b8
-int g_StatAI;                                                // 0x9eaa30
-int g_StatSides;                                             // 0x9eaa34
-int g_StatEnemies;                                           // 0x9eaa38
-int g_StatVehicles;                                          // 0x9eaa3c
-int g_StatSoldiers;                                          // 0x9eaa40
-int g_StatAircraft;                                          // 0x9eaa44
-int g_StatScores;                                            // 0x9eaa78
-int g_StatPoints;                                            // 0x9eaa7c
+// The statistics of the game (0x84 bytes: StartStats clears them).
+struct GAMESTATS {
+    int ai;                                     // 0x9eaa30
+    int sides;                                  // 0x9eaa34
+    int enemies;                                // 0x9eaa38
+    int vehicles;                               // 0x9eaa3c
+    int soldiers;                               // 0x9eaa40
+    int aircraft;                               // 0x9eaa44
+    int unknown18[(0x48 - 0x18) / 4];
+    int scores;                                 // 0x9eaa78
+    int points;                                 // 0x9eaa7c
+    int unknown50[(0x84 - 0x50) / 4];
+};
+
+GAMESTATS g_Stats;                                           // 0x9eaa30
+#define g_StatAI g_Stats.ai
+#define g_StatSides g_Stats.sides
+#define g_StatEnemies g_Stats.enemies
+#define g_StatVehicles g_Stats.vehicles
+#define g_StatSoldiers g_Stats.soldiers
+#define g_StatAircraft g_Stats.aircraft
+#define g_StatScores g_Stats.scores
+#define g_StatPoints g_Stats.points
 
 OBJECT g_EffectObj;                                          // 0x9ed338
 int g_9ed618;                                                // 0x9ed618
@@ -1098,29 +1124,41 @@ void ServerSetDelay(int delay)
     ServerSend(0xf, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// The distance of a and b on the ground (whole units).
+static inline unsigned int FlatDistance(OBJECT *a, OBJECT *b)
+{
+    return Distance(abs(a->pos.x - b->pos.x), abs(a->pos.y - b->pos.y), 0) >> 16;
+}
+
 // 0x4a7d20: the nearest soldier of a player of another side (in the
 // game), or 0.
+// near: retail keeps best in edi and me in a stack slot; ours the reverse.
 OBJECT *NearestEnemy(SVRPLAYER *pl)
 {
-    OBJECT *me = pl->obj;
-    int n = g_Server->count;
-    SVRPLAYER *other = g_Server->players;
-    OBJECT *best = 0;
-    unsigned int bestd = 0x7fffffff;
-    unsigned int d;
+    unsigned int bestd;
+    OBJECT *me;
+    int n;
+    SVRPLAYER *other;
+    OBJECT *best;
     OBJECT *obj;
+    unsigned int d;
 
+    me = pl->obj;
+    n = g_Server->count;
+    other = g_Server->players;
+    best = 0;
+    bestd = 0x7fffffff;
     for (; n > 0; n--, other++) {
         if (!other->used || other == pl)
             continue;
         obj = other->obj;
         if (!obj || other->state != 8 || obj->side == me->side || (obj->flags & 4) || other->unknownade0b)
             continue;
-        d = Distance(abs(obj->pos.x - me->pos.x), abs(obj->pos.y - me->pos.y), 0) >> 16;
-        if (best && d >= bestd)
-            continue;
-        best = obj;
-        bestd = d;
+        d = FlatDistance(obj, me);
+        if (!best || d < bestd) {
+            best = obj;
+            bestd = d;
+        }
     }
     return best;
 }
@@ -1209,4 +1247,421 @@ int ServerAddAddress(ADDRREC *rec)
         strcpy(g_Addr.names[n], rec->name);
     g_Addr.count++;
     return 0;
+}
+
+// 0x4a8060: in a network game (not a replay), sends the waiting messages
+// of each player and, for a player that is used, frees the messages whose
+// retries are used up.
+int ServerSendAll(void)
+{
+    SVRPLAYER *pl;
+    QUEUED *e;
+    QUEUED *next;
+    int i;
+
+    if (!g_Replay || !g_Multiplayer)
+        return 0;
+    ServerReceive();
+    pl = g_Server->players;
+    for (i = 0; i < g_Server->count; i++, pl++) {
+        ServerSendQueued(pl);
+        if (pl->used && !pl->net.full) {
+            e = pl->net.used.head;
+            while (e) {
+                next = e->next;
+                if (pl->net.unknown1c && e->Tick(pl->frames))
+                    ReleaseQueued(&e);
+                e = next;
+            }
+        }
+    }
+    sys_Pump();
+    return 0;
+}
+
+// 0x4aa9e0: the server takes the messages of the network: the files of
+// each player are cleared, each message goes to ServerPacket, then the
+// files that came in order; the players get the ids of the packets that
+// came (at once when a file came, else each 10 seconds).
+void ServerReceive(void)
+{
+    SVRPLAYER *pl;
+    FILEENTRY *f;
+    int source;
+    int len;
+    char buf[0x2000];
+    unsigned int now;
+    int n;
+
+    for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+        if (pl->used)
+            ((CFileList *)pl->files)->unknown24 = 0;
+    while (HostRecv((int *)&pl, buf, sizeof(buf), &len, &source) >= 0)
+        ServerPacket(pl, buf, len, source | 0x10);
+    for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++) {
+        if (!pl->used)
+            continue;
+        f = FindFile((CFileList *)pl->files, pl->net.unknown20 + 1);
+        while (f) {
+            ServerPacket(pl, (char *)f->data, f->len, 0x24);
+            FreeFile(&f);
+            f = FindFile((CFileList *)pl->files, pl->net.unknown20 + 1);
+        }
+    }
+    now = GetTickCount();
+    for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++) {
+        if (!pl->used || pl->bot)
+            continue;
+        if (((CFileList *)pl->files)->unknown24) {
+            f = ((CFileList *)pl->files)->files.head;
+            if (f)
+                ServerSendAcks(pl, 1);
+        } else if (now > pl->net.time) {
+            ServerSendAcks(pl, 2);
+            pl->net.time = now + 10000;
+        }
+    }
+}
+
+// The texts a and b are the same, without case.
+static inline int SameText(char *a, char *b)
+{
+    if (!a)
+        return 0;
+    while (*a) {
+        if (!*b || toupper(*a) != toupper(*b))
+            break;
+        a++;
+        b++;
+    }
+    return !*a && !*b;
+}
+
+// Copies src to dst (size bytes with the end), as StrCopy 0x446ed0.
+static inline void CopyText(char *dst, char *src, int size)
+{
+    if (!dst || size < 1)
+        return;
+    if (src) {
+        while (size > 1 && *src) {
+            *dst++ = *src++;
+            size--;
+        }
+    }
+    *dst = 0;
+}
+
+// The value of the key key in the list buf (len bytes). 1: it is found.
+static inline int FindKey(char *buf, int len, char *key, char **value)
+{
+    char *end;
+    char *name;
+
+    end = buf + len;
+    while (buf < end) {
+        name = buf;
+        buf += strlen(buf) + 1;
+        if (buf >= end)
+            return 0;
+        *value = buf;
+        buf += strlen(buf) + 1;
+        if (buf > end)
+            return 0;
+        if (SameText(name, key))
+            return 1;
+    }
+    return 0;
+}
+
+// 0x4a6d50: the value of the key key in the list of names and values buf
+// (len bytes: "name\0value\0..."); copies it to out (size bytes). 1: the
+// key is found. Retail does not inline it (auto_inline off).
+#pragma auto_inline(off)
+int FindKeyValue(char *buf, int len, char *key, char *out, int size)
+{
+    char *value;
+
+    if (!buf)
+        return 0;
+    if (!key)
+        return 0;
+    if (!FindKey(buf, len, key, &value))
+        return 0;
+    CopyText(out, value, size);
+    return 1;
+}
+#pragma auto_inline(on)
+
+// 0x4a6e50: the check of the PUBPCID of a player that joins a network
+// game (buf, len: the names and values of its join). The id is coded with
+// one of the keys of the session and ends with its CRC; a good id is kept
+// in pl->pcid. pl->joincheck: 1 bad, 2 banned.
+void CheckPcid(SVRPLAYER *pl, char *buf, int len)
+{
+    char data[0x200];
+    char id[0x200];
+    char dec[0x200];
+    char key[0x200];
+    int n;
+    int i;
+    unsigned int crc;
+
+    pl->pcid[0] = 0;
+    if (!g_Replay || !g_Multiplayer || g_9f218c != 1 || !g_9f21f8)
+        return;
+    if (!buf) {
+        pl->joincheck = 1;
+        return;
+    }
+    if (!len) {
+        pl->joincheck = 1;
+        return;
+    }
+    if (!FindKeyValue(buf, len, "PUBPCID", id, sizeof(id))) {
+        pl->joincheck = 1;
+        return;
+    }
+    n = HexLetters((unsigned char *)id, (unsigned char *)dec, sizeof(dec));
+    if (n < 0) {
+        pl->joincheck = 1;
+        return;
+    }
+    if (n < 5) {
+        pl->joincheck = 1;
+        return;
+    }
+    i = 0;
+    do {
+        sprintf(key, "%ld", g_ServerKeys.Get(i));
+        memcpy(data, dec, n);
+        NwDecode(data, n, key);
+        crc = *(unsigned int *)&data[n - 4];
+        if (NwCrc(data, n - 4) == crc) {
+            data[n - 4] = 0;
+            StrCopy(pl->pcid, data, sizeof(pl->pcid));
+            if (g_BanList && NameValueFind(g_BanList, pl->pcid))
+                pl->joincheck = 2;
+            return;
+        }
+    } while (++i < (int)g_ServerKeys.count);
+    pl->joincheck = 1;
+}
+
+extern int g_9f21d0;                                         // 0x9f21d0, the time of the game (minutes)
+extern int g_9dae08;                                         // 0x9dae08
+extern int g_Unknown9dae0c;                                  // 0x9dae0c (gameloop.cpp)
+extern int g_9dae10;                                         // 0x9dae10
+extern int g_9ddca4;                                         // 0x9ddca4, the objects of the kind 0xffb
+extern int g_9ddca8;                                         // 0x9ddca8, the objects of the kind 0xffd
+extern int g_9ddcac;                                         // 0x9ddcac, of the side 2 with the flag 0x8000
+extern int g_9ddcb0;                                         // 0x9ddcb0, of the side 1 with the flag 0x8000
+extern int g_71572c;                                         // 0x71572c, the artillery strikes of the mission
+extern "C" void ApplyServerOptions(void);                    // 0x4265b0 (client.cpp)
+extern "C" void CountVehicles(void);                         // 0x4a5520
+
+// 0x4a51f0: the statistics of a new game: the counts of the objects of
+// some kinds and of the two sides, the time, the artillery strikes.
+// near: registers (retail keeps the count of g_ObjectsB for the third loop
+// in edx and counts in esi; ours the reverse).
+void StartStats(void)
+{
+    int n;
+    OBJECT *obj;
+
+    memset(&g_Stats, 0, sizeof(g_Stats));
+    g_9dade8 = 0;
+    g_Unknown9dae0c = 0;
+    g_9dae10 = 0;
+    if (g_Multiplayer && g_Replay) {
+        g_9dae04 = g_9f21d0 * 60;
+        g_9dae08 = g_9dae04 + 30;
+    }
+    g_9ddca4 = 0;
+    g_9ddca8 = 0;
+    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+        if (!obj->used || !obj->def)
+            continue;
+        if (obj->def->kind == 0xffb)
+            g_9ddca4++;
+        else if (obj->def->kind == 0xffd)
+            g_9ddca8++;
+    }
+    g_9ddcb0 = 0;
+    g_9ddcac = 0;
+    for (n = g_NumObjects2, obj = g_Objects2; n > 0; n--, obj++) {
+        if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
+            continue;
+        if (obj->side == 1)
+            g_9ddcb0++;
+        if (obj->side == 2)
+            g_9ddcac++;
+    }
+    for (n = g_NumObjectsB, obj = g_ObjectsB; n > 0; n--, obj++) {
+        if (!obj->used || !obj->def || !(obj->def->flags & 0x8000))
+            continue;
+        if (obj->side == 1)
+            g_9ddcb0++;
+        if (obj->side == 2)
+            g_9ddcac++;
+    }
+    g_StrikesLeft = g_71572c;
+    CountVehicles();
+    ApplyServerOptions();
+}
+
+// The counts of the vehicles of the mission by their kind (0x1771..0x17d3).
+int g_9e05e0;                                                // 0x9e05e0, kind 0x1771
+int g_9e05e4;                                                // 0x9e05e4, kind 0x1773
+int g_9e05e8;                                                // 0x9e05e8, kind 0x1774
+int g_9e05ec;                                                // 0x9e05ec, kind 0x17ca
+int g_9e05f0;                                                // 0x9e05f0, kind 0x17cb
+int g_9e05f4;                                                // 0x9e05f4, kind 0x1772
+int g_9e05f8;                                                // 0x9e05f8, kind 0x17ce
+int g_9e05fc;                                                // 0x9e05fc, kind 0x17d0
+int g_9e0600;                                                // 0x9e0600, kind 0x17d1
+int g_9e0604;                                                // 0x9e0604, kind 0x17d2
+int g_9e0608;                                                // 0x9e0608, kind 0x17d3
+int g_9e060c;                                                // 0x9e060c, kind 0x17cf
+
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern "C" int GroundHeight(int x, int y);                   // 0x5409a0
+
+// A vehicle at least 0x63 units above the ground flies (flag 0x20).
+static inline void SetFlying(OBJECT *obj)
+{
+    if (obj->pos.z - GroundHeight(obj->pos.x, obj->pos.y) >= 0x630000)
+        obj->flags |= 0x20;
+}
+
+// 0x4a5520: counts the vehicles of the mission by their kind; those that
+// are high above the ground fly.
+// near: our compiler merges the equal tails of the cases; retail keeps
+// them apart (other registers) but for the case 0x17c8.
+void CountVehicles(void)
+{
+    OBJECT *obj;
+    int i;
+
+    g_9e05e4 = 0;
+    g_9e05e8 = 0;
+    g_9e05ec = 0;
+    g_9e05f0 = 0;
+    g_9e05e0 = 0;
+    g_9e05f4 = 0;
+    g_9e05fc = 0;
+    g_9e0600 = 0;
+    g_9e0604 = 0;
+    g_9e0608 = 0;
+    g_9e05f8 = 0;
+    g_9e060c = 0;
+    for (i = 0, obj = g_PathObjects; i < g_NumPathObjects; i++, obj++) {
+        if (!obj->def)
+            continue;
+        switch (obj->def->kind) {
+        case 0x1771:
+            g_9e05e0++;
+            SetFlying(obj);
+            break;
+        case 0x1772:
+            g_9e05f4++;
+            SetFlying(obj);
+            break;
+        case 0x1773:
+            g_9e05e4++;
+            SetFlying(obj);
+            break;
+        case 0x1774:
+            g_9e05e8++;
+            SetFlying(obj);
+            break;
+        case 0x17ca:
+            g_9e05ec++;
+            SetFlying(obj);
+            break;
+        case 0x17cb:
+            g_9e05f0++;
+            SetFlying(obj);
+            break;
+        case 0x17ce:
+            g_9e05f8++;
+            SetFlying(obj);
+            break;
+        case 0x17cf:
+            g_9e060c++;
+            SetFlying(obj);
+            break;
+        case 0x17d0:
+            g_9e05fc++;
+            SetFlying(obj);
+            break;
+        case 0x17d1:
+            g_9e0600++;
+            SetFlying(obj);
+            break;
+        case 0x17c8:
+            SetFlying(obj);
+            break;
+        case 0x17d2:
+            g_9e0604++;
+            SetFlying(obj);
+            break;
+        case 0x17d3:
+            g_9e0608++;
+            SetFlying(obj);
+            break;
+        }
+    }
+}
+
+extern "C" void SinCos2(int angle, int *sin, int *cos);      // 0x55e6e0 (fixmath.cpp)
+extern "C" int EventPriority(EVENTREC *r, SVRPLAYER *pl);    // 0x4a33d0
+
+// 0x4a33d0: the priority of the event r for the player pl: -1 for an
+// event of its own soldier, else 0x400 less the distance of the soldier
+// from the line of the event (0 when it is farther).
+// near: registers and stack slots (retail keeps pl in ebx and the place of
+// the event in ecx, edi, esi).
+int EventPriority(EVENTREC *r, SVRPLAYER *pl)
+{
+    int sp;
+    int cy;
+    int t;
+    int dx;
+    int dy;
+    int dz;
+    int u;
+    int w;
+    int x, y, z;
+    int d;
+
+    if (r->obj && &g_Objects[r->obj - 1] == pl->obj)
+        return -1;
+    {
+        int sy;
+        int cp;
+
+        SinCos2(r->yaw, &sy, &cy);
+        SinCos2(r->pitch, &sp, &cp);
+        dx = FixedMul22(cp, cy) >> 6;
+        dy = FixedMul22(cp, sy) >> 6;
+        dz = sp >> 6;
+    }
+    x = r->pos.x;
+    y = r->pos.y;
+    z = r->pos.z;
+    t = pl->obj->pos.x - x;
+    u = pl->obj->pos.y - y;
+    w = pl->obj->pos.z - z;
+    t = FixedMul(t, dx);
+    u = FixedMul(u, dy);
+    w = FixedMul(w, dz);
+    t = w + u + t;
+    w = FixedMul(t, dx);
+    u = FixedMul(t, dy);
+    dz = FixedMul(t, dz);
+    d = Distance(abs(pl->obj->pos.x - w - x), abs(pl->obj->pos.y - u - y), abs(pl->obj->pos.z - dz - z)) / 0x10000;
+    if (d >= 0x400)
+        return 0;
+    return 0x400 - d;
 }

@@ -110,6 +110,7 @@ struct SVRSTATUS {
         text[0] = 0;
         unknown44 = 0;
         unknown48 = 0;
+        __asm nop;                              // the breakpoint of a debug build
     }
     void SetState(int s);
 };
@@ -182,6 +183,14 @@ struct NETSTATS {
     int maxrecs;                                // +0x38
     int nrecs;                                  // +0x3c
 
+    void Reset(void)
+    {
+        memset(this, 0, sizeof(*this));
+        recs = 0;
+        maxrecs = 0;
+        nrecs = 0;
+        start = GetTickCount();
+    }
     void Update(void);                          // 0x49feb0
     void Add(int time, int a, int b, int c);    // 0x49ff50
 };
@@ -211,7 +220,11 @@ struct UPDATEMSG {
 0x0c int id
 0x10 int netid                  // the id of the network library
 0x18 OBJECT *obj                // the soldier of the player
-0x1c char name[32]
+0x00 struct SERVER *server          // the server of the player
+0x1c char name[0x10]
+0x2c char pcid[0x10]               // the PUBPCID of the join
+0x88 int idle                      // cleared by each packet
+0x94 int joincheck                 // of the PUBPCID: 1 bad, 2 banned
 0x4d char nick[0x20]
 0x70 int unknown70
 0x74 int unknown74
@@ -268,6 +281,27 @@ struct UPDATEMSG {
 0xade0a char unknownade0a
 0xade0b char unknownade0b
 0xaee34 int unknownaee34
+0x68cc int unknown68cc
+0x68ee short unknown68ee
+0x68f0 short unknown68f0
+0x68f4 short unknown68f4
+0xadb24 int unknownadb24
+0xadb28 int unknownadb28
+0xad9c4 int cid                    // the CID of the player (the log of the cheats)
+0xad9c8 int chid                   // its CHID
+0xada38 int checkkey               // a random key of the check (message 0x2c)
+0xada3c int weaponkey              // a random key of the weapon
+0xada58 unsigned int pingfirst     // GetTickCount of the first ping
+0xada5c unsigned int pingsent      // of the ping that waits for its answer (0: none)
+0xada70 int pingid                 // the number of the last ping
+0xadb2c int points
+0xaee2c unsigned short frames       // the frames of the last update
+0xaee2e unsigned short movetime    // the places of the speed check
+0xadde4 int unknownadde4
+0xadde8 int unknownadde8
+0xaddec int unknownaddec
+0xaee38 int unknownaee38
+0xaee40 NETSTATS stats             // the network statistics
 0xaee88 SPAWNPT spawnrec[64]         // the places of the player
 0xaf288 int spawnnext                // the next record (64: the first)
 0xaf28c int unknownaf28c
@@ -319,14 +353,15 @@ struct UPDATEMSG {
 */
 // @struct SVRPLAYER 0xaf33c
 struct SVRPLAYER {
-    char unknown0[0x4 - 0x0];
+    struct SERVER *server;                      // +0x0, the server of the player
     SVRPLAYER *prev;                            // +0x4
     SVRPLAYER *next;                            // +0x8
     int id;                                     // +0xc
     int netid;                                  // +0x10, the id of the network library
     char unknown14[0x18 - 0x14];
     OBJECT *obj;                                // +0x18, the soldier of the player
-    char name[32];                              // +0x1c
+    char name[0x10];                            // +0x1c
+    char pcid[0x10];                            // +0x2c, the PUBPCID of the join
     char unknown3c[0x4d - 0x3c];
     char nick[0x20];                            // +0x4d
     char unknown6d[0x70 - 0x6d];
@@ -335,9 +370,13 @@ struct SVRPLAYER {
     int unknown78;                              // +0x78
     char unknown7c[0x80 - 0x7c];
     int unknown80;                              // +0x80
-    char unknown84[0x90 - 0x84];
+    char unknown84[0x88 - 0x84];
+    int idle;                                   // +0x88, cleared by each packet
+    char unknown8c[0x90 - 0x8c];
     unsigned char team;                         // +0x90
-    char unknown91[0xa0 - 0x91];
+    char unknown91[0x94 - 0x91];
+    int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
+    char unknown98[0xa0 - 0x98];
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
@@ -354,7 +393,8 @@ struct SVRPLAYER {
     char bot;                                   // +0x68c5
     char unknown68c6[0x68c9 - 0x68c6];
     char unknown68c9;                           // +0x68c9
-    char unknown68ca[0x68d0 - 0x68ca];
+    char unknown68ca[0x68cc - 0x68ca];
+    int unknown68cc;                            // +0x68cc
     unsigned char unknown68d0;                  // +0x68d0
     char unknown68d1[0x68d8 - 0x68d1];
     unsigned int statetime;                     // +0x68d8, GetTickCount of the last change of state
@@ -362,9 +402,12 @@ struct SVRPLAYER {
     unsigned int time8;                         // +0x68e0, in the state 8
     unsigned int time9;                         // +0x68e4, in the state 9
     int state;                                  // +0x68e8
-    char unknown68ec[0x68f2 - 0x68ec];
+    char unknown68ec[0x68ee - 0x68ec];
+    short unknown68ee;                          // +0x68ee
+    short unknown68f0;                          // +0x68f0
     short unknown68f2;                          // +0x68f2
-    char unknown68f4[0x68fa - 0x68f4];
+    short unknown68f4;                          // +0x68f4
+    char unknown68f6[0x68fa - 0x68f6];
     short seq;                                  // +0x68fa
     unsigned char masks[0x33];                  // +0x68fc
     unsigned char textlen;                      // +0x692f
@@ -377,7 +420,8 @@ struct SVRPLAYER {
     char unknownad9bd;                          // +0xad9bd
     char unknownad9be[0xad9c0 - 0xad9be];
     int unknownad9c0;                           // +0xad9c0
-    char unknownad9c4[0xad9cc - 0xad9c4];
+    int cid;                                    // +0xad9c4, the CID of the player (the log of the cheats)
+    int chid;                                   // +0xad9c8, its CHID
     char unknownad9cc[0x20];                    // +0xad9cc
     char unknownad9ec[0xad9f4 - 0xad9ec];
     int unknownad9f4;                           // +0xad9f4
@@ -423,7 +467,8 @@ struct SVRPLAYER {
     int unknownadaf8;                           // +0xadaf8
     char unknownadafc[0xadb20 - 0xadafc];
     int unknownadb20;                           // +0xadb20
-    char unknownadb24[0xadb2c - 0xadb24];
+    int unknownadb24;                           // +0xadb24
+    int unknownadb28;                           // +0xadb28
     int points;                                 // +0xadb2c
     char unknownadb30[0xadb40 - 0xadb30];
     short score;                                // +0xadb40
@@ -432,7 +477,9 @@ struct SVRPLAYER {
     char unknownadb70[0x20];                    // +0xadb70
     char unknownadb90[0xadde0 - 0xadb90];
     int *unknownadde0;                          // +0xadde0
-    char unknownadde4[0xaddf0 - 0xadde4];
+    int unknownadde4;                           // +0xadde4
+    int unknownadde8;                           // +0xadde8
+    int unknownaddec;                           // +0xaddec
     unsigned int unknownaddf0;                  // +0xaddf0
     unsigned int unknownaddf4;                  // +0xaddf4
     int unknownaddf8;                           // +0xaddf8
@@ -452,9 +499,14 @@ struct SVRPLAYER {
     int unknownaee20;                           // +0xaee20
     int unknownaee24;                           // +0xaee24
     int unknownaee28;                           // +0xaee28
-    char unknownaee2c[0xaee34 - 0xaee2c];
+    unsigned short frames;                      // +0xaee2c, the frames of the last update
+    unsigned short movetime;                    // +0xaee2e, the places of the speed check
+    char unknownaee30[0xaee34 - 0xaee30];
     int unknownaee34;                           // +0xaee34
-    char unknownaee38[0xaee88 - 0xaee38];
+    int unknownaee38;                           // +0xaee38
+    char unknownaee3c[0xaee40 - 0xaee3c];
+    NETSTATS stats;                             // +0xaee40, the network statistics
+    char unknownaee80[0xaee88 - 0xaee80];
     SPAWNPT spawnrec[64];                       // +0xaee88, the places of the player
     int spawnnext;                              // +0xaf288, the next record (64: the first)
     int unknownaf28c;                           // +0xaf28c
@@ -559,7 +611,7 @@ extern int g_SendFlags;                                      // 0x9e4798
 extern SVRPLAYER *g_SendPlayer;                              // 0x9e479c
 extern int g_SendTeam;                                       // 0x9e47a0
 extern int g_SendMaskIndex;                                  // 0x9e47a4
-extern unsigned char g_SendMask;                             // 0x9e47a8
+extern int g_SendMask;                                       // 0x9e47a8
 extern int g_SendKey;                                        // 0x9e47ac
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 
@@ -569,6 +621,77 @@ struct TEXTBUF {
     int unknown04;
     char *end;                                  // +0x08
     char *cur;                                  // +0x0c
+};
+
+// The keys of the session (0x20 bytes): the last six random keys.
+struct SVRKEYS {
+    unsigned int keys[6];                       // +0x00
+    int index;                                  // +0x18
+    unsigned int count;                         // +0x1c
+
+    SVRKEYS()
+    {
+        memset(this, 0, sizeof(*this));
+        Reset();
+    }
+    void Reset(void)
+    {
+        memset(keys, 0, sizeof(keys));
+        count = 0;
+        index = 0;
+        Add(NewKey());
+    }
+    static unsigned int NewKey(void)
+    {
+        unsigned int key = GetTickCount();
+
+        key += rand();
+        return (key & 0xffffff) + 0x1000000;
+    }
+    unsigned int Get(unsigned int i)
+    {
+        if (i >= count)
+            return 0;
+        return keys[i];
+    }
+    void Add(unsigned int key)
+    {
+        keys[index] = key;
+        if (count < 6)
+            count++;
+    }
+};
+
+extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
+
+// The player i of the server, or 0 (as ServerGetPlayer 0x4b15e0, an
+// inline copy).
+static inline SVRPLAYER *PlayerAt(int i)
+{
+    if (i < 0)
+        return 0;
+    if (i >= g_Server->count)
+        return 0;
+    return &g_Server->players[i];
+}
+
+// A record of an event that the server keeps for its players (0x2c
+// bytes; 256 at 0x9dae20; BuildRecord sends 0x29 bytes of it).
+struct EVENTREC {
+    int time;                                   // +0x00
+    int obj;                                    // +0x04, the number + 1 of its object (0: none)
+    VECTOR pos;                                 // +0x08
+    int yaw;                                    // +0x14
+    int pitch;                                  // +0x18
+    char unknown1c[0x2c - 0x1c];
+};
+
+// The statistics of a player or a team (0x98 bytes; score.cpp, P7).
+struct PLAYERSTATS {
+    int stat[0x25];                             // +0x00, by event 1..27
+    int dirty;                                  // +0x94
+
+    void Clear(void);                           // 0x4bf540
 };
 
 // The functions of the server (C linkage).
@@ -594,6 +717,7 @@ void ServerPlayerAnim(SVRPLAYER *pl, char *msg);                     // 0x49b450
 void ServerCharCheck(SVRPLAYER *pl);                                   // 0x49b4c0
 void ServerSetChar(SVRPLAYER *pl, char *msg);                          // 0x49b4f0
 void ServerSetTarget(SVRPLAYER *pl, char *msg);                      // 0x49b6b0
+void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg);                      // 0x49bca0
 void ServerPlayerEmote(SVRPLAYER *pl, char *msg);                      // 0x49b6e0
 void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, int n2); // 0x49a2f0
 char *TextBufAdd(TEXTBUF *b, char *s);                                 // 0x49aa00
@@ -618,7 +742,7 @@ void ServerSendEmpty59(SVRPLAYER *pl);                                 // 0x49d4
 int BuildPlayerFlags(char *buf, int size, short id, char a, char b, char c); // 0x49d870
 int BuildNamed(char *buf, int size, int *v, short s, char *rec);       // 0x49db60
 int BuildCoded(char *buf, int size, int a, int b);                     // 0x49e130
-int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, short s); // 0x49e260
+int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, int s); // 0x49e260
 int BuildObjectPlace(char *buf, int size, OBJECT *obj, short s);       // 0x49e2e0
 int BuildRecord(char *buf, int size, char *rec);                       // 0x49e1a0
 void ServerMuteRequest(SVRPLAYER *pl, char *msg);                      // 0x49b750
@@ -733,6 +857,11 @@ void ServerPickup(OBJECT *obj, OBJECT *item);                          // 0x4a3f
 void ServerKick(int id);                                               // 0x4a8120
 void ServerSendOptions(int id);                                        // 0x4a50d0
 void SetPlayerState(SVRPLAYER *pl, int state);                         // 0x4b1690
+SERVER *ServerNew(int count);                                          // 0x4b13d0
+void ServerCheckSpeed(SVRPLAYER *pl);                                  // 0x4b34d0
+void ServerCheat(int id, char kind, int a, int b);                     // 0x4af790
+void Unknown4a3960(int a, int b);                                      // 0x4a3960
+void ServerRestart(void);                                              // 0x4a3180
 void ServerSetWeapons(SVRPLAYER *pl, char *msg);                       // 0x49bd90
 void ServerNextDoor(void);                                             // 0x4acd10
 int BuildUpdate(char *buf, int size, UPDATEMSG *u);                    // 0x49e380
@@ -750,6 +879,7 @@ int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a);      // 0x49f63
 void ServerShutdown(void);                                             // 0x4a4530
 int StatValue(int stat, int *v, int n);                                // 0x4a37d0
 void ServerResendPacket(SVRPLAYER *pl, unsigned int seq);             // 0x4a4200
+int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags);  // 0x49d500
 void ServerSendQueued(SVRPLAYER *pl);                                  // 0x4a4030
 char *ClassText(int c);                                                // 0x4a82a0
 int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h); // 0x49de00

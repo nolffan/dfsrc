@@ -18,39 +18,6 @@ void NameListFind(char *name);
 void NameListNext(char *name, int *value);
 }
 
-// The keys of the session (0x20 bytes): the last six random keys.
-struct SVRKEYS {
-    unsigned int keys[6];                       // +0x00
-    int index;                                  // +0x18
-    unsigned int count;                         // +0x1c
-
-    SVRKEYS()
-    {
-        memset(this, 0, sizeof(*this));
-        Reset();
-    }
-    void Reset(void)
-    {
-        memset(keys, 0, sizeof(keys));
-        count = 0;
-        index = 0;
-        Add(NewKey());
-    }
-    static unsigned int NewKey(void)
-    {
-        unsigned int key = GetTickCount();
-
-        key += rand();
-        return (key & 0xffffff) + 0x1000000;
-    }
-    void Add(unsigned int key)
-    {
-        keys[index] = key;
-        if (count < 6)
-            count++;
-    }
-};
-
 // 0x4991e0
 SVRKEYS g_ServerKeys;                                        // 0x9eaa10
 
@@ -162,7 +129,7 @@ int g_SendFlags;                                             // 0x9e4798
 SVRPLAYER *g_SendPlayer;                                     // 0x9e479c
 int g_SendTeam;                                              // 0x9e47a0
 int g_SendMaskIndex;                                         // 0x9e47a4
-unsigned char g_SendMask;                                    // 0x9e47a8
+int g_SendMask;                                              // 0x9e47a8
 int g_SendKey;                                               // 0x9e47ac
 MSGBUF g_ServerMsg;                                          // 0x9e47b0
 
@@ -200,15 +167,15 @@ void ServerPlayerSync(SVRPLAYER *pl)
 // 0x499cd0: the request of a player to join: its name and three values.
 void ServerJoinRequest(SVRPLAYER *pl, char *msg)
 {
-    int *p;
+    char *p;
     int a, b, c;
 
     if (pl->state == 8 || !pl->obj)
         return;
-    p = (int *)(msg + strlen(msg) + 1);
-    a = *p++;
-    b = *p++;
-    c = *p++;
+    p = msg + strlen(msg) + 1;
+    a = MSGREADU(p, int);
+    b = MSGREADU(p, int);
+    c = MSGREADU(p, int);
     ServerJoin(pl, msg, a, b, c);
 }
 
@@ -489,9 +456,11 @@ void ServerSetChar(SVRPLAYER *pl, char *msg)
 // 0x49b6b0: the target of the artillery.
 void ServerSetTarget(SVRPLAYER *pl, char *msg)
 {
-    int x = MSGREAD(msg, short);
-    int z = *(short *)msg;
+    char *p = msg;
+    int x, z;
 
+    x = MSGREAD(p, short);
+    z = *(short *)p;
     g_TargetX = x << 16;
     g_TargetZ = z << 16;
     g_TargetTime = 0x40;
@@ -733,6 +702,86 @@ void ServerSendEmpty59(SVRPLAYER *pl)
     SendToPlayer(pl, 0x59, p);
 }
 
+extern "C" {
+void Nothing(void);                                          // 0x5382e0 (folded empty function)
+extern void *g_9ed61c;                                       // 0x9ed61c, the message handlers (srvgame.cpp)
+extern int g_9ed620;                                         // 0x9ed620, their count
+}
+extern int g_9f2194;                                         // 0x9f2194, the counts of the client are kept
+extern NETCOUNTS g_7c6500;                                   // 0x7c6500, the counts of the client
+
+// 0x49d500: the filter of the packets from the player pl (as the client's
+// ClientRecv 0x422a80). A packet starts with its sequence number and the
+// number that the player acknowledges; sequence 0 lists the numbers that
+// the player has lost. A packet that comes too early is kept in the files
+// of the player. 1: the packet is handled.
+// near: retail keeps found in ebx and reads end from its stack slot in the
+// loop; ours keeps end - p as a counter and found in a stack slot.
+int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags)
+{
+    char *p;
+    char *end;
+    unsigned int seq;
+    int ack;
+    int lost;
+    int found;
+    unsigned int v;
+
+    if (!msg || len < 8)
+        return 0;
+    end = msg + len;
+    p = msg;
+    seq = MSGREADU(p, unsigned int);
+    ack = MSGREADU(p, int);
+    if (!seq && !(flags & 2)) {
+        pl->acks++;
+        found = 0;
+        while (end - p > 0) {
+            v = MSGREADU(p, unsigned int);
+            if (!v)
+                v = pl->net.unknown1c + 1;
+            if (v == pl->net.unknown1c + 1)
+                found = 1;
+            ServerResendPacket(pl, v);
+        }
+        if (found)
+            pl->net.unknown1c++;
+        return 0;
+    }
+    lost = flags & 2;
+    if (!lost && (flags & 0x10)) {
+        if (seq <= (unsigned int)pl->net.unknown20)
+            return 0;
+        if (seq > (unsigned int)pl->net.unknown20 + 1) {
+            if (!FindFile((CFileList *)pl->files, seq))
+                AddFile((CFileList *)pl->files, seq, msg, len);
+            ((CFileList *)pl->files)->unknown24 = 1;
+            if (seq > (unsigned int)pl->net.unknown24) {
+                NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p,
+                            end - p, flags | 0x100);
+                pl->net.unknown24 = seq;
+            }
+            return 0;
+        }
+    }
+    pl->net.time = GetTickCount() + 10000;
+    pl->net.Ack(ack);
+    pl->net.unknown20 = seq;
+    if (!lost) {
+        CountReceived((NETCOUNTS *)pl->net.unknowna702c, len);
+        if (g_9f2194)
+            CountReceived(&g_7c6500, len);
+    }
+    pl->idle = 0;
+    if (seq > (unsigned int)pl->net.unknown24)
+        pl->net.unknown24 = seq;
+    else
+        flags |= 0x200;
+    NetDispatch(&pl->net, (MSGHANDLER **)g_9ed61c, g_9ed620, (MSGFUNC)Nothing, (int)pl, p, end - p, flags);
+    ServerCheckSpeed(pl);
+    return 1;
+}
+
 // 0x49d870: the message of an id and three flags.
 int BuildPlayerFlags(char *buf, int size, short id, char a, char b, char c)
 {
@@ -782,8 +831,10 @@ int BuildCoded(char *buf, int size, int a, int b)
     return p - buf;
 }
 
-// 0x49e260: the message of a text, a place and a value.
-int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, short s)
+// 0x49e260: the message of a text, a place and a value. Retail does not
+// inline it into ServerPlayerTextPlace 0x49bca0.
+#pragma auto_inline(off)
+int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, int s)
 {
     char *end = buf + size;
     char *p = buf;
@@ -795,6 +846,7 @@ int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, short s
     PutShort(p, end, s);
     return p - buf;
 }
+#pragma auto_inline(on)
 
 // 0x49e2e0: the message of an object, a value and the place of the
 // object.
@@ -1111,6 +1163,40 @@ int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int 
     }
     *(short *)buf = i;
     return p - buf;
+}
+
+// 0x49bca0: a text of a player with a place, to its team (id -1) or to
+// the player id of its team (message 0x30 to the players in the states 8,
+// 9 that do not mute it).
+// near: the message reads (retail keeps each increment, also the last one).
+void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
+{
+    SVRPLAYER *to;
+    char *text;
+    short id;
+    int x, y, z;
+
+    id = MSGREAD(msg, short);
+    text = msg;
+    msg += strlen(msg) + 1;
+    x = MSGREADU(msg, int);
+    y = MSGREADU(msg, int);
+    z = MSGREADU(msg, int);
+    if (id == -1) {
+        g_SendFlags = SEND_STATE89 | SEND_TEAM | SEND_NOTMASK;
+        g_SendTeam = pl->team;
+    } else {
+        to = PlayerAt(id);
+        if (!to || !to->used)
+            return;
+        g_SendFlags = SEND_PLAYER | SEND_STATE89 | SEND_TEAM | SEND_NOTMASK;
+        g_SendTeam = pl->team;
+        g_SendPlayer = to;
+    }
+    g_SendMaskIndex = pl->id;
+    g_SendMask = 2;
+    g_ServerMsg.len = BuildTextPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), text, x, y, z, pl->id);
+    ServerSend(0x30, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x49bbf0: the name of a player to its team (message 0x2e to the players
@@ -1818,4 +1904,78 @@ int BuildPlayerInfo2(char *buf, int size, SVRPLAYER *pl, int a)
         }
     }
     return p - buf;
+}
+
+// 0x4a3180: the game starts again: the players in the game go back to the
+// state 3 (those in the states 4..9 get the message 0x21), their soldiers,
+// counts and statistics are cleared; a free player is cleared whole. The
+// teams with players keep their names.
+// near: retail has a direct jump table for the state, ours a byte-indexed
+// one (as SetPlayerState 0x4b1690), and other registers.
+void ServerRestart(void)
+{
+    SVRPLAYER *pl;
+    SVRTEAM *t;
+    int i;
+
+    Unknown4a3960(0, 0);
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (pl->used) {
+        switch (pl->state) {
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = 0;
+            ServerSend(0x21, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            SetPlayerState(pl, 3);
+            break;
+        case -1:
+        case 1:
+        case 2:
+        case 3:
+            break;
+        case 0:
+            SetPlayerState(pl, 3);
+            break;
+        default:
+            SetPlayerState(pl, 3);
+            break;
+        }
+        pl->obj = 0;
+        pl->unknown70 = 0;
+        pl->unknown74 = 0;
+        pl->unknown78 = 0;
+        pl->unknown68c9 = 0;
+        pl->unknown80 = 0;
+        pl->unknown68cc = 0;
+        pl->unknown68d0 = 0;
+        pl->unknownb4 = 0;
+        pl->unknownada44 = 0;
+        ((PLAYERSTATS *)&pl->unknownada8c)->Clear();
+        pl->points = 0;
+        pl->unknownadb24 = 0;
+        pl->unknownadb28 = 0;
+        pl->unknown68ee = 0;
+        pl->unknown68f0 = 0;
+        pl->unknown68f2 = 0;
+        pl->unknown68f4 = 0;
+        } else {
+            memset(pl, 0, sizeof(*pl));
+            pl->id = i;
+        }
+    }
+    for (t = g_Teams; t < &g_Teams[70]; t++) {
+        if (t->values[8]) {
+            ((PLAYERSTATS *)&t->values[9])->Clear();
+            t->points = 0;
+            t->count = 0;
+            t->unknowne4 = 0;
+        } else
+            memset(t, 0, sizeof(*t));
+    }
 }

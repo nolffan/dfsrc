@@ -14,7 +14,6 @@
 
 extern "C" {
 void GetIdList(int **list, unsigned int *count);             // 0x514d40
-void ServerCheat(int id, int kind, int a, int b);            // 0x4af790
 void ServerKick(int id);                                     // 0x4a8120
 }
 

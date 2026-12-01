@@ -106,7 +106,7 @@ struct VEHAI {
     char unknown20[0x24 - 0x20];
     int flaretime;                              // +0x24
     int flare;                                  // +0x28, the next flare point
-    char unknown2c[0x30 - 0x2c];
+    int updates;                                // +0x2c, the count of the updates
     int height;                                 // +0x30
     int height2;                                // +0x34, when it is dead or empty
     int unknown38;                              // +0x38, the path data (VEHPATH, Unknown44d450)
@@ -152,7 +152,13 @@ struct VEHAI {
     int unknown218;                             // +0x218
     int unknown21c;                             // +0x21c
     int unknown220;                             // +0x220
-    char unknown224[0x2bc - 0x224];
+    char unknown224[0x234 - 0x224];
+    void (*carryfn)(OBJECT *obj);               // +0x234, before the riders move
+    int numseats;                               // +0x238
+    struct {
+        VECTOR *offset;                         // the place on the vehicle (0: none)
+        OBJECT *obj;                            // the rider
+    } seats[16];                                // +0x23c
     PLACE place;                                // +0x2bc
     int unknown2d4;                             // +0x2d4
     int unknown2d8;                             // +0x2d8
@@ -166,7 +172,7 @@ struct VEHAI {
 // A state of the AI of a vehicle (0x10 bytes, the table at 0x626388).
 struct VEHSTATE {
     void (*enter)(OBJECT *obj);                 // +0x00
-    int unknown04;                              // +0x04
+    void (*update)(OBJECT *obj);                // +0x04
     void (*leave)(OBJECT *obj);                 // +0x08
     void (*message)(OBJECT *obj, VEHMSG *msg);  // +0x0c
 };
@@ -204,8 +210,21 @@ inline void AddVehMsg(VEHMSG *msg)
 
 #define VEHAI_OF(o) OBJ_FIELD(o, VEHAI *, 0x34)
 
+// The link of a vehicle to its leader (0x38 bytes, VEHAI+0x0c).
+struct VEHLINK {
+    int mode;                                   // +0x00, 0 none, 1, 2 follow, 3 escort, 4 go to
+    PLACE start;                                // +0x04
+    PLACE goal;                                 // +0x1c
+    OBJECT *target;                             // +0x34
+};
+
+#define VEHLINK_OF(ai) ((VEHLINK *)(ai)->link)
+
 // aiplane.cpp
 extern "C" char *LoadPlaneDef(char *name);                   // 0x44b500
+
+// explode.cpp
+extern "C" void MoveRiders(OBJECT *obj);                     // 0x455c50
 
 // attach.cpp
 extern "C" {

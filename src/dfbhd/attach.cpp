@@ -23,7 +23,7 @@ int Unknown53fb90(int x, int y);                             // 0x53fb90
 int GroundHeight(int x, int y);                              // 0x5409a0
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
-int Unknown44d9f0(OBJECT *obj, int *msg);                    // 0x44d9f0
+int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
 void Unknown44dbf0(OBJECT *obj, VEHAI *ai);                  // 0x44dbf0
@@ -31,8 +31,7 @@ int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
 int Unknown4801f0(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
 }
 
-// 0x44c910: near: retail reads the AI again after the loop and keeps the
-// value of a blend in edi. The two blends of a vehicle (+0x1c8: mode +0x1b8, step
+// 0x44c910: the two blends of a vehicle (+0x1c8: mode +0x1b8, step
 // +0x1c0) run to 0x10000 or 0, and the height of its "attach" point bobs.
 void VehicleBob(OBJECT *obj)
 {
@@ -58,6 +57,7 @@ void VehicleBob(OBJECT *obj)
             p[-4] = 0;
         }
     }
+    ai = VEHAI_OF(obj);                         // read again: the loop can change it
     n = OBJ_FIELD(ai, int, 0x1c8) * 2 / 3;
     t = (float)(g_Frame * 4) * 0.00390625f;
     Unknown4801f0(obj, "attach", &v, 0);
@@ -384,7 +384,7 @@ int VehicleCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -580,7 +580,7 @@ int VehicleCommand450870(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -622,7 +622,7 @@ int VehicleCommand450960(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !Unknown44d9f0(obj, msg)) {
+    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -638,6 +638,84 @@ int VehicleCommand450960(OBJECT *obj, int *msg)
         default:
             return 0;
         }
+    }
+    return 1;
+}
+
+extern "C" VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x436d80 (helicopter.cpp)
+
+// 0x44d9f0: the commands 13..19 of a vehicle with a link (to the player):
+// none, 1, escort the player or its target, follow the target of the
+// player, go to the player or back to the start. 1: the command is used.
+// near: retail puts the change of the state after case 14, ours after the
+// last case.
+int VehLinkCommand(OBJECT *obj, int *msg)
+{
+    VEHAI *ai;
+    OBJECT *o;
+
+    ai = VEHAI_OF(obj);
+    o = 0;
+    if (ai) {
+    if (!ai->link)
+        goto none;
+    switch (*msg) {
+    case 13:
+        VEHLINK_OF(ai)->mode = 0;
+        ai->unknown98 = 0;
+        VEHLINK_OF(ai)->target = 0;
+        return 1;
+    case 14:
+        VEHLINK_OF(ai)->mode = 1;
+        SetVehicleTarget(obj, 0);
+        ai->unknown98 = 0;
+        VEHLINK_OF(ai)->target = 0;
+        break;
+    case 15:
+        VEHLINK_OF(ai)->mode = 3;
+        if (VEHLINK_OF(ai)->target == g_Player)
+            return 1;
+        SetVehicleTarget(obj, 0);
+        VEHLINK_OF(ai)->target = g_Player;
+        ai->unknown98 = 0;
+        break;
+    case 16:
+        VEHLINK_OF(ai)->mode = 3;
+        HeliAim(g_Player, 0, 0, (int *)&o);
+        if (!o || VEHLINK_OF(ai)->target == o || o == obj)
+            return 1;
+        SetVehicleTarget(obj, 0);
+        VEHLINK_OF(ai)->target = o;
+        ai->unknown98 = 0;
+        break;
+    case 17:
+        VEHLINK_OF(ai)->mode = 2;
+        HeliAim(g_Player, 0, 0, (int *)&o);
+        if (!o || ai->unknown98 == (int)o || o == obj)
+            return 1;
+        SetVehicleTarget(obj, o);
+        ai->unknown98 = (int)o;
+        VEHLINK_OF(ai)->target = 0;
+        break;
+    case 18:
+        VEHLINK_OF(ai)->mode = 4;
+        VEHLINK_OF(ai)->goal = g_Player->place;
+        ai->unknown98 = 0;
+        VEHLINK_OF(ai)->target = 0;
+        return 1;
+    case 19:
+        VEHLINK_OF(ai)->mode = 4;
+        VEHLINK_OF(ai)->goal = VEHLINK_OF(ai)->start;
+        SetVehicleTarget(obj, 0);
+        ai->unknown98 = 0;
+        VEHLINK_OF(ai)->target = 0;
+        break;
+    default:
+    none:
+        return 0;
+    }
+    if (ai->laststate != 0x10)
+        ai->state = 0x10;
     }
     return 1;
 }

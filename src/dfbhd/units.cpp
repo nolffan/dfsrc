@@ -156,6 +156,57 @@ extern int g_9f21a4;                                         // 0x9f21a4
 extern CLINKS g_ServerLinks;                                 // 0x9e4728
 int g_UnitIds;                                               // 0x9ed6ac
 
+// 0x4b13d0: a new server of count players (1..0x33), all free.
+SERVER *ServerNew(int count)
+{
+    SERVER *s;
+    SVRPLAYER *pl;
+    int size;
+    int i;
+
+    if (count < 1)
+        return 0;
+    if (count > 0x33)
+        return 0;
+    size = count * sizeof(SVRPLAYER) + sizeof(SERVER);
+    s = (SERVER *)malloc(size);
+    if (!s)
+        return 0;
+    memset(s, 0, size);
+    s->players = (SVRPLAYER *)(s + 1);
+    s->count = count;
+    s->used.head = 0;
+    s->used.tail = 0;
+    s->used.count = 0;
+    s->free.head = 0;
+    s->free.tail = 0;
+    s->free.count = 0;
+    for (pl = s->players, i = 0; i < s->count; i++, pl++) {
+        pl->server = s;
+        pl->used = 0;
+        pl->id = i;
+        if (!i)
+            pl->net.Open(5);
+        else
+            pl->net.Open(1);
+        SetPlayerState(pl, 0);
+        ((CFileList *)pl->files)->Reset();
+        pl->textlen = 0;
+        pl->unknown68d0 = 0;
+        pl->unknownadde0 = 0;
+        pl->unknownadde4 = 0;
+        pl->unknownadde8 = 0;
+        pl->unknownaddec = 0;
+        pl->unknownade09 = 0;
+        pl->unknownade08 = 0;
+        pl->unknownade0a = 0;
+        pl->unknownaee38 = 0;
+        pl->stats.Reset();
+    }
+    ServerSortPlayers(s);
+    return s;
+}
+
 // 0x4b1540: the lists of the used and of the free players.
 void ServerSortPlayers(SERVER *s)
 {
@@ -633,4 +684,56 @@ void ServerSetSide(OBJECT *obj, int side)
             ServerSend(0x4d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     }
     g_ServerLinks2.Add(obj);
+}
+
+extern "C" {
+int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h)
+int Distance(int a, int b, int c);                           // 0x55e6a0 (fixmath.cpp)
+}
+extern OBJECT *g_Player;                                     // 0x96c290
+
+// The soldier of the player pl moved too far: the cheat kind is logged,
+// the player is told and the soldier dies.
+static inline void SpeedCheat(SVRPLAYER *pl, int id, int kind, int d)
+{
+    ServerCheat(id, kind, d, 0);
+    if (pl->used && !pl->bot && !pl->unknownade09)
+        ext_Call(pl->netconn, kind, 0);
+    if (pl->obj->health > 0) {
+        pl->obj->health = 0;
+        pl->obj->explosion = 0;
+    }
+}
+
+// 0x4b34d0: the check of the speed of the soldier of a player in the game:
+// the distance on the ground (0x13) and the height (0x12) between its
+// last place and the place movetime records before.
+void ServerCheckSpeed(SVRPLAYER *pl)
+{
+    int id = pl->id;
+    unsigned int n = pl->movetime;
+    float limit = n * (1.0f / 12);
+    SPAWNPT *b;
+    SPAWNPT *a;
+    int i;
+    int d;
+    int dx, dy, dz;
+
+    if (!g_Multiplayer || !pl || pl->bot || pl->unknownade09 || !pl->obj || pl->state != 8 ||
+        pl->obj == g_Player || pl->obj->health <= 0 || pl->unknownada30 || !pl->unknownaf28c ||
+        pl->unknownaf294 || pl->unknownaf2a0 || pl->unknownaf29c)
+        return;
+    if ((unsigned int)pl->spawnnext < n)
+        return;
+    i = pl->spawnnext - 1;
+    b = &pl->spawnrec[i - n + 1];
+    a = &pl->spawnrec[i];
+    dx = abs(b->x - a->x);
+    dy = abs(b->y - a->y);
+    dz = abs(b->z - a->z);
+    d = Distance(dx, dy, 0);
+    if (d > (int)(limit * 786432.0f))
+        SpeedCheat(pl, id, 0x13, d);
+    else if (dz > (int)(limit * 786432.0f))
+        SpeedCheat(pl, id, 0x12, dz);
 }

@@ -348,6 +348,10 @@ SOURCE=.\srvgame.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\snapshot.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\psp.cpp
 # End Source File
 # Begin Source File
