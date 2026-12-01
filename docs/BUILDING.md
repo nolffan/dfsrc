@@ -125,6 +125,25 @@ takes a few seconds. To record a function, build and score the project
 The full build compiles the 186 objects of `dfbhd` in parallel (about
 15 seconds on 16 processors), because `dfbhd.dsp` does not use `/YX`.
 
+## `build/permfarm.py`: the permuter on all near functions
+
+`ext/tools/permuter.py` changes the source of one function in many small
+ways and compiles each form. It keeps the form whose code is nearest to
+the retail game. The farm runs it on every near function of `dfbhd.exe`,
+with no person or agent at the machine:
+
+```sh
+build/permfarm.py list           # out/permfarm/queue.tsv, smallest first
+build/permfarm.py run --jobs 5 --workers 3 --time 480
+build/permfarm.py report         # identical first
+```
+
+Each run uses about 580 MB in `/var/tmp/dfsrc-permfarm/<addr>/` while it
+runs (set `DFSRC_PERMFARM` for another directory). The farm does not
+change the source. For a function that it makes identical, apply
+`best.diff`, check the file with `build/try.sh`, and record it. Do not
+change the sources of `dfbhd` while the farm runs: it compiles them.
+
 ## The scoreboard
 
 `make progress` scores our build against the retail binaries
