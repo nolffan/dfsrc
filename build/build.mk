@@ -138,8 +138,10 @@ ENV_TrnGen__PMCost := $(call ENV_VC6,$(VC8168))
 
 # dfbhd.exe's objects of cl 12.00.8799 (VC6 SP4, msvc-6.00-8799; the Rich
 # header's 21 objects of that build): name each one's base name in
-# SP4_FILES when it is found (docs/DFBHD.md). None is yet: aipath, aitask
-# and aiteam compile to the same objects with SP4 as with SP5.
+# SP4_FILES when it is found (docs/DFBHD.md). None is yet. With every source
+# file of dfbhd compiled with SP4 (the near round), no function that is near
+# with SP5 becomes identical, and 5 identical functions change: the 21
+# objects are not among our sources.
 VC8799  := $(TC)/msvc-6.00-8799
 SP4_FILES :=
 define sp4file

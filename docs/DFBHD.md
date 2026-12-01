@@ -44,7 +44,10 @@ Build 8799 is **Visual C++ 6.0 SP4**: `ext/toolchains/msvc-6.00-8799`
 (a test object's `@comp.id` is 0x0a225f). To compile an object with it,
 name its base name in `SP4_FILES` in `build/build.mk`; for a one-file
 test, `CL_REV=8799` with `build/env.sh`'s `run_cl`. Which objects are the
-21 is not known yet. `IBGL.dll` also has 13 C objects of 8799: probably
+21 is not known yet. A test compiled every source file of dfbhd with SP4:
+no function that is near with SP5 became identical, and 5 identical
+functions changed. Thus the 21 objects are not among the sources written
+so far, and SP4 does not cause the near functions. `IBGL.dll` also has 13 C objects of 8799: probably
 a static library of NovaLogic's that both link. In `dfbhd.exe` the game
 code that the link put after `d3dx8.lib` (0x5a89a0..0x5c1c1f) is library
 code too, and is the first place to test. "The libraries after D3DX"
