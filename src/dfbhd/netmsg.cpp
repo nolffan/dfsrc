@@ -513,18 +513,20 @@ int HostRecv(int *slot, void *buf, int size, int *len, int *source)
 // the local player).
 int HostSendTo(int to, void *data, int size)
 {
+    // The rest is in an else: without it the inlined Put's two failures
+    // jump to the second "return -1".
     if (to == g_NetLocalId)
         return g_LoopQueue.Put(data, size);
-    // near: the inlined Put's two failures jump to the second "return -1"
-    // (retail: to the first one).
-    if (g_LossOut) {
-        if (g_LossOut == 100)
-            return -1;
-        if ((rand() >> 2) % 101 < g_LossOut)
-            return -1;
+    else {
+        if (g_LossOut) {
+            if (g_LossOut == 100)
+                return -1;
+            if ((rand() >> 2) % 101 < g_LossOut)
+                return -1;
+        }
+        g_NetAPI.SendTo(data, size, to);
+        return 0;
     }
-    g_NetAPI.SendTo(data, size, to);
-    return 0;
 }
 
 // 0x432070: the next message for the client.

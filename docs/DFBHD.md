@@ -559,6 +559,18 @@ linkage has no unwind state for its own `new` expressions either
   a->unknown90; AddLight(&pos, r, color, 2, t)`) is loaded before the
   arguments that are pushed before it; the field in the call is loaded
   after them (`AmmoEffect` 0x40f5f0, found by `ext/tools/permuter.py`).
+* (P0-P5) `if (c) return f(); else { ... }` and the same without the
+  `else` merge the tails in other ways: with the `else`, the failures of
+  the inlined `f` jump to the first `return -1` of the rest (`HostSendTo`
+  0x431fb0, found by the permuter).
+* (P0-P5) Locals that are declared in the body of a loop take the home
+  slots of dead parameters (`DrawMapLegend` 0x45e250: `i` and `j` in the
+  slots of `x` and `y`), as the P10 fact says for other inner blocks.
+* (P0-P5) A store that retail puts after a call whose result is tested
+  later is after the call in the source: `h = f(); a->x = k; if (h > z)`
+  (`VehicleHit` 0x450a00). A pointer to an element (`a =
+  &g_AmmoDefs[i]; a->name`) adds the offset of the field after the
+  address of the element, as retail does.
 
 Known so far:
 

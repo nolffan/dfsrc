@@ -208,16 +208,13 @@ void DrawHudIcon(int x, int y, int w, int h, int angle, unsigned int color, int 
 }
 
 // 0x45e250: the legend of the map: its icons and their names.
-// near: retail keeps i and j in the home slots of x and y, and w and h in
-// the frame.
+// i and j are declared in the loop: they take the home slots of x and y.
 void DrawMapLegend(int x, int y)
 {
     LEGENDICON *icon;
     int dx, dy;
     int px, py;
     int unused, step;
-    int i;
-    int j;
     float w, h;
     unsigned char color[4];
     int t;
@@ -233,6 +230,9 @@ void DrawMapLegend(int x, int y)
     step = 32;
     ViewPoint(&g_Viewport, &unused, &step);
     for (; icon->name[0]; icon++) {
+        int i;
+        int j;
+
         i = j = (int)(icon->size * 16.0f);
         ViewPoint(&g_Viewport, &j, &i);
         w = (float)j;

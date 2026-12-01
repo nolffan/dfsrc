@@ -40,15 +40,15 @@ inline void SendVehMsg4(VEHAI *ai)
     AddVehMsg(&m);
 }
 
-// 0x450a00: near: retail adds the offset of the name to the address of the
-// definition (1 instruction more), and stores the mode between two pushes.
-// A vehicle is hit (the state 0x13): a vehicle above the ground with a
+// 0x450a00: a vehicle is hit (the state 0x13): a vehicle above the ground with a
 // gun that is not "20mm" falls; its group is hit and the vehicles near it are alerted.
 void VehicleHit(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
+    AMMODEF *a = &g_AmmoDefs[OBJ_FIELD(obj->info, int, 0xd4)];
+    int h;
 
-    if (_stricmp(g_AmmoDefs[OBJ_FIELD(obj->info, int, 0xd4)].name, "20mm")
+    if (_stricmp(a->name, "20mm")
         && !(obj->flags & 8) && Unknown44d360(obj, 0) < obj->pos.z) {
         Unknown458090(obj, 1, 0);
         if (g_Replay && g_Multiplayer)
@@ -60,8 +60,9 @@ void VehicleHit(OBJECT *obj)
     GroupHit(obj->group);
     AlertVehicles(obj, 0x640000);
     ai->mode = 0x10;
+    h = Unknown44d360(obj, 0);
     ai->unknown220 = 0x538;
-    if (Unknown44d360(obj, 0) > obj->pos.z)
+    if (h > obj->pos.z)
         SendVehMsg4(ai);
 }
 

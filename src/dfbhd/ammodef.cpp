@@ -22,7 +22,7 @@ void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align)
 void *fmem_Free(void *p);                                     // 0x563a20
 void LoadSound(int id);                                      // 0x43d6a0
 void PrecacheSoundSet(PARTDEF *p, void *cache);              // 0x563140
-void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
+void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
 void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
@@ -195,7 +195,7 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
                 break;
             }
     if (e->particle && (p->flags & 0x80000000))
-        SpawnParticle(e->particle, &p->pos, p->unknown18);
+        PlaySoundDelayed(e->particle, &p->pos, (OBJECT *)p->unknown18);
     if (e->sound && (p->flags & 0x40000000))
         SpawnEffect(p->unknown04, p->unknown00, &p->pos, e->sound);
     if (p->unknown00)
