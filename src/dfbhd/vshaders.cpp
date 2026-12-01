@@ -40,6 +40,94 @@ void ViewPointInv(VIEWPORT *view, int *x, int *y)
     *y = *y * 768 / VIEWH(view);
 }
 
+// 0x52d600: a line in pixels, clipped to the rectangle of the view
+// (Cohen-Sutherland). near: retail keeps the top and the bottom of the
+// clip in the slots of view and y0 (we: one more slot), and pushes the
+// saved registers after the guard of the static.
+void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
+{
+    static GVERTEX v;
+    int c0, c1;
+    int code;
+
+    c0 = 0;
+    c1 = 0;
+    if (x0 < VIEWCLIP(view)[0])
+        c0 = 8;
+    if (x0 > VIEWCLIP(view)[2])
+        c0 |= 4;
+    if (y0 < VIEWCLIP(view)[1])
+        c0 |= 2;
+    if (y0 > VIEWCLIP(view)[3])
+        c0 |= 1;
+    if (x1 < VIEWCLIP(view)[0])
+        c1 = 8;
+    if (x1 > VIEWCLIP(view)[2])
+        c1 |= 4;
+    if (y1 < VIEWCLIP(view)[1])
+        c1 |= 2;
+    if (y1 > VIEWCLIP(view)[3])
+        c1 |= 1;
+    if (c0 & c1)
+        return;
+    if (c0 | c1) {
+        code = c0 ^ c1;
+        if (code & 8) {
+            if (c0 & 8) {
+                y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[0];
+            } else {
+                y1 += (VIEWCLIP(view)[0] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[0];
+            }
+        }
+        if (code & 4) {
+            if (c0 & 4) {
+                y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[2];
+            } else {
+                y1 += (VIEWCLIP(view)[2] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[2];
+            }
+        }
+        c0 = 0;
+        if (y0 < VIEWCLIP(view)[1])
+            c0 = 2;
+        if (y0 > VIEWCLIP(view)[3])
+            c0 |= 1;
+        c1 = 0;
+        if (y1 < VIEWCLIP(view)[1])
+            c1 = 2;
+        if (y1 > VIEWCLIP(view)[3])
+            c1 |= 1;
+        if (c0 & c1)
+            return;
+        code = c0 ^ c1;
+        if (code & 2) {
+            if (c0 & 2) {
+                x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[1];
+            } else {
+                x1 += (VIEWCLIP(view)[1] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[1];
+            }
+        }
+        if (code & 1) {
+            if (c0 & 1) {
+                x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[3];
+            } else {
+                x1 += (VIEWCLIP(view)[3] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[3];
+            }
+        }
+    }
+    if (x1 - x0 || y1 - y0) {
+        Ghw_SetColor(color);
+        Ghw_LineXY(x0, y0, x1, y1);
+    }
+}
+
 // 0x52dd90: a text at a point of the view; align is 0 (left), 1 or 2.
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align)
 {

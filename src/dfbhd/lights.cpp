@@ -4,6 +4,7 @@
 // lit textures (texlightspot1d, texlight2d).
 // Reconstructed for dfsrc from dfbhd.exe (0x50c000..0x50e6f0).
 
+#include <math.h>
 #include <string.h>
 #include "render.h"
 
@@ -64,6 +65,55 @@ void SetLightScales(int *in)
     if (in) {
         for (i = 0; i < 4; i++)
             g_LightScale[i] = in[i];
+    }
+}
+
+// 0x50c0a0: the 64 x 64 texels of a light texture: a cone (kind 1) or
+// a gaussian spot (kind 2); the edges are black.
+void FillLightTexture(unsigned int *bits, int size, int kind)
+{
+    int x, y;
+    float fx, fy;
+    float ex, ey;
+    int v;
+
+    switch (kind) {
+    case 1:
+        for (y = 0; y < size; y++) {
+            for (x = 0; x < size; x++) {
+                if (x == 0 || x == 63 || y == 0 || y == 63)
+                    bits[y * 64 + x] = 0;
+                else {
+                    fx = (x * 2.0f + 1.0f) / size - 1.0f;
+                    fy = (y * 2.0f + 1.0f) / size - 1.0f;
+                    v = (int)((1.0 - (fy * fy + fx * fx)) * 255.0);
+                    if (v < 0)
+                        v = 0;
+                    bits[y * 64 + x] = v * 0x10101 | 0xff000000;
+                }
+            }
+        }
+        break;
+    case 2:
+        for (y = 0; y < size; y++) {
+            for (x = 0; x < size; x++) {
+                fx = (x * 2.0f + 1.0f) / size - 1.0f;
+                fy = (y * 2.0f + 1.0f) / size - 1.0f;
+                if (x == 0 || x == 63 || y == 0 || y == 63)
+                    bits[y * 64 + x] = 0;
+                else {
+                    ey = (float)exp(-(fy * fy * 4.0f));
+                    ex = (float)exp(-(fx * fx * 4.0f));
+                    v = (int)(ey * ex * 255.0f);
+                    if (v < 0)
+                        v = 0;
+                    else if (v > 255)
+                        v = 255;
+                    bits[y * 64 + x] = v * 0x10101 | 0xff000000;
+                }
+            }
+        }
+        break;
     }
 }
 

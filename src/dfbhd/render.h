@@ -35,6 +35,7 @@ extern "C" {
 void SetLightScale(int i, int on);                           // 0x50c010
 void GetLightScales(int *out);                               // 0x50c040
 void SetLightScales(int *in);                                // 0x50c070
+void FillLightTexture(unsigned int *bits, int size, int kind); // 0x50c0a0
 void InitLightShaders(void);                                 // 0x50c2b0
 void InitLights(void);                                       // 0x50c7f0
 void ResetLights(void);                                      // 0x50c840
@@ -140,7 +141,9 @@ public:
     int frame;                                  // +0x174
     int animid[2];                              // +0x178
     int id[4];                                  // +0x180
+    CModel() { memset(this, 0, sizeof(*this)); }
     ~CModel();                                                  // 0x510c90
+    int Load(char *file);                                       // 0x510e10, 0: loaded
     unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
     void Release();                                             // 0x511de0

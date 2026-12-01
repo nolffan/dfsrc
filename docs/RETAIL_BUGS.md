@@ -288,6 +288,9 @@ Sources: `src/dfbhd/`.
   that it tested (`pct`, not `best`).
 * `GetLodTile` (0x538770, P10) clamps the level to `n` (`if (l > n - 1)
   l = n`), one after the last level of the tile.
+* `EndCondText` (0x51b3f0, P10) gives a condition of the end of the game
+  of an unknown kind (not 0..8) to `sprintf` as its format: the pointer to
+  the condition, not a text.
 * `AddHudTarget` (0x50af40, P9) puts a new target at the index
   count + 1, but it searches only the indices 0 .. count - 1. Thus it
   does not find a target that it added, and it adds the target again at

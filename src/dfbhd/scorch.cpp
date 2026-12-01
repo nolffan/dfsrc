@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x526f80..0x52a8d0).
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include <d3dx8math.h>
 #include "render.h"
@@ -16,7 +17,14 @@ int mem_InitHeap(void *heap, int base, int size, char *name); // 0x563de0
 void mem_FreeHeap(void *heap);                               // 0x563e00
 void *mem_HeapFree(void *heap, void *p);                     // 0x563e50
 extern char g_NoText[];                                      // 0x71e014
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+int ClipSphere(struct VIEW *v, VECTOR *p, int r);            // 0x4187e0 (chardefs.cpp)
+extern char g_Camera[];                                      // 0x715930 (client.h's VIEW)
 }
+
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern int g_ObjectMasks[];                                  // 0xdc3e54 (render.cpp)
+extern int g_FarClip;                                        // 0xb63584
 
 // A texture of the scorch marks (0x1c bytes).
 struct SCORCHTEX {
@@ -28,9 +36,13 @@ struct SCORCHTEX {
 
 // A scar on an object (0x40 bytes, 0x400 at 0xdf4820).
 struct SCAR {
-    char unknown00[0x38];
+    char unknown00[0x24];
+    VECTOR pos;                                 // +0x24
+    int radius;                                 // +0x30
+    int used;                                   // +0x34
     OBJECT *obj;                                // +0x38
-    char unknown3c[0x40 - 0x3c];
+    unsigned char onobj;                        // +0x3c, not 0: drawn with obj
+    char unknown3d[0x40 - 0x3d];
 };
 
 // The scars of an object (OBJECT+0x28c): blocks of eight.
@@ -59,6 +71,8 @@ char g_ScorchHeap[0x18];                                     // 0xdf4748
 SCAR g_Scars[0x400];                                         // 0xdf4820
 OBJECT *g_ScarObject;                                        // 0xdf4728
 int g_ScarMemFailed;                                         // 0xe04820
+SCAR *g_VisScars[0x400];                                     // 0xdf3728
+int g_NumVisScars;                                           // 0xdf481c
 SCAR *g_ScarList = g_Scars;                                  // 0x64d6d0
 SCORCHTEX g_ScorchTex[] = {                                  // 0x64d6d8
     { "scorch1.tga", 0, 0, 0 },
@@ -175,6 +189,60 @@ void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
             return;
         if (kind != 2)
             AddScar(obj, part, x, y, z, 1, 1);
+    }
+}
+
+// 0x5284c0: the list of the scars that can be seen: near the camera, on
+// an object that is drawn (or that holds a drawn object), and in the view.
+// near: we keep r + range in a slot over the loop of the held objects;
+// retail adds it again after the loop (one slot fewer).
+void FindVisibleScars(void)
+{
+    int vis;
+    int range;
+    int n;
+    int bit;
+    int r;
+    VECTOR cam;
+    VECTOR out;
+    SCAR *s;
+    unsigned int *held;
+    int k;
+
+    cam = *(VECTOR *)(g_Camera + 4);
+    range = g_FarClip;
+    g_NumVisScars = 0;
+    s = g_Scars;
+    for (n = 0x400; n; n--, s++) {
+        if (!s->used || !s->obj)
+            continue;
+        r = s->radius;
+        if (abs(s->pos.x - cam.x) > r + range)
+            continue;
+        if (abs(s->pos.y - cam.y) > r + range)
+            continue;
+        if (s->onobj) {
+            if (!(g_ObjectMasks[s->obj - g_Objects2] & 0xfffffff))
+                continue;
+        } else if (*(unsigned int *)((char *)s->obj + 0x234)) {
+            vis = 0;
+            held = (unsigned int *)((char *)s->obj + 0x234);
+            for (k = 0; k < 4; k++, held++) {
+                if (*held) {
+                    bit = 1 << ((*held >> 12) & 0x1f);
+                    if (g_ObjectMasks[&g_Objects2[*held >> 20] - g_Objects2] & bit)
+                        vis = 1;
+                }
+            }
+            if (!vis)
+                continue;
+        }
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &s->pos, &out);
+        if (abs(out.x) >= r + range)
+            continue;
+        if (ClipSphere((struct VIEW *)g_Camera, &out, r) == 1)
+            continue;
+        g_VisScars[g_NumVisScars++] = s;
     }
 }
 

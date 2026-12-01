@@ -15,12 +15,13 @@
 extern "C" {
 char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
 void ShowText(char *text, int a, int b);                // 0x462cb0
 int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150 (savegame.cpp)
 void SaveGameName(int player, char *dir, int slot, char *file); // 0x4721d0 (mission.cpp)
 int GetScore1(void);                                         // 0x425750 (clientovr.cpp)
-void Unknown50b390(int x0, int y0, int x1, int y1, int c1, int c2, float f, int a); // 0x50b390 (P9)
+void DrawProgressBar(int x0, int y0, int x1, int y1, int c1, int c2, float f, int a); // 0x50b390 (P9)
 int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h)
 void UpdateScores(void);                                     // 0x51acd0
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
@@ -74,15 +75,39 @@ inline int ScoreSqrt(int n)
 // A field (a column) of the statistics (0x14 bytes, at 0xd06708).
 struct STATFIELD {
     char *text;                                 // +0x00
-    int unknown04;                              // +0x04
-    int x;                                      // +0x08
-    int unknown0c[2];
+    int left;                                   // +0x04
+    int x;                                      // +0x08, the middle
+    int width;                                  // +0x0c
+    int field;                                  // +0x10, the index in g_ScoreFields
 };
 
-int g_StatLeft;                                              // 0xd06700
-int g_StatRight;                                             // 0xd06704
-STATFIELD g_StatFields[20];                                  // 0xd06708
-int g_NumStatFields;                                         // 0xd068e8
+// A field of the score (score.cpp, 8 bytes).
+struct SCOREFIELD {
+    int id;
+    char kind;
+};
+
+// A line of the list of the players of the score (0xa4 bytes, at 0x9f73b8).
+struct SCOREPLAYER {
+    char name[0x40];
+    int values[25];                             // +0x40, by the id of the field
+};
+
+
+// The columns of the statistics (0xd06700): one structure, as a store to
+// a field makes the code read the count again (SetStatFields 0x519a70).
+struct STATCOLUMNS {
+    int left;                                   // 0xd06700
+    int right;                                  // 0xd06704
+    STATFIELD fields[24];                       // 0xd06708
+    int count;                                  // 0xd068e8
+};
+
+STATCOLUMNS g_StatColumns;                                   // 0xd06700
+#define g_StatLeft g_StatColumns.left
+#define g_StatRight g_StatColumns.right
+#define g_StatFields g_StatColumns.fields
+#define g_NumStatFields g_StatColumns.count
 
 // The header of a saved game (0x428 bytes).
 struct SAVEHEADER {
@@ -316,7 +341,7 @@ void DrawTimeBar(VIEWPORT *view, int x, int y)
         y1 = y + 10;
         ViewPoint(view, &x0, &y0);
         ViewPoint(view, &x1, &y1);
-        Unknown50b390(x0, y0, x1, y1, color, color, 1.0f - t * (1.0f / 2880.0f), 1);
+        DrawProgressBar(x0, y0, x1, y1, color, color, 1.0f - t * (1.0f / 2880.0f), 1);
     }
     DrawTextAt2(&g_GameFonts[1], x, y + 15, MenuText("Overlays", "STROVER91"), color, 1);
 }
@@ -328,6 +353,79 @@ void StartScores(void)
     g_9f36b4 = 0;
     if (g_IsServer && g_GameType != 2)
         UpdateScores();
+}
+
+extern int g_NumScoreFields;                                 // 0x9f72ec
+extern SCOREFIELD g_ScoreFields[24];                         // 0x9f72f0
+extern SCOREPLAYER g_ScorePlayers[];                         // 0x9f73b8
+extern int g_TeamValues[5][24];                              // 0x9f9cb8, by the id of the field
+
+// 0x519a70: the columns of the statistics between left and right: the
+// names of the players, then one column for each field of the score.
+// near: registers (retail keeps the index of the first loop in edi and
+// keeps ebx to the end; 5 bytes).
+void SetStatFields(int left, int right)
+{
+    char key[0x100];
+    char def[0x100];
+    int w;
+    int total;
+    int i;
+    int width;
+    int namew;
+    int x;
+    int rest;
+    char *text;
+    SCOREFIELD f;
+
+    g_StatLeft = left;
+    width = right - left;
+    g_NumStatFields = 0;
+    namew = 100;
+    for (i = 0; i < g_NumPlayers; i++) {
+        w = (TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]) << 10) / ((int *)&g_Viewport)[0];
+        if (w > namew)
+            namew = w;
+    }
+    namew += 10;
+    total = 0;
+    for (i = 0; i < g_NumScoreFields; i++) {
+        f = g_ScoreFields[i];
+        if (!g_unkd068f0 && !g_ShowMarks) {
+            if (!f.kind)
+                continue;
+            sprintf(key, "STROVER_STATFIELD%02ld", f.id);
+            sprintf(def, "!STROVER_STATFIELD%02ld", f.id);
+        } else {
+            sprintf(key, "STROVER_STATFIELDSMALL%02ld", f.id);
+            sprintf(def, "!STROVER_STATFIELDSMALL%02ld", f.id);
+        }
+        text = MenuTextDefault("Overlays", key, def);
+        w = (TextWidth(text, &g_GameFonts[1]) << 10) / ((int *)&g_Viewport)[0];
+        if (w < 40)
+            w = 40;
+        g_StatFields[g_NumStatFields].text = text;
+        w += 10;
+        g_StatFields[g_NumStatFields].width = w;
+        g_StatFields[g_NumStatFields].field = i;
+        g_NumStatFields++;
+        total += w;
+    }
+    rest = width - total - namew;
+    if (rest > 0) {
+        g_StatLeft += rest >> 2;
+        rest = (rest >> 1) / (g_NumStatFields + 1);
+        for (i = 0; i < g_NumStatFields; i++)
+            g_StatFields[i].width += rest;
+        namew += rest;
+    }
+    x = g_StatLeft + namew;
+    for (i = 0; i < g_NumStatFields; i++) {
+        g_StatFields[i].left = x;
+        g_StatFields[i].x = x + g_StatFields[i].width / 2;
+        x += g_StatFields[i].width;
+    }
+    g_StatRight = x;
 }
 
 // 0x519ca0: the titles of the fields of the statistics and their frame,
@@ -363,6 +461,172 @@ void DrawStatHeader(int y, int color)
     DrawViewLineB(&g_Viewport, g_StatLeft, y + 0x26, 0, g_StatRight, y + 0x26, 0, c);
 }
 
+// 0x519e00: the line of the statistics of a player at y: the name and
+// the value of each field.
+void DrawStatLine(int player, int y, int color)
+{
+    char text[0x400];
+    int i;
+
+    sprintf(text, "%s", g_ScorePlayers[player].name);
+    {
+        int px, py;
+
+        py = y;
+        px = g_StatLeft;
+        ViewPoint(&g_Viewport, &px, &py);
+        DrawFontText(&g_GameFonts[1], px, py + g_ViewTop, text, color, 0x101);
+    }
+    for (i = 0; i < g_NumStatFields; i++) {
+        int fx, fy;
+        int field = g_StatFields[i].field;
+
+        switch (g_ScoreFields[field].id) {
+        case 19:
+            sprintf(text, "%i", g_ScorePlayers[player].values[field]);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+        case 16:
+        case 17:
+        case 18:
+        case 20:
+        case 21:
+        case 22:
+        case 23:
+        case 24:
+        case 25:
+        case 26:
+        case 27:
+        case 28:
+        case 29:
+        case 30:
+            if (g_ScorePlayers[player].values[field] != -1)
+                sprintf(text, "%i", g_ScorePlayers[player].values[field]);
+            else
+                strcpy(text, "-");
+            break;
+        case 5:
+            sprintf(text, "%2i:%02i", g_ScorePlayers[player].values[field] / 60,
+                    g_ScorePlayers[player].values[field] % 60);
+            break;
+        default:
+            strcpy(text, "??");
+            break;
+        }
+        fy = y;
+        fx = g_StatFields[i].x;
+        ViewPoint(&g_Viewport, &fx, &fy);
+        DrawFontText2(&g_GameFonts[1], fx, fy + g_ViewTop, text, color, 1);
+    }
+}
+
+// 0x51a010: the line of the statistics of a team at y: its name, the
+// value of each field and a line above and below.
+void DrawTeamLine(int team, int y, int color)
+{
+    char text[0x400];
+    int i;
+
+    {
+        char *name;
+        int px, py;
+
+        switch (team) {
+        case 0:
+            name = MenuText("client", "strcli19");
+            break;
+        case 1:
+            name = MenuText("client", "strcli05");
+            break;
+        case 2:
+            name = MenuText("client", "strcli06");
+            break;
+        case 3:
+            name = MenuText("client", "strcli17");
+            break;
+        case 4:
+            name = MenuText("client", "strcli18");
+            break;
+        default:
+            name = MenuText("client", "strcli01");
+            break;
+        }
+        py = y;
+        px = g_StatLeft;
+        ViewPoint(&g_Viewport, &px, &py);
+        DrawFontText(&g_GameFonts[1], px, py + g_ViewTop, name, color, 1);
+    }
+    for (i = 0; i < g_NumStatFields; i++) {
+        int fx, fy;
+        int field = g_StatFields[i].field;
+
+        switch (g_ScoreFields[field].id) {
+        case 19:
+            sprintf(text, "%i", g_TeamValues[team][field]);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+        case 16:
+        case 17:
+        case 18:
+        case 20:
+        case 21:
+        case 22:
+        case 23:
+        case 24:
+        case 25:
+        case 26:
+        case 27:
+        case 28:
+        case 29:
+        case 30:
+            if (g_TeamValues[team][field] != -1)
+                sprintf(text, "%i", g_TeamValues[team][field]);
+            else
+                strcpy(text, "-");
+            break;
+        case 5:
+            sprintf(text, "%2i:%02i", g_TeamValues[team][field] / 60,
+                    g_TeamValues[team][field] % 60);
+            break;
+        default:
+            strcpy(text, "??");
+            break;
+        }
+        fy = y;
+        fx = g_StatFields[i].x;
+        ViewPoint(&g_Viewport, &fx, &fy);
+        DrawFontText2(&g_GameFonts[1], fx, fy + g_ViewTop, text, color, 1);
+    }
+    DrawViewLineB(&g_Viewport, g_StatLeft, y - 4, 0, g_StatRight, y - 4, 0, color);
+    DrawViewLineB(&g_Viewport, g_StatLeft, y + 0x14, 0, g_StatRight, y + 0x14, 0, color);
+}
+
 // 0x51a2b0: the pages of the list of the players.
 void InitScoreScroll(void)
 {
@@ -379,6 +643,50 @@ void InitScoreScroll(void)
         g_ScrollPos = 2;
         g_ScrollMin = 0;
         g_ScrollMax = (g_NumPlayers > 0x20) + 3;
+    }
+}
+
+extern int g_Winner;                                         // 0x9f72e0, the team that won
+extern int g_BlueScore;                                      // 0x9f72e4
+extern int g_RedScore;                                       // 0x9f72e8
+extern int g_ViewBottom;                                     // 0x9f36ec
+
+// 0x51a330: the end of the game: its title in a box and, in the games of
+// teams, the score of each team. near: retail keeps a call of MenuText
+// in each branch of the winner (at the end of the function); VC6 shares
+// one call.
+void DrawGameOver(void)
+{
+    char text[0x200];
+    int color = g_TextColor;
+    int teams;
+    char *title;
+
+    SetStatFields(0x28, 0x3d8);
+    if (g_GameType != 1 && g_GameType != 3 && g_GameType != 7
+        && g_GameType != 5 && g_GameType != 6 && g_GameType != 8) {
+        teams = 0;
+        title = MenuTextDefault("Overlays", "STROVER_MISSIONOVER", "!Mission Over");
+    } else {
+        teams = 1;
+        if (g_Winner == 1)
+            title = MenuText("Overlays", "STROVER32");
+        else if (g_Winner == 2)
+            title = MenuText("Overlays", "STROVER33");
+        else if (g_Winner == 3)
+            title = MenuText("Overlays", "STROVER61");
+        else if (g_Winner == 4)
+            title = MenuText("Overlays", "STROVER62");
+        else
+            title = MenuText("Overlays", "STROVER34");
+    }
+    DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom - 8, title, 0xff);
+    DrawTextAt2(&g_GameFonts[3], 0x200, 300, title, color, 1);
+    if (teams) {
+        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_BLUETEAM", "!Blue Team"), g_BlueScore);
+        DrawTextAt2(&g_GameFonts[3], 0x200, 0x19c, text, color, 1);
+        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team"), g_RedScore);
+        DrawTextAt2(&g_GameFonts[3], 0x200, 0x1bc, text, color, 1);
     }
 }
 
@@ -492,6 +800,95 @@ void DrawBriefing(void)
     n = Unknown4f7120(text, &g_GameFonts[1], x0, y0, x1, y1, 0, -1, start);
     if (n)
         g_BriefPages[g_BriefPage + 1] = n;
+}
+
+// A condition of the end of a game: its kind and its value.
+struct ENDCOND {
+    int kind;
+    int value;
+};
+
+// 0x51b3f0: the text of a condition of the end of the game. Retail bug:
+// a condition of an unknown kind is given to sprintf as its format.
+// near: retail has a whole call of sprintf in each case; VC6 shares one.
+void EndCondText(char *out, ENDCOND *cond)
+{
+    int v = cond->value;
+
+    switch (cond->kind) {
+    case 0:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_XP", "!?? %ld"), v);
+        return;
+    case 1:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ENEMYKILLS", "!?? %ld"), v);
+        return;
+    case 2:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_ZONETIME", "!?? %ld"), v);
+        return;
+    case 3:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUETGTS", "!?? %ld"), v);
+        return;
+    case 4:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDTGTS", "!?? %ld"), v);
+        return;
+    case 5:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_FLAGS", "!?? %ld"), v);
+        return;
+    case 6:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_BLUEFLAGS", "!?? %ld"), v);
+        return;
+    case 7:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_REDFLAGS", "!?? %ld"), v);
+        return;
+    case 8:
+        sprintf(out, MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_TIMELIMIT", "!?? %ld"), v);
+        return;
+    default:
+        sprintf(out, (char *)cond, v);
+    }
+}
+
+extern int g_9f36dc;                                         // 0x9f36dc, the left of the view
+int g_ChatScroll;                                            // 0xd0caa4
+
+// 0x51c3b0: the box of the chat (STROVER43): the 16 lines of the logs 2
+// and 3 side by side. near: retail stores the zeros of x and x2 as
+// immediates, and the order of the loads of the arguments.
+void DrawChatBox(VIEWPORT *view)
+{
+    int h;
+    int b;
+    int xa, xb;
+    int c;
+    int top, bottom;
+    int x, x2;
+    int y;
+    int k;
+
+    if (!g_9f36c4)
+        return;
+    h = ((int *)view)[0] * 12 / 640;
+    b = ((int *)view)[0] * 120 / 1024;
+    xa = ((int *)view)[0] * 32 / 1024;
+    xb = ((int *)view)[0] * 512 / 1024;
+    c = ((int *)view)[0] * 10 / 1024;
+    top = g_9f36dc + g_ChatScroll + b;
+    bottom = h * 16 + g_9f36dc + g_ChatScroll + b;
+    x = 0;
+    x2 = 0;
+    ViewPointInv(view, &x, &top);
+    ViewPointInv(view, &x2, &bottom);
+    top -= 0x20;
+    bottom += 0x20;
+    DrawTextBox3(&g_Viewport, 8, top, 0x3f8, bottom, MenuText("Overlays", "STROVER43"), 0xff);
+    xa += 2;
+    xb += 2;
+    y = 0;
+    for (k = 15; k >= 0; k--) {
+        DrawMenuTextFlags(view, xa, y + g_9f36dc + c + b, 0, g_TextLogs[2].lines[k].text, &g_GameFonts[1], g_TextLogs[2].lines[k].color, 0, 0x100);
+        DrawMenuTextFlags(view, xb, y + g_9f36dc + c + b, 0, g_TextLogs[3].lines[k].text, &g_GameFonts[1], g_TextLogs[3].lines[k].color, 0, 0x100);
+        y += h;
+    }
 }
 
 // 0x51c580: the last four lines of the log of the text (or of the log

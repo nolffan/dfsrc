@@ -58,6 +58,7 @@ int g_NumVB;                                                 // 0xd061f8
 int g_NumMaterials;                                          // 0xd06280
 int g_VBSize;                                                // 0xd06288
 int g_IBSize;                                                // 0xd0628c
+int g_ModelCount;                                            // 0xd06060
 GHWCAPS g_ModelCaps;                                         // 0xc51888
 int g_ShaderOff[4];                                          // 0xc518d0
 int *g_ModelIds;                                             // 0xc51928
@@ -408,6 +409,49 @@ void SetNoShadowMask(int mask)
 void SetModelDetail(int detail)
 {
     g_ModelDetail = detail;
+}
+
+// 0x5187a0: the model of the file name (with the extension .3DI): the one
+// that is loaded, or a new one (then *loaded is 1); 0 if it fails. It
+// gives the model from its field +4.
+// near: registers (retail keeps loaded in ebx and m in esi).
+CModel *LoadGpmModel(char *name, int *loaded)
+{
+    char file[0x80];
+    char *dot;
+    CModel *m;
+
+    *loaded = 0;
+    strcpy(file, name);
+    dot = strstr(file, ".");
+    if (dot)
+        strcpy(dot, ".3DI");
+    else
+        strcat(file, ".3DI");
+    for (m = g_ModelList; m; m = m->next) {
+        if (!_stricmp(file, m->name))
+            break;
+    }
+    if (!m) {
+        m = new CModel;
+        if (m) {
+            strcpy(m->name, file);
+            m->flagsor = g_LoadFlags;
+            m->flagsand = g_LoadMask;
+            m->next = g_ModelList;
+            g_ModelList = m;
+            g_ModelCount++;
+        }
+        if (m->Load(file)) {
+            delete m;
+            return 0;
+        }
+        *loaded = 1;
+        g_NoShadowMask = 1;
+        g_LoadFlags = 0;
+        g_LoadMask = -1;
+    }
+    return (CModel *)m->unknown04;
 }
 
 // 0x518950

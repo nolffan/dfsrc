@@ -23,6 +23,7 @@ BITPOS g_StreamPos;                                          // 0xe19de8
 
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
 int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
 }
 
@@ -42,6 +43,46 @@ struct SUN {
 
 SUN g_Sun;
 
+// 0x536dc0: the value of a wave at phase (16.8: 8 bits of fraction), in
+// 0..0xffff; the waves 7 and 10 are interpolated, 6 is noise.
+// near: retail keeps this in ecx (also over the call of rand) and i in
+// the slot of phase; VC6 here moves this to esi.
+int CWaveTables::Value(int wave, int phase)
+{
+    unsigned char i = phase >> 8;
+    int a, b;
+
+    switch (wave & 0xf) {
+    case 1:
+        return table[0][i] << 8;
+    case 2:
+        return table[1][i] << 8;
+    case 3:
+        return table[3][i] << 8;
+    case 4:
+        return table[4][i] << 8;
+    case 5:
+        return table[5][i] << 8;
+    case 6:
+        return (rand() & 0xfff) << 4;
+    case 7:
+        a = table[6][i];
+        b = table[6][(unsigned char)(i + 1)];
+        return (b - a) * (phase & 0xff) + (a << 8);
+    case 8:
+        return table[7][i] << 8;
+    case 9:
+        return table[8][i] << 8;
+    case 10:
+        a = table[9][i];
+        b = table[9][(unsigned char)(i + 1)];
+        return (b - a) * (phase & 0xff) + (a << 8);
+    case 15:
+        return table[10][i] << 8;
+    }
+    return 0;
+}
+
 // 0x536f60
 void ClearRipples(void)
 {
@@ -52,6 +93,71 @@ void ClearRipples(void)
 void SetRippleMode(int mode)
 {
     g_RippleMode = mode;
+}
+
+// A ripple of the water (0x14 bytes, 1024 in g_Ripples).
+struct RIPPLE {
+    int x, y, z;
+    int unknown0c;
+    int active;                                 // +0x10
+};
+
+#define RIP ((RIPPLE *)g_Ripples)
+
+int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19ddc
+extern int g_WaterLevel;                                     // 0xb63374
+
+// 0x536f90: moves the ripples with the sun (the wind) and starts new ones
+// near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
+// near: registers (retail keeps the sink speed and n in stack slots and
+// the count in ebx).
+void UpdateRipples(int x, int y, int z)
+{
+    int n;
+    int s;
+    int limit;
+    int wx, wy;
+    int added;
+    int i;
+
+    added = 0;
+    g_RippleX = x;
+    g_RippleY = y;
+    g_RippleZ = z;
+    if (!g_RippleMode)
+        return;
+    wx = g_Sun.x;
+    wy = g_Sun.y;
+    z = 0;
+    switch (g_RippleMode) {
+    case 1:
+        z = -0x5000;
+        n = 5;
+        break;
+    case 2:
+        z = -0x800;
+        n = 1;
+        break;
+    }
+    limit = g_WaterLevel + 0x400;
+    for (i = 0; i < 1024; i++) {
+        if (RIP[i].active && RIP[i].z <= limit)
+            RIP[i].active = 0;
+        else if (RIP[i].active && RIP[i].z > -0x10000) {
+            RIP[i].x += wx;
+            RIP[i].y += wy;
+            RIP[i].z += z;
+        } else if (added < n) {
+            x = RandomB() << 16;
+            s = RandomB() << 6;
+            SinCos(x, &y, &x);
+            RIP[i].x = FixedMul22(s, x) + g_RippleX;
+            RIP[i].y = FixedMul22(s, y) + g_RippleY;
+            RIP[i].z = g_RippleZ + 0x100000;
+            RIP[i].active = 1;
+            added++;
+        }
+    }
 }
 
 // 0x5370e0 (near: the order of the first computations): the sun at the

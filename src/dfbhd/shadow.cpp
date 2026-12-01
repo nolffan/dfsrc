@@ -11,6 +11,10 @@ GTexture *Unknown4fa500(char *name, int a, int flags);       // 0x4fa500 (packag
 void PushGState(void);                                       // 0x4f8f40 (render1.h)
 void PopGState(void);                                        // 0x4f8f80 (render1.h)
 void SunDirF(float *v);                                      // 0x4f9e50 (render1.h)
+void PushGState2(void);                                      // 0x4f8fa0 (render1.h)
+void PushGClip(void);                                        // 0x4f9d90 (render1.h)
+void PopGClip(void);                                         // 0x4f9dc0 (render1.h)
+void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render1.h)
 void Unknown4fcb70(void *m);                                 // 0x4fcb70 (texcache.cpp)
 }
 
@@ -30,11 +34,17 @@ struct SHADOW {
     int size;                                   // +0x24
     int size1;                                  // +0x28
     int index;                                  // +0x2c
-    char unknown30[0x58 - 0x30];
+    int vbase;                                  // +0x30, the first vertex in g_ShadowIB
+    int x;                                      // +0x34
+    int z;                                      // +0x38
+    int gridx;                                  // +0x3c, of the last grid
+    int gridz;                                  // +0x40
+    char unknown44[0x58 - 0x44];
     D3DXVECTOR3 dir;                            // +0x58
     char unknown64[0x6c - 0x64];
     SHADOW() { memset(this, 0, sizeof(*this)); }
     ~SHADOW() {}
+    void MakeGrid();                                            // 0x533db0
     void Draw();                                                // 0x533f40
     void DrawTarget();                                          // 0x534210
 };
@@ -68,6 +78,76 @@ int g_ShadowLevel;                                           // 0xe14294
 GTarget *g_ShadowTarget2;                                    // 0xe142a0
 int g_ShadowTarget2W;                                        // 0xe142a4
 int g_ShadowTarget2H;                                        // 0xe142a8
+int g_ShadowFrame;                                           // 0xe1426c
+// The statistics of the shadows in a frame.
+struct SHADOWSTATS {
+    int time;                                   // +0x00, the time of the targets
+    int unknown04;
+    int unknown08;
+    int time2;                                  // +0x0c
+};
+
+SHADOWSTATS g_ShadowStats;                                   // 0xe0ca60
+SHADOWSTATS g_ShadowPrev;                                    // 0xe0ca90, of the last frame
+int g_ShadowTimes[8];                                        // 0xe14270
+int g_ShadowTimes2[8];                                       // 0xe0d3a4
+
+extern "C" {
+void PrepareShadows(void);                                   // 0x534d30
+void DrawShadowTarget(int i, OBJECT *obj, MODEL *model);     // 0x535570
+int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
+}
+
+// A vertex of the grid of a shadow on the ground (0x28 bytes).
+struct SHADOWVERT {
+    float x, y, z;
+    float nx, ny, nz;
+    DWORD unknown18[4];
+};
+
+extern DWORD g_LockFlags;                                    // 0xe1410c
+
+// 0x533db0: the vertices of the grid of the shadow on the ground (size1
+// x size1 points, 1.0 apart), when the shadow moved to a new cell.
+// near: registers (retail keeps gx in esi, gz in eax at the start) and the
+// place of the store of z.
+void SHADOW::MakeGrid()
+{
+    int gz, gx;
+    SHADOWVERT *v;
+    int i, j;
+    float fy, fz, fx, px;
+
+    gx = (x - (size << 15)) & 0xfffe0000;
+    gz = ((size << 15) + z) & 0xfffe0000;
+    if (gx == gridx && gz == gridz)
+        return;
+    gridz = gz;
+    gridx = gx;
+    v = 0;
+    if (((IDirect3DVertexBuffer8 *)g_ShadowIB)->Lock(vbase * sizeof(SHADOWVERT), 0x44e8, (BYTE **)&v, g_LockFlags) < 0)
+        return;
+    fy = size1 * 0.004f;
+    fz = -gz * (1.0f / 65536);
+    fx = gx * (1.0f / 65536);
+    for (j = 0; j < size1; j++, gx += 0x10000) {
+        for (i = 0; i < size1; i++) {
+            px = j + fx;
+            v->x = i + fz;
+            v->y = GroundZ(gx, gz - (i << 16)) * (1.0f / 65536) + fy;
+            v->z = px;
+            v->nx = 0;
+            v->ny = 1.0f;
+            v->nz = 0;
+            v->unknown18[0] = 0;
+            v->unknown18[1] = 0;
+            v->unknown18[2] = 0;
+            v->unknown18[3] = 0;
+            v++;
+        }
+    }
+    ((IDirect3DVertexBuffer8 *)g_ShadowIB)->Unlock();
+}
 
 // 0x5347c0
 void ReleaseShadowBuffers(void)
@@ -237,6 +317,47 @@ void DrawShadows(void)
     }
 }
 
+// 0x535810: the statistics of the frame, and (if draw) the targets of
+// the shadows with the time that they take (the mean of 8 frames).
+void UpdateShadows(int draw)
+{
+    int t0, u0, v0;
+    int u1, v1;
+    int i;
+    int s0, s1;
+
+    g_ShadowFrame++;
+    g_ShadowPrev = g_ShadowStats;
+    memset(&g_ShadowStats, 0, sizeof(g_ShadowStats));
+    if (!draw)
+        return;
+    PrepareShadows();
+    GetGClip(&t0, &u0, &v0);
+    PushGClip();
+    PushGState2();
+    Ghw_SaveTarget();
+    for (i = 0; i < g_NumShadows; i++) {
+        if (g_Shadows[i].obj && g_Shadows[i].kind && g_Shadows[i].unknown04)
+            DrawShadowTarget(i, g_Shadows[i].obj,
+                             (g_Shadows[i].obj->flags & 8) && g_Shadows[i].obj->unknown2c
+                             ? (MODEL *)g_Shadows[i].obj->unknown2c : g_Shadows[i].obj->model);
+    }
+    Ghw_RestoreTarget();
+    PopGState();
+    GetGClip(&draw, &u1, &v1);
+    PopGClip();
+    g_ShadowTimes[g_ShadowFrame & 7] = draw - t0;
+    g_ShadowTimes2[g_ShadowFrame & 7] = v1 - v0;
+    s0 = 0;
+    s1 = 0;
+    for (i = 0; i < 8; i++) {
+        s0 += g_ShadowTimes[i];
+        s1 += g_ShadowTimes2[i];
+    }
+    g_ShadowStats.time += s0 / 8;
+    g_ShadowStats.time2 += s1 / 8;
+}
+
 // 0x536070: the lights off for the drawing of the shadows.
 void ShadowLightsOff(void)
 {
@@ -296,5 +417,67 @@ void FreeShadowTarget2(void)
     if (g_ShadowTarget2) {
         GTarget_Delete(g_ShadowTarget2);
         g_ShadowTarget2 = 0;
+    }
+}
+
+// A skinned vertex of a model (0x38 bytes): three weights (the fourth is
+// the rest of 1) and four indices of the matrices.
+struct SKINVERT {
+    D3DXVECTOR3 pos;                            // +0x00
+    float w[3];                                 // +0x0c
+    unsigned char idx[4];                       // +0x18
+    D3DXVECTOR3 normal;                         // +0x1c
+    DWORD rest[4];                              // +0x28
+};
+
+// The vertex that the skinning gives (0x2c bytes).
+struct SKINOUT {
+    D3DXVECTOR3 pos;                            // +0x00
+    D3DXVECTOR3 normal;                         // +0x0c
+    DWORD diffuse;                              // +0x18
+    DWORD rest[4];                              // +0x1c
+};
+
+// 0x536950: the skinning of n vertices by the matrices m (the normal by
+// the matrix of the first index only). near: retail bases its pointers
+// on &in->w and &out->pos.z and reads m from its slot each time.
+void SkinVertices(SKINVERT *in, SKINOUT *out, int n, D3DXMATRIX *m)
+{
+    int i;
+    float w3;
+    float w;
+    D3DXVECTOR3 t;
+    D3DXVECTOR3 p;
+    D3DXVECTOR3 nrm;
+
+    for (i = 0; i < n; i++, in++, out++) {
+        w3 = 1.0f - (in->w[0] + in->w[2] + in->w[1]);
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[0]]);
+        w = in->w[0];
+        p.x = t.x * w;
+        p.y = t.y * w;
+        p.z = t.z * w;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[1]]);
+        w = in->w[1];
+        p.x = t.x * w + p.x;
+        p.y = t.y * w + p.y;
+        p.z = t.z * w + p.z;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[2]]);
+        w = in->w[2];
+        p.x = w * t.x + p.x;
+        p.y = t.y * w + p.y;
+        p.z = t.z * w + p.z;
+        D3DXVec3TransformCoord(&t, &in->pos, &m[in->idx[3]]);
+        p.x = t.x * w3 + p.x;
+        p.y = t.y * w3 + p.y;
+        p.z = t.z * w3 + p.z;
+        out->pos = p;
+        D3DXVec3TransformNormal(&nrm, &in->normal, &m[in->idx[0]]);
+        out->normal = nrm;
+        out->diffuse = 0;
+        out->rest[0] = in->rest[0];
+        out->rest[1] = in->rest[1];
+        out->rest[2] = in->rest[2];
+        out->rest[3] = in->rest[3];
     }
 }

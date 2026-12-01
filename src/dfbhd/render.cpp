@@ -3,6 +3,7 @@
 // the render.
 // Reconstructed for dfsrc from dfbhd.exe (0x521600..0x526f80).
 
+#include <stdlib.h>
 #include <string.h>
 #include "render.h"
 
@@ -273,4 +274,80 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
         p->d = d;
         p->time = g_Frame;
     }
+}
+
+// The integer square root, rounded by the FPU (objtype.h's ISqrt).
+inline int RenderSqrt(int n)
+{
+    __asm {
+        fild n
+        fsqrt
+        fistp n
+    }
+    return n;
+}
+
+// 0x526b00: the item of the render (an id: index | 0x8000) whose box holds
+// p and whose centre is the nearest, within its range (c3); 0 if none.
+int FindRenderItem(VECTOR *p)
+{
+    unsigned int best = 0xffffffff;
+    RITEM *found = 0;
+    int i;
+    RITEM *r;
+    VECTOR v;
+
+    if (g_NumRenderItems2)
+        return g_NumRenderItems2;
+    for (i = 0, r = g_RenderItems; i < g_NumRenderItems; i++, r++) {
+        if (r->d >= 0x2000 && r->d
+            && p->x >= r->min.x && p->y >= r->min.y && p->z >= r->min.z
+            && p->x <= r->max.x && p->y <= r->max.y && p->z <= r->max.z) {
+            v.x = r->pos.x - p->x;
+            v.y = r->pos.y - p->y;
+            v.z = r->pos.z - p->z;
+            {
+                unsigned int d = RenderSqrt(FixedMul22(v.x, v.x) + FixedMul22(v.y, v.y) + FixedMul22(v.z, v.z)) << 11;
+
+                if (d < (unsigned int)r->c3 && d < best) {
+                    best = d;
+                    found = r;
+                }
+            }
+        }
+    }
+    if (found)
+        return (found - g_RenderItems) | 0x8000;
+    return 0;
+}
+
+// 0x526c30: the item of the render nearest to p within range (not below
+// p, and in the cone of its size); 0 if none.
+RITEM *FindRenderItemNear(VECTOR *p, int range)
+{
+    RITEM *found = 0;
+    int i;
+    RITEM *r;
+    int dx, dy, dz;
+    int d;
+
+    for (i = 0, r = g_RenderItems; i < g_NumRenderItems; i++, r++) {
+        if (r->d >= 0x2000) {
+            dx = abs(r->pos.x - p->x);
+            if (dx <= range) {
+                dy = abs(r->pos.y - p->y);
+                if (dy <= range) {
+                    dz = (r->pos.z - p->z) >> 1;
+                    if (dz >= 0 && dz <= FixedMul(r->d, range)) {
+                        d = RenderSqrt(FixedMul22(dx, dx) + FixedMul22(dy, dy) + FixedMul22(dz, dz)) << 11;
+                        if (d < range) {
+                            range = d;
+                            found = r;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return found;
 }
