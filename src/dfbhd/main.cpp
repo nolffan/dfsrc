@@ -79,6 +79,60 @@ void UpdateHealthBars(void)
         g_HealthBar2 = (int)(r * 65536.0f);
 }
 
+// 0x467b40: the default video settings from the hardware and the speed of
+// the processor (MHz: fast over 1050, slow under 680). near: ours keeps
+// a zero in ebx for the whole function and spills one flag; retail makes
+// its zeros where it stores them.
+void DefaultVideo(int *cfg)
+{
+    unsigned mhz;
+    int fast, slow, big, fog;
+
+    if (cfg) {
+        memset(cfg, 0, 10 * sizeof(int));
+        cfg[8] = 1;
+        Ghw_GetDeviceCaps(&g_HwCaps);
+        mhz = GetCpuSpeed() / 1000000;
+        fast = (int)mhz > 1050;
+        slow = (int)mhz < 680;
+        big = 0x8000000 < (unsigned)HWCAPS(0x20);
+        fog = 0;
+        if (HWCAPS(0x48)) {
+            if (HWCAPS(0x50) && HWCAPS(0x4c))
+                fog = 1;
+            cfg[6] = 1;
+            cfg[2] = !big;
+            if (slow) {
+                cfg[1] = 0;
+                cfg[3] = 1;
+                cfg[4] = 0;
+                cfg[5] = 0;
+                cfg[7] = 1;
+                cfg[0] = fog != 0;
+                cfg[9] = 0;
+            } else {
+                cfg[0] = fog && fast ? 2 : 1;
+                cfg[1] = (fast != 0) + 1;
+                cfg[3] = (fog != 0) + 2;
+                cfg[4] = fog && fast && big ? 3 : 2;
+                cfg[5] = cfg[1];
+                cfg[7] = 1;
+                cfg[9] = 0;
+            }
+        } else {
+            cfg[6] = 1;
+            cfg[0] = 0;
+            cfg[1] = 0;
+            cfg[2] = 2;
+            cfg[3] = 1;
+            cfg[4] = 0;
+            cfg[5] = 0;
+            cfg[7] = 0;
+            cfg[9] = 1;
+        }
+    }
+}
+
 // 0x467ca0: the default video settings of the menus from the hardware.
 // near: retail keeps 2 in eax, ours in edi (scheduling).
 void DefaultVideo2(int *cfg)

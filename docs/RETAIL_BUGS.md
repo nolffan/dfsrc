@@ -374,6 +374,10 @@ Sources: `src/dfbhd/`.
   the owner of a saved round also when the record has no owner (number
   0), thus at address 0x24. It also does not free its buffer ("temp
   rounds") when the read of the section fails.
+* `FlickerColorAt` (0x4fc170, `texcache.cpp`) does not set the alpha of
+  the colour that it returns, and it sets nothing when the flicker has no
+  kind (the high four bits of the kind are 0). The caller then uses the values that are
+  on the stack.
 * `WriteRoundsSection` (0x470ab0, `mapfile.cpp`) does not free its buffer
   ("temp rounds") when the write of the section fails.
 * `NwDecode` (0x485fa0, `novaworld.cpp`) uses the seed 0xcb4 when it has

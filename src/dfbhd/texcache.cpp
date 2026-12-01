@@ -232,10 +232,55 @@ void SetGameFog(float start, float end, int mode)
 
 int g_Unknownb807bc;                                         // 0xb807bc, the time of the frame (timeGetTime)
 
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+class CWaveTables {
+public:
+    int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)
+};
+extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
+
+
+// 0x4fc170: the colour of a flicker at the time (in 1/256 s). Retail
+// bug: the alpha is never set, and nothing is set when the flicker has
+// no kind.
+D3DCOLORVALUE FlickerColorAt(FLICKER *f, unsigned time)
+{
+    D3DCOLORVALUE c;
+    DWORD lo, hi;
+    int r, g, b, dr, dg, db, v;
+
+    if (f->kind & 0xf0) {
+        lo = f->lo;
+        r = (lo >> 16) & 0xff;
+        g = (lo >> 8) & 0xff;
+        b = lo & 0xff;
+        hi = f->hi;
+        dr = ((hi >> 16) & 0xff) - r;
+        dg = ((hi >> 8) & 0xff) - g;
+        db = (hi & 0xff) - b;
+        if (f->kind == 0x18) {
+            c.r = r * (1.0f / 255);
+            c.g = g * (1.0f / 255);
+            c.b = b * (1.0f / 255);
+        } else {
+            if (f->kind == 0x71)
+                v = g_CtrlRegs[f->reg];
+            else if (f->kind == 0x72)
+                v = g_CtrlRegs[f->reg];
+            else
+                v = g_WaveTables.Value(f->kind, ((f->rate * time) & 0xffff) + (f->reg << 8));
+            c.r = (((v * dr) >> 16) + r) * (1.0f / 255);
+            c.g = (((v * dg) >> 16) + g) * (1.0f / 255);
+            c.b = (((v * db) >> 16) + b) * (1.0f / 255);
+        }
+    }
+    return c;
+}
+
 // 0x4fc2c0
 D3DCOLORVALUE FlickerColor(int flicker)
 {
-    return FlickerColorAt(flicker, ((unsigned)g_Unknownb807bc << 8) / 1000);
+    return FlickerColorAt((FLICKER *)flicker, ((unsigned)g_Unknownb807bc << 8) / 1000);
 }
 
 // 0x4fc310
@@ -244,23 +289,7 @@ int PackColor(float r, float g, float b)
     return (int)(b * 255.0f) - ((((int)(r * -255.0f) << 8) + (int)(g * -255.0f)) << 8);
 }
 
-// A value that a control register or a wave gives (6 bytes and the
-// range): the kind (0x18: the low end, 0x71: a control register, else a
-// wave of CWaveTables), the register or the phase, the rate.
-struct CTRLSPEC {
-    unsigned char kind;                         // +0x00
-    unsigned char reg;                          // +0x01
-    unsigned short rate;                        // +0x02
-    short lo;                                   // +0x04
-    short hi;                                   // +0x06
-};
 
-class CWaveTables {
-public:
-    int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)
-};
-extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
-extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 
 // 0x4fc350: the value at the time, of 255 (1.0 without a kind). near:
 // retail keeps the kind in cl and shares the tail of 0x18 and the wave.

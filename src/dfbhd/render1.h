@@ -77,6 +77,7 @@ void SetLetterbox(void);                                     // 0x4f07f0
 void SetCinemaCamera(int camera, int target, int fov);       // 0x4f08c0
 void SetCinemaColors(void);                                  // 0x4f0ba0
 void DrawCinema(void);                                       // 0x4ef150
+void DrawCinemaOver(void);                                   // 0x4ef1e0
 void RenderCinema(int target);                               // 0x4f0970
 void ShowCinemaImage(char *file);                            // 0x4f0d70
 void AddLoadScreen(void);                                    // 0x4f0eb0
@@ -250,6 +251,7 @@ int LoadSky(char *trn, char *env, int arg);                  // 0x4f4580
 void ResetSkyColors(void);                                   // 0x4f4ff0
 void ApplySkyFog(void);                                      // 0x4f5450
 void StartColorFade(COLORFADE *f, int time);                 // 0x4f54c0
+void UpdateColorFade(COLORFADE *f);                          // 0x4f5570
 }
 
 // texcache.cpp, mdtcache.cpp
@@ -537,7 +539,9 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 // 0xb7a248, its top g_GState 0x64b4f4).
 struct GSTATE {
     unsigned int flags;                         // +0x00
-    char unknown04[0x1c - 0x04];
+    char unknown04[0x08 - 0x04];
+    int unknown08;                              // +0x08
+    char unknown0c[0x1c - 0x0c];
     int unknown1c;                              // +0x1c
     char unknown20[0x24 - 0x20];
     int unknown24;                              // +0x24
@@ -569,6 +573,26 @@ void FlushObjects(void);                                    // 0x4f9e40
 }
 
 // texcache.cpp
+// A value that a control register or a wave gives (6 bytes and the
+// range): the kind (0x18: the low end, 0x71: a control register, else a
+// wave of CWaveTables), the register or the phase, the rate.
+struct CTRLSPEC {
+    unsigned char kind;                         // +0x00
+    unsigned char reg;                          // +0x01
+    unsigned short rate;                        // +0x02
+    short lo;                                   // +0x04
+    short hi;                                   // +0x06
+};
+// The flicker of a light: the kind (0x18: the low colour; 0x71, 0x72: a
+// control register; else a wave of CWaveTables), the register or the
+// phase, the rate, and the two colours (0x00rrggbb).
+struct FLICKER {
+    unsigned char kind;                         // +0x00
+    unsigned char reg;                          // +0x01
+    unsigned short rate;                        // +0x02
+    DWORD lo;                                   // +0x04
+    DWORD hi;                                   // +0x08
+};
 extern "C" {
 void LightingOff(void);                                      // 0x4fb430
 void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);      // 0x4fb450
@@ -577,7 +601,7 @@ float SetFloat64b4ec(float v);                               // 0x4fbc80
 float SetFloat64b4f0(float v);                               // 0x4fbca0
 void SetWorldMatrix(D3DMATRIX *m);                           // 0x4fc0e0
 void SetGameFog(float start, float end, int mode);           // 0x4fc100
-D3DCOLORVALUE FlickerColorAt(int flicker, unsigned time);    // 0x4fc170
+D3DCOLORVALUE FlickerColorAt(struct FLICKER *f, unsigned time); // 0x4fc170
 D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
 int PackColor(float r, float g, float b);                    // 0x4fc310
 float CtrlValue(struct CTRLSPEC *c, int time);               // 0x4fc350
@@ -592,9 +616,15 @@ void SetShaderMatrices(int a, int b, int c, int d);          // 0x4fb7e0
 // mdtcache.cpp
 extern RECT g_GClip;                                         // 0xbe8bb0
 extern int g_Unknownbe8b70[16];                              // 0xbe8b70
+extern GSTATE *g_GState;                                     // 0x64b4f4 (gsys.cpp)
 extern "C" {
 void Unknown4fe810(void);                                    // 0x4fe810
 void ResetUnknownb807b8(void);                               // 0x4fcbe0
+void Unknown4fcbf0(struct MDTMODEL *model, struct MDTMATRIX *m); // 0x4fcbf0
+void SetEmissive(DWORD color);                               // 0x4fcd10
+void SetMaterialColors(DWORD diffuse, DWORD ambient);        // 0x4fcdd0
+void SetVertexBlend(int mode);                               // 0x4ffbe0
+void QueueDraw(int mesh, D3DMATRIX *m, int a, struct MDTMAT **pmat, float dist); // 0x4fe6e0
 void SetUnknownb7a03c(int v);                                // 0x4fd440
 void *GetUnknownbe96e0(void);                                // 0x4fd840
 void SetUnknownb7fefc(int v);                                // 0x4fedb0
@@ -624,7 +654,7 @@ void Unknown5382e0(void);                                    // 0x5382e0 (folded
 void FreeLightShaders(void);                                    // 0x50c950
 void RestoreLightShaders(void);                                    // 0x50c9a0
 void Unknown518080(void);                                    // 0x518080
-void Unknown518090(void);                                    // 0x518090
+void RebuildModels(void);                                    // 0x518090 (render.h)
 void Unknown51eb80(void);                                    // 0x51eb80
 void Unknown51eb90(void);                                    // 0x51eb90
 void Unknown527110(void);                                    // 0x527110

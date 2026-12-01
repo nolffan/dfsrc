@@ -211,6 +211,7 @@ void LoadPlayerRec(char *name);                              // 0x464060
 
 // rcfile.cpp
 void StartRecord(void);                                      // 0x464080
+int CommandEvent(int event, int cmd, int a, int b, int c, int d, int joy); // 0x4640f0
 void HideOverlays(void);                                     // 0x464310
 
 // pilot.cpp

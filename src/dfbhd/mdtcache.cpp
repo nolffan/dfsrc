@@ -23,6 +23,8 @@ int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
 int g_Unknownbe8b70[16];                                     // 0xbe8b70
 
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
+#define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern int g_Unknownb807bc;                                  // 0xb807bc (texcache.cpp)
 int g_Wireframe;                                             // 0xbea810
 
@@ -30,6 +32,194 @@ int g_Wireframe;                                             // 0xbea810
 void ResetUnknownb807b8(void)
 {
     g_Unknownb807b8 = 0;
+}
+
+// A matrix of floats (world.h's FMATRIX).
+struct MDTMATRIX {
+    float m[16];
+};
+// A bone of a mesh set (0xe8 bytes) and its copy in the frame with the
+// matrix and the position in the space of the camera (0x134 bytes).
+struct MDTBONE {
+    char unknown00[0x20];
+    float pos[3];                               // +0x20
+    char unknown2c[0x40 - 0x2c];
+    MDTMATRIX matrix;                             // +0x40
+    char unknown80[0xe8 - 0x80];
+};
+struct MDTVIEWBONE {
+    MDTBONE bone;                               // +0x00
+    MDTMATRIX matrix;                             // +0xe8
+    float pos[3];                               // +0x128
+};
+// The mesh set of a model (MODEL +0x90; model.h's MESHSET).
+struct MDTSET {
+    char unknown00[0x68];
+    int numbones;                               // +0x68
+    MDTBONE *bones;                             // +0x6c
+};
+struct MDTMODEL {
+    char unknown00[0x90];
+    MDTSET *set;                                // +0x90
+};
+MDTVIEWBONE g_ViewBones[64];                                 // 0xbe8d00
+extern "C" {
+MDTMATRIX *FMulMatrix(MDTMATRIX *a, MDTMATRIX *b);                 // 0x55d780 (fixmath.cpp)
+MDTMATRIX *FMatrixInvert(MDTMATRIX *m);                          // 0x55d920 (fixmath.cpp)
+}
+
+// 0x4fcbf0: the bones of a model in the space of the camera m. near: the
+// stack slots of the two inductions are swapped (retail keeps the pointer
+// into g_ViewBones in the home slot of model).
+void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
+{
+    MDTSET *set = model->set;
+    MDTVIEWBONE *v;
+    MDTBONE *b;
+    MDTMATRIX inv;
+    float x, y, z;
+    int i;
+
+    g_Unknownb807b8 = 0;
+    v = g_ViewBones;
+    for (i = 0; i < set->numbones; i++, v++) {
+        b = &set->bones[i];
+        v->bone = *b;
+        inv = *FMatrixInvert(m);
+        v->matrix = *FMulMatrix(&inv, &b->matrix);
+        x = b->pos[0];
+        y = b->pos[1];
+        z = b->pos[2];
+        g_Unknownb807b8++;
+        v->pos[0] = inv.m[8] * z + inv.m[4] * y + inv.m[0] * x;
+        v->pos[1] = inv.m[9] * z + inv.m[5] * y + inv.m[1] * x;
+        v->pos[2] = inv.m[10] * z + inv.m[6] * y + inv.m[2] * x;
+    }
+}
+
+D3DMATERIAL8 g_Material;                                     // 0xb80830
+DWORD g_Emissive = 0xffffff;                                 // 0x64b500
+
+// 0x4fcd10: the emissive colour of the material: each component under
+// 0x40 is multiplied by 4, the others are full.
+void SetEmissive(DWORD color)
+{
+    DWORD c = 0xffffff;
+
+    if (((unsigned char *)&color)[2] < 0x40)
+        ((unsigned char *)&c)[2] = ((unsigned char *)&color)[2] << 2;
+    if (((unsigned char *)&color)[1] < 0x40)
+        ((unsigned char *)&c)[1] = ((unsigned char *)&color)[1] << 2;
+    if (((unsigned char *)&color)[0] < 0x40)
+        ((unsigned char *)&c)[0] = ((unsigned char *)&color)[0] << 2;
+    g_Emissive = c;
+    g_Material.Emissive = D3DXCOLOR(((unsigned char *)&c)[2] * (1.0f / 255),
+                                    ((unsigned char *)&c)[1] * (1.0f / 255),
+                                    (int)(c & 0xff) * (1.0f / 255), 0.0f);
+}
+
+// 0x4fcdd0: the diffuse and the ambient colours of the material.
+void SetMaterialColors(DWORD diffuse, DWORD ambient)
+{
+    g_Material.Diffuse = D3DXCOLOR(((unsigned char *)&diffuse)[2] * (1.0f / 255),
+                                   ((unsigned char *)&diffuse)[1] * (1.0f / 255),
+                                   ((unsigned char *)&diffuse)[0] * (1.0f / 255), 0.0f);
+    g_Material.Ambient = D3DXCOLOR(((unsigned char *)&ambient)[2] * (1.0f / 255),
+                                   ((unsigned char *)&ambient)[1] * (1.0f / 255),
+                                   ((unsigned char *)&ambient)[0] * (1.0f / 255), 0.0f);
+}
+
+static const D3DMATRIX s_Identity = {
+    1.0f, 0.0f, 0.0f, 0.0f,
+    0.0f, 1.0f, 0.0f, 0.0f,
+    0.0f, 0.0f, 1.0f, 0.0f,
+    0.0f, 0.0f, 0.0f, 1.0f
+};                                                           // 0x611dc0
+D3DCOLORVALUE g_AmbientColor;                                // 0xb80a38
+
+// 0x4fd330: the states after the draw of the models: the texture stages,
+// the sources of the material colours, the light and a white material
+// with the ambient colour.
+void Unknown4fd330(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DMATERIAL8 mat;
+
+    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    Ghw_Draw2D(1, 1, (int)&s_Identity);
+    if (GSYSCAP(0x50)) {
+        Ghw_Draw2D(2, 1, (int)&s_Identity);
+        Ghw_Draw2D(3, 1, (int)&s_Identity);
+    }
+    dev->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
+    dev->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_MATERIAL);
+    dev->SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, D3DMCS_MATERIAL);
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    dev->SetRenderState(D3DRS_LIGHTING, TRUE);
+    memset(&mat, 0, sizeof(mat));
+    mat.Diffuse.r = 1.0f;
+    mat.Diffuse.g = 1.0f;
+    mat.Diffuse.b = 1.0f;
+    mat.Diffuse.a = 1.0f;
+    mat.Ambient = g_AmbientColor;
+    mat.Ambient.a = 0.0f;
+    dev->SetMaterial(&mat);
+}
+
+// A material of the model draw (0x98 bytes): its flags, the count of its
+// frames and the control register that picks one, the flicker of its
+// colour and the control value of its alpha.
+struct MDTMAT {
+    char unknown00[0x10];
+    unsigned char flags;                        // +0x10, 0x10: animated
+    char unknown11[0x16 - 0x11];
+    char frames;                                // +0x16
+    char reg;                                   // +0x17
+    char unknown18[0x60 - 0x18];
+    FLICKER flicker;                            // +0x60
+    CTRLSPEC ctrl;                              // +0x6c
+    char unknown74[0x98 - 0x74];
+};
+// A queued draw of a mesh (0x68 bytes).
+struct MDTDRAW {
+    int mesh;                                   // +0x00
+    D3DMATRIX matrix;                           // +0x04
+    int unknown44;                              // +0x44
+    MDTMAT **pmat;                              // +0x48
+    float dist;                                 // +0x4c
+    MDTMAT *mat;                                // +0x50
+    D3DCOLORVALUE color;                        // +0x54
+    float alpha;                                // +0x64
+};
+MDTDRAW g_Draws[0x1000];                                     // 0xb80a70
+extern int g_Unknownb7a040;                                  // 0xb7a040 (gsys.cpp), the count of g_Draws
+
+// 0x4fe6e0: a draw into the queue, with the frame of its material and its
+// colour and alpha now.
+void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist)
+{
+    MDTDRAW *d;
+    MDTMAT *mat;
+    unsigned t;
+
+    if (g_Unknownb7a040 < 0x1000) {
+        d = &g_Draws[g_Unknownb7a040];
+        d->mesh = mesh;
+        d->matrix = *m;
+        d->unknown44 = a;
+        d->pmat = pmat;
+        d->dist = dist;
+        d->mat = *pmat;
+        if (g_GState->unknown08) {
+            mat = *pmat;
+            if ((mat->flags & 0x10) && mat->reg < 0x10)
+                d->mat += g_Unknownbe8b70[mat->reg] % mat->frames;
+        }
+        t = ((unsigned)g_Unknownb807bc << 8) / 1000;
+        d->alpha = CtrlValue(&d->mat->ctrl, t);
+        d->color = D3DXCOLOR(FlickerColorAt(&d->mat->flicker, t));
+        g_Unknownb7a040++;
+    }
 }
 
 // 0x4fd440
@@ -109,11 +299,66 @@ struct MDTMESH {
     char unknown18[0x70 - 0x18];
     int type;                                   // +0x70, 2 or 3
 };
-extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
-#define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern "C" {
 void Unknown500050(MDTMESH *m, int a, int b, int c, int mode); // 0x500050
 void Unknown500750(MDTMESH *m, int a, int b, int c);         // 0x500750
+}
+
+int g_SoftwareBlend;                                         // 0xb80718
+int g_BlendMode;                                             // 0xbea804
+int g_BlendModeAsked;                                        // 0xbea808
+
+// 0x4ffbe0: the blend of the vertices by their bones (0: none; 1: indexed
+// in hardware, in software when the card cannot; 2: as 0; 3: three
+// weights; 4: one weight). near: retail keeps the mode in ebx and the
+// cases 0 and 4 share their tail; ours keeps it in edi.
+void SetVertexBlend(int mode)
+{
+    IDirect3DDevice8 *dev;
+
+    g_BlendModeAsked = mode;
+    if (mode == 2)
+        mode = 0;
+    if (mode == g_BlendMode)
+        return;
+    dev = Ghw_GetDevice();
+    switch (mode) {
+    case 0:
+        dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_DISABLE);
+        dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
+        dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, FALSE);
+        g_SoftwareBlend = 0;
+        break;
+    case 1:
+        dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_DISABLE);
+        dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
+        {
+            int sw = !GSYSCAP(0x4c);
+
+            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
+            g_BlendMode = mode;
+            g_SoftwareBlend = sw != 0;
+            return;
+        }
+    case 3:
+        dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_3WEIGHTS);
+        dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, TRUE);
+        {
+            int sw = !GSYSCAP(0x54);
+
+            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw);
+            g_BlendMode = mode;
+            g_SoftwareBlend = sw != 0;
+            return;
+        }
+    case 4:
+        dev->SetRenderState(D3DRS_VERTEXBLEND, D3DVBF_1WEIGHTS);
+        dev->SetRenderState(D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE);
+        dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, FALSE);
+        g_SoftwareBlend = 0;
+        break;
+    }
+    g_BlendMode = mode;
 }
 
 #pragma auto_inline(off)

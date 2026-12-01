@@ -23,6 +23,70 @@ void StartRecord(void)
     }
 }
 
+extern char g_Unknownf64edc;                                 // 0xf64edc
+
+// 0x4640f0: an input event for the command cmd: when its kind fits the
+// event (and the command is for a joystick when joy), it is queued.
+// Returns 1 when it is queued.
+int CommandEvent(int event, int cmd, int a, int b, int c, int d, int joy)
+{
+    int target;
+
+    if (!g_Unknownf64edc && !(g_KeyCmdDefs[cmd].flags & 0x200))
+        target = 0;
+    else
+        target = 0x80000000;
+    if ((joy && (g_KeyCmdDefs[cmd].flags & 4)) | (!joy && !(g_KeyCmdDefs[cmd].flags & 4))) {
+        switch (event) {
+        case 2:
+            if (g_KeyCmdDefs[cmd].key2 == 1) {
+                QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+                return 1;
+            }
+            break;
+        case 8:
+            if (g_KeyCmdDefs[cmd].key2 == 2) {
+                QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+                return 1;
+            }
+            break;
+        case 0x10:
+            if (g_KeyCmdDefs[cmd].key2 == 2 && (g_KeyCmdDefs[cmd].flags & 0x400000)) {
+                QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+                return 1;
+            }
+            break;
+        case 0x20:
+            if (g_KeyCmdDefs[cmd].key2 == 0x10) {
+                QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+                return 1;
+            }
+            break;
+        }
+    }
+    switch (event) {
+    case 0x200:
+        if (g_KeyCmdDefs[cmd].key2 == 0x800) {
+            QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+            return 1;
+        }
+        break;
+    case 0x100:
+        if (g_KeyCmdDefs[cmd].key2 == 0x400) {
+            QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+            return 1;
+        }
+        break;
+    case 0x10:
+        if (g_KeyCmdDefs[cmd].key2 == 2 && (g_KeyCmdDefs[cmd].flags & 0x400000)) {
+            QueueCommand(g_KeyCmdDefs[cmd].id | target, a, b, c, d);
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
+
 // 0x464310: hides all the overlays.
 void HideOverlays(void)
 {

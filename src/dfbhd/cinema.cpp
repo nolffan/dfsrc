@@ -136,6 +136,53 @@ void DrawCinema(void)
         RenderCinema(0);
 }
 
+struct FRECT;
+extern FRECT g_CinemaInner;                                  // 0xb5b3e8
+extern FRECT g_CinemaTop;                                    // 0xb5b378
+extern FRECT g_CinemaBottom;                                 // 0xb5b868
+extern int g_Unknownb5a998;                                  // 0xb5a998
+extern int g_Unknownb5b044;                                  // 0xb5b044
+extern float g_CinemaFade;                                   // 0xb5b370
+int g_Unknownb5afc8;                                         // 0xb5afc8
+float g_Unknownb5ba70;                                       // 0xb5ba70
+DWORD g_Unknownb5b860;                                       // 0xb5b860
+int g_Unknownb5b87c;                                         // 0xb5b87c
+
+// 0x4ef1e0: the scene over the picture of the game: its actors, the bars
+// (black, or with the alpha of the fade) and the colour over the picture.
+// near: retail puts the block of the fade after the return (and keeps a
+// second epilogue); ours keeps it in place.
+void DrawCinemaOver(void)
+{
+    float uv[4];
+
+    if (!g_CinemaOn)
+        return;
+    if (CinemaEnded())
+        return;
+    DrawActors();
+    if (g_Unknownb5a998) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        Ghw_SetColor((int)(g_CinemaFade * 255.0f) << 24);
+        goto bars;
+    }
+    if (g_Unknownb5b044) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        Ghw_SetColor(0xff000000);
+bars:
+        memset(uv, 0, sizeof(uv));
+        Ghw_DrawRect(uv, (float *)&g_CinemaTop);
+        Ghw_DrawRect(uv, (float *)&g_CinemaBottom);
+    }
+    if (g_Unknownb5afc8) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x700000);
+        Ghw_SetColor(g_Unknownb5b860 - ((int)(g_Unknownb5ba70 * -255.0f) << 24));
+        memset(uv, 0, sizeof(uv));
+        Ghw_DrawRect(uv, (float *)&g_CinemaInner);
+    }
+    g_Unknownb5b87c = 1;
+}
+
 int g_CinemaTargetWidth;                                     // 0xb5a594
 int g_CinemaTargetHeight;                                    // 0xb5b8e4
 GTarget *g_CinemaTarget;                                     // 0xb5b880
@@ -159,6 +206,7 @@ void FreeCinemaTarget(void)
     }
 }
 
+#pragma auto_inline(off)
 // 0x4f05b0: the actors of the time, those without flag 1 first.
 void DrawActors(void)
 {
@@ -173,6 +221,7 @@ void DrawActors(void)
             a->Draw();
     }
 }
+#pragma auto_inline(on)
 
 // A font of the scripts (0x10c bytes, 16 at 0x6490f0).
 struct CINEFONT {
@@ -479,7 +528,13 @@ void SetCamera(void *camera, CINEVIEW *view);               // 0x4181a0 (chardef
 void DrawTerrainScene(void);                                    // 0x542720
 void Unknown542800(int a);                                   // 0x542800
 }
-extern char g_Camera[];                                      // 0x715930
+// The camera of the renderer (client.h's VIEW, terrain.h's VIEWCAM).
+struct CINECAM {
+    CINEVIEW view;                              // +0x00
+    char unknown40[0xfc - 0x40];
+    D3DMATRIX matrix;                           // +0xfc, the view matrix
+};
+extern "C" CINECAM g_Camera;                                 // 0x715930
 
 // 0x4f08c0: the camera of the scene, on the screen or in the render
 // target.
@@ -504,9 +559,149 @@ void SetCinemaCamera(int camera, int target, int fov)
         view.bottom = g_CinemaRect[3] - 1;
     }
     view.fov = fov;
-    SetCamera(g_Camera, &view);
+    SetCamera(&g_Camera, &view);
     DrawTerrainScene();
     Unknown542800(0);
+}
+
+extern "C" {
+void ResetViewClip(struct VIEWPORT *view);                   // 0x52e250 (vshaders.cpp)
+void SetAllLights(void);                                     // 0x50d1a0 (lights.cpp)
+void DisableAllLights(void);                                 // 0x50d3f0 (lights.cpp)
+void DrawLodView(int a);                                     // 0x542ec0 (tiles.cpp)
+void DrawTerrainLit2(void);                                  // 0x5429d0 (tiles.cpp)
+void DrawLodViewAt(int unused, float sx, float sy);          // 0x542f10 (tiles.cpp)
+void DrawTerrainLitAt2(float sx, float sy);                  // 0x542c00 (tiles.cpp)
+void SetViewMatrix(struct D3DXMATRIX *m, float fov);         // 0x4fbcc0 (texcache.cpp)
+void SetViewMatrixAt(struct D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (texcache.cpp)
+void SetParticleScale(float scale);                          // 0x55d3e0 (ptlfiles.cpp)
+void DrawWorld(struct RCAMERA *cam, int a);                  // 0x5247f0 (render.h)
+int IsThirdPerson(void);                                     // 0x52ce00 (shaders.cpp)
+int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
+int WeaponMode2(void);                                       // 0x488dc0 (player.cpp)
+void ResetZoom(void);                                        // 0x4889f0 (player.cpp)
+}
+extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
+extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
+extern int g_Unknown9f20c8;                                  // 0x9f20c8, the detail of the particles
+extern char g_96c4b0;                                        // 0x96c4b0
+extern int g_ScreenW;                                        // 0x95b8ac
+extern int g_ScreenH;                                        // 0x95b8b0
+
+// 0x4f0970: the scene through the camera that SetCinemaCamera set: on the
+// screen (with the clear, the far terrain and the zoom of the player) or
+// in the render target (scaled to the picture). near: retail pops the
+// arguments of the clear before the push of DrawLodView, and the
+// registers of the viewport.
+void RenderCinema(int target)
+{
+    float sx, sy;
+
+    ResetBlendMode();
+    ResetViewClip(&g_Viewport);
+    SetAllLights();
+    DisableAllLights();
+    if (!target) {
+        Ghw_SetClearColor(g_Sky.fades[4].cur);
+        Ghw_SetClearZ(0.999969482421875f);
+        Ghw_Clear(0, 3);
+        DrawLodView(1);
+        DrawTerrainLit2();
+        SetViewport3D(g_Camera.view.left, g_Camera.view.top,
+                      g_Camera.view.right - g_Camera.view.left + 1,
+                      g_Camera.view.bottom - g_Camera.view.top + 1);
+        SetViewMatrix((D3DXMATRIX *)&g_Camera.matrix, g_Camera.view.fov * (1.0f / 65536));
+        SetParticleScale((0x10000 >> (2 - g_Unknown9f20c8)) * (1.0f / 65536));
+        DrawWorld((struct RCAMERA *)&g_Camera, 0);
+        if (!g_CinemaCamera && g_CamTarget == g_Player && !g_Unknown7f2dd0) {
+            int mode1 = 0, mode2 = 0;
+
+            if (IsThirdPerson()) {
+                if (WeaponMode1())
+                    mode1 = 1;
+                if (WeaponMode2())
+                    mode2 = 1;
+                if (mode1 || mode2)
+                    goto done;
+            }
+            if (!g_96c4b0)
+                ResetZoom();
+        }
+done:
+        SetViewport3D(0, 0, g_ScreenW, g_ScreenH);
+        LightingOff();
+    } else {
+        sx = (g_CinemaInner.right - g_CinemaInner.left) / g_CinemaTargetWidth;
+        sy = (g_CinemaInner.bottom - g_CinemaInner.top) / g_CinemaTargetHeight;
+        DrawLodViewAt(1, sx, sy);
+        DrawTerrainLitAt2(sx, sy);
+        SetViewport3D(g_Camera.view.left, g_Camera.view.top,
+                      g_Camera.view.right - g_Camera.view.left + 1,
+                      g_Camera.view.bottom - g_Camera.view.top + 1);
+        SetViewMatrixAt((D3DXMATRIX *)&g_Camera.matrix, g_Camera.view.fov * (1.0f / 65536), sx, sy);
+        SetParticleScale((0x10000 >> (2 - g_Unknown9f20c8)) * (1.0f / 65536));
+        DrawWorld((struct RCAMERA *)&g_Camera, 0);
+        LightingOff();
+    }
+}
+
+extern "C" {
+void DrawTerrainView(void);                                  // 0x542680 (tiles.cpp)
+void DrawOceanFrom(PLACE *p);                                // 0x520fd0 (render.h)
+void DrawEnvCube(void);                                      // 0x542fb0 (tiles.cpp)
+void DrawShadowPass(void);                                   // 0x5430d0 (tiles.cpp)
+}
+int g_Unknownb5b36c;                                         // 0xb5b36c
+typedef int (*CINESELECTFN)(GTarget *t, CColor color, float z);
+
+// 0x4f0bf0: the frame of a scene: the camera of the player first, the
+// views of the three extra cameras, the render target of the second
+// camera, the ocean, the sky and the main camera.
+void Unknown4f0bf0(void)
+{
+    CINECAMERA cam;
+    CINEVIEW view;
+    PLACE place;
+    CINECAMERA *c;
+    int i;
+
+    cam.place = g_Unknown7f2dd8;
+    g_CinemaCameras[0] = cam;
+    c = &g_CinemaCameras[1];
+    for (i = 0; i <= 2; i++, c++) {
+        if (g_Unknownb5b8f0[i]) {
+            view.place = c->place;
+            view.width = g_CinemaRect[2] - g_CinemaRect[0];
+            view.height = g_CinemaRect[3] - g_CinemaRect[1];
+            view.left = g_CinemaRect[0];
+            view.top = g_CinemaRect[1];
+            view.right = g_CinemaRect[2] - 1;
+            view.bottom = g_CinemaRect[3] - 1;
+            view.fov = g_CinemaColor;
+            SetCamera(&g_Camera, &view);
+            DrawTerrainView();
+        }
+    }
+    if (g_Unknownb5b36c) {
+        SetCinemaCamera(g_CinemaCamera2, 1, g_CinemaColor2);
+        ((CINESELECTFN)GTarget_Select)(g_CinemaTarget, g_Sky.fades[3].cur, 0.999969482421875f);
+        Ghw_BeginScene();
+        RenderCinema(1);
+        Ghw_EndScene();
+        GTarget_End(g_CinemaTarget);
+    }
+    c = &g_CinemaCameras[g_CinemaCamera];
+    place.pos.x = c->place.pos.x;
+    place.pos.y = c->place.pos.y;
+    place.pos.z = c->place.pos.z;
+    place.angle.x = c->place.angle.x;
+    place.angle.y = c->place.angle.y;
+    place.angle.z = c->place.angle.z;
+    DrawOceanFrom(&place);
+    ApplySkyFog();
+    DrawEnvCube();
+    DrawShadowPass();
+    SetCinemaCamera(g_CinemaCamera, 0, g_CinemaColor);
 }
 
 // ---------------------------------------------------------------------
@@ -520,7 +715,6 @@ extern "C" char *GameText2(char *section, char *key);        // 0x4b4ea0 (gamelo
 extern "C" void *file_LoadFileEx(char *name);                // 0x564890 (nlib.h)
 extern "C" void *fmem_Free(void *p);                         // 0x563a20 (nlib.h)
 
-int g_Unknownb5b36c;                                         // 0xb5b36c
 int g_Unknownb5a998;                                         // 0xb5a998
 int g_Unknownb5b044;                                         // 0xb5b044
 float g_CinemaFade;                                          // 0xb5b370
@@ -1083,6 +1277,7 @@ public:
     void Start();                                                // 0x4f25a0
     void Update();                                               // 0x4f25b0
     void Save();                                                 // 0x4f2790
+    int Type() { return 7; }                                     // 0x4f24f0
 };
 
 // 0x4f2440. near: the order of the pushes and of the last stores. A

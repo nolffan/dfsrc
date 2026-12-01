@@ -65,6 +65,71 @@ void UpdateSplashes(void)
     }
 }
 
+// A vertex of the splashes (0x24 bytes).
+struct SPLASHVERT {
+    float x, y, z;
+    DWORD color;                                // +0x0c
+    int unknown10;
+    float u0, v0;                               // +0x14
+    float u1, v1;                               // +0x1c
+};
+
+// 0x4eb790: the buffers of the splashes: a disc of 9 rings of 19 points
+// (every 20 degrees) and the 8 x 18 quads between them. near: retail
+// converts the ring through the slot of r (-0xc), ours through that of
+// the point (-0x10).
+void CreateWakeBuffers(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    WORD *idx;
+    SPLASHVERT *v;
+    int base, j, i;
+
+    dev->CreateIndexBuffer(0x6c0, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &g_SplashIB);
+    g_SplashVB = 0;
+    dev->CreateVertexBuffer(0x180c, D3DUSAGE_WRITEONLY, 0x2c2, D3DPOOL_DEFAULT, &g_SplashVB);
+    if (g_SplashIB->Lock(0, 0, (BYTE **)&idx, 0) >= 0) {
+        base = 0;
+        for (j = 0; j < 8; j++) {
+            for (i = 0; i < 18; i++) {
+                *idx++ = base + i;
+                *idx++ = i + 19 + base;
+                *idx++ = i + 20 + base;
+                *idx++ = base + i;
+                *idx++ = i + 20 + base;
+                *idx++ = i + 1 + base;
+            }
+            base += 19;
+        }
+        g_SplashIB->Unlock();
+    }
+    if (g_SplashVB->Lock(0, 0, (BYTE **)&v, 0) >= 0) {
+        int ring, n;
+
+        for (ring = 0; ring < 9; ring++) {
+            float r = ring + 0.1f;
+            float fv = ring * 0.25f;
+            float fv1 = ring * 0.125f;
+
+            for (n = 0; n < 19; n++) {
+                float a = n * 0.34906587f;
+
+                v->x = (float)sin(a) * r * 2.5f;
+                v->y = 0;
+                v->z = (float)cos(a) * r * 2.5f;
+                v->color = 0xff606060;
+                v->unknown10 = 0;
+                v->u0 = n * 0.22222222f;
+                v->v0 = fv;
+                v->u1 = n * 0.055555556f;
+                v->v1 = fv1;
+                v++;
+            }
+        }
+        g_SplashVB->Unlock();
+    }
+}
+
 // 0x4eb560: before the device is reset.
 void ReleaseRender(void)
 {
@@ -86,7 +151,7 @@ void RestoreRender(void)
 {
     Unknown52afd0();
     Unknown53f6f0();
-    Unknown518090();
+    RebuildModels();
     Unknown55cea0();
     Unknown527110();
     InitWakeBuffers();

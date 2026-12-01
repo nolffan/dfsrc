@@ -39,6 +39,7 @@ int IsComanche(char *name);                                  // 0x467640
 void LoadVehicleItems(void);                                 // 0x467680
 void UpdateScoreAvg(void);                                   // 0x467710
 void UpdateHealthBars(void);                                 // 0x467780
+void DefaultVideo(int *cfg);                                 // 0x467b40
 void DefaultVideo2(int *cfg);                                // 0x467ca0
 void ResetCamAngle(void);                                    // 0x467860
 void ResetCamera(void);                                      // 0x467880
@@ -216,6 +217,7 @@ struct GHWCAPS;
 int Ghw_EndScene();                                          // 0x5a96e0
 void Ghw_Shutdown();                                         // 0x5a8f80
 void Ghw_GetDeviceCaps(GHWCAPS *caps);                       // 0x5a9210
+unsigned GetCpuSpeed();                                      // 0x5af1a0 (gsysinfo.cpp)
 int Ghw_Release();                                           // 0x5ab1c0
 int Ghw_Startup();                                           // 0x5ab1a0
 unsigned Ghw_GetAdapterCount();                              // 0x5ab1d0

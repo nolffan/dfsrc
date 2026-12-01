@@ -184,6 +184,91 @@ void StartColorFade(COLORFADE *f, int time)
     f->d[3] = abs(half - f->v[3] + c[3]) / time;
 }
 
+// 0x4f5570: a step of a fade to its colour (an eighth of the rest, at
+// most the step of StartColorFade), and its colour now: the sum of its
+// colour and of its base, times the colour of the next fade (of the sun
+// for fades[8]; grey for fades[9]) and the light of the sky (MMX).
+// near: registers (retail keeps the colour in edx and d0 there, d3 in
+// esi; ours the reverse).
+void UpdateColorFade(COLORFADE *f)
+{
+    union {
+        DWORD c;
+        unsigned char b[4];
+    } u;
+    int d1, d2, d3, d0;
+
+    u.c = f->color;
+    d2 = (u.b[2] << 20) - f->v[2];
+    d0 = (u.b[0] << 20) - f->v[0];
+    d1 = (u.b[1] << 20) - f->v[1];
+    d3 = (u.b[3] << 20) - f->v[3];
+    d2 >>= 3;
+    d1 >>= 3;
+    d0 >>= 3;
+    d3 >>= 3;
+    if (d2 > f->d[2])
+        d2 = f->d[2];
+    if (d2 < -f->d[2])
+        d2 = -f->d[2];
+    if (d1 > f->d[1])
+        d1 = f->d[1];
+    if (d1 < -f->d[1])
+        d1 = -f->d[1];
+    if (d0 > f->d[0])
+        d0 = f->d[0];
+    if (d0 < -f->d[0])
+        d0 = -f->d[0];
+    if (d3 > f->d[3])
+        d3 = f->d[3];
+    if (d3 < -f->d[3])
+        d3 = -f->d[3];
+    f->v[2] += d2;
+    f->v[1] += d1;
+    f->v[0] += d0;
+    f->v[3] += d3;
+    u.b[2] = (f->v[2] + 0x80000) >> 20;
+    u.b[0] = (f->v[0] + 0x80000) >> 20;
+    u.b[1] = (f->v[1] + 0x80000) >> 20;
+    u.b[3] = (f->v[3] + 0x80000) >> 20;
+    f->cur = u.c;
+    __asm {
+        mov eax, 0x8000
+        mov esi, f
+        mov edi, offset g_Sky + 0x1e0
+        mov ebx, 0x404040
+        cmp esi, edi
+        jne not8
+        mov edi, offset g_Sky + 0x210
+not8:
+        movd mm4, [edi + 4]
+        cmp esi, offset g_Sky + 0x210
+        jne not9
+        movd mm4, ebx
+not9:
+        sub eax, g_Sky.unknown2a0
+        jae pos
+        xor eax, eax
+pos:
+        movd mm2, [esi + 8]
+        movd mm3, [esi + 4]
+        movd mm6, eax
+        pxor mm5, mm5
+        paddusb mm3, mm2
+        punpcklwd mm6, mm6
+        punpckldq mm6, mm6
+        punpcklbw mm4, mm5
+        punpcklbw mm3, mm5
+        psrlw mm6, 4
+        pmullw mm3, mm4
+        psrlw mm3, 1
+        pmulhw mm3, mm6
+        packuswb mm3, mm3
+        movd [esi + 4], mm3
+        emms
+    }
+}
+
 // 0x4f6080: the point where the line a-b crosses the water level (out is
 // not changed when it does not cross it). near: retail keeps the point b
 // in stack slots and the differences in the slots of the parameters.
