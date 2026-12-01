@@ -398,6 +398,7 @@ void MuteSounds(void);
 void UnmuteSounds(void);
 void ScaleUnknowna033a0(float scale);
 void FixInterp(int *out, int x, int x0, int x1, int y0, int y1);
+void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel);
 }
 
 extern TIMEDSOUND g_TimedSounds[32];                         // 0xa01ee4
@@ -735,6 +736,41 @@ void FixInterp(int *out, int x, int x0, int x1, int y0, int y1)
         else {
             t = (((float)x - x0) / 65535.0f) / (((float)x1 - x0) / 65535.0f);
             *out = y0 - (int)(t * (((float)y0 - y1) / 65535.0f) * 65535.0f);
+        }
+    }
+}
+
+// 0x4bea30: the Doppler shift of the frequency *freq (16.16) of a sound
+// at pos that moves by vel, for the listener at lpos that moves by lvel:
+// half or double when the distance changes by half the speed of sound in
+// a frame (a 62nd of a second) or more.
+void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel)
+{
+    double dx;
+    double dy;
+    double dz;
+    double d;
+    double c;
+    double half;
+
+    if (vel->x || vel->y || vel->z || lvel->x || lvel->y || lvel->z) {
+        dx = ((double)pos->x - lpos->x) / 65535.0;
+        dy = ((double)pos->y - lpos->y) / 65535.0;
+        dz = ((double)pos->z - lpos->z) / 65535.0;
+        d = sqrt(dx * dx + dy * dy + dz * dz);
+        dx += ((double)vel->x - lvel->x) / 65535.0;
+        dy += ((double)vel->y - lvel->y) / 65535.0;
+        dz += ((double)vel->z - lvel->z) / 65535.0;
+        d = d - sqrt(dx * dx + dy * dy + dz * dz);
+        if (d != 0.0) {
+            c = (g_SoundSpeed / 62.0) * (1.0 / 65535.0);
+            half = c * 0.5;
+            if (d >= half)
+                *freq /= 2;
+            else if (fabs(d) >= half)
+                *freq *= 2;
+            else
+                *freq = (int)((c + d) / c * (*freq / 65535.0) * 65535.0);
         }
     }
 }

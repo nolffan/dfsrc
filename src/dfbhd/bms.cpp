@@ -8,6 +8,15 @@
 #include <string>
 #include "objtype.h"
 #include "world.h"
+#include "game.h"
+
+// A point of a segment (0x10 bytes).
+struct VECTOR4 {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int z;                                      // +0x08
+    int unknown0c;                              // +0x0c
+};
 
 extern "C" {
 void SoldierUpdate2(OBJECT *obj);                            // 0x477350
@@ -53,7 +62,30 @@ void Unknown480990(OBJECT *obj, int a, int b);
 void SkipAnimation(OBJECT *obj);
 int SoldierFlag212(OBJECT *obj);
 void SetSoldierGoal(OBJECT *obj, VECTOR *goal);
+void PlayerTurnKeys(void);
+OBJECT *SoldierTarget(OBJECT *obj, int range);
+int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all); // 0x47fd80
+int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all);
+int GroundHeight(int x, int y);                              // 0x5409a0
+int PartsHit(VECTOR4 *pts, int len, int n, OBJECT *part, VECTOR4 *hit); // 0x47f770
+OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max);      // 0x4c2790 (scan.cpp)
+void SetTrigBit4449c0(int a, int b);                         // 0x4449c0 (trigger.h)
+void SetTrigBit444a20(int a, int b);                         // 0x444a20
+void SetTrigBit444a50(unsigned int a, int b);                // 0x444a50
+void SetTrigBit444ab0(unsigned int a, int b);                // 0x444ab0
+void SetTrigBit444ae0(int b, unsigned int a);                // 0x444ae0
+void SetTrigBit444b40(int b, unsigned int a);                // 0x444b40
+void SetTrigBit444b70(unsigned int a, unsigned int b);       // 0x444b70
+void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
+int PointInParts(OBJECT *obj, int x, int y, int z);
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
+int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
+void Unknown4d4a60(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
+void Unknown45c100(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 }
+
+extern int g_GameFlags;                                      // 0x9f3718
+extern int g_Replay;                                         // 0x9f2190
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern OBJECT *g_Objects;                                    // 0x715900
@@ -71,6 +103,8 @@ struct STATICRAY {
 };
 
 int g_HitUnknown961640;                                      // 0x961640
+int g_PartsYaw;                                              // 0x961644
+int g_PartsPitch;                                            // 0x961648
 int g_HitPlane[4];                                           // 0x96165c
 int g_HitObject;                                             // 0x63c064 (.data)
 
@@ -83,6 +117,61 @@ MATRIX g_AimMatrix;                                          // 0x965160
 MATRIX g_AimMatrix2;                                         // 0x9651a0
 extern VECTOR g_AimPoint;                                    // 0xa034f8
 extern VECTOR g_AimPoint2;                                   // 0xa03504
+
+// 0x474190: turns the player with the keys of the view (+0x100: 0x1000
+// left, 0x2000 right, 0x4000 up, 0x8000 down; 0x800 slow) and keeps the
+// pitch in -90..90 degrees; then the vehicle that the player is in, and
+// the requests of the view flags.
+// near: retail also computes keys & 0x20 into esi, which it does not use
+// (a dead value: no form of the source keeps it), thus edi is its zero.
+void PlayerTurnKeys(void)
+{
+    OBJECT *obj;
+    OBJECT *v;
+    int keys;
+    int step;
+
+    obj = g_PlayerState.player;
+    keys = FIELD(obj, 0x100, int);
+    if (!(g_GameFlags & 2)) {
+        step = (keys & 0x800) ? 0xffffff : 0x1fffffe;
+        if (keys & 0x1000)
+            obj->yaw += step;
+        if (keys & 0x2000)
+            obj->yaw -= step;
+        if (keys & 0x4000)
+            obj->pitch += step;
+        if (keys & 0x8000)
+            obj->pitch -= step;
+        if ((unsigned)obj->pitch > 0x80000000) {
+            if ((unsigned)obj->pitch < 0xc0000000)
+                obj->pitch = 0xc0000000;
+        } else if ((unsigned)obj->pitch > 0x40000000)
+            obj->pitch = 0x40000000;
+        v = obj->attached;
+        if (v) {
+            if (v->def->flags & 0x20)
+                Unknown4d4a60(obj, v);
+            else if (v->def->flags & 0x40)
+                Unknown45c100(obj, v);
+        }
+    }
+    if (g_PlayerState.request20) {
+        g_PlayerState.request20 = 0;
+        g_PlayerState.flag40 = 0;
+        g_PlayerState.flag20 = 1;
+    }
+    if (g_PlayerState.request40) {
+        g_PlayerState.request40 = 0;
+        g_PlayerState.flag40 = 1;
+        g_PlayerState.flag20 = 0;
+    }
+    if (g_PlayerState.requestoff) {
+        g_PlayerState.requestoff = 0;
+        g_PlayerState.flag40 = 0;
+        g_PlayerState.flag20 = 0;
+    }
+}
 
 // 0x4742a0: all the objects of the map that are not static (flag 2) are
 // started again.
@@ -242,6 +331,166 @@ int DropCarried(OBJECT *obj, int what)
 
 // A function of an object with the object only.
 typedef void (*OBJFN1)(OBJECT *obj);
+
+// 0x47ff30: the best target of the soldier obj in range (and in half of it,
+// at most 40 units, around him); none when the class of obj is blind
+// (OBJINFO flag 1). The triggers of the sight of one group or path by
+// another are set.
+// near: the schedule of the stores of scan (retail loads side after the
+// store of range1 and pushes esi before the load of obj).
+OBJECT *SoldierTarget(OBJECT *obj, int range)
+{
+    int close;
+    OBJECT *t;
+    SCAN scan;
+
+    close = range >> 1;
+    if (close > 0x280000)
+        close = 0x280000;
+    if (obj->info->flags & 2)
+        close = 0;
+    if (obj->info->flags & 1)
+        return 0;
+    scan.side = obj->side;
+    scan.range1 = range;
+    scan.range10 = close;
+    scan.place = &obj->place;
+    scan.self = obj;
+    scan.fov4 = 0x7fffff80;
+    scan.range2 = 0;
+    scan.fov2 = 0;
+    scan.fov1 = 0x31c71c40;
+    scan.kind = (obj->def->flags & 0x400) ? 8 : 7;
+    if (obj->attach)
+        scan.kind = 9;
+    scan.flags = 0x1f1;
+    t = ScanTargets(&scan, 0, 0);
+    if (t && g_Replay) {
+        SetTrigBit4449c0(obj->group, t->group);
+        SetTrigBit444a50(obj->pathid, t->group);
+        SetTrigBit444ae0(obj->group, t->pathid);
+        SetTrigBit444b70(obj->pathid, t->pathid);
+        SetTrigBit444a20(obj->group, t->group);
+        SetTrigBit444ab0(obj->pathid, t->group);
+        SetTrigBit444b40(obj->group, t->pathid);
+        SetTrigBit444bf0(obj->pathid, t->pathid);
+    }
+    return t;
+}
+
+// 0x47fd80: the height of the ground at dx, dy from obj, or of the
+// highest part of obj (+0x21c, +0x220: the parts of the definition flag
+// 0x200, or all) that the vertical segment from up above obj down by len
+// for each of 33 steps hits (it is turned by g_PartsYaw and g_PartsPitch
+// for an object of flag 0x400000). OBJECT+0x13c gets that part. The
+// points are ints in fours (`i` steps by 4: retail's `sar $2`).
+// near: the registers of the arguments of GroundHeight, the stack slots of
+// the sines and cosines, and a second epilogue (retail jumps to one).
+int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all)
+{
+    int s1;
+    int s2;
+    int c1;
+    int stepx;
+    int best;
+    int stepz;
+    int t;
+    OBJECT **parts;
+    int stepy;
+    int i;
+    int k;
+    VECTOR4 hit;
+    int pts[0x84];
+
+    obj->carrier = 0;
+    if (!(obj->flags & 0x10))
+        best = GroundHeight(dx + obj->pos.x, dy + obj->pos.y);
+    else
+        best = 0;
+    if (FIELD(obj, 0x220, int)) {
+        parts = FIELD(obj, 0x21c, OBJECT **);
+        stepy = 0;
+        stepx = 0;
+        stepz = len;
+        if (obj->flags & 0x400000) {
+            SinCos(g_PartsYaw, &s1, &c1);
+            SinCos(g_PartsPitch, &s2, &stepy);
+            t = FixedMul22(len, s1);
+            stepz = FixedMul22(len, c1);
+            stepx = FixedMul22(stepy, t);
+            stepy = FixedMul22(s2, t);
+        }
+        for (i = 0; i < 0x84; i += 4) {
+            k = i >> 2;
+            pts[i] = k * stepx + obj->pos.x + dx;
+            pts[i + 1] = k * stepy + obj->pos.y + dy;
+            pts[i + 2] = up + (obj->pos.z - k * stepz);
+            if (pts[i + 2] < best) {
+                i += 4;
+                break;
+            }
+        }
+        dy = i >> 2;
+        for (dx = 0; dx < FIELD(obj, 0x220, int); dx++, parts++) {
+            OBJECT *o = *parts;
+
+            if (o->used && o->def && !(o->def->flags & 2) && (all || (o->def->flags & 0x200))) {
+                if (PartsHit((VECTOR4 *)pts, len, dy, o, &hit) && hit.z >= best) {
+                    best = hit.z;
+                    obj->carrier = *parts;
+                }
+            }
+        }
+    }
+    return best;
+}
+
+// 0x480090: the pitch and the roll of the ground under obj (from the
+// heights 0x58000 in front, behind, at 0x16000 left and right); returns
+// the mean height, less the height of the model of obj.
+int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all)
+{
+    int c;
+    int s;
+    int dx;
+    int dy;
+    int h1;
+    int h2;
+    int h3;
+    int h4;
+    int lift;
+    char *model;
+
+    SinCos(obj->yaw, &s, &c);
+    dy = FixedMul22(0x58000, s);
+    dx = FixedMul22(0x58000, c);
+    h1 = HeightAt(obj, dx, dy, 0x10000, 0x10000, all);
+    h2 = HeightAt(obj, -dx, -dy, 0x10000, 0x10000, all);
+    *pitch = h1 - h2;
+    if (*pitch > 0xa0000)
+        *pitch = 0xa0000;
+    if (*pitch < -0xa0000)
+        *pitch = -0xa0000;
+    *pitch <<= 10;
+    dy >>= 2;
+    dx >>= 2;
+    h3 = HeightAt(obj, -dy, dx, 0x10000, 0x10000, all);
+    h4 = HeightAt(obj, dy, -dx, 0x10000, 0x10000, all);
+    *roll = h3 - h4;
+    if (*roll > 0x28000)
+        *roll = 0x28000;
+    if (*roll < -0x28000)
+        *roll = -0x28000;
+    *roll <<= 12;
+    lift = 0;
+    if (!(obj->flags & 8))
+        model = FIELD(obj, 0x28, char *);
+    else
+        model = FIELD(obj, 0x2c, char *);
+    if (model)
+        lift = FIELD(FIELD(model, 0x84, char *), 0x28, int) * 240 >> 8;
+    return ((h1 + h2 + h3 + h4 + 2) >> 2) - lift;
+}
 
 // 0x480340: the late update of each object (OBJECT+0x228; the player's
 // only in a network game), the move of its effect and of its positions
@@ -434,4 +683,61 @@ void PointPlace(PLACE *out, OBJECT *obj, unsigned char point)
         return;
     }
     *out = obj->place;
+}
+
+// The vertical segment of PointInParts (0x20 bytes).
+struct PARTRAY {
+    VECTOR from;                                // +0x00
+    int unknown0c;                              // +0x0c
+    VECTOR to;                                  // +0x10
+    int unknown1c;                              // +0x1c
+};
+
+// 0x484fc0: 1 when the point x, y (from z + 0x1000 up to z + 0x11000)
+// hits a part of obj (the list +0x21c, the count +0x220) that is solid
+// (flag 1). Flag 0x400000 of obj turns the segment with the angles +0x60
+// and +0x64 of obj. Retail gives the addresses of the parameters x and y
+// to the calls when it does not need them any more (their home slots).
+int PointInParts(OBJECT *obj, int x, int y, int z)
+{
+    int flat;
+    int turned;
+    int *parts;
+    int i;
+    int t;
+    int s1;
+    PARTRAY ray;
+    char hit[0x10];
+    int scale[2];
+
+    turned = ((unsigned)obj->flags >> 22) & 1;
+    flat = obj->flags & 1;
+    if (FIELD(obj, 0x220, int)) {
+        parts = FIELD(obj, 0x21c, int *);
+        ray.from.x = x;
+        ray.from.y = y;
+        ray.from.z = 0x1000;
+        scale[0] = 0x10000;
+        ray.to.x = x;
+        ray.to.y = y;
+        ray.to.z = 0x11000;
+        scale[1] = 0x10000;
+        if (turned) {
+            int c2;
+
+            SinCos(FIELD(obj, 0x64, int), &s1, &y);
+            SinCos(FIELD(obj, 0x60, int), &x, &c2);
+            t = FixedMul22(ray.from.z, s1);
+            ray.from.z = FixedMul22(ray.from.z, y);
+            ray.from.x += FixedMul22(c2, t);
+            ray.from.y += FixedMul22(x, t);
+        }
+        ray.from.z += z;
+        ray.to.z += z;
+        for (i = 0; i < FIELD(obj, 0x220, int); i++) {
+            if (Unknown474330(&ray, scale, 2, parts[i], hit, &x, turned + flat * 2) && (x & 1))
+                return 1;
+        }
+    }
+    return 0;
 }

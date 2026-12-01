@@ -468,16 +468,14 @@ void Unholster(WEAPON *w)
     }
 }
 
-// near: retail adds def->index from memory after the push of esi, and
-// it does not fold slots into the address of w->def.
 // 0x4c8ff0: the weapon of def in slots (0 when it is there already).
 WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner)
 {
     WEAPON *w;
 
-    w = &slots[def->slot * 25 + def->index];
-    if (w->def)
+    if (slots[def->slot * 25 + def->index].def)
         return 0;
+    w = &slots[def->slot * 25 + def->index];
     SetWeapon(w, def, owner);
     return w;
 }

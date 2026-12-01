@@ -11,6 +11,12 @@
 #include "world.h"
 
 extern "C" {
+void PlayerKeyEvent(int event, int arg);
+void MenuMouse(int event, int arg);                          // 0x428b30 (neticon.cpp)
+int menus_Loaded(void);                                      // 0x4dc2b0
+int IsReady(WEAPON *w);                                      // 0x4c8ee0 (weapon.cpp)
+int HasRounds(WEAPON *w, OBJECT *obj);                       // 0x4ca630 (weapon.cpp)
+int CommandEvent(int event, int cmd, int a, int b, int c, int d, int joy); // 0x4640f0 (pilot.cpp)
 void SetZoomFactor(float f);                                 // 0x488a10
 int RandomB(void);                                           // 0x55e780
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -390,6 +396,72 @@ int PickupWeapon(OBJECT *obj, OBJECT *item)
         }
     }
     return 0;
+}
+
+// A key command of the table of pilot.cpp (100 bytes).
+struct KEYCMDDEF {
+    char unknown00[0x16];
+    short key;                                  // +0x16
+    short joy;                                  // +0x18, the bits of the buttons
+    char unknown1a[0x64 - 0x1a];
+};
+
+extern int g_ShowMap;                                        // 0x9f36bc
+extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
+extern int g_NumActiveCmds;                                  // 0x879bb8
+extern int g_ActiveCmds[];                                   // 0x878c14
+extern char g_KeyDown[256];                                  // 0xf64ecc
+extern unsigned int g_JoyButtons;                            // 0xf655e8
+extern int g_Frame;                                          // 0x9f374c
+int g_FireReadyFrame;                                        // 0x96c764
+
+// 0x489b00: an event of the input: the command map takes the mouse; the
+// event 8 notes the frame when the weapon in the hands (of the mode 3) is
+// ready; then the commands whose key or button is down (or that have none)
+// get the event, until one takes it.
+void PlayerKeyEvent(int event, int arg)
+{
+    int i;
+    int cmd;
+    KEYCMDDEF *k;
+
+    if (g_ShowMap) {
+        switch (event) {
+        case 1:
+        case 2:
+            MenuMouse(event, arg);
+            return;
+        case 8:
+        case 32:
+            return;
+        }
+    }
+    if (menus_Loaded())
+        return;
+    if (event == 8) {
+        if (!g_PlayerState.unknown220) {
+            WEAPON *w = FIELD(g_PlayerState.player, 0xdc, WEAPON *);
+
+            if (w && w->def) {
+                if (FIELD(w->def, 0x288, int) == 3 && IsReady(w)
+                    && HasRounds(FIELD(g_PlayerState.player, 0xdc, WEAPON *), g_PlayerState.player))
+                    g_FireReadyFrame = g_Frame;
+                else
+                    g_FireReadyFrame = 0;
+            }
+        }
+    } else if (event == 1)
+        return;
+    for (i = 0; i < g_NumActiveCmds; i++) {
+        cmd = g_ActiveCmds[i];
+        k = &g_KeyCmdDefs[cmd];
+        if (k->key && g_KeyDown[k->key] && CommandEvent(event, cmd, 0, 0, 0, 0, 0))
+            return;
+        if (k->joy && (g_JoyButtons & k->joy) && CommandEvent(event, cmd, 0, 0, 0, 0, 0))
+            return;
+        if (!g_KeyCmdDefs[cmd].key && !g_KeyCmdDefs[cmd].joy && CommandEvent(event, cmd, 0, 0, 0, 0, 0))
+            return;
+    }
 }
 
 // 0x48b000: a copy of the weapons of the player and his weapon.

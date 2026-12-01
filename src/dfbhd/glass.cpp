@@ -5,11 +5,13 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x490bb0..0x494400). The name of
 // the file is ours.
 
+#include <math.h>
 #include <string.h>
 #include "ammodef.h"
 #include "objtype.h"
 #include "game.h"
 #include "world.h"
+#include "script.h"
 
 extern "C" {
 int MaxHealth(OBJECT *obj);                                  // 0x441b90
@@ -38,7 +40,20 @@ TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);
 int IsThirdPerson(void);                                     // 0x52ce00
 int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
 void TracerSound(OBJECT *r);
+void SoldierRoundHit(OBJECT *obj, char *hit);
+void RoundPassBy(char *ray, OBJECT *r);
+void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n);
+void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
+int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
+void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
+void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
 }
+
+extern int g_IsServer;                                       // 0x9f2188
+extern LISTENER g_Listener;                                  // 0x9fbaa0 (dbf.cpp)
+
+OBJECT g_PassBy;                                             // 0x9d77e0, the place where a round passed the listener
+extern OBJECT *g_Objects;                                    // 0x715900
 
 extern int g_Replay;                                         // 0x9f2190
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
@@ -63,6 +78,127 @@ extern int g_TracerFar;                                      // 0xb5bbd8
 int g_NumTracks;                                             // 0x9d7a80
 int g_RoundIndex;                                            // 0x9d7a84
 int g_RoundSeq;                                              // 0x9d7a88
+
+// 0x490bc0: the round r on the ray (+0x00 the start, +0x18 the direction,
+// 16.16; +0x44 the shooter) passes the listener: the sound of the pass by
+// at the nearest point (in g_PassBy), and the hit mark of the HUD from
+// an enemy shooter. Once a round (+0xd8 flag 0x800000).
+// near: retail keeps r in ebx and a in a frame slot, and puts dx and the
+// operands of FixedMul in the home slots of ray and r (ours: a in ebx).
+void RoundPassBy(char *ray, OBJECT *r)
+{
+    AMMODEF *a;
+    int dx;
+    int dy;
+    int dz;
+    int t;
+    int x;
+    int y;
+    int z;
+    OBJECT *s;
+    IMPACT e;
+
+    a = &g_AmmoDefs[FIELD(r, 0x16c, int)];
+    dx = g_Listener.x - FIELD(ray, 0, int);
+    dy = g_Listener.y - FIELD(ray, 4, int);
+    dz = g_Listener.z - FIELD(ray, 8, int);
+    t = FixedMul(dx, FIELD(ray, 0x18, int)) + FixedMul(dy, FIELD(ray, 0x1c, int)) + FixedMul(dz, FIELD(ray, 0x20, int));
+    if (g_PlayerState.player && t >= 0 && t < a->unknown9c
+        && (FIELD(r, 0x134, int) != FIELD(ray, 0x44, int) || t >= 0x10000)) {
+        x = FIELD(ray, 0, int) + FixedMul(t, FIELD(ray, 0x18, int));
+        y = FixedMul(t, FIELD(ray, 0x1c, int)) + FIELD(ray, 4, int);
+        z = FixedMul(t, FIELD(ray, 0x20, int)) + FIELD(ray, 8, int);
+        memset(&g_PassBy, 0, sizeof(g_PassBy));
+        g_PassBy.pos.x = x;
+        g_PassBy.pos.y = y;
+        g_PassBy.pos.z = z;
+        e.unknown00 = 0;
+        e.unknown04 = 0;
+        e.pos.x = x;
+        e.pos.y = y;
+        e.pos.z = z;
+        e.flags = 0xc0000000;
+        e.unknown18 = (int)r;
+        AmmoEffect(a, 3, &e);
+        s = FIELD(r, 0x134, OBJECT *);
+        if (s && !(a->unknown00 & 0x20) && s->side != g_PlayerState.player->side)
+            AddHudHit(s, &s->pos, 1);
+        FIELD(r, 0xd8, int) |= 0x800000;
+    }
+}
+
+// The round r is no longer in flight: its effect, its track, its light.
+static void EndRound(OBJECT *r)
+{
+    unsigned int i;
+
+    if (FIELD(r, 0x230, int))
+        FreeObjectEffect(r);
+    i = (unsigned int)((char *)r - (char *)g_Rounds) / sizeof(OBJECT);
+    if (FIELD(r, 0x160, int)) {
+        TrackObject(r, FIELD(r, 0x160, TRACK *), 0);
+        FIELD(r, 0x160, int) = 0;
+    }
+    if (FIELD(r, 0x158, unsigned short)) {
+        RemoveLight(FIELD(r, 0x158, unsigned short));
+        FIELD(r, 0x158, unsigned short) = 0;
+    }
+    UntouchObject(r);
+    g_RoundUsed[i] = 0;
+    r->delay = 0;
+}
+
+// 0x491720: the round r hits the ground at x, y, z (n: the normal): the
+// mark (when the ammunition makes one, +0x38, and r is still fast), the
+// effect of the impact a little above the ground (0x6000 along n), and the
+// end of r.
+// near: retail keeps z in ebx and x in its home slot (ours: x in ebx).
+void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n)
+{
+    AMMODEF *a;
+    PLACE pl;
+    IMPACT e;
+
+    a = &g_AmmoDefs[r->wantspeed];
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.angle.y = r->angle.y;
+    pl.angle.z = r->angle.z;
+    pl.angle.x = r->angle.x;
+    memset(&g_PassBy, 0, sizeof(g_PassBy));
+    g_PassBy.pos.x = x;
+    g_PassBy.pos.y = y;
+    g_PassBy.pos.z = z;
+    pl.pos.z = z;
+    r->delay = 0;
+    if (a->unknown38) {
+        if (r->anim > a->unknown0c)
+            AddHole2((OBJECT *)a, &pl, r->unknown134, 0, r->unknown15e, 0, 0, 0);
+        e.flags = 0xc0000000;
+    } else
+        e.flags = 0xc0000200;
+    x += FixedMul(0x6000, n->x);
+    y += FixedMul(0x6000, n->y);
+    z += FixedMul(0x6000, n->z);
+    if ((FIELD(r, 0xd8, int) & 0x100000) && z < g_SkyHeight) {
+        r->vel.x >>= 4;
+        r->vel.y >>= 4;
+        r->vel.z >>= 4;
+    } else {
+        r->vel.x >>= 3;
+        r->vel.y >>= 3;
+        r->vel.z >>= 3;
+    }
+    e.unknown00 = 0;
+    e.unknown04 = 0;
+    e.pos.x = x;
+    e.pos.y = y;
+    e.pos.z = z;
+    e.unknown18 = (int)r;
+    AmmoEffect(a, 11, &e);
+    FIELD(r, 0xd8, int) |= 1;
+    EndRound(r);
+}
 
 // 0x491930: the drag of the air on a round (AMMODEF+0x1c, 16.16) above
 // the height at 0xb63374 the drag is relative to the wind.
@@ -256,6 +392,46 @@ void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, 
         h->unknown24 = d;
         h->unknown28 = b;
         h->unknown2c = 0;
+    }
+}
+
+// 0x492d80: the soldier obj is hit by the round hit (+0x00 x, +0x04 y,
+// +0x1c its definition: the damage +0x3a, +0x3c from a soldier of the
+// first 256 that is not the player; +0x20 the shooter): the animation of
+// the hit from its side, and the kill.
+// near: retail keeps health in bx and hit in edi (ours: the other way).
+void SoldierRoundHit(OBJECT *obj, char *hit)
+{
+    short health;
+    int before;
+    unsigned int side;
+    int damage;
+    OBJECT *src;
+
+    health = obj->health;
+    before = health;
+    if (obj->def->category == 3 && !(obj->flags & 4) && obj != FIELD(hit, 0x20, OBJECT *)
+        && !(obj->flags & 0x40000000)) {
+        side = (int)(atan2((double)(FIELD(hit, 4, int) - obj->pos.y), (double)(FIELD(hit, 0, int) - obj->pos.x)) * 683565275.5764316)
+            - obj->yaw + 0x1fffffff;
+        if (!(obj->flags & 0xc) && health > 0) {
+            obj->explosion = FIELD(hit, 0x20, int);
+            src = FIELD(hit, 0x20, OBJECT *);
+            if (g_IsServer && !g_Replay)
+                damage = 0;
+            else if (src && (unsigned)((char *)src - (char *)g_Objects) / sizeof(OBJECT) < 0x100 && !(src->flags & 1))
+                damage = FIELD(FIELD(hit, 0x1c, char *), 0x3c, unsigned short);
+            else
+                damage = FIELD(FIELD(hit, 0x1c, char *), 0x3a, unsigned short);
+            obj->health = health - damage;
+            FIELD(obj, 0x168, int) = ChooseAnim(obj, 2, side >> 30, 1);
+            obj->flags |= 0x10400;
+            obj->func22c(obj, 3, 0);
+            if (obj->health <= 0 && before > 0) {
+                Killed(FIELD(hit, 0x20, OBJECT *), obj, 1.0f);
+                Nothing(FIELD(hit, 0x20, OBJECT *), obj);
+            }
+        }
     }
 }
 

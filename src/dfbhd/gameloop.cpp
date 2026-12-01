@@ -21,6 +21,8 @@
 struct GImage;                                               // glib.h
 
 extern "C" {
+void InitGlassStates(void);
+void Unknown475460(OBJECT *obj);                             // 0x475460 (bms.cpp)
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 void DebugPrint(char *text);                                 // 0x5aaff0
 char *CurrentMenu(void);                                     // 0x4bf250
@@ -1696,6 +1698,65 @@ void Unknown4bc790(void)
 {
     if (++g_Unknown9f36c0 > 2)
         g_Unknown9f36c0 = 0;
+}
+
+#define FIELD(p, offset, type) (*(type *)((char *)(p) + (offset)))
+
+unsigned int g_GlassCount;                                   // 0x9fb3f0
+char g_GlassStates[0x4000];                                  // 0x9edf24
+
+// 0x4bced0: the panes of glass of the buildings (category 5: the faces
+// of the type 8 of their meshes, 16 at most for each, +0x190): their
+// codes (the number of the object, the part) and their states; then the
+// objects are reset (the buildings last).
+// near: the registers of the outer loop (retail keeps obj in a frame slot
+// and tests the pointers with test; ours keeps a zero register).
+void InitGlassStates(void)
+{
+    int i;
+    int j;
+    int n;
+    int g;
+    OBJECT *obj;
+    MESH *mesh;
+    MESHPART *part;
+    char *f;
+    int *code;
+
+    g_GlassCount = 1;
+    for (i = 0; i < g_NumObjects2; i++) {
+        obj = &g_Objects2[i];
+        if (!obj->def || obj->def->category != 5 || !obj->model)
+            continue;
+        mesh = obj->model->mesh;
+        if (!mesh || !FIELD(mesh, 0x60, int))
+            continue;
+        {
+            part = mesh->parts;
+            n = 0;
+            for (g = 0; g < mesh->numparts; g++, part++) {
+                f = FIELD(part, 0x20, char *);
+                code = &FIELD(obj, 0x190, int) + n;
+                for (j = 0; j < FIELD(part, 0x1c, int); j++, f += 0x60) {
+                    if (*(int *)f == 8) {
+                        if (n >= 16)
+                            break;
+                        *code++ = ((((int)(obj - g_Objects2) & 0xfff) << 8) + (g & 0x1f)) << 12;
+                        n++;
+                        if (g_GlassCount >= 0x4000)
+                            break;
+                        g_GlassStates[g_GlassCount++] = f[4];
+                    }
+                }
+            }
+        }
+    }
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->used)
+            Unknown475460(obj);
+    for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
+        if (obj->used && obj->def->category != 5)
+            Unknown475460(obj);
 }
 
 // 0x4bd0a0: the entry of id in a list that ends with a null name.

@@ -374,6 +374,15 @@ Sources: `src/dfbhd/`.
   the owner of a saved round also when the record has no owner (number
   0), thus at address 0x24. It also does not free its buffer ("temp
   rounds") when the read of the section fails.
+* `WriteRoundsSection` (0x470ab0, `mapfile.cpp`) does not free its buffer
+  ("temp rounds") when the write of the section fails.
+* `NwDecode` (0x485fa0, `novaworld.cpp`) uses the seed 0xcb4 when it has
+  no key, but then calls `strlen` on the key (address 0).
+* `FireSpread` (0x48e9c0, `rounds.cpp`) turns each round by a random yaw
+  in -spread..spread, but by a random pitch in 0..spread only: the rounds
+  of a shotgun go up, never down.
+* `FireCone` (0x48eb90, `rounds.cpp`) sets the flags of the ammunition in
+  the shooter without a test of the shooter for 0 (its rounds test it).
 
 ## The mod tools
 

@@ -188,7 +188,10 @@ struct PLAYERSTATE {
     int unknown150;                             // 0x96c3e0
     int flag40;                                 // 0x96c3e4
     int flag20;                                 // 0x96c3e8
-    char unknown15c[0x16c - 0x15c];
+    int request40;                              // 0x96c3ec, sets flag40 (once)
+    int request20;                              // 0x96c3f0, sets flag20 (once)
+    int requestoff;                             // 0x96c3f4, clears both (once)
+    char unknown168[0x16c - 0x168];
     int cmapzoom;                               // 0x96c3fc
     char unknown170[0x178 - 0x170];
     int cmapperm;                               // 0x96c408

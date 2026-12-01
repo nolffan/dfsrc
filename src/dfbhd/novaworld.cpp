@@ -5,6 +5,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x485120..0x4865a0). The name of
 // the file is ours.
 
+#include <windows.h>
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,7 +26,18 @@ void NameListFree(NAMELIST **plist);
 OBJECT *FindRound(int id);                                   // 0x4941a0 (glass.cpp)
 void MsgRoundData(char *msg, short len);
 void ServerRoundData(char *pl, char *msg, int len);
+int DecodeBlock(char *text, char *out, int size, int *len, char *key); // 0x4851d0
+void LoadNwConfig(void);
+void NwDecode(char *p, int n, char *key);
+int file_SetDiskFirst(int on);                               // 0x563fa0
+int file_ExistsEx(char *name);                               // 0x564200
+int file_FileSizeEx(char *name);                             // 0x5646d0
+int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); // 0x564d60
+void StrCopy(char *dst, char *src, int size);                // 0x446ed0
+extern int g_FileSource;                                     // 0xf65694
 }
+
+extern int g_MultiPlayer;                                    // 0x95bafc
 
 // The data of a round that a message gives to the function of its
 // definition (OBJDEF+0x13c; 0x20 bytes).
@@ -46,6 +58,14 @@ extern OBJECT *g_Objects;                                    // 0x715900
 extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
 extern char g_NoText[];                                      // 0x71e014
 extern unsigned int g_NwCrcTable[256];                       // 0x63c618
+
+char g_NwServer[0x40] = "novaworld.net";                     // 0x63c090
+int g_NwPort;                                                // 0x63c0d0
+char g_NwKey[0x20] = "bhd:cus6spike";                        // 0x63c0d4
+
+char g_NwCfgServer[0x40];                                    // 0x9651d8
+int g_NwCfgPort;                                             // 0x965218
+char g_NwCfgKey[0x20];                                       // 0x96521c
 
 // 0x485120: the next number of the generator.
 void NWRANDOM::Next(void)
@@ -83,6 +103,44 @@ void SubtractKey(char *p, int n, char *key)
                 p[i] -= key[i % len];
         }
     }
+}
+
+// 0x485520: the NovaWorld settings: the coded file gt.ssc (from the disk
+// first) gives the key of the game (g_NwCfgKey) and sets g_MultiPlayer;
+// then the server, the port and the key that are set replace the
+// defaults.
+void LoadNwConfig(void)
+{
+    int src;
+    int n;
+    int len;
+    char out[0x800];
+    char buf[0x2000];
+
+    src = g_FileSource;
+    g_MultiPlayer = 0;
+    file_SetDiskFirst(1);
+    if (file_ExistsEx("gt.ssc")) {
+        n = file_FileSizeEx("gt.ssc");
+        if (n <= 0x1fff) {
+            file_RawLoadBlockEx("gt.ssc", buf, 0, n);
+            buf[n] = 0;
+            if (DecodeBlock(buf, out, 0x7ff, &len, "bhd:6:spike") < 0)
+                __asm nop;
+            else {
+                out[len] = 0;
+                StrCopy(g_NwCfgKey, out, 0x20);
+                g_MultiPlayer = 1;
+            }
+        }
+    }
+    file_SetDiskFirst(src);
+    if (g_NwCfgServer[0])
+        StrCopy(g_NwServer, g_NwCfgServer, 0x40);
+    if (g_NwCfgPort)
+        g_NwPort = g_NwCfgPort;
+    if (g_NwCfgKey[0])
+        StrCopy(g_NwKey, g_NwCfgKey, 0x20);
 }
 
 // 0x485b30: a message of a player (pl: an SVRPLAYER, server.h) with data
@@ -176,6 +234,101 @@ unsigned int NwCrc(char *p, int n)
     else \
         (list)->tail = (node)->prev; \
     (list)->count--;
+
+// Reads the time stamp counter into *hi and *lo (the result is not used).
+static void ReadTsc(unsigned int *hi, unsigned int *lo)
+{
+    unsigned int h;
+    unsigned int l;
+
+    if (!hi)
+        hi = &h;
+    if (!lo)
+        lo = &l;
+    __asm {
+        push eax
+        push edx
+        push ecx
+        rdtsc
+        mov ecx, hi
+        mov [ecx], edx
+        mov ecx, lo
+        mov [ecx], eax
+        pop ecx
+        pop edx
+        pop eax
+    }
+}
+
+// Subtracts the next numbers of r from the n bytes of p.
+static void SubtractRandom(NWRANDOM *r, char *p, int n)
+{
+    if (r && p && n > 0) {
+        for (; n; n--) {
+            r->Next();
+            *p++ -= (char)r->seed;
+        }
+    }
+}
+
+// The seed of the generator of the text key.
+static int KeySeed(char *key)
+{
+    int len;
+    int s;
+    int i;
+
+    if (!key)
+        return 0xcb4;
+    len = strlen(key);
+    s = 0;
+    for (i = 0; i < len; i++)
+        s += key[i] * key[i] + i;
+    return len + s + 0x32;
+}
+
+// 0x485fa0: decodes the n bytes of p with the text key: the numbers of a
+// generator (its seed from the key), a step that grows, the order of the
+// bytes reversed (one time in two), then the key.
+// near: the registers of the loops (the sum of the key, the step).
+// Retail bug: a key of 0 gives the seed 0xcb4, but SubtractKey then reads
+// the key with strlen.
+void NwDecode(char *p, int n, char *key)
+{
+    unsigned int t[2];
+    int i;
+    int flip;
+    NWRANDOM r;
+
+    ReadTsc(&t[0], &t[1]);
+    GetTickCount();
+    if (!p || n < 1)
+        return;
+    {
+    char a;
+    char b;
+    char c;
+    r.seed = KeySeed(key);
+    r.mult = 22321;
+    r.count = 0;
+    r.Next();
+    a = (char)r.seed;
+    r.Next();
+    b = (char)r.seed;
+    r.Next();
+    flip = r.seed & 1;
+    SubtractRandom(&r, p, n);
+    c = a;
+    for (i = 0; i < n; i++)
+    {
+        p[i] -= i + c;
+        c += b;
+    }
+    }
+    if (flip)
+        ReverseBytes(p, n);
+    SubtractKey(p, n, key);
+}
 
 // 0x486150: the bytes of a text of letters 'A'..'P' (two for each byte,
 // the low half first). The count of bytes, or -1.

@@ -31,6 +31,11 @@ int ReadTeamsSection(HANDLE f, char *header);
 int ReadBrainsSection(HANDLE f, char *header);
 int ReadLightsSection(HANDLE f, char *header);
 int ReadAmmoSection(HANDLE f, char *header);
+int ReadWeaponsSection(HANDLE f, char *header);
+WEAPONDEF *FindWeaponDef(int id);                            // 0x4cabe0 (weapon.cpp)
+WEAPON *FindWeapon(WEAPONDEF *def, WEAPON *slots, OBJECT *owner); // 0x4cac10 (weapon.cpp: two parameters)
+int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90 (weapon.cpp)
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0 (arty.cpp)
 void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420 (weapon.cpp)
 int SetAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd7e0 (weapon.cpp)
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880 (items.cpp)
@@ -46,6 +51,9 @@ int WriteAmmoSection(HANDLE f, char *header);
 int WriteAiSections(HANDLE f, char *header);
 int WriteWeaponsSection(HANDLE f, char *header);
 int WriteDoorsSection(HANDLE f, char *header);
+int WriteRoundsSection(HANDLE f, char *header);
+int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
+struct AMMODEF *GetAmmoDef(int id);                          // 0x40f4f0 (ammodef.cpp)
 }
 
 // The section of the ammunition of the player in a saved map (0x550
@@ -287,7 +295,8 @@ struct ROUNDREQ {
 // A round of a saved map (0x4c bytes).
 struct ROUNDSAVE {
     int owner;                                  // +0x00, its number
-    char unknown04[0x0c - 0x04];
+    int side;                                   // +0x04, of the owner
+    int kind;                                   // +0x08, OBJDEF+0x30
     int flags;                                  // +0x0c
     int unknown10;                              // +0x10
     PLACE pl;                                   // +0x14
@@ -387,6 +396,46 @@ int ReadAmmoSection(HANDLE f, char *header)
     for (i = 0; i < 250; i++)
         if (pl->weapons[0][i].def && !pl->weapons[0][i].def->ammoslot)
             pl->weapons[0][i].rounds = s.rounds[i];
+    return 1;
+}
+
+// 0x46f1b0: the section of the weapons of the player (the header gives
+// its offset at +0x308, the size of a record at +0x30c and their count at
+// +0x310; the weapon in the hands at +0x54): the 250 weapons with their
+// definitions and owners from their numbers.
+int ReadWeaponsSection(HANDLE f, char *header)
+{
+    WEAPON *w;
+    DWORD n;
+    int size;
+    int i;
+    WEAPON s[250];
+
+    SetFilePointer(f, FIELD(header, 0x308, int), 0, FILE_BEGIN);
+    size = FIELD(header, 0x310, int) * FIELD(header, 0x30c, int);
+    ReadFile(f, s, size, &n, 0);
+    if (n != (DWORD)size)
+        return 0;
+    for (i = 0; i < 250; i++) {
+        s[i].owner = s[i].owner ? &g_Objects[(int)s[i].owner - 1] : 0;
+        if (s[i].def)
+            s[i].def = FindWeaponDef((int)s[i].def);
+    }
+    memcpy(g_PlayerState.weapons, s, size);
+    if (g_PlayerState.player->attach) {
+        g_PlayerState.player->flags &= ~0x40;
+        if (g_PlayerState.player->info->flags & 2)
+            g_PlayerState.player->unknown164 = 0x5e;
+        w = VehicleWeapon(g_PlayerState.player->attached);
+        FIELD(g_PlayerState.player, 0xdc, WEAPON *) = w;
+        g_PlayerState.player->weapondef = WeaponDefIndex(w->def);
+        return 1;
+    }
+    if (FIELD(header, 0x54, int)) {
+        WEAPONDEF *def = FindWeaponDef(FIELD(header, 0x54, int));
+
+        FIELD(g_PlayerState.player, 0xdc, WEAPON *) = FindWeapon(def, g_PlayerState.weapons, g_PlayerState.player);
+    }
     return 1;
 }
 
@@ -505,6 +554,57 @@ RECTAIL::RECTAIL()
 {
 }
 #pragma auto_inline(on)
+
+extern OBJECT g_Rounds[512];                                 // 0x983970 (rounds.cpp)
+
+// 0x470ab0: the rounds in flight (with a time and an update function).
+int WriteRoundsSection(HANDLE f, char *header)
+{
+    DWORD n;
+    int count;
+    int i;
+    int size;
+    OBJECT *r;
+    ROUNDSAVE *buf;
+    ROUNDSAVE *p;
+
+    count = 0;
+    GetAmmoDef(FindAmmoDef("satchel"));
+    GetAmmoDef(FindAmmoDef("claymore"));
+    r = g_Rounds;
+    for (i = 0; i < 512; i++, r++)
+        if (r->delay && r->func224)
+            count++;
+    FIELD(header, 0x138, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x13c, int) = count;
+    FIELD(header, 0x140, int) = sizeof(ROUNDSAVE);
+    size = count * sizeof(ROUNDSAVE);
+    buf = (ROUNDSAVE *)fmem_AllocNamed(size, 0x10, 0, "temp rounds");
+    if (!buf)
+        return 0;
+    memset(buf, 0, size);
+    p = buf;
+    r = g_Rounds;
+    for (i = 0; i < 512; i++, r++) {
+        if (r->delay && r->func224) {
+            p->owner = ObjectNumber(FIELD(r, 0x134, OBJECT *));
+            p->side = FIELD(r, 0x134, OBJECT *)->side;
+            p->kind = r->def->kind;
+            p->flags = r->flags;
+            p->unknown10 = FIELD(r, 0xd8, int);
+            p->pl = r->place;
+            memcpy(p->motion, r->motion, sizeof(p->motion));
+            p->delay = r->delay;
+            p->id = FIELD(r, 0x16c, int);
+            p++;
+        }
+    }
+    WriteFile(f, buf, size, &n, 0);
+    if (n != (DWORD)size)
+        return 0;
+    fmem_Free(buf);
+    return 1;
+}
 
 // 0x471010: two blocks of the AI (0x80ecd8, 0x7fc8c8) at the end of f,
 // with their places in the header.
