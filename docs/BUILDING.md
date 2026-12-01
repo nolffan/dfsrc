@@ -100,6 +100,31 @@ For one function at a time, `make shell` and `source build/env.sh` give
 another toolchain), in the same environment as the build
 (`ext/tools/guides/02_the_loop.md`).
 
+## `build/try.sh`: one file at a time
+
+To work on the functions of one source file of `dfbhd`, compile only
+that file and compare it with the retail game:
+
+```sh
+build/try.sh polytrnmp.cpp mytag
+```
+
+The script compiles `src/dfbhd/polytrnmp.cpp` with the flags that the
+build uses for that file. It writes the object to `out/try/mytag/` and
+uses the Wine prefix `out/tools-wine-mytag`. It does not take the build
+lock and does not change `src/built/`. Thus several people (or agents)
+can use it at the same time. Use one tag for each person: each prefix is
+about 580 MB.
+
+The script prints the number of functions that are identical to the
+retail game (relocations aside). For each other function that has a
+`// 0xADDR` comment, it prints one line of `ext/tools/fndiff.py`. A run
+takes a few seconds. To record a function, build and score the project
+(`make`, then `make progress-update`).
+
+The full build compiles the 186 objects of `dfbhd` in parallel (about
+15 seconds on 16 processors), because `dfbhd.dsp` does not use `/YX`.
+
 ## The scoreboard
 
 `make progress` scores our build against the retail binaries
