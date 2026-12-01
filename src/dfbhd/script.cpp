@@ -1712,6 +1712,8 @@ int ScAmmoRain(int *ammo)
 
 // near: retail adds the offsets into the registers of x1 and y1.
 // 0x4966e0: "ammoarea ammo area": a round falls in the area.
+// near: registers: retail adds w to x in place (add %ecx,%edi); ours adds x
+// into w (the order of the locals and x = x + w give the same).
 int ScAmmoArea(int *ammo, int *area)
 {
     AREA *a = g_Areas;

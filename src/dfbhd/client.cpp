@@ -482,6 +482,8 @@ void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char
 }
 
 // 0x426490
+// near: retail loads the mark byte with xor %ecx,%ecx; mov ...,%cl; mov
+// %ecx,%eax (8 forms of the bit read give mov ...,%al).
 int IsMarked2(OBJECT *obj)
 {
     if (!obj)
@@ -492,6 +494,7 @@ int IsMarked2(OBJECT *obj)
 }
 
 // 0x4264c0
+// near: as IsMarked2 0x426490 (the load of the mark byte).
 int IsMarked1(OBJECT *obj)
 {
     if (!obj)

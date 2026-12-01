@@ -106,9 +106,9 @@ WEAPON *PlayerWeapons(OBJECT *obj)
 {
     SVRPLAYER *pl = FindPlayer(obj);
 
-    if (pl)
-        return pl->weapons[0];
-    return 0;
+    if (!pl)
+        return 0;
+    return pl->weapons[0];
 }
 
 // 0x4b15e0: the player i, or 0.

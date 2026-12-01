@@ -336,13 +336,13 @@ char *TextBufAdd(TEXTBUF *b, char *s)
     char *p = b->cur;
     int n = b->end - b->cur;
 
-    if (n <= 0)
-        return p;
-    if (s)
-        StrCopy(b->cur, s, n);
-    else
-        *b->cur = 0;
-    b->cur += strlen(b->cur) + 1;
+    if (n > 0) {
+        if (s)
+            StrCopy(b->cur, s, n);
+        else
+            *b->cur = 0;
+        b->cur += strlen(b->cur) + 1;
+    }
     return p;
 }
 
@@ -469,6 +469,8 @@ void ServerCharCheck(SVRPLAYER *pl)
 }
 
 // 0x49b4f0: the class of the soldier of a player.
+// near: retail loads the id from msg before pl->obj; a change of the order
+// of the statements changes the registers, not the order.
 void ServerSetChar(SVRPLAYER *pl, char *msg)
 {
     int id;
@@ -496,6 +498,8 @@ void ServerSetTarget(SVRPLAYER *pl, char *msg)
 }
 
 // 0x49b6e0: an emote of a player (message 0x29, once).
+// near: retail stores the zero of the memset before the load of *msg; ours
+// loads first (memset, a short store, an initialiser).
 void ServerPlayerEmote(SVRPLAYER *pl, char *msg)
 {
     char m[2];
@@ -781,8 +785,8 @@ int BuildCoded(char *buf, int size, int a, int b)
 // 0x49e260: the message of a text, a place and a value.
 int BuildTextPlace(char *buf, int size, char *text, int x, int y, int z, short s)
 {
-    char *p = buf;
     char *end = buf + size;
+    char *p = buf;
 
     PutText(p, end, text);
     PutInt(p, end, x);
@@ -827,8 +831,8 @@ int BuildObjFlags(char *buf, int size, OBJECT *obj, char a, char b, char c, char
 // 0x49fa60: the id and the score of each player in the game.
 int BuildScores(char *buf, int size)
 {
-    char *p = buf;
     char *end = buf + size;
+    char *p = buf;
     SVRPLAYER *pl = g_Server->players;
     int i;
 

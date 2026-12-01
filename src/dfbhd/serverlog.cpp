@@ -120,6 +120,7 @@ void ServerReset(void)
     g_ServerStatus.SetState(0);
     ServerStatusReport();
     g_ServerStatus.Reset();
+    __asm nop;                                  // retail has a nop here (0x499070)
 }
 
 // 0x499080: keeps a line of the server log; each 20 lines go to the file

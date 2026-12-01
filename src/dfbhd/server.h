@@ -18,6 +18,10 @@ struct MSGBUF {
 
 // Reads a value of type T from the message p and moves p past it.
 #define MSGREAD(p, T) (*(T *)(((p) += sizeof(T)) - sizeof(T)))
+#ifndef MSGREADU
+// The same read with the address as an unsigned number (client.h).
+#define MSGREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
+#endif
 
 extern "C" void StrCopy(char *dst, char *src, int size);    // 0x446ed0
 extern "C" void StrCat(char *dst, char *src, int size);     // 0x446f10

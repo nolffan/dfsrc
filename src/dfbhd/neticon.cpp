@@ -330,8 +330,6 @@ void MsgPoof(int from, int *msg)
 }
 
 // 0x427f80: the slots of the game (1: free; the server sends 0 or 2).
-// near: retail increments msg after each read and does not fold the
-// increments into the addresses (the MSGREAD cause).
 void MsgSlots(int from, unsigned char *msg)
 {
     unsigned char n;
@@ -341,10 +339,10 @@ void MsgSlots(int from, unsigned char *msg)
 
     for (i = 0; i < 60; i++)
         g_Slots[i] = 1;
-    n = *msg++;
+    n = MSGREADU(msg, unsigned char);
     for (i = 0; i < n; i++) {
-        slot = *msg++;
-        state = *msg++;
+        slot = MSGREADU(msg, unsigned char);
+        state = MSGREADU(msg, unsigned char);
         if ((state == 0 || state == 2) && slot < 60)
             g_Slots[slot] = state;
     }
@@ -441,6 +439,9 @@ void SendDeltaPos(void)
 #pragma auto_inline(on)
 
 // 0x428230
+// near: retail puts the inline SendFullPos after the last test (jle to the
+// call of SendDeltaPos at the end); if/else, the negated test and return
+// give our layout.
 void SendPos(void)
 {
     if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {

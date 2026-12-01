@@ -71,8 +71,6 @@ extern int g_Replay;                                         // 0x9f2190
 // 0x41cb60: the score list of the server: the players (a player that the
 // client does not know is asked for with the message 0x22), then the
 // teams.
-// near: retail adds to p after each read; our compiler folds the additions
-// into the offsets of the reads.
 void MsgScores(int from, char *msg)
 {
     char *p;
@@ -86,20 +84,16 @@ void MsgScores(int from, char *msg)
     char text[0x200];
 
     p = msg;
-    g_7c6564 = MSGREAD(p, unsigned char);
-    n = MSGREAD(p, char);
+    g_7c6564 = MSGREADU(p, unsigned char);
+    n = MSGREADU(p, char);
     if (n > 64)
         n = 64;
     g_NumScorePlayers = 0;
     for (i = 0; i < n; i++) {
-        id = *p;
-        p++;
-        a = *(short *)p;
-        p += sizeof(short);
-        b = *(short *)p;
-        p += sizeof(short);
-        c = *(short *)p;
-        p += sizeof(short);
+        id = MSGREADU(p, char);
+        a = MSGREADU(p, short);
+        b = MSGREADU(p, short);
+        c = MSGREADU(p, short);
         pl = GetPlayer(g_PlayerList, id);
         if (!pl) {
             q = g_Msg.data;
@@ -122,14 +116,10 @@ void MsgScores(int from, char *msg)
     g_ScoreTeams.count = *p;
     p++;
     for (i = 0; i < g_ScoreTeams.count + 1; i++) {
-        g_ScoreTeams.teams[i].a = *(short *)p;
-        p += sizeof(short);
-        g_ScoreTeams.teams[i].b = *(short *)p;
-        p += sizeof(short);
-        g_ScoreTeams.teams[i].c = *p;
-        p++;
-        g_ScoreTeams.teams[i].d = *p;
-        p++;
+        g_ScoreTeams.teams[i].a = MSGREADU(p, short);
+        g_ScoreTeams.teams[i].b = MSGREADU(p, short);
+        g_ScoreTeams.teams[i].c = MSGREADU(p, char);
+        g_ScoreTeams.teams[i].d = MSGREADU(p, char);
     }
 }
 

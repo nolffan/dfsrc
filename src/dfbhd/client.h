@@ -54,6 +54,12 @@ struct VIEW {
 
 // Reads a value of type T from the message p and moves p past it.
 #define MSGREAD(p, T) (*(T *)(((p) += sizeof(T)) - sizeof(T)))
+// The same read with the address as an unsigned number: VC6 then keeps
+// each increment of p as one instruction after its read and does not fold
+// it into the offsets of the reads (a loop: MsgStats 0x421780).
+#ifndef MSGREADU
+#define MSGREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
+#endif
 
 // A function of an object definition with the object only (0x11c).
 typedef void (*OBJFN1)(struct OBJECT *obj);

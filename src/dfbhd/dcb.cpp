@@ -626,6 +626,9 @@ void MsgSound(int from, char *msg)
 }
 
 // 0x41b5f0
+// near: retail computes the address of the short after the text with lea
+// and then loads it (lea 1(%ecx,%edx),%eax; movswl (%eax)); ours folds the
+// lea into the load (8 forms).
 void MsgSay(int from, char *msg)
 {
     if (!g_Replay)
@@ -637,18 +640,15 @@ void MsgSay(int from, char *msg)
 void MsgNote(int from, char *msg)
 {
     NOTE note;
-    NOTE *n;
     int i;
 
     if (!g_Replay) {
         CopyNote(&note, (NOTE *)msg);
-        i = 0;
-        for (n = g_Notes; n->used && n->id != note.id; i++) {
-            n++;
-            if (n >= &g_Notes[16])
+        for (i = 0; i < 16; i++)
+            if (!g_Notes[i].used || g_Notes[i].id == note.id) {
+                g_Notes[i] = note;
                 return;
-        }
-        g_Notes[i] = note;
+            }
     }
 }
 
@@ -831,8 +831,6 @@ void MsgObject(int from, char *msg)
 
 // 0x41bc30: the vehicles and the moving things that the server sends,
 // count of them from the index first, with their doors.
-// near: retail adds to p after each of the first reads; our compiler folds
-// the first two additions into the offsets.
 void MsgObjects2(int from, char *msg)
 {
     char *p;
@@ -850,35 +848,24 @@ void MsgObjects2(int from, char *msg)
         g_ClientLevel = 2;
     LoadProgressNow();
     p = msg;
-    first = MSGREAD(p, short);
-    count = MSGREAD(p, short);
+    first = MSGREADU(p, short);
+    count = MSGREADU(p, short);
     for (i = 0; i < count; i++) {
         obj = &g_Objects2[first + i];
         memset(obj, 0, sizeof(OBJECT));
-        def = MSGREAD(p, short);
+        def = MSGREADU(p, short);
         if (def) {
-            obj->pos.x = *(int *)p;
-            p += sizeof(int);
-            obj->pos.y = *(int *)p;
-            p += sizeof(int);
-            obj->pos.z = *(int *)p;
-            p += sizeof(int);
-            obj->yaw = *(short *)p << 16;
-            p += sizeof(short);
-            obj->pitch = *(short *)p << 16;
-            p += sizeof(short);
-            obj->hitmask = *(int *)p;
-            p += sizeof(int);
-            obj->side = *(char *)p;
-            p += sizeof(char);
-            obj->flags = *(char *)p;
-            p += sizeof(char);
-            OBJF(obj, short, 0xe6) = *(unsigned char *)p;
-            p += sizeof(unsigned char);
-            OBJF(obj, char, 0x285) = *(char *)p;
-            p += sizeof(char);
-            OBJF(obj, char, 0x284) = *(char *)p;
-            p += sizeof(char);
+            obj->pos.x = MSGREADU(p, int);
+            obj->pos.y = MSGREADU(p, int);
+            obj->pos.z = MSGREADU(p, int);
+            obj->yaw = MSGREADU(p, short) << 16;
+            obj->pitch = MSGREADU(p, short) << 16;
+            obj->hitmask = MSGREADU(p, int);
+            obj->side = MSGREADU(p, char);
+            obj->flags = MSGREADU(p, char);
+            OBJF(obj, short, 0xe6) = MSGREADU(p, unsigned char);
+            OBJF(obj, char, 0x285) = MSGREADU(p, char);
+            OBJF(obj, char, 0x284) = MSGREADU(p, char);
             def = FindObjDef(def);
             obj->used = def;
             obj->def = &g_ObjDefs[def];

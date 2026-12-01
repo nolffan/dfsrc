@@ -95,6 +95,8 @@ CColor::CColor(unsigned long c)
 
 // 0x41a7b0: the newest actor of type 3 with this id; an older one only
 // if there is no other.
+// near: retail tests best (edi) after best = age; ours tests age (eax).
+// best = age before found = a removes one of the two differences.
 CActor *FindActor(int id)
 {
     CActor *a;

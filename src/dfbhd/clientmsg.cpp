@@ -597,7 +597,8 @@ void MsgPlayerNames(int from, char *msg)
 }
 
 // 0x420c80: an emote of a player.
-// near: retail keeps the last, dead increment of msg (the MSGREAD cause).
+// near: retail keeps the last, dead increment of msg (inc %eax before the
+// second read; MSGREAD, MSGREADU and 20 other forms fold it).
 void MsgEmote(int from, unsigned char *msg)
 {
     char name[20];
@@ -605,6 +606,7 @@ void MsgEmote(int from, unsigned char *msg)
     unsigned int id;
     OBJECT *obj;
     int *anims;
+    void *snd;
 
     if (g_ReplayLevelOn) {
         emote = MSGREAD(msg, unsigned char);
@@ -617,7 +619,8 @@ void MsgEmote(int from, unsigned char *msg)
                 OBJF(obj, int, 0x164) = emote + 0x14;
                 OBJF(obj, int, 0x160) = 0;
             }
-            PlayEffect(FindSound(name, g_SoundCache), obj);
+            snd = FindSound(name, g_SoundCache);
+            PlayEffect(snd, obj);
         }
     }
 }
@@ -735,6 +738,9 @@ void MsgCrcRequest(int from, char *msg)
 }
 
 // 0x421070
+// near: retail reads the char and the short with an increment after each
+// read and keeps the last, dead add $2 (the MSGREAD cause; about 20 forms
+// tried).
 void MsgUnknown421070(int from, char *msg)
 {
     char *p;
@@ -1009,7 +1015,6 @@ void ClientGoto(int from, char *text)
 }
 
 // 0x421780: the statistics of the game (three values each).
-// near: the message read (MSGREAD).
 void MsgStats(int from, char *msg)
 {
     char *p;
@@ -1022,15 +1027,15 @@ void MsgStats(int from, char *msg)
     }
     p = msg;
     g_NumStats = 0;
-    n = MSGREAD(p, short);
+    n = MSGREADU(p, short);
     if (n) {
         e = (STATENTRY *)malloc(n * sizeof(STATENTRY));
         g_Stats = e;
         if (e) {
             for (; n > 0; n--) {
-                e->a = MSGREAD(p, int);
-                e->b = MSGREAD(p, int);
-                e->c = MSGREAD(p, int);
+                e->a = MSGREADU(p, int);
+                e->b = MSGREADU(p, int);
+                e->c = MSGREADU(p, int);
                 e++;
                 g_NumStats++;
             }
@@ -1635,11 +1640,10 @@ int BuildJoin(char *buf, int size, JOININFO *join)
 }
 
 // 0x422e00: a text and three values.
-// near: registers; retail computes end - p at the start (also BuildText).
 int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 {
-    char *p = buf;
     char *end = buf + size;
+    char *p = buf;
 
     PutText(p, end, s);
     PutInt(p, end, a);
@@ -1817,6 +1821,9 @@ int BuildInt2(int *buf, int size, int a, int b)
 
 // 0x423370: an id and a key word (each letter with its halves swapped and
 // xor 0xea).
+// near: retail tests the first letter in memory (cmpb $0,(%esi)) and loads
+// it again in the loop body; ours keeps it in %cl (for, do-while and a char
+// local give the same).
 int BuildKeyMsg(char *buf, int size, char id, char *text)
 {
     char *p = buf;
