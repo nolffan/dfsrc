@@ -72,18 +72,12 @@ game: check-toolchain check-tools image
 check-toolchain:
 	@for f in $(TOOLCHAIN_FILES); do [ -f $$f ] || { echo "error: $$f not found -- the compilers are the ext/toolchains/ submodule: run git submodule update --init (ext/toolchains/README.md)" >&2; exit 1; }; done
 
-# IMAGE_BUILD=auto (the default): build $(IMAGE) only when there is none;
-# IMAGE_BUILD=1: build it again (after a change to docker/); IMAGE_BUILD=0:
-# use $(IMAGE) as it is.
-IMAGE_BUILD ?= auto
+# IMAGE_BUILD=0: use $(IMAGE) as it is.
+IMAGE_BUILD ?= 1
 image:
 ifeq ($(IMAGE_BUILD),0)
 	@docker image inspect $(IMAGE) >/dev/null 2>&1 || \
 	  { echo "error: IMAGE_BUILD=0, but there is no docker image $(IMAGE)" >&2; exit 1; }
-else ifeq ($(IMAGE_BUILD),auto)
-	@docker image inspect $(IMAGE) >/dev/null 2>&1 || \
-	  docker build -q -t $(IMAGE) docker/ >/dev/null || \
-	  { echo "error: could not build the docker image (docker/Dockerfile)" >&2; exit 1; }
 else
 	@docker build -q -t $(IMAGE) docker/ >/dev/null || \
 	  { echo "error: could not build the docker image (docker/Dockerfile)" >&2; exit 1; }
