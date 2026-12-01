@@ -137,6 +137,170 @@ void SetTrigBit444bf0(unsigned int a, unsigned int b)
         SETBIT(g_TrigBits80c8c8, a, (int)b);
 }
 
+extern int g_ControlKeys;                                    // 0x87236c
+extern int g_80dac8;                                         // 0x80dac8
+extern char g_715793;                                        // 0x715793
+
+extern "C" {
+int TestTrigger(TRIGGER *t);                                 // 0x444c30
+int TestCond(TRIGACTION *c);                                 // 0x4450d0
+}
+
+// 0x444c30: the conditions of a trigger, each joined to the result by the
+// flags of the one before it (2: or, 4: xor, else and; bit 0 inverts a
+// condition). With more than four conditions of the kind 4, the trigger
+// also holds when 72 percent of them hold.
+int TestTrigger(TRIGGER *t)
+{
+    int count;
+    int hits;
+    int vote;
+    int total;
+    int r;
+    int c;
+    int i;
+
+    g_80dac8 = g_ControlKeys;
+    count = 0;
+    vote = 0;
+    total = 0;
+    hits = 0;
+    if (!t->numconds)
+        return 1;
+    if (g_715793) {
+        for (i = 0; i < t->numconds; i++) {
+            if (t->conds[i].arg == 4)
+                total++;
+        }
+        if (total > 4)
+            vote = 1;
+    }
+    r = TestCond(t->conds);
+    if (t->conds[0].unknown00 & 1)
+        r ^= 1;
+    if (vote && r) {
+        if (t->conds[0].arg == 4)
+            hits = 1;
+        count = 1;
+    }
+    for (i = 1; i < t->numconds; i++) {
+        c = TestCond(&t->conds[i]);
+        if (t->conds[i].unknown00 & 1)
+            c ^= 1;
+        if (vote && c) {
+            if (t->conds[i].arg == 4)
+                hits++;
+            count++;
+        }
+        if (t->conds[i - 1].unknown00 & 2)
+            r |= c;
+        else if (t->conds[i - 1].unknown00 & 4)
+            r ^= c;
+        else
+            r &= c;
+    }
+    if (vote && !r) {
+        if ((float)hits / total >= 0.72f)
+            return count - hits >= t->numconds - total;
+        return 0;
+    }
+    return r;
+}
+
+extern int g_96c4cc;                                         // 0x96c4cc (world.h: g_PlayerState)
+extern OBJECT *g_96c4d0;                                     // 0x96c4d0
+extern OBJECT *g_96c4d4[];                                   // 0x96c4d4
+
+extern "C" {
+void TriggerWaypoints(TRIGGER *t);                           // 0x444d90
+void Unknown487f30(int a);                                   // 0x487f30
+}
+
+// 0x444d90: near: retail tests the head in eax and copies it to esi after
+// the tests (1 byte). The objects of the map that wait for the trigger t (+0x280: its
+// number) are reached, with those before them that are linked (+0x287);
+// then the reached ones at the head advance.
+void TriggerWaypoints(TRIGGER *t)
+{
+    OBJECT *o;
+    int n;
+    int i;
+    int j;
+
+    n = t - g_Triggers;
+    if (n < 0)
+        return;
+    for (i = 0; i < g_96c4cc; i++) {
+        o = g_96c4d4[i];
+        if (OBJ_FIELD(o, short, 0x280) > 0 && OBJ_FIELD(o, short, 0x280) == n) {
+            OBJ_FIELD(o, char, 0x288) = 1;
+            for (j = i - 1; j >= 0; j--) {
+                if (!OBJ_FIELD(g_96c4d4[j], char, 0x287))
+                    break;
+                OBJ_FIELD(g_96c4d4[j], char, 0x288) = 1;
+            }
+        }
+    }
+    o = g_96c4d0;
+    if (o && OBJ_FIELD(o, char, 0x288)) {
+        do
+            Unknown487f30(1);
+        while (g_96c4d0 != o && OBJ_FIELD(g_96c4d0, char, 0x288));
+    }
+}
+
+// The actions of a trigger run.
+inline void RunActions(TRIGGER *t)
+{
+    int i;
+
+    g_ControlKeys = g_80dac8;
+    for (i = 0; i < t->numactions; i++)
+        RunAction(&t->actions[i]);
+    TriggerWaypoints(t);
+}
+
+// 0x444e60: a trigger: when its conditions hold, its actions run (after its
+// delay); a trigger with the flag 1 can fire again (after its rearm delay).
+void RunTrigger(TRIGGER *t)
+{
+    if (!t)
+        return;
+    if (!t->wait && !t->rearm) {
+        if (t->fired)
+            return;
+        if (!TestTrigger(t))
+            return;
+        t->fired = 1;
+        if (t->delay)
+            t->wait = t->delay;
+        else
+            RunActions(t);
+        if (t->flags & 1) {
+            if (t->rearmdelay) {
+                t->rearm = t->rearmdelay;
+                return;
+            }
+            t->fired = 0;
+        }
+        return;
+    }
+    if (t->wait) {
+        t->wait -= 0x40;
+        if (t->wait <= 0) {
+            t->wait = 0;
+            RunActions(t);
+        }
+    }
+    if (t->rearm) {
+        t->rearm -= 0x40;
+        if (t->rearm <= 0) {
+            t->rearm = 0;
+            t->fired = 0;
+        }
+    }
+}
+
 // 0x444f80: near: retail compares the count in memory before the loop (1
 // byte). Runs a quarter of the triggers (each frame another quarter).
 void UpdateTriggers(void)

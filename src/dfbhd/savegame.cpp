@@ -115,7 +115,7 @@ void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
-void Unknown528be0(OBJECT *obj);                             // 0x528be0
+void RemoveObjectScars(OBJECT *obj);                             // 0x528be0
 int GroundHeight(int x, int y);                              // 0x5409a0
 void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -879,7 +879,7 @@ void TakeObject(OBJECT *holder, OBJECT *obj)
             PlaySound2(g_TakeSound, &holder->pos);
             return;
         }
-        Unknown528be0(obj);
+        RemoveObjectScars(obj);
         obj->func224 = (OBJFN)OBJ_INT(obj->def, 0x12c);
         OBJ_INT(obj, 0x228) = OBJ_INT(obj->def, 0x130);
         Unknown4a6b20(holder, obj);

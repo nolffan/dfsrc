@@ -36,15 +36,16 @@ char g_FarpNames[9][13];                                     // 0x8175c8
 int g_FarpModels[9][3];                                      // 0x81755c
 
 int ParseFarp(TOKENS *tokens, int line);                     // 0x448e70
-int GetState4(void);                                         // 0x425830
+extern "C" {
 int FreeBay(OBJECT *obj);                                    // 0x43ad90
 void ClearBay(OBJECT *obj, int bay);                         // 0x43ade0
 int FindBayWeapon(OBJECT *obj, unsigned int weapon);         // 0x43ae00
 int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
-
 void RearmHeli(OBJECT *obj);                                 // 0x43b080
-void Unknown43b1f0(OBJECT *obj);                             // 0x43b1f0
 int LoadBays(OBJECT *obj, int *bays);                        // 0x43b190
+void SetHeliFlag10(OBJECT *obj);                             // 0x43b1f0
+int GetState4(void);                                         // 0x425830
+}
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 int g_FarpBays[8];                                           // 0x817360
@@ -62,8 +63,30 @@ void ff_StopAll(void);                                       // 0x56c840
 int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 }
 
-int Unknown448bc0(OBJECT *obj);                              // 0x448bc0
-void Unknown447c70(OBJECT *obj);                             // 0x447c70
+
+extern int g_ArriveSound;                                    // 0xa0200c
+extern int g_81734c;                                         // 0x81734c
+extern char g_817348[];                                      // 0x817348, the bays when it arrived
+extern int g_817450[5];                                      // 0x817450, the settings of the FARP
+extern int g_9f22b0[5];                                      // 0x9f22b0, those of the server
+// The FARP options (0x71e4f0: g_71e4f0, g_71e4f1, ...), read as fields of
+// 8 bits.
+struct FARPOPTS {
+    unsigned int refuel : 8;
+    unsigned int rearm : 8;
+    unsigned int unknown : 16;                  // g_71e4f2, g_71e4f3
+    unsigned int opt4 : 8;
+};
+
+extern FARPOPTS g_FarpOpts;                                  // 0x71e4f0
+extern unsigned char g_71e4f2;                               // 0x71e4f2
+extern unsigned char g_71e4f3;                               // 0x71e4f3
+
+extern "C" {
+int FarpDistance(OBJECT *obj);                               // 0x448bc0
+int FarpArrive(OBJECT *obj);                                 // 0x447c70
+void SaveBays(OBJECT *obj, struct BAYSAVE *s);               // 0x43b140
+}
 
 // 0x446f60: reads the FARP positions.
 void LoadFarps(void)
@@ -130,6 +153,44 @@ void FarpPlayer(OBJECT *obj)
     }
 }
 
+// 0x447c70: the helicopter of the player arrives at the FARP (once): it is
+// healed and rearmed; the settings of the FARP come from the server in a
+// replay, else from the options.
+int FarpArrive(OBJECT *obj)
+{
+    if (obj != g_Player)
+        return 0;
+    if (g_817644)
+        return 1;
+    g_817644 = 1;
+    QueueRadio(obj, g_ArriveSound);
+    g_81734c = 0;
+    g_872398 = 8;
+    if (g_71e4f0)
+        SetBay(obj, 6, 500);
+    Unknown433f10(obj);
+    SaveBays(obj, (struct BAYSAVE *)g_817348);
+    RearmHeli(obj);
+    if (g_Multiplayer) {
+        Unknown433040(obj);
+        SendPlayerState(obj, 3);
+    }
+    if (g_Replay) {
+        g_817450[0] = g_9f22b0[0];
+        g_817450[1] = g_9f22b0[1];
+        g_817450[2] = g_9f22b0[2];
+        g_817450[3] = g_9f22b0[3];
+        g_817450[4] = g_9f22b0[4];
+        return 0;
+    }
+    g_817450[0] = g_FarpOpts.refuel;
+    g_817450[1] = g_FarpOpts.rearm;
+    g_817450[2] = g_71e4f2;
+    g_817450[3] = g_71e4f3;
+    g_817450[4] = g_FarpOpts.opt4;
+    return 0;
+}
+
 // 0x447e00: near: as 0x447af0, the compiler drops the second test of
 // `replay` (4 bytes). The helicopter of the player lands at the FARP (it is
 // refuelled once); in a multiplayer game it looks for the nearest FARP.
@@ -145,7 +206,7 @@ void FarpLand(OBJECT *obj)
         return;
     g_817644 = 0;
     g_872398 = 0;
-    Unknown43b1f0(obj);
+    SetHeliFlag10(obj);
     QueueRadio(obj, g_RefuelSound);
     if (!g_Multiplayer)
         return;
@@ -172,27 +233,93 @@ int FarpBays(OBJECT *obj, int how)
 
     if (!g_71e4f1)
         return 0;
-    if (how == 1) {
+    switch (how) {
+    case 1:
         bay = FreeBay(obj);
         if (bay == -1)
             return 0;
         SetBay(obj, 3, bay);
         return 1;
-    }
-    if (how == -1) {
+    case -1:
         bay = FindBayWeapon(obj, 3);
         if (bay == -1)
             return 0;
         ClearBay(obj, bay);
         return 1;
-    }
-    if (how == 0) {
+    case 0:
         bay = FindBayWeapon(obj, 3);
         if (bay == -1)
             return 0;
         do {
             ClearBay(obj, bay);
         } while ((bay = FindBayWeapon(obj, 3)) != -1);
+        break;
+    }
+    return 1;
+}
+
+// 0x447fd0: near: as 0x447f20 (the shared `return 0`). The same for the
+// weapon 1 of the bays.
+int FarpBays1(OBJECT *obj, int how)
+{
+    int bay;
+
+    if (!g_71e4f2)
+        return 0;
+    if (how == 1) {
+        bay = FreeBay(obj);
+        if (bay == -1)
+            return 0;
+        SetBay(obj, 1, bay);
+        return 1;
+    }
+    if (how == -1) {
+        bay = FindBayWeapon(obj, 1);
+        if (bay == -1)
+            return 0;
+        ClearBay(obj, bay);
+        return 1;
+    }
+    if (how == 0) {
+        bay = FindBayWeapon(obj, 1);
+        if (bay == -1)
+            return 0;
+        do {
+            ClearBay(obj, bay);
+        } while ((bay = FindBayWeapon(obj, 1)) != -1);
+    }
+    return 1;
+}
+
+// 0x448080: near: as 0x447f20 (the shared `return 0`). The same for the
+// weapon 5 of the bays.
+int FarpBays5(OBJECT *obj, int how)
+{
+    int bay;
+
+    if (!g_71e4f3)
+        return 0;
+    if (how == 1) {
+        bay = FreeBay(obj);
+        if (bay == -1)
+            return 0;
+        SetBay(obj, 5, bay);
+        return 1;
+    }
+    if (how == -1) {
+        bay = FindBayWeapon(obj, 5);
+        if (bay == -1)
+            return 0;
+        ClearBay(obj, bay);
+        return 1;
+    }
+    if (how == 0) {
+        bay = FindBayWeapon(obj, 5);
+        if (bay == -1)
+            return 0;
+        do {
+            ClearBay(obj, bay);
+        } while ((bay = FindBayWeapon(obj, 5)) != -1);
     }
     return 1;
 }
@@ -200,8 +327,63 @@ int FarpBays(OBJECT *obj, int how)
 // 0x448b90
 void FarpCheckPlayer(OBJECT *obj)
 {
-    if (obj == g_Player && Unknown448bc0(obj) <= 0x1800)
-        Unknown447c70(obj);
+    if (obj == g_Player && FarpDistance(obj) <= 0x1800)
+        FarpArrive(obj);
+}
+
+// 0x448bc0: near: retail keeps the object in ecx and dx in esi (registers).
+// The distance of the player to the nearest other FARP, in its
+// radii (16.16); 0x7fffffff when there is none. The length is in x and y
+// only (1/256 of the units, in the FPU).
+int FarpDistance(OBJECT *obj)
+{
+    int i;
+    OBJECT *best;
+    int x;
+    int y;
+    int z;
+    OBJECT *o;
+    unsigned int min;
+    unsigned int dx;
+    unsigned int dy;
+    int len;
+    int found;
+    VECTOR v;
+
+    if (obj == g_Player) {
+        x = obj->pos.x;
+        y = obj->pos.y;
+        z = obj->pos.z;
+        found = 0;
+        min = 0xffffffff;
+        best = 0;
+        for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+            if (o->used != g_FarpDef || o == g_FarpObject)
+                continue;
+            dx = abs(x - o->pos.x);
+            dy = abs(y - o->pos.y);
+            if (dx > min || dy > min)
+                continue;
+            v.z = z - o->pos.z;
+            v.x = (int)dx >> 8;
+            v.y = (int)dy >> 8;
+            len = FixedMul(v.x, v.x) + FixedMul(v.y, v.y);
+            __asm {
+                fild len
+                fsqrt
+                fistp len
+            }
+            len <<= 16;
+            if ((unsigned int)len <= min) {
+                min = len;
+                best = o;
+                found = 1;
+            }
+        }
+        if (found)
+            return FixedDiv(min, OBJ_FIELD(best, int, 0x274) + 0x578000);
+    }
+    return 0x7fffffff;
 }
 
 // 0x448cf0: near: retail loads pos->y first (the order of the first

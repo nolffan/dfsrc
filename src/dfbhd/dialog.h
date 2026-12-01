@@ -35,7 +35,7 @@ void GroupHit(int group);                                    // 0x416df0
 void Unknown4742a0(void);                                    // 0x4742a0
 EVENT *GetEvent(void);                                       // 0x494110
 void FinishObject(OBJECT *obj);                              // 0x4a8230
-void Unknown528be0(OBJECT *obj);                             // 0x528be0
+int RemoveObjectScars(OBJECT *obj);                          // 0x528be0 (scorch.cpp)
 int Random(void);                                            // 0x55e820
 int Unknown4eefb0(void);                                     // 0x4eefb0
 void Unknown4ef050(PLACE *place);                            // 0x4ef050
@@ -45,7 +45,7 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
-int PointerToIndex(int p);                                   // 0x46e270
+int ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
 int IndexToPointer(int i);                                   // 0x46e2a0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void LoadItem(int item);                                     // 0x43d6a0
@@ -295,9 +295,9 @@ struct DLGNODE {
 // A dialog in the queue (0x10 bytes).
 struct DLGQUEUED {
     DLGENTRY *entry;                            // +0x00
-    int unknown04;
-    int unknown08;
-    int unknown0c;
+    unsigned int part;                          // +0x04, the next part
+    unsigned int time;                          // +0x08, the frames to wait; bit 31: the pause after a part
+    int paused;                                 // +0x0c
 };
 
 // The dialogs of the mission (0x7fb380, 0x1f0 bytes).
@@ -333,7 +333,7 @@ void SetDialogVolumeFn(int (*fn)(DLGVOLUME *));              // 0x442c50
 void SetDialogTextFn(void (*fn)(char *));                    // 0x442c60
 void ClearDialogQueue(void);                                 // 0x442c70
 void PlayerSay(int id, char *name, int unknown);             // 0x442c90
-void SayDialog(int id, DLGENTRY *entry, int unknown, char **name); // 0x442f00
+void SayDialog(int id, DLGENTRY *entry, int part, int *time); // 0x442f00
 int DialogDone(int n);                                       // 0x4433c0
 void RadioSpeech(int on);                                    // 0x4434a0
 }

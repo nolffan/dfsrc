@@ -3,11 +3,13 @@
 // a group (the side, the group, the health, the four values of the group).
 // Reconstructed for dfsrc from dfbhd.exe (0x43d6a0..0x442130).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
 #include "dialog.h"
 #include "trigger.h"
+#include "ai.h"
 
 // The 64 timers of the scripts (0x40 bytes each, 0x714440).
 struct SCRIPTTIMER {
@@ -75,7 +77,45 @@ OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3cb0
 void Unknown416db0(int group);                               // 0x416db0
 void Unknown416dd0(int group);                               // 0x416dd0
 extern "C" void GroupHit(int group);                               // 0x416df0
+int EwepLeave(OBJECT *obj, OBJECT *veh);                     // 0x4d4480
+void SetObjectPath(int id, int path, int node);              // 0x440900
+int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50
+void SetGroupPath(int group, int path, int node);            // 0x43e0c0
+void MoveGroupToMarker(int group, int id);                   // 0x43f040
+void MoveObjectToMarker(int id, int marker);                 // 0x440cf0
+int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500
+int GetEyePlace(VECTOR *out, OBJECT *obj);                   // 0x4416a0
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+void FreeAnimObj(void *obj);                                 // 0x4148e0
+void FreeModelInst(OBJECT *obj);                             // 0x4f6690
+void DropObject(OBJECT *holder);                             // 0x43d420
+void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0
+void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0
+void FreeObjectEffect(OBJECT *obj);                          // 0x55ce50
+void RemoveShadow(OBJECT *obj);                              // 0x534bd0
+void RemoveLight(int id);                                    // 0x50cbb0
+void ClearMark(OBJECT *obj);                                 // 0x4264f0
+void ClearMineField(OBJECT *obj);                            // 0x4d5530
+void ClearDialogSound(int sound);                            // 0x4bdbc0
+int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force); // 0x4d43f0
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
+int SaveGunner(OBJECT *obj, char *save, int event);          // 0x441f00
+void Unknown4771a0(OBJECT *obj, int a);                      // 0x4771a0
 }
+
+int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
+int RemoveBrain(OBJECT *obj);                                // 0x4096c0
+
+extern "C" int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b); // 0x41a490
+extern unsigned int g_GameFlags;                             // 0x9fb17c
+extern int g_Frame;                                          // 0x9f374c
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_GameState;                                      // 0x9f3704
+extern int g_7fab10;                                         // 0x7fab10
+extern OBJECT *g_bf01bc;                                     // 0xbf01bc
+extern OBJECT *g_96c414;                                     // 0x96c414
+extern WEAPON *g_PlayerWeapons;                              // 0x96c298 (world.h: g_PlayerState.weapons)
+extern int g_96c3dc;                                         // 0x96c3dc (world.h: g_PlayerState.unknown14c)
 
 // 0x43dc00: near: retail swaps ecx and edx (side, type). The animation of a hit (type 1: of the kind and side; 2: of
 // the side; 3..5: fixed).
@@ -150,10 +190,129 @@ void FireSmoke(OBJECT *obj, ARTYPOS *pos, int n)
     }
 }
 
+// 0x43de50: 1 if an enemy (a soldier, or a static thing of category 1 that
+// moves) is in the range and in the view of an object and can be hit.
+int EnemyInView(OBJECT *obj, int range, unsigned int fov)
+{
+    int dy;
+    int dx;
+    int side;
+    VECTOR eye;
+    VECTOR p;
+    OBJECT *o;
+    int i;
+    int r;
+
+    side = obj->side;
+    eye.x = obj->pos.x;
+    eye.y = obj->pos.y;
+    eye.z = obj->pos.z + 0x4ccc;
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (!o->used || (o->flags & 2) || !o->def || !o->model)
+            continue;
+        if (o->side == side && (g_GameFlags & 0x8000))
+            continue;
+        dx = o->pos.x - obj->pos.x;
+        dy = o->pos.y - obj->pos.y;
+        if (DIST(dx, dy, o->pos.z - obj->pos.z) > range)
+            continue;
+        if ((unsigned int)abs((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - obj->angle.x) > fov)
+            continue;
+        r = LineOfFire(obj, &eye, (int)o, &o->pos);
+        if (r > 0 && r <= 2)
+            return 1;
+    }
+    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+        if (!o->used || (o->flags & 6) || !o->def || !o->model)
+            continue;
+        if (o->side == side && (g_GameFlags & 0x8000))
+            continue;
+        if (o->def->category != 1)
+            continue;
+        dx = o->pos.x - obj->pos.x;
+        dy = o->pos.y - obj->pos.y;
+        if (DIST(dx, dy, o->pos.z - obj->pos.z) > range)
+            continue;
+        if ((unsigned int)abs((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - obj->angle.x) > fov)
+            continue;
+        p.x = o->pos.x;
+        p.y = o->pos.y;
+        p.z = o->pos.z + 0x10000;
+        r = LineOfFire(obj, &eye, (int)o, &p);
+        if (r > 0 && r <= 2 && o->speed >= 0x1999)
+            return 1;
+    }
+    return 0;
+}
+
+// 0x43e0c0: puts the soldiers and the static things of a group on a path,
+// at a node (-1: the node nearest to each).
+void SetGroupPath(int group, int path, int node)
+{
+    OBJECT *o;
+    VEHAI *v;
+    CAITeam *team;
+    int i;
+    int n;
+
+    if (node == -1)
+        n = -1;
+    else
+        n = node;
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (o->group == group && o->info) {
+            team = FindTeam(o->group);
+            if (team)
+                team->Reset(o->info->brain);
+            if (o->info->brain)
+                o->info->brain->ClearTask();
+            UnuseNode(o);
+            if (o->attach && !(o->flags & 1)) {
+                EwepLeave(o, o->attached);
+                OBJ_FIELD(o, int, 0xdc) = 0;
+                o->weapondef = 0;
+                OBJ_FIELD(o, short, 0xf4) = 0;
+                OBJ_FIELD(o, int, 0x170) = 0;
+            }
+            o->info->mode = 1;
+            o->info->path = path;
+            OBJ_FIELD(o, int, 0xfc) = 0;
+            if (n == -1)
+                o->info->node = NearestPathNode(o, path);
+            else
+                o->info->node = n;
+            v = VEHAI_OF(o);
+            o->flags &= 0xf7ffbfff;
+            if (v) {
+                v->unknown38 = o->info->mode;
+                v->path = o->info->path;
+                v->node = o->info->node;
+            }
+        }
+    }
+    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+        if (o->group == group && o->info) {
+            o->info->mode = 1;
+            o->info->path = path;
+            if (n == -1)
+                o->info->node = NearestPathNode(o, path);
+            else
+                o->info->node = n;
+            v = VEHAI_OF(o);
+            o->flags &= 0xf7ffbfff;
+            if (v) {
+                v->unknown38 = o->info->mode;
+                v->path = o->info->path;
+                v->node = o->info->node;
+            }
+        }
+    }
+}
+
 // 0x43e2d0
 void RemoveObject(OBJECT *obj)
 {
-    Unknown528be0(obj);
+    RemoveObjectScars(obj);
 }
 
 // 0x43e2f0: an object goes to a new state; the others forget it as their
@@ -300,6 +459,65 @@ void SideInRect(RECTCOND *c)
                 && o->pos.y >= y1 && o->pos.y <= y2)
                 Unknown43e680(c, o);
         }
+    }
+}
+
+// The matrix of an object after a change of its place.
+inline void PlaceObjectMatrix(OBJECT *o)
+{
+    if (o->flags & 0x80000) {
+        if (o->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(o, MATRIX, 0x88), &o->place, o->unknown12c);
+        else if (o->def && o->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(o, MATRIX, 0x88), &o->place, o->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(o, MATRIX, 0x88), &o->place);
+    }
+}
+
+// 0x43f040: moves the objects of a group to the place of a marker.
+void MoveGroupToMarker(int group, int id)
+{
+    OBJECT *m;
+    OBJECT *o;
+    int i;
+
+    m = 0;
+    for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+        if (o->def && o->def->kind == 0x17c8 && o->speed == id) {
+            m = o;
+            break;
+        }
+    }
+    if (m) {
+        for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+            if (o->used && o->group == group) {
+                o->place = m->place;
+                o->flags &= ~0x80000;
+                if (m->flags & 0x20)
+                    o->flags |= 0x20;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+                Unknown4771a0(o, 0);
+            }
+        }
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+            if (o->used && o->group == group) {
+                o->place = m->place;
+                o->flags &= ~0x80000;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+            }
+        }
+        for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+            if (o->used && o->group == group) {
+                o->place = m->place;
+                o->flags &= ~0x80000;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+            }
+        }
+        Unknown4742a0();
     }
 }
 
@@ -554,6 +772,70 @@ void SquibInit(OBJECT *obj, int event, int arg)
     s->unknown14 = OBJ_FIELD(def, int, 0x798);
 }
 
+// 0x440900: puts the object of an identifier (a soldier or a static
+// thing) on a path, at a node (-1: the node nearest to it).
+void SetObjectPath(int id, int path, int node)
+{
+    OBJECT *o;
+    VEHAI *v;
+    CAITeam *team;
+    int i;
+    int n;
+
+    if (node == -1)
+        n = -1;
+    else
+        n = node;
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (o->pathid == id && o->info) {
+            team = FindTeam(o->group);
+            if (team)
+                team->Reset(o->info->brain);
+            if (o->info->brain)
+                o->info->brain->ClearTask();
+            UnuseNode(o);
+            if (o->attach) {
+                EwepLeave(o, o->attached);
+                OBJ_FIELD(o, int, 0xdc) = 0;
+                o->weapondef = 0;
+                OBJ_FIELD(o, short, 0xf4) = 0;
+                OBJ_FIELD(o, int, 0x170) = 0;
+            }
+            o->info->mode = 1;
+            o->info->path = path;
+            OBJ_FIELD(o, int, 0xfc) = 0;
+            if (n == -1)
+                o->info->node = NearestPathNode(o, path);
+            else
+                o->info->node = n;
+            v = VEHAI_OF(o);
+            if (v) {
+                v->unknown38 = o->info->mode;
+                v->path = o->info->path;
+                v->node = o->info->node;
+            }
+            return;
+        }
+    }
+    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+        if (o->pathid == id && o->info) {
+            o->info->mode = 1;
+            o->info->path = path;
+            if (n == -1)
+                o->info->node = NearestPathNode(o, path);
+            else
+                o->info->node = n;
+            v = VEHAI_OF(o);
+            if (v) {
+                v->unknown38 = o->info->mode;
+                v->path = o->info->path;
+                v->node = o->info->node;
+            }
+            return;
+        }
+    }
+}
+
 // 0x440aa0: sets the time of an object (in seconds).
 void SetObjectTime(int id, int seconds)
 {
@@ -617,6 +899,60 @@ void ObjectAIState(RECTCOND *c)
         for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
             if (o->pathid == id) {
                 SetAIState(c, o);
+                return;
+            }
+        }
+    }
+}
+
+// 0x440cf0: moves the object of an identifier to the place of a marker.
+void MoveObjectToMarker(int id, int marker)
+{
+    OBJECT *m;
+    OBJECT *o;
+    int i;
+
+    m = 0;
+    for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+        if (o->def && o->def->kind == 0x17c8 && o->speed == marker) {
+            m = o;
+            break;
+        }
+    }
+    if (m) {
+        for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+            if (o->used && o->pathid == id) {
+                o->place = m->place;
+                OBJ_FIELD(o, PLACE, 0x54) = m->place;
+                o->flags &= ~0x80000;
+                if (m->flags & 0x20)
+                    o->flags |= 0x20;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+                Unknown4742a0();
+                Unknown4771a0(o, 0);
+                return;
+            }
+        }
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+            if (o->used && o->pathid == id) {
+                o->place = m->place;
+                OBJ_FIELD(o, PLACE, 0x54) = m->place;
+                o->flags &= ~0x80000;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+                Unknown4742a0();
+                return;
+            }
+        }
+        for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+            if (o->used && o->pathid == id) {
+                o->place = m->place;
+                OBJ_FIELD(o, PLACE, 0x54) = m->place;
+                o->flags &= ~0x80000;
+                PlaceObjectMatrix(o);
+                Unknown475460(o);
+                Unknown4742a0();
                 return;
             }
         }
@@ -851,6 +1187,160 @@ int HasAIState(int id, int state)
     return 0;
 }
 
+// The model of an object, or of its parts (flag 4).
+inline MODEL *PlaceModel(OBJECT *obj)
+{
+    if (obj->model)
+        return obj->model;
+    if ((obj->flags & 4) && obj->unknown2c)
+        return (MODEL *)obj->unknown2c;
+    return 0;
+}
+
+// 0x441500: the point of an object that the others aim at: 4, a random
+// point of a building; 3, its position (no model); 2, the point of the
+// object; 1, the aim point of its definition (a point of the model).
+int GetPlace(VECTOR *out, OBJECT *obj)
+{
+    OBJDEF *def;
+    MODEL *m;
+    unsigned int r;
+    char c;
+
+    def = obj->def;
+    if (def && def->category == 3) {
+        r = g_Frame + obj->pathid * 36;
+        if (r & 0x80) {
+            out->x = obj->pos.x + (OBJ_FIELD(obj, int, 0x3c) >> 2);
+            out->y = obj->pos.y + (OBJ_FIELD(obj, int, 0x40) >> 2);
+            out->z = obj->pos.z + (OBJ_FIELD(obj, int, 0x44) >> 1);
+        } else {
+            out->x = obj->pos.x + (OBJ_FIELD(obj, int, 0x3c) >> 1);
+            out->y = obj->pos.y + (OBJ_FIELD(obj, int, 0x40) >> 1);
+            out->z = obj->pos.z + OBJ_FIELD(obj, int, 0x44);
+        }
+        r &= 0x60;
+        out->x += (r - 0x40) * 64;
+        out->y += (r - 0x20) * 64;
+        return 4;
+    }
+    m = PlaceModel(obj);
+    if (!m) {
+        out->x = obj->pos.x;
+        out->y = obj->pos.y;
+        out->z = obj->pos.z;
+        return 3;
+    }
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (def && def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    if (obj->def && (c = OBJ_FIELD(obj->def, char, 0x4f4)) != 0) {
+        TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), (VECTOR *)&m->points[c - 1], out);
+        return 1;
+    }
+    TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &OBJ_FIELD(obj, VECTOR, 0x268), out);
+    return 2;
+}
+
+// 0x4416a0: near: the same code with other scratch registers (the matrix
+// calls, the point of the model). The point of an object that sees: 1, a point of a building or
+// the eye point of its definition (a point of the model); 2, 0.75 above its
+// position; 3, its position.
+int GetEyePlace(VECTOR *out, OBJECT *obj)
+{
+    char c;
+    MODEL *m;
+
+    if (obj->def) {
+        if (obj->def->category == 3) {
+            out->x = obj->pos.x + (OBJ_FIELD(obj, int, 0x3c) >> 2);
+            out->y = obj->pos.y + (OBJ_FIELD(obj, int, 0x40) >> 2);
+            out->z = obj->pos.z + (OBJ_FIELD(obj, int, 0x44) >> 1);
+            return 1;
+        }
+        m = PlaceModel(obj);
+        if (m) {
+            if (!(obj->flags & 0x80000)) {
+                if (obj->unknown12c)
+                    PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+                else if (obj->def->unknown184)
+                    PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+                else
+                    PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+            }
+            if (obj->def && (c = OBJ_FIELD(obj->def, char, 0x4f5)) != 0) {
+                TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), (VECTOR *)&m->points[c - 1], out);
+                return 1;
+            }
+            *out = obj->pos;
+            out->z += 0xc000;
+            return 2;
+        }
+    }
+    *out = obj->pos;
+    return 3;
+}
+
+// 0x4418b0: frees an object: its animation, model, effects, shadow, light,
+// vehicle data and brain; the others forget it; then it is cleared.
+void FreeObject(OBJECT *obj)
+{
+    OBJECT *veh;
+
+    if (!obj)
+        return;
+    if (OBJ_FIELD(obj, int, 0x27c))
+        FreeAnimObj(obj);
+    if (OBJ_FIELD(obj, short, 0x15c))
+        FreeModelInst(obj);
+    if (g_bf01bc == obj)
+        g_bf01bc = 0;
+    if (obj->def && obj->def->category == 3) {
+        if (!g_9f3710)
+            DropObject(obj);
+        if (g_GameState != 4 && !g_7fab10)
+            SendControl(obj, obj->attached, 2);
+    }
+    RemoveObjectScars(obj);
+    if (obj->effect)
+        FreeObjectEffect(obj);
+    RemoveShadow(obj);
+    if (OBJ_FIELD(obj, unsigned short, 0x158))
+        RemoveLight(OBJ_FIELD(obj, unsigned short, 0x158));
+    ForgetVehObject(obj);
+    if (VEHAI_OF(obj)) {
+        memset(VEHAI_OF(obj), 0, 800);
+        VEHAI_OF(obj) = 0;
+    }
+    if (obj->flags & 1)
+        ClearMark(obj);
+    if (obj->info && obj->info->brain)
+        __asm nop;                              // a breakpoint of the debug build
+    RemoveBrain(obj);
+    if (obj->info)
+        memset(obj->info, 0, sizeof(OBJINFO));
+    if (OBJ_FIELD(obj, char, 0x285) && !(obj->def->flags & 0x20))
+        ClearMineField(obj);
+    if (obj->unknown134 && obj->def && (obj->def->flags & 0x20))
+        LeaveControl((OBJECT *)obj->unknown134, obj, 2);
+    veh = obj->attached;
+    if (veh && veh->def && (veh->def->flags & 0x20))
+        LeaveControl(obj, veh, 2);
+    if (OBJ_FIELD(obj, char, 0x267))
+        OBJ_FIELD(obj, char, 0x267) = 0;
+    memset(obj, 0, sizeof(OBJECT));
+    OBJ_FIELD(obj, char, 0x124) = (char)0xff;
+    OBJ_FIELD(obj, int, 0x298) = ObjectNumber(obj);
+    ClearDialogSound((int)obj);
+    if (g_96c414 == obj)
+        g_96c414 = 0;
+}
+
 // 0x441a80: marks an object as changed.
 void TouchObject(OBJECT *obj)
 {
@@ -1020,11 +1510,11 @@ int SaveObjectLinks(OBJECT *obj, char *save, int event)
         return 0;
     }
     if (event == 1) {
-        OBJ_FIELD(save, int, 0x53c) = PointerToIndex(OBJ_FIELD(obj, int, 0x1ac));
-        OBJ_FIELD(save, int, 0x56c) = PointerToIndex(OBJ_FIELD(obj, int, 0x1dc));
-        OBJ_FIELD(save, int, 0x570) = PointerToIndex(OBJ_FIELD(obj, int, 0x1e0));
-        OBJ_FIELD(save, int, 0x574) = PointerToIndex(OBJ_FIELD(obj, int, 0x1e4));
-        OBJ_FIELD(save, int, 0x57c) = PointerToIndex(OBJ_FIELD(obj, int, 0x1ec));
+        OBJ_FIELD(save, int, 0x53c) = ObjectNumber(OBJ_FIELD(obj, OBJECT *, 0x1ac));
+        OBJ_FIELD(save, int, 0x56c) = ObjectNumber(OBJ_FIELD(obj, OBJECT *, 0x1dc));
+        OBJ_FIELD(save, int, 0x570) = ObjectNumber(OBJ_FIELD(obj, OBJECT *, 0x1e0));
+        OBJ_FIELD(save, int, 0x574) = ObjectNumber(OBJ_FIELD(obj, OBJECT *, 0x1e4));
+        OBJ_FIELD(save, int, 0x57c) = ObjectNumber(OBJ_FIELD(obj, OBJECT *, 0x1ec));
     }
     return 0;
 }
@@ -1049,6 +1539,59 @@ int LoadObjectInfo(OBJECT *obj, char *save, int event)
         memset(&obj->damage[0x1e0 - 0x1d4], 0, sizeof(LINKS));
         if (obj->info == 0 && (obj->def->flags & 0x100000))
             NewObjInfo(obj);
+    }
+    return 0;
+}
+
+// 0x441f00: near: retail keeps save in ebx and obj in esi from the entry
+// (one more saved register). The save (event 1) and the load (event 0) of a soldier that can
+// use a weapon of a vehicle: its weapon, and the vehicle and the weapon that
+// it uses.
+int SaveGunner(OBJECT *obj, char *save, int event)
+{
+    WEAPONDEF *wd;
+    OBJECT *veh;
+    int i;
+    int n;
+
+    if (event == 0) {
+        if (OBJ_FIELD(obj->def, char, 0x4f9)) {
+            i = FindWeaponIndex(&OBJ_FIELD(obj->def, char, 0x4f9));
+            wd = WeaponDef(i);
+            obj->weapondef = i;
+            OBJ_FIELD(obj, short, 0xf4) = wd->item;
+            OBJ_FIELD(obj, WEAPONDEF *, 0x1dc) = wd;
+            OBJ_FIELD(obj, char, 0x1b0) = (char)0xff;
+            OBJ_FIELD(obj, int, 0x1b4) = wd->unknown34;
+            obj->unknown190 = wd->unknown10;
+            OBJ_FIELD(obj, int, 0x1c8) = 0;
+        }
+        OBJ_FIELD(obj, int, 0x20c) = 0;
+        veh = (OBJECT *)obj->unknown134;
+        if (veh) {
+            if (veh == g_Player) {
+                n = OBJ_FIELD(save, int, 0x524);
+                EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
+                obj->turning = (int)&g_PlayerWeapons[n];
+                return 0;
+            }
+            EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
+            OBJ_FIELD(obj->unknown134, WEAPON *, 0xdc) = VehicleWeapon(obj);
+            return 0;
+        }
+    } else if (event == 1) {
+        if (obj->turning) {
+            wd = ((WEAPON *)obj->turning)->def;
+            if (wd)
+                OBJ_FIELD(save, int, 0x524) = *(int *)wd * 25 + ((int *)wd)[1];
+            else
+                OBJ_FIELD(save, int, 0x524) = g_96c3dc;
+        }
+        if (obj->unknown134) {
+            OBJ_FIELD(save, int, 0x570) = ObjectNumber((OBJECT *)obj->unknown1e0);
+            return 0;
+        }
+        OBJ_FIELD(save, int, 0x570) = 0;
     }
     return 0;
 }

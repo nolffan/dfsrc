@@ -23,7 +23,7 @@ void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
 int AddAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd6e0
 EFFECT *SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 void FreeEffect(EFFECT *effect);                             // 0x55d1a0
-void FreeLight(int light);                                   // 0x50cbb0
+void RemoveLight(int id);                                    // 0x50cbb0 (lights.cpp)
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 void Unknown4ec190(OBJECT *obj);                             // 0x4ec190
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
@@ -261,7 +261,7 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
             obj->effect = 0;
         }
         if (FIELD(obj, 0x158, unsigned short))
-            FreeLight(FIELD(obj, 0x158, unsigned short));
+            RemoveLight(FIELD(obj, 0x158, unsigned short));
         return 0;
     }
     FreeObject(obj);

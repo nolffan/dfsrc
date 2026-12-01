@@ -7,6 +7,7 @@
 #include <string.h>
 #include "dialog.h"
 #include "trigger.h"
+#include "game.h"
 
 
 extern int g_WaterLevel;                                     // 0xb63374
@@ -70,6 +71,68 @@ void ClearAI98(VEHAI *ai, int flag)
 {
     if (flag == 0)
         ai->unknown98 = 0;
+}
+
+extern "C" {
+OBJECT *AttachScan(OBJECT *obj);                             // 0x44ca30
+int ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);   // 0x4c3480
+}
+
+// 0x44ca30: near: retail reads obj again for the second result (1 byte;
+// registers). The type of the plane is tested with two equal branches.
+// Tests that the target of a vehicle is in the view of its first
+// weapon (if it has one; else the vehicle itself is returned), or of its
+// second one (turned with the vehicle).
+OBJECT *AttachScan(OBJECT *obj)
+{
+    OBJECT *target;
+    PLACE pl;
+    BEARING b;
+    SCAN scan;
+    VEHAI *ai;
+    char *def;
+    char *w1;
+    char *w2;
+    OBJECT *r;
+    int type;
+
+    ai = VEHAI_OF(obj);
+    target = ai->target;
+    if (!target)
+        return 0;
+    def = ai->def;
+    scan.self = obj;
+    pl = obj->place;
+    scan.kind = 0;
+    scan.side = 0;
+    scan.place = &pl;
+    type = OBJ_FIELD(ai->def, int, 0x10);
+    scan.range2 = OBJ_FIELD(def, int, 0x44);
+    scan.range1 = OBJ_FIELD(def, int, 0x4c);
+    scan.fov2 = OBJ_FIELD(def, int, 0x40);
+    scan.fov1 = OBJ_FIELD(def, int, 0x48);
+    if (type == 1) {
+        w1 = ai->def + 0x78;
+        w2 = ai->def + 0x98;
+    } else {
+        w1 = ai->def + 0x78;
+        w2 = ai->def + 0x98;
+    }
+    scan.flags = 0x6f;
+    if (OBJ_FIELD(ai, int, 0xd8)) {
+        scan.fov4 = OBJ_FIELD(w1, int, 0x0c);
+        pl.angle.x = OBJ_FIELD(ai, int, 0x1dc) + OBJ_FIELD(w1, int, 0x18);
+        r = (OBJECT *)ScanTarget(&scan, target, &b);
+    } else
+        r = obj;
+    if (r)
+        return r;
+    if (OBJ_FIELD(ai, int, 0xdc)) {
+        scan.fov4 = OBJ_FIELD(w2, int, 0x0c);
+        pl.angle.x = OBJ_FIELD(ai, int, 0x1dc) + OBJ_FIELD(w2, int, 0x18) + obj->yaw;
+        return (OBJECT *)ScanTarget(&scan, target, &b);
+    }
+    return 0;
 }
 
 // The vehicles of a list of objects forget obj.

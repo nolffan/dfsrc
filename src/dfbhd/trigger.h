@@ -24,7 +24,11 @@ struct TRIGGER {
     char unknown01[0x04 - 0x01];
     TRIGACTION *conds;                          // +0x04, the conditions
     TRIGACTION *actions;                        // +0x08
-    char unknown0c[0x15 - 0x0c];
+    short rearm;                                // +0x0c, the time until it can fire again
+    short rearmdelay;                           // +0x0e
+    short wait;                                 // +0x10, the time until its actions run
+    short delay;                                // +0x12
+    char fired;                                 // +0x14
     char numconds;                              // +0x15
     char numactions;                            // +0x16
     char unknown17;
@@ -74,6 +78,7 @@ void SetTrigBit444b40(int b, unsigned int a);                // 0x444b40
 void SetTrigBit444b70(unsigned int a, unsigned int b);       // 0x444b70
 void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
 void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
+void RunAction(TRIGACTION *a);                               // 0x445e20
 }
 
 #endif

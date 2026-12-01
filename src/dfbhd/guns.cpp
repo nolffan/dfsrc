@@ -18,7 +18,9 @@ extern "C" {
 int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
 int Unknown44d9f0(OBJECT *obj, int *msg);                    // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
-void Unknown4539d0(OBJECT *obj);                             // 0x4539d0
+void VehHunt(OBJECT *obj);                                   // 0x4539d0
+OBJECT *Unknown451b70(OBJECT *obj);                          // 0x451b70
+int RandomB(void);                                           // 0x55e780
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
 int Unknown44d450(VEHPATH *path, OBJECT *obj);               // 0x44d450
 void Unknown4545a0(OBJECT *obj);                             // 0x4545a0
@@ -524,6 +526,77 @@ void SetAIMode10(OBJECT *obj)
         VEHAI_OF(obj)->mode = 0x10;
 }
 
+// 0x4539d0: near: retail keeps the zero of t in ebx for the compare of ai,
+// the zero argument and the zero fields (as 0x450630). A mode of a vehicle: it looks for a target (the bits of the
+// triggers of the two sides are set) and attacks it, else it follows its
+// path; a dead one sends the command 4 when it has stopped, else 3.
+void VehHunt(OBJECT *obj)
+{
+    OBJECT *t = 0;
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHMSG m;
+
+    if (!ai)
+        return;
+    if (obj->health > 0) {
+        if (!(ai->def[0x64] & 2))
+            t = Unknown451b70(obj);
+        if (ai->def[0x60] & 0x10) {
+            if (ai->flaretime > 0)
+                FireFlares(obj);
+            else
+                ai->flaretime = 0;
+        }
+        if (ai->flaretime > 0)
+            ai->flaretime -= ai->mode;
+        else
+            ai->flaretime = 0;
+        if (t) {
+        SetTrigBit4449c0(obj->group, t->group);
+        SetTrigBit444a50(obj->pathid, t->group);
+        SetTrigBit444ae0(obj->group, t->pathid);
+        SetTrigBit444b70(obj->pathid, t->pathid);
+        if (VEHAI_OF(t)) {
+            SetVehicleTarget(obj, t);
+            ai->unknowna4 = 0;
+            ai->unknowna8 = *(int *)(ai->def + 0x68);
+            if (ai->unknowna8)
+                ai->unknowna8 += Random() % 62;
+            ai->state = 0x12;
+            SetTrigBit444a20(obj->group, t->group);
+            SetTrigBit444ab0(obj->pathid, t->group);
+            SetTrigBit444b40(obj->group, t->pathid);
+            SetTrigBit444bf0(obj->pathid, t->pathid);
+        } else {
+            SetVehicleTarget(obj, t);
+            ai->unknowna4 = 0;
+            ai->unknowna8 = *(int *)(ai->def + 0x68);
+            ai->unknowna8 += RandomB() % 62;
+            ai->state = 0x12;
+            SetTrigBit444a20(obj->group, t->group);
+            SetTrigBit444ab0(obj->pathid, t->group);
+            SetTrigBit444b40(obj->group, t->pathid);
+            SetTrigBit444bf0(obj->pathid, t->pathid);
+        }
+        } else
+            VehFollowPath(obj, ai);
+        return;
+    }
+    if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    } else {
+        m.type = 3;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    }
+}
+
 // 0x453c90: a command to a vehicle.
 int VehicleCommand453c90(OBJECT *obj, int *msg)
 {
@@ -565,7 +638,7 @@ void VehicleMode10b(OBJECT *obj)
 // 0x453d60
 void Call4539d0(OBJECT *obj)
 {
-    Unknown4539d0(obj);
+    VehHunt(obj);
 }
 
 // 0x453d80: the same as 0x453c90.

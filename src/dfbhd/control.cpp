@@ -78,7 +78,7 @@ int Unknown47c8c0(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x47c8c0
 int Unknown47ca40(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
-int Unknown4d4480(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
+int EwepLeave(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
 }
 
 extern OBJECT *g_Player;                                     // 0x96c290
@@ -443,7 +443,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.kind = 2;
         if (g_Player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
-        Unknown4d4480(obj, veh);
+        EwepLeave(obj, veh);
         if (g_Replay) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
@@ -528,7 +528,7 @@ refuse:
     veh = OBJAT(m->veh);
     if (g_Player == obj)
         OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
-    Unknown4d4480(obj, veh);
+    EwepLeave(obj, veh);
     g_SendFlags = 4;
     // retail bug: the answer is the address of the pointer, not the message
     ServerSend(0x48, 1, -1, &m, sizeof(*m));
@@ -545,7 +545,7 @@ void MsgLeaveControl(int from, CTRLMSG *m)
     case 2:
         if (g_Player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
-        Unknown4d4480(obj, veh);
+        EwepLeave(obj, veh);
         break;
     case 1:
         Unknown45c0d0(obj, veh);
@@ -566,7 +566,7 @@ void MsgAskLeave(int from, CTRLMSG *m)
     veh = OBJAT(m->veh);
     switch (m->kind) {
     case 2:
-        ok = Unknown4d4480(obj, veh);
+        ok = EwepLeave(obj, veh);
         break;
     case 1:
         ok = Unknown45c0d0(obj, veh);

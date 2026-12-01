@@ -348,6 +348,15 @@ Sources: `src/dfbhd/`.
   (0x46f0d0) gives these values back to `SetSlotAmmo` for the 30 classes.
 * `WriteBanned` (0x4a30d0, P6 `server.cpp`) opens `banned.txt` and writes
   the addresses, but it does not close the file.
+* `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
+  list of dialogs and adds it to the list before it tests the allocation.
+  When the allocation fails, the game writes to address 0.
+* `RadioHeli` (0x443df0, `radiomsg.cpp`) sets the AI and the field +0x18c
+  of the new helicopter before it tests that the helicopter was made.
+* `ReadRoundsSection` (0x46ec20, `mapfile.cpp`) reads the definition of
+  the owner of a saved round also when the record has no owner (number
+  0), thus at address 0x24. It also does not free its buffer ("temp
+  rounds") when the read of the section fails.
 
 ## The mod tools
 

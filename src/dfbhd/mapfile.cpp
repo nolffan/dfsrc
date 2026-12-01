@@ -5,6 +5,7 @@
 // the file is ours.
 
 #include <windows.h>
+#include <string.h>
 #include "nlib.h"
 #include "action.h"
 #include "objtype.h"
@@ -126,6 +127,84 @@ int LoadMapFile(void *data, char *name, int kind)
     return 0;
 }
 
+// The save functions of the object classes ("GENERIC", ...: 0x63bf78, the
+// name of OBJDEF+0x134), ended by an empty name.
+struct SAVEFN {
+    char name[0x10];
+    int (*fn)(OBJECT *obj, char *save, int event);
+};
+
+extern SAVEFN g_SaveFns[];                                   // 0x63bf78
+
+extern "C" int SaveObjectRecord(HANDLE f, OBJECT *obj, char *buf, DWORD size, int event); // 0x46e310
+
+// 0x46e310: the record (0x5b4 bytes) of an object in the map file f: read
+// (event 0: the object is the one of its number +0x20) or written (event
+// 1), with the save function of its class.
+int SaveObjectRecord(HANDLE f, OBJECT *obj, char *buf, DWORD size, int event)
+{
+    char local[0x5b4];
+    SAVEFN *e;
+    int (*fn)(OBJECT *, char *, int);
+    OBJECT *o;
+    char *name;
+    char *rec;
+
+    if (buf)
+        rec = buf;
+    else
+        rec = local;
+    fn = 0;
+    if (event == 0) {
+        DWORD n;
+
+        ReadFile(f, rec, size, &n, 0);
+        if (n != size)
+            return 0;
+        if (*(int *)(rec + 0x20))
+            o = &g_Objects[*(int *)(rec + 0x20) - 1];
+        else
+            o = 0;
+        SetObjectDef((int *)rec, o);
+        if (o && o->def) {
+            name = (char *)o->def + 0x134;
+            if (*name) {
+                for (e = g_SaveFns; e->name[0]; e++) {
+                    if (!_stricmp(name, e->name)) {
+                        fn = e->fn;
+                        goto found;
+                    }
+                }
+                fn = 0;
+            }
+        }
+found:
+        LoadMapFileB(rec, o);
+        if (fn) {
+            fn(o, rec, 0);
+            return 1;
+        }
+    } else if (event == 1) {
+        DWORD n;
+
+        LoadMapFileA(rec, obj);
+        if (obj && obj->def) {
+            name = (char *)obj->def + 0x134;
+            for (e = g_SaveFns; e->name[0]; e++) {
+                if (!_stricmp(name, e->name)) {
+                    if (e->fn)
+                        e->fn(obj, rec, 1);
+                    break;
+                }
+            }
+        }
+        WriteFile(f, rec, 0x5b4, &n, 0);
+        if (n != 0x5b4)
+            return 0;
+    }
+    return 1;
+}
+
 // 0x46ea90: the section of the teams of a saved map (the header gives its
 // offset at +0x2f8, the size of a record at +0x2fc and their count at
 // +0x300).
@@ -190,6 +269,100 @@ int ReadLightsSection(HANDLE f, char *header)
     return 1;
 }
 
+// A round that is made again (0x2c bytes; client.h's SHOTREQ).
+struct ROUNDREQ {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08
+    int def;                                    // +0x0c
+    int bar;                                    // +0x10
+    char c;                                     // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28
+};
+
+// A round of a saved map (0x4c bytes).
+struct ROUNDSAVE {
+    int owner;                                  // +0x00, its number
+    char unknown04[0x0c - 0x04];
+    int flags;                                  // +0x0c
+    int unknown10;                              // +0x10
+    PLACE pl;                                   // +0x14
+    int motion[6];                              // +0x2c
+    int delay;                                  // +0x44
+    int id;                                     // +0x48
+};
+
+extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+
+extern "C" {
+int ReadRoundsSection(HANDLE f, char *header);               // 0x46ec20
+int Unknown48e2c0(ROUNDREQ *req);                            // 0x48e2c0
+OBJECT *GetRounds(void);                                     // 0x48e210
+}
+
+// 0x46ec20: near: the order of the stores of the request (the address of
+// the place is computed before the store of g_9d7a7c). The section of the rounds that fly (+0x138: the offset,
+// +0x13c: the count, +0x140: the size of a record): each is fired again
+// and gets its flags, motion and time. Retail reads the definition of the
+// owner also when the record has none (number 0).
+int ReadRoundsSection(HANDLE f, char *header)
+{
+    ROUNDREQ req;
+    char *buf;
+    DWORD got;
+    ROUNDSAVE *r;
+    OBJECT *owner;
+    OBJECT *o;
+    unsigned int i;
+    int n;
+    int k;
+
+    n = FIELD(header, 0x140, int) * FIELD(header, 0x13c, int);
+    buf = (char *)fmem_AllocNamed(n, 0x10, 0, "temp rounds");
+    if (!buf)
+        return 0;
+    SetFilePointer(f, FIELD(header, 0x138, int), 0, FILE_BEGIN);
+    ReadFile(f, buf, n, &got, 0);
+    if (got != (DWORD)n)
+        return 0;
+    for (i = 0; i < FIELD(header, 0x13c, unsigned int); i++) {
+        r = (ROUNDSAVE *)buf + i;
+        if (r->owner)
+            owner = &g_Objects[r->owner - 1];
+        else
+            owner = 0;
+        if (!owner->def)
+            continue;
+        memset(&req, 0, sizeof(req));
+        req.c = 0;
+        g_9d7a7c = 0xffff;
+        req.obj = owner;
+        req.pl = &r->pl;
+        req.id = r->id;
+        req.def = 0;
+        req.bar = 0;
+        req.unknown18 = 0;
+        req.unknown1c = 0;
+        req.unknown20 = 0;
+        req.unknown24 = 0;
+        req.d = 0;
+        k = Unknown48e2c0(&req);
+        if (k) {
+            o = &GetRounds()[k];
+            o->flags = r->flags;
+            OBJ_FIELD(o, int, 0xd8) = r->unknown10;
+            memcpy(o->motion, r->motion, sizeof(r->motion));
+            o->delay = r->delay;
+        }
+    }
+    fmem_Free(buf);
+    return 1;
+}
+
 // 0x46f0d0: the section of the ammunition of the player (the header gives
 // its offset at +0x128, the size of a record at +0x12c and their count at
 // +0x130): the ammunition of each class and the rounds in the clips.
@@ -250,6 +423,88 @@ void SetObjectDef(int *rec, OBJECT *obj)
         }
     }
 }
+
+// The part of a record of the map at +0x1cc: its constructor is called
+// before the records of the static things and the vehicles are read.
+struct RECTAIL {
+    int unknown00;
+    RECTAIL();
+};
+
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjectsB;                                    // 0x70dddc
+
+extern "C" {
+int ReadObjectSections(HANDLE f, char *header);              // 0x46fcd0
+void SkipAnimation(OBJECT *obj);                             // 0x4809b0
+}
+
+// 0x46fcd0: the records of the objects of a saved map: the soldiers
+// (+0xf8: the offset, +0xfc: the count, +0x100: the size), the vehicles
+// (+0xd8), the static things (+0xe8) and the path objects (+0x118).
+int ReadObjectSections(HANDLE f, char *header)
+{
+    char rec[0x5b4];
+    int size;
+    int i;
+    int n;
+
+    if (FIELD(header, 0x100, unsigned int) > 0x5b4)
+        return 0;
+    SetFilePointer(f, FIELD(header, 0xf8, int), 0, FILE_BEGIN);
+    n = FIELD(header, 0xfc, int);
+    size = FIELD(header, 0x100, int);
+    for (i = 0; i < n; i++) {
+        if (!SaveObjectRecord(f, 0, rec, size, 0))
+            return 0;
+    }
+    if (FIELD(header, 0xfc, int) + 1 > g_NumObjects)
+        g_NumObjects = FIELD(header, 0xfc, int) + 1;
+    for (i = 0; i < g_NumObjects; i++) {
+        if (g_Objects[i].used)
+            SkipAnimation(&g_Objects[i]);
+    }
+    SetFilePointer(f, FIELD(header, 0xd8, int), 0, FILE_BEGIN);
+    n = FIELD(header, 0xdc, int);
+    size = FIELD(header, 0xe0, int);
+    ((RECTAIL *)(rec + 0x1cc))->RECTAIL::RECTAIL();
+    for (i = 0; i < n; i++) {
+        if (!SaveObjectRecord(f, 0, rec, size, 0))
+            return 0;
+    }
+    if (FIELD(header, 0xdc, int) > g_NumObjects2)
+        g_NumObjects2 = FIELD(header, 0xdc, int);
+    SetFilePointer(f, FIELD(header, 0xe8, int), 0, FILE_BEGIN);
+    n = FIELD(header, 0xec, int);
+    size = FIELD(header, 0xf0, int);
+    ((RECTAIL *)(rec + 0x1cc))->RECTAIL::RECTAIL();
+    for (i = 0; i < n; i++) {
+        if (!SaveObjectRecord(f, 0, rec, size, 0))
+            return 0;
+    }
+    if (FIELD(header, 0xec, int) > g_NumObjectsB)
+        g_NumObjectsB = FIELD(header, 0xec, int);
+    SetFilePointer(f, FIELD(header, 0x118, int), 0, FILE_BEGIN);
+    {
+        int len = FIELD(header, 0x120, int);
+        int count = FIELD(header, 0x11c, int);
+        int k;
+
+        for (k = 0; k < count; k++) {
+            if (!SaveObjectRecord(f, 0, rec, len, 0))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+// 0x46fee0
+#pragma auto_inline(off)
+RECTAIL::RECTAIL()
+{
+}
+#pragma auto_inline(on)
 
 // 0x471010: two blocks of the AI (0x80ecd8, 0x7fc8c8) at the end of f,
 // with their places in the header.

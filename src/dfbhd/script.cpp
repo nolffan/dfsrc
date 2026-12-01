@@ -24,11 +24,11 @@ int Unknown441360(int id);                                   // 0x441360
 int Unknown4413f0(int id);                                   // 0x4413f0
 int Unknown404c70(OBJECT *obj);                              // 0x404c70
 int Unknown4d4880(OBJECT *obj);                              // 0x4d4880
-void Unknown407320(OBJECT *obj);                             // 0x407320
-void Unknown4d4480(OBJECT *obj, int attach);                 // 0x4d4480
+void UnuseNode(OBJECT *obj);                             // 0x407320
+void EwepLeave(OBJECT *obj, int attach);                 // 0x4d4480
 void QueueVehMsg(VEHMSG *msg);                               // 0x44b980
-void Unknown440900(int a, int b, int c);                     // 0x440900
-void Unknown43e0c0(int a, int b, int c);                     // 0x43e0c0
+void SetObjectPath(int a, int b, int c);                     // 0x440900
+void SetGroupPath(int a, int b, int c);                     // 0x43e0c0
 void ShowText(char *text, int color, int time);          // 0x462cb0
 void Report(char *text, int color, int time);           // 0x462eb0
 
@@ -814,7 +814,7 @@ int ScSSN2SSN(int *id, int *node)
 
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         if (obj->pathid == *id) {
-            Unknown407320(obj);
+            UnuseNode(obj);
             obj->info->path = 0x7d;
             obj->info->node = *node;
             obj->info->goal = 0;
@@ -831,7 +831,7 @@ int ScSSNRelease(int *id)
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         if (obj->pathid == *id) {
             if (obj->attach) {
-                Unknown4d4480(obj, obj->attach);
+                EwepLeave(obj, obj->attach);
                 if (!(obj->flags & 1)) {
                     OBJ_FIELD(obj, int, 0xdc) = 0;
                     obj->weapondef = 0;
@@ -899,14 +899,14 @@ int ScSSNPSpd(int *id, int *speed)
 // 0x495280: "SSNtoWP id wp"
 int ScSSNtoWP(int *id, int *wp)
 {
-    Unknown440900(*id, *wp, -1);
+    SetObjectPath(*id, *wp, -1);
     return 0;
 }
 
 // 0x4952a0: "GtoWP group wp"
 int ScGtoWP(int *group, int *wp)
 {
-    Unknown43e0c0(*group, *wp, -1);
+    SetGroupPath(*group, *wp, -1);
     return 0;
 }
 

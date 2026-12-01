@@ -14,7 +14,7 @@
 extern "C" {
 int MaxHealth(OBJECT *obj);                                  // 0x441b90
 void FreeObjectEffect(OBJECT *obj);                          // 0x55ce50
-void FreeLight(int light);                                   // 0x50cbb0
+void RemoveLight(int id);                                    // 0x50cbb0 (lights.cpp)
 void UntouchObject(OBJECT *obj);                             // 0x441ab0
 void TouchObject(OBJECT *obj);                               // 0x441a80
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
@@ -161,7 +161,7 @@ OBJECT *NewRound(void)
                 r->speed = 0;
             }
             if (FIELD(r, 0x158, unsigned short)) {
-                FreeLight(FIELD(r, 0x158, unsigned short));
+                RemoveLight(FIELD(r, 0x158, unsigned short));
                 FIELD(r, 0x158, unsigned short) = 0;
             }
             UntouchObject(r);
