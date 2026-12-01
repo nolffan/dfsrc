@@ -90,13 +90,9 @@ struct CLIENTEMPTY {
     CLIENTEMPTY() {}
 };
 
-// A lock (0x4467e0).
-class CLock {
-public:
-    CLock();                                    // 0x4467e0
-    ~CLock();                                   // 0x446850
-    char unknown00[0x10];
-};
+#include "databuf.h"
+// The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
+typedef CDataBuf CLock;
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
@@ -150,7 +146,7 @@ void Unknown4bd120(void);                                    // 0x4bd120
 void Unknown43e2f0(OBJECT *obj, int a);                      // 0x43e2f0
 void Unknown441b30(OBJECT *obj);                             // 0x441b30
 void Unknown467880(void);                                    // 0x467880
-PLAYERAMMO *PlayerAmmo(OBJECT *obj);                         // 0x4b1650
+PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 void Unknown4da470(char *dst, char *name);                   // 0x4da470
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
 void Unknown4c9160(WEAPON *slots, OBJECT *obj, char *name);  // 0x4c9160
@@ -1288,7 +1284,7 @@ void MsgRespawnObj(int from, char *msg)
     }
     if (!OBJF(obj, int, 0x248)) {
         if (g_Replay) {
-            ammo = PlayerAmmo(obj);
+            ammo = FindPlayer(obj);
             Unknown4da470((char *)ammo + 0x5ea0, "WPN_CAR15AUTO");
             ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);
             Unknown4c9160((WEAPON *)((char *)ammo + 0xe0), obj, (char *)ammo + 0x5ea0);

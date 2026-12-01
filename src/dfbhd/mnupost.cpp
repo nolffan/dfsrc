@@ -53,7 +53,7 @@ extern OBJECT *g_Player;                                     // 0x96c290
 // OBJECT +0x244 (object.h does not name it): the character.
 #define OBJCHARACTER(o) (*(int *)((char *)(o) + 0x244))
 
-int GetState4(void);                                         // 0x425830 (clientovr.cpp)
+extern "C" int GetState4(void);                                       // 0x425830 (clientovr.cpp)
 void Unknown4e9340(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
 

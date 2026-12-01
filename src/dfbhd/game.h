@@ -74,14 +74,9 @@ struct VIEWPORT {
 typedef GColor GCOLOR;
 
 // A block of tagged data (a tag, a size, the data; mutex.cpp's methods).
-struct DATABLOCK {
-    char *Data(void);                           // 0x446910
-    int Length(void);                           // 0x446920
-    void Reset(int a);                          // 0x446930
-    void Write(void *data, int size);           // 0x446ad0
-    void Size(int size);                        // 0x446bb0
-    void Tag(char *tag);                        // 0x446bd0
-};
+#include "databuf.h"
+// The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
+typedef CDataBuf DATABLOCK;
 
 // An entry of a list of names and ids; the last entry has no name.
 struct IDNAME {

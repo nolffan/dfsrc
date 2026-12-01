@@ -93,7 +93,7 @@ void SetDialogMax(int n);                                    // 0x442c40
 void SetDialogVolumeFn(int (*fn)(DLGVOLUME *));              // 0x442c50
 void SetDialogTextFn(void (*fn)(char *));                    // 0x442c60
 void Unknown442c70(void);
-void Unknown442460(void);
+void UpdateSpeech(void);
 void Unknown442890(void);
 void snd_Unknown56ba30(void);
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00
@@ -242,7 +242,7 @@ void EndMissionSounds(void)
     Unknown442c70();
     snd_Unknown56ba30();
     FreeMissionSounds();
-    Unknown442460();
+    UpdateSpeech();
     for (i = 0; i < 6; i++)
         SetChannel(i + 4, 0);
     FreeSoundBank(g_SoundBank);
@@ -257,7 +257,7 @@ void EndMissionSounds2(void)
     Unknown442c70();
     snd_Unknown56ba30();
     FreeMissionSounds();
-    Unknown442460();
+    UpdateSpeech();
     for (i = 0; i < 6; i++)
         SetChannel(i + 4, 0);
     FreeSoundBank(g_SoundBank);

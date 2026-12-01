@@ -52,7 +52,7 @@ void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void Unknown45f8b0(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
-void PlaySample(int sound);                                  // 0x4be3a0
+void PlayMenuSound(int sound);                                  // 0x4be3a0
 void *FindSound(char *name, void *cache);                    // 0x562a40
 void MsgJoined(int from, char *msg);
 void MsgReplayTime(int from, short *msg);
@@ -152,12 +152,12 @@ void KillObject(int id, int kind, int arg);
 int SendObjFlag(OBJECT *obj, char v);
 void MsgObjFlag(int from, char *msg);
 void SendMark(int index, int on);
-void Unknown4c9e10(OBJECT *obj, int v);                      // 0x4c9e10
+void ReloadWeapon(OBJECT *obj, int v);                      // 0x4c9e10
 int AmmoBar(int scoped, int index);
 int BuildNearList(char *buf, int size);
 int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d);
 int IsThirdPerson(void);                                     // 0x52ce00
-PLAYERAMMO *PlayerAmmo(OBJECT *obj);                         // 0x4b1650
+PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int Unknown499d40(PLAYERAMMO *ammo, int a);                  // 0x499d40
 void FireShot(struct SHOTINFO *shot);                        // 0x4a9bc0
 OBJECT *Unknown48e210(void);                                 // 0x48e210
@@ -301,15 +301,7 @@ extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern int g_ClientPolls;                                    // 0x7c7258
 extern int g_7f2c28;                                         // 0x7f2c28
 
-// The buffer of the statistics of the end of the game (0x71f3e0).
-class CDataBuf {
-public:
-    char *Data(void);                                        // 0x446910
-    int Length(void);                                        // 0x446920
-    void Reset(int a);                                       // 0x446930
-    void Seek(int a, int pos);                               // 0x446960
-    void Write(void *data, int size);                        // 0x446ad0
-};
+#include "databuf.h"                                         // CDataBuf, 0x4467e0..0x446c00
 
 // A column of the statistics (8 bytes).
 struct STATSCOLUMN {
@@ -537,10 +529,10 @@ void MsgArty(int from, char *msg)
 void MsgFireMission(int from, char *msg)
 {
     if (*msg) {
-        PlaySample(g_SoundOk);
+        PlayMenuSound(g_SoundOk);
         ShowText(MenuText("Fire Missions", "REQUESTOK"), g_ReportColor2, 0x3a2);
     } else {
-        PlaySample(g_SoundDenied);
+        PlayMenuSound(g_SoundDenied);
         ShowText(MenuText("Fire Missions", "REQUESTDENIED"), g_ReportColor2, 0x3a2);
     }
 }
@@ -856,7 +848,7 @@ void MsgSoundName(int from, char *msg)
         sound = FindSoundSet(name, g_SoundCache);
         if (sound) {
             if (kind == 0)
-                PlaySample(sound);
+                PlayMenuSound(sound);
             else if (kind == 1) {
                 memset(&g_SoundObj, 0, sizeof(g_SoundObj));
                 g_SoundObj.pos.x = x;
@@ -1305,7 +1297,7 @@ void MsgGameOverStats(int from, char *msg, int len)
     char clan[32];
 
     if (!offset)
-        g_StatsBuf.Reset(offset);
+        g_StatsBuf.Truncate(offset);
     if (n > 0) {
         g_StatsBuf.Seek(0, offset);
         g_StatsBuf.Write(p, n);
@@ -1451,7 +1443,7 @@ void MsgFilePart(int from, char *msg, int len)
     offset = MSGREAD(p, int);
     n = end - p;
     if (!offset)
-        g_FileBuf.Reset(offset);
+        g_FileBuf.Truncate(offset);
     if (n > 0) {
         g_FileBuf.Seek(0, offset);
         g_FileBuf.Write(p, n);
@@ -2170,7 +2162,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     bar = b + (third ? 0x80 : 0);
     e = g_e934f8;
     if (g_9f2190) {
-        ammo = PlayerAmmo(obj);
+        ammo = FindPlayer(obj);
         if (g_Multiplayer && g_ReplayLevelOn && obj == g_Player && ammo
             && !Unknown499d40(ammo, g_7c7250))
             return 0;
@@ -2237,7 +2229,7 @@ int SendObjFlag(OBJECT *obj, char v)
 }
 
 // 0x423e90: the server sets the state of an object (of the player through
-// Unknown4c9e10).
+// ReloadWeapon).
 void MsgObjFlag(int from, char *msg)
 {
     OBJBYTE m;
@@ -2246,7 +2238,7 @@ void MsgObjFlag(int from, char *msg)
     GetBytes(&m, msg, 3);
     obj = &g_Objects[m.id];
     if (obj == g_Player)
-        Unknown4c9e10(obj, m.v);
+        ReloadWeapon(obj, m.v);
     else
         OBJF(obj, char, 0x215) = 0x50;
 }

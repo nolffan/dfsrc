@@ -104,7 +104,7 @@ void Unknown4be2b0(void);
 void Unknown4be290(void);
 void Unknown48b030(void);
 void Unknown4aabd0(void);
-extern "C++" int GetState4(void);
+int GetState4(void);                                          // 0x425830 (clientovr.cpp)
 void Unknown472ab0(int frame);
 void Unknown444890(void);
 void Unknown4f69f0(void);
@@ -1562,24 +1562,24 @@ void WriteServerInfo(DATABLOCK *block)
     int n;
 
     n = PackString(buffer, g_SessionName, sizeof(buffer));
-    block->Tag("SERVERNAME");
-    block->Size(n);
+    block->WriteText("SERVERNAME");
+    block->WriteInt(n);
     block->Write(buffer, n);
     if (g_Unknown9f21a4 == 2)
         n = PackString(buffer, g_Unknown9f1fe8, sizeof(buffer));
     else
         n = PackString(buffer, g_MissionFile, sizeof(buffer));
-    block->Tag("MISSIONNAME");
-    block->Size(n);
+    block->WriteText("MISSIONNAME");
+    block->WriteInt(n);
     block->Write(buffer, n);
     *(int *)buffer = g_Unknown9f21a4;
-    block->Tag("GAMETYPE");
+    block->WriteText("GAMETYPE");
     n = 4;
-    block->Size(n);
+    block->WriteInt(n);
     block->Write(buffer, n);
     n = PackString(buffer, g_CustomText, sizeof(buffer));
-    block->Tag("CUSTOMTEXT");
-    block->Size(n);
+    block->WriteText("CUSTOMTEXT");
+    block->WriteInt(n);
     block->Write(buffer, n);
 }
 
@@ -1630,7 +1630,7 @@ void GetServerInfo(void)
     char *data;
     int n;
 
-    g_ServerInfo.Reset(0);
+    g_ServerInfo.Truncate(0);
     if (g_Multiplayer) {
         data = g_ServerData.Data();
         n = g_ServerData.Length();

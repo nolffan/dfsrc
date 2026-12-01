@@ -65,7 +65,7 @@ void CmapSendWaypoint(void);                                 // 0x430100
 void CmapSetWay(int up);                                     // 0x430450
 void Nothing(void);                                          // 0x5382e0
 }
-int GetState4(void);                                         // 0x425830
+extern "C" int GetState4(void);                                       // 0x425830
 
 
 extern "C" {

@@ -39,7 +39,7 @@ int LoadAnimMap(char *name, int magic, ANIMOBJ **obj);       // 0x413260
 int AnimId(char *name);                                      // 0x4114f0
 int ActionCheck(ACTION *action);                             // 0x44dbe0 (return 0)
 void *LoadTexture(char *name, int a, int b);                 // 0x4f9f30
-PLAYERAMMO *PlayerAmmo(OBJECT *obj);                         // 0x4b1650
+PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int VehicleAmmo(OBJECT *obj, int cls);                       // 0x4d47d0
 void VehicleUseAmmo(int n, OBJECT *obj, int cls);            // 0x4d47e0
 int VehicleAddAmmo(OBJECT *obj, int n, int cls);             // 0x4d4810
@@ -962,7 +962,7 @@ void ReloadWeapon(OBJECT *obj, int n)
     else {
         *((char *)obj + 0x215) = 0x50;
         if (g_Replay && g_IsServer)
-            w = (WEAPON *)((char *)PlayerAmmo(obj) + 0xe0) + n;
+            w = (WEAPON *)((char *)FindPlayer(obj) + 0xe0) + n;
         else if (g_Player == obj)
             w = &g_PlayerWeapons[n];
         else
@@ -1796,7 +1796,7 @@ int GetAmmo(int cls, OBJECT *obj)
     PLAYERAMMO *p;
 
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p)
             return p->ammo[cls];
         return g_Ammo[cls];
@@ -1812,7 +1812,7 @@ void UseAmmo(int n, int cls, OBJECT *obj)
     int v;
 
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p) {
             v = p->ammo[cls] - n;
             if (v < 0)
@@ -1921,7 +1921,7 @@ int GetSlotAmmo(int slot, OBJECT *obj)
     if (obj->def->flags & 0x20)
         return VehicleAmmo(obj, slot);
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p)
             return p->slots[slot];
     }
@@ -1938,7 +1938,7 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n)
     if (slot >= 10 || obj->attach || (obj->def->flags & 0x20))
         return;
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p) {
             p->slots[slot] = n;
             return;
@@ -1971,7 +1971,7 @@ int AmmoCount(int cls, OBJECT *obj)
     if (obj->def && (obj->def->flags & 0x20))
         return VehicleAmmo(obj, cls);
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p)
             return p->ammo[cls];
     }
@@ -2013,7 +2013,7 @@ void UseRound(WEAPON *w, OBJECT *obj)
             return;
         }
         if (g_Replay) {
-            p = PlayerAmmo(obj);
+            p = FindPlayer(obj);
             if (p) {
                 n = &p->slots[w->def->ammoslot];
                 if (*n)
@@ -2071,7 +2071,7 @@ int AddAmmo(int n, int cls, OBJECT *obj)
     if (obj->def->flags & 0x20)
         return VehicleAddAmmo(obj, n, cls);
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p) {
             p->ammo[cls] += n;
             if (p->ammo[cls] > g_MaxAmmo[cls])
@@ -2111,7 +2111,7 @@ int SetAmmo(int n, int cls, OBJECT *obj)
     if (obj->def->flags & 0x20)
         return VehicleSetAmmo(obj, n, cls);
     if (g_Replay) {
-        p = PlayerAmmo(obj);
+        p = FindPlayer(obj);
         if (p) {
             p->ammo[cls] = n;
             if (p->ammo[cls] > g_MaxAmmo[cls])

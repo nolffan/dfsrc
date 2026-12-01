@@ -17,14 +17,14 @@ VIEWSTATE g_View2;                                           // 0x96c230
 extern "C" {
 void SelectWeapon(WEAPON *w);                                // 0x487270
 int IsThirdPerson(void);                                     // 0x52ce00
-void PlaySample(int sound);                                  // 0x4be3a0
+void PlayMenuSound(int sound);                                  // 0x4be3a0
 int DropAngle(WEAPONDEF *def, int range, int *pdrop);        // 0x4cd8f0
 void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
 
 void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj);   // 0x4cd290
 void SlotsAmmo(WEAPON *slots, int *ammo, int mode);          // 0x4c94b0
 void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj);  // 0x4cd120
-char *PlayerAmmo(OBJECT *obj);                               // 0x4b1650
+char *FindPlayer(OBJECT *obj);                               // 0x4b1650
 void PlayerAmmoPowerup(OBJECT *obj);
 void ChangeRange(int delta);
 void CycleWeapon(int dir);
@@ -66,7 +66,7 @@ void ChangeRange(int delta)
         } else if (r < -1)
             r = -1;
         if (w->clips != r)
-            PlaySample(g_RangeSound);
+            PlayMenuSound(g_RangeSound);
         old = w->unknown08;
         w->clips = (char)r;
         if (r >= 0)
@@ -126,7 +126,7 @@ void PlayerAmmoPowerup(OBJECT *obj)
     char *rec;
 
     if (g_Replay) {
-        rec = PlayerAmmo(obj);
+        rec = FindPlayer(obj);
         if (rec) {
             EmptyWeapons((int)(rec + 0x6878), (WEAPON *)(rec + 0xe0), obj);
             SlotsAmmo((WEAPON *)(rec + 0xe0), (int *)(rec + 0x6800), FIELD(rec, 0x68a0, int));

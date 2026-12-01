@@ -520,14 +520,9 @@ struct UNIT {
 
 
 // A lock (0x4467e0, its destructor 0x446850).
-class CLock {
-public:
-    CLock();                                    // 0x4467e0
-    ~CLock();                                   // 0x446850
-    char *Data(void);                           // 0x446910
-    int Length(void);                           // 0x446920
-    char unknown00[0x10];
-};
+#include "databuf.h"
+// The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
+typedef CDataBuf CLock;
 
 // An array of pointers that grows (control.cpp's CPtrArray).
 class CPtrArray {

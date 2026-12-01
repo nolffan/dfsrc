@@ -16,7 +16,7 @@ void MsgSoldier(int from, char *msg);
 void MsgPlayerState(int from, char *msg);
 void MsgGameOver(int from, char *msg);
 void ClearFarp(void);                                    // 0x449410
-void PlaySample(int sound);                                  // 0x4be3a0
+void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Unknown51a2b0(void);                                    // 0x51a2b0
 void Unknown4890f0(void);                                    // 0x4890f0
 void Unknown43d420(OBJECT *obj);                             // 0x43d420
@@ -392,7 +392,7 @@ void MsgGameOver(int from, char *msg)
     g_GameOver.side = g_GameOver.unknown3c;
     ClearFarp();
     if (g_GameOver.winner == g_GameOver.side)
-        PlaySample(g_a021c4);
+        PlayMenuSound(g_a021c4);
     g_GameOver.unknown00 = 0;
     g_GameOver.time = GetTickCount();
     g_9f72e0 = g_GameOver.winner;

@@ -19,12 +19,9 @@ public:
     void Reset();                               // 0x432f30
 };
 
-// A lock (0x4467e0).
-class CLock {
-public:
-    void Free();                                // 0x446850
-    void Init(int size, char *name);            // 0x446870
-};
+#include "databuf.h"
+// The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
+typedef CDataBuf CLock;
 
 class CUnknown7f0c20 {
 public:
@@ -42,7 +39,7 @@ int Unknown423f90(void);                                     // 0x423f90
 int BuildJoin(char *buf, int size, JOININFO *join);          // 0x422cd0
 int InitPlayerList(int n);                                   // 0x428a70
 void FreePlayerList(void);                                   // 0x428ac0
-void Unknown431ac0(int *a, int *b, void *table);             // 0x431ac0
+void BuildIndex(int *a, int *b, void *table);             // 0x431ac0
 int Unknown44dbe0(void);                                     // 0x44dbe0
 void Unknown4b8f10(int n);                                   // 0x4b8f10
 void LoadProgressNow(void);                                    // 0x4b8f30
@@ -63,7 +60,7 @@ int ClientConnect(void);
 int SendKeyCommand(char *text);
 int PlayBells(char *text);
 int BuildKeyMsg(char *buf, int size, int id, char *text);  // 0x423370
-void PlaySample(int sound);                                  // 0x4be3a0
+void PlayMenuSound(int sound);                                  // 0x4be3a0
 int toupper(int c);                                          // 0x5c3035
 int isdigit(int c);                                          // 0x5c32a2
 int isupper(int c);                                          // 0x5c327a
@@ -158,7 +155,7 @@ void InitClient(void)
     int i;
 
     g_ClientFiles.Reset();
-    Unknown431ac0(&g_7c72a4, &g_7c72a8, g_ClientTable);
+    BuildIndex(&g_7c72a4, &g_7c72a8, g_ClientTable);
     memset(g_ClientBlock, 0, sizeof(g_ClientBlock));
     g_ClientTime0 = t;
     g_ClientTime1 = t;
@@ -213,7 +210,7 @@ void FreeClientStats(void)
 // 0x425a30
 void CloseClient(void)
 {
-    Unknown431ac0(&g_7c72a4, &g_7c72a8, 0);
+    BuildIndex(&g_7c72a4, &g_7c72a8, 0);
     FreePlayerList();
     FreeClientStats();
     g_ClientFiles.Free();
@@ -417,13 +414,13 @@ int PlayBells(char *text)
             s++;
             MoveText(text, s);
             if (code == 0) {
-                PlaySample(g_Bell0);
+                PlayMenuSound(g_Bell0);
                 found = 1;
             } else if (code == 1) {
-                PlaySample(g_Bell1);
+                PlayMenuSound(g_Bell1);
                 found = 1;
             } else if (code == 2) {
-                PlaySample(g_Bell1);
+                PlayMenuSound(g_Bell1);
                 found = 1;
             } else {
                 found = 1;

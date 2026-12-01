@@ -364,6 +364,7 @@ Sources: `src/dfbhd/`.
   format. A `%` in a line (for example in the name of a player) reads
   arguments that are not there. `ServerLogLine` (0x499080) writes the
   same lines with `fwrite`.
+
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the
   list of dialogs and adds it to the list before it tests the allocation.
   When the allocation fails, the game writes to address 0.

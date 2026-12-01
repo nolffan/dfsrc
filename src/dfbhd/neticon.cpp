@@ -954,7 +954,7 @@ void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, in
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
 extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 void DrawQuad(float *uv, float *rect);                       // 0x5aa550
-void PlaySample(int sound);                                  // 0x4be3a0
+void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
 }
 
@@ -1279,7 +1279,7 @@ void HoverButtons(int x, int y)
             g_HoverButton->hover = 1;
             if (g_MouseDown == 1 && g_MouseEvents != 1) {
                 g_CurButton = g_HoverButton;
-                PlaySample(g_ClickSound);
+                PlayMenuSound(g_ClickSound);
                 g_HoverButton->click(g_Repeat);
                 g_HoverButton->flags |= 0x1000;
                 g_Repeat++;

@@ -476,7 +476,7 @@ struct CINEVIEW {
 };
 extern "C" {
 void SetCamera(void *camera, CINEVIEW *view);               // 0x4181a0 (chardefs.cpp)
-void Unknown542720(void);                                    // 0x542720
+void DrawTerrainScene(void);                                    // 0x542720
 void Unknown542800(int a);                                   // 0x542800
 }
 extern char g_Camera[];                                      // 0x715930
@@ -505,7 +505,7 @@ void SetCinemaCamera(int camera, int target, int fov)
     }
     view.fov = fov;
     SetCamera(g_Camera, &view);
-    Unknown542720();
+    DrawTerrainScene();
     Unknown542800(0);
 }
 
