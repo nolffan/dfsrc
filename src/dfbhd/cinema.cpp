@@ -648,7 +648,7 @@ done:
 extern "C" {
 void DrawTerrainView(void);                                  // 0x542680 (tiles.cpp)
 void DrawOceanFrom(PLACE *p);                                // 0x520fd0 (render.h)
-void DrawEnvCube(void);                                      // 0x542fb0 (tiles.cpp)
+void UpdateEnvMap(void);                                      // 0x542fb0 (tiles.cpp)
 void DrawShadowPass(void);                                   // 0x5430d0 (tiles.cpp)
 }
 int g_Unknownb5b36c;                                         // 0xb5b36c
@@ -699,7 +699,7 @@ void Unknown4f0bf0(void)
     place.angle.z = c->place.angle.z;
     DrawOceanFrom(&place);
     ApplySkyFog();
-    DrawEnvCube();
+    UpdateEnvMap();
     DrawShadowPass();
     SetCinemaCamera(g_CinemaCamera, 0, g_CinemaColor);
 }

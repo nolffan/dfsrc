@@ -100,7 +100,7 @@ extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55b
 extern "C" void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 extern "C" void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
 extern "C" int FindParticle(char *name);                                  // 0x55cb30
-void FreeEffect(EFFECT *effect);                             // 0x55d190
+extern "C" void StopEffect(EFFECT *effect);                  // 0x55d190
 void SetModel(OBJECT *obj, char *name);                      // 0x55d1b0
 extern "C" int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 extern "C" void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
@@ -641,7 +641,7 @@ void OrgUpdate(OBJECT *obj, int event)
             memset(&p, 0, sizeof(p));
             if (obj->effect) {
                 if (obj->effect->owner == obj)
-                    FreeEffect(obj->effect);
+                    StopEffect(obj->effect);
                 obj->effect = 0;
             }
             p.particle = particle;
@@ -753,7 +753,7 @@ void PlayerUpdate(OBJECT *obj, int event)
                 memset(&p, 0, sizeof(p));
                 if (obj->effect) {
                     if (obj->effect->owner == obj)
-                        FreeEffect(obj->effect);
+                        StopEffect(obj->effect);
                     obj->effect = 0;
                 }
                 p.particle = particle;

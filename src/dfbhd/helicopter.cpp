@@ -45,7 +45,7 @@ void Unknown447e00(OBJECT *obj);                             // 0x447e00
 void ClearFarp(void);                                    // 0x449410
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
-int Unknown47fd80(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
+int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
 int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, char *buf, int len); // 0x49fcd0
 void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
@@ -545,7 +545,7 @@ void HeliRanges(OBJECT *obj)
         range += 50;
         range2 += 50;
     }
-    ground = Unknown47fd80(obj, 0, 0, 0, 0x10000, 0);
+    ground = HeightAt(obj, 0, 0, 0, 0x10000, 0);
     if (g_WaterLevel > ground)
         ground = g_WaterLevel;
     d = ((obj->pos.z - ground) >> 16) * 4 - 40;

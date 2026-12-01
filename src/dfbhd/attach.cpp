@@ -18,7 +18,7 @@ extern char g_626540[];                                      // 0x626540
 extern char g_626568[];                                      // 0x626568
 
 extern "C" {
-int Unknown47fd80(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
+int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
 int Unknown53fb90(int x, int y);                             // 0x53fb90
 int GroundHeight(int x, int y);                              // 0x5409a0
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
@@ -201,7 +201,7 @@ int Unknown44d360(OBJECT *obj, int r)
     int t;
 
     if (r) {
-        h = Unknown47fd80(obj, 0, 0, r << 4, r, 0);
+        h = HeightAt(obj, 0, 0, r << 4, r, 0);
         t = GroundHeight(obj->pos.x + r, obj->pos.y);
         if (h < t)
             h = t;
@@ -215,7 +215,7 @@ int Unknown44d360(OBJECT *obj, int r)
         if (h < t)
             h = t;
     } else
-        h = Unknown47fd80(obj, 0, 0, 0x200000, 0x20000, 0);
+        h = HeightAt(obj, 0, 0, 0x200000, 0x20000, 0);
     if (h < g_WaterLevel)
         h = g_WaterLevel;
     if (ai) {
