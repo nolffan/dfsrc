@@ -117,14 +117,14 @@ int Ghw_GetCaps(int n, void *caps)
 {
     if (!caps)
         return -1;
-    g_Ghw.GetCaps(caps, n);
+    g_Ghw.GetCaps((GHWCAPS *)caps, n);
     return 0;
 }
 
 // 0x5ab230
 int Ghw_GetModes(int a, int b, int c, int d)
 {
-    return g_Ghw.GetModes(a, b, c, d);
+    return g_Ghw.ValidateDisplayMode(a, b, c, d);
 }
 
 // 0x5ab250

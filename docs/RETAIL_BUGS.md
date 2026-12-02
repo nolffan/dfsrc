@@ -221,6 +221,13 @@ Sources: `src/dfbhd/`.
   0x5b58e0), GLib2: when `new` fails, the functions call `Create` on a
   NULL target. The game then stops with an access violation instead of
   getting NULL.
+* `GHW::GetCaps` (`gdevice.cpp`, 0x5b13e0), GLib2: the test of the
+  adapter is `adapter > m_NumAdapters`, not `>=`. For the adapter number
+  that is equal to the count, `GetDeviceCaps` fails and the function gives
+  the default capabilities (256x256 textures) with the result 0.
+* `GHW::ValidateDisplayMode` (`gdevice.cpp`, 0x5b1180), GLib2: the
+  function writes "ValidateDisplayMode: ..." into its line buffer, but it
+  does not send the line to the log. The next line overwrites it.
 
 * `ParseOptions` (0x4d8c30, `menus.cpp`) sets the bit of 1600x1200 for
   the keys `hw3d_res1920x1440` and `hw3d_res2048x1536` of dfv.cfg (the

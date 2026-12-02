@@ -283,16 +283,39 @@ public:
 // The capabilities of the device that GHW::GetCaps gives (0x84 bytes;
 // glib.cpp keeps those of the current adapter in g_Caps, 0xe96798).
 struct GHWCAPS {
-    int m_00, m_04;
+    int m_00, m_04;             // +0x00: 1, 1
     unsigned maxTexWidth;       // +0x08
     unsigned maxTexHeight;      // +0x0c
-    int m_10;
-    int filter;                 // +0x14
-    char m_18[0x48 - 0x18];
-    int rangeFog;               // +0x48
-    char m_4c[0x7c - 0x4c];
+    int maxAspect;              // +0x10
+    int filter;                 // +0x14: the textures of one pass
+    union {
+        char m_18[0x48 - 0x18];
+        struct {
+            int stageOps;       // +0x18: DISABLE or SELECTARG2 (0 when GHW::m_64)
+            int devCaps1000;    // +0x1c: DevCaps & 0x1000
+            int m_20;           // +0x20: GHW::m_b0
+            int cubeMap;        // +0x24
+            int volumeMap;      // +0x28
+            int m_2c;           // +0x2c: 1
+            int win2k;          // +0x30
+            int devCaps10;      // +0x34: DevCaps bit 10
+            int devCaps13;      // +0x38: DevCaps bit 13
+            int devCaps15;      // +0x3c: DevCaps bit 15
+            int streams;        // +0x40
+            int whql;           // +0x44
+        };
+    };
+    int rangeFog;               // +0x48: DevCaps bit 16
+    int vshaders;               // +0x4c
+    int pshaders;               // +0x50
+    int blend;                  // +0x54: 24 blend matrices and an index
+    int m_58;                   // +0x58: !GHW::m_88
+    int aaModes;                // +0x5c: bit n for n samples (and 2)
+    int caps2Bit17;             // +0x60
+    int m_64;                   // +0x64: !GHW::m_8c
+    int m_68, m_6c, m_70, m_74, m_78; // +0x68: GHW::m_90, m_94, m_a0, m_a4, m_a8
     int tableFog;               // +0x7c
-    int m_80;
+    int rasterBit20;            // +0x80
 };
 
 // The hardware: Direct3D 8 and its device (gdevice.cpp's g_Ghw, 0xe9e560).
@@ -315,12 +338,16 @@ public:
     int m_OS;                       // +0x054: 1 Windows 95, 2 98, 3 NT, 4 2000, 5 XP
     unsigned m_NumAdapters;         // +0x058
     unsigned m_Adapter;             // +0x05c
-    char m_60[0x7c - 0x60];
+    int m_Whql;                     // +0x060: of adapter m_Adapter
+    int m_NoStageOps;               // +0x064
+    int m_68, m_6c, m_70, m_74;     // +0x068
+    unsigned m_MaxTexSize;          // +0x078: 0 none
     struct GFORCEDPERM *m_pForced;  // +0x07c: the permutations to use (blend -1 ends it)
-    char m_80[0x98 - 0x80];
+    int m_80, m_84;                 // +0x080
+    int m_88, m_8c, m_90, m_94;     // +0x088: GetCaps
     int m_b16Bit;                   // +0x098: 16-bit textures
     int m_TexOption;                // +0x09c: GTexture::InitFromMemory takes another way when set
-    char m_a0[0xac - 0xa0];
+    int m_a0, m_a4, m_a8;           // +0x0a0: GetCaps
     int m_ForceStates;              // +0x0ac: set the render states also when they seem set
     int m_b0;                       // +0x0b0
     int m_bStencil;                 // +0x0b4
@@ -361,8 +388,10 @@ public:
     void LogSysInfo(FILE *f);                                   // 0x5af3b0
     void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_Adapter
     void Flush();                                               // 0x5b1750
-    int GetModes(int a, int b, int c, int d);                   // 0x5b1180
-    void GetCaps(void *caps, int n);                         // 0x5b13e0
+    int ValidateDisplayMode(unsigned adapter, int width, int height,
+                            int mode);                          // 0x5b1180
+    int GetCaps(GHWCAPS *caps, unsigned adapter);               // 0x5b13e0
+    void CheckAAModes(int *modes);                              // inline in GetCaps
 };
 
 unsigned GetCpuSpeed();                                         // 0x5af1a0 (gsysinfo.cpp)
@@ -403,6 +432,7 @@ public:
     ~GTarget();                                                 // 0x5b5060
     int Create();                                               // 0x5b5180
     int Select(DWORD color, float z);                           // 0x5b5330
+    int GetSnapshot(RECT *rect, DWORD *out, int count, int mode); // 0x5b5500
     static void LoseAll();                                      // 0x5b5120
     static void RestoreAll();                                   // 0x5b5160
     static GTarget *s_List;                                     // 0xecd090

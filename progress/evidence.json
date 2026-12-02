@@ -36,6 +36,7 @@
   "progress/data-known.txt": "b9a460515b31c902972b2ae0c233f20ab4ecb16634848f4f9d1e6145ea9b4a35",
   "progress/dfbhd-screen-exclude.csv": "fd95e4f745a975abf3ab7739ab85313f0774186f2bd5ab4849e163d143a49c02",
   "progress/dfbhdlc-screen-exclude.csv": "b7b9d5b6b50fe444d92c1d0e7dc42530bd399e76f56cacba0fd9732258bf6297",
+  "progress/dups-known.txt": "ac9b1775f291b2fa900dc72c5120115bb8ca3fc85e1e10a6a09639b51a042cba",
   "progress/extent-splits.csv": "d23fbc75d05fe72b5a8c1986bd3cae117024eb512c98a6eae68ba2cb7d583bab",
   "progress/reference.sha256": "d73aa6e1ff751fa042e8a27d0455e72fa0af32ccf668de7fa9fb7790f099b0e7",
   "progress/targets.py": "624d7a2d7557c6296e12977b42aa58c305b82a52202adcde75df95de38365751"
@@ -56,8 +57,8 @@
   "out/reference/pack.exe": "cab03aa9fd7269a091e5bac24f38f06d3726cf0a30ed11b6f2cbdc137e16c37c"
  },
  "result": {
-  "out/progress/functions.csv": "8f8be362101b4e3447f2bf5606015446ec8920d21174cd8b1c98ea5c18f3f434",
-  "out/progress/summary.json": "f120a23c96227367c69997402afbac86f53a50f7b9186e73cc9aef732ef91efa"
+  "out/progress/functions.csv": "e1e231077da56387df0a845723dd9e922f29d581ac2584bef829d9b8aba7647e",
+  "out/progress/summary.json": "52578c934973a7d7725912a37da640dd6f91e337df225d8a023b36e3c79c591b"
  },
  "source": {
   "revision": null

@@ -209,6 +209,114 @@ int GTarget::Select(DWORD color, float z)
     return 0;
 }
 
+// A pixel of 16 bits in 32 bits (the low bits copy the high bits).
+#define PIXEL565(c) ((((c & 0xffe0) + (c >> 6 & 0x18)) << 5 & 0xff00) \
+                     + (((c & 0xf800) + (c >> 5 & 0x700)) << 8 & 0xff0000) \
+                     + ((c * 8 + (c >> 2 & 7)) & 0xff))
+#define PIXEL555(c) ((((c & 0xffe0) + (c >> 5 & 0x1c)) << 6 & 0xff00) \
+                     + (((c & 0x7ffc00) + (c >> 5 & 0x380)) << 9 & 0xff0000) \
+                     + ((c * 8 + (c >> 2 & 7)) & 0xff))
+
+// 0x5b5500. Copies the pixels of the target (of rect, or all of it) to out
+// in 32 bits, at most count pixels, through a surface in system memory.
+// Only mode 1 converts the pixels.
+// near: the stack frame only (retail keeps sys and w in slots of their own;
+// ours puts them in the home slots of count and rect, 4 bytes less).
+int GTarget::GetSnapshot(RECT *rect, DWORD *out, int count, int mode)
+{
+    IDirect3DSurface8 *sys;
+    IDirect3DSurface8 *surf;
+    int w;
+    DWORD *row;
+    D3DLOCKED_RECT lr;
+    D3DSURFACE_DESC desc;
+    int h;
+    int n;
+
+    if (!out)
+        return -1;
+    if (!count)
+        return -1;
+    g_Ghw.Log("Taking Snapshot\n");
+    surf = 0;
+    sys = 0;
+    if (m_pTex->GetSurfaceLevel(0, &surf) < 0) {
+        sprintf(g_TargetMsg, "GTarget::GetSnapshot()   Error calling GetSurfaceLevel()\n");
+        g_Ghw.Log(g_TargetMsg);
+        return -1;
+    }
+    if (surf->GetDesc(&desc) < 0)
+        return -1;
+    g_Ghw.m_pDevice->CreateImageSurface(desc.Width, desc.Height, desc.Format, &sys);
+    if (g_Ghw.m_pDevice->CopyRects(surf, 0, 0, sys, 0) < 0)
+        return -1;
+    sys->LockRect(&lr, 0, D3DLOCK_READONLY);
+    n = count;
+    row = (DWORD *)lr.pBits;
+    if (rect) {
+        row += (rect->top * lr.Pitch >> 2) + rect->left;
+        w = rect->right - rect->left;
+        h = rect->bottom - rect->top;
+    } else {
+        w = m_Width;
+        h = m_Height;
+    }
+    if (mode == 1) {
+        if (desc.Format == D3DFMT_X1R5G5B5 || desc.Format == D3DFMT_A1R5G5B5) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                unsigned short *src = (unsigned short *)row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    unsigned short c = *src++;
+
+                    *out++ = PIXEL555(c);
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        } else if (desc.Format == D3DFMT_R5G6B5) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                unsigned short *src = (unsigned short *)row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    unsigned short c = *src++;
+
+                    *out++ = PIXEL565(c);
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        } else if (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                DWORD *src = row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    *out++ = *src++;
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        }
+    }
+done:
+    sys->UnlockRect();
+    sys->Release();
+    surf->Release();
+    return 0;
+}
+
 // 0x5b5850. Retail bug: the target is used also when new fails (see
 // docs/RETAIL_BUGS.md).
 GTarget *GTarget_New(int width, int height)

@@ -10,6 +10,34 @@
 #include "glib.h"
 
 extern "C" IDirect3D8 *WINAPI Direct3DCreate8(UINT sdk);
+const char *Ghw_FormatName(D3DFORMAT f);                        // 0x5b8a30 (gobject.cpp)
+const char *Ghw_DepthModeName(int mode);                        // 0x5b8c60 (gobject.cpp)
+
+// A combination of the formats of the display, the back buffer and the
+// depth buffer that GHW::ValidateDisplayMode tests (gdevice.cpp: the
+// tables of the modes 1/0x10, 2 and 3/0x20).
+struct GDISPFMT {
+    D3DFORMAT display;
+    D3DFORMAT back;
+    D3DFORMAT depth;
+    int stencil;                    // its stencil bits
+    int opaque;                     // 1: back is display (no alpha)
+};
+
+// A display mode of a card with a known problem (0x12345678 matches any
+// value): ok 0 refuses the mode.
+#define GMODE_ANY 0x12345678
+struct GMODEFIX {
+    int width, height, mode, ok;
+};
+
+// The cards with known problems: a vendor and a range of devices (vendor
+// -1 ends the table).
+struct GCARDFIX {
+    DWORD vendor;
+    DWORD devLo, devHi;
+    GMODEFIX *modes;
+};
 
 int g_LogOpen;                          // 0xe9cb04
 D3DADAPTER_IDENTIFIER8 g_AdapterInfoId; // 0xe9cc08
@@ -18,6 +46,159 @@ D3DADAPTER_IDENTIFIER8 g_AdapterNameId; // 0xe9dc68
 D3DADAPTER_IDENTIFIER8 g_AdapterId;     // 0xe9e098
 OSVERSIONINFO g_OSVersion;              // 0xe9e4c8
 D3DDEVTYPE g_DevType = D3DDEVTYPE_HAL;  // 0x65be08
+
+// The formats that GHW::ValidateDisplayMode tests, in this order: 32-bit
+// display modes (mode 3 or 0x20), 16-bit modes with 24/32-bit depth (mode
+// 2), 16-bit modes with 16-bit depth (mode 1 or 0x10).
+GDISPFMT g_Fmt32[12] = {                // 0x65be10
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D24S8, 8, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D24S8, 8, 1},
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D24X4S4, 4, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D24X4S4, 4, 1},
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D32, 0, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D32, 0, 1},
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D24X8, 0, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D24X8, 0, 1},
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D16, 0, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D16, 0, 1},
+    {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8, D3DFMT_D15S1, 1, 0},
+    {D3DFMT_X8R8G8B8, D3DFMT_X8R8G8B8, D3DFMT_D15S1, 1, 1},
+};
+int g_NumFmt32 = 12;                    // 0x65bf00
+int g_unk65bf04 = 0;                    // 0x65bf04
+GDISPFMT g_Fmt16Deep[20] = {            // 0x65bf08
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D24S8, 8, 1},
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D24X4S4, 4, 1},
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D32, 0, 1},
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D24X8, 0, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D24S8, 8, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D24S8, 8, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D24X4S4, 4, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D24X4S4, 4, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D32, 0, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D32, 0, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D24X8, 0, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D24X8, 0, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D24S8, 8, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D24S8, 8, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D24X4S4, 4, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D24X4S4, 4, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D32, 0, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D32, 0, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D24X8, 0, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D24X8, 0, 1},
+};
+int g_NumFmt16Deep = 20;                // 0x65c098
+int g_unk65c09c = 0;                    // 0x65c09c
+GDISPFMT g_Fmt16[10] = {                // 0x65c0a0
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D16, 0, 1},
+    {D3DFMT_R5G6B5, D3DFMT_R5G6B5, D3DFMT_D15S1, 1, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D16, 0, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D16, 0, 1},
+    {D3DFMT_X1R5G5B5, D3DFMT_A1R5G5B5, D3DFMT_D15S1, 1, 0},
+    {D3DFMT_X1R5G5B5, D3DFMT_X1R5G5B5, D3DFMT_D15S1, 1, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D16, 0, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D16, 0, 1},
+    {D3DFMT_X4R4G4B4, D3DFMT_A4R4G4B4, D3DFMT_D15S1, 1, 0},
+    {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D15S1, 1, 1},
+};
+int g_NumFmt16 = 10;                    // 0x65c168
+// Todo: 0x65c16c..0x65c330 (the table of 0x5b09b0).
+
+// The display modes of the cards with known problems.
+GMODEFIX g_ModeFix0[] = {                 // 0x65c330
+    {512, 384, GMODE_ANY, 1},
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 1},
+    {1280, 1024, GMODE_ANY, 1},
+    {1600, 1200, GMODE_ANY, 1},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix1[] = {                 // 0x65c3a0
+    {512, 384, GMODE_ANY, 1},
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 1},
+    {1280, 1024, GMODE_ANY, 1},
+    {1600, 1200, GMODE_ANY, 1},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix2[] = {                 // 0x65c410
+    {512, 384, GMODE_ANY, 1},
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 1},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix3[] = {                 // 0x65c460
+    {512, 384, GMODE_ANY, 1},
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 1},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix4[] = {                 // 0x65c4d0
+    {512, 384, GMODE_ANY, 1},
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 1},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix5[] = {                 // 0x65c540
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 0},
+    {1024, 768, GMODE_ANY, 0},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix6[] = {                 // 0x65c5a0
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 0},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix7[] = {                 // 0x65c600
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 0},
+    {1024, 768, GMODE_ANY, 0},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GMODEFIX g_ModeFix8[] = {                 // 0x65c660
+    {640, 480, GMODE_ANY, 1},
+    {800, 600, GMODE_ANY, 1},
+    {1024, 768, GMODE_ANY, 0},
+    {1280, 1024, GMODE_ANY, 0},
+    {1600, 1200, GMODE_ANY, 0},
+    {-1, 0, 0, 0},
+};
+GCARDFIX g_CardFix[] = {                // 0x65c6c0
+    {0x10de, 0x28, 0xa0, g_ModeFix4},
+    {0x10de, 0x100, 0x103, g_ModeFix3},
+    {0x10de, 0x110, 0x153, g_ModeFix2},
+    {0x10de, 0x200, 0x200, g_ModeFix1},
+    {0x10de, 0x250, 0x25f, g_ModeFix0},
+    {0x121a, 1, 1, g_ModeFix5},
+    {0x121a, 2, 2, g_ModeFix6},
+    {0x121a, 3, 3, g_ModeFix7},
+    {0x121a, 5, 5, g_ModeFix8},
+    {0xffffffff, 0, 0, 0},
+};
+
+D3DADAPTER_IDENTIFIER8 g_CapsId;        // 0xe9bc70
+char g_GhwLine[260];                    // 0xe9c09c
+D3DADAPTER_IDENTIFIER8 g_ModeId;        // 0xe9c1a0: of adapter g_ModeIdAdapter
+unsigned g_ModeIdAdapter;               // 0xe9c5cc
+int g_ModeIdValid;                      // 0xe9c5d0
 
 // 0x5afcd0. Makes the Direct3D object and writes its adapters to the log.
 int GHW::Create()
@@ -250,6 +431,211 @@ int GHW::Log(const char *msg)
 int GHW::GetTexOption()
 {
     return m_TexOption;
+}
+
+// 0x5b1180. Tests a display mode of an adapter: the cards with known
+// problems refuse some sizes, then the first combination of formats of
+// the mode that the device takes. 0, 0xffff800f (no entry of the card
+// allows it), -1 (no format), 0xffff0100 (an unknown mode). The first line
+// is made but not written to the log.
+// near: only the target of the jump of a refused mode (retail: the first
+// "return -1" block, ours: the last one).
+int GHW::ValidateDisplayMode(unsigned adapter, int width, int height, int mode)
+{
+    int found;
+    GCARDFIX *fix;
+    GMODEFIX *m;
+    GDISPFMT *f;
+    int n;
+    int i;
+    int sel;
+
+    found = 0;
+    if (!g_ModeIdValid || g_ModeIdAdapter != adapter) {
+        if (FAILED(m_pD3D->GetAdapterIdentifier(adapter, D3DENUM_NO_WHQL_LEVEL, &g_ModeId)))
+            return -1;
+        g_ModeIdValid = 1;
+        g_ModeIdAdapter = adapter;
+    }
+    sprintf(g_GhwLine, "ValidateDisplayMode:  device:%ld   %ldx%ld  %s\n", adapter, width,
+            height, Ghw_DepthModeName(mode));
+    for (fix = g_CardFix; fix->vendor != 0xffffffff; fix++) {
+        if (g_ModeId.VendorId == fix->vendor && g_ModeId.DeviceId >= fix->devLo
+            && g_ModeId.DeviceId <= fix->devHi) {
+            m = fix->modes;
+            if (m) {
+                for (; m->width != -1; m++) {
+                    if ((m->width == GMODE_ANY || m->width == width)
+                        && (m->height == GMODE_ANY || m->height == height)
+                        && (m->mode == GMODE_ANY || m->mode == mode)) {
+                        if (m->ok)
+                            found = 1;
+                        if (!m->ok)
+                            return -1;
+                    }
+                }
+            }
+            break;
+        }
+    }
+    if (mode == 1 || mode == 0x10) {
+        f = g_Fmt16;
+        n = g_NumFmt16;
+    } else if (mode == 2) {
+        f = g_Fmt16Deep;
+        n = g_NumFmt16Deep;
+    } else if (mode == 3 || mode == 0x20) {
+        f = g_Fmt32;
+        n = g_NumFmt32;
+    } else {
+        return 0xffff0100;
+    }
+    sel = -1;
+    for (i = 0; i < n; i++) {
+        sprintf(g_GhwLine, "Testing display format:   %s  %s  %s\n", Ghw_FormatName(f[i].display),
+                Ghw_FormatName(f[i].back), Ghw_FormatName(f[i].depth));
+        Log(g_GhwLine);
+        if (SUCCEEDED(m_pD3D->CheckDeviceType(adapter, g_DevType, f[i].display, f[i].back, FALSE))
+            && SUCCEEDED(m_pD3D->CheckDeviceFormat(adapter, g_DevType, f[i].display,
+                                                   D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_SURFACE,
+                                                   f[i].depth))
+            && SUCCEEDED(m_pD3D->CheckDepthStencilMatch(adapter, g_DevType, f[i].display,
+                                                        f[i].back, f[i].depth))) {
+            sel = i;
+            break;
+        }
+    }
+    if (sel == -1)
+        return -1;
+    return found ? 0 : 0xffff800f;
+}
+
+// The sample counts 2..16 of multisampling that the device takes (bit n),
+// for the format and the window of the device (inline in GetCaps).
+inline void GHW::CheckAAModes(int *modes)
+{
+    BOOL windowed;
+    D3DFORMAT fmt;
+    unsigned i;
+    HRESULT hr;
+
+    windowed = m_pp.Windowed;
+    fmt = m_pp.BackBufferFormat;
+    *modes = 0;
+    if (m_pD3D) {
+        for (i = 2; i <= 16; i++) {
+            hr = m_pD3D->CheckDeviceMultiSampleType(m_Adapter, g_DevType, fmt, windowed,
+                                                    (D3DMULTISAMPLE_TYPE)i);
+            if (hr == D3D_OK)
+                *modes |= 1 << i;
+            else if (hr != D3DERR_NOTAVAILABLE)
+                Log("Error checking AA modes.\n");
+        }
+    } else {
+        Log("m_pD3D not yet created in CheckAAModes\n");
+    }
+}
+
+// 0x5b13e0. The capabilities of an adapter for the game (GHWCAPS).
+int GHW::GetCaps(GHWCAPS *caps, unsigned adapter)
+{
+    D3DCAPS8 dc;
+    int aa;
+
+    memset(caps, 0, sizeof(GHWCAPS));
+    if (adapter > m_NumAdapters)
+        return 0xffff0100;
+    memset(&dc, 0, sizeof(dc));
+    m_pD3D->GetDeviceCaps(adapter, g_DevType, &dc);
+    caps->m_00 = 1;
+    caps->m_04 = 1;
+    if (dc.MaxTextureWidth)
+        caps->maxTexWidth = dc.MaxTextureWidth;
+    else
+        caps->maxTexWidth = 0x100;
+    if (dc.MaxTextureHeight)
+        caps->maxTexHeight = dc.MaxTextureHeight;
+    else
+        caps->maxTexHeight = 0x100;
+    if (dc.MaxTextureAspectRatio)
+        caps->maxAspect = dc.MaxTextureAspectRatio;
+    else
+        caps->maxAspect = 8;
+    if (dc.MaxSimultaneousTextures)
+        caps->filter = dc.MaxSimultaneousTextures;
+    else
+        caps->filter = 1;
+    caps->stageOps = (dc.TextureOpCaps & (D3DTEXOPCAPS_DISABLE | D3DTEXOPCAPS_SELECTARG2)) != 0;
+    if (m_NoStageOps)
+        caps->stageOps = 0;
+    caps->devCaps1000 = dc.DevCaps & 0x1000;
+    caps->m_20 = m_b0;
+    if (m_MaxTexSize) {
+        if (m_MaxTexSize < caps->maxTexWidth)
+            caps->maxTexWidth = m_MaxTexSize;
+        if (m_MaxTexSize < caps->maxTexHeight)
+            caps->maxTexHeight = m_MaxTexSize;
+    }
+    caps->cubeMap = (dc.TextureCaps >> 11) & 1;
+    caps->volumeMap = (dc.TextureCaps >> 13) & 1;
+    caps->m_2c = 1;
+    caps->win2k = m_OS == 4;
+    caps->devCaps10 = (dc.DevCaps >> 10) & 1;
+    caps->devCaps13 = (dc.DevCaps >> 13) & 1;
+    caps->devCaps15 = (dc.DevCaps >> 15) & 1;
+    caps->streams = dc.MaxStreams != 0;
+    caps->pshaders = (dc.PixelShaderVersion & 0xffff) != 0;
+    caps->vshaders = (dc.VertexShaderVersion & 0xffff) != 0;
+    if (!caps->pshaders)
+        caps->vshaders = 0;
+    caps->blend = dc.MaxVertexBlendMatrixIndex > 0 && dc.MaxVertexBlendMatrices >= 0x18 ? 1 : 0;
+    if (!dc.MaxVertexShaderConst)
+        caps->vshaders = 0;
+    caps->rangeFog = (dc.DevCaps >> 16) & 1;
+    caps->caps2Bit17 = (dc.Caps2 >> 17) & 1;
+    if (m_88)
+        caps->m_58 = 0;
+    else
+        caps->m_58 = 1;
+    if (m_8c)
+        caps->m_64 = 0;
+    else
+        caps->m_64 = 1;
+    if (m_90)
+        caps->m_68 = 1;
+    else
+        caps->m_68 = 0;
+    if (m_94)
+        caps->m_6c = 1;
+    else
+        caps->m_6c = 0;
+    if (m_a0)
+        caps->m_70 = 1;
+    else
+        caps->m_70 = 0;
+    if (m_a4)
+        caps->m_74 = 1;
+    else
+        caps->m_74 = 0;
+    if (m_a8)
+        caps->m_78 = 1;
+    else
+        caps->m_78 = 0;
+    caps->tableFog = (dc.RasterCaps >> 8) & 1;
+    caps->rasterBit20 = (dc.RasterCaps >> 20) & 1;
+    if (adapter == m_Adapter && m_pDevice) {
+        CheckAAModes(&aa);
+        if (aa)
+            aa |= 2;
+        caps->aaModes = aa;
+    }
+    if (m_pDevice && adapter == m_Adapter) {
+        caps->whql = m_Whql;
+        return 0;
+    }
+    if (SUCCEEDED(m_pD3D->GetAdapterIdentifier(adapter, 0, &g_CapsId)))
+        caps->whql = g_CapsId.WHQLLevel != 0;
+    return 0;
 }
 
 // 0x5b1730
