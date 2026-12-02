@@ -117,15 +117,11 @@ void joy_ClearState(void)
     s_Data.bits[9] = 0;
 }
 
-/* near: registers (i in ecx). */
-/* 0x56a8e0 */
+/* 0x56a8e0: the mask first (retail's registers): the index written twice. */
 __inline void joy_SetBit(unsigned int i)
 {
-    DWORD *p = &s_Data.bits[i >> 5];
-    DWORD m = 1 << (i & 31);
-
-    if (!(*p & m))
-        *p |= m;
+    if (!(s_Data.bits[i >> 5] & (1 << (i & 31))))
+        s_Data.bits[i >> 5] |= 1 << (i & 31);
 }
 
 /* 0x56a910 */

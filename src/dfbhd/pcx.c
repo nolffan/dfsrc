@@ -280,9 +280,9 @@ void pcx_Header(void)
     g_ImgHeight = h.ymax - h.ymin + 1;
     g_ImgSize = g_ImgHeight * g_ImgWidth;
     if (g_ImgDepth == 16)
-        g_ImgSize *= 2;
+        g_ImgSize <<= 1;
     else if (g_ImgDepth == 32)
-        g_ImgSize *= 4;
+        g_ImgSize <<= 2;
     g_ImgBits = 8;
 }
 
@@ -314,20 +314,26 @@ void bmp_Flip(unsigned char *p)
     fmem_Free(line);
 }
 
-/* 0x56da80: the size of a .bmp image. */
+/* 0x56da80: the size of a .bmp image.
+ * near: registers (retail keeps the bit count in esi and the colours in
+ * edi; ours computes the second size in edi). */
 void bmp_Header(void)
 {
     BITMAPINFOHEADER h;
+    unsigned int bits;
 
     file_SeekEx(0xe, 0);
     file_ReadEx(&h, sizeof(h));
-    g_ImgBits = h.biBitCount;
+    g_ImgSize = (g_ImgDepth * h.biWidth * h.biHeight) >> 3;
+    bits = h.biBitCount;
     g_ImgWidth = h.biWidth;
     g_ImgHeight = h.biHeight;
     g_ImgColours = h.biClrUsed;
-    if (g_ImgBits < 8)
-        g_ImgDepth = g_ImgBits;
-    g_ImgSize = (g_ImgDepth * h.biHeight * h.biWidth) >> 3;
+    g_ImgBits = bits;
+    if (bits < 8) {
+        g_ImgSize = (bits * h.biWidth * h.biHeight) >> 3;
+        g_ImgDepth = bits;
+    }
     if (!h.biClrUsed)
         g_ImgColours = 256;
 }
