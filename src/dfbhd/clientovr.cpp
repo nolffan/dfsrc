@@ -4,8 +4,10 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x424490..0x4258d0); the
 // twentieth object of the link. The name of the file is ours.
 
+#include <stdio.h>
 #include "object.h"
 #include "client.h"
+#include "game.h"
 
 // A message that waits to be sent (0x71f4e0).
 struct QUEUED {
@@ -67,7 +69,35 @@ int GetPing16(void);
 void SendGameOver(int a, int b, int c);
 }
 
+// An entry of the kill list (0x30 bytes, 0x7c6574).
+struct KILLENTRY {
+    char name[0x28];                            // +0x00
+    int obj;                                    // +0x28, the index of the object
+    int kills;                                  // +0x2c
+};
+
+extern "C" {
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int align, int flags); // 0x52dec0
+}
+
 extern int g_Multiplayer;                                    // 0x9f2188
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_Player;                                     // 0x96c290
+extern int g_7c656c;                                         // 0x7c656c, the page of the list
+extern int g_7c6570;                                         // 0x7c6570, the entries of the kill list
+extern KILLENTRY g_Kills[];                                  // 0x7c6574
+extern int g_7c72cc;                                         // 0x7c72cc
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f21c0;                                         // 0x9f21c0
+extern int g_ReportColor1;                                   // 0x9f366c
+extern int g_ReportColor2;                                   // 0x9f3674
+extern int g_TextColor;                                      // 0x9f3690
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0
+extern FONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_Quit;                                           // 0x9f369c
@@ -95,6 +125,117 @@ short g_Score1;                                              // 0x7c71f4
 int g_Score2;                                                // 0x7c71f8
 int g_Score3;                                                // 0x7c71fc
 int g_GameEvents;                                            // 0x7c71d8
+
+// The name of the class c of a player.
+inline char *ClassName(int c)
+{
+    switch (c) {
+    case 5:
+    case 9:
+        return MenuText("Overlays", "STROVR_CQB");
+    case 6:
+    case 10:
+        return MenuText("Overlays", "STROVR_MEDIC");
+    case 7:
+    case 11:
+        return MenuText("Overlays", "STROVR_SNIPER");
+    case 8:
+    case 12:
+        return MenuText("Overlays", "STROVR_GUNNER");
+    }
+    return MenuText("Overlays", "STROVR_UNKNOWN");
+}
+
+// 0x424f70: the kill list: the kills of each player, in two columns by
+// side (with the class of the players of our side) or in columns of 16,
+// and the ping of each player.
+// near: retail keeps the shared call of the class names at the last case
+// (the default), we at the first.
+void DrawKillList(void)
+{
+    char side;
+    char *cls;
+    int i;
+    PLAYER *pl;
+    int color;
+    int n1;
+    int n2;
+    int x;
+    OBJECT *obj;
+    int teams;
+    int color0;
+    int y;
+    int a, b, c1, c2;
+    char *key;
+    char buf[0x80];
+    char ms[0x40];
+    char tmp[0x200];
+
+    color0 = g_TextColor;
+    pl = 0;
+    key = MenuTextDefault("Overlays", "STROVER_KILLLIST", "!Kill List");
+    DrawTextBox3(&g_Viewport, 100, 0x44, 0x39c, 0x2bc, key, 0xff);
+    sprintf(buf, MenuText("Client", "STRCLI09"));
+    sprintf(ms, MenuTextDefault("Client", "MS", "ms"));
+    DrawViewText(&g_Viewport, 0x200, 0x78, 0, buf, &g_GameFonts[1], color0, 2);
+    teams = 1;
+    if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+        teams = 0;
+    n1 = 0;
+    n2 = 0;
+    cls = 0;
+    for (i = 0; i < g_7c6570; i++) {
+        obj = &g_Objects[g_Kills[i].obj];
+        if (g_Multiplayer)
+            pl = FindPlayerKey(g_PlayerList, (int)obj);
+        if (pl && !pl->used)
+            pl = 0;
+        if (teams) {
+            c1 = g_ReportColor1;
+            c2 = g_ReportColor2;
+            b = 2;
+            a = 1;
+            if (g_9f21c0 > 2 && (g_7c72cc & 0x80)) {
+                a = 3;
+                b = 4;
+                c1 = 0xffffff00;
+                c2 = 0xffff027f;
+            }
+            side = OBJF(obj, char, 0xf6);
+            if (side == a) {
+                x = 0x82;
+                y = (n1 - g_7c656c * 17) * 28 + 0xa0;
+                n1++;
+                color = c1;
+            } else if (side == b) {
+                x = 0x200;
+                y = (n2 - g_7c656c * 17) * 28 + 0xa0;
+                n2++;
+                color = c2;
+            } else
+                continue;
+            if (side == OBJF(g_Player, char, 0xf6)) {
+                cls = ClassName(OBJF(obj, int, 0x244));
+            }
+        } else {
+            x = (i / 16) * 250 + 0x82;
+            y = (i % 16 - g_7c656c * 17) * 28 + 0xa0;
+            color = color0;
+        }
+        sprintf(buf, "%02ld #%02ld %s", i + 1, g_Kills[i].kills, g_Kills[i].name);
+        if (cls) {
+            sprintf(tmp, " (%s)", cls);
+            strcat(buf, tmp);
+            cls = 0;
+        }
+        if (pl && pl->unknown24) {
+            sprintf(tmp, " [%ld%s]", pl->unknown24, ms);
+            strcat(buf, tmp);
+        }
+        if (y >= 0xa0 && y <= 0x27c)
+            DrawViewTextFlags(&g_Viewport, x, y, 0, buf, &g_GameFonts[1], color, 0, 0x100);
+    }
+}
 
 // 0x425380: the overlay of the multiplayer game: the scores (mode 0) or
 // the kill list (mode 1).

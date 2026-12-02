@@ -160,19 +160,17 @@ void UpdateRipples(int x, int y, int z)
     }
 }
 
-// 0x5370e0 (near: the order of the first computations): the sun at the
-// height elev (in degrees) and the distance
+// 0x5370e0: the sun at the height elev (in degrees) and the distance
 // dist.
 void SetSun(int elev, int dist)
 {
     int a;
     int r;
 
-    a = (90 - elev) * 65536 / 360;
+    a = (90 - elev) * 65536 / 360 << 16;
     g_Sun.dist = dist;
     g_Sun.elev = elev;
     r = ((dist * 1000) << 16) / 60 / 60 / 65;
-    a <<= 16;
     g_Sun.angle = a;
     {
         int c, s;
@@ -234,16 +232,15 @@ void CBitStream::SetData(char *p, int n)
     owned = 0;
 }
 
-// 0x537350 (near: retail loads byte before it shifts bits)
+// 0x537350
 void CBitStream::Seek(int byte, int bits)
 {
     if (bits > 8) {
-        pos = byte + (bits >> 3);
-        bit = bits & 7;
-    } else {
-        pos = byte;
-        bit = bits;
+        byte += bits >> 3;
+        bits &= 7;
     }
+    pos = byte;
+    bit = bits;
 }
 
 // 0x537390

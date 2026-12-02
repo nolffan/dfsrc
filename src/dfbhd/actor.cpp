@@ -82,7 +82,7 @@ extern CActor *g_Actors;                                     // 0xb5a478
 CINEMAPOINT g_CinemaPoint1;                                  // 0x41a710 (its initialiser)
 CINEMAPOINT g_CinemaPoint2;                                  // 0x41a720
 CINEMAPOINT g_CinemaPoint3;                                  // 0x41a730
-int g_CinemaTime;                                            // 0x718174
+int g_ActorTime;                                            // 0x718174
 CINEMASETTINGS g_CinemaSettings;                             // 0x718178 (0x41a740)
 CINEMAPOINT g_CinemaPoint4;                                  // 0x41a780
 CINEMAPOINT g_CinemaPoint5;                                  // 0x41a790
@@ -106,7 +106,7 @@ CActor *FindActor(int id)
 
     for (a = g_Actors; a; a = a->next) {
         if (a->Type() == 3 && a->id == id) {
-            age = g_CinemaTime - a->time;
+            age = g_ActorTime - a->time;
             if ((age >= 0 && age < best) || !found) {
                 found = a;
                 best = age;

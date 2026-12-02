@@ -69,6 +69,9 @@ int g_NumShadows;                                            // 0xe0ca70
 IUnknown *g_ShadowVB;                                        // 0xe0cafc
 IUnknown *g_ShadowIB;                                        // 0xe0d3a0
 int g_ShadowDepth;                                           // 0xe0caa0
+GMaterial *g_ShadowMat0;                                     // 0xe0ca74
+GMaterial *g_ShadowMat1;                                     // 0xe14290
+GMaterial *g_ShadowMat2;                                     // 0xe0ca7c
 extern int g_DepthFormat;                                    // 0xe9f74c
 int g_ShadowLights;                                          // 0xe0ca84
 int g_ShadowTime;                                            // 0xe0cb00
@@ -94,6 +97,7 @@ int g_ShadowTimes2[8];                                       // 0xe0d3a4
 
 extern "C" {
 void PrepareShadows(void);                                   // 0x534d30
+void InitShadowZTex(void);
 void DrawShadowTarget(int i, OBJECT *obj, MODEL *model);     // 0x535570
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
 }
@@ -156,7 +160,7 @@ void SHADOW::MakeGrid()
 // 0x534610: the vertex buffer of the grids and the index buffer of the
 // grids of the 20 sizes (n x n cells, two triangles each): the first
 // index, the number of triangles and of vertices of each size.
-void CreateShadowBuffers(void)
+void InitShadowStates(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     WORD *p;
@@ -228,6 +232,78 @@ void InitShadowLight(void)
     memset(g_ShadowUsed, 0, sizeof(g_ShadowUsed));
     l = 1.0f / D3DXVec3Length(&g_ShadowSun);
     g_ShadowSun *= l;
+}
+
+// 0x5348e0: the depth texture of the shadows ("shadowztex", 32 x 4: grey
+// at column 16 and black after it in the three first rows, white else)
+// and the materials that draw with it.
+void InitShadowZTex(void)
+{
+    DWORD tex[4 * 32];
+    GSTAGEDESC d;
+    int y, x;
+
+    for (y = 0; y < 4; y++) {
+        for (x = 0; x < 32; x++) {
+            if (y < 3 && x >= 16) {
+                if (x == 16)
+                    tex[y * 32 + x] = 0xff808080;
+                else if (x > 16)
+                    tex[y * 32 + x] = 0xff000000;
+            } else
+                tex[y * 32 + x] = 0xffffffff;
+        }
+    }
+    g_DepthFormat = g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1);
+    g_ShadowMat0 = Ghw_CreateMaterial(0, 0x1000600);
+    memset(&d, 0, sizeof(d));
+    d.color[3] = 1;
+    d.color[1] = 9;
+    d.color[2] = 1;
+    d.color[0] = 2;
+    d.stage0.state[4] = 7;
+    d.stage0.state[6] = 2;
+    d.stage0.state[7] = 0;
+    d.stage0.state[0] = 2;
+    d.stage0.state[2] = 2;
+    d.stage0.state[3] = 0;
+    d.stage1.state[4] = 7;
+    d.stage1.state[6] = 2;
+    d.stage1.state[7] = 1;
+    d.stage1.state[0] = 4;
+    d.stage1.state[2] = 2;
+    d.stage1.state[3] = 1;
+    g_ShadowMat1 = Ghw_NewStageMaterial2(0, (GTexture *)g_ShadowDepth, &d, 0x1520000);
+    if (g_ShadowMat1) {
+        g_ShadowMat1->Set44(1, 0, 0, 0);
+        g_ShadowMat1->SetStage(0, 0xc, 0xa);
+        g_ShadowMat1->SetStage(1, 0xc, 0xb);
+    }
+    memset(&d, 0, sizeof(d));
+    d.color[3] = 1;
+    d.color[1] = 9;
+    d.color[2] = 1;
+    d.color[0] = 3;
+    d.stage0.state[4] = 2;
+    d.stage0.state[6] = 2;
+    d.stage0.state[7] = 0;
+    d.stage0.state[0] = 2;
+    d.stage0.state[2] = 2;
+    d.stage0.state[3] = 0;
+    d.stage1.state[4] = 7;
+    d.stage1.state[6] = 2;
+    d.stage1.state[7] = 1;
+    d.stage1.state[0] = 4;
+    d.stage1.state[2] = 2;
+    d.stage1.state[3] = 1;
+    d.stage2.state[4] = 7;
+    d.stage2.state[6] = 0;
+    d.stage2.state[7] = 1;
+    d.stage2.state[0] = 2;
+    d.stage2.state[2] = 1;
+    d.stage2.state[3] = 1;
+    g_ShadowMat2 = Ghw_NewStageMaterial2(0, (GTexture *)g_ShadowDepth, &d, 0x1100000);
+    g_ShadowMat2->Set44(1, 0, 0, 0);
 }
 
 // 0x534af0: the material of a texture of the shadows.

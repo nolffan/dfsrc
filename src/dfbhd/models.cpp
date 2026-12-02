@@ -189,7 +189,7 @@ extern unsigned int g_WeatherSeed;                           // 0x64c1a4
 extern "C" {
 void FPlaceMatrixEx(D3DXMATRIX *m, PLACE *place, int scale); // 0x55dcd0 (fixmath.cpp)
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
-void DrawSplashes(void);
+void DrawRainSplashes(void);
 }
 
 #pragma warning(disable: 4035)
@@ -222,7 +222,7 @@ inline int WeatherDot(VECTOR *a, VECTOR *b)
 // near: the schedule of the loop (retail loads the angles of the eye first
 // and keeps the copy of &sun before the start of s), and `len <<= 8' is a
 // shift in memory for us, in ecx for retail.
-void DrawSplashes(void)
+void DrawRainSplashes(void)
 {
     CModel *model;
     VECTOR sun;

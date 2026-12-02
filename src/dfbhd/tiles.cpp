@@ -43,7 +43,7 @@ void Unknown4f4ff0(void);                                    // 0x4f4ff0
 void Unknown496b20(void);                                    // 0x496b20
 void Unknown4f50c0(void);                                    // 0x4f50c0
 void Unknown4981b0(void);                                    // 0x4981b0
-void Unknown5348e0(void);                                    // 0x5348e0
+void InitShadowZTex(void);                                    // 0x5348e0
 void Unknown534810(void);                                    // 0x534810
 }
 
@@ -184,7 +184,7 @@ void LoadTerrainPart(int part)
         return;
     case 1:
         if (g_ShadowLevel > 0)
-            Unknown5348e0();
+            InitShadowZTex();
         return;
     case 2:
         g_Lod.LoadTextures();

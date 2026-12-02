@@ -191,7 +191,7 @@ void RSTREAM::Reset(int i)
         usage = D3DUSAGE_WRITEONLY;
         lock = 0;
     } else {
-        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC;
         lock = D3DLOCK_NOOVERWRITE;
     }
     count = 0;
@@ -341,22 +341,24 @@ int GetStreamTile(int i, int id, int unused, RTILEINFO *out)
 }
 
 // 0x5381c0
-// near: retail loads the counter of the memory before it clears the
-// buffer.
 void FreeStreams(void)
 {
     int i;
 
     for (i = 0; i < 4; i++) {
         if (g_StreamPool[i].vb) {
-            g_StreamPool[i].vb->Release();
-            g_StreamPool[i].vb = 0;
-            g_StreamMem.vb -= g_StreamPool[i].vbsize;
+            RSTREAM *st = &g_StreamPool[i];
+
+            st->vb->Release();
+            st->vb = 0;
+            g_StreamMem.vb -= st->vbsize;
         }
         if (g_StreamPool[i].ib) {
-            g_StreamPool[i].ib->Release();
-            g_StreamPool[i].ib = 0;
-            g_StreamMem.ib -= g_StreamPool[i].ibsize;
+            RSTREAM *st = &g_StreamPool[i];
+
+            st->ib->Release();
+            st->ib = 0;
+            g_StreamMem.ib -= st->ibsize;
         }
         memset(&g_StreamPool[i], 0, sizeof(RSTREAM));
     }
