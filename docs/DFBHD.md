@@ -497,6 +497,9 @@ linkage has no unwind state for its own `new` expressions either
   `x += -x * k` is folded to `x * (1 - k)` (`GRMINST::Unknown4f6260`
   0x4f6260).
 
+* (P9, X2) Two calls in the branches of an `if` that differ only in their last arguments share one call (VC6 pushes the common arguments after the branch) when the value of a common argument is set after the other locals (`f = font->font; fl = 0; color = ...;`); set first, it gives two calls (`DrawFontTextA` 0x4f6d50, `DrawFontText2A`, `DrawFontText3A`).
+* (P9, X2) Of `float w = (float)(a - b); float h = (float)(c - d);` VC6 loads both with `fild` before the first use; retail's `fild` of h after the first product of w comes from `w = ...; fx = ... * w ...; h = ...;` in that order (`CTextFade::Draw` 0x4f2620).
+* (P9, X2) A sum of three products of fields and a matrix (`l->x * m[0] + l->y * m[4] + l->z * m[8] + m[12]`) is computed in the order z, y, x (`Unknown4ec190` 0x4ec190); a sum of a parameter and many fields with a separate local for the sum (`sum = a; ... sum += ...; return sum;`) lets the down counter of the loop take the home slot of a (`Unknown467290` 0x467290).
 * (P9) A `new` of a class whose constructor is not inlined gets an
   unwind state (an EH frame in a function of C++ linkage) only when the
   constructor is defined after the function in the file; defined before
@@ -979,7 +982,7 @@ two sides are identical at the retail addresses).
 | 0x4f3140..0x4f37f0 | `lod.cpp` (ours) | renderer | .bss 0xb5ba88..0xb5baf4, strings 0x64a598..0x64a598 | XCU block 0x4f3140 opens it; literal cut; LOD_FRAC, HULL; probable; P9, written; X2 pass: `CLod::Fill` 0x4f3300 identical | 14 |
 | 0x4f37f0..0x4f43e0 | `hull.cpp` (ours) | renderer | .bss 0xb5bf00..0xb62318, strings 0x64ae78..0x64ae78 | XCU 0x4f37f0 opens it; HULL; probable; P9, written | 19 |
 | 0x4f43e0..0x4f6150 | `sky.cpp` (ours) | renderer | .bss 0xb63320..0xb63df4, strings 0x64b288..0x64b428 | literal cut; cld_day1.pcx, fsun.3di, env/trn, water_opacity, lightning_rgb, terrain_rgb; probable; P9, written | 17 |
-| 0x4f6150..0x4f75e0 | `grm.cpp` (ours) | renderer | .bss 0xb63df8..0xb78a34, strings 0x64b430..0x64b430 | XCU block 0x4f6150 opens it; literal cut; .GRM, .MDT, .TGA (PathAddExtension), basetexture, eyetexture; probable; P9, written; X2 pass: the text box `Unknown4f7120` 0x4f7120 identical; todo 0x4f7360 (it calls the GFont method 0x5aea60, which glib.h does not declare) | 44 |
+| 0x4f6150..0x4f75e0 | `grm.cpp` (ours) | renderer | .bss 0xb63df8..0xb78a34, strings 0x64b430..0x64b430 | XCU block 0x4f6150 opens it; literal cut; .GRM, .MDT, .TGA (PathAddExtension), basetexture, eyetexture; probable; P9, written; X2 pass: the text box `Unknown4f7120` 0x4f7120, `DrawFontTextA` 0x4f6d50, `DrawFontText2A` 0x4f6e40, `DrawFontText3A` 0x4f6f30 identical; todo 0x4f7360 (it calls the GFont method 0x5aea60, which glib.h does not declare) | 44 |
 | 0x4f75e0..0x4f8500 | `eyes.cpp` (ours) | renderer | .bss 0xb79230..0xb79a30, strings 0x64b43c..0x64b4dc | XCU 0x4f75e0 opens it; .MDT/.TGA, eyelimits, eyetexture, basetexture; probable; P9, written | 12 |
 | 0x4f8500..0x4f8ec0 | `rendutil.cpp` (ours) | renderer | .bss 0xb79e28..0xb79e34, strings 0x64b4e8..0x64b4e8 | literal cut; "xxx"; no other literals; uncertain; P9, written | 6 |
 | 0x4f8ec0..0x4f9f30 | `gsys.cpp` (ours) | renderer | .bss 0xb79ff8..0xb7fe54, strings 0x64b50c..0x64b530 | XCU block 0x4f8ec0 (7 entries) opens it; ReflectRamp, gsys_phong, GSysGray, GSysClip; probable; P9, written; X2 pass: the textures of GSys `Unknown4f92c0` 0x4f92c0 written (near: `a * 0xffff00` leaves the inner loop); todo 0x4f9790 (it calls the GEnvCube methods 0x5b5ce0 and 0x5b6230, which glib.h does not declare) | 32 |

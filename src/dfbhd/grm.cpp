@@ -495,17 +495,17 @@ void DrawFontText3(GAMEFONT *font, int x, int y, char *text, int color, int flag
 
 #pragma auto_inline(on)
 
-// 0x4f6d50: the same with the alpha of the colour. near (also 0x4f6e40,
-// 0x4f6f30): retail pushes the z in the branches and shares the rest of
-// the call (with `fl | 4` in esi); ours has two calls.
+// 0x4f6d50: the same with the alpha of the colour. The colour is set after
+// f and fl (as in DrawFontText): then VC6 shares the call of the two
+// branches, as retail.
 void DrawFontTextA(GAMEFONT *font, int x, int y, char *text, int color, int flags)
 {
     GFont *f;
     DWORD fl;
 
-    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     f = font->font;
     fl = 0;
+    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     if (flags & 0x100)
         fl = 0x100;
     if (flags & 2)
@@ -522,9 +522,9 @@ void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int fla
     GFont *f;
     DWORD fl;
 
-    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     f = font->font;
     fl = 1;
+    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     if (flags & 0x100)
         fl = 0x101;
     if (flags & 2)
@@ -541,9 +541,9 @@ void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int fla
     GFont *f;
     DWORD fl;
 
-    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     f = font->font;
     fl = 2;
+    color = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
     if (flags & 0x100)
         fl = 0x102;
     if (flags & 2)
