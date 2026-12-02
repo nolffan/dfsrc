@@ -475,6 +475,7 @@ dfbhd.exe	sub_4230d0
 dfbhd.exe	sub_423130
 dfbhd.exe	sub_423170
 dfbhd.exe	sub_423340
+dfbhd.exe	sub_4234a0
 dfbhd.exe	sub_4234f0
 dfbhd.exe	sub_423580
 dfbhd.exe	sub_423710
@@ -3900,6 +3901,7 @@ dfbhdlc.exe	sub_422ee0
 dfbhdlc.exe	sub_422f40
 dfbhdlc.exe	sub_422f80
 dfbhdlc.exe	sub_423150
+dfbhdlc.exe	sub_4232b0
 dfbhdlc.exe	sub_423300
 dfbhdlc.exe	sub_423390
 dfbhdlc.exe	sub_423520

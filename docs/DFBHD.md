@@ -223,9 +223,10 @@ linkage has no unwind state for its own `new` expressions either
   `client.h`; `BuildJoin` 0x422cd0 is identical). When the first write
   is the text, retail computes `end - p` (`lea (%esi,%eax),%ecx; sub
   %esi,%ecx`) and our compilers (all revisions 8168..9782) fold it to
-  `size` (`BuildText` 0x4234a0). The cause is not known; it is probably
-  the same as that of the message reads (`MSGREAD`): retail reads at
-  `-n(p)` after `p += n` and keeps the last, dead increment.
+  `size` (`BuildText` 0x4234a0). The cause is the same as that of the
+  message reads: a trace of `end` (`MSGTRACE(end)`, below) before the
+  first write keeps `end - p`. `BuildText` is identical with `char *end
+  = buf + size; char *p = buf; MSGTRACE(end); PutText(p, end, s);`.
 * `if (c) f(a); else f(b);` gives two pushes and one call (`push a; jmp;
   push b; call`), `f(c ? a : b)` a register (`ExpandAB` 0x423a30). The
   first branch of an `if` is the one after the conditional jump: write

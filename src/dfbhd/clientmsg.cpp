@@ -1682,7 +1682,7 @@ int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 }
 
 // 0x422e70: the state of an object that is alive (0x485cc0 writes it).
-// near: retail computes end - p; ours folds it to size.
+// near: the registers of len (MSGTRACE(end) gives the end - p of retail).
 int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 {
     char *p;
@@ -1698,7 +1698,8 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a)
         return 0;
     p = buf;
     end = buf + size;
-    if (WriteObjState(obj, tmp, 0x400, a, &len) >= 0 && end - p >= len) {
+    MSGTRACE(end);
+    if (WriteObjState(obj, tmp, 0x400, a, &len) >= 0 && len <= end - p) {
         memcpy(p, tmp, len);
         p += len;
     }
@@ -1904,12 +1905,12 @@ int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
 }
 
 // 0x4234a0: a text.
-// near: retail computes end - p at the start; ours folds it to size.
 int BuildText(char *buf, int size, char *s)
 {
+    char *end = buf + size;
     char *p = buf;
-    char *end = p + size;
 
+    MSGTRACE(end);
     PutText(p, end, s);
     return p - buf;
 }
