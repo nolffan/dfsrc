@@ -13,7 +13,10 @@
 #include "pilot.h"
 
 extern int g_a78f10;                                         // 0xa78f10 (pilot.h)
-extern int g_872144;                                         // 0x872144
+extern int g_LoadoutMenu;                                    // 0x872144 (loadout.cpp)
+extern char *g_LoadoutNames;                                 // 0x8700a4 (loadout.cpp)
+extern char g_MapName[];                                     // 0x9f1f62
+extern int g_95b804;                                         // 0x95b804
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_IsServer;                                       // 0x9f2188
 extern int g_Multiplayer;                                    // 0x9f2190
@@ -136,7 +139,8 @@ void menus_Backmp(BUTTONPRIM *b, int state)
 }
 
 // 0x4df900: may the player play the campaigns (all of them for the
-// pilot CS_SUPERFUZZY)?
+// pilot CS_SUPERFUZZY)? Not inlined into initnewgame (the inline budget).
+#pragma auto_inline(off)
 int CampaignsOpen(void)
 {
     CAMPAIGN *c;
@@ -158,6 +162,7 @@ int CampaignsOpen(void)
     }
     return 0;
 }
+#pragma auto_inline(on)
 
 // 0x4df9a0: the button "briefing_adjust".
 void briefing_adjust(BUTTONPRIM *b, int state)
@@ -510,7 +515,7 @@ void newgame_Start(BUTTONPRIM *b, int state)
             }
             g_a78f10 = 0;
         }
-        g_872144 = 0;
+        g_LoadoutMenu = 0;
         SavePlayers();
         menus_StopSound();
         SetGameOptions();
@@ -642,6 +647,76 @@ int ParseMisList(TOKENS *t)
         break;
     }
     return 0;
+}
+
+// 0x4e1220: the screen "initnewgame": the list of the missions (of the
+// names in its data, or of SELECT_MISSION), the saved games, the loadout
+// of the pilot and the campaigns that it may play; the first time that
+// all the campaigns are open, the credits and the movie of the end.
+void initnewgame(SCREENITEM *s)
+{
+    char *p, *text;
+    char list[64];
+    int max, i;
+
+    g_a34718 = g_a0338c;
+    if (g_a78f10)
+        g_a78f10 = 0;
+    g_a78e8c = 1;
+    g_a35fb4 = 0;
+    g_a35884 = -1;
+    g_NumSaves = Unknown4e08d0(0xfe800000);
+    if (CampaignsOpen() && !g_Pilot->unknown3544) {
+        g_Pilot->unknown3544 = 1;
+        SavePlayers();
+        if (g_Pilot->unknown23f0) {
+            ScreenGoto("Credits");
+            PlayMovie("dfbhdo.BIK");
+            g_ScreenChanged = 1;
+            return;
+        }
+    }
+    if (g_LoadoutMenu) {
+        g_LoadoutMenu = 0;
+        if (g_CurMission) {
+            g_a35fb4 = CountSaves(g_Options.player_index, g_CurMission->name);
+            text = g_CurMission->brief[0] ? g_CurMission->brief : g_CurMission->brief2;
+            txt_SetBuffer("tSP_MisBrief", text, strlen(text), menus_TextDone, menus_TextDone);
+        }
+    } else {
+        g_CurMission = 0;
+        g_a3f5b8 = 0;
+        text = string_Find("SELECT_MISSION");
+        if (text && (text = ((STRINGPRIM *)text)->text) != 0)
+            txt_SetBuffer("tSP_MisBrief", text, strlen(text), menus_TextDone, menus_TextDone);
+        g_a35800 = 0;
+        g_a3f5fc = 0;
+        strcpy(list, s->u.cb.data);
+        p = strtok(list, ",");
+        if (p)
+            Unknown4e1020(0, p, 2);
+        p = strtok(0, ",");
+        if (p)
+            Unknown4e1020(0, p, 1);
+        g_MapName[0] = 0;
+    }
+    g_LoadoutNames = g_Pilot->loadout[0];
+    SetLoadout(g_LoadoutNames);
+    Unknown4e1180(g_Pilot->loadout[0]);
+    g_a03394 = g_NumSaves;
+    max = 1;
+    for (i = 0; i < g_a78e88; i++) {
+        if (g_Campaigns[i].num > max)
+            max = g_Campaigns[i].num;
+    }
+    if (g_95b804)
+        g_Pilot->numCampaigns = max;
+    else
+        g_Pilot->numCampaigns = 1;
+    if (g_Pilot->campaign > g_Pilot->numCampaigns)
+        g_Pilot->campaign = 1;
+    if (g_Pilot->campaign <= 0)
+        g_Pilot->campaign = 1;
 }
 
 // 0x4e14a0: the screen "uninitnewgame": the pictures of the missions.

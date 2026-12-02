@@ -75,6 +75,121 @@ int browse_UpdateImage(void)
     return 1;
 }
 
+// The record of the current menu (dbf.cpp): +0x2c is a function here.
+struct MENUREC {
+    char name[0x20];                            // +0x00
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int unknown28;                              // +0x28
+    void (*unknown2c)(void);                    // +0x2c
+};
+extern MENUREC *g_CurMenu;                                   // 0xa02250 (dbf.cpp)
+extern int g_a78f98;                                         // 0xa78f98, the update runs
+extern char g_a78f58[];                                      // 0xa78f58, the screen after the login
+extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
+extern char g_LocalPort[];                                   // 0x9dda70
+extern char g_9dda90[];                                      // 0x9dda90
+extern char g_MasterAddr[];                                  // 0x9ddab0
+extern char g_MasterPort[];                                  // 0x9ddad0
+extern char g_MasterKey[];                                   // 0x9ddaf0
+extern int g_IsServer;                                       // 0x9f2188
+extern int g_9f218c;                                         // 0x9f218c
+extern int g_Multiplayer;                                    // 0x9f2190
+extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_aa7a48;                                         // 0xaa7a48
+extern int g_aa7a4c;                                         // 0xaa7a4c
+extern "C" {
+unsigned int Crc32(char *p, int n);                          // 0x4c6010 (tokfile.cpp)
+void Unknown4b8fb0(void);                                    // 0x4b8fb0
+void Unknown56f1a8(char *url);                               // 0x56f1a8: the browser opens the address
+void Unknown56f1ae(char *name, char *value, int size);       // 0x56f1ae: a meta value of the page
+void Unknown56f1b4(char *title);                             // 0x56f1b4: the title of the page
+}
+void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size); // 0x4e1e50
+
+// 0x4e1b90 (near: our compiler puts the test of the CRC before the page
+// GOODCRC, retail after the page BADCRC): the title of the page of the browser: "UC=" starts the update
+// (a retail bug: the command line is made, but not run), "UK=" compares
+// the CRC of df3.cmd with its value and opens the page GOODCRC or BADCRC,
+// "NK=" is the login of NovaWorld: the multiplayer game starts.
+int Unknown4e1b90(void)
+{
+    char title[0x100] = "";
+    char good[0x400];
+    char bad[0x400];
+    char *p;
+    HANDLE h;
+    DWORD size, read;
+    char *buf;
+    unsigned int crc;
+    int fail;
+
+    Unknown56f1b4(title);
+    if (strstr(title, "UC=")) {
+        if (!g_a78f98) {
+            g_a78f98 = 1;
+            sprintf(title, "update.exe %lu /force /log", g_hWnd);
+            if (!g_af65550) {
+                g_a78f98 = 0;
+                ShowWindow(g_hWnd, SW_RESTORE);
+            }
+        }
+        txt_SetBuffer("tNWTitle", "NW", 0x80, menus_TextDone, menus_TextDone);
+        return 1;
+    }
+    p = strstr(title, "UK=");
+    if (p) {
+        fail = 1;
+        sscanf(p + 3, "%x", &crc);
+        bad[0] = 0;
+        good[0] = 0;
+        Unknown56f1ae("GOODCRC", good, 0x400);
+        Unknown56f1ae("BADCRC", bad, 0x400);
+        h = CreateFile("df3.cmd", GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+        if (h != INVALID_HANDLE_VALUE) {
+            size = GetFileSize(h, 0);
+            if (size != (DWORD)-1) {
+                buf = (char *)malloc(size);
+                if (buf) {
+                    ReadFile(h, buf, size, &read, 0);
+                    if (size == read && crc == Crc32(buf, size))
+                        fail = 0;
+                    free(buf);
+                }
+            }
+            CloseHandle(h);
+            if (fail) {
+            } else {
+                if (good[0])
+                    Unknown56f1a8(good);
+                return 1;
+            }
+        }
+        if (bad[0])
+            Unknown56f1a8(bad);
+        return 1;
+    }
+    if (strstr(title, "NK=")) {
+        Unknown56f1a2(0);
+        g_IsServer = 1;
+        g_ReplayLevelOn = 1;
+        g_Multiplayer = 0;
+        g_9f218c = 1;
+        g_9f52bc = 0;
+        Unknown4b8fb0();
+        browse_ParseLogin(title, g_LocalAddr, g_LocalPort, g_9dda90, g_MasterAddr, g_MasterPort, g_MasterKey, 0x20);
+        g_aa7a4c = 0;
+        g_aa7a48 = 0;
+        g_a34718 = g_a0338c;
+        ScreenGoto(g_a78f58);
+        if (g_CurMenu->unknown2c)
+            g_CurMenu->unknown2c();
+        return 1;
+    }
+    return 1;
+}
+
 // 0x4e1e50: the login of NovaWorld from the address that the browser
 // opens: "NK=" (the key and ":port", coded with a key text), "CK=" (coded),
 // "NI=", "NP=" and "BK=", each up to the next '&'.

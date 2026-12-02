@@ -313,6 +313,68 @@ void ChatSend4(char *text)
     }
 }
 
+class GFont;
+struct GAMEFONT {                               // (render1.h)
+    GFont *font;
+    float sx;
+    float sy;
+};
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
+extern "C" {
+int CountLines(GAMEFONT *font, char *text, int width, int indent); // 0x4f6fa0 (grm.cpp)
+void GetScoreTab(int i, int *a, int *b);                     // 0x51de20
+}
+
+// 0x462cb0: a text in the log of the messages (log 0) and, broken into
+// lines of the width of the score tab, in log 2; the new lines stay at
+// least 0xba frames longer than the last one. near: registers (retail
+// keeps time in ebx), and retail walks the lines of log 2 with an offset in
+// the home slot of text.
+void ShowText(char *text, int color, int time)
+{
+    LOGLINE *l;
+    char *p, *dst;
+    int x1, x2, y;
+    int n, i, count;
+
+    for (i = 39; i >= 1; i--)
+        g_TextLogs[0].lines[i] = g_TextLogs[0].lines[i - 1];
+    memset(&g_TextLogs[0].lines[0], 0, sizeof(LOGLINE));
+    n = strlen(text);
+    if (n >= 0x78)
+        n = 0x77;
+    for (i = 0; i < n; i++)
+        g_TextLogs[0].lines[0].text[i] = text[i];
+    g_TextLogs[0].lines[0].color = color;
+    g_TextLogs[0].lines[0].time = time;
+    GetScoreTab(2, &x2, &y);
+    GetScoreTab(1, &x1, &y);
+    x1 -= 4;
+    count = CountLines(&g_GameFonts[1], text, x2 - x1, 0);
+    for (i = 39 - count; i >= 0; i--)
+        g_TextLogs[2].lines[i + count] = g_TextLogs[2].lines[i];
+    memset(g_TextLogs[2].lines, 0, count * sizeof(LOGLINE));
+    g_TextLogs[2].lines[0].time = time;
+    if (time < g_TextLogs[2].lines[1].time + 0xba)
+        g_TextLogs[2].lines[0].time = g_TextLogs[2].lines[1].time + 0xba;
+    p = text;
+    for (x1 = count; x1; x1--) {
+        n = strlen(p) + 1;
+        if (n >= 0x78)
+            n = 0x77;
+        l = &g_TextLogs[2].lines[x1 - 1];
+        if (x1 == count) {
+            dst = l->text;
+        } else {
+            strcpy(l->text, "  ");
+            dst = l->text + strlen("  ");
+        }
+        for (i = 0; i < n; i++)
+            dst[i] = *p++;
+        l->color = color;
+    }
+}
+
 // 0x462c60: the lines of the logs stay one frame less.
 void TickTextLogs(void)
 {

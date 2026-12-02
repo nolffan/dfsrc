@@ -411,6 +411,9 @@ Sources: `src/dfbhd/`.
 * `ObjectEffects` (0x46c230, `terrain.cpp`) tests `obj` for 0, but then
   reads `obj->flags` without the test.
 * `Unknown4e7400` (0x4e7400, `mnustats.cpp`), the texts of the statistics of the pilot: its loop clears the first text of the multiplayer statistics eleven times, not each of the eleven texts.
+* `CTextFade::Draw` (0x4f2620, P9 `cinema.cpp`): for a font index below 0 that is not -1, -2 or -3, the pointer to the font has no value (it is the stack slot of the width of the box).
+* `Unknown4f7120` (0x4f7120, P9 `grm.cpp`), the text in a box: it reads `font->sx` and `font->font` before it tests `font` for 0.
+* `Unknown4e1b90` (0x4e1b90, P8 `mnucursor.cpp`), the title of the page of the browser: for "UC=" it makes the command line of `update.exe` with `sprintf`, but nothing runs it.
 
 ## The mod tools
 

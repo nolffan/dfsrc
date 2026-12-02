@@ -461,6 +461,8 @@ void SP_changeloadout(BUTTONPRIM *b, int state);             // 0x4e0480
 void mis_UseDefaultLoadout(BUTTONPRIM *b, int state);        // 0x4e04d0
 void loadsavedgame(BUTTONPRIM *b, int state);                // 0x4e0560
 void newgame_PreStartJump(BUTTONPRIM *b, int state);         // 0x4e05a0
+int Unknown4e08d0(int a);                                    // 0x4e08d0: the missions, their count
+void initnewgame(SCREENITEM *s);                             // 0x4e1220
 void uninitnewgame(void);                                    // 0x4e14a0
 void newgame_LoadGame(BUTTONPRIM *b, int state);             // 0x4e14f0
 void exitLoadGameSP(void);                                   // 0x4e1540
