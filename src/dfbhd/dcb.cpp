@@ -110,7 +110,7 @@ void Unknown51e070(void);                                    // 0x51e070
 void Unknown51e0a0(short a, char b, char c, char d);         // 0x51e0a0
 void Unknown5382e0(short a, char b, char c, int d, int e, int f, int g, int h); // 0x5382e0
 void SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
-int FindSound(char *name, void *cache);                      // 0x562a40
+int FindSoundSet(char *name, void *sets);                    // 0x562a40
 void PlayerSay(int id, char *text, int unknown);             // 0x442c90
 void MsgMapHeader(int from, char *msg);
 void MsgRespawn(int from, char *msg);
@@ -479,6 +479,7 @@ void MsgUnknown41b1c0(int from, char *msg)
     int f = MSGREAD(p, int);
     int g = MSGREAD(p, unsigned char) << 24;
     int h = MSGREAD(p, unsigned char) << 24;
+    MSGTRACE(p);
 
     Unknown5382e0(a, b, c, d, e, f, g, h);
 }
@@ -490,7 +491,8 @@ void MsgUnknown41b230(int from, char *msg)
     short a = MSGREAD(p, short);
     char b = MSGREAD(p, char);
     char c = MSGREAD(p, char);
-    char d = MSGREAD(p, char);
+    MSGTRACE(p);
+    char d = *p;
 
     Unknown51e0a0(a, b, c, d);
 }
@@ -556,6 +558,7 @@ void MsgNewDcb(int from, char *msg)
         OBJF(obj, char, 0x285) = MSGREAD(p, char);
         OBJF(obj, char, 0x284) = MSGREAD(p, char);
         s = MSGREAD(p, short);
+        MSGTRACE(p);
         if (s)
             obj->attached = &g_Objects[s - 1];
     }
@@ -618,7 +621,7 @@ void MsgSound(int from, char *msg)
         pos.y = MSGREAD(p, int);
         pos.z = MSGREAD(p, int);
         sound = MSGREAD(p, unsigned short);
-        s = FindSound(p, g_SoundCache);
+        s = FindSoundSet(p, g_SoundCache);
         SpawnEffect(0, 0, &pos, sound);
         if (s)
             PlaySound2(s, &pos);
@@ -677,25 +680,44 @@ void MsgObjectB(int from, char *msg)
         g_ClientLevel = 3;
     p = msg;
     id = MSGREAD(p, short);
+    MSGTRACE(p);
     def = MSGREAD(p, short);
+    MSGTRACE(p);
     name = p;
     p += strlen(p) + 1;
+    MSGTRACE(p);
     flags = MSGREAD(p, int);
+    MSGTRACE(p);
     x = MSGREAD(p, int);
+    MSGTRACE(p);
     y = MSGREAD(p, int);
+    MSGTRACE(p);
     z = MSGREAD(p, int);
+    MSGTRACE(p);
     mask = MSGREAD(p, int);
+    MSGTRACE(p);
     yaw = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     pitch = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     side = MSGREAD(p, char);
+    MSGTRACE(p);
     goal = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     carrier = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     doors = MSGREAD(p, char);
+    MSGTRACE(p);
     ue6 = MSGREAD(p, char);
+    MSGTRACE(p);
     home1 = MSGREAD(p, int);
+    MSGTRACE(p);
     home2 = MSGREAD(p, int);
+    MSGTRACE(p);
     u285 = MSGREAD(p, char);
+    MSGTRACE(p);
     u284 = MSGREAD(p, char);
+    MSGTRACE(p);
     obj = &g_ObjectsB[id];
     LoadProgressNow();
     memset(obj, 0, sizeof(OBJECT));
@@ -767,25 +789,44 @@ void MsgObject(int from, char *msg)
 
     p = msg;
     id = MSGREAD(p, short);
+    MSGTRACE(p);
     def = MSGREAD(p, short);
+    MSGTRACE(p);
     name = p;
     p += strlen(p) + 1;
+    MSGTRACE(p);
     flags = MSGREAD(p, int);
+    MSGTRACE(p);
     x = MSGREAD(p, int);
+    MSGTRACE(p);
     y = MSGREAD(p, int);
+    MSGTRACE(p);
     z = MSGREAD(p, int);
+    MSGTRACE(p);
     yaw = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     pitch = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     side = MSGREAD(p, char);
+    MSGTRACE(p);
     goal = MSGREAD(p, short);
+    MSGTRACE(p);
     carrier = MSGREAD(p, short);
+    MSGTRACE(p);
     uea = MSGREAD(p, short);
+    MSGTRACE(p);
     ue8 = MSGREAD(p, unsigned char);
+    MSGTRACE(p);
     uee = MSGREAD(p, short);
+    MSGTRACE(p);
     uec = MSGREAD(p, unsigned char);
+    MSGTRACE(p);
     uf2 = MSGREAD(p, short);
+    MSGTRACE(p);
     uf0 = MSGREAD(p, unsigned char);
+    MSGTRACE(p);
     uf4 = MSGREAD(p, short);
+    MSGTRACE(p);
     obj = &g_Objects[id];
     memset(obj, 0, sizeof(OBJECT));
     OBJF(obj, short, 0xf4) = uf4;
@@ -1153,9 +1194,15 @@ void MsgObjText(int from, char *msg)
 // 0x41c5f0: a waypoint of a player.
 void MsgWaypoint(int from, char *msg)
 {
-    char *p = msg + strlen(msg) + 1;
-    int a = MSGREAD(p, int);
-    int b = MSGREAD(p, int);
+    char *p = msg;
+    int a, b;
+
+    p += strlen(p) + 1;
+    MSGTRACE(p);
+    a = MSGREAD(p, int);
+    MSGTRACE(p);
+    b = MSGREAD(p, int);
+    MSGTRACE(p);
 
     AddWaypoint(a, b, msg, &g_Objects[*(short *)(p + 4)]);
 }
@@ -1171,7 +1218,6 @@ void MsgPing(int from, char *msg)
 }
 
 // 0x41c680: an object (or the player) comes back to life at a place.
-// near: the message reads (MSGREAD, docs/DFBHD.md).
 void MsgRespawnObj(int from, char *msg)
 {
     char *p;
@@ -1191,6 +1237,7 @@ void MsgRespawnObj(int from, char *msg)
     yaw = MSGREAD(p, int);
     pitch = MSGREAD(p, int);
     roll = MSGREAD(p, int);
+    MSGTRACE(p);
     obj = &g_Objects[id];
     obj->carrier = 0;
     Unknown442c70();

@@ -490,16 +490,34 @@ linkage has no unwind state for its own `new` expressions either
   `unsigned` the increments fold again. `MsgStats` 0x421780, `MsgScores`
   0x41cb60, `MsgObjects2` 0x41bc30 and `MsgSlots` 0x427f80 are identical
   only with `MSGREADU` for all their reads.
-* (P1, P6) `MSGREADU` does not keep the last, dead increment of a read
-  outside a loop (`MsgEmote` 0x420c80, `MsgUnknown421070` 0x421070). These
-  forms also do not keep it: a comma expression, `((T *)(p += n))[-1]`, a
-  cursor structure with an inline member function or an inline function
-  that takes `this` (or the cursor) by pointer, an inline reader by
-  reference or by pointer to pointer, also when it is defined after the
-  caller, a reference cast `*((T *&)p)++`, a C file with a cast lvalue
-  `*((T *)p)++`, reads through the parameter itself, a store of the pointer
-  to a global after the reads (it keeps the increment, but adds a store),
-  and `#pragma optimize("g", off)` (no registers). The cause is not known.
+* (P1, P6) Retail keeps each increment of a message pointer as one
+  instruction, also the last one when nothing uses the pointer after it
+  (`inc %eax` before `mov 0xc(%ebp),%eax`, `MsgUnknown41b1c0` 0x41b1c0).
+  The cause: a use of the pointer in a branch that only the optimizer
+  removes. `MSGTRACE(p)` (`client.h`, `server.h`) is `{ int msgtrace = 0;
+  if (msgtrace) MsgReadTrace(p); }`. VC6 removes this branch only after
+  its copy propagation and its dead store pass. Thus the increment before
+  the trace stays one instruction: VC6 does not fold it into the address
+  of the next read and does not remove it at the end. Put a trace after
+  the last read, or after each read and after each `p += strlen(p) + 1`
+  (`MsgWaypoint` 0x41c5f0, `ServerJoinRequest` 0x499cd0, `MsgSoundName`
+  0x421290). The trace also changes the code when the pointer is used
+  after it (`MsgFilePart` 0x422830). The functions made identical:
+  `MsgEmote` 0x420c80, `MsgUnknown421070` 0x421070, `MsgCarried`
+  0x420db0, `MsgJoinSide` 0x4210c0, `MsgSoundName` 0x421290,
+  `MsgGameInfo` 0x421a70, `MsgFilePart` 0x422830, `MsgSessionPart`
+  0x422900, `MsgUnknown41b230` 0x41b230, `MsgWaypoint` 0x41c5f0,
+  `MsgRespawnObj` 0x41c680, `MsgGameOver` 0x41d320, `MsgTeleport`
+  0x427ff0, `ServerJoinRequest` 0x499cd0. These forms do NOT do it: `if
+  (0)`, a `const` or `static const` flag, an inline function that returns
+  0, `0 && f(p)`, `if (x & 0)` (the front end removes them), a dead use
+  without a call (`(void)p`, `q = p`, `*p`), a store to a global (it
+  stays). `if (0) f(p)` does it only in the first function of a file.
+* (P1, P6) The trace has no effect in a function without a call (a leaf
+  function): `ServerSetTarget` 0x49b6b0 gets retail's `lea 2(%eax),%ecx;
+  movswl -2(%ecx)` only when a call is added. A dead store to a global, a
+  volatile read and other dead uses do not do it either. The cause for the
+  leaf functions is not known.
 * (P6) An `__asm nop` at the end of a function gives retail's `nop` before
   the epilogue (`ServerReset` 0x499010: the breakpoint of a debug build).
 * (P6) `if (n > 0) { ... } return p;` puts the early exit at the end of the

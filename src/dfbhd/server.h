@@ -22,6 +22,19 @@ struct MSGBUF {
 // The same read with the address as an unsigned number (client.h).
 #define MSGREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
 #endif
+#ifndef MSGTRACE
+// A trace of the read pointer p after a read: a call in a branch that only
+// the optimizer removes (the local flag is 0; the front end does not remove
+// it). VC6 removes the branch only after its copy propagation and its dead
+// store pass, thus it keeps each increment of p before a trace as one
+// instruction: it does not fold it into the address of the next read, and
+// it keeps the last increment also when nothing uses p after it (MsgEmote
+// 0x420c80, MsgWaypoint 0x41c5f0). `if (0)` and a const flag do not do
+// this: the front end removes them. MsgReadTrace is not defined and no code
+// calls it.
+void MsgReadTrace(const void *p);
+#define MSGTRACE(p) { int msgtrace = 0; if (msgtrace) MsgReadTrace(p); }
+#endif
 
 extern "C" void StrCopy(char *dst, char *src, int size);    // 0x446ed0
 extern "C" void StrCat(char *dst, char *src, int size);     // 0x446f10

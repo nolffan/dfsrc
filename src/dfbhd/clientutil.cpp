@@ -148,33 +148,59 @@ void MsgSoldier(int from, char *msg)
 
     p = msg;
     id = MSGREAD(p, short);
+    MSGTRACE(p);
     def = MSGREAD(p, short);
+    MSGTRACE(p);
     has = MSGREAD(p, char);
+    MSGTRACE(p);
     side = MSGREAD(p, char);
+    MSGTRACE(p);
     flags = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     u48 = MSGREAD(p, int);
+    MSGTRACE(p);
     name = p;
     p += strlen(p) + 1;
+    MSGTRACE(p);
     goal = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     carrier = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     attach = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     x = MSGREAD(p, int);
+    MSGTRACE(p);
     y = MSGREAD(p, int);
+    MSGTRACE(p);
     z = MSGREAD(p, int);
+    MSGTRACE(p);
     yaw = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     pitch = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
     u16c = MSGREAD(p, char);
+    MSGTRACE(p);
     u244 = MSGREAD(p, char);
+    MSGTRACE(p);
     i10e = MSGREAD(p, char);
+    MSGTRACE(p);
     i10a = MSGREAD(p, char);
+    MSGTRACE(p);
     i10b = MSGREAD(p, char);
+    MSGTRACE(p);
     i10c = MSGREAD(p, char);
+    MSGTRACE(p);
     i10d = MSGREAD(p, char);
+    MSGTRACE(p);
     i10f = MSGREAD(p, char);
+    MSGTRACE(p);
     p++;
     u124 = MSGREAD(p, char);
+    MSGTRACE(p);
     u285 = MSGREAD(p, char);
+    MSGTRACE(p);
     u284 = MSGREAD(p, char);
+    MSGTRACE(p);
     n = id;
     obj = &g_Objects[n];
     FreeObject(obj);
@@ -333,7 +359,6 @@ void MsgPlayerState(int from, char *msg)
 }
 
 // 0x41d320: the end of the game: the winner, the names, the statistics.
-// near: the last read keeps a dead addition to p in retail (MSGREAD).
 void MsgGameOver(int from, char *msg)
 {
     char *p;
@@ -379,6 +404,7 @@ void MsgGameOver(int from, char *msg)
     g_GameOver.stats2[10] = MSGREAD(p, short);
     g_GameOver.stats2[11] = MSGREAD(p, short);
     g_GameOver.unknownd8 = MSGREAD(p, short);
+    MSGTRACE(p);
     g_GameOver.side = g_GameOver.unknown3c;
     ClearFarp();
     if (g_GameOver.winner == g_GameOver.side)

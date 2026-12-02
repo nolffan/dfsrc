@@ -53,7 +53,6 @@ void Unknown45f8b0(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
 void PlayMenuSound(int sound);                                  // 0x4be3a0
-void *FindSound(char *name, void *cache);                    // 0x562a40
 void MsgJoined(int from, char *msg);
 void MsgReplayTime(int from, short *msg);
 void MsgArty(int from, char *msg);
@@ -91,7 +90,7 @@ void ShowText(char *text, int color, int time);              // 0x462cb0
 char *ExpandText(char *text, char *a, char *b, char *c);     // 0x469890
 void Report(char *text, int color, int unknown);             // 0x462eb0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
-int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
+void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void MsgCarried(int from, char *msg);
 void MsgJoinSide(int from, char *msg);
 void MsgSoundName(int from, char *msg);
@@ -597,8 +596,6 @@ void MsgPlayerNames(int from, char *msg)
 }
 
 // 0x420c80: an emote of a player.
-// near: retail keeps the last, dead increment of msg (inc %eax before the
-// second read; MSGREAD, MSGREADU and 20 other forms fold it).
 void MsgEmote(int from, unsigned char *msg)
 {
     char name[20];
@@ -611,6 +608,7 @@ void MsgEmote(int from, unsigned char *msg)
     if (g_ReplayLevelOn) {
         emote = MSGREAD(msg, unsigned char);
         id = MSGREAD(msg, unsigned char);
+        MSGTRACE(msg);
         sprintf(name, "EMO%i", emote);
         obj = &g_Objects[id];
         if (obj->used) {
@@ -619,7 +617,7 @@ void MsgEmote(int from, unsigned char *msg)
                 OBJF(obj, int, 0x164) = emote + 0x14;
                 OBJF(obj, int, 0x160) = 0;
             }
-            snd = FindSound(name, g_SoundCache);
+            snd = (void *)FindSoundSet(name, g_SoundCache);
             PlayEffect(snd, obj);
         }
     }
@@ -652,7 +650,6 @@ void MsgEnd(int from, char *msg)
 
 // 0x420db0: the place of an object that is carried (0xffb, 0xffd, 0xfff:
 // the flags and the boxes), its holder and its carrier.
-// near: the message reads (MSGREAD) and the registers.
 void MsgCarried(int from, char *msg)
 {
     char *p = msg;
@@ -663,6 +660,7 @@ void MsgCarried(int from, char *msg)
     int z = MSGREAD(p, int);
     int holder = MSGREAD(p, unsigned short);
     int carrier = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     OBJECT *obj = &g_Objects[id];
     OBJDEF *def = obj->def;
     OBJECT *h;
@@ -725,6 +723,7 @@ void MsgCrcRequest(int from, char *msg)
         p = msg;
         slot = MSGREAD(p, char);
         key = MSGREAD(p, unsigned short);
+        MSGTRACE(p);
         if (slot == -1)
             crc = CrcAll();
         else
@@ -738,26 +737,23 @@ void MsgCrcRequest(int from, char *msg)
 }
 
 // 0x421070
-// near: retail reads the char and the short with an increment after each
-// read and keeps the last, dead add $2 (the MSGREAD cause; about 20 forms
-// tried).
 void MsgUnknown421070(int from, char *msg)
 {
     char *p;
     int a;
-    unsigned short b;
+    unsigned int b;
 
     if (!g_Replay) {
         p = msg;
         a = MSGREAD(p, char);
         b = MSGREAD(p, unsigned short);
+        MSGTRACE(p);
         g_Msg.len = BuildAmmoCrc(g_Msg.data, 0x400, a, b);
         g_Net.Send(0x21, 1, -1, g_Msg.data, g_Msg.len);
     }
 }
 
 // 0x4210c0: a player joins a side (1) or leaves the game (2).
-// near: the message read (MSGREAD).
 void MsgJoinSide(int from, char *msg)
 {
     char *p = msg;
@@ -767,7 +763,8 @@ void MsgJoinSide(int from, char *msg)
     char *text;
 
     p += strlen(p) + 1;
-    side = MSGREAD(p, char);
+    side = *p;
+    MSGTRACE(p);
 
     if (kind == 1) {
         if (g_GameType != 0 && g_GameType != 4 && g_GameType != 9) {
@@ -828,7 +825,6 @@ void MsgServerInfo(int from, char *msg)
 }
 
 // 0x421290: a sound by its name: 0 a sample, 1 a sound at a place.
-// near: the message read (MSGREAD).
 void MsgSoundName(int from, char *msg)
 {
     char *p;
@@ -840,12 +836,17 @@ void MsgSoundName(int from, char *msg)
     if (g_ReplayLevelOn) {
         p = msg;
         kind = MSGREAD(p, char);
+        MSGTRACE(p);
         name = p;
         p += strlen(p) + 1;
+        MSGTRACE(p);
         if (kind == 1) {
             x = MSGREAD(p, short) << 16;
+            MSGTRACE(p);
             y = MSGREAD(p, short) << 16;
+            MSGTRACE(p);
             z = MSGREAD(p, short) << 16;
+            MSGTRACE(p);
         } else {
             x = 0;
             y = 0;
@@ -860,7 +861,7 @@ void MsgSoundName(int from, char *msg)
                 g_SoundObj.pos.x = x;
                 g_SoundObj.pos.y = y;
                 g_SoundObj.pos.z = z;
-                PlaySoundSet(sound, &g_SoundObj.pos, &g_SoundObj);
+                PlaySound3(sound, &g_SoundObj.pos, &g_SoundObj);
             }
         }
     }
@@ -1139,7 +1140,6 @@ void MsgKilled(int from, char *msg, int len)
 }
 
 // 0x421a70: the game information of the server (0: none).
-// near: the message read (MSGREAD).
 void MsgGameInfo(int from, char *msg, int len)
 {
     GAMEINFO *info;
@@ -1194,6 +1194,7 @@ void MsgGameInfo(int from, char *msg, int len)
             info->extra[14] = MSGREAD(p, int);
             info->extra[15] = MSGREAD(p, int);
             info->extra[16] = MSGREAD(p, int);
+            MSGTRACE(p);
         }
         g_GameInfo = info;
     }
@@ -1243,6 +1244,7 @@ void MsgCounter(int from, char *msg)
     int state = MSGREAD(p, unsigned char);
     int time = MSGREAD(p, unsigned char);
     int time2 = MSGREAD(p, unsigned char);
+    MSGTRACE(p);
     OBJECT *obj = &g_Objects[id];
     int dx, dy, dz;
     int d1, d2;
@@ -1290,7 +1292,9 @@ void MsgGameOverStats(int from, char *msg, int len)
     char *p = msg;
     char *end = msg + len;
     int total = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     int offset = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
     int n = end - p;
     short *q;
     int i, j;
@@ -1318,29 +1322,48 @@ void MsgGameOverStats(int from, char *msg, int len)
         n = g_StatsBuf.Length();
         p = g_StatsBuf.Data();
         g_GameStats.kind = MSGREAD(p, char);
+        MSGTRACE(p);
         g_GameStats.unknown04 = MSGREAD(p, short);
+        MSGTRACE(p);
         g_GameStats.unknown08 = MSGREAD(p, short);
+        MSGTRACE(p);
         g_GameStats.numcols = MSGREAD(p, char);
+        MSGTRACE(p);
         for (i = 0, col = g_GameStats.cols; i < g_GameStats.numcols; i++, col++) {
             col->kind = MSGREAD(p, char);
+            MSGTRACE(p);
             col->flags = MSGREAD(p, char);
+            MSGTRACE(p);
         }
         g_GameStats.numplayers = MSGREAD(p, char);
+        MSGTRACE(p);
         for (i = 0, pl = g_GameStats.players; i < g_GameStats.numplayers; i++, pl++) {
             clan[0] = 0;
             name[0] = 0;
             pl->id = MSGREAD(p, char);
+            MSGTRACE(p);
             p += ReadText(clan, p, 32);
+            MSGTRACE(p);
             p += ReadText(name, p, 32);
+            MSGTRACE(p);
             pl->side = MSGREAD(p, char);
+            MSGTRACE(p);
             pl->unknown25 = MSGREAD(p, char);
+            MSGTRACE(p);
             pl->unknown28 = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown2c = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown30 = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown38 = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown34 = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown3c = MSGREAD(p, short);
+            MSGTRACE(p);
             pl->unknown40 = MSGREAD(p, short);
+            MSGTRACE(p);
             for (j = 0, v = pl->values; j < g_GameStats.numcols; j++, v++)
                 *v = MSGREAD(p, short);
             if (name[0])
@@ -1350,6 +1373,7 @@ void MsgGameOverStats(int from, char *msg, int len)
             StrCopy(pl->name, text, 16);
         }
         g_GameStats.numteams = MSGREAD(p, char);
+        MSGTRACE(p);
         for (i = 0; i < g_GameStats.numteams; i++)
             for (j = 0, v = g_GameStats.teams[i]; j < g_GameStats.numcols; j++, v++)
                 *v = MSGREAD(p, short);
@@ -1367,6 +1391,7 @@ void MsgPingTime(int from, char *msg)
 {
     int t = MSGREAD(msg, int);
     char echo = MSGREAD(msg, char);
+    MSGTRACE(msg);
     char *p;
 
     if (!echo) {
@@ -1433,7 +1458,6 @@ void MsgRemoveObjects(int from, char *msg, int len)
 
 // 0x422830: a part of a file of the server; the client asks for the next
 // part.
-// near: the message read (MSGREAD).
 void MsgFilePart(int from, char *msg, int len)
 {
     char *p = msg;
@@ -1442,11 +1466,14 @@ void MsgFilePart(int from, char *msg, int len)
     int offset;
     int n;
     int *q;
+    int id;
 
-    g_7c7270 = MSGREAD(p, int);
+    id = MSGREAD(p, int);
     total = MSGREAD(p, int);
     offset = MSGREAD(p, int);
+    MSGTRACE(p);
     n = end - p;
+    g_7c7270 = id;
     if (!offset)
         g_FileBuf.Truncate(offset);
     if (n > 0) {
@@ -1475,7 +1502,6 @@ void Msg4228e0(int from, int *msg)
 
 // 0x422900: a part of the description of the session; the client asks
 // for the next part.
-// near: the message read (MSGREAD).
 void MsgSessionPart(int from, char *msg, int len)
 {
     char *p = msg;
@@ -1484,11 +1510,14 @@ void MsgSessionPart(int from, char *msg, int len)
     int offset;
     int n;
     int *q;
+    int id;
 
-    g_7c7274 = MSGREAD(p, int);
+    id = MSGREAD(p, int);
     total = MSGREAD(p, int);
     offset = MSGREAD(p, int);
+    MSGTRACE(p);
     n = end - p;
+    g_7c7274 = id;
     if (!offset)
         g_Session.Reset();
     if (n > 0)

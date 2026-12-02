@@ -365,6 +365,7 @@ void MsgTeleport(int from, char *msg)
         yaw = MSGREAD(msg, int);
         pitch = MSGREAD(msg, int);
         roll = MSGREAD(msg, int);
+        MSGTRACE(msg);
         g_Player->pos.x = x;
         g_Player->pos.y = y;
         g_Player->pos.z = z;

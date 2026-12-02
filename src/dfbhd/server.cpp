@@ -173,9 +173,13 @@ void ServerJoinRequest(SVRPLAYER *pl, char *msg)
     if (pl->state == 8 || !pl->obj)
         return;
     p = msg + strlen(msg) + 1;
-    a = MSGREADU(p, int);
-    b = MSGREADU(p, int);
-    c = MSGREADU(p, int);
+    MSGTRACE(p);
+    a = MSGREAD(p, int);
+    MSGTRACE(p);
+    b = MSGREAD(p, int);
+    MSGTRACE(p);
+    c = MSGREAD(p, int);
+    MSGTRACE(p);
     ServerJoin(pl, msg, a, b, c);
 }
 
@@ -459,7 +463,9 @@ void ServerSetTarget(SVRPLAYER *pl, char *msg)
     char *p = msg;
     int x, z;
 
+    MSGTRACE(p);
     x = MSGREAD(p, short);
+    MSGTRACE(p);
     z = *(short *)p;
     g_TargetX = x << 16;
     g_TargetZ = z << 16;
@@ -534,6 +540,7 @@ void ServerPlayerInfoRequest(SVRPLAYER *pl, char *msg)
 {
     char c = MSGREAD(msg, char);
     unsigned char a = MSGREAD(msg, unsigned char);
+    MSGTRACE(msg);
     int i = c;
     SVRPLAYER *other;
 
@@ -1499,6 +1506,7 @@ void ServerSetWeapons(SVRPLAYER *pl, char *msg)
     d = MSGREAD(msg, char);
     e = MSGREAD(msg, char);
     f = MSGREAD(msg, char);
+    MSGTRACE(msg);
     int ids[6] = { b, a, c, d, e, f };
     for (i = 6, id = ids; i; i--, id++)
         if (*id <= 0 && (def = WeaponDef(*id)) != 0)
