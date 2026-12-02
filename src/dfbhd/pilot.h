@@ -254,7 +254,10 @@ extern int g_Unknown9f36cc;                                  // 0x9f36cc
 extern int g_Unknown9f36d0;                                  // 0x9f36d0
 extern int g_Unknown9f36d4;                                  // 0x9f36d4
 void WritePlayerRec(void);                                   // 0x419250 (chardefs.cpp)
-extern unsigned int g_Time7c72c8;                            // 0x7c72c8
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern "C++" CLIENTCLOCK g_Clock;                            // 0x7c72b8
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
 extern int g_ReportColor;                                    // 0x9f3660
@@ -290,7 +293,7 @@ extern int g_ShowHelp;                                       // 0x9f36b4
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 extern int g_ViewBottom;                                     // 0x9f36ec
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)

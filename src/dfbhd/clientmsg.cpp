@@ -193,7 +193,10 @@ extern unsigned long g_7c7264;                               // 0x7c7264
 extern unsigned long g_7c7268;                               // 0x7c7268
 extern int g_7c726c;                                         // 0x7c726c
 extern int g_7c72ac;                                         // 0x7c72ac
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_GameState4;                                     // 0x7c71e8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_872360;                                         // 0x872360

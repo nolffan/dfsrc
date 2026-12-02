@@ -52,7 +52,10 @@ extern "C" {
 extern TEXTLOG g_TextLogs[4];                                // 0x873800
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_Frame;                                          // 0x9f374c
-extern unsigned int g_Time7c72c8;                            // 0x7c72c8
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 }

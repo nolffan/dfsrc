@@ -1284,7 +1284,10 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
 }
 
 extern int g_AnimFrame;                                      // 0xbe8b74
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern "C" {
 void TranslationMatrix(MATRIX *m, int x, int y, int z);      // 0x55ea30 (fixmath.cpp)
 void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);           // 0x55ea70 (fixmath.cpp)

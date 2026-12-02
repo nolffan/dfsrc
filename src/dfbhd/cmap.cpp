@@ -24,8 +24,12 @@ extern CMAPLINE g_PlayerLines[32];                           // 0x7e3fa8
 extern int g_NumPlayerLines;                                 // 0x7ecae8
 extern int g_Scroll3;                                        // 0x7cfecc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern char g_WeapImage1[];                                  // 0x7cfdcc, the images of the weapon buttons
-extern char g_WeapImage2[];                                  // 0x7cfddc
+// The images of the weapon buttons: those of the scroll bars (neticon.cpp).
+struct BUTTONIMG;
+extern BUTTONIMG g_UpImage;                                  // 0x7cfdcc
+extern BUTTONIMG g_DownImage;                                // 0x7cfddc
+#define g_WeapImage1 ((char *)&g_UpImage)
+#define g_WeapImage2 ((char *)&g_DownImage)
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc

@@ -232,7 +232,10 @@ extern int g_SunFade;                                        // 0xb63590
 extern int g_SunFadeWant;                                    // 0xb63594
 extern int g_SunFadeStep;                                    // 0xb63598
 extern int g_FogDistMax;                                     // 0xb635b8
-extern int g_ForceAnim;                                      // 0x7c72c4
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_ForceAnim (*(int *)((char *)&g_Clock + 0x0c))      // 0x7c72c4
 int g_ColorFade;                                             // 0x9d7b1c
 extern SCRIPTCMD g_ScriptConds[];                            // 0x63d0c8
 extern SCRIPTCMD g_ScriptCmds[];                             // 0x63d3c0

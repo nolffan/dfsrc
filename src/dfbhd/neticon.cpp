@@ -108,7 +108,7 @@ struct CLIENTCLOCK {
     int unknown18;
 };
 
-extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+CLIENTCLOCK g_Clock;                                         // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_ReplayLevelOn;                                  // 0x9f2194
@@ -475,12 +475,20 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
 
 extern int g_7c729c;                                         // 0x7c729c, the number of the state message
-extern STATEFN g_StateFn;                                    // 0x7c72b0
+STATEFN g_StateFn;                                           // 0x7c72b0
+PLAYERLIST *g_PlayerList;                                    // 0x7c72b4
 extern int g_b63374, g_b63560, g_b63564, g_b63574, g_b6357c;
 extern int g_b63584, g_b63588, g_b635a0, g_b635a4, g_b635b8;
 extern int g_b63ddc, g_b63de0, g_b63de4;
 extern int g_9f52a0, g_9f52a4, g_9f52a8, g_9f52ac, g_9f52b0, g_9f52b4;
-extern int g_683f10, g_683f14, g_70dddc, g_b808c0, g_b7fe58;
+extern int g_b808c0, g_b7fe58;
+// The counts of the objects (items.cpp).
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjectsB;                                    // 0x70dddc
+#define g_683f10 g_NumObjects
+#define g_683f14 g_NumObjects2
+#define g_70dddc g_NumObjectsB
 
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
 
@@ -967,24 +975,27 @@ extern VIEWPORT g_MenuView;                                  // 0x9f72c0
 extern int g_MenuViewH;                                      // 0x9f72c4
 extern int g_CmapMouseX;                                     // 0x7cfe88
 extern int g_CmapMouseY;                                     // 0x7cfe8c
-extern int g_CmapPage;                                       // 0x7cfd04, -1: none
-extern int g_7cfd08;                                         // 0x7cfd08
-extern BUTTON *g_HoverButton;                                // 0x7cfd60
-extern BUTTON *g_LastButton;                                 // 0x7cfd64
-extern int g_PressX;                                         // 0x7cfd68
-extern int g_PressY;                                         // 0x7cfd6c
 extern int g_MouseDown;                                      // 0x7cfd70
-extern int g_MouseEvents;                                    // 0x7cfd74, bit 0: a click
-extern int g_Repeat;                                         // 0x7cfd78
-extern int g_ButtonLeft;                                     // 0x7cfd7c, the margins of the text
-extern int g_ButtonTextH;                                    // 0x7cfd80
-extern int g_ButtonRight;                                    // 0x7cfd9c
-extern BUTTONIMG g_UpImage;                                  // 0x7cfdcc
-extern BUTTONIMG g_DownImage;                                // 0x7cfddc
 extern int g_7cfe98, g_7cfe9c, g_7cfec4, g_7cfec8, g_7cfecc, g_7cfed4, g_7cfed8;
 extern CMAPPAGE g_CmapPages[];                               // 0x624ab0
-extern BUTTON *g_CurButton;                                  // 0x7c72d8
-extern SCROLLBAR *g_CurScroll;                               // 0x7c73e0
+BUTTON *g_CurButton;                                         // 0x7c72d8
+char g_InfoText[0x100];                                      // 0x7c72e0 (cmap.cpp)
+SCROLLBAR *g_CurScroll;                                      // 0x7c73e0
+char g_BuildingText[0x100];                                  // 0x7c73e4 (cmap.cpp; the size is not known:
+                                                             // 0x8920 bytes to g_CmapPage)
+int g_CmapPage;                                              // 0x7cfd04, -1: none
+OBJECT *g_CmapSel;                                           // 0x7cfd08, the selected waypoint (control.cpp)
+BUTTON *g_HoverButton;                                       // 0x7cfd60
+BUTTON *g_LastButton;                                        // 0x7cfd64
+int g_PressX;                                                // 0x7cfd68
+int g_PressY;                                                // 0x7cfd6c
+int g_MouseEvents;                                           // 0x7cfd74, bit 0: a click
+int g_Repeat;                                                // 0x7cfd78
+int g_ButtonLeft;                                            // 0x7cfd7c, the margins of the text
+int g_ButtonTextH;                                           // 0x7cfd80
+int g_ButtonRight;                                           // 0x7cfd9c
+BUTTONIMG g_UpImage;                                         // 0x7cfdcc
+BUTTONIMG g_DownImage;                                       // 0x7cfddc
 extern SCROLLBAR g_ScrollBars[];                             // 0x7d3ae0
 extern int g_NumButtons;                                     // 0x7e3fa0
 extern int g_NumScrollBars;                                  // 0x7e74c0
@@ -1124,7 +1135,7 @@ void ClearButtons(void)
     g_NumScrollBars = 0;
     g_LastButton = 0;
     g_7cfed8 = 0;
-    g_7cfd08 = 0;
+    g_CmapSel = 0;
 }
 
 // 0x428ea0: a button with a text; the last free entry.

@@ -101,7 +101,10 @@ int ToggleReport(void)
 
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_9dae04;                                         // 0x9dae04
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern char *g_a0213c;                                       // 0xa0213c, a text (+4)
 extern void *g_a021e4;                                       // 0xa021e4, a sound

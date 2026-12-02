@@ -81,7 +81,10 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_7c656c;                                         // 0x7c656c, the page of the list
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f21c0;                                         // 0x9f21c0
 extern int g_ReportColor1;                                   // 0x9f366c

@@ -272,7 +272,10 @@ void CActor::Reset()
     Start();
 }
 
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 
 // 0x4ef390: a key in a scene: 1 when the scene takes it. near: retail has
 // a jump of its own for the key 0x22 (to the same return).

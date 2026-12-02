@@ -66,7 +66,10 @@ extern unsigned int g_Ticks60a924;                           // 0x60a924 (_text)
 extern int g_b5bb24;                                         // 0xb5bb24
 extern int g_b5bb28;                                         // 0xb5bb28
 extern unsigned int g_b5bb2c;                                // 0xb5bb2c
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern int g_AnimFrame;                                      // 0xbe8b74
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern int g_DoorAnim[];                                     // 0xb5bb30

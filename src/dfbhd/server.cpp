@@ -225,7 +225,10 @@ int ReadBytes(void *dst, char *src, int n);                  // 0x422ca0
 void ReloadWeapon(OBJECT *obj, int n);                       // 0x4c9e10
 }
 
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_Multiplayer;                                    // 0x9f2188
 extern char g_LogText[];                                     // 0x9ea80c
 extern OBJECT *g_Player;                                     // 0x96c290

@@ -470,7 +470,10 @@ int g_CountMarked;                                           // 0x9ed60c
 int g_CountB;                                                // 0x9ed610
 int g_Count2;                                                // 0x9ed614
 
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 
 // 0x4b0820: clears the state of the player pl (also its pings and
 // its places unless keep is set).

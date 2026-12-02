@@ -302,8 +302,11 @@ extern int g_Unknowna02248;                                  // 0xa02248
 extern int g_Unknowna0224c;                                  // 0xa0224c
 extern int g_Unknown9f3750;                                  // 0x9f3750
 extern int g_Unknown9fb280;                                  // 0x9fb280
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
-extern int g_Unknown7c72c0;                                  // 0x7c72c0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 extern int g_Unknown9f3748;                                  // 0x9f3748
 extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c

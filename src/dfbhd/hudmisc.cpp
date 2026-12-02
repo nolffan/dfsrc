@@ -191,7 +191,10 @@ extern "C" void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size); // 0x507650
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern "C" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
-extern int g_7c72cc;                                         // 0x7c72cc, 0x10: dim the player, 0x20: dim the others
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc, 0x10: dim the player, 0x20: dim the others
 
 // 0x507480: the mark of an object on the map, in the colour of its kind
 // and of its side. near: VC6 makes the colour of side 2 or the rest

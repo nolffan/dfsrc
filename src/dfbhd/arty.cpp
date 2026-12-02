@@ -50,7 +50,10 @@ void EwepUpdate(OBJECT *obj, int event, int arg);
 void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
 void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
 extern int g_7f2dd0;                                         // 0x7f2dd0
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern int g_AnimFrame;                                      // 0xbe8b74
 extern int g_HiddenParts;                                    // 0x96d1c0
 extern FMATRIX g_DrawMatrices[50];                           // 0x96d208

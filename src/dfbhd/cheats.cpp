@@ -17,7 +17,10 @@ void GetIdList(int **list, unsigned int *count);             // 0x514d40
 void ServerKick(int id);                                     // 0x4a8120
 }
 
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 
 // 0x4b3fc0: the CRCs that the player pl sends (at most 50, from the
 // number msg[0]) against those of the server.
