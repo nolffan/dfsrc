@@ -38,7 +38,7 @@ extern int g_IsServer;                                       // 0x9f2188
 extern char g_GameName[];                                    // 0x9fb1c0
 extern char g_HostName[];                                    // 0x9fb180
 extern unsigned int g_GameFlags;                             // 0x9fb17c
-extern int g_TimeLimit;                                      // 0x71e4c8
+extern int g_SvrTimeLimit;                                   // 0x71e4c8 (g_ServerInfo +0x00, clientmsg.cpp)
 extern int g_KothTime;                                       // 0x71e4cc
 extern int g_ReplayMode;                                     // 0x71e4d0
 extern int g_MaxLives;                                       // 0x71e4d8
@@ -505,7 +505,7 @@ char *GameSettings0(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_DM"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
@@ -524,7 +524,7 @@ char *GameSettings1(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_TDM"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
@@ -549,7 +549,7 @@ char *GameSettings4(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_KOTH"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
@@ -569,7 +569,7 @@ char *GameSettings3(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_TKOTH"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
@@ -594,7 +594,7 @@ char *GameSettings7(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_CTF"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
@@ -619,7 +619,7 @@ char *GameSettings5(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_SANDD"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
@@ -644,7 +644,7 @@ char *GameSettings6(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_AANDD"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
@@ -669,7 +669,7 @@ char *GameSettings8(char *p)
     p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_FBALL"));
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_SvrTimeLimit);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_MaxPlayers);
     p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
     p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);

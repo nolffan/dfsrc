@@ -41,28 +41,45 @@ extern int g_9f20f4;                                         // 0x9f20f4
 extern int g_9f20f8;                                         // 0x9f20f8
 extern int g_9f2100;                                         // 0x9f2100
 extern char g_9f2f0d;                                        // 0x9f2f0d
-extern int g_EulaLines;                                      // 0xa3557c
 extern char g_Eula[10][0x100];                               // 0xa348e8
 extern int g_a348d8;                                         // 0xa348d8
 extern int g_a348d0;                                         // 0xa348d0
-extern int g_a356e8;                                         // 0xa356e8
-extern int g_a357f0;                                         // 0xa357f0
 extern int g_aa7a48;                                         // 0xaa7a48
 extern char g_PlayerName[];                                  // 0x9f1f28, a block of 0x1334 bytes
-extern int g_SearchTime;                                     // 0xa357f8
-extern int g_SearchDots;                                     // 0xa357f4
-extern int g_a356e0;                                         // 0xa356e0
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// The globals of this file (.bss 0xa35378..0xa357fc).
+int g_a35378;                                                // 0xa35378 (menu.h)
+char g_a3537c[0x200];                                        // 0xa3537c
+int g_EulaLines;                                             // 0xa3557c
+int g_a35580;                                                // 0xa35580 (the next global is at 0xa35594)
+int g_a35594;                                                // 0xa35594
+char g_RecMaxPL[0x80];                                       // 0xa35598
+int g_a35618;                                                // 0xa35618, the most of the variable control (the next global is at 0xa35624)
+char g_FFKills[0x20];                                        // 0xa35624
+SCROLLPRIM *g_a35644;                                        // 0xa35644
+char g_PlayerLimit[8];                                       // 0xa35648
+int *g_a35650;                                               // 0xa35650, the value of the variable control
+int g_a35654;                                                // 0xa35654
+char g_SearchStat[0x80];                                     // 0xa35658
+char g_ScoreLimit[8];                                        // 0xa356d8
+int g_a356e0;                                                // 0xa356e0
+int g_a356e8;                                                // 0xa356e8
+char g_a356ec[0x40];                                         // 0xa356ec
+char g_RespawnTime[0x20];                                    // 0xa3572c
+char g_TimeLimit[0x20];                                      // 0xa3574c
+char g_HostStatus[0x80];                                     // 0xa3576c
+int g_a357ec;                                                // 0xa357ec
+int g_a357f0;                                                // 0xa357f0
+int g_SearchDots;                                            // 0xa357f4
+int g_SearchTime;                                            // 0xa357f8
 
 // A STRINGDATA of string_Find (pilot.h): the text is at +0x24.
 struct MNUSTRING {
     char unknown00[0x24];
     char *text;                                 // +0x24
 };
-extern int *g_a35650;                                        // 0xa35650, the value of the variable control
-extern int g_a35618;                                         // 0xa35618, its most
-extern int g_a35654;                                         // 0xa35654
 extern "C" int ClientOpenDriver(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
 extern "C" {
 void NameListNew(int max);                                   // 0x499240 (server.cpp)
