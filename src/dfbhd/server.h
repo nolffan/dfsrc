@@ -783,7 +783,8 @@ void ExplodeAt(int type, PLACE *place, int size);                      // 0x4a1f
 void ServerCheckKeys(void);                                            // 0x4a1f90
 void UpdateTeamPoints(void);                                           // 0x4a2ae0
 void WriteBanned(void);                                                // 0x4a30d0
-void Unknown43cb00(int type, PLACE *place, int size);                  // 0x43cb00
+struct ARTYPOS;
+void FireArty(OBJECT *obj, ARTYPOS *pos, int n);                       // 0x43cb00
 void ServerCommand(SVRPLAYER *pl, char *msg);                          // 0x4a0670
 void ServerRespawn(SVRPLAYER *pl, int id);                             // 0x4a95f0
 int BuildRandom(char *buf, int size, int unused, int a, int n, int b);  // 0x49fc50

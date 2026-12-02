@@ -440,17 +440,17 @@ void ServerCharCheck(SVRPLAYER *pl)
 }
 
 // 0x49b4f0: the class of the soldier of a player.
-// near: retail loads the id from msg before pl->obj; a change of the order
-// of the statements changes the registers, not the order.
 void ServerSetChar(SVRPLAYER *pl, char *msg)
 {
+    char *p = msg;
     int id;
     OBJECT *obj;
 
     if (!g_Replay)
         return;
+    id = MSGREAD(p, int);
+    MSGTRACE(p);
     obj = pl->obj;
-    id = MSGREAD(msg, int);
     if ((obj->flags & 0x1000000) || g_9dae04) {
         pl->charid = id;
         OBJ_FIELD(obj, int, 0x244) = id;
@@ -669,12 +669,11 @@ void ServerFreeObjects(SVRPLAYER *pl)
 void ServerDataRequest(SVRPLAYER *pl, char *msg)
 {
     int key, from;
+    char *p = msg;
 
-    int *p = (int *)msg;
-
-    key = *p++;
-    from = *p++;
-
+    key = MSGREAD(p, int);
+    from = MSGREAD(p, int);
+    MSGTRACE(p);
     if (key != g_9ed5d8)
         from = 0;
     g_ServerMsg.len = BuildData(g_ServerMsg.data, sizeof(g_ServerMsg.data), from);
@@ -871,6 +870,7 @@ int BuildCoded(char *buf, int size, int a, int b)
     char tmp[0x400];
     int len;
 
+    MSGTRACE(end);
     if (BuildRoundData(a, tmp, sizeof(tmp), b, &len) >= 0)
         PutData(p, end, tmp, len);
     return p - buf;
@@ -1213,20 +1213,24 @@ int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int 
 // 0x49bca0: a text of a player with a place, to its team (id -1) or to
 // the player id of its team (message 0x30 to the players in the states 8,
 // 9 that do not mute it).
-// near: the message reads (retail keeps each increment, also the last one).
+// near: retail keeps text in edx and y in ebx (registers).
 void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
 {
     SVRPLAYER *to;
     char *text;
     short id;
     int x, y, z;
+    char *p = msg;
 
-    id = MSGREAD(msg, short);
-    text = msg;
-    msg += strlen(msg) + 1;
-    x = MSGREADU(msg, int);
-    y = MSGREADU(msg, int);
-    z = MSGREADU(msg, int);
+    id = MSGREAD(p, short);
+    MSGTRACE(p);
+    text = p;
+    p += strlen(p) + 1;
+    MSGTRACE(p);
+    x = MSGREAD(p, int);
+    y = MSGREAD(p, int);
+    z = MSGREAD(p, int);
+    
     if (id == -1) {
         g_SendFlags = SEND_STATE89 | SEND_TEAM | SEND_NOTMASK;
         g_SendTeam = pl->team;
@@ -1242,6 +1246,7 @@ void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
     g_SendMask = 2;
     g_ServerMsg.len = BuildTextPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), text, x, y, z, pl->id);
     ServerSend(0x30, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    MSGTRACE(p);
 }
 
 // 0x49bbf0: the name of a player to its team (message 0x2e to the players
@@ -1368,7 +1373,7 @@ void ExplodeAt(int type, PLACE *place, int size)
         g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0, size,
                                       (OBJECT *)type, (int *)place, 0);
         ServerSend(0x1d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-        Unknown43cb00(type, place, size);
+        FireArty((OBJECT *)type, (ARTYPOS *)place, size);
     }
 }
 
@@ -1489,29 +1494,31 @@ void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 
 
 // 0x49bd90: the six weapons that a player chose (message: six chars);
 // only for a soldier with the flag 0x1000000 or when 0x9dae04 is set.
-// near: the reads of the message (MSGREAD) and the reload of pl.
 void ServerSetWeapons(SVRPLAYER *pl, char *msg)
 {
     int a, b, c, d, e, f;
     int *id;
     int i;
     WEAPONDEF *def;
+    char *p;
 
     if (!(pl->obj->flags & 0x1000000) && !g_9dae04)
         return;
-    a = MSGREAD(msg, char);
-    b = MSGREAD(msg, char);
-    c = MSGREAD(msg, char);
-    d = MSGREAD(msg, char);
-    e = MSGREAD(msg, char);
-    f = MSGREAD(msg, char);
-    MSGTRACE(msg);
+    p = msg;
+    a = MSGREAD(p, char);
+    b = MSGREAD(p, char);
+    c = MSGREAD(p, char);
+    d = MSGREAD(p, char);
+    e = MSGREAD(p, char);
+    f = MSGREAD(p, char);
+    
     int ids[6] = { b, a, c, d, e, f };
     for (i = 6, id = ids; i; i--, id++)
         if (*id <= 0 && (def = WeaponDef(*id)) != 0)
             AddWeapon(&pl->weapons[0][0], def, pl->obj);
     ClearWeapons(&pl->weapons[0][0], pl->obj);
     LoadWeaponSlots(&pl->weapons[0][0], pl->obj, (WPNSLOT *)pl->wpnames);
+    MSGTRACE(p);
 }
 
 // 0x49f990: a block of the data of the server (g_ServerLock) from from,

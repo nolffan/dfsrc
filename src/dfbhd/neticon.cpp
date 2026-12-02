@@ -593,7 +593,7 @@ void SetPlayerText1c(PLAYER *p, char *s);
 void SetPlayerKey(PLAYER *p, int key);
 void SetPlayerId(PLAYER *p, char id);
 void SetPlayer11(PLAYER *p, char v);
-void SetPlayer13(PLAYER *p, char a, char b);
+void SetPlayer13(PLAYER *p, int a, char b);
 void SetPlayer24(PLAYER *p, int v);
 void SetPlayer29(PLAYER *p, char v);
 PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c);
@@ -729,7 +729,7 @@ void SetPlayer11(PLAYER *p, char v)
 }
 
 // 0x428890
-void SetPlayer13(PLAYER *p, char a, char b)
+void SetPlayer13(PLAYER *p, int a, char b)
 {
     p->unknown13 = a;
     p->unknown28 = b;

@@ -60,6 +60,10 @@ struct VIEW {
 #ifndef MSGREADU
 #define MSGREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
 #endif
+// Writes the value v of type T to the message p and moves p past it.
+#ifndef MSGWRITE
+#define MSGWRITE(p, T, v) (*(T *)(((p) += sizeof(T)) - sizeof(T)) = (v))
+#endif
 #ifndef MSGTRACE
 // A trace of the read pointer p after a read: a call in a branch that only
 // the optimizer removes (the local flag is 0; the front end does not remove
@@ -435,7 +439,7 @@ extern PLAYERLIST *g_PlayerList;                             // 0x7c72b4
 extern "C" {
 PLAYER *GetPlayer(PLAYERLIST *l, int i);                     // 0x428730
 PLAYER *FindPlayerKey(PLAYERLIST *l, int key);               // 0x428770
-void SetPlayer13(PLAYER *p, char a, char b);                 // 0x428890
+void SetPlayer13(PLAYER *p, int a, char b);                  // 0x428890
 }
 
 #endif

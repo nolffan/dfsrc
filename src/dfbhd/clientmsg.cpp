@@ -23,7 +23,8 @@ struct ARTYPOS {
     int x, y, z;
     int radius;                                 // +0x0c
     int unknown10;
-    int z2;                                     // +0x14
+    int unknown14;
+    int z2;                                     // +0x18
 };
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
@@ -495,9 +496,7 @@ void MsgReplayTime(int from, short *msg)
 void MsgArty(int from, char *msg)
 {
     char *p;
-    int kind;
-    int sub;
-    int id;
+    int kind, sub, id, x, y, radius;
     ARTYPOS pos;
     OBJECT *obj;
 
@@ -506,17 +505,21 @@ void MsgArty(int from, char *msg)
         kind = MSGREAD(p, char);
         sub = MSGREAD(p, char);
         id = MSGREAD(p, short);
-        pos.x = MSGREAD(p, int);
-        pos.y = MSGREAD(p, int);
-        pos.z = MSGREAD(p, int);
-        pos.radius = MSGREAD(p, short) << 16;
+        x = MSGREAD(p, int);
+        y = MSGREAD(p, int);
+        pos.z2 = MSGREAD(p, int);
+        radius = MSGREAD(p, short) << 16;
+        MSGTRACE(p);
         // The retail compares the sign-extended id with 0xffff: an id of
         // -1 never gives "no object" (docs/RETAIL_BUGS.md).
         if (id == 0xffff)
             obj = 0;
         else
             obj = &g_Objects[id];
-        pos.z2 = pos.z;
+        pos.x = x;
+        pos.y = y;
+        pos.z = pos.z2;
+        pos.radius = radius;
         if (kind == 0)
             FireArty(obj, &pos, sub);
         else if (kind == 2)
@@ -562,13 +565,18 @@ void MsgMissionOver(int from, char *msg)
 void MsgSide(int from, char *msg)
 {
     OBJECT *obj;
-    char c;
+    char *p;
+    int id, side, c;
 
     if (!g_Replay) {
-        c = msg[2];
-        obj = &g_Objects[msg[0]];
+        p = msg;
+        id = MSGREAD(p, char);
+        side = MSGREAD(p, char);
+        c = MSGREAD(p, char);
+        MSGTRACE(p);
+        obj = &g_Objects[id];
         if (obj->used) {
-            obj->side = msg[1];
+            obj->side = side;
             obj->wantspeed = c & 0x7f;
         }
     }
@@ -626,25 +634,24 @@ void MsgEmote(int from, unsigned char *msg)
 // 0x420d20: the end of the game (the reason).
 void MsgEnd(int from, char *msg)
 {
+    int reason;
+
     if (!g_Replay) {
-        switch (*msg) {
-        case 2:
+        reason = *msg;
+        if (reason == 1)
+            QueueCommand(3, 0, 0, 0, 0);
+        else if (reason == 2)
             QueueCommand(0x2e, 0, 0, 0, 0);
-            return;
-        case 3:
+        else if (reason == 3)
             g_GameScreen = 7;
-            return;
-        case 4:
+        else if (reason == 4)
             g_GameScreen = 9;
-            return;
-        case 5:
+        else if (reason == 5)
             g_GameScreen = 10;
-            return;
-        case 6:
+        else if (reason == 6)
             g_GameScreen = 11;
-            return;
-        }
-        QueueCommand(3, 0, 0, 0, 0);
+        else
+            QueueCommand(3, 0, 0, 0, 0);
     }
 }
 
@@ -724,13 +731,10 @@ void MsgCrcRequest(int from, char *msg)
         slot = MSGREAD(p, char);
         key = MSGREAD(p, unsigned short);
         MSGTRACE(p);
-        if (slot == -1)
-            crc = CrcAll();
-        else
-            crc = CrcSlot(slot);
+        if (slot == -1) crc = CrcAll() ^ key; else crc = CrcSlot(slot) ^ key;
         q = g_Msg.data;
         *q++ = slot;
-        *(int *)q = crc ^ key;
+        *(int *)q = crc;
         q += sizeof(int);
         SendMsgEnd(0x20, q);
     }
@@ -868,13 +872,16 @@ void MsgSoundName(int from, char *msg)
 }
 
 // 0x421360: the state of a door of an object (0 closed, 2 open).
-// near: the message read (MSGREAD).
+// near: retail switches with a jump table of the cases 0 to 3; ours tests
+// the cases.
 void MsgDoor(int from, char *msg)
 {
     char *p = msg;
-    OBJECT *obj = &g_Objects[MSGREAD(p, short)];
+    int id = MSGREAD(p, short);
     int state = MSGREAD(p, short);
     int part = MSGREAD(p, unsigned char);
+    MSGTRACE(p);
+    OBJECT *obj = &g_Objects[id];
     int i = obj->firstdoor - 1 + part;
     DOOR *door;
 
@@ -906,7 +913,6 @@ void SendJoinInfo(void)
 // 0x421440: the changes of a player of the list (the flags say which
 // fields follow; 0x80: the player is gone). Then asks for the next player
 // if this one was asked for.
-// near: the message read (MSGREAD) of the last field.
 void MsgPlayerInfo(int from, char *msg)
 {
     char *p = msg;
@@ -987,6 +993,7 @@ void MsgPlayerInfo(int from, char *msg)
             if (pl)
                 SetPlayer29(pl, gone);
         }
+        MSGTRACE(p);
     }
     if (index == g_7c7236) {
         if (g_7c7236 >= 0 && g_7c7236 < g_7c7235) {
@@ -1045,7 +1052,6 @@ void MsgStats(int from, char *msg)
 }
 
 // 0x421810: the players of the game and their objects.
-// near: the message read (MSGREAD) and the registers.
 void MsgPlayers(int from, char *msg)
 {
     char *p;
@@ -1062,18 +1068,20 @@ void MsgPlayers(int from, char *msg)
     p = msg;
     g_NumPlayerRefs = 0;
     n = MSGREAD(p, char);
+    MSGTRACE(p);
     if (n) {
-        e = (PLAYERREF *)malloc(n * sizeof(PLAYERREF));
-        g_PlayerRefs = e;
-        if (e && g_PlayerList) {
+        g_PlayerRefs = (PLAYERREF *)malloc(n * sizeof(PLAYERREF));
+        if (g_PlayerRefs && g_PlayerList) {
+            e = g_PlayerRefs;
             for (; n > 0; n--) {
-                index = MSGREAD(p, char);
-                id = MSGREAD(p, short);
+                index = MSGREADU(p, char);
+                id = MSGREADU(p, short);
+                MSGTRACE(p);
                 pl = GetPlayer(g_PlayerList, index);
                 if (!pl)
                     pl = AddPlayer(g_PlayerList, index);
-                e->player = pl;
                 e->obj = id != -1 ? &g_Objects[id] : 0;
+                e->player = pl;
                 e++;
                 g_NumPlayerRefs++;
             }
@@ -1111,19 +1119,20 @@ void Msg421980(int from, int a, int b)
 
 // 0x4219b0: the objects in the message are destroyed; the client confirms
 // it.
-// near: the message read (MSGREAD) and the registers.
+// near: the register and the order of the two int stores of the answer.
 void MsgKilled(int from, char *msg, int len)
 {
-    unsigned short *p = (unsigned short *)msg;
-    unsigned short *end = (unsigned short *)(msg + len);
-    int first = *p++;
-    int n = end - p;
+    char *p = msg;
+    char *end = msg + len;
+    int first = MSGREAD(p, unsigned short);
+    MSGTRACE(p);
+    int n = (unsigned short *)end - (unsigned short *)p;
     OBJECT *obj;
-    short *q;
+    char *q;
 
     if (n > 0) {
         for (; n; n--) {
-            obj = &g_Objects[*p++];
+            obj = &g_Objects[MSGREADU(p, unsigned short)];
             obj->health = 0;
             if (!(obj->flags & 4)) {
                 GetEvent()->kind = 0;
@@ -1131,10 +1140,10 @@ void MsgKilled(int from, char *msg, int len)
                     obj->func22c(obj, 4, 1);
             }
         }
-        *(int *)g_Msg.data = g_ClientUnknown71f4bc;
         *(int *)(g_Msg.data + 4) = g_ClientConnected;
-        q = (short *)(g_Msg.data + 8);
-        *q++ = first;
+        *(int *)g_Msg.data = g_ClientUnknown71f4bc;
+        q = g_Msg.data + 8;
+        MSGWRITE(q, short, first);
         SendMsgEnd(0x28, q);
     }
 }
@@ -1201,7 +1210,6 @@ void MsgGameInfo(int from, char *msg, int len)
 }
 
 // 0x421c90: the side of an object; a player asks for the list again.
-// near: the message read (MSGREAD).
 void MsgObjSide2(int from, char *msg)
 {
     char *p = msg;
@@ -1209,8 +1217,10 @@ void MsgObjSide2(int from, char *msg)
     OBJECT *obj = &g_Objects[id];
     char *q;
 
+    p++;
+    MSGTRACE(p);
     if (!g_9f2190)
-        obj->side = MSGREAD(p, char);
+        obj->side = p[-1];
     if (obj->flags & 1) {
         q = g_Msg.data;
         *q++ = id;
@@ -1223,19 +1233,24 @@ void MsgObjSide2(int from, char *msg)
 // 0x421d20: the side of an object.
 void MsgObjSide(int from, short *msg)
 {
-    short id = msg[0];
-    short *p;
+    char *p = (char *)msg;
+    int id = MSGREAD(p, short);
+    int o = MSGREAD(p, short);
+    short *q;
 
+    p++;
+    MSGTRACE(p);
     if (!g_9f2190)
-        g_Objects[msg[1]].side = (char)msg[2];
-    p = (short *)g_Msg.data;
-    *p++ = id + 1;
-    SendMsgEnd(0x29, p);
+        g_Objects[o].side = p[-1];
+    q = (short *)g_Msg.data;
+    *q++ = id + 1;
+    SendMsgEnd(0x29, q);
 }
 
 // 0x421d90: the counter of an object (a timer that the HUD shows): the
 // client keeps the one of the nearest object.
-// near: the message read (MSGREAD).
+// near: retail loads time again from its stack slot; ours copies the
+// register.
 void MsgCounter(int from, char *msg)
 {
     char *p = msg;
@@ -1266,21 +1281,26 @@ void MsgCounter(int from, char *msg)
             return;
         g_CounterTime3 = time * 0x3e;
     }
-    g_CounterTime2 = time2 * 0x3e;
-    g_CounterTime = time * 0x3e;
     g_CounterState = state;
     g_CounterKind = kind;
     g_CounterObj = obj;
+    g_CounterTime = time * 0x3e;
+    g_CounterTime2 = time2 * 0x3e;
 }
 
 // 0x421ef0: two values of a player of the list.
 void Msg421ef0(int from, unsigned short *msg)
 {
-    unsigned short v = msg[1];
-    PLAYER *pl = FindPlayerKey(g_PlayerList, (int)&g_Objects[msg[0]]);
+    char *p = (char *)msg;
+    int id = MSGREAD(p, unsigned short);
+    int v = MSGREAD(p, unsigned char);
+    OBJECT *obj = &g_Objects[id];
+    PLAYER *pl;
 
+    MSGTRACE(p);
+    pl = FindPlayerKey(g_PlayerList, (int)obj);
     if (pl)
-        SetPlayer13(pl, (unsigned char)v & 0x7f, (unsigned char)v >> 7);
+        SetPlayer13(pl, v & 0x7f, (v >> 7) & 1);
 }
 
 // 0x421f50: a part of the statistics of the end of the game. The parts go
@@ -1389,40 +1409,45 @@ void MsgGameOverStats(int from, char *msg, int len)
 // 0x422270: the server measures the ping (the answer, or its own time).
 void MsgPingTime(int from, char *msg)
 {
-    int t = MSGREAD(msg, int);
-    char echo = MSGREAD(msg, char);
-    MSGTRACE(msg);
-    char *p;
+    char *p = msg;
+    int t = MSGREAD(p, int);
+    char echo = MSGREAD(p, char);
+    char *q;
 
-    if (!echo) {
+    if (echo) {
+        q = g_Msg.data;
+        *(int *)q = t;
+        q += sizeof(int);
+        *q++ = 0;
+        g_Msg.len = q - g_Msg.data;
+        g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
+    } else
         g_7c723c = GetTickCount() - t;
-        return;
-    }
-    p = g_Msg.data;
-    *(int *)p = t;
-    p += sizeof(int);
-    *p++ = 0;
-    g_Msg.len = p - g_Msg.data;
-    g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
+    MSGTRACE(p);
 }
 
 // 0x4222d0: the values of the players of the list; the client answers
 // with its state.
-// near: retail computes the first end - p; ours tests len.
+// near: retail computes end - p at each test; ours makes a counter of it
+// (MSGREADU and MSGTRACE do not change it).
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
     char *end = msg + len;
     int index;
     int v;
+    int left;
     PLAYER *pl;
 
-    while (end - p > 0) {
-        index = MSGREAD(p, char);
-        v = MSGREAD(p, unsigned short);
+    left = end - p;
+    while (left > 0) {
+        index = MSGREADU(p, char);
+        v = MSGREADU(p, unsigned short);
+        MSGTRACE(p);
         pl = GetPlayer(g_PlayerList, index);
         if (pl && pl->used)
             SetPlayer24(pl, v);
+        left = end - p;
     }
     g_Msg.len = BuildStateMsg((int *)g_Msg.data, 0x400);
     g_Net.Send(0x3f, 1, 0, g_Msg.data, g_Msg.len);
@@ -1435,7 +1460,8 @@ void Msg422360(int from, int a, int b)
 }
 
 // 0x4227c0: the objects in the message are removed, with their players.
-// near: retail computes the first end - p; ours tests len.
+// near: retail computes end - p at each test; ours makes a counter of it
+// (MSGREADU and MSGTRACE do not change it).
 void MsgRemoveObjects(int from, char *msg, int len)
 {
     char *p;
@@ -1446,13 +1472,13 @@ void MsgRemoveObjects(int from, char *msg, int len)
     if (!g_9f2190) {
         p = msg;
         end = msg + len;
-        while (end - p > 0) {
-            id = MSGREAD(p, short);
+        if (end - p > 0) do {
+            id = MSGREADU(p, short);
             FreeObject(&g_Objects[id]);
             pl = FindPlayerId(g_PlayerList, id);
             if (pl && pl->used)
                 RemovePlayer(pl);
-        }
+        } while (end - p > 0);
     }
 }
 
@@ -1539,13 +1565,15 @@ void MsgSessionPart(int from, char *msg, int len)
 // 0x4229e0
 void Msg4229e0(int from, short *msg)
 {
-    g_7c7244 = *msg++;
-    g_7c7246 = *msg++;
+    char *p = (char *)msg;
+    g_7c7244 = MSGREAD(p, short);
+    g_7c7246 = MSGREAD(p, short);
+    MSGTRACE(p);
     g_7c7248 = 0;
+    __asm nop;
 }
 
 // 0x422a10: the server measures the time of the client.
-// near: the message read (MSGREAD).
 void MsgTimeRequest(int from, char *msg)
 {
     char *p = msg;
@@ -1553,6 +1581,7 @@ void MsgTimeRequest(int from, char *msg)
     int b = MSGREAD(p, int);
     int c = MSGREAD(p, int);
 
+    MSGTRACE(p);
     g_Msg.len = BuildTimeMsg(g_Msg.data, 0x400, a, b, g_ClientPolls, c);
     g_Net.Send(0x3c, 1, -1, g_Msg.data, g_Msg.len);
     g_7c7248 = 0;
@@ -1642,6 +1671,7 @@ int ReadBytes(void *dst, char *src, int n)
     if (dst)
         memcpy(dst, p, n);
     p += n;
+    MSGTRACE(p);
     return p - src;
 }
 
@@ -1682,7 +1712,8 @@ int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 }
 
 // 0x422e70: the state of an object that is alive (0x485cc0 writes it).
-// near: the registers of len (MSGTRACE(end) gives the end - p of retail).
+// near: retail loads len into ecx and copies it to eax (MSGTRACE(end) gives
+// the end - p of retail).
 int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 {
     char *p;
@@ -1699,7 +1730,7 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a)
     p = buf;
     end = buf + size;
     MSGTRACE(end);
-    if (WriteObjState(obj, tmp, 0x400, a, &len) >= 0 && len <= end - p) {
+    if (WriteObjState(obj, tmp, 0x400, a, &len) >= 0 && end - p >= len) {
         memcpy(p, tmp, len);
         p += len;
     }
@@ -2012,6 +2043,7 @@ int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n)
     char *end = buf + size;
     int i;
 
+    MSGTRACE(end);
     if (n < 0)
         n = 0;
     else if (n > 0x200)
@@ -2032,16 +2064,14 @@ int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n)
 // entry.
 void AddNote(NOTE *note)
 {
-    NOTE *n;
     int i;
 
-    i = 0;
-    for (n = g_Notes; n->used && n->id != note->id; i++) {
-        n++;
-        if (n >= &g_Notes[16])
+    for (i = 0; i < 16; i++) {
+        if (!g_Notes[i].used || g_Notes[i].id == note->id) {
+            g_Notes[i] = *note;
             return;
+        }
     }
-    g_Notes[i] = *note;
 }
 
 // 0x423830: sends a shot.

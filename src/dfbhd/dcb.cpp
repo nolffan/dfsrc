@@ -149,7 +149,8 @@ void Unknown467880(void);                                    // 0x467880
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 void Unknown4da470(char *dst, char *name);                   // 0x4da470
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
-void Unknown4c9160(WEAPON *slots, OBJECT *obj, char *name);  // 0x4c9160
+struct WPNSLOT;
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160
 void SlotsAmmo(WEAPON *slots, int *ammo, int a);         // 0x4c94b0
 void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
 void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c90a0
@@ -1330,7 +1331,7 @@ void MsgRespawnObj(int from, char *msg)
             ammo = FindPlayer(obj);
             Unknown4da470((char *)ammo + 0x5ea0, "WPN_CAR15AUTO");
             ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);
-            Unknown4c9160((WEAPON *)((char *)ammo + 0xe0), obj, (char *)ammo + 0x5ea0);
+            LoadWeaponSlots((WEAPON *)((char *)ammo + 0xe0), obj, (WPNSLOT *)((char *)ammo + 0x5ea0));
             SlotsAmmo((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
             ReloadWeapons(ammo->slots, (WEAPON *)((char *)ammo + 0xe0), obj);
         } else if (g_Player == obj) {
@@ -1338,7 +1339,7 @@ void MsgRespawnObj(int from, char *msg)
             Unknown4da470(g_96c774, "WPN_CAR15AUTO");
             memset(g_SlotAmmo, 0, sizeof(g_SlotAmmo));
             ClearWeapons(g_96c298, obj);
-            Unknown4c9160(g_96c298, obj, g_96c774);
+            LoadWeaponSlots(g_96c298, obj, (WPNSLOT *)g_96c774);
             SlotsAmmo(g_96c298, g_Ammo, OBJF(g_Player, int, 0x244));
             ReloadWeapons(g_SlotAmmo, g_96c298, obj);
             LoadWeapons(g_96c298, g_96c2a0);
