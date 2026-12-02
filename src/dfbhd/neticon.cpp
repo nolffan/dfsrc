@@ -258,11 +258,14 @@ int BuildMsg4(int *buf, int size, int a, int b, int c, int d)
 // 0x427d90: the server asks for the CRC of a position.
 void MsgCheckPos(int from, int *msg)
 {
-    int x = *msg++;
-    int y = *msg++;
-    int z = *msg++;
-    int crc = PositionCrc(x, y, z);
+    char *p = (char *)msg;
+    int x = MSGREAD(p, int);
+    int y = MSGREAD(p, int);
+    int z = MSGREAD(p, int);
+    int crc;
 
+    MSGTRACE(p);
+    crc = PositionCrc(x, y, z);
     g_Msg.len = BuildMsg4((int *)g_Msg.data, 0x400, x, y, z, crc);
     g_Net.Send(0x36, 1, -1, g_Msg.data, g_Msg.len);
 }

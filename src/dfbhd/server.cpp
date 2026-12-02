@@ -722,12 +722,11 @@ void ServerPlayerTime2(SVRPLAYER *pl, int *msg)
 void ServerSessionRequest(SVRPLAYER *pl, char *msg)
 {
     int key, from;
+    char *p = msg;
 
-    int *p = (int *)msg;
-
-    key = *p++;
-    from = *p++;
-
+    key = MSGREAD(p, int);
+    from = MSGREAD(p, int);
+    MSGTRACE(p);
     if (key != g_9ed5dc)
         from = 0;
     g_ServerMsg.len = BuildSession(g_ServerMsg.data, sizeof(g_ServerMsg.data), from);
@@ -989,6 +988,7 @@ int BuildSession(char *buf, int size, int from)
         n = 200;
     p = buf;
     end = buf + size;
+    MSGTRACE(end);
     PutInt(p, end, g_9ed5dc);
     PutInt(p, end, sizeof(g_Session));
     PutInt(p, end, start);
@@ -1046,7 +1046,9 @@ int BuildRecord(char *buf, int size, char *rec)
     return p - buf;
 }
 
+#pragma auto_inline(off)
 // 0x49ed10: the message of three flags and a place (16.16, as shorts).
+// Retail does not inline it into ServerMuteRequest 0x49b750.
 int BuildFlagsPlace(char *buf, int size, char a, char b, char c, int x, int z)
 {
     char *p = buf;
@@ -1059,6 +1061,7 @@ int BuildFlagsPlace(char *buf, int size, char a, char b, char c, int x, int z)
     PutShort(p, end, z >> 16);
     return p - buf;
 }
+#pragma auto_inline(on)
 
 // 0x49ed70: the message of n and, if n > 0, four values of the player pl,
 // its id and the number of the players.
@@ -1271,33 +1274,43 @@ void ServerPlayerName(SVRPLAYER *pl, char *name)
 // the voice); the answer is message 0x19.
 void ServerMuteRequest(SVRPLAYER *pl, char *msg)
 {
-    int i = MSGREAD(msg, char);
-    unsigned char b = MSGREAD(msg, unsigned char);
+    char *p = msg;
+    int i = MSGREAD(p, char);
+    int b = MSGREAD(p, unsigned char);
     SVRPLAYER *other;
     int id;
     int kind;
     unsigned char m;
 
+    MSGTRACE(p);
     if (i < 0 || i >= g_Server->count)
         return;
     other = &g_Server->players[i];
     if (!other || !other->used)
         return;
     id = other->obj - g_Objects;
-    if (!other->bot) {
+    if (other->bot) {
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x1f, id, 0, 0, 0);
+        ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    } else {
         m = pl->masks[i] ^= b;
-        if (b == 1)
-            kind = 0x1c - ((m & 1) != 0);
-        else if (b == 2)
-            kind = 0x1e - ((m & 2) != 0);
-        else
+        switch (b) {
+        case 1:
+            kind = (m & 1) ? 0x1b : 0x1c;
+            break;
+        case 2:
+            kind = (m & 2) ? 0x1d : 0x1e;
+            break;
+        default:
             return;
-    } else
-        kind = 0x1f;
-    g_SendPlayer = pl;
-    g_SendFlags = SEND_PLAYER;
-    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, id, 0, 0, 0);
-    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        }
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, id, 0, 0, 0);
+        ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
 }
 
 // The reader of a message: its data, its length, its end and the place of
