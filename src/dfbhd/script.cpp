@@ -44,7 +44,7 @@ void StartEffectObjects(int id);                             // 0x446730
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
 int Random(void);                                            // 0x55e820
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
-int Unknown472290(VECTOR *pos, int a, int b, int c);         // 0x472290
+int DropHeight(VECTOR *pos, int a, int b, int c);            // 0x472290
 int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
 char *AnimName(int id);                                      // 0x4114b0
 
@@ -1743,7 +1743,7 @@ int ScAmmoArea(int *ammo, int *area)
                 pl.pos.y = y;
                 pl.pos.z = a->z1 + 0x1900000;
                 d = FixedMul(0x320000, Random());
-                pl.pos.z = Unknown472290(&pl.pos, 0, 0, 0) + d + 0xc80000;
+                pl.pos.z = DropHeight(&pl.pos, 0, 0, 0) + d + 0xc80000;
                 ShotEffects(&pl, 0, *ammo);
                 return 0;
             }

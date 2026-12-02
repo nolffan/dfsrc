@@ -35,6 +35,11 @@ void Unholster(WEAPON *w);                                   // 0x4c8fb0 (weapon
 void LowerWeapon(int raise);                                 // 0x48b090 (player.cpp)
 void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
 void CycleCamera(int dir);
+int CameraView(OBJECT *obj, MATRIX *out);
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+void CopyMatrix(MATRIX *dst, MATRIX *src);                   // 0x55e450
+void UserPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, USERPOINT *pt, MODEL *model); // 0x4ebfe0
 void Unknown480460(char *a, OBJECT *obj);                    // 0x480460 (bms.cpp)
 }
 extern int g_7fab10;                                         // 0x7fab10
@@ -51,6 +56,9 @@ extern int g_RangeSound;                                     // 0xa02024
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
+
+// The matrix of an object (OBJECT+0x88).
+#define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))
 
 // 0x487270: the player changes to the weapon w (its zoom within 2 and
 // WEAPONDEF+0x34): the weapon in his hands goes away (or comes out again
@@ -268,6 +276,67 @@ int ClampZoom(void)
     else if (w->unknown10 > max)
         w->unknown10 = max;
     return w->unknown10;
+}
+
+// 0x4882a0: the view of obj: in a vehicle of the flag 0x40, the matrix of
+// its user point "camera" (else "control") of the model OBJDEF+0x100 (else
+// of the vehicle); out of it, the place of its eye (OBJECT+0x3c) as a
+// PLACE, in the third person only. 0 when there is none.
+// near: the stack slots (retail: veh at -8, pt in the slot of obj) and
+// the registers that follow.
+int CameraView(OBJECT *obj, MATRIX *out)
+{
+    OBJECT *veh;
+    MODEL *m;
+    USERPOINT *pt;
+    USERPOINT *ctrl;
+    int i;
+    MATRIX mat;
+
+    veh = obj->attached;
+    if (veh && (veh->def->flags & 0x40)) {
+        if (!veh->def)
+            goto fail;
+        m = FIELD(veh->def, 0x100, MODEL *);
+        if (!m && !(m = veh->model))
+            goto fail;
+        pt = m->points;
+        ctrl = 0;
+        for (i = 0; i < m->numpoints; i++, pt++) {
+            if (!_stricmp(pt->name, "control"))
+                ctrl = pt;
+            else if (!_stricmp(pt->name, "camera"))
+                goto found;
+        }
+        pt = 0;
+    found:
+        if (!pt)
+            pt = ctrl;
+        if (!pt)
+            goto fail;
+        if (!(veh->flags & 0x80000)) {
+            if (veh->unknown12c)
+                PlaceMatrixEx(OBJMATRIX(veh), &veh->place, veh->unknown12c);
+            else if (veh->def && veh->def->unknown184)
+                PlaceMatrixEx(OBJMATRIX(veh), &veh->place, veh->def->unknown184);
+            else
+                PlaceMatrix(OBJMATRIX(veh), &veh->place);
+        }
+        UserPointMatrix(&mat, OBJMATRIX(veh), veh, pt, m);
+        CopyMatrix(out, &mat);
+        return 1;
+    }
+    if (!IsThirdPerson())
+        goto fail;
+    ((PLACE *)out)->pos.x = obj->pos.x + FIELD(obj, 0x3c, int);
+    ((PLACE *)out)->pos.y = obj->pos.y + FIELD(obj, 0x40, int);
+    ((PLACE *)out)->pos.z = obj->pos.z + FIELD(obj, 0x44, int);
+    ((PLACE *)out)->angle.x = obj->angle.x;
+    ((PLACE *)out)->angle.y = obj->angle.y;
+    ((PLACE *)out)->angle.z = obj->angle.z;
+    return 1;
+fail:
+    return 0;
 }
 
 // 0x488450: the place of the eye of obj: the place of the camera cam, the

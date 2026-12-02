@@ -314,6 +314,8 @@ void ResetSoldierPath(OBJECT *obj)
 // object that the vertical line from pos down to 0 meets first (the
 // objects of g_Objects2, then of g_ObjectsB; obj is not tested), or the
 // ground (unless noground) when it is higher. *hit is the object.
+// near: retail keeps found in a stack slot and the zero in ebx (the
+// registers of the arguments of the first search).
 int DropHeight(VECTOR *pos, OBJECT *obj, OBJECT **hit, int noground)
 {
     int found;

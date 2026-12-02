@@ -8,7 +8,7 @@
 #include "ammodef.h"
 
 extern "C" {
-int Unknown472290(VECTOR *pos, OBJECT *obj, int *out, int c);  // 0x472290
+int DropHeight(VECTOR *pos, OBJECT *obj, int *out, int c);     // 0x472290
 }
 
 
@@ -96,7 +96,7 @@ int AboveGround(OBJECT *obj)
     case 24:
         return 0;
     }
-    return obj->pos.z - Unknown472290(&obj->pos, obj, &out, 0) >= 0x40000;
+    return obj->pos.z - DropHeight(&obj->pos, obj, &out, 0) >= 0x40000;
 }
 
 // 0x44b980: puts a command into the queue.
