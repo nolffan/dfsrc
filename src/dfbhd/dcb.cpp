@@ -168,7 +168,7 @@ int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void MsgObject(int from, char *msg);
-void Unknown475460(OBJECT *obj);                             // 0x475460
+void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void MsgObjectB(int from, char *msg);
 void MsgObjects2(int from, char *msg);
 int NewDoor(void);                                           // 0x466df0
@@ -176,8 +176,8 @@ void LoadProgressNow(void);                                    // 0x4b8f30
 void MsgText(int from, char *msg);
 int PlayBells(char *text);                                   // 0x426020
 void ShowText(char *text, int color, int unknown);           // 0x462cb0
-void Unknown485db0(int a, int b);                            // 0x485db0
-void Unknown485eb0(int a, int b);                            // 0x485eb0
+void MsgObjState(int a, int b);                              // 0x485db0
+void MsgRoundData(int a, int b);                             // 0x485eb0
 void AddWaypoint(int a, int b, char *name, OBJECT *obj);     // 0x4873a0
 }
 
@@ -343,7 +343,7 @@ void MsgStart(int from, char *msg)
     g_Player->flags &= ~2;
     SendPlayerPos();
     ReloadWeapons(g_SlotAmmo, g_96c298, g_Player);
-    Unknown475460(g_Player);
+    FindObjectPlane(g_Player);
     if (g_GameType == 2) {
         g_96c4cc = count;
         for (i = 0; i < g_96c4cc; i++) {
@@ -826,7 +826,7 @@ void MsgObject(int from, char *msg)
     if (n >= g_NumObjectsB)
         g_NumObjectsB = n + 1;
     TouchObject(obj);
-    Unknown475460(obj);
+    FindObjectPlane(obj);
 }
 
 // 0x41bc30: the vehicles and the moving things that the server sends,
@@ -963,13 +963,13 @@ void MsgUnknown41bfc0(int from, char *msg)
 // 0x41bff0
 void MsgUnknown41bff0(int from, int a, int b)
 {
-    Unknown485db0(a, b);
+    MsgObjState(a, b);
 }
 
 // 0x41c010
 void MsgUnknown41c010(int from, int a, int b)
 {
-    Unknown485eb0(a, b);
+    MsgRoundData(a, b);
 }
 
 // 0x41c030: a text message of the server. The first byte is the kind of
@@ -1239,7 +1239,7 @@ void MsgRespawnObj(int from, char *msg)
             OBJF(obj, int, 0x80) = 0;
             obj->motion[3] = 0;
             obj->motion[4] = 0;
-            Unknown475460(obj);
+            FindObjectPlane(obj);
             if (OBJF(obj->def, OBJFN1, 0x11c))
                 OBJF(obj->def, OBJFN1, 0x11c)(obj);
             Unknown467880();

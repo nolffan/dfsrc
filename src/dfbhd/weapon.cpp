@@ -163,7 +163,7 @@ void WeaponShotPlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
 int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
-void Unknown48b090(int a);                                   // 0x48b090
+void LowerWeapon(int raise);                                 // 0x48b090 (player.cpp)
 int SendObjFlag(OBJECT *obj, int v);                         // 0x423e40 (clientmsg.cpp: a char)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int CanFire(WEAPON *w, OBJECT *obj);
@@ -1072,7 +1072,7 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
             else
                 cur->next = 0;
         }
-        Unknown48b090(1);
+        LowerWeapon(1);
         w->unknown14 = -901;
     } else {
         w->unknown14 -= 30;

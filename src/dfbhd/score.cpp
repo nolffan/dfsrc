@@ -36,6 +36,7 @@ struct CSCORE {
     int Value(int i);
     int Time(void);
     SCOREPAIR *Pair(int i);
+    int Build(char *buf, int size, int *len);
     void Read(char *data, int size);
 };
 
@@ -77,6 +78,34 @@ int ScoreValue(int unused, int i);
 }
 
 CSCORE g_Score;                                              // 0xa033c8
+
+// The writes of a message (as client.h's): each value only if it fits
+// before end; p moves past it.
+inline void ScPutInt(char *&p, char *end, int v)
+{
+    p += sizeof(int);
+    if (p < end)
+        ((int *)p)[-1] = v;
+}
+
+inline void ScPutChar(char *&p, char *end, char c)
+{
+    if (++p < end)
+        p[-1] = c;
+}
+
+inline void ScPutText(char *&p, char *end, char *s)
+{
+    int n = end - p;
+
+    if (n > 0) {
+        if (s)
+            StrCopy(p, s, n);
+        else
+            *p = 0;
+        p += strlen(p) + 1;
+    }
+}
 
 extern SCORETEAM *g_ScoreData;                               // 0xa034f4
 extern int g_GameType;                                       // 0x9f21a4
@@ -402,6 +431,37 @@ inline char *ReadString(char *dst, char *src, int size)
     if (dst)
         StrCopy(dst, src, size);
     return src + n + 1;
+}
+
+// 0x4c2550: the score as a message of the server (CSCORE::Read reads
+// it); -1 when there is no score. *len is its length.
+// Retail bug: it writes count + 1 pairs (i <= count); the reader reads
+// count of them.
+int CSCORE::Build(char *buf, int size, int *len)
+{
+    char *end;
+    char *p;
+    int i;
+
+    if (!used)
+        return -1;
+    end = buf + size;
+    p = buf;
+    ScPutText(p, end, name);
+    ScPutText(p, end, mission);
+    ScPutChar(p, end, (char)unknown64);
+    ScPutChar(p, end, (char)unknown68);
+    ScPutInt(p, end, time);
+    for (i = 0; i < 29; i++)
+        ScPutInt(p, end, values[i]);
+    ScPutChar(p, end, (char)count);
+    for (i = 0; i <= count; i++) {
+        ScPutChar(p, end, (char)pairs[i].team);
+        ScPutInt(p, end, pairs[i].value);
+    }
+    if (len)
+        *len = p - buf;
+    return 0;
 }
 
 // near: the order of the pointer increments of the reads.

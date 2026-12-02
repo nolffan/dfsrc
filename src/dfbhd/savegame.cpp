@@ -107,7 +107,7 @@ PARTDEF *AmmoParticle(int id);                               // 0x40f280
 void Unknown4a6b20(OBJECT *holder, OBJECT *obj);             // 0x4a6b20
 void Unknown4ace00(OBJECT *obj);                             // 0x4ace00
 void Unknown473490(OBJECT *obj, int event, int arg);         // 0x473490
-void Unknown475460(OBJECT *obj);                             // 0x475460
+void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void Unknown48ed90(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 EVENT *GetEvent(void);                                       // 0x494110
@@ -931,7 +931,7 @@ void DropObject(OBJECT *holder)
         o->pos.y = holder->pos.y;
         o->pos.z = holder->pos.z + 0x4000;
         *(ARTYPOS *)((char *)o + 0x234) = *(ARTYPOS *)((char *)holder + 0x234);
-        Unknown475460(o);
+        FindObjectPlane(o);
         if (o->def) {
             name = (char *)o->def + 0x5c9;
             if (name)

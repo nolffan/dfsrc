@@ -22,7 +22,7 @@ struct GImage;                                               // glib.h
 
 extern "C" {
 void InitGlassStates(void);
-void Unknown475460(OBJECT *obj);                             // 0x475460 (bms.cpp)
+void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 void DebugPrint(char *text);                                 // 0x5aaff0
 char *CurrentMenu(void);                                     // 0x4bf250
@@ -1753,10 +1753,10 @@ void InitGlassStates(void)
     }
     for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
         if (obj->used)
-            Unknown475460(obj);
+            FindObjectPlane(obj);
     for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
         if (obj->used && obj->def->category != 5)
-            Unknown475460(obj);
+            FindObjectPlane(obj);
 }
 
 // 0x4bd0a0: the entry of id in a list that ends with a null name.

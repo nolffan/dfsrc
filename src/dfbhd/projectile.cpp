@@ -25,18 +25,65 @@ int ClymFn(OBJECT *obj, int event, int arg);
 void GflrInit(OBJECT *obj, int event, int arg);
 void RockInit(OBJECT *obj, int event, int arg);
 void RoktInit(OBJECT *obj, int event, int arg);
+void SchlUpdate(OBJECT *obj, int event, int arg);
 
 extern "C" {
 void RoundUpdate(OBJECT *obj);
 void FireCharges(OBJECT *owner);
 void RemoveSatchels(OBJECT *owner);
 TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);          // 0x4941d0 (glass.cpp)
+int Unknown48e2c0(struct ROUNDREQ *req);                     // 0x48e2c0 (rounds.cpp)
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 }
 
 extern int g_WaterLevel;                                     // 0xb63374
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
+extern AMMODEF *g_SatchelBoom;                               // 0xa05348 (weapon.cpp)
+
+// A round that is made (0x2c bytes; client.h's SHOTREQ, mapfile.cpp).
+struct ROUNDREQ {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08
+    int def;                                    // +0x0c
+    int bar;                                    // +0x10
+    char c;                                     // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28
+};
+
+// The blast of a satchel charge at obj: its round and its effect.
+inline void SatchelBlast(OBJECT *obj)
+{
+    ROUNDREQ r;
+    IMPACT imp;
+
+    memset(&r, 0, sizeof(r));
+    r.pl = &obj->place;
+    r.obj = OBJPTR(obj, 0x134);
+    r.id = g_SatchelBoom - g_AmmoDefs;
+    r.def = 0;
+    r.bar = 0;
+    r.c = 0;
+    r.unknown18 = FIELD(obj, 0x15e, unsigned short);
+    r.unknown1c = 0;
+    r.unknown20 = 0;
+    r.unknown24 = 0;
+    r.d = 0;
+    Unknown48e2c0(&r);
+    imp.unknown00 = 0;
+    imp.unknown04 = 0;
+    imp.pos = obj->pos;
+    imp.flags = 0xc0000200;
+    imp.unknown18 = (int)obj;
+    AmmoEffect(g_SatchelBoom, 4, &imp);
+}
 
 int g_FlareSide = -1;                                        // 0x6431f8
 
@@ -105,6 +152,23 @@ void SchlInit(OBJECT *obj, int event, int arg)
     obj->motion[3] = 0xb60b60;
     obj->motion[4] = 0xb60b60;
     obj->motion[5] = 0xb60b60;
+}
+
+// 0x4d0290: the frame of a satchel charge: it goes off (the server: when
+// it is destroyed; else at the event 4).
+void SchlUpdate(OBJECT *obj, int event, int arg)
+{
+    if (!g_Multiplayer) {
+        if (event == 4) {
+            SatchelBlast(obj);
+            FreeObject(obj);
+        }
+    } else if (obj->health <= 0) {
+        SatchelBlast(obj);
+        if (g_IsServer)
+            Destroyed(obj, 0);
+        FreeObject(obj);
+    }
 }
 
 // 0x4d06f0

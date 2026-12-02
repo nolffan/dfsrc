@@ -12,6 +12,11 @@
 // model.h do not name (yet): the byte offset and the type.
 #define FIELD(p, offset, type) (*(type *)((char *)(p) + (offset)))
 
+// The number of an object of g_Objects (0x715900).
+#ifndef OBJINDEX
+#define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
+#endif
+
 // A matrix of floats (Direct3D), for the draw of the models.
 struct FMATRIX {
     float m[16];

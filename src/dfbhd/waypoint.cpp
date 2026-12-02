@@ -30,7 +30,17 @@ void ChangeRange(int delta);
 void CycleWeapon(int dir);
 int ClampZoom(void);
 void EyePlace(PLACE *out, OBJECT *obj, char *cam);
+int Holster(WEAPON *w);                                      // 0x4c8f60 (weapon.cpp)
+void Unholster(WEAPON *w);                                   // 0x4c8fb0 (weapon.cpp)
+void LowerWeapon(int raise);                                 // 0x48b090 (player.cpp)
+void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
+void CycleCamera(int dir);
+void Unknown480460(char *a, OBJECT *obj);                    // 0x480460 (bms.cpp)
 }
+extern int g_7fab10;                                         // 0x7fab10
+extern int g_GameType;                                       // 0x9f21a4
+extern OBJECT *g_LastCamera;                                 // 0x96d0d8
+extern char g_bf0058[];                                      // 0xbf0058
 
 extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 
@@ -41,6 +51,46 @@ extern int g_RangeSound;                                     // 0xa02024
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
+
+// 0x487270: the player changes to the weapon w (its zoom within 2 and
+// WEAPONDEF+0x34): the weapon in his hands goes away (or comes out again
+// when w is of the same slot). The view of a scope starts again.
+void SelectWeapon(WEAPON *w)
+{
+    WEAPONDEF *def;
+    WEAPON *cur;
+    int max;
+
+    if (!w || !(def = w->def) || !CURWEAPON(g_PlayerState.player)
+        || !CURWEAPON(g_PlayerState.player)->def)
+        return;
+    if ((def->flags & 1) && (max = def->unknown34) != 0) {
+        if (w->unknown10 < 2)
+            w->unknown10 = 2;
+        else if (w->unknown10 > max)
+            w->unknown10 = max;
+    }
+    g_PlayerState.next = w;
+    cur = CURWEAPON(g_PlayerState.player);
+    if (cur->def->slot == w->def->slot) {
+        if (!g_View2.moving)
+            Unholster(cur);
+    } else if (Holster(cur) && CURWEAPON(g_PlayerState.player)->next == 7 && !g_7fab10)
+        LowerWeapon(0);
+    g_PlayerState.weaponview.x = 0;
+    g_PlayerState.weaponview.y = 0;
+    g_PlayerState.weaponview.z = 0;
+    ResetWeaponSway();
+    if (w->def->flags & 3) {
+        g_View.weapon = w;
+        if (g_PlayerState.unknown150) {
+            g_View.zoom = 1;
+            g_View.Move(1, (VECTOR *)((char *)w->def + 0x7c), (PLACE *)((char *)w->def + 0x94));
+            g_View.start = 0;
+        }
+    } else
+        g_View.weapon = w->def->slot == 2 ? w : 0;
+}
 
 // 0x487570: the range of the sight of the weapon of the player (in steps
 // of WEAPONDEF+0x38, at most WEAPONDEF+0x30; -1 is no range, except in a
@@ -76,6 +126,63 @@ void ChangeRange(int delta)
         if (old != w->unknown08)
             g_PlayerState.player->pitch += w->unknown08 - old;
     }
+}
+
+// 0x487f30: the next (dir >= 0) or the previous camera of the player
+// (g_PlayerState.objects) that has a definition; no camera is left when
+// none has one. In a game of the types 5 and 6 of the server, a dead
+// object of the flag 0x8000 is passed over.
+// near: from the search of the current camera on, i and j are in the
+// other registers (retail: i in eax, j in ecx).
+void CycleCamera(int dir)
+{
+    int i;
+    int j;
+    OBJECT *cur;
+
+    if (g_PlayerState.unknown23c <= 1)
+        return;
+    for (i = 0; i < g_PlayerState.unknown23c; i++)
+        if (g_PlayerState.objects[i]->def)
+            break;
+    if (i >= g_PlayerState.unknown23c) {
+        g_PlayerState.unknown23c = 0;
+        return;
+    }
+    cur = (OBJECT *)g_PlayerState.unknown240;
+    for (i = 0; i < g_PlayerState.unknown23c; i++)
+        if (g_PlayerState.objects[i] == cur)
+            break;
+    if (i >= g_PlayerState.unknown23c)
+        i = 0;
+    if (dir >= 0) {
+        for (j = i + 1; j < g_PlayerState.unknown23c; j++)
+            if (g_PlayerState.objects[j]->def)
+                goto found;
+        for (j = 0; j <= i; j++)
+            if (g_PlayerState.objects[j]->def)
+                goto found;
+    } else {
+        for (j = i - 1; j >= 0; j--)
+            if (g_PlayerState.objects[j]->def)
+                goto found;
+        for (j = g_PlayerState.unknown23c - 1; j >= i; j--)
+            if (g_PlayerState.objects[j]->def)
+                goto found;
+    }
+    goto done;
+found:
+    cur = g_PlayerState.objects[j];
+    g_PlayerState.unknown240 = (int)cur;
+done:
+    if (g_Multiplayer && (g_GameType == 5 || g_GameType == 6) && cur
+        && (cur->def->flags & 0x8000) && cur->health <= 0 && cur != g_LastCamera) {
+        g_LastCamera = cur;
+        CycleCamera(dir);
+        cur = (OBJECT *)g_PlayerState.unknown240;
+    }
+    g_LastCamera = cur;
+    Unknown480460(g_bf0058, g_PlayerState.player);
 }
 
 // 0x4880b0: the next (dir > 0) or the previous weapon of the player that

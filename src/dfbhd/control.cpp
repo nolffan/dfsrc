@@ -74,7 +74,7 @@ void AskText(char *title, int a, void (*fn)(char *text), int max); // 0x4622b0
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
 int Unknown45c070(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
 int Unknown45c0d0(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
-int Unknown47c8c0(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x47c8c0
+int TakeSeat(OBJECT *obj, OBJECT *veh, unsigned char seat);  // 0x47c8c0 (bms.cpp)
 int Unknown47ca40(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
@@ -368,7 +368,7 @@ inline void AskControl(OBJECT *obj, OBJECT *veh, int seat, int kind)
     if (!g_Replay) {
         NetSend(0x26, 1, -1, &m, sizeof(m));
         if (kind == 0 && g_Replay)
-            Unknown47c8c0(obj, veh, seat);
+            TakeSeat(obj, veh, seat);
         return;
     }
     FindPlayer(obj);
@@ -489,7 +489,7 @@ void MsgTakeControl(int from, CTRLMSG *m)
         Unknown45c070(obj, veh, m->seat);
         break;
     case 0:
-        Unknown47c8c0(obj, veh, m->seat);
+        TakeSeat(obj, veh, m->seat);
         break;
     }
 }
@@ -513,7 +513,7 @@ void MsgAskControl(int from, void *data)
         ok = Unknown45c070(obj, veh, m->seat);
         break;
     case 0:
-        ok = Unknown47c8c0(obj, veh, m->seat);
+        ok = TakeSeat(obj, veh, m->seat);
         break;
     default:
         goto refuse;

@@ -28,7 +28,7 @@ void Unknown450630(OBJECT *obj);                             // 0x450630
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
 void Unknown44dbf0(OBJECT *obj, VEHAI *ai);                  // 0x44dbf0
 int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
-int Unknown4801f0(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
+int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
 }
 
 // 0x44c910: the two blends of a vehicle (+0x1c8: mode +0x1b8, step
@@ -60,7 +60,7 @@ void VehicleBob(OBJECT *obj)
     ai = VEHAI_OF(obj);                         // read again: the loop can change it
     n = OBJ_FIELD(ai, int, 0x1c8) * 2 / 3;
     t = (float)(g_Frame * 4) * 0.00390625f;
-    Unknown4801f0(obj, "attach", &v, 0);
+    UserPointPlace(obj, "attach", &v, 0);
     OBJ_FIELD(ai, int, 0x228) = OBJ_FIELD(ai, int, 0x230);
     OBJ_FIELD(ai, int, 0x230) = v.z;
     OBJ_FIELD(ai, int, 0x22c) = (int)(cos(t * 4.1 + 14.0) * 3224.0) - n * 28 + v.z;

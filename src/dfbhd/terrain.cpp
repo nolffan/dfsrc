@@ -98,7 +98,24 @@ void SinkObject(OBJECT *obj);
 void DoorModelFns(OBJECT *obj);
 void UpdateDoorAnim(DOORANIM *d);
 void Unknown46d670(OBJECT *obj);
+float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
+int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x55ced0 (ptlfiles.cpp)
+void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
 }
+extern int g_Multiplayer;                                    // 0x9f2188
+extern void *g_DestroyList1;                                 // 0xa0534c (weapon.cpp)
+extern void *g_DestroyList2;                                 // 0xa11490 (weapon.cpp)
+extern int g_Unknowna0224c;                                  // 0xa0224c
+
+// An effect of a definition that starts when the object is damaged
+// (OBJDEF+0x3a4, five of 0x38 bytes).
+struct DAMAGEFX {
+    char on;                                    // +0x00
+    char name[0x20];                            // +0x01, the effect
+    char point[0x34 - 0x21];                    // +0x21, the user points of the model
+    float level;                                // +0x34, it starts below this fade
+};
 
 extern int g_Replay;                                         // 0x9f2190
 extern int g_ReportColor;                                    // 0x9f3660 (pilot.h)
@@ -317,6 +334,51 @@ void FreeMapTexture(void)
     if (g_MapTexture) {
         Ghw_DestroyTexture(g_MapTexture);
         g_MapTexture = 0;
+    }
+}
+
+// 0x46c230: the effects of the damage of obj: with the flag 8, the fade
+// of the damaged model (the server sends the destruction once; each
+// effect of OBJDEF+0x3a4 once below its level; a static object at the
+// full fade notifies the two lists once); without the flags 4 and 8, the
+// effect "pfx0" of OBJDEF+0x4bd once and the ambient sounds.
+// Retail bug: it tests obj for 0, then reads obj->flags anyway.
+void ObjectEffects(OBJECT *obj, int event, int arg)
+{
+    MODEL *damaged = (MODEL *)obj->unknown2c;
+    float fade;
+    int i;
+    DAMAGEFX *e;
+
+    if (obj && (obj->flags & 8)) {
+        fade = SetFadeRegs(obj);
+        if (g_Multiplayer && g_Replay && !(FIELD(obj, 0x284, char) & 0x20)) {
+            Destroyed(obj, 0);
+            FIELD(obj, 0x284, char) |= 0x20;
+        }
+        if (damaged && fade < 1.0f) {
+            for (i = 0; i < 5; i++) {
+                e = &((DAMAGEFX *)((char *)obj->def + 0x3a4))[i];
+                if (e->on && !(1 << i & FIELD(obj, 0x284, char)) && fade > e->level) {
+                    SpawnPointEffects(obj, damaged, e->point, e->name);
+                    FIELD(obj, 0x284, char) |= 1 << i;
+                }
+            }
+        } else if (g_Replay && !(FIELD(obj, 0x284, char) & 0x80) && obj->def->category == 5) {
+            FIELD(obj, 0x284, char) |= 0x80;
+            Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
+            Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+        }
+    }
+    if (!(obj->flags & 0xc)) {
+        MODEL *model = obj->model;
+
+        if (!(FIELD(obj, 0x284, char) & 0x40) && model && *((char *)obj->def + 0x4bd)) {
+            SpawnPointEffects(obj, model, "pfx0", (char *)obj->def + 0x4bd);
+            FIELD(obj, 0x284, char) |= 0x40;
+        }
+        if (g_Unknowna0224c)
+            PlayAmbientSounds(obj);
     }
 }
 

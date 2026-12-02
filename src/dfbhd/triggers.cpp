@@ -213,7 +213,7 @@ extern OBJECT *g_96c4d4[];                                   // 0x96c4d4
 
 extern "C" {
 void TriggerWaypoints(TRIGGER *t);                           // 0x444d90
-void Unknown487f30(int a);                                   // 0x487f30
+void CycleCamera(int dir);                                   // 0x487f30 (waypoint.cpp)
 }
 
 // 0x444d90: near: retail tests the head in eax and copies it to esi after
@@ -244,7 +244,7 @@ void TriggerWaypoints(TRIGGER *t)
     o = g_96c4d0;
     if (o && OBJ_FIELD(o, char, 0x288)) {
         do
-            Unknown487f30(1);
+            CycleCamera(1);
         while (g_96c4d0 != o && OBJ_FIELD(g_96c4d0, char, 0x288));
     }
 }

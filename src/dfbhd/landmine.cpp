@@ -2,13 +2,13 @@
 // user points "smlmarked", "small", "lrgmarked", "large" of its model, 14
 // at most), their state in the saved games, the clearing of a field, and
 // the test for a satchel charge in an area.
-// Reconstructed for dfsrc from dfbhd.exe (0x4d4e00..0x4d5ea0; the
+// Reconstructed for dfsrc from dfbhd.exe (0x4d4cd0..0x4d5ea0; the
 // `marker.cpp` row of the first map). The name of the file is ours; its
 // boundaries are not proven (the literals "large".."smlmarked" are its
-// own).
+// own; the draw of the mines 0x4d4cd0 is put here for its subject).
 
 #include <string.h>
-#include "object.h"
+#include "world.h"
 #include "ammodef.h"
 #include "script.h"
 #include "game.h"
@@ -17,9 +17,11 @@
 struct MINEFIELD {
     int ammo;                                   // +0x00, "LANDMINE"
     int ammo2;                                  // +0x04, "EXPLOSV"
-    char unknown08[0x5c - 0x08];
-    char armed[14];                             // +0x5c, by mine
-    char unknown6a[0x78 - 0x6a];
+    short x[14];                                // +0x08, the places of the mines
+    short y[14];                                // +0x24 (from the object, >> 8)
+    short z[14];                                // +0x40
+    char armed[14];                             // +0x5c, by mine (1, 3: drawn)
+    signed char angle[14];                      // +0x6a
 };
 #define MINES(obj) ((MINEFIELD *)((char *)(obj) + 0x18c))
 
@@ -41,6 +43,10 @@ int LndmFn4(OBJIO *io);
 int LndmFn2(OBJECT *obj, int event, int arg);
 
 extern "C" {
+void DrawLndm(GMODEL *model, int unused, OBJECT *obj, int lod);
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
+void DrawModels(GMODEL *model, FMATRIX *m);                  // 0x4ffb20
+void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0
 void ClearMineField(OBJECT *obj);
 int SatchelInArea(int *args);
 void FreeObject(OBJECT *obj);                                // 0x4418b0
@@ -49,6 +55,43 @@ void FreeObject(OBJECT *obj);                                // 0x4418b0
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AREA g_Areas[128];                                    // 0x70dde8
+extern FMATRIX g_DrawMatrices[50];                           // 0x96d208 (effects.cpp)
+
+// 0x4d4cd0 ("lndm"): the draw of the mines of a field: each mine that is
+// armed (1: the model at OBJECT+0x30, 3: the one at +0x2c; lod: the model
+// of that detail), at its place and turned by its angle.
+void DrawLndm(GMODEL *model, int unused, OBJECT *obj, int lod)
+{
+    GMODEL *gm;
+    char *models;
+    int i;
+    int j;
+    MATRIX m;
+    FMATRIX fm;
+    MINEFIELD *f;
+
+    f = MINES(obj);
+    for (i = 0; i < 14; i++) {
+        if (f->armed[i] == 1 && (models = FIELD(obj, 0x30, char *)) != 0
+            || f->armed[i] == 3 && (models = FIELD(obj, 0x2c, char *)) != 0) {
+            gm = FIELD(models, 0x90 + lod * 4, GMODEL *);
+            if (gm) {
+                m = *OBJMATRIX(obj);
+                m.m[3] += f->x[i] << 8;
+                m.m[7] += f->y[i] << 8;
+                m.m[11] += f->z[i] << 8;
+                RotateMatrix(&m, f->angle[i] << 26, (f->angle[i] << 24) >> 4, 0);
+                FMatrixFrom(&fm, &m);
+                for (j = 0; j < gm->numparts; j++)
+                    g_DrawMatrices[j] = fm;
+                if (gm->flags & 1)
+                    DrawModels2(gm, g_DrawMatrices);
+                else
+                    DrawModels(gm, g_DrawMatrices);
+            }
+        }
+    }
+}
 
 // 0x4d5420: the save (op 1) and the load (op 2) of the armed mines. The
 // save of a kind other than 11 and 12 returns -1.

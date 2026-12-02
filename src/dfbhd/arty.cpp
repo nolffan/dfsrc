@@ -172,7 +172,7 @@ extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
 int Unknown53fb90(int x, int y);                             // 0x53fb90
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0 (weapon.cpp)
-int Unknown485be0(OBJECT *obj, char *buf, int size, int kind, int *len); // 0x485be0
+int BuildCarriedData(OBJECT *obj, char *buf, int size, int kind, int *len); // 0x485be0
 int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
 }
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
@@ -232,7 +232,7 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
     if (g_IsServer) {
         int len;
 
-        if (Unknown485be0(obj, buf, sizeof(buf), 9, &len) >= 0) {
+        if (BuildCarriedData(obj, buf, sizeof(buf), 9, &len) >= 0) {
             g_SendFlags = 0xc;
             ServerSend(0x41, 1, retries, buf, len);
         }

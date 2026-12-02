@@ -836,20 +836,22 @@ struct MENUREC {
 
 MENUREC *g_CurMenu;                                          // 0xa02250
 int g_a02254;                                                // 0xa02254
-// The stack of the menu records (0x106c bytes). The top is one structure
-// with the records: retail loads it again after each store to a record.
+// The stack of the menu records (0x1134 bytes). The top is one structure
+// with the records: retail loads it again after each store to a record,
+// and loads a pointer after each store to the top (MenuBack).
 struct MENUSTACK {
+    MENUREC *ptrs[50];                          // 0xa02258, the records the menus came from
     MENUREC rec[50];                            // 0xa02320
     int top;                                    // 0xa0338c (menu.h: g_a0338c)
 };
 
-MENUSTACK g_Menus;                                           // 0xa02320
+MENUSTACK g_Menus;                                           // 0xa02258
 int g_a03390;                                                // 0xa03390
 extern int g_a03394;                                         // 0xa03394 (menu.h)
 
 extern "C" {
 void SetGameMenu(MENUREC *rec);
-void Unknown4bf260(char *name);                              // 0x4bf260
+MENUREC *MenuBack(char *name);
 void key_Flush(void);                                        // 0x56a390
 int TakeA03390(void);
 void ScreenGoto(char *name);
@@ -878,6 +880,59 @@ void SetGameMenu(MENUREC *rec)
     g_Menus.rec[g_Menus.top].unknown2c = rec->unknown2c;
     g_Menus.rec[g_Menus.top].unknown30 = rec->unknown30;
     strcpy(g_Menus.rec[g_Menus.top].next, rec->next);
+}
+
+// 0x4bf260: the menus go back to the screen name (to the last one
+// without a name): the last record before it that is not the current
+// one goes on the top again. Without one, the search starts again from
+// the top of the stack; the result is the record of the top.
+// near: our compiler copies the first step of each of the three loops
+// before the loop (retail jumps back to the start of the loop body: the
+// loop fact of the 8799 objects, docs/DFBHD.md).
+MENUREC *MenuBack(char *name)
+{
+    int n;
+
+    n = g_Menus.top;
+    if (name) {
+        g_Menus.top = 0;
+        while (_stricmp(g_Menus.rec[g_Menus.top].next, name)) {
+            if (g_Menus.top >= n)
+                break;
+            g_Menus.top++;
+        }
+        if (g_Menus.top > 0)
+            do {
+                g_Menus.top--;
+                if (g_Menus.ptrs[g_Menus.top] != g_CurMenu)
+                    break;
+            } while (g_Menus.top >= 0);
+        if (g_Menus.top < 0) {
+            g_Menus.top = n;
+            do {
+                g_Menus.top--;
+                if (g_Menus.ptrs[g_Menus.top] != g_CurMenu)
+                    break;
+            } while (g_Menus.top >= 0);
+            if (g_Menus.top < 0)
+                g_Menus.top = 0;
+            else
+                SetGameMenu(g_Menus.ptrs[g_Menus.top]);
+        } else
+            SetGameMenu(g_Menus.ptrs[g_Menus.top]);
+    } else {
+        g_Menus.top = n;
+        do {
+                g_Menus.top--;
+                if (g_Menus.ptrs[g_Menus.top] != g_CurMenu)
+                    break;
+            } while (g_Menus.top >= 0);
+        if (g_Menus.top < 0)
+            g_Menus.top = 0;
+        else
+            SetGameMenu(g_Menus.ptrs[g_Menus.top]);
+    }
+    return g_Menus.ptrs[g_Menus.top];
 }
 
 // 0x4bf3c0: the value of 0xa03390; it is cleared.
@@ -911,7 +966,7 @@ void ScreenGoto(char *name)
 void ScreenBack(char *name)
 {
     screen_Close(g_Menus.rec[g_Menus.top].next);
-    Unknown4bf260(name);
+    MenuBack(name);
     screen_Open(g_Menus.rec[g_Menus.top].next, g_a03394);
     mnu_SoundNewScreen();
 }

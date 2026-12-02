@@ -28,6 +28,13 @@ void MsgRoundData(char *msg, short len);
 void ServerRoundData(char *pl, char *msg, int len);
 int DecodeBlock(char *text, char *out, int size, int *len, char *key); // 0x4851d0
 void LoadNwConfig(void);
+int BuildRoundData(OBJECT *o, char *msg, int size, int n, int *len);
+int BuildCarriedData(OBJECT *o, char *msg, int size, int n, int *len);
+int WriteObjState(OBJECT *o, char *msg, int size, int n, int *len);
+void MsgObjState(char *msg, int len);
+int FindObjDef(int id);                                      // 0x466cc0
+int BuildStopMsg(char *buf, int size, int what);             // 0x423170 (clientmsg.cpp)
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
 void NwDecode(char *p, int n, char *key);
 int file_SetDiskFirst(int on);                               // 0x563fa0
 int file_ExistsEx(char *name);                               // 0x564200
@@ -36,6 +43,14 @@ int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); // 0x564d6
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 extern int g_FileSource;                                     // 0xf65694
 }
+
+// The message that the client sends (client.h's MSGBUF).
+struct MSGBUF {
+    char data[0x400];
+    int len;
+};
+extern MSGBUF g_Msg;                                       // 0x71e0b8
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
 extern int g_MultiPlayer;                                    // 0x95bafc
 
@@ -143,6 +158,43 @@ void LoadNwConfig(void)
         StrCopy(g_NwKey, g_NwCfgKey, 0x20);
 }
 
+// 0x485a40: the data of the round o for a message (the number of the
+// object at +0, the kind of its definition at +2, n at +4, the data from
+// +5, at most size bytes): the function of the definition (OBJDEF+0x13c)
+// writes it. *len is the length of the message.
+int BuildRoundData(OBJECT *o, char *msg, int size, int n, int *len)
+{
+    char *data;
+    ROUNDDATA d;
+
+    if (len)
+        *len = 0;
+    if (!g_Replay)
+        return -1;
+    if (!o->def)
+        return -1;
+    if (!FIELD(o->def, 0x13c, OBJFN))
+        return -1;
+    *(short *)msg = (short)OBJINDEX(o);
+    *(short *)(msg + 2) = (short)o->def->kind;
+    msg[4] = (char)n;
+    data = msg + 5;
+    memset(&d, 0, sizeof(d));
+    d.data = data;
+    d.len = size;
+    d.round = o;
+    d.end = data + size;
+    d.cur = data;
+    d.kind = 1;
+    d.n = n;
+    d.unknown1c = 0;
+    if (((int (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d) < 0)
+        return -1;
+    if (len)
+        *len = d.cur - d.data + 5;
+    return 0;
+}
+
 // 0x485b30: a message of a player (pl: an SVRPLAYER, server.h) with data
 // for its own object (the number of the object at +0, a count at +4, the
 // data from +5): the function of the definition (OBJDEF+0x13c) of the
@@ -173,6 +225,115 @@ void ServerRoundData(char *pl, char *msg, int len)
         d.unknown1c = (int)pl;
         ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
     }
+}
+
+// 0x485be0: as BuildRoundData, for the object that o carries (+0x134):
+// its number at +0, the short at o+0x48 at +2.
+int BuildCarriedData(OBJECT *o, char *msg, int size, int n, int *len)
+{
+    char *data;
+    ROUNDDATA d;
+
+    if (len)
+        *len = 0;
+    if (!g_Replay)
+        return -1;
+    if (!o->def)
+        return -1;
+    if (!FIELD(o->def, 0x13c, OBJFN))
+        return -1;
+    *(short *)msg = (short)OBJINDEX(FIELD(o, 0x134, OBJECT *));
+    *(short *)(msg + 2) = FIELD(o, 0x48, short);
+    msg[4] = (char)n;
+    data = msg + 5;
+    memset(&d, 0, sizeof(d));
+    d.data = data;
+    d.len = size;
+    d.round = o;
+    d.end = data + size;
+    d.cur = data;
+    d.kind = 1;
+    d.n = n;
+    d.unknown1c = 0;
+    if (((int (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d) < 0)
+        return -1;
+    if (len)
+        *len = d.cur - d.data + 5;
+    return 0;
+}
+
+// 0x485cc0: as BuildRoundData, for the state of an object (kind 3; the
+// client, 0x9f2194).
+int WriteObjState(OBJECT *o, char *msg, int size, int n, int *len)
+{
+    char *data;
+    ROUNDDATA d;
+
+    if (len)
+        *len = 0;
+    if (!g_9f2194)
+        return -1;
+    if (!o->def)
+        return -1;
+    if (!FIELD(o->def, 0x13c, OBJFN))
+        return -1;
+    *(short *)msg = (short)OBJINDEX(o);
+    *(short *)(msg + 2) = (short)o->def->kind;
+    msg[4] = (char)n;
+    data = msg + 5;
+    memset(&d, 0, sizeof(d));
+    d.data = data;
+    d.len = size;
+    d.round = o;
+    d.end = data + size;
+    d.cur = data;
+    d.kind = 3;
+    d.n = n;
+    d.unknown1c = 0;
+    if (((int (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d) < 0)
+        return -1;
+    if (len)
+        *len = d.cur - d.data + 5;
+    return 0;
+}
+
+// 0x485db0: a message with the state of an object (its number at +0, the
+// kind of its definition at +2, a count at +4, the data from +5): the
+// function of the definition of the object, not for the player. When the
+// object is not of that kind, the client asks the server for it again
+// (message 0xd).
+void MsgObjState(char *msg, int len)
+{
+    OBJECT *o;
+    char *data;
+    int n;
+    int id;
+    ROUNDDATA d;
+
+    if (!g_9f2194)
+        return;
+    data = msg + 5;
+    int size = len - 5;
+    n = msg[4];
+    o = &g_Objects[*(short *)msg];
+    id = FindObjDef(*(short *)(msg + 2));
+    if (o->def && o->used && o->def->kind == *(short *)(msg + 2)
+        && o->used == id && FIELD(o->def, 0x13c, OBJFN)) {
+        memset(&d, 0, sizeof(d));
+        d.data = data;
+        d.len = size;
+        d.round = o;
+        d.end = data + size;
+        d.cur = data;
+        d.kind = 2;
+        d.n = n;
+        d.unknown1c = 0;
+        if (o != g_PlayerState.player)
+            ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
+        return;
+    }
+    g_Msg.len = BuildStopMsg(g_Msg.data, 0x400, *(short *)msg);
+    NetSend(0xd, 1, -1, g_Msg.data, g_Msg.len);
 }
 
 // 0x485eb0: a message with data for a round (its number at +2, a count

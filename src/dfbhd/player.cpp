@@ -84,6 +84,9 @@ WEAPON *g_SavedWeapon;                                       // 0x96b674
 WEAPON g_SavedWeapons[250];                                  // 0x965858
 int g_Level;                                                 // 0x96c6dc
 int g_ShownLevel;                                            // 0x96c6e0
+int g_BobOffset;                                             // 0x96c6e8, the bob of the view (bms.cpp)
+int g_BobSpeed;                                              // 0x96c6ec
+int g_BobPush;                                               // 0x96c6f0
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)

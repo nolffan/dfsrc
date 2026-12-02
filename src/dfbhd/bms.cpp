@@ -30,6 +30,22 @@ void SetInstPos(int index, OBJECT *obj);                     // 0x4f69c0 (grm.cp
 void UpdateObjectsLate(void);
 int Unknown474f00(void *ray, int *dist, int a, OBJECT *obj);  // 0x474f00
 void FindStaticHit(VECTOR *pos, int *plane, int *hit);
+void FindObjectPlane(OBJECT *obj);
+void FallObject(OBJECT *obj);
+void ResetSoldier(OBJECT *obj, int kill);
+void BobView(void);
+int TakeSeat(OBJECT *obj, OBJECT *veh, char seat);
+int EwepLeave(OBJECT *obj, OBJECT *veh);                     // 0x4d4480 (arty.cpp)
+void CountKill(OBJECT *obj);                                 // 0x4a5940 (srvgame.cpp)
+EFFECT *SpawnNamedEffect(OBJECT *owner, void *params, int x, int y, int z, char *name); // 0x55c130
+int DropHeight(VECTOR *pos, OBJECT *obj, OBJECT **hit, int noground);
+int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
+void Unknown46cc40(OBJECT *obj, int event, int arg);         // 0x46cc40 (terrain.cpp)
+void Unknown46d010(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
+int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int *yaw);
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 void AnimMove(OBJECT *obj);
 
 void Unknown472440(OBJECT *obj);                             // 0x472440
@@ -84,7 +100,13 @@ void Unknown4d4a60(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.c
 void Unknown45c100(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 }
 
+// C++ linkage, as their callers in other files declare them.
+int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
+void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
+                   USERPOINT *point, MODEL *model);          // 0x4ebec0 (action.cpp's declaration)
+
 extern int g_GameFlags;                                      // 0x9f3718
+extern int g_9f371c;                                         // 0x9f371c
 extern int g_Replay;                                         // 0x9f2190
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
@@ -101,6 +123,61 @@ struct STATICRAY {
     VECTOR pos;                                 // +0x00
     char unknown0c[0x20 - 0x0c];
 };
+
+// The same test with the best distance in it (0x28 bytes).
+struct PLANERAY {
+    VECTOR pos;                                 // +0x00
+    char unknown0c[0x20 - 0x0c];
+    int dist;                                   // +0x20
+    int unknown24;                              // +0x24
+};
+
+// The data of a soldier at OBJECT+0x18c (its names are the offsets in
+// the object). Stores to it make VC6 load the fields of the object again.
+struct SOLDIER {
+    char unknown18c[0x190 - 0x18c];
+    int unknown190;                             // +0x190
+    int unknown194;                             // +0x194
+    char unknown198[0x19c - 0x198];
+    int unknown19c;                             // +0x19c
+    int unknown1a0;                             // +0x1a0
+    int unknown1a4;                             // +0x1a4
+    char unknown1a8[0x1cc - 0x1a8];
+    VECTOR home;                                // +0x1cc, the place where it started
+    int homeyaw;                                // +0x1d8
+    char unknown1dc[0x1ec - 0x1dc];
+    int unknown1ec;                             // +0x1ec
+    char unknown1f0[0x208 - 0x1f0];
+    char unknown208;                            // +0x208
+    char unknown209[0x217 - 0x209];
+    char unknown217;                            // +0x217
+};
+#define SOLDIERDATA(obj) ((SOLDIER *)((char *)(obj) + 0x18c))
+
+// The path of each object (aipath.h, which this file cannot include: its
+// LINK is another structure than game.h's).
+struct OBJPATH {
+    char nodes[0x0c];                           // +0x00, ARRAY<unsigned short>
+    int valid;                                  // +0x0c
+    int unknown10;                              // +0x10
+    VECTOR pos;                                 // +0x14
+};
+extern OBJPATH g_ObjPaths[256];                              // 0x6819a8 (aipath.cpp)
+
+// The plane of a static object (OBJECT+0x234), copied as one block.
+struct PLANE4 {
+    int v[4];
+};
+
+int g_LastX;                                                 // 0x9651bc, the place of the player
+int g_LastY;                                                 // 0x9651c0  in the last frame
+int g_LastZ;                                                 // 0x9651c4
+int g_Still;                                                 // 0x9651c8, it did not move
+int g_StillBob;                                              // 0x9651cc
+int g_LastDz;                                                // 0x9651d0
+extern int g_BobOffset;                                      // 0x96c6e8 (player.cpp)
+extern int g_BobSpeed;                                       // 0x96c6ec
+extern int g_BobPush;                                        // 0x96c6f0
 
 int g_HitUnknown961640;                                      // 0x961640
 int g_PartsYaw;                                              // 0x961644
@@ -233,6 +310,198 @@ void ResetSoldierPath(OBJECT *obj)
     FIELD(info, 0x178, int) = 0;
 }
 
+// 0x472290: the height under pos where a thing falls to: the top of the
+// object that the vertical line from pos down to 0 meets first (the
+// objects of g_Objects2, then of g_ObjectsB; obj is not tested), or the
+// ground (unless noground) when it is higher. *hit is the object.
+int DropHeight(VECTOR *pos, OBJECT *obj, OBJECT **hit, int noground)
+{
+    int found;
+    int best;
+    int h;
+    int g;
+    OBJECT *o;
+    VECTOR p;
+    HITRAY2 r;
+
+    memset(&r, 0, sizeof(r));
+    p = *pos;
+    r.start = *pos;
+    r.end = *pos;
+    found = 0;
+    r.end.z = 0;
+    if (r.start.x < r.end.x) {
+        r.min.x = r.start.x;
+        r.max.x = r.end.x;
+    } else {
+        r.min.x = r.end.x;
+        r.max.x = r.start.x;
+    }
+    if (r.start.y < r.end.y) {
+        r.min.y = r.start.y;
+        r.max.y = r.end.y;
+    } else {
+        r.min.y = r.end.y;
+        r.max.y = r.start.y;
+    }
+    if (r.start.z < r.end.z) {
+        r.min.z = r.start.z;
+        r.max.z = r.end.z;
+    } else {
+        r.min.z = r.end.z;
+        r.max.z = r.start.z;
+    }
+    r.len = best = pos->z;
+    r.to = obj;
+    r.fromholder = 0;
+    o = 0;
+    if (!RayModels(g_Objects2, g_NumObjects2, &r, 0) && r.t < best && r.hit) {
+        best = r.t;
+        o = &g_Objects2[r.index];
+        found = 1;
+    }
+    if (!RayModels(g_ObjectsB, g_NumObjectsB, &r, 0) && r.t < best && r.hit) {
+        best = r.t;
+        o = &g_ObjectsB[r.index];
+        found = 1;
+    }
+    if (found)
+        h = r.start.z - best;
+    else
+        h = p.z;
+    if (!noground) {
+        g = GroundHeight(p.x, p.y);
+        if (!o || h < g)
+            h = g;
+    }
+    if (hit)
+        *hit = o;
+    return h;
+}
+
+// 0x472910: the bob of the view of the player when he goes up or down
+// (g_BobOffset moves to the push and comes back), and a small bob when he
+// stops; then the place of this frame is kept.
+void BobView(void)
+{
+    OBJECT *pl;
+
+    pl = g_PlayerState.player;
+    if (g_LastZ) {
+        if (!g_BobSpeed) {
+            if (g_BobOffset < 0)
+                g_BobOffset += 0x20;
+            else if (g_BobOffset > 0)
+                g_BobOffset -= 0x20;
+            if (abs(g_BobOffset) < 0x20)
+                g_BobOffset = 0;
+        }
+        if (!g_BobPush) {
+            if (pl->pos.z > g_LastZ)
+                g_BobPush = 0x200;
+            else if (pl->pos.z < g_LastZ)
+                g_BobPush = -0x200;
+            else
+                goto move;
+            if (abs(pl->pos.z - g_LastZ) < 0x2000)
+                g_BobPush >>= 3;
+        }
+        if (g_BobPush < 0 && g_BobOffset < g_BobPush || g_BobPush > 0 && g_BobOffset > g_BobPush) {
+            g_BobSpeed = (g_BobSpeed >> 1) + (g_BobSpeed >> 2);
+            if (abs(g_BobSpeed) <= 0x10)
+                g_BobSpeed = 0;
+        } else if (g_BobPush > 0) {
+            g_BobSpeed += 0x20;
+            if (g_BobSpeed > 0x100)
+                g_BobSpeed = 0x100;
+        } else if (g_BobPush < 0) {
+            g_BobSpeed -= 0x20;
+            if (g_BobSpeed < -0x100)
+                g_BobSpeed = -0x100;
+        }
+    move:
+        g_BobOffset += g_BobSpeed;
+        if (!g_BobSpeed && g_BobOffset)
+            g_BobPush = 0;
+    }
+    if (g_Still && !g_StillBob) {
+        g_BobPush = -0x80;
+        g_BobSpeed = -8;
+        g_StillBob = 1;
+    }
+    if (g_LastX == pl->pos.x && g_LastY == pl->pos.y)
+        g_Still = 1;
+    else {
+        g_Still = 0;
+        g_StillBob = 0;
+    }
+    g_LastDz = pl->pos.z - g_LastZ;
+    g_LastX = pl->pos.x;
+    g_LastY = pl->pos.y;
+    g_LastZ = pl->pos.z;
+}
+
+// 0x473490: obj falls (its velocity +0x6c; the gravity takes 0xa7 from
+// the vertical speed each frame) to the ground or the object under it. On
+// the ground it rests on that object (OBJECT+0x13c) and moves with it.
+void FallObject(OBJECT *obj)
+{
+    int h;
+    int f;
+    OBJECT *hit;
+    VECTOR *pos;
+    VECTOR n;
+    VECTOR p;
+
+    if (!obj)
+        return;
+    pos = &obj->pos;
+    FIELD(obj, 0x54, PLACE) = *(PLACE *)pos;
+    n.x = pos->x + obj->motion[0];
+    n.y = obj->pos.y + obj->motion[1];
+    n.z = obj->pos.z + obj->motion[2];
+    obj->motion[2] -= 0xa7;
+    p.x = pos->x;
+    p.y = pos->y;
+    p.z = pos->z + 0x1000;
+    f = obj->flags & 0x10;
+    h = DropHeight(&p, obj, &hit, f);
+    if (n.z <= h) {
+        obj->pos.z = h;
+        obj->carrier = hit;
+        obj->motion[0] = 0;
+        obj->motion[1] = 0;
+        obj->motion[2] = 0;
+        if (obj->def) {
+            switch (obj->def->kind) {
+            case 0xffb:
+            case 0xffd:
+            case 0xfff:
+                if (hit)
+                    obj->func224 = Unknown46cc40;
+                else
+                    obj->func224 = 0;
+                break;
+            default:
+                if (hit && (hit->flags & 4))
+                    obj->func224 = Unknown46d010;
+                else
+                    obj->func224 = Unknown46cc40;
+                break;
+            }
+        } else
+            obj->func224 = 0;
+    } else
+        obj->pos = n;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    RotateMatrix(OBJMATRIX(obj), FIELD(obj, 0x78, int), FIELD(obj, 0x7c, int), FIELD(obj, 0x80, int));
+}
+
 // 0x4753a0: the plane (four ints) of the static object (category 5) that
 // pos hits, and its number.
 // near: our compiler keeps the zero in ebx for the test of the count
@@ -261,6 +530,51 @@ void FindStaticHit(VECTOR *pos, int *plane, int *hit)
     plane[2] = g_HitPlane[2];
     plane[3] = g_HitPlane[3];
     *hit = g_HitObject;
+}
+
+// 0x475460: the plane of the static object (category 5) under obj
+// (OBJECT+0x234; a static object takes its own, +0x190) and the flag 0x10
+// of obj when the hit has the flag 2. For the player, the flags of the hit
+// also go into 0x9f371c.
+// near: obj and o are in the other registers (esi/edi), and retail loads
+// the first int of the plane before the address of the copy.
+void FindObjectPlane(OBJECT *obj)
+{
+    int i;
+    OBJECT *o;
+    PLANERAY r;
+
+    if (!obj)
+        return;
+    r.pos.x = obj->pos.x;
+    r.pos.y = obj->pos.y;
+    r.pos.z = obj->pos.z;
+    memset(g_HitPlane, 0, sizeof(g_HitPlane));
+    g_HitObject = 0;
+    obj->flags &= ~0x10;
+    r.dist = 0x8000;
+    if (obj == g_PlayerState.player) {
+        g_9f371c &= ~0x3e;
+        g_PlayerState.player->flags &= ~0x10;
+        g_9f371c = 0;
+    }
+    g_HitUnknown961640 = 0;
+    o = g_Objects2;
+    for (i = 0; i < g_NumObjects2; i++, o++) {
+        if (o != obj && o->def && o->def->category == 5) {
+            if (obj->def && obj->def->category == 5)
+                g_HitPlane[0] = obj->unknown190;
+            else
+                Unknown474f00(&r, &r.dist, 1, o);
+        }
+    }
+    FIELD(obj, 0x234, PLANE4) = *(PLANE4 *)g_HitPlane;
+    if (obj == g_PlayerState.player) {
+        g_9f371c |= g_HitUnknown961640;
+        if (g_HitUnknown961640 & 2)
+            g_PlayerState.player->flags |= 0x10;
+    } else if (g_HitUnknown961640 & 2)
+        obj->flags |= 0x10;
 }
 
 // 0x475920: obj is attached to the static thing with the path id id, at
@@ -293,6 +607,52 @@ void AttachTo(OBJECT *obj, int id)
         obj->unknown1e0 = 0;
 }
 
+// 0x4771a0: the soldier obj starts again (it leaves its emplaced
+// weapon, looks where it looks, takes the nearest node of its path, the
+// effect of its definition); kill: the server counts it.
+void ResetSoldier(OBJECT *obj, int kill)
+{
+    int *anim;
+    OBJINFO *info;
+    SOLDIER *s;
+    char *name;
+
+    anim = FIELD(FIELD(obj, 0x27c, char *), 0x48, int *);
+    info = obj->info;
+    s = SOLDIERDATA(obj);
+    FIELD(obj, 0x80, int) = 0;
+    if (obj->attach) {
+        EwepLeave(obj, obj->attached);
+        FIELD(obj, 0xdc, int) = 0;
+        obj->weapondef = 0;
+        FIELD(obj, 0xf4, short) = 0;
+        FIELD(obj, 0x170, int) = 0;
+    }
+    s->unknown1ec = 0;
+    s->unknown217 = 0;
+    s->home = obj->pos;
+    s->homeyaw = obj->yaw;
+    s->unknown1a4 = obj->wantyaw = FIELD(obj, 0x60, int) = obj->yaw;
+    s->unknown19c = obj->yaw;
+    s->unknown1a0 = obj->yaw;
+    s->unknown190 = obj->yaw;
+    s->unknown194 = obj->yaw;
+    s->unknown208 = 0;
+    obj->info->node = NearestPathNode(obj, obj->info->path);
+    if (anim[0x110 / 4] != anim[0])
+        obj->unknown164 = 0x44;
+    else
+        obj->unknown164 = 2;
+    name = (char *)obj->def + 0x344;
+    if (*name)
+        SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, obj->pos.z, name);
+    UnuseNode(obj);
+    info->pathindex = 0;
+    g_ObjPaths[OBJINDEX(obj)].valid = 0;
+    if (g_Replay && kill)
+        CountKill(obj);
+}
+
 // 0x477310
 void SoldierInit2(OBJECT *obj)
 {
@@ -310,6 +670,43 @@ void SoldierInit2(OBJECT *obj)
 int CarriedObject(OBJECT *obj)
 {
     return obj->unknown1e0;
+}
+
+// 0x47c8c0: obj takes the seat seat (the user point seat - 1 of the
+// model of veh), unless it is in a seat already or another object is at
+// that place (0x4000 in each direction). 1 if it takes it.
+int TakeSeat(OBJECT *obj, OBJECT *veh, char seat)
+{
+    MODEL *m;
+    USERPOINT *pt;
+    int i;
+    OBJECT *o;
+    PLACE p;
+
+    if (!obj)
+        return 0;
+    if (!obj->info)
+        return 0;
+    if (obj->unknown1e0)
+        return 0;
+    if (veh && seat) {
+        m = veh->model;
+        pt = &m->points[seat - 1];
+        UpdateObjMatrix(veh);
+        PointPosition(&p.pos, OBJMATRIX(veh)->m, 0, veh, pt, m);
+        o = g_Objects;
+        for (i = 0; i < g_NumObjects; i++, o++) {
+            if (o->used && !(o->flags & 4) && o != obj
+                && abs(p.pos.x - o->pos.x) <= 0x4000
+                && abs(p.pos.y - o->pos.y) <= 0x4000
+                && abs(p.pos.z - o->pos.z) <= 0x4000)
+                return 0;
+        }
+    }
+    obj->info->flags |= 2;
+    obj->unknown1e0 = (int)veh;
+    FIELD(obj, 0x20c, char) = seat;
+    return 1;
 }
 
 // 0x47ca40: obj drops what it carries if it is what.
@@ -490,6 +887,55 @@ int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all)
     if (model)
         lift = FIELD(FIELD(model, 0x84, char *), 0x28, int) * 240 >> 8;
     return ((h1 + h2 + h3 + h4 + 2) >> 2) - lift;
+}
+
+// 0x4801f0: the place (pos) and the yaw of the user point name of the
+// model of obj (OBJECT+0x2c with the flag 8, else OBJECT+0x28); without
+// it, the place of obj and 0.
+// near: m and pt are in the other registers (edi/esi).
+int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int *yaw)
+{
+    MODEL *m;
+    USERPOINT *pt;
+    int i;
+    MATRIX *mats;
+    VECTOR dir;
+
+    if (pos) {
+        pos->x = obj->pos.x;
+        pos->y = obj->pos.y;
+        pos->z = obj->pos.z;
+    }
+    if (!(obj->flags & 8) || (m = (MODEL *)obj->unknown2c) == 0) {
+        m = obj->model;
+        if (!m)
+            return 0;
+    }
+    pt = m->points;
+    for (i = 0; i < m->numpoints; i++, pt++)
+        if (!_stricmp(pt->name, name))
+            break;
+    if (i == m->numpoints)
+        return 0;
+    if (pos) {
+        if (!m->mesh)
+            return 0;
+        if (!FIELD(m->mesh, 0x60, int))
+            return 0;
+        MODELMATRIXFN fn = m->matrix;
+        mats = fn(m->mesh, obj, 0);
+        if (!mats)
+            return 0;
+        pos->x = pt->pos.x;
+        pos->y = pt->pos.y;
+        pos->z = pt->pos.z;
+        TransformPoint(&mats[FIELD(pt, 0x18, int)], pos, pos);
+        if (yaw) {
+            TransformDir(&mats[FIELD(pt, 0x18, int)], (VECTOR *)((char *)pt + 0x0c), &dir);
+            *yaw = (int)(atan2((double)dir.y, (double)dir.x) * 683565275.57643158);
+        }
+    }
+    return 1;
 }
 
 // 0x480340: the late update of each object (OBJECT+0x228; the player's
