@@ -300,6 +300,7 @@ int GFont::GetTextSize(const unsigned char *text, int *size, GTEXTSTATE *state)
         } else if (c < ' ' || c == 0x7f || c == 0x80 || c == 0x81) {
             continue;
         }
+        // VC6 compiles this form (even its parentheses) to the retail code
         x += 256.0f * ((m_Glyphs[c - 0x20].u1) - m_Glyphs[c - 0x20].u0) + (m_Spacing - 1);
         if (x > w)
             w = x;

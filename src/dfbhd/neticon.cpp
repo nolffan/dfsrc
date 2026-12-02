@@ -444,12 +444,10 @@ void SendDeltaPos(void)
 // give our layout.
 void SendPos(void)
 {
-    if (!(((!(0 != (0 == (g_Multiplayer && g_Player && ((0 == g_ClientUnknown6239e0)) && (((4 & g_Player->flags) == 0)))))) == 0)))
-    {
-    if (((!(0x7ffe < abs(g_Player->pos.x - g_LastPos.x)
-            || 0x7ffe < abs(g_Player->pos.y - g_LastPos.y)
-            || 0x7ffe < abs(g_Player->pos.z - g_LastPos.z))) == 0))
-    {
+    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
+        if ((abs(g_Player->pos.x - g_LastPos.x) > 0x7ffe
+            || abs(g_Player->pos.y - g_LastPos.y) > 0x7ffe
+            || abs(g_Player->pos.z - g_LastPos.z) > 0x7ffe) != 0) {
             SendFullPos();
             return;
         }

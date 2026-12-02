@@ -515,12 +515,13 @@ void ThrowTeamGrenade(int mode)
     CAIBrain *b;
     VECTOR d;
     VECTOR *aim;
+    int len;
+
     if (!team || (int)team->members.size() <= 1)
         return;
-    int len;
     b = team->members.size() > 1 ? team->members[1] : 0;
-    if (!(!(!b)))
-    	return;
+    if (!b)
+        return;
     switch (mode) {
     case 0:
         TeamEvent(team, g_Player->info->brain, 9, 0, 0);
@@ -537,10 +538,10 @@ void ThrowTeamGrenade(int mode)
     len = (int)sqrt((double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z);
     if (len) {
         d.x = FixedDiv(d.x, len);
-        int permTmp0 = d.y;
-        d.y = FixedDiv(permTmp0, len);
-        int permTmp1 = d.z;
-        d.z = FixedDiv(permTmp1, len);
+        int y = d.y;                // retail loads each field before its call
+        d.y = FixedDiv(y, len);
+        int z = d.z;
+        d.z = FixedDiv(z, len);
     } else {
         d.z = 0;
         d.y = 0;

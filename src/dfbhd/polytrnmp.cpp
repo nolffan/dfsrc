@@ -723,7 +723,7 @@ void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
 // near: the stack slots of x and of a temporary (swapped).
 void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
 {
-    float c;
+    float c;                            // this order of the locals is retail's
     float x, z, y;
     float s = g_MapSin;
     c = g_MapCos;

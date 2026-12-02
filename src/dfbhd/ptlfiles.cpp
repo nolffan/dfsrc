@@ -410,11 +410,9 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name)
     count = 0;
     memset(&p, 0, sizeof(p));
     p.name = name;
-    {
     i = 0;
-    while (i < OBJF(model, int, 0xb0))
-    {
-    	if ((_stricmp(pt->name, point) == 0)) {
+    while (i < OBJF(model, int, 0xb0)) {
+        if (!_stricmp(pt->name, point)) {
             if (!(obj->flags & 0x80000)) {
                 if (obj->unknown12c)
                     PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
@@ -436,8 +434,7 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name)
             SpawnParticle(&p, 0);
             count++;
         }
-    	i++, pt++;
-    }
+        i++, pt++;
     }
     return count;
 }

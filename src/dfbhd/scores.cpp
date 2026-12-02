@@ -382,17 +382,13 @@ void SetStatFields(int left, int right)
     g_StatLeft = left;
     g_NumStatFields = 0;
     namew = 100;
-    {
     i = 0;
-    while (i < g_NumPlayers)
-    {
-    	int permTmp0;
-    	permTmp0 = TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]);
-    	w = (permTmp0 << 10) / ((int *)&g_Viewport)[0];
+    while (i < g_NumPlayers) {
+        int tw = TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]);
+        w = (tw << 10) / ((int *)&g_Viewport)[0];
         if (w > namew)
             namew = w;
-    	++i;
-    }
+        ++i;
     }
     namew += 10;
     total = 0;

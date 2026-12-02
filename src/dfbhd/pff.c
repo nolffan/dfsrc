@@ -113,16 +113,12 @@ static PFFENTRY *pff_Find(char *name, PFF *pff)
 /* 0x56cb30 */
 int pff_Exists(char *name, PFF *pff)
 {
-    if (!(!pff_Find(name, pff)))
-    {
+    if (pff_Find(name, pff)) {
+        pff->error = 0;
+        return 1;
     }
-    else
-    {
-        pff->error = 1;
-        return 0;
-    }
-    pff->error = 0;
-    return 1;
+    pff->error = 1;
+    return 0;
 }
 
 /* 0x56cbf0: opens a file of an archive. */

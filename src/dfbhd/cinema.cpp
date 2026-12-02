@@ -1240,11 +1240,9 @@ void CTeletype::Draw()
     } else {
         g_TeleText[pos] = 0;
     }
-    h = g_CinemaRect[3];
-    h -= g_CinemaRect[1];
+    h = g_CinemaRect[3] - g_CinemaRect[1];
     w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
-    s = w;
-    s *= 0.0015625f;
+    s = w * 0.0015625f;
     f->font->Draw((x * 0.0009765625f) * w + g_CinemaRect[0], (g_CinemaRect[1] + h * (y * 0.0013020834f)),
                   0xff808080, (unsigned char *)g_TeleText, s, s, 0, 0.5f, 0);
 }

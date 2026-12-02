@@ -584,13 +584,11 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
     if (g_LightsOff)
         return;
     l = g_Lights;
-    {
     for (i = 0; i < g_NumLights; i++, l++) {
         in = 1;
-        if ((!((((l->flags == 0) || (l->flags & 2)) == 0))) != 0)
-        in = 0;
-        else
-        {
+        if ((l->flags == 0 || (l->flags & 2)) != 0)
+            in = 0;
+        else {
             if (l->min.x > max->x)
                 in = 0;
             if (l->min.y > max->y)
@@ -631,7 +629,6 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
     for (i = 0; i < n; i++)
         dev->LightEnable(list[i].i + g_LightBase, TRUE);
     g_NumFound = n;
-    }
 }
 
 // 0x50d6c0 (near: the compiler puts the block of the owner before the

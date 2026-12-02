@@ -655,10 +655,8 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
 void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
 {
     unsigned int range;
-    OBJECT* permTmp0;
-    int ay;
-    int ax;
-    int az;
+    OBJECT *player2;            // retail loads g_Player again for the second test
+    int ay, ax, az;             // this order of the stack slots is retail's
     unsigned int dist;
     int heard;
     int dx;
@@ -666,46 +664,42 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     SOUNDPARAMS p;
     int dy;
 
-    unsigned int permTmp1 = ((((!g_SoundsOn))) || (0 == sound));
-    if (((permTmp1 == 0)))
-    {
-    range = ((SOUNDFILE *)sound)->range << 16;
-    dx = pos->x - g_Listener.x;
-    ax = abs(dx);
-    if ((unsigned int)ax > range)
-        return;
-    dy = pos->y - g_Listener.y;
-    ay = abs(dy);
-    if ((unsigned int)ay > range)
-        return;
-    az = abs(pos->z - g_Listener.z);
-    if ((unsigned int)az > range)
-        return;
-    {
-    dist = Distance(ax, ay, az);
-    if (dist > range)
-        return;
-    OBJECT* permTmp2 = g_Player;
-    heard = (LineBlocked(permTmp2, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
-    permTmp0 = g_Player;
-    heard += (LineBlocked(permTmp0, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
-    heard *= dist >> 1;
-    if ((unsigned int)heard > range)
-        return;
-    if ((ax > 0x8000 || ay > 0x8000) && g_Player->attached != src && g_Player->carrier != src
-        && g_Player != src)
-        pan = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)
-                             - g_ListenerYaw) >> 24;
-    else
-        pan = 0;
-    memset(&p, 0, sizeof(p));
-    p.unknown00 = 0x10000;
-    p.volume = g_SoundVolume * volume >> 8;
-    p.pan = pan;
-    p.unknown0c = 0;
-    p.distance = heard;
-    PlayBankSound(sound, &p, g_SoundBank);
-    }
+    if (g_SoundsOn && sound) {
+        range = ((SOUNDFILE *)sound)->range << 16;
+        dx = pos->x - g_Listener.x;
+        ax = abs(dx);
+        if ((unsigned int)ax > range)
+            return;
+        dy = pos->y - g_Listener.y;
+        ay = abs(dy);
+        if ((unsigned int)ay > range)
+            return;
+        az = abs(pos->z - g_Listener.z);
+        if ((unsigned int)az > range)
+            return;
+        dist = Distance(ax, ay, az);
+        if (dist > range)
+            return;
+        OBJECT *player = g_Player;
+        heard = (LineBlocked(player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
+        player2 = g_Player;
+        heard += (LineBlocked(player2, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
+        heard *= dist >> 1;
+        if ((unsigned int)heard > range)
+            return;
+        if ((ax > 0x8000 || ay > 0x8000) && g_Player->attached != src && g_Player->carrier != src
+            && g_Player != src)
+            pan = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)
+                                 - g_ListenerYaw) >> 24;
+        else
+            pan = 0;
+        memset(&p, 0, sizeof(p));
+        p.unknown00 = 0x10000;
+        p.volume = g_SoundVolume * volume >> 8;
+        p.pan = pan;
+        p.unknown0c = 0;
+        p.distance = heard;
+        PlayBankSound(sound, &p, g_SoundBank);
     }
 }
 

@@ -134,8 +134,8 @@ void SetVehicleCamera(OBJECT *obj, int mode)
             SinCos(g_CamTarget->yaw - 0x71c71c0, &s, &c);
             g_CamPos.x = g_CamTarget->pos.x + FixedMul22(0x60000, c);
             g_CamPos.y = g_CamTarget->pos.y + FixedMul22(0x60000, s);
-            int permTmp0 = g_CamPos.x;
-            g_CamPos.z = 0x10000 + GroundHeight(permTmp0, g_CamPos.y);
+            int x = g_CamPos.x;
+            g_CamPos.z = GroundHeight(x, g_CamPos.y) + 0x10000;
             if (g_CamPos.z < g_CamTarget->pos.z)
                 g_CamPos.z = g_CamTarget->pos.z;
             return;

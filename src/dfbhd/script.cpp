@@ -1721,19 +1721,13 @@ int ScAmmoArea(int *ammo, int *area)
     int i;
     int x, y, w, h, d;
 
-    if (*ammo)
-        {
+    if (*ammo) {
         i = 0;
-        for (; i < 128;)
-        {
-        	int permTmp1 = (a->id == *area);
-        	if (!(!(!(!(((!((!(((((permTmp1 == 0))) == 0))))) == 0))))))
-        	{
-        	i++, a++;
-        	}
-        	else
-        	{
-                w = a->x2;
+        while (i < 128) {
+            if (a->id != *area) {
+                i++, a++;
+            } else {
+                w = a->x2;              // dead stores: retail loads x2 and y2 first
                 x = a->x1;
                 h = a->y2;
                 y = a->y1;
@@ -1754,7 +1748,7 @@ int ScAmmoArea(int *ammo, int *area)
                 return 0;
             }
         }
-        }
+    }
     return 1;
 }
 
