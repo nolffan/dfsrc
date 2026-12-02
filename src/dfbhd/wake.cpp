@@ -130,6 +130,65 @@ void CreateWakeBuffers(void)
     }
 }
 
+extern int g_WaterLevel;                                     // 0xb63374
+extern int g_Unknown9f3730;                                  // 0x9f3730, a count of frames
+extern "C" void VecToD3D(D3DVECTOR *out, VECTOR *v);         // 0x55d5d0 (fixmath.cpp)
+
+static inline void TranslateMatrix(D3DMATRIX *m, float x, float y, float z)
+{
+    memset(m, 0, sizeof(*m));
+    m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
+    m->_41 = x;
+    m->_42 = y;
+    m->_43 = z;
+}
+
+static inline void TextureMatrix(D3DMATRIX *m, float u, float v)
+{
+    memset(m, 0, sizeof(*m));
+    m->_31 = u;
+    m->_32 = v;
+    m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
+}
+// Ghw_Draw2D (glib.h) with its third argument as a matrix.
+typedef void (*DRAW2DFN)(int a, int b, D3DMATRIX *m);
+
+// 0x4eb960: the splash at the water level, its texture moved by the time.
+// near: retail pushes the address of the texture matrix before the store
+// of _31, ours after the store of _32.
+void SPLASH::Draw()
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    VECTOR p;
+    D3DVECTOR v;
+    D3DMATRIX m;
+    D3DMATERIAL8 mat;
+
+    if (!g_WakeMat)
+        return;
+    p.x = x;
+    p.y = z;
+    p.z = g_WaterLevel;
+    VecToD3D(&v, &p);
+    TranslateMatrix(&m, v.x, v.y, v.z);
+    dev->SetTransform(D3DTS_WORLD, &m);
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    memset(&mat, 0, sizeof(mat));
+    mat.Ambient.r = 0.4f;
+    mat.Ambient.g = 0.4f;
+    mat.Ambient.b = 0.4f;
+    mat.Diffuse.a = scale;
+    dev->SetMaterial(&mat);
+    Ghw_SelectMaterial(g_WakeMat, 0x100000);
+    TextureMatrix(&m, (g_Unknown9f3730 & 0x1ff) * 0.001953125f, (g_Unknown9f3730 & 0x3ff) * -0.01171875f);
+    ((DRAW2DFN)Ghw_Draw2D)(0, 8, &m);
+    dev->SetStreamSource(0, g_SplashVB, 0x24);
+    dev->SetIndices(g_SplashIB, 0);
+    dev->SetVertexShader(0x2c2);
+    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0xab, 0, 0x120);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+}
+
 // 0x4eb560: before the device is reset.
 void ReleaseRender(void)
 {

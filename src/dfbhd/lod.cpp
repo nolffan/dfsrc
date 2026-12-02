@@ -3,6 +3,7 @@
 // control registers of the models (LOD_FRAC, ...). Reconstructed for
 // dfsrc from dfbhd.exe (0x4f3140..0x4f37f0). The name of the file is ours.
 
+#include <math.h>
 #include <string.h>
 #include "render1.h"
 
@@ -66,6 +67,67 @@ void CLod::Release()
     if (m_pVB) {
         m_pVB->Release();
         m_pVB = 0;
+    }
+}
+
+// A vertex of the levels of detail (0x24 bytes).
+struct LODVERT {
+    float x, y, z;
+    DWORD color;                                // +0x0c
+    float unknown10;
+    float u0, v0;                               // +0x14
+    float u1, v1;                               // +0x1c
+};
+
+// 0x4f3300: the buffers: a cap of a sphere (radius 3840) of 17 rings of
+// 17 points, from the centre; its height scaled to m_Dist.
+void CLod::Fill()
+{
+    WORD *idx;
+    LODVERT *v;
+    int base, j, i;
+    float s, k, h, a, x, z, r;
+
+    if (!m_pIB || !m_pVB)
+        return;
+    if (m_pIB->Lock(0, 0, (BYTE **)&idx, 0) >= 0) {
+        base = 0;
+        for (j = 0; j < 16; j++) {
+            for (i = 0; i < 16; i++) {
+                *idx++ = base + i;
+                *idx++ = i + 18 + base;
+                *idx++ = i + 17 + base;
+                *idx++ = base + i;
+                *idx++ = i + 1 + base;
+                *idx++ = i + 18 + base;
+            }
+            base += 17;
+        }
+        m_pIB->Unlock();
+    }
+    if (m_pVB->Lock(0, 0, (BYTE **)&v, 0) >= 0) {
+        s = (float)sqrt(13107200.0);
+        k = m_Dist / (3840.0f - s);
+        for (j = 0; j < 17; j++) {
+            r = j * 80.0f;
+            h = ((float)sqrt(14745600.0f - r * r) - s) * k;
+            for (i = 0; i < 17; i++) {
+                a = i * 0.39269909262657166f;
+                v->x = (float)sin(a) * j * 80.0f;
+                x = v->x;
+                v->y = h;
+                v->z = (float)cos(a) * j * 80.0f;
+                z = v->z;
+                v->color = 0xff606060;
+                v->unknown10 = 0.0f;
+                v->u0 = x * 0.0020833334419876337f;
+                v->v0 = z * 0.0020833334419876337f;
+                v->u1 = x * 0.0009765625f;
+                v->v1 = z * 0.0009765625f;
+                v++;
+            }
+        }
+        m_pVB->Unlock();
     }
 }
 

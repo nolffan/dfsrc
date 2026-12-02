@@ -6,7 +6,11 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <d3dx8math.h>
 #include "render1.h"
+
+GMaterial *g_ReflectMat;                                     // 0xb80908
+GTexture *g_GSysClip;                                        // 0xb808c4
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec
@@ -433,4 +437,179 @@ void SetShaderMatrices(int a, int b, int c, int d)
     Unknown4fb510(&m1, &m2, a, b, c, d, 0);
     dev->SetVertexShaderConstant(0x20, &m1, 4);
     dev->SetVertexShaderConstant(0x24, &m2, 4);
+}
+
+extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
+
+// The matrices of the shadow projection (from the direction of the light).
+extern D3DXMATRIX g_Unknownbea768;                           // 0xbea768, the view
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8, its inverse
+extern float g_Unknownbea7a0;                                // 0xbea7a0
+extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
+extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection
+extern D3DXMATRIX g_Unknownbe8a70[4];                        // 0xbe8a70
+extern D3DXMATRIX g_Unknowne9f1a8;                           // 0xe9f1a8 (in the .bss of GLib2, P13)
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
+#define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
+extern "C" {
+D3DXMATRIX *FMatrixFromDir(D3DVECTOR *dir);                  // 0x55dfe0 (fixmath.cpp)
+D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
+void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0
+}
+
+// An orthographic projection of the box of size.
+static inline D3DXMATRIX *ShadowProjection(D3DXMATRIX *m, float size)
+{
+    float f = 1.0f / size;
+
+    memset(m, 0, sizeof(*m));
+    m->_34 = 0;
+    m->_33 = 0.00020000000949949026f;
+    m->_43 = -4.0000002627493814e-05f;
+    m->_44 = 1.0f;
+    m->_22 = m->_11 = f;
+    return m;
+}
+
+// 0x4fb880: the view and the projection of the shadows from the
+// direction dir (an orthographic box of size). near: retail loads the
+// vtable of dev and pushes dev after the stores of the projection, ours
+// before them.
+void Unknown4fb880(D3DVECTOR *dir, float size)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+
+    g_Unknownbea768 = *FMatrixFromDir(dir);
+    g_b808c8 = *FMatrixInvert(&g_Unknownbea768);
+    g_Unknownbea7a0 = size + size;
+    dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
+    {
+        D3DXMATRIX m;
+
+        dev->SetTransform(D3DTS_PROJECTION, ShadowProjection(&m, size));
+        g_Unknownb79eb8 = m;
+    }
+    D3DXMatrixMultiply(&g_Unknownbea700, &g_Unknownbea768, &g_Unknownb79eb8);
+    if (GSYSCAP(0x6c)) {
+        g_Unknownbe8a70[0] = g_Unknownbea700;
+        g_Unknownbe8a70[1] = g_Unknownbea700;
+        g_Unknownbe8a70[2] = g_Unknownbea700;
+        g_Unknownbe8a70[3] = g_Unknownbea700;
+    }
+    D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
+    if (GSYSCAP(0x58)) {
+        D3DXMATRIX m = g_b808c8;
+
+        m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
+        m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    } else {
+        D3DXMATRIX m;
+
+        memset(&m, 0, sizeof(m));
+        m._11 = m._22 = m._33 = m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    }
+}
+
+// 0x4fbcc0: the view matrix m and the projection of fov (in degrees), and
+// the shadow matrices of the stages. near: retail loads fovy for its push
+// before the divide of the aspect, ours after it.
+void SetViewMatrix(D3DXMATRIX *m, float fov)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    float fovy, aspect;
+    float w, h;
+    int i;
+
+    g_Unknownbea768 = *m;
+    g_b808c8 = *FMatrixInvert(&g_Unknownbea768);
+    dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
+    w = (float)g_Viewport3D.Width;
+    h = (float)g_Viewport3D.Height;
+    fovy = (float)(atan(tan(0.5f * (3.1415920f * (fov * 0.0055555557f))) * (h / w)) * 2);
+    aspect = w / h;
+    {
+        D3DXMATRIX p;
+
+        D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0, g_Float64b4ec);
+        dev->SetTransform(D3DTS_PROJECTION, &p);
+        g_Unknownb79eb8 = p;
+    }
+    D3DXMatrixMultiply(&g_Unknownbea700, &g_Unknownbea768, &g_Unknownb79eb8);
+    if (GSYSCAP(0x6c)) {
+        g_Unknownbe8a70[0] = g_Unknownbea700;
+        for (i = 1; i < 4; i++) {
+            D3DXMATRIX p;
+
+            D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0 + i * 0.00048828125f,
+                                       g_Float64b4ec + i * 0.00048828125f);
+            D3DXMatrixMultiply(&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
+        }
+    }
+    D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
+    if (GSYSCAP(0x58)) {
+        D3DXMATRIX m = g_b808c8;
+
+        m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
+        m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    } else {
+        D3DXMATRIX m;
+
+        memset(&m, 0, sizeof(m));
+        m._11 = m._22 = m._33 = m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    }
+}
+
+// 0x4fbed0: the same with the viewport scaled by sx, sy. near: as
+// SetViewMatrix (and the load of the far plane).
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    float fovy, aspect;
+    float w, h;
+    int i;
+
+    g_Unknownbea768 = *m;
+    g_b808c8 = *FMatrixInvert(&g_Unknownbea768);
+    dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
+    w = g_Viewport3D.Width * sx;
+    h = g_Viewport3D.Height * sy;
+    fovy = (float)(atan(tan(0.5f * (3.1415920f * (fov * 0.0055555557f))) * (h / w)) * 2);
+    aspect = w / h;
+    {
+        D3DXMATRIX p;
+
+        D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0, g_Float64b4ec);
+        dev->SetTransform(D3DTS_PROJECTION, &p);
+        g_Unknownb79eb8 = p;
+    }
+    D3DXMatrixMultiply(&g_Unknownbea700, &g_Unknownbea768, &g_Unknownb79eb8);
+    if (GSYSCAP(0x6c)) {
+        g_Unknownbe8a70[0] = g_Unknownbea700;
+        for (i = 1; i < 4; i++) {
+            D3DXMATRIX p;
+
+            D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0 + i * 0.00048828125f,
+                                       g_Float64b4ec + i * 0.00048828125f);
+            D3DXMatrixMultiply(&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
+        }
+    }
+    D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
+    if (GSYSCAP(0x58)) {
+        D3DXMATRIX m = g_b808c8;
+
+        m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
+        m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    } else {
+        D3DXMATRIX m;
+
+        memset(&m, 0, sizeof(m));
+        m._11 = m._22 = m._33 = m._44 = 1.0f;
+        g_Unknowne9f1a8 = m;
+    }
 }

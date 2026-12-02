@@ -8,6 +8,9 @@
 #include <d3dx8math.h>
 #include "render1.h"
 
+GTexture *g_GSysGray;                                        // 0xbea740
+GTexture *g_GSysPhong;                                       // 0xbea760
+
 // The initialiser 0x4fcbd0 is only `ret` (a class with an empty
 // constructor; not known yet).
 struct MDTUNKNOWN {

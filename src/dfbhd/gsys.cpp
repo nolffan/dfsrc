@@ -4,6 +4,7 @@
 // GSysClip). Reconstructed for dfsrc from dfbhd.exe (0x4f8ec0..0x4f9f30).
 // The name of the file is ours.
 
+#include <math.h>
 #include <string.h>
 #include "render1.h"
 
@@ -195,6 +196,55 @@ void InitGSys(int n)
     g_GState = g_GStates;
     *(float *)&g_Unknownb7fefc = 1.0f;
     g_Unknownb7a000 = 1.0f;
+}
+
+GTexture *g_ReflectRamp;                                     // 0xb7a244
+extern GMaterial *g_ReflectMat;                              // 0xb80908 (texcache.cpp)
+extern GTexture *g_GSysClip;                                 // 0xb808c4 (texcache.cpp)
+extern GTexture *g_GSysGray;                                 // 0xbea740 (mdtcache.cpp)
+extern GTexture *g_GSysPhong;                                // 0xbea760 (mdtcache.cpp)
+
+// 0x4f92c0: the textures of GSys: the reflection ramp (64 x 8 greys), the
+// clip texture (4 x 4: alpha on every second pair of columns), the grey
+// and the phong map (256 x 256: alpha, red, green and blue are the four
+// highlights 1, 4, 16 and 64 of the two coordinates). near: our compiler
+// takes `a * 0xffff00` out of the inner loop; retail takes only `a << 8`.
+extern "C" void Unknown4f92c0(void)
+{
+    DWORD *p, *q;
+    int k, c, i, j, a;
+    float f;
+
+    p = new DWORD[0x200];
+    q = p;
+    for (k = 8; k; k--) {
+        for (c = 0; c < 0x1010100; c += 0x40404)
+            *q++ = c + 0xff000000;
+    }
+    g_ReflectRamp = Ghw_CreateTexture("ReflectRamp", p, 0x40, 8, 0, 1);
+    g_ReflectMat = Ghw_CreateMaterial(g_ReflectRamp, 0x606);
+    delete p;
+    p = new DWORD[0x10];
+    for (i = 0; i < 0x10; i++)
+        p[i] = ((i & 2) ? 0xff000000 : 0) + 0x7f7f7f;
+    g_GSysClip = Ghw_CreateTexture("GSysClip", p, 4, 4, 0, 0x140003);
+    delete p;
+    p = new DWORD[0x10];
+    for (i = 0; i < 0x10; i++)
+        p[i] = 0xff808080;
+    g_GSysGray = Ghw_CreateTexture("GSysGray", p, 4, 4, 0, 0);
+    delete p;
+    p = new DWORD[0x10000];
+    for (i = 0; i < 0x100; i++) {
+        a = (int)(-255.0f * (i * 0.0039215689f));
+        for (j = 0; j < 0x100; j++) {
+            f = j * 0.0039215689f;
+            p[j * 0x100 + i] = ((a * 0xffff00 - (int)(pow(f, 4.0) * -255.0)) * 0x100
+                                - (int)(pow(f, 16.0) * -255.0)) * 0x100 - (int)(pow(f, 64.0) * -255.0);
+        }
+    }
+    g_GSysPhong = Ghw_CreateTexture("gsys_phong", p, 0x100, 0x100, 2, 0x100001);
+    delete p;
 }
 
 // 0x4f9d20
