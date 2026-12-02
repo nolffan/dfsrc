@@ -74,7 +74,7 @@ extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f212c;                                         // 0x9f212c
 extern int g_7f2dd0;                                         // 0x7f2dd0
-extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_SysWidth;                                       // 0xf65520
 extern int g_SysHeight;                                      // 0xf65524
 extern int g_SysWindowed;                                    // 0xf65528
@@ -110,7 +110,7 @@ void StartMenuGame(char *mission)
         g_MaxPlayers = 1;
         g_9f21a0 = 1;
         g_GameType = 2;
-        g_9f52bc = 0;
+        g_MissionsOver = 0;
         Unknown4b8fb0();
         g_9f25a9 = 1;
         Unknown4b9460(0);

@@ -91,7 +91,7 @@ int ClampInt(int *v, int max, int min);
 int DropAngle(WEAPONDEF *def, int range, int *drop);
 }
 
-extern int g_GameFlags;                                      // 0x9f3718 (0x100: the rounds do not run out)
+extern int g_DebugFlags;                                     // 0x9f3718 (0x100: the rounds do not run out)
 int g_MaxAmmo[30];                                           // 0xa11494, by class
 
 extern int g_Replay;                                         // 0x9f2190
@@ -204,7 +204,7 @@ typedef int (*WPNHANDLER)(ACTION *action, WEAPON *w, OBJECT *owner);
 
 extern int g_NumObjects;                                     // 0x683f10
 extern OBJECT *g_Objects;                                    // 0x715900
-extern int g_Time;                                           // 0x9f374c
+extern int g_Frame;                                          // 0x9f374c
 
 // The .data of the object (0x642558): the first item id of the powerups
 // of the weapons, the modes and their default handlers, the names of the
@@ -399,7 +399,7 @@ int FireAt(WEAPON *w, int what, int arg)
                     w->next = 2;
                     return 1;
                 case 2:
-                    Unknown45f9c0(what, g_Time, arg, 0, 0);
+                    Unknown45f9c0(what, g_Frame, arg, 0, 0);
                     return 1;
                 case 1:
                     w->next = 5;
@@ -880,7 +880,7 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
     if (!w->def || w->unknown59 == 4 || (!action->delaystart && !action->delay)) {
         if ((w->delay == 1 || w->delay == 0) && owner == g_Player && clip
             && (w->def->flags & 0x100) && w->unknown04 <= 0 && Unknown462830(0x95))
-            Unknown45f9c0(0x95, g_Time, 0, 0, 0);
+            Unknown45f9c0(0x95, g_Frame, 0, 0, 0);
         if (action->delaystart || action->delay)
             return 0;
     }
@@ -1261,7 +1261,7 @@ int CanFire(WEAPON *w, OBJECT *obj)
         return 0;
     }
     n = AmmoCount(w->def->ammoclass, obj);
-    if (g_GameFlags & 0x100)
+    if (g_DebugFlags & 0x100)
         return 1;
     if (n >= 0 && n < w->def->ammoper) {
         w->next = 1;
@@ -1955,7 +1955,7 @@ int AmmoCount(int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
 
-    if (g_GameFlags & 0x100)
+    if (g_DebugFlags & 0x100)
         return g_MaxAmmo[cls];
     if (!obj)
         return 0;

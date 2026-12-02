@@ -201,7 +201,7 @@ extern int g_ApiRegistered;                                  // 0x9f2118
 extern int g_TerrainFlag;                                    // 0x961634 (terrain.cpp)
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_a341b8;                                         // 0xa341b8, the pilot of g_Players
-extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_Quit;                                           // 0x95baf0
 extern int g_ScrollLock;                                     // 0x95b7f0
 extern int g_NumLock;                                        // 0x95b810

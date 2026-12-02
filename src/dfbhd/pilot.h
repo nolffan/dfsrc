@@ -243,21 +243,8 @@ void StopReplay(void);                                       // 0x460200
 void StopRecord(void);                                       // 0x460240
 
 // other packages
-extern int g_Unknown9f36a4;                                  // 0x9f36a4
-extern int g_Unknown9f36a8;                                  // 0x9f36a8
-extern int g_Unknown9f36ac;                                  // 0x9f36ac
-extern int g_Unknown9f36b0;                                  // 0x9f36b0
-extern int g_ShowMap;                                        // 0x9f36bc
-extern int g_Unknown9f36c0;                                  // 0x9f36c0
-extern int g_Unknown9f36c4;                                  // 0x9f36c4
-extern int g_Unknown9f36cc;                                  // 0x9f36cc
-extern int g_Unknown9f36d0;                                  // 0x9f36d0
-extern int g_Unknown9f36d4;                                  // 0x9f36d4
 void WritePlayerRec(void);                                   // 0x419250 (chardefs.cpp)
 extern unsigned int g_Time7c72c8;                            // 0x7c72c8
-extern int g_ChatColor;                                      // 0x9f3668
-extern int g_TeamColor;                                      // 0x9f366c
-extern int g_ReportColor;                                    // 0x9f3660
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_f65504;                                         // 0xf65504
 extern unsigned int g_JoyButtons;                            // 0xf655e8
@@ -278,21 +265,14 @@ extern int g_InvertAxis3;                                    // 0x9f2104
 extern char g_KeyDown[256];                                  // 0xf64ecc
 extern unsigned char g_KeyTime[256];                         // 0xf650cc
 extern int g_IsServer;                                       // 0x9f2188
-extern int g_Frame;                                          // 0x9f374c
 extern int g_95b9e4;                                         // 0x95b9e4
 extern "C" WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
 extern int g_MultiPlayer;                                    // 0x95bafc
 extern int g_a78f10;                                         // 0xa78f10
 void Unknown4e77b0(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)
 extern LEGENDICON g_MapLegend[];                             // 0x626dc8
-extern int g_ShowLegend;                                     // 0x9f36b8
-extern int g_ShowHelp;                                       // 0x9f36b4
-extern int g_TextColor;                                      // 0x9f3690
-extern int g_ViewTop;                                        // 0x9f36e8
-extern int g_ViewBottom;                                     // 0x9f36ec
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
-extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
 void ViewPoint(VIEWPORT *view, int *x, int *y);              // 0x52ced0 (P10)
@@ -304,6 +284,28 @@ void DrawHudBox(float x1, float y1, float x2, float y2, int width, int color); /
 void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
 char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
 }
+
+// gameloop.cpp: C++ linkage.
+extern int g_ReportColor;                                    // 0x9f3660
+extern int g_ChatColor;                                      // 0x9f3668
+extern int g_TeamColor;                                      // 0x9f366c
+extern int g_TextColor;                                      // 0x9f3690
+extern int g_Unknown9f36a4;                                  // 0x9f36a4
+extern int g_Unknown9f36a8;                                  // 0x9f36a8
+extern int g_Unknown9f36ac;                                  // 0x9f36ac
+extern int g_Unknown9f36b0;                                  // 0x9f36b0
+extern int g_ShowHelp;                                       // 0x9f36b4
+extern int g_ShowLegend;                                     // 0x9f36b8
+extern int g_ShowMap;                                        // 0x9f36bc
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern int g_Unknown9f36c4;                                  // 0x9f36c4
+extern int g_Unknown9f36cc;                                  // 0x9f36cc
+extern int g_Unknown9f36d0;                                  // 0x9f36d0
+extern int g_Unknown9f36d4;                                  // 0x9f36d4
+extern int g_ViewTop;                                        // 0x9f36e8
+extern int g_ViewBottom;                                     // 0x9f36ec
+extern int g_Frame;                                          // 0x9f374c
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 
 // glib.cpp: C++ linkage.
 void Ghw_SetZ(float z);                                      // 0x5a9d50

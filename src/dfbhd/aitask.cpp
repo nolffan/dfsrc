@@ -15,7 +15,7 @@
 
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
 
-extern unsigned int g_GameTime;                              // 0x9f374c
+extern int g_Frame;                                          // 0x9f374c
 
 extern "C" {
 void MoveToPos(OBJECT *obj, VECTOR *pos);                    // 0x475a30
@@ -219,12 +219,12 @@ int _AITaskGuardTeammate::Update()
     }
     if (arrived) {
         brain->SetState(1);
-        if (time <= g_GameTime)
+        if (time <= (unsigned int)g_Frame)
             return 1;
     } else {
         arrived = 1;
         brain->SetState(1);
-        time = g_GameTime + 0x3a2;
+        time = g_Frame + 0x3a2;
     }
     return 0;
 }

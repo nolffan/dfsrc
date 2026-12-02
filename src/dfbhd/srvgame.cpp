@@ -84,7 +84,7 @@ extern unsigned char g_SideList[8];                          // 0x715754, the si
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_9f2154, g_9f2158, g_9f215c, g_9f2160;          // 0x9f2154..: options of the game
-extern int g_9f3660;                                         // 0x9f3660, a color
+extern int g_ReportColor;                                    // 0x9f3660, a color
 extern int g_65dcb0;                                         // 0x65dcb0
 extern int g_9dade8, g_9dadec, g_9dadf0, g_9dadf4, g_9dadf8, g_9dadfc; // 0x9dade8..
 extern int g_StrikesLeft;                                    // 0x9dddd4
@@ -1043,7 +1043,7 @@ void ServerKick(int id)
     g_ServerMsg.len = p - g_ServerMsg.data;
     ServerSend(0x2a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     sprintf(text, "%s %s", MenuText("Server", "STRSRV20"), pl->name);
-    Report(text, g_9f3660, 0x3a2);
+    Report(text, g_ReportColor, 0x3a2);
     if (!pl->bot && !pl->unknownade0b) {
         pl->unknownad9fc = 1;
         pl->unknownad9bd = 1;
@@ -1158,7 +1158,7 @@ void ClearServerCounts(void)
 // 0x4ab660: the report of the text STRSRV16 of the server.
 void ReportNoStrikes(void)
 {
-    Report(MenuText("Server", "STRSRV16"), g_9f3660, 0x3a2);
+    Report(MenuText("Server", "STRSRV16"), g_ReportColor, 0x3a2);
 }
 
 // 0x4ab690

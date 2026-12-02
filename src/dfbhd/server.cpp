@@ -245,13 +245,7 @@ extern int g_9f21bc;                                         // 0x9f21bc
 extern int g_9f21d0;                                         // 0x9f21d0
 extern int g_9f21d4;                                         // 0x9f21d4
 extern int g_9f21d8;                                         // 0x9f21d8
-extern int g_9f22b0;                                         // 0x9f22b0
-extern int g_9f22b4;                                         // 0x9f22b4
-extern int g_9f22b8;                                         // 0x9f22b8
-extern int g_9f22bc;                                         // 0x9f22bc
-extern int g_9f22c0;                                         // 0x9f22c0
-extern int g_9f22c4;                                         // 0x9f22c4
-extern int g_9f22c8;                                         // 0x9f22c8
+extern int g_SvrAirCfg[7];                                   // 0x9f22b0 (gameloop.cpp)
 extern int g_NumObjects;                                     // 0x683f10
 
 // The score of the game (0xa033c8).
@@ -1519,13 +1513,13 @@ int BuildSettings(char *buf, int size)
     PutInt(p, end, g_9f21d0);
     PutInt(p, end, g_9f21d4);
     PutInt(p, end, g_9f21d8);
-    PutChar(p, end, g_9f22b0);
-    PutChar(p, end, g_9f22b4);
-    PutChar(p, end, g_9f22b8);
-    PutChar(p, end, g_9f22bc);
-    PutChar(p, end, g_9f22c0);
-    PutChar(p, end, g_9f22c4);
-    PutChar(p, end, g_9f22c8);
+    PutChar(p, end, g_SvrAirCfg[0]);
+    PutChar(p, end, g_SvrAirCfg[1]);
+    PutChar(p, end, g_SvrAirCfg[2]);
+    PutChar(p, end, g_SvrAirCfg[3]);
+    PutChar(p, end, g_SvrAirCfg[4]);
+    PutChar(p, end, g_SvrAirCfg[5]);
+    PutChar(p, end, g_SvrAirCfg[6]);
     PutChar(p, end, g_9f217c);
     return p - buf;
 }
@@ -1812,7 +1806,7 @@ public:
 };
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
-extern int g_9f3660;                                         // 0x9f3660, a color
+extern int g_ReportColor;                                    // 0x9f3660, a color
 
 // 0x4a1d90: bans the player i: its address and its name go to the list of
 // the banned players (when the list is full, the first one goes out), the
@@ -1848,7 +1842,7 @@ void ServerBan(int i)
     }
     SendKick(pl, 1);
     sprintf(buf, "%s %s", MenuText("Server", "STRSRV18"), pl->name);
-    Report(buf, g_9f3660, 0x3a2);
+    Report(buf, g_ReportColor, 0x3a2);
     g_Addr.unknown04 = 1;
 }
 

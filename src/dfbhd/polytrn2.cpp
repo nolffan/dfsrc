@@ -526,7 +526,7 @@ extern "C" {
 int file_ExistsEx(char *name);                               // 0x564200
 int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
 }
-extern "C" int g_ColorMapSum;                                // 0x9f52ac
+extern int g_ColorMapSum;                                    // 0x9f52ac (gameloop.cpp)
 GTexture *g_ColorMapTex;                                     // 0xe73100
 GMaterial *g_ColorMapMat;                                    // 0xe73104
 int g_ColorMapW;                                             // 0xe730e0

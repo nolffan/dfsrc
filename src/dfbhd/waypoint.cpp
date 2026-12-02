@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include "action.h"
 #include "world.h"
+#include "session.h"
 
 // 0x487190, 0x4871a0: two empty initialisers (todo: their objects).
 
@@ -60,7 +61,6 @@ extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_SessionPort;                                    // 0x9fb17c (g_Session+0x2c)
 extern int g_RangeSound;                                     // 0xa02024
 
 // The weapon in the hands of an object.
@@ -169,7 +169,7 @@ void ChangeRange(int delta)
         r = delta + w->clips;
         if (r > max)
             r = max;
-        if (g_Multiplayer && !(g_SessionPort & 0x10000)) {
+        if (g_Multiplayer && !(g_GameFlags & 0x10000)) {
             if (r < 0)
                 r = 0;
         } else if (r < -1)

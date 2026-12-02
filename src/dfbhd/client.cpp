@@ -139,7 +139,7 @@ extern char g_MasterAddr[];                                  // 0x9ddab0
 extern char g_MasterPort[];                                  // 0x9ddad0
 extern char g_MasterKey[];                                   // 0x9ddaf0
 extern "C" {
-void NetSessionLost(void);                                   // 0x4ab650 (P6): g_Quit = 1
+void NetSessionLost(void);                                   // 0x4ab650 (P6): g_SessionLost = 1
 void ReportNoStrikes(void);                                  // 0x4ab660 (srvgame.cpp)
 int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port);
 }
@@ -193,10 +193,10 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_ReplayLevel;                                    // 0x9f2198
-extern int g_Quit;                                           // 0x9f369c
+extern int g_SessionLost;                                    // 0x9f369c
 extern int g_Abort;                                          // 0x9f36a0
 extern int g_9f3710;                                         // 0x9f3710
-extern int g_9fb424;                                         // 0x9fb424
+extern int g_LoadProgress;                                   // 0x9fb424
 extern int g_7c7230;                                         // 0x7c7230
 extern int g_OptionNoFlags;                                  // 0x9f2154
 extern int g_OptionNoRecoil;                                 // 0x9f2158
@@ -334,7 +334,7 @@ int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port
     }
     g_NetAPI.u28 = ReportNoStrikes;
     g_NetAPI.onsys52 = NetSessionLost;
-    g_Quit = 0;
+    g_SessionLost = 0;
     g_Abort = 0;
     return 1;
 }
@@ -401,7 +401,7 @@ int ClientLeave(void)
         }
         if (g_9f3710)
             return 1;
-        if (g_Quit)
+        if (g_SessionLost)
             return 4;
         if (g_Abort)
             return 3;
@@ -425,7 +425,7 @@ int ClientConnect(void)
     sys_Pump();
     g_ClientConnected = 0;
     g_ClientLevel = 0;
-    base = g_9fb424;
+    base = g_LoadProgress;
     t = GetTickCount();
     while (!g_ClientConnected) {
         Unknown4b8f10(g_ClientLevel + base);
@@ -439,7 +439,7 @@ int ClientConnect(void)
             Unknown4255d0();
             if (g_9f3710)
                 return 1;
-            if (g_Quit)
+            if (g_SessionLost)
                 return 4;
             if (g_Abort)
                 return 3;

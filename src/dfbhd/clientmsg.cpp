@@ -302,45 +302,10 @@ extern int g_ClientPolls;                                    // 0x7c7258
 extern int g_7f2c28;                                         // 0x7f2c28
 
 #include "databuf.h"                                         // CDataBuf, 0x4467e0..0x446c00
-
-// A column of the statistics (8 bytes).
-struct STATSCOLUMN {
-    int kind;                                   // +0x00
-    char flags;                                 // +0x04
-};
-
-// A player of the statistics (0xa4 bytes).
-struct STATSPLAYER {
-    int id;                                     // +0x00
-    char name[0x20];                            // +0x04, "name clan"
-    char side;                                  // +0x24
-    char unknown25;                             // +0x25
-    int unknown28;                              // +0x28
-    int unknown2c;                              // +0x2c
-    int unknown30;                              // +0x30
-    int unknown34;                              // +0x34
-    int unknown38;                              // +0x38
-    int unknown3c;                              // +0x3c
-    int unknown40;                              // +0x40
-    int values[24];                             // +0x44, one for each column
-};
-
-// The statistics of the end of the game (0x9f72e0).
-struct GAMESTATS {
-    int kind;                                   // +0x00
-    int unknown04;                              // +0x04
-    int unknown08;                              // +0x08
-    int numcols;                                // +0x0c
-    STATSCOLUMN cols[24];                       // +0x10
-    int numplayers;                             // +0xd0
-    STATSPLAYER players[64];                    // +0xd4
-    int numteams;                               // +0x29d4
-    int teams[8][24];                           // +0x29d8
-};
+#include "stats.h"                                           // GAMESTATS, g_GameStats
 
 extern CDataBuf g_StatsBuf;                                  // 0x71f3e0
 extern CDataBuf g_FileBuf;                                   // 0x71e7a0
-extern GAMESTATS g_GameStats;                                // 0x9f72e0
 extern int g_71f1a8;                                         // 0x71f1a8
 extern int g_95baf4;                                         // 0x95baf4
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -436,8 +401,8 @@ extern int g_9f217c;                                         // 0x9f217c
 extern int g_Replay;                                         // 0x9f2190
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_ReportColor2;                                   // 0x9f3674
-extern int g_9f36c0;                                         // 0x9f36c0
-extern int g_GameScreen;                                     // 0x9f3704
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern int g_GameState;                                      // 0x9f3704
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_ReplayTime;                                     // 0x9f3740
 extern int g_MissionsOver;                                   // 0x9f52bc
@@ -551,10 +516,10 @@ void MsgMissionOver(int from, char *msg)
     if (!g_Replay) {
         Unknown45f8b0(0);
         g_9f3710 = 1;
-        g_GameScreen = 4;
+        g_GameState = 4;
         g_96c4b0 = 0;
         g_96c4b1 = 0;
-        g_9f36c0 = 0;
+        g_Unknown9f36c0 = 0;
         g_96c3e0 = 0;
         g_96c42c = 0;
     }
@@ -643,13 +608,13 @@ void MsgEnd(int from, char *msg)
         else if (reason == 2)
             QueueCommand(0x2e, 0, 0, 0, 0);
         else if (reason == 3)
-            g_GameScreen = 7;
+            g_GameState = 7;
         else if (reason == 4)
-            g_GameScreen = 9;
+            g_GameState = 9;
         else if (reason == 5)
-            g_GameScreen = 10;
+            g_GameState = 10;
         else if (reason == 6)
-            g_GameScreen = 11;
+            g_GameState = 11;
         else
             QueueCommand(3, 0, 0, 0, 0);
     }
@@ -1341,11 +1306,11 @@ void MsgGameOverStats(int from, char *msg, int len)
     if (g_StatsBuf.Data() && g_StatsBuf.Length() > 0) {
         n = g_StatsBuf.Length();
         p = g_StatsBuf.Data();
-        g_GameStats.kind = MSGREAD(p, char);
+        g_GameStats.winner = MSGREAD(p, char);
         MSGTRACE(p);
-        g_GameStats.unknown04 = MSGREAD(p, short);
+        g_GameStats.bluescore = MSGREAD(p, short);
         MSGTRACE(p);
-        g_GameStats.unknown08 = MSGREAD(p, short);
+        g_GameStats.redscore = MSGREAD(p, short);
         MSGTRACE(p);
         g_GameStats.numcols = MSGREAD(p, char);
         MSGTRACE(p);
@@ -2448,7 +2413,7 @@ void Unknown4240c0(void)
                 tm = time(0);
                 if (t2 - g_7c7264 > 10000 && dt < 9) {
                     QueueCommand(3, 0, 0, 0, 0);
-                    g_GameScreen = 6;
+                    g_GameState = 6;
                 }
                 g_7c7268 = t1;
                 g_7c7264 = t2;

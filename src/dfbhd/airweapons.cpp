@@ -24,11 +24,7 @@ struct AIRCONFIG {
 };
 
 extern unsigned char g_AirCfg[8];                                // 0x71e4f0
-extern int g_SvrGun;                                         // 0x9f22b0, the same from the server
-extern int g_SvrHellfire;                                    // 0x9f22b4
-extern int g_SvrHydra;                                       // 0x9f22b8
-extern int g_SvrStinger;                                     // 0x9f22bc
-extern int g_SvrWings;                                       // 0x9f22c0
+extern int g_SvrAirCfg[7];                                   // 0x9f22b0, the same from the server
 extern int g_9f212c;                                         // 0x9f212c
 extern unsigned int g_FrameCount;                            // 0xa0339c
 extern int g_HealSound;                                      // 0xa0201c
@@ -79,11 +75,11 @@ void LimitLoadout(OBJECT *obj)
     int i;
 
     if (g_Replay) {
-        hydra = g_SvrHydra;
-        stinger = g_SvrStinger;
-        gun = g_SvrGun;
-        hellfire = g_SvrHellfire;
-        wings = g_SvrWings;
+        hydra = g_SvrAirCfg[2];
+        stinger = g_SvrAirCfg[3];
+        gun = g_SvrAirCfg[0];
+        hellfire = g_SvrAirCfg[1];
+        wings = g_SvrAirCfg[4];
     } else {
         gun = g_AirCfg[0];
         hellfire = g_AirCfg[1];
@@ -136,10 +132,10 @@ void FillLoadout(OBJECT *obj)
     int i;
 
     if (g_Replay) {
-        hellfire = g_SvrHellfire;
-        hydra = g_SvrHydra;
-        stinger = g_SvrStinger;
-        wings = g_SvrWings;
+        hellfire = g_SvrAirCfg[1];
+        hydra = g_SvrAirCfg[2];
+        stinger = g_SvrAirCfg[3];
+        wings = g_SvrAirCfg[4];
     } else {
         hellfire = g_AirCfg[1];
         hydra = g_AirCfg[2];

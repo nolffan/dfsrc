@@ -9,6 +9,7 @@
 #include <string>
 #include "action.h"
 #include "world.h"
+#include "stats.h"
 
 extern "C" {
 void PlayerKeyEvent(int event, int arg);
@@ -60,7 +61,6 @@ void StepLevel(void);
 void ToggleOverlayMenu(void);
 }
 
-extern int g_9f72e0;                                         // 0x9f72e0
 extern int g_7f2dd0;                                         // 0x7f2dd0
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_GameType;                                       // 0x9f21a4
@@ -153,7 +153,7 @@ void ToggleScope(void)
 // 0x4889f0: the zoom of the player back to 1.
 void ResetZoom(void)
 {
-    if (!(g_PlayerState.player->flags & 4) && !g_9f72e0)
+    if (!(g_PlayerState.player->flags & 4) && !g_GameStats.winner)
         SetZoomFactor(1.0f);
 }
 

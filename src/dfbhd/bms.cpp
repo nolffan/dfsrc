@@ -105,7 +105,7 @@ int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0 (action.cpp's declaration)
 
-extern int g_GameFlags;                                      // 0x9f3718
+extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
 extern int g_Replay;                                         // 0x9f2190
 
@@ -210,7 +210,7 @@ void PlayerTurnKeys(void)
 
     obj = g_PlayerState.player;
     keys = FIELD(obj, 0x100, int);
-    if (!(g_GameFlags & 2)) {
+    if (!(g_DebugFlags & 2)) {
         step = (keys & 0x800) ? 0xffffff : 0x1fffffe;
         if (keys & 0x1000)
             obj->yaw += step;

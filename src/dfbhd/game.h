@@ -67,6 +67,7 @@ struct CAMERA {
 // The view that the menus and the HUD draw in (g_Viewport, 0x9f72c0).
 struct VIEWPORT {
     int width;                                  // +0x00
+    int height;                                 // +0x04
 };
 
 // A color of the graphics library (0x00rrggbb), given by value: GLib2's

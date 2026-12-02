@@ -80,8 +80,8 @@ extern "C" int g_WaterLevel;                                 // 0xb63374
 extern "C" int g_SkyColor;                                   // 0xb63504
 extern "C" int g_ShotFlags;                                  // 0x95b9e8
 extern "C" OBJECT *g_Player;                                 // 0x96c290
-extern "C" int g_EnvPos[3];                                  // 0x9fb13c
-extern "C" unsigned char g_9f2f0e;                        // 0x9f2f0e
+extern int g_EnvPos[3];                                      // 0x9fb13c
+extern unsigned char g_9f2f0e;                               // 0x9f2f0e
 extern "C" int g_Unknown96c4bc;                              // 0x96c4bc
 extern "C" int g_Unknown7f2dd0;                              // 0x7f2dd0
 extern "C" int g_Unknown7f2dd4;                              // 0x7f2dd4

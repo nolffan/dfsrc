@@ -495,7 +495,7 @@ void GameMain(char *cmdline)
             LoadPlayers();
             if (Unknown4de010("autores.bin")) {
                 g_Pilot = &g_Players[g_a341b8];
-                g_9f52bc = 0;
+                g_MissionsOver = 0;
                 Unknown4b8fb0();
                 menus_Free();
                 Unknown4beca0("PreMenu");

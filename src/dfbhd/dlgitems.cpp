@@ -10,6 +10,7 @@
 #include "dialog.h"
 #include "trigger.h"
 #include "ai.h"
+#include "session.h"
 
 // The 64 timers of the scripts (0x40 bytes each, 0x714440).
 struct SCRIPTTIMER {
@@ -107,7 +108,6 @@ int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 int RemoveBrain(OBJECT *obj);                                // 0x4096c0
 
 extern "C" int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b); // 0x41a490
-extern unsigned int g_GameFlags;                             // 0x9fb17c
 extern int g_Frame;                                          // 0x9f374c
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameState;                                      // 0x9f3704

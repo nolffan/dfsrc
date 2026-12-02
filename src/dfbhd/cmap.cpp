@@ -10,6 +10,7 @@
 #include "object.h"
 #include "cmap.h"
 #include "nlib.h"
+#include "session.h"
 
 extern char g_CmapText[];                                    // 0x7cfedc, the text with its names
 extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c
@@ -35,9 +36,6 @@ extern int g_GameType;                                       // 0x9f21a4
 extern char g_SettingsText[];                                // 0x7d3fa0, the text of the server settings
 
 extern int g_IsServer;                                       // 0x9f2188
-extern char g_GameName[];                                    // 0x9fb1c0
-extern char g_HostName[];                                    // 0x9fb180
-extern unsigned int g_GameFlags;                             // 0x9fb17c
 extern int g_TimeLimit;                                      // 0x71e4c8
 extern int g_KothTime;                                       // 0x71e4cc
 extern int g_ReplayMode;                                     // 0x71e4d0

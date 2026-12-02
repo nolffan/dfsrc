@@ -68,7 +68,7 @@ extern int g_ArriveSound;                                    // 0xa0200c
 extern int g_81734c;                                         // 0x81734c
 extern char g_817348[];                                      // 0x817348, the bays when it arrived
 extern int g_817450[5];                                      // 0x817450, the settings of the FARP
-extern int g_9f22b0[5];                                      // 0x9f22b0, those of the server
+extern int g_SvrAirCfg[7];                                   // 0x9f22b0, those of the server
 // The FARP options (0x71e4f0: g_71e4f0, g_71e4f1, ...), read as fields of
 // 8 bits.
 struct FARPOPTS {
@@ -176,11 +176,11 @@ int FarpArrive(OBJECT *obj)
         SendPlayerState(obj, 3);
     }
     if (g_Replay) {
-        g_817450[0] = g_9f22b0[0];
-        g_817450[1] = g_9f22b0[1];
-        g_817450[2] = g_9f22b0[2];
-        g_817450[3] = g_9f22b0[3];
-        g_817450[4] = g_9f22b0[4];
+        g_817450[0] = g_SvrAirCfg[0];
+        g_817450[1] = g_SvrAirCfg[1];
+        g_817450[2] = g_SvrAirCfg[2];
+        g_817450[3] = g_SvrAirCfg[3];
+        g_817450[4] = g_SvrAirCfg[4];
         return 0;
     }
     g_817450[0] = g_FarpOpts.refuel;

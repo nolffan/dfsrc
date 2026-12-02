@@ -93,14 +93,14 @@ extern KILLENTRY g_Kills[];                                  // 0x7c6574
 extern int g_7c72cc;                                         // 0x7c72cc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f21c0;                                         // 0x9f21c0
-extern int g_ReportColor1;                                   // 0x9f366c
+extern int g_TeamColor;                                      // 0x9f366c
 extern int g_ReportColor2;                                   // 0x9f3674
 extern int g_TextColor;                                      // 0x9f3690
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern FONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
-extern int g_Quit;                                           // 0x9f369c
+extern int g_SessionLost;                                    // 0x9f369c
 extern int g_7f2c28;                                         // 0x7f2c28
 extern unsigned long g_ClientTime0;                          // 0x7c7220
 extern char g_7c6500[];                                      // 0x7c6500
@@ -191,7 +191,7 @@ void DrawKillList(void)
         if (pl && !pl->used)
             pl = 0;
         if (teams) {
-            c1 = g_ReportColor1;
+            c1 = g_TeamColor;
             c2 = g_ReportColor2;
             b = 2;
             a = 1;
@@ -259,7 +259,7 @@ void SendQueued(void)
     QUEUED *next;
     char *q;
 
-    if (g_71f4ec || g_Quit)
+    if (g_71f4ec || g_SessionLost)
         return;
     now = GetTickCount();
     if (!g_71f4ee && !g_71f4ed)
@@ -299,7 +299,7 @@ void ResendPacket(unsigned int seq)
     char *q;
     QUEUED *e;
 
-    if (seq <= 0 || g_71f4ec || g_Quit)
+    if (seq <= 0 || g_71f4ec || g_SessionLost)
         return;
     GetTickCount();
     pkt.seq = seq;
@@ -355,7 +355,7 @@ void SendAcks(int mode)
     int all;
     int ids[32];
 
-    if (g_71f4ec || g_Quit)
+    if (g_71f4ec || g_SessionLost)
         return;
     pkt.ack = g_71f4f4;
     pkt.seq = 0;

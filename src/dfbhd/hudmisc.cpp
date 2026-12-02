@@ -13,6 +13,7 @@
 #include "weapon.h"
 #include "game.h"
 #include "render.h"
+#include "session.h"
 #include <d3dx8math.h>
 
 #ifndef OBJ_FIELD
@@ -710,7 +711,6 @@ struct HUDHIT {
 };
 extern unsigned short g_HitSides[4];                         // 0xbeaf48 (hud.cpp): the four sides
 extern int g_Unknownbf5d20[0x300];                           // 0xbf5d20 (hud.cpp): HUDHIT[128]
-extern unsigned int g_GameFlags;                             // 0x9fb17c
 
 // 0x50afb0: a hit from the point pos: its side (of four, from the angle of
 // the player) and a free entry of the hits.

@@ -24,7 +24,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f2198;                                         // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_9f21a4;                                         // 0x9f21a4
-extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_a3f5b8;                                         // 0xa3f5b8
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
@@ -526,7 +526,7 @@ void newgame_Start(BUTTONPRIM *b, int state)
         g_9f2198 = 1;
         g_9f21a0 = 1;
         g_9f21a4 = 2;
-        g_9f52bc = 0;
+        g_MissionsOver = 0;
         Unknown4b8fb0();
         if (!g_IsServer)
             ApplyServerOptions();
