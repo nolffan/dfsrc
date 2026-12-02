@@ -145,13 +145,9 @@ struct MISSIONREC {
 };
 #define PLAYERMISSIONS(p) ((MISSIONREC *)((char *)(p) + 0xd4))
 
-// A weapon of the host's list of the weapons (0x78 bytes; 0x870440).
-struct WPNAVAIL {
-    int used;
-    int unknown04;
-    char *name;                                 // +0x08
-    char unknown0c[0x78 - 0x0c];
-};
+// The host's list of the weapons (0x870440) is g_Loadouts (pilot.h) from
+// +0x20 of each LOADOUT: "used" is LOADOUT.selectable, "name" is
+// LOADOUT.text.
 
 // A campaign of the single player game (0x12c bytes; g_Campaigns,
 // 0xa35fb8).
@@ -645,8 +641,7 @@ extern int g_a357ec;                                         // 0xa357ec
 extern int g_a78e8c;                                         // 0xa78e8c
 extern int g_aa7a40;                                         // 0xaa7a40
 extern TEXTRES *g_ErrText;                                   // 0x95b8d0
-extern int g_NumWpnAvail;                                    // 0x870128
-extern WPNAVAIL g_WpnAvail[];                                // 0x870440
+extern int g_NumLoadouts;                                    // 0x870128 (loadout.cpp)
 extern SCROLLPRIM *g_a35644;                                 // 0xa35644
 extern char g_a34850[];                                      // 0xa34850
 extern char g_a356ec[];                                      // 0xa356ec

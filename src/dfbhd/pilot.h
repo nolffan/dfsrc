@@ -55,8 +55,8 @@ struct LEGENDICON {
     unsigned char color[4];                     // +0x28
 };
 
-// A weapon of the loadouts (0x78 bytes; g_Loadouts, 0x870440, 60 of
-// them; menu.h's WPNAVAIL is its part from +0x20).
+// A weapon of the loadouts (0x78 bytes; g_Loadouts, 0x870420, 60 of
+// them). The menus use the fields from +0x20 (0x870440: selectable, text).
 struct LOADOUT {
     char name[0x20];                            // +0x00
     int selectable;                             // +0x20
@@ -304,6 +304,8 @@ void DrawHudBox(float x1, float y1, float x2, float y2, int width, int color); /
 void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
 char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
 }
+
+extern LOADOUT g_Loadouts[60];                               // 0x870420 (loadout.cpp)
 
 // glib.cpp: C++ linkage.
 void Ghw_SetZ(float z);                                      // 0x5a9d50

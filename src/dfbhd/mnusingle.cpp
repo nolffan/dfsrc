@@ -64,8 +64,8 @@ void Unknown4df630(void)
         first = g_a35644->pos;
         last = g_a35644->items + first;
         n = 0;
-        for (i = 0; i < g_NumWpnAvail; i++) {
-            if (g_WpnAvail[i].used) {
+        for (i = 0; i < g_NumLoadouts; i++) {
+            if (g_Loadouts[i].selectable) {
                 if (n >= first && n < last) {
                     sprintf(name, "t%s%d", g_a35644->button, n - first);
                     t = txt_Find(name);
@@ -76,7 +76,7 @@ void Unknown4df630(void)
                         if (!t->fnt)
                             return;
                     }
-                    txt_SetBuffer(name, g_WpnAvail[i].name, strlen(g_WpnAvail[i].name),
+                    txt_SetBuffer(name, g_Loadouts[i].text, strlen(g_Loadouts[i].text),
                                   menus_TextDone, menus_TextDone);
                 }
                 if (++n >= last)
@@ -980,15 +980,15 @@ void Unknown4e1180(char *loadout)
     char *name;
 
     none = (STRINGPRIM *)string_Find("NONE");
-    if (g_WpnAvail[g_LoadoutPrimary].name)
-        sprintf(g_SPLoadoutPrimary, g_WpnAvail[g_LoadoutPrimary].name);
+    if (g_Loadouts[g_LoadoutPrimary].text)
+        sprintf(g_SPLoadoutPrimary, g_Loadouts[g_LoadoutPrimary].text);
     else
         sprintf(g_SPLoadoutPrimary, none->text);
-    name = g_WpnAvail[g_LoadoutSecondary].name;
+    name = g_Loadouts[g_LoadoutSecondary].text;
     if (!name)
         name = none->text;
     sprintf(g_SPLoadoutSecondary, name);
-    name = g_WpnAvail[g_LoadoutAccessory].name;
+    name = g_Loadouts[g_LoadoutAccessory].text;
     if (name)
         sprintf(g_SPLoadoutAccessory, name);
     else

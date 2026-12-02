@@ -12,6 +12,7 @@
 #include <string.h>
 #include <windows.h>
 #include "menu.h"
+#include "pilot.h"
 #include "netlib.h"
 
 extern int g_CurRes;                                         // 0x95b850
@@ -1559,7 +1560,7 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
     if (_stricmp(b->param1, "ALL")) {
         n = atoi(b->param1) + g_a35644->pos;
         for (i = 0; i < 60; i++) {
-            if (g_WpnAvail[i].used) {
+            if (g_Loadouts[i].selectable) {
                 if (count == n) {
                     slot = i;
                     break;
@@ -1582,7 +1583,7 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
             mode = 2;
         atoi(b->param1);
         for (i = 0; i < 60; i++) {
-            if (g_WpnAvail[i].used)
+            if (g_Loadouts[i].selectable)
                 g_Options.avail[i] = mode;
         }
         return;
@@ -1612,8 +1613,8 @@ int hostgame_weap_scroll(SCROLLPRIM *s, int pos)
 
     if (pos == -1) {
         n = 0;
-        for (i = 0; i < g_NumWpnAvail; i++) {
-            if (g_WpnAvail[i].used)
+        for (i = 0; i < g_NumLoadouts; i++) {
+            if (g_Loadouts[i].selectable)
                 n++;
         }
         g_a35644 = s;
