@@ -439,12 +439,16 @@ void MsgStart(int from, char *msg)
 }
 
 // 0x41b110: an order to an object (0xaa, 0xab, 0xad).
+// near: retail loads the flag byte with movsx; ours with xor and mov.
 void MsgOrder(int from, char *msg)
 {
-    OBJECT *obj = &g_Objects[MSGREAD(msg, short)];
+    char *p = msg;
+    OBJECT *obj = &g_Objects[MSGREAD(p, short)];
 
+    p += 2;
+    MSGTRACE(p);
     if (obj) {
-        switch (MSGREAD(msg, short)) {
+        switch (((short *)p)[-1]) {
         case 0xad:
             OBJF(obj, int, 0x100) &= ~0x60;
             break;
@@ -456,8 +460,8 @@ void MsgOrder(int from, char *msg)
             break;
         }
         if (g_Player == obj) {
-            g_PlayerFlag20 = (OBJF(obj, char, 0x100) & 0x20) >> 5;
-            g_PlayerFlag40 = (OBJF(obj, char, 0x100) & 0x40) >> 6;
+            g_PlayerFlag20 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x20) >> 5;
+            g_PlayerFlag40 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x40) >> 6;
         }
     }
 }
@@ -624,9 +628,10 @@ void MsgSound(int from, char *msg)
 
     if (!g_Replay) {
         p = msg;
+        // The volatile reads keep the order of the reads and the stores.
         pos.x = MSGREAD(p, int);
-        pos.y = MSGREAD(p, int);
-        pos.z = MSGREAD(p, int);
+        pos.y = MSGREAD(p, volatile int);
+        pos.z = MSGREAD(p, volatile int);
         sound = MSGREAD(p, unsigned short);
         MSGTRACE(p);
         s = FindSoundSet(p, g_SoundCache);
@@ -1197,6 +1202,7 @@ void MsgObjText(int from, char *msg)
     char *p = msg;
     OBJECT *obj = &g_Objects[MSGREAD(p, short)];
 
+    MSGTRACE(p);
     if (obj->used && obj->info)
         CopyText(obj->info->text, p, 0x20);
 }

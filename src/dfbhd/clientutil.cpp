@@ -19,8 +19,8 @@ void ClearFarp(void);                                    // 0x449410
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Unknown51a2b0(void);                                    // 0x51a2b0
 void NearestFlagBase(void);                                    // 0x4890f0
-void Unknown43d420(OBJECT *obj);                             // 0x43d420
-void Unknown43d310(OBJECT *obj, OBJECT *holder);             // 0x43d310
+void DropObject(OBJECT *obj);                                // 0x43d420
+void TakeObject(OBJECT *holder, OBJECT *obj);                // 0x43d310
 void FreeObject(OBJECT *obj);                             // 0x4418b0
 int FindObjDef(int id);                                      // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
@@ -291,7 +291,6 @@ void MsgUnknown41d120(int from, int *msg)
 // 0x41d140: the state of the player that the server sends: the counters,
 // the flags, the health, the state of the game, the object that holds the
 // player.
-// near: the message reads (MSGREAD, docs/DFBHD.md).
 void MsgPlayerState(int from, char *msg)
 {
     char *p;
@@ -306,6 +305,7 @@ void MsgPlayerState(int from, char *msg)
     int t;
     OBJECT *obj;
 
+    __asm nop;                  // retail: the registers saved first, then a nop
     p = msg;
     g_ClientCounts.a = MSGREAD(p, int);
     g_ClientCounts.b = MSGREAD(p, int);
@@ -321,6 +321,7 @@ void MsgPlayerState(int from, char *msg)
     health = MSGREAD(p, short);
     mana = MSGREAD(p, short);
     t = MSGREAD(p, short);
+    MSGTRACE(p);
     if (flags & 4) {
         g_GameState2 = s2;
         g_GameState4 = 0;
@@ -341,13 +342,13 @@ void MsgPlayerState(int from, char *msg)
         OBJF(g_Player, short, 0xe4) = mana;
         if (!holder || !(obj = &g_Objects[holder - 1])->def)
             obj = 0;
-        else if (obj && !g_Player->holder && (g_GameType == 7 || g_GameType == 8))
+        if (obj && !g_Player->holder && (g_GameType == 7 || g_GameType == 8))
             NearestFlagBase();
         if (g_Player->holder != obj) {
             if (g_Player->holder)
-                Unknown43d420(g_Player);
+                DropObject(g_Player);
             if (obj)
-                Unknown43d310(g_Player, obj);
+                TakeObject(g_Player, obj);
         }
     }
     if (!g_Replay) {
@@ -428,9 +429,11 @@ void MsgGameOver(int from, char *msg)
 // 0x41d600: the server ends the lock of the player on a target.
 void MsgUnlock(int from, int *msg)
 {
-    int a = *msg++;
-    int target = *msg;
+    char *p = (char *)msg;
+    int a = MSGREAD(p, int);
+    int target = MSGREAD(p, int);
 
+    MSGTRACE(p);
     if (target && OBJF(g_Player, int, 0x110) == target) {
         Unlock(a, 0);
         OBJF(g_Player, int, 0x110) = 0;

@@ -565,11 +565,14 @@ int BuildFreeSides(char *buf, int size)
 void ServerPlaceMsg(SVRPLAYER *pl, int *msg)
 {
     SPAWNPT pt;
+    char *p = (char *)msg;
 
-    pt.n = msg[0];
-    pt.x = msg[1];
-    pt.y = msg[2];
-    pt.z = msg[3];
+    // The volatile reads keep the order of the reads and the stores.
+    pt.n = MSGREAD(p, int);
+    pt.x = MSGREAD(p, volatile int);
+    pt.y = MSGREAD(p, volatile int);
+    pt.z = MSGREAD(p, volatile int);
+    MSGTRACE(p);
     ServerAddPlace(pl, &pt);
 }
 
