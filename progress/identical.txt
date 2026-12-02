@@ -1277,6 +1277,7 @@ dfbhd.exe	sub_49c110
 dfbhd.exe	sub_49c1a0
 dfbhd.exe	sub_49c200
 dfbhd.exe	sub_49c290
+dfbhd.exe	sub_49c470
 dfbhd.exe	sub_49c5c0
 dfbhd.exe	sub_49c640
 dfbhd.exe	sub_49d4c0
@@ -4616,6 +4617,7 @@ dfbhdlc.exe	sub_49b8c0
 dfbhdlc.exe	sub_49b950
 dfbhdlc.exe	sub_49b9b0
 dfbhdlc.exe	sub_49ba40
+dfbhdlc.exe	sub_49bc20
 dfbhdlc.exe	sub_49bd70
 dfbhdlc.exe	sub_49bdf0
 dfbhdlc.exe	sub_49cc70

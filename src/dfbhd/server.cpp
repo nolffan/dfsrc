@@ -598,7 +598,10 @@ void ServerScoreRequest(SVRPLAYER *pl)
     int n;
 
     g_Score.Update();
-    n = g_Score.Build(g_ServerMsg.data, sizeof(g_ServerMsg.data), &len) < 0 ? 0 : len;
+    if (g_Score.Build(g_ServerMsg.data, sizeof(g_ServerMsg.data), &len) < 0)
+        n = 0;
+    else
+        n = len;
     g_ServerMsg.len = n;
     if (n > 0)
         SendLenToPlayer(pl, 0x55);
