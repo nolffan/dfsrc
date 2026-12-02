@@ -13,6 +13,7 @@
 /* bone.cpp, bonefile.cpp, effects.cpp and the C library (C linkage) */
 void InitBones(int n, int rate, int (*fn)(ANIMOWNER *owner));                       /* 0x4170f0 */
 void SetAnimChannel(void *s, void *c, void *anim, unsigned int flags, float time); /* 0x417ef0 */
+void InitAnimState(void *s, void *unknown);                                        /* 0x417f70 */
 void BlendAnim(void *s, void *anim, int steps, unsigned int flags);                /* 0x417f90 */
 void *LoadBonesFile(char *name);                                                   /* 0x416fb0 */
 void GetModelFns(int tag, void **draw, void **before);                             /* 0x48da20 */
@@ -21,6 +22,15 @@ void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align)
 void *fmem_Free(void *p);                                                          /* 0x563a20 */
 
 ANIMMAPS *g_AnimMaps;                                       /* 0x683f08 */
+
+/* bone.cpp's g_Bones (0x715918): its function at the end of an animation
+ * (+0x10); bone.cpp gives it C linkage. */
+typedef struct ANIMBONES {
+    char unknown00[0x10];
+    void (*fn)(ANIMBLEND *s, float time);       /* +0x10 */
+} ANIMBONES;
+
+extern ANIMBONES g_Bones;                                   /* 0x715918 */
 
 /* The names of the animations and their ids (0x6201f8). */
 ANIMNAME g_AnimNames[158] = {
@@ -788,6 +798,52 @@ void AnimMotion(ANIMCHAN *c, ANIMMOVE *out)
     }
 }
 
+/* The time of the channel c of s goes on by its speed. At the end, an
+ * animation that does not loop (flag 1) stops (0x10000) at its last time;
+ * a loop goes again from its start and calls the function of the bones
+ * (when nothing is blended in). Flag 0x40000: stop and mark it (0x20000). */
+static __inline void StepChannel(ANIMBLEND *s, ANIMCHAN *c)
+{
+    float t;
+
+    if (c->flags & 0x10000)
+        return;
+    t = c->time + c->speed;
+    c->time = t;
+    if (t < 1.0f)
+        return;
+    if (!(c->flags & 1)) {
+        c->flags |= 0x10000;
+        c->time = 0.99999f;
+        if (c->flags & 0x40000)
+            c->flags |= 0x20000;
+    } else {
+        c->time = t -= 1.0f;
+        if (c->flags & 0x40000) {
+            c->time = 0.99999f;
+            c->flags |= 0x20000;
+        } else if (c == &s->a && !s->b.anim)
+            g_Bones.fn(s, t);
+    }
+}
+
+/* 0x414640: the frame of an animation state: both channels go on, and
+ * the blend; at its end the blended channel takes the place of the first. */
+void StepAnim(ANIMBLEND *s)
+{
+    if (s->b.anim) {
+        StepChannel(s, &s->b);
+        StepChannel(s, &s->a);
+        s->steps--;
+        s->blend += s->step;
+        if (s->steps <= 0) {
+            s->a = s->b;
+            s->b.anim = 0;
+        }
+    } else
+        StepChannel(s, &s->a);
+}
+
 /* 0x414840: the draw functions of the parts of a model from their type
  * tags (a tag that is not "bfst" becomes "bone"). */
 void SetModelFns(MODELTAGS *model)
@@ -832,6 +888,98 @@ void FreeAnimObj(void *obj)
             map->objs = ANIMOBJ_NEXT(o);
         if (o)
             fmem_Free(o);
+    }
+}
+
+/* The same for NewAnimObj (it also tests g_AnimMaps). */
+static ANIMMAP *AnimMapOf(ANIMOBJ *obj)
+{
+    ANIMMAP *map;
+    ANIMOBJ *o;
+
+    if (g_AnimMaps && obj) {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
+                if (o == obj)
+                    goto found;
+            }
+        }
+    }
+    map = 0;
+found:
+    return map;
+}
+
+/* A new anim object (its animation state is cleared). */
+static ANIMOBJ *AllocAnimObj(void)
+{
+    ANIMOBJ *obj;
+
+    obj = (ANIMOBJ *)fmem_AllocAlign(0x54, 0x10, 0, "animmap.c ln:577", 0xb000);
+    memset(obj, 0, 0x54);
+    InitAnimState(obj, obj);
+    return obj;
+}
+
+/* A new map file, at the head of the list. */
+static ANIMMAP *AllocAnimMap(void)
+{
+    ANIMMAP *map;
+
+    map = (ANIMMAP *)fmem_AllocAlign(sizeof(ANIMMAP), 0x10, 0, "animmap.c ln:916", 0xb000);
+    memset(map, 0, sizeof(ANIMMAP));
+    map->next = g_AnimMaps->maps;
+    g_AnimMaps->maps = map;
+    g_AnimMaps->nummaps++;
+    return map;
+}
+
+/* 0x414960: the anim object of owner (OBJECT+0x27c): the anim object of
+ * the map file that is read, or a copy of it when it has an owner. */
+void NewAnimObj(void *owner)
+{
+    ANIMOBJ *obj;
+    ANIMMAP *map;
+    int i;
+
+    if (!g_AnimMaps)
+        return;
+    obj = g_AnimMaps->cur;
+    if (obj) {
+        if (ANIMOBJ_OWNER(obj)) {
+            obj = AllocAnimObj();
+            map = AnimMapOf(g_AnimMaps->cur);
+            if (g_AnimMaps && obj) {
+                if (!map)
+                    map = AllocAnimMap();
+                obj->anims = map->anims;
+                ANIMOBJ_NEXT(obj) = map->objs;
+                map->objs = obj;
+            }
+        }
+    } else {
+        obj = AllocAnimObj();
+        if (g_AnimMaps && obj) {
+            map = AllocAnimMap();
+            obj->anims = map->anims;
+            ANIMOBJ_NEXT(obj) = map->objs;
+            map->objs = obj;
+        }
+    }
+    if (obj->anims[0]) {
+        ANIMOBJ_OWNER(obj) = owner;
+        *(ANIMOBJ **)((char *)owner + 0x27c) = obj;
+        ANIMOBJ_BIND(obj) = obj->anims[0]->data;
+        SetAnimChannel(obj, obj, obj->anims[0]->data, 0x1000, 0);
+        ANIMOBJ_4C(obj) = 0;
+        *(int *)((char *)owner + 0x160) = 0;
+        obj->cur = 0;
+        obj->seq = obj->anims[0];
+        obj->data = obj->anims[0]->data;
+        for (i = 1; i < 256; i++) {
+            if (!obj->anims[i])
+                obj->anims[i] = obj->anims[0];
+        }
     }
 }
 

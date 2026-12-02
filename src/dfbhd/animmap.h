@@ -33,6 +33,11 @@ typedef struct ANIMOBJ {
 
 /* An anim object of a map: the list of a map file goes through next. */
 #define ANIMOBJ_NEXT(o) (*(struct ANIMOBJ **)((char *)(o) + 0x50))
+/* The fields of the animation state of an anim object (bone.cpp's
+ * ANIMSTATE) and after it. */
+#define ANIMOBJ_BIND(o) (*(void **)((char *)(o) + 0x2c))
+#define ANIMOBJ_OWNER(o) (*(void **)((char *)(o) + 0x38))
+#define ANIMOBJ_4C(o) (*(int *)((char *)(o) + 0x4c))
 
 /* A map file (.adm) and its anim objects. */
 typedef struct ANIMMAP {
@@ -88,6 +93,16 @@ typedef struct ANIMCHAN {
     int flags;                                  /* +0x0c */
 } ANIMCHAN;
 
+/* An animation state of bone.cpp (its ANIMSTATE): the channel, the channel
+ * that is blended in, and the blend. */
+typedef struct ANIMBLEND {
+    ANIMCHAN a;                                 /* +0x00 */
+    ANIMCHAN b;                                 /* +0x10 */
+    int steps;                                  /* +0x20 */
+    float blend;                                /* +0x24 */
+    float step;                                 /* +0x28 */
+} ANIMBLEND;
+
 /* The tokens of a line of a token file (tokfile.h's TOKENS). */
 typedef struct ANIMTOKENS {
     int count;
@@ -107,8 +122,10 @@ int AnimMapLine(ANIMTOKENS *t);                             /* 0x413560 */
 ANIMSEQ *LoadAnimSeq(char *name);                           /* 0x413630 */
 void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id);        /* 0x413920 */
 void AnimMotion(ANIMCHAN *c, ANIMMOVE *out);                /* 0x414560 */
+void StepAnim(ANIMBLEND *s);                                /* 0x414640 */
 void SetModelFns(MODELTAGS *model);                         /* 0x414840 */
 void FreeAnimObj(void *obj);                                /* 0x4148e0 */
+void NewAnimObj(void *owner);                               /* 0x414960 */
 void SetAnim(ANIMOBJ *obj, int anim);                       /* 0x414b80 */
 int NextAnim(ANIMOWNER *owner);                             /* 0x414bd0 */
 

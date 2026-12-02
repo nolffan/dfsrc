@@ -82,7 +82,8 @@ struct BONES {
     BONEFN fn;                                  // 0x715928
 };
 
-BONES g_Bones;                                               // 0x715918
+extern "C" BONES g_Bones;                                    // 0x715918 (C: animmap.c uses it)
+BONES g_Bones;
 
 #define g_Unknown715918 g_Bones.unknown00
 #define g_BoneMatrices g_Bones.matrices

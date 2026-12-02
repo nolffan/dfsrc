@@ -9,6 +9,7 @@
 
 #include <windows.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include "object.h"
@@ -19,7 +20,12 @@
 struct MAPHEADER {
     char magic[4];                              // +0x000
     char name[0x80];                            // +0x004
-    char unknown084[0x242 - 0x084];
+    char unknown084[0xa4 - 0x084];
+    int numitems;                               // +0x0a4, at most 1200
+    int numdecos;                               // +0x0a8, at most 1200
+    int nummarkers;                             // +0x0ac, at most 768
+    int numorganics;                            // +0x0b0, at most 256
+    char unknown0b4[0x242 - 0x0b4];
     short size1;                                // +0x242, the size of the first block
     short unknown244;
     short size2;                                // +0x246, the size of the second block
@@ -28,6 +34,17 @@ struct MAPHEADER {
 
 extern "C" {
 void ClearItems(void);
+void StartObjects(void);
+void DumpItems(char *map);
+int LoadMapHeader(char *name, int disk);
+int file_FileSizeEx(char *name);                              // 0x5646d0
+void *file_LoadFileEx(char *name);                            // 0x564890
+void mem_DumpStatsToFile(char *file);                         // 0x563d40
+void *fmem_Free(void *p);                                     // 0x563a20
+int Checksum(void *p, int size);                              // 0x4c6010
+void ShowErrorBox(char *caption, char *text);                 // 0x46a790
+void Unknown415740(OBJECT *obj);
+void ResetObjects(void);                                      // 0x4742a0 (bms.cpp)
 OBJINFO *NewObjInfo(OBJECT *obj);
 void CountGroups(void);
 void CountAliveGroups(void);
@@ -62,6 +79,8 @@ CAIBrain *GetBrain(OBJECT *obj);                             // 0x409640
 CAITeam *GetTeam(int id);                                    // 0x40d7b0
 
 extern int g_FileSource;                                     // 0xf65694
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
+extern int g_NumObjDefs;                                     // 0x87a7cc
 extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
 extern int g_NumDoors;                                       // 0x95b7d8 (itemdefs.cpp)
 
@@ -111,6 +130,168 @@ void ClearItems(void)
     g_NumDoors = 0;
     ClearTriggers();
     strcpy(g_MapHeader.name, "No Name Loaded");
+}
+
+// The start function of a definition (OBJDEF+0x11c).
+typedef void (*STARTFN)(OBJECT *obj);
+#define DEF_START(def) (*(STARTFN *)((char *)(def) + 0x11c))
+
+// 0x415590: starts the objects of the map: the vehicles and moving things,
+// the static things, the path objects and the people.
+void StartObjects(void)
+{
+    int i;
+    OBJECT *o;
+
+    for (i = 0; i < g_NumObjDefs; i++)
+        *(int *)((char *)&g_ObjDefs[i] + 0xe0) = 0;
+    for (i = 0; i < g_NumObjects2; i++)
+        if (g_Objects2[i].def)
+            Unknown415740(&g_Objects2[i]);
+    for (i = 0; i < g_NumObjectsB; i++)
+        if (g_ObjectsB[i].def)
+            Unknown415740(&g_ObjectsB[i]);
+    for (i = 0; i < g_NumObjects2; i++)
+        if (g_Objects2[i].def && DEF_START(g_Objects2[i].def))
+            DEF_START(g_Objects2[i].def)(&g_Objects2[i]);
+    for (i = 0; i < g_NumObjectsB; i++)
+        if (g_ObjectsB[i].def && DEF_START(g_ObjectsB[i].def))
+            DEF_START(g_ObjectsB[i].def)(&g_ObjectsB[i]);
+    for (i = 0; i < g_NumPathObjects; i++) {
+        o = &g_PathObjects[i];
+        if (o->def) {
+            Unknown415740(o);
+            if (DEF_START(o->def))
+                DEF_START(o->def)(o);
+        }
+    }
+    ResetObjects();
+    for (i = 0; i < g_NumObjects; i++) {
+        o = &g_Objects[i];
+        if (o->def) {
+            Unknown415740(o);
+            if (DEF_START(o->def))
+                DEF_START(o->def)(o);
+        }
+    }
+}
+
+// 0x415bc0: writes the items of the map to <map>.nfo.
+void DumpItems(char *map)
+{
+    char name[16];
+    char *p;
+    FILE *f;
+    int k;
+    int n;
+    int i;
+    OBJECT *o;
+    OBJINFO *info;
+
+    strncpy(name, map, 15);
+    p = strstr(name, ".");
+    if (p)
+        strcpy(p, ".nfo");
+    f = fopen(name, "w+");
+    if (!f)
+        return;
+    for (k = 0; k < 3; k++) {
+        switch (k) {
+        case 0:
+            n = g_NumObjects;
+            o = g_Objects;
+            fprintf(f, "\nNumber of OITEMS (people and players):\t%d\n\n", n);
+            break;
+        case 1:
+            n = g_NumObjectsB;
+            o = g_ObjectsB;
+            fprintf(f, "\nNumber of MITEMS (vehicles and moving things):\t%d\n\n", n);
+            break;
+        case 2:
+            n = g_NumObjects2;
+            o = g_Objects2;
+            fprintf(f, "\nNumber of DITEMS (static things):\t%d\n\n", n);
+            break;
+        }
+        for (i = 0; i < n; i++, o++) {
+            info = o->info;
+            if (info) {
+                if (*((char *)info + 0x144))
+                    fprintf(f, "Item AI (new):\t%s\t%s\n", (char *)o->def + 0x104, (char *)info + 0x144);
+                else
+                    fprintf(f, "Item AI (old):\t%s\n", (char *)o->def + 0x104);
+            } else if (o->def)
+                fprintf(f, "Item Static:\t%10s %s\n", (char *)o->def + 0x104, o->def);
+            else
+                fprintf(f, "Item CRASH PREVENTION/n");
+        }
+    }
+    fprintf(f, "\n\n");
+    fclose(f);
+}
+
+// near: retail keeps f in esi (spilled while data is there) and disk in
+// ebx, and does not merge the two ends.
+// 0x415d50: reads the header of a map file (from the disk with disk, else
+// from the files) into g_MapHeader, and the checksum of the whole file.
+// Returns 0 when it is not a "BMS" file of version 0x11 or later.
+int LoadMapHeader(char *name, int disk)
+{
+    FILE *f = 0;
+    int size;
+    char text[128];
+
+    g_Unknown70dde0 = 0xcccccccc;
+    size = file_FileSizeEx(name);
+    if (size != -1) {
+        void *data = file_LoadFileEx(name);
+
+        if (!data)
+            mem_DumpStatsToFile("_crcfail.txt");
+        else
+            g_Unknown70dde0 = Checksum(data, size);
+        fmem_Free(data);
+    }
+    if (disk) {
+        f = fopen(name, "rb");
+        if (!f)
+            return 0;
+        fread(&g_MapHeader, sizeof(g_MapHeader), 1, f);
+    } else {
+        if (!file_ExistsEx(name))
+            return 0;
+        file_OpenEx(name);
+        file_ReadEx(&g_MapHeader, sizeof(g_MapHeader));
+    }
+    if (g_MapHeader.magic[0] != 'B' || g_MapHeader.magic[1] != 'M'
+        || g_MapHeader.magic[2] != 'S' || g_MapHeader.magic[3] < 0x11) {
+        if (disk)
+            fclose(f);
+        else
+            file_CloseEx();
+        return 0;
+    }
+    if (g_MapHeader.numitems > 1200) {
+        sprintf(text, "Too many items %i (max is %i)", g_MapHeader.numitems, 1200);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.numdecos > 1200) {
+        sprintf(text, "Too many decorations %i (max is %i)", g_MapHeader.numdecos, 1200);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.nummarkers > 768) {
+        sprintf(text, "Too many markers %i (max is %i)", g_MapHeader.nummarkers, 768);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.numorganics > 256) {
+        sprintf(text, "Too many organics %i (max is %i)", g_MapHeader.numorganics, 256);
+        ShowErrorBox("Error", text);
+    }
+    if (disk)
+        fclose(f);
+    else
+        file_CloseEx();
+    return 1;
 }
 
 // 0x416880: a free data block for obj, with its brain; a soldier joins
