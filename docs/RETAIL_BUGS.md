@@ -100,6 +100,8 @@ Sources: `src/dfbhd/`.
   (0x5382e0) as the destroy function of the element. `prim_Destroy` thus
   prints the name of each element as a format string before it frees it.
 * `FreeAnimObj` (`animmap.c`, 0x4148e0) does not test the map file that it finds for the anim object of the object: when the object has no anim object, or one that is in no map file, it reads the list of the map file at the address 0x444 and the game stops.
+* `LoadAnimSeq` (`animmap.c`, 0x413630) returns a variable that has no value when the name of the animation file is empty. In practice the variable is in the stack slot of the name, thus the caller gets the name as an animation and later reads its data at +0x40.
+* `LoadAnimMap` (`animmap.c`, 0x413260) does not test the map file that it finds for the new anim object after the parse: if the parse made no map file, it copies the name to the address 0.
 * `MsgObject` (`dcb.cpp`, 0x41b950): the object is `g_Objects[id]`, and
   the handler counts it in `g_NumObjectsB` (0x70dddc) with its index in
   `g_ObjectsB` (`g_Objects + 256`). It divides the distance as an

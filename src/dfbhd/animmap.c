@@ -15,6 +15,9 @@ void InitBones(int n, int rate, int (*fn)(ANIMOWNER *owner));                   
 void SetAnimChannel(void *s, void *c, void *anim, unsigned int flags, float time); /* 0x417ef0 */
 void InitAnimState(void *s, void *unknown);                                        /* 0x417f70 */
 void BlendAnim(void *s, void *anim, int steps, unsigned int flags);                /* 0x417f90 */
+void FreeBones(void);                                                              /* 0x417180 */
+int ParseFile(char *file, int (*fn)(ANIMTOKENS *t), int magic);                    /* 0x4c6230 */
+int file_ExistsEx(char *name);                                                     /* 0x564200 */
 void *LoadBonesFile(char *name);                                                   /* 0x416fb0 */
 void GetModelFns(int tag, void **draw, void **before);                             /* 0x48da20 */
 void *GetMatrixFn(int tag);                                                        /* 0x48dac0 */
@@ -676,6 +679,221 @@ void InitAnimMaps(void)
     }
 }
 
+/* The map file that has the anim object obj, or 0 (for LoadAnimMap and
+ * NewAnimObj; it also tests g_AnimMaps). */
+static ANIMMAP *AnimMapOf(ANIMOBJ *obj)
+{
+    ANIMMAP *map;
+    ANIMOBJ *o;
+
+    if (g_AnimMaps && obj) {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
+                if (o == obj)
+                    goto found;
+            }
+        }
+    }
+    map = 0;
+found:
+    return map;
+}
+
+/* A new anim object (its animation state is cleared). */
+static ANIMOBJ *AllocAnimObj(void)
+{
+    ANIMOBJ *obj;
+
+    obj = (ANIMOBJ *)fmem_AllocAlign(0x54, 0x10, 0, "animmap.c ln:577", 0xb000);
+    memset(obj, 0, 0x54);
+    InitAnimState(obj, obj);
+    return obj;
+}
+
+/* A new map file, at the head of the list. */
+static ANIMMAP *AllocAnimMap(void)
+{
+    ANIMMAP *map;
+
+    map = (ANIMMAP *)fmem_AllocAlign(sizeof(ANIMMAP), 0x10, 0, "animmap.c ln:916", 0xb000);
+    memset(map, 0, sizeof(ANIMMAP));
+    map->next = g_AnimMaps->maps;
+    g_AnimMaps->maps = map;
+    g_AnimMaps->nummaps++;
+    return map;
+}
+
+static ANIMMAP *MapOfObj(ANIMOBJ *obj)
+{
+    ANIMMAP *map;
+    ANIMOBJ *o;
+
+    if (g_AnimMaps && obj) {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
+                if (o == obj)
+                    return map;
+            }
+        }
+    }
+    return 0;
+}
+
+/* A new variant of the animation data, named name; 0 without data. */
+static ANIMSEQ *NewSeq(char *name, void *data)
+{
+    ANIMSEQ *seq;
+
+    if (data) {
+        seq = (ANIMSEQ *)fmem_AllocAlign(sizeof(ANIMSEQ), 0x10, 0, "animmap.c ln:558", 0xb000);
+        seq->data = data;
+        seq->next = 0;
+        strcpy(seq->name, name);
+    } else
+        seq = 0;
+    return seq;
+}
+
+/* The map file named name, or 0. */
+static ANIMMAP *FindMapName(char *name)
+{
+    ANIMMAP *map;
+
+    if (name) {
+        for (map = g_AnimMaps->maps; map; map = map->next) {
+            if (!_stricmp(map->name, name))
+                return map;
+        }
+    }
+    return 0;
+}
+
+/* Frees the animation of seq, and clears it in every variant of every map
+ * file that has it. */
+static void FreeSeqData(ANIMSEQ *seq)
+{
+    ANIMMAP *m;
+    void *data;
+    int j;
+
+    if (seq->data) {
+        fmem_Free(seq->data);
+        data = seq->data;
+        if (g_AnimMaps) {
+            for (m = g_AnimMaps->maps; m; m = m->next) {
+                for (j = 0; j < 256; j++) {
+                    if (m->anims[j] && m->anims[j]->data == data)
+                        m->anims[j]->data = 0;
+                }
+            }
+        }
+    }
+}
+
+/* 0x413090: frees the map files, their animations and anim objects, the
+ * failsafe bones and the bones. */
+void FreeAnimMaps(void)
+{
+    ANIMMAP *map;
+    ANIMSEQ *head;
+    ANIMSEQ *seq;
+    ANIMSEQ *next;
+    ANIMOBJ *o;
+    int i;
+
+    if (!g_AnimMaps || !g_AnimMaps->init)
+        return;
+    g_AnimMaps->init = 0;
+    for (map = g_AnimMaps->maps; map; map = g_AnimMaps->maps) {
+        for (i = 0; i < 256; i++) {
+            head = map->anims[i];
+            seq = head;
+            if (head) {
+                while (seq->next != head) {
+                    FreeSeqData(seq);
+                    next = seq;
+                    seq = seq->next;
+                    fmem_Free(next);
+                }
+                FreeSeqData(seq);
+                fmem_Free(seq);
+                map->anims[i] = 0;
+            }
+        }
+        g_AnimMaps->maps = map->next;
+        while (map->objs) {
+            o = map->objs;
+            map->objs = ANIMOBJ_NEXT(o);
+            fmem_Free(o);
+        }
+        fmem_Free(map);
+    }
+    if (g_AnimMaps->bones)
+        fmem_Free(g_AnimMaps->bones);
+    fmem_Free(g_AnimMaps);
+    g_AnimMaps = 0;
+    FreeBones();
+}
+
+/* 0x413260: loads the map file name (.adm) and makes its anim object the
+ * one that is read (*out). A map file that is loaded already gives its
+ * first anim object; without the file the anim object has the failsafe
+ * bones. Returns the result of the parse. */
+int LoadAnimMap(char *name, int magic, ANIMOBJ **out)
+{
+    char path[256];
+    int ok = 0;
+    ANIMMAP *map;
+    ANIMOBJ *obj;
+    int i;
+
+    if (g_AnimMaps) {
+        strcpy(path, name);
+        if (path[0]) {
+            for (i = strlen(path); i >= 0; i--) {
+                if (path[i] == '.') {
+                    path[i] = 0;
+                    break;
+                }
+            }
+            strcat(path, ".adm");
+            map = FindMapName(path);
+            if (map && map->objs) {
+                g_AnimMaps->cur = map->objs;
+                if (out)
+                    *out = g_AnimMaps->cur;
+                return 1;
+            }
+            g_AnimMaps->cur = AllocAnimObj();
+            if (map) {
+                obj = g_AnimMaps->cur;
+                map->objs = obj;
+                obj->anims = map->anims;
+            }
+            if (out)
+                *out = g_AnimMaps->cur;
+            if (!map) {
+                if (file_ExistsEx(path)) {
+                    ok = ParseFile(path, AnimMapLine, magic);
+                    map = MapOfObj(g_AnimMaps->cur);
+                    strcpy(map->name, path);
+                } else {
+                    ok = 0;
+                    AddAnimSeq(NewSeq("failsafe.bad", g_AnimMaps->bones), g_AnimMaps->cur, 0);
+                }
+            }
+            ANIMOBJ_BIND(g_AnimMaps->cur) = g_AnimMaps->cur->anims[0]->data;
+            obj = g_AnimMaps->cur;
+            SetAnimChannel(obj, obj, obj->anims[0]->data, 0x1000, 0);
+            g_AnimMaps->cur->cur = 0;
+            g_AnimMaps->cur->seq = g_AnimMaps->cur->anims[0];
+            g_AnimMaps->cur->data = g_AnimMaps->cur->anims[0]->data;
+            return ok;
+        }
+    }
+    return 0;
+}
+
 /* 0x413560: a line of a map file: the name of an animation, then its
  * files (up to a comment, "/"). 1 at the end of the file. */
 int AnimMapLine(ANIMTOKENS *t)
@@ -719,6 +937,56 @@ static ANIMMAP *FindAnimMap(ANIMOBJ *obj)
         }
     }
     return 0;
+}
+
+/* 0x413630: the animation file name (.bad): a new variant of the data of
+ * a map file that has it already, else of the loaded file, else of the
+ * failsafe bones.
+ * RETAIL BUG: with an empty name it returns seq without a value.
+ * near: retail jumps from the end of the search to the load of the file;
+ * ours copies the load there (19 bytes longer in retail). */
+ANIMSEQ *LoadAnimSeq(char *name)
+{
+    ANIMSEQ *seq;
+    char path[256];
+    ANIMMAP *map;
+    ANIMSEQ *head;
+    ANIMSEQ *s;
+    void *data;
+    int i;
+
+    strcpy(path, name);
+    if (g_AnimMaps) {
+        if (path[0]) {
+            for (i = strlen(path); i >= 0; i--) {
+                if (path[i] == '.') {
+                    path[i] = 0;
+                    break;
+                }
+            }
+            strcat(path, ".bad");
+            for (map = g_AnimMaps->maps; map; map = map->next) {
+                for (i = 0; i < 256; i++) {
+                    head = map->anims[i];
+                    if (head) {
+                        if (!_stricmp(path, head->name))
+                            return NewSeq(path, head->data);
+                        for (s = head; s->next != head; s = s->next) {
+                            if (!_stricmp(path, s->name))
+                                return NewSeq(path, s->data);
+                        }
+                    }
+                }
+            }
+        } else
+            return seq;
+    }
+    if (!path[0])
+        return seq;
+    data = LoadBonesFile(path);
+    if (data)
+        return NewSeq(path, data);
+    return NewSeq("failsafe.bad", g_AnimMaps->bones);
 }
 
 /* 0x413920: adds the animation seq to the id id of the map file of obj (a
@@ -889,49 +1157,6 @@ void FreeAnimObj(void *obj)
         if (o)
             fmem_Free(o);
     }
-}
-
-/* The same for NewAnimObj (it also tests g_AnimMaps). */
-static ANIMMAP *AnimMapOf(ANIMOBJ *obj)
-{
-    ANIMMAP *map;
-    ANIMOBJ *o;
-
-    if (g_AnimMaps && obj) {
-        for (map = g_AnimMaps->maps; map; map = map->next) {
-            for (o = map->objs; o; o = ANIMOBJ_NEXT(o)) {
-                if (o == obj)
-                    goto found;
-            }
-        }
-    }
-    map = 0;
-found:
-    return map;
-}
-
-/* A new anim object (its animation state is cleared). */
-static ANIMOBJ *AllocAnimObj(void)
-{
-    ANIMOBJ *obj;
-
-    obj = (ANIMOBJ *)fmem_AllocAlign(0x54, 0x10, 0, "animmap.c ln:577", 0xb000);
-    memset(obj, 0, 0x54);
-    InitAnimState(obj, obj);
-    return obj;
-}
-
-/* A new map file, at the head of the list. */
-static ANIMMAP *AllocAnimMap(void)
-{
-    ANIMMAP *map;
-
-    map = (ANIMMAP *)fmem_AllocAlign(sizeof(ANIMMAP), 0x10, 0, "animmap.c ln:916", 0xb000);
-    memset(map, 0, sizeof(ANIMMAP));
-    map->next = g_AnimMaps->maps;
-    g_AnimMaps->maps = map;
-    g_AnimMaps->nummaps++;
-    return map;
 }
 
 /* 0x414960: the anim object of owner (OBJECT+0x27c): the anim object of

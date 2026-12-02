@@ -16,7 +16,7 @@ typedef struct ANIMNAME {
 /* An animation of an anim object: one of a ring of the variants of an id
  * (weapon.h has the same layout). */
 typedef struct ANIMSEQ {
-    char unknown00[0x40];
+    char name[0x40];                            /* +0x00, the .bad file */
     void *data;                                 /* +0x40, the animation (bone.cpp's ANIM) */
     struct ANIMSEQ *next;                       /* +0x44, the next variant */
 } ANIMSEQ;
@@ -41,7 +41,7 @@ typedef struct ANIMOBJ {
 
 /* A map file (.adm) and its anim objects. */
 typedef struct ANIMMAP {
-    char unknown00[0x40];
+    char name[0x40];                            /* +0x00, the .adm file */
     int count;                                  /* +0x40, the animations */
     ANIMSEQ *anims[256];                        /* +0x44, by id (a ring of variants each) */
     ANIMOBJ *objs;                              /* +0x444 */
@@ -118,6 +118,8 @@ typedef struct ANIMOWNER {
 ANIMNAME *AnimName(int id);                                 /* 0x4114b0 */
 int AnimId(char *name);                                     /* 0x4114f0 */
 void InitAnimMaps(void);                                    /* 0x412fc0 */
+void FreeAnimMaps(void);                                    /* 0x413090 */
+int LoadAnimMap(char *name, int magic, ANIMOBJ **out);      /* 0x413260 */
 int AnimMapLine(ANIMTOKENS *t);                             /* 0x413560 */
 ANIMSEQ *LoadAnimSeq(char *name);                           /* 0x413630 */
 void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id);        /* 0x413920 */

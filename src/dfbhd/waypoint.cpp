@@ -5,6 +5,7 @@
 // the file is ours.
 
 #include <string.h>
+#include <stdio.h>
 #include "action.h"
 #include "world.h"
 
@@ -41,7 +42,15 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
 void CopyMatrix(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void UserPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, USERPOINT *pt, MODEL *model); // 0x4ebfe0
 void Unknown480460(char *a, OBJECT *obj);                    // 0x480460 (bms.cpp)
+OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner);
+int FindObjDef(int id);                                      // 0x466cc0 (itemdefs.cpp)
+int GroundHeight(int x, int y);                              // 0x5409a0
+void TouchObject(OBJECT *obj);                               // 0x441a80 (dlgitems.cpp)
+void UntouchObject(OBJECT *obj);                             // 0x441ab0 (dlgitems.cpp)
+void Report(char *text, int color, int time);                // 0x462eb0
 }
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
+extern OBJECT *g_ObjectsEnd;                                 // 0x715910 (items.cpp), 128 waypoints
 extern int g_7fab10;                                         // 0x7fab10
 extern int g_GameType;                                       // 0x9f21a4
 extern OBJECT *g_LastCamera;                                 // 0x96d0d8
@@ -98,6 +107,48 @@ void SelectWeapon(WEAPON *w)
         }
     } else
         g_View.weapon = w->def->slot == 2 ? w : 0;
+}
+
+// near: registers (the index of the loops in ecx, not edx).
+// 0x4873a0: a waypoint (the object 0x17c9) at x, y with name, from owner;
+// it takes the place of the waypoint of owner of the same place and name.
+// A waypoint of another player is told.
+OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
+{
+    char text[128];
+    OBJECT wp;
+    int i;
+
+    memset(&wp, 0, sizeof(wp));
+    wp.used = FindObjDef(0x17c9);
+    wp.def = &g_ObjDefs[wp.used];
+    wp.pos.x = x;
+    wp.pos.y = y;
+    wp.pos.z = GroundHeight(x, y);
+    strcpy(&FIELD(&wp, 0xc8, char), name ? name : "Unknown");
+    wp.unknown134 = (int)owner;
+    FIELD(&wp, 0xe6, short) = 3;
+    wp.side = 0;
+    TouchObject(&wp);
+    for (i = 0; i < 128; i++) {
+        if (g_ObjectsEnd[i].used && g_ObjectsEnd[i].unknown134 == (int)owner
+            && g_ObjectsEnd[i].pos.x == x && g_ObjectsEnd[i].pos.y == y
+            && !_stricmp(&FIELD(&g_ObjectsEnd[i], 0xc8, char), name)) {
+            UntouchObject(&g_ObjectsEnd[i]);
+            memset(&g_ObjectsEnd[i], 0, sizeof(OBJECT));
+        }
+    }
+    for (i = 0; i < 128; i++) {
+        if (!g_ObjectsEnd[i].used) {
+            g_ObjectsEnd[i] = wp;
+            if (&g_ObjectsEnd[i] && owner != g_PlayerState.player) {
+                sprintf(text, "Waypoint \"%s\" received from %s.", name, &FIELD(owner, 0xc8, char));
+                Report(text, -1, 0x3a2);
+            }
+            return &g_ObjectsEnd[i];
+        }
+    }
+    return 0;
 }
 
 // 0x487570: the range of the sight of the weapon of the player (in steps
