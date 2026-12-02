@@ -350,7 +350,66 @@ void ReportList(int a, std::deque<CSegTangent *> *list, int mem);   // 0x512c00
 void ReportList(int a, std::deque<CSkinned *> *list, int mem);      // 0x5141d0
 void ReportList(int a, std::deque<CSkinTangent *> *list, int mem);  // 0x514710
 void ReportList(int a, std::deque<CSkinnedOld *> *list, int mem);   // 0x513ca0
-extern "C" void ReportModelCount(void);                      // 0x5120c0
+
+// The model m into the list of its kind: the list in system memory when
+// the model wants it (1), the list in video memory (2); a model whose two
+// wishes are not the same goes into both.
+#define ADDMODEL(T) \
+    if (m->animid[1] == 1) \
+        CModelList<T>::s_Sys.push_back((T *&)m); \
+    if (m->animid[1] == 2) \
+        CModelList<T>::s_Vid.push_back((T *&)m); \
+    if (m->animid[0] != m->animid[1]) { \
+        if (m->animid[0] == 1) \
+            CModelList<T>::s_Sys.push_back((T *&)m); \
+        if (m->animid[0] == 2) \
+            CModelList<T>::s_Vid.push_back((T *&)m); \
+    }
+
+// 0x5120c0 (near: the registers of the inline push_back; retail keeps the end
+// of the block in ebx): puts each model into the list of its kind and
+// reports the counts of the lists. The inline budget of VC6 runs out: the
+// last push_back calls are calls of the COMDAT 0x518c10.
+extern "C" void ReportModelCount(void)
+{
+    CModel *m;
+
+    for (m = g_ModelList; m; m = m->next) {
+        if (m->frame || m->drawn)
+            continue;
+        if (m->unknownf8) {
+            if (m->unknownfc == 3) {
+                if (m->bufd0 && g_ShaderOff[0]) {
+                    ADDMODEL(CSkinTangent)
+                } else {
+                    ADDMODEL(CSkinned)
+                }
+            } else {
+                ADDMODEL(CSkinnedOld)
+            }
+        } else {
+            if (m->bufd0 && g_ShaderOff[0]) {
+                ADDMODEL(CSegTangent)
+            } else if (*(int *)((char *)m + 0x104)) {
+                ADDMODEL(CSegmented2)
+            } else {
+                ADDMODEL(CSegmented1)
+            }
+        }
+    }
+    sprintf(g_ModelText, "Model Count - Vid Segmented1:  %ld\n", CModelList<CSegmented1>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Vid Segmented2:  %ld\n", CModelList<CSegmented2>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Vid SegTangent:  %ld\n", CModelList<CSegTangent>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Vid Skinned:     %ld\n", CModelList<CSkinned>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Vid SkinTangent: %ld\n", CModelList<CSkinTangent>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Vid Skinned Old: %ld\n", CModelList<CSkinnedOld>::s_Vid.size());
+    sprintf(g_ModelText, "Model Count - Sys Segmented1:  %ld\n", CModelList<CSegmented1>::s_Sys.size());
+    sprintf(g_ModelText, "Model Count - Sys Segmented2:  %ld\n", CModelList<CSegmented2>::s_Sys.size());
+    sprintf(g_ModelText, "Model Count - Sys SegTangent:  %ld\n", CModelList<CSegTangent>::s_Sys.size());
+    sprintf(g_ModelText, "Model Count - Sys Skinned:     %ld\n", CModelList<CSkinned>::s_Sys.size());
+    sprintf(g_ModelText, "Model Count - Sys SkinTangent: %ld\n", CModelList<CSkinTangent>::s_Sys.size());
+    sprintf(g_ModelText, "Model Count - Sys Skinned Old: %ld\n", CModelList<CSkinnedOld>::s_Sys.size());
+}
 
 // 0x512b00: the counts of the models (in video memory, then in system
 // memory) and the memory of the vertex buffers.

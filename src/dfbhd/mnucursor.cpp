@@ -75,6 +75,63 @@ int browse_UpdateImage(void)
     return 1;
 }
 
+// 0x4e1e50: the login of NovaWorld from the address that the browser
+// opens: "NK=" (the key and ":port", coded with a key text), "CK=" (coded),
+// "NI=", "NP=" and "BK=", each up to the next '&'.
+void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size)
+{
+    char key[0x80];
+    char *p;
+    char *c;
+    int len;
+    int i;
+
+    len = strlen(url);
+    memset(nk, 0, size);
+    memset(port, 0, size);
+    memset(ck, 0, size);
+    memset(ni, 0, size);
+    memset(np, 0, size);
+    memset(bk, 0, size);
+    sprintf(key, "diheijefhgcdjcgcjcfbd");
+    p = strstr(url, "NK=");
+    if (!p)
+        return;
+    p += strlen("NK=");
+    for (i = 0; *p != '&' && p < url + len; i++)
+        nk[i] = *p++ - key[i] + '0';
+    c = strstr(nk, ":");
+    if (c) {
+        sprintf(port, "%s", c + 1);
+        *c = 0;
+    }
+    sprintf(key, "cfhdcegjigecjehcgjdhe");
+    p = strstr(url, "CK=");
+    if (!p)
+        return;
+    p += strlen("CK=");
+    for (i = 0; *p != '&' && p < url + len; i++)
+        ck[i] = *p++ - key[i] + '0';
+    p = strstr(url, "NI=");
+    if (!p)
+        return;
+    p += strlen("NI=");
+    for (i = 0; *p != '&' && p < url + len; i++)
+        ni[i] = *p++;
+    p = strstr(url, "NP=");
+    if (!p)
+        return;
+    p += strlen("NP=");
+    for (i = 0; *p != '&' && p < url + len; i++)
+        np[i] = *p++;
+    p = strstr(url, "BK=");
+    if (!p)
+        return;
+    p += strlen("BK=");
+    for (i = 0; *p != '&' && p < url + len; i++)
+        bk[i] = *p++;
+}
+
 // 0x4e2730: the scroll bar "MSense_slider": the sensitivity of the mouse
 // (4..0x1ff).
 int MSense_slider(SCROLLPRIM *s, int pos)

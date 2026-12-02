@@ -52,6 +52,17 @@ extern char g_PlayerName[];                                  // 0x9f1f28, a bloc
 extern int g_SearchTime;                                     // 0xa357f8
 extern int g_SearchDots;                                     // 0xa357f4
 extern int g_a356e0;                                         // 0xa356e0
+extern int g_AutoRes;                                        // 0x95d4ac
+extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// A STRINGDATA of string_Find (pilot.h): the text is at +0x24.
+struct MNUSTRING {
+    char unknown00[0x24];
+    char *text;                                 // +0x24
+};
+extern int *g_a35650;                                        // 0xa35650, the value of the variable control
+extern int g_a35618;                                         // 0xa35618, its most
+extern int g_a35654;                                         // 0xa35654
 extern "C" int Unknown425ae0(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
 extern "C" {
 void NameListNew(int max);                                   // 0x499240 (server.cpp)
@@ -785,6 +796,97 @@ void hostgame_inc_players(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4dd830 (near: retail keeps the tab in ecx, we in eax; the test of the
+// game type is the other way): the buttons "hostgame_OptionTab": the four tabs of the options
+// of the host (PARAM1 is the step; the tab of the teams needs a game type,
+// the tab of NovaWorld not the service 2). The first tab shows the score
+// limit of the game type, which the variable control 0xa35650 changes.
+void hostgame_OptionTab(BUTTONPRIM *b, int state)
+{
+    TEXTPRIM *t;
+    char *s;
+
+    if (!state) {
+        b->unknown2ec = g_a356e0;
+        return;
+    }
+    if (b)
+        state = atoi(b->param1) + g_a356e0;
+    g_a356e0 = state;
+    if (g_a356e0 < 1)
+        g_a356e0 = 4;
+    else if (g_a356e0 > 4)
+        g_a356e0 = 1;
+    if (g_a356e0 == 2 && !g_Options.mp_gametype || g_a356e0 == 4 && g_Options.mp_service == 2)
+        g_a356e0 += atoi(b->param1);
+    if (g_a356e0 < 1)
+        g_a356e0 = 4;
+    else if (g_a356e0 > 4)
+        g_a356e0 = 1;
+    switch (g_a356e0) {
+    case 1:
+        wnd_Open("MP_HGAME");
+        wnd_Close("MP_HWEAP");
+        wnd_Close("MP_HTEAM");
+        wnd_Close("MP_HNOVA");
+        t = txt_Find("TXTHOPT_VARIABLE");
+        s = string_Find("HO_SCORE_DM");
+        switch (g_Options.mp_gametype) {
+        case 0:
+        case 1:
+            s = string_Find("HO_SCORE_DM");
+            g_a35650 = &g_Options.max_kills;
+            g_a35618 = 500;
+            g_a35654 = 1;
+            break;
+        case 8:
+            s = string_Find("HO_SCORE_FLAG");
+            g_a35650 = &g_Options.max_kills;
+            g_a35618 = 500;
+            g_a35654 = 1;
+            break;
+        case 3:
+        case 4:
+            s = string_Find("HO_SCORE_KOTH");
+            g_a35650 = &g_Options.koth_limit;
+            g_a35618 = 60;
+            g_a35654 = 1;
+            break;
+        case 5:
+        case 6:
+        case 7:
+            s = string_Find("HO_SCORE_NA");
+        default:
+            g_a35650 = 0;
+            g_a35618 = 0;
+            g_a35654 = 0;
+            break;
+        }
+        sprintf(t->string, s);
+        t->str = 0;
+        t->text = 0;
+        break;
+    case 2:
+        wnd_Close("MP_HGAME");
+        wnd_Open("MP_HTEAM");
+        wnd_Close("MP_HWEAP");
+        wnd_Close("MP_HNOVA");
+        break;
+    case 3:
+        wnd_Close("MP_HGAME");
+        wnd_Close("MP_HTEAM");
+        wnd_Open("MP_HWEAP");
+        wnd_Close("MP_HNOVA");
+        break;
+    case 4:
+        wnd_Close("MP_HGAME");
+        wnd_Close("MP_HTEAM");
+        wnd_Close("MP_HWEAP");
+        wnd_Open("MP_HNOVA");
+        break;
+    }
+}
+
 // 0x4ddab0: the button "hostsrvplay": a dedicated server or not.
 void hostsrvplay(BUTTONPRIM *b, int state)
 {
@@ -869,6 +971,76 @@ void select_team(BUTTONPRIM *b, int state)
             g_Options.team_req = 2;
     }
     b->unknown2ec = g_Options.team_req;
+}
+
+// 0x4ddd60: the button "starthosting": state 0 shows the status of the host
+// (an error, or "select a game"); else the host starts the game that is
+// chosen: the options, the list of the saved games for the server, and
+// for a restart (g_AutoRes) the state of the menus in autores.bin.
+void starthosting(BUTTONPRIM *b, int state)
+{
+    char name[32];
+    MNUSTRING *s;
+    FILE *f;
+    int i;
+
+    if (!state) {
+        if (g_a348d0 >= 0) {
+            if (b->state == 3)
+                b->state = 0;
+        } else {
+            b->state = 3;
+        }
+        if (!g_a357f0) {
+            if (b->state == 3)
+                s = (MNUSTRING *)string_Find("MP_HO_SELECT_GAME");
+            else
+                s = (MNUSTRING *)string_Find("MP_HO_NO_ERROR");
+        } else {
+            sprintf(name, "MP_HO_ERROR_%d", g_a357f0);
+            s = (MNUSTRING *)string_Find(name);
+            if (!s)
+                s = (MNUSTRING *)string_Find("MP_HO_ERROR_UNK");
+        }
+        if (s)
+            sprintf(g_HostStatus, "%s", s->text);
+        else
+            g_HostStatus[0] = 0;
+        return;
+    }
+    if (g_a348d0 < 0)
+        return;
+    SaveOptions();
+    SetGameOptions();
+    g_Multiplayer = 1;
+    g_Replay = 1;
+    g_9f52bc = 0;
+    g_9f2194 = !g_Options.dedicated;
+    Unknown4b8fb0();
+    g_Pilot = &g_Players[g_Options.player_index];
+    g_9f21a4 = g_Options.mp_gametype;
+    g_9f2198 = g_Options.maxplayers;
+    if (!g_9f2194)
+        g_9f2198++;
+    strcpy(g_9f1f62, g_Saves[g_a348d0].name);
+    g_9f1fc4 = g_Saves[g_a348d0].valid;
+    NameListNew(g_NumSaves);
+    for (i = 0; i < g_NumSaves; i++)
+        NameListAdd(g_Saves[i].name, g_Saves[i].valid);
+    NameListFind(g_Saves[g_a348d0].name);
+    if (g_AutoRes) {
+        f = fopen("autores.bin", "wb");
+        fwrite("autorestartV0.0", 1, 15, f);
+        _putw(g_NumSaves, f);
+        fwrite(g_PlayerName, 1, 0x1334, f);
+        fwrite(&g_Options, 1, sizeof(g_Options), f);
+        fwrite(&g_Pilot, 1, sizeof(g_Pilot), f);
+        fwrite(g_Saves, 1, sizeof(g_Saves), f);
+        fclose(f);
+    }
+    g_aa7a48 = 0;
+    g_a34718 = g_a0338c;
+    change_screen(b, 1);
 }
 
 // 0x4de010: reads the state of the menus that a multiplayer game saved
@@ -1026,6 +1198,96 @@ void searchgames(BUTTONPRIM *b, int state)
     g_NetAPI.Enum();
     if (r)
         g_a356e8 = 1;
+}
+
+// 0x4de530 (near: retail starts the loop of the buttons at
+// &g_Saves[g_a34840].text, a char pointer; with a char pointer VC6 keeps
+// p - 0x205 in a register): the screen "pumpmpgamesearch": while the search runs, the
+// games of the network (of the service of the options) become the list of
+// the saved games (their type and their name), and the ten buttons of the
+// list show them.
+void pumpmpgamesearch(void)
+{
+    char name[0x100];
+    NETAPISESSION *s;
+    BUTTONPRIM *b;
+    char *t;
+    SAVEGAME *sv;
+    int n;
+    int i;
+
+    if (!g_a356e8)
+        return;
+    g_NetAPI.Enum();
+    memset(g_Saves, 0, sizeof(g_Saves));
+    g_NumSaves = 0;
+    g_a348d0 = -1;
+    for (n = 0, s = g_NetAPI.first; s && n < 128; s = s->next, n++) {
+        if (s->user[3] & 0x400) {
+            if (g_Options.mp_service == 1)
+                goto ok;
+            continue;
+        }
+        if (s->user[3] & 0x100) {
+            if (g_Options.mp_service == 2)
+                goto ok;
+            continue;
+        }
+        if ((s->user[3] & 0x200) && g_Options.mp_service != 4)
+            continue;
+    ok:
+        switch (s->user[0]) {
+        case 0:
+            t = *GetText(g_GameText, "MENU", "DEATHMATCH_MP");
+            break;
+        case 1:
+            t = *GetText(g_GameText, "MENU", "TEAM_DEATHMATCH_MP");
+            break;
+        case 4:
+            t = *GetText(g_GameText, "MENU", "KING_OF_THE_HILL_MP");
+            break;
+        case 3:
+            t = *GetText(g_GameText, "MENU", "TEAM_KING_OF_THE_HILL_MP");
+            break;
+        case 7:
+            t = *GetText(g_GameText, "MENU", "CAPTURE_THE_FLAG_MP");
+            break;
+        case 5:
+            t = *GetText(g_GameText, "MENU", "SEARCH_AND_DESTROY_MP");
+            break;
+        case 6:
+            t = *GetText(g_GameText, "MENU", "ATTACK_AND_DEFEND_MP");
+            break;
+        case 8:
+            t = *GetText(g_GameText, "MENU", "FLAGBALL_MP");
+            break;
+        case 9:
+            t = *GetText(g_GameText, "MENU", "FLAGMATCH_MP");
+            break;
+        default:
+            t = *GetText(g_GameText, "MENU", "UNKNOWN_GAME_TYPE_MP");
+            break;
+        }
+        strncpy(g_Saves[g_NumSaves].name, t, 0x104);
+        strncpy(g_Saves[g_NumSaves].desc, s->name, 0xff);
+        strcpy(g_Saves[g_NumSaves].text, g_Saves[g_NumSaves].desc);
+        g_Saves[g_NumSaves].session = s->index;
+        g_Saves[g_NumSaves].gametype = s->user[0];
+        g_NumSaves++;
+    }
+    sv = &g_Saves[g_a34840];
+    for (i = 0; i < 10; i++, sv++) {
+        sprintf(name, "%s%d", g_a356ec, i);
+        b = button_Find(name);
+        if (b) {
+            if (sv->text[0])
+                strncpy(b->unknown1e8, sv->text, 0xff);
+            else
+                strncpy(b->unknown1e8, sv->desc, 0xff);
+        }
+    }
+    if (g_a348d0 > g_NumSaves - 1)
+        g_a348d0 = -1;
 }
 
 // 0x4de810: the end of the network game of the menus.
@@ -1258,6 +1520,64 @@ int mpgame_scroll(SCROLLPRIM *s, int pos)
         }
     }
     return 0;
+}
+
+// 0x4dedb0: the buttons "hostgame_weapavail": PARAM1 is the line of the
+// list of the weapons (or "ALL"), PARAM2 the availability that the button
+// sets ("ALWAYS", "NEVER", "ARMORY"; else it changes the weapon of the
+// line: always, armory, never). State 0 shows the availability of the line.
+// Retail bug: with another PARAM2, mode is not set (docs/RETAIL_BUGS.md); and
+// the test of the line is a test of n, not of slot.
+void hostgame_weapavail(BUTTONPRIM *b, int state)
+{
+    int slot = -1;
+    int n;
+    int i;
+    int count;
+    int mode;
+
+    count = 0;
+    if (!g_a35644)
+        return;
+    if (_stricmp(b->param1, "ALL")) {
+        n = atoi(b->param1) + g_a35644->pos;
+        for (i = 0; i < 60; i++) {
+            if (g_WpnAvail[i].used) {
+                if (count == n) {
+                    slot = i;
+                    break;
+                }
+                count++;
+            }
+        }
+    }
+    if (!state) {
+        if (slot != -1)
+            b->unknown2ec = g_Options.avail[slot];
+        return;
+    }
+    if (!_stricmp(b->param1, "ALL")) {
+        if (!_stricmp(b->param2, "ALWAYS"))
+            mode = 1;
+        else if (!_stricmp(b->param2, "NEVER"))
+            mode = 0;
+        else if (!_stricmp(b->param2, "ARMORY"))
+            mode = 2;
+        atoi(b->param1);
+        for (i = 0; i < 60; i++) {
+            if (g_WpnAvail[i].used)
+                g_Options.avail[i] = mode;
+        }
+        return;
+    }
+    if (n == -1)
+        return;
+    if (g_Options.avail[slot] == 1)
+        g_Options.avail[slot] = 0;
+    else if (g_Options.avail[slot] == 0)
+        g_Options.avail[slot] = 2;
+    else if (g_Options.avail[slot] == 2)
+        g_Options.avail[slot] = 1;
 }
 
 // 0x4def40: the buttons "hostgame_WeapDn" and "hostgame_WeapUp".

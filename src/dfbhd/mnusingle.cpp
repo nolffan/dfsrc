@@ -25,6 +25,9 @@ extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_a3f5b8;                                         // 0xa3f5b8
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
+extern int g_9f1fc4;                                         // 0x9f1fc4
+int g_a78f14;                                                // 0xa78f14, in a block of MisList.txt
+extern "C" int CountSaves(int slot, char *name);             // 0x4720e0 (mission.cpp)
 
 // 0x4df630 (near: registers, the scroll bar in edx, not eax): the names of
 // the weapons of the multiplayer host in the
@@ -280,6 +283,62 @@ void misScrollDown(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4dfca0: a button of the list of the missions (PARAM1 is the line, pos
+// the first line of the list, kind the flag of the missions of the list:
+// 1 the instant actions, 2 the missions of the campaign of the pilot).
+// State 0 shows the mission of the line, else it is chosen.
+void SetMission(BUTTONPRIM *b, int state, int *pos, int kind)
+{
+    SAVEGAME *s;
+    int n;
+    int i;
+    int count;
+
+    n = atoi(b->param1) + *pos;
+    count = 0;
+    for (i = 0; i < g_NumSaves; i++) {
+        if (!kind || (g_Saves[i].flags & kind)
+                && (g_Pilot->campaign == SAVECAMPAIGN(&g_Saves[i]) || (g_Saves[i].flags & 1))) {
+            if (count == n) {
+                s = &g_Saves[i];
+                goto found;
+            }
+            count++;
+        }
+    }
+    s = 0;
+found:
+    if (!state && b) {
+        if (s && s->name[0] && !(s->flags & 0x80000000)) {
+            if (strlen(s->text))
+                strcpy(b->unknown1e8, s->text);
+            else
+                strcpy(b->unknown1e8, s->name);
+            if (s != g_CurMission) {
+                if (b->state == 2)
+                    b->state = 0;
+            } else if (g_a3f5b8) {
+                b->state = 2;
+            } else {
+                b->state = 1;
+            }
+            return;
+        }
+        b->state = 3;
+        b->str = 0;
+        strcpy(b->unknown1e8, g_NoText);
+        strcpy(b->string, g_NoText);
+        return;
+    }
+    if (s && s != g_CurMission) {
+        if (kind == 2)
+            MissionHover(b, 2, &g_a3f5fc, kind);
+        else if (kind == 1)
+            MissionHover(b, 2, &g_a35800, kind);
+    }
+    g_a3f5b8 = 1;
+}
+
 // 0x4dfec0: the button "SetMission_camp".
 void SetMission_camp(BUTTONPRIM *b, int state)
 {
@@ -321,6 +380,87 @@ void SetCampaign_chooser(BUTTONPRIM *b, int state)
         if (t)
             strcpy(b->unknown1e8, *t);
     }
+}
+
+// 0x4e0010 (near: esi and edi change places in the search loop, and the
+// store of g_9f1fc4 comes later): the hover of a button of the list of the missions (as
+// SetMission): the mission of the line becomes the current mission, its
+// briefing goes into the text PARAM2, its loadout to the pilot. Retail
+// bug: in state 0 it reads the name of the mission without a test of the
+// pointer (docs/RETAIL_BUGS.md).
+void MissionHover(BUTTONPRIM *b, int state, int *pos, int kind)
+{
+    SAVEGAME *s;
+    TEXTPRIM *t;
+    SCROLLPRIM *sc;
+    char *text;
+    int n;
+    int i;
+    int count;
+    int camp;
+    int fit;
+    int lines;
+
+    n = atoi(b->param1) + *pos;
+    count = 0;
+    for (i = 0; i < g_NumSaves; i++) {
+        if (!kind || (g_Saves[i].flags & kind)
+                && (g_Pilot->campaign == SAVECAMPAIGN(&g_Saves[i]) || (g_Saves[i].flags & 1))) {
+            if (count == n) {
+                s = &g_Saves[i];
+                goto found;
+            }
+            count++;
+        }
+    }
+    s = 0;
+found:
+    if (!state) {
+        if (!s->name[0])
+            b->state = 3;
+        return;
+    }
+    if (state == 1 && g_a3f5b8)
+        return;
+    if (s == g_CurMission || !s || !s->name[0])
+        return;
+    t = txt_Find(b->param2);
+    if (!t)
+        return;
+    if (!t->fnt) {
+        t->fnt = font_Find(t->font);
+        if (!t->fnt)
+            return;
+    }
+    text = s->brief[0] ? s->brief : s->brief2;
+    txt_SetBuffer(b->param2, text, strlen(text), menus_TextDone, menus_TextDone);
+    strcpy(g_9f1f62, s->name);
+    g_CurMission = s;
+    g_9f1fc4 = s->valid;
+    camp = SAVECAMPAIGN(s);
+    if (camp > 0) {
+        g_Pilot->campaign = camp;
+        if (g_Pilot->campaign > g_Pilot->numCampaigns)
+            g_Pilot->campaign = 1;
+        if (g_Pilot->campaign <= 0)
+            g_Pilot->campaign = 1;
+    }
+    sc = scroll_Find(g_a34850);
+    if (sc) {
+        t->skip = 0;
+        font_Lines(t->text, t->fnt, t->w, t->h, t->scale, &fit, &lines);
+        sc->items = fit;
+        sc->max = lines;
+        scroll_Select(sc->name, lines);
+        sc->pos = 0;
+        g_a3484c = 0;
+    }
+    if (g_CurMission && g_CurMission->loadout[0]) {
+        CopyString(g_Pilot->loadout[0], g_CurMission->loadout, 0x258);
+        SetLoadout(g_Pilot->loadout[0]);
+        Unknown4e1180(g_Pilot->loadout[0]);
+    }
+    g_a35fb4 = CountSaves(g_Options.player_index, g_CurMission->name);
 }
 
 // 0x4e02c0: the button "MissionHoverIn_camp".
@@ -446,6 +586,64 @@ void newgame_PreStartJump(BUTTONPRIM *b, int state)
     }
 }
 
+// 0x4e05f0 (near: retail pushes ebx and esi after the test of t, we push
+// esi before it and ebx in the block of FLAGS): a line of MisList.txt (the parser of ParseFile): the blocks
+// "BEGIN MISSION" .. "END" of the campaigns and their fields.
+int ParseMisList(TOKENS *t)
+{
+    char *w;
+    int i;
+
+    if (!t)
+        return 0;
+    w = t->token[0];
+    switch (g_a78f14) {
+    case 0:
+        if (!_stricmp(w, "BEGIN") && !_stricmp(t->token[1], "MISSION"))
+            g_a78f14 = 1;
+        break;
+    case 1:
+        if (!_stricmp(w, "END")) {
+            g_a78e88++;
+            g_a78f14 = 0;
+            return 0;
+        }
+        if (!_stricmp(w, "FILENAME")) {
+            strcpy(g_Campaigns[g_a78e88].name, t->token[1]);
+            return 0;
+        }
+        if (!_stricmp(w, "CAMPAIGN")) {
+            g_Campaigns[g_a78e88].num = atoi(t->token[1]);
+            return 0;
+        }
+        if (!_stricmp(w, "MISSION")) {
+            g_Campaigns[g_a78e88].needed = atoi(t->token[1]);
+            return 0;
+        }
+        if (!_stricmp(w, "FLAGS")) {
+            for (i = 1; i < t->count; i++) {
+                if (!_stricmp(t->token[i], "FINAL_MIS"))
+                    g_Campaigns[g_a78e88].flags |= 4;
+                if (!_stricmp(t->token[i], "FINAL_CAMP"))
+                    g_Campaigns[g_a78e88].flags |= 0xc;
+                if (!_stricmp(t->token[i], "INSTANT_ACTION"))
+                    g_Campaigns[g_a78e88].flags |= 1;
+                if (!_stricmp(t->token[i], "ALWAYS_AVAILABLE"))
+                    g_Campaigns[g_a78e88].flags |= 0x10;
+                if (!_stricmp(t->token[i], "CHECKPOINT"))
+                    g_Campaigns[g_a78e88].flags |= 0x20;
+                if (!_stricmp(t->token[i], "PLAY_BINK"))
+                    g_Campaigns[g_a78e88].flags |= 0x40;
+            }
+            return 0;
+        }
+        if (!_stricmp(w, "PARAM1"))
+            strcpy(g_Campaigns[g_a78e88].param1, t->token[1]);
+        break;
+    }
+    return 0;
+}
+
 // 0x4e14a0: the screen "uninitnewgame": the pictures of the missions.
 void uninitnewgame(void)
 {
@@ -455,7 +653,7 @@ void uninitnewgame(void)
         if (g_Saves[i].image) {
             fmem_Free(g_Saves[i].image);
             g_Saves[i].image = NULL;
-            g_Saves[i].unknown514 = 0;
+            g_Saves[i].brief2 = 0;
         }
     }
 }
@@ -594,7 +792,7 @@ void loadgame_Start(BUTTONPRIM *b, int state)
         o = button_Find("bBASP_Accept");
         if (o) {
             exitLoadGameSP();
-            Unknown4bf260("LoadGame_SP");
+            MenuBack("LoadGame_SP");
             newgame_Start(o, 1);
         }
     }

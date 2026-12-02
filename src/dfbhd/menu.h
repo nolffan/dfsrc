@@ -45,7 +45,9 @@ struct PLAYER {
     signed char progress[0x20d4 - 0xb4];        // +0x00b4, of the campaigns
     char macros[10][0x28];                      // +0x20d4, MACRO_0..9
     int unknown2264;                            // +0x2264
-    char unknown2268[0x23c4 - 0x2268];
+    char unknown2268[0x2278 - 0x2268];
+    int mpstats[13];                            // +0x2278, of the multiplayer games ([2] a time)
+    char unknown22ac[0x23c4 - 0x22ac];
     int unknown23c4;                            // +0x23c4
     int unknown23c8;
     int unknown23cc;                            // +0x23cc
@@ -101,20 +103,47 @@ struct SAVEHDR {
 // A saved game of the list of the menus (0x730 bytes; g_Saves, 0xa3f688).
 struct SAVEGAME {
     char name[0x10c];                           // +0x000, the file
+                                                // (+0x104: the campaign, SAVECAMPAIGN)
     unsigned int flags;                         // +0x10c, of a mission: 1, 2
     char unknown110[0x20f - 0x110];
-    char desc[0x201];                           // +0x20f
+    char desc[0xff];                            // +0x20f
+    char brief[0x102];                          // +0x30e, the text of the briefing
     void *image;                                // +0x410
     char text[0x100];                           // +0x414
-    int unknown514;                             // +0x514
+    char *brief2;                               // +0x514, else this briefing
     int unknown518;
     char loadout[0x710 - 0x51c];                // +0x51c
     int valid;                                  // +0x710
     int selected;                               // +0x714
-    char unknown718[0x720 - 0x718];
+    int session;                                // +0x718, of a game of the network: its index
+    int gametype;                               // +0x71c, of a game of the network
     FILETIME time;                              // +0x720, of its creation
     char unknown728[0x730 - 0x728];
 };
+
+#define SAVECAMPAIGN(s) (*(int *)((s)->name + 0x104))
+
+// The record of a mission of a pilot (0x40 bytes, 128 at PLAYER+0xd4,
+// PLAYERMISSIONS): its statistics.
+struct MISSIONREC {
+    unsigned char used;                         // +0x00
+    unsigned char unknown01;
+    unsigned char unknown02;
+    unsigned char unknown03;
+    int unknown04;
+    short unknown08;
+    short unknown0a;
+    short unknown0c;
+    short unknown0e;
+    short unknown10;
+    short unknown12;
+    unsigned char unknown14;
+    unsigned char unknown15;
+    short unknown16;
+    short unknown18;
+    char unknown1a[0x40 - 0x1a];
+};
+#define PLAYERMISSIONS(p) ((MISSIONREC *)((char *)(p) + 0xd4))
 
 // A weapon of the host's list of the weapons (0x78 bytes; 0x870440).
 struct WPNAVAIL {
@@ -130,8 +159,8 @@ struct CAMPAIGN {
     char name[0x20];
     int num;                                    // +0x20
     int needed;                                 // +0x24
-    unsigned int flags;                         // +0x28
-    char unknown2c[0x12c - 0x2c];
+    unsigned int flags;                         // +0x28: 1 instant action, 4 last mission, 8 last campaign, 0x10, 0x20, 0x40
+    char param1[0x12c - 0x2c];                  // +0x2c
 };
 
 // The options (dfv.cfg; g_Options, 0xa341b8, 0x538 bytes). The names
@@ -420,10 +449,10 @@ int misScroll(SCROLLPRIM *s, int pos);                       // 0x4dfb60
 void misScrollDown_camp(BUTTONPRIM *b, int state);           // 0x4dfbb0
 void misScrollDown_ia(BUTTONPRIM *b, int state);             // 0x4dfc00
 void misScrollDown(BUTTONPRIM *b, int state);                // 0x4dfc50
-int SetMission(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4dfca0
+void SetMission(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4dfca0
 void SetMission_camp(BUTTONPRIM *b, int state);              // 0x4dfec0
 void SetMission_ia(BUTTONPRIM *b, int state);                // 0x4dfee0
-int MissionHover(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4e0010
+void MissionHover(BUTTONPRIM *b, int state, int *pos, int kind); // 0x4e0010
 void MissionHoverIn_camp(BUTTONPRIM *b, int state);          // 0x4e02c0
 void MissionHoverIn_ia(BUTTONPRIM *b, int state);            // 0x4e02e0
 void MissionHoverIn(BUTTONPRIM *b, int state);               // 0x4e0300
@@ -443,7 +472,7 @@ void loadgame_image(BUTTONPRIM *b, int state);               // 0x4e1930
 void menus_backloadout(BUTTONPRIM *b, int state);            // 0x4e19e0
 void newgame_Start(BUTTONPRIM *b, int state);                // 0x4e0370
 void SaveGameName(int player, char *dir, int slot, char *file); // 0x4721d0
-void Unknown4bf260(char *name);                              // 0x4bf260
+void MenuBack(char *name);                                   // 0x4bf260 (dbf.cpp)
 void Unknown4e1180(char *loadout);                           // 0x4e1180
 void SetLoadout(char *loadout);                           // 0x45eb10
 

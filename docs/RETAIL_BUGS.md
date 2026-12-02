@@ -388,6 +388,9 @@ Sources: `src/dfbhd/`.
   of a shotgun go up, never down.
 * `FireCone` (0x48eb90, `rounds.cpp`) sets the flags of the ammunition in
   the shooter without a test of the shooter for 0 (its rounds test it).
+* `hostgame_weapavail` (0x4dedb0, `mnumain.cpp`), the buttons of the weapons of the host: with "ALL" and a PARAM2 that is not "ALWAYS", "NEVER" or "ARMORY", the availability that it writes to all the weapons is not set (it is the stack slot of the button pointer). For one line, it tests the line number, not the found slot, for -1: a line that is not in the list writes to `g_Options.avail[-1]`.
+* `MissionHover` (0x4e0010, `mnusingle.cpp`): in state 0 it reads the name of the mission of the line without a test of the pointer, which is 0 when the line is after the last mission.
+* `Unknown4e7400` (0x4e7400, `mnustats.cpp`), the texts of the statistics of the pilot: its loop clears the first text of the multiplayer statistics eleven times, not each of the eleven texts.
 
 ## The mod tools
 

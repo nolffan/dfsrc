@@ -71,6 +71,73 @@ void Unknown4e1b90(void);                                    // 0x4e1b90
 
 int Unknown4a5350(int type, char **phone, int *serial, char **address);  // 0x4a5350
 
+extern "C" {
+void ShowErrorBox(char *caption, char *text);                // 0x46a790 (main.cpp)
+void NameListNext(char *name, int *value);                   // 0x499380 (server.cpp)
+void ServerReset(void);                                      // 0x499010 (serverlog.cpp)
+}
+extern int g_9f219c;                                         // 0x9f219c, the kind of the session
+extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// 0x4e7e00: the start of the menus after a game (the second handler of
+// the menu at .data 0x648a98): the errors of the start, the screen before
+// the next game of a server, else the main menu.
+int menus_PostStart(void)
+{
+    if (g_GameState == 2) {
+        SetGameMenu(0);
+        return 1;
+    }
+    if (g_GameState != 1) {
+        if (g_GameState == 5) {
+            ShowErrorBox(0, text_Find(g_ErrText, "Generic Error Strings", "STRE_CDTROUBLE")->text);
+            SetGameMenu(0);
+            return 1;
+        }
+        if (g_GameState == 6) {
+            ShowErrorBox(0, text_Find(g_ErrText, "Generic Error Strings", "STRE_SYSTEM")->text);
+            SetGameMenu(0);
+            return 1;
+        }
+        if (g_GameState == 7) {
+            ShowErrorBox(0, text_Find(g_ErrText, "Generic Error Strings", "STRE_PIRATE")->text);
+            SetGameMenu(0);
+            return 1;
+        }
+        if (g_GameState == 9 || g_GameState == 10 || g_GameState == 11) {
+            g_a34714 = 1;
+            g_a34718 = 0;
+        } else if (g_IsServer && g_Multiplayer) {
+            if (g_9f219c == 1 || g_9f219c == 2) {
+                if (g_9f219c == 2)
+                    NameListNext(g_9f1f62, &g_9f1fc4);
+                g_aa7a4c = 7;
+                SetGameMenu("PreMenu");
+                return 1;
+            }
+        }
+    }
+    if (!menus_Load()) {
+        ShowErrorBox("Menu init error", "MNU_POST: Unable to initialize menu system");
+        SetGameMenu(0);
+    } else {
+        menus_Unknown4e92a0();
+        if (!g_IsServer) {
+            if (g_GameState == 1)
+                SetMusicVar(2, 2);
+            else
+                SetMusicVar(2, 1);
+        }
+        if (g_Multiplayer)
+            ServerReset();
+        menus_StopNetwork();
+    }
+    g_aa7a4c = 1;
+    g_a34714 = 1;
+    SetGameMenu("MainMenu");
+    return 1;
+}
+
 // 0x4e7f80: the end of the menus before a game: the music, the options.
 void Unknown4e7f80(void)
 {
@@ -226,7 +293,9 @@ void Unknown4e9290(int game)
     g_aa7a68 = game;
 }
 
-// 0x4e92a0: loads the music of the menus (MENUMUS.SBF).
+// 0x4e92a0: loads the music of the menus (MENUMUS.SBF). Retail calls it
+// where our compiler inlines it (menus_PostStart).
+#pragma auto_inline(off)
 void menus_Unknown4e92a0(void)
 {
     if (!g_aa7ddc) {
@@ -238,7 +307,6 @@ void menus_Unknown4e92a0(void)
 
 // 0x4e92e0: frees the music of the menus. Retail calls it where our
 // compiler inlines it.
-#pragma auto_inline(off)
 void menus_StopSound(void)
 {
     CloseBank();

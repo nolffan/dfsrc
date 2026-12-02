@@ -28,7 +28,6 @@ extern int g_a346f4;                                         // 0xa346f4
 extern int g_95b804;                                         // 0x95b804
 extern int g_AutoRes;                                        // 0x95d4ac
 
-void Unknown4e7400(void);                                    // 0x4e7400
 
 // Adds the count n with the text of the string name ("%d%s ") to out.
 #define ADDTIME(out, n, name) \
@@ -66,6 +65,67 @@ void FormatTime(int t, char *out)
         t %= 60;
     }
     ADDTIME(out, t, "TIME_SECONDS")
+}
+
+// 0x4e7400 (near: the base of the induction pointer of the loop of the sums,
+// +0x08 for +0x02): the texts of the statistics of the pilot: of the multiplayer
+// games, and the sums of its missions. Retail bug: the loop clears the first
+// text of the multiplayer statistics eleven times, not each one.
+void Unknown4e7400(void)
+{
+    MISSIONREC sum;
+    MISSIONREC *r;
+    STATTEXT *t;
+    int n;
+    int i;
+
+    t = g_PilotStats;
+    for (i = 0; i < 11; i++, t++) {
+        t->text[0] = 0;
+        g_PilotStatsMp[0].text[0] = 0;
+    }
+    sprintf(g_PilotStatsMp[0].text, "%d", g_Pilot->mpstats[0]);
+    sprintf(g_PilotStatsMp[1].text, "%d", g_Pilot->mpstats[1]);
+    FormatTime(g_Pilot->mpstats[4], g_PilotStatsMp[2].text);
+    sprintf(g_PilotStatsMp[3].text, "%d", g_Pilot->mpstats[5]);
+    sprintf(g_PilotStatsMp[4].text, "%d", g_Pilot->mpstats[6]);
+    sprintf(g_PilotStatsMp[5].text, "%d", g_Pilot->mpstats[7]);
+    sprintf(g_PilotStatsMp[6].text, "%d", g_Pilot->mpstats[8]);
+    sprintf(g_PilotStatsMp[7].text, "%d", g_Pilot->mpstats[9]);
+    sprintf(g_PilotStatsMp[8].text, "%d", g_Pilot->mpstats[10]);
+    sprintf(g_PilotStatsMp[9].text, "%d", g_Pilot->mpstats[11]);
+    sprintf(g_PilotStatsMp[10].text, "%d", g_Pilot->mpstats[12]);
+    memset(&sum, 0, sizeof(sum));
+    for (i = 0; i < 128; i++) {
+        r = &PLAYERMISSIONS(g_Pilot)[i];
+        if (r->used) {
+            sum.unknown02 += r->unknown02;
+            sum.unknown08 += r->unknown08;
+            sum.unknown0c += r->unknown0c;
+            sum.unknown03 += r->unknown03;
+            sum.unknown0a += r->unknown0a;
+            sum.unknown16 += r->unknown16;
+            sum.unknown04 += r->unknown04;
+            sum.unknown14 += r->unknown14;
+            sum.unknown0e += r->unknown0e;
+            sum.unknown10 += r->unknown10;
+            sum.unknown12 += r->unknown12;
+            sum.unknown15 += r->unknown15;
+            sum.unknown18 += r->unknown18;
+        }
+    }
+    n = 0;
+    for (i = 0; i < 128; i++) {
+        r = &PLAYERMISSIONS(g_Pilot)[i];
+        if (r->used > 0 && r->unknown01 > 0 && r->unknown02 > r->unknown03)
+            n++;
+    }
+    sprintf(g_PilotStats[0].text, "%d", n);
+    sprintf(g_PilotStats[1].text, "%d", sum.unknown14);
+    sprintf(g_PilotStats[2].text, "%d", sum.unknown08);
+    sprintf(g_PilotStats[3].text, "%d", sum.unknown0c);
+    sprintf(g_PilotStats[4].text, "%d", sum.unknown16);
+    sprintf(g_PilotStats[5].text, "%d", sum.unknown18);
 }
 
 // 0x4e76c0: the start of the screen of the players (DATA: the name of the
@@ -141,6 +201,65 @@ void changeface(BUTTONPRIM *b, int state)
         }
     }
     b->unknown2ec = g_Players[index].unknown2264 % g_FaceCount;
+}
+
+// 0x4e7920: the buttons "change_player": PARAM1 is the player, PARAM2 the
+// text of its name. State 0 shows the player (the button "bBACPMP_Accept"
+// is off while the pilot has no name); else the player becomes the pilot.
+int change_player(BUTTONPRIM *b, int state)
+{
+    BUTTONPRIM *a;
+    TEXTPRIM *t;
+    int i;
+
+    i = atoi(b->param1);
+    if (!state) {
+        if (b->pending & 0x1000) {
+            if (g_Options.player_index == i && !txt_IsActive())
+                b->state = 2;
+            if (!g_Players[i].name[0]) {
+                t = txt_Find(b->param2);
+                if (txt_Active() != t)
+                    strcpy(g_Players[i].name, *GetText(g_GameText, "Menu", "CS_NONAME"));
+            }
+            if (_stricmp(g_Pilot->name, *GetText(g_GameText, "Menu", "CS_NONAME")) && g_Pilot->name[0]) {
+                a = button_Find("bBACPMP_Accept");
+                if (a && a->state == 3) {
+                    a->state = 0;
+                    return 1;
+                }
+            } else {
+                a = button_Find("bBACPMP_Accept");
+                if (a && (a->state == 0 || a->state == 1)) {
+                    a->state = 3;
+                    return 1;
+                }
+            }
+        } else if (b->pending & 0x2000) {
+            if (g_Options.player_index == i && !txt_IsActive())
+                b->state = 1;
+        }
+        return 1;
+    }
+    if (i == g_Options.player_index) {
+        if (!txt_Active()) {
+            if (!_stricmp(g_Pilot->name, *GetText(g_GameText, "Menu", "CS_NONAME")))
+                g_Pilot->name[0] = 0;
+            txt_Activate(b->param2);
+            b->state = 2;
+        }
+    }
+    if (i != g_Options.player_index && i < 5) {
+        g_Pilot = &g_Players[i];
+        g_Options.player_index = i;
+        Unknown4e7400();
+        b->state = 2;
+        if (!_stricmp(g_Pilot->name, *GetText(g_GameText, "Menu", "CS_NONAME"))) {
+            g_Pilot->name[0] = 0;
+            txt_Activate(b->param2);
+        }
+    }
+    return 1;
 }
 
 // 0x4e7bc0: the button "delete_player": a new player in the place of the
