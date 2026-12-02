@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "game.h"
+#include "sky.h"
 
 void AflrInit(OBJECT *obj, int event, int arg);
 void NadeInit(OBJECT *obj, int event, int arg);
@@ -37,7 +38,6 @@ void FreeObject(OBJECT *obj);                                // 0x4418b0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 }
 
-extern int g_WaterLevel;                                     // 0xb63374
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
@@ -273,7 +273,7 @@ void RoundUpdate(OBJECT *obj)
         ground = obj->aim.z;
     else
         ground = GroundHeight(obj->pos.x, obj->pos.y);
-    if (obj->pos.z >= g_WaterLevel && obj->pos.z < ground) {
+    if (obj->pos.z >= g_Sky.water && obj->pos.z < ground) {
         obj->pos.z = ground;
         bounces = OBJCHAR(obj, 0x125);
         if (bounces < 8) {

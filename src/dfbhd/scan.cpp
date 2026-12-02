@@ -11,6 +11,7 @@
 #include <string.h>
 #include "object.h"
 #include "game.h"
+#include "sky.h"
 
 // A target that the search found: its rank and the object.
 struct SCANHIT {
@@ -66,7 +67,6 @@ extern int g_Difficulty;                                     // 0x9dda2c
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameFlags;                                      // 0x9f3718
 extern int g_Time;                                           // 0x9f374c
-extern int g_WaterLevel;                                     // 0xb63374
 
 // The initialiser of the global 0x4c2780 is empty.
 struct SCANSTATE {
@@ -386,8 +386,8 @@ int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle)
         if (IsFlying(obj) && (goal = OBJPTR(obj, 0x134))) {
             if (goal->flags & 1) {
                 h = WaterZ(goal->pos.x, goal->pos.y);
-                if (g_WaterLevel > h)
-                    h = g_WaterLevel;
+                if (g_Sky.water > h)
+                    h = g_Sky.water;
                 h = OBJPTR(obj, 0x134)->pos.z - h;
                 if (h > 0xb7b97) {
                     rank = 0x7fffffff;

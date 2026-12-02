@@ -17,6 +17,7 @@
 #include "object.h"
 #include "game.h"
 #include "nlib.h"
+#include "sky.h"
 
 struct GImage;                                               // glib.h
 
@@ -337,7 +338,6 @@ extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 extern int g_EnvPos[3];                                      // 0x9fb13c
 extern char g_Camera[];                                      // 0x715930
-extern int g_FogColor;                                       // 0xb63444
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
@@ -1290,7 +1290,7 @@ void RenderEnvFace(int unused, int face, int size)
     view.bottom = size - 1;
     view.fov = 0x5a0000;
     SetCamera(g_Camera, &view);
-    face = g_FogColor;
+    face = g_Sky.fades[4].cur;
     ((unsigned char *)&face)[3] = 0xff;
     Ghw_SetClearColor(*(GCOLOR *)&face);
     Ghw_SetClearZ(0.999969482421875f);

@@ -259,9 +259,6 @@ extern int g_CamScale;                                       // 0x7f2e10
 extern int g_CamMode;                                        // 0x9f2134
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10
-extern int g_RandIndex;                                      // 0xb635d8
-extern int g_RandTable[256];                                 // 0xb635dc
-extern int g_RandTable2[256];                                // 0xb639dc
 extern int g_FlickerRand;                                    // 0xb5bb18
 extern int g_FlickerRand2;                                   // 0xb5bb1c
 extern unsigned int g_b5bbc0;                                // 0xb5bbc0

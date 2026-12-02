@@ -11,6 +11,7 @@
 #include "client.h"
 #include "game.h"
 #include "nlib.h"
+#include "sky.h"
 
 // A timer of the connection (0x20 bytes, 0x71f288).
 class CNetTimer {
@@ -476,9 +477,6 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 
 extern int g_7c729c;                                         // 0x7c729c, the number of the state message
 extern STATEFN g_StateFn;                                    // 0x7c72b0
-extern int g_b63374, g_b63560, g_b63564, g_b63574, g_b6357c;
-extern int g_b63584, g_b63588, g_b635a0, g_b635a4, g_b635b8;
-extern int g_b63ddc, g_b63de0, g_b63de4;
 extern int g_9f52a0, g_9f52a4, g_9f52a8, g_9f52ac, g_9f52b0, g_9f52b4;
 extern int g_683f10, g_683f14, g_70dddc, g_b808c0, g_b7fe58;
 
@@ -526,19 +524,19 @@ int BuildStateMsg(int *buf, int size)
     PUTINT(p, end, seq);
     PUTINT(p, end, ok);
     PUTINT(p, end, g_Poof);
-    PUTINT(p, end, g_b63374);
-    PUTINT(p, end, g_b63560);
-    PUTINT(p, end, g_b63564);
-    PUTINT(p, end, g_b63574);
-    PUTINT(p, end, g_b6357c);
-    PUTINT(p, end, g_b63584);
-    PUTINT(p, end, g_b63588);
-    PUTINT(p, end, g_b635a0);
-    PUTINT(p, end, g_b635a4);
-    PUTINT(p, end, g_b635b8);
-    PUTINT(p, end, g_b63ddc);
-    PUTINT(p, end, g_b63de0);
-    PUTINT(p, end, g_b63de4);
+    PUTINT(p, end, g_Sky.water);
+    PUTINT(p, end, g_Sky.unknown240);
+    PUTINT(p, end, g_Sky.unknown244);
+    PUTINT(p, end, g_Sky.unknown254);
+    PUTINT(p, end, g_Sky.fogmode);
+    PUTINT(p, end, g_Sky.fogdist);
+    PUTINT(p, end, g_Sky.fogdistwant);
+    PUTINT(p, end, g_Sky.unknown280);
+    PUTINT(p, end, g_Sky.fov);
+    PUTINT(p, end, g_Sky.fogdistmax);
+    PUTINT(p, end, g_Sky.unknownabc);
+    PUTINT(p, end, g_Sky.unknownac0);
+    PUTINT(p, end, g_Sky.unknownac4);
     PUTINT(p, end, g_9f52a8);
     PUTINT(p, end, g_9f52a0);
     PUTINT(p, end, g_9f52a4);

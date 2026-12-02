@@ -5,6 +5,7 @@
 
 #include "object.h"
 #include "client.h"
+#include "sky.h"
 
 extern "C" {
 int RayObjects(OBJECT *objs, int count, RAY *ray);           // 0x419ba0
@@ -19,8 +20,6 @@ extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern int g_WaterLevel;                                     // 0xb63374
-extern int g_FarClip;                                        // 0xb63584
 
 // 0x41a270: can from at a see to at b? 0: too far, 3: the terrain is
 // between them, below 0: an object is between them (the distance), else 1
@@ -41,7 +40,7 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
     len = ISqrt(FixedMul22(dx, dx) + FixedMul22(dy, dy) + FixedMul22(dz, dz)) << 11;
     if (!len)
         return 1;
-    if (len > g_FarClip)
+    if (len > g_Sky.fogdist)
         return 0;
     ray.len = len;
     len = FixedDiv(0x10000, len);
@@ -82,7 +81,7 @@ int LineOfSight(OBJECT *from, VECTOR *a, OBJECT *to, VECTOR *b)
     if (!(m = RayObjects(g_ObjectsB, g_NumObjectsB, &ray)))
         return -ray.t;
     n = n - 1 + m - 1;
-    if (g_WaterLevel && (a->z <= g_WaterLevel || b->z <= g_WaterLevel))
+    if (g_Sky.water && (a->z <= g_Sky.water || b->z <= g_Sky.water))
         n++;
     return n + 1;
 }
@@ -146,7 +145,7 @@ int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
     if (!(m = RayObjects(g_ObjectsB, g_NumObjectsB, &ray)))
         return -ray.t;
     n = n - 1 + m - 1;
-    if (g_WaterLevel && (a->z <= g_WaterLevel || b->z <= g_WaterLevel))
+    if (g_Sky.water && (a->z <= g_Sky.water || b->z <= g_Sky.water))
         n++;
     return n + 1;
 }
@@ -154,12 +153,12 @@ int LineOfFire(OBJECT *from, VECTOR *a, int unknown, VECTOR *b)
 // 0x41a690: where the line crosses the water (ray->t); 1 if it does not.
 int RayWater(RAY *ray)
 {
-    if (ray->start.z > g_WaterLevel && ray->end.z < g_WaterLevel) {
-        ray->t = -FixedDiv(ray->start.z - g_WaterLevel, ray->dir.z);
+    if (ray->start.z > g_Sky.water && ray->end.z < g_Sky.water) {
+        ray->t = -FixedDiv(ray->start.z - g_Sky.water, ray->dir.z);
         return 0;
     }
-    if (ray->start.z < g_WaterLevel && ray->end.z > g_WaterLevel) {
-        ray->t = -FixedDiv(g_WaterLevel - ray->start.z, ray->dir.z);
+    if (ray->start.z < g_Sky.water && ray->end.z > g_Sky.water) {
+        ray->t = -FixedDiv(g_Sky.water - ray->start.z, ray->dir.z);
         return 0;
     }
     return 1;

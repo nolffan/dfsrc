@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
+#include "sky.h"
 
 // The tables of the waves (0xb00 bytes): its constructor makes them.
 class CWaveTables {
@@ -105,7 +106,6 @@ struct RIPPLE {
 #define RIP ((RIPPLE *)g_Ripples)
 
 int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19ddc
-extern int g_WaterLevel;                                     // 0xb63374
 
 // 0x536f90: moves the ripples with the sun (the wind) and starts new ones
 // near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
@@ -139,7 +139,7 @@ void UpdateRipples(int x, int y, int z)
         n = 1;
         break;
     }
-    limit = g_WaterLevel + 0x400;
+    limit = g_Sky.water + 0x400;
     for (i = 0; i < 1024; i++) {
         if (RIP[i].active && RIP[i].z <= limit)
             RIP[i].active = 0;

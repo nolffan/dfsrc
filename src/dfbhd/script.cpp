@@ -14,6 +14,7 @@
 #include "objtype.h"
 #include "nlib.h"
 #include "script.h"
+#include "sky.h"
 
 extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
@@ -36,7 +37,6 @@ int Unknown43f9b0(int id);                                   // 0x43f9b0
 int Unknown440f90(int id);                                   // 0x440f90
 int Unknown43d570(int group);                                // 0x43d570
 int Unknown43f3a0(int group);                                // 0x43f3a0
-void Unknown4f54c0(int *color, int time);                    // 0x4f54c0
 void SetGameFog(float a, float b, int c);                 // 0x4fc100
 void Unknown43f040(int a, int b);                            // 0x43f040
 void Unknown440cf0(int a, int b);                            // 0x440cf0
@@ -203,35 +203,11 @@ extern int g_NumEvents;                                      // 0x71574c
 extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
 extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
 extern FACESTATE g_Faces[];                                  // 0xb63e10
-extern int g_Quake;                                          // 0xb635bc
-extern int g_Flash;                                          // 0xb635c8
-extern int g_FarFlash;                                       // 0xb635cc
 extern int g_SoundsOn;                                       // 0x9f2194
 extern int g_DialogVolume;                                   // 0x9f2138
 extern LISTENER g_Listener;                                  // 0x9fbaa0
 extern OBJECT *g_NearObject;                                 // 0x9d7b30
 
-extern int g_b63470;                                            // 0xb63470
-extern int g_b634a0;                                            // 0xb634a0
-extern int g_Gain;                                           // 0xb63500
-extern int g_Ground;                                         // 0xb634d0
-extern int g_Cloud;                                          // 0xb633b0
-extern int g_Ceiling;                                        // 0xb63380
-extern int g_Floor;                                          // 0xb633e0
-extern int g_Lightning;                                      // 0xb6337c
-extern int g_FogColor;                                       // 0xb63410
-extern int g_SkyFogColor;                                    // 0xb63440
-extern int g_Fov;                                            // 0xb635a4
-extern int g_SkySpeed;                                       // 0xb635b4
-extern int g_SkyHeight;                                      // 0xb635ac
-extern int g_FogType;                                        // 0xb6357c
-extern int g_FogDist;                                        // 0xb63584
-extern int g_FogDistWant;                                    // 0xb63588
-extern int g_FogDistStep;                                    // 0xb6358c
-extern int g_SunFade;                                        // 0xb63590
-extern int g_SunFadeWant;                                    // 0xb63594
-extern int g_SunFadeStep;                                    // 0xb63598
-extern int g_FogDistMax;                                     // 0xb635b8
 extern int g_ForceAnim;                                      // 0x7c72c4
 int g_ColorFade;                                             // 0x9d7b1c
 extern SCRIPTCMD g_ScriptConds[];                            // 0x63d0c8
@@ -913,21 +889,21 @@ int ScGtoWP(int *group, int *wp)
 // 0x4952c0: "quake n"
 int ScQuake(int *n)
 {
-    g_Quake = *n * 6;
+    g_Sky.quake = *n * 6;
     return 0;
 }
 
 // 0x4952e0: "flash"
 int ScFlash(void)
 {
-    g_Flash = 16;
+    g_Sky.flash = 16;
     return 0;
 }
 
 // 0x4952f0: "farflash"
 int ScFarFlash(void)
 {
-    g_FarFlash = 32;
+    g_Sky.farflash = 32;
     return 0;
 }
 
@@ -1300,108 +1276,108 @@ int ScColorFade(int *t)
 // 0x495c50: "sun r g b"
 int ScSun(int *r, int *g, int *b)
 {
-    g_b63470 = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_b63470, g_ColorFade);
+    g_Sky.fades[5].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[5], g_ColorFade);
     return 0;
 }
 
 // 0x495c90: "sky r g b"
 int ScSky(int *r, int *g, int *b)
 {
-    g_b634a0 = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_b634a0, g_ColorFade);
+    g_Sky.fades[6].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[6], g_ColorFade);
     return 0;
 }
 
 // 0x495cd0: "gain r g b"
 int ScGain(int *r, int *g, int *b)
 {
-    g_Gain = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Gain, g_ColorFade);
+    g_Sky.fades[8].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[8], g_ColorFade);
     return 0;
 }
 
 // 0x495d10: "ground r g b"
 int ScGround(int *r, int *g, int *b)
 {
-    g_Ground = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Ground, g_ColorFade);
+    g_Sky.fades[7].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[7], g_ColorFade);
     return 0;
 }
 
 // 0x495d50: "cloud r g b"
 int ScCloud(int *r, int *g, int *b)
 {
-    g_Cloud = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Cloud, g_ColorFade);
+    g_Sky.fades[1].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[1], g_ColorFade);
     return 0;
 }
 
 // 0x495d90: "ceiling r g b"
 int ScCeiling(int *r, int *g, int *b)
 {
-    g_Ceiling = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Ceiling, g_ColorFade);
+    g_Sky.fades[0].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[0], g_ColorFade);
     return 0;
 }
 
 // 0x495dd0: "floor r g b"
 int ScFloor(int *r, int *g, int *b)
 {
-    g_Floor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Floor, g_ColorFade);
+    g_Sky.fades[2].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[2], g_ColorFade);
     return 0;
 }
 
 // 0x495e10: "lightning r g b"
 int ScLightning(int *r, int *g, int *b)
 {
-    g_Lightning = (((*r << 8) + *g) << 8) + *b;
+    g_Sky.lightning = (((*r << 8) + *g) << 8) + *b;
     return 0;
 }
 
 // 0x495e40: "fogcolor r g b" and "fog r g b"
 int ScFogColor(int *r, int *g, int *b)
 {
-    g_FogColor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_FogColor, g_ColorFade);
+    g_Sky.fades[3].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[3], g_ColorFade);
     return 0;
 }
 
 // 0x495e80: "skyfogcolor r g b" and "skyfog r g b"
 int ScSkyFogColor(int *r, int *g, int *b)
 {
-    g_SkyFogColor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_SkyFogColor, g_ColorFade);
+    g_Sky.fades[4].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[4], g_ColorFade);
     return 0;
 }
 
 // 0x495ec0: "fov v"
 int ScFov(int *v)
 {
-    g_Fov = *v << 16;
+    g_Sky.fov = *v << 16;
     return 0;
 }
 
 // 0x495ee0: "skyspeed v"
 int ScSkySpeed(int *v)
 {
-    g_SkySpeed = *v << 10;
+    g_Sky.skyspeed = *v << 10;
     return 0;
 }
 
 // 0x495f00: "skyheight v"
 int ScSkyHeight(int *v)
 {
-    g_SkyHeight = *v << 16;
+    g_Sky.skyheight = *v << 16;
     return 0;
 }
 
 // 0x495f20: "fogtype v"
 int ScFogType(int *v)
 {
-    g_FogType = *v;
-    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    g_Sky.fogmode = *v;
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     return 0;
 }
 
@@ -1415,8 +1391,8 @@ int ScSunFade(int *v, int *t)
         time = 1;
     if (want > 0x640000)
         want = 0x640000;
-    g_SunFadeWant = want;
-    g_SunFadeStep = abs((time >> 1) - g_SunFade + want) / time;
+    g_Sky.sunfadewant = want;
+    g_Sky.sunfadestep = abs((time >> 1) - g_Sky.sunfade + want) / time;
     return 0;
 }
 
@@ -1426,14 +1402,14 @@ int ScMoveFog(int *v, int *t)
     int want = *v << 16;
     int time = *t * 62;
 
-    if (want > g_FogDistMax)
-        want = g_FogDistMax;
+    if (want > g_Sky.fogdistmax)
+        want = g_Sky.fogdistmax;
     if (want < 0x20000)
         want = 0x20000;
     if (!time)
         time = 1;
-    g_FogDistWant = want;
-    g_FogDistStep = abs((time >> 1) - g_FogDist + want) / time;
+    g_Sky.fogdistwant = want;
+    g_Sky.fogdiststep = abs((time >> 1) - g_Sky.fogdist + want) / time;
     return 0;
 }
 
@@ -1442,12 +1418,12 @@ int ScFogDist(int *v)
 {
     int want = *v << 16;
 
-    if (want > g_FogDistMax)
-        want = g_FogDistMax;
+    if (want > g_Sky.fogdistmax)
+        want = g_Sky.fogdistmax;
     if (want < 0x20000)
         want = 0x20000;
-    g_FogDistWant = want;
-    g_FogDistStep = abs(want - g_FogDist);
+    g_Sky.fogdistwant = want;
+    g_Sky.fogdiststep = abs(want - g_Sky.fogdist);
     return 0;
 }
 

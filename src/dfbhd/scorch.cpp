@@ -24,7 +24,6 @@ extern char g_Camera[];                                      // 0x715930 (client
 
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_ObjectMasks[];                                  // 0xdc3e54 (render.cpp)
-extern int g_FarClip;                                        // 0xb63584
 
 // A texture of the scorch marks (0x1c bytes).
 struct SCORCHTEX {
@@ -210,7 +209,7 @@ void FindVisibleScars(void)
     int k;
 
     cam = *(VECTOR *)(g_Camera + 4);
-    range = g_FarClip;
+    range = g_Sky.fogdist;
     g_NumVisScars = 0;
     s = g_Scars;
     for (n = 0x400; n; n--, s++) {

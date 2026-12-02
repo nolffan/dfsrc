@@ -12,6 +12,7 @@
 #include "object.h"
 #include "objtype.h"
 #include "nlib.h"
+#include "sky.h"
 
 // The fields of OBJECT that object.h does not name yet.
 #define OBJ_INT(o, off) (*(int *)((char *)(o) + (off)))
@@ -139,7 +140,6 @@ extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Player;                                     // 0x96c290
@@ -181,7 +181,7 @@ void AddTimedMark(VECTOR *p, int r, int kind, int flags, int perm, int value, in
 // 0x43c020: tests that a height is under the water.
 int BelowWater(int z)
 {
-    return z <= g_WaterLevel - 0x8000;
+    return z <= g_Sky.water - 0x8000;
 }
 
 // Finds the object of an identifier in a list.

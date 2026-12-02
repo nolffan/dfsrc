@@ -8,9 +8,9 @@
 #include "dialog.h"
 #include "trigger.h"
 #include "game.h"
+#include "sky.h"
 
 
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_Frame;                                          // 0x9f374c
 extern PATH g_Paths[];                                       // 0x70fff0
 extern int g_6262d8;                                         // 0x6262d8, the turn of the next plane
@@ -189,7 +189,7 @@ int GroundAround(OBJECT *obj)
     t = Unknown44d360(obj, 0x200000);
     if (t > h)
         h = t;
-    return h < g_WaterLevel ? g_WaterLevel : h;
+    return h < g_Sky.water ? g_Sky.water : h;
 }
 
 // 0x44d360: near: register allocation. The height of a vehicle above the ground at its place (r: the
@@ -216,8 +216,8 @@ int Unknown44d360(OBJECT *obj, int r)
             h = t;
     } else
         h = HeightAt(obj, 0, 0, 0x200000, 0x20000, 0);
-    if (h < g_WaterLevel)
-        h = g_WaterLevel;
+    if (h < g_Sky.water)
+        h = g_Sky.water;
     if (ai) {
         if (((obj->flags & 4) || obj->health < 1) && obj->unknown2c)
             return h + ai->height2;

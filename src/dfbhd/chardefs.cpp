@@ -10,6 +10,7 @@
 #include <string.h>
 #include "object.h"
 #include "client.h"
+#include "sky.h"
 
 // A configuration file of the C library (0x6c bytes).
 struct CFGFILE {
@@ -68,7 +69,6 @@ void WritePlayerRec(void);
 int PointInTriangle(int *p, short *idx, short *verts, unsigned char axes);
 }
 
-extern int g_FarClip;                                        // 0xb63584
 extern int g_PlayerRec872368;                                // 0x872368
 extern FILE *g_RecOut;                                       // 0x87239c
 extern FILE *g_RecIn;                                        // 0x8723a0
@@ -120,7 +120,7 @@ int ClipSphere(VIEW *v, VECTOR *p, int r)
     d = FixedMul22(x, v->planes[0].x) - v->planes[0].d;
     if (d < -r)
         return 1;
-    if (d - r > g_FarClip)
+    if (d - r > g_Sky.fogdist)
         return 1;
     n = FixedMul(r, 0x12000);
     if (d <= n)

@@ -76,8 +76,6 @@ void DrawShadowPass(void);
 void DrawWorldTerrain(void);
 }
 
-extern "C" int g_WaterLevel;                                 // 0xb63374
-extern "C" int g_SkyColor;                                   // 0xb63504
 extern "C" int g_ShotFlags;                                  // 0x95b9e8
 extern "C" OBJECT *g_Player;                                 // 0x96c290
 extern "C" int g_EnvPos[3];                                  // 0x9fb13c
@@ -93,10 +91,6 @@ extern "C" int g_TerrainHi;                                  // 0xe907f0
 extern "C" int g_TerrainLo;                                  // 0xe907f4
 extern "C" int g_SeaForced;                                  // 0xe91914
 extern "C" int g_9f20c4;                                // 0x9f20c4
-extern "C" int g_LodDist;                                    // 0xb635a8
-extern "C" int g_FogColor;                                   // 0xb63474
-extern "C" unsigned long g_b634a4;                            // 0xb634a4
-extern "C" int g_FarClip;                                    // 0xb63584
 extern "C" char g_Camera[];                                 // 0x715930 (VIEWCAM)
 #define g_ViewCam (*(VIEWCAM *)g_Camera)
 
@@ -114,8 +108,6 @@ extern "C" int g_ReplayLevelOn;                              // 0x9f2194
 extern "C" int g_TerrainHigh;                                // 0x9f20d0
 extern "C" int g_Unknown9f20b4;                              // 0x9f20b4
 extern "C" char g_9f1f62[];                                  // 0x9f1f62
-extern "C" unsigned int g_SkyTerrainColor;                   // 0xb63568 (g_Sky +0x248)
-extern "C" int g_SkyTerrainMode;                             // 0xb635b8 (g_Sky +0x298)
 extern "C" int g_TerrainFlag;                                // 0xe9191c
 extern "C" int g_TerrainE907f8[0x84];                        // 0xe907f8
 
@@ -151,16 +143,16 @@ void InitTerrain(int water, int b)
     } else
         mode = 0;
     SetTerrainDetail((g_Unknown9f20b4 + 1) * 0.33f, g_Unknown9f20b4 >= 2, g_9f20c4, mode);
-    SetTerrainColor(g_SkyTerrainColor);
+    SetTerrainColor(g_Sky.unknown248);
     g_TerrainFlag = b;
-    if ((g_SkyTerrainColor & 0xc0c0c0) != 0xc0c0c0)
+    if ((g_Sky.unknown248 & 0xc0c0c0) != 0xc0c0c0)
         g_TerrainFlag = 1;
     Ghw_GetDeviceCaps(&caps);
-    g_SkyTerrainMode = caps.rangeFog ? 0x4000000 : 0x3000000;
+    g_Sky.fogdistmax = caps.rangeFog ? 0x4000000 : 0x3000000;
     if (replay)
-        g_SkyTerrainMode = 0x4000000;
+        g_Sky.fogdistmax = 0x4000000;
     if (water & 0x80000000)
-        g_WaterLevel = water & 0x7fffffff;
+        g_Sky.water = water & 0x7fffffff;
     if (g_9f20c4 > 0)
         Unknown534810();
     LoadProgressNow();
@@ -205,7 +197,7 @@ void RestoreTerrain(void)
     if (g_9f20c4 > 0)
         RestoreShadowStates();
     g_Lod.Restore();
-    g_Lod.SetDist(g_LodDist * (1.0f / 65536.0f));
+    g_Lod.SetDist(g_Sky.loddist * (1.0f / 65536.0f));
 }
 
 // 0x542550
@@ -251,8 +243,8 @@ void SetTerrainColors(void)
     Unknown4f4ff0();
     Unknown496b20();
     Unknown4f50c0();
-    SetTerrainFog(g_FogColor, g_b634a4);
-    SetStreamColors(g_FogColor, g_b634a4);
+    SetTerrainFog(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
+    SetStreamColors(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
 }
 
 // 0x542640
@@ -288,7 +280,7 @@ void DrawTerrainView(void)
     v.eye.y = y;
     v.eye.z = z;
     v.unknown54 = 1.0f;
-    v.farclip = (float)(g_FarClip >> 16);
+    v.farclip = (float)(g_Sky.fogdist >> 16);
     v.unknown5c = 0;
     v.unknown60 = 0;
     v.unknown64 = 0;
@@ -314,7 +306,7 @@ void DrawTerrainScene(void)
     v.eye.y = y;
     v.eye.z = z;
     v.unknown54 = 1.0f;
-    v.farclip = (float)(g_FarClip >> 16);
+    v.farclip = (float)(g_Sky.fogdist >> 16);
     v.unknown5c = 0;
     v.unknown60 = 0;
     v.unknown64 = 0;
@@ -323,7 +315,7 @@ void DrawTerrainScene(void)
     v.unknown70 = 0;
     DrawTerrainMain(&v);
     TerrainFn53f750(&lo, &hi);
-    if (lo > g_WaterLevel && hi > g_WaterLevel)
+    if (lo > g_Sky.water && hi > g_Sky.water)
         g_SeaVisible = 0;
     else
         g_SeaVisible = 1;
@@ -350,7 +342,7 @@ void DrawTerrainZoom(int zoom)
     v.unknown54 = 1.0f;
     if (zoom)
         v.unknown54 = 1.33f;
-    v.farclip = (float)(g_FarClip >> 16);
+    v.farclip = (float)(g_Sky.fogdist >> 16);
     v.unknown5c = 0;
     v.unknown60 = 0;
     v.unknown64 = 0;
@@ -505,7 +497,7 @@ void DrawTerrainNear(void)
     v.eye.z = z;
     v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
     v.unknown54 = 0.1f;
-    v.farclip = (float)(g_FarClip >> 16);
+    v.farclip = (float)(g_Sky.fogdist >> 16);
     v.unknown5c = 0;
     v.unknown60 = 0;
     v.unknown64 = 0;
@@ -535,7 +527,7 @@ void DrawTerrainLitNear(void)
     v.eye.z = z;
     v.fov = (float)g_ViewCam.fov * (1.0f / 65536.0f);
     v.unknown54 = 0.1f;
-    v.farclip = (float)(g_FarClip >> 16);
+    v.farclip = (float)(g_Sky.fogdist >> 16);
     v.unknown5c = 0;
     v.unknown60 = 0;
     v.unknown64 = 0;
@@ -634,18 +626,18 @@ void DrawWorldTerrain(void)
     UpdateEnvMap();
     ((CLodEx *)&g_Lod)->Nop();
     if (g_Unknown96c4bc && !g_Unknown7f2dd0) {
-        GColor c = g_b634a4;
-        ((unsigned char *)&c)[2] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[2] * 0.3984375f
+        GColor c = g_Sky.fades[6].cur;
+        ((unsigned char *)&c)[2] = (unsigned char)(int)(((unsigned char *)&g_Sky.fades[8].cur)[2] * 0.3984375f
             + ((unsigned char *)&c)[2] * 0.25f);
-        ((unsigned char *)&c)[1] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[1] * 0.3984375f
+        ((unsigned char *)&c)[1] = (unsigned char)(int)(((unsigned char *)&g_Sky.fades[8].cur)[1] * 0.3984375f
             + ((unsigned char *)&c)[1] * 0.25f);
-        ((unsigned char *)&c)[0] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[0] * 0.3984375f
+        ((unsigned char *)&c)[0] = (unsigned char)(int)(((unsigned char *)&g_Sky.fades[8].cur)[0] * 0.3984375f
             + ((unsigned char *)&c)[0] * 0.25f);
-        SetTerrainFog(g_FogColor, c);
-        SetStreamColors(g_FogColor, c);
+        SetTerrainFog(g_Sky.fades[5].cur, c);
+        SetStreamColors(g_Sky.fades[5].cur, c);
     } else {
-        SetTerrainFog(g_FogColor, g_b634a4);
-        SetStreamColors(g_FogColor, g_b634a4);
+        SetTerrainFog(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
+        SetStreamColors(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
     }
 }
 extern "C" {

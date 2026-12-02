@@ -176,7 +176,7 @@ HULLDRAW g_HullDraws[128];                                   // 0xb62308
 void FindHulls(void)
 {
     VECTOR cam = g_Camera.pos;
-    int margin = g_Sky.hullmargin;
+    int margin = g_Sky.fogdist;
     VECTOR p;
     HULL *h = g_Hulls;
     int i, clip;

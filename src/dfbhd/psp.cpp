@@ -11,6 +11,7 @@
 #include <string.h>
 #include "game.h"
 #include "server.h"
+#include "sky.h"
 
 extern "C" {
 int FindWeaponIndex(char *name);                             // 0x4cacb0
@@ -99,7 +100,6 @@ int ToggleReport(void)
     return g_ReportOn;
 }
 
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_9dae04;                                         // 0x9dae04
 extern int g_Unknown7c72bc;                                  // 0x7c72bc
 extern int g_ReplayLevelOn;                                  // 0x9f2194
@@ -135,7 +135,7 @@ void ServerDrown(void)
     OBJECT *obj;
     int i;
 
-    if (!g_WaterLevel || g_9dae04 || g_Unknown7c72bc)
+    if (!g_Sky.water || g_9dae04 || g_Unknown7c72bc)
         return;
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
         if (!pl->used || pl->state != 8)

@@ -14,6 +14,7 @@
 #include "game.h"
 #include "world.h"
 #include "action.h"
+#include "sky.h"
 
 // A line of a loadout file: the bay and the weapon in it.
 struct LOADLINE {
@@ -70,7 +71,6 @@ extern int g_Replay;                                         // 0x9f2190
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 extern unsigned int g_GameTime;                              // 0x9f374c
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_ArtySound;                                      // 0xe91d68
 extern int g_817648;                                         // 0x817648
 extern BAYNAME g_BayNames[14];                               // 0x625910
@@ -877,8 +877,8 @@ void HeliRanges(OBJECT *obj)
         range2 += 50;
     }
     ground = HeightAt(obj, 0, 0, 0, 0x10000, 0);
-    if (g_WaterLevel > ground)
-        ground = g_WaterLevel;
+    if (g_Sky.water > ground)
+        ground = g_Sky.water;
     d = ((obj->pos.z - ground) >> 16) * 4 - 40;
     if (d > 0) {
         if (d > 400)

@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "objtype.h"
+#include "sky.h"
 
 extern "C" int __cdecl rand(void);
 
@@ -33,7 +34,6 @@ extern int g_Network;                                        // 0x9f2194
 extern int g_FlagReturn;                                     // 0x9f21e4
 extern int g_GameFlags;                                      // 0x9f3718 (bit 0x800)
 extern int g_GameTime;                                       // 0x9f374c
-extern int g_WaterLevel;                                     // 0xb63374
 extern void *g_a11488;                                       // 0xa11488
 extern void *g_DestroyList1;                                  // 0xa0534c
 extern void *g_DestroyList2;                                  // 0xa11490
@@ -1767,19 +1767,19 @@ move:
     }
     ground = GroundHeight(obj->pos.x + dx, obj->pos.y + dy);
     if (obj->state == 0) {
-        if (ground < g_WaterLevel) {
+        if (ground < g_Sky.water) {
             obj->state = 1;
             obj->counter = 0x1000;
         }
     } else if (obj->state == 1) {
-        if (GroundHeight(obj->pos.x, obj->pos.y) < g_WaterLevel - 0x4000
-            && obj->pos.z <= g_WaterLevel - 0x1000) {
+        if (GroundHeight(obj->pos.x, obj->pos.y) < g_Sky.water - 0x4000
+            && obj->pos.z <= g_Sky.water - 0x1000) {
             SpawnEffectAt(&obj->pos, g_EffectTable, g_EffectPengDive);
             obj->state = 2;
             obj->pitch = 0xc8000000;
         }
     } else if (obj->state == 2) {
-        if (ground > g_WaterLevel) {
+        if (ground > g_Sky.water) {
             SpawnEffectAt(&obj->pos, g_EffectTable, g_EffectPengSurface);
             obj->state = 3;
             obj->counter = 0x1c00;
@@ -1793,7 +1793,7 @@ move:
     } else if (obj->state == 4) {
         if (obj->pitch >= 0)
             obj->state = 0;
-        if (ground < g_WaterLevel) {
+        if (ground < g_Sky.water) {
             obj->state = 1;
             obj->counter = 0x1000;
         }
@@ -1898,7 +1898,7 @@ OBJECT *FindTargetLow(OBJECT *obj, int *score)
             continue;
         if (o == g_Player && (g_GameFlags & 0x800))
             continue;
-        if (o->pos.z > g_WaterLevel + 0x10000)
+        if (o->pos.z > g_Sky.water + 0x10000)
             continue;
         dx = o->pos.x - obj->pos.x;
         dy = o->pos.y - obj->pos.y;
@@ -2123,7 +2123,7 @@ void PrnhAttack(OBJECT *obj)
         }
         obj->speed = -0x40000;
     }
-    top = g_WaterLevel - 0x8000;
+    top = g_Sky.water - 0x8000;
     z = target->pos.z;
     if (z > top)
         z = top;
@@ -2144,7 +2144,7 @@ void PrnhThink(OBJECT *obj)
         return;
     }
     if (obj->flags & 4) {
-        KeepHeight(obj, g_WaterLevel - 0x100, 0x100, 0);
+        KeepHeight(obj, g_Sky.water - 0x100, 0x100, 0);
         obj->delay = 0x10;
         return;
     }
@@ -2206,7 +2206,7 @@ done:
         if (info->firedelay > 0)
             info->firedelay -= obj->delay;
     } else {
-        KeepHeight(obj, g_WaterLevel - 0x8000, 0x4000, 1);
+        KeepHeight(obj, g_Sky.water - 0x8000, 0x4000, 1);
         info->time += obj->delay;
     }
 }
