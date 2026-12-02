@@ -40,8 +40,11 @@ void MsgGive(int from, int *msg);
 }
 
 extern int g_7c6564;                                         // 0x7c6564
-extern int g_NumScorePlayers;                                // 0x7c6570
-extern SCOREPLAYER g_ScorePlayers[64];                       // 0x7c6574
+// The kill list of clientovr.cpp, seen as the score list.
+extern int g_7c6570;                                         // 0x7c6570
+extern KILLENTRY g_Kills[64];                                // 0x7c6574
+#define g_NumScorePlayers g_7c6570
+#define g_ScorePlayers ((SCOREPLAYER *)g_Kills)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc

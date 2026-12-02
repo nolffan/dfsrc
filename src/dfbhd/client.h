@@ -384,6 +384,13 @@ struct SCOREPLAYER {
     int id;                                     // +0x2c
 };
 
+// An entry of the kill list (0x30 bytes, 0x7c6574).
+struct KILLENTRY {
+    char name[0x28];                            // +0x00
+    int obj;                                    // +0x28, the index of the object
+    int kills;                                  // +0x2c
+};
+
 // A team of the score list (0x10 bytes, 0x7c7178).
 struct SCORETEAM {
     int a;                                      // +0x00
@@ -395,7 +402,7 @@ struct SCORETEAM {
 // The teams of the score list (0x7c7174).
 struct SCORETEAMS {
     int count;                                  // the number of teams - 1
-    SCORETEAM teams[6];
+    SCORETEAM teams[5];                         // (the size: up to 0x7c71c8)
 };
 
 extern SCORETEAMS g_ScoreTeams;                              // 0x7c7174

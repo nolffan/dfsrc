@@ -26,7 +26,7 @@ void SendUnknown30(void);
 void Unknown427a10(void);
 }
 
-extern int g_ClientDebugMsgs;                                // 0x71f19c
+#define g_ClientDebugMsgs (g_ClientState.show)               // 0x71f19c
 extern char g_7c7236;                                        // 0x7c7236
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_NovaWorld;                                      // 0x9f218c

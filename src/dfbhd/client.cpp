@@ -145,7 +145,11 @@ int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900
-extern char g_ClientBlock[0xa7d94];                          // 0x71f4b8
+// The client block 0x71f4b8..0x7c724c (0xa7d94 bytes), which InitClient
+// clears: from g_ClientDone (dcb.cpp) to g_Poof, over the globals of
+// dcb.cpp, clientmsg.cpp, clientovr.cpp and this file.
+#define g_ClientBlock ((char *)&g_ClientDone)                // 0x71f4b8
+#define CLIENTBLOCK_SIZE 0xa7d94
 extern int g_ClientDone;                                     // 0x71f4b8
 extern int g_ClientConnected;                                // 0x71f4c0
 extern int g_ClientLevel;                                    // 0x71f4c8
@@ -167,7 +171,7 @@ extern int g_7c721c;                                         // 0x7c721c
 extern unsigned long g_ClientTime0;                          // 0x7c7220
 extern unsigned long g_ClientTime1;                          // 0x7c7224
 extern unsigned long g_ClientTime2;                          // 0x7c7228
-extern char g_7c7234;                                        // 0x7c7234
+extern unsigned char g_7c7234;                               // 0x7c7234
 extern char g_7c7235;                                        // 0x7c7235
 extern char g_7c7236;                                        // 0x7c7236
 extern int g_ClientPolls;                                    // 0x7c7258
@@ -214,6 +218,48 @@ extern ITEMSLOT g_ItemSlots[];                               // 0x87a7c8
 
 JOININFO g_Join;                                             // 0x71f418
 
+// The index of the next link (control.cpp); VC6 reads it as a dword.
+union NEXTLINK {
+    unsigned short i;
+    int align;
+};
+
+unsigned long g_ClientTime0;                                 // 0x7c7220
+unsigned long g_ClientTime1;                                 // 0x7c7224
+unsigned long g_ClientTime2;                                 // 0x7c7228
+int g_7c7230;                                                // 0x7c7230
+unsigned char g_7c7234;                                      // 0x7c7234, the slot of the player
+char g_7c7235;                                               // 0x7c7235
+char g_7c7236;                                               // 0x7c7236
+NEXTLINK g_NextLink;                                         // 0x7c7238
+int g_MsCount;                                               // 0x7c723c, the ping time
+int g_7c7240;                                                // 0x7c7240
+unsigned short g_7c7244;                                     // 0x7c7244
+unsigned short g_7c7246;                                     // 0x7c7246
+unsigned short g_7c7248;                                     // 0x7c7248
+int g_Poof;                                                  // 0x7c724c
+int g_7c7250;                                                // 0x7c7250
+int g_7c7254;                                                // 0x7c7254
+int g_ClientPolls;                                           // 0x7c7258
+int g_7c725c;                                                // 0x7c725c
+unsigned long g_7c7264;                                      // 0x7c7264
+unsigned long g_7c7268;                                      // 0x7c7268
+int g_7c726c;                                                // 0x7c726c
+int g_7c7270;                                                // 0x7c7270
+int g_7c7274;                                                // 0x7c7274
+void *g_ClientStats1;                                        // 0x7c7278, STATENTRY (clientmsg.cpp)
+int g_ClientStats1Count;                                     // 0x7c727c
+void *g_ClientStats2;                                        // 0x7c7280, PLAYERREF (clientmsg.cpp)
+int g_ClientStats2Count;                                     // 0x7c7284
+int g_ClientLossIn;                                          // 0x7c7288
+int g_ClientLossOut;                                         // 0x7c728c
+void *g_ClientStats3;                                        // 0x7c7294, GAMEINFO (clientmsg.cpp)
+int g_7c7298;                                                // 0x7c7298
+int g_7c729c;                                                // 0x7c729c
+struct SORTLIST *g_NearList;                                 // 0x7c72a0
+int g_7c72a4;                                                // 0x7c72a4
+int g_7c72a8;                                                // 0x7c72a8
+
 // 0x4258d0
 void InitClient(void)
 {
@@ -222,7 +268,7 @@ void InitClient(void)
 
     g_ClientFiles.Reset();
     BuildIndex(&g_7c72a4, &g_7c72a8, g_ClientTable);
-    memset(g_ClientBlock, 0, sizeof(g_ClientBlock));
+    memset(g_ClientBlock, 0, CLIENTBLOCK_SIZE);
     g_ClientTime0 = t;
     g_ClientTime1 = t;
     g_ClientTime2 = t;

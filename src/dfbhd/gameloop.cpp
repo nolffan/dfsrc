@@ -260,7 +260,8 @@ extern char g_Unknown9f1f62[];                               // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern int g_Unknowna34390;                                  // 0xa34390
 extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
-extern int g_Unknown7c7274;                                  // 0x7c7274
+extern int g_7c7274;                                         // 0x7c7274 (client.cpp)
+#define g_Unknown7c7274 g_7c7274
 // The data and the length of g_Msg (0x71e0b8, a MSGBUF of client.h).
 struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
@@ -309,8 +310,10 @@ extern int g_Unknown9dae0c;                                  // 0x9dae0c
 extern int g_Unknown9f3740;                                  // 0x9f3740
 extern int g_Unknown9f3710;                                  // 0x9f3710
 extern OBJECT *g_Player;                                     // 0x96c290
-extern short g_Unknown7c7248;                                // 0x7c7248
-extern short g_Unknown7c7246;                                // 0x7c7246
+extern unsigned short g_7c7248;                              // 0x7c7248 (client.cpp)
+#define g_Unknown7c7248 (*(short *)&g_7c7248)
+extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
+#define g_Unknown7c7246 (*(short *)&g_7c7246)
 extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
 extern int g_Unknown9fb400;                                  // 0x9fb400
 extern int g_Unknown9f3720;                                  // 0x9f3720
@@ -367,10 +370,14 @@ extern int g_Unknown96d0d4;                                  // 0x96d0d4
 extern int g_LoadLines;                                      // 0x9ededc
 extern char g_LoadText[][256];                               // 0x9f52c0
 extern int g_LoadLine[];                                     // 0x9fb200
-extern int g_Unknown7c7270;                                  // 0x7c7270
-extern int g_Unknown7c7250;                                  // 0x7c7250
-extern int g_Unknown7c7254;                                  // 0x7c7254
-extern int g_Unknown7c724c;                                  // 0x7c724c
+extern int g_7c7270;                                         // 0x7c7270 (client.cpp)
+#define g_Unknown7c7270 g_7c7270
+extern int g_7c7250;                                         // 0x7c7250 (client.cpp)
+#define g_Unknown7c7250 g_7c7250
+extern int g_7c7254;                                         // 0x7c7254 (client.cpp)
+#define g_Unknown7c7254 g_7c7254
+extern int g_Poof;                                           // 0x7c724c (client.cpp)
+#define g_Unknown7c724c g_Poof
 extern int g_Unknown9ed5e8;                                  // 0x9ed5e8
 extern int g_ShotNumber;                                     // 0x9ed6d8
 extern int g_Unknown63fc38;                                  // 0x63fc38
@@ -385,7 +392,8 @@ struct PLAYERSLOT {
         OBJECT *obj;                            // +0x20
     } *player;                                  // +0x04
 };
-extern PLAYERSLOT *g_7c7280;                                // 0x7c7280
+extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
+#define g_7c7280 (*(PLAYERSLOT **)&g_ClientStats2)
 
 // The description of the session (0xb0 bytes, g_Session at 0x9fb150).
 struct SESSION {

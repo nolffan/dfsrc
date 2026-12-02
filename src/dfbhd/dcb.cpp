@@ -219,8 +219,8 @@ extern int g_96c3dc;                                         // 0x96c3dc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_7eebf8, g_7eebfc, g_7eec00;                     // 0x7eebf8
-extern unsigned int g_7c7264;                                // 0x7c7264
-extern unsigned int g_7c7268;                                // 0x7c7268
+extern unsigned long g_7c7264;                               // 0x7c7264
+extern unsigned long g_7c7268;                               // 0x7c7268
 extern int g_96c4cc;                                         // 0x96c4cc
 extern OBJECT *g_96c4d4[];                                   // 0x96c4d4, the objects of the map
 extern int g_96c354;                                         // 0x96c354
@@ -233,7 +233,9 @@ extern CNetTimer g_NetTimer;                                 // 0x71f288
 #define g_71f298 (*(int *)((char *)&g_NetTimer + 0x10))          // 0x71f298
 #define g_71f2a4 (*(unsigned long *)((char *)&g_NetTimer + 0x1c)) // 0x71f2a4
 extern char g_7c7236;                                        // 0x7c7236
-extern short g_7c7238;                                       // 0x7c7238
+union NEXTLINK;
+extern NEXTLINK g_NextLink;                                  // 0x7c7238 (client.cpp)
+#define g_7c7238 (*(short *)&g_NextLink)                     // 0x7c7238
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern int g_e934f8;                                         // 0xe934f8
@@ -257,6 +259,7 @@ int g_Unknown71e4c0;                                         // 0x71e4c0
 SERVERINFO g_ServerInfo;                                     // 0x71e4c8
 OBJECT g_SoundObj;                                           // 0x71e500, the place of a sound
 char g_ExpandBuf[0x100];                                     // 0x71f2a8 (the size: up to g_ClientFiles)
+GAMEOVER g_GameOver;                                         // 0x71f1a8
 POSREC g_LastPos;                                            // 0x71f4a8
 int g_ClientDone;                                            // 0x71f4b8
 int g_ClientUnknown71f4bc;                                   // 0x71f4bc

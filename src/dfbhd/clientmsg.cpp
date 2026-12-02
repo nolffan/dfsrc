@@ -369,7 +369,8 @@ struct GAMEINFO {
     int extra[17];                              // +0x88
 };
 
-extern GAMEINFO *g_GameInfo;                                 // 0x7c7294
+extern void *g_ClientStats3;                                 // 0x7c7294 (client.cpp)
+#define g_GameInfo (*(GAMEINFO **)&g_ClientStats3)
 
 // A statistic of the game (0x7c7278).
 struct STATENTRY {
@@ -382,10 +383,14 @@ struct PLAYERREF {
     PLAYER *player;
 };
 
-extern STATENTRY *g_7c7278;                                   // 0x7c7278
-extern int g_NumStats;                                       // 0x7c727c
-extern PLAYERREF *g_PlayerRefs;                              // 0x7c7280
-extern int g_NumPlayerRefs;                                  // 0x7c7284
+extern void *g_ClientStats1;                                 // 0x7c7278 (client.cpp)
+#define g_7c7278 (*(STATENTRY **)&g_ClientStats1)
+extern int g_ClientStats1Count;                              // 0x7c727c (client.cpp)
+#define g_NumStats g_ClientStats1Count
+extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
+#define g_PlayerRefs (*(PLAYERREF **)&g_ClientStats2)
+extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
+#define g_NumPlayerRefs g_ClientStats2Count
 extern int g_ClientUnknown71f4bc;                            // 0x71f4bc
 extern int g_ClientConnected;                                // 0x71f4c0
 
@@ -430,7 +435,8 @@ extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
 extern char *g_a34828;                                       // 0xa34828
 extern int g_9f2190;                                         // 0x9f2190
-extern int g_7c723c;                                         // 0x7c723c, the ping time
+extern int g_MsCount;                                        // 0x7c723c, the ping time (client.cpp)
+#define g_7c723c g_MsCount
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
 extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244
 
