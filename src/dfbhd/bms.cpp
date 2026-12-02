@@ -48,7 +48,7 @@ int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int *yaw);
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 void AnimMove(OBJECT *obj);
 
-void Unknown472440(OBJECT *obj);                             // 0x472440
+void FindNearObjects(OBJECT *obj);                             // 0x472440
 void UnuseNode(OBJECT *obj);                                 // 0x407320 (ainode.cpp)
 int BoneAnim(int anim, FMATRIX *m, GMODEL *model);           // 0x413a40 (animmap.c)
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780
@@ -262,12 +262,12 @@ void ResetObjects(void)
     o = g_Objects;
     for (i = 0; i < g_NumObjects; i++, o++) {
         if (o->used && !(o->flags & 2))
-            Unknown472440(o);
+            FindNearObjects(o);
     }
     o = g_ObjectsB;
     for (i = 0; i < g_NumObjectsB; i++, o++) {
         if (o->used && !(o->flags & 2))
-            Unknown472440(o);
+            FindNearObjects(o);
     }
 }
 
@@ -379,6 +379,64 @@ int DropHeight(VECTOR *pos, OBJECT *obj, OBJECT **hit, int noground)
     if (hit)
         *hit = o;
     return h;
+}
+
+OBJECT *g_NearObjects[3000];                                 // 0x962278
+
+// The distance of (x, y, z).
+static inline int FDist(float x, float y, float z)
+{
+    return (int)sqrt(x * x + y * y + z * z);
+}
+
+// 0x472440: the objects near a soldier (the category 1, 3 or 6 of its
+// definition): the list at OBJECT+0x21c (in g_NearObjects, at most 3000 for
+// all), its count at OBJECT+0x220.
+void FindNearObjects(OBJECT *obj)
+{
+    int r;
+    int d;
+    int i;
+    int dx, dy, dz;
+    OBJECT *o;
+
+    switch (obj->def->category) {
+    case 1:
+        r = obj->radius + 0x50000;
+        break;
+    case 3:
+    case 6:
+        r = obj->radius + 0x20000;
+        break;
+    default:
+        return;
+    }
+    FIELD(obj, 0x21c, OBJECT **) = &g_NearObjects[g_962274];
+    FIELD(obj, 0x220, int) = 0;
+    for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
+        if (o->used && !(o->flags & 2)) {
+            d = o->radius + r;
+            if ((dx = abs(o->pos.x - obj->pos.x)) <= d && (dy = abs(o->pos.y - obj->pos.y)) <= d
+                && (dz = abs(o->pos.z - obj->pos.z)) <= d && FDist(dx, dy, dz) <= d && o != obj) {
+                if (g_962274 >= 3000)
+                    return;
+                g_NearObjects[g_962274++] = o;
+                FIELD(obj, 0x220, int)++;
+            }
+        }
+    }
+    for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+        if (o->used && !(o->flags & 2)) {
+            d = o->radius + 0x50000 + r;
+            if ((dx = abs(o->pos.x - obj->pos.x)) <= d && (dy = abs(o->pos.y - obj->pos.y)) <= d
+                && (dz = abs(o->pos.z - obj->pos.z)) <= d && FDist(dx, dy, dz) <= d && o != obj) {
+                if (g_962274 >= 3000)
+                    return;
+                g_NearObjects[g_962274++] = o;
+                FIELD(obj, 0x220, int)++;
+            }
+        }
+    }
 }
 
 // 0x472910: the bob of the view of the player when he goes up or down
