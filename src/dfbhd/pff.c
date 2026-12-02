@@ -113,7 +113,11 @@ static PFFENTRY *pff_Find(char *name, PFF *pff)
 /* 0x56cb30 */
 int pff_Exists(char *name, PFF *pff)
 {
-    if (!pff_Find(name, pff)) {
+    if (!(!pff_Find(name, pff)))
+    {
+    }
+    else
+    {
         pff->error = 1;
         return 0;
     }

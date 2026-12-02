@@ -723,9 +723,10 @@ void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
 // near: the stack slots of x and of a temporary (swapped).
 void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
 {
-    float x, y, z;
-    float c = g_MapCos;
+    float c;
+    float x, z, y;
     float s = g_MapSin;
+    c = g_MapCos;
 
     x = (p->x - g_MapX0) / g_MapScale * (1.0f / 65536.0f);
     y = (p->y - g_MapY0) / g_MapScale * (-1.0f / 65536.0f);

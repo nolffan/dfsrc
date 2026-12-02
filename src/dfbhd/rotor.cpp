@@ -111,7 +111,7 @@ void FollowCamera(void)
 // near: retail loads g_CamTarget before it stores g_CamMode (registers).
 void SetVehicleCamera(OBJECT *obj, int mode)
 {
-    int s, c;
+    int c, s;
 
     if (!obj)
         return;
@@ -134,7 +134,8 @@ void SetVehicleCamera(OBJECT *obj, int mode)
             SinCos(g_CamTarget->yaw - 0x71c71c0, &s, &c);
             g_CamPos.x = g_CamTarget->pos.x + FixedMul22(0x60000, c);
             g_CamPos.y = g_CamTarget->pos.y + FixedMul22(0x60000, s);
-            g_CamPos.z = GroundHeight(g_CamPos.x, g_CamPos.y) + 0x10000;
+            int permTmp0 = g_CamPos.x;
+            g_CamPos.z = 0x10000 + GroundHeight(permTmp0, g_CamPos.y);
             if (g_CamPos.z < g_CamTarget->pos.z)
                 g_CamPos.z = g_CamTarget->pos.z;
             return;

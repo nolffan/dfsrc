@@ -655,15 +655,20 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
 void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
 {
     unsigned int range;
-    int dx, dy;
-    int ax, ay, az;
+    OBJECT* permTmp0;
+    int ay;
+    int ax;
+    int az;
     unsigned int dist;
     int heard;
+    int dx;
     int pan;
     SOUNDPARAMS p;
+    int dy;
 
-    if (!g_SoundsOn || !sound)
-        return;
+    unsigned int permTmp1 = ((((!g_SoundsOn))) || (0 == sound));
+    if (((permTmp1 == 0)))
+    {
     range = ((SOUNDFILE *)sound)->range << 16;
     dx = pos->x - g_Listener.x;
     ax = abs(dx);
@@ -676,11 +681,14 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     az = abs(pos->z - g_Listener.z);
     if ((unsigned int)az > range)
         return;
+    {
     dist = Distance(ax, ay, az);
     if (dist > range)
         return;
-    heard = (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
-    heard += (LineBlocked(g_Player, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
+    OBJECT* permTmp2 = g_Player;
+    heard = (LineBlocked(permTmp2, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
+    permTmp0 = g_Player;
+    heard += (LineBlocked(permTmp0, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
     heard *= dist >> 1;
     if ((unsigned int)heard > range)
         return;
@@ -697,6 +705,8 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     p.unknown0c = 0;
     p.distance = heard;
     PlayBankSound(sound, &p, g_SoundBank);
+    }
+    }
 }
 
 // 0x4be910

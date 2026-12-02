@@ -77,7 +77,9 @@ void AflrInit(OBJECT *obj, int event, int arg)
         obj->motion[1] = 0;
         obj->motion[2] = -0x538;
     }
-    obj->aim.z = GroundHeight(obj->pos.x, obj->pos.y);
+    int permTmp1 = obj->pos.y;
+    int permTmp2 = obj->pos.x;
+    obj->aim.z = GroundHeight(permTmp2, permTmp1);
 }
 
 // 0x4cf260: the start of a grenade: its spin.

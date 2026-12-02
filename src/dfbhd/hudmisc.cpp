@@ -499,18 +499,20 @@ void DrawAmmoIcons(void)
 // texture. near: retail moves the time to eax before the shift.
 void DrawHelpKey(void)
 {
-    POINT p;
-    char text[0x40];
-    int color, a;
     HUDTEX *tex;
+    POINT p;
+    int a;
+    char text[0x40];
+    int color;
 
     if (!g_ShowHelpKey)
         return;
     p.x = g_HelpKeyX;
     p.y = g_HelpKeyY;
     color = g_ReportColor2;
-    a = g_WaveTables.Value(2, (timeGetTime() * 256 / 1000 * 128) & 0xffff);
-    a = (a * 175 >> 16) + 80;
+    int permTmp0 = (timeGetTime() * 256 / 1000 * 128) & 0xffff;
+    a = g_WaveTables.Value(2, permTmp0);
+    a = 80 + (a * 175 >> 16);
     color = (a << 24) + (color & 0xffffff);
     KeyCmdName((KEYCMD *)((char *)g_KeyCmdDefs + 218 * 0x64), text);
     ViewPoint(&g_Viewport, (int *)&p.x, (int *)&p.y);

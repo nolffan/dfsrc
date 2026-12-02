@@ -34,14 +34,19 @@ void BuildHelpPage(void)
             g_Help.page + 1, g_Help.count);
     n = 2;
     k = g_Help.pages[g_Help.page].first;
-    for (i = 0; i < 23; i++) {
-        if (k <= g_Help.pages[g_Help.page].last) {
+    {
+    i = 0;
+    while (i < 23)
+    {
+    	if (k <= g_Help.pages[g_Help.page].last) {
             strcpy(g_HelpText[n], g_HelpKeys[k].name);
             KeyCmdName(&g_HelpKeys[k], g_HelpText[n + 1]);
             strcpy(g_HelpText[n + 2], MenuText2Default("Text", g_HelpKeys[k].name, g_HelpKeys[k].text));
         }
-        k++;
         n += 3;
+        k++;
+    	i++;
+    }
     }
 }
 
@@ -97,8 +102,11 @@ void BuildHelpPages(void)
     count = 0;
     newpage = 0;
     memset(&g_Help, 0, sizeof(g_Help));
-    for (i = 0; i < 768; i++) {
-        type = g_HelpKeys[i].type;
+    {
+    i = 0;
+    while (i < 768)
+    {
+    	type = g_HelpKeys[i].type;
         if (type) {
             if (type != last)
                 newpage = 1;
@@ -160,7 +168,9 @@ void BuildHelpPages(void)
             }
         }
         last = type;
-        newpage = 0;
+        i++;
+    	newpage = 0;
+    }
     }
     g_Help.pages[g_Help.count - 1].last = 767;
 }

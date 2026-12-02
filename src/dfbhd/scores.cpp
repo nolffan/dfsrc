@@ -366,26 +366,33 @@ extern int g_TeamValues[5][24];                              // 0x9f9cb8, by the
 // keeps ebx to the end; 5 bytes).
 void SetStatFields(int left, int right)
 {
-    char key[0x100];
-    char def[0x100];
-    int w;
-    int total;
-    int i;
+    SCOREFIELD f;
     int width;
-    int namew;
     int x;
     int rest;
+    char key[0x100];
     char *text;
-    SCOREFIELD f;
+    int w;
+    char def[0x100];
+    int total;
+    int namew;
+    int i;
+    width = right - left;
 
     g_StatLeft = left;
-    width = right - left;
     g_NumStatFields = 0;
     namew = 100;
-    for (i = 0; i < g_NumPlayers; i++) {
-        w = (TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]) << 10) / ((int *)&g_Viewport)[0];
+    {
+    i = 0;
+    while (i < g_NumPlayers)
+    {
+    	int permTmp0;
+    	permTmp0 = TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]);
+    	w = (permTmp0 << 10) / ((int *)&g_Viewport)[0];
         if (w > namew)
             namew = w;
+    	++i;
+    }
     }
     namew += 10;
     total = 0;

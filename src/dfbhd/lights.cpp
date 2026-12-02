@@ -567,28 +567,30 @@ void DisableFoundLights(void)
 // Direct3D: it disables all of them and enables the nearest four.
 void SetBoxLights(VECTOR *min, VECTOR *max)
 {
+    int i;
+    int j;
     IDirect3DDevice8 *dev = Ghw_GetDevice();
+    LIGHT *l;
     int n;
-    int i, j;
     int in;
     int count;
-    int dx, dy, dz;
     LIGHTDIST t;
-    LIGHTDIST list[64];
-    LIGHT *l;
-
+    int dx, dz, dy;
     count = 0;
+    LIGHTDIST list[64];
     n = 0;
     g_NumFound = 0;
     g_NumSet = 0;
     if (g_LightsOff)
         return;
     l = g_Lights;
+    {
     for (i = 0; i < g_NumLights; i++, l++) {
         in = 1;
-        if (!l->flags || (l->flags & 2))
-            in = 0;
-        else {
+        if ((!((((l->flags == 0) || (l->flags & 2)) == 0))) != 0)
+        in = 0;
+        else
+        {
             if (l->min.x > max->x)
                 in = 0;
             if (l->min.y > max->y)
@@ -613,7 +615,7 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
         }
     }
     for (i = 0; i < n - 1; i++) {
-        for (j = 0; j < n - 1; j++) {
+        for (j = 0; n - 1 > j; j++) {
             if (list[j].dist > list[j + 1].dist) {
                 t = list[j];
                 list[j] = list[j + 1];
@@ -629,6 +631,7 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
     for (i = 0; i < n; i++)
         dev->LightEnable(list[i].i + g_LightBase, TRUE);
     g_NumFound = n;
+    }
 }
 
 // 0x50d6c0 (near: the compiler puts the block of the owner before the

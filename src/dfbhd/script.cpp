@@ -1722,9 +1722,20 @@ int ScAmmoArea(int *ammo, int *area)
     int x, y, w, h, d;
 
     if (*ammo)
-        for (i = 0; i < 128; i++, a++)
-            if (a->id == *area) {
+        {
+        i = 0;
+        for (; i < 128;)
+        {
+        	int permTmp1 = (a->id == *area);
+        	if (!(!(!(!(((!((!(((((permTmp1 == 0))) == 0))))) == 0))))))
+        	{
+        	i++, a++;
+        	}
+        	else
+        	{
+                w = a->x2;
                 x = a->x1;
+                h = a->y2;
                 y = a->y1;
                 w = a->x2 - x;
                 h = a->y2 - y;
@@ -1742,6 +1753,8 @@ int ScAmmoArea(int *ammo, int *area)
                 ShotEffects(&pl, 0, *ammo);
                 return 0;
             }
+        }
+        }
     return 1;
 }
 

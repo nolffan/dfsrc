@@ -513,15 +513,14 @@ void ThrowTeamGrenade(int mode)
 {
     CAITeam *team = GetTeam(PlayerTeam());
     CAIBrain *b;
-    VECTOR *aim;
     VECTOR d;
-    int len;
-
+    VECTOR *aim;
     if (!team || (int)team->members.size() <= 1)
         return;
-    b = 1 < team->members.size() ? team->members[1] : 0;
-    if (!b)
-        return;
+    int len;
+    b = team->members.size() > 1 ? team->members[1] : 0;
+    if (!(!(!b)))
+    	return;
     switch (mode) {
     case 0:
         TeamEvent(team, g_Player->info->brain, 9, 0, 0);
@@ -538,8 +537,10 @@ void ThrowTeamGrenade(int mode)
     len = (int)sqrt((double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z);
     if (len) {
         d.x = FixedDiv(d.x, len);
-        d.y = FixedDiv(d.y, len);
-        d.z = FixedDiv(d.z, len);
+        int permTmp0 = d.y;
+        d.y = FixedDiv(permTmp0, len);
+        int permTmp1 = d.z;
+        d.z = FixedDiv(permTmp1, len);
     } else {
         d.z = 0;
         d.y = 0;

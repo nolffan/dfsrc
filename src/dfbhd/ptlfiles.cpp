@@ -401,17 +401,20 @@ void MoveObjectEffect(OBJECT *obj)
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name)
 {
     PARTICLE p;
-    EFFECTPOINT *pt;
     VECTOR v;
-    int count;
+    EFFECTPOINT *pt;
     int i;
+    int count;
 
     pt = OBJF(model, EFFECTPOINT *, 0xb4);
+    count = 0;
     memset(&p, 0, sizeof(p));
     p.name = name;
-    count = 0;
-    for (i = 0; i < OBJF(model, int, 0xb0); i++, pt++) {
-        if (!_stricmp(pt->name, point)) {
+    {
+    i = 0;
+    while (i < OBJF(model, int, 0xb0))
+    {
+    	if ((_stricmp(pt->name, point) == 0)) {
             if (!(obj->flags & 0x80000)) {
                 if (obj->unknown12c)
                     PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
@@ -433,6 +436,8 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name)
             SpawnParticle(&p, 0);
             count++;
         }
+    	i++, pt++;
+    }
     }
     return count;
 }

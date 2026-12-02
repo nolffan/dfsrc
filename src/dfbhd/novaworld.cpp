@@ -155,11 +155,12 @@ void ServerRoundData(char *pl, char *msg, int len)
     char *data;
     ROUNDDATA d;
 
-    if (g_Replay && pl) {
+    if (((g_Replay && pl) == 0))
+    	return;
+    data = msg + 5;
         int n = len - 5;
 
         o = &g_Objects[*(short *)msg];
-        data = msg + 5;
         if (o == FIELD(pl, 0x18, OBJECT *) && o->def && FIELD(o->def, 0x13c, OBJFN)) {
             memset(&d, 0, sizeof(d));
             d.len = n;
@@ -172,7 +173,6 @@ void ServerRoundData(char *pl, char *msg, int len)
             d.unknown1c = (int)pl;
             ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
         }
-    }
 }
 
 // 0x485eb0: a message with data for a round (its number at +2, a count

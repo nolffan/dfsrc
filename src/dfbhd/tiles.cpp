@@ -171,8 +171,8 @@ void InitTerrain(int water, int b)
     LoadProgressNow();
     LoadTerrainSets(&g_Polytrn);
     LoadProgressNow();
-    memset(g_TerrainE907f8, 0, sizeof(g_TerrainE907f8));
     g_Unknowne90a0c = 0;
+    memset(g_TerrainE907f8, 0, sizeof(g_TerrainE907f8));
 }
 
 // 0x5424b0

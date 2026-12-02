@@ -282,11 +282,14 @@ int FarpBays1(OBJECT *obj, int how)
     }
     if (how == 0) {
         bay = FindBayWeapon(obj, 1);
-        if (bay == -1)
-            return 0;
+        if (!(-1 == bay))
+        {
         do {
             ClearBay(obj, bay);
         } while ((bay = FindBayWeapon(obj, 1)) != -1);
+        }
+        else
+        return 0;
     }
     return 1;
 }
@@ -315,11 +318,14 @@ int FarpBays5(OBJECT *obj, int how)
     }
     if (how == 0) {
         bay = FindBayWeapon(obj, 5);
-        if (bay == -1)
-            return 0;
+        if (!(-1 == bay))
+        {
         do {
             ClearBay(obj, bay);
         } while ((bay = FindBayWeapon(obj, 5)) != -1);
+        }
+        else
+        return 0;
     }
     return 1;
 }
