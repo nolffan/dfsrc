@@ -113,21 +113,32 @@ void GrowPixels(DWORD *pix, int size, int passes)
 // mean of each 2x2 square.
 void ShrinkPixels(DWORD *dst, DWORD *src, int size)
 {
-    DWORD *row, *s;
+    DWORD a;
     int x, y;
-    DWORD a, b, c, d, v;
+    DWORD v;
+    DWORD d;
+    DWORD *row;
+    DWORD c;
+    DWORD b;
+    DWORD *s;
 
     row = src;
-    for (y = size; y > 0; y--) {
+    y = size;
+    while (y > 0) {
         s = row;
-        for (x = size; x > 0; x--) {
+        --y;                            // retail steps the counters at the top
+        x = size;
+        while (x > 0) {
             d = s[size * 2 + 1];
-            c = s[size * 2];
+            c = s[size << 1];
             b = s[1];
             a = s[0];
             s += 2;
-            v = ((a & 0xff) + (b & 0xff) + (c & 0xff) + (d & 0xff)) >> 2;
-            *dst++ = v * 0x10101 + (((a >> 24) + (b >> 24) + (c >> 24) + (d >> 24)) >> 2) * 0x1000000;
+            short lo = a & 0xff;        // a short temporary: retail's movsx
+            v = ((b & 0xff) + lo + (c & 0xff) + (d & 0xff)) >> 2;
+            DWORD alpha = (a >> 24) + (b >> 24) + (c >> 24) + (d >> 24);
+            *dst++ = v * 0x10101 + ((alpha >> 2) << 24);
+            --x;
         }
         row += size * 4;
     }

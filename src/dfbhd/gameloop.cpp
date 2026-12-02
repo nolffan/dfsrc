@@ -24,7 +24,7 @@ extern "C" {
 void InitGlassStates(void);
 void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
-void DebugPrint(char *text);                                 // 0x5aaff0
+extern "C++" void Ghw_Log(const char *msg);                  // 0x5aaff0 (gversion.cpp)
 char *CurrentMenu(void);                                     // 0x4bf250
 void SetGameMenu(char *name);                                  // 0x4bf120
 void FreeObject(OBJECT *obj);                                // 0x4418b0
@@ -37,26 +37,26 @@ void Unknown4b6bd0(void);
 void Unknown460240(void);
 void Unknown460200(void);
 void Unknown4a8060(void);
-void Unknown48b530(void);
-void Unknown40f460(void);
+void FreePowerups(void);
+void FreeAmmoDefs(void);
 void Unknown48b000(void);
 void Unknown4bd8a0(void);
-void Unknown5610b0(void);
+void CloseBank(void);
 void snd_Unknown56ba30(void);
-void Unknown4bd7c0(void);
+void FreeMissionSounds(void);
 void Unknown4f65c0(void);
 void Unknown52aef0(void);
 void Unknown4ebc30(void);
 void Unknown5382e0(void);
 void Unknown501550(void);
 void Unknown55ceb0(void);
-void Unknown518980(void);
+void ReleaseModels(void);
 void Unknown51ea70(void);
 void Unknown542570(void);
 void Unknown4ebbe0(void);
 void Unknown527160(void);
 void Unknown55cec0(void);
-void Unknown518a90(void);
+void ClearModelFrames(void);
 void Unknown51eb80(void);
 void Unknown5425a0(void);
 void Unknown4f6640(void);
@@ -70,10 +70,9 @@ void Unknown445090(void);
 void Unknown4da7a0(void);
 void Unknown4a3180(void);
 void FreeFont(FONT *font);                                   // 0x4f6b60
-void Unknown518730(void);
+void FreeModels(void);
 void Unknown467a70(void);
 void Unknown542640(void);
-void Unknown5acdc0(int a);
 void Unknown51de40(void);
 void Unknown4f6560(void);
 void Unknown527190(void);
@@ -90,7 +89,7 @@ void Unknown466cf0(void);
 void Unknown5a9370(void);
 void Unknown413090(void);
 void Unknown567600(int a);
-void Unknown5ab250(int a, int b);
+extern "C++" void Ghw_SetE9eeb8(int a, int b);               // 0x5ab250 (gversion.cpp)
 int IsThirdPerson(void);
 void Unknown480340(void);
 int Unknown4dc2b0(void);
@@ -477,12 +476,12 @@ void SESSION::Start(void)
 // client (the inverted condition gives the same code as ours).
 void EndGame(void)
 {
-    int reload;
     int i;
+    int reload;
 
     ClearFarp();
     g_ScoreInfo.Unknown4c24b0();
-    DebugPrint("Sniper_Clear()\n");
+    Ghw_Log("Sniper_Clear()\n");
     reload = 0;
     if (CurrentMenu() == "Post Menu") {
         if (g_IsServer && g_Multiplayer && (g_GameType9f219c == 1 || g_GameType9f219c == 2))
@@ -497,22 +496,19 @@ void EndGame(void)
     Unknown460240();
     Unknown460200();
     Unknown4a8060();
-    Unknown48b530();
-    Unknown40f460();
+    FreePowerups();
+    FreeAmmoDefs();
     if (g_GameState == 8) {
         g_Unknown9f2f0d = 1;
         Unknown48b000();
     } else
         g_Unknown9f2f0d = 0;
     Unknown4bd8a0();
-    Unknown5610b0();
+    CloseBank();
     snd_Unknown56ba30();
-    Unknown4bd7c0();
-    if (g_IsServer && g_Multiplayer && !g_Dedicated) {
-        Unknown55ceb0();
-        Unknown518980();
-        Unknown542570();
-    } else {
+    FreeMissionSounds();
+    // the client's branch first, as retail lays it out
+    if ((g_IsServer && g_Multiplayer && !g_Dedicated) == 0) {
         g_Client.Unknown427bb0();
         Unknown4f65c0();
         Unknown52aef0();
@@ -521,14 +517,14 @@ void EndGame(void)
         Unknown501550();
         Unknown5382e0();
         Unknown55ceb0();
-        Unknown518980();
+        ReleaseModels();
         Unknown51ea70();
         Unknown5382e0();
         Unknown542570();
         Unknown4ebbe0();
         Unknown527160();
         Unknown55cec0();
-        Unknown518a90();
+        ClearModelFrames();
         Unknown51eb80();
         Unknown5382e0();
         Unknown5425a0();
@@ -539,6 +535,10 @@ void EndGame(void)
         Unknown51eb60();
         Unknown536190();
         Unknown5425c0();
+    } else {
+        Unknown55ceb0();
+        ReleaseModels();
+        Unknown542570();
     }
     Unknown536f60();
     if (g_Multiplayer)
@@ -554,11 +554,11 @@ void EndGame(void)
     FreeFont(&g_GameFonts[1]);
     FreeFont(&g_GameFonts[2]);
     FreeFont(&g_GameFonts[3]);
-    Unknown518730();
+    FreeModels();
     Unknown467a70();
     Unknown542640();
     if (g_Unknown9fb148) {
-        Unknown5acdc0(g_Unknown9fb148);
+        GImage_Delete(g_Unknown9fb148);
         g_Unknown9fb148 = 0;
     }
     Unknown51de40();
@@ -584,7 +584,7 @@ void EndGame(void)
     Unknown413090();
     Unknown567600(0);
     ClipCursor(0);
-    Unknown5ab250(0, 0);
+    Ghw_SetE9eeb8(0, 0);
 }
 
 // 0x4b4900
@@ -707,7 +707,7 @@ int GameLoop(void)
             g_Unknown9f36b0 = 0;
             g_Unknown9f372c = 0;
             Unknown4bd850();
-            Unknown5610b0();
+            CloseBank();
             for (i = 0; i < 256; i++)
                 FreeObject(&g_Objects[i]);
             for (i = 0; i < 1200; i++)

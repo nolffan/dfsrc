@@ -739,7 +739,7 @@ void MoveDebris(DEBRIS *d)
 extern void *g_a02080;                                       // 0xa02080, a sound
 extern void *g_a02088;                                       // 0xa02088, a sound
 extern "C" {
-int Unknown472290(VECTOR *pos, OBJECT *obj, int *out, int c);  // 0x472290
+int DropHeight(VECTOR *pos, OBJECT *obj, int *out, int c);  // 0x472290
 void FallObject(OBJECT *obj);
 }
 
@@ -767,7 +767,7 @@ void FallObject(OBJECT *obj)
 
         p = obj->pos;
         p.z += obj->radius;
-        h = Unknown472290(&p, obj, &hit, obj->flags & 0x10);
+        h = DropHeight(&p, obj, &hit, obj->flags & 0x10);
     }
     if (model)
         h -= abs(OBJ_FIELD(OBJ_FIELD(model->mesh, char *, 0x4c), int, 0x50));

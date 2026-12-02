@@ -65,11 +65,8 @@ void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmat
 void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
-FMATRIX *PartMatrices(GMODEL *model, FMATRIX *mats, int a);  // 0x4fd850 (mdtcache.cpp)
-// 0x4fd850 is the same function: its name is ModelPartMatrices (the name
-// PartMatrices is 0x48ca40's, player.cpp); PartPointPlace (near) keeps the
-// old name until the permuter's diff of it is in.
-FMATRIX *ModelPartMatrices(GMODEL *model, FMATRIX *mats, int a); // 0x4fd850 (mdtcache.cpp)
+FMATRIX *AnimateParts(GMODEL *model, FMATRIX *mats, int a);  // 0x4fd850 (mdtcache.cpp; the name
+                                                             // PartMatrices is 0x48ca40's, effects.cpp)
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780 (fixmath.cpp)
 FMATRIX *FMatrixFromDir(D3DVECTOR *dir);                     // 0x55dfe0 (fixmath.cpp: D3DXVECTOR3)
 }
@@ -99,7 +96,7 @@ void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, OBJECT *obj, PARTPOINT *
     model = inst->model;
     for (i = 1; i < (int)model->numparts; i++)
         mats[i] = mats[0];
-    MatrixFromF(&pm, PartMatrices(model, mats, 0) + part);
+    MatrixFromF(&pm, AnimateParts(model, mats, 0) + part);
     v.x = pt->pos.x;
     v.y = pt->pos.y;
     v.z = pt->pos.z;
@@ -135,7 +132,7 @@ void PartPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, PARTPOINT *pt, GMODELI
     model = inst->model;
     for (i = 1; i < (int)model->numparts; i++)
         mats[i] = mats[0];
-    pm = ModelPartMatrices(model, mats, 0);
+    pm = AnimateParts(model, mats, 0);
     v.x = -pt->pos.y * (1.0f / 65536);
     v.y = pt->pos.z * (1.0f / 65536);
     v.z = pt->pos.x * (1.0f / 65536);
