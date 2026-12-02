@@ -800,6 +800,83 @@ void FallObject(OBJECT *obj)
     obj->flags &= ~0x80000;
 }
 
+extern int g_e91e74;                                         // 0xe91e74, an effect
+extern "C" void SinkObject(OBJECT *obj);
+
+// 0x459920: a destroyed boat sinks: it slows down (0.97 of its speed in
+// each frame); stopped, it goes down with the effects "DEAD" (+0x18c) on
+// the water, to the ground (or 0x19 below it in deep water, where it is
+// finished).
+// near: retail keeps the model in the home slot of obj and loads the
+// place before the motion (registers, scheduling).
+void SinkObject(OBJECT *obj)
+{
+    int deep;
+    int h;
+    int mx, my;
+    MODEL *model;
+    PLACE *p;
+    EFFECT **e;
+    int i;
+    VECTOR v;
+
+    h = GroundHeight(obj->pos.x, obj->pos.y);
+    deep = 0;
+    if (g_WaterLevel - h > 0xa0000)
+        deep = 1;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    model = OBJ_FIELD(obj, MODEL *, 0x30);
+    if (!model)
+        model = (MODEL *)obj->unknown2c;
+    if (!model)
+        return;
+    mx = obj->motion[0];
+    my = obj->motion[1];
+    p = &obj->place;
+    p->pos.x += mx;
+    obj->pos.y += my;
+    obj->pos.z += obj->motion[2];
+    obj->motion[0] = (int)(mx * 0.97f);
+    if (abs(obj->motion[0]) < 8)
+        obj->motion[0] = 0;
+    obj->motion[1] = (int)(my * 0.97f);
+    if (abs(obj->motion[1]) < 8)
+        obj->motion[1] = 0;
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), p, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), p, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), p);
+    }
+    MoveDeathEffects(obj);
+    if (obj->motion[0] || obj->motion[1])
+        return;
+    obj->motion[2] -= 10;
+    for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x18c); i < 4; i++, e++) {
+        if (ModelPoint(obj, model, "DEAD", &v, i)) {
+            if (!e[8] && v.z < g_WaterLevel && !*e)
+                *e = SpawnEffect(0, 0, &v, g_e91e74);
+            if (*e) {
+                v.z = g_WaterLevel;
+                MoveParticle(*e, &v, 0);
+            }
+        }
+    }
+    if (!deep) {
+        if (obj->pos.z < h) {
+            OBJ_FIELD(obj, int, 0x244) = 0;
+            obj->pos.z = h;
+            StopObjectMove(obj);
+        }
+    } else if (obj->pos.z < h - 0x190000) {
+        OBJ_FIELD(obj, int, 0x244) = 0;
+        StopObjectMove(obj);
+        FinishObject(obj);
+    }
+}
+
 // 0x45acf0: the death of a boat: it sinks (fn moves it) with a fireball
 // on the water.
 void DeathFireball(OBJECT *obj, int fn, int b)
