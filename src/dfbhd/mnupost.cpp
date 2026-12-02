@@ -31,23 +31,26 @@ extern int g_IsServer;                                       // 0x9f2188
 extern int g_Multiplayer;                                    // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
 extern int g_aa7a48;                                         // 0xaa7a48, the screen before the game is open
-extern int g_aa7a4c;                                         // 0xaa7a4c, the next action of its pump
-extern int g_aa7a54;                                         // 0xaa7a54
-extern int g_aa7a58;                                         // 0xaa7a58
-extern int g_aa7a5c;                                         // 0xaa7a5c, the preference of the team
-extern int g_aa7a60;                                         // 0xaa7a60, the password of the game
-extern int g_aa7a64;                                         // 0xaa7a64, the password of the team
-extern int g_aa7a68;                                         // 0xaa7a68
-extern int g_aa7a6c;                                         // 0xaa7a6c
-extern char *g_aa7a70;                                       // 0xaa7a70, the title
-extern int g_aa7a78;                                         // 0xaa7a78
-extern int g_aa7ddc;                                         // 0xaa7ddc, the music of the menus is loaded
-extern int g_aa82d8;                                         // 0xaa82d8, the weapons dialog is open
-extern int g_aa82d4;                                         // 0xaa82d4, the character of the weapons dialog
 extern int g_95b804;                                         // 0x95b804
-extern char g_GrenadeText[5][8];                             // 0xaa7e60, of the weapons dialog
-extern int g_GrenadeMax[5];                                  // 0xaa7e7c
-extern int g_Grenades[5];                                    // 0xaa7e88
+
+// The globals of this file (.bss 0xaa7a4c..0xaa82dc).
+int g_aa7a4c;                                                // 0xaa7a4c, the next action of its pump
+int g_aa7a54;                                                // 0xaa7a54
+int g_aa7a58;                                                // 0xaa7a58
+int g_aa7a5c;                                                // 0xaa7a5c, the preference of the team
+int g_aa7a60;                                                // 0xaa7a60, the password of the game
+int g_aa7a64;                                                // 0xaa7a64, the password of the team
+int g_aa7a68;                                                // 0xaa7a68
+int g_aa7a6c;                                                // 0xaa7a6c
+char *g_aa7a70;                                              // 0xaa7a70, the title
+char *g_GameStatus;                                          // 0xaa7a74 (menu.h)
+int g_aa7a78;                                                // 0xaa7a78 (the next global is at 0xaa7ddc)
+int g_aa7ddc;                                                // 0xaa7ddc, the music of the menus is loaded
+// The code uses the indices 1..4 only. Thus [0] of each array is not used,
+// and in retail the arrays overlap (0xaa7e60 + 5 * 8 is after 0xaa7e7c).
+char g_GrenadeText[5][8];                                    // 0xaa7e60, of the weapons dialog
+int g_GrenadeMax[5];                                         // 0xaa7e7c
+int g_Grenades[5];                                           // 0xaa7e88 (the next global is at 0xaa7f8c)
 extern OBJECT *g_Player;                                     // 0x96c290
 
 // A list of the weapons of the weapons dialog (0x118 bytes; three at
@@ -58,7 +61,9 @@ struct WDLIST {
     int index;                                  // +0x110, the selected one
     int count;                                  // +0x114
 };
-extern WDLIST g_WdLists[3];                                  // 0xaa7f8c
+WDLIST g_WdLists[3];                                         // 0xaa7f8c
+int g_aa82d4;                                                // 0xaa82d4, the character of the weapons dialog
+int g_aa82d8;                                                // 0xaa82d8, the weapons dialog is open
 extern "C" struct WEAPONDEF *WeaponDef(int i);               // 0x4cab90 (weapon.cpp)
 #define WEAPONTITLE(d) (*(char **)((char *)(d) + 0x280))
 
