@@ -163,6 +163,228 @@ int VehicleCommand450dd0(OBJECT *obj, int *msg)
     return 1;
 }
 
+extern "C" OBJECT *AttachScan(OBJECT *obj);                  // 0x44ca30 (attach.cpp)
+
+// 0x450e20: a mode of a vehicle: it attacks its target, as VehAttack,
+// and keeps away from the front of the target (it turns its speed back when
+// both face each other).
+int VehAttack2(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    char *p;
+    OBJECT *t;
+    int dx, dy;
+    int angle;
+    unsigned int d;
+    unsigned int d2;
+    int h;
+    int dist;
+    int s;
+    int v;
+
+    if (!ai)
+        return 0;
+    p = ai->def + 0x3c;
+    t = ai->target;
+    ai->unknown218 = 0;
+    if (t) {
+        angle = (int)(atan2((double)(t->pos.y - obj->pos.y), (double)(t->pos.x - obj->pos.x)) * 683565275.5764316);
+        d = (unsigned int)(angle - obj->yaw) >> 24;
+        if (d >= 0x80)
+            d = 0x100 - d;
+        dy = obj->pos.y - t->pos.y;
+        dx = obj->pos.x - t->pos.x;
+        d2 = (unsigned int)((int)(atan2((double)dy, (double)dx) * 683565275.5764316) - t->yaw) >> 24;
+        if (d2 >= 0x80)
+            d2 = 0x100 - d2;
+        ai->unknown20c = angle;
+        h = GroundAround(obj);
+        ai->ground = *(int *)(p + 0x9c) + h + ai->unknownd0;
+        dist = Distance(abs(dx), abs(dy), 0);
+        if (ai->unknownc4) {
+            ai->unknown20c = angle + 0x7fffff80;
+            if (*(int *)(ai->def + 0x14) == 2)
+                ai->ground = *(int *)(p + 0x9c) + ai->unknownd0;
+            else
+                ai->ground = *(int *)(p + 0x9c) + h + ai->unknownd0;
+            if (ai->ground < *(int *)(p + 0xac) + h)
+                ai->ground = *(int *)(p + 0xac) + h;
+            ai->unknown210 = 0;
+            ai->unknown214 = 0;
+            ai->unknown21c = ai->unknownc8;
+            ai->unknown220 = *(int *)(p + 0xa0);
+            return 0;
+        }
+        if (dist > *(int *)(p + 0x10)) {
+            if (ai->unknowna4 > 0x26c) {
+                ai->state = ai->unknown18;
+                SetVehicleTarget(obj, 0);
+                return 0;
+            }
+        } else if (dist < *(int *)(p + 0x80)) {
+            ai->ground = t->pos.z + ai->unknownd0;
+            if (dist < *(int *)(ai->def + 0xb8)) {
+                ai->unknown21c = ai->unknownc8;
+                if (VEHAI_OF(t))
+                    ai->unknown21c = VEHAI_OF(t)->unknown21c;
+                else
+                    ai->unknown21c = Distance(abs(t->motion[0]), abs(t->motion[1]), 0);
+                if (d <= 0x40 && d2 <= 0x40)
+                    ai->unknown21c = -ai->unknown21c;
+                if (AttachScan(obj))
+                    ai->unknowna4 = 0;
+            } else {
+                ai->unknown21c = ai->unknownc8 >> 2;
+                dist -= *(int *)(p + 0x7c);
+                if (dist < ai->mode * ai->unknown21c)
+                    ai->unknown21c = dist / ai->mode;
+                if (d <= 0x40 && AttachScan(obj))
+                    ai->unknowna4 = 0;
+            }
+            ai->unknown218 = OBJ_FIELD(ai, int, 0xb8) << 14;
+        } else {
+            if (d <= 0x40 && AttachScan(obj))
+                ai->unknowna4 = 0;
+            ai->unknown21c = ai->unknownc8;
+        }
+        if (ai->ground < *(int *)(p + 0xac) + h)
+            ai->ground = *(int *)(p + 0xac) + h;
+        else if (ai->ground > h + 0x320000)
+            ai->ground = ai->unknownd0 + h + 0x320000;
+        s = ai->unknown21c;
+        if (abs(s) < (v = *(int *)(p + 0xb0)) || abs(s) > (v = ai->unknownc8)) {
+            if (s < 0)
+                v = -v;
+            ai->unknown21c = v;
+        }
+        ai->unknown200 = 0;
+        ai->unknown204 = 0;
+        ai->unknown210 = 0;
+        ai->unknown214 = 0;
+        ai->unknown220 = *(int *)(p + 0xa0);
+        return 0;
+    }
+    if (ai->unknownc4) {
+        h = Unknown44d360(obj, 0x50000);
+        ai->unknown21c = 0;
+        ai->unknown220 = (*(int *)(p + 0xa0) >> 1) * 3;
+        ai->unknown214 = 0;
+        ai->unknown210 = 0;
+        ai->unknown200 = obj->pos.x;
+        ai->ground = h + 0x50000;
+        ai->unknown204 = obj->pos.y;
+        ai->unknown20c = obj->yaw + 0x7fffff80;
+        return 0;
+    }
+    if (ai->unknowna4 <= 0x7c)
+        ai->unknown20c = obj->yaw + 0x3fffffc0;
+    else if (ai->unknowna4 <= 0x136)
+        ai->unknown20c = obj->yaw;
+    else
+        ai->unknown20c = obj->yaw - 0x3fffffc0;
+    ai->unknown21c = ai->unknowncc;
+    ai->unknown220 = *(int *)(p + 0x94);
+    return 0;
+}
+
+// 0x451290: a mode of a vehicle: it attacks its target. It turns to the
+// target (or keeps its course when the target is behind it, up to the
+// middle 0xba); far away (def+0x4c) after 0x3a2 steps it goes back to its
+// state; near (p+0x80) it takes the height of the target and, nearer
+// (p+0x7c), its speed. Without a target it turns to the left, flies on and
+// turns to the right.
+int VehAttack(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    char *p;
+    OBJECT *t;
+    int dx, dy;
+    int angle;
+    unsigned int d;
+    int behind;
+    int h;
+    int dist;
+
+    behind = 0;
+    if (!ai)
+        return 0;
+    p = ai->def + 0x3c;
+    t = ai->target;
+    if (t) {
+        dx = t->pos.x - obj->pos.x;
+        dy = t->pos.y - obj->pos.y;
+        angle = (int)(atan2((double)dy, (double)dx) * 683565275.5764316);
+        d = (unsigned int)(angle - obj->yaw) >> 24;
+        if (d >= 0x80)
+            d = 0x100 - d;
+        if (d < 0x40 || (behind = 1, ai->unknowna4 > 0xba))
+            ai->unknown20c = angle;
+        else
+            ai->unknown20c = obj->yaw;
+        h = GroundAround(obj);
+        ai->ground = OBJ_FIELD(ai, int, 0xd0) + *(int *)(p + 0x9c);
+        dist = Distance(abs(dx), abs(dy), 0);
+        if (ai->unknownc4) {
+            ai->unknown20c = angle + 0x7fffff80;
+            ai->ground = ai->unknownd0 + *(int *)(p + 0x9c);
+            if (ai->ground < *(int *)(p + 0xac) + h)
+                ai->ground = *(int *)(p + 0xac) + h;
+            ai->unknown210 = 0;
+            ai->unknown214 = 0;
+            ai->unknown21c = ai->unknownc8;
+            ai->unknown220 = *(int *)(p + 0xa0);
+        } else if (dist > *(int *)(ai->def + 0x4c)) {
+            if (ai->unknowna4 > 0x3a2) {
+                ai->state = ai->unknown18;
+                SetVehicleTarget(obj, 0);
+                return 0;
+            }
+        } else if (dist < *(int *)(p + 0x80)) {
+            if (!behind && AttachScan(obj))
+                ai->unknowna4 = 0;
+            ai->ground = t->pos.z + ai->unknownd0;
+            if (dist < *(int *)(p + 0x7c)) {
+                ai->unknown21c = ai->unknownc8;
+                ai->unknown20c = obj->yaw;
+                if (!behind) {
+                    if (VEHAI_OF(t))
+                        ai->unknown21c = VEHAI_OF(t)->unknown21c;
+                    else
+                        ai->unknown21c = Distance(t->motion[0], t->motion[1], 0);
+                }
+            } else
+                ai->unknown21c = ai->unknownc8;
+        } else {
+            if (!behind && AttachScan(obj))
+                ai->unknowna4 = 0;
+            ai->unknown21c = ai->unknownc8;
+        }
+        if (ai->ground < *(int *)(p + 0xac) + h)
+            ai->ground = *(int *)(p + 0xac) + h;
+        else if (ai->ground > h + 0x320000)
+            ai->ground = ai->unknownd0 + h + 0x320000;
+        if (ai->unknown21c < *(int *)(p + 0xb0))
+            ai->unknown21c = *(int *)(p + 0xb0);
+        else if (ai->unknown21c > ai->unknownc8)
+            ai->unknown21c = ai->unknownc8;
+        ai->unknown200 = 0;
+        ai->unknown204 = 0;
+        ai->unknown210 = 0;
+        ai->unknown214 = 0;
+        ai->unknown220 = *(int *)(p + 0xa0);
+        return 0;
+    }
+    if (ai->unknowna4 <= 0x136)
+        ai->unknown20c = obj->yaw + 0x18e38e20;
+    else if (ai->unknowna4 <= 0x26c)
+        ai->unknown20c = obj->yaw;
+    else
+        ai->unknown20c = obj->yaw - 0x18e38e20;
+    ai->unknown220 = *(int *)(p + 0x94);
+    ai->unknown21c = ai->unknowncc;
+    return 0;
+}
+
 // 0x451810: a mode of a vehicle: it flies low (0x2e8 steps) and turns to
 // its target.
 int VehMode451810(OBJECT *obj)

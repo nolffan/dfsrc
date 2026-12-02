@@ -26,7 +26,7 @@ int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
 int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
-void Unknown44dbf0(OBJECT *obj, VEHAI *ai);                  // 0x44dbf0
+void PlaneFollowPath(OBJECT *obj, VEHAI *ai);                // 0x44dbf0
 int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
 int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
 }
@@ -325,6 +325,89 @@ void SetVehMode(VEHAI *ai, int mode)
     }
 }
 
+// 0x44dbf0: a plane follows its path (slower near the end of a leg); the
+// state 7 flies with the speed and height of the patrol (def+0xcc), the
+// others with those of the combat (def+0xd8). At the end of a path that
+// does not loop it stops.
+void PlaneFollowPath(OBJECT *obj, VEHAI *ai)
+{
+    char *def = ai->def;
+    int speed;
+    int height;
+    int turn;
+    int h;
+
+    if (ai->laststate == 7) {
+        speed = ai->unknowncc;
+        height = *(int *)(def + 0xcc);
+        turn = *(int *)(def + 0xd0);
+    } else {
+        speed = ai->unknownc8;
+        height = *(int *)(def + 0xd8);
+        turn = *(int *)(def + 0xdc);
+    }
+    if (Unknown44d450((VEHPATH *)&ai->unknown38, obj) == -1) {
+        *(PLACE *)&ai->unknown200 = obj->place;
+        if (*(int *)(ai->def + 0x14) == 2)
+            ai->unknown21c = 0;
+        else
+            ai->unknown21c = 0;
+        return;
+    }
+    if (ai->unknown5c < ai->unknown60) {
+        PathNodeReached(obj->group, ai->path, ai->node);
+        PathNodeScript(obj->pathid, ai->path, ai->node);
+        if (++ai->node >= g_Paths[ai->path].count) {
+            if (!(g_Paths[ai->path].flags & 1))
+                ai->node = 0;
+            else {
+                ai->node = g_Paths[ai->path].count - 1;
+                ai->unknown38 = 0;
+                *(PLACE *)&ai->unknown200 = obj->place;
+                ai->unknown21c = 0;
+                return;
+            }
+        }
+    }
+    if (!(def[0xc0] & 1) && (ai->unknown20c = ai->unknown58) != 0) {
+        if (ai->laststate == 8) {
+            if (ai->unknown5c - ai->unknown60 < speed << 4)
+                speed >>= 1;
+        } else if (ai->unknown5c - ai->unknown60 < ai->mode * speed)
+            speed >>= 1;
+    }
+    if (ai->unknown38 == 1) {
+        ai->unknown200 = ai->nodeobj->pos.x;
+        ai->unknown204 = ai->nodeobj->pos.y;
+    } else if (ai->unknown38 == 3) {
+        ai->unknown200 = OBJ_FIELD(ai, int, 0x48);
+        ai->unknown204 = OBJ_FIELD(ai, int, 0x4c);
+    }
+    if (ai->unknown1b4) {
+        h = Unknown44d360(obj, 0x50000);
+        if (ai->unknown38 == 1)
+            ai->ground = ai->nodeobj->pos.z;
+        else
+            ai->ground = OBJ_FIELD(ai, int, 0x50);
+        if (ai->ground < h)
+            ai->ground = h;
+    } else {
+        h = GroundAround(obj);
+        if (*(int *)(def + 0x14) == 2)
+            ai->ground = height;
+        else
+            ai->ground = h + height;
+        h += *(int *)(ai->def + 0xe8);
+        if (h > ai->ground)
+            ai->ground = h;
+    }
+    ai->unknown210 = 0;
+    ai->unknown214 = 0;
+    ai->unknown20c = ai->unknown58;
+    ai->unknown21c = speed;
+    ai->unknown220 = turn;
+}
+
 // 0x44e2c0: the vehicle takes off (a command 4 to itself when it is
 // below the ground).
 void VehicleTakeOff(OBJECT *obj)
@@ -400,6 +483,135 @@ int VehicleCommand(OBJECT *obj, int *msg)
         }
     }
     return 1;
+}
+
+extern char g_626518[];                                      // 0x626518
+extern char g_626520[];                                      // 0x626520
+extern char g_626528[];                                      // 0x626528
+extern char g_626530[];                                      // 0x626530
+
+// 0x44e4a0: a vehicle is hit (the hit state): its group is hit and the
+// vehicles near it are alerted. One that attacks (def+0x60 bit 1) or
+// escorts (bit 4), or a helicopter, goes to its attack state; a dead one
+// falls (the command 4, or 3 on the ground). Else it turns to its target
+// (or away from the side of it) with a mode that the angle chooses.
+void VehicleHitTurn(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+    OBJECT *t;
+    OBJECT *t2;
+    int angle;
+    unsigned int d;
+    int side;
+    int flags;
+    VEHMSG m;
+
+    side = 0;
+    if (!ai)
+        return;
+    x = ai->extra;
+    obj->info->unknown108 = 2;
+    ai->unknownc0 = 2;
+    ai->unknownbc = 2;
+    GroupHit(obj->group);
+    AlertVehicles(obj, 0x640000);
+    ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
+    if (!ai->target)
+        SetVehicleTarget(obj, (OBJECT *)ai->unknowna0);
+    flags = *(int *)(ai->def + 0x60);
+    if (flags & 1) {
+        if (ai->target)
+            ai->state = 8;
+        else
+            ai->state = 7;
+        g_VehStates[ai->state].enter(ai->obj);
+        return;
+    }
+    if (flags & 4) {
+        ai->state = 8;
+        g_VehStates[8].enter(ai->obj);
+        return;
+    }
+    if (obj->health <= 0) {
+        if (Unknown44d360(obj, 0) > obj->pos.z) {
+            m.type = 4;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        } else {
+            m.type = 3;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        }
+        return;
+    }
+    if (ai->unknowna4 < 0)
+        ai->unknowna4 = 0;
+    t = ai->target;
+    t2 = (OBJECT *)ai->unknowna0;
+    if (!OBJ_FIELD(ai, int, 0xb8))
+        OBJ_FIELD(ai, int, 0xb8) = (--g_6262d8 & 1) ? -1 : 1;
+    if (*(int *)(ai->def + 0x14) == 2) {
+        ai->state = 8;
+        g_VehStates[8].enter(ai->obj);
+        return;
+    }
+    if (!t) {
+        t = t2;
+        if (!t2) {
+            x->table = g_626530;
+            x->result = 0;
+            x->count = 0;
+            ai->mode = 0x10;
+            return;
+        }
+    }
+    angle = (int)(atan2((double)(t->pos.y - obj->pos.y), (double)(t->pos.x - obj->pos.x)) * -683565275.5764316);
+    d = (unsigned int)(-obj->yaw - angle) >> 24;
+    if (d >= 0x80) {
+        d = 0x100 - d;
+        side = 1;
+    }
+    if (d <= 10) {
+        x->table = g_626520;
+        x->result = 0;
+        x->count = 0;
+        if (side)
+            ai->unknown20c = obj->yaw - 0x3fffffc0;
+        else
+            ai->unknown20c = obj->yaw + 0x3fffffc0;
+        x->unknown14 = side;
+        ai->mode = 0x10;
+    } else if (d <= 0x1f) {
+        x->table = g_626518;
+        x->result = 0;
+        x->count = 0;
+        if (side)
+            ai->unknown20c = obj->yaw - 0x3fffffc0;
+        else
+            ai->unknown20c = obj->yaw + 0x3fffffc0;
+        ai->extra->unknown14 = side;
+        ai->mode = 0x10;
+    } else if (d <= 0x3f) {
+        x->table = g_626528;
+        x->result = 0;
+        x->count = 0;
+        if (side)
+            ai->unknown20c = obj->yaw - 0x7f49f420;
+        else
+            ai->unknown20c = obj->yaw + 0x7f49f420;
+        x->unknown14 = side;
+        ai->mode = 0x10;
+    } else {
+        x->table = g_626530;
+        x->result = 0;
+        x->count = 0;
+        ai->mode = 0x10;
+    }
 }
 
 // The flares of a plane (def+0x60 bit 0x10) while its flare time runs.
@@ -557,7 +769,7 @@ void Unknown450630(OBJECT *obj)
             SetTrigBit444b40(obj->group, t->pathid);
             SetTrigBit444bf0(obj->pathid, t->pathid);
         } else
-            Unknown44dbf0(obj, ai);
+            PlaneFollowPath(obj, ai);
         return;
     }
     if (Unknown44d360(obj, 0) > obj->pos.z) {

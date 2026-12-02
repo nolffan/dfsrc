@@ -198,9 +198,20 @@ public:
     int width;                                  // +0x10
     int height;                                 // +0x14
 
+    // An empty atlas of size x size texels (_ParticleManager::Reset).
+    PtlTexture(int k, int size)
+    {
+        height = size;
+        width = size;
+        kind = k;
+        tex = 0;
+        heights = new int[width];
+        memset(heights, 0, width * 4);
+    }
     ~PtlTexture();                                               // 0x556c50
     int Place(struct PTLTEXREF *r);                              // 0x556c80
     void Release();                                              // 0x556e00
+    void Create(int *pixels);                                    // 0x556e20
 };
 
 // A reference to a texture file of the effects (0x12c bytes): the
@@ -508,7 +519,7 @@ public:
     void SetPath(char *path);                                    // 0x54ba10
     void AddHandler(void *fn, int a, int b, int c, int d);       // 0x54ba50
     PTLHANDLER *FindHandler(int a, int b);                       // 0x54ba90
-    void Reset();                                                // 0x54be50
+    int Reset();                                                 // 0x54be50
     void FreeTextures();                                         // 0x54c2d0
     _ParticleEffect *Spawn(_ParticleDef *def, D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, int lod); // 0x54c3b0
     void FreeEffects();                                          // 0x54c4a0

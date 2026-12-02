@@ -9,6 +9,20 @@
 #include "client.h"
 
 // A piece of debris.
+// The kind of a piece of debris: its effects and sounds.
+struct DEBRISDEF {
+    char unknown00[0x28];
+    float bounce;                               // +0x28, the part of the speed z after a bounce
+    char unknown2c[0x34 - 0x2c];
+    int *bouncefx;                              // +0x34, the effect of a bounce
+    void **bouncesnd;                           // +0x38, the sound of a bounce
+    int *splashfx;                              // +0x3c, the effect where it enters the water
+    void **splashsnd;                           // +0x40, the sound of it
+    int *landfx;                                // +0x44, the effect where it stops
+    void **landsnd;                             // +0x48, the sound of it
+};
+
+// A piece of debris (0xb4 bytes).
 struct DEBRIS {
     int unknown00;                              // +0x00
     VECTOR pos;                                 // +0x04
@@ -16,8 +30,18 @@ struct DEBRIS {
     int unknown14;                              // +0x14
     int unknown18;                              // +0x18
     VECTOR vel;                                 // +0x1c
-    int unknown28;                              // +0x28
-    int unknown2c;                              // +0x2c
+    unsigned int unknown28;                     // +0x28, a turn
+    unsigned int unknown2c;                     // +0x2c, a turn
+    char unknown30[0x75 - 0x30];
+    signed char bounces;                        // +0x75, the bounces that are left
+    char unknown76;
+    unsigned char flags;                        // +0x77, 1: it stays where it stops
+    char unknown78[0x8c - 0x78];
+    EFFECT *effect;                             // +0x8c, the trail
+    char unknown90[0xa8 - 0x90];
+    DEBRISDEF *def;                             // +0xa8
+    void (*fn)(DEBRIS *d);                      // +0xac, the update
+    char unknownb0[0xb4 - 0xb0];
 };
 
 extern int g_WaterLevel;                                     // 0xb63374
@@ -721,6 +745,8 @@ void NoTarget(OBJECT *obj, int *out)
 }
 
 // 0x459470: moves a piece of debris (it slows down in the water).
+// UpdateDebris calls it: not inlined.
+#pragma auto_inline(off)
 void MoveDebris(DEBRIS *d)
 {
     if (d->pos.z < g_WaterLevel) {
@@ -735,19 +761,116 @@ void MoveDebris(DEBRIS *d)
     d->unknown10 += d->unknown28;
     d->unknown14 += d->unknown2c;
 }
+#pragma auto_inline(on)
+
+// The length of a vector (16.16): the sum of the 64-bit squares.
+inline int VecLength(VECTOR v)
+{
+    __asm {
+        mov eax, v.x
+        imul v.x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, v.y
+        imul v.y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, v.z
+        imul v.z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+        mov v.z, eax
+        fild v.z
+        fsqrt
+        fistp v.z
+    }
+    return v.z;
+}
+
+// 0x4594e0: the update of a piece of debris: it moves; in the water it
+// stops at the ground; on the ground it bounces (with an effect, and a
+// sound when it is fast) until it has no bounces left, then it stops (and
+// is cleared, or stays when the flag 1 is set). In the air its trail
+// follows it.
+void UpdateDebris(DEBRIS *d)
+{
+    DEBRISDEF *def;
+    VECTOR *pos;
+    int h;
+    VECTOR p;
+
+    def = d->def;
+    if (!def)
+        return;
+    MoveDebris(d);
+    pos = pos;
+    h = GroundHeight(d->pos.x, d->pos.y) + 0x400;
+    if (d->pos.z < g_WaterLevel) {
+        if (d->pos.z - d->vel.z > g_WaterLevel) {
+            if (d->effect) {
+                StopEffect(d->effect);
+                d->effect = 0;
+            }
+            p.x = pos->x;
+            p.y = d->pos.y;
+            p.z = g_WaterLevel;
+            if (def->splashfx)
+                SpawnEffect(0, 0, &p, *def->splashfx);
+            if (def->splashsnd && *def->splashsnd)
+                PlaySoundDelayed(*def->splashsnd, &p, 0);
+        }
+        if (d->pos.z <= h)
+            memset(d, 0, sizeof(DEBRIS));
+    } else if (d->pos.z < h) {
+        if (d->bounces > 0) {
+            d->bounces--;
+            d->unknown28 >>= 1;
+            d->unknown2c >>= 1;
+            d->vel.x = (int)(d->vel.x * 0.95f);
+            d->vel.y = (int)(d->vel.y * 0.95f);
+            d->vel.z = -(int)(d->vel.z * d->def->bounce);
+            d->pos.z = h;
+            if (def->bouncefx)
+                SpawnEffect(0, 0, pos, *def->bouncefx);
+            if (VecLength(d->vel) > 0x50 && def->bouncesnd && *def->bouncesnd)
+                PlaySoundDelayed(*def->bouncesnd, pos, 0);
+        } else {
+            if (d->effect) {
+                StopEffect(d->effect);
+                d->effect = 0;
+            }
+            Unknown5432e0(pos->x, d->pos.y, 7);
+            if (def->landsnd && *def->landsnd)
+                PlaySoundDelayed(*def->landsnd, pos, 0);
+            if (def->landfx)
+                SpawnEffect(0, 0, pos, *def->landfx);
+            if (d->flags & 1) {
+                d->unknown28 = 0;
+                d->unknown2c = 0;
+                d->vel.x = 0;
+                d->vel.y = 0;
+                d->vel.z = 0;
+                d->fn = 0;
+            } else
+                memset(d, 0, sizeof(DEBRIS));
+        }
+    } else if (d->effect)
+        MoveParticle(d->effect, pos, 0);
+}
 
 extern void *g_a02080;                                       // 0xa02080, a sound
 extern void *g_a02088;                                       // 0xa02088, a sound
 extern "C" {
 int DropHeight(VECTOR *pos, OBJECT *obj, int *out, int c);  // 0x472290
-void FallObject(OBJECT *obj);
+void VehFallObject(OBJECT *obj);
 }
 
 // 0x459760: a destroyed object falls (it slows down in the water), with
 // a splash where it enters the water; on the ground (less the height of
 // its model) it stops. The place of the stop is the old place +0x54: the
 // new place is always the moved one.
-void FallObject(OBJECT *obj)
+void VehFallObject(OBJECT *obj)
 {
     MODEL *model;
     int hit;
@@ -801,7 +924,7 @@ void FallObject(OBJECT *obj)
 }
 
 extern int g_e91e74;                                         // 0xe91e74, an effect
-extern "C" void SinkObject(OBJECT *obj);
+extern "C" void VehSinkObject(OBJECT *obj);
 
 // 0x459920: a destroyed boat sinks: it slows down (0.97 of its speed in
 // each frame); stopped, it goes down with the effects "DEAD" (+0x18c) on
@@ -809,7 +932,7 @@ extern "C" void SinkObject(OBJECT *obj);
 // finished).
 // near: retail keeps the model in the home slot of obj and loads the
 // place before the motion (registers, scheduling).
-void SinkObject(OBJECT *obj)
+void VehSinkObject(OBJECT *obj)
 {
     int deep;
     int h;

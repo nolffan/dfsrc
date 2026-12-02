@@ -60,16 +60,119 @@ struct QUADNODE {
     int unknown14;
     float x0, y0, z0;                           // +0x18, the bounds in the block
     float x1, y1, z1;                           // +0x24
-    int unknown30;
-    float height;                               // +0x34
-    int unknown38[2];
+    float cx;                                   // +0x30, the centre of the bounds
+    float height;                               // +0x34, the y of the centre
+    float cz;                                   // +0x38
+    float radius;                               // +0x3c, of the sphere around the bounds
     QUADNODE *child[4];                         // +0x40
+    QUADNODE(int size, int min, int x, int y);                   // 0x539860
+    QUADNODE(int size, int x, int y);                            // 0x539a70
     ~QUADNODE();
     void Collect();                                              // 0x53a330
     void Draw(TERRAINVIEW *v, int a, int b);                     // 0x53a530
 };
 
 typedef int (*SELECTFN)(GTarget *t, CColor color, float z);
+
+extern "C" void SetDetailAngle(float a);
+
+int g_QuadSize;                                              // 0xe89ed0, the size of the root
+int g_QuadMin;                                               // 0xe6f314, the size of the tiles
+int g_QuadDepth;                                             // 0xe75e4c, the deepest level
+int g_QuadLevel;                                             // 0xe89f00, the level that is made
+unsigned char *g_QuadHeights[16];                            // 0xe6f278, for each level: the lowest and highest height of each node
+
+// The four children of a node (s: their size).
+#define QUAD_SPLIT(s, x, y)                                 \
+    {                                                       \
+        s = unknown14 >> 1;                                 \
+        g_QuadLevel++;                                      \
+        child[0] = new QUADNODE(s, x, y);                   \
+        child[1] = new QUADNODE(s, x + s, y);               \
+        child[2] = new QUADNODE(s, x, y + s);               \
+        child[3] = new QUADNODE(s, x + s, y + s);           \
+        g_QuadLevel--;                                      \
+    }
+
+// 0x539860: the root of the quad tree of a block of size x size; the
+// leaves are the tiles of size min.
+QUADNODE::QUADNODE(int size, int min, int x, int y)
+{
+    float dx, dy, dz;
+
+    g_QuadSize = size;
+    g_QuadMin = min;
+    g_QuadDepth = 0;
+    g_QuadLevel = 1;
+    SetDetailAngle(90.0f);
+    memset(this, 0, sizeof(QUADNODE));
+    id = 0;
+    ox = x;
+    oy = y;
+    unknown14 = size;
+    x0 = (float)x;
+    y0 = g_QuadHeights[id][0] * 0.5f;
+    z0 = (float)y;
+    x1 = (float)(x + size);
+    y1 = g_QuadHeights[id][1] * 0.5f;
+    z1 = (float)(y + size);
+    cx = (x0 + x1) * 0.5f;
+    height = (y0 + y1) * 0.5f;
+    cz = (z0 + z1) * 0.5f;
+    dx = cx - x0;
+    dy = height - y0;
+    dz = cz - z0;
+    radius = (float)sqrt(dx * dx + dy * dy + dz * dz);
+    size >>= 1;
+    child[0] = new QUADNODE(size, x, y);
+    child[1] = new QUADNODE(size, x + size, y);
+    child[2] = new QUADNODE(size, x, y + size);
+    child[3] = new QUADNODE(size, x + size, y + size);
+}
+
+// 0x539a70: a node of the level g_QuadLevel; it is split until its size is
+// half the size of a tile.
+QUADNODE::QUADNODE(int size, int x, int y)
+{
+    unsigned char *h;
+    int i;
+    int s;
+    float dx, dy, dz;
+
+    memset(this, 0, sizeof(QUADNODE));
+    oy = y;
+    unknown14 = size;
+    ox = x;
+    id = g_QuadLevel;
+    i = (g_QuadSize / size) * (x / size) + y / size;
+    x0 = (float)(x & 0x1ff);
+    h = g_QuadHeights[id] + i * 2;
+    y0 = h[0] * 0.5f;
+    z0 = (float)(y & 0x1ff);
+    x1 = size + x0;
+    y1 = h[1] * 0.5f;
+    z1 = size + z0;
+    cx = (x0 + x1) * 0.5f;
+    height = (y0 + y1) * 0.5f;
+    cz = (z0 + z1) * 0.5f;
+    dx = cx - x0;
+    dy = height - y0;
+    dz = cz - z0;
+    radius = (float)sqrt(dx * dx + dy * dy + dz * dz);
+    if (g_QuadLevel > g_QuadDepth)
+        g_QuadDepth = g_QuadLevel;
+    if (unknown14 > g_QuadMin)
+        QUAD_SPLIT(s, x, y)
+    else {
+        unknown00 = 1;
+        if (unknown14 == g_QuadMin)
+            QUAD_SPLIT(s, x, y)
+        else if (unknown14 == g_QuadMin >> 1)
+            QUAD_SPLIT(s, x, y)
+        else
+            leaf = 1;
+    }
+}
 
 // 0x539ec0 (ResetTerrainMaps 0x53f5e0 calls it: not inline)
 #pragma auto_inline(off)

@@ -90,6 +90,7 @@ int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
 extern "C" int mem_InitHeap(HEAP *heap, int align, int size, char *name); // 0x563de0
 extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
 extern "C" char g_NoText[];                                  // 0x71e014
+extern "C" void LoadProgressNow(void);                       // 0x4b8f30 (gameloop.cpp)
 _PtlEmitter *CreateEmitter(_ParticleManager *m, int a);      // 0x54bbd0
 
 // 0x54b490: the pools, the lists, the heap of the particles and the factory
@@ -240,6 +241,130 @@ int _ParticleManager::TextureSize(PTLTEXREF *r)
         return 1;
     }
     return 0;
+}
+
+// 0x54be50: makes the atlases of the textures again: frees the old ones,
+// reads the size of each texture file, sorts the textures by their width
+// (the widest first) and places them in atlases of 512x512 texels, one
+// atlas for each pass, until all of them have a place.
+// near: retail calls PtrList's iteration functions, TextureSize and the
+// deleting destructor of PtlTexture (0x54c280) and inlines only the
+// constructor of PtlTexture; here all are inlined. Not the inline budget
+// (dead code and a larger caller change nothing), not the order of the
+// definitions; the cause is not known.
+int _ParticleManager::Reset()
+{
+    static char file[0x104];
+    PtrNode *n;
+    PtlTexture *t;
+    PTLTEXREF *r;
+    PTLTEXREF **list;
+    PTLTEXREF **lp;
+    PtlTexture *tex;
+    int *buf;
+    int count;
+    int failed;
+    int ok;
+    int i;
+    int swapped;
+    int x, y;
+    char *src;
+    int *dst;
+
+    for (n = textures.First(1); n && (t = (PtlTexture *)n->data) != 0; n = textures.NextNode()) {
+        t->Release();
+        delete t;
+    }
+    textures.RemoveAll();
+    for (r = (PTLTEXREF *)texrefs.GetFirst(1); r; r = (PTLTEXREF *)texrefs.GetNext())
+        r->tex = 0;
+    LoadProgressNow();
+    ok = 1;
+    for (n = texrefs.First(1); n && (r = (PTLTEXREF *)n->data) != 0; n = texrefs.NextNode()) {
+        if (TextureSize(r) && ok)
+            ok = 1;
+        else
+            ok = 0;
+    }
+    LoadProgressNow();
+    count = 0;
+    i = texrefs.Count();
+    list = (PTLTEXREF **)operator new(i * 4);
+    texrefs.cur = texrefs.head.next;
+    n = texrefs.Head();
+    r = n ? (PTLTEXREF *)n->data : 0;
+    for (lp = list; i > 0; i--) {
+        if (r->width > 0) {
+            *lp++ = r;
+            count++;
+        }
+        // PtrNode::next is at the place of PtrList::head.next: the next
+        // node of cur (the copy of Head that the link folded).
+        n = ((PtrList *)texrefs.cur)->Head();
+        if (n) {
+            texrefs.cur = n;
+            r = (PTLTEXREF *)n->data;
+        } else
+            r = 0;
+    }
+    do {
+        swapped = 0;
+        lp = list;
+        for (i = count - 1; i > 0; i--) {
+            if (lp[0]->width < lp[1]->width) {
+                r = lp[0];
+                lp[0] = lp[1];
+                lp[1] = r;
+                swapped++;
+            }
+            lp++;
+        }
+    } while (swapped);
+    do {
+        failed = 0;
+        tex = 0;
+        buf = 0;
+        lp = list;
+        for (i = count; i > 0; i--, lp++) {
+            LoadProgressNow();
+            if (!*lp)
+                continue;
+            if (!tex) {
+                tex = new PtlTexture((*lp)->format, 0x200);
+                buf = new int[tex->width * tex->width];
+                memset(buf, 0, tex->width * tex->width * 4);
+                textures.AddTail(tex);
+            }
+            if ((*lp)->width <= 0x200 && tex->Place(*lp)) {
+                FileFind f;
+
+                r = *lp;
+                strcpy(file, path);
+                strcat(file, r->name);
+                if (f.Find(file, 0)) {
+                    x = (int)((float)tex->width * r->u);
+                    y = (int)((float)tex->width * r->v);
+                    src = f.Lock();
+                    dst = buf + tex->width * y + x;
+                    for (y = 0; y < r->height; y++) {
+                        memcpy(dst, src, r->width * 4);
+                        dst += tex->width;
+                        src += r->width * 4;
+                    }
+                    f.Unlock();
+                }
+                *lp = 0;
+            } else
+                failed++;
+        }
+        if (tex) {
+            tex->Create(buf);
+            delete buf;
+        }
+    } while (failed > 0);
+    if (list)
+        delete list;
+    return 1;
 }
 
 // 0x54c2d0: frees the textures; clears the entries of the second list.
