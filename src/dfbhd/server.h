@@ -617,8 +617,8 @@ extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 
 // A text buffer that texts are added to.
 struct TEXTBUF {
-    int unknown00;
-    int unknown04;
+    char *start;                                // +0x00
+    int size;                                   // +0x04
     char *end;                                  // +0x08
     char *cur;                                  // +0x0c
 };

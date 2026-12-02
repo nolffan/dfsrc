@@ -20,7 +20,7 @@ struct BANLIST {
 
 extern "C" {
 EFFECT *SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
-void Unknown475460(OBJECT *obj);                             // 0x475460
+void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);       // 0x4be5d0
 void FreeSortList(void **list);                              // 0x4bd260
 void NameListFree(BANLIST **plist);                          // 0x486530
@@ -149,7 +149,7 @@ void ServerEffect(VECTOR *pos, int effect, int soundset)
     g_EffectObj.pos.x = pos->x;
     g_EffectObj.pos.y = pos->y;
     g_EffectObj.pos.z = pos->z;
-    Unknown475460(&g_EffectObj);
+    FindObjectPlane(&g_EffectObj);
     PlaySound3(soundset, pos, &g_EffectObj);
 }
 
@@ -596,6 +596,97 @@ void ServerSendOptions(int id)
         SendOption(pl, 6);
     if (g_9f2160)
         SendOption(pl, 7);
+}
+
+// The application side of the network library (netlib.h, which this file
+// cannot include: its NETSTATS is another structure than game.h's).
+struct NETOPEN;
+class NetAPI {
+public:
+    char unknown00[0x74];
+    int masteron;                               // +0x74, NETMASTER's on
+
+    int Open(int driver);                       // 0x5bada0
+    int OpenTcp(NETOPEN *o);                    // 0x5baf40
+    int OpenModem(void *p);                     // 0x5baf60
+    int OpenSerial(void *p);                    // 0x5baf80
+    int OpenIpx(void);                          // 0x5bafa0
+    void Disconnect(void);                      // 0x5bafc0
+    int SetPorts(short server, unsigned short local); // 0x5bb1a0
+    int SetPortMode(int mode);                  // 0x5bb1c0
+    int GetPort(unsigned long *port);           // 0x5bb1e0
+    int SetCompress(int on);                    // 0x5bb200
+};
+extern NetAPI g_NetAPI;                                      // 0xecdb98
+
+extern int g_a34540;                                         // 0xa34540, the port of the settings
+extern unsigned long g_9dda40;                               // 0x9dda40, the port that is open
+extern "C" {
+void MakeGameTag(void);                                      // 0x4ab870 (snapshot.cpp)
+int NetOpenDriver(int kind, void *modem, void *serial, NETOPEN *tcp);
+}
+
+// 0x4a5350: opens the connection of the kind: 1, 2, 4 the sockets (TCP;
+// 1 also makes the tag of the game), 3 IPX, 5 a modem, 6 a serial line
+// (through DirectPlay). 1 if it opened.
+int NetOpenDriver(int kind, void *modem, void *serial, NETOPEN *tcp)
+{
+    int port = 0x4447;
+
+    if (g_a34540)
+        port = g_a34540;
+    g_NetAPI.Disconnect();
+    switch (kind) {
+    case 1:
+        g_NetAPI.Open(2);
+        g_NetAPI.masteron = 0;
+        g_NetAPI.SetPortMode(1);
+        g_NetAPI.SetCompress(1);
+        g_NetAPI.SetPorts(port, port);
+        if (g_NetAPI.OpenTcp(tcp))
+            return 0;
+        g_NetAPI.GetPort(&g_9dda40);
+        MakeGameTag();
+        return 1;
+    case 3:
+        g_NetAPI.Open(1);
+        if (g_NetAPI.OpenIpx())
+            return 0;
+        break;
+    case 2:
+        g_NetAPI.Open(2);
+        g_NetAPI.masteron = 0;
+        g_NetAPI.SetPortMode(1);
+        g_NetAPI.SetCompress(1);
+        g_NetAPI.SetPorts(port, port);
+        if (g_NetAPI.OpenTcp(tcp))
+            return 0;
+        g_NetAPI.GetPort(&g_9dda40);
+        return 1;
+    case 4:
+        g_NetAPI.Open(2);
+        g_NetAPI.masteron = 0;
+        g_NetAPI.SetPortMode(1);
+        g_NetAPI.SetCompress(1);
+        g_NetAPI.SetPorts(port, port);
+        if (g_NetAPI.OpenTcp(tcp))
+            return 0;
+        g_NetAPI.GetPort(&g_9dda40);
+        return 1;
+    case 5:
+        g_NetAPI.Open(1);
+        if (g_NetAPI.OpenModem(modem))
+            return 0;
+        break;
+    case 6:
+        g_NetAPI.Open(1);
+        if (g_NetAPI.OpenSerial(serial))
+            return 0;
+        break;
+    default:
+        return 0;
+    }
+    return 1;
 }
 
 // 0x4a5860: the names of the teams ("Team Names" of the string table).

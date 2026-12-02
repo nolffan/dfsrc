@@ -737,3 +737,48 @@ void ServerCheckSpeed(SVRPLAYER *pl)
     else if (dz > (int)(limit * 786432.0f))
         SpeedCheat(pl, id, 0x12, dz);
 }
+
+extern "C" void UnitDisband(UNIT *unit);
+
+// Sends a text (message 0xf, kind 8) to the team (in the states 8, 9),
+// through a text buffer.
+static inline void SendUnitText(int team, char *text)
+{
+    TEXTBUF b;
+
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    g_SendTeam = team;
+    b.start = g_ServerMsg.data;
+    b.size = sizeof(g_ServerMsg.data);
+    b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    b.cur = g_ServerMsg.data + 1;
+    *b.start = 8;
+    TextBufAdd(&b, text);
+    g_ServerMsg.len = b.cur - b.start;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b29d0: the unit is disbanded: each of its players leaves it (a text
+// to the team for each), then the unit is freed.
+// near: retail keeps the kind 8 of the texts in bl for the whole function
+// and loads b.start before the difference (registers).
+void UnitDisband(UNIT *unit)
+{
+    char text[0x400];
+    SVRPLAYER *pl;
+    int i;
+
+    if (!unit)
+        return;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+        if (pl->used && pl->unknownadde0 && ((UNITNODE *)pl->unknownadde0)->unit == unit) {
+            sprintf(text, "Player #%ld \"%s\" has left unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+            SendUnitText(unit->kind, text);
+        }
+    sprintf(text, "Unit #%ld \"%s\" has been disbanded.", unit->id, unit->name);
+    SendUnitText(unit->kind, text);
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+        if (pl->used && pl->unknownadde0 && ((UNITNODE *)pl->unknownadde0)->unit == unit)
+            UnitRemove((UNITNODE **)&pl->unknownadde0);
+    UnitFree(&unit);
+}

@@ -433,6 +433,74 @@ void Unknown458090(OBJECT *obj, int fall, int b)
     obj->motion[4] = -RandomRange(0.15f, 0.35f);
 }
 
+extern int g_Unknowna0224c;                                  // 0xa0224c
+extern "C" {
+int AddRenderItem(int a, int b, int c, int d);               // 0x526070 (render.cpp)
+void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
+void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
+int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
+int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw);
+}
+void PlayAmbient(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0 (C++, as objtype.cpp)
+
+// 0x458240: the rotor of a helicopter (+0x18c its speed, +0x190 its
+// angle, +0x1d4 its acceleration, chosen at random once). It slows down
+// while the key of ctl+0x10 is key, else it speeds up to 0xcccccc0; draw:
+// its matrix and the render item of ctl+8 (+0x1c). In a network game it
+// returns 0 while it is not at full speed.
+int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
+{
+    VECTOR pos;
+    int r;
+    int n;
+
+    if (!obj || !ctl)
+        return 1;
+    if (!OBJ_FIELD(obj, int, 0x1d4)) {
+        r = rand() % 100;
+        if (r <= 33)
+            OBJ_FIELD(obj, int, 0x1d4) = 0x2d82d;
+        else
+            OBJ_FIELD(obj, int, 0x1d4) = r <= 66 ? 0x27d26 : 0x22221;
+    }
+    if (ctl->pos.z == key) {
+        if (OBJ_FIELD(obj, int, 0x18c)) {
+            OBJ_FIELD(obj, int, 0x18c) -= 0xb60b;
+            if (OBJ_FIELD(obj, int, 0x18c) < 0)
+                OBJ_FIELD(obj, int, 0x18c) = 0;
+        }
+    } else {
+        OBJ_FIELD(obj, int, 0x18c) += OBJ_FIELD(obj, int, 0x1d4);
+        if (OBJ_FIELD(obj, int, 0x18c) > 0xcccccc0)
+            OBJ_FIELD(obj, int, 0x18c) = 0xcccccc0;
+    }
+    OBJ_FIELD(obj, int, 0x190) += OBJ_FIELD(obj, int, 0x18c);
+    if (draw) {
+        if (!(obj->flags & 0x80000)) {
+            if (obj->unknown12c)
+                PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+            else if (obj->def && obj->def->unknown184)
+                PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+            else
+                PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+        }
+        n = OBJ_FIELD(obj, int, 0x18c) / 0xccc;
+        if (!OBJ_FIELD(ctl->pos.x, short, 0x1c))
+            OBJ_FIELD(ctl->pos.x, short, 0x1c) = AddRenderItem((int)obj, 0xc0000, 0xf0000, n);
+        if (OBJ_FIELD(ctl->pos.x, short, 0x1c))
+            MoveRenderItem(OBJ_FIELD(ctl->pos.x, unsigned short, 0x1c), (int)obj, &OBJ_FIELD(obj, MATRIX, 0x88), 0x1e0000, n);
+    }
+    if (g_Unknowna0224c && OBJ_FIELD(obj, unsigned int, 0x18c) > 0x28f5c27) {
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayAmbient(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, 0x10000, 0xffff, obj->motion);
+    }
+    if (g_Replay && OBJ_FIELD(obj, unsigned int, 0x18c) < 0xcccccc0) {
+        obj->pos.z = Unknown44d360(obj, 0);
+        return 0;
+    }
+    return 1;
+}
+
 // 0x458c20: the weapon that a vehicle has chosen (-1: none).
 int VehicleWeapon2(OBJECT *obj, int *out)
 {
@@ -514,6 +582,70 @@ void MoveDebris(DEBRIS *d)
     d->unknown14 += d->unknown2c;
 }
 
+extern void *g_a02080;                                       // 0xa02080, a sound
+extern void *g_a02088;                                       // 0xa02088, a sound
+extern "C" {
+int Unknown472290(VECTOR *pos, OBJECT *obj, int *out, int c);  // 0x472290
+void FallObject(OBJECT *obj);
+}
+
+// 0x459760: a destroyed object falls (it slows down in the water), with
+// a splash where it enters the water; on the ground (less the height of
+// its model) it stops. The place of the stop is the old place +0x54: the
+// new place is always the moved one.
+void FallObject(OBJECT *obj)
+{
+    MODEL *model;
+    int hit;
+    int h;
+    VECTOR to;
+
+    model = OBJ_FIELD(obj, MODEL *, 0x30) ? OBJ_FIELD(obj, MODEL *, 0x30) : (MODEL *)obj->unknown2c;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (obj->pos.z < g_WaterLevel) {
+        obj->motion[2] = -0x1000;
+        obj->motion[0] >>= 1;
+        obj->motion[1] >>= 1;
+    } else
+        obj->motion[2] -= 0x14e;
+    {
+        VECTOR p;
+
+        p = obj->pos;
+        p.z += obj->radius;
+        h = Unknown472290(&p, obj, &hit, obj->flags & 0x10);
+    }
+    if (model)
+        h -= abs(OBJ_FIELD(OBJ_FIELD(model->mesh, char *, 0x4c), int, 0x50));
+    to.x = obj->motion[0] + obj->pos.x;
+    to.y = obj->motion[1] + obj->pos.y;
+    to.z = obj->motion[2] + obj->pos.z;
+    MoveDeathEffects(obj);
+    if (to.z < g_WaterLevel && obj->pos.z > g_WaterLevel) {
+        VECTOR p;
+
+        p.x = to.x;
+        p.y = to.y;
+        p.z = g_WaterLevel;
+        SpawnEffect(0, 0, &p, g_e91e2c);
+        PlaySoundDelayed(g_a02080, &p, obj);
+    }
+    if (to.z <= h) {
+        StopObjectMove(obj);
+        obj->func224 = 0;
+        OBJ_FIELD(obj, int, 0x228) = 0;
+        obj->pos.z = h;
+        OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+        if (!hit)
+            Unknown5432e0(obj->pos.x, obj->pos.y, 7);
+        PlaySoundDelayed(g_a02088, &obj->pos, obj);
+        if (g_Replay)
+            Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+    }
+    obj->pos = to;
+    obj->flags &= ~0x80000;
+}
+
 // 0x45acf0: the death of a boat: it sinks (fn moves it) with a fireball
 // on the water.
 void DeathFireball(OBJECT *obj, int fn, int b)
@@ -543,6 +675,72 @@ void DeathFireball(OBJECT *obj, int fn, int b)
         OBJ_FIELD(obj, int, 0x78) = -OBJ_FIELD(obj, int, 0x78);
     }
     SpawnNamedEffect(0, 0, pos.x, pos.y, pos.z, "Effect_FireballOnly");
+}
+
+extern "C" void DeathSink(OBJECT *obj, int fn, int b);
+
+// 0x45b0c0: the death of a boat: fire and smoke at its place and at both
+// sides (half the width of its model to the left and to the right, on the
+// water), then it sinks and turns (fn moves it; with a carrier AI that has
+// a move function, fn replaces that one).
+void DeathSink(OBJECT *obj, int fn, int b)
+{
+    VECTOR v;
+    char *ai;
+    int model;
+    int w;
+
+    ai = OBJ_FIELD(obj, char *, 0x34);
+    GroundHeight(obj->pos.x, obj->pos.y);
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    model = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
+    if (!model)
+        return;
+    Unknown45b790(obj, fn, b);
+    Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0x41200000);
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    SpawnEffect(obj, 0, &obj->pos, g_e91df4);
+    SpawnEffect(obj, 0, &obj->pos, g_e91e20);
+    w = OBJ_FIELD(model, int, 0x60) >> 1;
+    v.x = w;
+    v.y = 0;
+    v.z = 0;
+    TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
+    v.z = g_WaterLevel;
+    SpawnEffect(obj, 0, &v, g_e91df0);
+    v.z = obj->pos.z + 0xc0000;
+    SpawnEffect(obj, 0, &v, g_e91e20);
+    v.x = -w;
+    v.y = 0;
+    v.z = 0;
+    TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
+    v.z = g_WaterLevel;
+    SpawnEffect(obj, 0, &v, g_e91df0);
+    SpawnEffect(obj, 0, &v, g_e91df4);
+    v.z = obj->pos.z + 0x80000;
+    SpawnEffect(obj, 0, &v, g_e91e20);
+    PlaySoundDelayed(g_a020a0, &obj->pos, obj);
+    if (*((char *)obj->def + 0x4f6) && ai) {
+        if (OBJ_FIELD(ai, int, 0x234))
+            OBJ_FIELD(ai, int, 0x234) = fn;
+        else
+            obj->func224 = (OBJFN)fn;
+    } else
+        obj->func224 = (OBJFN)fn;
+    OBJ_FIELD(obj, int, 0x228) = 0;
+    OBJ_FIELD(obj, int, 0x78) = RandomRange(0.5f, 1.0f) / 62;
+    OBJ_FIELD(obj, int, 0x80) = RandomRange(35.0f, 55.0f);
+    if (g_Frame & 1) {
+        OBJ_FIELD(obj, int, 0x80) = -OBJ_FIELD(obj, int, 0x80);
+        OBJ_FIELD(obj, int, 0x78) = -OBJ_FIELD(obj, int, 0x78);
+    }
 }
 
 // 0x45ae00: the death of a vehicle that falls and turns (fn moves it).
@@ -729,6 +927,79 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
     DrawModels(part, g_DrawMatrices);
 }
 
+extern int g_AnimFrame;                                      // 0xbe8b74
+extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+extern "C" {
+void TranslationMatrix(MATRIX *m, int x, int y, int z);      // 0x55ea30 (fixmath.cpp)
+void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);           // 0x55ea70 (fixmath.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+void DrawModels2(char *model, FMATRIX *m);                   // 0x4ffba0
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
+void DrawVehicle(char *model, int unused, OBJECT *obj, int lod);
+}
+
+// 0x458e30: the draw of a vehicle with the model of the level lod: the
+// frame of its animation, the matrix of its place (from its first part
+// that is not gone, when parts are gone), the parts that are gone hidden,
+// the matrix of the weapon it has chosen, then its muzzle flash.
+void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
+{
+    MATRIX m;
+    FMATRIX f;
+    MATRIX t;
+    MATRIX r;
+    FMATRIX *mats;
+    char *part;
+    int first;
+    int i;
+    int w;
+
+    ObjectLight2(obj);
+    if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
+        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+    }
+    if (obj->partmask) {
+        first = 0;
+        for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+            if (!(obj->partmask & (1 << i))) {
+                first = i;
+                break;
+            }
+        part = OBJ_FIELD(((MODEL *)(OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c))->mesh, char *, 0x4c) + first * 0x80;
+        TranslationMatrix(&t, -OBJ_FIELD(part, int, 0x34), -OBJ_FIELD(part, int, 0x38), -OBJ_FIELD(part, int, 0x3c));
+        if (obj->unknown12c)
+            PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&m, &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&m, &obj->place);
+        MulMatrix(&m, &t, &r);
+        FMatrixFrom(&f, &r);
+    } else
+        FPlaceMatrix(&f, &obj->place);
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        g_DrawMatrices[i] = f;
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        if (obj->partmask & (1 << i))
+            g_DrawMatrices[i].m[15] = 0.0f;
+    mats = GetUnknownbe96e0();
+    w = VehicleWeapon2(obj, 0);
+    if (w != -1 && mats) {
+        if (w < OBJ_FIELD(model, int, 0x10))
+            mats[w] = g_DrawMatrices[w];
+        else
+            mats[w] = g_DrawMatrices[0];
+    }
+    if (OBJ_FIELD(model, unsigned char, 0x50) & 1)
+        DrawModels2(model, g_DrawMatrices);
+    else
+        DrawModels(model, g_DrawMatrices);
+    DrawVehicleFlash(obj, lod);
+    g_AnimFrame = 0;
+}
+
+
 // 0x455c50: the riders of a vehicle move with it: each takes the place of
 // its seat (and the speed of the vehicle while it lives).
 // near: scheduling (retail loads the rider for its test before the store
@@ -824,4 +1095,63 @@ void DeathBridge(OBJECT *obj, int a, int b)
         TransformDir((MATRIX *)((char *)obj + 0x88), &v, &p.dir);
         SpawnParticle(&p, 0);
     }
+}
+
+extern "C" {
+FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);  // 0x4fd850
+void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void PlaceOnCarrier(OBJECT *obj, OBJECT *carrier);
+}
+
+// 0x45c100: an object that another one carries takes the place and the
+// roll of its seat (the user point obj+0x144 of the model of the carrier,
+// on its part +0x18); it keeps its yaw and its pitch.
+void PlaceOnCarrier(OBJECT *obj, OBJECT *carrier)
+{
+    FMATRIX mats[64];
+    MATRIX m;
+    VECTOR v;
+    MODEL *model;
+    USERPOINT *pt;
+    MESHSET *set;
+    FMATRIX *parts;
+    PLACE *place;
+    int yaw, pitch;
+    int i;
+
+    if (!obj || !carrier)
+        return;
+    if (obj->flags & 4)
+        return;
+    model = carrier->model;
+    if (!model)
+        return;
+    if (!OBJ_FIELD(obj, char, 0x144))
+        return;
+    place = &obj->place;
+    pitch = place->angle.y;
+    yaw = place->angle.x;
+    pt = &model->points[OBJ_FIELD(obj, char, 0x144) - 1];
+    if (!(carrier->flags & 0x80000)) {
+        if (carrier->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(carrier, MATRIX, 0x88), &carrier->place, carrier->unknown12c);
+        else if (carrier->def && OBJ_FIELD(carrier->def, int, 0x184))
+            PlaceMatrixEx(&OBJ_FIELD(carrier, MATRIX, 0x88), &carrier->place, OBJ_FIELD(carrier->def, int, 0x184));
+        else
+            PlaceMatrix(&OBJ_FIELD(carrier, MATRIX, 0x88), &carrier->place);
+    }
+    FMatrixFrom(&mats[0], &OBJ_FIELD(carrier, MATRIX, 0x88));
+    set = model->set;
+    for (i = 1; i < set->numgroups; i++)
+        mats[i] = mats[0];
+    parts = AnimateParts(set, mats, 0);
+    MatrixFromF(&m, &parts[OBJ_FIELD(pt, int, 0x18)]);
+    v.x = pt->pos.x;
+    v.y = pt->pos.y;
+    v.z = pt->pos.z;
+    TransformPoint(&m, &v, &v);
+    CopyMatrix(place, &m);
+    place->pos = v;
+    place->angle.x = yaw;
+    place->angle.y = pitch;
 }

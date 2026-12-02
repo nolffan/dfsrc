@@ -29,6 +29,177 @@ SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortli
 void FreeSortList(void **list);                              // 0x4bd260 (sortlist.cpp)
 int EventPriority(EVENTREC *r, SVRPLAYER *pl);               // 0x4a33d0 (srvgame.cpp)
 void ServerSendEvents(SVRPLAYER *pl);
+int MaxHealth(OBJECT *obj);                                  // 0x441b90 (dlgitems.cpp)
+void ServerSendObjects(SVRPLAYER *pl);
+void Unknown4ae850(SVRPLAYER *pl);                           // 0x4ae850
+int BuildRoundData(OBJECT *o, char *msg, int size, int n, int *len); // 0x485a40 (novaworld.cpp)
+void ServerTeamHurt(OBJECT *obj, OBJECT *src);
+void ServerTeamKill(OBJECT *obj, OBJECT *src);
+void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
+}
+
+// The player of the object obj, or 0 (a count down).
+static inline SVRPLAYER *PlayerOf(OBJECT *obj)
+{
+    SVRPLAYER *pl;
+    int n;
+
+    if (obj && g_Server)
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used && pl->obj == obj)
+                return pl;
+    return 0;
+}
+
+// 0x4aec00: the status of the player pl (message 5) and the soldiers of
+// the other players in the game, the 10 of the largest keys first
+// (message 0x12 for each).
+// near: retail loads len into ecx and copies it to eax for the end of the
+// message; ours loads eax (registers).
+void ServerSendObjects(SVRPLAYER *pl)
+{
+    char buf[0x400];
+    int len;
+    int i;
+    SORTENTRY *e;
+    SVRPLAYER *o;
+    int n;
+    char *p;
+
+    if (!pl->used)
+        return;
+    if (pl->bot)
+        return;
+    if (!pl->obj)
+        return;
+    if (pl->state != 8)
+        return;
+    g_ServerCounts.a = pl->obj->pos.x;
+    g_ServerCounts.b = pl->obj->pos.y;
+    g_ServerCounts.c = pl->obj->pos.z;
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    g_ServerMsg.len = BuildPlayerStatus(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
+    ServerSend(5, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+    Unknown4ae850(pl);
+    n = g_Server->count;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < n)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(n);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    for (i = 0, o = g_Server->players; i < g_Server->count; i++, o++)
+        if (o->used && o->state == 8 && o->obj && !(o->obj->flags & 2) && o != pl && o->obj != pl->obj)
+            ((SORTLIST *)g_9ed5fc)->Add(OBJ_FIELD(o, int, 0xadb38), (int)o, (int)o->obj, 0);
+    ((SORTLIST *)g_9ed5fc)->SortDown();
+    for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
+        OBJECT *obj;
+
+        if (i >= 10)
+            break;
+        obj = (OBJECT *)e->b;
+        p = g_ServerMsg.data;
+        if (BuildRoundData(obj, buf, sizeof(buf), 0xb, &len) >= 0 && len <= 0x400) {
+            memcpy(p, buf, len);
+            p += len;
+        }
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        if (g_ServerMsg.len > 0) {
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            ServerSend(0x12, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+        }
+    }
+}
+
+// 0x4aee40: the soldier obj of a player was killed by the soldier src of
+// a player of its team. A medic (the classes 6 and 10) revives it, if its
+// player can be revived: message 0x51 to the team, the scores, message
+// 0x37 to the player and message 0x19 to the players in the game.
+void ServerTeamKill(OBJECT *obj, OBJECT *src)
+{
+    SVRPLAYER *pl, *from;
+    char *p;
+
+    pl = PlayerOf(obj);
+    if (!pl)
+        return;
+    from = PlayerOf(src);
+    if (!from)
+        return;
+    if (OBJ_FIELD(src, int, 0x244) != 6 && OBJ_FIELD(src, int, 0x244) != 10)
+        return;
+    if (!pl->unknown78)
+        return;
+    if (OBJ_FIELD(pl, int, 0x7c) && !pl->unknown68c9)
+        return;
+    if (obj->explosion == (int)src || obj->explosion == (int)obj)
+        return;
+    OBJ_FIELD(obj, int, 0x248) = 1;
+    pl->unknownada44 = 1;
+    pl->unknown78 = 0;
+    pl->unknown70 = 0;
+    g_SendFlags = SEND_TEAM | SEND_STATE89 | SEND_CLASS;
+    g_SendTeam = pl->obj->side;
+    p = g_ServerMsg.data;
+    *(short *)p = OBJINDEX(obj);
+    p += 2;
+    *p++ = 0;
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    ScoreEvent(g_9f21a4, src, 5, 0, 0);
+    ScoreEvent(g_9f21a4, obj, 6, 0, 0);
+    OBJ_FIELD(obj, PLACE, 0x24c) = obj->place;
+    OBJ_FIELD(obj, int, 0x254) += 0x4000;
+    OBJ_FIELD(obj, short, 0x264) = OBJINDEX(src);
+    pl->unknown78 = 0;
+    pl->unknown68c9 = 0;
+    OBJ_FIELD(obj, int, 0xf8) = 1;
+    ServerSendObjects(pl);
+    g_SendFlags = SEND_PLAYER | SEND_STATE89;
+    g_SendPlayer = pl;
+    p = g_ServerMsg.data;
+    if (p < g_ServerMsg.data + sizeof(g_ServerMsg.data)) {
+    }
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x37, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    ServerSyncStart(pl, 1);
+    if (from->unknownaee24 || from->unknownaee28)
+        return;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x26,
+        OBJINDEX(obj), OBJINDEX(src), obj->pos.x, obj->pos.y);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4af0d0: the soldier obj of a player was hurt by the soldier src of a
+// player of its team. A soldier of the classes 6 and 10 (the medics)
+// heals it to its full health (message 0x19 to the players in the game).
+void ServerTeamHurt(OBJECT *obj, OBJECT *src)
+{
+    SVRPLAYER *pl, *from;
+
+    if (!obj->def)
+        return;
+    from = PlayerOf(src);
+    if (!from)
+        return;
+    if (from->charid != 6 && from->charid != 10)
+        return;
+    pl = PlayerOf(obj);
+    if (!pl)
+        return;
+    obj->health = MaxHealth(obj);
+    ServerSendObjects(pl);
+    if (from->unknownaee24 || from->unknownaee28)
+        return;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x2d,
+        OBJINDEX(obj), OBJINDEX(src), obj->pos.x, obj->pos.y);
+    ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x4af590: the events since the last call that are not of the soldier

@@ -209,7 +209,7 @@ int ServerPlayerReady(SVRPLAYER *pl, int t)
 extern "C" {
 int CharAttrCheck(char id, int crc);                         // 0x419130
 void ServerLogLine(char *text);                              // 0x499080
-int Unknown485a40(int a, char *buf, int size, int b, int *len); // 0x485a40
+int BuildRoundData(int a, char *buf, int size, int b, int *len); // 0x485a40
 int ReadBytes(void *dst, char *src, int n);                  // 0x422ca0
 void ReloadWeapon(OBJECT *obj, int n);                       // 0x4c9e10
 }
@@ -490,6 +490,42 @@ inline void SendLenToPlayer(SVRPLAYER *pl, int type)
     g_SendFlags = SEND_PLAYER;
     g_SendPlayer = pl;
     ServerSend(type, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x49bf30: the answer of a player to a ping (its number and the time of
+// the client). After two answers, the times of the client and of the
+// server are compared: a client whose clock goes more than 3% faster
+// starts the measure again only when it is not too fast.
+// near: retail keeps the increment of the first read (add $4; mov (%eax))
+// and computes now - pingsent in another register.
+void ServerPingAnswer(SVRPLAYER *pl, char *msg)
+{
+    char *p = msg;
+    int id, t;
+    unsigned int now;
+
+    id = MSGREADU(p, int);
+    t = *(int *)p;
+    pl->unknownada74 = 0;
+    if (!pl->pingsent || pl->pingid != id)
+        return;
+    if (!pl->unknownada64)
+        pl->unknownada64 = t;
+    if (!pl->unknownada68) {
+        pl->unknownada68 = t;
+        return;
+    }
+    pl->unknownada6c = t;
+    now = GetTickCount();
+    pl->unknownada60 = now;
+    if ((unsigned)(pl->unknownada6c - pl->unknownada68) > (unsigned)(int)((now - pl->pingsent) * 1.03f))
+        return;
+    if ((unsigned)(pl->unknownada6c - pl->unknownada64) > (unsigned)(int)((now - pl->pingfirst) * 1.03f))
+        return;
+    pl->unknownada68 = 0;
+    pl->unknownada6c = 0;
+    pl->pingsent = 0;
+    pl->unknownada60 = 0;
 }
 
 // 0x49c020: a player asks for the information of the player msg[0]
@@ -821,7 +857,7 @@ inline void PutData(char *&p, char *end, char *src, int n)
     }
 }
 
-// 0x49e130: a coded block (Unknown485a40) as the message.
+// 0x49e130: a coded block (BuildRoundData) as the message.
 int BuildCoded(char *buf, int size, int a, int b)
 {
     char *p = buf;
@@ -829,7 +865,7 @@ int BuildCoded(char *buf, int size, int a, int b)
     char tmp[0x400];
     int len;
 
-    if (Unknown485a40(a, tmp, sizeof(tmp), b, &len) >= 0)
+    if (BuildRoundData(a, tmp, sizeof(tmp), b, &len) >= 0)
         PutData(p, end, tmp, len);
     return p - buf;
 }
