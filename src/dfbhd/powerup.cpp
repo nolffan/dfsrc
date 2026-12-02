@@ -17,7 +17,7 @@ void NullUpdate(OBJECT *obj);                                // 0x402300
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from); // 0x4c90e0
 void ServerGiveWeapon(OBJECT *obj, OBJECT *owner);           // 0x4a6c00
 void PlayerAmmoPowerup(OBJECT *obj);                         // 0x488150
-void Unknown441b30(OBJECT *obj);                             // 0x441b30
+void HealObject(OBJECT *obj);                             // 0x441b30
 int AddTimedSound(int sound, int time);                      // 0x4be220
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
 int AddAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd6e0
@@ -216,7 +216,7 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         PlayerAmmoPowerup(taker);
     if (p->health == -1) {
         health = taker->health;
-        Unknown441b30(taker);
+        HealObject(taker);
         if (health == taker->health) {
             if (taker == g_PlayerState.player && AddTimedSound(g_SoundBank, 0xba))
                 PlaySound2(g_SoundBank, &g_PlayerState.player->pos);
@@ -224,7 +224,7 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         }
     } else if (p->health > 0) {
         health = taker->health;
-        Unknown441b30(taker);
+        HealObject(taker);
         if (health < taker->health)
             taker->health = health + (short)p->health;
         else {

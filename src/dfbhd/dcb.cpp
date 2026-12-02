@@ -144,20 +144,20 @@ void MsgRespawnObj(int from, char *msg);
 void Unknown442c70(void);                                    // 0x442c70
 void Unknown4bd120(void);                                    // 0x4bd120
 void Unknown43e2f0(OBJECT *obj, int a);                      // 0x43e2f0
-void Unknown441b30(OBJECT *obj);                             // 0x441b30
+void HealObject(OBJECT *obj);                             // 0x441b30
 void Unknown467880(void);                                    // 0x467880
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 void Unknown4da470(char *dst, char *name);                   // 0x4da470
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
 void Unknown4c9160(WEAPON *slots, OBJECT *obj, char *name);  // 0x4c9160
-void Unknown4c94b0(WEAPON *slots, int *ammo, int a);         // 0x4c94b0
+void SlotsAmmo(WEAPON *slots, int *ammo, int a);         // 0x4c94b0
 void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
 void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c90a0
 void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c9060
 int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90
 void Unknown500f90(void);                                    // 0x500f90
 void Unknown489570(int a);                                   // 0x489570
-void Unknown487270(WEAPON *w);                               // 0x487270
+void SelectWeapon(WEAPON *w);                               // 0x487270
 void Unknown489200(void);                                    // 0x489200
 int BuildPosMsg(int *buf, int size, int *pos);               // 0x4280a0
 void MsgShot(int from, char *msg);
@@ -1280,7 +1280,7 @@ void MsgRespawnObj(int from, char *msg)
             OBJF(obj, OBJFN, 0x228) = OBJF(obj->def, OBJFN, 0x130);
             obj->partmask = 0;
             obj->health = 1;
-            Unknown441b30(obj);
+            HealObject(obj);
             obj->aim.y = y;
             obj->pos.y = y;
             obj->aim.z = z;
@@ -1321,7 +1321,7 @@ void MsgRespawnObj(int from, char *msg)
         obj->partmask = 0;
         obj->health = 1;
         OBJF(obj, int, 0x100) = 0;
-        Unknown441b30(obj);
+        HealObject(obj);
         if (OBJF(obj->def, OBJFN1, 0x11c))
             OBJF(obj->def, OBJFN1, 0x11c)(obj);
     }
@@ -1331,7 +1331,7 @@ void MsgRespawnObj(int from, char *msg)
             Unknown4da470((char *)ammo + 0x5ea0, "WPN_CAR15AUTO");
             ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);
             Unknown4c9160((WEAPON *)((char *)ammo + 0xe0), obj, (char *)ammo + 0x5ea0);
-            Unknown4c94b0((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
+            SlotsAmmo((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
             ReloadWeapons(ammo->slots, (WEAPON *)((char *)ammo + 0xe0), obj);
         } else if (g_Player == obj) {
             SaveWeapons(g_96c298, g_96c2a0);
@@ -1339,14 +1339,14 @@ void MsgRespawnObj(int from, char *msg)
             memset(g_SlotAmmo, 0, sizeof(g_SlotAmmo));
             ClearWeapons(g_96c298, obj);
             Unknown4c9160(g_96c298, obj, g_96c774);
-            Unknown4c94b0(g_96c298, g_Ammo, OBJF(g_Player, int, 0x244));
+            SlotsAmmo(g_96c298, g_Ammo, OBJF(g_Player, int, 0x244));
             ReloadWeapons(g_SlotAmmo, g_96c298, obj);
             LoadWeapons(g_96c298, g_96c2a0);
         }
         if (g_Player == obj) {
             Unknown500f90();
             Unknown489570(g_96c3dc);
-            Unknown487270(OBJF(g_Player, WEAPON *, 0xdc));
+            SelectWeapon(OBJF(g_Player, WEAPON *, 0xdc));
             g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
         }
     } else {
@@ -1354,7 +1354,7 @@ void MsgRespawnObj(int from, char *msg)
         if (g_Player == obj) {
             Unknown500f90();
             Unknown489570(g_96c3dc);
-            Unknown487270(OBJF(g_Player, WEAPON *, 0xdc));
+            SelectWeapon(OBJF(g_Player, WEAPON *, 0xdc));
             g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
         }
     }

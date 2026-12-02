@@ -18,7 +18,7 @@ void MsgGameOver(int from, char *msg);
 void ClearFarp(void);                                    // 0x449410
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Unknown51a2b0(void);                                    // 0x51a2b0
-void Unknown4890f0(void);                                    // 0x4890f0
+void NearestFlagBase(void);                                    // 0x4890f0
 void Unknown43d420(OBJECT *obj);                             // 0x43d420
 void Unknown43d310(OBJECT *obj, OBJECT *holder);             // 0x43d310
 void FreeObject(OBJECT *obj);                             // 0x4418b0
@@ -342,7 +342,7 @@ void MsgPlayerState(int from, char *msg)
         if (!holder || !(obj = &g_Objects[holder - 1])->def)
             obj = 0;
         else if (obj && !g_Player->holder && (g_GameType == 7 || g_GameType == 8))
-            Unknown4890f0();
+            NearestFlagBase();
         if (g_Player->holder != obj) {
             if (g_Player->holder)
                 Unknown43d420(g_Player);

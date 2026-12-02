@@ -83,7 +83,7 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void DropObject(OBJECT *obj);                                // 0x43d420
 void TakeObject(OBJECT *holder, OBJECT *obj);                // 0x43d310
-void Unknown4890f0(void);                                    // 0x4890f0
+void NearestFlagBase(void);                                    // 0x4890f0
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void ShowText(char *text, int color, int time);              // 0x462cb0
@@ -692,7 +692,7 @@ void MsgCarried(int from, char *msg)
                 if (!OBJF(obj, OBJECT *, 0x134)) {
                     TakeObject(h, obj);
                     if (g_Player && h == g_Player && (g_GameType == 7 || g_GameType == 8))
-                        Unknown4890f0();
+                        NearestFlagBase();
                 }
             }
             if (OBJF(obj, OBJECT *, 0x134)->holder != obj)
