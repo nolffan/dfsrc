@@ -20,6 +20,103 @@ CHATLINE g_ChatHist[16];                                     // 0x8723b8
 ASK g_Ask;                                                   // 0x879a0c
 unsigned int g_LastChat;                                     // 0x879b50
 
+int g_872360;                                                // 0x872360
+int g_872364;                                                // 0x872364
+int g_ControlKeys;                                           // 0x87236c
+int g_PlayerRec872368;                                       // 0x872368, the replay file has ended
+short g_CmdAxes[8];                                          // 0x872384
+CMDREC g_ReplayRec;                                          // 0x8723a4, the next command of the replay file
+
+extern "C" {
+void Unknown463570(int target);                              // 0x463570
+void Unknown45fdf0(int target);                              // 0x45fdf0 (pilot.cpp)
+void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
+}
+
+// 0x461f90: the commands of the frame: those of the keys, the joystick and
+// the mouse, then those that wait for this frame (and those of the replay
+// file, which are written to the record file). near: retail clears the
+// bits of g_ControlKeys through edi (a load, and, store) and keeps frame
+// in edi and the zero in esi; ours uses `andl` on the global and the other
+// registers. 0x872360..0x872394 are perhaps one structure.
+void Unknown461f90(int frame)
+{
+    CMDREC rec;
+    int a, b, c, flag;
+    int cmd;
+    int n, i;
+
+    g_ControlKeys &= ~0x50;
+    g_872360 = 0;
+    g_872364 = 0;
+    g_CmdAxes[0] = 0;
+    g_CmdAxes[1] = 0;
+    g_CmdAxes[2] = 0;
+    g_CmdAxes[3] = 0;
+    g_CmdAxes[5] = 0;
+    g_CmdAxes[6] = 0;
+    g_CmdAxes[7] = 0;
+    Unknown463570(frame);
+    if (!g_CmdReplay) {
+        Unknown45fdf0(frame);
+        JoyCommands(frame);
+    }
+    if (key_ScrollLock())
+        QueueCommand(0x98, frame, 0, 1, 1);
+    if (!g_Ask.active)
+        HeldKeyCommands(frame);
+    for (; g_Cmds2.count; g_Cmds2.count--) {
+        QueueCommand(g_Cmds2.cmds[0].cmd, frame, g_Cmds2.cmds[0].a, g_Cmds2.cmds[0].b, 0xffffeeee);
+        for (i = 0; i < g_Cmds2.count - 1; i++)
+            g_Cmds2.cmds[i] = g_Cmds2.cmds[i + 1];
+    }
+    for (;;) {
+        n = 0;
+        if (!frame) {
+            n = g_Cmds.count;
+        } else {
+            for (i = 0; i < g_Cmds.count; i++) {
+                if (g_Cmds.cmds[i].target > frame)
+                    break;
+                n++;
+            }
+        }
+        if (!n)
+            break;
+        if (g_Cmds.count) {
+            a = g_Cmds.cmds[0].a;
+            cmd = g_Cmds.cmds[0].cmd;
+            b = g_Cmds.cmds[0].b;
+            flag = (unsigned)cmd >> 31;
+            c = g_Cmds.cmds[0].c;
+            cmd &= 0x7fffffff;
+            for (i = 0; i < g_Cmds.count - 1; i++)
+                g_Cmds.cmds[i] = g_Cmds.cmds[i + 1];
+            g_Cmds.count--;
+        }
+        DoCommand(cmd, a, b, c, flag);
+    }
+    if (g_CmdReplay && !g_PlayerRec872368) {
+        while (frame >= g_ReplayRec.target) {
+            if (g_CmdRecord) {
+                rec.cmd = cmd;
+                rec.target = frame;
+                rec.a = a;
+                rec.b = b;
+                rec.c = c;
+                fwrite(&rec, sizeof(rec), 1, g_CmdRecord);
+            }
+            DoCommand(g_ReplayRec.cmd, g_ReplayRec.a, g_ReplayRec.b, g_ReplayRec.c, 0);
+            if (!fread(&g_ReplayRec, sizeof(g_ReplayRec), 1, g_CmdReplay)) {
+                g_PlayerRec872368 = 1;
+                break;
+            }
+        }
+    }
+    if (g_PlayerState.player->def && *(void (**)(void))((char *)g_PlayerState.player->def + 0x14c))
+        (*(void (**)(void))((char *)g_PlayerState.player->def + 0x14c))();
+}
+
 // 0x462230: forgets the keys and the commands that wait.
 void ResetCommands(void)
 {

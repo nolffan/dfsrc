@@ -101,17 +101,14 @@ void GetSky(SKYINFO *sky)
 // blue, then alpha).
 void InitColorFade(COLORFADE *f)
 {
-    union {
-        DWORD c;
-        unsigned char b[4];
-    } u;
+    DWORD c;
 
-    u.c = f->color;
-    f->cur = u.c;
-    f->v[2] = u.b[2] << 20;
-    f->v[1] = u.b[1] << 20;
-    f->v[0] = u.b[0] << 20;
-    f->v[3] = u.b[3] << 20;
+    c = f->color;
+    f->cur = c;
+    f->v[2] = ((unsigned char *)&c)[2] << 20;
+    f->v[1] = ((unsigned char *)&c)[1] << 20;
+    f->v[0] = ((unsigned char *)&c)[0] << 20;
+    f->v[3] = ((unsigned char *)&c)[3] << 20;
     f->time = 0;
     f->d[3] = 0x2800000;
     f->d[2] = 0x2800000;
@@ -143,6 +140,39 @@ void ResetSkyColors(void)
     g_Sky.unknown2a4 = 0;
     g_Sky.unknown2a0 = 0;
     g_Sky.unknown2b4 = 0x12333333;
+}
+
+extern "C" void Unknown4f56e0(void);                         // 0x4f56e0
+
+// 0x4f50c0: the fades of the sky start at their colours, the values of
+// the sky are at their targets, and the sky runs 255 frames. VC6 inlines
+// the first seven InitColorFade and calls the last three (only with the
+// byte reads of InitColorFade written as casts: the union form makes it
+// larger, and VC6 inlines six).
+void Unknown4f50c0(void)
+{
+    int i;
+
+    InitColorFade(&g_Sky.fades[3]);
+    InitColorFade(&g_Sky.fades[4]);
+    InitColorFade(&g_Sky.fades[5]);
+    InitColorFade(&g_Sky.fades[6]);
+    InitColorFade(&g_Sky.fades[7]);
+    InitColorFade(&g_Sky.fades[0]);
+    InitColorFade(&g_Sky.fades[1]);
+    InitColorFade(&g_Sky.fades[2]);
+    InitColorFade(&g_Sky.fades[8]);
+    InitColorFade(&g_Sky.fades[9]);
+    g_Sky.unknown280 = g_Sky.unknown284;
+    g_Sky.unknown270 = g_Sky.unknown274;
+    g_Sky.unknown26c = 0x3e80000;
+    g_Sky.loddist = g_Sky.unknown28c;
+    g_Sky.unknown290 = g_Sky.unknown294;
+    g_Sky.hullmargin = g_Sky.unknown268;
+    g_LastFogEnd = 0;
+    g_LastLodDist = 0;
+    for (i = 0; i < 255; i++)
+        Unknown4f56e0();
 }
 
 // 0x4f5450: the fog and the distance of the far terrain, when they

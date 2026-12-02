@@ -17,7 +17,19 @@ int file_ExistsEx(char *name);                               // 0x564200
 int file_OpenEx(char *name);                                 // 0x564380
 int file_ReadEx(void *buf, int size);                        // 0x564610
 int file_FileSizeEx(char *name);                             // 0x5646d0
+int file_SeekEx(int offset, int whence);                     // 0x564670
+void *fmem_TempAlloc(int size);                              // 0x563980
+void fmem_TempFree(void *p);                                 // 0x5639f0
 }
+
+// The header of a .pcx file (as much as the loader reads).
+struct PCXHEAD {
+    char manufacturer, version, encoding, bits;
+    short xmin, ymin, xmax, ymax;               // +0x04
+    char unknown0c[0x42 - 0x0c];
+    unsigned short bpl;                         // +0x42, the bytes of a line
+    short unknown44;
+};
 
 // The initialisers 0x4ebea0 and 0x4ebeb0 are only `ret`: two globals of
 // classes with empty constructors (not known yet).
@@ -249,6 +261,85 @@ void SetImageInfo(IMAGEFILE *img, char *path)
     img->hmask = 0;
     for (i = 0; i < img->hbits; i++)
         img->hmask |= 1 << i;
+}
+
+// 0x4ec9e0: a .pcx file of 8-bit pixels and its palette (as 32-bit
+// colours after the pixels). 1: there is no file; 2: no memory; 3: not
+// 8 bits. near: retail keeps pic in edi and the zero in esi (thus it loads
+// pic again after the memset, and g gets a slot of its own); ours the
+// reverse.
+int LoadPcxPicture(PICTURE *pic, char *name)
+{
+    unsigned char g;
+    char mark;
+    int pos;
+    int x;
+    unsigned char *buf;
+    int y;
+    unsigned char n;
+    unsigned char *line;
+    PCXHEAD h;
+    unsigned char r, b, c;
+    int size, i, j;
+
+    if (!file_ExistsEx(name))
+        return 1;
+    file_OpenEx(name);
+    file_ReadEx(&h, sizeof(h));
+    if (pic->data) {
+        fmem_Free(pic->data);
+        pic->data = 0;
+    }
+    if (h.bits != 8)
+        return 3;
+    pic->width = h.xmax - h.xmin + 1;
+    pic->height = h.ymax - h.ymin + 1;
+    pic->size = pic->width * pic->height;
+    pic->flags = 0;
+    pic->data = (unsigned char *)fmem_Alloc(pic->size + 0x400, 0x20, 0);
+    if (!pic->data)
+        return 2;
+    pic->pal = pic->data + pic->size;
+    file_SeekEx(-0x301, 2);
+    file_ReadEx(&mark, 1);
+    file_ReadEx(pic->pal, 0x300);
+    file_CloseEx();
+    for (i = 0x2fd, j = 0x3fc; i >= 0; i -= 3, j -= 4) {
+        r = pic->pal[i];
+        g = pic->pal[i + 1];
+        b = pic->pal[i + 2];
+        pic->pal[j] = b;
+        pic->pal[j + 1] = g;
+        pic->pal[j + 2] = r;
+        pic->pal[j + 3] = 0;
+    }
+    size = file_FileSizeEx(name);
+    buf = (unsigned char *)fmem_TempAlloc(size);
+    if (!buf)
+        return 2;
+    file_OpenEx(name);
+    file_ReadEx(buf, size);
+    file_CloseEx();
+    pos = 0x80;
+    for (y = 0; y < pic->height; y++) {
+        line = pic->data + pic->width * y;
+        for (x = 0; x < h.bpl; ) {
+            c = buf[pos++];
+            if ((c & 0xc0) == 0xc0) {
+                n = c & 0x3f;
+                c = buf[pos++];
+                if (n > 0) {
+                    memset(line + x, c, n);
+                    x += n;
+                }
+            } else {
+                line[x++] = c;
+            }
+        }
+    }
+    fmem_TempFree(buf);
+    SetPictureInfo(pic, name);
+    return 0;
 }
 
 // 0x4ecc20: the whole file in memory. 1: there is no file; 2: no memory.

@@ -215,15 +215,16 @@ struct SKYINFO {
     char unknown260[0x264 - 0x260];
     int hullmargin;                             // +0x264, the end of the fog; added to the radius of a hull
     int unknown268;                             // +0x268
-    char unknown26c[0x274 - 0x26c];
+    int unknown26c;                             // +0x26c
+    int unknown270;                             // +0x270
     int unknown274;                             // +0x274
     char unknown278[0x27c - 0x278];
     int unknown27c;                             // +0x27c
-    char unknown280[0x284 - 0x280];
+    int unknown280;                             // +0x280
     int unknown284;                             // +0x284
     int loddist;                                // +0x288
     int unknown28c;                             // +0x28c
-    char unknown290[0x294 - 0x290];
+    int unknown290;                             // +0x290
     int unknown294;                             // +0x294
     int unknown298;                             // +0x298
     int unknown29c;                             // +0x29c
@@ -314,7 +315,7 @@ struct PICTURE {
     short wbits;                                // +0x24
     short hbits;                                // +0x26
     unsigned char *data;                        // +0x28
-    int unknown2c;                              // +0x2c
+    unsigned char *pal;                         // +0x2c, the palette of a PCX picture (after the pixels)
 };
 
 // The image file of the C library's C files (nlib.h declares it for C).
