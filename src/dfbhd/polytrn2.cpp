@@ -96,6 +96,8 @@ unsigned char *g_QuadHeights[16];                            // 0xe6f278, for ea
 
 // 0x539860: the root of the quad tree of a block of size x size; the
 // leaves are the tiles of size min.
+// near: the FPU schedule (retail keeps x0 and z0 on the FPU stack and has
+// one more local).
 QUADNODE::QUADNODE(int size, int min, int x, int y)
 {
     float dx, dy, dz;
@@ -132,6 +134,7 @@ QUADNODE::QUADNODE(int size, int min, int x, int y)
 
 // 0x539a70: a node of the level g_QuadLevel; it is split until its size is
 // half the size of a tile.
+// near: as the root (the FPU schedule; the order of the first stores).
 QUADNODE::QUADNODE(int size, int x, int y)
 {
     unsigned char *h;

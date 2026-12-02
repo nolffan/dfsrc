@@ -168,6 +168,8 @@ extern "C" OBJECT *AttachScan(OBJECT *obj);                  // 0x44ca30 (attach
 // 0x450e20: a mode of a vehicle: it attacks its target, as VehAttack,
 // and keeps away from the front of the target (it turns its speed back when
 // both face each other).
+// near: registers of the two differences of the positions, and the shape
+// of the limits of the speed (retail tests the sign with `test`).
 int VehAttack2(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -293,6 +295,8 @@ int VehAttack2(OBJECT *obj)
 // state; near (p+0x80) it takes the height of the target and, nearer
 // (p+0x7c), its speed. Without a target it turns to the left, flies on and
 // turns to the right.
+// near: retail loads p+0x9c and ai+0xd0 into two registers after the
+// call of GroundAround (the schedule of one sum).
 int VehAttack(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);

@@ -329,6 +329,9 @@ void SetVehMode(VEHAI *ai, int mode)
 // state 7 flies with the speed and height of the patrol (def+0xcc), the
 // others with those of the combat (def+0xd8). At the end of a path that
 // does not loop it stops.
+// near: retail loads def+0xe8 into ecx and compares the height in memory;
+// VC6 folds our int load into the add (a char load gives all the rest of
+// retail's code). PlaneUpdate 0x44e810 has the same difference.
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai)
 {
     char *def = ai->def;
@@ -495,6 +498,7 @@ extern char g_626530[];                                      // 0x626530
 // escorts (bit 4), or a helicopter, goes to its attack state; a dead one
 // falls (the command 4, or 3 on the ground). Else it turns to its target
 // (or away from the side of it) with a mode that the angle chooses.
+// near: registers (retail keeps obj in edi and x in ebx).
 void VehicleHitTurn(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);

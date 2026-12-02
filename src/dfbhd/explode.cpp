@@ -793,6 +793,8 @@ inline int VecLength(VECTOR v)
 // sound when it is fast) until it has no bounces left, then it stops (and
 // is cleared, or stays when the flag 1 is set). In the air its trail
 // follows it.
+// near: registers (retail keeps def in the home slot of d, &d->pos in esi
+// and h in ebx).
 void UpdateDebris(DEBRIS *d)
 {
     DEBRISDEF *def;
