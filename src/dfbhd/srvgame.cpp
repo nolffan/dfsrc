@@ -42,7 +42,7 @@ void ObjectKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5e60
 void ServerRemoveObject(OBJECT *obj);                        // 0x4a6120
 void *GiveWeapon(void *slots, OBJECT *owner, OBJECT *from);  // 0x4c90e0
 void FreeObject(OBJECT *obj);                                // 0x4418b0
-void Unknown4d1eb0(OBJECT *obj);                             // 0x4d1eb0
+void FireCharges(OBJECT *owner);                             // 0x4d1eb0 (projectile.cpp)
 void SlotsAmmo(void *slots, int *ammo, int mode);            // 0x4c94b0
 void ReloadWeapons(int *ammo, void *slots, OBJECT *obj);     // 0x4cd120
 void ServerResetStrikes(int a);                              // 0x4a3540
@@ -1066,7 +1066,7 @@ void FinishObject(OBJECT *obj)
     g_ServerMsg.len = (char *)p - g_ServerMsg.data;
     ServerSend(0xd, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     if (obj->flags & 1)
-        Unknown4d1eb0(obj);
+        FireCharges(obj);
     FreeObject(obj);
 }
 

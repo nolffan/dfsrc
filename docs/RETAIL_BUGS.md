@@ -369,6 +369,7 @@ Sources: `src/dfbhd/`.
   format. A `%` in a line (for example in the name of a player) reads
   arguments that are not there. `ServerLogLine` (0x499080) writes the
   same lines with `fwrite`.
+* `ServerPingTime` (0x49c2e0, P6 `server.cpp`) keeps the last pings of a player in an array of 10 entries, but its index goes from 0 to 10: the ping 10 is written over the index (`SVRPLAYER::pingindex`, the next field), thus the next index is the ping time plus 1.
 
 * `FallMove` (0x457ea0, P3 `explode.cpp`) starts the splash where a falling wreck enters the water at a local position that it never sets.
 * `LoadDialogs` (0x4425a0, `missiondlg.cpp`) clears the new node of the

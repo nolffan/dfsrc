@@ -10,12 +10,18 @@
 #include <string.h>
 #include "game.h"
 #include "server.h"
+#include "objtype.h"
 
 extern "C" {
 void NameListNew(int max);
 void NameListAdd(char *name, int value);
 void NameListFind(char *name);
 void NameListNext(char *name, int *value);
+}
+
+extern "C" {
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+void Report(char *text, unsigned int color, int time);       // 0x462eb0
 }
 
 // 0x4991e0
@@ -457,6 +463,53 @@ void ServerSetChar(SVRPLAYER *pl, char *msg)
     }
 }
 
+extern "C" {
+WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from);  // 0x4c90e0 (weapon.cpp)
+void FireCharges(OBJECT *owner);                             // 0x4d1eb0 (projectile.cpp)
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+}
+
+// Tells the players in the game that the object obj goes (message 0xd)
+// and frees it (its charges go off first).
+inline void ServerTakeObject(OBJECT *obj)
+{
+    short *p;
+
+    if (!obj)
+        return;
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    p = (short *)g_ServerMsg.data;
+    *p++ = OBJINDEX(obj);
+    g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+    ServerSend(0xd, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    if (obj->flags & 1)
+        FireCharges(obj);
+    FreeObject(obj);
+}
+
+// 0x49b530: a player picks up the object msg[0]. The local player and a
+// client of the server take it at once; another player takes it only if
+// it has a value at +0xf4 and the player gets its weapon.
+void ServerPickupRequest(SVRPLAYER *pl, int *msg)
+{
+    OBJECT *obj;
+
+    if (!g_Replay)
+        return;
+    obj = &g_Objects[*msg];
+    if (!g_Multiplayer)
+        ServerTakeObject(obj);
+    if (g_Replay && pl->obj == g_Player) {
+        ServerTakeObject(obj);
+        return;
+    }
+    if (!OBJ_FIELD(obj, short, 0xf4))
+        return;
+    if (!GiveWeapon(&pl->weapons[0][0], pl->obj, (char *)obj))
+        return;
+    ServerTakeObject(obj);
+}
+
 // 0x49b6b0: the target of the artillery.
 void ServerSetTarget(SVRPLAYER *pl, char *msg)
 {
@@ -495,6 +548,53 @@ inline void SendLenToPlayer(SVRPLAYER *pl, int type)
     g_SendFlags = SEND_PLAYER;
     g_SendPlayer = pl;
     ServerSend(type, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+extern DOOR g_Doors[];                                       // 0x87a7d8
+
+// 0x49be50: a player opens or closes the door n (from 1) of the object id
+// (message 0x34 to the players in the game: the object, the state of the
+// door and n). A closed or closing door only opens (state 1); an opening or
+// open door changes only for n == 3.
+// near: retail loads the state of the door as a dword and stores %ax; ours
+// loads a word (the source form of the store is not known).
+void ServerDoorRequest(SVRPLAYER *pl, char *msg)
+{
+    int id = MSGREAD(msg, short);
+    int state = MSGREAD(msg, short);
+    int n = MSGREAD(msg, unsigned char);
+    MSGTRACE(msg);
+    OBJECT *obj = &g_Objects[id];
+    int i;
+    DOOR *d;
+    char *p;
+
+    if (!obj || !obj->def)
+        return;
+    i = obj->firstdoor + n - 1;
+    if (i <= -1 || n > obj->def->numdoors || !n)
+        return;
+    d = &g_Doors[i];
+    switch (d->state) {
+    case 1:
+    case 2:
+        if (n == 3)
+            d->state = state;
+        break;
+    case 0:
+    case 3:
+        if (state == 1)
+            d->state = state;
+        break;
+    }
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    p = g_ServerMsg.data;
+    ((short *)p)[1] = d->state;
+    *(short *)p = id;
+    p[4] = n;
+    p += 5;
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x34, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x49bf30: the answer of a player to a ping (its number and the time of
@@ -633,6 +733,72 @@ void ServerBlockRequest(SVRPLAYER *pl, unsigned short *msg)
         SendLenToPlayer(pl, 0x53);
 }
 
+extern int g_MinPing;                                        // 0x9f220c
+extern int g_MinPingOn;                                      // 0x9f2210
+extern int g_MaxPing;                                        // 0x9f2214
+extern int g_MaxPingOn;                                      // 0x9f2218
+
+// Sends the one-byte message 0x2a (why) to the player pl: it goes.
+inline void ServerKick(SVRPLAYER *pl, char why)
+{
+    char *p;
+
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    p = g_ServerMsg.data;
+    *p++ = why;
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x2a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x49c2e0: the answer of a client to a ping of the server (msg: the time
+// of the ping and a flag). With the flag set it is a ping of the client:
+// the server sends the time back (message 0x54). Else the server keeps the
+// time of the ping and, in a multiplayer game, kicks a human player after
+// more than 20 pings in a row under g_MinPing (4) or over g_MaxPing (5).
+// A retail bug: the index of the pings goes to 10, thus the ping 10 is
+// written over the index.
+void ServerPingTime(SVRPLAYER *pl, char *msg)
+{
+    int t = MSGREADU(msg, int);
+    char client = MSGREADU(msg, char);
+
+    if (client) {
+        char *p = g_ServerMsg.data;
+        *(int *)p = t;
+        p += 4;
+        *p++ = 0;
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ServerSend(0x54, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    MSGTRACE(msg);
+    pl->ping = GetTickCount() - t;
+    if (pl->bot)
+        pl->ping = 0;
+    if (++pl->pingindex > 10)
+        pl->pingindex = 0;
+    pl->pings[pl->pingindex] = pl->ping;
+    if (!g_Multiplayer || pl->bot || pl->unknownaddd4)
+        return;
+    if (g_MinPingOn) {
+        if (pl->ping < (unsigned int)g_MinPing) {
+            if (++pl->lowpings > 20)
+                ServerKick(pl, 4);
+        } else
+            pl->lowpings = 0;
+    }
+    if (g_MaxPingOn) {
+        if (pl->ping > (unsigned int)g_MaxPing) {
+            if (++pl->highpings > 20)
+                ServerKick(pl, 5);
+        } else
+            pl->highpings = 0;
+    }
+}
+
 // 0x49c470: the score of the game to the player pl (message 0x55).
 void ServerScoreRequest(SVRPLAYER *pl)
 {
@@ -732,6 +898,123 @@ void ServerSessionRequest(SVRPLAYER *pl, char *msg)
     g_ServerMsg.len = BuildSession(g_ServerMsg.data, sizeof(g_ServerMsg.data), from);
     if (g_ServerMsg.len > 0)
         SendLenToPlayer(pl, 0x61);
+}
+
+extern int g_9ed5e8;                                         // 0x9ed5e8
+extern int g_9f218c;                                         // 0x9f218c, 1: the server
+extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg.cpp)
+
+// The send rate of the player pl (1 for a single game, a bot or a player
+// with the flag +0xade0b; else the rate of the game type).
+inline void SetSendRate(SVRPLAYER *pl)
+{
+    if (g_Multiplayer && !pl->bot && !pl->unknownade0b)
+        pl->frames = pl->movetime = NetRateOfGame(g_9f218c, &pl->unknownaee38);
+    else {
+        pl->frames = pl->movetime = 1;
+        pl->unknownaee38 = 0;
+    }
+    pl->unknownaee30 = 0;
+}
+
+// 0x49c6e0: the answer of a player to the time msg[0] of the server, with
+// a value msg[2] and len bytes: the network statistics of the player, its
+// send rate, its place (message 0x1a) and its rate (message 0x65); then
+// the player goes to the state 3.
+// near: retail keeps the increments of msg (add 4, then add 8 after the
+// reads); ours drops the last one and gets other registers for the reads.
+void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len)
+{
+    int t = MSGREADU(msg, int);
+    MSGREADU(msg, int);
+    int v = MSGREADU(msg, int);
+    int id = g_9ed5e8;
+    int dt;
+    NETSTATS *st;
+    short *p;
+
+    dt = GetTickCount() - t;
+    MSGTRACE(msg);
+    st = &pl->stats;
+    st->Add(dt, 0, id, v);
+    st->countc += len;
+    if (++st->count == 0)
+        st->min = dt;
+    else {
+        if (dt < st->min)
+            st->min = dt;
+        if (dt <= st->max)
+            goto update;
+    }
+    st->max = dt;
+update:
+    st->Update();
+    SetSendRate(pl);
+    SetSendRate(pl);
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    g_ServerMsg.len = BuildPlayerPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, pl);
+    ServerSend(0x1a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    p = (short *)g_ServerMsg.data;
+    *p++ = pl->frames;
+    *p++ = pl->movetime;
+    g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+    ServerSend(0x65, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    SetPlayerState(pl, 3);
+}
+
+extern struct MEDTEXT { int unknown00; char text[1]; } *g_a02220;  // 0xa02220
+
+// 0x49c8a0: the player pl calls a medic: the medics of its team get the
+// object of pl and its count (message 0x51), the soldiers of its team and
+// pl get the text STRSRV_MEDREQ with the name of pl (message 0xf, kind 2),
+// and the players in the game get the text at g_a02220 at the place of pl.
+void ServerMedicRequest(SVRPLAYER *pl)
+{
+    char *fmt;
+    char *p;
+    char *end;
+    int *pos;
+    int id, n;
+    char buf[0x80];
+
+    fmt = MenuText("Server", "STRSRV_MEDREQ");
+    if (!fmt || pl->unknown78 <= 0)
+        return;
+    sprintf(buf, fmt, pl->name);
+    if (pl->unknown7c && !pl->unknown68c9) {
+        g_SendFlags = SEND_CLASS | SEND_TEAM | SEND_STATE89;
+        g_SendTeam = pl->team;
+        p = g_ServerMsg.data;
+        id = OBJINDEX(pl->obj);
+        n = pl->unknown78;
+        *(short *)p = id;
+        p += 2;
+        *p++ = n;
+        g_ServerMsg.len = p - g_ServerMsg.data;
+        ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+    p = g_ServerMsg.data + 1;
+    g_ServerMsg.data[0] = 2;
+    end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    PutText(p, end, buf);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    g_SendFlags = SEND_CLASS | SEND_TEAM | SEND_STATE89 | SEND_NOTPLAYER;
+    g_SendPlayer = pl;
+    g_SendTeam = pl->team;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+    pl->unknown68c9 = 1;
+    pos = (int *)&pl->obj->pos;
+    if (g_a02220 && g_Replay) {
+        g_SendFlags = SEND_STATE89;
+        g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, g_a02220->text, pos);
+        ServerSend(0x31, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
 }
 
 // 0x49d4c0: an empty message 0x59 to the player pl.
@@ -1137,6 +1420,9 @@ int BuildObjectLinks(char *buf, int size, int a, OBJECT *obj)
     return p - buf;
 }
 
+// Retail calls BuildTextVector (ServerMedicRequest): the larger source
+// of retail is not known.
+#pragma auto_inline(off)
 // 0x49f100: the message of a kind, a text and (kind 1) a place.
 int BuildTextVector(char *buf, int size, int kind, char *text, int *v)
 {
@@ -1152,6 +1438,7 @@ int BuildTextVector(char *buf, int size, int kind, char *text, int *v)
     }
     return p - buf;
 }
+#pragma auto_inline(on)
 
 // 0x49efd0: the settings of the game.
 int BuildSettings(char *buf, int size)
@@ -1377,6 +1664,54 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
     }
 }
 
+// The application side of the network library (netlib.h, which this file
+// cannot include, as srvgame.cpp).
+class NetAPI {
+public:
+    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
+};
+extern NetAPI g_NetAPI;                                      // 0xecdb98
+
+extern int g_9f3660;                                         // 0x9f3660, a color
+
+// 0x4a1d90: bans the player i: its address and its name go to the list of
+// the banned players (when the list is full, the first one goes out), the
+// player gets the message 0x2a (1) and banned.txt is written again.
+void ServerBan(int i)
+{
+    SVRPLAYER *pl;
+    int addr;
+    int port;
+    char buf[0x40];
+
+    if (!g_Replay)
+        return;
+    if (g_9f218c != 1 && g_9f218c != 2 && g_9f218c != 4)
+        return;
+    if (i < 0 || i >= g_Server->count)
+        return;
+    pl = &g_Server->players[i];
+    if (!pl || !pl->used)
+        return;
+    addr = 0;
+    port = 0;
+    g_NetAPI.GetPlayerAddrPort(pl->netid, &addr, (unsigned short *)&port);
+    if (g_Addr.count == 0x200) {
+        for (i = 0; i < 0x1ff; i++)
+            g_Addr.addrs[i] = g_Addr.addrs[i + 1];
+        g_Addr.addrs[0x1ff] = addr;
+        strcpy(g_Addr.names[0x1ff], pl->name);
+    } else {
+        g_Addr.addrs[g_Addr.count] = addr;
+        strcpy(g_Addr.names[g_Addr.count], pl->name);
+        g_Addr.count++;
+    }
+    ServerKick(pl, 1);
+    sprintf(buf, "%s %s", MenuText("Server", "STRSRV18"), pl->name);
+    Report(buf, g_9f3660, 0x3a2);
+    g_Addr.unknown04 = 1;
+}
+
 // 0x4a1f30: an explosion of the type type at place (message 0x1d to the
 // players in the states 8, 9 that are not bots).
 void ExplodeAt(int type, PLACE *place, int size)
@@ -1485,6 +1820,9 @@ void NETSTATS::Update(void)
     }
 }
 
+// Retail calls NETSTATS::Add (ServerPlayerStats): the larger source of
+// retail is not known.
+#pragma auto_inline(off)
 // 0x49ff50: adds a record if there is space.
 void NETSTATS::Add(int time, int a, int b, int c)
 {
@@ -1498,6 +1836,7 @@ void NETSTATS::Add(int time, int a, int b, int c)
         r->c = c;
     }
 }
+#pragma auto_inline(on)
 
 extern "C" {
 WEAPON *AddWeapon(WEAPON *slots, WEAPONDEF *def, OBJECT *owner);    // 0x4c8ff0 (weapon.cpp)

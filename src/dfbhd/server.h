@@ -380,8 +380,8 @@ struct SVRPLAYER {
     char unknown6d[0x70 - 0x6d];
     int unknown70;                              // +0x70
     int unknown74;                              // +0x74
-    int unknown78;                              // +0x78
-    char unknown7c[0x80 - 0x7c];
+    int unknown78;                              // +0x78, a medic request (its count)
+    int unknown7c;                              // +0x7c
     int unknown80;                              // +0x80
     char unknown84[0x88 - 0x84];
     int idle;                                   // +0x88, cleared by each packet
@@ -484,11 +484,17 @@ struct SVRPLAYER {
     int unknownadb28;                           // +0xadb28
     int points;                                 // +0xadb2c
     char unknownadb30[0xadb40 - 0xadb30];
-    short score;                                // +0xadb40
-    char unknownadb42[0xadb48 - 0xadb42];
+    union {
+        unsigned int ping;                      // +0xadb40, the time of the last ping
+        short score;                            // +0xadb40
+    };
+    short lowpings;                             // +0xadb44, pings under g_MinPing in a row
+    short highpings;                            // +0xadb46, pings over g_MaxPing in a row
     char files[0x28];                           // +0xadb48, a CFileList (netmsg.h)
     char unknownadb70[0x20];                    // +0xadb70
-    char unknownadb90[0xadde0 - 0xadb90];
+    char unknownadb90[0xaddd4 - 0xadb90];
+    int unknownaddd4;                           // +0xaddd4
+    char unknownaddd8[0xadde0 - 0xaddd8];
     int *unknownadde0;                          // +0xadde0
     int unknownadde4;                           // +0xadde4
     int unknownadde8;                           // +0xadde8
@@ -514,7 +520,8 @@ struct SVRPLAYER {
     int unknownaee28;                           // +0xaee28
     unsigned short frames;                      // +0xaee2c, the frames of the last update
     unsigned short movetime;                    // +0xaee2e, the places of the speed check
-    char unknownaee30[0xaee34 - 0xaee30];
+    short unknownaee30;                         // +0xaee30
+    char unknownaee32[0xaee34 - 0xaee32];
     int unknownaee34;                           // +0xaee34
     int unknownaee38;                           // +0xaee38
     char unknownaee3c[0xaee40 - 0xaee3c];
@@ -539,7 +546,8 @@ struct SVRPLAYER {
     SVRSTATUS status;                           // +0xaf2bc, the time in each state
     unsigned int unknownaf308;                  // +0xaf308
     int acks;                                   // +0xaf30c, the acknowledgements sent
-    char unknownaf310[0xaf33c - 0xaf310];
+    unsigned int pings[10];                     // +0xaf310, the last pings
+    unsigned int pingindex;                     // +0xaf338 (pings[10] is this field)
 // @end
 };
 
@@ -729,9 +737,11 @@ void ServerArtyRequest(SVRPLAYER *pl);                                // 0x49ac7
 void ServerPlayerAnim(SVRPLAYER *pl, char *msg);                     // 0x49b450
 void ServerCharCheck(SVRPLAYER *pl);                                   // 0x49b4c0
 void ServerSetChar(SVRPLAYER *pl, char *msg);                          // 0x49b4f0
+void ServerPickupRequest(SVRPLAYER *pl, int *msg);                     // 0x49b530
 void ServerSetTarget(SVRPLAYER *pl, char *msg);                      // 0x49b6b0
 void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg);                      // 0x49bca0
 void ServerPlayerEmote(SVRPLAYER *pl, char *msg);                      // 0x49b6e0
+void ServerDoorRequest(SVRPLAYER *pl, char *msg);                      // 0x49be50
 void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, int n2); // 0x49a2f0
 char *TextBufAdd(TEXTBUF *b, char *s);                                 // 0x49aa00
 void ServerSpawnReset(SVRPLAYER *pl, int *msg);                        // 0x49aa60
@@ -744,6 +754,10 @@ void ServerWeaponMsg(SVRPLAYER *pl, char *msg, int len);               // 0x49c1
 void ServerSoundRequest(SVRPLAYER *pl, char *msg);                     // 0x49c1a0
 void ServerLinkRequest(SVRPLAYER *pl, unsigned short *msg);            // 0x49c200
 void ServerBlockRequest(SVRPLAYER *pl, unsigned short *msg);                  // 0x49c290
+void ServerPingTime(SVRPLAYER *pl, char *msg);                         // 0x49c2e0
+void ServerBan(int i);                                                  // 0x4a1d90
+void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len);             // 0x49c6e0
+void ServerMedicRequest(SVRPLAYER *pl);                                 // 0x49c8a0
 void ServerScoreRequest(SVRPLAYER *pl);                                // 0x49c470
 void ServerFreeObjects(SVRPLAYER *pl);                                 // 0x49c4e0
 void ServerDataRequest(SVRPLAYER *pl, char *msg);                      // 0x49c560
