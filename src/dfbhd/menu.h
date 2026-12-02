@@ -12,6 +12,7 @@
 #include "nlib.h"
 #include "tokfile.h"
 #include "gcolor.h"
+#include "menustack.h"
 
 // A key of the key map (0x40 bytes; g_KeyDefs, 0xa11760: g_NumKeys of them).
 struct KEYDEF {
@@ -597,7 +598,6 @@ extern PLAYER *g_Pilot;                                      // 0xa34828
 
 // The text buffers of the screens (menus_Start).
 extern int g_a35580;                                         // 0xa35580
-extern int g_a03388;                                         // 0xa03388
 extern int g_af65550;                                        // 0xf65550
 extern int g_a35378;                                         // 0xa35378
 extern char g_PilotName[0x10];                               // 0xa352f8
@@ -623,8 +623,6 @@ extern char g_MaxSavesAvail[0x80];                           // 0x872044
 extern char g_SearchStat[0x80];                              // 0xa35658
 extern int g_a34714;                                         // 0xa34714
 extern int g_a34718;                                         // 0xa34718
-extern int g_a0338c;                                         // 0xa0338c
-extern char g_Screens0[][0x54];                              // 0xa02354
 extern int g_a34708;                                         // 0xa34708
 extern int g_a34710;                                         // 0xa34710
 extern int g_ResAvail[11];                                   // 0x95b858, the resolutions of the device

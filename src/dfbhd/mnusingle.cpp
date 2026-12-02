@@ -530,9 +530,9 @@ void newgame_Start(BUTTONPRIM *b, int state)
         Unknown4b8fb0();
         if (!g_IsServer)
             ApplyServerOptions();
-        screen_Close(g_Screens0[g_a0338c]);
+        screen_Close(g_Menus.rec[g_Menus.top].next);
         SetGameMenu("Game Loop");
-        g_a03388 = 1;
+        g_Menus.unknown = 1;
     }
 }
 
@@ -659,7 +659,7 @@ void initnewgame(SCREENITEM *s)
     char list[64];
     int max, i;
 
-    g_a34718 = g_a0338c;
+    g_a34718 = g_Menus.top;
     if (g_a78f10)
         g_a78f10 = 0;
     g_a78e8c = 1;

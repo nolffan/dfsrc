@@ -37,7 +37,7 @@ void Error(char *message);                                   // 0x4c5ee0
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_unk7f2dd0;                                      // 0x7f2dd0
 extern int g_CtrlRegs[];                                     // 0xb5baf4
-extern char g_SoundSets[];                                   // 0x9fb900
+extern char g_SoundBank[];                                   // 0x9fb900
 extern ACTIONFUNC g_ActionFuncs[];                           // 0x63b430
 extern int g_NumActionFuncs;                                 // 0x63b4f4
 
@@ -368,7 +368,7 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
     } else if (!_stricmp(key, "particleuserpoint")) {
         strcpy(g_CurAction->userpoint, tokens->token[1]);
     } else if (!_stricmp(key, "soundset")) {
-        int soundset = FindSoundSet(tokens->token[1], g_SoundSets);
+        int soundset = FindSoundSet(tokens->token[1], g_SoundBank);
         if (!soundset) {
             sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
             Error(msg);
@@ -376,7 +376,7 @@ int ParseAction(TOKENS *tokens, int unused, char *prefix)
         }
         g_CurAction->soundset = soundset;
     } else if (!_stricmp(key, "soundsetend")) {
-        int soundset = FindSoundSet(tokens->token[1], g_SoundSets);
+        int soundset = FindSoundSet(tokens->token[1], g_SoundBank);
         if (!soundset) {
             sprintf(msg, "Couldn't find %s (%s) for action (%s)", key, tokens->token[1], g_CurAction->name);
             Error(msg);

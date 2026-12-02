@@ -155,7 +155,7 @@ extern struct AMMODEF *g_KzM406HE;                                     // 0xa114
 extern int g_HitSound;                                       // 0xa02134
 extern int g_TakeSound;                                      // 0xa021a0
 extern int g_FlagReturn;                                     // 0x9f21e4
-extern char g_SoundSets[];                                   // 0x9fb900
+extern char g_SoundBank[];                                   // 0x9fb900
 extern short g_NumAreas;                                     // 0x7158d8
 extern AREA g_Areas[];                                       // 0x70dde8
 extern int g_OutTime;                                        // 0x7f832c
@@ -935,7 +935,7 @@ void DropObject(OBJECT *holder)
         if (o->def) {
             name = (char *)o->def + 0x5c9;
             if (name)
-                PlaySoundDelayed(FindSoundSet(name, g_SoundSets), &holder->pos, holder);
+                PlaySoundDelayed(FindSoundSet(name, g_SoundBank), &holder->pos, holder);
             if (g_Replay && g_Multiplayer)
                 Unknown4ace00(o);
         }

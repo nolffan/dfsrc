@@ -15,6 +15,7 @@
 #include "object.h"
 #include "game.h"
 #include "nlib.h"
+#include "menustack.h"
 
 // A sound of the table of the game (0x24 bytes, .data 0x6403d8).
 struct SOUNDNAME {
@@ -81,6 +82,21 @@ struct SOUNDDATA {
     int length;                                 // +0x48
 };
 
+// A sound with a timeout (8 bytes, 32 of them at 0xa01ee4).
+struct TIMEDSOUND {
+    int sound;
+    int time;
+};
+
+// A sound that starts after a delay (0x18 bytes, 128 of them at
+// 0xa012e4).
+struct DELAYSOUND {
+    int flags;                                  // +0x00, 1: used, 2: a sound of the bank
+    int delay;                                  // +0x04, in frames
+    int sound;                                  // +0x08
+    VECTOR pos;                                 // +0x0c
+};
+
 extern "C" {
 int LoadSoundBank(char *name, char *bank);                   // 0x5626e0
 void FreeSoundBank(char *bank);                              // 0x5627a0
@@ -119,35 +135,76 @@ struct SOUNDSTATE {
 
 SOUNDSTATE g_SoundState;
 
-extern int g_Unknowna02240;                                  // 0xa02240
-extern int g_Unknowna01fe4;                                  // 0xa01fe4
-extern int g_DialogVolume;                                   // 0x9f2138
-extern int g_Unknown9fbacc;                                  // 0x9fbacc
-extern int g_Unknowna01fe8;                                  // 0xa01fe8
-extern int g_HaveBank;                                       // 0x9fbac4
-extern int g_HaveBank2;                                      // 0x9fbac8
-extern char g_SoundBank[];                                   // 0x9fb900
-extern char g_SoundBank2[];                                  // 0x9fb9d0
+extern int g_DialogVolume;                                   // 0x9f2138 (links.cpp)
 extern char g_DialogName[];                                  // 0x7156ec
-extern char g_Unknown9f1f62[];                               // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62 (links.cpp)
 extern SOUNDNAME g_SoundNames[];                             // 0x6403d8
 extern int g_NumSoundNames;                                  // 0x6416f8
 extern int g_Unknown96c744[9];                               // 0x96c744
-extern int g_Unknowna012e4[0x300];                           // 0xa012e4
-extern int g_Sounds[6];                                      // 0x9fbaf8
-extern MISSIONSOUND *g_MissionSounds;                        // 0x9fbad4
-extern int g_NumMissionSounds;                               // 0x9fbad8
-extern int g_Unknown9fbb10[0x15f5];                          // 0x9fbb10
-extern DLGCHANNEL g_DialogChannels[511];                     // 0x9fbb10
 extern int g_Frame;                                          // 0x9f374c
-extern LISTENER g_Listener;                                  // 0x9fbaa0
-extern int g_ListenerVel[3];                                 // 0x9fbab4
+
+// The .bss of the sounds (0x9fb900..0xa02250). The size of a block that
+// no code reads to its end comes from the address of the next global.
+char g_SoundBank[0xd0];                                      // 0x9fb900, a SNDBANK (sound.h)
+char g_SoundBank2[0xd0];                                     // 0x9fb9d0, a SNDBANK
+LISTENER g_Listener;                                         // 0x9fbaa0
+int g_ListenerVel[3];                                        // 0x9fbab4
+int g_HaveBank;                                              // 0x9fbac4
+int g_HaveBank2;                                             // 0x9fbac8
+int g_SoundSpeed;                                            // 0x9fbacc, 16.16
+MISSIONSOUND *g_MissionSounds;                               // 0x9fbad4
+int g_NumMissionSounds;                                      // 0x9fbad8
+int g_Sounds[6];                                             // 0x9fbaf8
+DLGCHANNEL g_DialogChannels[511];                            // 0x9fbb10
+DELAYSOUND g_DelaySounds[128];                               // 0xa012e4
+TIMEDSOUND g_TimedSounds[32];                                // 0xa01ee4
+int g_SavedVolume;                                           // 0xa01fe4
+int g_Unknowna01fe8;                                         // 0xa01fe8
+int g_ArriveSound;                                           // 0xa0200c (farp.cpp)
+int g_WingSound;                                             // 0xa02010 (wingman.cpp)
+int g_RefuelSound;                                           // 0xa02018 (farp.cpp)
+int g_HealSound;                                             // 0xa0201c (airweapons.cpp)
+int g_RangeSound;                                            // 0xa02024 (waypoint.cpp)
+void *g_a02080;                                              // 0xa02080, a sound (explode.cpp)
+void *g_a02088;                                              // 0xa02088
+void *g_a0208c;                                              // 0xa0208c
+void *g_a0209c;                                              // 0xa0209c
+void *g_a020a0;                                              // 0xa020a0
+void *g_a020a4;                                              // 0xa020a4
+void *g_a020ac;                                              // 0xa020ac
+int g_Unknowna02124;                                         // 0xa02124, a sound (cinema.cpp)
+int g_HitSound;                                              // 0xa02134 (savegame.cpp)
+int g_RespawnEffect;                                         // 0xa02138 (dcb.cpp)
+char *g_a0213c;                                              // 0xa0213c, a text (+4) (psp.cpp)
+int g_TakeSound;                                             // 0xa021a0 (savegame.cpp)
+int g_a021a8;                                                // 0xa021a8, a sound (powerup.cpp)
+int g_a021c4;                                                // 0xa021c4 (clientutil.cpp)
+int g_SoundOk;                                               // 0xa021c8 (clientmsg.cpp)
+int g_SoundDenied;                                           // 0xa021cc
+int g_EffectPengDive;                                        // 0xa021d4 (objtype.cpp)
+int g_EffectPengSurface;                                     // 0xa021d8
+int g_a021dc;                                                // 0xa021dc
+void *g_a021e4;                                              // 0xa021e4, a sound (psp.cpp)
+void *g_a021e8;                                              // 0xa021e8
+int g_unka021f8;                                             // 0xa021f8 (objtype.cpp)
+int g_SoundSetSgulDie;                                       // 0xa021fc
+int g_SoundSetSgulCall;                                      // 0xa02200
+int g_SoundSetPengDie;                                       // 0xa02204
+int g_ClickSound;                                            // 0xa02208 (neticon.cpp)
+int g_Unknowna0220c;                                         // 0xa0220c (gameloop.cpp)
+int g_Unknowna02210;                                         // 0xa02210
+int g_Bell0;                                                 // 0xa02218 (client.cpp)
+int g_Bell1;                                                 // 0xa0221c
+struct MEDTEXT *g_a02220;                                    // 0xa02220 (server.cpp)
+int g_Unknowna02240;                                         // 0xa02240
+int g_Unknowna02248;                                         // 0xa02248 (gameloop.cpp)
+int g_Unknowna0224c;                                         // 0xa0224c
 
 // 0x4bd570
 void Unknown4bd570(void)
 {
     g_Unknowna02240 = 0xff;
-    g_Unknowna01fe4 = 0;
+    g_SavedVolume = 0;
 }
 
 // 0x4bd590: gives a dialog sound the volume of the dialogs; 0 when the
@@ -179,7 +236,7 @@ void LoadMissionSounds(char *bank, char *bank2)
     char name[80];
     int i;
 
-    g_Unknown9fbacc = 0x14a0000;
+    g_SoundSpeed = 0x14a0000;
     g_Unknowna01fe8 = 0;
     g_HaveBank = LoadSoundBank(bank, g_SoundBank) != 0;
     if (file_ExistsEx(bank2))
@@ -188,7 +245,7 @@ void LoadMissionSounds(char *bank, char *bank2)
         g_HaveBank2 = 0;
     for (i = 0; i < 6; i++)
         SetChannel(i + 4, 1);
-    strcpy(name, g_DialogName[0] ? g_DialogName : g_Unknown9f1f62);
+    strcpy(name, g_DialogName[0] ? g_DialogName : g_9f1f62);
     SetExtension(name, "dbf");
     if (file_ExistsEx(name)) {
         LoadDialogFile(name);
@@ -202,7 +259,7 @@ void LoadMissionSounds(char *bank, char *bank2)
         if (!*g_SoundNames[i].sound)
             *g_SoundNames[i].sound = FindBankSound(g_SoundNames[i].name, g_SoundBank);
     memset(g_Unknown96c744, 0, sizeof(g_Unknown96c744));
-    memset(g_Unknowna012e4, 0, sizeof(g_Unknowna012e4));
+    memset(g_DelaySounds, 0, sizeof(g_DelaySounds));
 }
 
 // 0x4bd7a0
@@ -229,7 +286,7 @@ void FreeMissionSounds(void)
         g_MissionSounds[i].data = 0;
         g_MissionSounds[i].flags &= ~4;
     }
-    memset(g_Unknown9fbb10, 0, sizeof(g_Unknown9fbb10));
+    memset(g_DialogChannels, 0, sizeof(g_DialogChannels));
 }
 
 #pragma auto_inline(on)
@@ -355,21 +412,6 @@ struct SOUNDPARAMS {
     int unknown18;                              // +0x18
 };
 
-// A sound with a timeout (8 bytes, 32 of them at 0xa01ee4).
-struct TIMEDSOUND {
-    int sound;
-    int time;
-};
-
-// A sound that starts after a delay (0x18 bytes, 128 of them at
-// 0xa012e4).
-struct DELAYSOUND {
-    int flags;                                  // +0x00, 1: used, 2: a sound of the bank
-    int delay;                                  // +0x04, in frames
-    int sound;                                  // +0x08
-    VECTOR pos;                                 // +0x0c
-};
-
 extern "C" {
 void PlayNamedDialog(char *name);                            // 0x442900
 void PlayBankSound(int sound, SOUNDPARAMS *p, char *bank);   // 0x562cf0
@@ -401,14 +443,9 @@ void FixInterp(int *out, int x, int x0, int x1, int y0, int y1);
 void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel);
 }
 
-extern TIMEDSOUND g_TimedSounds[32];                         // 0xa01ee4
-extern DELAYSOUND g_DelaySounds[128];                        // 0xa012e4
-extern int g_SoundsOn;                                       // 0x9f2194
-extern int g_SoundVolume;                                    // 0x9f213c
-extern int g_DialogVolume;                                   // 0x9f2138
-extern char g_SoundBank[];                                   // 0x9fb900
+extern int g_9f2194;                                         // 0x9f2194 (links.cpp), the sounds are on
+extern int g_SoundVolume;                                    // 0x9f213c (links.cpp)
 extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_Frame;                                          // 0x9f374c
 // The radio queue of the player (0x96c73c).
 struct RADIOQUEUE {
     int time;                                   // +0x00, the frame of the last message
@@ -418,9 +455,7 @@ struct RADIOQUEUE {
 
 extern RADIOQUEUE g_Radio;                                   // 0x96c73c
 #define g_ListenerYaw g_Listener.unknown0c
-extern int g_SavedVolume;                                    // 0xa01fe4
-extern unsigned int g_Unknowna033a0;                         // 0xa033a0
-extern int g_SoundSpeed;                                     // 0x9fbacc, 16.16
+extern unsigned int g_Unknowna033a0;                         // 0xa033a0 (defined below)
 
 // 0x4be1f0: plays the dialog number n.
 void PlayDialogNumber(int n)
@@ -483,7 +518,7 @@ void UpdateDelayedSounds(void)
         if (!(g_DelaySounds[i].flags & 1) || --g_DelaySounds[i].delay)
             continue;
         if (g_DelaySounds[i].flags & 2) {
-            if (g_SoundsOn) {
+            if (g_9f2194) {
                 p.unknown00 = 0x10000;
                 p.pan = 0;
                 p.volume = g_SoundVolume;
@@ -519,7 +554,7 @@ void PlayMenuSound(int sound)
 {
     SOUNDPARAMS p;
 
-    if (g_SoundsOn) {
+    if (g_9f2194) {
         p.unknown00 = 0x10000;
         p.pan = 0;
         p.volume = g_SoundVolume;
@@ -560,7 +595,7 @@ void QueueRadio(OBJECT *obj, int sound)
         return;
     }
     if (t > 0x7c && g_Radio.count) {
-        if (g_SoundsOn)
+        if (g_9f2194)
             PlayRadio((SOUNDFILE *)g_Radio.sounds[0], &obj->pos);
         if (--g_Radio.count)
             for (i = 0; i <= g_Radio.count; i++)
@@ -579,7 +614,7 @@ void PlayRadio(SOUNDFILE *sound, VECTOR *pos)
     int pan;
     SOUNDPARAMS p;
 
-    if (!g_SoundsOn || !sound)
+    if (!g_9f2194 || !sound)
         return;
     dx = pos->x - g_Listener.x;
     dy = pos->y - g_Listener.y;
@@ -633,7 +668,7 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
     int dx, dy, dz;
     unsigned int dist;
 
-    if (!g_SoundsOn || !sound)
+    if (!g_9f2194 || !sound)
         return;
     dx = pos->x - g_Listener.x;
     dy = pos->y - g_Listener.y;
@@ -664,7 +699,7 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
     SOUNDPARAMS p;
     int dy;
 
-    if (g_SoundsOn && sound) {
+    if (g_9f2194 && sound) {
         range = ((SOUNDFILE *)sound)->range << 16;
         dx = pos->x - g_Listener.x;
         ax = abs(dx);
@@ -822,32 +857,15 @@ void ScaleUnknowna033a0(float scale)
     g_Unknowna033a0 = (unsigned int)(g_Unknowna033a0 * scale);
 }
 
-// The record of a menu screen that the menus go to and come back from
-// (0x54 bytes).
-struct MENUREC {
-    char name[0x20];                            // +0x00, the screen that it leaves
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
-    int unknown28;                              // +0x28
-    int unknown2c;                              // +0x2c
-    int unknown30;                              // +0x30
-    char next[0x20];                            // +0x34, the screen that it goes to
-};
-
 MENUREC *g_CurMenu;                                          // 0xa02250
 int g_a02254;                                                // 0xa02254
-// The stack of the menu records (0x1134 bytes). The top is one structure
-// with the records: retail loads it again after each store to a record,
-// and loads a pointer after each store to the top (MenuBack).
-struct MENUSTACK {
-    MENUREC *ptrs[50];                          // 0xa02258, the records the menus came from
-    MENUREC rec[50];                            // 0xa02320
-    int top;                                    // 0xa0338c (menu.h: g_a0338c)
-};
-
 MENUSTACK g_Menus;                                           // 0xa02258
 int g_a03390;                                                // 0xa03390
-extern int g_a03394;                                         // 0xa03394 (menu.h)
+int g_a03394;                                                // 0xa03394
+int g_Unknowna03398;                                         // 0xa03398 (gameloop.cpp)
+unsigned int g_FrameCount;                                   // 0xa0339c (airweapons.cpp)
+unsigned int g_Unknowna033a0;                                // 0xa033a0
+int g_Unknowna033c0;                                         // 0xa033c0 (cinema.cpp, missiondlg.cpp)
 
 extern "C" {
 void SetGameMenu(MENUREC *rec);

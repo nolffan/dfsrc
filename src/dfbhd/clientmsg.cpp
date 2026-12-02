@@ -441,7 +441,7 @@ extern int g_GameScreen;                                     // 0x9f3704
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_ReplayTime;                                     // 0x9f3740
 extern int g_MissionsOver;                                   // 0x9f52bc
-extern char g_SoundCache[];                                  // 0x9fb900
+extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_SoundDenied;                                    // 0xa021cc
 extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
@@ -625,7 +625,7 @@ void MsgEmote(int from, unsigned char *msg)
                 OBJF(obj, int, 0x164) = emote + 0x14;
                 OBJF(obj, int, 0x160) = 0;
             }
-            snd = (void *)FindSoundSet(name, g_SoundCache);
+            snd = (void *)FindSoundSet(name, g_SoundBank);
             PlayEffect(snd, obj);
         }
     }
@@ -856,7 +856,7 @@ void MsgSoundName(int from, char *msg)
             y = 0;
             z = 0;
         }
-        sound = FindSoundSet(name, g_SoundCache);
+        sound = FindSoundSet(name, g_SoundBank);
         if (sound) {
             if (kind == 0)
                 PlayMenuSound(sound);

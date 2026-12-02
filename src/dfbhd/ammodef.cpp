@@ -35,7 +35,7 @@ void SetAmmoEffects(AMMODEF *a);
 int CountAmmoDef(TOKENS *tokens, int line);
 }
 
-extern char g_ParticleCache[];                               // 0x9fb900
+extern char g_SoundBank[];                               // 0x9fb900
 
 int g_UsedAmmoDefs;                                          // 0x683bc0
 int g_Parse683bc8;                                           // 0x683bc8
@@ -170,7 +170,7 @@ void PrecacheAmmoDefs(void)
             if (g_AmmoDefs[i].numeffects)
                 for (j = 0, e = g_AmmoDefs[i].effects; j < g_AmmoDefs[i].numeffects; j++, e++)
                     if (e->particle)
-                        PrecacheSoundSet(e->particle, g_ParticleCache);
+                        PrecacheSoundSet(e->particle, g_SoundBank);
 }
 
 // The colour of the light is a local: retail pushes unknown98 before it

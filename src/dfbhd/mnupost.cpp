@@ -209,7 +209,7 @@ void pumpPreGame(void)
     case 7:
         g_aa7a4c = 0;
         SetGameMenu("PreMenu");
-        g_a03388 = 1;
+        g_Menus.unknown = 1;
         break;
     }
 }
@@ -244,7 +244,7 @@ void initPreGame(void)
         g_aa7a6c = 0;
         g_GameStatus = 0;
         g_aa7a78 = 0;
-        g_a34718 = g_a0338c;
+        g_a34718 = g_Menus.top;
         txt_SetBuffer("tGameStatus", 0, 0x80, menus_TextDone, menus_TextDone);
         if (g_Multiplayer) {
             if ((t = MenuString("HOSTING_GAME_TITLE")) != 0) {

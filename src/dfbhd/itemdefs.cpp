@@ -224,61 +224,61 @@ void LoadDefSounds(void)
         name = (char *)def + 0x18c;
         for (j = 7; j; j--) {
             if (*name)
-                *id = (int)FindSoundSet(name, g_GameSounds);
+                *id = (int)FindSoundSet(name, g_SoundBank);
             id++;
             name += 0x18;
         }
         name = (char *)def + 0x5c9;
         if (*name)
-            DEFINT(def, 0x74c) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x74c) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x5e1;
         if (*name)
-            DEFINT(def, 0x750) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x750) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x384;
         if (*name)
-            DEFINT(def, 0x754) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x754) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x5f9;
         if (*name)
-            DEFINT(def, 0x758) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x758) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x611;
         if (*name)
-            DEFINT(def, 0x75c) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x75c) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x629;
         if (*name)
-            DEFINT(def, 0x760) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x760) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x641;
         if (*name)
-            DEFINT(def, 0x764) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x764) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x659;
         if (*name)
-            DEFINT(def, 0x768) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x768) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x671;
         if (*name)
-            DEFINT(def, 0x76c) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x76c) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x689;
         if (*name)
-            DEFINT(def, 0x770) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x770) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x6a1;
         if (*name)
-            DEFINT(def, 0x774) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x774) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x6b9;
         if (*name)
-            DEFINT(def, 0x778) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x778) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x6d1;
         if (*name)
-            DEFINT(def, 0x77c) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x77c) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x6e9;
         if (*name)
-            DEFINT(def, 0x780) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x780) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x701;
         if (*name)
-            DEFINT(def, 0x784) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x784) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x719;
         if (*name)
-            DEFINT(def, 0x788) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x788) = (int)FindSoundSet(name, g_SoundBank);
         name = (char *)def + 0x731;
         if (*name)
-            DEFINT(def, 0x78c) = (int)FindSoundSet(name, g_GameSounds);
+            DEFINT(def, 0x78c) = (int)FindSoundSet(name, g_SoundBank);
     }
 }
 

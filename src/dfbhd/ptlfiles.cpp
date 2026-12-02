@@ -50,8 +50,8 @@ extern "C++" void Ghw_SetBlendMode(DWORD mode);              // 0x5aabf0 (glib.h
 void SetParticleScale(float scale);
 }
 
-extern "C" char g_Dedicated;                                 // 0x9f25a9
-extern "C" SNDBANK g_SoundBank;                              // 0x9fb900
+extern char g_9f25a9;                                        // 0x9f25a9 (gameloop.cpp)
+extern char g_SoundBank[];                                   // 0x9fb900, a SNDBANK (dbf.cpp)
 extern "C" VIEW g_Camera;                                    // 0x715930
 extern int g_ObjectMasks[0x4b1];                             // 0xdc3e54
 
@@ -204,7 +204,7 @@ EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params)
     int lod;
 
     effect = 0;
-    if (g_Dedicated)
+    if (g_9f25a9)
         return 0;
     pos = &p->pos;
     from = *pos;
@@ -574,7 +574,7 @@ SNDSET *PlayEffectSound(char *name, SNDSET *set, D3DXVECTOR3 *pos)
     VECTOR v;
 
     D3DToVec(&v, pos);
-    if (set || (set = FindSoundSet(name, &g_SoundBank)) != 0)
+    if (set || (set = FindSoundSet(name, (SNDBANK *)g_SoundBank)) != 0)
         PlaySoundVolume(set, &v, 255);
     return set;
 }
@@ -582,7 +582,7 @@ SNDSET *PlayEffectSound(char *name, SNDSET *set, D3DXVECTOR3 *pos)
 // 0x55d310
 SNDSET *FindEffectSound(char *name)
 {
-    return FindSoundSet(name, &g_SoundBank);
+    return FindSoundSet(name, (SNDBANK *)g_SoundBank);
 }
 
 // The parts of objects that an effect is hidden by (only the fields that

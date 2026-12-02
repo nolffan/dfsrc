@@ -239,7 +239,7 @@ extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
 extern int g_Time;                                           // 0x9f374c
-extern char g_SoundCache[];                                  // 0x9fb900
+extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_RespawnEffect;                                  // 0xa02138
 
 CLIENTSTATE g_ClientState;                                   // 0x71e918 (0x41a850)
@@ -634,7 +634,7 @@ void MsgSound(int from, char *msg)
         pos.z = MSGREAD(p, volatile int);
         sound = MSGREAD(p, unsigned short);
         MSGTRACE(p);
-        s = FindSoundSet(p, g_SoundCache);
+        s = FindSoundSet(p, g_SoundBank);
         SpawnEffect(0, 0, &pos, sound);
         if (s)
             PlaySound2(s, &pos);

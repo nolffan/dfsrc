@@ -117,7 +117,7 @@ void menus_Start(void)
     STRINGPRIM *nothing;
 
     g_a35580 = 0;
-    g_a03388 = 0;
+    g_Menus.unknown = 0;
     g_af65550 = 0;
     g_a35378 = 0;
     if (!g_a34708)
@@ -164,8 +164,8 @@ void menus_Start(void)
         sprintf(g_SearchStat, "%s %s", status->text, nothing->text);
     menus_Unknown4e92a0();
     if (g_a34714) {
-        g_a0338c = g_a34718;
-        screen_Open(g_Screens0[g_a34718], 0);
+        g_Menus.top = g_a34718;
+        screen_Open(g_Menus.rec[g_a34718].next, 0);
         g_a34714 = 0;
     } else {
         screen_Open("Startup", 0);
@@ -183,7 +183,7 @@ int menus_Pump(void)
         return 1;
     if (g_a11728 && credits_Unknown4d6eb0())
         return 1;
-    if (g_a03388 == 1)
+    if (g_Menus.unknown == 1)
         return 1;
     return g_a35580 == 1;
 }
@@ -231,7 +231,7 @@ void menus_LoadMenu(char *file, void (*init)(void))
     RECT r;
 
     g_a35580 = 0;
-    g_a03388 = 0;
+    g_Menus.unknown = 0;
     g_af65550 = 0;
     g_a35378 = 0;
     mnu_Init(g_ScreenW, g_ScreenH);
@@ -339,7 +339,7 @@ void menus_accept(BUTTONPRIM *b, int state)
 void menus_exit(BUTTONPRIM *b, int state)
 {
     if (state) {
-        g_a03388 = 1;
+        g_Menus.unknown = 1;
         SetGameMenu(NULL);
     }
 }
@@ -574,7 +574,7 @@ void loadgame_play(BUTTONPRIM *b, int state)
             if (g_Multiplayer == 0)
                 ApplyServerOptions();
             SetGameMenu("Game Loop");
-            g_a03388 = 1;
+            g_Menus.unknown = 1;
         }
     }
 }
@@ -1039,7 +1039,7 @@ void starthosting(BUTTONPRIM *b, int state)
         fclose(f);
     }
     g_aa7a48 = 0;
-    g_a34718 = g_a0338c;
+    g_a34718 = g_Menus.top;
     change_screen(b, 1);
 }
 
@@ -1064,7 +1064,7 @@ int Unknown4de010(char *name)
     fclose(f);
     if (!g_Multiplayer || !g_Replay || g_9f2194)
         return 0;
-    g_a0338c = 0;
+    g_Menus.top = 0;
     NameListNew(g_NumSaves);
     for (i = 0; i < g_NumSaves; i++)
         NameListAdd(g_Saves[i].name, g_Saves[i].valid);
