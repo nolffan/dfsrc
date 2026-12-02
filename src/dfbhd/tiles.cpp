@@ -924,7 +924,7 @@ PDEFFILE::PDEFFILE(std::istream &in)
         if (c != '[')
             break;
         char name[0x400];
-        in.getline(name, sizeof(name), ']');
+        in.get(name, sizeof(name), ']');
         in.read(&c, 1);
         PDEFGROUP g(name, in);
         groups.push_back(g);
@@ -937,7 +937,12 @@ PDEFFILE::PDEFFILE(std::istream &in)
 // locale (0x5d6621, 0x5d66d7) uses these copies (0x549c70..0x54b3e0).
 void PdefWriteValue(std::ostream &os, PDEFVALUE *v)
 {
+    // The copy of ostream::flush (0x544fd0) that the C++ library calls
+    // (0x5d4607): this reference emits it.
+    std::ostream &(std::ostream::*flush)() = &std::ostream::flush;
+
     os << v->i << v->f;
+    (os.*flush)();
 }
 
 // 0x543bf0

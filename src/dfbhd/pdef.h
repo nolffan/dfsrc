@@ -8,6 +8,7 @@
 #define PDEF_H
 
 #include <ctype.h>
+#include <string.h>
 #include <string>
 #include <vector>
 #include <map>
@@ -31,6 +32,8 @@ struct PDEFSECTION {
 
     PDEFSECTION() {}                                             // 0x547910
     PDEFSECTION(std::string n, std::istream &in);                // 0x544090
+    // inline in std::_Construct (0x549520)
+    PDEFSECTION(const PDEFSECTION &s) { name = s.name; values = s.values; }
 };
 
 typedef std::map<std::string, PDEFSECTION> PDEFSECTIONS;
@@ -42,6 +45,75 @@ struct PDEFGROUP {
     std::vector<PDEFGROUP> groups;              // +0x20
 
     PDEFGROUP(std::string n, std::istream &in);                  // 0x5445b0
+    // inline in std::_Construct (0x5492a0); the groups are not copied
+    PDEFGROUP(const PDEFGROUP &g) { name = g.name; sections = g.sections; }
+
+    // The section of a key, or 0.
+    PDEFSECTION *Find(const std::string &key)                    // 0x558530
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end())
+            return &(*i).second;
+        return 0;
+    }
+    // The first value of a key as a float.
+    int GetFloat(const std::string &key, float *f)               // 0x558590
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end()) {
+            float t = (*i).second.values[0].f;
+            *f = t;
+            return 1;
+        }
+        return 0;
+    }
+    // The first three values of a key as floats.
+    int GetVector(const std::string &key, float *v)              // 0x558600
+    // near: retail does not inline map::find (the budget of the inliner)
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end()) {
+            v[0] = i->second.values[0].f;
+            v[1] = i->second.values[1].f;
+            v[2] = i->second.values[2].f;
+            return 1;
+        }
+        return 0;
+    }
+    // The first three values of a key as the bytes of a colour (r, g, b).
+    int GetColor(const std::string &key, unsigned long *c)       // 0x558650
+    // near: retail does not inline map::find (the budget of the inliner)
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end()) {
+            *c = ((unsigned char)i->second.values[0].i << 16)
+               | ((unsigned char)i->second.values[1].i << 8)
+               | (unsigned char)i->second.values[2].i;
+            return 1;
+        }
+        return 0;
+    }
+    // The first value of a key as an integer.
+    int GetInt(const std::string &key, int *n)                   // 0x5586a0
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end()) {
+            *n = (*i).second.values[0].i;
+            return 1;
+        }
+        return 0;
+    }
+    // The first value of a key as a text.
+    int GetText(const std::string &key, char *s)                 // 0x558710
+    // near: retail does not inline map::find (lower_bound here) (the budget of the inliner)
+    {
+        PDEFSECTIONS::iterator i = sections.find(key);
+        if (i != sections.end()) {
+            strcpy(s, (*i).second.values[0].text.c_str());
+            return 1;
+        }
+        return 0;
+    }
 };
 
 // A whole file (0x10 bytes).

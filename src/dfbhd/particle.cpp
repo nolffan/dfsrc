@@ -49,6 +49,29 @@ PDEFSECTIONS::iterator (PDEFSECTIONS::*g_PdefFind)(const std::string &) = &PDEFS
 int (std::string::*g_StrCompare)(std::string::size_type, std::string::size_type,
     const char *, std::string::size_type) const = &std::string::compare;
 
+// The same for the accessors of PDEFGROUP (pdef.h), which 0x54c840 (todo)
+// calls.
+PDEFSECTION *(PDEFGROUP::*g_PdefGroupFind)(const std::string &) = &PDEFGROUP::Find;
+int (PDEFGROUP::*g_PdefGroupGetFloat)(const std::string &, float *) = &PDEFGROUP::GetFloat;
+int (PDEFGROUP::*g_PdefGroupGetVector)(const std::string &, float *) = &PDEFGROUP::GetVector;
+int (PDEFGROUP::*g_PdefGroupGetColor)(const std::string &, unsigned long *) = &PDEFGROUP::GetColor;
+int (PDEFGROUP::*g_PdefGroupGetInt)(const std::string &, int *) = &PDEFGROUP::GetInt;
+int (PDEFGROUP::*g_PdefGroupGetText)(const std::string &, char *) = &PDEFGROUP::GetText;
+// The const map::find (0x558360), which GetVector and GetColor call.
+PDEFSECTIONS::const_iterator (PDEFSECTIONS::*g_PdefFindConst)(const std::string &) const = &PDEFSECTIONS::find;
+// And for the two operator+ of std::string (0x558c20, 0x558d50).
+std::string (*g_StrPlus)(const std::string &, const std::string &) = &std::operator+;
+std::string (*g_StrPlusText)(const std::string &, const char *) = &std::operator+;
+
+// Not in the game: the copy constructor of std::string (0x557310), which
+// 0x54c840 (todo) calls; without inlining, this emits it.
+#pragma inline_depth(0)
+void PdefCopyString(std::string *d, const std::string &s)
+{
+    new (d) std::string(s);
+}
+#pragma inline_depth()
+
 // Not in the game: ParseDefs (0x54ee50, todo) creates the definitions
 // (their constructors are inline); this emits their vtables and their
 // inline methods here.
@@ -306,6 +329,32 @@ _ParticleDef *_ParticleManager::FindDef(char *name)
             return def;
     }
     return 0;
+}
+
+// 0x54e830: a table definition from its group: the name ("id") and the
+// rows "tl1" .. "tl32", eight values each.
+// near: our compiler inlines string::_Eos into the second temporary string
+// (the budget of the inliner, as PDEFGROUP::GetText), and keeps i in memory.
+void PdefLoadTable(PDEFGROUP *g, _PtlTableDef *t)
+{
+    char name[0x40];
+    char key[0x10];
+    unsigned char *p;
+    unsigned int i, j;
+    int n;
+    PDEFSECTION *s;
+
+    g->GetText("id", name);
+    t->SetName(name);
+    p = t->data;
+    for (i = 0; i < 0x20 && i < g->sections.size(); ) {
+        sprintf(key, "tl%d", ++i);
+        s = g->Find(key);
+        if (!s)
+            return;
+        for (j = 0; j < 8 && j < s->values.size(); j++)
+            *p++ = n = s->values[j].i;
+    }
 }
 
 // 0x54ea40: reads the definitions of a file.
