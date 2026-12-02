@@ -170,3 +170,142 @@ void DrawSunGlare(void)
         Unknown4f54c0(&g_AmbientRGB, 0x7c);
     }
 }
+
+// A splash of the rain on the water (0x28 bytes, 256 at 0xc4ef90).
+struct SPLASH {
+    VECTOR pos;                                 // +0x00, from the eye
+    int scale;                                  // +0x0c
+    int base;                                   // +0x10
+    int mask;                                   // +0x14
+    int value;                                  // +0x18
+    VECTOR normal;                              // +0x1c
+};
+
+extern SPLASH g_Splashes[256];                               // 0xc4ef90
+extern VECTOR g_EyeAngle;                                    // 0x715940
+extern D3DXMATRIX g_ViewFMatrix;                             // 0x715a2c
+extern unsigned int g_WeatherSeed;                           // 0x64c1a4
+
+extern "C" {
+void FPlaceMatrixEx(D3DXMATRIX *m, PLACE *place, int scale); // 0x55dcd0 (fixmath.cpp)
+D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
+void DrawSplashes(void);
+}
+
+#pragma warning(disable: 4035)
+// The dot product (16.16) of a and b with a 64-bit sum.
+inline int WeatherDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+4]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+#pragma warning(default: 4035)
+
+// 0x50f5a0: the splashes that face the sun less than 0.98: each at its
+// place from the eye, its value a random step towards base.
+// near: the schedule of the loop (retail loads the angles of the eye first
+// and keeps the copy of &sun before the start of s), and `len <<= 8' is a
+// shift in memory for us, in ecx for retail.
+void DrawSplashes(void)
+{
+    CModel *model;
+    VECTOR sun;
+    PLACE p;
+    D3DXMATRIX m;
+    int r;
+
+    model = g_Splash;
+    if (!model)
+        return;
+    SunDir(&sun);
+    {
+        int len;
+
+        __asm {
+            mov eax, sun.x
+            imul sun.x
+            mov ebx, eax
+            mov ecx, edx
+            mov eax, sun.y
+            imul sun.y
+            add ebx, eax
+            adc ecx, edx
+            mov eax, sun.z
+            imul sun.z
+            add eax, ebx
+            adc edx, ecx
+            shrd eax, edx, 16
+            mov len, eax
+            fild len
+            fsqrt
+            fistp len
+        }
+        if ((len <<= 8) != 0) {
+            __asm {
+                mov eax, 0x10000
+                mov ecx, len
+                cdq
+                shld edx, eax, 16
+                shl eax, 16
+                idiv ecx
+                mov len, eax
+                mov eax, sun.x
+                imul len
+                shrd eax, edx, 16
+                mov sun.x, eax
+                mov eax, sun.y
+                imul len
+                shrd eax, edx, 16
+                mov sun.y, eax
+                mov eax, sun.z
+                imul len
+                shrd eax, edx, 16
+                mov sun.z, eax
+            }
+        }
+    }
+    {
+        SPLASH *s;
+
+        for (s = g_Splashes; s < &g_Splashes[256]; s++) {
+            if (WeatherDot(&s->normal, &sun) <= 0xfae1) {
+                p.pos.x = g_EyePos.x + s->pos.x;
+                p.pos.y = g_EyePos.y + s->pos.y;
+                p.pos.z = g_EyePos.z + s->pos.z;
+                p.angle.x = g_EyeAngle.x;
+                p.angle.y = g_EyeAngle.y;
+                p.angle.z = 0;
+                __asm {
+                    mov eax, g_WeatherSeed
+                    rol eax, 11
+                    add eax, g_WeatherSeed
+                    rol eax, 4
+                    xor eax, 1
+                    mov g_WeatherSeed, eax
+                    and eax, 0xffff
+                    mov r, eax
+                }
+                s->value = ((s->mask & r) + s->base + s->value) >> 1;
+                FPlaceMatrixEx(&m, &p, s->scale);
+                m = *FMulMatrix(&g_ViewFMatrix, &m);
+                DrawModels((int)model->time, &m);
+            }
+        }
+    }
+}

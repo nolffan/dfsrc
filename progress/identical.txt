@@ -2221,6 +2221,7 @@ dfbhd.exe	sub_512020
 dfbhd.exe	sub_512b00
 dfbhd.exe	sub_514c80
 dfbhd.exe	sub_514d40
+dfbhd.exe	sub_514d70
 dfbhd.exe	sub_515e30
 dfbhd.exe	sub_5163f0
 dfbhd.exe	sub_517c60
@@ -5656,6 +5657,7 @@ dfbhdlc.exe	sub_50e140
 dfbhdlc.exe	sub_50ec20
 dfbhdlc.exe	sub_510da0
 dfbhdlc.exe	sub_510e60
+dfbhdlc.exe	sub_510e90
 dfbhdlc.exe	sub_511f50
 dfbhdlc.exe	sub_512510
 dfbhdlc.exe	sub_513d80

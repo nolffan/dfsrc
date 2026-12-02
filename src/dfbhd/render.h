@@ -85,20 +85,51 @@ void VecToD3D(D3DVECTOR *out, VECTOR *v);                   // 0x55d5d0
 // list (g_ModelList). It is the MODEL of model.h with its methods.
 // The geometry of a GPM model.
 struct GPMPART {
-    char unknown00[0x1c];
+    char unknown00[0x04];
+    int num04;                                  // +0x04
+    char *list08;                               // +0x08, 8 bytes each (in GPMMESH's list34)
+    int num0c;                                  // +0x0c
+    char *list10;                               // +0x10, 0x2c bytes each (list44)
+    int num14;                                  // +0x14
+    char *list18;                               // +0x18, 8 bytes each (list3c)
     int numvolumes;                             // +0x1c
-    void *volumes;                              // +0x20, 0x60 bytes each, +0x00 is the kind (4: ladder)
-    char unknown24[0x80 - 0x24];
+    struct GPMVOLUME *volumes;                  // +0x20 (vols)
+    char unknown24[0x40 - 0x24];
+    int box[6];                                 // +0x40, the bounds of the volumes: x min, max, y, z
+    char unknown58[0x80 - 0x58];
 };
 
+// A volume of a part (0x60 bytes): +0x00 is the kind (4: ladder).
+struct GPMVOLUME {
+    int kind;                                   // +0x00
+    char unknown04[0x30 - 0x04];
+    int box[6];                                 // +0x30, x min, max, y, z
+    int num48;                                  // +0x48
+    char *list4c;                               // +0x4c, 0x10 bytes each (list5c)
+    char unknown50[0x60 - 0x50];
+};
+
+// The mesh of a model (0x88 bytes in the file); the lists are in data.
 struct GPMMESH {
-    char unknown00[0x08];
+    char unknown00[0x04];
+    int size;                                   // +0x04, of data
     void *data;                                 // +0x08 (fmem)
-    char unknown0c[0x48 - 0x0c];
+    char unknown0c[0x30 - 0x0c];
+    int num30;                                  // +0x30
+    char *list34;                               // +0x34
+    int num38;                                  // +0x38
+    char *list3c;                               // +0x3c
+    int num40;                                  // +0x40
+    char *list44;                               // +0x44
     int numparts;                               // +0x48
     GPMPART *parts;                             // +0x4c
-    char unknown50[0x60 - 0x50];
-    void *bounds;                               // +0x60
+    int num50;                                  // +0x50
+    char *list54;                               // +0x54, 0x0c bytes each
+    int num58;                                  // +0x58
+    char *list5c;                               // +0x5c
+    int bounds;                                 // +0x60, the number of the volumes
+    GPMVOLUME *vols;                            // +0x64
+    char unknown68[0x88 - 0x68];
 };
 
 // A surface of an object of a model (0xe8 bytes).
@@ -119,9 +150,13 @@ struct GPMOBJ {
                                                 // set (+0x3d) takes the next one too
     int numgroups;                              // +0x10
     char *groups;                               // +0x14, 0x48 bytes each: +0x00 points to a GPMRECLIST
-    char unknown18[0x54 - 0x18];
+    char unknown18[0x50 - 0x18];
+    int flags;                                  // +0x50, 1: the records are in reclist
     struct GPMRECLIST **reclist;                // +0x54
-    char unknown58[0x68 - 0x58];
+    char unknown58[0x60 - 0x58];
+    int numrecs;                                // +0x60
+    char *recs;                                 // +0x64, a count at +0x38, the indices at +0x58
+
     int numsurf;                                // +0x68
     GPMSURF *surf;                              // +0x6c
 };
@@ -196,6 +231,8 @@ public:
     void MakeSurfBuffers2(struct GPMSURFDESC *s);               // 0x516e70
     void Release();                                             // 0x511de0
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
+    GPMMESH *ReadMesh();                                        // 0x514d70
+    void GetIndices(unsigned short *out, int *count);           // 0x515e30
 };
 
 // The description of a surface in a .3DI file.
@@ -502,6 +539,8 @@ void Nothing(void);                                          // 0x5382e0
 void LoadProgressNow(void);                                  // 0x4b8f30
 void *fmem_Alloc(int size, int unused1, int unused2);        // 0x5638f0
 void *fmem_Free(void *p);                                    // 0x563a20
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+int file_ReadEx(void *buf, int size);                        // 0x564610
 }
 
 #endif

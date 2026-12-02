@@ -476,6 +476,145 @@ void GetIdList(int **list, unsigned int *count)
         *count = g_NumModelIds;
 }
 
+// 0x514d70: reads the mesh of the model from the open file: its header,
+// then its data (the sum of its bytes into id[2]); sets the lists in the
+// data and the bounds of each part from its volumes.
+GPMMESH *CModel::ReadMesh()
+{
+    GPMMESH *m;
+    int i, j, n;
+    GPMPART *part;
+    GPMVOLUME *v;
+    unsigned char *p;
+    char *q;
+
+    m = (GPMMESH *)operator new(0x88);
+    file_ReadEx(m, 0x88);
+    m->data = fmem_AllocAlign(m->size, 16, 0, "GPM CModel", 0xaaaa);
+    if (!m->data)
+        return 0;
+    file_ReadEx(m->data, m->size);
+    n = 0;
+    p = (unsigned char *)m->data;
+    for (i = m->size; i > 0; i--)
+        n += *p++;
+    id[2] = n;
+    q = (char *)m->data;
+    m->list34 = q;
+    q += m->num30 * 8;
+    m->list3c = q;
+    q += m->num38 * 8;
+    m->list44 = q;
+    q += m->num40 * 0x2c;
+    m->parts = (GPMPART *)q;
+    q += m->numparts * 0x80;
+    m->list54 = q;
+    q += m->num50 * 0xc;
+    m->list5c = q;
+    q += m->num58 * 0x10;
+    m->vols = (GPMVOLUME *)q;
+    n = 0;
+    for (i = 0; i < m->numparts; i++) {
+        m->parts[i].list08 = m->list34 + n * 8;
+        n += m->parts[i].num04;
+    }
+    n = 0;
+    for (i = 0; i < m->numparts; i++) {
+        m->parts[i].list10 = m->list44 + n * 0x2c;
+        n += m->parts[i].num0c;
+    }
+    n = 0;
+    for (i = 0; i < m->numparts; i++) {
+        m->parts[i].list18 = m->list3c + n * 8;
+        n += m->parts[i].num14;
+    }
+    n = 0;
+    for (i = 0; i < m->numparts; i++) {
+        m->parts[i].volumes = &m->vols[n];
+        n += m->parts[i].numvolumes;
+    }
+    n = 0;
+    for (i = 0; i < m->bounds; i++) {
+        m->vols[i].list4c = m->list5c + n * 0x10;
+        n += m->vols[i].num48;
+    }
+    for (i = 0; i < m->numparts; i++) {
+        part = &m->parts[i];
+        for (j = 0; j < part->numvolumes; j++) {
+            v = &part->volumes[j];
+            if (v->box[0] < part->box[0])
+                part->box[0] = v->box[0];
+            if (v->box[2] < part->box[2])
+                part->box[2] = v->box[2];
+            if (v->box[4] < part->box[4])
+                part->box[4] = v->box[4];
+            if (v->box[1] > part->box[1])
+                part->box[1] = v->box[1];
+            if (v->box[3] > part->box[3])
+                part->box[3] = v->box[3];
+            if (v->box[5] > part->box[5])
+                part->box[5] = v->box[5];
+        }
+    }
+    return m;
+}
+
+// 0x515e30: the indices of all the records of the objects, one after the
+// other, into out; their number into count.
+void CModel::GetIndices(unsigned short *out, int *count)
+{
+    unsigned short *p;
+    int k, j;
+    int i;
+    char *r;
+
+    p = out;
+    for (i = 0; i < numobjs; i++) {
+        if (objs[i]->flags & 1) {
+            GPMRECLIST *l = *objs[i]->reclist;
+
+            r = l->a;
+            for (k = 0; k < l->numa; k++) {
+                memcpy(p, r + 0x30, GPMREC_COUNT(r) * 2);
+                p += GPMREC_COUNT(r);
+                r += 0x30 + GPMREC_COUNT(r) * 2;
+            }
+            r = l->b;
+            for (k = 0; k < l->numb; k++) {
+                memcpy(p, r + 0x30, GPMREC_COUNT(r) * 2);
+                p += GPMREC_COUNT(r);
+                r += 0x30 + GPMREC_COUNT(r) * 2;
+            }
+        } else {
+            for (j = 0; j < objs[i]->numgroups; j++) {
+                GPMRECLIST *l = *(GPMRECLIST **)(objs[i]->groups + j * 0x48);
+
+                r = l->a;
+                for (k = 0; k < l->numa; k++) {
+                    memcpy(p, r + 0x28, GPMREC_COUNT(r) * 2);
+                    p += GPMREC_COUNT(r);
+                    r += 0x28 + GPMREC_COUNT(r) * 2;
+                }
+                r = l->b;
+                for (k = 0; k < l->numb; k++) {
+                    memcpy(p, r + 0x28, GPMREC_COUNT(r) * 2);
+                    p += GPMREC_COUNT(r);
+                    r += 0x28 + GPMREC_COUNT(r) * 2;
+                }
+            }
+            r = objs[i]->recs;
+            if (r) {
+                for (j = 0; j < objs[i]->numrecs; j++) {
+                    memcpy(p, r + 0x58, *(unsigned short *)(r + 0x38) * 2);
+                    p += *(unsigned short *)(r + 0x38);
+                    r += 0x58 + *(unsigned short *)(r + 0x38) * 2;
+                }
+            }
+        }
+    }
+    *count = p - out;
+}
+
 // 0x5163f0: the flags of the material of the surface s.
 unsigned int CModel::SurfFlags(GPMSURFDESC *s)
 {
