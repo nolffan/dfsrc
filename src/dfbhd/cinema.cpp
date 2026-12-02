@@ -1287,6 +1287,7 @@ public:
     void Load();                                                 // 0x4f2500
     void Start();                                                // 0x4f25a0
     void Update();                                               // 0x4f25b0
+    void Draw();                                                 // 0x4f2620
     void Save();                                                 // 0x4f2790
     int Type() { return 7; }                                     // 0x4f24f0
 };
@@ -1348,6 +1349,44 @@ void CTextFade::Update()
         alpha = (float)(length - t + 1) / fadeout;
     else
         alpha = 1.0f;
+}
+
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
+
+// 0x4f2620: the text in its box with the alpha of the fade; a font below
+// 0 is one of the fonts of the game. A retail bug: for another negative
+// font the pointer to the font is not set.
+void CTextFade::Draw()
+{
+    float w = (float)(g_CinemaRect[2] - g_CinemaRect[0]);
+    float fx = (x * 0.0009765625f) * w + g_CinemaRect[0];
+    float h = (float)(g_CinemaRect[3] - g_CinemaRect[1]);
+    float fy = (y * 0.0013020834f) * h + g_CinemaRect[1];
+    float fw = (this->w * 0.0009765625f) * w;
+    float fh = (this->h * 0.0013020834f) * h;
+    float s = w * 0.0015625f;
+    int a = (int)(alpha * 255.0f) << 24;
+    GAMEFONT gf, *f;
+
+    if (font >= 0) {
+        gf.sx = s;
+        gf.sy = s;
+        gf.font = g_CinemaFonts[font].font;
+        Unknown4f7120(text, &gf, (int)fx, (int)fy, (int)(fx + fw), (int)(fy + fh), 4, a + 0xffffff, 0);
+        return;
+    }
+    switch (font) {
+    case -1:
+        f = &g_GameFonts[1];
+        break;
+    case -2:
+        f = &g_GameFonts[2];
+        break;
+    case -3:
+        f = &g_GameFonts[3];
+        break;
+    }
+    Unknown4f7120(text, f, (int)fx, (int)fy, (int)(fx + fw), (int)(fy + fh), 4, a + 0xffffff, 0);
 }
 
 // 0x4f2790
@@ -1422,8 +1461,6 @@ void CCineEdit::Update()
     }
     state = 4;
 }
-
-extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
 
 // 0x4f2960: the label, value/max and pos on one line.
 void CCineEdit::Draw()

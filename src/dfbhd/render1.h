@@ -530,6 +530,7 @@ int CountLines(GAMEFONT *font, char *text, int width, int indent); // 0x4f6fa0
 int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 int FontHeight(int c, GAMEFONT *font);                           // 0x4f70b0
 void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
+int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, int a, int color, int start); // 0x4f7120
 void SetModelTarget(GTarget *t);                             // 0x4f9020
 void SetModelTarget2(GTarget *t);                            // 0x4f9030
 void ViewPoint(VIEWPORT *view, int *x, int *y);              // 0x52ced0 (P10)

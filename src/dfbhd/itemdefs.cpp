@@ -282,6 +282,69 @@ void LoadDefSounds(void)
     }
 }
 
+// 0x467290: a sum of the fields of the definitions (a check that the
+// clients have the same items.def), from a.
+#define DEFFLOAT(def, offset) (*(float *)((char *)(def) + (offset)))
+#define DEFUSHORT(def, offset) (*(unsigned short *)((char *)(def) + (offset)))
+extern "C" int Unknown467290(int a)
+{
+    OBJDEF *def;
+    int sum = a;
+    int i;
+
+    for (i = 0; i < g_NumObjDefs; i++) {
+        def = &g_ObjDefs[i];
+        sum += *((unsigned char *)def + 0x166) + ((int)DEFFLOAT(def, 0x188) +
+             DEFUSHORT(def, 0x154) +
+             DEFUSHORT(def, 0x156) +
+             (int)DEFFLOAT(def, 0x158) +
+             DEFSHORT(def, 0x15c) +
+             DEFINT(def, 0x731) +
+             DEFINT(def, 0x719) +
+             DEFINT(def, 0x701) +
+             DEFINT(def, 0x6e9) +
+             DEFINT(def, 0x6d1) +
+             DEFINT(def, 0x6b9) +
+             DEFINT(def, 0x6a1) +
+             DEFINT(def, 0x689) +
+             DEFINT(def, 0x671) +
+             DEFINT(def, 0x659) +
+             DEFINT(def, 0x641) +
+             DEFINT(def, 0x629) +
+             DEFINT(def, 0x611) +
+             DEFINT(def, 0x5f9) +
+             DEFINT(def, 0x4f9) +
+             DEFINT(def, 0x384) +
+             DEFINT(def, 0x344) +
+             DEFINT(def, 0x324) +
+             DEFINT(def, 0x304) +
+             DEFINT(def, 0x2e4) +
+             DEFINT(def, 0x0) +
+             DEFINT(def, 0x2c4) +
+             DEFINT(def, 0x20) +
+             DEFINT(def, 0x30) +
+             DEFINT(def, 0x34) +
+             DEFINT(def, 0x294) +
+             DEFINT(def, 0x3c) +
+             DEFINT(def, 0x290) +
+             DEFINT(def, 0x4c) +
+             DEFINT(def, 0x5c) +
+             DEFINT(def, 0x6c) +
+             DEFINT(def, 0x7c) +
+             DEFINT(def, 0x8c) +
+             DEFINT(def, 0x9c) +
+             DEFINT(def, 0xac) +
+             DEFINT(def, 0x104) +
+             DEFINT(def, 0x110) +
+             DEFINT(def, 0x124) +
+             DEFINT(def, 0x134) +
+             DEFINT(def, 0x140) +
+             DEFINT(def, 0x184) +
+             DEFINT(def, 0x180));
+    }
+    return sum;
+}
+
 // 0x467440: the update of an "ele0" object.
 void Ele0Update(OBJECT *obj, int event, int arg)
 {

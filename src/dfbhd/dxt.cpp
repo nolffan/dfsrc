@@ -149,6 +149,79 @@ void PartPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, PARTPOINT *pt, GMODELI
     MatrixFromF(out, r);
 }
 
+// What has a light of its own (an object): the light + 1, 0 if none.
+struct LIGHTOWNER {
+    char unknown000[0x158];
+    unsigned short light;                       // +0x158
+};
+
+// The lights of a model (MODEL+0xb8): 0x30 bytes each.
+struct MODELLIGHT {
+    char flicker[0x0c];                         // +0x00, the name of its flicker
+    float x, y, z;                              // +0x0c, in the space of the model
+    char unknown18[4];
+    float radius;                               // +0x1c
+    unsigned char owner2;                       // +0x20, the part of the owner
+    char unknown21[0x30 - 0x21];
+};
+struct MODELLIGHTS {
+    char unknown00[0x24];
+    int count;                                  // +0x24
+    MODELLIGHT *lights;                         // +0x28
+};
+#define MODELLIGHTSOF(m) (*(MODELLIGHTS **)((char *)(m) + 0xb8))
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern "C" {
+void FindStaticHit(VECTOR *pos, unsigned *plane, int *hit);  // 0x4753a0 (bms.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
+int AddLight(VECTOR *pos, int radius, CColor color, int mode, int time); // 0x50ca40 (lights.cpp, P10)
+void SetLightFlicker(int id, char *flicker);                 // 0x50cc80 (lights.cpp)
+void SetLightIntensity(int id, float v);                     // 0x50cbf0
+void SetLightFade(int id, int mode, int time);               // 0x50ccb0
+void SetLightOwner(int id, LIGHTOWNER *owner, int owner2);   // 0x50ccf0
+void MoveLight(int id, VECTOR *pos);                         // 0x50cd30
+}
+// AddLight with the colour as a structure without a copy constructor.
+typedef int (*ADDLIGHTFN)(VECTOR *pos, int radius, GColor color, int mode, int time);
+
+// 0x4ec190: the lights of the model of an object (each one owned by the
+// object, or by the static object under it).
+void Unknown4ec190(OBJECT *obj)
+{
+    MODEL *model = obj->model;
+    MODELLIGHT *l;
+    FMATRIX m;
+    D3DVECTOR t, v;
+    VECTOR pos;
+    unsigned plane[16];
+    int hit;
+    int i, off, id;
+
+    if (!MODELLIGHTSOF(model)->count)
+        return;
+    hit = 0;
+    if (obj->def->category != 5)
+        FindStaticHit(&obj->pos, plane, &hit);
+    for (i = 0, off = 0; i < MODELLIGHTSOF(model)->count; i++, off += sizeof(MODELLIGHT)) {
+        l = (MODELLIGHT *)((char *)MODELLIGHTSOF(model)->lights + off);
+        FPlaceMatrix(&m, &obj->place);
+        t.x = l->x * m.m[0] + l->y * m.m[4] + l->z * m.m[8] + m.m[12];
+        t.y = l->x * m.m[1] + l->y * m.m[5] + l->z * m.m[9] + m.m[13];
+        t.z = l->x * m.m[2] + l->y * m.m[6] + l->z * m.m[10] + m.m[14];
+        v = t;
+        D3DToVec(&pos, &v);
+        id = ((ADDLIGHTFN)AddLight)(&pos, (int)(l->radius * 65536.0f), GColor(0xffffffff), 1, -1);
+        if (l->flicker[0])
+            SetLightFlicker(id, l->flicker);
+        if (l->owner2)
+            SetLightOwner(id, (LIGHTOWNER *)obj, l->owner2);
+        else if (hit)
+            SetLightOwner(id, (LIGHTOWNER *)&g_Objects2[plane[0] >> 20], (plane[0] >> 12) & 0x1f);
+        ((LIGHTOWNER *)obj)->light = id;
+    }
+}
+
 // 0x4ec3c0
 void FreePicture(PICTURE *pic)
 {
@@ -401,19 +474,6 @@ void InitImage(IMAGEFILE *img)
     memset(img, 0, sizeof(*img));
 }
 
-// What has a light of its own (an object): the light + 1, 0 if none.
-struct LIGHTOWNER {
-    char unknown000[0x158];
-    unsigned short light;                       // +0x158
-};
-
-extern "C" {
-int AddLight(VECTOR *pos, int radius, CColor color, int mode, int time); // 0x50ca40 (lights.cpp, P10)
-void SetLightIntensity(int id, float v);                     // 0x50cbf0
-void SetLightFade(int id, int mode, int time);               // 0x50ccb0
-void SetLightOwner(int id, LIGHTOWNER *owner, int owner2);   // 0x50ccf0
-void MoveLight(int id, VECTOR *pos);                         // 0x50cd30
-}
 
 // 0x4ec330: the light of a shot (action.cpp and weapon.cpp call it
 // ShakeCamera).

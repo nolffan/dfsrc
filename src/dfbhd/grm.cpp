@@ -621,3 +621,110 @@ void TextSize(char *text, GAMEFONT *font, int *width, int *height)
     *width = (int)(size[0] * font->sx);
     *height = (int)(size[1] * font->sy);
 }
+
+// 0x4f7120: the text in the box (x0, y0)-(x1, y1), broken at spaces (or
+// at '\r') to fit the width; align 4 centres the lines, 5 puts them at the
+// right. The lines before start are not drawn; an empty line is half a
+// line high. The result is the number of lines when the box is full, else
+// 0. A retail bug: font->sx and font->font are read before the test of
+// font.
+int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, int align, int color, int start)
+{
+    int y = y0;
+    int x = x0;
+    GFont *f;
+    int lines;
+    int width = x1 - x0;
+    int space;
+    int lh;
+    int maxw;
+    int w;
+    int i;
+    char *p, *line, *end;
+    char c, save;
+    int size[2];
+    int tsize[2];
+    GTEXTSTATE st;
+
+    line = text;
+    maxw = (int)(width / font->sx);
+    f = font->font;
+    if (!font)
+        return 0;
+    if (!text)
+        return 0;
+    if (maxw <= 0)
+        return 0;
+    f->GetCharSize('I', size);
+    lh = (int)(size[1] * font->sy);
+    size[1] = lh >> 1;
+    st.color = st.baseColor = ((color >> 1) & 0x7f7f7f) + (color & 0xff000000);
+    st.raw = 0;
+    st.underline = 0;
+    st.italic = 0;
+    st.bold = 0;
+    st.tab = f->m_Tab;
+    i = 0;
+    lines = 0;
+    space = 0;
+    w = 0;
+    for (;;) {
+        p = text + i;
+        if (*p == ' ')
+            space = i;
+        if (*p) {
+            c = text[i + 1];
+            text[i + 1] = 0;
+            f->GetTextSize((unsigned char *)line, tsize, 0);
+            w = tsize[0];
+            text[i + 1] = c;
+        }
+        if (w > maxw) {
+            if (space) {
+                end = text + space;
+                i = space;
+            } else {
+                end = p;
+            }
+        } else {
+            if (*p != '\r' && *p)
+                goto next;
+            end = p;
+        }
+        if (lines >= start) {
+            if (line == end) {
+                y += size[1];
+            } else {
+                save = *end;
+                *end = 0;
+                switch (align) {
+                case 4:
+                    x = x0 + (width >> 1);
+                    f->Draw((float)x, (float)y, color, (unsigned char *)line, font->sx, font->sy, 1, 0.5f, &st);
+                    break;
+                case 5:
+                    x = x0 + width;
+                    f->Draw((float)x, (float)y, color, (unsigned char *)line, font->sx, font->sy, 2, 0.5f, &st);
+                    break;
+                default:
+                    f->Draw((float)x, (float)y, color, (unsigned char *)line, font->sx, font->sy, 0, 0.5f, &st);
+                    break;
+                }
+                y += lh;
+                *end = save;
+            }
+        }
+        lines++;
+        if (!text[i])
+            return 0;
+        if (y0 != y1 && y + lh > y1)
+            return lines;
+        line = end + 1;
+        w = 0;
+        if (*line == '\n')
+            line++;
+        space = 0;
+next:
+        i++;
+    }
+}
