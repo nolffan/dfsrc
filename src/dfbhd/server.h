@@ -728,12 +728,13 @@ static inline char *TimeText(char *buf)
         time(&t);
         strcpy(buf, ctime(&t));
         n = strlen(buf);
-        for (p = &buf[n - 1]; n > 0; ) {
-            if (isdigit(*p))
-                break;
-            n--;
-            *p-- = 0;
-        }
+        if (n > 0)
+            for (p = &buf[n - 1]; n > 0; ) {
+                if (isdigit(*p))
+                    break;
+                n--;
+                *p-- = 0;
+            }
     }
     return buf;
 }
@@ -801,6 +802,7 @@ void ServerBan(int i);                                                  // 0x4a1
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len);             // 0x49c6e0
 void ServerCrcCheck(SVRPLAYER *pl, char *msg);                         // 0x49b850
 int BuildObjectStates(char *buf, int size, SVRPLAYER *pl);             // 0x49df60
+void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg);                     // 0x49ba00
 void ServerMedicRequest(SVRPLAYER *pl);                                 // 0x49c8a0
 void ServerScoreRequest(SVRPLAYER *pl);                                // 0x49c470
 void ServerFreeObjects(SVRPLAYER *pl);                                 // 0x49c4e0

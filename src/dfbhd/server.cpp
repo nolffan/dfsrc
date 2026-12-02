@@ -11,6 +11,7 @@
 #include "game.h"
 #include "server.h"
 #include "objtype.h"
+#include "ammodef.h"
 
 extern "C" {
 void NameListNew(int max);
@@ -1613,9 +1614,8 @@ int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h
 // definition msg[0] (-1: the count of the definitions), coded with the key
 // of the check. A wrong answer of a human player goes to the punt log
 // ("GCRC"), counts as a cheat (0x15) and kicks the player.
-// near: as ServerLog 0x498410 (inlined here: PuntLog), retail computes the
-// end pointer of the time after its test of the length, and calls time()
-// in another order.
+// near: registers (retail tests the time buffer of PuntLog in ecx, ours
+// in eax).
 void ServerCrcCheck(SVRPLAYER *pl, char *msg)
 {
     int i = MSGREAD(msg, char);
@@ -1628,14 +1628,55 @@ void ServerCrcCheck(SVRPLAYER *pl, char *msg)
     else
         want = WeaponDefCrc(i);
     want ^= pl->checkkey;
+    if (want != crc && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+        PuntLog(pl, "GCRC", g_NoText);
+        id = pl->id;
+        ServerCheat(id, 0x15, crc, want);
+        ServerKick(id);
+        if (pl && pl->used && !pl->bot && !pl->unknownade09)
+            ext_Call(pl->netconn, 0x15, 0);
+    }
+}
+
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
+extern int g_NumAmmoDefs;                                    // 0x683eec
+extern "C" unsigned int Crc32(char *p, int n);               // 0x4c6010 (tokfile.cpp)
+
+// 0x49ba00: the answer of a player to the CRC check of the ammunition
+// definition msg[0], coded with the key of the weapons. The CRC is of the
+// definition without its three pointers. A wrong answer of a human player
+// goes to the punt log ("ACRC").
+// A retail bug: the text of the failure is made but not written.
+// near: retail reads the CRC (msg + 1) before the increment of msg and the
+// index after it; ours reads the CRC later.
+void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg)
+{
+    int i;
+    unsigned int crc;
+    int a, b, c;
+    unsigned int want;
+    char text[0x200];
+
+    i = MSGREAD(msg, char);
+    crc = MSGREAD(msg, unsigned int);
+    MSGTRACE(msg);
+    if (i < 0 || i >= g_NumAmmoDefs)
+        return;
+    a = g_AmmoDefs[i].unknown50;
+    b = g_AmmoDefs[i].unknown5c;
+    c = (int)g_AmmoDefs[i].effects;
+    g_AmmoDefs[i].unknown50 = 0;
+    g_AmmoDefs[i].unknown5c = 0;
+    g_AmmoDefs[i].effects = 0;
+    want = Crc32((char *)&g_AmmoDefs[i], sizeof(AMMODEF));
+    g_AmmoDefs[i].unknown50 = a;
+    g_AmmoDefs[i].unknown5c = b;
+    g_AmmoDefs[i].effects = (AMMOEFFECT *)c;
+    want ^= pl->weaponkey;
     if (want == crc || pl->bot || pl->unknownade0b || pl->unknownad9fc)
         return;
-    PuntLog(pl, "GCRC", g_NoText);
-    id = pl->id;
-    ServerCheat(id, 0x15, crc, want);
-    ServerKick(id);
-    if (pl && pl->used && !pl->bot && !pl->unknownade09)
-        ext_Call(pl->netconn, 0x15, 0);
+    sprintf(text, "AmmoCRC crc failed i=%ld, c=$%8.8lx ret=$%8.8lx ck=$%8.8lx", i, want, crc, pl->weaponkey);
+    PuntLog(pl, "ACRC", g_NoText);
 }
 
 // 0x49bbf0: the name of a player to its team (message 0x2e to the players
