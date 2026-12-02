@@ -6,6 +6,8 @@
 #define SERVER_H
 
 #include <time.h>
+#include <stdio.h>
+#include <ctype.h>
 #include "object.h"
 #include "netmsg.h"
 #include "weapon.h"
@@ -715,6 +717,46 @@ struct PLAYERSTATS {
     void Clear(void);                           // 0x4bf540
 };
 
+// The time as a text, without the end of the line.
+static inline char *TimeText(char *buf)
+{
+    time_t t;
+    char *p;
+    int n;
+
+    if (buf) {
+        time(&t);
+        strcpy(buf, ctime(&t));
+        n = strlen(buf);
+        for (p = &buf[n - 1]; n > 0; ) {
+            if (isdigit(*p))
+                break;
+            n--;
+            *p-- = 0;
+        }
+    }
+    return buf;
+}
+
+extern int g_PuntLog;                                        // 0x9ed5f4
+extern "C" void Unknown4322c0(char *file, char *text);       // 0x4322c0
+
+// A line of the punt log: the time, the player and two texts (ServerLog
+// 0x498410; retail inlines it into ServerCrcCheck 0x49b850 too).
+inline void PuntLog(SVRPLAYER *pl, char *a, char *b)
+{
+    char line[512];
+    char now[512];
+
+    TimeText(now);
+    if (pl)
+        sprintf(line, "%s : %2.2ld : \"%s\" : %s : %s", now, pl->id, pl->name, a, b);
+    else
+        sprintf(line, "%s : %s : %s", now, a, b);
+    if (g_PuntLog)
+        Unknown4322c0("_PUNT.TXT", line);
+}
+
 // The functions of the server (C linkage).
 // The addresses of the players (one structure: retail loads the count
 // again after the copy of a name).
@@ -757,6 +799,8 @@ void ServerBlockRequest(SVRPLAYER *pl, unsigned short *msg);                  //
 void ServerPingTime(SVRPLAYER *pl, char *msg);                         // 0x49c2e0
 void ServerBan(int i);                                                  // 0x4a1d90
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len);             // 0x49c6e0
+void ServerCrcCheck(SVRPLAYER *pl, char *msg);                         // 0x49b850
+int BuildObjectStates(char *buf, int size, SVRPLAYER *pl);             // 0x49df60
 void ServerMedicRequest(SVRPLAYER *pl);                                 // 0x49c8a0
 void ServerScoreRequest(SVRPLAYER *pl);                                // 0x49c470
 void ServerFreeObjects(SVRPLAYER *pl);                                 // 0x49c4e0

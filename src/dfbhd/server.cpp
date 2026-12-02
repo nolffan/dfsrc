@@ -739,7 +739,7 @@ extern int g_MaxPing;                                        // 0x9f2214
 extern int g_MaxPingOn;                                      // 0x9f2218
 
 // Sends the one-byte message 0x2a (why) to the player pl: it goes.
-inline void ServerKick(SVRPLAYER *pl, char why)
+inline void SendKick(SVRPLAYER *pl, char why)
 {
     char *p;
 
@@ -786,14 +786,14 @@ void ServerPingTime(SVRPLAYER *pl, char *msg)
     if (g_MinPingOn) {
         if (pl->ping < (unsigned int)g_MinPing) {
             if (++pl->lowpings > 20)
-                ServerKick(pl, 4);
+                SendKick(pl, 4);
         } else
             pl->lowpings = 0;
     }
     if (g_MaxPingOn) {
         if (pl->ping > (unsigned int)g_MaxPing) {
             if (++pl->highpings > 20)
-                ServerKick(pl, 5);
+                SendKick(pl, 5);
         } else
             pl->highpings = 0;
     }
@@ -1142,6 +1142,68 @@ inline void PutData(char *&p, char *end, char *src, int n)
         memcpy(p, src, n);
         p += n;
     }
+}
+
+extern int g_NumObjects2;                                    // 0x683f14
+extern OBJECT *g_Objects2;                                   // 0x715908
+
+// 0x49df60: the message of the next (at most 8) objects of the second
+// list for the player pl, from its index +0x68f4: the first index and the
+// count, then for each object its kind (0: none), its place, its yaw and
+// pitch (16 bits), its flags with the state of its doors (bit n: the door
+// n is opening or open), its side and four other bytes.
+// near: retail keeps the count in a stack slot and in edi, and the index of
+// the loop in the slot of size (other registers).
+int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
+{
+    int n;
+    int i;
+    int j;
+    int nd;
+    unsigned int flags;
+    char *p;
+    char *end;
+    OBJECT *obj;
+    DOOR *d;
+
+    n = g_NumObjects2 - pl->unknown68f4;
+    if (n > 8)
+        n = 8;
+    p = buf;
+    end = buf + size;
+    PutShort(p, end, pl->unknown68f4);
+    PutShort(p, end, n);
+    for (i = 0; i < n; i++) {
+        obj = &g_Objects2[pl->unknown68f4 + i];
+        if (obj->used && obj->def) {
+            PutShort(p, end, obj->def->kind);
+            PutInt(p, end, obj->pos.x);
+            PutInt(p, end, obj->pos.y);
+            PutInt(p, end, obj->pos.z);
+            PutShort(p, end, (unsigned int)obj->yaw >> 16);
+            PutShort(p, end, (unsigned int)obj->pitch >> 16);
+            flags = OBJ_FIELD(obj, unsigned int, 0x104);
+            if (obj->def->flags & 0x80) {
+                nd = obj->def->numdoors;
+                d = &g_Doors[obj->firstdoor];
+                for (j = 1; j <= nd; j++, d++) {
+                    if (d->state == 2 || d->state == 1)
+                        flags |= 1 << j;
+                    else
+                        flags &= ~(1 << j);
+                }
+            }
+            PutInt(p, end, flags);
+            PutChar(p, end, obj->side);
+            PutChar(p, end, obj->flags);
+            PutChar(p, end, OBJ_FIELD(obj, char, 0xe6));
+            PutChar(p, end, OBJ_FIELD(obj, char, 0x285));
+            PutChar(p, end, OBJ_FIELD(obj, char, 0x284));
+        } else
+            PutShort(p, end, 0);
+    }
+    pl->unknown68f4 += n;
+    return p - buf;
 }
 
 // 0x49e130: a coded block (BuildRoundData) as the message.
@@ -1539,6 +1601,43 @@ void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
     MSGTRACE(p);
 }
 
+extern "C" char g_NoText[];                                  // 0x71e014
+
+extern "C" {
+int WeaponCount(void);                                       // 0x4ca980 (weapon.cpp)
+unsigned int WeaponDefCrc(int i);                            // 0x4ca990 (weapon.cpp)
+int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h)
+}
+
+// 0x49b850: the answer of a player to the CRC check of the weapon
+// definition msg[0] (-1: the count of the definitions), coded with the key
+// of the check. A wrong answer of a human player goes to the punt log
+// ("GCRC"), counts as a cheat (0x15) and kicks the player.
+// near: as ServerLog 0x498410 (inlined here: PuntLog), retail computes the
+// end pointer of the time after its test of the length, and calls time()
+// in another order.
+void ServerCrcCheck(SVRPLAYER *pl, char *msg)
+{
+    int i = MSGREAD(msg, char);
+    int crc = MSGREAD(msg, int);
+    unsigned int want;
+    int id;
+
+    if (i == -1)
+        want = WeaponCount();
+    else
+        want = WeaponDefCrc(i);
+    want ^= pl->checkkey;
+    if (want == crc || pl->bot || pl->unknownade0b || pl->unknownad9fc)
+        return;
+    PuntLog(pl, "GCRC", g_NoText);
+    id = pl->id;
+    ServerCheat(id, 0x15, crc, want);
+    ServerKick(id);
+    if (pl && pl->used && !pl->bot && !pl->unknownade09)
+        ext_Call(pl->netconn, 0x15, 0);
+}
+
 // 0x49bbf0: the name of a player to its team (message 0x2e to the players
 // of the team in the states 8, 9).
 void ServerPlayerName(SVRPLAYER *pl, char *name)
@@ -1706,7 +1805,7 @@ void ServerBan(int i)
         strcpy(g_Addr.names[g_Addr.count], pl->name);
         g_Addr.count++;
     }
-    ServerKick(pl, 1);
+    SendKick(pl, 1);
     sprintf(buf, "%s %s", MenuText("Server", "STRSRV18"), pl->name);
     Report(buf, g_9f3660, 0x3a2);
     g_Addr.unknown04 = 1;
@@ -1932,7 +2031,6 @@ int BuildUpdate(char *buf, int size, UPDATEMSG *u)
     return p - buf;
 }
 
-extern "C" char g_NoText[];                                  // 0x71e014
 
 // 0x49de00: the message of an object (its number, its kind, an empty
 // text, its flags, its place, its angles and its side) and of the values

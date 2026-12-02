@@ -15,7 +15,6 @@
 #include "server.h"
 
 extern "C" {
-void Unknown4322c0(char *file, char *text);                  // 0x4322c0
 void ServerStatusReport(void);                               // 0x498a80
 void ServerLog(SVRPLAYER *pl, char *a, char *b);
 void ServerReset(void);
@@ -38,47 +37,18 @@ SVRSTATUS g_ServerStatus;                                    // 0x9e4748
 
 SVRCOUNTS g_ServerCounts;                                    // 0x9e06a8
 
-extern int g_PuntLog;                                        // 0x9ed5f4
 extern SERVER *g_Server;                                     // 0x9ed600
 int g_LogCount;                                              // 0x9ed604
 int g_LogOn;                                                 // 0x9ed608
 char g_LogLines[20][512];                                    // 0x9eab18
 
-// The time as a text, without the end of the line.
-static inline char *TimeText(char *buf)
-{
-    time_t t;
-    char *p;
-    int n;
-
-    if (buf) {
-        time(&t);
-        strcpy(buf, ctime(&t));
-        n = strlen(buf);
-        for (p = &buf[n - 1]; n > 0; n--) {
-            if (isdigit(*p))
-                break;
-            *p-- = 0;
-        }
-    }
-    return buf;
-}
 
 // near: retail computes the end pointer of the time after its test of the
 // length.
 // 0x498410: a line of the punt log: the time, the player and two texts.
 void ServerLog(SVRPLAYER *pl, char *a, char *b)
 {
-    char line[512];
-    char now[512];
-
-    TimeText(now);
-    if (pl)
-        sprintf(line, "%s : %2.2ld : \"%s\" : %s : %s", now, pl->id, pl->name, a, b);
-    else
-        sprintf(line, "%s : %s : %s", now, a, b);
-    if (g_PuntLog)
-        Unknown4322c0("_PUNT.TXT", line);
+    PuntLog(pl, a, b);
 }
 
 // 0x498510: the server changes to the state s; it adds the time of the
