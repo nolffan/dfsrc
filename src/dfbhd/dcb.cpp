@@ -38,16 +38,6 @@ struct PATHOBJMSG {
     PATHOBJ objs[1];
 };
 
-// A door of the table at 0x87a7d8 (0x18 bytes).
-struct DOORSLOT {
-    int state;                                  // +0x00, 0 closed, 2 open
-    int open;                                   // +0x04
-    int unknown08;                              // +0x08
-    int unknown0c;                              // +0x0c
-    OBJECT *obj;                                // +0x10
-    int index;                                  // +0x14, 1..numdoors
-};
-
 // The arguments of an effect (0x84 bytes, 0x55c0e0).
 struct EFFECTARGS {
     char unknown00[0x18];
@@ -188,7 +178,7 @@ extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_NumObjects;                                     // 0x683f10
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects2;                                    // 0x683f14
-extern DOORSLOT g_Doors[];                                   // 0x87a7d8
+extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_PathObjects;                                // 0x71590c
@@ -898,7 +888,7 @@ void MsgObjects2(int from, char *msg)
     int def;
     int d;
     OBJECT *obj;
-    DOORSLOT *door;
+    DOOR *door;
 
     if (g_ClientLevel < 2)
         g_ClientLevel = 2;

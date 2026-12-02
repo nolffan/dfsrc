@@ -203,14 +203,7 @@ extern int g_OptionNoRecoil;                                 // 0x9f2158
 extern int g_OptionNoXhair;                                  // 0x9f215c
 extern int g_OptionNoScope;                                  // 0x9f2160
 
-// An entry of the item table (0x18 bytes, 0x87a7c8).
-struct ITEMSLOT {
-    char unknown00[0x10];
-    int id;                                     // +0x10
-    int unknown14;
-};
-
-extern ITEMSLOT g_ItemSlots[];                               // 0x87a7c8
+extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
 
 JOININFO g_Join;                                             // 0x71f418
 
@@ -709,8 +702,8 @@ void ClearMark(OBJECT *obj)
 }
 
 // 0x426510: asks the server to use the door door (1..) of obj.
-// near: retail loads the id of the slot as a dword and stores it before the
-// index of the object.
+// near: retail loads the state of the door as a dword and stores it before
+// the index of the object.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;
@@ -722,7 +715,7 @@ void SendUseDoor(OBJECT *obj, int door)
 
             *(short *)p = obj - g_Objects;
             p += 2;
-            *(short *)p = g_ItemSlots[i].id;
+            *(short *)p = g_Doors[i].state;
             p += 2;
             *p++ = door;
             SendMsgEnd(0x1a, p);

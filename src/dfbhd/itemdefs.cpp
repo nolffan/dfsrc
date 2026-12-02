@@ -13,8 +13,6 @@
 #include "items.h"
 
 extern int g_Mods;                                           // 0x95baf8
-extern int g_95b7dc;                                         // 0x95b7dc
-extern int g_95b7e0;                                         // 0x95b7e0
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 
 extern "C" {
@@ -30,8 +28,11 @@ int ListCount(LIST *list);
 
 OBJDEF *g_ObjDefs;                                           // 0x87a7c8
 int g_NumObjDefs;                                            // 0x87a7cc
-int g_MaxObjDefs;                                            // 0x87a7d0
+int g_MaxObjDefs;                                            // 0x87a7d0 (the next global is at 0x87a7d8)
+DOOR g_Doors[0x9600];                                        // 0x87a7d8
 int g_NumDoors;                                              // 0x95b7d8
+int g_95b7dc;                                                // 0x95b7dc
+int g_95b7e0;                                                // 0x95b7e0
 
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.

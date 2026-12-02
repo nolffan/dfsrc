@@ -5,7 +5,7 @@
 #include <string>
 #include "dialog.h"
 
-extern int g_87a7cc;                                         // 0x87a7cc
+extern int g_NumObjDefs;                                     // 0x87a7cc (itemdefs.cpp)
 extern int g_NumEvents;                                      // 0x71574c
 
 int g_EditIndex;                                             // 0x7fab24, 0..17
@@ -127,8 +127,8 @@ void EditIncrease(int n)
         break;
     case 9:
         g_EditValue9 += n;
-        if (g_EditValue9 >= g_87a7cc)
-            g_EditValue9 = g_87a7cc - 1;
+        if (g_EditValue9 >= g_NumObjDefs)
+            g_EditValue9 = g_NumObjDefs - 1;
         break;
     case 7:
     case 8:
