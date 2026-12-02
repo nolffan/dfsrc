@@ -68,27 +68,30 @@ struct PDEFGROUP {
         return 0;
     }
     // The first three values of a key as floats.
+    // The const_iterator (as in GetColor and GetText) costs the inliner
+    // more: _Tree::find is not inlined here, as in retail.
     int GetVector(const std::string &key, float *v)              // 0x558600
-    // near: retail does not inline map::find (the budget of the inliner)
     {
-        PDEFSECTIONS::iterator i = sections.find(key);
+        PDEFSECTIONS::const_iterator i = sections.find(key);
         if (i != sections.end()) {
-            v[0] = i->second.values[0].f;
-            v[1] = i->second.values[1].f;
-            v[2] = i->second.values[2].f;
+            float x = i->second.values[0].f;
+            v[0] = x;
+            float y = i->second.values[1].f;
+            v[1] = y;
+            float z = i->second.values[2].f;
+            v[2] = z;
             return 1;
         }
         return 0;
     }
     // The first three values of a key as the bytes of a colour (r, g, b).
     int GetColor(const std::string &key, unsigned long *c)       // 0x558650
-    // near: retail does not inline map::find (the budget of the inliner)
     {
-        PDEFSECTIONS::iterator i = sections.find(key);
+        PDEFSECTIONS::const_iterator i = sections.find(key);
         if (i != sections.end()) {
-            *c = ((unsigned char)i->second.values[0].i << 16)
-               | ((unsigned char)i->second.values[1].i << 8)
-               | (unsigned char)i->second.values[2].i;
+            *c = ((i->second.values[0].i & 0xff) << 16)
+               | ((i->second.values[1].i & 0xff) << 8)
+               | (i->second.values[2].i & 0xff);
             return 1;
         }
         return 0;
@@ -105,9 +108,8 @@ struct PDEFGROUP {
     }
     // The first value of a key as a text.
     int GetText(const std::string &key, char *s)                 // 0x558710
-    // near: retail does not inline map::find (lower_bound here) (the budget of the inliner)
     {
-        PDEFSECTIONS::iterator i = sections.find(key);
+        PDEFSECTIONS::const_iterator i = sections.find(key);
         if (i != sections.end()) {
             strcpy(s, (*i).second.values[0].text.c_str());
             return 1;

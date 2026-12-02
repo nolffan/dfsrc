@@ -130,16 +130,51 @@ linkage has no unwind state for its own `new` expressions either
   used (0x40ae38).
 * A global of a class with an empty inline constructor has an
   initialiser that is only `ret` (0x408530, `PATHSEARCH`).
-* The objects of cl 8799 (not proven). Some objects have two decisions
+* The objects of cl 8799 (not proven). Some objects have a decision
   that no compiler revision that we hold (8168, 8447, 8966, 9044) makes:
-  - A function that is defined after its caller is not inlined
-    (`aitask.cpp`: `AttackRoomPriority` 0x40b830; `aipath.cpp`:
-    `NodeCost` 0x408fd0, `CoverCost` 0x4090a0). Our compilers inline
-    it, as retail does in `action.cpp`. `#pragma auto_inline(off)` around
-    the function gives the retail code.
   - At the end of a `while` loop the code jumps back to the test of the
     loop (`FindNodePath` 0x408927, `FindCoverPath` 0x408e17). Our
     compilers copy the test to the end of the loop (also with `goto`).
+  A function that retail does not inline (`AttackRoomPriority` 0x40b830,
+  `NodeCost` 0x408fd0) is not a sign of cl 8799: it is the inline budget
+  (below).
+* The inline budget of VC6 (`/Ob2`). This is the cause of most of the
+  calls that retail makes and that our compiler inlines. The proofs are
+  in scratch files and in the game:
+  - VC6 measures the size of the source of the callee and of the caller
+    before it optimises them. Code that the optimiser removes counts
+    too. Example: four or more dead locals (`int dd = size * 2;`) in
+    `TestSaveFile` (0x472030) stop the inlining into `CountSaves`, and
+    both functions stay identical. The same is true for
+    `IsThirdPerson` (0x52ce00, two repeated `if (!g_Player) return 0;`)
+    and `AttackRoomPriority` (0x40b830, four dead locals).
+  - The margins are small: one more call of a small inline function
+    changes the decision (`PDEFGROUP::GetText` 0x558710: one
+    `key.size()` more stops the inlining of `lower_bound`).
+  - Thus retail's source was a little larger than ours before
+    optimisation. `#pragma auto_inline(off)` around the callee gives the
+    same code as that larger source; use it when the larger form is not
+    known.
+  - The budget increases with the size of the caller. A small caller
+    has a fixed minimum budget. The budget is for the whole caller: a
+    call later in the source can change the decision on an earlier,
+    deeper call. A first call can be refused while a later call to the
+    same function is inlined (`PdefLoadTable` 0x54e830: `_Eos`).
+  - `__forceinline` has the same budget. The DirectX 8.1 SDK makes
+    `D3DXINLINE` `__forceinline`; `D3DXINLINE=inline` changes no
+    function of the game.
+  - These do not change the budget: the compiler revision (8168 to
+    9782), the headers of another VC6 (RTM `xtree` has more `_Lockit`;
+    `xstring`, `map`, `vector`, `deque`, `utility` and `xmemory` are the
+    same in all VC6 versions), `/YX`, `/FD`, `/Zi`, `/Z7`, `/Gm`, `/GF`,
+    `/Gf`, `/Gy`, `/Op`, `/Oa`, `/Ow`, `/Ox`, `/Og`, `/GR`, `/Gi`,
+    `/Gs`. `/Os` and `/O1` change it, but they change the other code
+    too.
+  - The C++ library: a `const_iterator` costs more than an `iterator`
+    (the conversion is an inline call). `PDEFGROUP::GetText`,
+    `GetVector` and `GetColor` (`pdef.h`) use a `const_iterator`: then
+    retail's calls (`lower_bound` 0x5587a0, `_Tree::find` 0x558360)
+    are not inlined, as in retail.
   These are not the 8799 objects: `aipath.cpp`, `aitask.cpp` and
   `aiteam.cpp` compile to the same objects with SP4 (8799) as with SP5
   (8966), with `/Ob2` and with `/Ob1` (and `/Ob1` loses functions). The

@@ -57,8 +57,8 @@ int (PDEFGROUP::*g_PdefGroupGetVector)(const std::string &, float *) = &PDEFGROU
 int (PDEFGROUP::*g_PdefGroupGetColor)(const std::string &, unsigned long *) = &PDEFGROUP::GetColor;
 int (PDEFGROUP::*g_PdefGroupGetInt)(const std::string &, int *) = &PDEFGROUP::GetInt;
 int (PDEFGROUP::*g_PdefGroupGetText)(const std::string &, char *) = &PDEFGROUP::GetText;
-// The const map::find (0x558360), which GetVector and GetColor call.
-PDEFSECTIONS::const_iterator (PDEFSECTIONS::*g_PdefFindConst)(const std::string &) const = &PDEFSECTIONS::find;
+// _Tree::find (0x558360) is the copy that GetVector and GetColor call
+// (pdef.h): they emit it.
 // And for the two operator+ of std::string (0x558c20, 0x558d50).
 std::string (*g_StrPlus)(const std::string &, const std::string &) = &std::operator+;
 std::string (*g_StrPlusText)(const std::string &, const char *) = &std::operator+;
@@ -334,7 +334,7 @@ _ParticleDef *_ParticleManager::FindDef(char *name)
 // 0x54e830: a table definition from its group: the name ("id") and the
 // rows "tl1" .. "tl32", eight values each.
 // near: our compiler inlines string::_Eos into the second temporary string
-// (the budget of the inliner, as PDEFGROUP::GetText), and keeps i in memory.
+// (the inline budget: retail refuses it in both), and keeps i in memory.
 void PdefLoadTable(PDEFGROUP *g, _PtlTableDef *t)
 {
     char name[0x40];
