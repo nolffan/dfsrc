@@ -69,8 +69,8 @@ unsigned int text_Count(TEXTRES *res)
     return res->count;
 }
 
-/* near: registers (retail keeps n in a stack slot). */
-/* 0x565120: the string "name" of the group "label". */
+/* 0x565120: the string "name" of the group "label" (k, a local of the inner
+ * block, takes the home slot of label). */
 TEXTENTRY *text_Find(TEXTRES *res, char *label, char *name)
 {
     unsigned int n = 0;
@@ -85,11 +85,13 @@ TEXTENTRY *text_Find(TEXTRES *res, char *label, char *name)
         s = (char *)(l + labels->count);
         for (i = 0; i < labels->count; i++, l++) {
             if (!_stricmp(s, label)) {
+                unsigned int k = n;
+
                 s = l->name;
-                for (j = 0; j < l->count; j++, n++) {
+                for (j = 0; j < l->count; j++, k++) {
                     if (!_stricmp(s, name)) {
-                        if (n < res->count)
-                            return &res->entry[n];
+                        if (k < res->count)
+                            return &res->entry[k];
                         return 0;
                     }
                     s += strlen(s) + 1;

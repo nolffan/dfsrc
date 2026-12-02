@@ -299,18 +299,19 @@ void scroll_MoveEx(SCROLLPRIM *s, int delta, int notify)
     }
 }
 
-/* 0x575c30: drags the thumb to the point x, y.
- * near: retail stores ty and tx after the division, and keeps horiz in ebx. */
+/* 0x575c30: drags the thumb to the point x, y. The product with max in each
+ * branch gives retail's fimul; the stores after it. */
 void scroll_Drag(char *name, int x, int y)
 {
     SCROLLPRIM *s = scroll_Find(name);
     int old;
+    float f;
 
     if (s) {
         old = s->pos;
         if (!s->horiz) {
-            x = s->tx;
             y -= s->th >> 1;
+            x = s->tx;
             if (y < s->y0)
                 y = s->y0;
             else if (y > s->y1 - s->th)
@@ -323,10 +324,13 @@ void scroll_Drag(char *name, int x, int y)
             else if (x > s->x1 - s->tw)
                 x = s->x1 - s->tw;
         }
+        if (!s->horiz)
+            f = (float)(y - s->y0) / (s->y1 - s->th - s->y0) * s->max;
+        else
+            f = (float)(x - s->x0) / (s->x1 - s->tw - s->x0) * s->max;
         s->ty = y;
         s->tx = x;
-        s->pos = (int)((!s->horiz ? (float)(y - s->y0) / (s->y1 - s->th - s->y0)
-                                  : (float)(x - s->x0) / (s->x1 - s->tw - s->x0)) * s->max);
+        s->pos = (int)f;
         if (old != s->pos && s->fn)
             s->fn(s, s->pos);
     }
