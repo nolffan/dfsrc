@@ -31,7 +31,16 @@ struct REMAPLINE {
     char desc[0x80];                            // +0x24
     char text[0x12c - 0xa4];                    // +0xa4
 };
-extern REMAPLINE g_RemapLines[190];                          // 0xa790f0
+
+// The globals of this file (menu.h; .bss 0xa78fb4..0xa87040).
+int g_a78fb4;                                                // 0xa78fb4, the device of the remap
+int g_a78fbc;                                                // 0xa78fbc
+int g_a78fc0;                                                // 0xa78fc0 (the next global is at 0xa78ff0)
+char g_a78ff0[0x100];                                        // 0xa78ff0
+REMAPLINE g_RemapLines[190];                                 // 0xa790f0 (the next global is at 0xa87034)
+int g_a87034;                                                // 0xa87034
+int g_a87038;                                                // 0xa87038
+int g_a8703c;                                                // 0xa8703c
 int CompareKeys(const void *a, const void *b);               // 0x4e42b0
 
 // 0x4e28d0: the buttons "select_control": the device of the remap
