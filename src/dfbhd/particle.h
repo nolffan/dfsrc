@@ -191,9 +191,15 @@ public:
     int kind;                                   // +0x00, the blend (1..6)
     class GMaterial *mat;                       // +0x04
     GTexture *tex;                              // +0x08
-    char *data;                                 // +0x0c
+    union {
+        char *data;                             // +0x0c
+        int *heights;                           // +0x0c, of the free space of each column
+    };
+    int width;                                  // +0x10
+    int height;                                 // +0x14
 
     ~PtlTexture();                                               // 0x556c50
+    int Place(struct PTLTEXREF *r);                              // 0x556c80
     void Release();                                              // 0x556e00
 };
 
@@ -203,9 +209,18 @@ struct PTLTEXREF {
     PtlTexture *tex;                            // +0x000, the atlas
     float u;                                    // +0x004
     float v;                                    // +0x008
-    int unknown0c;
-    int unknown10;
-    int unknown14;
+    union {
+        int unknown0c;
+        float u2;                               // +0x00c
+    };
+    union {
+        int unknown10;
+        float v2;                               // +0x010
+    };
+    union {
+        int unknown14;
+        float scale;                            // +0x014
+    };
     char name[0x104];                           // +0x018
     int format;                                 // +0x11c
     int width;                                  // +0x120

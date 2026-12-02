@@ -57,8 +57,10 @@ void Cross(VECTOR *out, VECTOR *a, VECTOR *b);
 void IdentityMatrix(MATRIX *m);
 void AxisMatrix(MATRIX *m, int axis, int c, int s);
 void TranslationMatrix(MATRIX *m, int x, int y, int z);
+void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);
 void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);
 void InvertMatrix(MATRIX *m, MATRIX *out);
+void OrthoMatrix(MATRIX *m);
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);
 void MatrixColumn0(MATRIX *m, VECTOR *v);
@@ -750,6 +752,54 @@ void TranslationMatrix(MATRIX *m, int x, int y, int z)
     m->m[11] = z;
 }
 
+#pragma warning(disable: 4035)
+// The product of a row of a matrix and a column of another (2.22, a 64-bit
+// sum, rounded).
+inline int DotColumn22(int *row, int *col)
+{
+    __asm {
+        mov esi, row
+        mov edi, col
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+10h]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+20h]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 200000h
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x55ea70: out = a * b (the rotation and the translation; the last row
+// of out is not written).
+void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out)
+{
+    MATRIX r;
+
+    r.m[0] = DotColumn22(&a->m[0], &b->m[0]);
+    r.m[1] = DotColumn22(&a->m[0], &b->m[1]);
+    r.m[2] = DotColumn22(&a->m[0], &b->m[2]);
+    r.m[3] = DotColumn22(&a->m[0], &b->m[3]) + a->m[3];
+    r.m[4] = DotColumn22(&a->m[4], &b->m[0]);
+    r.m[5] = DotColumn22(&a->m[4], &b->m[1]);
+    r.m[6] = DotColumn22(&a->m[4], &b->m[2]);
+    r.m[7] = DotColumn22(&a->m[4], &b->m[3]) + a->m[7];
+    r.m[8] = DotColumn22(&a->m[8], &b->m[0]);
+    r.m[9] = DotColumn22(&a->m[8], &b->m[1]);
+    r.m[10] = DotColumn22(&a->m[8], &b->m[2]);
+    r.m[11] = DotColumn22(&a->m[8], &b->m[3]) + a->m[11];
+    memcpy(out, &r, 12 * sizeof(int));
+}
+
 // 0x55ed70: the inverse of a rotation, a uniform scale (16.16) and a
 // translation: the transposed rotation divided by the square of the
 // scale, and the negated translation (not rotated).
@@ -790,6 +840,115 @@ void InvertMatrix(MATRIX *m, MATRIX *out)
     out->m[8] = m->m[2];
     out->m[9] = m->m[6];
     out->m[10] = m->m[10];
+}
+
+// 0x55fb10: makes the rotation of a matrix orthonormal again: each axis
+// is the cross product of the two others, then each column gets the
+// length 1 (2.22).
+// near: in the third column retail squares m[10] (kept in a stack slot)
+// first; this squares m[2] first (the order of the source does not change
+// it).
+void OrthoMatrix(MATRIX *mat)
+{
+    int *m = mat->m;
+    double d;
+
+    m[0] = FixedMul22(m[5], m[10]) - FixedMul22(m[9], m[6]);
+    m[4] = FixedMul22(m[9], m[2]) - FixedMul22(m[1], m[10]);
+    m[8] = FixedMul22(m[1], m[6]) - FixedMul22(m[5], m[2]);
+    m[1] = FixedMul22(m[6], m[8]) - FixedMul22(m[10], m[4]);
+    m[5] = FixedMul22(m[10], m[0]) - FixedMul22(m[2], m[8]);
+    m[9] = FixedMul22(m[2], m[4]) - FixedMul22(m[6], m[0]);
+    m[2] = FixedMul22(m[4], m[9]) - FixedMul22(m[8], m[5]);
+    m[6] = FixedMul22(m[8], m[1]) - FixedMul22(m[0], m[9]);
+    m[10] = FixedMul22(m[0], m[5]) - FixedMul22(m[4], m[1]);
+    d = sqrt((double)m[0] * m[0] + (double)m[4] * m[4] + (double)m[8] * m[8]);
+    if (d != 0.0) {
+        d = 4194304.0 / d;
+        m[0] = (int)(m[0] * d);
+        m[4] = (int)(m[4] * d);
+        m[8] = (int)(m[8] * d);
+    }
+    d = sqrt((double)m[1] * m[1] + (double)m[5] * m[5] + (double)m[9] * m[9]);
+    if (d != 0.0) {
+        d = 4194304.0 / d;
+        m[1] = (int)(m[1] * d);
+        m[5] = (int)(m[5] * d);
+        m[9] = (int)(m[9] * d);
+    }
+    d = sqrt((double)m[2] * m[2] + (double)m[6] * m[6] + (double)m[10] * m[10]);
+    if (d != 0.0) {
+        d = 4194304.0 / d;
+        m[2] = (int)(m[2] * d);
+        m[6] = (int)(m[6] * d);
+        m[10] = (int)(m[10] * d);
+    }
+}
+
+// 0x55fe00: turns m by the angles x, y and z (0x100000000 is a turn):
+// the rotation about z, then about y, then about x, times m.
+// near: retail keeps 0 in edi for the tests of the angles and the zero
+// stores; this tests each angle with test.
+void RotateMatrix(MATRIX *m, int x, int y, int z)
+{
+    MATRIX a;
+    MATRIX b;
+    MATRIX *cur;
+    MATRIX *other;
+    MATRIX *t;
+    int s;
+    int c;
+
+    memset(&a, 0, sizeof(a));
+    cur = &a;
+    other = &b;
+    if (z) {
+        SinCos2(z, &s, &c);
+        cur->m[0] = 0x400000;
+        cur->m[5] = c;
+        cur->m[6] = -s;
+        cur->m[9] = s;
+        cur->m[10] = c;
+    } else {
+        cur->m[0] = cur->m[5] = cur->m[10] = 0x400000;
+    }
+    if (y) {
+        SinCos2(y, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[8]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[9]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[10]);
+        other->m[3] = 0;
+        other->m[4] = cur->m[4];
+        other->m[5] = cur->m[5];
+        other->m[6] = cur->m[6];
+        other->m[7] = cur->m[7];
+        other->m[8] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[8]);
+        other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
+        other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
+        other->m[11] = 0;
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (x) {
+        SinCos2(x, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[4]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[5]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[6]);
+        other->m[3] = FixedMul22(c, cur->m[3]) + FixedMul22(-s, cur->m[7]);
+        other->m[4] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[4]);
+        other->m[5] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[5]);
+        other->m[6] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[6]);
+        other->m[7] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[7]);
+        other->m[8] = cur->m[8];
+        other->m[9] = cur->m[9];
+        other->m[10] = cur->m[10];
+        other->m[11] = cur->m[11];
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    MulMatrix(m, cur, m);
 }
 
 // 0x560160: out = m * in (with the translation).

@@ -118,8 +118,9 @@ typedef struct SNDMEMBER {
     SNDENTRY *entry;                    /* +0x00, an index in the file */
     int volume;                         /* +0x04 */
     int volumeRange;                    /* +0x08, a random part, 0..255 */
-    int params;                         /* +0x0c */
-    int unknown10[3];
+    int params;                         /* +0x0c, the scale of the volume */
+    unsigned int maxvol;                /* +0x10 */
+    int unknown14[2];
 } SNDMEMBER;
 
 /* A layer of a sound set (0x30 bytes). The flags: 0x02 and 0x04 select
@@ -129,8 +130,8 @@ typedef struct SNDMEMBER {
 typedef struct SNDLAYER {
     unsigned short count;               /* +0x00, of members, 8 at most */
     unsigned short current;             /* +0x02 */
-    unsigned short pan;                 /* +0x04 */
-    unsigned short unknown06;
+    unsigned short pan;                 /* +0x04, the range of the pan (16.16 distance) */
+    unsigned short falloff;             /* +0x06, the range of the volume (16.16 distance) */
     unsigned int flags;                 /* +0x08, below */
     unsigned short start;               /* +0x0c, of a shuffle */
     unsigned short unknown0e;
@@ -169,7 +170,8 @@ typedef struct SNDBANK {
     int unknown30;
     int unknown34;
     SNDSET *sets;                       /* +0x38 */
-    char name[0x88];                    /* +0x3c */
+    char name[0x84];                    /* +0x3c */
+    unsigned int minLevel;              /* +0xc0, the quietest sound that plays */
     int heap;                           /* +0xc4 */
     int loaded;                         /* +0xc8 */
     SNDLOADER loader;                   /* +0xcc */
@@ -232,7 +234,7 @@ int GetSoundFlags(char *name, SNDBANK *bank);                      /* 0x5629d0 *
 int SetSoundOption(int value);                                     /* 0x562a30 */
 SNDSET *FindSoundSet(char *name, SNDBANK *bank);                   /* 0x562a40 */
 void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan); /* 0x562a90 */
-int PlayBankSound(SNDSET *set, void *params, SNDBANK *bank);       /* 0x562cf0 */
+int PlayBankSound(SNDSET *set, int *params, SNDBANK *bank);        /* 0x562cf0 */
 int PrecacheSoundSet(SNDSET *set, SNDBANK *bank);                  /* 0x563140 */
 int PlaySoundSet(char *name, void *params, SNDBANK *bank);         /* 0x563210 */
 void LoadSoundSets(SNDBANK *bank);                                 /* 0x563280 */

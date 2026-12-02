@@ -1241,6 +1241,63 @@ PtlTexture::~PtlTexture()
         delete data;
 }
 
+// 0x556c80: a place for the texture r in the atlas: the column x with the
+// lowest free space where r fits, from the left. The texture r gets its
+// coordinates in the atlas, and the free space of its columns goes up.
+// The test of the fit keeps the lowest height of all the columns that it
+// looked at, not of the columns under r (a retail bug).
+// near: the registers (retail keeps this in ebx and r in edx).
+int PtlTexture::Place(PTLTEXREF *r)
+{
+    int room;
+    int best;
+    int top;
+    int end;
+    int x;
+    int j;
+    int h;
+    float s;
+
+    if (r->format == kind) {
+        room = width - r->height;
+        if (room >= 0) {
+            top = width;
+            best = -1;
+            end = width - r->width;
+            for (x = 0; x < end; x++) {
+                for (j = x; j < x + r->width; j++) {
+                    if (heights[j] <= top)
+                        top = heights[j];
+                    if (top > room) {
+                        x = j + 1;
+                        goto next;
+                    }
+                }
+                if (best == -1)
+                    best = x;
+                if (heights[x] < heights[best] && heights[best] < room)
+                    best = x;
+next:
+                ;
+            }
+            if (best != -1) {
+                s = 1.0f / (float)width;
+                r->scale = s * 2.5;
+                r->u = (float)best * s;
+                r->v = (float)heights[best] * s;
+                r->u2 = (float)(best + r->width) * s;
+                r->v2 = (float)(heights[best] + r->height) * s;
+                h = heights[best];
+                for (j = 0; j < r->width; j++)
+                    heights[best + j] = r->height + h;
+                r->tex = this;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 // 0x556e00
 void PtlTexture::Release()
 {

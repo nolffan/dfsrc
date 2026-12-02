@@ -25,6 +25,10 @@ public:
     int unknown200c;
     int unknown2010;                            // +0x2010
     int unknown2014[2];
+
+    // The streams of the LODs: a static member, thus its atexit
+    // destructor (0x538930) tests and sets a guard bit (0xe5d740).
+    static LodStorageStream all[8];
 };
 
 extern "C" {
@@ -34,7 +38,7 @@ int LodUsed(int i);
 LodStorageStream *GetLodStream(int i);
 }
 
-LodStorageStream g_LodStreams[8];                            // 0xe5d780
+LodStorageStream LodStorageStream::all[8];                   // 0xe5d780
 
 // A bit stream of rstream1.cpp (CBitStream, render.h: it conflicts with
 // this file's fmem_Free, thus only its constructor here), whose destructor
@@ -138,13 +142,13 @@ void SetTerrainScale(int scale)
 // 0x538a50
 int LodUsed(int i)
 {
-    return g_LodStreams[i].used != 0;
+    return LodStorageStream::all[i].used != 0;
 }
 
 // 0x538a80
 LodStorageStream *GetLodStream(int i)
 {
-    return &g_LodStreams[i];
+    return &LodStorageStream::all[i];
 }
 
 // 0x538aa0
@@ -196,7 +200,7 @@ void FreeLodData(void)
 {
     LodStorageStream *s;
 
-    for (s = g_LodStreams; s->used; s++) {
+    for (s = LodStorageStream::all; s->used; s++) {
         if (s->data) {
             free(s->data);
             s->data = 0;
@@ -212,13 +216,13 @@ void FreeLodData(void)
 // 0x5390c0
 int LodValue1(int i)
 {
-    return g_LodStreams[i].unknown2014[0];
+    return LodStorageStream::all[i].unknown2014[0];
 }
 
 // 0x5390e0
 int LodValue2(int i)
 {
-    return g_LodStreams[i].unknown2014[1];
+    return LodStorageStream::all[i].unknown2014[1];
 }
 
 extern void *g_LodData;                                      // 0xe6d918

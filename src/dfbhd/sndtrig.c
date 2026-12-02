@@ -13,7 +13,17 @@
 #include "sound.h"
 
 int g_SoundOption = 6;                                             /* 0x655a08 */
-int g_SetPlay[48];                                                 /* 0xf65880 */
+/* A sound of a set to play (PlayBankSound: one for each layer). */
+typedef struct SETPLAY {
+    int handle;                         /* +0x00 */
+    void *data;                         /* +0x04 */
+    int volume;                         /* +0x08 */
+    unsigned int level;                 /* +0x0c */
+    int pan;                            /* +0x10 */
+    int params;                         /* +0x14 */
+} SETPLAY;
+
+SETPLAY g_SetPlay[8];                                              /* 0xf65880 */
 unsigned int g_SetSeed = 0x2b0749c1;                               /* 0x655a04 */
 
 /* r = a random number 0..n-1 (n < 256): the next value of g_SetSeed. */
@@ -320,6 +330,181 @@ void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
         }
     }
     return 0;
+}
+
+/* nlib.h declares the three middle arguments of snd_Unknown56ba70 as
+ * char; this file gives them as int (retail pushes the whole values). */
+typedef int (*SNDPLAYFN)(void *snd, int a, int b, int c, int d);
+
+/* The attenuation of a member by a distance x of the range y (16.16):
+ * the square of (1 - x / y) times the level, at most max, in bits 8..15,
+ * and (1 - x / y) * max in bits 0..7; 0 out of the range. */
+__inline unsigned int Attenuate(int x, int y, unsigned int level, unsigned int max)
+{
+    __asm {
+        push ecx
+        push edx
+        push ebx
+        push esi
+        mov eax, x
+        mov ebx, y
+        xor ecx, ecx
+        cmp eax, ebx
+        mov edx, x
+        jge a_zero
+        shl eax, 16
+        sar edx, 16
+        mov ecx, level
+        div ebx
+        mov esi, max
+        xor eax, 0FFFFh
+        mov ebx, eax
+        mul eax
+        mul ecx
+        mov eax, ebx
+        mov ebx, edx
+        mul esi
+        cmp ebx, esi
+        jb a_vol
+        mov ebx, esi
+a_vol:  test ebx, ebx
+        je a_zero
+        shr eax, 15
+        cmp eax, esi
+        jb a_pan
+        mov eax, esi
+a_pan:  shl ebx, 8
+        or eax, ebx
+        jmp a_done
+a_zero: xor eax, eax
+a_done: pop esi
+        pop ebx
+        pop edx
+        pop ecx
+    }
+}
+
+/* 0x562cf0: plays a member of each layer of a set that g_SoundOption
+ * selects, with the pitch of the set and the volume of the member (both
+ * with a random part) and params: the speed (16.16, 0 is 1), a value for
+ * the mixer, the volume, -, the distance (16.16). The distance lowers the
+ * volume over the range of the layer and sets the pan over the range of
+ * the pan. Returns the number of sounds.
+ * near: the stack slots of m, p and t (retail -4, -8, -0xc; here t, m, p),
+ * as PickSetSound. */
+int PlayBankSound(SNDSET *set, int *params, SNDBANK *bank)
+{
+    SNDLAYER **layer;
+    unsigned int i;
+    SETPLAY *p;
+    SNDLAYER *l;
+    unsigned short count;
+    SNDMEMBER *m;
+    SNDENTRY *e;
+    int r1;
+    int r2;
+    int r3;
+    int r4;
+    int pitch;
+    int vol;
+    int res;
+    unsigned int a;
+    int t;
+
+    if (!set)
+        return 0;
+    memset(g_SetPlay, 0, sizeof(g_SetPlay));
+    layer = set->layers;
+    p = g_SetPlay;
+    for (i = 0; i < set->count; i++, layer++) {
+        l = *layer;
+        count = l->count;
+        if (!count)
+            continue;
+        if (!(l->flags & g_SoundOption & 6))
+            continue;
+        if ((set->flags & 1) && ((l->flags ^ g_SoundOption) & 0x20))
+            continue;
+        if (l->flags & 0x10) {
+            m = l->members[l->current];
+            if (++l->current >= count)
+                l->current = 0;
+        } else if (l->flags & 0x80) {
+            if (!(l->flags & 0x100)) {
+                t = count;
+                RANDOM(t, r1);
+                l->start = r1;
+                m = l->members[l->start];
+                l->flags |= 0x100;
+            } else {
+                m = l->members[l->current];
+                if (++l->current >= count)
+                    l->current = 0;
+                if (l->current == l->start)
+                    l->flags &= ~0x100;
+            }
+        } else {
+            t = count;
+            RANDOM(t, r2);
+            m = l->members[r2];
+        }
+        e = m->entry;
+        if (!e)
+            continue;
+        if (!e->loaded) {
+            if (bank->loader)
+                bank->loader(e, bank, 0);
+            fmem_SetId(e->data, bank->heap);
+        }
+        p->data = e->data;
+        if (l->flags & 1)
+            p->params = params[1];
+        else
+            p->params = 0;
+        t = set->pitchRange;
+        RANDOM(t, r3);
+        pitch = set->pitch + r3;
+        t = m->volumeRange;
+        RANDOM(t, r4);
+        vol = m->volume + r4;
+        t = params[0];
+        if (!t)
+            t = 0x10000;
+        __asm {
+            push edx
+            mov eax, pitch
+            imul vol
+            shr eax, 16
+            shl edx, 16
+            add eax, edx
+            imul t
+            shr eax, 16
+            shl edx, 16
+            add eax, edx
+            mov res, eax
+            pop edx
+        }
+        p->volume = res;
+        t = (unsigned int)((params[2] + 1) * m->params) >> 8;
+        if (l->falloff && ((unsigned int)params[4] >> 16) < l->falloff)
+            t = Attenuate((l->falloff << 16) - params[4], l->falloff << 16, t, m->maxvol) >> 8;
+        if (l->pan) {
+            a = Attenuate(params[4], l->pan << 16, t, m->maxvol);
+            p->pan = a & 0xff;
+            p->level = a >> 8;
+        } else {
+            p->level = params[2];
+            p->pan = 0;
+        }
+        p++;
+    }
+    for (i = 0, p = g_SetPlay; i < 8; i++, p++) {
+        if (!p->data)
+            break;
+        if (p->level >= bank->minLevel)
+            p->handle = ((SNDPLAYFN)snd_Unknown56ba70)(p->data, p->params, p->level, p->pan, p->volume);
+    }
+    return i;
 }
 
 /* 0x563140: loads the current member of each layer of a set. Each layer

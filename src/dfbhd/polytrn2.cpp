@@ -46,6 +46,9 @@ TERRAINTARGET g_TerrainTargets[72];                          // 0xe75340
 GTexture *g_TerrainTex3;                                     // 0xe7533c
 GTarget *g_TerrainTarget;                                    // 0xe6f308
 int g_TerrainTargetSize;                                     // 0xe89efc
+// A colour that nothing reads; its initialiser is the third of the file's
+// constructor table (0x539810).
+GColor g_TerrainColor0(0xffff0000);                          // 0xe6d9e8
 
 // A node of the quad tree of the terrain.
 struct QUADNODE {

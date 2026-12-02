@@ -276,6 +276,11 @@ Sources: `src/dfbhd/`.
 * `ResolveTable` (0x54fa30, `particle.cpp`) clears the table pointer of
   the reference before it tests the reference for NULL. A reference
   without a name is also resolved (the result is 1), with no table.
+* `PtlTexture::Place` (0x556c80, `particle.cpp`), the packer of the
+  particle texture atlas, keeps the lowest free height of all the columns
+  that it examined, and does not reset it for each start column. After one
+  column that is too high, no later start column fits. A texture can thus
+  go to a new atlas when there is space in the current one.
 
 * `UpdateMarks` (0x51e030, P10) counts down the time of only the first
   256 of the 512 marks of the map (`ClearMarks` clears all 512).
