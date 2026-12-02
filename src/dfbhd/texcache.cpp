@@ -14,6 +14,77 @@ float g_Float64b4f0 = 0.2f;                                  // 0x64b4f0
 
 char g_TexturePath[0x100];                                   // 0xb7a044
 
+extern "C" {
+int file_Exists(char *name);                                 // 0x564040 (nlib.h)
+int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
+extern int g_FileSource;                                     // 0xf65694 (the C library)
+}
+
+// The sum of every second byte of a texture (its +0x24).
+static inline int ByteSum(unsigned char *p, int n)
+{
+    int sum = 0;
+    int i;
+
+    for (i = 0; i < n; i += 2)
+        sum += p[i];
+    return sum;
+}
+
+// 0x4f9f30: the texture of the file in the colour c ("%s:%c", c + '1'),
+// from the cache, from a .dds file of the same name, or loaded (.TGA,
+// .MDT or .PCX). Its +0x24 is the sum of every second byte of the data.
+// near: retail counts the sum loops down from (n + 1) / 2 with a pointer;
+// ours keeps the index (also with a pointer, unsigned, a count down).
+GTexture *LoadTexture(char *name, int c, unsigned flags)
+{
+    char key[0x100];
+    char dds[0x100];
+    char path[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    char *p;
+    int err;
+
+    img.data = 0;
+    sprintf(key, "%s:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    if ((!g_FileSource || !file_Exists(name)) && !strstr(name, ".MDT")) {
+        sprintf(dds, "%s%s", g_TexturePath, name);
+        p = strrchr(dds, '.');
+        if (p)
+            *p = 0;
+        strcat(dds, ".dds");
+        if (file_ExistsEx(dds)) {
+            if (LoadPictureFile((PICTURE *)&img, dds))
+                return 0;
+            tex = Ghw_LoadTextureFromMemory(key, img.data, img.size, c, flags | 0x80100000);
+            tex->m_24 = ByteSum((unsigned char *)img.data, img.size);
+            FreeImage(&img);
+            return tex;
+        }
+    }
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    if (strstr(path, ".TGA") || strstr(path, ".MDT"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (strstr(path, ".TGA"))
+        flags |= 0x100000;
+    tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
+    tex->m_24 = ByteSum((unsigned char *)img.data, img.width * img.height * 4);
+    FreeImage(&img);
+    return tex;
+}
+
 // 0x4fa1b0: the texture of the file in the colour c ("%s:%c", c + '1')
 // at twice the brightness, from the cache or loaded (.TGA or .PCX).
 GTexture *LoadBrightTexture(char *name, int c, unsigned flags)

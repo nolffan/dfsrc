@@ -28,9 +28,9 @@ the part of the code of each binary, by size, that those functions make.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `dfbhd.exe` | the game | 3,385 / 5,011 | 504,533 / 1,601,835 bytes | `██████░░░░░░░░░░░░░░` 31.4% | 921 | 301 |
-| `dfbhdlc.exe` | the game, without the in-game browser | 3,298 / 4,921 | 492,855 / 1,578,553 bytes | `██████░░░░░░░░░░░░░░` 31.2% | 922 | 390 |
-| `dfbhdmed.exe` | the mission editor | 115 / 736 | 18,298 / 385,685 bytes | `░░░░░░░░░░░░░░░░░░░░` 4.7% | 587 | 649 |
+| `dfbhd.exe` | the game | 3,391 / 5,011 | 507,582 / 1,601,835 bytes | `██████░░░░░░░░░░░░░░` 31.6% | 909 | 304 |
+| `dfbhdlc.exe` | the game, without the in-game browser | 3,302 / 4,921 | 494,861 / 1,578,553 bytes | `██████░░░░░░░░░░░░░░` 31.3% | 912 | 395 |
+| `dfbhdmed.exe` | the mission editor | 115 / 736 | 18,298 / 385,685 bytes | `░░░░░░░░░░░░░░░░░░░░` 4.7% | 587 | 650 |
 | `IBrowse.dll` | the in-game web browser | 0 / 666 | 0 / 156,692 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 666 | 0 |
 | `IBGL.dll` | the in-game browser's network library | 0 / 256 | 0 / 66,016 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 256 | 0 |
 | `CMPRSSH1.DLL` | the compression library | 7 / 7 | 1,097 / 1,097 bytes | `████████████████████` 100.0% | 0 | 0 |
@@ -41,7 +41,7 @@ the part of the code of each binary, by size, that those functions make.
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **7,012 / 13,063** | **1,053,815 / 4,294,443 bytes** | `████░░░░░░░░░░░░░░░░` **24.5%** | **4,538** | **1,340** |
+| **All** | | **7,022 / 13,063** | **1,058,870 / 4,294,443 bytes** | `████░░░░░░░░░░░░░░░░` **24.6%** | **4,516** | **1,349** |
 <!-- progress:end -->
 
 ## What is scored

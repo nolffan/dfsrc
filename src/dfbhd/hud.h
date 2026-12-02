@@ -10,6 +10,17 @@ class GMaterial;
 class GTexture;
 class GImage;
 
+// The vertices of the HUD (GVERTEX, without its destructor: a global
+// GVERTEX array would get a destructor at exit, and a local array an
+// unwind state).
+struct HUDVERT {
+    float x, y, z, rhw;
+    unsigned long diffuse;
+    unsigned long specular;
+    float u0, v0;
+    float u1, v1;
+};
+
 // A texture of the HUD with its size (0x0c bytes).
 struct HUDTEX {
     GMaterial *mat;                             // +0x00

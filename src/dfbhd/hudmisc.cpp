@@ -33,15 +33,6 @@ extern GMaterial *g_MfdMat;                                  // 0xbf57bc (hud.cp
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
 extern unsigned char g_HudItemMask[23];                      // 0xbf6e38 (hud.cpp)
 
-// The vertices of the HUD (GVERTEX, without its destructor: a global
-// GVERTEX array would get a destructor at exit).
-struct HUDVERT {
-    float x, y, z, rhw;
-    DWORD diffuse;
-    DWORD specular;
-    float u0, v0;
-    float u1, v1;
-};
 HUDVERT g_HudTris[0x100];                                    // 0xbeb058
 HUDVERT g_HudLines[0x100];                                   // 0xbf07b0
 unsigned g_NumHudLines;                                      // 0xbf6efc
@@ -890,4 +881,45 @@ void AddHudTarget(OBJECT *obj)
         t->obj = obj;
         t->pos = obj->pos;
     }
+}
+
+// 0x50b780: a frame around the box x0, y0 .. x1, y1 (a quad over the box,
+// two red bars across it).
+void DrawFrameBox(float x0, float y0, float x1, float y1, int flag, unsigned char alpha)
+{
+    HUDVERT v[12];
+    unsigned short idx[18] = {0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6, 8, 9, 10, 9, 11, 10};
+    float w, h, cx, cy;
+    int i;
+
+    w = (x1 - x0) * 0.125f;
+    h = (y1 - y0) * 0.125f;
+    cx = (x0 + x1) * 0.5f;
+    cy = (y0 + y1) * 0.5f;
+    memset(v, 0, sizeof(v));
+    for (i = 0; i < 12; i++) {
+        v[i].z = 0.5f;
+        v[i].rhw = 1.0f;
+        v[i].specular = 0xff000000;
+    }
+    for (i = 0; i < 4; i++) {
+        v[i].x = (i & 1) ? x0 : x1;
+        v[i].y = (i & 2) ? y0 : y1;
+        v[i].diffuse = (alpha << 24) + 0xffffff;
+    }
+    for (i = 4; i < 8; i++) {
+        v[i].x = (i & 1) ? cx - w : cx + w;
+        v[i].y = (i & 2) ? h + y0 : y1 - h;
+        v[i].diffuse = (alpha << 24) + 0xff0000;
+    }
+    for (i = 8; i < 12; i++) {
+        v[i].x = (i & 1) ? w + x0 : x1 - w;
+        v[i].y = (i & 2) ? cy - h : cy + h;
+        v[i].diffuse = (alpha << 24) + 0xff0000;
+    }
+    if (flag)
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x400000);
+    else
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x700000);
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)v, 12, idx, 18);
 }

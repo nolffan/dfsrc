@@ -12,6 +12,7 @@
 #include "object.h"
 #include "world.h"
 #include "render.h"
+#include "weapon.h"
 
 extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
@@ -300,6 +301,61 @@ int g_AmmoTextY;                                             // 0xbf69a8
 int g_WeaponNameX;                                           // 0xbf699c
 int g_WeaponNameY;                                           // 0xbf69a0
 
+#ifndef OBJ_FIELD
+#define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
+#endif
+
+// A place of a text of the HUD.
+struct HUDPOINT {
+    int x, y;
+};
+extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
+extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+int g_ScopeDist;                                             // 0xbf01c0, 16.16
+HUDPOINT g_ScopeDistPos;                                     // 0xbf6eb8
+HUDPOINT g_ScopeZeroPos;                                     // 0xbf6ec0
+HUDPOINT g_ScopeMagPos;                                      // 0xbf6ec8
+
+// 0x501d60: the texts of the scope: the distance to the target, the zero
+// of the sight and the magnification.
+void DrawScopeText(void)
+{
+    HUDPOINT p = g_ScopeDistPos;
+    char text[0x20];
+    WEAPON *wpn;
+
+    if (!g_Player || !OBJ_FIELD(g_Player, WEAPON *, 0xdc) || !IsThirdPerson())
+        return;
+    if (!WeaponMode1() && !(OBJ_FIELD(g_Player, WEAPON *, 0xdc)->def->flags & 8))
+        return;
+    if (g_ScopeDist > 0x3e80000)
+        sprintf(text, MenuText("Overlays", "STROVER_DIST1KM"));
+    else if (g_ScopeDist < 0x10000)
+        sprintf(text, MenuText("Overlays", "STROVER_DIST"), 1);
+    else
+        sprintf(text, MenuText("Overlays", "STROVER_DIST"), g_ScopeDist / 0x10000);
+    ViewPoint(&g_Viewport, &p.x, &p.y);
+    DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
+    if (!OBJ_FIELD(g_Player, WEAPON *, 0xdc))
+        return;
+    p = g_ScopeZeroPos;
+    wpn = OBJ_FIELD(g_Player, WEAPON *, 0xdc);
+    if (wpn->clips >= 0)
+        sprintf(text, MenuText("hud", "hud_scope_zero"), wpn->def->clipsize * wpn->clips);
+    else if (wpn->clips == -1)
+        sprintf(text, MenuText("hud", "hud_scope_zero_auto"));
+    else
+        sprintf(text, MenuText("hud", "hud_scope_zero_none"));
+    ViewPoint(&g_Viewport, &p.x, &p.y);
+    DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
+    if (WeaponMode1()) {
+        p = g_ScopeMagPos;
+        sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_Player, WEAPON *, 0xdc)->unknown10);
+        ViewPoint(&g_Viewport, &p.x, &p.y);
+        DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
+    }
+}
+
 // 0x503c80: the rounds (and the clips) of the weapon as text, and the
 // name of the weapon. near: retail compares the mode with the zero of
 // none (esi) and has esi and edi swapped.
@@ -518,6 +574,41 @@ void WaypointName(OBJECT *obj, char **name)
     if (*name && **name)
         return;
     *name = MenuText("WPNames", key);
+}
+
+// 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y
+// (screen units of the HUD view). near: the stack slots of the four
+// points (retail puts y0 in a slot of its own and x1 in the slot of y).
+void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color)
+{
+    int x0, y0, x1, y1;
+    float fy0, fy1, fu, fv;
+    HUDVERT v[4];
+
+    x0 = x;
+    x1 = x + tw;
+    y0 = y;
+    y1 = y + th;
+    if (mat) {
+        Ghw_SelectMaterial(mat, 0x300000);
+        ViewPoint(&g_Viewport, &x0, &y0);
+        ViewPoint(&g_Viewport, &x1, &y1);
+        v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+        v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+        v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        v[0].x = v[2].x = (float)x0;
+        v[1].x = v[3].x = (float)x1;
+        v[0].y = v[1].y = fy0 = (float)y0;
+        v[2].y = v[3].y = fy1 = (float)y1;
+        fu = 0.05f / w;
+        fv = 0.05f / h;
+        v[0].u0 = v[2].u0 = fu;
+        v[0].v0 = v[1].v0 = fv;
+        v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
+        v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
+        Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    }
 }
 
 // 0x502be0: a texture of the HUD from a .TGA or a .PCX file (the PCX

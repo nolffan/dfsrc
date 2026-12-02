@@ -119,6 +119,84 @@ void SetGSysUnknown64b4fc(int v)
     g_Unknown64b4fc = v;
 }
 
+// A colour of four floats (D3DXCOLOR without d3dx8math.h).
+struct GSYSCOLOR {
+    float r, g, b, a;
+    GSYSCOLOR() {}
+    GSYSCOLOR(float r, float g, float b, float a)
+    {
+        this->r = r;
+        this->g = g;
+        this->b = b;
+        this->a = a;
+    }
+};
+extern float g_Float64b4ec;                                  // 0x64b4ec (texcache.cpp)
+extern float g_Float64b4f0;                                  // 0x64b4f0 (texcache.cpp)
+extern int g_Unknownb7fefc;                                  // 0xb7fefc (mdtcache.cpp)
+// 0xb7fe60..0xb80718 is cleared as one block: it holds g_Unknownb7fefc
+// and g_ShaderBones (mdtcache.cpp), thus it is one structure there.
+extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
+extern D3DMATRIX g_Unknowne9f128;                            // 0xe9f128 (GLib2, P13)
+extern D3DMATRIX g_Unknowne9f168;                            // 0xe9f168 (GLib2, P13)
+GSTATE g_GStateDefault;                                      // 0xbea7a8
+GSYSCOLOR g_GSysColor0;                                      // 0xb807c0
+GSYSCOLOR g_GSysColor1;                                      // 0xb807d0
+int g_Unknownb79ffc;                                         // 0xb79ffc
+float g_Unknownb7a000;                                       // 0xb7a000
+
+// 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the
+// device, the first state, the matrices of the stages. near: retail
+// keeps 1 in ebx and 0 in esi (and tests the flag 1 with bl); ours the
+// reverse.
+void InitGSys(int n)
+{
+    D3DMATRIX m;
+
+    if (n < 1)
+        n = 1;
+    g_Float64b4ec = (float)n;
+    g_Float64b4f0 = 0.2f;
+    SetGSysFlags(g_GSysFlags);
+    ((void (*)(int))Unknown5382e0)(1);
+    Ghw_SetClearZ(0.999969482421875f);
+    ((int *)&g_GStateDefault)[4] = 0;
+    ((int *)&g_GStateDefault)[1] = 0;
+    ((int *)&g_GStateDefault)[8] = 0;
+    ((int *)&g_GStateDefault)[9] = 0;
+    ((int *)&g_GStateDefault)[10] = 0;
+    ((int *)&g_GStateDefault)[11] = 0;
+    ((int *)&g_GStateDefault)[12] = 0;
+    ((int *)&g_GStateDefault)[13] = 0;
+    ((int *)&g_GStateDefault)[14] = 0;
+    ((int *)&g_GStateDefault)[15] = 0;
+    ((int *)&g_GStateDefault)[16] = 0;
+    ((int *)&g_GStateDefault)[17] = 0;
+    ((int *)&g_GStateDefault)[18] = 0;
+    ((int *)&g_GStateDefault)[19] = 0;
+    ((int *)&g_GStateDefault)[20] = 0;
+    ((int *)&g_GStateDefault)[21] = 0;
+    ((int *)&g_GStateDefault)[22] = 0;
+    ((int *)&g_GStateDefault)[2] = 1;
+    ((int *)&g_GStateDefault)[3] = 1;
+    ((int *)&g_GStateDefault)[5] = 1;
+    ((int *)&g_GStateDefault)[6] = 1;
+    ((int *)&g_GStateDefault)[7] = 1;
+    g_GStateDefault.flags = 0x10000;
+    g_GStates[0] = g_GStateDefault;
+    memset(g_Unknownb7fe60, 0, sizeof(g_Unknownb7fe60));
+    memset(&m, 0, sizeof(m));
+    m._44 = m._33 = m._22 = m._11 = 1.0f;
+    g_Unknowne9f128 = m;
+    g_Unknowne9f168 = m;
+    g_GSysColor0 = GSYSCOLOR(0, 0, 0, 0);
+    g_Unknownb79ffc = 0;
+    g_GSysColor1 = GSYSCOLOR(1.0f, 1.0f, 1.0f, 1.0f);
+    g_GState = g_GStates;
+    *(float *)&g_Unknownb7fefc = 1.0f;
+    g_Unknownb7a000 = 1.0f;
+}
+
 // 0x4f9d20
 void ResetBlendMode(void)
 {

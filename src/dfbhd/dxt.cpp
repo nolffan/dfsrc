@@ -54,6 +54,12 @@ void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmat
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
 FMATRIX *PartMatrices(GMODEL *model, FMATRIX *mats, int a);  // 0x4fd850 (mdtcache.cpp)
+// 0x4fd850 is the same function: its name is ModelPartMatrices (the name
+// PartMatrices is 0x48ca40's, player.cpp); PartPointPlace (near) keeps the
+// old name until the permuter's diff of it is in.
+FMATRIX *ModelPartMatrices(GMODEL *model, FMATRIX *mats, int a); // 0x4fd850 (mdtcache.cpp)
+FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780 (fixmath.cpp)
+FMATRIX *FMatrixFromDir(D3DVECTOR *dir);                     // 0x55dfe0 (fixmath.cpp: D3DXVECTOR3)
 }
 
 // 0x4ebec0: the place of a user point of a drawn model in the world, from
@@ -92,6 +98,46 @@ void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, OBJECT *obj, PARTPOINT *
     out->pos.z = v.z;
     if (dir)
         TransformDir(&pm, &pt->dir, dir);
+}
+
+// 0x4ebfe0: the matrix of a user point of a drawn model in the world (its
+// z axis is the direction of the point); the matrix of the object when
+// it has no definition.
+void PartPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, PARTPOINT *pt, GMODELINST *inst)
+{
+    FMATRIX mats[64];
+    D3DVECTOR t, v;
+    unsigned part;
+    GMODEL *model;
+    FMATRIX *pm, *r;
+    int i;
+
+    if (!obj->def) {
+        *out = *(MATRIX *)((char *)obj + 0x88);     // the matrix of the object
+        return;
+    }
+    part = pt->part;
+    if (part == (unsigned)-1)
+        part = 0;
+    FMatrixFrom(&mats[0], m);
+    model = inst->model;
+    for (i = 1; i < (int)model->numparts; i++)
+        mats[i] = mats[0];
+    pm = ModelPartMatrices(model, mats, 0);
+    v.x = -pt->pos.y * (1.0f / 65536);
+    v.y = pt->pos.z * (1.0f / 65536);
+    v.z = pt->pos.x * (1.0f / 65536);
+    t.x = v.z * pm[part].m[8] + v.y * pm[part].m[4] + v.x * pm[part].m[0] + pm[part].m[12];
+    t.y = v.z * pm[part].m[9] + v.y * pm[part].m[5] + v.x * pm[part].m[1] + pm[part].m[13];
+    t.z = v.z * pm[part].m[10] + v.y * pm[part].m[6] + v.x * pm[part].m[2] + pm[part].m[14];
+    v.x = pt->dir.y * (1.0f / 65536);
+    v.y = pt->dir.z * (1.0f / 65536);
+    v.z = pt->dir.x * (1.0f / 65536);
+    r = FMulMatrix(FMatrixFromDir(&v), &mats[part]);
+    r->m[12] = t.x;
+    r->m[13] = t.y;
+    r->m[14] = t.z;
+    MatrixFromF(out, r);
 }
 
 // 0x4ec3c0

@@ -1021,11 +1021,22 @@ public:
     int first;                                  // +0x20, CINDEX_BEGIN
     int second;                                 // +0x24, CINDEX_END
     float last;                                 // +0x28, frac of the last frame
+    CEditFade(int time, int length, int first, int second)
+    {
+        flags = 0;
+        this->time = time;
+        this->length = length;
+        this->first = first;
+        this->second = second;
+    }
     void Start();                                                // 0x4f1d80
     void Update();                                               // 0x4f1da0
     void Draw();                                                 // 0x4f1ea0
     void End();                                                  // 0x4f1e70
     void Save();                                                 // 0x4f1f70
+    void Load() {}                              // (folded into 0x5382e0)
+    void Free() {}                              // (folded into 0x5382e0)
+    int Type();                                                  // 0x4eef10
 };
 
 // 0x4f1d80
@@ -1492,4 +1503,51 @@ void AddLoadScreen(void)
     CinemaTimes();
     a = new CLetterbox(g_CinemaEnd, 0x3e, 2);
     a->scene = 1;
+}
+
+extern "C" {
+void ClearDialogQueue(void);                                 // 0x442c70 (dialog.h)
+void Unknown4bd7a0(void);                                    // 0x4bd7a0 (dbf.cpp)
+void HideOverlays(void);                                     // 0x464310 (pilot.h)
+}
+extern int g_Unknown9f3710;                                  // 0x9f3710
+int g_Unknownb5a474;                                         // 0xb5a474
+int g_Unknownb5b8e0;                                         // 0xb5b8e0
+
+// 0x4f2b20: the scene of the end of a mission: the scene that runs is
+// freed, the letterbox comes in and the first camera is cut to. near: as
+// in ShowCinemaImage, ours inlines ~CActor into the delete loop, retail
+// calls it.
+void StartEpilogue(void)
+{
+    CActor *a;
+
+    g_Unknown9f3710 = 1;
+    ClearDialogQueue();
+    Unknown4bd7a0();
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaTime = -1;
+    g_CinemaCamera = g_Unknownb5ab40;
+    g_CinemaCamera2 = 0;
+    g_Unknownb5b36c = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    SetCinemaColors();
+    new CLetterbox(0, 100, 1);
+    new CEditFade(0, 1, 0, 0);
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+    g_CinemaMode = 2;
+    g_Unknownb5b8e0 = 0;
+    g_Unknownb5a474 = 0;
+    HideOverlays();
 }
