@@ -134,6 +134,160 @@ void SetVehicleTarget(OBJECT *obj, OBJECT *target)
     }
 }
 
+// Blocks of the AI of a vehicle that its record copies.
+struct BLOCK18 {
+    int v[6];
+};
+struct BLOCK20 {
+    int v[8];
+};
+struct BLOCK30 {
+    int v[12];
+};
+
+extern "C" {
+int ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
+void SaveVehicleAI(char *rec, OBJECT *obj);
+}
+
+// 0x4574b0: the AI of the vehicle obj (+0x34) to its record of a saved
+// game (the objects as their numbers).
+void SaveVehicleAI(char *rec, OBJECT *obj)
+{
+    char *ai;
+
+    ai = OBJ_FIELD(obj, char *, 0x34);
+    OBJ_FIELD(rec, int, 0x1e4) = OBJ_FIELD(ai, int, 0x18);
+    OBJ_FIELD(rec, int, 0x1dc) = OBJ_FIELD(ai, int, 0x10);
+    OBJ_FIELD(rec, int, 0x1e0) = OBJ_FIELD(ai, int, 0x14);
+    OBJ_FIELD(rec, int, 0x1e8) = OBJ_FIELD(ai, int, 0x1c);
+    OBJ_FIELD(rec, int, 0x1ec) = OBJ_FIELD(ai, int, 0x20);
+    OBJ_FIELD(rec, int, 0x1f0) = OBJ_FIELD(ai, int, 0x24);
+    OBJ_FIELD(rec, int, 0x1f4) = OBJ_FIELD(ai, int, 0x28);
+    OBJ_FIELD(rec, int, 0x1fc) = OBJ_FIELD(ai, int, 0x30);
+    OBJ_FIELD(rec, int, 0x200) = OBJ_FIELD(ai, int, 0x34);
+    OBJ_FIELD(rec, BLOCK30, 0x204) = OBJ_FIELD(ai, BLOCK30, 0x38);
+    OBJ_FIELD(rec, BLOCK30, 0x234) = OBJ_FIELD(ai, BLOCK30, 0x68);
+    OBJ_FIELD(rec, int, 0x270) = OBJ_FIELD(ai, int, 0xa4);
+    OBJ_FIELD(rec, int, 0x274) = OBJ_FIELD(ai, int, 0xa8);
+    OBJ_FIELD(rec, int, 0x278) = OBJ_FIELD(ai, int, 0xac);
+    OBJ_FIELD(rec, int, 0x27c) = OBJ_FIELD(ai, int, 0xb0);
+    OBJ_FIELD(rec, int, 0x280) = OBJ_FIELD(ai, int, 0xb4);
+    OBJ_FIELD(rec, int, 0x284) = OBJ_FIELD(ai, int, 0xb8);
+    OBJ_FIELD(rec, int, 0x288) = OBJ_FIELD(ai, int, 0xbc);
+    OBJ_FIELD(rec, int, 0x28c) = OBJ_FIELD(ai, int, 0xc0);
+    OBJ_FIELD(rec, int, 0x290) = OBJ_FIELD(ai, int, 0xc4);
+    OBJ_FIELD(rec, int, 0x294) = OBJ_FIELD(ai, int, 0xc8);
+    OBJ_FIELD(rec, int, 0x298) = OBJ_FIELD(ai, int, 0xcc);
+    OBJ_FIELD(rec, int, 0x29c) = OBJ_FIELD(ai, int, 0xd0);
+    OBJ_FIELD(rec, int, 0x2a0) = OBJ_FIELD(ai, int, 0xd4);
+    OBJ_FIELD(rec, int, 0x378) = OBJ_FIELD(ai, int, 0x1ac);
+    OBJ_FIELD(rec, int, 0x37c) = OBJ_FIELD(ai, int, 0x1b0);
+    OBJ_FIELD(rec, int, 0x380) = OBJ_FIELD(ai, int, 0x1b4);
+    OBJ_FIELD(rec, BLOCK18, 0x39c) = OBJ_FIELD(ai, BLOCK18, 0x1d0);
+    OBJ_FIELD(rec, BLOCK18, 0x3b4) = OBJ_FIELD(ai, BLOCK18, 0x1e8);
+    OBJ_FIELD(rec, BLOCK18, 0x3cc) = OBJ_FIELD(ai, BLOCK18, 0x200);
+    OBJ_FIELD(rec, int, 0x3e4) = OBJ_FIELD(ai, int, 0x218);
+    OBJ_FIELD(rec, int, 0x3e8) = OBJ_FIELD(ai, int, 0x21c);
+    OBJ_FIELD(rec, int, 0x3ec) = OBJ_FIELD(ai, int, 0x220);
+    OBJ_FIELD(rec, int, 0x3f0) = OBJ_FIELD(ai, int, 0x224);
+    OBJ_FIELD(rec, int, 0x264) = ObjectNumber(OBJ_FIELD(ai, OBJECT *, 0x98));
+    OBJ_FIELD(rec, int, 0x268) = ObjectNumber(OBJ_FIELD(ai, OBJECT *, 0x9c));
+    OBJ_FIELD(rec, int, 0x26c) = ObjectNumber(OBJ_FIELD(ai, OBJECT *, 0xa0));
+    OBJ_FIELD(rec, int, 0x4e4) = OBJ_FIELD(ai, int, 0x318);
+    OBJ_FIELD(rec, char, 0x4e1) = OBJ_FIELD(ai, char, 0x315);
+    OBJ_FIELD(rec, int, 0x2a4) = OBJ_FIELD(ai, int, 0xd8);
+    OBJ_FIELD(rec, int, 0x2a8) = OBJ_FIELD(ai, int, 0xdc);
+    OBJ_FIELD(rec, int, 0x38c) = OBJ_FIELD(ai, int, 0x1c0);
+    OBJ_FIELD(rec, int, 0x390) = OBJ_FIELD(ai, int, 0x1c4);
+    OBJ_FIELD(rec, int, 0x394) = OBJ_FIELD(ai, int, 0x1c8);
+    OBJ_FIELD(rec, int, 0x398) = OBJ_FIELD(ai, int, 0x1cc);
+    OBJ_FIELD(rec, BLOCK20, 0x4ec) = *OBJ_FIELD(ai, BLOCK20 *, 8);
+    switch (OBJ_FIELD(OBJ_FIELD(ai, char *, 4), int, 0x10)) {
+    case 1:
+        if (OBJ_FIELD(rec, int, 0x4ec)) {
+            OBJ_FIELD(rec, short, 0x506) = OBJ_FIELD(*OBJ_FIELD(ai, char **, 8), short, 2);
+            OBJ_FIELD(rec, short, 0x504) = OBJ_FIELD(*OBJ_FIELD(ai, char **, 8), short, 0);
+        }
+        break;
+    }
+}
+
+extern char g_626518[];                                      // 0x626518, the modes of the vehicles
+extern char g_626540[];                                      // 0x626540
+extern "C" {
+int ObjectByNumber(int i);                                   // 0x46e2a0 (mapfile.cpp)
+void LoadVehicleAI(OBJECT *obj, char *rec);
+}
+
+// 0x457740: the AI of the vehicle obj (+0x34) from its record of a saved
+// game (SaveVehicleAI; it also reads +0x384 and +0x388, which SaveVehicleAI
+// does not write).
+void LoadVehicleAI(OBJECT *obj, char *rec)
+{
+    char *ai;
+
+    ai = OBJ_FIELD(obj, char *, 0x34);
+    OBJ_FIELD(ai, int, 0x18) = OBJ_FIELD(rec, int, 0x1e4);
+    OBJ_FIELD(ai, int, 0x10) = OBJ_FIELD(rec, int, 0x1dc);
+    OBJ_FIELD(ai, int, 0x14) = OBJ_FIELD(rec, int, 0x1e0);
+    OBJ_FIELD(ai, int, 0x1c) = OBJ_FIELD(rec, int, 0x1e8);
+    OBJ_FIELD(ai, int, 0x20) = OBJ_FIELD(rec, int, 0x1ec);
+    OBJ_FIELD(ai, int, 0x24) = OBJ_FIELD(rec, int, 0x1f0);
+    OBJ_FIELD(ai, int, 0x28) = OBJ_FIELD(rec, int, 0x1f4);
+    OBJ_FIELD(ai, int, 0x30) = OBJ_FIELD(rec, int, 0x1fc);
+    OBJ_FIELD(ai, int, 0x34) = OBJ_FIELD(rec, int, 0x200);
+    OBJ_FIELD(ai, BLOCK30, 0x38) = OBJ_FIELD(rec, BLOCK30, 0x204);
+    OBJ_FIELD(ai, BLOCK30, 0x68) = OBJ_FIELD(rec, BLOCK30, 0x234);
+    OBJ_FIELD(ai, OBJECT *, 0x98) = (OBJECT *)ObjectByNumber(OBJ_FIELD(rec, int, 0x264));
+    OBJ_FIELD(ai, OBJECT *, 0x9c) = (OBJECT *)ObjectByNumber(OBJ_FIELD(rec, int, 0x268));
+    OBJ_FIELD(ai, OBJECT *, 0xa0) = (OBJECT *)ObjectByNumber(OBJ_FIELD(rec, int, 0x26c));
+    OBJ_FIELD(ai, int, 0xa4) = OBJ_FIELD(rec, int, 0x270);
+    OBJ_FIELD(ai, int, 0xa8) = OBJ_FIELD(rec, int, 0x274);
+    OBJ_FIELD(ai, int, 0xac) = OBJ_FIELD(rec, int, 0x278);
+    OBJ_FIELD(ai, int, 0xb0) = OBJ_FIELD(rec, int, 0x27c);
+    OBJ_FIELD(ai, int, 0xb4) = OBJ_FIELD(rec, int, 0x280);
+    OBJ_FIELD(ai, int, 0xb8) = OBJ_FIELD(rec, int, 0x284);
+    OBJ_FIELD(ai, int, 0xbc) = OBJ_FIELD(rec, int, 0x288);
+    OBJ_FIELD(ai, int, 0xc0) = OBJ_FIELD(rec, int, 0x28c);
+    OBJ_FIELD(ai, int, 0xc4) = OBJ_FIELD(rec, int, 0x290);
+    OBJ_FIELD(ai, int, 0xc8) = OBJ_FIELD(rec, int, 0x294);
+    OBJ_FIELD(ai, int, 0xcc) = OBJ_FIELD(rec, int, 0x298);
+    OBJ_FIELD(ai, int, 0xd0) = OBJ_FIELD(rec, int, 0x29c);
+    OBJ_FIELD(ai, int, 0xd4) = OBJ_FIELD(rec, int, 0x2a0);
+    OBJ_FIELD(ai, int, 0x1ac) = OBJ_FIELD(rec, int, 0x378);
+    OBJ_FIELD(ai, int, 0x1b0) = OBJ_FIELD(rec, int, 0x37c);
+    OBJ_FIELD(ai, int, 0x1b4) = OBJ_FIELD(rec, int, 0x380);
+    OBJ_FIELD(ai, BLOCK18, 0x1d0) = OBJ_FIELD(rec, BLOCK18, 0x39c);
+    OBJ_FIELD(ai, BLOCK18, 0x1e8) = OBJ_FIELD(rec, BLOCK18, 0x3b4);
+    OBJ_FIELD(ai, BLOCK18, 0x200) = OBJ_FIELD(rec, BLOCK18, 0x3cc);
+    OBJ_FIELD(ai, int, 0x218) = OBJ_FIELD(rec, int, 0x3e4);
+    OBJ_FIELD(ai, int, 0x21c) = OBJ_FIELD(rec, int, 0x3e8);
+    OBJ_FIELD(ai, int, 0x220) = OBJ_FIELD(rec, int, 0x3ec);
+    OBJ_FIELD(ai, int, 0x224) = OBJ_FIELD(rec, int, 0x3f0);
+    OBJ_FIELD(ai, int, 0x318) = OBJ_FIELD(rec, int, 0x4e4);
+    OBJ_FIELD(ai, char, 0x315) = OBJ_FIELD(rec, char, 0x4e1);
+    OBJ_FIELD(ai, int, 0xd8) = OBJ_FIELD(rec, int, 0x2a4);
+    OBJ_FIELD(ai, int, 0xdc) = OBJ_FIELD(rec, int, 0x2a8);
+    OBJ_FIELD(ai, int, 0x1b8) = OBJ_FIELD(rec, int, 0x384);
+    OBJ_FIELD(ai, int, 0x1bc) = OBJ_FIELD(rec, int, 0x388);
+    OBJ_FIELD(ai, int, 0x1c0) = OBJ_FIELD(rec, int, 0x38c);
+    OBJ_FIELD(ai, int, 0x1c4) = OBJ_FIELD(rec, int, 0x390);
+    OBJ_FIELD(ai, int, 0x1c8) = OBJ_FIELD(rec, int, 0x394);
+    OBJ_FIELD(ai, int, 0x1cc) = OBJ_FIELD(rec, int, 0x398);
+    *OBJ_FIELD(ai, BLOCK20 *, 8) = OBJ_FIELD(rec, BLOCK20, 0x4ec);
+    switch (OBJ_FIELD(OBJ_FIELD(ai, char *, 4), int, 0x10)) {
+    case 1:
+        if (OBJ_FIELD(rec, int, 0x4ec)) {
+            if (!OBJ_FIELD(rec, short, 0x506))
+                *OBJ_FIELD(ai, VEHMODE **, 8) = (VEHMODE *)g_626518 + OBJ_FIELD(rec, unsigned short, 0x504);
+            else
+                *OBJ_FIELD(ai, VEHMODE **, 8) = (VEHMODE *)g_626540 + OBJ_FIELD(rec, unsigned short, 0x504);
+        }
+        break;
+    }
+}
+
 // 0x457a00: the light of a vehicle.
 void VehicleLight(OBJECT *obj)
 {
@@ -936,6 +1090,111 @@ void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmat
 void DrawModels2(char *model, FMATRIX *m);                   // 0x4ffba0
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
 void DrawVehicle(char *model, int unused, OBJECT *obj, int lod);
+void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod);
+}
+
+extern int g_AnimFrame2;                                     // 0xbe8b78
+extern "C" {
+void Unknown44c380(OBJECT *obj);                             // 0x44c380 (attach.cpp)
+void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod);
+}
+
+// Hides the part c of the matrices of the draw (0: none).
+#define HIDEPART(c) \
+    if ((c) != 0) \
+        g_DrawMatrices[c].m[15] = 0.0f;
+
+// 0x457a70: the draw of a helicopter with the model of the level lod: as
+// DrawVehicle, with the blinking lights (flags 0x800 and 0x1000), the
+// rotors (OBJDEF+0x790..0x797: the parts of the slow and of the fast
+// rotors, the doors) by the speed of the rotor (+0x18c).
+void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
+{
+    MATRIX m;
+    FMATRIX f;
+    MATRIX t;
+    MATRIX r;
+    FMATRIX *mats;
+    MODEL *mdl;
+    char *part;
+    int first;
+    int i;
+    int w;
+    int n;
+
+    VehicleLight(obj);
+    if (obj->def && (obj->def->flags & 0x1000))
+        Unknown44c380(obj);
+    if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
+        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+    }
+    if (obj->flags & 0x800) {
+        n = g_Frame & 3;
+        if (!n)
+            n = 1;
+        g_AnimFrame = n;
+    } else
+        g_AnimFrame = 0;
+    if (obj->flags & 0x1000) {
+        n = g_Frame & 3;
+        if (!n)
+            n = 1;
+        g_AnimFrame2 = n;
+    } else
+        g_AnimFrame2 = 0;
+    if (obj->partmask) {
+        first = 0;
+        for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+            if (!(obj->partmask & (1 << i))) {
+                first = i;
+                break;
+            }
+        mdl = (MODEL *)OBJ_FIELD(obj, int, 0x30);
+        if (!mdl) {
+            mdl = (MODEL *)obj->unknown2c;
+            if (!mdl)
+                return;
+        }
+        part = OBJ_FIELD(mdl->mesh, char *, 0x4c) + first * 0x80;
+        TranslationMatrix(&t, -OBJ_FIELD(part, int, 0x34), -OBJ_FIELD(part, int, 0x38), -OBJ_FIELD(part, int, 0x3c));
+        if (obj->unknown12c)
+            PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&m, &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&m, &obj->place);
+        MulMatrix(&m, &t, &r);
+        FMatrixFrom(&f, &r);
+    } else
+        FPlaceMatrix(&f, &obj->place);
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        g_DrawMatrices[i] = f;
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        if (obj->partmask & (1 << i))
+            g_DrawMatrices[i].m[15] = 0.0f;
+    if (obj->flags & 0x2000)
+        HIDEPART(*((char *)obj->def + 0x796))
+    if (!OBJ_FIELD(obj, int, 0x18c))
+        HIDEPART(*((char *)obj->def + 0x797))
+    if (OBJ_FIELD(obj, int, 0x18c) > 0x28f5c27)
+        HIDEPART(*((char *)obj->def + 0x790))
+    if (OBJ_FIELD(obj, int, 0x18c) < 0x28f5c27)
+        HIDEPART(*((char *)obj->def + 0x791))
+    if (OBJ_FIELD(obj, int, 0x18c) > 0x28f5c27)
+        HIDEPART(*((char *)obj->def + 0x794))
+    if (OBJ_FIELD(obj, int, 0x18c) < 0x28f5c27)
+        HIDEPART(*((char *)obj->def + 0x795))
+    mats = GetUnknownbe96e0();
+    w = VehicleWeapon2(obj, 0);
+    if (w != -1 && mats)
+        mats[w] = g_DrawMatrices[w];
+    if (OBJ_FIELD(model, unsigned char, 0x50) & 1)
+        DrawModels2(model, g_DrawMatrices);
+    else
+        DrawModels(model, g_DrawMatrices);
+    DrawVehicleFlash(obj, lod);
+    g_AnimFrame = 0;
 }
 
 // 0x458e30: the draw of a vehicle with the model of the level lod: the
@@ -983,6 +1242,78 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
     for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
         if (obj->partmask & (1 << i))
             g_DrawMatrices[i].m[15] = 0.0f;
+    mats = GetUnknownbe96e0();
+    w = VehicleWeapon2(obj, 0);
+    if (w != -1 && mats) {
+        if (w < OBJ_FIELD(model, int, 0x10))
+            mats[w] = g_DrawMatrices[w];
+        else
+            mats[w] = g_DrawMatrices[0];
+    }
+    if (OBJ_FIELD(model, unsigned char, 0x50) & 1)
+        DrawModels2(model, g_DrawMatrices);
+    else
+        DrawModels(model, g_DrawMatrices);
+    DrawVehicleFlash(obj, lod);
+    g_AnimFrame = 0;
+}
+
+// 0x459110: the draw of a vehicle with a turret (as DrawVehicle; the
+// parts of OBJDEF+0x790..0x797 by its state and the speed of its rotor).
+void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
+{
+    MATRIX m;
+    FMATRIX f;
+    MATRIX t;
+    MATRIX r;
+    FMATRIX *mats;
+    char *part;
+    int first;
+    int i;
+    int w;
+
+    TurretLight(obj);
+    if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
+        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+    }
+    if (obj->partmask) {
+        first = 0;
+        for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+            if (!(obj->partmask & (1 << i))) {
+                first = i;
+                break;
+            }
+        part = OBJ_FIELD(((MODEL *)(OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c))->mesh, char *, 0x4c) + first * 0x80;
+        TranslationMatrix(&t, -OBJ_FIELD(part, int, 0x34), -OBJ_FIELD(part, int, 0x38), -OBJ_FIELD(part, int, 0x3c));
+        if (obj->unknown12c)
+            PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&m, &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&m, &obj->place);
+        MulMatrix(&m, &t, &r);
+        FMatrixFrom(&f, &r);
+    } else
+        FPlaceMatrix(&f, &obj->place);
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        g_DrawMatrices[i] = f;
+    for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
+        if (obj->partmask & (1 << i))
+            g_DrawMatrices[i].m[15] = 0.0f;
+    if (obj->flags & 0x2000) {
+        HIDEPART(*((char *)obj->def + 0x796))
+    } else if (!obj->motion[0] && !obj->motion[1] && !obj->motion[2]) {
+        HIDEPART(*((char *)obj->def + 0x797))
+    }
+    if (OBJ_FIELD(obj, int, 0x18c) > 0x28f5c27) {
+        HIDEPART(*((char *)obj->def + 0x790))
+        HIDEPART(*((char *)obj->def + 0x792))
+    }
+    if (OBJ_FIELD(obj, int, 0x18c) < 0x28f5c27) {
+        HIDEPART(*((char *)obj->def + 0x791))
+        HIDEPART(*((char *)obj->def + 0x793))
+    }
     mats = GetUnknownbe96e0();
     w = VehicleWeapon2(obj, 0);
     if (w != -1 && mats) {

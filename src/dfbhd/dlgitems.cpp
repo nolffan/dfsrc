@@ -71,7 +71,7 @@ int FireRound(PLACE *place, OBJECT *owner, int speed);       // 0x48ed90
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0
-void Unknown475460(OBJECT *obj);                             // 0x475460
+void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void ServerDoor(OBJECT *obj);                                // 0x4ace00
 OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3cb0
 void Unknown416db0(int group);                               // 0x416db0
@@ -100,7 +100,7 @@ void ClearDialogSound(int sound);                            // 0x4bdbc0
 int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force); // 0x4d43f0
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int SaveGunner(OBJECT *obj, char *save, int event);          // 0x441f00
-void Unknown4771a0(OBJECT *obj, int a);                      // 0x4771a0
+void ResetSoldier(OBJECT *obj, int kill);                    // 0x4771a0 (bms.cpp)
 }
 
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
@@ -372,7 +372,7 @@ int ReturnFlag(OBJECT *obj)
     dx = obj->pos.x - info->home.x;
     if (Distance(abs(dx), abs(obj->pos.y - info->home.y), 0) < 0x20000
         && abs(obj->pos.z - obj->info->home.z) < 0x20000) {
-        Unknown475460(obj);
+        FindObjectPlane(obj);
         if (g_Replay && g_Multiplayer)
             ServerDoor(obj);
         return 0;
@@ -398,7 +398,7 @@ int ReturnFlag(OBJECT *obj)
     to.y = y;
     to.z = z - 0xa0000;
     obj->carrier = RayHit0(obj, &from, &to);
-    Unknown475460(obj);
+    FindObjectPlane(obj);
     if (g_Replay && g_Multiplayer)
         ServerDoor(obj);
     return 1;
@@ -498,8 +498,8 @@ void MoveGroupToMarker(int group, int id)
                 if (m->flags & 0x20)
                     o->flags |= 0x20;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
-                Unknown4771a0(o, 0);
+                FindObjectPlane(o);
+                ResetSoldier(o, 0);
             }
         }
         for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
@@ -507,7 +507,7 @@ void MoveGroupToMarker(int group, int id)
                 o->place = m->place;
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
+                FindObjectPlane(o);
             }
         }
         for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++) {
@@ -515,7 +515,7 @@ void MoveGroupToMarker(int group, int id)
                 o->place = m->place;
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
+                FindObjectPlane(o);
             }
         }
         Unknown4742a0();
@@ -929,9 +929,9 @@ void MoveObjectToMarker(int id, int marker)
                 if (m->flags & 0x20)
                     o->flags |= 0x20;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
+                FindObjectPlane(o);
                 Unknown4742a0();
-                Unknown4771a0(o, 0);
+                ResetSoldier(o, 0);
                 return;
             }
         }
@@ -941,7 +941,7 @@ void MoveObjectToMarker(int id, int marker)
                 OBJ_FIELD(o, PLACE, 0x54) = m->place;
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
+                FindObjectPlane(o);
                 Unknown4742a0();
                 return;
             }
@@ -952,7 +952,7 @@ void MoveObjectToMarker(int id, int marker)
                 OBJ_FIELD(o, PLACE, 0x54) = m->place;
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
-                Unknown475460(o);
+                FindObjectPlane(o);
                 Unknown4742a0();
                 return;
             }
@@ -1503,11 +1503,11 @@ int SaveObjectLinks(OBJECT *obj, char *save, int event)
     if (event == 0) {
         if (obj->info == 0 && (obj->def->flags & 0x100000))
             NewObjInfo(obj);
-        OBJ_FIELD(obj, int, 0x1ac) = IndexToPointer(OBJ_FIELD(obj, int, 0x1ac));
-        OBJ_FIELD(obj, int, 0x1dc) = IndexToPointer(OBJ_FIELD(obj, int, 0x1dc));
-        OBJ_FIELD(obj, int, 0x1e0) = IndexToPointer(OBJ_FIELD(obj, int, 0x1e0));
-        OBJ_FIELD(obj, int, 0x1e4) = IndexToPointer(OBJ_FIELD(obj, int, 0x1e4));
-        OBJ_FIELD(obj, int, 0x1ec) = IndexToPointer(OBJ_FIELD(obj, int, 0x1ec));
+        OBJ_FIELD(obj, int, 0x1ac) = ObjectByNumber(OBJ_FIELD(obj, int, 0x1ac));
+        OBJ_FIELD(obj, int, 0x1dc) = ObjectByNumber(OBJ_FIELD(obj, int, 0x1dc));
+        OBJ_FIELD(obj, int, 0x1e0) = ObjectByNumber(OBJ_FIELD(obj, int, 0x1e0));
+        OBJ_FIELD(obj, int, 0x1e4) = ObjectByNumber(OBJ_FIELD(obj, int, 0x1e4));
+        OBJ_FIELD(obj, int, 0x1ec) = ObjectByNumber(OBJ_FIELD(obj, int, 0x1ec));
         return 0;
     }
     if (event == 1) {

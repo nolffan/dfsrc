@@ -46,7 +46,7 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
 int ObjectNumber(OBJECT *obj);                               // 0x46e270 (mapfile.cpp)
-int IndexToPointer(int i);                                   // 0x46e2a0
+int ObjectByNumber(int i);                                   // 0x46e2a0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void LoadItem(int item);                                     // 0x43d6a0
 int FindObjDef(int id);                                      // 0x466cc0
