@@ -12,6 +12,8 @@
 #include "object.h"
 #include "vehicle.h"
 #include "game.h"
+#include "world.h"
+#include "action.h"
 
 // A line of a loadout file: the bay and the weapon in it.
 struct LOADLINE {
@@ -99,6 +101,195 @@ void LoadHeliControls(void)
     ParseTextFile("c4ctrl.cfg", ControlLine);
 }
 
+int HeliWeaponOf(HELI *h, int slot);                         // 0x436dd0
+void HeliFireBay(OBJECT *obj, int bay, ACTION *a);               // 0x4368a0
+VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x436d80
+void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target); // 0x4364f0
+PLACE *HeliAimPoint(OBJECT *obj, int keep, int a);           // 0x43a960
+
+extern "C" {
+int CanFire(WEAPON *w, OBJECT *obj);                         // 0x4ca6a0 (weapon.cpp)
+void QueueCommand2(int cmd, int target, int a, int b, int c); // 0x45f9c0 (pilot.cpp)
+EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params);    // 0x55bf40
+int Random(void);                                            // 0x55e820
+int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d); // 0x423bf0
+}
+
+void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n);  // 0x437020
+
+extern unsigned char g_BayWeapons[HELI_BAYS][2];             // 0x6258e4: [1] the weapon type
+// A weapon of the bays (0x6259a8, 8 bytes): its weapon slot, and its
+// weight: mul for each round and add.
+struct BAYWEAPON {
+    int slot;                                   // +0x00
+    unsigned char mul;                          // +0x04
+    unsigned char add;                          // +0x05
+    short unknown06;
+};
+
+extern BAYWEAPON g_BayWeaponDefs[16];                        // 0x6259a8
+extern int g_GameFlags;                                      // 0x9f3718, 0x100: the rounds are not used
+extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
+extern unsigned char g_FlareFired;                           // 0x81767a
+extern unsigned char g_LeftFired;                            // 0x81767b
+extern unsigned char g_RightFired;                           // 0x81767c
+
+// 0x4368a0: fires the weapon of a bay of a helicopter (0x10: the gun,
+// 0xe: an air strike, 0xf: a flare): one round less, the shot, the
+// particle of the action and its sound.
+void HeliFireBay(OBJECT *obj, int bay, ACTION *a)
+{
+    HELI *h;
+    unsigned int b;
+    int w;
+    MATRIX m;
+    struct {
+        PLACE pl;
+        int target;                             // one block: not in the slot of obj
+    } shot;
+    PARTICLE p;
+
+    shot.target = 0;
+    h = HELIOF(obj);
+    HeliGunPlace(obj, bay, &m, &shot.pl, 0, &shot.target);
+    if (bay == 0x10) {
+        h->rounds--;
+        w = 6;
+    } else if (bay == 0xe) {
+        w = 7;
+        g_StrikesLeft--;
+        goto strike;
+    } else if (bay == 0xf) {
+        w = 9;
+        h->unknown67--;
+    } else {
+        b = h->bays[bay];
+        w = b & 0xf;
+        if (!(g_GameFlags & 0x100)) {
+            b >>= 4;
+            if (b)
+                b--;
+            h->bays[bay] = b << 4 | w;
+        }
+        if (w == 3 || w == 4)
+            WeaponDef(OBJ_FIELD(obj, int, 0x178));
+        if (w == 1 || w == 2 || w == 5) {
+            shot.pl.angle.x = obj->yaw;
+            shot.pl.angle.y = obj->pitch;
+        }
+        if (w == 7) {
+strike:
+            HeliAim(obj, 0, &shot.pl.pos, 0);
+            shot.pl.angle.y = Random() << 16;
+            shot.pl.angle.x = Random() << 16;
+            shot.pl.angle.z = Random() << 16;
+        }
+    }
+    if ((w == 5) | (w == 4) | (w == 3) | (w == 2) | (w == 1))
+        h->boost = 0x136;
+    ClientShot(&shot.pl, obj, (OBJECT *)shot.target, 6, OBJ_FIELD(obj, int, 0x178), 0, 0);
+    if (a && a->particle) {
+        memset(&p, 0, sizeof(p));
+        p.type = 1;
+        p.particle = a->particle;
+        p.target = obj;
+        p.pos = shot.pl.pos;
+        p.dir = OBJ_FIELD(obj, VECTOR, 0x6c);
+        SpawnParticle(&p, 0);
+    }
+    SoundSetAction(a, 0, obj, &shot.pl.pos);
+}
+
+// near: registers (retail keeps obj in ebx and h in edi).
+// 0x436aa0: the fire of the weapon of the bay of the weapon slot of a
+// helicopter. A missile (types 0x18..0x1d) needs the bays open (HELI
+// flag 0x400): the player's helicopter opens them first.
+int HeliFire(ACTION *a, WEAPON *w, OBJECT *obj)
+{
+    int bay;
+    int t;
+    HELI *h;
+
+    if (!CanFire(w, obj) || !obj)
+        return 0;
+    h = HELIOF(obj);
+    bay = HeliWeaponOf(h, OBJ_FIELD(obj, short, 0xf4));
+    if (bay == -1) {
+        w->next = 5;
+        return 0;
+    }
+    t = g_BayWeapons[bay][1];
+    if ((t == 0x1d) | (t == 0x1c) | (t == 0x1b) | (t == 0x1a) | (t == 0x19) | (t == 0x18)) {
+        if (!(h->flags & 0x400) || h->gauges[3]) {
+            if (obj == g_Player) {
+                if (!(h->flags & 0x400)) {
+                    h->flags |= 0x400;
+                    QueueCommand2(0x95, g_GameTime, 0, 0, 0);
+                } else
+                    QueueCommand2(0x95, g_GameTime, 0, 0, 0);
+                w->mode = 0;
+                w->next = 0;
+                return 0;
+            }
+            h->flags |= 0x400;
+        }
+    }
+    HeliAimPoint(obj, 1, 0);
+    HeliFireBay(obj, bay, a);
+    if (obj == g_Player) {
+        if (bay == 7 || bay == 9 || bay == 11 || bay == 13 || bay == 0 || bay == 2 || bay == 4)
+            g_LeftFired = 0xff;
+        else if (bay == 6 || bay == 8 || bay == 10 || bay == 12 || bay == 1 || bay == 3 || bay == 5) {
+            g_RightFired = 0xff;
+            return 0;
+        }
+    }
+    return 0;
+}
+
+// 0x436c20: the fire of a flare (the weapon slot 9) from the point 0x15
+// of the mesh, to the back; the particle of the action and its sound.
+int HeliFireFlare(ACTION *a, WEAPON *w, OBJECT *obj)
+{
+    int slot;
+    int weapon;
+    HELI *h;
+    int flare;
+    PLACE pl;
+    PARTICLE p;
+
+    if (!CanFire(w, obj) || !obj)
+        return 0;
+    h = HELIOF(obj);
+    slot = OBJ_FIELD(obj, short, 0xf4);
+    weapon = OBJ_FIELD(obj, int, 0x178);
+    flare = FindWeaponIndex("WPN_FLARE");
+    if (HeliWeaponOf(h, 9) == -1)
+        return 0;
+    OBJ_FIELD(obj, short, 0xf4) = 9;
+    OBJ_FIELD(obj, int, 0x178) = flare;
+    ModelPointPos(obj, &pl.pos, 3, 0x15);
+    h->unknown67--;
+    pl.angle.x = obj->yaw + 0x80000000;
+    pl.angle.y = 0;
+    ClientShot(&pl, obj, 0, 2, OBJ_FIELD(obj, int, 0x178), 0, 0);
+    OBJ_FIELD(obj, short, 0xf4) = slot;
+    OBJ_FIELD(obj, int, 0x178) = weapon;
+    if (a && a->particle) {
+        memset(&p, 0, sizeof(p));
+        p.type = 1;
+        p.particle = a->particle;
+        p.target = obj;
+        p.pos = pl.pos;
+        p.dir = OBJ_FIELD(obj, VECTOR, 0x6c);
+        SpawnParticle(&p, 0);
+    }
+    SoundSetAction(a, 0, obj, &pl.pos);
+    if (g_Player == obj)
+        g_FlareFired = 0xff;
+    return 0;
+}
+
 // 0x436d80: the aim of a helicopter: its point (+0x1e0) and its target.
 // near: retail loads target into eax and the target of the AI into ecx.
 VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target)
@@ -112,6 +303,148 @@ VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target)
         }
     }
     return &g_HeliAim;
+}
+
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400
+FMATRIX *AnimateParts(GMODEL *model, FMATRIX *m, int a);     // 0x4fd850
+void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out);   // 0x55e1a0
+
+// near: the stack slots of the counts (the declaration order and the names
+// do not change them), and the operand order of two compares.
+// 0x436dd0: the bay to fire the weapon of the slot from (-1: none). The
+// slots 6 (the gun), 7 (the air strikes) and 9 (the flares) have no bay.
+// Of the bays of the types 10 and 11 (and 12 and 13), it takes the side
+// that has the more weight, to keep the helicopter in balance.
+int HeliWeaponOf(HELI *h, int slot)
+{
+    int first13;
+    int w11;
+    int w10;
+    int n12;
+    int n13;
+    int first12;
+    int w13;
+    int w12;
+    int n10;
+    int n11;
+    int last10;
+    int last11;
+    int total;
+    int i;
+    unsigned int b;
+    unsigned int n;
+    int w;
+
+    last10 = -1;
+    last11 = -1;
+    first13 = -1;
+    first12 = -1;
+    i = 0;
+    total = 0;
+    w11 = 0;
+    w10 = 0;
+    w13 = 0;
+    w12 = 0;
+    n11 = 0;
+    n10 = 0;
+    n13 = 0;
+    n12 = 0;
+    if (slot == 6)
+        return h->rounds ? 0x10 : -1;
+    if (slot == 7)
+        return g_StrikesLeft ? 0xe : -1;
+    if (slot == 9)
+        return h->unknown67 ? 0xf : -1;
+    for (i = 0; i < HELI_BAYS; i++) {
+        b = h->bays[i];
+        n = b >> 4;
+        if (!n)
+            continue;
+        b &= 0xf;
+        w = g_BayWeaponDefs[b].mul * n + g_BayWeaponDefs[b].add;
+        if (b != slot && g_BayWeaponDefs[b].slot != slot)
+            n = 0;
+        total += n;
+        switch (g_BayWeapons[i][0]) {
+        case 10:
+            n10 += n;
+            w10 += w;
+            if (n)
+                last10 = i;
+            break;
+        case 11:
+            n11 += n;
+            w11 += w;
+            if (n)
+                last11 = i;
+            break;
+        case 12:
+            n12 += n;
+            w12 += w;
+            if (n && first12 == -1)
+                first12 = i;
+            break;
+        case 13:
+            n13 += n;
+            w13 += w;
+            if (n && first13 == -1)
+                first13 = i;
+            break;
+        }
+    }
+    if (total) {
+        if (n13 | n12) {
+            if (!n12)
+                return first13;
+            if (!n13)
+                return first12;
+            if (w10 + w12 == w11 + w13 && w10 == w11 && n13 >= n12)
+                return first13;
+            if (w10 + w12 <= w11 + w13)
+                return first13;
+            return first12;
+        }
+        if (n11 | n10) {
+            if (!n10)
+                return last11;
+            if (!n11)
+                return last10;
+            if (w10 + w12 == w11 + w13) {
+                if (n11 >= n10)
+                    return last11;
+            } else if (w10 + w12 <= w11 + w13)
+                return last11;
+            return last10;
+        }
+    }
+    return -1;
+}
+
+// 0x437020: the place in the world of the point n of the mesh of obj
+// (MESH+0x54), on the part 3 of its animated model.
+void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n)
+{
+    MESH *mesh = obj->model->mesh;
+    GMODEL *gm = (GMODEL *)obj->model->set;
+    FMATRIX mats[64];
+    FMATRIX m;
+    FMATRIX *fm;
+    VECTOR in;
+    VECTOR r;
+    int i;
+
+    FMatrixFrom(&mats[0], OBJMATRIX(obj));
+    for (i = 1; i < gm->numparts; i++)
+        mats[i] = mats[0];
+    fm = AnimateParts(gm, mats, 0);
+    in.x = FIELD(mesh, 0x54, VECTOR *)[n].y;
+    in.y = FIELD(mesh, 0x54, VECTOR *)[n].z;
+    in.z = FIELD(mesh, 0x54, VECTOR *)[n].x;
+    m = fm[3];
+    FTransformPoint(&m, &in, &r);
+    out->x = r.z;
+    out->y = -r.x;
+    out->z = r.y;
 }
 
 // 0x4380c0: moves *v by step to the value to and keeps it between min and
@@ -147,8 +480,6 @@ int Approach(int *v, int to, int step, int max, int min)
     return 1;
 }
 
-int HeliWeaponOf(HELI *h, int slot);                         // 0x436dd0
-void HeliGunPlace(OBJECT *obj, int w, MATRIX *m, PLACE *eye, int a, int b); // 0x4364f0
 void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500

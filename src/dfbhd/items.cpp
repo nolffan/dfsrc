@@ -18,7 +18,8 @@
 // The header of a map file (0x268 bytes): "BMS" 0x11.
 struct MAPHEADER {
     char magic[4];                              // +0x000
-    char unknown004[0x242 - 0x004];
+    char name[0x80];                            // +0x004
+    char unknown084[0x242 - 0x084];
     short size1;                                // +0x242, the size of the first block
     short unknown244;
     short size2;                                // +0x246, the size of the second block
@@ -26,6 +27,7 @@ struct MAPHEADER {
 };
 
 extern "C" {
+void ClearItems(void);
 OBJINFO *NewObjInfo(OBJECT *obj);
 void CountGroups(void);
 void CountAliveGroups(void);
@@ -39,6 +41,9 @@ void SetGroupState1(int group);
 void SetGroupState2(int group);
 void AllocObjects(void);
 void FreeObjects(void);
+void Nothing(void);                                           // 0x5382e0 (folded empty function)
+void FreeTeams(void);                                         // 0x40d770
+void ClearTriggers(void);                                     // 0x445cf0
 int file_SetDiskFirst(int on);                                // 0x563fa0
 int file_CloseEx(void);                                       // 0x5641e0
 int file_ExistsEx(char *name);                                // 0x564200
@@ -57,19 +62,56 @@ CAIBrain *GetBrain(OBJECT *obj);                             // 0x409640
 CAITeam *GetTeam(int id);                                    // 0x40d7b0
 
 extern int g_FileSource;                                     // 0xf65694
+extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
+extern int g_NumDoors;                                       // 0x95b7d8 (itemdefs.cpp)
 
 int g_NumObjects;                                            // 0x683f10
 int g_NumObjects2;                                           // 0x683f14
 OBJINFO g_ObjInfos[1456];                                    // 0x683f18
+int g_NumPathObjects;                                        // 0x70ddd8
 int g_NumObjectsB;                                           // 0x70dddc
 int g_Unknown70dde0;                                         // 0x70dde0
+PATH g_Paths[128];                                           // 0x70fff0
+int g_Unknown7143f0[8];                                      // 0x7143f0
+int g_Unknown714410[8];                                      // 0x714410
 GROUPSTATE g_Groups[64];                                     // 0x714430
+int g_Unknown715690;                                         // 0x715690
+MAPHEADER g_MapHeader;                                       // 0x715698
 OBJECT *g_Objects;                                           // 0x715900, 256 people
 OBJECT *g_ObjectsB;                                          // 0x715904, 1200 static things
 OBJECT *g_Objects2;                                          // 0x715908, 1200 vehicles and moving things
 OBJECT *g_PathObjects;                                       // 0x71590c
 OBJECT *g_ObjectsEnd;                                        // 0x715910
 char *g_ObjectMemory;                                        // 0x715914
+
+// 0x414c30: clears the objects, the paths, the groups, the data blocks
+// of the objects, the doors and the triggers before a map is loaded.
+void ClearItems(void)
+{
+    Nothing();
+    FreeTeams();
+    memset(&g_MapHeader, 0, sizeof(g_MapHeader));
+    memset(g_Objects, 0, 256 * sizeof(OBJECT));
+    memset(g_ObjectsB, 0, 1200 * sizeof(OBJECT));
+    memset(g_Objects2, 0, 1200 * sizeof(OBJECT));
+    memset(g_PathObjects, 0, 0x7d400);
+    memset(g_ObjectsEnd, 0, 0x14e00);
+    memset(g_Paths, 0, sizeof(g_Paths));
+    // 0x1000 bytes: more than the block, it also clears g_Groups but its
+    // last 0x20 bytes (the size of g_Groups, or one structure).
+    memset(g_Unknown714410, 0, 0x1000);
+    memset(g_ObjInfos, 0, sizeof(g_ObjInfos));
+    memset(g_Doors, 0, 0xe1000);
+    g_NumObjects = 0;
+    g_NumObjectsB = 0;
+    g_NumObjects2 = 0;
+    g_NumPathObjects = 0;
+    g_Unknown715690 = 0;
+    memset(g_Unknown7143f0, 0, sizeof(g_Unknown7143f0));
+    g_NumDoors = 0;
+    ClearTriggers();
+    strcpy(g_MapHeader.name, "No Name Loaded");
+}
 
 // 0x416880: a free data block for obj, with its brain; a soldier joins
 // its team (the player's soldier joins team 1).
@@ -286,4 +328,46 @@ void FreeObjects(void)
     g_Objects2 = 0;
     g_PathObjects = 0;
     g_ObjectsEnd = 0;
+}
+
+// The statistics of the game (srvgame.cpp, 0x9eaa30; 0x84 bytes).
+struct GAMESTATS {
+    int n[0x84 / 4];
+};
+
+// The counts of the save games (savegame.cpp, 0x9eaaac).
+struct SAVECOUNT {
+    unsigned int max : 8;                       // +0x00
+    unsigned int used : 8;                      // +0x01
+};
+
+extern GAMESTATS g_Stats;                                    // 0x9eaa30
+extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+
+// near: retail adds the first two terms as two loaded values (faddp), and
+// takes `used` with xor edx,edx; mov dl,ch.
+// 0x416eb0: a rating of the mission from the statistics, scaled by the
+// part of the save games that were used.
+extern "C" int MissionRating(void)
+{
+    float total = (float)(g_Stats.n[9] + g_Stats.n[21]) + (float)g_Stats.n[7];
+    int max;
+    int used;
+
+    total += g_Stats.n[11] + g_Stats.n[23];
+    total += g_Stats.n[13] + g_Stats.n[25];
+    total += g_Stats.n[17] + g_Stats.n[29];
+    total += g_Stats.n[15] + g_Stats.n[27];
+    total += g_Stats.n[19];
+
+    total *= 0.25f;
+    if (total < 0.0f)
+        total = 0.0f;
+    max = g_SaveCount.max;
+    if (max < 1)
+        max = 1;
+    else if (max > 9)
+        max = 9;
+    used = g_SaveCount.used;
+    return (int)((float)used / max * total);
 }
