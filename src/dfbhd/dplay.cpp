@@ -128,7 +128,7 @@ extern "C" NETDRIVER g_DPlayDriver = {
     dplay_GetPlayerAddrPort, dplay_Nop,
 };
 
-extern "C" int g_unk65dcc0;                                  // 0x65dcc0, the messages sent
+extern int g_unk65dcc0;                                      // 0x65dcc0, the messages sent
 
 extern "C" {
 DPCOMPORTADDRESS g_DPlayComPort;                             // 0xecdc28

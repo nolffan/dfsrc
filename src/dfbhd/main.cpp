@@ -65,11 +65,11 @@ void UpdateHealthBars(void)
     max2 = DEFSHORT(def, 0x15e);
     r = g_Score2Avg / max;
     if (r < 0.0f)
-        g_HealthBar = 0;
+        g_b5bb04 = 0;
     else if (r > 1.0f)
-        g_HealthBar = 0x10000;
+        g_b5bb04 = 0x10000;
     else
-        g_HealthBar = (int)(r * 65536.0f);
+        g_b5bb04 = (int)(r * 65536.0f);
     r = g_Score3Avg / max2;
     if (r < 0.0f)
         g_HealthBar2 = 0;

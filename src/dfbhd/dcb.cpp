@@ -195,7 +195,7 @@ extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern OBJECT *g_Objects;                                    // 0x715900
-extern MAPHDR g_MapHeader;                                   // 0x715698
+extern "C" MAPHDR g_MapHeader;                                   // 0x715698
 extern int g_PlayerFlag20;                                   // 0x96c3e8
 extern int g_PlayerFlag40;                                   // 0x96c3e4
 extern int g_PlayerDeathTime;                                // 0x96c3d8

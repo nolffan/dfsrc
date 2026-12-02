@@ -122,7 +122,7 @@ public:
     int SetPorts(short server, unsigned short local); // 0x5bb1a0
     int SetPortMode(int mode);                  // 0x5bb1c0
 };
-extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 // The options of the game (menu.h): the two ports.
 struct OPTIONS {

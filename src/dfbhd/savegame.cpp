@@ -151,7 +151,7 @@ extern char g_LoadName[0x20];                                // 0x7f5a30
 extern int g_7fab10;                                         // 0x7fab10
 extern int g_LoadError;                                      // 0x7fab14, 1: failed, 2: no file
 extern int g_ArtySound;                                      // 0xe91d68
-extern void *g_KzM406HE;                                     // 0xa11484
+extern struct AMMODEF *g_KzM406HE;                                     // 0xa11484
 extern int g_HitSound;                                       // 0xa02134
 extern int g_TakeSound;                                      // 0xa021a0
 extern int g_FlagReturn;                                     // 0x9f21e4

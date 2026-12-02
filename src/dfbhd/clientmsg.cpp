@@ -243,7 +243,7 @@ extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern int g_NumAmmoDefs;                                    // 0x683eec
 
 // The messages that came too early (0x71f3a8).
-struct CFileList;
+class CFileList;
 
 // A kept message.
 struct FILEENTRY {
@@ -293,7 +293,7 @@ struct SESSION {
     void Reset(void);                                        // 0x4b43f0
 };
 
-extern SESSION g_Session;                                    // 0x9fb150
+extern "C" SESSION g_Session;                                    // 0x9fb150
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
 extern int g_Unknown71e4c0;                                  // 0x71e4c0
 extern char g_SessionName[];                                 // 0x9f2008
@@ -377,7 +377,7 @@ struct PLAYERREF {
     PLAYER *player;
 };
 
-extern STATENTRY *g_Stats;                                   // 0x7c7278
+extern STATENTRY *g_7c7278;                                   // 0x7c7278
 extern int g_NumStats;                                       // 0x7c727c
 extern PLAYERREF *g_PlayerRefs;                              // 0x7c7280
 extern int g_NumPlayerRefs;                                  // 0x7c7284
@@ -1029,16 +1029,16 @@ void MsgStats(int from, char *msg)
     int n;
     STATENTRY *e;
 
-    if (g_Stats) {
-        free(g_Stats);
-        g_Stats = 0;
+    if (g_7c7278) {
+        free(g_7c7278);
+        g_7c7278 = 0;
     }
     p = msg;
     g_NumStats = 0;
     n = MSGREADU(p, short);
     if (n) {
         e = (STATENTRY *)malloc(n * sizeof(STATENTRY));
-        g_Stats = e;
+        g_7c7278 = e;
         if (e) {
             for (; n > 0; n--) {
                 e->a = MSGREADU(p, int);

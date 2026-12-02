@@ -224,7 +224,7 @@ WPNMODE g_WeaponModes[9] = {                                 // 0x64255c
     { "switchrank", SwitchRankAction },
 };
 
-WPNNAME g_WeaponFlags[15] = {                // 0x6425a4
+extern "C" WPNNAME g_WeaponFlags[15] = {     // 0x6425a8
     { "Scoped", 0x1 },
     { "Sighted", 0x2 },
     { "Underwater", 0x4 },

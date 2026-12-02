@@ -49,7 +49,7 @@ extern int g_BlockYMask;                                     // 0xe75a20
 extern int g_Blocks[256];                                    // 0xe75a24
 extern int g_MapX0;                                          // 0xe71028
 extern int g_MapY0;                                          // 0xe7102c
-extern float g_MapScale;                                     // 0xe75238
+extern float g_e75238;                                     // 0xe75238
 extern int g_MapCX;                                          // 0xe6f31c
 extern int g_MapCY;                                          // 0xe6f320
 extern float g_MapCos;                                       // 0xe75224
@@ -710,9 +710,9 @@ extern "C" int DepthAt(int x, int y, int z)
 // 0x540de0: a point of the world on the map, turned by (c, s).
 void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
 {
-    float x = (p->x - g_MapX0) / g_MapScale * (1.0f / 65536.0f);
-    float y = (p->y - g_MapY0) / g_MapScale * (-1.0f / 65536.0f);
-    float z = p->z / g_MapScale * (1.0f / 65536.0f);
+    float x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    float y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
+    float z = p->z / g_e75238 * (1.0f / 65536.0f);
 
     out->x = x * c + g_MapCX - y * s;
     out->y = g_MapCY + x * s + y * c;
@@ -728,9 +728,9 @@ void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
     float s = g_MapSin;
     c = g_MapCos;
 
-    x = (p->x - g_MapX0) / g_MapScale * (1.0f / 65536.0f);
-    y = (p->y - g_MapY0) / g_MapScale * (-1.0f / 65536.0f);
-    z = p->z / g_MapScale * (1.0f / 65536.0f);
+    x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
+    z = p->z / g_e75238 * (1.0f / 65536.0f);
     out->x = x * c + g_MapCX - y * s;
     out->y = x * s + y * c + g_MapCY;
     out->z = z;
@@ -739,7 +739,7 @@ void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
 // 0x540f10: a distance of the world on the map.
 float MapDistance(int d)
 {
-    return d / g_MapScale * (1.0f / 65536.0f);
+    return d / g_e75238 * (1.0f / 65536.0f);
 }
 
 GImage *g_MapIcons;                                          // 0xe8ef3c

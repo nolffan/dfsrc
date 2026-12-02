@@ -54,7 +54,7 @@ int g_LoadMask = -1;                                         // 0x64c1b0
 int g_ModelDetail = 0x10000;                                 // 0x64c1b4 (?)
 int g_LodScale;                                              // 0xd061fc
 int g_ModelLight = -1;                                       // 0xd06218
-int g_MapHeader;                                             // 0xd06284
+int g_d06284;                                             // 0xd06284
 int g_NoShadowMask;                                          // 0xc51f7c
 int g_NumVB;                                                 // 0xd061f8
 int g_NumMaterials;                                          // 0xd06280
@@ -756,7 +756,7 @@ void RebuildModels(void)
 // 0x518630
 void SetMapHeader(int header)
 {
-    g_MapHeader = header;
+    g_d06284 = header;
 }
 
 // 0x518640

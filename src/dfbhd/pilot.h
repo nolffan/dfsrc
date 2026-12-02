@@ -280,7 +280,7 @@ extern unsigned char g_KeyTime[256];                         // 0xf650cc
 extern int g_IsServer;                                       // 0x9f2188
 extern int g_Frame;                                          // 0x9f374c
 extern int g_95b9e4;                                         // 0x95b9e4
-extern WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
+extern "C" WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
 extern int g_MultiPlayer;                                    // 0x95bafc
 extern int g_a78f10;                                         // 0xa78f10
 void Unknown4e77b0(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)

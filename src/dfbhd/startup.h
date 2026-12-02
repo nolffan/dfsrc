@@ -30,7 +30,7 @@ inline int RayLength(int x, int y, int z)
 extern char g_Expanded[0x400];                              // 0x95bcf4
 extern float g_Score2Avg;                                    // 0x95b7e8
 extern float g_Score3Avg;                                    // 0x95b7ec
-extern int g_HealthBar;                                      // 0xb5bb04
+extern int g_b5bb04;                                         // 0xb5bb04
 extern int g_HealthBar2;                                     // 0xb5bb08
 
 extern "C" {

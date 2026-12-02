@@ -43,7 +43,7 @@ struct OBJDEFREC {
     char unknown798[0x7b8 - sizeof(OBJDEF)];
 };
 
-extern OBJDEFREC *g_ObjDefs;                                 // 0x87a7c8
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
 _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task);
 _AITeamTask *NewAutoAttackRoom(CAITeam *team);
@@ -1147,7 +1147,7 @@ void ShowPendingRoom(void)
     if (!nodes)
         return;
     memset(&marker, 0, sizeof(OBJECT));
-    marker.def = &g_ObjDefs[FindObjDef(0x85f)].def;
+    marker.def = &((OBJDEFREC *)g_ObjDefs)[FindObjDef(0x85f)].def;
     marker.model = marker.def->model;
     for (i = 0; i < nodes->g.count; i++) {
         n = &g_AINodes.data[nodes->g.data[i]];

@@ -77,7 +77,7 @@ void GetScoreFields(void);
 int ScoreValue(int unused, int i);
 }
 
-CSCORE g_Score;                                              // 0xa033c8
+extern "C" { CSCORE g_Score; }                                              // 0xa033c8
 
 // The writes of a message (as client.h's): each value only if it fits
 // before end; p moves past it.

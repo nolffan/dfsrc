@@ -211,8 +211,8 @@ extern int g_DialogVolume;                                   // 0x9f2138
 extern LISTENER g_Listener;                                  // 0x9fbaa0
 extern OBJECT *g_NearObject;                                 // 0x9d7b30
 
-extern int g_Sun;                                            // 0xb63470
-extern int g_Sky;                                            // 0xb634a0
+extern int g_b63470;                                            // 0xb63470
+extern int g_b634a0;                                            // 0xb634a0
 extern int g_Gain;                                           // 0xb63500
 extern int g_Ground;                                         // 0xb634d0
 extern int g_Cloud;                                          // 0xb633b0
@@ -1300,16 +1300,16 @@ int ScColorFade(int *t)
 // 0x495c50: "sun r g b"
 int ScSun(int *r, int *g, int *b)
 {
-    g_Sun = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Sun, g_ColorFade);
+    g_b63470 = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_b63470, g_ColorFade);
     return 0;
 }
 
 // 0x495c90: "sky r g b"
 int ScSky(int *r, int *g, int *b)
 {
-    g_Sky = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Sky, g_ColorFade);
+    g_b634a0 = (((*r << 8) + *g) << 8) + *b;
+    Unknown4f54c0(&g_b634a0, g_ColorFade);
     return 0;
 }
 

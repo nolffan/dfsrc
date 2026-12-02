@@ -53,7 +53,7 @@ void SetParticleScale(float scale);
 extern "C" char g_Dedicated;                                 // 0x9f25a9
 extern "C" SNDBANK g_SoundBank;                              // 0x9fb900
 extern "C" VIEW g_Camera;                                    // 0x715930
-extern "C" int g_ObjectMasks[0x4b1];                         // 0xdc3e54
+extern int g_ObjectMasks[0x4b1];                             // 0xdc3e54
 
 // The matrix of an object (OBJECT+0x88).
 #define OBJMATRIX(obj) (&OBJF(obj, MATRIX, 0x88))

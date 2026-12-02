@@ -95,7 +95,7 @@ int g_Unknown7143f0[8];                                      // 0x7143f0
 int g_Unknown714410[8];                                      // 0x714410
 GROUPSTATE g_Groups[64];                                     // 0x714430
 int g_Unknown715690;                                         // 0x715690
-MAPHEADER g_MapHeader;                                       // 0x715698
+extern "C" { MAPHEADER g_MapHeader; }                                       // 0x715698
 OBJECT *g_Objects;                                           // 0x715900, 256 people
 OBJECT *g_ObjectsB;                                          // 0x715904, 1200 static things
 OBJECT *g_Objects2;                                          // 0x715908, 1200 vehicles and moving things

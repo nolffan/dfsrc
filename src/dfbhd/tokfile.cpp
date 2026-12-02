@@ -30,7 +30,7 @@ TOKENS Tokenize(char *line);
 }
 
 extern int g_ErrorLog;                                       // 0xa04980
-extern unsigned int g_CrcTable[256];                         // 0x641e90
+extern unsigned int g_641e90[256];                         // 0x641e90
 extern char g_NoText[];                                      // 0x71e014
 extern TOKENS g_Tokens;                                      // 0xa03510
 extern char g_TokenLine[1001];                               // 0xa0458c
@@ -109,7 +109,7 @@ unsigned int Crc32(char *p, int n)
     do {
         i = crc >> 24;
         i ^= (unsigned char)*p++;
-        crc = crc << 8 ^ g_CrcTable[i & 0xff];
+        crc = crc << 8 ^ g_641e90[i & 0xff];
     } while (--n);
     return crc;
 }
@@ -122,7 +122,7 @@ unsigned int Crc32More(char *p, int n, unsigned int crc)
     do {
         i = crc >> 24;
         i ^= (unsigned char)*p++;
-        crc = crc << 8 ^ g_CrcTable[i & 0xff];
+        crc = crc << 8 ^ g_641e90[i & 0xff];
     } while (--n);
     return crc;
 }

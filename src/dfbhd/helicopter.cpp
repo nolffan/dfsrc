@@ -129,7 +129,7 @@ struct BAYWEAPON {
 
 extern BAYWEAPON g_BayWeaponDefs[16];                        // 0x6259a8
 extern int g_GameFlags;                                      // 0x9f3718, 0x100: the rounds are not used
-extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
+extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 extern unsigned char g_FlareFired;                           // 0x81767a
 extern unsigned char g_LeftFired;                            // 0x81767b
 extern unsigned char g_RightFired;                           // 0x81767c

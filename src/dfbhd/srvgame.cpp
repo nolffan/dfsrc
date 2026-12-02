@@ -72,8 +72,8 @@ extern void *g_9ed5fc;                                       // 0x9ed5fc
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, 1: the server
 extern int g_9f21f8;                                         // 0x9f21f8, the PUBPCID check is on
-extern int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
-extern void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
+extern "C" int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
+extern "C" void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
 extern int g_9f21a4;                                         // 0x9f21a4
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9e0624[8];                                      // 0x9e0624
@@ -617,7 +617,7 @@ public:
     int GetPort(unsigned long *port);           // 0x5bb1e0
     int SetCompress(int on);                    // 0x5bb200
 };
-extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 extern int g_a34540;                                         // 0xa34540, the port of the settings
 extern unsigned long g_9dda40;                               // 0x9dda40, the port that is open

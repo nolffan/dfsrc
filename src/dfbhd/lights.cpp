@@ -14,7 +14,7 @@ extern int g_FlickerRand;                                    // 0xb5bb18
 
 int g_LightBase = 6;                                         // 0x64c0b8, the first light of Direct3D
 float g_LightColor[3] = { 1.0f, 1.0f, 1.0f };                // 0x64c0c0
-extern int g_AmbientColor;                                   // 0xb6356c
+extern int g_b6356c;                                   // 0xb6356c
 extern int g_SavedScales[4];                                 // 0xb5bb74
 
 int g_NumFound;                                              // 0xbf6f08
@@ -363,7 +363,7 @@ void UpdateLights(void)
                 l->intensity = (float)l->time / l->duration;
         }
     }
-    c = g_AmbientColor;
+    c = g_b6356c;
     g_AmbientR = ((unsigned char *)&c)[2] * (1.0f / 128);
     g_AmbientG = ((unsigned char *)&c)[1] * (1.0f / 128);
     g_AmbientB = ((unsigned char *)&c)[0] * (1.0f / 128);

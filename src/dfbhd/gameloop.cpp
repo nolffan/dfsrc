@@ -376,7 +376,7 @@ struct PLAYERSLOT {
         OBJECT *obj;                            // +0x20
     } *player;                                  // +0x04
 };
-extern PLAYERSLOT *g_Players;                                // 0x7c7280
+extern PLAYERSLOT *g_7c7280;                                // 0x7c7280
 
 // The description of the session (0xb0 bytes, g_Session at 0x9fb150).
 struct SESSION {
@@ -395,7 +395,7 @@ struct SESSION {
     void Start(void);
 };
 
-SESSION g_Session;                                           // 0x9fb150
+extern "C" { SESSION g_Session; }                                           // 0x9fb150
 
 // 0x4b43f0: clears the session and sets the number of players.
 void SESSION::Reset(void)
@@ -1363,7 +1363,7 @@ void DrawRespawnMenu(void)
         }
         DrawViewText(&g_Viewport, 0x40, y, 0, text, &g_GameFonts[1], -0x60, 0);
         y += 0x12;
-        for (i = 0, slot = g_Players; i < g_NumPlayers; i++, slot++) {
+        for (i = 0, slot = g_7c7280; i < g_NumPlayers; i++, slot++) {
             player = slot->player;
             if (!player)
                 continue;

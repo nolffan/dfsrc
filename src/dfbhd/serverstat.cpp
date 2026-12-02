@@ -308,7 +308,7 @@ public:
     int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
 };
 
-extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
 extern int g_9e0610;                                         // 0x9e0610, the bad CRCs of the maps
 extern int g_9e0614;                                         // 0x9e0614, the bad weapons

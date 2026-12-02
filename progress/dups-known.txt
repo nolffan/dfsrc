@@ -1,4 +1,3 @@
 # Symbols that two objects of dfbhd define (build/dupcheck.py), known and
 # to be fixed: one line each, the symbol, a TAB, the reason. Any other
 # duplicate fails `make progress`. Remove a line when it is fixed.
-?g_CinemaTime@@3HA	actor.cpp and cinema.cpp both define 0xb5b400 (cinema.cpp owns it; actor.cpp is to make it an extern)

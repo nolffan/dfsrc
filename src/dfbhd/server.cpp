@@ -232,7 +232,7 @@ extern OBJECT *g_Player;                                     // 0x96c290
 extern CPtrArray g_ServerLinks2;                             // 0x9eab08
 extern CLock g_ServerLock;                                   // 0x9eaad0
 extern CLock g_ServerLock2;                                  // 0x9ea7b8
-extern char g_Session[0xb0];                                 // 0x9fb150
+extern "C" char g_Session[0xb0];                                 // 0x9fb150
 extern int g_9f217c;                                         // 0x9f217c
 extern int g_9f2198;                                         // 0x9f2198
 extern int g_9f21b4;                                         // 0x9f21b4
@@ -266,7 +266,7 @@ extern int g_GameType;                                       // 0x9f21a4
 extern int g_CheckTurn;                                      // 0x9ed62c (units.cpp)
 extern "C" int RandomB(void);                                // 0x55e780 (fixmath.cpp)
 extern "C" WEAPONDEF *WeaponDef(int i);                      // 0x4cab90 (weapon.cpp)
-extern CScore g_Score;                                       // 0xa033c8
+extern "C" CScore g_Score;                                       // 0xa033c8
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9dae04;                                         // 0x9dae04
 
@@ -1031,8 +1031,8 @@ void ServerSendEmpty59(SVRPLAYER *pl)
 
 extern "C" {
 void Nothing(void);                                          // 0x5382e0 (folded empty function)
-extern void *g_9ed61c;                                       // 0x9ed61c, the message handlers (srvgame.cpp)
-extern int g_9ed620;                                         // 0x9ed620, their count
+extern "C++" void *g_9ed61c;                                       // 0x9ed61c, the message handlers (srvgame.cpp)
+extern "C++" int g_9ed620;                                         // 0x9ed620, their count
 }
 extern int g_9f2194;                                         // 0x9f2194, the counts of the client are kept
 extern NETCOUNTS g_7c6500;                                   // 0x7c6500, the counts of the client
@@ -1810,7 +1810,7 @@ class NetAPI {
 public:
     int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
 };
-extern NetAPI g_NetAPI;                                      // 0xecdb98
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 extern int g_9f3660;                                         // 0x9f3660, a color
 

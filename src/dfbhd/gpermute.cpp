@@ -24,7 +24,7 @@ int g_DestBlend;                    // 0xe9f7c0
 int g_BlendOn;                      // 0xe9f7c4
 GSTAGE g_CurStage[4];               // 0xe9f7c8
 extern int g_83c;                   // 0xe9683c (glib.cpp)
-extern char g_Msg[];                // 0xe9f028
+extern char g_e9f028[];                // 0xe9f028
 extern BYTE g_StageDesc[][64];      // 0xe9f128
 
 GPERMDATA *MakePermutation(DWORD blend);                            // 0x5b3500
@@ -296,19 +296,19 @@ int GMaterial::SetTextures()
     // stage 0 (see docs/RETAIL_BUGS.md).
     if (g_Ghw.m_Override[2]) {
         t0 = (GTexture *)g_Ghw.m_OverrideVal[2];
-        sprintf(g_Msg, "Override 0 - %8x\n", t0);
+        sprintf(g_e9f028, "Override 0 - %8x\n", t0);
     }
     if (g_Ghw.m_Override[3]) {
         t1 = (GTexture *)g_Ghw.m_OverrideVal[3];
-        sprintf(g_Msg, "Override 1 - %8x\n", t0);
+        sprintf(g_e9f028, "Override 1 - %8x\n", t0);
     }
     if (g_Ghw.m_Override[4]) {
         t2 = (GTexture *)g_Ghw.m_OverrideVal[4];
-        sprintf(g_Msg, "Override 2 - %8x\n", t0);
+        sprintf(g_e9f028, "Override 2 - %8x\n", t0);
     }
     if (g_Ghw.m_Override[5]) {
         t3 = (GTexture *)g_Ghw.m_OverrideVal[5];
-        sprintf(g_Msg, "Override 3 - %8x\n", t0);
+        sprintf(g_e9f028, "Override 3 - %8x\n", t0);
     }
     SetStageTexture(0, t0);
     SetStageTexture(1, t1);

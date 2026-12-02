@@ -34,7 +34,7 @@ int g_RadioActive;                                           // 0x7fbcc0
 
 void UpdateRadioMsg(RADIOMSG *m);                             // 0x4440e0
 
-extern char *g_ObjDefs;                                      // 0x87a7c8, 0x7b8 bytes each
+extern OBJDEF *g_ObjDefs;                                        // 0x87a7c8, 0x7b8 bytes each
 
 // A position and a yaw, copied as one block.
 struct POSYAW {
@@ -193,7 +193,7 @@ OBJECT *NewRadioObject(POSYAW *place, int id, int pathid)
     t.angle.z = 0;
     t.used = id;
     t.pathid = pathid;
-    t.def = def = (OBJDEF *)(g_ObjDefs + id * 0x7b8);
+    t.def = def = (OBJDEF *)((char *)g_ObjDefs + id * 0x7b8);
     t.side = 1;
     t.group = 0;
     OBJ_FIELD(&t, char, 0x285) = 0;
@@ -261,7 +261,7 @@ OBJECT *NewRadioHeli(POSYAW *place)
     t.angle.y = 0;
     t.angle.z = 0;
     t.used = id;
-    t.def = def = (OBJDEF *)(g_ObjDefs + id * 0x7b8);
+    t.def = def = (OBJDEF *)((char *)g_ObjDefs + id * 0x7b8);
     t.side = 1;
     t.group = 0;
     t.pathid = 11000;

@@ -36,7 +36,7 @@ void AddSizedCrater(int x, int y, int kind, int size);
 void InvalidateTargets2(int *lo, int *hi);
 }
 
-extern "C" float g_LodDetail;                                // 0x652bd0
+extern "C" float g_652bd0;                                // 0x652bd0
 
 GTexture *g_TerrainTex[4];                                   // 0xe722bc
 unsigned short *g_HeightMap;                                 // 0xe722d0
@@ -626,7 +626,7 @@ void ReleaseTerrainBuffers(void)
 // 0x53d310
 void RestoreTerrainStates(void)
 {
-    SetLodDetail(g_LodDetail);
+    SetLodDetail(g_652bd0);
     InitStreams(0x400, 0x20, g_HeightMap);
 }
 
@@ -857,7 +857,7 @@ void SetTerrainDetail(float detail, int a, int b, int c)
         detail = 0.0f;
     else if (detail > 1.0f)
         detail = 1.0f;
-    g_LodDetail = detail;
+    g_652bd0 = detail;
     g_TerrainA8 = a;
     g_TerrainAc = c;
     g_TerrainB0 = b;
