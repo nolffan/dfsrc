@@ -148,7 +148,7 @@ struct ASK {
     int max;                                    // 0x879b44
 };
 
-struct GAMEFONT;
+#include "gamefont.h"
 struct VIEWPORT;
 struct TOKENS;
 struct BUTTONPRIM;
@@ -291,7 +291,6 @@ extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 extern int g_ViewBottom;                                     // 0x9f36ec
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
-extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
@@ -306,6 +305,8 @@ char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gamelo
 }
 
 extern LOADOUT g_Loadouts[60];                               // 0x870420 (loadout.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 
 // glib.cpp: C++ linkage.
 void Ghw_SetZ(float z);                                      // 0x5a9d50

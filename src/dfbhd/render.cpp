@@ -123,7 +123,8 @@ extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_NumObjects2;                                    // 0x683f14
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128 (dialog.h)
-extern struct GAMEFONT g_SmallFont;                          // 0x95b9bc (pilot.h)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 extern int g_Unknown9f20b8;                                  // 0x9f20b8, a detail setting
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern OBJECT *g_Objects;                                    // 0x715900

@@ -27,7 +27,7 @@ inline int RayLength(int x, int y, int z)
     return x;
 }
 
-extern char g_Expanded[0x400];                              // 0x95bcf4
+extern char g_Expanded[0x100];                              // 0x95bcf4
 extern float g_Score2Avg;                                    // 0x95b7e8
 extern float g_Score3Avg;                                    // 0x95b7ec
 extern int g_b5bb04;                                         // 0xb5bb04
@@ -202,7 +202,7 @@ extern int g_TerrainFlag;                                    // 0x961634 (terrai
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_a341b8;                                         // 0xa341b8, the pilot of g_Players
 extern int g_9f52bc;                                         // 0x9f52bc
-extern int g_Quit;                                           // 0x95baf0
+extern int g_ShutDown;                                       // 0x95baf0, 1: ShutDown has run (not client.cpp's g_Quit)
 extern int g_ScrollLock;                                     // 0x95b7f0
 extern int g_NumLock;                                        // 0x95b810
 extern int g_CapsLock;                                       // 0x95bcf0
@@ -236,8 +236,8 @@ extern int g_DefBits;                                        // 0x95b8b4
 extern int g_Device;                                         // 0x95b8b8
 extern int g_a342e4;                                         // 0xa342e4
 extern int g_f65500;                                         // 0xf65500
-extern int g_95b84c;                                         // 0x95b84c
-extern float g_Gamma;                                        // 0x95b8c0
+extern int g_VideoCard;                                      // 0x95b84c
+extern float g_GameGamma;                                        // 0x95b8c0
 extern int g_VideoMode;                                      // 0x95b850
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
@@ -256,7 +256,7 @@ extern int g_NumDevices;                                     // 0xa0533c
 extern int g_CamAngle;                                       // 0x7f2e08
 extern int g_CamAngle2;                                      // 0x7f2e0c
 extern int g_CamScale;                                       // 0x7f2e10
-extern int g_CamMode;                                        // 0x9f2134
+extern int g_9f2134;                                         // 0x9f2134 (not rotor.cpp's g_CamMode)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10
 extern int g_RandIndex;                                      // 0xb635d8

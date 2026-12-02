@@ -75,7 +75,7 @@ void Unknown4a49a0(void);                                    // 0x4a49a0
 int PlayerSlot(int id);                                      // 0x4b1610
 void Unknown4b1cf0(void);                                    // 0x4b1cf0
 void Unknown4b1d70(void);                                    // 0x4b1d70
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 }
 
 extern int g_9e0660;                                         // 0x9e0660
@@ -87,7 +87,7 @@ extern int g_LossOut;                                        // 0x9ed628
 extern int g_ClientLossIn;                                   // 0x7c7288
 extern int g_ClientLossOut;                                  // 0x7c728c
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 
 // The state message of the game (0x9f3754): a header of 0x40 bytes, the
 // size of the data and the data.

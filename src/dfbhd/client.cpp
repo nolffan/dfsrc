@@ -50,7 +50,7 @@ void ClientReplayLevel(void);
 void FreeClientStats(void);
 void DrawGameOverStats(void *stats);                         // 0x426670
 void DrawClientText(void);
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 void CloseClient(void);
 void ResetClientOverlay(void);
 void ClientJoin(int unknown);
@@ -176,7 +176,7 @@ extern int g_ClientStats1Count;                              // 0x7c727c
 extern void *g_ClientStats2;                                 // 0x7c7280
 extern int g_ClientStats2Count;                              // 0x7c7284
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 extern void *g_ClientStats3;                                 // 0x7c7294
 extern int g_7c729c;                                         // 0x7c729c
 extern int g_7c72a4;                                         // 0x7c72a4

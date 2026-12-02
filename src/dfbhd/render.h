@@ -482,7 +482,7 @@ int IsThirdPerson(void);                                     // 0x52ce00
 
 // vshaders.cpp
 struct VIEWPORT;
-struct GAMEFONT;
+#include "gamefont.h"
 void ViewPoint(struct VIEWPORT *view, int *x, int *y);       // 0x52ced0
 void ViewPointInv(struct VIEWPORT *view, int *x, int *y);    // 0x52cf20
 void DrawViewText(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color, int align); // 0x52dd90

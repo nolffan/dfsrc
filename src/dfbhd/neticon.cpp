@@ -940,7 +940,7 @@ struct CMAPPAGE {
 
 extern "C" {
 void MenuMouse(int event);
-int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap);
+int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap);
 void ClearButtons(void);
 BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click);
 void SizeButton(BUTTON *b, int w, int h);
@@ -950,10 +950,10 @@ void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN change
 void PlaceThumb(SCROLLBAR *s);
 void DrawScrollBars(VIEWPORT *v);
 void ScrollClick(int count);
-int FontHeight(int c, FONT *font);                           // 0x4f70b0
-int TextWidth(char *text, FONT *font);                       // 0x4f7080
+int FontHeight(int c, GAMEFONT *font);                           // 0x4f70b0
+int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void ViewPoint(VIEWPORT *v, int *x, int *y);                 // 0x52ced0
-void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52de40
+void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52de40
 void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
@@ -989,7 +989,7 @@ extern SCROLLBAR g_ScrollBars[];                             // 0x7d3ae0
 extern int g_NumButtons;                                     // 0x7e3fa0
 extern int g_NumScrollBars;                                  // 0x7e74c0
 extern BUTTON g_Buttons[256];                                // 0x7e76c8
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_ClickSound;                                     // 0xa02208
 extern char g_NoText[];                                      // 0x71e014
 
@@ -1015,7 +1015,7 @@ void MenuMouse(int event)
 // 0x428be0: draws the text in the box, broken into lines at the spaces
 // (nowrap: only at the ends of the lines); skips the first lines. Returns
 // the number of lines.
-int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap)
+int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap)
 {
     int lines;
     int lineh;

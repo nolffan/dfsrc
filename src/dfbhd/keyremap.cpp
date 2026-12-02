@@ -1448,15 +1448,15 @@ int Gamma_slider(SCROLLPRIM *s, int pos)
 
     if (pos == -1) {
         if (g_Options.canGamma) {
-            s->pos = (int)((float)((g_Gamma - 0.5) * 10.0) + 0.5f);
+            s->pos = (int)((float)((g_GameGamma - 0.5) * 10.0) + 0.5f);
             return 16;
         }
         s->hidden = 1;
         return 0;
     }
     g = (float)((unsigned int)pos * 0.1 + 0.5);
-    if (g_Gamma != g) {
-        g_Gamma = g;
+    if (g_GameGamma != g) {
+        g_GameGamma = g;
         Ghw_SetGammaRamp(g);
     }
     return 0;
@@ -1467,7 +1467,7 @@ void CB_Gamma(BUTTONPRIM *b, int state)
 {
     if (state) {
         scroll_Move(b->scroll, atoi(b->param1));
-        g_Gamma = (float)(b->scroll->pos * 0.1 + 0.5);
+        g_GameGamma = (float)(b->scroll->pos * 0.1 + 0.5);
     } else if (!g_Options.canGamma) {
         b->state = 3;
     }

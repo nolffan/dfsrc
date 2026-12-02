@@ -14,7 +14,8 @@
 extern char g_CmapText[];                                    // 0x7cfedc, the text with its names
 extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c
 extern OBJECT *g_Objects;                                    // 0x715900
-extern FONT g_SmallFont;                                     // 0x95b9bc
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 extern char g_BuildingText[];                                // 0x7c73e4
 extern char g_VehicleText[];                                 // 0x7e74c4
 extern char g_ItemText[];                                    // 0x7e75c4
@@ -56,10 +57,10 @@ extern char g_YesNo[][0x20];                                 // 0x624e8c, "!Yes"
 
 extern "C" {
 char *MenuText(char *section, char *key);                    // 0x4b4e50
-void DrawViewText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int align); // 0x52dd90
+void DrawViewText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52dd90
 char *GridText(VECTOR *pos);                                 // 0x46c050
-int TextWidth(char *text, FONT *font);                       // 0x4f7080
-void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52de40
+int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
+void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52de40
 void CmapScroll3(void);                                      // 0x4304b0
 void CmapSendWaypoint(void);                                 // 0x430100
 void CmapSetWay(int up);                                     // 0x430450

@@ -631,7 +631,7 @@ extern int g_GameState;                                      // 0x9f3704
 extern int g_a11728;                                         // 0xa11728
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
-extern float g_Gamma;                                        // 0x95b8c0
+extern float g_GameGamma;                                        // 0x95b8c0
 extern BUTTONCB g_MenuCallbacks[];                           // 0x644510
 extern SAVEGAME g_Saves[128];                                // 0xa3f688
 extern int g_NumSaves;                                       // 0xa3483c

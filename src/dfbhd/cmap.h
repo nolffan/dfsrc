@@ -9,7 +9,7 @@
 struct BUTTON;
 struct SCROLLBAR;
 struct VIEWPORT;
-struct FONT;
+#include "gamefont.h"
 
 typedef void (*BUTTONFN)(int count);
 typedef void (*SCROLLFN)(void);
@@ -86,7 +86,7 @@ extern int g_CmapDone;                                       // 0x7cfed8
 
 // neticon.cpp (P1)
 extern "C" {
-int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap); // 0x428be0
+int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap); // 0x428be0
 BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click); // 0x428ea0
 void SizeButton(BUTTON *b, int w, int h);                    // 0x428fd0
 void DrawButtons(VIEWPORT *v);                               // 0x429000

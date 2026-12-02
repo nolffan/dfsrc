@@ -53,7 +53,8 @@ void FlushHudPrims(void)
     g_NumHudTris = 0;
 }
 
-extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 extern int g_IsServer;                                       // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
 

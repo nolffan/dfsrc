@@ -313,13 +313,8 @@ void ChatSend4(char *text)
     }
 }
 
-class GFont;
-struct GAMEFONT {                               // (render1.h)
-    GFont *font;
-    float sx;
-    float sy;
-};
-extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
+#include "gamefont.h"
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 extern "C" {
 int CountLines(GAMEFONT *font, char *text, int width, int indent); // 0x4f6fa0 (grm.cpp)
 void GetScoreTab(int i, int *a, int *b);                     // 0x51de20

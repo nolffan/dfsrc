@@ -24,7 +24,8 @@ extern int g_Unknown715720;                                  // 0x715720
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
 extern int g_9f1fc4;                                         // 0x9f1fc4
 extern TEXTRES *g_MissionText;                               // 0xa146e4
-extern FONT g_SmallFont;                                     // 0x95b9bc
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 extern char g_7d3fa0[];                                      // 0x7d3fa0, the text of the right side
 extern int g_Scroll4, g_Scroll5;                             // 0x7cfed0, 0x7cfed4
 

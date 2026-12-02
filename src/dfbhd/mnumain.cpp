@@ -15,10 +15,10 @@
 #include "pilot.h"
 #include "netlib.h"
 
-extern int g_CurRes;                                         // 0x95b850
-extern int g_CurDepth;                                       // 0x95b8b4
-extern int g_CurAA;                                          // 0x95b8b8
-extern int g_a95b8cc;                                        // 0x95b8cc
+extern int g_VideoMode;                                         // 0x95b850
+extern int g_DefBits;                                       // 0x95b8b4
+extern int g_Device;                                          // 0x95b8b8
+extern int g_HaveCD;                                        // 0x95b8cc
 extern int g_CursorW;                                        // 0xf65520
 extern int g_CursorH;                                        // 0xf65524
 extern char g_LoadName[];                                    // 0x9f2470
@@ -288,7 +288,7 @@ int menus_Loaded(void)
 int change_screen(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+        if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
     } else if (state == 1) {
         ScreenGoto(b->param1);
@@ -304,7 +304,7 @@ int change_screen(BUTTONPRIM *b, int state)
 void mp_change_screen(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+        if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
     } else if (g_Options.mp_eula_accepted != 1) {
         ScreenGoto(b->param2);
@@ -321,7 +321,7 @@ void menus_Back(BUTTONPRIM *b, int state)
         LoadOptions();
         Ghw_GetDeviceCaps((GHWCAPS *)g_Options.unknown090);
         Unknown467ca0(g_Options.unknown13c);
-        Ghw_SetGammaRamp(g_Gamma);
+        Ghw_SetGammaRamp(g_GameGamma);
         LoadPlayers();
         ScreenBack(b->param1);
     }
@@ -341,10 +341,10 @@ void menus_accept(BUTTONPRIM *b, int state)
     if (state) {
         SaveOptions();
         SavePlayers();
-        if (g_Options.game_res != g_CurRes || g_Options.bit_depth != g_CurDepth
-            || g_Options.antialias_mode != g_CurAA) {
-            g_CurDepth = g_Options.bit_depth;
-            g_CurAA = g_Options.antialias_mode;
+        if (g_Options.game_res != g_VideoMode || g_Options.bit_depth != g_DefBits
+            || g_Options.antialias_mode != g_Device) {
+            g_DefBits = g_Options.bit_depth;
+            g_Device = g_Options.antialias_mode;
             menus_SetVideo();
         }
         if (g_a34720 && g_Pilot->unknown243c)

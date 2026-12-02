@@ -80,8 +80,8 @@ extern "C" {
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
-void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int align, int flags); // 0x52dec0
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
+void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align, int flags); // 0x52dec0
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -97,7 +97,7 @@ extern int g_ReportColor1;                                   // 0x9f366c
 extern int g_ReportColor2;                                   // 0x9f3674
 extern int g_TextColor;                                      // 0x9f3690
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_Quit;                                           // 0x9f369c

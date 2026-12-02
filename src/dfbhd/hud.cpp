@@ -295,7 +295,8 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 extern int g_IsServer;                                       // 0x9f2188
 
 extern DWORD g_HudColor;                                     // 0x64b5fc
-extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 int g_AmmoTextX;                                             // 0xbf69a4
 int g_AmmoTextY;                                             // 0xbf69a8
 int g_WeaponNameX;                                           // 0xbf699c
@@ -310,7 +311,8 @@ struct HUDPOINT {
     int x, y;
 };
 extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
-extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 int g_ScopeDist;                                             // 0xbf01c0, 16.16
 HUDPOINT g_ScopeDistPos;                                     // 0xbf6eb8
 HUDPOINT g_ScopeZeroPos;                                     // 0xbf6ec0

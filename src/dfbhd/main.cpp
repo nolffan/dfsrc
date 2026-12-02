@@ -10,9 +10,51 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
+// The globals of this file (.bss 0x95b7e8..0x95d484). The globals that
+// pilot.h declares (g_95b9e4, g_MultiPlayer) have C linkage.
 float g_Score2Avg;                                           // 0x95b7e8
 float g_Score3Avg;                                           // 0x95b7ec
-char g_Expanded[0x400];                                     // 0x95bcf4
+int g_ScrollLock;                                            // 0x95b7f0
+PFF *g_Pffs[4];                                              // 0x95b7f4
+int g_95b804;                                                // 0x95b804 (the next global is at 0x95b810)
+int g_NumLock;                                               // 0x95b810 (the next global is at 0x95b83c)
+int g_VideoMem;                                              // 0x95b83c (the next global is at 0x95b84c)
+int g_VideoCard;                                             // 0x95b84c
+int g_VideoMode;                                             // 0x95b850, the resolution (the next global is at 0x95b858)
+int g_ResAvail[11];                                          // 0x95b858, the resolutions of the device (11: the loop of 0x4dbc10; the next global is at 0x95b8ac)
+int g_ScreenW;                                               // 0x95b8ac
+int g_ScreenH;                                               // 0x95b8b0
+int g_DefBits;                                               // 0x95b8b4, the depth
+int g_Device;                                                // 0x95b8b8 (the next global is at 0x95b8c0)
+float g_GameGamma;                                           // 0x95b8c0
+int g_95b8c4;                                                // 0x95b8c4
+char g_GameDir[4];                                           // 0x95b8c8
+int g_HaveCD;                                                // 0x95b8cc
+TEXTRES *g_ErrText;                                          // 0x95b8d0
+TEXTRES *g_MenuTexts;                                        // 0x95b8d4
+TEXTRES *g_MenuTexts2;                                       // 0x95b8d8
+TEXTRES *g_GameTexts;                                        // 0x95b8dc (the next global is at 0x95b9b0)
+GAMEFONT g_GameFonts[4];                                     // 0x95b9b0 ([1] is g_SmallFont)
+int g_95b9e4;                                                // 0x95b9e4 (pilot.h: C linkage)
+int g_ShotFlags;                                             // 0x95b9e8 (the next global is at 0x95ba70)
+char g_ShotDir[0x80];                                        // 0x95ba70
+int g_ShutDown;                                              // 0x95baf0, 1: ShutDown has run
+int g_95baf4;                                                // 0x95baf4
+int g_Mods;                                                  // 0x95baf8
+int g_MultiPlayer;                                           // 0x95bafc (pilot.h: C linkage; the next global is at 0x95bb08)
+int g_95bb08;                                                // 0x95bb08 (the next global is at 0x95bb14)
+int g_Unknown95bb14;                                         // 0x95bb14 (the next global is at 0x95bb1c)
+extern "C" {
+int g_MakeShadows;                                           // 0x95bb1c (polytrn2.cpp: C linkage)
+}
+int g_NumErrors;                                             // 0x95bb44 (the next global is at 0x95bb4c)
+char g_VersionText[0x20];                                    // 0x95bb4c (the next global is at 0x95bcf0)
+int g_CapsLock;                                              // 0x95bcf0
+char g_Expanded[0x100];                                      // 0x95bcf4
+char g_ErrorLine[0x100];                                     // 0x95bdf4 (the next global is at 0x95c1f8)
+ERRORREC g_Errors[64];                                       // 0x95c1f8 (the next global is at 0x95d47c)
+int g_Windowed;                                              // 0x95d47c
+int g_Bits;                                                  // 0x95d480
 
 // 0x467640
 // The two tests jump to one "return 1" block after the "return 0" block.
@@ -182,7 +224,7 @@ void ResetCamAngle(void)
 void ResetCamera(void)
 {
     ClearCamera();
-    SetVehicleCamera(g_PlayerState.player, g_CamMode);
+    SetVehicleCamera(g_PlayerState.player, g_9f2134);
     ResetCamAngle();
 }
 
@@ -593,7 +635,7 @@ void GameShutdown(void)
     g_NetAPI.Close();
     Unknown4a30d0();
     input_ShowCursor();
-    g_Quit = 1;
+    g_ShutDown = 1;
     DeleteFile("lstartup.htm");
     ((void (*)(int))key_ScrollLockOff)(g_ScrollLock);
     key_SetNumLock(g_NumLock);
@@ -830,9 +872,9 @@ int SetVideoMode(int mode)
     if (!windowed)
         SetWindowLong(g_hWnd, GWL_STYLE, GetWindowLong(g_hWnd, GWL_STYLE) & 0xff3fffff);
     if (g_Device)
-        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_Device);
+        r = Ghw_Init(g_f65500, g_hWnd, g_VideoCard, w, h, 1, windowed, bits, g_Device);
     else
-        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_a342e4);
+        r = Ghw_Init(g_f65500, g_hWnd, g_VideoCard, w, h, 1, windowed, bits, g_a342e4);
     if (r)
         return 0;
     if (windowed) {
@@ -849,7 +891,7 @@ int SetVideoMode(int mode)
     Ghw_SetClearZ(0.99997f);
     Ghw_SetAlphaRef(0x80);
     sys_SetWndHook(Nop44dbe0);
-    Ghw_SetGammaRamp(g_Gamma);
+    Ghw_SetGammaRamp(g_GameGamma);
     g_VideoMode = mode;
     g_ScreenW = w;
     g_ScreenH = h;
