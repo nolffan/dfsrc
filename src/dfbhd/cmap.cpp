@@ -38,15 +38,20 @@ extern int g_IsServer;                                       // 0x9f2188
 extern char g_GameName[];                                    // 0x9fb1c0
 extern char g_HostName[];                                    // 0x9fb180
 extern unsigned int g_GameFlags;                             // 0x9fb17c
-extern int g_TimeLimit;                                      // 0x71e4c8
-extern int g_KothTime;                                       // 0x71e4cc
-extern int g_ReplayMode;                                     // 0x71e4d0
-extern int g_MaxLives;                                       // 0x71e4d8
-extern int g_MaxKills;                                       // 0x71e4dc
-extern int g_Timeout;                                        // 0x71e4e0
-extern int g_StartDelay;                                     // 0x71e4e4
-extern int g_DestroyBuildings;                               // 0x71e4e8
-extern int g_DeathMessages;                                  // 0x71e4ec
+// The settings of the game from the server: fields of g_ServerInfo
+// (0x71e4c8, a SERVERINFO of client.h).
+struct SERVERINFO;
+extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cpp)
+#define SERVERINFO_INT(off) (*(int *)((char *)&g_ServerInfo + (off)))
+#define g_TimeLimit SERVERINFO_INT(0x00)                     // 0x71e4c8
+#define g_KothTime SERVERINFO_INT(0x04)                      // 0x71e4cc
+#define g_ReplayMode SERVERINFO_INT(0x08)                    // 0x71e4d0
+#define g_MaxLives SERVERINFO_INT(0x10)                      // 0x71e4d8
+#define g_MaxKills SERVERINFO_INT(0x14)                      // 0x71e4dc
+#define g_Timeout SERVERINFO_INT(0x18)                       // 0x71e4e0
+#define g_StartDelay SERVERINFO_INT(0x1c)                    // 0x71e4e4
+#define g_DestroyBuildings SERVERINFO_INT(0x20)              // 0x71e4e8
+#define g_DeathMessages SERVERINFO_INT(0x24)                 // 0x71e4ec
 extern int g_MaxPlayers;                                     // 0x9fb174
 extern char g_ReplayNames[][0x20];                           // 0x624dcc, "!None"
 extern char g_YesNo[][0x20];                                 // 0x624e8c, "!Yes"

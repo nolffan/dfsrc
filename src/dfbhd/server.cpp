@@ -1035,7 +1035,9 @@ extern "C++" void *g_9ed61c;                                       // 0x9ed61c, 
 extern "C++" int g_9ed620;                                         // 0x9ed620, their count
 }
 extern int g_9f2194;                                         // 0x9f2194, the counts of the client are kept
-extern NETCOUNTS g_7c6500;                                   // 0x7c6500, the counts of the client
+// The counts of the client: a field of g_Net (0x71f4d4, clientmsg.cpp).
+extern CNetClient g_Net;                                     // 0x71f4d4
+#define g_7c6500 (*(NETCOUNTS *)((char *)&g_Net + 0xa702c))  // 0x7c6500
 
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the

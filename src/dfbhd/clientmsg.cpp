@@ -262,17 +262,20 @@ void AddFile(CFileList *l, unsigned int seq, void *data, int len); // 0x432d50
 }
 
 extern CFileList g_ClientFiles;                              // 0x71f3a8
-extern int g_71f3cc;                                         // 0x71f3cc
-extern int g_71f3c0;                                         // 0x71f3c0
-extern int g_71f290;                                         // 0x71f290
-extern int g_71f294;                                         // 0x71f294
-extern unsigned long g_71f2a4;                               // 0x71f2a4
-extern unsigned int g_71f4f0;                                // 0x71f4f0
-extern unsigned int g_71f4f4;                                // 0x71f4f4
-extern unsigned int g_71f4f8;                                // 0x71f4f8
-extern unsigned long g_71f4fc;                               // 0x71f4fc
+// Fields of g_ClientFiles (0x71f3a8, a CFileList of netmsg.h): the head of
+// the received files (+0x18) and unknown24.
+#define g_71f3cc (*(int *)((char *)&g_ClientFiles + 0x24))       // 0x71f3cc
+#define g_71f3c0 (*(int *)((char *)&g_ClientFiles + 0x18))       // 0x71f3c0
+// Fields of g_NetTimer (0x71f288, neticon.cpp).
+#define g_71f290 (*(int *)((char *)&g_NetTimer + 0x08))          // 0x71f290
+#define g_71f294 (*(int *)((char *)&g_NetTimer + 0x0c))          // 0x71f294
+#define g_71f2a4 (*(unsigned long *)((char *)&g_NetTimer + 0x1c)) // 0x71f2a4
+#define g_71f4f0 NETCLIENT_FIELD(unsigned int, 0x1c)         // 0x71f4f0
+#define g_71f4f4 NETCLIENT_FIELD(unsigned int, 0x20)         // 0x71f4f4
+#define g_71f4f8 NETCLIENT_FIELD(unsigned int, 0x24)         // 0x71f4f8
+#define g_71f4fc NETCLIENT_FIELD(unsigned long, 0x28)        // 0x71f4fc
 extern int g_GameEvents;                                     // 0x7c71d8
-extern char g_7c6500[];                                      // 0x7c6500
+#define g_7c6500 (*(char (*)[0x20])((char *)&g_Net + 0xa702c)) // 0x7c6500, the counts (NETCOUNTS)
 extern unsigned long g_ClientTime1;                          // 0x7c7224
 extern unsigned long g_ClientTime2;                          // 0x7c7228
 extern int g_7c72a4;                                         // 0x7c72a4
@@ -338,10 +341,12 @@ struct GAMESTATS {
     int teams[8][24];                           // +0x29d8
 };
 
-extern CDataBuf g_StatsBuf;                                  // 0x71f3e0
-extern CDataBuf g_FileBuf;                                   // 0x71e7a0
+extern CDataBuf g_ClientLock1;                               // 0x71f3e0 (dcb.cpp)
+extern CDataBuf g_ClientLock2;                               // 0x71e7a0 (dcb.cpp)
+#define g_StatsBuf g_ClientLock1
+#define g_FileBuf g_ClientLock2
 extern GAMESTATS g_GameStats;                                // 0x9f72e0
-extern int g_71f1a8;                                         // 0x71f1a8
+#define g_71f1a8 (g_GameOver.unknown00)                       // 0x71f1a8
 extern int g_95baf4;                                         // 0x95baf4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_7c71f0;                                         // 0x7c71f0
@@ -396,28 +401,6 @@ extern int g_7c7270;                                         // 0x7c7270
 extern int g_7c7274;                                         // 0x7c7274
 extern NOTE g_Notes[16];                                     // 0x71e018
 
-// The settings of the server (0x71e4c8).
-struct SERVERINFO {
-    int unknown00;
-    int unknown04;
-    int unknown08;
-    int gametype;                               // +0x0c
-    int unknown10;
-    int unknown14;
-    int unknown18;
-    int unknown1c;
-    int unknown20;
-    int unknown24;
-    char unknown28;
-    char unknown29;
-    char unknown2a;
-    char unknown2b;
-    char unknown2c;
-    char unknown2d;
-    char unknown2e;
-};
-
-extern SERVERINFO g_ServerInfo;                              // 0x71e4c8
 extern int g_GameType;                                       // 0x9f21a4
 
 extern OBJECT *g_Objects;                                    // 0x715900
@@ -446,7 +429,6 @@ extern int g_SoundDenied;                                    // 0xa021cc
 extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
 extern char *g_a34828;                                       // 0xa34828
-extern int g_71f4c8;                                         // 0x71f4c8
 extern int g_9f2190;                                         // 0x9f2190
 extern int g_7c723c;                                         // 0x7c723c, the ping time
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
@@ -459,6 +441,9 @@ public:
 };
 
 extern CUnknowna033c8 g_a033c8;                              // 0xa033c8
+
+int g_Ping;                                                  // 0x71f4d0
+CNetClient g_Net;                                            // 0x71f4d4 (0xa7050 bytes, to 0x7c6524)
 
 // 0x420970: the server accepts the client.
 void MsgJoined(int from, char *msg)
@@ -807,23 +792,23 @@ void MsgServerInfo(int from, char *msg)
     if (g_ClientLevel < 1)
         g_ClientLevel = 1;
     p = msg;
-    g_ServerInfo.unknown00 = MSGREAD(p, int);
-    g_ServerInfo.unknown04 = MSGREAD(p, int);
-    g_ServerInfo.unknown08 = MSGREAD(p, int);
+    g_ServerInfo.timeLimit = MSGREAD(p, int);
+    g_ServerInfo.kothTime = MSGREAD(p, int);
+    g_ServerInfo.replayMode = MSGREAD(p, int);
     g_ServerInfo.gametype = MSGREAD(p, int);
-    g_ServerInfo.unknown10 = MSGREAD(p, int);
-    g_ServerInfo.unknown14 = MSGREAD(p, int);
-    g_ServerInfo.unknown18 = MSGREAD(p, int);
-    g_ServerInfo.unknown1c = MSGREAD(p, int);
-    g_ServerInfo.unknown20 = MSGREAD(p, int);
-    g_ServerInfo.unknown24 = MSGREAD(p, int);
-    g_ServerInfo.unknown28 = MSGREAD(p, char);
-    g_ServerInfo.unknown29 = MSGREAD(p, char);
-    g_ServerInfo.unknown2a = MSGREAD(p, char);
-    g_ServerInfo.unknown2b = MSGREAD(p, char);
-    g_ServerInfo.unknown2c = MSGREAD(p, char);
-    g_ServerInfo.unknown2d = MSGREAD(p, char);
-    g_ServerInfo.unknown2e = MSGREAD(p, char);
+    g_ServerInfo.maxLives = MSGREAD(p, int);
+    g_ServerInfo.maxKills = MSGREAD(p, int);
+    g_ServerInfo.timeout = MSGREAD(p, int);
+    g_ServerInfo.startDelay = MSGREAD(p, int);
+    g_ServerInfo.destroyBuildings = MSGREAD(p, int);
+    g_ServerInfo.deathMessages = MSGREAD(p, int);
+    g_ServerInfo.aircfg[0] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[1] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[2] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[3] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[4] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[5] = MSGREAD(p, char);
+    g_ServerInfo.aircfg[6] = MSGREAD(p, char);
     g_9f217c = MSGREAD(p, char);
     g_GameType = g_ServerInfo.gametype;
 }
@@ -1112,8 +1097,8 @@ void MsgPlayerGone(int from, char *msg)
 // 0x421980
 void Msg421980(int from, int a, int b)
 {
-    if (g_71f4c8 < 6)
-        g_71f4c8 = 6;
+    if (g_ClientLevel < 6)
+        g_ClientLevel = 6;
     Unknown468480(a, b);
 }
 

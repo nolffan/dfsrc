@@ -261,8 +261,11 @@ extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern int g_Unknowna34390;                                  // 0xa34390
 extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
 extern int g_Unknown7c7274;                                  // 0x7c7274
-extern char g_Unknown71e0b8[];                               // 0x71e0b8
-extern int g_Unknown71e4b8;                                  // 0x71e4b8
+// The data and the length of g_Msg (0x71e0b8, a MSGBUF of client.h).
+struct MSGBUF;
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+#define g_Unknown71e0b8 ((char *)&g_Msg)                      // 0x71e0b8
+#define g_Unknown71e4b8 (*(int *)((char *)&g_Msg + 0x400))    // 0x71e4b8
 extern int g_Unknown71e4c0;                                  // 0x71e4c0
 extern int g_Unknown9f36a0;                                  // 0x9f36a0
 extern int g_Unknown9f369c;                                  // 0x9f369c
@@ -270,7 +273,11 @@ extern SCOREINFO g_ScoreInfo;                                // 0xa033c8
 extern int g_Unknown9fa938;                                  // 0x9fa938
 extern int g_GameState;                                      // 0x9f3704
 extern char g_Unknown9f2f0d;                                 // 0x9f2f0d
-extern CLIENTSTATE g_Client;                                 // 0x71f288
+// The connection timer of neticon.cpp (0x71f288); 0x427bb0 is
+// CNetIcon::Free.
+class CNetTimer;
+extern CNetTimer g_NetTimer;                                 // 0x71f288
+#define g_Client (*(CLIENTSTATE *)&g_NetTimer)
 extern int g_Unknown95b850;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
@@ -347,8 +354,10 @@ extern char g_ServerName[];                                  // 0x9ed6b8
 extern char g_ServerMission[];                               // 0x9edee0
 extern int g_ServerGameType;                                 // 0x9f5290
 extern char g_ServerText[];                                  // 0x9f9e98
-extern DATABLOCK g_ServerInfo;                               // 0x71e7a0
-extern DATABLOCK g_ServerData;                               // 0x9ea7b8
+extern DATABLOCK g_ClientLock2;                              // 0x71e7a0 (dcb.cpp)
+extern DATABLOCK g_ServerLock2;                              // 0x9ea7b8 (serverlog.cpp)
+#define g_ServerInfo g_ClientLock2
+#define g_ServerData g_ServerLock2
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
 extern int g_ShowMap;                                        // 0x9f36bc
 extern int g_Unknowna02210;                                  // 0xa02210

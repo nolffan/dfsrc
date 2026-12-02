@@ -82,7 +82,11 @@ extern MATRIX g_HeliMatrix;                                  // 0x7f2c50
 extern PLACE g_HeliEyePlace;                                 // 0x7f2cf8
 extern PLACE g_HeliTarget;                                   // 0xa034f8, the point that the gun aims at
 extern int g_SvrTargeting;                                   // 0x9f22c8
-extern unsigned char g_AirCfg[8];                            // 0x71e4f0 (+6: the targeting)
+// The loadout bytes of g_ServerInfo (0x71e4f0, SERVERINFO.aircfg of
+// client.h).
+struct SERVERINFO;
+extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cpp)
+#define g_AirCfg ((unsigned char *)&g_ServerInfo + 0x28)     // 0x71e4f0 (+6: the targeting)
 extern int g_TargetKind;                                     // 0x96c6f4
 extern OBJECT *g_Targets[8];                                 // 0x96c6fc
 extern int g_LastTarget;                                     // 0x96c6f8
@@ -130,9 +134,11 @@ struct BAYWEAPON {
 extern BAYWEAPON g_BayWeaponDefs[16];                        // 0x6259a8
 extern int g_GameFlags;                                      // 0x9f3718, 0x100: the rounds are not used
 extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
-extern unsigned char g_FlareFired;                           // 0x81767a
-extern unsigned char g_LeftFired;                            // 0x81767b
-extern unsigned char g_RightFired;                           // 0x81767c
+// Bytes of the shared block of farp.cpp (0x817658, 0x2c bytes).
+extern "C++" int g_817658[11];                               // 0x817658 (farp.cpp)
+#define g_FlareFired (((unsigned char *)g_817658)[0x22])     // 0x81767a
+#define g_LeftFired (((unsigned char *)g_817658)[0x23])      // 0x81767b
+#define g_RightFired (((unsigned char *)g_817658)[0x24])     // 0x81767c
 
 // 0x4368a0: fires the weapon of a bay of a helicopter (0x10: the gun,
 // 0xe: an air strike, 0xf: a flare): one round less, the shot, the

@@ -103,13 +103,13 @@ extern int g_9f3710;                                         // 0x9f3710
 extern int g_Quit;                                           // 0x9f369c
 extern int g_7f2c28;                                         // 0x7f2c28
 extern unsigned long g_ClientTime0;                          // 0x7c7220
-extern char g_7c6500[];                                      // 0x7c6500
-extern char g_71f4ec;                                        // 0x71f4ec
-extern char g_71f4ed;                                        // 0x71f4ed
-extern char g_71f4ee;                                        // 0x71f4ee
-extern unsigned int g_71f4f0;                                // 0x71f4f0
-extern unsigned int g_71f4f4;                                // 0x71f4f4
-extern struct QUEUED *g_71f4e0;                              // 0x71f4e0
+#define g_7c6500 (*(char (*)[0x20])((char *)&g_Net + 0xa702c)) // 0x7c6500, the counts (NETCOUNTS)
+#define g_71f4ec NETCLIENT_FIELD(char, 0x18)                 // 0x71f4ec
+#define g_71f4ed NETCLIENT_FIELD(char, 0x19)                 // 0x71f4ed
+#define g_71f4ee NETCLIENT_FIELD(char, 0x1a)                 // 0x71f4ee
+#define g_71f4f0 NETCLIENT_FIELD(unsigned int, 0x1c)         // 0x71f4f0
+#define g_71f4f4 NETCLIENT_FIELD(unsigned int, 0x20)         // 0x71f4f4
+#define g_71f4e0 NETCLIENT_FIELD(struct QUEUED *, 0x0c)      // 0x71f4e0
 extern int g_7c725c;                                         // 0x7c725c
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST

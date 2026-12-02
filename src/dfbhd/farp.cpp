@@ -17,8 +17,9 @@ struct FARPMAP {
 };
 
 extern int g_GameType;                                       // 0x9f21a4
-extern char g_71e4f0;                                        // 0x71e4f0
-extern char g_71e4f1;                                        // 0x71e4f1
+// The FARP options: fields of g_ServerInfo (client.h).
+#define g_71e4f0 (*(char *)&g_ServerInfo.aircfg[0])           // 0x71e4f0
+#define g_71e4f1 (*(char *)&g_ServerInfo.aircfg[1])           // 0x71e4f1
 extern int g_RefuelSound;                                    // 0xa02018
 
 OBJECT *g_FarpObject;                                        // 0x817340
@@ -78,9 +79,9 @@ struct FARPOPTS {
     unsigned int opt4 : 8;
 };
 
-extern FARPOPTS g_FarpOpts;                                  // 0x71e4f0
-extern unsigned char g_71e4f2;                               // 0x71e4f2
-extern unsigned char g_71e4f3;                               // 0x71e4f3
+#define g_FarpOpts (*(FARPOPTS *)g_ServerInfo.aircfg)         // 0x71e4f0
+#define g_71e4f2 (g_ServerInfo.aircfg[2])                     // 0x71e4f2
+#define g_71e4f3 (g_ServerInfo.aircfg[3])                     // 0x71e4f3
 
 extern "C" {
 int FarpDistance(OBJECT *obj);                               // 0x448bc0

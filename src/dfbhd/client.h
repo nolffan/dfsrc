@@ -150,6 +150,25 @@ inline int ReadText(char *dst, char *src, int size)
     return n + 1;
 }
 
+// The settings of the game that the server sends (0x30 bytes, 0x71e4c8).
+struct SERVERINFO {
+    int timeLimit;                              // +0x00
+    int kothTime;                               // +0x04 (0x71e4cc)
+    int replayMode;                             // +0x08 (0x71e4d0)
+    int gametype;                               // +0x0c
+    int maxLives;                               // +0x10 (0x71e4d8)
+    int maxKills;                               // +0x14 (0x71e4dc)
+    int timeout;                                // +0x18 (0x71e4e0)
+    int startDelay;                             // +0x1c (0x71e4e4)
+    int destroyBuildings;                       // +0x20 (0x71e4e8)
+    int deathMessages;                          // +0x24 (0x71e4ec)
+    unsigned char aircfg[8];                    // +0x28 (0x71e4f0): the FARP
+                                                // options and the loadout
+                                                // of the helicopters (7 are sent)
+};
+
+extern SERVERINFO g_ServerInfo;                              // 0x71e4c8
+
 // The end of the game that the server sends (0xdc bytes, 0x71f1a8).
 struct GAMEOVER {
     int unknown00;                              // 0x71f1a8
@@ -238,12 +257,18 @@ struct CLIENTCOUNTS {
 
 extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0
 
-// The connection of the client to the server (0x71f4d4).
+// The connection of the client to the server (0x71f4d4, 0xa7050 bytes;
+// the fields: netmsg.h).
 class CNetClient {
 public:
     void Ack(int seq);                                       // 0x4325b0
     void Send(int type, int a, int to, void *data, int len); // 0x432640
+
+    char unknown00[0xa7050];
 };
+
+// The fields of g_Net (netmsg.h) that the client uses.
+#define NETCLIENT_FIELD(type, off) (*(type *)((char *)&g_Net + (off)))
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 extern CNetClient g_Net;                                     // 0x71f4d4
