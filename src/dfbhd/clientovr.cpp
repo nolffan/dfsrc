@@ -316,7 +316,6 @@ void ResendPacket(unsigned int seq)
 
 // 0x4255d0: the network work of the client in each frame: the packets
 // that the "dirty" test sends again (DIRTYUPSTREAM), the waiting messages.
-// near: the order of the first loads.
 void ClientNetFrame(void)
 {
     unsigned int last = g_71f4f0;
@@ -325,7 +324,7 @@ void ClientNetFrame(void)
     QUEUED *next;
 
     if (!g_Replay && !g_7c725c && g_DirtyLevel && !g_DirtyMode) {
-        n = last - g_DirtyLevel;
+        n = g_71f4f0 - g_DirtyLevel;
         if (n > 0)
             ResendPacket(n);
     }

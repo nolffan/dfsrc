@@ -108,8 +108,8 @@ CActor *FindActor(int id)
         if (a->Type() == 3 && a->id == id) {
             age = g_ActorTime - a->time;
             if ((age >= 0 && age < best) || !found) {
-                found = a;
                 best = age;
+                found = a;
                 if (best < 0)
                     best = 0x1000;
             }
