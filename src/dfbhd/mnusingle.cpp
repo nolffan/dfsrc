@@ -12,7 +12,6 @@
 #include "menu.h"
 #include "pilot.h"
 
-extern int g_a78f10;                                         // 0xa78f10 (pilot.h)
 extern int g_LoadoutMenu;                                    // 0x872144 (loadout.cpp)
 extern char *g_LoadoutNames;                                 // 0x8700a4 (loadout.cpp)
 extern char g_MapName[];                                     // 0x9f1f62
@@ -25,10 +24,27 @@ extern int g_9f2198;                                         // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_9f21a4;                                         // 0x9f21a4
 extern int g_9f52bc;                                         // 0x9f52bc
-extern int g_a3f5b8;                                         // 0xa3f5b8
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// The globals of this file (.bss 0xa35800..0xa78f18). g_a78f10 has C
+// linkage: pilot.h declares it in its extern "C" block.
+int g_a35800;                                                // 0xa35800 (menu.h)
+char g_SPLoadoutSecondary[0x80];                             // 0xa35804
+int g_a35884;                                                // 0xa35884
+IMAGEPRIM g_SlotImages[9];                                   // 0xa35888
+int g_a35fb4;                                                // 0xa35fb4
+CAMPAIGN g_Campaigns[128];                                   // 0xa35fb8
+int g_a3f5b8;                                                // 0xa3f5b8 (the next global is at 0xa3f5fc)
+int g_a3f5fc;                                                // 0xa3f5fc
+char g_SPLoadoutPrimary[0x80];                               // 0xa3f600
+SAVEGAME *g_CurMission;                                      // 0xa3f680 (the next global is at 0xa3f688)
+SAVEGAME g_Saves[128];                                       // 0xa3f688
+int g_a78e88;                                                // 0xa78e88
+int g_a78e8c;                                                // 0xa78e8c
+char g_SPLoadoutAccessory[0x80];                             // 0xa78e90
+int g_a78f10;                                                // 0xa78f10 (pilot.h: C linkage)
 int g_a78f14;                                                // 0xa78f14, in a block of MisList.txt
 extern "C" int CountSaves(int slot, char *name);             // 0x4720e0 (mission.cpp)
 
