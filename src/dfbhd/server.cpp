@@ -463,10 +463,9 @@ void ServerSetTarget(SVRPLAYER *pl, char *msg)
     char *p = msg;
     int x, z;
 
-    MSGTRACE(p);
     x = MSGREAD(p, short);
+    z = MSGREAD(p, short);
     MSGTRACE(p);
-    z = *(short *)p;
     g_TargetX = x << 16;
     g_TargetZ = z << 16;
     g_TargetTime = 0x40;
@@ -502,16 +501,15 @@ inline void SendLenToPlayer(SVRPLAYER *pl, int type)
 // the client). After two answers, the times of the client and of the
 // server are compared: a client whose clock goes more than 3% faster
 // starts the measure again only when it is not too fast.
-// near: retail keeps the increment of the first read (add $4; mov (%eax))
-// and computes now - pingsent in another register.
 void ServerPingAnswer(SVRPLAYER *pl, char *msg)
 {
     char *p = msg;
     int id, t;
     unsigned int now;
 
-    id = MSGREADU(p, int);
-    t = *(int *)p;
+    id = MSGREAD(p, int);
+    t = MSGREAD(p, int);
+    MSGTRACE(p);
     pl->unknownada74 = 0;
     if (!pl->pingsent || pl->pingid != id)
         return;
@@ -538,9 +536,10 @@ void ServerPingAnswer(SVRPLAYER *pl, char *msg)
 // (message 0x43).
 void ServerPlayerInfoRequest(SVRPLAYER *pl, char *msg)
 {
-    char c = MSGREAD(msg, char);
-    unsigned char a = MSGREAD(msg, unsigned char);
-    MSGTRACE(msg);
+    char *p = msg;
+    char c = *p++;
+    unsigned char a = *p;
+    MSGTRACE(p);
     int i = c;
     SVRPLAYER *other;
 

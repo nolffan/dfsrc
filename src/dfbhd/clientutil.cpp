@@ -450,8 +450,10 @@ void MsgPickUp(int from, int *msg)
 // 0x41d690
 void MsgGive(int from, int *msg)
 {
-    int a = *msg++;
-    int b = *msg;
+    char *p = (char *)msg;
+    int a = MSGREAD(p, int);
+    int b = MSGREAD(p, int);
+    MSGTRACE(p);
 
     GiveObject(&g_Objects[a], &g_Objects[b]);
 }

@@ -543,16 +543,25 @@ linkage has no unwind state for its own `new` expressions either
   `MsgGameInfo` 0x421a70, `MsgFilePart` 0x422830, `MsgSessionPart`
   0x422900, `MsgUnknown41b230` 0x41b230, `MsgWaypoint` 0x41c5f0,
   `MsgRespawnObj` 0x41c680, `MsgGameOver` 0x41d320, `MsgTeleport`
-  0x427ff0, `ServerJoinRequest` 0x499cd0. These forms do NOT do it: `if
-  (0)`, a `const` or `static const` flag, an inline function that returns
-  0, `0 && f(p)`, `if (x & 0)` (the front end removes them), a dead use
+  0x427ff0, `ServerJoinRequest` 0x499cd0; later `MsgDeath` 0x41b4a0,
+  `MsgHit` 0x41b520, `MsgSay` 0x41b5f0, `MsgGive` 0x41d690,
+  `ServerSetTarget` 0x49b6b0, `ServerPingAnswer` 0x49bf30. These forms do
+  NOT do it: `if (0)`, a `const` or `static const` flag, an inline
+  function that returns 0, `0 && f(p)`, `if (x & 0)` (the front end removes them), a dead use
   without a call (`(void)p`, `q = p`, `*p`), a store to a global (it
   stays). `if (0) f(p)` does it only in the first function of a file.
-* (P1, P6) The trace has no effect in a function without a call (a leaf
-  function): `ServerSetTarget` 0x49b6b0 gets retail's `lea 2(%eax),%ecx;
-  movswl -2(%ecx)` only when a call is added. A dead store to a global, a
-  volatile read and other dead uses do not do it either. The cause for the
-  leaf functions is not known.
+* (P1, P6) How to use `MSGTRACE`: read all the fields of the message into
+  locals of the correct type with `MSGREAD`, put `MSGTRACE(p)` after the
+  last read, and only then use the values (`MsgDeath` 0x41b4a0, `MsgHit`
+  0x41b520: `id = MSGREAD(p, short); n = MSGREAD(p, short); MSGTRACE(p);
+  obj = &g_Objects[id];`). Write the last read as `MSGREAD` also when
+  nothing reads after it: `*(T *)p` as the last read folds the address
+  (`ServerSetTarget` 0x49b6b0, `ServerPingAnswer` 0x49bf30, `MsgGive`
+  0x41d690). A short that retail extends with `xor; mov` into an `int`
+  argument wants an `unsigned int` local (`MsgUnknown421070`). After a
+  text, `p += strlen(p) + 1; MSGTRACE(p);` gives retail's `lea
+  1(%ecx,%edx),%eax` before the read (`MsgSay` 0x41b5f0). This also works
+  in a function without a call.
 * (P6) An `__asm nop` at the end of a function gives retail's `nop` before
   the epilogue (`ServerReset` 0x499010: the breakpoint of a debug build).
 * (P6) `if (n > 0) { ... } return p;` puts the early exit at the end of the

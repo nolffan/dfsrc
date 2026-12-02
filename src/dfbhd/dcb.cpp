@@ -103,7 +103,7 @@ int CharAttrCheck(char id, int crc);                         // 0x419130
 void Report(char *text, int color, int unknown);             // 0x462eb0
 int FindObjDef(int id);                                      // 0x466cc0
 void InitObject(OBJECT *obj);                                // 0x466ee0
-void *GetUnknown494110(void);                                // 0x494110
+struct EVENT *GetEvent(void);                                // 0x494110
 void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
 void Unknown51e070(void);                                    // 0x51e070
@@ -572,11 +572,14 @@ void MsgDeath(int from, char *msg)
     char *p;
     OBJECT *obj;
     unsigned short anim;
+    int id;
 
     if (!g_Replay) {
         p = msg;
-        obj = &g_Objects[MSGREAD(p, short)];
+        id = MSGREAD(p, short);
         anim = MSGREAD(p, unsigned short);
+        MSGTRACE(p);
+        obj = &g_Objects[id];
         obj->health = 0;
         obj->anim = anim;
         obj->unknown15e = 0;
@@ -592,15 +595,18 @@ void MsgHit(int from, char *msg)
 {
     char *p;
     OBJECT *obj;
-    short n;
+    int n;
+    int id;
 
     if (!g_Replay) {
         p = msg;
-        obj = &g_Objects[MSGREAD(p, short)];
+        id = MSGREAD(p, short);
         n = MSGREAD(p, short);
+        MSGTRACE(p);
+        obj = &g_Objects[id];
         obj->health = 0;
         if (!(obj->flags & 4)) {
-            OBJF(GetUnknown494110(), int, 0x38) = n;
+            OBJF(GetEvent(), int, 0x38) = n;
             if (obj->func22c)
                 obj->func22c(obj, 4, 0);
         }
@@ -612,7 +618,7 @@ void MsgSound(int from, char *msg)
 {
     char *p;
     VECTOR pos;
-    unsigned short sound;
+    unsigned int sound;
     int s;
 
     if (!g_Replay) {
@@ -621,6 +627,7 @@ void MsgSound(int from, char *msg)
         pos.y = MSGREAD(p, int);
         pos.z = MSGREAD(p, int);
         sound = MSGREAD(p, unsigned short);
+        MSGTRACE(p);
         s = FindSoundSet(p, g_SoundCache);
         SpawnEffect(0, 0, &pos, sound);
         if (s)
@@ -629,13 +636,15 @@ void MsgSound(int from, char *msg)
 }
 
 // 0x41b5f0
-// near: retail computes the address of the short after the text with lea
-// and then loads it (lea 1(%ecx,%edx),%eax; movswl (%eax)); ours folds the
-// lea into the load (8 forms).
 void MsgSay(int from, char *msg)
 {
-    if (!g_Replay)
-        PlayerSay(OBJF(g_Player, int, 0x244), msg, *(short *)(msg + strlen(msg) + 1));
+    char *p = msg;
+
+    if (!g_Replay) {
+        p += strlen(p) + 1;
+        MSGTRACE(p);
+        PlayerSay(OBJF(g_Player, int, 0x244), msg, *(short *)p);
+    }
 }
 
 // 0x41b630: a note of the server: it replaces the note of the same id, or
