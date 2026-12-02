@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Link the game: dfbhd.exe from the objects of src/dfbhd/ (as dfbhd.dsp
+# compiles them), with stubs for what is not written yet.
+#
+#   build/link.sh          (inside the build container; `make link`)
+#
+# The output is in src/built/Release/dfbhd-link/: dfbhd.exe, dfbhd.map,
+# link.log, stubs.txt (the symbols that have a stub). It is not yet where
+# progress/targets.py looks for the game's build (src/built/Release/dfbhd/
+# dfbhd.exe): the scores still come from the objects alone.
+#
+# 1. The import libraries of binkw32.dll, APIClient.dll and IBrowse.dll,
+#    which no SDK has, from src/dfbhd/implib/*.def (build/mkdef.py made
+#    them from the retail DLLs).
+# 2. A first link with /FORCE:UNRESOLVED gives the symbols that nothing
+#    defines; build/mkstubs.py makes stubs.obj of them (int3 for each
+#    function, space in .bss for each global).
+# 3. The link with the stubs. A symbol defined twice (LNK4006, LNK2005)
+#    is an error: two functions with one name.
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+cd "$REPO"
+OBJ=src/built/Release/dfbhd
+OUT=src/built/Release/dfbhd-link
+mkdir -p "$OUT"
+[ -f "$OBJ/dfbhd.lib.rsp" ] || { echo "link.sh: build dfbhd first (make)" >&2; exit 1; }
+
+# the objects, in the order of the library (dfbhd.dsp's order)
+tr -d '\r' < "$OBJ/dfbhd.lib.rsp" | grep -i '\.obj$' | sed 's|.*\\||' \
+  | while read -r o; do echo "$(dfsrc_wpath "$REPO/$OBJ/$o")"; done > "$OUT/objs.rsp"
+
+# 1. import libraries
+for d in src/dfbhd/implib/*.def; do
+  b=$(basename "$d" .def)
+  run_lib /nologo /MACHINE:IX86 /DEF:"$(dfsrc_wpath "$REPO/$d")" \
+    /OUT:"$(dfsrc_wpath "$REPO/$OUT/$b.lib")" > "$OUT/implib-$b.log" 2>&1 \
+    || { cat "$OUT/implib-$b.log"; exit 1; }
+done
+
+LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlwapi.lib
+      winmm.lib wsock32.lib dsound.lib dinput8.lib d3d8.lib d3dx8.lib dplayx.lib dxguid.lib
+      binkw32.lib APIClient.lib IBrowse.lib"
+# run_link sets LIB (the toolchain's and the DirectX SDK's): the import
+# libraries of step 1 are found through /LIBPATH
+FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
+
+# 2. what nothing defines
+run_link $FLAGS /OUT:"$(dfsrc_wpath "$REPO/$OUT/pass1.exe")" /FORCE:UNRESOLVED \
+  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" $LIBS > "$OUT/pass1.log" 2>&1 || true
+# the symbol: a C name follows "symbol"; a C++ one is the mangled name in
+# the parentheses at the end of the line (the demangled form comes first)
+tr -d '\r' < "$OUT/pass1.log" | grep 'unresolved external symbol' \
+  | sed -E 's/.*unresolved external symbol ([^ ]+)$/\1/; s/.*\((\?[^()]+)\)$/\1/' \
+  | sort -u > "$OUT/stubs.txt"
+rm -f "$OUT/pass1.exe"
+python3 build/mkstubs.py "$OUT/stubs.txt" "$OUT/stubs.obj"
+
+# 3. the link
+rc=0
+run_link $FLAGS /OUT:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.exe")" /MAP:"$(dfsrc_wpath "$REPO/$OUT/dfbhd.map")" \
+  @"$(dfsrc_wpath "$REPO/$OUT/objs.rsp")" "$(dfsrc_wpath "$REPO/$OUT/stubs.obj")" $LIBS \
+  > "$OUT/link.log" 2>&1 || rc=$?
+tr -d '\r' < "$OUT/link.log" | grep -v '^$' || true
+if tr -d '\r' < "$OUT/link.log" | grep -qE 'LNK4006|LNK2005'; then
+  echo "link.sh: a symbol is defined twice (above): two functions or globals have one name" >&2
+  rc=1
+fi
+[ $rc -eq 0 ] && echo "link.sh: $OUT/dfbhd.exe ($(wc -l < "$OUT/stubs.txt") stubs)"
+exit $rc

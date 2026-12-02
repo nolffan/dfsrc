@@ -30,7 +30,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(DFSRC_SKIP_RETAIL_CHECK),-e DFSRC_SKIP_RETAIL_CHECK=$(DFSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all game check-toolchain image retail retail-list reference progress progress-update progress-ci \
+.PHONY: link all game check-toolchain image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
 # Parallel compile jobs inside the build (build/build.mk); empty: one per CPU
@@ -99,6 +99,12 @@ reference: check-tools retail
 # The scoreboard (build/progress.sh, progress/README.md). COMPLETE=1,
 # COVERED=1: the stricter checks; ACCEPT_LOSSES=1: record a run that lost
 # functions.
+# the game as an executable: the objects of dfbhd, stubs for what is not
+# written, import libraries for the third-party DLLs (build/link.sh);
+# output in src/built/Release/dfbhd-link/
+link: game
+	$(DOCKER_RUN) bash build/link.sh
+
 progress: check-tools retail
 	$(DOCKER_RUN) bash -c '$(if $(COMPLETE),COMPLETE=1) $(if $(COVERED),COVERED=1) bash build/progress.sh check'
 

@@ -1,0 +1,10 @@
+LIBRARY APIClient.dll
+EXPORTS
+    GetActiveCover @1
+    GetExclusive @2
+    GetLedsState @3
+    InitDll @4
+    RegisterClient @5
+    ReloadCover @6
+    SetLedsState @7
+    TerminateDll @8
