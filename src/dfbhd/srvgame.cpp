@@ -905,12 +905,14 @@ void TakeWeapon(OBJECT *obj, OBJECT *from)
 // states 8, 9 that are not bots).
 void ServerText(char *text, short v)
 {
-    char *p = g_ServerMsg.data;
-    char *end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    char *p;
+    char *end;
 
     if (!g_Replay)
         return;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    p = g_ServerMsg.data;
+    end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
     PutText(p, end, text);
     PutShort(p, end, v);
     g_ServerMsg.len = p - g_ServerMsg.data;
