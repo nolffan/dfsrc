@@ -75,8 +75,74 @@ void SendUseDoor(OBJECT *obj, int door);
 int ClientIdle(void);
 void ApplyServerOptions(void);
 }
+#pragma auto_inline(on)
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
+// A weapon definition (weapon.h): the field at the offset o.
+struct WEAPONDEF {
+    char unknown00[0x2c];
+    int unknown2c;                              // +0x2c, the game types (bits)
+};
+#define WDEF(w, o) (*(int *)((char *)(w) + (o)))
+
+extern int g_9f2150;                                         // 0x9f2150, the game type
+extern "C" {
+WEAPONDEF *FindWeaponByName(char *name);                     // 0x4cad00 (weapon.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+void SendLoadout(char id, char *list);
+}
+
+extern "C" unsigned long __stdcall inet_addr(const char *cp); // 0x560c30
+
+// The announce to a master server (netlib.h, which this file cannot
+// include).
+struct NETMASTER {
+    int on;                                     // +0x00
+    int key;                                    // +0x04
+    int addr;                                   // +0x08
+    int port;                                   // +0x0c
+    int localaddr;                              // +0x10
+    int localport;                              // +0x14
+};
+
+// The application side of the network library (netlib.h).
+struct NETOPEN;
+typedef void (*NETNOTIFY)(void);
+class NetAPI {
+public:
+    char unknown00[0x28];
+    NETNOTIFY u28;                              // +0x28
+    NETNOTIFY onsys52;                          // +0x2c, the message 0x1052
+    char unknown30[0x74 - 0x30];
+    NETMASTER master;                           // +0x74
+
+    int Open(int driver);                       // 0x5bada0
+    int OpenTcp(NETOPEN *o);                    // 0x5baf40
+    void Disconnect(void);                      // 0x5bafc0
+    int SetPorts(short server, unsigned short local); // 0x5bb1a0
+    int SetPortMode(int mode);                  // 0x5bb1c0
+};
+extern NetAPI g_NetAPI;                                      // 0xecdb98
+
+// The options of the game (menu.h): the two ports.
+struct OPTIONS {
+    char unknown000[0x1dc];
+    int mp_gameport;                            // +0x1dc
+    char unknown1e0[0x38c - 0x1e0];
+    int mp_ClientGamePort;                      // +0x38c
+};
+extern OPTIONS g_Options;                                    // 0xa341b8
+
+extern char g_LocalAddr[];                                   // 0x9dda50
+extern char g_LocalPort[];                                   // 0x9dda70
+extern char g_MasterAddr[];                                  // 0x9ddab0
+extern char g_MasterPort[];                                  // 0x9ddad0
+extern char g_MasterKey[];                                   // 0x9ddaf0
+extern "C" {
+void NetSessionLost(void);                                   // 0x4ab650 (P6): g_Quit = 1
+void ReportNoStrikes(void);                                  // 0x4ab660 (srvgame.cpp)
+int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port);
+}
 
 extern OBJECT *g_Objects;                                    // 0x715900
 extern char g_ClientBlock[0xa7d94];                          // 0x71f4b8
@@ -223,6 +289,54 @@ void ResetClientOverlay(void)
     g_7c71f0 = 0;
     g_7c7236 = (char)0xff;
     g_7c721c = 0;
+}
+
+// 0x425ae0: opens the sockets of the client. Kind 1: through the master
+// server of the settings (its address, port and key; and the local
+// address and port), kind 2: directly to the game port (0x4447 when the
+// options give none). The other kinds open nothing. 1 if it opened.
+int ClientOpenDriver(int kind, char **phone, int *serial, NETOPEN *tcp, int port)
+{
+    int local = g_Options.mp_ClientGamePort;
+    int server;
+
+    g_NetAPI.Disconnect();
+    switch (kind) {
+    case 1:
+        g_NetAPI.Open(2);
+        if (g_MasterAddr[0] && g_MasterPort[0] && g_MasterKey[0]) {
+            g_NetAPI.master.key = atol(g_MasterKey);
+            g_NetAPI.master.addr = inet_addr(g_MasterAddr);
+            g_NetAPI.master.port = atol(g_MasterPort);
+            g_NetAPI.master.localaddr = inet_addr(g_LocalAddr);
+            g_NetAPI.master.localport = atol(g_LocalPort);
+            g_NetAPI.master.on = 1;
+        } else
+            g_NetAPI.master.on = 0;
+        g_NetAPI.SetPorts(port, local);
+        g_NetAPI.SetPortMode(0);
+        if (g_NetAPI.OpenTcp(tcp))
+            return 0;
+        break;
+    case 2:
+        server = g_Options.mp_gameport;
+        if (!server)
+            server = 0x4447;
+        g_NetAPI.Open(2);
+        g_NetAPI.master.on = 0;
+        g_NetAPI.SetPorts(server, local);
+        g_NetAPI.SetPortMode(0);
+        if (g_NetAPI.OpenTcp(tcp))
+            return 0;
+        break;
+    default:
+        return 0;
+    }
+    g_NetAPI.u28 = ReportNoStrikes;
+    g_NetAPI.onsys52 = NetSessionLost;
+    g_Quit = 0;
+    g_Abort = 0;
+    return 1;
 }
 
 // 0x425c50: sends the join request.
@@ -464,6 +578,7 @@ void ClientSendDone(void)
 }
 
 // 0x426250
+#pragma auto_inline(off)
 void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char h, char i, char j)
 {
     char *p = g_Msg.data;
@@ -479,6 +594,88 @@ void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char
     *p++ = i;
     *p++ = j;
     SendMsgEnd(0x2f, p);
+}
+
+// 0x4262d0: sends the weapons of the player id that the list (names, each
+// ended by a 0, the list by an empty name) gives: the first weapon of each
+// of the slots 1, 2 and 0, and the first three of slot 3 (the items).
+// In multiplayer only the weapons of the game type (a bit of +0x2c).
+void SendLoadout(char id, char *list)
+{
+    int mask;
+    int first0;
+    int first1;
+    int n;
+    int first2;
+    int pos;
+    int items[10];
+    char name[128];
+    WEAPONDEF *w;
+    int i;
+
+    first1 = 0;
+    first2 = 0;
+    first0 = 0;
+    n = 0;
+    items[0] = 0;
+    items[1] = 0;
+    items[2] = 0;
+    mask = -1;
+    if (!list)
+        return;
+    if (g_Multiplayer) {
+        switch (g_9f2150) {
+        case 5:
+        case 9:
+            mask = 1;
+            break;
+        case 6:
+        case 10:
+            mask = 2;
+            break;
+        case 7:
+        case 11:
+            mask = 4;
+            break;
+        case 8:
+        case 12:
+            mask = 8;
+            break;
+        default:
+            mask = 0;
+            break;
+        }
+    }
+    pos = 0;
+    while (list[pos]) {
+        strcpy(name, list + pos);
+        pos += strlen(name) + 1;
+        w = FindWeaponByName(name);
+        if (w && WDEF(w, 0x28c) && (mask & w->unknown2c)) {
+            i = FindWeaponIndex(name);
+            switch (WDEF(w, 0x288)) {
+            case 1:
+                if (!first1)
+                    first1 = i;
+                break;
+            case 2:
+                if (!first2)
+                    first2 = i;
+                break;
+            case 0:
+                if (!first0)
+                    first0 = i;
+                break;
+            case 3:
+                if (n < 3) {
+                    items[n] = i;
+                    n++;
+                }
+                break;
+            }
+        }
+    }
+    ClientSendKeys(id, first2, first1, first0, items[0], items[1], items[2], 5, 5, 5);
 }
 
 // 0x426490

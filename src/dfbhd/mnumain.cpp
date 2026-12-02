@@ -63,7 +63,7 @@ struct MNUSTRING {
 extern int *g_a35650;                                        // 0xa35650, the value of the variable control
 extern int g_a35618;                                         // 0xa35618, its most
 extern int g_a35654;                                         // 0xa35654
-extern "C" int Unknown425ae0(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
+extern "C" int ClientOpenDriver(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
 extern "C" {
 void NameListNew(int max);                                   // 0x499240 (server.cpp)
 void NameListAdd(char *name, int value);                     // 0x4992c0 (server.cpp)
@@ -1168,30 +1168,30 @@ void searchgames(BUTTONPRIM *b, int state)
     b->unknown2ec = 1;
     switch (g_Options.mp_service) {
     case 3:
-        r = Unknown425ae0(3, 0, 0, 0, 0);
+        r = ClientOpenDriver(3, 0, 0, 0, 0);
         break;
     case 2:
         address = "255.255.255.255";
         if (g_Options.mp_gameport)
-            r = Unknown425ae0(2, 0, 0, &address, g_Options.mp_gameport);
+            r = ClientOpenDriver(2, 0, 0, &address, g_Options.mp_gameport);
         else
-            r = Unknown425ae0(2, 0, 0, &address, 0x4447);
+            r = ClientOpenDriver(2, 0, 0, &address, 0x4447);
         break;
     case 4:
         address = g_Options.internet_address;
         if (g_Options.mp_gameport)
-            r = Unknown425ae0(4, 0, 0, &address, g_Options.mp_gameport);
+            r = ClientOpenDriver(4, 0, 0, &address, g_Options.mp_gameport);
         else
-            r = Unknown425ae0(4, 0, 0, &address, 0x4447);
+            r = ClientOpenDriver(4, 0, 0, &address, 0x4447);
         break;
     case 5:
         phone = g_Options.phone_number;
-        r = Unknown425ae0(5, &phone, 0, 0, 0);
+        r = ClientOpenDriver(5, &phone, 0, 0, 0);
         break;
     case 6:
         serial[0] = g_Options.com_port;
         serial[1] = g_Options.baud_rate;
-        r = Unknown425ae0(6, 0, serial, 0, 0);
+        r = ClientOpenDriver(6, 0, serial, 0, 0);
         break;
     }
     g_NetAPI.FreeSessions();

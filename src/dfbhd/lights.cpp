@@ -120,10 +120,10 @@ void FillLightTexture(unsigned int *bits, int size, int kind)
 // 0x50c7f0
 void InitLights(void)
 {
-    memset(g_Lights, 0, sizeof(g_Lights));
     g_NumLights = 0;
     g_LightsOff = 0;
     g_LightFrame = 0;
+    memset(g_Lights, 0, sizeof(g_Lights));
     g_LightScale[0] = 0x10000;
     g_LightScale[1] = 0x10000;
     g_LightScale[2] = 0x10000;

@@ -106,6 +106,10 @@ struct SHADOWVERT {
 };
 
 extern DWORD g_LockFlags;                                    // 0xe1410c
+int g_ShadowUsage;                                           // 0xe0ca80
+int g_ShadowFirst[20];                                       // 0xe140bc
+int g_ShadowTris[20];                                        // 0xe14114
+int g_ShadowVerts[20];                                       // 0xe0caac
 
 // 0x533db0: the vertices of the grid of the shadow on the ground (size1
 // x size1 points, 1.0 apart), when the shadow moved to a new cell.
@@ -147,6 +151,48 @@ void SHADOW::MakeGrid()
         }
     }
     ((IDirect3DVertexBuffer8 *)g_ShadowIB)->Unlock();
+}
+
+// 0x534610: the vertex buffer of the grids and the index buffer of the
+// grids of the 20 sizes (n x n cells, two triangles each): the first
+// index, the number of triangles and of vertices of each size.
+void CreateShadowBuffers(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    WORD *p;
+    int base;
+    int size;
+    int i, n, w, x, y;
+
+    g_ShadowUsage = 0x208;
+    g_LockFlags = 0x1000;
+    size = 0;
+    for (i = 1; i <= 20; i++)
+        size += i * i * 6 * sizeof(WORD);
+    dev->CreateIndexBuffer(size, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, (IDirect3DIndexBuffer8 **)&g_ShadowVB);
+    g_ShadowIB = 0;
+    dev->CreateVertexBuffer(0xceb80, g_ShadowUsage, 0x212, D3DPOOL_DEFAULT, (IDirect3DVertexBuffer8 **)&g_ShadowIB);
+    if (((IDirect3DIndexBuffer8 *)g_ShadowVB)->Lock(0, 0, (BYTE **)&p, 0) < 0)
+        return;
+    base = 0;
+    for (n = 1; n <= 20; n++) {
+        g_ShadowFirst[n - 1] = base;
+        g_ShadowTris[n - 1] = n * n * 2;
+        w = n + 1;
+        g_ShadowVerts[n - 1] = w * w;
+        for (y = 0; y < n; y++) {
+            for (x = 0; x < n; x++) {
+                *p++ = y * w + x;
+                *p++ = (y + 1) * w + x + 1;
+                *p++ = (y + 1) * w + x;
+                *p++ = y * w + x;
+                *p++ = y * w + x + 1;
+                *p++ = (y + 1) * w + x + 1;
+                base += 6;
+            }
+        }
+    }
+    ((IDirect3DIndexBuffer8 *)g_ShadowVB)->Unlock();
 }
 
 // 0x5347c0
