@@ -541,8 +541,14 @@ void DrawModels2(int a, int b)
 
 // A part of a mesh of the model draw (0x48 bytes).
 struct MDTPART {
-    char unknown00[0x45];
-    unsigned char flags;                        // +0x45
+    struct MDTGLISTS *lists;                    // +0x00, the primitives of the part
+    int unknown04;
+    struct MDTQMESH *qmesh;                     // +0x08, its buffers
+    char unknown0c[0x1c - 0x0c];
+    float pivot[3];                             // +0x1c, the point that the part turns around
+    char unknown28[0x44 - 0x28];
+    unsigned char world;                        // +0x44, the matrix is set as the world matrix
+    unsigned char flags;                        // +0x45, drawn with the vertex shader
     char unknown46[0x48 - 0x46];
 };
 // A primitive of a rigid mesh (0x30 bytes and its nidx indices).
@@ -586,7 +592,9 @@ struct MDTMESH {
     MDTPART *parts;                             // +0x14
     char unknown18[0x54 - 0x18];
     MDTRIGID *rigid;                            // +0x54, of the type 2
-    char unknown58[0x70 - 0x58];
+    struct MDTANIM *anims;                      // +0x58, one for each part
+    MDTMATRIX *bonemats;                        // +0x5c
+    char unknown60[0x70 - 0x60];
     int type;                                   // +0x70, 2 or 3
 };
 extern "C" {
@@ -850,7 +858,278 @@ void ShaderSkinPart(MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, ID
 
 extern int g_Unknown64b4f8;                                  // 0x64b4f8 (gsys.cpp), the passes of the textures
 extern "C" {
-D3DMATRIX *AnimateParts(MDTMESH *m, int a, int b);           // 0x4fd850
+MDTMATRIX *AnimateParts(MDTMESH *m, MDTMATRIX *mats, MDTMATRIX *world); // 0x4fd850
+void FTranslation(MDTMATRIX *m, float x, float y, float z);  // 0x55d680 (fixmath.cpp)
+void FRotationX(MDTMATRIX *m, float a);                      // 0x55d6c0 (fixmath.cpp)
+void FRotationY(MDTMATRIX *m, float a);                      // 0x55d700 (fixmath.cpp)
+void FRotationZ(MDTMATRIX *m, float a);                      // 0x55d740 (fixmath.cpp)
+}
+
+// The animation of a part of a mesh (0x5c bytes).
+struct MDTANIM {
+    unsigned int flags;                         // +0x00, see AnimateParts
+    unsigned char parent;                       // +0x04, the part that it hangs from
+    unsigned char part;                         // +0x05, the matrix of the part
+    short unknown06;
+    int bone;                                   // +0x08, the bone matrix (0: none)
+    union {
+        CTRLSPEC rot[3];                        // +0x0c, the angles about y, x, z (flag 4)
+        float rate[3];                          // +0x0c, the turn rates about y, x, z (flag 2)
+    };
+    CTRLSPEC scale[3];                          // +0x24, x (or all three: flag 0x10), y, z
+    char unknown3c[0x5c - 0x3c];
+};
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse view
+#define g_PartMats ((MDTMATRIX *)g_Unknownbe96e0)            // 0xbe96e0
+
+// 0x4fd850: the matrices of the parts of a mesh (g_PartMats) from the
+// matrices mats and the animations of the parts, then multiplied by
+// world. The flags of an animation: 1: animated, else only the parent;
+// 0x10: one scale, 0x20: three scales; then one of 2: turns at the rates,
+// 4: the angles of the controls (8: in the order z, x, y), 0x100: faces
+// the camera, 0x200: faces the camera and stays upright.
+// near (154 bytes less): the x87 code; retail keeps the points of the
+// parts in stack slots and its sums in other temporaries (named per
+// branch here so that the branches are not merged).
+MDTMATRIX *AnimateParts(MDTMESH *m, MDTMATRIX *mats, MDTMATRIX *world)
+{
+    MDTPART *pv;
+    MDTMATRIX *bm;
+    MDTMATRIX *p;
+    int i, parent, part;
+    unsigned int flags;
+    float timef;
+    float sx, sy, sz;
+    float x, y, z;
+    float wx, wy, wz;
+    float ux, uy, uz;
+    float ax, ay, az;
+    float bx, by, bz;
+    float vx2, vy2, vz2;
+    float vx4, vy4, vz4;
+    float vxd, vyd, vzd;
+    MDTMATRIX inv;
+    MDTMATRIX pm;
+    MDTMATRIX t;
+    MDTMATRIX r;
+    MDTMATRIX sm;
+
+    if (m->anims) {
+        timef = (float)(unsigned int)g_Unknownb807bc * 0.0062831854f;
+        for (i = 0; i < m->numparts; i++) {
+            parent = m->anims[i].parent;
+            part = m->anims[i].part;
+            if (m->anims[i].bone > 0) {
+                bm = &m->bonemats[m->anims[i].bone];
+                if (bm)
+                    inv = *FMatrixInvert(bm);
+            } else {
+                bm = 0;
+            }
+            g_PartMats[i] = mats[i];
+            if (m->anims[i].flags & 1) {
+                sx = sy = sz = 1.0f;
+                if (m->anims[i].flags & 0x10) {
+                    if (m->anims[i].scale[0].kind)
+                        sx = sy = sz = CtrlValueNow(&m->anims[i].scale[0]) * (1.0f / 65536.0f);
+                } else if (m->anims[i].flags & 0x20) {
+                    if (m->anims[i].scale[0].kind)
+                        sx = CtrlValueNow(&m->anims[i].scale[0]) * (1.0f / 65536.0f);
+                    if (m->anims[i].scale[1].kind)
+                        sy = CtrlValueNow(&m->anims[i].scale[1]) * (1.0f / 65536.0f);
+                    if (m->anims[i].scale[2].kind)
+                        sz = CtrlValueNow(&m->anims[i].scale[2]) * (1.0f / 65536.0f);
+                }
+                flags = m->anims[i].flags;
+                if (flags & 2) {
+                    pm = mats[part];
+                    pm.m[12] = pm.m[13] = pm.m[14] = 0.0f;
+                    pv = &m->parts[part];
+                    FTranslation(&t, -(sx * pv->pivot[0]), -(sy * pv->pivot[1]), -(sz * pv->pivot[2]));
+                    t.m[10] = sz;
+                    t.m[0] = sx;
+                    t.m[5] = sy;
+                    if (bm)
+                        t = *FMulMatrix(&t, bm);
+                    if (m->anims[i].rate[2] != 0.0f) {
+                        FRotationZ(&r, timef * m->anims[i].rate[2]);
+                        t = *FMulMatrix(&t, &r);
+                    }
+                    if (m->anims[i].rate[1] != 0.0f) {
+                        FRotationX(&r, timef * m->anims[i].rate[1]);
+                        t = *FMulMatrix(&t, &r);
+                    }
+                    if (m->anims[i].rate[0] != 0.0f) {
+                        FRotationY(&r, timef * m->anims[i].rate[0]);
+                        t = *FMulMatrix(&t, &r);
+                    }
+                    if (bm)
+                        t = *FMulMatrix(&t, &inv);
+                    t = *FMulMatrix(&t, &pm);
+                    pv = &m->parts[part];
+                    x = pv->pivot[0];
+                    y = pv->pivot[1];
+                    z = pv->pivot[2];
+                    p = &g_PartMats[parent];
+                    vx2 = z * p->m[8] + y * p->m[4] + x * p->m[0] + p->m[12];
+                    vy2 = z * p->m[9] + y * p->m[5] + x * p->m[1] + p->m[13];
+                    vz2 = z * p->m[10] + y * p->m[6] + x * p->m[2] + p->m[14];
+                    t.m[12] += vx2;
+                    t.m[13] += vy2;
+                    t.m[14] += vz2;
+                    g_PartMats[i] = t;
+                } else if (flags & 4) {
+                    pm = mats[part];
+                    pm.m[12] = pm.m[13] = pm.m[14] = 0.0f;
+                    pv = &m->parts[part];
+                    FTranslation(&t, -(sx * pv->pivot[0]), -(sy * pv->pivot[1]), -(sz * pv->pivot[2]));
+                    t.m[0] = sx;
+                    t.m[5] = sy;
+                    t.m[10] = sz;
+                    if (bm)
+                        t = *FMulMatrix(&t, bm);
+                            if (m->anims[i].flags & 8) {
+                        if (m->anims[i].rot[2].kind) {
+                            FRotationZ(&r, CtrlValueNow(&m->anims[i].rot[2]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                        if (m->anims[i].rot[1].kind) {
+                            FRotationX(&r, CtrlValueNow(&m->anims[i].rot[1]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                        if (m->anims[i].rot[0].kind) {
+                            FRotationY(&r, CtrlValueNow(&m->anims[i].rot[0]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                    } else {
+                        if (m->anims[i].rot[0].kind) {
+                            FRotationY(&r, CtrlValueNow(&m->anims[i].rot[0]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                        if (m->anims[i].rot[1].kind) {
+                            FRotationX(&r, CtrlValueNow(&m->anims[i].rot[1]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                        if (m->anims[i].rot[2].kind) {
+                            FRotationZ(&r, CtrlValueNow(&m->anims[i].rot[2]) * 1.4980282e-06f);
+                            t = *FMulMatrix(&t, &r);
+                        }
+                    }
+                    if (bm)
+                        t = *FMulMatrix(&t, &inv);
+                    t = *FMulMatrix(&t, &pm);
+                    pv = &m->parts[part];
+                    x = pv->pivot[0];
+                    y = pv->pivot[1];
+                    z = pv->pivot[2];
+                    p = &g_PartMats[parent];
+                    vx4 = y * p->m[4] + z * p->m[8] + x * p->m[0] + p->m[12];
+                    vy4 = y * p->m[5] + x * p->m[1] + z * p->m[9] + p->m[13];
+                    vz4 = y * p->m[6] + x * p->m[2] + z * p->m[10] + p->m[14];
+                    t.m[12] += vx4;
+                    t.m[13] += vy4;
+                    t.m[14] += vz4;
+                    g_PartMats[i] = t;
+                } else if (flags & 0x100) {
+                    pv = &m->parts[i];
+                    x = pv->pivot[0];
+                    y = pv->pivot[1];
+                    z = pv->pivot[2];
+                    wx = z * mats[i].m[8] + x * mats[i].m[0] + y * mats[i].m[4] + mats[i].m[12];
+                    wy = z * mats[i].m[9] + y * mats[i].m[5] + x * mats[i].m[1] + mats[i].m[13];
+                    wz = z * mats[i].m[10] + y * mats[i].m[6] + x * mats[i].m[2] + mats[i].m[14];
+                    g_PartMats[i] = *(MDTMATRIX *)&g_b808c8;
+                    ax = z * sz * g_b808c8._31 + y * sy * g_b808c8._21 + x * sx * g_b808c8._11;
+                    ay = z * sz * g_b808c8._32 + y * sy * g_b808c8._22 + x * sx * g_b808c8._12;
+                    az = z * sz * g_b808c8._33 + y * sy * g_b808c8._23 + x * sx * g_b808c8._13;
+                    g_PartMats[i].m[12] = wx - ax;
+                    g_PartMats[i].m[13] = wy - ay;
+                    g_PartMats[i].m[14] = wz - az;
+                    memset(&sm, 0, sizeof(sm));
+                    sm.m[5] = sy;
+                    sm.m[0] = sx;
+                    sm.m[10] = sz;
+                    g_PartMats[i] = *FMulMatrix(&sm, &g_PartMats[i]);
+                } else if (flags & 0x200) {
+                    pv = &m->parts[i];
+                    x = pv->pivot[0];
+                    y = pv->pivot[1];
+                    z = pv->pivot[2];
+                    ux = z * mats[i].m[8] + x * mats[i].m[0] + y * mats[i].m[4] + mats[i].m[12];
+                    uy = z * mats[i].m[9] + y * mats[i].m[5] + x * mats[i].m[1] + mats[i].m[13];
+                    uz = z * mats[i].m[10] + y * mats[i].m[6] + x * mats[i].m[2] + mats[i].m[14];
+                    g_PartMats[i] = *(MDTMATRIX *)&g_b808c8;
+                    bx = z * g_b808c8._31 + y * g_b808c8._21 + x * g_b808c8._11;
+                    by = z * g_b808c8._32 + y * g_b808c8._22 + x * g_b808c8._12;
+                    bz = z * g_b808c8._33 + y * g_b808c8._23 + x * g_b808c8._13;
+                    g_PartMats[i].m[12] = ux - bx;
+                    g_PartMats[i].m[13] = uy - by;
+                    g_PartMats[i].m[14] = uz - bz;
+                    g_PartMats[i].m[4] = 0.0f;
+                    g_PartMats[i].m[5] = 1.0f;
+                    g_PartMats[i].m[6] = 0.0f;
+                    g_PartMats[i].m[8] = -(g_PartMats[i].m[2] * g_PartMats[i].m[5]);
+                    g_PartMats[i].m[9] = g_PartMats[i].m[4] * g_PartMats[i].m[2] - g_PartMats[i].m[6] * g_PartMats[i].m[0];
+                    g_PartMats[i].m[10] = g_PartMats[i].m[0] * g_PartMats[i].m[5] - g_PartMats[i].m[1] * g_PartMats[i].m[4];
+                } else {
+                    pm = mats[part];
+                    pm.m[12] = pm.m[13] = pm.m[14] = 0.0f;
+                    pv = &m->parts[part];
+                    FTranslation(&t, -(sx * pv->pivot[0]), -(sy * pv->pivot[1]), -(sz * pv->pivot[2]));
+                    t.m[0] = sx;
+                    t.m[5] = sy;
+                    t.m[10] = sz;
+                    t = *FMulMatrix(&t, &pm);
+                    pv = &m->parts[part];
+                    x = pv->pivot[0];
+                    y = pv->pivot[1];
+                    z = pv->pivot[2];
+                    p = &g_PartMats[parent];
+                    vxd = z * p->m[8] + y * p->m[4] + x * p->m[0] + p->m[12];
+                    vyd = z * p->m[9] + y * p->m[5] + x * p->m[1] + p->m[13];
+                    vzd = z * p->m[10] + y * p->m[6] + x * p->m[2] + p->m[14];
+                    t.m[12] += vxd;
+                    t.m[13] += vyd;
+                    t.m[14] += vzd;
+                    g_PartMats[i] = t;
+                }
+                g_PartMats[i].m[15] = mats[part].m[15];
+            } else {
+                pv = &m->parts[part];
+                x = pv->pivot[0];
+                y = pv->pivot[1];
+                z = pv->pivot[2];
+                pm = mats[part];
+                pm.m[12] = pm.m[13] = pm.m[14] = 0.0f;
+                FTranslation(&t, -x, -y, -z);
+                t = *FMulMatrix(&t, &pm);
+                p = &g_PartMats[parent];
+                t.m[12] += z * p->m[8] + y * p->m[4] + x * p->m[0] + p->m[12];
+                t.m[13] += z * p->m[9] + y * p->m[5] + x * p->m[1] + p->m[13];
+                t.m[14] += z * p->m[10] + y * p->m[6] + x * p->m[2] + p->m[14];
+                g_PartMats[i] = t;
+                g_PartMats[i].m[15] = mats[part].m[15];
+            }
+        }
+        if (world) {
+            for (i = 0; i < m->numparts; i++) {
+                if (mats[i].m[15] != 0.0f)
+                    g_PartMats[i] = *FMulMatrix(&g_PartMats[i], world);
+                else
+                    g_PartMats[i].m[15] = 0.0f;
+            }
+        }
+        return g_PartMats;
+    }
+    if (!world)
+        return mats;
+    for (i = 0; i < m->numparts; i++) {
+        if (mats[i].m[15] != 0.0f)
+            g_PartMats[i] = *FMulMatrix(&mats[i], world);
+        else
+            g_PartMats[i].m[15] = 0.0f;
+    }
+    return g_PartMats;
 }
 
 // The meshes of a skinned mesh (type 3; MDTMESH +0x54).
@@ -905,7 +1184,7 @@ void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
     if (!vb)
         return;
     SetVertexBlend(mode);
-    mats = AnimateParts(m, a, b);
+    mats = (D3DMATRIX *)AnimateParts(m, (MDTMATRIX *)a, (MDTMATRIX *)b);
     switch (mode) {
     case 1:
         if (g_GState->unknown28 || g_GState->unknown30)
@@ -1048,7 +1327,7 @@ void Unknown500750(MDTMESH *m, int a, int b, int c)
 
     if (!vb)
         return;
-    mats = AnimateParts(m, a, b);
+    mats = (D3DMATRIX *)AnimateParts(m, (MDTMATRIX *)a, (MDTMATRIX *)b);
     SetVertexBlend(4);
     for (list = 0; list < 2; list++) {
         for (pass = 0; pass < g_Unknown64b4f8; pass++) {
@@ -1235,5 +1514,251 @@ void Unknown4fe810(void)
     free(list);
     g_Unknownb7a040 = 0;
     dev->SetRenderState(D3DRS_VERTEXBLEND, 0);
+    g_SoftwareBlend = 0;
+}
+
+// A primitive of a part (0x28 bytes and its nidx indices).
+struct MDTGPRIM {
+    MDTMAT *mat;                                // +0x00
+    int first;                                  // +0x04, the first index
+    unsigned short nidx;                        // +0x08
+    short unknown0a;
+    int strip;                                  // +0x0c, 1: a strip, 0: a list
+    int vbase;                                  // +0x10
+    int nverts;                                 // +0x14
+    char unknown18[0x28 - 0x18];
+};
+// The two lists of primitives of a part: the first one is drawn now, the
+// second one is queued (or drawn after the first one).
+struct MDTGLISTS {
+    MDTGPRIM *p0;                               // +0x00
+    int n0;                                     // +0x04
+    MDTGPRIM *p1;                               // +0x08
+    int n1;                                     // +0x0c
+};
+#define NEXTGPRIM(p) ((MDTGPRIM *)((char *)(p) + sizeof(MDTGPRIM) + (p)->nidx * 2))
+extern int g_NumSet;                                         // 0xc4ef50 (lights.cpp)
+extern int g_Unknownb80768;                                  // 0xb80768 (texcache.cpp's .bss)
+extern "C" {
+void SetLightView2(int owner, int owner2);                   // 0x50d210 (render.h)
+int EnableFoundLights(void);                                 // 0x50d6c0 (render.h)
+void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist); // 0x4fe6e0
+}
+
+// 0x4ff0c0: the parts of a mesh: for each part with a matrix, its lights,
+// its vertex shader constants or its world matrix, then for each pass of
+// the textures the primitives of its first list (a stage with the flag 1
+// is drawn again for each light that is found, at most four). The
+// primitives of the second list go into the queue (g_Draws) with the
+// depth of the part, or with the flag 1 of c (or the state +0x2c) they
+// are drawn now with the first stage.
+// near (21 bytes less): the registers and the stack slots (retail keeps
+// the part in esi and its buffers in ebx).
+void Unknown4ff0c0(int mesh, int a, int b, int c)
+{
+    MDTMESH *m = (MDTMESH *)mesh;
+    IDirect3DDevice8 *dev;
+    IDirect3DDevice8 *dev2;
+    IDirect3DVertexBuffer8 *lastvb;
+    MDTMATRIX *pm;
+    MDTPART *part;
+    MDTQMESH *qm;
+    MDTQBUFS *bufs;
+    MDTGLISTS *lists;
+    MDTGPRIM *prim;
+    MDTSTAGE *st;
+    D3DMATRIX *mp;
+    DWORD vs;
+    int any, i, j, k, n, pass, blend;
+    float depth;
+    float pos[4], color[4], atten[4];
+    D3DXMATRIX m1;
+
+    dev = Ghw_GetDevice();
+    lastvb = 0;
+    pm = AnimateParts(m, (MDTMATRIX *)a, (MDTMATRIX *)b);
+    any = 0;
+    for (i = 0; i < m->numparts; i++) {
+        if (pm[i].m[15] != 0.0f && m->parts[i].flags)
+            any = 1;
+    }
+    if (any)
+        Unknown4fedc0();
+    for (i = 0; i < m->numparts; i++) {
+        if (pm[i].m[15] == 0.0f)
+            continue;
+        part = &m->parts[i];
+        qm = part->qmesh;
+        lists = part->lists;
+        SetLightView2(0, i);
+        EnableFoundLights();
+        if (part->flags) {
+            blend = qm->shader.blend;
+            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, blend);
+            g_SoftwareBlend = blend != 0;
+            dev2 = Ghw_GetDevice();
+            D3DXMatrixMultiply(&m1, (D3DXMATRIX *)&pm[i], &g_Unknownbea700);
+            D3DXMatrixTranspose(&m1, &m1);
+            dev2->SetVertexShaderConstant(0, &m1, 4);
+            D3DXMatrixTranspose(&m1, (D3DXMATRIX *)&pm[i]);
+            dev2->SetVertexShaderConstant(4, &m1, 4);
+            D3DXMatrixInverse(&m1, 0, (D3DXMATRIX *)&pm[i]);
+            dev2->SetVertexShaderConstant(0x28, &m1, 4);
+            Ghw_Set83c(g_Unknownb80714);
+        }
+        if (part->world || g_GState->unknown24) {
+            blend = qm->fixed.blend;
+            dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, blend);
+            g_SoftwareBlend = blend != 0;
+            dev->SetTransform(D3DTS_WORLD, (D3DMATRIX *)&pm[i]);
+        }
+        mp = g_Unknownbe8a70;
+        for (pass = 0; pass < g_Unknown64b4f8; pass++, mp++) {
+            prim = lists->p0;
+            for (j = 0; j < lists->n0; j++, prim = NEXTGPRIM(prim)) {
+                st = SetMaterialStage(prim->mat, pass);
+                if (!st)
+                    continue;
+                bufs = &qm->fixed;
+                if (g_GState->unknown24) {
+                    vs = qm->fvf;
+                } else if (!st->shader) {
+                    vs = qm->fvf;
+                } else {
+                    if (st->flags2 & 4)
+                        vs = (&st->shader)[g_Unknownb80a10 != 0];
+                    else
+                        vs = st->shader;
+                    bufs = &qm->shader;
+                    if ((int)mp > (int)g_Unknownbe8a70)
+                        dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x28], 1);
+                    else
+                        dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
+                    if (g_Unknownb8078c) {
+                        if (g_GState->unknown28) {
+                            D3DXMATRIX ms[2];
+                            dev2 = Ghw_GetDevice();
+                            D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&pm[i], (D3DXMATRIX *)&g_Unknownbe8a70[3]);
+                            D3DXMatrixTranspose(&ms[0], &ms[0]);
+                            D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&pm[i]);
+                            dev2->SetVertexShaderConstant(0, ms, 8);
+                            D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&pm[i]);
+                            dev2->SetVertexShaderConstant(0x28, ms, 4);
+                        } else {
+                            D3DXMATRIX ms[2];
+                            dev2 = Ghw_GetDevice();
+                            D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&pm[i], (D3DXMATRIX *)mp);
+                            D3DXMatrixTranspose(&ms[0], &ms[0]);
+                            D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&pm[i]);
+                            dev2->SetVertexShaderConstant(0, ms, 8);
+                            D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&pm[i]);
+                            dev2->SetVertexShaderConstant(0x28, ms, 4);
+                        }
+                    }
+                }
+                blend = bufs->blend;
+                dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, blend);
+                g_SoftwareBlend = blend != 0;
+                dev->SetStreamSource(0, bufs->vb, bufs->stride);
+                lastvb = bufs->vb;
+                dev->SetVertexShader(vs);
+                dev->SetIndices(bufs->ib, bufs->vbase + prim->vbase);
+                if (st->flags2 & 1) {
+                    n = 0;
+                    for (k = 0; k < g_NumSet; k++) {
+                        if (LightVisible(g_FoundLights[k]) && !GetLightConsts(g_FoundLights[k], pos, color, atten)) {
+                            if (++n > 4)
+                                break;
+                            dev->SetVertexShaderConstant(0x15, pos, 1);
+                            dev->SetVertexShaderConstant(0x16, color, 1);
+                            dev->SetVertexShaderConstant(0x17, atten, 1);
+                            if (g_Unknownb80768) {
+                                if (!prim->strip) {
+                                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx / 3);
+                                    g_GClip.left += prim->nidx / 3;
+                                    g_GClip.top += prim->nverts + 1;
+                                    g_GClip.right++;
+                                } else {
+                                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx - 2);
+                                    g_GClip.left += prim->nidx - 2;
+                                    g_GClip.top += prim->nverts + 1;
+                                    g_GClip.bottom++;
+                                }
+                            }
+                        }
+                    }
+                } else if (!prim->strip) {
+                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx / 3);
+                    g_GClip.left += prim->nidx / 3;
+                    g_GClip.top += prim->nverts + 1;
+                    g_GClip.right++;
+                } else {
+                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx - 2);
+                    g_GClip.left += prim->nidx - 2;
+                    g_GClip.top += prim->nverts + 1;
+                    g_GClip.bottom++;
+                }
+            }
+        }
+    }
+    if (!g_GState->unknown28) {
+        for (i = 0; i < m->numparts; i++) {
+            if (pm[i].m[15] == 0.0f)
+                continue;
+            part = &m->parts[i];
+            qm = part->qmesh;
+            lists = part->lists;
+            prim = lists->p1;
+            if (!(c & 1) && !g_GState->unknown2c) {
+                depth = g_Unknownbea768._23 * pm[i].m[13] + g_Unknownbea768._13 * pm[i].m[12]
+                        + g_Unknownbea768._33 * pm[i].m[14] + g_Unknownbea7a0;
+                for (j = 0; j < lists->n1; j++, prim = NEXTGPRIM(prim)) {
+                    if (!(prim->mat->allflags & g_GState->flags)
+                        && (g_GState->unknown04 & prim->mat->allflags) == g_GState->unknown04)
+                        QueueDraw((int)part, (D3DMATRIX *)&pm[i], (int)qm, (MDTMAT **)prim, depth - j * 1e-05f);
+                }
+            } else {
+                if (part->flags) {
+                    dev2 = Ghw_GetDevice();
+                    D3DXMatrixMultiply(&m1, (D3DXMATRIX *)&pm[i], &g_Unknownbea700);
+                    D3DXMatrixTranspose(&m1, &m1);
+                    dev2->SetVertexShaderConstant(0, &m1, 4);
+                    D3DXMatrixTranspose(&m1, (D3DXMATRIX *)&pm[i]);
+                    dev2->SetVertexShaderConstant(4, &m1, 4);
+                    D3DXMatrixInverse(&m1, 0, (D3DXMATRIX *)&pm[i]);
+                    dev2->SetVertexShaderConstant(0x28, &m1, 4);
+                }
+                if (part->world)
+                    dev->SetTransform(D3DTS_WORLD, (D3DMATRIX *)&pm[i]);
+                dev->SetTransform(D3DTS_WORLD, (D3DMATRIX *)&pm[i]);
+                for (j = 0; j < lists->n1; j++, prim = NEXTGPRIM(prim)) {
+                    st = SetMaterialStage(prim->mat, 0);
+                    if (!st)
+                        continue;
+                    if (!g_GState->unknown24 && st->shader)
+                        bufs = &qm->shader;
+                    else
+                        bufs = &qm->fixed;
+                    if (bufs->vb != lastvb) {
+                        dev->SetStreamSource(0, bufs->vb, bufs->stride);
+                        lastvb = bufs->vb;
+                    }
+                    dev->SetIndices(bufs->ib, bufs->vbase + prim->vbase);
+                    if (!prim->strip) {
+                        dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx / 3);
+                        g_GClip.left += prim->nidx / 3;
+                        g_GClip.top += prim->nverts + 1;
+                        g_GClip.right++;
+                    } else {
+                        dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, prim->nverts + 1, bufs->ibase + prim->first, prim->nidx - 2);
+                        g_GClip.left += prim->nidx - 2;
+                        g_GClip.top += prim->nverts + 1;
+                        g_GClip.bottom++;
+                    }
+                }
+            }
+        }
+    }
+    dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, 0);
     g_SoftwareBlend = 0;
 }
