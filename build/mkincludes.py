@@ -9,7 +9,7 @@ whose callers are not written yet is then not in the image, and the
 scorer counts its address as unwritten. /OPT:NOREF keeps everything, also
 the functions that two files define under two names (one retail address),
 which the scorer cannot place. This keeps only the functions whose
-address comment (`// 0xADDR` on the line of the definition or in the
+address comment (`// 0xADDR` or `/* 0xADDR */` on the line of the definition or in the
 comment lines directly above it) names an address that no other
 definition names.
 """
@@ -36,10 +36,10 @@ def addresses(srcdir):
             m = DEF.match(l)
             if not m:
                 continue
-            a = re.search(r'//\s*0x([0-9a-f]{6})\b', l)
+            a = re.search(r'(?://|/\*)\s*0x([0-9a-f]{6})\b', l)
             j = i - 1
-            while not a and j >= 0 and lines[j].startswith('//'):
-                a = re.match(r'^//\s*0x([0-9a-f]{6})\b', lines[j])
+            while not a and j >= 0 and lines[j].startswith(('//', '/*', ' *')):
+                a = re.match(r'^(?://|/\*|\s\*)\s*0x([0-9a-f]{6})\b', lines[j])
                 j -= 1
             if a:
                 out[m.group(1)].add(int(a.group(1), 16))
