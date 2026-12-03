@@ -524,6 +524,222 @@ bool GFont::ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state)
     return true;
 }
 
+// The static vertices of Draw: one object with an empty destructor (its
+// atexit function is only `ret').
+template <int N> struct GVERTEXARRAY {
+    GVERTEXDATA v[N];
+    ~GVERTEXARRAY() {}
+};
+
+// A vertex of Draw: a corner of a glyph or an end of a line of the
+// underline (no specular colour, one pair of texture coordinates).
+struct GFONTVERTEX : GVERTEXDATA {
+    GFONTVERTEX(float vx, float vy, float vz, DWORD color, float u, float v)
+    {
+        x = vx;
+        y = vy;
+        z = vz;
+        rhw = 1.0f;
+        diffuse = color;
+        u0 = u;
+        v0 = v;
+    }
+};
+
+// A line of the text of Draw: the characters up to a new line (without
+// the carriage returns) and the place in the text.
+struct GTEXTLINE {
+    unsigned char buf[256];
+    int len;
+    const unsigned char *text;
+    int pos;
+};
+
+// 0x5adfc0. Draws text with the textures of the font, once for each page
+// (as DrawSoft): two triangles for each character (sx, sy scale it; the
+// italic flag slants it), one line more for the underline in the doubled
+// colour, two passes for bold. Flag 4 is the alpha blend.
+// near: retail's frame is 0x60 bytes larger (five more 16-byte
+// temporaries that hold the y of the corners) and it keeps `and $0xff' in
+// the material flags.
+int GFont::Draw(float x, float y, DWORD color, const unsigned char *text, float sx,
+                float sy, DWORD flags, float z, GTEXTSTATE *state)
+{
+    static GVERTEXARRAY<0x80> s_Lines;
+    static GVERTEXARRAY<0x180> s_Verts;
+    GTEXTSTATE init;
+    GTEXTSTATE st;
+    GTEXTLINE line;
+    int size1[2];
+    int size2[2];
+    GGLYPH *g;
+    GVERTEXDATA *v;
+    GVERTEXDATA *ul;
+    float left, top, nx, t;
+    float u0, v0, u1, v1, w, h, slant, ux, uy;
+    DWORD uc, ucolor, matflags;
+    unsigned char c;
+    int page, n, i, k, pass, nverts, nlines;
+
+    if (state) {
+        init = *state;
+    } else {
+        init.bold = 0;
+        init.color = color;
+        init.baseColor = color;
+        init.tab = m_Tab;
+        init.underline = 0;
+        init.italic = 0;
+        init.raw = 0;
+    }
+    if (flags & 0x100)
+        init.raw = 1;
+    if (flags & 0x10)
+        init.bold = 1;
+    if (flags & 0x20)
+        init.italic = 1;
+    if (flags & 0x40)
+        init.underline = 1;
+    if (!g_Ghw.m_pDevice)
+        return -1;
+    sx *= m_Scale;
+    sy *= m_Scale;
+    matflags = (((BYTE)~flags & 4) | 2) << 19;
+    left = x;
+    top = y;
+    for (page = 0; page < m_NumPages; page++) {
+        y = top;
+        st = init;
+        v = s_Verts.v;
+        ul = s_Lines.v;
+        nverts = 0;
+        nlines = 0;
+        line.text = text;
+        line.pos = 0;
+        line.buf[0] = 0;
+        for (;;) {
+            n = 0;
+            while (line.text[line.pos] && line.text[line.pos] != '\n') {
+                if (line.text[line.pos] != '\r')
+                    line.buf[n++] = line.text[line.pos];
+                line.pos++;
+            }
+            if (line.text[line.pos])
+                line.pos++;
+            else if (!n)
+                break;
+            line.buf[n] = 0;
+            line.len = n;
+            if (flags & 1) {
+                GetTextSize(line.buf, size1, 0);
+                x = left - size1[0] * sx * 0.5f;
+            } else if (flags & 2) {
+                GetTextSize(line.buf, size2, 0);
+                x = left - size2[0] * sx;
+            } else {
+                x = left;
+            }
+            for (i = 0; i < line.len; i++) {
+                c = line.buf[i];
+                if (c == '<') {
+                    if (!st.raw && ParseTag(line.buf, &i, &st))
+                        continue;
+                } else if (c == '\t') {
+                    if (st.tab > 0) {
+                        for (t = left; t <= x; t += st.tab)
+                            ;
+                        x = t;
+                        continue;
+                    }
+                    c = ' ';
+                } else if (c < 0x20 || c == 0x7f || c == 0x80 || c == 0x81) {
+                    continue;
+                }
+                g = &m_Glyphs[c - 32];
+                u0 = g->u0;
+                v1 = g->v1 + 0.001953125f;
+                u1 = g->u1;
+                v0 = g->v0;
+                k = m_Spacing - 1;
+                w = (u1 - u0) * sx * 256.0f;
+                h = (v1 - v0) * sy * 256.0f;
+                nx = (float)floor(k * sx + w + x + 0.5f);
+                if (g->page != page) {
+                    x = nx;
+                    continue;
+                }
+                if (st.italic)
+                    slant = h * 0.125f;
+                else
+                    slant = 0;
+                ux = x - 0.5f;
+                uy = h + y - 1.5f;
+                if (st.underline) {
+                    uc = st.color;
+                    if (((BYTE *)&uc)[2] < 0x80)
+                        ((BYTE *)&uc)[2] <<= 1;
+                    else
+                        ((BYTE *)&uc)[2] = 0xff;
+                    if (((BYTE *)&uc)[1] < 0x80)
+                        ((BYTE *)&uc)[1] <<= 1;
+                    else
+                        ((BYTE *)&uc)[1] = 0xff;
+                    if (((BYTE *)&uc)[0] < 0x80)
+                        ((BYTE *)&uc)[0] <<= 1;
+                    else
+                        ((BYTE *)&uc)[0] = 0xff;
+                    ucolor = uc;
+                }
+                for (pass = st.bold ? 2 : 1; pass > 0; pass--) {
+                    *v++ = GFONTVERTEX(x - slant - 0.5f, h + y - 0.5f, z, st.color, u0, v1);
+                    *v++ = GFONTVERTEX(slant + x - 0.5f, y - 0.5f, z, st.color, u0, v0);
+                    *v++ = GFONTVERTEX(w + x - slant - 0.5f, h + y - 0.5f, z, st.color, u1, v1);
+                    *v++ = GFONTVERTEX(slant + w + x - 0.5f, y - 0.5f, z, st.color, u1, v0);
+                    *v++ = GFONTVERTEX(w + x - slant - 0.5f, h + y - 0.5f, z, st.color, u1, v1);
+                    *v++ = GFONTVERTEX(slant + x - 0.5f, y - 0.5f, z, st.color, u0, v0);
+                    nverts += 6;
+                    if (nverts >= 0x180) {
+                        Ghw_SelectMaterial(m_Mat[page], matflags);
+                        Ghw_DrawPrimitive(D3DPT_TRIANGLELIST, (GVERTEX *)s_Verts.v,
+                                          v - s_Verts.v);
+                        v = s_Verts.v;
+                        nverts = 0;
+                    }
+                    if (st.underline) {
+                        *ul++ = GFONTVERTEX(ux, uy, z, ucolor, u0, v1);
+                        *ul++ = GFONTVERTEX(ux + w, uy, z, ucolor, u0, v1);
+                        nlines += 2;
+                        if (nlines >= 0x80) {
+                            Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+                            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)s_Lines.v,
+                                              ul - s_Lines.v);
+                            ul = s_Lines.v;
+                            nlines = 0;
+                        }
+                    }
+                    x += 1.0f;
+                    uy -= 1.0f;
+                }
+                x = nx;
+            }
+            y += (m_Glyphs[0].v1 - m_Glyphs[0].v0) * sy * 256.0f;
+        }
+        if (nverts) {
+            Ghw_SelectMaterial(m_Mat[page], matflags);
+            Ghw_DrawPrimitive(D3DPT_TRIANGLELIST, (GVERTEX *)s_Verts.v, v - s_Verts.v);
+        }
+        if (nlines) {
+            Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)s_Lines.v, ul - s_Lines.v);
+        }
+    }
+    m_LastColor = st.color;
+    m_State = st;
+    if (state)
+        *state = st;
+    return 0;
+}
+
 // 0x5aea60. The software draw of text into m_Buf (see BlendGlyph), once
 // for each page of the font: the lines (flag 1: centred on x; 2: ending
 // at x), the tags (see ParseTag; not with the flag 0x100), the tab stops

@@ -357,7 +357,7 @@ public:
     int m_68, m_6c, m_70, m_74;     // +0x068
     unsigned m_MaxTexSize;          // +0x078: 0 none
     struct GFORCEDPERM *m_pForced;  // +0x07c: the permutations to use (blend -1 ends it)
-    int m_80, m_84;                 // +0x080
+    float m_80, m_84;               // +0x080: 0.1, 0 for some NVIDIA drivers
     int m_88, m_8c, m_90, m_94;     // +0x088: GetCaps
     int m_b16Bit;                   // +0x098: 16-bit textures
     int m_TexOption;                // +0x09c: GTexture::InitFromMemory takes another way when set
@@ -366,7 +366,7 @@ public:
     int m_b0;                       // +0x0b0
     int m_bStencil;                 // +0x0b4
     int m_bColor32;                 // +0x0b8
-    int m_bc;                       // +0x0bc
+    struct GMODEFIX *m_pModeFix;    // +0x0bc: the display modes of some NVIDIA cards
     int m_c0, m_c4, m_c8, m_cc, m_d0; // +0x0c0: from the flags of Select
     int m_TexClamp[4];              // +0x0d4: of the textures of the stages
     int m_TexFlag1[4];              // +0x0e4
@@ -399,6 +399,7 @@ public:
     int Shutdown();                                             // 0x5b0750
     int Log(const char *msg);                                   // 0x5b0780
     int GetTexOption();                                         // 0x5b09a0
+    int SetWorkarounds();                                       // 0x5b09b0
     void LogSysInfo(FILE *f);                                   // 0x5af3b0
     void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_Adapter
     int Flush();                                                // 0x5b1750

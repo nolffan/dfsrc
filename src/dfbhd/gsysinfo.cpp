@@ -2,6 +2,8 @@
 // system (the speed of the CPU, the memory) in GHW.TXT.
 // Reconstructed for dfsrc from dfbhd.exe (0x5af170..0x5afcd0).
 
+#include <stdio.h>
+#include <string.h>
 #include <windows.h>
 #include <d3d8.h>
 #include "glib.h"
@@ -109,4 +111,217 @@ unsigned GetCpuSpeed()
     return g_CpuSpeed;
 }
 
-// 0x5af3b0: GHW::LogSysInfo, todo.
+// What LogSysInfo finds out about the processor (cpuid), the memory
+// and Windows.
+struct GCPUINFO {
+    char vendor[0x30];          // +0x00: "GenuineIntel", "AuthenticAMD"
+    DWORD type;                 // +0x30
+    DWORD family;               // +0x34
+    DWORD model;                // +0x38
+    DWORD stepping;             // +0x3c
+    DWORD mmx;                  // +0x40
+    DWORD amd3dnow;             // +0x44
+    DWORD sse;                  // +0x48
+    DWORD serial;               // +0x4c: the processor serial number
+    DWORD cacheKnown;           // +0x50
+    DWORD dataCache;            // +0x54: L1, in K
+    DWORD codeCache;            // +0x58: L1, in K
+    DWORD l2Cache;              // +0x5c: in K
+    DWORD numProcessors;        // +0x60
+    DWORD totalPhys;            // +0x64
+    DWORD availPhys;            // +0x68
+    DWORD totalPageFile;        // +0x6c
+    DWORD availPageFile;        // +0x70
+    DWORD platform;             // +0x74
+    DWORD major;                // +0x78
+    DWORD minor;                // +0x7c
+    DWORD build;                // +0x80
+    char csd[128];              // +0x84
+};
+
+// The cache sizes of one register of cpuid 2 (Intel's descriptors).
+#define CACHEDESC(r)                                                    \
+    if (!(r & 0x80000000)) {                                            \
+        for (s = 0; s < 32; s += 8) {                                   \
+            switch ((r >> s) & 0xff) {                                  \
+            case 0x06: info.codeCache = 8; break;                       \
+            case 0x08: info.codeCache = 16; break;                      \
+            case 0x0a: info.dataCache = 8; break;                       \
+            case 0x0c: info.dataCache = 16; break;                      \
+            case 0x40: info.l2Cache = 0; break;                         \
+            case 0x41: info.l2Cache = 128; break;                       \
+            case 0x42: info.l2Cache = 256; break;                       \
+            case 0x43: info.l2Cache = 512; break;                       \
+            case 0x44: info.l2Cache = 1024; break;                      \
+            case 0x45: info.l2Cache = 2048; break;                      \
+            }                                                           \
+        }                                                               \
+    }
+
+// 0x5af3b0. Writes the processor (cpuid: the vendor, the family, MMX,
+// 3DNow!, SSE, the caches), its speed, the processors and the memory to
+// the log f.
+// near: the stack slots of the register copies (retail: a -4, d -8, n
+// -0xc, c -0x10, b -0x14; ours swaps a with d and n with c; the order and
+// the names of the declarations do not change it).
+void GHW::LogSysInfo(FILE *f)
+{
+    DWORD d;
+    DWORD a;
+    DWORD c;
+    DWORD n;
+    DWORD b;
+    int i, s;
+    unsigned speed;
+    MEMORYSTATUS ms;
+    SYSTEM_INFO si;
+    GCPUINFO info;
+    OSVERSIONINFO ov;
+
+    n = (DWORD)&info;
+    memset(&info, 0, sizeof(info));
+    __asm {
+        pushad
+        mov edi, n
+        mov eax, 0
+        cpuid
+        mov a, eax
+        mov [edi], ebx
+        mov [edi+8], ecx
+        mov [edi+4], edx
+        popad
+    }
+    n = a;
+    if (!strcmp(info.vendor, "GenuineIntel")) {
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info.amd3dnow = 0;
+        info.type = (a >> 12) & 3;
+        info.family = (a >> 8) & 0xf;
+        info.model = (a >> 4) & 0xf;
+        info.stepping = a & 0xf;
+        info.mmx = (d >> 23) & 1;
+        info.sse = (d >> 25) & 1;
+        info.serial = (d >> 18) & 1;
+        if (n >= 2) {
+            info.cacheKnown = 1;
+            __asm {
+                pushad
+                mov eax, 2
+                cpuid
+                mov a, eax
+                mov b, ebx
+                mov c, ecx
+                mov d, edx
+                popad
+            }
+            n = a & 0xff;
+            for (i = 0; i < (int)n; i++) {
+                __asm {
+                    pushad
+                    mov eax, 2
+                    cpuid
+                    mov a, eax
+                    mov b, ebx
+                    mov c, ecx
+                    mov d, edx
+                    popad
+                }
+                a &= 0xffffff00;
+                CACHEDESC(a)
+                CACHEDESC(b)
+                CACHEDESC(c)
+                CACHEDESC(d)
+            }
+        }
+    } else if (!strcmp(info.vendor, "AuthenticAMD")) {
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info.type = (a >> 12) & 3;
+        info.family = (a >> 8) & 0xf;
+        info.model = (a >> 4) & 0xf;
+        info.stepping = a & 0xf;
+        info.mmx = (d >> 23) & 1;
+        info.sse = (d >> 25) & 1;
+        info.serial = (d >> 18) & 1;
+        __asm {
+            pushad
+            mov eax, 0x80000001
+            cpuid
+            mov d, edx
+            popad
+        }
+        info.cacheKnown = 1;
+        info.amd3dnow = d >> 31;
+        __asm {
+            pushad
+            mov eax, 0x80000005
+            cpuid
+            mov c, ecx
+            mov d, edx
+            popad
+        }
+        info.dataCache = c >> 24;
+        info.codeCache = d >> 24;
+        __asm {
+            pushad
+            mov c, 0
+            mov eax, 0x80000001
+            cpuid
+            and eax, 0xffff
+            cmp eax, 6
+            jl noL2
+            mov eax, 0x80000006
+            cpuid
+            mov c, ecx
+        noL2:
+            popad
+        }
+        info.l2Cache = c >> 16;
+    }
+    memset(&si, 0, sizeof(si));
+    GetSystemInfo(&si);
+    info.numProcessors = si.dwNumberOfProcessors;
+    memset(&ms, 0, sizeof(ms));
+    ms.dwLength = sizeof(ms);
+    GlobalMemoryStatus(&ms);
+    info.totalPhys = ms.dwTotalPhys;
+    info.availPhys = ms.dwAvailPhys;
+    info.totalPageFile = ms.dwTotalPageFile;
+    info.availPageFile = ms.dwAvailPageFile;
+    memset(&ov, 0, sizeof(ov));
+    ov.dwOSVersionInfoSize = sizeof(ov);
+    GetVersionEx(&ov);
+    info.major = ov.dwMajorVersion;
+    info.minor = ov.dwMinorVersion;
+    info.build = ov.dwBuildNumber;
+    info.platform = ov.dwPlatformId;
+    strcpy(info.csd, ov.szCSDVersion);
+    speed = GetCpuSpeed() / 1000000;
+    fprintf(f, "CPU class: %s ~%iMhz (%i)  with:%s%s%s\n", info.vendor, speed,
+            info.numProcessors, info.mmx ? " MMX" : " -", info.amd3dnow ? " 3DNOW" : " -",
+            info.sse ? " SIMD" : " -");
+    fprintf(f, "           %i/%i/%i/%i\n", info.type, info.family, info.model, info.stepping);
+    if (info.cacheKnown)
+        fprintf(f, "           L1 chip cache: %iK/%iK (code/data)\n"
+                   "           L2 chip cache: %iK\n",
+                info.codeCache, info.dataCache, info.l2Cache);
+    else
+        fprintf(f, "           chip cache: unknown\n");
+    fprintf(f, "Memory:    Physical:  %4iMb  (%iMb available)\n", info.totalPhys >> 20,
+            info.availPhys >> 20);
+    fprintf(f, "           Page File: %4iMb  (%iMb available)\n", info.totalPageFile >> 20,
+            info.availPageFile >> 20);
+}
