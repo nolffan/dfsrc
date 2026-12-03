@@ -558,6 +558,18 @@ Sources: `src/dfbhd/`.
   1). Thus the bays usually show no weapons, but the result depends on the
   stack.
 
+* `CModel::Load` (0x510e10): it writes the kind of the model to `+0x70`
+  of each object before it checks the pointer of the object. A model
+  with an object that did not load writes through a null pointer.
+* `DrawMPBriefing` (0x51b5b0): the explanations of the penalties (pages
+  2 and 3) give the key itself as the default text, without the `!` of
+  the other defaults (`STROVER_STATVAR%02ld`, `STROVER_STATVAREXP%02ld`).
+  A missing key thus shows its name.
+* `SaveStatsFile` (0x51d380): it does not check the result of `fopen`;
+  when the file cannot be opened, `fprintf` gets a null `FILE *`. It
+  also stops at `Stats998.txt`: the loop tests `<= 999`, the check after
+  it `>= 999`.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
