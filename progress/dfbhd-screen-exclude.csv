@@ -657,3 +657,6 @@ addr,reason
 0x0056f1d8,NOT A FUNCTION: an import thunk (jmp dword ptr [0x0061107c]) that the linker makes (the Y round)
 0x0056f1de,NOT A FUNCTION: an import thunk (jmp dword ptr [0x00611078]) that the linker makes (the Y round)
 0x0056f1e4,NOT A FUNCTION: an import thunk (jmp dword ptr [0x006110b0]) that the linker makes (the Y round)
+0x005a89a0,NOT A FUNCTION OF THE GAME: the import thunk of DirectInput8Create (jmp dword ptr [0x00611020]) that dinput8.lib gives the link
+0x005c1bd0,"NOT A FUNCTION OF THE GAME: libcmt's _fpmath (the floating-point initialisation of the C runtime), linked after the game's code"
+0x005c1be7,NOT A FUNCTION OF THE GAME: libcmt's _cfltcvt_init (the floating-point conversions of the C runtime)
