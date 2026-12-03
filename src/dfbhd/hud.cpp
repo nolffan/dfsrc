@@ -770,6 +770,126 @@ void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
     }
 }
 
+GMaterial *g_CompassMat;                                     // 0xbf6b78
+int g_CompassNorth;                                          // 0xbf6ef4
+
+// 0x503400: the picture of the compass in the box x1, y1 .. x2, y2 (1.25
+// times larger), turned by the heading of the map object. near: the x87
+// order (retail loads the four corners first and keeps y1 and x1 on the
+// stack).
+void DrawCompassRose(int x1, int y1, int x2, int y2)
+{
+    float fx1, fy1, fx2, fy2;
+    float cx, cy, r, a, s, c, t, b;
+    HUDVERT v[4];
+
+    if (!g_CompassMat)
+        return;
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    fx1 = (float)x1;
+    fy1 = (float)y1;
+    fx2 = (float)x2;
+    fy2 = (float)y2;
+    cx = (fx2 + fx1) * 0.5f;
+    cy = (fy2 + fy1) * 0.5f;
+    r = cx - fx1;
+    Ghw_SelectMaterial(g_CompassMat, 0x1300000);
+    r *= 1.25f;
+    v[0].x = v[2].x = cx - r;
+    v[1].x = v[3].x = r + cx;
+    v[0].y = v[1].y = cy - r;
+    v[2].y = v[3].y = r + cy;
+    a = (float)((unsigned)(g_CompassNorth - g_MapObj->angle.x + 0x3fffffc0) >> 16) * 9.58738019107841e-05f;
+    s = (float)sin(a);
+    c = (float)cos(a) * 0.45f;
+    t = 0.5f - c;
+    s *= 0.45f;
+    v[0].u0 = s + t;
+    b = 0.5f - s;
+    v[0].v0 = b - c;
+    v[1].u0 = s + c + 0.5f;
+    v[1].v0 = s + 0.5f - c;
+    v[2].u0 = t - s;
+    v[2].v0 = b + c;
+    v[3].u0 = c + 0.5f - s;
+    v[3].v0 = s + c + 0.5f;
+    v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = 0xffffffff;
+    v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+    v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+    v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+}
+
+#include "session.h"
+extern char g_HitSectors[2][12];                             // 0xbf6920 (hudmisc.cpp)
+extern int g_Frame;                                          // 0x9f374c
+GMaterial *g_HitMat;                                         // 0xbf6b84
+int g_HitBox[4];                                             // 0xbf6978: x1, x2, y1, y2
+
+// 0x5035f0: the marks of the hits in the 12 sectors around the box of the
+// hits (they blink): red for the hits of kind 0, yellow for kind 1. Not
+// in some game modes (flag 1). near: the x87 order (as DrawCompassRose).
+void DrawHitSectors(void)
+{
+    int x1;
+    int x2;
+    int y2;
+    int y1;
+    int i;
+    unsigned int a;
+    float fx1, fy1, fx2, fy2;
+    float cx, cy, r, f, s, c, t, b;
+    DWORD color;
+    HUDVERT v[4];
+
+    if (!g_HitMat || (g_GameFlags & 1))
+        return;
+    x1 = g_HitBox[0];
+    y1 = g_HitBox[2];
+    x2 = g_HitBox[1];
+    y2 = g_HitBox[3];
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    fx1 = (float)x1;
+    fy1 = (float)y1;
+    fx2 = (float)x2;
+    fy2 = (float)y2;
+    cx = (fx2 + fx1) * 0.5f;
+    cy = (fy2 + fy1) * 0.5f;
+    r = cx - fx1;
+    for (i = 0, a = 0x15555540; i < 12; i++, a += 0x15555540) {
+        if ((!g_HitSectors[0][i] && !g_HitSectors[1][i]) || !(g_Frame & 8))
+            continue;
+        color = g_HitSectors[0][i] ? 0xffff2020 : 0xff808020;
+        Ghw_SelectMaterial(g_HitMat, 0x1300000);
+        f = r * 1.25f;
+        v[0].x = v[2].x = cx - f;
+        v[1].x = v[3].x = f + cx;
+        v[0].y = v[1].y = cy - f;
+        v[2].y = v[3].y = f + cy;
+        v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+        v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+        v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+        f = (float)((a + 0xc0000040) >> 16) * 9.58738019107841e-05f;
+        s = (float)sin(f);
+        c = (float)cos(f) * 0.45f;
+        t = 0.5f - c;
+        s *= 0.45f;
+        v[0].u0 = s + t;
+        b = 0.5f - s;
+        v[0].v0 = b - c;
+        v[1].u0 = s + c + 0.5f;
+        v[1].v0 = s + 0.5f - c;
+        v[2].u0 = t - s;
+        v[2].v0 = b + c;
+        v[3].u0 = c + 0.5f - s;
+        v[3].v0 = s + c + 0.5f;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    }
+}
+
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y
 // (screen units of the HUD view). near: the stack slots of the four
 // points (retail puts y0 in a slot of its own and x1 in the slot of y).

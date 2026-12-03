@@ -233,7 +233,7 @@ struct CINEFONT {
 CINEFONT g_CinemaFonts[16] = {                               // 0x648fe8
     { "Courier New", 20, 9 },
 };
-char g_CinemaName[0x80];                                     // 0xb5a480
+char g_CinemaName[0x100];                                    // 0xb5a480
 int g_NumActors;                                             // 0xb5ba74
 CActor *g_LastActor;                                         // 0xb5b904
 
@@ -488,6 +488,7 @@ FRECT g_CinemaInner;                                         // 0xb5b3e8
 FRECT g_CinemaTop;                                           // 0xb5b378
 FRECT g_CinemaBottom;                                        // 0xb5b868
 
+#pragma auto_inline(off)
 // 0x4f07f0: the bars make the picture 16:9. near: retail keeps four of
 // the values in stack slots and copies them with integer moves (the
 // parameters of an inline function?).
@@ -512,6 +513,7 @@ void SetLetterbox(void)
     g_CinemaTop.top = (float)g_CinemaRect[1];
     g_CinemaBottom.left = g_CinemaInner.left;
 }
+#pragma auto_inline(on)
 
 // The camera that the renderer takes (game.h's CAMERA).
 struct CINEVIEW {
@@ -1505,6 +1507,7 @@ void CChapterMarker::Save()
     fprintf(g_CinemaFile, "END\n\n");
 }
 
+#pragma auto_inline(off)
 // 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
 // inlines ~CActor into the delete loop, retail calls it here (and inlines
 // it into FreeCinema).
@@ -1528,6 +1531,7 @@ void ShowCinemaImage(char *file)
     for (a = g_Actors; a; a = a->next)
         a->Load();
 }
+#pragma auto_inline(on)
 
 // 0x4f0eb0: the scene of the loading screen: loadscrn.pcx fades out,
 // with the bars of the letterbox in and out.
@@ -1588,5 +1592,125 @@ void StartEpilogue(void)
     g_CinemaMode = 2;
     g_Unknownb5b8e0 = 0;
     g_Unknownb5a474 = 0;
+    HideOverlays();
+}
+
+extern "C" int file_ExistsEx(char *name);                    // 0x564200 (nlib.h)
+int g_CinemaLast;                                            // 0xb5b884, the last frame of the scene
+int g_CinemaStage;                                           // 0xb5b3e0, the stage of Unknown4ef9b0
+int g_Unknownb5b028;                                         // 0xb5b028
+int g_Unknownb5b03c;                                         // 0xb5b03c
+int g_Unknownb5b048;                                         // 0xb5b048
+int g_Unknownb5b8fc;                                         // 0xb5b8fc
+
+static inline void SetCinemaName(char *name)
+{
+    if (name && *name) {
+        strncpy(g_CinemaName, name, sizeof(g_CinemaName));
+        g_CinemaName[sizeof(g_CinemaName) - 1] = 0;
+    } else {
+        g_CinemaName[0] = 0;
+    }
+}
+
+// 0x4ed780: a scene: the script name (else <mission>.cin), else the
+// picture <mission>.pcx, in the letterbox.
+void PlayCinema(char *name)
+{
+    char pic[0x80];
+
+    SetLetterbox();
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5afc8 = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    g_CinemaMode = 0;
+    SetCinemaName(name);
+    if (file_ExistsEx(g_CinemaName)) {
+        LoadCinema(g_CinemaName);
+    } else {
+        strcpy(pic, g_9f1f62);
+        SetExtension(pic, "pcx");
+        if (file_ExistsEx(pic)) {
+            ShowCinemaImage(pic);
+            SetCinemaColors();
+        } else {
+            g_CinemaOn = 1;
+        }
+    }
+}
+
+// 0x4ef500: the scene of the end of a mission: the script <mission>.end,
+// else the picture <mission>.pcx. Without a scene, a camera move of 600
+// frames from the player. Then the letterbox comes in and the scene
+// player (Unknown4ef9b0) starts. near: as StartEpilogue (retail calls the
+// scalar deleting destructor of CActor 0x4ef930, and ~CActor in the
+// second loop).
+void StartMissionEnd(void)
+{
+    CActor *a;
+    char path[0x100];
+    CINECAMERA from, to;
+
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaTime = -1;
+    g_CinemaCamera = g_Unknownb5ab40;
+    g_CinemaCamera2 = 0;
+    g_Unknownb5b36c = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    SetCinemaColors();
+    strcpy(path, g_9f1f62);
+    SetExtension(path, "end");
+    if (file_ExistsEx(path))
+        PlayCinema(path);
+    CinemaTimes();
+    g_CinemaLast = g_CinemaEnd - 1;
+    if (g_CinemaLast <= 0) {
+        for (;;) {
+            for (a = g_Actors; a; a = a->next) {
+                if (a->Type() == 2)
+                    break;
+            }
+            if (!a)
+                break;
+            delete a;
+        }
+        from.place.pos.x = g_PlayerState.player->place.pos.x;
+        from.place.pos.y = g_PlayerState.player->place.pos.y;
+        from.place.pos.z = g_PlayerState.player->place.pos.z;
+        from.place.angle.x = g_PlayerState.player->place.angle.x;
+        from.place.angle.y = g_PlayerState.player->place.angle.y;
+        from.place.angle.z = 0;
+        to.place.pos.x = g_PlayerState.player->place.pos.x;
+        to.place.pos.y = g_PlayerState.player->place.pos.y;
+        to.place.pos.z = g_PlayerState.player->place.pos.z;
+        to.place.angle.x = g_PlayerState.player->place.angle.x;
+        to.place.angle.y = g_PlayerState.player->place.angle.y;
+        to.place.angle.z = 0;
+        new CCameraMove(0, 600, 1, &from, &to, 0x500000, 0, 0, 0, 0, 0);
+        g_CinemaLast = 0x253;
+        g_CinemaCamera = 0;
+        g_Unknownb5ab40 = 0;
+    }
+    new CLetterbox(0, 0x3e, 1);
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+    g_CinemaMode = 1;
+    g_CinemaStage = 0;
+    g_Unknownb5b028 = 0;
+    g_Unknownb5b03c = 0;
+    g_Unknownb5b048 = -1;
+    g_Unknownb5b8fc = 0;
     HideOverlays();
 }

@@ -124,6 +124,8 @@ int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n);     // 0x501840
 int DrawHudArrow(VECTOR *a, VECTOR *b, int color, int n);    // 0x501a60
 void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, unsigned long color); // 0x502840
 void DrawStanceIcon(void);                                   // 0x50a600
+void DrawCompassRose(int x1, int y1, int x2, int y2);        // 0x503400
+void DrawHitSectors(void);                                   // 0x5035f0
 int DrawHudCircle(VECTOR *c, int r, int color, int n);       // 0x501c80
 void ToggleHudMode(void);                                    // 0x501810
 void SetHudMode(int mode);                                   // 0x501830

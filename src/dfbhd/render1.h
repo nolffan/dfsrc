@@ -66,6 +66,8 @@ void GetCinemaPlace(PLACE *place);                           // 0x4ef050 (dialog
 int CinemaCameraOn(void);                                    // 0x4ef0b0
 void StepCinema(void);                                       // 0x4ef0d0
 int CinemaKey(int key);                                      // 0x4ef390
+void PlayCinema(char *name);                                // 0x4ed780
+void StartMissionEnd(void);                                  // 0x4ef500
 void Unknown4ef9b0(void);                                    // 0x4ef9b0
 void UpdateActors(void);                                     // 0x4f0500
 void Unknown4f0bf0(void);                                    // 0x4f0bf0
@@ -297,7 +299,6 @@ int LoadDxtPicture(PICTURE *pic, char *name);                // 0x4ecc90
 void InitPicture(PICTURE *pic);                              // 0x4ed540
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
-int SaveImage(IMAGEFILE *img, char *name);              // 0x4ec4a0
 int LoadTGA(IMAGEFILE *img, char *name);                // 0x4ecd70
 int LoadPicture(IMAGEFILE *img, char *name);                // 0x4ed1c0
 void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, struct OBJECT *obj, struct PARTPOINT *pt, struct GMODELINST *inst); // 0x4ebec0

@@ -27,7 +27,8 @@ void fmem_TempFree(void *p);                                 // 0x5639f0
 struct PCXHEAD {
     char manufacturer, version, encoding, bits;
     short xmin, ymin, xmax, ymax;               // +0x04
-    char unknown0c[0x42 - 0x0c];
+    char unknown0c[0x41 - 0x0c];
+    char planes;                                // +0x41
     unsigned short bpl;                         // +0x42, the bytes of a line
     short unknown44;
 };
@@ -270,6 +271,7 @@ struct PCXHEAD2 {
 // green, blue), RLE coded. 1: the file cannot be made; 2: no picture; 3:
 // no memory. A retail bug: the planes of a line are w bytes apart, but the
 // coder reads 3 * bpl bytes (one more of each plane when w is odd).
+extern "C" int SaveImage(IMAGEFILE *img, char *name);        // (polytrn2.cpp declares it void)
 int SaveImage(IMAGEFILE *img, char *name)
 {
     unsigned char c;
@@ -577,6 +579,102 @@ int LoadDxtPicture(PICTURE *pic, char *name)
     pic->data = (unsigned char *)fmem_Alloc(pic->size * 4, 0x10, 0);
     Ghw_GetTexturePixels(tex, (DWORD *)pic->data, 0);
     Ghw_DestroyTexture(tex);
+    return 0;
+}
+
+// 0x4ed1c0: a .pcx file of 8-bit pixels (with its palette) or of three
+// planes, as 32-bit pixels. 1: there is no file; 2: no memory; 3: not 8
+// bits. near: retail loads the byte of the memset with `mov al` (ours
+// extends it).
+int LoadPicture(IMAGEFILE *img, char *name)
+{
+    unsigned char c;
+    char v;
+    int y;
+    int x;
+    unsigned char *buf;
+    unsigned char val;
+    int size, i, n;
+    unsigned char *p;
+    DWORD *row;
+    PCXHEAD h;
+    DWORD pal[256];
+    unsigned char line[0x1800];
+
+    if (!file_ExistsEx(name))
+        return 1;
+    size = file_FileSizeEx(name);
+    file_OpenEx(name);
+    file_ReadEx(&h, sizeof(h));
+    if (img->data) {
+        fmem_Free(img->data);
+        img->data = 0;
+    }
+    if (h.bits != 8) {
+        file_CloseEx();
+        return 3;
+    }
+    img->width = h.xmax - h.xmin + 1;
+    img->height = h.ymax - h.ymin + 1;
+    img->size = img->width * img->height;
+    img->flags = 0;
+    img->data = fmem_Alloc(img->size * 4, 0x20, 0);
+    if (!img->data) {
+        file_CloseEx();
+        return 2;
+    }
+    if (h.planes == 3) {
+        file_SeekEx(0x80, 0);
+        for (y = 0; y < img->height; y++) {
+            for (x = 0; x < h.bpl * 3; ) {
+                file_ReadEx(&c, 1);
+                if ((c & 0xc0) == 0xc0) {
+                    c &= 0x3f;
+                    file_ReadEx(&v, 1);
+                    n = c;
+                    if (n > 0) {
+                        memset(line + x, v, n);
+                        x += n;
+                    }
+                } else {
+                    line[x++] = c;
+                }
+            }
+            row = (DWORD *)img->data + img->width * y;
+            for (x = 0; x < img->width; x++)
+                *row++ = ((((line[x] + 0xff00) << 8) + line[img->width + x]) << 8) + line[img->width * 2 + x];
+        }
+    } else {
+        file_SeekEx(-0x300, 2);
+        file_ReadEx(line, 0x300);
+        for (i = 255; i >= 0; i--)
+            pal[i] = ((((line[i * 3] + 0xff00) << 8) + line[i * 3 + 1]) << 8) + line[i * 3 + 2];
+        buf = (unsigned char *)fmem_TempAlloc(size - 0x380);
+        if (!buf) {
+            file_CloseEx();
+            return 2;
+        }
+        p = buf;
+        file_SeekEx(0x80, 0);
+        file_ReadEx(buf, size - 0x380);
+        for (y = 0; y < img->height; y++) {
+            row = (DWORD *)img->data + img->width * y;
+            for (x = 0; x < h.bpl; ) {
+                c = *p++;
+                if ((c & 0xc0) == 0xc0) {
+                    c &= 0x3f;
+                    val = *p++;
+                    for (i = 0; i < c; i++)
+                        row[x++] = pal[val];
+                } else {
+                    row[x++] = pal[c];
+                }
+            }
+        }
+        fmem_TempFree(buf);
+    }
+    file_CloseEx();
+    SetImageInfo(img, name);
     return 0;
 }
 
