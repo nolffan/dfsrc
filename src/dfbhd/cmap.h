@@ -71,6 +71,12 @@ struct CMAPLINE {
     OBJECT *obj;                                // +0x30
 };
 
+// A player in the list of the command map (0x34 bytes, 0x7d0710).
+struct CMAPPLAYER {
+    OBJECT *obj;
+    char unknown04[0x34 - 0x04];
+};
+
 #define CMAP_BUTTONS 256
 
 extern BUTTON *g_CurButton;                                  // 0x7c72d8

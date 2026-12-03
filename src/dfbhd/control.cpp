@@ -53,12 +53,6 @@ public:
     }
 };
 
-// A player in the list of the command map (0x34 bytes, 0x7d0710).
-struct CMAPPLAYER {
-    OBJECT *obj;
-    char unknown04[0x34 - 0x04];
-};
-
 extern "C" {
 void SetTeamOrder(OBJECT *obj, int order);                  // 0x406530
 void SendMark(int index, int on);                            // 0x423f30
@@ -99,7 +93,15 @@ extern OBJECT *g_CmapSel;                                    // 0x7cfd08, the se
 extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll4, g_Scroll5; // 0x7cfec4..0x7cfed4
 extern int g_CmapDone;                                       // 0x7cfed8
 extern CMAPPLAYER g_CmapPlayers[];                           // 0x7d0710
-extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc
+
+// The globals of this file (.bss 0x7e74a8..0x7e74c0).
+int g_Way1;                                                  // 0x7e74a8
+int g_Way2;                                                  // 0x7e74ac
+int g_Way3;                                                  // 0x7e74b0
+int g_Way4;                                                  // 0x7e74b4
+int g_Way5;                                                  // 0x7e74b8
+int g_Way6;                                                  // 0x7e74bc
+
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Unknown9d84a8;                                  // 0x9d84a8
 extern int g_PlayerFlag40;                                   // 0x96c3e4

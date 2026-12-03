@@ -981,7 +981,9 @@ extern int g_ButtonTextH;                                    // 0x7cfd80
 extern int g_ButtonRight;                                    // 0x7cfd9c
 extern BUTTONIMG g_UpImage;                                  // 0x7cfdcc
 extern BUTTONIMG g_DownImage;                                // 0x7cfddc
-extern int g_7cfe98, g_7cfe9c, g_7cfec4, g_7cfec8, g_7cfecc, g_7cfed4, g_7cfed8;
+extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c (cmap.cpp)
+extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll5;       // 0x7cfec4, 0x7cfec8, 0x7cfecc, 0x7cfed4
+extern int g_CmapDone;                                       // 0x7cfed8
 extern CMAPPAGE g_CmapPages[];                               // 0x624ab0
 extern BUTTON *g_CurButton;                                  // 0x7c72d8
 extern SCROLLBAR *g_CurScroll;                               // 0x7c73e0
@@ -1089,10 +1091,10 @@ void ClearButtons(void)
 
     g_7cfe98 = 0;
     g_7cfe9c = 0;
-    g_7cfec4 = 0;
-    g_7cfec8 = 0;
-    g_7cfed4 = 0;
-    g_7cfecc = 0;
+    g_Scroll1 = 0;
+    g_Scroll2 = 0;
+    g_Scroll5 = 0;
+    g_Scroll3 = 0;
     if (g_CmapPage != -1)
         g_CmapPages[g_CmapPage].close();
     for (i = 0; i < 256; i++)
@@ -1123,7 +1125,7 @@ void ClearButtons(void)
     }
     g_NumScrollBars = 0;
     g_LastButton = 0;
-    g_7cfed8 = 0;
+    g_CmapDone = 0;
     g_7cfd08 = 0;
 }
 

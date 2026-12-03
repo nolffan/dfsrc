@@ -26,7 +26,11 @@ extern int g_9f1fc4;                                         // 0x9f1fc4
 extern TEXTRES *g_MissionText;                               // 0xa146e4
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
-extern char g_7d3fa0[];                                      // 0x7d3fa0, the text of the right side
+
+// The globals of this file (.bss 0x7d3ae0..0x7e3fa4).
+SCROLLBAR g_ScrollBars[16];                                  // 0x7d3ae0 (cmap.h)
+char g_SettingsText[0x10000];                                // 0x7d3fa0, the text of the right side (the briefing, the settings of the server)
+int g_NumButtons;                                            // 0x7e3fa0 (cmap.h)
 extern int g_Scroll4, g_Scroll5;                             // 0x7cfed0, 0x7cfed4
 
 extern "C" {
@@ -68,7 +72,7 @@ void CmapBriefing(VIEWPORT *v)
     g_ScrollBars[0].max = n + 1;
     g_ScrollBars[0].page = 0x12;
     PlaceThumb(&g_ScrollBars[0]);
-    n = DrawWrapped(v, g_7d3fa0, &g_SmallFont, 0x2c0, 0xd8, 0x3c0, 0x2c0, 0x9600, g_Scroll5, 1);
+    n = DrawWrapped(v, g_SettingsText, &g_SmallFont, 0x2c0, 0xd8, 0x3c0, 0x2c0, 0x9600, g_Scroll5, 1);
     g_ScrollBars[1].min = 0;
     g_ScrollBars[1].max = n + 1;
     g_ScrollBars[1].page = 0x12;

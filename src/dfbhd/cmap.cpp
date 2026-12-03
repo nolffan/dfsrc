@@ -11,8 +11,29 @@
 #include "cmap.h"
 #include "nlib.h"
 
-extern char g_CmapText[];                                    // 0x7cfedc, the text with its names
-extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c
+
+// The globals of this file (.bss 0x7cfe88..0x7d09b8, the first part).
+int g_CmapMouseX;                                            // 0x7cfe88 (neticon.cpp)
+int g_CmapMouseY;                                            // 0x7cfe8c (the next global is at 0x7cfe98)
+int g_7cfe98;                                                // 0x7cfe98
+int g_7cfe9c;                                                // 0x7cfe9c
+int g_CmapBuildings;                                         // 0x7cfea0 (briefing.cpp: the switches of the map)
+int g_CmapVehicles;                                          // 0x7cfea4
+int g_CmapWaypoints;                                         // 0x7cfea8
+int g_CmapPeople;                                            // 0x7cfeac
+int g_CmapNames;                                             // 0x7cfeb0
+int g_CmapGrid;                                              // 0x7cfeb4 (the next global is at 0x7cfebc)
+int g_CmapSendToAll;                                         // 0x7cfebc (the next global is at 0x7cfec4)
+int g_Scroll1;                                               // 0x7cfec4, the positions of the scroll bars
+int g_Scroll2;                                               // 0x7cfec8
+int g_Scroll3;                                               // 0x7cfecc
+int g_Scroll4;                                               // 0x7cfed0
+int g_Scroll5;                                               // 0x7cfed4
+int g_CmapDone;                                              // 0x7cfed8
+char g_CmapText[0x834];                                      // 0x7cfedc, the text with its names
+// The count is not known: 13 of 0x34 bytes fill 0x7d0710..0x7d09b4, and
+// the code uses 0x7d09b8.
+CMAPPLAYER g_CmapPlayers[13];                                // 0x7d0710 (control.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
@@ -23,7 +44,6 @@ extern char g_InfoText[];                                    // 0x7c72e0
 extern char g_SideText[];                                    // 0x7ecaec
 extern CMAPLINE g_PlayerLines[32];                           // 0x7e3fa8
 extern int g_NumPlayerLines;                                 // 0x7ecae8
-extern int g_Scroll3;                                        // 0x7cfecc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern char g_WeapImage1[];                                  // 0x7cfdcc, the images of the weapon buttons
 extern char g_WeapImage2[];                                  // 0x7cfddc
