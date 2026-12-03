@@ -16,6 +16,7 @@
 #include "objtype.h"
 #include "ai.h"
 #include "script.h"
+#include "session.h"
 
 // The header of a map file (0x268 bytes): "BMS" 0x11.
 struct MAPHEADER {
@@ -58,6 +59,13 @@ void SetGroupState0(int group);
 void SetGroupState1(int group);
 void SetGroupState2(int group);
 void AllocObjects(void);
+void InitTeams(void);                                        // 0x40d740 (aiteam.cpp)
+int file_SeekEx(int offset, int whence);                     // 0x564670
+void SetMapHeader(int unknown);                              // 0x518630 (gpm.cpp)
+void LoadTriggers(FILE *f);                                  // 0x445b40
+int FindObjDef(int id);                                      // 0x466cc0
+int NewDoor(void);                                           // 0x466df0
+char **text_Find(void *res, char *label, char *name);        // 0x565120 (text.c)
 void FreeObjects(void);
 void Nothing(void);                                           // 0x5382e0 (folded empty function)
 void FreeTeams(void);                                         // 0x40d770
@@ -90,6 +98,11 @@ extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 extern int g_NumObjDefs;                                     // 0x87a7cc
 extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
+extern int g_Multiplayer;                                    // 0x9f2188 (links.cpp)
+extern int g_MaxPlayers;                                     // 0x9f2198 (links.cpp)
+extern int g_GameType;                                       // 0x9f21a4 (links.cpp)
+extern int g_9f21c0;                                         // 0x9f21c0 (clientovr.cpp)
+extern int g_9f2574;                                         // 0x9f2574
 extern int g_NumDoors;                                       // 0x95b7d8 (itemdefs.cpp)
 
 int g_NumObjects;                                            // 0x683f10
@@ -141,6 +154,281 @@ void ClearItems(void)
     g_NumDoors = 0;
     ClearTriggers();
     strcpy(g_MapHeader.name, "No Name Loaded");
+}
+
+#ifndef OBJF
+#define OBJF(o, T, off) (*(T *)((char *)(o) + (off)))
+#endif
+
+// An item of a map file (0xb0 bytes; the fields are not aligned).
+#pragma pack(push, 1)
+struct MAPITEM {
+    int kind;                                   // +0x00, the id of the definition
+    int name;                                   // +0x04, STRNAME%03i of PeopleNames
+    int path;                                   // +0x08
+    int flags;                                  // +0x0c
+    VECTOR pos;                                 // +0x10
+    int scale;                                  // +0x1c
+    short unknown20;                            // +0x20
+    short unknown22;                            // +0x22
+    int unknown24;                              // +0x24
+    int unknown28;                              // +0x28
+    int unknown2c;                              // +0x2c
+    int unknown30;                              // +0x30
+    short yaw;                                  // +0x34, degrees
+    short pitch;                                // +0x36, degrees
+    short unknown38;                            // +0x38, degrees
+    short unknown3a;                            // +0x3a
+    short unknown3c;                            // +0x3c
+    short unknown3e;                            // +0x3e
+    short unknown40;                            // +0x40
+    char unknown42;                             // +0x42
+    char side;                                  // +0x43
+    char maxplayers;                            // +0x44
+    char minplayers;                            // +0x45
+    char unknown46;                             // +0x46
+    char unknown47;                             // +0x47
+    char group;                                 // +0x48
+    char unknown49;                             // +0x49
+    char unknown4a;                             // +0x4a
+    char unknown4b;                             // +0x4b, degrees
+    char unknown4c;                             // +0x4c
+    char unknown4d[0x54 - 0x4d];
+    int unknown54;                              // +0x54
+    int weapon;                                 // +0x58, STRWPNAME%03i of WPNames
+    char unknown5c[0x61 - 0x5c];
+    int unknown61;                              // +0x61
+    char unknown65[0x6d - 0x65];
+    int unknown6d;                              // +0x6d
+    int unknown71;                              // +0x71
+    char text[0x95 - 0x75];                     // +0x75
+    char unknown95;                             // +0x95
+    char unknown96;                             // +0x96
+    char unknown97;
+    short unknown98;                            // +0x98
+    char unknown9a[0x9c - 0x9a];
+    int unknown9c;                              // +0x9c
+    int unknowna0;                              // +0xa0
+    char unknowna4[0xa8 - 0xa4];
+    char unknowna8;                             // +0xa8
+    char unknowna9[0xb0 - 0xa9];
+};
+#pragma pack(pop)
+
+// Marks the bit n (not 0) of g_Unknown7143f0 as used.
+inline void SetItemBit(int n)
+{
+    if (n)
+        ((char *)g_Unknown7143f0)[n / 8] |= 1 << (n - n / 8 * 8);
+}
+
+// near: the registers of some stores to the OBJINFO.
+// 0x414d20: makes the object obj from the item of a map file. An item
+// that is not for this game (the count of players, single or
+// multiplayer, the type of game, the side) is not made. names is the text
+// of the people names and of the waypoint names.
+void InitMapItem(OBJECT *obj, MAPITEM *item, void *names)
+{
+    int idx;
+    int flags;
+    int n;
+    char key[32];
+    char **text;
+    int i;
+    int door;
+
+    memset(obj, 0, sizeof(OBJECT));
+    if (item->kind == 0x14b9) {
+        if (g_Multiplayer || (g_GameFlags & 0x20))
+            return;
+        item->kind = g_9f2574 + 0x1387;
+        OBJF(obj, int, 0x244) = g_9f2574;
+    }
+    idx = FindObjDef(item->kind);
+    flags = item->flags;
+    if ((flags & 0x10) && (!g_Multiplayer || g_MaxPlayers < item->minplayers))
+        return;
+    if ((flags & 0x20) && g_Multiplayer && g_MaxPlayers > item->maxplayers)
+        return;
+    if ((flags & 0x40) && g_Multiplayer)
+        return;
+    if ((flags & 0x80) && !g_Multiplayer)
+        return;
+    if (g_ObjDefs[idx].flags & 0x10000) {
+        if (!g_Multiplayer)
+            return;
+        if (g_GameType != 1 && g_GameType != 3 && g_GameType != 8)
+            return;
+        if (g_9f21c0 != 4)
+            return;
+    } else if (g_9f21c0 != 4 && (item->side == 3 || item->side == 4))
+        return;
+    obj->pos.x = item->pos.x;
+    obj->pos.y = item->pos.y;
+    obj->pos.z = item->pos.z;
+    obj->yaw = ((90 - item->yaw) << 16) / 360 << 16;
+    obj->pitch = (item->pitch << 16) / 360 << 16;
+    obj->side = item->side;
+    obj->group = item->group;
+    obj->pathid = item->path;
+    OBJF(obj, char, 0x285) = item->unknown95;
+    OBJF(obj, short, 0xe6) = item->unknown4c;
+    OBJF(obj, char, 0x289) = item->unknowna8;
+    obj->used = idx;
+    obj->def = &g_ObjDefs[idx];
+    if (item->unknown95)
+        SetItemBit(item->unknown95);
+    if (item->unknowna0)
+        obj->unknown164 = item->unknowna0;
+    obj->func22c = OBJF(&g_ObjDefs[idx], OBJFN, 0x10c);
+    obj->func224 = OBJF(&g_ObjDefs[idx], OBJFN, 0x12c);
+    OBJF(obj, int, 0x228) = OBJF(&g_ObjDefs[idx], int, 0x130);
+    OBJF(obj, char, 0x286) = item->unknown96;
+    obj->delay = g_Unknown715690 % 60;
+    g_Unknown715690 += 11;
+    if (item->name && names) {
+        sprintf(key, "STRNAME%03i", item->name);
+        text = text_Find(names, "PeopleNames", key);
+        if (text && *text)
+            strncpy((char *)obj + 0xc8, *text, 15);
+    }
+    if (item->flags & 0x200000)
+        obj->flags |= 0x40000000;
+    if (obj->def->flags & 0x100000) {
+        NewObjInfo(obj);
+        OBJF(obj->info, int, 0x114) = 0;
+        memset((char *)obj->info + 0x144, 0, 16);
+        OBJF(obj->info, int, 0x144) = item->unknown6d;
+        OBJF(obj->info, int, 0x148) = item->unknown71;
+        if (item->flags & 1)
+            OBJF(obj->info, int, 0x34) |= 1;
+        if (item->flags & 2)
+            OBJF(obj->info, int, 0x34) |= 2;
+        if (item->flags & 4)
+            OBJF(obj->info, int, 0x34) |= 8;
+        if (item->flags & 8)
+            OBJF(obj->info, int, 0x34) |= 4;
+        if (item->flags & 0x100)
+            OBJF(obj->info, int, 0x34) |= 0x10;
+        if (item->flags & 0x200)
+            OBJF(obj->info, int, 0x34) |= 0x20;
+        if (item->flags & 0x400)
+            OBJF(obj->info, int, 0x34) |= 0x100;
+        if (item->flags & 0x800)
+            OBJF(obj->info, int, 0x34) |= 0x200;
+        if (item->flags & 0x1000)
+            OBJF(obj->info, int, 0x34) |= 0x400;
+        if (item->flags & 0x2000)
+            OBJF(obj->info, int, 0x34) |= 0x800;
+        if (item->flags & 0x8000)
+            OBJF(obj->info, int, 0x34) |= 0x8000;
+        if (item->flags & 0x10000)
+            OBJF(obj->info, int, 0x34) |= 0x10000;
+        if (item->flags & 0x4000)
+            OBJF(obj->info, int, 0x34) |= 0x40000;
+        if (item->flags & 0x40000)
+            OBJF(obj->info, int, 0x34) |= 0x80000;
+        if (item->flags & 0x80000)
+            OBJF(obj->info, int, 0x34) |= 0x100000;
+        if (item->flags & 0x100000)
+            OBJF(obj->info, int, 0x34) |= 0x200000;
+        if (item->flags & 0x20000) {
+            obj->doormask = 0x14000000;
+            obj->speed = 0x10000;
+        }
+        OBJF(obj->info, char, 0x108) = item->unknown42;
+        OBJF(obj->info, int, 0x80) = item->unknown46;
+        OBJF(obj->info, int, 0x84) = item->unknown47;
+        if (item->unknown20) {
+            OBJF(obj->info, int, 0x90) = 100 - item->unknown20;
+            if (OBJF(obj->info, int, 0x90) < 0)
+                OBJF(obj->info, int, 0x90) = 0;
+        } else
+            OBJF(obj->info, int, 0x90) = 100;
+        if (item->unknown22) {
+            OBJF(obj->info, int, 0x94) = 100 - item->unknown22;
+            if (OBJF(obj->info, int, 0x94) < 0)
+                OBJF(obj->info, int, 0x94) = 0;
+        } else
+            OBJF(obj->info, int, 0x94) = 100;
+        OBJF(obj->info, int, 0x98) = (item->unknown24 << 16) / 100;
+        if ((OBJF(&g_MapHeader, int, 0x88) & 0x100000) && OBJF(obj->info, int, 0x98) > 0x4ccc)
+            OBJF(obj->info, int, 0x98) -= 0x2666;
+        OBJF(obj->info, int, 0x9c) = (item->unknown28 << 16) / 100;
+        if (item->unknown9c)
+            OBJF(obj->info, int, 0xa4) = item->unknown9c << 16;
+        else
+            OBJF(obj->info, int, 0xa4) = item->unknown30 << 16;
+        if (item->unknown2c)
+            OBJF(obj->info, int, 0xa8) = item->unknown2c << 16;
+        else
+            OBJF(obj->info, int, 0xa8) = item->unknown30 << 16;
+        OBJF(obj->info, int, 0xac) = item->unknown30 << 16;
+        OBJF(obj->info, int, 0x104) = (item->unknown38 << 16) / 360;
+        OBJF(obj->info, int, 0xa0) = (item->unknown4b << 8) / 360;
+        OBJF(obj->info, int, 0xb0) = item->unknown3a * 62;
+        OBJF(obj->info, int, 0xb4) = item->unknown3c * 62;
+        OBJF(obj->info, int, 0xb8) = item->unknown3e * 62;
+        OBJF(obj->info, int, 0xbc) = item->unknown40 * 62;
+        OBJF(obj->info, int, 0xc0) = item->unknown54 * 62;
+        if (item->unknown49) {
+            OBJF(obj->info, int, 0x11c) = 1;
+            OBJF(obj->info, int, 0x13c) = item->unknown49;
+            OBJF(obj->info, int, 0x140) = item->unknown4a;
+        }
+    }
+    if (item->kind == 0x1775) {
+        if (item->unknown3a)
+            OBJF(obj, int, 0x118) = item->unknown3a * 62;
+        else
+            OBJF(obj, int, 0x118) = 0;
+        OBJF(obj, int, 0x278) = item->unknown61;
+        if (item->scale)
+            obj->radius = item->scale << 16;
+        else
+            obj->radius = 0x10000;
+        obj->unknown164 = item->weapon;
+        OBJF(obj, short, 0x280) = item->unknown98;
+        sprintf(key, "STRWPNAME%03i", item->weapon);
+        text = text_Find(names, "WPNames", key);
+        if (text && *text) {
+            if (strlen(*text) > 15)
+                (*text)[15] = 0;
+            strcpy((char *)obj + 0xc8, *text);
+        }
+        if (item->flags & 0x400000)
+            OBJF(obj, char, 0x287) = 1;
+        else
+            OBJF(obj, char, 0x287) = 0;
+        OBJF(obj, char, 0x288) = 0;
+    }
+    if (item->kind == 0x17c8)
+        strncpy((char *)obj + 0x18c, item->text, 31);
+    if (item->kind == 0x1776) {
+        if (item->scale)
+            obj->radius = item->scale << 16;
+        else
+            obj->radius = 0x10000;
+        obj->unknown164 = item->weapon;
+    }
+    if (item->kind == 0x17c8)
+        obj->speed = item->unknown4a;
+    if ((g_ObjDefs[idx].category == 5 || g_ObjDefs[idx].category == 2) && (g_ObjDefs[idx].flags & 0x80)) {
+        n = g_ObjDefs[idx].numdoors;
+        for (i = 1; i <= n; i++) {
+            door = NewDoor();
+            if (i == 1)
+                obj->firstdoor = door;
+            if (door > -1) {
+                OBJF(&g_Doors[door], int, 0x00) = 0;
+                OBJF(&g_Doors[door], int, 0x04) = 0;
+                OBJF(&g_Doors[door], int, 0x0c) = OBJF(&g_ObjDefs[idx], int, 0x7a0);
+                OBJF(&g_Doors[door], int, 0x08) = OBJF(&g_ObjDefs[idx], int, 0x79c);
+                OBJF(&g_Doors[door], OBJECT *, 0x10) = obj;
+                OBJF(&g_Doors[door], int, 0x14) = i;
+            }
+        }
+    }
 }
 
 // The start function of a definition (OBJDEF+0x11c).
@@ -472,6 +760,249 @@ int LoadMapHeader(char *name, int disk)
         fclose(f);
     else
         file_CloseEx();
+    return 1;
+}
+
+// The number of a free bit of g_Unknown7143f0 (not 0), or 0.
+inline char FreeItemBit(void)
+{
+    char n = 0;
+    unsigned int i;
+    int j;
+
+    for (i = 0; i < 32; i++) {
+        for (j = 0; j < 8; j++)
+            if ((j || i) && !(((char *)g_Unknown7143f0)[i] & (1 << j))) {
+                n = (char)(i * 8 + j);
+                break;
+            }
+        if (n)
+            break;
+    }
+    return n;
+}
+
+// near: the order of the blocks and the registers.
+// 0x415f70: loads the items of a map file (from the disk with disk, else
+// from the files): the header, the items, the decorations, the markers,
+// the organics, the paths, the groups, the areas, the triggers and the
+// regions. Then it makes the items that the definitions of the items and
+// decorations attach (four names at OBJDEF+0x250). Returns 0 when the
+// file is not a "BMS" file of version 0x11 or later.
+int LoadMapItems(char *name, int disk)
+{
+    FILE *f = 0;
+    int i;
+    REGION *r;
+    int t;
+    int k;
+    OBJECT *o;
+    OBJECT *p;
+    MAPITEM item;
+    MAPITEM add;
+    char text[128];
+
+    ClearItems();
+    Nothing();
+    InitTeams();
+    if (disk) {
+        f = fopen(name, "rb");
+        if (!f)
+            return 0;
+        fread(&g_MapHeader, sizeof(g_MapHeader), 1, f);
+    } else {
+        if (!file_ExistsEx(name))
+            return 0;
+        file_OpenEx(name);
+        file_ReadEx(&g_MapHeader, sizeof(g_MapHeader));
+    }
+    if (g_MapHeader.magic[0] != 'B' || g_MapHeader.magic[1] != 'M'
+        || g_MapHeader.magic[2] != 'S' || g_MapHeader.magic[3] < 0x11) {
+        if (disk)
+            fclose(f);
+        else
+            file_CloseEx();
+        return 0;
+    }
+    if (g_MapHeader.numitems > 1200) {
+        sprintf(text, "Too many items %i (max is %i)", g_MapHeader.numitems, 1200);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.numdecos > 1200) {
+        sprintf(text, "Too many decorations %i (max is %i)", g_MapHeader.numdecos, 1200);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.nummarkers > 768) {
+        sprintf(text, "Too many markers %i (max is %i)", g_MapHeader.nummarkers, 768);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.numorganics > 256) {
+        sprintf(text, "Too many organics %i (max is %i)", g_MapHeader.numorganics, 256);
+        ShowErrorBox("Error", text);
+    }
+    if (g_MapHeader.size1) {
+        if (disk)
+            fseek(f, g_MapHeader.size1, SEEK_CUR);
+        else
+            file_SeekEx(g_MapHeader.size1, SEEK_CUR);
+    }
+    if (g_MapHeader.size2) {
+        if (disk)
+            fseek(f, g_MapHeader.size2, SEEK_CUR);
+        else
+            file_SeekEx(g_MapHeader.size2, SEEK_CUR);
+    }
+    for (i = 0; i < g_MapHeader.numitems; i++) {
+        if (disk)
+            fread(&item, 0xb0, 1, f);
+        else
+            file_ReadEx(&item, 0xb0);
+        InitMapItem(&g_ObjectsB[i], &item, 0);
+    }
+    g_NumObjectsB = g_MapHeader.numitems;
+    for (i = 0; i < g_MapHeader.numdecos; i++) {
+        if (disk)
+            fread(&item, 0xb0, 1, f);
+        else
+            file_ReadEx(&item, 0xb0);
+        InitMapItem(&g_Objects2[i], &item, 0);
+    }
+    g_NumObjects2 = g_MapHeader.numdecos;
+    for (i = 0; i < g_MapHeader.nummarkers; i++) {
+        if (disk)
+            fread(&item, 0xb0, 1, f);
+        else
+            file_ReadEx(&item, 0xb0);
+        InitMapItem(&g_PathObjects[i], &item, 0);
+    }
+    g_NumPathObjects = g_MapHeader.nummarkers;
+    for (i = 0; i < g_MapHeader.numorganics; i++) {
+        if (disk)
+            fread(&item, 0xb0, 1, f);
+        else
+            file_ReadEx(&item, 0xb0);
+        InitMapItem(&g_Objects[i], &item, 0);
+    }
+    g_NumObjects = g_MapHeader.numorganics;
+    SetMapHeader(OBJF(&g_MapHeader, int, 0x84));
+    if (disk)
+        fread(g_Paths, sizeof(PATH), 128, f);
+    else
+        file_ReadEx(g_Paths, sizeof(g_Paths));
+    for (i = 0; i < 128; i++)
+        if (g_Paths[i].count == 1)
+            g_Paths[i].flags |= 1;
+    for (i = 0; i < 64; i++) {
+        int rec[8];
+
+        if (disk)
+            fread(rec, sizeof(rec), 1, f);
+        else
+            file_ReadEx(rec, sizeof(rec));
+        OBJF(&g_Groups[i], int, -0x20) = rec[0];
+        OBJF(&g_Groups[i], int, 0x10) = rec[2];
+        OBJF(&g_Groups[i], int, 0x14) = rec[3];
+    }
+    for (i = 0; i < 32; i++) {
+        char skip[20];
+
+        if (disk)
+            fread(skip, sizeof(skip), 1, f);
+        else
+            file_ReadEx(skip, sizeof(skip));
+    }
+    for (i = 0; i < OBJF(&g_MapHeader, short, 0x240); i++) {
+        if (disk)
+            fread(&g_Areas[i], sizeof(AREA), 1, f);
+        else
+            file_ReadEx(&g_Areas[i], sizeof(AREA));
+    }
+    LoadTriggers(f);
+    if (disk)
+        fread(&g_NumRegions, 4, 1, f);
+    else
+        file_ReadEx(&g_NumRegions, 4);
+    for (i = 0; i < g_NumRegions; i++) {
+        r = &g_Regions[i];
+        if (disk)
+            fread(r, sizeof(REGION), 1, f);
+        else
+            file_ReadEx(r, sizeof(REGION));
+        if (r->x1 > r->x2) {
+            t = r->x1;
+            r->x1 = r->x2;
+            r->x2 = t;
+        }
+        if (r->y1 > r->y2) {
+            t = r->y1;
+            r->y1 = r->y2;
+            r->y2 = t;
+        }
+        if (r->z1 > r->z2) {
+            t = r->z1;
+            r->z1 = r->z2;
+            r->z2 = t;
+        }
+    }
+    if (disk)
+        fclose(f);
+    else
+        file_CloseEx();
+    for (i = 0; i < g_NumObjectsB; i++) {
+        o = &g_ObjectsB[i];
+        for (k = 0; k < 4; k++) {
+            if (!o->def || !*((char *)o->def + 0x250 + k * 0xb))
+                continue;
+            memset(&add, 0, sizeof(add));
+            if (!OBJF(o, char, 0x285)) {
+                OBJF(o, char, 0x285) = FreeItemBit();
+                SetItemBit(OBJF(o, char, 0x285));
+            }
+            p = &g_ObjectsB[g_MapHeader.numitems];
+            add.kind = OBJF(o->def, int, 0x27c + k * 4);
+            add.side = o->side;
+            add.group = (char)o->group;
+            add.unknown95 = OBJF(o, char, 0x285);
+            add.pos.x = o->pos.x;
+            add.pos.y = o->pos.y;
+            add.pos.z = o->pos.z;
+            add.yaw = (short)o->yaw;
+            add.pitch = (short)o->pitch;
+            InitMapItem(p, &add, 0);
+            g_MapHeader.numitems++;
+            p->flags = o->flags;
+            p->carrier = o;
+            OBJF(p, char, 0x284) = (char)k;
+        }
+    }
+    for (i = 0; i < g_NumObjects2; i++) {
+        o = &g_Objects2[i];
+        for (k = 0; k < 4; k++) {
+            if (!o->def || !*((char *)o->def + 0x250 + k * 0xb))
+                continue;
+            memset(&add, 0, sizeof(add));
+            if (!OBJF(o, char, 0x285)) {
+                OBJF(o, char, 0x285) = FreeItemBit();
+                SetItemBit(OBJF(o, char, 0x285));
+            }
+            p = &g_ObjectsB[g_MapHeader.numitems];
+            add.kind = OBJF(o->def, int, 0x27c + k * 4);
+            add.side = o->side;
+            add.group = (char)o->group;
+            add.unknown95 = OBJF(o, char, 0x285);
+            add.pos.x = o->pos.x;
+            add.pos.y = o->pos.y;
+            add.pos.z = o->pos.z;
+            add.yaw = (short)o->yaw;
+            add.pitch = (short)o->pitch;
+            InitMapItem(p, &add, 0);
+            g_MapHeader.numitems++;
+            p->flags = o->flags;
+            p->carrier = o;
+            OBJF(p, char, 0x284) = (char)k;
+        }
+    }
+    g_NumObjectsB = g_MapHeader.numitems;
     return 1;
 }
 
