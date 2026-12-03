@@ -11,6 +11,7 @@
 extern "C" {
 void DrawFontTextA2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
 void DrawFontTextA3(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6f30
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
 void mnu_Clip(int x0, int y0, int x1, int y1);               // 0x5382e0 (nlib.h; empty)
 }
 
@@ -54,6 +55,208 @@ void ViewPointInv(VIEWPORT *view, int *x, int *y)
 {
     *x = (*x << 10) / VIEWW(view);
     *y = *y * 768 / VIEWH(view);
+}
+
+// 0x52cf50 (near: as DrawViewLine): a line in the units of the view (1024 x 768), clipped to
+// them (Cohen-Sutherland) and drawn opaque in pixels.
+void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
+{
+    static RVERTS<2> s;
+    RVERTEX *v = s.v;
+    int c0, c1;
+    int code;
+
+    c0 = 0;
+    c1 = 0;
+    if (x0 < 0)
+        c0 = 8;
+    if (x0 > 0x3ff)
+        c0 |= 4;
+    if (y0 < 0)
+        c0 |= 2;
+    if (y0 > 0x2ff)
+        c0 |= 1;
+    if (x1 < 0)
+        c1 = 8;
+    if (x1 > 0x3ff)
+        c1 |= 4;
+    if (y1 < 0)
+        c1 |= 2;
+    if (y1 > 0x2ff)
+        c1 |= 1;
+    if (c0 & c1)
+        return;
+    if (c0 | c1) {
+        code = c0 ^ c1;
+        if (code & 8) {
+            if (c0 & 8) {
+                y0 += (0 - x0) * (y1 - y0) / (x1 - x0);
+                x0 = 0;
+            } else {
+                y1 += (0 - x1) * (y0 - y1) / (x0 - x1);
+                x1 = 0;
+            }
+        }
+        if (code & 4) {
+            if (c0 & 4) {
+                y0 += (0x3ff - x0) * (y1 - y0) / (x1 - x0);
+                x0 = 0x3ff;
+            } else {
+                y1 += (0x3ff - x1) * (y0 - y1) / (x0 - x1);
+                x1 = 0x3ff;
+            }
+        }
+        c0 = 0;
+        if (y0 < 0)
+            c0 = 2;
+        if (y0 > 0x2ff)
+            c0 |= 1;
+        c1 = 0;
+        if (y1 < 0)
+            c1 = 2;
+        if (y1 > 0x2ff)
+            c1 |= 1;
+        if (c0 & c1)
+            return;
+        code = c0 ^ c1;
+        if (code & 2) {
+            if (c0 & 2) {
+                x0 += (0 - y0) * (x1 - x0) / (y1 - y0);
+                y0 = 0;
+            } else {
+                x1 += (0 - y1) * (x0 - x1) / (y0 - y1);
+                y1 = 0;
+            }
+        }
+        if (code & 1) {
+            if (c0 & 1) {
+                x0 += (0x2ff - y0) * (x1 - x0) / (y1 - y0);
+                y0 = 0x2ff;
+            } else {
+                x1 += (0x2ff - y1) * (x0 - x1) / (y0 - y1);
+                y1 = 0x2ff;
+            }
+        }
+    }
+    ViewPoint(view, &x0, &y0);
+    ViewPoint(view, &x1, &y1);
+    if (x1 != x0 || y1 != y0) {
+        v[0].x = (float)x0;
+        v[0].y = (float)y0;
+        v[0].z = 0.5f;
+        v[0].rhw = 1.0f;
+        v[0].diffuse = color | 0xff000000;
+        v[0].specular = 0;
+        v[1].x = (float)x1;
+        v[1].y = (float)y1;
+        v[1].z = 0.5f;
+        v[1].rhw = 1.0f;
+        v[1].diffuse = v[0].diffuse;
+        v[1].specular = 0;
+        Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+        Ghw_DrawPrimitive(D3DPT_LINESTRIP, (GVERTEX *)v, 2);
+    }
+}
+
+// 0x52d2a0 (near: as DrawViewLine): a line in the units of the view, clipped to the rectangle of
+// the view, with the alpha alpha.
+void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha)
+{
+    static RVERTS<2> s;
+    RVERTEX *v = s.v;
+    int c0, c1;
+    int code;
+
+    c0 = 0;
+    c1 = 0;
+    if (x0 < VIEWCLIP(view)[0])
+        c0 = 8;
+    if (x0 > VIEWCLIP(view)[2])
+        c0 |= 4;
+    if (y0 < VIEWCLIP(view)[1])
+        c0 |= 2;
+    if (y0 > VIEWCLIP(view)[3])
+        c0 |= 1;
+    if (x1 < VIEWCLIP(view)[0])
+        c1 = 8;
+    if (x1 > VIEWCLIP(view)[2])
+        c1 |= 4;
+    if (y1 < VIEWCLIP(view)[1])
+        c1 |= 2;
+    if (y1 > VIEWCLIP(view)[3])
+        c1 |= 1;
+    if (c0 & c1)
+        return;
+    if (c0 | c1) {
+        code = c0 ^ c1;
+        if (code & 8) {
+            if (c0 & 8) {
+                y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[0];
+            } else {
+                y1 += (VIEWCLIP(view)[0] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[0];
+            }
+        }
+        if (code & 4) {
+            if (c0 & 4) {
+                y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[2];
+            } else {
+                y1 += (VIEWCLIP(view)[2] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[2];
+            }
+        }
+        c0 = 0;
+        if (y0 < VIEWCLIP(view)[1])
+            c0 = 2;
+        if (y0 > VIEWCLIP(view)[3])
+            c0 |= 1;
+        c1 = 0;
+        if (y1 < VIEWCLIP(view)[1])
+            c1 = 2;
+        if (y1 > VIEWCLIP(view)[3])
+            c1 |= 1;
+        if (c0 & c1)
+            return;
+        code = c0 ^ c1;
+        if (code & 2) {
+            if (c0 & 2) {
+                x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[1];
+            } else {
+                x1 += (VIEWCLIP(view)[1] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[1];
+            }
+        }
+        if (code & 1) {
+            if (c0 & 1) {
+                x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[3];
+            } else {
+                x1 += (VIEWCLIP(view)[3] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[3];
+            }
+        }
+    }
+    ViewPoint(view, &x0, &y0);
+    ViewPoint(view, &x1, &y1);
+    if (x1 != x0 || y1 != y0) {
+        v[0].x = (float)x0;
+        v[0].y = (float)y0;
+        v[0].z = 0.5f;
+        v[0].rhw = 1.0f;
+        v[0].diffuse = color & 0xffffff | alpha << 24;
+        v[0].specular = 0;
+        v[1].x = (float)x1;
+        v[1].y = (float)y1;
+        v[1].z = 0.5f;
+        v[1].rhw = 1.0f;
+        v[1].diffuse = v[0].diffuse;
+        v[1].specular = 0;
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        Ghw_DrawPrimitive(D3DPT_LINESTRIP, (GVERTEX *)v, 2);
+    }
 }
 
 // 0x52d600: a line in pixels, clipped to the rectangle of the view
@@ -144,6 +347,191 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
     }
 }
 
+// 0x52d850 (near: as DrawViewLine): DrawViewLine again (its own static
+// vertex).
+void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
+{
+    static GVERTEX v;
+    int c0, c1;
+    int code;
+
+    c0 = 0;
+    c1 = 0;
+    if (x0 < VIEWCLIP(view)[0])
+        c0 = 8;
+    if (x0 > VIEWCLIP(view)[2])
+        c0 |= 4;
+    if (y0 < VIEWCLIP(view)[1])
+        c0 |= 2;
+    if (y0 > VIEWCLIP(view)[3])
+        c0 |= 1;
+    if (x1 < VIEWCLIP(view)[0])
+        c1 = 8;
+    if (x1 > VIEWCLIP(view)[2])
+        c1 |= 4;
+    if (y1 < VIEWCLIP(view)[1])
+        c1 |= 2;
+    if (y1 > VIEWCLIP(view)[3])
+        c1 |= 1;
+    if (c0 & c1)
+        return;
+    if (c0 | c1) {
+        code = c0 ^ c1;
+        if (code & 8) {
+            if (c0 & 8) {
+                y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[0];
+            } else {
+                y1 += (VIEWCLIP(view)[0] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[0];
+            }
+        }
+        if (code & 4) {
+            if (c0 & 4) {
+                y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[2];
+            } else {
+                y1 += (VIEWCLIP(view)[2] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[2];
+            }
+        }
+        c0 = 0;
+        if (y0 < VIEWCLIP(view)[1])
+            c0 = 2;
+        if (y0 > VIEWCLIP(view)[3])
+            c0 |= 1;
+        c1 = 0;
+        if (y1 < VIEWCLIP(view)[1])
+            c1 = 2;
+        if (y1 > VIEWCLIP(view)[3])
+            c1 |= 1;
+        if (c0 & c1)
+            return;
+        code = c0 ^ c1;
+        if (code & 2) {
+            if (c0 & 2) {
+                x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[1];
+            } else {
+                x1 += (VIEWCLIP(view)[1] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[1];
+            }
+        }
+        if (code & 1) {
+            if (c0 & 1) {
+                x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[3];
+            } else {
+                x1 += (VIEWCLIP(view)[3] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[3];
+            }
+        }
+    }
+    if (x1 != x0 || y1 != y0) {
+        Ghw_SetColor(color);
+        Ghw_LineXY(x0, y0, x1, y1);
+    }
+}
+
+// 0x52daa0 (near: as DrawViewLine): a line in pixels, clipped to the rectangle of the view, with
+// the alpha alpha.
+void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha)
+{
+    static RVERTS<2> s;
+    RVERTEX *v = s.v;
+    int c0, c1;
+    int code;
+
+    c0 = 0;
+    c1 = 0;
+    if (x0 < VIEWCLIP(view)[0])
+        c0 = 8;
+    if (x0 > VIEWCLIP(view)[2])
+        c0 |= 4;
+    if (y0 < VIEWCLIP(view)[1])
+        c0 |= 2;
+    if (y0 > VIEWCLIP(view)[3])
+        c0 |= 1;
+    if (x1 < VIEWCLIP(view)[0])
+        c1 = 8;
+    if (x1 > VIEWCLIP(view)[2])
+        c1 |= 4;
+    if (y1 < VIEWCLIP(view)[1])
+        c1 |= 2;
+    if (y1 > VIEWCLIP(view)[3])
+        c1 |= 1;
+    if (c0 & c1)
+        return;
+    if (c0 | c1) {
+        code = c0 ^ c1;
+        if (code & 8) {
+            if (c0 & 8) {
+                y0 += (VIEWCLIP(view)[0] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[0];
+            } else {
+                y1 += (VIEWCLIP(view)[0] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[0];
+            }
+        }
+        if (code & 4) {
+            if (c0 & 4) {
+                y0 += (VIEWCLIP(view)[2] - x0) * (y1 - y0) / (x1 - x0);
+                x0 = VIEWCLIP(view)[2];
+            } else {
+                y1 += (VIEWCLIP(view)[2] - x1) * (y0 - y1) / (x0 - x1);
+                x1 = VIEWCLIP(view)[2];
+            }
+        }
+        c0 = 0;
+        if (y0 < VIEWCLIP(view)[1])
+            c0 = 2;
+        if (y0 > VIEWCLIP(view)[3])
+            c0 |= 1;
+        c1 = 0;
+        if (y1 < VIEWCLIP(view)[1])
+            c1 = 2;
+        if (y1 > VIEWCLIP(view)[3])
+            c1 |= 1;
+        if (c0 & c1)
+            return;
+        code = c0 ^ c1;
+        if (code & 2) {
+            if (c0 & 2) {
+                x0 += (VIEWCLIP(view)[1] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[1];
+            } else {
+                x1 += (VIEWCLIP(view)[1] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[1];
+            }
+        }
+        if (code & 1) {
+            if (c0 & 1) {
+                x0 += (VIEWCLIP(view)[3] - y0) * (x1 - x0) / (y1 - y0);
+                y0 = VIEWCLIP(view)[3];
+            } else {
+                x1 += (VIEWCLIP(view)[3] - y1) * (x0 - x1) / (y0 - y1);
+                y1 = VIEWCLIP(view)[3];
+            }
+        }
+    }
+    if (x1 != x0 || y1 != y0) {
+        v[0].x = (float)x0;
+        v[0].y = (float)y0;
+        v[0].z = 0.5f;
+        v[0].rhw = 1.0f;
+        v[0].diffuse = color & 0xffffff | alpha << 24;
+        v[0].specular = 0;
+        v[1].x = (float)x1;
+        v[1].y = (float)y1;
+        v[1].z = 0.5f;
+        v[1].rhw = 1.0f;
+        v[1].diffuse = v[0].diffuse;
+        v[1].specular = 0;
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)v, 2);
+    }
+}
+
 // 0x52dd90: a text at a point of the view; align is 0 (left), 1 or 2.
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align)
 {
@@ -227,6 +615,62 @@ void DrawViewTextA(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fo
     case 0:
         DrawFontTextA(font, x, y, text, color, 1);
         break;
+    }
+}
+
+// The integer square root, rounded by the FPU (objtype.h's ISqrt).
+inline int ViewSqrt(int n)
+{
+    __asm {
+        fild n
+        fsqrt
+        fistp n
+    }
+    return n;
+}
+
+// 0x52e0a0 (near: the stack slots of the inline FixedMul and ViewSqrt;
+// retail keeps j and the angle in memory): a circle of the view
+// (terrain.cpp's MAPCIRCLE): filled with
+// lines in the colour fill when fill is set, then its outline in color
+// when color is set.
+void DrawViewCircle(VIEWPORT *view, VIEWCIRCLE *c)
+{
+    int x, y, r;
+    int n, step, j, ang;
+    int rs, rc;
+    int px, py, ox, oy;
+
+    x = c->x;
+    y = c->y;
+    r = c->radius;
+    if (c->fill) {
+        int rr, i, h;
+        rr = FixedMul(r << 16, r << 16);
+        for (i = -r; i < r; i++) {
+            h = (ViewSqrt(rr - FixedMul(i << 16, i << 16)) + 0x40) >> 8;
+            DrawViewLineC(view, x - h, i + y, c->a, x + h, i + y, c->a, c->fill);
+        }
+    }
+    if (c->color) {
+        n = (int)(c->radius * 4.18879f);
+        if (!n)
+            n = 1;
+        step = ((0x10000000 / n) << 4) + 1;
+        rs = r << 16;
+        rc = rs;
+        ang = 0;
+        for (j = 0; j <= n; j++) {
+            int s, co;
+            SinCos(ang, &s, &co);
+            px = ((FixedMul(s >> 6, rs) + 0x8000) >> 16) + x;
+            py = ((FixedMul(co >> 6, rc) + 0x8000) >> 16) + y;
+            if (j > 0)
+                DrawViewLineC(view, px, py, c->a, ox, oy, c->a, c->color);
+            ang += step;
+            ox = px;
+            oy = py;
+        }
     }
 }
 
