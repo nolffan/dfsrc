@@ -96,7 +96,7 @@ void SinkObject(void);                                       // 0x46d520 (terrai
 void Unknown46d950(void);                                    // 0x46d950 (terrain.cpp)
 void DoorModelFns(void);                                     // 0x46d580 (terrain.cpp)
 void PartUpdate(void);                                       // 0x46c780 (terrain.cpp)
-void Unknown46cc40(void);                                    // 0x46cc40 (terrain.cpp)
+void RideCarrier(void);                                    // 0x46cc40 (terrain.cpp)
 void SoldierInit2(void);                                     // 0x477310 (bms.cpp)
 void SoldierUpdate2(void);                                   // 0x477350 (bms.cpp)
 void PlayerSoldierUpdate(void);                              // 0x47ca90 (bms.cpp)
@@ -123,7 +123,7 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "peng", OFN(Unknown46d950), 0 },
     { "door", OFN(DoorModelFns), 0 },
     { "towr", OFN(PartUpdate), 0 },
-    { "genx", OFN(Unknown46cc40), 0 },
+    { "genx", OFN(RideCarrier), 0 },
     { "org0", OFN(SoldierInit2), 0 },
     { "org1", OFN(SoldierUpdate2), 0 },
     { "org2", OFN(PlayerSoldierUpdate), 0 },

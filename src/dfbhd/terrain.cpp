@@ -94,6 +94,9 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void DeathEffectUpdate(OBJECT *obj, int event, int arg);
 
 void FloatOnCarrier(OBJECT *obj);
+void RideCarrier(OBJECT *obj);
+void RideCarrier2(OBJECT *obj);
+void FallObject(OBJECT *obj);                                // 0x473490 (bms.cpp)
 void LiftUpdate(OBJECT *obj, int event, int arg);
 void SinkObject(OBJECT *obj);
 void DoorModelFns(OBJECT *obj);
@@ -548,6 +551,197 @@ void DeathEffectUpdate(OBJECT *obj, int event, int arg)
         SpawnNamedEffect(obj, 0, OBJMATRIX(obj).m[3], OBJMATRIX(obj).m[7], OBJMATRIX(obj).m[11], obj->def->effect);
         obj->func224 = 0;
         FIELD(obj, 0x228, int) = 0;
+    }
+}
+
+// 0x46cc40: obj rests on the object that carries it (OBJECT+0x13c): it
+// moves and turns with it (from the place of the carrier in the last
+// frame, OBJECT+0x54). When the carrier sinks (its flag 4), obj falls.
+// near: retail keeps rz in edi over the calls of SinCos2 (registers).
+void RideCarrier(OBJECT *obj)
+{
+    OBJECT *c;
+    VECTOR *pos;
+    int dx;
+    int dy;
+    int dz;
+    int dyaw;
+    int dpitch;
+    int droll;
+    int rx;
+    int ry;
+    int rz;
+    int t;
+    int sy;
+    int cy;
+    int sp;
+    int cp;
+    int sr;
+    int cr;
+
+    pos = &obj->pos;
+    FIELD(obj, 0x54, PLACE) = *(PLACE *)pos;
+    c = obj->carrier;
+    if (c) {
+        dyaw = c->yaw - FIELD(c, 0x60, int);
+        dpitch = c->pitch - FIELD(c, 0x64, int);
+        droll = c->roll - FIELD(c, 0x68, int);
+        dx = c->pos.x - FIELD(c, 0x54, int);
+        dy = c->pos.y - FIELD(c, 0x58, int);
+        dz = c->pos.z - FIELD(c, 0x5c, int);
+        if (dx || dy || dz) {
+            pos->x += dx;
+            obj->pos.y += dy;
+            obj->pos.z += dz;
+        }
+        if (droll || dpitch || dyaw) {
+            rx = ((pos->x - c->pos.x) << 8) + 0x7f;
+            ry = ((obj->pos.y - c->pos.y) << 8) + 0x7f;
+            rz = ((obj->pos.z - c->pos.z) << 8) + 0x7f;
+            SinCos2(FIELD(c, 0x60, int), &sy, &cy);
+            SinCos2(FIELD(c, 0x64, int), &sp, &cp);
+            SinCos2(FIELD(c, 0x68, int), &sr, &cr);
+            sy = -sy;
+            sp = -sp;
+            sr = -sr;
+            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
+            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
+            rx = t;
+            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
+            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
+            rx = t;
+            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
+            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
+            ry = t;
+            SinCos2(c->roll, &sr, &cr);
+            SinCos2(c->pitch, &sp, &cp);
+            SinCos2(c->yaw, &sy, &cy);
+            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
+            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
+            ry = t;
+            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
+            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
+            rx = t;
+            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
+            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
+            rx = t;
+            obj->pos.x = (rx >> 8) + c->pos.x;
+            obj->pos.y = (ry >> 8) + c->pos.y;
+            obj->pos.z = (rz >> 8) + c->pos.z;
+            obj->yaw += dyaw;
+            SinCos2(c->yaw - FIELD(obj, 0x60, int), &sy, &cy);
+            obj->pitch += FixedMul22(cy, dpitch) - FixedMul22(sy, droll);
+            obj->roll += FixedMul22(sy, dpitch) + FixedMul22(cy, droll);
+        }
+        if (c->flags & 4) {
+            FIELD(obj, 0x125, char) = 1;
+            obj->func224 = (OBJFN)FallObject;
+            FIELD(obj, 0x228, int) = 0;
+            obj->vel.z = -0x4000;
+            obj->carrier = 0;
+        }
+    }
+    if (obj->flags & 0x80000) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJMATRIX(obj), &obj->place);
+    }
+    if (!(obj->flags & 0xc) && g_Unknowna0224c)
+        PlayAmbientSounds(obj);
+}
+
+// 0x46d010: as RideCarrier, for an object whose matrix is made again only
+// when it moves (the flag 0x80000 of OBJECT+0x20 is cleared).
+// near: as RideCarrier (registers).
+void RideCarrier2(OBJECT *obj)
+{
+    OBJECT *c;
+    VECTOR *pos;
+    int dx;
+    int dy;
+    int dz;
+    int dyaw;
+    int dpitch;
+    int droll;
+    int rx;
+    int ry;
+    int rz;
+    int t;
+    int sy;
+    int cy;
+    int sp;
+    int cp;
+    int sr;
+    int cr;
+
+    pos = &obj->pos;
+    FIELD(obj, 0x54, PLACE) = *(PLACE *)pos;
+    c = obj->carrier;
+    if (c) {
+        dyaw = c->yaw - FIELD(c, 0x60, int);
+        dpitch = c->pitch - FIELD(c, 0x64, int);
+        droll = c->roll - FIELD(c, 0x68, int);
+        dx = c->pos.x - FIELD(c, 0x54, int);
+        dy = c->pos.y - FIELD(c, 0x58, int);
+        dz = c->pos.z - FIELD(c, 0x5c, int);
+        if (dx || dy || dz) {
+            pos->x += dx;
+            obj->pos.y += dy;
+            obj->pos.z += dz;
+            obj->flags &= ~0x80000;
+        }
+        if (droll || dpitch || dyaw) {
+            rx = ((pos->x - c->pos.x) << 8) + 0x7f;
+            ry = ((obj->pos.y - c->pos.y) << 8) + 0x7f;
+            rz = ((obj->pos.z - c->pos.z) << 8) + 0x7f;
+            SinCos2(FIELD(c, 0x60, int), &sy, &cy);
+            SinCos2(FIELD(c, 0x64, int), &sp, &cp);
+            SinCos2(FIELD(c, 0x68, int), &sr, &cr);
+            sy = -sy;
+            sp = -sp;
+            sr = -sr;
+            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
+            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
+            rx = t;
+            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
+            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
+            rx = t;
+            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
+            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
+            ry = t;
+            SinCos2(c->roll, &sr, &cr);
+            SinCos2(c->pitch, &sp, &cp);
+            SinCos2(c->yaw, &sy, &cy);
+            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
+            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
+            ry = t;
+            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
+            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
+            rx = t;
+            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
+            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
+            rx = t;
+            obj->pos.x = (rx >> 8) + c->pos.x;
+            obj->pos.y = (ry >> 8) + c->pos.y;
+            obj->pos.z = (rz >> 8) + c->pos.z;
+            obj->yaw += dyaw;
+            SinCos2(c->yaw - FIELD(obj, 0x60, int), &sy, &cy);
+            obj->pitch += FixedMul22(cy, dpitch) - FixedMul22(sy, droll);
+            obj->roll += FixedMul22(sy, dpitch) + FixedMul22(cy, droll);
+            obj->flags &= ~0x80000;
+        }
+    }
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJMATRIX(obj), &obj->place);
+        obj->flags |= 0x80000;
     }
 }
 

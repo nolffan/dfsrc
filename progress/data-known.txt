@@ -928,9 +928,6 @@ dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	MAINTAIN_SPEED
 dfbhd.exe	retail	METERS
-dfbhd.exe	retail	METIPADDRESS
-dfbhd.exe	retail	METIPPORT
-dfbhd.exe	retail	METLABEL
 dfbhd.exe	retail	METPROTOCOL %ld\r\n
 dfbhd.exe	retail	MF_Light
 dfbhd.exe	retail	MIDDLE
@@ -1017,8 +1014,6 @@ dfbhd.exe	retail	PFoil
 dfbhd.exe	retail	PLANE
 dfbhd.exe	retail	POSITIONINTERPOLATE
 dfbhd.exe	retail	POSITIONRELATIVE
-dfbhd.exe	retail	POSTIPADDRESS
-dfbhd.exe	retail	POSTIPPORT
 dfbhd.exe	retail	PREPARE_FOR_RESTEST
 dfbhd.exe	retail	PRE_CONNECTED
 dfbhd.exe	retail	PRE_VERIFYING
@@ -1482,9 +1477,6 @@ dfbhd.exe	retail	bMPScoreL
 dfbhd.exe	retail	bMPScoreR
 dfbhd.exe	retail	bad allocation
 dfbhd.exe	retail	bad kill zone type
-dfbhd.exe	retail	bad param or can't launch thread
-dfbhd.exe	retail	bad param, not received packet data, or can't allocate memory!
-dfbhd.exe	retail	bad param, or can't allocate memory, or can't create socket
 dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	basealphavalue
 dfbhd.exe	retail	basetime
@@ -1803,7 +1795,6 @@ dfbhd.exe	retail	nogravity
 dfbhd.exe	retail	nosmoke
 dfbhd.exe	retail	novaworld.net
 dfbhd.exe	retail	num_doors
-dfbhd.exe	retail	nwgate: 
 dfbhd.exe	retail	object
 dfbhd.exe	retail	open_rate
 dfbhd.exe	retail	orbital_axis
@@ -2018,12 +2009,10 @@ dfbhd.exe	retail	texm3x3vspec
 dfbhd.exe	retail	texreg2ar
 dfbhd.exe	retail	texreg2gb
 dfbhd.exe	retail	texreg2rgb
-dfbhd.exe	retail	text_default
 dfbhd.exe	retail	textid
 dfbhd.exe	retail	tgrenade
 dfbhd.exe	retail	ticks
 dfbhd.exe	retail	timeofday
-dfbhd.exe	retail	timeout!
 dfbhd.exe	retail	title
 dfbhd.exe	retail	too few params
 dfbhd.exe	retail	tracerRate

@@ -6,6 +6,7 @@
 
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "action.h"
 #include "world.h"
 #include "session.h"
@@ -49,6 +50,10 @@ int GroundHeight(int x, int y);                              // 0x5409a0
 void TouchObject(OBJECT *obj);                               // 0x441a80 (dlgitems.cpp)
 void UntouchObject(OBJECT *obj);                             // 0x441ab0 (dlgitems.cpp)
 void Report(char *text, int color, int time);                // 0x462eb0
+void Unknown487650(void);
+
+void GetTrigValues4458f0(int *a, int *b);                    // 0x4458f0 (trigger.h)
+void PlayRadio(int sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp: a SOUNDFILE *)
 }
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910 (items.cpp), 128 waypoints
@@ -62,6 +67,36 @@ extern PLAYERSTATE g_PlayerState;                             // 0x96c290
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_RangeSound;                                     // 0xa02024
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_Unknown9f3730;                                  // 0x9f3730 (gameloop.cpp), a count of frames
+extern int g_9eaaa8;                                         // 0x9eaaa8 (not defined yet)
+extern int g_96c768;                                         // 0x96c768 (player.cpp)
+extern int g_Snd_OCV_PASSWAYPNT;                             // 0xa0206c (dbf.cpp)
+// The functions that run when the views stop (after the views).
+extern void (*g_ViewDone)(void);                             // 0x96b670 (not defined yet)
+extern void (*g_View2Done)(void);                            // 0x96c288 (not defined yet)
+
+// The fields of g_PlayerState in its gap 0x96c418..0x96c42c (player.h
+// does not name them: their names change DrawTeamLine 0x51a010).
+#define PS_UNKNOWN188 FIELD(&g_PlayerState, 0x188, unsigned int) // 0x96c418, an angle within 45 degrees
+#define PS_UNKNOWN190 FIELD(&g_PlayerState, 0x190, int)          // 0x96c420, counts down by 2
+#define PS_UNKNOWN194 FIELD(&g_PlayerState, 0x194, int)          // 0x96c424, counts down by 2
+#define PS_UNKNOWN198 FIELD(&g_PlayerState, 0x198, int)          // 0x96c428, counts down by 4
+
+// A kick of the view goes back to 0 by 0x80 each frame.
+#define RECOILBACK(v) \
+    if (v) { \
+        if ((v) > 0) { \
+            (v) -= 0x80; \
+            if ((v) < 0) \
+                (v) = 0; \
+        } else { \
+            (v) += 0x80; \
+            if ((v) > 0) \
+                (v) = 0; \
+        } \
+    }
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
@@ -185,6 +220,133 @@ void ChangeRange(int delta)
         if (old != w->unknown08)
             g_PlayerState.player->pitch += w->unknown08 - old;
     }
+}
+
+// 0x487650: the view of the player in each frame: the scope of the weapon
+// comes up or goes down with the flag 0x8000000 of the player (the view
+// g_View; the function g_ViewDone when it stops), the view g_View2, the
+// kick and the counts of the view go back, and the object that the player
+// selects (g_PlayerState.unknown240: in a game of the type 2, the next one
+// when the player is at it). (Our name: PlayerViewFrame; clientmsg.cpp
+// calls it Unknown487650.)
+// near: retail keeps the found flag in the zero register ebx without a new
+// xor, and the object in esi (registers).
+void Unknown487650(void)
+{
+    OBJECT *p;
+    OBJECT *o;
+    WEAPON *w;
+    WEAPONDEF *def;
+    int i;
+    unsigned int dx;
+    unsigned int dy;
+    unsigned int d;
+    int a;
+    int b;
+
+    if (!g_PlayerState.player || !g_9f2194)
+        return;
+    w = CURWEAPON(g_PlayerState.player);
+    if (w && (def = w->def) != 0 && FIELD(def, 0, int) == 2 && !g_View.moving) {
+        if ((g_PlayerState.player->flags & 0x8000000) && g_View.start == 1) {
+            g_View.Move(15, (VECTOR *)((char *)def + 0x7c), (PLACE *)((char *)def + 0x94));
+            g_View.start = 0;
+        } else if (!(g_PlayerState.player->flags & 0x8000000) && !g_View.start) {
+            g_View.Move(15, (VECTOR *)((char *)def + 0x94), (PLACE *)((char *)def + 0x7c));
+            g_View.start = 1;
+        }
+    }
+    if (g_View.moving) {
+        g_View.Step();
+        if (!g_View.moving) {
+            if (g_ViewDone)
+                g_ViewDone();
+            g_ViewDone = 0;
+            g_PlayerState.unknown150 = g_View.zoom != 0;
+        }
+    }
+    if (g_View2.moving) {
+        g_View2.Step();
+        if (!g_View2.moving) {
+            if (g_View2Done)
+                g_View2Done();
+            g_View2Done = 0;
+        }
+    }
+    o = g_PlayerState.unknown184;
+    if (o && ((o->flags & 4) || !o->used || !o->def || o->unknown134 != (int)g_PlayerState.player))
+        g_PlayerState.unknown184 = 0;
+    if (PS_UNKNOWN188 > 0x20000000 && PS_UNKNOWN188 < 0x80000000)
+        PS_UNKNOWN188 = 0x20000000;
+    else if (PS_UNKNOWN188 > 0x80000000 && PS_UNKNOWN188 < 0xdfffffff)
+        PS_UNKNOWN188 = 0xdfffffff;
+    if (PS_UNKNOWN190 > 1)
+        PS_UNKNOWN190 -= 2;
+    else
+        PS_UNKNOWN190 = 0;
+    if (PS_UNKNOWN198 > 3)
+        PS_UNKNOWN198 -= 4;
+    else
+        PS_UNKNOWN198 = 0;
+    if (PS_UNKNOWN194 > 1)
+        PS_UNKNOWN194 -= 2;
+    else
+        PS_UNKNOWN194 = 0;
+    if (g_PlayerState.unknown19c > 1) {
+        g_PlayerState.unknown19c--;
+        if (g_PlayerState.unknown19c < 0xc4)
+            g_PlayerState.unknown19c = 0xc4;
+    }
+    RECOILBACK(g_PlayerState.recoil.x);
+    RECOILBACK(g_PlayerState.recoil.y);
+    RECOILBACK(g_PlayerState.recoil.z);
+    if (g_PlayerState.unknown23c > 1 && g_GameType == 2) {
+        o = (OBJECT *)g_PlayerState.unknown240;
+        if (!o || FIELD(o, 0x280, short) < 0) {
+            GetTrigValues4458f0(&a, &b);
+            if (o) {
+                int found = 0;
+
+                for (i = 0; i < 4; i++) {
+                    if (FIELD(o, 0x278 + i, char)) {
+                        if (!(a & (1 << (i + 1))))
+                            goto done;
+                        found = 1;
+                    }
+                }
+                p = g_PlayerState.player;
+                dx = abs(p->pos.x - o->pos.x);
+                dy = abs(p->pos.y - o->pos.y);
+                if (found) {
+                    CycleCamera(1);
+                    goto done;
+                }
+                if (dx > o->size && dy > o->size)
+                    goto done;
+                if ((int)dx > (int)dy)
+                    d = dx + ((int)dy >> 1);
+                else
+                    d = dy + ((int)dx >> 1);
+                if (d >= o->size)
+                    goto done;
+                if (o == g_PlayerState.objects[g_PlayerState.unknown23c - 1])
+                    goto done;
+                CycleCamera(1);
+                if (g_9f2194)
+                    PlayRadio(g_Snd_OCV_PASSWAYPNT, &g_PlayerState.player->pos);
+            } else
+                g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+        }
+    } else if (g_PlayerState.unknown23c == 1)
+        g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+    else if (!g_PlayerState.unknown240)
+        g_PlayerState.unknown240 = (int)g_PlayerState.objects[0];
+done:
+    UpdateFades();
+    if (g_96c768)
+        g_96c768--;
+    if (!g_Multiplayer && !g_9f3710)
+        g_9eaaa8 = g_Unknown9f3730;
 }
 
 // 0x487f30: the next (dir >= 0) or the previous camera of the player

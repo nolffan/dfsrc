@@ -417,7 +417,7 @@ int FindObjDef(int id);                                      // 0x466cc0
 OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930 (savegame.cpp)
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void ResetObjects(void);                                     // 0x4742a0 (bms.cpp)
-void Unknown4730e0(OBJECT *obj, int event, int arg);         // 0x4730e0
+void ThrownMove(OBJECT *obj, int event, int arg);         // 0x4730e0
 }
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
@@ -452,7 +452,7 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     o.pitch = 0;
     o.side = pl->obj->side;
     o.unknown134 = (int)pl->obj;
-    o.func224 = Unknown4730e0;
+    o.func224 = ThrownMove;
     SinCos2(yaw, &ysin, &ycos);
     SinCos2(pitch, &psin, &pcos);
     o.vel.x = FixedMul22(FixedMul22(0x2000, pcos), ycos);

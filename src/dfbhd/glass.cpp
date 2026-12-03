@@ -47,6 +47,8 @@ void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n);
 void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out);
 void RoundHitWater(OBJECT *r, int x, int y, int z);
 void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
+void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out, int *flags);
+void PartHitSound(OBJECT *obj, int part, int unused, VECTOR *pos); // 0x43cc60 (savegame.cpp)
 int GroundHeight(int x, int y);                              // 0x5409a0 (polytrnmp.cpp)
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (polytrnmp.cpp)
@@ -54,6 +56,13 @@ void MapCrater(int x, int y, int kind);                      // 0x5432e0 (tiles.
 int RoundDamage(OBJECT *r, OBJECT *obj, char *hit);          // 0x4907e0 (rounds.cpp)
 void RoundLoseEnergy(int loss, OBJECT *r);                   // 0x4905f0 (rounds.cpp)
 void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
+struct MATLOSS {
+    int material;
+    int loss;
+};
+extern MATLOSS g_MatLoss[5];                                 // 0x63d060 (rounds.cpp)
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
 void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
@@ -237,6 +246,109 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
     }
     r->delay = 0;
     EndRound(r);
+}
+
+// 0x491060: the round r hits the vehicle (kind 1) or the static thing of
+// hit (its number at +0x78) at x, y, z. A round that flew less than the
+// time of its ammunition (+0x0c) ends. Else the thing gets its velocity,
+// r loses the energy of the material (+0x58) and a static thing of the
+// category 5 the part (+0x7c); the impact (a copy of r a little back,
+// at its plane), the damage, the mark, and the end of r. *out is 1 while
+// r goes on.
+// near: our compiler merges the two inlined copies of EndRound (retail
+// keeps both: the first with a zero in edi and its own epilogue).
+void RoundHitThing(OBJECT *r, int x, int y, int z, int kind, char *hit, int *out, int *flags)
+{
+    AMMODEF *a;
+    OBJECT *obj;
+    int mat;
+    int len;
+    int dx;
+    int dy;
+    int dz;
+    float fx;
+    float fy;
+    float fz;
+    int i;
+    PLACE pl;
+    IMPACT e;
+    OBJECT copy;
+
+    a = GetAmmoDef(r->wantspeed);
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.pos.z = z;
+    pl.angle.y = r->angle.y;
+    pl.angle.z = r->angle.z;
+    pl.angle.x = r->angle.x;
+    if (r->anim - r->delay < FIELD(a, 0xc, int)) {
+        EndRound(r);
+        return;
+    }
+    if (kind == 1)
+        obj = &g_Objects2[FIELD(hit, 0x78, int)];
+    else
+        obj = &g_ObjectsB[FIELD(hit, 0x78, int)];
+    if (obj && obj->def) {
+        mat = FIELD(hit, 0x58, int);
+        if (obj->info)
+            *(PLACE *)((char *)obj->info + 0xd8) = *(PLACE *)r->motion;
+        for (i = 0; i < 5; i++) {
+            if (g_MatLoss[i].material == mat) {
+                RoundLoseEnergy(g_MatLoss[i].loss, r);
+                break;
+            }
+        }
+        if (mat == 0xf && !(obj->flags & 8) && obj->def->category == 5) {
+            PartHitSound(obj, FIELD(hit, 0x7c, int), (int)flags, &pl.pos);
+            obj->hitmask |= 1 << FIELD(hit, 0x7c, int);
+            if (FIELD(r, 0xd8, int) & 0x1c0000)
+                *out = 1;
+        }
+        if (r->delay > 0)
+            *out = 1;
+        dz = -r->vel.z;
+        dy = -r->vel.y;
+        dx = -r->vel.x;
+        fz = (float)dz;
+        fy = (float)dy;
+        fx = (float)dx;
+        len = (int)sqrt(fx * fx + fy * fy + fz * fz);
+        if (len) {
+            dx = FixedDiv(dx, len);
+            dy = FixedDiv(dy, len);
+            dz = FixedDiv(dz, len);
+        } else {
+            dz = 0;
+            dy = 0;
+            dx = 0;
+        }
+        e.unknown00 = (int)hit;
+        e.unknown04 = (int)obj;
+        e.pos.x = x;
+        e.pos.y = y;
+        e.pos.z = z;
+        e.unknown18 = (int)&copy;
+        copy = *r;
+        copy.pos.x += dx;
+        copy.pos.y += dy;
+        copy.pos.z += dz;
+        e.flags = 0xc0000200;
+        FindObjectPlane(&copy);
+        AmmoEffect(a, mat + 4, &e);
+        if (obj == g_PlayerState.player)
+            AmmoEffect(a, 2, &e);
+    }
+    if (RoundDamage(r, obj, hit)) {
+        r->delay = 0;
+        if (FIELD(a, 0x38, short)) {
+            AddHole2((OBJECT *)a, &pl, r->unknown134, (int)obj, r->unknown15e, 0, 0, 0);
+            r->delay = 0;
+        }
+    } else
+        *out = 0;
+    if (r->delay <= 0)
+        EndRound(r);
 }
 
 // 0x491490: the round r hits the object of hit (its number at +0x78) at

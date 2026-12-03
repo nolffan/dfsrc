@@ -41,10 +41,10 @@ int Unknown48e2c0(struct ROUNDREQ *req);                     // 0x48e2c0 (rounds
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
-VECTOR *Unknown48eed0(VECTOR *out, OBJECT *obj, HITRAY2 *ray, OBJECT *model); // 0x48eed0 (rounds.cpp)
+VECTOR *RoundRicochet(VECTOR *out, OBJECT *obj, HITRAY2 *ray, OBJECT *model); // 0x48eed0 (rounds.cpp)
 void InitObject(OBJECT *obj);                                // 0x466ee0
 void Unknown415740(OBJECT *obj);                             // 0x415740 (items.cpp)
-void Unknown46d010(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
+void RideCarrier2(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
 void MsgRound(int from, struct MSGROUND *msg);
 int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50 (dlgitems.cpp)
 }
@@ -354,7 +354,7 @@ void MsgRound(int from, MSGROUND *m)
             r->delay = 1;
             r->flags &= ~0x10000;
             if (obj->carrier)
-                obj->func224 = Unknown46d010;
+                obj->func224 = RideCarrier2;
             else
                 obj->func224 = 0;
             found = 1;
@@ -379,7 +379,7 @@ void MsgRound(int from, MSGROUND *m)
     obj->holder = 0;
     obj->carrier = holder;
     if (holder)
-        obj->func224 = Unknown46d010;
+        obj->func224 = RideCarrier2;
     else
         obj->func224 = 0;
     SetRoundPlace(obj, m);
@@ -433,7 +433,7 @@ int SlideOnCarrier(OBJECT *obj, int turn)
     }
     if (RayModels(obj->carrier, 1, &ray, 1) || ray.t >= 0x400)
         return 0;
-    v = *Unknown48eed0(&tmp, obj, &ray, obj->carrier);
+    v = *RoundRicochet(&tmp, obj, &ray, obj->carrier);
     FIELD(obj, 0x125, char)++;
     x = v.x;
     y = v.y;

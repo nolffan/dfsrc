@@ -784,6 +784,7 @@ extern "C" struct MOUSESTATE g_Mouse;                        // 0xf655e0 (nlib.h
 #define g_JoyButtons (*(unsigned int *)((char *)&g_Mouse + 8)) // 0xf655e8, g_Mouse.buttons
 extern int g_Frame;                                          // 0x9f374c
 int g_FireReadyFrame;                                        // 0x96c764
+int g_96c768;                                                // 0x96c768 (waypoint.cpp), counts down
 int g_96c76c;                                                // 0x96c76c (clientmsg.cpp)
 // 60 weapon slots (WPNSLOT, 0x28 bytes; dcb.cpp): to 0x96d0d4.
 char g_96c774[0x960];                                        // 0x96c774
