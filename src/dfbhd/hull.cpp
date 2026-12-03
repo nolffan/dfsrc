@@ -49,7 +49,43 @@ struct HULLUNKNOWN {
 };
 HULLUNKNOWN g_HullUnknown;                                   // (0x4f37f0)
 
-extern HULLTYPE g_HullTypes[];                               // 0x64ae78
+extern int g_Snd_IMP_DEBSML_WATER;                           // 0xa02070 (dbf.cpp)
+extern int g_Snd_IMP_DEBSML_LAND;                            // 0xa02074 (dbf.cpp)
+extern int g_Snd_IMP_DEBMED_WATER;                           // 0xa02078 (dbf.cpp)
+extern int g_Snd_IMP_DEBMED_LAND;                            // 0xa0207c (dbf.cpp)
+extern void *g_a02080;                                       // 0xa02080, IMP_DEBLRG_WATER (dbf.cpp)
+extern int g_Snd_IMP_DEBLRG_LAND;                            // 0xa02084 (dbf.cpp)
+extern int g_e91e2c;                                         // 0xe91e2c (ptlfiles.cpp)
+extern int g_Effect_LargeSplash;                             // 0xe91e30 (ptlfiles.cpp)
+extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfiles.cpp)
+extern int g_Effect_VexpS;                                   // 0xe91e50 (ptlfiles.cpp)
+extern int g_Effect_VexpM;                                   // 0xe91e54 (ptlfiles.cpp)
+extern int g_Effect_VexpL;                                   // 0xe91e58 (ptlfiles.cpp)
+extern int g_Effect_VexpSL;                                  // 0xe91e5c (ptlfiles.cpp)
+extern int g_Effect_BurnScar;                                // 0xe91e60 (ptlfiles.cpp)
+extern int g_Effect_DustBounce;                              // 0xe91e64 (ptlfiles.cpp)
+extern int g_Effect_DustBounceS;                             // 0xe91e68 (ptlfiles.cpp)
+extern int g_Effect_DustBounceF;                             // 0xe91e6c (ptlfiles.cpp)
+extern int g_Effect_PDust_S;                                 // 0xe91e84 (ptlfiles.cpp)
+extern int g_Effect_PDust_M;                                 // 0xe91e88 (ptlfiles.cpp)
+
+// The types of the hulls (the debris of the destroyed objects), by their
+// names in the .def files; the last one is empty.
+HULLTYPE g_HullTypes[13] = {                                 // 0x64ae78
+    { "HULL", 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    { "WHEEL", 0.3f, 0.0f, 3.5f, 14.0f, 0.5f, 0x30, 0.45f, &g_Effect_VexpM, 0, &g_Effect_DustBounceF, &g_Snd_IMP_DEBMED_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBMED_WATER, &g_Effect_BurnScar, 0, 1 },
+    { "CHUNK_S", 0.5f, 0.75f, 2.5f, 16.0f, 1.0f, 0xc, 0.35f, &g_Effect_VexpS, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
+    { "CHUNK_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, &g_Effect_VexpM, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
+    { "CHUNK_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, &g_Effect_VexpL, 0, &g_Effect_DustBounceF, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "ROCK_S", 0.2f, 0.5f, 1.5f, 4.0f, 1.0f, 0xc, 0.2f, &g_Effect_PDust_S, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
+    { "ROCK_M", 0.1f, 0.25f, 1.5f, 3.0f, 1.0f, 6, 0.15f, &g_Effect_PDust_M, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
+    { "ROCK_L", 0.05f, 0.1f, 0.5f, 1.5f, 1.0f, 2, 0.1f, 0, 0, &g_Effect_DustBounce, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "CHUNKNP_S", 0.5f, 0.75f, 2.5f, 16.0f, 1.0f, 0xc, 0.35f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBSML_LAND, &g_Effect_SmlSplash, &g_Snd_IMP_DEBSML_WATER, 0, 0, 0 },
+    { "CHUNKNP_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
+    { "CHUNKNP_L", 0.15f, 0.25f, 0.5f, 1.5f, 1.0f, 1, 0.1f, 0, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBLRG_LAND, &g_Effect_LargeSplash, (int *)&g_a02080, 0, 0, 1 },
+    { "CHUNKSF_M", 0.4f, 0.5f, 1.5f, 4.0f, 1.0f, 6, 0.25f, &g_Effect_VexpSL, 0, &g_Effect_DustBounceS, &g_Snd_IMP_DEBMED_LAND, &g_e91e2c, &g_Snd_IMP_DEBMED_WATER, 0, 0, 0 },
+    { "", 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0.0f, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+};
 HULLSOUND g_HullSounds[128];                                 // 0xb5bf00
 int g_NextHull;                                              // 0xb5c900
 HULL g_Hulls[128];                                           // 0xb5c908

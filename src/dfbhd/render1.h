@@ -118,8 +118,26 @@ void ClearCtrlRegs(void);                                    // 0x4f37c0
 // hulls (0xb4 bytes, 128 at 0xb5c908).
 struct SOUNDFILE;
 struct OBJECT;
+// A type of hull (0x50 bytes; g_HullTypes, 0x64ae78). The effects are
+// numbers of stock effects (ptlfiles.cpp), the sounds handles of dbf.cpp.
 struct HULLTYPE {
-    char name[0x50];
+    char name[0x10];
+    float unknown10;                            // +0x10
+    float unknown14;                            // +0x14
+    float unknown18;                            // +0x18
+    float unknown1c;                            // +0x1c
+    float unknown20;                            // +0x20
+    int unknown24;                              // +0x24
+    float unknown28;                            // +0x28
+    int *effect;                                // +0x2c, VexpS..VexpSL, PDust_S, PDust_M
+    int *unknown30;                             // +0x30, 0 in all the types
+    int *landEffect;                            // +0x34, DustBounce*
+    int *landSound;                             // +0x38, IMP_DEB*_LAND
+    int *waterEffect;                           // +0x3c, the splashes
+    int *waterSound;                            // +0x40, IMP_DEB*_WATER
+    int *scarEffect;                            // +0x44, BurnScar
+    int unknown48;                              // +0x48
+    int unknown4c;                              // +0x4c
 };
 struct HULLSOUND {
     int min;                                    // +0x00, frames / 62
