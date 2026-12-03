@@ -6,6 +6,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include "render.h"
 #include "sky.h"
 #include "player.h"
@@ -159,6 +160,7 @@ int g_Reflecting;                                            // 0xd96868
 struct RENTRY;
 extern "C" {
 int render_TOC(RENTRY *e);                                   // 0x522130
+int render_VPT(int room, struct RPLANE *clip, int nclip);    // 0x5226b0
 void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
 void FlushObjects(void);                                     // 0x4f9e40 (render1.h)
 void FindHulls(void);                                        // 0x4f3a30 (render1.h)
@@ -174,7 +176,7 @@ void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render
 void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
 int DepthAt(int x, int y, int z);                      // 0x540c80 (P11)
-void Unknown523c30(void);                                    // 0x523c30
+void DrawRoundsAndSoldiers(void);                            // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
@@ -184,7 +186,8 @@ void MatrixRow3(MATRIX *m, VECTOR *v);                       // 0x55e330 (fixmat
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
 int PointHidden(VECTOR *p, int h);                           // 0x543370 (tiles.cpp)
 void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
-void Unknown524c70(void);                                    // 0x524c70
+void FindVisibleRooms(void);                                 // 0x524c70
+void FindStaticHit(VECTOR *pos, int *plane, int *hit);       // 0x4753a0 (bms.cpp)
 void AddObjects(OBJECT *objs, int n, int flags, int defflags); // 0x525c20
 int PlayerCanFire(OBJECT *obj);                              // 0x488920 (player.cpp)
 struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
@@ -590,11 +593,63 @@ struct RPLANESET {
 
 RPLANESET g_PlaneSets[0x200];                                // 0xde52c0
 int g_NumPlaneSets;                                          // 0xde62c0
-int g_ddd28c;                                                // 0xddd28c, the items in the views
-int g_ddd290;                                                // 0xddd290
-int g_ddd2a0;                                                // 0xddd2a0, the plane below is used
-float g_ddd2a4[3];                                           // 0xddd2a4, a point of the plane
-float g_ddd2b0[3];                                           // 0xddd2b0, its normal
+RPLANE g_FrustumPlanes[0x800];                               // 0xddd2c0
+int g_NumFrustumPlanes;                                      // 0xde62c4
+RPLANE g_ViewPlanes[0x800];                                  // 0xde62c8
+RPLANESET g_ViewSets[0x200];                                 // 0xdee2c8
+int g_NumViewSets;                                           // 0xdef2c8
+int g_NumViewPlanes;                                         // 0xdef2cc
+VEHLINK *g_LinkList[0x10];                                   // 0xdef2d0
+int g_NumLinkList;                                           // 0xdef310
+char g_VptMsg[0x400];                                        // 0xda0344
+
+// A part of kind 2 (a portal), 3 or 5 of a model (0x3c bytes): its
+// vertices, the planes of its faces and its faces.
+struct RPORTALFACE {
+    unsigned char v;                            // +0x00, the first vertex
+    unsigned char unknown01[2];
+    unsigned char plane;                        // +0x03
+    unsigned short edges[3];                    // +0x04: two vertices, bit 15 the direction
+    short unknown0a;
+};
+
+struct RPORTAL {
+    unsigned char kind;                         // +0x00
+    unsigned char a;                            // +0x01, the rooms on its two sides
+    unsigned char b;                            // +0x02
+    char unknown03[0x14 - 0x03];
+    int nverts;                                 // +0x14
+    D3DXVECTOR3 *verts;                         // +0x18
+    int unknown1c;
+    RPLANE *planes;                             // +0x20
+    int nfaces;                                 // +0x24
+    RPORTALFACE *faces;                         // +0x28
+    char unknown2c[0x3c - 0x2c];
+};
+
+// The state of render_VPT (0xddd220).
+struct VPTSTATE {
+    D3DXVECTOR3 eye;                            // +0x00
+    D3DXMATRIX m;                               // +0x0c, the place of obj
+    OBJECT *obj;                                // +0x4c
+    RPORTAL *parts;                             // +0x50
+    int nparts;                                 // +0x54
+    unsigned int mask;                          // +0x58, the rooms that can be seen
+    int depth;                                  // +0x5c
+    int room;                                   // +0x60
+    int unknown64;                              // +0x64
+    int unknown68;                              // +0x68
+    int count;                                  // +0x6c, the items in the views (render_TOC)
+    int frustums;                               // +0x70, 1: keep the volumes of the views
+    int unknown74;                              // +0x74
+    int viewthrus;                              // +0x78
+    int recurse;                                // +0x7c
+    int haveplane;                              // +0x80, the plane below is used
+    D3DXVECTOR3 pt;                             // +0x84, a point of the plane
+    D3DXVECTOR3 nrm;                            // +0x90, its normal
+};
+
+VPTSTATE g_Vpt;                                              // 0xddd220
 
 // The point p (with the radius r) is in one of the n volumes of sets.
 inline int InPlaneSets(RPLANESET *sets, int n, D3DVECTOR *p, float r)
@@ -646,17 +701,17 @@ int render_TOC(RENTRY *e)
     MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
     VecToD3D(&p, &e->obj->pos);
     r = e->obj->radius * (1.0f / 65536.0f);
-    if (g_NumPlaneSets && !g_ddd2a0) {
+    if (g_NumPlaneSets && !g_Vpt.haveplane) {
         if (!InPlaneSets(g_PlaneSets, g_NumPlaneSets, &p, r)) {
             e->obj = 0;
             return 1;
         }
-    } else if (g_ddd290 && !g_ddd2a0) {
+    } else if (g_Vpt.frustums && !g_Vpt.haveplane) {
         e->obj = 0;
         return 1;
-    } else if (g_ddd2a0
-               && (g_ddd2a4[0] - p.x) * g_ddd2b0[0] + (g_ddd2a4[1] - p.y) * g_ddd2b0[1]
-                  + (g_ddd2a4[2] - p.z) * g_ddd2b0[2] > r) {
+    } else if (g_Vpt.haveplane
+               && (g_Vpt.pt.x - p.x) * g_Vpt.nrm.x + (g_Vpt.pt.y - p.y) * g_Vpt.nrm.y
+                  + (g_Vpt.pt.z - p.z) * g_Vpt.nrm.z > r) {
         if (!g_NumPlaneSets) {
             e->obj = 0;
             return 1;
@@ -752,7 +807,249 @@ int render_TOC(RENTRY *e)
         e->obj = 0;
         return 1;
     }
-    g_ddd28c++;
+    g_Vpt.count++;
+    return 0;
+}
+
+// A point of the part, moved by the place of the object.
+inline D3DXVECTOR3 VptPoint(D3DXVECTOR3 *v)
+{
+    D3DXVECTOR3 r;
+
+    r.x = v->z * g_Vpt.m._31 + v->y * g_Vpt.m._21 + v->x * g_Vpt.m._11 + g_Vpt.m._41;
+    r.y = v->z * g_Vpt.m._32 + v->y * g_Vpt.m._22 + v->x * g_Vpt.m._12 + g_Vpt.m._42;
+    r.z = v->x * g_Vpt.m._13 + v->z * g_Vpt.m._33 + v->y * g_Vpt.m._23 + g_Vpt.m._43;
+    return r;
+}
+
+// 0x5226b0: render_VPT: the rooms that can be seen through the portals of
+// the model of g_Vpt.obj from the room room, inside the volume of the
+// nclip planes clip. Each portal that faces the eye makes a new volume
+// (its edges, the planes of clip that cut it and its own plane); the
+// volumes are kept (g_PlaneSets, g_ViewSets) and the search goes on in
+// the room behind the portal.
+// near: the x87 order of the products.
+int render_VPT(int room, RPLANE *clip, int nclip)
+{
+    int i;
+    RPORTAL *part;
+    unsigned char kind;
+    RPORTALFACE *f;
+    D3DXVECTOR3 v;
+    D3DXVECTOR3 n;
+    float dot;
+    unsigned int mask;
+    int other;
+    int nv;
+    int np;
+    int j, k, c, q;
+    int in;
+    unsigned short e;
+    D3DXVECTOR3 a, b, u, w, nrm;
+    float len;
+    D3DXVECTOR3 p0, pn;
+    unsigned short edges[0x80];
+    RPLANE planes[0x40];
+    D3DXVECTOR3 tv[0x10];
+
+    if (g_Vpt.depth > 10)
+        return 0;
+    for (i = 0; i < g_Vpt.nparts; i++) {
+        part = &g_Vpt.parts[i];
+        kind = part->kind;
+        if (room) {
+            if (kind != 3 && kind != 2 && kind != 5)
+                continue;
+            if (part->b != room && part->a != room)
+                continue;
+        } else if (kind != 2) {
+            continue;
+        }
+        f = part->faces;
+        v = VptPoint(&part->verts[f->v]);
+        n.x = part->planes[f->plane].a * g_Vpt.m._11 + part->planes[f->plane].c * g_Vpt.m._31
+              + part->planes[f->plane].b * g_Vpt.m._21;
+        n.y = part->planes[f->plane].a * g_Vpt.m._12 + part->planes[f->plane].c * g_Vpt.m._32
+              + part->planes[f->plane].b * g_Vpt.m._22;
+        n.z = part->planes[f->plane].a * g_Vpt.m._13 + part->planes[f->plane].c * g_Vpt.m._33
+              + part->planes[f->plane].b * g_Vpt.m._23;
+        v.x = v.x - g_Vpt.eye.x;
+        v.y = v.y - g_Vpt.eye.y;
+        v.z = v.z - g_Vpt.eye.z;
+        dot = v.x * n.x + v.z * n.z + v.y * n.y;
+        if ((room && part->a == room ? -dot : dot) > 0.0f) {
+            if (kind == 2 && room && room == g_Vpt.room) {
+                g_Vpt.haveplane = 1;
+                g_Vpt.pt.x = v.x + g_Vpt.eye.x;
+                g_Vpt.pt.y = g_Vpt.eye.y + v.y;
+                g_Vpt.pt.z = g_Vpt.eye.z + v.z;
+                g_Vpt.nrm.x = n.x;
+                g_Vpt.nrm.y = n.y;
+                g_Vpt.nrm.z = n.z;
+                g_Vpt.mask |= 1;
+                if (g_Vpt.recurse && g_Vpt.depth < 1) {
+                    g_Vpt.depth++;
+                    render_VPT(0, clip, nclip);
+                    g_Vpt.depth--;
+                }
+            }
+            continue;
+        }
+        nv = part->nverts;
+        for (j = 0; j < nv; j++)
+            tv[j] = VptPoint(&part->verts[j]);
+        mask = 0;
+        for (k = 0; k < nclip; k++) {
+            in = 0;
+            for (j = 0; j < nv; j++) {
+                if (tv[j].z * clip[k].c + tv[j].x * clip[k].a + tv[j].y * clip[k].b + clip[k].d < 0.0f) {
+                    mask |= 1 << k;
+                    in++;
+                }
+            }
+            if (in >= nv)
+                break;
+        }
+        if (k < nclip)
+            continue;
+        other = part->a;
+        if (other == room)
+            other = part->b;
+        g_Vpt.mask |= 1 << other;
+        np = 0;
+        for (j = 0, f = part->faces; j < part->nfaces; j++, f++) {
+            for (c = 0; c < 3; c++) {
+                e = f->edges[c];
+                for (q = 0; q < np; q++) {
+                    if (!((edges[q] ^ e) & 0x7fff)) {
+                        edges[q--] = edges[--np];
+                        break;
+                    }
+                }
+                if (q >= np)
+                    edges[np++] = e;
+            }
+        }
+        for (j = 0; j < np; j++) {
+            e = edges[j];
+            a = VptPoint(&part->verts[e & 0xff]);
+            b = VptPoint(&part->verts[(e >> 8) & 0x7f]);
+            u.x = b.x - a.x;
+            u.y = b.y - a.y;
+            u.z = b.z - a.z;
+            w.x = g_Vpt.eye.x - a.x;
+            w.y = g_Vpt.eye.y - a.y;
+            w.z = g_Vpt.eye.z - a.z;
+            if (dot > 0.0f) {
+                if (e & 0x8000)
+                    D3DXVec3Cross(&nrm, &u, &w);
+                else
+                    D3DXVec3Cross(&nrm, &w, &u);
+            } else {
+                if (e & 0x8000)
+                    D3DXVec3Cross(&nrm, &w, &u);
+                else
+                    D3DXVec3Cross(&nrm, &u, &w);
+            }
+            len = D3DXVec3Length(&nrm);
+            if (len != 0.0f) {
+                len = 1.0f / len;
+                nrm.x = len * nrm.x;
+                nrm.y = len * nrm.y;
+                nrm.z = len * nrm.z;
+            } else {
+                nrm.x = nrm.y = nrm.z = 0.0f;
+            }
+            planes[j].a = nrm.x;
+            planes[j].b = nrm.y;
+            planes[j].c = nrm.z;
+            planes[j].d = -D3DXVec3Dot(&a, &nrm);
+        }
+        for (k = 0; k < nclip; k++) {
+            if (mask & 1 << k)
+                planes[np++] = clip[k];
+        }
+        f = part->faces;
+        p0 = VptPoint(&part->verts[f->v]);
+        pn.x = part->planes[f->plane].a * g_Vpt.m._11 + part->planes[f->plane].c * g_Vpt.m._31
+               + part->planes[f->plane].b * g_Vpt.m._21;
+        pn.y = part->planes[f->plane].a * g_Vpt.m._12 + part->planes[f->plane].c * g_Vpt.m._32
+               + part->planes[f->plane].b * g_Vpt.m._22;
+        pn.z = part->planes[f->plane].a * g_Vpt.m._13 + part->planes[f->plane].c * g_Vpt.m._33
+               + part->planes[f->plane].b * g_Vpt.m._23;
+        if (dot > 0.0f) {
+            planes[np].a = pn.x;
+            planes[np].b = pn.y;
+            planes[np].c = pn.z;
+            planes[np].d = -(pn.z * p0.z + pn.y * p0.y + pn.x * p0.x);
+        } else {
+            planes[np].a = -pn.x;
+            planes[np].b = -pn.y;
+            planes[np].c = -pn.z;
+            planes[np].d = pn.z * p0.z + pn.y * p0.y + pn.x * p0.x;
+        }
+        np++;
+        if (np >= 0x40) {
+            OutputDebugStringA("render_VPT() : too many planes generated!\n");
+            Ghw_Log("render_VPT() : too many planes generated!\n");
+        }
+        if (room && (kind == 2 || kind == 5)) {
+            if (g_Vpt.frustums) {
+                if (kind == 5) {
+                    for (q = 0; q < g_NumVehLinks; q++) {
+                        if (g_VehLinks[q].obj == g_Vpt.obj && g_VehLinks[q].index == i)
+                            break;
+                    }
+                    if (q < g_NumVehLinks && g_NumLinkList < 0x10)
+                        g_LinkList[g_NumLinkList++] = &g_VehLinks[q];
+                } else {
+                    for (q = 0; q < np; q++)
+                        g_FrustumPlanes[g_NumFrustumPlanes + q] = planes[q];
+                    g_PlaneSets[g_NumPlaneSets].num = np;
+                    g_PlaneSets[g_NumPlaneSets].planes = &g_FrustumPlanes[g_NumFrustumPlanes];
+                    g_NumPlaneSets++;
+                    g_NumFrustumPlanes += np;
+                    if (g_NumPlaneSets >= 0x200) {
+                        sprintf(g_VptMsg, "render_VPT() : too many global frustums generated! [%ld]\n", g_NumPlaneSets);
+                        OutputDebugStringA(g_VptMsg);
+                        Ghw_Log(g_VptMsg);
+                    }
+                    if (g_NumFrustumPlanes >= 0x800) {
+                        sprintf(g_VptMsg, "render_VPT() : too many global frustum planes generated! [%ld]\n",
+                                g_NumFrustumPlanes);
+                        OutputDebugStringA(g_VptMsg);
+                        Ghw_Log(g_VptMsg);
+                    }
+                }
+                if (!g_Vpt.recurse)
+                    continue;
+            } else {
+                if (kind == 5 || !g_Vpt.viewthrus)
+                    continue;
+                for (q = 0; q < np; q++)
+                    g_ViewPlanes[g_NumViewPlanes + q] = planes[q];
+                g_ViewSets[g_NumViewSets].num = np;
+                g_ViewSets[g_NumViewSets].planes = &g_ViewPlanes[g_NumViewPlanes];
+                g_NumViewSets++;
+                g_NumViewPlanes += np;
+                if (g_NumViewSets >= 0x200) {
+                    sprintf(g_VptMsg, "render_VPT() : too many global viewthrus generated! [%ld]\n", g_NumViewSets);
+                    OutputDebugStringA(g_VptMsg);
+                    Ghw_Log(g_VptMsg);
+                }
+                if (g_NumViewPlanes >= 0x800) {
+                    sprintf(g_VptMsg, "render_VPT() : too many global viewthru planes generated! [%ld]\n",
+                            g_NumViewPlanes);
+                    OutputDebugStringA(g_VptMsg);
+                    Ghw_Log(g_VptMsg);
+                }
+                continue;
+            }
+        }
+        g_Vpt.depth++;
+        render_VPT(other, planes, np);
+        g_Vpt.depth--;
+    }
     return 0;
 }
 
@@ -1020,6 +1317,141 @@ void SetObjectLights(OBJECT *obj)
     SetBoxLights(&min, &max);
 }
 
+extern RENTRY g_RenderSoldiers[];                             // 0xd96960 (below)
+extern "C" {
+int BlockTileFlags(int x, int y);                            // 0x5407f0 (polytrnmp.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmath.cpp)
+void ResetUnknownb807b8(void);                               // 0x4fcbe0 (render1.h)
+}
+#define OBJKIND164(o) (*(int *)((char *)(o) + 0x164))
+#define CAMEYE (*(VECTOR *)(g_Camera + 4))                  // 0x715934
+
+// 0x523c30: draws the rounds of the frame (with the shadows that fall on
+// them) and then the soldiers; a soldier far from the eye fades out
+// faster when he is in the cover of the tiles near him (a camouflage).
+void DrawRoundsAndSoldiers(void)
+{
+    int i;
+    RENTRY *e;
+    int fade;
+    OBJECT *obj;
+    int reflect;
+    int x, y;
+    int d;
+    int kind;
+    int dx, dy, dz;
+
+    g_HiddenParts = 0;
+    SetUnknownb7fefc(1.0f);
+    for (i = 0; i < g_d99214; i++) {
+        e = (RENTRY *)&g_RenderRounds[i];
+        if (!OBJHELD(e->obj) && render_TOC(e))
+            continue;
+        obj = e->obj;
+        if (!obj)
+            continue;
+        SetObjectLights(obj);
+        reflect = 0;
+        if (g_Reflecting && obj->pos.z - obj->radius < g_Sky.water) {
+            PushGMatrix(&g_ReflectMatrix);
+            reflect = 1;
+        }
+        if (g_ShadowDetail > 2 && !reflect && obj->def && FindLitShadows(&obj->pos, obj->radius)) {
+            OBJECT *lit;
+
+            DrawObject(obj, e->frame, e->clip);
+            DisableFoundLights();
+            ShadowLightsOff();
+            reflect = OBJHELD(obj) != 0;
+            while (NextLitShadow(&lit, reflect)) {
+                if (OBJHELD(lit) == OBJHELD(obj))
+                    DrawObject(obj, e->frame, e->clip);
+            }
+            ShadowLightsOn();
+        } else {
+            DrawObject(obj, e->frame, e->clip);
+            if (reflect)
+                PopGState();
+        }
+    }
+    for (i = 0; i < g_d99164; i++) {
+        e = &g_RenderSoldiers[i];
+        if (!OBJHELD(e->obj) && render_TOC(e))
+            continue;
+        obj = e->obj;
+        if (!obj)
+            continue;
+        SetObjectLights(obj);
+        SetLightView2((int)obj, 0);
+        fade = 1;
+        if (obj->carrier) {
+            fade = 0;
+        } else {
+            int t = 2;
+
+            x = obj->pos.x;
+            y = obj->pos.y;
+            if (BlockTileFlags(x - 0x8000, y - 0x8000))
+                t = 3;
+            if (BlockTileFlags(x - 0x8000, y + 0x8000))
+                t++;
+            if (BlockTileFlags(x + 0x8000, y + 0x8000))
+                t++;
+            if (BlockTileFlags(x + 0x8000, y - 0x8000))
+                t++;
+            if (BlockTileFlags(x + 0xc000, y))
+                t++;
+            if (BlockTileFlags(x - 0xc000, y))
+                t++;
+            if (BlockTileFlags(x, y + 0xc000))
+                t++;
+            if (BlockTileFlags(x, y - 0xc000))
+                t++;
+            float f = t * 0.1f;
+
+            dx = abs(obj->pos.x - CAMEYE.x);
+            dy = abs(obj->pos.y - CAMEYE.y);
+            dz = abs(obj->pos.z - CAMEYE.z);
+            d = Distance(dx, dy, dz);
+            kind = OBJKIND164(obj);
+            if (kind == 0xe || kind >= 0x3c && kind <= 0x43) {
+                if (d >= 0x500000) {
+                    float s = (d - 0x500000) * (1.0f / 7864320.0f);
+
+                    if (s > 1.0f)
+                        s = 1.0f;
+                    SetUnknownb7fefc(1.0f - (float)sin(s * f * 1.570795f) * 0.85f);
+                    Ghw_SetStageOverride(6, 1);
+                }
+            } else if (kind == 0xd || kind >= 0x34 && kind <= 0x3b) {
+                if (d >= 0xc80000) {
+                    float s = (d - 0xc80000) * (1.0f / 26214400.0f);
+
+                    if (s > 1.0f)
+                        s = 1.0f;
+                    SetUnknownb7fefc(1.0f - (float)sin(s * f * 1.570795f) * 0.7f);
+                    Ghw_SetStageOverride(6, 1);
+                }
+            } else if (d >= 0x1900000) {
+                float s = (d - 0x1900000) * (1.0f / 39321600.0f);
+
+                if (s > 1.0f)
+                    s = 1.0f;
+                SetUnknownb7fefc(1.0f - (float)sin(s * f * 1.570795f) * 0.4f);
+                Ghw_SetStageOverride(6, 1);
+            }
+        }
+        DrawObject(e->obj, e->frame, e->clip);
+        if (fade) {
+            SetUnknownb7fefc(1.0f);
+            Ghw_SetStageOverride(6, -1);
+        }
+    }
+    SetLightView(0, 0);
+    SetLightView2(0, 0);
+    ResetUnknownb807b8();
+}
+
 // 0x5240b0 (near: the order of the stores of the corners): a quad over the whole view in the colour color; mode
 // selects the blend (0: material 3, 1 and 2: material 2).
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
@@ -1236,7 +1668,7 @@ void DrawWorld(RCAMERA *cam, int a)
         DrawRainSplashes();
     FlushObjects();
     DrawRenderList();
-    Unknown523c30();
+    DrawRoundsAndSoldiers();
     DrawHulls();
     SetObjectLight();
     if (!(g_9f371c & 8) || g_ddd2bc)
@@ -1295,7 +1727,7 @@ void RenderViews(int a)
     }
     if (g_NumViews > 14)
         g_NumViews = 14;
-    Unknown524c70();
+    FindVisibleRooms();
     if (!a) {
         AddObjects(g_Objects2, g_NumObjects2, 0x2000000, 0);
         AddObjects(g_Objects, g_NumObjects, 0x2000000, 0);
@@ -1322,7 +1754,7 @@ void DrawReflection(void)
     g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
     g_Reflecting = 1;
     DrawRenderList();
-    Unknown523c30();
+    DrawRoundsAndSoldiers();
     FlushObjects();
     if (g_Detail >= 3) {
         FindHulls();
@@ -1345,6 +1777,175 @@ int ObjectMask(OBJECT *obj, int bit)
     if (i > 0x4b0)
         return 1;
     return (g_ObjectMasks[i] & (1 << bit)) != 0;
+}
+
+// The start of render_VPT for obj: the eye and the place of obj, the
+// parts of its model.
+inline void VptStart(OBJECT *obj)
+{
+    MODEL *model = obj->model;
+
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&g_Vpt.eye);
+    FPlaceMatrix(&g_Vpt.m, &obj->place);
+    g_Vpt.obj = obj;
+    g_Vpt.parts = (RPORTAL *)MODELPARTS(model);
+    g_Vpt.nparts = MODELNUMPARTS(model);
+}
+
+#define CAMPLANES ((RPLANE *)(g_Camera + 0x13c))             // 0x715a6c
+
+// 0x524c70: the masks of the rooms of the objects that can be seen: from
+// outside (through the portals of the objects with views), or from
+// inside the static objects that hold the eye. near: the stores of the
+// masks and the registers.
+void FindVisibleRooms(void)
+{
+    int i;
+    RENTRY *e;
+    int k;
+    int n;
+    int start;
+    OBJECT *objs[4];
+    int plane[16];
+    OBJECT *obj;
+    RVIEW *v;
+    int part;
+    int j;
+    MESH *mesh;
+    int z;
+    VEHLINK *l;
+
+    memset(g_ObjectMasks, 0, 0x4b0 * sizeof(int));
+    for (i = 0, v = g_Views; i < g_NumViews; i++, v++) {
+        if (v->part[0] == 1)
+            g_ObjectMasks[v->obj - g_Objects2] |= 0x40000000;
+    }
+    FindStaticHit((VECTOR *)(g_Camera + 4), plane, &n);
+    g_Vpt.frustums = 0;
+    g_Vpt.haveplane = 0;
+    g_NumPlaneSets = 0;
+    g_NumFrustumPlanes = 0;
+    g_Vpt.viewthrus = 0;
+    g_NumViewSets = 0;
+    g_NumViewPlanes = 0;
+    g_NumLinkList = 0;
+    g_Vpt.unknown64 = 0;
+    g_Vpt.unknown68 = 0;
+    g_Vpt.count = 0;
+    g_ddd2bc = 0;
+    if (!plane[0]) {
+        for (i = 0, v = g_Views; i < g_NumViews; i++, v++) {
+            if (v->part[0] == 1)
+                g_ObjectMasks[v->obj - g_Objects2] |= 0x80000000;
+        }
+        for (i = 0; i < g_d99168; i++) {
+            e = &g_RenderList[i];
+            obj = e->obj;
+            k = obj - g_Objects2;
+            if (!(g_ObjectMasks[k] & 0x40000000))
+                continue;
+            g_Vpt.viewthrus = 1;
+            start = g_NumViewSets;
+            VptStart(obj);
+            g_Vpt.mask = 1;
+            g_Vpt.depth = 0;
+            g_Vpt.frustums = 0;
+            g_Vpt.unknown74 = 1;
+            g_Vpt.room = 0;
+            g_Vpt.recurse = 0;
+            render_VPT(0, CAMPLANES, 5);
+            if (g_Vpt.unknown74)
+                g_Vpt.mask |= 0x80000000;
+            g_ObjectMasks[k] |= g_Vpt.mask;
+            g_Vpt.viewthrus = 0;
+            for (j = 0, v = g_Views; j < g_NumViews; j++, v++) {
+                if (v->obj == e->obj && v->part[0] == 1) {
+                    v->unknown0c = (int)&g_ViewSets[start];
+                    v->unknown10 = g_NumViewSets - start;
+                }
+            }
+        }
+        for (i = 0; i < g_d99168; i++) {
+            e = &g_RenderList[i];
+            k = e->obj - g_Objects2;
+            if (!render_TOC(e) && !(g_ObjectMasks[k] & 0x40000000))
+                g_ObjectMasks[k] = OBJBYTE(e->obj, 0x1e5) ? 0xfffffff : 1;
+        }
+        return;
+    }
+    for (j = 0; j < 4; j++)
+        objs[j] = plane[j] & 0xffff ? &g_Objects2[(unsigned)plane[j] >> 20] : 0;
+    for (j = 0; j < n; j++) {
+        obj = objs[j];
+        part = (plane[j] >> 12) & 0x1f;
+        k = obj - g_Objects2;
+        if (!obj)
+            continue;
+        VptStart(obj);
+        g_Vpt.depth = 0;
+        g_Vpt.frustums = 1;
+        g_Vpt.mask = 1 << part;
+        g_Vpt.unknown74 = 0;
+        g_Vpt.room = part;
+        g_Vpt.recurse = (obj->def->flags >> 27) & 1;
+        render_VPT(part, CAMPLANES, 5);
+        if (g_Vpt.unknown74)
+            g_Vpt.mask |= 0x80000000;
+        g_ObjectMasks[k] |= g_Vpt.mask;
+        mesh = obj->model->mesh;
+        z = obj->pos.z;
+        if (MESHMAXZ(mesh) + z > g_Sky.water && MESHMINZ(mesh) + z < g_Sky.water)
+            g_ddd2bc = 1;
+    }
+    for (i = 0; i < g_NumLinkList; i++) {
+        l = g_LinkList[i];
+        obj = l->obj2;
+        part = l->b2;
+        k = obj - g_Objects2;
+        VptStart(obj);
+        g_Vpt.mask = 1 << part;
+        g_Vpt.depth = 0;
+        g_Vpt.frustums = 1;
+        g_Vpt.unknown74 = 0;
+        g_Vpt.room = part;
+        g_Vpt.recurse = (obj->def->flags >> 27) & 1;
+        render_VPT(part, CAMPLANES, 5);
+        if (g_Vpt.unknown74)
+            g_Vpt.mask |= 0x80000000;
+        g_ObjectMasks[k] |= g_Vpt.mask;
+        if (g_ObjectMasks[k] & 0xffffffe) {
+            z = obj->pos.z;
+            if (z + OBJINT(obj, 0x270) + OBJINT(obj, 0x274) > g_Sky.water
+                && z - OBJINT(obj, 0x274) + OBJINT(obj, 0x270) < g_Sky.water)
+                g_ddd2bc = 1;
+        }
+    }
+    for (i = 0; i < g_d99168; i++) {
+        e = &g_RenderList[i];
+        obj = e->obj;
+        k = obj - g_Objects2;
+        if (obj == objs[0] || obj == objs[1] || obj == objs[2] || obj == objs[3])
+            continue;
+        if (g_ObjectMasks[k] & 0xfffffff)
+            continue;
+        if (!obj || render_TOC(e))
+            continue;
+        if (e->flags & 1) {
+            VptStart(e->obj);
+            g_Vpt.mask = 1;
+            g_Vpt.depth = 0;
+            g_Vpt.frustums = 0;
+            g_Vpt.unknown74 = 1;
+            g_Vpt.room = 0;
+            g_Vpt.recurse = 0;
+            render_VPT(0, CAMPLANES, 5);
+            if (g_Vpt.unknown74)
+                g_Vpt.mask |= 0x80000000;
+            g_ObjectMasks[k] |= g_Vpt.mask;
+        } else {
+            g_ObjectMasks[k] = 0xfffffff;
+        }
+    }
 }
 
 // 0x5253f0: the views of the frame (without the scale of the details of
@@ -1380,7 +1981,7 @@ void RenderFrame(void)
     }
     if (g_NumViews > 14)
         g_NumViews = 14;
-    Unknown524c70();
+    FindVisibleRooms();
     AddObjects(g_Objects2, g_NumObjects2, 0, 0);
     AddObjects(g_Objects, g_NumObjects, 0, 0);
     AddObjects(g_ObjectsB, g_NumObjectsB, 0, 0);
