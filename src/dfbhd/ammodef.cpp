@@ -426,7 +426,7 @@ int ParseAmmoDef(TOKENS *tokens, int line)
                 CURAMMO->sound2 = id;
                 return 0;
             }
-            AmmoError(word, tokens->token[1], 0, "couldn't find ammodef type id");
+            AmmoError(word, tokens->token[1], 0, "couldn't find ammodef type_id");
             return 0;
         }
         if (!_stricmp(word, "velocity")) {
