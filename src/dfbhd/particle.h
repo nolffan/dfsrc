@@ -294,14 +294,19 @@ struct PTLTABLEREF {
 // PTLPARTICLEDATA; ParseDefs and _PtlParticleDef::Vf08 construct arrays
 // of it and call its constructor).
 struct PTLPARTDEF {
-    char unknown000[0x150];
+    char texname[0x144];                        // +0x000, the texture file
+    int format;                                 // +0x144, of the texture
+    char unknown148[0x150 - 0x148];
     PTLTABLEREF table0;                         // +0x150
     int unknown198;
     PTLTABLEREF table1;                         // +0x19c
     PTLTABLEREF table2;                         // +0x1e4
     PTLTABLEREF table3;                         // +0x22c
     PTLTABLEREF table4;                         // +0x274
-    char unknown2bc[0x314 - 0x2bc];
+    char unknown2bc[0x2cc - 0x2bc];
+    int frames;                                 // +0x2cc, the number of texture files
+    int unknown2d0;
+    PTLTEXREF *tex[16];                         // +0x2d4, by the frame
 
     PTLPARTDEF();                                                // 0x54f6b0
 };
@@ -311,7 +316,8 @@ struct PTLPARTICLEDATA {
     char name[0x40];                            // +0x000
     char unknown040[0x90 - 0x40];
     PTLPARTDEF parts[4];                        // +0x090
-    char unknownce0[0xce8 - 0xce0];
+    int numparts;                               // +0xce0
+    int unknownce4;
     PTLTABLEREF table1;                         // +0xce8
     PTLTABLEREF table2;                         // +0xd30
     PTLTABLEREF table3;                         // +0xd78
@@ -361,7 +367,7 @@ public:
     char unknown48[0x88 - 0x48];
     int unknown88;                              // +0x88
     char unknown8c[0x1244 - 0x8c];
-    int unknown1244;                            // +0x1244, the argument of the factory
+    class _ParticleManager *mgr;                // +0x1244, the argument of the factory
     char classname[0x40];                       // +0x1248
     char unknown1288[0x1350 - 0x1288];
     int unknown1350;                            // +0x1350
@@ -373,6 +379,7 @@ public:
     char *TypeName() { return "ParticleDef"; }                  // 0x553510
     int Vf08();                                                 // 0x551c90
     int Vf0c();                                                 // 0x551c60
+    void LoadTextures();                                        // 0x551910
     int Save(void *file);                                       // 0x5521b0
     _ParticleDef *Clone(char *name);                            // 0x552030
 };

@@ -1165,7 +1165,7 @@ _ParticleEffect *_PtlEffectDef::Create()
     for (pd = (_PtlParticleDef *)pdefs.GetFirst(1); pd; pd = (_PtlParticleDef *)pdefs.GetNext()) {
         h = (PTLHANDLER *)pd->unknown04;
         if (h) {
-            em = ((PTLFACTORY)h->fn)(pd->unknown1244, pd, h->data);
+            em = ((PTLFACTORY)h->fn)((int)pd->mgr, pd, h->data);
             if (em)
                 e->emitters.AddTail(em);
         }
@@ -1245,6 +1245,47 @@ struct PTL4 {
 };
 
 #define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
+
+// 0x551910: the textures of the parts (a part of more than one frame has
+// the files name_01.tga, name_02.tga, ...); frees the textures that they
+// had before when nothing else uses them.
+// near: retail keeps the address of the frames of the part in ebx and
+// loads mgr before the decrement (registers).
+void _PtlParticleDef::LoadTextures()
+{
+    char file[0x100];
+    char num[0x20];
+    PTLPARTDEF *p;
+    PTLTEXREF *r;
+    _ParticleManager *m;
+    PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;
+    int i, j;
+
+    for (i = 0; i < d->numparts; i++) {
+        p = &d->parts[i];
+        for (j = 0; j < p->frames; j++) {
+            r = p->tex[j];
+            if (r) {
+                m = mgr;
+                if (--r->refs == 0) {
+                    m->texrefs.Remove(m->texrefs.Find(r));
+                    delete r;
+                }
+            }
+            strcpy(file, p->texname);
+            if (p->frames > 1) {
+                _strlwr(file);
+                *strstr(file, ".tga") = 0;
+                if (j + 1 < 10)
+                    sprintf(num, "_0%d.tga", j + 1);
+                else
+                    sprintf(num, "_%d.tga", j + 1);
+                strcat(file, num);
+            }
+            p->tex[j] = mgr->AddTexture(file, p->format);
+        }
+    }
+}
 
 // 0x551aa0: the default values of the data of a particle definition; its
 // four parts get the shared values.
