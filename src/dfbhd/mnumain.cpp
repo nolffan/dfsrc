@@ -29,7 +29,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
-extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_9f25a4;                                         // 0x9f25a4
 extern int g_9f210c;                                         // 0x9f210c
 extern int g_9f2110;                                         // 0x9f2110
@@ -569,7 +569,7 @@ void loadgame_play(BUTTONPRIM *b, int state)
             g_MaxPlayers = 1;
             g_9f21a0 = 1;
             g_GameType = 2;
-            g_9f52bc = 0;
+            g_MissionsOver = 0;
             Unknown4b8fb0();
             if (g_Multiplayer == 0)
                 ApplyServerOptions();
@@ -1014,7 +1014,7 @@ void starthosting(BUTTONPRIM *b, int state)
     SetGameOptions();
     g_Multiplayer = 1;
     g_Replay = 1;
-    g_9f52bc = 0;
+    g_MissionsOver = 0;
     g_9f2194 = !g_Options.dedicated;
     Unknown4b8fb0();
     g_Pilot = &g_Players[g_Options.player_index];
@@ -1335,7 +1335,7 @@ int menus_JoinSelected(BUTTONPRIM *b, int state)
         g_9f218c = g_Options.mp_service;
         g_Replay = 0;
         g_9f2194 = 1;
-        g_9f52bc = 0;
+        g_MissionsOver = 0;
         Unknown4b8fb0();
         g_aa7a48 = 0;
         change_screen(b, 2);

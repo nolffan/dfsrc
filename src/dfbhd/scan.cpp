@@ -64,8 +64,8 @@ extern OBJECT *g_ScanItems[][6];                             // 0x96ed70
 extern int g_NumScanItems;                                   // 0x9d7a80
 extern int g_Difficulty;                                     // 0x9dda2c
 extern int g_9f3710;                                         // 0x9f3710
-extern int g_GameFlags;                                      // 0x9f3718
-extern int g_Time;                                           // 0x9f374c
+extern int g_DebugFlags;                                     // 0x9f3718
+extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
 
 // The initialiser of the global 0x4c2780 is empty.
@@ -135,7 +135,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
             for (i = 0; i < g_NumObjects; i++, obj++) {
                 if (!obj->used || (obj->flags & 0x80000002))
                     continue;
-                if (((obj->flags & 4) || obj->health <= 0) && g_Time - obj->deathtime > 16)
+                if (((obj->flags & 4) || obj->health <= 0) && g_Frame - obj->deathtime > 16)
                     continue;
                 self = scan->self;
                 if (obj == self || (obj == OBJPTR(self, 0x134) && (scan->flags & SCAN_NOTGOAL)))
@@ -146,7 +146,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_Player && ((g_DebugFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -170,7 +170,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
             for (i = 0; i < g_NumObjectsB; i++, obj++) {
                 if (!obj->used || (obj->flags & 0x80000002))
                     continue;
-                if (((obj->flags & 4) || obj->health <= 0) && g_Time - obj->deathtime > 16)
+                if (((obj->flags & 4) || obj->health <= 0) && g_Frame - obj->deathtime > 16)
                     continue;
                 self = scan->self;
                 if (obj == self || (obj == OBJPTR(self, 0x134) && (scan->flags & SCAN_NOTGOAL)))
@@ -181,7 +181,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_Player && ((g_DebugFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -205,7 +205,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
             for (i = 0; i < g_NumObjects2; i++, obj++) {
                 if (!obj->used || (obj->flags & 0x80000002))
                     continue;
-                if (((obj->flags & 4) || obj->health <= 0) && g_Time - obj->deathtime > 16)
+                if (((obj->flags & 4) || obj->health <= 0) && g_Frame - obj->deathtime > 16)
                     continue;
                 self = scan->self;
                 if (obj == self || (obj == OBJPTR(self, 0x134) && (scan->flags & SCAN_NOTGOAL)))
@@ -216,7 +216,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_Player && ((g_DebugFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -487,9 +487,9 @@ int TestTarget(OBJECT *obj, SCAN *scan, BEARING *bearing, MATRIX *m, PLACE *eye,
 
     self = scan->self;
     result = 0;
-    if (obj->used && ((!(obj->flags & 4) && obj->health > 0) || g_Time - obj->deathtime <= 16)
+    if (obj->used && ((!(obj->flags & 4) && obj->health > 0) || g_Frame - obj->deathtime <= 16)
         && obj != self && (obj != OBJPTR(self, 0x134) || !(scan->flags & SCAN_NOTGOAL))
-        && (obj != g_Player || (!(g_GameFlags & 0x800) && !g_9f3710))
+        && (obj != g_Player || (!(g_DebugFlags & 0x800) && !g_9f3710))
         && (!self
             || ((!OBJWORD(self, 0x120) || OBJWORD(self, 0x120) == obj->group)
                 && (!OBJWORD(self, 0x11c) || OBJWORD(self, 0x11c) == obj->pathid)))) {
@@ -539,7 +539,7 @@ OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags)
         return 0;
     ray.from = from;
     len = ray.len;
-    if (!(g_GameFlags & 0x40000)) {
+    if (!(g_DebugFlags & 0x40000)) {
         if (!RayObjectsEx(g_Objects2, g_NumObjects2, &ray, flags) && ray.t < len && ray.hit) {
             len = ray.t;
             found = 1;

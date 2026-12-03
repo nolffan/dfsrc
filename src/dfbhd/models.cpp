@@ -20,7 +20,7 @@ extern int g_WaterLevel;                                     // 0xb63374
 extern int g_AmbientRGB;                                     // 0xb63530
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
-extern char g_Viewport[];                                    // 0x9f72c0
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 
 extern char g_RainModel[0x10];                               // 0xb63340
 extern char g_SnowModel[0x10];                               // 0xb63350
@@ -157,7 +157,7 @@ void DrawSunGlare(void)
     if (glare > 2) {
         if (glare > 255)
             glare = 255;
-        DrawViewQuad((int)g_Viewport, g_9f36dc, g_9f36e0, (glare << 24) + 0xffffff, 1);
+        DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, (glare << 24) + 0xffffff, 1);
     }
     if (dark > 0) {
         if (dark > 40)

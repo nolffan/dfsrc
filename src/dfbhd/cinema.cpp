@@ -1547,7 +1547,7 @@ void ClearDialogQueue(void);                                 // 0x442c70 (dialog
 void Unknown4bd7a0(void);                                    // 0x4bd7a0 (dbf.cpp)
 void HideOverlays(void);                                     // 0x464310 (pilot.h)
 }
-extern int g_Unknown9f3710;                                  // 0x9f3710
+extern int g_9f3710;                                         // 0x9f3710
 int g_Unknownb5a474;                                         // 0xb5a474
 int g_Unknownb5b8e0;                                         // 0xb5b8e0
 
@@ -1559,7 +1559,7 @@ void StartEpilogue(void)
 {
     CActor *a;
 
-    g_Unknown9f3710 = 1;
+    g_9f3710 = 1;
     ClearDialogQueue();
     Unknown4bd7a0();
     g_CinemaMode = 0;

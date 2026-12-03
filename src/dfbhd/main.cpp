@@ -494,8 +494,8 @@ void GameMain(char *cmdline)
             menus_Load();
             LoadPlayers();
             if (Unknown4de010("autores.bin")) {
-                g_Pilot = &g_Players[g_a341b8];
-                g_9f52bc = 0;
+                g_Pilot = &g_Players[g_Options.player_index];
+                g_MissionsOver = 0;
                 Unknown4b8fb0();
                 menus_Free();
                 Unknown4beca0("PreMenu");
@@ -650,7 +650,7 @@ int ListDevices(void)
 
     memset(g_Devices, 0, sizeof(g_Devices));
     memset(caps, 0, sizeof(caps));
-    g_NumDevices = 0;
+    g_NumCards = 0;
     r = Ghw_Startup();
     if (r) {
         if (r != -32766) {
@@ -666,12 +666,12 @@ int ListDevices(void)
         }
         return 0;
     }
-    g_NumDevices = Ghw_GetAdapterCount();
-    if (g_NumDevices > 3)
-        g_NumDevices = 3;
-    else if (g_NumDevices == 0)
+    g_NumCards = Ghw_GetAdapterCount();
+    if (g_NumCards > 3)
+        g_NumCards = 3;
+    else if (g_NumCards == 0)
         goto none;
-    for (i = 0; i < g_NumDevices; i++) {
+    for (i = 0; i < g_NumCards; i++) {
         strcpy(g_Devices[i].name, Ghw_GetAdapterName(i));
         Ghw_GetCaps(i, caps);
         memcpy(g_Devices[i].caps, caps, sizeof(caps));
@@ -832,7 +832,7 @@ int SetVideoMode(int mode)
     if (g_Device)
         r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_Device);
     else
-        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_a342e4);
+        r = Ghw_Init(g_f65500, g_hWnd, g_95b84c, w, h, 1, windowed, bits, g_Options.antialias_mode);
     if (r)
         return 0;
     if (windowed) {

@@ -54,12 +54,11 @@ extern short g_Score1;                                       // 0x7c71f4
 extern int g_Score2;                                         // 0x7c71f8
 extern int g_Score3;                                         // 0x7c71fc
 extern int g_GameType;                                       // 0x9f21a4
-extern int g_9f3740;                                         // 0x9f3740
+extern int g_ReplayTime;                                     // 0x9f3740
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 extern int g_9f3710;                                         // 0x9f3710
-extern int g_9f72e0, g_9f72e4, g_9f72e8;                     // 0x9f72e0
-extern int g_9f73b0;                                         // 0x9f73b0
+#include "stats.h"                                           // g_GameStats 0x9f72e0
 extern int g_a021c4;                                         // 0xa021c4
 extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
@@ -353,9 +352,9 @@ void MsgPlayerState(int from, char *msg)
     }
     if (!g_Replay) {
         if (t < 0)
-            g_9f3740 = -1;
+            g_ReplayTime = -1;
         else
-            g_9f3740 = t * 62;
+            g_ReplayTime = t * 62;
     }
 }
 
@@ -412,10 +411,10 @@ void MsgGameOver(int from, char *msg)
         PlayMenuSound(g_a021c4);
     g_GameOver.unknown00 = 0;
     g_GameOver.time = GetTickCount();
-    g_9f72e0 = g_GameOver.winner;
-    g_9f72e4 = g_GameOver.unknown0c;
-    g_9f72e8 = g_GameOver.unknown10;
-    g_9f73b0 = 0;
+    g_GameStats.winner = g_GameOver.winner;
+    g_GameStats.bluescore = g_GameOver.unknown0c;
+    g_GameStats.redscore = g_GameOver.unknown10;
+    g_GameStats.numplayers = 0;
     Unknown51a2b0();
     if (g_9f2194) {
         char *q = g_Msg.data;

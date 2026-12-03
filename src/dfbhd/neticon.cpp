@@ -479,7 +479,7 @@ extern STATEFN g_StateFn;                                    // 0x7c72b0
 extern int g_b63374, g_b63560, g_b63564, g_b63574, g_b6357c;
 extern int g_b63584, g_b63588, g_b635a0, g_b635a4, g_b635b8;
 extern int g_b63ddc, g_b63de0, g_b63de4;
-extern int g_9f52a0, g_9f52a4, g_9f52a8, g_9f52ac, g_9f52b0, g_9f52b4;
+extern int g_9f52a0, g_9f52a4, g_9f52a8, g_ColorMapSum, g_9f52b0, g_9f52b4;
 extern int g_683f10, g_683f14, g_70dddc, g_b808c0, g_b7fe58;
 
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
@@ -542,7 +542,7 @@ int BuildStateMsg(int *buf, int size)
     PUTINT(p, end, g_9f52a8);
     PUTINT(p, end, g_9f52a0);
     PUTINT(p, end, g_9f52a4);
-    PUTINT(p, end, g_9f52ac);
+    PUTINT(p, end, g_ColorMapSum);
     PUTINT(p, end, g_9f52b0);
     PUTINT(p, end, g_9f52b4);
     PUTINT(p, end, g_683f10);
@@ -963,8 +963,7 @@ void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
 }
 
-extern VIEWPORT g_MenuView;                                  // 0x9f72c0
-extern int g_MenuViewH;                                      // 0x9f72c4
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 extern int g_CmapMouseX;                                     // 0x7cfe88
 extern int g_CmapMouseY;                                     // 0x7cfe8c
 extern int g_CmapPage;                                       // 0x7cfd04, -1: none
@@ -997,16 +996,16 @@ extern char g_NoText[];                                      // 0x71e014
 void MenuMouse(int event)
 {
     if (event == 1) {
-        g_CmapMouseX = g_MouseX * g_MenuView.width / 640;
-        g_CmapMouseY = g_MouseY * g_MenuViewH / 480;
+        g_CmapMouseX = g_MouseX * g_Viewport.width / 640;
+        g_CmapMouseY = g_MouseY * g_Viewport.height / 480;
         if (g_CmapMouseX < 0)
             g_CmapMouseX = 0;
-        else if (g_CmapMouseX >= g_MenuView.width)
-            g_CmapMouseX = g_MenuView.width - 1;
+        else if (g_CmapMouseX >= g_Viewport.width)
+            g_CmapMouseX = g_Viewport.width - 1;
         if (g_CmapMouseY < 0)
             g_CmapMouseY = 0;
-        else if (g_CmapMouseY >= g_MenuViewH)
-            g_CmapMouseY = g_MenuViewH - 1;
+        else if (g_CmapMouseY >= g_Viewport.height)
+            g_CmapMouseY = g_Viewport.height - 1;
     } else if (event == 2) {
         g_MouseEvents |= 1;
     }

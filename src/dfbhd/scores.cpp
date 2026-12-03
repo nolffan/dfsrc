@@ -11,6 +11,7 @@
 #include <string.h>
 #include "render.h"
 #include "render1.h"
+#include "stats.h"
 
 extern "C" {
 char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
@@ -50,11 +51,11 @@ struct TEXTLOG {
 
 extern "C" {
 extern TEXTLOG g_TextLogs[4];                                // 0x873800
-extern int g_Frame;                                          // 0x9f374c
 extern unsigned int g_Time7c72c8;                            // 0x7c72c8
+}
+extern int g_Frame;                                          // 0x9f374c
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
-}
 extern int g_9f2194;                                         // 0x9f2194 (pilot.h: C++ linkage)
 
 extern OBJECT *g_Player;                                     // 0x96c290
@@ -186,12 +187,11 @@ char g_StatsTitle[0x100];                                    // 0xd0d2cc
 
 extern int g_GameType;                                       // 0x9f21a4
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the map
-extern int g_9f36b4, g_9f36b8, g_9f36bc, g_9f36c4, g_9f36cc;
+extern int g_ShowHelp, g_ShowLegend, g_ShowMap, g_Unknown9f36c4, g_Unknown9f36cc;
 extern int g_9f25a4;                                         // 0x9f25a4
-extern int g_NumPlayers;                                     // 0x9f73b0
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_9f3668;                                         // 0x9f3668, a colour
+extern int g_ChatColor;                                      // 0x9f3668, a colour
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0
 
 // 0x519180: frees the icons; the name of the mission of a campaign.
@@ -223,11 +223,11 @@ void InitScores(void)
         sprintf(key, "STR_VC%02iM%02i", c, m);
         strcpy(g_MissionName, GameText("Mission Names", key));
     }
-    g_9f36b4 = 0;
-    g_9f36b8 = 0;
-    g_9f36bc = 0;
-    g_9f36c4 = 0;
-    g_9f36cc = 0;
+    g_ShowHelp = 0;
+    g_ShowLegend = 0;
+    g_ShowMap = 0;
+    g_Unknown9f36c4 = 0;
+    g_Unknown9f36cc = 0;
     g_unkd0cea0 = 0;
     g_unkd0cea4 = 0;
     g_ScrollPos = 0;
@@ -350,15 +350,16 @@ void DrawTimeBar(VIEWPORT *view, int x, int y)
 void StartScores(void)
 {
     file_SetDiskFirst(1);
-    g_9f36b4 = 0;
+    g_ShowHelp = 0;
     if (g_Multiplayer && g_GameType != 2)
         UpdateScores();
 }
 
-extern int g_NumScoreFields;                                 // 0x9f72ec
-extern SCOREFIELD g_ScoreFields[24];                         // 0x9f72f0
-extern SCOREPLAYER g_ScorePlayers[];                         // 0x9f73b8
-extern int g_TeamValues[5][24];                              // 0x9f9cb8, by the id of the field
+// The columns, the players and the values of the teams of g_GameStats
+// (stats.h), as this file sees them: a player starts at its name.
+#define g_ScoreFields ((SCOREFIELD *)g_GameStats.cols)       // 0x9f72f0
+#define g_ScorePlayers ((SCOREPLAYER *)g_GameStats.players[0].name) // 0x9f73b8
+#define g_TeamValues (g_GameStats.teams)                     // 0x9f9cb8, by the id of the field
 
 // 0x519a70: the columns of the statistics between left and right: the
 // names of the players, then one column for each field of the score.
@@ -383,7 +384,7 @@ void SetStatFields(int left, int right)
     g_NumStatFields = 0;
     namew = 100;
     i = 0;
-    while (i < g_NumPlayers) {
+    while (i < g_GameStats.numplayers) {
         int tw = TextWidth(g_ScorePlayers[i].name, &g_GameFonts[1]);
         w = (tw << 10) / ((int *)&g_Viewport)[0];
         if (w > namew)
@@ -392,7 +393,7 @@ void SetStatFields(int left, int right)
     }
     namew += 10;
     total = 0;
-    for (i = 0; i < g_NumScoreFields; i++) {
+    for (i = 0; i < g_GameStats.numcols; i++) {
         f = g_ScoreFields[i];
         if (!g_unkd068f0 && !g_ShowMarks) {
             if (!f.kind)
@@ -638,20 +639,17 @@ void InitScoreScroll(void)
         && g_GameType != 6 && g_GameType != 8) {
         g_ScrollPos = 0;
         g_ScrollMin = 0;
-        if (g_NumPlayers <= 0x11)
+        if (g_GameStats.numplayers <= 0x11)
             g_ScrollMax = 0;
         else
-            g_ScrollMax = (g_NumPlayers > 0x22) + 1;
+            g_ScrollMax = (g_GameStats.numplayers > 0x22) + 1;
     } else {
         g_ScrollPos = 2;
         g_ScrollMin = 0;
-        g_ScrollMax = (g_NumPlayers > 0x20) + 3;
+        g_ScrollMax = (g_GameStats.numplayers > 0x20) + 3;
     }
 }
 
-extern int g_Winner;                                         // 0x9f72e0, the team that won
-extern int g_BlueScore;                                      // 0x9f72e4
-extern int g_RedScore;                                       // 0x9f72e8
 extern int g_ViewBottom;                                     // 0x9f36ec
 
 // 0x51a330: the end of the game: its title in a box and, in the games of
@@ -672,13 +670,13 @@ void DrawGameOver(void)
         title = MenuTextDefault("Overlays", "STROVER_MISSIONOVER", "!Mission Over");
     } else {
         teams = 1;
-        if (g_Winner == 1)
+        if (g_GameStats.winner == 1)
             title = MenuText("Overlays", "STROVER32");
-        else if (g_Winner == 2)
+        else if (g_GameStats.winner == 2)
             title = MenuText("Overlays", "STROVER33");
-        else if (g_Winner == 3)
+        else if (g_GameStats.winner == 3)
             title = MenuText("Overlays", "STROVER61");
-        else if (g_Winner == 4)
+        else if (g_GameStats.winner == 4)
             title = MenuText("Overlays", "STROVER62");
         else
             title = MenuText("Overlays", "STROVER34");
@@ -686,9 +684,9 @@ void DrawGameOver(void)
     DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom - 8, title, 0xff);
     DrawTextAt2(&g_GameFonts[3], 0x200, 300, title, color, 1);
     if (teams) {
-        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_BLUETEAM", "!Blue Team"), g_BlueScore);
+        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_BLUETEAM", "!Blue Team"), g_GameStats.bluescore);
         DrawTextAt2(&g_GameFonts[3], 0x200, 0x19c, text, color, 1);
-        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team"), g_RedScore);
+        sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team"), g_GameStats.redscore);
         DrawTextAt2(&g_GameFonts[3], 0x200, 0x1bc, text, color, 1);
     }
 }
@@ -724,7 +722,7 @@ char *GameTypeName(int type)
 // 0x51b120: the box of the question to quit.
 void DrawQuitBox(VIEWPORT *view)
 {
-    int color = g_9f3668;
+    int color = g_ChatColor;
 
     DrawTextBox3(view, 0x118, 0x154, 0x2e8, 0x1ac, 0, 0xff);
     if (g_Multiplayer) {
@@ -868,7 +866,7 @@ void DrawChatBox(VIEWPORT *view)
     int y;
     int k;
 
-    if (!g_9f36c4)
+    if (!g_Unknown9f36c4)
         return;
     h = ((int *)view)[0] * 12 / 640;
     b = ((int *)view)[0] * 120 / 1024;

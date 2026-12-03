@@ -206,4 +206,14 @@ void FreeFile(FILEENTRY **pf);                               // 0x432df0
 FILEENTRY *FindFile(CFileList *l, int seq);         // 0x432e50
 }
 
+// The state message of the game (g_StateMsg 0x9f3754, gameloop.cpp): a
+// header of 0x40 bytes, the size of the data and the data (at most 0x800
+// bytes are copied). Its size is not known: 0x1b38 bytes are free to the
+// next global (0x9f528c).
+struct STATEMSG {
+    char header[0x40];
+    short size;                                 // +0x40
+    char data[0x1af6];                          // +0x42
+};
+
 #endif

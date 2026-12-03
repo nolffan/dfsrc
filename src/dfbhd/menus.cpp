@@ -20,12 +20,325 @@ extern "C" void StrCopy(char *dst, char *src, int size);     // 0x446ed0
 
 extern int g_VideoMem;                                       // 0x95b83c
 extern int g_VideoCard;                                      // 0x95b84c
-extern char *g_DefGameName;                                  // 0x646888
 extern char g_HaveFgn2;                                      // 0x9f2f0c
 extern char *g_a63b61c;                                      // 0x63b61c
 extern char g_DefLoadout[6][0x258];                          // 0x643700
 extern char g_HaveJoyAxis1;                                  // 0xe93731
 extern char g_HaveJoyAxis2;                                  // 0xe93732
+
+// The callbacks of the menus (C++ linkage: their files define them so).
+struct BUTTONPRIM;
+struct SCREENITEM;
+void CB_BitDepth(BUTTONPRIM *b, int a);                      // 0x4e6da0
+void CB_FSAntiAlias(BUTTONPRIM *b, int a);                   // 0x4e6ca0
+int CB_Resolution(BUTTONPRIM *b, int a);                     // 0x4e6c20
+void SetCampaign_chooser(BUTTONPRIM *b, int a);              // 0x4dff00
+void autocry(BUTTONPRIM *b, int a);                          // 0x4e7d40
+void autoreload(BUTTONPRIM *b, int a);                       // 0x4e7ce0
+int change_player(BUTTONPRIM *b, int a);                     // 0x4e7920
+void changecharacter(BUTTONPRIM *b, int a);                  // 0x4e77b0
+void changeface(BUTTONPRIM *b, int a);                       // 0x4e7820
+void changeloadout(BUTTONPRIM *b, int a);                    // 0x4e7da0
+void delete_player(BUTTONPRIM *b, int a);                    // 0x4e7bc0
+void difficulty(BUTTONPRIM *b, int a);                       // 0x4e67e0
+void flight_control(BUTTONPRIM *b, int a);                   // 0x4e5bd0
+void flightctrl_set(BUTTONPRIM *b, int a);                   // 0x4e5710
+void hat_switch(BUTTONPRIM *b, int a);                       // 0x4e6460
+void hostgame_weapavail(BUTTONPRIM *b, int a);               // 0x4dedb0
+void initChangePlayer(SCREENITEM *item);                     // 0x4e76c0
+void initPreGame(void);                                      // 0x4e9040
+int initkeyremap(SCREENITEM *item);                          // 0x4e3780
+int joingame_slct(BUTTONPRIM *b, int a);                     // 0x4de930
+void joyforcefeedback(BUTTONPRIM *b, int a);                 // 0x4e6140
+void mix_fantail(BUTTONPRIM *b, int a);                      // 0x4e6220
+void pchange_screen(BUTTONPRIM *b, int a);                   // 0x4e7c70
+int play_bink_now(BUTTONPRIM *b, int a);                     // 0x4e69a0
+void preAccept(BUTTONPRIM *b, int a);                        // 0x4e8f90
+void pumpPreGame(void);                                      // 0x4e8ff0
+void pumpmpgamesearch(void);                                 // 0x4de530
+void render_wep(void);                                       // 0x4ea460
+void reverse_rudder(BUTTONPRIM *b, int a);                   // 0x4e6090
+void reverse_throttle(BUTTONPRIM *b, int a);                 // 0x4e5f30
+void rudderonoff(BUTTONPRIM *b, int a);                      // 0x4e5fe0
+int select_control(BUTTONPRIM *b, int a);                    // 0x4e28d0
+void starthosting(BUTTONPRIM *b, int a);                     // 0x4ddd60
+void target_device(BUTTONPRIM *b, int a);                    // 0x4e5d90
+void target_friendlies(BUTTONPRIM *b, int a);                // 0x4e64e0
+void targeting_set(BUTTONPRIM *b, int a);                    // 0x4e5930
+void throttleonoff(BUTTONPRIM *b, int a);                    // 0x4e5e50
+void view_set(BUTTONPRIM *b, int a);                         // 0x4e5820
+void wd_charactertypechange(BUTTONPRIM *b, int a);           // 0x4ea250
+void wd_cs_grenade(BUTTONPRIM *b, unsigned int a);           // 0x4ea1b0
+void wd_primary_wep_change(BUTTONPRIM *b, int a);            // 0x4ea2a0
+
+// The callbacks of other files with C linkage that menu.h does not declare.
+extern "C" {
+void StartMenuGame(char *mission);                           // 0x4d6da0 (credits.cpp)
+void dplay_Nop(void);                                        // 0x5382e0
+void LoadoutMenuStart(void);                                 // 0x45f230 (loadout.cpp)
+void ClassLoadout(void);                                     // 0x45f2e0
+void LoadoutPrimary(BUTTONPRIM *b, int dir);                 // 0x45f510
+void LoadoutSecondary(BUTTONPRIM *b, int dir);               // 0x45f530
+void LoadoutItem(BUTTONPRIM *b, int dir);                    // 0x45f550
+void LoadoutButtonName(BUTTONPRIM *b);                       // 0x45f570
+void LoadoutFromMission(BUTTONPRIM *b, int state);           // 0x45f5c0
+void LoadoutClass(BUTTONPRIM *b, int state);                 // 0x45f660
+int TerrainRay(struct VECTOR *a, struct VECTOR *dir, int len);// 0x543320 (folded: returns 1)
+void credits_init(void);                                     // 0x4d73e0 (credits.cpp)
+void credits_back(BUTTONPRIM *b, int state);                 // 0x4d7500
+void credits_render(void);                                   // 0x4d73f0
+void FreeMenuModel(char *name);                              // 0x4d65b0 (menuctrl.cpp)
+}
+
+// The callbacks that no file defines yet (the code at their addresses
+// serves several buttons: the data of the entry tells which).
+extern "C" {
+int Input_remap(BUTTONPRIM *b, int a);                       // 0x4e4a70
+int hostgame_inc(BUTTONPRIM *b, int a);                      // 0x4dd1b0
+int init_3di(BUTTONPRIM *b, int a);                          // 0x4d5ea0
+int init_controls(BUTTONPRIM *b, int a);                     // 0x4e52b0
+int initibrowse(BUTTONPRIM *b, int a);                       // 0x4e21f0
+int pumpctrlremap(BUTTONPRIM *b, int a);                     // 0x4e2a40
+int render_3di(BUTTONPRIM *b, int a);                        // 0x4d57f0
+int wd_button(BUTTONPRIM *b, int a);                         // 0x4e99f0
+}
+
+// The table of the callbacks of the menus (227 entries, the last one
+// empty): dfvmenus.mnu names a callback, menus_Init finds it here. Retail
+// folds the identical functions into one (0x5382e0 is an empty function,
+// 0x543320 returns 1): an entry gives a function of ours with the same
+// code.
+BUTTONCB g_MenuCallbacks[] = {
+    { "disable", (BUTTONFUNC)menus_disable, 0 },             // 0x4dcdc0
+    { "initbms", (BUTTONFUNC)StartMenuGame, 0 },             // 0x4d6da0
+    { "initcine", (BUTTONFUNC)dplay_Nop, 0 },                // 0x5382e0
+    { "initloadgame", (BUTTONFUNC)initloadgame, 0 },         // 0x4dc7e0
+    { "change_screen", (BUTTONFUNC)change_screen, 1 },       // 0x4dc2c0
+    { "pchange_screen", (BUTTONFUNC)pchange_screen, 1 },     // 0x4e7c70
+    { "menus_Back", (BUTTONFUNC)menus_Back, 1 },             // 0x4dc3e0
+    { "menus_backloadout", (BUTTONFUNC)menus_backloadout, 1 }, // 0x4e19e0
+    { "menus_BackNR", (BUTTONFUNC)menus_BackNR, 1 },         // 0x4dc430
+    { "menus_Backmp", (BUTTONFUNC)menus_Backmp, 1 },         // 0x4df8d0
+    { "menus_exit", (BUTTONFUNC)menus_exit, 1 },             // 0x4dc4e0
+    { "menus_BackAccept", (BUTTONFUNC)menus_accept, 1 },     // 0x4dc450
+    { "menus_accept", (BUTTONFUNC)menus_accept, 1 },         // 0x4dc450
+    { "loadgame_slct", (BUTTONFUNC)loadgame_slct, 3 },       // 0x4dc690
+    { "loadgame_del", (BUTTONFUNC)loadgame_del, 1 },         // 0x4dc740
+    { "loadgame_play", (BUTTONFUNC)loadgame_play, 1 },       // 0x4dcac0
+    { "update_game", (BUTTONFUNC)update_game, 1 },           // 0x4dc610
+    { "initSP", (BUTTONFUNC)initnewgame, 0 },                // 0x4e1220
+    { "uninitnewgame", (BUTTONFUNC)uninitnewgame, 0 },       // 0x4e14a0
+    { "newgame_LoadGame", (BUTTONFUNC)newgame_LoadGame, 1 }, // 0x4e14f0
+    { "briefing_scroll", (BUTTONFUNC)briefing_scroll, 1 },   // 0x4dfa00
+    { "briefing_adjust", (BUTTONFUNC)briefing_adjust, 1 },   // 0x4df9a0
+    { "misScrollUp_ia", (BUTTONFUNC)misScrollDown_ia, -1 },  // 0x4dfc00
+    { "misScrollUp_camp", (BUTTONFUNC)misScrollDown_camp, -1 }, // 0x4dfbb0
+    { "misScrollUp", (BUTTONFUNC)misScrollDown, -1 },        // 0x4dfc50
+    { "misScrollDown_ia", (BUTTONFUNC)misScrollDown_ia, 1 }, // 0x4dfc00
+    { "misScrollDown_camp", (BUTTONFUNC)misScrollDown_camp, 1 }, // 0x4dfbb0
+    { "misScrollDown", (BUTTONFUNC)misScrollDown, 1 },       // 0x4dfc50
+    { "misScroll_ia", (BUTTONFUNC)misScroll_ia, 1 },         // 0x4dfaf0
+    { "misScroll_camp", (BUTTONFUNC)misScroll_camp, 1 },     // 0x4dfa80
+    { "misScroll", (BUTTONFUNC)misScroll, 1 },               // 0x4dfb60
+    { "SetCampaign_chooser", (BUTTONFUNC)SetCampaign_chooser, 1 }, // 0x4dff00
+    { "Chooser_UP", (BUTTONFUNC)SetCampaign_chooser, 1 },    // 0x4dff00
+    { "Chooser_DN", (BUTTONFUNC)SetCampaign_chooser, -1 },   // 0x4dff00
+    { "SetMission_camp", (BUTTONFUNC)SetMission_camp, 1 },   // 0x4dfec0
+    { "SetMission_ia", (BUTTONFUNC)SetMission_ia, 1 },       // 0x4dfee0
+    { "MissionHoverIn_ia", (BUTTONFUNC)MissionHoverIn_ia, 1 }, // 0x4e02e0
+    { "MissionHoverIn_camp", (BUTTONFUNC)MissionHoverIn_camp, 1 }, // 0x4e02c0
+    { "newgame_HoverOut", (BUTTONFUNC)newgame_HoverOut, 1 }, // 0x4e0320
+    { "newgame_Start", (BUTTONFUNC)newgame_Start, 1 },       // 0x4e0370
+    { "loadsavedgame", (BUTTONFUNC)loadsavedgame, 1 },       // 0x4e0560
+    { "newgame_PreStartJump", (BUTTONFUNC)newgame_PreStartJump, 1 }, // 0x4e05a0
+    { "SP_changeloadout", (BUTTONFUNC)SP_changeloadout, 1 }, // 0x4e0480
+    { "mis_UseDefaultLoadout", (BUTTONFUNC)mis_UseDefaultLoadout, 1 }, // 0x4e04d0
+    { "initLoadGameSP", (BUTTONFUNC)initLoadGameSP, 1 },     // 0x4e1570
+    { "exitLoadGameSP", (BUTTONFUNC)exitLoadGameSP, 1 },     // 0x4e1540
+    { "SetLoadGame", (BUTTONFUNC)SetLoadGame, 1 },           // 0x4e17a0
+    { "loadgame_Start", (BUTTONFUNC)loadgame_Start, 1 },     // 0x4e1870
+    { "loadgame_image", (BUTTONFUNC)loadgame_image, 1 },     // 0x4e1930
+    { "initLoadoutSP", (BUTTONFUNC)LoadoutMenuStart, 1 },    // 0x45f230
+    { "initLoadoutMP", (BUTTONFUNC)ClassLoadout, 1 },        // 0x45f2e0
+    { "Primary_UP", (BUTTONFUNC)LoadoutPrimary, 1 },         // 0x45f510
+    { "Primary_DN", (BUTTONFUNC)LoadoutPrimary, -1 },        // 0x45f510
+    { "Secondary_UP", (BUTTONFUNC)LoadoutSecondary, 1 },     // 0x45f530
+    { "Secondary_DN", (BUTTONFUNC)LoadoutSecondary, -1 },    // 0x45f530
+    { "Accessory_UP", (BUTTONFUNC)LoadoutItem, 1 },          // 0x45f550
+    { "Accessory_DN", (BUTTONFUNC)LoadoutItem, -1 },         // 0x45f550
+    { "ShowIcon", (BUTTONFUNC)LoadoutButtonName, -1 },       // 0x45f570
+    { "UseDefaultLoadout", (BUTTONFUNC)LoadoutFromMission, 1 }, // 0x45f5c0
+    { "LOchangecharacter", (BUTTONFUNC)LoadoutClass, 1 },    // 0x45f660
+    { "exitOptions", (BUTTONFUNC)TerrainRay, 1 },            // 0x543320
+    { "CB_Vidretest", (BUTTONFUNC)dplay_Nop, 1 },            // 0x5382e0
+    { "CB_Resolution", (BUTTONFUNC)CB_Resolution, 1 },       // 0x4e6c20
+    { "CB_FSAntiAlias", (BUTTONFUNC)CB_FSAntiAlias, 1 },     // 0x4e6ca0
+    { "CB_BitDepth", (BUTTONFUNC)CB_BitDepth, 1 },           // 0x4e6da0
+    { "CB_Gamma", (BUTTONFUNC)CB_Gamma, 1 },                 // 0x4e6ee0
+    { "Gamma_slider", (BUTTONFUNC)Gamma_slider, 1 },         // 0x4e6e40
+    { "CB_TerrainDetail", (BUTTONFUNC)CB_TerrainDetail, 1 }, // 0x4e6f50
+    { "CB_ObjectDetail", (BUTTONFUNC)CB_ObjectDetail, 1 },   // 0x4e6fc0
+    { "CB_TextureQuality", (BUTTONFUNC)CB_TextureQuality, -1 }, // 0x4e7030
+    { "CB_WaterQuality", (BUTTONFUNC)CB_WaterQuality, 1 },   // 0x4e70b0
+    { "CB_ShadowQuality", (BUTTONFUNC)CB_ShadowQuality, 1 }, // 0x4e7130
+    { "CB_ParticleDensity", (BUTTONFUNC)CB_ParticleDensity, 1 }, // 0x4e71a0
+    { "MainVol_slider", (BUTTONFUNC)MainVol_slider, 1 },     // 0x4e5020
+    { "Main_Volup", (BUTTONFUNC)Main_Volup, 1 },             // 0x4e5050
+    { "Main_Voldn", (BUTTONFUNC)Main_Volup, -1 },            // 0x4e5050
+    { "FxVol_slider", (BUTTONFUNC)FxVol_slider, 1 },         // 0x4e5090
+    { "FxVolup", (BUTTONFUNC)FxVolup, 1 },                   // 0x4e50c0
+    { "FxVoldn", (BUTTONFUNC)FxVolup, -1 },                  // 0x4e50c0
+    { "MusVol_slider", (BUTTONFUNC)MusVol_slider, 1 },       // 0x4e5100
+    { "MusVolup", (BUTTONFUNC)MusVolup, 1 },                 // 0x4e5140
+    { "MusVoldn", (BUTTONFUNC)MusVolup, -1 },                // 0x4e5140
+    { "DialVol_slider", (BUTTONFUNC)DialVol_slider, 1 },     // 0x4e5190
+    { "DialVolup", (BUTTONFUNC)DialVolup, 1 },               // 0x4e51c0
+    { "DialVoldn", (BUTTONFUNC)DialVolup, -1 },              // 0x4e51c0
+    { "RotorVol_slider", (BUTTONFUNC)RotorVol_slider, 1 },   // 0x4e5200
+    { "RotorVolup", (BUTTONFUNC)RotorVolup, 1 },             // 0x4e5270
+    { "RotorVoldn", (BUTTONFUNC)RotorVolup, -1 },            // 0x4e5270
+    { "wdmsound", (BUTTONFUNC)wdmsound, 1 },                 // 0x4e5ab0
+    { "initkeyremap", (BUTTONFUNC)initkeyremap, 0 },         // 0x4e3780
+    { "select_control", (BUTTONFUNC)select_control, 1 },     // 0x4e28d0
+    { "Input_remap", (BUTTONFUNC)Input_remap, 1 },           // 0x4e4a70
+    { "keylist_scroll", (BUTTONFUNC)keylist_scroll, 1 },     // 0x4e3420
+    { "Key_listUP", (BUTTONFUNC)Key_listDOWN, -1 },          // 0x4e3490
+    { "Key_listDOWN", (BUTTONFUNC)Key_listDOWN, 1 },         // 0x4e3490
+    { "Key_default", (BUTTONFUNC)Key_default, 1 },           // 0x4e47b0
+    { "pumpctrlremap", (BUTTONFUNC)pumpctrlremap, 1 },       // 0x4e2a40
+    { "Input_remapKM", (BUTTONFUNC)Input_remap, 4 },         // 0x4e4a70
+    { "Input_remapMB", (BUTTONFUNC)Input_remap, 5 },         // 0x4e4a70
+    { "Input_remapJB", (BUTTONFUNC)Input_remap, 6 },         // 0x4e4a70
+    { "Input_remapJBO", (BUTTONFUNC)Input_remap, 7 },        // 0x4e4a70
+    { "Input_remapJAX", (BUTTONFUNC)Input_remap, 8 },        // 0x4e4a70
+    { "Maplist_scroll", (BUTTONFUNC)Maplist_scroll, 1 },     // 0x4e4f70
+    { "Map_listUP", (BUTTONFUNC)Map_listUP, 1 },             // 0x4e4fd0
+    { "Map_listDOWN", (BUTTONFUNC)Map_listUP, -1 },          // 0x4e4fd0
+    { "MSense_slider", (BUTTONFUNC)MSense_slider, 1 },       // 0x4e2730
+    { "MSense_up", (BUTTONFUNC)MSense_up, 1 },               // 0x4e27b0
+    { "MSense_dn", (BUTTONFUNC)MSense_up, -1 },              // 0x4e27b0
+    { "init_controls", (BUTTONFUNC)init_controls, 1 },       // 0x4e52b0
+    { "flightctrl_set", (BUTTONFUNC)flightctrl_set, 1 },     // 0x4e5710
+    { "view_set", (BUTTONFUNC)view_set, 1 },                 // 0x4e5820
+    { "targeting_set", (BUTTONFUNC)targeting_set, 1 },       // 0x4e5930
+    { "flight_control", (BUTTONFUNC)flight_control, 1 },     // 0x4e5bd0
+    { "target_device", (BUTTONFUNC)target_device, 1 },       // 0x4e5d90
+    { "joyforcefeedback", (BUTTONFUNC)joyforcefeedback, 1 }, // 0x4e6140
+    { "slip_control", (BUTTONFUNC)slip_control, 1 },         // 0x4e6600
+    { "limit_cyclic", (BUTTONFUNC)limit_cyclic, 1 },         // 0x4e66a0
+    { "rotor_damage", (BUTTONFUNC)rotor_damage, 1 },         // 0x4e6740
+    { "difficulty", (BUTTONFUNC)difficulty, 1 },             // 0x4e67e0
+    { "SMSense_slider", (BUTTONFUNC)SMSense_slider, 1 },     // 0x4e2800
+    { "SMSense_up", (BUTTONFUNC)SMSense_up, 1 },             // 0x4e2880
+    { "SMSense_dn", (BUTTONFUNC)SMSense_up, -1 },            // 0x4e2880
+    { "mp_joingame", (BUTTONFUNC)mp_joingame, 1 },           // 0x4de140
+    { "select_team", (BUTTONFUNC)select_team, 1 },           // 0x4ddcc0
+    { "connecttype", (BUTTONFUNC)connecttype, 1 },           // 0x4ddc20
+    { "searchgames", (BUTTONFUNC)searchgames, 1 },           // 0x4de340
+    { "joingame_slct", (BUTTONFUNC)joingame_slct, 1 },       // 0x4de930
+    { "pumpmpgamesearch", (BUTTONFUNC)pumpmpgamesearch, 1 }, // 0x4de530
+    { "hostgame_inc_BulletSprd", (BUTTONFUNC)hostgame_inc, 16 }, // 0x4dd1b0
+    { "starthosting", (BUTTONFUNC)starthosting, 1 },         // 0x4ddd60
+    { "hostgame_SelMisson", (BUTTONFUNC)hostgame_SelMisson, 1 }, // 0x4df0d0
+    { "set_delay", (BUTTONFUNC)set_delay, 1 },               // 0x4df040
+    { "set_replay", (BUTTONFUNC)set_replay, 1 },             // 0x4defb0
+    { "hostgame_OptionTab", (BUTTONFUNC)hostgame_OptionTab, 1 }, // 0x4dd830
+    { "hostgame_inc_players", (BUTTONFUNC)hostgame_inc_players, 1 }, // 0x4dd0c0
+    { "hostgame_inc_time", (BUTTONFUNC)hostgame_inc, 2 },    // 0x4dd1b0
+    { "hostgame_inc_score", (BUTTONFUNC)hostgame_inc, 3 },   // 0x4dd1b0
+    { "hostgame_inc_ff", (BUTTONFUNC)hostgame_inc, 4 },      // 0x4dd1b0
+    { "hostgame_inc_ft", (BUTTONFUNC)hostgame_inc, 5 },      // 0x4dd1b0
+    { "hostgame_inc_ct", (BUTTONFUNC)hostgame_inc, 6 },      // 0x4dd1b0
+    { "hostgame_inc_warn", (BUTTONFUNC)hostgame_inc, 7 },    // 0x4dd1b0
+    { "hostgame_inc_lives", (BUTTONFUNC)hostgame_inc, 8 },   // 0x4dd1b0
+    { "hostgame_ff_kills", (BUTTONFUNC)hostgame_inc, 9 },    // 0x4dd1b0
+    { "hostgame_tracers", (BUTTONFUNC)hostgame_inc, 10 },    // 0x4dd1b0
+    { "hostgame_clayff", (BUTTONFUNC)hostgame_inc, 11 },     // 0x4dd1b0
+    { "hostgame_autorange", (BUTTONFUNC)hostgame_inc, 12 },  // 0x4dd1b0
+    { "hostgame_respawn", (BUTTONFUNC)hostgame_inc, 16 },    // 0x4dd1b0
+    { "hostgame_internet_speed", (BUTTONFUNC)hostgame_internet_speed, 1 }, // 0x4df840
+    { "hostgame_connect_mode", (BUTTONFUNC)dplay_Nop, 1 },   // 0x5382e0
+    { "hostgame_nw_login", (BUTTONFUNC)hostgame_nw_login, 1 }, // 0x4df7c0
+    { "hostgame_skins", (BUTTONFUNC)hostgame_skins, 1 },     // 0x4df800
+    { "hostgame_use_stat_srvr", (BUTTONFUNC)hostgame_use_stat_srvr, 1 }, // 0x4dcd90
+    { "hostsrvplay", (BUTTONFUNC)hostsrvplay, 1 },           // 0x4ddab0
+    { "mpgame_scroll", (BUTTONFUNC)mpgame_scroll, 1 },       // 0x4decb0
+    { "hostslcttype_up", (BUTTONFUNC)hostslcttype_up, 1 },   // 0x4ddaf0
+    { "hostslcttype_dn", (BUTTONFUNC)hostslcttype_up, -1 },  // 0x4ddaf0
+    { "hostgame_diff", (BUTTONFUNC)hostgame_diff, 1 },       // 0x4df740
+    { "ScrollListUp", (BUTTONFUNC)ScrollListDown, -1 },      // 0x4dec70
+    { "ScrollListDown", (BUTTONFUNC)ScrollListDown, 1 },     // 0x4dec70
+    { "hostgame_weapavail", (BUTTONFUNC)hostgame_weapavail, 1 }, // 0x4dedb0
+    { "hostgame_weap_scroll", (BUTTONFUNC)hostgame_weap_scroll, 1 }, // 0x4def60
+    { "hostgame_WeapUp", (BUTTONFUNC)hostgame_WeapDn, -1 },  // 0x4def40
+    { "hostgame_WeapDn", (BUTTONFUNC)hostgame_WeapDn, 1 },   // 0x4def40
+    { "initibrowse", (BUTTONFUNC)initibrowse, 1 },           // 0x4e21f0
+    { "uninitibrowse", (BUTTONFUNC)uninitibrowse, 1 },       // 0x4e2580
+    { "browser", (BUTTONFUNC)dplay_Nop, 1 },                 // 0x5382e0
+    { "inithostgame", (BUTTONFUNC)inithostgame, 0 },         // 0x4dea80
+    { "uninitmp", (BUTTONFUNC)uninitmp, 0 },                 // 0x4dea10
+    { "initmp", (BUTTONFUNC)initmp, 0 },                     // 0x4dd010
+    { "initChangePlayer", (BUTTONFUNC)initChangePlayer, 0 }, // 0x4e76c0
+    { "uninitChangePlayer", (BUTTONFUNC)dplay_Nop, 0 },      // 0x5382e0
+    { "change_player", (BUTTONFUNC)change_player, 1 },       // 0x4e7920
+    { "delete_player", (BUTTONFUNC)delete_player, 1 },       // 0x4e7bc0
+    { "changeface", (BUTTONFUNC)changeface, 1 },             // 0x4e7820
+    { "changecharacter", (BUTTONFUNC)changecharacter, 1 },   // 0x4e77b0
+    { "autoreload", (BUTTONFUNC)autoreload, 1 },             // 0x4e7ce0
+    { "autocry", (BUTTONFUNC)autocry, 1 },                   // 0x4e7d40
+    { "changeloadout", (BUTTONFUNC)changeloadout, 1 },       // 0x4e7da0
+    { "player_changescreen", (BUTTONFUNC)pchange_screen, 1 }, // 0x4e7c70
+    { "initPreGame", (BUTTONFUNC)initPreGame, 1 },           // 0x4e9040
+    { "pumpPreGame", (BUTTONFUNC)pumpPreGame, 1 },           // 0x4e8ff0
+    { "preAccept", (BUTTONFUNC)preAccept, 1 },               // 0x4e8f90
+    { "PostAccept", (BUTTONFUNC)PostAccept, 1 },             // 0x4dcd50
+    { "textentry", (BUTTONFUNC)textentry, 1 },               // 0x4dccd0
+    { "mouseonoff", (BUTTONFUNC)mouseonoff, 1 },             // 0x4e59e0
+    { "joystickonoff", (BUTTONFUNC)joystickonoff, 1 },       // 0x4e5a10
+    { "flipmouse", (BUTTONFUNC)flipmouse, 1 },               // 0x4e5a70
+    { "flipjoystick", (BUTTONFUNC)flipjoystick, 1 },         // 0x4e5b30
+    { "throttleonoff", (BUTTONFUNC)throttleonoff, 1 },       // 0x4e5e50
+    { "rudderonoff", (BUTTONFUNC)rudderonoff, 1 },           // 0x4e5fe0
+    { "reverse_throttle", (BUTTONFUNC)reverse_throttle, 1 }, // 0x4e5f30
+    { "reverse_rudder", (BUTTONFUNC)reverse_rudder, 1 },     // 0x4e6090
+    { "mix_fantail", (BUTTONFUNC)mix_fantail, 1 },           // 0x4e6220
+    { "hat_switch", (BUTTONFUNC)hat_switch, 1 },             // 0x4e6460
+    { "altaslagl", (BUTTONFUNC)altaslagl, 1 },               // 0x4e6580
+    { "altlckonoff", (BUTTONFUNC)altlckonoff, 1 },           // 0x4e65c0
+    { "target_friendlies", (BUTTONFUNC)target_friendlies, 1 }, // 0x4e64e0
+    { "credits_pump", (BUTTONFUNC)dplay_Nop, 0 },            // 0x5382e0
+    { "credits_init", (BUTTONFUNC)credits_init, 0 },         // 0x4d73e0
+    { "credits_back", (BUTTONFUNC)credits_back, 1 },         // 0x4d7500
+    { "credits_render", (BUTTONFUNC)credits_render, 1 },     // 0x4d73f0
+    { "playcredits", (BUTTONFUNC)playcredits, 1 },           // 0x4e6960
+    { "playcreditsnow", (BUTTONFUNC)playcreditsnow, 1 },     // 0x4e6ae0
+    { "playintro", (BUTTONFUNC)playintro, 1 },               // 0x4e6920
+    { "play_bink_now", (BUTTONFUNC)play_bink_now, 1 },       // 0x4e69a0
+    { "render_3di", (BUTTONFUNC)render_3di, 0 },             // 0x4d57f0
+    { "init_3di", (BUTTONFUNC)init_3di, 0 },                 // 0x4d5ea0
+    { "uninit_3di", (BUTTONFUNC)FreeMenuModel, 0 },          // 0x4d65b0
+    { "wd_cancel", (BUTTONFUNC)wd_button, 1 },               // 0x4e99f0
+    { "wd_accept", (BUTTONFUNC)wd_button, 2 },               // 0x4e99f0
+    { "wd_frag_grenade", (BUTTONFUNC)wd_cs_grenade, 1 },     // 0x4ea1b0
+    { "wd_flashbang_grenade", (BUTTONFUNC)wd_cs_grenade, 2 }, // 0x4ea1b0
+    { "wd_smoke_grenade", (BUTTONFUNC)wd_cs_grenade, 3 },    // 0x4ea1b0
+    { "wd_cs_grenade", (BUTTONFUNC)wd_cs_grenade, 4 },       // 0x4ea1b0
+    { "wd_primary_wep_change", (BUTTONFUNC)wd_primary_wep_change, 1 }, // 0x4ea2a0
+    { "wd_secondary_wep_change", (BUTTONFUNC)wd_primary_wep_change, 2 }, // 0x4ea2a0
+    { "wd_accessory_wep_change", (BUTTONFUNC)wd_primary_wep_change, 3 }, // 0x4ea2a0
+    { "wd_charactertypechange", (BUTTONFUNC)wd_charactertypechange, 1 }, // 0x4ea250
+    { "render_wep", (BUTTONFUNC)render_wep, 0 },             // 0x4ea460
+    { "splash_init", (BUTTONFUNC)splash_init, 0 },           // 0x4dce40
+    { "initEULA", (BUTTONFUNC)initEULA, 1 },                 // 0x4dce80
+    { "mp_change_screen", (BUTTONFUNC)mp_change_screen, 1 }, // 0x4dc350
+    { "eula_accept", (BUTTONFUNC)eula_accept, 1 },           // 0x4dcef0
+    { "EULA_UP", (BUTTONFUNC)EULA_DN, -1 },                  // 0x4dcf20
+    { "EULA_DN", (BUTTONFUNC)EULA_DN, 1 },                   // 0x4dcf20
+    { "scroll_EULA", (BUTTONFUNC)scroll_EULA, 1 },           // 0x4dcf40
+    { "", 0, 0 },
+};
+
+char *g_DefGameName = "Untitled";                            // 0x646888 (.data; the text 0x64688c)
 
 int g_NumKeys;                                               // 0xa11758
 KEYDEF g_KeyDefs[190];                                          // 0xa11760

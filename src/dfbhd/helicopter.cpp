@@ -69,7 +69,7 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
-extern unsigned int g_GameTime;                              // 0x9f374c
+extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_ArtySound;                                      // 0xe91d68
 extern int g_817648;                                         // 0x817648
@@ -81,7 +81,7 @@ extern VECTOR g_HeliAim;                                     // 0x7f2cf8
 extern MATRIX g_HeliMatrix;                                  // 0x7f2c50
 extern PLACE g_HeliEyePlace;                                 // 0x7f2cf8
 extern PLACE g_HeliTarget;                                   // 0xa034f8, the point that the gun aims at
-extern int g_SvrTargeting;                                   // 0x9f22c8
+extern int g_SvrAirCfg[7];                                   // 0x9f22b0 (+6: the targeting)
 extern unsigned char g_AirCfg[8];                            // 0x71e4f0 (+6: the targeting)
 extern int g_TargetKind;                                     // 0x96c6f4
 extern OBJECT *g_Targets[8];                                 // 0x96c6fc
@@ -128,7 +128,7 @@ struct BAYWEAPON {
 };
 
 extern BAYWEAPON g_BayWeaponDefs[16];                        // 0x6259a8
-extern int g_GameFlags;                                      // 0x9f3718, 0x100: the rounds are not used
+extern "C++" int g_DebugFlags;                               // 0x9f3718, 0x100: the rounds are not used
 extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 extern unsigned char g_FlareFired;                           // 0x81767a
 extern unsigned char g_LeftFired;                            // 0x81767b
@@ -165,7 +165,7 @@ void HeliFireBay(OBJECT *obj, int bay, ACTION *a)
     } else {
         b = h->bays[bay];
         w = b & 0xf;
-        if (!(g_GameFlags & 0x100)) {
+        if (!(g_DebugFlags & 0x100)) {
             b >>= 4;
             if (b)
                 b--;
@@ -224,9 +224,9 @@ int HeliFire(ACTION *a, WEAPON *w, OBJECT *obj)
             if (obj == g_Player) {
                 if (!(h->flags & 0x400)) {
                     h->flags |= 0x400;
-                    QueueCommand2(0x95, g_GameTime, 0, 0, 0);
+                    QueueCommand2(0x95, g_Frame, 0, 0, 0);
                 } else
-                    QueueCommand2(0x95, g_GameTime, 0, 0, 0);
+                    QueueCommand2(0x95, g_Frame, 0, 0, 0);
                 w->mode = 0;
                 w->next = 0;
                 return 0;
@@ -535,7 +535,7 @@ void HeliNextTarget(OBJECT *obj)
     OBJECT *t;
     SCAN scan;
 
-    if (!(g_Replay ? g_SvrTargeting : g_AirCfg[6]))
+    if (!(g_Replay ? g_SvrAirCfg[6] : g_AirCfg[6]))
         return;
     old = g_Player->info->target;
     g_LastTargets[g_LastTarget] = old;
@@ -914,7 +914,7 @@ void HeliCrash(OBJECT *obj)
         if (g_Replay) {
             Destroyed(obj, 0);
             if (!obj->deathtime)
-                obj->deathtime = g_GameTime;
+                obj->deathtime = g_Frame;
         }
         Unknown447e00(obj);
         Unknown4cebc0(obj);

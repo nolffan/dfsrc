@@ -87,7 +87,7 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_9f52bc;                                         // 0x9f52bc
+extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_aa7a48;                                         // 0xaa7a48
 extern int g_aa7a4c;                                         // 0xaa7a4c
 extern "C" {
@@ -167,7 +167,7 @@ int Unknown4e1b90(void)
         g_9f2194 = 1;
         g_Replay = 0;
         g_9f218c = 1;
-        g_9f52bc = 0;
+        g_MissionsOver = 0;
         Unknown4b8fb0();
         browse_ParseLogin(title, g_LocalAddr, g_LocalPort, g_9dda90, g_MasterAddr, g_MasterPort, g_MasterKey, 0x20);
         g_aa7a4c = 0;

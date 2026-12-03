@@ -31,12 +31,13 @@ extern int g_NumObjTypes2;                                   // 0x63b4e8
 extern int g_Replay;                                         // 0x9f2190, 0: only set the delays
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_FlagReturn;                                     // 0x9f21e4
-extern int g_GameFlags;                                      // 0x9f3718 (bit 0x800)
-extern int g_GameTime;                                       // 0x9f374c
+extern int g_DebugFlags;                                     // 0x9f3718 (bit 0x800)
+extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
-extern void *g_a11488;                                       // 0xa11488
+struct AMMODEF;
+extern AMMODEF *g_KzBite;                                    // 0xa11488 (weapon.cpp)
 extern void *g_DestroyList1;                                  // 0xa0534c
-extern void *g_DestroyList2;                                  // 0xa11490
+extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_EffectPengDive;                                 // 0xa021d4
 extern int g_EffectPengSurface;                              // 0xa021d8
 extern int g_a021dc;                                         // 0xa021dc
@@ -416,7 +417,7 @@ void GenericUpdate(OBJECT *obj, int event, int arg)
         RemoveObject(obj);
         obj->flags |= 4;
         obj->delay = 4;
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
         ExplodeObject(obj->explosion, obj);
         return;
     }
@@ -442,7 +443,7 @@ void GeneralUpdate(OBJECT *obj, int event)
         if (event == 4) {
             obj->flags |= 0xc;
             if (!obj->deathtime)
-                obj->deathtime = g_GameTime;
+                obj->deathtime = g_Frame;
             obj->delay = 0x3e0;
             RemoveObject(obj);
             DeathEffects(obj);
@@ -453,7 +454,7 @@ void GeneralUpdate(OBJECT *obj, int event)
         Destroyed(obj, GetEvent()->kind);
         obj->flags |= 8;
         if (!obj->deathtime)
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
         obj->delay = 0x1f;
         return;
     }
@@ -461,7 +462,7 @@ void GeneralUpdate(OBJECT *obj, int event)
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->delay = 0x20;
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
         ExplodeObject(obj->explosion, obj);
         DeathEffects(obj);
         return;
@@ -480,7 +481,7 @@ void General2Update(OBJECT *obj, int event)
             RemoveObject(obj);
             obj->flags |= 0xc;
             if (!obj->deathtime)
-                obj->deathtime = g_GameTime;
+                obj->deathtime = g_Frame;
             obj->delay = 0x400;
             DeathEffects(obj);
         }
@@ -506,7 +507,7 @@ void General2Update(OBJECT *obj, int event)
         Destroyed(obj, by->kind);
         obj->flags |= 8;
         if (!obj->deathtime)
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
         obj->delay = 0x20;
         return;
     }
@@ -514,7 +515,7 @@ void General2Update(OBJECT *obj, int event)
         RemoveObject(obj);
         obj->flags |= 4;
         obj->delay = 0x20;
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
         ExplodeObject(obj->explosion, obj);
         DeathEffects(obj);
         return;
@@ -572,7 +573,7 @@ void LocoUpdate(OBJECT *obj, int event)
         obj->delay = 0x400;
         obj->flags |= 8;
         if (!obj->deathtime)
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
     }
     if (obj->health <= 0) {
         RemoveObject(obj);
@@ -979,7 +980,7 @@ static void FellTree(OBJECT *obj)
     RemoveObject(obj);
     obj->flags |= 0xc;
     if (!obj->deathtime)
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
     obj->delay = 0x3e0;
     lo.x = obj->pos.x - obj->size * 2;
     lo.y = obj->pos.y - obj->size * 2;
@@ -1088,7 +1089,7 @@ void Bld2Update(OBJECT *obj, int msg)
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
         if (obj->def->deadname[0])
             SetModel(obj, obj->def->deadname);
     } else if (msg == 0 && !(obj->flags & 0xc) && obj->health > 0) {
@@ -1143,7 +1144,7 @@ void Bld2Update(OBJECT *obj, int msg)
             }
         }
         if (obj->collapse >= 8 && !obj->deathtime) {
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
             UpdateArea(obj);
             MapMarkPoint(obj->pos.x, obj->pos.y, 7, model->unknown60);
         }
@@ -1156,7 +1157,7 @@ void Bld2Update(OBJECT *obj, int msg)
     if (obj->flags & 4) {
         obj->flags |= 8;
         if (!obj->deathtime)
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
         obj->delay = 0x40;
         return;
     }
@@ -1166,13 +1167,13 @@ void Bld2Update(OBJECT *obj, int msg)
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
     ExplodeObject(obj->explosion, obj);
     obj->flags |= 0xc;
     if (!obj->deathtime)
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
     obj->delay = 0x10;
     obj->collapse = 0;
     if (obj->def->deadname[0])
@@ -1225,7 +1226,7 @@ linked:
         RemoveObject(obj);
         obj->flags |= 0xc;
         obj->health = 0;
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
         if (!_stricmp(model->name, "scrane") && obj->partner)
             obj->partner->func224 = CraneFall;
     } else if (msg == 0 && !(obj->flags & 0xc) && obj->health > 0) {
@@ -1280,7 +1281,7 @@ linked:
             }
         }
         if (obj->collapse >= 8 && !obj->deathtime) {
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
             UpdateArea(obj);
             MapMarkPoint(obj->pos.x, obj->pos.y, 0, model->unknown60);
         }
@@ -1293,7 +1294,7 @@ linked:
     if (obj->flags & 4) {
         obj->flags |= 8;
         if (!obj->deathtime)
-            obj->deathtime = g_GameTime;
+            obj->deathtime = g_Frame;
         obj->delay = 0x40;
         return;
     }
@@ -1303,13 +1304,13 @@ linked:
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
     ExplodeObject(obj->explosion, obj);
     obj->flags |= 0xc;
     if (!obj->deathtime)
-        obj->deathtime = g_GameTime;
+        obj->deathtime = g_Frame;
     obj->delay = 0x10;
     obj->collapse = 0;
     if (!_stricmp(model->name, "scrane") && obj->partner)
@@ -1827,7 +1828,7 @@ OBJECT *FindTarget(OBJECT *obj, int *score)
     for (i = 0, o = g_Objects; i < 256; i++, o++) {
         if (!o->used || o->side == obj->side || !o->side || (o->flags & 4))
             continue;
-        if (o == g_Player && (g_GameFlags & 0x800))
+        if (o == g_Player && (g_DebugFlags & 0x800))
             continue;
         dx = o->pos.x - obj->pos.x;
         dy = o->pos.y - obj->pos.y;
@@ -1896,7 +1897,7 @@ OBJECT *FindTargetLow(OBJECT *obj, int *score)
     for (i = 0, o = g_Objects; i < 256; i++, o++) {
         if (!o->used || !o->side)
             continue;
-        if (o == g_Player && (g_GameFlags & 0x800))
+        if (o == g_Player && (g_DebugFlags & 0x800))
             continue;
         if (o->pos.z > g_WaterLevel + 0x10000)
             continue;
@@ -2116,7 +2117,7 @@ void PrnhAttack(OBJECT *obj)
             mid.y = (target->pos.y + obj->pos.y) >> 1;
             mid.z = (target->pos.z + obj->pos.z) >> 1;
             if ((Random() & 7) == 0) {
-                Notify(g_a11488, &mid, obj, 0, 0, 0, 0, 0);
+                Notify(g_KzBite, &mid, obj, 0, 0, 0, 0, 0);
                 info->firedelay = 0xf8;
             }
             SpawnEffectAt(&mid, g_e91d74, g_a021dc);

@@ -9,6 +9,7 @@
 #include <string.h>
 #include "object.h"
 #include "game.h"
+#include "stats.h"
 
 // A pair of the score (a team and its value).
 struct SCOREPAIR {
@@ -78,6 +79,7 @@ int ScoreValue(int unused, int i);
 }
 
 extern "C" { CSCORE g_Score; }                                              // 0xa033c8
+SCORETEAM *g_ScoreData;                                      // 0xa034f4
 
 // The writes of a message (as client.h's): each value only if it fits
 // before end; p moves past it.
@@ -107,10 +109,8 @@ inline void ScPutText(char *&p, char *end, char *s)
     }
 }
 
-extern SCORETEAM *g_ScoreData;                               // 0xa034f4
 extern int g_GameType;                                       // 0x9f21a4
-extern int g_NumScoreFields;                                 // 0x9f72ec
-extern SCOREFIELD g_ScoreFields[24];                         // 0x9f72f0
+#define g_ScoreFields ((SCOREFIELD *)g_GameStats.cols)       // 0x9f72f0 (stats.h)
 
 // 0x4bf540
 void PLAYERSTATS::Clear(void)
@@ -358,11 +358,11 @@ void GetScoreFields(void)
     SCORETEAM *t;
     int i;
 
-    g_NumScoreFields = 0;
+    g_GameStats.numcols = 0;
     t = ScoreTeam(g_ScoreData, g_GameType);
     if (!t)
         return;
-    g_NumScoreFields = t->count;
+    g_GameStats.numcols = t->count;
     for (i = 0; i < t->count; i++) {
         g_ScoreFields[i].id = t->fields[i].id;
         g_ScoreFields[i].kind = t->fields[i].kind;

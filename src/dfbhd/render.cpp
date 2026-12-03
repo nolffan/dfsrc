@@ -142,7 +142,7 @@ extern int g_d96910;                                         // 0xd96910 (shadow
 extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
 extern int g_Unknown715720;                                  // 0x715720
 extern int g_9f371c;                                         // 0x9f371c
-extern int g_GameFlags;                                      // 0x9f3718
+extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_ddd2bc;                                         // 0xddd2bc
 extern int g_b80738;                                         // 0xb80738
 extern DWORD g_b63574;                                       // 0xb63574, the colour of the water
@@ -532,7 +532,7 @@ void DrawObject(OBJECT *obj, int dist, int a)
             fn(l->data[g_ForcedLod - 1], a, obj, g_ForcedLod - 1);
     } else if (l->data[lod] && fn)
         fn(l->data[lod], a, obj, lod);
-    if (OBJINT(obj, 0x28c) && !(g_GameFlags & 0x80000))
+    if (OBJINT(obj, 0x28c) && !(g_DebugFlags & 0x80000))
         Unknown52a510(obj, lod);
     if (l->unknownb0)
         Unknown5382e0(obj, l);
@@ -931,7 +931,7 @@ void DrawWorld(RCAMERA *cam, int a)
     Unknown50de30(1);
     if (!(g_9f371c & 8) || g_ddd2bc)
         SetSeaView(1, g_ddd2bc);
-    if (!(g_GameFlags & 0x80000))
+    if (!(g_DebugFlags & 0x80000))
         Unknown528660();
     DrawParticles();
     FlushObjects();

@@ -67,6 +67,7 @@ struct CAMERA {
 // The view that the menus and the HUD draw in (g_Viewport, 0x9f72c0).
 struct VIEWPORT {
     int width;                                  // +0x00
+    int height;                                 // +0x04
 };
 
 // A color of the graphics library (0x00rrggbb), given by value: GLib2's
@@ -290,6 +291,14 @@ struct VIDEOSEL {
     char name[0x20];                            // +0x00
     char driver[0x24];                          // +0x20
 };
+
+// The fields of the options (OPTIONS, menu.h; g_Options 0xa341b8,
+// menus.cpp) that the files of this header use.
+struct OPTIONS;
+extern OPTIONS g_Options;                                    // 0xa341b8 (menus.cpp)
+#define g_VideoSel (*(VIDEOSEL *)((char *)&g_Options + 0x18))   // 0xa341d0, hw3d_name and hw3d_guid
+#define g_MpAttrib (*(int *)((char *)&g_Options + 0x1d8))       // 0xa34390, mpattrib
+#define g_ServerGamePort (*(int *)((char *)&g_Options + 0x388)) // 0xa34540, mp_ServerGamePort
 
 struct VIDEOCARD {
     char name[0x80];                            // +0x00

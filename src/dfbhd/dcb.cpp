@@ -200,15 +200,19 @@ extern int g_PlayerFlag20;                                   // 0x96c3e8
 extern int g_PlayerFlag40;                                   // 0x96c3e4
 extern int g_PlayerDeathTime;                                // 0x96c3d8
 extern int g_96c42c;                                         // 0x96c42c
-extern int g_TextColors[];                                   // 0x9f3660
+extern int g_ReportColor;                                    // 0x9f3660
+extern int g_ChatColor;                                      // 0x9f3668
+extern int g_TeamColor;                                      // 0x9f366c
+extern int g_Color9f3670;                                    // 0x9f3670
+extern int g_Color9f367c;                                    // 0x9f367c
 extern char g_96c4b0;                                        // 0x96c4b0
 extern char g_96c4b1;                                        // 0x96c4b1
-extern int g_9f36c0;                                         // 0x9f36c0
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_96c3e0;                                         // 0x96c3e0
 extern int g_96c4d0;                                         // 0x96c4d0
 extern int g_7c72cc;                                         // 0x7c72cc
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
-extern int g_GameFlags;                                      // 0x9f3718
+extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
 extern WEAPON *g_96c298;                                     // 0x96c298, the weapons of the player
 extern WEAPONSAVE *g_96c2a0;                                 // 0x96c2a0
@@ -238,7 +242,7 @@ extern int g_e934f8;                                         // 0xe934f8
 extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
-extern int g_Time;                                           // 0x9f374c
+extern int g_Frame;                                          // 0x9f374c
 extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_RespawnEffect;                                  // 0xa02138
 
@@ -591,7 +595,7 @@ void MsgDeath(int from, char *msg)
         if (obj->func22c)
             obj->func22c(obj, 4, 0);
         if (obj == g_Player)
-            g_PlayerDeathTime = g_Time;
+            g_PlayerDeathTime = g_Frame;
     }
 }
 
@@ -1038,21 +1042,21 @@ void MsgText(int from, char *msg)
 
     PlayBells(text);
     if (kind == 0)
-        Report(text, g_TextColors[0], 0x3a2);
+        Report(text, g_ReportColor, 0x3a2);
     else if (kind == 1)
-        ShowText(text, g_TextColors[3], 0x3a2);
+        ShowText(text, g_TeamColor, 0x3a2);
     else if (kind == 2)
-        ShowText(text, g_TextColors[2], 0x3a2);
+        ShowText(text, g_ChatColor, 0x3a2);
     else if (kind == 3)
-        ShowText(text, g_TextColors[4], 0x3a2);
+        ShowText(text, g_Color9f3670, 0x3a2);
     else if (kind == 4)
-        ShowText(text, g_TextColors[3], 0x3a2);
+        ShowText(text, g_TeamColor, 0x3a2);
     else if (kind == 5)
-        ShowText(text, g_TextColors[3], 0x3a2);
+        ShowText(text, g_TeamColor, 0x3a2);
     else if (kind == 7)
-        Report(text, g_TextColors[0], 0x3a2);
+        Report(text, g_ReportColor, 0x3a2);
     else if (kind == 8)
-        Report(text, g_TextColors[7], 0x3a2);
+        Report(text, g_Color9f367c, 0x3a2);
     else if (kind == 9) {
         while (g_ClientState.count >= 16)
             g_ClientState.RemoveFirst();
@@ -1264,7 +1268,7 @@ void MsgRespawnObj(int from, char *msg)
 
         g_96c4b0 = 0;
         g_96c4b1 = 0;
-        g_9f36c0 = 0;
+        g_Unknown9f36c0 = 0;
         g_96c3e0 = 0;
         g_PlayerFlag40 = 0;
         g_PlayerFlag20 = 0;
@@ -1277,7 +1281,7 @@ void MsgRespawnObj(int from, char *msg)
         SendMsgEnd(0x1f, q);
         if (!g_Replay) {
             Unknown43e2f0(obj, a);
-            g_GameFlags &= ~0x80;
+            g_DebugFlags &= ~0x80;
             g_9f371c &= ~0x3e;
             g_Player->flags &= ~0x10;
             obj->flags &= ~0xc;

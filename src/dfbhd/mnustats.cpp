@@ -24,7 +24,7 @@ extern int g_SavedPilot;                                     // 0xa87048
 extern STATTEXT g_PilotStats[11];                            // 0xa87050
 extern STATTEXT g_PilotStatsMp[11];                          // 0xaa72b0
 extern int g_FaceCount;                                      // 0x6488b8
-extern int g_a346f4;                                         // 0xa346f4
+extern int g_PlayersFlag;                                    // 0xa346f4 (menus.cpp)
 extern int g_95b804;                                         // 0x95b804
 extern int g_AutoRes;                                        // 0x95d4ac
 
@@ -289,7 +289,7 @@ void pchange_screen(BUTTONPRIM *b, int state)
             memcpy(g_Players, g_SavedPlayers, sizeof(g_Players));
             g_Options.player_index = g_SavedPilot;
         } else
-            g_a346f4 = 1;
+            g_PlayersFlag = 1;
         SaveOptions();
         SavePlayers();
         menus_Back(b, state);

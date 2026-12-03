@@ -34,7 +34,7 @@ extern int g_Replay;                                         // 0x9f2190
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
 extern int g_ReportColor;                                    // 0x9f3660
-extern int g_9f3704;                                         // 0x9f3704
+extern int g_GameState;                                      // 0x9f3704
 extern void *g_BanList;                                      // 0x9ed5d4
 extern int g_7fab10;                                         // 0x7fab10
 
@@ -241,6 +241,6 @@ void SendUnknown30(void)
 void Unknown427a10(void)
 {
     if (!Unknown43c370())
-        g_9f3704 = 4;
+        g_GameState = 4;
     g_7fab10 = 0;
 }

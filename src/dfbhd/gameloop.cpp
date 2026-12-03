@@ -17,6 +17,9 @@
 #include "object.h"
 #include "game.h"
 #include "nlib.h"
+#include "stats.h"
+#include "session.h"
+#include "netmsg.h"
 
 struct GImage;                                               // glib.h
 
@@ -244,8 +247,10 @@ class CScore;
 struct CLIENTSTATE {
     void Unknown427bb0(void);                                // 0x427bb0
 };
-struct SCOREINFO {
-    void Unknown4c24b0(void);                                // 0x4c24b0
+// The score of the game from the server (score.cpp: only the method that
+// this file calls).
+struct CSCORE {
+    void Reset(void);                                        // 0x4c24b0
 };
 
 
@@ -258,84 +263,44 @@ extern int g_GameType;                                       // 0x9f21a4
 extern char g_SessionName[];                                 // 0x9f2008
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
-extern int g_Unknowna34390;                                  // 0xa34390
 extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
 extern int g_Unknown7c7274;                                  // 0x7c7274
 extern char g_Unknown71e0b8[];                               // 0x71e0b8
 extern int g_Unknown71e4b8;                                  // 0x71e4b8
 extern int g_Unknown71e4c0;                                  // 0x71e4c0
-extern int g_Unknown9f36a0;                                  // 0x9f36a0
-extern int g_Unknown9f369c;                                  // 0x9f369c
-extern SCOREINFO g_ScoreInfo;                                // 0xa033c8
-extern int g_Unknown9fa938;                                  // 0x9fa938
-extern int g_GameState;                                      // 0x9f3704
-extern char g_Unknown9f2f0d;                                 // 0x9f2f0d
+extern "C" CSCORE g_Score;                                  // 0xa033c8 (score.cpp)
 extern CLIENTSTATE g_Client;                                 // 0x71f288
 extern int g_Unknown95b850;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
-extern int g_Unknown9f72e0;                                  // 0x9f72e0
-extern int g_Unknown9f3744;                                  // 0x9f3744
-extern int g_Unknown9f2468;                                  // 0x9f2468
 extern FONT g_GameFonts[4];                                      // 0x95b9b0
-extern int g_Unknown9fb148;                                  // 0x9fb148
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern int g_Unknown9f25a0;                                  // 0x9f25a0
-extern int g_Unknown9f259c;                                  // 0x9f259c
 extern int g_Unknown9f211c;                                  // 0x9f211c
 extern int g_Unknowna03398;                                  // 0xa03398
-extern int g_Unknown9f528c;                                  // 0x9f528c
-extern int g_Unknown9fb14c;                                  // 0x9fb14c
-extern int g_Unknown9fb290;                                  // 0x9fb290
-extern int g_Unknown9f5294;                                  // 0x9f5294
 extern int g_Unknowna02248;                                  // 0xa02248
 extern int g_Unknowna0224c;                                  // 0xa0224c
-extern int g_Unknown9f3750;                                  // 0x9f3750
-extern int g_Unknown9fb280;                                  // 0x9fb280
 extern int g_Unknown7c72bc;                                  // 0x7c72bc
 extern int g_Unknown7c72c0;                                  // 0x7c72c0
-extern int g_Unknown9f3748;                                  // 0x9f3748
-extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c
-extern int g_Unknown9f3740;                                  // 0x9f3740
-extern int g_Unknown9f3710;                                  // 0x9f3710
 extern OBJECT *g_Player;                                     // 0x96c290
 extern short g_Unknown7c7248;                                // 0x7c7248
 extern short g_Unknown7c7246;                                // 0x7c7246
 extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
-extern int g_Unknown9fb400;                                  // 0x9fb400
-extern int g_Unknown9f3720;                                  // 0x9f3720
-extern int g_Unknown9f3724;                                  // 0x9f3724
-extern int g_Unknown9f3728;                                  // 0x9f3728
-extern int g_Unknown9f3734;                                  // 0x9f3734
-extern int g_Unknown9f3738;                                  // 0x9f3738
-extern int g_Unknown9f372c;                                  // 0x9f372c
-extern int g_Unknown9f36b0;                                  // 0x9f36b0
 extern int g_Unknown95baf0;                                  // 0x95baf0
 extern int g_MenuTexts;                                      // 0x95b8d4
 extern int g_MenuTexts2;                                     // 0x95b8d8
 extern int g_GameTexts;                                      // 0x95b8dc
-extern int g_DebugFlags;                                     // 0x9f3718
-extern char g_EmptyText1[];                                  // 0x9fb404
-extern char g_EmptyText2[];                                  // 0x9fb408
-extern char g_EmptyText3[];                                  // 0x9fb410
-extern int g_Unknown9fb3f8;                                  // 0x9fb3f8
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_Unknown71571c;                                  // 0x71571c
 extern unsigned char g_9f2150;                               // 0x9f2150, the character (client.cpp reads it as an int)
-extern int g_LoadProgress;                                   // 0x9fb424
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
-extern int g_ScreenWidth;                                    // 0x9f72c0
-extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern int g_Unknown9f3700;                                  // 0x9f3700
 
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
-extern int g_EnvPos[3];                                      // 0x9fb13c
 extern char g_Camera[];                                      // 0x715930
 extern int g_FogColor;                                       // 0xb63444
 
@@ -345,19 +310,13 @@ extern char g_MissionFile[];                                 // 0x71569c
 extern char g_CustomText[];                                  // 0x9f2224
 extern char g_ServerName[];                                  // 0x9ed6b8
 extern char g_ServerMission[];                               // 0x9edee0
-extern int g_ServerGameType;                                 // 0x9f5290
-extern char g_ServerText[];                                  // 0x9f9e98
 extern DATABLOCK g_ServerInfo;                               // 0x71e7a0
 extern DATABLOCK g_ServerData;                               // 0x9ea7b8
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
-extern int g_ShowMap;                                        // 0x9f36bc
 extern int g_Unknowna02210;                                  // 0xa02210
 extern int g_Unknowna0220c;                                  // 0xa0220c
-extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_Unknown96d0d4;                                  // 0x96d0d4
 extern int g_LoadLines;                                      // 0x9ededc
-extern char g_LoadText[][256];                               // 0x9f52c0
-extern int g_LoadLine[];                                     // 0x9fb200
 extern int g_Unknown7c7270;                                  // 0x7c7270
 extern int g_Unknown7c7250;                                  // 0x7c7250
 extern int g_Unknown7c7254;                                  // 0x7c7254
@@ -378,24 +337,102 @@ struct PLAYERSLOT {
 };
 extern PLAYERSLOT *g_7c7280;                                // 0x7c7280
 
-// The description of the session (0xb0 bytes, g_Session at 0x9fb150).
-struct SESSION {
-    unsigned char key[32];                      // +0x00, random
-    int id;                                     // +0x20, random, not 0
-    int maxplayers;                             // +0x24, at most 51
-    int unknown28;                              // +0x28
-    int port;                                   // +0x2c
-    char name[32];                              // +0x30
-    char unknown50[32];                         // +0x50
-    char unknown70[32];                         // +0x70
-    unsigned char key2[32];                     // +0x90, random
-
-    SESSION() { memset(this, 0, sizeof(*this)); Reset(); }
-    void Reset(void);
-    void Start(void);
-};
-
-extern "C" { SESSION g_Session; }                                           // 0x9fb150
+// The globals of this file (.bss 0x9f22b0..0x9fb428), in the order of
+// their addresses. VC6 does not keep this order (docs/DFBHD.md).
+int g_SvrAirCfg[7];                                         // 0x9f22b0, the air weapons of the server: gun, hellfire, hydra, stinger, wings, ?, targeting
+int g_Player9f2468;                                         // 0x9f2468
+short g_9f246e;                                             // 0x9f246e
+int g_Unknown9f259c;                                        // 0x9f259c
+int g_Unknown9f25a0;                                        // 0x9f25a0
+int g_9f25a4;                                               // 0x9f25a4
+char g_9f25a9;                                              // 0x9f25a9
+char g_HaveFgn2;                                            // 0x9f2f0c
+char g_9f2f0d;                                              // 0x9f2f0d
+unsigned char g_9f2f0e;                                     // 0x9f2f0e
+int g_SideState[60];                                        // 0x9f316c, the size is not known (60 used)
+int g_ReportColor;                                          // 0x9f3660, the colors of the texts: dcb.cpp uses them as a table
+int g_ShadowColor;                                          // 0x9f3664
+int g_ChatColor;                                            // 0x9f3668
+int g_TeamColor;                                            // 0x9f366c
+int g_Color9f3670;                                          // 0x9f3670
+int g_ReportColor2;                                         // 0x9f3674
+int g_Color9f367c;                                          // 0x9f367c
+int g_FlagColor;                                            // 0x9f368c
+int g_TextColor;                                            // 0x9f3690
+int g_SessionLost;                                          // 0x9f369c, NetSessionLost 0x4ab650 sets it
+int g_Abort;                                                // 0x9f36a0
+int g_Unknown9f36a4;                                        // 0x9f36a4
+int g_Unknown9f36a8;                                        // 0x9f36a8
+int g_Unknown9f36ac;                                        // 0x9f36ac
+int g_Unknown9f36b0;                                        // 0x9f36b0
+int g_ShowHelp;                                             // 0x9f36b4
+int g_ShowLegend;                                           // 0x9f36b8
+int g_ShowMap;                                              // 0x9f36bc
+int g_Unknown9f36c0;                                        // 0x9f36c0
+int g_Unknown9f36c4;                                        // 0x9f36c4
+int g_Unknown9f36cc;                                        // 0x9f36cc
+int g_Unknown9f36d0;                                        // 0x9f36d0
+int g_Unknown9f36d4;                                        // 0x9f36d4
+int g_9f36dc;                                               // 0x9f36dc, the left of the view
+int g_9f36e0;                                               // 0x9f36e0
+int g_9f36e4;                                               // 0x9f36e4
+int g_ViewTop;                                              // 0x9f36e8
+int g_ViewBottom;                                           // 0x9f36ec
+int g_9f36f0;                                               // 0x9f36f0
+int g_9f36f4;                                               // 0x9f36f4
+int g_9f36f8;                                               // 0x9f36f8
+int g_Unknown9f3700;                                        // 0x9f3700
+int g_GameState;                                            // 0x9f3704
+int g_9f3710;                                               // 0x9f3710
+int g_DebugFlags;                                           // 0x9f3718, 0x100: the rounds are not used
+int g_9f371c;                                               // 0x9f371c
+int g_Unknown9f3720;                                        // 0x9f3720
+int g_Unknown9f3724;                                        // 0x9f3724
+int g_Unknown9f3728;                                        // 0x9f3728
+int g_Unknown9f372c;                                        // 0x9f372c
+int g_Unknown9f3730;                                        // 0x9f3730, a count of frames
+int g_Unknown9f3734;                                        // 0x9f3734
+int g_Unknown9f3738;                                        // 0x9f3738
+int g_ReplayTime;                                           // 0x9f3740
+int g_Unknown9f3744;                                        // 0x9f3744
+int g_Unknown9f3748;                                        // 0x9f3748
+int g_Frame;                                                // 0x9f374c, the time of the game
+int g_Unknown9f3750;                                        // 0x9f3750
+STATEMSG g_StateMsg;                                        // 0x9f3754, netmsg.h
+int g_Unknown9f528c;                                        // 0x9f528c
+int g_ServerGameType;                                       // 0x9f5290
+int g_Unknown9f5294;                                        // 0x9f5294
+int g_9f52a0;                                               // 0x9f52a0, the sums that neticon.cpp sends
+int g_9f52a4;                                               // 0x9f52a4
+int g_9f52a8;                                               // 0x9f52a8
+int g_ColorMapSum;                                          // 0x9f52ac, polytrn2.cpp
+int g_9f52b0;                                               // 0x9f52b0
+int g_9f52b4;                                               // 0x9f52b4
+int g_MissionsOver;                                         // 0x9f52bc
+char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
+VIEWPORT g_Viewport;                                        // 0x9f72c0, game.h
+GAMESTATS g_GameStats;                                      // 0x9f72e0, stats.h
+char g_ServerText[0x2a0];                                   // 0x9f9e98, StrCopy takes 512
+char g_StateData1[0x800];                                   // 0x9fa138
+int g_Unknown9fa938;                                        // 0x9fa938
+char g_StateData2[0x800];                                   // 0x9fa93c
+int g_EnvPos[3];                                            // 0x9fb13c
+int g_Unknown9fb148;                                        // 0x9fb148
+int g_Unknown9fb14c;                                        // 0x9fb14c
+extern "C" { SESSION g_Session; }                            // 0x9fb150, session.h
+int g_LoadLine[32];                                         // 0x9fb200, by the line of g_LoadText
+int g_Unknown9fb280;                                        // 0x9fb280
+int g_Unknown9fb290;                                        // 0x9fb290
+int g_StateSize1;                                           // 0x9fb3dc
+int g_StateSize2;                                           // 0x9fb3e0
+int g_StateSize3;                                           // 0x9fb3e4
+int g_StateMsgLen;                                          // 0x9fb3ec
+int g_Unknown9fb3f8;                                        // 0x9fb3f8, (g_GlassCount 0x9fb3f0 is below)
+int g_Unknown9fb400;                                        // 0x9fb400
+char g_EmptyText1[4];                                       // 0x9fb404, the empty texts of GameText and MenuText: the sizes are not known
+char g_EmptyText2[8];                                       // 0x9fb408
+char g_EmptyText3[0x14];                                    // 0x9fb410
+int g_LoadProgress;                                         // 0x9fb424
 
 // 0x4b43f0: clears the session and sets the number of players.
 void SESSION::Reset(void)
@@ -432,12 +469,12 @@ void SESSION::Start(void)
         while (!id)
             id = (GetTickCount() * GetTickCount()) & 0xffff;
         if (g_Multiplayer)
-            port = g_Unknowna34390;
+            flags = g_MpAttrib;
         else
-            port = 0x4204;
+            flags = 0x4204;
         StrCopy(name, g_SessionName, 32);
         StrCopy(unknown50, g_9f1f62, 32);
-        StrCopy(unknown70, g_Unknown9f1fe8, 32);
+        StrCopy(game, g_Unknown9f1fe8, 32);
         for (i = 0; i < 32; i++)
             key2[i] = (unsigned char)((GetTickCount() * rand()) >> 8);
         g_Unknown7c7274 = ++g_Unknown9ed5dc;
@@ -451,16 +488,16 @@ void SESSION::Start(void)
     while (!g_Unknown71e4c0) {
         int c;
 
-        if (g_Unknown9f36a0)
+        if (g_Abort)
             return;
         sys_Pump();
         c = key_Any();
         if (c && (char)c == 27) {
-            g_Unknown9f36a0 = 1;
+            g_Abort = 1;
             return;
         }
         Unknown423f90();
-        if (g_Unknown9f369c)
+        if (g_SessionLost)
             return;
         if ((int)GetTickCount() - time > 50) {
             time = GetTickCount();
@@ -480,7 +517,7 @@ void EndGame(void)
     int reload;
 
     ClearFarp();
-    g_ScoreInfo.Unknown4c24b0();
+    g_Score.Reset();
     Ghw_Log("Sniper_Clear()\n");
     reload = 0;
     if (CurrentMenu() == "Post Menu") {
@@ -499,10 +536,10 @@ void EndGame(void)
     FreePowerups();
     FreeAmmoDefs();
     if (g_GameState == 8) {
-        g_Unknown9f2f0d = 1;
+        g_9f2f0d = 1;
         Unknown48b000();
     } else
-        g_Unknown9f2f0d = 0;
+        g_9f2f0d = 0;
     Unknown4bd8a0();
     CloseBank();
     snd_Unknown56ba30();
@@ -545,8 +582,8 @@ void EndGame(void)
         Unknown445090();
     g_Unknown9f209c = g_Sys.windowed;
     g_Unknown9f20a0 = g_Unknown95b850;
-    if (!g_Multiplayer && g_Unknown9f72e0 == 1)
-        g_Unknown9f2468 = g_Unknown9f3744;
+    if (!g_Multiplayer && g_GameStats.winner == 1)
+        g_Player9f2468 = g_Unknown9f3744;
     Unknown4da7a0();
     if (g_Replay)
         Unknown4a3180();
@@ -657,8 +694,8 @@ int GameLoop(void)
     }
     Unknown428b00();
     if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Unknown4a44f0()
-        && g_Unknown9f3740 > 0)
-        g_Unknown9f3740--;
+        && g_ReplayTime > 0)
+        g_ReplayTime--;
     sys_Pump();
     if (!Unknown4dc2b0())
         Unknown461f90(g_Frame);
@@ -668,7 +705,7 @@ int GameLoop(void)
     Unknown48b030();
     if (g_Replay && !g_Unknown7c72bc)
         Unknown4aabd0();
-    if (!GetState4() && (!g_Multiplayer || !g_Unknown9f3710)) {
+    if (!GetState4() && (!g_Multiplayer || !g_9f3710)) {
         Unknown472ab0(g_Frame);
         Unknown444890();
     }
@@ -720,8 +757,8 @@ int GameLoop(void)
                 Unknown445090();
             g_Unknown9f209c = g_Sys.windowed;
             g_Unknown9f20a0 = g_Unknown95b850;
-            if (!g_Multiplayer && g_Unknown9f72e0 == 1)
-                g_Unknown9f2468 = g_Unknown9f3744;
+            if (!g_Multiplayer && g_GameStats.winner == 1)
+                g_Player9f2468 = g_Unknown9f3744;
             Unknown4da7a0();
             Unknown4a3180();
             Unknown4b9460(1);
@@ -1102,7 +1139,7 @@ void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int c
     tx = x + 15;
     ty = y + 2;
     image = FindImage("stdbox");
-    scale = g_ScreenWidth * 0.000625f;
+    scale = g_Viewport.width * 0.000625f;
     ViewPoint(view, &px, &y);
     ViewPoint(view, &x2, &y2);
     ViewPoint(view, &tx, &ty);
@@ -1138,7 +1175,7 @@ void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text)
     tx = x + 20;
     ty = y + 2;
     image = FindImage("stdbox");
-    scale = g_ScreenWidth * 0.000625f;
+    scale = g_Viewport.width * 0.000625f;
     ViewPoint(view, &px, &y);
     ViewPoint(view, &x2, &y2);
     ViewPoint(view, &tx, &ty);
@@ -1656,16 +1693,16 @@ void GetServerInfo(void)
     while (!g_Unknown71e4bc) {
         int c;
 
-        if (g_Unknown9f36a0)
+        if (g_Abort)
             break;
         sys_Pump();
         c = key_Any();
         if (c && (char)c == 27) {
-            g_Unknown9f36a0 = 1;
+            g_Abort = 1;
             break;
         }
         Unknown423f90();
-        if (g_Unknown9f369c)
+        if (g_SessionLost)
             break;
         if ((int)GetTickCount() - time > 50) {
             time = GetTickCount();

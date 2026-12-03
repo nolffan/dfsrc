@@ -89,14 +89,6 @@ extern int g_ClientLossOut;                                  // 0x7c728c
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern FONT g_GameFonts[4];                                  // 0x95b9b0
 
-// The state message of the game (0x9f3754): a header of 0x40 bytes, the
-// size of the data and the data.
-struct STATEMSG {
-    char header[0x40];
-    short size;                                 // +0x40
-    char data[0x7c56];                          // +0x42
-};
-
 struct STATEHDR {
     char data[0x40];
 };

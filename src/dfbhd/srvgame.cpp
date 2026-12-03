@@ -12,6 +12,7 @@
 #include <ctype.h>
 #include "game.h"
 #include "server.h"
+#include "weapon.h"
 
 // The ban list (novaworld.cpp's list of names with values).
 struct BANLIST {
@@ -84,12 +85,12 @@ extern unsigned char g_SideList[8];                          // 0x715754, the si
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
-extern int g_9f3660;                                         // 0x9f3660, a color
+extern int g_ReportColor;                                    // 0x9f3660, a color
 extern int g_65dcb0;                                         // 0x65dcb0
 extern int g_9dade8, g_9dadec, g_9dadf0, g_9dadf4, g_9dadf8, g_9dadfc; // 0x9dade8..
 extern int g_StrikesLeft;                                    // 0x9dddd4
 extern char g_9f21e8;                                        // 0x9f21e8
-extern int g_PlayerStats[][0xce];                            // 0xa055f4
+extern WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                // 0xa05360 (weapon.cpp)
 extern int g_9ddcb4;                                         // 0x9ddcb4
 extern int g_9ddcb8;                                         // 0x9ddcb8
 extern int g_9ddcc4;                                         // 0x9ddcc4
@@ -619,7 +620,6 @@ public:
 };
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
-extern int g_a34540;                                         // 0xa34540, the port of the settings
 extern unsigned long g_9dda40;                               // 0x9dda40, the port that is open
 extern "C" {
 void MakeGameTag(void);                                      // 0x4ab870 (snapshot.cpp)
@@ -633,8 +633,8 @@ int NetOpenDriver(int kind, void *modem, void *serial, NETOPEN *tcp)
 {
     int port = 0x4447;
 
-    if (g_a34540)
-        port = g_a34540;
+    if (g_ServerGamePort)
+        port = g_ServerGamePort;
     g_NetAPI.Disconnect();
     switch (kind) {
     case 1:
@@ -1043,7 +1043,7 @@ void ServerKick(int id)
     g_ServerMsg.len = p - g_ServerMsg.data;
     ServerSend(0x2a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
     sprintf(text, "%s %s", MenuText("Server", "STRSRV20"), pl->name);
-    Report(text, g_9f3660, 0x3a2);
+    Report(text, g_ReportColor, 0x3a2);
     if (!pl->bot && !pl->unknownade0b) {
         pl->unknownad9fc = 1;
         pl->unknownad9bd = 1;
@@ -1091,7 +1091,8 @@ void ServerResetGame(void)
     g_9ddcc4 = 0;
 }
 
-// 0x4a9b70: the statistic n (at most 0x27) of the player id.
+// 0x4a9b70: the value n (at most 0x27) of the drop table of the weapon
+// definition id (WEAPONDEF.drop, +0x294).
 int GetPlayerStat(int id, unsigned char n)
 {
     if (g_9f21e8)
@@ -1100,7 +1101,7 @@ int GetPlayerStat(int id, unsigned char n)
         n = 0x27;
     if (!id || !n)
         return 0;
-    return g_PlayerStats[id][n];
+    return g_WeaponDefs[id].drop[n];
 }
 
 // 0x4aa810: smoke at pos (message 0x1d to the players in the states 8, 9
@@ -1158,7 +1159,7 @@ void ClearServerCounts(void)
 // 0x4ab660: the report of the text STRSRV16 of the server.
 void ReportNoStrikes(void)
 {
-    Report(MenuText("Server", "STRSRV16"), g_9f3660, 0x3a2);
+    Report(MenuText("Server", "STRSRV16"), g_ReportColor, 0x3a2);
 }
 
 // 0x4ab690

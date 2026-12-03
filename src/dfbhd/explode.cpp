@@ -51,7 +51,8 @@ extern void *g_a0209c;                                       // 0xa0209c, a soun
 extern void *g_a020a0;                                       // 0xa020a0, a sound
 extern void *g_a020a4;                                       // 0xa020a4, a sound
 extern void *g_a020ac;                                       // 0xa020ac, a sound
-extern void *g_a11490;                                       // 0xa11490
+struct AMMODEF;
+extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_e91e2c;                                         // 0xe91e2c, an effect
 extern int g_e91de0;                                         // 0xe91de0, an effect
 extern int g_e91df0;                                         // 0xe91df0, an effect
@@ -551,7 +552,7 @@ void FallMove(OBJECT *obj, int event, int arg)
         Unknown5432e0(obj->pos.x, obj->pos.y, 7);
         if (g_Replay) {
             Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
-            Notify(g_a11490, &obj->pos, obj, 0, 0, 0, 0, 0);
+            Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
         }
         PlaySoundDelayed(g_a020a0, &obj->pos, obj);
     }
@@ -578,7 +579,7 @@ void Unknown458090(OBJECT *obj, int fall, int b)
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     if (g_Replay) {
         Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
-        Notify(g_a11490, &obj->pos, obj, 0, 0, 0, 0, 0);
+        Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
     Unknown45b790(obj, 0, b);
     StartDeathEffects(obj, b);
