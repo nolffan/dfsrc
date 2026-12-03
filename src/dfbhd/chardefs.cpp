@@ -70,9 +70,9 @@ int PointInTriangle(int *p, short *idx, short *verts, unsigned char axes);
 
 extern int g_FarClip;                                        // 0xb63584
 extern int g_PlayerRec872368;                                // 0x872368
-extern FILE *g_RecOut;                                       // 0x87239c
-extern FILE *g_RecIn;                                        // 0x8723a0
-extern char g_RecExtra[0x14];                                // 0x8723a4
+extern "C" FILE *g_CmdRecord;                                // 0x87239c (pilot.cpp)
+extern "C" FILE *g_CmdReplay;                                // 0x8723a0 (pilot.cpp)
+extern struct CMDREC g_ReplayRec;                            // 0x8723a4 (overlay.cpp)
 extern char g_PlayerName[];                                  // 0x9f1f28
 extern int g_Player9f1f38;                                   // 0x9f1f38
 extern int g_Player9f1f3c;                                   // 0x9f1f3c
@@ -384,10 +384,10 @@ void ReadPlayerRec(char *name)
 {
     PLAYERREC rec;
 
-    g_RecIn = fopen(name, "rb");
-    if (g_RecIn) {
-        fread(&rec, sizeof(rec), 1, g_RecIn);
-        fread(g_RecExtra, 0x14, 1, g_RecIn);
+    g_CmdReplay = fopen(name, "rb");
+    if (g_CmdReplay) {
+        fread(&rec, sizeof(rec), 1, g_CmdReplay);
+        fread(&g_ReplayRec, 0x14, 1, g_CmdReplay);
         strcpy(g_PlayerName, rec.name);
         g_Player9f1f38 = rec.unknown10;
         g_Player9f1f3c = rec.unknown14;
@@ -409,7 +409,7 @@ void WritePlayerRec(void)
     strcpy(rec.name2, g_PlayerName2);
     rec.unknown3c = g_Player9f2468;
     rec.unknown40 = g_Player9f2148;
-    fwrite(&rec, sizeof(rec), 1, g_RecOut);
+    fwrite(&rec, sizeof(rec), 1, g_CmdRecord);
 }
 
 // 0x4192f0: is the point p inside the triangle idx of verts, in the plane

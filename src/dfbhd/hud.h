@@ -21,6 +21,15 @@ struct HUDVERT {
     float u1, v1;
 };
 
+// A line of text that fades out (0x80 bytes; overlay.cpp).
+struct FADELINE {
+    char text[0x78];                            // +0x00
+    unsigned long color;                        // +0x78
+    int time;                                   // +0x7c, frames to show
+};
+extern FADELINE g_FadeLines1[4];                             // 0x875f88, the lines 1..3 (overlay.cpp)
+extern FADELINE g_FadeLines2[4];                             // 0x87738c, the lines 1..3
+
 // A texture of the HUD with its size (0x0c bytes).
 struct HUDTEX {
     GMaterial *mat;                             // +0x00

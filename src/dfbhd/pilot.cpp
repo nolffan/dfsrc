@@ -14,6 +14,10 @@ CMDQUEUE g_Cmds2;                                            // 0x878810
 FILE *g_CmdRecord;                                           // 0x87239c
 FILE *g_CmdReplay;                                           // 0x8723a0
 TEXTLOG g_TextLogs[4];                                       // 0x873800
+int g_MouseCount[5][5];                                      // 0x879b54 (pilot.h: C linkage)
+int g_NumActiveCmds;                                         // 0x879bb8 (player.cpp)
+// The size is not known: the next address that the code uses is 0x87a6e8.
+int g_JoyCmds[715];                                          // 0x879bbc (pilot.h: C linkage)
 
 // 0x45f7e0: the functions of a menu element by its name (the game's
 // table, then the default one; else the first of the game's table).

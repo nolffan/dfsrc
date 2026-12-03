@@ -616,14 +616,6 @@ void SetHudValue(int i, int v)
         g_HudItemOn[j] = g_HudItemMask[j] & 1;
 }
 
-// A line of text that fades out (0x80 bytes).
-struct FADELINE {
-    char text[0x78];                            // +0x00
-    DWORD color;                                // +0x78
-    int time;                                   // +0x7c, frames to show
-};
-extern FADELINE g_FadeLines1[4];                             // 0x875f88, the lines 1..3
-extern FADELINE g_FadeLines2[4];                             // 0x87738c, the lines 1..3
 int g_FadeLines1X;                                           // 0xbf6a88
 int g_FadeLines1Y;                                           // 0xbf6a8c
 int g_FadeLines2X;                                           // 0xbf6a90

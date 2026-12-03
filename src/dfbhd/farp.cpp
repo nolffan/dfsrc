@@ -31,7 +31,7 @@ int g_817658[11];                                            // 0x817658
 int *g_817684;                                               // 0x817684
 int g_817688;                                                // 0x817688
 extern char *g_MapName;                                      // 0x626c80, "Delta Force"
-extern char g_872398;                                        // 0x872398
+extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
 char g_FarpNames[9][13];                                     // 0x8175c8
 int g_FarpModels[9][3];                                      // 0x81755c
 
@@ -92,7 +92,7 @@ void SaveBays(OBJECT *obj, struct BAYSAVE *s);               // 0x43b140
 void LoadFarps(void)
 {
     g_817644 = 0;
-    g_872398 = 0;
+    g_CmdFilter = 0;
     g_FarpObject = 0;
     ParseFile("farppos.def", ParseFarp, 0x2a5a8ead);
 }
@@ -165,7 +165,7 @@ int FarpArrive(OBJECT *obj)
     g_817644 = 1;
     QueueRadio(obj, g_ArriveSound);
     g_81734c = 0;
-    g_872398 = 8;
+    g_CmdFilter = 8;
     if (g_71e4f0)
         SetBay(obj, 6, 500);
     Unknown433f10(obj);
@@ -205,7 +205,7 @@ void FarpLand(OBJECT *obj)
     if (!g_817644)
         return;
     g_817644 = 0;
-    g_872398 = 0;
+    g_CmdFilter = 0;
     SetHeliFlag10(obj);
     QueueRadio(obj, g_RefuelSound);
     if (!g_Multiplayer)

@@ -411,8 +411,8 @@ struct KEYCMDDEF {
 
 extern int g_ShowMap;                                        // 0x9f36bc
 extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
-extern int g_NumActiveCmds;                                  // 0x879bb8
-extern int g_ActiveCmds[];                                   // 0x878c14
+extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
+extern int g_ActiveCmds[];                                   // 0x878c14 (overlay.cpp)
 extern char g_KeyDown[256];                                  // 0xf64ecc
 extern unsigned int g_JoyButtons;                            // 0xf655e8
 extern int g_Frame;                                          // 0x9f374c

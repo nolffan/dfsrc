@@ -30,7 +30,7 @@ int HasWingmen(void);
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_IsServer;                                       // 0x9f2188
 extern int g_WingSound;                                      // 0xa02010, the sound of the menu
-extern char g_872398;                                        // 0x872398
+extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
 extern int g_8172f4;                                         // 0x8172f4
 
 // The state of the wingman menu (0xa11628). Its destructor is empty. The
@@ -95,7 +95,7 @@ int OpenWingmanMenu(OBJECT *obj)
     if (obj == g_Player && !g_IsServer) {
         if (g_WingOpen)
             return 1;
-        g_872398 = 0;
+        g_CmdFilter = 0;
         g_WingItem = 0;
         g_WingOpen = 1;
         PlaySoundVolume(g_WingSound, &obj->pos, 0xff);
@@ -108,7 +108,7 @@ void CloseWingmanMenu(OBJECT *obj)
 {
     if (obj == g_Player && g_WingOpen) {
         g_WingOpen = 0;
-        g_872398 = 0;
+        g_CmdFilter = 0;
     }
 }
 
