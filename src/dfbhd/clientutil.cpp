@@ -30,7 +30,7 @@ int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                               // 0x414840 (animmap.c)
 void NewAnimObj(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                             // 0x441a80
-void Unknown415740(OBJECT *obj);                             // 0x415740
+void SetupObject(OBJECT *obj);                             // 0x415740
 void Unlock(int target, int unknown);                        // 0x489680
 void PlayerUse(OBJECT *obj, int unknown);                       // 0x489a30
 void PickupWeapon(OBJECT *from, OBJECT *to);                   // 0x489a60
@@ -278,7 +278,7 @@ void MsgSoldier(int from, char *msg)
         if (n - 0x5af >= g_NumObjects2)
             g_NumObjects2 = n - 0x5ae;
     }
-    Unknown415740(obj);
+    SetupObject(obj);
     if (OBJF(obj->def, OBJFN1, 0x11c))
         OBJF(obj->def, OBJFN1, 0x11c)(obj);
 }

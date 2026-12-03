@@ -756,6 +756,204 @@ void HeliGauges(OBJECT *obj)
     g_GaugeBc4 = x;
 }
 
+// A matrix of floats (Direct3D), for the draw of the models.
+struct FMATRIX {
+    float m[16];
+};
+
+extern "C" {
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
+void DrawModels(void *model, FMATRIX *m);                    // 0x4ffb20
+FMATRIX *AnimateParts(void *set, FMATRIX *mats, int a);      // 0x4fd850 (mdtcache.cpp)
+void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out);   // 0x55e1a0 (fixmath.cpp)
+int CinemaCameraOn(void);                                    // 0x4ef0b0 (cinema.cpp)
+void DrawHelicopter(void *model, int unused, OBJECT *obj, int lod); // 0x457a70 (explode.cpp)
+}
+extern FMATRIX g_DrawMatrices[50];                           // 0x96d208 (effects.cpp)
+extern int g_AnimRegs[16];                                   // 0xbe8b70 (mdtcache.cpp)
+#define g_b5bba8 (g_CtrlRegs[45])                            // 0xb5bba8
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
+extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8 (ammodef.cpp)
+// The name of an ammunition definition (ammodef.h: 0xcc bytes, the name
+// at +0xa0).
+#define AMMONAME(i) ((char *)g_AmmoDefs + (i) * 0xcc + 0xa0)
+
+// near: 21 bytes short; a zero register (the stores of 0 to g_AnimRegs).
+// 0x434170: the draw of a helicopter (the model's draw function): the
+// parts that its state shows (the gear, the doors, the rotors, the bays
+// and the inner bays), for the player's own view only the cockpit; then
+// the weapons in the bays (Hellfire, Hydra and Stinger models) at the
+// points of their parts.
+void DrawHeli(void *model, int unused, OBJECT *obj, int lod)
+{
+    HELI *h = HELIOF(obj);
+    int draw;
+    unsigned int flags;
+    int i;
+    unsigned char *bay;
+    int b;
+    int count;
+    int id;
+    int id2;
+    int animated;
+    int part;
+    int pt;
+    int k;
+    void *set;
+    MESH *mesh;
+    FMATRIX *mats;
+    int d;
+    char *gm;
+    int l;
+    void *lm;
+    VECTOR v;
+    VECTOR out;
+    FMATRIX f;
+    FMATRIX parts[64];
+
+    if (obj->flags & 4) {
+        DrawHelicopter(model, unused, obj, lod);
+        return;
+    }
+    flags = HELIOF(obj)->flags;
+    memset(g_DrawMatrices, 0, sizeof(g_DrawMatrices));
+    FMatrixFrom(&f, &OBJF(obj, MATRIX, 0x88));
+    HeliGauges(obj);
+    draw = 1;
+    if (g_PlayerState.player == obj && !CinemaCameraOn() && !g_CamMode) {
+        if (!obj->def || !OBJF(obj->def, char *, 0x100))
+            return;
+        model = OBJF(OBJF(obj->def, char *, 0x100), void *, 0x90);
+        draw = 0;
+        if (g_9f212c & 1) {
+            g_DrawMatrices[0] = f;
+            if (HELIOF(obj)->unknown04 > 0x8e38e30)
+                g_DrawMatrices[2] = f;
+            else
+                g_DrawMatrices[1] = f;
+        }
+    } else {
+        g_DrawMatrices[0] = f;
+        g_DrawMatrices[1] = f;
+        g_DrawMatrices[2] = f;
+        g_DrawMatrices[18] = f;
+        g_DrawMatrices[19] = f;
+        if (flags & 0x40) {
+            g_DrawMatrices[12] = f;
+            g_DrawMatrices[13] = f;
+        }
+        if (HELIOF(obj)->unknown04 > 0x5ed0975)
+            g_DrawMatrices[15] = f;
+        if (HELIOF(obj)->unknown04 < 0xbda12ea)
+            g_DrawMatrices[14] = f;
+        if (HELIOF(obj)->unknown04 > 0x5ed0975)
+            g_DrawMatrices[17] = f;
+        if (HELIOF(obj)->unknown04 < 0xbda12ea)
+            g_DrawMatrices[16] = f;
+        g_DrawMatrices[4] = f;
+        g_DrawMatrices[5] = f;
+        g_DrawMatrices[7] = f;
+        g_DrawMatrices[9] = f;
+        if (HELIOF(obj)->gauges[0] && (flags & 1))
+            g_DrawMatrices[3] = f;
+        if (HELIOF(obj)->gauges[0] && (flags & 4))
+            g_DrawMatrices[6] = f;
+        if (HELIOF(obj)->gauges[0] && (flags & 2))
+            g_DrawMatrices[8] = f;
+        if (flags & 0x800) {
+            g_DrawMatrices[10] = f;
+            g_DrawMatrices[11] = f;
+        }
+    }
+    if (obj->flags & 0x800) {
+        k = g_Frame & 3;
+        if (!k)
+            k = 1;
+        g_AnimRegs[1] = k;
+    } else
+        g_AnimRegs[1] = 0;
+    if ((g_9f212c & 1) | draw)
+        DrawModels(model, g_DrawMatrices);
+    if (draw) {
+        animated = 0;
+        i = 0;
+        if (!(flags & 0x800) || HELIOF(obj)->gauges[3] == 0xffff)
+            i = 6;
+        for (; i < 14; i++) {
+            bay = &g_BayWeapons[i][1];
+            if (!(HELIOF(obj)->flags & 0x40) && bay >= &g_BayWeapons[6][1] && bay <= &g_BayWeapons[9][1])
+                continue;
+            if (!(HELIOF(obj)->flags & 0x40) && bay >= &g_BayWeapons[10][1] && bay <= &g_BayWeapons[13][1])
+                continue;
+            b = HELIOF(obj)->bays[i];
+            count = (b & 0xff) >> 4;
+            if (!(char)b)
+                continue;
+            id = 0;
+            id2 = 0;
+            switch (b & 0xf) {
+            case 1:
+                id = 0x1197;
+                id2 = 0x1198;
+                break;
+            case 3:
+                id = 0x1195;
+                id2 = 0x1196;
+                break;
+            case 5:
+                id2 = 0x1194;
+                break;
+            }
+            if (!obj->model)
+                return;
+            set = OBJF(obj->model, void *, 0x90);
+            mesh = obj->model->mesh;
+            if (!animated) {
+                FMatrixFrom(&parts[0], &OBJF(obj, MATRIX, 0x88));
+                for (k = 1; k < OBJF(set, int, 0x10); k++)
+                    parts[k] = parts[0];
+                mats = AnimateParts(set, parts, 0);
+                animated = 1;
+            }
+            part = 0;
+            pt = 0;
+            if (i < g_NumBayWeapons) {
+                pt = bay[0];
+                part = bay[-1];
+            }
+            v.x = OBJF(mesh, VECTOR *, 0x54)[pt].y;
+            v.y = OBJF(mesh, VECTOR *, 0x54)[pt].z;
+            v.z = OBJF(mesh, VECTOR *, 0x54)[pt].x;
+            f = mats[part];
+            FTransformPoint(&f, &v, &out);
+            memset(g_DrawMatrices, 0, sizeof(g_DrawMatrices));
+            f.m[12] = out.x * (1.0f / 65536.0f);
+            f.m[13] = out.y * (1.0f / 65536.0f);
+            f.m[14] = out.z * (1.0f / 65536.0f);
+            if ((id == 0) & count)
+                id = id2;
+            if (!id)
+                continue;
+            d = FindObjDef(id);
+            if (d) {
+                gm = (char *)OBJDEFAT(d)->model;
+                l = lod;
+                if (l >= OBJF(gm, int, 0x1c))
+                    l = OBJF(gm, int, 0x1c) - 1;
+                lm = OBJF(gm, void **, 0x90)[l];
+                g_DrawMatrices[0] = f;
+                if (((id == 0x1197) | (id == 0x1195)) && count && count + 1 > 1) {
+                    for (k = 1; k < count + 1; k++)
+                        g_DrawMatrices[k] = g_DrawMatrices[k - 1];
+                }
+                DrawModels(lm, g_DrawMatrices);
+            }
+            g_AnimRegs[1] = 0;
+        }
+    }
+    g_b5bba8 = 0;
+}
+
 // 0x434750: the gauges of the cockpit of a vehicle that has an AI.
 void VehicleGauges(OBJECT *obj)
 {
@@ -783,6 +981,161 @@ void VehicleGauges(OBJECT *obj)
     g_GaugeViewY = 0;
     g_GaugeBb8 = 0;
     g_GaugeBbc = 0;
+}
+
+// near: 11 bytes short (the registers of the loop over the bays).
+// RETAIL BUG: kind has no value when the weapon is not AI_STINGER (retail
+// keeps it in the slot of the parameter model: docs/RETAIL_BUGS.md).
+// 0x434830: the draw of a helicopter that an AI flies: all its parts (the
+// gear and the doors by the state of the AI), then the weapons in the
+// bays: two Stingers in each bay when its weapon is AI_STINGER.
+void DrawAIHeli(void *model, int unused, OBJECT *obj, int lod)
+{
+    int kind;
+    int i;
+    unsigned char *bay;
+    int b;
+    int count;
+    int id;
+    int id2;
+    int animated;
+    int part;
+    int pt;
+    int k;
+    void *set;
+    MESH *mesh;
+    FMATRIX *mats;
+    char *gm;
+    int l;
+    void *lm;
+    unsigned char bays[14];
+    VECTOR v;
+    VECTOR out;
+    FMATRIX f;
+    FMATRIX parts[64];
+
+    if (obj->flags & 4) {
+        DrawHelicopter(model, unused, obj, lod);
+        return;
+    }
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(OBJ_MATRIX(obj), &obj->place);
+    }
+    memset(g_DrawMatrices, 0, sizeof(g_DrawMatrices));
+    FMatrixFrom(&f, OBJ_MATRIX(obj));
+    VehicleGauges(obj);
+    g_DrawMatrices[0] = f;
+    g_DrawMatrices[1] = f;
+    g_DrawMatrices[2] = f;
+    g_DrawMatrices[18] = f;
+    g_DrawMatrices[19] = f;
+    g_DrawMatrices[12] = f;
+    g_DrawMatrices[13] = f;
+    if (OBJ_FIELD(obj, int, 0x18c) > 0x5ed0975)
+        g_DrawMatrices[15] = f;
+    if (OBJ_FIELD(obj, int, 0x18c) < 0xbda12ea)
+        g_DrawMatrices[14] = f;
+    if (OBJ_FIELD(obj, int, 0x18c) > 0x5ed0975)
+        g_DrawMatrices[17] = f;
+    if (OBJ_FIELD(obj, int, 0x18c) < 0xbda12ea)
+        g_DrawMatrices[16] = f;
+    g_DrawMatrices[4] = f;
+    g_DrawMatrices[5] = f;
+    g_DrawMatrices[7] = f;
+    g_DrawMatrices[9] = f;
+    if (!OBJ_SHORT(obj, 0x1dc)) {
+        g_DrawMatrices[3] = f;
+        if (!OBJ_SHORT(obj, 0x1dc)) {
+            g_DrawMatrices[6] = f;
+            if (!OBJ_SHORT(obj, 0x1dc))
+                g_DrawMatrices[8] = f;
+        }
+    }
+    g_DrawMatrices[10] = f;
+    g_DrawMatrices[11] = f;
+    if (obj->flags & 0x800) {
+        k = g_Frame & 3;
+        if (!k)
+            k = 1;
+        g_AnimRegs[1] = k;
+    } else
+        g_AnimRegs[1] = 0;
+    DrawModels(model, g_DrawMatrices);
+    animated = 0;
+    if (!_stricmp(AMMONAME(OBJ_FIELD(OBJ_FIELD(OBJ_FIELD(obj, char *, 0x34), char *, 4), int, 0x78)),
+                  "AI_STINGER"))
+        kind = 1;
+    for (i = 0; i < 14; i++)
+        if (kind == 1)
+            bays[i] = 0x21;
+    for (i = 0, bay = &g_BayWeapons[0][1]; bay < &g_BayWeapons[14][1]; i++, bay += 2) {
+        b = bays[i];
+        count = (b & 0xff) >> 4;
+        if (!(char)b)
+            continue;
+        id = 0;
+        id2 = 0;
+        switch (b & 0xf) {
+        case 1:
+            id = 0x1197;
+            id2 = 0x1198;
+            break;
+        case 3:
+            id = 0x1195;
+            id2 = 0x1196;
+            break;
+        case 5:
+            id2 = 0x1194;
+            break;
+        }
+        if (!obj->model)
+            return;
+        mesh = obj->model->mesh;
+        set = OBJ_FIELD(obj->model, void *, 0x90);
+        if (!animated) {
+            FMatrixFrom(&parts[0], OBJ_MATRIX(obj));
+            for (k = 1; k < OBJ_FIELD(set, int, 0x10); k++)
+                parts[k] = parts[0];
+            mats = AnimateParts(set, parts, 0);
+            animated = 1;
+        }
+        part = 0;
+        pt = 0;
+        if (i < g_NumBayWeapons) {
+            part = bay[-1];
+            pt = bay[0];
+        }
+        v.x = OBJ_FIELD(mesh, VECTOR *, 0x54)[pt].y;
+        v.y = OBJ_FIELD(mesh, VECTOR *, 0x54)[pt].z;
+        v.z = OBJ_FIELD(mesh, VECTOR *, 0x54)[pt].x;
+        f = mats[part];
+        FTransformPoint(&f, &v, &out);
+        memset(g_DrawMatrices, 0, sizeof(g_DrawMatrices));
+        f.m[12] = out.x * (1.0f / 65536.0f);
+        f.m[13] = out.y * (1.0f / 65536.0f);
+        f.m[14] = out.z * (1.0f / 65536.0f);
+        if ((id == 0) & count)
+            id = id2;
+        if (!id)
+            continue;
+        gm = (char *)OBJDEFAT(FindObjDef(id))->model;
+        l = lod;
+        if (l >= OBJ_FIELD(gm, int, 0x1c))
+            l = OBJ_FIELD(gm, int, 0x1c) - 1;
+        lm = OBJ_FIELD(gm, void **, 0x90)[l];
+        g_DrawMatrices[0] = f;
+        if (((id == 0x1197) | (id == 0x1195)) && count && count + 1 > 1) {
+            for (k = 1; k < count + 1; k++)
+                g_DrawMatrices[k] = g_DrawMatrices[k - 1];
+        }
+        DrawModels(lm, g_DrawMatrices);
+        g_AnimRegs[1] = 0;
+    }
 }
 
 // 0x434d60: the next weapon of a helicopter (dir > 0) or the one before:

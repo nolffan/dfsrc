@@ -44,7 +44,7 @@ void mem_DumpStatsToFile(char *file);                         // 0x563d40
 void *fmem_Free(void *p);                                     // 0x563a20
 int Crc32(void *p, int size);                              // 0x4c6010
 void ShowErrorBox(char *caption, char *text);                 // 0x46a790
-void Unknown415740(OBJECT *obj);
+void SetupObject(OBJECT *obj);
 void ResetObjects(void);                                      // 0x4742a0 (bms.cpp)
 OBJINFO *NewObjInfo(OBJECT *obj);
 void CountGroups(void);
@@ -74,6 +74,12 @@ int file_Close(void);                                         // 0x564190
 void SoldierInit2(OBJECT *obj, int event, int arg);         // 0x477310
 void SoldierUpdate2(OBJECT *obj, int event, int arg);        // 0x477350
 void PlayerSoldierUpdate(OBJECT *obj, int event, int arg);   // 0x47ca90
+USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+int AddShadow(OBJECT *obj, int kind);                        // 0x534c20 (shadow.cpp)
+int NewModelInst(int a, char *file);                         // 0x4f67e0
+void *LoadShadowMaterial(char *name);                        // 0x534af0
 }
 
 CAIBrain *GetBrain(OBJECT *obj);                             // 0x409640
@@ -152,10 +158,10 @@ void StartObjects(void)
         *(int *)((char *)&g_ObjDefs[i] + 0xe0) = 0;
     for (i = 0; i < g_NumObjects2; i++)
         if (g_Objects2[i].def)
-            Unknown415740(&g_Objects2[i]);
+            SetupObject(&g_Objects2[i]);
     for (i = 0; i < g_NumObjectsB; i++)
         if (g_ObjectsB[i].def)
-            Unknown415740(&g_ObjectsB[i]);
+            SetupObject(&g_ObjectsB[i]);
     for (i = 0; i < g_NumObjects2; i++)
         if (g_Objects2[i].def && DEF_START(g_Objects2[i].def))
             DEF_START(g_Objects2[i].def)(&g_Objects2[i]);
@@ -165,7 +171,7 @@ void StartObjects(void)
     for (i = 0; i < g_NumPathObjects; i++) {
         o = &g_PathObjects[i];
         if (o->def) {
-            Unknown415740(o);
+            SetupObject(o);
             if (DEF_START(o->def))
                 DEF_START(o->def)(o);
         }
@@ -174,9 +180,179 @@ void StartObjects(void)
     for (i = 0; i < g_NumObjects; i++) {
         o = &g_Objects[i];
         if (o->def) {
-            Unknown415740(o);
+            SetupObject(o);
             if (DEF_START(o->def))
                 DEF_START(o->def)(o);
+        }
+    }
+}
+
+#ifndef OBJF
+#define OBJF(o, T, off) (*(T *)((char *)(o) + (off)))
+#endif
+
+// The squared length of a 16.16 vector, with one 64-bit sum.
+#pragma warning(disable: 4035)
+inline int FixedDot3(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
+
+// The index + 1 of a user point of a model, 0 when the model has none.
+#define USERPOINTNO(model, up) ((char)(((up) - (model)->points)) + 1)
+
+// near: 15 bytes over; the loop of the four user points keeps the offset
+// in a register and the index in a slot (retail: the other way round).
+// 0x415740: sets up an object of the map from its definition: the flags,
+// the user points of the definition (TARGET, LOOK and four more names),
+// the center and the size of the model, the matrix, the shadow.
+void SetupObject(OBJECT *obj)
+{
+    OBJDEF *def = obj->def;
+    MODEL *model = obj->model;
+    int i;
+    int k;
+    int scale;
+    int radius;
+    MESH *box;
+    int minx;
+    int miny;
+    int minz;
+    int maxx;
+    int maxy;
+    int maxz;
+    int sx;
+    int sy;
+    int sz;
+    USERPOINT *up;
+    char *name;
+    int kind;
+
+    if (def->flags & 0x100)
+        obj->flags |= 0x80000000;
+    i = 0;
+    if (!def->maxhealth) {
+        obj->flags |= 0x4000000c;
+        OBJF(obj, char, 0x284) = (char)0xff;
+    }
+    scale = 0;
+    if (model) {
+        radius = model->unknown60;
+        if (obj->unknown12c)
+            scale = obj->unknown12c;
+        else if (def->unknown184)
+            scale = def->unknown184;
+        if (!OBJF(def, char, 0x4f4)) {
+            up = FindUserPoint(model, "TARGET");
+            if (up)
+                OBJF(obj->def, char, 0x4f4) = USERPOINTNO(model, up);
+            else
+                OBJF(obj->def, char, 0x4f4) = 0;
+        }
+        if (!OBJF(obj->def, char, 0x4f5)) {
+            up = FindUserPoint(model, "LOOK");
+            if (up)
+                OBJF(obj->def, char, 0x4f5) = USERPOINTNO(model, up);
+            else
+                OBJF(obj->def, char, 0x4f5) = 0;
+        }
+        for (k = 0; k < 0x2c; k += 0xb, i++) {
+            name = (char *)obj->def + 0x250 + k;
+            if (*name) {
+                up = FindUserPoint(model, name);
+                if (up)
+                    OBJF(obj->def, char, 0x28c + i) = USERPOINTNO(model, up);
+                else
+                    OBJF(obj->def, char, 0x28c + i) = 0;
+            }
+        }
+        box = model->mesh;
+        minx = 0x40000000;
+        miny = 0x40000000;
+        minz = 0x40000000;
+        maxx = 0xc0000000;
+        maxy = 0xc0000000;
+        maxz = 0xc0000000;
+        if (box->minx < 0x40000000)
+            minx = box->minx;
+        if (box->miny < 0x40000000)
+            miny = box->miny;
+        if (OBJF(box, int, 0x28) < 0x40000000)
+            minz = OBJF(box, int, 0x28);
+        if (box->maxx > (int)0xc0000000)
+            maxx = box->maxx;
+        if (box->maxy > (int)0xc0000000)
+            maxy = box->maxy;
+        if (OBJF(box, int, 0x2c) > (int)0xc0000000)
+            maxz = OBJF(box, int, 0x2c);
+        minx += (maxx - minx) >> 1;
+        miny += (maxy - miny) >> 1;
+        minz += (maxz - minz) >> 1;
+        sx = abs(maxx - minx) >> 4;
+        sy = abs(maxy - miny) >> 4;
+        sz = abs(maxz - minz) >> 4;
+        OBJF(obj, int, 0x268) = minx;
+        OBJF(obj, int, 0x26c) = miny;
+        OBJF(obj, int, 0x270) = minz;
+        if (scale) {
+            OBJF(obj, int, 0x268) = FixedMul(minx, scale);
+            OBJF(obj, int, 0x26c) = FixedMul(OBJF(obj, int, 0x26c), scale);
+            OBJF(obj, int, 0x270) = FixedMul(OBJF(obj, int, 0x270), scale);
+            sx = FixedMul(sx, scale);
+            sy = FixedMul(sy, scale);
+            sz = FixedMul(sz, scale);
+            radius = FixedMul(radius, scale);
+        }
+        OBJF(obj, int, 0x274) = ISqrt(FixedDot3(sx, sy, sz)) << 12;
+        obj->radius = radius + 0x4000;
+    }
+    if (obj->unknown12c)
+        PlaceMatrixEx(&OBJF(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(&OBJF(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(&OBJF(obj, MATRIX, 0x88), &obj->place);
+    kind = obj->def->category;
+    if ((obj->func224 == 0) | (kind == 6) | (kind == 5) | (kind == 2))
+        obj->flags |= 0x80000;
+    if (obj->info) {
+        obj->info->home.x = obj->pos.x;
+        OBJF(obj->info, int, 0x70) = obj->pos.y;
+        OBJF(obj->info, int, 0x74) = obj->pos.z;
+        OBJF(obj->info, int, 0x78) = obj->yaw;
+    }
+    def = obj->def;
+    OBJF(obj, short, 0x146) = OBJF(def, short, 0x156);
+    OBJF(obj, short, 0x148) = OBJF(def, short, 0x154);
+    *(PLACE *)&obj->aim = obj->place;
+    if (g_ShadowDetail > 0) {
+        if (def->category == 3) {
+            if (!obj->unknown15a)
+                obj->unknown15a = AddShadow(obj, 1);
+            if (!OBJF(obj, short, 0x15c))
+                OBJF(obj, short, 0x15c) = NewModelInst((int)obj, (char *)obj->def + 0x3c);
+        } else if (OBJF(def, char, 0x7c)) {
+            if (!OBJF(def, void *, 0xe0))
+                OBJF(obj->def, void *, 0xe0) = LoadShadowMaterial((char *)def + 0x7c);
+            if (!obj->unknown15a && OBJF(obj->def, void *, 0xe0))
+                obj->unknown15a = AddShadow(obj, 0);
         }
     }
 }

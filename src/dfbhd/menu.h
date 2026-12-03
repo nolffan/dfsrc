@@ -346,7 +346,7 @@ int Unknown4de010(char *name);                               // 0x4de010 (startu
 void mp_joingame(BUTTONPRIM *b, int state);                  // 0x4de140
 void searchgames(BUTTONPRIM *b, int state);                  // 0x4de340
 void hostgame_OptionTab(BUTTONPRIM *b, int state);           // 0x4dd830
-int Unknown4df180(unsigned int mask);                        // 0x4df180 (mnusingle.cpp)
+int ListMissions(unsigned int mask);                        // 0x4df180 (mnusingle.cpp)
 // menus.cpp
 void CopyString(char *dst, char *src, int size);             // 0x4d7590
 char **GetText(TEXTRES *res, char *label, char *name);       // 0x4d75d0

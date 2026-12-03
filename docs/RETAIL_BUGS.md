@@ -489,6 +489,12 @@ Sources: `src/dfbhd/`.
 * `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
   the end of the time, when the team 4 has the most time in the zone,
   the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
+* `DrawAIHeli` (0x434830, `airweapons.cpp`): the local that selects two
+  Stingers for each bay is set only when the weapon of the AI is
+  `AI_STINGER`. For another weapon the value is not set (retail keeps the
+  local in the stack slot of the first parameter, the model, which is not
+  1). Thus the bays usually show no weapons, but the result depends on the
+  stack.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

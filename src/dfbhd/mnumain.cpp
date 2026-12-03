@@ -1471,7 +1471,7 @@ void inithostgame(SCREENITEM *s)
     }
     g_a34840 = 0;
     g_a348d0 = -1;
-    g_NumSaves = Unknown4df180(mask);
+    g_NumSaves = ListMissions(mask);
     if (s) {
         p = g_Saves[g_a34840].text;
         for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
