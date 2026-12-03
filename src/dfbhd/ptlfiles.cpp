@@ -162,6 +162,8 @@ int g_Effect_ShockWater;                                     // 0xe91e90
 PtlArray *g_ParticleDefs;                                    // 0xe91e94
 HEAP g_PtlHeap;                                              // 0xe91e98
 _ParticleManager *g_ParticleManager;                         // 0xe91f14
+int g_ParticleDefCount;                                      // 0xe91f1c, in g_ParticleDefs
+int g_StockCloned;                                           // 0xe91f20
 int g_ParticlesOn = 1;                                       // 0x654460
 
 // The two emitters of this file (0x19c bytes; vtables 0x612148 and
@@ -497,6 +499,41 @@ void DrawParticles(void)
     g_ParticleManager->BeginDraw();
     g_ParticleManager->DrawEffects(&m);
     g_ParticleManager->EndDraw();
+}
+
+// 0x55cb30: the number (from 1) of the effect name: its place in
+// g_ParticleDefs, else a new place with its definition (a copy of
+// "stockeffect" when the particle system does not know it); 0 if none.
+int FindParticle(char *name)
+{
+    _ParticleDef **defs;
+    _ParticleDef *def;
+    _ParticleDef *stock;
+    int i;
+
+    if (g_9f25a9)
+        return 0;
+    if (!name)
+        return 0;
+    defs = (_ParticleDef **)g_ParticleDefs->At(0);
+    for (i = 0; i < g_ParticleDefCount; i++) {
+        if (!_stricmp(name, defs[i]->Name())) {
+            if (!defs[i])
+                break;
+            return i + 1;
+        }
+    }
+    def = g_ParticleManager->FindDef(name);
+    if (!def) {
+        stock = g_ParticleManager->FindDef("stockeffect");
+        if (!stock)
+            return 0;
+        def = stock->Clone(name);
+        g_StockCloned = 1;
+    }
+    g_ParticleDefs->Reserve(g_ParticleDefCount + 1);
+    ((_ParticleDef **)g_ParticleDefs->At(0))[g_ParticleDefCount] = def;
+    return ++g_ParticleDefCount;
 }
 
 // 0x55ce20

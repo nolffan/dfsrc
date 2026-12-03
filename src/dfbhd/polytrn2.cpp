@@ -690,6 +690,58 @@ void CreateTerrainBuffers(void)
     g_TerrainTarget = GTarget_NewDepth(g_TerrainTargetSize, g_TerrainTargetSize, 0);
 }
 
+// A colour of four floats (a D3DCOLORVALUE).
+struct FCOLOR {
+    float r, g, b, a;
+};
+
+FCOLOR g_FogColors[7];                                       // 0xe6d960
+FCOLOR g_FogWhite[7];                                        // 0xe70f78
+
+// 0x53d3d0: the colours of the terrain for the fog colour fog and the
+// ambient colour; g_TerrainColor0 is the ambient part of them.
+// near: retail keeps r, g and b on the FPU stack in the loop (here they are
+// copied with integer moves).
+void SetTerrainFog(CColor fog, GColor ambient)
+{
+    D3DXCOLOR f(((unsigned char *)&fog)[2] * (1.0f / 255.0f),
+                ((unsigned char *)&fog)[1] * (1.0f / 255.0f),
+                ((unsigned char *)&fog)[0] * (1.0f / 255.0f), 1.0f);
+    D3DXCOLOR a(((unsigned char *)&ambient)[2] * (1.0f / 255.0f),
+                ((unsigned char *)&ambient)[1] * (1.0f / 255.0f),
+                ((unsigned char *)&ambient)[0] * (1.0f / 255.0f), 1.0f);
+    float sr, sg, sb;
+    float r, g, b;
+    int i;
+
+    r = f.r * 0.707f + a.r;
+    g = f.g * 0.707f + a.g;
+    b = f.b * 0.707f + a.b;
+    for (i = 0; i < 7; i++) {
+        g_FogWhite[i].r = 1.0f;
+        g_FogColors[i].r = r;
+        g_FogWhite[i].g = 1.0f;
+        g_FogWhite[i].b = 1.0f;
+        g_FogColors[i].g = g;
+        g_FogWhite[i].a = 1.0f;
+        g_FogColors[i].b = b;
+        g_FogColors[i].a = 1.0f;
+    }
+    sr = 1.0f;
+    sg = 1.0f;
+    sb = 1.0f;
+    if (r != 0.0f)
+        sr = a.r / r;
+    if (g != 0.0f)
+        sg = a.g / g;
+    if (b != 0.0f)
+        sb = a.b / b;
+    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(sr * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(sg * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(sb * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[3] = 0xff;
+}
+
 extern "C" {
 void TerrainFn53b070(int a);                                 // 0x53b070
 void TerrainFn53b6b0(int a);                                 // 0x53b6b0
