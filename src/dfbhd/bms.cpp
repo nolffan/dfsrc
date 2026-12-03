@@ -113,6 +113,16 @@ void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cp
 void PlayerInit(OBJECT *obj, int event, int arg);
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other);
 void ThrownMove(OBJECT *obj);
+void Unknown472ab0(int frame);
+void UpdateHulls(void);                                      // 0x4f3dd0
+void UpdateScoreAvg(void);                                   // 0x467710
+void Unknown5261a0(void);                                    // 0x5261a0
+void MoveRounds(void);                                       // 0x491a40 (glass.cpp)
+void Unknown493670(void);                                    // 0x493670 (glass.cpp)
+void UpdateDoorAnim(DOOR *d);                                // 0x46d5e0 (terrain.cpp: a DOORANIM)
+void DecayLinkCosts(void);                                   // 0x4095b0 (aipath.cpp)
+void UpdateListener(void);                                   // 0x43f330
+void Hook467a80(void);                                       // 0x467a80
 void Unknown480460(char *s, OBJECT *obj);
 int RoomPending(void);                                       // 0x40d2d0 (aitask.cpp)
 int MaxHealth(OBJECT *obj);                                  // 0x441b90 (dlgitems.cpp)
@@ -164,6 +174,12 @@ struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 #define g_MsgData ((char *)&g_Msg)                           // 0x71e0b8
 #define g_MsgLen (*(int *)((char *)&g_Msg + 0x400))          // 0x71e4b8
+extern OBJECT *g_PathObjects;                                // 0x71590c, 768
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern int g_NumDoors;                                       // 0x95b7d8
+extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
+extern int g_Unknown9f3730;                                  // 0x9f3730 (gameloop.cpp), a count of frames
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
@@ -834,6 +850,115 @@ inline int FixedDot(VECTOR *a, VECTOR *b)
         adc edx, ecx
         shrd eax, edx, 16
     }
+}
+
+// 0x472ab0: the update of the objects in a frame (frame: its number):
+// every 32 frames the lists of the near objects; then (unless the clock
+// stops it) the static things, the hulls, the scores, the rounds, the
+// vehicles (one in 8 each frame), the doors, the objects of the paths
+// (one in 64 each frame), and the objects. (Our name: UpdateObjects;
+// gameloop.cpp calls it Unknown472ab0.)
+void Unknown472ab0(int frame)
+{
+    OBJECT *o;
+    DOOR *d;
+    int i;
+
+    if ((unsigned int)g_962270 >= 0x20) {
+        g_962270 = 0;
+        g_962274 = 0;
+        for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++)
+            if (o->used && !(o->flags & 2))
+                FindNearObjects(o);
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
+            if (o->used && !(o->flags & 2))
+                FindNearObjects(o);
+    } else
+        g_962270++;
+    if (g_Unknown7c72bc || !g_PlayerState.player)
+        return;
+    if (!g_Unknown7c72c0) {
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+            if (!o->used)
+                continue;
+            if (FIELD(o, 0x114, int) && !--FIELD(o, 0x114, int)) {
+                if (g_Replay)
+                    FinishObject(o);
+                continue;
+            }
+            if (o->delay <= 0) {
+                FindObjectPlane(o);
+                if (o->func22c)
+                    o->func22c(o, 0, 0);
+            }
+            if (o->func224 != (OBJFN)ObjectNop && o->func224) {
+                ((void (*)(OBJECT *))o->func224)(o);
+                if (o->effect)
+                    MoveObjectEffect(o);
+                if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
+                    Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+            }
+            o->delay--;
+        }
+        UpdateHulls();
+        UpdateScoreAvg();
+        Unknown5261a0();
+        MoveRounds();
+        Unknown493670();
+        for (i = frame & 7, o = &g_Objects2[i]; i < g_NumObjects2; i += 8, o += 8) {
+            if (!o->used)
+                continue;
+            if (o->delay <= 0) {
+                FindObjectPlane(o);
+                if (o->func22c)
+                    o->func22c(o, 0, 0);
+                else
+                    o->delay = 0x3e;
+            } else
+                o->delay -= 8;
+            if (o->def && o->func224 != (OBJFN)ObjectNop && o->func224) {
+                ((void (*)(OBJECT *))o->func224)(o);
+                if (o->effect)
+                    MoveObjectEffect(o);
+            }
+        }
+        for (i = 0, d = g_Doors; i < g_NumDoors; i++, d++)
+            UpdateDoorAnim(d);
+        for (i = frame & 0x3f, o = &g_PathObjects[i]; i < g_NumPathObjects; i += 0x40, o += 0x40) {
+            if (!o->used)
+                continue;
+            if (o->func22c) {
+                if (o->delay <= 0)
+                    o->func22c(o, 0, 0);
+                else
+                    o->delay -= 0x40;
+            }
+            if (o->func224)
+                ((void (*)(OBJECT *))o->func224)(o);
+        }
+        if (!(frame & 0x3f))
+            DecayLinkCosts();
+    } else {
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
+            FIELD(o, 0x54, PLACE) = o->place;
+    }
+    for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
+        if (FIELD(o, 0x228, int) && o->func224 != (OBJFN)ObjectNop)
+            continue;
+        if (o->func224 != (OBJFN)ObjectNop && o->func224) {
+            ((void (*)(OBJECT *))o->func224)(o);
+            if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
+                Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+            if (FIELD(o, 0x15c, unsigned short))
+                SetInstPos(FIELD(o, 0x15c, unsigned short), o);
+        }
+    }
+    UpdateListener();
+    if (g_Unknown7c72c0) {
+        Hook467a80();
+        return;
+    }
+    g_Unknown9f3730++;
 }
 
 // 0x472ea0: obj bounces off the polygon of hit (+0x68: the part, +0x6c:
