@@ -401,7 +401,7 @@ void SendTextToTeam(int team, char *text)
     SendText(text);
 }
 
-extern unsigned int g_9dae04;                                // 0x9dae04
+extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
 extern int g_9ed5e8;                                         // 0x9ed5e8
 
 // 0x4b1690: the player pl changes to the state s (-1..9); it adds the
@@ -451,7 +451,7 @@ void SetPlayerState(SVRPLAYER *pl, int s)
         pl->status.SetState(1);
         break;
     case 8:
-        if (g_9dae04 > 0)
+        if ((unsigned int)g_9dae04 > 0)
             pl->status.SetState(2);
         else
             pl->status.SetState(3);

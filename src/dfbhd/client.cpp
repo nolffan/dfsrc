@@ -129,11 +129,13 @@ struct OPTIONS {
 };
 extern OPTIONS g_Options;                                    // 0xa341b8
 
-extern char g_LocalAddr[];                                   // 0x9dda50
+// The login of the master server (mnucursor.cpp: browse_ParseLogin
+// writes them, 0x20 bytes each).
+char g_LocalAddr[0x20];                                      // 0x9dda50
 extern char g_LocalPort[];                                   // 0x9dda70
-extern char g_MasterAddr[];                                  // 0x9ddab0
-extern char g_MasterPort[];                                  // 0x9ddad0
-extern char g_MasterKey[];                                   // 0x9ddaf0
+char g_MasterAddr[0x20];                                     // 0x9ddab0
+char g_MasterPort[0x20];                                     // 0x9ddad0
+char g_MasterKey[0x20];                                      // 0x9ddaf0
 extern "C" {
 void NetSessionLost(void);                                   // 0x4ab650 (P6): g_SessionLost = 1
 void ReportNoStrikes(void);                                  // 0x4ab660 (srvgame.cpp)
