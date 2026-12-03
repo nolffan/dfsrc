@@ -65,27 +65,12 @@ dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:F
 dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Attached
-dfbhd.exe	retail	BACKUP_DIR
-dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	CAMERA0
-dfbhd.exe	retail	CAMERA1
-dfbhd.exe	retail	CAMERA2
-dfbhd.exe	retail	CAMERA3
-dfbhd.exe	retail	CBEGIN
-dfbhd.exe	retail	CBEGIN_COM
-dfbhd.exe	retail	CEND_COM
-dfbhd.exe	retail	CHAPTERMARKER
-dfbhd.exe	retail	CINDEX
-dfbhd.exe	retail	CINDEX_BEGIN
-dfbhd.exe	retail	CINDEX_END
 dfbhd.exe	retail	CMAP_WEAPON_AUX1
 dfbhd.exe	retail	CMAP_WEAPON_AUX2
 dfbhd.exe	retail	CMAP_WEAPON_GRENADE
 dfbhd.exe	retail	CMAP_WEAPON_PRIMARY
 dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
-dfbhd.exe	retail	CURVE_PARAM
-dfbhd.exe	retail	CURVE_TYPE
 dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	Copyright Novalogic, Inc.
@@ -93,8 +78,6 @@ dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	Default Application Id
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
-dfbhd.exe	retail	EDITFADE
-dfbhd.exe	retail	EDITOR_FLAGS
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
@@ -110,11 +93,6 @@ dfbhd.exe	retail	FACEANIM_NORMAL
 dfbhd.exe	retail	FACEANIM_SAD
 dfbhd.exe	retail	FACEANIM_SMIRK
 dfbhd.exe	retail	FACEANIM_SURPRISE
-dfbhd.exe	retail	FADEIN_TICKS
-dfbhd.exe	retail	FADEOUT_TICKS
-dfbhd.exe	retail	FADESOURCE
-dfbhd.exe	retail	FADETYPE
-dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
@@ -123,21 +101,15 @@ dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
 dfbhd.exe	retail	HAPPY
-dfbhd.exe	retail	IMAGEFADE
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
-dfbhd.exe	retail	LETTERBOX
 dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linked
-dfbhd.exe	retail	MOVECAMERA
-dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MemMgr Base
 dfbhd.exe	retail	Move Camera
-dfbhd.exe	retail	PAUSETICKS
-dfbhd.exe	retail	PRIMARYCAMERA_INDEX
 dfbhd.exe	retail	Quadratic
 dfbhd.exe	retail	RANK_CO
 dfbhd.exe	retail	RANK_LTCO
@@ -156,12 +128,6 @@ dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Starting MN2 Parse\n
-dfbhd.exe	retail	TELETYPE
-dfbhd.exe	retail	TEXTFADE
-dfbhd.exe	retail	TEXT_DIMENSION
-dfbhd.exe	retail	TEXT_POINT
-dfbhd.exe	retail	TICKS_DURATION
-dfbhd.exe	retail	TICKS_START
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
@@ -205,4 +171,6 @@ dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	mciapAC
-dfbhd.exe	ours	prgt pF
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	prgt@pF
