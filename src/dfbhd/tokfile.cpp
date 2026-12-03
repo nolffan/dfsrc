@@ -13,8 +13,8 @@
 #include "nlib.h"
 
 extern "C" {
-int FileSize(char *name);                                    // 0x5646d0
-void LoadFile(char *name, void *data);                       // 0x564b30
+int file_FileSizeEx(char *name);                                    // 0x5646d0
+int file_RawLoaderEx(char *name, void *data);                        // 0x564b30 (nlib.h)
 void WritePuntLog(void);
 
 int HasExtension(char *name, char *ext);
@@ -332,13 +332,13 @@ int ParseFile(char *file, PARSEFN fn, int magic)
 
     if (!file_ExistsEx(file))
         return 1;
-    size = FileSize(file);
+    size = file_FileSizeEx(file);
     if (size == -1)
         return 1;
     data = (char *)fmem_Alloc(size, 0x10, 0);
     if (!data)
         return 2;
-    LoadFile(file, data);
+    file_RawLoaderEx(file, data);
     if (magic && data[0] == 'S' && data[1] == 'C' && data[2] == 'R' && data[3] == 1) {
         DecodeData(data + 4, size - 4, magic);
         p = data + 4;

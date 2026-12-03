@@ -48,7 +48,7 @@ OBJECT *NewRadioObject(POSYAW *place, int id, int pathid);   // 0x443850
 OBJECT *CopyToObjects(OBJECT *t);                            // 0x43c7d0
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                               // 0x414840 (animmap.c)
-void Unknown414960(OBJECT *obj);                             // 0x414960
+void NewAnimObj(OBJECT *obj);                             // 0x414960
 void Unknown415740(OBJECT *obj);                             // 0x415740
 OBJECT *CopyToObjectsB(OBJECT *t);                           // 0x43c890
 OBJECT *NewRadioHeli(POSYAW *place);                         // 0x443a80
@@ -235,7 +235,7 @@ OBJECT *NewRadioObject(POSYAW *place, int id, int pathid)
         if (OBJ_FIELD(o->def, char, 0x9c)) {
             LoadAnimMap(&OBJ_FIELD(o->def, char, 0x9c), 0x2a5a8ead, 0);
             SetModelFns(o->def->model);
-            Unknown414960(o);
+            NewAnimObj(o);
         }
         TouchObject(o);
         Unknown415740(o);

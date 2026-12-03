@@ -20,7 +20,7 @@
 
 extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
-void *Unknown562a90(char *name, int *a, int *b, int *c);     // 0x562a90
+void *PickSetSound(char *name, int *a, int *b, int *c);     // 0x562a90
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
 int IsAlive(int id);                                   // 0x441360
@@ -428,7 +428,7 @@ void ScriptSay(char *name, OBJECT *obj)
     g_SpeechWave = 0;
     g_SpeechObj = obj;
     g_SpeechObj2 = obj;
-    g_SpeechFile = Unknown562a90(name, &g_SpeechPitch, &g_SpeechVolume, &g_SpeechRange);
+    g_SpeechFile = PickSetSound(name, &g_SpeechPitch, &g_SpeechVolume, &g_SpeechRange);
     ScriptSpeech(g_SpeechFile);
 }
 

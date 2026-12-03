@@ -17,10 +17,234 @@
 extern DOOR g_Doors[];                                       // 0x87a7d8
 int g_9e0650;                                                // 0x9e0650
 
+struct VIEWPORT;
+extern "C" {
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52dd90
+}
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+extern int g_TeamColor;                                      // 0x9f366c
+extern int g_ReportColor2;                                   // 0x9f3674
+extern int g_TextColor;                                      // 0x9f3690
+extern int g_GameType;                                       // 0x9f21a4
+
+// 0x4afa70: draws the list of the players of the server (at most 64, in
+// four columns of 16): the number, a value by the type of the game and
+// the name, in the color of the team.
+void DrawPlayerList(void)
+{
+    int color;
+    int text;
+    SVRPLAYER *pl;
+    int x;
+    int y;
+    int i;
+    char buf[0x80];
+
+    text = g_TextColor;
+    DrawTextBox3(&g_Viewport, 100, 100, 0x39c, 0x29c, MenuText("Server", "STRSRV23"), 0xff);
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (i >= 64)
+            continue;
+        x = i / 16 * 200 + 130;
+        y = (i % 16 + 6) * 30;
+        if (!pl->used) {
+            DrawViewText(&g_Viewport, x, y, 0, "--", &g_GameFonts[1], text, 0);
+            continue;
+        }
+        if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+            color = text;
+        else if (pl->team == 1)
+            color = g_TeamColor;
+        else if (pl->team == 2)
+            color = g_ReportColor2;
+        else if (pl->team == 3)
+            color = 0xffffff00;
+        else if (pl->team == 4)
+            color = 0xffff027f;
+        else
+            color = text;
+        if (g_GameType == 0 || g_GameType == 1)
+            sprintf(buf, "%2i %3i %s", i, pl->unknownadaf4, pl->name);
+        else if (g_GameType == 4 || g_GameType == 3)
+            sprintf(buf, "%2i %2i:%02i %s", i, pl->points / 60, pl->points % 60, pl->name);
+        else if (g_GameType == 7 || g_GameType == 8 || g_GameType == 9)
+            sprintf(buf, "%2i %2i %s", i, pl->unknownadaa8, pl->name);
+        else
+            sprintf(buf, "%2i %2i %s", i, 0, pl->name);
+        DrawViewText(&g_Viewport, x, y, 0, buf, &g_GameFonts[1], color, 0);
+    }
+}
+
 // 0x4afc80
 void Toggle9e0650(void)
 {
     g_9e0650 ^= 1;
+}
+
+extern "C++" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
+extern int g_Multiplayer;                                    // 0x9f2188
+
+// The player of the object obj, or 0 (a count down).
+static inline SVRPLAYER *PlayerOf(OBJECT *obj)
+{
+    SVRPLAYER *pl;
+    int n;
+
+    if (obj && g_Server)
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used && pl->obj == obj)
+                return pl;
+    return 0;
+}
+
+// 0x4aff40: the icon of the object obj on the map (-1: none), its color
+// and its dead flag.
+// near: registers (retail keeps icon in edx, ours keeps the flags of the
+// definition in a stack slot).
+void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead)
+{
+    unsigned int fl;
+    int cls;
+    unsigned char type;
+    int id;
+    OBJECT *c;
+    SVRPLAYER *pl;
+    char *st;
+    OBJDEF *def;
+
+    *icon = -1;
+    *dead = ((unsigned)obj->flags >> 2) & 1;
+    if (OBJ_FIELD(obj->def, unsigned int, 0x34) & 0x20000000)
+        return;
+    if (obj->side == 1)
+        *color = 10;
+    else
+        *color = obj->side == 2 ? 9 : 12;
+    def = obj->def;
+    fl = OBJ_FIELD(def, unsigned int, 0x34);
+    if (fl & 2) {
+        if (g_Multiplayer)
+            return;
+        st = OBJ_FIELD(obj, char *, 0x198);
+        if (!obj->model)
+            return;
+        if (OBJ_FIELD(st, int, 0x2c)) {
+            *icon = 0x10;
+            return;
+        }
+        if (OBJ_FIELD(st, int, 0x38) == 1)
+            *icon = 0x11;
+        return;
+    }
+    type = OBJ_FIELD(def, unsigned char, 0x166);
+    if (type == 0xb) {
+        if (!(obj->flags & 4))
+            *icon = 9;
+        return;
+    }
+    if (fl & 0x80000) {
+        *icon = 0xd;
+        return;
+    }
+    cls = OBJ_FIELD(def, int, 0x38);
+    if (cls == 5) {
+        if (!obj->model || !OBJ_FIELD(obj->model, int, 0xd4))
+            return;
+        *icon = 0;
+        if (obj->side != 1 && obj->side != 2)
+            *color = 0;
+        return;
+    }
+    id = OBJ_FIELD(def, int, 0x30);
+    switch (id) {
+    case 0xffb:
+    case 0xffd:
+    case 0xfff:
+    case 0x1000:
+    case 0x1001:
+        *icon = 2;
+        id = OBJ_FIELD(obj->def, int, 0x30);
+        if (id == 0xffb)
+            *color = 10;
+        else
+            *color = id == 0xffd ? 9 : 12;
+        return;
+    case 0x1002:
+    case 0x1004:
+    case 0x1005:
+    case 0x1006:
+    case 0x1007:
+        *icon = 6;
+        id = OBJ_FIELD(obj->def, int, 0x30);
+        if (id == 0x1002)
+            *color = 10;
+        else if (id == 0x1004)
+            *color = 9;
+        else
+            *color = id == 0x1005 ? 9 : 12;
+        return;
+    }
+    if (cls == 1) {
+        if (obj->flags & 4)
+            return;
+        if (type >= 5 && type <= 8)
+            *icon = 0xf;
+        else if (type == 3)
+            *icon = 0xb;
+        else
+            *icon = type == 4 ? 0x12 : 10;
+        return;
+    }
+    if (fl & 0x8000) {
+        if (!(obj->flags & 4))
+            *icon = 0;
+        return;
+    }
+    if (fl & 0x20) {
+        if (obj->flags & 4)
+            return;
+        c = obj->carrier;
+        if (c && OBJ_FIELD(c->def, int, 0x38) == 1)
+            return;
+        switch (id) {
+        default:
+            *icon = 4;
+            *color = 8;
+            return;
+        case 0x74d:
+        case 0x75e:
+            *icon = 0xc;
+            *color = 8;
+            return;
+        case 0x759:
+        case 0x75f:
+            *icon = 4;
+            *color = 8;
+            return;
+        }
+    }
+    if (cls == 3) {
+        if (!(obj->flags & 4)) {
+            *icon = 3;
+            return;
+        }
+        pl = PlayerOf(obj);
+        if (!pl || !pl->unknown78 || (pl->unknown7c && !pl->unknown68c9))
+            *icon = 8;
+        else
+            *icon = 0xe;
+        return;
+    }
+    if (cls == 2 && IsFarp(obj)) {
+        *icon = 5;
+        *color = 6;
+        return;
+    }
+    if (OBJ_FIELD(obj->def, unsigned int, 0x34) & 0x40000)
+        *icon = 0;
 }
 
 // 0x4afd70: a flag is taken (how 1) or returned (how 2) by obj (message
@@ -374,6 +598,9 @@ static inline void SendText(char *text)
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// Retail calls SendTextToPlayer (UnitCreate): the larger source of
+// retail is not known.
+#pragma auto_inline(off)
 // 0x4b1dc0: a text to the player pl.
 void SendTextToPlayer(SVRPLAYER *pl, char *text)
 {
@@ -381,6 +608,7 @@ void SendTextToPlayer(SVRPLAYER *pl, char *text)
     g_SendFlags = SEND_PLAYER;
     SendText(text);
 }
+#pragma auto_inline(on)
 
 // 0x4b1e50: a text to the players of the key (that are in the states
 // 8, 9).
@@ -762,6 +990,153 @@ static inline void SendUnitText(int team, char *text)
     TextBufAdd(&b, text);
     g_ServerMsg.len = b.cur - b.start;
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// Sends a text (message 0xf, kind 8) to the player pl through a text
+// buffer.
+static inline void SendPlayerText(SVRPLAYER *pl, char *text)
+{
+    TEXTBUF b;
+
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    b.start = g_ServerMsg.data;
+    b.size = sizeof(g_ServerMsg.data);
+    b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    b.cur = g_ServerMsg.data + 1;
+    *b.start = 8;
+    TextBufAdd(&b, text);
+    g_ServerMsg.len = b.cur - b.start;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b1f70: the units of the team of the player pl and their members
+// (texts to pl).
+// near: retail loads b.start before b.cur for the length of the texts of
+// the members (as UnitDisband).
+void ListUnits(SVRPLAYER *pl)
+{
+    char text[0x800];
+    TEXTBUF m;
+    TEXTBUF b;
+    UNIT *u;
+    UNITNODE *n;
+    int count;
+
+    count = 0;
+    for (u = g_Units->head; u; u = u->next) {
+        if (u->kind != pl->team)
+            continue;
+        count++;
+        sprintf(text, "Unit (#%ld): \"%s\" (%ld member(s))", u->id, u->name, u->count);
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data));
+        PutChar(b.cur, b.end, 8);
+        TextBufAdd(&b, text);
+        g_ServerMsg.len = b.cur - b.start;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        for (n = u->head; n; n = n->next) {
+            sprintf(text, "  (%ld) %s", ((SVRPLAYER *)n->obj)->id, ((SVRPLAYER *)n->obj)->name);
+            SendPlayerText(pl, text);
+        }
+    }
+    if (!count) {
+        sprintf(text, "There are no units created on your team.");
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        SendText(text);
+    }
+}
+
+extern "C" int BuildCharText(char *buf, int size, char c, char *s); // 0x4230d0 (clientmsg.cpp)
+
+// The player pl leaves its unit (a text to the team of the unit); an
+// empty unit is disbanded.
+static inline void LeaveUnit(SVRPLAYER *pl)
+{
+    UNITNODE *node = (UNITNODE *)pl->unknownadde0;
+    UNIT *unit;
+    char text[0x400];
+
+    if (!node) {
+        char none[0x400];
+
+        sprintf(none, "You do not belong to a unit.");
+        SendTextToPlayer(pl, none);
+        return;
+    }
+    unit = node->unit;
+    sprintf(text, "Player #%ld \"%s\" has left unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+    g_SendTeam = unit->kind;
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    g_ServerMsg.len = BuildCharText(g_ServerMsg.data, sizeof(g_ServerMsg.data), 8, text);
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+    UnitRemove(&node);
+    pl->unknownadde0 = 0;
+    if (!unit->count)
+        UnitDisband(unit);
+}
+
+// 0x4b2180: the player pl makes the unit name for its team and joins it
+// (it leaves its unit first).
+// near: retail calls UnitRemove here (the inline budget); ours inlines it.
+void UnitCreate(SVRPLAYER *pl, char *name)
+{
+    UNIT *unit;
+    UNITNODE *node;
+    char text[0x800];
+
+    unit = UnitNew(g_Units, name, pl->team);
+    if (!unit) {
+        sprintf(text, "Unable to create unit \"%s\"!", name);
+        SendPlayerText(pl, text);
+        return;
+    }
+    if (pl->unknownadde0)
+        LeaveUnit(pl);
+    node = UnitAdd(unit, (OBJECT *)pl);
+    if (!node) {
+        sprintf(text, "Unable to create unit \"%s\"!", name);
+        SendPlayerText(pl, text);
+        UnitFree(&unit);
+        return;
+    }
+    pl->unknownadde0 = (int *)node;
+    sprintf(text, "Unit \"%s\" created.", unit->name);
+    g_SendTeam = unit->kind;
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    SendText(text);
+}
+
+// 0x4b2440: the player pl joins the unit (of its team; it leaves its
+// unit first).
+// near: retail loads b.start before b.cur for the lengths of the texts
+// (as UnitDisband).
+void UnitJoin(SVRPLAYER *pl, UNIT *unit)
+{
+    UNITNODE *node;
+    char text[0x800];
+
+    if (pl->team != unit->kind) {
+        sprintf(text, "Cannot join units of different teams.");
+        SendPlayerText(pl, text);
+        return;
+    }
+    node = UnitAdd(unit, (OBJECT *)pl);
+    if (!node) {
+        sprintf(text, "Unable to join unit \"%s\"!", unit->name);
+        SendPlayerText(pl, text);
+        return;
+    }
+    if (pl->unknownadde0)
+        LeaveUnit(pl);
+    pl->unknownadde0 = (int *)node;
+    pl->unknownaddec = 0;
+    pl->unknownadde4 = 0;
+    pl->unknownadde8 = 0;
+    sprintf(text, "Player #%ld \"%s\" has joined unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+    SendUnitText(unit->kind, text);
 }
 
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text

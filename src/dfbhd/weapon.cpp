@@ -35,7 +35,7 @@ int FindObjDef(int id);                                      // 0x466cc0
 OBJDEF *NewObjDef(void);                                     // 0x466e10
 void SetPowerupDef(OBJDEF *def);                             // 0x48b3d0
 void SetAnim(ANIMOBJ *obj, int anim);                        // 0x414b80 (animmap.c)
-void StopAnim(ANIMOBJ *obj);                                 // 0x414640 (animmap.c)
+void StepAnim(ANIMOBJ *obj);                                 // 0x414640 (animmap.c)
 int LoadAnimMap(char *name, int magic, ANIMOBJ **obj);       // 0x413260
 int AnimId(char *name);                                      // 0x4114f0
 int ActionCheck(ACTION *action);                             // 0x44dbe0 (return 0)
@@ -1130,7 +1130,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
             return 0;
         }
     } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
-        StopAnim(w->def->animobj);
+        StepAnim(w->def->animobj);
     return 0;
 }
 
@@ -1147,7 +1147,7 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
         ((FADEFN)StartFade)(action, w, owner);
         SoundSetAction(action, w, owner, &owner->pos);
     } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
-        StopAnim(w->def->animobj);
+        StepAnim(w->def->animobj);
     return 0;
 }
 
@@ -1192,7 +1192,7 @@ int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
         if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
     } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
-        StopAnim(w->def->animobj);
+        StepAnim(w->def->animobj);
     return 0;
 }
 

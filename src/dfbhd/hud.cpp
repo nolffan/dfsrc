@@ -268,7 +268,7 @@ extern "C" char g_Camera[];                                  // 0x715930 (render
 #define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
 extern "C" {
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
-void Unknown52daa0(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int color, int a); // 0x52daa0
+void DrawViewLineD(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int color, int a); // 0x52daa0
 }
 int g_HudCenterX;                                            // 0xbf6ee0
 int g_HudCenterY;                                            // 0xbf6ee4
@@ -327,7 +327,7 @@ project:
     if (n <= 0)
         DrawViewLine(&g_Viewport, (int)x1, (int)y1, (int)ax, (int)x2, (int)y2, (int)bx, color);
     else
-        Unknown52daa0(&g_Viewport, (int)x1, (int)y1, (int)x2, (int)y2, color, n * 255);
+        DrawViewLineD(&g_Viewport, (int)x1, (int)y1, (int)x2, (int)y2, color, n * 255);
     return 1;
 }
 
@@ -337,7 +337,7 @@ int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmat
 }
 
 // 0x501a60: an arrow of the world from a to b on the HUD (aitask.cpp
-// calls it DrawLine): the line and a head of three lines.
+// calls it DrawHudArrow): the line and a head of three lines.
 int DrawHudArrow(VECTOR *a, VECTOR *b, int color, int n)
 {
     VECTOR d, up, r1, r2, q, p;

@@ -97,7 +97,7 @@ extern "C" {
 void Report(char *text, int color, int unknown);             // 0x462eb0
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
-void Unknown414960(OBJECT *obj);                             // 0x414960
+void NewAnimObj(OBJECT *obj);                             // 0x414960
 void CountAliveGroups(void);                                    // 0x416a10
 int ReadSaveGame(char *name);                                // 0x46e4a0
 unsigned char WriteSaveGame(char *name, int unknown);                // 0x470200
@@ -129,7 +129,7 @@ void LoadItem(int item);                                     // 0x43d6a0
 int GetCammo(int character, int slot);                       // 0x418f20
 void Unknown415740(OBJECT *obj);                             // 0x415740
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
-void Unknown414840(void *model);                             // 0x414840
+void SetModelFns(void *model);                             // 0x414840
 void Unknown4abc50(struct PLAYERSLOT *p, int a);             // 0x4abc50
 }
 
@@ -391,9 +391,9 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     Unknown415740(o);
     if (OBJ_CHAR(o->def, 0x9c)) {
         LoadAnimMap((char *)o->def + 0x9c, 0x2a5a8ead, 0);
-        Unknown414840(o->def->model);
-        Unknown414840((void *)OBJ_INT(o->def, 0xc8));
-        Unknown414960(o);
+        SetModelFns(o->def->model);
+        SetModelFns((void *)OBJ_INT(o->def, 0xc8));
+        NewAnimObj(o);
     }
     o->flags &= ~2;
     ResetObjects();
@@ -441,7 +441,7 @@ OBJECT *CopyToObjects(OBJECT *t)
                     o->info->brain = 0;
                 }
                 OBJ_INT(o, 0x27c) = 0;
-                Unknown414960(o);
+                NewAnimObj(o);
                 Touch(o);
                 return o;
             }
@@ -500,7 +500,7 @@ OBJECT *SpawnObject(OBJECT *t)
                     o->info->brain = 0;
                 }
                 OBJ_INT(o, 0x27c) = 0;
-                Unknown414960(o);
+                NewAnimObj(o);
                 Touch(o);
                 return o;
             }

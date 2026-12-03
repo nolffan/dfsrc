@@ -96,7 +96,7 @@ void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
 int PointInParts(OBJECT *obj, int x, int y, int z);
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
-void Unknown4d4a60(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
+void EwepAttach(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 }
 
@@ -233,7 +233,7 @@ void PlayerTurnKeys(void)
         v = obj->attached;
         if (v) {
             if (v->def->flags & 0x20)
-                Unknown4d4a60(obj, v);
+                EwepAttach(obj, v);
             else if (v->def->flags & 0x40)
                 PlaceOnCarrier(obj, v);
         }

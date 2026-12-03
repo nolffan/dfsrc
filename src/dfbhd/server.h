@@ -8,6 +8,7 @@
 #include <time.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 #include "object.h"
 #include "netmsg.h"
 #include "weapon.h"
@@ -206,6 +207,15 @@ struct NETSTATS {
         nrecs = 0;
         start = GetTickCount();
     }
+    void Free(void)
+    {
+        if (recs) {
+            free(recs);
+            recs = 0;
+        }
+        maxrecs = 0;
+        nrecs = 0;
+    }
     void Update(void);                          // 0x49feb0
     void Add(int time, int a, int b, int c);    // 0x49ff50
 };
@@ -391,7 +401,8 @@ struct SVRPLAYER {
     unsigned char team;                         // +0x90
     char unknown91[0x94 - 0x91];
     int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
-    char unknown98[0xa0 - 0x98];
+    char unknown98;                             // +0x98, a text of the join waits
+    char unknown99[0xa0 - 0x99];
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
@@ -411,7 +422,9 @@ struct SVRPLAYER {
     char unknown68ca[0x68cc - 0x68ca];
     int unknown68cc;                            // +0x68cc
     unsigned char unknown68d0;                  // +0x68d0
-    char unknown68d1[0x68d8 - 0x68d1];
+    char unknown68d1[0x68d4 - 0x68d1];
+    int flagtime;                               // +0x68d4, the frames with a flag
+
     unsigned int statetime;                     // +0x68d8, GetTickCount of the last change of state
     unsigned int playtime;                      // +0x68dc, in the states 3..7
     unsigned int time8;                         // +0x68e0, in the state 8
@@ -453,7 +466,8 @@ struct SVRPLAYER {
     int weaponkey;                              // +0xada3c, a random key of the weapon
     char unknownada40[0xada44 - 0xada40];
     int unknownada44;                           // +0xada44
-    char unknownada48[0xada58 - 0xada48];
+    char unknownada48[0xada54 - 0xada48];
+    int unknownada54;                           // +0xada54
     unsigned int pingfirst;                     // +0xada58, GetTickCount of the first ping
     unsigned int pingsent;                      // +0xada5c, of the ping that waits for its answer (0: none)
     int unknownada60;                           // +0xada60
@@ -462,7 +476,7 @@ struct SVRPLAYER {
     int unknownada6c;                           // +0xada6c
     int pingid;                                 // +0xada70, the number of the last ping
     int unknownada74;                           // +0xada74
-    char unknownada78[0xada7c - 0xada78];
+    int unknownada78;                           // +0xada78
     int unknownada7c[4];                        // +0xada7c
     int unknownada8c;                           // +0xada8c
     int unknownada90;                           // +0xada90
@@ -511,7 +525,8 @@ struct SVRPLAYER {
     char unknownade09;                          // +0xade09
     char unknownade0a;                          // +0xade0a
     char unknownade0b;                          // +0xade0b
-    char unknownade0c[0xade14 - 0xade0c];
+    int unknownade0c;                           // +0xade0c
+    char unknownade10[0xade14 - 0xade10];
     int unknownade14;                           // +0xade14
     char unknownade18[0xade1c - 0xade18];
     int unknownade1c;                           // +0xade1c
@@ -523,12 +538,15 @@ struct SVRPLAYER {
     unsigned short frames;                      // +0xaee2c, the frames of the last update
     unsigned short movetime;                    // +0xaee2e, the places of the speed check
     short unknownaee30;                         // +0xaee30
-    char unknownaee32[0xaee34 - 0xaee32];
+    char unknownaee32;                          // +0xaee32
+    char unknownaee33;
     int unknownaee34;                           // +0xaee34
     int unknownaee38;                           // +0xaee38
     char unknownaee3c[0xaee40 - 0xaee3c];
     NETSTATS stats;                             // +0xaee40, the network statistics
-    char unknownaee80[0xaee88 - 0xaee80];
+    char unknownaee80[0xaee84 - 0xaee80];
+    char unknownaee84;                          // +0xaee84
+    char unknownaee85[0xaee88 - 0xaee85];
     SPAWNPT spawnrec[64];                       // +0xaee88, the places of the player
     int spawnnext;                              // +0xaf288, the next record (64: the first)
     int unknownaf28c;                           // +0xaf28c
@@ -698,6 +716,14 @@ static inline SVRPLAYER *PlayerAt(int i)
     return &g_Server->players[i];
 }
 
+// An artillery strike (0x10 bytes; 16 at 0x9ddcc8, server.cpp).
+struct STRIKE {
+    OBJECT *obj;                                // +0x00, of the player
+    int x;                                      // +0x04
+    int z;                                      // +0x08
+    int time;                                   // +0x0c, > 0: in use
+};
+
 // A record of an event that the server keeps for its players (0x2c
 // bytes; 256 at 0x9dae20; BuildRecord sends 0x29 bytes of it).
 struct EVENTREC {
@@ -706,7 +732,13 @@ struct EVENTREC {
     VECTOR pos;                                 // +0x08
     int yaw;                                    // +0x14
     int pitch;                                  // +0x18
-    char unknown1c[0x2c - 0x1c];
+    int weapon;                                 // +0x1c, the id of the weapon
+    int seed;                                   // +0x20, the random seed
+    short round;                                // +0x24, a short of the round (+0x48)
+    char flags;                                 // +0x26
+    char bar;                                   // +0x27
+    char c;                                     // +0x28
+    char unknown29[0x2c - 0x29];
 };
 
 // The statistics of a player or a team (0x98 bytes; score.cpp, P7).
@@ -715,6 +747,7 @@ struct PLAYERSTATS {
     int dirty;                                  // +0x94
 
     void Clear(void);                           // 0x4bf540
+    int Get(int what, int def);                 // 0x4bf550 (score.cpp)
 };
 
 // The time as a text, without the end of the line.
@@ -957,6 +990,24 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags);  // 0x4
 void ServerSendQueued(SVRPLAYER *pl);                                  // 0x4a4030
 char *ClassText(int c);                                                // 0x4a82a0
 int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h); // 0x49de00
+void ObjectKilled(OBJECT *obj, OBJECT *other, int how);                // 0x4a5e60
+struct SHOTARGS;
+int RecordShot(SHOTARGS *a);                                           // 0x4aa570
+void PlaceAtPathObject(OBJECT *obj, int kind);                         // 0x4aba80
+void UpdateStrikes(void);                                              // 0x4acb30
+void UpdateBots(void);                                                 // 0x4a7e00
+void DrawPlayerList(void);                                             // 0x4afa70
+void ListUnits(SVRPLAYER *pl);                                         // 0x4b1f70
+void ServerSendLoadout(SVRPLAYER *pl);                                 // 0x49ca60
+void ServerThrowRequest(SVRPLAYER *pl, char *msg);                     // 0x49ad20
+void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead);     // 0x4aff40
+void ServerRemovePlayer(SVRPLAYER *pl);                                // 0x4a7900
+void ServerGameOver(int winner);                                       // 0x4a3540
+void ServerRespawnAll(void);                                           // 0x4a4e30
+void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
+void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
+int BuildGameStats(char *buf, int size, SVRPLAYER *pl);               // 0x49e980
+void ServerCheckPlayers(void);                                         // 0x4a1a50
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900

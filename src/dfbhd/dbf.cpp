@@ -101,7 +101,7 @@ struct DELAYSOUND {
 extern "C" {
 int LoadSoundBank(char *name, char *bank);                   // 0x5626e0
 void FreeSoundBank(char *bank);                              // 0x5627a0
-int FindBankSound(char *name, char *bank);                   // 0x562a40
+int FindSoundSet(char *name, char *bank);                   // 0x562a40
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void ShowText(char *text, int a, int b);                 // 0x462cb0
 void SetChannel(int channel, int on);                        // 0x44dbe0
@@ -514,10 +514,10 @@ void LoadMissionSounds(char *bank, char *bank2)
         SetDialogTextFn(DialogText);
     }
     for (i = 0; i < g_NumSoundNames; i++)
-        *g_SoundNames[i].sound = FindBankSound(g_SoundNames[i].name, g_SoundBank2);
+        *g_SoundNames[i].sound = FindSoundSet(g_SoundNames[i].name, g_SoundBank2);
     for (i = 0; i < g_NumSoundNames; i++)
         if (!*g_SoundNames[i].sound)
-            *g_SoundNames[i].sound = FindBankSound(g_SoundNames[i].name, g_SoundBank);
+            *g_SoundNames[i].sound = FindSoundSet(g_SoundNames[i].name, g_SoundBank);
     memset(g_Radio.sounds, 0, 9 * sizeof(int));     // retail: one more than the queue holds
     memset(g_DelaySounds, 0, sizeof(g_DelaySounds));
 }

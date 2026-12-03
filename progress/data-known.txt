@@ -369,7 +369,6 @@ dfbhd.exe	retail	CMAP_WEAPON_GRENADE
 dfbhd.exe	retail	CMAP_WEAPON_PRIMARY
 dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
-dfbhd.exe	retail	CMCRC
 dfbhd.exe	retail	COLLIDEBOUNCE
 dfbhd.exe	retail	COLLIDEKILL
 dfbhd.exe	retail	COLLIDESLIDE
@@ -409,7 +408,6 @@ dfbhd.exe	retail	CVUSERONLINE
 dfbhd.exe	retail	Canned Msg
 dfbhd.exe	retail	Cannot BAN the host player.
 dfbhd.exe	retail	Cannot UNBAN the host player.
-dfbhd.exe	retail	Cannot join units of different teams.
 dfbhd.exe	retail	ChangeTeam
 dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Check Divide Error: %i / %i
@@ -648,7 +646,6 @@ dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
 dfbhd.exe	retail	GAMETYPE "%s"
-dfbhd.exe	retail	GATEAPI
 dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	GFXFLIPRAND
 dfbhd.exe	retail	GLASS
@@ -767,7 +764,6 @@ dfbhd.exe	retail	HELO_LAND
 dfbhd.exe	retail	HELO_PRETTY
 dfbhd.exe	retail	HELO_RETURNTOBASE
 dfbhd.exe	retail	HELO_WINGMAN
-dfbhd.exe	retail	HMCRC
 dfbhd.exe	retail	HUDAGLBRX
 dfbhd.exe	retail	HUDAGLLEN
 dfbhd.exe	retail	HUDAGLRADIUS
@@ -1011,7 +1007,6 @@ dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
 dfbhd.exe	retail	Neutral/Green
 dfbhd.exe	retail	Night
-dfbhd.exe	retail	No Mem
 dfbhd.exe	retail	No Recv
 dfbhd.exe	retail	NoCTool
 dfbhd.exe	retail	NoDItems
@@ -1038,8 +1033,6 @@ dfbhd.exe	retail	Out of num space
 dfbhd.exe	retail	Out of string space
 dfbhd.exe	retail	Over Buffersize
 dfbhd.exe	retail	PAUSETICKS
-dfbhd.exe	retail	PCX Image
-dfbhd.exe	retail	PCX NAME
 dfbhd.exe	retail	PFoil
 dfbhd.exe	retail	PLANE
 dfbhd.exe	retail	POSITIONINTERPOLATE
@@ -1054,12 +1047,9 @@ dfbhd.exe	retail	Parent
 dfbhd.exe	retail	Particle Effect Not Found! (%s)\n
 dfbhd.exe	retail	ParticleDef
 dfbhd.exe	retail	ParticlePage&%d%d
-dfbhd.exe	retail	Pcx loadimage
-dfbhd.exe	retail	PcxWork
 dfbhd.exe	retail	PeopleNames
 dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
 dfbhd.exe	retail	Player #%ld "%s" has invited player #%ld "%s" to join your unit.
-dfbhd.exe	retail	Player #%ld "%s" has joined unit #%ld "%s".
 dfbhd.exe	retail	Player #%ld "%s" wishes to join your unit.
 dfbhd.exe	retail	Player #%ld "%s" with PCID of "%s" doesn't appear in your banned list.
 dfbhd.exe	retail	Player #%ld = "%s"
@@ -1105,7 +1095,6 @@ dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	ReflectRamp
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
-dfbhd.exe	retail	Reverb
 dfbhd.exe	retail	Robot #%ld
 dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
@@ -1144,7 +1133,6 @@ dfbhd.exe	retail	START_MISSION
 dfbhd.exe	retail	STATE_END_OF_LIST
 dfbhd.exe	retail	STATIC
 dfbhd.exe	retail	STRCLI01
-dfbhd.exe	retail	STRCLI02
 dfbhd.exe	retail	STRCLI04
 dfbhd.exe	retail	STRCLI07
 dfbhd.exe	retail	STRCLI08
@@ -1313,7 +1301,6 @@ dfbhd.exe	retail	STRSRV12
 dfbhd.exe	retail	STRSRV13
 dfbhd.exe	retail	STRSRV17
 dfbhd.exe	retail	STRSRV19
-dfbhd.exe	retail	STRSRV23
 dfbhd.exe	retail	STRSRV24
 dfbhd.exe	retail	STRSRV25
 dfbhd.exe	retail	STRSRV26
@@ -1390,7 +1377,6 @@ dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Terrain!!!: Player:%s
 dfbhd.exe	retail	Texsize workaround enabled\n
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	There are no units created on your team.
 dfbhd.exe	retail	This Demo version has expired.
 dfbhd.exe	retail	TimeOfDay
 dfbhd.exe	retail	Train
@@ -1401,9 +1387,7 @@ dfbhd.exe	retail	USEPARENTALPHA
 dfbhd.exe	retail	USEPARENTCOLOR
 dfbhd.exe	retail	USEPARENTROTATIONS
 dfbhd.exe	retail	USEPARENTSCALE
-dfbhd.exe	retail	Unable to create unit "%s"!
 dfbhd.exe	retail	Unable to find any valid display combinations\n
-dfbhd.exe	retail	Unable to join unit "%s"!
 dfbhd.exe	retail	Unable to load game strings
 dfbhd.exe	retail	Unable to load items.def
 dfbhd.exe	retail	Unable to load keyboard map strings
@@ -1419,10 +1403,8 @@ dfbhd.exe	retail	Unexpected OR
 dfbhd.exe	retail	Unexpected XOR
 dfbhd.exe	retail	Unexpected end of file at line %d\n
 dfbhd.exe	retail	Unexpected new line in quoted string at line %d\n
-dfbhd.exe	retail	Unit "%s" created.
 dfbhd.exe	retail	Unit #%ld "%s" has invited you to join.
 dfbhd.exe	retail	Unit #%ld doesn't exist.
-dfbhd.exe	retail	Unit (#%ld): "%s" (%ld member(s))
 dfbhd.exe	retail	Unit commands:
 dfbhd.exe	retail	Unknown '%s'
 dfbhd.exe	retail	Unknown FX_
@@ -1472,7 +1454,6 @@ dfbhd.exe	retail	XXMiddle
 dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
-dfbhd.exe	retail	You do not belong to a unit.
 dfbhd.exe	retail	_%d.tga
 dfbhd.exe	retail	_0%d.tga
 dfbhd.exe	retail	_VIDTEST.TXT
@@ -1506,8 +1487,6 @@ dfbhd.exe	retail	ammoclass
 dfbhd.exe	retail	ammoclass_max_carry
 dfbhd.exe	retail	anim_def
 dfbhd.exe	retail	animcal
-dfbhd.exe	retail	animmap.c ln:78
-dfbhd.exe	retail	animmap.c ln:916
 dfbhd.exe	retail	arial12.fnt
 dfbhd.exe	retail	arm_age
 dfbhd.exe	retail	armor
@@ -1748,7 +1727,6 @@ dfbhd.exe	retail	impact_damage
 dfbhd.exe	retail	import APIClient.dll GetActiveCover
 dfbhd.exe	retail	import APIClient.dll InitDll
 dfbhd.exe	retail	import APIClient.dll RegisterClient
-dfbhd.exe	retail	import DINPUT8.dll DirectInput8Create
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import GDI32.dll CreateCompatibleDC
 dfbhd.exe	retail	import GDI32.dll CreateDIBSection
@@ -1790,8 +1768,6 @@ dfbhd.exe	retail	import USER32.dll GetDC
 dfbhd.exe	retail	import USER32.dll GetDlgItem
 dfbhd.exe	retail	import USER32.dll ReleaseDC
 dfbhd.exe	retail	import USER32.dll SendDlgItemMessageA
-dfbhd.exe	retail	import WINMM.dll joyGetDevCapsA
-dfbhd.exe	retail	import WINMM.dll joyGetNumDevs
 dfbhd.exe	retail	import binkw32.dll _BinkClose@4
 dfbhd.exe	retail	import binkw32.dll _BinkCopyToBufferRect@44
 dfbhd.exe	retail	import binkw32.dll _BinkDoFrame@4
@@ -2171,7 +2147,6 @@ dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
 
 # the link keeps every function with a retail address (build/mkincludes.py): its imports (DINPUT8, APIClient #5), a four-character code and a function pointer, and the message "Particle Effect Not Found! (%s)" (to examine)
-dfbhd.exe	ours	DINPUT8.dll
 dfbhd.exe	ours	Particle Effect Not Found! (%s)
 dfbhd.exe	ours	import APIClient.dll #5
 
@@ -2186,11 +2161,7 @@ dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	0gro`NL
-dfbhd.exe	ours	0pwp@sD
-dfbhd.exe	ours	enob`NL
-dfbhd.exe	ours	hevcpsC
-dfbhd.exe	ours	npwe@oD
-dfbhd.exe	ours	pewe@.F
-dfbhd.exe	ours	rood`tD
-dfbhd.exe	ours	tsfb0zD
+dfbhd.exe	ours	crng`{D
+dfbhd.exe	ours	crng`{D
+dfbhd.exe	ours	lehc yC
+dfbhd.exe	ours	rcrt`{D

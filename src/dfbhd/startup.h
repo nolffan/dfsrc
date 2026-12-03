@@ -140,7 +140,7 @@ void DrawCinema(void);                                    // 0x4ef150
 void DrawCinemaOver(void);                                    // 0x4ef1e0
 int CinemaKey(int a, int b, int c, int d, int e);        // 0x4ef390
 void FreeCinema(void);                                    // 0x4ed5f0
-void Unknown4ed780(char *name);                              // 0x4ed780
+void PlayCinema(char *name);                              // 0x4ed780
 unsigned short GetScore2(void);                              // 0x425770 (clientovr.cpp)
 unsigned short GetScore3(void);                              // 0x425790
 void ClearCamera(void);                                      // 0x43b5c0 (rotor.cpp)

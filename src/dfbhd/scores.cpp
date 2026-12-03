@@ -25,7 +25,7 @@ void SaveFileName(int player, char *dir, int slot, char *file); // 0x4721d0 (mis
 int GetScore1(void);                                         // 0x425750 (clientovr.cpp)
 void DrawProgressBar(int x0, int y0, int x1, int y1, int c1, int c2, float f, int a); // 0x50b390 (P9)
 int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h)
-void UpdateScores(void);                                     // 0x51acd0
+void DrawEndGame(void);                                     // 0x51acd0
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text); // 0x4b5a50 (gameloop.cpp)
 int Unknown416eb0(void);                                     // 0x416eb0
@@ -434,7 +434,7 @@ void StartScores(void)
     file_SetDiskFirst(1);
     g_ShowHelp = 0;
     if (g_Multiplayer && g_GameType != 2)
-        UpdateScores();
+        DrawEndGame();
 }
 
 // The columns, the players and the values of the teams of g_GameStats

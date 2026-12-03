@@ -57,7 +57,7 @@ void TerrainFn53f790(TERRAINVIEW *v);                        // 0x53f790
 void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, int a, int b); // 0x4fbed0
 void SetObjectLight(void);                                   // 0x5244a0 (render.cpp)
-void Unknown520c50(int a);                                   // 0x520c50
+extern "C++" void DrawSea(int a);                                   // 0x520c50
 extern "C++" void UpdateShadows(int shadows);                             // 0x535810
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
 void RenderEnvFace(int unused, int face, int size);          // 0x4b6cd0
@@ -562,7 +562,7 @@ void DrawLodViewAt(int unused, int a, int b)
 void SetSeaView(int a, int forced)
 {
     if (g_SeaVisible) {
-        Unknown520c50(a);
+        DrawSea(a);
         g_SeaDrawn = 1;
         g_SeaForced = forced;
     } else

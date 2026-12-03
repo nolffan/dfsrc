@@ -28,7 +28,7 @@ void LoadItem(int item);                                     // 0x43d6a0
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                               // 0x414840 (animmap.c)
-void Unknown414960(OBJECT *obj);                             // 0x414960
+void NewAnimObj(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                             // 0x441a80
 void Unknown415740(OBJECT *obj);                             // 0x415740
 void Unlock(int target, int unknown);                        // 0x489680
@@ -255,14 +255,14 @@ void MsgSoldier(int from, char *msg)
                 LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
                 SetModelFns(obj->def->model);
                 SetModelFns(OBJF(obj->def, void *, 0xc8));
-                Unknown414960(obj);
+                NewAnimObj(obj);
             }
             break;
         case 1:
             if (OBJF(obj->def, char, 0x9c)) {
                 LoadAnimMap(&OBJF(obj->def, char, 0x9c), 0x2a5a8ead, 0);
                 SetModelFns(obj->def->model);
-                Unknown414960(obj);
+                NewAnimObj(obj);
             }
             break;
         }

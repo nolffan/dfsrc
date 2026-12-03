@@ -67,7 +67,7 @@ struct COSTBUCKET {
     }
 
 extern "C" {
-void *MemAllocAligned(int size, int align, char *tag);       // 0x5638f0
+void *fmem_Alloc(int size, int align, char *tag);       // 0x5638f0
 }
 
 static unsigned short PopRecord(void);
@@ -105,7 +105,7 @@ inline void ClearVisited(void)
         if (g_Visited)
             fmem_Free(g_Visited);
         g_VisitedSize = NumAINodes();
-        g_Visited = (char *)MemAllocAligned(g_VisitedSize, 0x20, 0);
+        g_Visited = (char *)fmem_Alloc(g_VisitedSize, 0x20, 0);
     }
     memset(g_Visited, 0, g_VisitedSize);
 }

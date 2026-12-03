@@ -92,8 +92,7 @@ void ClearItems(void);
 void UpdateParticles(void);
 void ClearDefModels(void);
 extern "C++" int Ghw_DestroyAllObjects(void);
-void Unknown413090(void);
-void Unknown567600(int a);
+void FreeAnimMaps(void);
 extern "C++" void Ghw_SetE9eeb8(int a, int b);               // 0x5ab250 (gversion.cpp)
 int IsThirdPerson(void);
 void UpdateObjectsLate(void);
@@ -124,7 +123,7 @@ void UpdateTerrainLights(void);
 void TickTextLogs(void);
 void TakeEvents(int *p);
 void Unknown4bdbf0(int frame);
-void Unknown449470(int frame);
+extern "C++" void UpdateForceFeedback(int frame);
 void EndMissionSounds(void);
 void Unknown4b9460(int a);
 
@@ -155,7 +154,7 @@ void KillObject(int index, int a, int b);
 void ResetHealth(OBJECT *obj);
 void LoadAnimMap(char *name, int magic, int a);              // 0x413260
 void SetModelFns(MODEL *model);
-void Unknown414960(OBJECT *obj);
+void NewAnimObj(OBJECT *obj);
 int HasAction27(void);
 extern "C++" void LoadRadioItems(void);
 void ReloadObjects(int show);
@@ -167,7 +166,7 @@ void DrawBox(int image, int *box, int width, float scale, int color); // 0x4ead0
 int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
 void Report(char *text, int a, int b);                  // 0x462eb0
-void Unknown561040(void);
+void UpdateMusic(void);
 void Unknown4a8410(void);
 void Unknown4b7110(void);
 void LoadGameFonts(int width);
@@ -670,8 +669,8 @@ void EndGame(void)
     UpdateParticles();
     ClearDefModels();
     Ghw_DestroyAllObjects();
-    Unknown413090();
-    Unknown567600(0);
+    FreeAnimMaps();
+    mouse_SetHandler(0);
     ClipCursor(0);
     Ghw_SetE9eeb8(0, 0);
 }
@@ -786,7 +785,7 @@ int GameLoop(void)
     }
     if (g_Unknowna0224c) {
         Unknown4bdbf0(g_Frame);
-        Unknown449470(g_Frame);
+        UpdateForceFeedback(g_Frame);
     }
     g_Unknown9f372c++;
     if (g_GameState == 8)
@@ -1105,7 +1104,7 @@ void ReloadObjects(int show)
             LoadAnimMap((char *)obj->def + 0x9c, 0x2a5a8ead, 0);
             SetModelFns(obj->def->model);
             SetModelFns((MODEL *)DEFFIELD(obj->def, 0xc8));
-            Unknown414960(obj);
+            NewAnimObj(obj);
         }
         TouchObject(obj);
         if (hide) {
@@ -1280,7 +1279,7 @@ void GameLoopRestart(void)
     OBJECT *obj;
 
     if (!g_Unknown7c72bc)
-        Unknown561040();
+        UpdateMusic();
     if (g_9f2194 && g_Replay && g_Multiplayer) {
         if (g_Unknown9f3700)
             Unknown4a8410();

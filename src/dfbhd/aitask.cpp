@@ -25,7 +25,7 @@ int Visible(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SetSoldierGoal(OBJECT *obj, VECTOR *pos);                       // 0x484f90
 int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
-void DrawLine(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
+void DrawHudArrow(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
 void DrawHudCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
 void UpdateTeam(CAITeam *team);                              // 0x40d2f0
 int FindObjDef(int id);                                      // 0x466cc0
@@ -286,7 +286,7 @@ int _AITaskGoTo::Update()
 // 0x40a460
 void _AITaskGoTo::Draw()
 {
-    DrawLine(&brain->obj->pos, &pos, 0xffffff, 0);
+    DrawHudArrow(&brain->obj->pos, &pos, 0xffffff, 0);
 }
 
 // 0x40a480
@@ -430,9 +430,9 @@ int _AITaskFollow::Near(VECTOR *pos, int dist, int *st)
 // 0x40a810
 void _AITaskFollow::Draw()
 {
-    DrawLine(&brain->obj->pos, &target->pos, 0xff00, 0);
+    DrawHudArrow(&brain->obj->pos, &target->pos, 0xff00, 0);
     if (target2)
-        DrawLine(&brain->obj->pos, &target2->pos, 0xffff, 0);
+        DrawHudArrow(&brain->obj->pos, &target2->pos, 0xffff, 0);
 }
 
 // 0x40a860
@@ -933,7 +933,7 @@ void _AITeamTaskAttackRoom::Draw()
 
     if (count) {
         for (i = 0; i < (int)team->members.size(); i++)
-            DrawLine(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
+            DrawHudArrow(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
     }
 }
 
@@ -1027,7 +1027,7 @@ void _AITeamTaskAutoAttackRoom::Draw()
 
     if (count) {
         for (i = 0; i < (int)team->members.size(); i++)
-            DrawLine(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
+            DrawHudArrow(&team->members[i]->obj->pos, (VECTOR *)&g_AINodes.data[nodes.v[i]], 0xff00, 0);
     }
 }
 

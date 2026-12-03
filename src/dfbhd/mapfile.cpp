@@ -42,7 +42,7 @@ OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880 (items.
 void ResetHealth(OBJECT *obj);                               // 0x441ad0
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260 (animmap.c)
 void SetModelFns(void *model);                             // 0x414840
-void Unknown414960(OBJECT *obj);                             // 0x414960
+void NewAnimObj(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                               // 0x441a80
 void Unknown415740(OBJECT *obj);                             // 0x415740
 
@@ -535,7 +535,7 @@ void SetObjectDef(int *rec, OBJECT *obj)
                 LoadAnimMap((char *)obj->def + 0x9c, 0x2a5a8ead, 0);
                 SetModelFns(obj->def->model);
                 SetModelFns(FIELD(obj->def, 0xc8, void *));
-                Unknown414960(obj);
+                NewAnimObj(obj);
             }
             TouchObject(obj);
             obj->func22c = FIELD(obj->def, 0x10c, OBJFN);

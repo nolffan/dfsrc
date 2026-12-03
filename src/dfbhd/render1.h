@@ -215,7 +215,7 @@ int ModelPoint(OBJECT *obj, struct MODEL *model, char *name, VECTOR *out, int n)
 // texcache.cpp, mdtcache.cpp
 struct D3DXMATRIX;
 extern "C" {
-GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30
+extern "C++" GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30
 GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0
 GTexture *LoadColorTexture(char *name, int c, unsigned flags); // 0x4fa360
 GTexture *LoadAlphaTexture(char *name, int c, unsigned flags); // 0x4fa500

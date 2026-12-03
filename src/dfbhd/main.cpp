@@ -258,7 +258,7 @@ void StartCinema(int skip)
     SetExtension(name, "cin");
     FreeCinema();
     if (!skip && !g_7fab10 && !g_Multiplayer) {
-        Unknown4ed780(name);
+        PlayCinema(name);
         ResetCinemaTime();
         UpdateCinema();
     }

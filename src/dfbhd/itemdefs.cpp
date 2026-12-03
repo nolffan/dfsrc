@@ -52,7 +52,7 @@ void Unknown434170(void);                                    // 0x434170 (airwea
 void Unknown434830(void);                                    // 0x434830 (airweapons.cpp)
 void Unknown4338c0(void);                                    // 0x4338c0 (airweapons.cpp)
 void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
-void Unknown435a70(void);                                    // 0x435a70 (airweapons.cpp)
+void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
 void Unknown44bab0(void);                                    // 0x44bab0 (flares.cpp)
 void Unknown455050(void);                                    // 0x455050 (explode.cpp)
@@ -134,7 +134,7 @@ MODELFNS g_ItemModelFns[] = {                                // 0x63b190
 };
 
 OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
-    { "cmch", { OFN(Unknown4338c0), OFN(Unknown435a70), OFN(HeliAim), OFN(Unknown437100) } },
+    { "cmch", { OFN(Unknown4338c0), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
     { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
     { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(Unknown4d35c0) } },
