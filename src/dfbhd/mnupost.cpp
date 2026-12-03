@@ -174,7 +174,7 @@ struct STATEHDR {
 
 extern "C" {
 int NwGateLogin(void);                                     // 0x485640, the login to NovaWorld
-void Unknown4daf30(void);                                    // 0x4daf30 (menus.cpp)
+void ApplyGameOptions(void);                                    // 0x4daf30 (menus.cpp)
 void input_ShowCursor(void);                                 // 0x5675b0
 void input_HideCursor(void);                                 // 0x5675c0
 void BuildStateMsg2(STATEHDR *hdr, unsigned int flags);      // 0x431d40 (netmsg.cpp)
@@ -517,7 +517,7 @@ int StartHost(void)
         input_HideCursor();
     if (r == -1)
         return 2;
-    Unknown4daf30();
+    ApplyGameOptions();
     ServerInit();
     memset(&hdr, 0, sizeof(hdr));
     hdr.data[0x11] = (char)g_Player9f1f38;
@@ -621,7 +621,7 @@ found:
         g_aa7a64 = 0;
         return 0;
     }
-    Unknown4daf30();
+    ApplyGameOptions();
     memset(&hdr, 0, sizeof(hdr));
     hdr.data[0x11] = (char)g_Player9f1f38;
     hdr.data[0x12] = (char)g_9f21b0;

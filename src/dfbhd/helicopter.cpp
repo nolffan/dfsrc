@@ -786,9 +786,9 @@ extern "C" {
 void LimitLoadout(OBJECT *obj);                              // 0x433040 (airweapons.cpp)
 int HeliIO(HELIIO *io);
 }
-extern struct SVRPLAYER *g_SendPlayer;                       // 0x9e479c
+extern "C++" struct SVRPLAYER *g_SendPlayer;                 // 0x9e479c
 extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
-extern OBJECT *g_Objects;                                    // 0x715900
+extern "C++" OBJECT *g_Objects;                              // 0x715900
 
 // The place and the motion of a helicopter to the save (in a block that
 // declares unsigned a, b, c and PLACE pl).

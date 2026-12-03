@@ -1433,7 +1433,7 @@ void SelectWeapon(WEAPON *w);                                // 0x487270
 extern char g_96c774[];                                      // 0x96c774 (player.cpp), 60 WPNSLOT
 extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp)
 extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
-extern int g_9f2150;                                         // 0x9f2150 (links.cpp: unsigned char)
+extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; here an int)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
 extern "C" void MsgLoadout(int from, char *msg);
@@ -1547,7 +1547,7 @@ void MsgLoadout(int from, char *msg)
         return;
     OBJF(g_PlayerState.player, int, 0x244) = chr;
     if (!g_Replay)
-        g_9f2150 = chr;
+        *(int *)&g_9f2150 = chr;
     idx = FindObjDef(GetCammo(OBJF(g_PlayerState.player, unsigned char, 0x244), 10));
     odef = OBJDEFAT(idx);
     g_PlayerState.player->def = odef;

@@ -215,7 +215,7 @@ int RayObjectsNear(OBJECT *objs, int count, RAY *ray)
                         e0 = abs(d0);
                         e1 = abs(d1) + e0;
                         if (e1 < e0) {
-                            sprintf(text, "Check Divide Error (%i / %i)", e0, e1);
+                            sprintf(text, "Check Divide Error: %i / %i", e0, e1);
                             Error(text);
                             t = 0x40000000;
                         } else
@@ -334,7 +334,7 @@ int RayObjects(OBJECT *objs, int count, RAY *ray)
                         e0 = abs(d0);
                         e1 = abs(d1) + e0;
                         if (e1 < e0) {
-                            sprintf(text, "Check Divide Error (%i / %i)", e0, e1);
+                            sprintf(text, "Check Divide Error: %i / %i", e0, e1);
                             Error(text);
                             t = 0x40000000;
                         } else
