@@ -217,6 +217,9 @@ static void SendMarkCmd(int n)
 // 0x460550: does the command cmd (an index of g_KeyCmdDefs) with its
 // arguments; flag is 1 for the second direction of a key (for example
 // back instead of next).
+// near: 0x3f (retail loads g_Unknown9f36cc again after the test of
+// g_Multiplayer and keeps 2 in a register), 0x20 and 0x191 (registers),
+// the mouse speed (one instruction).
 void DoCommand(int cmd, int a, int b, int c, int flag)
 {
     char buf[120];
@@ -385,8 +388,9 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
         break;
     case 0x22:
         if (!g_Multiplayer) {
-            g_Unknown7c72bc ^= 1;
+            d = g_Unknown7c72bc ^ 1;
             g_Unknown9f36a4 = 0;
+            g_Unknown7c72bc = d;
             key_Flush();
             if (g_Unknown7c72bc)
                 Unknown4bd7a0();

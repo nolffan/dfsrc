@@ -241,6 +241,11 @@ static char *NewDeathFx(char *def)
 // 0x464350: a line of items.def (or of a *.nsi file): "begin" starts a
 // definition, "end" ends it; the other keywords set its fields. 1 when
 // the keyword is not known.
+// near: the begin block (retail keeps the index in edi and on the
+// stack), and the places of the tails that VC6 shares (the strcpy tail of
+// "graphic", the 62.0 product of "husk_swap_at", the store of "powerup").
+// Retail bug: the name of a new definition goes to the old array when the
+// array moves (RETAIL_BUGS.md).
 int ParseItemDef(TOKENS *t, int line)
 {
     OBJDEF *defs = g_ObjDefs;
