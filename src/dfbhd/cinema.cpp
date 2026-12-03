@@ -247,13 +247,14 @@ static inline void FreeCinemaFont(CINEFONT *f)
     }
 }
 
-// 0x4ed5f0: the end of the scene: all actors and fonts are freed.
-void FreeCinema(void)
+// The scene that runs is freed: its actors and its first font. With this
+// inline function, the delete loop of StartEpilogue calls ~CActor (an
+// inline function in an inline function), as in retail; FreeCinema still
+// inlines it.
+static inline void ClearCinema(void)
 {
     CActor *a;
-    int i;
 
-    UnmuteSounds();
     g_CinemaMode = 0;
     for (a = g_Actors; a; a = a->next)
         a->Free();
@@ -261,6 +262,16 @@ void FreeCinema(void)
         delete g_Actors;
     FreeCinemaFont(&g_CinemaFonts[0]);
     g_CinemaName[0] = 0;
+}
+
+// 0x4ed5f0: the end of the scene: all actors and fonts are freed.
+void FreeCinema(void)
+{
+    CActor *a;
+    int i;
+
+    UnmuteSounds();
+    ClearCinema();
     for (i = 0; i < 16; i++)
         FreeCinemaFont(&g_CinemaFonts[i]);
 }
@@ -400,7 +411,7 @@ void SetCinemaColors(void)
 {
     CINEACTORC *a;
 
-    g_CinemaColor = g_CinemaColor2 = 0x500000;
+    g_CinemaColor2 = g_CinemaColor = 0x500000;
     a = FindActor(g_CinemaCamera);
     if (a)
         g_CinemaColor = a->color;
@@ -1761,22 +1772,17 @@ void PlayCinema(char *name)
 // 0x4ef500: the scene of the end of a mission: the script <mission>.end,
 // else the picture <mission>.pcx. Without a scene, a camera move of 600
 // frames from the player. Then the letterbox comes in and the scene
-// player (Unknown4ef9b0) starts. near: as StartEpilogue (retail calls the
-// scalar deleting destructor of CActor 0x4ef930, and ~CActor in the
-// second loop).
+// player (Unknown4ef9b0) starts. near: in ClearCinema retail calls the
+// scalar deleting destructors of CActor (0x4ef930) and GFont (0x4f07c0),
+// ours inlines them and calls ~CActor; retail also has an EH frame (C++
+// linkage; srvgame.cpp declares it extern "C").
 void StartMissionEnd(void)
 {
     CActor *a;
     char path[0x100];
     CINECAMERA from, to;
 
-    g_CinemaMode = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Free();
-    while (g_Actors)
-        delete g_Actors;
-    FreeCinemaFont(&g_CinemaFonts[0]);
-    g_CinemaName[0] = 0;
+    ClearCinema();
     g_CinemaTime = -1;
     g_CinemaCamera = g_Unknownb5ab40;
     g_CinemaCamera2 = 0;
@@ -2401,20 +2407,15 @@ CActor::CActor()
 
 #pragma auto_inline(off)
 // 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
-// inlines ~CActor into the delete loop, retail calls it here (and inlines
-// it into FreeCinema).
+// inlines ~CActor into the delete loop of ClearCinema, retail calls it
+// here (as in StartEpilogue). Thus ours is 73 bytes larger and the score
+// places it at another address.
 void ShowCinemaImage(char *file)
 {
     CActor *a;
     CImageFade *f;
 
-    g_CinemaMode = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Free();
-    while (g_Actors)
-        delete g_Actors;
-    FreeCinemaFont(&g_CinemaFonts[0]);
-    g_CinemaName[0] = 0;
+    ClearCinema();
     g_CinemaCamera = 0;
     f = new CImageFade(0, 0x5d, file, 2, 0);
     f->scene = 1;
@@ -2441,9 +2442,7 @@ void AddLoadScreen(void)
 }
 
 // 0x4f2b20: the scene of the end of a mission: the scene that runs is
-// freed, the letterbox comes in and the first camera is cut to. near: as
-// in ShowCinemaImage, ours inlines ~CActor into the delete loop, retail
-// calls it.
+// freed, the letterbox comes in and the first camera is cut to.
 void StartEpilogue(void)
 {
     CActor *a;
@@ -2451,13 +2450,7 @@ void StartEpilogue(void)
     g_9f3710 = 1;
     ClearDialogQueue();
     Unknown4bd7a0();
-    g_CinemaMode = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Free();
-    while (g_Actors)
-        delete g_Actors;
-    FreeCinemaFont(&g_CinemaFonts[0]);
-    g_CinemaName[0] = 0;
+    ClearCinema();
     g_CinemaTime = -1;
     g_CinemaCamera = g_Unknownb5ab40;
     g_CinemaCamera2 = 0;
