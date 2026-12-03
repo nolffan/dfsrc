@@ -30,7 +30,7 @@ int GroundZ(int x, int y);                                    // 0x540900
 int WaterZ(int x, int y);                                     // 0x5409a0
 int TerrainSight(VECTOR *a, VECTOR *b, int flags);            // 0x53fcd0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);        // 0x468cb0
-int IsFlying(OBJECT *obj);                                    // 0x48e220
+int IsRound(OBJECT *obj);                                    // 0x48e220
 int RayObjects(OBJECT *objs, int count, HITRAY *ray);         // 0x419ba0
 int RayObjects0(OBJECT *objs, int count, HITRAY *ray);        // 0x4194b0
 int RayWorld(HITRAY2 *ray, int flags);                        // 0x48f1f0
@@ -388,7 +388,7 @@ int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle)
         break;
     case 11:
         base = OBJWORD(obj, 0x146);
-        if (IsFlying(obj) && (goal = OBJPTR(obj, 0x134))) {
+        if (IsRound(obj) && (goal = OBJPTR(obj, 0x134))) {
             if (goal->flags & 1) {
                 h = WaterZ(goal->pos.x, goal->pos.y);
                 if (g_Sky.water > h)

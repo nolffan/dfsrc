@@ -251,7 +251,7 @@ extern int g_SvrAirCfg[7];                                   // 0x9f22b0 (gamelo
 extern int g_NumObjects;                                     // 0x683f10
 
 // The score of the game (0xa033c8).
-class CScore {
+class CSCORE {
 public:
     void Update(void);                          // 0x4c2250
     int Build(char *buf, int size, int *len);   // 0x4c2550
@@ -262,7 +262,7 @@ extern int g_GameType;                                       // 0x9f21a4
 extern int g_CheckTurn;                                      // 0x9ed62c (units.cpp)
 extern "C" int RandomB(void);                                // 0x55e780 (fixmath.cpp)
 extern "C" WEAPONDEF *WeaponDef(int i);                      // 0x4cab90 (weapon.cpp)
-extern "C" CScore g_Score;                                       // 0xa033c8
+extern "C" CSCORE g_Score;                                       // 0xa033c8
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9dae04;                                         // 0x9dae04
 

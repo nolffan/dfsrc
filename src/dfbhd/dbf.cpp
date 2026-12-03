@@ -105,7 +105,7 @@ int FindBankSound(char *name, char *bank);                   // 0x562a40
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void ShowText(char *text, int a, int b);                 // 0x462cb0
 void SetChannel(int channel, int on);                        // 0x44dbe0
-void LoadDialogFile(char *name);                             // 0x4425a0
+void LoadDialogs(char *name);                             // 0x4425a0
 void SetDialogMax(int n);                                    // 0x442c40
 void SetDialogVolumeFn(int (*fn)(DLGVOLUME *));              // 0x442c50
 void SetDialogTextFn(void (*fn)(char *));                    // 0x442c60
@@ -508,7 +508,7 @@ void LoadMissionSounds(char *bank, char *bank2)
     strcpy(name, g_DialogName[0] ? g_DialogName : g_9f1f62);
     SetExtension(name, "dbf");
     if (file_ExistsEx(name)) {
-        LoadDialogFile(name);
+        LoadDialogs(name);
         SetDialogMax(0x3e);
         SetDialogVolumeFn(DialogVolume);
         SetDialogTextFn(DialogText);
@@ -692,7 +692,7 @@ void PlayRadio(SOUNDFILE *sound, VECTOR *pos);
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);
 void AddDelayedSound(int sound, VECTOR *pos, int delay, int flags);
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src);
-int LineBlocked(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
+int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
 void PlaySound2(int sound, VECTOR *pos);
 void PlaySoundVolume(int sound, VECTOR *pos, int volume);
 void ObjectAmbient(OBJECT *obj, int channel, int volume);
@@ -967,9 +967,9 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
         if (dist > range)
             return;
         OBJECT *player = g_PlayerState.player;
-        heard = (LineBlocked(player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
+        heard = (VisibleParts(player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
         player2 = g_PlayerState.player;
-        heard += (LineBlocked(player2, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
+        heard += (VisibleParts(player2, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
         heard *= dist >> 1;
         if ((unsigned int)heard > range)
             return;

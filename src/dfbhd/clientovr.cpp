@@ -23,7 +23,7 @@ struct QUEUED {
     int type;                                   // +0x18
     char data[1];                               // +0x1c
 
-    void Unknown4324d0(int a);                  // 0x4324d0
+    int Tick(int n);                            // 0x4324d0 (netmsg.cpp)
 };
 
 // A packet of the client (0x2000 bytes).
@@ -41,14 +41,14 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 extern "C" {
 void DrawScores(int unknown);                                // 0x424490
 void DrawKillList(void);                                     // 0x424f70
-int ReplayScore1(void);                                    // 0x4a44a0
-unsigned short ReplayScore2(void);                           // 0x4a44b0
-unsigned short ReplayScore3(void);                           // 0x4a44d0
-int ReplayState1(void);                                      // 0x4a4460
+int HostUnknownB4(void);                                    // 0x4a44a0
+unsigned short HostHealth(void);                           // 0x4a44b0
+unsigned short HostUnknownE4(void);                           // 0x4a44d0
+int HostUnknown74(void);                                      // 0x4a4460
 int ReplayState2(void);                                      // 0x4a4440
-int ReplayState3(void);                                      // 0x4a4480
-int ReplayState4(void);                                      // 0x4a44f0
-void LocalGameOver(void);                                    // 0x48b060
+int HostUnknown78(void);                                      // 0x4a4480
+int Get9dae04(void);                                      // 0x4a44f0
+void ToggleOverlayMenu(void);                                    // 0x48b060
 void DrawOverlay(int unknown);
 void SendQueued(void);
 void ResendPacket(unsigned int seq);
@@ -341,7 +341,7 @@ void ClientNetFrame(void)
     for (e = g_71f4e0; e; e = next) {
         next = e->next;
         if (e->sent)
-            e->Unknown4324d0(g_7c7246);
+            e->Tick(g_7c7246);
     }
 }
 
@@ -375,7 +375,7 @@ void SendAcks(int mode)
 int GetScore1(void)
 {
     if (g_Replay)
-        return ReplayScore1();
+        return HostUnknownB4();
     return g_Score1;
 }
 
@@ -383,7 +383,7 @@ int GetScore1(void)
 unsigned short GetScore2(void)
 {
     if (g_Replay)
-        return ReplayScore2();
+        return HostHealth();
     return g_Score2;
 }
 
@@ -391,7 +391,7 @@ unsigned short GetScore2(void)
 unsigned short GetScore3(void)
 {
     if (g_Replay)
-        return ReplayScore3();
+        return HostUnknownE4();
     return g_Score3;
 }
 
@@ -401,7 +401,7 @@ int GetState1(void)
     if (!g_Multiplayer)
         return 0;
     if (g_Replay)
-        return ReplayState1();
+        return HostUnknown74();
     return g_GameState1;
 }
 
@@ -421,7 +421,7 @@ int GetState3(void)
     if (!g_Multiplayer)
         return 0;
     if (g_Replay)
-        return ReplayState3();
+        return HostUnknown78();
     return g_GameState3;
 }
 
@@ -438,7 +438,7 @@ int GetState4(void)
     if (!g_Multiplayer)
         return 0;
     if (g_Replay)
-        return ReplayState4();
+        return Get9dae04();
     return g_GameState4;
 }
 
@@ -460,6 +460,6 @@ void SendGameOver(int a, int b, int c)
             SendMsgEnd(0x16, p);
         }
     } else {
-        LocalGameOver();
+        ToggleOverlayMenu();
     }
 }

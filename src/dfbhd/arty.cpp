@@ -47,8 +47,8 @@ struct EWEP {
 
 void EwepInit(OBJECT *obj, int event, int arg);
 void EwepUpdate(OBJECT *obj, int event, int arg);
-void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
-void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
+extern "C" void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
+extern "C" void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
 extern int g_CamMode;                                         // 0x7f2dd0
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 // The clock of the client: fields of g_Clock (neticon.cpp).
@@ -60,7 +60,7 @@ extern FMATRIX g_DrawMatrices[50];                           // 0x96d208
 extern "C" {
 void DrawEwep(GMODEL *model, int unused, OBJECT *obj);
 void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USERPOINT *pt);
-void PointPosition(VECTOR *pos, MATRIX *m, VECTOR *dir, OBJECT *obj, USERPOINT *point, MODEL *model); // 0x4ebec0
+void PartPointPlace(VECTOR *pos, MATRIX *m, VECTOR *dir, OBJECT *obj, USERPOINT *point, MODEL *model); // 0x4ebec0
 void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400
 void DrawModels(GMODEL *model, FMATRIX *m);              // 0x4ffb20
@@ -457,7 +457,7 @@ WEAPON *TakeNearestGun(OBJECT *obj)
         if (!OBJCHAR(gun, 0x212) || (gun->flags & 4))
             continue;
         UpdateObjMatrix(gun);
-        UserPointMatrix(&m, OBJMATRIX(gun), gun, &gun->model->points[OBJCHAR(gun, 0x212) - 1], gun->model);
+        PartPointMatrix(&m, OBJMATRIX(gun), gun, (PARTPOINT *)&gun->model->points[OBJCHAR(gun, 0x212) - 1], (GMODELINST *)gun->model);
         dx = abs(m.m[3] - obj->pos.x);
         if (dx > range)
             continue;
@@ -555,7 +555,7 @@ void VehicleEye(PLACE *out, VECTOR *dir, MATRIX *m, OBJECT *veh, WEAPON *w, USER
             return;
     }
     UpdateObjMatrix(veh);
-    PointPosition(&out->pos, OBJMATRIX(veh), dir, veh, pt, model);
+    PartPointPlace(&out->pos, OBJMATRIX(veh), dir, veh, pt, model);
     PlaceMatrix(m, out);
     return;
 plain:

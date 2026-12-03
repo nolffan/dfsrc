@@ -55,7 +55,7 @@ public:
 };
 
 extern "C" {
-void SetTeamOrder(OBJECT *obj, int order);                  // 0x406530
+extern "C++" void SetTeamOrder(OBJECT *obj, int order);                  // 0x406530
 void SendMark(int index, int on);                            // 0x423f30
 // 0x426220 takes no arguments: the call of CmapSetWay pushes six that it
 // does not read (the link folded it with ClientSendDone?).
@@ -67,8 +67,8 @@ void CmapShowWaypoint(VIEWPORT *view, OBJECT *way);          // 0x42aca0
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void AskText(char *title, int a, void (*fn)(char *text), int max); // 0x4622b0
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
-int AttachObject(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
-int DetachObject(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
+extern "C++" int AttachObject(OBJECT *obj, OBJECT *veh, char seat); // 0x45c070 (explode.cpp)
+extern "C++" int DetachObject(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
 int TakeSeat(OBJECT *obj, OBJECT *veh, unsigned char seat);  // 0x47c8c0 (bms.cpp)
 int DropCarried(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
@@ -334,12 +334,12 @@ void CmapRename(char *name)
 
 void SendControl(OBJECT *obj, OBJECT *veh, int kind);
 OBJECT *CarriedObject(OBJECT *obj);                          // 0x47c8b0
-int AboveGround(OBJECT *obj);                                // 0x44b900
+extern "C++" int AboveGround(OBJECT *obj);                                // 0x44b900
 int FindControl(OBJECT *obj, OBJECT **veh, int *gun, int *seat, int *dist); // 0x430630
 void UseControl(OBJECT *obj, OBJECT *veh, int gun, int seat); // 0x430950
 void MsgAskControl(int from, void *data);                    // 0x4310e0
 void *FindPlayer(OBJECT *obj);                               // 0x4b1650
-int BuildStopMsg(char *buf, int size, int what);             // 0x423170
+int BuildShort(char *buf, int size, int what);             // 0x423170
 
 // 0x430540: a soldier uses what is near him: the gun or the seat that he
 // is attached to, the vehicle that he carries, or the nearest control.
@@ -415,7 +415,7 @@ void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
         break;
     case 2:
         if (obj == g_PlayerState.player && (g_PlayerState.flag20 || g_PlayerState.flag40)) {
-            g_Msg.len = BuildStopMsg(g_Msg.data, 0x400, 0xad);
+            g_Msg.len = BuildShort(g_Msg.data, 0x400, 0xad);
             NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
         }
         AskControl(obj, veh, seat, 2);

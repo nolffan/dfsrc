@@ -52,7 +52,7 @@ void FireArty(OBJECT *obj, struct ARTYPOS *pos, int kind);   // 0x43cb00
 void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
 void SetCmdMode(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
-void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
+void ScriptSay(void *effect, OBJECT *obj);                  // 0x4944f0
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void MsgJoined(int from, char *msg);
 void MsgReplayTime(int from, short *msg);
@@ -69,8 +69,8 @@ void MsgCrcRequest(int from, char *msg);
 void MsgUnknown421070(int from, char *msg);
 void MsgAttrMask(int from, char *msg);
 void MsgServerInfo(int from, char *msg);
-int CrcAll(void);                                            // 0x4ca980
-int CrcSlot(int slot);                                       // 0x4ca990
+int WeaponCount(void);                                            // 0x4ca980
+int WeaponDefCrc(int slot);                                       // 0x4ca990
 int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key);
 void SetAttrMask(unsigned short mask);                       // 0x418d80 (chardefs.cpp defines it with an unsigned int; this caller sees a short)
 int BuildObjId(int *buf, int size, OBJECT *obj);
@@ -145,7 +145,7 @@ int BuildObjName(char *buf, int size, short v, OBJECT *obj);
 void SendShot(OBJECT *obj, short a, short b, int v0, int v1, int v2, int v3, int v4,
               int v5, int d, int e, int f, int g, int h, char i);
 int RandomB(void);                                           // 0x55e780
-int Checksum(void *p, int size);                             // 0x4c6010
+int Crc32(void *p, int size);                             // 0x4c6010
 int ReplaceText(char *text, char *key, char *value);
 char *ExpandAB(char *text, char *a, char *b);
 void KillObject(int id, int kind, int arg);
@@ -583,7 +583,7 @@ void MsgEmote(int from, unsigned char *msg)
                 OBJF(obj, int, 0x160) = 0;
             }
             snd = (void *)FindSoundSet(name, g_SoundBank);
-            PlayEffect(snd, obj);
+            ScriptSay(snd, obj);
         }
     }
 }
@@ -688,7 +688,7 @@ void MsgCrcRequest(int from, char *msg)
         slot = MSGREAD(p, char);
         key = MSGREAD(p, unsigned short);
         MSGTRACE(p);
-        if (slot == -1) crc = CrcAll() ^ key; else crc = CrcSlot(slot) ^ key;
+        if (slot == -1) crc = WeaponCount() ^ key; else crc = WeaponDefCrc(slot) ^ key;
         q = g_Msg.data;
         *q++ = slot;
         *(int *)q = crc;
@@ -1878,7 +1878,7 @@ int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
         g_AmmoDefs[slot].unknown50 = 0;
         g_AmmoDefs[slot].unknown5c = 0;
         g_AmmoDefs[slot].effects = 0;
-        crc = Checksum(&g_AmmoDefs[slot], sizeof(AMMODEF));
+        crc = Crc32(&g_AmmoDefs[slot], sizeof(AMMODEF));
         g_AmmoDefs[slot].unknown50 = a;
         g_AmmoDefs[slot].unknown5c = b;
         g_AmmoDefs[slot].effects = (AMMOEFFECT *)c;

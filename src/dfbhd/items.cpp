@@ -42,7 +42,7 @@ int file_FileSizeEx(char *name);                              // 0x5646d0
 void *file_LoadFileEx(char *name);                            // 0x564890
 void mem_DumpStatsToFile(char *file);                         // 0x563d40
 void *fmem_Free(void *p);                                     // 0x563a20
-int Checksum(void *p, int size);                              // 0x4c6010
+int Crc32(void *p, int size);                              // 0x4c6010
 void ShowErrorBox(char *caption, char *text);                 // 0x46a790
 void Unknown415740(OBJECT *obj);
 void ResetObjects(void);                                      // 0x4742a0 (bms.cpp)
@@ -254,7 +254,7 @@ int LoadMapHeader(char *name, int disk)
         if (!data)
             mem_DumpStatsToFile("_crcfail.txt");
         else
-            g_Unknown70dde0 = Checksum(data, size);
+            g_Unknown70dde0 = Crc32(data, size);
         fmem_Free(data);
     }
     if (disk) {

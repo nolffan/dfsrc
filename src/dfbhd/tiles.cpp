@@ -42,7 +42,7 @@ void ResetTerrain2(void);
 void DrawTerrainView(void);
 void ResetSkyColors(void);                                    // 0x4f4ff0
 void ScriptInit(void);                                    // 0x496b20
-void Unknown4f50c0(void);                                    // 0x4f50c0
+extern "C++" void Unknown4f50c0(void);                                    // 0x4f50c0
 void ScriptFree(void);                                    // 0x4981b0
 void InitShadowZTex(void);                                    // 0x5348e0
 void InitShadowLight(void);                                    // 0x534810
@@ -58,7 +58,7 @@ void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, int a, int b); // 0x4fbed0
 void SetObjectLight(void);                                   // 0x5244a0 (render.cpp)
 void Unknown520c50(int a);                                   // 0x520c50
-void UpdateShadows(int shadows);                             // 0x535810
+extern "C++" void UpdateShadows(int shadows);                             // 0x535810
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
 void RenderEnvFace(int unused, int face, int size);          // 0x4b6cd0
 void DrawTerrainScene(void);

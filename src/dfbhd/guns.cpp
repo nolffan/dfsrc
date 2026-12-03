@@ -56,7 +56,7 @@ void VehicleHit(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     ai->mode = 0x10;
     h = Unknown44d360(obj, 0);
@@ -110,7 +110,7 @@ void VehicleDestroyed(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     obj->flags |= 0xc;
     if (!obj->deathtime)
@@ -532,7 +532,7 @@ void HeliHit(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     flags = *(int *)(ai->def + 0x60);
     if (flags & 1) {
@@ -638,7 +638,7 @@ void VehicleHit1(OBJECT *obj)
         obj->info->unknown108 = 2;
         ai->unknownc0 = 2;
         ai->unknownbc = 2;
-        GroupHit(obj->group);
+        SetGroupState2(obj->group);
         AlertVehicles(obj, 0x640000);
         ai->mode = 1;
     }
@@ -929,7 +929,7 @@ void VehicleSink(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     ai->mode = 0x10;
     if (Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0) < 0x421)
@@ -972,7 +972,7 @@ void VehicleKilled(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     if (!(obj->flags & 8)) {
         KillObjectBy(obj, 0);

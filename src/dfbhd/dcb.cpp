@@ -100,7 +100,7 @@ struct EVENT *GetEvent(void);                                // 0x494110
 void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
 void ClearMarks(void);                                    // 0x51e070
-void AddMark(short a, char b, char c, char d);         // 0x51e0a0
+extern "C++" void AddMark(short a, char b, char c, char d);         // 0x51e0a0
 void Unknown5382e0(short a, char b, char c, int d, int e, int f, int g, int h); // 0x5382e0
 void SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
@@ -158,7 +158,7 @@ void MsgShot(int from, char *msg);
 int Unknown48e2c0(SHOTREQ *req);                             // 0x48e2c0
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
-int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
+extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void MsgObject(int from, char *msg);

@@ -26,12 +26,12 @@ int ClientIdle(void);                                        // 0x4265a0
 int menus_Loaded(void);                                      // 0x4dc2b0
 void menus_FreeMenu(void);                                   // 0x4dc280
 void menus_LoadMenu(char *file, void (*init)(void));         // 0x4dc1f0
-void InitOverlayMenu(void);                                  // 0x4e9990
+extern "C++" void Unknown4e9990(void);                                  // 0x4e9990
 
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 
 int PlayerCanFire(OBJECT *obj);
-void HudHitMark(OBJECT *obj, VECTOR *pos, int color);        // 0x50afb0
+void AddHudHit(OBJECT *obj, VECTOR *pos, int color);        // 0x50afb0
 void PlayerHitFlash(OBJECT *obj, VECTOR *pos);
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from); // 0x4c90e0
 int BuildInt2(int *buf, int size, int a, int b);             // 0x423340
@@ -335,9 +335,9 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
     if (FIELD(&g_PlayerState, 0x190, int) > 0xff)
         FIELD(&g_PlayerState, 0x190, int) = 0xff;
     if (obj == g_PlayerState.player)
-        HudHitMark(obj, pos, 0xff);
+        AddHudHit(obj, pos, 0xff);
     else
-        HudHitMark(obj, pos, 0);
+        AddHudHit(obj, pos, 0);
     e = (char *)GRMINST::all + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
     FIELD(e, 0x2c, int) = 6;
     FIELD(e, 0x30, int) = 10;
@@ -511,7 +511,7 @@ void ToggleOverlayMenu(void)
             menus_FreeMenu();
             return;
         }
-        menus_LoadMenu("dfvovrly.mnu", InitOverlayMenu);
+        menus_LoadMenu("dfvovrly.mnu", Unknown4e9990);
     }
 }
 

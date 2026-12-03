@@ -33,8 +33,8 @@ extern "C" {
 int BuildObjState(char *buf, int size, OBJECT *obj, int a); // 0x422e70
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
 void RemoveObject(OBJECT *obj);                              // 0x43e2d0
-void FarpLand(OBJECT *obj);                             // 0x447e00
-void ClearFarp(void);                                    // 0x449410
+extern "C++" void FarpLand(OBJECT *obj);                             // 0x447e00
+extern "C++" void ClearFarp(void);                                    // 0x449410
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 void Unknown458090(OBJECT *obj, int a, int b);               // 0x458090
 int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80

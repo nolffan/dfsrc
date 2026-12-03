@@ -33,7 +33,7 @@ int BuildCarriedData(OBJECT *o, char *msg, int size, int n, int *len);
 int WriteObjState(OBJECT *o, char *msg, int size, int n, int *len);
 void MsgObjState(char *msg, int len);
 int FindObjDef(int id);                                      // 0x466cc0
-int BuildStopMsg(char *buf, int size, int what);             // 0x423170 (clientmsg.cpp)
+int BuildShort(char *buf, int size, int what);             // 0x423170 (clientmsg.cpp)
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
 void NwDecode(char *p, int n, char *key);
 int file_SetDiskFirst(int on);                               // 0x563fa0
@@ -378,7 +378,7 @@ void MsgObjState(char *msg, int len)
             ((void (*)(ROUNDDATA *))FIELD(o->def, 0x13c, OBJFN))(&d);
         return;
     }
-    g_Msg.len = BuildStopMsg(g_Msg.data, 0x400, *(short *)msg);
+    g_Msg.len = BuildShort(g_Msg.data, 0x400, *(short *)msg);
     NetSend(0xd, 1, -1, g_Msg.data, g_Msg.len);
 }
 

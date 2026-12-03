@@ -13,9 +13,9 @@
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
-void NullUpdate(OBJECT *obj);                                // 0x402300
+extern "C++" void NullUpdate(OBJECT *obj);                                // 0x402300
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from); // 0x4c90e0
-void ServerGiveWeapon(OBJECT *obj, OBJECT *owner);           // 0x4a6c00
+void TakeWeapon(OBJECT *obj, OBJECT *owner);           // 0x4a6c00
 void PlayerAmmoPowerup(OBJECT *obj);                         // 0x488150
 void HealObject(OBJECT *obj);                             // 0x441b30
 int AddTimedSound(int sound, int time);                      // 0x4be220
@@ -25,7 +25,7 @@ EFFECT *SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x
 void FreeEffect(EFFECT *effect);                             // 0x55d1a0
 void RemoveLight(int id);                                    // 0x50cbb0 (lights.cpp)
 void FreeObject(OBJECT *obj);                                // 0x4418b0
-void Unknown4ec190(OBJECT *obj);                             // 0x4ec190
+extern "C++" void Unknown4ec190(OBJECT *obj);                             // 0x4ec190
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 int FindParticle(char *name);                                // 0x55cb30
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
@@ -215,7 +215,7 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         if (g_PlayerState.player == taker)
             GiveWeapon(g_PlayerState.weapons, taker, (char *)obj);
         if (g_Replay)
-            ServerGiveWeapon(taker, obj);
+            TakeWeapon(taker, obj);
     }
     if (p->unknown38 == 1)
         PlayerAmmoPowerup(taker);

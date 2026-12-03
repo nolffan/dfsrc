@@ -273,7 +273,7 @@ void DrawMapLegend(int x, int y)
         if (!_stricmp(icon->name, "hud_icon_medic")) {
             w = (float)((int)w >> 2);
             h = (float)((int)h >> 2);
-            DrawHudBox((float)px + 0.5f - w, (float)py + 0.5f - h,
+            DrawFrameBox((float)px + 0.5f - w, (float)py + 0.5f - h,
                        (float)px + w + 0.5f, (float)py + h + 0.5f, 1, 0xff);
         } else {
             *(unsigned int *)color = *(unsigned int *)icon->color;

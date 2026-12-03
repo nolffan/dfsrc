@@ -16,9 +16,9 @@ int SameWord(char *a, char *b);                              // 0x431c10
 void Report(char *text, int color, int unknown);             // 0x462eb0
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 int isspace(int c);                                          // 0x5c32ca
-void *FindBan(void *list, char *pcid);                       // 0x486340
-int AddBan(void *list, char *pcid, char *name);              // 0x4861c0
-void RemoveBan(void **ban);                                  // 0x4862e0
+void *NameValueFind(void *list, char *pcid);                       // 0x486340
+int NameValueAdd(void *list, char *pcid, char *name);              // 0x4861c0
+void NameValueRemove(void **ban);                                  // 0x4862e0
 void SaveBans(char *file);                                   // 0x4868e0
 int LoadGame(void);                                     // 0x43c370
 int ClientCommand(char *cmd);
@@ -149,12 +149,12 @@ int ClientCommand(char *cmd)
                     Report(text, g_ReportColor, 0x3a2);
                     return 1;
                 }
-                if (FindBan(g_BanList, pl->text1c)) {
+                if (NameValueFind(g_BanList, pl->text1c)) {
                     sprintf(text, "Player #%ld \"%s\" already in ban list.", n, pl->name);
                     Report(text, g_ReportColor, 0x3a2);
                     return 1;
                 }
-                if (AddBan(g_BanList, pl->text1c, pl->name))
+                if (NameValueAdd(g_BanList, pl->text1c, pl->name))
                     SaveBans("banlist.txt");
                 sprintf(text, "Added player #%ld \"%s\" to ban list.", n, pl->name);
                 Report(text, g_ReportColor, 0x3a2);
@@ -191,10 +191,10 @@ int ClientCommand(char *cmd)
                 Report(text, g_ReportColor, 0x3a2);
                 return 1;
             }
-            ban = FindBan(g_BanList, pl->text1c);
+            ban = NameValueFind(g_BanList, pl->text1c);
             if (ban) {
                 if (g_BanList) {
-                    RemoveBan(&ban);
+                    NameValueRemove(&ban);
                     SaveBans("banlist.txt");
                 }
                 sprintf(text, "Removed player #%ld \"%s\" from ban list.", n, pl->name);

@@ -28,7 +28,7 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 void PlaySoundVolume(SNDSET *set, VECTOR *pos, int volume);  // 0x4be930
-void LightAtPoint(VECTOR *pos, void *out, int *unknown);     // 0x4753a0
+void FindStaticHit(VECTOR *pos, void *out, int *unknown);     // 0x4753a0
 int FreeParticles(void);
 void ResetParticles(void);
 void UpdateParticles(void);
@@ -315,7 +315,7 @@ EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params)
         effect->owner = p->target;
         if (p->keep)
             effect->SetCallback(p->keep, p->weapon);
-        LightAtPoint(pos, &effect->light, &unknown);
+        FindStaticHit(pos, &effect->light, &unknown);
     }
     return effect;
 }

@@ -37,11 +37,11 @@ int BuildUnknown423730(char *buffer, int size, int a);            // 0x423730
 void NetSend(int msg, int a, int b, char *buffer, int size); // 0x4238a0
 void ClientNetFrame(void);                                    // 0x4255d0
 void Unknown423f90(void);                                    // 0x423f90
-void ClearFarp(void);
+extern "C++" void ClearFarp(void);
 void ShowReloadScreen(void);
 void StopRecord(void);
 void StopReplay(void);
-void ServerSendAll(void);
+extern "C++" int ServerSendAll(void);                       // 0x4a8060 (srvgame.cpp)
 void FreePowerups(void);
 void FreeAmmoDefs(void);
 void CopyPlayerWeapons(void);
@@ -91,7 +91,7 @@ void FreePaths(void);
 void ClearItems(void);
 void UpdateParticles(void);
 void ClearDefModels(void);
-void Ghw_DestroyAllObjects(void);
+extern "C++" int Ghw_DestroyAllObjects(void);
 void Unknown413090(void);
 void Unknown567600(int a);
 extern "C++" void Ghw_SetE9eeb8(int a, int b);               // 0x5ab250 (gversion.cpp)
@@ -104,7 +104,7 @@ void Unknown443140(int a);
 int Unknown4c7b20(void);
 void TickClock(void);
 int Get9dae04(void);
-void Unknown461f90(int frame);
+extern "C++" void Unknown461f90(int frame);
 void Unknown4240c0(void);
 void UpdateDelayedSounds(void);
 void UpdateTimedSounds(void);
@@ -112,9 +112,9 @@ void StepLevel(void);
 void Unknown4aabd0(void);
 int GetState4(void);                                          // 0x425830 (clientovr.cpp)
 void Unknown472ab0(int frame);
-void UpdateRadio(void);
+extern "C++" void UpdateRadio(void);
 void Unknown4f69f0(void);
-void UpdateRipples(int x, int y, int z);
+extern "C++" void UpdateRipples(int x, int y, int z);
 void SendFullPos(void);
 void SendPos(void);
 void FollowCamera(void);
@@ -136,7 +136,7 @@ void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 void TouchObject(OBJECT *obj);
-void Unknown4ec190(OBJECT *obj);
+extern "C++" void Unknown4ec190(OBJECT *obj);
 char *GameText(char *section, char *key);
 char *MenuTextDefault(char *section, char *key, char *def);
 char *MenuText(char *section, char *key);
@@ -145,7 +145,7 @@ char *MenuText2Default(char *section, char *key, char *def);
 void GameLoopInit(void);
 void StartPointEffects(OBJECT *obj);
 void Unknown4b5100(void);
-int CharItem(int character, int slot);                       // 0x418f20
+int GetCammo(int character, int slot);                       // 0x418f20
 int FindObjDef(int id);                                       // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
 void LoadItem770(void);
@@ -157,7 +157,7 @@ void LoadAnimMap(char *name, int magic, int a);              // 0x413260
 void SetModelFns(MODEL *model);
 void Unknown414960(OBJECT *obj);
 int HasAction27(void);
-void LoadRadioItems(void);
+extern "C++" void LoadRadioItems(void);
 void ReloadObjects(int show);
 void StartAllPointEffects(void);
 void LoadFont(char *name, GAMEFONT *font, int scale);            // 0x4f6ba0
@@ -200,7 +200,7 @@ void ShowReloadScreen(void);
 void RenderEnvFace(int unused, int face, int size);
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 void DrawRespawnMenu(void);
-void GetOrigin(int *origin);                                 // 0x5a9220
+extern "C++" void Ghw_GetViewport(struct tagRECT *r);         // 0x5a9220 (glib.cpp)
 // GLib2 (glib.h, C++ linkage).
 extern "C++" {
 int Ghw_TestDevice();                                        // 0x5a9410
@@ -212,8 +212,8 @@ void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 void Ghw_SetClearZ(float z);                                 // 0x5a9d40
 void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
 }
-void GMoveTo(int x, int y);                                   // 0x5a9eb0
-void GLineTo(int x, int y);                                   // 0x5aa0a0
+extern "C++" int Ghw_MoveToXY(int x, int y);                                   // 0x5a9eb0
+extern "C++" void Ghw_LineToXY(int x, int y);                                   // 0x5aa0a0
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
 void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
@@ -998,24 +998,24 @@ void ReloadObjects(int show)
     OBJECT *obj;
 
     if (g_Multiplayer) {
-        LoadItem(FindObjDef((int)(float)CharItem(5, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(6, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(7, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(8, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(9, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(10, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(11, 10)));
-        LoadItem(FindObjDef((int)(float)CharItem(12, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(5, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(6, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(7, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(8, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(9, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(10, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(11, 10)));
+        LoadItem(FindObjDef((int)(float)GetCammo(12, 10)));
     } else {
         switch (g_Unknown71571c) {
         case 1:
-            item = FindObjDef((int)(float)CharItem(g_9f2150, 10));
+            item = FindObjDef((int)(float)GetCammo(g_9f2150, 10));
             break;
         case 2:
-            item = FindObjDef((int)(float)CharItem(g_9f2150, 12));
+            item = FindObjDef((int)(float)GetCammo(g_9f2150, 12));
             break;
         default:
-            item = FindObjDef((int)(float)CharItem(g_9f2150, 11));
+            item = FindObjDef((int)(float)GetCammo(g_9f2150, 11));
             break;
         }
         LoadItem(item);
@@ -1083,7 +1083,7 @@ void ReloadObjects(int show)
         if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         if (obj->flags & 1)
-            obj->used = FindObjDef((int)(float)CharItem(*((unsigned char *)obj + 0x244), 10));
+            obj->used = FindObjDef((int)(float)GetCammo(*((unsigned char *)obj + 0x244), 10));
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
         obj->model = obj->def->model;
@@ -1470,7 +1470,7 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
 
     if (percent < 0)
         percent = 0;
-    GetOrigin(origin);
+    Ghw_GetViewport((struct tagRECT *)origin);
     rect[0] = origin[0] + x;
     rect[1] = origin[1] + y;
     rect[2] = rect[0] + w + 6;
@@ -1498,8 +1498,8 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
     Ghw_Clear((RECT *)rect, 1);
     if (mark) {
         Ghw_SetColor(GCOLOR(0xa0a0a0));
-        GMoveTo(rect[0] + mark + 1, rect[1]);
-        GLineTo(rect[0] + mark + 1, rect[3]);
+        Ghw_MoveToXY(rect[0] + mark + 1, rect[1]);
+        Ghw_LineToXY(rect[0] + mark + 1, rect[3]);
     }
     rect[0]++;
     rect[1]++;
@@ -1534,7 +1534,7 @@ inline void SnapTGA(char *name)
     int size;
     void *buffer;
 
-    GetOrigin(rect);
+    Ghw_GetViewport((struct tagRECT *)rect);
     w = (unsigned short)(rect[2] - rect[0]);
     h = (unsigned short)(rect[3] - rect[1]);
     size = w * h;

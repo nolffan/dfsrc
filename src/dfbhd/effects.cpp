@@ -50,7 +50,7 @@ void DrawBfst(GMODEL *model, int unused, OBJECT *obj);         // 0x48dd00
 MATRIX *BfstMatrices(MODEL *model, OBJECT *obj);             // 0x48dbb0
 void DrawEwep(GMODEL *model, int unused, OBJECT *obj);         // 0x4d3dd0
 void BeforeEwep(GMODEL *model, int unused, OBJECT *obj);       // 0x4d4550
-void BeforeTrcr(GMODEL *model, int unused, OBJECT *obj);       // 0x494290
+void TracerSound(GMODEL *model, int unused, OBJECT *obj);       // 0x494290
 void DrawLndm(GMODEL *model, int unused, OBJECT *obj);         // 0x4d4cd0
 
 MATRIX *PartMatrices(MODEL *model, OBJECT *obj);
@@ -90,7 +90,7 @@ MODELFNS g_ModelFns[] = {
     { 'bone', DrawOrg, (MODELDRAWFN)BeforeOrg, OrgMatrices },
     { 'bfst', DrawBfst, (MODELDRAWFN)BeforeOrg, BfstMatrices },
     { 'ewep', DrawEwep, BeforeEwep, GenericMatrices },
-    { 'trcr', DrawGeneric, BeforeTrcr, GenericMatrices },
+    { 'trcr', DrawGeneric, TracerSound, GenericMatrices },
     { 'lndm', DrawLndm, (MODELDRAWFN)Nop5382e0, GenericMatrices },
 };
 int g_NumModelFns = 13;                                      // 0x63d058

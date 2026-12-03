@@ -291,7 +291,7 @@ void InitImage(IMAGEFILE *img);                              // 0x4ed560
 int LoadTGA(IMAGEFILE *img, char *name);                // 0x4ecd70
 int LoadPicture(IMAGEFILE *img, char *name);                // 0x4ed1c0
 void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, struct OBJECT *obj, struct PARTPOINT *pt, struct GMODELINST *inst); // 0x4ebec0
-void MuzzleLight(struct LIGHTOWNER *obj, VECTOR *pos);       // 0x4ec330 (action.cpp, weapon.cpp: ShakeCamera)
+void MuzzleLight(struct LIGHTOWNER *obj, VECTOR *pos);       // 0x4ec330 (action.cpp, weapon.cpp: MuzzleLight)
 }
 
 // The arrays of a mesh, that grow by 16 (with new): the faces (0x2c

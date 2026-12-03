@@ -14,7 +14,7 @@ extern int g_Frame;                                          // 0x9f374c
 extern "C" {
 void RocketVehicleInit(OBJECT *obj);                         // 0x454a70
 void GunVehicleInit(OBJECT *obj);                            // 0x4545a0
-void SeatRiders(OBJECT *obj);                                // 0x4542c0 (guns.cpp)
+extern "C++" void SeatRiders(OBJECT *obj);                                // 0x4542c0 (guns.cpp)
 int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
 void RocketVehicleEvent(OBJECT *obj, int kind, int b);       // 0x454870
 void RocketVehicleEvent2(OBJECT *obj, int kind, int b);      // 0x454cd0

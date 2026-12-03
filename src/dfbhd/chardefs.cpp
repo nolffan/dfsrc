@@ -46,7 +46,7 @@ struct RMATRIX {
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
-int Checksum(void *p, int size);                             // 0x4c6010
+int Crc32(void *p, int size);                             // 0x4c6010
 int CfgOpen(char *name, CFGFILE *f);                         // 0x566200
 void CfgClose(CFGFILE *f);                                   // 0x566300
 int CfgFindSection(char *section, CFGFILE *f);               // 0x5663e0
@@ -376,7 +376,7 @@ int CharAttrCheck(char id, int crc)
     c = &g_CharAttrs[i];
     if (c->id != id)
         return 0;
-    return Checksum(c, sizeof(CHARATTR)) ^ crc;
+    return Crc32(c, sizeof(CHARATTR)) ^ crc;
 }
 
 // 0x419180

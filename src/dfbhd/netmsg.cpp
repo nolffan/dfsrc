@@ -58,7 +58,7 @@ struct NETRATE {
 extern "C" {
 void LoadBanList(void);                                    // 0x4a4960
 void FreeBanList(void);                                    // 0x4a49a0
-int PlayerSlot(int id);                                      // 0x4b1610
+int FindPlayerById(int id);                                      // 0x4b1610
 void UnitsInit(void);                                    // 0x4b1cf0
 void UnitsFree(void);                                    // 0x4b1d70
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
@@ -456,7 +456,7 @@ int HostRecv(int *slot, void *buf, int size, int *len, int *source)
             *len = g_RecvSize;
         if (source)
             *source = 2;
-        r = PlayerSlot(g_RecvFrom);
+        r = FindPlayerById(g_RecvFrom);
         if (!r)
             return -1;
         if (slot)
@@ -486,7 +486,7 @@ int HostRecv(int *slot, void *buf, int size, int *len, int *source)
             *len = g_RecvSize;
         if (source)
             *source = 1;
-        r = PlayerSlot(g_RecvFrom);
+        r = FindPlayerById(g_RecvFrom);
         if (!r)
             return -1;
         if (slot)

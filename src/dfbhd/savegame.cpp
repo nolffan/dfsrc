@@ -102,7 +102,7 @@ void CountAliveGroups(void);                                    // 0x416a10
 int ReadSaveGame(char *name);                                // 0x46e4a0
 unsigned char WriteSaveGame(char *name, int unknown);                // 0x470200
 int TestSaveFile(int a, int b);                             // 0x472030
-void SaveGameName(int a, char *player, int slot, char *name); // 0x4721d0
+void SaveFileName(int a, char *player, int slot, char *name); // 0x4721d0
 void ResetObjects(void);                                    // 0x4742a0
 extern "C++" void ChangeTeam(OBJECT *obj, int group, int newgroup);    // 0x40e050
 PARTDEF *AmmoParticle(int id);                               // 0x40f280
@@ -111,7 +111,7 @@ void ServerDoor(OBJECT *obj);                             // 0x4ace00
 void FallObject(OBJECT *obj, int event, int arg);         // 0x473490
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void FireRound(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
-void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
+void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 EVENT *GetEvent(void);                                       // 0x494110
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
@@ -126,7 +126,7 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 SOUNDFILE *FindSoundSet(char *name, void *sets);             // 0x562a40
 int FindObjDef(int id);                                      // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
-int CharItem(int character, int slot);                       // 0x418f20
+int GetCammo(int character, int slot);                       // 0x418f20
 void Unknown415740(OBJECT *obj);                             // 0x415740
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void Unknown414840(void *model);                             // 0x414840
@@ -245,7 +245,7 @@ int SaveGame(int slot, int unknown)
     if (slot == -1)
         slot = g_SaveCount.max - g_SaveCount.used + 1;
     if (!g_Multiplayer && !(g_PlayerState.player->flags & 4)) {
-        SaveGameName(g_9f25a4, g_9f1f62, slot, name);
+        SaveFileName(g_9f25a4, g_9f1f62, slot, name);
         switch (WriteSaveGame(name, unknown)) {
         case 0:
             sprintf(text, MenuText("Overlays", "STROVER_SAVEGAME"), g_SaveCount.used);
@@ -327,7 +327,7 @@ void RequestLoadSlot(int slot)
 {
     char name[0x104];
 
-    SaveGameName(g_9f25a4, g_9f1f62, slot, name);
+    SaveFileName(g_9f25a4, g_9f1f62, slot, name);
     RequestLoad(name);
 }
 
@@ -346,11 +346,11 @@ inline float SoldierItem(int cls)
 {
     switch (g_Unknown71571c) {
     case 1:
-        return (float)CharItem(cls, 10);
+        return (float)GetCammo(cls, 10);
     case 2:
-        return (float)CharItem(cls, 12);
+        return (float)GetCammo(cls, 12);
     default:
-        return (float)CharItem(cls, 11);
+        return (float)GetCammo(cls, 11);
     }
 }
 
@@ -561,7 +561,7 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
     if (n > 8)
         n = 8;
     SpawnEffect(0, 0, (VECTOR *)pos, g_ArtySound);
-    Notify(g_KzM406HE, (VECTOR *)pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_KzM406HE, (VECTOR *)pos, obj, 0, 0, 0, 0, 0);
     if (obj)
         part = AmmoParticle(OBJ_INT(obj, 0x16c));
     else

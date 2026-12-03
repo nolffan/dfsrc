@@ -20,8 +20,8 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
 void ShowText(char *text, int a, int b);                // 0x462cb0
-int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150 (savegame.cpp)
-void SaveGameName(int player, char *dir, int slot, char *file); // 0x4721d0 (mission.cpp)
+int Unknown43c150(char *file, void *hdr);                   // 0x43c150 (savegame.cpp)
+void SaveFileName(int player, char *dir, int slot, char *file); // 0x4721d0 (mission.cpp)
 int GetScore1(void);                                         // 0x425750 (clientovr.cpp)
 void DrawProgressBar(int x0, int y0, int x1, int y1, int c1, int c2, float f, int a); // 0x50b390 (P9)
 int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h)
@@ -264,8 +264,8 @@ int CountSavedGames(void)
     SAVEHEADER hdr;
 
     for (i = 1; i <= g_SaveCount.max; i++) {
-        SaveGameName(g_9f25a4, g_9f1f62, i, name);
-        if (ReadSaveHeader(name, &hdr))
+        SaveFileName(g_9f25a4, g_9f1f62, i, name);
+        if (Unknown43c150(name, &hdr))
             n++;
     }
     return n;
@@ -287,8 +287,8 @@ void SlotInfo(int player, int slot, char *out)
         return;
     *out = 0;
     fmt = MenuText("Overlays", "STROVER_SLOTINFO");
-    SaveGameName(player, g_9f1f62, slot, name);
-    if (!ReadSaveHeader(name, &hdr))
+    SaveFileName(player, g_9f1f62, slot, name);
+    if (!Unknown43c150(name, &hdr))
         return;
     h = hdr.time / 223200;
     t = hdr.time - h * 223200;

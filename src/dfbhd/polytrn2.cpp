@@ -713,7 +713,7 @@ struct CRATER {
 CRATER g_Craters[0x1000];                                    // 0xe75eb0
 
 extern "C" {
-int LoadPictureAny(PICTURE *pic, char *name);                // 0x4ec9e0
+extern "C++" int LoadPcxPicture(PICTURE *pic, char *name);                // 0x4ec9e0
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
 }
 int g_TileFlagsShift;                                        // 0xe6f2f8
@@ -807,7 +807,7 @@ extern "C" void LoadFoliageMap(void)
     int n, w, i;
 
     InitPicture(&pic);
-    if (!LoadPictureAny(&pic, g_FoliageMapName)) {
+    if (!LoadPcxPicture(&pic, g_FoliageMapName)) {
         g_TileFlags = (unsigned char *)fmem_AllocAlign(pic.width * pic.height, 16, 0,
                                                        "PolyTrn Foliagemap", 0xa100);
         memcpy(g_TileFlags, pic.data, pic.width * pic.height);

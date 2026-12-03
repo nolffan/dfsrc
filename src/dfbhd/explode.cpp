@@ -85,7 +85,7 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 #define g_b5bbe0 (*(unsigned int *)&g_CtrlRegs[59])          // 0xb5bbe0
 
 extern "C" {
-void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
+void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 void Unknown45b790(OBJECT *obj, int a, int b);               // 0x45b790
 void ClearMineField(OBJECT *obj);                             // 0x4d5530
@@ -584,8 +584,8 @@ void FallMove(OBJECT *obj, int event, int arg)
         SpawnEffect(0, 0, &obj->pos, g_e91e70);
         MapCrater(obj->pos.x, obj->pos.y, 7);
         if (g_Replay) {
-            Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
-            Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
+            AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+            AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
         }
         PlaySoundDelayed(g_a020a0, &obj->pos, obj);
     }
@@ -611,8 +611,8 @@ void Unknown458090(OBJECT *obj, int fall, int b)
         return;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     if (g_Replay) {
-        Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
-        Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
+        AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+        AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
     Unknown45b790(obj, 0, b);
     StartDeathEffects(obj, b);
@@ -653,7 +653,7 @@ void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmat
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw);
 }
-void PlayAmbient(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0 (C++, as objtype.cpp)
+extern "C" void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0 (C++, as objtype.cpp)
 
 // 0x458240: the rotor of a helicopter (+0x18c its speed, +0x190 its
 // angle, +0x1d4 its acceleration, chosen at random once). It slows down
@@ -704,7 +704,7 @@ int SpinRotor(OBJECT *obj, OBJECT *ctl, int key, int draw)
     }
     if (g_Unknowna0224c && OBJ_FIELD(obj, unsigned int, 0x18c) > 0x28f5c27) {
         PointAhead(&pos, &obj->place, obj->radius / 2);
-        PlayAmbient(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, 0x10000, 0xffff, obj->motion);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, 0x10000, 0xffff, obj->motion);
     }
     if (g_Replay && OBJ_FIELD(obj, unsigned int, 0x18c) < 0xcccccc0) {
         obj->pos.z = Unknown44d360(obj, 0);
@@ -953,7 +953,7 @@ void VehFallObject(OBJECT *obj)
             MapCrater(obj->pos.x, obj->pos.y, 7);
         PlaySoundDelayed(g_a02088, &obj->pos, obj);
         if (g_Replay)
-            Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+            AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
     obj->pos = to;
     obj->flags &= ~0x80000;
@@ -1052,7 +1052,7 @@ void DeathFireball(OBJECT *obj, int fn, int b)
     if (!model)
         return;
     Unknown45b790(obj, fn, b);
-    Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     OBJ_FIELD(obj, int, 0x74) = -0xa7;
     PlaySoundDelayed(g_a0208c, &obj->pos, 0);
     obj->func224 = (OBJFN)fn;
@@ -1087,7 +1087,7 @@ void DeathSink(OBJECT *obj, int fn, int b)
     if (!model)
         return;
     Unknown45b790(obj, fn, b);
-    Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0x41200000);
+    AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0x41200000);
     if (!(obj->flags & 0x80000)) {
         if (obj->unknown12c)
             PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
@@ -1139,7 +1139,7 @@ void DeathFall(OBJECT *obj, int fn, int b)
     if (!OBJ_FIELD(obj, int, 0x30) && !obj->unknown2c)
         return;
     Unknown45b790(obj, fn, b);
-    Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     PlaySoundDelayed(g_a0209c, &obj->pos, obj);
     OBJ_FIELD(obj, int, 0x74) = 0;
     obj->func224 = (OBJFN)fn;
@@ -1156,7 +1156,7 @@ void DeathFall(OBJECT *obj, int fn, int b)
 void Explode45b330(OBJECT *obj, int a, int b)
 {
     Unknown45b790(obj, a, b);
-    Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
 }
 
 // 0x45b370: near: retail stores the two zeros as constants, VC6 here with

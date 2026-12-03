@@ -30,7 +30,7 @@ extern int g_Replay;                                         // 0x9f2190
 
 extern "C" {
 void CountAliveGroups(void);                                    // 0x416a10
-void GroupHit(int group);                                    // 0x416df0
+void SetGroupState2(int group);                                    // 0x416df0
 void ResetObjects(void);                                    // 0x4742a0
 EVENT *GetEvent(void);                                       // 0x494110
 void FinishObject(OBJECT *obj);                              // 0x4a8230

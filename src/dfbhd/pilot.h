@@ -278,7 +278,7 @@ void DrawTextAt(GAMEFONT *font, int x, int y, char *text, int color, int flags);
 void DrawTextAt2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6c50
 void DrawTextAt3(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6c90
 void DrawFontText(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6cd0
-void DrawHudBox(float x1, float y1, float x2, float y2, int width, int color); // 0x50b780 (P9)
+extern "C++" void DrawFrameBox(float x1, float y1, float x2, float y2, int width, unsigned char alpha); // 0x50b780 (hudmisc.cpp)
 void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
 char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
 }

@@ -70,7 +70,7 @@ class GImage;
 
 extern "C" {
 void Report(char *text, int color, int unknown);             // 0x462eb0
-int PositionCrc(int x, int y, int z);                        // 0x4c6050
+int Crc32More(int x, int y, int z);                        // 0x4c6050
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
 int LoadTGA(IMAGEFILE *img, char *name);                     // 0x4ecd70
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
@@ -266,7 +266,7 @@ void MsgCheckPos(int from, int *msg)
     int crc;
 
     MSGTRACE(p);
-    crc = PositionCrc(x, y, z);
+    crc = Crc32More(x, y, z);
     g_Msg.len = BuildMsg4((int *)g_Msg.data, 0x400, x, y, z, crc);
     g_Net.Send(0x36, 1, -1, g_Msg.data, g_Msg.len);
 }
@@ -464,7 +464,7 @@ void SendPos(void)
 typedef int (*STATEFN)(void);
 
 extern "C" {
-STATEFN GetStateFn(void);                                    // 0x4c7b00
+STATEFN DebuggerPresent(void);                                    // 0x4c7b00
 int Unknown467290(int a);                                    // 0x467290
 void GetIdList(int **list, unsigned int *count);             // 0x514d40
 int BuildStateMsg(int *buf, int size);
@@ -511,7 +511,7 @@ int BuildStateMsg(int *buf, int size)
     seq = g_7c729c++;
     nflag = 0;
     if (!g_StateFn)
-        g_StateFn = GetStateFn();
+        g_StateFn = DebuggerPresent();
     ok = g_StateFn ? g_StateFn() != 0 : 1;
     npeople = 0;
     for (i = 0, o = g_Objects; i < 0x100; i++, o++)
@@ -967,7 +967,7 @@ void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); /
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
 extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
-void DrawQuad(float *uv, float *rect);                       // 0x5aa550
+extern "C++" void Ghw_DrawRect(float *uv, float *rect);                       // 0x5aa550
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
 }
@@ -1237,7 +1237,7 @@ void DrawButtons(VIEWPORT *v)
             rc[3] = img->height + (float)y + 0.5f;
             SetTexture(img->tex, 0x300000);
             Ghw_SetColor(GCOLOR(0xff7f7f7f));
-            DrawQuad(uv, rc);
+            Ghw_DrawRect(uv, rc);
         } else if ((flags & 5) == 5) {
             frame = b->state;
             if (b->hover == 1)
@@ -1255,7 +1255,7 @@ void DrawButtons(VIEWPORT *v)
             rc2[3] = img->height + (float)y + 0.5f;
             SetTexture(img->tex, 0x300000);
             Ghw_SetColor(GCOLOR(0xff7f7f7f));
-            DrawQuad(uv2, rc2);
+            Ghw_DrawRect(uv2, rc2);
             x = b->image->width + 2 + x;
             w = TextWidth(b->text, &g_GameFonts[3]);
             if (b->flags & 0x40)

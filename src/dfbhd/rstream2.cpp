@@ -6,7 +6,7 @@
 #include "render.h"
 
 extern "C" {
-GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30 (texcache.cpp, P9)
+extern "C++" GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30 (texcache.cpp, P9)
 void Unknown4fd460(int a, int b);                            // 0x4fd460 (texcache.cpp, P9)
 }
 

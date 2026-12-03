@@ -16,7 +16,7 @@ void MsgScores(int from, char *msg);
 void MsgSoldier(int from, char *msg);
 void MsgPlayerState(int from, char *msg);
 void MsgGameOver(int from, char *msg);
-void ClearFarp(void);                                    // 0x449410
+extern "C++" void ClearFarp(void);                                    // 0x449410
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void InitScoreScroll(void);                                    // 0x51a2b0
 void NearestFlagBase(void);                                    // 0x4890f0
@@ -32,8 +32,8 @@ void Unknown414960(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                             // 0x441a80
 void Unknown415740(OBJECT *obj);                             // 0x415740
 void Unlock(int target, int unknown);                        // 0x489680
-void PickUp(OBJECT *obj, int unknown);                       // 0x489a30
-void GiveObject(OBJECT *from, OBJECT *to);                   // 0x489a60
+void PlayerUse(OBJECT *obj, int unknown);                       // 0x489a30
+void PickupWeapon(OBJECT *from, OBJECT *to);                   // 0x489a60
 void MsgUnknown41d120(int from, int *msg);
 void MsgUnlock(int from, int *msg);
 void MsgPickUp(int from, int *msg);
@@ -449,7 +449,7 @@ void MsgPickUp(int from, int *msg)
     OBJECT *obj = &g_Objects[*msg];
 
     if ((obj->flags & 1) && (obj->flags & 4) && !g_7c7230)
-        PickUp(obj, 0);
+        PlayerUse(obj, 0);
 }
 
 // 0x41d690
@@ -460,5 +460,5 @@ void MsgGive(int from, int *msg)
     int b = MSGREAD(p, int);
     MSGTRACE(p);
 
-    GiveObject(&g_Objects[a], &g_Objects[b]);
+    PickupWeapon(&g_Objects[a], &g_Objects[b]);
 }

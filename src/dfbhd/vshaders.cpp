@@ -9,8 +9,8 @@
 #include "render1.h"
 
 extern "C" {
-void DrawFontTextA2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
-void DrawFontTextA3(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6f30
+void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
+void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6f30
 void mnu_Clip(int x0, int y0, int x1, int y1);               // 0x5382e0 (nlib.h; empty)
 }
 
@@ -219,10 +219,10 @@ void DrawViewTextA(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fo
     x = (x * VIEWW(view) + 0x180) / 1024;
     switch (align) {
     case 2:
-        DrawFontTextA2(font, x, y, text, color, 1);
+        DrawFontText2A(font, x, y, text, color, 1);
         break;
     case 1:
-        DrawFontTextA3(font, x, y, text, color, 1);
+        DrawFontText3A(font, x, y, text, color, 1);
         break;
     case 0:
         DrawFontTextA(font, x, y, text, color, 1);

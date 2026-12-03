@@ -109,8 +109,8 @@ void FreePowerups(void);                                     // 0x48b530 (poweru
 void FreeAmmoDefs(void);                                     // 0x40f460 (ammodef.cpp)
 int CloseBank(void);                                         // 0x5610b0 (sndbank.c)
 int FreeParticles(void);                                     // 0x55c1a0 (ptlfiles.cpp)
-void ClearFarp(void);                                        // 0x449410 (farp.cpp)
-void CloseFarpMap(void);                                     // 0x449440
+extern "C++" void ClearFarp(void);                           // 0x449410 (farp.cpp)
+extern "C++" void CloseFarpMap(void);                                     // 0x449440
 void WriteBanned(void);                                    // 0x4a30d0
 int PageFileUsed(void);                                      // 0x4c6f90 (sysinfo.cpp)
 void Unknown4c5f80(void);                                    // 0x4c5f80 (tokfile.cpp)
@@ -118,7 +118,8 @@ void Error(char *message);                                   // 0x4c5ee0
 void ff_Close(void);                                         // 0x56c1d0 (reverb.c)
 void joy_Done(void);                                         // 0x56b560 (joystick.c)
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
-void SetObjectType(char *tag, OBJDEF *def);                  // 0x4063a0 (objtype.cpp: OBJCLASS *)
+struct OBJCLASS;
+extern "C++" void SetObjectType(char *tag, OBJCLASS *def);  // 0x4063a0 (objtype.cpp)
 void GetModelFns(int tag, void *draw, void *before);         // 0x48da20 (effects.cpp)
 void SetObjectFns(char *name, OBJDEF *def);                 // 0x46e1a0 (P5)
 void Unknown5415a0(int a, int b, int c, int d);              // 0x5415a0
@@ -128,7 +129,7 @@ int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (sca
 __declspec(dllimport) char RegisterClient(int a);            // APIClient.dll
 void LoadItem(int item);                                     // 0x43d6a0 (dialog.h)
 void LoadHeliControls(int magic);                            // 0x4364d0 (helicopter.cpp: no argument)
-void LoadFarpDef(void);                                      // 0x446f90 (farp.cpp)
+extern "C++" void LoadFarpDef(void);                                      // 0x446f90 (farp.cpp)
 void Unknown4542b0(void);                                    // 0x4542b0
 void UpdateWakes(void);                                      // 0x4ebcf0 (wake.cpp)
 void UpdateCinema(void);                                     // 0x4eef70 (cinema.cpp)

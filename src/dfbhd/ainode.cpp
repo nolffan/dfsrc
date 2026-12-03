@@ -29,10 +29,10 @@ void ListInit(LIST *list, int size);                         // 0x467540
 void ListFree(LIST *list);                                   // 0x467560
 LINK *ListAdd(LIST *list);                                   // 0x4675b0
 int ListCount(LIST *list);                                   // 0x467620
-void ReleaseNode(OBJECT *obj);                               // 0x4759c0
-int ListEmpty(LIST *list);                                   // 0x494cf0
-int NodeHidden(int a, OBJECT *obj, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
-int CanSee(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int dist, int b, int c); // 0x4c3fa0
+void ResetSoldierPath(OBJECT *obj);                               // 0x4759c0
+int ScFalse(LIST *list);                                   // 0x494cf0
+int Visible(int a, OBJECT *obj, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
+int VisibleParts(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int dist, int b, int c); // 0x4c3fa0
 void *fmem_TempAlloc(int size);                               // 0x563980
 void fmem_TempFree(void *p);                                  // 0x5639f0
 int file_CloseEx(void);                                       // 0x5641e0
@@ -318,7 +318,7 @@ float NodeCover(unsigned short n, OBJECT *obj)
             goto hit;
         return cover;
 hit:
-        if (NodeHidden(0, obj, node, &obj->pos, 0))
+        if (Visible(0, obj, node, &obj->pos, 0))
             return cover;
         if (g_AINodes.data[n].users <= 3)
             return 1.0f;
@@ -374,7 +374,7 @@ unsigned short FindNearestNode(VECTOR *pos, int maxdist, OBJECT *obj)
             break;
         }
     }
-    if (ListEmpty(&tree->nodes))
+    if (ScFalse(&tree->nodes))
         return 0xffff;
     best = tree->nodes.head->node;
     second = best;
@@ -401,9 +401,9 @@ unsigned short FindNearestNode(VECTOR *pos, int maxdist, OBJECT *obj)
         }
         if (bestdist > maxdist)
             return 0xffff;
-        if (obj && !CanSee(obj, 0, &g_AINodes.data[best], pos, 0x2000, 1, 0)) {
+        if (obj && !VisibleParts(obj, 0, &g_AINodes.data[best], pos, 0x2000, 1, 0)) {
             best = second;
-            if (best != 0xffff && !CanSee(obj, 0, &g_AINodes.data[best], pos, 0x2000, 1, 0))
+            if (best != 0xffff && !VisibleParts(obj, 0, &g_AINodes.data[best], pos, 0x2000, 1, 0))
                 best = 0xffff;
         }
     }
@@ -515,7 +515,7 @@ int LoadAINodes(char *name)
     obj = g_Objects;
     for (i = 0; i < g_NumObjects; i++, obj++) {
         if (obj->info)
-            ReleaseNode(obj);
+            ResetSoldierPath(obj);
     }
     for (i = 0; i < g_AINodes.count; i++)
         g_AINodes.data[i].users = 0;

@@ -104,7 +104,7 @@ void ServerDoor(OBJECT *obj);                                // 0x4ace00
 OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3cb0
 void SetGroupState0(int group);                               // 0x416db0
 void SetGroupState1(int group);                               // 0x416dd0
-extern "C" void GroupHit(int group);                               // 0x416df0
+extern "C" void SetGroupState2(int group);                               // 0x416df0
 int EwepLeave(OBJECT *obj, OBJECT *veh);                     // 0x4d4480
 void SetObjectPath(int id, int path, int node);              // 0x440900
 int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50
@@ -448,7 +448,7 @@ void GroupAction(RECTCOND *c)
                 if (o->group == group)
                     Unknown43e680(c, o);
             if (c->on == 5)
-                GroupHit(group);
+                SetGroupState2(group);
             else if (c->on == 6)
                 SetGroupState0(group);
             else if (c->on == 22)

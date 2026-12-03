@@ -98,7 +98,7 @@ char g_YesNo[][0x20] = {                                     // 0x624e8c
 extern "C" {
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void DrawViewText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52dd90
-char *GridText(VECTOR *pos);                                 // 0x46c050
+char *MapGridName(VECTOR *pos);                                 // 0x46c050
 int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52de40
 void CmapScroll3(void);                                      // 0x4304b0
@@ -324,7 +324,7 @@ void CmapInfoPlayer(VIEWPORT *v, OBJECT *obj, int x, int y)
     }
     if (obj->side == g_PlayerState.player->side) {
         y += 24;
-        strcpy(g_InfoText, GridText(&obj->pos));
+        strcpy(g_InfoText, MapGridName(&obj->pos));
         DrawViewText(v, x + 40, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
     }
     if (obj->side == g_PlayerState.player->side) {
@@ -360,7 +360,7 @@ void CmapInfoItem(VIEWPORT *v, OBJECT *obj, int x, int y)
     sprintf(g_ItemText, OBJ_NAME(obj));
     DrawViewText(v, x + 40, y, 0, g_ItemText, &g_SmallFont, 0x9600, 0);
     y += 24;
-    sprintf(g_ItemText, GridText(&obj->pos));
+    sprintf(g_ItemText, MapGridName(&obj->pos));
     DrawViewText(v, x + 40, y, 0, g_ItemText, &g_SmallFont, 0x9600, 0);
     if (obj->def->kind == 0x17c9) {
         if (!obj->unknown134) {
@@ -389,7 +389,7 @@ void CmapInfoBuilding(VIEWPORT *v, OBJECT *obj, int x, int y)
     y += 24;
     sprintf(g_BuildingText, OBJ_NAME(obj));
     DrawViewText(v, x + 40, y, 0, g_BuildingText, &g_SmallFont, 0x9600, 0);
-    sprintf(g_BuildingText, GridText(&obj->pos));
+    sprintf(g_BuildingText, MapGridName(&obj->pos));
     y += 24;
     DrawViewText(v, x + 40, y, 0, g_BuildingText, &g_SmallFont, 0x9600, 0);
 }
@@ -402,7 +402,7 @@ void CmapInfoVehicle(VIEWPORT *v, OBJECT *obj, int x, int y)
     y += 24;
     sprintf(g_VehicleText, OBJ_NAME(obj));
     DrawViewText(v, x + 40, y, 0, g_VehicleText, &g_SmallFont, 0x9600, 0);
-    sprintf(g_VehicleText, GridText(&obj->pos));
+    sprintf(g_VehicleText, MapGridName(&obj->pos));
     y += 24;
     DrawViewText(v, x + 40, y, 0, g_VehicleText, &g_SmallFont, 0x9600, 0);
 }

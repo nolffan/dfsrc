@@ -114,8 +114,8 @@ extern void *g_a021e4;                                       // 0xa021e4, a soun
 extern void *g_a021e8;                                       // 0xa021e8, a sound
 extern "C" {
 int BelowWater(int z);                                       // 0x43c020 (dlgitems.cpp)
-int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
-void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0 (script.cpp)
+extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
+void ScriptSay(void *effect, OBJECT *obj);                  // 0x4944f0 (script.cpp)
 void ServerDrown(void);
 }
 
@@ -160,9 +160,9 @@ void ServerDrown(void)
             }
             if (pl->unknownb4 > 0x3c && g_9f2194) {
                 if (pl->unknownb4 > 0x480)
-                    PlayEffect(g_a021e4, pl->obj);
+                    ScriptSay(g_a021e4, pl->obj);
                 else
-                    PlayEffect(g_a021e8, pl->obj);
+                    ScriptSay(g_a021e8, pl->obj);
             }
         }
         pl->unknownb4 = 0;

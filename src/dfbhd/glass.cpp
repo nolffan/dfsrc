@@ -45,7 +45,7 @@ void SoldierRoundHit(OBJECT *obj, char *hit);
 void RoundPassBy(char *ray, OBJECT *r);
 void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n);
 void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
-int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
+extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
 void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
 }

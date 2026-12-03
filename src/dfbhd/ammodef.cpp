@@ -26,7 +26,7 @@ void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.c
 void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
 void ImpactMark(int a, int b, int x, int y, int z, int kind); // 0x5283d0
 int AddLight(VECTOR *pos, int radius, int color, int a, int b); // 0x50ca40
-void FadeLight(int light, int a, int b);                     // 0x50cc40
+void SetLightFlags(int light, int a, int b);                     // 0x50cc40
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
 int ParseAmmoDef(TOKENS *tokens, int line);
 AMMODEF *NewAmmoDef(char *name);
@@ -207,7 +207,7 @@ void AmmoEffect(AMMODEF *a, int type, IMPACT *p)
         pos.z += a->unknown94 >> 1;
         color = a->unknown90;
         light = AddLight(&pos, a->unknown94, color, 2, a->unknown98);
-        FadeLight(light, 0x100, 0);
+        SetLightFlags(light, 0x100, 0);
     }
     if (e->unknown0c)
         AddTimedMark(&p->pos, e->unknown0c, 0, p->flags, 0, 0, 0xba);

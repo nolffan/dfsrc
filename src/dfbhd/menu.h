@@ -93,7 +93,7 @@ struct PLAYER {
     KEYDEF keys[190];                           // +0x35dc
 };
 
-// The header of a saved game (ReadSaveHeader, 0x428 bytes).
+// The header of a saved game (Unknown43c150, 0x428 bytes).
 struct SAVEHDR {
     char unknown00[0x20];
     char desc[0x50 - 0x20];                     // +0x20
@@ -470,7 +470,7 @@ void loadgame_Start(BUTTONPRIM *b, int state);               // 0x4e1870
 void loadgame_image(BUTTONPRIM *b, int state);               // 0x4e1930
 void menus_backloadout(BUTTONPRIM *b, int state);            // 0x4e19e0
 void newgame_Start(BUTTONPRIM *b, int state);                // 0x4e0370
-void SaveGameName(int player, char *dir, int slot, char *file); // 0x4721d0
+void SaveFileName(int player, char *dir, int slot, char *file); // 0x4721d0
 void MenuBack(char *name);                                   // 0x4bf260 (dbf.cpp)
 void Unknown4e1180(char *loadout);                           // 0x4e1180
 void SetLoadout(char *loadout);                           // 0x45eb10
@@ -542,7 +542,7 @@ void Unknown56f1e4(int x, int y, int flags);                 // 0x56f1e4
 int GImage_CreateFrames(void *img, void *data, int width, int height,
                         int frameHeight, int format, unsigned long flags); // 0x5acf30
 void Unknown4e1020(int a, char *name, int c);                // 0x4e1020
-int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150
+int Unknown43c150(char *file, void *hdr);                   // 0x43c150
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
 void ApplyServerOptions(void);                               // 0x4265b0
 void SetGameKeys(void);                                    // 0x4e29c0
@@ -570,7 +570,7 @@ void Unknown4ea4f0(void);                                    // 0x4ea4f0
 int Unknown4ea530(void);                                     // 0x4ea530
 void FreeLightShaders(void);                                    // 0x50c950
 void RestoreLightShaders(void);                                    // 0x50c9a0
-void InitGSys(int size);                                // 0x4f90c0
+extern "C++" void InitGSys(int size);                                // 0x4f90c0
 void SetGameFog(int a, int b, int c);                     // 0x4fc100
 void InitLights(void);                                    // 0x50c7f0
 void FreeLights(void);                                    // 0x50c8c0

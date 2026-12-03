@@ -74,7 +74,7 @@ extern "C" int GetState4(void);                                       // 0x42583
 void Unknown4e9340(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
 
-int NetOpenDriver(int type, char **phone, int *serial, char **address);  // 0x4a5350
+extern "C" int NetOpenDriver(int type, char **phone, int *serial, char **address);  // 0x4a5350
 
 extern "C" {
 void ShowErrorBox(char *caption, char *text);                // 0x46a790 (main.cpp)

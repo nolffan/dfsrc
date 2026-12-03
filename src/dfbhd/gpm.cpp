@@ -10,7 +10,7 @@
 #include <deque>
 #include "render.h"
 
-extern "C" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (render1.h)
+extern "C++" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (render1.h)
 
 // The lists of the models of each kind: the models whose vertex buffer is
 // in system memory and those in video memory. The definitions are
@@ -696,7 +696,7 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
 void FreeModelBuffers(void)
 {
     FreeModelLists();
-    FreeShadows();
+    FreePixelShaders();
     FreeShadowTextures();
 }
 
@@ -804,7 +804,7 @@ void FreeModels(void)
     while (g_ModelList)
         delete g_ModelList;
     FreeModelLists();
-    FreeShadows();
+    FreePixelShaders();
     FreeShadowTextures();
 }
 

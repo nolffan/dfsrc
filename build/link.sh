@@ -43,10 +43,14 @@ LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlw
       binkw32.lib APIClient.lib IBrowse.lib"
 # run_link sets LIB (the toolchain's and the DirectX SDK's): the import
 # libraries of step 1 are found through /LIBPATH
-# (not /OPT:NOREF: it would keep the functions that nothing calls yet,
-# but also the copies of functions that two files define under two names,
-# which the scorer then cannot place: 82 rows lost)
+# (not /OPT:NOREF: it would keep also the copies of functions that two
+# files define under two names, which the scorer cannot place; the
+# /INCLUDE:s of build/mkincludes.py keep the others)
 FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
+
+# the functions that nothing calls yet stay in the image (build/mkincludes.py)
+python3 build/mkincludes.py "$OBJ" src/dfbhd "$OUT/includes.rsp"
+FLAGS="$FLAGS @$(dfsrc_wpath "$REPO/$OUT/includes.rsp")"
 
 # 2. what nothing defines
 run_link $FLAGS /OUT:"$(dfsrc_wpath "$REPO/$OUT/pass1.exe")" /FORCE:UNRESOLVED \

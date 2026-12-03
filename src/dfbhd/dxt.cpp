@@ -476,7 +476,7 @@ void InitImage(IMAGEFILE *img)
 
 
 // 0x4ec330: the light of a shot (action.cpp and weapon.cpp call it
-// ShakeCamera).
+// MuzzleLight).
 void MuzzleLight(LIGHTOWNER *obj, VECTOR *pos)
 {
     if (!obj->light)

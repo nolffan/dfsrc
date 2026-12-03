@@ -526,7 +526,7 @@ void InitShaders(int flags);                                 // 0x52e7e0
 void InitVertexShaders(void);                                // 0x52e830
 void FreePixelShaders(void);                                 // 0x533350
 void FreeShadowTextures(void);                               // 0x532fb0
-void FreeShadows(void);                                      // 0x533350
+void FreePixelShaders(void);                                      // 0x533350
 void InitShadows(void);                                      // 0x5334c0
 void RestoreShadows(void);                                   // 0x533940
 

@@ -56,57 +56,57 @@ extern int g_TreeEffect1;                                    // 0xe91db8
 extern int g_TreeEffect2;                                    // 0xe91dbc
 
 // Functions of other objects.
-extern "C" void GroupHit(int group);                                    // 0x416df0
-int LineOfSight(OBJECT *from, VECTOR *frompos, OBJECT *to, VECTOR *topos); // 0x41a270
-void DoorPartLocal(OBJECT *obj, int door);                   // 0x426510
-void AttachHit(OBJECT *obj, OBJECT *attach, int kind);       // 0x430de0
-void AttachHitLocal(OBJECT *obj, OBJECT *attach, int kind);  // 0x430ee0
-OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930
+extern "C" void SetGroupState2(int group);                                    // 0x416df0
+extern "C" int LineOfSight(OBJECT *from, VECTOR *frompos, OBJECT *to, VECTOR *topos); // 0x41a270
+extern "C" void SendUseDoor(OBJECT *obj, int door);                   // 0x426510
+extern "C" void SendControl(OBJECT *obj, OBJECT *attach, int kind);       // 0x430de0
+extern "C" void LeaveControl(OBJECT *obj, OBJECT *attach, int kind);  // 0x430ee0
+extern "C" OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930
 extern "C" void AddMarker(int x, int y, int z, int r, int a, int b, int c, int d); // 0x43d1b0
 extern "C" void DropObject(OBJECT *obj);                                // 0x43d420
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00
 extern "C" void RemoveObject(OBJECT *obj);                              // 0x43e2d0
 extern "C" void ReturnFlag(OBJECT *obj);                                // 0x43e3d0
 extern "C" void PathNodeReached(int who, int path, int node); // 0x444960 (triggers.cpp)
-void PathNodeScript(int id, int path, int node);             // 0x444990
-void Link4449c0(int a, int b);                               // 0x4449c0
-void Link444a50(int a, int b);                               // 0x444a50
-void Link444ae0(int a, int b);                               // 0x444ae0
-void Link444b70(int a, int b);                               // 0x444b70
+extern "C" void PathNodeScript(int id, int path, int node);             // 0x444990
+extern "C" void SetTrigBit4449c0(int a, int b);                               // 0x4449c0
+extern "C" void SetTrigBit444a50(int a, int b);                               // 0x444a50
+extern "C" void SetTrigBit444ae0(int a, int b);                               // 0x444ae0
+extern "C" void SetTrigBit444b70(int a, int b);                               // 0x444b70
 void KillObjectBy(OBJECT *obj, int arg);                     // 0x45bfb0
 extern "C" void Report(char *text, unsigned int color, int time);  // 0x462eb0
 void CraneFall(OBJECT *obj, int event, int arg);             // 0x46c5b0
 void PartUpdate(OBJECT *obj, int event, int arg);            // 0x46c780
 void HitImpulse(OBJECT *obj, int a, int b, POINT3 pos, int c); // 0x4755b0
-void HitEffect(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
-extern "C" void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
+extern "C" void SoldierHit(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
+extern "C" void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 extern "C" EVENT *GetEvent(void);                                       // 0x494110
 extern "C" void ExplodeAt(int type, PLACE *place, int size); // 0x4a1f30 (server.cpp)
-void SpawnEffectAt(VECTOR *pos, int effect, int unknown);    // 0x4a3330
+extern "C" void ServerEffect(VECTOR *pos, int effect, int unknown);    // 0x4a3330
 extern "C" void Destroyed(OBJECT *obj, int kind);                       // 0x4a58e0
-void HitBy(OBJECT *source, OBJECT *obj, int a, int b);       // 0x4a60a0
-void DamageArea(int x0, int y0, int z0, int x1, int y1, int z1); // 0x4a6860
-void GroupSound(int a, VECTOR *pos);                         // 0x4a8000
+extern "C" void PlayerKilledPlayer(OBJECT *source, OBJECT *obj, int a, int b);       // 0x4a60a0
+extern "C" void KillInBox(int x0, int y0, int z0, int x1, int y1, int z1); // 0x4a6860
+extern "C" void ServerTextPlace(int a, VECTOR *pos);                         // 0x4a8000
 extern "C" void FinishObject(OBJECT *obj);                              // 0x4a8230
-void ExplodeObject(int type, OBJECT *obj);                   // 0x4aa710
-void Explode(int type, VECTOR *pos);                         // 0x4aa810
-void ResetObject(OBJECT *obj);                               // 0x4afc90
-void DoorPartRemote(OBJECT *obj, int door);                  // 0x4afea0
+extern "C" void ServerObjectKilled(int type, OBJECT *obj);                   // 0x4aa710
+extern "C" void ServerSmoke(int type, VECTOR *pos);                         // 0x4aa810
+extern "C" void ServerDoorEvent(OBJECT *obj);                               // 0x4afc90
+extern "C" void ServerDoorState(OBJECT *obj, int door);                  // 0x4afea0
 extern "C" char *MenuText(char *section, char *key);                   // 0x4b4e50
-void PlayAmbient(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
+extern "C" void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
 extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
 extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
 extern "C" void ObjectAmbient(OBJECT *obj, int channel, int volume); // 0x4beba0 (dbf.cpp)
-int TraceLine(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
+extern "C" int RayHit0(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
 extern "C" int GroundHeight(int x, int y);                              // 0x5409a0
-void MapMarkPoint(int x, int y, int a, int b);               // 0x543300
-void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
+extern "C" void MapMarkPoint(int x, int y, int a, int b);               // 0x543300
+extern "C" void MapUpdateBox(VECTOR *lo, VECTOR *hi);                   // 0x543520
 extern "C" EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
 extern "C" void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 extern "C" void SpawnNamedEffect(int a, int b, int x, int y, int z, char *name); // 0x55c130
 extern "C" int FindParticle(char *name);                                  // 0x55cb30
 extern "C" void StopEffect(EFFECT *effect);                  // 0x55d190
-void SetModel(OBJECT *obj, char *name);                      // 0x55d1b0
+extern "C" void StopNamedEffects(OBJECT *obj, char *name);                      // 0x55d1b0
 extern "C" int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 extern "C" void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 extern "C" int RandomB(void);                                           // 0x55e780, a second generator
@@ -150,7 +150,7 @@ void GenericInit(OBJECT *obj);
 
 // Functions of other objects in the table.
 void Org1Hit(OBJECT *obj, int event, int arg);               // 0x4809f0
-void ObjectInit(OBJECT *obj, int event, int arg);            // 0x480410
+extern "C" void TargetPlace(OBJECT *obj, int event, int arg);            // 0x480410
 void ObjectHit(OBJECT *obj, int event, int arg);             // 0x481330
 void PlayerHit(OBJECT *obj, int event, int arg);             // 0x480eb0
 void PlayerKill(OBJECT *obj, int event, int arg);            // 0x482e10
@@ -158,12 +158,12 @@ void EwepUpdate(OBJECT *obj, int event, int arg);            // 0x4d41f0
 void EwepInit(OBJECT *obj, int event, int arg);              // 0x4d40c0
 void EwepFn3(OBJECT *obj, int event, int arg);               // 0x5382e0
 void SlgtFn4(OBJECT *obj, int event, int arg);               // 0x482820
-void Ele0Update(OBJECT *obj, int event, int arg);            // 0x467440
+extern "C" void Ele0Update(OBJECT *obj, int event, int arg);            // 0x467440
 void SgulFn4(OBJECT *obj, int event, int arg);               // 0x481fd0
 void PrnhFn4(OBJECT *obj, int event, int arg);               // 0x482470
 void PengFn4(OBJECT *obj, int event, int arg);               // 0x482a90
 void SquibUpdate(OBJECT *obj, int event, int arg);           // 0x43fb40
-void SquibInit(OBJECT *obj, int event, int arg);             // 0x43fac0
+extern "C" void SquibInit(OBJECT *obj, int event, int arg);             // 0x43fac0
 void NadeInit(OBJECT *obj, int event, int arg);              // 0x4cf260
 void SchlUpdate(OBJECT *obj, int event, int arg);            // 0x4d0290
 void SchlInit(OBJECT *obj, int event, int arg);              // 0x4cf2a0
@@ -181,9 +181,9 @@ OBJTYPE g_ObjTypes[] = {
     { "bld2",   { F(Bld2Update), 0, 0, 0 } },
     { "cran",   { F(CraneUpdate), 0, 0, 0 } },
     { "loco",   { F(LocoUpdate), 0, 0, 0 } },
-    { "org0",   { F(OrgUpdate), Org1Hit, ObjectInit, ObjectHit } },
-    { "org1",   { F(OrgUpdate), Org1Hit, ObjectInit, ObjectHit } },
-    { "plyr",   { F(PlayerUpdate), PlayerHit, ObjectInit, PlayerKill } },
+    { "org0",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
+    { "org1",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
+    { "plyr",   { F(PlayerUpdate), PlayerHit, TargetPlace, PlayerKill } },
     { "brrl",   { F(BarrelUpdate), 0, 0, 0 } },
     { "schg",   { F(ChargeUpdate), 0, 0, 0 } },
     { "ibom",   { F(BombUpdate), 0, 0, 0 } },
@@ -322,7 +322,7 @@ void BuildingUpdate(OBJECT *obj)
     RemoveObject(obj);
     r = obj->model->radius;
     h = obj->model->height;
-    DamageArea(obj->pos.x - r, obj->pos.y - r, obj->pos.z - h,
+    KillInBox(obj->pos.x - r, obj->pos.y - r, obj->pos.z - h,
                obj->pos.x + r, obj->pos.y + r, obj->pos.z + h);
     obj->flags |= 0xc;
     obj->delay = 0x400;
@@ -341,7 +341,7 @@ void BombUpdate(OBJECT *obj)
     }
     if (obj->health < 1) {
         RemoveObject(obj);
-        Explode(0, &obj->pos);
+        ServerSmoke(0, &obj->pos);
         obj->flags |= 4;
         obj->delay = 0x1000000;
     }
@@ -382,7 +382,7 @@ void FlagUpdate(OBJECT *obj)
             if (g_Objects[i].holder == obj)
                 DropObject(&g_Objects[i]);
         ReturnFlag(obj);
-        ResetObject(obj);
+        ServerDoorEvent(obj);
     }
     obj->lastx = obj->pos.x;
     obj->lasty = obj->pos.y;
@@ -422,7 +422,7 @@ void GenericUpdate(OBJECT *obj, int event, int arg)
         obj->flags |= 4;
         obj->delay = 4;
         obj->deathtime = g_Frame;
-        ExplodeObject(obj->explosion, obj);
+        ServerObjectKilled(obj->explosion, obj);
         return;
     }
     obj->delay = 0x3e0;
@@ -467,7 +467,7 @@ void GeneralUpdate(OBJECT *obj, int event)
         obj->flags |= 0xc;
         obj->delay = 0x20;
         obj->deathtime = g_Frame;
-        ExplodeObject(obj->explosion, obj);
+        ServerObjectKilled(obj->explosion, obj);
         DeathEffects(obj);
         return;
     }
@@ -494,7 +494,7 @@ void General2Update(OBJECT *obj, int event)
             return;
         }
         if (obj->def->ambient) {
-            PlayAmbient(obj, obj->def->ambient, &obj->pos, 0, 10, 0x10000, 0xffff, obj->motion);
+            PlayDialogSound(obj, obj->def->ambient, &obj->pos, 0, 10, 0x10000, 0xffff, obj->motion);
             obj->delay = 0x10;
         }
         return;
@@ -520,12 +520,12 @@ void General2Update(OBJECT *obj, int event)
         obj->flags |= 4;
         obj->delay = 0x20;
         obj->deathtime = g_Frame;
-        ExplodeObject(obj->explosion, obj);
+        ServerObjectKilled(obj->explosion, obj);
         DeathEffects(obj);
         return;
     }
     if (obj->def->ambient) {
-        PlayAmbient(obj, obj->def->ambient, &obj->pos, 0, 10, 0x10000, 0xffff, obj->motion);
+        PlayDialogSound(obj, obj->def->ambient, &obj->pos, 0, 10, 0x10000, 0xffff, obj->motion);
         obj->delay = 0x10;
         return;
     }
@@ -551,9 +551,9 @@ inline void NotifyAttach(OBJECT *obj, int event)
     int kind = AttachKind(attach, event);
 
     if (g_Replay && !g_9f2194)
-        AttachHitLocal(obj, attach, kind);
+        LeaveControl(obj, attach, kind);
     else
-        AttachHit(obj, attach, kind);
+        SendControl(obj, attach, kind);
 }
 
 // 0x402a30 ("loco"): a locomotive that follows its path.
@@ -607,7 +607,7 @@ void LocoUpdate(OBJECT *obj, int event)
         }
     }
     if (!obj->unknown16c && g_Groups[obj->group].active && g_9f2194)
-        GroupSound(g_unka021f8, &obj->pos);
+        ServerTextPlace(g_unka021f8, &obj->pos);
     obj->unknown16c = g_Groups[obj->group].active;
     obj->delay = 0x40;
     if (g_9f2194)
@@ -630,9 +630,9 @@ void OrgUpdate(OBJECT *obj, int event)
         source = hit->source;
         if (!(obj->flags & 1)) {
             obj->info->unknown108 = 2;
-            GroupHit(obj->group);
+            SetGroupState2(obj->group);
         } else {
-            HitBy(source, obj, obj->explosion, source->unknown15e);
+            PlayerKilledPlayer(source, obj, obj->explosion, source->unknown15e);
         }
         if (!source)
             return;
@@ -665,7 +665,7 @@ void OrgUpdate(OBJECT *obj, int event)
             else if (side == 2)
                 obj->spin = -0x5b05b00;
         }
-        HitEffect(obj, def, source->unknown134);
+        SoldierHit(obj, def, source->unknown134);
         if (g_Replay && !(obj->flags & 1) && hit->kind > 0
             && !(obj->def->flags & 0x800000) && obj->health <= 0
             && obj->health <= obj->def->maxhealth >> 1 && !(obj->flags & 4)) {
@@ -741,11 +741,11 @@ void PlayerUpdate(OBJECT *obj, int event)
         source = hit->source;
         if (!(obj->flags & 1)) {
             obj->info->unknown108 = 2;
-            GroupHit(obj->group);
+            SetGroupState2(obj->group);
         } else if (source) {
-            HitBy(source, obj, obj->explosion, source->unknown15e);
+            PlayerKilledPlayer(source, obj, obj->explosion, source->unknown15e);
         } else {
-            HitBy(0, obj, obj->explosion, 0);
+            PlayerKilledPlayer(0, obj, obj->explosion, 0);
         }
         if (source) {
             def = &g_HitDefs[source->unknown16c];
@@ -777,7 +777,7 @@ void PlayerUpdate(OBJECT *obj, int event)
                 else if (side == 2)
                     obj->spin = -0x5b05b00;
             }
-            HitEffect(obj, def, source->unknown134);
+            SoldierHit(obj, def, source->unknown134);
             if (g_Replay && !(obj->flags & 1) && hit->kind > 0
                 && !(obj->def->flags & 0x800000) && obj->health <= 0
                 && obj->health <= obj->def->maxhealth >> 1 && !(obj->flags & 4)) {
@@ -883,7 +883,7 @@ void ChargeUpdate(OBJECT *obj, int event)
     }
     if (obj->health <= 0) {
         RemoveObject(obj);
-        Explode(obj->explosion, &obj->pos);
+        ServerSmoke(obj->explosion, &obj->pos);
         obj->flags |= 4;
         obj->delay = 2;
         return;
@@ -1095,7 +1095,7 @@ void Bld2Update(OBJECT *obj, int msg)
         obj->health = 0;
         obj->deathtime = g_Frame;
         if (obj->def->deadname[0])
-            SetModel(obj, obj->def->deadname);
+            StopNamedEffects(obj, obj->def->deadname);
     } else if (msg == 0 && !(obj->flags & 0xc) && obj->health > 0) {
         PlaySoundDelayed(obj->def->sound, &obj->pos, obj);
         obj->delay = ((Random() >> 14) + 5) * 64;
@@ -1170,18 +1170,18 @@ void Bld2Update(OBJECT *obj, int msg)
     if (obj->health <= 0) {
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
-    Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
-    ExplodeObject(obj->explosion, obj);
+    ServerObjectKilled(obj->explosion, obj);
     obj->flags |= 0xc;
     if (!obj->deathtime)
         obj->deathtime = g_Frame;
     obj->delay = 0x10;
     obj->collapse = 0;
     if (obj->def->deadname[0])
-        SetModel(obj, obj->def->deadname);
+        StopNamedEffects(obj, obj->def->deadname);
     } else
         obj->delay = 0x780;
 }
@@ -1307,11 +1307,11 @@ linked:
     if (obj->health <= 0) {
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
-    Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
+    AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
-    ExplodeObject(obj->explosion, obj);
+    ServerObjectKilled(obj->explosion, obj);
     obj->flags |= 0xc;
     if (!obj->deathtime)
         obj->deathtime = g_Frame;
@@ -1513,7 +1513,7 @@ static void DoorSound(OBJECT *obj, int n, int sound)
 }
 
 // near: the switch: retail places the blocks of case 1, case 3 and the
-// "open" code after the call of DoorPartRemote, and jumps between the
+// "open" code after the call of ServerDoorState, and jumps between the
 // shared "open"/"close" code; ours keeps the case order with one test per
 // fall-through. And the node address: retail computes it in eax, then
 // moves it to edi. Ours is 468 of 472 bytes.
@@ -1565,9 +1565,9 @@ void DoorUpdate(OBJECT *obj, int event, int arg)
                     break;
                 }
                 if (g_Replay)
-                    DoorPartRemote(obj, i);
+                    ServerDoorState(obj, i);
                 else
-                    DoorPartLocal(obj, i);
+                    SendUseDoor(obj, i);
                 if (sound)
                     DoorSound(obj, i + first, sound);
             }
@@ -1779,13 +1779,13 @@ move:
     } else if (obj->state == 1) {
         if (GroundHeight(obj->pos.x, obj->pos.y) < g_Sky.water - 0x4000
             && obj->pos.z <= g_Sky.water - 0x1000) {
-            SpawnEffectAt(&obj->pos, g_EffectTable, g_EffectPengDive);
+            ServerEffect(&obj->pos, g_EffectTable, g_EffectPengDive);
             obj->state = 2;
             obj->pitch = 0xc8000000;
         }
     } else if (obj->state == 2) {
         if (ground > g_Sky.water) {
-            SpawnEffectAt(&obj->pos, g_EffectTable, g_EffectPengSurface);
+            ServerEffect(&obj->pos, g_EffectTable, g_EffectPengSurface);
             obj->state = 3;
             obj->counter = 0x1c00;
         }
@@ -1989,10 +1989,10 @@ void SlgtThink(OBJECT *obj)
         // RETAIL BUG: the result of FixedMul is not used; info->chance has no effect.
         FixedMul(range, info->chance);
         if (range > Random()) {
-            Link4449c0(obj->group, found->group);
-            Link444a50(obj->pathid, found->group);
-            Link444ae0(obj->group, found->pathid);
-            Link444b70(obj->pathid, found->pathid);
+            SetTrigBit4449c0(obj->group, found->group);
+            SetTrigBit444a50(obj->pathid, found->group);
+            SetTrigBit444ae0(obj->group, found->pathid);
+            SetTrigBit444b70(obj->pathid, found->pathid);
             info->target = found;
             info->flags &= ~0x40;
             info->lockcount = 8;
@@ -2081,10 +2081,10 @@ void PrnhAttack(OBJECT *obj)
         seen = LineOfSight(obj, &obj->pos, target, &target->pos);
         obj->pos.z -= 0x10000;
         if (seen >= 1) {
-            Link4449c0(obj->group, target->group);
-            Link444a50(obj->pathid, target->group);
-            Link444ae0(obj->group, target->pathid);
-            Link444b70(obj->pathid, target->pathid);
+            SetTrigBit4449c0(obj->group, target->group);
+            SetTrigBit444a50(obj->pathid, target->group);
+            SetTrigBit444ae0(obj->group, target->pathid);
+            SetTrigBit444b70(obj->pathid, target->pathid);
             info->flags |= 0x80;
             seen = 1;
         } else {
@@ -2121,10 +2121,10 @@ void PrnhAttack(OBJECT *obj)
             mid.y = (target->pos.y + obj->pos.y) >> 1;
             mid.z = (target->pos.z + obj->pos.z) >> 1;
             if ((Random() & 7) == 0) {
-                Notify(g_KzBite, &mid, obj, 0, 0, 0, 0, 0);
+                AddHole(g_KzBite, &mid, obj, 0, 0, 0, 0, 0);
                 info->firedelay = 0xf8;
             }
-            SpawnEffectAt(&mid, g_e91d74, g_a021dc);
+            ServerEffect(&mid, g_e91d74, g_a021dc);
         }
         obj->speed = -0x40000;
     }
@@ -2167,10 +2167,10 @@ void PrnhThink(OBJECT *obj)
     if (!(info->flags & 1) && (target = FindTargetLow(obj, &range)) != NULL
         // RETAIL BUG: as in SlgtThink, the result of FixedMul is not used.
         && (FixedMul(range, info->chance), range > Random())) {
-        Link4449c0(obj->group, target->group);
-        Link444a50(obj->pathid, target->group);
-        Link444ae0(obj->group, target->pathid);
-        Link444b70(obj->pathid, target->pathid);
+        SetTrigBit4449c0(obj->group, target->group);
+        SetTrigBit444a50(obj->pathid, target->group);
+        SetTrigBit444ae0(obj->group, target->pathid);
+        SetTrigBit444b70(obj->pathid, target->pathid);
         info->target = target;
         info->flags &= ~0x40;
         info->firedelay = (Random() & 0x3f) + 0x20;
@@ -2230,7 +2230,7 @@ void GenericInit(OBJECT *obj)
         to.x = obj->pos.x;
         to.y = obj->pos.y;
         to.z = obj->pos.z - 0xa0000;
-        obj->unknown13c = TraceLine(obj, &from, &to);
+        obj->unknown13c = RayHit0(obj, &from, &to);
     }
 }
 

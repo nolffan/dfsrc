@@ -39,7 +39,7 @@ void StopAnim(ANIMOBJ *obj);                                 // 0x414640 (animma
 int LoadAnimMap(char *name, int magic, ANIMOBJ **obj);       // 0x413260
 int AnimId(char *name);                                      // 0x4114f0
 int ActionCheck(ACTION *action);                             // 0x44dbe0 (return 0)
-void *LoadTexture(char *name, int a, int b);                 // 0x4f9f30
+extern "C++" void *LoadTexture(char *name, int a, int b);                 // 0x4f9f30
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int VehicleAmmo(OBJECT *obj, int cls);                       // 0x4d47d0
 int VehicleUseAmmo(int n, OBJECT *obj, int cls);             // 0x4d47e0
@@ -157,7 +157,7 @@ int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done
 int HasRounds(WEAPON *w, OBJECT *obj);
 void ReloadWeapon(OBJECT *obj, int n);
 int CmdActive(int what);                                 // 0x462830
-void WeaponShotPlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
+void EyePlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
 int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
@@ -170,7 +170,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
-void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);   // 0x4ec330
+void MuzzleLight(OBJECT *target, VECTOR *pos, int amount);   // 0x4ec330
 void QueueCommand2(int what, int time, int arg, int a, int b);  // 0x45f9c0
 void MoveParticle(int particle, VECTOR *pos, USERPOINT *point);  // 0x55ce20
 int IdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c96e0
@@ -695,7 +695,7 @@ void ShotEffects(PLACE *pl, OBJECT *obj, int ammo)
     *(int *)(params.unknown00 + 0x20) += FixedMul22(sp, 0x10000);
     SpawnEffect(obj, &params, &pl->pos, def->unknown54);
     if (DEFFIELD(def, 0x30))
-        ShakeCamera(obj, &pl->pos, DEFFIELD(def, 0x34));
+        MuzzleLight(obj, &pl->pos, DEFFIELD(def, 0x34));
 }
 
 // 0x4c96e0: the action of the mode idle: it starts the animation 1;
@@ -812,7 +812,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
             *((char *)obj + 0x216) = 0x28;
         if (g_WeaponDefs[obj->weapondef].attackanim == 2)
             *((char *)obj + 0x215) = 8;
-        WeaponShotPlace(&pl, obj, w);
+        EyePlace(&pl, obj, w);
         ClientShot(&pl, owner, 0, 2, owner->weapondef, w->unknown5b, arg);
         if (w->def->unknown0c != -1)
             UseRound(w, owner);

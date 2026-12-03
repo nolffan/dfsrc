@@ -24,16 +24,16 @@ extern "C" WEAPONDEF *WeaponDef(int id);                            // 0x4cab90
 extern "C" int IsThirdPerson(void);                                     // 0x52ce00
 extern "C" int SpawnParticle(PARTICLE *particle, int flags);            // 0x55bf40
 extern "C" ITEMDEF *GetAmmoDef(int id);                                 // 0x40f4f0
-void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);      // 0x4ec330
+extern "C" void MuzzleLight(OBJECT *target, VECTOR *pos, int amount);      // 0x4ec330
 extern "C" void VehicleEye(int *place, VECTOR *dir, int matrix[16], int attach, int, USERPOINT *point); // 0x4d3f30
 void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECTOR *pos,
                   int firstperson, int flags);               // 0x481100
-void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
+extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0
 int FindParticle(char *name);                                // 0x55cb30
-int FindSoundSet(char *name, void *sets);                    // 0x562a40
-int FindCtrlReg(char *name);                                 // 0x4f3770
-void Error(char *message);                                   // 0x4c5ee0
+extern "C" int FindSoundSet(char *name, void *sets);                    // 0x562a40
+extern "C" int FindCtrlReg(char *name);                                 // 0x4f3770
+extern "C" void Error(char *message);                                   // 0x4c5ee0
 
 extern int g_CamMode;                                      // 0x7f2dd0
 extern int g_CtrlRegs[];                                     // 0xb5baf4
@@ -190,7 +190,7 @@ int ParticleAction(ACTION *action, WEAPON *weapon, OBJECT *target, int keep)
     if (weapon) {
         item = GetAmmoDef(def->item);
         if (item->shake && weapon->mode == 2)
-            ShakeCamera(target, &particle.pos, item->shakeamount);
+            MuzzleLight(target, &particle.pos, item->shakeamount);
         if (keep) {
             weapon->particle = id;
             weapon->particlemode = weapon->mode;
@@ -235,7 +235,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
         else
             ObjectMatrix(target, point, matrix, (VECTOR *)place, 0, 0);
         if ((def->fpmodel && firstperson) || !target->attach)
-            PointPosition((VECTOR *)place, matrix, &dir, target, point, model);
+            PartPointPlace((VECTOR *)place, matrix, &dir, target, point, model);
     }
     particle->pos = *(VECTOR *)place;
     particle->particle = action->particle;

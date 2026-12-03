@@ -799,7 +799,7 @@ void initLoadGameSP(SCREENITEM *s)
         sprintf(g_a3537c, "%s%d", s->u.cb.data, i);
         if (!button_Find(g_a3537c))
             continue;
-        SaveGameName(g_Options.player_index, (char *)g_CurMission, i + 1, file);
+        SaveFileName(g_Options.player_index, (char *)g_CurMission, i + 1, file);
         if (!file[0] || !file_ExistsEx(file))
             continue;
         sprintf(g_SlotImages[i].name, "LoadSlot_%d", i + 1);
@@ -831,8 +831,8 @@ void SlotLabel(int player, int slot, char *out)
     s = (STRINGPRIM *)string_Find("LOADSLOT_LABEL");
     if (!s || !s->text)
         return;
-    SaveGameName(player, g_9f1f62, slot, file);
-    if (!ReadSaveHeader(file, &hdr))
+    SaveFileName(player, g_9f1f62, slot, file);
+    if (!Unknown43c150(file, &hdr))
         return;
     t = hdr.time;
     h = t / 223200;

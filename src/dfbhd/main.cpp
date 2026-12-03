@@ -1042,9 +1042,9 @@ void SetDefFns(void)
     for (i = 0; i < g_NumObjDefs; i++) {
         def = &g_ObjDefs[i];
         if (*((char *)def + 0x104))
-            SetObjectType((char *)def + 0x104, def);
+            SetObjectType((char *)def + 0x104, (OBJCLASS *)def);
         else
-            SetObjectType("Null", def);
+            SetObjectType("Null", (OBJCLASS *)def);
         name = (char *)&g_ObjDefs[i] + 0x110;
         if (*name) {
             ((char *)&tag)[0] = name[3];

@@ -84,7 +84,7 @@ void MapToWorld(int unused, int *x, int *z);
 void FreeMapTexture(void);
 void PlayAmbientSounds(OBJECT *obj);
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00 (dbf.cpp)
-void DoorPartRemote(OBJECT *obj, int door);                  // 0x4afea0
+void ServerDoorState(OBJECT *obj, int door);                  // 0x4afea0
 void TurnToTarget(OBJECT *obj);
 void ObjectEffects(OBJECT *obj, int event, int arg);         // 0x46c230
 int GroundHeight(int x, int y);                              // 0x5409a0
@@ -102,7 +102,7 @@ void Unknown46d670(OBJECT *obj);
 float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x55ced0 (ptlfiles.cpp)
-void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
+void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
 }
 extern int g_Multiplayer;                                    // 0x9f2188
 struct AMMODEF;
@@ -372,8 +372,8 @@ void ObjectEffects(OBJECT *obj, int event, int arg)
             }
         } else if (g_Replay && !(FIELD(obj, 0x284, char) & 0x80) && obj->def->category == 5) {
             FIELD(obj, 0x284, char) |= 0x80;
-            Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-            Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
+            AddHole(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
+            AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
         }
     }
     if (!(obj->flags & 0xc)) {
@@ -667,7 +667,7 @@ void UpdateDoorAnim(DOORANIM *d)
             d->pos = 0x10000;
             d->state = 2;
             if (g_Replay)
-                DoorPartRemote(d->obj, d->door);
+                ServerDoorState(d->obj, d->door);
         }
     } else if (d->state == 3) {
         d->pos -= d->speed;
@@ -675,7 +675,7 @@ void UpdateDoorAnim(DOORANIM *d)
             d->pos = 0;
             d->state = 0;
             if (g_Replay)
-                DoorPartRemote(d->obj, d->door);
+                ServerDoorState(d->obj, d->door);
         }
     }
 }

@@ -33,7 +33,7 @@ void SetCampaign_chooser(BUTTONPRIM *b, int a);              // 0x4dff00
 void autocry(BUTTONPRIM *b, int a);                          // 0x4e7d40
 void autoreload(BUTTONPRIM *b, int a);                       // 0x4e7ce0
 int change_player(BUTTONPRIM *b, int a);                     // 0x4e7920
-void changecharacter(BUTTONPRIM *b, int a);                  // 0x4e77b0
+extern "C" void changecharacter(BUTTONPRIM *b, int a);                  // 0x4e77b0
 void changeface(BUTTONPRIM *b, int a);                       // 0x4e7820
 void changeloadout(BUTTONPRIM *b, int a);                    // 0x4e7da0
 void delete_player(BUTTONPRIM *b, int a);                    // 0x4e7bc0

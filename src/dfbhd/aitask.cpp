@@ -19,14 +19,14 @@
 extern int g_Frame;                                          // 0x9f374c
 
 extern "C" {
-void MoveToPos(OBJECT *obj, VECTOR *pos);                    // 0x475a30
+void FaceTo(OBJECT *obj, VECTOR *pos);                    // 0x475a30
 void MoveState(OBJECT *obj, int *state);                     // 0x475f60
-int NodeHidden(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
+int Visible(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
-void TurnTo(OBJECT *obj, VECTOR *pos);                       // 0x484f90
+void SetSoldierGoal(OBJECT *obj, VECTOR *pos);                       // 0x484f90
 int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
 void DrawLine(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
-void DrawCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
+void DrawHudCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
 void UpdateTeam(CAITeam *team);                              // 0x40d2f0
 int FindObjDef(int id);                                      // 0x466cc0
 void DrawObject(OBJECT *obj, int a, int b);                  // 0x521d80
@@ -143,7 +143,7 @@ int _AITaskGuard::Update()
         nodes = GetTeamNodes(g_AINodes.data[node].team);
         if (nodes && nodes->d.count > 0) {
             SortNodes(&obj->pos, nodes->d.data, nodes->d.count);
-            MoveToPos(obj, (VECTOR *)&g_AINodes.data[nodes->d.data[0]]);
+            FaceTo(obj, (VECTOR *)&g_AINodes.data[nodes->d.data[0]]);
             obj->flags |= 0x100000;
             return 0;
         }
@@ -357,7 +357,7 @@ int _AITaskFollow::Update()
             break;
         }
         if (node == 0xffff || node >= g_AINodes.count)
-            MoveToPos(brain->obj, &p);
+            FaceTo(brain->obj, &p);
         near1 = 0;
         near2 = 0;
         if (Near(&p, dist * n, &st) == 1) {
@@ -384,7 +384,7 @@ int _AITaskFollow::Update()
                 }
                 // RETAIL BUG: the test is for node 0, not for no node.
                 if (node == 0)
-                    MoveToPos(brain->obj, &p);
+                    FaceTo(brain->obj, &p);
                 st = saved;
                 if (Near(&p, dist, &st))
                     near2 = 1;
@@ -557,7 +557,7 @@ int _AITaskThrowGrenade::Update()
                     k = g_ObjPaths[index].nodes.count - 1;
                     found = 0;
                     while (k > 0) {
-                        if (NodeHidden(obj, 0, &g_AINodes.data[g_ObjPaths[index].nodes.data[k]],
+                        if (Visible(obj, 0, &g_AINodes.data[g_ObjPaths[index].nodes.data[k]],
                                        (VECTOR *)&points[i], 0)) {
                             v = *(VECTOR *)&g_AINodes.data[g_ObjPaths[index].nodes.data[k]];
                             a = *(VECTOR *)&g_AINodes.data[prev];
@@ -565,7 +565,7 @@ int _AITaskThrowGrenade::Update()
                                 m.x = (a.x + v.x) >> 1;
                                 m.y = (a.y + v.y) >> 1;
                                 m.z = (a.z + v.z) >> 1;
-                                if (NodeHidden(obj, 0, (AINODE *)&m, (VECTOR *)&points[i], 0))
+                                if (Visible(obj, 0, (AINODE *)&m, (VECTOR *)&points[i], 0))
                                     v = m;
                                 else
                                     a = m;
@@ -624,7 +624,7 @@ int _AITaskThrowGrenade::Update()
     dir.x = x;
     dir.y = y;
     obj->pos = *(VECTOR *)&pos;
-    TurnTo(obj, (VECTOR *)&points[unknown3c]);
+    SetSoldierGoal(obj, (VECTOR *)&points[unknown3c]);
     switch (unknown0c) {
     case 0:
         brain->SetState(left ? 0x68 : 0x69);
@@ -641,22 +641,22 @@ int _AITaskThrowGrenade::Update()
 // 0x40af70 (one copy of the identical Draw of four tasks)
 void _AITaskThrowGrenade::Draw()
 {
-    DrawCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
+    DrawHudCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
 }
 
 void _AITaskGuard::Draw()
 {
-    DrawCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
+    DrawHudCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
 }
 
 void _AITaskGuardTeammate::Draw()
 {
-    DrawCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
+    DrawHudCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
 }
 
 void _AITaskOverwatch::Draw()
 {
-    DrawCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
+    DrawHudCircle(&brain->obj->pos, 0x30000, 0xff0000, 0);
 }
 
 struct GRENADESAVE {

@@ -102,7 +102,7 @@ void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explo
 
 // C++ linkage, as their callers in other files declare them.
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
-void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
+extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0 (action.cpp's declaration)
 
 extern int g_DebugFlags;                                     // 0x9f3718
@@ -758,7 +758,7 @@ int TakeSeat(OBJECT *obj, OBJECT *veh, char seat)
         m = veh->model;
         pt = &m->points[seat - 1];
         UpdateObjMatrix(veh);
-        PointPosition(&p.pos, OBJMATRIX(veh)->m, 0, veh, pt, m);
+        PartPointPlace(&p.pos, OBJMATRIX(veh)->m, 0, veh, pt, m);
         o = g_Objects;
         for (i = 0; i < g_NumObjects; i++, o++) {
             if (o->used && !(o->flags & 4) && o != obj

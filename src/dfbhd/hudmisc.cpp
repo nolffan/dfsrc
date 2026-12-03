@@ -193,7 +193,7 @@ struct HUDPOINT {
 };
 extern "C" void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size); // 0x507650
 
-extern "C" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
+extern "C++" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8

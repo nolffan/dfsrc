@@ -1276,12 +1276,21 @@ make. Remove an item when it is done.
   (0xa3432c for 0xa34328, and the reverse): find the fields of OPTIONS
   at +0x170 and +0x174. `dsound_Fill` reads `g_DsRate` where retail reads
   the next global (the masm mixer's data, no source of ours).
-* Two functions are identical in the objects but the link discards them
-  (/OPT:REF), because their callers are not written: `GetState1` (0x4257b0;
-  called from 0x4b7b7c, gameloop.cpp, and 0x50807c, 0x508b20, hudmisc.cpp)
-  and the deleting destructor at 0x547400 (its vtable is not ours yet).
-  /OPT:NOREF keeps them, but also keeps the copies of functions that two
-  files define under two names, and the scorer loses 82 rows.
+* The link keeps every function that has a retail address comment
+  (build/mkincludes.py makes /INCLUDE: options), also when its callers
+  are not written: about 130 functions that were counted as unwritten are
+  in the image now. The functions that two files define under two names
+  are not kept (one name per retail address).
+* References that the linked score refutes (open):
+  - `dcb.cpp` `MsgUnknown41b230` calls `AddMark(short, char, char, char)`;
+    `ocean.cpp` defines `AddMark(int, unsigned char, ...)`. Each side is
+    identical only with its own types.
+  - `g_Marks` (`SendMark`, `ClearMark`), `g_GameFonts+0x24` (0x427010,
+    0x428ea0), `g_Wind`/`g_Sun` (`RoundDrag`), `g_Doors` (units.cpp
+    0x4afea0), `g_CinemaColor2`/`g_CinemaColor` (cinema.cpp),
+    `g_TargetHeight`/`g_TargetWidth` (shaders.cpp), `g_MapX0`
+    (polytrnmp.cpp): the rows that read these globals disagree on their
+    retail address. One of the two names is wrong in each case.
 * Six MN2 parse messages ("Starting MN2 Parse" and the parse errors) are
   in our image and not in retail (progress/data-known.txt). Find the
   code that uses them; retail probably compiles it out.

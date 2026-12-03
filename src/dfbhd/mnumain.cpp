@@ -529,7 +529,7 @@ int FindSaves(void)
     h = FindFirstFileA("*.bmx", &fd);
     if (h != INVALID_HANDLE_VALUE) {
         do {
-            ReadSaveHeader(fd.cFileName, &hdr);
+            Unknown43c150(fd.cFileName, &hdr);
             strncpy(g_Saves[n].name, fd.cFileName, MAX_PATH);
             strncpy(g_Saves[n].desc, hdr.desc, 0xff);
             g_Saves[n].valid = 1;

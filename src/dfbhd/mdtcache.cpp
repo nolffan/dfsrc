@@ -412,7 +412,7 @@ public:
     static GIndexBuffer s_IB;
 };
 #define g_SkinVB CModelBuffers<CModel>::s_VB
-extern "C" void SkinVertices(MDTVERT *src, void *dst, unsigned count, D3DMATRIX *mats); // 0x536950 (P10)
+extern "C++" void SkinVertices(MDTVERT *src, void *dst, unsigned count, D3DMATRIX *mats); // 0x536950 (P10)
 
 // 0x4fff70: a skinned part in software: its bone matrices, its vertices
 // transformed into the vertex buffer, and its stream. (The row 0x500000

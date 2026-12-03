@@ -25,7 +25,7 @@ void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
 int IsAlive(int id);                                   // 0x441360
 int HalfHealth(int id);                                   // 0x4413f0
-int DoorIsOpen(OBJECT *obj);                              // 0x404c70
+extern "C++" int DoorIsOpen(OBJECT *obj);                              // 0x404c70
 int TakeNearestGun(OBJECT *obj);                              // 0x4d4880
 void UnuseNode(OBJECT *obj);                             // 0x407320
 void EwepLeave(OBJECT *obj, int attach);                 // 0x4d4480

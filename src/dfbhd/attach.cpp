@@ -513,7 +513,7 @@ void VehicleHitTurn(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
     if (!ai->target)
@@ -704,7 +704,7 @@ void PlaneHit(OBJECT *obj)
     obj->info->unknown108 = 2;
     ai->unknownc0 = 2;
     ai->unknownbc = 2;
-    GroupHit(obj->group);
+    SetGroupState2(obj->group);
     AlertVehicles(obj, 0x640000);
     ai->unknown21c = OBJ_FIELD(ai, int, 0xc8);
     if (*(int *)(ai->def + 0x14) == 2)

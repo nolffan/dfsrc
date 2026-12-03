@@ -30,11 +30,11 @@ extern "C" {
 void ClearPendingRoom(void);                                 // 0x40d2e0
 int RoomPending(void);                                       // 0x40d2d0
 void ResetTeamTasks(void);                                   // 0x5382e0
-_AITeamTask *NewAutoAttackRoom(CAITeam *team);               // 0x40c430
+extern "C++" _AITeamTask *NewAutoAttackRoom(CAITeam *team);               // 0x40c430
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);    // 0x40d650
-void Speak(int id, int voice, int message, int delay);       // 0x498200
+void ScriptSquadEvent(int id, int voice, int message, int delay);       // 0x498200
 VECTOR *AimPoint(OBJECT *obj, int a, int b, int dist);       // 0x480820
-void TraceAim(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3a30
+void RayEnd(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3a30
 void ThrowTeamGrenade(int mode);                             // 0x40e510
 void InitTeams(void);
 void FreeTeams(void);
@@ -531,7 +531,7 @@ void ThrowTeamGrenade(int mode)
         break;
     }
     aim = AimPoint(g_PlayerState.player, 0, 1, 0x640000);
-    TraceAim(g_PlayerState.player, &g_PlayerState.player->pos, aim);
+    RayEnd(g_PlayerState.player, &g_PlayerState.player->pos, aim);
     d.x = g_PlayerState.player->pos.x - aim->x;
     d.y = g_PlayerState.player->pos.y - aim->y;
     d.z = g_PlayerState.player->pos.z - aim->z;
@@ -691,7 +691,7 @@ void TeamEvent(CAITeam *team, CAIBrain *brain, int message, int delay, int unuse
     }
     if (!delay)
         delay = 0x1e;
-    Speak(brain->obj->pathid, voice, message, delay);
+    ScriptSquadEvent(brain->obj->pathid, voice, message, delay);
 }
 
 // 0x40ebc0: the team of the player attacks the pending room.
