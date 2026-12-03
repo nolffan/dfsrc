@@ -29,7 +29,7 @@ void AnimStep(void *state, int anim, OBJECT *obj);           // 0x413f30 (animma
 int MoveSoldier(OBJECT *obj, int a, int b);                  // 0x473600
 void ObjectNop(OBJECT *obj);                                 // 0x5382e0 (an empty function, folded)
 void MoveObjectEffect(OBJECT *obj);                          // 0x55ccf0 (ptlfiles.cpp)
-void Unknown535110(int index, OBJECT *obj);                  // 0x535110 (shadow.cpp?)
+void UpdateShadow(int index, OBJECT *obj);                  // 0x535110 (shadow.cpp?)
 void SetInstPos(int index, OBJECT *obj);                     // 0x4f69c0 (grm.cpp: a GRMPOS *)
 void UpdateObjectsLate(void);
 int Unknown474f00(void *ray, int *dist, int a, OBJECT *obj);  // 0x474f00
@@ -116,7 +116,7 @@ void ThrownMove(OBJECT *obj);
 void Unknown472ab0(int frame);
 void UpdateHulls(void);                                      // 0x4f3dd0
 void UpdateScoreAvg(void);                                   // 0x467710
-void Unknown5261a0(void);                                    // 0x5261a0
+extern "C++" void RenderItemWash(void);                                    // 0x5261a0
 void MoveRounds(void);                                       // 0x491a40 (glass.cpp)
 void Unknown493670(void);                                    // 0x493670 (glass.cpp)
 void UpdateDoorAnim(DOOR *d);                                // 0x46d5e0 (terrain.cpp: a DOORANIM)
@@ -896,13 +896,13 @@ void Unknown472ab0(int frame)
                 if (o->effect)
                     MoveObjectEffect(o);
                 if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
-                    Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+                    UpdateShadow(FIELD(o, 0x15a, unsigned short), o);
             }
             o->delay--;
         }
         UpdateHulls();
         UpdateScoreAvg();
-        Unknown5261a0();
+        RenderItemWash();
         MoveRounds();
         Unknown493670();
         for (i = frame & 7, o = &g_Objects2[i]; i < g_NumObjects2; i += 8, o += 8) {
@@ -948,7 +948,7 @@ void Unknown472ab0(int frame)
         if (o->func224 != (OBJFN)ObjectNop && o->func224) {
             ((void (*)(OBJECT *))o->func224)(o);
             if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
-                Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+                UpdateShadow(FIELD(o, 0x15a, unsigned short), o);
             if (FIELD(o, 0x15c, unsigned short))
                 SetInstPos(FIELD(o, 0x15c, unsigned short), o);
         }
@@ -1646,7 +1646,7 @@ void UpdateObjectsLate(void)
         if (o->effect)
             MoveObjectEffect(o);
         if (g_ShadowDetail > 0 && FIELD(o, 0x15a, unsigned short))
-            Unknown535110(FIELD(o, 0x15a, unsigned short), o);
+            UpdateShadow(FIELD(o, 0x15a, unsigned short), o);
         if (FIELD(o, 0x15c, unsigned short))
             SetInstPos(FIELD(o, 0x15c, unsigned short), o);
     }

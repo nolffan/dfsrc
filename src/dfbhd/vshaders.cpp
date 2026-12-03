@@ -7,6 +7,7 @@
 #include <string.h>
 #include "render.h"
 #include "render1.h"
+#include <d3dx8core.h>
 
 extern "C" {
 void DrawFontText2A(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6e40
@@ -45,6 +46,50 @@ DWORD g_PShadere0ca30;                                       // 0xe0ca30
 
 // The handles of the vertex shaders of the models (InitVertexShaders;
 // gpm.cpp's RestoreModelShaders makes their materials).
+DWORD g_VShadere0c938;                                       // 0xe0c938
+DWORD g_VShadere0c93c;                                       // 0xe0c93c
+DWORD g_VShadere0c934;                                       // 0xe0c934
+DWORD g_VShadere0ca44;                                       // 0xe0ca44
+DWORD g_VShadere088e8;                                       // 0xe088e8
+DWORD g_VShadere0c958;                                       // 0xe0c958
+DWORD g_VShadere0ca50;                                       // 0xe0ca50
+DWORD g_VShadere0c974;                                       // 0xe0c974
+DWORD g_VShadere0c994;                                       // 0xe0c994
+DWORD g_VShadere0ca38;                                       // 0xe0ca38
+DWORD g_VShadere088b4;                                       // 0xe088b4
+DWORD g_VShadere0c950;                                       // 0xe0c950
+DWORD g_VShadere0c94c;                                       // 0xe0c94c
+DWORD g_VShadere088e4;                                       // 0xe088e4
+DWORD g_VShadere0c948;                                       // 0xe0c948
+DWORD g_VShadere08898;                                       // 0xe08898
+DWORD g_VShadere088f4;                                       // 0xe088f4
+DWORD g_VShadere088a0;                                       // 0xe088a0
+DWORD g_VShadere088f8[2];                                    // 0xe088f8
+DWORD g_VShadere08904[2];                                    // 0xe08904
+DWORD g_VShadere08890[2];                                    // 0xe08890
+DWORD g_VShadere088a4[2];                                    // 0xe088a4
+DWORD g_VShadere088d8[2];                                    // 0xe088d8
+DWORD g_VShadere0ca1c[2];                                    // 0xe0ca1c
+DWORD g_VShadere0892c[2];                                    // 0xe0892c
+DWORD g_VShadere088c4[2];                                    // 0xe088c4
+DWORD g_VShadere088ec[2];                                    // 0xe088ec
+DWORD g_VShadere0ca24[2];                                    // 0xe0ca24
+DWORD g_VShadere0ca48[2];                                    // 0xe0ca48
+DWORD g_VShadere0c988[2];                                    // 0xe0c988
+DWORD g_VShadere088d0[2];                                    // 0xe088d0
+DWORD g_VShadere08918[2];                                    // 0xe08918
+DWORD g_VShadere0c940[2];                                    // 0xe0c940
+DWORD g_VShadere0c97c[2];                                    // 0xe0c97c
+DWORD g_VShadere0ca3c[2];                                    // 0xe0ca3c
+// The materials of the shader models (RestoreShaderMaterials).
+GMaterial *g_ShaderMate0c968;                                // 0xe0c968
+GMaterial *g_ShaderMate088cc;                                // 0xe088cc
+GMaterial *g_ShaderMate08914;                                // 0xe08914
+GMaterial *g_ShaderMate08920;                                // 0xe08920
+GMaterial *g_ShaderMate08900;                                // 0xe08900
+GMaterial *g_ShaderMate088b0;                                // 0xe088b0
+GMaterial *g_ShaderMate0ca54;                                // 0xe0ca54
+GMaterial *g_ShaderMate0889c;                                // 0xe0889c
 DWORD g_VShadere088ac;                                       // 0xe088ac
 DWORD g_VShadere0890c;                                       // 0xe0890c
 DWORD g_VShadere08928;                                       // 0xe08928
@@ -803,6 +848,156 @@ void InitShaders(int flags)
     g_unke0c960 = 0;
 }
 
+// 0x532fb0: deletes the vertex shaders of the models.
+void FreeVertexShaders(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int i;
+
+    if (g_VShadere0c938) {
+        dev->DeleteVertexShader(g_VShadere0c938);
+        g_VShadere0c938 = 0;
+    }
+    if (g_VShadere0c93c) {
+        dev->DeleteVertexShader(g_VShadere0c93c);
+        g_VShadere0c93c = 0;
+    }
+    if (g_VShadere0c934) {
+        dev->DeleteVertexShader(g_VShadere0c934);
+        g_VShadere0c934 = 0;
+    }
+    if (g_VShadere0ca44) {
+        dev->DeleteVertexShader(g_VShadere0ca44);
+        g_VShadere0ca44 = 0;
+    }
+    if (g_VShadere088e8) {
+        dev->DeleteVertexShader(g_VShadere088e8);
+        g_VShadere088e8 = 0;
+    }
+    if (g_VShadere0c958) {
+        dev->DeleteVertexShader(g_VShadere0c958);
+        g_VShadere0c958 = 0;
+    }
+    if (g_VShadere0ca50) {
+        dev->DeleteVertexShader(g_VShadere0ca50);
+        g_VShadere0ca50 = 0;
+    }
+    if (g_VShadere0c974) {
+        dev->DeleteVertexShader(g_VShadere0c974);
+        g_VShadere0c974 = 0;
+    }
+    if (g_VShadere0c994) {
+        dev->DeleteVertexShader(g_VShadere0c994);
+        g_VShadere0c994 = 0;
+    }
+    if (g_VShadere0ca38) {
+        dev->DeleteVertexShader(g_VShadere0ca38);
+        g_VShadere0ca38 = 0;
+    }
+    if (g_VShadere088b4) {
+        dev->DeleteVertexShader(g_VShadere088b4);
+        g_VShadere088b4 = 0;
+    }
+    if (g_VShadere0c950) {
+        dev->DeleteVertexShader(g_VShadere0c950);
+        g_VShadere0c950 = 0;
+    }
+    if (g_VShadere0c94c) {
+        dev->DeleteVertexShader(g_VShadere0c94c);
+        g_VShadere0c94c = 0;
+    }
+    if (g_VShadere088e4) {
+        dev->DeleteVertexShader(g_VShadere088e4);
+        g_VShadere088e4 = 0;
+    }
+    if (g_VShadere0c948) {
+        dev->DeleteVertexShader(g_VShadere0c948);
+        g_VShadere0c948 = 0;
+    }
+    if (g_VShadere08898) {
+        dev->DeleteVertexShader(g_VShadere08898);
+        g_VShadere08898 = 0;
+    }
+    if (g_VShadere088f4) {
+        dev->DeleteVertexShader(g_VShadere088f4);
+        g_VShadere088f4 = 0;
+    }
+    if (g_VShadere088a0) {
+        dev->DeleteVertexShader(g_VShadere088a0);
+        g_VShadere088a0 = 0;
+    }
+    for (i = 0; i < 2; i++) {
+        if (g_VShadere088f8[i]) {
+            dev->DeleteVertexShader(g_VShadere088f8[i]);
+            g_VShadere088f8[i] = 0;
+        }
+        if (g_VShadere08904[i]) {
+            dev->DeleteVertexShader(g_VShadere08904[i]);
+            g_VShadere08904[i] = 0;
+        }
+        if (g_VShadere08890[i]) {
+            dev->DeleteVertexShader(g_VShadere08890[i]);
+            g_VShadere08890[i] = 0;
+        }
+        if (g_VShadere088a4[i]) {
+            dev->DeleteVertexShader(g_VShadere088a4[i]);
+            g_VShadere088a4[i] = 0;
+        }
+        if (g_VShadere088d8[i]) {
+            dev->DeleteVertexShader(g_VShadere088d8[i]);
+            g_VShadere088d8[i] = 0;
+        }
+        if (g_VShadere0ca1c[i]) {
+            dev->DeleteVertexShader(g_VShadere0ca1c[i]);
+            g_VShadere0ca1c[i] = 0;
+        }
+        if (g_VShadere0892c[i]) {
+            dev->DeleteVertexShader(g_VShadere0892c[i]);
+            g_VShadere0892c[i] = 0;
+        }
+        if (g_VShadere088c4[i]) {
+            dev->DeleteVertexShader(g_VShadere088c4[i]);
+            g_VShadere088c4[i] = 0;
+        }
+        if (g_VShadere088ec[i]) {
+            dev->DeleteVertexShader(g_VShadere088ec[i]);
+            g_VShadere088ec[i] = 0;
+        }
+        if (g_VShadere0ca24[i]) {
+            dev->DeleteVertexShader(g_VShadere0ca24[i]);
+            g_VShadere0ca24[i] = 0;
+        }
+        if (g_VShadere0ca48[i]) {
+            dev->DeleteVertexShader(g_VShadere0ca48[i]);
+            g_VShadere0ca48[i] = 0;
+        }
+        if (g_VShadere0c988[i]) {
+            dev->DeleteVertexShader(g_VShadere0c988[i]);
+            g_VShadere0c988[i] = 0;
+        }
+        if (g_VShadere088d0[i]) {
+            dev->DeleteVertexShader(g_VShadere088d0[i]);
+            g_VShadere088d0[i] = 0;
+        }
+        if (g_VShadere08918[i]) {
+            dev->DeleteVertexShader(g_VShadere08918[i]);
+            g_VShadere08918[i] = 0;
+        }
+        if (g_VShadere0c940[i]) {
+            dev->DeleteVertexShader(g_VShadere0c940[i]);
+            g_VShadere0c940[i] = 0;
+        }
+        if (g_VShadere0c97c[i]) {
+            dev->DeleteVertexShader(g_VShadere0c97c[i]);
+            g_VShadere0c97c[i] = 0;
+        }
+        if (g_VShadere0ca3c[i]) {
+            dev->DeleteVertexShader(g_VShadere0ca3c[i]);
+            g_VShadere0ca3c[i] = 0;
+        }
+    }
+}
+
 // 0x533350: deletes the pixel shaders of the models.
 void FreePixelShaders(void)
 {
@@ -864,4 +1059,359 @@ void FreePixelShaders(void)
         dev->DeletePixelShader(g_PShadere088e0);
         g_PShadere088e0 = 0;
     }
+}
+
+// 0x5334c0: assembles the pixel shaders (ps.1.1) of the models, when the
+// card has them.
+void InitPixelShaders(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    char ps0[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "\r\n"
+        "  dp3_sat r0, t0_bx2, v0_bx2\r\n"
+        "  mul r0, r0, c4\r\n"
+        "  add r0, r0, v1\r\n"
+        "  mul_x2 r0, r0, t1\r\n"
+        "  mov r0.a, t1.a\r\n";
+    char ps1[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "\r\n"
+        "  mov      r0, t0\r\n"
+        "  dp3_sat  r0, r0_bx2, t1_bx2\r\n"
+        "  mul      r0, r0, v0\r\n"
+        "  mul      r0, r0, t2\r\n"
+        "  mov      r0.a, t1.a\r\n";
+    char ps2[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "\r\n"
+        "  dp3_sat r0, t0_bx2, v0_bx2\r\n"
+        "  mul r0, r0, c4\r\n"
+        "  add r0, r0, v1\r\n"
+        "  mul r0, r0, t1\r\n"
+        "  mul_x2 r0, r0, t2\r\n";
+    char ps3[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "  def c0, 0.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x2pad t1, t0_bx2\r\n"
+        "  texm3x2tex t2, t0_bx2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  add r0, t2, c0\r\n"
+        "  mul r0, r0, t3\r\n"
+        "  mad r0, t2.a, t2.a, r0\r\n";
+    char ps4[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x3pad   t1, t0_bx2\r\n"
+        "  texm3x3pad   t2, t0_bx2\r\n"
+        "  texm3x3vspec t3, t0_bx2\r\n"
+        "\r\n"
+        "  mov r0, t3\r\n"
+        "  mul r0, r0, c4";
+    char ps5[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x3pad   t1, t0_bx2\r\n"
+        "  texm3x3pad   t2, t0_bx2\r\n"
+        "  texm3x3vspec t3, t0_bx2\r\n"
+        "\r\n"
+        "  mov r0, t3";
+    char ps6[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "\r\n"
+        "  mov r0, t0.a";
+    char ps7[] =
+        "\r\n"
+        "\tps.1.1\r\n"
+        "\r\n"
+        "\ttex t0\r\n"
+        "\ttex t1\r\n"
+        "\ttex t2\r\n"
+        "\ttex t3\r\n"
+        "\r\n"
+        "\tdp3\t\tr1,\t\tt0_bx2,\tt2_bx2\r\n"
+        "\tmad\t\tr0.rgb,\tr1,\t\tc6,\t\tc5\r\n"
+        "\tmul_x2\tr0.rgb,\tr0,\t\tt3\r\n"
+        "\t+mov\tr0.a,\tv0\r\n"
+        "\t";
+    char ps8[] =
+        "\r\n"
+        "\tps.1.1\r\n"
+        "\r\n"
+        "\ttex t0\r\n"
+        "\ttex t1\r\n"
+        "\ttex t2\r\n"
+        "\ttex t3\r\n"
+        "\r\n"
+        "\tdp3_sat\tr1,\t\tt0_bx2,\tt2_bx2\r\n"
+        "\tdp3_sat\tr0.rgb,\tt0_bx2,\tt1_bx2\r\n"
+        "\t+mul\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmul\t\tr0.rgb,\tr0,\t\tt3\r\n"
+        "\t+mul\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmul\t\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmad\t\tr0.rgb,\tr1.a,\tt3.a,\tr0\r\n"
+        "\tmul\t\tr0.rgb,\tr0,\t\tv0\r\n"
+        "\tmad_x2\tr0.rgb,\tt3,\t\tc5,\t\tr0\r\n"
+        "\t+mov\tr0.a,\tv0\r\n"
+        "\t";
+    char ps9[] =
+        "\r\n"
+        "\tps.1.1\r\n"
+        "\r\n"
+        "\ttex t0\r\n"
+        "\ttex t1\r\n"
+        "\ttex t2\r\n"
+        "\ttex t3\r\n"
+        "\r\n"
+        "\tdp3_sat\tr1,\t\tt0_bx2,\tt2_bx2\r\n"
+        "\tdp3_sat\tr0.rgb,\tt0_bx2,\tt1_bx2\r\n"
+        "\t+mul\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmul\t\tr0.rgb,\tr0,\t\tt3\r\n"
+        "\t+mul\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmul\t\tr1.a,\tr1.a,\tr1.a\r\n"
+        "\tmad\t\tr0.rgb,\tr1.a,\tt3.a,\tr0\r\n"
+        "\tmul\t\tr0.rgb,\tr0,\t\tv0\r\n"
+        "\tmad_x2\tr0.rgb,\tt3,\t\tv1,\t\tr0\r\n"
+        "\t+mov\tr0.a,\tv0\r\n"
+        "\t";
+    char ps10[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "  def c1, 1.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "  def c2, 0.0f, 0.0f, 1.0f, 0.0f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x2pad t1, t0_bx2\r\n"
+        "  texm3x2tex t2, t0_bx2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  lrp\t\tr0,\t\tt3.a,\tc2,\t\tc1\r\n"
+        "  dp3_sat\tr0,\t\tr0,\t\tt2\r\n"
+        "  mul\t\tr0,\t\tr0,\t\tt3.a\r\n"
+        "  mad\t\tr0,\t\tt3,\t\tt2.a,\tr0\r\n"
+        "  mul\t\tr0,\t\tr0,\t\tv0\r\n"
+        "  mad_x2\tr0.rgb,\tt3,\t\tc5,\t\tr0\r\n"
+        "  +mov\t\tr0.a,\tv0\r\n";
+    char ps11[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "  def c0, 0.5f, 0.5f, 0.5f, 1.0f\r\n"
+        "  def c1, 1.0f, 0.0f, 0.0f, 0.0f\r\n"
+        "  def c2, 0.0f, 0.0f, 1.0f, 0.0f\r\n"
+        "  def c3, 0.5f, 0.5f, 0.5f, 0.0f\r\n"
+        "  def c4, 0.1f, 0.1f, 0.4f, 1.0f\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  texm3x2pad t1, t0_bx2\r\n"
+        "  texm3x2tex t2, t0_bx2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "\tmov\t\tt3.rgb, c4\r\n"
+        "  lrp\t\tr0, t3.a, c2, c1\r\n"
+        "  dp3_sat\tr0, r0, t2\r\n"
+        "  mul\t\tr0, r0, t3.a\r\n"
+        "  mul_x2\t\tr0, r0, c3\r\n"
+        "  mad\t\tr0, t3, t2.a, r0\r\n"
+        "  mul_x2\t\tr0, r0, v0\r\n"
+        "  mad\t\tr0, t3, c0, r0\r\n";
+    char ps12[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  dp3_sat\tr0, t0_bx2, t1_bx2\r\n"
+        "  mad\t\tr0, r0, v0, c5\r\n"
+        "  mul_x2\tr0, r0, t3\r\n";
+    ID3DXBuffer *code;
+
+    g_PShadere088b8 = 0;
+    g_PShadere088bc = 0;
+    g_PShadere0c990 = 0;
+    g_PShadere0c970 = 0;
+    g_PShadere0c96c = 0;
+    g_PShadere0c954 = 0;
+    g_PShadere0ca30 = 0;
+    g_PShadere0ca2c = 0;
+    g_PShadere088c0 = 0;
+    g_PShadere08910 = 0;
+    g_PShadere0c964 = 0;
+    g_PShadere0c984 = 0;
+    g_PShadere08924 = 0;
+    g_PShadere088e0 = 0;
+    if (!CAPSINT(g_ShaderCaps, 0x50))
+        return;
+    code = 0;
+    D3DXAssembleShader(ps0, sizeof(ps0) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere088b8);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps2, sizeof(ps2) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere088bc);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps1, sizeof(ps1) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c990);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps3, sizeof(ps3) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c970);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps4, sizeof(ps4) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c96c);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps5, sizeof(ps5) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c954);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps6, sizeof(ps6) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0ca30);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps7, sizeof(ps7) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere088c0);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps8, sizeof(ps8) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere08910);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps9, sizeof(ps9) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c964);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps10, sizeof(ps10) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere0c984);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps11, sizeof(ps11) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere08924);
+    code->Release();
+    code = 0;
+    D3DXAssembleShader(ps12, sizeof(ps12) - 1, 0, 0, &code, 0);
+    dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PShadere088e0);
+    code->Release();
+}
+
+// 0x533940 (near: retail keeps 0 and 2 in registers): the materials of the models that the shaders draw: colour
+// materials, the materials of the permutations of two and three stages,
+// and the materials that gpm.cpp's RestoreModelShaders gives to the
+// shaders (0xe0c978, 0xe0ca34, 0xe088ac, 0xe08928, 0xe0ca58).
+void RestoreShaderMaterials(void)
+{
+    GPERMDATA p;
+    GSTAGEDESC d;
+
+    g_ShaderMate0c968 = Ghw_NewColorMaterial(0x11, 0x120600);
+    g_ShaderMate088cc = Ghw_NewColorMaterial(0x12, 0x120600);
+    g_ShaderMate08914 = Ghw_NewColorMaterial(0x11, 0x120622);
+    g_ShaderMate08920 = Ghw_NewColorMaterial(0x12, 0x120622);
+    g_ShaderMate0c968->SetStage(0, 0x11, 2);
+    g_ShaderMate088cc->SetStage(0, 0x11, 2);
+    g_ShaderMate08914->SetStage(0, 0x11, 2);
+    g_ShaderMate08920->SetStage(0, 0x11, 2);
+    memset(&p, 0, sizeof(p));
+    p.color[0] = 2;
+    p.color[1] = 2;
+    p.color[2] = 1;
+    p.color[3] = 0;
+    p.stage0.state[0] = 4;
+    p.stage0.state[2] = 2;
+    p.stage0.state[3] = 0;
+    p.stage0.state[4] = 4;
+    p.stage0.state[6] = 2;
+    p.stage0.state[7] = 0;
+    p.stage1.state[0] = 4;
+    p.stage1.state[2] = 2;
+    p.stage1.state[3] = 1;
+    p.stage1.state[4] = 4;
+    p.stage1.state[6] = 0x22;
+    p.stage1.state[7] = 1;
+    g_ShaderMate08900 = Ghw_NewColorStageMaterial(0x11, 1, 0, 0, (GPERM *)&p, 0x120000);
+    g_ShaderMate088b0 = Ghw_NewColorStageMaterial(0x12, 1, 0, 0, (GPERM *)&p, 0x120000);
+    p.color[3] = 1;
+    p.color[1] = 2;
+    p.color[2] = 2;
+    g_ShaderMate0ca54 = Ghw_NewColorStageMaterial(0x11, 1, 0, 0, (GPERM *)&p, 0x120000);
+    g_ShaderMate0889c = Ghw_NewColorStageMaterial(0x12, 1, 0, 0, (GPERM *)&p, 0x120000);
+    g_ShaderMate08900->SetStage(0, 0x11, 2);
+    g_ShaderMate08900->SetStage(1, 2, 0);
+    g_ShaderMate088b0->SetStage(0, 0x11, 2);
+    g_ShaderMate088b0->SetStage(1, 2, 0);
+    g_ShaderMate0ca54->SetStage(0, 0x11, 2);
+    g_ShaderMate0ca54->SetStage(1, 2, 0);
+    g_ShaderMate0889c->SetStage(0, 0x11, 2);
+    g_ShaderMate0889c->SetStage(1, 2, 0);
+    memset(&d, 0, sizeof(d));
+    d.color[0] = 3;
+    d.color[1] = 9;
+    d.color[2] = 1;
+    d.color[3] = 1;
+    d.stage0.state[0] = 2;
+    d.stage0.state[2] = 2;
+    d.stage0.state[3] = 0;
+    d.stage0.state[4] = 2;
+    d.stage0.state[6] = 2;
+    d.stage0.state[7] = 0;
+    d.stage1.state[0] = 4;
+    d.stage1.state[2] = 2;
+    d.stage1.state[3] = 1;
+    d.stage1.state[4] = 7;
+    d.stage1.state[6] = 2;
+    d.stage1.state[7] = 1;
+    d.stage2.state[0] = 2;
+    d.stage2.state[2] = 1;
+    d.stage2.state[3] = 1;
+    d.stage2.state[4] = 7;
+    d.stage2.state[6] = 0;
+    d.stage2.state[7] = 1;
+    g_VShadere0c978 = (DWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
+    ((GMaterial *)g_VShadere0c978)->SetColors(8, 9, 0, 0);
+    ((GMaterial *)g_VShadere0c978)->Set44(1, 0, 0, 0);
+    ((GMaterial *)g_VShadere0c978)->SetStage(0, 0xc, 0xa);
+    ((GMaterial *)g_VShadere0c978)->SetStage(1, 0xc, 0xb);
+    g_VShadere0ca34 = (DWORD)Ghw_NewStageMaterial2(0, 0, &d, 0x1100000);
+    ((GMaterial *)g_VShadere0ca34)->SetColors(8, 9, 0, 0);
+    ((GMaterial *)g_VShadere0ca34)->Set44((BYTE *)0);
+    ((GMaterial *)g_VShadere0ca34)->SetStage(0, 1, 0);
+    ((GMaterial *)g_VShadere0ca34)->SetStage(1, 1, 0);
+    g_VShadere088ac = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 7);
+    ((GMaterial *)g_VShadere088ac)->Set44(1, 0, 0, 0);
+    ((GMaterial *)g_VShadere088ac)->SetStage(1, 0xc, 0xc);
+    g_VShadere08928 = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60651, 2);
+    ((GMaterial *)g_VShadere08928)->Set44(1, 0, 0, 0);
+    ((GMaterial *)g_VShadere08928)->SetStage(1, 0xc, 0xc);
+    g_VShadere0ca58 = (DWORD)Ghw_NewColorMaterial2(1, 0x19, 0x60630, 2);
+    ((GMaterial *)g_VShadere0ca58)->Set44(1, 0, 0, 0);
+    ((GMaterial *)g_VShadere0ca58)->SetStage(1, 0xc, 0xc);
 }

@@ -477,6 +477,11 @@ Sources: `src/dfbhd/`.
   bands only. The third band reads two colours from the stack that are
   not set.
 
+* `InitLightShaders` (0x50c2b0, `lights.cpp`) fills a cube of 32 x 32 x
+  32 texels (128 KiB) on the stack that nothing uses. It also does not
+  release the buffer of the code of its pixel shader (no
+  `code->Release()`, which `InitPixelShaders` 0x5334c0 has).
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

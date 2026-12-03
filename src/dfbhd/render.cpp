@@ -37,8 +37,8 @@ int g_ObjectMasks[0x4b1];                                    // 0xdc3e54
 // A view through a portal of the render (0x14 bytes, at 0xdc5118): the
 // views are drawn in the order of their distance, the farthest first.
 struct RVIEW {
-    int unknown00;
-    int unknown04;
+    OBJECT *obj;                                // +0x00
+    char *part;                                 // +0x04, the part of the model (0x3c bytes)
     int dist;                                   // +0x08
     int unknown0c;
     int unknown10;
@@ -47,7 +47,7 @@ struct RVIEW {
 int g_NumViews;                                              // 0xdc3e50
 RVIEW g_Views[0x80];                                         // 0xdc5118 (?)
 int g_d99164;                                                // 0xd99164
-int g_d99168;                                                // 0xd99168
+int g_d99168;                                                // 0xd99168, the size of g_RenderList
 int g_d99214;                                                // 0xd99214
 int g_d99338;                                                // 0xd99338
 int g_d99210;                                                // 0xd99210
@@ -163,7 +163,12 @@ void FindHulls(void);                                        // 0x4f3a30 (render
 void DrawHulls(void);                                        // 0x4f3cf0 (render1.h)
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
 void DrawParticles(void);                                    // 0x55cac0 (ptlfiles.cpp)
-void Unknown523810(void);                                    // 0x523810
+void DrawRenderList(void);                                   // 0x523810
+void SetUnknownb7fefc(float v);                              // 0x4fedb0 (mdtcache.cpp: an int there)
+void PushGMatrix(D3DXMATRIX *m);                             // 0x4f8fd0 (render1.h: MATRIX)
+void SetGSys3(void (*fn)(OBJECT *obj), OBJECT *obj, int c);  // 0x4f9040 (render1.h: int)
+void PopGState(void);                                        // 0x4f8f80 (render1.h)
+void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render1.h)
 void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
 int DepthAt(int x, int y, int z);                      // 0x540c80 (P11)
@@ -171,9 +176,16 @@ void Unknown523c30(void);                                    // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
-void Unknown525800(int flags);                               // 0x525800
+void AddViewObjects(int flags);                              // 0x525800
+int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
+void MatrixRow3(MATRIX *m, VECTOR *v);                       // 0x55e330 (fixmath.cpp)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+int PointHidden(VECTOR *p, int h);                           // 0x543370 (tiles.cpp)
+void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
 void Unknown524c70(void);                                    // 0x524c70
-void Unknown525c20(OBJECT *objs, int n, int flags, int a);   // 0x525c20
+void AddObjects(OBJECT *objs, int n, int flags, int defflags); // 0x525c20
+int PlayerCanFire(OBJECT *obj);                              // 0x488920 (player.cpp)
+struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
 void DrawFontText2(struct GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0 (render1.h)
 void Unknown5382e0(...);                                     // 0x5382e0 (folded empty function; render1.h)
 void Unknown4fcb70(void *l);                                 // 0x4fcb70 (texcache.cpp; render1.h: int)
@@ -672,6 +684,127 @@ void FindVehicleParts(void)
     }
 }
 
+// An object in the list of the objects to draw (0x18 bytes, at 0xdac750;
+// g_d99168 counts them).
+struct RENTRY {
+    OBJECT *obj;                                // +0x00
+    int frame;                                  // +0x04, g_715ac0
+    int clip;                                   // +0x08, the clip flags
+    short x;                                    // +0x0c, the place in the view
+    short y;                                    // +0x0e
+    int z;                                      // +0x10
+    int flags;                                  // +0x14, 1: draw it in two passes (it has views)
+};
+RENTRY g_RenderList[4000];                                   // 0xdac750
+extern int g_ShadowDetail;                                   // 0x9f20c4
+extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
+// The lowest z of a mesh (MESH +0x28).
+#define MESHMINZ(m) (*(int *)((char *)(m) + 0x28))
+#define MESHMAXZ(m) (*(int *)((char *)(m) + 0x2c))
+
+// 0x523810 (near: retail reads the number of the parts of the type
+// again, and puts the block of the two passes after the loop): draws the objects of the list, with the shadows that fall on
+// them. An object with the flag 1 is drawn in two passes (the part 0 in
+// the lights of the objects, then the other parts in the lights of the
+// world).
+void DrawRenderList(void)
+{
+    RENTRY *e;
+    OBJECT *obj;
+    OBJECT *lit;
+    MODEL *model;
+    VECTOR min, max;
+    int t0, u0, v0;
+    int t1, u1, v1;
+    int mask;
+    int pass;
+    int reflect;
+    int last;
+    int bits;
+    int i, k;
+    unsigned int held;
+    int r;
+
+    g_HiddenParts = 0;
+    SetObjectLight();
+    SetUnknownb7fefc(1.0f);
+    for (i = 0; i < g_d99168; i++) {
+        e = &g_RenderList[i];
+        obj = e->obj;
+        if (!obj)
+            continue;
+        mask = g_ObjectMasks[obj - g_Objects2];
+        if (OBJBYTE(obj->def, 0x791))
+            mask |= -1 << OBJBYTE(obj->def, 0x791);
+        model = obj->model;
+        SetLightView((int)obj, 0);
+        for (pass = 0; pass < 2; pass++) {
+            if (e->flags & 1) {
+                if (pass) {
+                    g_HiddenParts = ~mask | 1;
+                    SetWorldLight();
+                } else {
+                    g_HiddenParts = ~mask | 0xfffffffe;
+                    SetObjectLight();
+                }
+            } else {
+                if (pass)
+                    continue;
+                g_HiddenParts = ~mask;
+                SetObjectLight();
+            }
+            reflect = 0;
+            if (g_Reflecting && MESHMINZ(model->mesh) + obj->pos.z < g_Sky.water - 0x4000) {
+                PushGMatrix(&g_ReflectMatrix);
+                reflect = 1;
+            }
+            SetGSys3(DrawPlayerIn, obj, 0);
+            r = obj->radius;
+            min.x = obj->pos.x - r;
+            min.y = obj->pos.y - r;
+            min.z = obj->pos.z - r;
+            max.x = r + obj->pos.x;
+            max.y = r + obj->pos.y;
+            max.z = obj->pos.z + r;
+            if (g_ShadowDetail > 1 && !reflect) {
+                if (FindLitShadows(&obj->pos, r)) {
+                    SetBoxLights(&min, &max);
+                    DrawObject(obj, e->frame, e->clip);
+                    DisableFoundLights();
+                    ShadowLightsOff();
+                    last = pass > 0;
+                    while (NextLitShadow(&lit, last)) {
+                        if (pass > 0) {
+                            bits = 0;
+                            for (k = 0; k < 4; k++) {
+                                held = OBJINT(lit, 0x234 + k * 4);
+                                if (held && &g_Objects2[held >> 20] == obj)
+                                    bits |= 1 << ((held >> 12) & 0x1f);
+                            }
+                            g_HiddenParts = ~(bits & mask) | 1;
+                        }
+                        GetGClip(&t0, &u0, &v0);
+                        DrawObject(obj, e->frame, e->clip);
+                        GetGClip(&t1, &u1, &v1);
+                        g_da0744 += t1 - t0;
+                        g_d96910++;
+                    }
+                    ShadowLightsOn();
+                } else {
+                    SetBoxLights(&min, &max);
+                    DrawObject(obj, e->frame, e->clip);
+                }
+            } else {
+                SetBoxLights(&min, &max);
+                DrawObject(obj, e->frame, e->clip);
+                if (reflect)
+                    PopGState();
+            }
+        }
+    }
+    SetLightView(0, 0);
+}
+
 // 0x523b50: the lights of obj: those of the vehicle that holds it, or
 // those of its place.
 // near: the registers of the arguments of 0x540c80 and of the last sum.
@@ -922,7 +1055,7 @@ void DrawWorld(RCAMERA *cam, int a)
     if (g_Unknown715720 & 0x100000)
         DrawRainSplashes();
     FlushObjects();
-    Unknown523810();
+    DrawRenderList();
     Unknown523c30();
     DrawHulls();
     SetObjectLight();
@@ -969,7 +1102,7 @@ void RenderViews(int a)
     g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / g_Viewport.width);
     if (g_ShotFlags)
         g_RenderScale = 4.0f;
-    Unknown525800(0x2000000);
+    AddViewObjects(0x2000000);
     n = g_NumViews;
     for (i = 0; i < n; i++) {
         for (j = 0; j < g_NumViews - 1; j++) {
@@ -984,13 +1117,13 @@ void RenderViews(int a)
         g_NumViews = 14;
     Unknown524c70();
     if (!a) {
-        Unknown525c20(g_Objects2, g_NumObjects2, 0x2000000, 0);
-        Unknown525c20(g_Objects, g_NumObjects, 0x2000000, 0);
-        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0x2000000, 0);
+        AddObjects(g_Objects2, g_NumObjects2, 0x2000000, 0);
+        AddObjects(g_Objects, g_NumObjects, 0x2000000, 0);
+        AddObjects(g_ObjectsB, g_NumObjectsB, 0x2000000, 0);
     } else {
-        Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
-        Unknown525c20(g_Objects, g_NumObjects, 0, 0);
-        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+        AddObjects(g_Objects2, g_NumObjects2, 0, 0);
+        AddObjects(g_Objects, g_NumObjects, 0, 0);
+        AddObjects(g_ObjectsB, g_NumObjectsB, 0, 0);
     }
 }
 
@@ -1008,7 +1141,7 @@ void DrawReflection(void)
     g_ReflectMatrix._44 = 1.0f;
     g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
     g_Reflecting = 1;
-    Unknown523810();
+    DrawRenderList();
     Unknown523c30();
     FlushObjects();
     if (g_Detail >= 3) {
@@ -1054,7 +1187,7 @@ void RenderFrame(void)
     g_d99168 = 0;
     g_d99214 = 0;
     g_NumViews = 0;
-    Unknown525800(0);
+    AddViewObjects(0);
     n = g_NumViews;
     for (i = 0; i < n; i++) {
         for (j = 0; j < g_NumViews - 1; j++) {
@@ -1068,9 +1201,9 @@ void RenderFrame(void)
     if (g_NumViews > 14)
         g_NumViews = 14;
     Unknown524c70();
-    Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
-    Unknown525c20(g_Objects, g_NumObjects, 0, 0);
-    Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+    AddObjects(g_Objects2, g_NumObjects2, 0, 0);
+    AddObjects(g_Objects, g_NumObjects, 0, 0);
+    AddObjects(g_ObjectsB, g_NumObjectsB, 0, 0);
     Unknown5382e0();
     FindVisibleScars();
     FindHulls();
@@ -1191,6 +1324,274 @@ void SetObjectBounds(OBJECT *obj)
     OBJINT(obj, 0x274) = RenderSqrt(RenderLenSq(ex, ey, ez)) << 12;
 }
 
+// The soldiers to draw in this frame (g_d99164 counts them).
+RENTRY g_RenderSoldiers[0x1aa];                              // 0xd96960
+#define OBJWEAPON(o) OBJINT(o, 0x178)
+#define OBJWEAPONMODEL(o) OBJINT(o, 0x170)
+#define WEAPONDEFMODEL(d) (*(int *)((char *)(d) + 0xc8))
+
+// 0x525c20: the n objects from objs (with all the flags flags, their types
+// with all the flags defflags) that the camera can see: the soldiers
+// (category 3) into g_RenderSoldiers with the model of their weapon, the
+// other objects (not the buildings) into g_RenderRounds. An object that
+// another object holds is drawn only when that part is drawn. With the
+// flag 0x2000000 (the views) the vehicles of some kinds under the water
+// are not drawn.
+void AddObjects(OBJECT *objs, int n, int flags, int defflags)
+{
+    OBJECT *obj = objs;
+    VECTOR c;
+    VECTOR v;
+    D3DXVECTOR3 eye;
+    MATRIX m;
+    MODEL *model;
+    int test;
+    int r;
+    int clip;
+    int vis;
+    int k;
+    int i;
+    unsigned int *h;
+    OBJECT *o;
+    struct WEAPONDEF *w;
+    int height;
+    unsigned char t;
+
+    c.x = 0;
+    c.y = 0;
+    c.z = 0;
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
+    test = (unsigned)((char)~g_9f371c & 2) >> 1;
+    for (i = n; i > 0; i--, obj++) {
+        if (!obj->used)
+            continue;
+        if (obj->flags & 2)
+            continue;
+        model = obj->model;
+        if (!model)
+            continue;
+        if (flags && (obj->flags & flags) != flags)
+            continue;
+        r = obj->radius;
+        if (abs(obj->pos.x - ((VECTOR *)(g_Camera + 4))->x) > r + g_Sky.fogdist)
+            continue;
+        if (abs(obj->pos.y - ((VECTOR *)(g_Camera + 4))->y) > r + g_Sky.fogdist)
+            continue;
+        if (defflags) {
+            if (!obj->def)
+                continue;
+            if ((obj->def->flags & defflags) != defflags)
+                continue;
+        }
+        if (OBJHELD(obj)) {
+            vis = 0;
+            h = &OBJHELD(obj);
+            for (k = 4; k; k--, h++) {
+                if (*h) {
+                    o = &g_Objects2[*h >> 20];
+                    if (g_ObjectMasks[o - g_Objects2] & (1 << ((*h >> 12) & 0x1f)))
+                        vis = 1;
+                }
+            }
+            if (!vis)
+                continue;
+        }
+        if (obj->def->category == 5)
+            continue;
+        if (obj->def->category == 3) {
+            TransformPoint((MATRIX *)(g_Camera + 0xbc), &obj->pos, &v);
+            if (abs(v.x) >= g_Sky.fogdist + r)
+                continue;
+            clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+            if (clip == 1)
+                continue;
+            if (g_715ac0 <= 0xc000)
+                continue;
+            if (!(flags & 0x2000000)) {
+                if (OBJBYTE(obj, 0x127)) {
+                    OBJBYTE(obj, 0x127)--;
+                } else {
+                    if (test && !PointHidden(&obj->pos, r))
+                        continue;
+                    OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+                }
+            }
+            if (obj == g_PlayerState.player)
+                OBJWEAPONMODEL(obj) = 0;
+            if (OBJWEAPON(obj) && PlayerCanFire(obj) && (w = WeaponDef(OBJWEAPON(obj))) != 0)
+                OBJWEAPONMODEL(obj) = WEAPONDEFMODEL(w);
+            else
+                OBJWEAPONMODEL(obj) = 0;
+            g_RenderSoldiers[g_d99164].obj = obj;
+            g_RenderSoldiers[g_d99164].frame = g_715ac0;
+            g_RenderSoldiers[g_d99164].clip = clip;
+            g_RenderSoldiers[g_d99164].x = (short)(v.x >> 16);
+            g_RenderSoldiers[g_d99164].y = (short)(v.y >> 16);
+            g_RenderSoldiers[g_d99164].z = v.z;
+            g_d99164++;
+            continue;
+        }
+        if (!OBJINT(obj, 0x274))
+            SetObjectBounds(obj);
+        r = OBJINT(obj, 0x274);
+        PlaceMatrix(&m, &obj->place);
+        TransformPoint(&m, (VECTOR *)((char *)obj + 0x268), &c);
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &c, &v);
+        if (abs(v.x) >= g_Sky.fogdist + r)
+            continue;
+        clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+        if (clip == 1)
+            continue;
+        if (!(flags & 0x2000000)) {
+            if (OBJBYTE(obj, 0x127)) {
+                OBJBYTE(obj, 0x127)--;
+            } else {
+                if (test && !PointHidden(&c, r))
+                    continue;
+                OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+            }
+        } else if (obj->def->category == 1) {
+            height = MESHMAXZ(model->mesh) - MESHMINZ(model->mesh);
+            t = OBJBYTE(obj->def, 0x166);
+            if (t == 3 || t == 4) {
+                if (c.z - g_Sky.water < height >> 1)
+                    continue;
+            } else if (t < 5 || t > 8) {
+                if (c.z - g_Sky.water < -height)
+                    continue;
+            }
+        }
+        g_RenderRounds[g_d99214].obj = obj;
+        g_RenderRounds[g_d99214].unknown04 = g_715ac0;
+        g_RenderRounds[g_d99214].clip = clip;
+        g_RenderRounds[g_d99214].x = (short)(v.x >> 16);
+        g_RenderRounds[g_d99214].y = (short)(v.y >> 16);
+        g_RenderRounds[g_d99214].z = v.z;
+        g_d99214++;
+    }
+}
+
+// A part of a model of a building that is a view (a portal): its kind
+// (+0x00: 0 or 1), its centre (+0x04), its radius (+0x10) and the scale
+// of its distance (+0x2c).
+#define VIEWPART_POS(p) ((float *)((p) + 0x04))
+#define VIEWPART_RADIUS(p) (*(float *)((p) + 0x10))
+#define VIEWPART_SCALE(p) (*(float *)((p) + 0x2c))
+
+// 0x525800: the objects of g_Objects2 (with all the flags flags) that the
+// camera can see: into the list of the objects to draw; the buildings
+// (category 5) out of the range of the hidden ones (a random delay of 16
+// to 23 frames before the next test); the views of their models that are
+// near enough into the list of the views.
+void AddViewObjects(int flags)
+{
+    OBJECT *obj = g_Objects2;
+    int n = g_NumObjects2;
+    VECTOR c;
+    VECTOR v;
+    VECTOR w;
+    D3DXVECTOR3 eye;
+    D3DXVECTOR3 p, t;
+    MATRIX m;
+    D3DXMATRIX fm;
+    int test;
+    int dx, dy;
+    int r;
+    int clip;
+    RENTRY *e;
+    RVIEW *rv;
+    char *part;
+    int i, off;
+    float f;
+    float ex, ey, ez;
+
+    c.x = 0;
+    c.y = 0;
+    c.z = 0;
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
+    test = (unsigned)((char)~g_9f371c & 2) >> 1;
+    for (; n > 0; n--, obj++) {
+        if (!obj->used)
+            continue;
+        dx = abs(obj->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        if (dx > obj->radius + g_Sky.fogdist)
+            continue;
+        dy = abs(obj->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        if (dy > obj->radius + g_Sky.fogdist)
+            continue;
+        if (!obj->def)
+            continue;
+        if (flags && (obj->def->flags & flags) != flags)
+            continue;
+        if (obj->def->category != 5)
+            continue;
+        if (!obj->model)
+            continue;
+        if (!OBJINT(obj, 0x274))
+            SetObjectBounds(obj);
+        r = OBJINT(obj, 0x274);
+        PlaceMatrix(&m, &obj->place);
+        TransformPoint(&m, (VECTOR *)((char *)obj + 0x268), &c);
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &c, &v);
+        if (abs(v.x) >= g_Sky.fogdist + r)
+            continue;
+        clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+        if (clip == 1)
+            continue;
+        if (!(flags & 0x2000000)) {
+            if (OBJBYTE(obj, 0x127)) {
+                OBJBYTE(obj, 0x127)--;
+            } else {
+                if (test && !PointHidden(&c, r))
+                    continue;
+                OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+            }
+        }
+        e = &g_RenderList[g_d99168++];
+        e->obj = obj;
+        e->clip = clip;
+        e->frame = g_715ac0;
+        e->x = (short)(v.x >> 16);
+        e->y = (short)(v.y >> 16);
+        e->z = v.z;
+        e->flags = 0;
+        if (dx >= 0xfa0000 || dy >= 0xfa0000 || g_NumViews >= 0x80)
+            continue;
+        if (!MODELPARTS(obj->model))
+            continue;
+        FPlaceMatrix(&fm, &obj->place);
+        for (i = 0, off = 0; i < MODELNUMPARTS(obj->model); i++, off += 0x3c) {
+            part = MODELPARTS(obj->model) + off;
+            if (*part)
+                e->flags = 1;
+            if (*part != 0 && *part != 1)
+                continue;
+            t.x = fm._31 * VIEWPART_POS(part)[2] + fm._11 * VIEWPART_POS(part)[0] + fm._21 * VIEWPART_POS(part)[1] + fm._41;
+            t.y = fm._32 * VIEWPART_POS(part)[2] + fm._12 * VIEWPART_POS(part)[0] + fm._22 * VIEWPART_POS(part)[1] + fm._42;
+            t.z = fm._33 * VIEWPART_POS(part)[2] + fm._13 * VIEWPART_POS(part)[0] + fm._23 * VIEWPART_POS(part)[1] + fm._43;
+            p = t;
+            D3DToVec(&w, &p);
+            TransformPoint((MATRIX *)(g_Camera + 0xbc), &w, &w);
+            if (ClipSphere((struct VIEW *)g_Camera, &w, (int)(VIEWPART_RADIUS(part) * 65536.0f)) == 1)
+                continue;
+            ex = p.x - eye.x;
+            ey = p.y - eye.y;
+            ez = p.z - eye.z;
+            f = VIEWPART_RADIUS(part) * VIEWPART_RADIUS(part) / (ez * ez + ey * ey + ex * ex);
+            if (f > 0.01f) {
+                rv = &g_Views[g_NumViews];
+                rv->obj = obj;
+                rv->part = part;
+                rv->dist = (int)(f * VIEWPART_SCALE(part) * 16777216.0f);
+                rv->unknown0c = 0;
+                rv->unknown10 = 0;
+                if (++g_NumViews >= 0x80)
+                    break;
+            }
+        }
+    }
+}
+
 // 0x526060
 void ClearRenderItems(void)
 {
@@ -1241,6 +1642,151 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
     }
 }
 
+extern "C" {
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
+EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0 (ptlfiles.cpp)
+void SetEffectDir(EFFECT *effect, VECTOR *pos, int a);       // 0x55d210 (ptlfiles.cpp: two arguments there)
+void StopEffect2(EFFECT *effect);                            // 0x55d250 (ptlfiles.cpp)
+void TerrainFn543500(int x, int y, int c, float strength);   // 0x543500 (tiles.cpp): a splash
+}
+// The effects of the wash of the rotors (ptlfiles.cpp: Effect_RwDust,
+// Effect_RwWater, Effect_RwSnow, Effect_RwGrass and 0xe91e44).
+extern int g_LodMin;                                         // 0xe91e34, Effect_RwDust
+extern int g_Effect_RwWater;                                 // 0xe91e38
+extern int g_Effect_RwSnow;                                  // 0xe91e3c
+extern int g_Effect_RwGrass;                                 // 0xe91e40
+extern int g_LodMax;                                         // 0xe91e44
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+
+extern int g_9f20d4;                                         // 0x9f20d4
+
+// 0x5261a0: the wash of the rotors of the items of the render (strength d
+// at least 0x2000) near the camera: dust, water, snow or grass where
+// random rays down the axis of the rotor meet the ground, and splashes on
+// the water under it.
+void RenderItemWash(void)
+{
+    RITEM *r;
+    int frame;
+    int i, k;
+    int dx, dy, dist;
+    int strength, n;
+    int a;
+    int rad;
+    int s, c;
+    VECTOR p;
+    int ax, ay, az;
+    int half;
+    int steps;
+    int g;
+    int kind;
+    VECTOR q;
+    float f;
+
+    if (!g_9f20d4 || g_Unknown7c72bc || g_Unknown7c72c0)
+        return;
+    frame = g_Frame;
+    for (i = 0; i < g_NumRenderItems; i++) {
+        r = &g_RenderItems[i];
+        if (r->d < 0x2000)
+            continue;
+        if (frame - r->time > 15)
+            r->d /= 2;
+        dx = abs(r->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        dy = abs(r->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        if (dx > dy)
+            dist = dx + (dy >> 1);
+        else
+            dist = dy + (dx >> 1);
+        if (dist > 0x2200000)
+            continue;
+        if (dist < 0x200000)
+            strength = r->d;
+        else
+            strength = r->d - ((dist - 0x200000) >> 9);
+        n = ((RandomD() & 0x7fff) + strength) >> 15;
+        a = (RandomD() + (frame << 14)) << 12;
+        for (k = n; k > 0; k--) {
+            a -= 0x80000000;
+            rad = r->b - 0x60000;
+            rad = FixedMul(RandomD(), rad) + 0x50000;
+            SinCos2(a, &s, &c);
+            p.x = FixedMul22(c, rad);
+            p.y = FixedMul22(s, rad);
+            p.z = 0;
+            TransformPoint(&r->m, &p, &p);
+            ax = -r->m.m[8] >> 6;
+            ay = -r->m.m[9] >> 6;
+            az = -r->m.m[10] >> 6;
+            half = r->radius >> 1;
+            steps = (FixedMul(RandomD(), half) + (r->radius >> 1)) >> 16;
+            for (; steps > 0; steps--) {
+                p.x += ax;
+                p.y += ay;
+                p.z += az;
+                g = GroundZ(p.x, p.y);
+                if (g < g_Sky.water)
+                    g = g_Sky.water;
+                if (g > p.z)
+                    break;
+            }
+            if (steps <= 0)
+                continue;
+            p.x -= ax;
+            p.y -= ay;
+            g_NumRenderItems2 = i | 0x8000;
+            p.z += 0x1c000 - az;
+            if (g == g_Sky.water) {
+                kind = g_Effect_RwWater;
+            } else {
+                switch (TerrainTypeAt(p.x, p.y)) {
+                case 2:
+                    kind = g_Effect_RwGrass;
+                    break;
+                case 3:
+                    kind = g_Effect_RwSnow;
+                    break;
+                case 5:
+                    kind = g_LodMax;
+                    break;
+                default:
+                    kind = g_LodMin;
+                    break;
+                }
+            }
+            if (kind != r->unknown84) {
+                if (r->unknown80)
+                    StopEffect2((EFFECT *)r->unknown80);
+                r->unknown80 = 0;
+                if (kind > 0)
+                    r->unknown80 = (int)SpawnEffect(0, 0, &p, kind);
+                r->unknown84 = kind;
+            }
+            q = p;
+            if (r->unknown80)
+                SetEffectDir((EFFECT *)r->unknown80, &q, 0);
+            g_NumRenderItems2 = 0;
+        }
+        if (g_Sky.water && !(g_Frame & 7)) {
+            ax = -r->m.m[8] >> 6;
+            ay = -r->m.m[9] >> 6;
+            dist = r->pos.z - g_Sky.water;
+            p.x = r->pos.x + FixedMul(ax, dist);
+            p.y = r->pos.y + FixedMul(ay, dist);
+            f = 1.0f - (float)dist / r->radius;
+            if (f > 1.0f)
+                f = 1.0f;
+            else if (f <= 0.0f)
+                continue;
+            TerrainFn543500(p.x, p.y, 0, f);
+        }
+    }
+}
+
 // 0x526550 (near: VC6 folds p->z - (pos.z - k) into p->z - pos.z + k;
 // retail computes the point on the axis first): the item of the render
 // whose box holds p and whose axis
@@ -1286,6 +1832,85 @@ int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
         }
     }
     return 0;
+}
+
+// 0x526780 (near: as FindRenderItemAxis, VC6 folds p->z - (pos.z - k)):
+// the push of the item id (a rotor) on the point p, near its
+// axis (the third row of its matrix): down near the axis, away from the
+// axis further out. The point stays over the ground and over the water.
+void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
+{
+    int i;
+    RITEM *r;
+    int ax, ay, az;
+    int t;
+    int x, y, z;
+    int d;
+    int k;
+    int f;
+    int ground;
+    VECTOR v;
+    VECTOR n;
+
+    i = id & 0x7fff;
+    r = &g_RenderItems[i];
+    if (!g_9f20d4 || i >= g_NumRenderItems || r->d < 0x2000
+        || p->x < r->min.x || p->y < r->min.y || p->z < r->min.z
+        || p->x > r->max.x || p->y > r->max.y || p->z > r->max.z)
+        return;
+    ax = -r->m.m[8] >> 6;
+    ay = -r->m.m[9] >> 6;
+    az = -r->m.m[10] >> 6;
+    t = -FixedMul(ax, p->x) - FixedMul(ay, p->y) - FixedMul(az, p->z)
+        + FixedMul(ax, r->pos.x) + FixedMul(ay, r->pos.y) + FixedMul(az, r->pos.z);
+    x = r->pos.x - FixedMul(ax, t);
+    y = r->pos.y - FixedMul(ay, t);
+    z = r->pos.z - FixedMul(az, t);
+    v.x = p->x - x;
+    v.y = p->y - y;
+    v.z = p->z - z;
+    d = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
+    if (d > 0x100) {
+        k = FixedDiv(0x10000, d);
+        n.x = FixedMul(v.x, k);
+        n.y = FixedMul(v.y, k);
+        n.z = FixedMul(v.z, k);
+    } else {
+        n.x = v.x << 4;
+        n.y = v.y << 4;
+        n.z = v.z << 4;
+    }
+    ground = GroundZ(p->x, p->y) + 0x1c000;
+    if (g_Sky.water + 0x1c000 > ground)
+        ground = g_Sky.water + 0x1c000;
+    if (d < r->b) {
+        if (t < r->radius >> 1) {
+            f = (abs(t) << 8) / r->radius;
+            force->z -= f > 0xff ? 0 : FixedMul((0x100 - f) << 3, r->d);
+        }
+        if (force->z > 0)
+            force->z -= 0x400;
+        p->z -= 0x1000;
+        if (p->z + force->z <= ground) {
+            p->z = ground;
+            force->z = 0;
+            force->x += FixedMul(n.x, r->d) >> 6;
+            force->y += FixedMul(n.y, r->d) >> 6;
+        } else {
+            force->x += FixedMul(n.x, r->d) >> 8;
+            force->y += FixedMul(n.y, r->d) >> 8;
+        }
+    } else if (d < r->c) {
+        force->x = force->x - (force->x >> 4) - (n.x >> 7);
+        force->y = force->y - (force->y >> 4) - (n.y >> 7);
+        if (force->z < 0x800)
+            force->z += 0x80;
+    }
+    if (p->z <= ground) {
+        p->z = ground;
+        if (force->z < 0)
+            force->z = 0;
+    }
 }
 
 // 0x526b00: the item of the render (an id: index | 0x8000) whose box holds
@@ -1353,7 +1978,6 @@ RITEM *FindRenderItemNear(VECTOR *p, int range)
     return found;
 }
 
-extern int g_9f20d4;                                         // 0x9f20d4
 
 // 0x526d20: the push of the item id (a rotor) on the point p: the force
 // (x and y away from the axis, z down) and the strength. The point stays

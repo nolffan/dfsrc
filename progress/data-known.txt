@@ -86,8 +86,6 @@ dfbhd.exe	retail	\r\n\tmov oD1, c10.z
 dfbhd.exe	retail	\r\n\tmov oD1, c22.xyz
 dfbhd.exe	retail	\r\n\tmov oD1, c8
 dfbhd.exe	retail	\r\n\tmul\t\tr6.xyz,\tr6.xyz,\tc14.xxxy
-dfbhd.exe	retail	\r\n  ps.1.1\r\n\r\n  tex t0\r\n  texm3x3pad   t1, t0_bx2\r\n  texm3x3pad   t2, t0_bx2\r\n  texm3x3vspec t3, t0_bx2\r\n\r\n  mov r0, t3
-dfbhd.exe	retail	\r\n  ps.1.1\r\n\r\n  tex t0\r\n  texm3x3pad   t1, t0_bx2\r\n  texm3x3pad   t2, t0_bx2\r\n  texm3x3vspec t3, t0_bx2\r\n\r\n  mov r0, t3\r\n  mul r0, r0, c4
 dfbhd.exe	retail	           L1 chip cache: %iK/%iK (code/data)\n           L2 chip cache: %iK\n
 dfbhd.exe	retail	           Page File: %4iMb  (%iMb available)\n
 dfbhd.exe	retail	           chip cache: unknown\n
@@ -158,14 +156,9 @@ dfbhd.exe	retail	# secs in zone: #%ld
 dfbhd.exe	retail	# secs zone is occupied: #%ld
 dfbhd.exe	retail	# shots fired: #%ld
 dfbhd.exe	retail	# suicides: #%ld
-dfbhd.exe	retail	#line
 dfbhd.exe	retail	%X.dmp
 dfbhd.exe	retail	%ld/%ld
 dfbhd.exe	retail	%s is missing parameter
-dfbhd.exe	retail	%s(%d) : (Assembly Error) %s
-dfbhd.exe	retail	%s(%d) : (Assembly Error) constant definition in shader body
-dfbhd.exe	retail	%s(%d) : (Assembly Error) shader version expected
-dfbhd.exe	retail	%s(%d) : (Assembly Error) statement incomplete
 dfbhd.exe	retail	%s.cht
 dfbhd.exe	retail	%s.map
 dfbhd.exe	retail	%s:BA:%c
@@ -376,13 +369,6 @@ dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	CreateDevice:  device:%ld   %ldx%ld  %s  %s  %s  aa%ld\n
-dfbhd.exe	retail	Created VB - SegTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	Created VB - Segmented1: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	Created VB - Segmented2: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	Created VB - Skinned OLD: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n
-dfbhd.exe	retail	D3DX8 Shader Assembler Version 0.91
 dfbhd.exe	retail	DELTA=
 dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	DeadDist
@@ -844,7 +830,6 @@ dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	Imposter!!!: Player:%s
 dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
-dfbhd.exe	retail	Internal assembler error! %d
 dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	KeyPress
@@ -886,7 +871,6 @@ dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linked
-dfbhd.exe	retail	LoadDebugRuntime
 dfbhd.exe	retail	Loading '%s'\n
 dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
@@ -1032,7 +1016,6 @@ dfbhd.exe	retail	SELECT_DEVICE
 dfbhd.exe	retail	SIGNEDROTATIONS
 dfbhd.exe	retail	SLOT=
 dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	SOFTWARE\\Microsoft\\Direct3D
 dfbhd.exe	retail	SPOS1
 dfbhd.exe	retail	SPOS2
 dfbhd.exe	retail	SSAudio1
@@ -1178,7 +1161,6 @@ dfbhd.exe	retail	STROVER_GAMETYPE
 dfbhd.exe	retail	STROVER_MAXPLAYERSALLOWED
 dfbhd.exe	retail	STROVER_MEDICTIMER
 dfbhd.exe	retail	STROVER_MISSIONNAME
-dfbhd.exe	retail	STROVER_MISSIONOBJECTIVES
 dfbhd.exe	retail	STROVER_NUMPLAYERS
 dfbhd.exe	retail	STROVER_PENALTYTIMER
 dfbhd.exe	retail	STROVER_PSPRESPAWN
@@ -1230,7 +1212,6 @@ dfbhd.exe	retail	STRSRV33
 dfbhd.exe	retail	STRSRV34
 dfbhd.exe	retail	STRSRV35
 dfbhd.exe	retail	STRSRV36
-dfbhd.exe	retail	STRWINCOND%03i
 dfbhd.exe	retail	STRWINMSG%03i
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	SYSTEM: %s Alloced mem for %d particles
@@ -1348,8 +1329,6 @@ dfbhd.exe	retail	VERSION2 %ld
 dfbhd.exe	retail	VIDEO_CARD_LIST
 dfbhd.exe	retail	VIDEO_TEST
 dfbhd.exe	retail	VOODOO3\n
-dfbhd.exe	retail	ValidatePixelShader
-dfbhd.exe	retail	ValidateVertexShader
 dfbhd.exe	retail	Violet
 dfbhd.exe	retail	WANDER
 dfbhd.exe	retail	WEAPON_FAST
@@ -1367,9 +1346,7 @@ dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
 dfbhd.exe	retail	_VIDTEST.TXT
-dfbhd.exe	retail	_bias
 dfbhd.exe	retail	_devnova.txt
-dfbhd.exe	retail	a0.x can only appear once in an index expression
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
@@ -1464,7 +1441,6 @@ dfbhd.exe	retail	clipsize
 dfbhd.exe	retail	clipslot
 dfbhd.exe	retail	cloth
 dfbhd.exe	retail	cloud_rgb
-dfbhd.exe	retail	coissue not supported in vertex shaders
 dfbhd.exe	retail	collide_sound%d
 dfbhd.exe	retail	color1
 dfbhd.exe	retail	color2
@@ -1482,11 +1458,7 @@ dfbhd.exe	retail	combat_climb
 dfbhd.exe	retail	combat_speed
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	comlck2x.tga
-dfbhd.exe	retail	comment extends past end-of-file
-dfbhd.exe	retail	complement cannot be used with other modifiers
-dfbhd.exe	retail	complement not supported in vertex shaders
 dfbhd.exe	retail	compring.tga
-dfbhd.exe	retail	constant modifiers not supported in ps.1.4
 dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	couldn't find ammodef frndlyTrcrID
 dfbhd.exe	retail	couldn't find ammodef type_id
@@ -1606,8 +1578,6 @@ dfbhd.exe	retail	huskfinal
 dfbhd.exe	retail	huskshadow
 dfbhd.exe	retail	ignore
 dfbhd.exe	retail	ignoredmg
-dfbhd.exe	retail	illegal register in index expression
-dfbhd.exe	retail	illegal register number
 dfbhd.exe	retail	impact_AI_damage
 dfbhd.exe	retail	impact_damage
 dfbhd.exe	retail	import APIClient.dll GetActiveCover
@@ -1641,7 +1611,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	import KERNEL32.dll GetProcessHeap
 dfbhd.exe	retail	import KERNEL32.dll GetSystemInfo
 dfbhd.exe	retail	import KERNEL32.dll MulDiv
 dfbhd.exe	retail	import KERNEL32.dll OutputDebugStringA
@@ -1657,13 +1626,6 @@ dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
 dfbhd.exe	retail	interrupt_sound_id2
 dfbhd.exe	retail	invalid action
-dfbhd.exe	retail	invalid constant
-dfbhd.exe	retail	invalid mask '%s'
-dfbhd.exe	retail	invalid register '%s'
-dfbhd.exe	retail	invalid register '%s[%d]'
-dfbhd.exe	retail	invalid register '%s[a0.x + %d]'
-dfbhd.exe	retail	invalid swizzle '%s'
-dfbhd.exe	retail	invalid version
 dfbhd.exe	retail	invul
 dfbhd.exe	retail	item points: #%ld
 dfbhd.exe	retail	items.def
@@ -1728,7 +1690,6 @@ dfbhd.exe	retail	muzzle1
 dfbhd.exe	retail	muzzle2
 dfbhd.exe	retail	name: "%s"
 dfbhd.exe	retail	need more space in table
-dfbhd.exe	retail	negate and divide modifiers cannot be combined
 dfbhd.exe	retail	neticon1.tga
 dfbhd.exe	retail	newarow1.tga
 dfbhd.exe	retail	night
@@ -1767,7 +1728,6 @@ dfbhd.exe	retail	patrol_climb
 dfbhd.exe	retail	patrol_speed
 dfbhd.exe	retail	pdefs
 dfbhd.exe	retail	person
-dfbhd.exe	retail	phase
 dfbhd.exe	retail	phrase_set
 dfbhd.exe	retail	pickup
 dfbhd.exe	retail	pinedeb
@@ -1795,7 +1755,6 @@ dfbhd.exe	retail	polytrn_wrapx
 dfbhd.exe	retail	polytrn_wrapy
 dfbhd.exe	retail	powerup.def
 dfbhd.exe	retail	powerupdef
-dfbhd.exe	retail	preprocessor directives are not supported
 dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	primary_ammo
 dfbhd.exe	retail	primary_facing
@@ -1917,14 +1876,12 @@ dfbhd.exe	retail	stancecolor_middle
 dfbhd.exe	retail	star_3di
 dfbhd.exe	retail	startrounds
 dfbhd.exe	retail	startup
-dfbhd.exe	retail	statement expected
 dfbhd.exe	retail	statid
 dfbhd.exe	retail	stone
 dfbhd.exe	retail	subtype
 dfbhd.exe	retail	sun_3di
 dfbhd.exe	retail	sun_rgb
 dfbhd.exe	retail	sun_slope
-dfbhd.exe	retail	syntax error
 dfbhd.exe	retail	tabledef
 dfbhd.exe	retail	target_eval_rate
 dfbhd.exe	retail	targetpitchmax
@@ -1932,29 +1889,6 @@ dfbhd.exe	retail	targetpitchmin
 dfbhd.exe	retail	targetyawrange
 dfbhd.exe	retail	terrain_rgb
 dfbhd.exe	retail	tether_dist
-dfbhd.exe	retail	texbem
-dfbhd.exe	retail	texbeml
-dfbhd.exe	retail	texcoord
-dfbhd.exe	retail	texcrd
-dfbhd.exe	retail	texdepth
-dfbhd.exe	retail	texdp3
-dfbhd.exe	retail	texdp3tex
-dfbhd.exe	retail	texkill
-dfbhd.exe	retail	texld
-dfbhd.exe	retail	texlight2d
-dfbhd.exe	retail	texlightcrn
-dfbhd.exe	retail	texlightspot1d
-dfbhd.exe	retail	texm3x2depth
-dfbhd.exe	retail	texm3x2pad
-dfbhd.exe	retail	texm3x2tex
-dfbhd.exe	retail	texm3x3
-dfbhd.exe	retail	texm3x3pad
-dfbhd.exe	retail	texm3x3spec
-dfbhd.exe	retail	texm3x3tex
-dfbhd.exe	retail	texm3x3vspec
-dfbhd.exe	retail	texreg2ar
-dfbhd.exe	retail	texreg2gb
-dfbhd.exe	retail	texreg2rgb
 dfbhd.exe	retail	textid
 dfbhd.exe	retail	tgrenade
 dfbhd.exe	retail	ticks
@@ -2005,12 +1939,9 @@ dfbhd.exe	retail	water_rgb
 dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
 dfbhd.exe	retail	y_offset
-dfbhd.exe	retail	yacc stack overflow
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	eert <N
-dfbhd.exe	ours	pewe \nG
-dfbhd.exe	ours	prgtpBN
+dfbhd.exe	ours	peweP\nG
