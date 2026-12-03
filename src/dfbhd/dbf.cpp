@@ -154,6 +154,26 @@ extern int g_Frame;                                          // 0x9f374c
 
 // The .bss of the sounds (0x9fb900..0xa02250). The size of a block that
 // no code reads to its end comes from the address of the next global.
+// A dialog channel that can be heard in this frame (0x10 bytes).
+struct AMBCAND {
+    int index;                                  // +0x00, in g_DialogChannels
+    int volume;                                 // +0x04
+    int pan;                                    // +0x08
+    void *sample;                               // +0x0c
+};
+// A dialog channel that plays in this frame (0x20 bytes).
+struct AMBPLAY {
+    void *sample;                               // +0x00
+    int id;                                     // +0x04, the object, the part and the channel
+    int index;                                  // +0x08
+    int volume;                                 // +0x0c
+    int pan;                                    // +0x10
+    int used;                                   // +0x14, it plays on a voice already
+    int freq;                                   // +0x18
+    int angle;                                  // +0x1c
+};
+AMBCAND g_AmbCands[64];                                      // 0x9fb440
+AMBPLAY g_AmbPlay[6];                                        // 0x9fb840
 char g_SoundBank[0xd0];                                      // 0x9fb900, a SNDBANK (sound.h)
 char g_SoundBank2[0xd0];                                     // 0x9fb9d0, a SNDBANK
 LISTENER g_Listener;                                         // 0x9fbaa0
@@ -163,6 +183,7 @@ int g_HaveBank2;                                             // 0x9fbac8
 int g_SoundSpeed;                                            // 0x9fbacc, 16.16
 MISSIONSOUND *g_MissionSounds;                               // 0x9fbad4
 int g_NumMissionSounds;                                      // 0x9fbad8
+int g_SoundIds[6];                                           // 0x9fbae0, the id of the AMBPLAY of each voice
 int g_Sounds[6];                                             // 0x9fbaf8
 DLGCHANNEL g_DialogChannels[511];                            // 0x9fbb10
 DELAYSOUND g_DelaySounds[128];                               // 0xa012e4
@@ -735,6 +756,204 @@ void ClearDialogSound(int sound)
     for (i = 0, c = g_DialogChannels; i < 511; i++, c++)
         if (c->sound == sound)
             memset(c, 0, sizeof(DLGCHANNEL));
+}
+
+extern "C" {
+int SoundVolume(int dist, int range, int vol, int max);      // 0x563790 (sndtrig.c)
+void UpdateDialogSounds(int time);
+void LoadSound(void *e, void *bank, int arg);                // 0x562910 (sound.h)
+int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
+void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel);
+}
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_SoundVolume;                                    // 0x9f213c (links.cpp)
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+#define g_Clock7c72bc (*(int *)((char *)&g_Clock + 4))       // 0x7c72bc
+#ifndef OBJINDEX
+#define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
+#endif
+#define DBF_RAD2ANGLE 683565275.57643158                     // 2^31/pi
+
+// The length of (x, y, z), rounded by the FPU.
+inline int DbfLength(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// 0x4bdbf0: the frame of the dialog channels at the time time: each
+// channel that the listener hears (by its range, the user point of its
+// part and the lines of sight) is a candidate; the 6 loudest play on the
+// voices of the dialogs (with the Doppler shift and their direction).
+// near: written from the Ghidra draft, not compared in detail.
+void UpdateDialogSounds(int time)
+{
+    int dt;
+    int i, j, k;
+    int n;
+    DLGCHANNEL *c;
+    AMBCAND *cand;
+    AMBPLAY *pl;
+    char *part;
+    int *snd;
+    char *e;
+    void *sample;
+    unsigned int range, min, d;
+    unsigned int adx, ady, adz;
+    int vol;
+    int lo, hi;
+    int a, b;
+    int dx, dy;
+    int freq;
+    AMBCAND tmp;
+
+    dt = time - g_Unknowna01fe8;
+    g_Unknowna01fe8 = time;
+    n = 0;
+    cand = g_AmbCands;
+    for (i = 0, c = g_DialogChannels; i < 511; i++, c++) {
+        if (!c->data)
+            continue;
+        if (g_Clock7c72bc || !c->sound || !*(int *)c->sound) {
+            memset(c, 0, sizeof(*c));
+            continue;
+        }
+        if (!(c->unknown29 & 0x80) && c->unknown26) {
+            c->unknown29 |= 0x80;
+            if (c->unknown26 < dt)
+                c->unknown26 = 0;
+            else
+                c->unknown26 -= dt;
+        }
+        part = *(char **)((char *)c->data + 0x28 + c->part * 4);
+        snd = *(int **)(part + 0x10);
+        e = (char *)*snd;
+        if (!e)
+            continue;
+        if (!e[0x23]) {
+            LoadSound(e, g_SoundBank, 0);
+            if (!e[0x23])
+                continue;
+            fmem_SetId(*(void **)(e + 0x24), *(int *)(e + 0x30));
+        }
+        sample = *(void **)(e + 0x24);
+        if (!(c->unknown29 & 0x80)) {
+            memset(c, 0, sizeof(*c));
+            continue;
+        }
+        if (c->unknown24 && c->volume) {
+            range = *(unsigned short *)(part + 4) << 16;
+            min = *(unsigned short *)(part + 6);
+            adx = abs(c->pos[0] - g_Listener.x);
+            ady = abs(c->pos[1] - g_Listener.y);
+            adz = abs(c->pos[2] - g_Listener.z);
+            if (adx <= range && ady <= range && adz <= range
+                && (d = DbfLength(adx, ady, adz)) <= range) {
+                a = VisibleParts(g_PlayerState.player, (OBJECT *)c->sound, (VECTOR *)&g_Listener, (VECTOR *)c->pos, 0, 0, 0);
+                b = VisibleParts(g_PlayerState.player, (OBJECT *)c->sound, (VECTOR *)&g_Listener, (VECTOR *)c->pos, -0x8000, 0, 0);
+                d = (4 - (a != 0) - (b != 0)) * (d >> 1);
+                vol = (unsigned short)c->unknown24 >> 8;
+                if (min || *(unsigned short *)(part + 4)) {
+                    if (min && d < min << 16) {
+                        lo = snd[4];
+                        hi = snd[3];
+                        d = (min << 16) - d;
+                    } else {
+                        if (min) {
+                            d -= min << 16;
+                            range -= min << 16;
+                        }
+                        lo = snd[4];
+                        hi = snd[3];
+                        min = range >> 16;
+                    }
+                    vol = SoundVolume(d >> 16, min, hi * vol >> 8, lo * vol >> 8);
+                }
+                a = (vol & 0xff) * g_Unknowna02240;
+                b = (vol >> 8) * g_Unknowna02240 >> 8;
+                if (b) {
+                    cand->index = i;
+                    cand->volume = b;
+                    cand->pan = a >> 8;
+                    cand->sample = sample;
+                    cand++;
+                    n++;
+                    if (cand >= &g_AmbCands[64])
+                        break;
+                }
+            }
+        }
+        c->unknown29 &= 0x7f;
+    }
+    if (n > 6) {
+        for (i = 0; i < 6; i++)
+            for (j = i + 1; j < n; j++)
+                if (g_AmbCands[i].volume < g_AmbCands[j].volume) {
+                    tmp = g_AmbCands[i];
+                    g_AmbCands[i] = g_AmbCands[j];
+                    g_AmbCands[j] = tmp;
+                }
+        n = 6;
+    }
+    for (k = 0, cand = g_AmbCands, pl = g_AmbPlay; k < n; k++, cand++, pl++) {
+        c = &g_DialogChannels[cand->index];
+        pl->id = OBJINDEX((OBJECT *)c->sound) + ((((unsigned char)c->part - 0x800) * 16 + c->channel) << 16);
+        pl->index = cand->index;
+        pl->volume = cand->volume * g_SoundVolume >> 8;
+        pl->pan = cand->pan * g_SoundVolume >> 8;
+        pl->used = 0;
+        pl->sample = cand->sample;
+        freq = c->volume;
+        if (!freq)
+            freq = 0x10000;
+        Doppler(&freq, (VECTOR *)&g_Listener, (VECTOR *)g_ListenerVel, (VECTOR *)c->pos, (VECTOR *)c->vel);
+        pl->freq = freq;
+        dx = c->pos[0] - g_Listener.x;
+        dy = c->pos[1] - g_Listener.y;
+        if (abs(dx) <= 0x8000 && abs(dy) <= 0x8000
+            || OBJPTR(g_PlayerState.player, 0x130) == (OBJECT *)c->sound
+            || OBJPTR(g_PlayerState.player, 0x13c) == (OBJECT *)c->sound
+            || g_PlayerState.player == (OBJECT *)c->sound)
+            pl->angle = 0;
+        else
+            pl->angle = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * DBF_RAD2ANGLE) - g_Listener.unknown0c) >> 24;
+    }
+    for (i = 0; i < 6; i++) {
+        if (!g_Sounds[i])
+            continue;
+        for (k = 0; k < n; k++)
+            if (g_SoundIds[i] == g_AmbPlay[k].id)
+                break;
+        if (k < n) {
+            snd_Unknown56bad0((void *)g_Sounds[i], g_AmbPlay[k].angle, g_AmbPlay[k].volume, g_AmbPlay[k].pan, g_AmbPlay[k].freq);
+            g_AmbPlay[k].used = 1;
+            continue;
+        }
+        snd_Unknown56ba40((void *)g_Sounds[i]);
+        g_Sounds[i] = 0;
+    }
+    for (k = 0, pl = g_AmbPlay; k < n; k++, pl++) {
+        if (pl->used)
+            continue;
+        for (i = 0; i < 6; i++)
+            if (!g_Sounds[i]) {
+                g_SoundIds[i] = pl->id;
+                g_Sounds[i] = snd_Unknown56baa0(pl->sample, pl->angle, pl->volume, pl->pan, pl->freq, i + 4);
+                break;
+            }
+    }
 }
 
 // 0x4be1d0: the length of a sound in 16.16 (its +0x48), 0 without one.
