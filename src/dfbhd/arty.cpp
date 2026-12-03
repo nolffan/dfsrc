@@ -357,6 +357,171 @@ OBJECT *FindRoundTarget(OBJECT *obj)
     return ScanTargets(&g_RoundScan, 0, 0);
 }
 
+// The save and the load of the state of an object (as landmine.cpp's).
+struct OBJIO {
+    int unknown00;
+    int unknown04;
+    char *end;                                  // +0x08
+    char *p;                                    // +0x0c
+    OBJECT *obj;                                // +0x10
+    int op;                                     // +0x14, 1, 3: save; 2, 4: load
+    int kind;                                   // +0x18
+};
+
+// A value of the type t to the save (when it has space) and from the load.
+#define IOPUT(io, t, v) { (io)->p += sizeof(t); if ((io)->p < (io)->end) ((t *)(io)->p)[-1] = (v); }
+#define IOGET(io, t) ((io)->p += sizeof(t), ((t *)(io)->p)[-1])
+
+extern OBJECT *g_Objects;                                    // 0x715900
+extern "C" int RoktIO(OBJIO *io);
+
+// 0x4d35c0 ("rokt"): the save (op 1, 3) and the load (op 2, 4; not in a
+// replay) of the state of a rocket: its target (OBJECT+0x18c flags,
+// +0x1a8 the object, +0x18e and +0x190..+0x198 the place) and, with
+// op 3 and 4, +0x1b8..+0x1c0. Other ops and kinds return -1.
+// near: registers and the shared blocks of the cases (VC6 merges other
+// tails than retail).
+int RoktIO(OBJIO *io)
+{
+    OBJECT *obj;
+    int v;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 4:
+        case 5:
+            IOPUT(io, char, 0);
+            return 0;
+        case 6:
+            IOPUT(io, unsigned int, (unsigned int)((char *)OBJPTR(obj, 0x1a8) - (char *)g_Objects) / sizeof(OBJECT));
+            return 0;
+        case 7:
+            IOPUT(io, int, FIELD(obj, 0x18e, unsigned short));
+            IOPUT(io, int, FIELD(obj, 0x190, int));
+            IOPUT(io, int, FIELD(obj, 0x194, int));
+            IOPUT(io, int, FIELD(obj, 0x198, int));
+            return 0;
+        case 8:
+            IOPUT(io, int, FIELD(obj, 0x190, int));
+            IOPUT(io, int, FIELD(obj, 0x194, int));
+            IOPUT(io, int, FIELD(obj, 0x198, int));
+            return 0;
+        case 9:
+            return 0;
+        }
+        break;
+    case 2:
+        if (g_Replay)
+            return 0;
+        switch (io->kind) {
+        case 4:
+            FIELD(obj, 0x18c, char) |= 1;
+            FIELD(obj, 0xd8, int) |= 0x4000;
+            return 0;
+        case 5:
+            FIELD(obj, 0x18c, short) &= ~2;
+            OBJPTR(obj, 0x1a8) = 0;
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 6:
+            v = IOGET(io, int);
+            FIELD(obj, 0x18c, char) |= 2;
+            OBJPTR(obj, 0x1a8) = &g_Objects[v];
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 7:
+            FIELD(obj, 0x18e, short) = (short)IOGET(io, int);
+            FIELD(obj, 0x190, int) = IOGET(io, int);
+            FIELD(obj, 0x194, int) = IOGET(io, int);
+            FIELD(obj, 0x198, int) = IOGET(io, int);
+            return 0;
+        case 8:
+            FIELD(obj, 0x190, int) = IOGET(io, int);
+            FIELD(obj, 0x194, int) = IOGET(io, int);
+            v = IOGET(io, int);
+            FIELD(obj, 0x18c, short) &= ~2;
+            OBJPTR(obj, 0x1a8) = 0;
+            FIELD(obj, 0x198, int) = v;
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 9:
+            return 0;
+        }
+        break;
+    case 3:
+        switch (io->kind) {
+        case 4:
+        case 5:
+            IOPUT(io, char, 0);
+            return 0;
+        case 6:
+            IOPUT(io, unsigned int, (unsigned int)((char *)OBJPTR(obj, 0x1a8) - (char *)g_Objects) / sizeof(OBJECT));
+            return 0;
+        case 7:
+            IOPUT(io, int, FIELD(obj, 0x18e, unsigned short));
+            IOPUT(io, int, FIELD(obj, 0x190, int));
+            IOPUT(io, int, FIELD(obj, 0x194, int));
+            IOPUT(io, int, FIELD(obj, 0x198, int));
+            return 0;
+        case 8:
+            IOPUT(io, int, FIELD(obj, 0x190, int));
+            IOPUT(io, int, FIELD(obj, 0x194, int));
+            IOPUT(io, int, FIELD(obj, 0x198, int));
+            return 0;
+        case 9:
+            IOPUT(io, int, FIELD(obj, 0x1b8, int));
+            IOPUT(io, int, FIELD(obj, 0x1bc, int));
+            IOPUT(io, int, FIELD(obj, 0x1c0, int));
+            return 0;
+        }
+        break;
+    case 4:
+        if (g_Replay)
+            return 0;
+        switch (io->kind) {
+        case 4:
+            FIELD(obj, 0x18c, char) |= 1;
+            FIELD(obj, 0xd8, int) |= 0x4000;
+            return 0;
+        case 5:
+            FIELD(obj, 0x18c, short) &= ~2;
+            OBJPTR(obj, 0x1a8) = 0;
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 6:
+            v = IOGET(io, int);
+            FIELD(obj, 0x18c, char) |= 2;
+            OBJPTR(obj, 0x1a8) = &g_Objects[v];
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 7:
+            FIELD(obj, 0x18e, short) = (short)IOGET(io, int);
+            FIELD(obj, 0x190, int) = IOGET(io, int);
+            FIELD(obj, 0x194, int) = IOGET(io, int);
+            FIELD(obj, 0x198, int) = IOGET(io, int);
+            return 0;
+        case 8:
+            FIELD(obj, 0x190, int) = IOGET(io, int);
+            FIELD(obj, 0x194, int) = IOGET(io, int);
+            v = IOGET(io, int);
+            FIELD(obj, 0x18c, short) &= ~2;
+            OBJPTR(obj, 0x1a8) = 0;
+            FIELD(obj, 0x198, int) = v;
+            FIELD(obj, 0x1ac, int) = -1;
+            return 0;
+        case 9:
+            FIELD(obj, 0x1b8, int) = IOGET(io, int);
+            FIELD(obj, 0x1bc, int) = IOGET(io, int);
+            FIELD(obj, 0x1c0, int) = IOGET(io, int);
+            return 0;
+        }
+        break;
+    }
+    return -1;
+}
+
 // 0x4d43f0: obj takes the emplaced weapon veh (force: also when another
 // object holds it). The player takes its weapon in his hands.
 // near: the registers (retail: veh in ebx, ok in edi).
