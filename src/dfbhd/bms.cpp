@@ -3337,8 +3337,8 @@ void SoldierUpdate2(OBJECT *obj)
                                 FIELD(obj, 0x209, char) = 1;
                                 r = info->goal->radius + 0x10000;
                                 stop = 0xe000;
-                                if ((unsigned)Distance(abs(info->goal->pos.x - obj->pos.x),
-                                                       abs(info->goal->pos.y - obj->pos.y), 0) < (unsigned)r
+                                if (Distance(abs(info->goal->pos.x - obj->pos.x),
+                                             abs(info->goal->pos.y - obj->pos.y), 0) < r
                                     && !VisibleParts(obj, obj, &obj->pos, &dest, 0x4000, 1, 0)) {
                                     SinCos2(ANGLE2(obj->pos.y - info->goal->pos.y, obj->pos.x - info->goal->pos.x),
                                             &sn, &stop);
@@ -3719,7 +3719,7 @@ void SoldierUpdate2(OBJECT *obj)
                         td = (unsigned)Distance(abs(FIELD(obj, 0x1c0, int) - obj->pos.x),
                                                 abs(FIELD(obj, 0x1c4, int) - obj->pos.y),
                                                 abs(FIELD(obj, 0x1c8, int) - obj->pos.z) >> 1);
-                        if (td > 0x20000) {
+                        if ((unsigned int)td > 0x20000) {
                             dest = FIELD(obj, 0x1c0, VECTOR);
                             mode = 2;
                             d = td;
@@ -4387,7 +4387,7 @@ void SoldierUpdate2(OBJECT *obj)
                 dy = wall.y - eyepos.y;
                 dz = wall.z - eyepos.z;
                 td = (unsigned)Distance(abs(dx), abs(dy), abs(dz));
-                if (td < 0x190000) {
+                if ((unsigned int)td < 0x190000) {
                     yaw = ANGLE2(dy, dx);
                     if (abs(yaw - obj->wantyaw) < 0x35555520) {
                         SOLDIERDATA(obj)->unknown1a4 = yaw;
@@ -4399,7 +4399,7 @@ void SoldierUpdate2(OBJECT *obj)
                         else if (a < (int)0xeaaaaac0)
                             a = 0xeaaaaac0;
                         FIELD(obj, 0x18c, int) = a;
-                        if (td < 0x20000 && abs(yaw - o->yaw - 0x80000000) < 0x11c71c60
+                        if ((unsigned int)td < 0x20000 && abs(yaw - o->yaw - 0x80000000) < 0x11c71c60
                             && FIELD(obj, 0x15c, unsigned short)) {
                             if (k == 0x100)
                                 GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 5;
