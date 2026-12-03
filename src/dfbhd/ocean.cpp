@@ -806,3 +806,180 @@ void DrawOcean(void)
     p.angle.z = g_CamPlace.angle.z;
     DrawOceanFrom(&p);
 }
+
+#include "player.h"
+#include "terrain.h"
+#include "game.h"
+#include "render1.h"
+extern "C" {
+void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0 (chardefs.cpp)
+void TerrainFn53f720(struct TERRAINVIEW *v);                 // 0x53f720 (polytrn2.cpp)
+void TerrainFn53f790(struct TERRAINVIEW *v);                 // 0x53f790 (polytrn2.cpp)
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (texcache.cpp)
+int IsThirdPerson(void);                                     // 0x52ce00 (shaders.cpp)
+int WeaponMode1(void);                                       // 0x488d90 (P5)
+int WeaponMode2(void);                                       // 0x488dc0 (P5)
+int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
+}
+extern int g_9f371c;                                         // 0x9f371c
+
+// 0x520fd0: draws the reflection of the world from p (mirrored in the sea
+// when p is over it) into the target of the sea: the terrain, the
+// views, the reflection, the darkening of the detail 3 and the rain, and
+// a black frame.
+// near: the registers.
+void DrawOceanFrom(PLACE *p)
+{
+    float fov;
+    int terrain;
+    CAMERA cam;
+    CAMERA cam2;
+    float uv[4];
+    float pos[4];
+    RVERTEX quad[4];
+    struct TERRAINVIEW tv;
+    DWORD c;
+    IDirect3DDevice8 *dev;
+    float fs;
+
+    if (g_Detail < 2 || !g_Sky.water)
+        return;
+    fov = (float)g_Sky.unknown280;
+    if (IsThirdPerson()) {
+        if (WeaponMode1())
+            fov = 1.0f / ClampZoom() * 5242880.0f;
+        if (WeaponMode2())
+            fov = 4194304.0f;
+    }
+    if (g_PlayerState.unknown220)
+        fov = 1310720.0f;
+    terrain = 1;
+    if (g_9f371c & 2)
+        terrain = 0;
+    if (p->pos.z >= g_Sky.water) {
+        cam.pos[0] = p->pos.x;
+        cam.pos[1] = p->pos.y;
+        cam.pos[2] = g_Sky.water * 2 - p->pos.z;
+        cam.yaw = p->angle.x;
+        cam.pitch = -p->angle.y;
+        cam.roll = -p->angle.z;
+        if (g_PlayerState.unknown220) {
+            cam.yaw += g_PlayerState.swayx;
+            cam.pitch -= g_PlayerState.swayy;
+        }
+    } else {
+        cam.pos[0] = p->pos.x;
+        cam.pos[1] = p->pos.y;
+        cam.pos[2] = p->pos.z;
+        cam.yaw = p->angle.x;
+        cam.pitch = p->angle.y;
+        cam.roll = p->angle.z;
+        if (g_PlayerState.unknown220) {
+            cam.yaw += g_PlayerState.swayx;
+            cam.pitch += g_PlayerState.swayy;
+        }
+    }
+    cam.width = g_OceanSize;
+    cam.height = g_OceanSize;
+    cam.left = 0;
+    cam.top = 0;
+    cam.right = g_OceanSize - 1;
+    cam.bottom = g_OceanSize - 1;
+    cam.fov = (int)fov;
+    SetCamera(g_Camera, &cam);
+    if (terrain) {
+        tv.matrix = VFM;
+        tv.eye.x = -CAMI(0x08) * (1.0f / 65536.0f);
+        tv.eye.y = CAMI(0x0c) * (1.0f / 65536.0f);
+        tv.eye.z = CAMI(0x04) * (1.0f / 65536.0f);
+        tv.fov = CAMI(0x3c) * (1.0f / 65536.0f);
+        tv.unknown54 = 1.0f;
+        tv.unknown5c = 0;
+        tv.unknown60 = 0;
+        tv.unknown68 = 0;
+        tv.unknown6c = 4;
+        tv.unknown70 = 0;
+        tv.farclip = (float)(g_Sky.fogdist >> 16);
+        if (g_Sky.water) {
+            tv.unknown64 = 1;
+            *(float *)&tv.unknown50 = g_Sky.water * (1.0f / 65536.0f) - 0.1f;
+        } else {
+            tv.unknown64 = 0;
+        }
+        TerrainFn53f720(&tv);
+        c = g_Sky.fades[4].cur;
+    } else {
+        c = 0;
+    }
+    Ghw_SetClearColor(c);
+    Ghw_SetClearZ(0.999969482421875f);
+    GTarget_Select(g_OceanTarget, c, 0.999969482421875f);
+    if (!Ghw_BeginScene()) {
+        SetViewport3D(CAMI(0x24), CAMI(0x28), CAMI(0x2c) - CAMI(0x24) + 1, CAMI(0x30) - CAMI(0x28) + 1);
+        SetViewMatrixAt(&VFM, CAMI(0x3c) * (1.0f / 65536.0f), 1.0f, 0.75f);
+        Unknown4fd330();
+        Ghw_SetBackColor(c);
+        Ghw_SetBlendMode(0);
+        if (terrain) {
+            DrawLod();
+            TerrainFn53f790(&tv);
+        }
+        cam2 = cam;
+        *(PLACE *)cam2.pos = *p;
+        SetCamera(g_Camera, &cam2);
+        RenderViews(p->pos.z < g_Sky.water);
+        SetCamera(g_Camera, &cam);
+        // DrawReflection (render.cpp) does not use its argument.
+        ((void (*)(int))DrawReflection)(p->pos.z < g_Sky.water);
+        if (g_Detail >= 3) {
+            Unknown4fd330();
+            dev = Ghw_GetDevice();
+            fs = (float)g_OceanSize;
+            quad[0].x = 0;
+            quad[0].y = 0;
+            quad[1].x = fs;
+            quad[1].y = 0;
+            quad[2].x = 0;
+            quad[2].y = fs;
+            quad[3].x = fs;
+            quad[3].y = fs;
+            quad[3].z = quad[2].z = quad[1].z = quad[0].z = 0.5f;
+            quad[3].rhw = quad[2].rhw = quad[1].rhw = quad[0].rhw = 0.5f;
+            quad[0].u0 = 0;
+            quad[0].v0 = 0;
+            quad[1].u0 = 1.0f;
+            quad[1].v0 = 0;
+            quad[2].u0 = 0;
+            quad[2].v0 = 1.0f;
+            quad[3].u0 = 1.0f;
+            quad[3].v0 = 1.0f;
+            quad[1].v1 = quad[1].u1 = 0;
+            quad[0].v1 = quad[0].u1 = 0;
+            quad[3].v1 = quad[3].u1 = 0;
+            quad[2].v1 = quad[2].u1 = 0;
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+            dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+            quad[3].diffuse = quad[2].diffuse = quad[1].diffuse = quad[0].diffuse = 0xff404040;
+            Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)quad, 4);
+            dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        }
+        DrawRain();
+        FlushObjects();
+        LightingOff();
+        uv[0] = 0;
+        uv[1] = 0;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        pos[0] = 0;
+        pos[1] = 0;
+        pos[2] = pos[3] = (float)g_OceanSize;
+        Ghw_SelectMaterial(g_OceanMat44, 0x700000);
+        Ghw_SetColor(0xff000000);
+        Ghw_SetZ(0.1f);
+        Ghw_DrawRect(uv, pos);
+        Ghw_EndScene();
+    }
+    GTarget_End(g_OceanTarget);
+}
