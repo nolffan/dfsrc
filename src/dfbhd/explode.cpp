@@ -13,15 +13,25 @@
 // A piece of debris.
 // The kind of a piece of debris: its effects and sounds.
 struct DEBRISDEF {
-    char unknown00[0x28];
+    char name[0x10];
+    float speed;                                // +0x10
+    float spread;                               // +0x14, the part of the direction of the hit
+    float spinmin;                              // +0x18
+    float spinmax;                              // +0x1c
+    float chance;                               // +0x20, 1: always
+    unsigned char bounces;                      // +0x24
+    char unknown25[0x28 - 0x25];
     float bounce;                               // +0x28, the part of the speed z after a bounce
-    char unknown2c[0x34 - 0x2c];
+    int *effect;                                // +0x2c, the trail
+    char unknown30[0x34 - 0x30];
     int *bouncefx;                              // +0x34, the effect of a bounce
     void **bouncesnd;                           // +0x38, the sound of a bounce
     int *splashfx;                              // +0x3c, the effect where it enters the water
     void **splashsnd;                           // +0x40, the sound of it
     int *landfx;                                // +0x44, the effect where it stops
     void **landsnd;                             // +0x48, the sound of it
+    unsigned char flags;                        // +0x4c, for DEBRIS +0x77
+    char unknown4d[0x50 - 0x4d];
 };
 
 // A piece of debris (0xb4 bytes).
@@ -34,11 +44,16 @@ struct DEBRIS {
     VECTOR vel;                                 // +0x1c
     unsigned int unknown28;                     // +0x28, a turn
     unsigned int unknown2c;                     // +0x2c, a turn
-    char unknown30[0x75 - 0x30];
+    char unknown30[0x74 - 0x30];
+    signed char part;                           // +0x74, the part of the model
     signed char bounces;                        // +0x75, the bounces that are left
     char unknown76;
     unsigned char flags;                        // +0x77, 1: it stays where it stops
-    char unknown78[0x8c - 0x78];
+    char unknown78[0x7c - 0x78];
+    unsigned int hidden;                        // +0x7c, the parts that it does not draw
+    int unknown80;                              // +0x80
+    int radius;                                 // +0x84
+    float scale;                                // +0x88
     EFFECT *effect;                             // +0x8c, the trail
     char unknown90[0xa8 - 0x90];
     DEBRISDEF *def;                             // +0xa8
@@ -88,7 +103,14 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 extern "C" {
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
-void Unknown45b790(OBJECT *obj, int a, int b);               // 0x45b790
+void BreakVehicle(OBJECT *obj, int a, int b);                // 0x45b790
+float NormalizeVec(float *out, float *v);                    // 0x5271f0 (render.cpp)
+int RandomC(void);                                           // 0x55e7d0 (fixmath.cpp)
+struct DEBRISDEF *GetHullType(int i);                        // 0x4f3840 (hull.cpp)
+struct DEBRIS *NewHull(void);                                // 0x4f39e0 (hull.cpp)
+int AddLight(VECTOR *pos, int radius, int color, int mode, int time); // 0x50ca40
+void SetLightFlags(int id, int set, int mask);               // 0x50cc40
+void UpdateDebris(struct DEBRIS *d);                         // 0x4594e0
 void ClearMineField(OBJECT *obj);                             // 0x4d5530
 void StartDeathEffects(OBJECT *obj, int b);                  // 0x45bdb0
 int GroundHeight(int x, int y);                              // 0x5409a0
@@ -143,7 +165,7 @@ DEATHFX g_DeathFx[] = {                                      // 0x626b58
     { 10, 0xc, (int)VehFallObject, Explode45b330 },
     { 11, 0xc, 0, DeathBridge },
     { 3, 0xc, (int)FallMove, Explode45b330 },
-    { 0, 0xc, 0, Unknown45b790 },
+    { 0, 0xc, 0, BreakVehicle },
 };
 // 0x626bf8..0x626c08: 0 (the end of the table or another global), then
 // the literals of this file.
@@ -409,7 +431,7 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     model = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
     if (!model)
         return;
-    Unknown45b790(obj, fn, b);
+    BreakVehicle(obj, fn, b);
     if (!(obj->flags & 0x80000)) {
         if (obj->unknown12c)
             PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
@@ -444,6 +466,145 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     obj->motion[3] = RandomRange(1.5f, 2.5f) / 62;
     obj->motion[5] = -RandomRange(35.0f, 65.0f);
     obj->motion[2] = 0;
+}
+
+// 0x45b790: a vehicle breaks: a light and (in a replay) a hole of the
+// blast; each part of its model (but the first) becomes a piece of debris
+// (by the chance of its hull type, OBJDEF +0xcd) that flies away in the
+// direction of the hit and of the motion; the vehicle jumps.
+// near: the schedule of the first calls (the colour of the light in ecx).
+void BreakVehicle(OBJECT *obj, int a, int b)
+{
+    char *m;
+    int i, j;
+    unsigned int mask;
+    DEBRISDEF *t;
+    DEBRIS *h;
+    int x, y, s2;
+    float f;
+    float dir[3];
+    float sv[3];
+    float iv[3];
+    VECTOR c;
+    VECTOR lp;
+    VECTOR hp;
+    float scale;
+
+    *(PLACE *)&obj->aim = obj->place;
+    if (OBJ_FIELD(obj, char, 0x285))
+        ClearMineField(obj);
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    m = OBJ_FIELD(obj, char *, 0x30) ? OBJ_FIELD(obj, char *, 0x30) : OBJ_FIELD(obj, char *, 0x2c);
+    if (!m || (obj->flags & 8))
+        return;
+    lp.x = obj->pos.x;
+    lp.y = obj->pos.y;
+    lp.z = obj->pos.z;
+    SetLightFlags(AddLight(&lp, OBJ_FIELD(m, int, 0x60) * 2, 0xffffc080, 2, 0x1f), 0x200, 0);
+    if (g_Replay) {
+        hp.x = OBJ_FIELD(obj, int, 0x268) + obj->pos.x;
+        hp.y = OBJ_FIELD(obj, int, 0x26c) + obj->pos.y;
+        hp.z = OBJ_FIELD(obj, int, 0x270) + obj->pos.z;
+        if (obj->def && OBJ_FIELD(obj->def, float, 0x158) != 0.0f)
+            scale = OBJ_FIELD(obj->def, float, 0x158);
+        else
+            scale = OBJ_FIELD(obj, int, 0x274) * (1.0f / 65536.0f);
+        AddHole(g_a0534c, &hp, obj, 0, 0, 0, 0, *(int *)&scale);
+    }
+    if (obj->info) {
+        iv[0] = OBJ_FIELD(obj->info, int, 0xd8) * (1.0f / 65536.0f);
+        iv[1] = OBJ_FIELD(obj->info, int, 0xdc) * (1.0f / 65536.0f);
+        iv[2] = OBJ_FIELD(obj->info, int, 0xe0) * (1.0f / 65536.0f);
+        NormalizeVec(iv, iv);
+    } else {
+        iv[0] = 0.0f;
+        iv[1] = 0.0f;
+        iv[2] = 0.0f;
+    }
+    x = obj->vel.x;
+    y = obj->vel.y;
+    s2 = x * x + y * y;
+    f = (float)sqrt((float)s2) * (1.0f / 65536.0f);
+    if (fabs(f) > 0.1) {
+        sv[0] = x * (1.0f / 65536.0f);
+        sv[2] = 0.0f;
+        sv[1] = y * (1.0f / 65536.0f);
+        NormalizeVec(sv, sv);
+        sv[0] = sv[0] * 2 * f;
+        sv[1] = sv[1] * 2 * f;
+    } else {
+        sv[0] = 0.0f;
+        sv[1] = 0.0f;
+        sv[2] = 0.0f;
+    }
+    mask = 0;
+    for (i = 1; i < OBJ_FIELD(OBJ_FIELD(m, char *, 0x90), int, 0x10); i++) {
+        if (i > 16)
+            t = GetHullType(OBJ_FIELD(obj->def, unsigned char, 0xdd));
+        else
+            t = GetHullType(OBJ_FIELD(obj->def, unsigned char, 0xcd + i));
+        if (*(int *)&t->chance != 0x3f800000 && !((float)RandomD() <= t->chance * 65536.0f))
+            continue;
+        h = NewHull();
+        h->def = t;
+        mask |= 1 << i;
+        h->unknown00 = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
+        h->radius = OBJ_FIELD(m, int, 0x60);
+        h->fn = UpdateDebris;
+        *(PLACE *)&h->pos = obj->place;
+        h->unknown80 = 1;
+        h->part = i;
+        h->scale = OBJ_FIELD(obj->def, float, 0x188) != 0.0f ? OBJ_FIELD(obj->def, float, 0x188) : 1.0f;
+        dir[0] = (RandomC() - 0x8000) * (1.0f / 65536.0f) + sv[0];
+        dir[1] = (RandomC() - 0x8000) * (1.0f / 65536.0f) + sv[1];
+        dir[2] = 0.0f;
+        NormalizeVec(dir, dir);
+        dir[0] = iv[0] * t->spread + dir[0];
+        dir[1] = iv[1] * t->spread + dir[1];
+        NormalizeVec(dir, dir);
+        dir[2] = RandomC() * (1.0f / 65536.0f);
+        h->unknown28 = RandomRange(t->spinmin, t->spinmax);
+        h->unknown2c = RandomRange(t->spinmin, t->spinmax);
+        h->vel.x = (int)(dir[0] * t->speed * 65536.0f);
+        h->vel.y = (int)(dir[1] * t->speed * 65536.0f);
+        h->vel.z = (int)(t->speed * 1.25f * dir[2] * 65536.0f);
+        if (!(b & 1) && t->effect)
+            h->effect = SpawnEffect(0, 0, &obj->pos, *t->effect);
+        if (h->effect)
+            SetEffectCallback(h->effect, (int)NoTarget, (WEAPON *)&h->effect);
+        h->bounces = rand() % t->bounces + 1;
+        if (h->bounces < (char)(t->bounces >> 3))
+            h->bounces = t->bounces >> 3;
+        h->flags = t->flags;
+        h->unknown76 = h->bounces;
+        if (!h->bounces)
+            h->unknown76 = 1;
+        for (j = 0; j < OBJ_FIELD(OBJ_FIELD(m, char *, 0x90), int, 0x10); j++)
+            if (j != i)
+                h->hidden |= 1 << j;
+        c = *(VECTOR *)(OBJ_FIELD(OBJ_FIELD(m, char *, 0x84), char *, 0x4c) + h->part * 0x80 + 0x34);
+        TransformDir(&OBJ_FIELD(obj, MATRIX, 0x88), &c, &c);
+        h->pos.x += c.x;
+        h->pos.y += c.y;
+        h->pos.z += c.z;
+        AddHole(g_a0534c, &h->pos, obj, 0, 0, 0, 0, 0x3f800000);
+    }
+    OBJ_FIELD(obj, int, 0x228) = 0;
+    obj->partmask = 0;
+    OBJ_FIELD(obj, int, 0x224) = a;
+    OBJ_FIELD(obj, char, 0x125) = 1;
+    if (OBJ_FIELD(obj->def, int, 0x38) != 2)
+        obj->vel.z += (RandomC() >> 4) + 0x1000;
+    else
+        obj->vel.z += -0x3f36;
+    obj->partmask = mask;
 }
 
 // 0x45bdb0: the effects of a destroyed object start (b bit 0: none, only
@@ -615,7 +776,7 @@ void Unknown458090(OBJECT *obj, int fall, int b)
         AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
         AddHole(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     }
-    Unknown45b790(obj, 0, b);
+    BreakVehicle(obj, 0, b);
     StartDeathEffects(obj, b);
     if (!fall) {
         if (!(b & 1)) {
@@ -1327,7 +1488,7 @@ void DeathFireball(OBJECT *obj, int fn, int b)
     pos.z = g_Sky.water + 0x4000;
     if (!model)
         return;
-    Unknown45b790(obj, fn, b);
+    BreakVehicle(obj, fn, b);
     AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     OBJ_FIELD(obj, int, 0x74) = -0xa7;
     PlaySoundDelayed(g_a0208c, &obj->pos, 0);
@@ -1362,7 +1523,7 @@ void DeathSink(OBJECT *obj, int fn, int b)
     model = OBJ_FIELD(obj, int, 0x30) ? OBJ_FIELD(obj, int, 0x30) : obj->unknown2c;
     if (!model)
         return;
-    Unknown45b790(obj, fn, b);
+    BreakVehicle(obj, fn, b);
     AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0x41200000);
     if (!(obj->flags & 0x80000)) {
         if (obj->unknown12c)
@@ -1414,7 +1575,7 @@ void DeathFall(OBJECT *obj, int fn, int b)
 {
     if (!OBJ_FIELD(obj, int, 0x30) && !obj->unknown2c)
         return;
-    Unknown45b790(obj, fn, b);
+    BreakVehicle(obj, fn, b);
     AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
     PlaySoundDelayed(g_a0209c, &obj->pos, obj);
     OBJ_FIELD(obj, int, 0x74) = 0;
@@ -1431,7 +1592,7 @@ void DeathFall(OBJECT *obj, int fn, int b)
 // 0x45b330
 void Explode45b330(OBJECT *obj, int a, int b)
 {
-    Unknown45b790(obj, a, b);
+    BreakVehicle(obj, a, b);
     AddHole(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
 }
 
@@ -1512,7 +1673,7 @@ void KillObjectBy(OBJECT *obj, int arg)
                 return;
             }
         }
-        Unknown45b790(obj, 0, arg);
+        BreakVehicle(obj, 0, arg);
         obj->flags = (obj->flags & ~0x80000) | 0xc;
     }
     StartDeathEffects(obj, arg);
@@ -2292,7 +2453,7 @@ void DeathBridge(OBJECT *obj, int a, int b)
     USERPOINT *pt;
     int i;
 
-    Unknown45b790(obj, a, b);
+    BreakVehicle(obj, a, b);
     if (OBJ_FIELD(obj, int, 0x30))
         model = (MODEL *)OBJ_FIELD(obj, int, 0x30);
     else
