@@ -107,7 +107,9 @@ extern "C" int g_ReplayLevelOn;                              // 0x9f2194
 extern "C" int g_TerrainHigh;                                // 0x9f20d0
 extern "C" int g_Unknown9f20b4;                              // 0x9f20b4
 extern "C" char g_9f1f62[];                                  // 0x9f1f62
-extern "C" int g_TerrainFlag;                                // 0xe9191c
+// 0xe9191c, in the .bss of this file (not g_TerrainFlag 0x961634 of
+// terrain.cpp): 1 when the colour of the terrain is not a grey.
+extern "C" { int g_TerrainE9191c; }
 extern "C" int g_TerrainE907f8[0x84];                        // 0xe907f8
 
 // 0x542300: the start of the terrain of a level: its detail, its colour,
@@ -143,9 +145,9 @@ void InitTerrain(int water, int b)
         mode = 0;
     SetTerrainDetail((g_Unknown9f20b4 + 1) * 0.33f, g_Unknown9f20b4 >= 2, g_9f20c4, mode);
     SetTerrainColor(g_Sky.unknown248);
-    g_TerrainFlag = b;
+    g_TerrainE9191c = b;
     if ((g_Sky.unknown248 & 0xc0c0c0) != 0xc0c0c0)
-        g_TerrainFlag = 1;
+        g_TerrainE9191c = 1;
     Ghw_GetDeviceCaps(&caps);
     g_Sky.fogdistmax = caps.rangeFog ? 0x4000000 : 0x3000000;
     if (replay)

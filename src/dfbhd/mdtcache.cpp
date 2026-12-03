@@ -24,7 +24,10 @@ int g_Unknownb7a03c;                                         // 0xb7a03c
 char g_Unknownbe96e0[0x100];                                 // 0xbe96e0
 int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
-D3DXMATRIX g_Unknownbe8a70[4];                               // 0xbe8a70 (texcache.cpp)
+// 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
+// initialiser (the vector constructor), and the only initialiser of this
+// object is empty (0x4fcbd0).
+D3DMATRIX g_Unknownbe8a70[4];
 int g_AnimRegs[16];                                          // 0xbe8b70
 D3DXMATRIX g_Unknownbea700;                                  // 0xbea700 (texcache.cpp), view * projection
 D3DXMATRIX g_Unknownbea768;                                  // 0xbea768 (texcache.cpp), the view

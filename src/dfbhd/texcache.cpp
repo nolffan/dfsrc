@@ -446,7 +446,7 @@ D3DXMATRIX g_b808c8;                                         // 0xb808c8, its in
 extern float g_Unknownbea7a0;                                // 0xbea7a0
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
 extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection
-extern D3DXMATRIX g_Unknownbe8a70[4];                        // 0xbe8a70
+extern D3DMATRIX g_Unknownbe8a70[4];                         // 0xbe8a70 (mdtcache.cpp)
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern "C" {
@@ -543,7 +543,7 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
 
             D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0 + i * 0.00048828125f,
                                        g_Float64b4ec + i * 0.00048828125f);
-            D3DXMatrixMultiply(&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
+            D3DXMatrixMultiply((D3DXMATRIX *)&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
         }
     }
     D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
@@ -593,7 +593,7 @@ void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
 
             D3DXMatrixPerspectiveFovLH(&p, fovy, aspect, g_Float64b4f0 + i * 0.00048828125f,
                                        g_Float64b4ec + i * 0.00048828125f);
-            D3DXMatrixMultiply(&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
+            D3DXMatrixMultiply((D3DXMATRIX *)&g_Unknownbe8a70[i], &g_Unknownbea768, &p);
         }
     }
     D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
