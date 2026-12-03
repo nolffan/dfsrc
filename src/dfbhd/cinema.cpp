@@ -737,7 +737,8 @@ public:
     GImage *image;                              // +0x134
     int wait;                                   // +0x138
     float alpha;                                // +0x13c
-    CImageFade(int time, int length, char *file, int kind, int pause)
+    CImageFade(int time, int length, char *file, int kind, int pause, int source = 0,
+               DWORD color = 0)
     {
         flags = 0;
         this->time = time;
@@ -745,8 +746,8 @@ public:
         strcpy(this->file, file);
         this->kind = kind;
         start = pause;
-        source = 0;
-        color = 0;
+        this->source = source;
+        this->color = color;
         image = 0;
     }
     void Start();                                                // 0x4f1210
@@ -1454,11 +1455,28 @@ public:
     int tick;                                   // +0x84
     CTextFade(int time, int length, char *section, char *ttid, int x, int y, int font,
               int fadein, int fadeout, int w, int h, int flags);  // 0x4f2440
+    CTextFade(int time, int length, char *text, float x, float y, int font, int fadein,
+              int fadeout, float w, float h, int flags)
+    {
+        this->flags = flags;
+        this->time = time;
+        this->length = length;
+        this->text = text;
+        this->x = x;
+        this->y = y;
+        this->w = w;
+        this->h = h;
+        this->font = font;
+        this->fadein = fadein;
+        this->fadeout = fadeout;
+    }
     void Load();                                                 // 0x4f2500
     void Start();                                                // 0x4f25a0
     void Update();                                               // 0x4f25b0
     void Draw();                                                 // 0x4f2620
     void Save();                                                 // 0x4f2790
+    void End() {}                               // (folded into 0x5382e0)
+    void Free() {}                              // (folded into 0x5382e0)
     int Type() { return 7; }                                     // 0x4f24f0
 };
 
@@ -1759,6 +1777,92 @@ void StartEpilogue(void)
     g_Unknownb5b8e0 = 0;
     g_Unknownb5a474 = 0;
     HideOverlays();
+}
+
+struct GAMESTATS;
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (items.cpp)
+struct CINESAVECOUNT {
+    unsigned int max : 8;                       // +0x00
+    unsigned int used : 8;                      // +0x01
+};
+#define g_SaveCount (*(CINESAVECOUNT *)((char *)&g_Stats + 0x7c)) // 0x9eaaac
+struct CLIENTCLOCK;
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+extern int g_GameState;                                      // 0x9f3704 (gameloop.cpp)
+extern char g_StatsName[0x100];                              // 0xd06300 (scores.cpp)
+extern "C" {
+extern char g_NoText[];                                      // 0x71e014, "" (dcb.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+int CountSavedGames(void);                                   // 0x5192f0 (scores.cpp)
+void ScoreSlot(int a, int b);                                // 0x519460 (scores.cpp)
+}
+CActor *g_EpilogFade;                                        // 0xb5b878
+char g_EpilogSlots[8][0x80];                                 // 0xb5abc8, the texts of the save slots
+
+// 0x4f2cd0: the stages of the end of a mission: 1: when the letterbox is in,
+// a white flash, the picture bhd_Epl2.tga and the texts (the name of the
+// player, the save slots, the keys); 2: the fade of the scene; the game
+// ends after 0x48a8 frames. near: retail keeps the zero in esi and the
+// time in edi (ours the reverse).
+void UpdateEpilogue(void)
+{
+    int y;
+    int n;
+    int i;
+    char *slot;
+    int t;
+
+    y = 0xe6;
+    switch (g_Unknownb5b8e0) {
+    case 0:
+        g_Unknownb5b8e0 = 1;
+        break;
+    case 1:
+        if (!g_Unknownb5b87c)
+            break;
+        t = g_CinemaTime + 0xf9;
+        g_Unknown7c72c0 = 1;
+        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 1, 0, 1, 0xffffff);
+        g_EpilogFade->Load();
+        t += 0x20;
+        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 2, 0, 1, 0xffffff);
+        g_EpilogFade->Load();
+        g_EpilogFade = new CImageFade(t, 0x367e0, "bhd_Epl2.tga", 3, 0);
+        g_EpilogFade->Load();
+        new CTextFade(t, 0x367e0, "CineText", MenuText("Overlays", "STROVER2"), 0, 0x78, -2, 100,
+                      0x8c, 0x400, 100, 1);
+        if (g_StatsName[0])
+            new CTextFade(t, 0x367e0, g_StatsName, 0.0f, 160.0f, -2, 0x8c, 0x8c, 1024.0f, 100.0f, 1);
+        n = CountSavedGames();
+        if (n) {
+            slot = g_EpilogSlots[0];
+            for (i = 1; i <= (int)g_SaveCount.max; i++) {
+                ScoreSlot(i, (int)slot);
+                t += 0x20;
+                new CTextFade(t, 0x367e0, "CineText", slot, 0, y, -2, 0x8c, 0x8c, 0x400, 100, 1);
+                y += 0x20;
+                slot += 0x80;
+            }
+        }
+        t += 0x7c;
+        new CTextFade(t, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO"), 0, 600, -2,
+                      0x8c, 0x8c, 0x400, 100, 1);
+        if (n)
+            new CTextFade(t + 0x3e, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO2"), 0,
+                          0x278, -2, 0x8c, 0x8c, 0x400, 100, 1);
+        g_Unknownb5b8e0++;
+        ClearDialogQueue();
+        Unknown4bd7a0();
+        break;
+    case 2:
+        g_Unknownb5ba70 -= 0.01f;
+        g_Unknownb5a474++;
+        if (g_Unknownb5ba70 < 0.0f)
+            g_Unknownb5afc8 = 0;
+        if (g_Unknownb5a474 > 0x48a8)
+            g_GameState = 1;
+        break;
+    }
 }
 
 extern "C" int file_ExistsEx(char *name);                    // 0x564200 (nlib.h)
