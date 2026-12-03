@@ -290,6 +290,10 @@ Sources: `src/dfbhd/`.
   that it examined, and does not reset it for each start column. After one
   column that is too high, no later start column fits. A texture can thus
   go to a new atlas when there is space in the current one.
+* `ParseWeapon` (0x4cb040, `weapon.cpp`), the keys `pos` and `tpos` of
+  weapon.def: the three angles (yaw, pitch, roll) all come from the token
+  5. The tokens 6 and 7 are not used, although the parser requires 7
+  tokens. The three angles of the weapon are thus always the same.
 * `_PtlEmitterA::Move` (0x559740, `ptlfiles.cpp`), the slide of a particle
   on the world (the flag 0x4000 of the definition): it calculates the
   velocity along the surface (`w + n * k`) and does not keep the result.
