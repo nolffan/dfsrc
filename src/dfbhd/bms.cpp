@@ -109,6 +109,7 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (client
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
 void PlayerInit(OBJECT *obj, int event, int arg);
+void BounceObject(OBJECT *obj, char *hit, OBJECT *other);
 void FlagTouch(OBJECT *obj, OBJECT *item);
 int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
 void ServerHit(OBJECT *obj, OBJECT *other, int x, int y, int z); // 0x4aa880 (srvgame.cpp: x, z)
@@ -785,6 +786,100 @@ void BobView(void)
     g_LastX = pl->pos.x;
     g_LastY = pl->pos.y;
     g_LastZ = pl->pos.z;
+}
+
+// The matrix function of a model (MODEL+0x80).
+typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
+
+// obj turns back (once: OBJECT+0x84) and the function returns.
+#define TURNBACK(obj) { \
+    if (!FIELD(obj, 0x84, int)) { \
+        (obj)->motion[0] = -(obj)->motion[0]; \
+        (obj)->motion[1] = -(obj)->motion[1]; \
+        FIELD(obj, 0x84, int) = 1; \
+    } \
+    return; \
+}
+
+// The dot product of a and b (16.16, in 64 bits).
+inline int FixedDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+// 0x472ea0: obj bounces off the polygon of hit (+0x68: the part, +0x6c:
+// the polygon) of the model of other: its velocity is reflected about the
+// normal of the polygon (with a loss); without a polygon it turns back
+// (once: OBJECT+0x84).
+// near: retail keeps other in edx and the mesh of the model in ecx
+// (registers).
+void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
+{
+    MODEL *model;
+    MATRIX *m;
+    char *mesh;
+    char *poly;
+    short *n;
+    int part;
+    int d;
+    VECTOR *vel;
+    VECTOR v;
+
+    if (!other)
+        return;
+    if (!(other->flags & 8) || !(model = (MODEL *)other->unknown2c)) {
+        model = other->model;
+        if (!model)
+            TURNBACK(obj);
+    }
+    if (!FIELD(model, 0x84, char *) || !FIELD(model, 0x80, MATRIXFN3))
+        TURNBACK(obj);
+    m = FIELD(model, 0x80, MATRIXFN3)(FIELD(model, 0x84, char *), other, 0);
+    part = FIELD(hit, 0x68, int);
+    if (part < 0 || part >= FIELD(model, 0x90, GMODEL *)->numparts)
+        TURNBACK(obj);
+    m += part;
+    if (!m)
+        TURNBACK(obj);
+    mesh = FIELD(FIELD(model, 0x84, char *), 0x4c, char *) + part * 0x80;
+    if (!mesh)
+        TURNBACK(obj);
+    if (FIELD(hit, 0x6c, int) < 0 || FIELD(hit, 0x6c, int) >= FIELD(mesh, 0xc, int))
+        TURNBACK(obj);
+    poly = FIELD(mesh, 0x10, char *) + FIELD(hit, 0x6c, int) * 0x2c;
+    if (!poly)
+        TURNBACK(obj);
+    n = (short *)(FIELD(mesh, 0x18, char *) + FIELD(poly, 6, short) * 8);
+    if (!n)
+        TURNBACK(obj);
+    v.x = n[0] << 2;
+    v.y = n[1] << 2;
+    v.z = n[2] << 2;
+    TransformDir(m, &v, &v);
+    vel = &obj->vel;
+    d = FixedDot(&v, &obj->vel);
+    vel->x -= FixedMul(FixedMul(v.x, d), 0x15eb8);
+    obj->vel.y -= FixedMul(FixedMul(v.y, d), 0x15eb8);
+    obj->vel.z -= FixedMul(FixedMul(v.z, d), 0x15eb8);
+    vel->x = FixedMul(vel->x, 0xe666);
+    obj->vel.y = FixedMul(obj->vel.y, 0xe666);
+    obj->vel.z = FixedMul(obj->vel.z, 0xe666);
 }
 
 // 0x473490: obj falls (its velocity +0x6c; the gravity takes 0xa7 from
