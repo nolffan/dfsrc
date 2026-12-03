@@ -658,10 +658,11 @@ void MsgUnknown41b1c0(int from, char *msg)
     int e = MSGREAD(p, int);
     int f = MSGREAD(p, int);
     int g = MSGREAD(p, unsigned char) << 24;
-    int h = MSGREAD(p, unsigned char) << 24;
     MSGTRACE(p);
 
-    Unknown5382e0(a, b, c, d, e, f, g, h);
+    // the last value is read in the call (the permuter farm found it)
+    Unknown5382e0(a, b, c, d, e, f, g, MSGREAD(p, unsigned char) << 24);
+    MSGTRACE(p);
 }
 
 // 0x41b230

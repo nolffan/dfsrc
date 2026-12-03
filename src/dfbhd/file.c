@@ -293,6 +293,12 @@ int file_OpenEx(char *name)
 
 /* near: retail has the two calls of pff_Read apart; our compiler joins
  * their tails (perhaps two functions of pff.c that the link folded). */
+/* A trace of the file reads that only a debug build made: the dead branch
+ * stays in the source size (the inline budget) and gives retail's code (the
+ * permuter farm found it). */
+void FileTrace(const void *p);
+#define FILETRACE(p) { int filetrace = 0; if (filetrace) FileTrace(p); }
+
 /* 0x564610 */
 int file_ReadEx(void *buf, int size)
 {
@@ -301,6 +307,7 @@ int file_ReadEx(void *buf, int size)
     if (g_File.inPff)
         return pff_Read(buf, size, g_File.pff);
     return _lread(g_File.handle, buf, size);
+    FILETRACE(buf);
 }
 
 /* near: as file_ReadEx (pff_Seek). */

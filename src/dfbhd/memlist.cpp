@@ -78,8 +78,10 @@ MemList::~MemList()
     FreeAll();
 }
 
-// 0x446d50: near: retail copies the flags to ebx before the `and` (2
-// instructions in another order). Frees a block of a list.
+void MemTrace(const void *p);
+#define MEMTRACE(p) { int memtrace = 0; if (memtrace) MemTrace(p); }
+
+// 0x446d50: frees a block of a list.
 void MemFree(void *p)
 {
     MEMBLOCK *b;
@@ -91,8 +93,12 @@ void MemFree(void *p)
         return;
     b = (MEMBLOCK *)p - 1;
     list = b->list;
-    if (list && (list->flags & 1)) {
-        lock = list->flags & 2;
+    if (list && (1 & list->flags)) {
+        // the flags are read, then masked; a trace of the list between
+        // (a debug build's) gives retail's code (the permuter farm found it)
+        lock = list->flags;
+        MEMTRACE(list);
+        lock &= 2;
         mutex = &list->mutex;
         if (lock)
             mutex->Lock(-1);
