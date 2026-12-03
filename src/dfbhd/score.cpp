@@ -33,6 +33,16 @@ struct CSCORE {
 
     CSCORE() { memset(this, 0, sizeof(*this)); }
     ~CSCORE() { Reset(); }
+    void Make(void);
+    void AddPair(int team, int value)
+    {
+        if (value > 0 && count < 8) {
+            int i = count++;
+
+            pairs[i].team = team;
+            pairs[i].value = value;
+        }
+    }
     void Reset(void);
     int Value(int i);
     int Time(void);
@@ -110,6 +120,25 @@ inline void ScPutText(char *&p, char *end, char *s)
 }
 
 extern int g_GameType;                                       // 0x9f21a4
+struct SERVER;
+extern SERVER *g_Server;                                     // 0x9ed600 (server.h)
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f21ac;                                         // 0x9f21ac (links.cpp)
+extern int g_9f21b4;                                         // 0x9f21b4 (links.cpp)
+extern int g_9f21b8;                                         // 0x9f21b8 (links.cpp)
+extern int g_9ddca4;                                         // 0x9ddca4 (srvgame.cpp)
+extern int g_9ddca8;                                         // 0x9ddca8 (srvgame.cpp)
+extern int g_9ddcac;                                         // 0x9ddcac (srvgame.cpp)
+extern int g_9ddcb0;                                         // 0x9ddcb0 (srvgame.cpp)
+extern unsigned long g_9dda4c;                               // 0x9dda4c: the start of the game (GetTickCount)
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698 (trigger.h)
+#define g_MissionFile ((char *)&g_MapHeader + 0x4)           // 0x71569c
+struct OPTIONS;
+extern OPTIONS g_Options;                                    // 0xa341b8 (menus.cpp)
+#define g_OptGameName ((char *)&g_Options + 0x25f)           // 0xa34417, OPTIONS.game_name
+#define g_OptMaxPlayers (*(int *)((char *)&g_Options + 0x2c8)) // 0xa34480, OPTIONS.maxplayers
 #define g_ScoreFields ((SCOREFIELD *)g_GameStats.cols)       // 0x9f72f0 (stats.h)
 
 // 0x4bf540
@@ -382,6 +411,79 @@ int ScoreValue(int unused, int i)
     if (!t)
         return 0;
     return t->values[i];
+}
+
+// 0x4c2250: the score of the game that ends (in a game that the server
+// records): the name, the mission, the time, the values of the game type
+// and the scores of the sides. The loop over the players of the server
+// has no effect (a local that is not used).
+// near: registers and the order of the loads (572 against 560 bytes).
+void CSCORE::Make(void)
+{
+    volatile char used2;
+    int i, n, v;
+    char *p;
+    SCORETEAM *t;
+
+    memset(this, 0, sizeof(*this));
+    used = 0;
+    if (!g_Replay)
+        return;
+    if (g_Server) {
+        n = *(int *)g_Server;
+        p = *(char **)((char *)g_Server + 4);
+        for (i = 0; i < n; i++)
+            used2 = p[i * 0xaf33c + 0x68c4];
+    }
+    StrCopy(name, g_OptGameName, sizeof(name));
+    StrCopy(mission, g_MissionFile, sizeof(mission));
+    unknown64 = g_GameType;
+    unknown68 = g_OptMaxPlayers;
+    time = GetTickCount() - g_9dda4c;
+    t = ScoreTeam(g_ScoreData, g_GameType);
+    if (t)
+        for (i = 0; i < 29; i++)
+            values[i] = t->values[i];
+    count = 0;
+    switch (g_GameType) {
+    case 0:
+    case 1:
+        count = 1;
+        pairs[0].team = 1;
+        pairs[0].value = g_9f21ac;
+        break;
+    case 3:
+    case 4:
+        count = 1;
+        pairs[0].team = 2;
+        pairs[0].value = g_9f21b8;
+        break;
+    case 5:
+    case 6:
+        AddPair(3, g_9ddcb0);
+        AddPair(4, g_9ddcac);
+        break;
+    case 7:
+        AddPair(7, g_9ddca8);
+        AddPair(6, g_9ddca4);
+        break;
+    case 8:
+    case 9:
+        count = 1;
+        pairs[0].team = 5;
+        pairs[0].value = g_9f21ac;
+        break;
+    }
+    if (g_Multiplayer) {
+        v = g_9f21b4;
+        if (v && count < 8) {
+            i = count++;
+            pairs[i].team = 8;
+            pairs[i].value = v;
+        }
+    }
+    start = GetTickCount();
+    used = 1;
 }
 
 // 0x4c24b0

@@ -111,6 +111,11 @@ WEAPON *TakeNearestGun(OBJECT *obj);
 void EwepAttach(OBJECT *obj, OBJECT *gun);
 void EwepPlace(OBJECT *obj);
 void LocalBearing(BEARING *out, MATRIX *m, PLACE *p);
+void GunnerPlace(PLACE *out, OBJECT *obj);
+FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);    // 0x4fd850 (mdtcache.cpp)
+void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 }
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
@@ -485,6 +490,64 @@ WEAPON *TakeNearestGun(OBJECT *obj)
     return w;
 }
 
+// 0x4d4a60: puts obj on the seat of the emplaced weapon gun: at the user
+// point of the seat (OBJECT+0x212) with the parts of the gun animated by
+// its angles (OBJECT+0x204..0x208), else at the point of its mesh
+// (+0x54). obj keeps its yaw and pitch.
+// near: registers (retail keeps obj in esi, gun in ebx, the model in edi).
+void EwepAttach(OBJECT *obj, OBJECT *gun)
+{
+    MODEL *model;
+    MESHSET *set;
+    PLACE *place;
+    USERPOINT *pt;
+    FMATRIX *parts;
+    int i;
+    int yaw, pitch;
+    VECTOR v, v2;
+    MATRIX m, m2;
+    FMATRIX fm[64];
+
+    if (!obj || !gun || (obj->flags & 4))
+        return;
+    model = gun->model;
+    if (!model)
+        return;
+    pitch = obj->pitch;
+    yaw = obj->yaw;
+    place = &obj->place;
+    if (OBJCHAR(gun, 0x212)) {
+        pt = &model->points[OBJCHAR(gun, 0x212) - 1];
+        UpdateObjMatrix(gun);
+        FMatrixFrom(&fm[0], OBJMATRIX(gun));
+        set = model->set;
+        for (i = 1; i < set->numgroups; i++)
+            fm[i] = fm[0];
+        g_b5bbc8 = FIELD(gun, 0x204, unsigned short);
+        g_b5bbcc = FIELD(gun, 0x206, unsigned short);
+        g_b5bbd0 = FIELD(gun, 0x208, unsigned short);
+        parts = AnimateParts(model->set, fm, 0);
+        MatrixFromF(&m, &parts[FIELD(pt, 0x18, int)]);
+        v = pt->pos;
+        TransformPoint(&m, &v, &v);
+        MatrixAngles(place, &m);
+        place->pos = v;
+        place->angle.x = yaw;
+        place->angle.y = pitch;
+        return;
+    }
+    place->pos = gun->place.pos;
+    place->angle.x = gun->yaw;
+    place->angle.y = 0;
+    place->angle.z = 0;
+    PlaceMatrix(&m2, place);
+    v2 = *FIELD(model->mesh, 0x54, VECTOR *);
+    TransformPoint(&m2, &v2, &v2);
+    place->pos = v2;
+    place->angle.x = yaw;
+    place->angle.y = pitch;
+}
+
 // 0x4d3dd0 ("ewep"): the draw of an emplaced weapon, but not while the
 // player uses it with a first-person model; as effects.cpp's DrawGeneric.
 void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
@@ -674,6 +737,73 @@ void EwepUpdate(OBJECT *obj, int event, int arg)
 // The ammunition of a vehicle and its maximum (the definition at +0x1dc).
 #define VEHAMMO(obj) OBJFIELD(obj, 0x190)
 #define VEHMAXAMMO(obj) (((int *)OBJFIELD(obj, 0x1dc))[4])
+
+// A function of an object definition (OBJDEF+0x118: before the place of
+// a gunner is taken).
+typedef void (*GUNNERFN)(OBJECT *obj);
+
+// 0x4d4590: the place of the gunner obj of an emplaced weapon (OBJECT+0x130):
+// the place of the user point "USEGUN" of the weapon (OBJECT+0x210) with
+// its parts animated; the place of the weapon when it has no such point,
+// and the place of obj with its offsets when the weapon has no model.
+// near: retail keeps obj in ebx and the model in the place of the argument
+// obj (551 against 541 bytes).
+void GunnerPlace(PLACE *out, OBJECT *obj)
+{
+    OBJECT *gun;
+    MODEL *model;
+    USERPOINT *pt;
+    FMATRIX *parts;
+    int i;
+    VECTOR v;
+    MATRIX m;
+    FMATRIX fm[64];
+
+    gun = FIELD(obj, 0x130, OBJECT *);
+    if (!gun->def) {
+        out->pos = gun->place.pos;
+        out->angle.x = gun->yaw;
+        out->angle.y = gun->pitch;
+        out->angle.z = gun->roll;
+        return;
+    }
+    if (!(gun->def->flags & 0x20)) {
+        out->pos = gun->place.pos;
+        out->angle.x = gun->yaw;
+        out->angle.y = gun->pitch;
+        out->angle.z = gun->roll;
+        return;
+    }
+    if (FIELD(gun->def, 0x118, GUNNERFN))
+        FIELD(gun->def, 0x118, GUNNERFN)(gun);
+    model = gun->model;
+    if (model && !FIELD(FIELD(gun, 0x1dc, char *), 0xc0, int)) {
+        if (OBJCHAR(gun, 0x210)) {
+            pt = &model->points[OBJCHAR(gun, 0x210) - 1];
+            UpdateObjMatrix(gun);
+            FMatrixFrom(&fm[0], OBJMATRIX(gun));
+            for (i = 1; i < model->set->numgroups; i++)
+                fm[i] = fm[0];
+            parts = AnimateParts(model->set, fm, 0);
+            MatrixFromF(&m, &parts[FIELD(pt, 0x18, int)]);
+            v = pt->pos;
+            TransformPoint(&m, &v, &v);
+            MatrixAngles(out, &m);
+            out->pos = v;
+        } else {
+            out->pos = gun->place.pos;
+            out->angle.x = gun->yaw;
+            out->angle.y = gun->pitch;
+            out->angle.z = gun->roll;
+        }
+        return;
+    }
+    *out = obj->place;
+    out->pos.x += FIELD(obj, 0x3c, int);
+    out->pos.y += FIELD(obj, 0x40, int);
+    out->pos.z += FIELD(obj, 0x44, int);
+    out->angle.y += FIELD(obj, 0x68, int);
+}
 
 // 0x4d47b0: the weapon of the vehicle obj (its definition has the flag
 // 0x20), or 0.
