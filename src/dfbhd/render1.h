@@ -519,7 +519,7 @@ D3DCOLORVALUE FlickerColor(int flicker);                     // 0x4fc2c0
 int PackColor(float r, float g, float b);                    // 0x4fc310
 float CtrlValue(struct CTRLSPEC *c, int time);               // 0x4fc350
 float CtrlValueNow(struct CTRLSPEC *c);                      // 0x4fc3f0
-void Unknown4fc4a0(int a);                                   // 0x4fc4a0
+void SetSceneLights(struct SCENELIGHTS *l);                 // 0x4fc4a0
 void Unknown4fcb70(int a);                                   // 0x4fcb70
 void LightsOff(void);                                        // 0x4fcb90
 void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,

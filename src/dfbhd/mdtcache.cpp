@@ -3,6 +3,7 @@
 // (0x4fcbd0..0x5009c0). The name of the file is ours.
 
 #include <string.h>
+#include <stdlib.h>
 #include <math.h>
 #include <windows.h>
 #include <mmsystem.h>
@@ -187,7 +188,8 @@ struct MDTSTAGE {
     char unknown05;
     unsigned char flags2;                       // +0x06, 4: the second colour
     unsigned char blend;                        // +0x07
-    char unknown08[0x20 - 0x08];
+    DWORD shader;                               // +0x08, the vertex shader (0: none)
+    char unknown0c[0x20 - 0x0c];
     unsigned char ambient[2];                   // +0x20, the sum of two colours of the table
     unsigned char emissive[2];                  // +0x22
     unsigned char diffuse;                      // +0x24
@@ -286,7 +288,9 @@ extern int g_Unknownb79ffc;                                  // 0xb79ffc (gsys.c
 extern D3DCOLORVALUE g_Unknownb807e0;                         // 0xb807e0 (texcache.cpp), g_MatColors[2]
 extern D3DCOLORVALUE g_Unknownb807f0;                         // 0xb807f0 (texcache.cpp), g_MatColors[3]
 extern float g_Unknownb7a004;                                // 0xb7a004 (gsys.cpp), g_MatAlphas[2]
-int g_Unknownb80a6c;                                         // 0xb80a6c, 1: no lighting of the materials
+struct SCENELIGHTS;
+extern SCENELIGHTS g_SceneLights;                            // 0xb80a10 (texcache.cpp)
+#define g_Unknownb80a6c (*(int *)((char *)&g_SceneLights + 0x5c)) // 0xb80a6c, 1: no lighting of the materials
 
 // The material and the light states of a stage (0x54 bytes, cleared as one).
 struct MDTLIGHT {
@@ -369,7 +373,7 @@ extern GTarget *g_ModelTarget;                               // 0xbea74c (gsys.c
 extern GTarget *g_ModelTarget2;                              // 0xb79ff8 (gsys.cpp)
 extern GTexture *g_GSysClip;                                 // 0xb808c4 (texcache.cpp)
 extern int g_BlendModeAsked;                                 // 0xbea808
-extern int g_Unknownb80a10;                                  // 0xb80a10 (texcache.cpp)
+#define g_Unknownb80a10 (*(int *)&g_SceneLights)             // 0xb80a10 (texcache.cpp), the sun is on
 extern DWORD g_Unknownb80710;                                // 0xb80710 (texcache.cpp)
 extern DWORD g_Unknownb80714;                                // 0xb80714 (texcache.cpp)
 extern float g_Unknownb7a008;                                // 0xb7a008 (gsys.cpp)
@@ -898,4 +902,156 @@ void Unknown500750(MDTMESH *m, int a, int b, int c)
     }
     SetVertexBlend(0);
     Ghw_Draw2D(0, 1, (int)&s_Identity);
+}
+
+// The buffers of a queued mesh (MDTDRAW +0x44): those of the fixed
+// function and those of the vertex shader, and the vertex format.
+struct MDTQBUFS {
+    IDirect3DVertexBuffer8 *vb;                 // +0x00
+    IDirect3DIndexBuffer8 *ib;                  // +0x04
+    int vbase;                                  // +0x08
+    int ibase;                                  // +0x0c
+    int stride;                                 // +0x10
+    int blend;                                  // +0x14, the vertex blend
+};
+struct MDTQMESH {
+    MDTQBUFS fixed;                             // +0x00
+    MDTQBUFS shader;                            // +0x18
+    DWORD fvf;                                  // +0x30
+};
+// A queued draw and its distance, to sort.
+struct MDTSORT {
+    MDTDRAW *d;
+    float dist;
+};
+extern "C" int PackColor(float r, float g, float b);         // 0x4fc310 (texcache.cpp)
+extern GSTATE g_GStates[16];                                 // 0xb7a248 (gsys.cpp)
+extern int g_Unknownb8078c;                                  // 0xb8078c (texcache.cpp)
+#define g_Unknownb80a14 ((float *)((char *)&g_SceneLights + 4)) // 0xb80a14 (texcache.cpp), the colour of the sun
+
+// 0x4fe810 (near: registers): the queued draws (g_Draws), far ones
+// first: for each one its buffers, its matrices (or the constants of its
+// vertex shader) and each pass of its material.
+void Unknown4fe810(void)
+{
+    MDTSORT *list, *l, t;
+    IDirect3DDevice8 *dev, *dev2;
+    MDTDRAW *d;
+    MDTQBUFS *b;
+    MDTPRIM *prim;
+    MDTSTAGE *st;
+    D3DMATRIX *mp;
+    D3DXMATRIX m;
+    IDirect3DIndexBuffer8 *ib;
+    DWORD vs;
+    int i, j, k, pass, shader, blend;
+
+    list = (MDTSORT *)malloc(g_Unknownb7a040 * sizeof(MDTSORT));
+    for (i = 0; i < g_Unknownb7a040; i++) {
+        list[i].d = &g_Draws[i];
+        list[i].dist = g_Draws[i].dist;
+    }
+    for (i = 0; i < g_Unknownb7a040; i++) {
+        l = list;
+        for (j = 0; j < g_Unknownb7a040 - i - 1; j++, l++) {
+            if (l[0].dist < l[1].dist) {
+                t = l[0];
+                l[0] = l[1];
+                l[1] = t;
+            }
+        }
+    }
+    g_GState[1] = g_GState[0];
+    g_GState++;
+    g_GState->unknown1c = 0;
+    dev = Ghw_GetDevice();
+    Unknown4fedc0();
+    for (k = 0; k < g_Unknownb7a040; k++) {
+        d = list[k].d;
+        prim = (MDTPRIM *)d->pmat;
+        b = (MDTQBUFS *)d->unknown44;
+        if (d->mat->stages[0]->shader) {
+            vs = ((MDTMAT *)prim->tex)->stages[0]->shader;
+            b = &((MDTQMESH *)b)->shader;
+            shader = 1;
+        } else {
+            vs = ((MDTQMESH *)b)->fvf;
+            shader = 0;
+        }
+        ib = b->ib;
+        blend = b->blend;
+        dev->SetRenderState(D3DRS_VERTEXBLEND, blend);
+        g_SoftwareBlend = blend != 0;
+        if (shader) {
+            dev2 = Ghw_GetDevice();
+            D3DXMatrixMultiply(&m, (D3DXMATRIX *)&d->matrix, &g_Unknownbea700);
+            D3DXMatrixTranspose(&m, &m);
+            dev2->SetVertexShaderConstant(0, &m, 4);
+            D3DXMatrixTranspose(&m, (D3DXMATRIX *)&d->matrix);
+            dev2->SetVertexShaderConstant(4, &m, 4);
+            D3DXMatrixInverse(&m, 0, (D3DXMATRIX *)&d->matrix);
+            dev2->SetVertexShaderConstant(0x28, &m, 4);
+            Ghw_Set83c(PackColor(g_Unknownb80a14[0], g_Unknownb80a14[1], g_Unknownb80a14[2]));
+        } else
+            dev->SetTransform(D3DTS_WORLD, &d->matrix);
+        mp = g_Unknownbe8a70;
+        for (pass = 0; pass < g_Unknown64b4f8; pass++, mp++) {
+            st = SetMaterialStage(d->mat, pass);
+            if (!st)
+                continue;
+            if (shader) {
+                vs = st->shader;
+                dev->SetVertexShader(vs);
+                if (mp > g_Unknownbe8a70)
+                    dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x28], 1);
+                else
+                    dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
+                if (g_Unknownb8078c) {
+                    if (g_GState->unknown28) {
+                        D3DXMATRIX ms[2];
+                        dev2 = Ghw_GetDevice();
+                        D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&d->matrix, (D3DXMATRIX *)&g_Unknownbe8a70[3]);
+                        D3DXMatrixTranspose(&ms[0], &ms[0]);
+                        D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&d->matrix);
+                        dev2->SetVertexShaderConstant(0, ms, 8);
+                        D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&d->matrix);
+                        dev2->SetVertexShaderConstant(0x28, ms, 4);
+                    } else {
+                        D3DXMATRIX ms[2];
+                        dev2 = Ghw_GetDevice();
+                        D3DXMatrixMultiply(&ms[0], (D3DXMATRIX *)&d->matrix, (D3DXMATRIX *)mp);
+                        D3DXMatrixTranspose(&ms[0], &ms[0]);
+                        D3DXMatrixTranspose(&ms[1], (D3DXMATRIX *)&d->matrix);
+                        dev2->SetVertexShaderConstant(0, ms, 8);
+                        D3DXMatrixInverse(&ms[0], 0, (D3DXMATRIX *)&d->matrix);
+                        dev2->SetVertexShaderConstant(0x28, ms, 4);
+                    }
+                }
+            }
+            g_Unknownb7a008 = d->alpha;
+            g_Unknownb80800 = d->color;
+            SetStageLight(d->mat, st);
+            dev->SetStreamSource(0, b->vb, b->stride);
+            dev->SetVertexShader(vs);
+            dev->SetIndices(ib, prim->vbase + b->vbase);
+            if (!prim->strip) {
+                dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, prim->nverts + 1, prim->first + b->ibase, prim->nidx / 3);
+                g_GClip.left += prim->nidx / 3;
+                g_GClip.top += prim->nverts + 1;
+                g_GClip.right++;
+            } else {
+                dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, prim->nverts + 1, prim->first + b->ibase, prim->nidx - 2);
+                g_GClip.left += prim->nidx - 2;
+                g_GClip.top += prim->nverts + 1;
+                g_GClip.bottom++;
+            }
+        }
+    }
+    if (g_GState > g_GStates)
+        g_GState--;
+    Ghw_Draw2D(0, 1, (int)&s_Identity);
+    free(list);
+    g_Unknownb7a040 = 0;
+    dev->SetRenderState(D3DRS_VERTEXBLEND, 0);
+    g_SoftwareBlend = 0;
 }
