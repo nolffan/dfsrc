@@ -44,6 +44,9 @@ void TracerSound(OBJECT *r);
 void SoldierRoundHit(OBJECT *obj, char *hit);
 void RoundPassBy(char *ray, OBJECT *r);
 void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n);
+void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out);
+int Unknown4907e0(OBJECT *r, OBJECT *obj, char *hit);        // 0x4907e0 (rounds.cpp)
+void RoundLoseEnergy(int loss, OBJECT *r);                   // 0x4905f0 (rounds.cpp)
 void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
@@ -148,6 +151,71 @@ static void EndRound(OBJECT *r)
     UntouchObject(r);
     g_RoundUsed[i] = 0;
     r->delay = 0;
+}
+
+// 0x491490: the round r hits the object of hit (its number at +0x78) at
+// x, y, z: the round goes through it or loses energy, the effect of the
+// impact (on the player: without the sound of a hit by his own side; on
+// another soldier: not when he is of the group of the player and has at
+// least half of his health), the mark (not on a client of a network game),
+// and the end of r. When r goes on and out is given, *out is 0 and res
+// gets the object.
+void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out)
+{
+    AMMODEF *a;
+    OBJECT *obj;
+    OBJECT *s;
+    int n;
+    IMPACT e;
+    PLACE pl;
+
+    a = &g_AmmoDefs[r->wantspeed];
+    obj = &g_Objects[FIELD(hit, 0x78, int)];
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.pos.z = z;
+    pl.angle.y = r->angle.y;
+    pl.angle.z = r->angle.z;
+    pl.angle.x = r->angle.x;
+    if (r->delay > 0 && !(FIELD(r, 0xd8, int) & 1)) {
+        if (Unknown4907e0(r, obj, hit))
+            r->delay = 0;
+    }
+    if (!a->unknown38)
+        RoundLoseEnergy(0x140000, r);
+    e.unknown00 = (int)hit;
+    e.unknown04 = (int)obj;
+    e.pos.x = x;
+    e.pos.y = y;
+    e.pos.z = z;
+    e.flags = 0xc0000200;
+    e.unknown18 = (int)r;
+    if (obj == g_PlayerState.player) {
+        if (r->unknown134 && FIELD(r->unknown134, 0xf6, char) == g_PlayerState.player->side)
+            e.flags = 0x200;
+        AmmoEffect(a, 2, &e);
+    } else if (g_PlayerState.player->group != obj->group || obj->health < FIELD(obj->def, 0x15c, short) >> 1)
+        AmmoEffect(a, 0x17, &e);
+    if (a->unknown38) {
+        s = (OBJECT *)r->unknown134;
+        if (!g_Multiplayer || g_Replay) {
+            if (s && OBJINDEX(s) < 0x100 && !(s->flags & 1))
+                n = (unsigned short)a->unknown3c;
+            else
+                n = (unsigned short)a->unknown3a;
+            if (n) {
+                AddHole2((OBJECT *)a, &pl, (int)s, (int)obj, r->unknown15e, 0, 0, 0);
+                r->delay = 0;
+            }
+        }
+    }
+    if (r->delay > 0 && out) {
+        *out = 0;
+        FIELD(res, 0x44, OBJECT *) = &g_Objects[FIELD(hit, 0x78, int)];
+        return;
+    }
+    if (r->delay <= 0)
+        EndRound(r);
 }
 
 // 0x491720: the round r hits the ground at x, y, z (n: the normal): the

@@ -108,6 +108,8 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (client
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
 void PlayerInit(OBJECT *obj, int event, int arg);
+short PackInt(int v);                                        // 0x432a20 (netmsg.cpp)
+int UnpackInt(short v);                                      // 0x432a70 (netmsg.cpp)
 void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson);
 void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
@@ -153,6 +155,46 @@ struct PLANERAY {
     int dist;                                   // +0x20
     int unknown24;                              // +0x24
 };
+
+// The save and the load of the state of an object (the fourth function
+// of an object type; landmine.cpp's OBJIO).
+struct OBJIO {
+    int unknown00;
+    int unknown04;
+    char *end;                                  // +0x08
+    char *p;                                    // +0x0c
+    OBJECT *obj;                                // +0x10
+    int op;                                     // +0x14, 1: save, 2: load
+    int kind;                                   // +0x18
+};
+extern "C" {
+int SlgtFn4(OBJIO *io);
+int SgulFn4(OBJIO *io);
+int PrnhFn4(OBJIO *io);
+int PengFn4(OBJIO *io);
+}
+// A trace of a read (client.h's MSGTRACE): VC6 removes the branch only
+// late, thus the value is kept as it was read.
+void MsgReadTrace(const void *p);
+#define IOTRACE(p) { int msgtrace = 0; if (msgtrace) MsgReadTrace(p); }
+// A value of the type T from the stream of io.
+#define IOREAD(io, T) (*(T *)(((io)->p += sizeof(T)) - sizeof(T)))
+// The value v of the type T to the stream of io, if it has the room.
+#define IOWRITE(io, T, v) { (io)->p += sizeof(T); if ((io)->p < (io)->end) ((T *)(io)->p)[-1] = (v); }
+// A position packed into 16 bits (PackInt is called also without room).
+#define IOPACK(io, v) { if (((io)->p += 2) >= (io)->end) PackInt(v); else ((short *)(io)->p)[-1] = PackInt(v); }
+
+
+// The places that the packed positions are relative to (client.h's
+// CLIENTCOUNTS, server.h's SVRCOUNTS).
+struct CLIENTCOUNTS {
+    int a, b, c;
+};
+struct SVRCOUNTS {
+    int a, b, c;
+};
+extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0 (dcb.cpp)
+extern SVRCOUNTS g_ServerCounts;                             // 0x9e06a8 (serverlog.cpp)
 
 // The data of a soldier at OBJECT+0x18c (its names are the offsets in
 // the object). Stores to it make VC6 load the fields of the object again.
@@ -1194,6 +1236,28 @@ void PlayerInit(OBJECT *obj, int event, int arg)
     }
 }
 
+// 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
+// up and down; it stays on what is under it.
+// near: our compiler joins the first add and the sub of pos.z (retail
+// stores the add, then subtracts in memory).
+void AnimMove(OBJECT *obj)
+{
+    int h;
+    int step[5];
+
+    if (obj->info && FIELD(obj, 0x27c, int)) {
+        AnimStep(step, FIELD(obj, 0x27c, int), obj);
+        obj->pos.z += step[2];
+        FIELD(obj, 0x217, char) = 0;
+        obj->pos.z -= step[3];
+        h = MoveSoldier(obj, step[3], step[4]);
+        obj->pos.z += step[3];
+        FIELD(obj, 0x217, char) = 0;
+        if (h < 0x10000)
+            obj->pos.z -= h;
+    }
+}
+
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
 
@@ -1243,32 +1307,246 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
     CopyMatrix((MATRIX *)out, m);
 }
 
-// 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
-// up and down; it stays on what is under it.
-// near: our compiler joins the first add and the sub of pos.z (retail
-// stores the add, then subtracts in memory).
-void AnimMove(OBJECT *obj)
-{
-    int h;
-    int step[5];
-
-    if (obj->info && FIELD(obj, 0x27c, int)) {
-        AnimStep(step, FIELD(obj, 0x27c, int), obj);
-        obj->pos.z += step[2];
-        FIELD(obj, 0x217, char) = 0;
-        obj->pos.z -= step[3];
-        h = MoveSoldier(obj, step[3], step[4]);
-        obj->pos.z += step[3];
-        FIELD(obj, 0x217, char) = 0;
-        if (h < 0x10000)
-            obj->pos.z -= h;
-    }
-}
-
 // 0x481320
 int SoldierFlag212(OBJECT *obj)
 {
     return FIELD(obj, 0x212, unsigned char);
+}
+
+// 0x481fd0: the save (op 1) and the load (op 2) of a seagull ("sgul"):
+// kind 11 its place, yaw, the low byte of its flags (not in a replay),
+// speed, +0x16c, +0x198, +0x19c, target yaw and +0x194 (its velocity
+// comes from the speed and the yaw); kind 12 its place only.
+int SgulFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    int c;
+    int s;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, short, obj->speed >> 8);
+            IOWRITE(io, short, obj->wantspeed >> 8);
+            IOWRITE(io, int, obj->counter);
+            IOWRITE(io, short, obj->state >> 4);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (char)obj->unknown194);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            {
+                char f;
+
+                f = IOREAD(io, char);
+                IOTRACE(&f);
+                if (!g_Replay)
+                    obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            }
+            obj->speed = IOREAD(io, short) << 8;
+            obj->wantspeed = IOREAD(io, short) << 8;
+            obj->counter = IOREAD(io, int);
+            obj->state = IOREAD(io, short) << 4;
+            obj->wantyaw = IOREAD(io, char) << 24;
+            obj->unknown194 = IOREAD(io, char);
+            SinCos(obj->yaw, &s, &c);
+            obj->motion[0] = FixedMul22(obj->speed, c) >> 6;
+            obj->motion[1] = FixedMul22(obj->speed, s) >> 6;
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482470: the save (op 1) and the load (op 2) of a boat ("prnh"): kind
+// 11 its place, yaw, the low byte of its flags (not in a replay), its
+// rocking (+0x18c, +0x190) and its throttle (+0x19c); kind 12 its place
+// only.
+int PrnhFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, short, (short)obj->unknown18c);
+            IOWRITE(io, short, (short)obj->unknown190);
+            IOWRITE(io, char, (char)obj->state);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            f = IOREAD(io, char);
+            IOTRACE(&f);
+            if (!g_Replay)
+                obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            obj->unknown18c = IOREAD(io, short);
+            obj->unknown190 = IOREAD(io, short);
+            obj->state = IOREAD(io, char);
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482820: the save (op 1) and the load (op 2) of a searchlight ("slgt";
+// kind 11): its place (packed, from the place of the counts), its yaw,
+// the low byte of its flags (not in a replay), its target yaw, +0x19c and
+// +0x198.
+int SlgtFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        if (io->kind != 11)
+            return -1;
+        IOPACK(io, obj->pos.x - g_ServerCounts.a);
+        IOPACK(io, obj->pos.y - g_ServerCounts.b);
+        IOPACK(io, obj->pos.z - g_ServerCounts.c);
+        IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+        IOWRITE(io, char, (char)obj->flags);
+        IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+        IOWRITE(io, char, obj->state >> 24);
+        IOWRITE(io, short, obj->counter >> 8);
+        break;
+    case 2:
+        if (io->kind != 11)
+            break;
+        obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+        obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+        obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+        obj->yaw = IOREAD(io, char) << 24;
+        f = IOREAD(io, char);
+        IOTRACE(&f);
+        if (!g_Replay)
+            obj->flags = obj->flags & ~0xff | (unsigned char)f;
+        obj->wantyaw = IOREAD(io, char) << 24;
+        obj->state = IOREAD(io, char) << 24;
+        obj->counter = IOREAD(io, short) << 8;
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482a90: the save (op 1) and the load (op 2) of a penguin ("peng"):
+// kind 11 its place, yaw, the low byte of its flags (not in a replay),
+// target yaw and +0x19c; kind 12 its place only.
+// Retail bug: the save writes +0x19c as one byte, the load reads four.
+int PengFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (char)obj->state);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            f = IOREAD(io, char);
+            IOTRACE(&f);
+            if (!g_Replay)
+                obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            obj->wantyaw = IOREAD(io, char) << 24;
+            obj->state = IOREAD(io, int);
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
 }
 
 // 0x484f90: the goal of obj.

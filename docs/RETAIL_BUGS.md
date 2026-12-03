@@ -419,6 +419,13 @@ Sources: `src/dfbhd/`.
   is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
   (0x4be3f0) moves `sounds[i + 1]` to `sounds[i]` for `i <= count`, thus
   it also reads the ninth.
+* `PengFn4` (0x482a90, `bms.cpp`), the save and the load of a penguin:
+  the save writes OBJECT+0x19c as one byte, but the load reads four
+  bytes. The load thus reads three bytes after the record of the object.
+* `ResetWeaponSway` (0x4892f0, `player.cpp`): with the object flag
+  0x80000 it copies only 24 bytes (a `PLACE`) of the matrix at
+  OBJECT+0x88 into the 64-byte matrix of the weapon. The other 40 bytes
+  keep the values of the frame before.
 
 ## The mod tools
 
