@@ -105,7 +105,9 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
 }
 extern int g_Multiplayer;                                    // 0x9f2188
-extern void *g_DestroyList1;                                 // 0xa0534c (weapon.cpp)
+struct AMMODEF;
+extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
+#define g_DestroyList1 ((void *)g_KzOrganicBlast)
 struct AMMODEF;
 extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_Unknowna0224c;                                  // 0xa0224c

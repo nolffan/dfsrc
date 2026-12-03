@@ -65,6 +65,11 @@ extern TRACK g_Tracks[128];                                  // 0x96ed70 (rounds
 extern int g_NumTracks;                                      // 0x9d7a80 (glass.cpp)
 extern int g_Difficulty;                                     // 0x9dda2c
 extern int g_9f3710;                                         // 0x9f3710
+
+// The point that the gun of the player aims at (bms.cpp, helicopter.cpp).
+// It is after the .bss of score.cpp and before that of tokfile.cpp, thus
+// it is put in this file, which has no other .bss.
+PLACE g_HeliTarget;                                          // 0xa034f8
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_Frame;                                          // 0x9f374c
 

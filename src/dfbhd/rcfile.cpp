@@ -23,7 +23,7 @@ void StartRecord(void)
     }
 }
 
-extern char g_Unknownf64edc;                                 // 0xf64edc
+#define g_Unknownf64edc (g_KeyDown[0x10])                    // 0xf64edc, VK_SHIFT (g_Keys)
 
 // 0x4640f0: an input event for the command cmd: when its kind fits the
 // event (and the command is for a joystick when joy), it is queued.

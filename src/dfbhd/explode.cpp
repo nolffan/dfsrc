@@ -45,7 +45,9 @@ struct DEBRIS {
     char unknownb0[0xb4 - 0xb0];
 };
 
-extern void *g_a0534c;                                       // 0xa0534c
+struct AMMODEF;
+extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
+#define g_a0534c ((void *)g_KzOrganicBlast)
 extern void *g_a0208c;                                       // 0xa0208c, a sound
 extern void *g_a0209c;                                       // 0xa0209c, a sound
 extern void *g_a020a0;                                       // 0xa020a0, a sound

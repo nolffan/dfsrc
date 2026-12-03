@@ -237,6 +237,7 @@ extern char g_MissionName[];                                 // 0x9f1f62
 extern int g_GameState;                                      // 0x9f3704
 int g_Unknown9d84a8;                                         // 0x9d84a8
 int g_ScriptResult;                                          // 0x9d9d88
+OBJECT *g_NearObject;                                        // 0x9d7b30
 int g_SpeechRange;                                           // 0x9d7b38
 int g_RandomValue;                                           // 0x9d7b44
 int g_SquadA;                                                // 0x9d7b54

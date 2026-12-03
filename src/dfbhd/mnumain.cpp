@@ -19,8 +19,8 @@ extern int g_VideoMode;                                         // 0x95b850
 extern int g_DefBits;                                       // 0x95b8b4
 extern int g_Device;                                          // 0x95b8b8
 extern int g_HaveCD;                                        // 0x95b8cc
-extern int g_CursorW;                                        // 0xf65520
-extern int g_CursorH;                                        // 0xf65524
+#define g_CursorW (g_Sys.screenW)                            // 0xf65520 (nlib.h)
+#define g_CursorH (g_Sys.screenH)                            // 0xf65524
 extern char g_9f2470[];                                      // 0x9f2470 (not savegame.cpp's g_LoadName, 0x7f5a30)
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_Multiplayer;                                    // 0x9f2188

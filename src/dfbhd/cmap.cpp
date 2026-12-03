@@ -75,7 +75,7 @@ extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cp
 #define g_StartDelay SERVERINFO_INT(0x1c)                    // 0x71e4e4
 #define g_DestroyBuildings SERVERINFO_INT(0x20)              // 0x71e4e8
 #define g_DeathMessages SERVERINFO_INT(0x24)                 // 0x71e4ec
-extern int g_9fb174;                                     // 0x9fb174
+#define g_9fb174 (g_Session.maxplayers)                      // 0x9fb174 (session.h)
 extern char g_ReplayNames[][0x20];                           // 0x624dcc, "!None"
 extern char g_YesNo[][0x20];                                 // 0x624e8c, "!Yes"
 

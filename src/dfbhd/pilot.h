@@ -257,8 +257,9 @@ void ReadPlayerRec(char *name);                              // 0x419180 (charde
 extern ELEMFNS g_ElemFns[];                                  // 0x63b418
 extern int g_NumElemFns;                                     // 0x63b4f0
 extern int g_MouseCount[][5];                                // 0x879b54
-extern char g_KeyDown[256];                                  // 0xf64ecc
-extern unsigned char g_KeyTime[256];                         // 0xf650cc
+// The state of the keys: fields of g_Keys (keyboard.c, nlib.h).
+#define g_KeyDown ((char *)g_Keys.down)                      // 0xf64ecc
+#define g_KeyTime (g_Keys.unknown20c)                        // 0xf650cc
 extern int g_95b9e4;                                         // 0x95b9e4
 extern "C" WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
 extern int g_MultiPlayer;                                    // 0x95bafc

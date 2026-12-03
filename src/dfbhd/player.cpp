@@ -419,10 +419,17 @@ extern int g_ShowMap;                                        // 0x9f36bc
 extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
 extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
 extern int g_ActiveCmds[];                                   // 0x878c14 (overlay.cpp)
-extern char g_KeyDown[256];                                  // 0xf64ecc
+// The state of the keys: a field of g_Keys (keyboard.c, nlib.h).
+struct KEYSTATE;
+extern "C" KEYSTATE g_Keys;                                  // 0xf64ec0
+#define g_KeyDown ((char *)&g_Keys + 0x0c)                   // 0xf64ecc
 extern unsigned int g_JoyButtons;                            // 0xf655e8
 extern int g_Frame;                                          // 0x9f374c
 int g_FireReadyFrame;                                        // 0x96c764
+int g_96c76c;                                                // 0x96c76c (clientmsg.cpp)
+// 60 weapon slots (WPNSLOT, 0x28 bytes; dcb.cpp): to 0x96d0d4.
+char g_96c774[0x960];                                        // 0x96c774
+OBJECT *g_LastCamera;                                        // 0x96d0d8 (waypoint.cpp)
 
 // 0x489b00: an event of the input: the command map takes the mouse; the
 // event 8 notes the frame when the weapon in the hands (of the mode 3) is

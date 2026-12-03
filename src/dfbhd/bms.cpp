@@ -195,8 +195,10 @@ int g_962270;                                                // 0x962270
 int g_962274;                                                // 0x962274
 MATRIX g_AimMatrix;                                          // 0x965160
 MATRIX g_AimMatrix2;                                         // 0x9651a0
-extern VECTOR g_AimPoint;                                    // 0xa034f8
-extern VECTOR g_AimPoint2;                                   // 0xa03504
+// The point that the gun aims at: g_HeliTarget (scan.cpp).
+extern PLACE g_HeliTarget;                                   // 0xa034f8
+#define g_AimPoint (g_HeliTarget.pos)                        // 0xa034f8
+#define g_AimPoint2 (g_HeliTarget.angle)                     // 0xa03504
 
 // 0x474190: turns the player with the keys of the view (+0x100: 0x1000
 // left, 0x2000 right, 0x4000 up, 0x8000 down; 0x800 slow) and keeps the

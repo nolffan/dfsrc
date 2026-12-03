@@ -39,7 +39,8 @@ extern int g_DebugFlags;                                     // 0x9f3718 (bit 0x
 extern int g_Frame;                                          // 0x9f374c
 struct AMMODEF;
 extern AMMODEF *g_KzBite;                                    // 0xa11488 (weapon.cpp)
-extern void *g_DestroyList1;                                  // 0xa0534c
+extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
+#define g_DestroyList1 ((void *)g_KzOrganicBlast)
 extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_EffectPengDive;                                 // 0xa021d4
 extern int g_EffectPengSurface;                              // 0xa021d8

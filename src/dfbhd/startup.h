@@ -235,14 +235,14 @@ extern int g_Windowed;                                       // 0x95d47c
 extern int g_Bits;                                           // 0x95d480
 extern int g_DefBits;                                        // 0x95b8b4
 extern int g_Device;                                         // 0x95b8b8
-extern int g_f65500;                                         // 0xf65500
+#define g_f65500 (*(int *)&g_Sys.hInst)                      // 0xf65500 (nlib.h)
 extern int g_VideoCard;                                      // 0x95b84c
 extern float g_GameGamma;                                        // 0x95b8c0
 extern int g_VideoMode;                                      // 0x95b850
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
-extern int g_SysWidth;                                       // 0xf65520
-extern int g_SysHeight;                                      // 0xf65524
+#define g_SysWidth (g_Sys.screenW)                           // 0xf65520 (nlib.h)
+#define g_SysHeight (g_Sys.screenH)                          // 0xf65524
 extern int g_SysWindowed;                                    // 0xf65528
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
