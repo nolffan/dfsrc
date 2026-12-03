@@ -12,6 +12,7 @@
 #include "weapon.h"
 #include "session.h"
 #include "sky.h"
+#include "grminst.h"
 
 extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 
@@ -4856,6 +4857,1151 @@ int DropCarried(OBJECT *obj, int what)
     return 1;
 }
 
+// ---- 0x47ca90 PlayerSoldierUpdate and its declarations (u2) ----
+extern "C" {
+void PlayerSoldierUpdate(OBJECT *obj);
+void UseVehicle(OBJECT *obj);                                // 0x430540 (control.cpp)
+int IsThirdPerson(void);                                     // 0x52ce00 (shaders.cpp)
+OBJECT *RayHit(OBJECT *from, PLACE *a, PLACE *b, int flags); // 0x4c3700 (scan.cpp)
+OBJECT *RayHitObject(OBJECT *from, PLACE *a, PLACE *b);      // 0x4c3d80 (scan.cpp)
+void PlayerHitFlash(OBJECT *obj, VECTOR *pos);               // 0x4898b0 (player.cpp)
+void ObjectGone(OBJECT *obj);                                // 0x4a6010 (srvgame.cpp)
+void DropObject(OBJECT *obj);                                // 0x43d420
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+void StopEffect(EFFECT *effect);                             // 0x55d190
+EFFECT *SpawnParticle(PARTICLE *p, EFFECTPARAMS *params);    // 0x55bf40 (ptlfiles.cpp)
+int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+void SetMusicVar(int var, int val);                          // 0x561140
+void snd_SetMode(int mode);                                  // 0x56b970
+int file_Exists(char *name);                                 // 0x564040
+int GetAmmo(int cls, OBJECT *obj);                           // 0x4cd070 (weapon.cpp)
+int UseAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd0b0 (weapon.cpp)
+int GetCharValue(char id, char attr, int *out);              // 0x418f70 (chardefs.cpp)
+int GetUnk680d0c(void);                                      // 0x4072d0 (ainode.cpp)
+void GroundSlope(int x, int y, int *dx, int *dy);            // 0x5404c0 (polytrnmp.cpp)
+int BuildUnknown423710(int *buf, int size);                  // 0x423710 (clientmsg.cpp)
+char *ServerGetPlayer(int i);                                // 0x4b15e0 (units.cpp: a SVRPLAYER)
+short NextSeq(char *pl);                                     // 0x4b1340 (units.cpp)
+short ResetSeq(char *pl);                                    // 0x4b1360 (units.cpp)
+void ServerTextPlace(int rec, VECTOR *pos);                  // 0x4a8000 (srvgame.cpp)
+void Ele1Update(OBJECT *obj, int event, int arg);            // 0x467470 (itemdefs.cpp)
+}
+int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
+
+extern int g_AnimEvents;                                     // 0x683f04 (animmap.c), the events of the frame
+extern char g_TokenClass[256];                               // 0x9d7b94 (script.cpp)
+extern int g_CamMode;                                        // 0x7f2dd0
+extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
+extern int g_96c768;                                         // 0x96c768 (waypoint.cpp)
+extern int g_96c76c;                                         // 0x96c76c, the distance to the aim point
+extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
+extern int g_b63584;                                         // 0xb63584, the range of the near objects
+extern char g_9f1f62[];                                      // 0x9f1f62, the name of the next map
+extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
+extern int g_GameState;                                      // 0x9f3704 (gameloop.cpp)
+extern int g_9d7b20;                                         // 0x9d7b20 (script.cpp's .bss, not defined yet)
+extern int g_Poof;                                           // 0x7c724c (client.cpp)
+// A region of the map (script.h's REGION, 0x24 bytes).
+struct REGION {
+    int x1, y1, z1;                             // +0x00
+    int x2, y2, z2;                             // +0x0c
+    int type;                                   // +0x18
+    int id;                                     // +0x1c
+    int unknown20;                              // +0x20
+};
+extern int g_NumRegions;                                     // 0x70ede8
+extern REGION g_Regions[];                                   // 0x70edf0
+extern int g_Snd_TO_CROUCH;                                  // 0xa02224
+extern int g_Snd_TO_PRONE;                                   // 0xa02228
+extern int g_Snd_TO_STAND;                                   // 0xa0222c
+extern int g_Snd_BODYWATER1;                                 // 0xa021ec
+extern int g_Snd_SURFACE_WTR;                                // 0xa021f0
+extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
+extern int g_Effect_SmlSplash;                               // 0xe91e4c (ptlfiles.cpp)
+struct GAMESCORE;
+extern GAMESCORE g_GameStats;                                // 0x9f72e0 (stats.h)
+#define g_GameWinner (*(int *)&g_GameStats)                  // 0x9f72e0
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_MapFlags (*(int *)((char *)&g_MapHeader + 0x88))   // 0x715720
+#define g_MapHeal (*(int *)((char *)&g_MapHeader + 0x108))   // 0x7157a0
+#define g_MapArmor (*(int *)((char *)&g_MapHeader + 0x10c))  // 0x7157a4
+#define g_MapMusic (*(int *)((char *)&g_MapHeader + 0x114))  // 0x7157ac
+extern WEAPONDEF g_WeaponDefs[];                             // 0xa05360 (weapon.cpp)
+
+// The fields of a soldier that PlayerSoldierUpdate uses.
+#define PS_KEYS(o) FIELD(o, 0x100, int)                     // the keys of the move
+#define PS_BODYYAW(o) FIELD(o, 0x60, int)                   // the yaw of the body
+#define PS_BODYPITCH(o) FIELD(o, 0x64, int)
+#define PS_LEAN(o) FIELD(o, 0x84, int)
+#define PS_TIMER(o) FIELD(o, 0x118, int)
+#define PS_ANIM(o) FIELD(o, 0x164, int)                     // the animation
+#define PS_NEXTANIM(o) FIELD(o, 0x160, int)
+#define PS_ANIMOBJ(o) FIELD(o, 0x27c, char *)
+// The animation n of the soldier is not the default one.
+#define PS_HASANIM(n) (anims[n] != anims[0])
+// The soldier leaves the ladder: a step back.
+#define PS_OFFLADDER(yaw) { \
+    SinCos2(yaw, &s, &c); \
+    obj->pos.x -= FixedMul22(c, 0x8000); \
+    obj->pos.y -= FixedMul22(s, 0x8000); \
+    obj->flags &= ~0x400000; \
+}
+
+// The length of (x, y), rounded by the FPU.
+inline int FlatLength(int x, int y)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// near: the stack slots (retail keeps temporaries in the slot of obj), the
+// order of the fixed-point products of the move with the carrier, and the
+// loads and stores of the fields of SOLDIER.
+// 0x47ca90: the update of the soldier of the player (the type "org2"):
+// the turn of the body to the view, the move to the seat that it takes,
+// the death, the aim point of the view, the move with the carrier, the
+// health, the armour and the music of the regions, the animation of the
+// stance and the move, the ladders, the jump, the fall and the water.
+void PlayerSoldierUpdate(OBJECT *obj)
+{
+    OBJDEF *def = obj->def;
+    OBJINFO *info = obj->info;
+    char *animobj = PS_ANIMOBJ(obj);
+    int frame = g_Frame;
+    int *anims = FIELD(animobj, 0x48, int *);
+    int keys = PS_KEYS(obj);
+    int dir = keys & 7;
+    int move = (keys >> 19) & 3;
+    int crouch = ((unsigned int)keys >> 6) & 1;
+    int prone;
+    int riding;
+    int step[5];
+    int s, c;
+    int d, h, n;
+    int r;
+    OBJECT *o;
+
+    prone = !(obj->flags & 0x422000) && (keys & 0x20) ? 1 : 0;
+    riding = obj->attach && obj->health > 0 ? 1 : 0;
+    step[0] = 0;
+    step[1] = 0;
+    step[2] = 0;
+    step[3] = 0;
+    step[4] = 0;
+    if (animobj)
+        AnimStep(step, (int)animobj, obj);
+    if (obj->flags & 0x40) {
+        obj->flags &= ~0x40;
+        UseVehicle(obj);
+        if (obj->info->flags & 2)
+            PS_ANIM(obj) = 0x5e;
+    }
+    obj->aim.x = obj->pos.x;
+    obj->aim.y = obj->pos.y;
+    obj->aim.z = obj->pos.z;
+    if (FIELD(obj, 0x15c, unsigned short))
+        GRMINST::all[FIELD(obj, 0x15c, unsigned short) & 0x7fff].unknown34 =
+            (unsigned char)g_TokenClass[PS_ANIM(obj)];
+    if (obj->weapondef != FIELD(obj, 0x214, unsigned char)) {
+        FIELD(obj, 0x214, char) = (char)obj->weapondef;
+        FIELD(obj, 0x215, char) = 10;
+    }
+    if (riding && !obj->attached->def)
+        riding = 0;
+    if (info) {
+        unsigned short node;
+
+        if (riding || (info->flags & 2))
+            prone = 0;
+        node = FindNearestNode(&obj->pos, 0x80000, 0);
+        if (node != 0xffff && node < g_AINodes.count && obj->info->ainode != node) {
+            obj->info->lastainode = obj->info->ainode;
+            obj->info->ainode = node;
+        }
+    }
+    if (obj == g_PlayerState.player)
+        __asm nop;
+    else if (g_Replay)
+        __asm nop;
+    else
+        __asm nop;
+    if (obj == g_PlayerState.player && (frame & 1)) {
+        PlayerTurnKeys();
+        BobView();
+    }
+
+    // The yaw of the body.
+    if (!riding) {
+        if (info && !(info->flags & 2) && !(obj->flags & 0x400000)) {
+            int yaw;
+            int da;
+            int db;
+
+            d = PS_ANIM(obj);
+            if (d == 1 || d == 0xf || d == 0x46 || d == 0x48 || d == 0x4d || d == 0x5d || d == 2
+                || d == 0x10 || d == 0x11 || d == 0x12 || d == 0x13 || d == 0x14 || d == 0x68
+                || d == 0x69 || d == 0x6a || d == 0x6b || d == 0x45 || d == 0x4f || d == 0x50
+                || d == 0x56 || d == 0x4c || d == 3 || d == 4 || d == 5 || d == 6 || d == 7
+                || d == 8 || d == 9 || d == 0xa || d == 0xb || d == 0xc || d == 0xe || d == 0xd) {
+                yaw = obj->yaw;
+                da = yaw - SOLDIERDATA(obj)->unknown190;
+                db = abs(yaw - SOLDIERDATA(obj)->unknown194);
+                if ((db > 0x15555540 || !((frame - 0x20) & 0x3f)) && db > 0x38e38e0)
+                    SOLDIERDATA(obj)->unknown1a0 = yaw;
+                da = abs(da);
+                if ((da > 0x15555540 || !(frame & 0x3f)) && da > 0x38e38e0)
+                    SOLDIERDATA(obj)->unknown19c = obj->yaw;
+            } else {
+                SOLDIERDATA(obj)->unknown19c = obj->yaw;
+                SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
+            }
+            d = (SOLDIERDATA(obj)->unknown19c - SOLDIERDATA(obj)->unknown190 + 2) >> 2;
+            if (d > 0x5000000)
+                d = 0x5000000;
+            else if (d < -0x5000000)
+                d = -0x5000000;
+            SOLDIERDATA(obj)->unknown190 += d;
+            d = SOLDIERDATA(obj)->unknown190 - obj->yaw;
+            if (d > 0x30000000)
+                SOLDIERDATA(obj)->unknown190 = obj->yaw + 0x30000000;
+            if (d < -0x30000000)
+                SOLDIERDATA(obj)->unknown190 = obj->yaw - 0x30000000;
+            d = (SOLDIERDATA(obj)->unknown1a0 - SOLDIERDATA(obj)->unknown194 + 2) >> 2;
+            if (d > 0x5000000)
+                d = 0x5000000;
+            else if (d < -0x5000000)
+                d = -0x5000000;
+            SOLDIERDATA(obj)->unknown194 += d;
+            d = SOLDIERDATA(obj)->unknown194 - obj->yaw;
+            if (d > 0x30000000)
+                SOLDIERDATA(obj)->unknown194 = obj->yaw + 0x30000000;
+            if (d < -0x30000000)
+                SOLDIERDATA(obj)->unknown194 = obj->yaw - 0x30000000;
+            PS_BODYYAW(obj) = ((SOLDIERDATA(obj)->unknown190 - SOLDIERDATA(obj)->unknown194) >> 1)
+                + SOLDIERDATA(obj)->unknown194;
+        } else {
+            int body = PS_BODYYAW(obj);
+            OBJECT *carried;
+
+            d = obj->yaw - body;
+            if (d > 0x50000000)
+                obj->yaw = body + 0x50000000;
+            if (d < -0x50000000)
+                obj->yaw = body - 0x50000000;
+            carried = (OBJECT *)obj->unknown1e0;
+            SOLDIERDATA(obj)->unknown190 = body;
+            SOLDIERDATA(obj)->unknown194 = PS_BODYYAW(obj);
+            if (carried && FIELD(obj, 0x20c, unsigned char)) {
+                int dist;
+                int ang;
+                char *pt;
+                MODEL *model;
+                VECTOR pos;
+                VECTOR dirv;
+
+                // The soldier goes to the seat that it takes.
+                model = carried->model;
+                pt = FIELD(model, 0xb4, char *) + FIELD(obj, 0x20c, unsigned char) * 0x30 - 0x30;
+                if (!(carried->flags & 0x80000)) {
+                    if (carried->unknown12c)
+                        PlaceMatrixEx((MATRIX *)((char *)carried + 0x88), &carried->place, carried->unknown12c);
+                    else if (carried->def && carried->def->unknown184)
+                        PlaceMatrixEx((MATRIX *)((char *)carried + 0x88), &carried->place, carried->def->unknown184);
+                    else
+                        PlaceMatrix((MATRIX *)((char *)carried + 0x88), &carried->place);
+                }
+                PartPointPlace(&pos, (int *)((char *)carried + 0x88), &dirv, carried, (USERPOINT *)pt, model);
+                dist = FlatLength(pos.x - obj->pos.x, pos.y - obj->pos.y);
+                ang = (int)(atan2((double)dirv.y, (double)dirv.x) * RAD2ANGLE);
+                if (dist > 0x1000) {
+                    obj->pos.x += (pos.x - obj->pos.x + 8) >> 4;
+                    obj->pos.y += (pos.y - obj->pos.y + 8) >> 4;
+                    obj->pos.z = pos.z;
+                    d = (ang - PS_BODYYAW(obj) + 8) >> 4;
+                    PS_BODYYAW(obj) += d;
+                    obj->yaw += d;
+                    SOLDIERDATA(obj)->unknown190 += d;
+                    SOLDIERDATA(obj)->unknown194 += d;
+                    SOLDIERDATA(obj)->unknown19c += d;
+                    SOLDIERDATA(obj)->unknown1a0 += d;
+                } else {
+                    FIELD(obj, 0x20c, char) = 0;
+                    obj->pos.x = pos.x;
+                    obj->pos.y = pos.y;
+                    obj->pos.z = pos.z;
+                    PS_BODYYAW(obj) = ang;
+                }
+            }
+        }
+    } else if (obj->attached->def->delay == 1) {
+        PS_BODYYAW(obj) = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown190 = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown194 = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown19c = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown1a0 = obj->attached->yaw;
+    } else {
+        PS_BODYYAW(obj) = obj->yaw;
+        SOLDIERDATA(obj)->unknown190 = obj->yaw;
+        SOLDIERDATA(obj)->unknown194 = obj->yaw;
+        SOLDIERDATA(obj)->unknown19c = obj->yaw;
+        SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
+    }
+
+    if (obj->delay <= 0 && obj->func22c)
+        obj->func22c(obj, 0, 0);
+    obj->delay--;
+
+    // The death.
+    if (obj->health <= 0 && !(obj->flags & 4)) {
+        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player)
+            g_96c768 = 0;
+        if (obj->hitmask & 1) {
+            FIELD(obj, 0x206, short) = 0;
+            PS_TIMER(obj) = def->delayrandom - 0x3d;
+        } else {
+            PS_TIMER(obj) = def->delayrandom;
+            n = !(g_MapFlags & 0x100000) ? def->deathsound : FIELD(def, 0x758, int);
+            if (n)
+                PlaySound3(n, &obj->pos, obj);
+        }
+        if (!obj->anim) {
+            obj->anim = ChooseAnim(obj, 0, 0, 4);
+            obj->explosion = 0;
+        }
+        if (!(obj->flags & 0x20000))
+            PS_ANIM(obj) = obj->anim;
+        else
+            PS_ANIM(obj) = 0xf4;
+        PS_NEXTANIM(obj) = 0;
+        obj->flags |= 4;
+        obj->deathtime = g_Frame;
+        info->flags &= ~0x40002;
+        obj->anim = 0;
+        obj->unknown1e0 = 0;
+        if (g_Replay && g_Multiplayer)
+            ObjectGone(obj);
+        DropObject(obj);
+    }
+    if (obj->flags & 4) {
+        FIELD(obj, 0x18c, int) = PS_BODYPITCH(obj);
+        obj->yaw = PS_BODYYAW(obj);
+        if (info)
+            info->flags &= ~2;
+        if (!(def->flags & 0x400000) || (obj->hitmask & 1)) {
+            if (--PS_TIMER(obj) == 0xba && !(obj->hitmask & 1) && def->effect[0]) {
+                PARTICLE p;
+
+                memset(&p, 0, sizeof(p));
+                if (obj->effect) {
+                    if (obj->effect->owner == obj)
+                        StopEffect(obj->effect);
+                    obj->effect = 0;
+                }
+                p.pos = obj->pos;
+                p.particle = 0;
+                p.dir.x = 0;
+                p.dir.y = 0;
+                p.type = 1;
+                p.target = obj;
+                p.dir.z = 0xffff8000;
+                p.name = def->effect;
+                obj->effect = SpawnParticle(&p, 0);
+            }
+            if (PS_TIMER(obj) <= 0) {
+                PS_TIMER(obj) = 0;
+                if (obj->hitmask & 1) {
+                    FreeObject(obj);
+                    return;
+                }
+            }
+        }
+    }
+
+    // The point that the player aims at.
+    if (!(frame & 0xf) && obj == g_PlayerState.player) {
+        PLACE aim;
+        PLACE eye;
+        OBJECT *t;
+
+        if (!g_CamMode && FIELD(obj, 0xdc, int)) {
+            int dyaw;
+            int dpitch;
+
+            dpitch = IsThirdPerson() ? -FIELD(FIELD(obj, 0xdc, char *), 8, int) : 0;
+            if (g_PlayerState.unknown220) {
+                dyaw = g_PlayerState.swayx;
+                dpitch = g_PlayerState.swayy;
+            } else
+                dyaw = 0;
+            aim = *(PLACE *)AimTarget(obj, 0x3e80000, dyaw, dpitch);
+            EyePlace(&eye, obj, FIELD(obj, 0xdc, char *));
+            FIELD(obj, 0x1e4, OBJECT *) = RayHit(g_PlayerState.player, &eye, &aim, 1);
+            FIELD(obj, 0x1c0, VECTOR) = aim.pos;
+        } else {
+            aim = *(PLACE *)AimPoint(obj, 1, 1, 0x2ee0000);
+            WaterCross(&g_CamPlace.pos, &aim.pos, &aim.pos);
+            if (!(obj->flags & 0x10))
+                Unknown543350((PLACE *)&g_CamPlace, (VECTOR *)&aim, (VECTOR *)&aim);
+            t = RayHitObject(obj, &g_CamPlace, &aim);
+            FIELD(obj, 0x1c0, VECTOR) = aim.pos;
+            FIELD(obj, 0x1e4, OBJECT *) = t;
+        }
+        g_96c76c = VecLength(FIELD(obj, 0x1c0, int) - obj->pos.x, FIELD(obj, 0x1c4, int) - obj->pos.y,
+            FIELD(obj, 0x1c8, int) - obj->pos.z);
+    }
+
+    // The move with the carrier.
+    o = obj->carrier;
+    if (o) {
+        int dyaw = o->yaw - FIELD(o, 0x60, int);
+        int dpitch = o->pitch - FIELD(o, 0x64, int);
+        int droll = o->roll - FIELD(o, 0x68, int);
+        int sy, cy, sp, cp, sr, cr;
+        int ax, ay, az;
+        int x1, y1, z1, x2, y2, z2;
+
+        obj->pos.x += o->pos.x - o->aim.x;
+        obj->pos.y += o->pos.y - o->aim.y;
+        obj->pos.z += o->pos.z - o->aim.z;
+        if (droll || dpitch || dyaw) {
+            // The place in the carrier at the last frame, then in the world.
+            ax = (obj->pos.x - o->pos.x) * 0x100 + 0x7f;
+            ay = (obj->pos.y - o->pos.y) * 0x100 + 0x7f;
+            az = (obj->pos.z - o->pos.z) * 0x100 + 0x7f;
+            SinCos2(FIELD(o, 0x60, int), &sy, &cy);
+            SinCos2(FIELD(o, 0x64, int), &sp, &cp);
+            SinCos2(FIELD(o, 0x68, int), &sr, &cr);
+            sr = -sr;
+            sp = -sp;
+            sy = -sy;
+            x1 = FixedMul22(cy, ax) - FixedMul22(sy, ay);
+            y1 = FixedMul22(sy, ax) + FixedMul22(cy, ay);
+            x2 = FixedMul22(cp, x1) - FixedMul22(sp, az);
+            z1 = FixedMul22(sp, x1) + FixedMul22(cp, az);
+            y2 = FixedMul22(cr, y1) - FixedMul22(sr, z1);
+            z2 = FixedMul22(sr, y1) + FixedMul22(cr, z1);
+            SinCos2(o->roll, &sr, &cr);
+            SinCos2(o->pitch, &sp, &cp);
+            SinCos2(o->yaw, &sy, &cy);
+            y1 = FixedMul22(cr, y2) - FixedMul22(sr, z2);
+            z1 = FixedMul22(sr, y2) + FixedMul22(cr, z2);
+            x1 = FixedMul22(cp, x2) - FixedMul22(sp, z1);
+            z2 = FixedMul22(sp, x2) + FixedMul22(cp, z1);
+            obj->pos.x = ((FixedMul22(cy, x1) - FixedMul22(sy, y1)) >> 8) + o->pos.x;
+            obj->pos.y = ((FixedMul22(sy, x1) + FixedMul22(cy, y1)) >> 8) + o->pos.y;
+            obj->pos.z = (z2 >> 8) + o->pos.z;
+            obj->yaw += dyaw;
+            PS_BODYYAW(obj) += dyaw;
+            SOLDIERDATA(obj)->unknown190 += dyaw;
+            SOLDIERDATA(obj)->unknown1a0 += dyaw;
+            SOLDIERDATA(obj)->unknown194 += dyaw;
+            SOLDIERDATA(obj)->unknown19c += dyaw;
+            SinCos2(o->yaw - PS_BODYYAW(obj), &s, &c);
+            d = FixedMul22(c, dpitch) - FixedMul22(s, droll);
+            PS_BODYPITCH(obj) += d;
+            obj->roll += FixedMul22(s, dpitch) + FixedMul22(c, droll);
+            obj->pitch += d;
+            FIELD(obj, 0x18c, int) += d;
+        }
+    }
+
+    d = (obj->spin + 4) >> 3;
+    obj->spin -= d;
+    if (g_9f217c == -1)
+        d >>= 4;
+    else
+        d >>= 2;
+    obj->pitch += d;
+    PS_LEAN(obj) -= (PS_LEAN(obj) + 8) >> 4;
+    if (FIELD(obj, 0x216, char))
+        FIELD(obj, 0x216, char)--;
+    if (FIELD(obj, 0x215, char)) {
+        FIELD(obj, 0x215, char)--;
+        FIELD(obj, 0x200, int) -= 0x3000000;
+    }
+    FIELD(obj, 0x200, int) -= (FIELD(obj, 0x200, int) + 4) >> 3;
+    if (PS_ANIM(obj) == 0xe)
+        SOLDIERDATA(obj)->unknown198 -= (SOLDIERDATA(obj)->unknown198 + 0x10) >> 5;
+    else
+        SOLDIERDATA(obj)->unknown198 -= (SOLDIERDATA(obj)->unknown198 - obj->roll + 0x10) >> 5;
+
+    // The health, the armour and the music of the regions.
+    if (!(frame & 0xf)) {
+        if (obj->health > 0) {
+            short heal, armor;
+            int mode, var2, var3, var4, var10;
+            int i;
+            REGION *rg;
+            OBJECT *t;
+
+            heal = g_MapHeal;
+            armor = g_MapArmor;
+            for (i = 0; i < 8; i++)
+                if (GetAmmo(i + 0x16, obj)) {
+                    UseAmmo(1, i + 0x16, obj);
+                    switch (i) {
+                    case 0:
+                        heal += 10;
+                        break;
+                    case 1:
+                        armor += 10;
+                        break;
+                    }
+                }
+            mode = g_MapMusic;
+            var2 = 0;
+            var3 = 0;
+            var4 = 0;
+            var10 = 0;
+            if (FIELD(obj, 0x234, unsigned int)) {
+                OBJDEF *pd = g_Objects2[FIELD(obj, 0x234, unsigned int) >> 20].def;
+
+                if (FIELD(pd, 0x17c, short))
+                    mode = FIELD(pd, 0x17c, short);
+                var10 = pd->kind;
+                if (FIELD(pd, 0x17e, short))
+                    var2 = FIELD(pd, 0x17e, short);
+            }
+            for (i = 0, rg = g_Regions; i < g_NumRegions; i++, rg++)
+                if (obj->pos.x > rg->x1 && obj->pos.x < rg->x2 && obj->pos.y > rg->y1 && obj->pos.y < rg->y2
+                    && obj->pos.z > rg->z1 && obj->pos.z < rg->z2)
+                    switch (rg->type) {
+                    case 1:
+                        heal = (short)rg->id;
+                        break;
+                    case 2:
+                        armor = (short)rg->id;
+                        break;
+                    case 3:
+                        if (obj == g_PlayerState.player) {
+                            *(int *)&g_9f1f62[0] = rg->id;
+                            *(int *)&g_9f1f62[4] = rg->unknown20;
+                            g_9f1f62[8] = 0;
+                            for (n = 0; g_9f1f62[n] && ++n < 8; )
+                                ;
+                            strcpy(&g_9f1f62[n], ".bms");
+                            g_9f1fc4 = 0;
+                            if (file_Exists(g_9f1f62))
+                                g_9f1fc4 = 1;
+                            g_GameState = 8;
+                        }
+                        break;
+                    case 4:
+                        mode = rg->id;
+                        break;
+                    case 5:
+                        var3 = rg->id;
+                        break;
+                    case 6:
+                        var4 = rg->id;
+                        break;
+                    }
+            if (g_Replay) {
+                int max = MaxHealth(obj);
+
+                if (heal > 0 && obj->health < max) {
+                    obj->health += heal;
+                    if (obj->health > max)
+                        obj->health = (short)max;
+                } else if (heal < 0 && obj->health > 0) {
+                    obj->health += heal;
+                    obj->explosion = (int)obj;
+                }
+            }
+            if (obj->health <= 0 && !(obj->flags & 4)) {
+                obj->anim = ChooseAnim(obj, 0, 0, 4);
+                obj->explosion = 0;
+                if (obj->func22c)
+                    obj->func22c(obj, 1, 0);
+                if (obj == g_PlayerState.player)
+                    PlayerHitFlash(obj, &obj->pos);
+            }
+            if ((armor > 0 && FIELD(obj, 0xe4, short) < FIELD(def, 0x15e, short))
+                || (armor < 0 && FIELD(obj, 0xe4, short) > 0))
+                FIELD(obj, 0xe4, short) += armor;
+            if (obj == g_PlayerState.player) {
+                t = SoldierTarget(obj, g_b63584);
+                if (t && t->info) {
+                    int dx, dy, dz;
+
+                    dx = t->pos.x - obj->pos.x;
+                    dy = t->pos.y - obj->pos.y;
+                    dz = t->pos.z - obj->pos.z;
+                    SetMusicVar(5, (FDist((float)dx, (float)dy, (float)dz) >> 16) + 1);
+                    SetMusicVar(6, t->info->target == obj);
+                    g_9d7b20 = t->pathid;
+                } else {
+                    SetMusicVar(5, 0);
+                    SetMusicVar(6, 0);
+                    g_9d7b20 = 0;
+                }
+                SetMusicVar(2, var2);
+                SetMusicVar(3, var3);
+                SetMusicVar(4, var4);
+                SetMusicVar(10, var10);
+                SetMusicVar(7, obj->health * 100 / MaxHealth(obj));
+                SetMusicVar(8, g_GameWinner);
+                snd_SetMode(mode);
+                if (var2)
+                    g_PlayerState.location = var2;
+                else
+                    g_PlayerState.location = var3;
+            }
+        } else if (obj == g_PlayerState.player) {
+            SetMusicVar(7, 0);
+            SetMusicVar(8, g_GameWinner);
+        }
+    }
+
+    // On a seat: the animation of the seat and the move with it.
+    if (riding) {
+        o = obj->attached;
+        obj->carrier = o->carrier;
+        PS_ANIM(obj) = 0x61;
+        PS_NEXTANIM(obj) = 0;
+        if (obj->attached->def->delay == 1 && PS_HASANIM(0x62))
+            PS_ANIM(obj) = 0x62;
+        obj->pos.z -= step[3];
+        MoveSoldier(obj, step[3], step[4]);
+        obj->pos.z += step[3];
+        return;
+    }
+
+    // The pitch and the roll of the body on the ground.
+    if ((!(obj->flags & 4) && !prone && !(def->flags & 0x200)) || (obj->flags & 0x422000)) {
+        PS_BODYPITCH(obj) -= (PS_BODYPITCH(obj) + 8) >> 4;
+        obj->roll -= (obj->roll + 8) >> 4;
+    } else if (!(obj->flags & 4) || !(obj->flags & 0x2000)) {
+        if (!(frame & 1)) {
+            int pitch, roll, lim;
+            int gx, gy;
+
+            SinCos(obj->yaw, &s, &c);
+            gy = FixedMul22(s, 0x5800);
+            gx = FixedMul22(c, 0x5800);
+            h = HeightAt(obj, gx, gy, 0x4000, 0x1000, 1);
+            h -= HeightAt(obj, -gx, -gy, 0x4000, 0x1000, 1);
+            pitch = (int)(atan2((double)h, 45056.0) * RAD2ANGLE);
+            h = HeightAt(obj, -(gy >> 2), gx >> 2, 0x4000, 0x1000, 1);
+            h -= HeightAt(obj, gy >> 2, -(gx >> 2), 0x4000, 0x1000, 1);
+            roll = (int)(atan2((double)h, 11264.0) * RAD2ANGLE);
+            lim = (obj->flags & 4) ? 0x22222200 : 0x2aaaaa80;
+            if (pitch > lim) {
+                obj->vel.x -= FixedMul22(c, 0x200);
+                obj->vel.y -= FixedMul22(s, 0x200);
+            }
+            if (pitch < -lim) {
+                obj->vel.x += FixedMul22(c, 0x200);
+                obj->vel.y += FixedMul22(s, 0x200);
+            }
+            if (roll > lim) {
+                obj->vel.x += FixedMul22(s, 0x200);
+                obj->vel.y -= FixedMul22(c, 0x200);
+            }
+            if (roll < -lim) {
+                obj->vel.x -= FixedMul22(s, 0x200);
+                obj->vel.y += FixedMul22(c, 0x200);
+            }
+            if (obj->flags & 4)
+                obj->pitch += (pitch - obj->pitch + 4) >> 3;
+            PS_BODYPITCH(obj) += (pitch - PS_BODYPITCH(obj) + 2) >> 2;
+            if (PS_ANIM(obj) != 0x5f && PS_ANIM(obj) != 0x60)
+                obj->roll += (roll - obj->roll + 2) >> 2;
+        }
+    } else {
+        // Dead in the air: it turns over.
+        if (!(frame & 3)) {
+            int pitch, roll;
+
+            pitch = (0x20 - (frame & 0x3f)) * 0xffffff;
+            roll = (0x20 - (((frame >> 6) - frame) & 0x3f)) * 0xffffff;
+            PS_BODYPITCH(obj) += (pitch - PS_BODYPITCH(obj) + 4) >> 3;
+            obj->roll += (roll - obj->roll + 4) >> 3;
+            FIELD(obj, 0x18c, int) = roll + pitch;
+            obj->yaw += roll >> 3;
+        }
+        d = (FIELD(obj, 0x18c, int) - obj->pitch + 2) >> 2;
+        if (d > 0x2800000)
+            d = 0x2800000;
+        else if (d < -0x2800000)
+            d = -0x2800000;
+        obj->pitch += d;
+    }
+    if (PS_ANIM(obj) == 0x5f) {
+        obj->roll -= 0x4050000;
+        SOLDIERDATA(obj)->unknown198 -= 0x4000000;
+    }
+    if (PS_ANIM(obj) == 0x60) {
+        obj->roll += 0x4050000;
+        SOLDIERDATA(obj)->unknown198 += 0x4000000;
+    }
+    if (obj->carrier && obj->carrier->func224 == Ele1Update)
+        obj->carrier->carrier = obj;
+
+    // The animation of the player.
+    if (g_PlayerState.player == obj) {
+        if (!(obj->flags & 0x2000) && !(info->flags & 2) && !(frame & 3) && !(obj->flags & 4)) {
+            int old;
+            int stance;
+
+            old = PS_ANIM(obj);
+            stance = crouch + prone * 2;
+            if (stance != FIELD(obj, 0x1bc, int)) {
+                if (stance == 0)
+                    PlaySound3(g_Snd_TO_STAND, &obj->pos, obj);
+                else if (stance == 1)
+                    PlaySound3(g_Snd_TO_CROUCH, &obj->pos, obj);
+                else if (stance == 2)
+                    PlaySound3(g_Snd_TO_PRONE, &obj->pos, obj);
+                FIELD(obj, 0x1bc, int) = stance;
+            }
+            if (FIELD(obj, 0x210, char)) {
+                if (FIELD(obj, 0x210, char) == 1 && PS_HASANIM(0x59))
+                    PS_ANIM(obj) = 0x59;
+                if (FIELD(obj, 0x210, char) == 2 && PS_HASANIM(0x5a))
+                    PS_ANIM(obj) = 0x5a;
+                if (FIELD(obj, 0x210, char) == 3 && PS_HASANIM(0x5b))
+                    PS_ANIM(obj) = 0x5b;
+                if (FIELD(obj, 0x210, char) == 4 && PS_HASANIM(0x5c))
+                    PS_ANIM(obj) = 0x5c;
+                if (!(frame & 0xf)) {
+                    if (!PS_TIMER(obj))
+                        FIELD(obj, 0x210, char) = 0;
+                    else
+                        PS_TIMER(obj)--;
+                }
+            } else {
+                if (move) {
+                    PS_TIMER(obj) = 0;
+                    PS_ANIM(obj) = 0x24;
+                    if (prone)
+                        PS_ANIM(obj) = 0x3c;
+                    else if (crouch)
+                        PS_ANIM(obj) = 0x34;
+                    switch (dir) {
+                    case 1:
+                        PS_ANIM(obj) += 7;
+                        break;
+                    case 2:
+                        PS_ANIM(obj) += 6;
+                        break;
+                    case 3:
+                        PS_ANIM(obj) += 5;
+                        break;
+                    case 4:
+                        PS_ANIM(obj) += 4;
+                        break;
+                    case 5:
+                        PS_ANIM(obj) += 3;
+                        break;
+                    case 6:
+                        PS_ANIM(obj) += 2;
+                        break;
+                    case 7:
+                        PS_ANIM(obj) += 1;
+                        break;
+                    }
+                } else {
+                    if (prone)
+                        PS_ANIM(obj) = 0xe;
+                    else if (crouch)
+                        PS_ANIM(obj) = 0xd;
+                    else
+                        PS_ANIM(obj) = (++PS_TIMER(obj) >= 0x3e) + 1;
+                }
+            }
+            if (PS_ANIM(obj) == 0x24) {
+                int v;
+
+                n = g_WeaponDefs[obj->weapondef].runanim;
+                GetCharValue((char)FIELD(obj, 0x244, int), 0xd, &v);
+                n += v;
+                if (((FIELD(obj, 0x244, int) != 6 && FIELD(obj, 0x244, int) != 10) || !obj->holder
+                        || !obj->holder->def || (obj->holder->def->kind != 0xffd
+                        && obj->holder->def->kind != 0xffb && obj->holder->def->kind != 0xfff))
+                    && n >= 0) {
+                    if (n > 2 || n == 2) {
+                        if (PS_HASANIM(0x65))
+                            PS_ANIM(obj) = 0x65;
+                        else if (PS_HASANIM(100))
+                            PS_ANIM(obj) = 100;
+                    } else if (n == 1) {
+                        if (PS_HASANIM(100))
+                            PS_ANIM(obj) = 100;
+                    }
+                }
+            }
+            if (old == 0x5f || old == 0x60
+                || ((old == 0x15 || old == 0x16 || old == 0x17 || old == 0x18 || old == 0x19
+                    || old == 0x1a || old == 0x1b || old == 0x1c || old == 0x1d) && !move)
+                || old == 0x59 || old == 0x5a || old == 0x5b || old == 0x5c) {
+                PS_NEXTANIM(obj) = PS_ANIM(obj);
+                PS_ANIM(obj) = old;
+            } else {
+                PS_NEXTANIM(obj) = 0;
+                if (prone && !(obj->flags & 0x442004)) {
+                    if (PS_KEYS(obj) & 0x20000) {
+                        PS_NEXTANIM(obj) = PS_ANIM(obj);
+                        PS_ANIM(obj) = 0x5f;
+                    }
+                    if (!(obj->flags & 0x442004) && (PS_KEYS(obj) & 0x40000)) {
+                        PS_NEXTANIM(obj) = PS_ANIM(obj);
+                        PS_ANIM(obj) = 0x60;
+                    }
+                }
+            }
+        }
+        if (info->flags & 2) {
+            PS_ANIM(obj) = 0x5e;
+            PS_NEXTANIM(obj) = 0;
+        }
+    } else if (!g_Replay)
+        __asm nop;
+    if ((obj->flags & 0x20000) && !(obj->flags & 4)) {
+        if (move)
+            switch (dir) {
+            case 0:
+                PS_ANIM(obj) = 0x47;
+                break;
+            case 1:
+            case 2:
+                PS_ANIM(obj) = 0x70;
+                break;
+            case 3:
+            case 4:
+            case 5:
+                PS_ANIM(obj) = 0x6f;
+                break;
+            case 6:
+            case 7:
+                PS_ANIM(obj) = 0x71;
+                break;
+            }
+        else
+            PS_ANIM(obj) = 0x46;
+        PS_NEXTANIM(obj) = 0;
+    }
+
+    // On a ladder.
+    if ((obj->flags & 0x400000) && !(obj->flags & 4)) {
+        obj->flags &= ~0x2000;
+        obj->vel.z = 0;
+        if (obj == g_PlayerState.player) {
+            if (move) {
+                int up;
+
+                up = 0;
+                if (obj->pitch && (unsigned int)obj->pitch < 0x7fffffff)
+                    up = 1;
+                if ((unsigned int)obj->pitch > 0x80000000 && obj->pitch != -1)
+                    up = -1;
+                switch (dir) {
+                case 0:
+                case 1:
+                case 7:
+                    if (up > 0)
+                        PS_ANIM(obj) = 0x1f;
+                    else
+                        PS_ANIM(obj) = 0x21;
+                    PS_NEXTANIM(obj) = 0;
+                    break;
+                case 2:
+                    SinCos2(g_PartsPitch - 0x3fffffc0, &s, &c);
+                    obj->pos.x -= FixedMul22(c, 0xe000);
+                    obj->pos.y -= FixedMul22(s, 0xe000);
+                    obj->pos.z += 0x4000;
+                    PS_OFFLADDER(g_PartsPitch);
+                    break;
+                case 3:
+                case 4:
+                case 5:
+                    PS_OFFLADDER(g_PartsPitch);
+                    break;
+                case 6:
+                    SinCos2(g_PartsPitch + 0x3fffffc0, &s, &c);
+                    obj->pos.x -= FixedMul22(c, 0xe000);
+                    obj->pos.y -= FixedMul22(s, 0xe000);
+                    obj->pos.z += 0x4000;
+                    PS_OFFLADDER(g_PartsPitch);
+                    break;
+                }
+            } else {
+                PS_ANIM(obj) = 0x1e;
+                PS_NEXTANIM(obj) = 0;
+            }
+        }
+    }
+
+    // The step of the animation in the direction of the body.
+    {
+    int s2, c2;
+    int lean;
+
+    SinCos2(PS_BODYYAW(obj), &s, &c);
+    d = step[1];
+    step[1] = FixedMul22(c, d) + FixedMul22(s, step[0]);
+    step[0] = FixedMul22(c, step[0]) - FixedMul22(s, d);
+    SinCos(PS_LEAN(obj), &s2, &c2);
+    h = step[4] - step[3];
+    lean = FixedMul22(s2, h) * 3 >> 2;
+    SinCos(obj->yaw, &s, &c);
+    FIELD(obj, 0x40, int) = -FixedMul22(c, lean);
+    FIELD(obj, 0x3c, int) = FixedMul22(s, lean);
+    FIELD(obj, 0x44, int) = FixedMul22(c2, h);
+    }
+
+    // The sounds of the events of the animation.
+    if (!(frame & 1)) {
+        if (g_AnimEvents & 0x20)
+            PlaySound3(FIELD(def, 0x778, int), &obj->pos, obj);
+        if (g_AnimEvents & 0x40)
+            PlaySound3(FIELD(def, 0x77c, int), &obj->pos, obj);
+        if (g_AnimEvents & 0x80)
+            PlaySound3(FIELD(def, 0x780, int), &obj->pos, obj);
+        if (g_AnimEvents & 0x100)
+            PlaySound3(FIELD(def, 0x784, int), &obj->pos, obj);
+        if (g_AnimEvents & 0x200)
+            PlaySound3(FIELD(def, 0x788, int), &obj->pos, obj);
+        if (g_AnimEvents & 0x400)
+            PlaySound3(FIELD(def, 0x78c, int), &obj->pos, obj);
+        if (g_AnimEvents & 1) {
+            obj->pos.z -= step[3];
+            if (obj->pos.z < g_Sky.water) {
+                PlaySound3(FIELD(def, 0x774, int), &obj->pos, obj);
+                obj->pos.z += step[3];
+            } else {
+                PlaySound3(obj->carrier ? FIELD(def, 0x76c, int) : FIELD(def, 0x764, int), &obj->pos, obj);
+                obj->pos.z += step[3];
+            }
+        }
+        if (g_AnimEvents & 2) {
+            obj->pos.z -= step[3];
+            PlaySound3(obj->pos.z < g_Sky.water ? FIELD(def, 0x774, int)
+                : obj->carrier ? FIELD(def, 0x770, int) : FIELD(def, 0x768, int), &obj->pos, obj);
+            obj->pos.z += step[3];
+        }
+    }
+
+    // The velocity on the ground and in the air.
+    if (!(obj->flags & 0x2000)) {
+        obj->vel.x = (obj->vel.x * 7 + 4) >> 3;
+        obj->vel.y = (obj->vel.y * 7 + 4) >> 3;
+        if (abs(obj->vel.x) < 9)
+            obj->vel.x = 0;
+        if (abs(obj->vel.y) < 9)
+            obj->vel.y = 0;
+    } else {
+        if (move) {
+            double a;
+
+            a = dir * 0.7853975 + (unsigned int)obj->yaw / 65536 * 9.587371826171875e-05;
+            obj->vel.x += (int)(cos(a) * 64.0);
+            obj->vel.y += (int)(sin(a) * 64.0);
+        }
+        obj->vel.x = obj->vel.x * 63 >> 6;
+        obj->vel.y = obj->vel.y * 63 >> 6;
+        step[0] = 0;
+        step[1] = 0;
+    }
+
+    // The slide down a steep slope.
+    if (!(obj->flags & 0x422010) && !obj->carrier) {
+        int gx, gy, k;
+
+        gx = 0;
+        gy = 0;
+        k = 0x66640;
+        GroundSlope(obj->pos.x, obj->pos.y, &gx, &gy);
+        if (FlatLength(gy, gx) < 0x300)
+            obj->flags &= ~0x40000;
+        else {
+            step[0] = -FixedMul(k, gx);
+            step[1] = FixedMul(k, gy);
+            if (obj->vel.z > -0xa7)
+                obj->vel.z = -0xa7;
+            obj->flags |= 0x40000;
+        }
+    } else
+        obj->flags &= ~0x40000;
+    if (obj->flags & 0x20000)
+        step[2] = 0;
+    if (obj->flags & 0x400000) {
+        step[1] = 0;
+        step[0] = 0;
+    }
+    if (!(obj->flags & 0x420000))
+        obj->vel.z -= 0xd0;
+    if (obj->vel.z < -0x4000)
+        obj->vel.z = -0x4000;
+    if (!g_Poof || obj != g_PlayerState.player) {
+        obj->pos.x += obj->vel.x + step[0];
+        obj->pos.y += obj->vel.y + step[1];
+        obj->pos.z += obj->vel.z + step[2];
+    } else {
+        obj->pos.x += obj->vel.x + step[0] * 2;
+        obj->pos.y += obj->vel.y + step[1] * 2;
+        obj->pos.z += obj->vel.z + step[2];
+    }
+
+    // The move against the parts; the landing and the fall.
+    obj->pos.z -= step[3];
+    r = MoveSoldier(obj, step[3], step[4]);
+    obj->pos.z += step[3];
+    if (r <= 0) {
+        obj->pos.z -= r;
+        if (obj->vel.z < -0x37ff && !GetUnk680d0c()) {
+            if (g_PlayerState.player == obj)
+                PlayerHitFlash(obj, &obj->pos);
+            if (g_Replay) {
+                unsigned int dmg = (-0x3800 - obj->vel.z) >> 4;
+
+                if (dmg > (unsigned int)obj->health)
+                    dmg = obj->health;
+                obj->health -= (short)dmg;
+                obj->explosion = (int)obj;
+                obj->anim = ChooseAnim(obj, 0, 0, 4);
+            }
+        }
+        obj->vel.z = 0;
+    } else if (r > 0xf000 && !(obj->flags & 0x422004)) {
+        info->flags &= ~2;
+        obj->flags |= 0x2000;
+        obj->vel.x += step[0] * 3 >> 2;
+        PS_ANIM(obj) = 0x73;
+        obj->vel.y += step[1] * 3 >> 2;
+        PS_NEXTANIM(obj) = 0;
+    }
+    if (!prone) {
+        if (!(obj->flags & 4) && (PS_KEYS(obj) & 0x20000))
+            PS_LEAN(obj) -= 0x3000000;
+        if (!(obj->flags & 4) && (PS_KEYS(obj) & 0x40000))
+            PS_LEAN(obj) += 0x3000000;
+    }
+
+    // The jump.
+    if ((unsigned int)obj->wantyaw > 0x20)
+        obj->wantyaw = 0x20;
+    if ((unsigned int)obj->wantyaw >= 2)
+        obj->wantyaw--;
+    else if (obj->wantyaw == 1 && !(PS_KEYS(obj) & 0x10000))
+        obj->wantyaw = 0;
+    if (!obj->wantyaw && !prone && !(obj->flags & 0x62004) && (PS_KEYS(obj) & 0x10000)) {
+        if (!(info->flags & 2)) {
+            if (g_Multiplayer && g_9f2194 && g_PlayerState.player && g_PlayerState.player == obj
+                && (g_MsgLen = BuildUnknown423710((int *)g_MsgData, 0x400)) > 0)
+                NetSend(0x37, 1, -1, g_MsgData, g_MsgLen);
+            obj->flags |= 0x2000;
+            obj->vel.x += step[0] * 3 >> 2;
+            PS_ANIM(obj) = 0x72;
+            obj->vel.z = 0x1600;
+            obj->vel.y += step[1] * 3 >> 2;
+            PS_NEXTANIM(obj) = 0x73;
+            obj->wantyaw = 0x20;
+            if (obj->flags & 0x400000)
+                PS_OFFLADDER(PS_BODYYAW(obj));
+        }
+    } else if (r <= 0) {
+        if (obj->flags & 0x2000) {
+            PlaySound3((obj->flags & 4) ? FIELD(def, 0x75c, int) : FIELD(def, 0x760, int), &obj->pos, obj);
+            obj->flags &= ~0x2000;
+        }
+        if (r && (obj->flags & 0x400000) && obj->pos.z < g_PartsPos.z)
+            PS_OFFLADDER(PS_BODYYAW(obj));
+    }
+
+    // In the water.
+    if (obj->pos.z - 0x3000 + !(obj->flags & 0x20000) * ((FIELD(obj, 0x44, int) >> 1) + 0x6000) < g_Sky.water
+        && !(obj->flags & 0x400000)) {
+        int w, tilt;
+
+        w = step[3];
+        if (w > 0)
+            w = 0;
+        n = ((obj->pos.x + obj->pos.y) >> 12) + g_Frame * 4;
+        w += -0x4c9 - (int)(sin(n * (1.0f / 256.0f) * 3.1) * -1224.0);
+        if (move) {
+            n = obj->pitch >> 14;
+            tilt = FixedMul(abs(w >> 1) + 0x1000, n);
+            if (tilt > 0x800)
+                tilt = 0x800;
+            else if (tilt < -0x800)
+                tilt = -0x800;
+        } else
+            tilt = 0;
+        obj->pos.z += abs(w >> 4) + 0x70 + tilt;
+        obj->vel.x -= (obj->vel.x + 0x10) >> 5;
+        obj->vel.y -= (obj->vel.y + 0x10) >> 5;
+        obj->vel.z -= (obj->vel.z + 0x10) >> 5;
+        w = (w >> 1) - (FIELD(obj, 0x44, int) >> 1) + g_Sky.water;
+        if (obj->pos.z >= w) {
+            obj->pos.z = w;
+            obj->flags &= ~0x800000;
+        } else if (obj->pos.z < w - 0x2000 && !(obj->flags & 0x800000)) {
+            PARTICLE p;
+
+            obj->flags |= 0x800000;
+            memset(&p, 0, sizeof(p));
+            p.pos.x = obj->pos.x;
+            p.pos.y = obj->pos.y;
+            p.particle = g_Effect_sboatwake;
+            p.pos.z = g_Sky.water;
+            p.type = 1;
+            p.target = obj;
+            p.dir.x = 0;
+            p.dir.y = 0;
+            p.dir.z = 0xffff8000;
+            p.name = 0;
+            SpawnParticle(&p, 0);
+            ServerTextPlace(g_Snd_SURFACE_WTR, &obj->pos);
+        }
+        if (!(obj->flags & 0x20000)) {
+            PARTICLE p;
+
+            memset(&p, 0, sizeof(p));
+            p.particle = (obj->flags & 0x2000) ? g_Effect_SmlSplash : g_Effect_sboatwake;
+            p.pos.x = obj->pos.x;
+            p.pos.y = obj->pos.y;
+            p.dir.x = 0;
+            p.dir.y = 0;
+            p.name = 0;
+            p.pos.z = g_Sky.water;
+            p.type = 1;
+            p.target = obj;
+            p.dir.z = 0xffff8000;
+            SpawnParticle(&p, 0);
+            ServerTextPlace((obj->flags & 0x2000) ? g_Snd_BODYWATER1 : g_Snd_SURFACE_WTR, &obj->pos);
+        }
+        obj->flags = (obj->flags & ~0x2000) | 0x20000;
+    } else
+        obj->flags &= ~0x20000;
+
+    // The sequence of the moves of a player of the server.
+    {
+    char *pl;
+
+    if (g_Replay && (obj->flags & 1) && obj != g_PlayerState.player
+        && (pl = ServerGetPlayer(FIELD(obj, 0x124, char))) != 0) {
+        if (!(obj->flags & 0x2000) || (obj->flags & 0x400000))
+            ResetSeq(pl);
+        else
+            NextSeq(pl);
+        if (pl[0xade09])
+            ResetSeq(pl);
+    }
+    }
+}
+// ---- end of 0x47ca90 (u2) ----
+
 // A function of an object with the object only.
 typedef void (*OBJFN1)(OBJECT *obj);
 
@@ -5523,10 +6669,10 @@ VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
     }
     return &g_AimPoint;
 }
-#pragma auto_inline(on)
 
 // 0x4808d0: the point at dist in the direction of the eye of obj (turned
-// by dyaw and dpitch).
+// by dyaw and dpitch). Retail does not inline it into PlayerSoldierUpdate
+// (0x47ca90).
 VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
 {
     PLACE eye;
@@ -5549,6 +6695,7 @@ VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     return &g_AimPoint;
 }
+#pragma auto_inline(on)
 
 // 0x480990
 void Unknown480990(OBJECT *obj, int a, int b)

@@ -1598,3 +1598,10 @@ _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
     }
     return 0;
 }
+
+// Not in the game: a pointer to the out-of-line std::vector<CAIBrain *>::size
+// (0x40d700) that CAITeam::Leader calls in _AITeamTaskFollowLeader::Update
+// 0x40b320 and CAITeam::Arrange 0x40dbf0. Our compiler inlines it there; this
+// reference emits it and keeps it in the link.
+unsigned int (std::vector<CAIBrain *>::*g_TeamMembersSize)() const =
+    &std::vector<CAIBrain *>::size;
