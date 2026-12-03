@@ -101,13 +101,13 @@ int MouseCommand(int i, int target)
     if (g_KeyCmdDefs[i].button) {
         b = g_KeyCmdDefs[i].button - 1;
         bit = 1 << (b & 31);
-        if (g_MouseDown[b >> 5] & bit) {
+        if (g_JoyState.bits[b >> 5] & bit) {
             if (g_KeyCmdDefs[i].flags & 4) {
                 QueueCommand(g_KeyCmdDefs[i].id, target, 0, g_MouseCount[b >> 5][b & 31], 0);
                 return 1;
             }
-            if (!(g_MouseHeld[b >> 5] & bit)) {
-                g_MouseHeld[b >> 5] |= bit;
+            if (!(g_JoyState.bits[5 + (b >> 5)] & bit)) {
+                g_JoyState.bits[5 + (b >> 5)] |= bit;
                 QueueCommand(g_KeyCmdDefs[i].id, target, 0, 0, 0);
                 return 1;
             }
@@ -122,45 +122,45 @@ int JoyAxisCommand(int i, int target)
     unsigned int flags;
 
     flags = g_KeyCmdDefs[i].flags;
-    if ((flags & 0x1000) && g_JoyAxis[0]) {
-        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[0], 0, 0);
+    if ((flags & 0x1000) && g_JoyState.axis[0]) {
+        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[0], 0, 0);
         return 1;
     }
-    if ((flags & 0x2000) && g_JoyAxis[1]) {
+    if ((flags & 0x2000) && g_JoyState.axis[1]) {
         if (g_InvertAxis1)
-            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyAxis[1], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyState.axis[1], 0, 0);
         else
-            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[1], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[1], 0, 0);
         return 1;
     }
-    if ((flags & 0x4000) && g_JoyAxis[2]) {
+    if ((flags & 0x4000) && g_JoyState.axis[2]) {
         if (g_InvertAxis2)
-            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyAxis[2], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyState.axis[2], 0, 0);
         else
-            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[2], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[2], 0, 0);
         return 1;
     }
-    if ((flags & 0x8000) && g_JoyAxis[3]) {
+    if ((flags & 0x8000) && g_JoyState.axis[3]) {
         if (g_InvertAxis3)
-            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyAxis[3], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, -g_JoyState.axis[3], 0, 0);
         else
-            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[3], 0, 0);
+            QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[3], 0, 0);
         return 1;
     }
-    if ((flags & 0x10000) && g_JoyAxis[4]) {
-        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[4], 0, 0);
+    if ((flags & 0x10000) && g_JoyState.axis[4]) {
+        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[4], 0, 0);
         return 1;
     }
-    if ((flags & 0x20000) && g_JoyAxis[5]) {
-        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[5], 0, 0);
+    if ((flags & 0x20000) && g_JoyState.axis[5]) {
+        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[5], 0, 0);
         return 1;
     }
-    if ((flags & 0x40000) && g_JoyAxis[6]) {
-        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[6], 0, 0);
+    if ((flags & 0x40000) && g_JoyState.axis[6]) {
+        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[6], 0, 0);
         return 1;
     }
-    if ((flags & 0x80000) && g_JoyAxis[7]) {
-        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyAxis[7], 0, 0);
+    if ((flags & 0x80000) && g_JoyState.axis[7]) {
+        QueueCommand(g_KeyCmdDefs[i].id, target, g_JoyState.axis[7], 0, 0);
         return 1;
     }
     return 0;
@@ -195,7 +195,7 @@ void JoyCommands(int target)
             }
             if (k->button2) {
                 b = k->button2 - 1;
-                if (g_MouseDown[b >> 5] & (1 << (b & 31))) {
+                if (g_JoyState.bits[b >> 5] & (1 << (b & 31))) {
                     if (AxisOrMouse(c, target))
                         continue;
                 }

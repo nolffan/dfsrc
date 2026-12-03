@@ -688,9 +688,5 @@ int Unknown4e34e0(void);                                     // 0x4e34e0
 extern int g_a87034;                                         // 0xa87034
 extern int g_a87038;                                         // 0xa87038
 extern char g_a78ff0[];                                      // 0xa78ff0
-extern char g_HaveJoyAxis0;                                  // 0xe93730
-extern char g_HaveJoyAxis1;                                  // 0xe93731
-extern char g_HaveJoyAxis2;                                  // 0xe93732
-extern char g_HaveJoyFF;                                     // 0xe93737
 
 #endif

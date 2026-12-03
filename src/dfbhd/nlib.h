@@ -207,6 +207,23 @@ int key_NumLock(void);                                             /* 0x56a450 *
 void key_SetToggle(int vk, int on);                                /* 0x56a490 */
 
 /* joystick.c, the sound files and the DirectSound glue (assembly). */
+/* joystick.c: the description of the selected joystick (0xa8 bytes);
+ * has[0..2]: it has the axes 0..2, has[7]: force feedback (menu.h). */
+typedef struct JOYCAPS2 {
+    BYTE has[8];                        /* the bits of its flags */
+    char name[64];                      /* +0x08 */
+    char product[64];                   /* +0x48 */
+    GUID guidInstance;                  /* +0x88 */
+    GUID guidProduct;                   /* +0x98 */
+} JOYCAPS2;
+/* The axes and the bits of the buttons and of the POV hats: bits[0..4]
+ * are down, bits[5..9] are held (pilot.cpp). */
+typedef struct JOYSTATE {
+    int axis[8];
+    DWORD bits[10];
+} JOYSTATE;
+extern JOYCAPS2 g_JoyCaps;                                         /* 0xe93730 */
+extern JOYSTATE g_JoyState;                                        /* 0xe937d8 */
 #ifdef DIRECTINPUT_VERSION
 /* joystick.c: A joystick of the list (0x88 bytes, then its two names). */
 typedef struct JOYDEV {

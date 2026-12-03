@@ -796,7 +796,7 @@ int joystickonoff(BUTTONPRIM *b, int state)
 {
     if (state) {
         g_Pilot->unknown2400 ^= state;
-    } else if (!g_HaveJoyAxis0) {
+    } else if (!g_JoyCaps.has[0]) {
         b->state = 3;
         g_Pilot->unknown2400 = 0;
     }
@@ -866,7 +866,7 @@ void flight_control(BUTTONPRIM *b, int state)
     int n = atoi(b->param1);
 
     if (state == 0) {
-        if (!g_HaveJoyAxis0) {
+        if (!g_JoyCaps.has[0]) {
             g_Pilot->unknown2448 = 1;
             if (n & 2) {
                 if (b->state != 3) {
@@ -939,7 +939,7 @@ void target_device(BUTTONPRIM *b, int state)
 void throttleonoff(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_HaveJoyAxis1) {
+        if (!g_JoyCaps.has[1]) {
             txt_SetState(b->param2, 3);
             b->state = 3;
             g_Pilot->unknown2408 = 0;
@@ -985,7 +985,7 @@ void reverse_throttle(BUTTONPRIM *b, int state)
 void rudderonoff(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (g_Pilot->unknown2448 == 1 || !g_HaveJoyAxis2) {
+        if (g_Pilot->unknown2448 == 1 || !g_JoyCaps.has[2]) {
             txt_SetState(b->param2, 3);
             b->state = 3;
         } else {
@@ -1027,7 +1027,7 @@ void reverse_rudder(BUTTONPRIM *b, int state)
 void joyforcefeedback(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_HaveJoyFF) {
+        if (!g_JoyCaps.has[7]) {
             txt_SetState(b->param2, 3);
             b->state = 3;
             g_Pilot->unknown240c = 0;

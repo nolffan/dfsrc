@@ -268,9 +268,6 @@ void ReadPlayerRec(char *name);                              // 0x419180 (charde
 extern ELEMFNS g_ElemFns[];                                  // 0x63b418
 extern int g_NumElemFns;                                     // 0x63b4f0
 extern int g_JoyOn;                                          // 0x9f20f0
-extern int g_JoyAxis[8];                                     // 0xe937d8 (joystick.c)
-extern unsigned int g_MouseDown[];                           // 0xe937f8
-extern unsigned int g_MouseHeld[];                           // 0xe9380c
 extern int g_MouseCount[][5];                                // 0x879b54
 extern int g_InvertAxis1;                                    // 0x9f20f4
 extern int g_InvertAxis2;                                    // 0x9f20fc

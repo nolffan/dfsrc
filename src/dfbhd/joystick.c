@@ -13,19 +13,6 @@
 #include <dinput.h>
 #include "nlib.h"
 
-/* The description of the selected joystick (0xa8 bytes). */
-typedef struct JOYCAPS2 {
-    BYTE has[8];                        /* the bits of its flags */
-    char name[64];                      /* +0x08 */
-    char product[64];                   /* +0x48 */
-    GUID guidInstance;                  /* +0x88 */
-    GUID guidProduct;                   /* +0x98 */
-} JOYCAPS2;
-/* The axes and the bits of the buttons and of the POV hats. */
-typedef struct JOYSTATE {
-    int axis[8];
-    DWORD bits[10];
-} JOYSTATE;
 
 void joy_SetBit(unsigned int i);
 void joy_ClearBit(unsigned int i);
@@ -34,8 +21,10 @@ JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UIN
 void joy_FreeAll(void);
 void joy_Done(void);
 
-static JOYCAPS2 s_Caps;                 /* at 0xe93730, of the selected joystick */
-static JOYSTATE s_Data;                 /* at 0xe937d8 */
+/* Not static: the game reads them (menu.h, pilot.h). Not communal: they
+ * are in the .bss of this object, thus they have an initialiser. */
+JOYCAPS2 g_JoyCaps = {0};               /* at 0xe93730, of the selected joystick */
+JOYSTATE g_JoyState = {0};              /* at 0xe937d8 */
 static JOYLIST s_Devices;               /* at 0xe93820 */
 JOYDEV *g_JoySel = 0;                   /* at 0xe9382c, the selected joystick */
 LPDIRECTINPUT8 g_DirectInput = 0;        /* at 0xe93830 */
@@ -97,38 +86,38 @@ void joy_SetPov(DWORD pov, int base)
 /* 0x56a880: clears the axes and the bits. */
 void joy_ClearState(void)
 {
-    s_Data.axis[0] = 0;
-    s_Data.axis[1] = 0;
-    s_Data.axis[2] = 0;
-    s_Data.axis[3] = 0;
-    s_Data.axis[4] = 0;
-    s_Data.axis[5] = 0;
-    s_Data.axis[6] = 0;
-    s_Data.axis[7] = 0;
-    s_Data.bits[0] = 0;
-    s_Data.bits[1] = 0;
-    s_Data.bits[2] = 0;
-    s_Data.bits[3] = 0;
-    s_Data.bits[4] = 0;
-    s_Data.bits[5] = 0;
-    s_Data.bits[6] = 0;
-    s_Data.bits[7] = 0;
-    s_Data.bits[8] = 0;
-    s_Data.bits[9] = 0;
+    g_JoyState.axis[0] = 0;
+    g_JoyState.axis[1] = 0;
+    g_JoyState.axis[2] = 0;
+    g_JoyState.axis[3] = 0;
+    g_JoyState.axis[4] = 0;
+    g_JoyState.axis[5] = 0;
+    g_JoyState.axis[6] = 0;
+    g_JoyState.axis[7] = 0;
+    g_JoyState.bits[0] = 0;
+    g_JoyState.bits[1] = 0;
+    g_JoyState.bits[2] = 0;
+    g_JoyState.bits[3] = 0;
+    g_JoyState.bits[4] = 0;
+    g_JoyState.bits[5] = 0;
+    g_JoyState.bits[6] = 0;
+    g_JoyState.bits[7] = 0;
+    g_JoyState.bits[8] = 0;
+    g_JoyState.bits[9] = 0;
 }
 
 /* 0x56a8e0: the mask first (retail's registers): the index written twice. */
 __inline void joy_SetBit(unsigned int i)
 {
-    if (!(s_Data.bits[i >> 5] & (1 << (i & 31))))
-        s_Data.bits[i >> 5] |= 1 << (i & 31);
+    if (!(g_JoyState.bits[i >> 5] & (1 << (i & 31))))
+        g_JoyState.bits[i >> 5] |= 1 << (i & 31);
 }
 
 /* 0x56a910 */
 __inline void joy_ClearBit(unsigned int i)
 {
     DWORD m = 1 << (i & 31);
-    DWORD *p = &s_Data.bits[i >> 5];
+    DWORD *p = &g_JoyState.bits[i >> 5];
 
     if (*p & m)
         *p &= ~m;
@@ -137,43 +126,43 @@ __inline void joy_ClearBit(unsigned int i)
 /* 0x56a940: selects a joystick (0 none) and copies its description. */
 void joy_Select(JOYDEV *d)
 {
-    memset(&s_Caps.guidProduct, 0, sizeof(GUID));
-    memset(&s_Caps.guidInstance, 0, sizeof(GUID));
-    s_Caps.has[0] = 0;
-    s_Caps.has[1] = 0;
-    s_Caps.has[2] = 0;
-    s_Caps.has[3] = 0;
-    s_Caps.has[4] = 0;
-    s_Caps.has[5] = 0;
-    s_Caps.has[6] = 0;
-    s_Caps.has[7] = 0;
-    s_Caps.name[0] = 0;
-    s_Caps.product[0] = 0;
+    memset(&g_JoyCaps.guidProduct, 0, sizeof(GUID));
+    memset(&g_JoyCaps.guidInstance, 0, sizeof(GUID));
+    g_JoyCaps.has[0] = 0;
+    g_JoyCaps.has[1] = 0;
+    g_JoyCaps.has[2] = 0;
+    g_JoyCaps.has[3] = 0;
+    g_JoyCaps.has[4] = 0;
+    g_JoyCaps.has[5] = 0;
+    g_JoyCaps.has[6] = 0;
+    g_JoyCaps.has[7] = 0;
+    g_JoyCaps.name[0] = 0;
+    g_JoyCaps.product[0] = 0;
     if (!d) {
         g_JoySel = 0;
         return;
     }
     g_JoySel = d;
     if (d->flags & 1)
-        s_Caps.has[0] = 1;
+        g_JoyCaps.has[0] = 1;
     if (d->flags & 2)
-        s_Caps.has[1] = 1;
+        g_JoyCaps.has[1] = 1;
     if (d->flags & 4)
-        s_Caps.has[2] = 1;
+        g_JoyCaps.has[2] = 1;
     if (d->flags & 8)
-        s_Caps.has[3] = 1;
+        g_JoyCaps.has[3] = 1;
     if (d->flags & 0x10)
-        s_Caps.has[4] = 1;
+        g_JoyCaps.has[4] = 1;
     if (d->flags & 0x20)
-        s_Caps.has[5] = 1;
+        g_JoyCaps.has[5] = 1;
     if (d->flags & 0x40)
-        s_Caps.has[6] = 1;
+        g_JoyCaps.has[6] = 1;
     if (d->flags & 0x80)
-        s_Caps.has[7] = 1;
-    strcpy(s_Caps.name, d->name);
-    strcpy(s_Caps.product, d->product);
-    s_Caps.guidInstance = d->guidInstance;
-    s_Caps.guidProduct = d->guidProduct;
+        g_JoyCaps.has[7] = 1;
+    strcpy(g_JoyCaps.name, d->name);
+    strcpy(g_JoyCaps.product, d->product);
+    g_JoyCaps.guidInstance = d->guidInstance;
+    g_JoyCaps.guidProduct = d->guidProduct;
 }
 
 /* Takes a device out of the list and frees it. */
@@ -619,17 +608,17 @@ void joy_Update(void)
         joy_SetPov(d->pov[2], 0x88);
     if (d->flags & 0x40)
         joy_SetPov(d->pov[3], 0x8c);
-    s_Data.axis[0] = joy_Scale(d->axis[0]);
-    s_Data.axis[1] = joy_Scale(d->axis[1]);
-    s_Data.axis[2] = joy_Scale(d->axis[2]);
-    s_Data.axis[3] = joy_Scale(d->axis[5]);
-    s_Data.axis[4] = joy_Scale(d->axis[3]);
-    s_Data.axis[5] = joy_Scale(d->axis[4]);
-    s_Data.axis[6] = (short)d->axis[6];
-    s_Data.axis[7] = (short)d->axis[7];
-    s_Data.bits[5] &= s_Data.bits[0];
-    s_Data.bits[6] &= s_Data.bits[1];
-    s_Data.bits[7] &= s_Data.bits[2];
-    s_Data.bits[8] &= s_Data.bits[3];
-    s_Data.bits[9] &= s_Data.bits[4];
+    g_JoyState.axis[0] = joy_Scale(d->axis[0]);
+    g_JoyState.axis[1] = joy_Scale(d->axis[1]);
+    g_JoyState.axis[2] = joy_Scale(d->axis[2]);
+    g_JoyState.axis[3] = joy_Scale(d->axis[5]);
+    g_JoyState.axis[4] = joy_Scale(d->axis[3]);
+    g_JoyState.axis[5] = joy_Scale(d->axis[4]);
+    g_JoyState.axis[6] = (short)d->axis[6];
+    g_JoyState.axis[7] = (short)d->axis[7];
+    g_JoyState.bits[5] &= g_JoyState.bits[0];
+    g_JoyState.bits[6] &= g_JoyState.bits[1];
+    g_JoyState.bits[7] &= g_JoyState.bits[2];
+    g_JoyState.bits[8] &= g_JoyState.bits[3];
+    g_JoyState.bits[9] &= g_JoyState.bits[4];
 }
