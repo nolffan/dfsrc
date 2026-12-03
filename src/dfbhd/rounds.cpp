@@ -10,6 +10,7 @@
 #include "world.h"
 #include "weapon.h"
 #include "session.h"
+#include "game.h"
 
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -42,6 +43,9 @@ void SetTrigBit4449f0(int a, int b);                         // 0x4449f0 (trigge
 void SetTrigBit444a80(unsigned int a, int b);                // 0x444a80
 void SetTrigBit444b10(int b, unsigned int a);                // 0x444b10
 void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+MATRIX *OrgMatrices(MESH *mesh, OBJECT *obj, int flags);     // 0x48dc90 (effects.cpp)
+int RayWorld(HITRAY2 *ray, int size);
 }
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
@@ -52,6 +56,7 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f21fc;                                         // 0x9f21fc (not defined yet)
 extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_NumObjects;                                     // 0x683f10
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 
@@ -389,6 +394,33 @@ void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
     n->z = v.z;
 }
 
+// The dot product of the row p of a matrix and v in 22-bit fixed point
+// (rounded), with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int RowDot22(int *p, VECTOR *v)
+{
+    __asm {
+        mov esi, p
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+#pragma warning(default: 4035)
+
 // 0x48f190: no rounds.
 void ClearRounds(void)
 {
@@ -400,6 +432,113 @@ void ClearRounds(void)
     memset(g_Tracks, 0, sizeof(g_Tracks));
     g_NumTracks = 0;
     g_TrackIndex = 0;
+}
+
+
+// 0x48f1f0: the line ray against the bones of the objects (their parts
+// that a hit can hurt, OBJECT+0x104): the first one that the line passes
+// at less than its radius (part+0x64, 65 percent, the bones 15 and 16 at
+// most 0x3000) and size goes into the ray (+0x54: the kind of the hit, +0x58
+// 0x13, the object and the part at +0x78 and +0x7c). The objects of the
+// side of ray->from (OBJECT+0x285) and the objects with the flag 2 are
+// skipped. The result is 1 when nothing is hit.
+// near: registers and the order of the loads.
+int RayWorld(HITRAY2 *ray, int size)
+{
+    int t;
+    OBJECT *o;
+    int r;
+    int j;
+    VECTOR *dir;
+    int i;
+    int maxx;
+    int minx;
+    int maxy;
+    int miny;
+    int maxz;
+    int minz;
+    MODEL *model;
+    MESHPART *part;
+    int *m;
+    int qx;
+    int qy;
+    int qz;
+    int d;
+    VECTOR c;
+    VECTOR p;
+    VECTOR v;
+
+    maxx = FIELD(ray, 0x38, int);
+    minx = FIELD(ray, 0x2c, int);
+    maxy = FIELD(ray, 0x3c, int);
+    miny = FIELD(ray, 0x30, int);
+    maxz = FIELD(ray, 0x40, int);
+    minz = FIELD(ray, 0x34, int);
+    ray->hit = 0;
+    ray->t = ray->len;
+    size += 0xccc;
+    o = g_Objects;
+    for (i = 0; i < g_NumObjects; i++, o++) {
+        if (!o->used)
+            continue;
+        r = o->radius + size;
+        if (minx > o->pos.x + r || maxx < o->pos.x - r || miny > o->pos.y + r || maxy < o->pos.y - r
+            || minz > o->pos.z + r || maxz < o->pos.z - r)
+            continue;
+        if (o == ray->from)
+            continue;
+        if (FIELD(o, 0x285, char) && FIELD(o, 0x285, char) == FIELD(ray->from, 0x285, char))
+            continue;
+        if (o->flags & 2)
+            continue;
+        v.x = o->pos.x - ray->start.x;
+        v.y = o->pos.y - ray->start.y;
+        v.z = o->pos.z - ray->start.z;
+        dir = &ray->dir;
+        t = FixedDot(&v, dir);
+        if (t < 0)
+            continue;
+        qx = ray->start.x + FixedMul(t, dir->x);
+        qy = ray->start.y + FixedMul(t, ray->dir.y);
+        qz = ray->start.z + FixedMul(t, ray->dir.z);
+        if (Distance(abs(qx - o->pos.x), abs(qy - o->pos.y), abs(qz - o->pos.z)) > r)
+            continue;
+        model = o->model;
+        if (!model)
+            continue;
+        m = (int *)OrgMatrices(model->mesh, o, 0);
+        for (j = model->mesh->numparts - 1; j >= 0; j--) {
+            part = &model->mesh->parts[j];
+            if (FIELD(o, 0x104, int) & (1 << j))
+                continue;
+            c = FIELD(part, 0x58, VECTOR);
+            p.x = m[j * 16 + 3] + RowDot22(&m[j * 16], &c);
+            p.y = m[j * 16 + 7] + RowDot22(&m[j * 16 + 4], &c);
+            p.z = m[j * 16 + 11] + RowDot22(&m[j * 16 + 8], &c);
+            v.x = p.x - ray->start.x;
+            v.y = p.y - ray->start.y;
+            v.z = p.z - ray->start.z;
+            t = FixedDot(&v, dir);
+            if (t < 0 || t > ray->t)
+                continue;
+            d = Distance(abs(ray->start.x + FixedMul(t, dir->x) - p.x),
+                         abs(ray->start.y + FixedMul(t, ray->dir.y) - p.y),
+                         abs(ray->start.z + FixedMul(t, ray->dir.z) - p.z));
+            r = FIELD(part, 0x64, int) * 65 / 100 + size;
+            if ((j == 15 || j == 16) && r > 0x3000)
+                r = 0x3000;
+            if (d <= r) {
+                ray->unknown54 = FIELD(FIELD(part, 0x10, char *), 0x24, int);
+                ray->hit = 1;
+                ray->t = t - (FIELD(part, 0x64, int) >> 1);
+                ray->index = i;
+                ray->unknown7c = j;
+                ray->unknown58 = 0x13;
+                break;
+            }
+        }
+    }
+    return ray->hit == 0;
 }
 
 // The sum of the squares of x, y and z (16.16), in 64 bits.

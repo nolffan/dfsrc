@@ -5,6 +5,7 @@
 // the file is ours.
 
 #define PARTICLE_API
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "world.h"
@@ -552,6 +553,158 @@ void DeathEffectUpdate(OBJECT *obj, int event, int arg)
         obj->func224 = 0;
         FIELD(obj, 0x228, int) = 0;
     }
+}
+
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
+// The matrix of the place of obj, scaled by OBJECT+0x12c or else by
+// OBJDEF+0x184.
+inline void ObjectPlaceMatrix(MATRIX *m, OBJECT *obj)
+{
+    if (obj->unknown12c)
+        PlaceMatrixEx(m, &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(m, &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(m, &obj->place);
+}
+
+// The length of (x, y) (16.16), rounded by the FPU.
+inline int FixedLength2(int x, int y)
+{
+    int l = FixedMul(x, x) + FixedMul(y, y);
+
+    __asm {
+        fild l
+        fsqrt
+        fistp l
+    }
+    return l;
+}
+
+// 0x46c780: a part of an object that falls (a tree, a pole): it turns
+// (OBJECT+0x1da: the flag 0xf0 turns it the other way, 2 stops the pitch)
+// and moves with its speed to the ground, where it bounces once. Its
+// length is the sum of the heights of its parts from +0x1db that are not
+// gone. When its top hits the ground, it lies on the ground: its death
+// effect (OBJDEF+0x2c4) starts along it and its update becomes
+// DeathEffectUpdate.
+// near: stack slots (retail keeps len in the slot of obj) and registers.
+void PartUpdate(OBJECT *obj)
+{
+    int len;
+    int landed;
+    int i;
+    int g;
+    int z;
+    int dx;
+    int dy;
+    int dz;
+    int l;
+    int fall;
+    VECTOR tip;
+    MATRIX m;
+
+    landed = 0;
+    len = 0;
+    for (i = FIELD(obj, 0x1db, unsigned char); i < FIELD(obj->def, 0xcc, char); i++)
+        if (!(obj->partmask & (1 << i)))
+            len += FIELD(&obj->model->mesh->parts[i], 0x54, int) - FIELD(&obj->model->mesh->parts[i], 0x50, int);
+    if (FIELD(obj, 0x1da, char) & 0xf0)
+        obj->yaw -= 0x1000000;
+    else
+        obj->yaw += 0x1000000;
+    if (!(FIELD(obj, 0x1da, char) & 2)) {
+        if ((unsigned int)obj->pitch > 0x40000000)
+            FIELD(obj, 0x1dc, int) -= 0x1000000;
+        else
+            FIELD(obj, 0x1dc, int) += 0x1000000;
+        obj->pitch = FIELD(obj, 0x1e0, int) + FIELD(obj, 0x1dc, int) + obj->pitch;
+    }
+    if (FIELD(obj, 0x1da, char) & 3) {
+        obj->vel.x >>= 1;
+        obj->vel.y >>= 1;
+        if (obj->vel.z < 0)
+            obj->vel.z = 0;
+    }
+    g = GroundHeight(obj->pos.x, obj->pos.y) + 0x4000;
+    z = obj->pos.z + obj->vel.z;
+    if (z > g && obj->vel.z) {
+        obj->pos.x += obj->vel.x;
+        obj->pos.y += obj->vel.y;
+        obj->pos.z = z;
+        obj->vel.z -= 0x8000;
+    } else {
+        if (!FIELD(obj, 0x125, char)) {
+            obj->vel.x >>= 2;
+            obj->vel.y >>= 2;
+            obj->vel.z = -obj->vel.z >> 3;
+            FIELD(obj, 0x125, char) = 1;
+        }
+        landed = 1;
+        obj->pos.z = g;
+        if (!(FIELD(obj, 0x1da, char) & 1))
+            SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, g, obj->def->effect);
+    }
+    ObjectPlaceMatrix(&m, obj);
+    tip.x = 0;
+    tip.y = 0;
+    tip.z = len;
+    TransformPoint(&m, &tip, &tip);
+    g = GroundHeight(tip.x, tip.y) + 0x4000;
+    if (tip.z < g) {
+        SpawnNamedEffect(0, 0, tip.x, tip.y, g, obj->def->effect);
+        if (landed) {
+            dx = tip.x - obj->pos.x;
+            dy = tip.y - obj->pos.y;
+            dz = g - obj->pos.z;
+            l = FixedLength2(dx, dy);
+            obj->pitch = 0x40000000 - (int)(atan2((double)dz, (double)(l << 8)) * RAD2ANGLE);
+            obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+            ObjectPlaceMatrix(&m, obj);
+            tip.x = 0;
+            tip.y = 0;
+            tip.z = len;
+            TransformPoint(&m, &tip, &tip);
+        }
+        fall = 1;
+        FIELD(obj, 0x1dc, int) = 0;
+        if (!FIELD(obj, 0x125, char)) {
+            if (!landed) {
+                obj->vel.x >>= 1;
+                obj->vel.y >>= 1;
+                obj->vel.z = -obj->vel.z >> 3;
+                FIELD(obj, 0x1e0, int) = -FixedMul(FIELD(obj, 0x1e0, int), 0x3333);
+                FIELD(obj, 0x125, char)++;
+                fall = 0;
+                goto flags;
+            }
+        } else if (!landed)
+            goto flags;
+        dx = tip.x - obj->pos.x;
+        dy = tip.y - obj->pos.y;
+        dz = g - obj->pos.z;
+        l = FixedLength2(dx, dy);
+        obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+        obj->pitch = 0x40000000 - (int)(atan2((double)dz, (double)(l << 8)) * RAD2ANGLE);
+        FIELD(obj, 0x1dc, int) = len;
+        len >>= 1;
+        FIELD(obj, 0x1e0, int) = len;
+        ObjectPlaceMatrix(&m, obj);
+        for (; len > 0; len -= 0x40000) {
+            tip.x = 0;
+            tip.y = 0;
+            tip.z = len;
+            TransformPoint(&m, &tip, &tip);
+            SpawnNamedEffect(obj, 0, tip.x, tip.y, tip.z, obj->def->effect);
+        }
+        FIELD(obj, 0x228, int) = 0;
+        obj->func224 = DeathEffectUpdate;
+        return;
+    }
+    fall = 0;
+flags:
+    FIELD(obj, 0x1da, char) = fall * 2 + landed | FIELD(obj, 0x1da, char) & 0xfc;
 }
 
 // 0x46cc40: obj rests on the object that carries it (OBJECT+0x13c): it

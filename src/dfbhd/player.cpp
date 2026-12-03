@@ -41,7 +41,7 @@ extern "C++" void Unknown4e9990(void);                                  // 0x4e9
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 int WeaponAmmo(WEAPON *w, OBJECT *obj, int *ammo, int *clip); // 0x4cd520 (weapon.cpp)
 void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
-void SelectSlotWeapon(int n);
+void SelectSlotWeapon(int n, int unused);
 void TroopKeys(void);
 void DrawSightLines(void);
 void ViewPoint(struct VIEWPORT *view, int *x, int *y);       // 0x52ced0 (vshaders.cpp)
@@ -124,6 +124,7 @@ PLAYERSTATE g_PlayerState;                                   // 0x96c290
 
 WEAPON *g_SavedWeapon;                                       // 0x96b674
 WEAPON g_SavedWeapons[250];                                  // 0x965858
+WEAPONSAVE g_WeaponSaves[250];                               // 0x96b678
 int g_Level;                                                 // 0x96c6dc
 int g_ShownLevel;                                            // 0x96c6e0
 int g_SightZoom;                                             // 0x96c6e4, the zoom of the lines of the sight
@@ -136,8 +137,132 @@ OBJECT *g_Targets[8];                                        // 0x96c6fc
 OBJECT *g_LastTargets[8];                                    // 0x96c71c, ClearKills clears it too
 RADIOQUEUE g_Radio;                                          // 0x96c73c (dbf.cpp)
 
+// player_initplayer (0x4884f0) and the functions that it calls.
+extern "C" {
+void SetNames(char *dst, char *names);                       // 0x4da470 (menus.cpp)
+WEAPON *PlayerWeapons(OBJECT *obj);                          // 0x4b1380 (srvplayer.cpp)
+void Error(char *message);                                   // 0x4c5ee0
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160 (weapon.cpp)
+void SlotsAmmo(WEAPON *slots, int *ammo, int a);             // 0x4c94b0 (weapon.cpp)
+void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120 (weapon.cpp)
+int FindSoundSet(char *name, void *sets);                    // 0x562a40
+void LoadModelList(MODEL **list);                            // 0x5382e0, an empty function (folded)
+}
+extern float g_7158d4;                                       // 0x7158d4 (not defined yet)
+extern char g_PlayerName[];                                  // 0x9f1f28
+extern int g_Player9f1f38;                                   // 0x9f1f38
+extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; read as an int here)
+extern int g_9f2168;                                         // 0x9f2168 (not defined yet)
+extern int g_Replay;                                         // 0x9f2190
+extern char g_9f2f0d;                                        // 0x9f2f0d (gameloop.cpp)
+extern char g_9f2f11[];                                      // 0x9f2f11 (not defined yet)
+extern char g_SoundBank[];                                   // 0x9fb900
+extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
+extern char g_96c774[];                                      // 0x96c774, the weapon slots (WPNSLOT)
+extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.cpp)
+#define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
+#define PLAYERSTATE_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
+
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
+
+// 0x4884f0: the start of the player ("player_initplayer"): his state, the
+// views of the scopes, the zoom of the command map from the map, his object
+// (the object of the network id of the player; if there is none, the
+// state of the objects goes into locals for the debugger and the function
+// stops), his name, his weapons (those of the server, or the saved ones),
+// and the models of the weapons of the slots.
+// near: two registers swap in the copy of the saved weapons.
+int InitPlayer(void)
+{
+    char name[12];
+    char *p;
+    MODEL *models[64];
+    int flags[256];
+    int ids[256];
+    float zoom;
+    int i;
+    int n;
+    WEAPONDEF *def;
+    int id;
+
+    zoom = 1.0f - g_7158d4;
+    memset(&g_PlayerState, 0, 0xe48);
+    g_View.VIEWSTATE::VIEWSTATE();
+    g_View2.VIEWSTATE::VIEWSTATE();
+    if (zoom < 0.0625f)
+        zoom = 0.0625f;
+    else if (zoom > 1.0f)
+        zoom = 1.0f;
+    g_PlayerState.cmapzoom = PLAYERSTATE_INT(0x170) = (int)(zoom * 65536.0f);
+    PLAYERSTATE_INT(0x174) = 0;
+    g_PlayerState.cmapperm = 0;
+    g_PlayerState.unknown184 = 0;
+    PLAYERSTATE_INT(0x1a4) = FindSoundSet("LPLOCKONME", g_SoundBank);
+    g_SightZoom = 1;
+    if (g_Unknown715720 & 0x400000)
+        g_PlayerState.unknown22c = 1;
+    id = g_NetPlayerId;
+    for (i = 0; i < 256; i++)
+        if ((g_Objects[i].flags & 1) && FIELD(&g_Objects[i], 0x48, int) == id)
+            break;
+    if (i >= 256) {
+        strcpy(name, "********");
+        p = name;
+        strcpy(p, "********");
+        for (i = 0; i < 256; i++) {
+            flags[i] = g_Objects[i].flags;
+            ids[i] = FIELD(&g_Objects[i], 0x48, int);
+        }
+        __asm int 3;
+        return 0;
+    }
+    g_PlayerState.player = &g_Objects[i];
+    g_PlayerState.unknown14c = 0x4b;
+    FIELD(g_PlayerState.player, 0x244, int) = *(int *)&g_9f2150;
+    strcpy((char *)g_PlayerState.player + 0xc8, g_PlayerName);
+    FIELD(g_PlayerState.player, 0x16c, int) = g_Player9f1f38;
+    SetNames(g_96c774, g_9f2f11);
+    FIELD(g_PlayerState.player, 0x3c, int) = 0;
+    FIELD(g_PlayerState.player, 0x40, int) = 0;
+    FIELD(g_PlayerState.player, 0x44, int) = 0xb333;
+    if (!g_Replay || (g_PlayerState.weapons = PlayerWeapons(g_PlayerState.player)) == 0) {
+        g_PlayerState.weapons = g_SavedWeapons;
+        Error("player_initPlayer: not using net weapon slots");
+    }
+    g_PlayerState.save = g_WeaponSaves;
+    if (g_9f2f0d == 1) {
+        if (g_PlayerState.weapons != g_SavedWeapons) {
+            memcpy(g_PlayerState.weapons, g_SavedWeapons, sizeof(g_SavedWeapons));
+            CURWEAPON(g_PlayerState.player) = g_SavedWeapon;
+            for (i = 0; i < 250; i++)
+                g_PlayerState.weapons[i].owner = g_PlayerState.player;
+        }
+    } else {
+        ClearWeapons(g_PlayerState.weapons, g_PlayerState.player);
+        LoadWeaponSlots(g_PlayerState.weapons, g_PlayerState.player, (WPNSLOT *)g_96c774);
+        SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, FIELD(g_PlayerState.player, 0x244, int));
+        ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, g_PlayerState.player);
+        SelectWeaponId(g_PlayerState.unknown14c);
+        SelectSlotWeapon(g_PlayerState.unknown14c, 0);
+        g_TargetKind = g_9f2168;
+        Error("player_initplayer: loading all weapons for dev");
+    }
+    g_PlayerState.player->flags &= ~2;
+    n = 0;
+    for (i = 0; i < 60; i++) {
+        if (((WPNSLOT *)g_96c774)[i].used && (def = ((WPNSLOT *)g_96c774)[i].def) != 0) {
+            if (def->fpmodel)
+                models[n++] = def->fpmodel;
+            if (def->model)
+                models[n++] = def->model;
+        }
+    }
+    models[n] = 0;
+    LoadModelList(models);
+    return 1;
+}
 
 // 0x488920: can obj fire its weapon? (the player: a weapon with a
 // first-person model and its ammunition, not in a vehicle that the flag
@@ -606,7 +731,7 @@ int SelectWeaponId(int n)
 // weapon n or his first weapon. The dry sound when the slot has none.
 // near: retail keeps the player in ebx and n in its stack slot, and does
 // not keep slot * 25 in a register (registers).
-void SelectSlotWeapon(int n)
+void SelectSlotWeapon(int n, int unused)
 {
     WEAPON *w;
     WEAPONDEF *def;
