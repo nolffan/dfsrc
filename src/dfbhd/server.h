@@ -815,6 +815,23 @@ inline void PuntLog(SVRPLAYER *pl, char *a, char *b)
         NetLog("_PUNT.TXT", line);
 }
 
+// A shot that a client fired (0x5c bytes, from clientmsg.cpp's message).
+struct SHOTINFO {
+    SVRPLAYER *pl;                              // +0x00, the player that fired (0: the server)
+    int flags04;                                // +0x04, bit 0: a shot of the player
+    OBJECT *obj;                                // +0x08, the soldier or the vehicle
+    int flags;                                  // +0x0c, bit 0: weapon is an ammunition, bit 1: the id of the weapon
+    int weapon;                                 // +0x10
+    PLACE place;                                // +0x14
+    PLACE place2;                               // +0x2c
+    int unknown44;                              // +0x44
+    int round;                                  // +0x48, the number of the round
+    int unknown4c;                              // +0x4c
+    unsigned int bar;                           // +0x50
+    char c;                                     // +0x54
+    OBJECT *target;                             // +0x58
+};
+
 // The functions of the server (C linkage).
 // The addresses of the players (one structure: retail loads the count
 // again after the copy of a name).
@@ -985,6 +1002,8 @@ void ServerUpdatePlayers(void);                                        // 0x4b09
 void CheckCheats(SVRPLAYER *pl, char *msg);                            // 0x4b3700
 void ServerPlayerStep(SVRPLAYER *pl);                                  // 0x4ae070
 int ServerFiredRound(struct SHOTINFO *shot);                           // 0x4a9bc0 (srvgame.cpp)
+void ServerFireMsg(SVRPLAYER *pl, char *msg);                           // 0x499db0
+void ServerChatMsg(SVRPLAYER *pl, char *msg);                           // 0x49a370
 void CheckCrcs(SVRPLAYER *pl, char *msg);                              // 0x4b3fc0
 void CountTeams(void);                                                 // 0x4af6e0
 void WritePuntLog(void);                                               // 0x4af9b0

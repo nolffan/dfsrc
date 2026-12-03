@@ -219,22 +219,6 @@ int g_9ed618;                                                // 0x9ed618
 void *g_9ed61c;                                              // 0x9ed61c, an index (BuildIndex)
 int g_9ed620;                                                // 0x9ed620, its count
 
-// A shot that a client fired (0x5c bytes, from clientmsg.cpp's message).
-struct SHOTINFO {
-    SVRPLAYER *pl;                              // +0x00, the player that fired (0: the server)
-    int flags04;                                // +0x04, bit 0: a shot of the player
-    OBJECT *obj;                                // +0x08, the soldier or the vehicle
-    int flags;                                  // +0x0c, bit 0: weapon is an ammunition, bit 1: the id of the weapon
-    int weapon;                                 // +0x10
-    PLACE place;                                // +0x14
-    PLACE place2;                               // +0x2c
-    int unknown44;                              // +0x44
-    int round;                                  // +0x48, the number of the round
-    int unknown4c;                              // +0x4c
-    unsigned int bar;                           // +0x50
-    char c;                                     // +0x54
-    OBJECT *target;                             // +0x58
-};
 
 typedef int (*FIREFN)(ACTION *action, WEAPON *w, OBJECT *obj);
 

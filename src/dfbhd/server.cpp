@@ -274,6 +274,140 @@ int g_TargetZ;                                               // 0x9dddcc
 int g_TargetTime;                                            // 0x9dddd0
 int g_StrikesLeft;                                           // 0x9dddd4
 
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern "C" char g_NoText[];                                  // 0x71e014, an empty text
+extern "C" int ext_Call(int a, int b, int c);                // 0x56f1f0 (nlib.h)
+extern int g_9ed5ec;                                         // 0x9ed5ec, the bar of the shots of the others
+extern "C" WEAPONDEF *FindWeaponDef(int id);                 // 0x4cab90
+
+// 0x499db0: a shot of the player pl (msg: its number, the object, the
+// flags, the weapon, the seed, the place, the angles, the target, the
+// round and the differences of the start from the soldier) to
+// ServerFiredRound; then the check of the rate of the shots ("Speedhack
+// fire": the shots in the time against a limit that goes from 150% to
+// 103%).
+// near: written from the decompilation.
+void ServerFireMsg(SVRPLAYER *pl, char *msg)
+{
+    SHOTINFO shot;
+    OBJECT *obj;
+    OBJECT *target;
+    WEAPONDEF *def;
+    int seq;
+    int flags;
+    int weapon;
+    int x, y, z, yaw, pitch;
+    int ti;
+    unsigned int round;
+    unsigned int c4c;
+    char c54;
+    unsigned int dx, dy, dz, dyaw, droll;
+    int r;
+    int extra;
+    unsigned int t;
+    int n;
+    int pct;
+    int limit;
+    float k;
+    char line[0x200];
+    char tmp[0x200];
+
+    if (!pl->obj || g_ServerStatus.state != 3)
+        return;
+    seq = *(int *)msg;
+    weapon = *(short *)(msg + 7);
+    flags = *(unsigned char *)(msg + 6);
+    g_Seed = *(int *)(msg + 9);
+    x = *(int *)(msg + 0xd);
+    y = *(int *)(msg + 0x11);
+    yaw = *(int *)(msg + 0x19);
+    z = *(int *)(msg + 0x15);
+    pitch = *(int *)(msg + 0x1d) << 16;
+    round = *(unsigned short *)(msg + 0x23);
+    ti = *(short *)(msg + 0x21);
+    c4c = *(unsigned char *)(msg + 0x25);
+    g_9ed5ec = *(unsigned char *)(msg + 0x26);
+    c54 = msg[0x27];
+    dx = *(unsigned short *)(msg + 0x28);
+    dy = *(unsigned short *)(msg + 0x2a);
+    dz = *(unsigned short *)(msg + 0x2c);
+    dyaw = *(unsigned short *)(msg + 0x2e);
+    droll = *(unsigned short *)(msg + 0x30);
+    if (*(short *)(msg + 4) < 0)
+        obj = 0;
+    else
+        obj = &g_Objects[*(short *)(msg + 4)];
+    if (pl->obj != obj || !pl || !seq)
+        return;
+    if (!pl->unknownade08) {
+        if (!pl->unknownaddf4 || GetTickCount() - pl->unknownaddf4 < 500)
+            return;
+    } else if (!pl->unknownade00 || seq <= pl->unknownade00)
+        return;
+    pl->unknownade0a = 0;
+    if (ti < 0)
+        target = 0;
+    else
+        target = &g_Objects[ti];
+    memset(&shot, 0, sizeof(shot));
+    shot.pl = pl;
+    shot.flags04 = 1;
+    shot.obj = obj;
+    shot.flags = flags;
+    shot.weapon = weapon;
+    shot.place.pos.x = x;
+    shot.place.pos.y = y;
+    shot.place.pos.z = z;
+    shot.place.angle.x = yaw << 16;
+    shot.place.angle.y = pitch;
+    shot.place.angle.z = 0;
+    shot.place2 = obj->place;
+    shot.place2.pos.x += dx;
+    shot.place2.pos.y += dy;
+    shot.place2.angle.x += dyaw;
+    shot.place2.pos.z += dz;
+    shot.place2.angle.z += droll;
+    shot.unknown44 = (int)target;
+    shot.round = round;
+    shot.unknown4c = c4c;
+    shot.bar = g_9ed5ec;
+    shot.c = c54;
+    shot.target = 0;
+    r = ServerFiredRound(&shot);
+    if (r < 0 || !pl->unknownade08)
+        return;
+    extra = 0;
+    if (!(flags & 1) && (def = FindWeaponDef(weapon)) != 0)
+        extra = OBJ_FIELD(def, int, 0x334);
+    t = (GetTickCount() * 62 - pl->unknownaddf0 * 62) / 1000;
+    n = seq - pl->unknownaddf8;
+    if (t > 0x10f4) {
+        pct = n * 100 / (int)t;
+        limit = 103;
+    } else if (t > 0x26c) {
+        pct = n * 100 / (int)t;
+        k = (int)(t - 0x26c) * 0.00026881721f;
+        limit = (int)((1.0 - k) * 150.0 + k * 103.0f);
+    } else {
+        pct = 0;
+        limit = 150;
+    }
+    pl->unknownade00 = extra + seq;
+    if (limit < pct && g_Multiplayer && g_Replay && !g_9f2194 && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+        sprintf(tmp, "Speedhack fire %ld%%/%ld%%", pct, limit);
+        PuntLog(pl, "SHF", g_NoText);
+        sprintf(line, "Speedhack...fire.  Player:%s Percent:%ld%% > %ld%% serverDelta:%ld ClientDelta:%ld",
+                pl->name, pct, limit, t, n);
+        ServerLogLine(line);
+        ServerCheat(pl->id, 0x1d, pct, limit);
+        ServerKick(pl->id);
+        if (pl->used && !pl->bot && !pl->unknownade09)
+            ext_Call(pl->netconn, 0x1d, 0);
+    }
+}
+
 // 0x49a2f0: the text of a player after its ':' to out, and to out2 with
 // the name of the player before it.
 void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, int n2)
@@ -296,6 +430,118 @@ void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, i
         StrCat(out2, ": ", n2);
         StrCat(out2, p, n2);
     }
+}
+
+// A text of the kind 2 (the text t) to the players that send selects
+// (message 0xf): through PutText.
+#define CHATTO(sel, t) \
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) \
+        if (sel) { \
+            g_SendFlags = SEND_PLAYER; \
+            g_SendPlayer = q; \
+            p = g_ServerMsg.data; \
+            *p++ = 2; \
+            PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), t); \
+            g_ServerMsg.len = p - g_ServerMsg.data; \
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+        }
+
+// A text of the kind k (the text t) to the players that send selects
+// (message 0xf): through a text buffer.
+#define CHATBUF(sel, k, t) \
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) \
+        if (sel) { \
+            g_SendFlags = SEND_PLAYER; \
+            b.start = g_ServerMsg.data; \
+            b.size = sizeof(g_ServerMsg.data); \
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data); \
+            b.cur = g_ServerMsg.data + 1; \
+            g_SendPlayer = q; \
+            *g_ServerMsg.data = k; \
+            TextBufAdd(&b, t); \
+            g_ServerMsg.len = b.cur - b.start; \
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+        }
+
+#define INGAME(q) ((q)->used && ((q)->state == 8 || (q)->state == 9))
+
+// 0x49a370: a text of the player pl (msg: the kind, then the text; at
+// most one in each second): 2 to its side, 4 to the side 2, 5 to the
+// side 1, 7 (an observer) the text without the name, else to all; the
+// players that mask pl do not get it; the bots get it too.
+// near: written from the decompilation.
+void ServerChatMsg(SVRPLAYER *pl, char *msg)
+{
+    SVRPLAYER *q;
+    TEXTBUF b;
+    unsigned int t;
+    char kind;
+    int i;
+    char *p;
+    char text[0x400];
+    char named[0x400];
+
+    if (pl->state != 8 && pl->state != 9 && !pl->bot)
+        return;
+    t = GetTickCount();
+    if (t - pl->unknownaf308 < 1000)
+        return;
+    pl->unknownaf308 = t;
+    ServerPlayerText(pl, msg + 1, text, sizeof(text), named, sizeof(named));
+    kind = msg[0];
+    if (kind == 2) {
+        CHATTO(INGAME(q) && !(q->masks[pl->id] & 1) && (q->obj->side == pl->obj->side || q->unknownade09), named);
+    } else if (kind == 4) {
+        CHATTO(INGAME(q) && q->obj->side == 2, named);
+    } else {
+        if (kind == 5) {
+            CHATTO(INGAME(q) && q->obj->side == 1, named);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = 2;
+            TextBufAdd(&b, named);
+        } else if (kind == 7) {
+            if (!pl->unknownade09)
+                return;
+            CHATBUF(INGAME(q) && !(q->masks[pl->id] & 1), 7, text);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = 7;
+            TextBufAdd(&b, text);
+        } else {
+            CHATBUF(INGAME(q) && !(q->masks[pl->id] & 1), kind, named);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = kind;
+            TextBufAdd(&b, named);
+        }
+        g_ServerMsg.len = b.cur - b.start;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    if (g_9f2194)
+        return;
+    g_SendFlags = SEND_BOT;
+    p = g_ServerMsg.data;
+    *p++ = 2;
+    PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), named);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x49aa00: adds the text s to the buffer b; returns where it is.
