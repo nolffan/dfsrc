@@ -71,8 +71,63 @@ struct AMMOSAVE {
 // (OBJDEF+0x12c) and OBJDEF+0x130.
 extern OBJFNS g_ObjFns[];                                    // 0x63b328 (itemdefs.cpp: "cmch", ...)
 extern int g_NumObjFns;                                      // 0x63b4ec
-extern OBJFNS g_MapObjFns[];                                 // 0x63bdf8 ("null", "envs", "ewep", ...)
-extern int g_NumMapObjFns;                                   // 0x63bf68
+
+// The functions of the map objects by their tag (the default table,
+// after that of the game, g_ObjFns). The functions that have no name
+// yet are UnknownXXXXXX.
+extern "C" {
+void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)
+void PlayAmbientSounds(void);                                // 0x46c3d0 (terrain.cpp)
+void Unknown4d3ac0(void);                                    // 0x4d3ac0 (arty.cpp)
+void FloatOnCarrier(void);                                   // 0x46d3e0 (terrain.cpp)
+void LiftUpdate(void);                                       // 0x46d440 (terrain.cpp)
+void Unknown46d670(void);                                    // 0x46d670 (terrain.cpp)
+void Ele1Update(void);                                       // 0x467470 (itemdefs.cpp)
+void Unknown46d6f0(void);                                    // 0x46d6f0 (terrain.cpp)
+void Unknown46df40(void);                                    // 0x46df40 (terrain.cpp)
+void SinkObject(void);                                       // 0x46d520 (terrain.cpp)
+void Unknown46d950(void);                                    // 0x46d950 (terrain.cpp)
+void DoorModelFns(void);                                     // 0x46d580 (terrain.cpp)
+void PartUpdate(void);                                       // 0x46c780 (terrain.cpp)
+void Unknown46cc40(void);                                    // 0x46cc40 (terrain.cpp)
+void SoldierInit2(void);                                     // 0x477310 (bms.cpp)
+void SoldierUpdate2(void);                                   // 0x477350 (bms.cpp)
+void PlayerSoldierUpdate(void);                              // 0x47ca90 (bms.cpp)
+void ObjectEffects(void);                                    // 0x46c230 (terrain.cpp)
+void Unknown4cf2c0(void);                                    // 0x4cf2c0 (projectile.cpp)
+void Unknown4cfa80(void);                                    // 0x4cfa80 (projectile.cpp)
+void Unknown4d1580(void);                                    // 0x4d1580 (projectile.cpp)
+void Unknown4d0710(void);                                    // 0x4d0710 (projectile.cpp)
+void Unknown43ff30(void);                                    // 0x43ff30 (dlgitems.cpp)
+}
+#define OFN(f) ((OBJFN)(f))
+
+OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
+    { "null", OFN(dplay_Nop), 0 },
+    { "envs", OFN(PlayAmbientSounds), 0 },
+    { "ewep", OFN(Unknown4d3ac0), 0 },
+    { "carg", OFN(FloatOnCarrier), 0 },
+    { "loco", OFN(LiftUpdate), 0 },
+    { "slgt", OFN(Unknown46d670), 0 },
+    { "ele0", OFN(Ele1Update), 0 },
+    { "sgul", OFN(Unknown46d6f0), 0 },
+    { "prnh", OFN(Unknown46df40), 0 },
+    { "para", OFN(SinkObject), 0 },
+    { "peng", OFN(Unknown46d950), 0 },
+    { "door", OFN(DoorModelFns), 0 },
+    { "towr", OFN(PartUpdate), 0 },
+    { "genx", OFN(Unknown46cc40), 0 },
+    { "org0", OFN(SoldierInit2), 0 },
+    { "org1", OFN(SoldierUpdate2), 0 },
+    { "org2", OFN(PlayerSoldierUpdate), 0 },
+    { "upfx", OFN(ObjectEffects), 0 },
+    { "nade", OFN(Unknown4cf2c0), 0 },
+    { "rock", OFN(Unknown4cfa80), 0 },
+    { "schl", OFN(Unknown4d1580), 0 },
+    { "clym", OFN(Unknown4d0710), 0 },
+    { "squib", OFN(Unknown43ff30), 0 },
+};
+int g_NumMapObjFns = sizeof(g_MapObjFns) / sizeof(g_MapObjFns[0]); // 0x63bf68
 
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
@@ -139,7 +194,30 @@ struct SAVEFN {
     int (*fn)(OBJECT *obj, char *save, int event);
 };
 
-extern SAVEFN g_SaveFns[];                                   // 0x63bf78
+extern "C" {
+int PowerupReset(void);                                      // 0x48c9f0 (powerup.cpp)
+int SaveObjectLinks(void);                                   // 0x441da0 (dlgitems.cpp)
+int SaveObjectLinks2(void);                                  // 0x441ea0 (dlgitems.cpp)
+int LoadObjectInfo(void);                                    // 0x441ec0 (dlgitems.cpp)
+int SaveGunner(void);                                        // 0x441f00 (dlgitems.cpp)
+int SaveEffectObject(void);                                  // 0x442070 (dlgitems.cpp)
+}
+int LndmFn2(OBJECT *obj, int a, int b);                      // 0x4d54d0 (landmine.cpp)
+int ClymFn(OBJECT *obj, int a, int b);                       // 0x4d06f0 (projectile.cpp)
+#define SFN(f) ((int (*)(OBJECT *, char *, int))(f))
+
+SAVEFN g_SaveFns[] = {                                       // 0x63bf78
+    { "GENERIC", SFN(LoadMapFile) },
+    { "POWERUP", SFN(PowerupReset) },
+    { "ORGANIC", SFN(SaveObjectLinks) },
+    { "PLAYER", SFN(SaveObjectLinks2) },
+    { "HELO", SFN(LoadObjectInfo) },
+    { "EMPLACE", SFN(SaveGunner) },
+    { "LANDMINE", SFN(LndmFn2) },
+    { "EXPLOSV", SFN(ClymFn) },
+    { "MARKER", SFN(SaveEffectObject) },
+    { "", 0 },
+};
 
 extern "C" int SaveObjectRecord(HANDLE f, OBJECT *obj, char *buf, DWORD size, int event); // 0x46e310
 

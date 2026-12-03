@@ -11,6 +11,19 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
+// The resource files that the game opens (.data 0x63b628), the first
+// entry is empty.
+char g_PffNames[][16] = {                                    // 0x63b628
+    "",
+    "exp4.pff",
+    "exp3.pff",
+    "exp2.pff",
+    "exp1.pff",
+    "localres.pff",
+    "resource.pff",
+};
+int g_NumPffs = sizeof(g_PffNames) / sizeof(g_PffNames[0]);  // 0x63b698
+
 // The globals of this file (.bss 0x95b7e8..0x95d484). The globals that
 // pilot.h declares (g_95b9e4, g_MultiPlayer) have C linkage.
 float g_Score2Avg;                                           // 0x95b7e8
