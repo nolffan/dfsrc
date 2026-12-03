@@ -266,7 +266,7 @@ void MsgUnknown420be0(void);
 void MsgUnknown421070(void);
 void MsgUnlock(void);
 void SendJoinInfo(void);
-void Unknown41d6d0(void);
+void MsgCanned(void);
 void MsgLoadout(void);
 void Unknown427a10(void);
 void MsgRound(void);
@@ -314,7 +314,7 @@ CLIENTMSGFN g_ClientTable[] = {                              // 0x6239e8
     { 53, g_NoText, (void *)MsgUnlock, 0 },
     { 51, g_NoText, (void *)MsgPickUp, 0 },
     { 50, g_NoText, (void *)MsgGive, 0 },
-    { 25, g_NoText, (void *)Unknown41d6d0, 0 },
+    { 25, g_NoText, (void *)MsgCanned, 0 },
     { 26, g_NoText, (void *)MsgJoined, 0 },
     { 27, g_NoText, (void *)MsgReplayTime, 0 },
     { 29, g_NoText, (void *)MsgArty, 0 },

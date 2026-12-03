@@ -122,7 +122,6 @@ dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
-dfbhd.exe	retail	Canned Msg
 dfbhd.exe	retail	Cannot BAN the host player.
 dfbhd.exe	retail	Cannot UNBAN the host player.
 dfbhd.exe	retail	ChangeTeam
@@ -372,57 +371,6 @@ dfbhd.exe	retail	SSLFootOBJ
 dfbhd.exe	retail	SSNightDead
 dfbhd.exe	retail	SSRFootGND
 dfbhd.exe	retail	SSRFootOBJ
-dfbhd.exe	retail	STRCLI01
-dfbhd.exe	retail	STRCND01
-dfbhd.exe	retail	STRCND02
-dfbhd.exe	retail	STRCND03
-dfbhd.exe	retail	STRCND04
-dfbhd.exe	retail	STRCND05
-dfbhd.exe	retail	STRCND06
-dfbhd.exe	retail	STRCND07
-dfbhd.exe	retail	STRCND08
-dfbhd.exe	retail	STRCND09
-dfbhd.exe	retail	STRCND10
-dfbhd.exe	retail	STRCND11
-dfbhd.exe	retail	STRCND12
-dfbhd.exe	retail	STRCND13
-dfbhd.exe	retail	STRCND14
-dfbhd.exe	retail	STRCND15
-dfbhd.exe	retail	STRCND16
-dfbhd.exe	retail	STRCND17
-dfbhd.exe	retail	STRCND18
-dfbhd.exe	retail	STRCND19
-dfbhd.exe	retail	STRCND21
-dfbhd.exe	retail	STRCND22
-dfbhd.exe	retail	STRCND25
-dfbhd.exe	retail	STRCND26
-dfbhd.exe	retail	STRCND27
-dfbhd.exe	retail	STRCND28
-dfbhd.exe	retail	STRCND29
-dfbhd.exe	retail	STRCND31
-dfbhd.exe	retail	STRCND32
-dfbhd.exe	retail	STRCND33
-dfbhd.exe	retail	STRCND34
-dfbhd.exe	retail	STRCND35
-dfbhd.exe	retail	STRCND36
-dfbhd.exe	retail	STRCND37
-dfbhd.exe	retail	STRCND38
-dfbhd.exe	retail	STRCND39
-dfbhd.exe	retail	STRCND40
-dfbhd.exe	retail	STRCND41
-dfbhd.exe	retail	STRCND42
-dfbhd.exe	retail	STRCND43
-dfbhd.exe	retail	STRCND44
-dfbhd.exe	retail	STRCND45
-dfbhd.exe	retail	STRCND48
-dfbhd.exe	retail	STRCND_PSP_BLUETAKEN
-dfbhd.exe	retail	STRCND_PSP_BLUEWARNING
-dfbhd.exe	retail	STRCND_PSP_REDTAKEN
-dfbhd.exe	retail	STRCND_PSP_REDWARNING
-dfbhd.exe	retail	STRCND_SSKB1
-dfbhd.exe	retail	STRCND_SSKBX
-dfbhd.exe	retail	STRCND_YRSSKB1
-dfbhd.exe	retail	STRCND_YRSSKBX
 dfbhd.exe	retail	STRMISC_ENTERCMD
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_BRIEF
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_FULL
@@ -643,4 +591,6 @@ dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	retail	virtualdisplay
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	hevc 3E
+dfbhd.exe	ours	lehc0bE
+dfbhd.exe	ours	mciaPAC
+dfbhd.exe	ours	nlpc0hE

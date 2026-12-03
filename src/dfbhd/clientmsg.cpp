@@ -417,6 +417,633 @@ int g_Ping;                                                  // 0x71f4d0
 CNetClient g_Net;                                            // 0x71f4d4 (0xa7050 bytes, to 0x7c6524)
 char g_7c6524[0x40];                                         // 0x7c6524 (the size: to 0x7c6564)
 
+// The canned messages of the server ("Canned Msg", STRCND*): $A and $B are
+// the names of the objects of the message (STRCLI01: no object).
+#define CANNEDTEXT(key) MenuText("Canned Msg", key)
+#define NOBODY MenuText("Client", "STRCLI01")
+// Copies the name of obj (or STRCLI01) to buf.
+#define CANNEDNAME(buf, obj) \
+    if (!(obj)) \
+        strcpy(buf, NOBODY); \
+    else \
+        strcpy(buf, &OBJF(obj, char, 0xc8))
+#define PLAYEROBJ g_PlayerState.player
+
+extern int g_9f21c4;                                         // 0x9f21c4, the option mp_verbose (menus.cpp)
+extern int g_ReportColor;                                    // 0x9f3660 (gameloop.cpp)
+extern int g_Snd_FLAG_DO_OT;                                 // 0xa02140 (dbf.cpp)
+extern int g_Snd_FLAG_PU_OT;                                 // 0xa02144
+extern int g_Snd_FLAG_SV_OT;                                 // 0xa02148
+extern int g_Snd_FLAG_DO_T;                                  // 0xa0214c
+extern int g_Snd_FLAG_PU_T;                                  // 0xa02150
+extern int g_Snd_FLAG_SV_T;                                  // 0xa02154
+extern int g_Snd_FLAG_DO_P;                                  // 0xa02158
+extern int g_Snd_FLAG_PU_P;                                  // 0xa0215c
+extern int g_Snd_FLAG_SV_P;                                  // 0xa02160
+extern int g_Snd_FLAG_VXDO_OT;                               // 0xa02164
+extern int g_Snd_FLAG_VXPU_OT;                               // 0xa02168
+extern int g_Snd_FLAG_VXSV_OT;                               // 0xa0216c
+extern int g_Snd_FLAG_VXDO_T;                                // 0xa02170
+extern int g_Snd_FLAG_VXPU_T;                                // 0xa02174
+extern int g_Snd_FLAG_VXSV_T;                                // 0xa02178
+extern int g_Snd_FLAG_VXDO_P;                                // 0xa0217c
+extern int g_Snd_FLAG_VXPU_P;                                // 0xa02180
+extern int g_Snd_FLAG_VXSV_P;                                // 0xa02184
+extern int g_Snd_FLAG_WIN_OT;                                // 0xa02188
+extern int g_Snd_FLAG_WIN_T;                                 // 0xa0218c
+extern int g_Snd_FLAG_WIN_P;                                 // 0xa02190
+extern int g_Snd_FLAG_VWIN_OT;                               // 0xa02194
+extern int g_Snd_FLAG_VWIN_T;                                // 0xa02198
+extern int g_Snd_FLAG_VWIN_P;                                // 0xa0219c
+extern int g_Snd_PSP_THREAT_T;                               // 0xa021ac
+extern int g_Snd_PSP_THREAT_OT;                              // 0xa021b0
+extern int g_Snd_PSP_WIN;                                    // 0xa021b4
+extern int g_Snd_PSP_LOST;                                   // 0xa021b8
+extern int g_Snd_PSP_LOSTVX;                                 // 0xa021bc
+extern int g_Snd_PSP_THREATVX_OT;                            // 0xa021c0
+
+extern "C" {
+void MsgCanned(int from, char *msg);
+int AddTimedSound(int sound, int time);                      // 0x4be220 (dbf.cpp)
+void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
+void AddDelayedSound(int sound, VECTOR *pos, int delay, int flags); // 0x4be5f0 (dbf.cpp)
+void NearestBase(void);                                      // 0x489200 (player.cpp)
+}
+
+// 0x41d6d0: a canned message of the server: the kind (1..48), the indexes
+// of two objects (-1: none) and a place or a number (two shorts). It shows
+// the text of the kind with the names of the objects and plays the sounds
+// of the flags and of the PSP bases. Each case has its own text local:
+// then VC6 merges only the ends of the cases, as in retail.
+// near: retail inlines ExpandAB only up to the case 20 (and in the case 47
+// with no second name), then calls it; our compiler inlines all the calls.
+// Also some merged ends of the cases and some block places are different.
+void MsgCanned(int from, char *msg)
+{
+    char *p;
+    int kind;
+    int a, b;
+    OBJECT *obj1;
+    OBJECT *obj2;
+    int color;
+    int snd, vx;
+    int n;
+    VECTOR pos;
+    char line[100];
+    char name1[0x200];
+    char name2[0x200];
+
+    p = msg;
+    kind = MSGREAD(p, char);
+    a = MSGREAD(p, char);
+    b = MSGREAD(p, char);
+    pos.x = MSGREAD(p, short) << 16;
+    pos.y = MSGREAD(p, short) << 16;
+    MSGTRACE(p);
+    obj1 = a >= 0 ? &g_Objects[a] : 0;
+    obj2 = b >= 0 ? &g_Objects[b] : 0;
+    pos.z = 0;
+    if (!g_Multiplayer)
+        return;
+    switch (kind) {
+    case 40:
+        Report(CANNEDTEXT("STRCND44"), 0xffff0000, 0x3a2);
+        break;
+    case 38: {
+            char *text = CANNEDTEXT("STRCND42");
+            CANNEDNAME(name2, obj1);
+            CANNEDNAME(name1, obj2);
+            Report(ExpandAB(text, name2, name1), 0xff008cee, 0x3a2);
+            break;
+    }
+    case 45: {
+            char *text = CANNEDTEXT("STRCND45");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            break;
+    }
+    case 39: {
+            char *text = CANNEDTEXT("STRCND43");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+            break;
+    }
+    case 1: {
+            if (obj1 != PLAYEROBJ) {
+                if (!g_9f21c4)
+                    break;
+                color = 0xffafafaf;
+            } else
+                color = -1;
+            char *text = CANNEDTEXT("STRCND01");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 2: {
+            if (obj1 != PLAYEROBJ) {
+                if (!g_9f21c4)
+                    break;
+                color = 0xffafafaf;
+            } else
+                color = -1;
+            char *text = CANNEDTEXT("STRCND02");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 3: {
+            if (obj1 != PLAYEROBJ) {
+                if (!g_9f21c4)
+                    break;
+                color = 0xffafafaf;
+            } else
+                color = -1;
+            char *text = CANNEDTEXT("STRCND03");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 4: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND04");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 5: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND05");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 6: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND06");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 7:
+    case 8:
+    case 9: {
+            char *text = CANNEDTEXT("STRCND07");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), -1, 0x3a2);
+            break;
+    }
+    case 10:
+    case 11:
+    case 12: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND08");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 32: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            char *text = CANNEDTEXT("STRCND36");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            break;
+    }
+    case 33: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            char *text = CANNEDTEXT("STRCND37");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            break;
+    }
+    case 34: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            char *text = CANNEDTEXT("STRCND38");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), 0xffffff00, 0x3a2);
+            break;
+    }
+    case 13: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND09");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 14: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND10");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 15: {
+            if (obj1 != PLAYEROBJ && obj2 != PLAYEROBJ && !g_9f21c4)
+                break;
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND11");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 16:
+    case 17:
+    case 18: {
+            char *text = CANNEDTEXT("STRCND12");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            Report(ExpandAB(text, name1, name2), g_ReportColor, 0x3a2);
+            break;
+    }
+    case 19:
+        // A flag is captured.
+        line[0] = 0;
+        if (obj1->side == 2) {
+            char *text = CANNEDTEXT("STRCND13");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        } else if (obj1->side == 1) {
+            char *text = CANNEDTEXT("STRCND14");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        } else if (obj1->side == 3) {
+            char *text = CANNEDTEXT("STRCND25");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        } else if (obj1->side == 4) {
+            char *text = CANNEDTEXT("STRCND26");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        }
+        if (line[0])
+            Report(line, g_ReportColor, 0x3a2);
+        if (obj1 == PLAYEROBJ) {
+            switch (g_GameType) {
+            case 7:
+                snd = g_Snd_FLAG_DO_P;
+                vx = g_Snd_FLAG_VXDO_P;
+                break;
+            case 8:
+                snd = g_Snd_FLAG_WIN_P;
+                vx = g_Snd_FLAG_VWIN_P;
+                break;
+            default:
+                snd = 0;
+                vx = 0;
+                break;
+            }
+            if (snd)
+                PlayMenuSound(snd);
+        } else if (obj1->side == PLAYEROBJ->side) {
+            // Retail bug: the sound of a capture of the own team is the
+            // sound of a win, and the sound of other game types is the
+            // capture sound (docs/RETAIL_BUGS.md).
+            switch (g_GameType) {
+            case 7:
+                snd = g_Snd_FLAG_WIN_T;
+                vx = g_Snd_FLAG_VXDO_T;
+                break;
+            case 8:
+                snd = g_Snd_FLAG_WIN_T;
+                vx = g_Snd_FLAG_VWIN_T;
+                break;
+            default:
+                snd = g_Snd_FLAG_DO_T;
+                vx = 0;
+                break;
+            }
+            if (snd)
+                PlaySound2(snd, &pos);
+        } else {
+            switch (g_GameType) {
+            case 7:
+                snd = g_Snd_FLAG_DO_OT;
+                vx = g_Snd_FLAG_VXDO_OT;
+                break;
+            case 8:
+                snd = g_Snd_FLAG_WIN_OT;
+                vx = g_Snd_FLAG_VWIN_OT;
+                break;
+            default:
+                snd = 0;
+                vx = 0;
+                break;
+            }
+            if (snd)
+                PlaySound2(snd, &pos);
+        }
+        if (vx && AddTimedSound(vx, 0xe88))
+            AddDelayedSound(vx, &PLAYEROBJ->pos, 0x3e, 2);
+        if (obj1 == PLAYEROBJ || g_PlayerState.unknown240 == (int)obj2)
+            NearestBase();
+        break;
+    case 20:
+        // A flag is picked up.
+        color = g_ReportColor;
+        line[0] = 0;
+        if (g_GameType == 8) {
+            char *text = CANNEDTEXT("STRCND27");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            if (obj1->side == 2)
+                color = 0xffff0000;
+            else if (obj1->side == 1)
+                color = 0xff00afff;
+            else if (obj1->side == 3)
+                color = 0xffffff00;
+            else if (obj1->side == 4)
+                color = 0xffff027f;
+        } else if (obj1->side == 2) {
+            char *text = CANNEDTEXT("STRCND15");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        } else if (obj1->side == 1) {
+            char *text = CANNEDTEXT("STRCND16");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        }
+        if (line[0])
+            Report(line, color, 0x3a2);
+        if (obj1 == PLAYEROBJ) {
+            snd = g_Snd_FLAG_PU_P;
+            vx = g_GameType == 7 ? g_Snd_FLAG_VXPU_P : 0;
+            if (snd)
+                PlayMenuSound(snd);
+        } else if (obj1->side == PLAYEROBJ->side) {
+            snd = g_Snd_FLAG_PU_T;
+            vx = g_GameType == 7 ? g_Snd_FLAG_VXPU_T : 0;
+            if (snd)
+                PlaySound2(snd, &pos);
+        } else {
+            snd = g_Snd_FLAG_PU_OT;
+            vx = g_GameType == 7 ? g_Snd_FLAG_VXPU_OT : 0;
+            if (snd)
+                PlaySound2(snd, &pos);
+        }
+        if (vx && AddTimedSound(vx, 0xe88))
+            AddDelayedSound(vx, &PLAYEROBJ->pos, 0x3e, 2);
+        break;
+    case 21:
+        // A flag is saved.
+        line[0] = 0;
+        if (obj1->side == 2) {
+            char *text = CANNEDTEXT("STRCND17");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        } else if (obj1->side == 1) {
+            char *text = CANNEDTEXT("STRCND18");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+        }
+        if (line[0])
+            Report(line, g_ReportColor, 0x3a2);
+        if (obj1 == PLAYEROBJ) {
+            PlayMenuSound(g_Snd_FLAG_SV_P);
+            if (AddTimedSound(g_Snd_FLAG_VXSV_P, 0xe88))
+                AddDelayedSound(g_Snd_FLAG_VXSV_P, &PLAYEROBJ->pos, 0x3e, 2);
+        } else if (obj1->side == PLAYEROBJ->side) {
+            PlaySound2(g_Snd_FLAG_SV_T, &pos);
+            if (AddTimedSound(g_Snd_FLAG_VXSV_T, 0xe88))
+                AddDelayedSound(g_Snd_FLAG_VXSV_T, &PLAYEROBJ->pos, 0x3e, 2);
+        } else {
+            PlaySound2(g_Snd_FLAG_SV_OT, &pos);
+            if (AddTimedSound(g_Snd_FLAG_VXSV_OT, 0xe88))
+                AddDelayedSound(g_Snd_FLAG_VXSV_OT, &PLAYEROBJ->pos, 0x3e, 2);
+        }
+        break;
+    case 22: {
+            color = 0xffafafaf;
+            if (obj1 == PLAYEROBJ)
+                color = -1;
+            char *text = CANNEDTEXT("STRCND19");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, color, 0x3a2);
+            break;
+    }
+    case 23: {
+            color = 0xffafafaf;
+            if (obj1 == PLAYEROBJ)
+                color = -1;
+            char *text = CANNEDTEXT("STRCND21");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, color, 0x3a2);
+            break;
+    }
+    case 24: {
+            color = obj1 == PLAYEROBJ || obj2 == PLAYEROBJ ? -1 : 0xffafafaf;
+            char *text = CANNEDTEXT("STRCND22");
+            CANNEDNAME(name1, obj1);
+            CANNEDNAME(name2, obj2);
+            Report(ExpandAB(text, name1, name2), color, 0x3a2);
+            break;
+    }
+    case 25: {
+            color = 0xffafafaf;
+            if (obj1 == PLAYEROBJ)
+                color = -1;
+            char *text = CANNEDTEXT("STRCND28");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, color, 0x3a2);
+            break;
+    }
+    case 26: {
+            color = 0xffafafaf;
+            if (obj1 == PLAYEROBJ)
+                color = -1;
+            char *text = CANNEDTEXT("STRCND29");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, color, 0x3a2);
+            break;
+    }
+    case 48: {
+            color = 0xffafafaf;
+            if (obj1 == PLAYEROBJ)
+                color = -1;
+            char *text = CANNEDTEXT("STRCND48");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, color, 0x3a2);
+            break;
+    }
+    case 27: {
+            char *text = CANNEDTEXT("STRCND33");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, -1, 0x3a2);
+            break;
+    }
+    case 28: {
+            char *text = CANNEDTEXT("STRCND34");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, -1, 0x3a2);
+            break;
+    }
+    case 29: {
+            char *text = CANNEDTEXT("STRCND31");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, -1, 0x3a2);
+            break;
+    }
+    case 30: {
+            char *text = CANNEDTEXT("STRCND32");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, -1, 0x3a2);
+            break;
+    }
+    case 31:
+        Report(CANNEDTEXT("STRCND35"), -1, 0x3a2);
+        break;
+    case 35:
+        Report(CANNEDTEXT("STRCND39"), -1, 0x3a2);
+        break;
+    case 36:
+        Report(CANNEDTEXT("STRCND40"), -1, 0x3a2);
+        break;
+    case 37:
+        Report(CANNEDTEXT("STRCND41"), -1, 0x3a2);
+        break;
+    case 41: {
+            // The PSP bases.
+            char *text = CANNEDTEXT("STRCND_PSP_BLUEWARNING");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, 0xff00afff, 0x3a2);
+            if (PLAYEROBJ->side == 1) {
+                PlayMenuSound(g_Snd_PSP_THREAT_T);
+            } else {
+                PlayMenuSound(g_Snd_PSP_THREAT_OT);
+                if (AddTimedSound(g_Snd_PSP_THREATVX_OT, 0xe88))
+                    AddDelayedSound(g_Snd_PSP_THREATVX_OT, &PLAYEROBJ->pos, 0x3e, 2);
+            }
+            break;
+    }
+    case 42: {
+            char *text = CANNEDTEXT("STRCND_PSP_REDWARNING");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, 0xffff0000, 0x3a2);
+            if (PLAYEROBJ->side == 2) {
+                PlayMenuSound(g_Snd_PSP_THREAT_T);
+            } else {
+                PlayMenuSound(g_Snd_PSP_THREAT_OT);
+                if (AddTimedSound(g_Snd_PSP_THREATVX_OT, 0xe88))
+                    AddDelayedSound(g_Snd_PSP_THREATVX_OT, &PLAYEROBJ->pos, 0x3e, 2);
+            }
+            break;
+    }
+    case 43: {
+            char *text = CANNEDTEXT("STRCND_PSP_BLUETAKEN");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, 0xff00afff, 0x3a2);
+            if (PLAYEROBJ->side == 1) {
+                PlayMenuSound(g_Snd_PSP_WIN);
+            } else {
+                PlayMenuSound(g_Snd_PSP_LOST);
+                if (AddTimedSound(g_Snd_PSP_LOSTVX, 0xe88))
+                    AddDelayedSound(g_Snd_PSP_LOSTVX, &PLAYEROBJ->pos, 0x3e, 2);
+            }
+            break;
+    }
+    case 44: {
+            char *text = CANNEDTEXT("STRCND_PSP_REDTAKEN");
+            CANNEDNAME(name1, obj1);
+            strcpy(name2, NOBODY);
+            sprintf(line, ExpandAB(text, name1, name2));
+            Report(line, 0xffff0000, 0x3a2);
+            if (PLAYEROBJ->side == 2) {
+                PlayMenuSound(g_Snd_PSP_WIN);
+            } else {
+                PlayMenuSound(g_Snd_PSP_LOST);
+                if (AddTimedSound(g_Snd_PSP_LOSTVX, 0xe88))
+                    AddDelayedSound(g_Snd_PSP_LOSTVX, &PLAYEROBJ->pos, 0x3e, 2);
+            }
+            break;
+    }
+    case 46:
+        // The kills of a sniper: the number is the first short.
+        n = pos.x >> 16;
+        sprintf(name2, "%ld", n);
+        if (n > 1) {
+            char *text = CANNEDTEXT("STRCND_SSKBX");
+            CANNEDNAME(name1, obj1);
+            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+        } else {
+            char *text = CANNEDTEXT("STRCND_SSKB1");
+            CANNEDNAME(name1, obj1);
+            Report(ExpandAB(text, name1, name2), 0xff008cee, 0x3a2);
+        }
+        break;
+    case 47:
+        n = pos.x >> 16;
+        sprintf(name1, "%ld", n);
+        if (n > 1)
+            Report(ExpandAB(CANNEDTEXT("STRCND_YRSSKBX"), name1, 0), 0xff008cee, 0x3a2);
+        else
+            Report(ExpandAB(CANNEDTEXT("STRCND_YRSSKB1"), name1, 0), 0xff008cee, 0x3a2);
+        break;
+    }
+}
+
 // 0x420970: the server accepts the client.
 void MsgJoined(int from, char *msg)
 {

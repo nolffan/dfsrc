@@ -635,6 +635,12 @@ Sources: `src/dfbhd/`.
   count plus one (the other draws of the file use the count plus one for
   both).
 
+* `MsgCanned` (0x41d6d0, `clientmsg.cpp`): the canned message 19 (a
+  flag is captured) selects the sounds of the team of the player with
+  the wrong names. In the game type 7 it plays `FLAG_WIN_T` (not
+  `FLAG_DO_T`) with `FLAG_VXDO_T`. In the game types other than 7 and 8
+  it plays `FLAG_DO_T`, but the other two sides play no sound there.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
