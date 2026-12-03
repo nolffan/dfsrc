@@ -82,26 +82,83 @@ D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Times)(FLOAT) const = &D3DXVECTOR3::operator*;
 FLOAT (*g_Vec3Length)(CONST D3DXVECTOR3 *) = D3DXVec3Length;
 FLOAT (*g_Vec3Dot)(CONST D3DXVECTOR3 *, CONST D3DXVECTOR3 *) = D3DXVec3Dot;
 
-// The numbers of the stock effects (g_StockEffects points to them) that
-// other files use.
+// The numbers of the stock effects, in the order of g_StockEffects (each
+// entry points to one). A name g_Effect_<name> is that of its effect.
 int g_ArtySound;                                             // 0xe91d68
 int g_EffectTable;                                           // 0xe91d6c
+int g_Effect_BullVDirt;                                      // 0xe91d70
 int g_e91d74;                                                // 0xe91d74
+int g_Effect_BullVGrass;                                     // 0xe91d78
+int g_Effect_BullVMetal;                                     // 0xe91d7c
+int g_Effect_BullVMud;                                       // 0xe91d80
+int g_Effect_BullVSand;                                      // 0xe91d84
+int g_Effect_BullVSnow;                                      // 0xe91d88
+int g_Effect_BullVStone;                                     // 0xe91d8c
 int g_e91d90;                                                // 0xe91d90, the smoke effect
+int g_Effect_pover_bana;                                     // 0xe91d94
+int g_Effect_pover_cact;                                     // 0xe91d98
+int g_Effect_pover_cbls;                                     // 0xe91d9c
+int g_Effect_pover_mrsh;                                     // 0xe91da0
+int g_Effect_pover_palm;                                     // 0xe91da4
+int g_Effect_pover_pine;                                     // 0xe91da8
+int g_Effect_pover_scrb;                                     // 0xe91dac
+int g_Effect_pover_spin;                                     // 0xe91db0
 int g_SmokeEffect;                                           // 0xe91db4
 int g_TreeEffect1;                                           // 0xe91db8
 int g_TreeEffect2;                                           // 0xe91dbc
+int g_Effect_WaterExp;                                       // 0xe91dc0
+int g_Effect_sboatwake;                                      // 0xe91dc4
+int g_Effect_sboatwakef;                                     // 0xe91dc8
+int g_Effect_snowmobilewake;                                 // 0xe91dcc
+int g_Effect_DirtWake;                                       // 0xe91dd0
+int g_Effect_WaterSplash;                                    // 0xe91dd4
+int g_Effect_Boatexp_Bub2m;                                  // 0xe91dd8
+int g_Effect_Boatexp_Bub2s;                                  // 0xe91ddc
 int g_e91de0;                                                // 0xe91de0
+int g_Effect_Boatexp_Bubs;                                   // 0xe91de4
+int g_Effect_Boatexp_Lastbubm;                               // 0xe91de8
+int g_Effect_Boatexp_Lastbubs;                               // 0xe91dec
 int g_e91df0;                                                // 0xe91df0
 int g_e91df4;                                                // 0xe91df4
+int g_Effect_Boatexp_Shocks;                                 // 0xe91df8
+int g_Effect_DebrisExp;                                      // 0xe91dfc
+int g_Effect_DebrisFlamel;                                   // 0xe91e00
+int g_Effect_DebrisFlamem;                                   // 0xe91e04
+int g_Effect_DebrisFlames;                                   // 0xe91e08
+int g_Effect_DebrisSmokel;                                   // 0xe91e0c
+int g_Effect_DebrisSmokem;                                   // 0xe91e10
+int g_Effect_DebrisSmokes;                                   // 0xe91e14
+int g_Effect_DemoDust;                                       // 0xe91e18
+int g_Effect_DemoDustM;                                      // 0xe91e1c
 int g_e91e20;                                                // 0xe91e20
+int g_Effect_ManFire;                                        // 0xe91e24
+int g_Effect_ManFires;                                       // 0xe91e28
 int g_e91e2c;                                                // 0xe91e2c
+int g_Effect_LargeSplash;                                    // 0xe91e30
 int g_LodMin;                                                // 0xe91e34
+int g_Effect_RwWater;                                        // 0xe91e38
+int g_Effect_RwSnow;                                         // 0xe91e3c
+int g_Effect_RwGrass;                                        // 0xe91e40
 int g_LodMax;                                                // 0xe91e44
+int g_Effect_ShipSmoke;                                      // 0xe91e48
+int g_Effect_SmlSplash;                                      // 0xe91e4c
+int g_Effect_VexpS;                                          // 0xe91e50
+int g_Effect_VexpM;                                          // 0xe91e54
+int g_Effect_VexpL;                                          // 0xe91e58
+int g_Effect_VexpSL;                                         // 0xe91e5c
+int g_Effect_BurnScar;                                       // 0xe91e60
+int g_Effect_DustBounce;                                     // 0xe91e64
+int g_Effect_DustBounceS;                                    // 0xe91e68
+int g_Effect_DustBounceF;                                    // 0xe91e6c
 int g_e91e70;                                                // 0xe91e70
 int g_e91e74;                                                // 0xe91e74
+int g_Effect_Type6Bubs;                                      // 0xe91e78
 int g_e91e7c;                                                // 0xe91e7c
 int g_e91e80;                                                // 0xe91e80
+int g_Effect_PDust_S;                                        // 0xe91e84
+int g_Effect_PDust_M;                                        // 0xe91e88
+int g_Effect_PDust_L;                                        // 0xe91e8c
+int g_Effect_ShockWater;                                     // 0xe91e90
 PtlArray *g_ParticleDefs;                                    // 0xe91e94
 HEAP g_PtlHeap;                                              // 0xe91e98
 _ParticleManager *g_ParticleManager;                         // 0xe91f14
@@ -317,7 +374,83 @@ struct STOCKEFFECT {
     int *id;
 };
 
-extern STOCKEFFECT g_StockEffects[75];                       // 0x654468
+STOCKEFFECT g_StockEffects[75] = {                           // 0x654468
+    { "Effect_AirExp", &g_ArtySound },
+    { "Effect_BigSplash", &g_EffectTable },
+    { "Effect_BullVDirt", &g_Effect_BullVDirt },
+    { "Effect_BullVFlesh", &g_e91d74 },
+    { "Effect_BullVGrass", &g_Effect_BullVGrass },
+    { "Effect_BullVMetal", &g_Effect_BullVMetal },
+    { "Effect_BullVMud", &g_Effect_BullVMud },
+    { "Effect_BullVSand", &g_Effect_BullVSand },
+    { "Effect_BullVSnow", &g_Effect_BullVSnow },
+    { "Effect_BullVStone", &g_Effect_BullVStone },
+    { "Effect_DirtExp", &g_e91d90 },
+    { "Effect_pover_bana", &g_Effect_pover_bana },
+    { "Effect_pover_cact", &g_Effect_pover_cact },
+    { "Effect_pover_cbls", &g_Effect_pover_cbls },
+    { "Effect_pover_mrsh", &g_Effect_pover_mrsh },
+    { "Effect_pover_palm", &g_Effect_pover_palm },
+    { "Effect_pover_pine", &g_Effect_pover_pine },
+    { "Effect_pover_scrb", &g_Effect_pover_scrb },
+    { "Effect_pover_spin", &g_Effect_pover_spin },
+    { "Effect_SmokePuff", &g_SmokeEffect },
+    { "Effect_TreeFoliageExp", &g_TreeEffect1 },
+    { "Effect_TreeWoodExp", &g_TreeEffect2 },
+    { "Effect_WaterExp", &g_Effect_WaterExp },
+    { "Effect_sboatwake", &g_Effect_sboatwake },
+    { "Effect_sboatwakef", &g_Effect_sboatwakef },
+    { "Effect_snowmobilewake", &g_Effect_snowmobilewake },
+    { "Effect_DirtWake", &g_Effect_DirtWake },
+    { "Effect_WaterSplash", &g_Effect_WaterSplash },
+    { "Effect_Boatexp_Bub2m", &g_Effect_Boatexp_Bub2m },
+    { "Effect_Boatexp_Bub2s", &g_Effect_Boatexp_Bub2s },
+    { "Effect_Boatexp_Bubm", &g_e91de0 },
+    { "Effect_Boatexp_Bubs", &g_Effect_Boatexp_Bubs },
+    { "Effect_Boatexp_Lastbubm", &g_Effect_Boatexp_Lastbubm },
+    { "Effect_Boatexp_Lastbubs", &g_Effect_Boatexp_Lastbubs },
+    { "Effect_Boatexp_Oilm", &g_e91df0 },
+    { "Effect_Boatexp_Shockm", &g_e91df4 },
+    { "Effect_Boatexp_Shocks", &g_Effect_Boatexp_Shocks },
+    { "Effect_DebrisExp", &g_Effect_DebrisExp },
+    { "Effect_DebrisFlamel", &g_Effect_DebrisFlamel },
+    { "Effect_DebrisFlamem", &g_Effect_DebrisFlamem },
+    { "Effect_DebrisFlames", &g_Effect_DebrisFlames },
+    { "Effect_DebrisSmokel", &g_Effect_DebrisSmokel },
+    { "Effect_DebrisSmokem", &g_Effect_DebrisSmokem },
+    { "Effect_DebrisSmokes", &g_Effect_DebrisSmokes },
+    { "Effect_DemoDust", &g_Effect_DemoDust },
+    { "Effect_DemoDustM", &g_Effect_DemoDustM },
+    { "Effect_GiantExp", &g_e91e20 },
+    { "Effect_ManFire", &g_Effect_ManFire },
+    { "Effect_ManFires", &g_Effect_ManFires },
+    { "Effect_MedSplash", &g_e91e2c },
+    { "Effect_LargeSplash", &g_Effect_LargeSplash },
+    { "Effect_RwDust", &g_LodMin },
+    { "Effect_RwWater", &g_Effect_RwWater },
+    { "Effect_RwSnow", &g_Effect_RwSnow },
+    { "Effect_RwGrass", &g_Effect_RwGrass },
+    { "Effect_RwSand", &g_LodMax },
+    { "Effect_ShipSmoke", &g_Effect_ShipSmoke },
+    { "Effect_SmlSplash", &g_Effect_SmlSplash },
+    { "Effect_VexpS", &g_Effect_VexpS },
+    { "Effect_VexpM", &g_Effect_VexpM },
+    { "Effect_VexpL", &g_Effect_VexpL },
+    { "Effect_VexpSL", &g_Effect_VexpSL },
+    { "Effect_BurnScar", &g_Effect_BurnScar },
+    { "Effect_DustBounce", &g_Effect_DustBounce },
+    { "Effect_DustBounceS", &g_Effect_DustBounceS },
+    { "Effect_DustBounceF", &g_Effect_DustBounceF },
+    { "Effect_HeloGroundHit", &g_e91e70 },
+    { "Effect_Type5Bubs", &g_e91e74 },
+    { "Effect_Type6Bubs", &g_Effect_Type6Bubs },
+    { "Effect_Boat01Steam", &g_e91e7c },
+    { "Effect_BoatExpSec", &g_e91e80 },
+    { "Effect_PDust_S", &g_Effect_PDust_S },
+    { "Effect_PDust_M", &g_Effect_PDust_M },
+    { "Effect_PDust_L", &g_Effect_PDust_L },
+    { "Effect_ShockWater", &g_Effect_ShockWater },
+};
 
 // 0x55c790: finds the numbers of the stock effects.
 void LoadStockEffects(void)
