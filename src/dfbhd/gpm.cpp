@@ -134,6 +134,444 @@ CModel::~CModel()
     g_ModelCount--;
 }
 
+extern "C" {
+int file_CloseEx(void);                                      // 0x5641e0 (nlib.h)
+int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
+int file_OpenEx(char *name);                                 // 0x564380 (nlib.h)
+int file_SeekEx(int offset, int whence);                     // 0x564670 (nlib.h)
+int FindCtrlReg(char *name);                                 // 0x4f3770 (render1.h)
+}
+
+// The fields of an object of a model (GPMOBJ, 0x88 bytes) and of its
+// records that CModel::Load sets, by offset.
+#define OBJI(o, off) (*(int *)((char *)(o) + (off)))
+#define OBJP(o, off) (*(char **)((char *)(o) + (off)))
+#define OBJB(o, off) (*(unsigned char *)((char *)(o) + (off)))
+
+// A control register of a model (0x2c bytes): its name, and the index
+// that FindCtrlReg gives (+0x10).
+#define CTRLREG(m, i) (*(unsigned char *)((char *)(m)->bufc4 + 0x10 + (i) * 0x2c))
+
+// The number of the user points of a model (+0xb4; their array is
+// bufb8, 0x30 bytes each).
+#define POINTS_COUNT(m) (*(int *)((char *)(m) + 0xb4))
+
+// The header of a .3DI file (0xec bytes): "GPM", "GPS" or "GPP" and the
+// version 2; it is copied to the model at +0x04.
+struct GPMHEADER {
+    char tag[3];                                // +0x00
+    unsigned char version;                      // +0x03
+    int size;                                   // +0x04, at most 0x103
+    char unknown08[0xec - 0x08];
+};
+
+// A vertex of the file of each kind (the field at +0x18, +0x1c and +0x28
+// is not kept).
+struct GPMFILEVERT1 {
+    int a[6];
+    int skip;
+    int b[4];
+};
+
+struct GPMFILEVERT2 {
+    int a[7];
+    int skip;
+    int b[4];
+};
+
+struct GPMFILEVERT3 {
+    int a[6];
+    unsigned char bones[4];
+    int b[3];
+    int skip;
+    int c[4];
+};
+
+// 0x510e10 (near: registers and the order of some loads): loads the
+// model from the .3DI file: the header, the user
+// points, the mesh, the vertices (of three kinds: GPM, GPS with tangents,
+// GPP skinned), the objects, the control registers, the matrices, the
+// light information, the vertex stream and the occluders. Then the
+// indices of the control registers in the surfaces, and the kinds of
+// vertex buffer that the model needs. Returns 0, or -1 for an error.
+// Retail bug: the kind of the object is stored before the test of the
+// pointer of the object.
+int CModel::Load(char *file)
+{
+    int i, j, k;
+    int size;
+    int sum;
+    unsigned char *b;
+    GPMOBJ *o;
+    char *g;
+    char *r;
+    struct GPMRECLIST *rl;
+    int dummy1, dummy2;
+    int kind;
+    GPMHEADER hdr;
+
+    sprintf(g_ModelText, "Loading '%s'\n", file);
+    if (!file_ExistsEx(file))
+        return -1;
+    if (!file_ExistsEx(file))
+        return -1;
+    file_OpenEx(file);
+    file_ReadEx(&hdr, 0xec);
+    if (hdr.version != 2) {
+        file_CloseEx();
+        return -1;
+    }
+    if (hdr.size > 0x103) {
+        file_CloseEx();
+        return -1;
+    }
+    kind = 0;
+    if (hdr.tag[0] == 'G' && hdr.tag[1] == 'P') {
+        if (hdr.tag[2] == 'M')
+            kind = 1;
+        else if (hdr.tag[2] == 'S')
+            kind = 2;
+        else if (hdr.tag[2] == 'P')
+            kind = 3;
+    }
+    unknownfc = kind;
+    if (!kind) {
+fail:
+        file_CloseEx();
+        return -1;
+    }
+    memcpy((char *)this + 4, &hdr, 0xec);
+    mesh = 0;
+    objs[0] = 0;
+    objs[1] = 0;
+    objs[2] = 0;
+    objs[3] = 0;
+    bufb8 = 0;
+    if (POINTS_COUNT(this)) {
+        bufb8 = operator new(POINTS_COUNT(this) * 0x30);
+        file_ReadEx(bufb8, POINTS_COUNT(this) * 0x30);
+    } else
+        bufb8 = 0;
+    file_ReadEx(&unknownf4, 4);
+    buff0 = operator new(unknownf4 * 0x3c);
+    file_ReadEx(buff0, unknownf4 * 0x3c);
+    for (i = 0; i < unknownf4; i++) {
+        *(int *)((char *)buff0 + i * 0x3c + 0x2c) = 0;
+        *(int *)((char *)buff0 + i * 0x3c + 0x30) = 0;
+    }
+    mesh = ReadMesh();
+    size = 0;
+    if (kind == 1) {
+        size = numverts * 0x28;
+        verts = (char *)fmem_AllocAlign(size, 16, 0, "GPM RVerts", 0xaaaa);
+        for (i = 0; i < numverts; i++) {
+            int *d = (int *)(verts + i * 0x28);
+            GPMFILEVERT1 v;
+
+            file_ReadEx(&v, 0x2c);
+            d[0] = v.a[0];
+            d[1] = v.a[1];
+            d[2] = v.a[2];
+            d[3] = v.a[3];
+            d[4] = v.a[4];
+            d[5] = v.a[5];
+            d[6] = v.b[0];
+            d[7] = v.b[1];
+            d[8] = v.b[2];
+            d[9] = v.b[3];
+        }
+        unknownf8 = 0;
+    } else if (kind == 2) {
+        size = numverts * 0x2c;
+        verts = (char *)fmem_AllocAlign(size, 16, 0, "GPM RPSVerts", 0xaaaa);
+        for (i = 0; i < numverts; i++) {
+            int *d = (int *)(verts + i * 0x2c);
+            GPMFILEVERT2 v;
+
+            file_ReadEx(&v, 0x30);
+            d[0] = v.a[0];
+            d[1] = v.a[1];
+            d[2] = v.a[2];
+            d[3] = v.a[3];
+            d[4] = v.a[4];
+            d[5] = v.a[5];
+            d[6] = v.a[6];
+            d[7] = v.b[0];
+            d[8] = v.b[1];
+            d[9] = v.b[2];
+            d[10] = v.b[3];
+        }
+        unknownf8 = 1;
+    } else if (kind == 3) {
+        size = numverts * 0x38;
+        verts = (char *)fmem_AllocAlign(size, 16, 0, "GPM RPSVerts", 0xaaaa);
+        for (i = 0; i < numverts; i++) {
+            int *d = (int *)(verts + i * 0x38);
+            GPMFILEVERT3 v;
+
+            file_ReadEx(&v, 0x3c);
+            d[0] = v.a[0];
+            d[1] = v.a[1];
+            d[2] = v.a[2];
+            d[3] = v.a[3];
+            d[4] = v.a[4];
+            d[5] = v.a[5];
+            ((unsigned char *)d)[0x18] = v.bones[0];
+            ((unsigned char *)d)[0x19] = v.bones[1];
+            ((unsigned char *)d)[0x1a] = v.bones[2];
+            ((unsigned char *)d)[0x1b] = v.bones[3];
+            d[7] = v.b[0];
+            d[8] = v.b[1];
+            d[9] = v.b[2];
+            d[10] = v.c[0];
+            d[11] = v.c[1];
+            d[12] = v.c[2];
+            d[13] = v.c[3];
+        }
+        for (i = 0; i < numverts; i++) {
+            b = (unsigned char *)verts + i * 0x38 + 0x18;
+            if (b[0] > 15 || b[1] > 15 || b[2] > 15 || b[3] > 15)
+                goto fail;
+        }
+        unknownf8 = 1;
+    }
+    sum = 0;
+    b = (unsigned char *)verts;
+    for (; size > 0; size--)
+        sum += *b++;
+    id[0] = sum;
+    numindices = 0;
+    for (i = 0; i < numobjs; i++)
+        objs[i] = ReadObject();
+    for (; i < 4; i++)
+        objs[i] = 0;
+    if (unknownc0) {
+        bufc4 = fmem_AllocAlign(unknownc0 * 0x2c, 16, 0, "GPM CtrlReg", 0xaaaa);
+        if (bufc4) {
+            file_ReadEx(bufc4, unknownc0 * 0x2c);
+            for (i = 0; i < unknownc0; i++)
+                *(int *)((char *)bufc4 + i * 0x2c + 0x10) = FindCtrlReg((char *)bufc4 + i * 0x2c);
+        }
+    } else
+        bufc4 = 0;
+    if (unknownc8) {
+        bufcc = fmem_AllocAlign(unknownc8 * 0x40, 16, 0, "GPM RMatrix", 0xaaaa);
+        if (bufcc)
+            file_ReadEx(bufcc, unknownc8 * 0x40);
+    } else
+        bufcc = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 1) {
+        int li[2];
+        char *p;
+
+        file_ReadEx(li, 8);
+        if (li[0] < 0x100) {
+            file_SeekEx(li[1], 1);
+            bufbc = 0;
+        } else {
+            p = (char *)fmem_AllocAlign(li[1], 16, 0, "GPM Lightinfo", 0xaaaa);
+            if (!p) {
+                file_SeekEx(li[1], 1);
+                bufbc = 0;
+            } else {
+                file_ReadEx(p, li[1]);
+                *(char **)(p + 0x28) = p + 0x3c;
+                bufbc = p;
+            }
+        }
+    } else
+        bufbc = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 2) {
+        int vs[4];
+        int *p;
+
+        file_ReadEx(vs, 0x10);
+        if (!vs[1])
+            vs[1] = numverts * 0x18;
+        p = (int *)fmem_AllocAlign(vs[1] + 0x10, 16, 0, "GPM VStream", 0xaaaa);
+        if (!p) {
+            file_SeekEx(vs[1], 1);
+            bufd0 = 0;
+        } else {
+            p[0] = vs[0];
+            p[1] = vs[1];
+            p[2] = vs[2];
+            p[3] = vs[3];
+            file_ReadEx(p + 4, vs[1]);
+            bufd0 = p;
+        }
+    } else
+        bufd0 = 0;
+    if (*(unsigned char *)((char *)this + 0x1c) & 4)
+        bufd8 = ReadOccluders();
+    else
+        bufd8 = 0;
+    file_CloseEx();
+    if (bufc4) {
+        for (i = 0; i < numobjs; i++) {
+            o = objs[i];
+            if (!o)
+                continue;
+            for (j = 0; j < o->numdescs; j++) {
+                char *d = o->descs + j * 0x98;
+
+                if (OBJB(d, 0x50) > 0x70)
+                    OBJB(d, 0x51) = CTRLREG(this, OBJB(d, 0x51));
+                if (OBJB(d, 0x58) > 0x70)
+                    OBJB(d, 0x59) = CTRLREG(this, OBJB(d, 0x59));
+                if (OBJB(d, 0x60) > 0x70)
+                    OBJB(d, 0x61) = CTRLREG(this, OBJB(d, 0x61));
+                if (OBJB(d, 0x6c) > 0x70)
+                    OBJB(d, 0x6d) = CTRLREG(this, OBJB(d, 0x6d));
+            }
+            if (OBJP(o, 0x58)) {
+                for (j = 0; j < o->numgroups; j++) {
+                    char *s = OBJP(o, 0x58) + j * 0x5c;
+                    unsigned int f = *(unsigned int *)s;
+
+                    if (!(f & 1))
+                        continue;
+                    if (f & 0x10) {
+                        if (OBJB(s, 0x24) > 0x70)
+                            OBJB(s, 0x25) = CTRLREG(this, OBJB(s, 0x25));
+                    } else if (f & 0x20) {
+                        if (OBJB(s, 0x24) > 0x70)
+                            OBJB(s, 0x25) = CTRLREG(this, OBJB(s, 0x25));
+                        if (OBJB(s, 0x2c) > 0x70)
+                            OBJB(s, 0x2d) = CTRLREG(this, OBJB(s, 0x2d));
+                        if (OBJB(s, 0x34) > 0x70)
+                            OBJB(s, 0x35) = CTRLREG(this, OBJB(s, 0x35));
+                    }
+                    if (f & 4) {
+                        if (OBJB(s, 0x0c) > 0x70)
+                            OBJB(s, 0x0d) = CTRLREG(this, OBJB(s, 0x0d));
+                        if (OBJB(s, 0x14) > 0x70)
+                            OBJB(s, 0x15) = CTRLREG(this, OBJB(s, 0x15));
+                        if (OBJB(s, 0x1c) > 0x70)
+                            OBJB(s, 0x1d) = CTRLREG(this, OBJB(s, 0x1d));
+                    }
+                }
+            }
+        }
+    }
+    if (bufbc && OBJI(bufbc, 0x24)) {
+        for (i = 0; i < OBJI(bufbc, 0x24); i++) {
+            char *e = OBJP(bufbc, 0x28) + i * 0x30;
+
+            if (OBJB(e, 0) > 0x70)
+                OBJB(e, 1) = CTRLREG(this, OBJB(e, 1));
+        }
+    }
+    for (i = 0; i < numobjs; i++) {
+        if (objs[i])
+            OBJP(objs[i], 0x5c) = (char *)bufcc;
+    }
+    unknown100 = 0;
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        OBJI(o, 0x70) = unknownfc;
+        if (!o)
+            continue;
+        if (!unknownf8) {
+            for (j = 0; j < o->numgroups; j++) {
+                g = o->groups + j * 0x48;
+                rl = *(struct GPMRECLIST **)g;
+                OBJB(g, 0x44) = 0;
+                if (!g_ShaderOff[1])
+                    OBJB(g, 0x44) = 1;
+                OBJB(g, 0x45) = 0;
+                r = rl->a;
+                for (k = 0; k < rl->numa; k++) {
+                    if (!g_ShaderOff[0] || !(OBJB(*(char **)r, 0x11) & 2))
+                        OBJB(g, 0x44) = 1;
+                    else {
+                        OBJB(g, 0x45) = 1;
+                        unknown100 = 1;
+                    }
+                    r += GPMREC_COUNT(r) * 2 + 0x28;
+                }
+                r = rl->b;
+                for (k = 0; k < rl->numb; k++) {
+                    if (!g_ShaderOff[0] || !(OBJB(*(char **)r, 0x11) & 2))
+                        OBJB(g, 0x44) = 1;
+                    else {
+                        OBJB(g, 0x45) = 1;
+                        unknown100 = 1;
+                    }
+                    r += GPMREC_COUNT(r) * 2 + 0x28;
+                }
+            }
+        } else if (unknownfc == 3) {
+            for (j = 0; j < o->numgroups; j++) {
+                g = o->groups + j * 0x48;
+                OBJB(g, 0x44) = 0;
+                OBJB(g, 0x45) = 0;
+                if (!g_ShaderOff[1]) {
+                    rl = *o->reclist;
+                    r = rl->a;
+                    for (k = 0; k < rl->numa; k++) {
+                        if (OBJB(*(char **)r, 0x32)) {
+                            OBJB(g, 0x45) = 1;
+                            unknown100 = 1;
+                        }
+                        r += GPMREC_COUNT(r) * 2 + 0x30;
+                    }
+                    OBJB(g, 0x44) = 1;
+                } else {
+                    OBJB(g, 0x45) = 1;
+                    unknown100 = 1;
+                }
+            }
+            if (!unknown100) {
+                if (!g_ShaderOff[1]) {
+                    if (!g_ShaderOff[3] && g_ShaderOff[0])
+                        OBJI(o, 0x74) = 2;
+                    else
+                        OBJI(o, 0x74) = 3;
+                } else
+                    OBJI(o, 0x74) = 1;
+            } else
+                OBJI(o, 0x74) = 1;
+        }
+    }
+    CountRecords(&dummy1, &dummy2);
+    if (unknownfc == 3) {
+        animid[0] = 2;
+        animid[1] = 2;
+        if (!g_ShaderOff[1]) {
+            if (g_ShaderOff[3]) {
+                animid[0] = 2;
+                animid[1] = 1;
+            } else {
+                animid[0] = 1;
+                animid[1] = 1;
+            }
+        }
+    } else if (!g_ShaderOff[0]) {
+        animid[0] = 1;
+        animid[1] = 1;
+    } else if (!g_ShaderOff[1]) {
+        animid[0] = 2;
+        animid[1] = unknown100 ? 1 : 0;
+    } else {
+        animid[0] = 2;
+        animid[1] = 2;
+    }
+    unknown104 = 0;
+    for (i = 0; i < numobjs; i++) {
+        o = objs[i];
+        if (!o)
+            continue;
+        for (j = 0; j < o->numdescs; j++) {
+            if (o->descs[j * 0x98 + 0x3d]) {
+                unknown104 = 1;
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
 // 0x511b10 (near: registers; retail keeps a in ecx): the counts of the
 // records of the surfaces of the objects
 // that have indices: with the flag +0x0c not set in *a, set in *b.
@@ -1769,6 +2207,783 @@ unsigned int CModel::SurfFlags(GPMSURFDESC *s)
     if (s->flags & 1)
         f |= 0x400000;
     return (flagsand & f) | flagsor;
+}
+
+// The handles of the shaders that the materials of the surfaces use
+// (vshaders.cpp).
+extern DWORD g_VShadere08918[2], g_VShadere0c940[2], g_VShadere0c97c[2], g_VShadere0ca3c[2];
+extern DWORD g_VShadere0892c[2], g_VShadere0c988[2], g_VShadere0ca48[2], g_VShadere088d0[2];
+extern DWORD g_VShadere0ca24[2], g_VShadere088ec[2], g_VShadere088c4[2], g_VShadere088a4[2];
+extern DWORD g_VShadere088d8[2], g_VShadere08904[2], g_VShadere08890[2];
+extern DWORD g_VShadere0c94c, g_VShadere0c934, g_VShadere0c93c, g_VShadere0c974;
+extern DWORD g_VShadere0ca44, g_VShadere088e8, g_VShadere0c958, g_VShadere0ca50;
+extern DWORD g_VShadere0ca38, g_VShadere088b4, g_VShadere08898, g_VShadere088e4;
+extern DWORD g_VShadere088a0, g_VShadere0c994, g_VShadere0c950;
+extern DWORD g_PShadere088e0, g_PShadere088c0, g_PShadere0c984, g_PShadere0c964;
+extern DWORD g_PShadere08910, g_PShadere088b8, g_PShadere088bc, g_PShadere0c96c;
+extern DWORD g_PShadere0c954, g_PShadere0ca30, g_PShadere0c990;
+extern GMaterial *g_ShaderMate0c968, *g_ShaderMate088cc, *g_ShaderMate08914, *g_ShaderMate08920;
+extern GMaterial *g_ShaderMate08900, *g_ShaderMate088b0, *g_ShaderMate0ca54, *g_ShaderMate0889c;
+extern int g_unke0c95c;                                      // 0xe0c95c (vshaders.cpp), the fog in the shaders
+extern GPMMATERIAL *g_ShaderMat0;                            // 0xc51f30
+extern GPMMATERIAL *g_ShaderMat1;                            // 0xc517e8
+extern GPMMATERIAL *g_ShaderMat2;                            // 0xc51f78
+extern GPMMATERIAL *g_ShaderMat3;                            // 0xd0621c
+extern GPMMATERIAL *g_ShaderMat4;                            // 0xc51f34
+extern GPMMATERIAL *g_ShaderMat5;                            // 0xc51f80
+
+// The fields of a surface (GPMSURFDESC, 0x98 bytes) that the materials
+// use, by offset: +0x32 the kind of its shader, +0x74 its texture (and
+// +0x10c the texture of the next surface, of the environment), +0x78 the
+// material, +0x7c and +0x80 the materials of the shaders, +0x84 the
+// slots of the textures.
+#define SURFB(s, off) (*(unsigned char *)((char *)(s) + (off)))
+#define SURFI(s, off) (*(int *)((char *)(s) + (off)))
+#define SURFP(s, off) (*(void **)((char *)(s) + (off)))
+
+// A stage of a material (GPMSTAGE, 0x2c bytes): +0x06 flags, +0x07 the
+// index of the fog, +0x08 the vertex shaders.
+#define STAGEB(t, off) (*(unsigned char *)((char *)(t) + (off)))
+#define STAGEI(t, off) (*(DWORD *)((char *)(t) + (off)))
+
+// The permutation of the colour stages (GPERM, 0xac bytes) as words.
+#define PERM(p) ((GPERM *)(p))
+
+// A new material of the n stages st; 0 when the table is full.
+#define ADDMATERIAL(m, st, n)                                                  \
+    {                                                                          \
+        m = &g_Materials[g_NumMaterials];                                      \
+        if (g_NumMaterials < 0x1000) {                                         \
+            memcpy(m, st, (n) * sizeof(GPMSTAGE));                             \
+            m->numstages = (unsigned char)(n);                                 \
+            m->unknownb0 = 1;                                                  \
+            g_NumMaterials++;                                                  \
+        } else                                                                 \
+            m = 0;                                                             \
+    }
+
+// 0x5164b0 (near): the material of the surface s of a model with
+// segments: its textures (the texture, the texture of the environment and
+// the bumps) and the stages of its kind of shader (+0x32: 7 the
+// environment, 8 and 15 with a gloss, 11 and 12 the bumps, 16 two
+// passes). Returns the last material that it made.
+GMaterial *CModel::MakeSurfBuffers(GPMSURFDESC *s)
+{
+    GMaterial *res;
+    int n;
+    GPMTEX *env;
+    DWORD vs;
+    GPMTEX *none;
+    int f200;
+    unsigned int flags;
+    int fog0, fog1, fog2;
+    char kind;
+    GPMTEX *t;
+    GTexture *t0, *t1, *t2;
+    GMaterial *m;
+    unsigned int fl;
+    unsigned int pass;
+    GPMMATERIAL *mat;
+    GPMSTAGE st[4];
+    DWORD perm[0x2b];
+
+    f200 = s->flags & 0x200;
+    kind = SURFB(s, 0x32);
+    none = 0;
+    env = 0;
+    res = 0;
+    n = 2;
+    if (!g_unke0c95c) {
+        fog0 = 8;
+        fog1 = 9;
+        fog2 = 10;
+    } else {
+        fog0 = 0;
+        fog1 = 1;
+        fog2 = 2;
+    }
+    vs = bufd0 != 0;
+    if (!g_ShaderOff[0]) {
+        f200 = 0;
+        SURFB(s, 0x32) = 0;
+        vs = 0;
+    }
+    if (!g_ShaderOff[2]) {
+        if (SURFB(s, 0x32) == 11 || SURFB(s, 0x32) == 12)
+            SURFB(s, 0x32) = 8;
+        if (SURFB(s, 0x32) == 16)
+            SURFB(s, 0x32) = 15;
+    }
+    SURFI(s, 0x84) = 0;
+    memset(st, 0, sizeof(st));
+    SURFI(s, 0x88) = 0;
+    SURFI(s, 0x8c) = 0;
+    SURFI(s, 0x90) = 0;
+    SURFI(s, 0x94) = 0;
+    flags = SurfFlags(s);
+    if (s->blend == 2 || s->alpha == 2) {
+        t = (GPMTEX *)SURFP(s, 0x74);
+        if (!t)
+            t = none;
+        if (s->env)
+            env = (GPMTEX *)SURFP(s, 0x10c);
+        if (t) {
+            if (!f200) {
+                if (!t->tex[0])
+                    LoadModelTexture(t, 0, 0);
+            } else {
+                if (!t->tex[0])
+                    LoadModelTexture(t, 0, 0);
+                if (!t->bump)
+                    LoadModelTexture(t, 0, 1);
+            }
+        }
+        if (env && !env->tex[1])
+            LoadModelTexture(env, 1, 0);
+        t0 = t ? t->tex[0] : 0;
+    } else {
+        t = none;
+        t0 = 0;
+    }
+    t1 = env ? env->tex[1] : t0;
+    t2 = t ? t->bump : 0;
+    SURFB(s, 0x84) = 1;
+    SURFP(s, 0x88) = t0;
+    SURFB(s, 0x85) = 2;
+    SURFP(s, 0x8c) = t1;
+    SURFB(s, 0x86) = 3;
+    SURFP(s, 0x90) = t2;
+    if (!SURFB(s, 0x32) && !f200) {
+        if (kind == 11 || kind == 12) {
+            if (!env)
+                st[0].mat = Ghw_NewColorMaterial(0x13, flags);
+            else
+                st[0].mat = Ghw_NewColorMaterial2(0x13, 2, flags, 0);
+        } else if (!env)
+            st[0].mat = Ghw_NewColorMaterial(1, flags);
+        else
+            st[0].mat = Ghw_NewColorMaterial2(1, 2, flags, 0);
+        res = st[0].mat;
+        if (unknown100) {
+            STAGEI(&st[0], 0x08) = g_VShadere08918[vs];
+            STAGEI(&st[0], 0x0c) = g_VShadere0c940[vs];
+            STAGEI(&st[0], 0x10) = g_VShadere0c97c[vs];
+            STAGEI(&st[0], 0x14) = g_VShadere0ca3c[vs];
+            STAGEB(&st[0], 0x06) |= 2;
+            STAGEB(&st[0], 0x07) = fog0;
+            res->ClearFlag4();
+        }
+        n = 1;
+        MakeStageDesc((GPMSTAGEDESC *)&st[0], s);
+    } else {
+        Ghw_GetDevice();
+        memset(perm, 0, sizeof(perm));
+        perm[3] = 0;
+        perm[1] = 2;
+        perm[2] = 1;
+        fl = SurfFlags(s);
+        pass = fl & 0x420000;
+        switch (SURFB(s, 0x32)) {
+        case 7:
+            perm[41] = g_PShadere088e0;
+            res = Ghw_NewColorStageMaterial(0x10, 0x10, 0x10, (env != 0) + 1, PERM(perm), pass);
+            res->ClearFlag4();
+            st[0].mat = res;
+            STAGEI(&st[0], 0x08) = g_VShadere0892c[vs];
+            STAGEB(&st[0], 0x07) = fog0;
+            n = 1;
+            break;
+        case 8:
+            perm[8] = 0x18;
+            perm[4] = 0x18;
+            perm[17] = 4;
+            perm[13] = 4;
+            perm[0] = 2;
+            perm[10] = 2;
+            perm[11] = 0;
+            perm[6] = 2;
+            perm[7] = 0;
+            perm[19] = 3;
+            perm[20] = 1;
+            perm[15] = 2;
+            perm[16] = 0;
+            res = Ghw_NewColorStageMaterial(0x14, 1, 0, 0, PERM(perm), pass | 0x10000);
+            res->ClearFlag4();
+            STAGEI(&st[0], 0x08) = g_VShadere0c988[vs];
+            perm[8] = 0x18;
+            perm[4] = 0x18;
+            perm[17] = 4;
+            perm[19] = 4;
+            perm[13] = 4;
+            st[0].mat = res;
+            STAGEB(&st[0], 0x07) = fog1;
+            perm[0] = 2;
+            perm[10] = 2;
+            perm[11] = 0;
+            perm[6] = 2;
+            perm[7] = 0;
+            perm[20] = 1;
+            perm[15] = 2;
+            perm[16] = 0;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            m = Ghw_NewColorStageMaterial(0x14, 1, 0, 0, PERM(perm), pass);
+            m->ClearFlag4();
+            STAGEB(&st[1], 0x06) |= 1;
+            STAGEI(&st[1], 0x08) = g_VShadere0ca48[vs];
+            STAGEB(&st[1], 0x07) = fog2;
+            fl = fl & ~7 | 0x20008;
+            st[1].mat = m;
+            if (!env)
+                res = Ghw_NewColorMaterial(0x13, fl);
+            else
+                res = Ghw_NewColorMaterial2(0x13, 2, fl, 0);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = g_VShadere088d0[vs];
+            STAGEB(&st[2], 0x07) = fog0;
+            n = 3;
+            break;
+        case 11:
+        case 12:
+            perm[41] = g_PShadere088c0;
+            m = Ghw_NewColorStageMaterial(0x14, 0x10, 0x10, 0x13, PERM(perm), pass);
+            m->ClearFlag4();
+            STAGEI(&st[0], 0x08) = g_VShadere0ca24[vs];
+            STAGEB(&st[0], 0x07) = fog0;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            perm[41] = g_PShadere0c984;
+            st[0].mat = m;
+            res = Ghw_NewColorStageMaterial(0x14, 0, 0x15, 0x13, PERM(perm), pass);
+            res->ClearFlag4();
+            STAGEI(&st[1], 0x08) = g_VShadere088ec[vs];
+            st[1].mat = res;
+            STAGEB(&st[1], 0x07) = fog2;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            res = Ghw_NewColorStageMaterial(0x14, 0, 0x15, 0x13, PERM(perm), pass);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = g_VShadere088c4[vs];
+            STAGEB(&st[2], 0x06) |= 1;
+            STAGEB(&st[2], 0x07) = fog2;
+            n = 3;
+            break;
+        case 15:
+            perm[8] = 0x18;
+            perm[4] = 0x18;
+            perm[17] = 4;
+            perm[13] = 4;
+            perm[0] = 2;
+            perm[10] = 2;
+            perm[11] = 0;
+            perm[6] = 2;
+            perm[7] = 0;
+            perm[19] = 3;
+            perm[20] = 1;
+            perm[15] = 2;
+            perm[16] = 0;
+            res = Ghw_NewColorStageMaterial(3, 1, 0, 0, PERM(perm), pass | 0x10000);
+            res->ClearFlag4();
+            STAGEI(&st[0], 0x08) = g_VShadere088a4[vs];
+            st[0].mat = res;
+            STAGEB(&st[0], 0x07) = fog1;
+            perm[8] = 0x18;
+            perm[4] = 0x18;
+            perm[17] = 4;
+            perm[19] = 4;
+            perm[13] = 4;
+            perm[0] = 2;
+            perm[10] = 2;
+            perm[11] = 0;
+            perm[6] = 2;
+            perm[7] = 0;
+            perm[20] = 1;
+            perm[15] = 2;
+            perm[16] = 0;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            m = Ghw_NewColorStageMaterial(3, 1, 0, 0, PERM(perm), pass);
+            m->ClearFlag4();
+            STAGEI(&st[1], 0x08) = g_VShadere088d8[vs];
+            STAGEB(&st[1], 0x06) |= 1;
+            STAGEB(&st[1], 0x07) = fog2;
+            fl = fl & ~7 | 0x20008;
+            st[1].mat = m;
+            if (!env)
+                res = Ghw_NewColorMaterial(1, fl);
+            else
+                res = Ghw_NewColorMaterial2(1, 2, fl, 0);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = g_VShadere088d0[vs];
+            STAGEB(&st[2], 0x07) = fog0;
+            n = 3;
+            break;
+        case 16:
+            {
+                char c = (env != 0) + 1;
+
+                perm[41] = g_PShadere0c964;
+                res = Ghw_NewColorStageMaterial(3, 0x10, 0x10, c, PERM(perm), pass);
+                res->ClearFlag4();
+                STAGEI(&st[0], 0x08) = g_VShadere08904[vs];
+                st[0].mat = res;
+                STAGEB(&st[0], 0x07) = fog0;
+                perm[3] = 1;
+                perm[1] = 2;
+                perm[2] = 2;
+                perm[41] = g_PShadere08910;
+                res = Ghw_NewColorStageMaterial(3, 0x10, 0x10, c, PERM(perm), pass);
+                res->ClearFlag4();
+                st[1].mat = res;
+                STAGEI(&st[1], 0x08) = g_VShadere08890[vs];
+                STAGEB(&st[1], 0x06) |= 1;
+                STAGEB(&st[1], 0x07) = fog2;
+                n = 2;
+            }
+            break;
+        }
+    }
+    ADDMATERIAL(mat, st, n);
+    SURFP(s, 0x78) = mat;
+    if (!SURFB(s, 0x32) && !f200) {
+        if (s->light == 1) {
+            if (s->flags & 2) {
+                SURFP(s, 0x7c) = 0;
+                SURFP(s, 0x80) = g_ShaderMat5;
+            } else {
+                SURFP(s, 0x7c) = g_ShaderMat0;
+                SURFP(s, 0x80) = g_ShaderMat3;
+            }
+        } else if (s->light == 2) {
+            SURFP(s, 0x7c) = 0;
+            SURFP(s, 0x80) = g_ShaderMat4;
+        }
+    } else {
+        SURFP(s, 0x7c) = g_ShaderMat2;
+        SURFP(s, 0x80) = g_ShaderMat3;
+    }
+    return res;
+}
+
+// The perm of a gloss stage: the first stage takes the texture, the
+// second the colour (the shader of the gloss of MakeSurfBuffers2).
+#define PERM_GLOSS(p)                                                          \
+    {                                                                          \
+        p[8] = 0x18;                                                           \
+        p[4] = 0x18;                                                           \
+        p[17] = 4;                                                             \
+        p[13] = 4;                                                             \
+        p[0] = 2;                                                              \
+        p[10] = 2;                                                             \
+        p[11] = 0;                                                             \
+        p[6] = 2;                                                              \
+        p[7] = 0;                                                              \
+        p[19] = 3;                                                             \
+        p[20] = 1;                                                             \
+        p[15] = 2;                                                             \
+        p[16] = 0;                                                             \
+    }
+
+// 0x516e70 (near): the material of the surface s of a skinned model:
+// as MakeSurfBuffers, with the kinds of shader of the skins (+0x32: 0, 1
+// and 8 a gloss, 2 the environment, 4 the environment and a gloss, 5 and
+// 6 the colour of the light, 11 and 12 the bumps, 14 plain, 32 a gloss in
+// two passes) and the stage of the reflection of the cube map (+0x30).
+GMaterial *CModel::MakeSurfBuffers2(GPMSURFDESC *s)
+{
+    GMaterial *res;
+    GPMTEX *env;
+    GPMTEX *none;
+    int f200;
+    unsigned int flags;
+    int fog0, fog1, fog2;
+    int n;
+    int i;
+    GPMTEX *t;
+    GTexture *t0, *t1, *t2;
+    GMaterial *m;
+    unsigned int fl;
+    unsigned int pass;
+    GPMMATERIAL *mat;
+    GPMSTAGE st[4];
+    DWORD perm[0x2b];
+
+    f200 = s->flags & 0x200;
+    none = 0;
+    env = 0;
+    res = 0;
+    n = 2;
+    if (!g_unke0c95c) {
+        fog0 = 8;
+        fog1 = 9;
+        fog2 = 10;
+    } else {
+        fog0 = 0;
+        fog1 = 1;
+        fog2 = 2;
+    }
+    if (!g_ShaderOff[0] && (SURFB(s, 0x32) == 6 || SURFB(s, 0x32) != 14)) {
+        f200 = 0;
+        SURFB(s, 0x32) = 0;
+    }
+    if (!g_ShaderOff[2]) {
+        char k = SURFB(s, 0x32);
+
+        if (k == 5) {
+            SURFB(s, 0x32) = 0;
+            SURFI(s, 0x2c) = -1;
+            SURFB(s, 0x30) = 1;
+            SURFB(s, 0x31) = 1;
+            f200 = 0;
+        } else if (k == 6) {
+            SURFB(s, 0x32) = 0;
+            f200 = 0;
+        } else if (k == 4) {
+            SURFB(s, 0x32) = 0;
+            SURFI(s, 0x2c) = 0xffc0c0c0;
+            SURFB(s, 0x30) = 0x42;
+            SURFB(s, 0x31) = 1;
+            f200 = 0;
+        } else if (k == 11 || k == 12)
+            SURFB(s, 0x32) = 8;
+        else if (k != 14 && k != 0)
+            SURFB(s, 0x32) = 1;
+    }
+    SURFI(s, 0x84) = 0;
+    memset(st, 0, sizeof(st));
+    SURFI(s, 0x88) = 0;
+    SURFI(s, 0x8c) = 0;
+    SURFI(s, 0x90) = 0;
+    SURFI(s, 0x94) = 0;
+    flags = SurfFlags(s);
+    if (s->blend == 2 || s->alpha == 2) {
+        t = (GPMTEX *)SURFP(s, 0x74);
+        if (!t)
+            t = none;
+        if (s->env)
+            env = (GPMTEX *)SURFP(s, 0x10c);
+        if (t) {
+            if (!f200) {
+                if (!t->tex[0])
+                    LoadModelTexture(t, 0, 0);
+            } else {
+                if (!t->tex[0])
+                    LoadModelTexture(t, 0, 0);
+                if (!t->bump)
+                    LoadModelTexture(t, 0, 1);
+            }
+        }
+        if (env && !env->tex[1])
+            LoadModelTexture(env, 1, 0);
+        t0 = t ? t->tex[0] : 0;
+    } else {
+        t = none;
+        t0 = 0;
+    }
+    t1 = env ? env->tex[1] : t0;
+    t2 = t ? t->bump : 0;
+    SURFB(s, 0x84) = 1;
+    SURFP(s, 0x88) = t0;
+    SURFB(s, 0x85) = 2;
+    SURFP(s, 0x8c) = t1;
+    SURFB(s, 0x86) = 3;
+    SURFP(s, 0x90) = t2;
+    if (!SURFB(s, 0x32) && !f200) {
+        unsigned char b, hi, lo;
+
+        if (!env)
+            st[0].mat = Ghw_NewColorMaterial(1, flags);
+        else
+            st[0].mat = Ghw_NewColorMaterial2(1, 2, flags, 0);
+        res = st[0].mat;
+        if (SURFB(s, 0x50) || SURFB(s, 0x58))
+            res->SetStage(0, 8, 8);
+        if (env && (SURFB(s, 0xe8) || SURFB(s, 0xf0)))
+            res->SetStage(1, 8, 8);
+        MakeStageDesc((GPMSTAGEDESC *)&st[0], s);
+        b = SURFB(s, 0x30);
+        n = 1;
+        if (b) {
+            hi = b >> 6;
+            STAGEB(&st[1], 0x20) = 0;
+            STAGEB(&st[1], 0x21) = hi == 1 ? 9 : 1;
+            STAGEB(&st[1], 0x22) = 0;
+            STAGEB(&st[1], 0x23) = 0;
+            STAGEB(&st[1], 0x24) = 0;
+            STAGEB(&st[1], 0x25) = hi == 1 ? 1 : 10;
+            STAGEB(&st[1], 0x26) = 1;
+            STAGEB(&st[1], 0x27) = 1;
+            STAGEI(&st[1], 0x28) = 0x3000000;
+            if (g_ShaderOff[0] && g_ModelCaps.cubeMap) {
+                lo = b & 3;
+                if (!SURFB(s, 0x31)) {
+                    if (lo == 1) {
+                        if (hi == 0)
+                            m = g_ShaderMate0c968;
+                        else if (hi == 1)
+                            m = g_ShaderMate088cc;
+                        else
+                            m = (GMaterial *)1;
+                    } else if (lo == 2) {
+                        if (hi == 0)
+                            m = g_ShaderMate08914;
+                        else if (hi == 1)
+                            m = g_ShaderMate08920;
+                        else
+                            m = (GMaterial *)1;
+                    } else
+                        m = (GMaterial *)1;
+                } else {
+                    if (lo == 1) {
+                        if (hi == 0)
+                            m = g_ShaderMate08900;
+                        else if (hi == 1)
+                            m = g_ShaderMate088b0;
+                        else
+                            m = (GMaterial *)1;
+                    } else if (lo == 2) {
+                        if (hi == 0)
+                            m = g_ShaderMate0ca54;
+                        else if (hi == 1)
+                            m = g_ShaderMate0889c;
+                        else
+                            m = (GMaterial *)1;
+                    } else
+                        m = (GMaterial *)1;
+                    if (SURFB(s, 0x50) || SURFB(s, 0x58))
+                        res->SetStage(1, 8, 8);
+                }
+                st[1].mat = m;
+                STAGEB(&st[1], 0x07) = 2;
+                n = 2;
+            }
+        }
+    } else {
+        Ghw_GetDevice();
+        memset(perm, 0, sizeof(perm));
+        perm[3] = 0;
+        perm[1] = 2;
+        perm[2] = 1;
+        fl = SurfFlags(s);
+        pass = fl & 0x20000;
+        switch (SURFB(s, 0x32)) {
+        case 0:
+        case 1:
+        case 8:
+            PERM_GLOSS(perm);
+            res = Ghw_NewColorStageMaterial(3, 2, 0, 0, PERM(perm), 0x30000);
+            res->ClearFlag4();
+            st[0].mat = res;
+            if (SURFB(s, 0x32) == 8)
+                STAGEI(&st[0], 0x08) = g_VShadere0c94c;
+            else {
+                STAGEB(&st[0], 0x06) |= 4;
+                STAGEI(&st[0], 0x08) = g_VShadere0c934;
+                STAGEI(&st[0], 0x0c) = g_VShadere0c93c;
+            }
+            PERM_GLOSS(perm);
+            perm[19] = 4;
+            STAGEB(&st[0], 0x07) = fog1;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            res = Ghw_NewColorStageMaterial(3, 2, 0, 0, PERM(perm), 0x20000);
+            res->ClearFlag4();
+            STAGEI(&st[1], 0x08) = g_VShadere0c974;
+            STAGEB(&st[1], 0x06) |= 1;
+            fl = fl & ~7 | 0x20008;
+            st[1].mat = res;
+            STAGEB(&st[1], 0x07) = fog2;
+            if (!env)
+                res = Ghw_NewColorMaterial(1, fl);
+            else
+                res = Ghw_NewColorMaterial2(1, 2, fl, 0);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = g_VShadere0c950;
+            STAGEB(&st[2], 0x07) = fog0;
+            n = 3;
+            break;
+        case 2:
+            perm[41] = g_PShadere08910;
+            m = Ghw_NewColorStageMaterial(3, 0x10, 0x10, 2, PERM(perm), pass);
+            m->ClearFlag4();
+            STAGEI(&st[0], 0x08) = env ? g_VShadere088e8 : g_VShadere0ca44;
+            STAGEB(&st[0], 0x07) = fog0;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            perm[41] = g_PShadere08910;
+            st[0].mat = m;
+            res = Ghw_NewColorStageMaterial(3, 0x10, 0x10, 2, PERM(perm), pass);
+            res->ClearFlag4();
+            st[1].mat = res;
+            STAGEI(&st[1], 0x08) = env ? g_VShadere0ca50 : g_VShadere0c958;
+            STAGEB(&st[1], 0x06) |= 1;
+            STAGEB(&st[1], 0x07) = fog2;
+            n = 2;
+            break;
+        case 4:
+            if (!env) {
+                perm[41] = g_PShadere088b8;
+                st[0].mat = Ghw_NewColorStageMaterial(3, 1, 0, 0, PERM(perm), pass);
+                STAGEI(&st[0], 0x08) = g_VShadere0ca38;
+                STAGEB(&st[0], 0x07) = fog0;
+            } else {
+                perm[41] = g_PShadere088bc;
+                st[0].mat = Ghw_NewColorStageMaterial(3, 1, 2, 0, PERM(perm), pass);
+                STAGEI(&st[0], 0x08) = g_VShadere088b4;
+                STAGEB(&st[0], 0x07) = fog0;
+            }
+            st[0].mat->ClearFlag4();
+            fl = SurfFlags(s);
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            perm[41] = g_PShadere0c96c;
+            m = Ghw_NewColorStageMaterial(3, 0, 0, 0x12, PERM(perm), fl & ~0xd | 2);
+            m->ClearFlag4();
+            STAGEB(&st[1], 0x07) = fog2;
+            STAGEI(&st[1], 0x08) = g_VShadere08898;
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 2;
+            perm[41] = g_PShadere08910;
+            st[1].mat = m;
+            res = Ghw_NewColorStageMaterial(3, 0x10, 0x10, 2, PERM(perm), pass);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = env ? g_VShadere0ca50 : g_VShadere0c958;
+            STAGEB(&st[2], 0x06) |= 1;
+            STAGEB(&st[2], 0x07) = fog2;
+            n = 3;
+            break;
+        case 5:
+            perm[41] = g_PShadere0c954;
+            m = Ghw_NewColorStageMaterial(3, 0, 0, 0x11, PERM(perm), fl);
+            m->ClearFlag4();
+            STAGEI(&st[0], 0x08) = g_VShadere08898;
+            STAGEB(&st[0], 0x07) = fog1;
+            st[0].mat = m;
+            fl = SurfFlags(s);
+            perm[3] = 1;
+            perm[2] = 1;
+            perm[1] = 9;
+            perm[41] = g_PShadere0ca30;
+            res = Ghw_NewColorStageMaterial(3, 0, 0, 0, PERM(perm), fl);
+            res->ClearFlag4();
+            st[1].mat = res;
+            STAGEI(&st[1], 0x08) = g_VShadere08898;
+            STAGEB(&st[1], 0x07) = fog0;
+            n = 2;
+            break;
+        case 6:
+            perm[41] = g_PShadere0c954;
+            m = Ghw_NewColorStageMaterial(3, 0, 0, 0x11, PERM(perm), fl);
+            m->ClearFlag4();
+            STAGEI(&st[0], 0x08) = g_VShadere08898;
+            STAGEB(&st[0], 0x07) = fog1;
+            st[0].mat = m;
+            SurfFlags(s);
+            perm[3] = 1;
+            perm[1] = 2;
+            perm[2] = 5;
+            perm[41] = g_PShadere088b8;
+            res = Ghw_NewColorStageMaterial(3, 2, 0, 0, PERM(perm), pass);
+            res->ClearFlag4();
+            st[1].mat = res;
+            STAGEI(&st[1], 0x08) = g_VShadere0ca38;
+            STAGEB(&st[1], 0x07) = fog0;
+            n = 2;
+            break;
+        case 11:
+        case 12:
+            perm[41] = g_PShadere0c984;
+            if (SURFB(s, 0x32) == 12)
+                res = Ghw_NewColorStageMaterial(0x14, 0, 0x15, 0x13, PERM(perm), 0);
+            else
+                res = Ghw_NewColorStageMaterial(3, 0, 0x15, 2, PERM(perm), 0);
+            res->ClearFlag4();
+            st[0].mat = res;
+            STAGEI(&st[0], 0x08) = g_VShadere088e4;
+            STAGEB(&st[0], 0x07) = fog0;
+            n = 1;
+            break;
+        case 14:
+            if (!env)
+                res = Ghw_NewColorMaterial(1, fl);
+            else
+                res = Ghw_NewColorMaterial2(1, 2, fl, 0);
+            res->ClearFlag4();
+            st[0].mat = res;
+            STAGEI(&st[0], 0x08) = g_VShadere088a0;
+            STAGEB(&st[0], 0x07) = fog0;
+            n = 1;
+            break;
+        case 32:
+            PERM_GLOSS(perm);
+            res = Ghw_NewColorStageMaterial(3, 2, 0, 0, PERM(perm), pass | 0x10000);
+            res->ClearFlag4();
+            STAGEB(&st[0], 0x07) = fog1;
+            PERM_GLOSS(perm);
+            perm[19] = 4;
+            STAGEI(&st[0], 0x08) = g_VShadere0c93c;
+            st[0].mat = res;
+            perm[1] = 2;
+            perm[2] = 2;
+            perm[3] = 1;
+            perm[41] = g_PShadere0c990;
+            m = Ghw_NewColorStageMaterial(3, 0x10, 0x18, 0, PERM(perm), pass);
+            m->ClearFlag4();
+            STAGEI(&st[1], 0x08) = g_VShadere0c994;
+            STAGEB(&st[1], 0x06) |= 1;
+            STAGEB(&st[1], 0x07) = fog2;
+            fl = fl & ~7 | 0x20008;
+            st[1].mat = m;
+            if (!env)
+                res = Ghw_NewColorMaterial(1, fl);
+            else
+                res = Ghw_NewColorMaterial2(1, 2, fl, 0);
+            res->ClearFlag4();
+            st[2].mat = res;
+            STAGEI(&st[2], 0x08) = g_VShadere0c950;
+            STAGEB(&st[2], 0x07) = fog0;
+            n = 3;
+            break;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        if (s->flags & 1)
+            STAGEB(&st[i], 0x04) |= 1;
+    }
+    ADDMATERIAL(mat, st, n);
+    SURFP(s, 0x78) = mat;
+    if (!SURFB(s, 0x32) && !f200) {
+        if (s->light != 1) {
+            SURFP(s, 0x7c) = 0;
+            if (s->light == 2)
+                SURFP(s, 0x80) = g_ShaderMat4;
+            else
+                SURFP(s, 0x80) = 0;
+        } else if (s->flags & 2) {
+            SURFP(s, 0x7c) = 0;
+            SURFP(s, 0x80) = g_ShaderMat5;
+        } else {
+            SURFP(s, 0x7c) = g_ShaderMat0;
+            SURFP(s, 0x80) = g_ShaderMat3;
+        }
+    } else {
+        SURFP(s, 0x7c) = g_ShaderMat1;
+        SURFP(s, 0x80) = g_ShaderMat3;
+    }
+    return res;
 }
 
 // 0x517c60: the states of the stage of the material of the surface s.
