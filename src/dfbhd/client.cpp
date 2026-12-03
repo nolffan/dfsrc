@@ -20,13 +20,9 @@ public:
 };
 
 #include "databuf.h"
+#include "netqueue.h"
 // The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
 typedef CDataBuf CLock;
-
-class CUnknown7f0c20 {
-public:
-    void Reset();                               // 0x432f40
-};
 
 class CNetSession {
 public:
@@ -185,7 +181,6 @@ extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_ClientTable[];                                  // 0x6239e8
 extern int g_Version;                                        // 0x625530
 extern int g_65dcb0;                                         // 0x65dcb0
-extern CUnknown7f0c20 g_7f0c20;                              // 0x7f0c20
 extern int g_7f2c28;                                         // 0x7f2c28
 extern char g_MapName[];                                     // 0x95bb00
 extern char g_PlayerName[];                                  // 0x95d3f8
@@ -219,7 +214,7 @@ void InitClient(void)
     g_ClientTime0 = t;
     g_ClientTime1 = t;
     g_ClientTime2 = t;
-    g_7f0c20.Reset();
+    g_LoopQueue.Reset();
     if (g_Replay)
         g_NetSession.Open(6);
     else
