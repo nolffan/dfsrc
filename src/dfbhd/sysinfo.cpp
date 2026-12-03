@@ -45,14 +45,14 @@ extern int g_MapInSymbol;                                    // 0x641e84
 extern unsigned int g_MinAvailPhys;                          // 0x641e88
 extern unsigned int g_MinAvailPageFile;                      // 0x641e8c
 extern char g_SubstText[];                                  // 0xa0358c
-extern VIDEOSEL g_VideoSel;                                  // 0xa341d0
-extern VIDEOCARD g_VideoCards[];                             // 0xa04998
 extern int g_VideoCard;                                      // 0x95b84c
 extern char g_GuidText[];                                    // 0xa04f10
 extern MAPSYMBOL *g_MapSymbols;                              // 0xa04978
 extern int g_NumMapSymbols;                                  // 0xa0497c
-extern unsigned int g_MaxAvailPhys;                          // 0xa0498c
-extern unsigned int g_MaxAvailPageFile;                      // 0xa04990
+
+unsigned int g_MaxAvailPhys;                                 // 0xa0498c
+unsigned int g_MaxAvailPageFile;                             // 0xa04990
+VIDEOCARD g_VideoCards[3];                                   // 0xa04998, to g_VideoText 0xa04d10
 
 // 0x4c6dc0: decodes the n bytes at p: their order is turned around, then
 // each byte is XORed with a key that changes with each byte.

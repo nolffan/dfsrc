@@ -20,12 +20,13 @@ extern "C" void StrCopy(char *dst, char *src, int size);     // 0x446ed0
 
 extern int g_VideoMem;                                       // 0x95b83c
 extern int g_VideoCard;                                      // 0x95b84c
-extern char *g_DefGameName;                                  // 0x646888
 extern char g_HaveFgn2;                                      // 0x9f2f0c
 extern char *g_a63b61c;                                      // 0x63b61c
 extern char g_DefLoadout[6][0x258];                          // 0x643700
 extern char g_HaveJoyAxis1;                                  // 0xe93731
 extern char g_HaveJoyAxis2;                                  // 0xe93732
+
+char *g_DefGameName = "Untitled";                            // 0x646888 (.data; the text 0x64688c)
 
 int g_NumKeys;                                               // 0xa11758
 KEYDEF g_KeyDefs[190];                                          // 0xa11760

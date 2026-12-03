@@ -417,13 +417,13 @@ extern int g_7c723c;                                         // 0x7c723c, the pi
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
 extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244
 
-// An object of the game at 0xa033c8.
-class CUnknowna033c8 {
-public:
-    void Unknown4c2680(int a, int b);                        // 0x4c2680
+// The score of the game from the server (score.cpp: only the method that
+// this file calls).
+struct CSCORE {
+    void Read(char *data, int size);                         // 0x4c2680
 };
 
-extern CUnknowna033c8 g_a033c8;                              // 0xa033c8
+extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.cpp)
 
 // 0x420970: the server accepts the client.
 void MsgJoined(int from, char *msg)
@@ -1421,7 +1421,7 @@ void MsgPlayerValues(int from, char *msg, int len)
 // 0x422360
 void Msg422360(int from, int a, int b)
 {
-    g_a033c8.Unknown4c2680(a, b);
+    g_Score.Read((char *)a, b);
 }
 
 // 0x4227c0: the objects in the message are removed, with their players.

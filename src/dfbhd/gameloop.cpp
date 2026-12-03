@@ -247,8 +247,10 @@ class CScore;
 struct CLIENTSTATE {
     void Unknown427bb0(void);                                // 0x427bb0
 };
-struct SCOREINFO {
-    void Unknown4c24b0(void);                                // 0x4c24b0
+// The score of the game from the server (score.cpp: only the method that
+// this file calls).
+struct CSCORE {
+    void Reset(void);                                        // 0x4c24b0
 };
 
 
@@ -261,13 +263,12 @@ extern int g_Unknown9f21a4;                                  // 0x9f21a4
 extern char g_SessionName[];                                 // 0x9f2008
 extern char g_Unknown9f1f62[];                               // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
-extern int g_Unknowna34390;                                  // 0xa34390
 extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
 extern int g_Unknown7c7274;                                  // 0x7c7274
 extern char g_Unknown71e0b8[];                               // 0x71e0b8
 extern int g_Unknown71e4b8;                                  // 0x71e4b8
 extern int g_Unknown71e4c0;                                  // 0x71e4c0
-extern SCOREINFO g_ScoreInfo;                                // 0xa033c8
+extern "C" CSCORE g_Score;                                  // 0xa033c8 (score.cpp)
 extern CLIENTSTATE g_Client;                                 // 0x71f288
 extern int g_Unknown95b850;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
@@ -468,7 +469,7 @@ void SESSION::Start(void)
         while (!id)
             id = (GetTickCount() * GetTickCount()) & 0xffff;
         if (g_IsServer)
-            flags = g_Unknowna34390;
+            flags = g_MpAttrib;
         else
             flags = 0x4204;
         StrCopy(name, g_SessionName, 32);
@@ -516,7 +517,7 @@ void EndGame(void)
     int reload;
 
     ClearFarp();
-    g_ScoreInfo.Unknown4c24b0();
+    g_Score.Reset();
     Ghw_Log("Sniper_Clear()\n");
     reload = 0;
     if (CurrentMenu() == "Post Menu") {

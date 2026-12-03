@@ -105,7 +105,8 @@ void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, in
 }
 extern int g_Multiplayer;                                    // 0x9f2188
 extern void *g_DestroyList1;                                 // 0xa0534c (weapon.cpp)
-extern void *g_DestroyList2;                                 // 0xa11490 (weapon.cpp)
+struct AMMODEF;
+extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_Unknowna0224c;                                  // 0xa0224c
 
 // An effect of a definition that starts when the object is damaged
@@ -367,7 +368,7 @@ void ObjectEffects(OBJECT *obj, int event, int arg)
         } else if (g_Replay && !(FIELD(obj, 0x284, char) & 0x80) && obj->def->category == 5) {
             FIELD(obj, 0x284, char) |= 0x80;
             Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-            Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+            Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
         }
     }
     if (!(obj->flags & 0xc)) {

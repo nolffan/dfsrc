@@ -200,7 +200,6 @@ extern char g_GameDir[];                                     // 0x95b8c8
 extern int g_ApiRegistered;                                  // 0x9f2118
 extern int g_TerrainFlag;                                    // 0x961634 (terrain.cpp)
 extern int g_AutoRes;                                        // 0x95d4ac
-extern int g_a341b8;                                         // 0xa341b8, the pilot of g_Players
 extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_Quit;                                           // 0x95baf0
 extern int g_ScrollLock;                                     // 0x95b7f0
@@ -210,7 +209,7 @@ extern int g_NumPffs;                                        // 0x63b698
 extern PFF *g_Pffs[];                                        // 0x95b7f4
 extern char g_PffNames[][16];                                // 0x63b628
 extern MATRIX g_PartMatrices[50];                            // 0x96dec8 (effects.cpp)
-extern GHWCAPS g_HwCaps;                                     // 0xa34248
+#define g_HwCaps (*(GHWCAPS *)((char *)&g_Options + 0x90))    // 0xa34248, OPTIONS+0x90
 #define HWCAPS(offset) (*(int *)((char *)&g_HwCaps + (offset)))
 // glib.cpp, gversion.cpp: C++ linkage.
 struct GHWCAPS;
@@ -234,7 +233,6 @@ extern int g_Windowed;                                       // 0x95d47c
 extern int g_Bits;                                           // 0x95d480
 extern int g_DefBits;                                        // 0x95b8b4
 extern int g_Device;                                         // 0x95b8b8
-extern int g_a342e4;                                         // 0xa342e4
 extern int g_f65500;                                         // 0xf65500
 extern int g_95b84c;                                         // 0x95b84c
 extern float g_Gamma;                                        // 0x95b8c0
@@ -251,8 +249,12 @@ extern int g_9f36f0;                                         // 0x9f36f0
 extern int g_9f36f4;                                         // 0x9f36f4
 extern int g_9f36f8;                                         // 0x9f36f8
 extern int g_HaveCD;                                         // 0x95b8cc
-extern GHWDEV g_Devices[3];                                  // 0xa04998
-extern int g_NumDevices;                                     // 0xa0533c
+// The video cards (sysinfo.cpp's VIDEOCARD, game.h: the same 0x128
+// bytes) and their number (vidtest.cpp).
+struct VIDEOCARD;
+extern VIDEOCARD g_VideoCards[3];                            // 0xa04998 (sysinfo.cpp)
+#define g_Devices (*(GHWDEV (*)[3])&g_VideoCards)
+extern int g_NumCards;                                       // 0xa0533c (vidtest.cpp)
 extern int g_CamAngle;                                       // 0x7f2e08
 extern int g_CamAngle2;                                      // 0x7f2e0c
 extern int g_CamScale;                                       // 0x7f2e10

@@ -79,6 +79,7 @@ int ScoreValue(int unused, int i);
 }
 
 extern "C" { CSCORE g_Score; }                                              // 0xa033c8
+SCORETEAM *g_ScoreData;                                      // 0xa034f4
 
 // The writes of a message (as client.h's): each value only if it fits
 // before end; p moves past it.
@@ -108,7 +109,6 @@ inline void ScPutText(char *&p, char *end, char *s)
     }
 }
 
-extern SCORETEAM *g_ScoreData;                               // 0xa034f4
 extern int g_GameType;                                       // 0x9f21a4
 #define g_ScoreFields ((SCOREFIELD *)g_GameStats.cols)       // 0x9f72f0 (stats.h)
 

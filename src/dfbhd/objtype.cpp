@@ -34,9 +34,10 @@ extern int g_FlagReturn;                                     // 0x9f21e4
 extern int g_DebugFlags;                                     // 0x9f3718 (bit 0x800)
 extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
-extern void *g_a11488;                                       // 0xa11488
+struct AMMODEF;
+extern AMMODEF *g_KzBite;                                    // 0xa11488 (weapon.cpp)
 extern void *g_DestroyList1;                                  // 0xa0534c
-extern void *g_DestroyList2;                                  // 0xa11490
+extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_EffectPengDive;                                 // 0xa021d4
 extern int g_EffectPengSurface;                              // 0xa021d8
 extern int g_a021dc;                                         // 0xa021dc
@@ -1166,7 +1167,7 @@ void Bld2Update(OBJECT *obj, int msg)
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
     ExplodeObject(obj->explosion, obj);
@@ -1303,7 +1304,7 @@ linked:
     if (obj->def->deathsound)
         PlaySoundDelayed(obj->def->deathsound, &obj->pos, obj);
     Notify(g_DestroyList1, &obj->pos, obj, 0, 0, 0, 0, 0);
-    Notify(g_DestroyList2, &obj->pos, obj, 0, 0, 0, 0, 0);
+    Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
     RemoveObject(obj);
     Destroyed(obj, 0);
     ExplodeObject(obj->explosion, obj);
@@ -2116,7 +2117,7 @@ void PrnhAttack(OBJECT *obj)
             mid.y = (target->pos.y + obj->pos.y) >> 1;
             mid.z = (target->pos.z + obj->pos.z) >> 1;
             if ((Random() & 7) == 0) {
-                Notify(g_a11488, &mid, obj, 0, 0, 0, 0, 0);
+                Notify(g_KzBite, &mid, obj, 0, 0, 0, 0, 0);
                 info->firedelay = 0xf8;
             }
             SpawnEffectAt(&mid, g_e91d74, g_a021dc);

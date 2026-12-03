@@ -16,16 +16,17 @@ BOOL CALLBACK VideoTestDlgProc(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam)
 }
 
 extern VIDEOCARD g_VideoCards[];                             // 0xa04998
-extern int g_TestCard;                                       // 0xa05340
-extern char g_VideoText[];                                   // 0xa04d10, the report
-extern char g_VideoText2[];                                  // 0xa04f34
-extern HFONT g_VideoFont;                                    // 0xa05334
-extern int g_BestCard;                                       // 0xa05338
-extern int g_NumCards;                                       // 0xa0533c
-extern int g_Retest;                                         // 0xa05344, 1: test the resolutions again
 extern char g_NoText[];                                      // 0x71e014
-extern VIDEOSEL g_VideoSel;                                  // 0xa341d0
 extern int g_VideoCard;                                      // 0x95b84c
+
+char g_VideoText[0x200];                                     // 0xa04d10, the report
+// 0xa04f10: g_GuidText (0x24 bytes), which only sysinfo.cpp uses.
+char g_VideoText2[0x400];                                    // 0xa04f34
+HFONT g_VideoFont;                                           // 0xa05334
+int g_BestCard;                                              // 0xa05338
+int g_NumCards;                                              // 0xa0533c
+int g_TestCard;                                              // 0xa05340
+int g_Retest;                                                // 0xa05344, 1: test the resolutions again
 
 // 0x4c7bf0: the report of the chosen video card in the dialog dlg (text
 // is the buffer; the callers also give the recommended card, which it

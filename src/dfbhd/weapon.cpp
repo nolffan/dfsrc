@@ -119,7 +119,7 @@ extern char g_SoundBank[];                                   // 0x9fb900
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
-extern WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                // 0xa05360
+WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                       // 0xa05360
 int g_WeaponsLoaded;                                         // 0xa11510
 // The state of the parser of weapon.def.
 struct WEAPONPARSE {

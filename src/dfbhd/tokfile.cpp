@@ -32,8 +32,10 @@ TOKENS Tokenize(char *line);
 extern int g_ErrorLog;                                       // 0xa04980
 extern unsigned int g_641e90[256];                         // 0x641e90
 extern char g_NoText[];                                      // 0x71e014
-extern TOKENS g_Tokens;                                      // 0xa03510
-extern char g_TokenLine[1001];                               // 0xa0458c
+
+TOKENS g_Tokens;                                             // 0xa03510
+// 0xa0358c: g_SubstText (0x1000 bytes), which only sysinfo.cpp uses.
+char g_TokenLine[1001];                                      // 0xa0458c
 
 // 0x4c5e90: has name the extension ext (with its dot)? Two names of 0
 // are equal.
