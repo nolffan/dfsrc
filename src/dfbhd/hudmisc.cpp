@@ -748,7 +748,7 @@ void Unknown508ae0(int x1, int y1, int x2, int y2)
     int state;
     int center[3];
     int size;
-    unsigned tm;
+    int tm;
     DWORD color;
     char letter;
     HUDMARK *m;
@@ -850,14 +850,14 @@ void Unknown508ae0(int x1, int y1, int x2, int y2)
         v[1].diffuse = color;
         v[2].x = p.x;
         v[2].y = rect[1];
+        v[2].diffuse = color;
         v[2].z = 0.5f;
         v[2].rhw = 1.0f;
-        v[2].diffuse = color;
         v[3].x = p.x;
         v[3].y = rect[3];
+        v[3].diffuse = color;
         v[3].z = 0.5f;
         v[3].rhw = 1.0f;
-        v[3].diffuse = color;
         Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x10300000);
         Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)v, 4);
     }

@@ -991,6 +991,242 @@ void WaypointName(OBJECT *obj, char **name)
 
 extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
 
+extern "C++" int g_9f3710;                                   // 0x9f3710 (gameloop.cpp)
+extern int g_9f212c;                                         // 0x9f212c, 1: the camera of the player, 2: the HUD
+extern int g_9f3730;                                         // 0x9f3730
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern int g_Unknown9f36c8;                                  // 0x9f36c8: 1: names, 2: marks
+extern int g_FlagColor;                                      // 0x9f368c
+extern int g_Frame;                                          // 0x9f374c
+extern int g_NumHudBlips;                                    // 0xbf00a0 (hudmisc.cpp)
+extern int g_NumHudTargets;                                  // 0xbea81c (hudmisc.cpp)
+extern int g_HudValue[23];                                   // 0xbf6e50 (hudmisc.cpp)
+extern "C" char g_Score[];                                   // 0xa033c8 (score.cpp, CSCORE)
+extern "C" struct CLIENTCLOCK g_Clock;                       // 0x7c72b8
+extern VECTOR g_HudEye;                                      // 0xbf57b0
+extern int g_HitBox[4];                                      // 0xbf6978
+int g_HudTitleX;                                             // 0xbf6a34
+int g_HudTitleY;                                             // 0xbf6a38
+int g_GridRefX;                                              // 0xbf6a80
+int g_GridRefY;                                              // 0xbf6a84
+int g_DistTextY;                                             // 0xbf6ed0
+int g_DistTextX;                                             // 0xbf6ed4
+DWORD g_HeightColor;                                         // 0xbf6ed8, the colour of the height of the target
+int g_HeightState;                                           // 0xbf6edc: 0 above, 1 below, 2 level
+extern "C" {
+int Unknown446fc0(void);                                     // 0x446fc0
+void Hook467970(int a, int b);                               // 0x467970 (startup.h)
+void UpdateHudHits(int frame);                               // 0x50a9d0 (hudmisc.cpp)
+void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0
+float SetFloat64b4f0(float v);                               // 0x4fbca0 (texcache.cpp)
+void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0 (texcache.cpp)
+void SetViewportNear(DWORD x, DWORD y, DWORD w, DWORD h);    // 0x4fb4b0 (texcache.cpp)
+void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);      // 0x4fb450 (texcache.cpp)
+float *FMatrixInvert(float *m);                              // 0x55d920 (fixmath.cpp)
+void MatrixRow2(MATRIX *m, VECTOR *v);                       // 0x55e2d0 (fixmath.cpp)
+void UpdateHealthBars(void);                                 // 0x467780
+void ObjectLight(OBJECT *obj);                               // 0x4679b0
+void SetObjectLights(OBJECT *obj);                           // 0x523b50
+void DrawModels(int a, int b);                               // 0x4ffb20 (mdtcache.cpp)
+void FlushObjects(void);                                     // 0x4f9e40 (gsys.cpp)
+int GetAmmo(int cls, OBJECT *obj);                           // 0x4cd070 (weapon.cpp)
+void DrawHudItems(int a);                                    // 0x503230
+char *GameTypeName(int type);                                // 0x51b020
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+void DrawMsText(void);                                       // 0x5040d0
+void DrawFadeLines(void);                                    // 0x50ace0 (hudmisc.cpp)
+void FMatrixFrom(float *m, MATRIX *from);                    // 0x55d400 (fixmath.cpp)
+void SetWorldMatrix(D3DMATRIX *m);                           // 0x4fc0e0 (texcache.cpp)
+void Unknown5093e0(int x1, int y1, int x2, int y2, int a);   // 0x5093e0 (hudmisc.cpp)
+void DrawHitSectors(void);                                   // 0x5035f0
+void DrawCompassRose(int x1, int y1, int x2, int y2);        // 0x503400
+void DrawViewBox(int x1, int y1, int x2, int y2);            // 0x5091e0 (hudmisc.cpp)
+void DrawGridRef(int x, int y, int color);                   // 0x5092d0 (hudmisc.cpp)
+void DrawPlayerNames(void);                                  // 0x50b970 (logfile.cpp)
+void DrawTakeOver(void);                                     // 0x50b5c0 (hudmisc.cpp)
+}
+#define HUDB(off, type) (*(type *)(g_bf0058 + (off)))        // the HUD block 0xbf0058..0xbf0284
+#define HUD_CAM(off) (*(int *)(g_Camera + (off)))            // render.cpp's camera, 0x715930
+
+// The title of the HUD: the game type (multiplayer), else the name of the
+// mission.
+static inline void DrawHudTitle(void)
+{
+    int x, y;
+    char *name;
+
+    if (g_Multiplayer) {
+        char text[0x80];
+
+        x = g_HudTitleX;
+        y = g_HudTitleY;
+        if (*(int *)g_Score) {
+            sprintf(text, "%s%s", MenuTextDefault("Overlays", "STROVER_GAMETYPE", "!Gametype:"), GameTypeName(*(int *)(g_Score + 0x64)));
+            ViewPoint(&g_Viewport, &x, &y);
+            DrawFontText3(&g_SmallFont, x, y, text, g_HudColor, 1);
+        }
+        DrawMsText();
+    } else {
+        char text[0x80];
+
+        x = g_HudTitleX;
+        y = g_HudTitleY;
+        name = GameText("info", "title");
+        sprintf(text, "%s: %s", MenuText("hud", "hud_mission"), name);
+        if (strlen(name)) {
+            ViewPoint(&g_Viewport, &x, &y);
+            DrawFontText3(&g_SmallFont, x, y, text, g_HudColor, 1);
+        }
+    }
+}
+
+// 0x501fc0: the HUD of a frame (0: none): the timers of the values, the
+// centre of the view, the height of the target, the hits, the lock-on
+// sound; with the HUD on (mode 2) the model of the HUD and the pictures
+// of the weapons in their boxes, the items, the title, the lines, the
+// distance or the scope, the hit box, the compass and the grid.
+// near: the registers of the loop of the weapon pictures.
+int Unknown501fc0(void)
+{
+    OBJECT *player = g_PlayerState.player;
+    OBJECT *obj;
+    int *p;
+    int d, i, n, w, h, x, y, k;
+    float v[3];
+    float m[16];
+    char text[0x80];
+    float mats[22][16];
+
+    memset(g_bf0058, 0, 0x22c);
+    if (g_9f3710)
+        return 0;
+    if (Unknown446fc0())
+        return 0;
+    if (FIELD(&g_PlayerState, 0x198, int))
+        return 0;
+    if (!player)
+        return 0;
+    if (g_Unknownbf6eec != g_Frame) {
+        d = g_Frame - g_Unknownbf6eec;
+        g_Unknownbf6eec = g_Frame;
+        for (i = 0; i < 16; i++) {
+            if (g_HudValue[i]) {
+                if (g_HudValue[i] > d)
+                    g_HudValue[i] -= d;
+                else
+                    g_HudValue[i] = 0;
+            }
+        }
+    }
+    g_HudColor = g_FlagColor;
+    g_HudCenterX = HUD_CAM(0x44) << 16;
+    g_HudCenterY = HUD_CAM(0x48) << 16;
+    g_HudFocal = HUD_CAM(0x40) << 16;
+    TransformPoint(&g_ViewMatrix, &player->place.pos, &g_HudEye);
+    Hook467970((int)g_bf0058, (int)player);
+    if (HUDB(0x171, char)) {
+        d = HUDB(0x194, int) - g_PlayerState.player->place.pos.z;
+        if (d < -0x20000) {
+            g_HeightColor = 0xff20407f;
+            g_HeightState = 1;
+        } else if (d > 0x20000) {
+            g_HeightColor = 0xff7f5000;
+            g_HeightState = 0;
+        } else {
+            g_HeightColor = 0xff007000;
+            g_HeightState = 2;
+        }
+    }
+    UpdateHudHits(g_Frame);
+    if (g_NumHudBlips && !FIELD(&g_Clock, 0x04, int) && !FIELD(&g_PlayerState, 0x1a0, int))
+        PlayDialogSound(player, (int)g_LockOnSound, &player->place.pos, 0xff, 0x78, 0x10000, 0xffff, 0);
+    if (!(g_HudMode & 2))
+        return 0;
+    obj = (OBJECT *)g_Unknownbf6b24;
+    if (obj && (g_9f212c & 1) && HUDB(0x228, int)) {
+        SetFloat64b4f0(0.05f);
+        SetViewportNear(HUD_CAM(0x24), HUD_CAM(0x28), HUD_CAM(0x2c) - HUD_CAM(0x24) + 1, HUD_CAM(0x30) - HUD_CAM(0x28) + 1);
+        SetViewMatrix((D3DXMATRIX *)(g_Camera + 0xfc), 45.0f);
+        memcpy(m, FMatrixInvert((float *)(g_Camera + 0xfc)), sizeof(m));
+        MatrixRow2((MATRIX *)m, (VECTOR *)v);
+        m[12] += v[0] * 2.4142151f;
+        m[13] += v[1] * 2.4142151f;
+        m[14] += v[2] * 2.4142151f;
+        m[0] = -m[0];
+        m[1] = -m[1];
+        m[2] = -m[2];
+        m[8] = -m[8];
+        m[9] = -m[9];
+        m[10] = -m[10];
+        for (i = 0; i < OBJ_FIELD(OBJ_FIELD(obj, int, 0x90), int, 0x10); i++)
+            memcpy(mats[i], m, sizeof(m));
+        UpdateHealthBars();
+        ObjectLight(player);
+        SetObjectLights(g_PlayerState.player);
+        DrawModels(OBJ_FIELD(obj, int, 0x90), (int)mats);
+        FlushObjects();
+        w = (HUD_CAM(0x2c) - HUD_CAM(0x24) + 1) / 10;
+        h = (HUD_CAM(0x30) - HUD_CAM(0x28) + 1) / 10;
+        x = HUD_CAM(0x24);
+        y = HUD_CAM(0x28) + h * 4;
+        n = 0;
+        for (i = 0, p = g_Unknownbf6b28; p < &g_Unknownbf6b28[8]; i++, p++) {
+            k = GetAmmo(i + 0x16, player);
+            if (k && (k >= 0x28 || (g_9f3730 & 0x18))) {
+                SetViewportNear(x, y, w, h);
+                DrawModels(OBJ_FIELD(*p, int, 0x90), (int)mats);
+                FlushObjects();
+                n++;
+                y += h;
+                if (!(n & 3)) {
+                    y = HUD_CAM(0x28) + h * 4;
+                    x += w;
+                }
+            }
+        }
+        SetViewport3D(HUD_CAM(0x24), HUD_CAM(0x28), HUD_CAM(0x2c) - HUD_CAM(0x24) + 1, HUD_CAM(0x30) - HUD_CAM(0x28) + 1);
+    }
+    DrawHudItems((int)player);
+    if (g_HudItemOn[0])
+        DrawHudTitle();
+    DrawFadeLines();
+    if (g_PlayerState.unknown220) {
+        x = g_DistTextX;
+        y = g_DistTextY;
+        if (g_ScopeDist > 0x3e80000)
+            sprintf(text, MenuText("Overlays", "STROVER_DIST1KM"));
+        else if (g_ScopeDist < 0x10000)
+            sprintf(text, MenuText("Overlays", "STROVER_DIST"), 1);
+        else
+            sprintf(text, MenuText("Overlays", "STROVER_DIST"), g_ScopeDist / 0x10000);
+        ViewPoint(&g_Viewport, &x, &y);
+        DrawFontText(&g_SmallFont, x, y, text, g_HudColor, 1);
+    } else
+        DrawScopeText();
+    if (g_9f212c & 2) {
+        if ((g_9f212c & 1) && g_CamMode != 1) {
+            FMatrixFrom(m, (MATRIX *)((char *)g_PlayerState.player + 0x88));
+            SetWorldMatrix((D3DMATRIX *)m);
+        }
+        if ((!g_HudValue[7] || (g_HudValue[7] & 0x10)) && g_HudItemOn[18] && !g_Unknown9f36c0) {
+            Unknown5093e0(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3], 1);
+            DrawHitSectors();
+            DrawCompassRose(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
+            DrawViewBox(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
+            DrawGridRef(g_GridRefX, g_GridRefY, g_HudColor);
+        }
+        DrawHudItems((int)player);
+    }
+    if (g_Unknown9f36c8)
+        DrawPlayerNames();
+    if (g_HudItemOn[0])
+        DrawHudTitle();
+    DrawFadeLines();
+    DrawTakeOver();
+    g_NumHudTargets = 0;
+    return 1;
+}
+
 // 0x502840: a picture of the HUD as a quad of w x h centred on x, y
 // (screen units of the HUD view), kept on the screen; a quad that is
 // moved gets the colour g_Color9f367c.
