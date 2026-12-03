@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #include "dialog.h"
 #include "tokfile.h"
 #include "client.h"
@@ -118,6 +119,255 @@ void LoadFarpDef(void)
     LoadItem(g_FarpDef);
     if (!g_Multiplayer)
         g_817648 = 0;
+}
+
+extern int g_FarpPosX;                                       // 0x817410
+extern int g_FarpPosY;                                       // 0x817414
+extern int g_FarpSizeX;                                      // 0x817418
+extern int g_FarpSizeY;                                      // 0x81741c
+extern unsigned int g_FarpColor;                             // 0x817420
+extern unsigned int g_FarpFontColor;                         // 0x817424
+extern unsigned int g_FarpHighlight;                         // 0x817428
+extern unsigned int g_FarpGrayed;                            // 0x81742c
+extern int g_FarpHydra[2];                                   // 0x817430
+extern int g_FarpStinger[2];                                 // 0x817438
+extern int g_FarpHellfire[2];                                // 0x817440
+extern int g_FarpHardPoint[2];                               // 0x817448
+extern int g_FarpArmX[14];                                   // 0x817464
+extern int g_FarpArmY[14];                                   // 0x81749c
+extern int g_FarpIconX[17];                                  // 0x8174d4
+extern int g_FarpIconY[17];                                  // 0x817518
+// The menu of the FARP (0x446fc0).
+struct VIEWPORT;
+struct GAMEFONT;
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+int g_FarpCounts[4];                                         // 0x817350, the counts of the weapons
+int g_FarpHardPoints[30];                                    // 0x817398, the kind of each hard point
+extern "C" {
+void Hook467990(OBJECT *obj, char *bays);                    // 0x467990 (main.cpp)
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
+void DrawHudQuad(int x, int y, int w, int h, int tw, int th, int mat, unsigned int color); // 0x502a60 (hud.h)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+void ViewPoint(VIEWPORT *view, int *x, int *y);              // 0x52ced0
+void ViewPointInv(VIEWPORT *view, int *x, int *y);           // 0x52cf20
+void DrawFontText(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6cd0
+void DrawFontText2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0
+void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
+void DrawViewLine(VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d600
+}
+#define FARPFONT(n) ((GAMEFONT *)((char *)g_GameFonts + (n) * 0x18))
+
+// The colour of an item of the FARP: on or grayed.
+#define FARPON(on) ((on) ? g_FarpColor : g_FarpGrayed)
+
+// 0x446fc0: draws the menu of the FARP: its frame, its pieces (the fuel,
+// the bays, the hard points of the helicopter and what they hold), the
+// options (the selected one in the highlight colour, the ones that the
+// server does not allow grayed), the instruction, the accept option with
+// its hot key underlined and the counts of the weapons. 0 when it is not
+// open or has no model.
+// near: retail keeps g_FarpHighlight in ebx in the loop of the hard
+// points, and the order of the tests of the options.
+int FarpDrawMenu(void)
+{
+    int x0;
+    int y0;
+    int w;
+    int h;
+    int sx;
+    int sy;
+    int n;
+    int i;
+    int dw;
+    int dh;
+    int tw;
+    int th;
+    int sw;
+    int sh;
+    unsigned int color;
+    int *m;
+    char *str;
+    int x;
+    int y;
+    int x2;
+    int y2;
+    char text[64];
+
+    if (!g_817644)
+        return 0;
+    Hook467990(g_PlayerState.player, g_817348);
+    x0 = g_FarpPosX;
+    y0 = g_FarpPosY;
+    w = g_FarpSizeX;
+    h = g_FarpSizeY;
+    DrawTextBox3(&g_Viewport, x0 - 0x14, y0 - 0x14, x0 + w + 0x28, y0 + h + 0x28, "Farp", 0xff);
+    m = g_FarpModels[0];
+    if (!m[0])
+        return 0;
+    DrawHudQuad(x0, y0, m[1], m[2], w, h, m[0], g_FarpColor);
+    sx = FixedDiv(w, m[1]);
+    sy = FixedDiv(h, m[2]);
+    if (!*(int *)g_817348 || !g_817450[4])
+        n = 6;
+    else {
+        m = g_FarpModels[8];
+        dw = FixedMul(sx, m[1]);
+        dh = FixedMul(sy, m[2]);
+        x = x0 + FixedMul(sx, g_FarpIconX[14]);
+        y = y0 + FixedMul(sy, g_FarpIconY[14]);
+        DrawHudQuad(x, y, m[1], m[2], dw, dh, m[0], g_FarpColor);
+        n = 14;
+    }
+    m = g_FarpModels[5];
+    dw = FixedMul(sx, m[1]);
+    dh = FixedMul(sy, m[2]);
+    x = x0 + FixedMul(sx, g_FarpIconX[7]);
+    y = y0 + FixedMul(sy, g_FarpIconY[7]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[1]));
+    x = x0 + FixedMul(sx, g_FarpIconX[8]);
+    y = y0 + FixedMul(sy, g_FarpIconY[8]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[2]));
+    x = x0 + FixedMul(sx, g_FarpIconX[9]);
+    y = y0 + FixedMul(sy, g_FarpIconY[9]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[3]));
+    m = g_FarpModels[6];
+    dw = FixedMul(sx, m[1]);
+    dh = FixedMul(sy, m[2]);
+    x = x0 + FixedMul(sx, g_FarpIconX[10]);
+    y = y0 + FixedMul(sy, g_FarpIconY[10]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[1]));
+    x = x0 + FixedMul(sx, g_FarpIconX[11]);
+    y = y0 + FixedMul(sy, g_FarpIconY[11]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[2]));
+    x = x0 + FixedMul(sx, g_FarpIconX[12]);
+    y = y0 + FixedMul(sy, g_FarpIconY[12]);
+    DrawHudQuad(x, y,
+        m[1], m[2], dw, dh, m[0], FARPON(g_817450[3]));
+    color = FARPON(g_817450[4]);
+    m = g_FarpModels[7];
+    dw = FixedMul(sx, m[1]);
+    dh = FixedMul(sy, m[2]);
+    x = x0 + FixedMul(sx, g_FarpIconX[13]);
+    y = y0 + FixedMul(sy, g_FarpIconY[13]);
+    DrawHudQuad(x, y, m[1], m[2], dw, dh, m[0], color);
+    for (i = 0; i < n; i++) {
+        switch (g_FarpHardPoints[i]) {
+        case 1:
+            m = g_FarpModels[3];
+            color = g_817450[2] ? g_FarpHighlight : g_FarpGrayed;
+            break;
+        case 3:
+            m = g_FarpModels[2];
+            color = g_817450[1] ? g_FarpHighlight : g_FarpGrayed;
+            break;
+        case 5:
+            m = g_FarpModels[4];
+            color = g_817450[3] ? g_FarpHighlight : g_FarpGrayed;
+            break;
+        default:
+            continue;
+        }
+        if (m) {
+            dw = FixedMul(sx, m[1]);
+            dh = FixedMul(sy, m[2]);
+            x = x0 + FixedMul(sx, g_FarpArmX[i]);
+            y = y0 + FixedMul(sy, g_FarpArmY[i]);
+            DrawHudQuad(x, y, m[1], m[2], dw, dh, m[0], color);
+        }
+    }
+    m = g_FarpModels[1];
+    sw = FixedMul(sx, m[1]);
+    sh = FixedMul(sy, m[2]);
+    for (i = 0; i < 7; i++) {
+        x = x0 + FixedMul(sx, g_FarpIconX[i]);
+        y = y0 + FixedMul(sy, g_FarpIconY[i]);
+        color = g_FarpFontColor;
+        if (i == g_81734c) {
+            color = g_FarpHighlight;
+            DrawHudQuad(x, y, m[1], m[2], sw, sh, m[0], g_FarpHighlight);
+        }
+        sprintf(text, "fp_Opt%1d", i + 1);
+        str = MenuText("farp", text);
+        if (i == 1) {
+            if (!g_817450[1])
+                color = g_FarpGrayed;
+        } else if (i == 2) {
+            if (!g_817450[2])
+                color = g_FarpGrayed;
+        } else if (i == 3) {
+            if (!g_817450[3])
+                color = g_FarpGrayed;
+        } else if (i == 4) {
+            if (!g_817450[4])
+                color = g_FarpGrayed;
+        } else if (i == 5) {
+            if (!g_817450[1] || !g_817450[2] || !g_817450[3])
+                color = g_FarpGrayed;
+        } else if (i == 6) {
+            if (!g_817450[1] || !g_817450[2] || !g_817450[3] || !g_817450[4])
+                color = g_FarpGrayed;
+        }
+        x += 0x1e;
+        ViewPoint(&g_Viewport, &x, &y);
+        DrawFontText(FARPFONT(2), x, y, str, color, 0);
+    }
+    color = g_FarpFontColor;
+    x = x0 + FixedMul(sx, g_FarpIconX[16]);
+    y = y0 + FixedMul(sy, g_FarpIconY[16]);
+    str = MenuText("farp", "Fp_instruct");
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText(FARPFONT(1), x, y, str, color, 0);
+    if (g_81734c == 7)
+        color = g_FarpHighlight;
+    x = x0 + FixedMul(sx, g_FarpIconX[15]);
+    y = y0 + FixedMul(sy, g_FarpIconY[15]);
+    str = MenuText("farp", "fp_accept");
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(FARPFONT(2), x, y, str, color, 0);
+    TextSize(str, FARPFONT(2), &tw, &th);
+    text[0] = str[0];
+    text[1] = 0;
+    TextSize(text, FARPFONT(2), &x2, &y2);
+    x -= tw / 2;
+    y2 += y;
+    x2 += x;
+    y = y2;
+    ViewPointInv(&g_Viewport, &x, &y);
+    ViewPointInv(&g_Viewport, &x2, &y2);
+    x += 2;
+    x2 += 2;
+    y2 -= 5;
+    y -= 5;
+    ViewPoint(&g_Viewport, &x, &y);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    DrawViewLine(&g_Viewport, x, y, 0, x2, y, 0, color);
+    sprintf(text, "%d", g_FarpCounts[0]);
+    x = x0 + FixedMul(sx, g_FarpHydra[0]);
+    y = y0 + FixedMul(sy, g_FarpHydra[1]);
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(FARPFONT(2), x, y, text, g_817450[1] ? g_FarpHighlight : g_FarpGrayed, 0);
+    sprintf(text, "%d", g_FarpCounts[1]);
+    x = x0 + FixedMul(sx, g_FarpStinger[0]);
+    y = y0 + FixedMul(sy, g_FarpStinger[1]);
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(FARPFONT(2), x, y, text, g_817450[2] ? g_FarpHighlight : g_FarpGrayed, 0);
+    sprintf(text, "%d", g_FarpCounts[2]);
+    x = x0 + FixedMul(sx, g_FarpHellfire[0]);
+    y = y0 + FixedMul(sy, g_FarpHellfire[1]);
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(FARPFONT(2), x, y, text, g_817450[3] ? g_FarpHighlight : g_FarpGrayed, 0);
+    sprintf(text, "%d", g_FarpCounts[3]);
+    x = x0 + FixedMul(sx, g_FarpHardPoint[0]);
+    y = y0 + FixedMul(sy, g_FarpHardPoint[1]);
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(FARPFONT(2), x, y, text, g_FarpHighlight, 0);
+    return 1;
 }
 
 // Sends the state of the player's object to the server.
@@ -337,6 +587,296 @@ int FarpBays5(OBJECT *obj, int how)
         } else
             return 0;
     }
+    return 1;
+}
+
+// The loadouts of the options 5 and 6 of the FARP menu (14 bays).
+int g_FarpLoadout5[14] = { 3, 3, 1, 1, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0 }; // 0x626168
+int g_FarpLoadout6[14] = { 3, 3, 1, 1, 5, 5, 3, 3, 1, 1, 3, 3, 5, 5 }; // 0x6261a0
+
+extern int g_WingSound;                                      // 0xa02010 (dbf.cpp), the sound of the menu
+extern int g_Snd_FARP_INCDEC;                                // 0xa02014 (dbf.cpp)
+extern "C" {
+void ClearBays(OBJECT *obj);                                 // 0x43ad70 (helicopter.cpp)
+int SetWings(OBJECT *obj, int keep);                         // 0x43b030 (helicopter.cpp)
+void ResetCommands(void);                                    // 0x462230 (overlay.cpp)
+void Screenshot(void);                                       // 0x4b8360 (gameloop.cpp)
+void PlaySoundVolume(int sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
+}
+
+// A change of the FARP menu: its sound, then the end of the key.
+#define FARPDONE(sound)                                         \
+    {                                                           \
+        PlaySoundVolume(sound, &obj->pos, 0xff);                \
+        ResetCommands();                                        \
+        return 1;                                               \
+    }
+
+// 0x448130: a key in the FARP menu (when it is open): the options 1..8
+// (the keys 0x151..0x158), up and down (0x150, 0x14f), more and less
+// (0x14d, 0x14c), select (0x14e), clear (0x14b), close (0x14a, 0x15)
+// and the screenshot (2). Retail bug: the key of option 1 (0x152) tests
+// the setting of option 2. The select key plays its sound two times.
+// near: retail pushes ebx and edi after the first tests, and repeats the
+// end of more cases.
+extern "C" int FarpMenuKey(int key, int b, int c, int d, int e)
+{
+    OBJECT *obj = g_PlayerState.player;
+
+    if (!g_9f2194)
+        return 0;
+    if (!g_817644)
+        return 0;
+    if (obj->flags & 4) {
+        g_817644 = 0;
+        g_CmdFilter = 0;
+        return 0;
+    }
+    switch (key) {
+    case 2:
+        Screenshot();
+        ResetCommands();
+        return 1;
+    case 0x15:
+    case 0x14a:
+        RearmHeli(obj);
+        FarpLand(obj);
+        SaveBays(obj, (struct BAYSAVE *)g_817348);
+        ResetCommands();
+        return 1;
+    case 0x14b:
+        ClearBays(obj);
+        PlaySoundVolume(g_WingSound, &obj->pos, 0xff);
+        break;
+    case 0x14c:
+        switch (g_81734c) {
+        case 1:
+            if (FarpBays(obj, -1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 2:
+            if (FarpBays1(obj, -1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 3:
+            if (FarpBays5(obj, -1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 4:
+            if (*(int *)g_817348 && g_ServerInfo.aircfg[4]) {
+                SetWings(obj, 0);
+                FARPDONE(g_Snd_FARP_INCDEC);
+            }
+            break;
+        }
+        break;
+    case 0x14d:
+        switch (g_81734c) {
+        case 1:
+            if (FarpBays(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 2:
+            if (FarpBays1(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 3:
+            if (FarpBays5(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 4:
+            if (!*(int *)g_817348 && g_ServerInfo.aircfg[4]) {
+                SetWings(obj, 0);
+                FARPDONE(g_Snd_FARP_INCDEC);
+            }
+            break;
+        case 7:
+            RearmHeli(obj);
+            PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            FarpLand(obj);
+            SaveBays(obj, (struct BAYSAVE *)g_817348);
+            ResetCommands();
+            return 1;
+        }
+        break;
+    case 0x14e:
+        switch (g_81734c) {
+        case 1:
+            if (FarpBays(obj, 1))
+                PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            break;
+        case 2:
+            if (FarpBays1(obj, 1))
+                PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            break;
+        case 3:
+            if (FarpBays5(obj, 1))
+                PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            break;
+        case 4:
+            if (g_ServerInfo.aircfg[4]) {
+                SetWings(obj, 0);
+                PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            }
+            break;
+        case 5:
+            LoadBays(obj, g_FarpLoadout5);
+            RearmHeli(obj);
+            PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            break;
+        case 6:
+            LoadBays(obj, g_FarpLoadout6);
+            RearmHeli(obj);
+            PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            break;
+        case 7:
+            RearmHeli(obj);
+            PlaySoundVolume(g_Snd_FARP_INCDEC, &obj->pos, 0xff);
+            FarpLand(obj);
+            SaveBays(obj, (struct BAYSAVE *)g_817348);
+            break;
+        default:
+            LoadBays(obj, g_FarpBays);
+            RearmHeli(obj);
+            FarpLand(obj);
+            break;
+        }
+        FARPDONE(g_Snd_FARP_INCDEC);
+    case 0x14f:
+        if (++g_81734c > 7)
+            g_81734c = 0;
+        if (!g_817450[1] && g_81734c == 1)
+            g_81734c = 2;
+        if (!g_817450[2] && g_81734c == 2)
+            g_81734c = 3;
+        if (!g_817450[3] && g_81734c == 3)
+            g_81734c = 4;
+        if (!g_817450[4] && g_81734c == 4)
+            g_81734c = 5;
+        if ((!g_817450[1] || !g_817450[2] || !g_817450[3]) && g_81734c == 5)
+            g_81734c = 6;
+        if ((!g_817450[1] || !g_817450[2] || !g_817450[3] || !g_817450[4]) && g_81734c == 6)
+            g_81734c = 7;
+        FARPDONE(g_WingSound);
+    case 0x150:
+        if (--g_81734c < 0)
+            g_81734c = 7;
+        if ((!g_817450[1] || !g_817450[2] || !g_817450[3] || !g_817450[4]) && g_81734c == 6)
+            g_81734c = 5;
+        if ((!g_817450[1] || !g_817450[2] || !g_817450[3]) && g_81734c == 5)
+            g_81734c = 4;
+        if (!g_817450[4] && g_81734c == 4)
+            g_81734c = 3;
+        if (!g_817450[3] && g_81734c == 3)
+            g_81734c = 2;
+        if (!g_817450[2] && g_81734c == 2)
+            g_81734c = 1;
+        if (!g_817450[1] && g_81734c == 1)
+            g_81734c = g_817450[1];
+        FARPDONE(g_WingSound);
+    case 0x151:
+        if (g_81734c == 0) {
+            LoadBays(obj, g_FarpBays);
+            RearmHeli(obj);
+            FarpLand(obj);
+            ResetCommands();
+            return 1;
+        }
+        g_81734c = 0;
+        FARPDONE(g_WingSound);
+    case 0x152:
+        if (!g_817450[2])
+            break;
+        if (g_81734c == 1) {
+            if (FarpBays(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        }
+        g_81734c = 1;
+        FARPDONE(g_WingSound);
+    case 0x153:
+        if (!g_817450[2])
+            break;
+        if (g_81734c == 2) {
+            if (FarpBays1(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        }
+        g_81734c = 2;
+        FARPDONE(g_WingSound);
+    case 0x154:
+        if (!g_817450[3])
+            break;
+        if (g_81734c == 3) {
+            if (FarpBays5(obj, 1))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        }
+        g_81734c = 3;
+        FARPDONE(g_WingSound);
+    case 0x155:
+        if (!g_817450[4])
+            break;
+        if (g_81734c == 4) {
+            if (g_ServerInfo.aircfg[4]) {
+                SetWings(obj, 0);
+                FARPDONE(g_Snd_FARP_INCDEC);
+            }
+            break;
+        }
+        g_81734c = 4;
+        FARPDONE(g_WingSound);
+    case 0x156:
+        if (!g_817450[2] || !g_817450[1] || !g_817450[3])
+            break;
+        if (g_81734c == 5) {
+            LoadBays(obj, g_FarpLoadout5);
+            RearmHeli(obj);
+            FARPDONE(g_Snd_FARP_INCDEC);
+        }
+        g_81734c = 5;
+        FARPDONE(g_WingSound);
+    case 0x157:
+        if (!g_817450[2] || !g_817450[1] || !g_817450[3] || !g_817450[4])
+            break;
+        if (g_81734c == 6) {
+            LoadBays(obj, g_FarpLoadout6);
+            RearmHeli(obj);
+            FARPDONE(g_Snd_FARP_INCDEC);
+        }
+        g_81734c = 6;
+        FARPDONE(g_WingSound);
+    case 0x158:
+        switch (g_81734c) {
+        case 0:
+        case 5:
+        case 6:
+        case 7:
+            ClearBays(obj);
+            PlaySoundVolume(g_WingSound, &obj->pos, 0xff);
+            break;
+        case 1:
+            if (FarpBays(obj, 0))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 2:
+            if (FarpBays1(obj, 0))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 3:
+            if (FarpBays5(obj, 0))
+                FARPDONE(g_Snd_FARP_INCDEC);
+            break;
+        case 4:
+            if (g_ServerInfo.aircfg[4]) {
+                SetWings(obj, 0);
+                FARPDONE(g_Snd_FARP_INCDEC);
+            }
+            break;
+        }
+        break;
+    }
+    ResetCommands();
     return 1;
 }
 

@@ -423,7 +423,7 @@ int Hook467ac0(void)
 // 0x467ad0
 int Hook467ad0(int a, int b, int c, int d, int e)
 {
-    if (Unknown448130(a, b, c, d, e))
+    if (FarpMenuKey(a, b, c, d, e))
         return 1;
     if (WingmanMenuKey(a, b, c, d, e))
         return 1;

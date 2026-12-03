@@ -12,6 +12,7 @@
 #include "ai.h"
 #include "session.h"
 #include "player.h"
+#include "ammodef.h"
 
 // The 64 timers of the scripts (0x40 bytes each, 0x714440).
 struct SCRIPTTIMER {
@@ -1238,6 +1239,241 @@ void SquibUpdate(OBJECT *obj, int event, int arg)
         }
     }
     obj->delay = 0x7ffffff;
+}
+
+struct HITRAY2;
+// A line through the objects (client.h's RAY, 0x70 bytes).
+struct SQUIBRAY {
+    VECTOR start;                               // +0x00
+    VECTOR end;                                 // +0x0c
+    VECTOR dir;                                 // +0x18
+    int len;                                    // +0x24
+    VECTOR min;                                 // +0x28
+    VECTOR max;                                 // +0x34
+    int unknown40;                              // +0x40
+    OBJECT *from;                               // +0x44
+    OBJECT *to;                                 // +0x48
+    OBJECT *fromholder;                         // +0x4c
+    OBJECT *toholder;                           // +0x50
+    int faceflags;                              // +0x54
+    int facekind;                               // +0x58
+    int hit;                                    // +0x5c
+    int t;                                      // +0x60
+    int index;                                  // +0x64
+    int part;                                   // +0x68
+    int unknown6c;                              // +0x6c
+};
+extern "C" {
+void RandomSpread(int *x, int *y, int spread);               // 0x48e250 (rounds.cpp)
+int MakeRay(SQUIBRAY *ray, VECTOR *a, VECTOR *b, int h);          // 0x468cb0 (main.cpp)
+int Unknown543350(VECTOR *a, VECTOR *b, VECTOR *out);        // 0x543350 (tiles.cpp)
+int GroundHeight(int x, int y);                              // 0x5409a0 (polytrnmp.cpp)
+int RayWater(SQUIBRAY *ray);                                      // 0x41a690 (sight.cpp)
+int Unknown4c42d0(OBJECT *objs, int n, SQUIBRAY *ray, int flag);  // 0x4c42d0 (scan.cpp)
+int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
+int RoundDamage(OBJECT *r, OBJECT *obj, HITRAY2 *hit);       // 0x4907e0 (rounds.cpp)
+int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
+}
+extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
+extern int g_b63374;                                         // 0xb63374, the height of the water
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
+
+// The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
+struct SQUIBSOUND {
+    OBJECT *obj;                                // +0x00
+    int sound;                                  // +0x04
+    VECTOR *pos;                                // +0x08
+    VECTOR *vel;                                // +0x0c
+    int channel;                                // +0x10
+    int count;                                  // +0x14
+    int volume;                                 // +0x18
+    short unknown1c;                            // +0x1c
+};
+extern "C" void PlayDialog(SQUIBSOUND *sound);               // 0x4bda00 (dbf.cpp)
+
+// The nearest hit of the line of a squib (a RAY and the hit).
+struct SQUIBHIT {
+    SQUIBRAY ray;                                    // +0x00
+    int hit;                                    // +0x70
+    int t;                                      // +0x74
+    int index;                                  // +0x78
+    int part;                                   // +0x7c
+    int unknown80;                              // +0x80
+};
+
+#define SQUIB_HIT(h, r)                                         \
+    {                                                           \
+        (r).end.x = FixedMul(best, dir.x) + (r).start.x;        \
+        (r).end.y = FixedMul(best, dir.y) + (r).start.y;        \
+        (r).end.z = FixedMul(best, dir.z) + (r).start.z;        \
+        (h).ray.start = (r).start;                              \
+        (h).ray.end = (r).end;                                  \
+        (h).ray.dir = (r).dir;                                  \
+        (h).ray.len = (r).len;                                  \
+        (h).ray.faceflags = (r).faceflags;                      \
+        (h).ray.facekind = (r).facekind;                        \
+        (h).hit = 1;                                            \
+        (h).t = (r).t;                                          \
+        (h).index = (r).index;                                  \
+        (h).part = (r).part;                                    \
+        (h).unknown80 = (r).unknown6c;                  \
+    }
+
+// 0x43ff30 ("squib"): the frame of the copy of a squib: for each step of
+// its time, a line from its place along its direction (with a random
+// spread) to the terrain, the water and the objects; the effect and the
+// sound of the nearest hit, the damage to an object; then the next step
+// of the curve. At the last step it frees the copy and kills its target.
+// near: registers (obj in esi) and the order of the copies of the hit.
+void SquibMove(OBJECT *obj)
+{
+    SQUIB *s = (SQUIB *)&obj->doormask;
+    AMMODEF *ad;
+    WEAPONDEF *weapon;
+    int time;
+    int best;
+    int kind;
+    int mat;
+    int facekind;
+    int target;
+    int snd;
+    int dz;
+    int dh;
+    int rx;
+    int ry;
+    AMMOEFFECT *e;
+    VECTOR dir;
+    VECTOR end;
+    SQUIBRAY ray;
+    SQUIBHIT hit;
+    MATRIX m;
+
+    if (!OBJ_FIELD(obj, int, 0x150))
+        return;
+    ad = &g_AmmoDefs[OBJ_FIELD(obj, short, 0xf4)];
+    time = g_Frame - s->start;
+    weapon = s->weapon;
+    while (time && time >= s->speed) {
+        memset(&hit, 0, sizeof(SQUIBRAY));
+        IdentityMatrix(&m);
+        dir = s->dir;
+        RandomSpread(&rx, &ry, s->unknown14);
+        RotateMatrix(&m, rx, ry, 0);
+        TransformPoint(&m, &dir, &dir);
+        end.x = s->from.x + dir.x * 100;
+        end.y = s->from.y + dir.y * 100;
+        end.z = s->from.z + dir.z * 100;
+        MakeRay(&ray, &s->from, &end, 0);
+        ray.from = obj;
+        best = Length3(end.x - ray.start.x, end.y - ray.start.y, end.z - ray.start.z);
+        kind = -1;
+        if (Unknown543350(&ray.start, &ray.end, &end) != 1) {
+            if (best > ray.len) {
+                dh = GroundHeight(ray.end.x, ray.end.y);
+                if (ray.end.z < dh) {
+                    dz = ray.start.z > ray.end.z ? ray.start.z - ray.end.z : ray.end.z - ray.start.z;
+                    if (dz <= 0x1999)
+                        best = 100;
+                    else {
+                        dh = ray.start.z > dh ? ray.start.z - dh : dh - ray.start.z;
+                        best = FixedMul(ray.len, FixedDiv(dh, dz));
+                    }
+                }
+            }
+            kind = 0;
+        }
+        if (g_b63374 && !RayWater(&ray) && ray.t < best) {
+            best = ray.t;
+            kind = 4;
+            SQUIB_HIT(hit, ray);
+        }
+        if (!Unknown4c42d0(g_Objects, g_NumObjects, &ray, 1) && ray.t <= best) {
+            best = ray.t;
+            kind = 3;
+            facekind = ray.facekind;
+            SQUIB_HIT(hit, ray);
+        }
+        if (!Unknown4c42d0(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            kind = 1;
+            facekind = ray.facekind;
+            SQUIB_HIT(hit, ray);
+        }
+        if (!Unknown4c42d0(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            kind = 2;
+            facekind = ray.facekind;
+            SQUIB_HIT(hit, ray);
+        }
+        if (kind == -1)
+            mat = 0;
+        else {
+            switch (kind) {
+            case 0:
+                mat = TerrainTypeAt(end.x, end.y) + 4;
+                break;
+            case 1:
+            case 2:
+                end = ray.end;
+                mat = facekind + 4;
+                break;
+            case 3:
+                end = ray.end;
+                mat = facekind + 4;
+                if (hit.hit)
+                    RoundDamage(obj, &g_Objects[hit.index], (HITRAY2 *)&hit);
+                break;
+            case 4:
+                end = ray.end;
+                mat = 11;
+                break;
+            }
+            if (mat) {
+                e = &ad->effects[mat];
+                if (e->sound) {
+                    PARTICLE p;
+                    memset(&p, 0, sizeof(p));
+                    p.pos = end;
+                    p.dir = dir;
+                    p.type = 2;
+                    p.particle = e->sound;
+                    SpawnParticle(&p, 0);
+                }
+                snd = (int)ad->effects[mat].particle;
+                if (snd)
+                    PlaySound3(snd, &end, 0);
+            }
+        }
+        s->from.x += s->step.x;
+        s->from.y += s->step.y;
+        s->from.z += s->step.z;
+        time -= s->speed;
+        if (s->steps-- == 0) {
+            target = s->target;
+            FreeObject(obj);
+            if (target)
+                KillObjectId(target);
+            else if (weapon && weapon->sound2)
+                PlaySoundDelayed((void *)weapon->sound2, &s->mid, obj);
+        } else {
+            snd = weapon ? OBJ_FIELD(weapon->actions[2], int, 0x0c) : ad->unknown50;
+            if (snd)
+                PlaySoundDelayed((void *)snd, &s->mid, obj);
+        }
+    }
+    s->start = g_Frame - time;
+    if (g_Unknowna0224c && weapon && weapon->sound1) {
+        SQUIBSOUND snd;
+        snd.obj = obj;
+        snd.sound = weapon->sound1;
+        snd.pos = &s->mid;
+        snd.vel = 0;
+        snd.channel = 0;
+        snd.count = 10;
+        snd.volume = 0x10000;
+        snd.unknown1c = -1;
+        PlayDialog(&snd);
+    }
 }
 
 // 0x440900: puts the object of an identifier (a soldier or a static
