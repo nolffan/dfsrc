@@ -4,6 +4,7 @@
 // (couri20b.fnt). Reconstructed for dfsrc from dfbhd.exe
 // (0x4ed580..0x4efd52). The name of the file is ours.
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -961,11 +962,24 @@ void CLetterbox::Save()
 }
 
 // A move of the camera between two places (vtable 0x611a70, type 10).
+// How a camera of a move follows objects (0x3c bytes).
+struct CAMSPEC {
+    int posmode;                                // +0x00, 1: at the object + offset; 2: offset in its frame
+    int unknown04;
+    OBJECT *posobj;                             // +0x08
+    VECTOR offset;                              // +0x0c
+    int angmode;                                // +0x18, 1: its angles + angle; 2: looks at it; 3: shakes
+    int unknown1c;
+    OBJECT *angobj;                             // +0x20
+    VECTOR angle;                               // +0x24
+    VECTOR amp;                                 // +0x30, the angles of mode 2, the shake of mode 3
+};
+
 class CCameraMove : public CActor {
 public:
     int camera;                                 // +0x020
-    char name1[0x3c];                           // +0x024
-    char name2[0x3c];                           // +0x060
+    CAMSPEC spec1;                              // +0x024, of the camera at the start
+    CAMSPEC spec2;                              // +0x060, at the end
     CINECAMERA from;                            // +0x09c
     CINECAMERA to;                              // +0x0f4
     CINECAMERA cur;                             // +0x14c
@@ -980,6 +994,7 @@ public:
     void Load() {}
     void Start() {}
     void Update();                                               // 0x4f19a0
+    void Place(PLACE *out, CAMSPEC *spec);                       // 0x4f16f0
     void Draw() {}
     void End() {}
     void Free() {}
@@ -1001,12 +1016,12 @@ CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CIN
         this->length = length - skip;
     }
     this->camera = camera;
-    memset(this->name1, 0, sizeof(this->name1));
-    memset(this->name2, 0, sizeof(this->name2));
+    memset(&spec1, 0, sizeof(spec1));
+    memset(&spec2, 0, sizeof(spec2));
     if (name1)
-        memcpy(this->name1, name1, sizeof(this->name1));
+        memcpy(&spec1, name1, sizeof(spec1));
     if (name2)
-        memcpy(this->name2, name2, sizeof(this->name2));
+        memcpy(&spec2, name2, sizeof(spec2));
     this->from = *from;
     this->to = *to;
     cur = *from;
@@ -1016,6 +1031,157 @@ CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CIN
     unknown1b4 = 0;
     unknown1b8 = 0;
     scene = 1;
+}
+
+// The tables of the waves (rstream1.cpp); its destructor is not inlined
+// here (a folded empty function).
+class CWaveTables {
+public:
+    unsigned char table[11][0x100];
+    CWaveTables();                                              // 0x536b20
+    ~CWaveTables();                                             // (0x5382e0)
+    int Value(int wave, int phase);                             // 0x536dc0
+};
+extern "C" {
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+}
+#define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))
+
+// 0x4f16f0: the place of a camera of the move from its spec (its object
+// and the mode of its position and of its angles). near: retail keeps
+// the flags of the object in a register; the shakes add, ours subtract a
+// negated product.
+void CCameraMove::Place(PLACE *out, CAMSPEC *spec)
+{
+    VECTOR v;
+    MATRIX m;
+    int dx, dy, dz;
+    int s, c;
+    OBJECT *obj;
+    int mode;
+
+    mode = spec->posmode;
+    obj = spec->posobj;
+    if (mode && obj) {
+        if (mode == 1) {
+            out->pos.x = obj->pos.x + spec->offset.x;
+            out->pos.y = obj->pos.y + spec->offset.y;
+            out->pos.z = obj->pos.z + spec->offset.z;
+        } else if (mode == 2) {
+            v.x = -spec->offset.x;
+            v.y = -spec->offset.y;
+            v.z = spec->offset.z;
+            if (obj->flags & 0x80000) {
+                TransformPoint(OBJMATRIX(obj), &v, &out->pos);
+            } else {
+                PlaceMatrix(&m, &obj->place);
+                TransformPoint(&m, &v, &out->pos);
+            }
+        }
+    }
+    mode = spec->angmode;
+    obj = spec->angobj;
+    if (!mode || !obj)
+        return;
+    if (mode == 1) {
+        out->angle.x = obj->angle.x + spec->amp.x;
+        out->angle.y = obj->angle.y + spec->amp.y;
+        out->angle.z = obj->angle.z + spec->amp.z;
+        return;
+    }
+    if (mode == 2) {
+        dx = obj->pos.x - cur.place.pos.x;
+        dy = obj->pos.y - cur.place.pos.y;
+        dz = obj->pos.z - cur.place.pos.z;
+        out->angle.x = spec->amp.x - (int)(atan2((double)dy, (double)dx) * -683565275.5764316);
+        SinCos(out->angle.x, &s, &c);
+        dx = FixedMul22(dx, c) + FixedMul22(dy, s);
+        out->angle.y = spec->amp.y - (int)(atan2((double)dz, (double)dx) * -683565275.5764316);
+        out->angle.z = spec->amp.z;
+        return;
+    }
+    if (mode == 3) {
+        CWaveTables w;
+
+        out->angle.x = spec->angle.x + (int)((float)(w.Value(7, g_CinemaTime % 0xffff) - 0x8000) * spec->amp.x * (1.0f / 32768));
+        out->angle.y = spec->angle.y + (int)((float)(w.Value(7, (g_CinemaTime + 20000) % 0xffff) - 0x8000) * spec->amp.y * (1.0f / 32768));
+        out->angle.z = spec->angle.z + (int)((float)(w.Value(7, (g_CinemaTime + 40000) % 0xffff) - 0x8000) * spec->amp.z * (1.0f / 32768));
+    }
+}
+
+// The rotations of fixmath.cpp.
+struct MATRIX3F {
+    float m[3][3];
+};
+struct QUAT {
+    float x, y, z, w;
+    QUAT();                                                     // 0x560470
+};
+extern "C" {
+void QuatToMatrix3(float *q, MATRIX3F *m);                   // 0x560480
+void MatrixToQuat3(MATRIX3F *m, float *q);                   // 0x560550
+void QuatSlerp(float *from, float *to, float t, float *res); // 0x5606d0
+void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z); // 0x5608d0
+void Matrix3ToAngles(MATRIX3F *m, float *x, float *y, float *z); // 0x560a80
+}
+
+// An angle (0x100000000 is a turn) in degrees.
+static inline float AngleDegrees(unsigned int a)
+{
+    float f = (float)a;
+
+    if (f > 0.0f)
+        return f * 8.381903171539307e-08f;
+    if (f < 0.0f)
+        return f * 8.381903171539307e-08f + 360.0f;
+    return 0.0f;
+}
+
+// 0x4f19a0: the camera between its two places at the part frac of the
+// move (linear, or eased by the kind 1..3); the angles through
+// quaternions. near: ours computes frac * pi + pi as (frac + 1) * pi.
+void CCameraMove::Update()
+{
+    float f;
+    float ax, ay, az;
+    MATRIX3F m1, m2, m3;
+
+    Place(&from.place, &spec1);
+    Place(&to.place, &spec2);
+    switch (unknown1a8) {
+    case 1:
+        f = 1.0f - (float)cos(frac * 1.5707963267948966);
+        break;
+    case 2:
+        f = (float)sin(frac * 1.5707963267948966);
+        break;
+    case 3:
+        f = ((float)cos(frac * 3.141592653589793 + 3.141592653589793) + 1.0f) * 0.5f;
+        break;
+    default:
+        f = frac;
+        break;
+    }
+    cur.place.pos.x = (int)((to.place.pos.x - from.place.pos.x) * f + from.place.pos.x);
+    cur.place.pos.y = (int)((to.place.pos.y - from.place.pos.y) * f + from.place.pos.y);
+    cur.place.pos.z = (int)((to.place.pos.z - from.place.pos.z) * f + from.place.pos.z);
+    QUAT q1, q2, q3;
+    AnglesToMatrix3(&m1, AngleDegrees(from.place.angle.x), AngleDegrees(from.place.angle.y),
+                    AngleDegrees(from.place.angle.z));
+    AnglesToMatrix3(&m2, AngleDegrees(to.place.angle.x), AngleDegrees(to.place.angle.y),
+                    AngleDegrees(to.place.angle.z));
+    MatrixToQuat3(&m1, &q1.x);
+    MatrixToQuat3(&m2, &q2.x);
+    QuatSlerp(&q1.x, &q2.x, f, &q3.x);
+    QuatToMatrix3(&q3.x, &m3);
+    Matrix3ToAngles(&m3, &ax, &ay, &az);
+    cur.place.angle.x = (int)(ax * 11930465.0f);
+    cur.place.angle.y = (int)(ay * 11930465.0f);
+    cur.place.angle.z = (int)(az * 11930465.0f);
+    g_CinemaCameras[camera] = cur;
+    (&g_Unknownb5b02c)[camera] = 1;
 }
 
 // EDITFADE (vtable 0x6119a4): the cut from one camera to another, with
