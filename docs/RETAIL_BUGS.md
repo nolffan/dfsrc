@@ -461,6 +461,10 @@ Sources: `src/dfbhd/`.
 * `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
+* `Unknown4e39e0` (0x4e39e0, `keyremap.cpp`): for the mouse column of the
+  remap list, the selection of a button comes from the line that the
+  button showed before (it reads `unknown2ec` before it sets it), not
+  from the new line.
 
 * `GRMMESH::ParseLine` (0x4f7be0, `eyes.cpp`): the lines "vertex", "tri"
   and "parm" compare the index with `>` against the count, not `>=`. Thus

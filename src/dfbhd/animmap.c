@@ -23,8 +23,20 @@ void GetModelFns(int tag, void **draw, void **before);                          
 void *GetMatrixFn(int tag);                                                        /* 0x48dac0 */
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align);  /* 0x563930 */
 void *fmem_Free(void *p);                                                          /* 0x563a20 */
+void ComputeBones(void *s, float *out);                                            /* 0x418060 */
 
-ANIMMAPS *g_AnimMaps;                                       /* 0x683f08 */
+/* A 4x4 matrix of floats (fixmath.cpp's FMATRIX). */
+typedef struct ANIMMATRIX {
+    float m[16];
+} ANIMMATRIX;
+
+void FTranslation(ANIMMATRIX *m, float x, float y, float z);                       /* 0x55d680 */
+ANIMMATRIX *FMulMatrix(ANIMMATRIX *a, ANIMMATRIX *b);                              /* 0x55d780 */
+
+/* The events of the last frame of an animation (the unknown14 of its
+ * motion: bits that the soldiers test). */
+int g_AnimEvents = 0;                                        /* 0x683f04 */
+ANIMMAPS *g_AnimMaps = 0;                                   /* 0x683f08 */
 
 /* bone.cpp's g_Bones (0x715918): its function at the end of an animation
  * (+0x10); bone.cpp gives it C linkage. */
@@ -1033,6 +1045,274 @@ void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id)
         obj->anims = map->anims;
         map->objs = obj;
     }
+}
+
+/* A part of a model of the game (0x48 bytes, world.h's GMODEL): its
+ * parent and its pivot. */
+typedef struct BONEPART {
+    char unknown00[0x0c];
+    int parent;                                 /* +0x0c */
+    char unknown10[0x1c - 0x10];
+    float x, y, z;                              /* +0x1c */
+    char unknown28[0x48 - 0x28];
+} BONEPART;
+
+typedef struct BONEMODEL {
+    char unknown00[0x10];
+    int count;                                  /* +0x10 */
+    BONEPART *parts;                            /* +0x14 */
+} BONEMODEL;
+
+/* near: the sums of the position: retail adds v, pos, then t (v kept on
+ * the FPU stack); ours adds t, pos, then v (all the forms of the sum give
+ * this order). */
+/* 0x413a40: the matrices of the parts of model from the bones of the anim
+ * object obj: the matrix of each bone, then each part turned about its
+ * pivot and moved by the bone of its parent. Returns the number of
+ * bones. */
+int BoneAnim(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL *model)
+{
+    float v[3];
+    float bones[64][16];
+    float pos[64][3];
+    ANIMMATRIX t;
+    ANIMMATRIX p;
+    int n = 0;
+    int i;
+    int j;
+    ANIMBONE *bone;
+    float *r;
+    float pt[3];
+
+    ComputeBones(obj, bones[0]);
+    bone = ((ANIMDEF *)obj->data)->bones;
+    for (i = 0; i < ((ANIMDEF *)obj->data)->numbones; i++, bone++) {
+        j = bone->index >> 24;
+        r = m[j].m;
+        r[0] = bones[i][0];
+        r[1] = -bones[i][4];
+        r[2] = -bones[i][8];
+        r[4] = -bones[i][1];
+        r[5] = bones[i][5];
+        r[6] = bones[i][9];
+        r[8] = -bones[i][2];
+        r[9] = bones[i][6];
+        r[10] = bones[i][10];
+        r[12] = 0;
+        r[13] = 0;
+        r[14] = 0;
+        r[3] = 0;
+        r[7] = 0;
+        r[11] = 0;
+        r[15] = 1.0f;
+        pos[j][0] = -bones[i][12];
+        pos[j][1] = bones[i][13];
+        pos[j][2] = bones[i][14];
+        n++;
+    }
+    for (i = 0; i < model->count; i++) {
+        pt[0] = model->parts[i].x;
+        pt[1] = model->parts[i].y;
+        pt[2] = model->parts[i].z;
+        FTranslation(&t, -pt[0], -pt[1], -pt[2]);
+        t = *FMulMatrix(&t, &m[i]);
+        if (i) {
+            p = m[model->parts[i].parent];
+            v[0] = pt[0] * p.m[0] + pt[1] * p.m[4] + pt[2] * p.m[8] + p.m[12];
+            v[1] = pt[0] * p.m[1] + pt[1] * p.m[5] + pt[2] * p.m[9] + p.m[13];
+            v[2] = pt[0] * p.m[2] + pt[1] * p.m[6] + pt[2] * p.m[10] + p.m[14];
+            t.m[12] = v[0] + pos[i][0] + t.m[12];
+            t.m[13] = v[1] + t.m[13] + pos[i][1];
+            t.m[14] = v[2] + pos[i][2] + t.m[14];
+        }
+        m[i] = t;
+    }
+    return n;
+}
+
+/* A part of a model (0x80 bytes, model.h's MODEL): its parent and its
+ * pivot in 16.16 fixed point. */
+typedef struct BONEPART2 {
+    char unknown00[0x24];
+    int parent;                                 /* +0x24 */
+    char unknown28[0x34 - 0x28];
+    int x, y, z;                                /* +0x34 */
+    char unknown40[0x80 - 0x40];
+} BONEPART2;
+
+typedef struct BONEMODEL2 {
+    char unknown00[0x48];
+    int count;                                  /* +0x48 */
+    BONEPART2 *parts;                           /* +0x4c */
+} BONEMODEL2;
+
+/* The pivot of a part in the axes of the bones. */
+#define PIVOTX(p) (-((float)(p)->y * (1.0f / 65536)))
+#define PIVOTY(p) ((float)(p)->z * (1.0f / 65536))
+#define PIVOTZ(p) ((float)(p)->x * (1.0f / 65536))
+
+/* near: the sums of the position, as in BoneAnim. */
+/* 0x413ca0: as BoneAnim, for a model whose pivots are in fixed point: each
+ * part is turned about the pivot of its parent. */
+int BoneAnim2(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL2 *model)
+{
+    float v[3];
+    float bones[64][16];
+    float pos[64][3];
+    ANIMMATRIX t;
+    ANIMMATRIX p;
+    int n = 0;
+    int i;
+    int j;
+    ANIMBONE *bone;
+    float *r;
+    float pt[3];
+    int parent;
+    float pv[3];
+
+    ComputeBones(obj, bones[0]);
+    bone = ((ANIMDEF *)obj->data)->bones;
+    for (i = 0; i < ((ANIMDEF *)obj->data)->numbones; i++, bone++) {
+        j = bone->index >> 24;
+        r = m[j].m;
+        r[0] = bones[i][0];
+        r[1] = -bones[i][4];
+        r[2] = -bones[i][8];
+        r[4] = -bones[i][1];
+        r[5] = bones[i][5];
+        r[6] = bones[i][9];
+        r[8] = -bones[i][2];
+        r[9] = bones[i][6];
+        r[10] = bones[i][10];
+        r[12] = 0;
+        r[13] = 0;
+        r[14] = 0;
+        r[3] = 0;
+        r[7] = 0;
+        r[11] = 0;
+        r[15] = 1.0f;
+        pos[j][0] = -bones[i][12];
+        pos[j][1] = bones[i][13];
+        pos[j][2] = bones[i][14];
+        n++;
+    }
+    for (i = 0; i < model->count; i++) {
+        pt[0] = PIVOTX(&model->parts[i]);
+        parent = model->parts[i].parent;
+        pt[1] = PIVOTY(&model->parts[i]);
+        pt[2] = PIVOTZ(&model->parts[i]);
+        pv[0] = PIVOTX(&model->parts[parent]);
+        pv[1] = PIVOTY(&model->parts[parent]);
+        pv[2] = PIVOTZ(&model->parts[parent]);
+        FTranslation(&t, -pv[0], -pv[1], -pv[2]);
+        t = *FMulMatrix(&t, &m[i]);
+        if (i) {
+            p = m[parent];
+            v[0] = pt[0] * p.m[0] + pt[1] * p.m[4] + pt[2] * p.m[8] + p.m[12];
+            v[1] = pt[0] * p.m[1] + pt[1] * p.m[5] + pt[2] * p.m[9] + p.m[13];
+            v[2] = pt[0] * p.m[2] + pt[1] * p.m[6] + pt[2] * p.m[10] + p.m[14];
+            t.m[12] += v[0] + pos[i][0];
+            t.m[13] += v[1] + pos[i][1];
+            t.m[14] += v[2] + pos[i][2];
+        }
+        m[i] = t;
+    }
+    return n;
+}
+
+/* The fields of a soldier that AnimStep reads (object.h's OBJECT). */
+typedef struct ANIMSOLDIER {
+    char unknown00[0x20];
+    int flags;                                  /* +0x20 */
+    char unknown24[0x160 - 0x24];
+    int next;                                   /* +0x160, the animation after this one */
+    int anim;                                   /* +0x164, the animation */
+} ANIMSOLDIER;
+
+/* near: retail inlines AnimMotion for the first channel (both branches)
+ * and calls it for the blended channel; our compiler calls it in the
+ * three places (the inline budget: a smaller AnimMotion is inlined). */
+/* 0x413f30: one frame of the animation of the soldier obj and its anim
+ * object ao: a new animation is blended in (over 13 steps for the walks
+ * and idles, else 9); then the motion of the frame in out (the position
+ * by 32768, the turn, and 0x2000 less the height), and the events of the
+ * frame in g_AnimEvents. */
+void AnimStep(int *out, ANIMOBJ *ao, ANIMSOLDIER *obj)
+{
+    ANIMBLEND *s = (ANIMBLEND *)ao;
+    ANIMSEQ *seq;
+    int steps;
+    int anim;
+    int turn;
+    float w;
+    float iw;
+    ANIMMOVE mb;
+    ANIMMOVE m;
+    ANIMMOVE ma;
+
+    anim = obj->anim;
+    if (anim == 0x1f || anim == 0x20 || anim == 0x21 || anim == 0x1e || anim == 0xf1
+        || anim == 0xef || anim == 0xee || anim == 0xf0)
+        ANIMOBJ_4C(ao) = 0;
+    if (obj->anim != ao->cur) {
+        steps = 9;
+        if (!(obj->flags & 1)) {
+            if (anim == 1 || anim == 0xf || anim == 0x10 || anim == 2 || anim == 3
+                || anim == 0x6c || anim == 0xe || anim == 0xd || anim == 0x46 || anim == 0x47
+                || anim == 0x4c || anim == 0x48 || anim == 0x49 || anim == 0x4a || anim == 0x55
+                || anim == 0x5e || anim == 0x52 || anim == 0x2c || anim == 0x30 || anim == 0x24
+                || anim == 0x25 || anim == 0x2b || anim == 0x28 || anim == 0x27 || anim == 0x29
+                || anim == 0x2a || anim == 0x26 || anim == 0x56 || anim == 0x45 || anim == 0x6e)
+                steps = 13;
+        }
+        seq = ao->anims[anim];
+        ao->anims[anim] = seq->next;
+        BlendAnim(ao, seq->data, steps, 0x1000);
+        ao->cur = obj->anim;
+        ao->seq = seq;
+        ao->data = seq->data;
+    }
+    if (obj->next) {
+        if (!s->b.anim) {
+            if (s->a.flags & 0x20000) {
+                obj->anim = obj->next;
+                obj->next = 0;
+                s->a.flags = s->a.anim->flags & 0xffff;
+            } else
+                s->a.flags |= 0x40000;
+        } else {
+            if (s->b.flags & 0x20000) {
+                obj->anim = obj->next;
+                obj->next = 0;
+                s->b.flags = s->b.anim->flags & 0xffff;
+            } else
+                s->b.flags |= 0x40000;
+        }
+    }
+    StepAnim(s);
+    if (s->b.anim) {
+        w = s->blend;
+        iw = 1.0f - w;
+        AnimMotion(&s->a, &ma);
+        AnimMotion(&s->b, &mb);
+        m.x = ma.x * iw + mb.x * w;
+        m.y = ma.y * iw + mb.y * w;
+        m.z = ma.z * iw + mb.z * w;
+        m.unknown10 = ma.unknown10 * iw + mb.unknown10 * w;
+        m.unknown0c = ma.unknown0c * iw + mb.unknown0c * w;
+        m.unknown14 = mb.unknown14;
+    } else
+        AnimMotion(&s->a, &m);
+    turn = (int)(m.unknown0c * 65536.0f);
+    out[3] = turn;
+    out[4] = 0x2000 - (int)(m.unknown10 * -65536.0f);
+    out[0] = (int)(m.z * 32768.0f);
+    out[1] = (int)(m.x * 32768.0f);
+    out[2] = (int)(m.y * 32768.0f);
+    if (ANIMOBJ_4C(ao))
+        out[2] = turn - ANIMOBJ_4C(ao);
+    ANIMOBJ_4C(ao) = turn;
+    g_AnimEvents = m.unknown14;
 }
 
 /* 0x414560: the motion of the channel c at its time, between two keys.

@@ -19,6 +19,25 @@ struct BONE {
     MATRIX3F rest;                              // +0x40
 };
 
+// A quaternion (x, y, z, w) of fixmath.cpp.
+struct QUAT {
+    float x, y, z, w;
+    QUAT();                                                     // 0x560470
+};
+
+// The rotations of a bone in an animation (0x0c bytes): its keys, and the
+// number of frames from each key to the next.
+struct BONECHAN {
+    unsigned short count;                       // +0x00
+    unsigned short *times;                      // +0x04
+    QUAT *keys;                                 // +0x08
+};
+
+// A point of a bone (0x0c bytes).
+struct BONEPOINT {
+    float x, y, z;
+};
+
 // The header of an animation (a bones file).
 struct ANIM {
     char unknown00[0x08];
@@ -26,8 +45,8 @@ struct ANIM {
     unsigned int unknown0c;                     // +0x0c
     unsigned int flags;                         // +0x10, 2: the bones have points
     unsigned int numbones;                      // +0x14
-    BONE *bones;                                // +0x18
-    char unknown1c[0x20 - 0x1c];
+    BONE *bones;                                // +0x18, then the points of each frame
+    BONECHAN *chans;                            // +0x1c
     char *keys;                                 // +0x20, 8 bytes for each frame
     char unknown24[0x44 - 0x24];
     unsigned int length;                        // +0x44
@@ -70,6 +89,8 @@ void ComputeBones(ANIMSTATE *s, float *out);
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out);    // 0x5607e0
 void TransposeMatrix3(MATRIX3F *m, MATRIX3F *out);           // 0x560b70
 void Matrix3ToMatrix4(MATRIX3F *m, float *out);              // 0x560bd0
+void QuatToMatrix3(float *q, MATRIX3F *m);                   // 0x560480
+void QuatSlerp(float *from, float *to, float t, float *res); // 0x5606d0
 }
 
 // The state of the bones (0x715918). InitBones clears it field by field:
@@ -113,14 +134,100 @@ void InitBones(int n, int rate, BONEFN fn)
         g_BoneFn = fn;
 }
 
-// 0x4171a0 (the bones of one animation), 0x417450 (the blend of two):
-// todo.
-
 // 0x417180
 void FreeBones(void)
 {
     fmem_Free(g_BoneMatrices);
     fmem_Free(g_BonePoints);
+}
+
+// near: retail computes t and stores it before the test of the key, and
+// keeps the channel in ebx; ours computes t in the branch (the permuter
+// did not find the form).
+// 0x4171a0: the matrices of the bones of anim at the time time (0..1):
+// for each bone the two keys of its rotation around the frame, and with
+// flag 2 its point between two frames.
+void AnimBones(ANIM *anim, float time)
+{
+    char *mats = g_BoneMatrices;
+    float *pts = (float *)g_BonePoints;
+    BONECHAN *ch = anim->chans;
+    QUAT q;
+    unsigned int i;
+    unsigned int j;
+    unsigned int frame;
+    unsigned int sum;
+    unsigned int next;
+    unsigned short *times;
+    QUAT *key;
+    float step;
+    float t;
+    int fr;
+    BONEPOINT *p;
+    BONEPOINT *p2;
+
+    if (!(anim->flags & 2)) {
+        for (i = 0; i < anim->numbones; i++) {
+            frame = (unsigned int)(anim->unknown0c * time);
+            step = 1.0f / anim->unknown0c;
+            times = ch->times;
+            key = ch->keys;
+            sum = 0;
+            for (j = 0; j < ch->count; j++) {
+                next = *times + sum;
+                if (next > frame) {
+                    t = (time - sum * step) / (*times * step);
+                    if (key) {
+                        QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
+                        QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+                    }
+                    break;
+                }
+                sum = next;
+                key++;
+                times++;
+            }
+            ch++;
+            mats += 0x30;
+        }
+    } else {
+        for (i = 0; i < anim->numbones; i++) {
+            frame = (unsigned int)(anim->unknown0c * time);
+            step = 1.0f / anim->unknown0c;
+            times = ch->times;
+            key = ch->keys;
+            sum = 0;
+            for (j = 0; j < ch->count; j++) {
+                next = *times + sum;
+                if (next > frame) {
+                    t = (time - sum * step) / (*times * step);
+                    if (key) {
+                        QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
+                        QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+                        if (anim->flags & 2) {
+                            t = anim->unknown0c * time;
+                            fr = (int)t;
+                            t -= fr;
+                            p = (BONEPOINT *)&anim->bones[anim->numbones] + fr * anim->numbones + i;
+                            if (p) {
+                                p2 = p + anim->numbones;
+                                pts[0] = (1.0f - t) * p->x + t * p2->x;
+                                pts[1] = (1.0f - t) * p->y + t * p2->y;
+                                pts[2] = (1.0f - t) * p->z + t * p2->z;
+                            }
+                        }
+                    }
+                    break;
+                }
+                sum = next;
+                key++;
+                times++;
+            }
+            ch++;
+            mats += 0x30;
+            pts += 3;
+        }
+    }
 }
 
 // near: the scheduling of two loads (the same size).

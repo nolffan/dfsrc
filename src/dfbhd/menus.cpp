@@ -90,11 +90,8 @@ void FreeMenuModel(char *name);                              // 0x4d65b0 (menuct
 // The callbacks that no file defines yet (the code at their addresses
 // serves several buttons: the data of the entry tells which).
 extern "C" {
-int Input_remap(BUTTONPRIM *b, int a);                       // 0x4e4a70
 int hostgame_inc(BUTTONPRIM *b, int a);                      // 0x4dd1b0
 int init_3di(BUTTONPRIM *b, int a);                          // 0x4d5ea0
-int init_controls(BUTTONPRIM *b, int a);                     // 0x4e52b0
-int initibrowse(BUTTONPRIM *b, int a);                       // 0x4e21f0
 int pumpctrlremap(BUTTONPRIM *b, int a);                     // 0x4e2a40
 int render_3di(BUTTONPRIM *b, int a);                        // 0x4d57f0
 int wd_button(BUTTONPRIM *b, int a);                         // 0x4e99f0

@@ -130,14 +130,9 @@ dfbhd.exe	retail	 Version = %s
 dfbhd.exe	retail	 invert
 dfbhd.exe	retail	 invert reverse
 dfbhd.exe	retail	 reverse
-dfbhd.exe	retail	!Button %d
 dfbhd.exe	retail	!Emotes
 dfbhd.exe	retail	!FlagCarrier:
 dfbhd.exe	retail	!Gametype:
-dfbhd.exe	retail	!Hat Down
-dfbhd.exe	retail	!Hat Left
-dfbhd.exe	retail	!Hat Right
-dfbhd.exe	retail	!Hat Up
 dfbhd.exe	retail	!Max Players:
 dfbhd.exe	retail	!Missionname:
 dfbhd.exe	retail	!Num Players:
@@ -364,32 +359,6 @@ dfbhd.exe	retail	CPU class: %s ~%iMhz (%i)  with:%s%s%s\n
 dfbhd.exe	retail	CTRLREG=
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
-dfbhd.exe	retail	CVBADBUILD
-dfbhd.exe	retail	CVBADKEY
-dfbhd.exe	retail	CVBADLOAD
-dfbhd.exe	retail	CVBADLOGINCREDENTIALS
-dfbhd.exe	retail	CVBADRANK
-dfbhd.exe	retail	CVBADSPASS
-dfbhd.exe	retail	CVBANNED
-dfbhd.exe	retail	CVBBONLY
-dfbhd.exe	retail	CVCLOSED
-dfbhd.exe	retail	CVINCORRECTPW
-dfbhd.exe	retail	CVLOGINMISMATCH
-dfbhd.exe	retail	CVNEEDPW
-dfbhd.exe	retail	CVNEWVERSION
-dfbhd.exe	retail	CVNOCHARACTER
-dfbhd.exe	retail	CVNOLOGIN
-dfbhd.exe	retail	CVNWTIMEOUT
-dfbhd.exe	retail	CVOLDVERSION
-dfbhd.exe	retail	CVSERVERFULL
-dfbhd.exe	retail	CVSTATCLIENTERR
-dfbhd.exe	retail	CVSTATSERVER
-dfbhd.exe	retail	CVSTATSYASNO
-dfbhd.exe	retail	CVTIMEOUT
-dfbhd.exe	retail	CVUNABLETOCREATE
-dfbhd.exe	retail	CVUNKNOWN
-dfbhd.exe	retail	CVUNKNOWNJOIN
-dfbhd.exe	retail	CVUSERONLINE
 dfbhd.exe	retail	Canned Msg
 dfbhd.exe	retail	Cannot BAN the host player.
 dfbhd.exe	retail	Cannot UNBAN the host player.
@@ -847,10 +816,6 @@ dfbhd.exe	retail	HUDWPNICON
 dfbhd.exe	retail	H_docmnt.tga
 dfbhd.exe	retail	H_flag.tga
 dfbhd.exe	retail	H_roomtd.tga
-dfbhd.exe	retail	Hat_down
-dfbhd.exe	retail	Hat_left
-dfbhd.exe	retail	Hat_right
-dfbhd.exe	retail	Hat_up
 dfbhd.exe	retail	Highest
 dfbhd.exe	retail	HudNz
 dfbhd.exe	retail	HudScn
@@ -882,7 +847,6 @@ dfbhd.exe	retail	Interesting: Player:%s
 dfbhd.exe	retail	Internal assembler error! %d
 dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
-dfbhd.exe	retail	JOYBUTTON
 dfbhd.exe	retail	KeyPress
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_GRENADE
@@ -930,7 +894,6 @@ dfbhd.exe	retail	MAINTAIN_SPEED
 dfbhd.exe	retail	METERS
 dfbhd.exe	retail	METPROTOCOL %ld\r\n
 dfbhd.exe	retail	MF_Light
-dfbhd.exe	retail	MIDDLE
 dfbhd.exe	retail	MOUSE_IN_CTRLREG=
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
@@ -961,7 +924,6 @@ dfbhd.exe	retail	NO_BRIEFING
 dfbhd.exe	retail	NO_CAP
 dfbhd.exe	retail	NULL dcb in AddRound, server state %i
 dfbhd.exe	retail	NULL ptr
-dfbhd.exe	retail	NWBrowser
 dfbhd.exe	retail	NearAtMax
 dfbhd.exe	retail	NearBlind
 dfbhd.exe	retail	NearCoward
@@ -1015,8 +977,6 @@ dfbhd.exe	retail	PLANE
 dfbhd.exe	retail	POSITIONINTERPOLATE
 dfbhd.exe	retail	POSITIONRELATIVE
 dfbhd.exe	retail	PREPARE_FOR_RESTEST
-dfbhd.exe	retail	PRE_CONNECTED
-dfbhd.exe	retail	PRE_VERIFYING
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
 dfbhd.exe	retail	Parent
 dfbhd.exe	retail	PeopleNames
@@ -1148,9 +1108,6 @@ dfbhd.exe	retail	STRCND_SSKB1
 dfbhd.exe	retail	STRCND_SSKBX
 dfbhd.exe	retail	STRCND_YRSSKB1
 dfbhd.exe	retail	STRCND_YRSSKBX
-dfbhd.exe	retail	STRE_CANTHOST
-dfbhd.exe	retail	STRE_NOCREATEHOST
-dfbhd.exe	retail	STRE_NOINITPRO
 dfbhd.exe	retail	STRKEYPRESS_ADVANCED
 dfbhd.exe	retail	STRKEYPRESS_NO
 dfbhd.exe	retail	STRKEYPRESS_RESTART
@@ -1401,13 +1358,11 @@ dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
 dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
 dfbhd.exe	retail	WPIndctr.tga
-dfbhd.exe	retail	WRONGMOD
 dfbhd.exe	retail	Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\nYou may have to reduce video detail settings in the game in order to play the game.\r\nPlease refer to the README.TXT for more information.
 dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	Weapon not found
 dfbhd.exe	retail	Windowed
-dfbhd.exe	retail	XXMiddle
 dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
@@ -1510,10 +1465,6 @@ dfbhd.exe	retail	clipslot
 dfbhd.exe	retail	cloth
 dfbhd.exe	retail	cloud_rgb
 dfbhd.exe	retail	coissue not supported in vertex shaders
-dfbhd.exe	retail	collective_dec
-dfbhd.exe	retail	collective_inc
-dfbhd.exe	retail	collectiveturbo_dec
-dfbhd.exe	retail	collectiveturbo_inc
 dfbhd.exe	retail	collide_sound%d
 dfbhd.exe	retail	color1
 dfbhd.exe	retail	color2
@@ -1544,8 +1495,6 @@ dfbhd.exe	retail	ctrblda
 dfbhd.exe	retail	ctrblda
 dfbhd.exe	retail	ctrbldb
 dfbhd.exe	retail	ctrbldb
-dfbhd.exe	retail	cycleweaponN
-dfbhd.exe	retail	cycleweaponP
 dfbhd.exe	retail	deathfx
 dfbhd.exe	retail	deathtime
 dfbhd.exe	retail	debris_scale
@@ -1594,7 +1543,6 @@ dfbhd.exe	retail	eurhr3c
 dfbhd.exe	retail	experience points: #%ld
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fgrenade
-dfbhd.exe	retail	file://lstartup.htm
 dfbhd.exe	retail	fire_timer
 dfbhd.exe	retail	first_door
 dfbhd.exe	retail	flags\t= %s;\n
@@ -1656,7 +1604,6 @@ dfbhd.exe	retail	husk_swap_at
 dfbhd.exe	retail	husk_swap_at_sec
 dfbhd.exe	retail	huskfinal
 dfbhd.exe	retail	huskshadow
-dfbhd.exe	retail	ibrowse
 dfbhd.exe	retail	ignore
 dfbhd.exe	retail	ignoredmg
 dfbhd.exe	retail	illegal register in index expression
@@ -1970,7 +1917,6 @@ dfbhd.exe	retail	stancecolor_middle
 dfbhd.exe	retail	star_3di
 dfbhd.exe	retail	startrounds
 dfbhd.exe	retail	startup
-dfbhd.exe	retail	startup.htm
 dfbhd.exe	retail	statement expected
 dfbhd.exe	retail	statid
 dfbhd.exe	retail	stone
@@ -2019,9 +1965,7 @@ dfbhd.exe	retail	tracerRate
 dfbhd.exe	retail	trscrch1.tga
 dfbhd.exe	retail	trscrch2.tga
 dfbhd.exe	retail	trscrch3.tga
-dfbhd.exe	retail	turn_left
 dfbhd.exe	retail	turn_rate
-dfbhd.exe	retail	turn_right
 dfbhd.exe	retail	turnrate_maxpit
 dfbhd.exe	retail	turnrate_maxyaw
 dfbhd.exe	retail	unit_type
@@ -2065,3 +2009,8 @@ dfbhd.exe	retail	yacc stack overflow
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	eert <N
+dfbhd.exe	ours	pewe \nG
+dfbhd.exe	ours	prgtpBN
