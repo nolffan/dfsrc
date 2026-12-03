@@ -5,6 +5,7 @@
 // the file is ours.
 
 #include <windows.h>
+#include <stdio.h>
 #include <string.h>
 #include "nlib.h"
 #include "action.h"
@@ -32,9 +33,25 @@ extern int g_80e0d0;                                         // 0x80e0d0
 extern int g_626008;                                         // 0x626008 (triggers.cpp)
 extern int g_Frame;                                          // 0x9f374c (gameloop.cpp)
 extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+extern int g_NumConds;                                       // 0x8172e4 (triggers.cpp)
+extern int g_NumActions;                                     // 0x8172ec
+extern char g_9f1f62[];                                      // 0x9f1f62, the name of the map
+int SaveTeams(TEAMSAVE *s);                                  // 0x40ed70 (aiteam.cpp)
+int SaveBrains(BRAINSAVE *s);                                // 0x409cb0 (aibrain.cpp)
 
 extern "C" {
 int ReadSaveGame(char *name);
+unsigned char WriteSaveGame(char *name, char *slot);
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+int GetNodeVars(int *vars);                                  // 0x4084b0 (ainode.cpp)
+void ScriptSave(void *s);                                    // 0x496ae0 (script.cpp: a SCRIPTSTATE)
+void SaveRadio(void *s);                                     // 0x443550 (radiomsg.cpp: a RADIOMSG)
+void SaveMusic(void *save);                                  // 0x5610f0 (a VMSAVE)
+int SaveHudState(void *file, void *dir);                     // 0x50bfa0 (hud.cpp: a SAVEDIR)
+void GetSky(void *sky);                                      // 0x4f6130 (sky.cpp: a SKYINFO)
+void GetLightScales(int *out);                               // 0x50c040 (lights.cpp)
+void SaveViewPcx(char *name);                                // 0x536550 (shadow.cpp)
+void fmem_TempFree(void *p);                                 // 0x5639f0
 int ReadObjectSections(HANDLE f, char *header);
 int ReadRoundsSection(HANDLE f, char *header);
 int GetUnknown70dde0(void);                                  // 0x416b00 (items.cpp)
@@ -44,8 +61,19 @@ void ScriptLoad(void *s);                                    // 0x496b00 (script
 void SetSky(void *sky);                                      // 0x4f6110 (sky.cpp: a SKYINFO)
 int LoadHudState(void *file, void *dir);                     // 0x50bf40 (hud.cpp: a SAVEDIR)
 void LoadMusic(void *save);                                  // 0x561100 (a VMSAVE)
-int LoadMapFileB(char *name, void *data);                    // 0x46f460
-int LoadMapFileA(char *name, void *data);                    // 0x471540
+int RecordToObject(char *rec, OBJECT *obj);
+void LoadVehicleAI(OBJECT *obj, char *rec);                  // 0x457740 (explode.cpp)
+void FreeObject(OBJECT *obj);                                // 0x4418b0
+void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
+int ObjectToRecord(char *rec, OBJECT *obj);
+int IsObject(OBJECT *obj);                                   // 0x43c120 (savegame.cpp)
+void SaveVehicleAI(char *rec, OBJECT *obj);                  // 0x4574b0 (explode.cpp)
+void VehSinkObject(OBJECT *obj);                             // 0x459920 (explode.cpp)
+void ShipSinkObject(OBJECT *obj);                            // 0x459b40
+void Unknown459f90(OBJECT *obj);                             // 0x459f90
+void ShipBurnObject(OBJECT *obj);                            // 0x45a870
+void VehFallObject(OBJECT *obj);                             // 0x459760 (explode.cpp)
+void FallMove(OBJECT *obj);                                  // 0x457ea0 (explode.cpp)
 void SetLightScales(int *in);                                // 0x50c070 (lights.cpp)
 
 void SetObjectFns(char *tag, OBJDEF *def);
@@ -229,9 +257,9 @@ OBJECT *ObjectByNumber(int n)
 int LoadMapFile(void *data, char *name, int kind)
 {
     if (kind == 0)
-        return LoadMapFileB(name, data);
+        return RecordToObject(name, (OBJECT *)data);
     if (kind == 1)
-        return LoadMapFileA(name, data);
+        return ObjectToRecord(name, (OBJECT *)data);
     return 0;
 }
 
@@ -310,7 +338,7 @@ int SaveObjectRecord(HANDLE f, OBJECT *obj, char *buf, DWORD size, int event)
             }
         }
 found:
-        LoadMapFileB(rec, o);
+        RecordToObject(rec, o);
         if (fn) {
             fn(o, rec, 0);
             return 1;
@@ -318,7 +346,7 @@ found:
     } else if (event == 1) {
         DWORD n;
 
-        LoadMapFileA(rec, obj);
+        ObjectToRecord(rec, obj);
         if (obj && obj->def) {
             name = (char *)obj->def + 0x134;
             for (e = g_SaveFns; e->name[0]; e++) {
@@ -852,6 +880,208 @@ int ReadObjectSections(HANDLE f, char *header);              // 0x46fcd0
 void SkipAnimation(OBJECT *obj);                             // 0x4809b0
 }
 
+// A field of a record of an object (OBJREC, 0x5b4 bytes): its place, its
+// motion, its state, its objects as their numbers, the move of a death of
+// a vehicle (OBJECT+0x224) as a number, the state of its AI (OBJINFO) and
+// of its vehicle.
+#define REC(r, off, type) FIELD(r, off, type)
+
+// The count of the effects of the damage of the definition def.
+inline int DamageEffects(OBJDEF *def)
+{
+    int n = 0;
+
+    if (FIELD(def, 0x2c4, char) && def->category == 1)
+        n = 1;
+    if (FIELD(def, 0x2e4, char))
+        n++;
+    if (FIELD(def, 0x304, char))
+        n++;
+    if (FIELD(def, 0x166, char) == 1)
+        n++;
+    if (FIELD(def, 0x166, char) == 2)
+        n++;
+    if (FIELD(def, 0x166, char) == 3)
+        n++;
+    if (FIELD(def, 0x166, char) == 4)
+        n++;
+    if (FIELD(def, 0x166, char) == 5)
+        n++;
+    if (FIELD(def, 0x166, char) == 6)
+        n++;
+    if (FIELD(def, 0x166, char) == 7)
+        n++;
+    if (FIELD(def, 0x166, char) == 8)
+        n++;
+    if (FIELD(def, 0x166, char) == 10)
+        n++;
+    if (FIELD(def, 0x166, char) == 11)
+        n++;
+    return n;
+}
+
+// 0x46f460: obj from its record rec (see ObjectToRecord): its place, its
+// motion, its state, its objects from their numbers, the move of a death
+// of a vehicle, its AI and its vehicle; the plane under it. A dead object
+// with effects of damage stops them (OBJECT+0x18c..+0x1cc); an object
+// that has none (+0x28) is freed.
+int RecordToObject(char *rec, OBJECT *obj)
+{
+    if (!obj)
+        return 0;
+    obj->place = REC(rec, 0x04, PLACE);
+    obj->flags = REC(rec, 0x1c, int);
+    if ((obj->flags & 4) && FIELD(obj, 0x30, int)) {
+        obj->unknown2c = FIELD(obj, 0x30, int);
+        FIELD(obj, 0x30, int) = 0;
+    }
+    obj->unknown50 = REC(rec, 0x2c, int);
+    FIELD(obj, 0x54, PLACE) = REC(rec, 0x30, PLACE);
+    FIELD(obj, 0x6c, PLACE) = REC(rec, 0x48, PLACE);
+    FIELD(obj, 0x84, int) = REC(rec, 0x60, int);
+    obj->health = REC(rec, 0x64, short);
+    obj->group = (short)REC(rec, 0x90, int);
+    obj->side = (char)REC(rec, 0x94, int);
+    FIELD(obj, 0xe4, short) = REC(rec, 0x66, short);
+    FIELD(obj, 0xe8, short) = REC(rec, 0x68, short);
+    FIELD(obj, 0xea, short) = REC(rec, 0x6a, short);
+    FIELD(obj, 0xec, short) = REC(rec, 0x6c, short);
+    FIELD(obj, 0xee, short) = REC(rec, 0x6e, short);
+    FIELD(obj, 0xf0, short) = REC(rec, 0x70, short);
+    FIELD(obj, 0xf2, short) = REC(rec, 0x72, short);
+    FIELD(obj, 0xfc, int) = REC(rec, 0x7c, int);
+    FIELD(obj, 0x100, int) = REC(rec, 0x80, int);
+    obj->hitmask = REC(rec, 0x84, int);
+    obj->partmask = REC(rec, 0x88, int);
+    FIELD(obj, 0x118, int) = REC(rec, 0x8c, int);
+    FIELD(obj, 0x144, char) = REC(rec, 0x98, char);
+    FIELD(obj, 0x146, short) = REC(rec, 0x9a, short);
+    FIELD(obj, 0x148, short) = REC(rec, 0x9c, short);
+    FIELD(obj, 0x14c, int) = REC(rec, 0xa0, int);
+    FIELD(obj, 0x150, int) = REC(rec, 0xa4, int);
+    FIELD(obj, 0x154, int) = REC(rec, 0xa8, int);
+    FIELD(obj, 0x160, int) = REC(rec, 0xac, int);
+    FIELD(obj, 0x164, int) = REC(rec, 0xb0, int);
+    FIELD(obj, 0x168, int) = REC(rec, 0xb4, int);
+    FIELD(obj, 0x218, int) = REC(rec, 0xb8, int);
+    FIELD(obj, 0x244, int) = REC(rec, 0xbc, int);
+    FIELD(obj, 0x284, char) = REC(rec, 0xc0, char);
+    FIELD(obj, 0x294, int) = REC(rec, 0xc4, int);
+    FIELD(obj, 0x178, int) = REC(rec, 0xc8, int);
+    obj->pathid = REC(rec, 0x24, int);
+    FIELD(obj, 0x16c, int) = REC(rec, 0xcc, int);
+    FIELD(obj, 0x11c, short) = REC(rec, 0x510, short);
+    FIELD(obj, 0x11e, short) = REC(rec, 0x512, short);
+    FIELD(obj, 0x120, short) = REC(rec, 0x514, short);
+    FIELD(obj, 0x122, short) = REC(rec, 0x516, short);
+    FIELD(obj, 0x288, char) = REC(rec, 0x518, char);
+    switch (REC(rec, 0x5ac, int)) {
+    case 0:
+        obj->func224 = 0;
+        break;
+    case 1:
+        obj->func224 = (OBJFN)VehSinkObject;
+        break;
+    case 2:
+        obj->func224 = (OBJFN)ShipSinkObject;
+        break;
+    case 3:
+        obj->func224 = (OBJFN)Unknown459f90;
+        break;
+    case 4:
+        obj->func224 = (OBJFN)ShipBurnObject;
+        break;
+    case 5:
+        obj->func224 = (OBJFN)VehFallObject;
+        break;
+    case 6:
+        obj->func224 = (OBJFN)FallMove;
+        break;
+    }
+    if (!REC(rec, 0x5b0, int))
+        FIELD(obj, 0x228, int) = 0;
+    if (REC(rec, 0x28, int))
+        obj->health = -1;
+    memcpy((char *)obj + 0x18c, rec + 0x51c, 0x90);
+    if (REC(rec, 0xd0, int))
+        FIELD(obj, 0x174, OBJECT *) = ObjectByNumber(REC(rec, 0xd0, int));
+    else
+        FIELD(obj, 0x174, int) = REC(rec, 0x78, int);
+    FIELD(obj, 0x170, OBJECT *) = ObjectByNumber(REC(rec, 0xd4, int));
+    FIELD(obj, 0x178, int) = REC(rec, 0xc8, int);
+    obj->attached = ObjectByNumber(REC(rec, 0xdc, int));
+    FIELD(obj, 0x134, OBJECT *) = ObjectByNumber(REC(rec, 0xe0, int));
+    FIELD(obj, 0x138, OBJECT *) = ObjectByNumber(REC(rec, 0xe4, int));
+    obj->carrier = ObjectByNumber(REC(rec, 0xe8, int));
+    obj->partner = ObjectByNumber(REC(rec, 0xec, int));
+    if (obj->info) {
+        FIELD(obj->info, 0x38, int) = REC(rec, 0x130, int);
+        FIELD(obj->info, 0xa4, int) = REC(rec, 0x124, int);
+        FIELD(obj->info, 0xa8, int) = REC(rec, 0x128, int);
+        FIELD(obj->info, 0xac, int) = REC(rec, 0x12c, int);
+        FIELD(obj->info, 0x34, int) = REC(rec, 0xf0, int);
+        FIELD(obj->info, 0x3c, int) = REC(rec, 0xf4, int);
+        FIELD(obj->info, 0x40, int) = REC(rec, 0xf8, int);
+        FIELD(obj->info, 0x44, int) = REC(rec, 0xfc, int);
+        FIELD(obj->info, 0x48, int) = REC(rec, 0x100, int);
+        FIELD(obj->info, 0x4c, int) = REC(rec, 0x104, int);
+        FIELD(obj->info, 0x50, int) = REC(rec, 0x108, int);
+        FIELD(obj->info, 0x54, int) = REC(rec, 0x10c, int);
+        FIELD(obj->info, 0x58, int) = REC(rec, 0x110, int);
+        FIELD(obj->info, 0x60, int) = REC(rec, 0x118, int);
+        FIELD(obj->info, 0x64, int) = REC(rec, 0x11c, int);
+        FIELD(obj->info, 0x68, int) = REC(rec, 0x120, int);
+        FIELD(obj->info, 0xc8, int) = REC(rec, 0x134, int);
+        FIELD(obj->info, 0xcc, int) = REC(rec, 0x138, int);
+        FIELD(obj->info, 0xd0, int) = REC(rec, 0x13c, int);
+        FIELD(obj->info, 0xd4, int) = REC(rec, 0x140, int);
+        FIELD(obj->info, 0xd8, PLACE) = REC(rec, 0x144, PLACE);
+        FIELD(obj->info, 0xf0, int) = REC(rec, 0x15c, int);
+        FIELD(obj->info, 0xf4, int) = REC(rec, 0x160, int);
+        FIELD(obj->info, 0xf8, char) = REC(rec, 0x164, char);
+        FIELD(obj->info, 0x108, char) = REC(rec, 0x165, char);
+        FIELD(obj->info, 0x109, char) = REC(rec, 0x166, char);
+        FIELD(obj->info, 0x114, int) = REC(rec, 0x168, int);
+        FIELD(obj->info, 0x118, int) = REC(rec, 0x16c, int);
+        FIELD(obj->info, 0x11c, int) = REC(rec, 0x170, int);
+        FIELD(obj->info, 0x120, int) = REC(rec, 0x174, int);
+        FIELD(obj->info, 0x124, int) = REC(rec, 0x178, int);
+        FIELD(obj->info, 0x128, int) = REC(rec, 0x17c, int);
+        FIELD(obj->info, 0x12c, int) = REC(rec, 0x180, int);
+        FIELD(obj->info, 0x130, int) = REC(rec, 0x184, int);
+        FIELD(obj->info, 0x138, int) = REC(rec, 0x188, int);
+        FIELD(obj->info, 0x13c, int) = REC(rec, 0x18c, int);
+        FIELD(obj->info, 0x140, int) = REC(rec, 0x190, int);
+        FIELD(obj->info, 0x154, short) = REC(rec, 0x198, short);
+        FIELD(obj->info, 0x160, int) = REC(rec, 0x19c, int);
+        FIELD(obj->info, 0x164, int) = REC(rec, 0x1a0, int);
+        FIELD(obj->info, 0x168, VECTOR) = REC(rec, 0x1a4, VECTOR);
+        FIELD(obj->info, 0x178, int) = REC(rec, 0x1b4, int);
+        strncpy((char *)obj->info + 0x144, rec + 0x1bc, 0x10);
+        if (FIELD(obj->info, 0x144, char) && strcmp((char *)obj->info + 0x144, "null")
+            && obj->def && FIELD(obj->def, 0x11c, OBJFN))
+            ((void (*)(OBJECT *))FIELD(obj->def, 0x11c, OBJFN))(obj);
+        FIELD(obj->info, 0x5c, OBJECT *) = ObjectByNumber(REC(rec, 0x114, int));
+        FIELD(obj->info, 0x158, short) = REC(rec, 0x194, short);
+        FIELD(obj->info, 0x156, short) = REC(rec, 0x196, short);
+        FIELD(obj->info, 0x17c, short) = REC(rec, 0x1b8, short);
+        FIELD(obj->info, 0x17e, short) = REC(rec, 0x1ba, short);
+        FIELD(obj->info, 0x178, int) = REC(rec, 0x1b4, int);
+    }
+    if (FIELD(obj, 0x34, int))
+        LoadVehicleAI(obj, rec);
+    FindObjectPlane(obj);
+    if (DamageEffects(obj->def) && (obj->flags & 0xc)) {
+        memset((char *)obj + 0x18c, 0, 0x10);
+        memset((char *)obj + 0x19c, 0, 0x10);
+        memset((char *)obj + 0x1ac, 0, 0x10);
+        memset((char *)obj + 0x1bc, 0, 0x10);
+    }
+    if (REC(rec, 0x28, int))
+        FreeObject(obj);
+    return 1;
+}
+
 // 0x46fcd0: the records of the objects of a saved map: the soldiers
 // (+0xf8: the offset, +0xfc: the count, +0x100: the size), the vehicles
 // (+0xd8), the static things (+0xe8) and the path objects (+0x118).
@@ -993,6 +1223,166 @@ int ReadPlayerSection(HANDLE f, char *header)
 }
 
 extern OBJECT g_Rounds[512];                                 // 0x983970 (rounds.cpp)
+
+// The end of a failed save: the file is deleted.
+#define SAVEFAIL { CloseHandle(f); DeleteFileA(name); return 4; }
+
+// A section of a saved game in the header: its offset (where the file is),
+// the count and the size of its records.
+#define SEC_SET(h, o, n, size) \
+    FIELD(h, o, int) = SetFilePointer(f, 0, 0, FILE_CURRENT); \
+    FIELD(h, (o) + 4, int) = (n); \
+    FIELD(h, (o) + 8, int) = (size)
+
+// 0x470200: the save of the game into the file name (see ReadSaveGame):
+// the header (the name of the map, the text slot (or the slot of the
+// overlay), the version, the state of the triggers, the frame, the
+// weapon), then all the sections; the header is written again at the end
+// with the places of the sections. A map .bmx gets a picture of the view
+// (.pcx). The result is 0, 1 when the game has no saves left, 3 when the
+// file cannot be made and 4 when a write fails.
+// near: ours is 230 bytes larger (the shared ends of the failures).
+unsigned char WriteSaveGame(char *name, char *slot)
+{
+    HANDLE f;
+    char *p;
+    DWORD n;
+    DWORD m;
+    char *t;
+    int lights[4];
+    char header[0x428];
+    char music[0x90];
+    char radio[0x1a0];
+    char sky[0xacc];
+    char script[0x189c];
+
+    if (!FIELD(&g_Stats, 0x7d, char))
+        return 1;
+    memset(header, 0, sizeof(header));
+    memset(header + 0x58, 0xff, 0x80);
+    memset(header + 0x328, 0xff, 0x100);
+    FIELD(header, 0x00, int) = sizeof(header);
+    FIELD(header, 0x04, int) = '701B';
+    sprintf(header + 0x08, g_9f1f62);
+    if (slot && strlen(slot))
+        strncpy(header + 0x20, slot, 0x17);
+    else if ((t = MenuText("Overlays", "STROVER_SLOT")) != 0)
+        strncpy(header + 0x20, t, 0x17);
+    FIELD(header, 0x38, int) = GetUnknown70dde0();
+    FIELD(header, 0x3c, int) = g_7fc4c4;
+    FIELD(header, 0x40, int) = g_8172d8;
+    FIELD(header, 0x44, int) = g_80dacc;
+    FIELD(header, 0x48, int) = g_80e0d0;
+    FIELD(header, 0x4c, int) = g_626008;
+    FIELD(header, 0x50, int) = g_Frame;
+    if (FIELD(g_PlayerState.player, 0xdc, WEAPON *) && FIELD(g_PlayerState.player, 0xdc, WEAPON *)->def)
+        FIELD(header, 0x54, int) = FIELD(FIELD(g_PlayerState.player, 0xdc, WEAPON *)->def, 0x08, int);
+    f = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE)
+        return 3;
+    WriteFile(f, header, sizeof(header), &n, 0);
+    if (n != sizeof(header))
+        SAVEFAIL
+    if (!WriteObjectSections(f, header))
+        SAVEFAIL
+    if (!WritePlayerSection(f, header))
+        SAVEFAIL
+    if (!WriteAmmoSection(f, header))
+        SAVEFAIL
+    if (!WriteWeaponsSection(f, header))
+        SAVEFAIL
+    if (!WriteAiSections(f, header))
+        SAVEFAIL
+    if (!WriteTriggerSections(f, header))
+        SAVEFAIL
+    SEC_SET(header, 0x208, g_NumTriggers, 0x18);
+    WriteFile(f, g_Triggers, m = g_NumTriggers * 0x18, &n, 0);
+    if (n != m)
+        SAVEFAIL
+    SEC_SET(header, 0x218, g_NumConds, 0x20);
+    WriteFile(f, g_Conds, m = g_NumConds * 0x20, &n, 0);
+    if (n != m)
+        SAVEFAIL
+    SEC_SET(header, 0x228, g_NumActions, 0x20);
+    WriteFile(f, g_Actions, m = g_NumActions * 0x20, &n, 0);
+    if (n != m)
+        SAVEFAIL
+    if (!WriteDoorsSection(f, header))
+        SAVEFAIL
+    if (!WriteRoundsSection(f, header))
+        SAVEFAIL
+    FIELD(&g_Stats, 0x7d, char)--;
+    SEC_SET(header, 0x278, 1, 0x84);
+    WriteFile(f, &g_Stats, 0x84, &m, 0);
+    if (m != 0x84)
+        SAVEFAIL
+    ScriptSave(script);
+    SEC_SET(header, 0x288, 1, sizeof(script));
+    WriteFile(f, script, sizeof(script), &m, 0);
+    if (m != sizeof(script))
+        SAVEFAIL
+    SaveRadio(radio);
+    SEC_SET(header, 0x2a8, 1, sizeof(radio));
+    WriteFile(f, radio, sizeof(radio), &m, 0);
+    if (m != sizeof(radio))
+        SAVEFAIL
+    SaveMusic(music);
+    SEC_SET(header, 0x298, 1, sizeof(music));
+    WriteFile(f, music, sizeof(music), &m, 0);
+    if (m != sizeof(music))
+        SAVEFAIL
+    m = GetNodeVars(0);
+    SEC_SET(header, 0x2b8, 1, m);
+    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
+        GetNodeVars((int *)p);
+        WriteFile(f, p, m, &n, 0);
+        fmem_TempFree(p);
+        if (m != n)
+            SAVEFAIL
+    }
+    if (!SaveHudState(f, header))
+        SAVEFAIL
+    GetSky(sky);
+    SEC_SET(header, 0x2d8, 1, sizeof(sky));
+    WriteFile(f, sky, sizeof(sky), &m, 0);
+    if (m != sizeof(sky))
+        SAVEFAIL
+    m = SaveTeams(0);
+    SEC_SET(header, 0x2f8, 1, m);
+    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
+        SaveTeams((TEAMSAVE *)p);
+        WriteFile(f, p, m, &n, 0);
+        fmem_TempFree(p);
+        if (m != n)
+            SAVEFAIL
+    }
+    m = SaveBrains(0);
+    SEC_SET(header, 0x2e8, 1, m);
+    if (m && (p = (char *)fmem_TempAlloc(m)) != 0) {
+        SaveBrains((BRAINSAVE *)p);
+        WriteFile(f, p, m, &n, 0);
+        fmem_TempFree(p);
+        if (m != n)
+            SAVEFAIL
+    }
+    GetLightScales(lights);
+    SEC_SET(header, 0x318, 1, sizeof(lights));
+    WriteFile(f, lights, sizeof(lights), &m, 0);
+    if (m != sizeof(lights))
+        SAVEFAIL
+    SetFilePointer(f, 0, 0, FILE_BEGIN);
+    WriteFile(f, header, sizeof(header), &n, 0);
+    if (n != sizeof(header))
+        SAVEFAIL
+    CloseHandle(f);
+    p = strstr(_strlwr(name), ".bmx");
+    if (p) {
+        *p = 0;
+        strcat(name, ".pcx");
+        SaveViewPcx(name);
+    }
+    return 0;
+}
 
 // 0x470ab0: the rounds in flight (with a time and an update function).
 int WriteRoundsSection(HANDLE f, char *header)
@@ -1278,6 +1668,151 @@ inline int WriteObjects(HANDLE f, OBJECT *objs, int count)
         }
     }
     return n;
+}
+
+
+// 0x471540: the record rec of obj (see RecordToObject).
+int ObjectToRecord(char *rec, OBJECT *obj)
+{
+    OBJINFO *info;
+    int fn;
+
+    memset(rec, 0, sizeof(OBJREC));
+    REC(rec, 0x00, int) = obj->used;
+    REC(rec, 0x04, PLACE) = obj->place;
+    REC(rec, 0x1c, int) = obj->flags;
+    REC(rec, 0x20, int) = ObjectNumber(obj);
+    REC(rec, 0x24, int) = obj->pathid;
+    REC(rec, 0x28, int) = FIELD(obj, 0x298, int);
+    REC(rec, 0x2c, int) = obj->unknown50;
+    REC(rec, 0x30, PLACE) = FIELD(obj, 0x54, PLACE);
+    REC(rec, 0x48, PLACE) = FIELD(obj, 0x6c, PLACE);
+    REC(rec, 0x60, int) = FIELD(obj, 0x84, int);
+    REC(rec, 0x64, short) = obj->health;
+    REC(rec, 0x90, int) = obj->group;
+    REC(rec, 0x94, int) = obj->side;
+    REC(rec, 0x66, short) = FIELD(obj, 0xe4, short);
+    REC(rec, 0x68, short) = FIELD(obj, 0xe8, short);
+    REC(rec, 0x6a, short) = FIELD(obj, 0xea, short);
+    REC(rec, 0x6c, short) = FIELD(obj, 0xec, short);
+    REC(rec, 0x6e, short) = FIELD(obj, 0xee, short);
+    REC(rec, 0x70, short) = FIELD(obj, 0xf0, short);
+    REC(rec, 0x72, short) = FIELD(obj, 0xf2, short);
+    REC(rec, 0x7c, int) = FIELD(obj, 0xfc, int);
+    REC(rec, 0x80, int) = FIELD(obj, 0x100, int);
+    REC(rec, 0x84, int) = obj->hitmask;
+    REC(rec, 0x88, int) = obj->partmask;
+    REC(rec, 0x8c, int) = FIELD(obj, 0x118, int);
+    REC(rec, 0x98, char) = FIELD(obj, 0x144, char);
+    REC(rec, 0x9a, short) = FIELD(obj, 0x146, short);
+    REC(rec, 0x9c, short) = FIELD(obj, 0x148, short);
+    REC(rec, 0xa0, int) = FIELD(obj, 0x14c, int);
+    REC(rec, 0xa4, int) = FIELD(obj, 0x150, int);
+    REC(rec, 0xa8, int) = FIELD(obj, 0x154, int);
+    REC(rec, 0xac, int) = FIELD(obj, 0x160, int);
+    REC(rec, 0xb0, int) = FIELD(obj, 0x164, int);
+    REC(rec, 0xb4, int) = FIELD(obj, 0x168, int);
+    REC(rec, 0xb8, int) = FIELD(obj, 0x218, int);
+    REC(rec, 0xbc, int) = FIELD(obj, 0x244, int);
+    REC(rec, 0xc0, char) = FIELD(obj, 0x284, char);
+    REC(rec, 0xc4, int) = FIELD(obj, 0x294, int);
+    REC(rec, 0xcc, int) = FIELD(obj, 0x16c, int);
+    REC(rec, 0x510, short) = FIELD(obj, 0x11c, short);
+    REC(rec, 0x512, short) = FIELD(obj, 0x11e, short);
+    REC(rec, 0x514, short) = FIELD(obj, 0x120, short);
+    REC(rec, 0x516, short) = FIELD(obj, 0x122, short);
+    REC(rec, 0x518, char) = FIELD(obj, 0x288, char);
+    REC(rec, 0xc8, int) = FIELD(obj, 0x178, int);
+    memcpy(rec + 0x51c, (char *)obj + 0x18c, 0x90);
+    if ((obj->flags & 1) && FIELD(obj, 0x174, OBJECT *))
+        REC(rec, 0xd0, int) = ObjectNumber(FIELD(obj, 0x174, OBJECT *));
+    else
+        REC(rec, 0x78, int) = FIELD(obj, 0x174, int);
+    if (IsObject(FIELD(obj, 0x170, OBJECT *)))
+        REC(rec, 0xd4, int) = ObjectNumber(FIELD(obj, 0x170, OBJECT *));
+    REC(rec, 0xc8, int) = FIELD(obj, 0x178, int);
+    REC(rec, 0xdc, int) = ObjectNumber(obj->attached);
+    REC(rec, 0xe0, int) = ObjectNumber(FIELD(obj, 0x134, OBJECT *));
+    REC(rec, 0xe4, int) = ObjectNumber(FIELD(obj, 0x138, OBJECT *));
+    REC(rec, 0xe8, int) = ObjectNumber(obj->carrier);
+    REC(rec, 0xec, int) = ObjectNumber(obj->partner);
+    fn = (int)obj->func224;
+    if (!fn)
+        REC(rec, 0x5ac, int) = 0;
+    else if (fn == (int)VehSinkObject)
+        REC(rec, 0x5ac, int) = 1;
+    else if (fn == (int)ShipSinkObject)
+        REC(rec, 0x5ac, int) = 2;
+    else if (fn == (int)Unknown459f90)
+        REC(rec, 0x5ac, int) = 3;
+    else if (fn == (int)ShipBurnObject)
+        REC(rec, 0x5ac, int) = 4;
+    else if (fn == (int)VehFallObject)
+        REC(rec, 0x5ac, int) = 5;
+    else if (fn == (int)FallMove)
+        REC(rec, 0x5ac, int) = 6;
+    else
+        REC(rec, 0x5ac, int) = 0xffff;
+    if (!FIELD(obj, 0x228, int))
+        REC(rec, 0x5b0, int) = 0;
+    else
+        REC(rec, 0x5b0, int) = 0xffff;
+    if (obj->info) {
+        REC(rec, 0x130, int) = FIELD(obj->info, 0x38, int);
+        REC(rec, 0x124, int) = FIELD(obj->info, 0xa4, int);
+        REC(rec, 0x128, int) = FIELD(obj->info, 0xa8, int);
+        REC(rec, 0x12c, int) = FIELD(obj->info, 0xac, int);
+        REC(rec, 0xf0, int) = FIELD(obj->info, 0x34, int);
+        REC(rec, 0xf4, int) = FIELD(obj->info, 0x3c, int);
+        REC(rec, 0xf8, int) = FIELD(obj->info, 0x40, int);
+        REC(rec, 0xfc, int) = FIELD(obj->info, 0x44, int);
+        REC(rec, 0x100, int) = FIELD(obj->info, 0x48, int);
+        REC(rec, 0x104, int) = FIELD(obj->info, 0x4c, int);
+        REC(rec, 0x108, int) = FIELD(obj->info, 0x50, int);
+        REC(rec, 0x10c, int) = FIELD(obj->info, 0x54, int);
+        REC(rec, 0x110, int) = FIELD(obj->info, 0x58, int);
+        REC(rec, 0x118, int) = FIELD(obj->info, 0x60, int);
+        REC(rec, 0x11c, int) = FIELD(obj->info, 0x64, int);
+        REC(rec, 0x120, int) = FIELD(obj->info, 0x68, int);
+        REC(rec, 0x134, int) = FIELD(obj->info, 0xc8, int);
+        REC(rec, 0x138, int) = FIELD(obj->info, 0xcc, int);
+        REC(rec, 0x13c, int) = FIELD(obj->info, 0xd0, int);
+        REC(rec, 0x140, int) = FIELD(obj->info, 0xd4, int);
+        REC(rec, 0x144, PLACE) = FIELD(obj->info, 0xd8, PLACE);
+        REC(rec, 0x15c, int) = FIELD(obj->info, 0xf0, int);
+        REC(rec, 0x160, int) = FIELD(obj->info, 0xf4, int);
+        REC(rec, 0x164, char) = FIELD(obj->info, 0xf8, char);
+        REC(rec, 0x165, char) = FIELD(obj->info, 0x108, char);
+        REC(rec, 0x166, char) = FIELD(obj->info, 0x109, char);
+        REC(rec, 0x168, int) = FIELD(obj->info, 0x114, int);
+        REC(rec, 0x16c, int) = FIELD(obj->info, 0x118, int);
+        REC(rec, 0x170, int) = FIELD(obj->info, 0x11c, int);
+        REC(rec, 0x174, int) = FIELD(obj->info, 0x120, int);
+        REC(rec, 0x178, int) = FIELD(obj->info, 0x124, int);
+        REC(rec, 0x17c, int) = FIELD(obj->info, 0x128, int);
+        REC(rec, 0x180, int) = FIELD(obj->info, 0x12c, int);
+        REC(rec, 0x184, int) = FIELD(obj->info, 0x130, int);
+        REC(rec, 0x188, int) = FIELD(obj->info, 0x138, int);
+        if (FIELD(obj->info, 0x134, int) && IsObject(FIELD(obj->info, 0x134, OBJECT *)))
+            FIELD(obj->info, 0x134, int) = 0;
+        REC(rec, 0x18c, int) = FIELD(obj->info, 0x13c, int);
+        REC(rec, 0x190, int) = FIELD(obj->info, 0x140, int);
+        REC(rec, 0x198, short) = FIELD(obj->info, 0x154, short);
+        REC(rec, 0x19c, int) = FIELD(obj->info, 0x160, int);
+        REC(rec, 0x1a0, int) = FIELD(obj->info, 0x164, int);
+        REC(rec, 0x1a4, VECTOR) = FIELD(obj->info, 0x168, VECTOR);
+        REC(rec, 0x1b4, int) = FIELD(obj->info, 0x178, int);
+        strncpy(rec + 0x1bc, (char *)obj->info + 0x144, 0x10);
+        REC(rec, 0x114, int) = ObjectNumber(FIELD(obj->info, 0x5c, OBJECT *));
+        REC(rec, 0x194, short) = FIELD(obj->info, 0x158, short);
+        REC(rec, 0x196, short) = FIELD(obj->info, 0x156, short);
+        REC(rec, 0x1b8, short) = FIELD(obj->info, 0x17c, short);
+        REC(rec, 0x1ba, short) = FIELD(obj->info, 0x17e, short);
+        REC(rec, 0x1b4, int) = FIELD(obj->info, 0x178, int);
+    }
+    if (FIELD(obj, 0x34, int))
+        SaveVehicleAI(rec, obj);
+    return 1;
 }
 
 // 0x471cc0: the records of the objects of the map in f: the 256 objects

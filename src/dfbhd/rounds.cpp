@@ -49,6 +49,13 @@ MATRIX *OrgMatrices(MESH *mesh, OBJECT *obj, int flags);     // 0x48dc90 (effect
 int RayWorld(HITRAY2 *ray, int size);
 int RayFaces(OBJECT *objs, int n, HITRAY2 *ray);
 int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags);
+int FireShot(struct SHOTREQ *req);
+int GetPlayerStat(int id, unsigned char n);                  // 0x4a9b70 (srvgame.cpp)
+void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz); // 0x492ce0 (glass.cpp)
+void RemoveSatchels(OBJECT *owner);                          // 0x4d1f40 (projectile.cpp)
+void InitObject(OBJECT *obj);                                // 0x466ee0
+void PlayDialog(struct ROUNDSOUND *sound);                   // 0x4bda00 (dbf.cpp: a DLGSOUND)
+int AddLight(VECTOR *pos, int radius, int color, int mode, int time); // 0x50ca40 (lights.cpp: a GColor)
 void Error(char *message);                                   // 0x4c5ee0
 void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
 void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);  // 0x55ed70 (fixmath.cpp)
@@ -66,6 +73,8 @@ extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
+extern int g_Frame;                                          // 0x9f374c (gameloop.cpp)
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 
 // The energy that a round loses in a material (HITRAY +0x58; glass.cpp).
 struct MATLOSS {
@@ -117,6 +126,232 @@ void RandomSpread(int *x, int *y, int spread)
         *x = (int)(sin(a) * r);
         *y = (int)(cos(a) * r);
     }
+}
+
+// A request of a shot (client.h's SHOTREQ, which this file does not
+// include).
+struct SHOTREQ {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08, the ammunition
+    WEAPONDEF *def;                             // +0x0c
+    int bar;                                    // +0x10
+    unsigned char c;                            // +0x14, the speed (0 and 0xff: full)
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28, the object that the round comes from
+};
+
+// A sound that follows an object (dbf.cpp's DLGSOUND, 0x20 bytes).
+struct ROUNDSOUND {
+    OBJECT *obj;                                // +0x00
+    int sound;                                  // +0x04
+    VECTOR *pos;                                // +0x08
+    VECTOR *vel;                                // +0x0c
+    int channel;                                // +0x10
+    int kind;                                   // +0x14
+    int volume;                                 // +0x18, 16.16
+    short unknown1c;                            // +0x1c
+};
+
+// 0x48e2c0: a shot of the request req: the ammunition req->id from the
+// place req->pl of req->obj. The bursts of the ammunition (AMMODEF+0xca)
+// count in OBJINFO+0x100: a round of a burst after the first one is not
+// drawn. Some kinds of ammunition are not rounds: a mark (0x1000), the
+// satchel charges go off (0x80), a shotgun (0x400000) and a cone
+// (0x200000). The spread of the weapon (WEAPONDEF+0x4c, standing still
+// +0x50) turns the round when the session asks for it. The round gets its
+// speed, its side, its model (by the side of the player, the claymores
+// with the flag 0x20000), its sound and its light. The result is the
+// number of the round.
+// near: registers and the order of some stores.
+int FireShot(SHOTREQ *req)
+{
+    unsigned char c;
+    WEAPONDEF *def;
+    int a18;
+    int a1c;
+    OBJECT *obj;
+    int a20;
+    int id;
+    int a24;
+    PLACE *place;
+    OBJECT *from;
+    AMMODEF *ammo;
+    int level;
+    int bar;
+    int ok;
+    OBJINFO *info;
+    int dx;
+    int dy;
+    OBJECT *r;
+    int s1;
+    int c1;
+    int s2;
+    int c2;
+    int speed;
+    int v;
+    int moving;
+    ROUNDSOUND snd;
+    VECTOR p;
+
+    c = req->c;
+    def = req->def;
+    a18 = req->unknown18;
+    a1c = req->unknown1c;
+    obj = req->obj;
+    a20 = req->unknown20;
+    id = req->id;
+    a24 = req->unknown24;
+    place = req->pl;
+    from = (OBJECT *)req->d;
+    ammo = &g_AmmoDefs[id];
+    level = req->bar >> 7;
+    bar = req->bar & 0x3f;
+    ok = 1;
+    if (obj && bar)
+        place->angle.y += GetPlayerStat(FIELD(obj, 0x178, int), bar);
+    if (FIELD(ammo, 0xca, char) && obj && (info = obj->info) != 0) {
+        if (g_Frame - FIELD(info, 0xfc, int) < 0xf9) {
+            FIELD(info, 0x100, char)++;
+            if (FIELD(obj->info, 0x100, unsigned char) >= FIELD(ammo, 0xca, unsigned char))
+                FIELD(obj->info, 0x100, char) = 0;
+        } else
+            FIELD(info, 0x100, char) = 0;
+        if (FIELD(obj->info, 0x100, char))
+            ok = 0;
+        FIELD(obj->info, 0xfc, int) = g_Frame;
+    }
+    if (ammo->unknown00 & 0x1000) {
+        AddHole2((OBJECT *)ammo, place, (int)obj, 0, (short)a18, a1c, a20, a24);
+        return 0;
+    }
+    if (ammo->unknown00 & 0x80) {
+        RemoveSatchels(obj);
+        return 0;
+    }
+    if (ammo->unknown00 & 0x400000)
+        return FireSpread(place, obj, id, (short)a18);
+    if (ammo->unknown00 & 0x200000) {
+        v = FireCone(place, obj, id, (short)a18);
+        if (obj->def->category == 3)
+            obj->spin += FIELD(ammo, 0xcb, unsigned char) << 20;
+        return v;
+    }
+    if (!def) {
+        RandomSpread(&dx, &dy, ammo->unknown18);
+        place->angle.x += dx;
+        place->angle.y += dy;
+    } else if ((obj->flags & 1) && def != (WEAPONDEF *)-1) {
+        moving = FIELD(obj, 0x100, int) & 0x20;
+        if (!g_Multiplayer) {
+            if (g_GameFlags & 0x4000) {
+                if (level == 0 && !moving)
+                    RandomSpread(&dx, &dy, FIELD(def, 0x50, int));
+                else
+                    RandomSpread(&dx, &dy, FIELD(def, 0x4c, int));
+            } else {
+                dx = 0;
+                dy = 0;
+            }
+        } else if (g_GameFlags & 0x2000) {
+            if (level == 0 && !moving)
+                RandomSpread(&dx, &dy, FIELD(def, 0x50, int));
+            else
+                RandomSpread(&dx, &dy, FIELD(def, 0x4c, int));
+        } else {
+            dx = 0;
+            dy = 0;
+        }
+        place->angle.x += dx;
+        place->angle.y += dy;
+    }
+    r = NewRound();
+    FIELD(r, 0x15e, short) = a18;
+    FIELD(r, 0x178, int) = 0;
+    v = place->angle.x;
+    SinCos2(place->angle.y & 0xffff0000, &s1, &c1);
+    SinCos2(v & 0xffff0000, &s2, &c2);
+    c2 = FixedMul22(c2, c1);
+    s2 = FixedMul22(s2, c1);
+    speed = (ammo->unknown04 << 16) / 62;
+    if (c && c != 0xff)
+        speed = FixedMul(speed, c << 8);
+    r->vel.x = FixedMul22(c2, speed);
+    r->vel.y = FixedMul22(s2, speed);
+    r->vel.z = FixedMul22(s1, speed);
+    FIELD(r, 0xd8, int) = ammo->unknown00;
+    r->angle.x = place->angle.x;
+    r->angle.y = place->angle.y;
+    r->pos.x = place->pos.x;
+    r->pos.y = place->pos.y;
+    r->pos.z = place->pos.z;
+    FIELD(r, 0x54, PLACE) = r->place;
+    FIELD(r, 0x108, int) = 3;
+    if (from) {
+        FIELD(r, 0x234, int) = FIELD(from, 0x234, int);
+        FIELD(r, 0x238, int) = FIELD(from, 0x238, int);
+        FIELD(r, 0x23c, int) = FIELD(from, 0x23c, int);
+        FIELD(r, 0x240, int) = FIELD(from, 0x240, int);
+        FIELD(r, 0xdc, int) = FIELD(from, 0xdc, int);
+        r->side = from->side;
+    } else
+        r->side = 0;
+    if (r->side == g_PlayerState.player->side || (v = ammo->sound2) == 0)
+        v = ammo->sound1;
+    if (g_Claymore == ammo && (ammo->unknown00 & 0x20000) && !(g_GameFlags & 0x8000))
+        v = ammo->sound2;
+    if (!v) {
+        r->used = 0;
+        r->def = 0;
+        r->model = 0;
+    } else {
+        if (!(g_GameFlags & 1) || (ammo->unknown00 & 0x20000)) {
+            r->used = v;
+            InitObject(r);
+        } else {
+            r->used = 0;
+            r->def = 0;
+            r->model = 0;
+        }
+        if (r->def && FIELD(r->def, 0x234, int)) {
+            snd.obj = r;
+            snd.pos = &r->pos;
+            snd.vel = &r->vel;
+            snd.channel = 0;
+            snd.kind = 0xf;
+            snd.sound = FIELD(r->def, 0x234, int);
+            snd.volume = 0x10000;
+            snd.unknown1c = -1;
+            PlayDialog(&snd);
+        }
+    }
+    if (obj) {
+        if (obj->flags & 0x10) {
+            FIELD(r, 0xd8, int) |= 0x200;
+            r->flags |= 0x10;
+        }
+        if (ammo->unknown00 & 4)
+            obj->flags |= 0x800;
+        if (ammo->unknown00 & 8)
+            obj->flags |= 0x1000;
+        if (!(ammo->unknown00 & 0x20))
+            obj->flags |= 0x4000;
+        if (obj->def->category == 3)
+            obj->spin += FIELD(ammo, 0xcb, unsigned char) << 20;
+        obj->flags |= 0x8000000;
+    }
+    if ((v = FIELD(ammo, 0x88, int)) != 0) {
+        p.x = place->pos.x;
+        p.y = place->pos.y;
+        p.z = (v >> 1) + place->pos.z;
+        FIELD(r, 0x158, short) = AddLight(&p, v, FIELD(ammo, 0x8c, int), 1, -1);
+    }
+    if (!ok)
+        r->model = 0;
+    return g_RoundIndex;
 }
 
 // 0x48e9c0: the rounds of a shot of the ammunition type (a shotgun: the

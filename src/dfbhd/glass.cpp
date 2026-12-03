@@ -66,6 +66,16 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
 void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
+void BlastObject(OBJECT *obj, struct BLAST *b, int dist, int radius);
+int AttachPoint(VECTOR *out, OBJECT *obj);                   // 0x441800
+void PlayerHitFlash(OBJECT *obj, VECTOR *pos);               // 0x4898b0 (player.cpp)
+void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (srvgame.cpp)
+void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
+void AmmoEffect(AMMODEF *a, int type, IMPACT *p);            // 0x40f5f0 (ammodef.cpp)
+void AddMarker(int x, int y, int z, int r, int kind, int flags, int perm, int value); // 0x43d1b0
+int Random(void);                                            // 0x55e820
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
+void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);  // 0x55ed70 (fixmath.cpp)
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -715,6 +725,219 @@ void FriendlyHit(OBJECT *obj, char *hit)
                     ServerTeamKill(obj, FIELD(hit, 0x20, OBJECT *));
             } else if (obj->health < MaxHealth(obj) && g_Replay)
                 ServerTeamHurt(obj, FIELD(hit, 0x20, OBJECT *));
+        }
+    }
+}
+
+// The function of OBJECT+0x22c: obj is hit.
+typedef void (*OBJHITFN)(OBJECT *obj, int event, int arg);
+extern int g_9f21d4;                                         // 0x9f21d4
+
+// A blast that hits the objects near it (explode.cpp).
+struct BLAST {
+    VECTOR pos;                                 // +0x00
+    char unknown0c[0x18 - 0x0c];
+    int kind;                                   // +0x18, 3 and 7: no flash / a fall
+    AMMODEF *ammo;                              // +0x1c
+    OBJECT *src;                                // +0x20
+    int unknown24;                              // +0x24
+    int unknown28;                              // +0x28
+};
+
+// The squared length of (x, y, z) (16.16) with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int FixedSquare(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x492f70: the blast b hurts obj at the distance dist (radius: its
+// radius). The damage of the ammunition (AMMODEF+0x3a, or +0x3c from a
+// soldier that is not a player) falls from AMMODEF+0x44 to the radius;
+// the minimum of the definition (OBJDEF+0x162) and the flag 0x40000000 (it
+// is not killed) apply. A soldier falls in the direction of the blast; the
+// parts of another object near the blast are hurt (their sounds and
+// markers).
+// near: ours is 270 bytes smaller (the kind of the fall is a char; the
+// order of the tests of the damage).
+void BlastObject(OBJECT *obj, BLAST *b, int dist, int radius)
+{
+    AMMODEF *ammo;
+    int dmg;
+    OBJECT *src;
+    int d;
+    int yaw;
+    char kind;
+    int anim;
+    short health;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    int count;
+    int j;
+    char *part;
+    int scale;
+    int len;
+    int inv;
+    VECTOR c;
+    VECTOR v;
+    VECTOR p;
+    VECTOR dir;
+    VECTOR w;
+    IMPACT e;
+    MATRIX pm;
+    MATRIX im;
+
+    if (obj->flags & 4)
+        return;
+    if (g_Multiplayer && (!g_Replay || (obj->def->category == 5 && !g_9f21d4)))
+        return;
+    if (b->src && b->src->side == obj->side && (obj->def->flags & 0x8000))
+        return;
+    if (obj->flags & 0x40000000)
+        return;
+    FIELD(obj, 0x15e, short) = (short)b->unknown28;
+    ammo = b->ammo;
+    src = b->src;
+    if (!g_Multiplayer || g_Replay) {
+        if (!src || (unsigned int)(src - g_Objects) > 0xff || (src->flags & 1))
+            dmg = FIELD(ammo, 0x3a, unsigned short);
+        else
+            dmg = FIELD(ammo, 0x3c, unsigned short);
+    } else
+        dmg = 0;
+    if (dist > radius || !obj->model)
+        return;
+    if (!AttachPoint(&c, obj)) {
+        c.x = obj->pos.x;
+        c.y = obj->pos.y;
+        c.z = obj->pos.z;
+    }
+    v.x = b->pos.x;
+    v.y = b->pos.y;
+    v.z = b->pos.z;
+    if (FIELD(ammo, 0x44, int) < dist && (d = radius - FIELD(ammo, 0x44, int)) != 0)
+        dmg = FixedMul(0x10000 - FixedDiv(dist - FIELD(ammo, 0x44, int), d), dmg);
+    if (FIELD(obj->def, 0x162, short) == -1)
+        dmg = 0;
+    if (dmg < FIELD(obj->def, 0x162, short))
+        dmg = 0;
+    if (FIELD(obj, 0xf8, int))
+        dmg = 0;
+    if ((obj->def->flags & 0x40000000) && obj->health <= dmg)
+        dmg = obj->health - 1;
+    if (obj->def->category == 3) {
+        yaw = (int)(atan2((double)(b->pos.y - obj->pos.y), (double)(b->pos.x - obj->pos.x)) * RAD2ANGLE);
+        d = obj->yaw;
+        if (dist < 0x40000 || dist > 0x7ffff)
+            kind = 2;
+        else
+            kind = (Random() < 0x4000) + 2;
+        if (b->kind == 7)
+            kind = 4;
+        anim = ChooseAnim(obj, 1, (unsigned int)(yaw - d + 0x1fffffff) >> 30, kind);
+        health = obj->health;
+        if (dmg > 0 && !(obj->flags & 0xc) && health > 0) {
+            if (dmg < health)
+                obj->health = health - (short)dmg;
+            else
+                obj->health = 0;
+            obj->explosion = (int)b->src;
+            FIELD(obj, 0x168, int) = anim;
+            obj->flags |= 0x400;
+            FIELD(obj, 0x22c, OBJHITFN)(obj, 2, 0);
+            if (g_PlayerState.player == obj && b->kind != 3)
+                PlayerHitFlash(b->src, &b->pos);
+            if (obj->health < 1 && health > 0) {
+                obj->explosion = (int)b->src;
+                Killed(b->src, obj, 1.0f);
+                Nothing(b->src, obj);
+            }
+        }
+        e.pos.x = b->pos.x;
+        e.pos.y = b->pos.y;
+        e.pos.z = b->pos.z;
+        e.unknown00 = 0;
+        e.unknown18 = 0;
+        e.unknown04 = (int)obj;
+        e.flags = 0xc0000001;
+        AmmoEffect(b->ammo, 0x17, &e);
+        return;
+    }
+    model = obj->model;
+    mesh = model->mesh;
+    if (model) {
+        m = model->matrix(mesh, obj, 0);
+        count = mesh->numparts;
+        for (j = 0; j < count; j++) {
+            part = (char *)&mesh->parts[j];
+            if (!(*part & 2))
+                continue;
+            p.x = FIELD(part, 0x44, int) + FIELD(part, 0x40, int) >> 1;
+            p.y = FIELD(part, 0x4c, int) + FIELD(part, 0x48, int) >> 1;
+            p.z = FIELD(part, 0x54, int) + FIELD(part, 0x50, int) >> 1;
+            TransformPoint(m, &p, &p);
+            if (p.x < b->pos.x - radius || p.x > b->pos.x + radius || p.y < b->pos.y - radius
+                || p.y > b->pos.y + radius || p.z < b->pos.z - radius || p.z > b->pos.z + radius)
+                continue;
+            dir.x = p.x - b->pos.x;
+            dir.y = p.y - b->pos.y;
+            dir.z = p.z - b->pos.z;
+            len = FixedSquare(dir.x, dir.y, dir.z);
+            __asm {
+                fild len
+                fsqrt
+                fistp len
+            }
+            len <<= 8;
+            if (!len)
+                len = 1;
+            inv = FixedDiv(0x10000, len);
+            dir.x = FixedMul(dir.x, inv);
+            dir.y = FixedMul(dir.y, inv);
+            dir.z = FixedMul(dir.z, inv);
+            PartHitSound(obj, j, (int)&dir, &p);
+            AddMarker(p.x, p.y, p.z, 0x140000, 0, 0, 0, 0);
+            obj->hitmask |= 1 << j;
+        }
+    }
+    if ((scale = obj->unknown12c) != 0 || (scale = obj->def->unknown184) != 0) {
+        PlaceMatrixEx(&pm, &obj->place, scale);
+        InvertScaledMatrix(&pm, &im, scale);
+    } else {
+        PlaceMatrix(&pm, &obj->place);
+        InvertMatrix(&pm, &im);
+    }
+    w.x = im.m[3] + v.x;
+    w.y = im.m[7] + v.y;
+    w.z = im.m[11] + v.z;
+    health = obj->health;
+    if (!(obj->flags & 0xc) && health > 0) {
+        obj->explosion = (int)b->src;
+        if (dmg < health)
+            obj->health = health - (short)dmg;
+        else
+            obj->health = 0;
+        if (FIELD(obj, 0x22c, void *))
+            FIELD(obj, 0x22c, OBJHITFN)(obj, 2, 0);
+        if (obj->health < 1 && health > 0) {
+            Killed(b->src, obj, 1.0f);
+            Nothing(b->src, obj);
         }
     }
 }
