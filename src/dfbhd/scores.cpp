@@ -28,7 +28,7 @@ int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h
 void DrawEndGame(void);                                     // 0x51acd0
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text); // 0x4b5a50 (gameloop.cpp)
-int Unknown416eb0(void);                                     // 0x416eb0
+int MissionRating(void);                                     // 0x416eb0
 char *AskTitle(void);                                        // 0x462290 (pilot.h)
 char *AskAnswer(void);                                       // 0x4622a0 (pilot.h)
 int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, int a, int b, int start); // 0x4f7120
@@ -397,7 +397,7 @@ void DrawMissionScore(VIEWPORT *view)
     sprintf(text, "%d", c);
     y += 0x30;
     a = g_SaveCount.used;
-    c = Unknown416eb0();
+    c = MissionRating();
     DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_SAVEGAME_BONUS"), -1, 1);
     sprintf(text, "%d", a);
     DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);

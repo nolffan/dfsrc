@@ -442,13 +442,13 @@ void LoadPointModels(OBJECT *obj)
 // 0x468460
 void Hook468460(int a, int b, int c, int d)
 {
-    Unknown5415a0(b, c, a, d);
+    BuildSectorMsg(b, c, a, d);
 }
 
 // 0x468480
 void Hook468480(int a, int b)
 {
-    Unknown541690(a, b);
+    ReadSectorMsg(a, b);
 }
 
 // 0x468cb0: the line from a to b: its direction, its length and its

@@ -14,10 +14,14 @@
 #include "client.h"
 #include "sound.h"
 #include "particle.h"
+#include "sky.h"
 // nlib.h for HEAP (g_PtlHeap). Its mem_HeapRealloc has three arguments,
 // that of particle.h has four: the name of the nlib.h one is changed here.
 #define mem_HeapRealloc nlib_mem_HeapRealloc
+#define mem_InitHeap nlib_mem_InitHeap
 #include "nlib.h"
+#undef mem_InitHeap
+extern "C" int mem_InitHeap(HEAP *heap, int align, int size, char *name); // 0x563de0 (four arguments, as particle.cpp)
 #undef mem_HeapRealloc
 
 int FindRenderItem(VECTOR *p);                               // 0x526b00 (render.cpp)
@@ -50,6 +54,8 @@ SNDSET *FindEffectSound(char *name);
 int EffectVisible(struct EFFECTMASK *e);
 void ToggleParticles(void);
 void LoadStockEffects(void);
+int InitParticles(unsigned int key);
+void SetParticleLight(int frame);
 void DrawParticles(void);
 void Error(char *message);                                   // 0x4c5ee0 (startup.h)
 extern "C++" void Ghw_SetBlendMode(DWORD mode);              // 0x5aabf0 (glib.h)
@@ -181,7 +187,7 @@ public:
     ~_PtlEmitterA();                                             // (0x55b3b0)
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
     int Vf08();                                                  // 0x5594c0
-    int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // 0x5594d0
+    int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // 0x5594d0
 };
 
 class _PtlEmitterB : public _PtlEmitter {
@@ -198,10 +204,13 @@ _PtlEmitter *CreateEmitterB(_ParticleManager *m, int a);
 int EmitterBFlag(unsigned char flags);
 
 // 0x559250: makes the first emitter known to the particle system.
+// (InitParticles calls it: not inline.)
+#pragma auto_inline(off)
 void RegisterEmitterA(_ParticleManager *pm)
 {
     pm->AddHandler(CreateEmitterA, 0, 0x7ffedf7, 7, 0);
 }
+#pragma auto_inline(on)
 
 _PtlEmitterA::~_PtlEmitterA()
 {
@@ -253,7 +262,7 @@ int _PtlEmitterA::Vf08()
 // unless the definition has the flag 0x800000), the colour of the light at
 // its place; a particle that comes from another one (index) can keep its
 // values (the flag 0x400000).
-int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index,
+int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index,
                        _PtlEmitter *src, int e)
 {
     char *d;
@@ -311,10 +320,12 @@ _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a)
 }
 
 // 0x55b340: makes the second emitter known to the particle system.
+#pragma auto_inline(off)
 void RegisterEmitterB(_ParticleManager *pm)
 {
     pm->AddHandler(CreateEmitterB, (int)EmitterBFlag, 0x7ffedff, 7, 0);
 }
+#pragma auto_inline(on)
 
 // 0x55b360: bit 3 of the flags.
 // near: retail masks the argument with 0xff (and eax,0xff); this loads
@@ -432,6 +443,131 @@ int FreeParticles(void)
     return 0;
 }
 
+extern char g_HaveFgn2;                                      // 0x9f2f0c (gameloop.cpp)
+extern int g_NumPffs;                                        // 0x63b698 (startup.h)
+extern "C" void Decode(char *p, int n, unsigned int key);    // 0x4c6dc0 (sysinfo.cpp)
+extern "C" void LoadProgressNow(void);                       // 0x4b8f30 (gameloop.cpp)
+void RegisterEmitterA(_ParticleManager *pm);
+void RegisterEmitterB(_ParticleManager *pm);
+int g_PtlHeapReady;                                          // 0xe91f18
+
+// InitParticles is retail 0x55c1d0. Its address comment is left out: the
+// link would then keep it, and its calls of LoadDefs bring in the parser
+// of the definition files with tiles.obj's copies of the std:: functions
+// (bad_cast, strstreambuf), which the scorer pairs with three identical
+// rows of other objects. Put the address back when that is solved.
+// It starts the particle system: its heap, the manager, the array
+// of the definitions, the two emitters, then the definition files: those
+// of the directory ptl of the game (.ptl, and .ptg with the second
+// add-on, else .ptu), then those in the PFF archives (a coded file starts
+// with "SCR" 1 and is decoded with key).
+// near: retail keeps the PFF in edi and the entry in ebx (registers).
+int InitParticles(unsigned int key)
+{
+    WIN32_FIND_DATA fd;
+    char file[0x104];
+    char dir[0x80];
+    char path[0x80];
+    char name[0x20];
+    char *ext;
+    PFF *pff;
+    PFFENTRY *e;
+    HANDLE h;
+    BOOL more;
+    char *dot;
+    char *buf;
+    char *p;
+    int size;
+    int i;
+    int j;
+
+    ext = ".ptu";
+    if (g_HaveFgn2)
+        ext = ".ptg";
+    if (!g_PtlHeapReady) {
+        mem_InitHeap(&g_PtlHeap, 0x5a69, 0x100000, "particle wrap");
+        g_PtlHeapReady = 1;
+    }
+    if (!g_ParticleManager)
+        g_ParticleManager = new _ParticleManager;
+    else if (g_ParticleManager->Ready())
+        return 0;
+    if (g_9f25a9)
+        return 0;
+    if (!g_ParticleDefs) {
+        g_ParticleDefs = new PtlArray(4, 200);
+        g_ParticleDefCount = 0;
+    }
+    RegisterEmitterA(g_ParticleManager);
+    RegisterEmitterB(g_ParticleManager);
+    GetModuleFileName(0, dir, 0x80);
+    strrchr(dir, '\\')[1] = 0;
+    strcpy(path, dir);
+    strcat(path, "tga\\");
+    g_ParticleManager->SetPath(path);
+    strcpy(path, dir);
+    strcat(path, "ptl\\*.ptl");
+    h = FindFirstFile(path, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            strcpy(file, dir);
+            strcat(file, "ptl\\");
+            strcat(file, fd.cFileName);
+            g_ParticleManager->LoadDefs(file);
+            more = FindNextFile(h, &fd);
+            LoadProgressNow();
+        } while (more);
+        FindClose(h);
+    }
+    if (g_HaveFgn2) {
+        strcpy(path, dir);
+        strcat(path, "ptl\\*.ptg");
+    } else {
+        strcpy(path, dir);
+        strcat(path, "ptl\\*.ptu");
+    }
+    h = FindFirstFile(path, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            strcpy(file, dir);
+            strcat(file, "ptl\\");
+            strcat(file, fd.cFileName);
+            g_ParticleManager->LoadDefs(file);
+            more = FindNextFile(h, &fd);
+            LoadProgressNow();
+        } while (more);
+        FindClose(h);
+    }
+    for (i = 0; i < g_NumPffs; i++) {
+        pff = file_GetPff(i);
+        if (pff) {
+            e = pff->entries;
+            for (j = 0; j < (int)pff->hdr.count; j++, e++) {
+                if (!e->time)
+                    continue;
+                dot = strrchr(e->name, '.');
+                if (!dot || (_stricmp(dot, ".ptl") && _stricmp(dot, ext)))
+                    continue;
+                strcpy(name, e->name);
+                size = file_FileSizeEx(name);
+                buf = (char *)fmem_Alloc(size, 16, 0);
+                file_RawLoaderEx(name, buf);
+                if (key && buf[0] == 'S' && buf[1] == 'C' && buf[2] == 'R' && buf[3] == 1) {
+                    size -= 4;
+                    p = buf + 4;
+                    Decode(p, size, key);
+                } else
+                    p = buf;
+                g_ParticleManager->LoadDefs(p, size, name);
+                fmem_Free(buf);
+                LoadProgressNow();
+            }
+        }
+    }
+    g_ParticleManager->SetReady(1);
+    return 0;
+}
+
 // The effects that the game spawns by their numbers (0x654468): the name
 // of each and the global that keeps its number.
 struct STOCKEFFECT {
@@ -528,7 +664,7 @@ void LoadStockEffects(void)
     for (e = g_StockEffects; e < g_StockEffects + 75; e++) {
         *e->id = FindParticle(e->name);
         if (!*e->id) {
-            sprintf(buf, "Particle Effect Not Found! (%s)", e->name);
+            sprintf(buf, "Particle Effect Not Found! (%s)\n", e->name);
             Error(buf);
         }
     }
@@ -546,6 +682,81 @@ void ResetParticles(void)
 void UpdateParticles(void)
 {
     g_ParticleManager->FreeEffects();
+}
+
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0, the game is paused
+extern VECTOR g_Wind;                                        // 0xe19dc0 (rstream1.cpp), the direction of the sun
+extern D3DXVECTOR3 g_PtlAxis;                                // 0xe91b18 (particle.cpp)
+
+// The bytes of a colour 0xaarrggbb.
+struct PTLRGBA {
+    BYTE b, g, r, a;
+};
+
+// 0x55c830: the light of the particles from the sky: the direction of the
+// sun, the colour of the sun and the sky, the ambient colour of the
+// ceiling and the floor, and the gain. Then moves the effects on.
+// near: the schedule of the loads of the colours (2 bytes more).
+void SetParticleLight(int frame)
+{
+    PTLRGBA gain;
+    PTLRGBA out;
+    PTLRGBA sun;
+    PTLRGBA sky;
+    PTLRGBA floor;
+    PTLRGBA ceiling;
+    VECTOR dir;
+    D3DXCOLOR c;
+    D3DXCOLOR s;
+    D3DXCOLOR k;
+
+    if (g_Unknown7c72c0)
+        return;
+    dir = g_Wind;
+    VecToD3D(&g_PtlAxis, &dir);
+    g_PtlAxis *= 62.0f;
+    sun = *(PTLRGBA *)&g_Sky.fades[5].cur;
+    gain = *(PTLRGBA *)&g_Sky.fades[8].cur;
+    sky = *(PTLRGBA *)&g_Sky.fades[6].cur;
+    floor = *(PTLRGBA *)&g_Sky.fades[2].cur;
+    ceiling = *(PTLRGBA *)&g_Sky.fades[0].cur;
+    s.r = sun.r * (1.0f / 255.0f);
+    s.g = sun.g * (1.0f / 255.0f);
+    s.b = sun.b * (1.0f / 255.0f);
+    k.r = sky.r * (1.0f / 255.0f);
+    k.g = sky.g * (1.0f / 255.0f);
+    k.b = sky.b * (1.0f / 255.0f);
+    c.r = (s.r * 0.707f + k.r) * 2.0f;
+    c.g = (s.g * 0.707f + k.g) * 2.0f;
+    c.b = (s.b * 0.707f + k.b) * 2.0f;
+    *(DWORD *)&out = 0xffffffff;
+    if (c.r < 1.0f)
+        out.r = (BYTE)(c.r * 255.0f);
+    if (c.g < 1.0f)
+        out.g = (BYTE)(c.g * 255.0f);
+    if (c.b < 1.0f)
+        out.b = (BYTE)(c.b * 255.0f);
+    g_ParticleManager->light = *(DWORD *)&out;
+    out.r = (BYTE)((floor.r + ceiling.r) >> 1) / 2 + 0x80;
+    out.g = (BYTE)((floor.g + ceiling.g) >> 1) / 2 + 0x80;
+    out.b = (BYTE)((floor.b + ceiling.b) >> 1) / 2 + 0x80;
+    g_ParticleManager->ambient = *(DWORD *)&out;
+    if (gain.r < 0x40)
+        gain.r <<= 2;
+    else
+        gain.r = 0xff;
+    if (gain.g < 0x40)
+        gain.g <<= 2;
+    else
+        gain.g = 0xff;
+    if (gain.b < 0x40)
+        gain.b <<= 2;
+    else
+        gain.b = 0xff;
+    g_ParticleManager->gain = *(DWORD *)&gain;
+    g_ParticleManager->Update(0.016f);
 }
 
 // 0x55cac0: draws the effects, seen from the camera.

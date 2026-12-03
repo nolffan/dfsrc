@@ -81,7 +81,7 @@ _ParticleDef *NewPtlDef(int kind)
         return new _PtlTableDef(0);
     if (kind == 1)
         return new _PtlEffectDef;
-    return new _PtlParticleDef;
+    return new _PtlParticleDef(0);
 }
 
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
@@ -100,8 +100,8 @@ extern "C" int EffectVisible(EFFECTMASK *e);                            // 0x55d
 _ParticleManager::_ParticleManager()
     : pool0(0x20, 300), pool1(4, 300), pool2(8, 3000), pool3(2, 3000)
 {
-    unknown3f8[0] = -1;
-    unknown3f8[1] = -1;
+    light = 0xffffffff;
+    ambient = 0xffffffff;
     curTex = 0;
     vb = 0;
     ib = 0;
@@ -118,6 +118,39 @@ _ParticleManager::_ParticleManager()
     mem_InitHeap((HEAP *)heap, 0x924, 0x200000, "particle pool");
     AddHandler((void *)CreateEmitter, 0, 0x7b700f7, 3, 0);
     ready = 0;
+}
+
+// 0x54b6c0: frees the heap of the particles, the definitions, the effects,
+// the textures, the references to the texture files, the tables and the
+// factories.
+
+_ParticleManager::~_ParticleManager()
+{
+    PtrNode *n;
+    void *p;
+
+    mem_FreeHeap((HEAP *)heap);
+    for (n = defs.First(1); n && (p = n->data) != 0; n = defs.NextNode())
+        delete (_PtlEffectDef *)p;
+    defs.RemoveAll();
+    for (n = effects.First(1); n && (p = n->data) != 0; n = effects.NextNode())
+        delete (_ParticleEffect *)p;
+    effects.RemoveAll();
+    for (n = unknown104.First(1); n && (p = n->data) != 0; n = unknown104.NextNode())
+        delete (_PtlParticleDef *)p;
+    unknown104.RemoveAll();
+    for (n = textures.First(1); n && (p = n->data) != 0; n = textures.NextNode())
+        delete (PtlTexture *)p;
+    textures.RemoveAll();
+    for (n = texrefs.First(1); n && (p = n->data) != 0; n = texrefs.NextNode())
+        delete p;
+    texrefs.RemoveAll();
+    for (n = tables.First(1); n && (p = n->data) != 0; n = tables.NextNode())
+        delete p;
+    tables.RemoveAll();
+    for (n = handlers.First(1); n && (p = n->data) != 0; n = handlers.NextNode())
+        delete p;
+    handlers.RemoveAll();
 }
 
 // 0x54b9a0
@@ -753,7 +786,7 @@ void _ParticleManager::DrawEffects(D3DXMATRIX *v)
 // near: retail inlines e->Free() but calls RemoveEmitter in it (0x5539d0);
 // here RemoveEmitter is inlined there too (the inline budget: a larger
 // RemoveEmitter stops its inlining into Free 0x553520 and FreeEffects too).
-void _ParticleManager::Update(int dt)
+void _ParticleManager::Update(float dt)
 {
     PtrNode *n, *next;
     PtrNode *m, *mnext;
@@ -1251,7 +1284,7 @@ struct PTL4 {
 // had before when nothing else uses them.
 // near: retail keeps the address of the frames of the part in ebx and
 // loads mgr before the decrement (registers).
-void _PtlParticleDef::LoadTextures()
+void _PtlParticleDef::LoadPartTextures()
 {
     char file[0x100];
     char num[0x20];
@@ -1333,6 +1366,78 @@ void PtlDefaults(PTLPARTICLEDATA *d)
 int _PtlParticleDef::Vf0c()
 {
     return (unknown1350 || !unknown88) && unknown1354 && unknown04;
+}
+
+extern "C" SNDSET *FindEffectSound(char *name);              // 0x55d310 (ptlfiles.cpp)
+
+// 0x551c90: resolves the definition: the definition that it is made from
+// (its name at +0x48), the tables of the definition and of its parts, and
+// the sounds. Returns 1 when all of them are found.
+int _PtlParticleDef::Vf08()
+{
+    PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;
+    PTLPARTDEF *p;
+    int ok;
+    int i;
+    char (*names)[0x20];
+    SNDSET **snd;
+
+    if (!unknown88 || unknown1350)
+        unknown1350 = 1;
+    else {
+        unknown134c = mgr->FindDef2(base);
+        unknown1350 = unknown134c != 0;
+    }
+    ok = mgr->ResolveTable(&d->table5) && mgr->ResolveTable(&d->table1)
+        && mgr->ResolveTable(&d->table2) && mgr->ResolveTable(&d->table3)
+        && mgr->ResolveTable(&d->table4) && mgr->ResolveTable(&d->table6);
+    for (i = 0; i < d->numparts; i++) {
+        p = &d->parts[i];
+        ok = ok && mgr->ResolveTable(&p->table1) && mgr->ResolveTable(&p->table2)
+            && mgr->ResolveTable(&p->table3) && mgr->ResolveTable(&p->table4)
+            && mgr->ResolveTable(&p->table0);
+    }
+    unknown1354 = ok;
+    names = (char (*)[0x20])&PDF(d, char, 0xf6c);
+    snd = &PDF(d, SNDSET *, 0x11ec);
+    for (i = 0; i < 20; i++)
+        if (names[i][0])
+            snd[i] = FindEffectSound(names[i]);
+    return unknown1350 && unknown1354;
+}
+
+void PtlDefaults(PTLPARTICLEDATA *d);
+
+// The constructor of a particle definition (inline: Clone, ParseDefs).
+inline _PtlParticleDef::_PtlParticleDef(_ParticleManager *m)
+{
+    new ((PTLPARTICLEDATA *)name) PTLPARTICLEDATA;
+    unknown1350 = 0;
+    unknown1354 = 0;
+    unknown134c = 0;
+    mgr = m;
+    strcpy(classname, g_NoText);
+    PtlDefaults((PTLPARTICLEDATA *)name);
+}
+
+// 0x552030: a copy of the definition with the name n, in the list of the
+// particle definitions of the manager.
+// near (384 of 381 bytes): the constructor of the data is a placement new
+// here (retail has a
+// member): a test of the address, and another order.
+_ParticleDef *_PtlParticleDef::Clone(char *n)
+{
+    _PtlParticleDef *d = new _PtlParticleDef(mgr);
+    _ParticleManager *m;
+
+    memcpy(d->name, name, 0x123c);
+    d->unknown04 = (int)d->mgr->FindHandler(PDF(d, int, 0x8c), PDF(d, int, 0x90));
+    d->SetName(n);
+    d->SetClass(GetClass());
+    m = mgr;
+    d->LoadPartTextures();
+    m->unknown104.AddTail(d);
+    return d;
 }
 
 // 0x5531b0
@@ -1546,6 +1651,67 @@ struct PTLDVEC {
 
 extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
 
+// 0x555170: moves the emitter on by dt: makes the emissions whose time
+// has come (each part of the definition emits; the interval comes from the
+// rate table of the definition when it has one). The time that is left
+// is kept for the next call. (The first loop computes nothing that is
+// used.)
+// near (494 bytes, as retail): retail puts the test of n after the loop and
+// the end of the loop before the returns (the order of the blocks).
+void _PtlEmitter::Tick(float dt)
+{
+    PTLPARTICLEDATA *d;
+    unsigned char *table;
+    int n;
+    int i;
+    int more;
+    float t;
+    float k;
+    float left;
+    float count;
+    float iv;
+
+    dt += carry;
+    n = remaining;
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    count = (float)n;
+    t = 0.0f;
+    left = dt;
+    k = 0.0f;
+    iv = interval;
+    if (PDF(d, int, 0x84) & 0x20000) {
+        while ((int)count > 0) {
+            left -= iv;
+            if (left <= 0.0f)
+                break;
+            count -= d->numparts;
+            iv = rate;
+        }
+    }
+    if (n > 0) do {
+        if (dt - interval <= 0.0f) {
+            carry = dt;
+            return;
+        }
+        more = PDF(d, int, 0x7c) & 0x2000000;
+        for (i = 0; i < d->numparts; i++) {
+            Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
+                 i > 0 && more ? 1 : 0);
+            if (!(PDF(d, int, 0x7c) & 0x40000))
+                remaining--;
+        }
+        dt -= interval;
+        table = (unsigned char *)d->table5.table;
+        if (table)
+            interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
+        else
+            interval = rate;
+        t += interval;
+        k += 1.0f;
+    } while (remaining > 0);
+    carry = dt;
+}
+
 // 0x555360: the first pass of the draw: an emitter with particles whose
 // bounds are seen goes into the list of the sorted pass (pool0).
 // near: retail calls PtlArray::Reserve (0x553230) in the inline At; here
@@ -1607,13 +1773,13 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 // 0x556530
 void _PtlEmitter::Stop()
 {
-    unknown11c = 0;
+    remaining = 0;
 }
 
 // 0x556850
 int _PtlEmitter::Vf38()
 {
-    return (unknown11c > 0 && (unknown110 < 256.0f || !unknown104)) || unknownf8 > 0;
+    return (remaining > 0 && (unknown110 < 256.0f || !unknown104)) || unknownf8 > 0;
 }
 
 // 0x556890
@@ -1625,7 +1791,7 @@ void _PtlEmitter::GetInfo(int *a, int *b, int *c, int *d)
         *d = unknown120;
     if (unknown104) {
         if (b)
-            *b = unknown11c;
+            *b = remaining;
     } else {
         if (b)
             *b = 0;
@@ -1781,6 +1947,154 @@ void PtlTexture::Release()
     if (tex)
         Ghw_DestroyTexture(tex);
     tex = 0;
+}
+
+// GLib2's descriptor of the texture stages of a material (glib.h).
+struct GSTAGE {
+    DWORD state[9];
+};
+struct GSTAGEDESC {
+    DWORD color[4];             // +0x00
+    GSTAGE stage0;              // +0x10
+    GSTAGE stage1;              // +0x34
+    GSTAGE stage2;              // +0x58
+    GSTAGE stage3;              // +0x7c
+    DWORD value;                // +0xa0
+};
+class GMaterial {
+public:
+    void Set44(BYTE *v);                                        // 0x5b2780 (glib.h)
+};
+GTexture *Ghw_CreateTexture(const char *name, void *data, int width, int height,
+                            int unused, DWORD flags);           // 0x5a9940 (glib.h)
+GMaterial *Ghw_NewStageMaterial(GTexture *t, GSTAGEDESC *desc, int pass); // 0x5ab620 (glib.h)
+GMaterial *Ghw_NewStageMaterial2(GTexture *t, GTexture *t2, GSTAGEDESC *desc,
+                                 int pass);                     // 0x5ab760 (glib.h)
+void PtlNormalMap(unsigned long *p, int w, int h, float s);
+
+int g_PtlPages;                                              // 0xe91c48
+
+// 0x556e20: the texture and the material of the atlas from its pixels.
+// The bump blends (3 and 6) make the pixels a map of the normals first,
+// and their material has a second stage.
+// near: retail shares more of the stores of the cases (the scheduler gives
+// each case its own order here).
+void PtlTexture::Create(int *pixels)
+{
+    char name[0x40];
+    GSTAGEDESC desc;
+
+    g_PtlPages++;
+    sprintf(name, "ParticlePage&%d%d", this, g_PtlPages);
+    if (kind == 3 || kind == 6)
+        PtlNormalMap((unsigned long *)pixels, width, width, 0.125f);
+    tex = Ghw_CreateTexture(name, pixels, width, width, 1, 0x180000);
+    memset(&desc, 0, sizeof(desc));
+    desc.color[0] = 1;
+    switch (kind) {
+    case 0:
+        desc.color[3] = 1;
+        desc.color[2] = 6;
+        desc.color[1] = 5;
+        desc.color[0] = 1;
+        desc.stage0.state[4] = 4;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 4;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        break;
+    case 1:
+        desc.color[3] = 1;
+        desc.color[2] = 2;
+        desc.color[1] = 2;
+        desc.color[0] = 1;
+        desc.stage0.state[4] = 4;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 4;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        break;
+    case 2:
+        desc.color[3] = 1;
+        desc.color[2] = 6;
+        desc.color[1] = 2;
+        desc.color[0] = 1;
+        desc.stage0.state[4] = 4;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 4;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        break;
+    case 3:
+        desc.color[3] = 1;
+        desc.color[2] = 6;
+        desc.color[1] = 5;
+        desc.color[0] = 2;
+        desc.stage0.state[4] = 0x18;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 0x18;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[4] = 3;
+        desc.stage1.state[6] = 2;
+        desc.stage1.state[7] = 1;
+        desc.stage1.state[0] = 4;
+        desc.stage1.state[2] = 2;
+        desc.stage1.state[3] = 0;
+        mat = Ghw_NewStageMaterial2(tex, tex, &desc, 0x10000);
+        mat->Set44(0);
+        return;
+    case 4:
+        desc.color[3] = 1;
+        desc.color[2] = 1;
+        desc.color[1] = 9;
+        desc.color[0] = 1;
+        desc.stage0.state[4] = 4;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 4;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        break;
+    case 5:
+        desc.color[3] = 1;
+        desc.color[2] = 3;
+        desc.color[1] = 9;
+        desc.color[0] = 1;
+        desc.stage0.state[4] = 4;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 4;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        break;
+    case 6:
+        desc.color[3] = 1;
+        desc.color[2] = 2;
+        desc.color[1] = 5;
+        desc.color[0] = 2;
+        desc.stage0.state[4] = 0x18;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 0x18;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[4] = 3;
+        desc.stage1.state[6] = 2;
+        desc.stage1.state[7] = 1;
+        desc.stage1.state[0] = 4;
+        desc.stage1.state[2] = 2;
+        desc.stage1.state[3] = 0;
+        mat = Ghw_NewStageMaterial2(tex, tex, &desc, 0x10000);
+        mat->Set44(0);
+        return;
+    }
+    mat = Ghw_NewStageMaterial(tex, &desc, 0x20000);
+    mat->Set44(0);
 }
 
 // 0x557060: makes the w x h pixels p (their blue byte a height) a map of

@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from dupcheck import symbols  # noqa: E402
 
-DEF = re.compile(r'^(?:static\s+)?[A-Za-z_][\w \*:<>,~]*?[\s\*:~](\w+)\s*\([^;]*$')
+DEF = re.compile(r'^(?:extern "C" )?(?:static\s+)?[A-Za-z_][\w \*:<>,~]*?[\s\*:~](\w+)\s*\([^;]*$')
 
 
 def addresses(srcdir):
@@ -31,7 +31,7 @@ def addresses(srcdir):
     for p in sorted(glob.glob(os.path.join(srcdir, '*.c')) + glob.glob(os.path.join(srcdir, '*.cpp'))):
         lines = open(p, encoding='latin-1').read().split('\n')
         for i, l in enumerate(lines):
-            if l.startswith(('//', '#', ' ', '\t')) or l.rstrip().endswith(';'):
+            if l.startswith(('//', '#', ' ', '\t')) or l.rstrip().endswith(';') or l.startswith('extern "C" {'):
                 continue
             m = DEF.match(l)
             if not m:

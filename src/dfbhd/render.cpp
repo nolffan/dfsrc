@@ -166,7 +166,7 @@ void DrawParticles(void);                                    // 0x55cac0 (ptlfil
 void Unknown523810(void);                                    // 0x523810
 void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
-int Unknown540c80(int x, int y, int z);                      // 0x540c80 (P11)
+int DepthAt(int x, int y, int z);                      // 0x540c80 (P11)
 void Unknown523c30(void);                                    // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
@@ -695,7 +695,7 @@ void SetObjectLights(OBJECT *obj)
             SetLightView((int)c, part);
         }
     } else {
-        SetObjectLightAt(obj, Unknown540c80(obj->pos.x, obj->pos.y, obj->pos.z));
+        SetObjectLightAt(obj, DepthAt(obj->pos.x, obj->pos.y, obj->pos.z));
         SetLightView(0, 0);
     }
     min.x = obj->pos.x - obj->radius;

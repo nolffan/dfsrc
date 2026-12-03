@@ -100,7 +100,7 @@ int menus_Loaded(void);
 void mouse_Read(void);
 void NetUpdate(void);
 void Unknown443140(int a);
-int Unknown4c7b20(void);
+int SysTicks(void);
 void TickClock(void);
 int Get9dae04(void);
 extern "C++" void Unknown461f90(int frame);
@@ -118,7 +118,7 @@ void SendFullPos(void);
 void SendPos(void);
 void FollowCamera(void);
 void UpdateWeapons(void);
-void Unknown55c830(int frame);
+void SetParticleLight(int frame);
 void UpdateTerrainLights(void);
 void TickTextLogs(void);
 void TakeEvents(int *p);
@@ -742,7 +742,7 @@ int GameLoop(void)
         g_Unknown9f3748 = 0;
         g_Frame++;
         if (!g_Unknown9dae0c)
-            g_Unknown9dae0c = Unknown4c7b20();
+            g_Unknown9dae0c = SysTicks();
     }
     TickClock();
     if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Get9dae04()
@@ -772,7 +772,7 @@ int GameLoop(void)
         FollowCamera();
     if (!g_Unknown7c72bc) {
         UpdateWeapons();
-        Unknown55c830(g_Frame);
+        SetParticleLight(g_Frame);
         UpdateTerrainLights();
     }
     TickTextLogs();

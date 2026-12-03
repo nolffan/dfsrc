@@ -27,7 +27,7 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                    // 0x55eee0
 void SinCos(int angle, int *sin, int *cos);                   // 0x55e750
 int Random(void);                                             // 0x55e820
 int GroundZ(int x, int y);                                    // 0x540900
-int WaterZ(int x, int y);                                     // 0x5409a0
+int GroundHeight(int x, int y);                                     // 0x5409a0
 int TerrainSight(VECTOR *a, VECTOR *b, int flags);            // 0x53fcd0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);        // 0x468cb0
 int IsRound(OBJECT *obj);                                    // 0x48e220
@@ -390,7 +390,7 @@ int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle)
         base = OBJWORD(obj, 0x146);
         if (IsRound(obj) && (goal = OBJPTR(obj, 0x134))) {
             if (goal->flags & 1) {
-                h = WaterZ(goal->pos.x, goal->pos.y);
+                h = GroundHeight(goal->pos.x, goal->pos.y);
                 if (g_Sky.water > h)
                     h = g_Sky.water;
                 h = OBJPTR(obj, 0x134)->pos.z - h;

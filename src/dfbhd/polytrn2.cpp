@@ -25,6 +25,7 @@ void InvalidateTargets(int *lo, int *hi);
 void AddCrater(int kind, int x, int y, int w, int h);
 void SetTerrainDetail(float detail, int a, int b, int c);
 void SetTerrainColor(unsigned int c);
+void Unknown53f6e0(void);
 void ResetTerrainTargets(void);
 void TerrainFn53f720(int a);
 void TerrainFn53f750(int *a, int *b);
@@ -79,6 +80,7 @@ struct QUADNODE {
     QUADNODE(int size, int min, int x, int y);                   // 0x539860
     QUADNODE(int size, int x, int y);                            // 0x539a70
     ~QUADNODE();
+    int Behind(float *plane, float *m);                          // 0x53a020
     void Collect();                                              // 0x53a330
     void Draw(TERRAINVIEW *v, int a, int b);                     // 0x53a530
 };
@@ -292,6 +294,85 @@ int g_NearKeys[0x80];                                        // 0xe720b0
 NEARTILE g_NearTiles[0x80];                                  // 0xe722d8
 int g_NumNearTiles;                                          // 0xe752f8
 int g_NumNearKeys;                                           // 0xe75e50
+
+// 0x53a020: 1 when the eight corners of the bounds of the node (moved to
+// the block that is drawn, flat when g_DrawBlockKey is set), transformed
+// by the matrix m, are all behind the plane (a, b, c, d).
+// near (748 of 783 bytes): retail walks a copy of the first corner (a
+// vector copied as dwords), adds the terms of the plane in the order x, z,
+// y and has one return for each test.
+int QUADNODE::Behind(float *plane, float *m)
+{
+    float px, py, pz;
+    float ax, ay, az;
+    float bx, by, bz;
+    float cx, cy, cz;
+    float x, y, z;
+    float d;
+
+    x = x0 + (float)(g_DrawBlockY << 9);
+    y = g_DrawBlockKey ? 0.0f : y0;
+    z = z0 + (float)(g_DrawBlockX << 9);
+    px = x * m[0] + y * m[4] + z * m[8] + m[12];
+    py = x * m[1] + y * m[5] + z * m[9] + m[13];
+    pz = x * m[2] + y * m[6] + z * m[10] + m[14];
+    d = x1 - x0;
+    ax = d * m[0];
+    ay = d * m[1];
+    az = d * m[2];
+    if (g_DrawBlockKey) {
+        bz = 0.0f;
+        by = 0.0f;
+        bx = 0.0f;
+    } else {
+        d = y1 - y0;
+        bx = d * m[4];
+        by = d * m[5];
+        bz = d * m[6];
+    }
+    d = z1 - z0;
+    cx = d * m[8];
+    cy = d * m[9];
+    cz = d * m[10];
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += ax;
+    py += ay;
+    pz += az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += cx;
+    py += cy;
+    pz += cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px -= ax;
+    py -= ay;
+    pz -= az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += bx;
+    py += by;
+    pz += bz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px -= cx;
+    py -= cy;
+    pz -= cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += ax;
+    py += ay;
+    pz += az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += cx;
+    py += cy;
+    pz += cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    return 1;
+}
 
 // 0x53a330: the leaves of the tree within 48 of the eye (96 when the
 // detail is 1 or g_View70 is set), into g_NearTiles and g_NearKeys.
@@ -581,6 +662,107 @@ float g_ColorMapCellU;                                       // 0xe730f0
 float g_ColorMapCellV;                                       // 0xe730f4
 float g_ColorMapU;                                           // 0xe730f8
 float g_ColorMapV;                                           // 0xe730fc
+
+// 0x53ce80: draws a quad of the colour map: rect is the place on the
+// screen (left, top, right, bottom), uv the place in the map. flags: 1
+// mirrors u, 2 mirrors v, 4 turns the quad. The coordinates move half a
+// texel to the inside.
+// A vertex of GLib2 (GVERTEX without its destructor).
+struct MAPVERTEX {
+    float x, y, z, rhw;
+    DWORD diffuse;
+    DWORD specular;
+    float u0, v0;
+    float u1, v1;
+};
+
+void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
+{
+    MAPVERTEX v[4];
+    float t;
+    float du;
+    float dv;
+
+    v[0].x = rect[0];
+    v[0].y = rect[1];
+    v[1].x = rect[2];
+    v[1].y = rect[1];
+    v[2].x = rect[0];
+    v[2].y = rect[3];
+    v[3].x = rect[2];
+    v[3].y = rect[3];
+    v[0].u0 = uv[0];
+    v[2].u0 = uv[0];
+    v[1].u0 = uv[2];
+    v[3].u0 = uv[2];
+    v[0].v0 = uv[1];
+    v[1].v0 = uv[1];
+    v[2].v0 = uv[3];
+    v[3].v0 = uv[3];
+    if (flags & 1) {
+        t = v[0].u0;
+        v[0].u0 = v[1].u0;
+        v[1].u0 = t;
+        t = v[2].u0;
+        v[2].u0 = v[3].u0;
+        v[3].u0 = t;
+    }
+    if (flags & 2) {
+        t = v[0].v0;
+        v[0].v0 = v[2].v0;
+        v[2].v0 = t;
+        t = v[1].v0;
+        v[1].v0 = v[3].v0;
+        v[3].v0 = t;
+    }
+    if (flags & 4) {
+        t = v[0].u0;
+        v[0].u0 = v[1].u0;
+        v[1].u0 = v[3].u0;
+        v[3].u0 = v[2].u0;
+        v[2].u0 = t;
+        t = v[0].v0;
+        v[0].v0 = v[1].v0;
+        v[1].v0 = v[3].v0;
+        v[3].v0 = v[2].v0;
+        v[2].v0 = t;
+    }
+    if (v[0].u0 > v[1].u0 || v[0].u0 > v[2].u0)
+        du = -0.5f;
+    else
+        du = 0.5f;
+    if (v[0].v0 > v[2].v0 || v[0].v0 > v[1].v0)
+        dv = -0.5f;
+    else
+        dv = 0.5f;
+    du = g_ColorMapU * du;
+    dv = g_ColorMapV * dv;
+    v[0].diffuse = color;
+    v[1].diffuse = color;
+    v[2].diffuse = color;
+    v[3].diffuse = color;
+    v[0].specular = 0xff000000;
+    v[1].specular = 0xff000000;
+    v[2].specular = 0xff000000;
+    v[3].specular = 0xff000000;
+    v[0].z = 0.5f;
+    v[1].z = 0.5f;
+    v[2].z = 0.5f;
+    v[3].z = 0.5f;
+    v[0].rhw = 1.0f;
+    v[1].rhw = 1.0f;
+    v[2].rhw = 1.0f;
+    v[3].rhw = 1.0f;
+    v[0].u0 += du;
+    v[0].v0 += dv;
+    v[1].u0 += du;
+    v[1].v0 += dv;
+    v[2].u0 += du;
+    v[2].v0 += dv;
+    v[3].u0 += du;
+    v[3].v0 += dv;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+}
 
 // 0x53d0a0: the colour map of the terrain (a TGA file): its texture, its
 // size in cells of 64 pixels.
@@ -1327,6 +1509,15 @@ void ResetTerrainMaps(void)
         g_QuadTree = 0;
     }
     FreeLodData();
+}
+
+// 0x53f6e0: frees the vertex streams of the terrain (the device is lost).
+// The name is that of the callers (render1.h); a better name is
+// ReleaseTerrainStreams.
+void Unknown53f6e0(void)
+{
+    FreeStreams();
+    FreeLodStreams();
 }
 
 // 0x53f6f0

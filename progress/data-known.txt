@@ -56,7 +56,6 @@ dfbhd.exe	retail	\tgreen_func\t= %s%s;\n
 dfbhd.exe	retail	\torbitalspeed\t= %5.3f;\n
 dfbhd.exe	retail	\torbitalspeed_adj\t= %5.3f;\n
 dfbhd.exe	retail	\torientationadj\t= %5.3f, %5.3f, %5.3f;\n
-dfbhd.exe	retail	\tpdefs = 
 dfbhd.exe	retail	\tpitch_rot\t= %5.3f;\n
 dfbhd.exe	retail	\tpitch_rot_adj\t= %5.3f;\n
 dfbhd.exe	retail	\tred_func\t= %s%s;\n
@@ -70,7 +69,6 @@ dfbhd.exe	retail	\tspread_skip\t= %5.3f;\n
 dfbhd.exe	retail	\ty_offset\t= %5.3f;\n
 dfbhd.exe	retail	\tyaw_rot_adj\t= %5.3f;\n
 dfbhd.exe	retail	\tz_offset\t= %5.3f;\n
-dfbhd.exe	retail	\n[effectdef]\n{\n
 dfbhd.exe	retail	\n[particledef]\n{\n
 dfbhd.exe	retail	\r\n\tmov\t\toD0.xyz,\tr3.w
 dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\t\tv7.xy\r\n\tmov\t\toT1.xyz,\tr3.xyz\r\n\tmov\t\toT2.xyz,\tr6.xyz\r\n\tmov\t\toT3.xy,\t\tv7.xy
@@ -145,14 +143,6 @@ dfbhd.exe	retail	!Missionname:
 dfbhd.exe	retail	!Num Players:
 dfbhd.exe	retail	!Penalties:
 dfbhd.exe	retail	!Points:
-dfbhd.exe	retail	!Polytrn Color Map not specified
-dfbhd.exe	retail	!Polytrn Detail Map not specified
-dfbhd.exe	retail	!Polytrn PolyData not specified
-dfbhd.exe	retail	!Polytrn Sector Count exceeds 16
-dfbhd.exe	retail	!Polytrn Sector Count not power of 2
-dfbhd.exe	retail	!Polytrn Sector Map error
-dfbhd.exe	retail	!Polytrn Sector linecount not power of 2
-dfbhd.exe	retail	!Polytrn Sectors exceed 16 lines
 dfbhd.exe	retail	!Press 'A' for advanced stats, 'S' to save to file
 dfbhd.exe	retail	!STROVER_STATVAR%02ld
 dfbhd.exe	retail	!STROVER_STATVAREXP%02ld
@@ -452,7 +442,6 @@ dfbhd.exe	retail	EWeap
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
-dfbhd.exe	retail	EffectDef
 dfbhd.exe	retail	Effect_BldDustExp
 dfbhd.exe	retail	Effect_BldDustExp
 dfbhd.exe	retail	Effect_BldDustExp
@@ -738,8 +727,6 @@ dfbhd.exe	retail	GROUND_FOLLOWWP
 dfbhd.exe	retail	GROUND_FORMATION
 dfbhd.exe	retail	GROUND_PRETTY
 dfbhd.exe	retail	GROUND_RETURNTOBASE
-dfbhd.exe	retail	GSysClip
-dfbhd.exe	retail	GSysGray
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
@@ -1037,9 +1024,6 @@ dfbhd.exe	retail	PRE_CONNECTED
 dfbhd.exe	retail	PRE_VERIFYING
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
 dfbhd.exe	retail	Parent
-dfbhd.exe	retail	Particle Effect Not Found! (%s)\n
-dfbhd.exe	retail	ParticleDef
-dfbhd.exe	retail	ParticlePage&%d%d
 dfbhd.exe	retail	PeopleNames
 dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
 dfbhd.exe	retail	Player #%ld "%s" has invited player #%ld "%s" to join your unit.
@@ -1053,7 +1037,6 @@ dfbhd.exe	retail	Player number %ld doesn't exist.
 dfbhd.exe	retail	Player number %ld not used.
 dfbhd.exe	retail	Player number %ld out of range.
 dfbhd.exe	retail	PlayerControl
-dfbhd.exe	retail	PolyTrn MP TileData
 dfbhd.exe	retail	PolyTrn colormap
 dfbhd.exe	retail	PolyTrn colormap2
 dfbhd.exe	retail	PolyTrnClip
@@ -1079,7 +1062,6 @@ dfbhd.exe	retail	RESOLUTION_TEST_FAILED
 dfbhd.exe	retail	RESOLUTION_TEST_PASSED
 dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Reflect
-dfbhd.exe	retail	ReflectRamp
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	Robot #%ld
@@ -1087,8 +1069,6 @@ dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
-dfbhd.exe	retail	SAVEKEYS
-dfbhd.exe	retail	SAVENFO
 dfbhd.exe	retail	SCAR RDATA
 dfbhd.exe	retail	SCAR RFACES
 dfbhd.exe	retail	SCAR RNDR INFO
@@ -1365,7 +1345,6 @@ dfbhd.exe	retail	TimeOfDay
 dfbhd.exe	retail	Train
 dfbhd.exe	retail	Tried to fire NULL wpn, %i
 dfbhd.exe	retail	Tristrip workaround enabled\n
-dfbhd.exe	retail	UNRESOLVED: EFFDEF %s missing PARDEF %s
 dfbhd.exe	retail	USEPARENTALPHA
 dfbhd.exe	retail	USEPARENTCOLOR
 dfbhd.exe	retail	USEPARENTROTATIONS
@@ -1437,8 +1416,6 @@ dfbhd.exe	retail	XXMiddle
 dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
-dfbhd.exe	retail	_%d.tga
-dfbhd.exe	retail	_0%d.tga
 dfbhd.exe	retail	_VIDTEST.TXT
 dfbhd.exe	retail	_bias
 dfbhd.exe	retail	_devnova.txt
@@ -1581,7 +1558,6 @@ dfbhd.exe	retail	deathfx
 dfbhd.exe	retail	deathtime
 dfbhd.exe	retail	debris_scale
 dfbhd.exe	retail	debug
-dfbhd.exe	retail	debug.nfo
 dfbhd.exe	retail	decoration
 dfbhd.exe	retail	default_aip
 dfbhd.exe	retail	default_state
@@ -1666,7 +1642,6 @@ dfbhd.exe	retail	gravity_mask
 dfbhd.exe	retail	green_func
 dfbhd.exe	retail	green_func\t= %s%s;\n
 dfbhd.exe	retail	ground_rgb
-dfbhd.exe	retail	gsys_phong
 dfbhd.exe	retail	hasitem
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	health
@@ -2101,6 +2076,3 @@ dfbhd.exe	retail	yacc stack overflow
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
-
-# the link keeps every function with a retail address (build/mkincludes.py): its imports (DINPUT8, APIClient #5), a four-character code and a function pointer, and the message "Particle Effect Not Found! (%s)" (to examine)
-dfbhd.exe	ours	Particle Effect Not Found! (%s)

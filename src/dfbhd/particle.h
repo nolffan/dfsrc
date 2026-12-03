@@ -350,6 +350,7 @@ public:
     char defnames[0x20][0x40];                  // +0x154, the particle definitions
     PtrList pdefs;                              // +0x954, _ParticleDef (resolved)
 
+    ~_PtlEffectDef() {}
     void SetClass(char *s) { strcpy(classname, s); }            // 0x5533e0
     char *GetClass() { return classname; }                      // 0x553410
     void SetName(char *s) { strcpy(name, s); }                  // 0x553440
@@ -364,22 +365,25 @@ public:
 // A definition of a particle (particledef, vtable 0x612028).
 class _PtlParticleDef : public _PtlNamedDef {
 public:
-    char unknown48[0x88 - 0x48];
-    int unknown88;                              // +0x88
+    char base[0x40];                            // +0x48, the definition it is made from
+    int unknown88;                              // +0x88, it is made from base
     char unknown8c[0x1244 - 0x8c];
     class _ParticleManager *mgr;                // +0x1244, the argument of the factory
     char classname[0x40];                       // +0x1248
-    char unknown1288[0x1350 - 0x1288];
-    int unknown1350;                            // +0x1350
+    char unknown1288[0x134c - 0x1288];
+    _ParticleDef *unknown134c;                  // +0x134c, the definition base
+    int unknown1350;                            // +0x1350, base is resolved
     int unknown1354;                            // +0x1354
 
+    _PtlParticleDef(class _ParticleManager *m);
+    ~_PtlParticleDef() {}
     void SetClass(char *s) { strcpy(classname, s); }            // 0x553480
     char *GetClass() { return classname; }                      // 0x5534c0
     void SetName(char *s) { strcpy(name, s); }                  // 0x5534e0
     char *TypeName() { return "ParticleDef"; }                  // 0x553510
     int Vf08();                                                 // 0x551c90
     int Vf0c();                                                 // 0x551c60
-    void LoadTextures();                                        // 0x551910
+    void LoadPartTextures();                                    // 0x551910
     int Save(void *file);                                       // 0x5521b0
     _ParticleDef *Clone(char *name);                            // 0x552030
 };
@@ -393,10 +397,10 @@ public:
     virtual ~_PtlEmitter();                                      // 0x553ab0 (0x553a70)
     virtual void Start(struct PTLSPAWN *s, class _ParticleEffect *e); // +0x04
     virtual int Vf08();                                          // 0x554000
-    virtual int Update(int dt);                                  // +0x0c, 0: ended
+    virtual int Update(float dt);                                // +0x0c, 0: ended
     virtual void Vf10();
-    virtual void Vf14();
-    virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
+    virtual void Tick(float dt);                                 // +0x14, 0x555170
+    virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
     virtual void Vf1c();
     virtual void Vf20();
     virtual void Draw(int pass);                                 // +0x24
@@ -425,12 +429,16 @@ public:
     int unknown104;                             // +0x104
     int stopped;                                // +0x108
     int unknown10c;
-    float unknown110;                           // +0x110
-    int unknown114[2];
-    int unknown11c;                             // +0x11c
+    float unknown110;                           // +0x110, the time (the index of the rate table)
+    float interval;                             // +0x114, between two emissions
+    float rate;                                 // +0x118, the interval without the table
+    int remaining;                              // +0x11c, the emissions to make
     int unknown120;                             // +0x120
     char unknown124[0x144 - 0x124];
-    int unknown144;                             // +0x144
+    union {
+        int unknown144;
+        float carry;                            // +0x144, the time not used yet
+    };
     int unknown148;
 };
 
@@ -512,7 +520,9 @@ public:
     int unknown26c;                             // +0x26c
     char heap[0x2ec - 0x270];                   // +0x270, a HEAP
     char path[0x3f8 - 0x2ec];                   // +0x2ec
-    int unknown3f8[3];
+    unsigned long light;                        // +0x3f8, the colour of the sun
+    unsigned long ambient;                      // +0x3fc
+    unsigned long gain;                         // +0x400
     float scale;                                // +0x404
     int ready;                                  // +0x408
 
@@ -545,7 +555,7 @@ public:
     void EndDraw();                                              // 0x54fe10
     void Fn550710(int a);                                        // 0x550710
     void DrawEffects(D3DXMATRIX *view);                          // 0x54fe30
-    void Update(int dt);                                         // 0x54ff80
+    void Update(float dt);                                       // 0x54ff80
     int Alloc(int n, void **verts, void **idx, short *base);     // 0x550110
     void DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long color); // 0x5502d0
     void DrawBounds(struct PTLBOX *b, unsigned long color);      // 0x5503f0

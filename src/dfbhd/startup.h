@@ -122,8 +122,8 @@ struct OBJCLASS;
 extern "C++" void SetObjectType(char *tag, OBJCLASS *def);  // 0x4063a0 (objtype.cpp)
 void GetModelFns(int tag, void *draw, void *before);         // 0x48da20 (effects.cpp)
 void SetObjectFns(char *name, OBJDEF *def);                 // 0x46e1a0 (P5)
-void Unknown5415a0(int a, int b, int c, int d);              // 0x5415a0
-void Unknown541690(int a, int b);                            // 0x541690
+void BuildSectorMsg(int a, int b, int c, int d);              // 0x5415a0
+void ReadSectorMsg(int a, int b);                            // 0x541690
 void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
 int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (scan.cpp)
 __declspec(dllimport) char RegisterClient(int a);            // APIClient.dll
