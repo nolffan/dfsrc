@@ -2951,6 +2951,218 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
     return unknownf8;
 }
 
+// A random number 0..1 and -1..1 (as in ptlfiles.cpp).
+#define PTLRAND() ((rand() & 0x3ff) * (1.0f / 1023.0f))
+#define PTLSIGNED() (2.0f * (PTLRAND() - 0.5f))
+
+// The colour of a particle as its alpha and the other three bytes.
+struct PTLCOLOR24 {
+    unsigned rgb : 24;
+    unsigned a : 8;
+};
+
+// 0x555680: a new particle of the emitter at pos (moved on by dt): a
+// random part of the definition, its size, colour, life, angle and spin;
+// its start in the shape of the emitter (1: a box, 2: a disc, 3: a
+// cone); its velocity in the direction dir (e: the second form of the
+// random direction). A particle of a source emitter (index) can give it
+// its size, colour and angle. The emitter of a trail (unknown0c) gets the
+// data of the particle. 0 when the emitter is full, or when the particle
+// is dead at once (its life is not longer than a).
+// near (97 bytes less): retail calls D3DXVECTOR3::operator- (0x5561f0)
+// and the constructor (0x5536a0) for w, which is not used; here they are
+// inlined and removed. Also the registers.
+int _PtlEmitter::Emit(D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, float a, float dt, int index,
+                      _PtlEmitter *src, int e)
+{
+    char *sp;
+    char *d;
+    int k;
+    int r;
+    char *p;
+    char *rec;
+    char *q;
+    PTLPARTDEF *part;
+    float sign;
+    float size;
+    float speed;
+    float t;
+    float u;
+    float *ext;
+    float *v3;
+    int j;
+    int age;
+    int i;
+    PTLCOLOR c;
+    PTLCOLOR light;
+    D3DXVECTOR3 v;
+    D3DXVECTOR3 w;
+
+    d = (char *)unknown04 + 8;
+    sp = 0;
+    if (index != -1)
+        sp = (char *)src->buf + src->unknownfc * index;
+    if (unknownf8 >= unknownf4)
+        return 0;
+    p = (char *)buf + unknownfc * unknownf8;
+    memset(p, 0, unknownfc);
+    PDF(p, PTLPARTDEF *, 0x14) = &((PTLPARTICLEDATA *)((char *)unknown04 + 8))->parts[
+        rand() % ((PTLPARTICLEDATA *)((char *)unknown04 + 8))->numparts];
+    part = PDF(p, PTLPARTDEF *, 0x14);
+    if (part->table1.table)
+        PDF(p, int, 4) |= 1;
+    if (part->table2.table)
+        PDF(p, int, 4) |= 2;
+    if (part->table3.table)
+        PDF(p, int, 4) |= 4;
+    if (part->table4.table)
+        PDF(p, int, 4) |= 8;
+    if (part->table0.table)
+        PDF(p, int, 4) |= 0x10;
+    if (part->frames > 1)
+        PDF(p, int, 4) |= 0x20;
+    if (part->format == 3)
+        PDF(p, int, 4) |= 0x80;
+    if (part->format == 6)
+        PDF(p, int, 4) |= 0x80;
+    part = PDF(p, PTLPARTDEF *, 0x14);
+    d = (char *)unknown04 + 8;
+    PDF(p, float, 0x38) = PTLSIGNED() * PDF(part, float, 0x14c) + PDF(part, float, 0x148);
+    PDF(p, int, 8) = (int)(PDF(part, float, 0x198) * 255.0f) << 24 | PDF(part, int, 0x2bc + (rand() & 3) * 4);
+    PDF(p, float, 0x10) = PTLSIGNED() * PDF(this, float, 0x12c) + PDF(this, float, 0x128);
+    PDF(p, float, 0x3c) = PTLRAND() * PDF(d, float, 0xef8) + PDF(d, float, 0xeec);
+    sign = (float)((rand() & 1) * 2 - 1);
+    if (PDF(d, int, 0x84) & 0x800000)
+        sign = 1.0f;
+    PDF(p, float, 0x30) = 0.0f;
+    PDF(p, float, 0x40) = sign * PDF(d, float, 0xf0c) + PTLSIGNED() * PDF(d, float, 0xf10);
+    PDF(p, float, 0x34) = 256.0f / PDF(p, float, 0x10);
+    PDF(p, D3DXVECTOR3, 0x18) = D3DXVECTOR3(0.0f, PDF(d, float, 0xe88), 0.0f);
+    d = (char *)unknown04 + 8;
+    v = D3DXVECTOR3(0.0f, PDF(d, float, 0xe88), 0.0f);
+    PDF(p, D3DXVECTOR3, 0x18) = v;
+    switch (PDF(d, int, 0xf50)) {
+    case 1:
+        k = rand() % 3;
+        sign = 1.0f;
+        if (!(PDF(d, int, 0x84) & 0x800000))
+            sign = (float)((rand() & 1) * 2 - 1);
+        PDF(p, float, 0x18 + k * 4) += sign * PDF(d, float, 0xf60 + k * 4) * 0.5f;
+        ext = &PDF(d, float, 0xf54);
+        v3 = &PDF(p, float, 0x18);
+        for (j = 0; j < 3; j++, ext++, v3++) {
+            if (j == k) {
+                if (*v3 > 0.0f) {
+                    r = rand() & 0x3ff;
+                    *v3 = (ext[0] - ext[3]) * (r * (1.0f / 1023.0f)) * 0.5f + *v3;
+                } else {
+                    r = rand() & 0x3ff;
+                    *v3 = *v3 - (ext[0] - ext[3]) * (r * (1.0f / 1023.0f)) * 0.5f;
+                }
+            } else {
+                r = rand() & 0x3ff;
+                *v3 = 2.0f * (r * (1.0f / 1023.0f) - 0.5f) * ext[0] * 0.5f + *v3;
+            }
+        }
+        break;
+    case 3:
+        RandomDir2(&v, *dir, 90.0f, 90.0f);
+        v.x = ((PDF(d, float, 0xf54) - PDF(d, float, 0xf60)) * PTLRAND() + PDF(d, float, 0xf60)) * v.x;
+        v.z = ((PDF(d, float, 0xf5c) - PDF(d, float, 0xf68)) * PTLRAND() + PDF(d, float, 0xf68)) * v.z;
+        sign = 1.0f;
+        PDF(p, float, 0x18) += v.x;
+        PDF(p, float, 0x20) += v.z;
+        if (!(PDF(d, int, 0x84) & 0x800000))
+            sign = (float)((rand() & 1) * 2 - 1);
+        PDF(p, float, 0x1c) += ((PDF(d, float, 0xf58) - PDF(d, float, 0xf64)) * PTLRAND() + PDF(d, float, 0xf64)) * sign;
+        break;
+    case 2:
+        RandomDir2(&v, *dir, 360.0f, 0.0f);
+        v.x = ((PDF(d, float, 0xf54) - PDF(d, float, 0xf60)) * PTLRAND() + PDF(d, float, 0xf60)) * v.x;
+        v.y = ((PDF(d, float, 0xf58) - PDF(d, float, 0xf64)) * PTLRAND() + PDF(d, float, 0xf64)) * v.y;
+        v.z = ((PDF(d, float, 0xf5c) - PDF(d, float, 0xf68)) * PTLRAND() + PDF(d, float, 0xf68)) * v.z;
+        PDF(p, float, 0x18) += v.x;
+        PDF(p, float, 0x1c) += v.y;
+        PDF(p, float, 0x20) += v.z;
+        break;
+    }
+    if (!e) {
+        d = (char *)unknown04 + 8;
+        RandomDir2(&PDF(p, D3DXVECTOR3, 0x24), *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
+        speed = PTLSIGNED() * PDF(d, float, 0xf34) + PDF(d, float, 0xf30);
+        D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+        PDF(p, D3DXVECTOR3, 0x24) *= speed;
+        w = PDF(p, D3DXVECTOR3, 0x24) - up;
+    } else {
+        d = (char *)unknown04 + 8;
+        RandomDir(&PDF(p, D3DXVECTOR3, 0x24), *dir, PDF(d, float, 0xf28), PDF(d, float, 0xf2c));
+        speed = PTLSIGNED() * PDF(d, float, 0xf34) + PDF(d, float, 0xf30);
+        PDF(p, D3DXVECTOR3, 0x24) *= speed;
+        w = *dir - D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    }
+    *p = unknown124[0];
+    unknown124[0]++;
+    PDF(p, D3DXVECTOR3, 0x18) += *pos;
+    PDF(p, float, 0x10) -= dt;
+    PDF(p, float, 0x30) = dt * PDF(p, float, 0x34);
+    if (sp) {
+        size = PDF(p, float, 0x38);
+        if (PDF(d, int, 0x84) & 0xe0) {
+            size = PDF(sp, float, 0x38);
+            c = PDF(sp, PTLCOLOR, 8);
+            part = PDF(sp, PTLPARTDEF *, 0x14);
+            age = (int)PDF(sp, float, 0x30);
+            i = age % 256;
+            if (PDF(sp, int, 4)) {
+                if (PDF(sp, char, 4) & 1)
+                    c.a = c.a * ((unsigned char *)part->table1.table)[i] >> 8;
+                if (PDF(sp, char, 4) & 2)
+                    c.r = c.r * ((unsigned char *)part->table2.table)[i] >> 8;
+                if (PDF(sp, char, 4) & 4)
+                    c.g = c.g * ((unsigned char *)part->table3.table)[i] >> 8;
+                if (PDF(sp, char, 4) & 8)
+                    c.b = c.b * ((unsigned char *)part->table4.table)[i] >> 8;
+                if (PDF(sp, char, 4) & 0x10) {
+                    t = PDF(sp, float, 0x30) - (float)age;
+                    size = size * (((unsigned char *)part->table0.table)[i + 1] * (1.0f - t)
+                                 + ((unsigned char *)part->table0.table)[i] * t) * 0.0078125f;
+                }
+            }
+            light = PDF(this, PTLCOLOR, 0xc8);
+            c.r = c.r * light.r >> 8;
+            c.g = c.g * light.g >> 8;
+            c.b = c.b * light.b >> 8;
+        }
+        if (PDF(d, char, 0x84) & 0x20)
+            PDF(p, float, 0x38) = size;
+        if (PDF(d, char, 0x84) & 0x80)
+            PDF(p, PTLCOLOR24, 8).a = ((PTLCOLOR24 *)&c)->a;
+        if (PDF(d, char, 0x84) & 0x40)
+            PDF(p, PTLCOLOR24, 8).rgb = ((PTLCOLOR24 *)&c)->rgb;
+        if (PDF(d, int, 0x84) & 0x100000)
+            PDF(p, int, 0x3c) = PDF(sp, int, 0x3c);
+    }
+    if (unknown0c) {
+        q = *(char **)((char *)unknown0c + 4);
+        rec = (char *)unknownf0 + unknownf8 * unknownfc;
+        t = PTLSIGNED() * PDF(q, float, 0xe30) + PDF(q, float, 0xe2c);
+        u = PTLSIGNED() * PDF(q, float, 0xe28) + PDF(q, float, 0xe24);
+        PDF(rec, int, 0) = PDF(q, int, 0xe7c);
+        PDF(rec, float, 4) = 1.0f / t;
+        PDF(rec, int, 8) = (int)(u * t);
+        if (PDF(d, char, 0x84) & 0x10) {
+            PDF(rec, int, 0) = PDF(p, int, 0x10);
+            PDF(rec, int, 8) = PDF(q, int, 0xe80);
+        }
+    }
+    if (a >= PDF(p, float, 0x10) && PDF(p, float, 0x10) >= 0.0f)
+        return 0;
+    unknownf8++;
+    D3DXVec3Minimize((D3DXVECTOR3 *)&unknownd4, &PDF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknownd4);
+    D3DXVec3Maximize((D3DXVECTOR3 *)&unknowne0, &PDF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknowne0);
+    return 1;
+}
+
 // 0x556220: a direction for a new particle: a random angle up to spread
 // (in degrees, at least skip) from the axis dir, turned around it by a
 // step of a full turn for each of the particles (the field +0xe80 of the
