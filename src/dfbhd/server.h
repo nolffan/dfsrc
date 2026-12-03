@@ -745,6 +745,7 @@ struct PLAYERSTATS {
     int dirty;                                  // +0x94
 
     void Clear(void);                           // 0x4bf540
+    int Get(int what, int def);                 // 0x4bf550 (score.cpp)
 };
 
 // The time as a text, without the end of the line.
@@ -1003,6 +1004,7 @@ void ServerGameOver(int winner);                                       // 0x4a35
 void ServerRespawnAll(void);                                           // 0x4a4e30
 void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
 void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
+int BuildGameStats(char *buf, int size, SVRPLAYER *pl);               // 0x49e980
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900

@@ -1465,7 +1465,6 @@ void Unknown4bec30(void);                                    // 0x4bec30
 void Unknown4ef500(void);                                    // 0x4ef500
 void Unknown4f2b20(void);                                    // 0x4f2b20
 void MusicEvent(int event);                                  // 0x560e00
-int Unknown49e980(char *buf, int size, SVRPLAYER *pl);       // 0x49e980 (server.cpp)
 SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
 }
 extern int g_9f370c;                                         // 0x9f370c, the team that won (not defined yet)
@@ -1741,7 +1740,7 @@ void ServerGameOver(int winner)
             ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
         g_SendFlags = SEND_PLAYER;
         g_SendPlayer = pl;
-        g_ServerMsg.len = Unknown49e980(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
+        g_ServerMsg.len = BuildGameStats(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
         ServerSend(0x18, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
         SetPlayerState(pl, 9);
     }

@@ -13,6 +13,7 @@
 #include "objtype.h"
 #include "ammodef.h"
 #include "player.h"
+#include "stats.h"
 
 extern "C" {
 void NameListNew(int max);
@@ -1565,6 +1566,81 @@ int BuildRecord(char *buf, int size, char *rec)
 }
 
 #pragma auto_inline(off)
+// The statistics of a player (PLAYERSTATS at +0xada8c).
+#define PLSTATS(pl) ((PLAYERSTATS *)&(pl)->unknownada8c)
+
+// 0x49e980: the statistics of the end of the game for the player pl: the
+// team that won, the two scores, the side, the place of pl in the list,
+// its names, its score and 28 values of its statistics, a rate (16.16).
+// near: retail loads each value of the statistics as a dword and stores
+// its low word; ours loads a word.
+int BuildGameStats(char *buf, int size, SVRPLAYER *pl)
+{
+    OBJECT *obj = pl->obj;
+    char *p = buf;
+    char *end = buf + size;
+
+    PutChar(p, end, g_GameStats.winner);
+    PutShort(p, end, g_GameStats.bluescore);
+    PutShort(p, end, g_GameStats.redscore);
+    if (obj)
+        PutChar(p, end, obj->side);
+    else
+        PutChar(p, end, pl->team);
+    {
+        int idx = -1;
+        int i;
+
+        for (i = 0; i < g_GameStats.numplayers; i++)
+            if (g_GameStats.players[i].id == pl->id)
+                idx = i;
+        PutChar(p, end, idx);
+    }
+    PutText(p, end, pl->name);
+    PutText(p, end, pl->unknownad9cc);
+    if (obj)
+        PutChar(p, end, obj->side);
+    else
+        PutChar(p, end, pl->team);
+    if ((p += 2) >= end)
+        PLSTATS(pl)->Get(g_GameType, pl->points);
+    else
+        ((short *)p)[-1] = PLSTATS(pl)->Get(g_GameType, pl->points);
+    PutShort(p, end, PLSTATS(pl)->stat[0]);
+    PutShort(p, end, PLSTATS(pl)->stat[1]);
+    PutShort(p, end, PLSTATS(pl)->stat[2]);
+    PutShort(p, end, PLSTATS(pl)->stat[3]);
+    PutShort(p, end, PLSTATS(pl)->stat[4]);
+    PutShort(p, end, PLSTATS(pl)->stat[5]);
+    PutShort(p, end, PLSTATS(pl)->stat[6]);
+    PutShort(p, end, PLSTATS(pl)->stat[7]);
+    PutShort(p, end, PLSTATS(pl)->stat[8]);
+    PutShort(p, end, PLSTATS(pl)->stat[9]);
+    PutShort(p, end, PLSTATS(pl)->stat[10]);
+    PutShort(p, end, PLSTATS(pl)->stat[11]);
+    PutShort(p, end, PLSTATS(pl)->stat[12]);
+    PutShort(p, end, PLSTATS(pl)->stat[13]);
+    PutShort(p, end, PLSTATS(pl)->stat[14]);
+    PutShort(p, end, PLSTATS(pl)->stat[15]);
+    PutShort(p, end, PLSTATS(pl)->stat[17]);
+    PutShort(p, end, PLSTATS(pl)->stat[18]);
+    PutShort(p, end, PLSTATS(pl)->stat[19]);
+    PutShort(p, end, PLSTATS(pl)->stat[20]);
+    PutShort(p, end, PLSTATS(pl)->stat[21]);
+    PutShort(p, end, PLSTATS(pl)->stat[22]);
+    PutShort(p, end, PLSTATS(pl)->stat[23]);
+    PutShort(p, end, PLSTATS(pl)->stat[24]);
+    PutShort(p, end, PLSTATS(pl)->stat[25]);
+    PutShort(p, end, PLSTATS(pl)->stat[26]);
+    PutShort(p, end, PLSTATS(pl)->stat[27]);
+    PutShort(p, end, PLSTATS(pl)->stat[28]);
+    if (PLSTATS(pl)->stat[2])
+        PutShort(p, end, FixedDiv(PLSTATS(pl)->stat[10], PLSTATS(pl)->stat[2]));
+    else
+        PutShort(p, end, -1);
+    return p - buf;
+}
+
 // 0x49ed10: the message of three flags and a place (16.16, as shorts).
 // Retail does not inline it into ServerMuteRequest 0x49b750.
 int BuildFlagsPlace(char *buf, int size, char a, char b, char c, int x, int z)
@@ -2216,7 +2292,6 @@ void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 
 void ClearPair(int *a, int *b);                              // 0x5434e0 (tiles.cpp)
 char *ExpandText(char *text, char *a, char *b, char *c);     // 0x469890
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
-int Unknown49e980(char *buf, int size, SVRPLAYER *pl);       // 0x49e980
 void ServerSendObjects(SVRPLAYER *pl);                       // 0x4aec00 (serverstat.cpp)
 }
 extern char g_9f2f0d;                                        // 0x9f2f0d (gameloop.cpp)
@@ -2354,7 +2429,7 @@ void ServerJoin(SVRPLAYER *pl, char *name, int hmcrc, int cmcrc, int v)
         ServerSyncStart(pl, 0);
         g_SendFlags = SEND_PLAYER;
         g_SendPlayer = pl;
-        g_ServerMsg.len = Unknown49e980(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
+        g_ServerMsg.len = BuildGameStats(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
         ServerSend(0x18, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
         SetPlayerState(pl, 9);
     }
