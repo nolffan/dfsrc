@@ -11,6 +11,7 @@
 #include "game.h"
 #include "weapon.h"
 #include "session.h"
+#include "sky.h"
 
 extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 
@@ -67,7 +68,6 @@ void EyePlace(PLACE *out, OBJECT *obj, char *cam);            // 0x488450 (waypo
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void MatrixToPlace(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void WaterCross(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
 void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim);
 void PointPlace(PLACE *out, OBJECT *obj, unsigned char point);
@@ -101,7 +101,7 @@ void SetTrigBit444b70(unsigned int a, unsigned int b);       // 0x444b70
 void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
 int PointInParts(OBJECT *obj, int x, int y, int z);
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
-int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
+int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, int *flags, int mode);
 void EwepAttach(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (units.cpp)
@@ -397,6 +397,8 @@ extern int g_BobPush;                                        // 0x96c6f0
 int g_HitUnknown961640;                                      // 0x961640
 int g_PartsYaw;                                              // 0x961644
 int g_PartsPitch;                                            // 0x961648
+int g_Unknown96164c;                                         // 0x96164c
+VECTOR g_PartsPos;                                           // 0x961650, the place of the ladder that a soldier touches
 int g_HitPlane[4];                                           // 0x96165c
 int g_HitObject;                                             // 0x63c064 (.data)
 
@@ -404,6 +406,8 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
 
 int g_962270;                                                // 0x962270
+int g_965158;                                                // 0x965158, the soldier moved against a part (MoveSoldier)
+char g_9651b8;                                               // 0x9651b8, the soldier that moves is the player
 int g_962274;                                                // 0x962274
 MATRIX g_AimMatrix;                                          // 0x965160
 MATRIX g_AimMatrix2;                                         // 0x9651a0
@@ -411,6 +415,342 @@ MATRIX g_AimMatrix2;                                         // 0x9651a0
 extern PLACE g_HeliTarget;                                   // 0xa034f8
 #define g_AimPoint (g_HeliTarget.pos)                        // 0xa034f8
 #define g_AimPoint2 (g_HeliTarget.angle)                     // 0xa03504
+
+// The vertical segment of a test against the parts (0x20 bytes).
+struct PARTRAY {
+    VECTOR from;                                // +0x00
+    int unknown0c;                              // +0x0c
+    VECTOR to;                                  // +0x10
+    int unknown1c;                              // +0x1c
+};
+
+extern "C" {
+void PowerupPickup(OBJECT *taker, OBJECT *obj);              // 0x48b560 (powerup.cpp)
+void ServerAddLink(int a, int b, int c);                     // 0x4b18f0 (units.cpp)
+}
+
+// The push of one hit of a part (MoveSoldier): a push down that is larger
+// than the side push is no push; a soldier on the ground (flag 0x2000)
+// that is pushed up falls less.
+#define PARTPUSH(p, acc) { \
+    if ((p).z < 0) { \
+        if (abs((p).y) + abs((p).x) < abs((p).z)) { \
+            (p).x = 0; \
+            (p).y = 0; \
+        } \
+        (p).z = 0; \
+    } \
+    if (!inveh) { \
+        if ((p).z > 0 && obj->vel.z > -0xa7 && (obj->flags & 0x2000)) { \
+            if (abs((p).y) < (p).z && abs((p).x) < (p).z) \
+                obj->vel.z = -0xa7; \
+            else \
+                obj->vel.z -= 0x53; \
+        } \
+        (acc).x -= (p).x; \
+        (acc).y -= (p).y; \
+        (acc).z -= (p).z; \
+        moved = 1; \
+    } \
+}
+
+// 0x473600: the move of the soldier obj against the parts near it
+// (OBJECT+0x21c, the count +0x220) from the height lo to hi over its feet:
+// the push out of the solid parts (tested two times), the powerups and the
+// flags that it touches, the damage of the parts (the flags 0x40, 0x80,
+// 0x100), the ladders (the flag 1: OBJECT+0x20 0x400000), the push away
+// from the other objects when it did not move; the result is the drop to
+// the ground under it.
+// near: 40 bytes more (registers).
+int MoveSoldier(OBJECT *obj, int lo, int hi)
+{
+    int inveh;
+    int turned;
+    int flat;
+    int net;
+    int x0, y0;
+    int moved;
+    int *parts;
+    int h;
+    int low;
+    int top;
+    int r1;
+    int m;
+    int mode;
+    int i;
+    int s, c, s2, c2;
+    int t;
+    int fl;
+    int z;
+    int dz;
+    int hp;
+    int rad;
+    int lim;
+    int dx, dy;
+    int ang;
+    OBJECT *o;
+    OBJDEF *d;
+    PARTRAY ray;
+    int scale[2];
+    VECTOR push;
+    VECTOR4 p1;
+    VECTOR4 p2;
+
+    inveh = (obj->attach && obj->health > 0) ? 1 : 0;
+    turned = ((unsigned int)obj->flags >> 22) & 1;
+    flat = obj->flags & 1;
+    net = 0;
+    if (g_Replay && g_Multiplayer && flat && obj != g_PlayerState.player)
+        net = 4;
+    x0 = obj->pos.x;
+    y0 = obj->pos.y;
+    if (!flat) {
+        if ((x0 == obj->aim.x && y0 == obj->aim.y && obj->pos.z == obj->aim.z)
+            || obj->unknown164 == 99 || obj->unknown164 == 0x74 || obj->unknown164 == 0x55
+            || obj->unknown164 == 1 || obj->unknown164 == 0xf || obj->unknown164 == 2
+            || obj->unknown164 == 0x10) {
+            unsigned char n = FIELD(obj, 0x217, unsigned char);
+
+            if (n < 13)
+                FIELD(obj, 0x217, unsigned char) = n + 1;
+            else if (!obj->vel.x && !obj->vel.y) {
+                FIELD(obj, 0x217, unsigned char) = ++n;
+                if (n > 24)
+                    FIELD(obj, 0x217, unsigned char) = 0;
+                t = obj->vel.z;
+                obj->vel.z = 0;
+                obj->pos.z -= t;
+                return 0;
+            }
+        } else
+            FIELD(obj, 0x217, unsigned char) = 0;
+    }
+    if (inveh && !obj->attached->def)
+        inveh = 0;
+    inveh |= obj->info->flags & 2;
+    obj->flags &= 0xfebfffef;
+    moved = 0;
+    if (obj == g_PlayerState.player) {
+        g_PlayerState.player->flags &= ~0x10;
+        g_9f371c = 0;
+    }
+    g_HitPlane[0] = 0;
+    g_HitPlane[1] = 0;
+    g_HitPlane[2] = 0;
+    g_HitPlane[3] = 0;
+    g_HitObject = 0;
+    g_HitUnknown961640 = 0;
+    g_9651b8 = (char)obj->flags & 1;
+    push.x = 0;
+    push.y = 0;
+    push.z = 0;
+    if (FIELD(obj, 0x220, int)) {
+        parts = FIELD(obj, 0x21c, int *);
+        h = hi - lo;
+        low = lo >> 4;
+        top = (h >> 1) + low;
+        m = top * -2 + 0xe000;
+        r1 = lo >> 1;
+        if (m < 0x1000)
+            m = 0x1000;
+        if (top < m) {
+            r1 -= 0x1000;
+            top = m;
+        }
+        if (FIELD(obj, 0x84, int)) {
+            SinCos(FIELD(g_PlayerState.player, 0x84, int), &s, &c);
+            t = FixedMul22(s, h) * 3;
+            top += abs(t >> 3);
+        }
+        if (!turned && !net) {
+            if (r1 < 0x1800)
+                r1 = 0x1800;
+            if (top < 0x1800)
+                top = 0x1800;
+        } else {
+            r1 = 0x6200;
+            top = 0x6200;
+        }
+        ray.from.x = obj->pos.x;
+        ray.from.y = obj->pos.y;
+        ray.to.z = top - low + 0x1000;
+        ray.from.z = 0x1000;
+        ray.to.x = ray.from.x;
+        ray.to.y = ray.from.y;
+        scale[0] = r1;
+        scale[1] = top;
+        if (turned) {
+            SinCos(FIELD(obj, 0x64, int), &s, &c);
+            SinCos(FIELD(obj, 0x60, int), &s2, &c2);
+            t = FixedMul22(ray.from.z, s);
+            ray.from.z = FixedMul22(ray.from.z, c);
+            ray.from.x += FixedMul22(c2, t);
+            ray.from.y += FixedMul22(s2, t);
+        }
+        ray.to.z += obj->pos.z + lo;
+        ray.from.z += obj->pos.z + lo;
+        mode = net + flat * 2;
+        for (i = 0; i < FIELD(obj, 0x220, int); i++) {
+            if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], &p1, &fl, mode + turned)) {
+                o = (OBJECT *)parts[i];
+                d = o->def;
+                if (d && (d->flags & 2)) {
+                    if (obj->flags & 1)
+                        PowerupPickup(obj, o);
+                } else if (d && (d->flags & 1))
+                    FlagTouch(obj, o);
+                else
+                    PARTPUSH(p1, push);
+            }
+            if (g_Replay) {
+                hp = obj->health;
+                if ((fl & 0x40) && hp > 0) {
+                    obj->health = hp - 1;
+                    obj->explosion = (int)obj;
+                }
+                if ((fl & 0x80) && obj->health > 0) {
+                    obj->health -= 6;
+                    obj->explosion = (int)obj;
+                }
+                if ((fl & 0x100) && obj->health > 0) {
+                    obj->health -= 50;
+                    obj->explosion = (int)obj;
+                }
+                if (hp > 0 && obj->health < 1)
+                    obj->flags |= 0x2000000;
+                if (fl & 0x200) {
+                    o = (OBJECT *)parts[i];
+                    if (o->def && (o->def->flags & 0x20000) && !g_9f3710 && !g_9dae04 && o && g_Replay
+                        && !(obj->flags & 4) && obj->health > 0 && g_GameType && g_GameType != 4
+                        && g_GameType != 9)
+                        ServerAddLink((int)o, obj->side, (int)obj);
+                }
+            }
+            if ((fl & 1) && !(obj->flags & 4)
+                && (turned || (obj->flags & 1) || (obj->info->flags & 0x400))) {
+                z = obj->pos.z;
+                dz = g_PartsPos.z - z;
+                if (turned)
+                    obj->flags |= 0x400000;
+                if ((!(obj->flags & 1) || ((dz < 0 || abs(obj->yaw - g_PartsPitch) < 0x2aaaaa80)
+                                           && (dz > 0) == (obj->pitch > 0))) && !turned) {
+                    obj->pos.x = g_PartsPos.x;
+                    obj->pos.y = g_PartsPos.y;
+                    scale[1] = 0x6200;
+                    scale[0] = 0x6200;
+                    obj->flags |= 0x400000;
+                    turned = 1;
+                    if (dz < 0 && z > g_Sky.water)
+                        z -= 0x10000;
+                    else
+                        z += 0x5000;
+                    obj->pos.z = z;
+                }
+                if (obj->flags & 0x400000) {
+                    if (!(obj->flags & 1)) {
+                        FIELD(obj, 0x1a4, int) = g_PartsPitch;
+                        obj->wantyaw = g_PartsPitch;
+                        obj->yaw = g_PartsPitch;
+                        FIELD(obj, 0x60, int) = g_PartsPitch;
+                    } else {
+                        t = (g_PartsPitch - FIELD(obj, 0x60, int) + 8) >> 4;
+                        FIELD(obj, 0x60, int) += t;
+                        obj->yaw += t;
+                    }
+                    FIELD(obj, 0x64, int) = g_PartsYaw;
+                    SinCos2(g_PartsPitch, &s, &c);
+                    obj->pos.x += FixedMul22(c, 0x1000);
+                    obj->pos.y += FixedMul22(s, 0x1000);
+                    obj->pos.x += (g_PartsPos.x - obj->pos.x + 0x20) >> 6;
+                    obj->pos.y += (g_PartsPos.y - obj->pos.y + 0x20) >> 6;
+                }
+            }
+            if (fl & 4)
+                obj->flags |= 0x1000000;
+            if (fl & 0x10) {
+                if (!(obj->flags & 1) || obj != g_PlayerState.player) {
+                    if (g_HitUnknown961640 & 2)
+                        obj->flags |= 0x10;
+                } else {
+                    g_9f371c |= g_HitUnknown961640;
+                    if (g_HitUnknown961640 & 2) {
+                        g_PlayerState.player->flags |= 0x10;
+                        obj->flags |= 0x10;
+                    }
+                }
+            }
+            if (fl & 0x20)
+                ((OBJECT *)parts[i])->func22c((OBJECT *)parts[i], 6, 0);
+        }
+        if (moved) {
+            ray.from.x += push.x;
+            ray.from.y += push.y;
+            ray.to.x += push.x;
+            ray.to.y += push.y;
+            p1.x = 0;
+            p1.y = 0;
+            p1.z = 0;
+            moved = 0;
+            for (i = 0; i < FIELD(obj, 0x220, int); i++) {
+                if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], &p2, &fl, mode + turned)
+                    && (!(d = ((OBJECT *)parts[i])->def) || (!(d->flags & 2) && !(d->flags & 1))))
+                    PARTPUSH(p2, p1);
+            }
+            if (!moved || (obj->flags & 0x400000)) {
+                obj->pos.x += push.x;
+                obj->pos.y += push.y;
+                obj->pos.z += push.z;
+            } else {
+                obj->pos.x += (p1.x + push.x) >> 1;
+                obj->pos.y += (p1.y + push.y) >> 1;
+                obj->pos.z += push.z;
+            }
+            moved = 1;
+        }
+    }
+    FIELD(obj, 0x234, int) = g_HitPlane[0];
+    FIELD(obj, 0x238, int) = g_HitPlane[1];
+    FIELD(obj, 0x23c, int) = g_HitPlane[2];
+    FIELD(obj, 0x240, int) = g_HitPlane[3];
+    if (moved) {
+        dy = y0 - obj->pos.y;
+        dx = x0 - obj->pos.x;
+        FIELD(obj, 0x217, char) = 0;
+        if (dy + dx && abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x5b05b00) {
+            ang = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+            if (abs(obj->wantyaw - ang) < 0xaaaaaa0)
+                FIELD(obj, 0x211, char)++;
+        }
+    }
+    g_965158 = moved;
+    if (!moved && !(obj->flags & 4) && !inveh && obj->unknown164 != 0x6e && obj->unknown164 != 0x6d
+        && obj->unknown164 != 0x6c && obj->unknown164 != 0x48 && obj->unknown164 != 0x55) {
+        rad = obj->radius;
+        o = g_Objects;
+        for (i = 0; i < g_NumObjects; i++, o++) {
+            if (o->used && !(o->flags & 4) && o != obj) {
+                lim = (o->radius + rad) * 30 / 100;
+                dx = obj->pos.x - o->pos.x;
+                if (abs(dx) <= lim) {
+                    dy = obj->pos.y - o->pos.y;
+                    if (abs(dy) <= lim && abs(o->pos.z - obj->pos.z - lo) <= lim
+                        && (t = Distance(abs(dx), abs(dy), 0)) <= lim) {
+                        ang = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+                        t = (lim - t) >> 2;
+                        SinCos(ang, &s, &c);
+                        obj->pos.x += FixedMul22(c, t);
+                        obj->pos.y += FixedMul22(s, t);
+                    }
+                }
+            }
+        }
+    }
+    z = obj->pos.z;
+    obj->pos.z = (z + 0xfff + lo) & 0xfffff000;
+    h = HeightAt(obj, 0, 0, 0, 0x1000, 1);
+    obj->pos.z = z;
+    return z - h;
+}
 
 // 0x474190: turns the player with the keys of the view (+0x100: 0x1000
 // left, 0x2000 right, 0x4000 up, 0x8000 down; 0x800 slow) and keeps the
@@ -1309,6 +1649,277 @@ inline int SpheresNear(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
     return 0;
 }
 
+// The dot product of a and b in 64 bits, shifted right by 11.
+#pragma warning(disable: 4035)
+inline int FixedDot11(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 11
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x474330: the segment pts (n spheres, the radii in radius) against the
+// hulls of the parts of obj: the push out of the solid hulls (*push, 16.16)
+// and the flags of the special hulls (*flags: 1 a ladder, its place in
+// g_PartsPos and its angles in g_PartsPitch and g_PartsYaw; 4, 8, 0x10 the
+// kinds 6, 7, 8 (the last as StaticPartsHit); 0x20 a door node; 0x40,
+// 0x80, 0x100 the damage of the kinds 18, 17, 16 in a network game; 0x200
+// the kind 10). The parts of the open doors are not tested. mode: 1 a
+// player in a network game (the first push only), 2 flat (the kind 19),
+// 4 the ladder boxes are larger. The result is 1 when it pushes.
+// near: 74 bytes less (registers, the order of the tests).
+int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, int *flags, int mode)
+{
+    int doors;
+    int ndoors;
+    int firstdoor;
+    int firstnode;
+    int net;
+    int result;
+    int first;
+    int start;
+    int count;
+    int i;
+    int k;
+    int h;
+    int p;
+    int any;
+    int was;
+    int r;
+    int d;
+    int best;
+    int second;
+    int bi;
+    int bi2;
+    int hyp;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    MESHPART *part;
+    PARTHULL *hull;
+    int *box;
+    VECTOR t;
+    VECTOR v;
+    VECTOR pa;
+    VECTOR pb;
+    VECTOR c;
+    int sn;
+    int cs;
+    MATRIX inv;
+
+    doors = 0;
+    ndoors = 0;
+    firstdoor = 0;
+    firstnode = 0;
+    net = (g_Replay && g_Multiplayer) ? 1 : 0;
+    *flags = 0;
+    push->x = 0;
+    push->y = 0;
+    push->z = 0;
+    push->unknown0c = 0;
+    if (!obj)
+        return 0;
+    if (!obj->radius)
+        return 0;
+    if (!SpheresNear(pts, radius, n, obj))
+        return 0;
+    if (!(obj->flags & 8) || !(model = FIELD(obj, 0x2c, MODEL *)))
+        model = obj->model;
+    if (!model)
+        return 0;
+    mesh = model->mesh;
+    if (!mesh)
+        return 0;
+    if (!FIELD(mesh, 0x60, int))
+        return 0;
+    m = model->matrix(mesh, obj, 0);
+    if (!m)
+        return 0;
+    result = 0;
+    if (obj->def->category == 5)
+        obj->unknown18c = 0;
+    if (!g_9651b8 && obj->def->category == 5 && (ndoors = obj->def->numdoors) != 0) {
+        firstnode = obj->def->firstnode;
+        firstdoor = obj->firstdoor;
+        doors = 1;
+    }
+    first = -1;
+    part = mesh->parts;
+    for (i = 0; i < mesh->numparts; i++, part++, m++) {
+        any = 0;
+        if (!PART_NUMHULLS(part))
+            continue;
+        if (doors && i - firstnode >= 0 && i - firstnode < ndoors
+            && (g_Doors[firstdoor + i - firstnode].state == 2 || g_Doors[firstdoor + i - firstnode].state == 1))
+            continue;
+        if (m->m[15] & 1)
+            continue;
+        InvertMatrix(m, &inv);
+        pa.x = 0;
+        pa.y = 0;
+        pa.z = 0;
+        pb.x = 0;
+        pb.y = 0;
+        pb.z = 0;
+        start = first;
+        for (k = 0; k < n; k++) {
+            was = any;
+            r = radius[k];
+            v.x = pts[k].x + inv.m[3];
+            v.y = pts[k].y + inv.m[7];
+            v.z = inv.m[11] + pts[k].z;
+            t.x = RowDot22(inv.m, &v);
+            t.y = RowDot22(inv.m + 4, &v);
+            t.z = RowDot22(inv.m + 8, &v);
+            box = PART_BOX(part);
+            if (t.x - r > box[1] || r + t.x < box[0] || t.y - r > box[3] || r + t.y < box[2]
+                || t.z - r > box[5] || r + t.z < box[4])
+                continue;
+            count = start;
+            hull = PART_HULLS(part);
+            for (h = 0; h < PART_NUMHULLS(part); h++, hull++) {
+                if (hull->kind == 8)
+                    count++;
+                if ((mode & 5) && hull->kind == 4) {
+                    if (t.x - r - 0x8000 > hull->maxx || r + t.x + 0x8000 < hull->minx
+                        || t.y - r - 0x8000 > hull->maxy || r + t.y + 0x8000 < hull->miny
+                        || t.z - r - 0x8000 > hull->maxz || r + t.z + 0x8000 < hull->minz)
+                        continue;
+                    best = 0xc0000000;
+                    second = 0xc0000000;
+                    bi = 0;
+                    bi2 = 0;
+                    for (p = 0; p < hull->numplanes; p++) {
+                        d = FixedDot11(&hull->planes[p].n, &t) + ((hull->planes[p].d - r - 0x8000) << 5);
+                        if (d >= 0)
+                            goto next;
+                        if (d > best) {
+                            best = d;
+                            bi = p;
+                        }
+                    }
+                } else {
+                    if (t.x - r > hull->maxx || r + t.x < hull->minx || t.y - r > hull->maxy
+                        || r + t.y < hull->miny || t.z - r > hull->maxz || r + t.z < hull->minz)
+                        continue;
+                    best = 0xc0000000;
+                    second = 0xc0000000;
+                    bi = 0;
+                    bi2 = 0;
+                    for (p = 0; p < hull->numplanes; p++) {
+                        d = FixedDot11(&hull->planes[p].n, &t) + ((hull->planes[p].d - r) << 5);
+                        if (d >= 0)
+                            goto next;
+                        if (d > best) {
+                            second = best;
+                            bi2 = bi;
+                            best = d;
+                            bi = p;
+                        } else if (d > second) {
+                            second = d;
+                            bi2 = p;
+                        }
+                    }
+                }
+                if (hull->kind == 4) {
+                    *flags |= 1;
+                    g_PartsPos.x = ((hull->maxx - hull->minx) >> 1) + hull->minx;
+                    c.x = g_PartsPos.x;
+                    g_PartsPos.y = ((hull->maxy - hull->miny) >> 1) + hull->miny;
+                    c.y = g_PartsPos.y;
+                    g_PartsPos.z = t.z;
+                    c.z = hull->maxz - 0x10000;
+                    TransformDir(m, &g_PartsPos, &g_PartsPos);
+                    TransformDir(m, &c, &c);
+                    g_PartsPos.z = c.z;
+                    g_PartsPos.x += obj->pos.x;
+                    g_PartsPos.y += obj->pos.y;
+                    g_PartsPos.z += obj->pos.z;
+                    hyp = (int)sqrt((float)hull->planes[0].n.x * hull->planes[0].n.x
+                                    + (float)hull->planes[0].n.y * hull->planes[0].n.y);
+                    g_PartsPitch = obj->yaw - (int)(atan2((double)-hull->planes[0].n.y,
+                                                          (double)-hull->planes[0].n.x) * -RAD2ANGLE);
+                    g_PartsYaw = obj->pitch - (int)(atan2((double)hull->planes[0].n.z, (double)hyp) * -RAD2ANGLE);
+                    SinCos2(g_PartsPitch, &sn, &cs);
+                    g_PartsPos.x -= FixedMul22(cs, 0x6000);
+                    g_PartsPos.y -= FixedMul22(sn, 0x6000);
+                } else if (hull->kind == 6)
+                    *flags |= 4;
+                else if (hull->kind == 7)
+                    *flags |= 8;
+                else if (hull->kind == 8) {
+                    *flags |= 0x10;
+                    if (obj->def->category == 5) {
+                        g_HitUnknown961640 |= FIELD(hull, 0x04, int) ^ 6;
+                        if (g_HitObject != -1 && g_HitObject < 4 && count < 16)
+                            g_HitPlane[g_HitObject++] = (((obj - g_Objects2) & 0xfff) * 0x100 + (i & 0x1f)) << 12;
+                    }
+                } else if (hull->kind == 9) {
+                    *flags |= 0x20;
+                    obj->unknown18c |= 1 << (i - obj->def->firstnode);
+                } else if (hull->kind == 16 && net)
+                    *flags |= 0x100;
+                else if (hull->kind == 17 && net)
+                    *flags |= 0x80;
+                else if (hull->kind == 18 && net)
+                    *flags |= 0x40;
+                else if (hull->kind == 10)
+                    *flags |= 0x200;
+                else if (hull->kind == 5)
+                    any = 1;
+                else if (hull->kind != 19 || (mode & 2)) {
+                    if (was && (mode & 1))
+                        continue;
+                    if ((r << 5) + second > 0 && !(mode & 1)) {
+                        pb.x += FixedMul(best, hull->planes[bi2].n.x);
+                        pb.y += FixedMul(best, hull->planes[bi2].n.y);
+                        pb.z += FixedMul(best, hull->planes[bi2].n.z);
+                    }
+                    any = 1;
+                    pa.x += FixedMul(best, hull->planes[bi].n.x);
+                    pa.y += FixedMul(best, hull->planes[bi].n.y);
+                    pa.z += FixedMul(best, hull->planes[bi].n.z);
+                }
+            next:
+                ;
+            }
+        }
+        if (any) {
+            TransformDir(m, &pa, &pa);
+            push->x += pa.x;
+            push->y += pa.y;
+            push->z += pa.z;
+            if (abs(pb.y) + abs(pb.z) + abs(pb.x)) {
+                TransformDir(m, &pb, &pb);
+                if (abs(push->x) < abs(pb.x))
+                    push->x += pb.x;
+                if (abs(push->y) < abs(pb.y))
+                    push->y += pb.y;
+            }
+            result = 1;
+        }
+    }
+    push->x = (push->x + 0x10) >> 5;
+    push->y = (push->y + 0x10) >> 5;
+    push->z = (push->z + 0x10) >> 5;
+    return result;
+}
+
 // 0x474f00: the spheres pts (n of them, the radii in radius) against the
 // hulls of the kind 8 of the static object obj (category 5): the result is
 // 1 when a sphere is in one. The flags of the hull (+0x04, xor 6) go into
@@ -1624,6 +2235,267 @@ inline int NodeFlatDist(AINODE *a, VECTOR *p)
     int dz = 0;
 
     return Distance(abs(p->x - a->x), abs(p->y - a->y), abs(dz));
+}
+
+extern "C" {
+void AddLinkCost(unsigned short a, unsigned short b, int cost); // 0x4094d0 (aipath.cpp)
+int NodeRadius(unsigned short node);                         // 0x406d70 (ainode.cpp)
+int FindNodeLink(unsigned short a, unsigned short b);        // 0x407470 (ainode.cpp)
+unsigned char NodeLinkFlags(unsigned short n, int link);     // 0x4074d0 (ainode.cpp)
+int MoveState(OBJECT *obj, int *state);
+}
+
+// The count and the nodes of the path of an object.
+#define PATH_COUNT(p) FIELD(p, 0x00, int)
+#define PATH_NODES(p) FIELD(p, 0x08, unsigned short *)
+
+// The animation of a move at the speed speed (-1: the one it has).
+#define MOVEANIM(speed) { \
+    switch (speed) { \
+    case 1: \
+        *state = 0x2c; \
+        return 1; \
+    case 2: \
+        *state = 0x52; \
+        return 1; \
+    case 3: \
+        *state = 0x24; \
+        return 1; \
+    case -1: \
+        *state = FIELD(obj, 0x164, int); \
+        return 1; \
+    case 0: \
+    default: \
+        *state = 1; \
+        return 1; \
+    } \
+}
+
+// 0x475f60: the move of obj along its path (g_ObjPaths) with the
+// animation *state: a stuck soldier (OBJECT+0x211) adds a cost to the link
+// and loses its path; a jump over a link (OBJINFO+0x178: 1 to the node
+// +0x17c, 2 the turn to +0x17e, 3 the jump, 4..7 in the air, 8 again);
+// else the next node that it sees (OBJINFO+0x15c counts down), the flags of
+// the link (+0x154: 1 a jump, 8 a ladder), the yaw it wants and the speed
+// of the animation. The result is 1.
+// near: registers; the two tails of the speed are one block in retail.
+int MoveState(OBJECT *obj, int *state)
+{
+    OBJINFO *info;
+    int stance;
+    unsigned int i;
+    unsigned short n;
+    unsigned short to;
+    int dist;
+    int speed;
+    int k;
+    int j;
+    int p;
+    int see;
+    int d;
+    int margin;
+    unsigned char f;
+    unsigned short prev;
+    AINODE *a;
+    VECTOR *pos;
+    int dx, dy;
+    int ax, ay, az;
+    int t;
+
+    info = obj->info;
+    stance = AnimStance(*state);
+    i = OBJINDEX(obj);
+    if (FIELD(obj, 0x211, char)) {
+        AddLinkCost(FindNearestNode(&obj->pos, 0x80000, obj),
+                    PATH_NODES(&g_ObjPaths[i])[info->pathindex], 0x1900000);
+        FIELD(obj, 0x211, char) = 0;
+        g_ObjPaths[i].valid = 0;
+        return 1;
+    }
+    if (FIELD(info, 0x178, int)) {
+        a = &g_AINodes.data[FIELD(info, 0x17c, unsigned short)];
+        dist = Distance(abs(a->x - obj->pos.x), abs(a->y - obj->pos.y), abs(a->z - obj->pos.z));
+        n = FindNearestNode(&obj->pos, 0x80000, obj);
+        switch (FIELD(info, 0x178, int)) {
+        case 1:
+            info->pathindex = 0;
+            g_ObjPaths[i].valid = 0;
+            if (!FindNodePath(obj, n, FIELD(info, 0x17c, unsigned short))) {
+                FIELD(info, 0x154, short) &= ~1;
+                FIELD(info, 0x178, int) = 0;
+                FIELD(info, 0x17c, unsigned short) = 0xffff;
+                FIELD(info, 0x17e, unsigned short) = 0xffff;
+            }
+            a = &g_AINodes.data[FIELD(info, 0x17c, unsigned short)];
+            obj->wantyaw = (int)(atan2((double)(a->y - obj->pos.y), (double)(a->x - obj->pos.x)) * RAD2ANGLE);
+            d = FIELD(obj, 0x60, int) - obj->wantyaw;
+            if ((d <= 0x30000000 || (unsigned int)d >= 0xd0000000)
+                && (unsigned int)dist < (unsigned int)NodeRadius(FIELD(info, 0x17c, unsigned short)) >> 1)
+                FIELD(info, 0x178, int) = 2;
+            if (FIELD(info, 0x178, int) != 2)
+                break;
+        case 2:
+            a = &g_AINodes.data[FIELD(info, 0x17e, unsigned short)];
+            obj->wantyaw = (int)(atan2((double)(a->y - obj->pos.y), (double)(a->x - obj->pos.x)) * RAD2ANGLE);
+            d = FIELD(obj, 0x60, int) - obj->wantyaw;
+            if ((d <= 0x20000000 || (unsigned int)d >= 0xe0000000)
+                && (unsigned int)dist > (unsigned int)(NodeRadius(FIELD(info, 0x17c, unsigned short)) * 2) / 3)
+                FIELD(info, 0x178, int) = 3;
+            if (FIELD(info, 0x178, int) != 3)
+                break;
+        case 3:
+            a = &g_AINodes.data[FIELD(info, 0x17e, unsigned short)];
+            dx = a->x - obj->pos.x;
+            dy = a->y - obj->pos.y;
+            d = Distance(abs(dx), abs(dy), abs(0));
+            obj->flags |= 0x2000;
+            t = 0x4000;
+            obj->vel.x += FixedDiv(FixedMul(dx, t), d);
+            obj->vel.y += FixedDiv(FixedMul(dy, t), d);
+            obj->vel.z = 0x1e00;
+            FIELD(info, 0x178, int) = 4;
+            *state = 0x73;
+            return 1;
+        case 4:
+            if (n != FIELD(info, 0x17c, unsigned short)) {
+                FIELD(info, 0x154, short) &= ~1;
+                FIELD(info, 0x178, int) = 0;
+                FIELD(info, 0x17c, unsigned short) = 0xffff;
+                FIELD(info, 0x17e, unsigned short) = 0xffff;
+                g_ObjPaths[i].valid = 0;
+                break;
+            }
+        case 5:
+        case 6:
+        case 7:
+            if (!(obj->flags & 0x2000))
+                FIELD(info, 0x178, int)++;
+            break;
+        case 8:
+            FIELD(info, 0x178, int) = 2;
+            break;
+        }
+        MOVEANIM(stance);
+    }
+    n = FindNearestNode(&obj->pos, 0x80000, obj);
+    if (n != 0xffff) {
+        if (n >= g_AINodes.count)
+            goto have;
+        a = &g_AINodes.data[n];
+        if (NodeFlatDist(a, &obj->pos) <= (a->radius + 8) << 12 && abs(obj->pos.z - a->z) <= 0x10000)
+            goto have;
+        n = 0xffff;
+    }
+    if (info->ainode != 0xffff) {
+        a = &g_AINodes.data[info->ainode];
+        if (NodeFlatDist(a, &obj->pos) <= a->radius << 13 && abs(obj->pos.z - a->z) <= 0x10000)
+            n = info->ainode;
+    }
+have:
+    if (info->ainode != n) {
+        info->lastainode = info->ainode;
+        info->ainode = n;
+    }
+    pos = &g_ObjPaths[i].pos;
+    to = FindNearestNode(pos, 0x80000, 0);
+    if (to != 0xffff && to < g_AINodes.count) {
+        a = &g_AINodes.data[to];
+        if (NodeFlatDist(a, pos) > a->radius << 13 || abs(pos->z - a->z) > 0x14000)
+            to = 0xffff;
+    }
+    if (n == to && n != 0xffff && n < g_AINodes.count && to != 0xffff && to < g_AINodes.count) {
+        if (FIELD(info, 0x160, int))
+            goto direct;
+        speed = PathSpeed(obj, stance);
+        if (speed > 0 || Distance(abs(obj->pos.x - pos->x), abs(obj->pos.y - pos->y), abs(obj->pos.z - pos->z)) > 0x10000)
+            obj->wantyaw = (int)(atan2((double)(pos->y - obj->pos.y), (double)(pos->x - obj->pos.x)) * RAD2ANGLE);
+        MOVEANIM(speed);
+    }
+    if (FIELD(info, 0x160, int) || !g_ObjPaths[i].valid)
+        goto direct;
+    k = info->pathindex;
+    margin = -0x2000;
+    if (PATH_COUNT(&g_ObjPaths[i]) - 1 == k)
+        margin = 0x2000;
+    a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[k]];
+    if (NodeFlatDist(a, &obj->pos) <= (a->radius << 12) + margin && abs(obj->pos.z - a->z) <= 0x14000)
+        info->pathindex = k - 1;
+    d = 0;
+    see = 1;
+    j = PATH_COUNT(&g_ObjPaths[i]) - 1;
+    if (j >= info->pathindex)
+        j = info->pathindex;
+    p = (short)j;
+    if (info->pathindex >= 0)
+        FIELD(info, 0x154, short) = NodeLinkFlags(n, FindNodeLink(n, PATH_NODES(&g_ObjPaths[i])[info->pathindex]));
+    else
+        FIELD(info, 0x154, short) = 0;
+    if (!(FIELD(info, 0x154, short) & 9)) {
+        p = info->pathindex;
+        while (p > 0) {
+            see = 0;
+            if (VisibleParts(obj, 0, &obj->pos, (VECTOR *)&g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[p]], 0x8000, 1, 0))
+                see = 1;
+            prev = PATH_NODES(&g_ObjPaths[i])[(short)j];
+            if (g_AINodes.data[prev].flags & 1)
+                see = 0;
+            f = NodeLinkFlags(PATH_NODES(&g_ObjPaths[i])[(short)j],
+                              FindNodeLink(prev, PATH_NODES(&g_ObjPaths[i])[p]));
+            FIELD(info, 0x154, short) = f;
+            if (f & 9)
+                see = 0;
+            a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[p]];
+            d = Distance(abs(obj->pos.x - a->x), abs(obj->pos.y - a->y), abs(obj->pos.z - a->z));
+            if (!see || d > 0xa0000)
+                break;
+            j = p;
+            p--;
+        }
+    }
+    if (p < 0) {
+        info->pathindex = 0;
+        if (d < (g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[PATH_COUNT(&g_ObjPaths[i]) - 1]].radius + 4) << 12) {
+            FIELD(info, 0x160, int) = 1;
+            g_ObjPaths[i].valid = 0;
+        }
+    } else if (see)
+        info->pathindex = p;
+    else
+        info->pathindex = j;
+    a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[info->pathindex]];
+    ax = a->x;
+    ay = a->y;
+    az = a->z;
+    obj->wantyaw = (int)(atan2((double)(ay - obj->pos.y), (double)(ax - obj->pos.x)) * RAD2ANGLE);
+    f = NodeLinkFlags(n, FindNodeLink(n, PATH_NODES(&g_ObjPaths[i])[info->pathindex]));
+    FIELD(info, 0x154, short) = f;
+    if (f & 1) {
+        FIELD(info, 0x178, int) = 1;
+        FIELD(info, 0x17c, unsigned short) = n;
+        FIELD(info, 0x17e, unsigned short) = PATH_NODES(&g_ObjPaths[i])[info->pathindex];
+    }
+    if (f & 8)
+        info->flags |= 0x400;
+    else {
+        info->flags &= ~0x400;
+        obj->flags &= ~0x400000;
+    }
+    speed = PathSpeed(obj, stance);
+    if (n == to) {
+        d = Distance(abs(ax - obj->pos.x), abs(ay - obj->pos.y), abs(az - obj->pos.z));
+        if (d > g_AINodes.data[to].radius * 5 << 13)
+            speed = 3;
+        else
+            speed = (d > g_AINodes.data[to].radius * 5 << 12) + 1;
+    }
+    MOVEANIM(speed);
+direct:
+    speed = PathSpeed(obj, stance);
+    if (speed > 0 || Distance(abs(obj->pos.x - pos->x), abs(obj->pos.y - pos->y), abs(obj->pos.z - pos->z)) > 0x10000)
+        obj->wantyaw = (int)(atan2((double)(pos->y - obj->pos.y), (double)(pos->x - obj->pos.x)) * RAD2ANGLE);
+    if (Distance(abs(pos->x - obj->pos.x), abs(pos->y - obj->pos.y), abs(pos->z - obj->pos.z)) < 0x10000)
+        speed = 0;
+    MOVEANIM(speed);
 }
 
 // 0x476d00: a new path of obj to pos (mode 0: a path along the nodes to
@@ -2494,7 +3366,7 @@ VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
     MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
     if (!keep) {
-        WaterCross(&eye, &g_AimPoint, &g_AimPoint);
+        WaterCross(&eye.pos, &g_AimPoint, &g_AimPoint);
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     }
     return &g_AimPoint;
@@ -2520,7 +3392,7 @@ VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
     v.z = 0;
     MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
-    WaterCross(&eye, &g_AimPoint, &g_AimPoint);
+    WaterCross(&eye.pos, &g_AimPoint, &g_AimPoint);
     if (!(obj->flags & 0x10))
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     return &g_AimPoint;
@@ -3541,13 +4413,6 @@ void PointPlace(PLACE *out, OBJECT *obj, unsigned char point)
     *out = obj->place;
 }
 
-// The vertical segment of PointInParts (0x20 bytes).
-struct PARTRAY {
-    VECTOR from;                                // +0x00
-    int unknown0c;                              // +0x0c
-    VECTOR to;                                  // +0x10
-    int unknown1c;                              // +0x1c
-};
 
 // 0x484fc0: 1 when the point x, y (from z + 0x1000 up to z + 0x11000)
 // hits a part of obj (the list +0x21c, the count +0x220) that is solid
@@ -3591,7 +4456,7 @@ int PointInParts(OBJECT *obj, int x, int y, int z)
         ray.from.z += z;
         ray.to.z += z;
         for (i = 0; i < FIELD(obj, 0x220, int); i++) {
-            if (Unknown474330(&ray, scale, 2, parts[i], hit, &x, turned + flat * 2) && (x & 1))
+            if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], (VECTOR4 *)hit, &x, turned + flat * 2) && (x & 1))
                 return 1;
         }
     }
