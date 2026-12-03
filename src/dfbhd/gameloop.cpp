@@ -3037,6 +3037,7 @@ extern int g_a34378;                                         // 0xa34378, the vo
 extern int g_a35884;                                         // 0xa35884 (mnusingle.cpp)
 struct SAVEGAME;
 extern SAVEGAME *g_CurMission;                               // 0xa3f680 (mnusingle.cpp)
+extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp), the default loadouts
 extern int g_b6341c;                                         // 0xb6341c
 extern int g_b63ddc;                                         // 0xb63ddc
 extern int g_f656e4;                                         // 0xf656e4
@@ -3158,7 +3159,7 @@ void StartMission(int restart)
     if (!full) {
         text = (char *)g_Pilot + 0x2464;
         if (!*text && (!g_CurMission || !*(text = (char *)g_CurMission + 0x51c)))
-            text = "WPN_CAR15AUTO";
+            text = g_DefLoadout[1];
         CopyString(g_9f2f11, text, 600);
         if (!g_CurMission)
             LoadoutAvail(g_SideState, 0, 0);

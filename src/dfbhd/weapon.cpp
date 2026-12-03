@@ -1662,7 +1662,7 @@ int ParseWeapon(TOKENS *tokens, int line)
             return 0;
         }
         if (!g_WeaponParse.unknown08) {
-            WeaponError("unknown", 0, 0, "missing end with weapon (name)");
+            WeaponError("unknown", 0, 0, "missing end with weapon \"name\"");
             return 0;
         }
         FinishWeaponDef((WEAPONDEF *)g_WeaponParse.unknown08);
