@@ -40,7 +40,11 @@ void PlayerRemovedCB(void);
 void ReportNoStrikes(void);
 void Report(char *text, int a, int b);                  // 0x462eb0
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
-void PlayerKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5b10
+void PlayerKilled(OBJECT *obj, OBJECT *killer, float how);   // 0x4a5b10
+void PlayRadio(int sound, VECTOR *pos);                      // 0x4be4d0 (dbf.cpp)
+void ShowScoreText(char *text, int unused);                  // 0x51c630 (scores.cpp: one argument)
+void SetStatsTitle(char *title, int mode);                   // 0x51c660
+void SetStatsName(char *name);                               // 0x51c6a0
 
 void ServerRemoveObject(OBJECT *obj);                        // 0x4a6120
 void *GiveWeapon(void *slots, OBJECT *owner, OBJECT *from);  // 0x4c90e0
@@ -173,7 +177,9 @@ struct GAMESTATS {
     int vehicles;                               // 0x9eaa3c
     int soldiers;                               // 0x9eaa40
     int aircraft;                               // 0x9eaa44
-    int unknown18[(0x48 - 0x18) / 4];
+    int playerai;                               // 0x9eaa48, the AI that the player killed (PlayerKilled)
+    int playeraipoints;                         // 0x9eaa4c
+    int unknown20[(0x48 - 0x20) / 4];
     int killedai;                               // 0x9eaa48, the AI that the player killed
     int killedaipoints;                         // 0x9eaa4c
     int killedsoldiers;                         // 0x9eaa50
@@ -867,9 +873,123 @@ void CountScore(int unused, int points)
     g_StatPoints += points;
 }
 
+extern int g_Snd_VX_BERZERKER;                               // 0xa02230 (dbf.cpp)
+extern int g_Snd_VX_BERZERKER_NEUT;                          // 0xa02234
+extern int g_Snd_VX_WARN_TEAM;                               // 0xa02238
+extern int g_Snd_VX_WARN_NEUT;                               // 0xa0223c
+
+// 0x4a5b10: the player killed the object other: the counts and the
+// points of the statistics (how: the factor of the points; 1: the
+// object's flags 0x8000 and 0x10000 give 2 and 3). The player that
+// kills too many soldiers of its own sides gets a warning, then loses
+// the game.
+void PlayerKilled(OBJECT *obj, OBJECT *other, float how)
+{
+    OBJDEF *def;
+    int points;
+
+    if (how == 1.0f) {
+        if (other->flags & 0x8000)
+            how = 2.0f;
+        else if (other->flags & 0x10000)
+            how = 3.0f;
+    }
+    def = other->def;
+    points = (int)(OBJ_FIELD(def, short, 0x164) * how);
+    if (g_9f217c == -1)
+        points = points * 3 >> 2;
+    else if (g_9f217c == 1)
+        points = points * 3 >> 1;
+    if (OBJ_FIELD(other, char, 0x286)) {
+        g_Stats.playerai++;
+        g_Stats.playeraipoints += points;
+    } else if (other->side == 0) {
+        if (OBJ_FIELD(def, int, 0x38) == 3) {
+            g_Stats.killedside0++;
+            g_Stats.killedside0points -= points;
+            if (g_Stats.killedside0 == 1) {
+                if (g_PlayerState.player->info->flags & 0x200)
+                    goto done;
+                PlayRadio(g_Snd_VX_WARN_NEUT, &g_PlayerState.player->pos);
+            }
+            if (g_Stats.killedside0 >= 10 && !(g_PlayerState.player->info->flags & 0x200)) {
+                PlayRadio(g_Snd_VX_BERZERKER_NEUT, &g_PlayerState.player->pos);
+                g_PlayerState.player->info->flags |= 0x200;
+            }
+        }
+    } else if (other->side == 1) {
+        if (OBJ_FIELD(def, int, 0x38) == 3) {
+            g_Stats.killedside1++;
+            g_Stats.killedside1points -= points;
+            if (g_Stats.killedside1 == 1) {
+                if (g_PlayerState.player->info->flags & 0x200)
+                    goto done;
+                PlayRadio(g_Snd_VX_WARN_TEAM, &g_PlayerState.player->pos);
+            }
+            if (g_Stats.killedside1 >= 2 && !(g_PlayerState.player->info->flags & 0x200)) {
+                PlayRadio(g_Snd_VX_BERZERKER, &g_PlayerState.player->pos);
+                g_PlayerState.player->info->flags |= 0x200;
+            }
+        }
+    } else {
+        switch (OBJ_FIELD(def, unsigned char, 0x166)) {
+        case 3:
+        case 4:
+            g_Stats.killedvehicles++;
+            g_Stats.killedvehiclepoints += points;
+            if (g_Stats.killedvehicles > g_Stats.vehicles) {
+                points = g_Stats.killedvehicles - g_Stats.vehicles;
+                g_Stats.vehicles += points;
+                g_Stats.enemies += points;
+            }
+            break;
+        case 1:
+        case 2:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 10:
+            g_Stats.killedsoldiers++;
+            g_Stats.killedsoldierpoints += points;
+            if (g_Stats.killedsoldiers > g_Stats.soldiers) {
+                points = g_Stats.killedsoldiers - g_Stats.soldiers;
+                g_Stats.soldiers += points;
+                g_Stats.enemies += points;
+            }
+            break;
+        case 9:
+            g_Stats.killedaircraft++;
+            g_Stats.killedaircraftpoints += points;
+            if (g_Stats.killedaircraft > g_Stats.aircraft) {
+                points = g_Stats.killedaircraft - g_Stats.aircraft;
+                g_Stats.aircraft += points;
+                g_Stats.enemies += points;
+            }
+            break;
+        default:
+            g_Stats.killedsoldiers++;
+            g_Stats.killedsoldierpoints += points;
+            if (g_Stats.killedsoldiers > g_Stats.soldiers) {
+                points = g_Stats.killedsoldiers - g_Stats.soldiers;
+                g_Stats.soldiers += points;
+                g_Stats.enemies += points;
+            }
+            break;
+        }
+    }
+done:
+    if (g_PlayerState.player->info->flags & 0x200) {
+        ShowScoreText(MenuText("Misc", "STRMISC_BERZERK"), 0);
+        SetStatsName(MenuText("Misc", "STRMISC_BERZERK"));
+        SetStatsTitle(MenuText("Misc", "STRMISC_BERZERK"), 0);
+        ServerGameOver(2);
+    }
+}
+
 // 0x4a5e60: the player killed the object other: the counts and the
 // points of the statistics (the own sides take points away).
-void ObjectKilled(OBJECT *obj, OBJECT *other, int how)
+void ObjectKilled(OBJECT *obj, OBJECT *other, float how)
 {
     if (OBJ_FIELD(other, char, 0x286)) {
         g_Stats.killedai++;
@@ -978,7 +1098,7 @@ int RecordShot(SHOTARGS *a)
 }
 
 // 0x4a5f90: the object obj killed other.
-void Killed(OBJECT *obj, OBJECT *other, int how)
+void Killed(OBJECT *obj, OBJECT *other, float how)
 {
     if (!obj || !other || !g_Replay || !other->def || !OBJ_FIELD(other->def, short, 0x164))
         return;
@@ -1345,6 +1465,15 @@ void ClearServerCounts(void)
     g_9dadf8 = 0;
     g_9dadec = 0;
     g_9dadfc = 0;
+}
+
+extern int g_SessionLost;                                    // 0x9f369c (gameloop.cpp)
+
+// 0x4ab650: the session of the network is lost (the callback of the
+// network library).
+void NetSessionLost(void)
+{
+    g_SessionLost = 1;
 }
 
 // 0x4ab660: the report of the text STRSRV16 of the server.

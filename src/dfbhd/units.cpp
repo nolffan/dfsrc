@@ -1139,6 +1139,72 @@ void UnitJoin(SVRPLAYER *pl, UNIT *unit)
     SendUnitText(unit->kind, text);
 }
 
+// Sends a text (message 0xf, kind 8) to the players of the key (in the
+// states 8, 9) through a text buffer.
+static inline void SendKeyText(int key, char *text)
+{
+    TEXTBUF b;
+
+    g_SendFlags = SEND_KEY | SEND_STATE89;
+    g_SendKey = key;
+    b.start = g_ServerMsg.data;
+    b.size = sizeof(g_ServerMsg.data);
+    b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    b.cur = g_ServerMsg.data + 1;
+    *b.start = 8;
+    TextBufAdd(&b, text);
+    g_ServerMsg.len = b.cur - b.start;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b2720: the player pl invites the player n into its unit (a text to
+// the unit and to n); n joins at once if it asked to join the unit.
+// near: retail loads b.start before b.cur for the lengths of the texts
+// (as UnitDisband).
+void UnitInvite(SVRPLAYER *pl, int n)
+{
+    UNITNODE *node;
+    UNIT *unit;
+    SVRPLAYER *to;
+    char text[0x400];
+    TEXTBUF b;
+
+    node = (UNITNODE *)pl->unknownadde0;
+    if (!node) {
+        char none[0x400];
+
+        sprintf(none, "You do not belong to a unit.");
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data));
+        PutChar(b.cur, b.end, 8);
+        TextBufAdd(&b, none);
+        g_ServerMsg.len = b.cur - b.start;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    unit = node->unit;
+    to = PlayerAt(n);
+    if (!to || !to->used) {
+        sprintf(text, "Player #%ld doesn't exist.", n);
+        SendPlayerText(pl, text);
+        return;
+    }
+    to->unknownadde8 = (int)unit;
+    if (unit == (UNIT *)to->unknownadde4) {
+        UnitJoin(to, unit);
+        return;
+    }
+    sprintf(text, "Player #%ld \"%s\" has invited player #%ld \"%s\" to join your unit.", pl->id, pl->name, to->id, to->name);
+    if (unit)
+        SendKeyText((int)unit, text);
+    sprintf(text, "Unit #%ld \"%s\" has invited you to join.", unit->id, unit->name);
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = to;
+    SendText(text);
+    to->unknownaddec = 0x3c;
+}
+
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text
 // to the team for each), then the unit is freed.
 // near: retail keeps the kind 8 of the texts in bl for the whole function

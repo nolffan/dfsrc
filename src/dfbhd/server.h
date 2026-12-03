@@ -417,7 +417,9 @@ struct SVRPLAYER {
     char unknown68a8[0x68c4 - 0x68a8];
     char used;                                  // +0x68c4
     char bot;                                   // +0x68c5
-    char unknown68c6[0x68c9 - 0x68c6];
+    char unknown68c6;                           // +0x68c6
+    char turn;                                  // +0x68c7, the next player in turn (SetPriorities)
+    char unknown68c8;                           // +0x68c8
     char unknown68c9;                           // +0x68c9
     char unknown68ca[0x68cc - 0x68ca];
     int unknown68cc;                            // +0x68cc
@@ -499,7 +501,9 @@ struct SVRPLAYER {
     int unknownadb24;                           // +0xadb24
     int unknownadb28;                           // +0xadb28
     int points;                                 // +0xadb2c
-    char unknownadb30[0xadb40 - 0xadb30];
+    char unknownadb30[0xadb38 - 0xadb30];
+    int priority;                               // +0xadb38, of the soldier to the player (SetPriorities)
+    char unknownadb3c[0xadb40 - 0xadb3c];
     union {
         unsigned int ping;                      // +0xadb40, the time of the last ping
         short score;                            // +0xadb40
@@ -899,7 +903,7 @@ void LoadTeamNames(void);                                              // 0x4a58
 void Destroyed(OBJECT *obj, int how);                                  // 0x4a58e0
 void CountKill(OBJECT *obj);                                           // 0x4a5940
 void CountScore(int unused, int points);                               // 0x4a5ab0
-void Killed(OBJECT *obj, OBJECT *other, int how);                      // 0x4a5f90
+void Killed(OBJECT *obj, OBJECT *other, float how);                      // 0x4a5f90
 void ObjectGone(OBJECT *obj);                                          // 0x4a6010
 void PlayerKilledPlayer(int unused, OBJECT *killer, OBJECT *victim);   // 0x4a60a0
 void ShowServerCounts(void);                                           // 0x4a6ab0
@@ -978,6 +982,7 @@ int ReplayState2(void);                                                // 0x4a44
 void ServerJoinCB(void);                                               // 0x4a7b90
 void ServerResetPlayer(SVRPLAYER *pl, int keep);                       // 0x4b0820
 void ServerSetDelay(int delay);                                         // 0x4ab750
+void NetSessionLost(void);                                             // 0x4ab650
 int BuildPlayerState(char *buf, int size, SVRPLAYER *pl);             // 0x49d6f0
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj);     // 0x49d8c0
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj);       // 0x49dbe0
@@ -990,7 +995,7 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags);  // 0x4
 void ServerSendQueued(SVRPLAYER *pl);                                  // 0x4a4030
 char *ClassText(int c);                                                // 0x4a82a0
 int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h); // 0x49de00
-void ObjectKilled(OBJECT *obj, OBJECT *other, int how);                // 0x4a5e60
+void ObjectKilled(OBJECT *obj, OBJECT *other, float how);                // 0x4a5e60
 struct SHOTARGS;
 int RecordShot(SHOTARGS *a);                                           // 0x4aa570
 void PlaceAtPathObject(OBJECT *obj, int kind);                         // 0x4aba80
@@ -1006,6 +1011,7 @@ void ServerGameOver(int winner);                                       // 0x4a35
 void ServerRespawnAll(void);                                           // 0x4a4e30
 void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
 void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
+void UnitInvite(SVRPLAYER *pl, int n);                                 // 0x4b2720
 int BuildGameStats(char *buf, int size, SVRPLAYER *pl);               // 0x49e980
 void ServerCheckPlayers(void);                                         // 0x4a1a50
 }

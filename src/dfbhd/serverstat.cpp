@@ -9,10 +9,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <math.h>
 #include "game.h"
 #include "server.h"
+#include "objtype.h"
 
 extern int g_GameType;                                       // 0x9f21a4, the kind of the game
+extern int g_NumObjects;                                     // 0x683f10
 extern SVRTEAM g_Teams[70];                                  // 0x9e06b8
 extern char *g_PuntReasons[];                                // 0x63df3c
 
@@ -38,7 +41,9 @@ int EventPriority(EVENTREC *r, SVRPLAYER *pl);               // 0x4a33d0 (srvgam
 void ServerSendEvents(SVRPLAYER *pl);
 int MaxHealth(OBJECT *obj);                                  // 0x441b90 (dlgitems.cpp)
 void ServerSendObjects(SVRPLAYER *pl);
-void Unknown4ae850(SVRPLAYER *pl);                           // 0x4ae850
+void SetPriorities(SVRPLAYER *pl);                           // 0x4ae850
+int Distance(int dx, int dy, int dz);                        // 0x55e6a0
+int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0 (scan.cpp)
 int BuildRoundData(OBJECT *o, char *msg, int size, int n, int *len); // 0x485a40 (novaworld.cpp)
 void ServerTeamHurt(OBJECT *obj, OBJECT *src);
 void ServerTeamKill(OBJECT *obj, OBJECT *src);
@@ -56,6 +61,110 @@ static inline SVRPLAYER *PlayerOf(OBJECT *obj)
             if (pl->used && pl->obj == obj)
                 return pl;
     return 0;
+}
+
+// The object i of the list of the player pl, or -1.
+static inline int ListObject(SVRPLAYER *pl, int i)
+{
+    if (i >= 0 && i < pl->textlen)
+        return (unsigned char)pl->text[i];
+    return -1;
+}
+
+// 0x4ae850: the priorities of the soldiers of the other players in the
+// game to the player pl: the players in turn and the soldiers of pl's
+// list (at most 2) get the most; the others get more when they are near,
+// in the direction of the view of pl's soldier, visible to it or of
+// another side. (Retail does not move to the next player after it marks
+// one: the same player is marked again, thus only one player in turn
+// gets the priority. See RETAIL_BUGS.md.)
+// near: registers (retail keeps pl in edx and the first counter in a
+// stack slot).
+void SetPriorities(SVRPLAYER *pl)
+{
+    OBJECT *obj = pl->obj;
+    int n;
+    int left;
+    int i;
+    int j;
+    int k;
+    SVRPLAYER *o;
+    OBJECT *oo;
+    int dx, dy, dz;
+    int d;
+    int h;
+    int pitch;
+    unsigned int dir;
+    int other;
+    int vis;
+    int f;
+    int p;
+
+    n = pl->textlen;
+    if (n > 2)
+        n = 2;
+    left = 4 - n;
+    for (k = g_Server->count, o = g_Server->players; k > 0; k--, o++)
+        o->priority = 0;
+    if (++pl->turn >= g_Server->count)
+        pl->turn = 0;
+    j = 0;
+    for (i = 1; i <= g_Server->count; i++) {
+        o = &g_Server->players[pl->turn];
+        if (o->used && o->state == 8 && !(o->obj->flags & 2) && o != pl) {
+            o->priority = 0x7ffffff;
+            if (++j > left)
+                break;
+        } else if (++pl->turn >= g_Server->count)
+            pl->turn = 0;
+    }
+    if (n > 0) {
+        i = 0;
+        j = 0;
+        do {
+            o = PlayerOf(&g_Objects[ListObject(pl, i)]);
+            if (o && o->used && o->state == 8 && !(o->obj->flags & 2) && o != pl && !o->priority) {
+                o->priority = 0x7ffffff;
+                if (++j >= n)
+                    break;
+            }
+        } while (++i < pl->textlen);
+        pl->textlen = 0;
+    }
+    for (i = 0, o = g_Server->players; i < g_Server->count; i++, o++) {
+        if (!o->used || o->state != 8 || (o->obj->flags & 2) || o == pl || o->priority)
+            continue;
+        oo = o->obj;
+        dx = oo->pos.x - obj->pos.x;
+        dy = oo->pos.y - obj->pos.y;
+        dz = oo->pos.z - obj->pos.z;
+        d = Distance(abs(dx), abs(dy), abs(dz)) >> 16;
+        if (d > 1000)
+            continue;
+        h = (int)sqrt((double)dx * dx + (double)dy * dy);
+        pitch = (int)(atan2((double)dz, (double)h) * RAD2ANGLE);
+        dir = abs(pitch - obj->angle.y) >> 25;
+        dir += abs((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - obj->angle.x) >> 24;
+        other = oo->side != obj->side;
+        vis = VisibleParts(obj, oo, &obj->pos, &oo->pos, 0, 0, 0);
+        if (dir < 8)
+            f = 8;
+        else if (dir < 0x10)
+            f = 5;
+        else if (dir < 0x20)
+            f = 4;
+        else
+            f = dir < 0x40 ? 3 : 2;
+        d /= 10;
+        if (d > 100)
+            d = 100;
+        p = (100 - d) * f;
+        if (vis)
+            p *= 3;
+        if (other)
+            p = p * 3 >> 1;
+        o->priority = p;
+    }
 }
 
 // 0x4aec00: the status of the player pl (message 5) and the soldiers of
@@ -88,7 +197,7 @@ void ServerSendObjects(SVRPLAYER *pl)
     g_SendPlayer = pl;
     g_ServerMsg.len = BuildPlayerStatus(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
     ServerSend(5, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
-    Unknown4ae850(pl);
+    SetPriorities(pl);
     n = g_Server->count;
     if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < n)
         FreeSortList(&g_9ed5fc);
@@ -100,7 +209,7 @@ void ServerSendObjects(SVRPLAYER *pl)
         ((SORTLIST *)g_9ed5fc)->Clear();
     for (i = 0, o = g_Server->players; i < g_Server->count; i++, o++)
         if (o->used && o->state == 8 && o->obj && !(o->obj->flags & 2) && o != pl && o->obj != pl->obj)
-            ((SORTLIST *)g_9ed5fc)->Add(OBJ_FIELD(o, int, 0xadb38), (int)o, (int)o->obj, 0);
+            ((SORTLIST *)g_9ed5fc)->Add(o->priority, (int)o, (int)o->obj, 0);
     ((SORTLIST *)g_9ed5fc)->SortDown();
     for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
         OBJECT *obj;
@@ -207,6 +316,109 @@ void ServerTeamHurt(OBJECT *obj, OBJECT *src)
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x2d,
         OBJINDEX(obj), OBJINDEX(src), obj->pos.x, obj->pos.y);
     ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// The data of the object obj (message 0x12) to the player pl.
+static inline void SendObjectData(SVRPLAYER *pl, OBJECT *obj)
+{
+    char buf[0x400];
+    int len;
+    char *p = g_ServerMsg.data;
+
+    if (BuildRoundData(obj, buf, sizeof(buf), 0xb, &len) >= 0 && len <= 0x400) {
+        memcpy(p, buf, len);
+        p += len;
+    }
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    if (g_ServerMsg.len > 0) {
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ServerSend(0x12, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+    }
+}
+
+// 0x4af220: the data of the objects of both lists (message 0x12) to the
+// player pl in the game: at most 8, the nearest first; five of them in
+// turn (from pl's index) go first.
+// near: retail loads len into ecx and copies it to eax for the copy of
+// the data (as ServerSendObjects).
+void ServerSendNearObjects(SVRPLAYER *pl)
+{
+    int i;
+    int j;
+    OBJECT *carrier;
+    OBJECT *obj;
+    OBJECT *o;
+    SORTENTRY *e;
+    int d;
+    int dx, dy, dz;
+
+    if (pl->state != 8)
+        return;
+    d = g_NumObjectsB + g_NumObjects;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < d)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(d);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    obj = pl->obj;
+    if (!obj)
+        return;
+    carrier = obj->carrier;
+    for (i = 0; i < g_NumObjects; i++) {
+        o = &g_Objects[i];
+        if (!(o->flags & 1) && o->def) {
+            dx = abs(obj->pos.x - o->pos.x);
+            dy = abs(obj->pos.y - o->pos.y);
+            dz = abs(obj->pos.z - o->pos.z);
+            d = Distance(dx, dy, dz) >> 16;
+            ((SORTLIST *)g_9ed5fc)->Add(d, i, (int)o, 0);
+        }
+    }
+    for (i = 0; i < g_NumObjectsB; i++) {
+        o = &g_ObjectsB[i];
+        if (o == carrier)
+            d = 0;
+        else {
+            dx = abs(obj->pos.x - o->pos.x);
+            dy = abs(obj->pos.y - o->pos.y);
+            dz = abs(obj->pos.z - o->pos.z);
+            d = Distance(dx, dy, dz) >> 16;
+        }
+        if (o->def)
+            ((SORTLIST *)g_9ed5fc)->Add(d, i, (int)o, 1);
+    }
+    i = pl->unknownada78;
+    if (i >= ((SORTLIST *)g_9ed5fc)->count)
+        i = 0;
+    e = &((SORTLIST *)g_9ed5fc)->entries[i];
+    for (j = 0; j < ((SORTLIST *)g_9ed5fc)->count; j++) {
+        if (j > 4)
+            break;
+        e->key = 0;
+        if (++i >= ((SORTLIST *)g_9ed5fc)->count) {
+            e = ((SORTLIST *)g_9ed5fc)->entries;
+            i = 0;
+        } else
+            e++;
+    }
+    pl->unknownada78 = i;
+    ((SORTLIST *)g_9ed5fc)->Sort();
+    for (i = 0, j = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
+        o = (OBJECT *)e->b;
+        if (e->c == 0) {
+            if (OBJ_FIELD(o->def, int, 0x13c))
+                SendObjectData(pl, o);
+        } else if (e->c == 1) {
+            if (OBJ_FIELD(o->def, int, 0x13c))
+                SendObjectData(pl, o);
+        }
+        if (++j >= 8)
+            break;
+    }
 }
 
 // 0x4af590: the events since the last call that are not of the soldier

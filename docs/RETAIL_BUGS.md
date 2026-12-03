@@ -462,6 +462,11 @@ Sources: `src/dfbhd/`.
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
 
+* `SetPriorities` (0x4ae850, `serverstat.cpp`): the loop over the players
+  in turn does not move to the next player after it marks one. It marks
+  the same player again until its count is full. Thus only one player in
+  turn gets the highest priority, not two to four.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
