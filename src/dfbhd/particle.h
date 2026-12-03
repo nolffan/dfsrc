@@ -375,6 +375,7 @@ public:
     int unknown1350;                            // +0x1350, base is resolved
     int unknown1354;                            // +0x1354
 
+    _PtlParticleDef(class _ParticleManager *m);
     ~_PtlParticleDef() {}
     void SetClass(char *s) { strcpy(classname, s); }            // 0x553480
     char *GetClass() { return classname; }                      // 0x5534c0
@@ -398,8 +399,8 @@ public:
     virtual int Vf08();                                          // 0x554000
     virtual int Update(float dt);                                // +0x0c, 0: ended
     virtual void Vf10();
-    virtual void Vf14();
-    virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
+    virtual void Tick(float dt);                                 // +0x14, 0x555170
+    virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
     virtual void Vf1c();
     virtual void Vf20();
     virtual void Draw(int pass);                                 // +0x24
@@ -428,12 +429,16 @@ public:
     int unknown104;                             // +0x104
     int stopped;                                // +0x108
     int unknown10c;
-    float unknown110;                           // +0x110
-    int unknown114[2];
-    int unknown11c;                             // +0x11c
+    float unknown110;                           // +0x110, the time (the index of the rate table)
+    float interval;                             // +0x114, between two emissions
+    float rate;                                 // +0x118, the interval without the table
+    int remaining;                              // +0x11c, the emissions to make
     int unknown120;                             // +0x120
     char unknown124[0x144 - 0x124];
-    int unknown144;                             // +0x144
+    union {
+        int unknown144;
+        float carry;                            // +0x144, the time not used yet
+    };
     int unknown148;
 };
 

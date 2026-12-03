@@ -81,7 +81,7 @@ _ParticleDef *NewPtlDef(int kind)
         return new _PtlTableDef(0);
     if (kind == 1)
         return new _PtlEffectDef;
-    return new _PtlParticleDef;
+    return new _PtlParticleDef(0);
 }
 
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
@@ -1406,6 +1406,40 @@ int _PtlParticleDef::Vf08()
     return unknown1350 && unknown1354;
 }
 
+void PtlDefaults(PTLPARTICLEDATA *d);
+
+// The constructor of a particle definition (inline: Clone, ParseDefs).
+inline _PtlParticleDef::_PtlParticleDef(_ParticleManager *m)
+{
+    new ((PTLPARTICLEDATA *)name) PTLPARTICLEDATA;
+    unknown1350 = 0;
+    unknown1354 = 0;
+    unknown134c = 0;
+    mgr = m;
+    strcpy(classname, g_NoText);
+    PtlDefaults((PTLPARTICLEDATA *)name);
+}
+
+// 0x552030: a copy of the definition with the name n, in the list of the
+// particle definitions of the manager.
+// near (384 of 381 bytes): the constructor of the data is a placement new
+// here (retail has a
+// member): a test of the address, and another order.
+_ParticleDef *_PtlParticleDef::Clone(char *n)
+{
+    _PtlParticleDef *d = new _PtlParticleDef(mgr);
+    _ParticleManager *m;
+
+    memcpy(d->name, name, 0x123c);
+    d->unknown04 = (int)d->mgr->FindHandler(PDF(d, int, 0x8c), PDF(d, int, 0x90));
+    d->SetName(n);
+    d->SetClass(GetClass());
+    m = mgr;
+    d->LoadPartTextures();
+    m->unknown104.AddTail(d);
+    return d;
+}
+
 // 0x5531b0
 void PtlArray::Free()
 {
@@ -1617,6 +1651,67 @@ struct PTLDVEC {
 
 extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
 
+// 0x555170: moves the emitter on by dt: makes the emissions whose time
+// has come (each part of the definition emits; the interval comes from the
+// rate table of the definition when it has one). The time that is left
+// is kept for the next call. (The first loop computes nothing that is
+// used.)
+// near (494 bytes, as retail): retail puts the test of n after the loop and
+// the end of the loop before the returns (the order of the blocks).
+void _PtlEmitter::Tick(float dt)
+{
+    PTLPARTICLEDATA *d;
+    unsigned char *table;
+    int n;
+    int i;
+    int more;
+    float t;
+    float k;
+    float left;
+    float count;
+    float iv;
+
+    dt += carry;
+    n = remaining;
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    count = (float)n;
+    t = 0.0f;
+    left = dt;
+    k = 0.0f;
+    iv = interval;
+    if (PDF(d, int, 0x84) & 0x20000) {
+        while ((int)count > 0) {
+            left -= iv;
+            if (left <= 0.0f)
+                break;
+            count -= d->numparts;
+            iv = rate;
+        }
+    }
+    if (n > 0) do {
+        if (dt - interval <= 0.0f) {
+            carry = dt;
+            return;
+        }
+        more = PDF(d, int, 0x7c) & 0x2000000;
+        for (i = 0; i < d->numparts; i++) {
+            Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
+                 i > 0 && more ? 1 : 0);
+            if (!(PDF(d, int, 0x7c) & 0x40000))
+                remaining--;
+        }
+        dt -= interval;
+        table = (unsigned char *)d->table5.table;
+        if (table)
+            interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
+        else
+            interval = rate;
+        t += interval;
+        k += 1.0f;
+    } while (remaining > 0);
+    carry = dt;
+}
+
 // 0x555360: the first pass of the draw: an emitter with particles whose
 // bounds are seen goes into the list of the sorted pass (pool0).
 // near: retail calls PtlArray::Reserve (0x553230) in the inline At; here
@@ -1678,13 +1773,13 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 // 0x556530
 void _PtlEmitter::Stop()
 {
-    unknown11c = 0;
+    remaining = 0;
 }
 
 // 0x556850
 int _PtlEmitter::Vf38()
 {
-    return (unknown11c > 0 && (unknown110 < 256.0f || !unknown104)) || unknownf8 > 0;
+    return (remaining > 0 && (unknown110 < 256.0f || !unknown104)) || unknownf8 > 0;
 }
 
 // 0x556890
@@ -1696,7 +1791,7 @@ void _PtlEmitter::GetInfo(int *a, int *b, int *c, int *d)
         *d = unknown120;
     if (unknown104) {
         if (b)
-            *b = unknown11c;
+            *b = remaining;
     } else {
         if (b)
             *b = 0;

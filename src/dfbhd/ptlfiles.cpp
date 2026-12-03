@@ -187,7 +187,7 @@ public:
     ~_PtlEmitterA();                                             // (0x55b3b0)
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
     int Vf08();                                                  // 0x5594c0
-    int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // 0x5594d0
+    int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // 0x5594d0
 };
 
 class _PtlEmitterB : public _PtlEmitter {
@@ -262,7 +262,7 @@ int _PtlEmitterA::Vf08()
 // unless the definition has the flag 0x800000), the colour of the light at
 // its place; a particle that comes from another one (index) can keep its
 // values (the flag 0x400000).
-int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index,
+int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index,
                        _PtlEmitter *src, int e)
 {
     char *d;

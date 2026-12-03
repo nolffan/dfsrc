@@ -80,6 +80,7 @@ struct QUADNODE {
     QUADNODE(int size, int min, int x, int y);                   // 0x539860
     QUADNODE(int size, int x, int y);                            // 0x539a70
     ~QUADNODE();
+    int Behind(float *plane, float *m);                          // 0x53a020
     void Collect();                                              // 0x53a330
     void Draw(TERRAINVIEW *v, int a, int b);                     // 0x53a530
 };
@@ -293,6 +294,85 @@ int g_NearKeys[0x80];                                        // 0xe720b0
 NEARTILE g_NearTiles[0x80];                                  // 0xe722d8
 int g_NumNearTiles;                                          // 0xe752f8
 int g_NumNearKeys;                                           // 0xe75e50
+
+// 0x53a020: 1 when the eight corners of the bounds of the node (moved to
+// the block that is drawn, flat when g_DrawBlockKey is set), transformed
+// by the matrix m, are all behind the plane (a, b, c, d).
+// near (748 of 783 bytes): retail walks a copy of the first corner (a
+// vector copied as dwords), adds the terms of the plane in the order x, z,
+// y and has one return for each test.
+int QUADNODE::Behind(float *plane, float *m)
+{
+    float px, py, pz;
+    float ax, ay, az;
+    float bx, by, bz;
+    float cx, cy, cz;
+    float x, y, z;
+    float d;
+
+    x = x0 + (float)(g_DrawBlockY << 9);
+    y = g_DrawBlockKey ? 0.0f : y0;
+    z = z0 + (float)(g_DrawBlockX << 9);
+    px = x * m[0] + y * m[4] + z * m[8] + m[12];
+    py = x * m[1] + y * m[5] + z * m[9] + m[13];
+    pz = x * m[2] + y * m[6] + z * m[10] + m[14];
+    d = x1 - x0;
+    ax = d * m[0];
+    ay = d * m[1];
+    az = d * m[2];
+    if (g_DrawBlockKey) {
+        bz = 0.0f;
+        by = 0.0f;
+        bx = 0.0f;
+    } else {
+        d = y1 - y0;
+        bx = d * m[4];
+        by = d * m[5];
+        bz = d * m[6];
+    }
+    d = z1 - z0;
+    cx = d * m[8];
+    cy = d * m[9];
+    cz = d * m[10];
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += ax;
+    py += ay;
+    pz += az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += cx;
+    py += cy;
+    pz += cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px -= ax;
+    py -= ay;
+    pz -= az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += bx;
+    py += by;
+    pz += bz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px -= cx;
+    py -= cy;
+    pz -= cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += ax;
+    py += ay;
+    pz += az;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    px += cx;
+    py += cy;
+    pz += cz;
+    if (plane[0] * px + plane[1] * py + plane[2] * pz + plane[3] > 0.0f)
+        return 0;
+    return 1;
+}
 
 // 0x53a330: the leaves of the tree within 48 of the eye (96 when the
 // detail is 1 or g_View70 is set), into g_NearTiles and g_NearKeys.
