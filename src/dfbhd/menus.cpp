@@ -1223,3 +1223,158 @@ void LoadPlayers(void)
         g_Options.player_index = 0;
     g_Pilot = &g_Players[g_Options.player_index];
 }
+
+// The statistics of the game (srvgame.cpp, 0x9eaa30; 0x84 bytes).
+struct GAMESTATS {
+    int n[0x84 / 4];
+};
+
+// The end of the game that the server sends (client.h's GAMEOVER, 0xdc
+// bytes).
+struct GAMEOVERCOPY {
+    int n[0xdc / 4];
+};
+
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+extern GAMEOVERCOPY g_GameOver;                              // 0x71f1a8 (clientmsg.cpp)
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f22d0;                                         // 0x9f22d0
+extern int g_9f2468;                                         // 0x9f2468
+extern int g_9f3710;                                         // 0x9f3710
+
+// A field of a pilot (PLAYER) that menu.h does not name.
+#define PILOTF(p, T, off) (*(T *)((char *)(p) + (off)))
+
+extern "C" void UpdatePilotStats(void);
+
+// near: 9 bytes over (the registers of the search of the record).
+// 0x4da7a0: adds the statistics of the game that ended to the pilot: of a
+// mission (its record: the count of the plays and of the wins, the best
+// score and its values) and the totals of the single player game, or the
+// totals and the wins and losses of the multiplayer game. Then it writes
+// the players (SavePlayers).
+void UpdatePilotStats(void)
+{
+    GAMEOVERCOPY go = g_GameOver;
+    GAMESTATS st = g_Stats;
+    MISSIONREC *rec;
+    MISSIONREC *r;
+    int i;
+    int score;
+
+    if (g_Multiplayer) {
+        PILOTF(g_Pilot, int, 0x2270) += go.n[17];
+        PILOTF(g_Pilot, int, 0x2274) += go.n[18];
+        PILOTF(g_Pilot, int, 0x2278) += go.n[19];
+        PILOTF(g_Pilot, int, 0x227c) += go.n[20];
+        PILOTF(g_Pilot, int, 0x2280) += go.n[21];
+        PILOTF(g_Pilot, int, 0x2288) += go.n[23];
+        PILOTF(g_Pilot, int, 0x228c) += go.n[24];
+        PILOTF(g_Pilot, int, 0x2290) += go.n[25];
+        PILOTF(g_Pilot, int, 0x2294) += go.n[26];
+        PILOTF(g_Pilot, int, 0x2298) += go.n[27];
+        PILOTF(g_Pilot, int, 0x229c) += go.n[28];
+        PILOTF(g_Pilot, int, 0x22a0) += go.n[29];
+        PILOTF(g_Pilot, int, 0x22a4) += go.n[30];
+        PILOTF(g_Pilot, int, 0x22a8) += go.n[31];
+        PILOTF(g_Pilot, int, 0x22ac) += go.n[32];
+        PILOTF(g_Pilot, int, 0x22b4) += go.n[34];
+        PILOTF(g_Pilot, int, 0x22b8) += go.n[35];
+        PILOTF(g_Pilot, int, 0x22bc) += go.n[36];
+        PILOTF(g_Pilot, int, 0x22c0) += go.n[37];
+        PILOTF(g_Pilot, int, 0x22c4) += go.n[38];
+        PILOTF(g_Pilot, int, 0x22c8) += go.n[39];
+        PILOTF(g_Pilot, int, 0x22cc) += go.n[40];
+        PILOTF(g_Pilot, int, 0x22d0) += go.n[41];
+        PILOTF(g_Pilot, int, 0x22d4) += go.n[42];
+        PILOTF(g_Pilot, int, 0x22d8) += go.n[43];
+        PILOTF(g_Pilot, int, 0x22dc) += go.n[44];
+        PILOTF(g_Pilot, int, 0x22e0) += go.n[45];
+        if (g_GameType && g_GameType != 4 && g_GameType != 9) {
+            if (go.n[2] == go.n[5]) {
+                PILOTF(g_Pilot, int, 0x2308)++;
+                memset(&g_GameOver, 0, sizeof(g_GameOver));
+                goto save;
+            }
+            PILOTF(g_Pilot, int, 0x230c)++;
+        }
+        memset(&g_GameOver, 0, sizeof(g_GameOver));
+    } else {
+        if (!g_9f3710)
+            return;
+        if (g_CurMission && SAVECAMPAIGN(g_CurMission) > 0) {
+            if (go.n[2] == 1) {
+                PILOTF(g_Pilot, int, 0x30 + SAVECAMPAIGN(g_CurMission) * 4) = g_9f2468;
+                if (g_Pilot->progress[SAVECAMPAIGN(g_CurMission) - 1] < PILOTF(g_CurMission, int, 0x108))
+                    g_Pilot->progress[SAVECAMPAIGN(g_CurMission) - 1] = (char)PILOTF(g_CurMission, int, 0x108);
+                PILOTF(g_Pilot, int, 0x23a4)++;
+            }
+            rec = PLAYERMISSIONS(g_Pilot);
+            for (i = 0, r = rec; i < 128; i++, r++)
+                if (r->used == (unsigned)SAVECAMPAIGN(g_CurMission)
+                    && r->unknown01 == (unsigned)PILOTF(g_CurMission, int, 0x108))
+                    goto found;
+            for (i = 0; i < 128; i++, rec++) {
+                if (!rec->used && !rec->unknown01) {
+                    memset(rec, 0, sizeof(MISSIONREC));
+                    rec->used = (unsigned char)SAVECAMPAIGN(g_CurMission);
+                    rec->unknown01 = (unsigned char)PILOTF(g_CurMission, int, 0x108);
+                    r = rec;
+                    goto found;
+                }
+            }
+            goto totals;
+found:
+            r->unknown02++;
+            if (go.n[2] != 1)
+                r->unknown03++;
+            score = st.n[7] + st.n[9] + st.n[11] + st.n[13] + st.n[15] + st.n[17] + st.n[19] + st.n[21]
+                + st.n[23] + st.n[25] + st.n[27] + st.n[29];
+            if (!r->unknown04 || r->unknown04 < score) {
+                r->unknown04 = score;
+                r->unknown15 = ((unsigned char *)&st)[4];
+                r->unknown14 = ((unsigned char *)&st)[0x48];
+                r->unknown16 = (short)st.n[28] + (short)st.n[16];
+                r->unknown18 = (short)st.n[26] + (short)st.n[14];
+                r->unknown0a = (short)st.n[22] + (short)st.n[10];
+                r->unknown0e = (short)st.n[3];
+                r->unknown08 = (short)st.n[20] + (short)st.n[8];
+                r->unknown10 = (short)st.n[4];
+                r->unknown0c = (short)st.n[24] + (short)st.n[12];
+                r->unknown12 = (short)st.n[5];
+            }
+        }
+totals:
+        PILOTF(g_Pilot, int, 0x2310) += go.n[17];
+        PILOTF(g_Pilot, int, 0x2314) += go.n[18];
+        PILOTF(g_Pilot, int, 0x2318) += go.n[19];
+        PILOTF(g_Pilot, int, 0x231c) += go.n[20];
+        PILOTF(g_Pilot, int, 0x2320) += go.n[21];
+        PILOTF(g_Pilot, int, 0x2328) += go.n[23];
+        PILOTF(g_Pilot, int, 0x232c) += go.n[24];
+        PILOTF(g_Pilot, int, 0x2330) += go.n[25];
+        PILOTF(g_Pilot, int, 0x2334) += go.n[26];
+        PILOTF(g_Pilot, int, 0x2338) += go.n[27];
+        PILOTF(g_Pilot, int, 0x233c) += go.n[28];
+        PILOTF(g_Pilot, int, 0x2340) += go.n[29];
+        PILOTF(g_Pilot, int, 0x2344) += go.n[30];
+        PILOTF(g_Pilot, int, 0x2348) += go.n[31];
+        PILOTF(g_Pilot, int, 0x234c) += go.n[32];
+        PILOTF(g_Pilot, int, 0x2354) += go.n[34];
+        PILOTF(g_Pilot, int, 0x2358) += go.n[35];
+        PILOTF(g_Pilot, int, 0x235c) += go.n[36];
+        PILOTF(g_Pilot, int, 0x2360) += go.n[37];
+        PILOTF(g_Pilot, int, 0x2364) += go.n[38];
+        PILOTF(g_Pilot, int, 0x2368) += go.n[39];
+        PILOTF(g_Pilot, int, 0x236c) += go.n[40];
+        PILOTF(g_Pilot, int, 0x2370) += go.n[41];
+        PILOTF(g_Pilot, int, 0x2374) += go.n[42];
+        PILOTF(g_Pilot, int, 0x2378) += go.n[43];
+        PILOTF(g_Pilot, int, 0x237c) += go.n[44];
+        PILOTF(g_Pilot, int, 0x2380) += go.n[45];
+    }
+save:
+    PILOTF(g_Pilot, int, 0x241c) = g_9f22d0;
+    SavePlayers();
+}

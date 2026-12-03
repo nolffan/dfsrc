@@ -798,6 +798,109 @@ void ApplyServerOptions(void)
         ClearCharValue(7);
 }
 
+// 0x426670: draws the statistics of the player and of his team at the end
+// of the game, then the list of the players (a debug view).
+// RETAIL BUG: the line "flags saved" is drawn twice, and the values +0x58,
+// +0x68, +0x9c and +0xac are not drawn.
+void DrawGameOverStats(void *stats)
+{
+    PLAYER *pl;
+    int y;
+    char name[0x200];
+    char text[0x200];
+
+    sprintf(text, "player #: %ld", ((int *)stats)[0]);
+    DrawViewText(&g_Viewport, 0x20, 0x64, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "name: \"%s\"", (char *)((int *)stats + 1));
+    DrawViewText(&g_Viewport, 0x20, 0x74, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "rank: \"%s\"", (char *)((int *)stats + 9));
+    DrawViewText(&g_Viewport, 0x20, 0x84, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "experience points: #%ld", ((int *)stats)[0x11]);
+    DrawViewText(&g_Viewport, 0x20, 0x94, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "item points: #%ld", ((int *)stats)[0x12]);
+    DrawViewText(&g_Viewport, 0x20, 0xa4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# suicides: #%ld", ((int *)stats)[0x13]);
+    DrawViewText(&g_Viewport, 0x20, 0xb4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# friendly kills: #%ld", ((int *)stats)[0x14]);
+    DrawViewText(&g_Viewport, 0x20, 0xc4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# enemy kills: #%ld", ((int *)stats)[0x15]);
+    DrawViewText(&g_Viewport, 0x20, 0xd4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# secs in zone: #%ld", ((int *)stats)[0x17]);
+    DrawViewText(&g_Viewport, 0x20, 0xe4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# flags captured: #%ld", ((int *)stats)[0x18]);
+    DrawViewText(&g_Viewport, 0x20, 0xf4, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# flags saved: #%ld", ((int *)stats)[0x19]);
+    DrawViewText(&g_Viewport, 0x20, 0x104, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# flags saved: #%ld", ((int *)stats)[0x19]);
+    DrawViewText(&g_Viewport, 0x20, 0x114, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# shots fired: #%ld", ((int *)stats)[0x1b]);
+    DrawViewText(&g_Viewport, 0x20, 0x124, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# medic saves: #%ld", ((int *)stats)[0x1c]);
+    DrawViewText(&g_Viewport, 0x20, 0x134, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# revives: #%ld", ((int *)stats)[0x1d]);
+    DrawViewText(&g_Viewport, 0x20, 0x144, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# psp attempts: #%ld", ((int *)stats)[0x1e]);
+    DrawViewText(&g_Viewport, 0x20, 0x154, 0, text, &g_GameFonts[1], -1, 0);
+    sprintf(text, "# psp takeovers: #%ld", ((int *)stats)[0x1f]);
+    DrawViewText(&g_Viewport, 0x20, 0x164, 0, text, &g_GameFonts[1], -1, 0);
+    if (((int *)stats)[0x20]) {
+        if (((int *)stats)[0x21] == 0)
+            strcpy(name, "Neutral/Green");
+        else if (((int *)stats)[0x21] == 1)
+            strcpy(name, "Blue");
+        else if (((int *)stats)[0x21] == 2)
+            strcpy(name, "Red");
+        else if (((int *)stats)[0x21] == 3)
+            strcpy(name, "Yellow");
+        else if (((int *)stats)[0x21] == 4)
+            strcpy(name, "Violet");
+        else
+            sprintf(name, "<%ld>", ((int *)stats)[0x21]);
+        sprintf(text, "Team: %s", name);
+        DrawViewText(&g_Viewport, 0x20, 0x17c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "experience points: #%ld", ((int *)stats)[0x22]);
+        DrawViewText(&g_Viewport, 0x20, 0x18c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "item points: #%ld", ((int *)stats)[0x23]);
+        DrawViewText(&g_Viewport, 0x20, 0x19c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# suicides: #%ld", ((int *)stats)[0x24]);
+        DrawViewText(&g_Viewport, 0x20, 0x1ac, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# friendly kills: #%ld", ((int *)stats)[0x25]);
+        DrawViewText(&g_Viewport, 0x20, 0x1bc, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# enemy kills: #%ld", ((int *)stats)[0x26]);
+        DrawViewText(&g_Viewport, 0x20, 0x1cc, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# secs in zone: #%ld", ((int *)stats)[0x28]);
+        DrawViewText(&g_Viewport, 0x20, 0x1dc, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# flags captured: #%ld", ((int *)stats)[0x29]);
+        DrawViewText(&g_Viewport, 0x20, 0x1ec, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# flags saved: #%ld", ((int *)stats)[0x2a]);
+        DrawViewText(&g_Viewport, 0x20, 0x1fc, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# flags saved: #%ld", ((int *)stats)[0x2a]);
+        DrawViewText(&g_Viewport, 0x20, 0x20c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# shots fired: #%ld", ((int *)stats)[0x2c]);
+        DrawViewText(&g_Viewport, 0x20, 0x21c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# medic saves: #%ld", ((int *)stats)[0x2d]);
+        DrawViewText(&g_Viewport, 0x20, 0x22c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# revives: #%ld", ((int *)stats)[0x2e]);
+        DrawViewText(&g_Viewport, 0x20, 0x23c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# psp attempts: #%ld", ((int *)stats)[0x2f]);
+        DrawViewText(&g_Viewport, 0x20, 0x24c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# psp takeovers: #%ld", ((int *)stats)[0x30]);
+        DrawViewText(&g_Viewport, 0x20, 0x25c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# players in zone: #%ld", ((int *)stats)[0x31]);
+        DrawViewText(&g_Viewport, 0x20, 0x26c, 0, text, &g_GameFonts[1], -1, 0);
+        sprintf(text, "# secs zone is occupied: #%ld", ((int *)stats)[0x32]);
+        DrawViewText(&g_Viewport, 0x20, 0x27c, 0, text, &g_GameFonts[1], -1, 0);
+    }
+    if (g_PlayerList) {
+        y = 100;
+        for (pl = g_PlayerList->used.head; pl; pl = pl->next) {
+            sprintf(text, "#%ld : %s %s (%ld)", pl->index, pl->name, pl->text18, (unsigned char)pl->unknown11);
+            DrawViewText(&g_Viewport, 0x200, y, 0, text, &g_GameFonts[1], -1, 0);
+            y += 0x10;
+        }
+    }
+}
+
 // 0x427010: draws the end of the game statistics, then the text messages
 // of the server (a line goes after 8 seconds).
 void DrawClientText(void)
@@ -817,7 +920,7 @@ void DrawClientText(void)
         n = g_ClientState.count;
         for (i = 0, l = g_ClientState.lines; i < n; i++, l++) {
             sprintf(text, "%5.5ld : %s", l->seq, l->text);
-            DrawViewText(&g_Viewport, 0x20, y, 0, text, &g_GameFonts[3], -1, 0);
+            DrawViewText(&g_Viewport, 0x20, y, 0, text, &g_GameFonts[1], -1, 0);
             y += 16;
         }
     }

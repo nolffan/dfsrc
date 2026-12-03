@@ -1436,6 +1436,8 @@ extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not de
 extern int g_9f2150;                                         // 0x9f2150 (links.cpp: unsigned char)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
+extern "C" void MsgLoadout(int from, char *msg);
+
 // near: 4 bytes over; the address of the inner loop of the variants
 // and the first read (the registers).
 // 0x422380: the loadout of the player (message 87): the character, the

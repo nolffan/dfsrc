@@ -8,6 +8,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "object.h"
 #include "client.h"
 #include "sky.h"
@@ -98,6 +99,194 @@ RMATRIX g_ViewMatrix;                                        // 0x418190 (its in
 char g_CharSection[0x80];                                    // 0x715ac8
 int g_AttrOff[14];                                           // 0x715b48, not 0: the attribute is off
 CHARATTR g_CharAttrs[14];                                    // 0x715b80
+
+// The view that SetCamera starts from (game.h's CAMERA, 0x40 bytes).
+struct VIEWSPEC {
+    int unknown00;
+    PLACE place;                                // +0x04
+    int width;                                  // +0x1c
+    int height;                                 // +0x20
+    int left;                                   // +0x24
+    int top;                                    // +0x28
+    int right;                                  // +0x2c
+    int bottom;                                 // +0x30
+    int unknown34[2];
+    int fov;                                    // +0x3c, 16.16 degrees
+};
+
+// A matrix of floats (Direct3D).
+struct FMATRIX {
+    float m[16];
+};
+
+extern "C" {
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void IdentityMatrix(MATRIX *m);                              // 0x55e960
+void AxisMatrix(MATRIX *m, int axis, int c, int s);          // 0x55e990
+void TranslationMatrix(MATRIX *m, int x, int y, int z);      // 0x55ea30
+void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);           // 0x55ea70
+void FIdentity(FMATRIX *m);                                  // 0x55d650
+void FAxisMatrix(FMATRIX *m, int axis, int c, int s);        // 0x55dad0
+void FTranslation(FMATRIX *m, float x, float y, float z);    // 0x55d680
+FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780
+FMATRIX *FMatrixInvert(FMATRIX *m);                          // 0x55d920
+void MatrixRow3(MATRIX *m, VECTOR *v);                       // 0x55e330
+}
+
+extern "C" void SetCamera(VIEW *v, VIEWSPEC *c);
+
+// The fields of a VIEW that client.h does not name.
+#define VIEWF(v, T, off) (*(T *)((char *)(v) + (off)))
+
+// near: 21 bytes short; the order of the float terms of the planes (the
+// zeros are volatile here: retail adds them from the stack).
+// 0x4181a0: sets up a view from a camera: the focal length from the field
+// of view, the planes of the view (2.22: near, left, right, top, bottom),
+// the size and the centre of the screen, the place, the matrix of the
+// view (fixed point and Direct3D), and the planes in the world (floats).
+void SetCamera(VIEW *v, VIEWSPEC *c)
+{
+    int half;
+    int focal;
+    int ca;
+    int sa;
+    int cb;
+    int sb;
+    int nca;
+    float fx;
+    volatile float fy;
+    volatile float fz;
+    volatile float ox;
+    volatile float oy;
+    volatile float oz;
+    float k;
+    float x;
+    float y;
+    float z;
+    float eye[3];
+    FMATRIX inv;
+    FMATRIX rz;
+    FMATRIX rx;
+    FMATRIX ry;
+    FMATRIX t;
+    MATRIX mz;
+    MATRIX mx;
+    MATRIX my;
+    MATRIX mt;
+    double a;
+    double b;
+
+    half = c->fov >> 1;
+    a = half * (3.14159265358979 / 180.0 / 65536.0);
+    focal = (int)((c->right - c->left + 1) * 0.5 / tan(a) + 0.5);
+    ca = (int)(cos(a) * 4194304.0);
+    sa = (int)(sin(a) * 4194304.0);
+    b = atan2((double)((c->bottom - c->top + 2) >> 1) / focal, 1.0);
+    cb = (int)(cos(b) * 4194304.0);
+    sb = (int)(sin(b) * 4194304.0);
+    v->planes[0].x = 0x400000;
+    v->planes[0].y = 0;
+    v->planes[0].z = 0;
+    v->planes[0].d = 0x800;
+    v->planes[1].x = sa;
+    v->planes[1].y = nca = -ca;
+    v->planes[1].z = 0;
+    v->planes[1].d = 0;
+    v->planes[2].x = v->planes[1].x;
+    v->planes[2].y = -v->planes[1].y;
+    v->planes[2].z = 0;
+    v->planes[2].d = 0;
+    v->planes[3].x = sb;
+    v->planes[3].y = 0;
+    v->planes[3].z = -cb;
+    v->planes[3].d = 0;
+    v->planes[4].x = v->planes[3].x;
+    v->planes[4].y = 0;
+    v->planes[4].z = -v->planes[3].z;
+    v->planes[4].d = 0;
+    v->focal = focal;
+    VIEWF(v, int, 0x34) = c->right - c->left + 1;
+    VIEWF(v, int, 0x38) = c->bottom - c->top + 1;
+    VIEWF(v, int, 0x44) = (VIEWF(v, int, 0x34) >> 1) + c->left;
+    VIEWF(v, int, 0x48) = (VIEWF(v, int, 0x38) >> 1) + c->top;
+    v->cx = VIEWF(v, int, 0x44) << 16;
+    v->cy = VIEWF(v, int, 0x48) << 16;
+    VIEWF(v, int, 0) = c->unknown00;
+    VIEWF(v, PLACE, 4) = c->place;
+    VIEWF(v, int, 0x1c) = c->width;
+    VIEWF(v, int, 0x20) = c->height;
+    VIEWF(v, int, 0x24) = c->left;
+    VIEWF(v, int, 0x28) = c->top;
+    VIEWF(v, int, 0x2c) = c->right;
+    VIEWF(v, int, 0x30) = c->bottom;
+    VIEWF(v, int, 0x3c) = c->fov;
+    SinCos2(VIEWF(v, int, 0x10), &VIEWF(v, int, 0x58), &VIEWF(v, int, 0x54));
+    SinCos2(VIEWF(v, int, 0x14), &VIEWF(v, int, 0x60), &VIEWF(v, int, 0x5c));
+    SinCos2(VIEWF(v, int, 0x18), &VIEWF(v, int, 0x68), &VIEWF(v, int, 0x64));
+    IdentityMatrix(&VIEWF(v, MATRIX, 0xbc));
+    AxisMatrix(&mz, 2, VIEWF(v, int, 0x54), -VIEWF(v, int, 0x58));
+    AxisMatrix(&mx, 1, VIEWF(v, int, 0x5c), -VIEWF(v, int, 0x60));
+    AxisMatrix(&my, 0, VIEWF(v, int, 0x64), -VIEWF(v, int, 0x68));
+    TranslationMatrix(&mt, -VIEWF(v, int, 4), -VIEWF(v, int, 8), -VIEWF(v, int, 0xc));
+    MulMatrix(&mt, &VIEWF(v, MATRIX, 0xbc), &VIEWF(v, MATRIX, 0xbc));
+    MulMatrix(&mz, &VIEWF(v, MATRIX, 0xbc), &VIEWF(v, MATRIX, 0xbc));
+    MulMatrix(&mx, &VIEWF(v, MATRIX, 0xbc), &VIEWF(v, MATRIX, 0xbc));
+    MulMatrix(&my, &VIEWF(v, MATRIX, 0xbc), &VIEWF(v, MATRIX, 0xbc));
+    FIdentity(&VIEWF(v, FMATRIX, 0xfc));
+    FAxisMatrix(&rz, 2, VIEWF(v, int, 0x54), VIEWF(v, int, 0x58));
+    FAxisMatrix(&rx, 1, VIEWF(v, int, 0x5c), VIEWF(v, int, 0x60));
+    FAxisMatrix(&ry, 0, VIEWF(v, int, 0x64), VIEWF(v, int, 0x68));
+    FTranslation(&t, VIEWF(v, int, 8) * (1.0f / 65536.0f), -VIEWF(v, int, 0xc) * (1.0f / 65536.0f),
+                 -VIEWF(v, int, 4) * (1.0f / 65536.0f));
+    VIEWF(v, FMATRIX, 0xfc) = *FMulMatrix(&VIEWF(v, FMATRIX, 0xfc), &t);
+    VIEWF(v, FMATRIX, 0xfc) = *FMulMatrix(&VIEWF(v, FMATRIX, 0xfc), &rz);
+    VIEWF(v, FMATRIX, 0xfc) = *FMulMatrix(&VIEWF(v, FMATRIX, 0xfc), &rx);
+    VIEWF(v, FMATRIX, 0xfc) = *FMulMatrix(&VIEWF(v, FMATRIX, 0xfc), &ry);
+    inv = *FMatrixInvert(&VIEWF(v, FMATRIX, 0xfc));
+    MatrixRow3((MATRIX *)&inv, (VECTOR *)eye);
+    ox = 0;
+    oy = 0;
+    oz = 0;
+    k = ca * (1.0f / 4194304.0f);
+    fx = sa * (1.0f / 4194304.0f);
+    x = inv.m[8] * fx + inv.m[0] * k + ox;
+    VIEWF(v, float, 0x13c) = x;
+    y = inv.m[9] * fx + inv.m[1] * k + oy;
+    VIEWF(v, float, 0x140) = y;
+    VIEWF(v, float, 0x144) = z = inv.m[10] * fx + inv.m[2] * k + oz;
+    VIEWF(v, float, 0x148) = -(z * eye[2] + y * eye[1] + x * eye[0]);
+    k = nca * (1.0f / 4194304.0f);
+    x = inv.m[8] * fx + inv.m[0] * k + ox;
+    VIEWF(v, float, 0x14c) = x;
+    y = inv.m[9] * fx + inv.m[1] * k + oy;
+    VIEWF(v, float, 0x150) = y;
+    VIEWF(v, float, 0x154) = z = inv.m[10] * fx + inv.m[2] * k + oz;
+    VIEWF(v, float, 0x158) = -(z * eye[2] + y * eye[1] + x * eye[0]);
+    fy = 0;
+    fz = 0;
+    k = -cb * (1.0f / 4194304.0f);
+    fx = sb * (1.0f / 4194304.0f);
+    x = inv.m[8] * fx + inv.m[4] * k + fy;
+    VIEWF(v, float, 0x15c) = x;
+    y = inv.m[9] * fx + inv.m[5] * k + fz;
+    VIEWF(v, float, 0x160) = y;
+    VIEWF(v, float, 0x164) = z = inv.m[10] * fx + inv.m[6] * k + oz;
+    VIEWF(v, float, 0x168) = -(z * eye[2] + y * eye[1] + x * eye[0]);
+    k = cb * (1.0f / 4194304.0f);
+    x = inv.m[8] * fx + inv.m[4] * k + fy;
+    VIEWF(v, float, 0x16c) = x;
+    y = inv.m[9] * fx + inv.m[5] * k + fz;
+    VIEWF(v, float, 0x170) = y;
+    VIEWF(v, float, 0x174) = z = inv.m[10] * fx + inv.m[6] * k + oz;
+    VIEWF(v, float, 0x178) = -(z * eye[2] + y * eye[1] + x * eye[0]);
+    x = inv.m[8] + fy + ox;
+    y = inv.m[9] + fz + oy;
+    z = inv.m[10] + oz + oz;
+    VIEWF(v, float, 0x17c) = x;
+    VIEWF(v, float, 0x180) = y;
+    VIEWF(v, float, 0x184) = z;
+    VIEWF(v, float, 0x188) = -(z * eye[2] + y * eye[1] + x * eye[0]);
+}
 
 // 0x4187e0: the clip flags of a sphere against the planes of the view (1:
 // outside); a sphere that is not outside is projected to the screen.

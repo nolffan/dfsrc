@@ -6,6 +6,8 @@
 // initialisers (0x43b560..0x43b5a0) and owns the .bss 0x7f2d98..0x7f2e24.
 
 #include <string.h>
+#include <stdlib.h>
+#include <math.h>
 #include "object.h"
 #include "vehicle.h"
 #include "player.h"
@@ -23,10 +25,20 @@ struct ZVECTOR {
 };
 
 extern int g_ControlKeys;                                    // 0x87236c
+extern int g_ShotFlags;                                      // 0x95b9e8 (main.cpp)
+extern int g_Frame;                                          // 0x9f374c
+extern int g_b63374;                                         // 0xb63374, the height of the water (not defined yet)
+extern int g_b635d4;                                         // 0xb635d4, a random number of the frame (not defined yet)
+#define g_CamShake (*(int *)((char *)&g_PlayerState + 0x190)) // 0x96c420, the shake of the view
 
 extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 int GroundHeight(int x, int y);                              // 0x5409a0
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void GunnerPlace(PLACE *out, OBJECT *obj);                   // 0x4d4590 (arty.cpp)
+int Unknown47f2e0(VECTOR *p, int *r, int kind, OBJECT *obj, VECTOR *out); // 0x47f2e0, a sphere against an object
 int SetSoundOption(int value);                               // 0x562a30
 }
 
@@ -36,9 +48,12 @@ ROTOREMPTY g_RotorEmpty3;
 ROTOREMPTY g_RotorEmpty4;
 ZVECTOR g_7f2e18;                                            // 0x7f2e18
 
+int g_CamShakePitch;                                         // 0x7f2d98, the shake of the camera
 int g_CamYaw;                                                // 0x7f2d9c, the yaw of the object
 VECTOR g_CamMove;                                            // 0x7f2da0, the last move of the player (x 256)
+int g_CamShakeYaw;                                           // 0x7f2dac
 VECTOR g_CamSmooth;                                          // 0x7f2db0, the smoothed position of the object
+int g_CamShakeRoll;                                          // 0x7f2dbc
 VECTOR g_CamSpeed;                                           // 0x7f2dc0, the smoothed speed
 
 // The state of the camera (0x7f2dd0, 0x44 bytes, cleared as one block).
@@ -69,6 +84,201 @@ extern "C" {
 void ClearCamera(void)
 {
     memset(&g_CamMode, 0, 0x44);
+}
+
+// near: 85 bytes short (the order of the float terms of the shake and the
+// registers of the loop of the objects).
+// 0x43b5e0: the place of the camera of a vehicle. Mode 0: the place of
+// the object (a soldier: the eye of the player or the place of the
+// gunner), with the shake of the view; mode 1: behind the smoothed place
+// at the distance g_CamHeight, nearer when it would go into the objects of
+// the vehicle, above the water and the ground; mode 3: a fixed place
+// beside the object, again when the object is far from it. Then the
+// camera looks at the smoothed place, with the shake of the view.
+void UpdateCamera(void)
+{
+    int x = g_CamSmooth.x;
+    int y = g_CamSmooth.y;
+    int z = g_CamSmooth.z;
+    int a;
+    int hit;
+    int sx, sy, sz;
+    int i;
+    int k;
+    int step;
+    int d;
+    int lim;
+    int g;
+    int s, c;
+    int dx, dy, dz;
+    int yaw, pitch, roll;
+    float fs;
+    int amp;
+    OBJECT **list;
+    PLACE p;
+    MATRIX m;
+    VECTOR sp;
+    int r;
+    VECTOR out;
+
+    if (!g_CamTarget || !g_PlayerState.player) {
+        g_CamPlace.angle.x = 0;
+        g_CamPlace.angle.y = 0;
+        g_CamPlace.angle.z = 0;
+        g_CamPlace.pos.x = 0;
+        g_CamPlace.pos.y = 0;
+        g_CamPlace.pos.z = 0;
+        return;
+    }
+    if (!g_CamMode) {
+        g_CamPlace.pos.x = g_CamTarget->pos.x;
+        g_CamPlace.pos.y = g_CamTarget->pos.y;
+        g_CamPlace.pos.z = g_CamTarget->pos.z;
+        g_CamPlace.angle.z = g_CamTarget->roll;
+        g_CamPlace.angle.x = g_CamTarget->yaw;
+        g_CamPlace.angle.y = g_CamTarget->pitch;
+        if (g_CamTarget->def->category == 3) {
+            if (!g_PlayerState.player->attach) {
+                g_CamPlace.pos.x += OBJ_FIELD(g_PlayerState.player, int, 0x3c);
+                g_CamPlace.pos.y += OBJ_FIELD(g_PlayerState.player, int, 0x40);
+                g_CamPlace.pos.z += OBJ_FIELD(g_PlayerState.player, int, 0x44);
+                g_CamPlace.angle.y += g_PlayerState.player->spin;
+                g_CamPlace.angle.z = (OBJ_FIELD(g_PlayerState.player, int, 0x84) >> 2) + g_PlayerState.player->counter;
+            } else
+                GunnerPlace(&g_CamPlace, g_PlayerState.player);
+        } else
+            g_CamPlace.pos.z += 0x10000;
+        if (g_CamShake) {
+            a = g_CamShake;
+            if (a > 0x40)
+                a = 0x40;
+            g_CamShakeRoll = (((g_b635d4 * 2) >> 5) + g_CamShakeRoll * 7) >> 3;
+            g_CamShakePitch = (((g_b635d4 << 17) >> 5) + g_CamShakePitch * 7) >> 3;
+            g_CamShakeYaw = (((g_b635d4 << 9) >> 5) + g_CamShakeYaw * 7) >> 3;
+            g_CamPlace.angle.z += (g_CamShakeRoll * a) >> 6;
+            g_CamPlace.angle.y += (g_CamShakePitch * a) >> 6;
+            g_CamPlace.angle.x += (g_CamShakeYaw * a) >> 6;
+        }
+    } else if (g_CamMode == 1) {
+        if (g_PlayerState.player->flags & 4) {
+            if (g_CamHeight > 0x70000)
+                g_CamHeight -= 0x10000;
+            else if (g_CamHeight > 0x30000) {
+                if (g_CamHeight - 0x30000 < 9)
+                    g_CamHeight = 0x30000;
+                else
+                    g_CamHeight -= (g_CamHeight - 0x30000) >> 3;
+            }
+        }
+        p.pos.x = g_CamSmooth.x;
+        p.pos.y = g_CamSmooth.y;
+        p.pos.z = g_CamSmooth.z;
+        p.angle.x = g_CamTarget->yaw + g_CamAngle;
+        p.angle.y = g_CamTarget->pitch + g_CamDist;
+        p.angle.z = 0;
+        PlaceMatrix(&m, &p);
+        p.pos.x = 0x2000;
+        p.pos.y = 0x2000;
+        p.pos.z = 0x2000;
+        TransformPoint(&m, &p.pos, &p.pos);
+        m.m[3] = x = p.pos.x;
+        m.m[7] = y = p.pos.y;
+        m.m[11] = z = p.pos.z;
+        if (!OBJ_FIELD(g_CamTarget, int, 0x220) || g_CamHeight > 0x7ffff) {
+            p.pos.x = -g_CamHeight;
+            p.pos.y = 0;
+            p.pos.z = 0;
+            TransformPoint(&m, &p.pos, &p.pos);
+        } else {
+            sx = 0;
+            list = OBJ_FIELD(g_CamTarget, OBJECT **, 0x21c);
+            hit = 0;
+            sy = 0;
+            sz = 0;
+            dx = 0;
+            i = 1;
+            if ((int)(g_CamHeight & 0xffffc000) > 0x4000) {
+                step = 0x10000;
+                do {
+                    if (hit)
+                        break;
+                    d = step >> 2;
+                    if (g_CamHeight < d)
+                        d = g_CamHeight;
+                    p.pos.x = -d;
+                    p.pos.y = 0;
+                    p.pos.z = 0;
+                    TransformPoint(&m, &p.pos, &p.pos);
+                    sp = p.pos;
+                    r = 0x4000;
+                    for (k = 0; k < OBJ_FIELD(g_CamTarget, int, 0x220); k++) {
+                        if (Unknown47f2e0(&sp, &r, 2, list[k], &out)) {
+                            sx += out.x;
+                            sy += out.y;
+                            sz += out.z;
+                            hit = 1;
+                        }
+                    }
+                    step += 0x10000;
+                    i++;
+                } while (i < g_CamHeight >> 14);
+                if (hit == 1) {
+                    p.pos.x = (int)sqrt((float)sx * (float)sx + (float)sy * (float)sy + (float)sz * (float)sz) - d;
+                    if (p.pos.x > -0x4000)
+                        p.pos.x = -0x4000;
+                    p.pos.y = 0;
+                    p.pos.z = 0;
+                    TransformPoint(&m, &p.pos, &p.pos);
+                }
+            }
+        }
+        lim = g_b63374 + 0x4000;
+        if (lim < g_PlayerState.player->pos.z && p.pos.z < lim)
+            p.pos.z = lim;
+        if (!(g_PlayerState.player->flags & 0x10))
+            g = GroundHeight(p.pos.x, p.pos.y) + 0x4000;
+        else
+            g = 0;
+        if (p.pos.z < g)
+            p.pos.z = g;
+        g_CamPlace = p;
+    }
+    if (g_CamMode == 3) {
+        g_CamPlace = *(PLACE *)&g_CamPos;
+        d = Distance(abs(g_CamTarget->pos.x - g_CamPos.x), abs(g_CamTarget->pos.y - g_CamPos.y),
+                     abs(g_CamTarget->pos.z - g_CamPos.z));
+        if (!(g_ShotFlags & 4) && d > 0x140000) {
+            SinCos(g_CamTarget->yaw - 0x71c71c0, &s, &c);
+            g_CamPos.x = g_CamTarget->pos.x + FixedMul22(0x60000, c);
+            g_CamPos.y = g_CamTarget->pos.y + FixedMul22(0x60000, s);
+            g_CamPos.z = GroundHeight(g_CamPos.x, g_CamPos.y) + 0x10000;
+            if (g_CamPos.z < g_CamTarget->pos.z)
+                g_CamPos.z = g_CamTarget->pos.z;
+        }
+    }
+    if (!g_CamMode)
+        return;
+    dy = y - g_CamPlace.pos.y;
+    dx = x - g_CamPlace.pos.x;
+    dz = z - g_CamPlace.pos.z;
+    g_CamPlace.angle.x = yaw = (int)(atan2((double)dy, (double)dx) * (2147483648.0 / 3.14159265358979));
+    SinCos(yaw, &s, &c);
+    pitch = (int)(atan2((double)dz, (double)(FixedMul22(dx, c) + FixedMul22(dy, s)))
+                  * (2147483648.0 / 3.14159265358979));
+    g_CamPlace.angle.y = pitch;
+    g_CamPlace.angle.z = 0;
+    if (g_CamShake) {
+        a = g_CamShake * 4;
+        if (a > 0xff)
+            a = 0xff;
+        fs = (float)g_CamShake;
+        amp = (((g_b635d4 & 0xff) + 0x40) * a) >> 8;
+        g_CamPlace.angle.x += (int)(sin(fs * 0.4f) * amp);
+        pitch += (int)(sin(fs * 0.2857143f) * amp);
+        roll = (int)(sin(fs * 0.18181819f) * amp);
+        g_CamPlace.angle.y = pitch - ((int)(sin(g_Frame * 0.7352941f) * amp) >> 2);
+        g_CamPlace.angle.z = roll - ((int)(cos(g_Frame * 0.86206901f) * amp) >> 2);
+    }
 }
 
 // 0x43bd80: follows the object of the camera: the smoothed speed (from the

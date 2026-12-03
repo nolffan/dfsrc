@@ -13,6 +13,7 @@
 #include "sound.h"
 #include "object.h"
 #include "player.h"
+#include "weapon.h"
 #include "netlib.h"
 #include "menustack.h"
 
@@ -49,11 +50,17 @@ char *g_aa7a70;                                              // 0xaa7a70, the ti
 char *g_GameStatus;                                          // 0xaa7a74 (menu.h)
 int g_aa7a78;                                                // 0xaa7a78 (the next global is at 0xaa7ddc)
 int g_aa7ddc;                                                // 0xaa7ddc, the music of the menus is loaded
+// The names of the three grenades of the weapons dialog (3 x 0x20 bytes;
+// the last 8 bytes are g_GrenadeText[0], which is not used).
+char g_GrenadeLabels[0x58];                                  // 0xaa7e08
 // The code uses the indices 1..4 only. Thus [0] of each array is not used,
 // and in retail the arrays overlap (0xaa7e60 + 5 * 8 is after 0xaa7e7c).
 char g_GrenadeText[5][8];                                    // 0xaa7e60, of the weapons dialog
 int g_GrenadeMax[5];                                         // 0xaa7e7c
-int g_Grenades[5];                                           // 0xaa7e88 (the next global is at 0xaa7f8c)
+int g_Grenades[4];                                           // 0xaa7e88 ([4] is g_GrenadeIds[0])
+// The grenades that the character can take (the weapon definitions).
+int g_GrenadeIds[60];                                        // 0xaa7e98
+int g_NumGrenadeIds;                                         // 0xaa7f88
 
 // A list of the weapons of the weapons dialog (0x118 bytes; three at
 // 0xaa7f8c: the primary, the secondary and the accessory weapons).
@@ -76,7 +83,7 @@ int Unknown4e8e90(void);                                     // 0x4e8e90
 int StartHost(void);                                         // 0x4e8720
 int JoinGame(void);                                          // 0x4e8a60
 extern "C" int GetState4(void);                                       // 0x425830 (clientovr.cpp)
-void Unknown4e9340(void);                                    // 0x4e9340
+void InitWeaponsDialog(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
 
 extern "C" int NetOpenDriver(int type, char **phone, int *serial, char **address);  // 0x4a5350
@@ -826,6 +833,208 @@ int Unknown4e9330(void)
     return g_aa82d8;
 }
 
+extern "C" {
+WEAPONDEF *FindWeaponByName(char *name);                     // 0x4cad00 (weapon.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+int WeaponRounds(WEAPONDEF *def, int mode);                  // 0x4c9550 (weapon.cpp)
+}
+extern int g_SideState[60];                                  // 0x9f316c (gameloop.cpp)
+extern int g_Slots[60];                                      // 0x870130 (loadout.cpp)
+extern "C" int g_MultiPlayer;                                // 0x95bafc (main.cpp)
+extern char g_96c774[];                                      // 0x96c774 (player.cpp), 60 WPNSLOT
+#define WDEF_FLAGS(d) (*(unsigned int *)((char *)(d) + 0x28))
+#define WDEF_CLASSES(d) (*(unsigned int *)((char *)(d) + 0x2c))
+#define WDEF_LIST(d) (*(int *)((char *)(d) + 0x288))
+
+// near: 4 bytes over (the registers of the loop over the definitions).
+// 0x4e9340: the lists of the weapons dialog for its character: the
+// primary, the secondary and the accessory weapons and the grenades that
+// the character may take, the selected ones from the loadout of the
+// player, and the states of the texts and the buttons of the grenades and
+// the accessories.
+void InitWeaponsDialog(void)
+{
+    int i = 0;
+    int j;
+    int mask;
+    int ok;
+    int id;
+    int *p;
+    WEAPONDEF *def;
+    char *slot;
+    int *max;
+    char *label;
+    int n;
+    BUTTONPRIM *b;
+
+    txt_SetBuffer("TXTWD_GRENADE1LABEL", g_GrenadeLabels, 8, 0, 0);
+    txt_SetBuffer("TXTWD_GRENADE2LABEL", g_GrenadeLabels + 0x20, 8, 0, 0);
+    txt_SetBuffer("TXTWD_GRENADE3LABEL", g_GrenadeLabels + 0x40, 8, 0, 0);
+    txt_SetBuffer("TXTWD_GRENADE1COUNT", g_GrenadeText[1], 8, 0, 0);
+    txt_SetBuffer("TXTWD_GRENADE2COUNT", g_GrenadeText[2], 8, 0, 0);
+    txt_SetBuffer("TXTWD_GRENADE3COUNT", g_GrenadeText[3], 8, 0, 0);
+    txt_SetBuffer("TXTWD_PRIMARY", g_WdLists[0].name, 0x20, 0, 0);
+    txt_SetBuffer("TXTWD_SECONDARY", g_WdLists[1].name, 0x20, 0, 0);
+    txt_SetBuffer("TXTWD_ACCESSORY", g_WdLists[2].name, 0x20, 0, 0);
+    g_WdLists[2].count = 0;
+    g_WdLists[0].count = 0;
+    g_WdLists[1].count = 0;
+    g_NumGrenadeIds = 0;
+    memset(g_GrenadeIds, 0, sizeof(g_GrenadeIds));
+    memset(g_WdLists[0].ids, 0, sizeof(g_WdLists[0].ids));
+    memset(g_WdLists[1].ids, 0, sizeof(g_WdLists[1].ids));
+    memset(g_WdLists[2].ids, 0, sizeof(g_WdLists[2].ids));
+    mask = 0;
+    switch (g_aa82d4) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        mask = -1;
+        break;
+    case 5:
+    case 9:
+        mask = 1;
+        break;
+    case 6:
+    case 10:
+        mask = 2;
+        break;
+    case 7:
+    case 11:
+        mask = 4;
+        break;
+    case 8:
+    case 12:
+        mask = 8;
+        break;
+    }
+    do {
+        def = WeaponDef(i);
+        if (def && WEAPONTITLE(def) && (WDEF_CLASSES(def) & mask)) {
+            ok = 0;
+            if (!g_Multiplayer || g_Replay) {
+                if (g_SideState[i]) {
+                    if (g_SideState[i] != 2 || (g_PlayerState.player->flags & 0x1000000))
+                        ok = 1;
+                }
+            } else if (g_Slots[i]) {
+                if (g_Slots[i] != 2)
+                    ok = 1;
+                else if (g_PlayerState.player && (g_PlayerState.player->flags & 0x1000000))
+                    ok = 1;
+            }
+            if ((g_MultiPlayer || !(WDEF_FLAGS(def) & 0x4000)) && ok) {
+                switch (WDEF_LIST(def)) {
+                case 0:
+                    g_WdLists[2].ids[g_WdLists[2].count++] = i;
+                    break;
+                case 1:
+                    g_WdLists[0].ids[g_WdLists[0].count++] = i;
+                    break;
+                case 2:
+                    g_WdLists[1].ids[g_WdLists[1].count++] = i;
+                    break;
+                case 3:
+                    if (g_NumGrenadeIds < 3)
+                        g_GrenadeIds[g_NumGrenadeIds++] = i;
+                    break;
+                }
+            }
+        }
+        i++;
+    } while (i < 60);
+    g_Grenades[1] = 0;
+    g_Grenades[2] = 0;
+    g_Grenades[3] = 0;
+    g_WdLists[0].index = 0;
+    g_WdLists[1].index = 0;
+    g_WdLists[2].index = 0;
+    slot = g_96c774 + 1;
+    do {
+        if (slot[-1] && (def = FindWeaponByName(slot)) != 0) {
+            id = FindWeaponIndex(slot);
+            switch (WDEF_LIST(def)) {
+            case 0:
+                if (!g_WdLists[2].index)
+                    for (j = 0, p = g_WdLists[2].ids; j < g_WdLists[2].count; j++, p++)
+                        if (*p == id) {
+                            g_WdLists[2].index = j;
+                            break;
+                        }
+                break;
+            case 1:
+                if (!g_WdLists[0].index)
+                    for (j = 0, p = g_WdLists[0].ids; j < g_WdLists[0].count; j++, p++)
+                        if (*p == id) {
+                            g_WdLists[0].index = j;
+                            break;
+                        }
+                break;
+            case 2:
+                if (!g_WdLists[1].index)
+                    for (j = 0, p = g_WdLists[1].ids; j < g_WdLists[1].count; j++, p++)
+                        if (*p == id) {
+                            g_WdLists[1].index = j;
+                            break;
+                        }
+                break;
+            }
+        }
+        slot += 0x28;
+    } while (slot < g_96c774 + 0x961);
+    if (g_WdLists[0].count > 0)
+        strcpy(g_WdLists[0].name, WEAPONTITLE(WeaponDef(g_WdLists[0].ids[g_WdLists[0].index])));
+    if (g_WdLists[1].count > 0)
+        strcpy(g_WdLists[1].name, WEAPONTITLE(WeaponDef(g_WdLists[1].ids[g_WdLists[1].index])));
+    if (g_WdLists[2].count > 0)
+        strcpy(g_WdLists[2].name, WEAPONTITLE(WeaponDef(g_WdLists[2].ids[g_WdLists[2].index])));
+    for (n = 0, max = &g_GrenadeMax[1], label = g_GrenadeLabels; n < g_NumGrenadeIds; n++, label += 0x20, max++) {
+        def = WeaponDef(max[6]);
+        if (def) {
+            strcpy(label, WEAPONTITLE(def));
+            max[0] = max[3] = WeaponRounds(def, g_aa82d4);
+        }
+    }
+    n = g_NumGrenadeIds > 0 ? 0 : 3;
+    txt_SetState("LABEL_GRENADE", n);
+    txt_SetState("TXTWD_GRENADE1LABEL", n);
+    txt_SetState("TXTWD_GRENADE1COUNT", n);
+    b = button_Find("GRENADE1_UP");
+    if (b)
+        b->state = n;
+    b = button_Find("GRENADE1_DN");
+    if (b)
+        b->state = n;
+    n = g_NumGrenadeIds > 1 ? 0 : 3;
+    txt_SetState("TXTWD_GRENADE2LABEL", n);
+    txt_SetState("TXTWD_GRENADE2COUNT", n);
+    b = button_Find("GRENADE2_UP");
+    if (b)
+        b->state = n;
+    b = button_Find("GRENADE2_DN");
+    if (b)
+        b->state = n;
+    n = g_NumGrenadeIds > 2 ? 0 : 3;
+    txt_SetState("TXTWD_GRENADE3LABEL", n);
+    txt_SetState("TXTWD_GRENADE3COUNT", n);
+    b = button_Find("GRENADE3_UP");
+    if (b)
+        b->state = n;
+    b = button_Find("GRENADE3_DN");
+    if (b)
+        b->state = n;
+    n = g_WdLists[2].count > 0 ? 0 : 3;
+    txt_SetState("LABEL_ACCESSORIES", n);
+    txt_SetState("TXTWD_ACCESSORY", n);
+    b = button_Find("ACCESSORIES_WEP_UP");
+    if (b)
+        b->state = n;
+    b = button_Find("ACCESSORIES_WEP_DN");
+    if (b)
+        b->state = n;
+}
+
 // 0x4e9990: opens the weapons dialog (the character of the player; only
 // the server chooses it).
 void Unknown4e9990(void)
@@ -845,7 +1054,182 @@ void Unknown4e9990(void)
         if (t)
             t->string[0] = 0;
     }
-    Unknown4e9340();
+    InitWeaponsDialog();
+}
+
+extern "C" {
+void ResetCommands(void);                                    // 0x462230 (pilot.h)
+void ClientSendKeys(char a, char b, char c, char d, char e, char f, char g, char h, char i, char j); // 0x426250 (client.cpp)
+void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (server.cpp)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, void *list); // 0x4c9160
+void SlotsAmmo(WEAPON *slots, int *ammo, int a);             // 0x4c94b0
+int SetAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd7e0
+int SetWeaponAmmo(WEAPON *w, OBJECT *obj, int n);            // 0x4cd390
+void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
+void SelectWeaponId(int a);                                  // 0x489570
+void SelectWeapon(WEAPON *w);                                // 0x487270
+}
+extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp)
+extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
+
+// The fields of a weapon definition that the weapons dialog reads.
+#define WDEF_NAME(d) ((char *)(d) + 0x1e3)
+#define WDEF_VARIANTS(d) (*(int *)((char *)(d) + 0x290))
+
+// The list of the weapons (60 entries of 0x28 bytes: a flag and a name)
+// of the choice of the weapons dialog: the knife, the medical kit of a
+// medic, the three weapons and their variants, the grenades. Returns the
+// count of the entries.
+inline int WdFillSlots(char *slots)
+{
+    int n;
+    int i;
+    int k;
+    int count;
+    WEAPONDEF *def;
+    WEAPONDEF *v;
+    int id;
+    char *e;
+    int *g;
+
+    memset(slots, 0, 0x960);
+    strcpy(slots + 1, "WPN_KNIFE");
+    slots[0] = 1;
+    n = 1;
+    if (g_aa82d4 == 6 || g_aa82d4 == 10) {
+        strcpy(slots + 0x29, "WPN_MEDPACK");
+        slots[0x28] = 1;
+        n = 2;
+    }
+    for (i = 0; i < 3; i++) {
+        if (i == 0) {
+            def = WeaponDef(g_WdLists[0].ids[g_WdLists[0].index]);
+            id = g_WdLists[0].ids[g_WdLists[0].index];
+        } else if (i == 1) {
+            def = WeaponDef(g_WdLists[1].ids[g_WdLists[1].index]);
+            id = g_WdLists[1].ids[g_WdLists[1].index];
+        } else if (i == 2) {
+            def = WeaponDef(g_WdLists[2].ids[g_WdLists[2].index]);
+            id = g_WdLists[2].ids[g_WdLists[2].index];
+        }
+        if (def) {
+            strncpy(slots + n * 0x28 + 1, WDEF_NAME(def), 0x20);
+            slots[n * 0x28] = 1;
+            n++;
+            if (WDEF_VARIANTS(def)) {
+                count = WDEF_VARIANTS(def) + 1;
+                e = slots + n * 0x28;
+                for (k = 1; k < count; k++) {
+                    v = WeaponDef(id + k);
+                    if (v) {
+                        strncpy(e + 1, WDEF_NAME(v), 0x20);
+                        e[0] = 1;
+                        n++;
+                        e += 0x28;
+                    }
+                }
+            }
+        }
+    }
+    e = slots + n * 0x28;
+    for (i = 0, g = &g_Grenades[1]; i < g_NumGrenadeIds; i++, g++) {
+        def = WeaponDef(g[3]);
+        if (def && *g > 0) {
+            strcpy(e + 1, WDEF_NAME(def));
+            e[0] = 1;
+            n++;
+            e += 0x28;
+        }
+    }
+    return n;
+}
+
+// The names of the entries of a list of the weapons, one after the other
+// (each ends with a zero), into the default loadout.
+inline void WdJoinNames(char *slots, int n)
+{
+    int len = 0;
+    int k;
+    char *e;
+
+    memset(g_DefLoadout[0], 0, 0x258);
+    for (e = slots + 1; n > 0; n--, e += 0x28) {
+        if (e[-1]) {
+            k = strlen(e) + 1;
+            memcpy(g_DefLoadout[0] + len, e, k);
+            len += k;
+        }
+    }
+}
+
+// near: 58 bytes over (the registers of the two inline lists).
+// 0x4e99f0: the buttons that close the weapons dialog (state 2: accept):
+// the loadout of the player from the choice; in a network game the
+// client sends it (ClientSendKeys), else the player and his record of the
+// server take the weapons, the grenades and the selected weapon.
+void wd_accept(BUTTONPRIM *b, int state)
+{
+    int n;
+    char *rec;
+    WEAPON *slots;
+    int *g;
+    WEAPONDEF *def;
+    int k;
+    WEAPON *w;
+
+    if (!state)
+        return;
+    g_aa82d8 = 0;
+    ResetCommands();
+    if (state != 1) {
+        if (state != 2)
+            goto done;
+        n = WdFillSlots(g_96c774);
+        WdJoinNames(g_96c774, n);
+        ClearWeapons(g_PlayerState.weapons, g_PlayerState.player);
+        if (!g_Multiplayer) {
+            SetNames((NAMEITEM *)g_96c774, g_DefLoadout[0]);
+            memcpy(g_9f2f11, g_DefLoadout[0], 0x258);
+            if (g_PlayerState.player) {
+                rec = (char *)FindPlayer(g_PlayerState.player);
+                n = WdFillSlots(rec + 0x5ea0);
+                WdJoinNames(rec + 0x5ea0, n);
+                slots = (WEAPON *)(rec + 0xe0);
+                ClearWeapons(slots, *(OBJECT **)(rec + 0x18));
+                SetNames((NAMEITEM *)(rec + 0x5ea0), g_DefLoadout[0]);
+                LoadWeaponSlots(slots, *(OBJECT **)(rec + 0x18), rec + 0x5ea0);
+                SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, OBJCHARACTER(g_PlayerState.player));
+                SlotsAmmo(slots, (int *)(rec + 0x6800), OBJCHARACTER(*(OBJECT **)(rec + 0x18)));
+                for (g = &g_Grenades[1]; g < &g_Grenades[4]; g++) {
+                    if (g[3] > 0 && (def = WeaponDef(g[3])) != 0) {
+                        SetAmmo(*g, def->ammoclass, *(OBJECT **)(rec + 0x18));
+                        w = g_PlayerState.weapons;
+                        for (k = 250; k; k--, w++)
+                            if (w->def == def)
+                                SetWeaponAmmo(w, g_PlayerState.player, *g);
+                    }
+                }
+                memset(g_PlayerState.slotammo, 0, sizeof(g_PlayerState.slotammo));
+                memset(rec + 0x6878, 0, 40);
+                ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, g_PlayerState.player);
+                ReloadWeapons((int *)(rec + 0x6878), slots, *(OBJECT **)(rec + 0x18));
+                def = WeaponDef(g_WdLists[0].ids[g_WdLists[0].index]);
+                if (def)
+                    g_PlayerState.unknown14c = def->slot * 25 + def->index;
+                SelectWeaponId(g_PlayerState.unknown14c);
+                SelectWeapon(*(WEAPON **)((char *)g_PlayerState.player + 0xdc));
+            }
+        } else {
+            ClientSendKeys(g_aa82d4, g_WdLists[1].ids[g_WdLists[1].index], g_WdLists[0].ids[g_WdLists[0].index],
+                           g_WdLists[2].ids[g_WdLists[2].index], g_GrenadeIds[0], g_GrenadeIds[1],
+                           g_GrenadeIds[2], g_Grenades[1], g_Grenades[2], g_Grenades[3]);
+        }
+    }
+    menus_FreeMenu();
+done:
+    g_aa82d8 = 0;
+    ResetCommands();
 }
 
 // 0x4ea1b0: the buttons "wd_*_grenade" (state 1..4 is the type; PARAM1 is
@@ -874,7 +1258,7 @@ void wd_charactertypechange(BUTTONPRIM *b, int state)
     if (state) {
         if (++g_aa82d4 > 12 || (!g_95b804 && g_aa82d4 > 8))
             g_aa82d4 = 5;
-        Unknown4e9340();
+        InitWeaponsDialog();
     }
 }
 
