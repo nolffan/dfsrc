@@ -163,7 +163,7 @@ extern int g_7c656c;                                         // 0x7c656c
 extern int g_7c6570;                                         // 0x7c6570
 extern int g_ClientJoined;                                   // 0x7c71c8
 extern int g_7c71f0;                                         // 0x7c71f0
-extern int g_7c721c;                                         // 0x7c721c
+extern OBJECT *g_7c721c;                                     // 0x7c721c
 extern unsigned long g_ClientTime0;                          // 0x7c7220
 extern unsigned long g_ClientTime1;                          // 0x7c7224
 extern unsigned long g_ClientTime2;                          // 0x7c7228
@@ -212,6 +212,17 @@ union NEXTLINK {
     int align;
 };
 
+// The globals 0x7c7200..0x7c721c: clientmsg.cpp and hudmisc.cpp use
+// them; they are after the .bss of clientovr.cpp and before that of this
+// file, thus they are put here.
+int g_7c7200;                                                // 0x7c7200
+OBJECT *g_CounterObj;                                        // 0x7c7204: what the player takes over
+int g_CounterKind;                                           // 0x7c7208
+int g_CounterState;                                          // 0x7c720c
+int g_CounterTime;                                           // 0x7c7210
+int g_CounterTime2;                                          // 0x7c7214
+int g_CounterTime3;                                          // 0x7c7218
+OBJECT *g_7c721c;                                            // 0x7c721c
 unsigned long g_ClientTime0;                                 // 0x7c7220
 unsigned long g_ClientTime1;                                 // 0x7c7224
 unsigned long g_ClientTime2;                                 // 0x7c7228
@@ -247,6 +258,7 @@ int g_7c729c;                                                // 0x7c729c
 struct SORTLIST *g_NearList;                                 // 0x7c72a0
 int g_7c72a4;                                                // 0x7c72a4
 int g_7c72a8;                                                // 0x7c72a8
+int g_7c72ac;                                                // 0x7c72ac (clientmsg.cpp)
 
 // 0x4258d0
 void InitClient(void)

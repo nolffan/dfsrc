@@ -415,6 +415,7 @@ extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.
 
 int g_Ping;                                                  // 0x71f4d0
 CNetClient g_Net;                                            // 0x71f4d4 (0xa7050 bytes, to 0x7c6524)
+char g_7c6524[0x40];                                         // 0x7c6524 (the size: to 0x7c6564)
 
 // 0x420970: the server accepts the client.
 void MsgJoined(int from, char *msg)

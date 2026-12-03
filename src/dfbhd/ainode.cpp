@@ -84,7 +84,15 @@ int g_unk61f838 = 2;                                         // 0x61f838
 int g_unk61f83c = 1;
 int g_unk61f840 = 0x24;
 int g_unk61f844 = 8;
-extern int g_unk7f2e18, g_unk7f2e1c, g_unk7f2e20;
+// The vector of rotor.cpp that is zero at the start (0x7f2e18).
+struct ZVECTOR {
+    int x, y, z;
+    ZVECTOR() { x = 0; y = 0; z = 0; }
+};
+extern ZVECTOR g_7f2e18;                                     // 0x7f2e18 (rotor.cpp)
+#define g_unk7f2e18 (g_7f2e18.x)                             // 0x7f2e18
+#define g_unk7f2e1c (g_7f2e18.y)                             // 0x7f2e1c
+#define g_unk7f2e20 (g_7f2e18.z)                             // 0x7f2e20
 
 // 0x4066d0
 int ResetAINodes(void)

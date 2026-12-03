@@ -110,7 +110,9 @@ extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE
 extern unsigned short g_7c7246;                              // 0x7c7246
 extern int g_Ping;                                           // 0x71f4d0
 
+int g_7c6564;                                                // 0x7c6564
 int g_OverlayMode;                                           // 0x7c6568
+int g_7c656c;                                                // 0x7c656c, the page of the list
 int g_7c6570;                                               // 0x7c6570, the entries of the kill list
 KILLENTRY g_Kills[64];                                       // 0x7c6574 (the score list of clientutil.cpp too)
 SCORETEAMS g_ScoreTeams;                                     // 0x7c7174
