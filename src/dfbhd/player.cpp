@@ -10,6 +10,7 @@
 #include "action.h"
 #include "world.h"
 #include "stats.h"
+#include "grminst.h"
 
 extern "C" {
 void PlayerKeyEvent(int event, int arg);
@@ -75,10 +76,9 @@ struct MSGBUF {
 };
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
-extern char g_HudObjects[];                                  // 0xb63e10, 100 bytes each
 
-// The player and his weapons (P1 and P7 declare the fields as globals of
-// their own: g_Player, g_Ammo, g_SlotAmmo...).
+// The player and his weapons. The other files use its fields (they had
+// globals of their own: g_Player, g_Ammo, g_SlotAmmo...).
 PLAYERSTATE g_PlayerState;                                   // 0x96c290
 
 WEAPON *g_SavedWeapon;                                       // 0x96b674
@@ -88,6 +88,11 @@ int g_ShownLevel;                                            // 0x96c6e0
 int g_BobOffset;                                             // 0x96c6e8, the bob of the view (bms.cpp)
 int g_BobSpeed;                                              // 0x96c6ec
 int g_BobPush;                                               // 0x96c6f0
+int g_TargetKind;                                            // 0x96c6f4, the targets of the player's helicopter (helicopter.cpp)
+int g_LastTarget;                                            // 0x96c6f8
+OBJECT *g_Targets[8];                                        // 0x96c6fc
+OBJECT *g_LastTargets[8];                                    // 0x96c71c, ClearKills clears it too
+RADIOQUEUE g_Radio;                                          // 0x96c73c (dbf.cpp)
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
@@ -333,7 +338,7 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
         HudHitMark(obj, pos, 0xff);
     else
         HudHitMark(obj, pos, 0);
-    e = g_HudObjects + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
+    e = (char *)GRMINST::all + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
     FIELD(e, 0x2c, int) = 6;
     FIELD(e, 0x30, int) = 10;
 }

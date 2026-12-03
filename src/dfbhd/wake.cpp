@@ -130,7 +130,6 @@ void CreateWakeBuffers(void)
     }
 }
 
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_Unknown9f3730;                                  // 0x9f3730, a count of frames
 extern "C" void VecToD3D(D3DVECTOR *out, VECTOR *v);         // 0x55d5d0 (fixmath.cpp)
 
@@ -168,7 +167,7 @@ void SPLASH::Draw()
         return;
     p.x = x;
     p.y = z;
-    p.z = g_WaterLevel;
+    p.z = g_Sky.water;
     VecToD3D(&v, &p);
     TranslateMatrix(&m, v.x, v.y, v.z);
     dev->SetTransform(D3DTS_WORLD, &m);

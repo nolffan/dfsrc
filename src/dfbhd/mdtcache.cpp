@@ -24,7 +24,14 @@ int g_Unknownb7a03c;                                         // 0xb7a03c
 char g_Unknownbe96e0[0x100];                                 // 0xbe96e0
 int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
-int g_Unknownbe8b70[16];                                     // 0xbe8b70
+// 0xbe8a70 (texcache.cpp). Not a D3DXMATRIX: an array of those has an
+// initialiser (the vector constructor), and the only initialiser of this
+// object is empty (0x4fcbd0).
+D3DMATRIX g_Unknownbe8a70[4];
+int g_AnimRegs[16];                                          // 0xbe8b70
+D3DXMATRIX g_Unknownbea700;                                  // 0xbea700 (texcache.cpp), view * projection
+D3DXMATRIX g_Unknownbea768;                                  // 0xbea768 (texcache.cpp), the view
+float g_Unknownbea7a0;                                       // 0xbea7a0 (texcache.cpp)
 
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
@@ -216,7 +223,7 @@ void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist)
         if (g_GState->unknown08) {
             mat = *pmat;
             if ((mat->flags & 0x10) && mat->reg < 0x10)
-                d->mat += g_Unknownbe8b70[mat->reg] % mat->frames;
+                d->mat += g_AnimRegs[mat->reg] % mat->frames;
         }
         t = ((unsigned)g_Unknownb807bc << 8) / 1000;
         d->alpha = CtrlValue(&d->mat->ctrl, t);
@@ -396,7 +403,15 @@ struct MDTSKIN {
 struct MDTVERT {
     char unknown00[0x38];
 };
-extern GVertexBuffer g_SkinVB;                               // 0xc51f88
+// The vertex buffer of the models (gpm.cpp: a static member of a
+// template, CModelBuffers<CModel>::s_VB, 0xc51f88).
+class CModel;
+template <class T> class CModelBuffers {
+public:
+    static GVertexBuffer s_VB;
+    static GIndexBuffer s_IB;
+};
+#define g_SkinVB CModelBuffers<CModel>::s_VB
 extern "C" void Unknown536950(MDTVERT *src, void *dst, unsigned count, D3DMATRIX *mats); // 0x536950 (P10)
 
 // 0x4fff70: a skinned part in software: its bone matrices, its vertices

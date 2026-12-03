@@ -30,7 +30,7 @@ void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0 (glib.h
 
 D3DXVECTOR3 g_PtlLightDir(-0.577f, -0.577f, 0.577f);        // 0xe91b38 (0x54b440)
 D3DXVECTOR3 g_PtlAxis(1.0f, 0.0f, 0.0f);                     // 0xe91b18 (0x54b460)
-extern D3DXVECTOR3 g_PtlViewDir;                             // 0xe91b28
+D3DXVECTOR3 g_PtlViewDir;                                    // 0xe91b28
 
 // The copies of the inline functions of PtrList that are not inlined
 // (0x551c00..0x552030): the image has them in this object. Their callers

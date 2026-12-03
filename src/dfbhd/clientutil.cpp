@@ -9,6 +9,7 @@
 #include <string.h>
 #include "object.h"
 #include "client.h"
+#include "player.h"
 
 extern "C" {
 void MsgScores(int from, char *msg);
@@ -67,7 +68,6 @@ extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_7c7230;                                         // 0x7c7230
 extern int g_95b8c4;                                         // 0x95b8c4
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Replay;                                         // 0x9f2190
 
 // 0x41cb60: the score list of the server: the players (a player that the
@@ -337,20 +337,20 @@ void MsgPlayerState(int from, char *msg)
     g_Score1 = sc1 << 6;
     g_Score2 = health;
     g_Score3 = mana;
-    if (g_Player) {
-        g_Player->flags &= ~0xff;
-        g_Player->flags |= flags;
-        g_Player->health = health;
-        OBJF(g_Player, short, 0xe4) = mana;
+    if (g_PlayerState.player) {
+        g_PlayerState.player->flags &= ~0xff;
+        g_PlayerState.player->flags |= flags;
+        g_PlayerState.player->health = health;
+        OBJF(g_PlayerState.player, short, 0xe4) = mana;
         if (!holder || !(obj = &g_Objects[holder - 1])->def)
             obj = 0;
-        if (obj && !g_Player->holder && (g_GameType == 7 || g_GameType == 8))
+        if (obj && !g_PlayerState.player->holder && (g_GameType == 7 || g_GameType == 8))
             NearestFlagBase();
-        if (g_Player->holder != obj) {
-            if (g_Player->holder)
-                DropObject(g_Player);
+        if (g_PlayerState.player->holder != obj) {
+            if (g_PlayerState.player->holder)
+                DropObject(g_PlayerState.player);
             if (obj)
-                TakeObject(g_Player, obj);
+                TakeObject(g_PlayerState.player, obj);
         }
     }
     if (!g_Replay) {
@@ -436,10 +436,10 @@ void MsgUnlock(int from, int *msg)
     int target = MSGREAD(p, int);
 
     MSGTRACE(p);
-    if (target && OBJF(g_Player, int, 0x110) == target) {
+    if (target && OBJF(g_PlayerState.player, int, 0x110) == target) {
         Unlock(a, 0);
-        OBJF(g_Player, int, 0x110) = 0;
-        OBJF(g_Player, int, 0x10c) = 0;
+        OBJF(g_PlayerState.player, int, 0x110) = 0;
+        OBJF(g_PlayerState.player, int, 0x10c) = 0;
     }
 }
 

@@ -12,6 +12,7 @@
 #include "server.h"
 #include "objtype.h"
 #include "ammodef.h"
+#include "player.h"
 
 extern "C" {
 void NameListNew(int max);
@@ -231,7 +232,6 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_Multiplayer;                                    // 0x9f2188
 extern char g_LogText[];                                     // 0x9ea80c
-extern OBJECT *g_Player;                                     // 0x96c290
 extern CPtrArray g_ServerLinks2;                             // 0x9eab08
 extern CLock g_ServerLock;                                   // 0x9eaad0
 extern CLock g_ServerLock2;                                  // 0x9ea7b8
@@ -496,7 +496,7 @@ void ServerPickupRequest(SVRPLAYER *pl, int *msg)
     obj = &g_Objects[*msg];
     if (!g_Multiplayer)
         ServerTakeObject(obj);
-    if (g_Replay && pl->obj == g_Player) {
+    if (g_Replay && pl->obj == g_PlayerState.player) {
         ServerTakeObject(obj);
         return;
     }
@@ -678,7 +678,7 @@ void ServerWeaponMsg(SVRPLAYER *pl, char *msg, int len)
         return;
     g_SendFlags = SEND_STATE89;
     ServerSend(0x46, 1, -1, &m, len);
-    if (g_Replay && g_Player != pl->obj)
+    if (g_Replay && g_PlayerState.player != pl->obj)
         ReloadWeapon(obj, m.weapon);
 }
 

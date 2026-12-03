@@ -19,7 +19,6 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmat
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 void VecToD3D(D3DVECTOR *out, VECTOR *v);                    // 0x55d5d0 (fixmath.cpp)
 }
-extern OBJECT *g_Player;                                     // 0x96c290
 
 // The initialisers 0x5009c0..0x5009f0 are only `ret`: four globals of
 // classes with empty constructors (not known yet).
@@ -177,9 +176,9 @@ void InitMfdVerts(void)
     D3DVECTOR p;
     char name[32];
 
-    if (!g_Player || !g_Player->def)
+    if (!g_PlayerState.player || !g_PlayerState.player->def)
         return;
-    model = *(MODEL **)((char *)g_Player->def + 0x100);
+    model = *(MODEL **)((char *)g_PlayerState.player->def + 0x100);
     if (!model)
         return;
     for (i = 0; i < 4; i++) {
@@ -313,7 +312,12 @@ struct HUDPOINT {
 extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
+char g_bf0058[0x14];                                         // 0xbf0058 (waypoint.cpp), the size is not known (the space to 0xbf006c)
+OBJECT *g_MapObj;                                            // 0xbf01b0 (hudmisc.cpp)
+OBJECT *g_bf01bc;                                            // 0xbf01bc (dlgitems.cpp)
 int g_ScopeDist;                                             // 0xbf01c0, 16.16
+char g_HudTeam;                                              // 0xbf01ca (hudmisc.cpp)
+unsigned char g_HudRoundsPer;                                // 0xbf01cb (hudmisc.cpp), rounds to one picture
 HUDPOINT g_ScopeDistPos;                                     // 0xbf6eb8
 HUDPOINT g_ScopeZeroPos;                                     // 0xbf6ec0
 HUDPOINT g_ScopeMagPos;                                      // 0xbf6ec8
@@ -326,9 +330,9 @@ void DrawScopeText(void)
     char text[0x20];
     WEAPON *wpn;
 
-    if (!g_Player || !OBJ_FIELD(g_Player, WEAPON *, 0xdc) || !IsThirdPerson())
+    if (!g_PlayerState.player || !OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc) || !IsThirdPerson())
         return;
-    if (!WeaponMode1() && !(OBJ_FIELD(g_Player, WEAPON *, 0xdc)->def->flags & 8))
+    if (!WeaponMode1() && !(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def->flags & 8))
         return;
     if (g_ScopeDist > 0x3e80000)
         sprintf(text, MenuText("Overlays", "STROVER_DIST1KM"));
@@ -338,10 +342,10 @@ void DrawScopeText(void)
         sprintf(text, MenuText("Overlays", "STROVER_DIST"), g_ScopeDist / 0x10000);
     ViewPoint(&g_Viewport, &p.x, &p.y);
     DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
-    if (!OBJ_FIELD(g_Player, WEAPON *, 0xdc))
+    if (!OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc))
         return;
     p = g_ScopeZeroPos;
-    wpn = OBJ_FIELD(g_Player, WEAPON *, 0xdc);
+    wpn = OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc);
     if (wpn->clips >= 0)
         sprintf(text, MenuText("hud", "hud_scope_zero"), wpn->def->clipsize * wpn->clips);
     else if (wpn->clips == -1)
@@ -352,7 +356,7 @@ void DrawScopeText(void)
     DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
     if (WeaponMode1()) {
         p = g_ScopeMagPos;
-        sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_Player, WEAPON *, 0xdc)->unknown10);
+        sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->unknown10);
         ViewPoint(&g_Viewport, &p.x, &p.y);
         DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
     }
@@ -401,7 +405,6 @@ int g_MsTextX;                                               // 0xbf6a3c
 int g_MsTextY;                                               // 0xbf6a40
 int g_MsTextCentred;                                         // 0xbf6a44
 
-extern OBJECT *g_MapObj;                                     // 0xbf01b0 (hudmisc.cpp)
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 extern "C" int Distance(int adx, int ady, int adz);          // 0x55e6a0 (fixmath.cpp)
 int g_WaypointTextX;                                         // 0xbf6a2c

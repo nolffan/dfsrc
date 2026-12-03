@@ -216,7 +216,7 @@ int CmdActive(int i)
     if (g_KeyCmdDefs[i].key2 & g_JoyButtons)
         return 1;
     b = g_KeyCmdDefs[i].button;
-    return (g_MouseDown[(b - 1) >> 5] & (1 << ((b - 1) & 31))) != 0;
+    return (g_JoyState.bits[(b - 1) >> 5] & (1 << ((b - 1) & 31))) != 0;
 }
 
 // 0x4628b0: keeps the cursor in the 640x480 menu.

@@ -8,6 +8,7 @@
 #include "object.h"
 #include "client.h"
 #include "game.h"
+#include "player.h"
 
 // A message that waits to be sent (0x71f4e0).
 struct QUEUED {
@@ -79,7 +80,6 @@ void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern OBJECT *g_Objects;                                    // 0x715900
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_7c656c;                                         // 0x7c656c, the page of the list
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
@@ -213,7 +213,7 @@ void DrawKillList(void)
                 color = c2;
             } else
                 continue;
-            if (side == OBJF(g_Player, char, 0xf6)) {
+            if (side == OBJF(g_PlayerState.player, char, 0xf6)) {
                 cls = ClassName(OBJF(obj, int, 0x244));
             }
         } else {

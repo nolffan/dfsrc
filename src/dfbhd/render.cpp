@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
+#include "sky.h"
+#include "player.h"
 
 // An item of the render (0x88 bytes, at 0xdef320).
 struct RITEM {
@@ -116,11 +118,9 @@ struct VIEWPORT {
 };
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern OBJECT *g_CamTarget;                                         // 0x7f2dd4
 extern int g_Frame;                                          // 0x9f374c
-extern int g_WaterLevel;                                     // 0xb63374
 extern int g_NumObjects2;                                    // 0x683f14
 extern OBJECT *g_ObjectsEnd;                                 // 0x715910, 128 (dialog.h)
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
@@ -132,29 +132,19 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern char g_RoundUsed[512];                                // 0x96eb50
-extern int g_FarClip;                                        // 0xb63584
 extern int g_715ac0;                                         // 0x715ac0
-extern int g_b63384;                                         // 0xb63384, a colour of the world
-extern int g_b633e4;                                         // 0xb633e4, a colour of the world
-extern int g_b63504;                                         // 0xb63504, the colour of the flash
-extern int g_96c4bc;                                         // 0x96c4bc
 extern int g_CamMode;                                         // 0x7f2dd0
-extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
-extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 #define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
+int g_d96910;                                                // 0xd96910
+int g_da0744;                                                // 0xda0744
 extern int g_9f371c;                                         // 0x9f371c
 extern int g_DebugFlags;                                     // 0x9f3718
-extern int g_ddd2bc;                                         // 0xddd2bc
-extern int g_b80738;                                         // 0xb80738
-extern DWORD g_b63574;                                       // 0xb63574, the colour of the water
+int g_ddd2bc;                                                // 0xddd2bc
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
-extern int g_be8b80;                                         // 0xbe8b80, the side of the object drawn
-extern int g_b63474;                                         // 0xb63474, a colour of the objects
-extern int g_b634a4;                                         // 0xb634a4, a colour of the objects
-extern int g_b634d4;                                         // 0xb634d4, a colour of the objects
 
 // A part of a model (0x3c bytes; MODEL +0xd0 counts them, +0xd4 points to
 // them): +0x00 is its kind.
@@ -463,7 +453,7 @@ void DrawObject(OBJECT *obj, int dist, int a)
             }
         }
     }
-    g_be8b80 = obj->side;
+    g_AnimRegs[4] = obj->side;
     if (g_ForcedLod) {
         lod = g_ForcedLod - 1;
         g_LodBlend = 0;
@@ -548,9 +538,9 @@ void DrawPlayerIn(OBJECT *obj)
     OBJECT *saved = g_CamTarget;
 
     g_CamTarget = 0;
-    if (g_Player->carrier == obj
-        || (OBJHELD(g_Player) && &g_Objects2[OBJHELD(g_Player) >> 20] == obj))
-        DrawObject(g_Player, 0xc80000, 0);
+    if (g_PlayerState.player->carrier == obj
+        || (OBJHELD(g_PlayerState.player) && &g_Objects2[OBJHELD(g_PlayerState.player) >> 20] == obj))
+        DrawObject(g_PlayerState.player, 0xc80000, 0);
     g_CamTarget = saved;
 }
 
@@ -774,7 +764,7 @@ void SetObjectLightAt(OBJECT *obj, int light)
     memset(&l, 0, sizeof(l));
     light = 0x10000 - (light >> 1);
     l.unknown00 = 1;
-    c = g_b63474;
+    c = g_Sky.fades[5].cur;
     n = 4;
     if (OBJINT(obj, 0x220)) {
         p.z += 0x640000;
@@ -789,24 +779,24 @@ void SetObjectLightAt(OBJECT *obj, int light)
     l.r0 = ((unsigned char *)&c)[2] * f;
     l.g0 = ((unsigned char *)&c)[1] * f;
     l.b0 = (c & 0xff) * f;
-    c = g_b634a4;
+    c = g_Sky.fades[6].cur;
     l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b1 = (c & 0xff) * (1.0f / 255.0f);
-    c = g_b634d4;
+    c = g_Sky.fades[7].cur;
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_CamMode) {
+    if (g_PlayerState.unknown22c && !g_CamMode) {
         float r;
         float g;
         float b;
 
-        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 400.0f);
+        r = ((unsigned char *)&g_Sky.fades[8].cur)[2] * (1.0f / 400.0f);
         l.r1 = l.r1 * 0.25f + r;
-        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 400.0f);
+        g = ((unsigned char *)&g_Sky.fades[8].cur)[1] * (1.0f / 400.0f);
         l.g1 = l.g1 * 0.25f + g;
-        b = (g_b63504 & 0xff) * (1.0f / 400.0f);
+        b = (g_Sky.fades[8].cur & 0xff) * (1.0f / 400.0f);
         l.b1 = l.b1 * 0.25f + b;
         l.r2 = l.r2 * 0.25f + r;
         l.g2 = l.g2 * 0.25f + g;
@@ -826,28 +816,28 @@ void SetObjectLight(void)
 
     memset(&l, 0, sizeof(l));
     l.unknown00 = 1;
-    c = g_b63474;
+    c = g_Sky.fades[5].cur;
     l.r0 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g0 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b0 = (c & 0xff) * (1.0f / 255.0f);
-    c = g_b634a4;
+    c = g_Sky.fades[6].cur;
     l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b1 = (c & 0xff) * (1.0f / 255.0f);
-    c = g_b634d4;
+    c = g_Sky.fades[7].cur;
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_CamMode) {
+    if (g_PlayerState.unknown22c && !g_CamMode) {
         float r;
         float g;
         float b;
 
-        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 640.0f);
+        r = ((unsigned char *)&g_Sky.fades[8].cur)[2] * (1.0f / 640.0f);
         l.r1 = l.r1 * 0.25f + r;
-        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 640.0f);
+        g = ((unsigned char *)&g_Sky.fades[8].cur)[1] * (1.0f / 640.0f);
         l.g1 = l.g1 * 0.25f + g;
-        b = (g_b63504 & 0xff) * (1.0f / 640.0f);
+        b = (g_Sky.fades[8].cur & 0xff) * (1.0f / 640.0f);
         l.b1 = l.b1 * 0.25f + b;
         l.r2 = l.r2 * 0.25f + r;
         l.g2 = l.g2 * 0.25f + g;
@@ -867,24 +857,24 @@ void SetWorldLight(void)
     memset(&l, 0, sizeof(l));
     l.unknown00 = 0;
     l.unknown14 = 0;
-    c = g_b63384;
+    c = g_Sky.fades[0].cur;
     l.r1 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g1 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b1 = (c & 0xff) * (1.0f / 255.0f);
-    c = g_b633e4;
+    c = g_Sky.fades[2].cur;
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_CamMode) {
+    if (g_PlayerState.unknown22c && !g_CamMode) {
         float r;
         float g;
         float b;
 
-        r = ((unsigned char *)&g_b63504)[2] * (1.0f / 640.0f);
+        r = ((unsigned char *)&g_Sky.fades[8].cur)[2] * (1.0f / 640.0f);
         l.r1 = l.r1 * 0.25f + r;
-        g = ((unsigned char *)&g_b63504)[1] * (1.0f / 640.0f);
+        g = ((unsigned char *)&g_Sky.fades[8].cur)[1] * (1.0f / 640.0f);
         l.g1 = l.g1 * 0.25f + g;
-        b = (g_b63504 & 0xff) * (1.0f / 640.0f);
+        b = (g_Sky.fades[8].cur & 0xff) * (1.0f / 640.0f);
         l.b1 = l.b1 * 0.25f + b;
         l.r2 = l.r2 * 0.25f + r;
         l.g2 = l.g2 * 0.25f + g;
@@ -914,7 +904,7 @@ void DrawWorld(RCAMERA *cam, int a)
     memset(&g_ReflectMatrix, 0, sizeof(g_ReflectMatrix));
     g_ReflectMatrix._11 = 0;
     g_ReflectMatrix._21 = 1.0f;
-    g_ReflectMatrix._41 = 0.5f - g_WaterLevel * (1.0f / 65536.0f);
+    g_ReflectMatrix._41 = 0.5f - g_Sky.water * (1.0f / 65536.0f);
     g_ReflectMatrix._31 = 0;
     g_ReflectMatrix._44 = 1.0f;
     g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
@@ -939,19 +929,19 @@ void DrawWorld(RCAMERA *cam, int a)
         Unknown528660();
     DrawParticles();
     FlushObjects();
-    if (g_WaterLevel)
+    if (g_Sky.water)
         Unknown50ee90();
     FlushObjects();
-    if (cam->pos.z <= g_WaterLevel) {
-        c = g_b63574;
-        if (!g_b80738)
+    if (cam->pos.z <= g_Sky.water) {
+        c = g_Sky.unknown254;
+        if (!g_GSysCaps.stageOps)
             c = (c >> 1) & 0x7f7f7f;
         DrawAlphaQuad(cam, (c >> 1) & 0x7f7f7f, 0x80);
     }
     SetEmissive(0xff404040);
     Unknown50eb00();
     FlushObjects();
-    SetEmissive(g_b63504);
+    SetEmissive(g_Sky.fades[8].cur);
     LightingOff();
 }
 
@@ -1006,7 +996,7 @@ void DrawReflection(void)
     memset(&g_ReflectMatrix, 0, sizeof(g_ReflectMatrix));
     g_ReflectMatrix._11 = 0;
     g_ReflectMatrix._21 = 1.0f;
-    g_ReflectMatrix._41 = 0.5f - g_WaterLevel * (1.0f / 65536.0f);
+    g_ReflectMatrix._41 = 0.5f - g_Sky.water * (1.0f / 65536.0f);
     g_ReflectMatrix._31 = 0;
     g_ReflectMatrix._44 = 1.0f;
     g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
@@ -1082,17 +1072,17 @@ void RenderFrame(void)
     for (k = 0; k < 0x200; k++, used++, r++) {
         if (!*used)
             continue;
-        if (abs(r->pos.x - ((VECTOR *)(g_Camera + 4))->x) > g_FarClip)
+        if (abs(r->pos.x - ((VECTOR *)(g_Camera + 4))->x) > g_Sky.fogdist)
             continue;
-        if (abs(r->pos.y - ((VECTOR *)(g_Camera + 4))->y) > g_FarClip)
+        if (abs(r->pos.y - ((VECTOR *)(g_Camera + 4))->y) > g_Sky.fogdist)
             continue;
-        if (abs(r->pos.z - ((VECTOR *)(g_Camera + 4))->z) > g_FarClip)
+        if (abs(r->pos.z - ((VECTOR *)(g_Camera + 4))->z) > g_Sky.fogdist)
             continue;
         if (r->delay <= 0 || (r->partmask & 1) || !r->used || !r->model)
             continue;
         rad = r->model->unknown60 << 2;
         TransformPoint((MATRIX *)(g_Camera + 0xbc), &r->pos, &out);
-        if (abs(out.x) >= g_FarClip)
+        if (abs(out.x) >= g_Sky.fogdist)
             continue;
         clip = ClipSphere((struct VIEW *)g_Camera, &out, rad);
         if (clip == 1)

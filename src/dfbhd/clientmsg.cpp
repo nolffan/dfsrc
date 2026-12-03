@@ -203,8 +203,8 @@ extern int g_872360;                                         // 0x872360
 extern int g_CamMode;                                      // 0x7f2dd0
 
 extern int g_96c76c;                                         // 0x96c76c
-extern int g_e934f8;                                         // 0xe934f8
-extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
+extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 
 // A shot that is fired (0x5c bytes, 0x4a9bc0).
 struct SHOTINFO {
@@ -309,6 +309,7 @@ extern int g_7f2c28;                                         // 0x7f2c28
 
 #include "databuf.h"                                         // CDataBuf, 0x4467e0..0x446c00
 #include "stats.h"                                           // GAMESCORE, g_GameStats
+#include "player.h"
 
 extern CDataBuf g_ClientLock1;                               // 0x71f3e0 (dcb.cpp)
 extern CDataBuf g_ClientLock2;                               // 0x71e7a0 (dcb.cpp)
@@ -365,7 +366,6 @@ extern int g_ClientConnected;                                // 0x71f4c0
 
 extern char g_7c7236;                                        // 0x7c7236
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_7c721c;                                     // 0x7c721c
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJECT g_SoundObj;                                    // 0x71e500, the place of a sound
@@ -383,11 +383,6 @@ extern char g_7c6524[];                                      // 0x7c6524
 extern int g_ClientJoined;                                   // 0x7c71c8
 extern unsigned char g_7c7234;                                    // 0x7c7234
 extern char g_7c7235;                                        // 0x7c7235
-extern int g_96c3e0;                                         // 0x96c3e0
-extern int g_96c42c;                                         // 0x96c42c
-extern char g_96c4b0;                                        // 0x96c4b0
-extern char g_96c4b1;                                        // 0x96c4b1
-extern int g_96c4c8;                                         // 0x96c4c8
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_9f217c;                                         // 0x9f217c
 extern int g_Replay;                                         // 0x9f2190
@@ -503,7 +498,7 @@ void MsgFireMission(int from, char *msg)
 // 0x420b20
 void MsgUnknown420b20(int from, unsigned char *msg)
 {
-    g_96c4c8 = *msg;
+    g_PlayerState.unknown238 = *msg;
 }
 
 // 0x420b40: the mission is over.
@@ -513,11 +508,11 @@ void MsgMissionOver(int from, char *msg)
         Unknown45f8b0(0);
         g_9f3710 = 1;
         g_GameState = 4;
-        g_96c4b0 = 0;
-        g_96c4b1 = 0;
+        g_PlayerState.unknown220 = 0;
+        g_PlayerState.unknown221 = 0;
         g_Unknown9f36c0 = 0;
-        g_96c3e0 = 0;
-        g_96c42c = 0;
+        g_PlayerState.unknown150 = 0;
+        g_PlayerState.unknown19c = 0;
     }
     g_MissionsOver++;
 }
@@ -659,7 +654,7 @@ void MsgCarried(int from, char *msg)
                     DropObject(OBJF(obj, OBJECT *, 0x134));
                 if (!OBJF(obj, OBJECT *, 0x134)) {
                     TakeObject(h, obj);
-                    if (g_Player && h == g_Player && (g_GameType == 7 || g_GameType == 8))
+                    if (g_PlayerState.player && h == g_PlayerState.player && (g_GameType == 7 || g_GameType == 8))
                         NearestFlagBase();
                 }
             }
@@ -970,7 +965,7 @@ void MsgPlayerInfo(int from, char *msg)
 // 0x4216f0: the console command GOTO x y z moves the player.
 void ClientGoto(int from, char *text)
 {
-    OBJECT *obj = g_Player;
+    OBJECT *obj = g_PlayerState.player;
     int argc;
     char buf[0x800];
     char *argv[0x40];
@@ -1230,13 +1225,13 @@ void MsgCounter(int from, char *msg)
         if (state != g_CounterState)
             g_CounterTime3 = time * 0x3e;
     } else if (g_CounterObj) {
-        dx = abs(g_Player->pos.x - g_CounterObj->pos.x);
-        dy = abs(g_Player->pos.y - g_CounterObj->pos.y);
-        dz = abs(g_Player->pos.z - g_CounterObj->pos.z);
+        dx = abs(g_PlayerState.player->pos.x - g_CounterObj->pos.x);
+        dy = abs(g_PlayerState.player->pos.y - g_CounterObj->pos.y);
+        dz = abs(g_PlayerState.player->pos.z - g_CounterObj->pos.z);
         d1 = Distance(dx, dy, dz);
-        dx = abs(g_Player->pos.x - obj->pos.x);
-        dy = abs(g_Player->pos.y - obj->pos.y);
-        dz = abs(g_Player->pos.z - obj->pos.z);
+        dx = abs(g_PlayerState.player->pos.x - obj->pos.x);
+        dy = abs(g_PlayerState.player->pos.y - obj->pos.y);
+        dz = abs(g_PlayerState.player->pos.z - obj->pos.z);
         d2 = Distance(dx, dy, dz);
         if (d1 < d2 || d2 > 0x140000)
             return;
@@ -1946,7 +1941,7 @@ int BuildNearList(char *buf, int size)
     SORTENTRY *e;
     int n;
 
-    if (g_Replay || !g_Player)
+    if (g_Replay || !g_PlayerState.player)
         return p - buf;
     if (g_NearList) {
         if (g_NearList->max < g_NumObjects)
@@ -1961,10 +1956,10 @@ int BuildNearList(char *buf, int size)
         return 0;
 fill:
     for (i = 0, obj = g_Objects; i <= g_NumObjects; i++, obj++) {
-        if (obj->def && (obj->flags & 1) && obj != g_Player)
-            g_NearList->Add(Distance(abs(obj->pos.x - g_Player->pos.x),
-                                     abs(obj->pos.y - g_Player->pos.y),
-                                     abs(obj->pos.z - g_Player->pos.z)), (int)obj, i, 0);
+        if (obj->def && (obj->flags & 1) && obj != g_PlayerState.player)
+            g_NearList->Add(Distance(abs(obj->pos.x - g_PlayerState.player->pos.x),
+                                     abs(obj->pos.y - g_PlayerState.player->pos.y),
+                                     abs(obj->pos.z - g_PlayerState.player->pos.z)), (int)obj, i, 0);
     }
     g_NearList->Sort();
     for (n = g_NearList->count, e = g_NearList->entries; n > 0; n--, e++)
@@ -2125,7 +2120,7 @@ void KillObject(int id, int kind, int arg)
 // near: retail does not merge the two tails that clamp the index.
 int AmmoBar(int scoped, int index)
 {
-    WEAPON *w = OBJF(g_Player, WEAPON *, 0xdc);
+    WEAPON *w = OBJF(g_PlayerState.player, WEAPON *, 0xdc);
     int d;
     int v;
 
@@ -2182,16 +2177,16 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     SHOTINFO shot;
     SHOTREQ req;
 
-    if (g_Player == obj) {
+    if (g_PlayerState.player == obj) {
         third = IsThirdPerson();
         b = AmmoBar(third, 0xc);
     } else
         third = 0;
     bar = b + (third ? 0x80 : 0);
-    e = g_e934f8;
+    e = g_Seed;
     if (g_Replay) {
         ammo = FindPlayer(obj);
-        if (g_Multiplayer && g_9f2194 && obj == g_Player && ammo
+        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo
             && !Unknown499d40(ammo, g_7c7250))
             return 0;
         OBJF(ammo, char, 0xade0a) = 0;
@@ -2204,7 +2199,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.place2 = *pl;
         shot.bar = bar;
         shot.unknown44 = 0;
-        shot.unknown48 = g_9d7a7c;
+        shot.unknown48 = g_RoundId;
         shot.unknown4c = 0;
         shot.unknown04 = 0;
         shot.c = c;
@@ -2265,7 +2260,7 @@ void MsgObjFlag(int from, char *msg)
 
     GetBytes(&m, msg, 3);
     obj = &g_Objects[m.id];
-    if (obj == g_Player)
+    if (obj == g_PlayerState.player)
         ReloadWeapon(obj, m.v);
     else
         OBJF(obj, char, 0x215) = 0x50;
@@ -2360,9 +2355,9 @@ void Unknown4240c0(void)
     }
     g_7c72ac++;
     if (g_9f2194) {
-        g_96c4b0 = g_96c4b1;
-        if (!g_Player || g_Player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_CamMode == 1)
-            g_96c4b0 = 0;
+        g_PlayerState.unknown220 = g_PlayerState.unknown221;
+        if (!g_PlayerState.player || g_PlayerState.player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_CamMode == 1)
+            g_PlayerState.unknown220 = 0;
     }
     ((CNetIcon *)&g_NetTimer)->Update();
     g_Ping++;
@@ -2394,7 +2389,7 @@ void Unknown4240c0(void)
     if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
         g_Msg.len = BuildNearList(g_Msg.data, 0x400);
         g_Net.Send(0x35, 0, 0, g_Msg.data, g_Msg.len);
-        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 10);
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 10);
         if (g_Msg.len > 0)
             g_Net.Send(0xa, 4, 0, g_Msg.data, g_Msg.len);
         if (!g_ClientUnknown6239e0) {

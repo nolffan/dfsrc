@@ -11,6 +11,7 @@
 #include "trigger.h"
 #include "ai.h"
 #include "session.h"
+#include "player.h"
 
 // The 64 timers of the scripts (0x40 bytes each, 0x714440).
 struct SCRIPTTIMER {
@@ -130,9 +131,6 @@ extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameState;                                      // 0x9f3704
 extern int g_7fab10;                                         // 0x7fab10
 extern OBJECT *g_bf01bc;                                     // 0xbf01bc
-extern OBJECT *g_96c414;                                     // 0x96c414
-extern WEAPON *g_PlayerWeapons;                              // 0x96c298 (world.h: g_PlayerState.weapons)
-extern int g_96c3dc;                                         // 0x96c3dc (world.h: g_PlayerState.unknown14c)
 
 // 0x43dc00: the animation of a hit (type 1: of the kind and side; 2: of
 // the side; 3..5: fixed).
@@ -174,7 +172,7 @@ MODEL *ObjectModel(OBJECT *obj)
 {
     MODEL *m;
 
-    if (g_Player && obj->side != g_Player->side
+    if (g_PlayerState.player && obj->side != g_PlayerState.player->side
         && (m = OBJ_FIELD(obj->def, MODEL *, 0xc8)) != 0)
         return m;
     if ((obj->flags & 8) && (m = (MODEL *)obj->unknown2c) != 0)
@@ -345,7 +343,7 @@ void SetObjectState(OBJECT *obj, int state)
     obj->unknown164 = state;
     obj->speed = 0;
     obj->anim = 0;
-    if (obj != g_Player)
+    if (obj != g_PlayerState.player)
         OBJ_FIELD(obj, int, 0x248) = 0;
     for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
         if (o->used && o != obj && o->info->target == obj) {
@@ -552,8 +550,8 @@ void UpdateListener(void)
         return;
     }
     if (!g_CamMode) {
-        if (g_Player)
-            MoveListener((LISTENER *)&g_Player->place);
+        if (g_PlayerState.player)
+            MoveListener((LISTENER *)&g_PlayerState.player->place);
     } else
         MoveListener((LISTENER *)&g_CamPlace);
 }
@@ -1355,8 +1353,8 @@ void FreeObject(OBJECT *obj)
     OBJ_FIELD(obj, char, 0x124) = (char)0xff;
     OBJ_FIELD(obj, int, 0x298) = ObjectNumber(obj);
     ClearDialogSound((int)obj);
-    if (g_96c414 == obj)
-        g_96c414 = 0;
+    if (g_PlayerState.unknown184 == obj)
+        g_PlayerState.unknown184 = 0;
 }
 
 // 0x441a80: marks an object as changed.
@@ -1399,7 +1397,7 @@ int MaxHealth(OBJECT *obj)
 
     if (obj->def) {
         h = obj->def->maxhealth;
-        if (!g_Multiplayer && obj == g_Player) {
+        if (!g_Multiplayer && obj == g_PlayerState.player) {
             if (g_9f217c == -1)
                 h *= 2;
             else if (g_9f217c == 1)
@@ -1587,10 +1585,10 @@ int SaveGunner(OBJECT *obj, char *save, int event)
         OBJ_FIELD(obj, int, 0x20c) = 0;
         veh = (OBJECT *)obj->unknown134;
         if (veh) {
-            if (veh == g_Player) {
+            if (veh == g_PlayerState.player) {
                 n = OBJ_FIELD(save, int, 0x524);
                 EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
-                obj->turning = (int)&g_PlayerWeapons[n];
+                obj->turning = (int)&g_PlayerState.weapons[n];
                 return 0;
             }
             EwepEnter(veh, obj, OBJ_FIELD(obj, unsigned char, 0x212), 1);
@@ -1603,7 +1601,7 @@ int SaveGunner(OBJECT *obj, char *save, int event)
             if (wd)
                 OBJ_FIELD(save, int, 0x524) = *(int *)wd * 25 + ((int *)wd)[1];
             else
-                OBJ_FIELD(save, int, 0x524) = g_96c3dc;
+                OBJ_FIELD(save, int, 0x524) = g_PlayerState.unknown14c;
         }
         if (obj->unknown134) {
             OBJ_FIELD(save, int, 0x570) = ObjectNumber((OBJECT *)obj->unknown1e0);

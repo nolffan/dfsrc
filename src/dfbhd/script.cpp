@@ -14,6 +14,9 @@
 #include "objtype.h"
 #include "nlib.h"
 #include "script.h"
+#include "sky.h"
+#include "player.h"
+#include "grminst.h"
 
 extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
@@ -36,7 +39,6 @@ int Unknown43f9b0(int id);                                   // 0x43f9b0
 int Unknown440f90(int id);                                   // 0x440f90
 int Unknown43d570(int group);                                // 0x43d570
 int Unknown43f3a0(int group);                                // 0x43f3a0
-void Unknown4f54c0(int *color, int time);                    // 0x4f54c0
 void SetGameFog(float a, float b, int c);                 // 0x4fc100
 void Unknown43f040(int a, int b);                            // 0x43f040
 void Unknown440cf0(int a, int b);                            // 0x440cf0
@@ -184,9 +186,6 @@ void ScriptSquadEvent(int a, int b, int id, int time);
 
 void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0 (objtype.cpp)
 
-extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_PlayerLocation;                                 // 0x96c350
-extern char g_96c4b0;                                        // 0x96c4b0
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
@@ -210,36 +209,11 @@ extern TRIGGER *g_Triggers;                                  // 0x8172e0 (trigge
 struct VEHDATA;
 extern VEHDATA g_VehData;                                    // 0x818100 (aiplane.cpp)
 #define g_Vehicles ((char *)&g_VehData + 0xcc08)              // 0x824d08, 800 bytes each
-extern FACESTATE g_Faces[];                                  // 0xb63e10
-extern int g_Quake;                                          // 0xb635bc
-extern int g_Flash;                                          // 0xb635c8
-extern int g_FarFlash;                                       // 0xb635cc
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_DialogVolume;                                   // 0x9f2138
 extern LISTENER g_Listener;                                  // 0x9fbaa0
 extern OBJECT *g_NearObject;                                 // 0x9d7b30
 
-extern int g_b63470;                                            // 0xb63470
-extern int g_b634a0;                                            // 0xb634a0
-extern int g_Gain;                                           // 0xb63500
-extern int g_Ground;                                         // 0xb634d0
-extern int g_Cloud;                                          // 0xb633b0
-extern int g_Ceiling;                                        // 0xb63380
-extern int g_Floor;                                          // 0xb633e0
-extern int g_Lightning;                                      // 0xb6337c
-extern int g_FogColor;                                       // 0xb63410
-extern int g_SkyFogColor;                                    // 0xb63440
-extern int g_Fov;                                            // 0xb635a4
-extern int g_SkySpeed;                                       // 0xb635b4
-extern int g_SkyHeight;                                      // 0xb635ac
-extern int g_FogType;                                        // 0xb6357c
-extern int g_FogDist;                                        // 0xb63584
-extern int g_FogDistWant;                                    // 0xb63588
-extern int g_FogDistStep;                                    // 0xb6358c
-extern int g_SunFade;                                        // 0xb63590
-extern int g_SunFadeWant;                                    // 0xb63594
-extern int g_SunFadeStep;                                    // 0xb63598
-extern int g_FogDistMax;                                     // 0xb635b8
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
@@ -291,7 +265,7 @@ void ScriptSpeech(void *sound)
     int pan;
     int vol;
 
-    if (g_SpeechObj == g_Player) {
+    if (g_SpeechObj == g_PlayerState.player) {
         dist = 0;
         pan = 0;
     } else {
@@ -395,7 +369,7 @@ int ScBefore(int *t)
 // 0x4946e0: "outside": the player is not in a vehicle.
 int ScOutside(void)
 {
-    return OBJ_FIELD(g_Player, int, 0x234) == 0;
+    return OBJ_FIELD(g_PlayerState.player, int, 0x234) == 0;
 }
 
 // 0x494700: "squadevent id"
@@ -422,10 +396,10 @@ int ScArea(int *id)
     if (*id)
         for (i = 0; i < 128; i++, a++)
             if (a->id == *id) {
-                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
-                    || g_Player->pos.y < a->y1)
+                if (g_PlayerState.player->pos.x < a->x1 || g_PlayerState.player->pos.x > a->x2
+                    || g_PlayerState.player->pos.y < a->y1)
                     return 0;
-                return g_Player->pos.y <= a->y2;
+                return g_PlayerState.player->pos.y <= a->y2;
             }
     return 0;
 }
@@ -439,11 +413,11 @@ int ScArea3D(int *id)
     if (*id)
         for (i = 0; i < 128; i++, a++)
             if (a->id == *id) {
-                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
-                    || g_Player->pos.y < a->y1 || g_Player->pos.y > a->y2
-                    || g_Player->pos.z < a->z1)
+                if (g_PlayerState.player->pos.x < a->x1 || g_PlayerState.player->pos.x > a->x2
+                    || g_PlayerState.player->pos.y < a->y1 || g_PlayerState.player->pos.y > a->y2
+                    || g_PlayerState.player->pos.z < a->z1)
                     return 0;
-                return g_Player->pos.z <= a->z2;
+                return g_PlayerState.player->pos.z <= a->z2;
             }
     return 0;
 }
@@ -451,7 +425,7 @@ int ScArea3D(int *id)
 // 0x494820: "location id"
 int ScLocation(int *id)
 {
-    return g_PlayerLocation == *id;
+    return g_PlayerState.location == *id;
 }
 
 // 0x494840: "groupdead g"
@@ -580,7 +554,7 @@ int ScEvent(int *n)
 // 0x494b30: "meride id": the player rides the vehicle.
 int ScMeRide(int *id)
 {
-    if (!(g_Player->flags & 4) && g_Player->carrier && g_Player->carrier->pathid == *id)
+    if (!(g_PlayerState.player->flags & 4) && g_PlayerState.player->carrier && g_PlayerState.player->carrier->pathid == *id)
         return 1;
     return 0;
 }
@@ -762,7 +736,7 @@ int ScSSNFace(int *id, int *face)
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         if (obj->pathid == *id) {
             if (OBJ_FIELD(obj, unsigned short, 0x15c)) {
-                f = &g_Faces[OBJ_FIELD(obj, unsigned short, 0x15c) & 0x7fff];
+                f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(obj, unsigned short, 0x15c) & 0x7fff];
                 f->face = *face;
                 f->time = 80;
             }
@@ -924,21 +898,21 @@ int ScGtoWP(int *group, int *wp)
 // 0x4952c0: "quake n"
 int ScQuake(int *n)
 {
-    g_Quake = *n * 6;
+    g_Sky.quake = *n * 6;
     return 0;
 }
 
 // 0x4952e0: "flash"
 int ScFlash(void)
 {
-    g_Flash = 16;
+    g_Sky.flash = 16;
     return 0;
 }
 
 // 0x4952f0: "farflash"
 int ScFarFlash(void)
 {
-    g_FarFlash = 32;
+    g_Sky.farflash = 32;
     return 0;
 }
 
@@ -1023,9 +997,9 @@ int ScNearAnim(int *anim)
 // 0x4954b0: "anim anim"
 int ScAnim(int *anim)
 {
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
-    g_Player->unknown164 = *anim;
+    g_PlayerState.player->unknown164 = *anim;
     return 0;
 }
 
@@ -1034,10 +1008,10 @@ int ScFace(int *face)
 {
     FACESTATE *f;
 
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
-    if (OBJ_FIELD(g_Player, unsigned short, 0x15c)) {
-        f = &g_Faces[OBJ_FIELD(g_Player, unsigned short, 0x15c) & 0x7fff];
+    if (OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c)) {
+        f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c) & 0x7fff];
         f->face = *face;
         f->time = 80;
     }
@@ -1052,7 +1026,7 @@ int ScNearFace(int *face)
     if (!g_NearObject)
         return 1;
     if (OBJ_FIELD(g_NearObject, unsigned short, 0x15c)) {
-        f = &g_Faces[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff];
+        f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff];
         f->face = *face;
         f->time = 80;
     }
@@ -1076,13 +1050,13 @@ int ScSSNAnim(int *id, int *anim)
 // 0x4955d0: "wave name range": the player says a wave file.
 int ScWave(char *name, int *range)
 {
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
     snd_Unknown56ba40(g_Speech);
     if (g_SpeechWave)
         fmem_Free(g_SpeechWave);
-    g_SpeechObj = g_Player;
-    g_SpeechObj2 = g_Player;
+    g_SpeechObj = g_PlayerState.player;
+    g_SpeechObj2 = g_PlayerState.player;
     g_SpeechWave = wav_Load(name);
     g_SpeechPitch = 0x10000;
     g_SpeechRange = *range << 16;
@@ -1151,7 +1125,7 @@ int ScSSNRadio(int *id, char *name)
         snd_Unknown56ba40(g_Speech);
         if (g_SpeechWave)
             fmem_Free(g_SpeechWave);
-        g_SpeechObj = g_Player;
+        g_SpeechObj = g_PlayerState.player;
         g_SpeechObj2 = 0;
         g_SpeechWave = wav_Load(name);
     } else {
@@ -1163,7 +1137,7 @@ found:
         snd_Unknown56ba40(g_Speech);
         if (g_SpeechWave)
             fmem_Free(g_SpeechWave);
-        g_SpeechObj = g_Player;
+        g_SpeechObj = g_PlayerState.player;
         g_SpeechObj2 = obj;
         g_SpeechWave = wav_Load(name);
     }
@@ -1202,7 +1176,7 @@ int ScriptSpeechUpdate(void)
         g_SpeechWave = 0;
         return 0;
     }
-    if (g_SpeechObj == g_Player) {
+    if (g_SpeechObj == g_PlayerState.player) {
         dist = 0;
         pan = 0;
     } else {
@@ -1311,108 +1285,108 @@ int ScColorFade(int *t)
 // 0x495c50: "sun r g b"
 int ScSun(int *r, int *g, int *b)
 {
-    g_b63470 = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_b63470, g_ColorFade);
+    g_Sky.fades[5].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[5], g_ColorFade);
     return 0;
 }
 
 // 0x495c90: "sky r g b"
 int ScSky(int *r, int *g, int *b)
 {
-    g_b634a0 = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_b634a0, g_ColorFade);
+    g_Sky.fades[6].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[6], g_ColorFade);
     return 0;
 }
 
 // 0x495cd0: "gain r g b"
 int ScGain(int *r, int *g, int *b)
 {
-    g_Gain = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Gain, g_ColorFade);
+    g_Sky.fades[8].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[8], g_ColorFade);
     return 0;
 }
 
 // 0x495d10: "ground r g b"
 int ScGround(int *r, int *g, int *b)
 {
-    g_Ground = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Ground, g_ColorFade);
+    g_Sky.fades[7].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[7], g_ColorFade);
     return 0;
 }
 
 // 0x495d50: "cloud r g b"
 int ScCloud(int *r, int *g, int *b)
 {
-    g_Cloud = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Cloud, g_ColorFade);
+    g_Sky.fades[1].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[1], g_ColorFade);
     return 0;
 }
 
 // 0x495d90: "ceiling r g b"
 int ScCeiling(int *r, int *g, int *b)
 {
-    g_Ceiling = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Ceiling, g_ColorFade);
+    g_Sky.fades[0].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[0], g_ColorFade);
     return 0;
 }
 
 // 0x495dd0: "floor r g b"
 int ScFloor(int *r, int *g, int *b)
 {
-    g_Floor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_Floor, g_ColorFade);
+    g_Sky.fades[2].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[2], g_ColorFade);
     return 0;
 }
 
 // 0x495e10: "lightning r g b"
 int ScLightning(int *r, int *g, int *b)
 {
-    g_Lightning = (((*r << 8) + *g) << 8) + *b;
+    g_Sky.lightning = (((*r << 8) + *g) << 8) + *b;
     return 0;
 }
 
 // 0x495e40: "fogcolor r g b" and "fog r g b"
 int ScFogColor(int *r, int *g, int *b)
 {
-    g_FogColor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_FogColor, g_ColorFade);
+    g_Sky.fades[3].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[3], g_ColorFade);
     return 0;
 }
 
 // 0x495e80: "skyfogcolor r g b" and "skyfog r g b"
 int ScSkyFogColor(int *r, int *g, int *b)
 {
-    g_SkyFogColor = (((*r << 8) + *g) << 8) + *b;
-    Unknown4f54c0(&g_SkyFogColor, g_ColorFade);
+    g_Sky.fades[4].color = (((*r << 8) + *g) << 8) + *b;
+    StartColorFade(&g_Sky.fades[4], g_ColorFade);
     return 0;
 }
 
 // 0x495ec0: "fov v"
 int ScFov(int *v)
 {
-    g_Fov = *v << 16;
+    g_Sky.fov = *v << 16;
     return 0;
 }
 
 // 0x495ee0: "skyspeed v"
 int ScSkySpeed(int *v)
 {
-    g_SkySpeed = *v << 10;
+    g_Sky.skyspeed = *v << 10;
     return 0;
 }
 
 // 0x495f00: "skyheight v"
 int ScSkyHeight(int *v)
 {
-    g_SkyHeight = *v << 16;
+    g_Sky.skyheight = *v << 16;
     return 0;
 }
 
 // 0x495f20: "fogtype v"
 int ScFogType(int *v)
 {
-    g_FogType = *v;
-    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    g_Sky.fogmode = *v;
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     return 0;
 }
 
@@ -1426,8 +1400,8 @@ int ScSunFade(int *v, int *t)
         time = 1;
     if (want > 0x640000)
         want = 0x640000;
-    g_SunFadeWant = want;
-    g_SunFadeStep = abs((time >> 1) - g_SunFade + want) / time;
+    g_Sky.sunfadewant = want;
+    g_Sky.sunfadestep = abs((time >> 1) - g_Sky.sunfade + want) / time;
     return 0;
 }
 
@@ -1437,14 +1411,14 @@ int ScMoveFog(int *v, int *t)
     int want = *v << 16;
     int time = *t * 62;
 
-    if (want > g_FogDistMax)
-        want = g_FogDistMax;
+    if (want > g_Sky.fogdistmax)
+        want = g_Sky.fogdistmax;
     if (want < 0x20000)
         want = 0x20000;
     if (!time)
         time = 1;
-    g_FogDistWant = want;
-    g_FogDistStep = abs((time >> 1) - g_FogDist + want) / time;
+    g_Sky.fogdistwant = want;
+    g_Sky.fogdiststep = abs((time >> 1) - g_Sky.fogdist + want) / time;
     return 0;
 }
 
@@ -1453,12 +1427,12 @@ int ScFogDist(int *v)
 {
     int want = *v << 16;
 
-    if (want > g_FogDistMax)
-        want = g_FogDistMax;
+    if (want > g_Sky.fogdistmax)
+        want = g_Sky.fogdistmax;
     if (want < 0x20000)
         want = 0x20000;
-    g_FogDistWant = want;
-    g_FogDistStep = abs(want - g_FogDist);
+    g_Sky.fogdistwant = want;
+    g_Sky.fogdiststep = abs(want - g_Sky.fogdist);
     return 0;
 }
 
@@ -1714,10 +1688,10 @@ int ScAmmoRain(int *ammo)
     r = g_ScriptState.seed;
     pl.angle.x = 0;
     pl.angle.y = 0xc0000040;
-    pl.pos.x = g_Player->pos.x + ((int)(r << 8) >> 15) * 25;
-    pl.pos.y = g_Player->pos.y + ((int)(r << 16) >> 15) * 25;
-    pl.pos.z = g_Player->pos.z + ((r & 0xffffff00) + 0x30000) * 10;
-    ShotEffects(&pl, g_Player, *ammo);
+    pl.pos.x = g_PlayerState.player->pos.x + ((int)(r << 8) >> 15) * 25;
+    pl.pos.y = g_PlayerState.player->pos.y + ((int)(r << 16) >> 15) * 25;
+    pl.pos.z = g_PlayerState.player->pos.z + ((r & 0xffffff00) + 0x30000) * 10;
+    ShotEffects(&pl, g_PlayerState.player, *ammo);
     return 0;
 }
 
@@ -1784,11 +1758,11 @@ int ScFxRain(int *fx)
         pop edx
     }
     p.particle = *fx;
-    p.pos.x = g_Player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
-    p.pos.y = g_Player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
-    p.pos.z = g_Player->pos.z + 0x80000;
+    p.pos.x = g_PlayerState.player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
+    p.pos.y = g_PlayerState.player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
+    p.pos.z = g_PlayerState.player->pos.z + 0x80000;
     p.type = 1;
-    p.target = g_Player;
+    p.target = g_PlayerState.player;
     p.dir.x = 0;
     p.dir.y = 0;
     p.dir.z = -0x8000;
@@ -1817,7 +1791,7 @@ int ScFx2Tgt(int *fx, int *tgt)
     p.particle = *fx;
     p.pos = obj->pos;
     p.type = 1;
-    p.target = g_Player;
+    p.target = g_PlayerState.player;
     p.dir.x = FixedMul22(cy, cp) >> 6;
     p.dir.y = FixedMul22(sy, cp) >> 6;
     p.dir.z = sp >> 6;

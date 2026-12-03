@@ -13,6 +13,7 @@
 #include "dialog.h"
 #include "vehicle.h"
 #include "client.h"
+#include "player.h"
 
 // The loadout that the player permits (0x71e4f0): not 0, the weapon can
 // be used.
@@ -170,7 +171,7 @@ void UpdateHeliView(OBJECT *obj)
     if (!(g_FrameCount & 3))
         UpdateHeli(obj);
     HELI *h = HELIOF(obj);
-    if (g_Player != obj)
+    if (g_PlayerState.player != obj)
         return;
     h->viewx += (h->viewdx + 2) >> 2;
     h->viewy += (h->viewdy + 2) >> 2;
@@ -422,7 +423,7 @@ void NextHeliWeapon(OBJECT *obj, int dir)
         w = FindWeaponIndex("WPN_20MM");
     OBJ_SHORT(obj, 0xf4) = n;
     obj->weapondef = w;
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         def = WeaponDef(w);
         if (def) {
             SetWeapon(&g_HeliWeapon, def, obj);
@@ -450,7 +451,7 @@ void NextHeliWeapon(OBJECT *obj, int dir)
 // 0x434f80: the weapon of the player's helicopter from a key (2..6).
 void SelectHeliWeapon(int key, int a)
 {
-    OBJECT *obj = g_Player;
+    OBJECT *obj = g_PlayerState.player;
     WEAPONDEF *def;
     int n;
     int w;
@@ -486,7 +487,7 @@ void SelectHeliWeapon(int key, int a)
         w = FindWeaponIndex("WPN_20MM");
     OBJ_SHORT(obj, 0xf4) = n;
     obj->weapondef = w;
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         def = WeaponDef(w);
         if (def) {
             SetWeapon(&g_HeliWeapon, def, obj);

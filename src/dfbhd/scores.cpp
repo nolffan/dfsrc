@@ -11,6 +11,7 @@
 #include <string.h>
 #include "render.h"
 #include "render1.h"
+#include "player.h"
 #include "stats.h"
 
 extern "C" {
@@ -61,7 +62,6 @@ extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 extern int g_9f2194;                                         // 0x9f2194 (pilot.h: C++ linkage)
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8
 
@@ -128,16 +128,11 @@ struct SAVECOUNT {
     char unknown02[2];
 };
 
-// A field of g_Stats (0x9eaa30, a GAMESTATS of srvgame.cpp: 0x84 bytes).
-// VC6 reads the bits as those of a field of a global (the full structure),
-// not through a pointer.
-struct GAMESTATS {
-    int unknown00[0x7c / 4];
-    SAVECOUNT savecount;                        // +0x7c (0x9eaaac)
-    int unknown80;
-};
-extern GAMESTATS g_Stats;                                    // 0x9eaa30
-#define g_SaveCount (g_Stats.savecount)                      // 0x9eaaac
+// g_SaveCount is a field of g_Stats (0x9eaa30 + 0x7c, srvgame.cpp). Declared as
+// its own extern (one stub in the link) because the full GAMESTATS here
+// changes DrawTeamLine 0x51a010, which reacts to the declarations of the
+// translation unit (an open item in docs/DFBHD.md).
+extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
 
 // An icon of the score and of the map (0x24 bytes; the last has id -1).
 struct SCOREICON {
@@ -1018,14 +1013,14 @@ void DrawZoneMeter(VIEWPORT *view, int x, int y)
     color = g_TextColor;
     if (g_GameType != 4 && g_GameType != 3)
         return;
-    if (g_Player->flags & 4)
+    if (g_PlayerState.player->flags & 4)
         return;
     best = -1;
     for (i = 0; i < g_NumPathObjects; i++) {
         o = &g_PathObjects[i];
         if (o->def && o->radius && o->def->kind == 0x1776 && !o->side) {
-            dx = abs(o->pos.x - g_Player->pos.x);
-            dy = abs(o->pos.y - g_Player->pos.y);
+            dx = abs(o->pos.x - g_PlayerState.player->pos.x);
+            dy = abs(o->pos.y - g_PlayerState.player->pos.y);
             if (dx <= o->radius && dy <= o->radius) {
                 int d = ScoreSqrt(FixedMul(dx, dx) + FixedMul(dy, dy)) << 8;
 

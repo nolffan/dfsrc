@@ -181,79 +181,7 @@ int RandomRange(float min, float max);                       // 0x4f3e10
 int ModelPoint(OBJECT *obj, struct MODEL *model, char *name, VECTOR *out, int n); // 0x4f42f0
 }
 
-// sky.cpp: a colour that fades to another one (0x30 bytes).
-struct COLORFADE {
-    DWORD color;                                // +0x00, the target
-    DWORD cur;                                  // +0x04
-    int time;                                   // +0x08
-    DWORD base;                                 // +0x0c, the colour of the mission
-    int v[4];                                   // +0x10, the components << 20
-    int d[4];                                   // +0x20
-};
-
-// The settings of the sky, the fog and the far terrain (0xacc bytes,
-// g_Sky 0xb63320).
-struct SKYINFO {
-    char lodtex[16];                            // +0x000, the textures of CLod
-    char lodtex2[16];                           // +0x010
-    char sun[16];                               // +0x020, fsun.3di
-    char glare[16];                             // +0x030, fglare.3di
-    char star[16];                              // +0x040, fstar.3di
-    int unknown050;                             // +0x050
-    int water;                                  // +0x054, the height of the water
-    int unknown058;                             // +0x058
-    DWORD unknown05c;                           // +0x05c
-    COLORFADE fades[10];                        // +0x060 (fades[3].cur: the colour of the fog, +0x0f4;
-                                                //  fades[4].cur: of the far terrain, +0x124)
-    char unknown240[0x248 - 0x240];
-    DWORD unknown248;                           // +0x248
-    DWORD unknown24c;                           // +0x24c
-    DWORD unknown250;                           // +0x250
-    DWORD unknown254;                           // +0x254
-    DWORD unknown258;                           // +0x258
-    int fogmode;                                // +0x25c
-    char unknown260[0x264 - 0x260];
-    int hullmargin;                             // +0x264, the end of the fog; added to the radius of a hull
-    int unknown268;                             // +0x268
-    int unknown26c;                             // +0x26c
-    int unknown270;                             // +0x270
-    int unknown274;                             // +0x274
-    char unknown278[0x27c - 0x278];
-    int unknown27c;                             // +0x27c
-    int unknown280;                             // +0x280
-    int unknown284;                             // +0x284
-    int loddist;                                // +0x288
-    int unknown28c;                             // +0x28c
-    int unknown290;                             // +0x290
-    int unknown294;                             // +0x294
-    int unknown298;                             // +0x298
-    int unknown29c;                             // +0x29c
-    int unknown2a0;                             // +0x2a0
-    int unknown2a4;                             // +0x2a4
-    int unknown2a8;                             // +0x2a8
-    int unknown2ac;                             // +0x2ac
-    int unknown2b0;                             // +0x2b0
-    int unknown2b4;                             // +0x2b4
-    char unknown2b8[0xabc - 0x2b8];
-    int unknownabc;                             // +0xabc, the values of the mission
-    int unknownac0;                             // +0xac0
-    int unknownac4;                             // +0xac4
-    int unknownac8;                             // +0xac8
-};
-extern SKYINFO g_Sky;                                        // 0xb63320
-
-extern "C" {
-void SetSky(SKYINFO *sky);                                   // 0x4f6110
-void GetSky(SKYINFO *sky);                                   // 0x4f6130
-void InitColorFade(COLORFADE *f);                            // 0x4f4f80
-void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out);          // 0x4f6080
-void InitSky(void);                                          // 0x4f43e0
-int LoadSky(char *trn, char *env, int arg);                  // 0x4f4580
-void ResetSkyColors(void);                                   // 0x4f4ff0
-void ApplySkyFog(void);                                      // 0x4f5450
-void StartColorFade(COLORFADE *f, int time);                 // 0x4f54c0
-void UpdateColorFade(COLORFADE *f);                          // 0x4f5570
-}
+#include "sky.h"
 
 // texcache.cpp, mdtcache.cpp
 struct D3DXMATRIX;
@@ -425,53 +353,7 @@ struct GRMMODEL {
     static GRMMODEL all[64];                    // 0xb6a230
 };
 
-struct GRMXY {
-    int a, b;
-};
-
-// A model of an object (0x64 bytes, 256 at 0xb63e10; OBJECT+0x15c - 1).
-struct GRMINST {
-    int unknown00;                              // +0x00
-    int target;                                 // +0x04, 0..2: g_TargetA/B
-    int unknown08;                              // +0x08
-    union {
-        int unknown0c;                          // +0x0c
-        struct OBJECT *obj;                     // the object of the model
-    };
-    GRMXY pos;                                  // +0x10
-    int unknown18;                              // +0x18
-    GRMMESH *mesh;                              // +0x1c
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
-    float unknown28;                            // +0x28, the part of the blink that is done
-    int unknown2c;                              // +0x2c
-    int unknown30;                              // +0x30
-    int unknown34;                              // +0x34
-    float eyex;                                 // +0x38, where the eyes look
-    float eyey;                                 // +0x3c
-    float wantx;                                // +0x40, at random
-    float wanty;                                // +0x44
-    float lookx;                                // +0x48, given
-    float looky;                                // +0x4c
-    int look;                                   // +0x50, frames to look at lookx, looky
-    char unknown54[0x64 - 0x54];
-    GRMINST();
-    ~GRMINST() {}
-    void Unknown4f6260();                                        // 0x4f6260
-    void Unknown4f63a0();                                        // 0x4f63a0
-    static GRMINST all[256];                    // 0xb63e10
-};
-
-// 0x4f6230 (the copy that grm.cpp makes)
-inline GRMINST::GRMINST()
-{
-    memset(this, 0, sizeof(*this));
-    unknown20 = 0;
-    unknown24 = 0;
-    unknown34 = -1;
-    unknown28 = 0;
-    unknown2c = -1;
-}
+#include "grminst.h"
 
 // What has a model of its own (an object?): the index + 0x8000.
 struct GRMOWNER {
@@ -612,7 +494,6 @@ void SetShaderMatrices(int a, int b, int c, int d);          // 0x4fb7e0
 
 // mdtcache.cpp
 extern RECT g_GClip;                                         // 0xbe8bb0
-extern int g_Unknownbe8b70[16];                              // 0xbe8b70
 extern GSTATE *g_GState;                                     // 0x64b4f4 (gsys.cpp)
 extern "C" {
 void Unknown4fe810(void);                                    // 0x4fe810

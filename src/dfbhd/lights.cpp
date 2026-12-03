@@ -7,14 +7,12 @@
 #include <math.h>
 #include <string.h>
 #include "render.h"
+#include "sky.h"
 
-extern int g_RandIndex;                                      // 0xb635d8
-extern int g_RandTable[256];                                 // 0xb635dc
 extern int g_FlickerRand;                                    // 0xb5bb18
 
 int g_LightBase = 6;                                         // 0x64c0b8, the first light of Direct3D
 float g_LightColor[3] = { 1.0f, 1.0f, 1.0f };                // 0x64c0c0
-extern int g_b6356c;                                   // 0xb6356c
 extern int g_SavedScales[4];                                 // 0xb5bb74
 
 int g_NumFound;                                              // 0xbf6f08
@@ -214,7 +212,7 @@ void EndLightFades(void)
     }
 }
 
-extern int g_unkb8075c, g_unkb80758, g_unkb80754, g_unkb80788;
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 
 // 0x50ca40
 int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
@@ -222,7 +220,7 @@ int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
     LIGHT *l = 0;
     int i;
 
-    if (!g_unkb8075c || !g_unkb80758 || !g_unkb80754 || g_unkb80788)
+    if (!g_GSysCaps.devCaps15 || !g_GSysCaps.devCaps13 || !g_GSysCaps.devCaps10 || g_GSysCaps.m_68)
         return 0;
     if (g_NumLights > 0) {
         for (i = 0; i < g_NumLights; i++) {
@@ -363,7 +361,7 @@ void UpdateLights(void)
                 l->intensity = (float)l->time / l->duration;
         }
     }
-    c = g_b6356c;
+    c = g_Sky.unknown24c;
     g_AmbientR = ((unsigned char *)&c)[2] * (1.0f / 128);
     g_AmbientG = ((unsigned char *)&c)[1] * (1.0f / 128);
     g_AmbientB = ((unsigned char *)&c)[0] * (1.0f / 128);
@@ -444,7 +442,7 @@ int GetD3DLight(int id, D3DLIGHT8 *out)
     out->Diffuse.g = l->g * l->intensity * g_LightColor[1] * 1.5f;
     out->Diffuse.b = l->b * l->intensity * g_LightColor[2] * 1.5f;
     if (l->flicker) {
-        g_FlickerRand = g_RandTable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_RandIndex + (l->pos.z >> 15)) & 0xff];
+        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
         c = FlickerColor(l->flicker);
         out->Diffuse.r = c.r * out->Diffuse.r;
         out->Diffuse.g = c.g * out->Diffuse.g;
@@ -525,7 +523,7 @@ int GetLightConsts(int id, float *pos, float *color, float *atten)
     color[2] = l->b * l->intensity * g_LightColor[2];
     color[3] = 1.0f;
     if (l->flicker) {
-        g_FlickerRand = g_RandTable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_RandIndex + (l->pos.z >> 15)) & 0xff];
+        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
         c = FlickerColor(l->flicker);
         color[0] = c.r * color[0];
         color[1] = c.g * color[1];

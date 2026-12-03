@@ -7,6 +7,7 @@
 #include <string.h>
 #include "startup.h"
 #include "netlib.h"
+#include "sky.h"
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
@@ -276,9 +277,9 @@ void ObjectLight(OBJECT *obj)
     int kind;
 
     v = *(char **)((char *)obj + 0x34);
-    i = ((obj->pos.x >> 14) + (obj->pos.y >> 14) + g_RandIndex + (obj->pos.z >> 15)) & 0xff;
-    g_FlickerRand = g_RandTable[i];
-    g_FlickerRand2 = g_RandTable2[i];
+    i = ((obj->pos.x >> 14) + (obj->pos.y >> 14) + g_Sky.randindex + (obj->pos.z >> 15)) & 0xff;
+    g_FlickerRand = g_Sky.randtable[i];
+    g_FlickerRand2 = g_Sky.randtable2[i];
     if (v) {
         kind = *(int *)(*(char **)(v + 4) + 0x10);
         if (kind == 2) {

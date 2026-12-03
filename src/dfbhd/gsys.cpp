@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 #include "render1.h"
+#include "model.h"
 
 extern "C" void SinCos2(int angle, int *sin, int *cos);     // 0x55e6e0 (fixmath.cpp)
 
@@ -27,7 +28,7 @@ GSYSUNKNOWN g_GSysUnknown6;                                  // (0x4f8f30)
 
 GSTATE g_GStates[16];                                        // 0xb7a248
 GSTATE *g_GState = g_GStates;                                // 0x64b4f4
-extern MATRIX g_GMatrix;                                     // 0xe9f428 (in the .bss of GLib2, P13)
+extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
 GTarget *g_ModelTarget;                                      // 0xbea74c
 GTarget *g_ModelTarget2;                                     // 0xb79ff8
 int g_Unknownbea744;                                         // 0xbea744
@@ -75,7 +76,7 @@ void PushGMatrix(MATRIX *m)
     g_GState[1] = g_GState[0];
     st = ++g_GState;
     st->unknown2c = st->unknown30 = 1;
-    g_GMatrix = *m;
+    *(MATRIX *)&g_StageMatrix[12] = *m;
     st->unknown38 = 0x80;
 }
 
@@ -138,8 +139,6 @@ extern int g_Unknownb7fefc;                                  // 0xb7fefc (mdtcac
 // 0xb7fe60..0xb80718 is cleared as one block: it holds g_Unknownb7fefc
 // and g_ShaderBones (mdtcache.cpp), thus it is one structure there.
 extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
-extern D3DMATRIX g_Unknowne9f128;                            // 0xe9f128 (GLib2, P13)
-extern D3DMATRIX g_Unknowne9f168;                            // 0xe9f168 (GLib2, P13)
 GSTATE g_GStateDefault;                                      // 0xbea7a8
 GSYSCOLOR g_GSysColor0;                                      // 0xb807c0
 GSYSCOLOR g_GSysColor1;                                      // 0xb807d0
@@ -188,8 +187,8 @@ void InitGSys(int n)
     memset(g_Unknownb7fe60, 0, sizeof(g_Unknownb7fe60));
     memset(&m, 0, sizeof(m));
     m._44 = m._33 = m._22 = m._11 = 1.0f;
-    g_Unknowne9f128 = m;
-    g_Unknowne9f168 = m;
+    g_StageMatrix[0] = m;
+    g_StageMatrix[1] = m;
     g_GSysColor0 = GSYSCOLOR(0, 0, 0, 0);
     g_Unknownb79ffc = 0;
     g_GSysColor1 = GSYSCOLOR(1.0f, 1.0f, 1.0f, 1.0f);
@@ -285,7 +284,7 @@ void GetGClip(int *x, int *y, int *z)
 // 0x4f9e20
 void ClearUnknownbe8b70(void)
 {
-    memset(g_Unknownbe8b70, 0, sizeof(g_Unknownbe8b70));
+    memset(g_AnimRegs, 0, sizeof(g_AnimRegs));
 }
 
 // 0x4f9e40

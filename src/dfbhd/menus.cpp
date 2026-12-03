@@ -23,8 +23,6 @@ extern int g_VideoCard;                                      // 0x95b84c
 extern char g_HaveFgn2;                                      // 0x9f2f0c
 extern char *g_a63b61c;                                      // 0x63b61c
 extern char g_DefLoadout[6][0x258];                          // 0x643700
-extern char g_HaveJoyAxis1;                                  // 0xe93731
-extern char g_HaveJoyAxis2;                                  // 0xe93732
 
 // The callbacks of the menus (C++ linkage: their files define them so).
 struct BUTTONPRIM;
@@ -1115,11 +1113,11 @@ void InitPlayer(PLAYER *p, char *loadout)
     p->unknown2458 = 1;
     p->unknown23cc = 0;
     p->unknown245c = 1;
-    if (g_HaveJoyAxis0) {
+    if (g_JoyCaps.has[0]) {
         p->unknown2450 = 1;
-        if (g_HaveJoyAxis2)
+        if (g_JoyCaps.has[2])
             p->unknown2418 = 1;
-        if (g_HaveJoyAxis1)
+        if (g_JoyCaps.has[1])
             p->unknown2408 = 1;
     }
     p->unknown2448 = 1;

@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "render.h"
+#include "player.h"
 
 extern "C" {
 GTexture *Unknown4fa500(char *name, int a, int flags);       // 0x4fa500 (package P9)
@@ -18,9 +19,7 @@ void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render
 void Unknown4fcb70(void *m);                                 // 0x4fcb70 (texcache.cpp)
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_CamMode;                                         // 0x7f2dd0
-extern int g_96c3e8;                                         // 0x96c3e8 (world.h: g_PlayerState.flag20)
 extern int g_ShadowDetail;                                   // 0x9f20c4
 
 // A shadow (0x6c bytes).
@@ -72,7 +71,7 @@ int g_ShadowDepth;                                           // 0xe0caa0
 GMaterial *g_ShadowMat0;                                     // 0xe0ca74
 GMaterial *g_ShadowMat1;                                     // 0xe14290
 GMaterial *g_ShadowMat2;                                     // 0xe0ca7c
-extern int g_DepthFormat;                                    // 0xe9f74c
+extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
 int g_ShadowLights;                                          // 0xe0ca84
 int g_ShadowTime;                                            // 0xe0cb00
 int g_ShadowCount;                                           // 0xe0caa4
@@ -109,7 +108,7 @@ struct SHADOWVERT {
     DWORD unknown18[4];
 };
 
-extern DWORD g_LockFlags;                                    // 0xe1410c
+DWORD g_LockFlags;                                           // 0xe1410c
 int g_ShadowUsage;                                           // 0xe0ca80
 int g_ShadowFirst[20];                                       // 0xe140bc
 int g_ShadowTris[20];                                        // 0xe14114
@@ -216,7 +215,7 @@ void ReleaseShadowBuffers(void)
 void InitShadowDepth(void)
 {
     InitShadowStates();
-    g_DepthFormat = g_ShadowDepth;
+    g_StageTex[9] = (GTexture *)g_ShadowDepth;
 }
 
 // 0x534810: the direction of the light of the shadows (from the sun).
@@ -254,7 +253,7 @@ void InitShadowZTex(void)
                 tex[y * 32 + x] = 0xffffffff;
         }
     }
-    g_DepthFormat = g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1);
+    g_StageTex[9] = (GTexture *)(g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1));
     g_ShadowMat0 = Ghw_CreateMaterial(0, 0x1000600);
     memset(&d, 0, sizeof(d));
     d.color[3] = 1;
@@ -427,7 +426,7 @@ void DrawShadows(void)
     for (i = 0; i < g_NumShadows; i++) {
         if (g_Shadows[i].target && g_Shadows[i].size >= 2 && g_Shadows[i].obj
             && !(g_Shadows[i].obj->flags & 2)
-            && (g_Shadows[i].obj != g_Player || g_CamMode || (!g_96c3e8 && g_ShadowDetail >= 2))) {
+            && (g_Shadows[i].obj != g_PlayerState.player || g_CamMode || (!g_PlayerState.flag20 && g_ShadowDetail >= 2))) {
             if (g_Shadows[i].kind && g_Shadows[i].unknown04) {
                 Ghw_SetBlendMode(3);
                 g_Shadows[i].DrawTarget();

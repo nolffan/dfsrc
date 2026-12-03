@@ -12,6 +12,7 @@
 #include "object.h"
 #include "tokfile.h"
 #include "game.h"
+#include "player.h"
 
 extern "C" {
 char *MenuText(char *section, char *key);                    // 0x4b4e50
@@ -27,7 +28,6 @@ int ParseWingPos(TOKENS *tokens, int line);
 int HasWingmen(void);
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_WingSound;                                      // 0xa02010, the sound of the menu
 extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
@@ -92,7 +92,7 @@ void InitWingmanMenu(void)
 // open already.
 int OpenWingmanMenu(OBJECT *obj)
 {
-    if (obj == g_Player && !g_Multiplayer) {
+    if (obj == g_PlayerState.player && !g_Multiplayer) {
         if (g_WingOpen)
             return 1;
         g_CmdFilter = 0;
@@ -106,7 +106,7 @@ int OpenWingmanMenu(OBJECT *obj)
 // 0x4cebc0: closes the menu of the player.
 void CloseWingmanMenu(OBJECT *obj)
 {
-    if (obj == g_Player && g_WingOpen) {
+    if (obj == g_PlayerState.player && g_WingOpen) {
         g_WingOpen = 0;
         g_CmdFilter = 0;
     }

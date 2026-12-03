@@ -11,6 +11,8 @@
 #include "client.h"
 #include "game.h"
 #include "nlib.h"
+#include "sky.h"
+#include "player.h"
 
 // A timer of the connection (0x20 bytes, 0x71f288).
 class CNetTimer {
@@ -112,7 +114,6 @@ CLIENTCLOCK g_Clock;                                         // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f2194;                                         // 0x9f2194
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_Poof;                                           // 0x7c724c
 
@@ -313,7 +314,7 @@ void SendUnknown41(int v)
 // 0x427ea0
 void SendPoof(void)
 {
-    if (g_Poof && (g_Player->flags & 2))
+    if (g_Poof && (g_PlayerState.player->flags & 2))
         SendPoofMsg(0, 0);
     else
         SendPoofMsg(1, 1);
@@ -327,7 +328,7 @@ void MsgPoof(int from, int *msg)
         Report("!Poof!", g_ReportColor, 0x3a2);
     } else {
         g_Poof = 0;
-        g_Player->flags &= ~2;
+        g_PlayerState.player->flags &= ~2;
         Report("!Unpoof!", g_ReportColor, 0x3a2);
     }
 }
@@ -369,12 +370,12 @@ void MsgTeleport(int from, char *msg)
         pitch = MSGREAD(msg, int);
         roll = MSGREAD(msg, int);
         MSGTRACE(msg);
-        g_Player->pos.x = x;
-        g_Player->pos.y = y;
-        g_Player->pos.z = z;
-        g_Player->yaw = yaw;
-        g_Player->pitch = pitch;
-        g_Player->roll = roll;
+        g_PlayerState.player->pos.x = x;
+        g_PlayerState.player->pos.y = y;
+        g_PlayerState.player->pos.z = z;
+        g_PlayerState.player->yaw = yaw;
+        g_PlayerState.player->pitch = pitch;
+        g_PlayerState.player->roll = roll;
         Report("!Presto!", g_ReportColor, 0x3a2);
     } else {
         Report("!Fizzle!", g_ReportColor, 0x3a2);
@@ -405,10 +406,10 @@ void SendFullPos(void)
 {
     POSREC pos;
 
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        pos.x = g_Player->pos.x;
-        pos.y = g_Player->pos.y;
-        pos.z = g_Player->pos.z;
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        pos.x = g_PlayerState.player->pos.x;
+        pos.y = g_PlayerState.player->pos.y;
+        pos.z = g_PlayerState.player->pos.z;
         pos.time = g_Clock.time;
         g_LastPos = pos;
         g_Msg.len = BuildPosMsg((int *)g_Msg.data, 0x400, (int *)&pos);
@@ -425,13 +426,13 @@ void SendDeltaPos(void)
     short dz;
     short *p;
 
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        dx = g_Player->pos.x - g_LastPos.x;
-        dy = g_Player->pos.y - g_LastPos.y;
-        dz = g_Player->pos.z - g_LastPos.z;
-        g_LastPos.x = g_Player->pos.x;
-        g_LastPos.y = g_Player->pos.y;
-        g_LastPos.z = g_Player->pos.z;
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        dx = g_PlayerState.player->pos.x - g_LastPos.x;
+        dy = g_PlayerState.player->pos.y - g_LastPos.y;
+        dz = g_PlayerState.player->pos.z - g_LastPos.z;
+        g_LastPos.x = g_PlayerState.player->pos.x;
+        g_LastPos.y = g_PlayerState.player->pos.y;
+        g_LastPos.z = g_PlayerState.player->pos.z;
         p = (short *)g_Msg.data;
         *p++ = dx;
         *p++ = dy;
@@ -448,10 +449,10 @@ void SendDeltaPos(void)
 // give our layout.
 void SendPos(void)
 {
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        if ((abs(g_Player->pos.x - g_LastPos.x) > 0x7ffe
-            || abs(g_Player->pos.y - g_LastPos.y) > 0x7ffe
-            || abs(g_Player->pos.z - g_LastPos.z) > 0x7ffe) != 0) {
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        if ((abs(g_PlayerState.player->pos.x - g_LastPos.x) > 0x7ffe
+            || abs(g_PlayerState.player->pos.y - g_LastPos.y) > 0x7ffe
+            || abs(g_PlayerState.player->pos.z - g_LastPos.z) > 0x7ffe) != 0) {
             SendFullPos();
             return;
         }
@@ -477,11 +478,7 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_7c729c;                                         // 0x7c729c, the number of the state message
 STATEFN g_StateFn;                                           // 0x7c72b0
 PLAYERLIST *g_PlayerList;                                    // 0x7c72b4
-extern int g_b63374, g_b63560, g_b63564, g_b63574, g_b6357c;
-extern int g_b63584, g_b63588, g_b635a0, g_b635a4, g_b635b8;
-extern int g_b63ddc, g_b63de0, g_b63de4;
 extern int g_9f52a0, g_9f52a4, g_9f52a8, g_ColorMapSum, g_9f52b0, g_9f52b4;
-extern int g_683f10, g_683f14, g_70dddc, g_b808c0, g_b7fe58;
 // The counts of the objects (items.cpp).
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
@@ -489,6 +486,8 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 #define g_683f10 g_NumObjects
 #define g_683f14 g_NumObjects2
 #define g_70dddc g_NumObjectsB
+extern int g_683f10, g_683f14, g_70dddc, g_b7fe58;
+extern float g_FogStart;                                     // 0xb808c0 (texcache.cpp)
 
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
 
@@ -534,19 +533,19 @@ int BuildStateMsg(int *buf, int size)
     PUTINT(p, end, seq);
     PUTINT(p, end, ok);
     PUTINT(p, end, g_Poof);
-    PUTINT(p, end, g_b63374);
-    PUTINT(p, end, g_b63560);
-    PUTINT(p, end, g_b63564);
-    PUTINT(p, end, g_b63574);
-    PUTINT(p, end, g_b6357c);
-    PUTINT(p, end, g_b63584);
-    PUTINT(p, end, g_b63588);
-    PUTINT(p, end, g_b635a0);
-    PUTINT(p, end, g_b635a4);
-    PUTINT(p, end, g_b635b8);
-    PUTINT(p, end, g_b63ddc);
-    PUTINT(p, end, g_b63de0);
-    PUTINT(p, end, g_b63de4);
+    PUTINT(p, end, g_Sky.water);
+    PUTINT(p, end, g_Sky.unknown240);
+    PUTINT(p, end, g_Sky.unknown244);
+    PUTINT(p, end, g_Sky.unknown254);
+    PUTINT(p, end, g_Sky.fogmode);
+    PUTINT(p, end, g_Sky.fogdist);
+    PUTINT(p, end, g_Sky.fogdistwant);
+    PUTINT(p, end, g_Sky.unknown280);
+    PUTINT(p, end, g_Sky.fov);
+    PUTINT(p, end, g_Sky.fogdistmax);
+    PUTINT(p, end, g_Sky.unknownabc);
+    PUTINT(p, end, g_Sky.unknownac0);
+    PUTINT(p, end, g_Sky.unknownac4);
     PUTINT(p, end, g_9f52a8);
     PUTINT(p, end, g_9f52a0);
     PUTINT(p, end, g_9f52a4);
@@ -560,7 +559,7 @@ int BuildStateMsg(int *buf, int size)
     PUTINT(p, end, g_683f14);
     PUTINT(p, end, nmoving);
     PUTINT(p, end, nflag);
-    PUTINT(p, end, g_b808c0);
+    PUTINT(p, end, *(int *)&g_FogStart);
     PUTINT(p, end, g_b7fe58);
     PUTINT(p, end, t);
     return (char *)p - (char *)buf;

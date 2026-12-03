@@ -7,10 +7,10 @@
 #include "dialog.h"
 #include "ammodef.h"
 #include "trigger.h"
+#include "sky.h"
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
 extern int g_Frame;                                          // 0x9f374c
-extern int g_WaterLevel;                                     // 0xb63374
 extern char g_626530[];                                      // 0x626530
 extern PATH g_Paths[];                                       // 0x70fff0
 
@@ -1020,7 +1020,7 @@ void VehicleFloat(OBJECT *obj)
             return;
         }
         *(PLACE *)&ai->unknown200 = obj->place;
-        ai->ground = g_WaterLevel;
+        ai->ground = g_Sky.water;
     } else if (obj->health <= 0) {
         m.type = 5;
         m.vehicle = ai - g_VehAIs;

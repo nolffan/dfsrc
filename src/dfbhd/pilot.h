@@ -256,9 +256,6 @@ void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (client
 void ReadPlayerRec(char *name);                              // 0x419180 (chardefs.cpp)
 extern ELEMFNS g_ElemFns[];                                  // 0x63b418
 extern int g_NumElemFns;                                     // 0x63b4f0
-extern int g_JoyAxis[8];                                     // 0xe937d8 (joystick.c)
-extern unsigned int g_MouseDown[];                           // 0xe937f8
-extern unsigned int g_MouseHeld[];                           // 0xe9380c
 extern int g_MouseCount[][5];                                // 0x879b54
 extern char g_KeyDown[256];                                  // 0xf64ecc
 extern unsigned char g_KeyTime[256];                         // 0xf650cc

@@ -12,6 +12,7 @@
 #include "game.h"
 #include "objtype.h"
 #include "server.h"
+#include "player.h"
 
 extern DOOR g_Doors[];                                       // 0x87a7d8
 int g_9e0650;                                                // 0x9e0650
@@ -696,7 +697,6 @@ extern "C" {
 int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h)
 int Distance(int a, int b, int c);                           // 0x55e6a0 (fixmath.cpp)
 }
-extern OBJECT *g_Player;                                     // 0x96c290
 
 // The soldier of the player pl moved too far: the cheat kind is logged,
 // the player is told and the soldier dies.
@@ -726,7 +726,7 @@ void ServerCheckSpeed(SVRPLAYER *pl)
     int dx, dy, dz;
 
     if (!g_Multiplayer || !pl || pl->bot || pl->unknownade09 || !pl->obj || pl->state != 8 ||
-        pl->obj == g_Player || pl->obj->health <= 0 || pl->unknownada30 || !pl->unknownaf28c ||
+        pl->obj == g_PlayerState.player || pl->obj->health <= 0 || pl->unknownada30 || !pl->unknownaf28c ||
         pl->unknownaf294 || pl->unknownaf2a0 || pl->unknownaf29c)
         return;
     if ((unsigned int)pl->spawnnext < n)

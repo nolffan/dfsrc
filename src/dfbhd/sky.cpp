@@ -30,14 +30,14 @@ void InitSky(void)
     g_Sky.fades[8].base = 0x404040;
     g_Sky.fades[9].base = 0x404040;
     g_Sky.fades[1].base = 0x808080;
-    g_Sky.unknown05c = 0x808080;
+    g_Sky.lightning = 0x808080;
     g_Sky.unknown24c = 0x808080;
     g_Sky.unknown250 = 0x808080;
     g_Sky.fades[3].base = 0xc0c0ff;
     g_Sky.fades[4].base = 0xc0c0ff;
     g_Sky.unknown27c = 0;
     g_Sky.unknownac8 = 0;
-    g_Sky.unknown298 = 0x4000000;
+    g_Sky.fogdistmax = 0x4000000;
     g_Sky.unknownabc = 0x4000000;
     g_Sky.fades[7].base = 0x202020;
     g_Sky.fades[5].base = 0x646440;
@@ -129,14 +129,14 @@ void ResetSkyColors(void)
     g_Sky.fades[8].color = g_Sky.fades[8].base;
     g_Sky.fades[9].color = g_Sky.fades[9].base;
     g_Sky.fades[2].color = g_Sky.fades[2].base;
-    g_Sky.unknown274 = g_Sky.unknown27c;
-    g_Sky.unknown284 = g_Sky.unknownac0;
-    g_Sky.unknown268 = g_Sky.unknownabc;
-    g_Sky.unknown28c = g_Sky.unknownac4;
-    g_Sky.unknown294 = g_Sky.unknownac8;
-    g_Sky.unknown29c = 0;
-    g_Sky.unknown2a8 = 0;
-    g_Sky.unknown2ac = 0;
+    g_Sky.sunfadewant = g_Sky.unknown27c;
+    g_Sky.fov = g_Sky.unknownac0;
+    g_Sky.fogdistwant = g_Sky.unknownabc;
+    g_Sky.skyheight = g_Sky.unknownac4;
+    g_Sky.skyspeed = g_Sky.unknownac8;
+    g_Sky.quake = 0;
+    g_Sky.flash = 0;
+    g_Sky.farflash = 0;
     g_Sky.unknown2a4 = 0;
     g_Sky.unknown2a0 = 0;
     g_Sky.unknown2b4 = 0x12333333;
@@ -163,12 +163,12 @@ void Unknown4f50c0(void)
     InitColorFade(&g_Sky.fades[2]);
     InitColorFade(&g_Sky.fades[8]);
     InitColorFade(&g_Sky.fades[9]);
-    g_Sky.unknown280 = g_Sky.unknown284;
-    g_Sky.unknown270 = g_Sky.unknown274;
-    g_Sky.unknown26c = 0x3e80000;
-    g_Sky.loddist = g_Sky.unknown28c;
-    g_Sky.unknown290 = g_Sky.unknown294;
-    g_Sky.hullmargin = g_Sky.unknown268;
+    g_Sky.unknown280 = g_Sky.fov;
+    g_Sky.sunfade = g_Sky.sunfadewant;
+    g_Sky.fogdiststep = 0x3e80000;
+    g_Sky.loddist = g_Sky.skyheight;
+    g_Sky.unknown290 = g_Sky.skyspeed;
+    g_Sky.fogdist = g_Sky.fogdistwant;
     g_LastFogEnd = 0;
     g_LastLodDist = 0;
     for (i = 0; i < 255; i++)
@@ -179,9 +179,9 @@ void Unknown4f50c0(void)
 // changed, and the colour of the fog as the back colour.
 void ApplySkyFog(void)
 {
-    if (g_Sky.hullmargin != g_LastFogEnd) {
-        SetGameFog(0.5f, g_Sky.hullmargin * (1.0f / 65536), g_Sky.fogmode);
-        g_LastFogEnd = g_Sky.hullmargin;
+    if (g_Sky.fogdist != g_LastFogEnd) {
+        SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536), g_Sky.fogmode);
+        g_LastFogEnd = g_Sky.fogdist;
     }
     if (g_Sky.loddist != g_LastLodDist) {
         SetLodDist(g_Sky.loddist);

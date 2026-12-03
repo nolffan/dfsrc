@@ -12,6 +12,7 @@
 #include "game.h"
 #include "world.h"
 #include "script.h"
+#include "sky.h"
 
 extern "C" {
 int MaxHealth(OBJECT *obj);                                  // 0x441b90
@@ -57,7 +58,6 @@ extern OBJECT *g_Objects;                                    // 0x715900
 
 extern int g_Replay;                                         // 0x9f2190
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
-extern int g_SkyHeight;                                      // 0xb63374
 extern VECTOR g_Wind;                                        // 0xe19dc0
 extern OBJECT g_Rounds[512];                                 // 0x983970
 extern char g_RoundUsed[512];                                // 0x96eb50
@@ -69,7 +69,7 @@ extern EVENT g_Event;                                        // 0x9d7178
 
 extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
 
-int g_RoundId;                                               // 0x9d7a7c, -1: a new number
+unsigned short g_RoundId;                                    // 0x9d7a7c, 0xffff: a new number
 extern VECTOR g_EyePos;                                      // 0x715934
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_TracerNear;                                     // 0xb5bbd4
@@ -180,7 +180,7 @@ void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n)
     x += FixedMul(0x6000, n->x);
     y += FixedMul(0x6000, n->y);
     z += FixedMul(0x6000, n->z);
-    if ((FIELD(r, 0xd8, int) & 0x100000) && z < g_SkyHeight) {
+    if ((FIELD(r, 0xd8, int) & 0x100000) && z < g_Sky.water) {
         r->vel.x >>= 4;
         r->vel.y >>= 4;
         r->vel.z >>= 4;
@@ -208,7 +208,7 @@ void RoundDrag(OBJECT *r)
 
     drag = g_AmmoDefs[r->wantspeed].unknown1c;
     if (drag != 0x10000) {
-        if (r->pos.z > g_SkyHeight) {
+        if (r->pos.z > g_Sky.water) {
             r->vel.x += g_Wind.x;
             r->vel.y += g_Wind.y;
             r->vel.z += g_Wind.z;
@@ -277,7 +277,7 @@ OBJECT *NewRound(void)
     unsigned int n;
 
     start = g_RoundIndex;
-    if ((short)g_RoundId == -1) {
+    if (g_RoundId == 0xffff) {
         g_RoundSeq = (g_RoundSeq + 1) & 0x1ff;
         id = g_7c7234 << 9 | g_RoundSeq;
     } else

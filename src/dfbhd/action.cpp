@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "action.h"
+#include "player.h"
 
 extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);   // 0x4be5d0
 extern "C" WEAPONDEF *WeaponDef(int id);                            // 0x4cab90
@@ -34,7 +35,6 @@ int FindSoundSet(char *name, void *sets);                    // 0x562a40
 int FindCtrlReg(char *name);                                 // 0x4f3770
 void Error(char *message);                                   // 0x4c5ee0
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_CamMode;                                      // 0x7f2dd0
 extern int g_CtrlRegs[];                                     // 0xb5baf4
 extern char g_SoundBank[];                                   // 0x9fb900
@@ -143,7 +143,7 @@ int StartFade(ACTION *action, int value)
 int SoundSetAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
 {
     if (action->soundset) {
-        if (target == g_Player) {
+        if (target == g_PlayerState.player) {
             PlaySound3(action->soundset, &target->pos, target);
             return 0;
         }
@@ -156,7 +156,7 @@ int SoundSetAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
 int SoundSetEndAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos)
 {
     if (action->soundsetend) {
-        if (target == g_Player) {
+        if (target == g_PlayerState.player) {
             PlaySound3(action->soundsetend, &target->pos, target);
             return 0;
         }
@@ -209,7 +209,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
     USERPOINT *point;
     MODEL *model;
 
-    if (g_Player == target && !g_CamMode && !IsThirdPerson())
+    if (g_PlayerState.player == target && !g_CamMode && !IsThirdPerson())
         firstperson = 1;
     else
         firstperson = 0;
@@ -217,7 +217,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
     point = 0;
     if (model && action->point && model->numpoints)
         point = &model->points[action->point - 1];
-    if (target == g_Player && firstperson && def->fpmodel) {
+    if (target == g_PlayerState.player && firstperson && def->fpmodel) {
         model = def->fpmodel;
         if (model && action->fppoint && model->points)
             point = &model->points[action->fppoint - 1];
@@ -230,7 +230,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
         memset(place, 0, sizeof(place));
         VehicleEye(place, &dir, matrix, target->attach, 0, point);
     } else {
-        if (g_Player == target)
+        if (g_PlayerState.player == target)
             ObjectMatrix(target, point, matrix, (VECTOR *)place, firstperson, 0);
         else
             ObjectMatrix(target, point, matrix, (VECTOR *)place, 0, 0);

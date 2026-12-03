@@ -20,6 +20,8 @@
 #include "stats.h"
 #include "session.h"
 #include "netmsg.h"
+#include "sky.h"
+#include "player.h"
 
 struct GImage;                                               // glib.h
 
@@ -306,7 +308,6 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_Unknown9f3748;                                  // 0x9f3748
 extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c
-extern OBJECT *g_Player;                                     // 0x96c290
 extern unsigned short g_7c7248;                              // 0x7c7248 (client.cpp)
 #define g_Unknown7c7248 (*(short *)&g_7c7248)
 extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
@@ -330,7 +331,6 @@ extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 extern char g_Camera[];                                      // 0x715930
-extern int g_FogColor;                                       // 0xb63444
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
@@ -750,8 +750,8 @@ int GameLoop(void)
         Unknown444890();
     }
     Unknown4f69f0();
-    if (g_Player)
-        Unknown536f90(g_Player->pos.x, g_Player->pos.y, g_Player->pos.z);
+    if (g_PlayerState.player)
+        Unknown536f90(g_PlayerState.player->pos.x, g_PlayerState.player->pos.y, g_PlayerState.player->pos.z);
     if (g_Unknown7c7248 == g_Unknown7c7246)
         Unknown4280f0();
     else
@@ -1367,7 +1367,7 @@ void RenderEnvFace(int unused, int face, int size)
     view.bottom = size - 1;
     view.fov = 0x5a0000;
     SetCamera(g_Camera, &view);
-    face = g_FogColor;
+    face = g_Sky.fades[4].cur;
     ((unsigned char *)&face)[3] = 0xff;
     Ghw_SetClearColor(*(GCOLOR *)&face);
     Ghw_SetClearZ(0.999969482421875f);
@@ -1405,8 +1405,8 @@ void DrawRespawnMenu(void)
     if (!g_GameType || g_GameType == 4 || g_GameType == 9)
         return;
     text = g_NoText;
-    if (g_Player)
-        switch (g_Player->side) {
+    if (g_PlayerState.player)
+        switch (g_PlayerState.player->side) {
         case 1:
             text = MenuText("client", "strcli05");
             break;
@@ -1760,7 +1760,7 @@ void ToggleMap(void)
 {
     g_ShowMap = !g_ShowMap;
     if (g_ShowMap) {
-        if (!(g_Player->flags & 0x1000000) && !GetState4())
+        if (!(g_PlayerState.player->flags & 0x1000000) && !GetState4())
             Unknown429c60(0);
         else
             Unknown429c60(4);
@@ -1880,7 +1880,7 @@ void Unknown4bd120(void)
             goto found;
     return;
 found:
-    g_Unknown96d0d4 = (obj->side != g_Player->side) + 1;
+    g_Unknown96d0d4 = (obj->side != g_PlayerState.player->side) + 1;
 }
 
 // 0x4bd1c0: the sum of the first half of the bytes of a block.

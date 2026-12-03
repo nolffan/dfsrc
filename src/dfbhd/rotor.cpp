@@ -8,6 +8,7 @@
 #include <string.h>
 #include "object.h"
 #include "vehicle.h"
+#include "player.h"
 
 // An object with an empty constructor (the initialisers 0x43b560,
 // 0x43b570, 0x43b580 and 0x43b590).
@@ -21,7 +22,6 @@ struct ZVECTOR {
     ZVECTOR() { x = 0; y = 0; z = 0; }
 };
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_ControlKeys;                                    // 0x87236c
 
 extern "C" {
@@ -84,7 +84,7 @@ void FollowCamera(void)
 
     if (!g_CamTarget)
         return;
-    p = g_Player;
+    p = g_PlayerState.player;
     dx = (p->pos.x - p->aim.x) << 8;
     dy = (p->pos.y - p->aim.y) << 8;
     dz = (p->pos.z - p->aim.z) << 8;
@@ -143,7 +143,7 @@ void SetVehicleCamera(OBJECT *obj, int mode)
     }
     if (g_CamMode != mode) {
         g_CamMode = mode;
-        if (g_Player && (g_Player->flags & 4))
+        if (g_PlayerState.player && (g_PlayerState.player->flags & 4))
             g_CamHeight = 0xa0000;
     }
 }

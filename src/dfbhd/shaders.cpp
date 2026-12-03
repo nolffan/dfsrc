@@ -8,6 +8,7 @@
 #include "render.h"
 #include "game.h"
 #include "render1.h"
+#include "player.h"
 
 extern "C" {
 void MakeDropTables(void);                                   // 0x4cce30 (weapon.cpp)
@@ -17,14 +18,9 @@ int Unknown488df0(void);                                     // 0x488df0
 int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9f2128;                                         // 0x9f2128
 extern int g_CamMode;                                         // 0x7f2dd0
-extern int g_WaterLevel;                                     // 0xb63374
-extern int g_FogType;                                        // 0xb6357c
-extern int g_FogDist;                                        // 0xb63584
 extern PLACE g_CamPlace;                                       // 0x7f2dd8, the camera
-extern char g_96c4b0;                                        // 0x96c4b0 (g_PlayerState.unknown220)
 
 #define PLAYERDCB(obj) (*(OBJECT **)((char *)(obj) + 0xdc))
 #define OBJFLAGS100(obj) (*(int *)((char *)(obj) + 0x100))
@@ -169,8 +165,8 @@ void DrawCameraView(void)
 
     if (!g_ShaderVersion) {
         place = g_CamPlace;
-        if (IsThirdPerson() && PLAYERDCB(g_Player))
-            place.angle.y -= PLAYERDCB(g_Player)->pos.x;
+        if (IsThirdPerson() && PLAYERDCB(g_PlayerState.player))
+            place.angle.y -= PLAYERDCB(g_PlayerState.player)->pos.x;
         DrawWorldView(&place, (int)(1.0f / ClampZoom() * 7864320.0f), g_TargetAspect, 1, 0, 0, 0);
         if (g_SquareTargets)
             DrawShaderGlow();
@@ -183,13 +179,13 @@ void DrawSightView(PLACE *p, int a, int b)
     PLACE place = *p;
     DWORD color = g_SquareTargets ? 0 : (!g_NoShaderFog ? 0x80ffffff : 0);
 
-    g_FogDist >>= 1;
-    if (g_96c4b0)
+    g_Sky.fogdist >>= 1;
+    if (g_PlayerState.unknown220)
         DrawWorldView(&place, 0x140000, g_TargetAspect * 0.75f, 0, b, 0, color);
     else
         DrawWorldView(&place, 0x500000, g_TargetAspect * 0.75f, 0, b, 0, color);
-    g_FogDist <<= 1;
-    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    g_Sky.fogdist <<= 1;
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     if (g_SquareTargets)
         DrawShaderBlur(a);
 }
@@ -200,10 +196,10 @@ void DrawZoomView(PLACE *p, int a)
     DWORD color = g_SquareTargets ? 0 : (!g_NoShaderFog ? 0x80ffffff : 0);
     PLACE place = *p;
 
-    g_FogDist >>= 1;
+    g_Sky.fogdist >>= 1;
     DrawWorldView(&place, (int)(1.0f / ClampZoom() * 3932160.0), g_TargetAspect, 1, 0, 0, color);
-    g_FogDist <<= 1;
-    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    g_Sky.fogdist <<= 1;
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     if (g_SquareTargets)
         DrawShaderBlur(a);
 }
@@ -214,10 +210,10 @@ void DrawWideView(PLACE *p, int a)
     DWORD color = g_SquareTargets ? 0 : (!g_NoShaderFog ? 0x80ffffff : 0);
     PLACE place = *p;
 
-    g_FogDist >>= 1;
+    g_Sky.fogdist >>= 1;
     DrawWorldView(&place, 0x400000, g_TargetAspect * 0.75f, 0, 0, 1, color);
-    g_FogDist <<= 1;
-    SetGameFog(0.5f, g_FogDist * (1.0f / 65536.0f), g_FogType);
+    g_Sky.fogdist <<= 1;
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
     if (g_SquareTargets)
         DrawShaderBlur(a);
 }
@@ -283,19 +279,19 @@ int IsThirdPerson(void)
 {
     int third = 1;
 
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 0;
-    if (!PLAYERDCB(g_Player))
+    if (!PLAYERDCB(g_PlayerState.player))
         return 0;
-    if (!PLAYERDCB(g_Player)->info)
+    if (!PLAYERDCB(g_PlayerState.player)->info)
         return 0;
     if (Unknown488df0())
         return 0;
-    if ((g_Player->flags & 0x2004) || (!g_9f2128 && g_CamMode)
-        || ((OBJFLAGS100(g_Player) & 0x180000) && !Unknown488dc0())
+    if ((g_PlayerState.player->flags & 0x2004) || (!g_9f2128 && g_CamMode)
+        || ((OBJFLAGS100(g_PlayerState.player) & 0x180000) && !Unknown488dc0())
         || (!WeaponMode1() && !Unknown488dc0()))
         third = 0;
-    if (!Unknown488dc0() && (g_Player->flags & 0x20000) && g_Player->pos.z < g_WaterLevel - 0x7333)
+    if (!Unknown488dc0() && (g_PlayerState.player->flags & 0x20000) && g_PlayerState.player->pos.z < g_Sky.water - 0x7333)
         third = 0;
     return third;
 }

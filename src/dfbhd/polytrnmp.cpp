@@ -163,12 +163,6 @@ extern "C" int Unknown53fb90(int x, int y)
         + m[((py << 6) + px) * 2 + 1] * w00 + m[((py1 << 6) + px) * 2 + 1] * w01) >> 1;
 }
 
-// The edges of the four quarters of the height map (0xe72044): whether a
-// quarter wraps at its own edge in x and in y.
-struct QUARTER {
-    int wrapx;                                  // +0x00
-    int wrapy;                                  // +0x04
-};
 extern QUARTER g_Quarters[4];                                // 0xe72044
 
 // 0x5404c0: the slope of the ground at (x, y): the differences of the
@@ -743,6 +737,10 @@ float MapDistance(int d)
 }
 
 GImage *g_MapIcons;                                          // 0xe8ef3c
+extern "C" {
+int g_SeaVisible;                                            // 0xe8ef40 (tiles.cpp)
+int g_SeaDrawn;                                              // 0xe8ef44
+}
 
 // 0x5417a0: the icons of the map (c4mapicn.pcx: frames of 12 lines, the
 // alpha of each pixel is its index).
@@ -809,6 +807,12 @@ extern SKYINFO g_Sky;                                        // 0xb63320
 int g_UnknownE90a08;                                         // 0xe90a08
 int g_PolytrnState;                                          // 0xe91910
 int g_PolytrnCount;                                          // 0xe907ec
+extern "C" {
+int g_TerrainHi;                                             // 0xe907f0 (tiles.cpp)
+int g_TerrainLo;                                             // 0xe907f4
+int g_TerrainE907f8[0x84];                                   // 0xe907f8
+}
+int g_Unknowne90a0c;                                         // 0xe90a0c (tiles.cpp, wake.cpp)
 
 // 0x5419b0: loads the polygon terrain of a map: its settings (LoadSky with
 // PolytrnLine), the names of its colour and tile files, the checks of the

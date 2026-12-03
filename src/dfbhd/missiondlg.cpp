@@ -8,6 +8,7 @@
 #include <string.h>
 #include "dialog.h"
 #include "sound.h"
+#include "player.h"
 
 // The radio speech (dialog.h).
 int g_RadioA;                                                // 0x7fab70
@@ -181,7 +182,7 @@ int PlayNamedDialog(char *name)
     DLGNODE *n;
     DLGENTRY *e;
 
-    if (g_Player) {
+    if (g_PlayerState.player) {
         sprintf(buf, "%s", name);
         for (n = g_MissionDlg.list; n; n = n->next) {
             e = n->entry;

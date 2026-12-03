@@ -36,6 +36,9 @@ static const GUID s_SubTypePcm = {
 
 DSFORMAT g_DsFormat;
 DSBUFFERDESC g_DsDesc;
+/* The part of the mix buffer that is locked (communal: 0xf64480..). */
+unsigned long g_MixLen;                 /* 0xf64480 */
+void *g_MixPtr;                         /* 0xf644d8 */
 DWORD g_DsFill;
 DWORD g_DsWritePos;
 int g_DsOn;

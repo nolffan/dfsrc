@@ -13,6 +13,7 @@
 #include "game.h"
 #include "server.h"
 #include "weapon.h"
+#include "player.h"
 
 // The ban list (novaworld.cpp's list of names with values).
 struct BANLIST {
@@ -76,7 +77,6 @@ extern int g_9f21f8;                                         // 0x9f21f8, the PU
 extern "C" int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
 extern "C" void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
 extern int g_GameType;                                       // 0x9f21a4
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9e0624[8];                                      // 0x9e0624
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
@@ -797,7 +797,7 @@ void Killed(OBJECT *obj, OBJECT *other, int how)
     ScoreEvent(g_GameType, obj, 9, other, 0);
     if (g_Multiplayer)
         return;
-    if (obj == g_Player)
+    if (obj == g_PlayerState.player)
         PlayerKilled(obj, other, how);
     else
         ObjectKilled(obj, other, how);
@@ -874,7 +874,7 @@ void FlagTaken(OBJECT *obj, OBJECT *flag)
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x14,
                                       (char)OBJINDEX(obj), 0, flag->pos.x, flag->pos.y);
     ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-    if (obj == g_Player)
+    if (obj == g_PlayerState.player)
         NearestFlagBase();
     kind = flag->def->kind;
     if (kind == 0xffb || kind == 0xffd || kind == 0xfff) {
@@ -1081,8 +1081,8 @@ void ServerReloadPlayer(SVRPLAYER *pl)
         memset(pl->slotammo, 0, sizeof(pl->slotammo));
     }
     ReloadWeapons(pl->slotammo, pl->weapons, pl->obj);
-    if (g_Player == pl->obj && OBJ_FIELD(g_Player, int, 0xdc))
-        OBJ_FIELD(OBJ_FIELD(g_Player, int, 0xdc), int, 0x30) = 0;
+    if (g_PlayerState.player == pl->obj && OBJ_FIELD(g_PlayerState.player, int, 0xdc))
+        OBJ_FIELD(OBJ_FIELD(g_PlayerState.player, int, 0xdc), int, 0x30) = 0;
 }
 
 // 0x4a95c0

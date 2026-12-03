@@ -24,8 +24,12 @@ int g_DestBlend;                    // 0xe9f7c0
 int g_BlendOn;                      // 0xe9f7c4
 GSTAGE g_CurStage[4];               // 0xe9f7c8
 extern int g_83c;                   // 0xe9683c (glib.cpp)
-extern char g_e9f028[];                // 0xe9f028
-extern BYTE g_StageDesc[][64];      // 0xe9f128
+char g_e9f028[0x100];               // 0xe9f028: the text of the override
+// 0xe9f128: the matrices that the stages name (GMaterial_Draw2D); gsys.cpp
+// sets [0] and [1], texcache.cpp [2], [10] and [11], gsys.cpp [12] (a
+// MATRIX of the game). The count is not known: 24 fill the space to
+// g_StageTex.
+D3DMATRIX g_StageMatrix[24];
 
 GPERMDATA *MakePermutation(DWORD blend);                            // 0x5b3500
 void SelectPermutation(GPERMDATA *perm);                            // 0x5b3110
@@ -363,7 +367,7 @@ int GMaterial::SetStageStates()
             a = m_StageA[i];
             b = m_StageB[i];
         }
-        GMaterial_Draw2D(i, a, b ? (int)g_StageDesc[b] : 0);
+        GMaterial_Draw2D(i, a, b ? (int)&g_StageMatrix[b] : 0);
     }
     return 0;
 }

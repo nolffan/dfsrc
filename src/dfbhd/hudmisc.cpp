@@ -15,6 +15,7 @@
 #include "render.h"
 #include "session.h"
 #include <d3dx8math.h>
+#include "player.h"
 
 #ifndef OBJ_FIELD
 #define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
@@ -191,7 +192,6 @@ struct HUDPOINT {
 };
 extern "C" void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size); // 0x507650
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern "C" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
@@ -215,7 +215,7 @@ void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
     } else if (def->category == 3) {
         kind = 3;
         color = obj->side == 1 ? 0xff304080 : obj->side == 2 ? 0xff802020 : 0xff208020;
-        if ((obj->flags & 4) && obj == g_Player && (g_7c72cc & 0x10))
+        if ((obj->flags & 4) && obj == g_PlayerState.player && (g_7c72cc & 0x10))
             color = ((int)color >> 1) & 0x7f7f7f7f;
     } else if (def->category == 2) {
         if (!IsFarp(obj))
@@ -360,12 +360,12 @@ void DrawHealthBar(void)
     p.y = g_HealthBar.top;
     ViewPoint(&g_Viewport, (int *)&p.x, (int *)&p.y);
     p.y -= 15;
-    sprintf(text, "%d", g_Player->health);
+    sprintf(text, "%d", g_PlayerState.player->health);
     DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
 }
 
 extern "C" int HasRounds(WEAPON *w, OBJECT *obj);            // 0x4ca630 (weapon.cpp)
-extern int g_ChargeStart;                                    // 0x96c764 (player.cpp): the frame
+extern int g_FireReadyFrame;                                 // 0x96c764 (player.cpp): the frame when the weapon was ready
 RECT g_ChargeBar;                                            // 0xbf6ab8: x, y, width, height
 
 // 0x50a190: the bar of the charge of the weapon of the player (of the
@@ -381,14 +381,14 @@ void DrawChargeBar(void)
     int bar;
 
     obj = g_MapObj;
-    if (obj != g_Player || !g_HudIcon)
+    if (obj != g_PlayerState.player || !g_HudIcon)
         return;
     wpn = OBJ_FIELD(obj, WEAPON *, 0xdc);
-    if (!wpn || OBJ_FIELD(wpn->def, int, 0x288) != 3 || !g_ChargeStart)
+    if (!wpn || OBJ_FIELD(wpn->def, int, 0x288) != 3 || !g_FireReadyFrame)
         return;
     if (!HasRounds(wpn, obj))
         return;
-    f = (g_Frame - g_ChargeStart) * (1.0f / 93.0f);
+    f = (g_Frame - g_FireReadyFrame) * (1.0f / 93.0f);
     if (f > 1.0f)
         f = 1.0f;
     frac = (int)(f * 65536.0f);
@@ -717,8 +717,8 @@ void AddHudHit(int kind, VECTOR *pos, int arg)
 
     if (g_GameFlags & 1)
         return;
-    dir = (int)(atan2((double)(pos->x - g_Player->place.pos.x), (double)(g_Player->place.pos.y - pos->y)) * 683565275.5764316);
-    g_HitSides[(unsigned int)(dir - g_Player->place.angle.x - 0x1fffffe0) >> 30] = 0x1f;
+    dir = (int)(atan2((double)(pos->x - g_PlayerState.player->place.pos.x), (double)(g_PlayerState.player->place.pos.y - pos->y)) * 683565275.5764316);
+    g_HitSides[(unsigned int)(dir - g_PlayerState.player->place.angle.x - 0x1fffffe0) >> 30] = 0x1f;
     h = (HUDHIT *)g_Unknownbf5d20;
     for (i = 0; i < 128; i++, h++) {
         if (!h->time) {

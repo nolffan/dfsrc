@@ -12,6 +12,7 @@
 #include "ainode.h"
 #include "ai.h"
 #include "aipath.h"
+#include "player.h"
 
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
 
@@ -36,7 +37,6 @@ void ShowPendingRoom(void);
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t);
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 // The object definitions (0x7b8 bytes each).
 struct OBJDEFREC {
     OBJDEF def;
@@ -1124,7 +1124,7 @@ void UpdateTeam(CAITeam *team)
     if (!(g_NodeVars[*room].value & 2) || !(obj->flags & 1))
         return;
     if (!(g_NodeVars[*room].value & 4)) {
-        TeamEvent(team, g_Player->info->brain, 0x16, 0, 0);
+        TeamEvent(team, g_PlayerState.player->info->brain, 0x16, 0, 0);
         room = &g_AINodes.data[node].team2;
         g_NodeVars[*room].value |= 4;
     }

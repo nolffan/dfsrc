@@ -7,6 +7,7 @@
 #include <string.h>
 #include "dialog.h"
 #include "client.h"
+#include "sky.h"
 
 // A piece of debris.
 // The kind of a piece of debris: its effects and sounds.
@@ -44,7 +45,6 @@ struct DEBRIS {
     char unknownb0[0xb4 - 0xb0];
 };
 
-extern int g_WaterLevel;                                     // 0xb63374
 extern void *g_a0534c;                                       // 0xa0534c
 extern void *g_a0208c;                                       // 0xa0208c, a sound
 extern void *g_a0209c;                                       // 0xa0209c, a sound
@@ -387,7 +387,7 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     }
     p.x = obj->pos.x;
     p.y = obj->pos.y;
-    p.z = g_WaterLevel;
+    p.z = g_Sky.water;
     SpawnEffect(obj, 0, &p, g_e91df0);
     SpawnEffect(obj, 0, &p, g_e91de0);
     SpawnEffect(obj, 0, &p, g_e91df4);
@@ -397,13 +397,13 @@ void DeathShipFire(OBJECT *obj, int fn, int b)
     p.y = 0;
     p.z = 0;
     TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &p, &p);
-    p.z = g_WaterLevel;
+    p.z = g_Sky.water;
     SpawnEffect(obj, 0, &p, g_e91de0);
     p.x = -r;
     p.y = 0;
     p.z = 0;
     TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &p, &p);
-    p.z = g_WaterLevel;
+    p.z = g_Sky.water;
     SpawnEffect(obj, 0, &p, g_e91de0);
     PlaySoundDelayed(g_a020a0, &obj->pos, obj);
     obj->func224 = (OBJFN)fn;
@@ -475,7 +475,7 @@ void MoveDeathEffects(OBJECT *obj)
     for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1ac); i < 4; i++, e++) {
         if (ModelPoint(obj, model, "DEAD", &pos, i) && *e) {
             MoveParticle(*e, &pos, 0);
-            if (pos.z < g_WaterLevel) {
+            if (pos.z < g_Sky.water) {
                 StopEffect(*e);
                 *e = 0;
             }
@@ -484,24 +484,24 @@ void MoveDeathEffects(OBJECT *obj)
     for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x19c); i < 4; i++, e++) {
         if (!ModelPoint(obj, model, "FIRE", &pos, i))
             continue;
-        if (RandomD() < 16 && pos.z >= g_WaterLevel) {
+        if (RandomD() < 16 && pos.z >= g_Sky.water) {
             SpawnEffect(0, 0, &pos, g_e91e80);
             PlaySoundDelayed(g_a0209c, &obj->pos, obj);
         }
         if (*e) {
             MoveParticle(*e, &pos, 0);
-            if (pos.z < g_WaterLevel) {
+            if (pos.z < g_Sky.water) {
                 StopEffect(*e);
                 *e = 0;
                 SpawnEffect(0, 0, &pos, g_e91e7c);
             }
-        } else if (pos.z >= g_WaterLevel && *((char *)obj->def + 0x2e4))
+        } else if (pos.z >= g_Sky.water && *((char *)obj->def + 0x2e4))
             *e = SpawnNamedEffect(0, 0, pos.x, pos.y, pos.z, (char *)obj->def + 0x2e4);
     }
     for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x1bc); i < 4; i++, e++) {
         if (ModelPoint(obj, model, "OTHER", &pos, i) && *e) {
             MoveParticle(*e, &pos, 0);
-            if (pos.z < g_WaterLevel) {
+            if (pos.z < g_Sky.water) {
                 StopEffect(*e);
                 *e = 0;
             }
@@ -522,8 +522,8 @@ void FallMove(OBJECT *obj, int event, int arg)
     int roll;
     int h;
 
-    if (obj->pos.z < g_WaterLevel) {
-        if (obj->pos.z - obj->motion[2] >= g_WaterLevel) {
+    if (obj->pos.z < g_Sky.water) {
+        if (obj->pos.z - obj->motion[2] >= g_Sky.water) {
             obj->motion[2] = -1;
             obj->motion[5] = 0;
             obj->motion[4] = 0;
@@ -545,7 +545,7 @@ void FallMove(OBJECT *obj, int event, int arg)
     obj->pos.z += obj->motion[2];
     MoveDeathEffects(obj);
     h = GroundTilt(obj, &pitch, &roll, 1);
-    if (obj->pos.z > g_WaterLevel && obj->pos.z < h) {
+    if (obj->pos.z > g_Sky.water && obj->pos.z < h) {
         obj->pos.z = h - 0x8000;
         obj->func224 = (OBJFN)TurnPitch;
         obj->motion[4] = pitch;
@@ -586,13 +586,13 @@ void Unknown458090(OBJECT *obj, int fall, int b)
     StartDeathEffects(obj, b);
     if (!fall) {
         if (!(b & 1)) {
-            if (obj->pos.z > g_WaterLevel) {
+            if (obj->pos.z > g_Sky.water) {
                 SpawnEffect(0, 0, &obj->pos, g_e91e70);
                 PlaySoundDelayed(g_a020ac, &obj->pos, obj);
             } else {
                 p.x = obj->pos.x;
                 p.y = obj->pos.y;
-                p.z = g_WaterLevel;
+                p.z = g_Sky.water;
                 SpawnEffect(0, 0, &p, g_e91e2c);
                 PlaySoundDelayed(g_a020a4, &obj->pos, obj);
             }
@@ -751,7 +751,7 @@ void NoTarget(OBJECT *obj, int *out)
 #pragma auto_inline(off)
 void MoveDebris(DEBRIS *d)
 {
-    if (d->pos.z < g_WaterLevel) {
+    if (d->pos.z < g_Sky.water) {
         d->vel.x >>= 1;
         d->vel.z = -0x1000;
         d->vel.y >>= 1;
@@ -810,15 +810,15 @@ void UpdateDebris(DEBRIS *d)
     MoveDebris(d);
     pos = pos;
     h = GroundHeight(d->pos.x, d->pos.y) + 0x400;
-    if (d->pos.z < g_WaterLevel) {
-        if (d->pos.z - d->vel.z > g_WaterLevel) {
+    if (d->pos.z < g_Sky.water) {
+        if (d->pos.z - d->vel.z > g_Sky.water) {
             if (d->effect) {
                 StopEffect(d->effect);
                 d->effect = 0;
             }
             p.x = pos->x;
             p.y = d->pos.y;
-            p.z = g_WaterLevel;
+            p.z = g_Sky.water;
             if (def->splashfx)
                 SpawnEffect(0, 0, &p, *def->splashfx);
             if (def->splashsnd && *def->splashsnd)
@@ -883,7 +883,7 @@ void VehFallObject(OBJECT *obj)
 
     model = OBJ_FIELD(obj, MODEL *, 0x30) ? OBJ_FIELD(obj, MODEL *, 0x30) : (MODEL *)obj->unknown2c;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
-    if (obj->pos.z < g_WaterLevel) {
+    if (obj->pos.z < g_Sky.water) {
         obj->motion[2] = -0x1000;
         obj->motion[0] >>= 1;
         obj->motion[1] >>= 1;
@@ -902,12 +902,12 @@ void VehFallObject(OBJECT *obj)
     to.y = obj->motion[1] + obj->pos.y;
     to.z = obj->motion[2] + obj->pos.z;
     MoveDeathEffects(obj);
-    if (to.z < g_WaterLevel && obj->pos.z > g_WaterLevel) {
+    if (to.z < g_Sky.water && obj->pos.z > g_Sky.water) {
         VECTOR p;
 
         p.x = to.x;
         p.y = to.y;
-        p.z = g_WaterLevel;
+        p.z = g_Sky.water;
         SpawnEffect(0, 0, &p, g_e91e2c);
         PlaySoundDelayed(g_a02080, &p, obj);
     }
@@ -949,7 +949,7 @@ void VehSinkObject(OBJECT *obj)
 
     h = GroundHeight(obj->pos.x, obj->pos.y);
     deep = 0;
-    if (g_WaterLevel - h > 0xa0000)
+    if (g_Sky.water - h > 0xa0000)
         deep = 1;
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     model = OBJ_FIELD(obj, MODEL *, 0x30);
@@ -983,10 +983,10 @@ void VehSinkObject(OBJECT *obj)
     obj->motion[2] -= 10;
     for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x18c); i < 4; i++, e++) {
         if (ModelPoint(obj, model, "DEAD", &v, i)) {
-            if (!e[8] && v.z < g_WaterLevel && !*e)
+            if (!e[8] && v.z < g_Sky.water && !*e)
                 *e = SpawnEffect(0, 0, &v, g_e91e74);
             if (*e) {
-                v.z = g_WaterLevel;
+                v.z = g_Sky.water;
                 MoveParticle(*e, &v, 0);
             }
         }
@@ -1016,7 +1016,7 @@ void DeathFireball(OBJECT *obj, int fn, int b)
         model = obj->unknown2c;
     pos.x = obj->pos.x;
     pos.y = obj->pos.y;
-    pos.z = g_WaterLevel + 0x4000;
+    pos.z = g_Sky.water + 0x4000;
     if (!model)
         return;
     Unknown45b790(obj, fn, b);
@@ -1071,7 +1071,7 @@ void DeathSink(OBJECT *obj, int fn, int b)
     v.y = 0;
     v.z = 0;
     TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
-    v.z = g_WaterLevel;
+    v.z = g_Sky.water;
     SpawnEffect(obj, 0, &v, g_e91df0);
     v.z = obj->pos.z + 0xc0000;
     SpawnEffect(obj, 0, &v, g_e91e20);
@@ -1079,7 +1079,7 @@ void DeathSink(OBJECT *obj, int fn, int b)
     v.y = 0;
     v.z = 0;
     TransformPoint(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
-    v.z = g_WaterLevel;
+    v.z = g_Sky.water;
     SpawnEffect(obj, 0, &v, g_e91df0);
     SpawnEffect(obj, 0, &v, g_e91df4);
     v.z = obj->pos.z + 0x80000;
@@ -1285,7 +1285,6 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
     DrawModels(part, g_DrawMatrices);
 }
 
-extern int g_AnimFrame;                                      // 0xbe8b74
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
@@ -1300,7 +1299,6 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod);
 void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod);
 }
 
-extern int g_AnimFrame2;                                     // 0xbe8b78
 extern "C" {
 void Unknown44c380(OBJECT *obj);                             // 0x44c380 (attach.cpp)
 void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod);
@@ -1333,23 +1331,23 @@ void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
     if (obj->def && (obj->def->flags & 0x1000))
         Unknown44c380(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->flags & 0x800) {
         n = g_Frame & 3;
         if (!n)
             n = 1;
-        g_AnimFrame = n;
+        g_AnimRegs[1] = n;
     } else
-        g_AnimFrame = 0;
+        g_AnimRegs[1] = 0;
     if (obj->flags & 0x1000) {
         n = g_Frame & 3;
         if (!n)
             n = 1;
-        g_AnimFrame2 = n;
+        g_AnimRegs[2] = n;
     } else
-        g_AnimFrame2 = 0;
+        g_AnimRegs[2] = 0;
     if (obj->partmask) {
         first = 0;
         for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
@@ -1401,7 +1399,7 @@ void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x458e30: the draw of a vehicle with the model of the level lod: the
@@ -1422,8 +1420,8 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
 
     ObjectLight2(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->partmask) {
         first = 0;
@@ -1462,7 +1460,7 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x459110: the draw of a vehicle with a turret (as DrawVehicle; the
@@ -1481,8 +1479,8 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
 
     TurretLight(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->partmask) {
         first = 0;
@@ -1534,7 +1532,7 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 
@@ -1626,7 +1624,7 @@ void DeathBridge(OBJECT *obj, int a, int b)
         v.y = pt->pos.y;
         v.z = pt->pos.z;
         TransformPoint((MATRIX *)((char *)obj + 0x88), &v, &p.pos);
-        p.pos.z = g_WaterLevel;
+        p.pos.z = g_Sky.water;
         v.x = OBJ_FIELD(pt, int, 0x0c);
         v.y = OBJ_FIELD(pt, int, 0x10);
         v.z = OBJ_FIELD(pt, int, 0x14);

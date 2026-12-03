@@ -16,6 +16,7 @@
 #include "game.h"
 #include "nlib.h"
 #include "menustack.h"
+#include "player.h"
 
 // A sound of the table of the game (0x24 bytes, .data 0x6403d8).
 struct SOUNDNAME {
@@ -151,7 +152,6 @@ extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 extern char g_9f1f62[];                                      // 0x9f1f62 (links.cpp)
 extern SOUNDNAME g_SoundNames[];                             // 0x6403d8
 extern int g_NumSoundNames;                                  // 0x6416f8
-extern int g_Unknown96c744[9];                               // 0x96c744
 extern int g_Frame;                                          // 0x9f374c
 
 // The .bss of the sounds (0x9fb900..0xa02250). The size of a block that
@@ -269,7 +269,7 @@ void LoadMissionSounds(char *bank, char *bank2)
     for (i = 0; i < g_NumSoundNames; i++)
         if (!*g_SoundNames[i].sound)
             *g_SoundNames[i].sound = FindBankSound(g_SoundNames[i].name, g_SoundBank);
-    memset(g_Unknown96c744, 0, sizeof(g_Unknown96c744));
+    memset(g_Radio.sounds, 0, 9 * sizeof(int));     // retail: one more than the queue holds
     memset(g_DelaySounds, 0, sizeof(g_DelaySounds));
 }
 
@@ -456,15 +456,6 @@ void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel);
 
 extern int g_9f2194;                                         // 0x9f2194 (links.cpp), the sounds are on
 extern int g_SoundVolume;                                    // 0x9f213c (links.cpp)
-extern OBJECT *g_Player;                                     // 0x96c290
-// The radio queue of the player (0x96c73c).
-struct RADIOQUEUE {
-    int time;                                   // +0x00, the frame of the last message
-    int count;                                  // +0x04
-    int sounds[9];                              // +0x08
-};
-
-extern RADIOQUEUE g_Radio;                                   // 0x96c73c
 #define g_ListenerYaw g_Listener.unknown0c
 extern unsigned int g_Unknowna033a0;                         // 0xa033a0 (defined below)
 
@@ -585,7 +576,7 @@ void QueueRadio(OBJECT *obj, int sound)
     int t;
     int i;
 
-    if (g_Player != obj)
+    if (g_PlayerState.player != obj)
         return;
     t = g_Frame - g_Radio.time;
     if (sound == -1) {
@@ -701,7 +692,7 @@ void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src)
 void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
 {
     unsigned int range;
-    OBJECT *player2;            // retail loads g_Player again for the second test
+    OBJECT *player2;            // retail loads g_PlayerState.player again for the second test
     int ay, ax, az;             // this order of the stack slots is retail's
     unsigned int dist;
     int heard;
@@ -726,15 +717,15 @@ void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume)
         dist = Distance(ax, ay, az);
         if (dist > range)
             return;
-        OBJECT *player = g_Player;
+        OBJECT *player = g_PlayerState.player;
         heard = (LineBlocked(player, src, (VECTOR *)&g_Listener, pos, 0, 0, 0) ? 2 : 3);
-        player2 = g_Player;
+        player2 = g_PlayerState.player;
         heard += (LineBlocked(player2, src, (VECTOR *)&g_Listener, pos, -0x8000, 0, 0) ? 0 : 1);
         heard *= dist >> 1;
         if ((unsigned int)heard > range)
             return;
-        if ((ax > 0x8000 || ay > 0x8000) && g_Player->attached != src && g_Player->carrier != src
-            && g_Player != src)
+        if ((ax > 0x8000 || ay > 0x8000) && g_PlayerState.player->attached != src && g_PlayerState.player->carrier != src
+            && g_PlayerState.player != src)
             pan = (unsigned int)(0x800000 - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)
                                  - g_ListenerYaw) >> 24;
         else

@@ -9,6 +9,7 @@
 #include "dialog.h"
 #include "tokfile.h"
 #include "client.h"
+#include "player.h"
 
 // The file mapping of the FARP.
 struct FARPMAP {
@@ -110,8 +111,8 @@ void LoadFarpDef(void)
 // Sends the state of the player's object to the server.
 inline void SendPlayerState(OBJECT *obj, int kind)
 {
-    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_Player) {
-        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, kind);
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, kind);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
     }
@@ -121,7 +122,7 @@ inline void SendPlayerState(OBJECT *obj, int kind)
 // bytes). Refuels and rearms the helicopter of the player.
 int FarpRefuel(OBJECT *obj)
 {
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         QueueRadio(obj, g_RefuelSound);
         if (g_71e4f0)
             SetBay(obj, 6, 500);
@@ -130,7 +131,7 @@ int FarpRefuel(OBJECT *obj)
         RearmHeli(obj);
         if (g_Multiplayer) {
             int replay = g_Replay;
-            OBJECT *player = g_Player;
+            OBJECT *player = g_PlayerState.player;
 
             if (!replay && g_9f2194 && obj == player) {
                 g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
@@ -148,7 +149,7 @@ void FarpPlayer(OBJECT *obj)
 {
     VECTOR pos;
 
-    if (g_Multiplayer && obj == g_Player && !GetState4() && g_GameType != 2) {
+    if (g_Multiplayer && obj == g_PlayerState.player && !GetState4() && g_GameType != 2) {
         pos = obj->pos;
         FarpCheck(&pos, &g_FarpObject);
     }
@@ -159,7 +160,7 @@ void FarpPlayer(OBJECT *obj)
 // replay, else from the options.
 int FarpArrive(OBJECT *obj)
 {
-    if (obj != g_Player)
+    if (obj != g_PlayerState.player)
         return 0;
     if (g_817644)
         return 1;
@@ -197,7 +198,7 @@ int FarpArrive(OBJECT *obj)
 // refuelled once); in a multiplayer game it looks for the nearest FARP.
 void FarpLand(OBJECT *obj)
 {
-    if (obj != g_Player)
+    if (obj != g_PlayerState.player)
         return;
     if (obj->flags & 4) {
         g_FarpObject = 0;
@@ -213,7 +214,7 @@ void FarpLand(OBJECT *obj)
         return;
     {
         int replay = g_Replay;
-        OBJECT *player = g_Player;
+        OBJECT *player = g_PlayerState.player;
 
         if (!replay && g_9f2194 && obj == player) {
             g_Msg.len = BuildObjState(g_Msg.data, 0x400, player, 2);
@@ -330,7 +331,7 @@ int FarpBays5(OBJECT *obj, int how)
 // 0x448b90
 void FarpCheckPlayer(OBJECT *obj)
 {
-    if (obj == g_Player && FarpDistance(obj) <= 0x1800)
+    if (obj == g_PlayerState.player && FarpDistance(obj) <= 0x1800)
         FarpArrive(obj);
 }
 
@@ -353,7 +354,7 @@ int FarpDistance(OBJECT *obj)
     int found;
     VECTOR v;
 
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         x = obj->pos.x;
         y = obj->pos.y;
         z = obj->pos.z;
@@ -470,7 +471,7 @@ inline void *MapShared(void)
 // multiplayer game and tells the server.
 void FarpRearmPlayer(OBJECT *obj)
 {
-    if (g_Multiplayer && obj == g_Player) {
+    if (g_Multiplayer && obj == g_PlayerState.player) {
         if (!g_817648) {
             Unknown433160(obj);
             return;
@@ -478,8 +479,8 @@ void FarpRearmPlayer(OBJECT *obj)
         LoadBays(obj, g_FarpBays);
         RearmHeli(obj);
         if (!g_Replay) {
-            if (g_9f2194 && obj == g_Player) {
-                g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 2);
+            if (g_9f2194 && obj == g_PlayerState.player) {
+                g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2);
                 if (g_Msg.len > 0)
                     NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
             }

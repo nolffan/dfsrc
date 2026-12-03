@@ -159,6 +159,7 @@ GTexture *g_MapTexture;                                      // 0x95d614
 GMaterial *g_MapMaterial;                                    // 0x95d62c
 MAPPOINT g_MapPoints[1024];                                  // 0x95d630
 int g_NumMapPoints;                                          // 0x961630
+int g_TerrainFlag;                                           // 0x961634 (main.cpp SetTerrainFlag)
 
 // 0x46b5c0: the line of the grid of the map at the world x (from y1 to
 // y2 in the view), and the label of the next line (50 m on) at its top.

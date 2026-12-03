@@ -14,6 +14,7 @@
 #include "vehicle.h"
 #include "cmap.h"
 #include "game.h"
+#include "player.h"
 
 // The message of a control (6 bytes): the soldier, the vehicle, the seat
 // and the kind (0: the controls, 1: a seat, 2: a gun).
@@ -75,7 +76,6 @@ int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d4
 int EwepLeave(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern char g_PlanNamesA[][0x20];                            // 0x624c8c
 extern char g_PlanNamesB[][0x20];                            // 0x624d2c
@@ -104,8 +104,6 @@ int g_Way6;                                                  // 0x7e74bc
 
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Unknown9d84a8;                                  // 0x9d84a8
-extern int g_PlayerFlag40;                                   // 0x96c3e4
-extern int g_PlayerFlag20;                                   // 0x96c3e8
 struct SVRPLAYER;
 extern SVRPLAYER *g_SendPlayer;                              // 0x9e479c (server.cpp)
 #define g_SendTo (*(int *)&g_SendPlayer)
@@ -242,7 +240,7 @@ void CmapSetOwner(void)
     OBJECT *sel;
 
     if (SELWAYPOINT()) {
-        g_CmapSel->unknown134 = (int)g_Player;
+        g_CmapSel->unknown134 = (int)g_PlayerState.player;
         sel = g_CmapSel;
         RemoveButtons(2);
         RemoveButtons(3);
@@ -395,7 +393,7 @@ void UseControl(OBJECT *obj, OBJECT *veh, int kind, int seat)
         AskControl(obj, veh, seat, 1);
         break;
     case 2:
-        if (obj == g_Player && (g_PlayerFlag20 || g_PlayerFlag40)) {
+        if (obj == g_PlayerState.player && (g_PlayerState.flag20 || g_PlayerState.flag40)) {
             g_Msg.len = BuildStopMsg(g_Msg.data, 0x400, 0xad);
             NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
         }
@@ -411,7 +409,7 @@ void SendControl(OBJECT *obj, OBJECT *veh, int kind)
 {
     CTRLMSG m;
 
-    if (veh && obj == g_Player) {
+    if (veh && obj == g_PlayerState.player) {
         switch (kind) {
         case 2:
             m.obj = OBJINDEX(obj);
@@ -445,7 +443,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.obj = OBJINDEX(obj);
         m.veh = OBJINDEX(veh);
         m.kind = 2;
-        if (g_Player == obj)
+        if (g_PlayerState.player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
         EwepLeave(obj, veh);
         if (g_Replay) {
@@ -485,7 +483,7 @@ void MsgTakeControl(int from, CTRLMSG *m)
     veh = OBJAT(m->veh);
     switch (m->kind) {
     case 2:
-        if (g_Player == obj)
+        if (g_PlayerState.player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
         Unknown4d43f0(obj, veh, m->seat, 1);
         break;
@@ -530,7 +528,7 @@ void MsgAskControl(int from, void *data)
 refuse:
     obj = OBJAT(m->obj);
     veh = OBJAT(m->veh);
-    if (g_Player == obj)
+    if (g_PlayerState.player == obj)
         OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
     EwepLeave(obj, veh);
     g_SendFlags = 4;
@@ -547,7 +545,7 @@ void MsgLeaveControl(int from, CTRLMSG *m)
     veh = OBJAT(m->veh);
     switch (m->kind) {
     case 2:
-        if (g_Player == obj)
+        if (g_PlayerState.player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
         EwepLeave(obj, veh);
         break;

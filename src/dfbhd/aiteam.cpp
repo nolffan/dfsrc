@@ -11,8 +11,8 @@
 #include <string>
 #include "ainode.h"
 #include "ai.h"
+#include "player.h"
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
 
@@ -408,8 +408,8 @@ inline int PlayerTeam()
 
     if (n > 0) {
         do {
-            if (g_Player && g_Player->info && g_Player->info->brain
-                && g_Player->info->brain->team == g_Teams[i])
+            if (g_PlayerState.player && g_PlayerState.player->info && g_PlayerState.player->info->brain
+                && g_PlayerState.player->info->brain->team == g_Teams[i])
                 return g_Teams[i]->id;
         } while (++i < n);
     }
@@ -441,9 +441,9 @@ void SetPlayerTeamUnknown24(int v)
         team->unknown24 = v;
         team->unknown28 = v;
         if (v)
-            TeamEvent(team, g_Player->info->brain, 0x12, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x12, 0, 0);
         else
-            TeamEvent(team, g_Player->info->brain, 0x14, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x14, 0, 0);
     }
 }
 
@@ -466,9 +466,9 @@ void SetPlayerTeamUnknown28(int v)
         if (!team->unknown24)
             team->unknown28 = v;
         if (v)
-            TeamEvent(team, g_Player->info->brain, 0x13, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x13, 0, 0);
         else
-            TeamEvent(team, g_Player->info->brain, 0x15, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x15, 0, 0);
     }
 }
 
@@ -524,17 +524,17 @@ void ThrowTeamGrenade(int mode)
         return;
     switch (mode) {
     case 0:
-        TeamEvent(team, g_Player->info->brain, 9, 0, 0);
+        TeamEvent(team, g_PlayerState.player->info->brain, 9, 0, 0);
         break;
     case 1:
-        TeamEvent(team, g_Player->info->brain, 10, 0, 0);
+        TeamEvent(team, g_PlayerState.player->info->brain, 10, 0, 0);
         break;
     }
-    aim = AimPoint(g_Player, 0, 1, 0x640000);
-    TraceAim(g_Player, &g_Player->pos, aim);
-    d.x = g_Player->pos.x - aim->x;
-    d.y = g_Player->pos.y - aim->y;
-    d.z = g_Player->pos.z - aim->z;
+    aim = AimPoint(g_PlayerState.player, 0, 1, 0x640000);
+    TraceAim(g_PlayerState.player, &g_PlayerState.player->pos, aim);
+    d.x = g_PlayerState.player->pos.x - aim->x;
+    d.y = g_PlayerState.player->pos.y - aim->y;
+    d.z = g_PlayerState.player->pos.z - aim->z;
     len = (int)sqrt((double)d.x * d.x + (double)d.y * d.y + (double)d.z * d.z);
     if (len) {
         d.x = FixedDiv(d.x, len);
@@ -602,9 +602,9 @@ void SetPlayerTeamUnknown2c(int v)
         team->unknown2c = v;
         team->unknown30 = v;
         if (v)
-            TeamEvent(team, g_Player->info->brain, 0xe, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0xe, 0, 0);
         else
-            TeamEvent(team, g_Player->info->brain, 0xf, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0xf, 0, 0);
     }
 }
 
@@ -634,9 +634,9 @@ void SetPlayerTeamUnknown30(int v)
         }
         team->unknown30 = v;
         if (v)
-            TeamEvent(team, g_Player->info->brain, 0x10, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x10, 0, 0);
         else
-            TeamEvent(team, g_Player->info->brain, 0x11, 0, 0);
+            TeamEvent(team, g_PlayerState.player->info->brain, 0x11, 0, 0);
     }
 }
 

@@ -71,7 +71,6 @@ extern unsigned int g_b5bb2c;                                // 0xb5bb2c
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
-extern int g_AnimFrame;                                      // 0xbe8b74
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern int g_DoorAnim[];                                     // 0xb5bb30
 extern MODELFNS g_ItemModelFns[];                            // 0x63b190 (itemdefs.cpp)
@@ -135,8 +134,8 @@ void DrawBuilding(GMODEL *model, int unused, OBJECT *obj)
     MATRIX r;
 
     if (model->anim.rate && &model->anim) {
-        g_AnimFrame = g_Time7c72d0 / (unsigned int)model->anim.rate;
-        g_AnimFrame %= model->anim.frames;
+        g_AnimRegs[1] = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimRegs[1] %= model->anim.frames;
     }
     if (obj->part) {
         pivot = (int *)(FIELD(obj->model->mesh, 0x4c, char *) + (unsigned char)obj->part * 0x80);
@@ -158,7 +157,7 @@ void DrawBuilding(GMODEL *model, int unused, OBJECT *obj)
             FIELD(&g_DrawMatrices[i].m[15], 0, int) = 0;
     }
     DrawModels(model, g_DrawMatrices);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x48cc90 ("ewpn"): the matrices of a gun on a vehicle: the parts 1 and
@@ -228,9 +227,9 @@ void DrawWeapon(GMODEL *model, int unused, OBJECT *obj)
             g_MuzzleFrame = 1;
     } else
         g_DrawMatrices[2].m[15] = 0.0f;
-    g_AnimFrame = g_MuzzleFrame;
+    g_AnimRegs[1] = g_MuzzleFrame;
     DrawModels(model, g_DrawMatrices);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x48cef0 ("gnrc" and others): the matrices of the parts: the matrix of
@@ -279,8 +278,8 @@ void DrawGeneric(GMODEL *model, int unused, OBJECT *obj)
     if (obj->def && FIELD(obj->def, 0x118, OBJFN))
         ((void (*)(OBJECT *))FIELD(obj->def, 0x118, OBJFN))(obj);
     if (model->anim.rate && &model->anim) {
-        g_AnimFrame = g_Time7c72d0 / (unsigned int)model->anim.rate;
-        g_AnimFrame %= model->anim.frames;
+        g_AnimRegs[1] = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimRegs[1] %= model->anim.frames;
     }
     if (!(obj->flags & 0x80000))
         FPlaceMatrix(&m, &obj->place);
@@ -298,7 +297,7 @@ void DrawGeneric(GMODEL *model, int unused, OBJECT *obj)
         DrawModels2(model, g_DrawMatrices);
     else
         DrawModels(model, g_DrawMatrices);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x48d190 ("pwp0"): all the parts with the matrix of the object.
@@ -346,8 +345,8 @@ void DrawDoor(GMODEL *model, int unused, OBJECT *obj)
 
     n = obj->def->numdoors;
     if (model->anim.rate && &model->anim) {
-        g_AnimFrame = g_Time7c72d0 / (unsigned int)model->anim.rate;
-        g_AnimFrame %= model->anim.frames;
+        g_AnimRegs[1] = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimRegs[1] %= model->anim.frames;
     }
     if (!(obj->flags & 0x80000))
         FPlaceMatrix(&m, &obj->place);
@@ -367,7 +366,7 @@ void DrawDoor(GMODEL *model, int unused, OBJECT *obj)
         DrawModels2(model, g_DrawMatrices);
     else
         DrawModels(model, g_DrawMatrices);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x48d920 ("door"): the matrices of the parts of an object with doors.

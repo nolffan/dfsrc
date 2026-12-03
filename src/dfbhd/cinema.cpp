@@ -10,6 +10,7 @@
 #include "glib.h"
 #include "tokfile.h"
 #include "render1.h"
+#include "player.h"
 
 extern "C" {
 void UnmuteSounds(void);                                     // 0x4bec50 (dbf.cpp)
@@ -22,7 +23,6 @@ extern char g_9f1f62[];                                      // 0x9f1f62
 extern unsigned char g_Unknown71816c;                        // 0x71816c
 extern int g_Unknown95bb14;                                  // 0x95bb14
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_CamMode;                                  // 0x7f2dd0
 extern PLACE g_CamPlace;                                // 0x7f2dd8
 extern int g_Unknowna033c0;                                  // 0xa033c0
@@ -103,7 +103,7 @@ void GetCinemaPlace(PLACE *place)
     if (g_CinemaCamera)
         *place = g_CinemaCameras[g_CinemaCamera].place;
     else if (!g_CamMode)
-        *place = g_Player->place;
+        *place = g_PlayerState.player->place;
     else
         *place = g_CamPlace;
 }
@@ -587,7 +587,6 @@ void ResetZoom(void);                                        // 0x4889f0 (player
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
 extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
 extern int g_Unknown9f20c8;                                  // 0x9f20c8, the detail of the particles
-extern char g_96c4b0;                                        // 0x96c4b0
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 
@@ -616,7 +615,7 @@ void RenderCinema(int target)
         SetViewMatrix((D3DXMATRIX *)&g_Camera.matrix, g_Camera.view.fov * (1.0f / 65536));
         SetParticleScale((0x10000 >> (2 - g_Unknown9f20c8)) * (1.0f / 65536));
         DrawWorld((struct RCAMERA *)&g_Camera, 0);
-        if (!g_CinemaCamera && g_CamTarget == g_Player && !g_CamMode) {
+        if (!g_CinemaCamera && g_CamTarget == g_PlayerState.player && !g_CamMode) {
             int mode1 = 0, mode2 = 0;
 
             if (IsThirdPerson()) {
@@ -627,7 +626,7 @@ void RenderCinema(int target)
                 if (mode1 || mode2)
                     goto done;
             }
-            if (!g_96c4b0)
+            if (!g_PlayerState.unknown220)
                 ResetZoom();
         }
 done:
