@@ -5,9 +5,10 @@
 #   build/link.sh          (inside the build container; `make link`)
 #
 # The output is in src/built/Release/dfbhd-link/: dfbhd.exe, dfbhd.map,
-# link.log, stubs.txt (the symbols that have a stub). It is not yet where
-# progress/targets.py looks for the game's build (src/built/Release/dfbhd/
-# dfbhd.exe): the scores still come from the objects alone.
+# link.log, stubs.txt (the symbols that have a stub), and dfbhd.exe.rsp
+# (the inputs of the link, for the scorer). progress/targets.py scores
+# dfbhd.exe from this link and its map; stubs.obj and the import
+# libraries are not scored (third_party).
 #
 # 1. The import libraries of binkw32.dll, APIClient.dll and IBrowse.dll,
 #    which no SDK has, from src/dfbhd/implib/*.def (build/mkdef.py made
@@ -65,5 +66,13 @@ if tr -d '\r' < "$OUT/link.log" | grep -qE 'LNK4006|LNK2005'; then
   echo "link.sh: a symbol is defined twice (above): two functions or globals have one name" >&2
   rc=1
 fi
-[ $rc -eq 0 ] && echo "link.sh: $OUT/dfbhd.exe ($(wc -l < "$OUT/stubs.txt") stubs)"
+# what the scorer reads (ext/tools/progress.py): the inputs of the link
+# with repository paths, beside the image and its map
+if [ $rc -eq 0 ]; then
+  # (relative to the image's directory, as the scorer reads them)
+  { tr -d '\r' < "$OBJ/dfbhd.lib.rsp" | grep -i '\.obj$' | sed 's|.*\\||; s|^|../dfbhd/|'
+    echo "stubs.obj"; for d in src/dfbhd/implib/*.def; do echo "$(basename "$d" .def).lib"; done
+  } > "$OUT/dfbhd.exe.rsp"
+  echo "link.sh: $OUT/dfbhd.exe ($(wc -l < "$OUT/stubs.txt") stubs)"
+fi
 exit $rc

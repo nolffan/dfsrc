@@ -1271,6 +1271,15 @@ make. Remove an item when it is done.
   `Destroyed(OBJECT *, int)` and 0x4a8230 `FinishObject(OBJECT *)` (both
   C linkage; the C++ declarations of the callers change). The callers
   rename theirs.
+* Since dfbhd.exe is scored from its link, 15 functions are no longer
+  identical: their code is the retail code, but a reference goes to a
+  wrong address. Examples: `altaslagl` and `altlckonoff` (keyremap.cpp)
+  both read `g_Options+0x174` (0xa3432c); retail reads 0xa3432c and
+  0xa34328. `CDataBuf::CDataBuf` reads `g_unk71e014`, which has a stub.
+  `out/work/lostcls.py` (not committed) lists them with the references.
+* Six MN2 parse messages ("Starting MN2 Parse" and the parse errors) are
+  in our image and not in retail (progress/data-known.txt). Find the
+  code that uses them; retail probably compiles it out.
 * `DrawTeamLine` (0x51a010, `scores.cpp`) changes (604 bytes, not 640)
   when declarations are added to the headers that `scores.cpp` includes,
   also declarations that it does not use (the merge of the globals, and

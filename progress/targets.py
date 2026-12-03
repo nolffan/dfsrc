@@ -85,7 +85,7 @@ TARGETS = [
     # ---- the game ------------------------------------------------------
     dict(label="dfbhd.exe", what="the game", kind="image",
          shipped=REFERENCE + "/dfbhd.exe", stem="dfbhd",
-         built="src/built/Release/dfbhd/dfbhd.exe", optional=True,
+         built="src/built/Release/dfbhd-link/dfbhd.exe", optional=True,
          # While the game does not link yet (src/dfbhd/dfbhd.dsp builds a
          # library of the objects written so far), its objects are scored
          # without a map or an image of ours.
@@ -99,7 +99,7 @@ TARGETS = [
          # D3DX: d3dxmath.obj's WithinEpsilon (0x578440) to the end of
          # inflate_fast (0x5a7f60 + 2624)
          middleware=[(0x00578440, 0x005a7f60 + D3DX_SIZE_INFLATE_FAST)],
-         third_party=["d3dx8.lib"]),
+         third_party=["d3dx8.lib", "stubs.obj", "binkw32.lib", "APIClient.lib", "IBrowse.lib"]),
     dict(label="dfbhdlc.exe", what="the game, without the in-game browser",
          kind="image",
          shipped=REFERENCE + "/dfbhdlc.exe", stem="dfbhdlc",
