@@ -35,17 +35,19 @@ struct AMMODEF {
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
     int unknown2c;                              // +0x2c
-    char unknown30[0x38 - 0x30];
+    int unknown30;                              // +0x30
+    int unknown34;                              // +0x34
     short unknown38;                            // +0x38
     short unknown3a;                            // +0x3a
     short unknown3c;                            // +0x3c
-    char unknown3e[0x44 - 0x3e];
+    short unknown3e;
+    int unknown40;                              // +0x40
     int unknown44;                              // +0x44
     int unknown48;                              // +0x48
     int unknown4c;                              // +0x4c
     int unknown50;                              // +0x50
     int unknown54;                              // +0x54
-    char unknown58[0x5c - 0x58];
+    int unknown58;                              // +0x58
     int unknown5c;                              // +0x5c
     int unknown60;                              // +0x60
     int unknown64;                              // +0x64
@@ -60,7 +62,8 @@ struct AMMODEF {
     int unknown80;                              // +0x80
     short unknown84;                            // +0x84
     unsigned short unknown86;                   // +0x86
-    char unknown88[0x90 - 0x88];
+    int unknown88;                              // +0x88
+    int unknown8c;                              // +0x8c
     int unknown90;                              // +0x90
     int unknown94;                              // +0x94, the radius of the impact light
     int unknown98;                              // +0x98

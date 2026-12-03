@@ -51,7 +51,7 @@ extern "C" {
 void DrawHeli(void);                                    // 0x434170 (airweapons.cpp)
 void DrawAIHeli(void);                                    // 0x434830 (airweapons.cpp)
 void HeliEvent(void);                                    // 0x4338c0 (airweapons.cpp)
-void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
+void HeliKey(void);                                    // 0x435120 (airweapons.cpp)
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void HeliIO(void);                                    // 0x437100 (helicopter.cpp)
 int VehicleIO(struct OBJIO *io);                             // 0x44bab0 (flares.cpp)
@@ -169,7 +169,7 @@ OBJFNS g_ObjFns[] = {                                        // 0x63b328
 
 extern "C" {
 ELEMFNS g_ElemFns[] = {                                      // 0x63b418
-    { "pilot", { (void *)Unknown435120, (void *)dplay_Nop, (void *)HeliEye } },
+    { "pilot", { (void *)HeliKey, (void *)dplay_Nop, (void *)HeliEye } },
 };
 }
 

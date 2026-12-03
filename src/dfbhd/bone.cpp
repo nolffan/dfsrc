@@ -230,6 +230,156 @@ void AnimBones(ANIM *anim, float time)
     }
 }
 
+// The key of the rotation of the channel ch of anim at the time time
+// (0..1), and in *t the time between that key and the next one. 0 when the
+// time is after the last key (*t does not change).
+inline QUAT *FindBoneKey(ANIM *anim, BONECHAN *ch, float time, float *t)
+{
+    unsigned int frame = (unsigned int)(anim->unknown0c * time);
+    float step = 1.0f / anim->unknown0c;
+    unsigned short *times = ch->times;
+    QUAT *key = ch->keys;
+    unsigned int sum = 0;
+    unsigned int j;
+    unsigned int next;
+
+    for (j = 0; j < ch->count; j++) {
+        next = *times + sum;
+        if (next > frame) {
+            *t = (time - sum * step) / (*times * step);
+            return key;
+        }
+        sum = next;
+        key++;
+        times++;
+    }
+    return 0;
+}
+
+// The point of the bone i of anim at the time time between two frames;
+// the second frame is numbones (of the first animation, a) points later.
+#define BONEPOINTAT(anim, time, i) \
+    (t = (anim)->unknown0c * (time), fr = (int)t, t -= fr, \
+     (BONEPOINT *)&(anim)->bones[(anim)->numbones] + fr * (anim)->numbones + (i))
+#define LERPPOINT(out, p, p2, t) \
+    { (out)[0] = (1.0f - (t)) * (p)->x + (t) * (p2)->x; \
+      (out)[1] = (1.0f - (t)) * (p)->y + (t) * (p2)->y; \
+      (out)[2] = (1.0f - (t)) * (p)->z + (t) * (p2)->z; }
+
+// near: the registers and the order of the four loops.
+// 0x417450: the matrices of the bones for the blend of the animation of s
+// at its time and the animation of c at its time (blend 0..1): for each
+// bone the rotations of the two animations, and between them the blend.
+// With flag 2 the points of the bones too (retail bugs: the second frame
+// of a point is numbones of the first animation later, also for the
+// second animation, and the blend of two points reads after the local).
+void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
+{
+    ANIM *a1 = s->a.anim;
+    BONECHAN *ch1 = a1->chans;
+    ANIM *a2 = c->anim;
+    BONECHAN *ch2 = a2->chans;
+    char *mats = g_BoneMatrices;
+    float *pts = (float *)g_BonePoints;
+    QUAT q1;
+    QUAT q2;
+    QUAT q;
+    unsigned int n;
+    unsigned int i;
+    QUAT *key;
+    float t;
+    int fr;
+    BONEPOINT *p;
+    BONEPOINT *p2;
+    BONEPOINT pa;
+    BONEPOINT pb;
+
+    n = a1->numbones < a2->numbones ? a1->numbones : a2->numbones;
+    if (!(a1->flags & 2) && !(a2->flags & 2)) {
+        for (i = 0; i < n; i++) {
+            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
+            key = FindBoneKey(a2, ch2, c->time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
+            QuatSlerp(&q1.x, &q2.x, blend, &q.x);
+            QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+            ch2++;
+            mats += 0x30;
+            ch1++;
+        }
+    } else if ((a1->flags & 2) && !(a2->flags & 2)) {
+        for (i = 0; i < n; i++) {
+            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
+            key = FindBoneKey(a2, ch2, c->time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
+            QuatSlerp(&q1.x, &q2.x, blend, &q.x);
+            QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+            if (a1->flags & 2) {
+                p = BONEPOINTAT(a1, s->a.time, i);
+                if (p) {
+                    p2 = p + a1->numbones;
+                    LERPPOINT(pts, p, p2, t);
+                }
+            }
+            ch2++;
+            mats += 0x30;
+            pts += 3;
+            ch1++;
+        }
+    } else if (!(a1->flags & 2)) {
+        for (i = 0; i < n; i++) {
+            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
+            key = FindBoneKey(a2, ch2, c->time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
+            QuatSlerp(&q1.x, &q2.x, blend, &q.x);
+            QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+            if (a2->flags & 2) {
+                p = BONEPOINTAT(a2, c->time, i);
+                if (p) {
+                    p2 = p + a1->numbones;
+                    LERPPOINT(pts, p, p2, t);
+                }
+            }
+            ch2++;
+            mats += 0x30;
+            pts += 3;
+            ch1++;
+        }
+    } else {
+        for (i = 0; i < n; i++) {
+            key = FindBoneKey(a1, ch1, s->a.time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q1.x);
+            key = FindBoneKey(a2, ch2, c->time, &t);
+            QuatSlerp(&key[0].x, &key[1].x, t, &q2.x);
+            QuatSlerp(&q1.x, &q2.x, blend, &q.x);
+            QuatToMatrix3(&q.x, (MATRIX3F *)mats);
+            if (a1->flags & 2) {
+                p = BONEPOINTAT(a1, s->a.time, i);
+                if (p) {
+                    p2 = p + a1->numbones;
+                    LERPPOINT(&pa.x, p, p2, t);
+                    if (a2->flags & 2) {
+                        p = BONEPOINTAT(a2, c->time, i);
+                        if (p) {
+                            p2 = p + a1->numbones;
+                            LERPPOINT(&pb.x, p, p2, t);
+                            p = &pa;
+                            p2 = &pb + a1->numbones;
+                            LERPPOINT(pts, p, p2, blend);
+                        }
+                    }
+                }
+            }
+            ch2++;
+            mats += 0x30;
+            pts += 3;
+            ch1++;
+        }
+    }
+}
+
 // near: the scheduling of two loads (the same size).
 // 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
 // the animation).

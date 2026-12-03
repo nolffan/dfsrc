@@ -1201,7 +1201,7 @@ float _AITeamTaskAutoAttackRoom::Priority()
 }
 
 // near: the order of the blocks (as _AITeamTaskAttackRoom::Update).
-// 0x40c580 (0x40c9bd is a part of it): the members attack the room that
+// 0x40c580 (0x40c9bd is its catch block): the members attack the room that
 // the leader entered: state 0 frees the entry nodes (kind 6); state 1 makes
 // the second member throw grenades at the grenade nodes (kind 8) while the
 // others follow him; state 2 waits for the throw, then guards for 5
@@ -1280,23 +1280,31 @@ int _AITeamTaskAutoAttackRoom::Update()
         unknown58 = 2;
         break;
     case 2:
-        t = brain->task;
-        if (t && !_stricmp(t->GetName(), "_AITaskThrowGrenade"))
-            return 0;
-        if (!unknownb0.v[0]) {
-            brain->SetTask(new _AITaskGuard(brain, &pos));
-            unknownb0.v[0] = g_Frame + 0x136;
-            if (lobj->flags & 1) {
-                TeamEvent(team, brain, 0x18, 0, 0);
+        try {
+            t = brain->task;
+            if (t && !_stricmp(t->GetName(), "_AITaskThrowGrenade"))
+                return 0;
+            if (!unknownb0.v[0]) {
+                brain->SetTask(new _AITaskGuard(brain, &pos));
+                unknownb0.v[0] = g_Frame + 0x136;
+                if (lobj->flags & 1) {
+                    TeamEvent(team, brain, 0x18, 0, 0);
+                    return 0;
+                }
+            } else if ((unsigned int)unknownb0.v[0] < (unsigned int)g_Frame) {
+                brain->obj->info->flags &= ~1;
+                brain->obj->flags &= ~0x100000;
+                brain->obj->flags |= 0x200000;
+                unknown58 = 3;
+                brain->ClearTask();
                 return 0;
             }
-        } else if ((unsigned int)unknownb0.v[0] < (unsigned int)g_Frame) {
-            brain->obj->info->flags &= ~1;
-            brain->obj->flags &= ~0x100000;
-            brain->obj->flags |= 0x200000;
-            unknown58 = 3;
-            brain->ClearTask();
-            return 0;
+        } catch (...) {
+            // The task of the thrower is not valid: wait as above.
+            if (!unknownb0.v[0])
+                unknownb0.v[0] = g_Frame + 0x136;
+            else if ((unsigned int)unknownb0.v[0] < (unsigned int)g_Frame)
+                unknown58 = 3;
         }
         break;
     case 3:

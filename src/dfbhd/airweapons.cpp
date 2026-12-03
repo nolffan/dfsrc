@@ -1319,6 +1319,320 @@ extern struct MAPHEADER g_MapHeader;                         // 0x715698 (items.
 #define g_MapLoadout ((char *)&g_MapHeader + 0x74)           // 0x71570c, the loadout of the map
 #define PLAYER_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
 
+// The keys and the axes of the controls (overlay.cpp's .bss, not defined
+// yet).
+extern int g_872360;                                         // 0x872360, the keys
+extern int g_872364;                                         // 0x872364
+extern int g_ControlKeys;                                    // 0x87236c
+extern short g_872384;                                       // 0x872384
+extern short g_872386;                                       // 0x872386
+extern short g_872388;                                       // 0x872388
+extern short g_87238a;                                       // 0x87238a
+extern short g_87238e;                                       // 0x87238e
+extern short g_872390;                                       // 0x872390
+extern short g_872392;                                       // 0x872392
+extern int g_Unknown9f2124;                                  // 0x9f2124 (hud.cpp)
+extern "C++" int g_DebugFlags;                               // 0x9f3718
+extern int g_9f2170;                                         // 0x9f2170
+extern "C" {
+int GetState4(void);                                         // 0x425830 (clientovr.cpp)
+void SetHudItems(int bit);                                   // 0x50ae50
+void SetStrikesLeft(int unused, int n);                      // 0x4ab690
+int OpenWingmanMenu(OBJECT *obj);                            // 0x4ceb60 (wingman.cpp)
+void HeliNextTarget(OBJECT *obj);                            // 0x43aa70 (helicopter.cpp)
+void ClearKills(OBJECT *obj);                                // 0x43ac90 (helicopter.cpp)
+int ControlLine(struct TOKENS *tokens, int line);            // 0x435e60 (helicopter.cpp)
+int ParseTextFile(char *file, int (*fn)(struct TOKENS *tokens, int line)); // 0x4c63f0
+void Report(char *text, int color, int time);                // 0x462eb0
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+}
+
+// near: the registers and the order of the blocks.
+// 0x435120: a command of the player's helicopter (the keys and the axes of
+// the controls; a is the value of an axis, b of the other axes, d the
+// direction of the wheel). Returns 1 when it uses the command.
+extern "C" int HeliKey(int cmd, int a, int b, int c, int d)
+{
+    OBJECT *obj = g_PlayerState.player;
+    int r = 0;
+    int *f = &OBJF(obj, int, 0x18c);
+    int fl;
+
+    switch (cmd) {
+    case 0x1b:
+        if (++g_Unknown9f2124 > 3)
+            g_Unknown9f2124 = 0;
+        SetHudItems(g_Unknown9f2124);
+        r = 1;
+        break;
+    case 0x78:
+        DefaultLoadout(obj, a);
+        LimitLoadout(g_PlayerState.player);
+        r = 1;
+        break;
+    case 0x79:
+        g_DebugFlags ^= 0x100;
+        if (g_DebugFlags & 0x100)
+            Report(MenuText("Misc", "STRMISC26"), -1, 0x3a2);
+        r = 1;
+        break;
+    case 0x7a:
+        obj->health = 0x4000;
+        r = 1;
+        break;
+    case 0x7b:
+        g_DebugFlags ^= 0x800;
+        r = 1;
+        break;
+    case 0x7c:
+        SetStrikesLeft(1, 8);
+        r = 1;
+        break;
+    case 0x95:
+        if (!GetState4())
+            Fire(&g_HeliWeapon);
+        r = 1;
+        break;
+    case 0x11:
+        g_9f212c ^= 2;
+        r = 1;
+        break;
+    case 0x99:
+        if (!GetState4()) {
+            g_872360 |= 0x200;
+            g_ControlKeys |= 0x2000;
+        }
+        r = 1;
+        break;
+    case 0xfc:
+        if (GetState4()) {
+            if (*f & 0x10000)
+                g_872364 |= 0x10;
+        } else if (*f & 0x10000)
+            g_872364 |= 0x10;
+        r = 1;
+        break;
+    case 0xfb:
+        if (!GetState4() && !(*f & 0x10000))
+            g_872364 |= 0x20;
+        r = 1;
+        break;
+    case 0xc9:
+    case 0xca:
+    case 0xcb:
+    case 0xcc:
+    case 0xcd:
+        SelectHeliWeapon(cmd - 0xc8, 1);
+        g_ControlKeys |= 1 << (cmd - 0xb9);
+        r = 1;
+        break;
+    case 0xce:
+        if (HasWingmen()) {
+            SelectHeliWeapon(cmd - 0xc8, 1);
+            g_ControlKeys |= 1 << (cmd - 0xb9);
+        }
+        break;
+    case 0xcf:
+        if (HasWingmen()) {
+            OpenWingmanMenu(g_PlayerState.player);
+            g_ControlKeys |= 1 << (cmd - 0xb9);
+        }
+        r = 1;
+        break;
+    case 0xd3:
+        if (d)
+            NextHeliWeapon(obj, -1);
+        else
+            NextHeliWeapon(obj, 1);
+        r = 1;
+        break;
+    case 0xaf:
+        g_872392 = -a;
+        r = 1;
+        break;
+    case 0xa5:
+        g_872390 = -a;
+        r = 1;
+        break;
+    case 0xa4:
+        g_872390 = a;
+        r = 1;
+        break;
+    case 0xe8:
+        g_TargetKind = g_TargetKind == 4 ? 6 : 4;
+        r = 1;
+        break;
+    case 0xe9:
+        g_9f2170 ^= 1;
+        r = 1;
+        break;
+    case 0xe6:
+        HeliNextTarget(obj);
+        g_ControlKeys |= 0x20000000;
+        r = 1;
+        break;
+    case 0xe7:
+        ClearKills(obj);
+        r = 1;
+        break;
+    case 0xfd:
+        if (!GetState4()) {
+            fl = *f;
+            if (!(fl & 0x10000) || !(fl & 8))
+                g_872364 |= 0x40;
+        }
+        r = 1;
+        break;
+    case 0x111:
+        if (!GetState4())
+            Fire(&g_HeliFlare);
+        r = 1;
+        break;
+    case 0x10e:
+        g_872360 |= 0x10;
+        r = 1;
+        break;
+    case 0x10f:
+        if (!GetState4()) {
+            g_87238c -= 0x80;
+            if (g_87238c < -0x3ff)
+                g_87238c = -0x3ff;
+            g_872360 |= 0x100;
+            g_87238a = g_87238c;
+            if (!(*f & 0x10))
+                g_872364 |= 0x10;
+        }
+        r = 1;
+        break;
+    case 0x110:
+        if (!GetState4()) {
+            g_87238c += 0x80;
+            if (g_87238c > 0x3ff)
+                g_87238c = 0x3ff;
+            g_87238a = g_87238c;
+            g_872360 |= 0x100;
+        }
+        r = 1;
+        break;
+    case 0x101:
+        if (!GetState4()) {
+            g_872360 |= 0xb;
+            g_ControlKeys |= 0x8000;
+        }
+        r = 1;
+        break;
+    case 0x102:
+        if (!GetState4()) {
+            g_872360 |= 0xc;
+            g_ControlKeys |= 0x4000;
+            if (!(*f & 0x10))
+                g_872364 |= 0x10;
+        }
+        r = 1;
+        break;
+    case 0xfe:
+        if (!GetState4()) {
+            g_872360 |= 0xd;
+            g_ControlKeys |= 0x400;
+            if (!(*f & 0x10))
+                g_872364 |= 0x10;
+        }
+        r = 1;
+        break;
+    case 0xff:
+        if (!GetState4()) {
+            g_872360 |= 0xe;
+            g_ControlKeys |= 0x800;
+            if (!(*f & 0x10))
+                g_872364 |= 0x10;
+        }
+        r = 1;
+        break;
+    case 0x100:
+        if (!GetState4()) {
+            g_872360 |= 0xf;
+            g_ControlKeys |= 0x1000;
+            if (!(*f & 0x10))
+                g_872364 |= 0x10;
+        }
+        r = 1;
+        break;
+    case 0x112:
+        if (!GetState4())
+            g_872364 |= 0x80;
+        r = 1;
+        break;
+    case 0x12b:
+        ParseTextFile("c4ctrl.cfg", ControlLine);
+        r = 1;
+        break;
+    case 0x103:
+        if (!GetState4())
+            g_872384 = b;
+        r = 1;
+        break;
+    case 0x104:
+        if (!GetState4())
+            g_872384 = -b;
+        r = 1;
+        break;
+    case 0x106:
+        if (!GetState4())
+            g_872388 = b;
+        r = 1;
+        break;
+    case 0x105:
+        if (!GetState4())
+            g_872388 = -b;
+        r = 1;
+        break;
+    case 0x107:
+        if (!GetState4())
+            g_87238e = b;
+        r = 1;
+        break;
+    case 0x108:
+        if (!GetState4())
+            g_87238e = -b;
+        r = 1;
+        break;
+    case 0x109:
+        if (!GetState4() && g_872384 == r)
+            g_872384 = a;
+        r = 1;
+        break;
+    case 0x10c:
+        if (!GetState4()) {
+            g_872360 |= 0x100;
+            g_87238a = a;
+            g_87238c = r;
+        }
+        r = 1;
+        break;
+    case 0x10d:
+        if (!GetState4()) {
+            g_872360 |= 0x40;
+            g_872388 = a;
+        }
+        r = 1;
+        break;
+    case 0x10b:
+        if (!GetState4()) {
+            r = 1;
+            g_87238e = -a;
+        }
+        break;
+    case 0x10a:
+        if (!GetState4()) {
+            g_872360 |= 0x40;
+            g_872386 = a;
+        }
+        r = 1;
+        break;
+    }
+    return r;
+}
+
 // near: retail sets its zero register (edi) before the first store.
 // 0x435a70: starts a helicopter: its flags, its gear and doors down and
 // closed, the loadout (the .ldo file of the map for the player's), the
