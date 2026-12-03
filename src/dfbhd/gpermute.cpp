@@ -696,6 +696,309 @@ GPERMDATA *MakePermutation(DWORD blend)
     return &s;
 }
 
+// 0x5b3770. The stage descriptor of a blend with an alpha mode (see
+// FindAlphaPermutation): a forced one (GHW::m_pForced: "DS" two stages,
+// "DC" three stages), else the first combination of the modes of two
+// stages (not on the cards of GHW::m_6c; alpha 7 and 8 change the colour
+// of the second stage, flag 0x2000 adds a third stage, flag 0x1000 takes
+// the first combination), else of three stages (with a pass count of 1),
+// again with any result after the first time. Alpha 6 tries two and three
+// stages of its own. The value of the descriptor keeps the combination.
+// near: retail is 197 bytes larger (the stack slots of the counters, the
+// returns of the values) and keeps m_pForced in ebx.
+GPERMDATA *MakeAlphaPermutation(DWORD blend, int alpha)
+{
+    static GPERMSTATIC s;
+    GFORCEDPERM *f;
+    DWORD passes;
+    DWORD mask, color1, alpha0, m, code, a2, m8, m4;
+    int pass, i, j, k, l, n, o, p;
+    int lastI, lastJ, lastK, lastL, lastN, lastO, lastP;
+    int done, has2000;
+
+    f = g_Ghw.m_pForced;
+    memset(&s, 0, sizeof(GPERMDATA));
+    mask = 0xfff7ffff;
+    done = 0;
+    if (alpha == 6) {
+        if (!g_Ghw.m_6c) {
+            s.color[0] = 2;
+            if (!(blend & 0x400)) {
+                alpha0 = 0x400;
+                mask = blend;
+            } else {
+                alpha0 = blend & 0xfff7ffff;
+                mask = 0xe00;
+            }
+            for (pass = 0; pass < 2; pass++) {
+                i = 0;
+                do {
+                    lastI = GetOverridePermutation(blend, &s, i);
+                    j = 0;
+                    do {
+                        lastJ = GetColorPermutation(0xd0, &s, 0, j);
+                        k = 0;
+                        do {
+                            lastK = GetAlphaPermutation(alpha0, &s, 0, k);
+                            l = 0;
+                            do {
+                                lastL = GetColorPermutation(0xe0, &s, 1, l);
+                                n = 0;
+                                do {
+                                    lastN = GetAlphaPermutation(mask, &s, 1, n);
+                                    SelectPermutation(&s);
+                                    if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0) {
+                                        s.value = (((i * 16 + j) * 16 + k) * 16 + l) * 16 + n;
+                                        return &s;
+                                    }
+                                    n++;
+                                } while (!lastN);
+                                l++;
+                            } while (!lastL);
+                            k++;
+                        } while (!lastK);
+                        j++;
+                    } while (!lastJ);
+                    i++;
+                } while (!lastI);
+            }
+        }
+        s.color[0] = 3;
+        for (pass = 0; pass < 2; pass++) {
+            i = 0;
+            do {
+                lastI = GetOverridePermutation(blend, &s, i);
+                j = 0;
+                do {
+                    lastJ = GetColorPermutation(0x30, &s, 0, j);
+                    k = 0;
+                    do {
+                        lastK = GetAlphaPermutation(0x400, &s, 0, k);
+                        l = 0;
+                        do {
+                            lastL = GetColorPermutation(0xe0, &s, 1, l);
+                            n = 0;
+                            do {
+                                lastN = GetAlphaPermutation(0xe00, &s, 1, n);
+                                o = 0;
+                                do {
+                                    lastO = GetColorPermutation(blend, &s, 2, o);
+                                    p = 0;
+                                    do {
+                                        lastP = GetAlphaPermutation(blend & 0xfff7ffff, &s, 2, p);
+                                        g_Ghw.m_Dirty = 1;
+                                        SelectPermutation(&s);
+                                        if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0) {
+                                            s.value = (((((i * 16 + j) * 16 + k) * 16 + l) * 16
+                                                        + n) * 16 + o) * 16 + p;
+                                            return &s;
+                                        }
+                                        p++;
+                                    } while (!lastP);
+                                    o++;
+                                } while (!lastO);
+                                n++;
+                            } while (!lastN);
+                            l++;
+                        } while (!lastL);
+                        k++;
+                    } while (!lastK);
+                    j++;
+                } while (!lastJ);
+                i++;
+            } while (!lastI);
+        }
+        s.color[0] = 1;
+        GetColorPermutation(blend, &s, 0, 0);
+        GetOverridePermutation(blend, &s, 0);
+        GetAlphaPermutation(blend, &s, 0, 0);
+        SelectPermutation(&s);
+        s.value = 0;
+        return &s;
+    }
+    if (f) {
+        for (; f->blend != 0xffffffff; f++) {
+            if (f->blend == (blend & 0xfff7ffff) && f->m_0) {
+                m = f->modes;
+                if (!f->m_4) {
+                    g_Ghw.Log("Forced Permutation Match DS\n");
+                    GetOverridePermutation(blend, &s, (m >> 16) & 0xf);
+                    GetColorPermutation(blend, &s, 0, (m >> 12) & 0xf);
+                    GetAlphaPermutation(f->blend & blend & 0x80000 ? blend : blend & 0xfff7ffff,
+                                        &s, 0, (m >> 8) & 0xf);
+                    GetColorPermutation((blend & 0xf0) == 0x20 ? 0xffffffff : 0xf0, &s, 1,
+                                        (m >> 4) & 0xf);
+                    GetAlphaPermutation(0xf00, &s, 1, m & 0xf);
+                } else {
+                    g_Ghw.Log("Forced Permutation Match DC\n");
+                    GetOverridePermutation(blend, &s, (m >> 24) & 0xf);
+                    GetColorPermutation(0x30, &s, 0, (m >> 20) & 0xf);
+                    GetAlphaPermutation(0x400, &s, 0, (m >> 16) & 0xf);
+                    GetColorPermutation(0xf0, &s, 1, (m >> 12) & 0xf);
+                    GetAlphaPermutation(0xf00, &s, 1, (m >> 8) & 0xf);
+                    GetColorPermutation(blend, &s, 2, (m >> 4) & 0xf);
+                    GetAlphaPermutation(blend & 0xfff7ffff, &s, 2, m & 0xf);
+                }
+                SelectPermutation(&s);
+                s.value = m;
+                return &s;
+            }
+        }
+    }
+    for (;;) {
+        if (!g_Ghw.m_6c) {
+            color1 = 0xffffffff;
+            mask = 0xffffffff;
+            s.color[0] = 2;
+            if (alpha == 7) {
+                color1 = blend + 0x80000000;
+            } else if (alpha != 8) {
+                if ((blend & 0xf0) == 0x60)
+                    color1 = 0x60;
+                else
+                    color1 = (blend & 0xf0) == 0x20 ? 0xffffffff : 0xf0;
+            }
+            has2000 = blend & 0x2000;
+            for (pass = 0; pass < 2; pass++) {
+                i = 0;
+                do {
+                    lastI = GetOverridePermutation(blend, &s, i);
+                    j = 0;
+                    do {
+                        lastJ = GetColorPermutation(blend, &s, 0, j);
+                        k = 0;
+                        do {
+                            if (!has2000) {
+                                if (pass == 1 && g_Ghw.m_bColor32)
+                                    a2 = blend;
+                                else
+                                    a2 = blend & 0xfff7ffff;
+                            } else if (pass == 1 && g_Ghw.m_bColor32) {
+                                a2 = 0x2000;
+                            } else {
+                                a2 = 0x2000;
+                            }
+                            lastK = GetAlphaPermutation(a2, &s, 0, k);
+                            l = 0;
+                            do {
+                                lastL = GetColorPermutation(color1, &s, 1, l);
+                                n = 0;
+                                do {
+                                    if (pass == 0 && g_Ghw.m_bColor32)
+                                        a2 = (blend & 0x80000) + 0xf00;
+                                    else
+                                        a2 = 0xf00;
+                                    lastN = GetAlphaPermutation(a2, &s, 1, n);
+                                    code = i * 0x10000 + j * 0x1000 + k * 0x100 + l * 0x10 + n;
+                                    if (!has2000) {
+                                        if (blend & 0x1000) {
+                                            s.color[0] = 2;
+                                            GetAlphaPermutation(0x1000, &s, 1, 0);
+                                            SelectPermutation(&s);
+                                            s.value = code;
+                                            return &s;
+                                        }
+                                        SelectPermutation(&s);
+                                        if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0 || done) {
+                                            if (g_Ghw.m_70) {
+                                                if (s.stage1.state[6] == 1)
+                                                    passes = 0xffffffff;
+                                                if (s.stage1.state[2] == 1)
+                                                    passes = 0xffffffff;
+                                            }
+                                            if (passes != 0xffffffff || done) {
+                                                s.value = code;
+                                                return &s;
+                                            }
+                                        }
+                                    } else {
+                                        s.color[0] = 3;
+                                        o = 0;
+                                        do {
+                                            lastO = GetAlphaPermutation(0x2000, &s, 2, o);
+                                            p = 0;
+                                            do {
+                                                lastP = GetColorPermutation(0xffffffff, &s, 2, p);
+                                                SelectPermutation(&s);
+                                                if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0
+                                                    || done) {
+                                                    s.value = code;
+                                                    return &s;
+                                                }
+                                                p++;
+                                            } while (!lastP);
+                                            o++;
+                                        } while (!lastO);
+                                    }
+                                    n++;
+                                } while (!lastN);
+                                l++;
+                            } while (!lastL);
+                            k++;
+                        } while (!lastK);
+                        j++;
+                    } while (!lastJ);
+                    i++;
+                } while (!lastI);
+            }
+        }
+        has2000 = blend & 0x2000;
+        s.color[0] = 3;
+        m8 = mask & 0xf00;
+        m4 = mask & blend;
+        for (pass = 0; pass < 2; pass++) {
+            i = 0;
+            do {
+                lastI = GetOverridePermutation(blend, &s, i);
+                j = 0;
+                do {
+                    lastJ = GetColorPermutation(0x30, &s, 0, j);
+                    k = 0;
+                    do {
+                        lastK = GetAlphaPermutation(has2000 ? 0x80000001 : 0x400, &s, 0, k);
+                        l = 0;
+                        do {
+                            lastL = GetColorPermutation(0xf0, &s, 1, l);
+                            n = 0;
+                            do {
+                                lastN = GetAlphaPermutation(m8, &s, 1, n);
+                                o = 0;
+                                do {
+                                    lastO = GetColorPermutation(blend, &s, 2, o);
+                                    p = 0;
+                                    do {
+                                        lastP = GetAlphaPermutation(m4, &s, 2, p);
+                                        g_Ghw.m_Dirty = 1;
+                                        SelectPermutation(&s);
+                                        if (g_Ghw.m_pDevice->ValidateDevice(&passes) == 0) {
+                                            if (g_Ghw.m_70 && s.stage1.state[6] == 1) {
+                                                passes = 0xffffffff;
+                                            } else if (passes == 1) {
+                                                s.value = i * 0x1000000 + j * 0x100000
+                                                        + k * 0x10000 + l * 0x1000 + n * 0x100
+                                                        + o * 0x10 + p;
+                                                return &s;
+                                            }
+                                        }
+                                        p++;
+                                    } while (!lastP);
+                                    o++;
+                                } while (!lastO);
+                                n++;
+                            } while (!lastN);
+                            l++;
+                        } while (!lastL);
+                        k++;
+                    } while (!lastK);
+                    j++;
+                } while (!lastJ);
+                i++;
+            } while (!lastI);
+        }
+        done = 1;
+    }
+}
+
 // 0x5b4410. The colour operation and arguments of the stage for the mode of the
 // blend (bits 4..7; blend -1: a plain texture) and its alternative n
 // (state 0: the operation, 2 and 3: the arguments; arg is the texture

@@ -39,7 +39,10 @@ struct GCARDFIX {
     GMODEFIX *modes;
 };
 
+D3DADAPTER_IDENTIFIER8 g_DriverId;      // 0xe9c5d8: of adapter m_Adapter (SetWorkarounds)
+char g_TexMemLine[256];                 // 0xe9ca04
 int g_LogOpen;                          // 0xe9cb04
+char g_InitLine[256];                   // 0xe9cb08
 D3DADAPTER_IDENTIFIER8 g_AdapterInfoId; // 0xe9cc08
 char g_AdapterName[1024];               // 0xe9d864
 D3DADAPTER_IDENTIFIER8 g_AdapterNameId; // 0xe9dc68
@@ -103,7 +106,52 @@ GDISPFMT g_Fmt16[10] = {                // 0x65c0a0
     {D3DFMT_X4R4G4B4, D3DFMT_X4R4G4B4, D3DFMT_D15S1, 1, 1},
 };
 int g_NumFmt16 = 10;                    // 0x65c168
-// Todo: 0x65c16c..0x65c330 (the table of 0x5b09b0).
+int g_unk65c16c = 0;                    // 0x65c16c
+
+// The GUIDs of the drivers (D3DADAPTER_IDENTIFIER8::DeviceIdentifier) that
+// GHW::SetWorkarounds knows: four Voodoo drivers, NVIDIA drivers for the
+// devices 0x20, 0x28 and 0x100..0x103, and a 3dfx driver that does not
+// give the vendor of the card.
+GUID g_GuidVoodoo2a = {0xd7b71cfa, 0x4342, 0x11cf, {0x7d, 0x63, 0x01, 0x20, 0xa7, 0xc2, 0xc9, 0x35}};  // 0x65c170
+GUID g_GuidVoodoo2b = {0xd7b71cfa, 0x4342, 0x11cf, {0xcf, 0x67, 0x01, 0x20, 0xa6, 0xc2, 0xc9, 0x35}};  // 0x65c180
+GUID g_GuidVoodoo2c = {0xd7b71cfa, 0x4342, 0x11cf, {0x7d, 0x63, 0x01, 0x20, 0xa5, 0xc2, 0xc9, 0x35}};  // 0x65c190
+GUID g_GuidVoodoo2d = {0xd7b71cfa, 0x4342, 0x11cf, {0xee, 0x62, 0x01, 0x20, 0xa6, 0xc2, 0xc9, 0x35}};  // 0x65c1a0
+GUID g_GuidNv20 = {0xd7b71e3e, 0x4360, 0x11cf, {0xdd, 0x73, 0x51, 0x25, 0xa6, 0xc2, 0xc9, 0x35}};  // 0x65c1b0
+GUID g_GuidNv28 = {0xd7b71e3e, 0x4368, 0x11cf, {0xb0, 0x72, 0x03, 0x6a, 0xb5, 0xc2, 0xc9, 0x35}};  // 0x65c1c0
+GUID g_GuidUnk1d0 = {0xd7b78e66, 0x3261, 0x11cf, {0x56, 0xe9, 0x20, 0x51, 0xa0, 0xc2, 0xc9, 0x35}};  // 0x65c1d0
+GUID g_GuidUnk1e0 = {0xd7b78e66, 0x3265, 0x11cf, {0x93, 0x79, 0x15, 0xa0, 0xa0, 0xc2, 0xc9, 0x35}};  // 0x65c1e0
+GUID g_GuidNv100 = {0xd7b71e3e, 0x4240, 0x11cf, {0x1f, 0x77, 0x20, 0x70, 0xbf, 0xc2, 0xcd, 0x35}};  // 0x65c1f0
+GUID g_Guid3dfx = {0xd7b70ee0, 0x4340, 0x11cf, {0x7d, 0x63, 0x01, 0x20, 0xa5, 0xc2, 0xc9, 0x35}};  // 0x65c200
+
+// The permutations that some cards must use for some blends (GHW::m_pForced).
+GFORCEDPERM g_ForcedVoodoo3[] = {       // 0x65c210
+    {0, 0, 0x631, 0x30},
+    {-1, -1, 0xffffffff, 0xffffffff},
+};
+GFORCEDPERM g_ForcedVoodoo2[] = {       // 0x65c230
+    {0, 0, 0x631, 0x30},
+    {-1, -1, 0xffffffff, 0xffffffff},
+};
+GFORCEDPERM g_ForcedVoodoo2Old[] = {    // 0x65c250: the older drivers
+    {0, 0, 0x631, 0x30},
+    {1, 1, 0x600, 0x321000},
+    {1, 1, 0x650, 0x321000},
+    {-1, -1, 0xffffffff, 0xffffffff},
+};
+GFORCEDPERM g_ForcedRage[] = {          // 0x65c290
+    {1, 0, 0x80600, 0x3011},
+    {1, 0, 0x80650, 0x3011},
+    {1, 0, 0x600, 0x3011},
+    {1, 0, 0x650, 0x3011},
+    {1, 0, 0x601, 0x3011},
+    {1, 0, 0x651, 0x3011},
+    {-1, -1, 0xffffffff, 0xffffffff},
+};
+GFORCEDPERM g_ForcedTristrip[] = {      // 0x65c300
+    {0, 0, 0x251, 8},
+    {0, 0, 0x231, 8},
+    {-1, -1, 0xffffffff, 0xffffffff},
+};
 
 // The display modes of the cards with known problems.
 GMODEFIX g_ModeFix0[] = {                 // 0x65c330
@@ -320,6 +368,170 @@ int GHW::GetAdapterInfo(unsigned n, void *guid)
     return 0;
 }
 
+// 0x5b0050. Makes the device: the window (windowed: the depth of the
+// desktop is the mode), the first combination of formats of the mode that
+// the adapter takes (else the next smaller mode), the multisampling, the
+// swap effect, then the workarounds of the card and the log of its caps.
+// a is not used; depth 0 is "NoZ" in the log. The test of the adapter
+// takes adapter == m_NumAdapters (see RETAIL_BUGS.md).
+// near: registers (retail keeps the adapter in ebp, the count in ebx and
+// the index on the stack).
+int GHW::Init(int a, HWND hwnd, int adapter, int width, int height, int depth,
+              int windowed, int mode, int aa)
+{
+    char line[1024];
+    D3DCAPS8 dc;
+    GHWCAPS caps;
+    GDISPFMT *tbl;
+    GDISPFMT *f;
+    const char *win;
+    const char *z;
+    HDC dc2;
+    HRESULT hr;
+    int n, i, sel, modes;
+
+    if (m_pDevice)
+        return 0xffff8000;
+    if (!m_pD3D)
+        return 0xffff8003;
+    if ((unsigned)adapter > m_NumAdapters)
+        return 0xffff0100;
+    if (windowed) {
+        dc2 = GetDC(hwnd);
+        mode = GetDeviceCaps(dc2, BITSPIXEL);
+        ReleaseDC(hwnd, dc2);
+        win = "Windowed";
+    } else {
+        win = "Fullscreen";
+    }
+    z = depth ? "" : "NoZ";
+    sprintf(g_InitLine, "CreateDevice:  device:%ld   %ldx%ld  %s  %s  %s  aa%ld\n", adapter,
+            width, height, z, win, Ghw_DepthModeName(mode), aa);
+    Log(g_InitLine);
+    if (aa == 1)
+        aa = 0;
+    memset(&dc, 0, sizeof(dc));
+    m_pD3D->GetDeviceCaps(adapter, g_DevType, &dc);
+    if (!(dc.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) && (unsigned)width > 1024 && !windowed)
+        return -1;
+    for (;;) {
+        if (mode == 1 || mode == 0x10) {
+            tbl = g_Fmt16;
+            n = g_NumFmt16;
+        } else if (mode == 2) {
+            tbl = g_Fmt16Deep;
+            n = g_NumFmt16Deep;
+        } else if (mode == 3 || mode == 0x20) {
+            tbl = g_Fmt32;
+            n = g_NumFmt32;
+        } else {
+            return 0xffff0100;
+        }
+        sel = -1;
+        for (i = 0; i < n; i++) {
+            f = &tbl[i];
+            if (windowed && !f->opaque)
+                continue;
+            sprintf(g_InitLine, "Testing display format:   %s  %s  %s\n",
+                    Ghw_FormatName(f->display), Ghw_FormatName(f->back),
+                    Ghw_FormatName(f->depth));
+            Log(g_InitLine);
+            if (m_pD3D->CheckDeviceType(adapter, g_DevType, f->display, f->back, windowed) >= 0
+                && m_pD3D->CheckDeviceFormat(adapter, g_DevType, f->display, D3DUSAGE_DEPTHSTENCIL,
+                                             D3DRTYPE_SURFACE, f->depth) >= 0
+                && m_pD3D->CheckDepthStencilMatch(adapter, g_DevType, f->display, f->back,
+                                                  f->depth) >= 0) {
+                sel = i;
+                break;
+            }
+        }
+        if (sel != -1)
+            break;
+        switch (mode) {
+        case 3:
+        case 0x20:
+            mode = 2;
+            break;
+        case 2:
+            mode = 1;
+            break;
+        case 1:
+        case 0x10:
+            Log("Unable to find any valid display combinations\n");
+            return -1;
+        }
+    }
+    Log("Found valid display combination\n");
+    memset(&m_pp, 0, sizeof(m_pp));
+    f = &tbl[sel];
+    m_pp.BackBufferWidth = width;
+    m_pp.BackBufferHeight = height;
+    m_pp.BackBufferFormat = f->back;
+    m_pp.BackBufferCount = 1;
+    m_pp.hDeviceWindow = hwnd;
+    m_pp.Windowed = windowed;
+    m_pp.EnableAutoDepthStencil = TRUE;
+    m_pp.AutoDepthStencilFormat = f->depth;
+    CheckAAModes(&modes);
+    if (modes)
+        modes |= 2;
+    if (modes & (1 << aa))
+        m_pp.MultiSampleType = (D3DMULTISAMPLE_TYPE)aa;
+    else
+        m_pp.MultiSampleType = D3DMULTISAMPLE_NONE;
+    if (windowed) {
+        if (!m_pp.MultiSampleType)
+            m_pp.SwapEffect = D3DSWAPEFFECT_COPY;
+        else
+            m_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    } else {
+        m_pp.SwapEffect = D3DSWAPEFFECT_FLIP;
+        m_pp.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+        m_pp.SwapEffect = D3DSWAPEFFECT_DISCARD;
+    }
+    hr = m_pD3D->CreateDevice(adapter, g_DevType, hwnd, D3DCREATE_MIXED_VERTEXPROCESSING,
+                              &m_pp, &m_pDevice);
+    if (hr < 0) {
+        hr = m_pD3D->CreateDevice(adapter, g_DevType, hwnd, D3DCREATE_SOFTWARE_VERTEXPROCESSING,
+                                  &m_pp, &m_pDevice);
+        if (hr < 0) {
+            sprintf(g_InitLine, "Failed to initialize...  (%8X)\n", hr);
+            Log(g_InitLine);
+            return -1;
+        }
+    }
+    if (!m_pDevice) {
+        sprintf(g_InitLine, "Initialize returned NULL device...  (%8X)\n", hr);
+        Log(g_InitLine);
+        return -1;
+    }
+    m_Adapter = adapter;
+    m_bColor32 = 1;
+    m_Dirty = 1;
+    m_150 = 4;
+    m_bStencil = f->stencil;
+    m_3c = f->display;
+    m_40 = f->depth;
+    SetWorkarounds();
+    GetCaps(&caps, m_Adapter);
+    if (m_Whql)
+        Log("Driver:   WHQL certified\n");
+    else
+        Log("Driver:   non-WHQL certified\n");
+    if (caps.streams)
+        Log("Driver:   DX8 level\n");
+    else if (caps.devCaps15)
+        Log("Driver:   DX7 level\n");
+    else if (caps.devCaps13)
+        Log("Driver:   DX6 level\n");
+    sprintf(line, "Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n",
+            caps.rangeFog ? "YES" : "NO", caps.vshaders ? "YES" : "NO",
+            caps.pshaders ? "YES" : "NO", caps.blend ? "YES" : "NO");
+    Log(line);
+    Log("<BREAK>");
+    return 0;
+}
+
 // 0x5b06b0. Before a reset: the game, the fonts, the render targets and
 // the cube textures let go of what the device holds.
 void GHW::Restore()
@@ -431,6 +643,186 @@ int GHW::Log(const char *msg)
 int GHW::GetTexOption()
 {
     return m_TexOption;
+}
+
+// Two GUIDs are the same: the four dwords (objbase.h's operator== is a
+// memcmp).
+inline int GuidEqual(const GUID &a, const GUID &b)
+{
+    return ((const long *)&a)[0] == ((const long *)&b)[0]
+        && ((const long *)&a)[1] == ((const long *)&b)[1]
+        && ((const long *)&a)[2] == ((const long *)&b)[2]
+        && ((const long *)&a)[3] == ((const long *)&b)[3];
+}
+
+// 0x5b09b0. Finds the texture memory, the DXT3 textures and the driver
+// of the adapter of the device (g_DriverId), then sets the workarounds
+// of the known cards and drivers (by vendor, device and driver build).
+// near: retail pushes ebp after the early return and keeps 0 in ebx and 1
+// in ebp (ours: 1 in ebx, the build in a stack slot).
+int GHW::SetWorkarounds()
+{
+    DWORD vendor, device, subsys;
+    WORD build;
+
+    m_b0 = m_pDevice->GetAvailableTextureMem();
+    sprintf(g_TexMemLine, "Approx Tex Mem: %5.1fMb\n", (unsigned)m_b0 * (1.0f / 1048576.0f));
+    Log(g_TexMemLine);
+    memset(&m_Whql, 0, 0x50);
+    m_TexOption = m_pD3D->CheckDeviceFormat(m_Adapter, g_DevType, (D3DFORMAT)m_3c, 0,
+                                            D3DRTYPE_TEXTURE, D3DFMT_DXT3) >= 0;
+    m_80 = 0.1f;
+    m_84 = 0.1f;
+    if (m_pD3D->GetAdapterIdentifier(m_Adapter, 0, &g_DriverId) < 0)
+        return -1;
+    vendor = g_DriverId.VendorId;
+    device = g_DriverId.DeviceId;
+    subsys = g_DriverId.SubSysId;
+    build = (WORD)g_DriverId.DriverVersion.LowPart;
+    m_Whql = g_DriverId.WHQLLevel != 0;
+    m_Guid = g_DriverId.DeviceIdentifier;
+    m_pModeFix = 0;
+    if (GuidEqual(m_Guid, g_Guid3dfx)) {
+        vendor = 0x121a;
+        device = 2;
+    }
+    if (vendor == 0x12d2) {
+    } else if (vendor == 0x10de) {
+        Log("VENDOR_NVIDIA\n");
+        if (build < 0x28a) {
+            m_90 = 1;
+            Log("Multilight workaround enabled\n");
+        }
+        if (build >= 4000 && build <= 0x10cb) {
+            m_94 = 1;
+            Log("Multipass workaround enabled\n");
+        }
+        switch (device) {
+        case 0x20:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv20))
+                m_MaxTexSize = 0x100;
+            break;
+        case 0x28:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv28)) {
+                m_80 = 0;
+                m_84 = 0;
+            }
+            break;
+        case 0x100:
+        case 0x101:
+        case 0x103:
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidNv100)) {
+                m_MaxTexSize = 0x100;
+                Log("Texsize workaround enabled\n");
+            }
+            m_88 = 1;
+            m_pModeFix = g_ModeFix3;
+            break;
+        case 0x150:
+        case 0x151:
+        case 0x152:
+        case 0x153:
+            m_pModeFix = g_ModeFix2;
+            break;
+        case 0x110:
+        case 0x111:
+        case 0x113:
+            Log("StaticVB workaround enabled\n");
+            m_8c = 1;
+            break;
+        case 0x200:
+            m_pModeFix = g_ModeFix1;
+            return 0;
+        case 0x250: case 0x251: case 0x252: case 0x253:
+        case 0x254: case 0x255: case 0x256: case 0x257:
+        case 0x258: case 0x259: case 0x25a: case 0x25b:
+        case 0x25c: case 0x25d: case 0x25e: case 0x25f:
+            m_a0 = 1;
+            break;
+        }
+        if (device >= 0x300)
+            m_a4 = 1;
+    } else if (vendor == 0x121a) {
+        Log("VENDOR_3DFX\n");
+        m_MaxTexSize = 0x100;
+        m_b16Bit = 1;
+        m_ForceStates = 1;
+        switch (device) {
+        case 1:
+        case 3:
+            m_NoStageOps = 1;
+            m_6c = 1;
+            break;
+        case 2:
+            m_pForced = g_ForcedVoodoo2;
+            if (GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2a)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2b)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2c)
+                || GuidEqual(g_DriverId.DeviceIdentifier, g_GuidVoodoo2d))
+                m_pForced = g_ForcedVoodoo2Old;
+            m_NoStageOps = 1;
+            m_6c = 1;
+            break;
+        case 5:
+            Log("VOODOO3\n");
+            m_70 = 1;
+            m_pForced = g_ForcedVoodoo3;
+            m_NoStageOps = 1;
+            m_6c = 1;
+            break;
+        }
+    } else if (vendor == 0x1142) {
+        m_NoStageOps = 1;
+    } else if (vendor == 0x10d9) {
+        m_NoStageOps = 1;
+    } else if (vendor == 0x3d3d) {
+    } else if (vendor == 0x104c) {
+        Log("VENDOR_DIAMOND\n");
+    } else if (vendor == 0x8086) {
+        Log("VENDOR_INTEL\n");
+        switch (device) {
+        case 0x7800:
+            if (subsys == 0x1001092)
+                break;
+        case 0x7121:
+        case 0x7125:
+            m_70 = 1;
+            break;
+        }
+    } else if (vendor == 0x1163) {
+        Log("VENDOR_DIAMOND\n");
+    } else if (vendor == 0x102b) {
+        Log("VENDOR_MATROX\n");
+    } else if (vendor == 0x1002) {
+        Log("VENDOR_ATI\n");
+        switch (device) {
+        case 0x4742:
+            m_pForced = g_ForcedRage;
+            m_NoStageOps = 1;
+            break;
+        case 0x4c42:
+        case 0x4c49:
+        case 0x4c4d:
+        case 0x4c50:
+        case 0x4c52:
+            m_pForced = g_ForcedTristrip;
+            Log("Tristrip workaround enabled\n");
+            m_74 = 1;
+            break;
+        case 0x514c:
+        case 0x514e:
+        case 0x514f:
+            m_a8 = 1;
+            break;
+        }
+    } else if (vendor == 0x3d) {
+        Log("VENDOR_REAL3D\n");
+    } else if (vendor == 0x110b) {
+        Log("VENDOR_LEADTEK\n");
+    } else if (vendor == 0x105d) {
+        Log("VENDOR_NUMBER9\n");
+    }
+    return 0;
 }
 
 // 0x5b1180. Tests a display mode of an adapter: the cards with known

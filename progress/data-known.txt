@@ -37,15 +37,11 @@ dfbhd.exe	retail	\r\n\tmov oD1, c10.z
 dfbhd.exe	retail	\r\n\tmov oD1, c22.xyz
 dfbhd.exe	retail	\r\n\tmov oD1, c8
 dfbhd.exe	retail	\r\n\tmul\t\tr6.xyz,\tr6.xyz,\tc14.xxxy
-dfbhd.exe	retail	           L1 chip cache: %iK/%iK (code/data)\n           L2 chip cache: %iK\n
-dfbhd.exe	retail	           Page File: %4iMb  (%iMb available)\n
-dfbhd.exe	retail	           chip cache: unknown\n
 dfbhd.exe	retail	          : Dist:%8.8x DcbIdx: %d
 dfbhd.exe	retail	  DISBANUNIT, UNITCHAT <chat msg>
 dfbhd.exe	retail	  LEAVEUNIT, GRANTEUNITENTRY, GRANTUNITENTRY <player #>
 dfbhd.exe	retail	  UNITHELP, SHOWUNIT, SHOWUNITS, CREATEUNIT <name>, JOINUNIT, JOINUNIT <unit #>
 dfbhd.exe	retail	 (LOCKED!)
-dfbhd.exe	retail	 3DNOW
 dfbhd.exe	retail	 Age = %s
 dfbhd.exe	retail	 AllowPing = %s
 dfbhd.exe	retail	 AppID = %s
@@ -162,7 +158,6 @@ dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	ATEAM
 dfbhd.exe	retail	ATEAM_LOCK
 dfbhd.exe	retail	Aidata
-dfbhd.exe	retail	Approx Tex Mem: %5.1fMb\n
 dfbhd.exe	retail	Arial22.fnt
 dfbhd.exe	retail	Arials18.fnt
 dfbhd.exe	retail	Armory
@@ -199,7 +194,6 @@ dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	COMBAT_FLAGS
 dfbhd.exe	retail	COUNTER
-dfbhd.exe	retail	CPU class: %s ~%iMhz (%i)  with:%s%s%s\n
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
 dfbhd.exe	retail	Canned Msg
@@ -212,7 +206,6 @@ dfbhd.exe	retail	ClientNetIcon
 dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
-dfbhd.exe	retail	CreateDevice:  device:%ld   %ldx%ld  %s  %s  %s  aa%ld\n
 dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	DeadDist
 dfbhd.exe	retail	DeadGroup
@@ -222,11 +215,6 @@ dfbhd.exe	retail	DeadType
 dfbhd.exe	retail	Default Application Id
 dfbhd.exe	retail	Detonatesatchels
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
-dfbhd.exe	retail	Driver:   DX6 level\n
-dfbhd.exe	retail	Driver:   DX7 level\n
-dfbhd.exe	retail	Driver:   DX8 level\n
-dfbhd.exe	retail	Driver:   WHQL certified\n
-dfbhd.exe	retail	Driver:   non-WHQL certified\n
 dfbhd.exe	retail	EDITFADE
 dfbhd.exe	retail	EDITOR_FLAGS
 dfbhd.exe	retail	ELSE before THEN
@@ -259,15 +247,10 @@ dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
-dfbhd.exe	retail	Failed to initialize...  (%8X)\n
 dfbhd.exe	retail	FastRope
 dfbhd.exe	retail	Fatal error loading particle definitions.
 dfbhd.exe	retail	Fog!!!: Player:%s
-dfbhd.exe	retail	Forced Permutation Match DC\n
-dfbhd.exe	retail	Forced Permutation Match DS\n
-dfbhd.exe	retail	Found valid display combination\n
 dfbhd.exe	retail	Fp_instruct
-dfbhd.exe	retail	Fullscreen
 dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
@@ -409,7 +392,6 @@ dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	Imposter!!!: Player:%s
-dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	LETTERBOX
@@ -456,7 +438,6 @@ dfbhd.exe	retail	MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n
 dfbhd.exe	retail	MPSCREENKEYS
 dfbhd.exe	retail	Marie Curie: Player:%s 
 dfbhd.exe	retail	MemMgr Base
-dfbhd.exe	retail	Memory:    Physical:  %4iMb  (%iMb available)\n
 dfbhd.exe	retail	Message from Game Server
 dfbhd.exe	retail	MisList.txt
 dfbhd.exe	retail	Missile
@@ -465,8 +446,6 @@ dfbhd.exe	retail	Missing Parameter
 dfbhd.exe	retail	Mission is too large
 dfbhd.exe	retail	Move Camera
 dfbhd.exe	retail	Movecb
-dfbhd.exe	retail	Multilight workaround enabled\n
-dfbhd.exe	retail	Multipass workaround enabled\n
 dfbhd.exe	retail	NIGHT
 dfbhd.exe	retail	NO_ACTION
 dfbhd.exe	retail	NO_CAP
@@ -719,9 +698,7 @@ dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	Stateplate
-dfbhd.exe	retail	StaticVB workaround enabled\n
 dfbhd.exe	retail	Stats%03ld.txt
-dfbhd.exe	retail	Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
@@ -739,13 +716,10 @@ dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Terrain!!!: Player:%s
-dfbhd.exe	retail	Texsize workaround enabled\n
 dfbhd.exe	retail	Text Fade
 dfbhd.exe	retail	TimeOfDay
 dfbhd.exe	retail	Train
 dfbhd.exe	retail	Tried to fire NULL wpn, %i
-dfbhd.exe	retail	Tristrip workaround enabled\n
-dfbhd.exe	retail	Unable to find any valid display combinations\n
 dfbhd.exe	retail	Unable to load mission file "%s"!
 dfbhd.exe	retail	Unable to load mission file!
 dfbhd.exe	retail	Unable to load powerup.def
@@ -771,17 +745,7 @@ dfbhd.exe	retail	Unnamed Application
 dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
-dfbhd.exe	retail	VENDOR_3DFX\n
-dfbhd.exe	retail	VENDOR_ATI\n
-dfbhd.exe	retail	VENDOR_DIAMOND\n
-dfbhd.exe	retail	VENDOR_INTEL\n
-dfbhd.exe	retail	VENDOR_LEADTEK\n
-dfbhd.exe	retail	VENDOR_MATROX\n
-dfbhd.exe	retail	VENDOR_NUMBER9\n
-dfbhd.exe	retail	VENDOR_NVIDIA\n
-dfbhd.exe	retail	VENDOR_REAL3D\n
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	VOODOO3\n
 dfbhd.exe	retail	WEAPON_FAST
 dfbhd.exe	retail	WEAPON_PITCHLOCKED
 dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
@@ -789,7 +753,6 @@ dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
 dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
-dfbhd.exe	retail	Windowed
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	addeweap
@@ -936,8 +899,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	import USER32.dll GetDC
-dfbhd.exe	retail	import USER32.dll ReleaseDC
 dfbhd.exe	retail	input_function
 dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
@@ -1183,5 +1144,5 @@ dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	gdlb`zF
-dfbhd.exe	ours	hevc0tD
+dfbhd.exe	ours	gdlbpzF
+dfbhd.exe	ours	hevc@tD

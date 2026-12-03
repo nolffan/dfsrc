@@ -228,6 +228,17 @@ Sources: `src/dfbhd/`.
 * `GHW::ValidateDisplayMode` (`gdevice.cpp`, 0x5b1180), GLib2: the
   function writes "ValidateDisplayMode: ..." into its line buffer, but it
   does not send the line to the log. The next line overwrites it.
+* `GHW::Init` (`gdevice.cpp`, 0x5b0050), GLib2: the test of the adapter
+  is `adapter > m_NumAdapters`, not `>=` (as in `GHW::GetCaps`). For the
+  adapter number that is equal to the count, `GetDeviceCaps` fails and the
+  function tries to make a device on an adapter that does not exist.
+* `GHW::Init` (`gdevice.cpp`, 0x5b0050), GLib2: for a full screen, the
+  swap effect is set to `D3DSWAPEFFECT_FLIP` and then immediately to
+  `D3DSWAPEFFECT_DISCARD`. The first value has no effect.
+* `MakeAlphaPermutation` (`gpermute.cpp`, 0x5b3770), GLib2: a forced
+  "DS" permutation uses the blend with the flag 0x80000 only when the
+  blend of the entry has that flag. But the entry matches only a blend
+  without the flag, thus the flag is always removed.
 
 * `ParseOptions` (0x4d8c30, `menus.cpp`) sets the bit of 1600x1200 for
   the keys `hw3d_res1920x1440` and `hw3d_res2048x1536` of dfv.cfg (the
