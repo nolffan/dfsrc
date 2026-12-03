@@ -141,6 +141,122 @@ extern int g_GameState;                                      // 0x9f3704
 extern int g_7fab10;                                         // 0x7fab10
 extern OBJECT *g_bf01bc;                                     // 0xbf01bc
 
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
+extern int g_NumObjDefs;                                     // 0x87a7cc (itemdefs.cpp)
+extern "C" {
+void Error(char *message);                                   // 0x4c5ee0 (tokfile.cpp)
+void GetModelFns(int tag, void *draw, void *before);         // 0x48da20 (effects.cpp)
+void *GetMatrixFn(int tag);                                  // 0x48dac0 (effects.cpp)
+void SetNoShadowMask(int mask);                              // 0x518780 (gpm.cpp)
+char *LoadGpmModel(char *name, int *size);                   // 0x5187a0 (gpm.cpp)
+int LoadModel(char *file);                                   // 0x4f66d0 (grm.cpp)
+}
+
+#define MDL_INT(m, off) (*(int *)((m) + (off)))
+
+// The functions of the parts of a loaded model from its tags (+0x40..).
+inline void ModelFns(char *m, char *scratch)
+{
+    GetModelFns(MDL_INT(m, 0x40), m + 0x70, scratch);
+    GetModelFns(MDL_INT(m, 0x44), m + 0x74, scratch);
+    GetModelFns(MDL_INT(m, 0x48), m + 0x78, scratch);
+    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, scratch);
+    MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
+}
+
+#define DEF_PTR(i, off) (*(char **)((char *)&g_ObjDefs[i] + (off)))
+#define DEF_STR(i, off) ((char *)&g_ObjDefs[i] + (off))
+
+// 0x43d6a0: loads the models of an object type (the model, the model of
+// the far view, the damaged one, the "xb" of an "xa", the shadow and the
+// model of the cockpit); a missing model is told.
+// near: retail keeps loaded in the slot of item, and reads the first
+// name into a register.
+void LoadItem(int item)
+{
+    int tag;
+    int missing;
+    OBJDEF *def;
+    int i;
+    char *m;
+    int loaded;
+    char scratch[4];
+    char name[16];
+    char text[128];
+
+    tag = 0;
+    missing = 0;
+    if (item < 0 || item >= g_NumObjDefs)
+        Error("Illegal Item Type, dcb_EnableItemType");
+    i = item;
+    def = &g_ObjDefs[i];
+    if (DEF_PTR(i, 0xbc))
+        return;
+    if (*((char *)def + 0x3c)) {
+        if (OBJ_FIELD(def, int, 0x38) == 3)
+            SetNoShadowMask(1);
+        DEF_PTR(i, 0xbc) = LoadGpmModel(DEF_STR(i, 0x3c), &loaded);
+        SetNoShadowMask(0);
+        if (loaded) {
+            m = DEF_PTR(i, 0xbc);
+            ModelFns(m, scratch);
+            tag = MDL_INT(m, 0x40);
+        }
+        if (!DEF_PTR(i, 0xbc))
+            missing = 1;
+    }
+    if (*DEF_STR(i, 0x4c)) {
+        DEF_PTR(i, 0xc0) = LoadGpmModel(DEF_STR(i, 0x4c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc0), scratch);
+        if (!DEF_PTR(i, 0xc0) && *(short *)DEF_STR(i, 0x15c))
+            missing++;
+        sprintf(name, "%s", DEF_STR(i, 0x4c));
+        _strlwr(name);
+        if (name[strlen(name) - 2] == 'x' && name[strlen(name) - 1] == 'a') {
+            name[strlen(name) - 1] = 'b';
+            DEF_PTR(i, 0xc4) = LoadGpmModel(name, &loaded);
+            if (loaded)
+                ModelFns(DEF_PTR(i, 0xc4), scratch);
+        }
+    }
+    if (!DEF_PTR(i, 0xc4) && *DEF_STR(i, 0x5c)) {
+        DEF_PTR(i, 0xc4) = LoadGpmModel(DEF_STR(i, 0x5c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc4), scratch);
+    }
+    if (*DEF_STR(i, 0x6c)) {
+        DEF_PTR(i, 0xc8) = LoadGpmModel(DEF_STR(i, 0x6c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc8), scratch);
+    }
+    if (*DEF_STR(i, 0x8c)) {
+        DEF_PTR(i, 0xe4) = LoadGpmModel(DEF_STR(i, 0x8c), &loaded);
+        if (loaded) {
+            m = DEF_PTR(i, 0xe4);
+            tag = tag == 'org0' ? 'shd2' : 'shdw';
+            GetModelFns(tag, m + 0x70, scratch);
+            GetModelFns(tag, m + 0x74, scratch);
+            GetModelFns(tag, m + 0x78, scratch);
+            GetModelFns(tag, m + 0x7c, scratch);
+            MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
+        }
+    }
+    if (*DEF_STR(i, 0xac)) {
+        DEF_PTR(i, 0x100) = LoadGpmModel(DEF_STR(i, 0xac), &loaded);
+        if (!DEF_PTR(i, 0x100))
+            missing++;
+    }
+    if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 8 && DEF_PTR(i, 0xbc))
+        OBJ_FIELD(&g_ObjDefs[i], int, 0x180) = 0x3c;
+    if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 3)
+        LoadModel(DEF_STR(i, 0x3c));
+    if (missing) {
+        sprintf(text, "Missing 3di(s) from %s/n", def);
+        Error(text);
+    }
+}
+
 // 0x43dc00: the animation of a hit (type 1: of the kind and side; 2: of
 // the side; 3..5: fixed).
 int ChooseAnim(OBJECT *obj, int kind, int side, int type)
@@ -674,31 +790,31 @@ void SetGroupValue0(int group, int value)
     }
 
 // 0x43f760
-void SetObjectValue3(int id, short value)
+void SetObjectValue3(int id, int value)
 {
     OBJECTVALUE(0x122)
 }
 
 // 0x43f7d0
-void SetObjectValue2(int id, short value)
+void SetObjectValue2(int id, int value)
 {
     OBJECTVALUE(0x120)
 }
 
 // 0x43f840
-void SetObjectValue1(int id, short value)
+void SetObjectValue1(int id, int value)
 {
     OBJECTVALUE(0x11e)
 }
 
 // 0x43f8b0
-void SetObjectValue0(int id, short value)
+void SetObjectValue0(int id, int value)
 {
     OBJECTVALUE(0x11c)
 }
 
 // 0x43f920: sets the side of an object.
-void SetObjectSide(int id, char side)
+void SetObjectSide(int id, int side)
 {
     OBJECT *o;
     int i;

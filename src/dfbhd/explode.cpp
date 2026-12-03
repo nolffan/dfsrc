@@ -3,6 +3,7 @@
 // the debris, the objects that carry others.
 // Reconstructed for dfsrc from dfbhd.exe (0x455050..0x45c2b0).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "dialog.h"
@@ -1887,6 +1888,395 @@ void MoveRiders(OBJECT *obj)
         else
             memcpy(r->motion, obj->motion, sizeof(r->motion));
     }
+}
+
+extern "C" {
+void VehicleBob(OBJECT *obj);                                // 0x44c910 (attach.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
+void PointEffects(OBJECT *obj, MODEL *model, char *name, int particle); // 0x454eb0 (rockets.cpp)
+}
+extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
+extern int g_Effect_sboatwakef;                              // 0xe91dc8 (ptlfiles.cpp)
+
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
+extern "C" {
+
+// 0x455db0: the update of a boat ("cbot"): a client moves it to the place
+// from the server; the server drives it: the turn to its heading, the
+// thrust (VEHAI+0x21c) on its axis, the drag, the heel in the turns, the
+// wakes "FX00" and "FX01", the waves of the water, and the engine sound.
+// near: the stack slots and the registers.
+void BoatUpdate(OBJECT *obj)
+{
+    VEHAI *ai;
+    int turn, max;
+    int vol;
+    int a;
+    int z;
+    int s, c;
+    int sp;
+    int t;
+    float f;
+    VECTOR axis;
+    MATRIX m;
+    VECTOR pos;
+
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (OBJ_FIELD(ai->def, int, 0x14) != 1) {
+        if (ai->laststate == 0x18)
+            return;
+        VehicleBob(obj);
+        if (ai->laststate == 0x17)
+            return;
+    } else {
+        if (ai->laststate == 0x17 || ai->laststate == 0x18)
+            ai->unknown21c = 0;
+        VehicleBob(obj);
+    }
+    if (!g_Replay) {
+        if (obj->flags & 4)
+            return;
+        ai->place.pos.x += obj->motion[0];
+        ai->place.pos.y += obj->motion[1];
+        ai->place.pos.z += obj->motion[2];
+        obj->pos.x += (ai->place.pos.x - obj->pos.x) >> 4;
+        obj->pos.y += (ai->place.pos.y - obj->pos.y) >> 4;
+        obj->pos.z += (ai->place.pos.z - obj->pos.z) >> 4;
+        obj->roll += (ai->place.angle.z - obj->roll) >> 4;
+        obj->yaw += (ai->place.angle.x - obj->yaw) >> 4;
+        obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
+        OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
+        OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    } else {
+        max = OBJ_FIELD(ai->def, int, 200);
+        turn = (ai->unknown20c - obj->yaw + 8) >> 4;
+        if (turn > max)
+            turn = max;
+        if (turn < -max)
+            turn = -max;
+        OBJ_FIELD(obj, int, 0x80) = 0;
+        OBJ_FIELD(obj, int, 0x7c) = 0;
+        obj->motion[3] = turn;
+        PlaceMatrix(&m, &obj->place);
+        MatrixColumn0(&m, &axis);
+        obj->motion[0] = ((obj->motion[0] + ((FixedMul(axis.x, ai->unknown21c) + 0x20) >> 6)) * 0xfc + 0x80) >> 8;
+        obj->motion[1] = ((((FixedMul(axis.y, ai->unknown21c) + 0x20) >> 6) + obj->motion[1]) * 0xfc + 0x80) >> 8;
+        if (!ai->unknown21c) {
+            if (abs(obj->motion[0]) < 0x180)
+                obj->motion[0] = 0;
+            if (abs(obj->motion[1]) < 0x180)
+                obj->motion[1] = 0;
+        }
+        a = (int)(atan2((double)obj->motion[1], (double)obj->motion[0]) * RAD2ANGLE);
+        SinCos2(obj->yaw - a, &s, &c);
+        sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+        if (sp > 0x10000)
+            sp = 0x10000;
+        obj->roll += FixedMul22(s, sp) * -0x200;
+        if (ai->unknown21c > 0x1000 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX00", g_Effect_sboatwake);
+        if (sp > 0x800 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX01", g_Effect_sboatwakef);
+        t = FixedMul22(c, sp);
+        obj->pitch = t << 11;
+        if (t > ai->unknown21c) {
+            obj->motion[0] = obj->motion[0] * 0xfc >> 8;
+            obj->motion[1] = obj->motion[1] * 0xfc >> 8;
+        }
+        obj->roll -= (obj->roll + 0x10) >> 5;
+        z = GroundHeight(obj->pos.x, obj->pos.y);
+        if (z <= g_Sky.water) {
+            z = g_Sky.water;
+            t = ((obj->pos.y + obj->pos.x) >> 12) + g_Frame * 4;
+            f = t * (1.0f / 256.0f);
+            obj->pitch += (int)(cos(f * 1.6) * 16777216.0);
+            obj->roll += (int)(sin(f * 2.4) * 2293760.0);
+            z += -0x400 - (int)(sin(f * 3.1) * -1224.0);
+        }
+        obj->pos.x += obj->motion[0];
+        obj->motion[2] = z - obj->pos.z;
+        obj->pos.z += obj->motion[2];
+        obj->roll += OBJ_FIELD(obj, int, 0x80);
+        obj->pos.y += obj->motion[1];
+        obj->pitch += OBJ_FIELD(obj, int, 0x7c);
+        obj->yaw += obj->motion[3];
+        t = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+        if (abs(t) < 0x2108421)
+            OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+        else if (t > 0)
+            OBJ_FIELD(ai, int, 0x1dc) += 0x2108421;
+        else
+            OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    }
+}
+// 0x456300: the update of a boat with a rotor ("cbbt"), as BoatUpdate
+// (0x455db0) with the rotor (0x458240) and other turn, heel and waves:: a client moves it to the place
+// from the server; the server drives it: the turn to its heading, the
+// thrust (VEHAI+0x21c) on its axis, the drag, the heel in the turns, the
+// wakes "FX00" and "FX01", the waves of the water, and the engine sound.
+// near: the stack slots and the registers.
+void RotorBoatUpdate(OBJECT *obj)
+{
+    VEHAI *ai;
+    int turn, max;
+    int vol;
+    int a;
+    int z;
+    int s, c;
+    int sp;
+    int t;
+    float f;
+    VECTOR axis;
+    MATRIX m;
+    VECTOR pos;
+
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (OBJ_FIELD(ai->def, int, 0x14) != 1) {
+        if (ai->laststate == 0x18)
+            return;
+        VehicleBob(obj);
+        if (ai->laststate == 0x17)
+            return;
+    } else {
+        if (ai->laststate == 0x17 || ai->laststate == 0x18)
+            ai->unknown21c = 0;
+        VehicleBob(obj);
+        SpinRotor(obj, (OBJECT *)ai, 0x17, 0);
+    }
+    if (!g_Replay) {
+        if (obj->flags & 4)
+            return;
+        ai->place.pos.x += obj->motion[0];
+        ai->place.pos.y += obj->motion[1];
+        ai->place.pos.z += obj->motion[2];
+        obj->pos.x += (ai->place.pos.x - obj->pos.x) >> 4;
+        obj->pos.y += (ai->place.pos.y - obj->pos.y) >> 4;
+        obj->pos.z += (ai->place.pos.z - obj->pos.z) >> 4;
+        obj->roll += (ai->place.angle.z - obj->roll) >> 4;
+        obj->yaw += (ai->place.angle.x - obj->yaw) >> 4;
+        obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
+        OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
+        OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    } else {
+        max = OBJ_FIELD(ai->def, int, 200);
+        turn = (ai->unknown20c - obj->yaw + 0x20) >> 6;
+        if (turn > max)
+            turn = max;
+        if (turn < -max)
+            turn = -max;
+        OBJ_FIELD(obj, int, 0x80) = 0;
+        OBJ_FIELD(obj, int, 0x7c) = 0;
+        obj->motion[3] = turn;
+        PlaceMatrix(&m, &obj->place);
+        MatrixColumn0(&m, &axis);
+        obj->motion[0] = ((obj->motion[0] + ((FixedMul(axis.x, ai->unknown21c) + 0x20) >> 6)) * 0xfc + 0x80) >> 8;
+        obj->motion[1] = ((((FixedMul(axis.y, ai->unknown21c) + 0x20) >> 6) + obj->motion[1]) * 0xfc + 0x80) >> 8;
+        if (!ai->unknown21c) {
+            if (abs(obj->motion[0]) < 0x180)
+                obj->motion[0] = 0;
+            if (abs(obj->motion[1]) < 0x180)
+                obj->motion[1] = 0;
+        }
+        a = (int)(atan2((double)obj->motion[1], (double)obj->motion[0]) * RAD2ANGLE);
+        SinCos2(obj->yaw - a, &s, &c);
+        sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+        if (sp > 0x10000)
+            sp = 0x10000;
+        obj->roll += FixedMul22(s, sp) * -0x100;
+        if (ai->unknown21c > 0x1000 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX00", g_Effect_sboatwake);
+        if (sp > 0x800 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX01", g_Effect_sboatwakef);
+        t = FixedMul22(c, sp);
+        obj->pitch = t << 8;
+        if (t > ai->unknown21c) {
+            obj->motion[0] = obj->motion[0] * 0xfc >> 8;
+            obj->motion[1] = obj->motion[1] * 0xfc >> 8;
+        }
+        obj->roll -= (obj->roll + 0x10) >> 5;
+        z = GroundHeight(obj->pos.x, obj->pos.y);
+        if (z <= g_Sky.water) {
+            z = g_Sky.water;
+            t = ((obj->pos.y + obj->pos.x) >> 16) + g_Frame;
+            f = t * (1.0f / 210.0f);
+            obj->pitch += (int)(cos(f * 1.6) * 3276800.0);
+            obj->roll += (int)(sin(f * 2.4) * 393216.0);
+            z += -0x400 - (int)(sin(f * 3.1) * -1224.0);
+        }
+        obj->pos.x += obj->motion[0];
+        obj->motion[2] = z - obj->pos.z;
+        obj->pos.z += obj->motion[2];
+        obj->roll += OBJ_FIELD(obj, int, 0x80);
+        obj->pos.y += obj->motion[1];
+        obj->pitch += OBJ_FIELD(obj, int, 0x7c);
+        obj->yaw += obj->motion[3];
+        t = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+        if (abs(t) < 0x2108421)
+            OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+        else if (t > 0)
+            OBJ_FIELD(ai, int, 0x1dc) += 0x2108421;
+        else
+            OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    }
+}
+// 0x456860: the update of a jet boat ("cjbt"), as BoatUpdate (0x455db0)
+// without heel and with a slower turn:: a client moves it to the place
+// from the server; the server drives it: the turn to its heading, the
+// thrust (VEHAI+0x21c) on its axis, the drag, the heel in the turns, the
+// wakes "FX00" and "FX01", the waves of the water, and the engine sound.
+// near: the stack slots and the registers.
+void JetBoatUpdate(OBJECT *obj)
+{
+    VEHAI *ai;
+    int turn, max;
+    int vol;
+    int a;
+    int z;
+    int s, c;
+    int sp;
+    int t;
+    float f;
+    VECTOR axis;
+    MATRIX m;
+    VECTOR pos;
+
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (OBJ_FIELD(ai->def, int, 0x14) != 1) {
+        if (ai->laststate == 0x18)
+            return;
+        VehicleBob(obj);
+        if (ai->laststate == 0x17)
+            return;
+    } else {
+        if (ai->laststate == 0x17 || ai->laststate == 0x18)
+            ai->unknown21c = 0;
+        VehicleBob(obj);
+    }
+    if (!g_Replay) {
+        if (obj->flags & 4)
+            return;
+        ai->place.pos.x += obj->motion[0];
+        ai->place.pos.y += obj->motion[1];
+        ai->place.pos.z += obj->motion[2];
+        obj->pos.x += (ai->place.pos.x - obj->pos.x) >> 4;
+        obj->pos.y += (ai->place.pos.y - obj->pos.y) >> 4;
+        obj->pos.z += (ai->place.pos.z - obj->pos.z) >> 4;
+        obj->roll += (ai->place.angle.z - obj->roll) >> 4;
+        obj->yaw += (ai->place.angle.x - obj->yaw) >> 4;
+        obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
+        OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
+        OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    } else {
+        max = OBJ_FIELD(ai->def, int, 200);
+        turn = (ai->unknown20c - obj->yaw + 0x20) >> 7;
+        if (turn > max)
+            turn = max;
+        if (turn < -max)
+            turn = -max;
+        OBJ_FIELD(obj, int, 0x80) = 0;
+        OBJ_FIELD(obj, int, 0x7c) = 0;
+        obj->motion[3] = turn;
+        PlaceMatrix(&m, &obj->place);
+        MatrixColumn0(&m, &axis);
+        obj->motion[0] = ((obj->motion[0] + ((FixedMul(axis.x, ai->unknown21c) + 0x20) >> 6)) * 0xfc + 0x80) >> 8;
+        obj->motion[1] = ((((FixedMul(axis.y, ai->unknown21c) + 0x20) >> 6) + obj->motion[1]) * 0xfc + 0x80) >> 8;
+        if (!ai->unknown21c) {
+            if (abs(obj->motion[0]) < 0x180)
+                obj->motion[0] = 0;
+            if (abs(obj->motion[1]) < 0x180)
+                obj->motion[1] = 0;
+        }
+        a = (int)(atan2((double)obj->motion[1], (double)obj->motion[0]) * RAD2ANGLE);
+        SinCos2(obj->yaw - a, &s, &c);
+        sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+        if (sp > 0x10000)
+            sp = 0x10000;
+        if (ai->unknown21c > 0x1000 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX00", g_Effect_sboatwake);
+        if (sp > 0x800 && !(g_Frame & 1))
+            PointEffects(obj, obj->model, "FX01", g_Effect_sboatwakef);
+        if (FixedMul22(c, sp) > ai->unknown21c) {
+            obj->motion[0] = obj->motion[0] * 0xfc >> 8;
+            obj->motion[1] = obj->motion[1] * 0xfc >> 8;
+        }
+        obj->roll = 0;
+        obj->pitch = 0;
+        z = GroundHeight(obj->pos.x, obj->pos.y);
+        if (z <= g_Sky.water) {
+            z = g_Sky.water;
+            t = ((obj->pos.y + obj->pos.x) >> 16) + g_Frame;
+            z = g_Sky.water - (int)(sin(t * (1.0f / 210.0f) * 3.1) * -1224.0) - 0x400;
+        }
+        obj->pos.x += obj->motion[0];
+        obj->motion[2] = z - obj->pos.z;
+        obj->pos.z += obj->motion[2];
+        obj->roll += OBJ_FIELD(obj, int, 0x80);
+        obj->pos.y += obj->motion[1];
+        obj->pitch += OBJ_FIELD(obj, int, 0x7c);
+        obj->yaw += obj->motion[3];
+        t = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+        if (abs(t) < 0x2108421)
+            OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+        else if (t > 0)
+            OBJ_FIELD(ai, int, 0x1dc) += 0x2108421;
+        else
+            OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
+        if (!g_Unknowna0224c || (obj->flags & 4) || !ai->unknown21c)
+            return;
+        vol = ai->unknown21c * 0x200;
+        if (vol > 0xffff)
+            vol = 0xffff;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
+    }
+}
+
 }
 
 extern int g_Replay;                                         // 0x9f2190

@@ -4,6 +4,7 @@
 // conditions.
 // Reconstructed for dfsrc from dfbhd.exe (0x444960..0x446c00).
 
+#include <stdio.h>
 #include <string.h>
 #include "dialog.h"
 #include "trigger.h"
@@ -533,6 +534,297 @@ void ClearTriggers(void)
     g_80e0d0 = 0;
     g_8172f4 = 0;
     ResetOutTime();
+}
+
+
+struct RECTCOND;
+void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0 (objtype.cpp)
+void GroupAction(RECTCOND *c);                               // 0x43e570 (dlgitems.cpp)
+void SideInRect(RECTCOND *c);                                // 0x43efa0 (dlgitems.cpp)
+void ObjectAIState(RECTCOND *c);                             // 0x440b40 (dlgitems.cpp)
+extern int g_NumObjects2;                                    // 0x683f14 (items.cpp)
+extern OBJECT *g_Objects2;                                   // 0x715908 (items.cpp)
+extern int g_NumObjectsB;                                    // 0x70dddc (items.cpp)
+extern OBJECT *g_ObjectsB;                                   // 0x715904 (items.cpp)
+extern unsigned char g_WinDirective[8];                      // 0x715753 (scores.cpp)
+extern unsigned char g_LoseDirective[8];                     // 0x71575b (scores.cpp)
+extern struct SCRIPTSTATE g_ScriptState;                     // 0x9d84c0 (script.cpp)
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_Snd_NEW_GOAL;                                   // 0xa021a4 (dbf.cpp)
+extern int g_PathScriptBits[];                               // 0x7fc8c8
+extern int g_PathNodeBits[];                                 // 0x80ecd8
+extern int g_8172d8, g_80dacc, g_80e0d0, g_8172f4;
+#define g_ScriptVars ((int *)&g_ScriptState)                 // 0x9d84c0
+#define g_WinShow (*((unsigned char *)&g_MapHeader + 0x106))  // 0x71579e
+#define g_LoseShow (*((unsigned char *)&g_MapHeader + 0x107)) // 0x71579f
+#define g_WinPoints ((unsigned char *)&g_MapHeader + 0x22b)  // 0x7158c3
+extern "C" {
+void ChangeGroup(int group, int newgroup);                   // 0x43cd80 (savegame.cpp)
+void SetGroupSide(int group, int side);                      // 0x43ce50 (savegame.cpp; it takes a char)
+int KillGroup(int group);                                    // 0x43d570 (savegame.cpp)
+void SetGroupPath(int group, int path, int node);            // 0x43e0c0 (dlgitems.cpp)
+void SetScriptTimer(int n, int seconds);                     // 0x43e370 (dlgitems.cpp)
+void MoveGroupToMarker(int group, int id);                   // 0x43f040 (dlgitems.cpp)
+void FinishGroup(int group);                                 // 0x43f3a0 (dlgitems.cpp)
+void SetGroup(int id, int group);                            // 0x43f4a0 (dlgitems.cpp)
+void SetGroupValue3(int group, int value);                   // 0x43f560
+void SetGroupValue2(int group, int value);                   // 0x43f5e0
+void SetGroupValue1(int group, int value);                   // 0x43f660
+void SetGroupValue0(int group, int value);                   // 0x43f6e0
+void SetObjectValue3(int id, int value);                     // 0x43f760
+void SetObjectValue2(int id, int value);                     // 0x43f7d0
+void SetObjectValue1(int id, int value);                     // 0x43f840
+void SetObjectValue0(int id, int value);                     // 0x43f8b0
+void SetObjectSide(int id, int side);                        // 0x43f920
+void KillObjectId(int id);                                   // 0x43f9b0
+void SetObjectPath(int id, int path, int node);              // 0x440900
+void SetObjectTime(int id, int seconds);                     // 0x440aa0
+void MoveObjectToMarker(int id, int marker);                 // 0x440cf0
+void FinishObjectId(int id);                                 // 0x440f90
+void RadioConvoy(int id, int marker);                        // 0x443c20 (radiomsg.cpp)
+void RadioHeli(int id, int marker);                          // 0x443df0 (radiomsg.cpp)
+void StartEffectObjects(int id);                             // 0x446730
+int ScSSNUse(int *id);                                       // 0x494f20 (script.cpp)
+void ServerGameOver(int winner);                             // 0x4a3540 (srvgame.cpp)
+void CountScore(int unused, int points);                     // 0x4a5ab0 (srvgame.cpp)
+char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
+void TriggeredText(int id);                                  // 0x4b5ba0 (gameloop.cpp)
+void PlayDialogNumber(int n);                                // 0x4be1f0 (dbf.cpp)
+void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910 (dbf.cpp)
+void SetHudOn(int on);                                       // 0x500f70 (hud.cpp)
+void SetHudValue(int i, int v);                              // 0x50a990 (hudmisc.cpp)
+void SetLightScale(int i, int on);                           // 0x50c010 (lights.cpp)
+void ShowScoreText(char *text, int win);                     // 0x51c630 (scores.cpp; it takes two arguments)
+void SetStatsTitle(char *title, int mode);                   // 0x51c660 (scores.cpp)
+void SetStatsName(char *name);                               // 0x51c6a0 (scores.cpp)
+void ShowObjective(int i, int win, int show);                // 0x51c6d0 (scores.cpp)
+
+// 0x445e20: runs an action of a trigger.
+void RunAction(TRIGACTION *a)
+{
+    int id;
+    int i;
+    OBJECT *o;
+    char key[32];
+
+    switch (a->type) {
+    case 1:
+        SetGroupPath(a->unknown0c, a->unknown10, a->unknown14);
+        break;
+    case 2:
+        KillGroup(a->unknown0c);
+        break;
+    case 3:
+        GroupAction((RECTCOND *)a);
+        break;
+    case 4:
+        FinishGroup(a->unknown0c);
+        break;
+    case 5:
+        switch (a->arg) {
+        case 1:
+            g_ScriptVars[a->unknown0c] = a->unknown10;
+            break;
+        case 2:
+            g_ScriptVars[a->unknown0c] += a->unknown10;
+            break;
+        case 3:
+            g_ScriptVars[a->unknown0c] -= a->unknown10;
+            break;
+        case 4:
+            g_ScriptVars[a->unknown0c]++;
+            break;
+        case 5:
+            g_ScriptVars[a->unknown0c]--;
+            break;
+        }
+        break;
+    case 6:
+        TriggeredText(a->unknown0c);
+        break;
+    case 7:
+        if (g_9f2194 && (a->unknown10 == 1 || !g_9f3710))
+            PlayDialogNumber(a->unknown0c);
+        break;
+    case 8:
+        ServerGameOver(1);
+        break;
+    case 9:
+        ServerGameOver(2);
+        break;
+    case 10:
+        ServerGameOver(0);
+        break;
+    case 0xb:
+        SetScriptTimer(a->unknown0c, a->unknown10);
+        break;
+    case 0xc:
+    case 0xd:
+        SideInRect((RECTCOND *)a);
+        break;
+    case 0xe:
+        if (!(g_7fc4c4 & (1 << a->unknown0c))) {
+            g_7fc4c4 |= 1 << a->unknown0c;
+            CountScore(a->unknown0c, g_WinPoints[a->unknown0c] * 100);
+            if (!g_9f3710) {
+                sprintf(key, "STRWINMSG%03i", g_WinDirective[a->unknown0c]);
+                ShowScoreText(GameText2("WinConditions", key), 1);
+            }
+            if (g_WinShow & (1 << (a->unknown0c - 1))) {
+                sprintf(key, "STRWINMSG%03i", g_WinDirective[a->unknown0c]);
+                SetStatsTitle(GameText2("WinConditions", key), 1);
+            }
+        }
+        break;
+    case 0xf:
+        g_8172d8 |= 1 << a->unknown0c;
+        if (!g_9f3710) {
+            sprintf(key, "STRLOSEMSG%03i", g_LoseDirective[a->unknown0c]);
+            ShowScoreText(GameText2("LoseConditions", key), 0);
+            SetStatsName(GameText2("LoseConditions", key));
+            if ((1 << (a->unknown0c - 1)) & g_LoseShow) {
+                sprintf(key, "STRLOSEMSG%03i", g_LoseDirective[a->unknown0c]);
+                SetStatsTitle(GameText2("LoseConditions", key), 0);
+            }
+        }
+        break;
+    case 0x23:
+        if (a->unknown10)
+            g_80dacc |= 1 << a->unknown0c;
+        else
+            g_80dacc &= ~(1 << a->unknown0c);
+        ShowObjective(a->unknown0c, 1, a->unknown10);
+        if (g_PlayerState.player && a->unknown10)
+            PlaySound2(g_Snd_NEW_GOAL, &g_PlayerState.player->pos);
+        break;
+    case 0x24:
+        if (a->unknown10)
+            g_80e0d0 |= 1 << a->unknown0c;
+        else
+            g_80e0d0 &= ~(1 << a->unknown0c);
+        ShowObjective(a->unknown0c, 0, a->unknown10);
+        break;
+    case 0x10:
+        SetGroupSide(a->unknown0c, a->unknown10);
+        break;
+    case 0x11:
+        ChangeGroup(a->unknown0c, a->unknown10);
+        break;
+    case 0x12:
+        MoveGroupToMarker(a->unknown0c, a->unknown10);
+        break;
+    case 0x13:
+        SetObjectPath(a->unknown0c, a->unknown10, a->unknown14);
+        break;
+    case 0x14:
+        KillObjectId(a->unknown0c);
+        break;
+    case 0x15:
+        ObjectAIState((RECTCOND *)a);
+        break;
+    case 0x16:
+        FinishObjectId(a->unknown0c);
+        break;
+    case 0x17:
+        SetObjectTime(a->unknown0c, a->unknown10);
+        break;
+    case 0x18:
+        SetObjectSide(a->unknown0c, a->unknown10);
+        break;
+    case 0x19:
+        SetGroup(a->unknown0c, a->unknown10);
+        break;
+    case 0x1a:
+        MoveObjectToMarker(a->unknown0c, a->unknown10);
+        break;
+    case 0x1b:
+        StartEffectObjects(a->unknown0c);
+        break;
+    case 0x1c:
+        switch (a->arg) {
+        case 0x25:
+            SetHudValue(a->unknown0c, a->unknown10);
+            break;
+        case 0x26:
+            g_ControlKeys = 0;
+            break;
+        case 0x27:
+            g_8172f4 = a->unknown0c == 0;
+            break;
+        }
+        break;
+    case 0x1e:
+        id = a->unknown0c;
+        for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++)
+            if (o->group == id && o->func22c == DoorUpdate)
+                DoorUpdate(o, 7, 0);
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
+            if (o->group == id && o->func22c == DoorUpdate)
+                DoorUpdate(o, 7, 0);
+        break;
+    case 0x1f:
+        id = a->unknown0c;
+        for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++)
+            if (o->group == id && o->func22c == DoorUpdate)
+                DoorUpdate(o, 8, 0);
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
+            if (o->group == id && o->func22c == DoorUpdate)
+                DoorUpdate(o, 8, 0);
+        break;
+    case 0x20:
+        memset(&g_PathNodeBits[a->unknown0c * 0x80], 0, 0x80);
+        break;
+    case 0x21:
+        memset(&g_PathScriptBits[a->unknown0c * 0x80], 0, 0x80);
+        break;
+    case 0x22:
+        OBJ_FIELD(&g_Triggers[a->unknown0c], char, 0x14) = 0;
+        break;
+    case 0x25:
+        ScSSNUse(&a->unknown0c);
+        break;
+    case 0x26:
+        SetLightScale(a->unknown0c, a->unknown10);
+        break;
+    case 0x27:
+        switch (a->arg) {
+        case 1:
+            RadioConvoy(a->unknown0c, a->unknown10);
+            break;
+        case 2:
+            RadioHeli(a->unknown0c, a->unknown10);
+            break;
+        }
+        break;
+    case 0x28:
+        SetHudOn(a->unknown0c);
+        break;
+    case 0x2a:
+        SetObjectValue1(a->unknown0c, a->unknown10);
+        break;
+    case 0x2b:
+        SetObjectValue0(a->unknown0c, a->unknown10);
+        break;
+    case 0x2c:
+        SetObjectValue3(a->unknown0c, a->unknown10);
+        break;
+    case 0x2d:
+        SetObjectValue2(a->unknown0c, a->unknown10);
+        break;
+    case 0x2e:
+        SetGroupValue1(a->unknown0c, a->unknown10);
+        break;
+    case 0x2f:
+        SetGroupValue0(a->unknown0c, a->unknown10);
+        break;
+    case 0x30:
+        SetGroupValue3(a->unknown0c, a->unknown10);
+        break;
+    case 0x31:
+        SetGroupValue2(a->unknown0c, a->unknown10);
+        break;
+    }
+}
 }
 
 // 0x446700: the effect of an object ends.

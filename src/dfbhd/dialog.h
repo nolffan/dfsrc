@@ -271,11 +271,11 @@ void SetGroupValue3(int group, int value);                   // 0x43f560
 void SetGroupValue2(int group, int value);                   // 0x43f5e0
 void SetGroupValue1(int group, int value);                   // 0x43f660
 void SetGroupValue0(int group, int value);                   // 0x43f6e0
-void SetObjectValue3(int id, short value);                   // 0x43f760
-void SetObjectValue2(int id, short value);                   // 0x43f7d0
-void SetObjectValue1(int id, short value);                   // 0x43f840
-void SetObjectValue0(int id, short value);                   // 0x43f8b0
-void SetObjectSide(int id, char side);                       // 0x43f920
+void SetObjectValue3(int id, int value);                     // 0x43f760
+void SetObjectValue2(int id, int value);                     // 0x43f7d0
+void SetObjectValue1(int id, int value);                     // 0x43f840
+void SetObjectValue0(int id, int value);                     // 0x43f8b0
+void SetObjectSide(int id, int side);                        // 0x43f920
 void KillObjectId(int id);                                     // 0x43f9b0
 void SquibInit(OBJECT *obj, int event, int arg);             // 0x43fac0
 void SetObjectTime(int id, int seconds);                     // 0x440aa0
