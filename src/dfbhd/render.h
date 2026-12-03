@@ -232,6 +232,7 @@ public:
     void Release();                                             // 0x511de0
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
     GPMMESH *ReadMesh();                                        // 0x514d70
+    struct GPMOCC *ReadOccluders();                             // 0x514fb0
     void GetIndices(unsigned short *out, int *count);           // 0x515e30
 };
 
@@ -296,6 +297,23 @@ struct MODELVB {
     IDirect3DIndexBuffer8 *ib;                  // +0x04
     int size;                                   // +0x08
     int unknown0c[3];
+};
+
+// The static vertices of a function (shaders.cpp, vshaders.cpp): one
+// object with an empty destructor, whose atexit function is only ret
+// (0x52d290). GVERTEX (glib.h) with its own destructor makes an array
+// that is destroyed by ??_M.
+struct RVERTEX {
+    float x, y, z, rhw;
+    DWORD diffuse;
+    DWORD specular;
+    float u0, v0;
+    float u1, v1;
+};
+
+template <int N> struct RVERTS {
+    RVERTEX v[N];
+    ~RVERTS() {}
 };
 
 // rstream1.cpp: a stream of bits in memory (0x20 bytes).
@@ -445,6 +463,7 @@ void ClearRenderItems(void);                                 // 0x526060
 int AddRenderItem(int a, int b, int c, int d);               // 0x526070
 void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0
 int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550
+void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength); // 0x526d20
 
 // scorch.cpp
 void InitScorch(void);                                       // 0x527050
@@ -482,6 +501,17 @@ int IsThirdPerson(void);                                     // 0x52ce00
 
 // vshaders.cpp
 struct VIEWPORT;
+
+// A circle that DrawViewCircle draws (0x18 bytes; terrain.cpp's
+// MAPCIRCLE).
+struct VIEWCIRCLE {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int a;                                      // +0x08
+    int radius;                                 // +0x0c
+    int color;                                  // +0x10, of the outline
+    int fill;                                   // +0x14
+};
 #include "gamefont.h"
 void ViewPoint(struct VIEWPORT *view, int *x, int *y);       // 0x52ced0
 void ViewPointInv(struct VIEWPORT *view, int *x, int *y);    // 0x52cf20
@@ -492,6 +522,10 @@ void DrawMenuTextFlags(struct VIEWPORT *view, int x, int y, int a, char *text, s
 void DrawViewTextA(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color, int align); // 0x52dff0
 void DrawViewLineB(struct VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52cf50
 void DrawViewLine(struct VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d600
+void DrawViewLineA(struct VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha); // 0x52d2a0
+void DrawViewLineD(struct VIEWPORT *view, int x0, int y0, int x1, int y1, int color, int alpha); // 0x52daa0
+void DrawViewLineC(struct VIEWPORT *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52d850
+void DrawViewCircle(struct VIEWPORT *view, struct VIEWCIRCLE *c); // 0x52e0a0
 void ResetViewClip(struct VIEWPORT *view);                   // 0x52e250
 void SetViewClip(struct VIEWPORT *view, int x0, int y0, int x1, int y1); // 0x52e290
 void DrawFrame(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0

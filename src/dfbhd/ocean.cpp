@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "render.h"
+#include "sky.h"
 
 // A mark of an object (0x2c bytes).
 struct MARK {
@@ -38,6 +39,23 @@ extern DWORD g_MarkColors[];                                 // 0x64b588 (P9)
 extern DWORD g_MarkColors2[];                                // 0x64b5c0 (P9)
 unsigned char g_OceanNoise[128 * 128];                       // 0xd6c6e8
 unsigned char g_OceanWave[256];                              // 0xd786e8
+unsigned char g_OceanBuf[128 * 128];                         // 0xd706e8
+unsigned char g_OceanBuf2[128 * 128];                        // 0xd746e8
+DWORD g_OceanBits[128 * 128];                                // 0xd4c6e8
+DWORD g_OceanNormals[128 * 128];                             // 0xd5c6e8
+int g_OceanPhase;                                            // 0xd96808
+int g_OceanShift;                                            // 0xd96864
+extern int g_Unknown9f3730;                                  // 0x9f3730, a count of frames
+GMaterial *g_OceanMat3c;                                     // 0xd9683c
+GMaterial *g_OceanMat40;                                     // 0xd96840
+int g_SeaWaveX;                                              // 0xd96854
+int g_SeaWaveY;                                              // 0xd96858
+float g_SeaWaveT;                                            // 0xd9685c
+int g_SeaWaveZ;                                              // 0xd96860
+extern float g_64d350;                                       // 0x64d350, the depth of the sea in the fog
+extern float g_64d354;                                       // 0x64d354
+extern int g_Detail;                                         // 0x9f20c0 (render.cpp)
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
 extern "C" {
 void FlushHudPrims(void);                                    // 0x506750 (hud.h)
@@ -226,6 +244,93 @@ void InitOceanNoise(void)
         g_OceanWave[i] = (int)(sin(i * 0.024543693f) * 64.0);
 }
 
+// 0x51e340 (near: the loops of the blur): the waves of this frame: the
+// noise moved by the phase through
+// the table of the sine, smoothed two times, into the texture of the
+// waves (the height in the alpha) and the texture of their normals.
+// Retail bug: the clamp of dy writes dx.
+void UpdateOceanWaves(void)
+{
+    unsigned char *src;
+    unsigned char *dst;
+    DWORD *out;
+    int t;
+    int x, y, n, v;
+    int x1, y1;
+    int a, b;
+
+    g_OceanShift = g_Unknown9f3730 * 3 << 24;
+    t = g_Unknown9f3730 >> 1;
+    g_OceanPhase = t;
+    src = g_OceanNoise;
+    dst = g_OceanBuf;
+    for (y = 128; y; y--) {
+        for (x = 128; x; x--) {
+            n = *src++;
+            v = (signed char)g_OceanWave[(n + ((n & 1) + 1) * t * 2) & 0xff] + 0x80;
+            if (v < 0)
+                v = 0;
+            else if (v > 0xff)
+                v = 0xff;
+            *dst++ = v;
+        }
+    }
+    for (y = 0; y < 128; y++) {
+        y1 = ((y + 1) & 0x7f) << 7;
+        a = (y & 0x7f) << 7;
+        for (x = 0; x < 128; x++) {
+            x1 = (x + 1) & 0x7f;
+            g_OceanBuf2[a + (x & 0x7f)] = (g_OceanBuf[y1 + (x & 0x7f)] + g_OceanBuf[a + x1] + g_OceanBuf[y1 + x1]
+                                           + g_OceanBuf[a + (x & 0x7f)]) >> 2;
+        }
+    }
+    for (y = 0; y < 128; y++) {
+        y1 = ((y + 1) & 0x7f) << 7;
+        a = (y & 0x7f) << 7;
+        for (x = 0; x < 128; x++) {
+            x1 = (x + 1) & 0x7f;
+            g_OceanBuf[a + (x & 0x7f)] = (g_OceanBuf2[y1 + (x & 0x7f)] + g_OceanBuf2[a + x1] + g_OceanBuf2[y1 + x1]
+                                          + g_OceanBuf2[a + (x & 0x7f)]) >> 2;
+        }
+    }
+    out = g_OceanBits;
+    for (y = 0; y < 128; y++) {
+        y1 = ((y + 1) & 0x7f) << 7;
+        a = (y & 0x7f) << 7;
+        for (x = 0; x < 128; x++) {
+            x1 = (x + 1) & 0x7f;
+            v = ((g_OceanBuf[a + (x & 0x7f)] + g_OceanBuf[y1 + (x & 0x7f)] + g_OceanBuf[a + x1]
+                  + g_OceanBuf[y1 + x1]) >> 2) - 0x80;
+            v = 0x80 - abs(v);
+            if (v < 0)
+                v = 0;
+            b = v * v >> 9;
+            if (b < 0)
+                b = 0;
+            *out++ = -(b + 1) << 24 | v * 0x10101;
+        }
+    }
+    ((int (*)(GTexture *, DWORD *))Ghw_SetTextureLod)(g_OceanWaveTex, g_OceanBits);
+    for (y = 0; y < 128; y++) {
+        a = (y & 0x7f) << 7;
+        for (x = 0; x < 128; x++) {
+            int i = (x & 0x7f) + a;
+            int dx = ((g_OceanBits[i] & 0xff) - (g_OceanBits[((x - 1) & 0x7f) + a] & 0xff)) * 2 + 0x80;
+            int dy = ((g_OceanBits[i] & 0xff) - (g_OceanBits[((y - 1) & 0x7f) * 128 + (x & 0x7f)] & 0xff)) * 2 + 0x80;
+            if (dx < 0)
+                dx = 0;
+            else if (dx > 0xff)
+                dx = 0xff;
+            if (dy < 0)
+                dx = 0;
+            else if (dy > 0xff)
+                dx = 0xff;
+            g_OceanNormals[i] = ((dx << 8) + dy << 8) + 0xff;
+        }
+    }
+    ((int (*)(GTexture *, DWORD *))Ghw_SetTextureLod)((GTexture *)g_OceanWaveOwned, g_OceanNormals);
+}
+
 // 0x51ea30: the target of the reflection: 256 or 512 pixels.
 void CreateOceanTarget(void)
 {
@@ -346,6 +451,101 @@ void ClipToMap(float x, float y, float k, float *out)
         out[4] = 1;
     else
         out[4] = 0;
+}
+
+extern "C" {
+void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
+void SetUnknownb7a03c(int v);                                // 0x4fd440 (render1.h)
+void DrawSplashes(void);                                     // 0x4ebcd0 (P9)
+void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, int d, int kind); // 0x51f300
+void DrawSeaWaves(int water, int under);                     // 0x520290
+}
+
+// 0x520c50 (near): the sea, seen from over it (under 0) or from under it
+// (under 1): the waves of the frame, then a plane or the waves with the
+// material of the detail.
+void DrawSea(int under)
+{
+    GHWCAPS caps;
+    float d;
+
+    Unknown4fd330();
+    SetUnknownb7a03c(0);
+    Ghw_SetBlendMode(0);
+    if (!g_Sky.water)
+        return;
+    if (under) {
+        if (*(int *)(g_Camera + 0x0c) >= g_Sky.water)
+            return;
+    } else if (*(int *)(g_Camera + 0x0c) <= g_Sky.water)
+        return;
+    UpdateOceanWaves();
+    d = (float)(g_Sky.fogdist >> 16);
+    d = d / (d - 0.2f);
+    g_64d350 = d * 0.999969482421875f;
+    g_64d354 = d * 0.2f * 0.999969482421875f;
+    if (!under) {
+        if (g_OceanMats[2]) {
+            g_SeaWaveT = (g_Sky.cloudtime >> 10) * (1.0f / 1048576.0f);
+            g_SeaWaveX = under;
+            g_SeaWaveY = under;
+            g_SeaWaveZ = under;
+            Ghw_GetDeviceCaps(&caps);
+            if (g_Detail == 0) {
+                Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x100000);
+                DrawSeaPlane(g_Sky.water, 0x8060607f, 0, 0.015625f, 1.0f / 8192.0f, 0.1f,
+                             *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 2);
+                DrawSplashes();
+                return;
+            }
+            if (g_Detail == 1) {
+                Ghw_SelectMaterial(g_OceanMats[2], 0x100000);
+                Ghw_SetAlphaRef(0x20);
+                DrawSeaPlane(g_Sky.water, 0xc0808080, 0, 0.015625f, 1.0f / 8192.0f, 0.1f,
+                             *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 2);
+            } else if (g_Detail == 2) {
+                Ghw_SelectMaterial(g_OceanMat3c, 0x500000);
+                Ghw_SetAlphaRef(0x20);
+                DrawSeaPlane(g_Sky.water, 0x80606060, 0, 16.0f, 2.0f, 0.1f,
+                             *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 3);
+            } else if (g_Detail > 2) {
+                Ghw_SelectMaterial(g_OceanMat3c, 0x500000);
+                Ghw_SetAlphaRef(0x20);
+                DrawSeaWaves(g_Sky.water, 0);
+                DrawSplashes();
+                return;
+            }
+        }
+        DrawSplashes();
+        return;
+    }
+    if (g_Detail < 2) {
+        DWORD c;
+
+        if (!g_OceanMats[0])
+            return;
+        c = g_Sky.unknown254;
+        g_SeaWaveX = 0;
+        g_SeaWaveY = 0;
+        g_SeaWaveT = 0;
+        g_SeaWaveZ = 0;
+        ((unsigned char *)&c)[3] = 0xff;
+        Ghw_SelectMaterial(g_OceanMats[0], 0x500000);
+        DrawSeaPlane(g_Sky.water, c, under, 128.0f, 2.0f, 0.1f, 0, 2);
+        return;
+    }
+    if (g_Detail == 2) {
+        Ghw_SelectMaterial(g_OceanMat40, 0x500000);
+        Ghw_SetAlphaRef(0x20);
+        DrawSeaPlane(g_Sky.water, 0x80606060, under, 16.0f, 2.0f, 0.1f,
+                     *(int *)(g_Camera + 0x0c) - g_Sky.loddist + g_Sky.water, 3);
+        return;
+    }
+    if (g_Detail >= 3) {
+        Ghw_SelectMaterial(g_OceanMat40, 0x500000);
+        Ghw_SetAlphaRef(0x20);
+        DrawSeaWaves(g_Sky.water, under);
+    }
 }
 
 // 0x520f80: draws the sea from the camera.

@@ -170,6 +170,7 @@ int Unknown540c80(int x, int y, int z);                      // 0x540c80 (P11)
 void Unknown523c30(void);                                    // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
 void Unknown525800(int flags);                               // 0x525800
 void Unknown524c70(void);                                    // 0x524c70
 void Unknown525c20(OBJECT *objs, int n, int flags, int a);   // 0x525c20
@@ -181,8 +182,8 @@ void SetEmissive(DWORD color);                               // 0x4fcd10 (render
 void LightingOff(void);                                      // 0x4fb430 (render1.h)
 void SetSeaView(int a, int forced);                          // 0x542f70 (tiles.cpp)
 void DrawRainSplashes(void);                                    // 0x50f5a0 (models.cpp)
-void Unknown50ee90(void);                                    // 0x50ee90 (models.cpp)
-void Unknown50eb00(void);                                    // 0x50eb00 (models.cpp)
+void DrawSunReflection(void);                                // 0x50ee90 (models.cpp)
+void DrawSun(void);                                          // 0x50eb00 (models.cpp)
 void Unknown528660(void);                                    // 0x528660 (scorch.cpp)
 void Unknown50f760(OBJECT *obj, LODSET *l);                  // 0x50f760 (models.cpp)
 MODEL *ObjectModel(OBJECT *obj);                             // 0x43dd30 (dlgitems.cpp)
@@ -206,7 +207,8 @@ int ClipSphere(struct VIEW *v, VECTOR *p, int r);            // 0x4187e0 (charde
 // alpha (material 2).
 void DrawAlphaQuad(void *cam, DWORD color, int alpha)
 {
-    static GVERTEX v[4];
+    static RVERTS<4> s;
+    RVERTEX *v = s.v;
     RECT r;
 
 
@@ -220,7 +222,7 @@ void DrawAlphaQuad(void *cam, DWORD color, int alpha)
     v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = alpha << 24 | color;
     v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
     Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
-    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, v, 4);
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
 }
 
 #define CAMINT(off) (*(int *)(g_Camera + (off)))
@@ -709,7 +711,8 @@ void SetObjectLights(OBJECT *obj)
 // selects the blend (0: material 3, 1 and 2: material 2).
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
 {
-    static GVERTEX v[4];
+    static RVERTS<4> s;
+    RVERTEX *v = s.v;
     RECT r;
 
     Ghw_GetViewport(&r);
@@ -732,7 +735,7 @@ void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
         Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
         break;
     }
-    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, v, 4);
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
 }
 
 // The lights of the world that texcache.cpp's Unknown4fcb70 sets (0x60
@@ -934,7 +937,7 @@ void DrawWorld(RCAMERA *cam, int a)
     DrawParticles();
     FlushObjects();
     if (g_Sky.water)
-        Unknown50ee90();
+        DrawSunReflection();
     FlushObjects();
     if (cam->pos.z <= g_Sky.water) {
         c = g_Sky.unknown254;
@@ -943,7 +946,7 @@ void DrawWorld(RCAMERA *cam, int a)
         DrawAlphaQuad(cam, (c >> 1) & 0x7f7f7f, 0x80);
     }
     SetEmissive(0xff404040);
-    Unknown50eb00();
+    DrawSun();
     FlushObjects();
     SetEmissive(g_Sky.fades[8].cur);
     LightingOff();
@@ -1348,4 +1351,74 @@ RITEM *FindRenderItemNear(VECTOR *p, int range)
         }
     }
     return found;
+}
+
+extern int g_9f20d4;                                         // 0x9f20d4
+
+// 0x526d20: the push of the item id (a rotor) on the point p: the force
+// (x and y away from the axis, z down) and the strength. The point stays
+// over the ground and over the water.
+void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
+{
+    int i;
+    RITEM *r;
+    int ground;
+    VECTOR v;
+    int dist;
+    int fz, f, az;
+
+    i = id & 0x7fff;
+    r = &g_RenderItems[i];
+    if (!g_9f20d4 || i >= g_NumRenderItems || r->d < 0x2000)
+        return;
+    v.x = p->x - r->pos.x;
+    v.y = p->y - r->pos.y;
+    v.z = p->z - r->pos.z;
+    dist = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
+    fz = 0;
+    f = 0;
+    ground = GroundZ(p->x, p->y) + 0x1c000;
+    if (ground < g_Sky.water)
+        ground = g_Sky.water;
+    az = abs(v.z);
+    if (az <= r->c3 && dist < r->c3) {
+        fz = f = 0x10000 - FixedDiv(az, r->c3);
+        if (f < 0)
+            fz = 0;
+        force->z = -fz >> 2;
+        if (dist > r->b) {
+            if (dist > r->c3)
+                dist = r->c3;
+            f -= FixedMul(FixedDiv(v.z, dist) * 4, FixedDiv(dist, r->c3));
+        }
+    }
+    if (force->z + p->z <= ground) {
+        p->z = ground;
+        force->z = 0;
+        fz = 0;
+    }
+    if (f) {
+        if (dist > 0x100) {
+            float z = (float)v.z;
+            float y = (float)v.y;
+            float x = (float)v.x;
+            dist = (int)sqrt(x * x + y * y + z * z);
+            if (dist) {
+                v.x = FixedDiv(v.x, dist);
+                v.y = FixedDiv(v.y, dist);
+                v.z = FixedDiv(v.z, dist);
+            } else {
+                v.z = 0;
+                v.y = 0;
+                v.x = 0;
+            }
+        } else {
+            v.z = 0;
+            v.y = 0;
+            v.x = 0;
+        }
+        force->x = FixedMul(v.x, f) >> 4;
+        force->y = FixedMul(v.y, f) >> 4;
+    }
+    *strength = abs(f + fz);
 }

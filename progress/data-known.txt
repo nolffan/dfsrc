@@ -137,7 +137,6 @@ dfbhd.exe	retail	 invert reverse
 dfbhd.exe	retail	 reverse
 dfbhd.exe	retail	!Button %d
 dfbhd.exe	retail	!Emotes
-dfbhd.exe	retail	!End Game
 dfbhd.exe	retail	!FlagCarrier:
 dfbhd.exe	retail	!Gametype:
 dfbhd.exe	retail	!Hat Down
@@ -162,8 +161,6 @@ dfbhd.exe	retail	!Press 'A' for advanced stats, 'S' to save to file
 dfbhd.exe	retail	!STROVER_STATVAR%02ld
 dfbhd.exe	retail	!STROVER_STATVAREXP%02ld
 dfbhd.exe	retail	!Servername:
-dfbhd.exe	retail	!Top Players
-dfbhd.exe	retail	!Top Players (%ld-%ld)
 dfbhd.exe	retail	!Uptime:
 dfbhd.exe	retail	!Win Condition:
 dfbhd.exe	retail	!meters
@@ -610,7 +607,6 @@ dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BoatExp_OilFire
 dfbhd.exe	retail	Emotes
 dfbhd.exe	retail	Ending MN2 Parse\n
-dfbhd.exe	retail	Epilog
 dfbhd.exe	retail	Error while loading mission file!
 dfbhd.exe	retail	Error: Unable to open EARLYERR.TXT
 dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
@@ -728,7 +724,6 @@ dfbhd.exe	retail	GLASS4
 dfbhd.exe	retail	GLOBALWIND
 dfbhd.exe	retail	GPM CtrlReg
 dfbhd.exe	retail	GPM Lightinfo
-dfbhd.exe	retail	GPM OccData
 dfbhd.exe	retail	GPM RMatrix
 dfbhd.exe	retail	GPM RModel
 dfbhd.exe	retail	GPM RPSVerts
@@ -1122,7 +1117,6 @@ dfbhd.exe	retail	SCAR RDATA
 dfbhd.exe	retail	SCAR RFACES
 dfbhd.exe	retail	SCAR RNDR INFO
 dfbhd.exe	retail	SCAR RVERTS
-dfbhd.exe	retail	SCORE_TITLE
 dfbhd.exe	retail	SELECT_DEVICE
 dfbhd.exe	retail	SIGNEDROTATIONS
 dfbhd.exe	retail	SLOT=
@@ -1204,13 +1198,8 @@ dfbhd.exe	retail	STRCND_SSKB1
 dfbhd.exe	retail	STRCND_SSKBX
 dfbhd.exe	retail	STRCND_YRSSKB1
 dfbhd.exe	retail	STRCND_YRSSKBX
-dfbhd.exe	retail	STREPILOG_ENEMYUNITS
-dfbhd.exe	retail	STREPILOG_FRIENDLYUNITS
 dfbhd.exe	retail	STREPILOG_KEYINFO
 dfbhd.exe	retail	STREPILOG_KEYINFO2
-dfbhd.exe	retail	STREPILOG_OBJECTIVEBONUS
-dfbhd.exe	retail	STREPILOG_SAVEGAME_BONUS
-dfbhd.exe	retail	STREPILOG_TEAMUNITS
 dfbhd.exe	retail	STRE_CANTHOST
 dfbhd.exe	retail	STRE_NOCREATEHOST
 dfbhd.exe	retail	STRE_NOINITPRO
@@ -1279,7 +1268,6 @@ dfbhd.exe	retail	STROVER_ARMORY_NOKEY
 dfbhd.exe	retail	STROVER_CALLMEDIC
 dfbhd.exe	retail	STROVER_CALLMEDIC_NOKEY
 dfbhd.exe	retail	STROVER_EMOTES
-dfbhd.exe	retail	STROVER_ENDGAME
 dfbhd.exe	retail	STROVER_ENDGAMECOND_TITLEWIN
 dfbhd.exe	retail	STROVER_FLAGCARRIER
 dfbhd.exe	retail	STROVER_GAMETYPE
@@ -1380,8 +1368,6 @@ dfbhd.exe	retail	TKOTH
 dfbhd.exe	retail	TOPALIGN
 dfbhd.exe	retail	TOPBLUE
 dfbhd.exe	retail	TOPNEUTRAL
-dfbhd.exe	retail	TOPPLAYERS
-dfbhd.exe	retail	TOPPLAYERS_XXXTOXXX
 dfbhd.exe	retail	TOPRED
 dfbhd.exe	retail	TOPVIOLET
 dfbhd.exe	retail	TOPYELLOW
@@ -2200,6 +2186,11 @@ dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	gdlbplD
-dfbhd.exe	ours	hevc@sC
-dfbhd.exe	ours	rood0tD
+dfbhd.exe	ours	0gro`NL
+dfbhd.exe	ours	0pwp@sD
+dfbhd.exe	ours	enob`NL
+dfbhd.exe	ours	hevcpsC
+dfbhd.exe	ours	npwe@oD
+dfbhd.exe	ours	pewe@.F
+dfbhd.exe	ours	rood`tD
+dfbhd.exe	ours	tsfb0zD

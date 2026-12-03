@@ -430,6 +430,16 @@ Sources: `src/dfbhd/`.
   is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
   (0x4be3f0) moves `sounds[i + 1]` to `sounds[i]` for `i <= count`, thus
   it also reads the ninth.
+* `DrawMissionScore` (0x519600, `scores.cpp`) writes the last value of
+  each line of the score of a mission (the points, the units, the save
+  bonus) into its text buffer, but it does not draw the text. The next
+  line overwrites it. Only the first value of each line shows.
+* `CModel::ReadOccluders` (0x514fb0, `gpm.cpp`) does not free its copy
+  of the records of the occluders when the allocation of "GPM OccData"
+  fails (a memory leak).
+* `UpdateOceanWaves` (0x51e340, `ocean.cpp`) clamps the slope dy of the
+  texture of the normals of the waves, but it writes the clamped value
+  into dx. A dy outside 0..255 thus changes dx and is not clamped.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

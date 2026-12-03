@@ -28,6 +28,7 @@ int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h
 void UpdateScores(void);                                     // 0x51acd0
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text); // 0x4b5a50 (gameloop.cpp)
+int Unknown416eb0(void);                                     // 0x416eb0
 char *AskTitle(void);                                        // 0x462290 (pilot.h)
 char *AskAnswer(void);                                       // 0x4622a0 (pilot.h)
 int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, int a, int b, int start); // 0x4f7120
@@ -332,6 +333,75 @@ void DrawSlots(VIEWPORT *view, int load)
         SlotInfo(g_9f25a4, i, slot);
         DrawTextAt(&g_GameFonts[1], 200, i * 24 + 0x50, slot, g_TextColor, 1);
     }
+}
+
+// The counts of g_Stats that DrawMissionScore reads (srvgame.cpp's
+// GAMESTATS, by offset: see above).
+#define STATCOUNT(off) (*(int *)((char *)&g_Stats + (off)))
+
+// 0x519600 (near: registers of the first counts): the score of the end
+// of a mission: the bonus of the
+// objectives, the units of the enemy, of the team and of the friends, and
+// the bonus of the saves. Retail bug: the last value of each line is
+// written into text but not drawn.
+void DrawMissionScore(VIEWPORT *view)
+{
+    extern int g_9f3710;
+    char text[128];
+    int top, y, bottom;
+    int a, b, c;
+    int pts;
+
+    top = 0x118;
+    y = top;
+    bottom = 0x2f8;
+    if (g_9f3710 && g_GameStats.winner == 1) {
+        top = 0x8c;
+        y = top;
+        bottom = 0x26c;
+    }
+    y += 0x30;
+    DrawTextBox2(view, 0x80, top, 0x380, bottom - 0x8c, MenuText("Score", "SCORE_TITLE"));
+    pts = STATCOUNT(0x4c);
+    a = STATCOUNT(0x48);
+    b = STATCOUNT(0x04);
+    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_OBJECTIVEBONUS"), -1, 1);
+    sprintf(text, "%d/%d", a, b);
+    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    sprintf(text, "%d", pts);
+    a = STATCOUNT(0x60) + STATCOUNT(0x90) + STATCOUNT(0x58) + STATCOUNT(0x88) + STATCOUNT(0x50) + STATCOUNT(0x80);
+    y += 0x30;
+    *(int *)&view = STATCOUNT(0x08);
+    if (a < 0)
+        a = 0;
+    else if (a > *(int *)&view)
+        a = *(int *)&view;
+    c = STATCOUNT(0x94) + STATCOUNT(0x8c) + STATCOUNT(0x84);
+    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_ENEMYUNITS"), -1, 1);
+    sprintf(text, "%d/%d", a, *(int *)&view);
+    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    sprintf(text, "%d", c);
+    a = STATCOUNT(0x98) + STATCOUNT(0x68);
+    y += 0x30;
+    c = STATCOUNT(0x9c) + STATCOUNT(0x6c);
+    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_TEAMUNITS"), -1, 1);
+    sprintf(text, "%d", a);
+    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    sprintf(text, "%d", c);
+    y += 0x30;
+    a = STATCOUNT(0xa0) + STATCOUNT(0x70);
+    c = STATCOUNT(0xa4) + STATCOUNT(0x74);
+    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_FRIENDLYUNITS"), -1, 1);
+    sprintf(text, "%d", a);
+    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    sprintf(text, "%d", c);
+    y += 0x30;
+    a = g_SaveCount.used;
+    c = Unknown416eb0();
+    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_SAVEGAME_BONUS"), -1, 1);
+    sprintf(text, "%d", a);
+    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    sprintf(text, "%d", c);
 }
 
 // 0x519940: the bar of the time that is left, and its title.
@@ -701,6 +771,110 @@ void DrawGameOver(void)
         sprintf(text, "%s : %ld", MenuTextDefault("Overlays", "STROVER_REDTEAM", "!Red Team"), g_GameStats.redscore);
         DrawTextAt2(&g_GameFonts[3], 0x200, 0x1bc, text, color, 1);
     }
+}
+
+// The end of the game that the server sends (client.h).
+struct GAMEOVER {
+    int unknown00;                              // 0x71f1a8
+    unsigned long time;                         // 0x71f1ac, GetTickCount when it came
+    int winner;                                 // 0x71f1b0
+    int unknown0c;                              // 0x71f1b4
+    int unknown10;                              // 0x71f1b8
+    int side;                                   // 0x71f1bc
+    int unknown18;                              // 0x71f1c0
+    char name1[0x10];                           // 0x71f1c4
+    char name2[0x10];                           // 0x71f1d4
+    int unknown3c;                              // 0x71f1e4
+    int stats1[17];                             // 0x71f1e8
+    int unknown84;                              // 0x71f22c
+    int stats2[12];                             // 0x71f230
+    char unknownb8[0xd8 - 0xb8];
+    int unknownd8;                              // 0x71f280
+};
+
+extern GAMEOVER g_GameOver;                                  // 0x71f1a8 (client.h)
+#define g_ClockTime (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
+
+extern "C" {
+char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
+void DrawTeamScores(void);                                   // 0x51a530
+}
+
+// 0x51acd0 (near: registers of y and of the text of the page): the end
+// of the game: the box, a page of 17 top players with
+// the lines of their statistics (the player of the end blinks) and the
+// number of the page. In the games of teams, DrawTeamScores; in the first
+// six seconds, DrawGameOver.
+void DrawEndGame(void)
+{
+    char text[0x200];
+    int color = g_TextColor;
+    int first, last;
+    char *title;
+
+    if (g_GameOver.unknown00 && GetTickCount() - g_GameOver.time >= 6000) {
+        if (g_GameType == 1 || g_GameType == 3 || g_GameType == 7
+            || g_GameType == 5 || g_GameType == 6 || g_GameType == 8) {
+            DrawTeamScores();
+            return;
+        }
+        SetStatFields(0x28, 0x3f0);
+        first = g_ScrollPos * 17;
+        last = first + 16;
+        if (last >= g_GameStats.numplayers)
+            last = g_GameStats.numplayers - 1;
+        title = MenuTextDefault("Overlays", "STROVER_ENDGAME", "!End Game");
+        DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom - 8, title, 0xff);
+        if (first == last && !first)
+            sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS", "!Top Players"));
+        else
+            sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS_XXXTOXXX", "!Top Players (%ld-%ld)"), first + 1, last + 1);
+        {
+            int px, py;
+
+            py = 0x1c;
+            px = 0x200;
+            ViewPoint(&g_Viewport, &px, &py);
+            DrawFontText2(&g_GameFonts[1], px, g_ViewTop + py, text, color, 1);
+        }
+        DrawStatHeader(0x3c, color);
+        {
+            int y;
+
+            for (y = 0x66; first <= last; first++, y += 0x19) {
+                color = g_TextColor;
+                if (first == g_GameOver.unknown18) {
+                    int c;
+                    int t;
+
+                    c = color >> 1 & 0xff7f7f7f;
+                    t = (g_ClockTime - 8) & 0x3f;
+                    if (t > 0x20)
+                        t = 0x3f - t;
+                    ((unsigned char *)&c)[2] += (0xff - ((unsigned char *)&c)[2]) * t >> 5;
+                    ((unsigned char *)&c)[1] += (0xff - ((unsigned char *)&c)[1]) * t >> 5;
+                    ((unsigned char *)&c)[0] += (0xff - ((unsigned char *)&c)[0]) * t >> 5;
+                    color = c;
+                }
+                DrawStatLine(first, y, color);
+            }
+        }
+        if (g_ScrollMax) {
+            int px, py;
+
+            sprintf(text, MenuText2Default("Text", "PAGE", "!Page %i of %i"), g_ScrollPos + 1, g_ScrollMax + 1);
+            py = 0x2bc;
+            px = 0x200;
+            ViewPoint(&g_Viewport, &px, &py);
+            DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+            sprintf(text, MenuText2Default("Text", "CHANGE_SCREEN", "!PgUp and PgDn to change pages"));
+            py = 0x2d0;
+            px = 0x200;
+            ViewPoint(&g_Viewport, &px, &py);
+            DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, text, color, 1);
+        }
+    } else
+        DrawGameOver();
 }
 
 // 0x51b020: the name of a kind of game.

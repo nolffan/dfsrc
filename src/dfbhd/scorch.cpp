@@ -18,6 +18,10 @@ void mem_FreeHeap(void *heap);                               // 0x563e00
 void *mem_HeapFree(void *heap, void *p);                     // 0x563e50
 extern char g_NoText[];                                      // 0x71e014
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
+void VecToD3D(D3DVECTOR *out, VECTOR *v);                    // 0x55d5d0 (fixmath.cpp)
+void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
+D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
 int ClipSphere(struct VIEW *v, VECTOR *p, int r);            // 0x4187e0 (chardefs.cpp)
 extern char g_Camera[];                                      // 0x715930 (client.h's VIEW)
 }
@@ -262,6 +266,86 @@ int RemoveObjectScars(OBJECT *obj)
     return n;
 }
 
+// A vertex of the mesh that a scar is cut from (0x18 bytes): the place and
+// the normal.
+struct SCARVERT {
+    D3DVECTOR pos;                              // +0x00
+    float nx, ny, nz;                           // +0x0c
+};
+
+#pragma warning(disable: 4035)
+// The dot product (16.16) of a and b with a 64-bit sum.
+inline int ScarDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+4]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x528c20: the triangle a, b, c (moved by m) can touch the cube of the
+// half size r around p, and its mean normal faces the direction n.
+int ScarTriangle(VECTOR *p, int r, MATRIX *m, SCARVERT *a, SCARVERT *b, SCARVERT *c, short *n)
+{
+    VECTOR na;
+    VECTOR nv;
+    VECTOR pa;
+    VECTOR pb;
+    VECTOR pc;
+    D3DVECTOR t;
+    VECTOR hi;
+    int x0, y0, z0;
+
+    t = a->pos;
+    D3DToVec(&pa, &t);
+    t = b->pos;
+    D3DToVec(&pb, &t);
+    t = c->pos;
+    D3DToVec(&pc, &t);
+    TransformPoint(m, &pa, &pa);
+    TransformPoint(m, &pb, &pb);
+    TransformPoint(m, &pc, &pc);
+    x0 = p->x - r;
+    y0 = p->y - r;
+    z0 = p->z - r;
+    hi.x = p->x + r;
+    hi.y = p->y + r;
+    hi.z = p->z + r;
+    if (pa.x < x0 && pb.x < x0 && pc.x < x0)
+        return 0;
+    if (pa.x > hi.x && pb.x > hi.x && pc.x > hi.x)
+        return 0;
+    if (pa.y < y0 && pb.y < y0 && pc.y < y0)
+        return 0;
+    if (pa.y > hi.y && pb.y > hi.y && pc.y > hi.y)
+        return 0;
+    if (pa.z < z0 && pb.z < z0 && pc.z < z0)
+        return 0;
+    if (pa.z > hi.z && pb.z > hi.z && pc.z > hi.z)
+        return 0;
+    nv.x = -(n[1] << 2);
+    nv.y = n[2] << 2;
+    nv.z = n[0] << 2;
+    na.x = (int)(65536.0f * ((a->nx + b->nx + c->nx) * (1.0f / 3.0f)));
+    na.y = (int)(65536.0f * ((a->ny + b->ny + c->ny) * (1.0f / 3.0f)));
+    na.z = (int)(65536.0f * ((a->nz + b->nz + c->nz) * (1.0f / 3.0f)));
+    return ScarDot(&na, &nv) >= -0x4000;
+}
+
 // 0x528e50
 void FreeObjectScars(OBJECT *obj)
 {
@@ -283,4 +367,75 @@ void FreeObjectScars(OBJECT *obj)
     mem_HeapFree(g_ScorchHeap, OBJSCARS(obj));
     OBJSCARS(obj) = 0;
     OBJSCARS2(obj) = 0;
+}
+
+// A hit that makes a scar: the place and the size (16.16).
+struct SCARHIT {
+    int unknown00;
+    VECTOR pos;                                 // +0x04
+    int size;                                   // +0x10
+};
+
+// 0x528f10 (near: the order of the float terms): the texture coordinates
+// (u at +0x18, v at +0x1c) of the vertices a, b and c of a scar: the hit,
+// in the space of the object, on the plane of the triangle, along the
+// largest axis of its normal.
+void ScarTexCoords(SCARHIT *h, OBJECT *obj, float *a, float *b, float *c)
+{
+    D3DXMATRIX m;
+    D3DXVECTOR3 p;
+    D3DXVECTOR3 v;
+    float size;
+    float e1x, e1y, e1z, e2x, e2y, e2z;
+    float nx, ny, nz, k, d;
+    float ax, ay;
+
+    VecToD3D((D3DVECTOR *)&v, &h->pos);
+    FPlaceMatrix(&m, (PLACE *)((char *)obj + 8));
+    m = *FMatrixInvert(&m);
+    p.x = m._11 * v.x + m._21 * v.y + m._31 * v.z + m._41;
+    p.y = m._12 * v.x + m._22 * v.y + m._32 * v.z + m._42;
+    p.z = m._13 * v.x + m._23 * v.y + m._33 * v.z + m._43;
+    size = h->size * (1.0f / 65536.0f);
+    e1x = b[0] - a[0];
+    e1y = b[1] - a[1];
+    e1z = b[2] - a[2];
+    e2x = c[0] - a[0];
+    e2y = c[1] - a[1];
+    e2z = c[2] - a[2];
+    nx = e2z * e1y - e2y * e1z;
+    ny = e1z * e2x - e2z * e1x;
+    nz = e2y * e1x - e1y * e2x;
+    k = 1.0f / (float)sqrt(nx * nx + ny * ny + nz * nz);
+    nx = k * nx;
+    ny = k * ny;
+    nz = k * nz;
+    d = nx * (p.x - a[0]) + ny * (p.y - a[1]) + nz * (p.z - a[2]);
+    p.x = -(nx * d) + p.x;
+    p.y = -(ny * d) + p.y;
+    p.z = -(nz * d) + p.z;
+    ax = (float)fabs(nx);
+    ay = (float)fabs(ny);
+    if (ax >= ay && ax >= (float)fabs(nz)) {
+        a[7] = (p.y - a[1]) / size + 0.5f;
+        a[6] = (p.z - a[2]) / size + 0.5f;
+        b[7] = (p.y - b[1]) / size + 0.5f;
+        b[6] = (p.z - b[2]) / size + 0.5f;
+        c[7] = (p.y - c[1]) / size + 0.5f;
+        c[6] = (p.z - c[2]) / size + 0.5f;
+    } else if (ay >= ax && ay >= (float)fabs(nz)) {
+        a[6] = (p.x - a[0]) / size + 0.5f;
+        a[7] = (p.z - a[2]) / size + 0.5f;
+        b[6] = (p.x - b[0]) / size + 0.5f;
+        b[7] = (p.z - b[2]) / size + 0.5f;
+        c[6] = (p.x - c[0]) / size + 0.5f;
+        c[7] = (p.z - c[2]) / size + 0.5f;
+    } else {
+        a[6] = (p.x - a[0]) / size + 0.5f;
+        a[7] = (p.y - a[1]) / size + 0.5f;
+        b[6] = (p.x - b[0]) / size + 0.5f;
+        b[7] = (p.y - b[1]) / size + 0.5f;
+        c[6] = (p.x - c[0]) / size + 0.5f;
+        c[7] = (p.y - c[1]) / size + 0.5f;
+    }
 }
