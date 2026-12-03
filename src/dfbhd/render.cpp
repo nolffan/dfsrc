@@ -1365,6 +1365,152 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
     }
 }
 
+extern "C" {
+int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
+EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0 (ptlfiles.cpp)
+void SetEffectDir(EFFECT *effect, VECTOR *pos, int a);       // 0x55d210 (ptlfiles.cpp: two arguments there)
+void StopEffect2(EFFECT *effect);                            // 0x55d250 (ptlfiles.cpp)
+void TerrainFn543500(int x, int y, int c, float strength);   // 0x543500 (tiles.cpp): a splash
+}
+// The effects of the wash of the rotors (ptlfiles.cpp: Effect_RwDust,
+// Effect_RwWater, Effect_RwSnow, Effect_RwGrass and 0xe91e44).
+extern int g_LodMin;                                         // 0xe91e34, Effect_RwDust
+extern int g_Effect_RwWater;                                 // 0xe91e38
+extern int g_Effect_RwSnow;                                  // 0xe91e3c
+extern int g_Effect_RwGrass;                                 // 0xe91e40
+extern int g_LodMax;                                         // 0xe91e44
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+
+extern int g_9f20d4;                                         // 0x9f20d4
+
+// 0x5261a0: the wash of the rotors of the items of the render (strength d
+// at least 0x2000) near the camera: dust, water, snow or grass where
+// random rays down the axis of the rotor meet the ground, and splashes on
+// the water under it.
+void RenderItemWash(void)
+{
+    RITEM *r;
+    int frame;
+    int i, k;
+    int dx, dy, dist;
+    int strength, n;
+    int a;
+    int rad;
+    int s, c;
+    VECTOR p;
+    int ax, ay, az;
+    int half;
+    int steps;
+    int g;
+    int kind;
+    VECTOR q;
+    float f;
+
+    if (!g_9f20d4 || g_Unknown7c72bc || g_Unknown7c72c0)
+        return;
+    frame = g_Frame;
+    for (i = 0; i < g_NumRenderItems; i++) {
+        r = &g_RenderItems[i];
+        if (r->d < 0x2000)
+            continue;
+        if (frame - r->time > 15)
+            r->d /= 2;
+        dx = abs(r->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        dy = abs(r->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        if (dx > dy)
+            dist = dx + (dy >> 1);
+        else
+            dist = dy + (dx >> 1);
+        if (dist > 0x2200000)
+            continue;
+        if (dist < 0x200000)
+            strength = r->d;
+        else
+            strength = r->d - ((dist - 0x200000) >> 9);
+        n = ((RandomD() & 0x7fff) + strength) >> 15;
+        a = (RandomD() + (frame << 14)) << 12;
+        for (k = n; k > 0; k--) {
+            a -= 0x80000000;
+            rad = r->b - 0x60000;
+            rad = FixedMul(RandomD(), rad) + 0x50000;
+            SinCos2(a, &s, &c);
+            p.x = FixedMul22(c, rad);
+            p.y = FixedMul22(s, rad);
+            p.z = 0;
+            TransformPoint(&r->m, &p, &p);
+            ax = -r->m.m[8] >> 6;
+            ay = -r->m.m[9] >> 6;
+            az = -r->m.m[10] >> 6;
+            half = r->radius >> 1;
+            steps = (FixedMul(RandomD(), half) + (r->radius >> 1)) >> 16;
+            for (; steps > 0; steps--) {
+                p.x += ax;
+                p.y += ay;
+                p.z += az;
+                g = GroundZ(p.x, p.y);
+                if (g < g_Sky.water)
+                    g = g_Sky.water;
+                if (g > p.z)
+                    break;
+            }
+            if (steps <= 0)
+                continue;
+            p.x -= ax;
+            p.y -= ay;
+            g_NumRenderItems2 = i | 0x8000;
+            p.z += 0x1c000 - az;
+            if (g == g_Sky.water) {
+                kind = g_Effect_RwWater;
+            } else {
+                switch (TerrainTypeAt(p.x, p.y)) {
+                case 2:
+                    kind = g_Effect_RwGrass;
+                    break;
+                case 3:
+                    kind = g_Effect_RwSnow;
+                    break;
+                case 5:
+                    kind = g_LodMax;
+                    break;
+                default:
+                    kind = g_LodMin;
+                    break;
+                }
+            }
+            if (kind != r->unknown84) {
+                if (r->unknown80)
+                    StopEffect2((EFFECT *)r->unknown80);
+                r->unknown80 = 0;
+                if (kind > 0)
+                    r->unknown80 = (int)SpawnEffect(0, 0, &p, kind);
+                r->unknown84 = kind;
+            }
+            q = p;
+            if (r->unknown80)
+                SetEffectDir((EFFECT *)r->unknown80, &q, 0);
+            g_NumRenderItems2 = 0;
+        }
+        if (g_Sky.water && !(g_Frame & 7)) {
+            ax = -r->m.m[8] >> 6;
+            ay = -r->m.m[9] >> 6;
+            dist = r->pos.z - g_Sky.water;
+            p.x = r->pos.x + FixedMul(ax, dist);
+            p.y = r->pos.y + FixedMul(ay, dist);
+            f = 1.0f - (float)dist / r->radius;
+            if (f > 1.0f)
+                f = 1.0f;
+            else if (f <= 0.0f)
+                continue;
+            TerrainFn543500(p.x, p.y, 0, f);
+        }
+    }
+}
+
 // 0x526550 (near: VC6 folds p->z - (pos.z - k) into p->z - pos.z + k;
 // retail computes the point on the axis first): the item of the render
 // whose box holds p and whose axis
@@ -1411,8 +1557,6 @@ int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
     }
     return 0;
 }
-
-extern int g_9f20d4;                                         // 0x9f20d4
 
 // 0x526780 (near: as FindRenderItemAxis, VC6 folds p->z - (pos.z - k)):
 // the push of the item id (a rotor) on the point p, near its

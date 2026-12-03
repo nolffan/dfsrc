@@ -4,9 +4,12 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x533d20..0x536af0).
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "render.h"
 #include "player.h"
+#include "sky.h"
+#include "terrain.h"
 
 extern "C" {
 GTexture *LoadAlphaTexture(char *name, int a, int flags);       // 0x4fa500 (package P9)
@@ -33,7 +36,7 @@ struct SHADOW {
     int unknown0c;                              // +0x0c
     OBJECT *obj;                                // +0x10
     int target;                                 // +0x14, not 0: it has a target
-    char unknown18[0x24 - 0x18];
+    VECTOR pos;                                 // +0x18, of the object
     int size;                                   // +0x24
     int size1;                                  // +0x28
     int index;                                  // +0x2c
@@ -107,6 +110,7 @@ int g_ShadowTimes2[8];                                       // 0xe0d3a4
 extern "C" {
 void PrepareShadows(void);                                   // 0x534d30
 void InitShadowZTex(void);
+void UpdateShadow(int id, OBJECT *obj);                      // 0x535110
 void DrawShadowTarget(int i, OBJECT *obj, MODEL *model);     // 0x535570
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
 }
@@ -510,6 +514,114 @@ void DrawShadows(void)
     }
 }
 
+#define OBJINT(o, off) (*(int *)((char *)(o) + (off)))
+extern OBJECT *g_Objects2;                                   // 0x715908
+
+// 0x535110 (near: VC6 keeps the squared length for the sqrt; retail
+// computes it again, with only x * x kept): the shadow id follows obj: its place, the direction of its
+// light (the sun, or the strongest light near the object that is not
+// too weak: the light then gives the shadow) and the place on the
+// ground where the shadow falls.
+void UpdateShadow(int id, OBJECT *obj)
+{
+    SHADOW *s = &g_Shadows[id & 0x7fff];
+    int x, y, z;
+    int sx, sy, sz;
+    float best;
+    VECTOR min, max;
+    int *lights;
+    int n, i;
+    D3DXVECTOR3 p;
+    D3DXVECTOR3 d;
+    float lpos[4], color[4], atten[4];
+    float f, len;
+    OBJECT *o;
+    unsigned int held;
+
+    x = obj->pos.x;
+    y = obj->pos.y;
+    z = obj->pos.z;
+    s->pos.y = y;
+    s->pos.z = z;
+    s->pos.x = x;
+    s->x44 = -y * (1.0f / 65536.0f);
+    s->y48 = z * (1.0f / 65536.0f);
+    s->z4c = x * (1.0f / 65536.0f);
+    if (!s->target || !s->obj)
+        return;
+    s->dir = g_ShadowSun;
+    s->light = 0;
+    s->hidden = 0;
+    best = 0.1f;
+    if (OBJINT(obj, 0x234)) {
+        s->hidden = 1;
+        best = 0;
+    }
+    o = s->obj;
+    min.x = o->pos.x - o->radius;
+    min.y = o->pos.y - o->radius;
+    min.z = o->pos.z - o->radius;
+    max.x = o->pos.x + o->radius;
+    max.y = o->pos.y + o->radius;
+    max.z = o->pos.z + o->radius;
+    lights = FindLights(&min, &max, &n, 4);
+    held = OBJINT(obj, 0x234);
+    if (held)
+        SetLightView((int)&g_Objects2[held >> 20], (held >> 12) & 0x1f);
+    else
+        SetLightView(0, 0);
+    for (i = 0; i < n; i++, lights++) {
+        if (!LightVisible(*lights))
+            continue;
+        if (GetLightConsts(*lights, lpos, color, atten))
+            continue;
+        VecToD3D(&p, &s->obj->pos);
+        d.x = p.x - lpos[0];
+        d.y = p.y - lpos[1];
+        d.z = p.z - lpos[2];
+        f = 1.0f / (D3DXVec3LengthSq(&d) * atten[2] + atten[0])
+            * (color[2] * 0.1f + color[1] * 0.6f + color[0] * 0.3f);
+        if (f > best) {
+            len = D3DXVec3Length(&d);
+            if (len != 0.0f) {
+                len = 1.0f / len;
+                d.x *= len;
+                d.y *= len;
+                d.z *= len;
+            } else {
+                d.z = 0;
+                d.y = 0;
+                d.x = 0;
+            }
+            best = f;
+            s->dir = d;
+            s->light = *lights;
+            s->hidden = 0;
+        }
+    }
+    if (!s->kind) {
+        s->x = x;
+        s->z = y;
+        return;
+    }
+    d = s->dir;
+    len = 1.0f / (float)sqrt(d.x * d.x + d.z * d.z);
+    d.x *= len;
+    d.y *= len;
+    sx = (int)(d.z * len * 65536.0f);
+    sy = (int)(-(d.x * 65536.0f));
+    sz = (int)(d.y * 65536.0f);
+    if (sz >= 0)
+        sz = -0x8000;
+    while (GroundZ(x, y) < z) {
+        x += sx;
+        y += sy;
+        z += sz;
+    }
+    s->x = x;
+    s->z = y;
+}
+
 // The parts of a MODEL that the shadows use: the number of the levels of
 // detail (+0x1c), the draw function (+0x70) and the mesh set (+0x90) of
 // each level.
@@ -693,6 +805,129 @@ int FindLitShadows(VECTOR *pos, int range)
     return g_NumLitShadows ? 1 : 0;
 }
 
+extern "C" void SetShaderMatrices(D3DVECTOR *dir, float size, float *pos, D3DVECTOR *dir2); // 0x4fb7e0 (render1.h)
+
+// The constant 0 of the shaders of the shadows: a static object with an
+// empty destructor (its atexit function 0x536060 is only ret).
+struct SHADOWZERO {
+    D3DXVECTOR4 v;
+    SHADOWZERO() : v(0, 0, 0, 0) {}
+    ~SHADOWZERO() {}
+};
+
+// 0x535c20 (near: retail does not rotate the two loops of the search):
+// the next shadow of the list of FindLitShadows that has a light
+// (lit) or that has none: its object in *obj, its target as the texture
+// of stage 8, and its light (half grey, negative) as the light 4 and the
+// constants 0x15..0x17 of the vertex shaders. 0 at the end of the list.
+int NextLitShadow(OBJECT **obj, int lit)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    SHADOW *s;
+    D3DXVECTOR3 dir, dir2;
+    D3DXVECTOR3 pos;
+    D3DMATERIAL8 mat;
+    D3DLIGHT8 light;
+    float lpos[4], atten[4];
+    D3DLIGHT8 sun;
+    float lum;
+
+    if (lit) {
+        for (;;) {
+            if (g_ShadowLights >= g_NumLitShadows)
+                goto none;
+            s = g_LitShadows[g_ShadowLights++];
+            if (s->light)
+                goto found;
+        }
+    } else {
+        for (;;) {
+            if (g_ShadowLights >= g_NumLitShadows)
+                goto none;
+            s = g_LitShadows[g_ShadowLights++];
+            if (!s->light)
+                goto found;
+        }
+    }
+none:
+    return 0;
+found:
+    *obj = s->obj;
+    dir = s->dir;
+    dir2 = dir;
+    pos.x = s->x44;
+    pos.y = s->y48;
+    pos.z = s->z4c;
+    SetShaderMatrices(&dir, s->f50, (float *)&pos, &dir2);
+    g_StageTex[8] = (GTexture *)g_ShadowTargets[s->level];
+    Ghw_SelectMaterial(g_ShadowMat2, 0);
+    GTarget_SetTexture(g_ShadowTargets[s->level], 0);
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    if (s->light) {
+        float color[4];
+
+        if (!GetD3DLight(s->light, &light)) {
+            lum = light.Diffuse.r * 0.3f + light.Diffuse.g * 0.6f + light.Diffuse.b * 0.1f;
+            light.Diffuse.r = (light.Diffuse.r + lum) * 0.5f;
+            light.Diffuse.g = (light.Diffuse.g + lum) * 0.5f;
+            light.Diffuse.b = (light.Diffuse.b + lum) * 0.5f;
+            light.Diffuse.r *= -3.0f;
+            light.Diffuse.g *= -3.0f;
+            light.Diffuse.b *= -3.0f;
+            dev->SetLight(4, &light);
+            dev->LightEnable(4, TRUE);
+            GetLightConsts(s->light, lpos, color, atten);
+            color[0] = (color[0] + lum) * 0.5f;
+            color[1] = (color[1] + lum) * 0.5f;
+            color[2] = (color[2] + lum) * 0.5f;
+            color[0] *= -3.0f;
+            color[1] *= -3.0f;
+            color[2] *= -3.0f;
+            color[3] *= -3.0f;
+            dev->SetVertexShaderConstant(0x15, lpos, 1);
+            dev->SetVertexShaderConstant(0x16, color, 1);
+            dev->SetVertexShaderConstant(0x17, atten, 1);
+        }
+        memset(&mat, 0, sizeof(mat));
+        mat.Ambient.b = 1.0f;
+        mat.Ambient.g = 1.0f;
+        mat.Ambient.r = 1.0f;
+        mat.Diffuse.b = 1.0f;
+        mat.Diffuse.g = 1.0f;
+        mat.Diffuse.r = 1.0f;
+        dev->SetMaterial(&mat);
+    } else {
+        D3DXVECTOR3 v;
+
+        memset(&mat, 0, sizeof(mat));
+        mat.Ambient.b = 0.75f;
+        mat.Ambient.g = 0.75f;
+        mat.Ambient.r = 0.75f;
+        mat.Diffuse.b = 1.0f;
+        mat.Diffuse.g = 1.0f;
+        mat.Diffuse.r = 1.0f;
+        dev->SetMaterial(&mat);
+        memset(&sun, 0, sizeof(sun));
+        v.x = -dir.x;
+        v.y = -dir.y;
+        v.z = -dir.z;
+        sun.Type = D3DLIGHT_DIRECTIONAL;
+        sun.Diffuse.b = 1.0f;
+        sun.Diffuse.g = 1.0f;
+        sun.Diffuse.r = 1.0f;
+        sun.Direction = *D3DXVec3Normalize(&v, &v);
+        sun.Attenuation0 = 1.0f;
+        sun.Range = 100000.0f;
+        dev->SetLight(4, &sun);
+        dev->LightEnable(4, TRUE);
+        static SHADOWZERO zero;
+        dev->SetVertexShaderConstant(0x15, &zero, 1);
+        dev->SetVertexShaderConstant(0x16, &zero, 1);
+        dev->SetVertexShaderConstant(0x17, &zero, 1);
+    }
+    return 1;
+}
+
 // 0x536070: the lights off for the drawing of the shadows.
 void ShadowLightsOff(void)
 {
@@ -772,6 +1007,302 @@ struct SKINOUT {
     DWORD diffuse;                              // +0x18
     DWORD rest[4];                              // +0x1c
 };
+
+extern "C" {
+void SetCamera(void *camera, void *view);                    // 0x4181a0 (chardefs.cpp)
+void TerrainFn53f720(TERRAINVIEW *v);                        // 0x53f720 (polytrn2.cpp)
+void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);      // 0x4fb450 (render1.h)
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (render1.h)
+void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
+void LightingOff(void);                                      // 0x4fb430 (render1.h)
+void DrawLod(void);                                          // 0x4f3740 (render1.h)
+int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
+int WeaponMode2(void);                                       // 0x488dc0 (player.cpp)
+int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
+void DrawWeaponView(float zoom);                             // 0x488a10 (player.cpp)
+void DrawSightLines(void);                                   // 0x488e20 (player.cpp)
+void DrawTerrainLitAt(float sx, float sy);                   // 0x542af0 (tiles.cpp: int there)
+}
+void DrawScopeRing(void);                                    // 0x52c470 (shaders.cpp)
+extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
+#define g_96c4bc (g_PlayerState.unknown22c)                  // 0x96c4bc
+
+// The view of the camera of the renderer (CINEVIEW of cinema.cpp).
+struct SHADOWVIEW {
+    int unknown00;
+    PLACE place;                                // +0x04
+    int width;                                  // +0x1c
+    int height;                                 // +0x20
+    int left;                                   // +0x24
+    int top;                                    // +0x28
+    int right;                                  // +0x2c
+    int bottom;                                 // +0x30
+    int unknown34[2];
+    int fov;                                    // +0x3c
+};
+// The view of the screen (game.h's VIEWPORT): its size and its clip.
+struct VIEWPORT {
+    int width;                                  // +0x00
+    int height;                                 // +0x04
+    int clip[4];                                // +0x08
+};
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+
+// Fields of the camera of the renderer (g_Camera).
+#define CAMPOS (*(VECTOR *)(g_Camera + 4))                  // 0x715934
+#define CAMX0 (*(int *)(g_Camera + 0x24))                    // 0x715954
+#define CAMY0 (*(int *)(g_Camera + 0x28))
+#define CAMX1 (*(int *)(g_Camera + 0x2c))
+#define CAMY1 (*(int *)(g_Camera + 0x30))
+#define CAMFOV (*(int *)(g_Camera + 0x3c))                   // 0x71596c
+#define CAMMATRIX (*(D3DXMATRIX *)(g_Camera + 0xfc))         // 0x715a2c
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+
+// 0x5361b0 (near: retail pushes the saved registers after the zoom):
+// the view from place (with the zoom and the sway of the
+// player) drawn into the second target (g_ShadowTarget2): the terrain,
+// the models, the shadows, the world and the sights of the weapon.
+void DrawViewTarget2(PLACE *place)
+{
+    float fov;
+    SHADOWVIEW view;
+    TERRAINVIEW tv;
+    VIEWPORT saved;
+    int mode1, mode2;
+    DWORD color;
+
+    fov = (float)g_Sky.unknown280;
+    if (IsThirdPerson()) {
+        if (WeaponMode1())
+            fov = 1.0f / ClampZoom() * 5242880.0f;
+        if (WeaponMode2())
+            fov = 4194304.0f;
+    }
+    if (g_PlayerState.unknown220)
+        fov = 1310720.0f;
+    view.place = *place;
+    if (g_PlayerState.unknown220) {
+        view.place.angle.x += g_PlayerState.swayx;
+        view.place.angle.y += g_PlayerState.swayy;
+    }
+    view.width = view.height = g_ShadowTarget2W;
+    view.left = view.top = 0;
+    view.right = view.bottom = g_ShadowTarget2W - 1;
+    view.fov = (int)fov;
+    SetCamera(g_Camera, &view);
+    tv.matrix = CAMMATRIX;
+    tv.eye.x = (float)-CAMPOS.y * (1.0f / 65536.0f);
+    tv.eye.y = (float)CAMPOS.z * (1.0f / 65536.0f);
+    tv.eye.z = (float)CAMPOS.x * (1.0f / 65536.0f);
+    tv.fov = (float)CAMFOV * (1.0f / 65536.0f);
+    tv.unknown54 = 1.0f;
+    tv.unknown5c = 0;
+    tv.unknown60 = 0;
+    tv.unknown68 = 1;
+    tv.unknown6c = 4;
+    tv.unknown70 = 0;
+    tv.farclip = (float)(g_Sky.fogdist >> 16);
+    if (g_Sky.water) {
+        tv.unknown64 = 1;
+        *(float *)&tv.unknown50 = (float)g_Sky.water * (1.0f / 65536.0f) - 0.1f;
+    } else {
+        tv.unknown64 = 0;
+    }
+    TerrainFn53f720(&tv);
+    color = g_Sky.fades[4].cur;
+    Ghw_SetClearColor(color);
+    Ghw_SetClearZ(0.99997f);
+    GTarget_Select(g_ShadowTarget2, color, 0.99997f);
+    Ghw_BeginScene();
+    SetViewport3D(CAMX0, CAMY0, CAMX1 - CAMX0 + 1, CAMY1 - CAMY0 + 1);
+    SetViewMatrixAt(&CAMMATRIX, (float)CAMFOV * (1.0f / 65536.0f), 1.0f, 0.75f);
+    Unknown4fd330();
+    Ghw_SetBlendMode(0);
+    saved = g_Viewport;
+    g_Viewport.clip[0] = 0;
+    g_Viewport.clip[1] = 0;
+    g_Viewport.clip[2] = g_ShadowTarget2W;
+    g_Viewport.clip[3] = g_ShadowTarget2H;
+    g_Viewport.width = g_ShadowTarget2W;
+    g_Viewport.height = g_ShadowTarget2H;
+    mode1 = 0;
+    mode2 = 0;
+    if (IsThirdPerson()) {
+        if (WeaponMode1())
+            mode1 = 1;
+        if (WeaponMode2())
+            mode2 = 1;
+    }
+    if (g_96c4bc) {
+        DrawShaderTargets();
+        if (g_PlayerState.unknown220)
+            DrawShaderRect();
+        else if (mode1)
+            DrawScopeRing();
+    } else {
+        DrawLod();
+        if (g_CamTarget == g_PlayerState.player && !g_CamMode && !mode1 && !mode2 && !g_PlayerState.unknown220) {
+            DrawWeaponView(0.75f);
+            SetViewport3D(CAMX0, CAMY0, CAMX1 - CAMX0 + 1, CAMY1 - CAMY0 + 1);
+            SetViewMatrixAt(&CAMMATRIX, (float)CAMFOV * (1.0f / 65536.0f), 1.0f, 0.75f);
+        }
+        DrawTerrainLitAt(1.0f, 0.75f);
+        if (g_ShadowDetail > 0)
+            DrawShadows();
+        DrawWorld((struct RCAMERA *)g_Camera, 0);
+        LightingOff();
+        if (g_PlayerState.unknown220)
+            DrawShaderRect();
+        else if (mode2)
+            DrawSightLines();
+        else if (mode1)
+            DrawScopeRing();
+    }
+    g_Viewport = saved;
+    Ghw_EndScene();
+    GTarget_End(g_ShadowTarget2);
+}
+
+extern "C" {
+void *fmem_AllocNamed(int size, int unused1, int unused2, char *name); // 0x5638a0 (nlib.h)
+void *fmem_TempAlloc(int size);                              // 0x563980 (nlib.h)
+void fmem_TempFree(void *p);                                 // 0x5639f0 (nlib.h)
+void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfile.cpp)
+}
+extern PLACE g_CamPlace;                                     // 0x7f2dd8
+
+// The header of a PCX file (without its filler).
+struct PCXHEAD {
+    char manufacturer;
+    char version;
+    char encoding;
+    char bits;
+    short xmin, ymin, xmax, ymax;
+    short hdpi, vdpi;
+    unsigned char colormap[48];                 // (not used: the palette is a local)
+    char reserved;
+    char planes;
+    short bytes;
+    short paltype;
+};
+
+// 0x536550 (near: registers and one int less in the frame): a picture of the view of the camera (DrawViewTarget2) into the
+// file name with the extension .pcx: a PCX file of 8 bits, three planes,
+// run-length coded.
+void SaveViewPcx(char *name)
+{
+    char path[0x100];
+    FILE *f;
+    int w, h;
+    int bpl;
+    DWORD *pixels;
+    unsigned char *line;
+    unsigned char *src;
+    PLACE place;
+    int x, y, i, n;
+    char run;
+    unsigned char c, b;
+    unsigned char col;
+    PCXHEAD h1;
+    unsigned char palette[48];
+    char filler[58];
+
+    strcpy(path, name);
+    SetExtension(path, "pcx");
+    f = fopen(path, "wb");
+    if (!f)
+        return;
+    w = g_ShadowTarget2W;
+    h = g_ShadowTarget2H;
+    bpl = w;
+    if (w & 1)
+        bpl = w + 1;
+    pixels = (DWORD *)fmem_AllocNamed(w * h * 4, 0x10, 0, "Snap Buffer for PCX ss");
+    if (!pixels) {
+        fclose(f);
+        return;
+    }
+    place.pos = g_CamPlace.pos;
+    place.angle = g_CamPlace.angle;
+    DrawViewTarget2(&place);
+    g_ShadowTarget2->GetSnapshot(0, pixels, h, 1);
+    h1.manufacturer = 10;
+    h1.version = 5;
+    h1.encoding = 1;
+    h1.bits = 8;
+    h1.xmin = 0;
+    h1.ymin = 0;
+    h1.xmax = w - 1;
+    h1.ymax = h - 1;
+    h1.hdpi = 75;
+    h1.vdpi = 75;
+    h1.reserved = 0;
+    h1.planes = 3;
+    h1.bytes = bpl;
+    h1.paltype = 1;
+    col = 16;
+    for (i = 0; i < 48; i += 3) {
+        col--;
+        palette[i] = col;
+        palette[i + 1] = col;
+        palette[i + 2] = col;
+    }
+    memset(filler, 0, sizeof(filler));
+    fwrite(&h1.manufacturer, 1, 1, f);
+    fwrite(&h1.version, 1, 1, f);
+    fwrite(&h1.encoding, 1, 1, f);
+    fwrite(&h1.bits, 1, 1, f);
+    fwrite(&h1.xmin, 2, 1, f);
+    fwrite(&h1.ymin, 2, 1, f);
+    fwrite(&h1.xmax, 2, 1, f);
+    fwrite(&h1.ymax, 2, 1, f);
+    fwrite(&h1.hdpi, 2, 1, f);
+    fwrite(&h1.vdpi, 2, 1, f);
+    fwrite(palette, 48, 1, f);
+    fwrite(&h1.reserved, 1, 1, f);
+    fwrite(&h1.planes, 1, 1, f);
+    fwrite(&h1.bytes, 2, 1, f);
+    fwrite(&h1.paltype, 2, 1, f);
+    fwrite(filler, 58, 1, f);
+    line = (unsigned char *)fmem_TempAlloc(0x2000);
+    if (!line) {
+        fmem_Free(pixels);
+        fclose(f);
+        return;
+    }
+    src = (unsigned char *)pixels;
+    for (y = 0; y < h; y++, src += w * 4) {
+        for (x = 0; x < w; x++) {
+            line[x] = src[x * 4 + 2];
+            line[w + x] = src[x * 4 + 1];
+            line[w * 2 + x] = src[x * 4];
+        }
+        n = bpl * 3;
+        for (i = 0; i < n; i += run) {
+            c = line[i];
+            for (run = 1; run < 0x3f && line[i + run] == c; run++)
+                ;
+            if (i + run > n)
+                run = bpl * 3 - i;
+            if (run == 1) {
+                if ((c & 0xc0) == 0xc0) {
+                    b = 0xc1;
+                    fwrite(&b, 1, 1, f);
+                    fwrite(&c, 1, 1, f);
+                } else {
+                    fwrite(&c, 1, 1, f);
+                }
+            } else {
+                b = run | 0xc0;
+                fwrite(&b, 1, 1, f);
+                fwrite(&c, 1, 1, f);
+            }
+        }
+    }
+    fmem_TempFree(line);
+    fmem_Free(pixels);
+    fclose(f);
+}
 
 // 0x536950: the skinning of n vertices by the matrices m (the normal by
 // the matrix of the first index only). near: retail bases its pointers
