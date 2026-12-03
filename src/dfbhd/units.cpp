@@ -890,6 +890,158 @@ void CountStaticObjects(void)
         }
 }
 
+extern "C" {
+int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h)
+int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
+int GetAttrMask(void);                                       // 0x418e20 (chardefs.cpp)
+void GetIdList(int **list, unsigned int *count);             // 0x514d40
+}
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_a34548;                                         // 0xa34548
+extern "C" char g_NoText[];                                  // 0x71e014, an empty text
+
+// The player i (pl) cheated: the cheat of the kind (a, b), the kick; the
+// client is told why. (A macro: retail repeats the code in full.)
+#define KICKPLAYER(pl, i, kind, a, b) { \
+    ServerCheat(i, kind, a, b); \
+    ServerKick(i); \
+    if ((pl) && (pl)->used && !(pl)->bot && !(pl)->unknownade09) \
+        ext_Call((pl)->netconn, kind, 0); \
+}
+
+// The health of the soldier of pl goes to 0.
+#define KILLSOLDIER(pl) { \
+    OBJECT *o = (pl)->obj; \
+    if (o && o->health > 0) { \
+        o->health = 0; \
+        (pl)->obj->explosion = 0; \
+    } \
+}
+
+// 0x4b09c0: each frame of the server, for each player in the game (state
+// 8): the checks of the cheats (the time of the places SPOS1, SPOS2, the
+// answers to the pings ATT1, ATT2, the CRC checks), the pings, the keys
+// of the checks, the CRCs to ask, and the icons of the map in turn.
+// near: registers (ours keeps 0 in esi for the sends; retail tests the
+// time buffer of PuntLog, as ServerCrcCheck).
+void ServerUpdatePlayers(void)
+{
+    SVRPLAYER *pl;
+    OBJECT *obj;
+    int i;
+    int t;
+    int *list;
+    unsigned int n;
+    int *p;
+    short *sp;
+
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (!pl->used || pl->unknownad9fc)
+            continue;
+        if (pl->unknownad9bc) {
+            if (pl->unknownada34 <= 0)
+                pl->unknownada34 = 0x7c;
+            else
+                pl->unknownada34--;
+        }
+        if (pl->state != 8) {
+            if (g_Multiplayer)
+                ServerResetPlayer(pl, 0);
+            continue;
+        }
+        if (!g_9f3710 && !g_9dae04) {
+            obj = pl->obj;
+            if (obj && OBJ_FIELD(obj, int, 0xf8) > 0) {
+                if (!g_Multiplayer)
+                    OBJ_FIELD(obj, int, 0xf8) = 0;
+                else
+                    OBJ_FIELD(obj, int, 0xf8)--;
+            }
+        } else
+            pl->unknownaf290 = g_7c72cc;
+        if (g_Multiplayer && (!pl->bot || !pl->unknownade09) && pl->unknown8c >= 0x744) {
+            if (pl->idle > 0x1e && !pl->unknownade0b) {
+                ServerResetPlayer(pl, 1);
+                if (pl->obj->health > 0) {
+                    pl->obj->health = 0;
+                    pl->obj->explosion = 0;
+                }
+            } else {
+                if (pl->obj->flags & 4)
+                    pl->unknownaf290 = g_7c72cc;
+                else if (!pl->bot && !pl->unknownade0b && (t = pl->unknownaf290) != 0) {
+                    if (g_7c72cc - t > 0x1d10) {
+                        ServerCheat(i, 0x18, t, g_7c72cc);
+                        ServerKick(i);
+                        if (pl && pl->used && !pl->bot && !pl->unknownade09)
+                            ext_Call(pl->netconn, 0x18, 0);
+                        PuntLog(pl, "SPOS1", g_NoText);
+                        KILLSOLDIER(pl);
+                    } else if (g_7c72cc - t > 0x744 && pl->obj->health > 0) {
+                        ServerCheat(i, 0x18, t, g_7c72cc);
+                        if (pl && pl->used && !pl->bot && !pl->unknownade09)
+                            ext_Call(pl->netconn, 0x18, 0);
+                        PuntLog(pl, "SPOS2", g_NoText);
+                        KILLSOLDIER(pl);
+                    }
+                }
+                if (pl->unknownad9f8 >= 8) {
+                    if (!pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+                        PuntLog(pl, "ATT1", g_NoText);
+                        KICKPLAYER(pl, i, 0x10, 0, 0);
+                    }
+                } else if ((unsigned)pl->unknownada74 >= 8 && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+                    PuntLog(pl, "ATT2", g_NoText);
+                    KICKPLAYER(pl, i, 0x18, 0, 0);
+                }
+                if ((unsigned)(g_7c72cc - pl->crctime) > 0x1d10 && !pl->bot && !pl->unknownade0b)
+                    KICKPLAYER(pl, i, 0x22, 0, 0);
+                if (--pl->unknownad9f4 <= 0) {
+                    pl->unknownad9f4 = 0x26c;
+                    pl->unknownad9f8++;
+                    if (g_Replay) {
+                        if (!pl->charcrc)
+                            pl->charcrc = RandomB();
+                        g_SendFlags = SEND_PLAYER;
+                        g_SendPlayer = pl;
+                        p = (int *)g_ServerMsg.data;
+                        *p++ = pl->charcrc;
+                        g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+                        ServerSend(0x36, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                        g_SendFlags = SEND_PLAYER;
+                        g_SendPlayer = pl;
+                        sp = (short *)g_ServerMsg.data;
+                        *sp++ = GetAttrMask();
+                        g_ServerMsg.len = (char *)sp - g_ServerMsg.data;
+                        ServerSend(0x3f, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+                    }
+                    pl->unknownada74++;
+                    ServerPing(pl);
+                    if (!g_a34548) {
+                        GetIdList(&list, &n);
+                        if ((unsigned)(pl->unknownaf2b8 += 0x32) >= n)
+                            pl->unknownaf2b8 = 0;
+                        g_SendFlags = SEND_PLAYER;
+                        g_SendPlayer = pl;
+                        p = (int *)g_ServerMsg.data;
+                        *p++ = pl->unknownaf2b8;
+                        g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+                        ServerSend(0x67, 1, 0, g_ServerMsg.data, g_ServerMsg.len);
+                    } else
+                        pl->crctime = g_7c72cc;
+                }
+            }
+        }
+        if (!pl->unknownada04) {
+            ServerSendIcons(i);
+            pl->unknownada04 = 0x1f;
+            if (++pl->unknownada08 >= 4)
+                pl->unknownada08 = 0;
+        } else
+            pl->unknownada04--;
+    }
+}
+
 // 0x4b2bf0: the sides whose state is 0 or 2: their count, then each
 // number and state.
 int BuildFreeSides(char *buf, int size)
@@ -1094,6 +1246,191 @@ void ServerCheckSpeed(SVRPLAYER *pl)
 }
 
 extern "C" void UnitDisband(UNIT *unit);
+
+extern "C" int PointInParts(OBJECT *obj, int x, int y, int z); // 0x484fc0 (bms.cpp)
+
+// The place of the player pl is not possible: the cheat kind (a, b) is
+// logged, the player is told and the soldier dies.
+static inline void PlaceCheat(SVRPLAYER *pl, int id, int kind, int a, int b)
+{
+    ServerCheat(id, kind, a, b);
+    if (pl->used && !pl->bot && !pl->unknownade09)
+        ext_Call(pl->netconn, kind, 0);
+    if (pl->obj->health > 0) {
+        pl->obj->health = 0;
+        pl->obj->explosion = 0;
+    }
+}
+
+// The places of pl start again from the last one.
+#define RESTARTPLACES(pl) { \
+    last = (pl)->spawnrec[!(pl)->spawnnext ? 0x3f : (pl)->spawnnext - 1]; \
+    memset((pl)->spawnrec, 0, sizeof((pl)->spawnrec)); \
+    (pl)->spawnnext = 1; \
+    (pl)->unknownaf28c = 1; \
+    (pl)->unknownaf294 = 1; \
+    (pl)->spawnrec[0] = last; \
+}
+
+// 0x4b2c60: a new place pt of the soldier of the player pl (the number
+// pt->n counts the frames of the client): the checks of the cheats on the
+// numbers (0x1e), the height (0x12) and the distance on the ground (0x13)
+// from the last place; then the place is recorded (64 in a ring) and the
+// soldier moves to it.
+// near: retail keeps the flags of the soldier in a stack slot, and the
+// tests of the height share their cheat blocks in another way.
+void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt)
+{
+    OBJECT *obj;
+    OBJECT *c;
+    SPAWNPT *prev;
+    int moving;
+    int id;
+    int k;
+    int r;
+    int flags;
+    int dt;
+    int dz;
+    unsigned int d;
+    SPAWNPT last;
+
+    moving = 0;
+    if (!g_Multiplayer || !pl)
+        return;
+    pl->unknownaf290 = g_7c72cc;
+    if (pl->bot || !(obj = pl->obj) || pl->unknownade09)
+        return;
+    pl->unknownaf290 = g_7c72cc;
+    id = pl->id;
+    if ((unsigned)pt->n < (unsigned)pl->unknownaf2a8 && obj != g_PlayerState.player && !pl->unknownada30) {
+        PlaceCheat(pl, id, 0x1e, pt->n, pl->unknownaf2a8);
+        return;
+    }
+    if ((unsigned)pt->n > (unsigned)pl->unknownaf2a8)
+        pl->unknownaf2a8 = pt->n;
+    if (pl->unknownada30)
+        return;
+    r = PointInParts(obj, pt->x, pt->y, pt->z);
+    if (!pl->obj->attach && !(pl->obj->flags & 0x400000) && !r) {
+        if (pl->unknownaf29c) {
+            RESTARTPLACES(pl);
+            pl->unknownaf29c = 0;
+            pl->unknownaf2a4 = 0;
+            pl->unknownaf2a5 = 0;
+        }
+    } else
+        pl->unknownaf29c = 1;
+    c = pl->obj->carrier;
+    if (c) {
+        if (c->pos.x != OBJ_FIELD(c, int, 0x54) || c->pos.y != OBJ_FIELD(c, int, 0x58)
+            || c->pos.z != OBJ_FIELD(c, int, 0x5c) || c->roll != OBJ_FIELD(c, int, 0x68)
+            || c->yaw != OBJ_FIELD(c, int, 0x60) || c->pitch != OBJ_FIELD(c, int, 0x64)) {
+            moving = 1;
+            pl->unknownaf2a0 = 1;
+            goto check;
+        }
+        moving = 0;
+    }
+    if (pl->unknownaf2a0) {
+        RESTARTPLACES(pl);
+        pl->unknownaf2a0 = 0;
+        pl->unknownaf2a4 = 0;
+        pl->unknownaf2a5 = 0;
+    }
+check:
+    if (pl->unknownaf28c) {
+        flags = pl->obj->flags;
+        if (!(flags & 4) && pl->obj->health > 0) {
+            if (!pl->spawnnext)
+                k = 0x3f;
+            else
+                k = pl->spawnnext - 1;
+            prev = &pl->spawnrec[k];
+            if ((unsigned)pt->n < (unsigned)prev->n) {
+                PlaceCheat(pl, id, 0x1e, pt->n, prev->n);
+                return;
+            }
+            dz = pt->z - pl->spawnrec[k].z;
+            dt = pt->n - prev->n;
+            if (!dt)
+                dt = 1;
+            if (!k || pl->unknownaf294) {
+                if (abs(dz) > (dt * 5) << 17) {
+                    PlaceCheat(pl, id, 0x12, dz, 0);
+                    return;
+                }
+            } else if (pl->obj->attach || (flags & 0x400000) || r) {
+                if (abs(dz) > (dt * 3) << 17) {
+                    PlaceCheat(pl, id, 0x12, dz, 0);
+                    return;
+                }
+            } else if (moving) {
+                if (abs(dz) > dt << 20) {
+                    PlaceCheat(pl, id, 0x12, dz, 0);
+                    return;
+                }
+            } else if (pl->obj->carrier) {
+                if (abs(dz) > (dt * 3) << 17) {
+                    PlaceCheat(pl, id, 0x12, dz, 0);
+                    return;
+                }
+            } else if (dz > dt * 0x6666) {
+                if (dz >= dt * 0x14000 || (unsigned char)++pl->unknownaf2a5 > 3) {
+                    PlaceCheat(pl, id, 0x12, dz, 0);
+                    return;
+                }
+            } else if (dz < -((dt * 3) << 14)) {
+                PlaceCheat(pl, id, 0x12, dz, 0);
+                return;
+            } else
+                pl->unknownaf2a5 = 0;
+            d = Distance(abs(pt->x - prev->x), abs(pt->y - prev->y), 0);
+            if (!k || pl->unknownaf294) {
+                if (d > (unsigned)((dt * 5) << 17)) {
+                    PlaceCheat(pl, id, 0x13, d, 0);
+                    return;
+                }
+            } else if (pl->obj->attach || (pl->obj->flags & 0x400000) || r) {
+                if (d > (unsigned)(dt * 0x62000)) {
+                    PlaceCheat(pl, id, 0x13, d, 0);
+                    return;
+                }
+            } else if (moving) {
+                if (d > (unsigned)(dt * 0x102000)) {
+                    PlaceCheat(pl, id, 0x13, d, 0);
+                    return;
+                }
+            } else if (pl->obj->carrier) {
+                if (d > (unsigned)(dt * 0x62000)) {
+                    PlaceCheat(pl, id, 0x13, d, 0);
+                    return;
+                }
+            } else if (d > (unsigned)(dt * 0x3333)) {
+                if (d >= (unsigned)(dt << 17) || (unsigned char)++pl->unknownaf2a4 > 3) {
+                    PlaceCheat(pl, id, 0x13, d, 0);
+                    return;
+                }
+            } else
+                pl->unknownaf2a4 = 0;
+        }
+    }
+    pl->spawnrec[pl->spawnnext].x = pt->x;
+    pl->spawnrec[pl->spawnnext].y = pt->y;
+    pl->spawnrec[pl->spawnnext].z = pt->z;
+    pl->spawnrec[pl->spawnnext].n = pt->n;
+    pl->unknownaf28c = 1;
+    if (++pl->spawnnext >= 0x40) {
+        pl->spawnnext = 0;
+        pl->unknownaf294 = 0;
+        pl->unknownaf2a4 = 0;
+        pl->unknownaf2a5 = 0;
+    }
+    if (!pl->unknownaf2a0 && !pl->unknownaf29c) {
+        pl->obj->pos.x = pt->x;
+        pl->obj->pos.y = pt->y;
+        pl->obj->pos.z = pt->z;
+    }
+}
 
 // Sends a text (message 0xf, kind 8) to the team (in the states 8, 9),
 // through a text buffer.

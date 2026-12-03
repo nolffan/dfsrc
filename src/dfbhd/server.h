@@ -375,6 +375,9 @@ struct UPDATEMSG {
 0xadaf4 int unknownadaf4
 0xadaf8 int unknownadaf8
 0xad9b8 int unknownad9b8
+0x8c int unknown8c
+0xada04 int unknownada04
+0xada34 int unknownada34
 */
 // @struct SVRPLAYER 0xaf33c
 struct SVRPLAYER {
@@ -397,7 +400,7 @@ struct SVRPLAYER {
     int unknown80;                              // +0x80
     char unknown84[0x88 - 0x84];
     int idle;                                   // +0x88, cleared by each packet
-    char unknown8c[0x90 - 0x8c];
+    int unknown8c;                              // +0x8c, the frames in the game (ServerUpdatePlayers)
     unsigned char team;                         // +0x90
     char unknown91[0x94 - 0x91];
     int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
@@ -460,7 +463,7 @@ struct SVRPLAYER {
     int unknownad9f8;                           // +0xad9f8
     int unknownad9fc;                           // +0xad9fc
     int jumped;                                 // +0xada00, set by the jump check of ServerCheckMoves
-    char unknownada04[0xada08 - 0xada04];
+    int unknownada04;                           // +0xada04, the frames to the next icons (ServerUpdatePlayers)
     int unknownada08;                           // +0xada08, the start of the icons in turn (ServerSendIcons)
     int unknownada0c;                           // +0xada0c, the next vehicle of the icons (ServerSendIcons)
     unsigned char flags;                        // +0xada10
@@ -469,7 +472,7 @@ struct SVRPLAYER {
     char unknownada20[0xada2c - 0xada20];
     int spawntime;                              // +0xada2c, the clock of the last place (ServerCheckMoves)
     int unknownada30;                           // +0xada30
-    char unknownada34[0xada38 - 0xada34];
+    int unknownada34;                           // +0xada34, a count down of 0x7c frames
     int checkkey;                               // +0xada38, a random key of the check (message 0x2c)
     int weaponkey;                              // +0xada3c, a random key of the weapon
     char unknownada40[0xada44 - 0xada40];
@@ -973,6 +976,8 @@ void ServerMoveMsg(SVRPLAYER *pl, char *msg);                          // 0x4b34
 void ServerSyncStart(SVRPLAYER *pl, int on);                           // 0x4b1810
 void ServerDoorEvent(OBJECT *obj);                                     // 0x4afc90
 void ServerSetSide(OBJECT *obj, int side);                             // 0x4b1920
+void ServerUpdatePlayers(void);                                        // 0x4b09c0
+void CheckCheats(SVRPLAYER *pl, char *msg);                            // 0x4b3700
 void CheckCrcs(SVRPLAYER *pl, char *msg);                              // 0x4b3fc0
 void CountTeams(void);                                                 // 0x4af6e0
 void WritePuntLog(void);                                               // 0x4af9b0
