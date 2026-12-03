@@ -10,6 +10,27 @@
 #include "sky.h"
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
+extern char *g_SwapWarning;                                  // 0x626c90 (farp.cpp)
+extern char *g_SwapCaption;                                  // 0x626c94 (farp.cpp)
+extern int g_9f2114;                                         // 0x9f2114 (links.cpp): the force feedback is on
+void OpenFarpMap(void);                                      // 0x449390 (farp.cpp)
+extern "C" {
+void InitSinTable(void);                                     // 0x55e350 (fixmath.cpp)
+int joy_Init(HINSTANCE hInst, HWND hWnd);                    // 0x56b4d0 (joystick.c)
+void InitBfstMatrix(void);                                   // 0x48db30 (effects.cpp)
+void InitOrgMatrix(void);                                    // 0x48db70 (effects.cpp)
+void LoadNwConfig(void);                                     // 0x485520 (novaworld.cpp)
+int VideoCardChanged(void);                                  // 0x4c7b90 (sysinfo.cpp)
+int Unknown4c8210(void);                                     // 0x4c8210 (vidtest.cpp)
+void Unknown4bd570(void);                                    // 0x4bd570 (dbf.cpp)
+void InitFont(GAMEFONT *font);                               // 0x4f6b40 (grm.cpp)
+void LoadTeamNames(void);                                    // 0x4a5860 (srvgame.cpp)
+void Nothing3(char *text);                                   // 0x5382e0 (a folded empty function)
+__declspec(dllimport) char InitDll(char (*a)(void), bool (*b)(char, char, char), char (*c)(void)); // APIClient.dll
+__declspec(dllimport) char GetActiveCover(void);             // APIClient.dll
+char ApiTrue(void);                                          // 0x46a110
+bool ApiRegister(char a, char b, char c);                    // 0x46a120
+}
 extern FMATRIX g_DrawMatrices[50];                           // 0x96d208 (effects.cpp)
 extern "C" {
 int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550 (render.cpp)
@@ -48,7 +69,8 @@ int g_ScrollLock;                                            // 0x95b7f0
 PFF *g_Pffs[4];                                              // 0x95b7f4
 int g_95b804;                                                // 0x95b804 (the next global is at 0x95b810)
 int g_NumLock;                                               // 0x95b810 (the next global is at 0x95b83c)
-int g_VideoMem;                                              // 0x95b83c (the next global is at 0x95b84c)
+int g_VideoMem;                                              // 0x95b83c
+int g_95b840;                                                // 0x95b840 (the next global is at 0x95b84c)
 int g_VideoCard;                                             // 0x95b84c
 int g_VideoMode;                                             // 0x95b850, the resolution (the next global is at 0x95b858)
 int g_ResAvail[11];                                          // 0x95b858, the resolutions of the device (11: the loop of 0x4dbc10; the next global is at 0x95b8ac)
@@ -72,12 +94,14 @@ int g_ShutDown;                                              // 0x95baf0, 1: Shu
 int g_95baf4;                                                // 0x95baf4
 int g_Mods;                                                  // 0x95baf8
 int g_MultiPlayer;                                           // 0x95bafc (pilot.h: C linkage)
-char g_95bb00[8];                                            // 0x95bb00, the name of the player (client.cpp)
+char g_95bb00[4];                                            // 0x95bb00, the first characters of CC.BIN (client.cpp)
+int g_95bb04;                                                // 0x95bb04, g_95bb00 coded
 int g_95bb08;                                                // 0x95bb08 (the next global is at 0x95bb14)
 int g_Unknown95bb14;                                         // 0x95bb14 (the next global is at 0x95bb1c)
 extern "C" {
 int g_MakeShadows;                                           // 0x95bb1c (polytrn2.cpp: C linkage)
 }
+char g_AssetsCd[0x24];                                       // 0x95bb20, the first 2 bytes of assets.cd
 int g_NumErrors;                                             // 0x95bb44
 int g_95bb48;                                                // 0x95bb48, an argument of the host of a game (mnupost.cpp)
 char g_VersionText[0x20];                                    // 0x95bb4c (the next global is at 0x95bcf0)
@@ -632,6 +656,7 @@ int ObjectsVisible(OBJECT *a, OBJECT *b)
     return Visible(a, b, &pa.pos, &pb.pos, 0);
 }
 
+#pragma auto_inline(off)
 // 0x468e20: opens the PFF files of the game (here, in MOD, or in dir);
 // 0 if one of them is open.
 int LoadPffs(char *dir)
@@ -662,6 +687,7 @@ int LoadPffs(char *dir)
     }
     return 1;
 }
+#pragma auto_inline(on)
 
 // 0x469760: the game: the start, the menus, the end.
 void GameMain(char *cmdline)
@@ -712,6 +738,7 @@ void FatalError2(char *text)
     sys_Exit();
 }
 
+#pragma auto_inline(off)
 // 0x4699d0: the game runs from its CD (dfbhdi.BIK of 300 MB or more on
 // a CDFS volume named DFBHD).
 void CheckCD(void)
@@ -741,6 +768,7 @@ void CheckCD(void)
         }
     }
 }
+#pragma auto_inline(on)
 
 // 0x469b00
 void SetGameOver(void)
@@ -819,6 +847,7 @@ int ErrorCount(void)
     return g_NumErrors;
 }
 
+#pragma auto_inline(off)
 // 0x469f70: the 3D devices (at most 3); 0 and a message if there is
 // none.
 // near: retail jumps from n = 3 to the test of the loop; ours copies the
@@ -866,6 +895,7 @@ none:
                MenuText("Vidtest", "INIT3DHWDEVICELIST"), MB_ICONERROR);
     return 0;
 }
+#pragma auto_inline(on)
 
 // 0x46a110
 char ApiTrue(void)
@@ -881,6 +911,148 @@ bool ApiRegister(char a, char b, char c)
     if (RegisterClient(0))
         return true;
     return false;
+}
+
+// The line n of earlyerr.txt (the messages of the errors before the
+// texts of the game are loaded) in a message box. The file is not closed
+// (docs/RETAIL_BUGS.md).
+inline void EarlyError(int n)
+{
+    char line[0x400];
+    char text[0x400];
+    FILE *f;
+    int i = 0;
+
+    f = fopen("earlyerr.txt", "rt");
+    if (!f) {
+        strcpy(text, "Error: Unable to open EARLYERR.TXT");
+    } else {
+        while (fgets(line, 0x400, f)) {
+            if (i == n) {
+                strncpy(text, line, 0x3ff);
+                break;
+            }
+            i++;
+        }
+    }
+    MessageBox(g_hWnd, text, g_NoText, 0);
+}
+
+// The second value of CC.BIN (0 without the file).
+inline int ReadCCValue(void)
+{
+    FILE *f;
+    int v;
+
+    f = fopen("CC.BIN", "rb");
+    if (!f)
+        return 0;
+    fread(&v, 1, 4, f);
+    fread(&v, 1, 4, f);
+    fclose(f);
+    return v;
+}
+
+// A byte of g_95bb00 (retail loads each one).
+#define CCBYTE(i) (((volatile char *)g_95bb00)[i])
+
+// 0x46a160 (near: the order of the loads of the bytes of g_95bb00): the
+// start of the game: the memory, the input, the files and
+// the texts of the game, the API client, the CD and CC.BIN, the system,
+// the 3D device, the definitions and the fonts; 0 if the game cannot run.
+int InitGame(void)
+{
+    CPUSYSINFO info;
+    char dir[0x80];
+    FILE *f;
+
+    if (fmem_Init() == -1) {
+        EarlyError(2);
+        return 0;
+    }
+    fmem_InitTemp();
+    fmem_InitSys();
+    InitSinTable();
+    key_Init();
+    file_Init();
+    joy_Init((HINSTANCE)g_f65500, g_hWnd);
+    if (ff_Open() == -1)
+        g_9f2114 = 0;
+    OpenFarpMap();
+    g_ApiRegistered = 0;
+    if (InitDll(ApiTrue, ApiRegister, ApiTrue) && RegisterClient(1) && !GetActiveCover())
+        RegisterClient(0);
+    sys_Pump();
+    Nothing();
+    ServerInit();
+    InitClient();
+    InitBfstMatrix();
+    InitOrgMatrix();
+    *(int *)g_AssetsCd = 0;
+    f = fopen("assets.cd", "rb");
+    if (f) {
+        fread(g_AssetsCd, 2, 1, f);
+        fclose(f);
+    }
+    strcpy(g_GameDir, g_AssetsCd);
+    CheckCD();
+    ReadCCBin(g_95bb00, 4);
+    g_95bb04 = (((CCBYTE(3) << 8 | CCBYTE(2)) << 8 | CCBYTE(1)) << 8 | CCBYTE(0)) ^ 0xabadabad;
+    g_95bb08 = ReadCCValue();
+    SortKeyCmds();
+    Nothing();
+    g_Sys.noScreenSave = 1;
+    sprintf(dir, "%s\\%s", g_GameDir, "dfbhd");
+    if (LoadPffs(dir)) {
+        EarlyError(3);
+        sys_Exit();
+    }
+    if (g_Mods)
+        file_SetDiskFirst(1);
+    g_ErrText = text_Load("gameerr.bin", 0x1000);
+    if (!g_ErrText)
+        EarlyError(4);
+    g_MenuTexts = text_Load("gametext.bin", 0x1000);
+    if (!g_MenuTexts)
+        Nothing3("Unable to load game strings");
+    g_MenuTexts2 = text_Load("keyhelp.bin", 0x1000);
+    if (!g_MenuTexts2)
+        Nothing3("Unable to load keyboard map strings");
+    LoadKeyDefs();
+    LoadNwConfig();
+    LoadLoadouts();
+    LoadOptions();
+    GetSysInfo(&info);
+    if ((info.pagefree & 0xfff00000) < 0x8c00000)
+        MessageBox(0, g_SwapWarning, g_SwapCaption, 0);
+    if (!ListDevices())
+        return 0;
+    if ((g_95b840 || VideoCardChanged()) && !Unknown4c8210())
+        return 0;
+    SetResolutions();
+    Unknown4bd570();
+    if (!LoadItemDefs("items.def", 0x2a5a8ead))
+        Nothing3("Unable to load items.def");
+    LoadItemNames(g_MenuTexts);
+    LoadItemHealth("hparmdta.csv", 0x2a5a8ead);
+    InitFont(&g_GameFonts[0]);
+    InitFont(&g_GameFonts[1]);
+    InitFont(&g_GameFonts[2]);
+    InitFont(&g_GameFonts[3]);
+    SetDefFns();
+    LoadTeamNames();
+    sys_SetOnDestroy(SetGameOver);
+    sys_SetOnCrash(SysDumpSaved);
+    sys_SetOnExit(Nothing);
+    g_DefBits = g_Options.bit_depth;
+    g_Device = g_Options.antialias_mode;
+    SetVideoMode(g_Options.game_res);
+    input_HideCursor();
+    g_DsChannels = g_Options.audio_channels;
+    snd_Init();
+    // keyboard.c's key_ScrollLockOff takes no argument; retail gives 0.
+    ((void (*)(int))key_ScrollLockOff)(0);
+    return 1;
 }
 
 // 0x46a760: a message box with the cursor shown.
@@ -949,6 +1121,7 @@ void SystemInfoBox(void)
     MessageBox(g_hWnd, msg, "System Information", 0);
 }
 
+#pragma auto_inline(off)
 // 0x46aa10: the video mode (3..10: 512x384 .. 2048x1536); 0 if the
 // hardware does not take it.
 // Retail bug: the centred window is clamped at left and right, not at
@@ -1051,6 +1224,7 @@ int SetVideoMode(int mode)
     g_9f36f8 = 0x300;
     return 1;
 }
+#pragma auto_inline(on)
 
 // 0x46aca0 (its global is in terrain.cpp's .bss: this function can be
 // the first of terrain.cpp)
@@ -1124,6 +1298,7 @@ char *ErrorText(int i)
     return 0;
 }
 
+#pragma auto_inline(off)
 // 0x469d80: the first two characters of CC.BIN.
 void ReadCCBin(char *out, int size)
 {
@@ -1149,7 +1324,9 @@ void ReadCCBin(char *out, int size)
         StrCopy(out, buf, size);
     }
 }
+#pragma auto_inline(on)
 
+#pragma auto_inline(off)
 // 0x469e50: the functions of each definition from its names.
 void SetDefFns(void)
 {
@@ -1187,3 +1364,4 @@ void SetDefFns(void)
             FindElemFns("Null", (char *)def);
     }
 }
+#pragma auto_inline(on)

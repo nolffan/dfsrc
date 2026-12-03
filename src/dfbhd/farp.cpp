@@ -38,6 +38,13 @@ int g_817688;                                                // 0x817688
 // pointers that follow it, 0x626c84..0x626c94: the version and the
 // texts of the demo and of the virtual memory).
 char *g_626c80 = "Delta Force";                              // 0x626c80
+char *g_626c84 = "539";                                      // 0x626c84
+char *g_626c88 = "Delta Force, ";                            // 0x626c88
+char *g_DemoExpired = "This Demo version has expired.";      // 0x626c8c
+char *g_SwapWarning = "Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\n"
+    "You may have to reduce video detail settings in the game in order to play the game.\r\n"
+    "Please refer to the README.TXT for more information."; // 0x626c90 (main.cpp)
+char *g_SwapCaption = "Delta Force";                         // 0x626c94 (main.cpp)
 extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
 char g_FarpNames[9][13];                                     // 0x8175c8
 int g_FarpModels[9][3];                                      // 0x81755c
