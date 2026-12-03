@@ -2059,6 +2059,7 @@ void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmat
 void PointEffects(OBJECT *obj, MODEL *model, char *name, int particle); // 0x454eb0 (rockets.cpp)
 }
 extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
+extern int g_Effect_DebrisSmokes;                            // 0xe91e14 (ptlfiles.cpp)
 extern int g_Effect_sboatwakef;                              // 0xe91dc8 (ptlfiles.cpp)
 
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
@@ -2599,6 +2600,194 @@ void FlyUpdate(OBJECT *obj)
         PointAhead(&pos, &obj->place, obj->radius / 2);
         PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
     }
+}
+
+// 0x458470: the update of a helicopter ("CHel"), as FlyUpdate (0x456d60):
+// its engine sound, the smoke of a damaged one, the rotor; a client moves
+// it to the place from the server; the server flies it: the turn, the
+// pitch to the thrust, the roll in the turns, the push of the rotor on
+// its axis, a sway by its place, the drag, the push of the soldiers that
+// it touches, the height above the ground (OBJECT +0x1d8 bit 0: it is
+// high, the blend +0x1dc follows it). A dead (state 15) one stays above
+// the ground. near: registers and schedule (3 bytes more).
+void HeliUpdate(OBJECT *obj)
+{
+    VEHAI *ai;
+    OBJECT *r;
+    OBJECT *o;
+    unsigned int t;
+    int turn, max;
+    int a;
+    int s, c;
+    int sp, sp2;
+    int f, u, fx, fy, q;
+    int i, lim, dx, dy, adx, ady, d;
+    int g;
+    unsigned int w;
+    VECTOR pos;
+
+    ai = VEHAI_OF(obj);
+    t = g_Frame + obj->pathid * 0x24;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (!ai)
+        return;
+    if (ai->laststate == 0xf) {
+        g = Unknown44d360(obj, 0);
+        if (g > obj->pos.z)
+            obj->pos.z = g;
+        return;
+    }
+    if (g_Unknowna0224c && OBJ_FIELD(ai, char, 0x315)) {
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x238), &pos, 1, 10, 0x10000, 0xffff, obj->motion);
+    }
+    VehicleBob(obj);
+    if (!(t & 3) && obj->health == 1)
+        SpawnEffect(obj, 0, &obj->pos, g_Effect_DebrisSmokes);
+    r = (OBJECT *)SpinRotor(obj, (OBJECT *)ai, 0xe, 1);
+    if (!g_Replay) {
+        if (obj->flags & 4)
+            return;
+        ai->place.pos.x += obj->motion[0];
+        ai->place.pos.y += obj->motion[1];
+        ai->place.pos.z += obj->motion[2];
+        obj->pos.x += (ai->place.pos.x - obj->pos.x) >> 4;
+        obj->pos.y += (ai->place.pos.y - obj->pos.y) >> 4;
+        obj->pos.z += (ai->place.pos.z - obj->pos.z) >> 4;
+        obj->roll += (ai->place.angle.z - obj->roll) >> 4;
+        obj->yaw += (ai->place.angle.x - obj->yaw) >> 4;
+        obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
+        OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
+        OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
+        return;
+    }
+    if (!r) {
+        obj->pos.z = Unknown44d360(obj, 0);
+        return;
+    }
+    max = OBJ_FIELD(ai->def, int, 0xe0);
+    turn = (ai->unknown20c - obj->yaw + 4) >> 3;
+    if (turn > max)
+        turn = max;
+    if (turn < -max)
+        turn = -max;
+    obj->yaw += turn;
+    obj->pitch += ai->unknown21c * -0x100;
+    if (abs(ai->unknown218) < 0x10000)
+        obj->roll += ai->unknown218 * -0x800;
+    a = (int)(atan2((double)obj->motion[1], (double)obj->motion[0]) * RAD2ANGLE);
+    obj->motion[2] += (ai->ground - obj->pos.z + 0x40) >> 7;
+    SinCos2(obj->yaw - a, &s, &c);
+    sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+    sp2 = sp;
+    if (sp2 > 0x40000)
+        sp2 = 0x40000;
+    obj->roll += (FixedMul22(s, sp2) >> 1) * -0x1000;
+    if (obj->roll > 0x30000000)
+        obj->roll = 0x30000000;
+    if (obj->roll < -0x30000000)
+        obj->roll = -0x30000000;
+    f = FixedMul22(c, sp);
+    if (abs(f) > abs(ai->unknown21c))
+        obj->pitch += (f - ai->unknown21c) * 0x100;
+    if (obj->pitch > 0x28000000)
+        obj->pitch = 0x28000000;
+    if (obj->pitch < -0x28000000)
+        obj->pitch = -0x28000000;
+    SinCos2(obj->pitch, &s, &c);
+    u = FixedMul22(s, f);
+    if (u < 0)
+        u >>= 3;
+    obj->motion[2] += u >> 2;
+    SinCos2(obj->pitch, &s, &c);
+    fy = -FixedMul22(s, 0x9c9);
+    SinCos2(obj->roll, &s, &c);
+    fx = FixedMul22(s, 0x686);
+    SinCos2(obj->yaw, &s, &c);
+    obj->motion[0] += FixedMul22(s, fx) + FixedMul22(c, fy);
+    q = FixedMul22(c, fx);
+    w = (obj->pos.y + obj->pos.x) * 0x4000;
+    obj->roll += (int)(w ^ 0x16968000) >> 12;
+    obj->pitch += (int)(w ^ 0x29694000) >> 12;
+    obj->pitch -= (obj->pitch + 0x10) >> 5;
+    obj->roll -= (obj->roll + 0x10) >> 5;
+    obj->motion[0] = (obj->motion[0] * 0xfe + 0x80) >> 8;
+    obj->motion[1] = ((FixedMul22(s, fy) - q + obj->motion[1]) * 0xfe + 0x80) >> 8;
+    obj->motion[2] = (obj->motion[2] * 0xf0 + 0x80) >> 8;
+    if (!ai->unknown21c) {
+        if (abs(obj->motion[0]) < 0x180)
+            obj->motion[0] = 0;
+        if (abs(obj->motion[1]) < 0x180)
+            obj->motion[1] = 0;
+    }
+    if (obj->motion[2] > ai->unknown220)
+        obj->motion[2] = ai->unknown220;
+    if (obj->motion[2] < -ai->unknown220)
+        obj->motion[2] = -ai->unknown220;
+    if (!(obj->flags & 4) && (obj->flags & 0x2000) && !((g_Frame - 1 + (int)obj) & 1)
+        && abs(obj->motion[0]) + abs(obj->motion[1])) {
+        sp = obj->radius;
+        o = g_ObjectsB;
+        for (i = 0; i < g_NumObjectsB; i++, o++) {
+            if (!OBJ_FIELD(o, int, 0) || (o->flags & 4))
+                continue;
+            lim = o->radius + sp;
+            dx = obj->pos.x - o->pos.x;
+            adx = abs(dx);
+            if (adx > lim)
+                continue;
+            dy = obj->pos.y - o->pos.y;
+            ady = abs(dy);
+            if (ady > lim || o == obj || OBJ_FIELD(o, OBJECT *, 0x13c) == obj
+                || OBJ_FIELD(obj, OBJECT *, 0x13c) == o || !o->def || OBJ_FIELD(o->def, int, 0x38) != 1)
+                continue;
+            d = (obj->pos.z - o->pos.z) * 4;
+            if (d > lim)
+                continue;
+            d = Distance(adx, ady, abs(d));
+            if (d > lim)
+                continue;
+            lim = (lim - d) >> 5;
+            SinCos((int)(atan2((double)dy, (double)dx) * RAD2ANGLE), &s, &c);
+            obj->motion[0] += FixedMul22(c, lim);
+            obj->motion[1] += FixedMul22(s, lim);
+        }
+    }
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
+    obj->pos.z += obj->motion[2];
+    if (!((g_Frame + 1 + (int)obj) & 7))
+        OBJ_FIELD(obj, int, 0x168) = Unknown44d360(obj, 0);
+    g = OBJ_FIELD(obj, int, 0x168);
+    if (obj->pos.z - 0x50000 < g) {
+        obj->flags &= ~0x2000;
+        OBJ_FIELD(obj, unsigned int, 0x1d8) &= ~1;
+    } else {
+        obj->flags |= 0x2000;
+        OBJ_FIELD(obj, unsigned int, 0x1d8) |= 1;
+    }
+    if (obj->pos.z <= g) {
+        obj->pos.z = g;
+        if (obj->motion[2] < 0)
+            obj->motion[2] = 0;
+    }
+    d = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+    if (abs(d) < 0x2108421) {
+        OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+    } else {
+        if (d < 1)
+            turn = -turn;
+        OBJ_FIELD(ai, int, 0x1dc) += turn;
+    }
+    w = OBJ_FIELD(obj, unsigned short, 0x1dc);
+    if (!(OBJ_FIELD(obj, unsigned char, 0x1d8) & 1)) {
+        if (w && (int)(w -= 0x63e) < 1)
+            w = 0;
+    } else if (w != 0xffff && (w += 0x63e) > 0xffff) {
+        OBJ_FIELD(obj, unsigned short, 0x1dc) = 0xffff;
+        return;
+    }
+    OBJ_FIELD(obj, unsigned short, 0x1dc) = (unsigned short)w;
 }
 
 }

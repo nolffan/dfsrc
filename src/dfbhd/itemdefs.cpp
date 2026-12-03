@@ -60,7 +60,7 @@ void BoatUpdate(void);                                    // 0x455db0 (explode.c
 void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
 void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
 void FlyUpdate(OBJECT *obj);                               // 0x456d60 (explode.cpp)
-void Unknown458470(void);                                    // 0x458470 (explode.cpp)
+void HeliUpdate(OBJECT *obj);                                // 0x458470 (explode.cpp)
 void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
 void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
 void Unknown4d2a70(void);                                    // 0x4d2a70 (arty.cpp)
@@ -151,7 +151,7 @@ OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
 
 OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "cmch", OFN(UpdateHeliView), OFN(UpdateHeliView) },
-    { "CHel", OFN(Unknown458470), 0 },
+    { "CHel", OFN(HeliUpdate), 0 },
     { "rokt", OFN(RoktThink), 0 },
     { "stng", OFN(Unknown4d22f0), 0 },
     { "hlfr", OFN(Unknown4d2a70), 0 },
