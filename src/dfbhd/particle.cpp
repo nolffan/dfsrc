@@ -505,41 +505,50 @@ void LoadEffectData(PDEFGROUP *g, PTLEFFECTDATA *d)
 // The names of the flags of a particle definition (its lines "flags" and
 // "move").
 struct PTLFLAGNAME {
-    int mask;                                   // +0x00
-    char *name;                                 // +0x04
-    int index;                                  // +0x08
+    int index;                                  // +0x00
+    int mask;                                   // +0x04
+    char *name;                                 // +0x08
 };
 
-PTLFLAGNAME g_PtlFlagNames[27] = {                           // 0x65362c
-    { 0x1, "NOVISNOUPDATE", 1 },
-    { 0x2, "INITIALYCLIP", 2 },
-    { 0x4, "NEVERAGE", 3 },
-    { 0x8, "TOPALIGN", 4 },
-    { 0x10, "ONMYDEATH", 5 },
-    { 0x20, "USEPARENTSCALE", 6 },
-    { 0x40, "USEPARENTCOLOR", 7 },
-    { 0x80, "USEPARENTALPHA", 8 },
-    { 0x100, "YAWANDPITCH", 9 },
-    { 0x200, "HAZE", 10 },
-    { 0x400, "GLOBALWIND", 11 },
-    { 0x800, "FOCALWIND", 12 },
-    { 0x1000, "FOCALWINDFORCEAGING", 13 },
-    { 0x2000, "COLLIDEBOUNCE", 14 },
-    { 0x4000, "COLLIDESLIDE", 15 },
-    { 0x8000, "COLLIDEKILL", 16 },
-    { 0x10000, "EMITVECTOR", 17 },
-    { 0x20000, "POSITIONINTERPOLATE", 18 },
-    { 0x40000, "FOREVEREMIT", 19 },
-    { 0x80000, "POSITIONRELATIVE", 20 },
-    { 0x100000, "USEPARENTROTATIONS", 21 },
-    { 0x200000, "GFXFLIPRAND", 22 },
-    { 0x400000, "CONTROLEDALLIGNMENT", 23 },
-    { 0x800000, "SIGNEDROTATIONS", 24 },
-    { 0x1000000, "ONEFRAME", 25 },
-    { 0x2000000, "BURSTDISTRIBUTE", 26 },
-    { 0x4000000, "AMBIENTCOLOR", 27 },
+PTLFLAGNAME g_PtlFlagNames[27] = {                           // 0x653628
+    { 0, 0x1, "NOVISNOUPDATE" },
+    { 1, 0x2, "INITIALYCLIP" },
+    { 2, 0x4, "NEVERAGE" },
+    { 3, 0x8, "TOPALIGN" },
+    { 4, 0x10, "ONMYDEATH" },
+    { 5, 0x20, "USEPARENTSCALE" },
+    { 6, 0x40, "USEPARENTCOLOR" },
+    { 7, 0x80, "USEPARENTALPHA" },
+    { 8, 0x100, "YAWANDPITCH" },
+    { 9, 0x200, "HAZE" },
+    { 10, 0x400, "GLOBALWIND" },
+    { 11, 0x800, "FOCALWIND" },
+    { 12, 0x1000, "FOCALWINDFORCEAGING" },
+    { 13, 0x2000, "COLLIDEBOUNCE" },
+    { 14, 0x4000, "COLLIDESLIDE" },
+    { 15, 0x8000, "COLLIDEKILL" },
+    { 16, 0x10000, "EMITVECTOR" },
+    { 17, 0x20000, "POSITIONINTERPOLATE" },
+    { 18, 0x40000, "FOREVEREMIT" },
+    { 19, 0x80000, "POSITIONRELATIVE" },
+    { 20, 0x100000, "USEPARENTROTATIONS" },
+    { 21, 0x200000, "GFXFLIPRAND" },
+    { 22, 0x400000, "CONTROLEDALLIGNMENT" },
+    { 23, 0x800000, "SIGNEDROTATIONS" },
+    { 24, 0x1000000, "ONEFRAME" },
+    { 25, 0x2000000, "BURSTDISTRIBUTE" },
+    { 26, 0x4000000, "AMBIENTCOLOR" },
 };
 int g_NumPtlFlagNames = 27;                                  // 0x65376c
+// The names of the movements of a particle definition (its line "move").
+PTLFLAGNAME g_PtlMoveNames[5] = {                            // 0x653770
+    { 0, 1, "NORMAL" },
+    { 1, 2, "GRAVITATE" },
+    { 3, 8, "WANDER" },
+    { 4, 16, "BUBBLE" },
+    { 2, 4, "ORBIT" },
+};
+int g_NumPtlMoveNames = 5;                                   // 0x6537ac
 int g_PtlBumpEnv = 1;                                        // 0x6537b0, the device has D3DTOP_BUMPENVMAP
 
 // 0x54c840: the data of a particle definition from its group: the shared
@@ -568,9 +577,9 @@ void LoadParticleData(PDEFGROUP *g, PTLPARTICLEDATA *d)
     }
     if (g->GetText("move", buf)) {
         m = 0;
-        for (i = 0; i < g_NumPtlFlagNames; i++)
-            if (strstr(buf, g_PtlFlagNames[i].name))
-                m |= g_PtlFlagNames[i].mask;
+        for (i = 0; i < g_NumPtlMoveNames; i++)
+            if (strstr(buf, g_PtlMoveNames[i].name))
+                m |= g_PtlMoveNames[i].mask;
         PDF(d, int, 0x88) = m;
     }
     g->GetFloat("emit_dur", &PDF(d, float, 0xe1c));
@@ -1731,6 +1740,208 @@ _ParticleDef *_PtlParticleDef::Clone(char *n)
     d->LoadPartTextures();
     m->unknown104.AddTail(d);
     return d;
+}
+
+// The text of the flags of a table reference ("invert", "reverse").
+static inline void TableFlagText(char *buf, int flags)
+{
+    if (flags == 1)
+        strcpy(buf, " invert");
+    else if (flags == 2)
+        strcpy(buf, " reverse");
+    else if (flags == 3)
+        strcpy(buf, " invert reverse");
+    else
+        strcpy(buf, g_NoText);
+}
+
+// The name of a blend of a texture (the inverse of ParseBlend).
+static inline char *BlendName(int blend)
+{
+    if (blend == 1)
+        return "additive";
+    if (blend == 0)
+        return "blend";
+    if (blend == 2)
+        return "premult";
+    if (blend == 3)
+        return "bump";
+    if (blend == 4)
+        return "mod";
+    if (blend == 5)
+        return "mod2x";
+    if (blend == 6)
+        return "bumpadd";
+    return "blend";
+}
+
+// 0x5521b0: writes the definition to a definition file.
+int _PtlParticleDef::Save(void *file)
+{
+    FILE *f = (FILE *)file;
+    int fl;
+    int i;
+    char *p;
+    unsigned long c;
+    char key[40];
+    char buf[512];
+    char pre[20];
+
+    fprintf(f, "\n[particledef]\n{\n");
+    fprintf(f, "id\t= %s;\n", name);
+    if (PDF(this, int, 0x88))
+        fprintf(f, "child_id\t= %s;\n", (char *)this + 0x48);
+    if ((fl = PDF(this, int, 0x8c)) != 0) {
+        strcpy(buf, " ");
+        for (i = 0; i < (g_NumPtlFlagNames < 32 ? g_NumPtlFlagNames : 32); i++) {
+            if (fl & g_PtlFlagNames[i].mask) {
+                strcat(buf, g_PtlFlagNames[i].name);
+                strcat(buf, " ");
+            }
+        }
+        fprintf(f, "flags\t= %s;\n", buf);
+    }
+    if ((fl = PDF(this, int, 0x90)) != 0) {
+        strcpy(buf, " ");
+        for (i = 0; i < (g_NumPtlMoveNames < 32 ? g_NumPtlMoveNames : 32); i++) {
+            if (fl & g_PtlMoveNames[i].mask) {
+                strcat(buf, g_PtlMoveNames[i].name);
+                strcat(buf, " ");
+            }
+        }
+        fprintf(f, "move\t= %s;\n", buf);
+    }
+    fprintf(f, "lod\t= %5.3f;\n", PDF(this, float, 0x94));
+    fprintf(f, "\n");
+    fprintf(f, "\temit_dur\t= %5.3f;\n", PDF(this, float, 0xe24));
+    fprintf(f, "\temit_dur_adj\t= %5.3f;\n", PDF(this, float, 0xe28));
+    fprintf(f, "\temit_rate\t= %5.3f;\n", PDF(this, float, 0xe2c));
+    fprintf(f, "\temit_rate_adj\t= %5.3f;\n", PDF(this, float, 0xe30));
+    if (PDF(this, char, 0xe34)) {
+        TableFlagText(buf, PDF(this, int, 0xe74));
+        fprintf(f, "\temit_rate_func\t= %s%s;\n", (char *)this + 0xe34, buf);
+    }
+    fprintf(f, "\temit_delay\t= %5.3f;\n", PDF(this, float, 0xe7c));
+    fprintf(f, "\temit_burst\t= %d;\n", PDF(this, int, 0xe80));
+    fprintf(f, "\temit_maxoverride\t= %d;\n", PDF(this, int, 0xe84));
+    fprintf(f, "\temit_dur\t= %5.3f;\n", PDF(this, float, 0xe24));
+    fprintf(f, "\ty_offset\t= %5.3f;\n", PDF(this, float, 0xe90));
+    fprintf(f, "\tz_offset\t= %5.3f;\n", PDF(this, float, 0xe94));
+    fprintf(f, "\temit_shape\t= %d;\n", PDF(this, int, 0xf58));
+    fprintf(f, "\temit_shape_size\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf5c), PDF(this, float, 0xf60), PDF(this, float, 0xf64));
+    fprintf(f, "\temit_shape_size_skip\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf68), PDF(this, float, 0xf6c), PDF(this, float, 0xf70));
+    fprintf(f, "\n");
+    fprintf(f, "\tage\t= %5.3f;\n", PDF(this, float, 0xe88));
+    fprintf(f, "\tage_adj\t= %5.3f;\n", PDF(this, float, 0xe8c));
+    fprintf(f, "\talpha\t= %5.3f;\n", PDF(this, float, 0xcec));
+    c = PDF(this, unsigned long, 0xe10);
+    fprintf(f, "\tcolor1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe14);
+    fprintf(f, "\tcolor2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe18);
+    fprintf(f, "\tcolor3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe1c);
+    fprintf(f, "\tcolor4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    fprintf(f, "\tbump_scale\t= %5.3f;\n", PDF(this, float, 0xe20));
+    fprintf(f, "\tscale\t= %5.3f;\n", PDF(this, float, 0xe98));
+    fprintf(f, "\tscale_adj\t= %5.3f;\n", PDF(this, float, 0xea0));
+    if (PDF(this, char, 0xea4)) {
+        TableFlagText(buf, PDF(this, int, 0xee4));
+        fprintf(f, "\tscale_func\t= %s%s;\n", (char *)this + 0xea4, buf);
+    }
+    if (PDF(this, char, 0xcf0)) {
+        TableFlagText(buf, PDF(this, int, 0xd30));
+        fprintf(f, "\talpha_func\t= %s%s;\n", (char *)this + 0xcf0, buf);
+    }
+    if (PDF(this, char, 0xd38)) {
+        TableFlagText(buf, PDF(this, int, 0xd78));
+        fprintf(f, "\tred_func\t= %s%s;\n", (char *)this + 0xd38, buf);
+    }
+    if (PDF(this, char, 0xd80)) {
+        TableFlagText(buf, PDF(this, int, 0xdc0));
+        fprintf(f, "\tgreen_func\t= %s%s;\n", (char *)this + 0xd80, buf);
+    }
+    if (PDF(this, char, 0xdc8)) {
+        TableFlagText(buf, PDF(this, int, 0xe08));
+        fprintf(f, "\tblue_func\t= %s%s;\n", (char *)this + 0xdc8, buf);
+    }
+    fprintf(f, "\n");
+    fprintf(f, "\torientation\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xeec), PDF(this, float, 0xef0), PDF(this, float, 0xef4));
+    fprintf(f, "\torientationadj\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xef8), PDF(this, float, 0xefc), PDF(this, float, 0xf00));
+    fprintf(f, "\tyaw_rot\t= %5.3f;\n", PDF(this, float, 0xf04));
+    fprintf(f, "\tyaw_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf08));
+    fprintf(f, "\tpitch_rot\t= %5.3f;\n", PDF(this, float, 0xf0c));
+    fprintf(f, "\tpitch_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf10));
+    fprintf(f, "\troll_rot\t= %5.3f;\n", PDF(this, float, 0xf14));
+    fprintf(f, "\troll_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf18));
+    fprintf(f, "\tspeed\t= %5.3f;\n", PDF(this, float, 0xf38));
+    fprintf(f, "\tspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf3c));
+    fprintf(f, "\telastic\t= %5.3f;\n", PDF(this, float, 0xf40));
+    fprintf(f, "\tgravity\t= %5.3f;\n", PDF(this, float, 0xf44));
+    fprintf(f, "\tgravity_mask\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf48), PDF(this, float, 0xf4c), PDF(this, float, 0xf50));
+    fprintf(f, "\tdrag\t= %5.3f;\n", PDF(this, float, 0xf54));
+    fprintf(f, "\tspread\t= %5.3f;\n", PDF(this, float, 0xf30));
+    fprintf(f, "\tspread_skip\t= %5.3f;\n", PDF(this, float, 0xf34));
+    fprintf(f, "\torbitalspeed\t= %5.3f;\n", PDF(this, float, 0xf1c));
+    fprintf(f, "\torbitalspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf20));
+    fprintf(f, "\torbital_axis\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf24), PDF(this, float, 0xf28), PDF(this, float, 0xf2c));
+    for (i = 1, p = (char *)this + 0x354; i - 1 < PDF(this, int, 0xce8); i++, p += 0x314) {
+        fprintf(f, "\tgraphic%d =\t%s, %s;\n", i, p - 0x2bc, BlendName(PDF(p, int, -0x178)));
+        sprintf(pre, "\tg%d_", i);
+        fprintf(f, pre);
+        fprintf(f, "flip_frames\t= %d;\n", PDF(p, int, 0x10));
+        fprintf(f, pre);
+        fprintf(f, "flip_rate\t= %d;\n", PDF(p, int, 0x14));
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x0);
+        fprintf(f, "color1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x4);
+        fprintf(f, "color2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x8);
+        fprintf(f, "color3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0xc);
+        fprintf(f, "color4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        fprintf(f, "scale\t= %5.3f;\n", PDF(p, float, -0x174));
+        fprintf(f, pre);
+        fprintf(f, "scale_adj\t= %5.3f;\n", PDF(p, float, -0x170));
+        if (PDF(p, char, -0x16c)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x12c));
+            fprintf(f, "scale_func\t= %s%s;\n", p + -0x16c, buf);
+        }
+        if (PDF(p, char, -0x120)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0xe0));
+            fprintf(f, "alpha_func\t= %s%s;\n", p + -0x120, buf);
+        }
+        if (PDF(p, char, -0xd8)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x98));
+            fprintf(f, "red_func\t= %s%s;\n", p + -0xd8, buf);
+        }
+        if (PDF(p, char, -0x90)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x50));
+            fprintf(f, "green_func\t= %s%s;\n", p + -0x90, buf);
+        }
+        if (PDF(p, char, -0x48)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x8));
+            fprintf(f, "blue_func\t= %s%s;\n", p + -0x48, buf);
+        }
+    }
+    for (i = 0, p = (char *)this + 0xf74; i < 20; i++, p += 0x20) {
+        if (*p) {
+            sprintf(key, "collide_sound%d", i);
+            fprintf(f, "%s\t= %s;\n", key, p);
+        }
+    }
+    fprintf(f, "\n}\n");
+    return 1;
 }
 
 // 0x5531b0
