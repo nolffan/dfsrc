@@ -869,7 +869,7 @@ extern "C" void MakeDepthMips(void)
             if (h8 > hi)
                 hi = h8;
             p[0] = lo >> 7;
-            p[1] = hi + 0x7f >> 7;
+            p[1] = (hi + 0x7f) >> 7;
             p += 2;
         }
     }

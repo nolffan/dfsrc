@@ -20,6 +20,7 @@
 #include "nlib.h"
 #undef mem_HeapRealloc
 
+int FindRenderItem(VECTOR *p);                               // 0x526b00 (render.cpp)
 extern "C" {
 int ClipSphere(VIEW *v, VECTOR *p, int r);                   // 0x4187e0
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
@@ -180,6 +181,7 @@ public:
     ~_PtlEmitterA();                                             // (0x55b3b0)
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
     int Vf08();                                                  // 0x5594c0
+    int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // 0x5594d0
 };
 
 class _PtlEmitterB : public _PtlEmitter {
@@ -239,6 +241,67 @@ void _PtlEmitterA::Start(PTLSPAWN *s, _ParticleEffect *e)
 int _PtlEmitterA::Vf08()
 {
     return _PtlEmitter::Vf08() + 0x14;
+}
+
+// The random number 0..1 of the emitters.
+#define PTLRAND() ((rand() & 0x3ff) * (1.0f / 1023.0f))
+// A random number -1..1.
+#define PTLSIGNED() (2.0f * (PTLRAND() - 0.5f))
+
+// 0x5594d0: a new particle of the first emitter: after the common part, its
+// random values (the start of the two ranges, the spins: a random sign
+// unless the definition has the flag 0x800000), the colour of the light at
+// its place; a particle that comes from another one (index) can keep its
+// values (the flag 0x400000).
+int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index,
+                       _PtlEmitter *src, int e)
+{
+    char *d;
+    float *sp;
+    char *sr;
+    char *rec;
+    float *ext;
+    float sign;
+    int off;
+    PLACE place;
+
+    if (_PtlEmitter::Emit(dir, up, a, b, index, src, e)) {
+        d = (char *)unknown04 + 8;
+        sp = 0;
+        sr = 0;
+        if (index != -1) {
+            off = src->unknownfc * index;
+            sr = (char *)src->buf + off;
+            sp = (float *)(((_PtlEmitterA *)src)->unknown14c + off);
+        }
+        off = (unknownf8 - 1) * unknownfc;
+        rec = (char *)buf + off;
+        ext = (float *)(unknown14c + off);
+        ext[0] = PTLRAND() * *(float *)(d + 0xef0) + *(float *)(d + 0xee4);
+        sign = 1.0f;
+        if (!(*(int *)(d + 0x84) & 0x800000))
+            sign = (float)((rand() & 1) * 2 - 1);
+        ext[1] = sign * *(float *)(d + 0xefc) + PTLSIGNED() * *(float *)(d + 0xf00);
+        ext[2] = PTLRAND() * *(float *)(d + 0xef4) + *(float *)(d + 0xee8);
+        if (!(*(int *)(d + 0x84) & 0x800000))
+            sign = (float)((rand() & 1) * 2 - 1);
+        ext[3] = sign * *(float *)(d + 0xf04) + PTLSIGNED() * *(float *)(d + 0xf08);
+        if (!(*(int *)(d + 0x84) & 0x800000))
+            sign = (float)((rand() & 1) * 2 - 1);
+        ext[4] = (sign * *(float *)(d + 0xf14) + PTLSIGNED() * *(float *)(d + 0xf18)) *
+                 (3.1415927f / 180.0f);
+        D3DToVec(&place.pos, (D3DVECTOR *)(rec + 0x18));
+        *(int *)(rec + 0xc) = FindRenderItem(&place.pos);
+        if ((*(int *)(d + 0x84) & 0x400000) && sr && sp) {
+            ext[0] = sp[0];
+            ext[2] = sp[2];
+            *(int *)(rec + 0x3c) = *(int *)(sr + 0x3c);
+        }
+        if (*(unsigned char *)(d + 0x88) & 4)
+            D3DXVec3TransformCoord((D3DXVECTOR3 *)(rec + 0x18), (D3DXVECTOR3 *)(rec + 0x18), &frame);
+        return 1;
+    }
+    return 0;
 }
 
 // 0x55b2e0

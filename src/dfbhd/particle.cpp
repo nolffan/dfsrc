@@ -1464,7 +1464,7 @@ void _ParticleEffect::SetDir(D3DXVECTOR3 *dir, D3DXVECTOR3 *up)
     for (n = emitters.First(1); n && !n->sentinel; n = n->next) {
         em = (_PtlEmitter *)n->data;
         if (!em->stopped)
-            em->Aim(dir, up, 0, 0, -1, 0, 0);
+            em->Emit(dir, up, 0, 0, -1, 0, 0);
     }
 }
 

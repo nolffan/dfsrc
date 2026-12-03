@@ -396,7 +396,7 @@ public:
     virtual int Update(int dt);                                  // +0x0c, 0: ended
     virtual void Vf10();
     virtual void Vf14();
-    virtual void Aim(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int c, int d, int e); // +0x18
+    virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
     virtual void Vf1c();
     virtual void Vf20();
     virtual void Draw(int pass);                                 // +0x24
