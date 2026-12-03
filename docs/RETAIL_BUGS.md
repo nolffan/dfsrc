@@ -466,6 +466,9 @@ Sources: `src/dfbhd/`.
   in turn does not move to the next player after it marks one. It marks
   the same player again until its count is full. Thus only one player in
   turn gets the highest priority, not two to four.
+* `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
+  the end of the time, when the team 4 has the most time in the zone,
+  the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
