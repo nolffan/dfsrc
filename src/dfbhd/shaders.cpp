@@ -9,6 +9,8 @@
 #include "game.h"
 #include "render1.h"
 #include "player.h"
+#include "terrain.h"
+#include <d3dx8core.h>
 
 extern "C" {
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
@@ -94,6 +96,212 @@ void FreeShaderTargets(void)
         GTarget_Delete(g_ShaderTarget[2]);
         g_ShaderTarget[2] = 0;
     }
+}
+
+GMaterial *g_GrayMat;                                        // 0xe049a8
+GMaterial *g_ShaderMat5;                                     // 0xe049ac
+GMaterial *g_GlowMat3;                                       // 0xe049bc
+
+// 0x52a9d0: the materials of the effects. With the targets that are not
+// square: the pixel shaders of the grey view (ps1), of the sum of four
+// targets (ps2), of the green night view (ps3) and of the glow (ps4);
+// else the stages of a dot product when the card can do it (and no fog
+// in the shaders when it cannot).
+// near: the registers and the order of the stores of the stages.
+void InitShaderMaterials(void)
+{
+    IDirect3DDevice8 *dev;
+    ID3DXBuffer *code;
+    GSTAGEDESC desc;
+
+    dev = Ghw_GetDevice();
+    code = 0;
+    g_ShaderMat3 = Ghw_NewMaterial(0, 0x200221);
+    g_ShaderMat4 = Ghw_NewMaterial(0, 0x621);
+    g_ShaderMat5 = Ghw_NewMaterial2(0, 0, 0x400600, 2);
+    g_NoShaderFog = 0;
+    if (g_SquareTargets) {
+        char ps1[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  def c0, 0.30,  0.60,  0.10,  0.0\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "\r\n"
+        "  dp3     r0, t0, c0\r\n"
+        "  mul_x4  r0, r0, v0\r\n";
+
+        g_PixelShader[1] = 0;
+        code = 0;
+        D3DXAssembleShader(ps1, sizeof(ps1) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PixelShader[1]);
+        code->Release();
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 0;
+        desc.color[1] = 2;
+        desc.color[2] = 1;
+        g_GrayMat = Ghw_NewStageMaterial3(0, 0, &desc, g_PixelShader[1], 0x400000);
+        char ps2[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  def c0, 0.50,  0.50,  0.50,  0.0\r\n"
+        "  def c1, 0.333, 0.333, 0.333, 0.0\r\n"
+        "  def c2, 0.25,  0.25,  0.25,  0.0\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  mov     r0, t0\r\n"
+        "  lrp     r0, c0, t1, r0\r\n"
+        "  lrp     r0, c1, t2, r0\r\n"
+        "  lrp     r0, c2, t3, r0\r\n";
+
+        g_PixelShader[0] = 0;
+        code = 0;
+        D3DXAssembleShader(ps2, sizeof(ps2) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PixelShader[0]);
+        code->Release();
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 0;
+        desc.color[1] = 2;
+        desc.color[2] = 1;
+        g_DownMat = Ghw_NewStageMaterial4(0, 0, 0, 0, &desc, g_PixelShader[0], 0x400000);
+        char ps3[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  def c0, 0.50,  1.00,  0.50,  0.0\r\n"
+        "  def c1, 0.20,  0.90,  0.20,  0.0\r\n"
+        "  def c2, 0.00,  0.20,  0.00,  0.0\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "\r\n"
+        "  dp3     r0, t0, c0\r\n"
+        "  mul  r0, r0, c1\r\n"
+        "  add     r0, r0, c2\r\n";
+
+        g_PixelShader[2] = 0;
+        code = 0;
+        D3DXAssembleShader(ps3, sizeof(ps3) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PixelShader[2]);
+        code->Release();
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 0;
+        desc.color[1] = 2;
+        desc.color[2] = 1;
+        g_GlowMat = Ghw_NewStageMaterial3(0, 0, &desc, g_PixelShader[2], 0x400000);
+        char ps4[] =
+        "\r\n"
+        "  ps.1.1\r\n"
+        "\r\n"
+        "  def c0, 0.30,  0.60,  0.10,  0.0\r\n"
+        "  def c1, 0.20,  0.60,  0.20,  0.0\r\n"
+        "  def c2, 0.50,  0.50,  0.50,  0.0\r\n"
+        "  def c3, 0.00,  0.00,  0.00,  0.16\r\n"
+        "  def c4, 0.15,  0.15,  0.15,  0.0\r\n"
+        "\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "  tex t3\r\n"
+        "\r\n"
+        "  mul     r0, t0, t0\r\n"
+        "  mad     r0, t1, t1, r0\r\n"
+        "  mad     r0, t2, t2, r0\r\n"
+        "  mad     r0, t3, t3, r0\r\n"
+        "  dp3     r0, r0, c0\r\n"
+        "  sub_sat r0, r0, c4\r\n"
+        "  mul     r0, r0, c1\r\n"
+        "  mov     r0.a, c3.a\r\n";
+
+        g_PixelShader[3] = 0;
+        code = 0;
+        D3DXAssembleShader(ps4, sizeof(ps4) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_PixelShader[3]);
+        code->Release();
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 1;
+        desc.color[1] = 2;
+        desc.color[2] = 6;
+        g_BlurMat = Ghw_NewStageMaterial4(0, 0, 0, 0, &desc, g_PixelShader[3], 0x400000);
+        g_BlurMat->SetColors(1, 1, 1, 1);
+        g_GlowMat2 = Ghw_NewMaterial(0, 0x602);
+        g_GlowMat3 = Ghw_NewMaterial(0, 0x602);
+    } else {
+        D3DCAPS8 caps;
+
+        g_GrayMat = Ghw_NewMaterial2(0, 0, 0x400621, 2);
+        memset(&desc, 0, sizeof(desc));
+        memset(&caps, 0, sizeof(caps));
+        dev->GetDeviceCaps(&caps);
+        if (caps.MaxSimultaneousTextures >= 3 && (caps.TextureOpCaps & D3DTEXOPCAPS_DOTPRODUCT3)) {
+            desc.stage0.state[4] = 0x18;
+            desc.stage0.state[0] = 0x18;
+            desc.color[0] = 3;
+            desc.stage0.state[6] = 0;
+            desc.stage0.state[7] = 3;
+            desc.stage0.state[2] = 0;
+            desc.stage0.state[3] = 3;
+            desc.stage1.state[4] = 4;
+            desc.stage1.state[6] = 1;
+            desc.stage1.state[7] = 1;
+            desc.stage1.state[0] = 3;
+            desc.stage1.state[2] = 1;
+            desc.stage1.state[3] = 1;
+            desc.stage2.state[4] = 6;
+            desc.stage2.state[6] = 0;
+            desc.stage2.state[7] = 1;
+            desc.stage2.state[0] = 3;
+            desc.stage2.state[2] = 0;
+            desc.stage2.state[3] = 1;
+            desc.color[3] = 1;
+            desc.color[1] = 0;
+            desc.color[2] = 0;
+        } else if (caps.TextureOpCaps & D3DTEXOPCAPS_DOTPRODUCT3) {
+            desc.stage0.state[4] = 0x18;
+            desc.stage0.state[0] = 0x18;
+            desc.color[0] = 0;
+            desc.stage0.state[6] = 0;
+            desc.stage0.state[7] = 3;
+            desc.stage0.state[2] = 0;
+            desc.stage0.state[3] = 3;
+            desc.stage1.state[4] = 6;
+            desc.stage1.state[6] = 0;
+            desc.stage1.state[7] = 1;
+            desc.stage1.state[0] = 3;
+            desc.stage1.state[2] = 0;
+            desc.stage1.state[3] = 1;
+            desc.color[3] = 1;
+            desc.color[1] = 5;
+            desc.color[2] = 0;
+        } else {
+            desc.color[0] = 0;
+            desc.stage0.state[4] = 4;
+            desc.stage0.state[6] = 0;
+            desc.stage0.state[7] = 0;
+            desc.stage0.state[0] = 3;
+            desc.stage0.state[2] = 0;
+            desc.stage0.state[3] = 0;
+            desc.stage1.state[4] = 6;
+            desc.stage1.state[6] = 0;
+            desc.stage1.state[7] = 1;
+            desc.stage1.state[0] = 3;
+            desc.stage1.state[2] = 0;
+            desc.stage1.state[3] = 1;
+            desc.color[3] = 1;
+            desc.color[1] = 0;
+            desc.color[2] = 0;
+            g_NoShaderFog = 1;
+        }
+        g_GlowMat = Ghw_NewStageMaterial2(0, 0, &desc, 0x400000);
+        g_GlowMat3 = 0;
+    }
+    g_ShaderMat2 = (GMaterial *)LoadTexture("Binoculr.tga", 0, 0x100000);
+    g_ShaderMat = Ghw_NewMaterial((GTexture *)g_ShaderMat2, 0x431);
 }
 
 // 0x52aef0
@@ -338,6 +546,176 @@ void DrawShaderBlur(int a)
     }
     GTarget_End(g_ShaderTarget[1]);
     Ghw_EndScene();
+}
+
+extern "C" {
+void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0 (chardefs.cpp)
+void TerrainFn53f720(struct TERRAINVIEW *v);                 // 0x53f720 (polytrn2.cpp)
+void TerrainFn53f790(struct TERRAINVIEW *v);                 // 0x53f790 (polytrn2.cpp)
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (texcache.cpp)
+void DrawWeaponView(float zoom);                             // 0x488a10 (player.cpp)
+void SetParticleScale(float scale);                          // 0x55d3e0 (ptlfiles.cpp)
+void ShowPendingRoom(void);                                  // 0x40d430 (aitask.cpp)
+void DrawSightLines(void);                                   // 0x488e20 (player.cpp)
+extern char g_Camera[];                                      // 0x715930 (render.cpp)
+}
+extern int g_9f371c;                                         // 0x9f371c
+extern int g_ShadowDetail;                                   // 0x9f20c4
+extern int g_Unknown9f20c8;                                  // 0x9f20c8, a detail setting
+
+#define CAMFOV (*(int *)(g_Camera + 0x3c))                   // 0x71596c
+#define CAMEYEP ((int *)(g_Camera + 4))                      // 0x715934
+#define CAMRECT ((int *)(g_Camera + 0x24))                   // 0x715954: left, top, right, bottom
+#define CAMMATRIX (*(D3DXMATRIX *)(g_Camera + 0xfc))         // 0x715a2c
+
+// The size of the view of the camera to Direct3D.
+#define CAMVIEWPORT() SetViewport3D(CAMRECT[0], CAMRECT[1], CAMRECT[2] - CAMRECT[0] + 1, CAMRECT[3] - CAMRECT[1] + 1)
+
+// 0x52b7e0: draws the world from place (fov: 16.16 degrees) into the
+// target of the effects, then a ring of eight blurs of it into the small
+// target. terrain: the polygon terrain at its far scale; weapon: the
+// weapon of the player; lines: the sight lines; color: a quad over it.
+// near: the registers.
+void DrawWorldView(PLACE *place, int fov, float aspect, int terrain, int weapon, int lines, DWORD color)
+{
+    struct TERRAINVIEW tv;
+    CAMERA cam;
+    VIEWPORT saved;
+    float uv[4];
+    float pos[4];
+    int sn;
+    int n;
+    int fardist;
+    int ang;
+    int a;
+    int k;
+    int cs;
+    float r1, r2;
+    float fcs, fsn;
+    DWORD col;
+    RVERTEX *v;
+    int t;
+
+    *(PLACE *)cam.pos = *place;
+    cam.width = g_TargetWidth;
+    cam.height = g_TargetHeight;
+    cam.left = 0;
+    cam.top = 0;
+    cam.right = g_TargetWidth - 1;
+    cam.bottom = g_TargetHeight - 1;
+    cam.fov = fov;
+    SetCamera(g_Camera, &cam);
+    fardist = g_Sky.fogdist >> 16;
+    t = 1;
+    if (g_9f371c & 2) {
+        t = 0;
+    } else {
+        tv.matrix = CAMMATRIX;
+        tv.eye.x = -CAMEYEP[1] * (1.0f / 65536.0f);
+        tv.eye.y = CAMEYEP[2] * (1.0f / 65536.0f);
+        tv.eye.z = CAMEYEP[0] * (1.0f / 65536.0f);
+        tv.fov = CAMFOV * (1.0f / 65536.0f);
+        tv.unknown54 = 1.66f;
+        if (!terrain)
+            tv.unknown54 = 0.5f;
+        tv.farclip = (float)fardist;
+        tv.unknown5c = 0;
+        tv.unknown60 = 0;
+        tv.unknown68 = t;
+        tv.unknown6c = 4;
+        tv.unknown70 = 0;
+        tv.unknown64 = 0;
+        TerrainFn53f720(&tv);
+    }
+    Ghw_SetClearColor(g_Sky.fades[4].cur);
+    Ghw_SetClearZ(0.999969482421875f);
+    ((SELECTGFN)GTarget_Select)(g_ShaderTarget[0], GColor(g_Sky.fades[4].cur), 0.999969482421875f);
+    Ghw_BeginScene();
+    CAMVIEWPORT();
+    SetViewMatrixAt(&CAMMATRIX, CAMFOV * (1.0f / 65536.0f), 1.0f, aspect);
+    Unknown4fd330();
+    Ghw_SetBlendMode(0);
+    SetGameFog(0.5f, g_Sky.fogdist * (1.0f / 65536.0f), g_Sky.fogmode);
+    DrawLod();
+    if (weapon)
+        DrawWeaponView(aspect);
+    Ghw_SetBlendMode(0);
+    CAMVIEWPORT();
+    SetViewMatrixAt(&CAMMATRIX, CAMFOV * (1.0f / 65536.0f), 1.0f, aspect);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+    if (t)
+        TerrainFn53f790(&tv);
+    if (g_ShadowDetail > 0)
+        DrawShadows();
+    CAMVIEWPORT();
+    SetViewMatrixAt(&CAMMATRIX, CAMFOV * (1.0f / 65536.0f), 1.0f, aspect);
+    SetParticleScale((0x10000 >> (2 - g_Unknown9f20c8)) * 7.62939453125e-06f);
+    DrawWorld((struct RCAMERA *)g_Camera, 0);
+    ShowPendingRoom();
+    if (lines) {
+        saved = g_Viewport;
+        g_Viewport.width = g_TargetWidth;
+        g_Viewport.height = g_TargetHeight;
+        ResetViewClip(&g_Viewport);
+        DrawSightLines();
+        g_Viewport = saved;
+    }
+    if (color) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        uv[0] = 0;
+        uv[1] = 0;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        pos[0] = (float)CAMRECT[0];
+        pos[1] = (float)CAMRECT[1];
+        pos[2] = (float)CAMRECT[2];
+        pos[3] = (float)CAMRECT[3];
+        Ghw_SetColor(color);
+        Ghw_SetZ(0.5f);
+        Ghw_DrawRect(uv, pos);
+    }
+    Ghw_EndScene();
+    GTarget_End(g_ShaderTarget[0]);
+    ((SELECTGFN)GTarget_Select)(g_ShaderTarget[2], GColor(0xffff0000), 0.999969482421875f);
+    Ghw_BeginScene();
+    Ghw_SelectMaterial(g_GrayMat, 0x700000);
+    GTarget_SetTexture(g_ShaderTarget[0], 0);
+    GTarget_SetTexture(g_ShaderTarget[0], 1);
+    {
+        static RVERTS<130> s;
+
+        for (n = 0, ang = -0x2000000; ang < 0x2000000; ang += 0x800000) {
+            col = 0xff / (n + 1) << 24 | 0x3f3f3f;
+            r1 = (0.48f - n * 0.01f) * (1.0f / 4194304.0f);
+            r2 = (0.5f - n * 0.005f) * (1.0f / 4194304.0f);
+            n++;
+            a = ang;
+            v = s.v;
+            for (k = 0; k <= 0x40; k++, v += 2) {
+                SinCos(a, &sn, &cs);
+                v[0].x = (float)k;
+                v[0].y = 0;
+                v[0].z = 0.5f;
+                v[0].rhw = 1.0f;
+                v[0].diffuse = col;
+                fcs = (float)cs;
+                fsn = (float)sn;
+                v[0].u0 = v[0].u1 = 0.5f + fcs * r1;
+                v[0].v0 = v[0].v1 = 0.5f - fsn * r1;
+                v[1].x = (float)k;
+                v[1].y = 16.0f;
+                v[1].z = 0.5f;
+                v[1].rhw = 1.0f;
+                v[1].diffuse = col;
+                v[1].u0 = v[1].u1 = 0.5f + fcs * r2;
+                v[1].v0 = v[1].v1 = 0.5f - fsn * r2;
+                a += 0x4000000;
+            }
+            Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)s.v, 0x82);
+        }
+    }
+    Ghw_EndScene();
+    GTarget_End(g_ShaderTarget[2]);
 }
 
 // 0x52bdb0: the targets of the effects over the view: the glow, or the

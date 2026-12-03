@@ -493,6 +493,7 @@ void DrawObjectScars(OBJECT *obj, int lod);                  // 0x52a510
 int GetShaderVersion(void);                                  // 0x52a900
 void InitShaderCaps(void);                                   // 0x52a910
 void FreeShaderTargets(void);                                // 0x52a970
+void InitShaderMaterials(void);                              // 0x52a9d0
 void FreeShaderMaterials(void);                              // 0x52aef0
 void DrawCameraView(void);                                   // 0x52b0d0
 void DrawSightView(PLACE *p, int a, int b);                  // 0x52b160
