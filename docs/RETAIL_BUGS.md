@@ -290,6 +290,15 @@ Sources: `src/dfbhd/`.
   that it examined, and does not reset it for each start column. After one
   column that is too high, no later start column fits. A texture can thus
   go to a new atlas when there is space in the current one.
+* `_PtlEmitterA::Move` (0x559740, `ptlfiles.cpp`), the slide of a particle
+  on the world (the flag 0x4000 of the definition): it calculates the
+  velocity along the surface (`w + n * k`) and does not keep the result.
+  It only multiplies the old velocity by the bounce factor. The particle
+  thus keeps its direction into the surface.
+* `_PtlEmitter::Vf28` (0x554960, `particle.cpp`) and the two draw
+  functions of `ptlfiles.cpp` interpolate the size table of a particle in
+  the wrong direction: the fraction `t` of the age multiplies the current
+  entry and `1 - t` the next entry.
 * `TerrainSight` (0x53fcd0, `polytrnmp.cpp`), the line of sight over the
   terrain, gives the y of the point where the line stops as
   `-0x10000 - y` of the walk, not `0x10000 - y` (the inverse of the start
