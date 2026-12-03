@@ -24,6 +24,9 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 
 int g_9e0660;                                                // 0x9e0660 (netmsg.cpp clears it)
+unsigned int g_9e0664[5];                                    // 0x9e0664, the values of MI1 (ServerReport)
+unsigned int g_9e0678[5];                                    // 0x9e0678, of MI2
+unsigned int g_9e068c[5];                                    // 0x9e068c, of MI3
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0

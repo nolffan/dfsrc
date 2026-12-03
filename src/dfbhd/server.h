@@ -978,6 +978,7 @@ void ServerDoorEvent(OBJECT *obj);                                     // 0x4afc
 void ServerSetSide(OBJECT *obj, int side);                             // 0x4b1920
 void ServerUpdatePlayers(void);                                        // 0x4b09c0
 void CheckCheats(SVRPLAYER *pl, char *msg);                            // 0x4b3700
+void ServerPlayerStep(SVRPLAYER *pl);                                  // 0x4ae070
 void CheckCrcs(SVRPLAYER *pl, char *msg);                              // 0x4b3fc0
 void CountTeams(void);                                                 // 0x4af6e0
 void WritePuntLog(void);                                               // 0x4af9b0
