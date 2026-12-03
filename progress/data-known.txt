@@ -222,7 +222,6 @@ dfbhd.exe	retail	RANK_WO
 dfbhd.exe	retail	RANK_WO2
 dfbhd.exe	retail	RANK_WO3
 dfbhd.exe	retail	RANK_WO4
-dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
@@ -322,12 +321,9 @@ dfbhd.exe	retail	ticks
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	lehc0bE
 dfbhd.exe	ours	mciaPAC
-dfbhd.exe	ours	nlpc0hE
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	0grop H
-dfbhd.exe	ours	enobp H
-dfbhd.exe	ours	mdnl0>L
-dfbhd.exe	ours	pewe`5L
+dfbhd.exe	ours	eert =H
+dfbhd.exe	ours	gdlb`5H
+dfbhd.exe	ours	prgt pF

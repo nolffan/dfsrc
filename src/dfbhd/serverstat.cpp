@@ -115,9 +115,18 @@ extern int g_9f21f0;                                         // 0x9f21f0
 extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
 extern int g_9fb3d8;                                         // 0x9fb3d8
 extern int g_a34548;                                         // 0xa34548
-extern unsigned int g_9e0664[5];                             // 0x9e0664 (cheats.cpp)
-extern unsigned int g_9e0678[5];                             // 0x9e0678 (cheats.cpp)
-extern unsigned int g_9e068c[5];                             // 0x9e068c (cheats.cpp)
+// The MI values of the server (cheats.cpp's g_MI 0x9e0664: three arrays of
+// five and their index, one structure).
+struct MIVALUES {
+    unsigned int mi1[5];                        // 0x9e0664
+    unsigned int mi2[5];                        // 0x9e0678
+    unsigned int mi3[5];                        // 0x9e068c
+    int index;                                  // 0x9e06a0
+};
+extern MIVALUES g_MI;                                        // 0x9e0664 (cheats.cpp)
+#define g_9e0664 (g_MI.mi1)
+#define g_9e0678 (g_MI.mi2)
+#define g_9e068c (g_MI.mi3)
 #define g_Unknown71571c (*(int *)((char *)&g_MapHeader + 0x84)) // 0x71571c, the region of the mission
 #define g_MissionFile ((char *)&g_MapHeader + 0x4)           // 0x71569c
 

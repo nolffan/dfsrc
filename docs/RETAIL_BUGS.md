@@ -14,6 +14,15 @@ address where it helps), and what is wrong.
 
 Sources: `src/dfbhd/`.
 
+* `FlyHeli` (0x438150), the flight of the player's helicopter: when the
+  helicopter is on the ground and its roll or pitch is too large, the new
+  speed x is calculated from the speed y (`vel.x = abs(vel.y * 120) >> 7`),
+  then the speed y from that new speed x. The speed x of the helicopter is
+  thus lost.
+* `FlyHeli` (0x438150): for the gun sound of a helicopter that is not the
+  player's (or in the external view), the code tests the sound +0x24c of
+  the object definition but plays the sound +0x248. `UpdateHeli`
+  (0x433300) tests and plays +0x24c.
 * `FarpMenuKey` (0x448130): the key of the FARP option 1 (0x152) tests
   the setting of option 2 (`g_817450[2]`), not that of option 1. The
   select key (0x14e) plays the sound `FARP_INCDEC` two times when an

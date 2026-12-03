@@ -283,7 +283,7 @@ extern "C" {
 void HeliCrash(OBJECT *obj);                                 // 0x43b310 (helicopter.cpp)
 void HeliRanges(OBJECT *obj);                                // 0x43b200 (helicopter.cpp)
 void MoveHeliParts(OBJECT *obj);                             // 0x437d30 (helicopter.cpp)
-void Unknown438150(OBJECT *obj);                             // 0x438150 (helicopter.cpp): the flight of the player's helicopter
+void FlyHeli(OBJECT *obj);                             // 0x438150 (helicopter.cpp): the flight of the player's helicopter
 int AddRenderItem(int a, int b, int c, int d);               // 0x526070 (render.cpp)
 void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
 void FixInterp(int *out, int x, int x0, int x1, int y0, int y1); // 0x4be950 (dbf.cpp)
@@ -352,7 +352,7 @@ void UpdateHeli(OBJECT *obj)
     HeliRanges(obj);
     if (obj == g_PlayerState.player) {
         QueueRadio(obj, 0);
-        Unknown438150(obj);
+        FlyHeli(obj);
         MoveHeliParts(obj);
         speed = h->unknown04 / 0x11c7;
         if (!h->sound)
