@@ -20,7 +20,7 @@ void Error(char *message);                                   // 0x4c5ee0
 void ParseFile(char *file, PARSEFN fn, int magic);           // 0x4c6230
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
 void *fmem_Free(void *p);                                     // 0x563a20
-void LoadSound(int id);                                      // 0x43d6a0
+void LoadItem(int id);                                       // 0x43d6a0 (dlgitems.cpp)
 void PrecacheSoundSet(PARTDEF *p, void *cache);              // 0x563140
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
 void SpawnEffect(int a, int b, VECTOR *pos, int sound);      // 0x55c0e0
@@ -117,9 +117,9 @@ void LoadAmmoDefs(char *file)
     if (g_AmmoDefs)
         for (i = 0, a = g_AmmoDefs; i < g_NumAmmoDefs; i++, a++) {
             if (a->sound1)
-                LoadSound(a->sound1);
+                LoadItem(a->sound1);
             if (a->sound2)
-                LoadSound(a->sound2);
+                LoadItem(a->sound2);
         }
 }
 
