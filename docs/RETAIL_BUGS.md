@@ -14,6 +14,12 @@ address where it helps), and what is wrong.
 
 Sources: `src/dfbhd/`.
 
+* `FarpMenuKey` (0x448130): the key of the FARP option 1 (0x152) tests
+  the setting of option 2 (`g_817450[2]`), not that of option 1. The
+  select key (0x14e) plays the sound `FARP_INCDEC` two times when an
+  option changes.
+* `ParsePlane` (0x449900) compares the key with "tether_dist" two times
+  (one of the two names is probably a different word in the original).
 * `DefaultAction` (0x401100) starts the control-register fade of the
   action with the weapon pointer as the start value (`StartFade(action,
   (int)weapon)`). With a weapon the fade thus starts at the clamp value
