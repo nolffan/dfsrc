@@ -120,7 +120,7 @@ void MsgCounter(int from, char *msg);
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void MsgGameOverStats(int from, char *msg, int len);
 void InitScoreScroll(void);                                    // 0x51a2b0
-void Unknown51d380(void);                                    // 0x51d380
+void SaveStatsFile(void);                                    // 0x51d380
 void MsgPlayerValues(int from, char *msg, int len);
 void SetPlayer24(PLAYER *p, int v);                          // 0x4288b0
 int BuildStateMsg(int *buf, int size);                       // 0x428330
@@ -1359,7 +1359,7 @@ void MsgGameOverStats(int from, char *msg, int len)
     InitScoreScroll();
     if (g_95baf4 && g_Multiplayer && !g_7c71f0) {
         g_7c71f0 = 1;
-        Unknown51d380();
+        SaveStatsFile();
     }
 }
 

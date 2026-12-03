@@ -53,8 +53,10 @@ int g_SeaWaveX;                                              // 0xd96854
 int g_SeaWaveY;                                              // 0xd96858
 float g_SeaWaveT;                                            // 0xd9685c
 int g_SeaWaveZ;                                              // 0xd96860
-extern float g_64d350;                                       // 0x64d350, the depth of the sea in the fog
-extern float g_64d354;                                       // 0x64d354
+float g_64d350 = 1.0000671f;                                 // 0x64d350, the depth of the sea in the fog
+float g_64d354 = 0.20001343f;                                // 0x64d354
+int g_SeaTris;                                               // 0xd4c6e0, the triangles of the sea
+int g_SeaVerts;                                              // 0xd4c6e4, its vertices
 extern int g_Detail;                                         // 0x9f20c0 (render.cpp)
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
@@ -706,6 +708,619 @@ void SetUnknownb7a03c(int v);                                // 0x4fd440 (render
 void DrawSplashes(void);                                     // 0x4ebcd0 (P9)
 void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, int d, int kind); // 0x51f300
 void DrawSeaWaves(int water, int under);                     // 0x520290
+}
+
+// The vertices of the rows of the waves (0x400 rows of three vertices of
+// 0x40 bytes: x, y, z, rhw, the diffuse and the specular colours, the
+// texture of the waves, the two vectors of the bumps and the texture of
+// the reflection; FVF 0x1404c4). An empty destructor (0x520c40).
+struct SEAWAVEROWS {
+    float v[0x400][48];
+    ~SEAWAVEROWS() {}
+};
+
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse of the view
+extern int g_b63584;                                         // 0xb63584, the range of the near objects
+extern "C" {
+D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
+void MatrixRow2(D3DXMATRIX *m, D3DXVECTOR3 *v);              // 0x55e2d0 (fixmath.cpp)
+void MatrixRow0(D3DXMATRIX *m, D3DXVECTOR3 *v);              // 0x55e310 (fixmath.cpp)
+}
+
+// The depth (z) and the rhw of a point of the sea at the distance d.
+#define SEA_DEPTH(v, d)                                                        \
+    {                                                                          \
+        (v)[3] = 1.0f / (d);                                                   \
+        (v)[2] = ((d) * g_64d350 - g_64d354) * (v)[3];                         \
+        if ((v)[2] > 0.999969482421875f)                                       \
+            (v)[2] = 0.9999695f;                                               \
+        if ((v)[2] < 1e-7f)                                                    \
+            (v)[2] = 1e-7f;                                                    \
+    }
+
+extern "C" void SinCos(int angle, int *sin, int *cos);       // 0x55e750 (fixmath.cpp)
+
+// The texture coordinates (u, v) of the slot uv (6: the first texture, 8:
+// the second) of the three vertices of the rows first..end of the sea,
+// moved by du, dv.
+#define SEA_SHIFT(r, first, end, uv, du, dv, sign)                             \
+    {                                                                          \
+        int i_;                                                                \
+        for (i_ = (first); i_ < (end); i_++) {                                 \
+            (r)[i_][(uv) + 0] sign (du);                                       \
+            (r)[i_][(uv) + 1] sign (dv);                                       \
+            (r)[i_][(uv) + 10] sign (du);                                      \
+            (r)[i_][(uv) + 11] sign (dv);                                      \
+            (r)[i_][(uv) + 20] sign (du);                                      \
+            (r)[i_][(uv) + 21] sign (dv);                                      \
+        }                                                                      \
+    }
+
+// The middle of the texture coordinates of the slot uv of the rows
+// first..end (of the first and the last vertex of each row), rounded
+// down to a whole number and negated.
+#define SEA_CENTRE(r, first, end, uv, cu, cv)                                  \
+    {                                                                          \
+        float minu = 999999.0f, minv = 999999.0f;                              \
+        float maxu = -999999.0f, maxv = -999999.0f;                            \
+        int i_;                                                                \
+        for (i_ = (first); i_ < (end); i_++) {                                 \
+            if ((r)[i_][(uv)] < minu)                                          \
+                minu = (r)[i_][(uv)];                                          \
+            if ((r)[i_][(uv) + 1] < minv)                                      \
+                minv = (r)[i_][(uv) + 1];                                      \
+            if ((r)[i_][(uv)] > maxu)                                          \
+                maxu = (r)[i_][(uv)];                                          \
+            if ((r)[i_][(uv) + 1] > maxv)                                      \
+                maxv = (r)[i_][(uv) + 1];                                      \
+            if ((r)[i_][(uv) + 20] < minu)                                     \
+                minu = (r)[i_][(uv) + 20];                                     \
+            if ((r)[i_][(uv) + 21] < minv)                                     \
+                minv = (r)[i_][(uv) + 21];                                     \
+            if ((r)[i_][(uv) + 20] > maxu)                                     \
+                maxu = (r)[i_][(uv) + 20];                                     \
+            if ((r)[i_][(uv) + 21] > maxv)                                     \
+                maxv = (r)[i_][(uv) + 21];                                     \
+        }                                                                      \
+        cu = (float)floor((maxu + minu) * -0.5f);                              \
+        cv = (float)floor((maxv + minv) * -0.5f);                              \
+    }
+
+// The rows of the plane of the sea (0x400 rows of three RVERTEX). An
+// empty destructor (0x520280).
+struct SEAPLANEROWS {
+    float v[0x400][30];
+    ~SEAPLANEROWS() {}
+};
+
+// 0x51f300 (near): the plane of the sea at the height water, in rows of
+// three vertices from the horizon to the eye (as DrawSeaWaves), with the
+// colours of kind (1: color and the fog, 2 and 3: from the angle of the
+// view), the texture coordinates at the scale b and, when d is set, the
+// coordinates of a second texture at the height d; kind 3 moves the
+// second texture with the phase of the waves. The rows are drawn as
+// indexed strips of at most five rows; the texture coordinates are moved
+// near 0 for each strip.
+void DrawSeaPlane(int water, DWORD color, int under, float a, float b, float c, int d, int kind)
+{
+    static SEAPLANEROWS s;
+    static unsigned short strip[] = {
+        3, 0, 4, 1, 5, 2, 2, 6, 6, 3, 7, 4, 8, 5, 5, 9, 9, 6, 10, 7,
+        11, 8, 8, 12, 12, 9, 13, 10, 14, 11, 11, 15, 15, 12, 16, 13, 17, 14, 14, 18,
+        18, 15, 19, 16, 20, 17, 17, 21, 21, 18, 22, 19, 23, 20, 20, 24
+    };
+    float *row = s.v[0];
+    float ex, ey, ez;
+    float h;
+    float iw, ih;
+    int step;
+    float x, y, k;
+    float clip[5];
+    SEAHORIZON hz;
+    D3DXMATRIX inv;
+    float w2, h2, cx, cy;
+    float fa, ga, fb, gb;
+    D3DXVECTOR3 da, db, v;
+    float t, ta, tb, tm;
+    float ua, va, ub, vb;
+    float X, Z;
+    float f;
+    int alpha, spec;
+    DWORD rgb;
+    int phase;
+    int n, first, end, base;
+
+    ex = -CAMI(0x08) * (1.0f / 65536.0f);
+    h = (float)(CAMI(0x30) - CAMI(0x28));
+    ez = CAMI(0x0c) * (1.0f / 65536.0f);
+    step = 4;
+    ey = CAMI(0x04) * (1.0f / 65536.0f);
+    iw = 1.0f / (float)(CAMI(0x2c) - CAMI(0x24));
+    ih = 1.0f / h;
+    SeaHorizon(&hz, water);
+    if (!hz.full)
+        return;
+    k = hz.dx / hz.dy;
+    x = hz.x;
+    y = hz.y;
+    inv = *FMatrixInvert(&VFM);
+    phase = 0;
+    t = 0;
+    for (;;) {
+        int i;
+
+        ClipToMap(x, y, k, clip);
+        if (!*(int *)&clip[4]) {
+            for (i = 1; i < step; i++) {
+                if (*(int *)&clip[4])
+                    break;
+                x -= hz.nx;
+                y -= hz.ny;
+                ClipToMap(x, y, k, clip);
+            }
+            if (!*(int *)&clip[4])
+                break;
+        }
+        w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
+        cx = (float)CAMI(0x44);
+        cy = (float)CAMI(0x48);
+        fa = (clip[0] - cx) / w2;
+        h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
+        ga = -((clip[1] - cy) / h2);
+        da.x = inv._21 * (ga / g_Unknownb79eb8._22) + inv._11 * (fa / g_Unknownb79eb8._11) + inv._31;
+        da.y = inv._12 * (fa / g_Unknownb79eb8._11) + inv._22 * (ga / g_Unknownb79eb8._22) + inv._32;
+        da.z = inv._13 * (fa / g_Unknownb79eb8._11) + inv._23 * (ga / g_Unknownb79eb8._22) + inv._33;
+        if (da.y == 0.0f) {
+            X = da.x;
+            Z = da.z;
+        } else {
+            t = -((ez - water * (1.0f / 65536.0f)) / da.y);
+            X = da.x * t;
+            Z = da.z * t;
+        }
+        ta = t;
+        ua = (X + ex) * 0.015625f;
+        va = (Z + ey) * 0.015625f;
+        fb = (clip[2] - cx) / w2;
+        gb = -((clip[3] - cy) / h2);
+        db.x = inv._21 * (gb / g_Unknownb79eb8._22) + inv._11 * (fb / g_Unknownb79eb8._11) + inv._31;
+        db.y = inv._12 * (fb / g_Unknownb79eb8._11) + inv._22 * (gb / g_Unknownb79eb8._22) + inv._32;
+        db.z = inv._13 * (fb / g_Unknownb79eb8._11) + inv._23 * (gb / g_Unknownb79eb8._22) + inv._33;
+        v = db;
+        if (db.y != 0.0f) {
+            t = -((ez - water * (1.0f / 65536.0f)) / db.y);
+            v.x = db.x * t;
+            v.y = t * db.y;
+            v.z = db.z * t;
+        }
+        tb = t;
+        ub = (v.x + ex) * 0.015625f;
+        vb = (v.z + ey) * 0.015625f;
+        row[6] = ua;
+        row[0] = clip[0];
+        row[1] = clip[1];
+        row[7] = va;
+        SEA_DEPTH(row, ta);
+        row[10] = (clip[2] + clip[0]) * 0.5f;
+        row[11] = (clip[3] + clip[1]) * 0.5f;
+        row[16] = (ub + ua) * 0.5f;
+        row[17] = (vb + va) * 0.5f;
+        tm = (tb + ta) * 0.5f;
+        SEA_DEPTH(row + 10, tm);
+        row[26] = ub;
+        row[20] = clip[2];
+        row[21] = clip[3];
+        row[27] = vb;
+        SEA_DEPTH(row + 20, tb);
+        alpha = 0;
+        spec = 0xff;
+        rgb = 0;
+        switch (kind) {
+        case 1:
+            alpha = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
+            if (alpha < 0)
+                alpha = 0;
+            else if (alpha > 0xff)
+                alpha = 0xff;
+            rgb = color & 0xffffff;
+            spec = alpha;
+            break;
+        case 2:
+            f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
+            alpha = 0x10f - (int)(f * 0.75f * 255.0f);
+            if (alpha < 0)
+                alpha = 0;
+            else if (alpha > 0xff)
+                alpha = 0xff;
+            {
+                int g = (int)((1.0f - f * 0.5f) * 96.0f);
+
+                if (g < 0)
+                    g = 0;
+                else if (g > 0x90)
+                    g = 0x90;
+                rgb = g * 0x10101;
+            }
+            spec = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
+            if (spec < 0)
+                spec = 0;
+            else if (spec > 0xff)
+                spec = 0xff;
+            break;
+        case 3:
+            f = (float)fabs(v.z) / (float)sqrt(v.y * v.y + v.x * v.x + v.z * v.z) * 0.75f;
+            alpha = (int)(f * 1.2f * 255.0f);
+            if (alpha < 0)
+                alpha = 0;
+            else if (alpha > 0xff)
+                alpha = 0xff;
+            {
+                int g = (int)((1.0f - f) * 96.0f);
+
+                if (g < 0)
+                    g = 0;
+                else if (g > 0xff)
+                    g = 0xff;
+                rgb = g * 0x10101;
+            }
+            spec = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
+            if (spec < 0)
+                spec = 0;
+            else if (spec > 0xff)
+                spec = 0xff;
+            break;
+        }
+        *(DWORD *)&row[24] = *(DWORD *)&row[14] = *(DWORD *)&row[4] = alpha << 24 | rgb;
+        *(DWORD *)&row[25] = *(DWORD *)&row[15] = *(DWORD *)&row[5] = spec << 24;
+        if (kind == 3) {
+            float q, r, s0, du, dv;
+            int sn, cs;
+
+            phase += 0x55555555;
+            q = 400.0f / ta + 0.25f;
+            r = 300.0f / ta + 0.15f;
+            if (q > 1.0f)
+                q = 1.0f;
+            if (r > 2.0f)
+                r = 2.0f;
+            r *= 0.5f;
+            row[8] = row[6];
+            s0 = 1.0f - r * 0.0078125f;
+            row[18] = row[16];
+            row[9] = row[7];
+            row[28] = row[26];
+            row[6] = clip[0] * iw;
+            row[19] = row[17];
+            row[29] = row[27];
+            row[16] = (clip[2] + clip[0]) * iw * 0.5f;
+            row[26] = clip[2] * iw;
+            row[7] = s0 - clip[1] * ih;
+            row[17] = s0 - (clip[3] + clip[1]) * ih * 0.5f;
+            row[27] = s0 - clip[3] * ih;
+            SinCos(phase + g_OceanShift, &sn, &cs);
+            du = q * 0.8f * (float)sn * (1.0f / 1073741824.0f);
+            dv = (float)cs * (1.0f / 536870912.0f) * r;
+            row[6] += du;
+            row[7] += dv;
+            row[16] += du;
+            row[17] -= dv;
+            row[26] += du;
+            row[27] += dv;
+            if (under) {
+                row[7] = 1.0f - row[7];
+                row[17] = 1.0f - row[17];
+                row[27] = 1.0f - row[27];
+            }
+            row[3] = 1.0f;
+            row[13] = 1.0f;
+            row[23] = 1.0f;
+        } else if (d) {
+            D3DXVECTOR3 e;
+            float u2a, v2a, u2b, v2b;
+
+            e.x = inv._21 * (ga / g_Unknownb79eb8._22) + inv._11 * (fa / g_Unknownb79eb8._11) + inv._31;
+            e.y = inv._12 * (fa / g_Unknownb79eb8._11) + inv._22 * (ga / g_Unknownb79eb8._22) + inv._32;
+            e.z = inv._13 * (fa / g_Unknownb79eb8._11) + inv._23 * (ga / g_Unknownb79eb8._22) + inv._33;
+            if (e.y == 0.0f) {
+                X = e.x;
+                Z = e.z;
+            } else {
+                t = -((ez - d * (1.0f / 65536.0f)) / e.y);
+                X = e.x * t;
+                Z = e.z * t;
+            }
+            u2a = (X + ex) * b;
+            v2a = (Z + ey) * b;
+            e.x = inv._21 * (gb / g_Unknownb79eb8._22) + inv._11 * (fb / g_Unknownb79eb8._11) + inv._31;
+            e.y = inv._12 * (fb / g_Unknownb79eb8._11) + inv._22 * (gb / g_Unknownb79eb8._22) + inv._32;
+            e.z = inv._13 * (fb / g_Unknownb79eb8._11) + inv._23 * (gb / g_Unknownb79eb8._22) + inv._33;
+            if (e.y == 0.0f) {
+                X = e.x;
+                Z = e.z;
+            } else {
+                t = -((ez - d * (1.0f / 65536.0f)) / e.y);
+                X = e.x * t;
+                Z = e.z * t;
+            }
+            u2b = (X + ex) * b;
+            v2b = (Z + ey) * b;
+            row[9] = v2a;
+            row[8] = u2a;
+            row[29] = v2b;
+            row[18] = (u2b + u2a) * 0.5f;
+            row[19] = (v2b + v2a) * 0.5f;
+            row[28] = u2b;
+        }
+        if (!under) {
+            step = (int)(500.0f / ta);
+            if (step < 2)
+                step = 2;
+            else if (step > 9)
+                step = 9;
+        }
+        row += 30;
+        x += step * hz.nx;
+        y += step * hz.ny;
+    }
+    n = (row - s.v[0]) / 30;
+    if (n < 2)
+        return;
+    first = 0;
+    end = n < 5 ? n : 5;
+    base = 0;
+    do {
+        float cu, cv, cu1, cv1;
+
+        if (kind == 3) {
+            cu = 0;
+            cv = 0;
+        } else
+            SEA_CENTRE(s.v, first, end, 6, cu, cv);
+        SEA_CENTRE(s.v, first, end, 8, cu1, cv1);
+        if (kind == 3) {
+            cv1 = 0;
+            cu1 = 0;
+        }
+        SEA_SHIFT(s.v, first, end, 6, cu, cv, +=);
+        SEA_SHIFT(s.v, first, end, 8, cu1, cv1, +=);
+        if (end - first > 1) {
+            Ghw_DrawIndexed(D3DPT_TRIANGLESTRIP, (GVERTEX *)s.v[first], end * 3 - base, strip,
+                            (end - first) * 8 - 10);
+            g_SeaTris += end * 3 - base;
+            g_SeaVerts += (end - first) * 4 - 4;
+        }
+        SEA_SHIFT(s.v, first, end, 6, cu, cv, -=);
+        SEA_SHIFT(s.v, first, end, 8, cu1, cv1, -=);
+        first += 4;
+        base += 12;
+        end = first + 5 < n ? first + 5 : n;
+    } while (first < n);
+}
+
+// 0x520290 (near): the waves of the sea at the height water, in rows of
+// three vertices from the horizon to the eye: the step between two rows
+// grows with the distance; the rows are drawn as strips of at most five
+// rows. under is set when the eye is under the water.
+void DrawSeaWaves(int water, int under)
+{
+    static SEAWAVEROWS s;
+    static unsigned short strip[] = {
+        3, 0, 4, 1, 5, 2, 2, 6, 6, 3, 7, 4, 8, 5, 5, 9, 9, 6, 10, 7,
+        11, 8, 8, 12, 12, 9, 13, 10, 14, 11, 11, 15, 15, 12, 16, 13, 17, 14, 14, 18
+    };
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    float *row = s.v[0];
+    float ex, ey, ez;
+    float h;
+    float iw, ih;
+    int step;
+    float x, y, k;
+    float clip[5];
+    SEAHORIZON hz;
+    D3DXMATRIX inv;
+    float w2, h2, cx, cy;
+    float fa, ga;
+    D3DXVECTOR3 da, db;
+    float t, ta, tb, tm;
+    float ua, va, ub, vb;
+    float X, Z;
+    float a;
+    float q;
+    int alpha, spec;
+    DWORD rgb;
+    float sc;
+    D3DXVECTOR3 r0, r2;
+    int n, first, end, base;
+
+    ex = -CAMI(0x08) * (1.0f / 65536.0f);
+    h = (float)(CAMI(0x30) - CAMI(0x28));
+    ez = CAMI(0x0c) * (1.0f / 65536.0f);
+    step = 4;
+    ey = CAMI(0x04) * (1.0f / 65536.0f);
+    iw = 1.0f / (float)(CAMI(0x2c) - CAMI(0x24));
+    ih = 1.0f / h;
+    SeaHorizon(&hz, water);
+    if (!hz.full)
+        return;
+    dev->SetVertexShader(0x1404c4);
+    dev->SetStreamSource(0, (IDirect3DVertexBuffer8 *)g_OceanVB.m_pVB, 0x40);
+    k = hz.dx / hz.dy;
+    x = hz.x;
+    y = hz.y;
+    inv = *FMatrixInvert(&VFM);
+    t = 0;
+    for (;;) {
+        int i;
+
+        ClipToMap(x, y, k, clip);
+        if (!*(int *)&clip[4]) {
+            for (i = 1; i < step; i++) {
+                if (*(int *)&clip[4])
+                    break;
+                x -= hz.nx;
+                y -= hz.ny;
+                ClipToMap(x, y, k, clip);
+            }
+            if (!*(int *)&clip[4])
+                break;
+        }
+        w2 = (float)(CAMI(0x2c) - CAMI(0x24)) * 0.5f;
+        cy = (float)CAMI(0x48);
+        h2 = (float)(CAMI(0x30) - CAMI(0x28)) * 0.5f;
+        cx = (float)CAMI(0x44);
+        fa = (clip[0] - cx) / w2 / g_Unknownb79eb8._11;
+        ga = -((clip[1] - cy) / h2) / g_Unknownb79eb8._22;
+        da.x = inv._11 * fa + inv._21 * ga + inv._31;
+        da.y = inv._12 * fa + inv._22 * ga + inv._32;
+        da.z = inv._13 * fa + inv._23 * ga + inv._33;
+        if (da.y == 0.0f) {
+            X = da.x;
+            Z = da.z;
+        } else {
+            t = -((ez - water * (1.0f / 65536.0f)) / da.y);
+            X = da.x * t;
+            Z = da.z * t;
+        }
+        ta = t;
+        ua = (X + ex) * 0.03125f;
+        va = (Z + ey) * 0.03125f;
+        fa = (clip[2] - cx) / w2 / g_Unknownb79eb8._11;
+        ga = -((clip[3] - cy) / h2) / g_Unknownb79eb8._22;
+        db.x = inv._11 * fa + inv._21 * ga + inv._31;
+        db.y = inv._12 * fa + inv._22 * ga + inv._32;
+        db.z = inv._13 * fa + inv._23 * ga + inv._33;
+        if (db.y == 0.0f) {
+            X = db.x;
+            Z = db.z;
+        } else {
+            t = -((ez - water * (1.0f / 65536.0f)) / db.y);
+            X = db.x * t;
+            Z = db.z * t;
+        }
+        tb = t;
+        ub = (X + ex) * 0.03125f;
+        vb = (Z + ey) * 0.03125f;
+        row[1] = clip[1];
+        row[6] = ua;
+        row[0] = clip[0];
+        row[7] = va;
+        SEA_DEPTH(row, ta);
+        row[0x10] = (clip[2] + clip[0]) * 0.5f;
+        row[0x11] = (clip[3] + clip[1]) * 0.5f;
+        row[0x16] = (ub + ua) * 0.5f;
+        row[0x17] = (vb + va) * 0.5f;
+        tm = (tb + ta) * 0.5f;
+        SEA_DEPTH(row + 0x10, tm);
+        row[0x26] = ub;
+        row[0x20] = clip[2];
+        row[0x21] = clip[3];
+        row[0x27] = vb;
+        SEA_DEPTH(row + 0x20, tb);
+        a = (float)fabs(db.z) / (float)sqrt(db.x * db.x + db.y * db.y + db.z * db.z);
+        alpha = (int)(a * 0.675f * 255.0f);
+        if (alpha < 0)
+            alpha = 0;
+        else if (alpha > 0xff)
+            alpha = 0xff;
+        if (under) {
+            rgb = 0xffffff;
+            alpha = 0xff;
+        } else {
+            int c = (int)((1.0f - a) * 192.0f);
+
+            if (c < 0)
+                c = 0;
+            else if (c > 0xff)
+                c = 0xff;
+            rgb = c * 0x10101;
+        }
+        spec = 0xff - (int)(ta * 229.5) / (g_b63584 >> 16);
+        if (spec < 0)
+            spec = 0;
+        else if (spec > 0xff)
+            spec = 0xff;
+        *(DWORD *)&row[0x24] = *(DWORD *)&row[0x14] = *(DWORD *)&row[4] = alpha << 24 | rgb;
+        *(DWORD *)&row[0x25] = *(DWORD *)&row[0x15] = *(DWORD *)&row[5] = spec << 24;
+        q = 300.0f / ta + 0.15f;
+        if (q > 2.0f)
+            q = 2.0f;
+        sc = 1.0f - q * 0.5f * 0.0078125f;
+        MatrixRow2(&g_b808c8, &r2);
+        MatrixRow0(&g_b808c8, &r0);
+        q = row[3];
+        if (q > 0.05f)
+            q = 0.05f;
+        r2 *= q * -3.0f;
+        r0 *= q * -0.5f;
+        row[8] = r0.x;
+        row[0x18] = r0.x;
+        row[0x28] = r0.x;
+        row[0xb] = r2.x;
+        row[9] = r0.z;
+        row[0xc] = r2.z;
+        row[0x1b] = r2.x;
+        row[0x2c] = r2.z;
+        row[10] = clip[0] * iw;
+        row[0x19] = r0.z;
+        row[0x1c] = r2.z;
+        row[0x2b] = r2.x;
+        row[0x1a] = (clip[2] + clip[0]) * iw * 0.5f;
+        row[0x29] = r0.z;
+        row[0x2a] = clip[2] * iw;
+        row[0xd] = sc - clip[1] * ih;
+        row[0x1d] = sc - (clip[3] + clip[1]) * ih * 0.5f;
+        row[0x2d] = sc - clip[3] * ih;
+        if (under) {
+            row[0xd] = 1.0f - row[0xd];
+            row[0x1d] = 1.0f - row[0x1d];
+            row[0x2d] = 1.0f - row[0x2d];
+        }
+        row[0xe] = row[6];
+        row[0xf] = row[7];
+        row[0x1e] = row[0x16];
+        row[0x1f] = row[0x17];
+        row[0x2e] = row[0x26];
+        row[0x2f] = row[0x27];
+        if (!under) {
+            step = (int)(500.0f / ta);
+            if (step < 2)
+                step = 2;
+            else if (step > 9)
+                step = 9;
+        }
+        row += 48;
+        x += step * hz.nx;
+        y += step * hz.ny;
+    }
+    n = (row - s.v[0]) / 48;
+    if (n < 2)
+        return;
+    first = 0;
+    end = n < 5 ? n : 5;
+    base = 0;
+    do {
+        if (end - first > 1) {
+            int count = (end - first) * 8 - 10;
+            unsigned start;
+            float *dst;
+
+            if (!g_OceanVB.Lock(count, &start, (void **)&dst)) {
+                int j;
+
+                for (j = 0; j < count; j++) {
+                    memcpy(dst, &s.v[0][(strip[j] + base) * 16], 0x40);
+                    dst += 16;
+                }
+                g_OceanVB.Unlock();
+                dev->DrawPrimitive(D3DPT_TRIANGLESTRIP, start, count - 2);
+            }
+            g_SeaTris += end * 3 - base;
+            g_SeaVerts += (end - first) * 4 - 4;
+        }
+        first += 4;
+        base += 12;
+        end = first + 5 < n ? first + 5 : n;
+    } while (first < n);
 }
 
 // 0x520c50 (near): the sea, seen from over it (under 0) or from under it

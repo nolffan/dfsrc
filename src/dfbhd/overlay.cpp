@@ -72,7 +72,7 @@ void RequestLoad(char *name);                                // 0x43c470 (savega
 void Send13(short v);                                        // 0x423f00 (clientmsg.cpp)
 void ScrollScores(int n);                                    // 0x51dc30 (scores.cpp)
 void ToggleMarks(void);                                      // 0x51d360 (scores.cpp)
-void Unknown51d380(void);                                    // 0x51d380
+void SaveStatsFile(void);                                    // 0x51d380
 int NumMarks(void);                                          // 0x441bf0 (dlgitems.cpp)
 int GetMark(int n);                                          // 0x441c00 (dlgitems.cpp)
 void Toggle9dda38(void);                                     // 0x4ac940 (psp.cpp)
@@ -659,7 +659,7 @@ extern "C" int OverlayKey(int key)
             if (key == g_KeyOvr3)
                 ToggleMarks();
             if (key == g_KeyOvr4)
-                Unknown51d380();
+                SaveStatsFile();
         } else {
             if (key >= '1' && key <= ':') {
                 char name[0x104];

@@ -21,22 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	\r\n\tmov\t\toD0.xyz,\tr3.w
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\t\tv7.xy\r\n\tmov\t\toT1.xyz,\tr3.xyz\r\n\tmov\t\toT2.xyz,\tr6.xyz\r\n\tmov\t\toT3.xy,\t\tv7.xy
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\t\tv7.xy\r\n\tmov\t\toT1.xyz,\tr3.xyz\r\n\tmov\t\toT2.xyz,\tr6.xyz\r\n\tmov\t\toT3.xy,\t\tv8.xy
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\t\tv7.xy   ; Tex coords 0\r\n\tmov\t\toT1.xyz,\tr3.xyz  ; L\r\n\tmov\t\toT2.xyz,\tr6.xyz\t; H\r\n\tmov\t\toT3.xy,\t\tv8.xy   ; Tex coords 1
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\t\tv7.xy   ; Tex coords 0\r\n\tmov\t\toT1.xyz,\tr3.xyz  ; Light Vector
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy,\tv7.xy       ; Tex coords for normal map\r\n\tmov\t\toT1.w,\tr5.x         ; eye.x\r\n\tmov\t\toT2.w,\tr5.y         ; eye.y\r\n\tmov\t\toT3.w,\tr5.z         ; eye.z
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy, v7.xy\r\n\tmov\t\toT1.xy, v7.xy
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy, v7.xy\r\n\tmov\t\toT1.xy, v7.xy\r\n\tmov\t\toT2.xy, v8.xy
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xy, v7.xy\r\n\tmov\t\toT1.xy, v8.xy
-dfbhd.exe	retail	\r\n\tmov\t\toT0.xyz,\tr11.xyz\r\n\tmov\t\toT1.xyz,\t-c16.xyz\r\n\tmov\t\toT2.xyz,\tr6.xyz\r\n\tmov\t\toT3.xy,\t\tv7.xy
-dfbhd.exe	retail	\r\n\tmov oD0, c10.x
-dfbhd.exe	retail	\r\n\tmov oD1, c10.x
-dfbhd.exe	retail	\r\n\tmov oD1, c10.z
-dfbhd.exe	retail	\r\n\tmov oD1, c22.xyz
-dfbhd.exe	retail	\r\n\tmov oD1, c8
-dfbhd.exe	retail	\r\n\tmul\t\tr6.xyz,\tr6.xyz,\tc14.xxxy
 dfbhd.exe	retail	          : Dist:%8.8x DcbIdx: %d
 dfbhd.exe	retail	  DISBANUNIT, UNITCHAT <chat msg>
 dfbhd.exe	retail	  LEAVEUNIT, GRANTEUNITENTRY, GRANTUNITENTRY <player #>
@@ -72,19 +56,6 @@ dfbhd.exe	retail	 TimeLeft = %s
 dfbhd.exe	retail	 TimeOfDay = %s
 dfbhd.exe	retail	 Tracers = %s
 dfbhd.exe	retail	 Version = %s
-dfbhd.exe	retail	!Gametype:
-dfbhd.exe	retail	!Max Players:
-dfbhd.exe	retail	!Missionname:
-dfbhd.exe	retail	!Num Players:
-dfbhd.exe	retail	!Penalties:
-dfbhd.exe	retail	!Points:
-dfbhd.exe	retail	!Press 'A' for advanced stats, 'S' to save to file
-dfbhd.exe	retail	!STROVER_STATVAR%02ld
-dfbhd.exe	retail	!STROVER_STATVAREXP%02ld
-dfbhd.exe	retail	!Servername:
-dfbhd.exe	retail	!Uptime:
-dfbhd.exe	retail	!Win Condition:
-dfbhd.exe	retail	!meters
 dfbhd.exe	retail	%s is missing parameter
 dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
@@ -246,12 +217,6 @@ dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
 dfbhd.exe	retail	GATEAPI Version 1.0.1
-dfbhd.exe	retail	GPM CtrlReg
-dfbhd.exe	retail	GPM Lightinfo
-dfbhd.exe	retail	GPM RMatrix
-dfbhd.exe	retail	GPM RPSVerts
-dfbhd.exe	retail	GPM RVerts
-dfbhd.exe	retail	GPM VStream
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
@@ -396,14 +361,10 @@ dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linked
-dfbhd.exe	retail	Loading '%s'\n
 dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
-dfbhd.exe	retail	METERS
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
-dfbhd.exe	retail	MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n
-dfbhd.exe	retail	MPSCREENKEYS
 dfbhd.exe	retail	Marie Curie: Player:%s 
 dfbhd.exe	retail	MemMgr Base
 dfbhd.exe	retail	Message from Game Server
@@ -482,7 +443,6 @@ dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	Robot #%ld
 dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
-dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
 dfbhd.exe	retail	SPOS1
@@ -582,26 +542,6 @@ dfbhd.exe	retail	STRNOVA09
 dfbhd.exe	retail	STRNOVA10
 dfbhd.exe	retail	STRNOVA11
 dfbhd.exe	retail	STRNOVA12
-dfbhd.exe	retail	STROVER_ENDGAMECOND_TITLEWIN
-dfbhd.exe	retail	STROVER_GAMETYPE
-dfbhd.exe	retail	STROVER_MAXPLAYERSALLOWED
-dfbhd.exe	retail	STROVER_MISSIONNAME
-dfbhd.exe	retail	STROVER_NUMPLAYERS
-dfbhd.exe	retail	STROVER_RULEPENALTIES
-dfbhd.exe	retail	STROVER_RULEPOINTS
-dfbhd.exe	retail	STROVER_RULES_AD
-dfbhd.exe	retail	STROVER_RULES_CTF
-dfbhd.exe	retail	STROVER_RULES_DM
-dfbhd.exe	retail	STROVER_RULES_FB
-dfbhd.exe	retail	STROVER_RULES_KOTH
-dfbhd.exe	retail	STROVER_RULES_PSPGAMES
-dfbhd.exe	retail	STROVER_RULES_SD
-dfbhd.exe	retail	STROVER_RULES_TDM
-dfbhd.exe	retail	STROVER_RULES_TKOTH
-dfbhd.exe	retail	STROVER_SERVERNAME
-dfbhd.exe	retail	STROVER_STATVAR%02ld
-dfbhd.exe	retail	STROVER_STATVAREXP%02ld
-dfbhd.exe	retail	STROVER_UPTIME
 dfbhd.exe	retail	STROVER_WNDTITLE_LOADOUT
 dfbhd.exe	retail	STRSRV01
 dfbhd.exe	retail	STRSRV02
@@ -646,7 +586,6 @@ dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	Stateplate
-dfbhd.exe	retail	Stats%03ld.txt
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
@@ -654,11 +593,6 @@ dfbhd.exe	retail	TEXT_POINT
 dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
-dfbhd.exe	retail	TOPBLUE
-dfbhd.exe	retail	TOPNEUTRAL
-dfbhd.exe	retail	TOPRED
-dfbhd.exe	retail	TOPVIOLET
-dfbhd.exe	retail	TOPYELLOW
 dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
@@ -946,4 +880,4 @@ dfbhd.exe	retail	water_rgb
 dfbhd.exe	retail	weapon didn't have an end
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mcia \rC
+dfbhd.exe	ours	hevcp1E

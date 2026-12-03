@@ -230,8 +230,8 @@ public:
     void CountRecords(int *a, int *b);                          // 0x511b10
     unsigned int SurfFlags(struct GPMSURFDESC *s);              // 0x5163f0
     void Restore();                                             // 0x511c50
-    void MakeSurfBuffers(struct GPMSURFDESC *s);                // 0x5164b0
-    void MakeSurfBuffers2(struct GPMSURFDESC *s);               // 0x516e70
+    GMaterial *MakeSurfBuffers(struct GPMSURFDESC *s);          // 0x5164b0, the last material
+    GMaterial *MakeSurfBuffers2(struct GPMSURFDESC *s);         // 0x516e70, the last material
     void Release();                                             // 0x511de0
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
     GPMMESH *ReadMesh();                                        // 0x514d70

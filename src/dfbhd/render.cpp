@@ -1435,7 +1435,7 @@ void DrawRoundsAndSoldiers(void)
 
                 if (s > 1.0f)
                     s = 1.0f;
-                SetUnknownb7fefc(1.0f - (float)sin(s * f * 1.570795f) * 0.4f);
+                SetUnknownb7fefc(1.0f - (float)sin(s * f * 1.570795f) * 0.39999998f); // retail: 0x3ecccccc, not 0.4f
                 Ghw_SetStageOverride(6, 1);
             }
         }
