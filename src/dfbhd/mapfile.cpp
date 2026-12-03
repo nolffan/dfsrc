@@ -90,8 +90,8 @@ void FloatOnCarrier(void);                                   // 0x46d3e0 (terrai
 void LiftUpdate(void);                                       // 0x46d440 (terrain.cpp)
 void Unknown46d670(void);                                    // 0x46d670 (terrain.cpp)
 void Ele1Update(void);                                       // 0x467470 (itemdefs.cpp)
-void Unknown46d6f0(void);                                    // 0x46d6f0 (terrain.cpp)
-void Unknown46df40(void);                                    // 0x46df40 (terrain.cpp)
+void GullFly(void);                                          // 0x46d6f0 (terrain.cpp)
+void PrnhMove(void);                                         // 0x46df40 (terrain.cpp)
 void SinkObject(void);                                       // 0x46d520 (terrain.cpp)
 void Unknown46d950(void);                                    // 0x46d950 (terrain.cpp)
 void DoorModelFns(void);                                     // 0x46d580 (terrain.cpp)
@@ -117,8 +117,8 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "loco", OFN(LiftUpdate), 0 },
     { "slgt", OFN(Unknown46d670), 0 },
     { "ele0", OFN(Ele1Update), 0 },
-    { "sgul", OFN(Unknown46d6f0), 0 },
-    { "prnh", OFN(Unknown46df40), 0 },
+    { "sgul", OFN(GullFly), 0 },
+    { "prnh", OFN(PrnhMove), 0 },
     { "para", OFN(SinkObject), 0 },
     { "peng", OFN(Unknown46d950), 0 },
     { "door", OFN(DoorModelFns), 0 },
