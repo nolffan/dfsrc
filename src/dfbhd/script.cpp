@@ -22,11 +22,11 @@ extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
 void *Unknown562a90(char *name, int *a, int *b, int *c);     // 0x562a90
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
-void Unknown4be350(int sound, int a, int b);                 // 0x4be350
-int Unknown441360(int id);                                   // 0x441360
-int Unknown4413f0(int id);                                   // 0x4413f0
-int Unknown404c70(OBJECT *obj);                              // 0x404c70
-int Unknown4d4880(OBJECT *obj);                              // 0x4d4880
+void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
+int IsAlive(int id);                                   // 0x441360
+int HalfHealth(int id);                                   // 0x4413f0
+int DoorIsOpen(OBJECT *obj);                              // 0x404c70
+int TakeNearestGun(OBJECT *obj);                              // 0x4d4880
 void UnuseNode(OBJECT *obj);                             // 0x407320
 void EwepLeave(OBJECT *obj, int attach);                 // 0x4d4480
 void QueueVehMsg(VEHMSG *msg);                               // 0x44b980
@@ -35,13 +35,13 @@ void SetGroupPath(int a, int b, int c);                     // 0x43e0c0
 void ShowText(char *text, int color, int time);          // 0x462cb0
 void Report(char *text, int color, int time);           // 0x462eb0
 
-int Unknown43f9b0(int id);                                   // 0x43f9b0
-int Unknown440f90(int id);                                   // 0x440f90
-int Unknown43d570(int group);                                // 0x43d570
-int Unknown43f3a0(int group);                                // 0x43f3a0
+int KillObjectId(int id);                                   // 0x43f9b0
+int FinishObjectId(int id);                                   // 0x440f90
+int KillGroup(int group);                                // 0x43d570
+int FinishGroup(int group);                                // 0x43f3a0
 void SetGameFog(float a, float b, int c);                 // 0x4fc100
-void Unknown43f040(int a, int b);                            // 0x43f040
-void Unknown440cf0(int a, int b);                            // 0x440cf0
+void MoveGroupToMarker(int a, int b);                            // 0x43f040
+void MoveObjectToMarker(int a, int b);                            // 0x440cf0
 void StartEffectObjects(int id);                             // 0x446730
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0
 int Random(void);                                            // 0x55e820
@@ -723,19 +723,19 @@ int ScSSNRideSSN(int *id, int *id2)
 // 0x494c20: "ssndead id"
 int ScSSNDead(int *id)
 {
-    return !Unknown441360(*id);
+    return !IsAlive(*id);
 }
 
 // 0x494c40: "ssnalive id"
 int ScSSNAlive(int *id)
 {
-    return Unknown441360(*id);
+    return IsAlive(*id);
 }
 
 // 0x494c60: "ssnwounded id"
 int ScSSNWounded(int *id)
 {
-    return Unknown4413f0(*id);
+    return HalfHealth(*id);
 }
 
 // 0x494c80: "dooropen group"
@@ -747,7 +747,7 @@ int ScDoorOpen(int *group)
 
     for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
         if (obj->group == g && obj->func22c == DoorUpdate)
-            return Unknown404c70(obj);
+            return DoorIsOpen(obj);
     return 0;
 }
 
@@ -887,7 +887,7 @@ int ScSSNUse(int *id)
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         if (obj->pathid == *id) {
             if (!obj->attach)
-                OBJ_FIELD(obj, int, 0xdc) = Unknown4d4880(obj);
+                OBJ_FIELD(obj, int, 0xdc) = TakeNearestGun(obj);
             return 0;
         }
     return 1;
@@ -1114,7 +1114,7 @@ found:
 int ScSound(int *sound, int *range, int *volume)
 {
     if (g_9f2194)
-        Unknown4be350(*sound, *range << 16, *volume);
+        PlayBankSoundEx(*sound, *range << 16, *volume);
     return 0;
 }
 
@@ -1383,28 +1383,28 @@ int ScReportN(char *text, int *n)
 // 0x495bb0: "killSSN id"
 int ScKillSSN(int *id)
 {
-    Unknown43f9b0(*id);
+    KillObjectId(*id);
     return 0;
 }
 
 // 0x495bd0: "removeSSN id"
 int ScRemoveSSN(int *id)
 {
-    Unknown440f90(*id);
+    FinishObjectId(*id);
     return 0;
 }
 
 // 0x495bf0: "kill group"
 int ScKill(int *group)
 {
-    Unknown43d570(*group);
+    KillGroup(*group);
     return 0;
 }
 
 // 0x495c10: "remove group"
 int ScRemove(int *group)
 {
-    Unknown43f3a0(*group);
+    FinishGroup(*group);
     return 0;
 }
 
@@ -1755,14 +1755,14 @@ int ScCloseDoors(int *group)
 // 0x496550: "teleport a b"
 int ScTeleport(int *a, int *b)
 {
-    Unknown43f040(*a, *b);
+    MoveGroupToMarker(*a, *b);
     return 0;
 }
 
 // 0x496570: "teleSSN a b"
 int ScTeleSSN(int *a, int *b)
 {
-    Unknown440cf0(*a, *b);
+    MoveObjectToMarker(*a, *b);
     return 0;
 }
 

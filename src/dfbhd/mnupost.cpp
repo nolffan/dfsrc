@@ -74,7 +74,7 @@ extern "C" int GetState4(void);                                       // 0x42583
 void Unknown4e9340(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
 
-int Unknown4a5350(int type, char **phone, int *serial, char **address);  // 0x4a5350
+int NetOpenDriver(int type, char **phone, int *serial, char **address);  // 0x4a5350
 
 extern "C" {
 void ShowErrorBox(char *caption, char *text);                // 0x46a790 (main.cpp)
@@ -165,25 +165,25 @@ int Unknown4e8e90(void)
     switch (g_9f218c) {
     case 1:
         address = g_Options.internet_address;
-        return Unknown4a5350(1, 0, 0, &address);
+        return NetOpenDriver(1, 0, 0, &address);
     case 3:
-        return Unknown4a5350(3, 0, 0, 0);
+        return NetOpenDriver(3, 0, 0, 0);
     case 2:
         address = "255.255.255.255";
-        return Unknown4a5350(2, 0, 0, &address);
+        return NetOpenDriver(2, 0, 0, &address);
     case 4:
         address = g_Options.internet_address;
-        return Unknown4a5350(4, 0, 0, &address);
+        return NetOpenDriver(4, 0, 0, &address);
     case 5:
         phone = g_Options.phone_number;
-        return Unknown4a5350(5, &phone, 0, 0);
+        return NetOpenDriver(5, &phone, 0, 0);
     case 6: {
         int serial[5];
 
         memset(serial, 0, sizeof(serial));
         serial[0] = g_Options.com_port;
         serial[1] = g_Options.baud_rate;
-        return Unknown4a5350(6, 0, serial, 0);
+        return NetOpenDriver(6, 0, serial, 0);
     }
     }
     return 0;

@@ -127,7 +127,7 @@ void NameListNext(char *name, int *value)
 }
 
 extern "C" {
-void Unknown485b30(int a, int b, int c);                     // 0x485b30
+void ServerRoundData(int a, int b, int c);                     // 0x485b30
 }
 
 extern int g_9ed5d8;                                         // 0x9ed5d8
@@ -194,7 +194,7 @@ void ServerJoinRequest(SVRPLAYER *pl, char *msg)
 // 0x499d20
 void Unknown499d20(int a, int b, int c)
 {
-    Unknown485b30(a, b, c);
+    ServerRoundData(a, b, c);
 }
 
 // 0x499d40: 1 if the player can do the action of the time t.

@@ -109,9 +109,9 @@ void LoadDialogFile(char *name);                             // 0x4425a0
 void SetDialogMax(int n);                                    // 0x442c40
 void SetDialogVolumeFn(int (*fn)(DLGVOLUME *));              // 0x442c50
 void SetDialogTextFn(void (*fn)(char *));                    // 0x442c60
-void Unknown442c70(void);
+void ClearDialogQueue(void);
 void UpdateSpeech(void);
-void Unknown442890(void);
+void FreeDialogs(void);
 void snd_Unknown56ba30(void);
 void PlayDialog(DLGSOUND *sound);                            // 0x4bda00
 
@@ -556,7 +556,7 @@ void EndMissionSounds(void)
 {
     int i;
 
-    Unknown442c70();
+    ClearDialogQueue();
     snd_Unknown56ba30();
     FreeMissionSounds();
     UpdateSpeech();
@@ -571,7 +571,7 @@ void EndMissionSounds2(void)
 {
     int i;
 
-    Unknown442c70();
+    ClearDialogQueue();
     snd_Unknown56ba30();
     FreeMissionSounds();
     UpdateSpeech();
@@ -579,7 +579,7 @@ void EndMissionSounds2(void)
         SetChannel(i + 4, 0);
     FreeSoundBank(g_SoundBank);
     FreeSoundBank(g_SoundBank2);
-    Unknown442890();
+    FreeDialogs();
 }
 
 // 0x4bd8f0: moves the listener and computes its velocity over the frames
@@ -677,8 +677,8 @@ void PlayNamedDialog(char *name);                            // 0x442900
 void PlayBankSound(int sound, SOUNDPARAMS *p, char *bank);   // 0x562cf0
 void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume);
 int Distance(int dx, int dy, int dz);                       // 0x55e6a0
-void Unknown4cac40(void);
-void Unknown40f570(void);
+void PrecacheWeaponSounds(void);
+void PrecacheAmmoDefs(void);
 
 void PlayDialogNumber(int n);
 int AddTimedSound(int sound, int time);
@@ -745,8 +745,8 @@ int AddTimedSound(int sound, int time)
 // 0x4be280
 void Unknown4be280(void)
 {
-    Unknown4cac40();
-    Unknown40f570();
+    PrecacheWeaponSounds();
+    PrecacheAmmoDefs();
 }
 
 // 0x4be290

@@ -33,99 +33,99 @@ extern "C++" void Ghw_Log(const char *msg);                  // 0x5aaff0 (gversi
 char *CurrentMenu(void);                                     // 0x4bf250
 void SetGameMenu(char *name);                                  // 0x4bf120
 void FreeObject(OBJECT *obj);                                // 0x4418b0
-int Unknown423730(char *buffer, int size, int a);            // 0x423730
+int BuildUnknown423730(char *buffer, int size, int a);            // 0x423730
 void NetSend(int msg, int a, int b, char *buffer, int size); // 0x4238a0
-void Unknown4255d0(void);                                    // 0x4255d0
+void ClientNetFrame(void);                                    // 0x4255d0
 void Unknown423f90(void);                                    // 0x423f90
 void ClearFarp(void);
-void Unknown4b6bd0(void);
-void Unknown460240(void);
-void Unknown460200(void);
-void Unknown4a8060(void);
+void ShowReloadScreen(void);
+void StopRecord(void);
+void StopReplay(void);
+void ServerSendAll(void);
 void FreePowerups(void);
 void FreeAmmoDefs(void);
-void Unknown48b000(void);
-void Unknown4bd8a0(void);
+void CopyPlayerWeapons(void);
+void EndMissionSounds2(void);
 void CloseBank(void);
 void snd_Unknown56ba30(void);
 void FreeMissionSounds(void);
 void Unknown4f65c0(void);
-void Unknown52aef0(void);
-void Unknown4ebc30(void);
+void FreeShaderMaterials(void);
+void FreeWakeTextures(void);
 void Unknown5382e0(void);
-void Unknown501550(void);
-void Unknown55ceb0(void);
+void FreeHudImages(void);
+void FreeParticleTextures(void);
 void ReleaseModels(void);
-void Unknown51ea70(void);
-void Unknown542570(void);
-void Unknown4ebbe0(void);
-void Unknown527160(void);
-void Unknown55cec0(void);
+void FreeOceanMaterials(void);
+void FreeTerrain(void);
+void FreeWakeBuffers(void);
+void FreeScorchBuffers(void);
+void ParticlesRestore(void);
 void ClearModelFrames(void);
-void Unknown51eb80(void);
-void Unknown5425a0(void);
-void Unknown4f6640(void);
-void Unknown52a970(void);
-void Unknown4ed760(void);
-void Unknown51eb60(void);
-void Unknown536190(void);
-void Unknown5425c0(void);
-void Unknown536f60(void);
-void Unknown445090(void);
+void FreeOceanVB(void);
+void ReleaseTerrain(void);
+void FreeModelTargets(void);
+void FreeShaderTargets(void);
+void FreeCinemaTarget(void);
+void FreeOceanTarget(void);
+void FreeShadowTarget2(void);
+void FreeTerrainTargets(void);
+void ClearRipples(void);
+void RunTriggers4(void);
 void Unknown4da7a0(void);
-void Unknown4a3180(void);
+void ServerRestart(void);
 void FreeFont(GAMEFONT *font);                                   // 0x4f6b60
 void FreeModels(void);
-void Unknown467a70(void);
-void Unknown542640(void);
-void Unknown51de40(void);
+void Hook467a70(void);
+void ResetTerrain(void);
+void FreeScoreIcons(void);
 void Unknown4f6560(void);
-void Unknown527190(void);
-void Unknown50e7d0(void);
-void Unknown5016d0(void);
-void Unknown4ea620(void);
+void ResetScorch(void);
+void ClearWeatherModels(void);
+void ResetHudState(void);
+void FreeImages(void);
 void FreeMapTexture(void);                                   // 0x46c1f0 (terrain.cpp)
-void Unknown4f9910(void);
-void Unknown406860(void);
-void Unknown4085c0(void);
-void Unknown414c30(void);
-void Unknown55c820(void);
-void Unknown466cf0(void);
-void Unknown5a9370(void);
+void FreeEnvCubes(void);
+void FreeAINodes(void);
+void FreePaths(void);
+void ClearItems(void);
+void UpdateParticles(void);
+void ClearDefModels(void);
+void Ghw_DestroyAllObjects(void);
 void Unknown413090(void);
 void Unknown567600(int a);
 extern "C++" void Ghw_SetE9eeb8(int a, int b);               // 0x5ab250 (gversion.cpp)
 int IsThirdPerson(void);
-void Unknown480340(void);
-int Unknown4dc2b0(void);
+void UpdateObjectsLate(void);
+int menus_Loaded(void);
 void mouse_Read(void);
-void Unknown431c90(void);
+void NetUpdate(void);
 void Unknown443140(int a);
 int Unknown4c7b20(void);
-void Unknown428b00(void);
-int Unknown4a44f0(void);
+void TickClock(void);
+int Get9dae04(void);
 void Unknown461f90(int frame);
 void Unknown4240c0(void);
-void Unknown4be2b0(void);
-void Unknown4be290(void);
-void Unknown48b030(void);
+void UpdateDelayedSounds(void);
+void UpdateTimedSounds(void);
+void StepLevel(void);
 void Unknown4aabd0(void);
 int GetState4(void);                                          // 0x425830 (clientovr.cpp)
 void Unknown472ab0(int frame);
-void Unknown444890(void);
+void UpdateRadio(void);
 void Unknown4f69f0(void);
-void Unknown536f90(int x, int y, int z);
-void Unknown4280f0(void);
-void Unknown428230(void);
-void Unknown43bd80(void);
-void Unknown4c8df0(void);
+void UpdateRipples(int x, int y, int z);
+void SendFullPos(void);
+void SendPos(void);
+void FollowCamera(void);
+void UpdateWeapons(void);
 void Unknown55c830(int frame);
-void Unknown5432c0(void);
-void Unknown462c60(void);
-void Unknown425810(int *p);
+void UpdateTerrainLights(void);
+void TickTextLogs(void);
+void TakeEvents(int *p);
 void Unknown4bdbf0(int frame);
 void Unknown449470(int frame);
-void Unknown4bd850(void);
+void EndMissionSounds(void);
 void Unknown4b9460(int a);
 
 int GameLoop(void);
@@ -148,16 +148,16 @@ void Unknown4b5100(void);
 int CharItem(int character, int slot);                       // 0x418f20
 int FindObjDef(int id);                                       // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
-void Unknown43d680(void);
+void LoadItem770(void);
 void DrawLoadScreen(int value);                              // 0x4b8ba0
-void Unknown467680(void);
-void Unknown423ab0(int index, int a, int b);
+void LoadVehicleItems(void);
+void KillObject(int index, int a, int b);
 void ResetHealth(OBJECT *obj);
 void LoadAnimMap(char *name, int magic, int a);              // 0x413260
 void SetModelFns(MODEL *model);
 void Unknown414960(OBJECT *obj);
-int Unknown444ff0(void);
-void Unknown443730(void);
+int HasAction27(void);
+void LoadRadioItems(void);
 void ReloadObjects(int show);
 void StartAllPointEffects(void);
 void LoadFont(char *name, GAMEFONT *font, int scale);            // 0x4f6ba0
@@ -167,7 +167,6 @@ void DrawBox(int image, int *box, int width, float scale, int color); // 0x4ead0
 int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
 void Report(char *text, int a, int b);                  // 0x462eb0
-void Unknown5a9760(void);
 void Unknown561040(void);
 void Unknown4a8410(void);
 void Unknown4b7110(void);
@@ -187,14 +186,14 @@ int GImage_CreateTexture(GImage *img, void *data, int width, int height, int for
 void GImage_SetName(int texture, char *name);                   // 0x5acda0
 void GImage_Draw(GImage *img, int *rect, unsigned long color);    // 0x5ace80 (glib.h)
 void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0
-void Unknown542d20(void);
-void Unknown4f9d20(void);
-void Unknown542ec0(int a);
-void Unknown542dc0(void);
+void DrawTerrainNear(void);
+void ResetBlendMode(void);
+void DrawLodView(int a);
+void DrawTerrainLitNear(void);
 void Unknown4fd330(void);
-void Unknown4f9980(int width, int height);
-void Unknown50ea20(void);
-void Unknown50f190(void);
+void DarkenScreen(int width, int height);
+void DrawRain(void);
+void DrawSnow(void);
 void FlushObjects(void);
 
 void ShowReloadScreen(void);
@@ -228,11 +227,11 @@ void Unknown4a49b0(void);
 void Unknown498f10(void);
 void Unknown4b8fb0(void);
 int SameWord(char *a, char *b);                                 // 0x431c10
-int Unknown423580(char *buffer, int size, int a);            // 0x423580
+int BuildUnknown423580(char *buffer, int size, int a);            // 0x423580
 void WriteServerInfo(DATABLOCK *block);
 void ReadServerInfo(DATABLOCK *block);
 void GetServerInfo(void);
-void Unknown429c60(int a);
+void SetCmapPage(int a);
 void PlayMenuSound(int a);
 void ToggleMap(void);
 void Unknown4bc790(void);
@@ -523,11 +522,11 @@ void SESSION::Start(void)
         g_Unknown7c7274 = ++g_Unknown9ed5dc;
         return;
     }
-    g_Unknown71e4b8 = Unknown423730(g_Unknown71e0b8, 0x400, 0);
+    g_Unknown71e4b8 = BuildUnknown423730(g_Unknown71e0b8, 0x400, 0);
     NetSend(0x39, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
     g_Unknown71e4c0 = 0;
     time = GetTickCount();
-    Unknown4255d0();
+    ClientNetFrame();
     while (!g_Unknown71e4c0) {
         int c;
 
@@ -544,7 +543,7 @@ void SESSION::Start(void)
             return;
         if ((int)GetTickCount() - time > 50) {
             time = GetTickCount();
-            Unknown4255d0();
+            ClientNetFrame();
         }
     }
 }
@@ -570,20 +569,20 @@ void EndGame(void)
             reload = 1;
     }
     if (!g_Unknown9fa938 && reload) {
-        Unknown4b6bd0();
+        ShowReloadScreen();
         GetTickCount();
     }
-    Unknown460240();
-    Unknown460200();
-    Unknown4a8060();
+    StopRecord();
+    StopReplay();
+    ServerSendAll();
     FreePowerups();
     FreeAmmoDefs();
     if (g_GameState == 8) {
         g_9f2f0d = 1;
-        Unknown48b000();
+        CopyPlayerWeapons();
     } else
         g_9f2f0d = 0;
-    Unknown4bd8a0();
+    EndMissionSounds2();
     CloseBank();
     snd_Unknown56ba30();
     FreeMissionSounds();
@@ -591,76 +590,76 @@ void EndGame(void)
     if ((g_Multiplayer && g_Replay && !g_9f2194) == 0) {
         g_Client.Unknown427bb0();
         Unknown4f65c0();
-        Unknown52aef0();
-        Unknown4ebc30();
+        FreeShaderMaterials();
+        FreeWakeTextures();
         Unknown5382e0();
-        Unknown501550();
+        FreeHudImages();
         Unknown5382e0();
-        Unknown55ceb0();
+        FreeParticleTextures();
         ReleaseModels();
-        Unknown51ea70();
+        FreeOceanMaterials();
         Unknown5382e0();
-        Unknown542570();
-        Unknown4ebbe0();
-        Unknown527160();
-        Unknown55cec0();
+        FreeTerrain();
+        FreeWakeBuffers();
+        FreeScorchBuffers();
+        ParticlesRestore();
         ClearModelFrames();
-        Unknown51eb80();
+        FreeOceanVB();
         Unknown5382e0();
-        Unknown5425a0();
-        Unknown4f6640();
-        Unknown52a970();
-        Unknown4ed760();
+        ReleaseTerrain();
+        FreeModelTargets();
+        FreeShaderTargets();
+        FreeCinemaTarget();
         Unknown5382e0();
-        Unknown51eb60();
-        Unknown536190();
-        Unknown5425c0();
+        FreeOceanTarget();
+        FreeShadowTarget2();
+        FreeTerrainTargets();
     } else {
-        Unknown55ceb0();
+        FreeParticleTextures();
         ReleaseModels();
-        Unknown542570();
+        FreeTerrain();
     }
-    Unknown536f60();
+    ClearRipples();
     if (g_Replay)
-        Unknown445090();
+        RunTriggers4();
     g_Unknown9f209c = g_Sys.windowed;
     g_Unknown9f20a0 = g_VideoMode;
     if (!g_Multiplayer && g_GameStats.winner == 1)
         g_Player9f2468 = g_Unknown9f3744;
     Unknown4da7a0();
     if (g_Replay)
-        Unknown4a3180();
+        ServerRestart();
     FreeFont(&g_GameFonts[0]);
     FreeFont(&g_GameFonts[1]);
     FreeFont(&g_GameFonts[2]);
     FreeFont(&g_GameFonts[3]);
     FreeModels();
-    Unknown467a70();
-    Unknown542640();
+    Hook467a70();
+    ResetTerrain();
     if (g_Unknown9fb148) {
         GImage_Delete(g_Unknown9fb148);
         g_Unknown9fb148 = 0;
     }
-    Unknown51de40();
+    FreeScoreIcons();
     Unknown4f6560();
-    Unknown527190();
-    Unknown50e7d0();
-    Unknown5016d0();
-    Unknown4ea620();
+    ResetScorch();
+    ClearWeatherModels();
+    ResetHudState();
+    FreeImages();
     FreeMapTexture();
-    Unknown4f9910();
-    Unknown406860();
-    Unknown4085c0();
+    FreeEnvCubes();
+    FreeAINodes();
+    FreePaths();
     for (i = 0; i < 256; i++)
         FreeObject(&g_Objects[i]);
     for (i = 0; i < 1200; i++)
         FreeObject(&g_ObjectsB[i]);
     for (i = 0; i < 1200; i++)
         FreeObject(&g_Objects2[i]);
-    Unknown414c30();
-    Unknown55c820();
-    Unknown466cf0();
-    Unknown5a9370();
+    ClearItems();
+    UpdateParticles();
+    ClearDefModels();
+    Ghw_DestroyAllObjects();
     Unknown413090();
     Unknown567600(0);
     ClipCursor(0);
@@ -686,7 +685,7 @@ void Unknown4b4900(void)
 // 0x4b4960
 void Unknown4b4960(void)
 {
-    Unknown480340();
+    UpdateObjectsLate();
 }
 
 // near: register allocation (retail keeps the mouse delta in esi and
@@ -699,7 +698,7 @@ int GameLoop(void)
 
     if (g_Unknowna03398 && g_Sys.active && g_AppActive) {
         sys_Pump();
-        if (Unknown4dc2b0()) {
+        if (menus_Loaded()) {
             g_Unknown9f528c = 0;
             g_Unknown9fb14c = 0;
             g_Unknown9fb290 = 0;
@@ -727,7 +726,7 @@ int GameLoop(void)
     g_Unknown9fb280 = g_Unknown9fb290;
     if (CurrentMenu())
         return 1;
-    Unknown431c90();
+    NetUpdate();
     if (!g_Unknown7c72bc) {
         Unknown443140(g_Unknown9f3748);
         g_Unknown9f3748 = 0;
@@ -735,45 +734,45 @@ int GameLoop(void)
         if (!g_Unknown9dae0c)
             g_Unknown9dae0c = Unknown4c7b20();
     }
-    Unknown428b00();
-    if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Unknown4a44f0()
+    TickClock();
+    if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Get9dae04()
         && g_ReplayTime > 0)
         g_ReplayTime--;
     sys_Pump();
-    if (!Unknown4dc2b0())
+    if (!menus_Loaded())
         Unknown461f90(g_Frame);
     Unknown4240c0();
-    Unknown4be2b0();
-    Unknown4be290();
-    Unknown48b030();
+    UpdateDelayedSounds();
+    UpdateTimedSounds();
+    StepLevel();
     if (g_Replay && !g_Unknown7c72bc)
         Unknown4aabd0();
     if (!GetState4() && (!g_Multiplayer || !g_9f3710)) {
         Unknown472ab0(g_Frame);
-        Unknown444890();
+        UpdateRadio();
     }
     Unknown4f69f0();
     if (g_PlayerState.player)
-        Unknown536f90(g_PlayerState.player->pos.x, g_PlayerState.player->pos.y, g_PlayerState.player->pos.z);
+        UpdateRipples(g_PlayerState.player->pos.x, g_PlayerState.player->pos.y, g_PlayerState.player->pos.z);
     if (g_Unknown7c7248 == g_Unknown7c7246)
-        Unknown4280f0();
+        SendFullPos();
     else
-        Unknown428230();
+        SendPos();
     if (g_CamTarget)
-        Unknown43bd80();
+        FollowCamera();
     if (!g_Unknown7c72bc) {
-        Unknown4c8df0();
+        UpdateWeapons();
         Unknown55c830(g_Frame);
-        Unknown5432c0();
+        UpdateTerrainLights();
     }
-    Unknown462c60();
+    TickTextLogs();
     if (++g_Unknown9fb400 >= 62) {
         g_Unknown9f3724 = g_Unknown9f3720;
         g_Unknown9f3720 = 0;
         g_Unknown9fb400 -= 62;
         g_Unknown9f3734 = g_Timer.ticks - g_Unknown9f3728;
         g_Unknown9f3728 = g_Timer.ticks;
-        Unknown425810(&g_Unknown9f3738);
+        TakeEvents(&g_Unknown9f3738);
     }
     if (g_Unknowna0224c) {
         Unknown4bdbf0(g_Frame);
@@ -786,7 +785,7 @@ int GameLoop(void)
         if (!g_Multiplayer) {
             g_Unknown9f36b0 = 0;
             g_Unknown9f372c = 0;
-            Unknown4bd850();
+            EndMissionSounds();
             CloseBank();
             for (i = 0; i < 256; i++)
                 FreeObject(&g_Objects[i]);
@@ -794,16 +793,16 @@ int GameLoop(void)
                 FreeObject(&g_ObjectsB[i]);
             for (i = 0; i < 1200; i++)
                 FreeObject(&g_Objects2[i]);
-            Unknown414c30();
-            Unknown55c820();
+            ClearItems();
+            UpdateParticles();
             if (g_Replay)
-                Unknown445090();
+                RunTriggers4();
             g_Unknown9f209c = g_Sys.windowed;
             g_Unknown9f20a0 = g_VideoMode;
             if (!g_Multiplayer && g_GameStats.winner == 1)
                 g_Player9f2468 = g_Unknown9f3744;
             Unknown4da7a0();
-            Unknown4a3180();
+            ServerRestart();
             Unknown4b9460(1);
             return 0;
         }
@@ -1022,13 +1021,13 @@ void ReloadObjects(int show)
         LoadItem(item);
     }
     LoadItem(FindObjDef(0x85f));
-    Unknown43d680();
+    LoadItem770();
     if (show)
         LoadProgress(g_LoadProgress);
     Unknown5382e0();
     if (show)
         LoadProgress(g_LoadProgress);
-    Unknown467680();
+    LoadVehicleItems();
     if (show)
         LoadProgress(g_LoadProgress);
     for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
@@ -1049,7 +1048,7 @@ void ReloadObjects(int show)
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
-            Unknown423ab0(OBJINDEX(obj), 0, 1);
+            KillObject(OBJINDEX(obj), 0, 1);
         }
     }
     if (show)
@@ -1072,7 +1071,7 @@ void ReloadObjects(int show)
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
-            Unknown423ab0(OBJINDEX(obj), 0, 1);
+            KillObject(OBJINDEX(obj), 0, 1);
         }
     }
     if (show)
@@ -1102,11 +1101,11 @@ void ReloadObjects(int show)
         if (hide) {
             obj->flags &= ~0xc;
             obj->health = 0;
-            Unknown423ab0(OBJINDEX(obj), 0, 1);
+            KillObject(OBJINDEX(obj), 0, 1);
         }
     }
-    if (Unknown444ff0())
-        Unknown443730();
+    if (HasAction27())
+        LoadRadioItems();
 }
 
 // 0x4b5740: starts the effects of the user points of all the things and
@@ -1260,7 +1259,7 @@ void TriggeredText(int id)
 // 0x4b5c20
 void Unknown4b5c20(void)
 {
-    Unknown5a9760();
+    Ghw_Present();
     __asm emms
 }
 
@@ -1375,15 +1374,15 @@ void RenderEnvFace(int unused, int face, int size)
     Ghw_SetClearColor(*(GCOLOR *)&face);
     Ghw_SetClearZ(0.999969482421875f);
     Ghw_Clear(0, 3);
-    Unknown542d20();
+    DrawTerrainNear();
     if (!Ghw_BeginScene()) {
-        Unknown4f9d20();
-        Unknown542ec0(1);
-        Unknown542dc0();
+        ResetBlendMode();
+        DrawLodView(1);
+        DrawTerrainLitNear();
         Unknown4fd330();
-        Unknown4f9980(size, size);
-        Unknown50ea20();
-        Unknown50f190();
+        DarkenScreen(size, size);
+        DrawRain();
+        DrawSnow();
         FlushObjects();
         Ghw_EndScene();
     }
@@ -1728,11 +1727,11 @@ void GetServerInfo(void)
         ReadServerInfo(&g_ServerInfo);
         return;
     }
-    g_Unknown71e4b8 = Unknown423580(g_Unknown71e0b8, 0x400, 0);
+    g_Unknown71e4b8 = BuildUnknown423580(g_Unknown71e0b8, 0x400, 0);
     NetSend(0x33, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
     g_Unknown71e4bc = 0;
     time = GetTickCount();
-    Unknown4255d0();
+    ClientNetFrame();
     while (!g_Unknown71e4bc) {
         int c;
 
@@ -1749,7 +1748,7 @@ void GetServerInfo(void)
             break;
         if ((int)GetTickCount() - time > 50) {
             time = GetTickCount();
-            Unknown4255d0();
+            ClientNetFrame();
         }
     }
     if (g_Unknown71e4bc)
@@ -1764,9 +1763,9 @@ void ToggleMap(void)
     g_ShowMap = !g_ShowMap;
     if (g_ShowMap) {
         if (!(g_PlayerState.player->flags & 0x1000000) && !GetState4())
-            Unknown429c60(0);
+            SetCmapPage(0);
         else
-            Unknown429c60(4);
+            SetCmapPage(4);
         PlayMenuSound(g_Unknowna02210);
     } else
         PlayMenuSound(g_Unknowna0220c);

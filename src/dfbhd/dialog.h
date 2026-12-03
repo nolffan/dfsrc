@@ -29,15 +29,15 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 
 extern "C" {
-void Unknown416a10(void);                                    // 0x416a10
+void CountAliveGroups(void);                                    // 0x416a10
 void GroupHit(int group);                                    // 0x416df0
-void Unknown4742a0(void);                                    // 0x4742a0
+void ResetObjects(void);                                    // 0x4742a0
 EVENT *GetEvent(void);                                       // 0x494110
 void FinishObject(OBJECT *obj);                              // 0x4a8230
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0 (scorch.cpp)
 int Random(void);                                            // 0x55e820
-int Unknown4eefb0(void);                                     // 0x4eefb0
-void Unknown4ef050(PLACE *place);                            // 0x4ef050
+int CinemaRunning(void);                                     // 0x4eefb0
+void GetCinemaPlace(PLACE *place);                            // 0x4ef050
 void MoveListener(LISTENER *pos);                            // 0x4bd8f0
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int a);          // 0x55f260

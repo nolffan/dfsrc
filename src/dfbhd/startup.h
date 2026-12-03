@@ -111,7 +111,7 @@ int CloseBank(void);                                         // 0x5610b0 (sndban
 int FreeParticles(void);                                     // 0x55c1a0 (ptlfiles.cpp)
 void ClearFarp(void);                                        // 0x449410 (farp.cpp)
 void CloseFarpMap(void);                                     // 0x449440
-void Unknown4a30d0(void);                                    // 0x4a30d0
+void WriteBanned(void);                                    // 0x4a30d0
 int PageFileUsed(void);                                      // 0x4c6f90 (sysinfo.cpp)
 void Unknown4c5f80(void);                                    // 0x4c5f80 (tokfile.cpp)
 void Error(char *message);                                   // 0x4c5ee0
@@ -120,7 +120,7 @@ void joy_Done(void);                                         // 0x56b560 (joysti
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
 void SetObjectType(char *tag, OBJDEF *def);                  // 0x4063a0 (objtype.cpp: OBJCLASS *)
 void GetModelFns(int tag, void *draw, void *before);         // 0x48da20 (effects.cpp)
-void Unknown46e1a0(char *name, OBJDEF *def);                 // 0x46e1a0 (P5)
+void SetObjectFns(char *name, OBJDEF *def);                 // 0x46e1a0 (P5)
 void Unknown5415a0(int a, int b, int c, int d);              // 0x5415a0
 void Unknown541690(int a, int b);                            // 0x541690
 void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
@@ -135,10 +135,10 @@ void UpdateCinema(void);                                     // 0x4eef70 (cinema
 void ResetCinemaTime(void);                                  // 0x4eefa0
 int CinemaRunning(void);                                     // 0x4eefb0
 void StepCinema(void);                                       // 0x4ef0d0
-void Unknown4ef150(void);                                    // 0x4ef150
-void Unknown4ef1e0(void);                                    // 0x4ef1e0
-int Unknown4ef390(int a, int b, int c, int d, int e);        // 0x4ef390
-void Unknown4ed5f0(void);                                    // 0x4ed5f0
+void DrawCinema(void);                                    // 0x4ef150
+void DrawCinemaOver(void);                                    // 0x4ef1e0
+int CinemaKey(int a, int b, int c, int d, int e);        // 0x4ef390
+void FreeCinema(void);                                    // 0x4ed5f0
 void Unknown4ed780(char *name);                              // 0x4ed780
 unsigned short GetScore2(void);                              // 0x425770 (clientovr.cpp)
 unsigned short GetScore3(void);                              // 0x425790

@@ -82,6 +82,8 @@ struct CLIENTEMPTY {
 
 #include "databuf.h"
 #include "player.h"
+
+extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 // The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
 typedef CDataBuf CLock;
 
@@ -97,8 +99,8 @@ void InitObject(OBJECT *obj);                                // 0x466ee0
 struct EVENT *GetEvent(void);                                // 0x494110
 void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
-void Unknown51e070(void);                                    // 0x51e070
-void Unknown51e0a0(short a, char b, char c, char d);         // 0x51e0a0
+void ClearMarks(void);                                    // 0x51e070
+void AddMark(short a, char b, char c, char d);         // 0x51e0a0
 void Unknown5382e0(short a, char b, char c, int d, int e, int f, int g, int h); // 0x5382e0
 void SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
@@ -132,13 +134,13 @@ void MsgPathObjects(int from, char *msg);
 void MsgStart(int from, char *msg);
 char *GameText2(char *section, char *key);                   // 0x4b4ea0
 void MsgRespawnObj(int from, char *msg);
-void Unknown442c70(void);                                    // 0x442c70
+void ClearDialogQueue(void);                                    // 0x442c70
 void Unknown4bd120(void);                                    // 0x4bd120
-void Unknown43e2f0(OBJECT *obj, int a);                      // 0x43e2f0
+void SetObjectState(OBJECT *obj, int a);                      // 0x43e2f0
 void HealObject(OBJECT *obj);                             // 0x441b30
-void Unknown467880(void);                                    // 0x467880
+void ResetCamera(void);                                    // 0x467880
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
-void Unknown4da470(char *dst, char *name);                   // 0x4da470
+void SetNames(char *dst, char *name);                   // 0x4da470
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
 struct WPNSLOT;
 void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160
@@ -147,15 +149,15 @@ void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
 void SaveWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c90a0
 void LoadWeapons(WEAPON *slots, WEAPONSAVE *save);           // 0x4c9060
 int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90
-void Unknown500f90(void);                                    // 0x500f90
-void Unknown489570(int a);                                   // 0x489570
+void ResetHud(void);                                    // 0x500f90
+void SelectWeaponId(int a);                                   // 0x489570
 void SelectWeapon(WEAPON *w);                               // 0x487270
-void Unknown489200(void);                                    // 0x489200
+void NearestBase(void);                                    // 0x489200
 int BuildPosMsg(int *buf, int size, int *pos);               // 0x4280a0
 void MsgShot(int from, char *msg);
 int Unknown48e2c0(SHOTREQ *req);                             // 0x48e2c0
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
-WEAPON *Unknown4d47b0(OBJECT *obj);                          // 0x4d47b0
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -642,7 +644,7 @@ void MsgOrder(int from, char *msg)
 // 0x41b1b0
 void MsgUnknown41b1b0(int from, char *msg)
 {
-    Unknown51e070();
+    ClearMarks();
 }
 
 // 0x41b1c0
@@ -672,7 +674,7 @@ void MsgUnknown41b230(int from, char *msg)
     MSGTRACE(p);
     char d = *p;
 
-    Unknown51e0a0(a, b, c, d);
+    AddMark(a, b, c, d);
 }
 
 // 0x41b270: the server checks the class of the player.
@@ -1321,7 +1323,7 @@ void MsgShot(int from, char *msg)
         item = def->item;
         if (obj->attached) {
             if (obj->attached->def->flags & 0x20)
-                w = Unknown4d47b0(obj->attached);
+                w = VehicleWeapon(obj->attached);
             w->mode = 2;
             w->unknown59 = 0x40;
             OBJF(w, PLACE, 0x40) = place;
@@ -1429,7 +1431,7 @@ void MsgRespawnObj(int from, char *msg)
     MSGTRACE(p);
     obj = &g_Objects[id];
     obj->carrier = 0;
-    Unknown442c70();
+    ClearDialogQueue();
     if (!(obj->flags & 4))
         return;
     if (obj == g_PlayerState.player) {
@@ -1449,7 +1451,7 @@ void MsgRespawnObj(int from, char *msg)
         *q++ = g_7c72cc;
         SendMsgEnd(0x1f, q);
         if (!g_Replay) {
-            Unknown43e2f0(obj, a);
+            SetObjectState(obj, a);
             g_DebugFlags &= ~0x80;
             g_9f371c &= ~0x3e;
             g_PlayerState.player->flags &= ~0x10;
@@ -1478,7 +1480,7 @@ void MsgRespawnObj(int from, char *msg)
             FindObjectPlane(obj);
             if (OBJF(obj->def, OBJFN1, 0x11c))
                 OBJF(obj->def, OBJFN1, 0x11c)(obj);
-            Unknown467880();
+            ResetCamera();
         }
     } else {
         obj->pos.x = x;
@@ -1508,14 +1510,14 @@ void MsgRespawnObj(int from, char *msg)
     if (!OBJF(obj, int, 0x248)) {
         if (g_Replay) {
             ammo = FindPlayer(obj);
-            Unknown4da470((char *)ammo + 0x5ea0, "WPN_CAR15AUTO");
+            SetNames((char *)ammo + 0x5ea0, g_DefLoadout[0]);
             ClearWeapons((WEAPON *)((char *)ammo + 0xe0), obj);
             LoadWeaponSlots((WEAPON *)((char *)ammo + 0xe0), obj, (WPNSLOT *)((char *)ammo + 0x5ea0));
             SlotsAmmo((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
             ReloadWeapons(ammo->slots, (WEAPON *)((char *)ammo + 0xe0), obj);
         } else if (g_PlayerState.player == obj) {
             SaveWeapons(g_PlayerState.weapons, g_PlayerState.save);
-            Unknown4da470(g_96c774, "WPN_CAR15AUTO");
+            SetNames(g_96c774, g_DefLoadout[0]);
             memset(g_PlayerState.slotammo, 0, sizeof(g_PlayerState.slotammo));
             ClearWeapons(g_PlayerState.weapons, obj);
             LoadWeaponSlots(g_PlayerState.weapons, obj, (WPNSLOT *)g_96c774);
@@ -1524,22 +1526,22 @@ void MsgRespawnObj(int from, char *msg)
             LoadWeapons(g_PlayerState.weapons, g_PlayerState.save);
         }
         if (g_PlayerState.player == obj) {
-            Unknown500f90();
-            Unknown489570(g_PlayerState.unknown14c);
+            ResetHud();
+            SelectWeaponId(g_PlayerState.unknown14c);
             SelectWeapon(OBJF(g_PlayerState.player, WEAPON *, 0xdc));
             g_PlayerState.player->weapondef = WeaponDefIndex(OBJF(g_PlayerState.player, WEAPON *, 0xdc)->def);
         }
     } else {
-        Unknown500f90();
+        ResetHud();
         if (g_PlayerState.player == obj) {
-            Unknown500f90();
-            Unknown489570(g_PlayerState.unknown14c);
+            ResetHud();
+            SelectWeaponId(g_PlayerState.unknown14c);
             SelectWeapon(OBJF(g_PlayerState.player, WEAPON *, 0xdc));
             g_PlayerState.player->weapondef = WeaponDefIndex(OBJF(g_PlayerState.player, WEAPON *, 0xdc)->def);
         }
     }
     if (g_PlayerState.player == obj && (g_GameType == 7 || g_GameType == 8))
-        Unknown489200();
+        NearestBase();
     OBJF(obj, int, 0x248) = 0;
     SendPlayerPos();
 }

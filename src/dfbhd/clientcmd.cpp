@@ -20,7 +20,7 @@ void *FindBan(void *list, char *pcid);                       // 0x486340
 int AddBan(void *list, char *pcid, char *name);              // 0x4861c0
 void RemoveBan(void **ban);                                  // 0x4862e0
 void SaveBans(char *file);                                   // 0x4868e0
-int Unknown43c370(void);                                     // 0x43c370
+int LoadGame(void);                                     // 0x43c370
 int ClientCommand(char *cmd);
 void SendUnknown30(void);
 void Unknown427a10(void);
@@ -241,7 +241,7 @@ void SendUnknown30(void)
 // 0x427a10
 void Unknown427a10(void)
 {
-    if (!Unknown43c370())
+    if (!LoadGame())
         g_GameState = 4;
     g_7fab10 = 0;
 }

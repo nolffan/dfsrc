@@ -49,7 +49,7 @@ void SlotsAmmo(void *slots, int *ammo, int mode);            // 0x4c94b0
 void ReloadWeapons(int *ammo, void *slots, OBJECT *obj);     // 0x4cd120
 void ServerResetStrikes(int a);                              // 0x4a3540
 void FireSmoke(OBJECT *obj, int *pos, int kind);             // 0x43dd70
-void Unknown4da470(char *dst, char *name);                   // 0x4da470
+void SetNames(char *dst, char *name);                   // 0x4da470
 int Distance(int a, int b, int c);                           // 0x55e6a0
 void DropObject(OBJECT *obj);                                // 0x43d420
 void ReturnFlag(OBJECT *obj);                             // 0x43e3d0
@@ -1211,7 +1211,7 @@ void ServerSetHost(char *name, int a, int b, char charid)
     host->team = team;
     host->charid = charid;
     host->unknownada30 |= 4;
-    Unknown4da470(host->wpnames[0], host->unknownadb70);
+    SetNames(host->wpnames[0], host->unknownadb70);
 }
 
 extern int g_95b8c4;                                         // 0x95b8c4 (clientutil.cpp)

@@ -8,7 +8,7 @@
 #include "player.h"
 
 extern "C" {
-GTexture *Unknown4fa500(char *name, int a, int flags);       // 0x4fa500 (package P9)
+GTexture *LoadAlphaTexture(char *name, int a, int flags);       // 0x4fa500 (package P9)
 void PushGState(void);                                       // 0x4f8f40 (render1.h)
 void PopGState(void);                                        // 0x4f8f80 (render1.h)
 void SunDirF(float *v);                                      // 0x4f9e50 (render1.h)
@@ -311,7 +311,7 @@ GMaterial *LoadShadowMaterial(char *name)
     GTexture *tex;
     GMaterial *mat;
 
-    tex = Unknown4fa500(name, 0, 0x40101);
+    tex = LoadAlphaTexture(name, 0, 0x40101);
     if (!tex)
         return 0;
     mat = Ghw_NewMaterial(tex, 0x420231);

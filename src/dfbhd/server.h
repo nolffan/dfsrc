@@ -740,7 +740,7 @@ static inline char *TimeText(char *buf)
 }
 
 extern int g_PuntLog;                                        // 0x9ed5f4
-extern "C" void Unknown4322c0(char *file, char *text);       // 0x4322c0
+extern "C" void NetLog(char *file, char *text);       // 0x4322c0
 
 // A line of the punt log: the time, the player and two texts (ServerLog
 // 0x498410; retail inlines it into ServerCrcCheck 0x49b850 too).
@@ -755,7 +755,7 @@ inline void PuntLog(SVRPLAYER *pl, char *a, char *b)
     else
         sprintf(line, "%s : %s : %s", now, a, b);
     if (g_PuntLog)
-        Unknown4322c0("_PUNT.TXT", line);
+        NetLog("_PUNT.TXT", line);
 }
 
 // The functions of the server (C linkage).

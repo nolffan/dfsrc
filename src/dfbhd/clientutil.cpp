@@ -18,7 +18,7 @@ void MsgPlayerState(int from, char *msg);
 void MsgGameOver(int from, char *msg);
 void ClearFarp(void);                                    // 0x449410
 void PlayMenuSound(int sound);                                  // 0x4be3a0
-void Unknown51a2b0(void);                                    // 0x51a2b0
+void InitScoreScroll(void);                                    // 0x51a2b0
 void NearestFlagBase(void);                                    // 0x4890f0
 void DropObject(OBJECT *obj);                                // 0x43d420
 void TakeObject(OBJECT *holder, OBJECT *obj);                // 0x43d310
@@ -418,7 +418,7 @@ void MsgGameOver(int from, char *msg)
     g_GameStats.bluescore = g_GameOver.unknown0c;
     g_GameStats.redscore = g_GameOver.unknown10;
     g_GameStats.numplayers = 0;
-    Unknown51a2b0();
+    InitScoreScroll();
     if (g_9f2194) {
         char *q = g_Msg.data;
 

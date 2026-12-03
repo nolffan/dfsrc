@@ -13,8 +13,8 @@
 extern "C" {
 void MakeDropTables(void);                                   // 0x4cce30 (weapon.cpp)
 int WeaponMode1(void);                                     // 0x488d90 (package P5)
-int Unknown488dc0(void);                                     // 0x488dc0
-int Unknown488df0(void);                                     // 0x488df0
+int WeaponMode2(void);                                     // 0x488dc0
+int WeaponReloading(void);                                     // 0x488df0
 int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
 }
 
@@ -285,13 +285,13 @@ int IsThirdPerson(void)
         return 0;
     if (!PLAYERDCB(g_PlayerState.player)->info)
         return 0;
-    if (Unknown488df0())
+    if (WeaponReloading())
         return 0;
     if ((g_PlayerState.player->flags & 0x2004) || (!g_9f2128 && g_CamMode)
-        || ((OBJFLAGS100(g_PlayerState.player) & 0x180000) && !Unknown488dc0())
-        || (!WeaponMode1() && !Unknown488dc0()))
+        || ((OBJFLAGS100(g_PlayerState.player) & 0x180000) && !WeaponMode2())
+        || (!WeaponMode1() && !WeaponMode2()))
         third = 0;
-    if (!Unknown488dc0() && (g_PlayerState.player->flags & 0x20000) && g_PlayerState.player->pos.z < g_Sky.water - 0x7333)
+    if (!WeaponMode2() && (g_PlayerState.player->flags & 0x20000) && g_PlayerState.player->pos.z < g_Sky.water - 0x7333)
         third = 0;
     return third;
 }

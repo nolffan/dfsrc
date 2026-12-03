@@ -125,13 +125,13 @@ void SetResolutions(void)
 // 0x4dbcc0
 void menus_Unknown4dbcc0(void)
 {
-    Unknown50c950();
+    FreeLightShaders();
 }
 
 // 0x4dbcd0
 void menus_Unknown4dbcd0(void)
 {
-    Unknown50c9a0();
+    RestoreLightShaders();
 }
 
 // 0x4dbce0: the start of the menu "MainMenu": the text buffers of the
@@ -242,7 +242,7 @@ void menus_End(void)
         screen_Close("Startup");
         g_a35594 = 0;
         mnu_DestroyAll();
-        Unknown4628b0();
+        ClipCursorToMenu();
     } else {
         menus_Free();
     }
@@ -279,7 +279,7 @@ void menus_FreeMenu(void)
     screen_Close("Startup");
     g_a35594 = 0;
     mnu_DestroyAll();
-    Unknown4628b0();
+    ClipCursorToMenu();
 }
 
 // 0x4dc2b0
@@ -327,7 +327,7 @@ void menus_Back(BUTTONPRIM *b, int state)
     if (state) {
         LoadOptions();
         Ghw_GetDeviceCaps((GHWCAPS *)g_Options.unknown090);
-        Unknown467ca0(g_Options.unknown13c);
+        DefaultVideo2(g_Options.unknown13c);
         Ghw_SetGammaRamp(g_GameGamma);
         LoadPlayers();
         ScreenBack(b->param1);
@@ -631,8 +631,8 @@ void SetGameOptions(void)
     g_9f20f8 = g_Pilot->unknown2408;
     g_9f2100 = g_Pilot->unknown2418;
     g_9f2f0d = 0;
-    Unknown4e29c0();
-    Unknown45e100();
+    SetGameKeys();
+    InitHelp();
 }
 #pragma auto_inline(on)
 
@@ -809,7 +809,7 @@ void hostgame_inc_players(BUTTONPRIM *b, int state)
         s = (STRINGPRIM *)string_Find("HG_RECOMMENDED_MAXPLAYERS");
         if (s)
             sprintf(g_RecMaxPL, s->text, g_Options.mp_service == 1
-                    ? Unknown431a00(g_Options.nwisptype, g_Options.unknown3a0, g_Options.dedicated) : 50);
+                    ? NetRateMessages(g_Options.nwisptype, g_Options.unknown3a0, g_Options.dedicated) : 50);
     } else {
         if (g_Options.maxplayers > 51)
             g_Options.maxplayers = 51;

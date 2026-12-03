@@ -266,7 +266,7 @@ extern int g_95b9e4;                                         // 0x95b9e4
 extern "C" WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
 extern int g_MultiPlayer;                                    // 0x95bafc
 extern int g_a78f10;                                         // 0xa78f10
-void Unknown4e77b0(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)
+void changecharacter(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)
 extern LEGENDICON g_MapLegend[];                             // 0x626dc8
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0

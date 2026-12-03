@@ -40,12 +40,12 @@ void SetTerrainColors(void);
 void ResetTerrain(void);
 void ResetTerrain2(void);
 void DrawTerrainView(void);
-void Unknown4f4ff0(void);                                    // 0x4f4ff0
-void Unknown496b20(void);                                    // 0x496b20
+void ResetSkyColors(void);                                    // 0x4f4ff0
+void ScriptInit(void);                                    // 0x496b20
 void Unknown4f50c0(void);                                    // 0x4f50c0
-void Unknown4981b0(void);                                    // 0x4981b0
+void ScriptFree(void);                                    // 0x4981b0
 void InitShadowZTex(void);                                    // 0x5348e0
-void Unknown534810(void);                                    // 0x534810
+void InitShadowLight(void);                                    // 0x534810
 }
 
 extern "C" {
@@ -58,7 +58,7 @@ void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, int a, int b); // 0x4fbed0
 void SetObjectLight(void);                                   // 0x5244a0 (render.cpp)
 void Unknown520c50(int a);                                   // 0x520c50
-void Unknown535810(int shadows);                             // 0x535810
+void UpdateShadows(int shadows);                             // 0x535810
 void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
 void RenderEnvFace(int unused, int face, int size);          // 0x4b6cd0
 void DrawTerrainScene(void);
@@ -155,7 +155,7 @@ void InitTerrain(int water, int b)
     if (water & 0x80000000)
         g_Sky.water = water & 0x7fffffff;
     if (g_ShadowDetail > 0)
-        Unknown534810();
+        InitShadowLight();
     LoadProgressNow();
     strcpy(g_Polytrn.til2, g_9f1f62);
     SetExtension(g_Polytrn.til, "TIL");
@@ -241,8 +241,8 @@ void FreeTerrainTargets(void)
 // 0x5425e0
 void SetTerrainColors(void)
 {
-    Unknown4f4ff0();
-    Unknown496b20();
+    ResetSkyColors();
+    ScriptInit();
     Unknown4f50c0();
     SetTerrainFog(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
     SetStreamColors(g_Sky.fades[5].cur, g_Sky.fades[6].cur);
@@ -254,7 +254,7 @@ void ResetTerrain(void)
     ResetTerrainMaps();
     if (g_ShadowDetail > 0)
         Nothing();
-    Unknown4981b0();
+    ScriptFree();
     Nothing();
 }
 
@@ -263,7 +263,7 @@ void ResetTerrain2(void)
 {
     ResetTerrainState();
     if (g_ShadowDetail > 0)
-        Unknown534810();
+        InitShadowLight();
     ResetLights();
 }
 
@@ -612,7 +612,7 @@ void DrawShadowPass(void)
         on = 0;
     saved = g_CamTarget;
     g_CamTarget = 0;
-    Unknown535810(on);
+    UpdateShadows(on);
     g_CamTarget = saved;
 }
 
@@ -643,7 +643,7 @@ void DrawWorldTerrain(void)
     }
 }
 extern "C" {
-void Unknown497f50(void);                                    // 0x497f50
+void ScriptTick(void);                                    // 0x497f50
 void Unknown4f56e0(void);                                    // 0x4f56e0
 void UpdateLights(void);                                     // 0x50cdb0
 void AddWeaponCrater(int x, int y, int kind);                // 0x53f8f0
@@ -652,7 +652,6 @@ void InvalidateTargets2(int *lo, int *hi);                   // 0x53fa20
 int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit);       // 0x53fa50 (polytrnmp.cpp)
 int TerrainSight(VECTOR *a, VECTOR *b, int flags);           // 0x53fcd0
 int Unknown5400a0(int a, int b, int c);                      // 0x5400a0
-void Unknown4ebc70(int a, int b, int c);                     // 0x4ebc70
 void UpdateTerrainLights(void);
 void MapCrater(int x, int y, int kind);
 void MapMarkPoint(int x, int y, int a, int b);
@@ -661,7 +660,7 @@ int TerrainFn543330(int a, int b);
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);
 int PointHidden(VECTOR *p, int h);
 void ClearPair(int *a, int *b);
-void TerrainFn543500(int a, int b, int c, int d);
+void TerrainFn543500(int a, int b, int c, float d);
 void MapUpdateBox(VECTOR *lo, VECTOR *hi);
 void SetLodDist(int d);
 }
@@ -675,7 +674,7 @@ extern "C" char g_NoText[];                                  // 0x71e014
 // 0x5432c0
 void UpdateTerrainLights(void)
 {
-    Unknown497f50();
+    ScriptTick();
     Unknown4f56e0();
     if (!g_Unknown7c72c0)
         UpdateLights();
@@ -757,9 +756,9 @@ void ClearPair(int *a, int *b)
 }
 
 // 0x543500
-void TerrainFn543500(int a, int b, int c, int d)
+void TerrainFn543500(int a, int b, int c, float d)
 {
-    Unknown4ebc70(a, b, d);
+    AddSplash(a, b, d);
 }
 
 // 0x543520

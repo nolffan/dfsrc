@@ -194,27 +194,27 @@ void ReleaseRender(void)
     Unknown5382e0();
     FreeLightShaders();
     g_Lod.Release();
-    Unknown51eb80();
-    Unknown5347c0();
+    FreeOceanVB();
+    ReleaseShadowBuffers();
     FreeWakeBuffers();
-    Unknown527160();
-    Unknown55cec0();
-    Unknown518080();
+    FreeScorchBuffers();
+    ParticlesRestore();
+    FreeModelBuffers();
     Unknown53f6e0();
-    Unknown52a970();
+    FreeShaderTargets();
 }
 
 // 0x4eb5e0: after the device is reset.
 void RestoreRender(void)
 {
-    Unknown52afd0();
-    Unknown53f6f0();
+    CreateShaderTargets();
+    ResetTerrainTargets();
     RebuildModels();
-    Unknown55cea0();
-    Unknown527110();
+    ParticlesLost();
+    InitScorchBuffers();
     InitWakeBuffers();
-    Unknown534800();
-    Unknown51eb90();
+    InitShadowDepth();
+    InitOceanVB();
     g_Lod.Restore();
     Unknown4fd330();
     g_Unknowne90a0c = 0;

@@ -56,11 +56,11 @@ struct NETRATE {
 };
 
 extern "C" {
-void Unknown4a4960(void);                                    // 0x4a4960
-void Unknown4a49a0(void);                                    // 0x4a49a0
+void LoadBanList(void);                                    // 0x4a4960
+void FreeBanList(void);                                    // 0x4a49a0
 int PlayerSlot(int id);                                      // 0x4b1610
-void Unknown4b1cf0(void);                                    // 0x4b1cf0
-void Unknown4b1d70(void);                                    // 0x4b1d70
+void UnitsInit(void);                                    // 0x4b1cf0
+void UnitsFree(void);                                    // 0x4b1d70
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 }
 
@@ -852,8 +852,8 @@ int AddIdKey(IDTABLE *t, int id, int key)
 void BeginSession(void)
 {
     g_KeepStats = g_StatsBlock != 0;
-    Unknown4a4960();
-    Unknown4b1cf0();
+    LoadBanList();
+    UnitsInit();
     g_9e0660 = 0;
 }
 
@@ -865,8 +865,8 @@ void EndSession(void)
         g_StatsBlock = 0;
     }
     g_KeepStats = 0;
-    Unknown4a49a0();
-    Unknown4b1d70();
+    FreeBanList();
+    UnitsFree();
 }
 
 // 0x4328e0: tests that the name is one file (not a directory, not a

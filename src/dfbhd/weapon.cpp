@@ -156,7 +156,7 @@ int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
 int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done);
 int HasRounds(WEAPON *w, OBJECT *obj);
 void ReloadWeapon(OBJECT *obj, int n);
-int Unknown462830(int what);                                 // 0x462830
+int CmdActive(int what);                                 // 0x462830
 void WeaponShotPlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
@@ -171,7 +171,7 @@ void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 void ShakeCamera(OBJECT *target, VECTOR *pos, int amount);   // 0x4ec330
-void Unknown45f9c0(int what, int time, int arg, int a, int b);  // 0x45f9c0
+void QueueCommand2(int what, int time, int arg, int a, int b);  // 0x45f9c0
 void MoveParticle(int particle, VECTOR *pos, USERPOINT *point);  // 0x55ce20
 int IdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);            // 0x4c96e0
 int EmptyIdleAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);       // 0x4c97e0
@@ -390,7 +390,7 @@ int FireAt(WEAPON *w, int what, int arg)
                     w->next = 2;
                     return 1;
                 case 2:
-                    Unknown45f9c0(what, g_Frame, arg, 0, 0);
+                    QueueCommand2(what, g_Frame, arg, 0, 0);
                     return 1;
                 case 1:
                     w->next = 5;
@@ -870,8 +870,8 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
     WeaponActionEnd(action, w, obj, 0);
     if (!w->def || w->unknown59 == 4 || (!action->delaystart && !action->delay)) {
         if ((w->delay == 1 || w->delay == 0) && owner == g_PlayerState.player && clip
-            && (w->def->flags & 0x100) && w->unknown04 <= 0 && Unknown462830(0x95))
-            Unknown45f9c0(0x95, g_Frame, 0, 0, 0);
+            && (w->def->flags & 0x100) && w->unknown04 <= 0 && CmdActive(0x95))
+            QueueCommand2(0x95, g_Frame, 0, 0, 0);
         if (action->delaystart || action->delay)
             return 0;
     }

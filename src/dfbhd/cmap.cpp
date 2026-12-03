@@ -531,209 +531,209 @@ char *GameSettings8(char *p);
 char *GameSettings2(char *p)
 {
     if (!g_Multiplayer)
-        return p + sprintf(p, "n/a");
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_COOP"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+        return p + sprintf(p, "\rn/a\r");
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_COOP"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42db30: the settings of a deathmatch.
 char *GameSettings0(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_DM"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_DM"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42ddd0: the settings of a team deathmatch.
 char *GameSettings1(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_TDM"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_TDM"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42e1d0: the settings of king of the hill.
 char *GameSettings4(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_KOTH"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_KOTH"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42e4a0: the settings of team king of the hill.
 char *GameSettings3(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_TKOTH"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_TKOTH"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_KOTHTIME"), g_KothTime);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42e8a0: the settings of capture the flag.
 char *GameSettings7(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_CTF"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_CTF"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42eca0: the settings of search and destroy.
 char *GameSettings5(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_SANDD"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_SANDD"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42f0a0: the settings of attack and defend.
 char *GameSettings6(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_AANDD"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_AANDD"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42f4a0: the settings of flagball.
 char *GameSettings8(char *p)
 {
-    p += sprintf(p, " %s", MenuText("Cmap", "CMAP_SS_FBALL"));
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
-    p += sprintf(p, " %s %ld", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
-    p += sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
-    return p + sprintf(p, " %s %s", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
+    p += sprintf(p, " %s\r", MenuText("Cmap", "CMAP_SS_FBALL"));
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_GAME"), g_GameName);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_HOST"), g_HostName);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMELIMIT"), g_TimeLimit);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXPLRS"), g_9fb174);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_REPLAY"), g_ReplayNames[g_ReplayMode]);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXLIVES"), g_MaxLives);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_MAXKILLS"), g_MaxKills);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_TIMEOUT"), g_Timeout);
+    p += sprintf(p, " %s %ld\r", MenuText("Cmap", "CMAP_SS_STARTDELAY"), g_StartDelay);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DSTRYBLD"), g_YesNo[g_DestroyBuildings]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_DEATHMSG"), g_YesNo[g_DeathMessages]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_TRACERS"), g_YesNo[!(g_GameFlags & 1)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_IFF"), g_YesNo[(g_GameFlags & 2) == 2]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_CHOOSETEAMS"), g_YesNo[(g_GameFlags & 4) == 4]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BREAKX"), g_YesNo[!(g_GameFlags & 8)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_EXTERNALVIEW"), g_YesNo[!(g_GameFlags & 0x40)]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FFIRE"), g_YesNo[(g_GameFlags & 0x200) == 0x200]);
+    p += sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_FTAGS"), g_YesNo[!(g_GameFlags & 0x400)]);
+    return p + sprintf(p, " %s %s\r", MenuText("Cmap", "CMAP_SS_BLTSPRD"), g_YesNo[(g_GameFlags & 0x2000) == 0x2000]);
 }
 
 // 0x42f8a0: the text of the settings of the server (g_SettingsText, the
@@ -744,7 +744,7 @@ void CmapSettings(void)
     char *p;
     int i;
 
-    p = g_SettingsText + sprintf(g_SettingsText, "%s", MenuText("Cmap", "CMAP_SETTINGS"));
+    p = g_SettingsText + sprintf(g_SettingsText, "%s\r", MenuText("Cmap", "CMAP_SETTINGS"));
     switch (g_GameType) {
     case 2:
         GameSettings2(p);

@@ -43,6 +43,9 @@ LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlw
       binkw32.lib APIClient.lib IBrowse.lib"
 # run_link sets LIB (the toolchain's and the DirectX SDK's): the import
 # libraries of step 1 are found through /LIBPATH
+# (not /OPT:NOREF: it would keep the functions that nothing calls yet,
+# but also the copies of functions that two files define under two names,
+# which the scorer then cannot place: 82 rows lost)
 FLAGS="/nologo /SUBSYSTEM:WINDOWS /MACHINE:IX86 /LIBPATH:$(dfsrc_wpath "$REPO/$OUT")"
 
 # 2. what nothing defines

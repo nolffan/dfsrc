@@ -61,8 +61,8 @@ void InitCinemaTarget(void);                                 // 0x4ed720
 void FreeCinemaTarget(void);                                 // 0x4ed760
 void UpdateCinema(void);                                     // 0x4eef70
 void ResetCinemaTime(void);                                  // 0x4eefa0
-int CinemaRunning(void);                                     // 0x4eefb0 (dialog.h: Unknown4eefb0)
-void GetCinemaPlace(PLACE *place);                           // 0x4ef050 (dialog.h: Unknown4ef050)
+int CinemaRunning(void);                                     // 0x4eefb0 (dialog.h: CinemaRunning)
+void GetCinemaPlace(PLACE *place);                           // 0x4ef050 (dialog.h: GetCinemaPlace)
 int CinemaCameraOn(void);                                    // 0x4ef0b0
 void StepCinema(void);                                       // 0x4ef0d0
 int CinemaKey(int key);                                      // 0x4ef390
@@ -549,20 +549,20 @@ extern "C" {
 void Unknown5382e0(void);                                    // 0x5382e0 (folded empty function)
 void FreeLightShaders(void);                                    // 0x50c950
 void RestoreLightShaders(void);                                    // 0x50c9a0
-void Unknown518080(void);                                    // 0x518080
+void FreeModelBuffers(void);                                    // 0x518080
 void RebuildModels(void);                                    // 0x518090 (render.h)
-void Unknown51eb80(void);                                    // 0x51eb80
-void Unknown51eb90(void);                                    // 0x51eb90
-void Unknown527110(void);                                    // 0x527110
-void Unknown527160(void);                                    // 0x527160
-void Unknown52a970(void);                                    // 0x52a970
-void Unknown52afd0(void);                                    // 0x52afd0
-void Unknown5347c0(void);                                    // 0x5347c0
-void Unknown534800(void);                                    // 0x534800
+void FreeOceanVB(void);                                    // 0x51eb80
+void InitOceanVB(void);                                    // 0x51eb90
+void InitScorchBuffers(void);                                    // 0x527110
+void FreeScorchBuffers(void);                                    // 0x527160
+void FreeShaderTargets(void);                                    // 0x52a970
+void CreateShaderTargets(void);                                    // 0x52afd0
+void ReleaseShadowBuffers(void);                                    // 0x5347c0
+void InitShadowDepth(void);                                    // 0x534800
 void Unknown53f6e0(void);                                    // 0x53f6e0
-void Unknown53f6f0(void);                                    // 0x53f6f0
-void Unknown55cea0(void);                                    // 0x55cea0
-void Unknown55cec0(void);                                    // 0x55cec0
+void ResetTerrainTargets(void);                                    // 0x53f6f0
+void ParticlesLost(void);                                    // 0x55cea0
+void ParticlesRestore(void);                                    // 0x55cec0
 }
 
 #endif

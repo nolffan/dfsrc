@@ -63,7 +63,7 @@ void EyePlace(PLACE *out, OBJECT *obj, char *cam);            // 0x488450 (waypo
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void CopyMatrix(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void Unknown4f6080(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
+void WaterCross(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
 void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim);
 void PointPlace(PLACE *out, OBJECT *obj, unsigned char point);
@@ -97,7 +97,7 @@ int PointInParts(OBJECT *obj, int x, int y, int z);
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
 void Unknown4d4a60(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
-void Unknown45c100(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
+void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 }
 
 // C++ linkage, as their callers in other files declare them.
@@ -235,7 +235,7 @@ void PlayerTurnKeys(void)
             if (v->def->flags & 0x20)
                 Unknown4d4a60(obj, v);
             else if (v->def->flags & 0x40)
-                Unknown45c100(obj, v);
+                PlaceOnCarrier(obj, v);
         }
     }
     if (g_PlayerState.request20) {
@@ -1065,7 +1065,7 @@ VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
     CopyMatrix(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
     if (!keep) {
-        Unknown4f6080(&eye, &g_AimPoint, &g_AimPoint);
+        WaterCross(&eye, &g_AimPoint, &g_AimPoint);
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     }
     return &g_AimPoint;
@@ -1091,7 +1091,7 @@ VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
     v.z = 0;
     CopyMatrix(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
-    Unknown4f6080(&eye, &g_AimPoint, &g_AimPoint);
+    WaterCross(&eye, &g_AimPoint, &g_AimPoint);
     if (!(obj->flags & 0x10))
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     return &g_AimPoint;

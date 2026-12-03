@@ -15,7 +15,7 @@
 extern "C" {
 int FileSize(char *name);                                    // 0x5646d0
 void LoadFile(char *name, void *data);                       // 0x564b30
-void Unknown4af9b0(void);
+void WritePuntLog(void);
 
 int HasExtension(char *name, char *ext);
 void Error(char *message);
@@ -121,7 +121,7 @@ void Error(char *message)
 void Unknown4c5f80(void)
 {
     if (g_ErrorLog)
-        Unknown4af9b0();
+        WritePuntLog();
 }
 
 // 0x4c5f90: gives a file name the extension ext (it replaces the text

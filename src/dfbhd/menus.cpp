@@ -15,7 +15,7 @@
 #include "menu.h"
 
 extern "C" int ParseTextFile(char *file, PARSEFN fn);       // 0x4c63f0
-extern "C" int Unknown45eac0(char *name);                    // 0x45eac0
+extern "C" int FindLoadout(char *name);                    // 0x45eac0
 extern "C" void StrCopy(char *dst, char *src, int size);     // 0x446ed0
 
 extern int g_VideoMem;                                       // 0x95b83c
@@ -407,7 +407,7 @@ void menus_Init(void)
     menus_Load();
     LoadPlayers();
     g_a34708 = 1;
-    Unknown467ca0(g_Options.unknown13c);
+    DefaultVideo2(g_Options.unknown13c);
     if (!g_a34714) {
         PlayMovie("prolog.BIK");
         if (g_Pilot->intro) {
@@ -430,7 +430,7 @@ int menus_Load(void)
         if (!g_GameText)
             g_GameText = text_Load("game.bin", 0x2000);
         input_HideCursor();
-        Unknown4f90c0(0x400);
+        InitGSys(0x400);
         SetGameFog(0, 0, 1);
         Ghw_SetBackColor(0xffffff);
         Ghw_SetBlendMode(0);
@@ -454,7 +454,7 @@ void menus_Free(void)
         CloseHandle(g_MenuMutex);
         mnu_DestroyAll();
         FreeLights();
-        Unknown4f9910();
+        FreeEnvCubes();
         Unknown4d66f0();
         g_MenusInit = 0;
     }
@@ -1045,7 +1045,7 @@ int ParseOptions(TOKENS *t, int line)
     } else if (!_stricmp(t->token[0], "sendplayerlist")) {
         g_Options.sendplayerlist = atol(t->token[2]);
     } else if (!_strnicmp(t->token[0], "avail_", 6)) {
-        i = Unknown45eac0(t->token[0] + 6);
+        i = FindLoadout(t->token[0] + 6);
         if (i != -1)
             g_Options.avail[i] = atoi(t->token[1]);
     } else if (!_stricmp(t->token[0], "map_infrared")) {

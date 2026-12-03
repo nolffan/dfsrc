@@ -180,7 +180,7 @@ void ClearUnknownbe8b70(void);                               // 0x4f9e20 (render
 void SetEmissive(DWORD color);                               // 0x4fcd10 (render1.h)
 void LightingOff(void);                                      // 0x4fb430 (render1.h)
 void SetSeaView(int a, int forced);                          // 0x542f70 (tiles.cpp)
-void Unknown50f5a0(void);                                    // 0x50f5a0 (models.cpp)
+void DrawRainSplashes(void);                                    // 0x50f5a0 (models.cpp)
 void Unknown50ee90(void);                                    // 0x50ee90 (models.cpp)
 void Unknown50eb00(void);                                    // 0x50eb00 (models.cpp)
 void Unknown528660(void);                                    // 0x528660 (scorch.cpp)
@@ -917,7 +917,7 @@ void DrawWorld(RCAMERA *cam, int a)
     RenderFrame();
     DrawRain();
     if (g_Unknown715720 & 0x100000)
-        Unknown50f5a0();
+        DrawRainSplashes();
     FlushObjects();
     Unknown523810();
     Unknown523c30();

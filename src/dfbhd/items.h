@@ -42,7 +42,7 @@ void RemoveObject(OBJECT *obj);                              // 0x43e2d0 (dlgite
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 void PlaySoundDelayed(void *sound, VECTOR *pos, OBJECT *src); // 0x4be660 (dbf.cpp)
 void ObjectAmbient(OBJECT *obj, int channel, int volume);    // 0x4beba0 (dbf.cpp)
-void Unknown5432e0(int x, int y, int n);                     // 0x5432e0
+void MapCrater(int x, int y, int n);                     // 0x5432e0
 void *FindSoundSet(char *name, void *bank);                  // 0x562a40 (sndtrig.c)
 }
 

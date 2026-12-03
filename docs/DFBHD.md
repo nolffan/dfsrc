@@ -1271,24 +1271,20 @@ make. Remove an item when it is done.
   `Destroyed(OBJECT *, int)` and 0x4a8230 `FinishObject(OBJECT *)` (both
   C linkage; the C++ declarations of the callers change). The callers
   rename theirs.
-* Since dfbhd.exe is scored from its link, 15 functions are no longer
-  identical: their code is the retail code, but a reference goes to a
-  wrong address. Examples: `altaslagl` and `altlckonoff` (keyremap.cpp)
-  both read `g_Options+0x174` (0xa3432c); retail reads 0xa3432c and
-  0xa34328. `CDataBuf::CDataBuf` reads `g_unk71e014`, which has a stub.
-  `out/work/lostcls.py` (not committed) lists them with the references.
+* `altaslagl` and `altlckonoff` (keyremap.cpp) and `SetGameOptions`
+  (mnumain.cpp) read `g_Options` fields that the link shows are wrong
+  (0xa3432c for 0xa34328, and the reverse): find the fields of OPTIONS
+  at +0x170 and +0x174. `dsound_Fill` reads `g_DsRate` where retail reads
+  the next global (the masm mixer's data, no source of ours).
+* Two functions are identical in the objects but the link discards them
+  (/OPT:REF), because their callers are not written: `GetState1` (0x4257b0;
+  called from 0x4b7b7c, gameloop.cpp, and 0x50807c, 0x508b20, hudmisc.cpp)
+  and the deleting destructor at 0x547400 (its vtable is not ours yet).
+  /OPT:NOREF keeps them, but also keeps the copies of functions that two
+  files define under two names, and the scorer loses 82 rows.
 * Six MN2 parse messages ("Starting MN2 Parse" and the parse errors) are
   in our image and not in retail (progress/data-known.txt). Find the
   code that uses them; retail probably compiles it out.
-* `DrawTeamLine` (0x51a010, `scores.cpp`) changes (604 bytes, not 640)
-  when declarations are added to the headers that `scores.cpp` includes,
-  also declarations that it does not use (the merge of the globals, and
-  earlier `glib.h`). The same source and headers of one branch give the
-  retail code. The cause is not known (the inline budget is a candidate).
-  `scores.cpp` declares only the start of `GAMESTATS` (to the field
-  `savecount`, +0x7c): `g_SaveCount` is that field of `g_Stats`, and
-  `DrawTeamLine` stays identical. An incomplete `GAMESTATS` with a cast
-  of the offset changes `CountSavedGames` and `DrawSlots`.
 * `client.cpp`'s `DrawClientText` reads 0x95b998, 0x18 bytes before
   `g_GameFonts` (0x95b9b0): datarefcheck shows `g_GameFonts` with two
   addresses. Find what 0x95b998 is.

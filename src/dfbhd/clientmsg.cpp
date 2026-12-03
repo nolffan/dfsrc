@@ -32,7 +32,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 extern "C" {
 int InitPlayerList(int n);                                   // 0x428a70
 int BuildJoin(char *buf, int size, JOININFO *join);
-void Unknown468480(int a, int b);                            // 0x468480
+void Hook468480(int a, int b);                            // 0x468480
 void SendJoinInfo(void);
 void Msg421980(int from, int a, int b);
 void Msg4228e0(int from, int *msg);
@@ -50,7 +50,7 @@ int BuildKeyMsg(char *buf, int size, char id, char *text);
 int BuildText(char *buf, int size, char *s);
 void FireArty(OBJECT *obj, struct ARTYPOS *pos, int kind);   // 0x43cb00
 void FireSmoke(OBJECT *obj, struct ARTYPOS *pos, int kind);  // 0x43dd70
-void Unknown45f8b0(int a);                                   // 0x45f8b0
+void SetCmdMode(int a);                                   // 0x45f8b0
 void QueueCommand(int a, int b, int c, int d, int e);       // 0x45f8c0
 void PlayEffect(void *effect, OBJECT *obj);                  // 0x4944f0
 void PlayMenuSound(int sound);                                  // 0x4be3a0
@@ -119,7 +119,7 @@ void MsgObjSide2(int from, char *msg);
 void MsgCounter(int from, char *msg);
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 void MsgGameOverStats(int from, char *msg, int len);
-void Unknown51a2b0(void);                                    // 0x51a2b0
+void InitScoreScroll(void);                                    // 0x51a2b0
 void Unknown51d380(void);                                    // 0x51d380
 void MsgPlayerValues(int from, char *msg, int len);
 void SetPlayer24(PLAYER *p, int v);                          // 0x4288b0
@@ -132,10 +132,10 @@ void FreeObject(OBJECT *obj);                                // 0x4418b0
 PLAYER *FindPlayerId(PLAYERLIST *l, int id);                 // 0x4287a0
 int BuildTimeMsg(char *buf, int size, int a, int b, int c, int n);
 int ClientRecv(char *msg, int len, unsigned int flags);
-void Unknown4254f0(unsigned int seq);                        // 0x4254f0
+void ResendPacket(unsigned int seq);                        // 0x4254f0
 void Nothing(void);                                          // 0x5382e0
 void NetDispatch(CNetClient *net, int a, int b, void (*fn)(void), int c, void *data, int len, unsigned int flags); // 0x432b70
-void Unknown4323e0(void *a, int len);                        // 0x4323e0
+void CountReceived(void *a, int len);                        // 0x4323e0
 int BuildText3(char *buf, int size, char *s, int a, int b, int c);
 int BuildObjState(char *buf, int size, OBJECT *obj, int a);
 int WriteObjState(OBJECT *obj, char *buf, int size, int a, int *len); // 0x485cc0
@@ -158,9 +158,9 @@ int BuildNearList(char *buf, int size);
 int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d);
 int IsThirdPerson(void);                                     // 0x52ce00
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
-int Unknown499d40(PLAYERAMMO *ammo, int a);                  // 0x499d40
+int ServerPlayerReady(PLAYERAMMO *ammo, int a);                  // 0x499d40
 void FireShot(struct SHOTINFO *shot);                        // 0x4a9bc0
-OBJECT *Unknown48e210(void);                                 // 0x48e210
+OBJECT *GetRounds(void);                                 // 0x48e210
 int Unknown48e2c0(struct SHOTREQ *req);                      // 0x48e2c0
 int WeaponItem(int i);                                       // 0x4cad60
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
@@ -170,9 +170,9 @@ void Unknown4240c0(void);
 SORTLIST *NewSortList(int max);                              // 0x4bd200
 void FreeSortList(SORTLIST **list);                          // 0x4bd260
 void Unknown487650(void);                                    // 0x487650
-void Unknown432400(void *a);                                 // 0x432400
-void Unknown432420(void *a);                                 // 0x432420
-void Unknown4255d0(void);                                    // 0x4255d0
+void MarkCounts(void *a);                                 // 0x432400
+void ClearCounts(void *a);                                 // 0x432420
+void ClientNetFrame(void);                                    // 0x4255d0
 }
 
 // The connection timer of neticon.cpp; CNetIcon::Update (0x427bd0) works
@@ -259,7 +259,7 @@ extern "C" {
 int Unknown423f90(void);
 int NetRecv(char *buf, int size, int *len, int a, unsigned int *flags); // 0x432070
 void FreeFile(FILEENTRY **f);                                // 0x432df0
-void Unknown425690(int a);                                   // 0x425690
+void SendAcks(int a);                                   // 0x425690
 FILEENTRY *FindFile(CFileList *l, unsigned int seq);         // 0x432e50
 void AddFile(CFileList *l, unsigned int seq, void *data, int len); // 0x432d50
 }
@@ -506,7 +506,7 @@ void MsgUnknown420b20(int from, unsigned char *msg)
 void MsgMissionOver(int from, char *msg)
 {
     if (!g_Replay) {
-        Unknown45f8b0(0);
+        SetCmdMode(0);
         g_9f3710 = 1;
         g_GameState = 4;
         g_PlayerState.unknown220 = 0;
@@ -1071,7 +1071,7 @@ void Msg421980(int from, int a, int b)
 {
     if (g_ClientLevel < 6)
         g_ClientLevel = 6;
-    Unknown468480(a, b);
+    Hook468480(a, b);
 }
 
 // 0x4219b0: the objects in the message are destroyed; the client confirms
@@ -1356,7 +1356,7 @@ void MsgGameOverStats(int from, char *msg, int len)
                 *v = MSGREAD(p, short);
     }
     g_71f1a8 = 1;
-    Unknown51a2b0();
+    InitScoreScroll();
     if (g_95baf4 && g_Multiplayer && !g_7c71f0) {
         g_7c71f0 = 1;
         Unknown51d380();
@@ -1581,7 +1581,7 @@ int ClientRecv(char *msg, int len, unsigned int flags)
                 v = g_71f4f0 + 1;
             if (v == g_71f4f0 + 1)
                 found = 1;
-            Unknown4254f0(v);
+            ResendPacket(v);
         }
         if (found)
             g_71f4f0++;
@@ -1608,7 +1608,7 @@ int ClientRecv(char *msg, int len, unsigned int flags)
     g_71f4fc = t + 10000;
     g_Net.Ack(ack);
     if (!(flags & 2))
-        Unknown4323e0(&g_7c6500, len);
+        CountReceived(&g_7c6500, len);
     g_ClientTime1 = t;
     g_ClientTime2 = t;
     g_71f4f4 = seq;
@@ -2188,7 +2188,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     if (g_Replay) {
         ammo = FindPlayer(obj);
         if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo
-            && !Unknown499d40(ammo, g_7c7250))
+            && !ServerPlayerReady(ammo, g_7c7250))
             return 0;
         OBJF(ammo, char, 0xade0a) = 0;
         memset(&shot, 0, sizeof(shot));
@@ -2208,7 +2208,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         FireShot(&shot);
         return 0;
     }
-    objs = Unknown48e210();
+    objs = GetRounds();
     if (flags & 1)
         id = weapon;
     else if (flags & 2) {
@@ -2318,11 +2318,11 @@ int Unknown423f90(void)
     }
     if (g_71f3cc) {
         if ((f = (FILEENTRY *)g_71f3c0) != 0)
-            Unknown425690(1);
+            SendAcks(1);
     } else {
         t = GetTickCount();
         if (!g_Replay && t > g_71f4fc) {
-            Unknown425690(2);
+            SendAcks(2);
             g_71f4fc = t + 10000;
         }
     }
@@ -2367,8 +2367,8 @@ void Unknown4240c0(void)
     if (!g_Unknown7c72bc)
         Unknown487650();
     if (++g_7c7200 > 0x3e) {
-        Unknown432400(g_7c6500);
-        Unknown432420(g_7c6500);
+        MarkCounts(g_7c6500);
+        ClearCounts(g_7c6500);
         for (i = 0, r = g_PlayerRefs; i < g_NumPlayerRefs; i++, r++) {
             pl = r->player;
             if (pl && pl->used && pl->key && pl->unknown13 > 0)
@@ -2425,5 +2425,5 @@ void Unknown4240c0(void)
             g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
         }
     }
-    Unknown4255d0();
+    ClientNetFrame();
 }

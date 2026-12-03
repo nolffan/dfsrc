@@ -2,10 +2,6 @@
 ## their reason (ext/tools/datacheck.py; `make progress-update` drops the ones
 ## that are gone). <image><TAB><retail|ours><TAB><string>
 
-# TrnGen.exe: the retail image's .rdata names DDRAW.dll and WINMM.dll (and
-# SHELL32.dll in a form the check cuts to "ELL32.dll") that its import table
-# does not import, and its .data keeps texfmt.txt, which no linked code uses:
-# text that the rest of GLib (removed by /OPT:REF) and the libraries left.
 # Our link does not reproduce them yet; ours names SHELL32.dll whole.
 TrnGen.exe	ours	SHELL32.dll
 TrnGen.exe	retail	DDRAW.dll
@@ -29,7 +25,6 @@ dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	d8.dll
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	ours	mdnl@\nA
 dfbhd.exe	retail	\tCINDEX_BEGIN   CAMERA%.1d\n
 dfbhd.exe	retail	\tCINDEX_END     CAMERA%.1d\n
 dfbhd.exe	retail	\tFADEIN_TICKS   %d\n
@@ -168,48 +163,25 @@ dfbhd.exe	retail	 invert
 dfbhd.exe	retail	 invert reverse
 dfbhd.exe	retail	 reverse
 dfbhd.exe	retail	 with param 
-dfbhd.exe	retail	!Assault
-dfbhd.exe	retail	!Back
 dfbhd.exe	retail	!Blue Team
 dfbhd.exe	retail	!Button %d
-dfbhd.exe	retail	!Camera
-dfbhd.exe	retail	!Cheat
-dfbhd.exe	retail	!Communications
-dfbhd.exe	retail	!Cycle
-dfbhd.exe	retail	!Debug
-dfbhd.exe	retail	!Defender
 dfbhd.exe	retail	!EMPTY_TTID
 dfbhd.exe	retail	!Emotes
 dfbhd.exe	retail	!End Game
-dfbhd.exe	retail	!FARP Menu
-dfbhd.exe	retail	!Fizzle!
 dfbhd.exe	retail	!FlagCarrier:
-dfbhd.exe	retail	!Front
 dfbhd.exe	retail	!Gametype:
 dfbhd.exe	retail	!Hat Down
 dfbhd.exe	retail	!Hat Left
 dfbhd.exe	retail	!Hat Right
 dfbhd.exe	retail	!Hat Up
-dfbhd.exe	retail	!Help - %s
-dfbhd.exe	retail	!Infinite
 dfbhd.exe	retail	!Kill List
-dfbhd.exe	retail	!Left
 dfbhd.exe	retail	!Max Players:
-dfbhd.exe	retail	!Mission
 dfbhd.exe	retail	!Mission Over
 dfbhd.exe	retail	!Missionname:
-dfbhd.exe	retail	!Movement
-dfbhd.exe	retail	!Mute All
 dfbhd.exe	retail	!NO_TTID
-dfbhd.exe	retail	!NodeEditor
-dfbhd.exe	retail	!None
-dfbhd.exe	retail	!NovaLogic
-dfbhd.exe	retail	!Null
 dfbhd.exe	retail	!Num Players:
-dfbhd.exe	retail	!Page %i of %i
 dfbhd.exe	retail	!Penalties:
 dfbhd.exe	retail	!PgUp and PgDn to change pages
-dfbhd.exe	retail	!Players
 dfbhd.exe	retail	!Points:
 dfbhd.exe	retail	!Polytrn Color Map not specified
 dfbhd.exe	retail	!Polytrn Detail Map not specified
@@ -219,38 +191,24 @@ dfbhd.exe	retail	!Polytrn Sector Count not power of 2
 dfbhd.exe	retail	!Polytrn Sector Map error
 dfbhd.exe	retail	!Polytrn Sector linecount not power of 2
 dfbhd.exe	retail	!Polytrn Sectors exceed 16 lines
-dfbhd.exe	retail	!Poof!
 dfbhd.exe	retail	!Press 'A' for advanced stats, 'S' to save to file
-dfbhd.exe	retail	!Presto!
-dfbhd.exe	retail	!Recon
 dfbhd.exe	retail	!Red Team
-dfbhd.exe	retail	!Right
-dfbhd.exe	retail	!Runner
 dfbhd.exe	retail	!STROVER_STATFIELD%02ld
 dfbhd.exe	retail	!STROVER_STATFIELDSMALL%02ld
 dfbhd.exe	retail	!STROVER_STATVAR%02ld
 dfbhd.exe	retail	!STROVER_STATVAREXP%02ld
-dfbhd.exe	retail	!Server
 dfbhd.exe	retail	!Servername:
-dfbhd.exe	retail	!System
 dfbhd.exe	retail	!Taking over building
 dfbhd.exe	retail	!Taking over building PSP
 dfbhd.exe	retail	!Taking over object
 dfbhd.exe	retail	!Taking over spawn point
 dfbhd.exe	retail	!Taking over vehicle
 dfbhd.exe	retail	!Taking over vehicle PSP
-dfbhd.exe	retail	!Team
 dfbhd.exe	retail	!Top Players
 dfbhd.exe	retail	!Top Players (%ld-%ld)
-dfbhd.exe	retail	!Unknown Type
-dfbhd.exe	retail	!Unmute All
-dfbhd.exe	retail	!Unpoof!
 dfbhd.exe	retail	!Uptime:
-dfbhd.exe	retail	!Weapons
-dfbhd.exe	retail	!Weapons
 dfbhd.exe	retail	!Win Condition:
 dfbhd.exe	retail	!meters
-dfbhd.exe	retail	!teammatemenu
 dfbhd.exe	retail	# enemy kills: #%ld
 dfbhd.exe	retail	# flags captured: #%ld
 dfbhd.exe	retail	# flags saved: #%ld
@@ -273,7 +231,6 @@ dfbhd.exe	retail	%s(%d) : (Assembly Error) %s
 dfbhd.exe	retail	%s(%d) : (Assembly Error) constant definition in shader body
 dfbhd.exe	retail	%s(%d) : (Assembly Error) shader version expected
 dfbhd.exe	retail	%s(%d) : (Assembly Error) statement incomplete
-dfbhd.exe	retail	%s.aip
 dfbhd.exe	retail	%s.cht
 dfbhd.exe	retail	%s.lwf
 dfbhd.exe	retail	%s.map
@@ -370,7 +327,6 @@ dfbhd.exe	retail	/vt\t\t\t- record tgas of playback./sys           - Get system 
 dfbhd.exe	retail	0123456789abcdefABCDEF
 dfbhd.exe	retail	1STPTARGETNAMEX
 dfbhd.exe	retail	1STPTARGETNAMEY
-dfbhd.exe	retail	1st Person View
 dfbhd.exe	retail	3DIHud
 dfbhd.exe	retail	3DIPower1
 dfbhd.exe	retail	3DIPower2
@@ -393,21 +349,15 @@ dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	AHZBACK
 dfbhd.exe	retail	AHZFRONT
 dfbhd.exe	retail	AI NODE ARRAY
-dfbhd.exe	retail	AI_LAW
-dfbhd.exe	retail	AI_ROCKET
-dfbhd.exe	retail	AI_STINGER
 dfbhd.exe	retail	ALWAYS_AVAILABLE
 dfbhd.exe	retail	AMBIENTCOLOR
 dfbhd.exe	retail	AMMOCOUNTX
 dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	ARMHP
-dfbhd.exe	retail	ARTYRND
 dfbhd.exe	retail	ATEAM
 dfbhd.exe	retail	ATEAM_LOCK
 dfbhd.exe	retail	ATTENUATION=
-dfbhd.exe	retail	Absolute Turn Left
-dfbhd.exe	retail	Accessory
 dfbhd.exe	retail	Actions
 dfbhd.exe	retail	Added player #%ld "%s" to ban list.
 dfbhd.exe	retail	Aidata
@@ -424,19 +374,11 @@ dfbhd.exe	retail	Arial22.fnt
 dfbhd.exe	retail	Arials18.fnt
 dfbhd.exe	retail	Armory
 dfbhd.exe	retail	Attached
-dfbhd.exe	retail	AudioEmote
 dfbhd.exe	retail	AuthenticAMD
-dfbhd.exe	retail	AutoTakedown
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BADCRC
 dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BAN only works in novaworld multiplayer games.
-dfbhd.exe	retail	BAY_L1
-dfbhd.exe	retail	BAY_L2
-dfbhd.exe	retail	BAY_L3
-dfbhd.exe	retail	BAY_R1
-dfbhd.exe	retail	BAY_R2
-dfbhd.exe	retail	BAY_R3
 dfbhd.exe	retail	BEGIN
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
 dfbhd.exe	retail	BEGIN EDITFADE\n
@@ -447,7 +389,6 @@ dfbhd.exe	retail	BEGIN TEXTFADE\n
 dfbhd.exe	retail	BLOCK "PLAYER"\r\n
 dfbhd.exe	retail	BLOCK "SERVER"\r\n
 dfbhd.exe	retail	BLUE=
-dfbhd.exe	retail	BODYWATER1
 dfbhd.exe	retail	BOTTOM_Y
 dfbhd.exe	retail	BRIEFING
 dfbhd.exe	retail	BUBBLE
@@ -459,14 +400,11 @@ dfbhd.exe	retail	BadMove
 dfbhd.exe	retail	BadSSN
 dfbhd.exe	retail	BadType
 dfbhd.exe	retail	Banned Player #%ld "%s".
-dfbhd.exe	retail	Binoculars
 dfbhd.exe	retail	Binoculr.tga
-dfbhd.exe	retail	Blue Talk
 dfbhd.exe	retail	BoxCtr%p
 dfbhd.exe	retail	BoxMG%p
 dfbhd.exe	retail	BoxTexA%p
 dfbhd.exe	retail	BoxTexB%p
-dfbhd.exe	retail	Briefing
 dfbhd.exe	retail	Bytes Wasted = %d bytes (%.2fk)\n
 dfbhd.exe	retail	CAMERA0
 dfbhd.exe	retail	CAMERA1
@@ -483,16 +421,8 @@ dfbhd.exe	retail	CENTER_X
 dfbhd.exe	retail	CHANGE_SCREEN
 dfbhd.exe	retail	CHAPTERMARKER
 dfbhd.exe	retail	CHARACTERTYPE
-dfbhd.exe	retail	CHEAT
 dfbhd.exe	retail	CHECKPOINT
 dfbhd.exe	retail	CHOOSE_CARD
-dfbhd.exe	retail	CHUNKNP_L
-dfbhd.exe	retail	CHUNKNP_M
-dfbhd.exe	retail	CHUNKNP_S
-dfbhd.exe	retail	CHUNKSF_M
-dfbhd.exe	retail	CHUNK_L
-dfbhd.exe	retail	CHUNK_M
-dfbhd.exe	retail	CHUNK_S
 dfbhd.exe	retail	CINDEX
 dfbhd.exe	retail	CINDEX_BEGIN
 dfbhd.exe	retail	CINDEX_END
@@ -511,7 +441,6 @@ dfbhd.exe	retail	CMAP_BTN_NAMES
 dfbhd.exe	retail	CMAP_BTN_NOORDER
 dfbhd.exe	retail	CMAP_BTN_PEOPLE
 dfbhd.exe	retail	CMAP_BTN_RENAME
-dfbhd.exe	retail	CMAP_BTN_REQUESTWEAP
 dfbhd.exe	retail	CMAP_BTN_SENDTO
 dfbhd.exe	retail	CMAP_BTN_SENDTOALL
 dfbhd.exe	retail	CMAP_BTN_SETWAY
@@ -537,36 +466,6 @@ dfbhd.exe	retail	CMAP_PLANNONE
 dfbhd.exe	retail	CMAP_RECEIVE
 dfbhd.exe	retail	CMAP_SETPLAN
 dfbhd.exe	retail	CMAP_SETTEAMMATE
-dfbhd.exe	retail	CMAP_SETTINGS
-dfbhd.exe	retail	CMAP_SS_AANDD
-dfbhd.exe	retail	CMAP_SS_BLTSPRD
-dfbhd.exe	retail	CMAP_SS_BREAKX
-dfbhd.exe	retail	CMAP_SS_CHOOSETEAMS
-dfbhd.exe	retail	CMAP_SS_COOP
-dfbhd.exe	retail	CMAP_SS_CTF
-dfbhd.exe	retail	CMAP_SS_DEATHMSG
-dfbhd.exe	retail	CMAP_SS_DM
-dfbhd.exe	retail	CMAP_SS_DSTRYBLD
-dfbhd.exe	retail	CMAP_SS_EXTERNALVIEW
-dfbhd.exe	retail	CMAP_SS_FBALL
-dfbhd.exe	retail	CMAP_SS_FFIRE
-dfbhd.exe	retail	CMAP_SS_FTAGS
-dfbhd.exe	retail	CMAP_SS_GAME
-dfbhd.exe	retail	CMAP_SS_HOST
-dfbhd.exe	retail	CMAP_SS_IFF
-dfbhd.exe	retail	CMAP_SS_KOTH
-dfbhd.exe	retail	CMAP_SS_KOTHTIME
-dfbhd.exe	retail	CMAP_SS_MAXKILLS
-dfbhd.exe	retail	CMAP_SS_MAXLIVES
-dfbhd.exe	retail	CMAP_SS_MAXPLRS
-dfbhd.exe	retail	CMAP_SS_REPLAY
-dfbhd.exe	retail	CMAP_SS_SANDD
-dfbhd.exe	retail	CMAP_SS_STARTDELAY
-dfbhd.exe	retail	CMAP_SS_TDM
-dfbhd.exe	retail	CMAP_SS_TIMELIMIT
-dfbhd.exe	retail	CMAP_SS_TIMEOUT
-dfbhd.exe	retail	CMAP_SS_TKOTH
-dfbhd.exe	retail	CMAP_SS_TRACERS
 dfbhd.exe	retail	CMAP_TEXT_CHAT
 dfbhd.exe	retail	CMAP_WAYPOINTS
 dfbhd.exe	retail	CMAP_WEAPON_AUX1
@@ -577,10 +476,6 @@ dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	CMAP_WPNAME
 dfbhd.exe	retail	CMCRC
-dfbhd.exe	retail	CMNCHE_BAY_CLOSE
-dfbhd.exe	retail	CMNCHE_BAY_OPEN
-dfbhd.exe	retail	CMNCHE_GEAR_DOWN
-dfbhd.exe	retail	CMNCHE_GEAR_UP
 dfbhd.exe	retail	COLLIDEBOUNCE
 dfbhd.exe	retail	COLLIDEKILL
 dfbhd.exe	retail	COLLIDESLIDE
@@ -599,7 +494,6 @@ dfbhd.exe	retail	COMA_MED_ALT
 dfbhd.exe	retail	COMA_MIN_FORWARD
 dfbhd.exe	retail	COMA_MIN_VERT_SPEED
 dfbhd.exe	retail	COMBAT_FLAGS
-dfbhd.exe	retail	COMMUNICATIONS
 dfbhd.exe	retail	CONTROLEDALLIGNMENT
 dfbhd.exe	retail	COUNTER
 dfbhd.exe	retail	CPU Vendor: %s
@@ -644,21 +538,16 @@ dfbhd.exe	retail	Cannot UNBAN the host player.
 dfbhd.exe	retail	Cannot join units of different teams.
 dfbhd.exe	retail	ChangeTeam
 dfbhd.exe	retail	Chapter Mark
-dfbhd.exe	retail	Chase View
 dfbhd.exe	retail	Check Divide Error: %i / %i
 dfbhd.exe	retail	CineText
-dfbhd.exe	retail	Client
 dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	ClientGameOverStats
 dfbhd.exe	retail	ClientNetIcon
-dfbhd.exe	retail	Cockpit view
-dfbhd.exe	retail	Collective
 dfbhd.exe	retail	Colormap0
 dfbhd.exe	retail	Colormap1
 dfbhd.exe	retail	Colormap2
 dfbhd.exe	retail	Colormap3
 dfbhd.exe	retail	Command Line Parameters
-dfbhd.exe	retail	Command Promptx
 dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Could not open file for writing
@@ -672,10 +561,6 @@ dfbhd.exe	retail	Created VB - Skinned OLD: %ld models  (%ldk)  v =%5ld i =%5ld\n
 dfbhd.exe	retail	Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n
 dfbhd.exe	retail	Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n
 dfbhd.exe	retail	Critical file not found
-dfbhd.exe	retail	Crouch
-dfbhd.exe	retail	Crouch
-dfbhd.exe	retail	Cycle Weapon Next
-dfbhd.exe	retail	Cycle Weapon Prev
 dfbhd.exe	retail	D3DFMT_A1R5G5B5
 dfbhd.exe	retail	D3DFMT_A4L4
 dfbhd.exe	retail	D3DFMT_A4R4G4B4
@@ -720,7 +605,6 @@ dfbhd.exe	retail	D:\\NC\\df4\\code\\ammodef.cpp Attempted to allocate too many A
 dfbhd.exe	retail	D:\\NC\\df4\\code\\ammodef.cpp Could not allocate memory for Ammo Defs
 dfbhd.exe	retail	D:\\NC\\df4\\code\\powerup.cpp Attempted to allocate too many PowerUp Defs
 dfbhd.exe	retail	D:\\NC\\df4\\code\\powerup.cpp Could not allocate memory for PowerUp Defs
-dfbhd.exe	retail	DEBUG
 dfbhd.exe	retail	DELTA=
 dfbhd.exe	retail	DESTROYEDTARGET
 dfbhd.exe	retail	DFBHD
@@ -732,7 +616,6 @@ dfbhd.exe	retail	DIRTYUPSTREAM turned off
 dfbhd.exe	retail	DISBANUNIT
 dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	DOUBLEKILLBONUS
-dfbhd.exe	retail	DRY_CLAYSATCH
 dfbhd.exe	retail	DXTTEMP
 dfbhd.exe	retail	DXVersion: DirectX 8.1 detected\n
 dfbhd.exe	retail	DeadDist
@@ -740,18 +623,13 @@ dfbhd.exe	retail	DeadGroup
 dfbhd.exe	retail	DeadMove
 dfbhd.exe	retail	DeadSSN
 dfbhd.exe	retail	DeadType
-dfbhd.exe	retail	Decrement Scope Zero
-dfbhd.exe	retail	Decrement Scope Zero
 dfbhd.exe	retail	Default Application Id
 dfbhd.exe	retail	Delay set to %ldms
 dfbhd.exe	retail	Delta
-dfbhd.exe	retail	Delta Force
 dfbhd.exe	retail	Delta Force, 
 dfbhd.exe	retail	Detail
 dfbhd.exe	retail	Detected
 dfbhd.exe	retail	Detonatesatchels
-dfbhd.exe	retail	Detonator
-dfbhd.exe	retail	Detonator
 dfbhd.exe	retail	Device %ld:  %s\n
 dfbhd.exe	retail	DlgMgr IDDEFS
 dfbhd.exe	retail	DltB086C.wav
@@ -761,48 +639,20 @@ dfbhd.exe	retail	Driver:   DX7 level\n
 dfbhd.exe	retail	Driver:   DX8 level\n
 dfbhd.exe	retail	Driver:   WHQL certified\n
 dfbhd.exe	retail	Driver:   non-WHQL certified\n
-dfbhd.exe	retail	Dual CPU
 dfbhd.exe	retail	EDITFADE
 dfbhd.exe	retail	EDITOR_FLAGS
-dfbhd.exe	retail	EFAMS_OFF
-dfbhd.exe	retail	EFAM_L1
-dfbhd.exe	retail	EFAM_L2
-dfbhd.exe	retail	EFAM_L3
-dfbhd.exe	retail	EFAM_L4
-dfbhd.exe	retail	EFAM_R1
-dfbhd.exe	retail	EFAM_R2
-dfbhd.exe	retail	EFAM_R3
-dfbhd.exe	retail	EFAM_R4
-dfbhd.exe	retail	EFFECT
 dfbhd.exe	retail	ELSE before THEN
 dfbhd.exe	retail	ELSE without IF
 dfbhd.exe	retail	EMITVECTOR
-dfbhd.exe	retail	EMO%i
-dfbhd.exe	retail	EMPLACE
 dfbhd.exe	retail	ENDBLOCK\r\n
 dfbhd.exe	retail	ENEMYKILL
-dfbhd.exe	retail	ENG_CMNCH_STRT
-dfbhd.exe	retail	ERROR! Tried to erase a DCB!!
 dfbhd.exe	retail	EVADE_FLAGS
 dfbhd.exe	retail	EWeap
-dfbhd.exe	retail	EX Cannot load audio: %s
 dfbhd.exe	retail	EXPERIENCEPOINTS
-dfbhd.exe	retail	EXPLOSV
-dfbhd.exe	retail	EXPLO_HELO_AIR
-dfbhd.exe	retail	EXPLO_HELO_LAND
-dfbhd.exe	retail	EXPLO_HELO_WATER
-dfbhd.exe	retail	EXPLO_SHIP_LG
-dfbhd.exe	retail	EXPLO_SHIP_MED
-dfbhd.exe	retail	EXPLO_SHIP_SM
-dfbhd.exe	retail	EXPLO_SHIP_SM
-dfbhd.exe	retail	EXPLO_SHIP_TINY
-dfbhd.exe	retail	EXPLO_VEHCL_LG
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
 dfbhd.exe	retail	EffectDef
-dfbhd.exe	retail	Effect_AirExp
-dfbhd.exe	retail	Effect_BigSplash
 dfbhd.exe	retail	Effect_BldDustExp
 dfbhd.exe	retail	Effect_BldDustExp
 dfbhd.exe	retail	Effect_BldDustExp
@@ -947,82 +797,7 @@ dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_Boat01Steam
-dfbhd.exe	retail	Effect_BoatExpSec
 dfbhd.exe	retail	Effect_BoatExp_OilFire
-dfbhd.exe	retail	Effect_Boatexp_Bub2m
-dfbhd.exe	retail	Effect_Boatexp_Bub2s
-dfbhd.exe	retail	Effect_Boatexp_Bubm
-dfbhd.exe	retail	Effect_Boatexp_Bubs
-dfbhd.exe	retail	Effect_Boatexp_Lastbubm
-dfbhd.exe	retail	Effect_Boatexp_Lastbubs
-dfbhd.exe	retail	Effect_Boatexp_Oilm
-dfbhd.exe	retail	Effect_Boatexp_Shockm
-dfbhd.exe	retail	Effect_Boatexp_Shocks
-dfbhd.exe	retail	Effect_BullVDirt
-dfbhd.exe	retail	Effect_BullVFlesh
-dfbhd.exe	retail	Effect_BullVGrass
-dfbhd.exe	retail	Effect_BullVMetal
-dfbhd.exe	retail	Effect_BullVMud
-dfbhd.exe	retail	Effect_BullVSand
-dfbhd.exe	retail	Effect_BullVSnow
-dfbhd.exe	retail	Effect_BullVStone
-dfbhd.exe	retail	Effect_BurnScar
-dfbhd.exe	retail	Effect_DebrisExp
-dfbhd.exe	retail	Effect_DebrisFlamel
-dfbhd.exe	retail	Effect_DebrisFlamem
-dfbhd.exe	retail	Effect_DebrisFlames
-dfbhd.exe	retail	Effect_DebrisSmokel
-dfbhd.exe	retail	Effect_DebrisSmokem
-dfbhd.exe	retail	Effect_DebrisSmokes
-dfbhd.exe	retail	Effect_DemoDust
-dfbhd.exe	retail	Effect_DemoDustM
-dfbhd.exe	retail	Effect_DirtExp
-dfbhd.exe	retail	Effect_DirtWake
-dfbhd.exe	retail	Effect_DustBounce
-dfbhd.exe	retail	Effect_DustBounceF
-dfbhd.exe	retail	Effect_DustBounceS
-dfbhd.exe	retail	Effect_FireballOnly
-dfbhd.exe	retail	Effect_GiantExp
-dfbhd.exe	retail	Effect_HeloGroundHit
-dfbhd.exe	retail	Effect_LargeSplash
-dfbhd.exe	retail	Effect_ManFire
-dfbhd.exe	retail	Effect_ManFires
-dfbhd.exe	retail	Effect_MedSplash
-dfbhd.exe	retail	Effect_PDust_L
-dfbhd.exe	retail	Effect_PDust_M
-dfbhd.exe	retail	Effect_PDust_S
-dfbhd.exe	retail	Effect_RwDust
-dfbhd.exe	retail	Effect_RwGrass
-dfbhd.exe	retail	Effect_RwSand
-dfbhd.exe	retail	Effect_RwSnow
-dfbhd.exe	retail	Effect_RwWater
-dfbhd.exe	retail	Effect_ShipSmoke
-dfbhd.exe	retail	Effect_ShockWater
-dfbhd.exe	retail	Effect_ShockWaterBrdg
-dfbhd.exe	retail	Effect_SmlSplash
-dfbhd.exe	retail	Effect_SmokePuff
-dfbhd.exe	retail	Effect_TreeFoliageExp
-dfbhd.exe	retail	Effect_TreeWoodExp
-dfbhd.exe	retail	Effect_Type5Bubs
-dfbhd.exe	retail	Effect_Type6Bubs
-dfbhd.exe	retail	Effect_VexpL
-dfbhd.exe	retail	Effect_VexpM
-dfbhd.exe	retail	Effect_VexpS
-dfbhd.exe	retail	Effect_VexpSL
-dfbhd.exe	retail	Effect_WaterExp
-dfbhd.exe	retail	Effect_WaterSplash
-dfbhd.exe	retail	Effect_pover_bana
-dfbhd.exe	retail	Effect_pover_cact
-dfbhd.exe	retail	Effect_pover_cbls
-dfbhd.exe	retail	Effect_pover_mrsh
-dfbhd.exe	retail	Effect_pover_palm
-dfbhd.exe	retail	Effect_pover_pine
-dfbhd.exe	retail	Effect_pover_scrb
-dfbhd.exe	retail	Effect_pover_spin
-dfbhd.exe	retail	Effect_sboatwake
-dfbhd.exe	retail	Effect_sboatwakef
-dfbhd.exe	retail	Effect_snowmobilewake
 dfbhd.exe	retail	Emotes
 dfbhd.exe	retail	Ending MN2 Parse\n
 dfbhd.exe	retail	Epilog
@@ -1034,10 +809,7 @@ dfbhd.exe	retail	Error: Could not create Direct3D8 object\n
 dfbhd.exe	retail	Error: DirectX 8.1 not detected\n
 dfbhd.exe	retail	Error: GLib has already been initted\n
 dfbhd.exe	retail	Error: Unable to open EARLYERR.TXT
-dfbhd.exe	retail	Escape
 dfbhd.exe	retail	Events
-dfbhd.exe	retail	Exit Game
-dfbhd.exe	retail	Exit Mission
 dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
 dfbhd.exe	retail	Expected '{' got '%c' at line %d\n
 dfbhd.exe	retail	FACEANIM_AGGRESSIVE
@@ -1062,11 +834,6 @@ dfbhd.exe	retail	FARPPOSX
 dfbhd.exe	retail	FARPPOSY
 dfbhd.exe	retail	FARPSIZEX
 dfbhd.exe	retail	FARPSIZEY
-dfbhd.exe	retail	FARP_DONE
-dfbhd.exe	retail	FARP_INCDEC
-dfbhd.exe	retail	FARP_REPAIRDONE
-dfbhd.exe	retail	FARP_SELECT
-dfbhd.exe	retail	FARP_START
 dfbhd.exe	retail	FBALL
 dfbhd.exe	retail	FIELD
 dfbhd.exe	retail	FIELD "%s" %ld
@@ -1074,63 +841,23 @@ dfbhd.exe	retail	FILENAME
 dfbhd.exe	retail	FINAL_CAMP
 dfbhd.exe	retail	FINAL_MIS
 dfbhd.exe	retail	FLAGCARRIERKILLBONUS
-dfbhd.exe	retail	FLAG_DO_OT
-dfbhd.exe	retail	FLAG_DO_P
-dfbhd.exe	retail	FLAG_DO_T
-dfbhd.exe	retail	FLAG_PU_OT
-dfbhd.exe	retail	FLAG_PU_P
-dfbhd.exe	retail	FLAG_PU_T
-dfbhd.exe	retail	FLAG_SV_OT
-dfbhd.exe	retail	FLAG_SV_P
-dfbhd.exe	retail	FLAG_SV_T
-dfbhd.exe	retail	FLAG_VWIN_OT
-dfbhd.exe	retail	FLAG_VWIN_P
-dfbhd.exe	retail	FLAG_VWIN_T
-dfbhd.exe	retail	FLAG_VXDO_OT
-dfbhd.exe	retail	FLAG_VXDO_P
-dfbhd.exe	retail	FLAG_VXDO_T
-dfbhd.exe	retail	FLAG_VXPU_OT
-dfbhd.exe	retail	FLAG_VXPU_P
-dfbhd.exe	retail	FLAG_VXPU_T
-dfbhd.exe	retail	FLAG_VXSV_OT
-dfbhd.exe	retail	FLAG_VXSV_P
-dfbhd.exe	retail	FLAG_VXSV_T
-dfbhd.exe	retail	FLAG_WIN_OT
-dfbhd.exe	retail	FLAG_WIN_P
-dfbhd.exe	retail	FLAG_WIN_T
-dfbhd.exe	retail	FLAME_OFF
-dfbhd.exe	retail	FLAME_ON
-dfbhd.exe	retail	FLARE
 dfbhd.exe	retail	FOCALWIND
 dfbhd.exe	retail	FOCALWINDFORCEAGING
 dfbhd.exe	retail	FOLLOW_WP
 dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	FOREVEREMIT
 dfbhd.exe	retail	FRATRICIDE
-dfbhd.exe	retail	FS_DIRT_L
-dfbhd.exe	retail	FS_DIRT_R
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
 dfbhd.exe	retail	Failed to initialize...  (%8X)\n
 dfbhd.exe	retail	FastRope
 dfbhd.exe	retail	Fatal error loading particle definitions.
-dfbhd.exe	retail	Fire Missions
-dfbhd.exe	retail	Fire Weapon
-dfbhd.exe	retail	Fire Weapon 2
-dfbhd.exe	retail	Flashbang
-dfbhd.exe	retail	Flip Mouse
 dfbhd.exe	retail	Fog!!!: Player:%s
 dfbhd.exe	retail	Forced Permutation Match DC\n
 dfbhd.exe	retail	Forced Permutation Match DS\n
-dfbhd.exe	retail	Forward
-dfbhd.exe	retail	Forward
 dfbhd.exe	retail	Found valid display combination\n
 dfbhd.exe	retail	Fp_instruct
-dfbhd.exe	retail	FragGrenade
-dfbhd.exe	retail	FragGrenade
-dfbhd.exe	retail	Friendly Tags
-dfbhd.exe	retail	FrmSpecial
 dfbhd.exe	retail	Fullscreen
 dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
@@ -1139,11 +866,8 @@ dfbhd.exe	retail	GAMETYPE
 dfbhd.exe	retail	GAMETYPE "%s"
 dfbhd.exe	retail	GATEAPI
 dfbhd.exe	retail	GATEAPI Version 1.0.1
-dfbhd.exe	retail	GENERIC
 dfbhd.exe	retail	GETPLAYERLIST
 dfbhd.exe	retail	GFXFLIPRAND
-dfbhd.exe	retail	GF_SCOPE
-dfbhd.exe	retail	GF_SCOPE_ZERO
 dfbhd.exe	retail	GHWINIT_ERR
 dfbhd.exe	retail	GHWINIT_ERR_D3DVERSION
 dfbhd.exe	retail	GLASS
@@ -1216,7 +940,6 @@ dfbhd.exe	retail	GLASS4
 dfbhd.exe	retail	GLASS4
 dfbhd.exe	retail	GLASS4
 dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS_SMASH
 dfbhd.exe	retail	GLOBALWIND
 dfbhd.exe	retail	GOODCRC
 dfbhd.exe	retail	GPM CModel
@@ -1242,12 +965,10 @@ dfbhd.exe	retail	GROUND_COMBAT
 dfbhd.exe	retail	GROUND_DEAD
 dfbhd.exe	retail	GROUND_DYING
 dfbhd.exe	retail	GROUND_EVADE
-dfbhd.exe	retail	GROUND_FLARE
 dfbhd.exe	retail	GROUND_FOLLOWWP
 dfbhd.exe	retail	GROUND_FORMATION
 dfbhd.exe	retail	GROUND_PRETTY
 dfbhd.exe	retail	GROUND_RETURNTOBASE
-dfbhd.exe	retail	GS_20MMTAIL
 dfbhd.exe	retail	GSysClip
 dfbhd.exe	retail	GSysGray
 dfbhd.exe	retail	GTarget::GetSnapshot()   Error calling GetSurfaceLevel()\n
@@ -1262,13 +983,6 @@ dfbhd.exe	retail	GameOver
 dfbhd.exe	retail	GateTypeAbbrev
 dfbhd.exe	retail	Generic Error Strings
 dfbhd.exe	retail	GenuineIntel
-dfbhd.exe	retail	Ghost
-dfbhd.exe	retail	GroupAtt
-dfbhd.exe	retail	GroupHP
-dfbhd.exe	retail	GroupMax
-dfbhd.exe	retail	GroupMin
-dfbhd.exe	retail	GroupSpawn
-dfbhd.exe	retail	GtoWP
 dfbhd.exe	retail	Gunner
 dfbhd.exe	retail	HAND_CURSOR
 dfbhd.exe	retail	HAPPY
@@ -1285,7 +999,6 @@ dfbhd.exe	retail	HELO_LAND
 dfbhd.exe	retail	HELO_PRETTY
 dfbhd.exe	retail	HELO_RETURNTOBASE
 dfbhd.exe	retail	HELO_WINGMAN
-dfbhd.exe	retail	HELPTITLE
 dfbhd.exe	retail	HMCRC
 dfbhd.exe	retail	HOURGLASS_CURSOR
 dfbhd.exe	retail	HUDAGLBRX
@@ -1397,12 +1110,7 @@ dfbhd.exe	retail	Hat_left
 dfbhd.exe	retail	Hat_right
 dfbhd.exe	retail	Hat_up
 dfbhd.exe	retail	Hellfirecount
-dfbhd.exe	retail	Help Map Screen
-dfbhd.exe	retail	Help Screen
-dfbhd.exe	retail	Hide Gun
 dfbhd.exe	retail	Highest
-dfbhd.exe	retail	Hud Detail
-dfbhd.exe	retail	Hud On/Off
 dfbhd.exe	retail	HudNz
 dfbhd.exe	retail	HudScn
 dfbhd.exe	retail	Hud_Malfunction
@@ -1421,15 +1129,6 @@ dfbhd.exe	retail	IMAGEFACE_M07
 dfbhd.exe	retail	IMAGEFACE_M08
 dfbhd.exe	retail	IMAGEFACE_M09
 dfbhd.exe	retail	IMAGEFADE
-dfbhd.exe	retail	IMP_CMNCHE_GRND
-dfbhd.exe	retail	IMP_DEBLRG_LAND
-dfbhd.exe	retail	IMP_DEBLRG_WATER
-dfbhd.exe	retail	IMP_DEBMED_LAND
-dfbhd.exe	retail	IMP_DEBMED_WATER
-dfbhd.exe	retail	IMP_DEBSML_LAND
-dfbhd.exe	retail	IMP_DEBSML_WATER
-dfbhd.exe	retail	IMP_ROTOR_THING
-dfbhd.exe	retail	IMP_VCL_DROP
 dfbhd.exe	retail	INDEX_
 dfbhd.exe	retail	INFINITE
 dfbhd.exe	retail	INFORMATION
@@ -1447,8 +1146,6 @@ dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	Impac22b.fnt
 dfbhd.exe	retail	Impac38b.fnt
 dfbhd.exe	retail	Imposter!!!: Player:%s
-dfbhd.exe	retail	Increment Scope Zero
-dfbhd.exe	retail	Increment Scope Zero
 dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
 dfbhd.exe	retail	Internal assembler error! %d
@@ -1461,18 +1158,15 @@ dfbhd.exe	retail	Item Defs
 dfbhd.exe	retail	Item Names
 dfbhd.exe	retail	Item Static:\t%10s %s\n
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
-dfbhd.exe	retail	Items.def
 dfbhd.exe	retail	Items: item memory expanded, allocated %i, used %i
 dfbhd.exe	retail	JOINUNIT
 dfbhd.exe	retail	JOYBUTTON
 dfbhd.exe	retail	KNIFEKILLBONUS
 dfbhd.exe	retail	KeyPress
-dfbhd.exe	retail	Knife
 dfbhd.exe	retail	L1 chip cache: %iK/%iK (code/data)\nL2 chip cache: %iK
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_CHARACTERTYPE
 dfbhd.exe	retail	LABEL_GRENADE
-dfbhd.exe	retail	LANDMINE
 dfbhd.exe	retail	LBUTTON_CTRLREG=
 dfbhd.exe	retail	LEAVEUNIT
 dfbhd.exe	retail	LETTERBOX
@@ -1509,33 +1203,19 @@ dfbhd.exe	retail	L_HPCM
 dfbhd.exe	retail	L_HPHF
 dfbhd.exe	retail	L_NONE
 dfbhd.exe	retail	Landable
-dfbhd.exe	retail	Last Game
-dfbhd.exe	retail	Last_move
-dfbhd.exe	retail	Lean/Roll Left
-dfbhd.exe	retail	Lean/Roll Right
 dfbhd.exe	retail	LeaveCorpse
 dfbhd.exe	retail	Letterbox
-dfbhd.exe	retail	Lights
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linked
 dfbhd.exe	retail	LoadDebugRuntime
 dfbhd.exe	retail	Loading '%s'\n
 dfbhd.exe	retail	LoadingText
-dfbhd.exe	retail	Loadout Menu
 dfbhd.exe	retail	Loadscrn
-dfbhd.exe	retail	Lock Game
 dfbhd.exe	retail	LodStorageStream
-dfbhd.exe	retail	Look Pitch
-dfbhd.exe	retail	LookDown
-dfbhd.exe	retail	LookUp
 dfbhd.exe	retail	LoseConditions
 dfbhd.exe	retail	MAINTAIN_SPEED
-dfbhd.exe	retail	MARKER
-dfbhd.exe	retail	MBBRIEF
 dfbhd.exe	retail	MEDICSAVE
-dfbhd.exe	retail	MEDIC_KIT_USE
-dfbhd.exe	retail	MEDIC_REQUEST
 dfbhd.exe	retail	MEETS_REQUIREMENTS
 dfbhd.exe	retail	MEINMYZONEKILLBONUS
 dfbhd.exe	retail	MEINTHEIRZONEKILLBONUS
@@ -1556,18 +1236,12 @@ dfbhd.exe	retail	MMX/3DNow/SIMD: %i/%i/%i
 dfbhd.exe	retail	MNU_POST: Unable to initialize menu system
 dfbhd.exe	retail	MOUSE_IN_CTRLREG=
 dfbhd.exe	retail	MOVECAMERA
-dfbhd.exe	retail	MOVEMENT
 dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n
 dfbhd.exe	retail	MPSCREENKEYS
 dfbhd.exe	retail	MS Sans Serif
-dfbhd.exe	retail	MWHLDN
-dfbhd.exe	retail	MWHLUP
 dfbhd.exe	retail	Marie Curie: Player:%s 
 dfbhd.exe	retail	Medic
-dfbhd.exe	retail	MedicRequest
-dfbhd.exe	retail	Medpack
-dfbhd.exe	retail	Medpack
 dfbhd.exe	retail	MemMgr Base
 dfbhd.exe	retail	Memory allocation failed
 dfbhd.exe	retail	Memory:    Physical:  %4iMb  (%iMb available)\n
@@ -1578,7 +1252,6 @@ dfbhd.exe	retail	Missile
 dfbhd.exe	retail	Missing 3di(s) from %s/n
 dfbhd.exe	retail	Missing ENDIF
 dfbhd.exe	retail	Missing Parameter
-dfbhd.exe	retail	Mission Dialog
 dfbhd.exe	retail	Mission Names
 dfbhd.exe	retail	Mission is too large
 dfbhd.exe	retail	Model Count - Sys SegTangent:  %ld\n
@@ -1593,17 +1266,14 @@ dfbhd.exe	retail	Model Count - Vid Segmented2:  %ld\n
 dfbhd.exe	retail	Model Count - Vid SkinTangent: %ld\n
 dfbhd.exe	retail	Model Count - Vid Skinned Old: %ld\n
 dfbhd.exe	retail	Model Count - Vid Skinned:     %ld\n
-dfbhd.exe	retail	Mouse Scale
 dfbhd.exe	retail	Move Camera
 dfbhd.exe	retail	Movecb
 dfbhd.exe	retail	Multilight workaround enabled\n
 dfbhd.exe	retail	Multipass workaround enabled\n
 dfbhd.exe	retail	NEVERAGE
-dfbhd.exe	retail	NEW_GOAL
 dfbhd.exe	retail	NIGHT
 dfbhd.exe	retail	NORMAL
 dfbhd.exe	retail	NOTHING_SUITABLE
-dfbhd.exe	retail	NOVALOGIC
 dfbhd.exe	retail	NOVISNOUPDATE
 dfbhd.exe	retail	NO_3DCARDS
 dfbhd.exe	retail	NO_ACTION
@@ -1644,16 +1314,7 @@ dfbhd.exe	retail	NUMTHEMINFLAGZONEKILLS
 dfbhd.exe	retail	NUMTHEMINMYZONEKILLS
 dfbhd.exe	retail	NUMTHEMINTHEIRZONEKILLS
 dfbhd.exe	retail	NUMTHEMINZONEKILLS
-dfbhd.exe	retail	NV_OFF
-dfbhd.exe	retail	NV_ON
 dfbhd.exe	retail	NWBrowser
-dfbhd.exe	retail	N_CAR15
-dfbhd.exe	retail	N_CAR15
-dfbhd.exe	retail	N_CLAYMORE
-dfbhd.exe	retail	N_GRENADEFB
-dfbhd.exe	retail	N_GRENADESM
-dfbhd.exe	retail	N_colt45
-dfbhd.exe	retail	N_colt45
 dfbhd.exe	retail	NearAtMax
 dfbhd.exe	retail	NearBlind
 dfbhd.exe	retail	NearCoward
@@ -1674,12 +1335,8 @@ dfbhd.exe	retail	NearTSSN
 dfbhd.exe	retail	NearTeam
 dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
-dfbhd.exe	retail	Net Delay
 dfbhd.exe	retail	Neutral/Green
-dfbhd.exe	retail	Next Flag
-dfbhd.exe	retail	Next Waypoint
 dfbhd.exe	retail	Night
-dfbhd.exe	retail	Night Vision
 dfbhd.exe	retail	No Mem
 dfbhd.exe	retail	No Name Loaded
 dfbhd.exe	retail	No Recv
@@ -1697,40 +1354,19 @@ dfbhd.exe	retail	NoTarget
 dfbhd.exe	retail	NoTool
 dfbhd.exe	retail	NoWeapon
 dfbhd.exe	retail	Nobody has requested you to join their unit yet.
-dfbhd.exe	retail	NodeEditor
-dfbhd.exe	retail	Nodes
 dfbhd.exe	retail	Normal
 dfbhd.exe	retail	Not Detected
 dfbhd.exe	retail	Num CPU's: %i
-dfbhd.exe	retail	OCV_BAYCLOSED
-dfbhd.exe	retail	OCV_BAYDMG
-dfbhd.exe	retail	OCV_BAYOPEN
-dfbhd.exe	retail	OCV_CANNONDMG
-dfbhd.exe	retail	OCV_ENGINESDMG
-dfbhd.exe	retail	OCV_FANTAILDMG
-dfbhd.exe	retail	OCV_GEARDMG
-dfbhd.exe	retail	OCV_GEARDOWN
-dfbhd.exe	retail	OCV_GEARUP
-dfbhd.exe	retail	OCV_MISSILEDMG
-dfbhd.exe	retail	OCV_PASSWAYPNT
-dfbhd.exe	retail	OCV_ROCKETDMG
-dfbhd.exe	retail	OCV_ROTORDMG
-dfbhd.exe	retail	OCV_TADSDMG
-dfbhd.exe	retail	OCV_TARGETINGDMG
 dfbhd.exe	retail	ONEFRAME
 dfbhd.exe	retail	ONMYDEATH
 dfbhd.exe	retail	ORBIT
 dfbhd.exe	retail	ORGANIC
-dfbhd.exe	retail	ORGANIC
 dfbhd.exe	retail	OS: NT %i.%i, %s
 dfbhd.exe	retail	OS: Windows %i.%i, %s
-dfbhd.exe	retail	OTHER
-dfbhd.exe	retail	Objectives
 dfbhd.exe	retail	Out of IF space
 dfbhd.exe	retail	Out of num space
 dfbhd.exe	retail	Out of string space
 dfbhd.exe	retail	Over Buffersize
-dfbhd.exe	retail	Overlays
 dfbhd.exe	retail	PAUSETICKS
 dfbhd.exe	retail	PCX Image
 dfbhd.exe	retail	PCX NAME
@@ -1738,58 +1374,27 @@ dfbhd.exe	retail	PFF ENTRIES
 dfbhd.exe	retail	PFF STRUCT
 dfbhd.exe	retail	PFoil
 dfbhd.exe	retail	PLANE
-dfbhd.exe	retail	PLAYER
-dfbhd.exe	retail	PLAYER
 dfbhd.exe	retail	PLAY_BINK
-dfbhd.exe	retail	PN_AT4
-dfbhd.exe	retail	PN_AT4
-dfbhd.exe	retail	PN_GRENADEFB
-dfbhd.exe	retail	PN_GRENADEFB
-dfbhd.exe	retail	PN_GRENADEFB
-dfbhd.exe	retail	PN_GRENADEHE
-dfbhd.exe	retail	PN_GRENADEHE
-dfbhd.exe	retail	PN_GRENADESM
-dfbhd.exe	retail	PN_GRENADESM
-dfbhd.exe	retail	PN_GRENADESM
-dfbhd.exe	retail	PN_KNIFE
-dfbhd.exe	retail	PN_KNIFE
 dfbhd.exe	retail	POSITIONINTERPOLATE
 dfbhd.exe	retail	POSITIONRELATIVE
 dfbhd.exe	retail	POSTIPADDRESS
 dfbhd.exe	retail	POSTIPPORT
-dfbhd.exe	retail	POWERUP
 dfbhd.exe	retail	PREPARE_FOR_RESTEST
 dfbhd.exe	retail	PRE_CONNECTED
 dfbhd.exe	retail	PRE_VERIFYING
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
-dfbhd.exe	retail	PROMOTION
 dfbhd.exe	retail	PSPATTEMPT
 dfbhd.exe	retail	PSPTAKEOVER
-dfbhd.exe	retail	PSP_LOST
-dfbhd.exe	retail	PSP_LOSTVX
-dfbhd.exe	retail	PSP_THREATVX_OT
-dfbhd.exe	retail	PSP_THREAT_OT
-dfbhd.exe	retail	PSP_THREAT_T
-dfbhd.exe	retail	PSP_WIN
 dfbhd.exe	retail	PUBPCID
-dfbhd.exe	retail	PUP_EMPTY
-dfbhd.exe	retail	PU_CSCREEN_BUTN
-dfbhd.exe	retail	PU_CSCREEN_CLOSE
-dfbhd.exe	retail	PU_CSCREEN_OPEN
-dfbhd.exe	retail	PU_EXIT_CONFIRM
-dfbhd.exe	retail	PU_STATMESSAGE
 dfbhd.exe	retail	Page File Mem: %iK
 dfbhd.exe	retail	Parent
 dfbhd.exe	retail	Particle Effect Not Found! (%s)\n
 dfbhd.exe	retail	ParticleDef
 dfbhd.exe	retail	ParticlePage&%d%d
-dfbhd.exe	retail	Pause Game
-dfbhd.exe	retail	Pause Game2
 dfbhd.exe	retail	Pcx loadimage
 dfbhd.exe	retail	PcxWork
 dfbhd.exe	retail	PeopleNames
 dfbhd.exe	retail	Physical Mem: %iK
-dfbhd.exe	retail	Pitch
 dfbhd.exe	retail	Player #%ld "%s" already in ban list.
 dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
 dfbhd.exe	retail	Player #%ld "%s" has invited player #%ld "%s" to join your unit.
@@ -1805,13 +1410,10 @@ dfbhd.exe	retail	Player #%ld not used.
 dfbhd.exe	retail	Player #%ld out of range.
 dfbhd.exe	retail	Player #%ld's PCID is not known.
 dfbhd.exe	retail	Player %s(%d.%d.%d.%d) (CID = %d CHID = %d) was punted from mission %s for %s\nPlayer CRC = %X, Server CRC = %X, Filename = %s
-dfbhd.exe	retail	Player %s(%d.%d.%d.%d) was punted from mission %s for %s on %s
-dfbhd.exe	retail	Player CRC = %X, Server CRC = %X, Filename = %s\n\n
 dfbhd.exe	retail	Player number %ld doesn't exist.
 dfbhd.exe	retail	Player number %ld not used.
 dfbhd.exe	retail	Player number %ld out of range.
 dfbhd.exe	retail	PlayerControl
-dfbhd.exe	retail	PlayerList
 dfbhd.exe	retail	PlayerRemovedCB(): Unable to find player!?
 dfbhd.exe	retail	PolyTrn Charmap
 dfbhd.exe	retail	PolyTrn Depth
@@ -1828,13 +1430,8 @@ dfbhd.exe	retail	Polytrn
 dfbhd.exe	retail	Post Menu
 dfbhd.exe	retail	PowerUp Defs
 dfbhd.exe	retail	Powerup
-dfbhd.exe	retail	Primary
 dfbhd.exe	retail	Priority
 dfbhd.exe	retail	Program Error
-dfbhd.exe	retail	Prone
-dfbhd.exe	retail	Prone
-dfbhd.exe	retail	Punt CRC
-dfbhd.exe	retail	Punt Log
 dfbhd.exe	retail	Quadratic
 dfbhd.exe	retail	RANK_CO
 dfbhd.exe	retail	RANK_LTCO
@@ -1847,43 +1444,25 @@ dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	RATE=
 dfbhd.exe	retail	RC_FIRE
 dfbhd.exe	retail	RECOMMENDATION
-dfbhd.exe	retail	REQUESTDENIED
-dfbhd.exe	retail	REQUESTOK
 dfbhd.exe	retail	RESOLUTION_TEST
 dfbhd.exe	retail	RESOLUTION_TEST_COMPLETE
 dfbhd.exe	retail	RESOLUTION_TEST_FAILED
 dfbhd.exe	retail	RESOLUTION_TEST_PASSED
 dfbhd.exe	retail	REVIVE
-dfbhd.exe	retail	ROCKET
-dfbhd.exe	retail	ROCK_L
-dfbhd.exe	retail	ROCK_M
-dfbhd.exe	retail	ROCK_S
 dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	RUNNING_WIN2K
-dfbhd.exe	retail	Radar Zoom In
-dfbhd.exe	retail	Radar Zoom Out
 dfbhd.exe	retail	Ranger
-dfbhd.exe	retail	Recent Messages
-dfbhd.exe	retail	Red Talk
 dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	ReflectRamp
 dfbhd.exe	retail	Relative
-dfbhd.exe	retail	Reload
 dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	Removed player #%ld "%s" from ban list.
-dfbhd.exe	retail	Repeat Command
-dfbhd.exe	retail	Reset Game
-dfbhd.exe	retail	Restart Mission
-dfbhd.exe	retail	Restore Camera
 dfbhd.exe	retail	Reverb
-dfbhd.exe	retail	Right
 dfbhd.exe	retail	Robot #%ld
 dfbhd.exe	retail	RotorSpinDnTime
 dfbhd.exe	retail	RotorSpinUpTime
 dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
-dfbhd.exe	retail	Rudder
-dfbhd.exe	retail	Rudder
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	S: %ld    C:%ld
@@ -1899,29 +1478,10 @@ dfbhd.exe	retail	SCORE_SAVES_LEFT
 dfbhd.exe	retail	SCORE_TITLE
 dfbhd.exe	retail	SCROLL_RATE
 dfbhd.exe	retail	SELECT_DEVICE
-dfbhd.exe	retail	SERVER
 dfbhd.exe	retail	SERVERNAME
-dfbhd.exe	retail	SHIP_CREAK
-dfbhd.exe	retail	SHIP_CRUSH
-dfbhd.exe	retail	SHIP_FIREALARM
-dfbhd.exe	retail	SHIP_GNRLALARM
-dfbhd.exe	retail	SHIP_GONE
-dfbhd.exe	retail	SHIP_GURGLE
-dfbhd.exe	retail	SHIP_HEEL
-dfbhd.exe	retail	SHIP_HORN
-dfbhd.exe	retail	SHIP_WATERFLOW
-dfbhd.exe	retail	SHIP_WATERSUCK
 dfbhd.exe	retail	SHOTFIRED
 dfbhd.exe	retail	SHOWUNIT
 dfbhd.exe	retail	SHOWUNITS
-dfbhd.exe	retail	SHSM_CREAK
-dfbhd.exe	retail	SHSM_CRUSH
-dfbhd.exe	retail	SHSM_GONE
-dfbhd.exe	retail	SHSM_GURGLE
-dfbhd.exe	retail	SHSM_HEEL
-dfbhd.exe	retail	SHSM_WATERFLOW
-dfbhd.exe	retail	SHSM_WATERSUCK
-dfbhd.exe	retail	SIDEWINDER
 dfbhd.exe	retail	SIGNEDROTATIONS
 dfbhd.exe	retail	SLOT=
 dfbhd.exe	retail	SMIRK
@@ -1931,12 +1491,10 @@ dfbhd.exe	retail	SNIPERSKILLKILLBONUSMIN
 dfbhd.exe	retail	SNIPERSKILLKILLDISTANCEMAX
 dfbhd.exe	retail	SNIPERSKILLKILLDISTANCEMIN
 dfbhd.exe	retail	SOFTWARE\\Microsoft\\Direct3D
-dfbhd.exe	retail	SPGOAL_PU
 dfbhd.exe	retail	SPOS1
 dfbhd.exe	retail	SPOS2
 dfbhd.exe	retail	SS%0.5d.pcx
 dfbhd.exe	retail	SS%0.5d.tga
-dfbhd.exe	retail	SS2SSN
 dfbhd.exe	retail	SSAudio1
 dfbhd.exe	retail	SSAudio2
 dfbhd.exe	retail	SSAudio3
@@ -1948,16 +1506,7 @@ dfbhd.exe	retail	SSFallDead
 dfbhd.exe	retail	SSFootWater
 dfbhd.exe	retail	SSLFootGND
 dfbhd.exe	retail	SSLFootOBJ
-dfbhd.exe	retail	SSNAtt
-dfbhd.exe	retail	SSNHP
-dfbhd.exe	retail	SSNMax
-dfbhd.exe	retail	SSNMin
-dfbhd.exe	retail	SSNSpawn
-dfbhd.exe	retail	SSNanim
 dfbhd.exe	retail	SSNightDead
-dfbhd.exe	retail	SSNradio
-dfbhd.exe	retail	SSNtoWP
-dfbhd.exe	retail	SSNwave
 dfbhd.exe	retail	SSRFootGND
 dfbhd.exe	retail	SSRFootOBJ
 dfbhd.exe	retail	START
@@ -1965,7 +1514,6 @@ dfbhd.exe	retail	START=
 dfbhd.exe	retail	START_MISSION
 dfbhd.exe	retail	STATE_END_OF_LIST
 dfbhd.exe	retail	STATIC
-dfbhd.exe	retail	STINGER
 dfbhd.exe	retail	STRCLI01
 dfbhd.exe	retail	STRCLI02
 dfbhd.exe	retail	STRCLI04
@@ -1974,12 +1522,6 @@ dfbhd.exe	retail	STRCLI06
 dfbhd.exe	retail	STRCLI07
 dfbhd.exe	retail	STRCLI08
 dfbhd.exe	retail	STRCLI09
-dfbhd.exe	retail	STRCLI11
-dfbhd.exe	retail	STRCLI12
-dfbhd.exe	retail	STRCLI13
-dfbhd.exe	retail	STRCLI14
-dfbhd.exe	retail	STRCLI15
-dfbhd.exe	retail	STRCLI16
 dfbhd.exe	retail	STRCLI17
 dfbhd.exe	retail	STRCLI18
 dfbhd.exe	retail	STRCLI19
@@ -2154,8 +1696,6 @@ dfbhd.exe	retail	STROVER_ENDGAMECOND_ZONETIME
 dfbhd.exe	retail	STROVER_FLAGCARRIER
 dfbhd.exe	retail	STROVER_GAMETYPE
 dfbhd.exe	retail	STROVER_KILLLIST
-dfbhd.exe	retail	STROVER_LOADGAME
-dfbhd.exe	retail	STROVER_LOADGAMEFAIL
 dfbhd.exe	retail	STROVER_MAXPLAYERSALLOWED
 dfbhd.exe	retail	STROVER_MEDICTIMER
 dfbhd.exe	retail	STROVER_MISSIONNAME
@@ -2246,7 +1786,6 @@ dfbhd.exe	retail	STRSRV_MEDREQ
 dfbhd.exe	retail	STRWINCOND%03i
 dfbhd.exe	retail	STRWINDIRECTIVE%03i
 dfbhd.exe	retail	STRWINMSG%03i
-dfbhd.exe	retail	STRWPNAME%03i
 dfbhd.exe	retail	STRWPNAMEARMORY
 dfbhd.exe	retail	STRWPNAMEFLAG
 dfbhd.exe	retail	STRWPNAMEFLAGBAY
@@ -2254,38 +1793,22 @@ dfbhd.exe	retail	STRWPNAMETARGET
 dfbhd.exe	retail	STR_ITM%04i
 dfbhd.exe	retail	STR_VC%02iM%02i
 dfbhd.exe	retail	SUICIDE
-dfbhd.exe	retail	SURFACE_BREATH
-dfbhd.exe	retail	SURFACE_GASP
-dfbhd.exe	retail	SURFACE_WTR
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	SYSDUMP.TXT saved
-dfbhd.exe	retail	SYSOP
-dfbhd.exe	retail	SYSTEM
 dfbhd.exe	retail	SYSTEM: %s Alloced mem for %d particles
 dfbhd.exe	retail	SYSTEM: %s could not alloc mem for %d particles
 dfbhd.exe	retail	S_HPCM
 dfbhd.exe	retail	S_HPHF
 dfbhd.exe	retail	S_NONE
-dfbhd.exe	retail	Save Game
-dfbhd.exe	retail	Save Scores
 dfbhd.exe	retail	Save Scores: Off
 dfbhd.exe	retail	Save Scores: On
-dfbhd.exe	retail	Scope Scale
 dfbhd.exe	retail	Score
-dfbhd.exe	retail	Screen Shot
-dfbhd.exe	retail	Script Report
-dfbhd.exe	retail	Server Screen
 dfbhd.exe	retail	ServerCTA
 dfbhd.exe	retail	ServerGameOverStats
 dfbhd.exe	retail	Shaky
-dfbhd.exe	retail	Show Score
 dfbhd.exe	retail	Show_Ticks
-dfbhd.exe	retail	Sidearm
-dfbhd.exe	retail	Sights Dot Size
 dfbhd.exe	retail	SineWave
 dfbhd.exe	retail	Sky!!!: Player:%s
-dfbhd.exe	retail	SmokeGrenade
-dfbhd.exe	retail	SmokeGrenade
 dfbhd.exe	retail	Snap Buffer for PCX ss
 dfbhd.exe	retail	Snap Buffer for TGA ss
 dfbhd.exe	retail	Sniper_Clear()\n
@@ -2296,36 +1819,25 @@ dfbhd.exe	retail	Speedhack...fire.  Player:%s Percent:%ld%% > %ld%% serverDelta:
 dfbhd.exe	retail	SquadSSN
 dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
-dfbhd.exe	retail	Stand
-dfbhd.exe	retail	Stand
 dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	Stateplate
 dfbhd.exe	retail	StaticVB workaround enabled\n
 dfbhd.exe	retail	Stats%03ld.txt
 dfbhd.exe	retail	Stingercount
-dfbhd.exe	retail	Strafe
-dfbhd.exe	retail	StrafeLeft
-dfbhd.exe	retail	StrafeLeft
-dfbhd.exe	retail	StrafeRight
-dfbhd.exe	retail	StrafeRight
 dfbhd.exe	retail	Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n
 dfbhd.exe	retail	System Information
 dfbhd.exe	retail	TARGET
 dfbhd.exe	retail	TEAM%03i
-dfbhd.exe	retail	TEAMMATE
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
-dfbhd.exe	retail	TEXT_END
 dfbhd.exe	retail	TEXT_POINT
 dfbhd.exe	retail	THEMINMYZONEKILLBONUS
 dfbhd.exe	retail	THEMINTHEIRZONEKILLBONUS
 dfbhd.exe	retail	THEMINZONEKILLBONUS
 dfbhd.exe	retail	THEN without IF
-dfbhd.exe	retail	THUNDER
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
-dfbhd.exe	retail	TIRE_SKID
 dfbhd.exe	retail	TITLE
 dfbhd.exe	retail	TKOTH
 dfbhd.exe	retail	TOPALIGN
@@ -2337,30 +1849,7 @@ dfbhd.exe	retail	TOPRED
 dfbhd.exe	retail	TOPVIOLET
 dfbhd.exe	retail	TOPYELLOW
 dfbhd.exe	retail	TOP_Y
-dfbhd.exe	retail	TO_CROUCH
-dfbhd.exe	retail	TO_PRONE
-dfbhd.exe	retail	TO_STAND
 dfbhd.exe	retail	TRAIN
-dfbhd.exe	retail	TSD_CEMENT
-dfbhd.exe	retail	TSD_CLOTH
-dfbhd.exe	retail	TSD_DIRT
-dfbhd.exe	retail	TSD_FLESH
-dfbhd.exe	retail	TSD_FOLIAGE
-dfbhd.exe	retail	TSD_GLASS
-dfbhd.exe	retail	TSD_GRASS
-dfbhd.exe	retail	TSD_HMETAL
-dfbhd.exe	retail	TSD_ICE
-dfbhd.exe	retail	TSD_METAL
-dfbhd.exe	retail	TSD_MUD
-dfbhd.exe	retail	TSD_NULL
-dfbhd.exe	retail	TSD_PACKEDDIRT
-dfbhd.exe	retail	TSD_QUICKSAND
-dfbhd.exe	retail	TSD_RAILROAD
-dfbhd.exe	retail	TSD_SAND
-dfbhd.exe	retail	TSD_SNOW
-dfbhd.exe	retail	TSD_STONE
-dfbhd.exe	retail	TSD_UNDERWATER
-dfbhd.exe	retail	TSD_WOOD
 dfbhd.exe	retail	TSDicon.tga
 dfbhd.exe	retail	TXTWD_ACCESSORY
 dfbhd.exe	retail	TXTWD_GRENADE1COUNT
@@ -2376,11 +1865,9 @@ dfbhd.exe	retail	TableDef
 dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Taking Snapshot\n
 dfbhd.exe	retail	Target
-dfbhd.exe	retail	Team Chat
 dfbhd.exe	retail	Team Names
 dfbhd.exe	retail	Team: %s
 dfbhd.exe	retail	TeamOrders
-dfbhd.exe	retail	Teammate Commands Menu
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Tenth
 dfbhd.exe	retail	Terrain!!!: Player:%s
@@ -2390,9 +1877,6 @@ dfbhd.exe	retail	Text Fade
 dfbhd.exe	retail	There are no units created on your team.
 dfbhd.exe	retail	This Demo version has expired.
 dfbhd.exe	retail	TimeOfDay
-dfbhd.exe	retail	ToSpecial
-dfbhd.exe	retail	Toggle Item
-dfbhd.exe	retail	Toggle Scope
 dfbhd.exe	retail	Too many decorations %i (max is %i)
 dfbhd.exe	retail	Too many items %i (max is %i)
 dfbhd.exe	retail	Too many markers %i (max is %i)
@@ -2404,13 +1888,10 @@ dfbhd.exe	retail	Tried to fire NULL wpn, %i
 dfbhd.exe	retail	Triggered Text
 dfbhd.exe	retail	Triggers
 dfbhd.exe	retail	Tristrip workaround enabled\n
-dfbhd.exe	retail	TurnLeft
-dfbhd.exe	retail	TurnRight
 dfbhd.exe	retail	UNBAN
 dfbhd.exe	retail	UNBAN only works in novaworld multiplayer games.
 dfbhd.exe	retail	UNITCHAT
 dfbhd.exe	retail	UNITHELP
-dfbhd.exe	retail	UNKNOWN
 dfbhd.exe	retail	UNRESOLVED: EFFDEF %s missing PARDEF %s
 dfbhd.exe	retail	UNRESOLVED: missing TBLDEF %s
 dfbhd.exe	retail	USEPARENTALPHA
@@ -2441,7 +1922,6 @@ dfbhd.exe	retail	Unit #%ld "%s" has invited you to join.
 dfbhd.exe	retail	Unit #%ld doesn't exist.
 dfbhd.exe	retail	Unit (#%ld): "%s" (%ld member(s))
 dfbhd.exe	retail	Unit commands:
-dfbhd.exe	retail	Unknown
 dfbhd.exe	retail	Unknown '%s'
 dfbhd.exe	retail	Unknown FX_
 dfbhd.exe	retail	Unknown Soundset
@@ -2455,7 +1935,6 @@ dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Usage:  DIRTYUPSTREAM [ PRE | POST | 0....5 ]
 dfbhd.exe	retail	Usage:  UNBAN <player number>
 dfbhd.exe	retail	UseGun
-dfbhd.exe	retail	UseItem
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	Used up ammo def slots
 dfbhd.exe	retail	V# too big
@@ -2477,93 +1956,40 @@ dfbhd.exe	retail	VERTICAL_SPACE
 dfbhd.exe	retail	VIDEO_CARD_LIST
 dfbhd.exe	retail	VIDEO_TEST
 dfbhd.exe	retail	VOODOO3\n
-dfbhd.exe	retail	VX_BERZERKER
-dfbhd.exe	retail	VX_BERZERKER_NEUT
-dfbhd.exe	retail	VX_WARN_NEUT
-dfbhd.exe	retail	VX_WARN_TEAM
 dfbhd.exe	retail	ValidateDisplayMode:  device:%ld   %ldx%ld  %s\n
 dfbhd.exe	retail	ValidatePixelShader
 dfbhd.exe	retail	ValidateVertexShader
-dfbhd.exe	retail	Verbose
 dfbhd.exe	retail	Vidtest
 dfbhd.exe	retail	Violet
 dfbhd.exe	retail	WANDER
-dfbhd.exe	retail	WATER_GAG
-dfbhd.exe	retail	WEAPONS
 dfbhd.exe	retail	WEAPON_FAST
 dfbhd.exe	retail	WEAPON_PITCHLOCKED
 dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
 dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
-dfbhd.exe	retail	WHEEL
 dfbhd.exe	retail	WHOIS
 dfbhd.exe	retail	WINGMANMENU
-dfbhd.exe	retail	WING_FOLLOWENG
-dfbhd.exe	retail	WING_FOLLOWEVD
-dfbhd.exe	retail	WING_MYTARGET
-dfbhd.exe	retail	WING_PATROL
-dfbhd.exe	retail	WING_ROGER
-dfbhd.exe	retail	WING_ROGER
-dfbhd.exe	retail	WING_RTB
-dfbhd.exe	retail	WIN_WHOOSH
 dfbhd.exe	retail	WPIndctr.tga
 dfbhd.exe	retail	WPN_20MM
 dfbhd.exe	retail	WPN_ARTY
-dfbhd.exe	retail	WPN_CAR15AUTO
-dfbhd.exe	retail	WPN_CAR15AUTO
-dfbhd.exe	retail	WPN_CAR15AUTO
-dfbhd.exe	retail	WPN_CAR15M203HE
-dfbhd.exe	retail	WPN_FLARE
-dfbhd.exe	retail	WPN_GRENADEHE
-dfbhd.exe	retail	WPN_HELLFIRE
-dfbhd.exe	retail	WPN_HYDRA70
 dfbhd.exe	retail	WPN_Hellfire
-dfbhd.exe	retail	WPN_KNIFE
-dfbhd.exe	retail	WPN_M16M203HE
-dfbhd.exe	retail	WPN_M21
-dfbhd.exe	retail	WPN_M60
-dfbhd.exe	retail	WPN_M9Beretta
-dfbhd.exe	retail	WPN_MEDPACK
-dfbhd.exe	retail	WPN_RemmingtonSG
-dfbhd.exe	retail	WPN_SATCHEL_DETONATOR
-dfbhd.exe	retail	WPN_STINGER
 dfbhd.exe	retail	WPN_Stinger
-dfbhd.exe	retail	WPN_colt45
-dfbhd.exe	retail	WPN_colt45
-dfbhd.exe	retail	WPNames
 dfbhd.exe	retail	WRONGMOD
 dfbhd.exe	retail	WacScript
 dfbhd.exe	retail	Warning! (ok to continue)
 dfbhd.exe	retail	Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\nYou may have to reduce video detail settings in the game in order to play the game.\r\nPlease refer to the README.TXT for more information.
 dfbhd.exe	retail	Water!!!: Player:%s
-dfbhd.exe	retail	Waypoint "%s" received from %s.
 dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	Weapon not found
 dfbhd.exe	retail	WepDes
 dfbhd.exe	retail	WinConditions
 dfbhd.exe	retail	Windowed
-dfbhd.exe	retail	Wingman1
-dfbhd.exe	retail	Wingman2
-dfbhd.exe	retail	Wingman3
-dfbhd.exe	retail	Wingman4
-dfbhd.exe	retail	Wingman5
-dfbhd.exe	retail	Wingman6
-dfbhd.exe	retail	Wingman7
-dfbhd.exe	retail	Wingman8
 dfbhd.exe	retail	XXMiddle
-dfbhd.exe	retail	XXMouse Whl Dn
-dfbhd.exe	retail	XXMouse Whl Up
-dfbhd.exe	retail	XXmouse 1
-dfbhd.exe	retail	XXmouse 2
-dfbhd.exe	retail	XXmouse 3
-dfbhd.exe	retail	XYZ.txt
 dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
 dfbhd.exe	retail	You do not belong to a unit.
 dfbhd.exe	retail	ZONEQUANTUM
-dfbhd.exe	retail	Zoom In
-dfbhd.exe	retail	Zoom Out
 dfbhd.exe	retail	[MEMMGR]\n
 dfbhd.exe	retail	[SYSMEM]\n
 dfbhd.exe	retail	[TEMPMEM]\n
@@ -2574,21 +2000,9 @@ dfbhd.exe	retail	_AITeamTaskAttackRoom
 dfbhd.exe	retail	_AITeamTaskAutoAttackRoom
 dfbhd.exe	retail	_AITeamTaskFollowLeader
 dfbhd.exe	retail	_DLGPTR
-dfbhd.exe	retail	_GRENADEFB
-dfbhd.exe	retail	_GRENADEFB
-dfbhd.exe	retail	_GRENADEHE
-dfbhd.exe	retail	_GRENADEHE
-dfbhd.exe	retail	_GRENADEHE
-dfbhd.exe	retail	_GRENADESM
-dfbhd.exe	retail	_GRENADESM
-dfbhd.exe	retail	_KNIFE
-dfbhd.exe	retail	_KNIFE
-dfbhd.exe	retail	_KNIFE
-dfbhd.exe	retail	_MEDPACK
 dfbhd.exe	retail	_PUNT.TXT
 dfbhd.exe	retail	_ParticleManager::InitGfx()  failed to create index buffer\n
 dfbhd.exe	retail	_ParticleManager::InitGfx()  failed to create vertex buffer\n
-dfbhd.exe	retail	_SATCHEL_CHARGE
 dfbhd.exe	retail	_VIDTEST.TXT
 dfbhd.exe	retail	_bias
 dfbhd.exe	retail	_crcfail.txt
@@ -2599,13 +2013,10 @@ dfbhd.exe	retail	a0.x can only appear once in an index expression
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	accessory
 dfbhd.exe	retail	action
-dfbhd.exe	retail	adarin
-dfbhd.exe	retail	adarout
 dfbhd.exe	retail	addat
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	additive
 dfbhd.exe	retail	addtime
-dfbhd.exe	retail	agazine
 dfbhd.exe	retail	age_adj
 dfbhd.exe	retail	ai_function
 dfbhd.exe	retail	ai_launch
@@ -2613,8 +2024,6 @@ dfbhd.exe	retail	ai_launcheffect
 dfbhd.exe	retail	aim_skill
 dfbhd.exe	retail	airtowr1
 dfbhd.exe	retail	alert
-dfbhd.exe	retail	alkblue
-dfbhd.exe	retail	alkred
 dfbhd.exe	retail	allammo
 dfbhd.exe	retail	alpha
 dfbhd.exe	retail	alpha_func
@@ -2622,247 +2031,26 @@ dfbhd.exe	retail	alpha_func\t= %s%s;\n
 dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
 dfbhd.exe	retail	ambient_rgb
-dfbhd.exe	retail	ameraDown
-dfbhd.exe	retail	ameraLeft
-dfbhd.exe	retail	ameraRestore
-dfbhd.exe	retail	ameraRight
-dfbhd.exe	retail	ameraUp
-dfbhd.exe	retail	ameraZoomIn
-dfbhd.exe	retail	ameraZoomOut
 dfbhd.exe	retail	ammo class error
 dfbhd.exe	retail	ammo.def
-dfbhd.exe	retail	ammo2tgt
 dfbhd.exe	retail	ammo_advancedrocket
 dfbhd.exe	retail	ammo_closeattack
 dfbhd.exe	retail	ammo_easyrocket
 dfbhd.exe	retail	ammo_marker3
-dfbhd.exe	retail	ammoarea
 dfbhd.exe	retail	ammoclass
 dfbhd.exe	retail	ammoclass_max_carry
 dfbhd.exe	retail	ammodef: error, effects transfer ammo num: %d, nume: %d
-dfbhd.exe	retail	ammorain
 dfbhd.exe	retail	anim for action found
-dfbhd.exe	retail	anim_attack
-dfbhd.exe	retail	anim_attack_2
-dfbhd.exe	retail	anim_attack_3
-dfbhd.exe	retail	anim_attack_4
-dfbhd.exe	retail	anim_burn
-dfbhd.exe	retail	anim_burn_2
-dfbhd.exe	retail	anim_burn_3
-dfbhd.exe	retail	anim_burn_4
-dfbhd.exe	retail	anim_climb
-dfbhd.exe	retail	anim_climb_down
-dfbhd.exe	retail	anim_climb_idle
-dfbhd.exe	retail	anim_climb_left
-dfbhd.exe	retail	anim_climb_right
-dfbhd.exe	retail	anim_climb_top
-dfbhd.exe	retail	anim_climb_up
-dfbhd.exe	retail	anim_cover_attack
-dfbhd.exe	retail	anim_cover_attack_2
-dfbhd.exe	retail	anim_cover_idle
-dfbhd.exe	retail	anim_cover_run
-dfbhd.exe	retail	anim_crawl_attack
-dfbhd.exe	retail	anim_crawl_die
-dfbhd.exe	retail	anim_crawl_forward
-dfbhd.exe	retail	anim_death
-dfbhd.exe	retail	anim_death_bullet
-dfbhd.exe	retail	anim_death_bullet_head_back
-dfbhd.exe	retail	anim_death_bullet_head_forward
-dfbhd.exe	retail	anim_death_bullet_head_left
-dfbhd.exe	retail	anim_death_bullet_head_right
-dfbhd.exe	retail	anim_death_bullet_hip_back
-dfbhd.exe	retail	anim_death_bullet_hip_forward
-dfbhd.exe	retail	anim_death_bullet_hip_left
-dfbhd.exe	retail	anim_death_bullet_hip_right
-dfbhd.exe	retail	anim_death_bullet_leftarm_back
-dfbhd.exe	retail	anim_death_bullet_leftarm_forward
-dfbhd.exe	retail	anim_death_bullet_leftarm_left
-dfbhd.exe	retail	anim_death_bullet_leftarm_right
-dfbhd.exe	retail	anim_death_bullet_leftcalf_back
-dfbhd.exe	retail	anim_death_bullet_leftcalf_forward
-dfbhd.exe	retail	anim_death_bullet_leftcalf_left
-dfbhd.exe	retail	anim_death_bullet_leftcalf_right
-dfbhd.exe	retail	anim_death_bullet_leftfoot_back
-dfbhd.exe	retail	anim_death_bullet_leftfoot_forward
-dfbhd.exe	retail	anim_death_bullet_leftfoot_left
-dfbhd.exe	retail	anim_death_bullet_leftfoot_right
-dfbhd.exe	retail	anim_death_bullet_lefthand_back
-dfbhd.exe	retail	anim_death_bullet_lefthand_forward
-dfbhd.exe	retail	anim_death_bullet_lefthand_left
-dfbhd.exe	retail	anim_death_bullet_lefthand_right
-dfbhd.exe	retail	anim_death_bullet_leftshoulder_back
-dfbhd.exe	retail	anim_death_bullet_leftshoulder_forward
-dfbhd.exe	retail	anim_death_bullet_leftshoulder_left
-dfbhd.exe	retail	anim_death_bullet_leftshoulder_right
-dfbhd.exe	retail	anim_death_bullet_leftthigh_back
-dfbhd.exe	retail	anim_death_bullet_leftthigh_forward
-dfbhd.exe	retail	anim_death_bullet_leftthigh_left
-dfbhd.exe	retail	anim_death_bullet_leftthigh_right
-dfbhd.exe	retail	anim_death_bullet_rightarm_back
-dfbhd.exe	retail	anim_death_bullet_rightarm_forward
-dfbhd.exe	retail	anim_death_bullet_rightarm_left
-dfbhd.exe	retail	anim_death_bullet_rightarm_right
-dfbhd.exe	retail	anim_death_bullet_rightcalf_back
-dfbhd.exe	retail	anim_death_bullet_rightcalf_forward
-dfbhd.exe	retail	anim_death_bullet_rightcalf_left
-dfbhd.exe	retail	anim_death_bullet_rightcalf_right
-dfbhd.exe	retail	anim_death_bullet_rightfoot_back
-dfbhd.exe	retail	anim_death_bullet_rightfoot_forward
-dfbhd.exe	retail	anim_death_bullet_rightfoot_left
-dfbhd.exe	retail	anim_death_bullet_rightfoot_right
-dfbhd.exe	retail	anim_death_bullet_righthand_back
-dfbhd.exe	retail	anim_death_bullet_righthand_forward
-dfbhd.exe	retail	anim_death_bullet_righthand_left
-dfbhd.exe	retail	anim_death_bullet_righthand_right
-dfbhd.exe	retail	anim_death_bullet_rightshoulder_back
-dfbhd.exe	retail	anim_death_bullet_rightshoulder_forward
-dfbhd.exe	retail	anim_death_bullet_rightshoulder_left
-dfbhd.exe	retail	anim_death_bullet_rightshoulder_right
-dfbhd.exe	retail	anim_death_bullet_rightthigh_back
-dfbhd.exe	retail	anim_death_bullet_rightthigh_forward
-dfbhd.exe	retail	anim_death_bullet_rightthigh_left
-dfbhd.exe	retail	anim_death_bullet_rightthigh_right
-dfbhd.exe	retail	anim_death_bullet_torso_back
-dfbhd.exe	retail	anim_death_bullet_torso_forward
-dfbhd.exe	retail	anim_death_bullet_torso_left
-dfbhd.exe	retail	anim_death_bullet_torso_right
-dfbhd.exe	retail	anim_death_drown
-dfbhd.exe	retail	anim_death_fire
-dfbhd.exe	retail	anim_death_grenade
-dfbhd.exe	retail	anim_death_grenade_back
-dfbhd.exe	retail	anim_death_grenade_forward
-dfbhd.exe	retail	anim_death_grenade_left
-dfbhd.exe	retail	anim_death_grenade_right
-dfbhd.exe	retail	anim_death_pungi
 dfbhd.exe	retail	anim_def
-dfbhd.exe	retail	anim_draggee
-dfbhd.exe	retail	anim_dragger_idle
-dfbhd.exe	retail	anim_dragger_walk
-dfbhd.exe	retail	anim_emote_1
-dfbhd.exe	retail	anim_emote_2
-dfbhd.exe	retail	anim_emote_3
-dfbhd.exe	retail	anim_emote_4
-dfbhd.exe	retail	anim_emote_5
-dfbhd.exe	retail	anim_emote_6
-dfbhd.exe	retail	anim_emote_7
-dfbhd.exe	retail	anim_emote_8
-dfbhd.exe	retail	anim_emote_9
-dfbhd.exe	retail	anim_emplaced
-dfbhd.exe	retail	anim_emplaced_2
-dfbhd.exe	retail	anim_grenade_1l
-dfbhd.exe	retail	anim_grenade_1r
-dfbhd.exe	retail	anim_grenade_2l
-dfbhd.exe	retail	anim_grenade_2r
-dfbhd.exe	retail	anim_guard
-dfbhd.exe	retail	anim_guard_attack
-dfbhd.exe	retail	anim_guard_cover
-dfbhd.exe	retail	anim_guard_leave
-dfbhd.exe	retail	anim_guard_look
-dfbhd.exe	retail	anim_hold_rope
-dfbhd.exe	retail	anim_hover
-dfbhd.exe	retail	anim_idle
-dfbhd.exe	retail	anim_idle_10
-dfbhd.exe	retail	anim_idle_11
-dfbhd.exe	retail	anim_idle_12
-dfbhd.exe	retail	anim_idle_2
-dfbhd.exe	retail	anim_idle_2_look
-dfbhd.exe	retail	anim_idle_3
-dfbhd.exe	retail	anim_idle_4
-dfbhd.exe	retail	anim_idle_5
-dfbhd.exe	retail	anim_idle_6
-dfbhd.exe	retail	anim_idle_7
-dfbhd.exe	retail	anim_idle_8
-dfbhd.exe	retail	anim_idle_9
-dfbhd.exe	retail	anim_idle_crouch
-dfbhd.exe	retail	anim_idle_look
-dfbhd.exe	retail	anim_idle_prone
-dfbhd.exe	retail	anim_jog_forward
-dfbhd.exe	retail	anim_jump_loop
-dfbhd.exe	retail	anim_jump_start
-dfbhd.exe	retail	anim_out_of_ground
-dfbhd.exe	retail	anim_post_attack
-dfbhd.exe	retail	anim_pre_attack
-dfbhd.exe	retail	anim_reload
-dfbhd.exe	retail	anim_reset
-dfbhd.exe	retail	anim_roll_left
-dfbhd.exe	retail	anim_roll_right
-dfbhd.exe	retail	anim_run
-dfbhd.exe	retail	anim_run_2
-dfbhd.exe	retail	anim_run_3
-dfbhd.exe	retail	anim_run_attack
-dfbhd.exe	retail	anim_run_away
-dfbhd.exe	retail	anim_run_back
-dfbhd.exe	retail	anim_run_backleft
-dfbhd.exe	retail	anim_run_backright
-dfbhd.exe	retail	anim_run_forward
-dfbhd.exe	retail	anim_run_forwardleft
-dfbhd.exe	retail	anim_run_forwardright
-dfbhd.exe	retail	anim_run_left
-dfbhd.exe	retail	anim_run_right
-dfbhd.exe	retail	anim_sit
-dfbhd.exe	retail	anim_stop
-dfbhd.exe	retail	anim_swim_attack
-dfbhd.exe	retail	anim_swim_back
-dfbhd.exe	retail	anim_swim_forward
-dfbhd.exe	retail	anim_swim_idle
-dfbhd.exe	retail	anim_swim_left
-dfbhd.exe	retail	anim_swim_right
-dfbhd.exe	retail	anim_walk
-dfbhd.exe	retail	anim_walk_back
-dfbhd.exe	retail	anim_walk_backleft
-dfbhd.exe	retail	anim_walk_backright
-dfbhd.exe	retail	anim_walk_crouch_back
-dfbhd.exe	retail	anim_walk_crouch_backleft
-dfbhd.exe	retail	anim_walk_crouch_backright
-dfbhd.exe	retail	anim_walk_crouch_forward
-dfbhd.exe	retail	anim_walk_crouch_forwardleft
-dfbhd.exe	retail	anim_walk_crouch_forwardright
-dfbhd.exe	retail	anim_walk_crouch_left
-dfbhd.exe	retail	anim_walk_crouch_right
-dfbhd.exe	retail	anim_walk_forward
-dfbhd.exe	retail	anim_walk_forwardleft
-dfbhd.exe	retail	anim_walk_forwardright
-dfbhd.exe	retail	anim_walk_left
-dfbhd.exe	retail	anim_walk_prone_back
-dfbhd.exe	retail	anim_walk_prone_backleft
-dfbhd.exe	retail	anim_walk_prone_backright
-dfbhd.exe	retail	anim_walk_prone_forward
-dfbhd.exe	retail	anim_walk_prone_forwardleft
-dfbhd.exe	retail	anim_walk_prone_forwardright
-dfbhd.exe	retail	anim_walk_prone_left
-dfbhd.exe	retail	anim_walk_prone_right
-dfbhd.exe	retail	anim_walk_right
-dfbhd.exe	retail	anim_wash_idle
-dfbhd.exe	retail	anim_wash_run
-dfbhd.exe	retail	anim_wash_walk
-dfbhd.exe	retail	anim_wounded_run
-dfbhd.exe	retail	anim_wounded_walk
-dfbhd.exe	retail	anim_wpn
-dfbhd.exe	retail	anim_wpn_empty
-dfbhd.exe	retail	anim_wpn_empty_idle
-dfbhd.exe	retail	anim_wpn_fire
-dfbhd.exe	retail	anim_wpn_idle
-dfbhd.exe	retail	anim_wpn_recoil
-dfbhd.exe	retail	anim_wpn_reload
-dfbhd.exe	retail	anim_wpn_switchfrom
-dfbhd.exe	retail	anim_wpn_switchrank
-dfbhd.exe	retail	anim_wpn_switchto
 dfbhd.exe	retail	animadm
 dfbhd.exe	retail	animcal
-dfbhd.exe	retail	animmap.c ln:437
-dfbhd.exe	retail	animmap.c ln:558
-dfbhd.exe	retail	animmap.c ln:577
 dfbhd.exe	retail	animmap.c ln:78
 dfbhd.exe	retail	animmap.c ln:916
-dfbhd.exe	retail	ap_toggle
-dfbhd.exe	retail	area3D
 dfbhd.exe	retail	arial12.fnt
 dfbhd.exe	retail	arm_age
 dfbhd.exe	retail	armor
 dfbhd.exe	retail	assets.cd
 dfbhd.exe	retail	assigning default fcn
-dfbhd.exe	retail	astGame
-dfbhd.exe	retail	ast_move
 dfbhd.exe	retail	atrm1a
 dfbhd.exe	retail	atrm1a
 dfbhd.exe	retail	atrm1a
@@ -2888,64 +2076,32 @@ dfbhd.exe	retail	attach
 dfbhd.exe	retail	attachtextid
 dfbhd.exe	retail	attack_anim
 dfbhd.exe	retail	attrib
-dfbhd.exe	retail	attrib received doesnt match servers
-dfbhd.exe	retail	attrib request not received
 dfbhd.exe	retail	attrib:
-dfbhd.exe	retail	ause2
 dfbhd.exe	retail	aux_parts
-dfbhd.exe	retail	aveGame
-dfbhd.exe	retail	avescores
 dfbhd.exe	retail	bHost_MaxScore
 dfbhd.exe	retail	bMPScoreL
 dfbhd.exe	retail	bMPScoreR
-dfbhd.exe	retail	bad Z Prolonged flight
-dfbhd.exe	retail	bad Z Prolonged paraglide
 dfbhd.exe	retail	bad allocation
-dfbhd.exe	retail	bad ammo CRC
-dfbhd.exe	retail	bad ammo clip size
-dfbhd.exe	retail	bad color map CRC
-dfbhd.exe	retail	bad detail map CRC
-dfbhd.exe	retail	bad fog CRC
 dfbhd.exe	retail	bad function params
-dfbhd.exe	retail	bad game frame number
-dfbhd.exe	retail	bad height map CRC
-dfbhd.exe	retail	bad height scale
 dfbhd.exe	retail	bad kill zone type
-dfbhd.exe	retail	bad move XY
-dfbhd.exe	retail	bad move Z
 dfbhd.exe	retail	bad param or can't launch thread
 dfbhd.exe	retail	bad param, not received packet data, or can't allocate memory!
 dfbhd.exe	retail	bad param, or can't allocate memory, or can't create socket
-dfbhd.exe	retail	bad sky CRC
-dfbhd.exe	retail	bad tilestrip CRC
-dfbhd.exe	retail	bad water CRC
-dfbhd.exe	retail	bad weapon CRC
-dfbhd.exe	retail	bad weapon ammo type
-dfbhd.exe	retail	bad weapon attribs
-dfbhd.exe	retail	bad weapon fire delay
-dfbhd.exe	retail	bad weapon fire rate
-dfbhd.exe	retail	bad weapon scope mag
 dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	banlist.txt
-dfbhd.exe	retail	banned.txt
 dfbhd.exe	retail	basealphavalue
 dfbhd.exe	retail	basetexture
 dfbhd.exe	retail	basetime
-dfbhd.exe	retail	before
 dfbhd.exe	retail	begin
 dfbhd.exe	retail	bhd:6:spike
 dfbhd.exe	retail	bhd_Epil.tga
 dfbhd.exe	retail	bhd_Epl2.tga
-dfbhd.exe	retail	bjectives
 dfbhd.exe	retail	blend
 dfbhd.exe	retail	blendat
-dfbhd.exe	retail	blockfire
 dfbhd.exe	retail	blue_func
 dfbhd.exe	retail	blue_func\t= %s%s;\n
 dfbhd.exe	retail	bone.cpp ln: 177
 dfbhd.exe	retail	bone.cpp ln: 178
-dfbhd.exe	retail	bonefile.cpp line: 81
-dfbhd.exe	retail	bonefile_LoadBonesFile: Couldn't find %s
 dfbhd.exe	retail	border.tga
 dfbhd.exe	retail	boresight_maxang
 dfbhd.exe	retail	boxtile.tga
@@ -2959,18 +2115,14 @@ dfbhd.exe	retail	bumpadd
 dfbhd.exe	retail	c4ctrl.cfg
 dfbhd.exe	retail	c4mapicn.pcx
 dfbhd.exe	retail	cactdeb
-dfbhd.exe	retail	camera
 dfbhd.exe	retail	cargopos
 dfbhd.exe	retail	category
 dfbhd.exe	retail	category out of range, reset to zero
 dfbhd.exe	retail	cblsdeb
-dfbhd.exe	retail	ccessory
 dfbhd.exe	retail	cdfvnew.lwf
-dfbhd.exe	retail	ceiling
 dfbhd.exe	retail	ceiling_rgb
 dfbhd.exe	retail	cement
 dfbhd.exe	retail	cfhdcegjigecjehcgjdhe
-dfbhd.exe	retail	chain
 dfbhd.exe	retail	charfilter
 dfbhd.exe	retail	check items.def pre-allocation
 dfbhd.exe	retail	check_six_rate
@@ -2988,12 +2140,8 @@ dfbhd.exe	retail	climb_angle
 dfbhd.exe	retail	climb_time
 dfbhd.exe	retail	clipsize
 dfbhd.exe	retail	clipslot
-dfbhd.exe	retail	closedoors
 dfbhd.exe	retail	cloth
-dfbhd.exe	retail	cloud
 dfbhd.exe	retail	cloud_rgb
-dfbhd.exe	retail	cmch_fire
-dfbhd.exe	retail	cmch_fireflare
 dfbhd.exe	retail	coissue not supported in vertex shaders
 dfbhd.exe	retail	collective_dec
 dfbhd.exe	retail	collective_inc
@@ -3006,7 +2154,6 @@ dfbhd.exe	retail	color3
 dfbhd.exe	retail	color4
 dfbhd.exe	retail	color_lower
 dfbhd.exe	retail	color_upper
-dfbhd.exe	retail	colorfade
 dfbhd.exe	retail	colormap
 dfbhd.exe	retail	colormipmap
 dfbhd.exe	retail	colortga
@@ -3023,21 +2170,12 @@ dfbhd.exe	retail	comment extends past end-of-file
 dfbhd.exe	retail	complement cannot be used with other modifiers
 dfbhd.exe	retail	complement not supported in vertex shaders
 dfbhd.exe	retail	compring.tga
-dfbhd.exe	retail	consol
-dfbhd.exe	retail	consol#
 dfbhd.exe	retail	constant modifiers not supported in ps.1.4
-dfbhd.exe	retail	control
-dfbhd.exe	retail	copeZeroDec
-dfbhd.exe	retail	copeZeroDecMse
-dfbhd.exe	retail	copeZeroInc
-dfbhd.exe	retail	copeZeroIncMse
-dfbhd.exe	retail	copescale
 dfbhd.exe	retail	could not find anim
 dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	couldn't find ammodef frndlyTrcrID
 dfbhd.exe	retail	couldn't find ammodef type_id
 dfbhd.exe	retail	couri20b.fnt
-dfbhd.exe	retail	crc mismatch
 dfbhd.exe	retail	crosshair
 dfbhd.exe	retail	crsloopfadeinend
 dfbhd.exe	retail	crsloopfadeinstart
@@ -3082,22 +2220,13 @@ dfbhd.exe	retail	dlg%03i
 dfbhd.exe	retail	dmgslice.tga
 dfbhd.exe	retail	door_dir
 dfbhd.exe	retail	door_type
-dfbhd.exe	retail	dooropen
 dfbhd.exe	retail	dpnhpast.dll
 dfbhd.exe	retail	drive_skill
-dfbhd.exe	retail	eammatemenu
-dfbhd.exe	retail	eanRoll_left
-dfbhd.exe	retail	eanRoll_right
 dfbhd.exe	retail	earlyerr.txt
-dfbhd.exe	retail	econdary
-dfbhd.exe	retail	edicReq
-dfbhd.exe	retail	edpack
 dfbhd.exe	retail	effect
 dfbhd.exe	retail	effectdef
 dfbhd.exe	retail	effects_table
-dfbhd.exe	retail	elapse
 dfbhd.exe	retail	elastic
-dfbhd.exe	retail	elpmap
 dfbhd.exe	retail	emit_burst
 dfbhd.exe	retail	emit_delay
 dfbhd.exe	retail	emit_dur
@@ -3109,16 +2238,9 @@ dfbhd.exe	retail	emit_rate_func
 dfbhd.exe	retail	emit_shape
 dfbhd.exe	retail	emit_shape_size
 dfbhd.exe	retail	emit_shape_size_skip
-dfbhd.exe	retail	epeatcommand
-dfbhd.exe	retail	erbose
 dfbhd.exe	retail	error
 dfbhd.exe	retail	error_hip
 dfbhd.exe	retail	error_up
-dfbhd.exe	retail	erver
-dfbhd.exe	retail	esetgames
-dfbhd.exe	retail	estart
-dfbhd.exe	retail	etdelay
-dfbhd.exe	retail	etonator
 dfbhd.exe	retail	eurhr1
 dfbhd.exe	retail	eurhr1b
 dfbhd.exe	retail	eurhr1c
@@ -3128,68 +2250,45 @@ dfbhd.exe	retail	eurhr2b
 dfbhd.exe	retail	eurhr3
 dfbhd.exe	retail	eurhr3b
 dfbhd.exe	retail	eurhr3c
-dfbhd.exe	retail	event
-dfbhd.exe	retail	exp1.pff
-dfbhd.exe	retail	exp2.pff
-dfbhd.exe	retail	exp3.pff
-dfbhd.exe	retail	exp4.pff
 dfbhd.exe	retail	experience points: #%ld
-dfbhd.exe	retail	extWaypoint
-dfbhd.exe	retail	extflag
 dfbhd.exe	retail	eye1center
 dfbhd.exe	retail	eye2center
 dfbhd.exe	retail	eyelimits
 dfbhd.exe	retail	eyesize
 dfbhd.exe	retail	eyetexture
 dfbhd.exe	retail	failed to initialiaze anim object
-dfbhd.exe	retail	failsafe.bad
 dfbhd.exe	retail	false
-dfbhd.exe	retail	false
-dfbhd.exe	retail	farflash
 dfbhd.exe	retail	farppos.def
 dfbhd.exe	retail	fglare.3di
 dfbhd.exe	retail	fgrenade
 dfbhd.exe	retail	file://lstartup.htm
-dfbhd.exe	retail	file_RawLoadBlockEx
 dfbhd.exe	retail	fire_timer
 dfbhd.exe	retail	first_door
 dfbhd.exe	retail	flags
 dfbhd.exe	retail	flags\t= %s;\n
-dfbhd.exe	retail	flare
-dfbhd.exe	retail	flash
 dfbhd.exe	retail	flesh
 dfbhd.exe	retail	flight_skill
 dfbhd.exe	retail	flip_frames
 dfbhd.exe	retail	flip_frames\t= %d;\n
 dfbhd.exe	retail	flip_rate
 dfbhd.exe	retail	flip_rate\t= %d;\n
-dfbhd.exe	retail	floor
 dfbhd.exe	retail	floor_rgb
 dfbhd.exe	retail	foeTrcrID
 dfbhd.exe	retail	fog_level
 dfbhd.exe	retail	fog_rgb
 dfbhd.exe	retail	fog_type
-dfbhd.exe	retail	fogcolor
-dfbhd.exe	retail	fogdist
-dfbhd.exe	retail	fogtype
 dfbhd.exe	retail	foliagedebris
 dfbhd.exe	retail	fontcolor
-dfbhd.exe	retail	force anim OFF
-dfbhd.exe	retail	force anim_%s
-dfbhd.exe	retail	forceanim
 dfbhd.exe	retail	forceon
 dfbhd.exe	retail	forcetracer
 dfbhd.exe	retail	forgot an end
 dfbhd.exe	retail	fp_Opt%1d
 dfbhd.exe	retail	fp_accept
 dfbhd.exe	retail	frndlyTrcrID
-dfbhd.exe	retail	fsaSyAof
 dfbhd.exe	retail	fstar.3di
 dfbhd.exe	retail	fsun.3di
 dfbhd.exe	retail	function
 dfbhd.exe	retail	fx table loaded
-dfbhd.exe	retail	fx2tgt
-dfbhd.exe	retail	fxrain
 dfbhd.exe	retail	game.wac
 dfbhd.exe	retail	gameerr.bin
 dfbhd.exe	retail	gametext.bin
@@ -3212,10 +2311,7 @@ dfbhd.exe	retail	gravity_mask
 dfbhd.exe	retail	green_func
 dfbhd.exe	retail	green_func\t= %s%s;\n
 dfbhd.exe	retail	grenade
-dfbhd.exe	retail	ground
 dfbhd.exe	retail	ground_rgb
-dfbhd.exe	retail	groupalive
-dfbhd.exe	retail	groupdead
 dfbhd.exe	retail	gsys_phong
 dfbhd.exe	retail	gt.ssc
 dfbhd.exe	retail	hasitem
@@ -3226,32 +2322,9 @@ dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
 dfbhd.exe	retail	highlight
 dfbhd.exe	retail	hmetal
-dfbhd.exe	retail	howFriendly
-dfbhd.exe	retail	howScore
-dfbhd.exe	retail	howhud
 dfbhd.exe	retail	hparmdta.csv
-dfbhd.exe	retail	hud_icon_armoury
-dfbhd.exe	retail	hud_icon_bldg
-dfbhd.exe	retail	hud_icon_bridge
-dfbhd.exe	retail	hud_icon_emplaced
-dfbhd.exe	retail	hud_icon_emplaced2
-dfbhd.exe	retail	hud_icon_flag
-dfbhd.exe	retail	hud_icon_flagbay
-dfbhd.exe	retail	hud_icon_helo
-dfbhd.exe	retail	hud_icon_helopad
 dfbhd.exe	retail	hud_icon_medic
-dfbhd.exe	retail	hud_icon_medic
-dfbhd.exe	retail	hud_icon_person
-dfbhd.exe	retail	hud_icon_persondead
-dfbhd.exe	retail	hud_icon_personmedicable
-dfbhd.exe	retail	hud_icon_plane
 dfbhd.exe	retail	hud_icon_psp
-dfbhd.exe	retail	hud_icon_psp
-dfbhd.exe	retail	hud_icon_pwrammo
-dfbhd.exe	retail	hud_icon_pwrmed
-dfbhd.exe	retail	hud_icon_vehicle
-dfbhd.exe	retail	hud_icon_watervehicle
-dfbhd.exe	retail	hud_icon_waypoint
 dfbhd.exe	retail	hud_icon_waypoint
 dfbhd.exe	retail	hud_map_legend
 dfbhd.exe	retail	hud_mission
@@ -3274,10 +2347,6 @@ dfbhd.exe	retail	huskfinal
 dfbhd.exe	retail	huskshadow
 dfbhd.exe	retail	ibrowse
 dfbhd.exe	retail	iconpos
-dfbhd.exe	retail	iew1st
-dfbhd.exe	retail	iewchase
-dfbhd.exe	retail	iewcockpit
-dfbhd.exe	retail	ights
 dfbhd.exe	retail	ignore
 dfbhd.exe	retail	ignoredmg
 dfbhd.exe	retail	illegal register in index expression
@@ -3355,15 +2424,6 @@ dfbhd.exe	retail	import binkw32.dll _BinkOpenDirectSound@4
 dfbhd.exe	retail	import binkw32.dll _BinkSetSoundSystem@8
 dfbhd.exe	retail	import binkw32.dll _BinkWait@4
 dfbhd.exe	retail	import d3d8.dll Direct3DCreate8
-dfbhd.exe	retail	ingman1
-dfbhd.exe	retail	ingman2
-dfbhd.exe	retail	ingman3
-dfbhd.exe	retail	ingman4
-dfbhd.exe	retail	ingman5
-dfbhd.exe	retail	ingman6
-dfbhd.exe	retail	ingman7
-dfbhd.exe	retail	ingman8
-dfbhd.exe	retail	inoculars
 dfbhd.exe	retail	input_function
 dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
@@ -3383,7 +2443,6 @@ dfbhd.exe	retail	items.def
 dfbhd.exe	retail	kernel32.dll
 dfbhd.exe	retail	keyhelp.bin
 dfbhd.exe	retail	keylist.key
-dfbhd.exe	retail	killSSN
 dfbhd.exe	retail	kz_AI_damage
 dfbhd.exe	retail	kz_Bite
 dfbhd.exe	retail	kz_DebrisBlast
@@ -3398,13 +2457,10 @@ dfbhd.exe	retail	kz_pieslice
 dfbhd.exe	retail	kz_sound
 dfbhd.exe	retail	kztype
 dfbhd.exe	retail	large
-dfbhd.exe	retail	lashbang
 dfbhd.exe	retail	launchups_closeattack
 dfbhd.exe	retail	launchups_marker3
 dfbhd.exe	retail	launchups_rocket
 dfbhd.exe	retail	launchuserpoint
-dfbhd.exe	retail	layerlist_alt
-dfbhd.exe	retail	ldMessages
 dfbhd.exe	retail	ldo_artillery
 dfbhd.exe	retail	ldo_cannon
 dfbhd.exe	retail	ldo_efamsempty
@@ -3415,9 +2471,7 @@ dfbhd.exe	retail	ldo_stinger
 dfbhd.exe	retail	lehcpzE
 dfbhd.exe	retail	light_impact
 dfbhd.exe	retail	light_move
-dfbhd.exe	retail	lightning
 dfbhd.exe	retail	lightning_rgb
-dfbhd.exe	retail	lipmouse
 dfbhd.exe	retail	load failed
 dfbhd.exe	retail	loaded
 dfbhd.exe	retail	loaded action
@@ -3427,15 +2481,11 @@ dfbhd.exe	retail	loadout_menu_ttdesc
 dfbhd.exe	retail	loadout_selectable
 dfbhd.exe	retail	loadout_subclasses
 dfbhd.exe	retail	loadscrn.pcx
-dfbhd.exe	retail	localres.pff
-dfbhd.exe	retail	location
 dfbhd.exe	retail	lock_bottomleft
 dfbhd.exe	retail	lock_bottomright
 dfbhd.exe	retail	lock_topleft
 dfbhd.exe	retail	lock_topright
 dfbhd.exe	retail	lrgmarked
-dfbhd.exe	retail	lt_move_back
-dfbhd.exe	retail	lt_move_forward
 dfbhd.exe	retail	mapcoords
 dfbhd.exe	retail	marker
 dfbhd.exe	retail	match
@@ -3456,7 +2506,6 @@ dfbhd.exe	retail	medlooppitchstart
 dfbhd.exe	retail	medlooppitchstartp
 dfbhd.exe	retail	medmssn.bin
 dfbhd.exe	retail	mem_DumpStatsToFile
-dfbhd.exe	retail	meride
 dfbhd.exe	retail	metal
 dfbhd.exe	retail	min_agl
 dfbhd.exe	retail	min_chase_dist
@@ -3467,11 +2516,9 @@ dfbhd.exe	retail	missing end with weapon "name"
 dfbhd.exe	retail	missing locale facet
 dfbhd.exe	retail	mnurelod.pcx
 dfbhd.exe	retail	mod2x
-dfbhd.exe	retail	mokeGrenade
 dfbhd.exe	retail	monogram.tga
 dfbhd.exe	retail	move\t= %s;\n
 dfbhd.exe	retail	move_function
-dfbhd.exe	retail	movefog
 dfbhd.exe	retail	mrshdeb
 dfbhd.exe	retail	multiply
 dfbhd.exe	retail	multiplyat
@@ -3480,15 +2527,9 @@ dfbhd.exe	retail	music
 dfbhd.exe	retail	muzzle1
 dfbhd.exe	retail	muzzle2
 dfbhd.exe	retail	name: "%s"
-dfbhd.exe	retail	nearanim
-dfbhd.exe	retail	nearface
-dfbhd.exe	retail	nearwave
-dfbhd.exe	retail	need a quicker CRC response
-dfbhd.exe	retail	need a quicker skin response
 dfbhd.exe	retail	need more space in table
 dfbhd.exe	retail	negate and divide modifiers cannot be combined
 dfbhd.exe	retail	neticon1.tga
-dfbhd.exe	retail	never
 dfbhd.exe	retail	newarow1.tga
 dfbhd.exe	retail	night
 dfbhd.exe	retail	no menu
@@ -3502,30 +2543,13 @@ dfbhd.exe	retail	nosmoke
 dfbhd.exe	retail	novaworld.net
 dfbhd.exe	retail	num_doors
 dfbhd.exe	retail	nwgate: 
-dfbhd.exe	retail	oSpecial
-dfbhd.exe	retail	oadout_menu
 dfbhd.exe	retail	object
-dfbhd.exe	retail	ockgame
-dfbhd.exe	retail	oggle_item
-dfbhd.exe	retail	ollective
-dfbhd.exe	retail	ommand
-dfbhd.exe	retail	ontick
-dfbhd.exe	retail	ook_down
-dfbhd.exe	retail	ook_up
-dfbhd.exe	retail	ookpitch
 dfbhd.exe	retail	open_rate
-dfbhd.exe	retail	opendoors
 dfbhd.exe	retail	orbital_axis
 dfbhd.exe	retail	orbitalspeed
 dfbhd.exe	retail	orbitalspeed_adj
 dfbhd.exe	retail	orientation
 dfbhd.exe	retail	orientationadj
-dfbhd.exe	retail	otsize
-dfbhd.exe	retail	ousescale
-dfbhd.exe	retail	outside
-dfbhd.exe	retail	ove_back
-dfbhd.exe	retail	ove_forward
-dfbhd.exe	retail	ove_jump
 dfbhd.exe	retail	overlays
 dfbhd.exe	retail	ownerimmune
 dfbhd.exe	retail	packeddirt
@@ -3550,15 +2574,12 @@ dfbhd.exe	retail	person
 dfbhd.exe	retail	phase
 dfbhd.exe	retail	phrase_set
 dfbhd.exe	retail	pickup
-dfbhd.exe	retail	pilot
 dfbhd.exe	retail	pinedeb
 dfbhd.exe	retail	pitch_rot
 dfbhd.exe	retail	pitch_rot_adj
 dfbhd.exe	retail	player
 dfbhd.exe	retail	player #: %ld
 dfbhd.exe	retail	player %s bad addround owner NPdcb: %i, addrounddcb: %i
-dfbhd.exe	retail	player being dead too long
-dfbhd.exe	retail	player killing
 dfbhd.exe	retail	player_initPlayer: not using net weapon slots
 dfbhd.exe	retail	player_initplayer: loading all weapons for dev
 dfbhd.exe	retail	polytrn_charmap
@@ -3578,12 +2599,9 @@ dfbhd.exe	retail	polytrn_wrapx
 dfbhd.exe	retail	polytrn_wrapy
 dfbhd.exe	retail	powerup
 dfbhd.exe	retail	powerup.def
-dfbhd.exe	retail	powerup_pickup
-dfbhd.exe	retail	powerup_respawn
 dfbhd.exe	retail	powerupdef
 dfbhd.exe	retail	premult
 dfbhd.exe	retail	preprocessor directives are not supported
-dfbhd.exe	retail	previous
 dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	primary
 dfbhd.exe	retail	primary_ammo
@@ -3604,9 +2622,7 @@ dfbhd.exe	retail	ptl\\*.ptl
 dfbhd.exe	retail	ptl\\*.ptu
 dfbhd.exe	retail	ptr %7x, size = %7x, end = %7x, next = %7x, id = %7x\n
 dfbhd.exe	retail	ptr %7x, size = %7x, end = %7x, next = %7x, id = %7x, "%s"\n
-dfbhd.exe	retail	punt.log
 dfbhd.exe	retail	qburn01.tga
-dfbhd.exe	retail	quake
 dfbhd.exe	retail	quicksand
 dfbhd.exe	retail	radar_det_range
 dfbhd.exe	retail	radar_dist
@@ -3614,10 +2630,8 @@ dfbhd.exe	retail	radar_fov
 dfbhd.exe	retail	radarsig
 dfbhd.exe	retail	radio_delay
 dfbhd.exe	retail	radio_distance
-dfbhd.exe	retail	ragGrenade
 dfbhd.exe	retail	railroad
 dfbhd.exe	retail	ran out of action table space
-dfbhd.exe	retail	random
 dfbhd.exe	retail	random_size
 dfbhd.exe	retail	rank out of range, reset to zero
 dfbhd.exe	retail	rank: "%s"
@@ -3625,8 +2639,6 @@ dfbhd.exe	retail	react_time
 dfbhd.exe	retail	red_func
 dfbhd.exe	retail	red_func\t= %s%s;\n
 dfbhd.exe	retail	redefining the effect
-dfbhd.exe	retail	remove
-dfbhd.exe	retail	removeSSN
 dfbhd.exe	retail	render_TOC() : too many planes generated!\n
 dfbhd.exe	retail	render_VPT() : too many global frustum planes generated! [%ld]\n
 dfbhd.exe	retail	render_VPT() : too many global frustums generated! [%ld]\n
@@ -3635,26 +2647,16 @@ dfbhd.exe	retail	render_VPT() : too many global viewthrus generated! [%ld]\n
 dfbhd.exe	retail	render_VPT() : too many planes generated!\n
 dfbhd.exe	retail	render_function
 dfbhd.exe	retail	renderfov
-dfbhd.exe	retail	report
-dfbhd.exe	retail	report#
-dfbhd.exe	retail	resource.pff
 dfbhd.exe	retail	respawn
 dfbhd.exe	retail	respawn_time
 dfbhd.exe	retail	result
 dfbhd.exe	retail	reverb
 dfbhd.exe	retail	reverse
-dfbhd.exe	retail	riefing
-dfbhd.exe	retail	rimary
-dfbhd.exe	retail	rintScreen
-dfbhd.exe	retail	rmSpecial
 dfbhd.exe	retail	roll_rot
 dfbhd.exe	retail	roll_rot_adj
-dfbhd.exe	retail	rone_alt
 dfbhd.exe	retail	roomtkpos
 dfbhd.exe	retail	roomtktxtpos
 dfbhd.exe	retail	rotor_parts
-dfbhd.exe	retail	rouch
-dfbhd.exe	retail	rouch_alt
 dfbhd.exe	retail	round_type
 dfbhd.exe	retail	rounds_kz_Bullets
 dfbhd.exe	retail	rounds_kz_C4
@@ -3672,7 +2674,6 @@ dfbhd.exe	retail	scale_adj
 dfbhd.exe	retail	scale_adj\t= %5.3f;\n
 dfbhd.exe	retail	scale_func
 dfbhd.exe	retail	scale_func\t= %s%s;\n
-dfbhd.exe	retail	scape
 dfbhd.exe	retail	scar_type
 dfbhd.exe	retail	scope
 dfbhd.exe	retail	scope_max_mag
@@ -3693,7 +2694,6 @@ dfbhd.exe	retail	secondary_pitch
 dfbhd.exe	retail	secondary_range
 dfbhd.exe	retail	secondary_rate
 dfbhd.exe	retail	secondary_weap
-dfbhd.exe	retail	seitem
 dfbhd.exe	retail	server_ClientFiredRound: Player:%s Type:%d Ammo left:%d (NO AMMO!)
 dfbhd.exe	retail	server_PlayerAdd(): Unable to find empty slot!?
 dfbhd.exe	retail	server_ProcessClientRequestRespawn (): Restart, dcb == NULL, ID: %i!
@@ -3709,16 +2709,10 @@ dfbhd.exe	retail	sky_map1
 dfbhd.exe	retail	sky_map2
 dfbhd.exe	retail	sky_rgb
 dfbhd.exe	retail	sky_speed
-dfbhd.exe	retail	skyfog
 dfbhd.exe	retail	skyfog_rgb
-dfbhd.exe	retail	skyfogcolor
-dfbhd.exe	retail	skyheight
-dfbhd.exe	retail	skyspeed
 dfbhd.exe	retail	slide
 dfbhd.exe	retail	small
 dfbhd.exe	retail	smlmarked
-dfbhd.exe	retail	sound
-dfbhd.exe	retail	sound2tgt
 dfbhd.exe	retail	sounddeath
 dfbhd.exe	retail	soundfireloop
 dfbhd.exe	retail	soundhead
@@ -3736,27 +2730,6 @@ dfbhd.exe	retail	spread_skip
 dfbhd.exe	retail	sqb_distance
 dfbhd.exe	retail	sqb_error
 dfbhd.exe	retail	sqb_rate
-dfbhd.exe	retail	squadclear
-dfbhd.exe	retail	squadevent
-dfbhd.exe	retail	squib
-dfbhd.exe	retail	squirrely things afoot
-dfbhd.exe	retail	ssn2ssn
-dfbhd.exe	retail	ssnalive
-dfbhd.exe	retail	ssnarea
-dfbhd.exe	retail	ssnarea3D
-dfbhd.exe	retail	ssncspd
-dfbhd.exe	retail	ssndead
-dfbhd.exe	retail	ssnface
-dfbhd.exe	retail	ssnguard
-dfbhd.exe	retail	ssngun
-dfbhd.exe	retail	ssnloc
-dfbhd.exe	retail	ssnpspd
-dfbhd.exe	retail	ssnrelease
-dfbhd.exe	retail	ssnride
-dfbhd.exe	retail	ssnridessn
-dfbhd.exe	retail	ssnturn
-dfbhd.exe	retail	ssnuse
-dfbhd.exe	retail	ssnwounded
 dfbhd.exe	retail	stampdown_color
 dfbhd.exe	retail	stampdown_file
 dfbhd.exe	retail	stampdown_radius
@@ -3784,19 +2757,13 @@ dfbhd.exe	retail	subtype
 dfbhd.exe	retail	sun_3di
 dfbhd.exe	retail	sun_rgb
 dfbhd.exe	retail	sun_slope
-dfbhd.exe	retail	sunfade
 dfbhd.exe	retail	syntax error
 dfbhd.exe	retail	tNWTitle
 dfbhd.exe	retail	tabledef
-dfbhd.exe	retail	tand_alt
 dfbhd.exe	retail	target_eval_rate
-dfbhd.exe	retail	targetfx
 dfbhd.exe	retail	targetpitchmax
 dfbhd.exe	retail	targetpitchmin
 dfbhd.exe	retail	targetyawrange
-dfbhd.exe	retail	teammatemenu
-dfbhd.exe	retail	teleSSN
-dfbhd.exe	retail	teleport
 dfbhd.exe	retail	temp rounds
 dfbhd.exe	retail	terrain_rgb
 dfbhd.exe	retail	tether_dist
@@ -3823,41 +2790,24 @@ dfbhd.exe	retail	texm3x3vspec
 dfbhd.exe	retail	texreg2ar
 dfbhd.exe	retail	texreg2gb
 dfbhd.exe	retail	texreg2rgb
-dfbhd.exe	retail	text#
 dfbhd.exe	retail	text_default
 dfbhd.exe	retail	textid
 dfbhd.exe	retail	tgrenade
 dfbhd.exe	retail	ticks
 dfbhd.exe	retail	timeofday
 dfbhd.exe	retail	timeout!
-dfbhd.exe	retail	timestamp error
-dfbhd.exe	retail	timestamp request not received
 dfbhd.exe	retail	title
 dfbhd.exe	retail	too few params
 dfbhd.exe	retail	tracerRate
-dfbhd.exe	retail	trafe
-dfbhd.exe	retail	trafe_left
-dfbhd.exe	retail	trafe_left_alt
-dfbhd.exe	retail	trafe_right
-dfbhd.exe	retail	trafe_right_alt
 dfbhd.exe	retail	triangles
-dfbhd.exe	retail	troop
 dfbhd.exe	retail	trscrch1.tga
 dfbhd.exe	retail	trscrch2.tga
 dfbhd.exe	retail	trscrch3.tga
-dfbhd.exe	retail	ttack_1
-dfbhd.exe	retail	ttack_2
 dfbhd.exe	retail	turn_left
 dfbhd.exe	retail	turn_rate
 dfbhd.exe	retail	turn_right
 dfbhd.exe	retail	turnrate_maxpit
 dfbhd.exe	retail	turnrate_maxyaw
-dfbhd.exe	retail	ualcpu
-dfbhd.exe	retail	udder
-dfbhd.exe	retail	udder_alt
-dfbhd.exe	retail	uddetail
-dfbhd.exe	retail	udioEmote
-dfbhd.exe	retail	udonoff
 dfbhd.exe	retail	unit_type
 dfbhd.exe	retail	unknown
 dfbhd.exe	retail	unknown effect tag
@@ -3867,16 +2817,10 @@ dfbhd.exe	retail	unrecognized ammo class
 dfbhd.exe	retail	unrecognized character type
 dfbhd.exe	retail	unrecognized flag
 dfbhd.exe	retail	unrecognized token
-dfbhd.exe	retail	untCRC
-dfbhd.exe	retail	untLog
 dfbhd.exe	retail	upl.3di
 dfbhd.exe	retail	ups_pfx
-dfbhd.exe	retail	urn_left
-dfbhd.exe	retail	urn_left_abs
-dfbhd.exe	retail	urn_right
 dfbhd.exe	retail	use_waypoint_z
 dfbhd.exe	retail	useownmove
-dfbhd.exe	retail	utoTakedown
 dfbhd.exe	retail	v-0x%08x  %d If the Version is out of sync, the CommandCodes may not work sync\n
 dfbhd.exe	retail	vehicle
 dfbhd.exe	retail	velocity
@@ -3904,7 +2848,6 @@ dfbhd.exe	retail	water
 dfbhd.exe	retail	water_height
 dfbhd.exe	retail	water_opacity
 dfbhd.exe	retail	water_rgb
-dfbhd.exe	retail	waveready
 dfbhd.exe	retail	weapon
 dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	weapon.def
@@ -3913,7 +2856,6 @@ dfbhd.exe	retail	weapon2: %s unable to assign type_id %i, item %s was there, try
 dfbhd.exe	retail	weapon2: error, exceeded allocated item.def range for weapons
 dfbhd.exe	retail	weapon2: gave up trying to find a type id
 dfbhd.exe	retail	weapon_class
-dfbhd.exe	retail	weaponfired
 dfbhd.exe	retail	wingpos.def
 dfbhd.exe	retail	wm_10_meters
 dfbhd.exe	retail	wm_2_meters
@@ -3937,24 +2879,14 @@ dfbhd.exe	retail	wm_spacing
 dfbhd.exe	retail	wm_takedown
 dfbhd.exe	retail	wm_title
 dfbhd.exe	retail	wm_wedge
-dfbhd.exe	retail	wpn_std_empty
-dfbhd.exe	retail	wpn_std_emptyidle
-dfbhd.exe	retail	wpn_std_fire
-dfbhd.exe	retail	wpn_std_idle
-dfbhd.exe	retail	wpn_std_null
-dfbhd.exe	retail	wpn_std_recoil
-dfbhd.exe	retail	wpn_std_reload
-dfbhd.exe	retail	wpn_std_switchfrom
-dfbhd.exe	retail	wpn_std_switchrank
-dfbhd.exe	retail	wpn_std_switchto
-dfbhd.exe	retail	wpnslots_loadall: couldn't find wpn %s
-dfbhd.exe	retail	wpnslots_loadall: couldn't find wpn index %s
-dfbhd.exe	retail	wpnslots_loadall: overloading wpn %s in category %i rank %i, with wpn %s
 dfbhd.exe	retail	wrong number of columns
 dfbhd.exe	retail	y_offset
 dfbhd.exe	retail	yacc stack overflow
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
-dfbhd.exe	retail	ycleweaponN
-dfbhd.exe	retail	ycleweaponP
 dfbhd.exe	retail	z_offset
+
+# tables of a four-character code and a function pointer (the second pass of the globals): the bytes of our code addresses read as text
+dfbhd.exe	ours	gdlb`QB
+dfbhd.exe	ours	rood YB
+dfbhd.exe	ours	tsfbp^B

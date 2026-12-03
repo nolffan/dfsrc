@@ -67,7 +67,7 @@ extern "C" void DropObject(OBJECT *obj);                                // 0x43d
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00
 extern "C" void RemoveObject(OBJECT *obj);                              // 0x43e2d0
 extern "C" void ReturnFlag(OBJECT *obj);                                // 0x43e3d0
-void PathNodeReached(int who, int path, int node);           // 0x444960
+extern "C" void PathNodeReached(int who, int path, int node); // 0x444960 (triggers.cpp)
 void PathNodeScript(int id, int path, int node);             // 0x444990
 void Link4449c0(int a, int b);                               // 0x4449c0
 void Link444a50(int a, int b);                               // 0x444a50
@@ -96,7 +96,7 @@ extern "C" char *MenuText(char *section, char *key);                   // 0x4b4e
 void PlayAmbient(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
 extern "C" int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
 extern "C" void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *obj);         // 0x4be660
-void SendObject(OBJECT *obj, int a, int b);                  // 0x4beba0
+extern "C" void ObjectAmbient(OBJECT *obj, int channel, int volume); // 0x4beba0 (dbf.cpp)
 int TraceLine(OBJECT *obj, VECTOR *from, VECTOR *to);        // 0x4c3cb0
 extern "C" int GroundHeight(int x, int y);                              // 0x5409a0
 void MapMarkPoint(int x, int y, int a, int b);               // 0x543300
@@ -568,7 +568,7 @@ void LocoUpdate(OBJECT *obj, int event)
 
     if (!g_Replay) {
         if (g_9f2194)
-            SendObject(obj, 0, obj->unknown50);
+            ObjectAmbient(obj, 0, obj->unknown50);
         obj->delay = 0x10;
         return;
     }
@@ -611,7 +611,7 @@ void LocoUpdate(OBJECT *obj, int event)
     obj->unknown16c = g_Groups[obj->group].active;
     obj->delay = 0x40;
     if (g_9f2194)
-        SendObject(obj, 0, obj->unknown50);
+        ObjectAmbient(obj, 0, obj->unknown50);
 }
 
 // 0x402ca0 ("org0", "org1")

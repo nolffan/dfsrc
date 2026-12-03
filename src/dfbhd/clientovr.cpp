@@ -56,7 +56,7 @@ void ClientNetFrame(void);
 void SendAcks(int mode);
 int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all); // 0x432ab0
 int PutQueued(char *buf, int a, int b, int c, void *data, int len); // 0x431cb0
-int Unknown432210(void *buf, int len);                       // 0x432210
+int SendToHost(void *buf, int len);                       // 0x432210
 void CountSent(void *a, int len);                        // 0x4323c0
 int GetScore1(void);
 unsigned short GetScore2(void);
@@ -281,7 +281,7 @@ void SendQueued(void)
         }
         e = next;
     }
-    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0) {
+    if (SendToHost(&pkt, q - (char *)&pkt) >= 0) {
         CountSent(g_7c6500, q - (char *)&pkt);
         g_ClientTime0 = now;
     }
@@ -309,7 +309,7 @@ void ResendPacket(unsigned int seq)
     for (e = g_71f4e0; e; e = e->next)
         if (e->sent == seq)
             q += PutQueued(q, e->type, e->a, e->b, e->data, e->len);
-    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0)
+    if (SendToHost(&pkt, q - (char *)&pkt) >= 0)
         CountSent(g_7c6500, q - (char *)&pkt);
     if (seq == g_71f4f0 + 1 && !g_71f4ee)
         g_71f4f0++;
@@ -367,7 +367,7 @@ void SendAcks(int mode)
     n = ListMissing(ids, 32, &g_Net, &g_ClientFiles, all);
     for (i = 0; i < n; i++)
         PutInt(q, (char *)&pkt + sizeof(pkt), ids[i]);
-    if (Unknown432210(&pkt, q - (char *)&pkt) >= 0)
+    if (SendToHost(&pkt, q - (char *)&pkt) >= 0)
         CountSent(g_7c6500, q - (char *)&pkt);
 }
 

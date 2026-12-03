@@ -102,8 +102,8 @@ int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void ServerDoor(OBJECT *obj);                                // 0x4ace00
 OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3cb0
-void Unknown416db0(int group);                               // 0x416db0
-void Unknown416dd0(int group);                               // 0x416dd0
+void SetGroupState0(int group);                               // 0x416db0
+void SetGroupState1(int group);                               // 0x416dd0
 extern "C" void GroupHit(int group);                               // 0x416df0
 int EwepLeave(OBJECT *obj, OBJECT *veh);                     // 0x4d4480
 void SetObjectPath(int id, int path, int node);              // 0x440900
@@ -360,7 +360,7 @@ void SetObjectState(OBJECT *obj, int state)
             o->info->flags &= ~0x40;
         }
     }
-    Unknown4742a0();
+    ResetObjects();
 }
 
 // 0x43e370: sets a timer of the scripts (in seconds).
@@ -450,9 +450,9 @@ void GroupAction(RECTCOND *c)
             if (c->on == 5)
                 GroupHit(group);
             else if (c->on == 6)
-                Unknown416db0(group);
+                SetGroupState0(group);
             else if (c->on == 22)
-                Unknown416dd0(group);
+                SetGroupState1(group);
         }
     }
 }
@@ -542,7 +542,7 @@ void MoveGroupToMarker(int group, int id)
                 FindObjectPlane(o);
             }
         }
-        Unknown4742a0();
+        ResetObjects();
     }
 }
 
@@ -553,8 +553,8 @@ void UpdateListener(void)
 
     if (!g_9f2194)
         return;
-    if (Unknown4eefb0()) {
-        Unknown4ef050(&place);
+    if (CinemaRunning()) {
+        GetCinemaPlace(&place);
         MoveListener((LISTENER *)&place);
         return;
     }
@@ -614,7 +614,7 @@ void SetGroup(int id, int group)
             return;
         }
     }
-    Unknown416a10();
+    CountAliveGroups();
 }
 
 // The four values of a group (OBJECT+0x11c..0x122).
@@ -954,7 +954,7 @@ void MoveObjectToMarker(int id, int marker)
                     o->flags |= 0x20;
                 PlaceObjectMatrix(o);
                 FindObjectPlane(o);
-                Unknown4742a0();
+                ResetObjects();
                 ResetSoldier(o, 0);
                 return;
             }
@@ -966,7 +966,7 @@ void MoveObjectToMarker(int id, int marker)
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
                 FindObjectPlane(o);
-                Unknown4742a0();
+                ResetObjects();
                 return;
             }
         }
@@ -977,7 +977,7 @@ void MoveObjectToMarker(int id, int marker)
                 o->flags &= ~0x80000;
                 PlaceObjectMatrix(o);
                 FindObjectPlane(o);
-                Unknown4742a0();
+                ResetObjects();
                 return;
             }
         }

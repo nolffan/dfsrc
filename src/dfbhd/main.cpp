@@ -256,7 +256,7 @@ void StartCinema(int skip)
 
     strcpy(name, g_9f1f62);
     SetExtension(name, "cin");
-    Unknown4ed5f0();
+    FreeCinema();
     if (!skip && !g_7fab10 && !g_Multiplayer) {
         Unknown4ed780(name);
         ResetCinemaTime();
@@ -318,7 +318,7 @@ void ObjectLight(OBJECT *obj)
 // 0x467a70
 void Hook467a70(void)
 {
-    Unknown4ed5f0();
+    FreeCinema();
 }
 
 // 0x467a80
@@ -336,13 +336,13 @@ void Hook467a90(void)
 // 0x467aa0
 void Hook467aa0(void)
 {
-    Unknown4ef150();
+    DrawCinema();
 }
 
 // 0x467ab0
 void Hook467ab0(void)
 {
-    Unknown4ef1e0();
+    DrawCinemaOver();
 }
 
 // 0x467ac0
@@ -358,7 +358,7 @@ int Hook467ad0(int a, int b, int c, int d, int e)
         return 1;
     if (Unknown4cebf0(a, b, c, d, e))
         return 1;
-    return Unknown4ef390(a, b, c, d, e) != 0;
+    return CinemaKey(a, b, c, d, e) != 0;
 }
 
 // 0x4681c0: all the parts with the matrix of the object (the same code
@@ -394,7 +394,7 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
             obj->flags |= 0xc;
             if (!obj->deathtime) {
                 obj->deathtime = g_Frame;
-                Unknown5432e0(obj->pos.x, obj->pos.y, 8);
+                MapCrater(obj->pos.x, obj->pos.y, 8);
             }
         }
     } else if (obj->flags & 4) {
@@ -408,7 +408,7 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
         obj->flags |= 0xc;
         if (!obj->deathtime) {
             obj->deathtime = g_Frame;
-            Unknown5432e0(obj->pos.x, obj->pos.y, 8);
+            MapCrater(obj->pos.x, obj->pos.y, 8);
         }
         obj->delay = 0x400;
     } else {
@@ -654,7 +654,7 @@ void GameShutdown(void)
     sys_Pump();
     Sleep(100);
     g_NetAPI.Close();
-    Unknown4a30d0();
+    WriteBanned();
     input_ShowCursor();
     g_ShutDown = 1;
     DeleteFile("lstartup.htm");
@@ -1058,9 +1058,9 @@ void SetDefFns(void)
         }
         def = &g_ObjDefs[i];
         if (*((char *)def + 0x124))
-            Unknown46e1a0((char *)def + 0x124, def);
+            SetObjectFns((char *)def + 0x124, def);
         else
-            Unknown46e1a0("Null", def);
+            SetObjectFns("Null", def);
         def = &g_ObjDefs[i];
         if (*((char *)def + 0x140))
             FindElemFns((char *)def + 0x140, (char *)def);

@@ -462,7 +462,7 @@ void LoadoutFromMission(BUTTONPRIM *b, int state)
 // 0x45f660: a button of the kinds of soldier.
 void LoadoutClass(BUTTONPRIM *b, int state)
 {
-    Unknown4e77b0(b, state);
+    changecharacter(b, state);
     if (state)
         ClassLoadout();
 }

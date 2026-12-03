@@ -98,19 +98,19 @@ void Report(char *text, int color, int unknown);             // 0x462eb0
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 OBJINFO *NewObjInfo(OBJECT *obj);                            // 0x416880
 void Unknown414960(OBJECT *obj);                             // 0x414960
-void Unknown416a10(void);                                    // 0x416a10
+void CountAliveGroups(void);                                    // 0x416a10
 int ReadSaveGame(char *name);                                // 0x46e4a0
 unsigned char WriteSaveGame(char *name, int unknown);                // 0x470200
-int Unknown472030(int a, int b);                             // 0x472030
+int TestSaveFile(int a, int b);                             // 0x472030
 void SaveGameName(int a, char *player, int slot, char *name); // 0x4721d0
-void Unknown4742a0(void);                                    // 0x4742a0
+void ResetObjects(void);                                    // 0x4742a0
 extern "C++" void ChangeTeam(OBJECT *obj, int group, int newgroup);    // 0x40e050
 PARTDEF *AmmoParticle(int id);                               // 0x40f280
-void Unknown4a6b20(OBJECT *holder, OBJECT *obj);             // 0x4a6b20
-void Unknown4ace00(OBJECT *obj);                             // 0x4ace00
-void Unknown473490(OBJECT *obj, int event, int arg);         // 0x473490
+void FlagTaken(OBJECT *holder, OBJECT *obj);             // 0x4a6b20
+void ServerDoor(OBJECT *obj);                             // 0x4ace00
+void FallObject(OBJECT *obj, int event, int arg);         // 0x473490
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
-void Unknown48ed90(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
+void FireRound(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 EVENT *GetEvent(void);                                       // 0x494110
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
@@ -232,7 +232,7 @@ int IsObject(OBJECT *p)
 // 0x43c150
 int Unknown43c150(int a, int b)
 {
-    return Unknown472030(a, b);
+    return TestSaveFile(a, b);
 }
 
 // 0x43c170: saves the game in a slot (-1: the next one). Returns 1 when
@@ -289,8 +289,8 @@ int LoadGame(void)
     if (!g_Multiplayer) {
         if (file_ExistsEx(g_LoadName)) {
             if (ReadSaveGame(g_LoadName)) {
-                Unknown4742a0();
-                Unknown416a10();
+                ResetObjects();
+                CountAliveGroups();
                 Report(MenuText("Overlays", "STROVER_LOADGAME"), g_OverlayColor, 0x136);
                 g_OverlayColor ^= 0x3f3f3f;
                 file_SetDiskFirst(disk);
@@ -396,7 +396,7 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
         Unknown414960(o);
     }
     o->flags &= ~2;
-    Unknown4742a0();
+    ResetObjects();
     if (OBJ_INT(o->def, 0x11c))
         ((void (*)(OBJECT *))OBJ_INT(o->def, 0x11c))(o);
     o->flags |= 3;
@@ -578,14 +578,14 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
             b = Random() << 15;
             r.yaw = pos->unknown0c + a;
             r.pitch = b;
-            Unknown48ed90(&r, obj, (Random() | 0x100) * 20);
+            FireRound(&r, obj, (Random() | 0x100) * 20);
         }
         for (; n > 0; n--) {
             a = Random() << 16;
             b = Random() << 16;
             r.yaw = pos->unknown0c + a;
             r.pitch = b;
-            Unknown48ed90(&r, obj, (Random() | 0x100) * 20);
+            FireRound(&r, obj, (Random() | 0x100) * 20);
         }
     }
 }
@@ -649,7 +649,7 @@ void ChangeGroup(int group, int newgroup)
             if (o->group == group)
                 o->group = newgroup;
         }
-        Unknown416a10();
+        CountAliveGroups();
     }
 }
 
@@ -888,15 +888,15 @@ void TakeObject(OBJECT *holder, OBJECT *obj)
         RemoveObjectScars(obj);
         obj->func224 = (OBJFN)OBJ_INT(obj->def, 0x12c);
         OBJ_INT(obj, 0x228) = OBJ_INT(obj->def, 0x130);
-        Unknown4a6b20(holder, obj);
+        FlagTaken(holder, obj);
         if (g_Replay && g_Multiplayer) {
             if (g_FlagReturn >= 5) {
                 obj->anim = g_FlagReturn;
-                Unknown4ace00(obj);
+                ServerDoor(obj);
                 return;
             }
             obj->anim = 0xd2;
-            Unknown4ace00(obj);
+            ServerDoor(obj);
         }
     }
 }
@@ -931,7 +931,7 @@ void DropObject(OBJECT *holder)
         o->motion[2] = FixedMul22(0x400, s2);
         OBJ_INT(o, 0x228) = 0;
         OBJ_CHAR(o, 0x125) = 0x10;
-        o->func224 = Unknown473490;
+        o->func224 = FallObject;
         o->yaw = holder->yaw + 0x40000000;
         o->pos.x = holder->pos.x;
         o->pos.y = holder->pos.y;
@@ -943,7 +943,7 @@ void DropObject(OBJECT *holder)
             if (name)
                 PlaySoundDelayed(FindSoundSet(name, g_SoundBank), &holder->pos, holder);
             if (g_Replay && g_Multiplayer)
-                Unknown4ace00(o);
+                ServerDoor(o);
         }
     }
 }

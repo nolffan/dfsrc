@@ -30,14 +30,14 @@ public:
 };
 
 extern "C" {
-void Unknown4255d0(void);                                    // 0x4255d0
+void ClientNetFrame(void);                                    // 0x4255d0
 int Unknown423f90(void);                                     // 0x423f90
 int BuildJoin(char *buf, int size, JOININFO *join);          // 0x422cd0
 int InitPlayerList(int n);                                   // 0x428a70
 void FreePlayerList(void);                                   // 0x428ac0
 void BuildIndex(int *a, int *b, void *table);             // 0x431ac0
 int Unknown44dbe0(void);                                     // 0x44dbe0
-void Unknown4b8f10(int n);                                   // 0x4b8f10
+void LoadProgress(int n);                                   // 0x4b8f10
 void LoadProgressNow(void);                                    // 0x4b8f30
 void sys_Pump(void);                                         // 0x568fc0
 int key_Any(void);                                            // 0x56a320
@@ -410,7 +410,7 @@ void ClientJoin(int unknown)
     g_7f2c28 = 0;
     g_Msg.len = BuildJoin(g_Msg.data, 0x400, &g_Join);
     g_Net.Send(6, 1, -1, g_Msg.data, g_Msg.len);
-    Unknown4255d0();
+    ClientNetFrame();
     sys_Pump();
 }
 
@@ -432,7 +432,7 @@ int ClientLeave(void)
 
     sys_Pump();
     SendEmptyMsg(7);
-    Unknown4255d0();
+    ClientNetFrame();
     sys_Pump();
     g_ClientDone = 0;
     t = GetTickCount();
@@ -445,7 +445,7 @@ int ClientLeave(void)
         Unknown423f90();
         if ((int)(GetTickCount() - t) > 100) {
             t = GetTickCount();
-            Unknown4255d0();
+            ClientNetFrame();
         }
         if (g_9f3710)
             return 1;
@@ -469,14 +469,14 @@ int ClientConnect(void)
     g_7c729c = 0;
     sys_Pump();
     SendEmptyMsg(8);
-    Unknown4255d0();
+    ClientNetFrame();
     sys_Pump();
     g_ClientConnected = 0;
     g_ClientLevel = 0;
     base = g_LoadProgress;
     t = GetTickCount();
     while (!g_ClientConnected) {
-        Unknown4b8f10(g_ClientLevel + base);
+        LoadProgress(g_ClientLevel + base);
         sys_Pump();
         key = key_Any();
         if (key && (char)key == 0x1b)
@@ -484,7 +484,7 @@ int ClientConnect(void)
         if ((int)(GetTickCount() - t) >= 0x32) {
             t = GetTickCount();
             Unknown423f90();
-            Unknown4255d0();
+            ClientNetFrame();
             if (g_9f3710)
                 return 1;
             if (g_SessionLost)
@@ -600,7 +600,7 @@ void ClientPoll(void)
     if (!g_Multiplayer || g_Replay)
         return;
     sys_Pump();
-    Unknown4255d0();
+    ClientNetFrame();
     sys_Pump();
 }
 
@@ -610,7 +610,7 @@ int ClientWaitJoin(void)
     if (!g_ClientJoined) {
         sys_Pump();
         Unknown423f90();
-        Unknown4255d0();
+        ClientNetFrame();
         g_ClientPolls++;
     }
     return g_ClientJoined;

@@ -12,6 +12,8 @@
 #include "menu.h"
 #include "pilot.h"
 
+extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
+
 // A text of the statistics of the pilots (0xb0 bytes): the name of the
 // text element and its buffer.
 struct STATTEXT {
@@ -274,7 +276,7 @@ void delete_player(BUTTONPRIM *b, int state)
     if (state) {
         index = g_Options.player_index;
         if (index < 5) {
-            InitPlayer(&g_Players[index], "WPN_CAR15AUTO");
+            InitPlayer(&g_Players[index], g_DefLoadout[0]);
             strcpy(g_Players[index].name, *GetText(g_GameText, "Menu", "CS_NONAME"));
         }
         g_Pilot = &g_Players[g_Options.player_index];

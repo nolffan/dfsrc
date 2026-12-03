@@ -545,9 +545,9 @@ void Unknown4e1020(int a, char *name, int c);                // 0x4e1020
 int ReadSaveHeader(char *file, void *hdr);                   // 0x43c150
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
 void ApplyServerOptions(void);                               // 0x4265b0
-void Unknown4e29c0(void);                                    // 0x4e29c0
-void Unknown45e100(void);                                    // 0x45e100
-int Unknown431a00(int isp, int a, int dedicated);            // 0x431a00
+void SetGameKeys(void);                                    // 0x4e29c0
+void InitHelp(void);                                    // 0x45e100
+int NetRateMessages(int isp, int a, int dedicated);            // 0x431a00
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 void ServerReport(int a);                                   // 0x4ad230
 void ServerShutdown(void);                                   // 0x4a4530 (srvgame.cpp)
@@ -560,7 +560,7 @@ void Unknown4e9290(int game);                                // 0x4e9290
 void SetGameMenu(char *name);                                // 0x4bf120
 void ScreenGoto(char *name);                                 // 0x4bf3d0
 void ScreenBack(char *name);                                 // 0x4bf4a0
-void Unknown4628b0(void);                                    // 0x4628b0
+void ClipCursorToMenu(void);                                    // 0x4628b0
 void credits_Unknown4d6e80(void);                            // 0x4d6e80
 int credits_Unknown4d6eb0(void);                             // 0x4d6eb0
 void credits_Unknown4d6ed0(void);                            // 0x4d6ed0
@@ -568,16 +568,16 @@ void menus_SetVideo(void);                                   // 0x4e6b10
 void Unknown4ea490(void);                                    // 0x4ea490
 void Unknown4ea4f0(void);                                    // 0x4ea4f0
 int Unknown4ea530(void);                                     // 0x4ea530
-void Unknown50c950(void);                                    // 0x50c950
-void Unknown50c9a0(void);                                    // 0x50c9a0
-void Unknown4f90c0(int size);                                // 0x4f90c0
+void FreeLightShaders(void);                                    // 0x50c950
+void RestoreLightShaders(void);                                    // 0x50c9a0
+void InitGSys(int size);                                // 0x4f90c0
 void SetGameFog(int a, int b, int c);                     // 0x4fc100
 void InitLights(void);                                    // 0x50c7f0
 void FreeLights(void);                                    // 0x50c8c0
 void Unknown4d66d0(void);                                    // 0x4d66d0
 void Unknown4d66f0(void);                                    // 0x4d66f0
-void Unknown4f9910(void);                                    // 0x4f9910
-void Unknown467ca0(void *p);                                 // 0x467ca0
+void FreeEnvCubes(void);                                    // 0x4f9910
+void DefaultVideo2(int *cfg);                                // 0x467ca0
 }
 
 // menus.cpp

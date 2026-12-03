@@ -12,7 +12,7 @@
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int Random(void);                                            // 0x55e820
-void Unknown4d2020(OBJECT *obj);                             // 0x4d2020
+void RoundUpdate(OBJECT *obj);                             // 0x4d2020
 OBJECT *NewRound(void);                                      // 0x492970 (glass.cpp)
 
 void RandomSpread(int *x, int *y, int spread);
@@ -54,7 +54,7 @@ int IsRound(OBJECT *obj)
 {
     if (!obj)
         return 0;
-    return obj->func224 == (OBJFN)Unknown4d2020;
+    return obj->func224 == (OBJFN)RoundUpdate;
 }
 
 // 0x48e250: a random offset (x, y) in a cone of spread (degrees).

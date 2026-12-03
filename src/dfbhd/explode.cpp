@@ -88,14 +88,14 @@ extern "C" {
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 void ObjectLight(OBJECT *obj);                               // 0x4679b0
 void Unknown45b790(OBJECT *obj, int a, int b);               // 0x45b790
-void Unknown4d5530(OBJECT *obj);                             // 0x4d5530
+void ClearMineField(OBJECT *obj);                             // 0x4d5530
 void StartDeathEffects(OBJECT *obj, int b);                  // 0x45bdb0
 int GroundHeight(int x, int y);                              // 0x5409a0
 void AddPointHoles(void *list, OBJECT *obj, MODEL *model, char *name, int a, int b, int c, int d); // 0x492ae0 (glass.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240
 int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFECT **out, int max); // 0x55d020 (ptlfiles.cpp)
 void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
-int Unknown49e130(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
+int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
 void Unknown455050(OBJECT *obj);                             // 0x455050
 void MoveDeathEffects(OBJECT *obj);                          // 0x45b420
@@ -111,7 +111,7 @@ int RandomRange(float min, float max);                       // 0x4f3e10
 EFFECT *SpawnEffect(OBJECT *owner, struct EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0
 void FallMove(OBJECT *obj, int event, int arg);              // 0x457ea0
 int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all); // 0x480090 (bms.cpp)
-void Unknown5432e0(int x, int y, int n);                     // 0x5432e0
+void MapCrater(int x, int y, int n);                     // 0x5432e0
 void Unknown458090(OBJECT *obj, int fall, int b);            // 0x458090
 }
 
@@ -184,7 +184,7 @@ void SetVehicleTarget(OBJECT *obj, OBJECT *target)
             if (ai->target)
                 OBJ_FIELD(ai->target, short, 0x282)++;
             if (g_Replay && g_Multiplayer) {
-                g_ServerMsg.len = Unknown49e130(g_ServerMsg.data, 0x400, obj, 1);
+                g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
                 if (g_ServerMsg.len > 0) {
                     g_9e4798 = 0xc;
                     ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
@@ -582,7 +582,7 @@ void FallMove(OBJECT *obj, int event, int arg)
         obj->func224 = (OBJFN)TurnPitch;
         obj->motion[4] = pitch;
         SpawnEffect(0, 0, &obj->pos, g_e91e70);
-        Unknown5432e0(obj->pos.x, obj->pos.y, 7);
+        MapCrater(obj->pos.x, obj->pos.y, 7);
         if (g_Replay) {
             Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
             Notify(g_KzMItemBlast, &obj->pos, obj, 0, 0, 0, 0, 0);
@@ -876,7 +876,7 @@ void UpdateDebris(DEBRIS *d)
                 StopEffect(d->effect);
                 d->effect = 0;
             }
-            Unknown5432e0(pos->x, d->pos.y, 7);
+            MapCrater(pos->x, d->pos.y, 7);
             if (def->landsnd && *def->landsnd)
                 PlaySoundDelayed(*def->landsnd, pos, 0);
             if (def->landfx)
@@ -950,7 +950,7 @@ void VehFallObject(OBJECT *obj)
         obj->pos.z = h;
         OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
         if (!hit)
-            Unknown5432e0(obj->pos.x, obj->pos.y, 7);
+            MapCrater(obj->pos.x, obj->pos.y, 7);
         PlaySoundDelayed(g_a02088, &obj->pos, obj);
         if (g_Replay)
             Notify(g_a0534c, &obj->pos, obj, 0, 0, 0, 0, 0);
@@ -1224,7 +1224,7 @@ void KillObjectBy(OBJECT *obj, int arg)
     if (obj == 0)
         return;
     if (OBJ_FIELD(obj, char, 0x285))
-        Unknown4d5530(obj);
+        ClearMineField(obj);
     OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
     d = g_DeathFx;
     if (obj->def) {

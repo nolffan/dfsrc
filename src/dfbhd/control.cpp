@@ -60,19 +60,19 @@ void SendMark(int index, int on);                            // 0x423f30
 // 0x426220 takes no arguments: the call of CmapSetWay pushes six that it
 // does not read (the link folded it with ClientSendDone?).
 void ClientSendDone(int a, int b, int c, int d, int e, int f); // 0x426220
-void Unknown4890c0(OBJECT *obj);                             // 0x4890c0
+void SetTarget(OBJECT *obj);                             // 0x4890c0
 int BuildText(char *buf, int size, char *s);                 // 0x4234a0
 int BuildObjName(char *buf, int size, short v, OBJECT *obj); // 0x4234f0
 void CmapShowWaypoint(VIEWPORT *view, OBJECT *way);          // 0x42aca0
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 void AskText(char *title, int a, void (*fn)(char *text), int max); // 0x4622b0
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
-int Unknown45c070(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
-int Unknown45c0d0(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
+int AttachObject(OBJECT *obj, OBJECT *veh, unsigned char seat); // 0x45c070
+int DetachObject(OBJECT *obj, OBJECT *veh);                 // 0x45c0d0
 int TakeSeat(OBJECT *obj, OBJECT *veh, unsigned char seat);  // 0x47c8c0 (bms.cpp)
-int Unknown47ca40(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
+int DropCarried(OBJECT *obj, OBJECT *veh);                 // 0x47ca40
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
-int Unknown4d43f0(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
+int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int a); // 0x4d43f0
 int EwepLeave(OBJECT *obj, OBJECT *veh);                 // 0x4d4480
 }
 
@@ -205,7 +205,7 @@ void CmapUnmute(int up)
 // 0x4300e0
 void CmapSelect(void)
 {
-    Unknown4890c0(g_CmapSel);
+    SetTarget(g_CmapSel);
 }
 
 // 0x4300f0
@@ -476,7 +476,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.obj = OBJINDEX(obj);
         m.veh = OBJINDEX(veh);
         m.kind = 1;
-        Unknown45c0d0(obj, veh);
+        DetachObject(obj, veh);
         if (g_Replay) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
@@ -486,7 +486,7 @@ void LeaveControl(OBJECT *obj, OBJECT *veh, int kind)
         m.obj = OBJINDEX(obj);
         m.veh = OBJINDEX(veh);
         m.kind = 0;
-        Unknown47ca40(obj, veh);
+        DropCarried(obj, veh);
         if (g_Replay) {
             g_SendFlags = 0xc;
             ServerSend(0x48, 1, -1, &m, sizeof(m));
@@ -506,10 +506,10 @@ void MsgTakeControl(int from, CTRLMSG *m)
     case 2:
         if (g_PlayerState.player == obj)
             OBJ_BYTEPTR(obj, 0xdc)[0x59] = 0x40;
-        Unknown4d43f0(obj, veh, m->seat, 1);
+        EwepEnter(obj, veh, m->seat, 1);
         break;
     case 1:
-        Unknown45c070(obj, veh, m->seat);
+        AttachObject(obj, veh, m->seat);
         break;
     case 0:
         TakeSeat(obj, veh, m->seat);
@@ -530,10 +530,10 @@ void MsgAskControl(int from, void *data)
     veh = OBJAT(m->veh);
     switch (m->kind) {
     case 2:
-        ok = Unknown4d43f0(obj, veh, m->seat, 0);
+        ok = EwepEnter(obj, veh, m->seat, 0);
         break;
     case 1:
-        ok = Unknown45c070(obj, veh, m->seat);
+        ok = AttachObject(obj, veh, m->seat);
         break;
     case 0:
         ok = TakeSeat(obj, veh, m->seat);
@@ -571,10 +571,10 @@ void MsgLeaveControl(int from, CTRLMSG *m)
         EwepLeave(obj, veh);
         break;
     case 1:
-        Unknown45c0d0(obj, veh);
+        DetachObject(obj, veh);
         break;
     case 0:
-        Unknown47ca40(obj, veh);
+        DropCarried(obj, veh);
         break;
     }
 }
@@ -592,10 +592,10 @@ void MsgAskLeave(int from, CTRLMSG *m)
         ok = EwepLeave(obj, veh);
         break;
     case 1:
-        ok = Unknown45c0d0(obj, veh);
+        ok = DetachObject(obj, veh);
         break;
     case 0:
-        ok = Unknown47ca40(obj, veh);
+        ok = DropCarried(obj, veh);
         break;
     default:
         return;

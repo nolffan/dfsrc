@@ -529,7 +529,7 @@ struct CINEVIEW {
 extern "C" {
 void SetCamera(void *camera, CINEVIEW *view);               // 0x4181a0 (chardefs.cpp)
 void DrawTerrainScene(void);                                    // 0x542720
-void Unknown542800(int a);                                   // 0x542800
+void DrawTerrainZoom(int a);                                   // 0x542800
 }
 // The camera of the renderer (client.h's VIEW, terrain.h's VIEWCAM).
 struct CINECAM {
@@ -564,7 +564,7 @@ void SetCinemaCamera(int camera, int target, int fov)
     view.fov = fov;
     SetCamera(&g_Camera, &view);
     DrawTerrainScene();
-    Unknown542800(0);
+    DrawTerrainZoom(0);
 }
 
 extern "C" {

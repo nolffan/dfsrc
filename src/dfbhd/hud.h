@@ -115,7 +115,7 @@ GTexture *LoadHudTexture(char *name, int *width, int *height); // 0x502be0
 void LoadHudTex(char *name, HUDTEX *tex);                    // 0x502d10
 void SetHudOn(int on);                                       // 0x500f70
 int HudOn(void);                                             // 0x500f80
-void ResetHud(void);                                         // 0x500f90 (dcb.cpp: Unknown500f90)
+void ResetHud(void);                                         // 0x500f90 (dcb.cpp: ResetHud)
 void FreeHudImages(void);                                    // 0x501550
 void InitMfdVerts(void);                                     // 0x5015a0
 void ResetHudState(void);                                    // 0x5016d0

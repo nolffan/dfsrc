@@ -341,7 +341,7 @@ void RadioConvoy(int id, int marker)
     r->obj2->info->node = r->obj1->pathid;
     r->obj2->info->goal = r->obj1;
     r->obj2->info->unknown108 = 2;
-    Unknown4742a0();
+    ResetObjects();
     f = NearestFriend();
     if (f) {
         marker = f->pathid;
@@ -438,7 +438,7 @@ void RadioHeli(int id, int marker)
         pl.pos.y += 0x4000;
         r->obj2 = NewRadioObject((POSYAW *)&pl, 0x11a8, 12001);
         r->obj2->carrier = r->obj3;
-        Unknown4742a0();
+        ResetObjects();
     }
     OBJ_FIELD(r->obj0, int, 0x118) = 30000;
     r->unknown24 = 0;

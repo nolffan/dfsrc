@@ -71,7 +71,7 @@ int file_Exists(char *name);                                  // 0x564040
 int file_Open(char *name);                                    // 0x564080
 unsigned int file_Read(void *buf, unsigned int size);         // 0x564170
 int file_Close(void);                                         // 0x564190
-void SoldierUpdate(OBJECT *obj, int event, int arg);         // 0x477310
+void SoldierInit2(OBJECT *obj, int event, int arg);         // 0x477310
 void SoldierUpdate2(OBJECT *obj, int event, int arg);        // 0x477350
 void PlayerSoldierUpdate(OBJECT *obj, int event, int arg);   // 0x47ca90
 }
@@ -314,7 +314,7 @@ OBJINFO *NewObjInfo(OBJECT *obj)
             info->obj = obj;
             obj->info = info;
             info->brain = GetBrain(obj);
-            if (obj->func224 == SoldierUpdate || obj->func224 == SoldierUpdate2
+            if (obj->func224 == SoldierInit2 || obj->func224 == SoldierUpdate2
                 || obj->func224 == PlayerSoldierUpdate) {
                 team = obj->group;
                 if (obj->func224 == PlayerSoldierUpdate)

@@ -58,12 +58,12 @@ int g_FarpBays[8];                                           // 0x817360
 extern "C" {
 int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
-void Unknown433040(OBJECT *obj);                             // 0x433040
-void Unknown433160(OBJECT *obj);                             // 0x433160
-void Unknown433f10(OBJECT *obj);                             // 0x433f10
+void LimitLoadout(OBJECT *obj);                             // 0x433040
+void FillLoadout(OBJECT *obj);                             // 0x433160
+void HealHeli(OBJECT *obj);                             // 0x433f10
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
-void Unknown502d10(char *name, int *model);                  // 0x502d10
+void LoadHudTex(char *name, int *model);                  // 0x502d10
 void ff_StopAll(void);                                       // 0x56c840
 int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 }
@@ -129,7 +129,7 @@ int FarpRefuel(OBJECT *obj)
         QueueRadio(obj, g_RefuelSound);
         if (g_71e4f0)
             SetBay(obj, 6, 500);
-        Unknown433f10(obj);
+        HealHeli(obj);
         SendPlayerState(obj, 3);
         RearmHeli(obj);
         if (g_Multiplayer) {
@@ -141,7 +141,7 @@ int FarpRefuel(OBJECT *obj)
                 if (g_Msg.len > 0)
                     NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
             } else if (replay && obj == player)
-                Unknown433040(obj);
+                LimitLoadout(obj);
         }
     }
     return 0;
@@ -173,11 +173,11 @@ int FarpArrive(OBJECT *obj)
     g_CmdFilter = 8;
     if (g_71e4f0)
         SetBay(obj, 6, 500);
-    Unknown433f10(obj);
+    HealHeli(obj);
     SaveBays(obj, (struct BAYSAVE *)g_817348);
     RearmHeli(obj);
     if (g_Multiplayer) {
-        Unknown433040(obj);
+        LimitLoadout(obj);
         SendPlayerState(obj, 3);
     }
     if (g_Replay) {
@@ -224,7 +224,7 @@ void FarpLand(OBJECT *obj)
             if (g_Msg.len > 0)
                 NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
         } else if (replay && obj == player)
-            Unknown433040(obj);
+            LimitLoadout(obj);
     }
     FarpPlayer(obj);
 }
@@ -454,7 +454,7 @@ void LoadFarpModels(void)
 
     for (i = 0; i < 9; i++) {
         if (strlen(g_FarpNames[i]))
-            Unknown502d10(g_FarpNames[i], g_FarpModels[i]);
+            LoadHudTex(g_FarpNames[i], g_FarpModels[i]);
     }
 }
 
@@ -476,7 +476,7 @@ void FarpRearmPlayer(OBJECT *obj)
 {
     if (g_Multiplayer && obj == g_PlayerState.player) {
         if (!g_817648) {
-            Unknown433160(obj);
+            FillLoadout(obj);
             return;
         }
         LoadBays(obj, g_FarpBays);
@@ -488,7 +488,7 @@ void FarpRearmPlayer(OBJECT *obj)
                     NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
             }
         } else
-            Unknown433040(obj);
+            LimitLoadout(obj);
     }
 }
 
