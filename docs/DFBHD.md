@@ -1276,8 +1276,10 @@ make. Remove an item when it is done.
   also declarations that it does not use (the merge of the globals, and
   earlier `glib.h`). The same source and headers of one branch give the
   retail code. The cause is not known (the inline budget is a candidate).
-  For now `scores.cpp` declares `g_SaveCount` as an extern of its own (one
-  stub in the link), not as the field of `g_Stats` that it is.
+  `scores.cpp` declares only the start of `GAMESTATS` (to the field
+  `savecount`, +0x7c): `g_SaveCount` is that field of `g_Stats`, and
+  `DrawTeamLine` stays identical. An incomplete `GAMESTATS` with a cast
+  of the offset changes `CountSavedGames` and `DrawSlots`.
 * `client.cpp`'s `DrawClientText` reads 0x95b998, 0x18 bytes before
   `g_GameFonts` (0x95b9b0): datarefcheck shows `g_GameFonts` with two
   addresses. Find what 0x95b998 is.
