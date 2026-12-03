@@ -16,6 +16,7 @@
 #include "script.h"
 #include "sky.h"
 #include "player.h"
+#include "stats.h"
 #include "grminst.h"
 
 extern "C" {
@@ -2111,6 +2112,201 @@ int ScriptInit(void)
     }
     ScriptTick();
     return 0;
+}
+
+// The variables of the scripts that ScriptVars fills from the world (the
+// table of their names is at 0x63da48: "GameOver", "Win", "NearDist", ...).
+int g_VarGameOver;                                           // 0x9d9d7c
+int g_VarWin;                                                // 0x9d9d74
+int g_VarLose;                                               // 0x9d7b34
+int g_VarHealth;                                             // 0x9d7b8c, "health"
+int g_VarMana;                                               // 0x9d7a90, "mana"
+int g_VarMove;                                               // 0x9d7b50, "move"
+int g_VarFace;                                               // 0x9d7b90, "face"
+int g_VarSSN;                                                // 0x9d84a0, "SSN"
+int g_VarNearTSSN;                                           // 0x9d7a94
+int g_VarNearDist;                                           // 0x9dadc4
+int g_VarNearType;                                           // 0x9d7b4c
+int g_VarNearSSN;                                            // 0x9d7b88
+int g_VarNearAtMax;                                          // 0x9d7b74
+int g_VarNearEDMax;                                          // 0x9d7b60
+int g_VarNearEDMin;                                          // 0x9d7b70
+int g_VarNearFlying;                                         // 0x9d9d5c
+int g_VarNearGuard;                                          // 0x9d7b84
+int g_VarNearBlind;                                          // 0x9d9d60
+int g_VarNearCoward;                                         // 0x9d9d8c
+int g_VarNearWP;                                             // 0x9d9da8
+int g_VarNearSubWP;                                          // 0x9d84ac
+int g_VarNearGroup;                                          // 0x9d8498
+int g_VarNearTeam;                                           // 0x9d9d9c
+int g_VarNearMode;                                           // 0x9d7b18
+int g_VarNearMove;                                           // 0x9d7b2c
+int g_VarNearFace;                                           // 0x9d9d98
+int g_VarNearHP;                                             // 0x9d9d78
+int g_VarNearFire;                                           // 0x9d849c
+int g_VarDeadDist;                                           // 0x9d9da4
+int g_VarDeadType;                                           // 0x9d9d6c
+int g_VarDeadSSN;                                            // 0x9d7b6c
+int g_VarDeadMove;                                           // 0x9d7b28
+int g_VarDeadGroup;                                          // 0x9d7b58
+int g_VarBadDist;                                            // 0x9d9d64
+int g_VarBadType;                                            // 0x9dadc0
+int g_VarBadSSN;                                             // 0x9d9d84
+int g_VarBadMove;                                            // 0x9d7b5c
+int g_VarBadGroup;                                           // 0x9d9da0
+OBJECT *g_DeadObj;                                           // 0x9d7b24, the nearest dead soldier
+OBJECT *g_BadObj;                                            // 0x9d7b64, the nearest enemy (side 2)
+int g_9dadbc;                                                // 0x9dadbc
+extern int g_b63584;                                         // 0xb63584, the range of the near objects
+// The faces of the soldiers (0x64 bytes each; the index is OBJECT+0x15c).
+struct SCRIPTFACE {
+    int id;
+    char unknown04[0x64 - 0x04];
+};
+extern SCRIPTFACE g_b63e34[];                                // 0xb63e34
+extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
+extern "C" int SoldierFlag212(OBJECT *obj);                  // 0x481320 (bms.cpp)
+extern "C" int Distance(int dx, int dy, int dz);             // 0x55e6a0
+
+// 0x497a90: the variables of the scripts that come from the world: the
+// end of the game, the player (health, mana, move, face, SSN), the
+// nearest dead soldier, the nearest enemy and the nearest soldier in the
+// range g_b63584 (their distances in units of 0x10000), and the values
+// of the nearest soldier.
+// near: registers (retail keeps the player in ecx and 0 in ebx).
+void ScriptVars(void)
+{
+    OBJECT *obj;
+    int i;
+    int dx, dy, dz;
+    int d;
+
+    g_VarGameOver = g_GameStats.winner != 0;
+    g_VarWin = g_GameStats.winner == 1;
+    g_VarLose = g_GameStats.winner == 2;
+    obj = g_Objects;
+    if (g_PlayerState.player) {
+        g_VarHealth = g_PlayerState.player->health;
+        g_VarMana = OBJ_FIELD(g_PlayerState.player, short, 0xe4);
+        g_VarMove = OBJ_FIELD(g_PlayerState.player, int, 0x164);
+        g_VarSSN = g_PlayerState.player->pathid;
+        if (OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c))
+            g_VarFace = g_b63e34[OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c) & 0x7fff].id;
+        else
+            g_VarFace = -1;
+    } else {
+        g_VarHealth = 0;
+        g_VarMana = 0;
+        g_VarMove = 0;
+        g_VarFace = 0;
+        g_Unknown9d84a8 = 0;
+    }
+    g_VarDeadDist = g_b63584 * 2;
+    g_DeadObj = 0;
+    g_VarDeadSSN = 0;
+    g_VarDeadType = 0;
+    g_VarDeadMove = 0;
+    g_VarDeadGroup = 0;
+    g_VarBadDist = g_b63584 * 2;
+    g_BadObj = 0;
+    g_VarBadSSN = 0;
+    g_VarBadType = 0;
+    g_VarBadMove = 0;
+    g_VarBadGroup = 0;
+    g_VarNearDist = g_b63584 * 2;
+    g_NearObject = 0;
+    g_VarNearHP = 0;
+    g_VarNearSSN = 0;
+    g_VarNearFlying = 0;
+    g_VarNearGuard = 0;
+    g_VarNearBlind = 0;
+    g_VarNearCoward = 0;
+    g_VarNearWP = 0;
+    g_VarNearSubWP = 0;
+    g_VarNearGroup = 0;
+    g_VarNearTeam = 0;
+    g_VarNearMode = 0;
+    g_VarNearType = 0;
+    g_VarNearMove = 0;
+    g_VarNearFace = 0;
+    g_VarNearFire = 0;
+    g_VarNearTSSN = 0;
+    g_9dadbc = 0;
+    if (g_PlayerState.player) {
+        for (i = 0; i < g_NumObjects; i++, obj++) {
+            if (!obj->used || !OBJ_FIELD(obj->def, int, 0x790) || g_PlayerState.player == obj)
+                continue;
+            dx = abs(g_PlayerState.player->pos.x - obj->pos.x);
+            if (dx > g_b63584)
+                continue;
+            dy = abs(g_PlayerState.player->pos.y - obj->pos.y);
+            if (dy > g_b63584)
+                continue;
+            dz = g_PlayerState.player->pos.z - obj->pos.z;
+            if (obj->flags & 4) {
+                d = Distance(dx, dy, abs(dz));
+                if (d < g_VarDeadDist) {
+                    g_VarDeadDist = d;
+                    g_DeadObj = obj;
+                }
+            } else if (obj->side == 2) {
+                d = Distance(dx, dy, abs(dz));
+                if (d < g_VarBadDist) {
+                    g_VarBadDist = d;
+                    g_BadObj = obj;
+                }
+            }
+            d = Distance(dx, dy, abs(dz));
+            if (d < g_VarNearDist) {
+                g_VarNearDist = d;
+                g_NearObject = obj;
+            }
+        }
+        if (g_BadObj) {
+            g_VarBadType = OBJ_FIELD(g_BadObj->def, int, 0x790);
+            g_VarBadSSN = g_BadObj->pathid;
+            g_VarBadMove = OBJ_FIELD(g_BadObj, int, 0x164);
+            g_VarBadGroup = g_BadObj->group;
+        }
+        if (g_DeadObj) {
+            g_VarDeadType = OBJ_FIELD(g_DeadObj->def, int, 0x790);
+            g_VarDeadSSN = g_DeadObj->pathid;
+            g_VarDeadMove = OBJ_FIELD(g_DeadObj, int, 0x164);
+            g_VarDeadGroup = g_DeadObj->group;
+        }
+        if (g_NearObject) {
+            g_VarNearHP = g_NearObject->health;
+            g_VarNearType = OBJ_FIELD(g_NearObject->def, int, 0x790);
+            g_VarNearSSN = g_NearObject->pathid;
+            g_VarNearAtMax = OBJ_FIELD(g_NearObject->info, int, 0xa4) >> 16;
+            g_VarNearEDMax = OBJ_FIELD(g_NearObject->info, int, 0xac) >> 16;
+            g_VarNearEDMin = OBJ_FIELD(g_NearObject->info, int, 0xa8) >> 16;
+            g_VarNearBlind = g_NearObject->info->flags & 1;
+            g_VarNearCoward = (g_NearObject->info->flags >> 16) & 1;
+            g_VarNearFlying = (g_NearObject->info->flags >> 18) & 1;
+            g_VarNearGuard = (g_NearObject->info->flags >> 1) & 1;
+            g_VarNearMove = OBJ_FIELD(g_NearObject, int, 0x164);
+            if (OBJ_FIELD(g_NearObject, unsigned short, 0x15c))
+                g_VarNearFace = g_b63e34[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff].id;
+            else
+                g_VarNearFace = -1;
+            g_VarNearFire = OBJ_FIELD(g_NearObject, int, 0x118);
+            g_VarNearMode = SoldierFlag212(g_NearObject);
+            if (g_NearObject->info) {
+                g_VarNearWP = OBJ_FIELD(g_NearObject->info, int, 0x13c);
+                g_VarNearSubWP = OBJ_FIELD(g_NearObject->info, int, 0x140);
+                g_VarNearGroup = g_NearObject->group;
+                g_VarNearTeam = g_NearObject->side;
+                if (OBJ_FIELD(g_NearObject->info, OBJECT *, 0x5c))
+                    g_VarNearTSSN = OBJ_FIELD(g_NearObject->info, OBJECT *, 0x5c)->pathid;
+                else
+                    g_VarNearTSSN = 0;
+            }
+        }
+    }
+    g_VarNearDist >>= 16;
+    g_VarDeadDist >>= 16;
+    g_VarBadDist >>= 16;
 }
 
 // 0x497f50: the scripts in each frame: they run at each 64th frame.

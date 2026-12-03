@@ -1599,7 +1599,7 @@ extern int g_BotMode;                                        // 0x63df38 (server
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
 #endif
 
-extern "C" void Unknown4985a0(SVRPLAYER *pl);               // 0x4985a0 (serverlog.cpp)
+extern "C" void PlayerStatusReport(SVRPLAYER *pl);          // 0x4985a0 (serverlog.cpp)
 extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 
 extern "C" {
@@ -1940,7 +1940,7 @@ void ServerRemovePlayer(SVRPLAYER *pl)
         return;
     PuntLog(pl, "REM", g_NoText);
     pl->status.SetState(0);
-    Unknown4985a0(pl);
+    PlayerStatusReport(pl);
     g_SendFlags = SEND_STATE89;
     b.start = g_ServerMsg.data;
     b.size = sizeof(g_ServerMsg.data);

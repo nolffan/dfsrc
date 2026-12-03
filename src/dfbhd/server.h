@@ -100,8 +100,8 @@ struct SVRSTATUS {
     int count4;                                 // +0x1c
     int count1;                                 // +0x20, from 4 to 1
     char text[0x20];                            // +0x24
-    int unknown44;                              // +0x44
-    int unknown48;                              // +0x48
+    int unknown44;                              // +0x44, the most players (MAXPLAYERS)
+    int unknown48;                              // +0x48, the most players at one time (MOSTPLAYERS)
 
     SVRSTATUS()
     {
@@ -407,7 +407,8 @@ struct SVRPLAYER {
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
     int unknownb4;                              // +0xb4
-    char unknownb8[0xe0 - 0xb8];
+    char pcc[8];                                // +0xb8, the CRC of the player's files (a text)
+    char pv[0x20];                              // +0xc0, the version of the player (a text)
     WEAPON weapons[10][25];                     // +0xe0, by slot and place
     char wpnames[60][0x28];                     // +0x5ea0, +0: used, +1: the name of a weapon
     int ammo[30];                               // +0x6800
