@@ -554,7 +554,7 @@ int NetRateMessages(int isp, int a, int dedicated);            // 0x431a00
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 void ServerReport(int a);                                   // 0x4ad230
 void ServerShutdown(void);                                   // 0x4a4530 (srvgame.cpp)
-void Unknown4a49b0(void);                                    // 0x4a49b0
+void ServerInit(void);                                    // 0x4a49b0
 void CloseClient(void);                                      // 0x425a30
 void InitClient(void);                                       // 0x4258d0
 void Unknown4e9290(int game);                                // 0x4e9290

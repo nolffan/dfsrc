@@ -970,18 +970,6 @@ extern int g_9ed5e8;                                         // 0x9ed5e8
 extern int g_9f218c;                                         // 0x9f218c, 1: the server
 extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg.cpp)
 
-// The send rate of the player pl (1 for a single game, a bot or a player
-// with the flag +0xade0b; else the rate of the game type).
-inline void SetSendRate(SVRPLAYER *pl)
-{
-    if (g_Multiplayer && !pl->bot && !pl->unknownade0b)
-        pl->frames = pl->movetime = NetRateOfGame(g_9f218c, &pl->unknownaee38);
-    else {
-        pl->frames = pl->movetime = 1;
-        pl->unknownaee38 = 0;
-    }
-    pl->unknownaee30 = 0;
-}
 
 // 0x49c6e0: the answer of a player to the time msg[0] of the server, with
 // a value msg[2] and len bytes: the network statistics of the player, its
@@ -2199,6 +2187,130 @@ void ServerCheckKeys(void)
     g_CheckTurn ^= 1;
 }
 
+extern "C" int ScoreValue(int unused, int i);               // 0x4c2200 (score.cpp)
+extern "C" void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
+extern int g_NumPathObjects;                                 // 0x70ddd8 (items.cpp)
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+
+// 0x4a26b0: in each frame of a network game: the flags that each player
+// in the game is near (the bits of unknown68d0: 1, 2, 4, 8, 0x10 for the
+// kinds 0xfff, 0xffb, 0xffd, 0x1001, 0x1000) and the zones (the path
+// objects of the kind 0x1776: the bit of their side). A player in a zone
+// of its own gets a point in each frame and a score event after limit
+// frames; outside it loses them again.
+void ServerCheckZones(void)
+{
+    int teams;
+    int limit;
+    int i;
+    SVRPLAYER *pl;
+    OBJECT *o;
+    int j;
+    SVRPLAYER *p;
+    SVRPLAYER *holder;
+    int n;
+    int x, y;
+    int dx, dy;
+    int kind;
+    int own;
+    int zone;
+
+    if (g_9f3710 || !g_Multiplayer)
+        return;
+    teams = 0;
+    if (g_GameType != 0 && g_GameType != 4 && g_GameType != 9)
+        teams = 1;
+    limit = ScoreValue(g_GameType, 8);
+    if (limit < 1)
+        limit = 1;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (!pl->used)
+            continue;
+        pl->unknown68d0 = 0;
+        if (pl->state != 8 || !pl->obj)
+            continue;
+        for (j = 0, o = g_ObjectsB; j < g_NumObjectsB; j++, o++) {
+            if (!o->def)
+                continue;
+            kind = o->def->kind;
+            if (kind != 0xfff && kind != 0xffb && kind != 0xffd && kind != 0x1001 && kind != 0x1000)
+                continue;
+            holder = 0;
+            for (p = g_Server->players, n = g_Server->count; n > 0; n--, p++)
+                if (p->used && p->state == 8 && p->obj && p->obj->holder == o)
+                    holder = p;
+            if (holder) {
+                x = holder->obj->pos.x;
+                y = holder->obj->pos.y;
+            } else {
+                x = o->pos.x;
+                y = o->pos.y;
+            }
+            dx = abs(x - pl->obj->pos.x);
+            dy = abs(y - pl->obj->pos.y);
+            if (dx > 0x140000 || dy > 0x140000)
+                continue;
+            if (ISqrt(FixedMul(dx, dx) + FixedMul(dy, dy)) << 8 > 0x140000)
+                continue;
+            if (pl->obj->flags & 4)
+                continue;
+            kind = o->def->kind;
+            if (kind == 0xfff)
+                pl->unknown68d0 |= 1;
+            else if (kind == 0xffb)
+                pl->unknown68d0 |= 2;
+            else if (kind == 0xffd)
+                pl->unknown68d0 |= 4;
+            else if (kind == 0x1001)
+                pl->unknown68d0 |= 8;
+            else if (kind == 0x1000)
+                pl->unknown68d0 |= 0x10;
+        }
+        own = 0;
+        zone = 0;
+        for (j = 0; j < g_NumPathObjects; j++) {
+            if (!g_PathObjects[j].def || g_PathObjects[j].def->kind != 0x1776)
+                continue;
+            dx = abs(g_PathObjects[j].pos.x - pl->obj->pos.x);
+            dy = abs(g_PathObjects[j].pos.y - pl->obj->pos.y);
+            zone = 1;
+            if (dx > g_PathObjects[j].radius || dy > g_PathObjects[j].radius)
+                continue;
+            if (ISqrt(FixedMul(dx, dx) + FixedMul(dy, dy)) << 8 > g_PathObjects[j].radius)
+                continue;
+            if (teams) {
+                if (!(pl->obj->flags & 4))
+                    pl->unknown68d0 |= 1 << g_PathObjects[j].side;
+                if (!g_PathObjects[j].side)
+                    own = 1;
+            } else {
+                own = 1;
+                if (!(pl->obj->flags & 4))
+                    pl->unknown68d0 |= 1;
+            }
+        }
+        if (!zone)
+            continue;
+        if (own && !(pl->obj->flags & 4)) {
+            pl->points++;
+            if (++pl->unknownadb24 >= limit) {
+                pl->unknownadb24 = 0;
+                ScoreEvent(g_GameType, pl->obj, 0xd, 0, 0);
+            }
+            if (++pl->unknownadb28 >= 10)
+                pl->unknownadb28 = 0;
+        } else {
+            if (pl->points > 0)
+                pl->points--;
+            if (pl->unknownadb24 > 0)
+                pl->unknownadb24--;
+            if (pl->unknownadb28 > 0)
+                pl->unknownadb28--;
+        }
+    }
+}
+
 // 0x4a2ae0: the points of each team: the sum of the points of its players
 // in the game (not in the games of the types 0, 4, 9).
 void UpdateTeamPoints(void)
@@ -2222,6 +2334,239 @@ void UpdateTeamPoints(void)
             t = &g_Teams[pl->obj->side];
             t->points += pl->points;
         }
+}
+
+extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
+extern int g_9ddca4;                                         // 0x9ddca4 (srvgame.cpp)
+extern int g_9ddca8;                                         // 0x9ddca8
+extern int g_9ddcac;                                         // 0x9ddcac
+extern int g_9ddcb0;                                         // 0x9ddcb0
+
+// The values of the team t (SVRTEAM.values: [11] the score, [16] the
+// flags, [18] the objectives).
+#define TEAMSCORE(t) g_Teams[t].values[11]
+#define TEAMFLAGS(t) g_Teams[t].values[16]
+#define TEAMGOALS(t) g_Teams[t].values[18]
+
+// 0x4a2ba0: the end of the game, by its type: the score limit
+// (g_9f21ac), the time in the zone (g_9f21b8 minutes), the flags, the
+// objectives; at the end of the time the best team wins (0: no winner).
+// Retail bug: in the type 3 the team 4 with the most time gives the win
+// to the team 1.
+void ServerCheckGameOver(void)
+{
+    SVRPLAYER *pl;
+    int i;
+    int t;
+    int a, b, c, d;
+
+    if (g_9f3710)
+        return;
+    if (!g_Multiplayer) {
+        if (g_PlayerState.player->flags & 4) {
+            ServerGameOver(2);
+            return;
+        }
+        return;
+    }
+    switch (g_GameType) {
+    case 0:
+        if (g_9f21ac) {
+            for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+                if (pl->used && pl->unknownada94 >= g_9f21ac)
+                    break;
+            if (i < g_Server->count)
+                ServerGameOver(0);
+        }
+        if (!g_ReplayTime) {
+            ServerGameOver(0);
+            return;
+        }
+        return;
+    case 1:
+        if (!g_9f21ac)
+            return;
+        for (t = 0; t < 5; t++)
+            if (TEAMSCORE(t) >= g_9f21ac) {
+                ServerGameOver(t);
+                return;
+            }
+        if (g_ReplayTime)
+            return;
+        a = TEAMSCORE(1);
+        b = TEAMSCORE(2);
+        c = TEAMSCORE(3);
+        d = TEAMSCORE(4);
+        if (a < b && b > c && b > d) {
+            ServerGameOver(2);
+            return;
+        }
+        if (a > b && c < a && a > d) {
+            ServerGameOver(1);
+            return;
+        }
+        if (c > a && c > b && c > d) {
+            ServerGameOver(3);
+            return;
+        }
+        if (d > a && d > b && d > c) {
+            ServerGameOver(4);
+            return;
+        }
+        break;
+    case 4:
+        for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+            if (pl->used && pl->state == 8 && pl->points >= g_9f21b8 * 60)
+                ServerGameOver(0);
+        if (!g_ReplayTime) {
+            ServerGameOver(0);
+            return;
+        }
+        return;
+    case 3:
+        t = g_9f21b8 * 60;
+        if (g_Teams[1].unknowne4 >= t) {
+            ServerGameOver(1);
+            return;
+        }
+        if (g_Teams[2].unknowne4 >= t) {
+            ServerGameOver(2);
+            return;
+        }
+        if (g_Teams[3].unknowne4 >= t) {
+            ServerGameOver(3);
+            return;
+        }
+        if (g_Teams[4].unknowne4 >= t) {
+            ServerGameOver(4);
+            return;
+        }
+        if (g_ReplayTime)
+            return;
+        a = g_Teams[1].unknowne4;
+        b = g_Teams[2].unknowne4;
+        c = g_Teams[3].unknowne4;
+        d = g_Teams[4].unknowne4;
+        if (a < b && b > c && b > d) {
+            ServerGameOver(2);
+            return;
+        }
+        if (a > b && c < a && a > d) {
+            ServerGameOver(1);
+            return;
+        }
+        if (c > a && c > b && c > d) {
+            ServerGameOver(3);
+            return;
+        }
+        if (d > a && d > b && d > c) {
+            ServerGameOver(1);
+            return;
+        }
+        break;
+    case 7: {
+        int fa, fb, fc, fd;
+
+        fa = TEAMFLAGS(1);
+        fb = g_9ddca8;
+        if (fa >= fb && fb) {
+            ServerGameOver(1);
+            return;
+        }
+        fc = TEAMFLAGS(2);
+        fd = g_9ddca4;
+        if (fc >= fd && fd) {
+            ServerGameOver(2);
+            return;
+        }
+        if (g_ReplayTime)
+            return;
+        if (!fd) {
+            ServerGameOver(2);
+            return;
+        }
+        if (!fb) {
+            ServerGameOver(1);
+            return;
+        }
+        if (fa < fc) {
+            ServerGameOver(2);
+            return;
+        }
+        if (fa > fc) {
+            ServerGameOver(1);
+            return;
+        }
+        break;
+    }
+    case 5:
+    case 6:
+        c = g_9ddcac;
+        if (TEAMGOALS(1) >= c && c) {
+            ServerGameOver(1);
+            return;
+        }
+        a = g_9ddcb0;
+        if (TEAMGOALS(2) >= a && a) {
+            ServerGameOver(2);
+            return;
+        }
+        if (g_ReplayTime)
+            return;
+        if (!a) {
+            ServerGameOver(2);
+            return;
+        }
+        if (!c) {
+            ServerGameOver(1);
+            return;
+        }
+        break;
+    case 8:
+        if (TEAMFLAGS(1) >= g_9f21ac)
+            ServerGameOver(1);
+        else if (TEAMFLAGS(2) >= g_9f21ac)
+            ServerGameOver(2);
+        else if (TEAMFLAGS(3) >= g_9f21ac)
+            ServerGameOver(3);
+        else if (TEAMFLAGS(4) >= g_9f21ac)
+            ServerGameOver(4);
+        if (g_ReplayTime)
+            return;
+        a = TEAMFLAGS(1);
+        b = TEAMFLAGS(2);
+        c = TEAMFLAGS(3);
+        d = TEAMFLAGS(4);
+        if (b < a && a > c && a > d) {
+            ServerGameOver(1);
+            return;
+        }
+        if (b > a && b > c && b > d) {
+            ServerGameOver(2);
+            return;
+        }
+        if (c > a && c > b && c > d) {
+            ServerGameOver(3);
+            return;
+        }
+        if (d > a && d > b && d > c) {
+            ServerGameOver(4);
+            return;
+        }
+        break;
+    case 9:
+        if (!g_9f21ac)
+            return;
+        for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+            if (pl->used && pl->unknownadaa8 >= g_9f21ac)
+                break;
+        if (i >= g_Server->count)
+            return;
+        break;
+    default:
+        return;
+    }
+    ServerGameOver(0);
 }
 
 // 0x4a30d0: the addresses and the names of the players to banned.txt.

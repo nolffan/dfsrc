@@ -227,8 +227,8 @@ void Screenshot(void);
 void LoadProgress(int value);
 void LoadProgressNow(void);
 void LoadMessage(char *text, int line, int value);
-void Unknown4a49b0(void);
-void Unknown498f10(void);
+void ServerInit(void);
+void ServerStatusStart(void);
 void Unknown4b8fb0(void);
 int SameWord(char *a, char *b);                                 // 0x431c10
 int BuildUnknown423580(char *buffer, int size, int a);            // 0x423580
@@ -1967,9 +1967,9 @@ void Unknown4b8fb0(void)
     g_Unknown9ed5e8 = 1;
     g_Unknown7c7274 = 0;
     g_Unknown9ed5dc = 0;
-    Unknown4a49b0();
+    ServerInit();
     if (g_Replay)
-        Unknown498f10();
+        ServerStatusStart();
 }
 
 // Copies src (or "") into dst of size bytes; returns the length with the

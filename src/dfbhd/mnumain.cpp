@@ -1328,7 +1328,7 @@ void menus_StopNetwork(void)
     ServerShutdown();
     CloseClient();
     g_NetAPI.Leave();
-    Unknown4a49b0();
+    ServerInit();
     InitClient();
 }
 

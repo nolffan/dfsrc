@@ -16,6 +16,9 @@
 
 extern "C" {
 void ServerStatusReport(void);                               // 0x498a80
+void PlayerStatusReport(SVRPLAYER *pl);                      // 0x4985a0
+void ServerStatusStart(void);                                // 0x498f10
+void Scramble(unsigned char *buf, int len, char *key);      // 0x43b400 (helicopter.cpp)
 void ServerLog(SVRPLAYER *pl, char *a, char *b);
 void ServerReset(void);
 void ServerLogLine(char *text);
@@ -44,7 +47,7 @@ int g_BotMode = 1;                                           // 0x63df38
 // The reasons of a punt (serverstat.cpp: punt.log). The array and its
 // literals are in .data 0x63df3c..0x63e6d4, after the literals of
 // script.cpp and before those of this file, thus it is put here. The
-// next dword (0x63dfd0) is 0: an end of the array, or another global.
+// next dword (0x63dfd0) is the first field of g_ServerNotes.
 char *g_PuntReasons[] = {                                    // 0x63df3c
     "NULL",
     "bad weapon ammo type",
@@ -83,6 +86,22 @@ char *g_PuntReasons[] = {                                    // 0x63df3c
     "need a quicker skin response",
     "XRAY",
     "Items.def",
+};
+
+// The notes that the server starts with (ServerInit 0x4a49b0 gives each
+// NOTE, +4, to AddNote): six copies of the note 0, used 4. After them
+// (0x63e030) comes the table of the messages of the server.
+struct SVRNOTE {
+    int unknown00;
+    char note[0x0c];                            // a NOTE (client.h)
+};
+SVRNOTE g_ServerNotes[6] = {                                 // 0x63dfd0
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
 };
 
 extern SERVER *g_Server;                                     // 0x9ed600
@@ -128,6 +147,183 @@ void SVRSTATUS::SetState(int s)
     time = now;
     if (s == 4)
         count4++;
+}
+
+// The network library (netlib.h): the send of raw data.
+class NetAPI {
+public:
+    int SendRaw(void *data, int size, int to, short port); // 0x5bb260
+};
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f218c;                                         // 0x9f218c, 1: the server
+extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
+
+// The address of the status reports of the server and the texts of the
+// reports.
+char g_StatusLobby[0x6c];                                    // 0x9ddc10
+int g_StatusPort;                                            // 0x9ddc7c
+char g_StatusLabel[0x20];                                    // 0x9ddc80
+int g_StatusAddr;                                            // 0x9ddca0
+
+// The name of the game type t (in tmp).
+static inline void GameTypeText(char *tmp, int t)
+{
+    switch (t) {
+    case 0:
+        strcpy(tmp, "DM");
+        break;
+    case 1:
+        strcpy(tmp, "TDM");
+        break;
+    case 2:
+        strcpy(tmp, "COOP");
+        break;
+    case 3:
+        strcpy(tmp, "TKOTH");
+        break;
+    case 4:
+        strcpy(tmp, "KOTH");
+        break;
+    case 5:
+        strcpy(tmp, "SD");
+        break;
+    case 6:
+        strcpy(tmp, "AD");
+        break;
+    case 7:
+        strcpy(tmp, "CTF");
+        break;
+    case 8:
+        strcpy(tmp, "FB");
+        break;
+    default:
+        strcpy(tmp, "NA");
+        break;
+    }
+}
+
+// 0x4985a0: the status of the player pl (a block "PLAYER": the times in
+// each state, the versions and the ids) to the address of the reports,
+// scrambled.
+// near: retail loads the start time into a register before the
+// difference (as ServerStatusReport).
+void PlayerStatusReport(SVRPLAYER *pl)
+{
+    char buf[0x4000];
+    char tmp[0x200];
+    int n;
+
+    if (!pl || !g_Multiplayer || g_9f218c != 1 || pl->bot || pl->unknownade0b || !g_StatusAddr)
+        return;
+    buf[0] = 0;
+    sprintf(buf + strlen(buf), "METPROTOCOL %ld\r\n", 1);
+    sprintf(buf + strlen(buf), "BLOCK \"PLAYER\"\r\n");
+    sprintf(buf + strlen(buf), "\tLABEL \"%s\"\r\n", g_StatusLabel);
+    strcpy(tmp, g_StatusLobby);
+    sprintf(buf + strlen(buf), "\tLOBBY \"%s\"\r\n", tmp);
+    GameTypeText(tmp, g_GameType);
+    sprintf(buf + strlen(buf), "\tGAMETYPE \"%s\"\r\n", tmp);
+    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (GetTickCount() - pl->status.start) / 1000);
+    sprintf(buf + strlen(buf), "\tLOADINGMISSION %ld\r\n", (unsigned int)pl->status.times[0] / 1000);
+    sprintf(buf + strlen(buf), "\tWAITINGTOBEGIN %ld\r\n", (unsigned int)pl->status.times[1] / 1000);
+    sprintf(buf + strlen(buf), "\tPLAYING %ld\r\n", (unsigned int)pl->status.times[2] / 1000);
+    sprintf(buf + strlen(buf), "\tGAMEOVERSTATS %ld\r\n", (unsigned int)pl->status.times[3] / 1000);
+    sprintf(buf + strlen(buf), "\tNUMMISSIONCOMPLETES %ld\r\n", pl->status.count4);
+    sprintf(buf + strlen(buf), "\tNUMCYCLES %ld\r\n", pl->status.count1);
+    sprintf(buf + strlen(buf), "\tPCC \"%s\"\r\n", pl->pcc);
+    sprintf(buf + strlen(buf), "\tGCC \"%s\"\r\n", g_ServerStatus.text);
+    sprintf(buf + strlen(buf), "\tPV \"%s\"\r\n", pl->pv);
+    sprintf(buf + strlen(buf), "\tGV \"%s\"\r\n", g_95d3f8);
+    sprintf(buf + strlen(buf), "\tPID \"%s\"\r\n", pl->pcid);
+    sprintf(buf + strlen(buf), "ENDBLOCK\r\n");
+    n = strlen(buf);
+    Scramble((unsigned char *)buf, n, "1010101");
+    g_NetAPI.SendRaw(buf, n, g_StatusAddr, g_StatusPort);
+}
+
+// 0x498a80: the status of the server (a block "SERVER": the times in each
+// state, the version and the players) to the address of the reports,
+// scrambled.
+// near: retail loads the start time into a register before the
+// difference.
+void ServerStatusReport(void)
+{
+    char buf[0x4000];
+    char tmp[0x200];
+    int n;
+
+    if (!g_Multiplayer || g_9f218c != 1 || !g_StatusAddr)
+        return;
+    buf[0] = 0;
+    sprintf(buf + strlen(buf), "METPROTOCOL %ld\r\n", 1);
+    sprintf(buf + strlen(buf), "BLOCK \"SERVER\"\r\n");
+    sprintf(buf + strlen(buf), "\tLABEL \"%s\"\r\n", g_StatusLabel);
+    strcpy(tmp, g_StatusLobby);
+    sprintf(buf + strlen(buf), "\tLOBBY \"%s\"\r\n", tmp);
+    GameTypeText(tmp, g_GameType);
+    sprintf(buf + strlen(buf), "\tGAMETYPE \"%s\"\r\n", tmp);
+    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (GetTickCount() - g_ServerStatus.start) / 1000);
+    sprintf(buf + strlen(buf), "\tLOADINGMISSION %ld\r\n", (unsigned int)g_ServerStatus.times[0] / 1000);
+    sprintf(buf + strlen(buf), "\tWAITINGTOBEGIN %ld\r\n", (unsigned int)g_ServerStatus.times[1] / 1000);
+    sprintf(buf + strlen(buf), "\tPLAYING %ld\r\n", (unsigned int)g_ServerStatus.times[2] / 1000);
+    sprintf(buf + strlen(buf), "\tGAMEOVERSTATS %ld\r\n", (unsigned int)g_ServerStatus.times[3] / 1000);
+    sprintf(buf + strlen(buf), "\tNUMMISSIONCOMPLETES %ld\r\n", g_ServerStatus.count4);
+    sprintf(buf + strlen(buf), "\tNUMCYCLES %ld\r\n", g_ServerStatus.count1);
+    sprintf(buf + strlen(buf), "\tGCC \"%s\"\r\n", g_ServerStatus.text);
+    sprintf(buf + strlen(buf), "\tGV \"%s\"\r\n", g_95d3f8);
+    sprintf(buf + strlen(buf), "\tMAXPLAYERS %ld\r\n", g_ServerStatus.unknown44);
+    sprintf(buf + strlen(buf), "\tMOSTPLAYERS %ld\r\n", g_ServerStatus.unknown48);
+    sprintf(buf + strlen(buf), "ENDBLOCK\r\n");
+    n = strlen(buf);
+    Scramble((unsigned char *)buf, n, "1010101");
+    g_NetAPI.SendRaw(buf, n, g_StatusAddr, g_StatusPort);
+}
+
+extern "C" void ReadCCBin(char *out, int size);              // 0x469d80 (main.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+struct OPTIONS;
+extern OPTIONS g_Options;                                    // 0xa341b8 (menus.cpp)
+#define g_OptMaxPlayers (*(int *)((char *)&g_Options + 0x2c8))  // 0xa34480
+
+// Copies the text src into dst (n bytes with the end).
+static inline void CopyText(char *dst, char *src, int n)
+{
+    *dst = 0;
+    if (src && dst) {
+        for (; n > 1 && *src; n--)
+            *dst++ = *src++;
+        *dst = 0;
+    }
+}
+
+// 0x498f10: the state of the server starts again: the code of the CD
+// (CC.BIN), the most players and the players that are in the server now
+// (the bots only with g_9f2194).
+// near: registers.
+void ServerStatusStart(void)
+{
+    char cc[0x20];
+    SVRPLAYER *pl;
+    int n;
+    int num;
+
+    g_ServerStatus.Reset();
+    ReadCCBin(cc, sizeof(cc));
+    CopyText(g_ServerStatus.text, cc, sizeof(g_ServerStatus.text));
+    g_ServerStatus.unknown44 = g_OptMaxPlayers;
+    num = 0;
+    if (g_Server)
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used) {
+                if (pl->bot) {
+                    if (g_9f2194)
+                        num++;
+                } else if (!pl->unknownade0b)
+                    num++;
+            }
+    if (num > g_ServerStatus.unknown48)
+        g_ServerStatus.unknown48 = num;
 }
 
 // 0x499010: the end of the server: the last report of its state.

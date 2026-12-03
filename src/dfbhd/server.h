@@ -100,8 +100,8 @@ struct SVRSTATUS {
     int count4;                                 // +0x1c
     int count1;                                 // +0x20, from 4 to 1
     char text[0x20];                            // +0x24
-    int unknown44;                              // +0x44
-    int unknown48;                              // +0x48
+    int unknown44;                              // +0x44, the most players (MAXPLAYERS)
+    int unknown48;                              // +0x48, the most players at one time (MOSTPLAYERS)
 
     SVRSTATUS()
     {
@@ -233,7 +233,7 @@ struct UPDATEMSG {
     struct {
         int x, y;                               // shorts
         int a, b;                               // chars
-    } items2[1];                                // +0x40c
+    } items2[5];                                // +0x40c, by team (1..4)
 };
 
 // The record of a player on the server (0xaf33c bytes). The fields are
@@ -407,7 +407,8 @@ struct SVRPLAYER {
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
     int unknownb4;                              // +0xb4
-    char unknownb8[0xe0 - 0xb8];
+    char pcc[8];                                // +0xb8, the CRC of the player's files (a text)
+    char pv[0x20];                              // +0xc0, the version of the player (a text)
     WEAPON weapons[10][25];                     // +0xe0, by slot and place
     char wpnames[60][0x28];                     // +0x5ea0, +0: used, +1: the name of a weapon
     int ammo[30];                               // +0x6800
@@ -417,7 +418,9 @@ struct SVRPLAYER {
     char unknown68a8[0x68c4 - 0x68a8];
     char used;                                  // +0x68c4
     char bot;                                   // +0x68c5
-    char unknown68c6[0x68c9 - 0x68c6];
+    char unknown68c6;                           // +0x68c6
+    char turn;                                  // +0x68c7, the next player in turn (SetPriorities)
+    char unknown68c8;                           // +0x68c8
     char unknown68c9;                           // +0x68c9
     char unknown68ca[0x68cc - 0x68ca];
     int unknown68cc;                            // +0x68cc
@@ -455,7 +458,9 @@ struct SVRPLAYER {
     int unknownad9f4;                           // +0xad9f4
     int unknownad9f8;                           // +0xad9f8
     int unknownad9fc;                           // +0xad9fc
-    char unknownada00[0xada10 - 0xada00];
+    char unknownada00[0xada08 - 0xada00];
+    int unknownada08;                           // +0xada08, the start of the icons in turn (ServerSendIcons)
+    int unknownada0c;                           // +0xada0c, the next vehicle of the icons (ServerSendIcons)
     unsigned char flags;                        // +0xada10
     char unknownada11[0xada14 - 0xada11];
     VECTOR spawn;                               // +0xada14, the place of the respawn
@@ -499,7 +504,10 @@ struct SVRPLAYER {
     int unknownadb24;                           // +0xadb24
     int unknownadb28;                           // +0xadb28
     int points;                                 // +0xadb2c
-    char unknownadb30[0xadb40 - 0xadb30];
+    int unknownadb30;                           // +0xadb30
+    int unknownadb34;                           // +0xadb34, the score of the last update (ServerSendUpdate)
+    int priority;                               // +0xadb38, of the soldier to the player (SetPriorities)
+    char unknownadb3c[0xadb40 - 0xadb3c];
     union {
         unsigned int ping;                      // +0xadb40, the time of the last ping
         short score;                            // +0xadb40
@@ -508,7 +516,9 @@ struct SVRPLAYER {
     short highpings;                            // +0xadb46, pings over g_MaxPing in a row
     char files[0x28];                           // +0xadb48, a CFileList (netmsg.h)
     char unknownadb70[0x20];                    // +0xadb70
-    char unknownadb90[0xaddd4 - 0xadb90];
+    char unknownadb90[0xaddc8 - 0xadb90];
+    int unknownaddc8;                           // +0xaddc8
+    char unknownaddcc[0xaddd4 - 0xaddcc];
     int unknownaddd4;                           // +0xaddd4
     char unknownaddd8[0xadde0 - 0xaddd8];
     int *unknownadde0;                          // +0xadde0
@@ -542,7 +552,7 @@ struct SVRPLAYER {
     char unknownaee33;
     int unknownaee34;                           // +0xaee34
     int unknownaee38;                           // +0xaee38
-    char unknownaee3c[0xaee40 - 0xaee3c];
+    int unknownaee3c;                           // +0xaee3c, 2 with g_9f2194, else 1
     NETSTATS stats;                             // +0xaee40, the network statistics
     char unknownaee80[0xaee84 - 0xaee80];
     char unknownaee84;                          // +0xaee84
@@ -625,6 +635,7 @@ typedef CDataBuf CLock;
 class CPtrArray {
 public:
     void **Add(void *p);                        // 0x4317e0
+    void Init(int g);                           // 0x431680
     int grow;                                   // +0x00
     int max;                                    // +0x04
     void **data;                                // +0x08
@@ -875,6 +886,8 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text);               // 0x4a19c
 void ExplodeAt(int type, PLACE *place, int size);                      // 0x4a1f30
 void ServerCheckKeys(void);                                            // 0x4a1f90
 void UpdateTeamPoints(void);                                           // 0x4a2ae0
+void ServerCheckGameOver(void);                                        // 0x4a2ba0
+void ServerCheckZones(void);                                           // 0x4a26b0
 void WriteBanned(void);                                                // 0x4a30d0
 struct ARTYPOS;
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n);                       // 0x43cb00
@@ -899,7 +912,7 @@ void LoadTeamNames(void);                                              // 0x4a58
 void Destroyed(OBJECT *obj, int how);                                  // 0x4a58e0
 void CountKill(OBJECT *obj);                                           // 0x4a5940
 void CountScore(int unused, int points);                               // 0x4a5ab0
-void Killed(OBJECT *obj, OBJECT *other, int how);                      // 0x4a5f90
+void Killed(OBJECT *obj, OBJECT *other, float how);                      // 0x4a5f90
 void ObjectGone(OBJECT *obj);                                          // 0x4a6010
 void PlayerKilledPlayer(int unused, OBJECT *killer, OBJECT *victim);   // 0x4a60a0
 void ShowServerCounts(void);                                           // 0x4a6ab0
@@ -924,6 +937,7 @@ void Toggle9dda38(void);                                               // 0x4ac9
 int Toggle9dda34(void);                                                // 0x4ac950
 int ToggleReport(void);                                                // 0x4ac960
 void ServerDoor(OBJECT *obj);                                          // 0x4ace00
+void ServerSendUpdate(void);                                           // 0x4ace70
 void Toggle9e0650(void);                                               // 0x4afc80
 void ServerFlagEvent(OBJECT *flag, int how, OBJECT *obj);              // 0x4afd70
 void ServerFlagCaptured(OBJECT *flag, OBJECT *obj);                    // 0x4afe00
@@ -948,6 +962,7 @@ void SendTextToTeam(int team, char *text);                             // 0x4b1e
 void CountStaticObjects(void);                                         // 0x4b0930
 int BuildFreeSides(char *buf, int size);                               // 0x4b2bf0
 void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt);                       // 0x4b2c60
+void ServerSendIcons(int n);                                           // 0x4b02b0
 void ServerPlaceMsg(SVRPLAYER *pl, int *msg);                          // 0x4b33f0
 void ServerMoveMsg(SVRPLAYER *pl, char *msg);                          // 0x4b3430
 void ServerSyncStart(SVRPLAYER *pl, int on);                           // 0x4b1810
@@ -978,6 +993,9 @@ int ReplayState2(void);                                                // 0x4a44
 void ServerJoinCB(void);                                               // 0x4a7b90
 void ServerResetPlayer(SVRPLAYER *pl, int keep);                       // 0x4b0820
 void ServerSetDelay(int delay);                                         // 0x4ab750
+void NetSessionLost(void);                                             // 0x4ab650
+void ServerInit(void);                                                 // 0x4a49b0
+void Unknown4ac230(SVRPLAYER *pl, int a, int team, int b);             // 0x4ac230
 int BuildPlayerState(char *buf, int size, SVRPLAYER *pl);             // 0x49d6f0
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj);     // 0x49d8c0
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj);       // 0x49dbe0
@@ -990,7 +1008,7 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags);  // 0x4
 void ServerSendQueued(SVRPLAYER *pl);                                  // 0x4a4030
 char *ClassText(int c);                                                // 0x4a82a0
 int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h); // 0x49de00
-void ObjectKilled(OBJECT *obj, OBJECT *other, int how);                // 0x4a5e60
+void ObjectKilled(OBJECT *obj, OBJECT *other, float how);                // 0x4a5e60
 struct SHOTARGS;
 int RecordShot(SHOTARGS *a);                                           // 0x4aa570
 void PlaceAtPathObject(OBJECT *obj, int kind);                         // 0x4aba80
@@ -1006,6 +1024,7 @@ void ServerGameOver(int winner);                                       // 0x4a35
 void ServerRespawnAll(void);                                           // 0x4a4e30
 void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
 void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
+void UnitInvite(SVRPLAYER *pl, int n);                                 // 0x4b2720
 int BuildGameStats(char *buf, int size, SVRPLAYER *pl);               // 0x49e980
 void ServerCheckPlayers(void);                                         // 0x4a1a50
 }
@@ -1015,6 +1034,23 @@ extern OBJECT *g_Objects;                                    // 0x715900
 #ifndef OBJINDEX
 #define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
 #endif
+
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_9f218c;                                         // 0x9f218c, 1: the server
+extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg.cpp)
+
+// The send rate of the player pl (1 for a single game, a bot or a player
+// with the flag +0xade0b; else the rate of the game type).
+inline void SetSendRate(SVRPLAYER *pl)
+{
+    if (g_Multiplayer && !pl->bot && !pl->unknownade0b)
+        pl->frames = pl->movetime = NetRateOfGame(g_9f218c, &pl->unknownaee38);
+    else {
+        pl->frames = pl->movetime = 1;
+        pl->unknownaee38 = 0;
+    }
+    pl->unknownaee30 = 0;
+}
 
 // The place of a door to the players in the states 8, 9 (message 0x2b).
 static inline void SendDoor(OBJECT *obj)

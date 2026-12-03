@@ -242,7 +242,7 @@ int menus_PostPump(void)
             ServerShutdown();
             CloseClient();
             g_NetAPI.Leave();
-            Unknown4a49b0();
+            ServerInit();
             InitClient();
             g_a34714 = 1;
             if (!menus_Load()) {
@@ -511,7 +511,7 @@ int StartHost(void)
     if (r == -1)
         return 2;
     Unknown4daf30();
-    Unknown4a49b0();
+    ServerInit();
     memset(&hdr, 0, sizeof(hdr));
     hdr.data[0x11] = (char)g_Player9f1f38;
     hdr.data[0x12] = (char)g_9f21b0;

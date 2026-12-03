@@ -21,21 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	\tGAMEOVERSTATS %ld\r\n
-dfbhd.exe	retail	\tGAMETYPE "%s"\r\n
-dfbhd.exe	retail	\tGCC "%s"\r\n
-dfbhd.exe	retail	\tLABEL "%s"\r\n
-dfbhd.exe	retail	\tLOADINGMISSION %ld\r\n
-dfbhd.exe	retail	\tLOBBY "%s"\r\n
-dfbhd.exe	retail	\tMAXPLAYERS %ld\r\n
-dfbhd.exe	retail	\tMOSTPLAYERS %ld\r\n
-dfbhd.exe	retail	\tNUMCYCLES %ld\r\n
-dfbhd.exe	retail	\tNUMMISSIONCOMPLETES %ld\r\n
-dfbhd.exe	retail	\tPCC "%s"\r\n
-dfbhd.exe	retail	\tPID "%s"\r\n
-dfbhd.exe	retail	\tPLAYING %ld\r\n
-dfbhd.exe	retail	\tRUNNING %ld\r\n
-dfbhd.exe	retail	\tWAITINGTOBEGIN %ld\r\n
 dfbhd.exe	retail	\talpha_func\t= %s%s;\n
 dfbhd.exe	retail	\tblue_func\t= %s%s;\n
 dfbhd.exe	retail	\tbump_scale\t= %5.3f;\n
@@ -277,8 +262,6 @@ dfbhd.exe	retail	AuthenticAMD
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	BLOCK "PLAYER"\r\n
-dfbhd.exe	retail	BLOCK "SERVER"\r\n
 dfbhd.exe	retail	BLUE=
 dfbhd.exe	retail	BRIEFING
 dfbhd.exe	retail	BUBBLE
@@ -391,7 +374,6 @@ dfbhd.exe	retail	EDITOR_FLAGS
 dfbhd.exe	retail	ELSE before THEN
 dfbhd.exe	retail	ELSE without IF
 dfbhd.exe	retail	EMITVECTOR
-dfbhd.exe	retail	ENDBLOCK\r\n
 dfbhd.exe	retail	EVADE_FLAGS
 dfbhd.exe	retail	EWeap
 dfbhd.exe	retail	Ease In
@@ -876,7 +858,6 @@ dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	MAINTAIN_SPEED
 dfbhd.exe	retail	METERS
-dfbhd.exe	retail	METPROTOCOL %ld\r\n
 dfbhd.exe	retail	MF_Light
 dfbhd.exe	retail	MOUSE_IN_CTRLREG=
 dfbhd.exe	retail	MOVECAMERA
@@ -965,11 +946,9 @@ dfbhd.exe	retail	PRIMARYCAMERA_INDEX
 dfbhd.exe	retail	Parent
 dfbhd.exe	retail	PeopleNames
 dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
-dfbhd.exe	retail	Player #%ld "%s" has invited player #%ld "%s" to join your unit.
 dfbhd.exe	retail	Player #%ld "%s" wishes to join your unit.
 dfbhd.exe	retail	Player #%ld "%s" with PCID of "%s" doesn't appear in your banned list.
 dfbhd.exe	retail	Player #%ld = "%s"
-dfbhd.exe	retail	Player #%ld doesn't exist.
 dfbhd.exe	retail	Player #%ld not used.
 dfbhd.exe	retail	Player #%ld out of range.
 dfbhd.exe	retail	Player number %ld doesn't exist.
@@ -1106,7 +1085,6 @@ dfbhd.exe	retail	STRLTEXT6
 dfbhd.exe	retail	STRLTEXT8
 dfbhd.exe	retail	STRLTEXT9
 dfbhd.exe	retail	STRMISC26
-dfbhd.exe	retail	STRMISC_BERZERK
 dfbhd.exe	retail	STRMISC_ENTERCMD
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_BRIEF
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_FULL
@@ -1198,7 +1176,6 @@ dfbhd.exe	retail	STRSRV11
 dfbhd.exe	retail	STRSRV12
 dfbhd.exe	retail	STRSRV13
 dfbhd.exe	retail	STRSRV17
-dfbhd.exe	retail	STRSRV19
 dfbhd.exe	retail	STRSRV24
 dfbhd.exe	retail	STRSRV25
 dfbhd.exe	retail	STRSRV26
@@ -1221,7 +1198,6 @@ dfbhd.exe	retail	S_HPHF
 dfbhd.exe	retail	S_NONE
 dfbhd.exe	retail	Save Scores: Off
 dfbhd.exe	retail	Save Scores: On
-dfbhd.exe	retail	ServerGameOverStats
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
@@ -1247,7 +1223,6 @@ dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
 dfbhd.exe	retail	TITLE
-dfbhd.exe	retail	TKOTH
 dfbhd.exe	retail	TOPALIGN
 dfbhd.exe	retail	TOPBLUE
 dfbhd.exe	retail	TOPNEUTRAL
@@ -1298,7 +1273,6 @@ dfbhd.exe	retail	Unexpected OR
 dfbhd.exe	retail	Unexpected XOR
 dfbhd.exe	retail	Unexpected end of file at line %d\n
 dfbhd.exe	retail	Unexpected new line in quoted string at line %d\n
-dfbhd.exe	retail	Unit #%ld "%s" has invited you to join.
 dfbhd.exe	retail	Unit #%ld doesn't exist.
 dfbhd.exe	retail	Unit commands:
 dfbhd.exe	retail	Unknown '%s'
@@ -1942,6 +1916,3 @@ dfbhd.exe	retail	y_offset
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	peweP\nG
