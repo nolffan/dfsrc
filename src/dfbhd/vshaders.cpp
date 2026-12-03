@@ -43,6 +43,15 @@ DWORD g_PShadere0c990;                                       // 0xe0c990
 DWORD g_PShadere0ca2c;                                       // 0xe0ca2c
 DWORD g_PShadere0ca30;                                       // 0xe0ca30
 
+// The handles of the vertex shaders of the models (InitVertexShaders;
+// gpm.cpp's RestoreModelShaders makes their materials).
+DWORD g_VShadere088ac;                                       // 0xe088ac
+DWORD g_VShadere0890c;                                       // 0xe0890c
+DWORD g_VShadere08928;                                       // 0xe08928
+DWORD g_VShadere0c978;                                       // 0xe0c978
+DWORD g_VShadere0ca34;                                       // 0xe0ca34
+DWORD g_VShadere0ca58;                                       // 0xe0ca58
+
 // 0x52ced0: a point from the units of the view (1024 x 768) to pixels.
 void ViewPoint(VIEWPORT *view, int *x, int *y)
 {

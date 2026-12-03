@@ -423,6 +423,9 @@ Sources: `src/dfbhd/`.
   each line of the score of a mission (the points, the units, the save
   bonus) into its text buffer, but it does not draw the text. The next
   line overwrites it. Only the first value of each line shows.
+* `CModel::ReadOccluders` (0x514fb0, `gpm.cpp`) does not free its copy
+  of the records of the occluders when the allocation of "GPM OccData"
+  fails (a memory leak).
 
 ## The mod tools
 

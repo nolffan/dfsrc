@@ -5,9 +5,12 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x50fb80..0x519180).
 
 #pragma warning(disable: 4786)
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <deque>
+#include <windows.h>
+#include <mmsystem.h>
 #include "render.h"
 
 extern "C" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (render1.h)
@@ -559,6 +562,122 @@ GPMMESH *CModel::ReadMesh()
     return m;
 }
 
+// An occluder of a model (0x3c bytes; CModel+0xd4 of them after the
+// mesh in the file): its centre, its radius, its points and the radius of
+// its thinnest side over the radius.
+struct GPMOCC {
+    int unknown00;
+    float cx, cy, cz;                           // +0x04
+    float radius;                               // +0x10
+    int numpoints;                              // +0x14
+    float *points;                              // +0x18, 3 floats each
+    int num1c;                                  // +0x1c
+    char *list20;                               // +0x20, 0x10 bytes each
+    int num24;                                  // +0x24
+    char *list28;                               // +0x28, 0x0c bytes each
+    float ratio;                                // +0x2c
+    char unknown30[0x3c - 0x30];
+};
+
+// 0x514fb0 (near: the float schedule): reads the occluders of the model
+// from the open file (their
+// records, then their lists) and finds the centre and the radii of each.
+// Retail bug: the copy of the records is not freed when the allocation
+// fails.
+GPMOCC *CModel::ReadOccluders()
+{
+    GPMOCC *tmp;
+    GPMOCC *occ;
+    GPMOCC *o;
+    int size, total;
+    int i, j, n;
+    char *p;
+    float *v;
+    float sx, sy, sz;
+    float r, a, b, c;
+    float inv;
+    float dx, dy, dz;
+    float dx2, dy2, dz2, yz;
+    float d;
+
+    tmp = (GPMOCC *)operator new(unknownd4 * sizeof(GPMOCC));
+    size = unknownd4 * sizeof(GPMOCC);
+    file_ReadEx(tmp, size);
+    total = size;
+    for (i = unknownd4, o = tmp; i; i--, o++)
+        total += o->num1c * 16 + (o->numpoints + o->num24) * 12;
+    occ = (GPMOCC *)fmem_AllocAlign(total, 16, 0, "GPM OccData", 0xaaaa);
+    if (!occ)
+        return 0;
+    memcpy(occ, tmp, size);
+    p = (char *)occ + size;
+    file_ReadEx(p, total - size);
+    operator delete(tmp);
+    for (i = 0, o = occ; i < unknownd4; i++, o++) {
+        o->points = (float *)p;
+        o->list20 = p + o->numpoints * 12;
+        o->list28 = o->list20 + o->num1c * 16;
+        p = o->list28 + o->num24 * 12;
+    }
+    for (i = 0, o = occ; i < unknownd4; i++, o++) {
+        sx = sy = sz = 0.0f;
+        r = 0;
+        a = 0;
+        b = 0;
+        c = 0;
+        n = 0;
+        if (o->numpoints > 0) {
+            v = o->points;
+            for (j = o->numpoints; j; j--, v += 3) {
+                sx += v[0];
+                sy += v[1];
+                sz += v[2];
+            }
+            n = o->numpoints;
+        }
+        inv = 1.0f / n;
+        sx = inv * sx;
+        sy = inv * sy;
+        sz = inv * sz;
+        if (o->numpoints > 0) {
+            v = o->points;
+            for (j = o->numpoints; j; j--, v += 3) {
+                dx = v[0] - sx;
+                dy = v[1] - sy;
+                dz = v[2] - sz;
+                dz2 = dz * dz;
+                dy2 = dy * dy;
+                yz = dy2 + dz2;
+                dx2 = dx * dx;
+                d = (float)sqrt(dx2 + yz);
+                if (d > r)
+                    r = d;
+                d = (float)sqrt(yz);
+                if (d > a)
+                    a = d;
+                d = (float)sqrt(dx2 + dz2);
+                if (d > b)
+                    b = d;
+                d = (float)sqrt(dx2 + dy2);
+                if (d > c)
+                    c = d;
+            }
+        }
+        o->cx = sx;
+        o->cz = sz;
+        o->cy = sy;
+        o->radius = r;
+        if (a < b && a < c)
+            d = a;
+        else if (b < a && b < c)
+            d = b;
+        else
+            d = c;
+        o->ratio = d / r;
+    }
+    return occ;
+}
+
 // 0x515e30: the indices of all the records of the objects, one after the
 // other, into out; their number into count.
 void CModel::GetIndices(unsigned short *out, int *count)
@@ -613,6 +732,116 @@ void CModel::GetIndices(unsigned short *out, int *count)
         }
     }
     *count = p - out;
+}
+
+// The texture of a surface of a model (its names, its flags, the size of
+// its stand-in and the textures of its two slots and of its bumps).
+struct GPMTEX {
+    char name[0x10];                            // +0x00
+    char name2[0x10];                           // +0x10, of the alpha
+    char unknown20[0x26 - 0x20];
+    unsigned short flags;                       // +0x26, 8: alpha only, 0x100: name + alpha
+    short w;                                    // +0x28
+    short h;                                    // +0x2a
+    GTexture *tex[2];                           // +0x2c
+    GTexture *bump;                             // +0x34
+};
+
+extern "C" {
+GTexture *LoadColorTexture(char *name, int c, unsigned flags); // 0x4fa360 (render1.h)
+GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0 (render1.h)
+GTexture *Unknown4fadf0(char *name, char *name2, int slot, unsigned flags, float scale); // 0x4fadf0
+}
+
+// The stand-in of a texture that does not load: a checker of w x h.
+#define CHECKERTEX(t, slot) \
+    { \
+        int w = t->w; \
+        int h = t->h; \
+        unsigned int *bits = (unsigned int *)operator new(w * h * 4); \
+        unsigned int *p; \
+        int x, y; \
+        char name[0x100]; \
+        for (y = 0, p = bits; y < h; y++, p += w) { \
+            for (x = 0; x < w; x++) \
+                p[x] = (x ^ y) & 4 ? 0xff505050 : 0xff303030; \
+        } \
+        sprintf(name, "S%ldW%ldH%ld", slot, w, h); \
+        t->tex[slot] = Ghw_CreateTexture(name, bits, w, h, slot, 0); \
+        operator delete(bits); \
+    }
+
+// 0x516050 (near): loads the texture of the slot (0 or 1) of t, or its
+// bumps; a checker when it does not load.
+extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
+{
+    char text[0x100];
+    int alpha = 0;
+    int named = 0;
+    unsigned int flags;
+
+    timeGetTime();
+    flags = g_LodScale;
+    if (!(t->flags & 8) && t->name[0]) {
+        if (t->flags & 0x100) {
+            named = 1;
+            flags |= 0x100000;
+        }
+    } else {
+        alpha = 1;
+        flags |= 0x200000;
+    }
+    if (g_NoShadowMask) {
+        if (t->w > 0x100)
+            t->w = 0x100;
+        if (t->h > 0x100)
+            t->h = 0x100;
+    }
+    if (!g_ModelDetail)
+        flags |= 0x10000000;
+    if (slot == 0) {
+        if (bump) {
+            if (!t->bump) {
+                t->bump = Unknown4fadf0(t->name, t->name2, 0, flags | 0x1000, 0.015625f);
+                sprintf(text, "'%s'", t->name);
+            }
+            return;
+        }
+        if (t->tex[0])
+            return;
+        if (alpha) {
+            t->tex[0] = LoadColorTexture(t->name2, 0, flags);
+            sprintf(text, "'%s'", t->name2);
+        } else if (named) {
+            t->tex[0] = LoadTexture2(t->name, t->name2, 0, flags);
+            sprintf(text, "'%s' + '%s'", t->name, t->name2);
+        } else {
+            t->tex[0] = LoadTexture(t->name, 0, flags);
+            sprintf(text, "'%s'", t->name);
+        }
+        timeGetTime();
+        if (!t->tex[0])
+            CHECKERTEX(t, 0)
+    } else if (slot == 1) {
+        if (t->tex[1])
+            return;
+        if (bump) {
+            t->bump = Unknown4fadf0(t->name, t->name2, 1, flags, 0.015625f);
+            sprintf(text, "'%s'", t->name);
+        } else if (alpha) {
+            t->tex[1] = LoadColorTexture(t->name2, 1, flags);
+            sprintf(text, "'%s'", t->name2);
+        } else if (named) {
+            t->tex[1] = LoadTexture2(t->name, t->name2, 1, flags);
+            sprintf(text, "'%s' + '%s'", t->name, t->name2);
+        } else {
+            t->tex[1] = LoadTexture(t->name, 1, flags);
+            sprintf(text, "'%s'", t->name);
+        }
+        timeGetTime();
+        if (!t->tex[1])
+            CHECKERTEX(t, 1)
+    }
 }
 
 // 0x5163f0: the flags of the material of the surface s.
@@ -690,6 +919,116 @@ void MakeStageDesc(GPMSTAGEDESC *d, GPMSURFDESC *s)
     }
     d->b2b = 10;
     d->b25 = blend1 ? 2 : 1;
+}
+
+// The description of a material of the vertex shaders (0xb0 bytes): only
+// its first stage goes into the material.
+struct GPMMATDESC {
+    DWORD shader;                               // +0x00
+    char unknown04[3];
+    unsigned char b07;                          // +0x07
+    DWORD v08;                                  // +0x08
+    char unknown0c[0x23 - 0x0c];
+    unsigned char b23;                          // +0x23
+    unsigned char b24;                          // +0x24
+    unsigned char b25;                          // +0x25
+    unsigned char b26;                          // +0x26
+    unsigned char b27;                          // +0x27
+    unsigned char b28;                          // +0x28
+    unsigned char b29;                          // +0x29
+    unsigned char b2a;                          // +0x2a
+    unsigned char b2b;                          // +0x2b
+    char unknown2c[0xb0 - 0x2c];
+};
+
+extern DWORD g_VShadere088ac;                                // 0xe088ac (vshaders.cpp)
+extern DWORD g_VShadere0890c;                                // 0xe0890c
+extern DWORD g_VShadere08928;                                // 0xe08928
+extern DWORD g_VShadere0c978;                                // 0xe0c978
+extern DWORD g_VShadere0ca34;                                // 0xe0ca34
+extern DWORD g_VShadere0ca58;                                // 0xe0ca58
+
+GPMMATERIAL *g_ShaderMat0;                                   // 0xc51f30
+GPMMATERIAL *g_ShaderMat1;                                   // 0xc517e8
+GPMMATERIAL *g_ShaderMat2;                                   // 0xc51f78
+GPMMATERIAL *g_ShaderMat3;                                   // 0xd0621c
+GPMMATERIAL *g_ShaderMat4;                                   // 0xc51f34
+GPMMATERIAL *g_ShaderMat5;                                   // 0xc51f80
+
+// A new material of one stage; 0 when the table is full.
+inline GPMMATERIAL *AddShaderMaterial(GPMMATDESC *d)
+{
+    GPMMATERIAL *m = &g_Materials[g_NumMaterials];
+
+    if (g_NumMaterials >= 0x1000)
+        return 0;
+    m->stage[0] = *(GPMSTAGE *)d;
+    m->numstages = 1;
+    m->unknownb0 = 1;
+    g_NumMaterials++;
+    return m;
+}
+
+// 0x517d20 (near: in the last material VC6 puts the two byte stores
+// before the copy of the stage): the materials of the vertex shaders of
+// the models.
+void RestoreModelShaders(void)
+{
+    GPMMATDESC d;
+
+    memset(&d, 0, sizeof(d));
+    d.shader = g_VShadere0c978;
+    d.b07 = 3;
+    g_ShaderMat0 = AddShaderMaterial(&d);
+    memset(&d, 0, sizeof(d));
+    d.shader = g_VShadere0ca34;
+    d.b07 = 3;
+    d.v08 = g_VShadere0890c;
+    g_ShaderMat1 = AddShaderMaterial(&d);
+    memset(&d, 0, sizeof(d));
+    d.v08 = g_VShadere0890c;
+    d.shader = g_VShadere0ca34;
+    d.b07 = 3;
+    g_ShaderMat2 = AddShaderMaterial(&d);
+    memset(&d, 0, sizeof(d));
+    d.shader = g_VShadere088ac;
+    d.b07 = 0;
+    d.b26 = 1;
+    d.b27 = 3;
+    d.b2a = 0;
+    d.b28 = 0;
+    d.b29 = 0;
+    d.b24 = 1;
+    d.b23 = 6;
+    d.b25 = 1;
+    d.b2b = 10;
+    g_ShaderMat3 = AddShaderMaterial(&d);
+    memset(&d, 0, sizeof(d));
+    d.shader = g_VShadere08928;
+    d.b07 = 0;
+    d.b26 = 1;
+    d.b27 = 3;
+    d.b2a = 0;
+    d.b28 = 0;
+    d.b29 = 0;
+    d.b24 = 1;
+    d.b23 = 6;
+    d.b25 = 1;
+    d.b2b = 10;
+    g_ShaderMat4 = AddShaderMaterial(&d);
+    memset(&d, 0, sizeof(d));
+    d.shader = g_VShadere0ca58;
+    d.b07 = 0;
+    d.b26 = 1;
+    d.b27 = 3;
+    d.b2a = 0;
+    d.b28 = 0;
+    d.b29 = 0;
+    d.b24 = 1;
+    d.b23 = 6;
+    d.b25 = 1;
+    d.b2b = 10;
+    g_ShaderMat5 = AddShaderMaterial(&d);
 }
 
 // 0x518080
