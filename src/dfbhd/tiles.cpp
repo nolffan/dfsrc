@@ -82,7 +82,7 @@ extern "C" int g_EnvPos[3];                                  // 0x9fb13c
 extern "C" unsigned char g_9f2f0e;                        // 0x9f2f0e
 extern "C" int g_Unknown7f2dd0;                              // 0x7f2dd0
 extern "C" int g_Unknown7f2dd4;                              // 0x7f2dd4
-extern "C" int g_Unknowne90a0c;                              // 0xe90a0c
+extern int g_Unknowne90a0c;                                  // 0xe90a0c (polytrnmp.cpp)
 extern "C" int g_EnvLocked;                                  // 0xe8ef38
 extern "C" int g_SeaVisible;                                 // 0xe8ef40
 extern "C" int g_SeaDrawn;                                   // 0xe8ef44
