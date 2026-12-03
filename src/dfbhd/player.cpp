@@ -420,7 +420,8 @@ extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
 extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
 extern int g_ActiveCmds[];                                   // 0x878c14 (overlay.cpp)
 extern char g_KeyDown[256];                                  // 0xf64ecc
-extern unsigned int g_JoyButtons;                            // 0xf655e8
+extern "C" struct MOUSESTATE g_Mouse;                        // 0xf655e0 (nlib.h)
+#define g_JoyButtons (*(unsigned int *)((char *)&g_Mouse + 8)) // 0xf655e8, g_Mouse.buttons
 extern int g_Frame;                                          // 0x9f374c
 int g_FireReadyFrame;                                        // 0x96c764
 

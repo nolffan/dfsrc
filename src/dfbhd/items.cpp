@@ -79,7 +79,8 @@ void PlayerSoldierUpdate(OBJECT *obj, int event, int arg);   // 0x47ca90
 CAIBrain *GetBrain(OBJECT *obj);                             // 0x409640
 CAITeam *GetTeam(int id);                                    // 0x40d7b0
 
-extern int g_FileSource;                                     // 0xf65694
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 extern int g_NumObjDefs;                                     // 0x87a7cc
 extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)

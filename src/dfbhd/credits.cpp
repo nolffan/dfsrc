@@ -77,7 +77,7 @@ extern int g_CamMode;                                         // 0x7f2dd0
 extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_SysWidth;                                       // 0xf65520
 extern int g_SysHeight;                                      // 0xf65524
-extern int g_SysWindowed;                                    // 0xf65528
+#define g_SysWindowed (g_Sys.windowed)                       // 0xf65528 (nlib.h)
 
 // 0x4d6710: the end of the video: its interface is released.
 void VideoDone(void)

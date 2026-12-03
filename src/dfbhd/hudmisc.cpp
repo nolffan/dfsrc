@@ -32,7 +32,8 @@ HUDMISCUNKNOWN g_HudMiscUnknown2;                            // (0x506740)
 
 extern int g_HudItemOn[23];                                  // 0xbf6ddc (hud.cpp)
 extern GMaterial *g_MfdMat;                                  // 0xbf57bc (hud.cpp)
-extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 extern unsigned char g_HudItemMask[23];                      // 0xbf6e38 (hud.cpp)
 
 HUDVERT g_HudTris[0x100];                                    // 0xbeb058

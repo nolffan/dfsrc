@@ -41,7 +41,8 @@ int file_ExistsEx(char *name);                               // 0x564200
 int file_FileSizeEx(char *name);                             // 0x5646d0
 int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); // 0x564d60
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
-extern int g_FileSource;                                     // 0xf65694
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 }
 
 // The message that the client sends (client.h's MSGBUF).

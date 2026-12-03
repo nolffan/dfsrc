@@ -242,7 +242,7 @@ extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 extern int g_SysWidth;                                       // 0xf65520
 extern int g_SysHeight;                                      // 0xf65524
-extern int g_SysWindowed;                                    // 0xf65528
+#define g_SysWindowed (g_Sys.windowed)                       // 0xf65528 (nlib.h)
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
 extern int g_9f36e4;                                         // 0x9f36e4

@@ -13,7 +13,8 @@
 #include "pilot.h"
 #include "startup.h"
 
-extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 
 // A line of the list of the remap (0x12c bytes, at 0xa790f0): the bindings
 // of a key of the player and their text.
