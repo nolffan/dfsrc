@@ -72,8 +72,9 @@ extern unsigned char g_7c7234;                               // 0x7c7234, the sl
 unsigned short g_RoundId;                                    // 0x9d7a7c, 0xffff: a new number
 extern VECTOR g_EyePos;                                      // 0x715934
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
-extern int g_TracerNear;                                     // 0xb5bbd4
-extern int g_TracerFar;                                      // 0xb5bbd8
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_TracerNear (g_CtrlRegs[56])                        // 0xb5bbd4
+#define g_TracerFar (g_CtrlRegs[57])                         // 0xb5bbd8
 
 int g_NumTracks;                                             // 0x9d7a80
 int g_RoundIndex;                                            // 0x9d7a84

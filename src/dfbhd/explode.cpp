@@ -45,7 +45,9 @@ struct DEBRIS {
     char unknownb0[0xb4 - 0xb0];
 };
 
-extern void *g_a0534c;                                       // 0xa0534c
+struct AMMODEF;
+extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
+#define g_a0534c ((void *)g_KzOrganicBlast)
 extern void *g_a0208c;                                       // 0xa0208c, a sound
 extern void *g_a0209c;                                       // 0xa0209c, a sound
 extern void *g_a020a0;                                       // 0xa020a0, a sound
@@ -70,17 +72,17 @@ struct DEATHFX {
     void (*fn)(OBJECT *obj, int a, int b);      // +0x0c
 };
 
-extern DEATHFX g_DeathFx[];                                  // 0x626b58
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 #define g_9e4798 g_SendFlags
-extern int g_b5bb94;                                         // 0xb5bb94
-extern int g_b5bba8;                                         // 0xb5bba8
-extern int g_b5bbac;                                         // 0xb5bbac
-extern unsigned int g_b5bbc0;                                // 0xb5bbc0
-extern unsigned int g_b5bbc4;                                // 0xb5bbc4
-extern int g_b5bbdc;                                         // 0xb5bbdc
-extern unsigned int g_b5bbe0;                                // 0xb5bbe0
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bb94 (g_CtrlRegs[40])                            // 0xb5bb94
+#define g_b5bba8 (g_CtrlRegs[45])                            // 0xb5bba8
+#define g_b5bbac (g_CtrlRegs[46])                            // 0xb5bbac
+#define g_b5bbc0 (*(unsigned int *)&g_CtrlRegs[51])          // 0xb5bbc0
+#define g_b5bbc4 (*(unsigned int *)&g_CtrlRegs[52])          // 0xb5bbc4
+#define g_b5bbdc (g_CtrlRegs[58])                            // 0xb5bbdc
+#define g_b5bbe0 (*(unsigned int *)&g_CtrlRegs[59])          // 0xb5bbe0
 
 extern "C" {
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
@@ -112,6 +114,38 @@ int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all); // 0x480090 (bms.cp
 void Unknown5432e0(int x, int y, int n);                     // 0x5432e0
 void Unknown458090(OBJECT *obj, int fall, int b);            // 0x458090
 }
+
+// The death effects of the objects by their kind (OBJDEF+0x166): the
+// flags for OBJECT+0x20, the argument (a function) and the function.
+// A kind 0 ends the table (its function is the default one).
+extern "C" {
+void VehFallObject(OBJECT *obj);                             // 0x459760
+void VehSinkObject(OBJECT *obj);                             // 0x459920
+void Unknown459b40(OBJECT *obj);                             // 0x459b40
+void Unknown459f90(OBJECT *obj);                             // 0x459f90
+void Unknown45a870(OBJECT *obj);                             // 0x45a870
+void DeathSink(OBJECT *obj, int fn, int b);                  // 0x45b0c0
+}
+void DeathFireball(OBJECT *obj, int fn, int b);              // 0x45acf0
+void DeathFall(OBJECT *obj, int fn, int b);                  // 0x45ae00
+void DeathShipFire(OBJECT *obj, int fn, int b);              // 0x45aed0
+void Explode45b330(OBJECT *obj, int a, int b);               // 0x45b330
+void DeathBridge(OBJECT *obj, int a, int b);                 // 0x45b600
+
+DEATHFX g_DeathFx[] = {                                      // 0x626b58
+    { 5, 0x4, (int)VehSinkObject, DeathFireball },
+    { 6, 0xc, (int)Unknown459b40, DeathFall },
+    { 7, 0xc, (int)Unknown459f90, DeathShipFire },
+    { 8, 0xc, (int)Unknown45a870, DeathSink },
+    { 1, 0xc, (int)VehFallObject, Explode45b330 },
+    { 2, 0xc, (int)VehFallObject, Explode45b330 },
+    { 10, 0xc, (int)VehFallObject, Explode45b330 },
+    { 11, 0xc, 0, DeathBridge },
+    { 3, 0xc, (int)FallMove, Explode45b330 },
+    { 0, 0xc, 0, Unknown45b790 },
+};
+// 0x626bf8..0x626c08: 0 (the end of the table or another global), then
+// the literals of this file.
 
 // 0x455c30
 void Call455050(OBJECT *obj)
@@ -239,8 +273,6 @@ void SaveVehicleAI(char *rec, OBJECT *obj)
     }
 }
 
-extern char g_626518[];                                      // 0x626518, the modes of the vehicles
-extern char g_626540[];                                      // 0x626540
 extern "C" {
 int ObjectByNumber(int i);                                   // 0x46e2a0 (mapfile.cpp)
 void LoadVehicleAI(OBJECT *obj, char *rec);

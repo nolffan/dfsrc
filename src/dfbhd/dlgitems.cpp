@@ -42,7 +42,16 @@ int g_NumMarks;                                              // 0x7f5628
 int g_7f569c;                                                // 0x7f569c
 char g_LoadName[0x20];                                       // 0x7f5a30, the name of the saved game to load
 REPLAYMARK g_Marks1[0xff];                                   // 0x7f5a50
-int g_Marks[0x100];                                          // 0x7f8228
+// The size: to g_OutTime (0x7f832c).
+int g_Marks[0x41];                                           // 0x7f8228
+// The globals 0x7f832c..0x7fab14 that savegame.cpp uses (the timed marks
+// of a replay, the state of a load).
+int g_OutTime;                                               // 0x7f832c
+REPLAYMARK g_TimedMarks[0xff];                               // 0x7f8330
+int g_NumMarks1;                                             // 0x7fab08
+int g_NumMarks2;                                             // 0x7fab0c
+int g_7fab10;                                                // 0x7fab10
+int g_LoadError;                                             // 0x7fab14, 1: failed, 2: no file
 
 // A condition on a rectangle of the map.
 struct RECTCOND {

@@ -997,6 +997,7 @@ BUTTON *g_HoverButton;                                       // 0x7cfd60
 BUTTON *g_LastButton;                                        // 0x7cfd64
 int g_PressX;                                                // 0x7cfd68
 int g_PressY;                                                // 0x7cfd6c
+int g_MouseDown;                                             // 0x7cfd70
 int g_MouseEvents;                                           // 0x7cfd74, bit 0: a click
 int g_Repeat;                                                // 0x7cfd78
 int g_ButtonLeft;                                            // 0x7cfd7c, the margins of the text

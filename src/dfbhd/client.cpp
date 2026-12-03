@@ -129,11 +129,13 @@ struct OPTIONS {
 };
 extern OPTIONS g_Options;                                    // 0xa341b8
 
-extern char g_LocalAddr[];                                   // 0x9dda50
+// The login of the master server (mnucursor.cpp: browse_ParseLogin
+// writes them, 0x20 bytes each).
+char g_LocalAddr[0x20];                                      // 0x9dda50
 extern char g_LocalPort[];                                   // 0x9dda70
-extern char g_MasterAddr[];                                  // 0x9ddab0
-extern char g_MasterPort[];                                  // 0x9ddad0
-extern char g_MasterKey[];                                   // 0x9ddaf0
+char g_MasterAddr[0x20];                                     // 0x9ddab0
+char g_MasterPort[0x20];                                     // 0x9ddad0
+char g_MasterKey[0x20];                                      // 0x9ddaf0
 extern "C" {
 void NetSessionLost(void);                                   // 0x4ab650 (P6): g_SessionLost = 1
 void ReportNoStrikes(void);                                  // 0x4ab660 (srvgame.cpp)
@@ -163,7 +165,7 @@ extern int g_7c656c;                                         // 0x7c656c
 extern int g_7c6570;                                         // 0x7c6570
 extern int g_ClientJoined;                                   // 0x7c71c8
 extern int g_7c71f0;                                         // 0x7c71f0
-extern int g_7c721c;                                         // 0x7c721c
+extern OBJECT *g_7c721c;                                     // 0x7c721c
 extern unsigned long g_ClientTime0;                          // 0x7c7220
 extern unsigned long g_ClientTime1;                          // 0x7c7224
 extern unsigned long g_ClientTime2;                          // 0x7c7228
@@ -182,7 +184,7 @@ extern int g_7c729c;                                         // 0x7c729c
 extern int g_7c72a4;                                         // 0x7c72a4
 extern int g_7c72a8;                                         // 0x7c72a8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
-extern int g_ClientTable[];                                  // 0x6239e8
+extern CLIENTMSGFN g_ClientTable[];                          // 0x6239e8 (dcb.cpp)
 extern int g_Version;                                        // 0x625530
 extern int g_65dcb0;                                         // 0x65dcb0
 extern int g_7f2c28;                                         // 0x7f2c28
@@ -212,6 +214,17 @@ union NEXTLINK {
     int align;
 };
 
+// The globals 0x7c7200..0x7c721c: clientmsg.cpp and hudmisc.cpp use
+// them; they are after the .bss of clientovr.cpp and before that of this
+// file, thus they are put here.
+int g_7c7200;                                                // 0x7c7200
+OBJECT *g_CounterObj;                                        // 0x7c7204: what the player takes over
+int g_CounterKind;                                           // 0x7c7208
+int g_CounterState;                                          // 0x7c720c
+int g_CounterTime;                                           // 0x7c7210
+int g_CounterTime2;                                          // 0x7c7214
+int g_CounterTime3;                                          // 0x7c7218
+OBJECT *g_7c721c;                                            // 0x7c721c
 unsigned long g_ClientTime0;                                 // 0x7c7220
 unsigned long g_ClientTime1;                                 // 0x7c7224
 unsigned long g_ClientTime2;                                 // 0x7c7228
@@ -247,6 +260,7 @@ int g_7c729c;                                                // 0x7c729c
 struct SORTLIST *g_NearList;                                 // 0x7c72a0
 int g_7c72a4;                                                // 0x7c72a4
 int g_7c72a8;                                                // 0x7c72a8
+int g_7c72ac;                                                // 0x7c72ac (clientmsg.cpp)
 
 // 0x4258d0
 void InitClient(void)

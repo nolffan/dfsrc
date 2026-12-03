@@ -75,9 +75,22 @@ extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cp
 #define g_StartDelay SERVERINFO_INT(0x1c)                    // 0x71e4e4
 #define g_DestroyBuildings SERVERINFO_INT(0x20)              // 0x71e4e8
 #define g_DeathMessages SERVERINFO_INT(0x24)                 // 0x71e4ec
-extern int g_9fb174;                                     // 0x9fb174
-extern char g_ReplayNames[][0x20];                           // 0x624dcc, "!None"
-extern char g_YesNo[][0x20];                                 // 0x624e8c, "!Yes"
+#define g_9fb174 (g_Session.maxplayers)                      // 0x9fb174 (session.h)
+// The names of the settings of the command map (.data 0x624c8c, before
+// the literals of this file). The plans of control.cpp: the role and the
+// side.
+char g_PlanNamesA[][0x20] = {                                // 0x624c8c
+    "-", "!Runner", "!Defender", "!Assault", "!Recon",
+};
+char g_PlanNamesB[][0x20] = {                                // 0x624d2c
+    "-", "!Left", "!Right", "!Front", "!Back",
+};
+char g_ReplayNames[][0x20] = {                               // 0x624dcc
+    "!None", "!Infinite", "!Cycle", "!Mute All", "!Unmute All", "Talk",
+};
+char g_YesNo[][0x20] = {                                     // 0x624e8c
+    "!Yes", "!No",
+};
 
 #define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
 #define OBJ_NAME(o) ((char *)(o) + 0xc8)

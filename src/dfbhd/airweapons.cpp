@@ -39,22 +39,64 @@ extern int g_HealSound;                                      // 0xa0201c
 extern MATRIX g_PartMatrices[50];                            // 0x96dec8
 extern WEAPON g_HeliWeapon;                                  // 0x7f2d28
 
+// The tables of the bays and their weapons (.data 0x6258e4..0x6259f8,
+// before the literals of this file; helicopter.cpp uses them).
+extern "C" {
+// The bays: [0] the group of the bay, [1] the weapon type.
+unsigned char g_BayWeapons[HELI_BAYS][2] = {                 // 0x6258e4
+    { 10, 27 }, { 11, 24 }, { 10, 28 }, { 11, 25 }, { 10, 29 }, { 11, 26 }, { 12, 31 },
+    { 13, 34 }, { 12, 30 }, { 13, 35 }, { 12, 32 }, { 13, 37 }, { 12, 33 }, { 13, 36 },
+};
+}
+// 0x625900..0x625910: globals that are not known.
+BAYNAME g_BayNames[14] = {                                   // 0x625910
+    { "BAY_L1", 0 },
+    { "BAY_L2", 2 },
+    { "BAY_L3", 4 },
+    { "BAY_R1", 1 },
+    { "BAY_R2", 3 },
+    { "BAY_R3", 5 },
+    { "EFAM_R1", 6 },
+    { "EFAM_L2", 7 },
+    { "EFAM_R3", 8 },
+    { "EFAM_L4", 9 },
+    { "EFAM_L1", 10 },
+    { "EFAM_R2", 11 },
+    { "EFAM_L3", 12 },
+    { "EFAM_R4", 13 },
+};
+WEAPONNAME g_WeaponNames[3] = {                              // 0x625980
+    { "WPN_HYDRA70", 3 },
+    { "WPN_STINGER", 1 },
+    { "WPN_HELLFIRE", 5 },
+};
+// 0x625998..0x6259a8: 0 (globals that are not known).
+extern "C" {
+// The count: 10 to 0x6259f8 (which is 9, a global that is not known);
+// HeliWeaponOf (0x436dd0) reads entries up to 15.
+BAYWEAPON g_BayWeaponDefs[10] = {                            // 0x6259a8
+    { 0, 0, 0, 0 }, { 2, 2, 4, 0 }, { 2, 2, 2, 0 }, { 4, 1, 4, 0 }, { 4, 1, 0, 0 },
+    { 5, 3, 4, 0 }, { 6, 0, 0, 0 }, { 7, 0, 0, 0 }, { 8, 0, 0, 0 }, { 9, 0, 0, 0 },
+};
+}
+
 // The gauges of the cockpit (0xb5bb8c..).
-extern int g_GaugeCollective;                                // 0xb5bb8c
-extern int g_GaugeB90;                                       // 0xb5bb90
-extern int g_GaugeB94;                                       // 0xb5bb94
-extern int g_GaugeB98;                                       // 0xb5bb98
-extern int g_GaugeB9c;                                       // 0xb5bb9c
-extern int g_GaugeSpeed;                                     // 0xb5bba8
-extern int g_GaugeBac;                                       // 0xb5bbac
-extern int g_GaugeViewX;                                     // 0xb5bbb0
-extern int g_GaugeViewY;                                     // 0xb5bbb4
-extern int g_GaugeBb8;                                       // 0xb5bbb8
-extern int g_GaugeBbc;                                       // 0xb5bbbc
-extern int g_GaugeBc0;                                       // 0xb5bbc0
-extern int g_GaugeBc4;                                       // 0xb5bbc4
-extern int g_GaugeC04;                                       // 0xb5bc04
-extern int g_GaugeC08;                                       // 0xb5bc08
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_GaugeCollective (g_CtrlRegs[38])                   // 0xb5bb8c
+#define g_GaugeB90 (g_CtrlRegs[39])                          // 0xb5bb90
+#define g_GaugeB94 (g_CtrlRegs[40])                          // 0xb5bb94
+#define g_GaugeB98 (g_CtrlRegs[41])                          // 0xb5bb98
+#define g_GaugeB9c (g_CtrlRegs[42])                          // 0xb5bb9c
+#define g_GaugeSpeed (g_CtrlRegs[45])                        // 0xb5bba8
+#define g_GaugeBac (g_CtrlRegs[46])                          // 0xb5bbac
+#define g_GaugeViewX (g_CtrlRegs[47])                        // 0xb5bbb0
+#define g_GaugeViewY (g_CtrlRegs[48])                        // 0xb5bbb4
+#define g_GaugeBb8 (g_CtrlRegs[49])                          // 0xb5bbb8
+#define g_GaugeBbc (g_CtrlRegs[50])                          // 0xb5bbbc
+#define g_GaugeBc0 (g_CtrlRegs[51])                          // 0xb5bbc0
+#define g_GaugeBc4 (g_CtrlRegs[52])                          // 0xb5bbc4
+#define g_GaugeC04 (g_CtrlRegs[68])                          // 0xb5bc04
+#define g_GaugeC08 (g_CtrlRegs[69])                          // 0xb5bc08
 
 extern "C" {
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0

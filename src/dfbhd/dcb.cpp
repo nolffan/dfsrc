@@ -196,7 +196,184 @@ extern int g_Unknown9f36c0;                                  // 0x9f36c0
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
-extern int g_ClientUnknown6239e0;                            // 0x6239e0
+
+// The .data of this file (0x6239e0..0x624048, before its literals).
+int g_ClientUnknown6239e0 = 1;                               // 0x6239e0
+// 0x6239e4: 0, a global that is not known.
+
+// The handlers of the messages that the client receives, by their type
+// (client.cpp: BuildIndex). The list ends with a type 0 and no text.
+extern "C" {
+extern char g_NoText[];                                      // 0x71e014
+void ClientGoto(void);
+void Msg421980(void);
+void Msg421ef0(void);
+void Msg422360(void);
+void Msg4228e0(void);
+void Msg4229e0(void);
+void MsgArty(void);
+void MsgAttrMask(void);
+void MsgCarried(void);
+void MsgCheckPos(void);
+void MsgCounter(void);
+void MsgCrcRequest(void);
+void MsgDoor(void);
+void MsgEmote(void);
+void MsgEnd(void);
+void MsgFilePart(void);
+void MsgFireMission(void);
+void MsgGameInfo(void);
+void MsgGameOver(void);
+void MsgGameOverStats(void);
+void MsgGive(void);
+void MsgIdList(void);
+void MsgJoinSide(void);
+void MsgJoined(void);
+void MsgKilled(void);
+void MsgLeaveControl(void);
+void MsgMissionOver(void);
+void MsgObjFlag(void);
+void MsgObjLinks(void);
+void MsgObjSide(void);
+void MsgObjSide2(void);
+void MsgPickUp(void);
+void MsgPingTime(void);
+void MsgPlayerGone(void);
+void MsgPlayerInfo(void);
+void MsgPlayerNames(void);
+void MsgPlayerState(void);
+void MsgPlayerValues(void);
+void MsgPlayers(void);
+void MsgPoof(void);
+void MsgRemoveObjects(void);
+void MsgReplayTime(void);
+void MsgScores(void);
+void MsgServerInfo(void);
+void MsgSessionPart(void);
+void MsgSide(void);
+void MsgSlots(void);
+void MsgSoldier(void);
+void MsgSoundName(void);
+void MsgStats(void);
+void MsgTakeControl(void);
+void MsgTeleport(void);
+void MsgTimeRequest(void);
+void MsgUnknown41d120(void);
+void MsgUnknown420b20(void);
+void MsgUnknown420be0(void);
+void MsgUnknown421070(void);
+void MsgUnlock(void);
+void SendJoinInfo(void);
+void Unknown41d6d0(void);
+void Unknown422380(void);
+void Unknown427a10(void);
+void Unknown4d0f70(void);
+void dplay_Nop(void);
+}
+CLIENTMSGFN g_ClientTable[] = {                              // 0x6239e8
+    { 6, g_NoText, (void *)MsgMapHeader, 0 },
+    { 55, g_NoText, (void *)MsgRespawn, 0 },
+    { 62, g_NoText, (void *)MsgClearCharValues, 0 },
+    { 10, g_NoText, (void *)MsgStart, 0 },
+    { 57, g_NoText, (void *)MsgOrder, 0 },
+    { 59, g_NoText, (void *)MsgUnknown41b1b0, 0 },
+    { 60, g_NoText, (void *)MsgUnknown41b1c0, 0 },
+    { 61, g_NoText, (void *)MsgUnknown41b230, 0 },
+    { 54, g_NoText, (void *)MsgCharCheck, 0 },
+    { 7, g_NoText, (void *)MsgNewDcb, 0 },
+    { 14, g_NoText, (void *)MsgDeath, 0 },
+    { 34, g_NoText, (void *)MsgHit, 0 },
+    { 35, g_NoText, (void *)MsgSound, 0 },
+    { 36, g_NoText, (void *)MsgSay, 0 },
+    { 38, g_NoText, (void *)MsgNote, 0 },
+    { 8, g_NoText, (void *)MsgObjectB, 0 },
+    { 30, g_NoText, (void *)MsgObject, 0 },
+    { 11, g_NoText, (void *)MsgObjects2, 0 },
+    { 28, g_NoText, (void *)MsgPathObjects, 0 },
+    { 12, g_NoText, (void *)MsgUnknown41bf90, 0 },
+    { 20, g_NoText, (void *)MsgUnknown41bfa0, 0 },
+    { 21, g_NoText, (void *)MsgUnknown41bfb0, 0 },
+    { 13, g_NoText, (void *)MsgUnknown41bfc0, 0 },
+    { 18, g_NoText, (void *)MsgUnknown41bff0, 0 },
+    { 65, g_NoText, (void *)MsgUnknown41c010, 0 },
+    { 15, g_NoText, (void *)MsgText, 0 },
+    { 3, g_NoText, (void *)MsgShot, 0 },
+    { 46, g_NoText, (void *)MsgObjText, 0 },
+    { 1, g_NoText, (void *)dplay_Nop, 0 },
+    { 48, g_NoText, (void *)MsgWaypoint, 0 },
+    { 64, g_NoText, (void *)MsgPing, 0 },
+    { 16, g_NoText, (void *)MsgRespawnObj, 0 },
+    { 17, g_NoText, (void *)MsgScores, 0 },
+    { 19, g_NoText, (void *)MsgSoldier, 0 },
+    { 22, g_NoText, (void *)MsgUnknown41d120, 0 },
+    { 23, g_NoText, (void *)dplay_Nop, 0 },
+    { 5, g_NoText, (void *)MsgPlayerState, 0 },
+    { 24, g_NoText, (void *)MsgGameOver, 0 },
+    { 53, g_NoText, (void *)MsgUnlock, 0 },
+    { 51, g_NoText, (void *)MsgPickUp, 0 },
+    { 50, g_NoText, (void *)MsgGive, 0 },
+    { 25, g_NoText, (void *)Unknown41d6d0, 0 },
+    { 26, g_NoText, (void *)MsgJoined, 0 },
+    { 27, g_NoText, (void *)MsgReplayTime, 0 },
+    { 29, g_NoText, (void *)MsgArty, 0 },
+    { 31, g_NoText, (void *)MsgFireMission, 0 },
+    { 32, g_NoText, (void *)MsgUnknown420b20, 0 },
+    { 33, g_NoText, (void *)MsgMissionOver, 0 },
+    { 37, g_NoText, (void *)MsgSide, 0 },
+    { 39, g_NoText, (void *)MsgUnknown420be0, 0 },
+    { 40, g_NoText, (void *)MsgPlayerNames, 0 },
+    { 41, g_NoText, (void *)MsgEmote, 0 },
+    { 42, g_NoText, (void *)MsgEnd, 0 },
+    { 43, g_NoText, (void *)MsgCarried, 0 },
+    { 44, g_NoText, (void *)MsgCrcRequest, 0 },
+    { 45, g_NoText, (void *)MsgUnknown421070, 0 },
+    { 47, g_NoText, (void *)MsgJoinSide, 0 },
+    { 63, g_NoText, (void *)MsgAttrMask, 0 },
+    { 2, g_NoText, (void *)MsgServerInfo, 0 },
+    { 49, g_NoText, (void *)MsgSoundName, 0 },
+    { 52, g_NoText, (void *)MsgDoor, 0 },
+    { 56, g_NoText, (void *)SendJoinInfo, 0 },
+    { 58, g_NoText, (void *)MsgUnknown420be0, 0 },
+    { 66, g_NoText, (void *)Msg421980, 0 },
+    { 67, g_NoText, (void *)MsgPlayerInfo, 0 },
+    { 68, g_NoText, (void *)ClientGoto, 0 },
+    { 69, g_NoText, (void *)MsgStats, 0 },
+    { 70, g_NoText, (void *)MsgObjFlag, 0 },
+    { 71, g_NoText, (void *)MsgTakeControl, 0 },
+    { 72, g_NoText, (void *)MsgLeaveControl, 0 },
+    { 73, g_NoText, (void *)MsgPlayers, 0 },
+    { 74, g_NoText, (void *)MsgPlayerGone, 0 },
+    { 75, g_NoText, (void *)MsgKilled, 0 },
+    { 76, g_NoText, (void *)MsgGameInfo, 0 },
+    { 77, g_NoText, (void *)MsgObjSide2, 0 },
+    { 78, g_NoText, (void *)MsgObjSide, 0 },
+    { 79, g_NoText, (void *)dplay_Nop, 0 },
+    { 80, g_NoText, (void *)MsgCounter, 0 },
+    { 81, g_NoText, (void *)Msg421ef0, 0 },
+    { 82, g_NoText, (void *)MsgObjLinks, 0 },
+    { 83, g_NoText, (void *)MsgGameOverStats, 0 },
+    { 84, g_NoText, (void *)MsgPingTime, 0 },
+    { 88, g_NoText, (void *)MsgPlayerValues, 0 },
+    { 85, g_NoText, (void *)Msg422360, 0 },
+    { 86, g_NoText, (void *)Unknown4d0f70, 0 },
+    { 87, g_NoText, (void *)Unknown422380, 0 },
+    { 89, g_NoText, (void *)Unknown427a10, 0 },
+    { 90, g_NoText, (void *)MsgRemoveObjects, 0 },
+    { 91, g_NoText, (void *)dplay_Nop, 0 },
+    { 92, g_NoText, (void *)dplay_Nop, 0 },
+    { 93, g_NoText, (void *)MsgFilePart, 0 },
+    { 94, g_NoText, (void *)Msg4228e0, 0 },
+    { 95, g_NoText, (void *)MsgCheckPos, 0 },
+    { 96, g_NoText, (void *)MsgPoof, 0 },
+    { 97, g_NoText, (void *)MsgSessionPart, 0 },
+    { 98, g_NoText, (void *)dplay_Nop, 0 },
+    { 99, g_NoText, (void *)MsgSlots, 0 },
+    { 100, g_NoText, (void *)MsgTeleport, 0 },
+    { 101, g_NoText, (void *)Msg4229e0, 0 },
+    { 102, g_NoText, (void *)MsgTimeRequest, 0 },
+    { 103, g_NoText, (void *)MsgIdList, 0 },
+    { 0, 0, 0, 0 },
+};
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
 extern char g_96c774[];                                      // 0x96c774

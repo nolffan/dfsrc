@@ -23,17 +23,6 @@ struct LOADLINE {
     char *value;                                // +0x08
 };
 
-// The names of the bays (0x625910) and of the weapons (0x625980).
-struct BAYNAME {
-    char *name;
-    int bay;
-};
-
-struct WEAPONNAME {
-    char *name;
-    int weapon;
-};
-
 // The save record of the bays.
 struct BAYSAVE {
     char unknown00[0x18];
@@ -73,10 +62,11 @@ extern int g_ArtySound;                                      // 0xe91d68
 extern int g_817648;                                         // 0x817648
 extern BAYNAME g_BayNames[14];                               // 0x625910
 extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
-extern unsigned int g_ScrambleMul;                           // 0x625d30
-extern MATRIX g_HeliMatrix;                                  // 0x7f2c50
+unsigned int g_ScrambleMul = 0x4b05731;                      // 0x625d30, after the literals of this file
 
-// The globals of this file (.bss 0x7f2cf8..0x7f2d94).
+// The globals of this file (.bss 0x7f2c50..0x7f2d94).
+// The gap 0x7f2c90..0x7f2cf8 is not known.
+MATRIX g_HeliMatrix;                                         // 0x7f2c50
 PLACE g_HeliEyePlace;                                        // 0x7f2cf8 (the next global is at 0x7f2d28)
 #define g_HeliAim (g_HeliEyePlace.pos)                       // 0x7f2cf8, the point that HeliAim returns
 WEAPON g_HeliWeapon;                                         // 0x7f2d28, the gun of the player's helicopter (airweapons.cpp)
@@ -124,16 +114,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
 void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n);  // 0x437020
 
 extern unsigned char g_BayWeapons[HELI_BAYS][2];             // 0x6258e4: [1] the weapon type
-// A weapon of the bays (0x6259a8, 8 bytes): its weapon slot, and its
-// weight: mul for each round and add.
-struct BAYWEAPON {
-    int slot;                                   // +0x00
-    unsigned char mul;                          // +0x04
-    unsigned char add;                          // +0x05
-    short unknown06;
-};
-
-extern BAYWEAPON g_BayWeaponDefs[16];                        // 0x6259a8
+extern BAYWEAPON g_BayWeaponDefs[];                          // 0x6259a8 (airweapons.cpp)
 extern "C++" int g_DebugFlags;                               // 0x9f3718, 0x100: the rounds are not used
 extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 // Bytes of the shared block of farp.cpp (0x817658, 0x2c bytes).

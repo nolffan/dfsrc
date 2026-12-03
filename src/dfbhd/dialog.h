@@ -176,7 +176,16 @@ struct VEHSTATE {
     void (*message)(OBJECT *obj, VEHMSG *msg);  // +0x0c
 };
 
-extern VEHSTATE g_VehStates[];                               // 0x626388
+extern VEHSTATE g_VehStates[];                               // 0x626388 (aiplane.cpp)
+
+// The two tables of the modes of the vehicles (aiplane.cpp); a mode of
+// a vehicle points into them.
+extern VEHMODE g_626518[];                                   // 0x626518
+#define g_626520 (&g_626518[1])                              // 0x626520
+#define g_626528 (&g_626518[2])                              // 0x626528
+#define g_626530 (&g_626518[3])                              // 0x626530
+extern VEHMODE g_626540[];                                   // 0x626540
+#define g_626568 (&g_626540[5])                              // 0x626568
 
 // The queue of the commands of the vehicles.
 struct VEHQUEUE {

@@ -364,7 +364,8 @@ extern int g_9ed5e8;                                         // 0x9ed5e8 (server
 extern int g_ShotNumber;                                     // 0x9ed6d8
 extern int g_Unknown63fc38;                                  // 0x63fc38
 extern char g_NoText[];                                      // 0x71e014
-extern int g_NumPlayers;                                     // 0x7c7284
+extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
+#define g_NumPlayers g_ClientStats2Count
 struct PLAYERSLOT {
     int unknown00;
     struct PLAYERINFO {

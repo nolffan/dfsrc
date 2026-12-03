@@ -418,7 +418,7 @@ extern int g_ReportColor2;                                   // 0x9f3674 (client
 // pilot.h (its menu.h does not go with glib.h): a command of the keys
 // (0x64 bytes).
 struct KEYCMD;
-extern KEYCMD g_KeyCmdDefs[768];                             // 0x627bf0 (pilot.cpp)
+extern "C" KEYCMD g_KeyCmdDefs[768];                         // 0x627bf0 (pilot.cpp)
 extern "C" void KeyCmdName(KEYCMD *cmd, char *out);          // 0x45c2b0 (keynames.cpp)
 int g_ShowHelpKey;                                           // 0xbf006c
 HUDTEX g_HelpKeyTex;                                         // 0xbf6ba8

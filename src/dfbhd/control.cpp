@@ -94,13 +94,27 @@ extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll4, g_Scroll5; // 0x7cfec4..0
 extern int g_CmapDone;                                       // 0x7cfed8
 extern CMAPPLAYER g_CmapPlayers[];                           // 0x7d0710
 
-// The globals of this file (.bss 0x7e74a8..0x7e74c0).
+// The globals of this file (.bss 0x7e3fa8..0x7ecbf0: after those of
+// briefing.cpp, before those of netmsg.cpp). Most of them are the command
+// map's (cmap.cpp, neticon.cpp).
+// The gap 0x7e4628..0x7e74a8 after g_PlayerLines is not known.
+CMAPLINE g_PlayerLines[32];                                  // 0x7e3fa8 (cmap.cpp)
 int g_Way1;                                                  // 0x7e74a8
 int g_Way2;                                                  // 0x7e74ac
 int g_Way3;                                                  // 0x7e74b0
 int g_Way4;                                                  // 0x7e74b4
 int g_Way5;                                                  // 0x7e74b8
 int g_Way6;                                                  // 0x7e74bc
+int g_NumScrollBars;                                         // 0x7e74c0 (cmap.h)
+char g_VehicleText[0x100];                                   // 0x7e74c4 (cmap.cpp)
+char g_ItemText[0x104];                                      // 0x7e75c4 (cmap.cpp)
+BUTTON g_Buttons[CMAP_BUTTONS];                              // 0x7e76c8 (cmap.h)
+// 0x7ecac8..0x7ecad8: g_OldWay1..g_OldWay5 of cmap.cpp.
+int g_OldWay6;                                               // 0x7ecadc (cmap.cpp)
+int g_PlanA;                                                 // 0x7ecae0
+int g_PlanB;                                                 // 0x7ecae4
+int g_NumPlayerLines;                                        // 0x7ecae8 (cmap.cpp)
+char g_SideText[0x104];                                      // 0x7ecaec (cmap.cpp; the size is not known: to 0x7ecbf0)
 
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Unknown9d84a8;                                  // 0x9d84a8

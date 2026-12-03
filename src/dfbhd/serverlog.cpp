@@ -37,6 +37,50 @@ SVRSTATUS g_ServerStatus;                                    // 0x9e4748
 
 SVRCOUNTS g_ServerCounts;                                    // 0x9e06a8
 
+// The reasons of a punt (serverstat.cpp: punt.log). The array and its
+// literals are in .data 0x63df3c..0x63e6d4, after the literals of
+// script.cpp and before those of this file, thus it is put here. The
+// next dword (0x63dfd0) is 0: an end of the array, or another global.
+char *g_PuntReasons[] = {                                    // 0x63df3c
+    "NULL",
+    "bad weapon ammo type",
+    "bad weapon fire delay",
+    "bad weapon scope mag",
+    "bad weapon attribs",
+    "bad ammo clip size",
+    "player killing",
+    "player being dead too long",
+    "bad color map CRC",
+    "bad height map CRC",
+    "bad tilestrip CRC",
+    "bad detail map CRC",
+    "bad height scale",
+    "bad water CRC",
+    "bad sky CRC",
+    "bad fog CRC",
+    "attrib request not received",
+    "attrib received doesnt match servers",
+    "bad move Z",
+    "bad move XY",
+    "bad ammo CRC",
+    "bad weapon CRC",
+    "bad Z Prolonged flight",
+    "bad Z Prolonged paraglide",
+    "timestamp request not received",
+    "timestamp error",
+    "squirrely things afoot",
+    "crc mismatch",
+    "need a quicker CRC response",
+    "bad weapon fire rate",
+    "bad game frame number",
+    "mole",
+    "skin",
+    "CPT",
+    "need a quicker skin response",
+    "XRAY",
+    "Items.def",
+};
+
 extern SERVER *g_Server;                                     // 0x9ed600
 int g_LogCount;                                              // 0x9ed604
 int g_LogOn;                                                 // 0x9ed608

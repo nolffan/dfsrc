@@ -64,7 +64,6 @@ int FindKeyValue(char *buf, int len, char *key, char *out, int size); // 0x4a6d5
 }
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_9dae04;                                         // 0x9dae04
 extern CLINKS g_ServerLinks;                                 // 0x9e4728
 extern CPtrArray g_ServerLinks2;                             // 0x9eab08
 extern CLock g_ServerLock;                                   // 0x9eaad0
@@ -90,13 +89,37 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
 extern int g_ReportColor;                                    // 0x9f3660, a color
 extern int g_65dcb0;                                         // 0x65dcb0
-extern int g_9dade8, g_9dadec, g_9dadf0, g_9dadf4, g_9dadf8, g_9dadfc; // 0x9dade8..
 extern int g_StrikesLeft;                                    // 0x9dddd4
 extern char g_9f21e8;                                        // 0x9f21e8
 extern WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                // 0xa05360 (weapon.cpp)
-extern int g_9ddcb4;                                         // 0x9ddcb4
-extern int g_9ddcb8;                                         // 0x9ddcb8
-extern int g_9ddcc4;                                         // 0x9ddcc4
+
+// The .bss 0x9dade8..0x9ddcc4 (after that of script.cpp, before that of
+// server.cpp). This file reads all of these globals; the other readers
+// are psp.cpp, server.cpp, serverstat.cpp, units.cpp, scan.cpp and
+// score.cpp. The addresses of the master server 0x9dda50..0x9ddb10 are
+// in client.cpp.
+int g_9dade8;                                                // 0x9dade8
+int g_9dadec;                                                // 0x9dadec
+int g_9dadf0;                                                // 0x9dadf0
+int g_9dadf4;                                                // 0x9dadf4
+int g_9dadf8;                                                // 0x9dadf8
+int g_9dadfc;                                                // 0x9dadfc
+int g_9dae04;                                                // 0x9dae04
+int g_9dae08;                                                // 0x9dae08
+EVENTREC g_EventRecs[256];                                   // 0x9dae20 (serverstat.cpp)
+int g_NumEventRecs;                                          // 0x9dda20
+int g_Difficulty;                                            // 0x9dda2c (scan.cpp)
+int g_9dda30;                                                // 0x9dda30 (psp.cpp: Set9dda30)
+int g_9dda34;                                                // 0x9dda34 (psp.cpp: Toggle9dda34)
+int g_9dda38;                                                // 0x9dda38 (psp.cpp: Toggle9dda38)
+unsigned long g_9dda40;                                      // 0x9dda40, the port that is open
+int g_9ddca4;                                                // 0x9ddca4, the objects of the kind 0xffb
+int g_9ddca8;                                                // 0x9ddca8, the objects of the kind 0xffd
+int g_9ddcac;                                                // 0x9ddcac, of the side 2 with the flag 0x8000
+int g_9ddcb0;                                                // 0x9ddcb0, of the side 1 with the flag 0x8000
+int g_9ddcb4;                                                // 0x9ddcb4
+int g_9ddcb8;                                                // 0x9ddcb8
+int g_9ddcc4;                                                // 0x9ddcc4
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 
 SVRTEAM g_Teams[70];                                         // 0x9e06b8

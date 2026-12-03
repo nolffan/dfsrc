@@ -30,7 +30,7 @@ extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern PATH g_Paths[];                                       // 0x70fff0
 extern GROUPSTATE g_Groups[];                                // 0x714430
 extern DOOR g_Doors[];                                       // 0x87a7d8
-extern OBJTYPE g_ObjTypes2[];                                // 0x63b1f0 (another object)
+extern OBJTYPE g_ObjTypes2[];                                // 0x63b1f0 (itemdefs.cpp)
 extern int g_NumObjTypes2;                                   // 0x63b4e8
 extern int g_Replay;                                         // 0x9f2190, 0: only set the delays
 extern int g_9f2194;                                         // 0x9f2194
@@ -39,7 +39,8 @@ extern int g_DebugFlags;                                     // 0x9f3718 (bit 0x
 extern int g_Frame;                                          // 0x9f374c
 struct AMMODEF;
 extern AMMODEF *g_KzBite;                                    // 0xa11488 (weapon.cpp)
-extern void *g_DestroyList1;                                  // 0xa0534c
+extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
+#define g_DestroyList1 ((void *)g_KzOrganicBlast)
 extern AMMODEF *g_KzMItemBlast;                              // 0xa11490 (weapon.cpp)
 extern int g_EffectPengDive;                                 // 0xa021d4
 extern int g_EffectPengSurface;                              // 0xa021d8

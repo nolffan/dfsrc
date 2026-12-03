@@ -32,7 +32,10 @@ int g_817650;                                                // 0x817650
 int g_817658[11];                                            // 0x817658
 int *g_817684;                                               // 0x817684
 int g_817688;                                                // 0x817688
-extern char *g_626c80;                                       // 0x626c80, "Delta Force"
+// The name of the file mapping of the FARPs (main.cpp uses the
+// pointers that follow it, 0x626c84..0x626c94: the version and the
+// texts of the demo and of the virtual memory).
+char *g_626c80 = "Delta Force";                              // 0x626c80
 extern "C" unsigned char g_CmdFilter;      // 0x872398 (overlay.cpp)
 char g_FarpNames[9][13];                                     // 0x8175c8
 int g_FarpModels[9][3];                                      // 0x81755c

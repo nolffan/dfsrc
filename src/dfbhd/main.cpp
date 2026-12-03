@@ -11,6 +11,19 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
+// The resource files that the game opens (.data 0x63b628), the first
+// entry is empty.
+char g_PffNames[][16] = {                                    // 0x63b628
+    "",
+    "exp4.pff",
+    "exp3.pff",
+    "exp2.pff",
+    "exp1.pff",
+    "localres.pff",
+    "resource.pff",
+};
+int g_NumPffs = sizeof(g_PffNames) / sizeof(g_PffNames[0]);  // 0x63b698
+
 // The globals of this file (.bss 0x95b7e8..0x95d484). The globals that
 // pilot.h declares (g_95b9e4, g_MultiPlayer) have C linkage.
 float g_Score2Avg;                                           // 0x95b7e8
@@ -42,7 +55,8 @@ char g_ShotDir[0x80];                                        // 0x95ba70
 int g_ShutDown;                                              // 0x95baf0, 1: ShutDown has run
 int g_95baf4;                                                // 0x95baf4
 int g_Mods;                                                  // 0x95baf8
-int g_MultiPlayer;                                           // 0x95bafc (pilot.h: C linkage; the next global is at 0x95bb08)
+int g_MultiPlayer;                                           // 0x95bafc (pilot.h: C linkage)
+char g_95bb00[8];                                            // 0x95bb00, the name of the player (client.cpp)
 int g_95bb08;                                                // 0x95bb08 (the next global is at 0x95bb14)
 int g_Unknown95bb14;                                         // 0x95bb14 (the next global is at 0x95bb1c)
 extern "C" {
@@ -53,9 +67,12 @@ char g_VersionText[0x20];                                    // 0x95bb4c (the ne
 int g_CapsLock;                                              // 0x95bcf0
 char g_Expanded[0x100];                                      // 0x95bcf4
 char g_ErrorLine[0x100];                                     // 0x95bdf4 (the next global is at 0x95c1f8)
-ERRORREC g_Errors[64];                                       // 0x95c1f8 (the next global is at 0x95d47c)
+ERRORREC g_Errors[64];                                       // 0x95c1f8
+// The size is not known: the next address that the code uses is 0x95d478.
+char g_95d3f8[0x80];                                         // 0x95d3f8, the name of the pilot (client.cpp)
 int g_Windowed;                                              // 0x95d47c
 int g_Bits;                                                  // 0x95d480
+int g_AutoRes;                                               // 0x95d4ac
 
 // 0x467640
 // The two tests jump to one "return 1" block after the "return 0" block.

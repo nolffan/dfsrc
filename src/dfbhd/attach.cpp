@@ -15,8 +15,6 @@
 extern int g_Frame;                                          // 0x9f374c
 extern PATH g_Paths[];                                       // 0x70fff0
 extern int g_6262d8;                                         // 0x6262d8, the turn of the next plane
-extern char g_626540[];                                      // 0x626540
-extern char g_626568[];                                      // 0x626568
 
 extern "C" {
 int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
@@ -489,10 +487,6 @@ int VehicleCommand(OBJECT *obj, int *msg)
     return 1;
 }
 
-extern char g_626518[];                                      // 0x626518
-extern char g_626520[];                                      // 0x626520
-extern char g_626528[];                                      // 0x626528
-extern char g_626530[];                                      // 0x626530
 
 // 0x44e4a0: a vehicle is hit (the hit state): its group is hit and the
 // vehicles near it are alerted. One that attacks (def+0x60 bit 1) or
