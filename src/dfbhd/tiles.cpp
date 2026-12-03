@@ -20,6 +20,7 @@
 #include "ptrlist.h"
 #include "terrain.h"
 #include "filefind.h"
+#include "player.h"
 
 // The empty method of CLod that the renderer calls (the link folded it
 // into 0x5382e0).
@@ -77,10 +78,8 @@ void DrawWorldTerrain(void);
 }
 
 extern "C" int g_ShotFlags;                                  // 0x95b9e8
-extern "C" OBJECT *g_Player;                                 // 0x96c290
 extern "C" int g_EnvPos[3];                                  // 0x9fb13c
 extern "C" unsigned char g_9f2f0e;                        // 0x9f2f0e
-extern "C" int g_Unknown96c4bc;                              // 0x96c4bc
 extern "C" int g_Unknown7f2dd0;                              // 0x7f2dd0
 extern "C" int g_Unknown7f2dd4;                              // 0x7f2dd4
 extern "C" int g_Unknowne90a0c;                              // 0xe90a0c
@@ -584,9 +583,9 @@ void UpdateEnvMap(void)
         n = 6;
     for (i = n; i > 0; i--) {
         if (!g_EnvLocked) {
-            g_EnvPos[2] = g_Player->pos.x;
-            g_EnvPos[1] = g_Player->pos.y;
-            g_EnvPos[0] = g_Player->pos.z + 0x10000;
+            g_EnvPos[2] = g_PlayerState.player->pos.x;
+            g_EnvPos[1] = g_PlayerState.player->pos.y;
+            g_EnvPos[0] = g_PlayerState.player->pos.z + 0x10000;
             gz = GroundZ(g_EnvPos[2], g_EnvPos[1]) + 0xa0000;
             if (g_EnvPos[0] < gz)
                 g_EnvPos[0] = gz;
@@ -625,7 +624,7 @@ void DrawWorldTerrain(void)
         DrawOcean();
     UpdateEnvMap();
     ((CLodEx *)&g_Lod)->Nop();
-    if (g_Unknown96c4bc && !g_Unknown7f2dd0) {
+    if (g_PlayerState.unknown22c && !g_Unknown7f2dd0) {
         GColor c = g_Sky.fades[6].cur;
         ((unsigned char *)&c)[2] = (unsigned char)(int)(((unsigned char *)&g_Sky.fades[8].cur)[2] * 0.3984375f
             + ((unsigned char *)&c)[2] * 0.25f);

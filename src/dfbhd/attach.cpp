@@ -9,6 +9,7 @@
 #include "trigger.h"
 #include "game.h"
 #include "sky.h"
+#include "player.h"
 
 
 extern int g_Frame;                                          // 0x9f374c
@@ -889,15 +890,15 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         break;
     case 15:
         VEHLINK_OF(ai)->mode = 3;
-        if (VEHLINK_OF(ai)->target == g_Player)
+        if (VEHLINK_OF(ai)->target == g_PlayerState.player)
             return 1;
         SetVehicleTarget(obj, 0);
-        VEHLINK_OF(ai)->target = g_Player;
+        VEHLINK_OF(ai)->target = g_PlayerState.player;
         ai->unknown98 = 0;
         break;
     case 16:
         VEHLINK_OF(ai)->mode = 3;
-        HeliAim(g_Player, 0, 0, (int *)&o);
+        HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
         if (!o || VEHLINK_OF(ai)->target == o || o == obj)
             return 1;
         SetVehicleTarget(obj, 0);
@@ -906,7 +907,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         break;
     case 17:
         VEHLINK_OF(ai)->mode = 2;
-        HeliAim(g_Player, 0, 0, (int *)&o);
+        HeliAim(g_PlayerState.player, 0, 0, (int *)&o);
         if (!o || ai->unknown98 == (int)o || o == obj)
             return 1;
         SetVehicleTarget(obj, o);
@@ -915,7 +916,7 @@ int VehLinkCommand(OBJECT *obj, int *msg)
         break;
     case 18:
         VEHLINK_OF(ai)->mode = 4;
-        VEHLINK_OF(ai)->goal = g_Player->place;
+        VEHLINK_OF(ai)->goal = g_PlayerState.player->place;
         ai->unknown98 = 0;
         VEHLINK_OF(ai)->target = 0;
         return 1;

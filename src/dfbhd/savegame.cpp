@@ -13,6 +13,7 @@
 #include "objtype.h"
 #include "nlib.h"
 #include "sky.h"
+#include "player.h"
 
 // The fields of OBJECT that object.h does not name yet.
 #define OBJ_INT(o, off) (*(int *)((char *)(o) + (off)))
@@ -142,7 +143,6 @@ extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9f25a4;                                         // 0x9f25a4
 extern char g_PlayerName2[];                                 // 0x9f1f62
 extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
@@ -238,7 +238,7 @@ int SaveGame(int slot, int unknown)
 
     if (slot == -1)
         slot = g_SaveCount.max - g_SaveCount.used + 1;
-    if (!g_Multiplayer && !(g_Player->flags & 4)) {
+    if (!g_Multiplayer && !(g_PlayerState.player->flags & 4)) {
         SaveGameName(g_9f25a4, g_PlayerName2, slot, name);
         switch (WriteSaveGame(name, unknown)) {
         case 0:
@@ -401,7 +401,7 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     health = 0;
     if (o->def) {
         health = o->def->maxhealth;
-        if (!g_Multiplayer && o == g_Player) {
+        if (!g_Multiplayer && o == g_PlayerState.player) {
             if (g_9f217c == -1)
                 health *= 2;
             else if (g_9f217c == 1)
@@ -680,12 +680,12 @@ int PlayerOutOfArea(void)
 
     found = 0;
     inside = 0;
-    if (g_Player && (i = g_NumAreas) > 0) {
+    if (g_PlayerState.player && (i = g_NumAreas) > 0) {
         for (a = g_Areas; i; i--, a++) {
             if (a->flags & 1) {
                 found = 1;
-                if (g_Player->pos.x >= a->x1 && g_Player->pos.x <= a->x2 &&
-                    g_Player->pos.y >= a->y1 && g_Player->pos.y <= a->y2)
+                if (g_PlayerState.player->pos.x >= a->x1 && g_PlayerState.player->pos.x <= a->x2 &&
+                    g_PlayerState.player->pos.y >= a->y1 && g_PlayerState.player->pos.y <= a->y2)
                     inside = 1;
             }
         }

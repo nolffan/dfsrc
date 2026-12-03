@@ -12,6 +12,7 @@
 #include "object.h"
 #include "game.h"
 #include "sky.h"
+#include "player.h"
 
 // A target that the search found: its rank and the object.
 struct SCANHIT {
@@ -60,7 +61,6 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_ScanItems[][6];                             // 0x96ed70
 extern int g_NumScanItems;                                   // 0x9d7a80
 extern int g_Difficulty;                                     // 0x9dda2c
@@ -146,7 +146,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_PlayerState.player && ((g_GameFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -181,7 +181,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_PlayerState.player && ((g_GameFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -216,7 +216,7 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                              || (self && self->info && (self->info->flags & 0x200))))
                     && (!obj->side || obj->side == scan->side))
                     continue;
-                if (obj == g_Player && ((g_GameFlags & 0x800) || g_9f3710))
+                if (obj == g_PlayerState.player && ((g_GameFlags & 0x800) || g_9f3710))
                     continue;
                 place = obj->place;
                 GetPlace(&place, obj);
@@ -489,7 +489,7 @@ int TestTarget(OBJECT *obj, SCAN *scan, BEARING *bearing, MATRIX *m, PLACE *eye,
     result = 0;
     if (obj->used && ((!(obj->flags & 4) && obj->health > 0) || g_Time - obj->deathtime <= 16)
         && obj != self && (obj != OBJPTR(self, 0x134) || !(scan->flags & SCAN_NOTGOAL))
-        && (obj != g_Player || (!(g_GameFlags & 0x800) && !g_9f3710))
+        && (obj != g_PlayerState.player || (!(g_GameFlags & 0x800) && !g_9f3710))
         && (!self
             || ((!OBJWORD(self, 0x120) || OBJWORD(self, 0x120) == obj->group)
                 && (!OBJWORD(self, 0x11c) || OBJWORD(self, 0x11c) == obj->pathid)))) {

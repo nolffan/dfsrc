@@ -12,11 +12,11 @@
 #include <string.h>
 #include "objtype.h"
 #include "sky.h"
+#include "player.h"
 
 extern "C" int __cdecl rand(void);
 
 // The world and its objects.
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904 (1200 entries)
 extern OBJECT *g_Objects2;                                   // 0x715908
@@ -1827,7 +1827,7 @@ OBJECT *FindTarget(OBJECT *obj, int *score)
     for (i = 0, o = g_Objects; i < 256; i++, o++) {
         if (!o->used || o->side == obj->side || !o->side || (o->flags & 4))
             continue;
-        if (o == g_Player && (g_GameFlags & 0x800))
+        if (o == g_PlayerState.player && (g_GameFlags & 0x800))
             continue;
         dx = o->pos.x - obj->pos.x;
         dy = o->pos.y - obj->pos.y;
@@ -1896,7 +1896,7 @@ OBJECT *FindTargetLow(OBJECT *obj, int *score)
     for (i = 0, o = g_Objects; i < 256; i++, o++) {
         if (!o->used || !o->side)
             continue;
-        if (o == g_Player && (g_GameFlags & 0x800))
+        if (o == g_PlayerState.player && (g_GameFlags & 0x800))
             continue;
         if (o->pos.z > g_Sky.water + 0x10000)
             continue;

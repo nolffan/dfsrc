@@ -8,6 +8,7 @@
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include "player.h"
 
 // An item of the render (0x88 bytes, at 0xdef320).
 struct RITEM {
@@ -117,7 +118,6 @@ struct VIEWPORT {
 };
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_7f2dd4;                                         // 0x7f2dd4
 extern int g_Frame;                                          // 0x9f374c
@@ -132,7 +132,6 @@ extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern char g_RoundUsed[512];                                // 0x96eb50
 extern int g_715ac0;                                         // 0x715ac0
-extern int g_96c4bc;                                         // 0x96c4bc
 extern int g_7f2dd0;                                         // 0x7f2dd0
 extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
 extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
@@ -536,9 +535,9 @@ void DrawPlayerIn(OBJECT *obj)
     int saved = g_7f2dd4;
 
     g_7f2dd4 = 0;
-    if (g_Player->carrier == obj
-        || (OBJHELD(g_Player) && &g_Objects2[OBJHELD(g_Player) >> 20] == obj))
-        DrawObject(g_Player, 0xc80000, 0);
+    if (g_PlayerState.player->carrier == obj
+        || (OBJHELD(g_PlayerState.player) && &g_Objects2[OBJHELD(g_PlayerState.player) >> 20] == obj))
+        DrawObject(g_PlayerState.player, 0xc80000, 0);
     g_7f2dd4 = saved;
 }
 
@@ -785,7 +784,7 @@ void SetObjectLightAt(OBJECT *obj, int light)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_PlayerState.unknown22c && !g_7f2dd0) {
         float r;
         float g;
         float b;
@@ -826,7 +825,7 @@ void SetObjectLight(void)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_PlayerState.unknown22c && !g_7f2dd0) {
         float r;
         float g;
         float b;
@@ -863,7 +862,7 @@ void SetWorldLight(void)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_PlayerState.unknown22c && !g_7f2dd0) {
         float r;
         float g;
         float b;

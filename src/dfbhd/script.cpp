@@ -15,6 +15,7 @@
 #include "nlib.h"
 #include "script.h"
 #include "sky.h"
+#include "player.h"
 
 extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
@@ -184,9 +185,6 @@ void ScriptSquadEvent(int a, int b, int id, int time);
 
 void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0 (objtype.cpp)
 
-extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_PlayerLocation;                                 // 0x96c350
-extern char g_96c4b0;                                        // 0x96c4b0
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
@@ -256,7 +254,7 @@ void ScriptSpeech(void *sound)
     int pan;
     int vol;
 
-    if (g_SpeechObj == g_Player) {
+    if (g_SpeechObj == g_PlayerState.player) {
         dist = 0;
         pan = 0;
     } else {
@@ -360,7 +358,7 @@ int ScBefore(int *t)
 // 0x4946e0: "outside": the player is not in a vehicle.
 int ScOutside(void)
 {
-    return OBJ_FIELD(g_Player, int, 0x234) == 0;
+    return OBJ_FIELD(g_PlayerState.player, int, 0x234) == 0;
 }
 
 // 0x494700: "squadevent id"
@@ -387,10 +385,10 @@ int ScArea(int *id)
     if (*id)
         for (i = 0; i < 128; i++, a++)
             if (a->id == *id) {
-                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
-                    || g_Player->pos.y < a->y1)
+                if (g_PlayerState.player->pos.x < a->x1 || g_PlayerState.player->pos.x > a->x2
+                    || g_PlayerState.player->pos.y < a->y1)
                     return 0;
-                return g_Player->pos.y <= a->y2;
+                return g_PlayerState.player->pos.y <= a->y2;
             }
     return 0;
 }
@@ -404,11 +402,11 @@ int ScArea3D(int *id)
     if (*id)
         for (i = 0; i < 128; i++, a++)
             if (a->id == *id) {
-                if (g_Player->pos.x < a->x1 || g_Player->pos.x > a->x2
-                    || g_Player->pos.y < a->y1 || g_Player->pos.y > a->y2
-                    || g_Player->pos.z < a->z1)
+                if (g_PlayerState.player->pos.x < a->x1 || g_PlayerState.player->pos.x > a->x2
+                    || g_PlayerState.player->pos.y < a->y1 || g_PlayerState.player->pos.y > a->y2
+                    || g_PlayerState.player->pos.z < a->z1)
                     return 0;
-                return g_Player->pos.z <= a->z2;
+                return g_PlayerState.player->pos.z <= a->z2;
             }
     return 0;
 }
@@ -416,7 +414,7 @@ int ScArea3D(int *id)
 // 0x494820: "location id"
 int ScLocation(int *id)
 {
-    return g_PlayerLocation == *id;
+    return g_PlayerState.location == *id;
 }
 
 // 0x494840: "groupdead g"
@@ -545,7 +543,7 @@ int ScEvent(int *n)
 // 0x494b30: "meride id": the player rides the vehicle.
 int ScMeRide(int *id)
 {
-    if (!(g_Player->flags & 4) && g_Player->carrier && g_Player->carrier->pathid == *id)
+    if (!(g_PlayerState.player->flags & 4) && g_PlayerState.player->carrier && g_PlayerState.player->carrier->pathid == *id)
         return 1;
     return 0;
 }
@@ -988,9 +986,9 @@ int ScNearAnim(int *anim)
 // 0x4954b0: "anim anim"
 int ScAnim(int *anim)
 {
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
-    g_Player->unknown164 = *anim;
+    g_PlayerState.player->unknown164 = *anim;
     return 0;
 }
 
@@ -999,10 +997,10 @@ int ScFace(int *face)
 {
     FACESTATE *f;
 
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
-    if (OBJ_FIELD(g_Player, unsigned short, 0x15c)) {
-        f = &g_Faces[OBJ_FIELD(g_Player, unsigned short, 0x15c) & 0x7fff];
+    if (OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c)) {
+        f = &g_Faces[OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c) & 0x7fff];
         f->face = *face;
         f->time = 80;
     }
@@ -1041,13 +1039,13 @@ int ScSSNAnim(int *id, int *anim)
 // 0x4955d0: "wave name range": the player says a wave file.
 int ScWave(char *name, int *range)
 {
-    if (!g_Player)
+    if (!g_PlayerState.player)
         return 1;
     snd_Unknown56ba40(g_Speech);
     if (g_SpeechWave)
         fmem_Free(g_SpeechWave);
-    g_SpeechObj = g_Player;
-    g_SpeechObj2 = g_Player;
+    g_SpeechObj = g_PlayerState.player;
+    g_SpeechObj2 = g_PlayerState.player;
     g_SpeechWave = wav_Load(name);
     g_SpeechPitch = 0x10000;
     g_SpeechRange = *range << 16;
@@ -1116,7 +1114,7 @@ int ScSSNRadio(int *id, char *name)
         snd_Unknown56ba40(g_Speech);
         if (g_SpeechWave)
             fmem_Free(g_SpeechWave);
-        g_SpeechObj = g_Player;
+        g_SpeechObj = g_PlayerState.player;
         g_SpeechObj2 = 0;
         g_SpeechWave = wav_Load(name);
     } else {
@@ -1128,7 +1126,7 @@ found:
         snd_Unknown56ba40(g_Speech);
         if (g_SpeechWave)
             fmem_Free(g_SpeechWave);
-        g_SpeechObj = g_Player;
+        g_SpeechObj = g_PlayerState.player;
         g_SpeechObj2 = obj;
         g_SpeechWave = wav_Load(name);
     }
@@ -1167,7 +1165,7 @@ int ScriptSpeechUpdate(void)
         g_SpeechWave = 0;
         return 0;
     }
-    if (g_SpeechObj == g_Player) {
+    if (g_SpeechObj == g_PlayerState.player) {
         dist = 0;
         pan = 0;
     } else {
@@ -1679,10 +1677,10 @@ int ScAmmoRain(int *ammo)
     r = g_ScriptState.seed;
     pl.angle.x = 0;
     pl.angle.y = 0xc0000040;
-    pl.pos.x = g_Player->pos.x + ((int)(r << 8) >> 15) * 25;
-    pl.pos.y = g_Player->pos.y + ((int)(r << 16) >> 15) * 25;
-    pl.pos.z = g_Player->pos.z + ((r & 0xffffff00) + 0x30000) * 10;
-    ShotEffects(&pl, g_Player, *ammo);
+    pl.pos.x = g_PlayerState.player->pos.x + ((int)(r << 8) >> 15) * 25;
+    pl.pos.y = g_PlayerState.player->pos.y + ((int)(r << 16) >> 15) * 25;
+    pl.pos.z = g_PlayerState.player->pos.z + ((r & 0xffffff00) + 0x30000) * 10;
+    ShotEffects(&pl, g_PlayerState.player, *ammo);
     return 0;
 }
 
@@ -1749,11 +1747,11 @@ int ScFxRain(int *fx)
         pop edx
     }
     p.particle = *fx;
-    p.pos.x = g_Player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
-    p.pos.y = g_Player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
-    p.pos.z = g_Player->pos.z + 0x80000;
+    p.pos.x = g_PlayerState.player->pos.x + ((int)g_ScriptState.seed >> 16) * 6;
+    p.pos.y = g_PlayerState.player->pos.y + ((int)(g_ScriptState.seed << 16) >> 16) * 6;
+    p.pos.z = g_PlayerState.player->pos.z + 0x80000;
     p.type = 1;
-    p.target = g_Player;
+    p.target = g_PlayerState.player;
     p.dir.x = 0;
     p.dir.y = 0;
     p.dir.z = -0x8000;
@@ -1782,7 +1780,7 @@ int ScFx2Tgt(int *fx, int *tgt)
     p.particle = *fx;
     p.pos = obj->pos;
     p.type = 1;
-    p.target = g_Player;
+    p.target = g_PlayerState.player;
     p.dir.x = FixedMul22(cy, cp) >> 6;
     p.dir.y = FixedMul22(sy, cp) >> 6;
     p.dir.z = sp >> 6;

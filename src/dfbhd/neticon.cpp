@@ -12,6 +12,7 @@
 #include "game.h"
 #include "nlib.h"
 #include "sky.h"
+#include "player.h"
 
 // A timer of the connection (0x20 bytes, 0x71f288).
 class CNetTimer {
@@ -113,7 +114,6 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_ReplayLevelOn;                                  // 0x9f2194
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_Poof;                                           // 0x7c724c
 
@@ -314,7 +314,7 @@ void SendUnknown41(int v)
 // 0x427ea0
 void SendPoof(void)
 {
-    if (g_Poof && (g_Player->flags & 2))
+    if (g_Poof && (g_PlayerState.player->flags & 2))
         SendPoofMsg(0, 0);
     else
         SendPoofMsg(1, 1);
@@ -328,7 +328,7 @@ void MsgPoof(int from, int *msg)
         Report("!Poof!", g_ReportColor, 0x3a2);
     } else {
         g_Poof = 0;
-        g_Player->flags &= ~2;
+        g_PlayerState.player->flags &= ~2;
         Report("!Unpoof!", g_ReportColor, 0x3a2);
     }
 }
@@ -370,12 +370,12 @@ void MsgTeleport(int from, char *msg)
         pitch = MSGREAD(msg, int);
         roll = MSGREAD(msg, int);
         MSGTRACE(msg);
-        g_Player->pos.x = x;
-        g_Player->pos.y = y;
-        g_Player->pos.z = z;
-        g_Player->yaw = yaw;
-        g_Player->pitch = pitch;
-        g_Player->roll = roll;
+        g_PlayerState.player->pos.x = x;
+        g_PlayerState.player->pos.y = y;
+        g_PlayerState.player->pos.z = z;
+        g_PlayerState.player->yaw = yaw;
+        g_PlayerState.player->pitch = pitch;
+        g_PlayerState.player->roll = roll;
         Report("!Presto!", g_ReportColor, 0x3a2);
     } else {
         Report("!Fizzle!", g_ReportColor, 0x3a2);
@@ -406,10 +406,10 @@ void SendFullPos(void)
 {
     POSREC pos;
 
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        pos.x = g_Player->pos.x;
-        pos.y = g_Player->pos.y;
-        pos.z = g_Player->pos.z;
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        pos.x = g_PlayerState.player->pos.x;
+        pos.y = g_PlayerState.player->pos.y;
+        pos.z = g_PlayerState.player->pos.z;
         pos.time = g_Clock.time;
         g_LastPos = pos;
         g_Msg.len = BuildPosMsg((int *)g_Msg.data, 0x400, (int *)&pos);
@@ -426,13 +426,13 @@ void SendDeltaPos(void)
     short dz;
     short *p;
 
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        dx = g_Player->pos.x - g_LastPos.x;
-        dy = g_Player->pos.y - g_LastPos.y;
-        dz = g_Player->pos.z - g_LastPos.z;
-        g_LastPos.x = g_Player->pos.x;
-        g_LastPos.y = g_Player->pos.y;
-        g_LastPos.z = g_Player->pos.z;
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        dx = g_PlayerState.player->pos.x - g_LastPos.x;
+        dy = g_PlayerState.player->pos.y - g_LastPos.y;
+        dz = g_PlayerState.player->pos.z - g_LastPos.z;
+        g_LastPos.x = g_PlayerState.player->pos.x;
+        g_LastPos.y = g_PlayerState.player->pos.y;
+        g_LastPos.z = g_PlayerState.player->pos.z;
         p = (short *)g_Msg.data;
         *p++ = dx;
         *p++ = dy;
@@ -449,10 +449,10 @@ void SendDeltaPos(void)
 // give our layout.
 void SendPos(void)
 {
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        if ((abs(g_Player->pos.x - g_LastPos.x) > 0x7ffe
-            || abs(g_Player->pos.y - g_LastPos.y) > 0x7ffe
-            || abs(g_Player->pos.z - g_LastPos.z) > 0x7ffe) != 0) {
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        if ((abs(g_PlayerState.player->pos.x - g_LastPos.x) > 0x7ffe
+            || abs(g_PlayerState.player->pos.y - g_LastPos.y) > 0x7ffe
+            || abs(g_PlayerState.player->pos.z - g_LastPos.z) > 0x7ffe) != 0) {
             SendFullPos();
             return;
         }

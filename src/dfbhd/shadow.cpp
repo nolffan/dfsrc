@@ -5,6 +5,7 @@
 
 #include <string.h>
 #include "render.h"
+#include "player.h"
 
 extern "C" {
 GTexture *Unknown4fa500(char *name, int a, int flags);       // 0x4fa500 (package P9)
@@ -18,9 +19,7 @@ void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render
 void Unknown4fcb70(void *m);                                 // 0x4fcb70 (texcache.cpp)
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_7f2dd0;                                         // 0x7f2dd0
-extern int g_96c3e8;                                         // 0x96c3e8 (world.h: g_PlayerState.flag20)
 extern int g_ShadowDetail;                                   // 0x9f20c4
 
 // A shadow (0x6c bytes).
@@ -427,7 +426,7 @@ void DrawShadows(void)
     for (i = 0; i < g_NumShadows; i++) {
         if (g_Shadows[i].target && g_Shadows[i].size >= 2 && g_Shadows[i].obj
             && !(g_Shadows[i].obj->flags & 2)
-            && (g_Shadows[i].obj != g_Player || g_7f2dd0 || (!g_96c3e8 && g_ShadowDetail >= 2))) {
+            && (g_Shadows[i].obj != g_PlayerState.player || g_7f2dd0 || (!g_PlayerState.flag20 && g_ShadowDetail >= 2))) {
             if (g_Shadows[i].kind && g_Shadows[i].unknown04) {
                 Ghw_SetBlendMode(3);
                 g_Shadows[i].DrawTarget();

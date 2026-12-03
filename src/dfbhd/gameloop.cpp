@@ -18,6 +18,7 @@
 #include "game.h"
 #include "nlib.h"
 #include "sky.h"
+#include "player.h"
 
 struct GImage;                                               // glib.h
 
@@ -302,7 +303,6 @@ extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c
 extern int g_Unknown9f3740;                                  // 0x9f3740
 extern int g_Unknown9f3710;                                  // 0x9f3710
-extern OBJECT *g_Player;                                     // 0x96c290
 extern short g_Unknown7c7248;                                // 0x7c7248
 extern short g_Unknown7c7246;                                // 0x7c7246
 extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
@@ -673,8 +673,8 @@ int GameLoop(void)
         Unknown444890();
     }
     Unknown4f69f0();
-    if (g_Player)
-        Unknown536f90(g_Player->pos.x, g_Player->pos.y, g_Player->pos.z);
+    if (g_PlayerState.player)
+        Unknown536f90(g_PlayerState.player->pos.x, g_PlayerState.player->pos.y, g_PlayerState.player->pos.z);
     if (g_Unknown7c7248 == g_Unknown7c7246)
         Unknown4280f0();
     else
@@ -1328,8 +1328,8 @@ void DrawRespawnMenu(void)
     if (!g_Unknown9f21a4 || g_Unknown9f21a4 == 4 || g_Unknown9f21a4 == 9)
         return;
     text = g_NoText;
-    if (g_Player)
-        switch (g_Player->side) {
+    if (g_PlayerState.player)
+        switch (g_PlayerState.player->side) {
         case 1:
             text = MenuText("client", "strcli05");
             break;
@@ -1683,7 +1683,7 @@ void ToggleMap(void)
 {
     g_ShowMap = !g_ShowMap;
     if (g_ShowMap) {
-        if (!(g_Player->flags & 0x1000000) && !GetState4())
+        if (!(g_PlayerState.player->flags & 0x1000000) && !GetState4())
             Unknown429c60(0);
         else
             Unknown429c60(4);
@@ -1803,7 +1803,7 @@ void Unknown4bd120(void)
             goto found;
     return;
 found:
-    g_Unknown96d0d4 = (obj->side != g_Player->side) + 1;
+    g_Unknown96d0d4 = (obj->side != g_PlayerState.player->side) + 1;
 }
 
 // 0x4bd1c0: the sum of the first half of the bytes of a block.

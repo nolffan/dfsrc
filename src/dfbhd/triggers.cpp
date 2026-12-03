@@ -7,6 +7,7 @@
 #include <string.h>
 #include "dialog.h"
 #include "trigger.h"
+#include "player.h"
 
 unsigned int g_TrigBits7fbcc4[0x80][4];                      // 0x7fbcc4
 unsigned int g_TrigBits7fc4c8[0x80][2];                      // 0x7fc4c8
@@ -207,9 +208,6 @@ int TestTrigger(TRIGGER *t)
     return r;
 }
 
-extern int g_96c4cc;                                         // 0x96c4cc (world.h: g_PlayerState)
-extern OBJECT *g_96c4d0;                                     // 0x96c4d0
-extern OBJECT *g_96c4d4[];                                   // 0x96c4d4
 
 extern "C" {
 void TriggerWaypoints(TRIGGER *t);                           // 0x444d90
@@ -230,22 +228,22 @@ void TriggerWaypoints(TRIGGER *t)
     n = t - g_Triggers;
     if (n < 0)
         return;
-    for (i = 0; i < g_96c4cc; i++) {
-        o = g_96c4d4[i];
+    for (i = 0; i < g_PlayerState.unknown23c; i++) {
+        o = g_PlayerState.objects[i];
         if (OBJ_FIELD(o, short, 0x280) > 0 && OBJ_FIELD(o, short, 0x280) == n) {
             OBJ_FIELD(o, char, 0x288) = 1;
             for (j = i - 1; j >= 0; j--) {
-                if (!OBJ_FIELD(g_96c4d4[j], char, 0x287))
+                if (!OBJ_FIELD(g_PlayerState.objects[j], char, 0x287))
                     break;
-                OBJ_FIELD(g_96c4d4[j], char, 0x288) = 1;
+                OBJ_FIELD(g_PlayerState.objects[j], char, 0x288) = 1;
             }
         }
     }
-    o = g_96c4d0;
+    o = ((OBJECT*)g_PlayerState.unknown240);
     if (o && OBJ_FIELD(o, char, 0x288)) {
         do
             CycleCamera(1);
-        while (g_96c4d0 != o && OBJ_FIELD(g_96c4d0, char, 0x288));
+        while (((OBJECT*)g_PlayerState.unknown240) != o && OBJ_FIELD(((OBJECT*)g_PlayerState.unknown240), char, 0x288));
     }
 }
 

@@ -91,6 +91,7 @@ struct CLIENTEMPTY {
 };
 
 #include "databuf.h"
+#include "player.h"
 // The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
 typedef CDataBuf CLock;
 
@@ -184,7 +185,6 @@ void AddWaypoint(int a, int b, char *name, OBJECT *obj);     // 0x4873a0
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_NumObjects;                                     // 0x683f10
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects2;                                    // 0x683f14
@@ -196,36 +196,19 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern OBJECT *g_Objects;                                    // 0x715900
 extern "C" MAPHDR g_MapHeader;                                   // 0x715698
-extern int g_PlayerFlag20;                                   // 0x96c3e8
-extern int g_PlayerFlag40;                                   // 0x96c3e4
-extern int g_PlayerDeathTime;                                // 0x96c3d8
-extern int g_96c42c;                                         // 0x96c42c
 extern int g_TextColors[];                                   // 0x9f3660
-extern char g_96c4b0;                                        // 0x96c4b0
-extern char g_96c4b1;                                        // 0x96c4b1
 extern int g_9f36c0;                                         // 0x9f36c0
-extern int g_96c3e0;                                         // 0x96c3e0
-extern int g_96c4d0;                                         // 0x96c4d0
 extern int g_7c72cc;                                         // 0x7c72cc
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_GameFlags;                                      // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
-extern WEAPON *g_96c298;                                     // 0x96c298, the weapons of the player
-extern WEAPONSAVE *g_96c2a0;                                 // 0x96c2a0
 extern char g_96c774[];                                      // 0x96c774
-extern int g_Ammo[30];                                       // 0x96c2b0, by class
-extern int g_SlotAmmo[10];                                   // 0x96c328, by slot
-extern int g_96c3dc;                                         // 0x96c3dc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern POSREC g_LastPos;                                     // 0x71f4a8
 extern int g_7eebf8, g_7eebfc, g_7eec00;                     // 0x7eebf8
 extern unsigned int g_7c7264;                                // 0x7c7264
 extern unsigned int g_7c7268;                                // 0x7c7268
-extern int g_96c4cc;                                         // 0x96c4cc
-extern OBJECT *g_96c4d4[];                                   // 0x96c4d4, the objects of the map
-extern int g_96c354;                                         // 0x96c354
-extern OBJECT *g_96c358[32];                                 // 0x96c358, the bases of the side of the player
 extern int g_71f290;                                         // 0x71f290
 extern int g_71f294;                                         // 0x71f294
 extern int g_71f298;                                         // 0x71f298
@@ -262,10 +245,10 @@ static inline void SendPlayerPos(void)
 {
     POSREC pos;
 
-    if (g_Multiplayer && g_Player && !g_ClientUnknown6239e0 && !(g_Player->flags & 4)) {
-        pos.x = g_Player->pos.x;
-        pos.y = g_Player->pos.y;
-        pos.z = g_Player->pos.z;
+    if (g_Multiplayer && g_PlayerState.player && !g_ClientUnknown6239e0 && !(g_PlayerState.player->flags & 4)) {
+        pos.x = g_PlayerState.player->pos.x;
+        pos.y = g_PlayerState.player->pos.y;
+        pos.z = g_PlayerState.player->pos.z;
         pos.time = g_7c72cc;
         g_LastPos = pos;
         g_Msg.len = BuildPosMsg((int *)g_Msg.data, 0x400, (int *)&pos);
@@ -283,9 +266,9 @@ void MsgMapHeader(int from, char *msg)
 // 0x41a960
 void MsgRespawn(int from, char *msg)
 {
-    g_96c42c = 0xff;
-    OBJF(g_Player, int, 0x248) = 1;
-    PlaySound2(g_RespawnEffect, &g_Player->pos);
+    g_PlayerState.unknown19c = 0xff;
+    OBJF(g_PlayerState.player, int, 0x248) = 1;
+    PlaySound2(g_RespawnEffect, &g_PlayerState.player->pos);
 }
 
 // 0x41a9a0: the server turns an attribute of the classes off.
@@ -297,9 +280,10 @@ void MsgClearCharValues(int from, char *msg)
 // 0x41a9e0: the start of the player in the map: its place and its
 // ammunition, the list of the objects of the map, then the first
 // requests to the server.
-// near: retail reloads g_Player and g_96c354 after each store to
-// g_96c358[]: the globals 0x96c290..0x96c4d4 are one structure (a test
-// with such a structure gives 10 small differences instead of 25).
+// near: 9 small differences. Retail reloads g_PlayerState.player and
+// g_PlayerState.unknownc4 after each store to g_PlayerState.bases[]: thus
+// the globals 0x96c290..0x96c4d4 are one structure (with separate globals:
+// 25 differences).
 void MsgStart(int from, char *msg)
 {
     char *p;
@@ -325,7 +309,7 @@ void MsgStart(int from, char *msg)
     roll = MSGREAD(p, short) << 16;
     g_ClientUnknown71f4c4 = seq;
     for (i = 0; i < 30; i++)
-        g_Ammo[i] = MSGREAD(p, int);
+        g_PlayerState.ammo[i] = MSGREAD(p, int);
     count = MSGREAD(p, short);
     if (!g_Replay) {
         g_7eebf8 = x;
@@ -335,24 +319,24 @@ void MsgStart(int from, char *msg)
     g_ClientUnknown6239e0 = 0;
     g_7c7264 = 0;
     g_7c7268 = 0;
-    g_Player->pos.x = x;
-    g_Player->pos.y = y;
-    g_Player->pos.z = z;
-    g_Player->yaw = yaw;
-    g_Player->pitch = pitch;
-    g_Player->roll = roll;
-    g_Player->flags &= ~2;
+    g_PlayerState.player->pos.x = x;
+    g_PlayerState.player->pos.y = y;
+    g_PlayerState.player->pos.z = z;
+    g_PlayerState.player->yaw = yaw;
+    g_PlayerState.player->pitch = pitch;
+    g_PlayerState.player->roll = roll;
+    g_PlayerState.player->flags &= ~2;
     SendPlayerPos();
-    ReloadWeapons(g_SlotAmmo, g_96c298, g_Player);
-    FindObjectPlane(g_Player);
+    ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, g_PlayerState.player);
+    FindObjectPlane(g_PlayerState.player);
     if (g_GameType == 2) {
-        g_96c4cc = count;
-        for (i = 0; i < g_96c4cc; i++) {
+        g_PlayerState.unknown23c = count;
+        for (i = 0; i < g_PlayerState.unknown23c; i++) {
             id = *(short *)p;
             p += sizeof(short);
             name = *(short *)p;
             p += sizeof(short);
-            g_96c4d4[i] = &g_PathObjects[id];
+            g_PlayerState.objects[i] = &g_PathObjects[id];
             sprintf(key, "STRWPNAME%03i", name);
             strncpy(&OBJF(&g_PathObjects[id], char, 0xc8), GameText2("WPNames", key), 15);
             OBJF(&g_PathObjects[id], char, 0xd7) = 0;
@@ -361,37 +345,37 @@ void MsgStart(int from, char *msg)
         n = 0;
         for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
             if (obj->def && (obj->def->flags & 0x8000))
-                g_96c4d4[n++] = obj;
+                g_PlayerState.objects[n++] = obj;
         for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
             if (obj->def) {
                 if (obj->def->kind == 0xffd || obj->def->kind == 0xffb || obj->def->kind == 0xfff)
-                    g_96c4d4[n++] = obj;
+                    g_PlayerState.objects[n++] = obj;
                 if (obj->def->flags & 0x8000)
-                    g_96c4d4[n++] = obj;
+                    g_PlayerState.objects[n++] = obj;
             }
         for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
             if (obj->def) {
                 if (obj->def->kind == 0x1004 || obj->def->kind == 0x1002
                     || obj->def->kind == 0x1007 || obj->def->kind == 0x1006)
-                    g_96c4d4[n++] = obj;
-                if (obj->def->kind == 0x1002 && g_Player->side == 1 && g_96c354 < 32)
-                    g_96c358[g_96c354++] = obj;
-                if (obj->def->kind == 0x1004 && g_Player->side == 2 && g_96c354 < 32)
-                    g_96c358[g_96c354++] = obj;
-                if (obj->def->kind == 0x1007 && g_Player->side == 3 && g_96c354 < 32)
-                    g_96c358[g_96c354++] = obj;
-                if (obj->def->kind == 0x1006 && g_Player->side == 4 && g_96c354 < 32)
-                    g_96c358[g_96c354++] = obj;
+                    g_PlayerState.objects[n++] = obj;
+                if (obj->def->kind == 0x1002 && g_PlayerState.player->side == 1 && g_PlayerState.unknownc4 < 32)
+                    g_PlayerState.bases[g_PlayerState.unknownc4++] = obj;
+                if (obj->def->kind == 0x1004 && g_PlayerState.player->side == 2 && g_PlayerState.unknownc4 < 32)
+                    g_PlayerState.bases[g_PlayerState.unknownc4++] = obj;
+                if (obj->def->kind == 0x1007 && g_PlayerState.player->side == 3 && g_PlayerState.unknownc4 < 32)
+                    g_PlayerState.bases[g_PlayerState.unknownc4++] = obj;
+                if (obj->def->kind == 0x1006 && g_PlayerState.player->side == 4 && g_PlayerState.unknownc4 < 32)
+                    g_PlayerState.bases[g_PlayerState.unknownc4++] = obj;
             }
         for (i = 0, obj = g_PathObjects; i < g_NumPathObjects; i++, obj++)
             if (obj->def && (obj->def->kind == 0x178a || obj->def->kind == 0x178b
                              || obj->def->kind == 0x178c || obj->def->kind == 0x17cc
                              || obj->def->kind == 0x17cd))
-                g_96c4d4[n++] = obj;
+                g_PlayerState.objects[n++] = obj;
         for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)
             if (obj->def && (obj->def->flags & 0x80000))
-                g_96c4d4[n++] = obj;
-        g_96c4cc = n;
+                g_PlayerState.objects[n++] = obj;
+        g_PlayerState.unknown23c = n;
     }
     if (!g_Replay) {
         q = g_Msg.data;
@@ -459,9 +443,9 @@ void MsgOrder(int from, char *msg)
             OBJF(obj, int, 0x100) = OBJF(obj, int, 0x100) & ~0x20 | 0x40;
             break;
         }
-        if (g_Player == obj) {
-            g_PlayerFlag20 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x20) >> 5;
-            g_PlayerFlag40 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x40) >> 6;
+        if (g_PlayerState.player == obj) {
+            g_PlayerState.flag20 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x20) >> 5;
+            g_PlayerState.flag40 = (unsigned int)(OBJF(obj, signed char, 0x100) & 0x40) >> 6;
         }
     }
 }
@@ -508,7 +492,7 @@ void MsgCharCheck(int from, char *msg)
     int *p = (int *)g_Msg.data;
     int key = *(int *)msg;
 
-    *p++ = CharAttrCheck(OBJF(g_Player, unsigned char, 0x244), key);
+    *p++ = CharAttrCheck(OBJF(g_PlayerState.player, unsigned char, 0x244), key);
     SendMsgEnd(0x1c, p);
 }
 
@@ -590,8 +574,8 @@ void MsgDeath(int from, char *msg)
         obj->unknown15e = 0;
         if (obj->func22c)
             obj->func22c(obj, 4, 0);
-        if (obj == g_Player)
-            g_PlayerDeathTime = g_Time;
+        if (obj == g_PlayerState.player)
+            g_PlayerState.deathtime = g_Time;
     }
 }
 
@@ -649,7 +633,7 @@ void MsgSay(int from, char *msg)
     if (!g_Replay) {
         p += strlen(p) + 1;
         MSGTRACE(p);
-        PlayerSay(OBJF(g_Player, int, 0x244), msg, *(short *)p);
+        PlayerSay(OBJF(g_PlayerState.player, int, 0x244), msg, *(short *)p);
     }
 }
 
@@ -1259,17 +1243,17 @@ void MsgRespawnObj(int from, char *msg)
     Unknown442c70();
     if (!(obj->flags & 4))
         return;
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         int *q;
 
-        g_96c4b0 = 0;
-        g_96c4b1 = 0;
+        g_PlayerState.unknown220 = 0;
+        g_PlayerState.unknown221 = 0;
         g_9f36c0 = 0;
-        g_96c3e0 = 0;
-        g_PlayerFlag40 = 0;
-        g_PlayerFlag20 = 0;
-        g_96c4d0 = 0;
-        g_96c42c = 0;
+        g_PlayerState.unknown150 = 0;
+        g_PlayerState.flag40 = 0;
+        g_PlayerState.flag20 = 0;
+        g_PlayerState.unknown240 = 0;
+        g_PlayerState.unknown19c = 0;
         Unknown4bd120();
         g_ClientUnknown6239e0 = 0;
         q = (int *)g_Msg.data;
@@ -1279,7 +1263,7 @@ void MsgRespawnObj(int from, char *msg)
             Unknown43e2f0(obj, a);
             g_GameFlags &= ~0x80;
             g_9f371c &= ~0x3e;
-            g_Player->flags &= ~0x10;
+            g_PlayerState.player->flags &= ~0x10;
             obj->flags &= ~0xc;
             obj->model = obj->def->model;
             obj->unknown2c = OBJF(obj->def, int, 0xc0);
@@ -1340,32 +1324,32 @@ void MsgRespawnObj(int from, char *msg)
             LoadWeaponSlots((WEAPON *)((char *)ammo + 0xe0), obj, (WPNSLOT *)((char *)ammo + 0x5ea0));
             SlotsAmmo((WEAPON *)((char *)ammo + 0xe0), ammo->ammo, OBJF(ammo, int, 0x68a0));
             ReloadWeapons(ammo->slots, (WEAPON *)((char *)ammo + 0xe0), obj);
-        } else if (g_Player == obj) {
-            SaveWeapons(g_96c298, g_96c2a0);
+        } else if (g_PlayerState.player == obj) {
+            SaveWeapons(g_PlayerState.weapons, g_PlayerState.save);
             Unknown4da470(g_96c774, "WPN_CAR15AUTO");
-            memset(g_SlotAmmo, 0, sizeof(g_SlotAmmo));
-            ClearWeapons(g_96c298, obj);
-            LoadWeaponSlots(g_96c298, obj, (WPNSLOT *)g_96c774);
-            SlotsAmmo(g_96c298, g_Ammo, OBJF(g_Player, int, 0x244));
-            ReloadWeapons(g_SlotAmmo, g_96c298, obj);
-            LoadWeapons(g_96c298, g_96c2a0);
+            memset(g_PlayerState.slotammo, 0, sizeof(g_PlayerState.slotammo));
+            ClearWeapons(g_PlayerState.weapons, obj);
+            LoadWeaponSlots(g_PlayerState.weapons, obj, (WPNSLOT *)g_96c774);
+            SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, OBJF(g_PlayerState.player, int, 0x244));
+            ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, obj);
+            LoadWeapons(g_PlayerState.weapons, g_PlayerState.save);
         }
-        if (g_Player == obj) {
+        if (g_PlayerState.player == obj) {
             Unknown500f90();
-            Unknown489570(g_96c3dc);
-            SelectWeapon(OBJF(g_Player, WEAPON *, 0xdc));
-            g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
+            Unknown489570(g_PlayerState.unknown14c);
+            SelectWeapon(OBJF(g_PlayerState.player, WEAPON *, 0xdc));
+            g_PlayerState.player->weapondef = WeaponDefIndex(OBJF(g_PlayerState.player, WEAPON *, 0xdc)->def);
         }
     } else {
         Unknown500f90();
-        if (g_Player == obj) {
+        if (g_PlayerState.player == obj) {
             Unknown500f90();
-            Unknown489570(g_96c3dc);
-            SelectWeapon(OBJF(g_Player, WEAPON *, 0xdc));
-            g_Player->weapondef = WeaponDefIndex(OBJF(g_Player, WEAPON *, 0xdc)->def);
+            Unknown489570(g_PlayerState.unknown14c);
+            SelectWeapon(OBJF(g_PlayerState.player, WEAPON *, 0xdc));
+            g_PlayerState.player->weapondef = WeaponDefIndex(OBJF(g_PlayerState.player, WEAPON *, 0xdc)->def);
         }
     }
-    if (g_Player == obj && (g_GameType == 7 || g_GameType == 8))
+    if (g_PlayerState.player == obj && (g_GameType == 7 || g_GameType == 8))
         Unknown489200();
     OBJF(obj, int, 0x248) = 0;
     SendPlayerPos();

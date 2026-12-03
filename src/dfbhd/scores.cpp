@@ -11,6 +11,7 @@
 #include <string.h>
 #include "render.h"
 #include "render1.h"
+#include "player.h"
 
 extern "C" {
 char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
@@ -57,7 +58,6 @@ extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 }
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8
 
@@ -1008,14 +1008,14 @@ void DrawZoneMeter(VIEWPORT *view, int x, int y)
     color = g_TextColor;
     if (g_GameType != 4 && g_GameType != 3)
         return;
-    if (g_Player->flags & 4)
+    if (g_PlayerState.player->flags & 4)
         return;
     best = -1;
     for (i = 0; i < g_NumPathObjects; i++) {
         o = &g_PathObjects[i];
         if (o->def && o->radius && o->def->kind == 0x1776 && !o->side) {
-            dx = abs(o->pos.x - g_Player->pos.x);
-            dy = abs(o->pos.y - g_Player->pos.y);
+            dx = abs(o->pos.x - g_PlayerState.player->pos.x);
+            dy = abs(o->pos.y - g_PlayerState.player->pos.y);
             if (dx <= o->radius && dy <= o->radius) {
                 int d = ScoreSqrt(FixedMul(dx, dx) + FixedMul(dy, dy)) << 8;
 

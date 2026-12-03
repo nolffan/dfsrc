@@ -20,6 +20,7 @@
 #include "game.h"
 #include "ammodef.h"
 #include "objtype.h"
+#include "player.h"
 
 // The function that a particle of a weapon calls at its end.
 typedef void (*PARTICLEDONE)(int particle, WEAPON *w);
@@ -95,12 +96,9 @@ extern int g_GameFlags;                                      // 0x9f3718 (0x100:
 int g_MaxAmmo[30];                                           // 0xa11494, by class
 
 extern int g_Replay;                                         // 0x9f2190
-extern OBJECT *g_Player;                                     // 0x96c290
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
-extern int g_Ammo[30];                                       // 0x96c2b0, by class
 
 
-extern int g_SlotAmmo[10];                                   // 0x96c328, by slot
 
 // The ammunition of the satchels, the claymores and their kill zones.
 AMMODEF *g_SatchelBoom;                                      // 0xa05348
@@ -190,14 +188,7 @@ extern unsigned short g_9d7a7c;
 extern int g_9f212c;                                         // 0x9f212c
 extern int g_unk7f2dd0;                                      // 0x7f2dd0
 extern int g_IsServer;                                       // 0x9f2188
-extern WEAPON *g_PlayerWeapons;                              // 0x96c298
-extern WEAPON *g_NextWeapon;                                 // 0x96c294, the player's weapon after the change
-extern int g_SwitchTime;                                     // 0x96c2ac
-extern VECTOR g_Recoil;                                      // 0x96c498, the kick of the player's view
 extern int g_AutoReload;                                     // 0x9f2184
-extern int g_96c3e0;                                         // 0x96c3e0
-extern WEAPON *g_PlayerGrenades;                             // 0x96c2a4
-extern int g_PlayerGrenades2;                                // 0x96c2a8                              // 0x9d7a7c
 
 // The handler of an action as UpdateWeapon calls it (three arguments).
 typedef int (*WPNHANDLER)(ACTION *action, WEAPON *w, OBJECT *owner);
@@ -553,7 +544,7 @@ static WEAPON *SlotWeapon(WEAPON *slots, int i)
 
 // 0x4c9160: gives owner the weapons of the list list (60 entries) in
 // slots. For the player, it also finds the weapon of the grenades
-// (g_PlayerGrenades): the M203 of the CAR-15 or of the M16, else the
+// (g_PlayerState.grenades): the M203 of the CAR-15 or of the M16, else the
 // medical pack.
 // near: the inlined AddWeapon (as AddWeapon) and the tail of the search
 // for the medical pack (retail returns from its loop).
@@ -590,10 +581,10 @@ void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list)
             Error(text2);
         }
     }
-    if (owner != g_Player)
+    if (owner != g_PlayerState.player)
         return;
-    g_PlayerGrenades = 0;
-    g_PlayerGrenades2 = 0;
+    g_PlayerState.grenades = 0;
+    g_PlayerState.grenades2 = 0;
     w = SlotWeapon(slots, FindWeaponIndex("WPN_CAR15M203HE"));
     if (!w) {
         w = SlotWeapon(slots, FindWeaponIndex("WPN_M16M203HE"));
@@ -601,7 +592,7 @@ void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list)
         if (!w)
             w = SlotWeapon(slots, FindWeaponIndex("WPN_MEDPACK"));
     }
-    g_PlayerGrenades = w;
+    g_PlayerState.grenades = w;
 }
 
 // 0x4c94b0: the rounds of each class of ammunition (30 classes) that the
@@ -731,8 +722,8 @@ int IdleAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
         if (!clip) {
             if (ammo <= 0 || !g_AutoReload) {
                 w->next = 1;
-                if (g_Player != owner && w->def->unknown0c == 1)
-                    g_96c3e0 = 0;
+                if (g_PlayerState.player != owner && w->def->unknown0c == 1)
+                    g_PlayerState.unknown150 = 0;
                 return 0;
             }
             Reload(w);
@@ -765,8 +756,8 @@ int EmptyIdleAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
                 Reload(w);
             else {
                 w->next = 1;
-                if (g_Player != owner && w->def->unknown0c == 1)
-                    g_96c3e0 = 0;
+                if (g_PlayerState.player != owner && w->def->unknown0c == 1)
+                    g_PlayerState.unknown150 = 0;
             }
         }
     }
@@ -855,7 +846,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 // 0x4c9b20: the action of the mode recoil: the automatic fire of the
 // player's weapon (the flag "Auto"), the particle, then the change to the
 // next mode: reload, emptyidle, fire (a burst) or idle; and the kick of
-// the player's view (g_Recoil).
+// the player's view (g_PlayerState.recoil).
 int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 {
     OBJECT *owner;
@@ -878,7 +869,7 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
         clip = w->rounds;
     WeaponActionEnd(action, w, obj, 0);
     if (!w->def || w->unknown59 == 4 || (!action->delaystart && !action->delay)) {
-        if ((w->delay == 1 || w->delay == 0) && owner == g_Player && clip
+        if ((w->delay == 1 || w->delay == 0) && owner == g_PlayerState.player && clip
             && (w->def->flags & 0x100) && w->unknown04 <= 0 && Unknown462830(0x95))
             Unknown45f9c0(0x95, g_Time, 0, 0, 0);
         if (action->delaystart || action->delay)
@@ -888,19 +879,19 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
         return 0;
     if (obj->attached && (obj->attached->def->flags & 0x20))
         vehicle = 1;
-    if (obj != g_Player || (action->particle && w->mode == 3 && (g_9f212c & 1)) || vehicle)
+    if (obj != g_PlayerState.player || (action->particle && w->mode == 3 && (g_9f212c & 1)) || vehicle)
         ParticleAction(action, w, owner, 0);
     w->unknown59 = 4;
     ammo = AmmoCount(w->def->ammoclass, obj);
-    if (owner == g_Player) {
+    if (owner == g_PlayerState.player) {
         if (w->def->unknown0c != -1 && !clip) {
             if (ammo >= w->def->ammoper * w->def->unknown0c && g_AutoReload) {
                 w->next = 4;
                 return 0;
             }
             w->next = 1;
-            if (g_Player != obj && w->def->unknown0c == 1)
-                g_96c3e0 = 0;
+            if (g_PlayerState.player != obj && w->def->unknown0c == 1)
+                g_PlayerState.unknown150 = 0;
             return 0;
         }
         w->next = w->unknown04 ? 2 : 0;
@@ -909,12 +900,12 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
             int a;
             int sn, cs;
 
-            g_Recoil.x = -0x800;
+            g_PlayerState.recoil.x = -0x800;
             r = 0x200;
             a = rand() << 17;
             SinCos2(a, &sn, &cs);
-            g_Recoil.y = FixedMul22(sn, r);
-            g_Recoil.z = FixedMul22(cs, r);
+            g_PlayerState.recoil.y = FixedMul22(sn, r);
+            g_PlayerState.recoil.z = FixedMul22(cs, r);
         }
     }
     w->delay = action->delay;
@@ -961,8 +952,8 @@ void ReloadWeapon(OBJECT *obj, int n)
         *((char *)obj + 0x215) = 0x50;
         if (g_Replay && g_IsServer)
             w = (WEAPON *)((char *)FindPlayer(obj) + 0xe0) + n;
-        else if (g_Player == obj)
-            w = &g_PlayerWeapons[n];
+        else if (g_PlayerState.player == obj)
+            w = &g_PlayerState.weapons[n];
         else
             return;
     }
@@ -1002,39 +993,39 @@ int EmptyAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 }
 
 // 0x4c9fe0: the action of the mode switchto: the weapon comes out; the
-// time of the change (w->unknown14, g_SwitchTime for the player) counts
+// time of the change (w->unknown14, g_PlayerState.switchtime for the player) counts
 // up to 0 in steps of 30.
 int SwitchToAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
     WeaponActionEnd(action, w, owner, 0);
     if (!w->delay && w->def && w->unknown59 != 4 && w->unknown59 != 0x40) {
         w->unknown14 = -900;
-        if (owner == g_Player)
-            g_SwitchTime = -900;
+        if (owner == g_PlayerState.player)
+            g_PlayerState.switchtime = -900;
         w->delay = action->delay;
         w->next = w->last;
         w->unknown59 = 4;
         return 0;
     }
-    if (owner == g_Player && g_NextWeapon && (g_NextWeapon->def->flags & 0x80))
+    if (owner == g_PlayerState.player && g_PlayerState.next && (g_PlayerState.next->def->flags & 0x80))
         w->unknown14 = -901;
     if (w->unknown14 > 0) {
         w->unknown14 = 0;
         w->delay = 0;
         w->unknown59 = 4;
-        if (owner == g_Player)
+        if (owner == g_PlayerState.player)
             ActionCheck((ACTION *)DEFFIELD(w->def, 0xd4));
     } else {
         w->unknown14 += 30;
         w->delay = action->delay;
     }
-    if (owner == g_Player)
-        g_SwitchTime = w->unknown14;
+    if (owner == g_PlayerState.player)
+        g_PlayerState.switchtime = w->unknown14;
     return 0;
 }
 
 // 0x4ca0c0: the action of the mode switchfrom: the weapon goes away; at
-// the end of the time the player's next weapon (g_NextWeapon) becomes the
+// the end of the time the player's next weapon (g_PlayerState.next) becomes the
 // weapon of the player and comes out (the mode switchto).
 int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
@@ -1043,8 +1034,8 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
     WeaponActionEnd(action, w, owner, 0);
     if (!w->delay && w->def && w->unknown59 != 4 && w->unknown59 != 0x40) {
         w->unknown14 = 0;
-        if (owner == g_Player) {
-            g_SwitchTime = 0;
+        if (owner == g_PlayerState.player) {
+            g_PlayerState.switchtime = 0;
             ActionCheck(0);
         }
         w->delay = action->delay;
@@ -1053,18 +1044,18 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
         ((FADEFN)StartFade)(action, w, owner);
         return 0;
     }
-    if (owner == g_Player && g_NextWeapon
+    if (owner == g_PlayerState.player && g_PlayerState.next
         && (((WEAPON *)OBJFIELD(owner, 0xdc))->def->flags & 0x80))
         w->unknown14 = -901;
     if (w->unknown14 < -900) {
         w->unknown14 = 0;
         w->delay = 0;
         w->unknown59 = 4;
-        if (owner != g_Player)
+        if (owner != g_PlayerState.player)
             return 0;
-        OBJFIELD(owner, 0xdc) = (int)g_NextWeapon;
-        g_NextWeapon = 0;
-        g_Player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
+        OBJFIELD(owner, 0xdc) = (int)g_PlayerState.next;
+        g_PlayerState.next = 0;
+        g_PlayerState.player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
         cur = (WEAPON *)OBJFIELD(owner, 0xdc);
         if (cur && cur->mode != 6) {
             if (cur->unknown59 == 4 || cur->unknown59 == 0)
@@ -1078,8 +1069,8 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
         w->unknown14 -= 30;
         w->delay = action->delay;
     }
-    if (owner == g_Player)
-        g_SwitchTime = w->unknown14;
+    if (owner == g_PlayerState.player)
+        g_PlayerState.switchtime = w->unknown14;
     return 0;
 }
 
@@ -1091,14 +1082,14 @@ int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
         WeaponActionEnd2(action, w, owner, 0);
         return 0;
     }
-    if (owner == g_Player && g_NextWeapon) {
-        OBJFIELD(owner, 0xdc) = (int)g_NextWeapon;
-        g_NextWeapon = 0;
-        g_Player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
+    if (owner == g_PlayerState.player && g_PlayerState.next) {
+        OBJFIELD(owner, 0xdc) = (int)g_PlayerState.next;
+        g_PlayerState.next = 0;
+        g_PlayerState.player->weapondef = WeaponDefIndex(((WEAPON *)OBJFIELD(owner, 0xdc))->def);
         w->unknown14 = 0;
-        g_SwitchTime = 0;
+        g_PlayerState.switchtime = 0;
         if (!(((WEAPON *)OBJFIELD(owner, 0xdc))->def->flags & 3))
-            g_96c3e0 = 0;
+            g_PlayerState.unknown150 = 0;
         ActionCheck((ACTION *)DEFFIELD(w->def, 0xd4));
     }
     w->delay = action->delay;
@@ -1120,7 +1111,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
     owner = w->owner;
     if (w->unknown59 & 1) {
         w->unknown59 = 2;
-        if (action->unknown14 != -1 && owner == g_Player)
+        if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
         SoundSetAction(action, w, owner, &owner->pos);
         ((FADEFN)StartFade)(action, w, owner);
@@ -1130,7 +1121,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
         }
     } else if (w->unknown59 & 0x40) {
         w->unknown59 = 2;
-        if (action->unknown14 != -1 && owner == g_Player)
+        if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
         SoundSetAction(action, w, owner, &owner->pos);
         ((FADEFN)StartFade)(action, w, owner);
@@ -1138,7 +1129,7 @@ int WeaponActionStep(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
             ParticleAction(action, w, owner, (int)done);
             return 0;
         }
-    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+    } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
         StopAnim(w->def->animobj);
     return 0;
 }
@@ -1151,11 +1142,11 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
     owner = w->owner;
     if (w->unknown59 & 1) {
         w->unknown59 = 2;
-        if (action->unknown14 != -1 && owner == g_Player)
+        if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
         ((FADEFN)StartFade)(action, w, owner);
         SoundSetAction(action, w, owner, &owner->pos);
-    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+    } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
         StopAnim(w->def->animobj);
     return 0;
 }
@@ -1171,10 +1162,10 @@ int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
     int particle;
 
     particle = 0;
-    if (g_Player == owner) {
+    if (g_PlayerState.player == owner) {
         if (owner->attached && (owner->attached->def->flags & 0x20))
             particle = 1;
-        if ((g_9f212c & 1) && (!g_96c3e0 || g_unk7f2dd0))
+        if ((g_9f212c & 1) && (!g_PlayerState.unknown150 || g_unk7f2dd0))
             particle = 1;
         if (particle)
             return WeaponActionStep(action, w, owner, done);
@@ -1192,15 +1183,15 @@ int WeaponActionEnd2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE don
     owner = w->owner;
     if (w->unknown59 & 1) {
         w->unknown59 = 2;
-        if (action->unknown14 != -1 && owner == g_Player)
+        if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
         SoundSetAction(action, w, owner, &owner->pos);
         ((FADEFN)StartFade)(action, w, owner);
     } else if (w->unknown59 & 0x40) {
         w->unknown59 = 2;
-        if (action->unknown14 != -1 && owner == g_Player)
+        if (action->unknown14 != -1 && owner == g_PlayerState.player)
             SetAnim(w->def->animobj, action->unknown14);
-    } else if (w->delay && action->unknown14 != -1 && owner == g_Player)
+    } else if (w->delay && action->unknown14 != -1 && owner == g_PlayerState.player)
         StopAnim(w->def->animobj);
     return 0;
 }
@@ -1706,7 +1697,7 @@ void SetupWeaponDefs(void)
     int i;
     int j;
 
-    memset(g_SlotAmmo, 0, sizeof(g_SlotAmmo));
+    memset(g_PlayerState.slotammo, 0, sizeof(g_PlayerState.slotammo));
     for (i = 0; i < NUMWEAPONDEFS; i++) {
         def = &g_WeaponDefs[i];
         if (!def->name[0])
@@ -1797,9 +1788,9 @@ int GetAmmo(int cls, OBJECT *obj)
         p = FindPlayer(obj);
         if (p)
             return p->ammo[cls];
-        return g_Ammo[cls];
+        return g_PlayerState.ammo[cls];
     }
-    return g_Ammo[cls];
+    return g_PlayerState.ammo[cls];
 }
 
 // 0x4cd0b0: takes n rounds of the class cls from obj; returns the rest.
@@ -1817,16 +1808,16 @@ int UseAmmo(int n, int cls, OBJECT *obj)
             p->ammo[cls] = v;
             return v;
         }
-        v = g_Ammo[cls] - n;
+        v = g_PlayerState.ammo[cls] - n;
         if (v < 0)
             v = 0;
-        g_Ammo[cls] = v;
+        g_PlayerState.ammo[cls] = v;
         return v;
     }
-    v = g_Ammo[cls] - n;
+    v = g_PlayerState.ammo[cls] - n;
     if (v < 0)
         v = 0;
-    g_Ammo[cls] = v;
+    g_PlayerState.ammo[cls] = v;
     return v;
 }
 
@@ -1849,7 +1840,7 @@ void ReloadWeapons(int unused, WEAPON *slots, OBJECT *obj)
         if (!w->def || !w->def->ammoper)
             continue;
         w->next = 0;
-        if (w->owner == g_Player && (WEAPON *)OBJFIELD(g_Player, 0xdc) == w && w->def->unknown0c != -1) {
+        if (w->owner == g_PlayerState.player && (WEAPON *)OBJFIELD(g_PlayerState.player, 0xdc) == w && w->def->unknown0c != -1) {
             n = w->def->ammoslot ? GetSlotAmmo(w->def->ammoslot, obj) : w->rounds;
             if (n != -1 && n != w->def->unknown0c) {
                 w->next = 4;
@@ -1886,7 +1877,7 @@ void EmptyWeapons(int unused, WEAPON *slots, OBJECT *obj)
         if (!w->def || !w->def->ammoper)
             continue;
         w->next = 0;
-        if (w->owner == g_Player && (WEAPON *)OBJFIELD(g_Player, 0xdc) == w && w->def->unknown0c != -1) {
+        if (w->owner == g_PlayerState.player && (WEAPON *)OBJFIELD(g_PlayerState.player, 0xdc) == w && w->def->unknown0c != -1) {
             n = w->def->ammoslot ? GetSlotAmmo(w->def->ammoslot, obj) : w->rounds;
             if (n != -1 && n != w->def->unknown0c) {
                 w->next = 4;
@@ -1923,7 +1914,7 @@ int GetSlotAmmo(int slot, OBJECT *obj)
         if (p)
             return p->slots[slot];
     }
-    return g_SlotAmmo[slot];
+    return g_PlayerState.slotammo[slot];
 }
 
 #pragma auto_inline(on)
@@ -1941,10 +1932,10 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n)
             p->slots[slot] = n;
             return;
         }
-        g_SlotAmmo[slot] = n;
+        g_PlayerState.slotammo[slot] = n;
         return;
     }
-    g_SlotAmmo[slot] = n;
+    g_PlayerState.slotammo[slot] = n;
 }
 
 #pragma auto_inline(off)
@@ -1973,7 +1964,7 @@ int AmmoCount(int cls, OBJECT *obj)
         if (p)
             return p->ammo[cls];
     }
-    return g_Ammo[cls];
+    return g_PlayerState.ammo[cls];
 }
 
 #pragma auto_inline(on)
@@ -2019,17 +2010,20 @@ void UseRound(WEAPON *w, OBJECT *obj)
                 return;
             }
         }
-        if (g_SlotAmmo[w->def->ammoslot])
-            g_SlotAmmo[w->def->ammoslot]--;
+        if (g_PlayerState.slotammo[w->def->ammoslot])
+            g_PlayerState.slotammo[w->def->ammoslot]--;
     } else if (w->rounds)
         w->rounds--;
 }
 
 #pragma auto_inline(off)
 // 0x4cd620: takes n rounds of the class cls from obj (UseAmmo inlined);
-// returns the rest.
+// returns the rest. The body of UseAmmo is written out here: VC6 does not
+// inline UseAmmo when it uses g_PlayerState.ammo (it does with a global
+// array of its own).
 int TakeAmmo(int n, int cls, OBJECT *obj)
 {
+    PLAYERAMMO *p;
     int v;
 
     if (cls == 1) {
@@ -2045,7 +2039,26 @@ int TakeAmmo(int n, int cls, OBJECT *obj)
     if (obj->attach) {
         return VehicleUseAmmo(n, obj->attached, cls);
     }
-    return UseAmmo(n, cls, obj);
+    if (g_Replay) {
+        p = FindPlayer(obj);
+        if (p) {
+            v = p->ammo[cls] - n;
+            if (v < 0)
+                v = 0;
+            p->ammo[cls] = v;
+            return v;
+        }
+        v = g_PlayerState.ammo[cls] - n;
+        if (v < 0)
+            v = 0;
+        g_PlayerState.ammo[cls] = v;
+        return v;
+    }
+    v = g_PlayerState.ammo[cls] - n;
+    if (v < 0)
+        v = 0;
+    g_PlayerState.ammo[cls] = v;
+    return v;
 }
 
 // 0x4cd6e0: gives n rounds of the class cls to obj, to the maximum.
@@ -2074,13 +2087,13 @@ int AddAmmo(int n, int cls, OBJECT *obj)
                 p->ammo[cls] = g_MaxAmmo[cls];
             return p->ammo[cls];
         }
-        a = &g_Ammo[cls];
+        a = &g_PlayerState.ammo[cls];
         *a += n;
         if (*a > g_MaxAmmo[cls])
             *a = g_MaxAmmo[cls];
         return *a;
     }
-    a = &g_Ammo[cls];
+    a = &g_PlayerState.ammo[cls];
     *a += n;
     if (*a > g_MaxAmmo[cls])
         *a = g_MaxAmmo[cls];
@@ -2114,13 +2127,13 @@ int SetAmmo(int n, int cls, OBJECT *obj)
                 p->ammo[cls] = g_MaxAmmo[cls];
             return p->ammo[cls];
         }
-        a = &g_Ammo[cls];
+        a = &g_PlayerState.ammo[cls];
         *a = n;
         if (*a > g_MaxAmmo[cls])
             *a = g_MaxAmmo[cls];
         return *a;
     }
-    a = &g_Ammo[cls];
+    a = &g_PlayerState.ammo[cls];
     *a = n;
     if (*a > g_MaxAmmo[cls])
         *a = g_MaxAmmo[cls];

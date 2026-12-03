@@ -62,8 +62,6 @@ struct MSGBUF {
 };
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
-extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_PlayerKeys[8];                                  // 0x96c71c
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -221,7 +219,7 @@ int HeliFire(ACTION *a, WEAPON *w, OBJECT *obj)
     t = g_BayWeapons[bay][1];
     if ((t == 0x1d) | (t == 0x1c) | (t == 0x1b) | (t == 0x1a) | (t == 0x19) | (t == 0x18)) {
         if (!(h->flags & 0x400) || h->gauges[3]) {
-            if (obj == g_Player) {
+            if (obj == g_PlayerState.player) {
                 if (!(h->flags & 0x400)) {
                     h->flags |= 0x400;
                     QueueCommand2(0x95, g_GameTime, 0, 0, 0);
@@ -236,7 +234,7 @@ int HeliFire(ACTION *a, WEAPON *w, OBJECT *obj)
     }
     HeliAimPoint(obj, 1, 0);
     HeliFireBay(obj, bay, a);
-    if (obj == g_Player) {
+    if (obj == g_PlayerState.player) {
         if (bay == 7 || bay == 9 || bay == 11 || bay == 13 || bay == 0 || bay == 2 || bay == 4)
             g_LeftFired = 0xff;
         else if (bay == 6 || bay == 8 || bay == 10 || bay == 12 || bay == 1 || bay == 3 || bay == 5) {
@@ -285,7 +283,7 @@ int HeliFireFlare(ACTION *a, WEAPON *w, OBJECT *obj)
         SpawnParticle(&p, 0);
     }
     SoundSetAction(a, 0, obj, &pl.pos);
-    if (g_Player == obj)
+    if (g_PlayerState.player == obj)
         g_FlareFired = 0xff;
     return 0;
 }
@@ -537,12 +535,12 @@ void HeliNextTarget(OBJECT *obj)
 
     if (!(g_Replay ? g_SvrTargeting : g_AirCfg[6]))
         return;
-    old = g_Player->info->target;
+    old = g_PlayerState.player->info->target;
     g_LastTargets[g_LastTarget] = old;
     if (++g_LastTarget == 3)
         g_LastTarget = 0;
-    HeliAimPoint(g_Player, 1, 1);
-    scan.self = g_Player;
+    HeliAimPoint(g_PlayerState.player, 1, 1);
+    scan.self = g_PlayerState.player;
     scan.fov2 = 0x15555540;
     scan.fov1 = 0x15555540;
     scan.fov4 = 0x15555540;
@@ -550,7 +548,7 @@ void HeliNextTarget(OBJECT *obj)
     scan.range2 = 0x7d00000;
     scan.range1 = 0x7d00000;
     scan.range10 = 0xc80000;
-    scan.side = g_Player->side;
+    scan.side = g_PlayerState.player->side;
     scan.kind = g_TargetKind;
     scan.flags = 0xf7;
     if (g_9f2170 && scan.kind != 4)
@@ -559,23 +557,23 @@ void HeliNextTarget(OBJECT *obj)
     if (t) {
         switch (g_TargetKind) {
         case 4:
-            t = PickUnused(g_Player->info->target, 3, g_Targets, g_LastTargets, 3);
+            t = PickUnused(g_PlayerState.player->info->target, 3, g_Targets, g_LastTargets, 3);
             break;
         case 6:
             break;
         default:
-            t = PickUnused(g_Player->info->target, 8, g_Targets, g_LastTargets, 3);
+            t = PickUnused(g_PlayerState.player->info->target, 8, g_Targets, g_LastTargets, 3);
             break;
         }
-        g_Player->info->target = t;
+        g_PlayerState.player->info->target = t;
         OBJ_FIELD(obj, int, 0x1ac) = 0;
     } else {
-        g_Player->info->target = 0;
+        g_PlayerState.player->info->target = 0;
         memset(g_LastTargets, 0, sizeof(g_LastTargets));
     }
     if (!g_Multiplayer)
         return;
-    if (g_Player->info->target == old)
+    if (g_PlayerState.player->info->target == old)
         return;
     if (g_Replay) {
         g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
@@ -583,8 +581,8 @@ void HeliNextTarget(OBJECT *obj)
             g_SendFlags = 0xc;
             ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
         }
-    } else if (g_ReplayLevelOn && obj == g_Player) {
-        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1);
+    } else if (g_ReplayLevelOn && obj == g_PlayerState.player) {
+        g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 1);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
     }
@@ -597,16 +595,16 @@ void ClearKills(OBJECT *obj)
 
     old = obj->info->time;
     obj->info->time = 0;
-    if (obj == g_Player)
-        memset(g_PlayerKeys, 0, sizeof(g_PlayerKeys));
+    if (obj == g_PlayerState.player)
+        memset(g_LastTargets, 0, sizeof(g_LastTargets));
     if (g_Multiplayer && old != obj->info->time) {
         if (g_Replay) {
             if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
                 g_SendFlags = 0xc;
                 ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
             }
-        } else if (g_ReplayLevelOn && obj == g_Player) {
-            if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1)) > 0)
+        } else if (g_ReplayLevelOn && obj == g_PlayerState.player) {
+            if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 1)) > 0)
                 NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
         }
     }
@@ -717,7 +715,7 @@ int SetBay(OBJECT *obj, int weapon, int bay)
 // 0x43af10: a line of the loadout of the player's helicopter.
 int LoadoutLine(LOADLINE *l)
 {
-    OBJECT *p = g_Player;
+    OBJECT *p = g_PlayerState.player;
     int i, j, bay;
 
     if (!l)
@@ -918,7 +916,7 @@ void HeliCrash(OBJECT *obj)
         }
         Unknown447e00(obj);
         Unknown4cebc0(obj);
-        if (obj == g_Player)
+        if (obj == g_PlayerState.player)
             ClearFarp();
     }
 }

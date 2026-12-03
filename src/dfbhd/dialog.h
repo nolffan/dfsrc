@@ -25,7 +25,6 @@ extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumPathObjects;                                 // 0x70ddd8
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 

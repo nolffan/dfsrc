@@ -12,6 +12,7 @@
 #include "menu.h"
 #include "sound.h"
 #include "object.h"
+#include "player.h"
 
 // The data of a sound that the menus play (PlaySoundSet).
 struct MNUSOUND {
@@ -48,7 +49,6 @@ extern int g_95b804;                                         // 0x95b804
 extern char g_GrenadeText[5][8];                             // 0xaa7e60, of the weapons dialog
 extern int g_GrenadeMax[5];                                  // 0xaa7e7c
 extern int g_Grenades[5];                                    // 0xaa7e88
-extern OBJECT *g_Player;                                     // 0x96c290
 
 // A list of the weapons of the weapons dialog (0x118 bytes; three at
 // 0xaa7f8c: the primary, the secondary and the accessory weapons).
@@ -337,7 +337,7 @@ void Unknown4e9990(void)
     TEXTPRIM *t;
 
     g_aa82d8 = 1;
-    g_aa82d4 = OBJCHARACTER(g_Player);
+    g_aa82d4 = OBJCHARACTER(g_PlayerState.player);
     if (!g_IsServer) {
         b = button_Find("CHARACTERTYPE");
         if (b) {
@@ -421,7 +421,7 @@ void wd_primary_wep_change(BUTTONPRIM *b, int state)
 // player is dead or the connection is lost.
 void render_wep(void)
 {
-    if (g_Player && !(g_Player->flags & 0x1000000) && !GetState4())
+    if (g_PlayerState.player && !(g_PlayerState.player->flags & 0x1000000) && !GetState4())
         menus_FreeMenu();
 }
 

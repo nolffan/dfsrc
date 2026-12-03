@@ -19,7 +19,6 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmat
 USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 void VecToD3D(D3DVECTOR *out, VECTOR *v);                    // 0x55d5d0 (fixmath.cpp)
 }
-extern OBJECT *g_Player;                                     // 0x96c290
 
 // The initialisers 0x5009c0..0x5009f0 are only `ret`: four globals of
 // classes with empty constructors (not known yet).
@@ -177,9 +176,9 @@ void InitMfdVerts(void)
     D3DVECTOR p;
     char name[32];
 
-    if (!g_Player || !g_Player->def)
+    if (!g_PlayerState.player || !g_PlayerState.player->def)
         return;
-    model = *(MODEL **)((char *)g_Player->def + 0x100);
+    model = *(MODEL **)((char *)g_PlayerState.player->def + 0x100);
     if (!model)
         return;
     for (i = 0; i < 4; i++) {
@@ -324,9 +323,9 @@ void DrawScopeText(void)
     char text[0x20];
     WEAPON *wpn;
 
-    if (!g_Player || !OBJ_FIELD(g_Player, WEAPON *, 0xdc) || !IsThirdPerson())
+    if (!g_PlayerState.player || !OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc) || !IsThirdPerson())
         return;
-    if (!WeaponMode1() && !(OBJ_FIELD(g_Player, WEAPON *, 0xdc)->def->flags & 8))
+    if (!WeaponMode1() && !(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def->flags & 8))
         return;
     if (g_ScopeDist > 0x3e80000)
         sprintf(text, MenuText("Overlays", "STROVER_DIST1KM"));
@@ -336,10 +335,10 @@ void DrawScopeText(void)
         sprintf(text, MenuText("Overlays", "STROVER_DIST"), g_ScopeDist / 0x10000);
     ViewPoint(&g_Viewport, &p.x, &p.y);
     DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
-    if (!OBJ_FIELD(g_Player, WEAPON *, 0xdc))
+    if (!OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc))
         return;
     p = g_ScopeZeroPos;
-    wpn = OBJ_FIELD(g_Player, WEAPON *, 0xdc);
+    wpn = OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc);
     if (wpn->clips >= 0)
         sprintf(text, MenuText("hud", "hud_scope_zero"), wpn->def->clipsize * wpn->clips);
     else if (wpn->clips == -1)
@@ -350,7 +349,7 @@ void DrawScopeText(void)
     DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
     if (WeaponMode1()) {
         p = g_ScopeMagPos;
-        sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_Player, WEAPON *, 0xdc)->unknown10);
+        sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->unknown10);
         ViewPoint(&g_Viewport, &p.x, &p.y);
         DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
     }

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "dialog.h"
+#include "player.h"
 
 // A radio slot (0x34 bytes, eight at 0x7fbb20). The save game has the
 // same structure, with indexes for the pointers.
@@ -160,12 +161,12 @@ OBJECT *NearestFriend(void)
     int dy;
     int d;
 
-    if (g_Player) {
+    if (g_PlayerState.player) {
         for (i = 0; i < g_NumObjects; i++, o++) {
-            if (o->used && !(o->flags & 4) && o->side == 1 && g_Player != o
-                && (dx = abs(g_Player->pos.x - o->pos.x)) <= 0x280000
-                && (dy = abs(g_Player->pos.y - o->pos.y)) <= 0x280000) {
-                d = Distance(dx, dy, abs(g_Player->pos.z - o->pos.z));
+            if (o->used && !(o->flags & 4) && o->side == 1 && g_PlayerState.player != o
+                && (dx = abs(g_PlayerState.player->pos.x - o->pos.x)) <= 0x280000
+                && (dy = abs(g_PlayerState.player->pos.y - o->pos.y)) <= 0x280000) {
+                d = Distance(dx, dy, abs(g_PlayerState.player->pos.z - o->pos.z));
                 if (d < bestdist) {
                     bestdist = d;
                     best = o;

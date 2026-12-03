@@ -10,6 +10,7 @@
 #include "object.h"
 #include "cmap.h"
 #include "nlib.h"
+#include "player.h"
 
 extern int g_CmapBuildings;                                  // 0x7cfea0
 extern int g_CmapVehicles;                                   // 0x7cfea4
@@ -18,8 +19,6 @@ extern int g_CmapPeople;                                     // 0x7cfeac
 extern int g_CmapNames;                                      // 0x7cfeb0
 extern int g_CmapGrid;                                       // 0x7cfeb4
 extern int g_CmapSendToAll;                                  // 0x7cfebc
-extern int g_CmapZoom;                                       // 0x96c3fc
-extern int g_CmapPerm;                                       // 0x96c408
 extern int g_Unknown715720;                                  // 0x715720
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
 extern int g_9f1fc4;                                         // 0x9f1fc4
@@ -133,17 +132,17 @@ void CmapGrid(int up)
 // 0x42fe00: zooms the map out.
 void CmapZoomOut(void)
 {
-    g_CmapZoom = (int)(g_CmapZoom * 0.9);
-    if (g_CmapZoom < 0x4000)
-        g_CmapZoom = 0x4000;
+    g_PlayerState.cmapzoom = (int)(g_PlayerState.cmapzoom * 0.9);
+    if (g_PlayerState.cmapzoom < 0x4000)
+        g_PlayerState.cmapzoom = 0x4000;
 }
 
 // 0x42fe30: zooms the map in.
 void CmapZoomIn(void)
 {
-    g_CmapZoom = (int)(g_CmapZoom * 1.1);
-    if (g_CmapZoom > 235930.0)
-        g_CmapZoom = 0x39999;
+    g_PlayerState.cmapzoom = (int)(g_PlayerState.cmapzoom * 1.1);
+    if (g_PlayerState.cmapzoom > 235930.0)
+        g_PlayerState.cmapzoom = 0x39999;
 }
 
 // 0x42fe70
@@ -160,7 +159,7 @@ void CmapMakePerm(int up)
 {
     if (!(g_Unknown715720 & 0x10) && !up) {
         g_CurButton->state = !g_CurButton->state;
-        g_CmapPerm = g_CurButton->state;
+        g_PlayerState.cmapperm = g_CurButton->state;
     }
 }
 

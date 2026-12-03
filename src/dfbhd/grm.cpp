@@ -11,6 +11,7 @@
 #include "render1.h"
 #include "terrain.h"
 #include "object.h"
+#include "player.h"
 
 extern "C" {
 void *fmem_Free(void *p);                                    // 0x563a20
@@ -118,7 +119,6 @@ struct GRMSORT {
     int dist;                                   // +0x04
 };
 GRMSORT g_ModelSort[256];                                    // 0xb78a30
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_7f2dd0;                                         // 0x7f2dd0
 extern "C" VIEWCAM g_Camera;                                 // 0x715930
 
@@ -143,7 +143,7 @@ void Unknown4f6860(void)
         if (inst->obj) {
             if (inst->obj->flags & 2)
                 g_ModelSort[i].dist = 0x40000000;
-            if (inst->obj == g_Player && !g_7f2dd0)
+            if (inst->obj == g_PlayerState.player && !g_7f2dd0)
                 g_ModelSort[i].dist = 0x40000000;
         } else
             g_ModelSort[i].dist = 0x40000000;
@@ -353,7 +353,7 @@ void GRMINST::Unknown4f63a0()
 
     if (!obj || !unknown00)
         return;
-    if (obj != g_Player && ((this - GRMINST::all) ^ g_Unknownb63dfc) & 3 && !unknown08 && unknown18 > 0x14000)
+    if (obj != g_PlayerState.player && ((this - GRMINST::all) ^ g_Unknownb63dfc) & 3 && !unknown08 && unknown18 > 0x14000)
         return;
     size = g_TargetSize[target];
     r.right = size;

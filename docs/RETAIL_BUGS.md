@@ -414,6 +414,11 @@ Sources: `src/dfbhd/`.
 * `CTextFade::Draw` (0x4f2620, P9 `cinema.cpp`): for a font index below 0 that is not -1, -2 or -3, the pointer to the font has no value (it is the stack slot of the width of the box).
 * `Unknown4f7120` (0x4f7120, P9 `grm.cpp`), the text in a box: it reads `font->sx` and `font->font` before it tests `font` for 0.
 * `Unknown4e1b90` (0x4e1b90, P8 `mnucursor.cpp`), the title of the page of the browser: for "UC=" it makes the command line of `update.exe` with `sprintf`, but nothing runs it.
+* The radio queue of the player (`g_Radio`, 0x96c73c, `dbf.cpp`) holds
+  8 sounds. The load of a mission (0x4bd620) clears 9 of them; the ninth
+  is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
+  (0x4be3f0) moves `sounds[i + 1]` to `sounds[i]` for `i <= count`, thus
+  it also reads the ninth.
 
 ## The mod tools
 

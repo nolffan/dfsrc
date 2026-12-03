@@ -10,6 +10,7 @@
 #include "object.h"
 #include "cmap.h"
 #include "nlib.h"
+#include "player.h"
 
 extern char g_CmapText[];                                    // 0x7cfedc, the text with its names
 extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c
@@ -27,7 +28,6 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern char g_WeapImage1[];                                  // 0x7cfdcc, the images of the weapon buttons
 extern char g_WeapImage2[];                                  // 0x7cfddc
 
-extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc
 extern int g_OldWay1, g_OldWay2, g_OldWay3, g_OldWay4, g_OldWay5, g_OldWay6; // 0x7ecac8..0x7ecadc
 
@@ -97,9 +97,9 @@ int ListPlayers(CMAPLINE *list, VIEWPORT *v, int x, int y, int unused, int step,
             continue;
         if (flag && !(obj->flags & 1))
             continue;
-        if (side && obj->side != g_Player->side)
+        if (side && obj->side != g_PlayerState.player->side)
             continue;
-        if (!self && obj == g_Player)
+        if (!self && obj == g_PlayerState.player)
             continue;
         if (skip > 0) {
             skip--;
@@ -274,17 +274,17 @@ void CmapInfoPlayer(VIEWPORT *v, OBJECT *obj, int x, int y)
         sprintf(g_InfoText, g_SideText);
         DrawViewText(v, x + 40, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
     }
-    if (obj->side == g_Player->side) {
+    if (obj->side == g_PlayerState.player->side) {
         y += 24;
         strcpy(g_InfoText, GridText(&obj->pos));
         DrawViewText(v, x + 40, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
     }
-    if (obj->side == g_Player->side) {
+    if (obj->side == g_PlayerState.player->side) {
         y += 48;
         sprintf(g_InfoText, MenuText("Cmap", "CMAP_HEADING_PLAN"));
         DrawViewText(v, x1, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
         y += 24;
-        if (obj->side != g_Player->side)
+        if (obj->side != g_PlayerState.player->side)
             strcpy(g_InfoText, "-");
         else {
             g_InfoText[0] = 0;
@@ -295,7 +295,7 @@ void CmapInfoPlayer(VIEWPORT *v, OBJECT *obj, int x, int y)
         }
         DrawViewText(v, x + 40, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
     }
-    if (obj->side == g_Player->side) {
+    if (obj->side == g_PlayerState.player->side) {
         sprintf(g_InfoText, MenuText("Cmap", "CMAP_HEADING_WEAPONS"));
         y += 48;
         DrawViewText(v, x1, y, 0, g_InfoText, &g_SmallFont, 0x9600, 0);
@@ -322,7 +322,7 @@ void CmapInfoItem(VIEWPORT *v, OBJECT *obj, int x, int y)
             sprintf(g_ItemText, MenuText("Cmap", "CMAP_ITEM_UNKNOWN"));
             y += 24;
             DrawViewText(v, x + 40, y, 0, g_ItemText, &g_SmallFont, 0x9600, 0);
-        } else if ((OBJECT *)obj->unknown134 != g_Player) {
+        } else if ((OBJECT *)obj->unknown134 != g_PlayerState.player) {
             y += 24;
             sprintf(g_ItemText, MenuText("Cmap", "CMAP_HEADING_OWNER"));
             DrawViewText(v, x + 20, y, 0, g_ItemText, &g_SmallFont, 0x9600, 0);
@@ -364,7 +364,7 @@ void CmapInfoVehicle(VIEWPORT *v, OBJECT *obj, int x, int y)
 // 0x42d480: the settings of the waypoints from those of the player.
 void GetWaySettings(void)
 {
-    OBJINFO *info = g_Player->info;
+    OBJINFO *info = g_PlayerState.player->info;
 
     g_OldWay1 = OBJ_FIELD(info, char, 0x10a);
     g_OldWay2 = OBJ_FIELD(info, char, 0x10b);
@@ -405,7 +405,7 @@ void CmapWeapons(VIEWPORT *v)
 
     want = 0;
     show = 0;
-    if ((g_Player->flags & 0x1000000) || GetState4())
+    if ((g_PlayerState.player->flags & 0x1000000) || GetState4())
         show = 1;
     RemoveButtons(0);
     n = 0;
