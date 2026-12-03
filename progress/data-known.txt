@@ -1501,19 +1501,6 @@ dfbhd.exe	retail	impact_damage
 dfbhd.exe	retail	import APIClient.dll GetActiveCover
 dfbhd.exe	retail	import APIClient.dll InitDll
 dfbhd.exe	retail	import DSOUND.dll #11
-dfbhd.exe	retail	import GDI32.dll CreateCompatibleDC
-dfbhd.exe	retail	import GDI32.dll CreateDIBSection
-dfbhd.exe	retail	import GDI32.dll CreateFontA
-dfbhd.exe	retail	import GDI32.dll DeleteDC
-dfbhd.exe	retail	import GDI32.dll DeleteObject
-dfbhd.exe	retail	import GDI32.dll ExtTextOutA
-dfbhd.exe	retail	import GDI32.dll GetDeviceCaps
-dfbhd.exe	retail	import GDI32.dll GetTextExtentPoint32A
-dfbhd.exe	retail	import GDI32.dll SelectObject
-dfbhd.exe	retail	import GDI32.dll SetBkColor
-dfbhd.exe	retail	import GDI32.dll SetMapMode
-dfbhd.exe	retail	import GDI32.dll SetTextAlign
-dfbhd.exe	retail	import GDI32.dll SetTextColor
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetCookieBufferData
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetCookieValue
@@ -1530,7 +1517,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
 dfbhd.exe	retail	import KERNEL32.dll GetSystemInfo
-dfbhd.exe	retail	import KERNEL32.dll MulDiv
 dfbhd.exe	retail	import KERNEL32.dll OutputDebugStringA
 dfbhd.exe	retail	import USER32.dll CheckRadioButton
 dfbhd.exe	retail	import USER32.dll DialogBoxParamA
@@ -1861,6 +1847,11 @@ dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crng`HE
-dfbhd.exe	ours	crng`HE
-dfbhd.exe	ours	rcrt`HE
+dfbhd.exe	ours	0gropQE
+dfbhd.exe	ours	0pwppIE
+dfbhd.exe	ours	crng@HE
+dfbhd.exe	ours	crng@HE
+dfbhd.exe	ours	enobpQE
+dfbhd.exe	ours	npwepEE
+dfbhd.exe	ours	rcrt@HE
+dfbhd.exe	ours	tsfb`PE

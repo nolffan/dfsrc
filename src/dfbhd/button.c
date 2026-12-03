@@ -1,8 +1,7 @@
 /* button.c -- the buttons of the menus ([BUTTON], *_CALLBACK): their
  * groups, the focus of the keys, the clicks of the mouse.
- * Reconstructed for dfsrc from dfbhd.exe (0x570fb0..0x572ea0); a C object
- * of NovaLogic's C library. Todo: button_UpdateAll 0x572670 and
- * button_DrawAll 0x5730f0.
+ * Reconstructed for dfsrc from dfbhd.exe (0x570fb0..0x573880); a C object
+ * of NovaLogic's C library.
  */
 
 #include <stdlib.h>
@@ -13,9 +12,12 @@ int g_ButtonFocus = 0;
 int g_ButtonLock = 0;
 static unsigned int s_ClickTime = 0;
 static int s_Buttons = 0;
+static BUTTONPRIM *s_ClickButton = 0;
+static int s_Drag = 0;
 int (*g_ButtonKeyFunc)(int key) = 0;
 
 PRIMLIST g_MnuButtons;
+int g_TextWidths[256];      /* the width of each start of the text entry */
 
 /* A 2D vertex of GLib2 (0x28 bytes). */
 typedef struct MNUVERTEX {
@@ -557,6 +559,155 @@ void button_Timer(void)
     s_Buttons = g_Mouse.buttons;
 }
 
+/* 0x572670: the mouse on the buttons of a window: the hover (sounds and
+ * callbacks), the double click (DOUBLECLICK_CALLBACK, DOUBLECLICK_CALLBTN),
+ * the place of the cursor of the text entry under the mouse, and the
+ * press (on the release, or on the down with BTN_ACTIVE_ON_DOWN; a check
+ * box changes its state). A callback ends the walk (g_ScreenChanged).
+ * Retail does not step the primitive after it sets the cursor of the text
+ * entry: the next index looks at the same button again.
+ * near: registers and the order of the adds to the rectangle. */
+void button_UpdateAll(WNDPRIM *w)
+{
+    int i, n;
+    PRIM *p;
+    BUTTONPRIM *b, *d;
+    POINT pt;
+    CURSORPRIM *c;
+    RECT r;
+    int tx, ty, th;
+    char buf[256];
+
+    if (!w || g_ButtonLock)
+        return;
+    for (i = 0, p = w->prims.items; i < w->prims.count; i++) {
+        if (g_ScreenChanged)
+            return;
+        if (p->type != PRIM_BUTTON || !(b = p->data)) {
+            p++;
+            continue;
+        }
+        pt.x = g_Mouse.x;
+        pt.y = g_Mouse.y;
+        c = cursor_Get();
+        pt.x = (int)(pt.x * g_MouseScaleX);
+        pt.y = (int)(pt.y * g_MouseScaleY);
+        r = *(RECT *)&b->x0;
+        r.right += w->x;
+        r.left += w->x;
+        r.top += w->y;
+        r.bottom += w->y;
+        if (b->state != 3 && PtInRect(&r, pt) && (g_Mouse.buttons & 1)) {
+            if (s_ClickButton == b && s_ClickTime && !(s_Buttons & 1)) {
+                if (b->dblCallbackFn) {
+                    b->dblCallbackFn(b, b->data);
+                    s_ClickTime = 0;
+                    s_ClickButton = 0;
+                    return;
+                }
+                if (b->dblButton[0] && (d = button_Find(b->dblButton)) && d->callbackFn) {
+                    if (g_TextEntry)
+                        txt_End();
+                    d->callbackFn(d, d->data);
+                }
+            }
+            s_ClickButton = b;
+            s_ClickTime = g_MnuFrames;
+        }
+        if (b->state == 2) {
+            if (GetTickCount() < b->time) {
+                p++;
+                continue;
+            }
+            if (g_TextEntry && PtInRect(&r, pt) && (g_Mouse.buttons & 1)) {
+                if (!s_Drag) {
+                    strcpy(buf, g_TextEntry->text);
+                    for (n = strlen(buf); n > 0; n--) {
+                        buf[n] = 0;
+                        font_SizeEx(buf, b->fnt, &g_TextWidths[n], &th, b->scale, 0x100);
+                    }
+                    g_TextWidths[0] = 0;
+                    s_Drag = 1;
+                    button_TextPos(w, b, g_TextEntry->text, &tx, &ty);
+                    pt.x -= tx;
+                    for (n = strlen(g_TextEntry->text); n && g_TextWidths[n] > pt.x; n--)
+                        ;
+                    if (pt.x - g_TextWidths[n] > g_TextWidths[n + 1] - pt.x &&
+                        n < (int)strlen(g_TextEntry->text))
+                        n++;
+                    if (!g_Keys.down[VK_SHIFT])
+                        g_TextEntry->sel = n;
+                    g_TextEntry->cursor = n;
+                    continue;
+                }
+                button_TextPos(w, b, g_TextEntry->text, &tx, &ty);
+                pt.x -= tx;
+                for (n = strlen(g_TextEntry->text); n && g_TextWidths[n] > pt.x; n--)
+                    ;
+                if (pt.x - g_TextWidths[n] > g_TextWidths[n + 1] - pt.x &&
+                    n < (int)strlen(g_TextEntry->text))
+                    n++;
+                g_TextEntry->cursor = n;
+            } else {
+                s_Drag = 0;
+            }
+        }
+        if (b->state != 3) {
+            if (!(b->group & 0x80000000) && b->group && b->state == 2) {
+                p++;
+                continue;
+            }
+            if (PtInRect(&r, pt)) {
+                if (!(b->pending & 0x10)) {
+                    mnu_SoundHoverIn(b);
+                    b->pending |= 0x10;
+                    if (b->hoverInFn)
+                        b->hoverInFn(b, b->data);
+                }
+                if (!(b->pending & 4))
+                    b->state = 1;
+                if (g_Mouse.buttons & 1) {
+                    b->pending |= 1;
+                    if (b->flags & BTN_ACTIVE_ON_DOWN)
+                        b->pending = (b->pending & ~1) | 2;
+                }
+                if (!(g_Mouse.buttons & 1) && (b->pending & 1))
+                    b->pending = (b->pending & ~1) | 2;
+            } else {
+                b->pending &= ~1;
+                b->state = ((char)b->pending & 4) >> 1;
+                if (b->pending & 0x10) {
+                    mnu_SoundHoverOut(b);
+                    if (b->hoverOutFn)
+                        b->hoverOutFn(b, b->data);
+                    b->pending &= ~0x10;
+                }
+            }
+            if (b->pending & 2) {
+                b->pending &= ~2;
+                if (b->flags & BTN_CHECKBOX)
+                    b->pending ^= 4;
+                else
+                    b->time = GetTickCount() + 250;
+                b->state = 2;
+                mnu_SoundDown(b);
+                if (b->callbackFn) {
+                    if (b->group)
+                        button_Select(b);
+                    if (g_TextEntry && _stricmp(b->string, g_TextEntry->name))
+                        txt_End();
+                    b->callbackFn(b, b->data);
+                    g_ScreenChanged = 1;
+                    return;
+                }
+            }
+        }
+        if (g_ScreenChanged)
+            continue;
+        p++;
+    }
+}
+
 /* 0x572ca0: the key of the next key event activates the button of an
  * active window that has it ([ESCAPECB], [ENTERCB]); the game can take
  * the key first (g_ButtonKeyFunc).
@@ -666,6 +817,175 @@ void hot_Layout(BUTTONPRIM *b)
         }
     }
     b->laidOut = 1;
+}
+
+/* 0x5730f0: draws the buttons of a window: the image (or the image of
+ * its element), the text (from a text entry, from the string of its
+ * element, or from its string), the line under the hot key, and for the
+ * button of the text entry the selection and the blinking cursor. Each
+ * callback is told before (0x1000) and after (0x2000) the draw.
+ * near: registers (retail keeps the string in esi) and the order of the
+ * loads of the line under the hot key. */
+void button_DrawAll(WNDPRIM *w)
+{
+    static int s_BlinkRate = 32;
+    static int s_Blink = 32;
+    char buf[255] = "";
+    int i;
+    PRIM *p;
+    BUTTONPRIM *b;
+    TEXTPRIM *t;
+    int x, y;
+    int tw, th;
+    int align;
+    unsigned long color;
+    int lx, ly;
+    int x0, x1, y0, y1;
+    int lo, hi;
+    int cw, ch;
+
+    if (!w)
+        return;
+    for (i = 0, p = w->prims.items; i < w->prims.count; p++, i++) {
+        if (p->type != PRIM_BUTTON || !(b = p->data))
+            continue;
+        if (b->callbackFn) {
+            b->pending = (b->pending & ~0x2000) | 0x1000;
+            b->callbackFn(b, 0);
+        }
+        x = w->x + b->x;
+        y = b->y + w->y;
+        if (b->image[0] && strlen(b->image) && _stricmp(b->image, "NULL"))
+            b->img = elem_Image(b->image, b->unknown2ec);
+        if (b->img)
+            image_Draw(b->img, x, y, b->w, b->h, b->state, 0);
+        if (!b->fnt && b->font[0])
+            b->fnt = font_Find(b->font);
+        if (b->string[0]) {
+            if (b->flags & BTN_TEXT_ENTRY) {
+                t = txt_Find(b->string);
+                if (t && t->text)
+                    strcpy(b->unknown1e8, t->text);
+            } else if (!b->group) {
+                if (b->callbackFn)
+                    b->callbackFn(b, 0);
+                b->str = (STRINGPRIM *)elem_String(b->string, b->unknown2ec);
+            } else if (!b->str) {
+                b->str = (STRINGPRIM *)string_Find(b->string);
+            }
+        }
+        strcpy(buf, b->str ? b->str->text : b->unknown1e8);
+        if (b->fnt) {
+            if (buf[0]) {
+                font_Size(buf, b->fnt, &tw, &th, b->scale);
+                align = 1;
+                if (b->flags & BTN_LEFT)
+                    align = 0;
+                else if (b->flags & BTN_RIGHT)
+                    align = 2;
+                if (b->img) {
+                    if (b->flags & BTN_CHECKBOX) {
+                        switch (align) {
+                        case 0:
+                            x -= 5;
+                            break;
+                        case 1:
+                            x += (unsigned int)b->img->w / 2;
+                            break;
+                        case 2:
+                            x += b->img->w + 5;
+                            break;
+                        }
+                    } else {
+                        switch (align) {
+                        case 0:
+                            x += 5;
+                            break;
+                        case 1:
+                            x += (unsigned int)b->img->w / 2;
+                            break;
+                        case 2:
+                            x += b->img->w - 5;
+                            break;
+                        }
+                    }
+                    y += (unsigned int)b->img->h / 2 / b->img->frames - (th >> 1);
+                }
+                button_DrawText(w, b, buf, &x, &y);
+                if (b->hotW) {
+                    switch (b->state) {
+                    case 0:
+                        color = b->fnt->rgb[0];
+                        break;
+                    case 1:
+                    case 2:
+                        color = b->fnt->rgb[2];
+                        break;
+                    case 3:
+                        color = b->fnt->rgb[4];
+                        break;
+                    }
+                    g_MnuGhw.fn[0x1d](color);
+                    ly = (int)((th - 2) * g_MnuScaleY + 0.5) + (int)(y * g_MnuScaleY + 0.5);
+                    lx = (int)(x * g_MnuScaleX + 0.5);
+                    g_MnuGhw.fn[0x27]((int)(b->hotX * g_MnuScaleX + 0.5) + lx, ly,
+                                      (int)((b->hotX + b->hotW) * g_MnuScaleX + 0.5) + lx, ly);
+                }
+            }
+            if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name)) {
+                button_TextPos(w, b, buf, &x, &y);
+                buf[g_TextEntry->cursor] = 0;
+                font_SizeEx(buf, b->fnt, &cw, &ch, b->scale, 0x100);
+                y0 = y;
+                y1 = y + ch;
+                x0 = x + cw;
+                if (g_TextEntry->cursor != g_TextEntry->sel) {
+                    strcpy(buf, g_TextEntry->text);
+                    buf[g_TextEntry->sel] = 0;
+                    font_SizeEx(buf, b->fnt, &cw, &ch, b->scale, 0x100);
+                    x1 = x + cw;
+                    if (b->img) {
+                        lo = w->x + b->x + 5;
+                        hi = b->img->w + w->x + b->x - 5;
+                        if (x0 < lo)
+                            x0 = lo;
+                        if (x1 < lo)
+                            x1 = lo;
+                        if (x0 > hi)
+                            x0 = hi;
+                        if (x1 > hi)
+                            x1 = hi;
+                    }
+                    button_DrawRect(x0, y0, x1, y1, 0x323232);
+                }
+                strcpy(buf, g_TextEntry->text);
+                s_Blink--;
+                if (b->state == 2 && s_Blink > 0) {
+                    if (b->img) {
+                        lo = w->x + b->x + 5;
+                        hi = b->img->w + w->x + b->x - 5;
+                        if (x0 < lo)
+                            x0 = lo;
+                        if (x1 < lo)
+                            x1 = lo;
+                        if (x0 > hi)
+                            x0 = hi;
+                        if (x1 > hi)
+                            x1 = hi;
+                    }
+                    button_DrawRect(x0 + 1, y0, x0 - 1, y1, 0xc8c8c8);
+                }
+                if (s_Blink < -s_BlinkRate)
+                    s_Blink = s_BlinkRate;
+            }
+        }
+        if (!b->laidOut)
+            hot_Layout(b);
+        if (b->callbackFn) {
+            b->pending = (b->pending & ~0x1000) | 0x2000;
+            b->callbackFn(b, 0);
+        }
+    }
 }
 
 /* 0x5737e0: the buttons of the active windows are not selected; each

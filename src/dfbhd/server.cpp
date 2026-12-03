@@ -418,8 +418,11 @@ OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930 (savega
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void ResetObjects(void);                                     // 0x4742a0 (bms.cpp)
 void ThrownMove(OBJECT *obj, int event, int arg);         // 0x4730e0
+void PowerupInit(OBJECT *obj);                               // 0x48b350 (powerup.cpp)
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80 (weapon.cpp)
 }
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern int g_9f21c8;                                         // 0x9f21c8 (not defined yet)
 
 // 0x49ad20: a player throws an object (msg: the kind of its definition,
 // the place, the yaw and the pitch, the flags 1 and 2); the players in
@@ -484,6 +487,143 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj, OBJINDEX(pl->obj), 0, 0, 0, 0, 0, 0, 0);
     ServerSend(0x1e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x49af80: a player fires an object of a weapon (msg: the kind of its
+// definition, the weapon, six values of the object, the index of the
+// owner, two values for message 0x35, the place, the yaw, the pitch, the
+// flags 1 and 2, and a value at +0x114). A shot of the host's own
+// weapon empties the weapon slot. The objects of the owner that are
+// waiting (+0x114) are told; the players in the game get the state of
+// the new object (message 0x1e), the player gets message 0x35.
+// near: the order of the message reads and their stores.
+void ServerFireObject(SVRPLAYER *pl, char *msg)
+{
+    int type, weapon;
+    int s4, s6, s8, s10, s12, s14;
+    int ownerIndex;
+    int msg1, msg2;
+    int x, y, z;
+    int yaw, pitch;
+    int flags;
+    int v114;
+    OBJECT *owner;
+    WEAPONDEF *wd;
+    WEAPON *w;
+    OBJECT *obj, *p;
+    int i;
+    int ysin, ycos, psin, pcos;
+    OBJDEF *def;
+    OBJECT o;
+
+    if (!g_Replay || g_9f21c8)
+        return;
+    type = MSGREAD(msg, short);
+    weapon = MSGREAD(msg, short);
+    s4 = MSGREAD(msg, short);
+    s6 = MSGREAD(msg, short);
+    s8 = MSGREAD(msg, short);
+    s10 = MSGREAD(msg, short);
+    s12 = MSGREAD(msg, short);
+    s14 = MSGREAD(msg, short);
+    ownerIndex = MSGREAD(msg, int);
+    msg1 = MSGREAD(msg, int);
+    msg2 = MSGREAD(msg, int);
+    x = MSGREAD(msg, int);
+    y = MSGREAD(msg, int);
+    z = MSGREAD(msg, int);
+    yaw = MSGREAD(msg, char) << 24;
+    pitch = MSGREAD(msg, char) << 24;
+    flags = MSGREAD(msg, unsigned char);
+    v114 = MSGREAD(msg, int);
+    MSGTRACE(msg);
+    owner = &g_Objects[ownerIndex];
+    if (g_Multiplayer && pl->obj == owner && owner != g_PlayerState.player) {
+        wd = WeaponDef(weapon);
+        if (!wd)
+            return;
+        w = &pl->weapons[wd->slot][wd->index];
+        if (!w->def)
+            return;
+        pl->obj->weapondef = 0;
+        SetWeapon(w, 0, pl->obj);
+    }
+    memset(&o, 0, sizeof(o));
+    def = (OBJDEF *)((char *)g_ObjDefs + FindObjDef(type) * 0x7b8);
+    o.def = def;
+    PowerupInit(&o);
+    o.pos.x = x;
+    o.pos.y = y;
+    o.pos.z = z;
+    o.yaw = yaw;
+    o.pitch = 0;
+    o.side = 0;
+    o.unknown134 = (int)owner;
+    SinCos2(yaw, &ysin, &ycos);
+    SinCos2(pitch, &psin, &pcos);
+    o.vel.x = FixedMul22(FixedMul22(0x2000, pcos), ycos);
+    o.vel.y = FixedMul22(FixedMul22(0x2000, pcos), ysin);
+    o.vel.z = FixedMul22(0x2000, psin);
+    OBJ_FIELD(&o, char, 0x125) = 0x10;
+    o.model = OBJ_FIELD(def, MODEL *, 0xbc);
+    o.unknown2c = OBJ_FIELD(def, int, 0xc0);
+    OBJ_FIELD(&o, int, 0x30) = OBJ_FIELD(def, int, 0xc4);
+    OBJ_FIELD(&o, int, 0x154) = OBJ_FIELD(def, int, 0x170);
+    o.health = OBJ_FIELD(def, short, 0x15c);
+    OBJ_FIELD(&o, short, 0xe4) = OBJ_FIELD(def, short, 0x15e);
+    OBJ_FIELD(&o, short, 0xe8) = s6;
+    OBJ_FIELD(&o, short, 0xea) = s4;
+    OBJ_FIELD(&o, short, 0xee) = s8;
+    OBJ_FIELD(&o, short, 0xec) = s10;
+    OBJ_FIELD(&o, short, 0xf2) = s12;
+    OBJ_FIELD(&o, short, 0xf0) = s14;
+    if ((short)s4 < 0)
+        OBJ_FIELD(&o, short, 0xea) = 0;
+    if ((short)s8 < 0)
+        OBJ_FIELD(&o, short, 0xee) = 0;
+    if ((short)s12 < 0)
+        OBJ_FIELD(&o, short, 0xf2) = 0;
+    if ((short)s6 < 0)
+        OBJ_FIELD(&o, short, 0xe8) = 0;
+    if ((short)s10 < 0)
+        OBJ_FIELD(&o, short, 0xec) = 0;
+    if ((short)s14 < 0)
+        OBJ_FIELD(&o, short, 0xf0) = 0;
+    OBJ_FIELD(&o, short, 0xf4) = weapon;
+    OBJ_FIELD(&o, int, 0x114) = v114;
+    if (flags & 1)
+        o.flags |= 0x10;
+    if (flags & 2) {
+        o.vel.x >>= 3;
+        o.vel.y >>= 3;
+    }
+    o.func22c = (OBJFN)0x402300;
+    o.delay = 0x1f00;
+    if (pl->obj != owner || !(pl->obj->flags & 4))
+        return;
+    for (i = 1200, p = g_ObjectsB; i; i--, p++) {
+        if (p->used && p->unknown134 == (int)pl->obj && OBJ_FIELD(p, short, 0xf4) &&
+            OBJ_FIELD(p, int, 0x114))
+            OBJ_FIELD(p, int, 0x114) = 1;
+    }
+    obj = SpawnObject(&o);
+    FindObjectPlane(obj);
+    if (obj) {
+        g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+        g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj,
+                                           ownerIndex, s4 < 0 ? 0 : s4, s6 < 0 ? 0 : s6,
+                                           s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14,
+                                           s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14, weapon);
+        ServerSend(0x1e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+    if (msg1 != -1) {
+        ((int *)g_ServerMsg.data)[0] = msg1;
+        ((int *)g_ServerMsg.data)[1] = msg2;
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = 8;
+        ServerSend(0x35, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
 }
 
 // 0x49b450: the animation of the soldier of a player (message 0x39 to
@@ -2187,6 +2327,90 @@ void ServerCheckKeys(void)
     g_CheckTurn ^= 1;
 }
 
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_9dae08;                                         // 0x9dae08 (srvgame.cpp)
+extern "C" int Distance(int a, int b, int c);                // 0x55e6a0 (fixmath.cpp)
+
+// 0x4a20a0: the checks of the moves of the soldier of a player in the
+// game: a fall that is too long (FALL: the soldier dies), a speed over
+// 0xc000 for more than 13 frames (FAST: the soldier dies) and a jump
+// (JUMP: the player is kicked). Retail bug: the jump check compares an
+// int with 0x7fffffff and is never true (see docs/RETAIL_BUGS.md).
+// The test of g_9dae08 is unsigned (`ja`).
+void ServerCheckMoves(SVRPLAYER *pl)
+{
+    OBJECT *obj;
+    int now, k;
+    int dx, dy, dt, speed;
+    int id;
+
+    if (!pl->used)
+        return;
+    obj = pl->obj;
+    if (!obj || (obj->flags & 4) || g_9f3710 || g_9dae04 || !g_Multiplayer)
+        return;
+    now = g_7c72cc;
+    if ((unsigned)now < 0xf0 || pl->state != 8)
+        return;
+    if (pl->seq >= 0xba && pl->z0 + 0xfae1 >= pl->z1) {
+        PuntLog(pl, "FALL", g_NoText);
+        ServerCheat(pl->id, 0x16, pl->z0, pl->z1);
+        if (pl && pl->used && !pl->bot && !pl->unknownade09)
+            ext_Call(pl->netconn, 0x16, 0);
+        if (pl->obj->health > 0) {
+            pl->obj->health = 0;
+            pl->obj->explosion = 0;
+        }
+        return;
+    }
+    k = (OBJ_FIELD(obj, int, 0x100) >> 19) & 3;
+    if (k && (OBJ_FIELD(obj, int, 0x100) & 0x20))
+        k = 1;
+    if ((unsigned)g_9dae08 <= 0 && k && !pl->unknownada30 && !OBJ_FIELD(obj, int, 0xf8) && !obj->carrier) {
+        dx = abs(obj->pos.x - pl->spawn.x);
+        dy = abs(obj->pos.y - pl->spawn.y);
+        dt = now - pl->spawntime;
+        if (dt < 1)
+            dt = 1;
+        speed = Distance(dx, dy, 0) >> 16;
+        speed = FixedDiv(speed, dt);
+        if (speed > 0xc000) {
+            if (++pl->fastcount > 13) {
+                PuntLog(pl, "FAST", g_NoText);
+                if (pl->obj->health > 0) {
+                    pl->obj->health = 0;
+                    pl->obj->explosion = 0;
+                }
+                ServerCheat(pl->id, 0x13, speed, dt);
+                if (pl && pl->used && !pl->bot && !pl->unknownade09)
+                    ext_Call(pl->netconn, 0x13, 0);
+                return;
+            }
+        } else {
+            pl->fastcount = 0;
+        }
+    }
+    *(PLACE *)&pl->spawn = obj->place;
+    pl->spawntime = g_7c72cc;
+    if (pl->unknownada30 != 2)
+        pl->unknownada30 = 0;
+    if (OBJ_FIELD(pl->obj, int, 0x74) <= 0x7fffffff)
+        return;
+    if (pl->obj->health > 0) {
+        pl->obj->health = 0;
+        pl->obj->explosion = 0;
+    }
+    pl->jumped = 1;
+    if (pl->bot || pl->unknownade0b || pl->unknownad9fc)
+        return;
+    PuntLog(pl, "JUMP", g_NoText);
+    id = pl->id;
+    ServerCheat(id, 0x12, 0, 0);
+    ServerKick(id);
+    if (pl && pl->used && !pl->bot && !pl->unknownade09)
+        ext_Call(pl->netconn, 0x12, 0);
+}
+
 extern "C" int ScoreValue(int unused, int i);               // 0x4c2200 (score.cpp)
 extern "C" void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 extern int g_NumPathObjects;                                 // 0x70ddd8 (items.cpp)
@@ -2685,7 +2909,7 @@ void NETSTATS::Add(int time, int a, int b, int c)
 #pragma auto_inline(on)
 
 extern "C" {
-void Unknown4abc50(SVRPLAYER *pl, int a);                    // 0x4abc50 (psp.cpp)
+void PlacePlayer(SVRPLAYER *pl, int target);                 // 0x4abc50 (psp.cpp)
 int GetAttrMask(void);                                       // 0x418e20 (chardefs.cpp)
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
 void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 (weapon.cpp)
@@ -2737,7 +2961,7 @@ void ServerJoin(SVRPLAYER *pl, char *name, int hmcrc, int cmcrc, int v)
     SetPlayerState(pl, 8);
     pl->unknownada78 = 0;
     if (g_Multiplayer)
-        Unknown4abc50(pl, 0);
+        PlacePlayer(pl, 0);
     if (!pl->unknownade09 || !pl->unknownaee24)
         pl->obj->flags &= ~2;
     ServerSendOptions(pl->id);
@@ -3486,7 +3710,7 @@ void ServerRestart(void)
     SVRTEAM *t;
     int i;
 
-    Unknown4a3960(0, 0);
+    MakeGameStats(0, 0);
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
         if (pl->used) {
         switch (pl->state) {

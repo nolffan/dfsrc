@@ -489,6 +489,18 @@ Sources: `src/dfbhd/`.
 * `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
   the end of the time, when the team 4 has the most time in the zone,
   the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
+* `button_UpdateAll` (0x572670, `button.c`): when the mouse button is down
+  on the button of the text entry and the drag starts, the function sets
+  the cursor and goes to the next index without the next primitive (the
+  `continue` skips the step of the pointer). Thus it looks at the same
+  button again, and the last primitive of the window is not looked at in
+  that frame.
+* `ServerFireObject` (0x49af80, `server.cpp`): the message 0x1e gives the
+  two values at +12 and +14 of the message two times, in the places of
+  the values at +8 and +10 (`BuildObjectState`).
+* `ServerCheckMoves` (0x4a20a0, `server.cpp`): the jump check compares an
+  `int` of the soldier (+0x74) with 0x7fffffff (`jle`): it is never
+  greater, thus the check never kills or kicks a player (JUMP).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

@@ -6,6 +6,7 @@
 // is not proven: 0x5b5060 is the destructor of GTarget).
 
 #include <stdio.h>
+#include <math.h>
 #include <windows.h>
 #include <d3d8.h>
 #include <d3dx8.h>
@@ -517,4 +518,304 @@ int GEnvCube::Create()
             return 0xffff9004;
     }
     return 0;
+}
+
+// 0x5b5ce0. Fills the six faces with a normalisation map: the colour of
+// each texel is its direction from the centre of the cube, made unit
+// length (r, g, b = x, y, z * 127.5 + 128).
+// near: registers (retail keeps this in ebx) and the order of the sums.
+void GEnvCube::Fill()
+{
+    union {
+        DWORD d;
+        struct {
+            BYTE b, g, r, a;
+        } c;
+    } px;
+    IDirect3DTexture8 *tex;
+    IDirect3DSurface8 *surf;
+    IDirect3DSurface8 *face;
+    DWORD *buf, *p;
+    unsigned f;
+    int x, y, half;
+    float fx, fy;
+    unsigned int oldcw, newcw;
+    RECT r;
+    D3DXVECTOR3 dir, up, right, v;
+
+    px.d = 0xff000000;
+    if (m_34 || !m_pCube)
+        return;
+    D3DXCreateTexture(g_Ghw.m_pDevice, m_Size, m_Size, 1, 0, g_Ghw.m_pp.BackBufferFormat,
+                      D3DPOOL_SYSTEMMEM, &tex);
+    tex->GetSurfaceLevel(0, &surf);
+    buf = new DWORD[m_Size * m_Size];
+    __asm fstcw word ptr oldcw
+    newcw = oldcw | 0x300;
+    __asm fldcw word ptr newcw
+    for (f = 0; f < 6; f++) {
+        m_pCube->GetCubeMapSurface((D3DCUBEMAP_FACES)f, 0, &face);
+        if (!face)
+            continue;
+        switch (f) {
+        case D3DCUBEMAP_FACE_POSITIVE_X:
+            dir = D3DXVECTOR3(1.0f, 0.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_X:
+            dir = D3DXVECTOR3(-1.0f, 0.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_POSITIVE_Y:
+            dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_Y:
+            dir = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+            break;
+        case D3DCUBEMAP_FACE_POSITIVE_Z:
+            dir = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_Z:
+            dir = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        }
+        D3DXVec3Cross(&right, &dir, &up);
+        p = buf;
+        for (y = 0; y < m_Size; y++) {
+            half = m_Size / 2;
+            fy = (float)(half - y) / half;
+            for (x = 0; x < m_Size; x++) {
+                half = m_Size / 2;
+                fx = (float)(half - x) / half;
+                v = dir + up * fy + right * fx;
+                D3DXVec3Normalize(&v, &v);
+                px.c.r = (BYTE)(v.x * 127.5 + 128.0);
+                px.c.g = (BYTE)(v.y * 127.5 + 128.0);
+                px.c.b = (BYTE)(v.z * 127.5 + 128.0);
+                *p++ = px.d;
+            }
+        }
+        r.left = 0;
+        r.top = 0;
+        r.right = m_Size;
+        r.bottom = m_Size;
+        D3DXLoadSurfaceFromMemory(surf, 0, 0, buf, D3DFMT_A8R8G8B8, m_Size * 4, 0, &r,
+                                  D3DX_FILTER_NONE, 0);
+        g_Ghw.m_pDevice->CopyRects(surf, 0, 0, face, 0);
+        face->Release();
+    }
+    __asm fldcw word ptr oldcw
+    delete buf;
+    surf->Release();
+    tex->Release();
+}
+
+// A light of FillLights (0x18 bytes).
+struct GCUBELIGHT {
+    float x, y, z;              // +0x00: the direction of its light
+    BYTE b, g, r, a;            // +0x0c: its colour
+    float scale;                // +0x10
+    int power;                  // +0x14: the exponent of the cosine
+};
+
+// 0x5b6230. Fills the six faces with the light of n lights for each
+// direction from the centre of the cube: the sum of each light's colour
+// times scale times the cosine to the power `power', at most 255.
+// near: the order of the sums.
+void GEnvCube::FillLights(void *lights, int n, int unused)
+{
+    union {
+        DWORD d;
+        struct {
+            BYTE b, g, r, a;
+        } c;
+    } px;
+    IDirect3DTexture8 *tex;
+    IDirect3DSurface8 *surf;
+    IDirect3DSurface8 *face;
+    DWORD *buf, *p;
+    GCUBELIGHT *l;
+    unsigned f;
+    int x, y, half, i;
+    float fx, fy;
+    float cr, cg, cb;
+    double d, k;
+    unsigned int oldcw, newcw;
+    RECT r;
+    D3DXVECTOR3 dir, up, right, v;
+
+    px.d = 0xff000000;
+    if (m_34 || !m_pCube)
+        return;
+    D3DXCreateTexture(g_Ghw.m_pDevice, m_Size, m_Size, 1, 0, g_Ghw.m_pp.BackBufferFormat,
+                      D3DPOOL_SYSTEMMEM, &tex);
+    tex->GetSurfaceLevel(0, &surf);
+    buf = new DWORD[m_Size * m_Size];
+    __asm fstcw word ptr oldcw
+    newcw = oldcw | 0x300;
+    __asm fldcw word ptr newcw
+    for (f = 0; f < 6; f++) {
+        m_pCube->GetCubeMapSurface((D3DCUBEMAP_FACES)f, 0, &face);
+        if (!face)
+            continue;
+        switch (f) {
+        case D3DCUBEMAP_FACE_POSITIVE_X:
+            dir = D3DXVECTOR3(1.0f, 0.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_X:
+            dir = D3DXVECTOR3(-1.0f, 0.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_POSITIVE_Y:
+            dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_Y:
+            dir = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+            up = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+            break;
+        case D3DCUBEMAP_FACE_POSITIVE_Z:
+            dir = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        case D3DCUBEMAP_FACE_NEGATIVE_Z:
+            dir = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+            up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+            break;
+        }
+        D3DXVec3Cross(&right, &dir, &up);
+        p = buf;
+        for (y = 0; y < m_Size; y++) {
+            half = m_Size / 2;
+            fy = ((float)half - ((float)y + 0.5f)) / (float)half;
+            for (x = 0; x < m_Size; x++) {
+                half = m_Size / 2;
+                fx = ((float)half - ((float)x + 0.5f)) / (float)half;
+                v = dir + up * fy + right * fx;
+                D3DXVec3Normalize(&v, &v);
+                cr = 0.0f;
+                cb = 0.0f;
+                cg = 0.0f;
+                if (n > 0) {
+                    for (i = n, l = (GCUBELIGHT *)lights; i; i--, l++) {
+                        d = -(v.z * l->z + v.x * l->x + v.y * l->y);
+                        if (d > 0.0) {
+                            k = pow(d, l->power);
+                            cr += (float)(l->r * k * l->scale);
+                            cg += (float)(l->g * k * l->scale);
+                            cb += (float)(l->b * k * l->scale);
+                        }
+                    }
+                    if (cr > 255.0f)
+                        cr = 255.0f;
+                    if (cg > 255.0f)
+                        cg = 255.0f;
+                    if (cb > 255.0f)
+                        cb = 255.0f;
+                }
+                px.c.r = (BYTE)cr;
+                px.c.g = (BYTE)cg;
+                px.c.b = (BYTE)cb;
+                *p++ = px.d;
+            }
+        }
+        r.left = 0;
+        r.top = 0;
+        r.right = m_Size;
+        r.bottom = m_Size;
+        D3DXLoadSurfaceFromMemory(surf, 0, 0, buf, D3DFMT_A8R8G8B8, m_Size * 4, 0, &r,
+                                  D3DX_FILTER_NONE, 0);
+        g_Ghw.m_pDevice->CopyRects(surf, 0, 0, face, 0);
+        face->Release();
+    }
+    __asm fldcw word ptr oldcw
+    delete buf;
+    surf->Release();
+    tex->Release();
+}
+
+// 0x5b6880. Draws one face of the cube (the next one in turn at each
+// call) from (x, y, z): the device draws into it through face(view
+// matrix, face, size) with a field of view of 90 degrees; the target,
+// the viewport and the transforms of the device are kept and restored.
+// near: registers and the order of the stores of the matrices.
+void GEnvCube::Render(float x, float y, float z, void (*face)(int, int, int))
+{
+    IDirect3DDevice8 *dev;
+    IDirect3DSurface8 *oldRT, *oldDS, *surf;
+    int stencil;
+    unsigned f;
+    D3DXVECTOR3 at, up, eye;
+    D3DXMATRIX world, view, proj;
+    D3DXMATRIX oldWorld, oldView, oldProj;
+    D3DVIEWPORT8 oldvp, vp;
+
+    dev = g_Ghw.m_pDevice;
+    if (m_34 || !m_pCube)
+        return;
+    dev->GetViewport(&oldvp);
+    dev->GetTransform(D3DTS_WORLD, &oldWorld);
+    dev->GetTransform(D3DTS_VIEW, &oldView);
+    dev->GetTransform(D3DTS_PROJECTION, &oldProj);
+    dev->GetRenderTarget(&oldRT);
+    dev->GetDepthStencilSurface(&oldDS);
+    dev->GetViewport(&vp);
+    vp.Width = m_Size;
+    vp.Height = m_Size;
+    f = m_30 % 6;
+    m_30 = (m_30 + 1) % 6;
+    m_pCube->GetCubeMapSurface((D3DCUBEMAP_FACES)f, 0, &surf);
+    dev->SetRenderTarget(surf, m_pDepth);
+    surf->Release();
+    dev->SetViewport(&vp);
+    switch (f) {
+    case D3DCUBEMAP_FACE_POSITIVE_X:
+        at = D3DXVECTOR3(1.0f, 0.0f, 0.0f);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        break;
+    case D3DCUBEMAP_FACE_NEGATIVE_X:
+        at = D3DXVECTOR3(-1.0f, 0.0f, 0.0f);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        break;
+    case D3DCUBEMAP_FACE_POSITIVE_Y:
+        at = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        up = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+        break;
+    case D3DCUBEMAP_FACE_NEGATIVE_Y:
+        at = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+        up = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+        break;
+    case D3DCUBEMAP_FACE_POSITIVE_Z:
+        at = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        break;
+    case D3DCUBEMAP_FACE_NEGATIVE_Z:
+        at = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        break;
+    }
+    eye = D3DXVECTOR3(x, y, z);
+    at += eye;
+    D3DXMatrixIdentity(&world);
+    D3DXMatrixLookAtLH(&view, &eye, &at, &up);
+    D3DXMatrixPerspectiveFovLH(&proj, D3DX_PI / 2, 1.0f, 0.5f, 1000.0f);
+    dev->SetTransform(D3DTS_WORLD, &world);
+    dev->SetTransform(D3DTS_VIEW, &view);
+    dev->SetTransform(D3DTS_PROJECTION, &proj);
+    stencil = g_Ghw.m_bStencil;
+    g_Ghw.m_bStencil = 0;
+    face((int)&view, f, m_Size);
+    g_Ghw.m_bStencil = stencil;
+    dev->SetRenderTarget(oldRT, oldDS);
+    oldRT->Release();
+    oldDS->Release();
+    dev->SetTransform(D3DTS_WORLD, &oldWorld);
+    dev->SetTransform(D3DTS_VIEW, &oldView);
+    dev->SetTransform(D3DTS_PROJECTION, &oldProj);
+    dev->SetViewport(&oldvp);
 }

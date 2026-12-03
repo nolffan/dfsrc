@@ -402,7 +402,8 @@ struct SVRPLAYER {
     char unknown91[0x94 - 0x91];
     int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
     char unknown98;                             // +0x98, a text of the join waits
-    char unknown99[0xa0 - 0x99];
+    char unknown99[0x9c - 0x99];
+    int group;                                  // +0x9c, the group of its soldier
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
@@ -458,20 +459,24 @@ struct SVRPLAYER {
     int unknownad9f4;                           // +0xad9f4
     int unknownad9f8;                           // +0xad9f8
     int unknownad9fc;                           // +0xad9fc
-    char unknownada00[0xada08 - 0xada00];
+    int jumped;                                 // +0xada00, set by the jump check of ServerCheckMoves
+    char unknownada04[0xada08 - 0xada04];
     int unknownada08;                           // +0xada08, the start of the icons in turn (ServerSendIcons)
     int unknownada0c;                           // +0xada0c, the next vehicle of the icons (ServerSendIcons)
     unsigned char flags;                        // +0xada10
     char unknownada11[0xada14 - 0xada11];
     VECTOR spawn;                               // +0xada14, the place of the respawn
-    char unknownada20[0xada30 - 0xada20];
+    char unknownada20[0xada2c - 0xada20];
+    int spawntime;                              // +0xada2c, the clock of the last place (ServerCheckMoves)
     int unknownada30;                           // +0xada30
     char unknownada34[0xada38 - 0xada34];
     int checkkey;                               // +0xada38, a random key of the check (message 0x2c)
     int weaponkey;                              // +0xada3c, a random key of the weapon
     char unknownada40[0xada44 - 0xada40];
     int unknownada44;                           // +0xada44
-    char unknownada48[0xada54 - 0xada48];
+    int fastcount;                              // +0xada48, the frames that were too fast
+    int z0;                                     // +0xada4c, the height of the start
+    int z1;                                     // +0xada50
     int unknownada54;                           // +0xada54
     unsigned int pingfirst;                     // +0xada58, GetTickCount of the first ping
     unsigned int pingsent;                      // +0xada5c, of the ping that waits for its answer (0: none)
@@ -977,12 +982,13 @@ void KillInBox(int x0, int y0, int z0, int x1, int y1, int z1);       // 0x4a686
 int ServerAddAddress(struct ADDRREC *rec);                             // 0x4a6980
 void ServerPickup(OBJECT *obj, OBJECT *item);                          // 0x4a3f00
 void ServerKick(int id);                                               // 0x4a8120
+void ServerCheckMoves(SVRPLAYER *pl);                                  // 0x4a20a0
 void ServerSendOptions(int id);                                        // 0x4a50d0
 void SetPlayerState(SVRPLAYER *pl, int state);                         // 0x4b1690
 SERVER *ServerNew(int count);                                          // 0x4b13d0
 void ServerCheckSpeed(SVRPLAYER *pl);                                  // 0x4b34d0
 void ServerCheat(int id, char kind, int a, int b);                     // 0x4af790
-void Unknown4a3960(int a, int b);                                      // 0x4a3960
+void MakeGameStats(int over, int winner);                              // 0x4a3960 (srvgame.cpp)
 void ServerRestart(void);                                              // 0x4a3180
 void ServerSetWeapons(SVRPLAYER *pl, char *msg);                       // 0x49bd90
 void ServerNextDoor(void);                                             // 0x4acd10
@@ -995,7 +1001,7 @@ void ServerResetPlayer(SVRPLAYER *pl, int keep);                       // 0x4b08
 void ServerSetDelay(int delay);                                         // 0x4ab750
 void NetSessionLost(void);                                             // 0x4ab650
 void ServerInit(void);                                                 // 0x4a49b0
-void Unknown4ac230(SVRPLAYER *pl, int a, int team, int b);             // 0x4ac230
+int SetPlayerTeam(SVRPLAYER *pl, char *pass, int team, int bycount);  // 0x4ac230 (psp.cpp)
 int BuildPlayerState(char *buf, int size, SVRPLAYER *pl);             // 0x49d6f0
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj);     // 0x49d8c0
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj);       // 0x49dbe0

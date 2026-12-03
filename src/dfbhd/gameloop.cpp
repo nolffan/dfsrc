@@ -219,7 +219,7 @@ void Ghw_LineXY(int x1, int y1, int x2, int y2);             // 0x5aa040
 }
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
-void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
+extern "C++" void Ghw_Snapshot(int a, void *buffer, int size, int b);       // 0x5aa7e0
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
 void SavePCXShot(char *name);                                // 0x4b8550
@@ -1550,7 +1550,7 @@ inline void SnapTGA(char *name)
     size = w * h;
     buffer = fmem_AllocNamed(size * 4, 0x20, 0, "Snap Buffer for TGA ss");
     if (buffer) {
-        ReadScreen(0, buffer, size, 1);
+        Ghw_Snapshot(0, buffer, size, 1);
         SaveTGA(name, buffer, w, h);
         fmem_Free(buffer);
     }
@@ -1646,7 +1646,7 @@ void SavePCXShot(char *name)
         fclose(f);
         return;
     }
-    ReadScreen(0, pixels, size, 1);
+    Ghw_Snapshot(0, pixels, size, 1);
     hdr.xmax = w - 1;
     hdr.ymax = h - 1;
     hdr.hdpi = 75;

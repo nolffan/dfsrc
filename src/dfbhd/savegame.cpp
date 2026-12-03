@@ -130,7 +130,7 @@ int GetCammo(int character, int slot);                       // 0x418f20
 void Unknown415740(OBJECT *obj);                             // 0x415740
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                             // 0x414840
-void Unknown4abc50(struct PLAYERSLOT *p, int a);             // 0x4abc50
+void PlacePlayer(struct PLAYERSLOT *p, int a);             // 0x4abc50
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900, 256
@@ -381,7 +381,7 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     o->side = p->side;
     o->flags |= 3;
     o->func224 = (OBJFN)OBJ_INT(def, 0x12c);
-    Unknown4abc50(p, 0);
+    PlacePlayer(p, 0);
     Touch(o);
     o->model = def->model;
     o->unknown2c = OBJ_INT(def, 0xc0);
