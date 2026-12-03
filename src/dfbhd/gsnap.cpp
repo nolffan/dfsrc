@@ -12,8 +12,121 @@ extern GFOG g_Fog2;                 // 0xe96730
 extern DWORD g_BlendMode;           // 0xe96820
 extern DWORD g_BackColor;           // 0xe96848
 extern GHWCAPS g_Caps;              // 0xe96798 (glib.cpp)
+extern D3DGAMMARAMP g_GammaRamp;    // 0xe948b0 (glib.cpp)
 
-// 0x5aa7e0: Ghw_Snapshot, todo.
+// The pixels of the snapshot go through the gamma ramp of the device.
+#define SNAP565(c) ((((c & 0xffe0) + (c >> 6 & 0x18)) << 5 & 0xff00) \
+                    + (((c & 0xf800) + (c >> 5 & 0x700)) << 8 & 0xff0000) \
+                    + ((c * 8 + (c >> 2 & 7)) & 0xff))
+#define SNAP555(c) ((((c & 0xffe0) + (c >> 5 & 0x1c)) << 6 & 0xff00) \
+                    + (((c & 0x7ffc00) + (c >> 5 & 0x380)) << 9 & 0xff0000) \
+                    + ((c * 8 + (c >> 2 & 7)) & 0xff))
+#define SNAPGAMMA(p) (((g_GammaRamp.red[(p) >> 16 & 0xff] & 0xff00) << 8) \
+                      + (g_GammaRamp.green[(p) >> 8 & 0xff] & 0xff00) \
+                      + (g_GammaRamp.blue[(p) & 0xff] >> 8))
+
+// 0x5aa7e0. Copies the pixels of the render target (of rect, or of the
+// viewport) to out in 32 bits through the gamma ramp, at most count
+// pixels, through a surface in system memory. Only mode 1 converts the
+// pixels. The game calls it ReadScreen.
+// near: registers (as GTarget::GetSnapshot).
+int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode)
+{
+    IDirect3DSurface8 *sys;
+    IDirect3DSurface8 *surf;
+    int w;
+    DWORD *row;
+    D3DLOCKED_RECT lr;
+    D3DVIEWPORT8 vp;
+    D3DSURFACE_DESC desc;
+    int h;
+    int n;
+
+    if (!out)
+        return -1;
+    if (!count)
+        return -1;
+    g_Ghw.Log("Taking Snapshot\n");
+    surf = 0;
+    sys = 0;
+    g_Ghw.m_pDevice->GetRenderTarget(&surf);
+    if (surf->GetDesc(&desc) < 0)
+        return -1;
+    g_Ghw.m_pDevice->CreateImageSurface(desc.Width, desc.Height, desc.Format, &sys);
+    if (g_Ghw.m_pDevice->CopyRects(surf, 0, 0, sys, 0) < 0)
+        return -1;
+    sys->LockRect(&lr, 0, D3DLOCK_READONLY);
+    n = count;
+    row = (DWORD *)lr.pBits;
+    if (rect) {
+        row += (rect->top * lr.Pitch >> 2) + rect->left;
+        w = rect->right - rect->left;
+        h = rect->bottom - rect->top;
+    } else {
+        if (g_Ghw.m_pDevice->GetViewport(&vp) < 0)
+            goto done;
+        w = vp.Width;
+        h = vp.Height;
+    }
+    if (mode == 1) {
+        if (desc.Format == D3DFMT_X1R5G5B5 || desc.Format == D3DFMT_A1R5G5B5) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                unsigned short *src = (unsigned short *)row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    unsigned short c = *src++;
+                    DWORD p = SNAP555(c);
+
+                    *out++ = SNAPGAMMA(p);
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        } else if (desc.Format == D3DFMT_R5G6B5) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                unsigned short *src = (unsigned short *)row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    unsigned short c = *src++;
+                    DWORD p = SNAP565(c);
+
+                    *out++ = SNAPGAMMA(p);
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        } else if (desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8) {
+            int y;
+
+            for (y = h; y > 0; y--) {
+                DWORD *src = row;
+                int x;
+
+                for (x = w; x > 0; x--) {
+                    DWORD p = *src++;
+
+                    *out++ = SNAPGAMMA(p);
+                    if (!--n)
+                        goto done;
+                }
+                row += lr.Pitch >> 2;
+            }
+        }
+    }
+done:
+    sys->UnlockRect();
+    sys->Release();
+    surf->Release();
+    return 0;
+}
 
 // 0x5aabd0
 void Ghw_Draw2D(int a, int b, int c)

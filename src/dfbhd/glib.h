@@ -108,7 +108,7 @@ public:
                      DWORD blend, DWORD flags);                 // 0x5ac390
     int Draw(int *rect, GColor color);                          // 0x5ac3c0
     int DrawFrame(int *rect, GColor color, int frame);          // 0x5ac5b0
-    void DrawScaled(int *rect, GColor color, int frame);        // 0x5ac820
+    int DrawScaled(int *rect, GColor color, int frame);         // 0x5ac820
 };
 
 // A vertex buffer that is filled from the start again when it is full
@@ -653,7 +653,7 @@ int Ghw_DrawIndexed(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned nverts,
 int Ghw_DrawRect(const float *uv, const float *pos);            // 0x5aa550
 
 // gsnap.cpp
-int Ghw_Snapshot(void *ctx, DWORD *dst, int count);             // 0x5aa7e0
+int Ghw_Snapshot(RECT *rect, DWORD *out, int count, int mode);  // 0x5aa7e0
 void Ghw_Draw2D(int a, int b, int c);                           // 0x5aabd0
 void Ghw_SetBlendMode(DWORD mode);                              // 0x5aabf0
 void Ghw_SetFog(float start, float end, int linear);           // 0x5aadf0

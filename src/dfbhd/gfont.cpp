@@ -190,6 +190,138 @@ void GFont::Filter(DWORD *pix)
     }
 }
 
+// 0x5ad4a0. Makes the font: GDI draws each character 0x20..0xfe (not
+// 0x7f..0x81) of the Windows font `name' (flag 1 bold, 2 italic) into a
+// 1024x1024 picture, a cell after the other; each full picture is made a
+// page (see Filter). The cells are larger for the italic (2), the thicker
+// (4) and the shadowed (8) characters.
+// near: registers and the order of the stores of the cell sizes.
+int GFont::Create(const char *name, int height, DWORD flags)
+{
+    HDC dc;
+    HBITMAP bmp;
+    HFONT font;
+    DWORD *bits;
+    unsigned x, y;
+    int page;
+    unsigned char c;
+    int pad;
+    int h, weight;
+    unsigned cw, ch;
+    SIZE sz;
+    GGLYPH *g;
+    BITMAPINFOHEADER bi;
+    char tname[256];
+
+    Free();
+    strcpy(m_Name, name);
+    m_Spacing = 0;
+    m_Size = (unsigned)(height * 4) >> 1;
+    m_Flags = flags;
+    if (flags & 8)
+        m_Spacing = -3;
+    if (flags & 2)
+        m_Spacing -= m_Size >> 5;
+    memset(&bi, 0, sizeof(bi));
+    m_Scale = 1.0f;
+    bi.biSize = sizeof(bi);
+    bi.biWidth = 0x400;
+    bi.biHeight = -0x400;
+    bi.biPlanes = 1;
+    bi.biCompression = BI_RGB;
+    bi.biBitCount = 32;
+    dc = CreateCompatibleDC(0);
+    bmp = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&bits, 0, 0);
+    SetMapMode(dc, MM_TEXT);
+    h = -MulDiv(m_Size, GetDeviceCaps(dc, LOGPIXELSY), 72);
+    weight = (m_Flags & 1) ? FW_BOLD : FW_NORMAL;
+    font = CreateFontA(h, 0, 0, 0, weight, (m_Flags >> 1) & 1, 0, 0,
+                       ANSI_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                       ANTIALIASED_QUALITY, VARIABLE_PITCH, m_Name);
+    if (!font)
+        return E_FAIL;
+    SelectObject(dc, bmp);
+    SelectObject(dc, font);
+    SetTextColor(dc, 0xffffff);
+    SetBkColor(dc, 0);
+    SetTextAlign(dc, TA_LEFT | TA_TOP);
+    char s[2] = "x";
+    page = 0;
+    y = 0;
+    x = 0;
+    g = m_Glyphs;
+    for (c = 0x20; c < 0xff; c++, g++) {
+        if (c == 0x7f || c == 0x80 || c == 0x81)
+            continue;
+        s[0] = c;
+        GetTextExtentPoint32A(dc, s, 1, &sz);
+        pad = 4;
+        sz.cx = (sz.cx + 7) & ~3;
+        sz.cy = (sz.cy - 1) & ~3;
+        cw = sz.cx + 12;
+        ch = sz.cy + 8;
+        if (m_Flags & 2) {
+            cw += (m_Size >> 2) & ~3;
+            sz.cx += (m_Size >> 3) & ~3;
+        }
+        if (m_Flags & 4) {
+            sz.cx += 4;
+            cw += 8;
+            ch += 8;
+            sz.cy += 4;
+        }
+        if (m_Flags & 8) {
+            sz.cx += 12;
+            cw += 16;
+            pad = 12;
+            ch += 8;
+            sz.cy += 8;
+        }
+        if (x + cw > 0x400) {
+            x = 0;
+            y += ch;
+        }
+        if (y + ch > 0x400) {
+            Filter(bits);
+            sprintf(tname, "GFONT%8X:%02ld", this, page);
+            m_Tex[page] = Ghw_CreateTexture(tname, bits, 0x100, 0x100, 0, 0x140001);
+            m_Mat[page] = Ghw_CreateMaterial(m_Tex[page], 0x651);
+            if (m_Flags & 0x100) {
+                m_Pixels[page] = (DWORD *)malloc(0x40000);
+                memcpy(m_Pixels[page], bits, 0x40000);
+            } else {
+                m_Pixels[page] = 0;
+            }
+            page++;
+            memset(bits, 0, 0x400000);
+            y = 0;
+            x = 0;
+        }
+        ExtTextOutA(dc, x + pad, y, ETO_OPAQUE, 0, s, 1, 0);
+        g->page = page;
+        g->u0 = x * (1.0f / 1024);
+        g->v0 = y * (1.0f / 1024);
+        g->u1 = (sz.cx + x) * (1.0f / 1024);
+        g->v1 = (sz.cy + y) * (1.0f / 1024);
+        x += cw;
+    }
+    Filter(bits);
+    sprintf(tname, "GFONT%8X:%02ld", this, page);
+    m_Tex[page] = Ghw_CreateTexture(tname, bits, 0x100, 0x100, 0, 0x140001);
+    m_Mat[page] = Ghw_CreateMaterial(m_Tex[page], 0x651);
+    if (m_Flags & 0x100) {
+        m_Pixels[page] = (DWORD *)malloc(0x40000);
+        memcpy(m_Pixels[page], bits, 0x40000);
+    } else {
+        m_Pixels[page] = 0;
+    }
+    m_NumPages = page + 1;
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    DeleteObject(font);
+    return 0;
+}
+
 // 0x5ad9b0. Destroys the pages.
 int GFont::Free()
 {

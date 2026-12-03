@@ -418,8 +418,11 @@ OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930 (savega
 void FindObjectPlane(OBJECT *obj);                           // 0x475460
 void ResetObjects(void);                                     // 0x4742a0 (bms.cpp)
 void ThrownMove(OBJECT *obj, int event, int arg);         // 0x4730e0
+void PowerupInit(OBJECT *obj);                               // 0x48b350 (powerup.cpp)
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80 (weapon.cpp)
 }
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern int g_9f21c8;                                         // 0x9f21c8 (not defined yet)
 
 // 0x49ad20: a player throws an object (msg: the kind of its definition,
 // the place, the yaw and the pitch, the flags 1 and 2); the players in
@@ -484,6 +487,143 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
     g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj, OBJINDEX(pl->obj), 0, 0, 0, 0, 0, 0, 0);
     ServerSend(0x1e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x49af80: a player fires an object of a weapon (msg: the kind of its
+// definition, the weapon, six values of the object, the index of the
+// owner, two values for message 0x35, the place, the yaw, the pitch, the
+// flags 1 and 2, and a value at +0x114). A shot of the host's own
+// weapon empties the weapon slot. The objects of the owner that are
+// waiting (+0x114) are told; the players in the game get the state of
+// the new object (message 0x1e), the player gets message 0x35.
+// near: the order of the message reads and their stores.
+void ServerFireObject(SVRPLAYER *pl, char *msg)
+{
+    int type, weapon;
+    int s4, s6, s8, s10, s12, s14;
+    int ownerIndex;
+    int msg1, msg2;
+    int x, y, z;
+    int yaw, pitch;
+    int flags;
+    int v114;
+    OBJECT *owner;
+    WEAPONDEF *wd;
+    WEAPON *w;
+    OBJECT *obj, *p;
+    int i;
+    int ysin, ycos, psin, pcos;
+    OBJDEF *def;
+    OBJECT o;
+
+    if (!g_Replay || g_9f21c8)
+        return;
+    type = MSGREAD(msg, short);
+    weapon = MSGREAD(msg, short);
+    s4 = MSGREAD(msg, short);
+    s6 = MSGREAD(msg, short);
+    s8 = MSGREAD(msg, short);
+    s10 = MSGREAD(msg, short);
+    s12 = MSGREAD(msg, short);
+    s14 = MSGREAD(msg, short);
+    ownerIndex = MSGREAD(msg, int);
+    msg1 = MSGREAD(msg, int);
+    msg2 = MSGREAD(msg, int);
+    x = MSGREAD(msg, int);
+    y = MSGREAD(msg, int);
+    z = MSGREAD(msg, int);
+    yaw = MSGREAD(msg, char) << 24;
+    pitch = MSGREAD(msg, char) << 24;
+    flags = MSGREAD(msg, unsigned char);
+    v114 = MSGREAD(msg, int);
+    MSGTRACE(msg);
+    owner = &g_Objects[ownerIndex];
+    if (g_Multiplayer && pl->obj == owner && owner != g_PlayerState.player) {
+        wd = WeaponDef(weapon);
+        if (!wd)
+            return;
+        w = &pl->weapons[wd->slot][wd->index];
+        if (!w->def)
+            return;
+        pl->obj->weapondef = 0;
+        SetWeapon(w, 0, pl->obj);
+    }
+    memset(&o, 0, sizeof(o));
+    def = (OBJDEF *)((char *)g_ObjDefs + FindObjDef(type) * 0x7b8);
+    o.def = def;
+    PowerupInit(&o);
+    o.pos.x = x;
+    o.pos.y = y;
+    o.pos.z = z;
+    o.yaw = yaw;
+    o.pitch = 0;
+    o.side = 0;
+    o.unknown134 = (int)owner;
+    SinCos2(yaw, &ysin, &ycos);
+    SinCos2(pitch, &psin, &pcos);
+    o.vel.x = FixedMul22(FixedMul22(0x2000, pcos), ycos);
+    o.vel.y = FixedMul22(FixedMul22(0x2000, pcos), ysin);
+    o.vel.z = FixedMul22(0x2000, psin);
+    OBJ_FIELD(&o, char, 0x125) = 0x10;
+    o.model = OBJ_FIELD(def, MODEL *, 0xbc);
+    o.unknown2c = OBJ_FIELD(def, int, 0xc0);
+    OBJ_FIELD(&o, int, 0x30) = OBJ_FIELD(def, int, 0xc4);
+    OBJ_FIELD(&o, int, 0x154) = OBJ_FIELD(def, int, 0x170);
+    o.health = OBJ_FIELD(def, short, 0x15c);
+    OBJ_FIELD(&o, short, 0xe4) = OBJ_FIELD(def, short, 0x15e);
+    OBJ_FIELD(&o, short, 0xe8) = s6;
+    OBJ_FIELD(&o, short, 0xea) = s4;
+    OBJ_FIELD(&o, short, 0xee) = s8;
+    OBJ_FIELD(&o, short, 0xec) = s10;
+    OBJ_FIELD(&o, short, 0xf2) = s12;
+    OBJ_FIELD(&o, short, 0xf0) = s14;
+    if ((short)s4 < 0)
+        OBJ_FIELD(&o, short, 0xea) = 0;
+    if ((short)s8 < 0)
+        OBJ_FIELD(&o, short, 0xee) = 0;
+    if ((short)s12 < 0)
+        OBJ_FIELD(&o, short, 0xf2) = 0;
+    if ((short)s6 < 0)
+        OBJ_FIELD(&o, short, 0xe8) = 0;
+    if ((short)s10 < 0)
+        OBJ_FIELD(&o, short, 0xec) = 0;
+    if ((short)s14 < 0)
+        OBJ_FIELD(&o, short, 0xf0) = 0;
+    OBJ_FIELD(&o, short, 0xf4) = weapon;
+    OBJ_FIELD(&o, int, 0x114) = v114;
+    if (flags & 1)
+        o.flags |= 0x10;
+    if (flags & 2) {
+        o.vel.x >>= 3;
+        o.vel.y >>= 3;
+    }
+    o.func22c = (OBJFN)0x402300;
+    o.delay = 0x1f00;
+    if (pl->obj != owner || !(pl->obj->flags & 4))
+        return;
+    for (i = 1200, p = g_ObjectsB; i; i--, p++) {
+        if (p->used && p->unknown134 == (int)pl->obj && OBJ_FIELD(p, short, 0xf4) &&
+            OBJ_FIELD(p, int, 0x114))
+            OBJ_FIELD(p, int, 0x114) = 1;
+    }
+    obj = SpawnObject(&o);
+    FindObjectPlane(obj);
+    if (obj) {
+        g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+        g_ServerMsg.len = BuildObjectState(g_ServerMsg.data, sizeof(g_ServerMsg.data), obj,
+                                           ownerIndex, s4 < 0 ? 0 : s4, s6 < 0 ? 0 : s6,
+                                           s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14,
+                                           s12 < 0 ? 0 : s12, s14 < 0 ? 0 : s14, weapon);
+        ServerSend(0x1e, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+    if (msg1 != -1) {
+        ((int *)g_ServerMsg.data)[0] = msg1;
+        ((int *)g_ServerMsg.data)[1] = msg2;
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = 8;
+        ServerSend(0x35, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
 }
 
 // 0x49b450: the animation of the soldier of a player (message 0x39 to
