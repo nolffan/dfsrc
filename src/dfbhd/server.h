@@ -1004,6 +1004,7 @@ void ServerPlayerStep(SVRPLAYER *pl);                                  // 0x4ae0
 int ServerFiredRound(struct SHOTINFO *shot);                           // 0x4a9bc0 (srvgame.cpp)
 void ServerFireMsg(SVRPLAYER *pl, char *msg);                           // 0x499db0
 void ServerChatMsg(SVRPLAYER *pl, char *msg);                           // 0x49a370
+void ServerJoinMsg(SVRPLAYER *pl, int *msg);                            // 0x4993f0
 void CheckCrcs(SVRPLAYER *pl, char *msg);                              // 0x4b3fc0
 void CountTeams(void);                                                 // 0x4af6e0
 void WritePuntLog(void);                                               // 0x4af9b0

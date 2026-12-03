@@ -151,6 +151,229 @@ inline void SendToPlayer(SVRPLAYER *pl, int type, void *end)
     ServerSend(type, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// The application side of the network library (netlib.h, which this file
+// cannot include, as srvgame.cpp).
+class NetAPI {
+public:
+    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
+};
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
+extern int g_9e0644;                                         // 0x9e0644, the names are coded
+extern int g_9e0648;                                         // 0x9e0648, the key of the code of the names
+extern int g_625530;                                         // 0x625530, the version of the protocol
+extern int g_9ed5e0;                                         // 0x9ed5e0
+extern unsigned int g_9dda44;                                // 0x9dda44, a random key (srvgame.cpp)
+extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
+extern "C" {
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+}
+
+// The code of the name of a player (8 digits) in out.
+static inline void NameCode(char *name, char *out)
+{
+    unsigned int v;
+    int n;
+    int i;
+
+    if (name && out) {
+        n = strlen(name);
+        v = name[0];
+        for (i = 1; i < n; i++)
+            v += name[i - 1] * name[i];
+        v += n + g_9e0648;
+        for (i = 0; i < 8; i++) {
+            v = (v << 4 | v >> 28) ^ 1;
+            out[i] = abs((int)v % 10) + '0';
+        }
+        out[8] = 0;
+    }
+}
+
+// 0x4993f0: the join of the player pl (msg: the kind, the version, the
+// protocol, the CRCs, the key, the PCC, the PV): its checks (the version,
+// the password, the key of the server, the code of the name, the banned
+// addresses and names); a player that is denied entry gets the reason
+// (message 0x1a, a line to the report); else its state is 2 and its
+// network statistics start (message 0x66).
+// near: written from the decompilation.
+void ServerJoinMsg(SVRPLAYER *pl, int *msg)
+{
+    int kind, ver, proto, crc, len, key, sk;
+    int r;
+    int i;
+    int *p;
+    char *s;
+    SVRPLAYER *q;
+    unsigned int addr;
+    unsigned short port;
+    int tag;
+    char code[12];
+    char line[0x80];
+
+    if (pl->state != 1)
+        return;
+    kind = msg[0];
+    ver = msg[1];
+    proto = msg[2];
+    crc = msg[3];
+    len = msg[4];
+    key = msg[5];
+    sk = msg[6];
+    s = (char *)(msg + 10);
+    p = (int *)(s + strlen(s) + 1 + 4);
+    StrCopy(pl->pcc, s, 8);
+    tag = p[-1];
+    pl->unknown7c = p[0];
+    StrCopy(pl->pv, (char *)(p + 1), 0x20);
+    if (pl->state != 1)
+        return;
+    pl->unknownaddd4 = crc;
+    r = 1;
+    *(int *)((char *)pl + 0xaddd8) = len;
+    pl->unknownaddc8 = kind;
+    *(int *)((char *)pl + 0xaddcc) = ver;
+    *(int *)((char *)pl + 0xaddd0) = proto;
+    *(int *)((char *)pl + 0xadddc) = key;
+    if (proto != 1)
+        r = -2;
+    if (ver < 1)
+        r = -2;
+    else if (ver > 1)
+        r = -5;
+    if (kind == 2)
+        r = -6;
+    else if (pl->unknownb0 == 2)
+        r = -0x16;
+    else if (pl->unknownb0 == 1)
+        r = -7;
+    else if (g_ReportOn)
+        r = -9;
+    if (len != 0x3b || key != g_625530)
+        r = -2;
+    if (tag != 0xb0)
+        r = -2;
+    if (g_9f218c == 1 && sk != (int)g_9dda44)
+        r = -4;
+    else if (pl->id < 0 || pl->id >= g_Server->count || !(q = &g_Server->players[pl->id]) || !q->used)
+        r = -7;
+    else {
+        if (g_9e0644)
+            NameCode(q->name, code);
+        if (strcmp(code, q->joinname))
+            r = -7;
+        else if ((g_9f218c == 2 || g_9f218c == 4 || g_9f218c == 1) && r == 1) {
+            addr = 0;
+            port = 0;
+            g_NetAPI.GetPlayerAddrPort(pl->netid, (int *)&addr, &port);
+            for (i = 0; i < g_Addr.count; i++)
+                if (addr == g_Addr.addrs[i])
+                    r = -8;
+            for (i = 0; i < g_Addr.count; i++)
+                if (!strcmp(g_Addr.names[i], pl->name))
+                    r = -8;
+        }
+    }
+    pl->unknownada7c[0] = 0;
+    pl->unknownada7c[1] = 0;
+    pl->unknownada7c[2] = 0;
+    pl->unknownada7c[3] = 0;
+    if (kind == 1)
+        r = 1;
+    if (pl->joincheck && r == 1) {
+        if (pl->joincheck == 1)
+            r = -0x13;
+        else if (pl->joincheck == 2)
+            r = -0x14;
+    }
+    if (!pl)
+        r = -0x12;
+    switch (r) {
+    case 0:
+    case 1:
+        line[0] = 0;
+        goto done;
+    case -0x15:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV36", "was denied entry because the connection between you and the server did not meet the servers minimum specifications."));
+        break;
+    case -0x14:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV32", "was denied entry because client has been banned from this server."));
+        break;
+    case -0x13:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV35", "was denied entry because NovaWorld login credentials are absent, expired, or invalid."));
+        break;
+    case -0x12:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV34", "was denied entry due to incompatible weapon configuration.."));
+        break;
+    case -9:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV33", "was denied entry because game is closed."));
+        break;
+    case -8:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV32", "was denied entry because client has been banned from this server."));
+        break;
+    case -7:
+        sprintf(line, "%s %s (%s)", pl->name, MenuTextDefault("Server", "STRSRV31", "was denied entry because client provided incorrect team password."), pl->joinname);
+        break;
+    case -6:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV30", "was denied entry because client is incompatible with server."));
+        break;
+    case -5:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV29", "was denied entry because client has a newer version."), ver);
+        break;
+    case -4:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV28", "was denied entry because client provided incorrect key."), sk);
+        break;
+    case -3:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV27", "was denied entry because demo time has expired."));
+        break;
+    case -2:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV26", "was denied entry because client has an older version."), ver);
+        break;
+    }
+    if (line[0])
+        Report(line, 0xff0000, 0x3a2);
+done:
+    if (r != 1) {
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = BuildPlayerPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), r, pl);
+        ServerSend(0x1a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        SetPlayerState(pl, -1);
+        return;
+    }
+    SetPlayerState(pl, 2);
+    pl->unknownaee30 = 0;
+    pl->frames = 0;
+    pl->movetime = 0;
+    *(short *)((char *)pl + 0xaee86) = 0;
+    pl->stats.count8 = 0;
+    pl->stats.countc = 0;
+    pl->stats.count10 = 0;
+    pl->stats.count = 0;
+    pl->stats.min = 0;
+    pl->stats.max = 0;
+    pl->stats.rate8 = 0;
+    pl->stats.ratec = 0;
+    pl->stats.rate10 = 0;
+    pl->stats.rate = 0;
+    pl->stats.mid = 0;
+    if (!pl->stats.recs) {
+        pl->stats.recs = (NETREC *)malloc(0x2000);
+        if (!pl->stats.recs)
+            pl->stats.maxrecs = 0;
+        else
+            pl->stats.maxrecs = 0x200;
+    }
+    pl->stats.nrecs = 0;
+    pl->stats.start = GetTickCount();
+    *(int *)((char *)pl + 0xaee80) = 0;
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)pl, g_9ed5e0, 0x200, 0x100);
+    ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    pl->stats.count8 += 0x200;
+    pl->stats.count10++;
+}
+
 // 0x499c50: the player waits (state 4).
 void ServerPlayerWait(SVRPLAYER *pl)
 {
@@ -2426,13 +2649,6 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
     }
 }
 
-// The application side of the network library (netlib.h, which this file
-// cannot include, as srvgame.cpp).
-class NetAPI {
-public:
-    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
-};
-extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 extern int g_ReportColor;                                    // 0x9f3660, a color
 
