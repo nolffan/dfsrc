@@ -486,7 +486,9 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 #define g_683f10 g_NumObjects
 #define g_683f14 g_NumObjects2
 #define g_70dddc g_NumObjectsB
-extern int g_683f10, g_683f14, g_70dddc, g_b7fe58;
+extern int g_683f10, g_683f14, g_70dddc;
+extern float g_FogEnd;                                       // 0xb7fe58 (texcache.cpp)
+#define g_b7fe58 (*(int *)&g_FogEnd)                         // the bits of the float
 extern float g_FogStart;                                     // 0xb808c0 (texcache.cpp)
 
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
