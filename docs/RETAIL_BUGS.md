@@ -566,6 +566,11 @@ Sources: `src/dfbhd/`.
   animations have points, the blend reads the second point `numbones`
   points after the local variable (stack data), not the local variable.
 
+* `ParseAmmoDef` (0x40f860, `ammodef.cpp`): with the "debug" level of
+  messages, the message "loaded" at the "end" of a definition gives the
+  name of the definition after the pointer to the definition is set to 0
+  (the address 0xa0). `sprintf` then reads that address.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
