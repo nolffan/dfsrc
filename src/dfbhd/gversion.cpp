@@ -16,6 +16,8 @@ extern float g_Gamma;               // 0x65bc48 (glib.cpp)
 extern D3DGAMMARAMP g_GammaRamp;    // 0xe948b0 (glib.cpp)
 extern int g_Stat[10];              // 0xe94eb0 (glib.cpp)
 
+GEMPTY g_GVersionUnknown;           // (0x5aafe0): its initialiser is only `ret`
+
 // 0x5aaff0
 void Ghw_Log(const char *msg)
 {

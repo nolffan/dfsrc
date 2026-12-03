@@ -17,12 +17,18 @@
 // DIFFUSE, SPECULAR, TEX2; 0x28 bytes).
 #define GVERTEX_FVF 0x2c4
 
-struct GVERTEX {
+// The fields of a vertex. Retail's static arrays of vertices have no
+// destructor (gtexture.cpp has no initialiser for its array), but its static
+// local vertices have an empty one (vshaders.cpp): GVERTEX.
+struct GVERTEXDATA {
     float x, y, z, rhw;
     DWORD diffuse;
     DWORD specular;
     float u0, v0;
     float u1, v1;
+};
+
+struct GVERTEX : GVERTEXDATA {
     ~GVERTEX() {}
 };
 
@@ -46,6 +52,14 @@ struct GFOG {
 // constructor calls one and has no unwind state.
 extern "C" void Ghw_StatSub(int which, int n);                  // 0x5abcb0
 extern "C" void Ghw_StatAdd(int which, int n);                  // 0x5abce0
+
+// A global of a class with an empty inline constructor: its initialiser
+// is only `ret`. The classes of these globals are not known (glib.cpp,
+// gversion.cpp, gpermute.cpp, gtexture.cpp).
+struct GEMPTY {
+    int unknown00;
+    GEMPTY() {}
+};
 
 class GObject {
 public:

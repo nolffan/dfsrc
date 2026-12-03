@@ -42,6 +42,11 @@ extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_SatchelBoom;                               // 0xa05348 (weapon.cpp)
+extern AMMODEF *g_ClaymoreShrapnel;                          // 0xa05354 (weapon.cpp)
+extern AMMODEF *g_ClaymoreKillZone;                          // 0xa05358 (weapon.cpp)
+
+int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50 (dlgitems.cpp)
+void ClymUpdate(OBJECT *obj, int event, int arg);
 
 // A round that is made (0x2c bytes; client.h's SHOTREQ, mapfile.cpp).
 struct ROUNDREQ {
@@ -83,6 +88,43 @@ inline void SatchelBlast(OBJECT *obj)
     imp.flags = 0xc0000200;
     imp.unknown18 = (int)obj;
     AmmoEffect(g_SatchelBoom, 4, &imp);
+}
+
+// A round of def from obj (as the one of SatchelBlast).
+inline void ChargeRound(OBJECT *obj, AMMODEF *def, int id)
+{
+    ROUNDREQ r;
+
+    memset(&r, 0, sizeof(r));
+    r.pl = &obj->place;
+    r.obj = OBJPTR(obj, 0x134);
+    r.id = def - g_AmmoDefs;
+    r.def = 0;
+    r.bar = 0;
+    r.c = 0;
+    r.unknown18 = id;
+    r.unknown1c = 0;
+    r.unknown20 = 0;
+    r.unknown24 = 0;
+    r.d = 0;
+    Unknown48e2c0(&r);
+}
+
+// The blast of a claymore at obj: its two rounds and its effect.
+inline void ClaymoreBlast(OBJECT *obj)
+{
+    IMPACT imp;
+    int id;
+
+    id = FIELD(obj, 0x15e, unsigned short);
+    ChargeRound(obj, g_ClaymoreShrapnel, id);
+    ChargeRound(obj, g_ClaymoreKillZone, id);
+    imp.unknown00 = 0;
+    imp.unknown04 = 0;
+    imp.pos = obj->pos;
+    imp.flags = 0xc0000200;
+    imp.unknown18 = (int)obj;
+    AmmoEffect(g_ClaymoreKillZone, 4, &imp);
 }
 
 int g_FlareSide = -1;                                        // 0x6431f8
@@ -168,6 +210,32 @@ void SchlUpdate(OBJECT *obj, int event, int arg)
         if (g_Multiplayer)
             Destroyed(obj, 0);
         FreeObject(obj);
+    }
+}
+
+// 0x4d0440: the frame of a claymore: it goes off (the server: when it is
+// destroyed or an enemy is in its range and view; else at the event 4).
+void ClymUpdate(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *def;
+    int seen;
+
+    seen = 0;
+    def = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    if (!g_Replay) {
+        if (event == 4) {
+            ClaymoreBlast(obj);
+            FreeObject(obj);
+        }
+    } else {
+        if (EnemyInView(obj, def->unknown44, def->unknown4c))
+            seen = 1;
+        if (obj->health <= 0 || seen) {
+            ClaymoreBlast(obj);
+            if (g_Multiplayer)
+                Destroyed(obj, 0);
+            FreeObject(obj);
+        }
     }
 }
 

@@ -44,8 +44,8 @@ int g_GateOptions[11];                  /* 0xf664e0 */
 #define GATE_ERR(e) { e, #e }
 
 /* 0x5b8cd0 (near: retail saves ebx, esi and edi before the first test;
-   registers): copies the first line of s (at most size - 1 characters) to
-   line; *next is the start of the next line. The length, or -1. */
+ * registers): copies the first line of s (at most size - 1 characters) to
+ * line; *next is the start of the next line. The length, or -1. */
 int gate_ReadLine(char *s, char **next, char *line, int size)
 {
     char *p;
@@ -81,7 +81,7 @@ int gate_ReadLine(char *s, char **next, char *line, int size)
 }
 
 /* 0x5b8d60 (near: registers): splits s into words (a word in quotes can have spaces) in
-   buf; argv gets the start of each word. The number of words. */
+ * buf; argv gets the start of each word. The number of words. */
 int gate_Tokenize(char *s, char *buf, char **argv)
 {
     char *p;
@@ -453,8 +453,8 @@ void gate_Shutdown(void)
 }
 
 /* 0x5b96f0: the thread of a request: sends the text (coded) to the
-   server again after each interval until a reply comes, the time-out
-   passes or the request is stopped. */
+ * server again after each interval until a reply comes, the time-out
+ * passes or the request is stopped. */
 void gate_Thread(void *arg)
 {
     GATEREQ *req;
@@ -509,8 +509,8 @@ void gate_Thread(void *arg)
 }
 
 /* 0x5b9870 (near: registers; retail keeps 0 in esi and 1 in ebp): a new request: the text to send to host:port, the interval
-   between the sends and the time-out (ms), the first local port to try
-   (at least 0x1000). */
+ * between the sends and the time-out (ms), the first local port to try
+ * (at least 0x1000). */
 GATEREQ *gate_Open(char *host, int port, char *text, int interval, int timeout, int localport)
 {
     GATESOCK *sock;
@@ -701,7 +701,7 @@ void gate_FreeReply(char *p)
 }
 
 /* 0x5b9de0: the value of the line "VAR name value" of a reply: type 0 a
-   text (out is size bytes), 1 a constant, 2 an IP address. */
+ * text (out is size bytes), 1 a constant, 2 an IP address. */
 int gate_GetVar(char *reply, char *name, int type, void *out, int size)
 {
     char *next;
@@ -896,10 +896,10 @@ void gate_SockError(void)
 
 
 /* 0x5ba000 (near: registers; retail counts down in ebp and copies with
-   the offset dst - src, as socket_Send): the datagram of len bytes of src in dst (*size bytes): a
-   header of 4 bytes (the CRC; from 32 bytes it is hidden in the low bits
-   of the first 32 bytes, and the header has those bits). *size gets the
-   size of the datagram. */
+ * the offset dst - src, as socket_Send): the datagram of len bytes of src in dst (*size bytes): a
+ * header of 4 bytes (the CRC; from 32 bytes it is hidden in the low bits
+ * of the first 32 bytes, and the header has those bits). *size gets the
+ * size of the datagram. */
 int gate_Pack(unsigned char *src, int len, unsigned char *dst, int *size)
 {
     unsigned char *p;
@@ -942,8 +942,8 @@ int gate_Pack(unsigned char *src, int len, unsigned char *dst, int *size)
 }
 
 /* 0x5ba0c0 (near: ours is 41 bytes longer, as socket_Receive): checks a datagram (n bytes; a header of 4 bytes, or of p[9]
-   bytes if the first 4 are 0) and copies its data to dst (*size bytes).
-   *size gets the size of the data. */
+ * bytes if the first 4 are 0) and copies its data to dst (*size bytes).
+ * *size gets the size of the data. */
 int gate_Unpack(unsigned char *p, int n, unsigned char *dst, int *size)
 {
     int hdr;
@@ -1034,7 +1034,7 @@ int gate_Unpack(unsigned char *p, int n, unsigned char *dst, int *size)
 }
 
 /* 0x5ba290 (near: retail has 0x194 bytes of locals, WSADATA is 0x190):
-   starts Winsock 1.1. */
+ * starts Winsock 1.1. */
 int gate_Startup(void)
 {
     WSADATA wsa;
@@ -1057,10 +1057,10 @@ void gate_Cleanup(void)
 }
 
 /* 0x5ba2f0 (near: retail keeps 0 in ebp and the options search and
-   user in memory): a new UDP socket (not blocking). opts is a list of pairs
-   (option, value) that ends with 0: GATEOPT_PORT, GATEOPT_SNDBUF,
-   GATEOPT_RCVBUF, GATEOPT_BROADCAST, GATEOPT_SEARCH (from the port & 0xfff,
-   try each 0x1000th port), GATEOPT_USER. */
+ * user in memory): a new UDP socket (not blocking). opts is a list of pairs
+ * (option, value) that ends with 0: GATEOPT_PORT, GATEOPT_SNDBUF,
+ * GATEOPT_RCVBUF, GATEOPT_BROADCAST, GATEOPT_SEARCH (from the port & 0xfff,
+ * try each 0x1000th port), GATEOPT_USER. */
 GATESOCK *gate_SockOpen(int *opts)
 {
     GATESOCK *sock;
@@ -1212,7 +1212,7 @@ int gate_SendTo(GATESOCK *sock, unsigned long addr, int port, char *buf, int len
 }
 
 /* 0x5ba670: receives a datagram in buf (*len bytes): 0, -2 if none
-   waits, -1 on an error. */
+ * waits, -1 on an error. */
 int gate_RecvFrom(GATESOCK *sock, unsigned long *addr, int *port, char *buf, int *len)
 {
     struct sockaddr_in sa;

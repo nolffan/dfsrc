@@ -9,6 +9,9 @@
 #include <d3dx8.h>
 #include "glib.h"
 
+GEMPTY g_GTexUnknown1;              // (0x5b6e00): the initialisers are only `ret`
+GEMPTY g_GTexUnknown2;              // (0x5b6e10)
+GEMPTY g_GTexUnknown3;              // (0x5b6e20)
 int g_MaxTexHeight;                 // 0xecd81c
 int g_MaxTexWidth;                  // 0xecd820
 GTexture *g_TexList;                // 0xecd824
@@ -280,7 +283,8 @@ struct GCLIPRECT { float left, top, right, bottom; };
 // The same bits (an exact compare of two floats).
 #define SAME(a, b) (*(DWORD *)&(a) == *(DWORD *)&(b))
 
-static GVERTEX s_ClipVerts[32];     // 0xecd0e8: the vertices of the clip
+static GVERTEXDATA s_ClipVerts0[32]; // 0xecd0e8: the vertices of the clip
+#define s_ClipVerts ((GVERTEX *)s_ClipVerts0)
 static WORD s_ClipIdxB[8];          // 0xecd5e8
 static WORD s_ClipIdxA[8];          // 0xecd5f8
 

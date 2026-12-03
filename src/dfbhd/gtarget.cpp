@@ -382,6 +382,17 @@ void GTarget_SetTexture(GTarget *t, int stage)
     g_Ghw.m_pDevice->SetTexture(stage, t->m_pTex);
 }
 
+// An object class with an empty destructor (not known: nothing calls it).
+class GUnknownObject : public GObject {
+public:
+    ~GUnknownObject();
+};
+
+// 0x5b5a70: nothing calls it.
+GUnknownObject::~GUnknownObject()
+{
+}
+
 // 0x5b5a80
 GEnvCube::GEnvCube(int size, int unused, int bits) : GObject(4)
 {

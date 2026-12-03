@@ -1211,6 +1211,7 @@ int g_Unknowna033c0;                                         // 0xa033c0 (cinema
 
 extern "C" {
 void SetGameMenu(MENUREC *rec);
+char *CurrentMenu(void);
 MENUREC *MenuBack(char *name);
 void key_Flush(void);                                        // 0x56a390
 int TakeA03390(void);
@@ -1240,6 +1241,12 @@ void SetGameMenu(MENUREC *rec)
     g_Menus.rec[g_Menus.top].unknown2c = rec->unknown2c;
     g_Menus.rec[g_Menus.top].unknown30 = rec->unknown30;
     strcpy(g_Menus.rec[g_Menus.top].next, rec->next);
+}
+
+// 0x4bf250: the record that SetGameMenu set last (its name is first).
+char *CurrentMenu(void)
+{
+    return (char *)g_a02254;
 }
 
 // 0x4bf260: the menus go back to the screen name (to the last one
