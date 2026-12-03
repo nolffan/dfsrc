@@ -2781,97 +2781,23 @@ void SoldierUpdate2(OBJECT *obj)
     OBJECT *o;
     int i;
     int a;
-    int b;
     int sn;
     int cs;
-    int dx;
-    int dy;
-    int dz;
-    int pitch;
-    int roll;
-    OBJECT *c;
-    int dyaw;
-    int dpitch;
-    int droll;
-    int rx;
-    int ry;
-    int rz;
     int t;
-    int sy;
-    int cy;
-    int sp;
-    int cp;
-    int sr;
-    int cr;
-    int k;
-    int sx;
-    int len;
-    int yaw0;
-    int busy;
-    int *tb;
-    int tdist;
-    int anim;
-    char mode;
-    int d;
-    int last;
-    int stop;
-    int seats;
-    int r;
-    int half;
-    int syaw;
-    char stage;
-    int p6;
-    int p5;
-    char side;
-    int q;
-    int lim;
-    int range;
-    OBJECT *tg;
-    OBJECT *tgt;
-    VECTOR *tpos;
-    int td;
-    OBJECT *aimobj;
-    int ex;
-    int ey;
-    int ax;
-    int ay;
-    int yaw;
     int h;
-    int found;
-    int cur;
-    int was1, was2, was3, was4, was55;
-    int is1, is2, is3, is4, is55;
-    int now;
-    int turn;
-    int cnt;
-    int n;
-    int adx;
-    int ady;
-    int adz;
-    int dir90, dirm90, dir180, dir45, dirm45, dir135, dirm135;
-    int best;
-    int score;
-    int j;
-    int ez;
-    int lat;
     int e;
     int m;
+    int r;
+    int dz;
+    int ez;
+    int lat;
     int oldz;
     int lvl;
-    VECTOR pt;
-    VECTOR dest;
-    VECTOR from;
-    VECTOR tp;
+    int *tb;
     VECTOR wall;
-    VECTOR eyepos;
     int state[5];
-    char name[4];
-    char used[0x20];
-    PLACE eye;
     PLACE shot;
     PARTICLE p;
-    FMATRIX ma;
-    FMATRIX mb;
     FMATRIX mats[64];
 
     phase = g_Frame + obj->pathid * 36;
@@ -2952,6 +2878,11 @@ void SoldierUpdate2(OBJECT *obj)
         RemoveBrain(obj);
     }
     if (obj->flags & 4) {
+        int dx;
+        int dy;
+        FMATRIX ma;
+        FMATRIX mb;
+
         info->flags &= ~2;
         o = FIELD(obj, 0x1ec, OBJECT *);
         if (o && o->used && !(o->flags & 4) && tbl[0x6e] != tbl[0]) {
@@ -3041,32 +2972,37 @@ void SoldierUpdate2(OBJECT *obj)
     // The tilt of the body to the ground.
     if (((def->flags & 0x200) || (obj->flags & 4) || obj->unknown164 == 0x53 || obj->unknown164 == 0x54)
         && !(obj->flags & 0x422000)) {
+        int dx;
+        int dy;
+        int pitch;
+        int roll;
+
         if (!(phase & 7)) {
             if ((obj->flags & 4) && (obj->flags & 0x2000)) {
-                a = 0x20 - (phase & 0x3f);
-                a = (a << 24) - a;
-                b = 0x20 - (((unsigned int)phase >> 6) - phase & 0x3f);
-                b = (b << 24) - b;
-                FIELD(obj, 0x18c, int) = a + b;
+                pitch = 0x20 - (phase & 0x3f);
+                pitch = (pitch << 24) - pitch;
+                roll = 0x20 - (((unsigned int)phase >> 6) - phase & 0x3f);
+                roll = (roll << 24) - roll;
+                FIELD(obj, 0x18c, int) = pitch + roll;
                 SOLDIERDATA(obj)->unknown1a4 = obj->wantyaw;
                 SOLDIERDATA(obj)->unknown208 = 0;
-                FIELD(obj, 0x64, int) += (a - FIELD(obj, 0x64, int) + 4) >> 3;
-                obj->roll += (b - obj->roll + 4) >> 3;
-                obj->wantyaw += b >> 2;
+                FIELD(obj, 0x64, int) += (pitch - FIELD(obj, 0x64, int) + 4) >> 3;
+                obj->roll += (roll - obj->roll + 4) >> 3;
+                obj->wantyaw += roll >> 2;
             } else {
                 SinCos(obj->yaw, &sn, &cs);
                 dx = FixedMul22(0x5800, sn);
                 dy = FixedMul22(0x5800, cs);
-                pitch = (HeightAt(obj, dy, dx, 0x4000, 0x1000, 1)
-                         - HeightAt(obj, -dy, -dx, 0x4000, 0x1000, 1)) << 14;
+                h = HeightAt(obj, dy, dx, 0x4000, 0x1000, 1);
+                pitch = (h - HeightAt(obj, -dy, -dx, 0x4000, 0x1000, 1)) << 14;
                 if (pitch > 0x271c71a0)
                     pitch = 0x271c71a0;
                 else if (pitch < (int)0xd8e38e60)
                     pitch = 0xd8e38e60;
                 dx >>= 2;
                 dy >>= 2;
-                roll = (HeightAt(obj, -dx, dy, 0x4000, 0x1000, 1)
-                        - HeightAt(obj, dx, -dy, 0x4000, 0x1000, 1)) << 16;
+                h = HeightAt(obj, -dx, dy, 0x4000, 0x1000, 1);
+                roll = (h - HeightAt(obj, dx, -dy, 0x4000, 0x1000, 1)) << 16;
                 if (roll > 0x271c71a0)
                     roll = 0x271c71a0;
                 else if (roll < (int)0xd8e38e60)
@@ -3104,6 +3040,9 @@ void SoldierUpdate2(OBJECT *obj)
     // The seat that it goes to.
     o = (OBJECT *)obj->unknown1e0;
     if (o && FIELD(obj, 0x20c, char) && o->def) {
+        OBJECT *c;
+        VECTOR pt;
+
         if (o->def->flags & 0x1000) {
             c = FIELD(o, 0x34, OBJECT *);
             UserPointPlace(o, "attach", &pt, 0);
@@ -3123,8 +3062,25 @@ void SoldierUpdate2(OBJECT *obj)
     }
 
     // The carrier that it stands on.
-    c = obj->carrier;
-    if (c) {
+    if (obj->carrier) {
+        OBJECT *c;
+        int dyaw;
+        int dpitch;
+        int droll;
+        int rx;
+        int ry;
+        int rz;
+        int sy;
+        int cy;
+        int sp;
+        int cp;
+        int sr;
+        int cr;
+        int x1, x2, x3, x4;
+        int y1, y2, y3, y4;
+        int z1, z2, z3, z4, z5;
+
+        c = obj->carrier;
         dyaw = c->yaw - FIELD(c, 0x60, int);
         dpitch = c->pitch - FIELD(c, 0x64, int);
         droll = c->roll - FIELD(c, 0x68, int);
@@ -3141,30 +3097,25 @@ void SoldierUpdate2(OBJECT *obj)
             sy = -sy;
             sp = -sp;
             sr = -sr;
-            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
-            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
-            rx = t;
-            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
-            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
-            rx = t;
-            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
-            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
-            ry = t;
+            x1 = FixedMul22(cy, rx) - FixedMul22(sy, ry);
+            y1 = FixedMul22(sy, rx) + FixedMul22(cy, ry);
+            z1 = rz;
+            x2 = FixedMul22(cp, x1) - FixedMul22(sp, z1);
+            z2 = FixedMul22(sp, x1) + FixedMul22(cp, z1);
+            y2 = FixedMul22(cr, y1) - FixedMul22(sr, z2);
+            z3 = FixedMul22(sr, y1) + FixedMul22(cr, z2);
             SinCos2(c->roll, &sr, &cr);
             SinCos2(c->pitch, &sp, &cp);
             SinCos2(c->yaw, &sy, &cy);
-            t = FixedMul22(cr, ry) - FixedMul22(sr, rz);
-            rz = FixedMul22(sr, ry) + FixedMul22(cr, rz);
-            ry = t;
-            t = FixedMul22(cp, rx) - FixedMul22(sp, rz);
-            rz = FixedMul22(sp, rx) + FixedMul22(cp, rz);
-            rx = t;
-            t = FixedMul22(cy, rx) - FixedMul22(sy, ry);
-            ry = FixedMul22(sy, rx) + FixedMul22(cy, ry);
-            rx = t;
-            obj->pos.x = (rx >> 8) + c->pos.x;
-            obj->pos.y = (ry >> 8) + c->pos.y;
-            obj->pos.z = (rz >> 8) + c->pos.z;
+            y3 = FixedMul22(cr, y2) - FixedMul22(sr, z3);
+            z4 = FixedMul22(sr, y2) + FixedMul22(cr, z3);
+            x3 = FixedMul22(cp, x2) - FixedMul22(sp, z4);
+            z5 = FixedMul22(sp, x2) + FixedMul22(cp, z4);
+            x4 = FixedMul22(cy, x3) - FixedMul22(sy, y3);
+            y4 = FixedMul22(sy, x3) + FixedMul22(cy, y3);
+            obj->pos.x = (x4 >> 8) + c->pos.x;
+            obj->pos.y = (y4 >> 8) + c->pos.y;
+            obj->pos.z = (z5 >> 8) + c->pos.z;
             obj->yaw += dyaw;
             FIELD(obj, 0x60, int) += dyaw;
             obj->wantyaw += dyaw;
@@ -3181,6 +3132,11 @@ void SoldierUpdate2(OBJECT *obj)
             FIELD(obj, 0x18c, int) += t;
         }
     } else if (!(obj->flags & 0x422010)) {
+        int sx;
+        int sy;
+        int k;
+        int len;
+
         sx = 0;
         sy = 0;
         k = 0x66640;
@@ -3202,1220 +3158,1276 @@ void SoldierUpdate2(OBJECT *obj)
 
     // The AI: the target, the path, the animation (each 16 frames).
     if (!(phase & 0xf) && g_Replay && !(obj->flags & 4) && FIELD(obj, 0x27c, int)) {
+        int yaw0;
+        int busy;
+        int tdist;
+        int anim;
+        char mode;
+        int d;
+        int last;
+        int stop;
+        int seats;
+        int half;
+        int syaw;
+        char stage;
+        int p6;
+        int p5;
+        char side;
+        int q;
+        int lim;
+        int range;
+        OBJECT *tg;
+        OBJECT *tgt;
+        VECTOR *tpos;
+        int td;
+        OBJECT *aimobj;
+        int k;
+        int ex;
+        int ey;
+        int ax;
+        int ay;
+        int dx;
+        int dy;
+        int yaw;
+        int found;
+        int cur;
+        int was1, was2, was3, was4, was55;
+        int is1, is2, is3, is4, is55;
+        int now;
+        int turn;
+        int cnt;
+        int n;
+        int adx;
+        int ady;
+        int adz;
+        int dir90, dirm90, dir180, dir45, dirm45, dir135, dirm135;
+        int best;
+        int score;
+        int j;
+        VECTOR pt;
+        VECTOR dest;
+        VECTOR from;
+        VECTOR tp;
+        VECTOR eyepos;
+        char name[4];
+        char used[0x20];
+        PLACE eye;
+        FMATRIX mb;
+
         yaw0 = obj->wantyaw;
         FIELD(obj, 0x18c, int) = (obj->pathid << 27) >> 4;
         busy = FIELD(obj, 0x213, unsigned char);
         if ((info->flags & 0x40000) || !(obj->flags & 0x2000)) {
-        tb = FIELD(FIELD(obj, 0x27c, char *), 0x48, int *);
-        tdist = 0x3e80000;
-        anim = 1;
-        mode = 0;
-        d = 0;
-        last = 0;
-        stop = 0xa0000;
-        if (FIELD(obj, 0xfc, int))
-            FIELD(obj, 0xfc, int)--;
-        if (info->path == 0x7e) {
-            mode = 3;
-            d = 0xa0000;
+            tb = FIELD(FIELD(obj, 0x27c, char *), 0x48, int *);
+            tdist = 0x3e80000;
+            anim = 1;
+            mode = 0;
+            d = 0;
+            last = 0;
             stop = 0xa0000;
-        } else if (info->path == 0x7f) {
-            // It follows the player.
-            obj->flags &= ~0x300000;
-            dest = g_PlayerState.player->pos;
-            dz = abs(dest.z - obj->pos.z) - 0x10000;
-            if (dz < 0)
-                dz = 0;
-            d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
-            mode = 3;
-            stop = 0x40000;
-            if (info->target == g_PlayerState.player) {
-                stop = FIELD(info, 0xa8, int);
-                if (stop < 0x40000)
-                    stop = 0x40000;
-            }
-            if (d < stop) {
-                mode = 0;
-                d = 0;
-            }
-        } else if (info->path == 0x7d) {
-            // It goes to the vehicle (the object with the path id info->node)
-            // and takes a free seat (the user points "E1".."E8").
-            obj->flags &= ~0x300000;
-            if (!info->goal || info->goal->pathid != info->node) {
-                info->goal = 0;
-                o = g_Objects;
-                for (i = 0; i < g_NumObjects; i++, o++) {
-                    if (o->pathid == info->node) {
-                        info->goal = o;
-                        break;
-                    }
+            if (FIELD(obj, 0xfc, int))
+                FIELD(obj, 0xfc, int)--;
+            if (info->path == 0x7e) {
+                mode = 3;
+                d = 0xa0000;
+                stop = 0xa0000;
+            } else if (info->path == 0x7f) {
+                // It follows the player.
+                obj->flags &= ~0x300000;
+                dest = g_PlayerState.player->pos;
+                dz = abs(dest.z - obj->pos.z) - 0x10000;
+                if (dz < 0)
+                    dz = 0;
+                d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
+                mode = 3;
+                stop = 0x40000;
+                if (info->target == g_PlayerState.player) {
+                    stop = FIELD(info, 0xa8, int);
+                    if (stop < 0x40000)
+                        stop = 0x40000;
                 }
-                if (!info->goal) {
-                    o = g_ObjectsB;
-                    for (i = 0; i < g_NumObjectsB; i++, o++) {
+                if (d < stop) {
+                    mode = 0;
+                    d = 0;
+                }
+            } else if (info->path == 0x7d) {
+                // It goes to the vehicle (the object with the path id info->node)
+                // and takes a free seat (the user points "E1".."E8").
+                obj->flags &= ~0x300000;
+                if (!info->goal || info->goal->pathid != info->node) {
+                    info->goal = 0;
+                    o = g_Objects;
+                    for (i = 0; i < g_NumObjects; i++, o++) {
                         if (o->pathid == info->node) {
                             info->goal = o;
                             break;
                         }
                     }
                     if (!info->goal) {
-                        o = g_Objects2;
-                        for (i = 0; i < g_NumObjects2; i++, o++) {
+                        o = g_ObjectsB;
+                        for (i = 0; i < g_NumObjectsB; i++, o++) {
                             if (o->pathid == info->node) {
                                 info->goal = o;
                                 break;
                             }
                         }
-                    }
-                    if (info->goal) {
-                        seats = 0;
-                        if (UserPointPlace(o, "E8", 0, 0))
-                            seats = 8;
-                        else if (UserPointPlace(o, "E7", 0, 0))
-                            seats = 7;
-                        else if (UserPointPlace(o, "E6", 0, 0))
-                            seats = 6;
-                        else if (UserPointPlace(o, "E5", 0, 0))
-                            seats = 5;
-                        else if (UserPointPlace(o, "E4", 0, 0))
-                            seats = 4;
-                        else if (UserPointPlace(o, "E3", 0, 0))
-                            seats = 3;
-                        else if (UserPointPlace(o, "E2", 0, 0))
-                            seats = 2;
-                        else if (UserPointPlace(o, "E1", 0, 0))
-                            seats = 1;
-                        FIELD(obj, 0x20a, char) = 1;
-                        if (seats > 1) {
-                            memset(&used[1], 0, seats);
-                            o = g_Objects;
-                            for (i = 0; i < g_NumObjects; i++, o++) {
-                                if (o->used && !(o->flags & 4) && o->info && o != obj
-                                    && ((o->info->node == info->node && o->info->path == 0x7d)
-                                        || o->carrier == info->goal)
-                                    && FIELD(o, 0x20a, unsigned char) < 0x20)
-                                    used[FIELD(o, 0x20a, unsigned char)] = 1;
-                            }
-                            for (i = seats; i > 0; i--) {
-                                if (!used[i])
-                                    FIELD(obj, 0x20a, char) = i;
-                            }
-                        }
-                    }
-                }
-            }
-            if (info->goal && info->goal->def) {
-                dest = info->goal->pos;
-                stop = info->goal->radius + 0x10000;
-                a = info->goal->def->category;
-                if (a == 1 || a == 6) {
-                    name[1] = FIELD(obj, 0x20a, char) + '0';
-                    name[2] = 0;
-                    if (UserPointPlace(info->goal, "UseGun", &pt, 0)) {
-                        dest = pt;
-                        stop = 0x10000;
-                    } else if (FIELD(obj, 0x209, unsigned char) <= 1) {
-                        name[0] = 'E';
-                        if (UserPointPlace(info->goal, name, &pt, 0)) {
-                            anim = 3;
-                            if (TBLANIM(tb, 0x77))
-                                anim = 0x77;
-                            dest = pt;
-                            FIELD(obj, 0x209, char) = 1;
-                            r = info->goal->radius + 0x10000;
-                            stop = 0xe000;
-                            if ((unsigned)Distance(abs(info->goal->pos.x - obj->pos.x),
-                                                   abs(info->goal->pos.y - obj->pos.y), 0) < (unsigned)r
-                                && !VisibleParts(obj, obj, &obj->pos, &dest, 0x4000, 1, 0)) {
-                                SinCos2(ANGLE2(obj->pos.y - info->goal->pos.y, obj->pos.x - info->goal->pos.x),
-                                        &sn, &stop);
-                                dest = info->goal->pos;
-                                dest.x += FixedMul22(stop, r);
-                                dest.y += FixedMul22(sn, r);
-                                half = r >> 1;
-                                dest.x += FixedMul22(sn, half);
-                                dest.y -= FixedMul22(stop, half);
-                                stop = 0;
-                            }
-                        }
-                    } else if (FIELD(obj, 0x209, unsigned char) <= 4) {
-                        name[0] = 'G';
-                        if (UserPointPlace(info->goal, name, &pt, 0)) {
-                            if (FIELD(obj, 0x209, char) == 2) {
-                                anim = 3;
-                                if (TBLANIM(tb, 0x77))
-                                    anim = 0x77;
-                            }
-                            dest = pt;
-                            stop = 0x10000;
-                            FIELD(obj, 0x209, char) = 4;
-                        } else {
-                            name[0] = 'S';
-                            if (UserPointPlace(info->goal, name, &pt, &syaw)) {
-                                stage = FIELD(obj, 0x209, char);
-                                if (stage == 2 || stage == 3) {
-                                    anim = 3;
-                                    if (TBLANIM(tb, 0x77))
-                                        anim = 0x77;
-                                    dest = pt;
-                                    stop = 0x19000;
-                                    if (stage == 2) {
-                                        FIELD(obj, 0x209, char) = 3;
-                                        name[0] = 'E';
-                                        if (UserPointPlace(info->goal, name, &pt, 0)) {
-                                            obj->pos.x += (pt.x - obj->pos.x) >> 3;
-                                            obj->pos.y += (pt.y - obj->pos.y) >> 3;
-                                        }
-                                    }
-                                } else {
-                                    FIELD(obj, 0x209, char) = 4;
-                                    obj->wantyaw = syaw;
-                                    yaw0 = syaw;
-                                    dest = obj->pos;
-                                    stop = 0x16000;
-                                    if (FIELD(obj, 0x209, char))
-                                        FIELD(obj, 0x209, char)--;
-                                    anim = 3;
-                                    if (TBLANIM(tb, 0x77))
-                                        anim = 0x77;
-                                    if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x3fffffc0) {
-                                        info->flags |= 2;
-                                        if (TBLANIM(tb, 0x55)) {
-                                            obj->unknown164 = 0x55;
-                                            anim = 0x55;
-                                        }
-                                        obj->unknown1e0 = (int)obj;
-                                        FIELD(obj, 0x1b4, VECTOR) = pt;
-                                    }
-                                    if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x2d82d80) {
-                                        obj->pos.x = pt.x;
-                                        obj->pos.y = pt.y;
-                                        if (obj->pos.z < pt.z)
-                                            obj->pos.z = pt.z;
-                                        obj->unknown1e0 = 0;
-                                    }
+                        if (!info->goal) {
+                            o = g_Objects2;
+                            for (i = 0; i < g_NumObjects2; i++, o++) {
+                                if (o->pathid == info->node) {
+                                    info->goal = o;
+                                    break;
                                 }
                             }
                         }
-                    } else if (FIELD(obj, 0x209, unsigned char) <= 6) {
-                        name[0] = 'H';
-                        if (UserPointPlace(info->goal, name, &pt, 0)) {
+                        if (info->goal) {
+                            seats = 0;
+                            if (UserPointPlace(o, "E8", 0, 0))
+                                seats = 8;
+                            else if (UserPointPlace(o, "E7", 0, 0))
+                                seats = 7;
+                            else if (UserPointPlace(o, "E6", 0, 0))
+                                seats = 6;
+                            else if (UserPointPlace(o, "E5", 0, 0))
+                                seats = 5;
+                            else if (UserPointPlace(o, "E4", 0, 0))
+                                seats = 4;
+                            else if (UserPointPlace(o, "E3", 0, 0))
+                                seats = 3;
+                            else if (UserPointPlace(o, "E2", 0, 0))
+                                seats = 2;
+                            else if (UserPointPlace(o, "E1", 0, 0))
+                                seats = 1;
+                            FIELD(obj, 0x20a, char) = 1;
+                            if (seats > 1) {
+                                memset(&used[1], 0, seats);
+                                o = g_Objects;
+                                for (i = 0; i < g_NumObjects; i++, o++) {
+                                    if (o->used && !(o->flags & 4) && o->info && o != obj
+                                        && ((o->info->node == info->node && o->info->path == 0x7d)
+                                            || o->carrier == info->goal)
+                                        && FIELD(o, 0x20a, unsigned char) < 0x20)
+                                        used[FIELD(o, 0x20a, unsigned char)] = 1;
+                                }
+                                for (i = seats; i > 0; i--) {
+                                    if (!used[i])
+                                        FIELD(obj, 0x20a, char) = i;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (info->goal && info->goal->def) {
+                    dest = info->goal->pos;
+                    stop = info->goal->radius + 0x10000;
+                    a = info->goal->def->category;
+                    if (a == 1 || a == 6) {
+                        name[1] = FIELD(obj, 0x20a, char) + '0';
+                        name[2] = 0;
+                        if (UserPointPlace(info->goal, "UseGun", &pt, 0)) {
                             dest = pt;
                             stop = 0x10000;
-                            FIELD(obj, 0x209, char) = 6;
-                        }
-                    } else {
-                        dest = obj->pos;
-                        stop = 0x10000;
-                        if (FIELD(obj, 0x209, char))
-                            FIELD(obj, 0x209, char)--;
-                    }
-                }
-                dz = abs(dest.z - obj->pos.z) - 0x10000;
-                if (dz < 0)
-                    dz = 0;
-                d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
-                mode = 3;
-                last = 1;
-                if (obj->pathid == 0x2ee0) {
-                    FIELD(obj, 0x18c, int) = 0;
-                    stop = 0x14000;
-                    if (info->goal->pathid == 0x2af8) {
-                        if (d > 0x40000) {
-                            SinCos2(info->goal->yaw - 0x3fffffc0, &sn, &cs);
-                            if (d > 0x80000) {
-                                dest.x += FixedMul22(cs, 0x40000);
-                                dest.y += FixedMul22(sn, 0x40000);
-                                dest.z -= 0x28000;
-                            } else {
-                                dest.x += FixedMul22(cs, 0x20000);
-                                dest.y += FixedMul22(sn, 0x20000);
-                            }
-                        } else {
-                            SinCos2(info->goal->yaw + 0x3fffffc0, &sn, &cs);
-                            dest.x += FixedMul22(cs, 0xc000);
-                            dest.y += FixedMul22(sn, 0xc000);
-                            dest.z -= 0x1c000;
-                            d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
-                                                   abs(dest.z - obj->pos.z) >> 3);
-                            stop = 0x14000;
-                        }
-                    } else {
-                        BoneMatrices(mats, info->goal, 0, 0, &mb);
-                        dest.x = (int)(mb.m[14] * 65536.0f);
-                        dest.y = (int)(mb.m[12] * -65536.0f);
-                        d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
-                                               abs(dest.z - obj->pos.z) >> 3);
-                        stop = 0x6000;
-                    }
-                }
-                if (obj->pathid == 0x2ee1) {
-                    stop = 0x10000;
-                    if (info->goal->pathid == 0x2af8) {
-                        if (d > 0x40000) {
-                            SinCos2(info->goal->yaw - 0x3fffffc0, &sn, &cs);
-                            if (d > 0x80000) {
-                                dest.x += FixedMul22(cs, 0x40000);
-                                dest.y += FixedMul22(sn, 0x40000);
-                                dest.z -= 0x28000;
-                            } else {
-                                dest.x += FixedMul22(cs, 0x20000);
-                                dest.y += FixedMul22(sn, 0x20000);
-                            }
-                        } else {
-                            dest.z -= 0x18000;
-                            if (d < 0x1e000) {
-                                SinCos2(info->goal->yaw, &sn, &cs);
-                                dest.x += FixedMul22(cs, 0x1e000);
-                                dest.y += FixedMul22(sn, 0x1e000);
-                                d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
-                                                       abs(dest.z - obj->pos.z) >> 3);
-                                stop = 0x1a000;
-                            }
-                        }
-                    }
-                    if (d < stop)
-                        obj->wantyaw = info->goal->yaw;
-                }
-                if (d < stop) {
-                    mode = 0;
-                    d = 0;
-                    if (FIELD(obj, 0x209, char))
-                        FIELD(obj, 0x209, char)++;
-                    if (info->goal->def->flags & 0x20)
-                        FIELD(obj, 0xdc, WEAPON *) = TakeNearestGun(obj);
-                }
-            }
-        } else if (info->mode && !FIELD(obj, 0xfc, int)) {
-            // It follows its path.
-            obj->flags &= ~0x300000;
-            if (info->path && g_Paths[info->path].count) {
-                o = &g_PathObjects[g_Paths[info->path].nodes[info->node]];
-                dest = o->pos;
-                dest.z += 0x4000;
-                dz = abs(dest.z - obj->pos.z) - 0x10000;
-                if (dz < 0)
-                    dz = 0;
-                d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
-                stop = o->size;
-                mode = 3;
-                if (info->node >= g_Paths[info->path].count - 1)
-                    last = 1;
-                if ((unsigned)d <= o->size) {
-                    PathNodeReached(obj->group, info->path, info->node);
-                    PathNodeScript(obj->pathid, info->path, info->node);
-                    if (FIELD(o, 0x118, int))
-                        FIELD(obj, 0xfc, int) = (FIELD(o, 0x118, int) + 8) >> 4;
-                    if (++info->node >= g_Paths[info->path].count)
-                        info->node = 0;
-                    if (!info->node && (g_Paths[info->path].flags & 1)) {
-                        info->node = g_Paths[info->path].count - 1;
-                        FIELD(obj, 0xfc, int) = 0x14;
-                        mode = 0;
-                        d = 0;
-                    } else {
-                        o = &g_PathObjects[g_Paths[info->path].nodes[info->node]];
-                        dest = o->pos;
-                        dest.z += 0x4000;
-                        dz = abs(dest.z - obj->pos.z) - 0x10000;
-                        if (dz < 0)
-                            dz = 0;
-                        d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
-                        mode = 4;
-                        stop = o->size;
-                    }
-                }
-            } else {
-                info->mode = 0;
-            }
-        } else {
-            obj->flags &= ~0x300000;
-            FIELD(obj, 0x209, char) = 0;
-        }
-        if (info->flags & 2)
-            obj->wantyaw = yaw0;
-        p6 = phase & 0x3f;
-        if (!p6 && FIELD(obj, 0x1b0, int))
-            FIELD(obj, 0x1b0, int)--;
-
-        // The target (each 32 frames).
-        p5 = phase & 0x1f;
-        if (!p5) {
-            side = obj->side;
-            q = ((unsigned int)phase >> 5) & 3;
-            r = FIELD(info, 0xac, int);
-            half = r >> 1;
-            lim = 0x60000;
-            range = r < lim ? r : lim;
-            if (half < range)
-                half = range;
-            if (q == 0)
-                range = r;
-            else if (q == 2)
-                range = half;
-            if ((info->flags & 0x10000) && !side)
-                obj->side = 2;
-            tg = SoldierTarget(obj, range);
-            obj->side = side;
-            if (!tg && (!q || !(tg = info->target))) {
-                o = FIELD(obj, 0x1ac, OBJECT *);
-                if (o && o->side != (char)side && !(obj->info->flags & 1)
-                    && VisibleParts(obj, o, &obj->pos, &o->pos, 0, 0, 0))
-                    tg = FIELD(obj, 0x1ac, OBJECT *);
-            }
-            FIELD(obj, 0x1ac, int) = 0;
-            if (tg) {
-                FIELD(obj, 0x1c0, VECTOR) = tg->pos;
-                FIELD(obj, 0x1dc, OBJECT *) = tg;
-                if (FIELD(obj, 0x1b0, int) < 0xf)
-                    FIELD(obj, 0x1b0, int) += 0xc;
-            }
-            if (obj->info->target != tg) {
-                obj->info->target = tg;
-                if (g_Replay && g_Multiplayer) {
-                    g_ServerMsgLen = BuildCoded(g_ServerMsgData, 0x400, obj, 1);
-                    if (g_ServerMsgLen > 0) {
-                        g_SendFlags = 0xc;
-                        ServerSend(0x12, 1, 0x50, g_ServerMsgData, g_ServerMsgLen);
-                    }
-                }
-            }
-            obj->flags &= ~0x4000;
-        }
-
-        // The animations of the hits.
-        if (FIELD(obj, 0x210, char)) {
-            if (FIELD(obj, 0x210, char) == 1) {
-                if (TBLANIM(tb, 0x59))
-                    anim = 0x59;
-                else
-                    FIELD(obj, 0x210, char) = 0;
-            }
-            if (FIELD(obj, 0x210, char) == 2) {
-                if (TBLANIM(tb, 0x5a))
-                    anim = 0x5a;
-                else
-                    FIELD(obj, 0x210, char) = 0;
-            }
-            if (FIELD(obj, 0x210, char) == 3) {
-                if (TBLANIM(tb, 0x5b))
-                    anim = 0x5b;
-                else
-                    FIELD(obj, 0x210, char) = 0;
-            }
-            if (FIELD(obj, 0x210, char) == 4) {
-                if (TBLANIM(tb, 0x5c))
-                    anim = 0x5c;
-                else
-                    FIELD(obj, 0x210, char) = 0;
-            }
-            if (!FIELD(obj, 0x118, int))
-                FIELD(obj, 0x210, char) = 0;
-            else
-                FIELD(obj, 0x118, int)--;
-        }
-        if (!FIELD(obj, 0x210, char)) {
-            // The attack of the target.
-            tgt = info->target;
-            if (obj->flags & 0x200000) {
-                if (tgt)
-                    tdist = (unsigned)Distance(abs(tgt->pos.x - obj->pos.x), abs(tgt->pos.y - obj->pos.y),
-                                               abs(tgt->pos.z - obj->pos.z) >> 1);
-            } else if (tgt) {
-                tpos = &tgt->pos;
-                td = (unsigned)Distance(abs(tpos->x - obj->pos.x), abs(tpos->y - obj->pos.y),
-                                        abs(tpos->z - obj->pos.z) >> 1);
-                if (td < FIELD(info, 0xa4, unsigned int) && !FIELD(obj, 0x118, int)) {
-                    if (TBLANIM(tb, 0x11)) {
-                        anim = 0x11;
-                        attack = 1;
-                    }
-                    if (FIELD(obj, 0x213, char) && TBLANIM(tb, 0x4f)) {
-                        anim = 0x4f;
-                        attack = 1;
-                    }
-                    if (TBLANIM(tb, 0x14) && obj->health <= (short)(def->maxhealth >> 1)) {
-                        anim = 0x14;
-                        attack = 1;
-                    }
-                    if (td < 0x90000 && TBLANIM(tb, 0x13)) {
-                        anim = 0x13;
-                        attack = 1;
-                    }
-                    if (td < 0x30000) {
-                        if (TBLANIM(tb, 0x12)) {
-                            anim = 0x12;
-                            attack = 1;
-                        }
-                        if (FIELD(obj, 0x213, char) && TBLANIM(tb, 0x50)) {
-                            anim = 0x50;
-                            attack = 1;
-                        }
-                    }
-                    if ((!FIELD(obj, 0x212, char) || FIELD(obj, 0x212, char) == 3 || FIELD(obj, 0x212, char) == 4)
-                        && TBLANIM(tb, 0x56)) {
-                        anim = 0x56;
-                        attack = 1;
-                    }
-                    if (tgt->health <= 0 && td < 0x30000 && TBLANIM(tb, 0x45)) {
-                        anim = 0x45;
-                        FIELD(obj, 0x1dc, int) = 0;
-                        attack = 1;
-                    }
-                    FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
-                }
-                if (!attack && FIELD(info, 0xa8, int) < FIELD(info, 0xac, int) && info->path != 0x7e) {
-                    if (td > FIELD(info, 0xa8, unsigned int)) {
-                        dest = *tpos;
-                        mode = 1;
-                        d = td;
-                        stop = 0xa0000;
-                    } else if (TBLANIM(tb, 3)) {
-                        anim = 3;
-                        mode = 7;
-                        d = 0;
-                    } else {
-                        dest = obj->pos;
-                        mode = 5;
-                        d = 0x140000;
-                        stop = 0xa0000;
-                    }
-                    if (FIELD(obj, 0x213, char) && FIELD(obj, 0x1ac, OBJECT *)
-                        && FIELD(obj, 0x1ac, OBJECT *)->side != obj->side) {
-                        dest = obj->pos;
-                        mode = 5;
-                        d = 0x140000;
-                        stop = 0xa0000;
-                    }
-                    if (info->flags & 0x10000) {
-                        dest = obj->pos;
-                        mode = 5;
-                        d = 0x140000;
-                        stop = 0xa0000;
-                    }
-                }
-            } else if (FIELD(obj, 0x1b0, int) && FIELD(obj, 0x1dc, OBJECT *)) {
-                if (FIELD(info, 0xa8, int) < FIELD(info, 0xac, int)) {
-                    o = FIELD(obj, 0x1dc, OBJECT *);
-                    if (o != obj && o->health <= 0) {
-                        if (TBLANIM(tb, 0x45))
-                            FIELD(obj, 0x1c0, VECTOR) = o->pos;
-                        else
-                            FIELD(obj, 0x1dc, int) = 0;
-                    }
-                    td = (unsigned)Distance(abs(FIELD(obj, 0x1c0, int) - obj->pos.x),
-                                            abs(FIELD(obj, 0x1c4, int) - obj->pos.y),
-                                            abs(FIELD(obj, 0x1c8, int) - obj->pos.z) >> 1);
-                    if (td > 0x20000) {
-                        dest = FIELD(obj, 0x1c0, VECTOR);
-                        mode = 2;
-                        d = td;
-                        stop = 0x20000;
-                    } else {
-                        anim = 2;
-                        o = FIELD(obj, 0x1dc, OBJECT *);
-                        if (o != obj && o && o->health <= 0 && TBLANIM(tb, 0x45)) {
-                            anim = 0x45;
-                            FIELD(obj, 0x1dc, int) = 0;
-                        }
-                        mode = 8;
-                        d = 0;
-                    }
-                    if ((FIELD(obj, 0x213, char) || (info->flags & 0x10000)) && FIELD(obj, 0x1ac, OBJECT *)
-                        && FIELD(obj, 0x1ac, OBJECT *)->side != obj->side) {
-                        dest = obj->pos;
-                        mode = 5;
-                        d = 0x140000;
-                        stop = 0xa0000;
-                    }
-                }
-            } else {
-                FIELD(obj, 0x1dc, int) = 0;
-            }
-            if (FIELD(obj, 0x118, int))
-                FIELD(obj, 0x118, int)--;
-            if (!(info->flags & 0x10000) && obj->unknown164 == 3 && FIELD(obj, 0x118, int))
-                FIELD(obj, 0x118, int)--;
-            if (!(info->flags & 0x10000)) {
-                if (tdist < 0x30000 && FIELD(obj, 0x118, int))
-                    FIELD(obj, 0x118, int)--;
-                if (tdist < 0xa0000 && FIELD(obj, 0x118, int))
-                    FIELD(obj, 0x118, int)--;
-            }
-            SOLDIERDATA(obj)->unknown1a4 = obj->wantyaw;
-
-            // The aim at the target while it moves.
-            aimobj = FIELD(obj, 0x1dc, OBJECT *);
-            if (aimobj != obj && info->target) {
-                a = obj->unknown164;
-                if (a == 0x2c || a == 0x30 || a == 0x52 || a == 0x24 || a == 0x4e || a == 0x4a || a == 0x49
-                    || a == 0x66 || a == 0x67 || a == 0x57 || a == 0x58 || a == 0x63) {
-                    k = (FIELD(info, 0x90, int) * 0x123456 + 0xb60b6) >> 5;
-                    ex = (0x20 - (((unsigned int)phase >> 5) & 0x3f)) * k;
-                    ey = (0x20 - ((((unsigned int)phase >> 9) + ((unsigned int)phase >> 5)) & 0x3f)) * k;
-                    from.x = obj->pos.x;
-                    from.y = obj->pos.y;
-                    PointPlace(&eye, obj, FIELD(obj, 0x20e, unsigned char));
-                    if (aimobj) {
-                        GetPlace(&tp, aimobj);
-                        FIELD(obj, 0x1c0, VECTOR) = tp;
-                        FIELD(obj, 0x1c0, int) = aimobj->pos.x * 17 - aimobj->aim.x * 16;
-                        FIELD(obj, 0x1c4, int) = aimobj->pos.y * 17 - aimobj->aim.y * 16;
-                        FIELD(obj, 0x1c8, int) = aimobj->pos.z * 5 - aimobj->aim.z * 4;
-                    }
-                    from.z = eye.pos.z;
-                    ax = FIELD(obj, 0x1c0, int);
-                    dx = ax - from.x;
-                    ay = FIELD(obj, 0x1c4, int);
-                    dy = ay - from.y;
-                    if ((int)sqrt((double)dx * dx + (double)dy * dy) > 0x30000) {
-                        from = eye.pos;
-                    } else {
-                        from.x += (eye.pos.x - from.x) >> 2;
-                        from.y += (eye.pos.y - from.y) >> 2;
-                    }
-                    dx = ax - from.x;
-                    dy = ay - from.y;
-                    dz = FIELD(obj, 0x1c8, int) - from.z;
-                    yaw = ex - NANGLE2(dy, dx);
-                    if (abs(yaw - obj->wantyaw) < 0x2e38e360) {
-                        SOLDIERDATA(obj)->unknown1a4 = ex + yaw;
-                        SOLDIERDATA(obj)->unknown208 = 1;
-                        h = (int)sqrt((double)dx * dx + (double)dy * dy);
-                        FIELD(obj, 0x18c, int) = ey - NANGLE2(dz, h);
-                        look = 1;
-                        td = (unsigned)Distance(abs(dx), abs(dy), abs(dz) >> 1);
-                        if (abs(SOLDIERDATA(obj)->unknown1a4 - obj->yaw) < 0x38e38e0
-                            && FIELD(obj, 0x118, int) < FIELD(info, 0xc0, int) >> 5
-                            && td < FIELD(info, 0xa4, unsigned int) && !(def->flags & 4)) {
-                            FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
-                            fire = 1;
-                        }
-                    }
-                }
-            }
-
-            // The aim at the target when it shoots.
-            aimobj = FIELD(obj, 0x1dc, OBJECT *);
-            if (aimobj != obj && !(obj->flags & 0x200000)) {
-                a = obj->unknown164;
-                if (a == 0x11 || a == 0x12 || a == 0x13 || a == 0x14 || a == 0x68 || a == 0x69 || a == 0x6a
-                    || a == 0x6b || a == 0x45 || a == 0x4f || a == 0x50 || a == 0x56 || a == 0x4c || a == 4
-                    || a == 5 || a == 6 || a == 0x61 || a == 0x62) {
-                    k = (FIELD(info, 0x90, int) * 0x123456 + 0xb60b6) >> 5;
-                    ex = (0x20 - (((unsigned int)phase >> 5) & 0x3f)) * k;
-                    ey = (0x20 - ((((unsigned int)phase >> 9) + ((unsigned int)phase >> 5)) & 0x3f)) * k;
-                    from.x = obj->pos.x;
-                    from.y = obj->pos.y;
-                    if (info->flags & 0x10000)
-                        FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
-                    PointPlace(&eye, obj, FIELD(obj, 0x20e, unsigned char));
-                    if (aimobj) {
-                        GetPlace(&tp, aimobj);
-                        FIELD(obj, 0x1c0, VECTOR) = tp;
-                        FIELD(obj, 0x1c0, int) = aimobj->pos.x * 17 - aimobj->aim.x * 16;
-                        FIELD(obj, 0x1c4, int) = aimobj->pos.y * 17 - aimobj->aim.y * 16;
-                        FIELD(obj, 0x1c8, int) = aimobj->pos.z * 5 - aimobj->aim.z * 4;
-                    } else if (obj->attach && p6 == 0x20) {
-                        FIELD(obj, 0x1c0, VECTOR) = obj->aim;
-                        SinCos2(obj->yaw, &p6, &cs);
-                        FIELD(obj, 0x1c8, int) += (obj->pos.z - obj->aim.z) << 5;
-                        FIELD(obj, 0x1c0, int) += FixedMul22(cs, 0x640000) + ((obj->pos.x - obj->aim.x) << 5);
-                        FIELD(obj, 0x1c4, int) += FixedMul22(p6, 0x640000) + ((obj->pos.y - obj->aim.y) << 5);
-                    }
-                    ax = FIELD(obj, 0x1c0, int);
-                    dx = ax - from.x;
-                    from.z = eye.pos.z;
-                    ay = FIELD(obj, 0x1c4, int);
-                    dy = ay - from.y;
-                    if ((int)sqrt((double)dx * dx + (double)dy * dy) > 0x30000) {
-                        from = eye.pos;
-                    } else {
-                        from.x += (eye.pos.x - from.x) >> 2;
-                        from.y += (eye.pos.y - from.y) >> 2;
-                    }
-                    dx = ax - from.x;
-                    dy = ay - from.y;
-                    yaw = ex - NANGLE2(dy, dx);
-                    dz = FIELD(obj, 0x1c8, int) - from.z;
-                    SOLDIERDATA(obj)->unknown1a4 = yaw;
-                    h = (int)sqrt((double)dx * dx + (double)dy * dy);
-                    FIELD(obj, 0x18c, int) = ey - NANGLE2(dz, h);
-                    SOLDIERDATA(obj)->unknown208 = 1;
-                    look = 1;
-                    if (abs(yaw - obj->wantyaw) > 0xfa4fa40)
-                        obj->wantyaw = yaw;
-                    FIELD(obj, 0x211, char) = 0;
-                    if (mode != 5 && mode != 1) {
-                        mode = 7;
-                        d = 0;
-                    }
-                    if (info->path == 0x7e) {
-                        yaw = obj->wantyaw;
-                        a = 0x24;
-                        if (obj->info->brain)
-                            obj->info->brain->Think(&a);
-                        obj->wantyaw = yaw;
-                    }
-                }
-            }
-            // It looks at the player.
-            a = obj->unknown164;
-            if ((a == 0x5d || a == 7 || a == 8 || a == 9 || a == 0xa || a == 0xb || a == 0xc)
-                && g_PlayerState.player) {
-                dx = g_PlayerState.player->pos.x - obj->pos.x;
-                dy = g_PlayerState.player->pos.y - obj->pos.y;
-                dz = g_PlayerState.player->pos.z - obj->pos.z;
-                yaw = ANGLE2(dy, dx);
-                SOLDIERDATA(obj)->unknown1a4 = yaw;
-                d = (int)sqrt((double)dx * dx + (double)dy * dy);
-                FIELD(obj, 0x18c, int) = ANGLE2(dz, d);
-                SOLDIERDATA(obj)->unknown208 = 0;
-                look = 1;
-                if (abs(yaw - obj->wantyaw) > 0x1fffffe0)
-                    obj->wantyaw = yaw;
-                mode = 0;
-                d = 0;
-                FIELD(obj, 0x211, char) = 0;
-            }
-            if (FIELD(obj, 0x212, char) == 5) {
-                dest = obj->pos;
-                mode = 5;
-                d = 0x140000;
-                stop = 0xa0000;
-            }
-            if (FIELD(def, 0x798, int) && TBLANIM(tb, 0x4b) && FIELD(obj, 0x204, short) <= 0) {
-                anim = 0x4b;
-                mode = 0;
-                d = 0;
-            }
-            if (obj->unknown164 == 0x4b)
-                FIELD(obj, 0x204, short) = FIELD(def, 0x798, short);
-            if (obj->flags & 0x400000) {
-                mode = 0;
-                d = 0;
-            }
-            if (info->flags & 2) {
-                mode = 0;
-                d = 0;
-                if (TBLANIM(tb, 0x55))
-                    anim = 0x55;
-                else
-                    info->flags &= ~2;
-                if (busy && TBLANIM(tb, 0x76))
-                    anim = 0x76;
-                if (attack && TBLANIM(tb, 0x63)) {
-                    anim = 0x63;
-                    mode = 7;
-                }
-            } else if (TBLANIM(tb, 0x75)) {
-                a = obj->unknown164;
-                if (a == 0x76 || a == 0x55 || a == 0x74 || a == 0x63) {
-                    anim = 0x75;
-                    mode = 0;
-                    d = 0;
-                }
-            }
-            if (attack) {
-                d = 0;
-                mode = 7;
-            }
-            if (g_Unknown7c72c4) {
-                anim = g_Unknown7c72c4;
-                obj->unknown164 = g_Unknown7c72c4;
-                mode = 0;
-                d = 0;
-            }
-            if (obj->unknown1e0 && FIELD(obj, 0x20c, char)) {
-                if (seatdist > 0x10000) {
-                    dest.x = seatx;
-                    dest.y = seaty;
-                    dest.z = seatz;
-                    mode = 6;
-                    stop = 0x10000;
-                } else {
-                    anim = 0x51;
-                    yaw = ((OBJECT *)obj->unknown1e0)->yaw;
-                    obj->wantyaw = yaw;
-                    SOLDIERDATA(obj)->unknown1a4 = yaw;
-                    SOLDIERDATA(obj)->unknown1a0 = yaw;
-                    SOLDIERDATA(obj)->unknown19c = yaw;
-                    FIELD(obj, 0x18c, int) = 0;
-                    look = 1;
-                    mode = 0;
-                    d = 0;
-                }
-            }
-            if (!d) {
-                FIELD(obj, 0x211, char) = 0;
-                obj->flags &= ~0x100000;
-            } else {
-                // It moves to dest.
-                FIELD(obj, 0x1bc, int) = dest.z;
-                anim = 0x2c;
-                if (FIELD(obj, 0x1b0, int) || FIELD(info, 0x108, char) || FIELD(obj, 0x213, char))
-                    anim = 0x24;
-                if ((mode == 2 || mode == 3) && last) {
-                    if (d <= 0x22000) {
-                        if (stop < 0x12000)
-                            anim = 0x2c;
-                        if (stop < 0x22000)
-                            anim = 0x52;
-                    } else if (d <= 0x42000 && stop < 0x22000) {
-                        anim = 0x52;
-                    }
-                }
-                if (FIELD(obj, 0x1ec, OBJECT *) == obj)
-                    FIELD(obj, 0x60, int) += 0x80000000;
-                if (!g_9f2f0f && !FIELD(obj, 0x209, char)) {
-                    if (mode != 2 && info->path == 0x7e) {
-                        anim = 0x24;
-                        if (obj->info->brain)
-                            obj->info->brain->Think(&anim);
-                        found = 1;
-                        if (anim == 1) {
-                            if (!(obj->flags & 0x100000)) {
-                                anim = 2;
-                                if (info->target)
-                                    anim = 3;
-                            } else {
+                        } else if (FIELD(obj, 0x209, unsigned char) <= 1) {
+                            name[0] = 'E';
+                            if (UserPointPlace(info->goal, name, &pt, 0)) {
                                 anim = 3;
                                 if (TBLANIM(tb, 0x77))
                                     anim = 0x77;
+                                dest = pt;
+                                FIELD(obj, 0x209, char) = 1;
+                                r = info->goal->radius + 0x10000;
+                                stop = 0xe000;
+                                if ((unsigned)Distance(abs(info->goal->pos.x - obj->pos.x),
+                                                       abs(info->goal->pos.y - obj->pos.y), 0) < (unsigned)r
+                                    && !VisibleParts(obj, obj, &obj->pos, &dest, 0x4000, 1, 0)) {
+                                    SinCos2(ANGLE2(obj->pos.y - info->goal->pos.y, obj->pos.x - info->goal->pos.x),
+                                            &sn, &stop);
+                                    dest = info->goal->pos;
+                                    dest.x += FixedMul22(stop, r);
+                                    dest.y += FixedMul22(sn, r);
+                                    half = r >> 1;
+                                    dest.x += FixedMul22(sn, half);
+                                    dest.y -= FixedMul22(stop, half);
+                                    stop = 0;
+                                }
+                            }
+                        } else if (FIELD(obj, 0x209, unsigned char) <= 4) {
+                            name[0] = 'G';
+                            if (UserPointPlace(info->goal, name, &pt, 0)) {
+                                if (FIELD(obj, 0x209, char) == 2) {
+                                    anim = 3;
+                                    if (TBLANIM(tb, 0x77))
+                                        anim = 0x77;
+                                }
+                                dest = pt;
+                                stop = 0x10000;
+                                FIELD(obj, 0x209, char) = 4;
+                            } else {
+                                name[0] = 'S';
+                                if (UserPointPlace(info->goal, name, &pt, &syaw)) {
+                                    stage = FIELD(obj, 0x209, char);
+                                    if (stage == 2 || stage == 3) {
+                                        anim = 3;
+                                        if (TBLANIM(tb, 0x77))
+                                            anim = 0x77;
+                                        dest = pt;
+                                        stop = 0x19000;
+                                        if (stage == 2) {
+                                            FIELD(obj, 0x209, char) = 3;
+                                            name[0] = 'E';
+                                            if (UserPointPlace(info->goal, name, &pt, 0)) {
+                                                obj->pos.x += (pt.x - obj->pos.x) >> 3;
+                                                obj->pos.y += (pt.y - obj->pos.y) >> 3;
+                                            }
+                                        }
+                                    } else {
+                                        FIELD(obj, 0x209, char) = 4;
+                                        obj->wantyaw = syaw;
+                                        yaw0 = syaw;
+                                        dest = obj->pos;
+                                        stop = 0x16000;
+                                        if (FIELD(obj, 0x209, char))
+                                            FIELD(obj, 0x209, char)--;
+                                        anim = 3;
+                                        if (TBLANIM(tb, 0x77))
+                                            anim = 0x77;
+                                        if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x3fffffc0) {
+                                            info->flags |= 2;
+                                            if (TBLANIM(tb, 0x55)) {
+                                                obj->unknown164 = 0x55;
+                                                anim = 0x55;
+                                            }
+                                            obj->unknown1e0 = (int)obj;
+                                            FIELD(obj, 0x1b4, VECTOR) = pt;
+                                        }
+                                        if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x2d82d80) {
+                                            obj->pos.x = pt.x;
+                                            obj->pos.y = pt.y;
+                                            if (obj->pos.z < pt.z)
+                                                obj->pos.z = pt.z;
+                                            obj->unknown1e0 = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (FIELD(obj, 0x209, unsigned char) <= 6) {
+                            name[0] = 'H';
+                            if (UserPointPlace(info->goal, name, &pt, 0)) {
+                                dest = pt;
+                                stop = 0x10000;
+                                FIELD(obj, 0x209, char) = 6;
+                            }
+                        } else {
+                            dest = obj->pos;
+                            stop = 0x10000;
+                            if (FIELD(obj, 0x209, char))
+                                FIELD(obj, 0x209, char)--;
+                        }
+                    }
+                    dz = abs(dest.z - obj->pos.z) - 0x10000;
+                    if (dz < 0)
+                        dz = 0;
+                    d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
+                    mode = 3;
+                    last = 1;
+                    if (obj->pathid == 0x2ee0) {
+                        FIELD(obj, 0x18c, int) = 0;
+                        stop = 0x14000;
+                        if (info->goal->pathid == 0x2af8) {
+                            if (d > 0x40000) {
+                                SinCos2(info->goal->yaw - 0x3fffffc0, &sn, &cs);
+                                if (d > 0x80000) {
+                                    dest.x += FixedMul22(cs, 0x40000);
+                                    dest.y += FixedMul22(sn, 0x40000);
+                                    dest.z -= 0x28000;
+                                } else {
+                                    dest.x += FixedMul22(cs, 0x20000);
+                                    dest.y += FixedMul22(sn, 0x20000);
+                                }
+                            } else {
+                                SinCos2(info->goal->yaw + 0x3fffffc0, &sn, &cs);
+                                dest.x += FixedMul22(cs, 0xc000);
+                                dest.y += FixedMul22(sn, 0xc000);
+                                dest.z -= 0x1c000;
+                                d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
+                                                       abs(dest.z - obj->pos.z) >> 3);
+                                stop = 0x14000;
+                            }
+                        } else {
+                            BoneMatrices(mats, info->goal, 0, 0, &mb);
+                            dest.x = (int)(mb.m[14] * 65536.0f);
+                            dest.y = (int)(mb.m[12] * -65536.0f);
+                            d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
+                                                   abs(dest.z - obj->pos.z) >> 3);
+                            stop = 0x6000;
+                        }
+                    }
+                    if (obj->pathid == 0x2ee1) {
+                        stop = 0x10000;
+                        if (info->goal->pathid == 0x2af8) {
+                            if (d > 0x40000) {
+                                SinCos2(info->goal->yaw - 0x3fffffc0, &sn, &cs);
+                                if (d > 0x80000) {
+                                    dest.x += FixedMul22(cs, 0x40000);
+                                    dest.y += FixedMul22(sn, 0x40000);
+                                    dest.z -= 0x28000;
+                                } else {
+                                    dest.x += FixedMul22(cs, 0x20000);
+                                    dest.y += FixedMul22(sn, 0x20000);
+                                }
+                            } else {
+                                dest.z -= 0x18000;
+                                if (d < 0x1e000) {
+                                    SinCos2(info->goal->yaw, &sn, &cs);
+                                    dest.x += FixedMul22(cs, 0x1e000);
+                                    dest.y += FixedMul22(sn, 0x1e000);
+                                    d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y),
+                                                           abs(dest.z - obj->pos.z) >> 3);
+                                    stop = 0x1a000;
+                                }
                             }
                         }
-                        mode = 3;
-                    } else {
-                        if (mode == 5) {
-                            if (info->flags & 0x10000)
-                                found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == 5, 2,
-                                                 FindNearestNode(&dest, 0x80000, 0));
-                            else
-                                found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == 5, 1,
-                                                 FindNearestNode(&dest, 0x80000, 0));
+                        if (d < stop)
+                            obj->wantyaw = info->goal->yaw;
+                    }
+                    if (d < stop) {
+                        mode = 0;
+                        d = 0;
+                        if (FIELD(obj, 0x209, char))
+                            FIELD(obj, 0x209, char)++;
+                        if (info->goal->def->flags & 0x20)
+                            FIELD(obj, 0xdc, WEAPON *) = TakeNearestGun(obj);
+                    }
+                }
+            } else if (info->mode && !FIELD(obj, 0xfc, int)) {
+                // It follows its path.
+                obj->flags &= ~0x300000;
+                if (info->path && g_Paths[info->path].count) {
+                    o = &g_PathObjects[g_Paths[info->path].nodes[info->node]];
+                    dest = o->pos;
+                    dest.z += 0x4000;
+                    dz = abs(dest.z - obj->pos.z) - 0x10000;
+                    if (dz < 0)
+                        dz = 0;
+                    d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
+                    stop = o->size;
+                    mode = 3;
+                    if (info->node >= g_Paths[info->path].count - 1)
+                        last = 1;
+                    if ((unsigned)d <= o->size) {
+                        PathNodeReached(obj->group, info->path, info->node);
+                        PathNodeScript(obj->pathid, info->path, info->node);
+                        if (FIELD(o, 0x118, int))
+                            FIELD(obj, 0xfc, int) = (FIELD(o, 0x118, int) + 8) >> 4;
+                        if (++info->node >= g_Paths[info->path].count)
+                            info->node = 0;
+                        if (!info->node && (g_Paths[info->path].flags & 1)) {
+                            info->node = g_Paths[info->path].count - 1;
+                            FIELD(obj, 0xfc, int) = 0x14;
+                            mode = 0;
+                            d = 0;
                         } else {
-                            found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == mode, 0,
-                                             FindNearestNode(&dest, 0x80000, 0));
+                            o = &g_PathObjects[g_Paths[info->path].nodes[info->node]];
+                            dest = o->pos;
+                            dest.z += 0x4000;
+                            dz = abs(dest.z - obj->pos.z) - 0x10000;
+                            if (dz < 0)
+                                dz = 0;
+                            d = (unsigned)Distance(abs(dest.x - obj->pos.x), abs(dest.y - obj->pos.y), dz);
+                            mode = 4;
+                            stop = o->size;
                         }
-                        MoveState(obj, &anim);
-                        if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) > 0x38e38e00)
-                            anim = 1;
                     }
                 } else {
-                    TURNTO();
-                    found = 1;
-                    if (mode == 5)
-                        anim = 1;
-                    if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) > 0x15555540)
-                        anim = 1;
+                    info->mode = 0;
                 }
-                if (anim == 1) {
-                    anim = 3;
-                    if (TBLANIM(tb, 0x77))
-                        anim = 0x77;
+            } else {
+                obj->flags &= ~0x300000;
+                FIELD(obj, 0x209, char) = 0;
+            }
+            if (info->flags & 2)
+                obj->wantyaw = yaw0;
+            p6 = phase & 0x3f;
+            if (!p6 && FIELD(obj, 0x1b0, int))
+                FIELD(obj, 0x1b0, int)--;
+
+            // The target (each 32 frames).
+            p5 = phase & 0x1f;
+            if (!p5) {
+                side = obj->side;
+                q = ((unsigned int)phase >> 5) & 3;
+                r = FIELD(info, 0xac, int);
+                half = r >> 1;
+                lim = 0x60000;
+                range = r < lim ? r : lim;
+                if (half < range)
+                    half = range;
+                if (q == 0)
+                    range = r;
+                else if (q == 2)
+                    range = half;
+                if ((info->flags & 0x10000) && !side)
+                    obj->side = 2;
+                tg = SoldierTarget(obj, range);
+                obj->side = side;
+                if (!tg && (!q || !(tg = info->target))) {
+                    o = FIELD(obj, 0x1ac, OBJECT *);
+                    if (o && o->side != (char)side && !(obj->info->flags & 1)
+                        && VisibleParts(obj, o, &obj->pos, &o->pos, 0, 0, 0))
+                        tg = FIELD(obj, 0x1ac, OBJECT *);
                 }
-                if (!found) {
-                    switch (mode) {
-                    case 1:
-                        anim = 3;
-                        break;
-                    case 2:
-                        anim = 2;
-                        FIELD(obj, 0x1dc, int) = 0;
-                        break;
-                    case 3:
-                        TURNTO();
-                        mode = 0x21;
-                        break;
-                    case 4:
-                        TURNTO();
-                    case 6:
-                        TURNTO();
-                        mode = 0x42;
-                        break;
-                    case 5:
-                        TURNTO();
-                        mode = 0x37;
-                        break;
+                FIELD(obj, 0x1ac, int) = 0;
+                if (tg) {
+                    FIELD(obj, 0x1c0, VECTOR) = tg->pos;
+                    FIELD(obj, 0x1dc, OBJECT *) = tg;
+                    if (FIELD(obj, 0x1b0, int) < 0xf)
+                        FIELD(obj, 0x1b0, int) += 0xc;
+                }
+                if (obj->info->target != tg) {
+                    obj->info->target = tg;
+                    if (g_Replay && g_Multiplayer) {
+                        g_ServerMsgLen = BuildCoded(g_ServerMsgData, 0x400, obj, 1);
+                        if (g_ServerMsgLen > 0) {
+                            g_SendFlags = 0xc;
+                            ServerSend(0x12, 1, 0x50, g_ServerMsgData, g_ServerMsgLen);
+                        }
                     }
                 }
-                if (FIELD(obj, 0x1ec, OBJECT *) == obj) {
-                    FIELD(obj, 0x60, int) += 0x80000000;
-                    obj->wantyaw += 0x80000000;
-                }
-                if (anim == 0x52 && !TBLANIM(tb, 0x52))
-                    anim = 0x24;
-                if (anim == 0x24 && !TBLANIM(tb, 0x24))
-                    anim = TBLANIM(tb, 0x52) ? 0x52 : 0x2c;
+                obj->flags &= ~0x4000;
             }
-            if ((FIELD(obj, 0x1b0, int) || FIELD(info, 0x108, char)) && anim == 1)
-                anim = info->target ? 3 : 2;
-            if (mode == 5 && (anim == 0x77 || anim == 3 || anim == 2 || anim == 1) && !(obj->flags & 0x100000)) {
-                mode = 0;
-                FIELD(obj, 0x211, char) = 0;
-            }
-            FIELD(obj, 0x212, char) = mode;
-            if (FIELD(obj, 0x1ec, OBJECT *) == obj) {
-                look = 1;
-                FIELD(obj, 0x18c, int) = 0;
-                if (anim == 0x52 || anim == 0x24 || anim == 0x2c) {
-                    if (TBLANIM(tb, 0x6d))
-                        anim = 0x6d;
-                } else if (TBLANIM(tb, 0x6c)) {
-                    anim = 0x6c;
-                }
-            }
-            if (obj->flags & 0x20000) {
-                if ((anim == 0x52 || anim == 0x24 || anim == 0x2c) && TBLANIM(tb, 0x47))
-                    anim = 0x47;
-                else if ((anim == 1 || anim == 2 || anim == 3) && TBLANIM(tb, 0x46))
-                    anim = 0x46;
-                else if ((anim == 0x11 || anim == 0x12) && TBLANIM(tb, 0x4c))
-                    anim = 0x4c;
-            }
-            if (FIELD(obj, 0x213, char)) {
-                if ((anim == 1 || anim == 2) && TBLANIM(tb, 0x4d))
-                    anim = 0x4d;
-                else if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x4e))
-                    anim = 0x4e;
-                FIELD(obj, 0x213, char) = 0;
-            }
-            if (obj->health <= (short)(def->maxhealth >> 1)) {
-                if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x67))
-                    anim = 0x67;
-                else if (anim == 0x2c && TBLANIM(tb, 0x66))
-                    anim = 0x66;
-            }
-            if (mode == 1) {
-                if (anim == 0x24 && TBLANIM(tb, 0x57))
-                    anim = 0x57;
-            } else if (mode == 5) {
-                if (anim == 0x24 && TBLANIM(tb, 0x58))
-                    anim = 0x58;
-            }
-            if (FindRenderItemNear(&obj->pos, 0xf0000)) {
-                if (anim == 0x2c) {
-                    if (TBLANIM(tb, 0x49))
-                        anim = 0x49;
-                } else if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x4a)) {
-                    anim = 0x4a;
-                } else if ((anim == 1 || anim == 2) && TBLANIM(tb, 0x48)) {
-                    anim = 0x48;
-                }
-            }
-        }
-        if ((obj->flags & 0x2000) && !(info->flags & 2) && TBLANIM(tb, 0x73))
-            anim = 0x73;
 
-        // The new animation: now, or after the one that it plays.
-        cur = obj->unknown164;
-        if (cur != anim) {
-            was1 = 0;
-            was2 = 0;
-            was3 = 0;
-            was4 = 0;
-            was55 = 0;
-            is1 = 0;
-            is2 = 0;
-            is3 = 0;
-            is4 = 0;
-            is55 = 0;
-            now = 0;
-            if (cur == 0x55)
-                was55 = 1;
-            if (cur == 0x46)
-                was1 = 1;
-            if (cur == 1)
-                was1 = 1;
-            if (cur == 0xf)
-                was1 = 1;
-            if (cur == 2)
-                was1 = 1;
-            if (cur == 0x10)
-                was1 = 1;
-            if (cur == 3)
-                was1 = 1;
-            if (cur == 0x48)
-                was1 = 1;
-            if (cur == 0x47)
-                was2 = 1;
-            if (cur == 0x2c)
-                was2 = 1;
-            if (cur == 0x30)
-                was2 = 1;
-            if (cur == 0x52)
-                was3 = 1;
-            if (cur == 0x24)
-                was4 = 1;
-            if (cur == 0x49)
-                was2 = 1;
-            if (cur == 0x4a)
-                was4 = 1;
-            if (cur == 0x4e)
-                was4 = 1;
-            if (cur == 0x67)
-                was4 = 1;
-            if (cur == 0x66)
-                was2 = 1;
-            if (anim == 0x55)
-                is55 = 1;
-            else if (anim == 0x46)
-                is1 = 1;
-            else if (anim == 1)
-                is1 = 1;
-            else if (anim == 0xf)
-                is1 = 1;
-            else if (anim == 2)
-                is1 = 1;
-            else if (anim == 0x10)
-                is1 = 1;
-            else if (anim == 3)
-                is1 = 1;
-            else if (anim == 0x48)
-                is1 = 1;
-            else if (anim == 0x47)
-                is2 = 1;
-            else if (anim == 0x2c)
-                is2 = 1;
-            else if (anim == 0x30)
-                is2 = 1;
-            else if (anim == 0x24)
-                is4 = 1;
-            else if (anim == 0x52)
-                is3 = 1;
-            else if (anim == 0x49)
-                is2 = 1;
-            else if (anim == 0x4a)
-                is4 = 1;
-            else if (anim == 0x67)
-                is4 = 1;
-            else if (anim == 0x66)
-                is2 = 1;
-            if (was55 && !is55)
-                now = 1;
-            if (was4 && !is4)
-                now = 1;
-            if (was3 && !is3)
-                now = 1;
-            if (was2 && !is2)
-                now = 1;
-            if (was1 && !is1)
-                now = 1;
-            if (was2) {
-                if (is3)
-                    now = 0;
-                if (is4)
-                    now = 0;
+            // The animations of the hits.
+            if (FIELD(obj, 0x210, char)) {
+                if (FIELD(obj, 0x210, char) == 1) {
+                    if (TBLANIM(tb, 0x59))
+                        anim = 0x59;
+                    else
+                        FIELD(obj, 0x210, char) = 0;
+                }
+                if (FIELD(obj, 0x210, char) == 2) {
+                    if (TBLANIM(tb, 0x5a))
+                        anim = 0x5a;
+                    else
+                        FIELD(obj, 0x210, char) = 0;
+                }
+                if (FIELD(obj, 0x210, char) == 3) {
+                    if (TBLANIM(tb, 0x5b))
+                        anim = 0x5b;
+                    else
+                        FIELD(obj, 0x210, char) = 0;
+                }
+                if (FIELD(obj, 0x210, char) == 4) {
+                    if (TBLANIM(tb, 0x5c))
+                        anim = 0x5c;
+                    else
+                        FIELD(obj, 0x210, char) = 0;
+                }
+                if (!FIELD(obj, 0x118, int))
+                    FIELD(obj, 0x210, char) = 0;
+                else
+                    FIELD(obj, 0x118, int)--;
             }
-            if (was3 && is4)
-                now = 0;
-            if (cur == 0x73)
-                now = 1;
-            if (cur == 0x55)
-                now = 1;
-            if (anim == 0x59 || anim == 0x5a || anim == 0x5b || anim == 0x5c || anim == 0x73 || anim >= 0xb2)
-                now = 1;
-            if (!cur || now) {
-                obj->unknown164 = anim;
-                obj->speed = 0;
-            } else {
-                obj->speed = anim;
-            }
-        }
+            if (!FIELD(obj, 0x210, char)) {
+                // The attack of the target.
+                tgt = info->target;
+                if (obj->flags & 0x200000) {
+                    if (tgt)
+                        tdist = (unsigned)Distance(abs(tgt->pos.x - obj->pos.x), abs(tgt->pos.y - obj->pos.y),
+                                                   abs(tgt->pos.z - obj->pos.z) >> 1);
+                } else if (tgt) {
+                    tpos = &tgt->pos;
+                    td = (unsigned)Distance(abs(tpos->x - obj->pos.x), abs(tpos->y - obj->pos.y),
+                                            abs(tpos->z - obj->pos.z) >> 1);
+                    if (td < FIELD(info, 0xa4, unsigned int) && !FIELD(obj, 0x118, int)) {
+                        if (TBLANIM(tb, 0x11)) {
+                            anim = 0x11;
+                            attack = 1;
+                        }
+                        if (FIELD(obj, 0x213, char) && TBLANIM(tb, 0x4f)) {
+                            anim = 0x4f;
+                            attack = 1;
+                        }
+                        if (TBLANIM(tb, 0x14) && obj->health <= (short)(def->maxhealth >> 1)) {
+                            anim = 0x14;
+                            attack = 1;
+                        }
+                        if (td < 0x90000 && TBLANIM(tb, 0x13)) {
+                            anim = 0x13;
+                            attack = 1;
+                        }
+                        if (td < 0x30000) {
+                            if (TBLANIM(tb, 0x12)) {
+                                anim = 0x12;
+                                attack = 1;
+                            }
+                            if (FIELD(obj, 0x213, char) && TBLANIM(tb, 0x50)) {
+                                anim = 0x50;
+                                attack = 1;
+                            }
+                        }
+                        if ((!FIELD(obj, 0x212, char) || FIELD(obj, 0x212, char) == 3 || FIELD(obj, 0x212, char) == 4)
+                            && TBLANIM(tb, 0x56)) {
+                            anim = 0x56;
+                            attack = 1;
+                        }
+                        if (tgt->health <= 0 && td < 0x30000 && TBLANIM(tb, 0x45)) {
+                            anim = 0x45;
+                            FIELD(obj, 0x1dc, int) = 0;
+                            attack = 1;
+                        }
+                        FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
+                    }
+                    if (!attack && FIELD(info, 0xa8, int) < FIELD(info, 0xac, int) && info->path != 0x7e) {
+                        if (td > FIELD(info, 0xa8, unsigned int)) {
+                            dest = *tpos;
+                            mode = 1;
+                            d = td;
+                            stop = 0xa0000;
+                        } else if (TBLANIM(tb, 3)) {
+                            anim = 3;
+                            mode = 7;
+                            d = 0;
+                        } else {
+                            dest = obj->pos;
+                            mode = 5;
+                            d = 0x140000;
+                            stop = 0xa0000;
+                        }
+                        if (FIELD(obj, 0x213, char) && FIELD(obj, 0x1ac, OBJECT *)
+                            && FIELD(obj, 0x1ac, OBJECT *)->side != obj->side) {
+                            dest = obj->pos;
+                            mode = 5;
+                            d = 0x140000;
+                            stop = 0xa0000;
+                        }
+                        if (info->flags & 0x10000) {
+                            dest = obj->pos;
+                            mode = 5;
+                            d = 0x140000;
+                            stop = 0xa0000;
+                        }
+                    }
+                } else if (FIELD(obj, 0x1b0, int) && FIELD(obj, 0x1dc, OBJECT *)) {
+                    if (FIELD(info, 0xa8, int) < FIELD(info, 0xac, int)) {
+                        o = FIELD(obj, 0x1dc, OBJECT *);
+                        if (o != obj && o->health <= 0) {
+                            if (TBLANIM(tb, 0x45))
+                                FIELD(obj, 0x1c0, VECTOR) = o->pos;
+                            else
+                                FIELD(obj, 0x1dc, int) = 0;
+                        }
+                        td = (unsigned)Distance(abs(FIELD(obj, 0x1c0, int) - obj->pos.x),
+                                                abs(FIELD(obj, 0x1c4, int) - obj->pos.y),
+                                                abs(FIELD(obj, 0x1c8, int) - obj->pos.z) >> 1);
+                        if (td > 0x20000) {
+                            dest = FIELD(obj, 0x1c0, VECTOR);
+                            mode = 2;
+                            d = td;
+                            stop = 0x20000;
+                        } else {
+                            anim = 2;
+                            o = FIELD(obj, 0x1dc, OBJECT *);
+                            if (o != obj && o && o->health <= 0 && TBLANIM(tb, 0x45)) {
+                                anim = 0x45;
+                                FIELD(obj, 0x1dc, int) = 0;
+                            }
+                            mode = 8;
+                            d = 0;
+                        }
+                        if ((FIELD(obj, 0x213, char) || (info->flags & 0x10000)) && FIELD(obj, 0x1ac, OBJECT *)
+                            && FIELD(obj, 0x1ac, OBJECT *)->side != obj->side) {
+                            dest = obj->pos;
+                            mode = 5;
+                            d = 0x140000;
+                            stop = 0xa0000;
+                        }
+                    }
+                } else {
+                    FIELD(obj, 0x1dc, int) = 0;
+                }
+                if (FIELD(obj, 0x118, int))
+                    FIELD(obj, 0x118, int)--;
+                if (!(info->flags & 0x10000) && obj->unknown164 == 3 && FIELD(obj, 0x118, int))
+                    FIELD(obj, 0x118, int)--;
+                if (!(info->flags & 0x10000)) {
+                    if (tdist < 0x30000 && FIELD(obj, 0x118, int))
+                        FIELD(obj, 0x118, int)--;
+                    if (tdist < 0xa0000 && FIELD(obj, 0x118, int))
+                        FIELD(obj, 0x118, int)--;
+                }
+                SOLDIERDATA(obj)->unknown1a4 = obj->wantyaw;
 
-        // A soldier that stands keeps away from the others of its side and
-        // from the walls.
-        a = obj->unknown164;
-        if ((a == 0x4d || a == 2 || a == 0x10) && !(def->flags & 0x200) && !(obj->flags & 0x100000)) {
-            o = g_Objects;
-            turn = 0;
-            cnt = 0;
-            if (!(def->flags & 0x1000000)) {
-                FIELD(obj, 0x211, char) = 0;
-                n = 1;
-                for (i = 0; i < g_NumObjects; i++, o++) {
-                    if (o->used && !(o->flags & 4) && o != obj && o->side == obj->side) {
-                        dx = obj->pos.x - o->pos.x;
-                        adx = abs(dx);
-                        if (adx <= 0x38000) {
-                            dy = obj->pos.y - o->pos.y;
-                            ady = abs(dy);
-                            if (ady <= 0x38000 && abs(o->pos.z - obj->pos.z) <= 0x18000
-                                && Distance(adx, ady, 0) <= 0x38000
-                                && VisibleParts(obj, o, &obj->pos, &o->pos, 0x4000, 0, 0)) {
-                                turn -= (turn - ANGLE2(dy, dx)) / n;
-                                cnt++;
-                                n++;
+                // The aim at the target while it moves.
+                aimobj = FIELD(obj, 0x1dc, OBJECT *);
+                if (aimobj != obj && info->target) {
+                    a = obj->unknown164;
+                    if (a == 0x2c || a == 0x30 || a == 0x52 || a == 0x24 || a == 0x4e || a == 0x4a || a == 0x49
+                        || a == 0x66 || a == 0x67 || a == 0x57 || a == 0x58 || a == 0x63) {
+                        k = (FIELD(info, 0x90, int) * 0x123456 + 0xb60b6) >> 5;
+                        ex = (0x20 - (((unsigned int)phase >> 5) & 0x3f)) * k;
+                        ey = (0x20 - ((((unsigned int)phase >> 9) + ((unsigned int)phase >> 5)) & 0x3f)) * k;
+                        from.x = obj->pos.x;
+                        from.y = obj->pos.y;
+                        PointPlace(&eye, obj, FIELD(obj, 0x20e, unsigned char));
+                        if (aimobj) {
+                            GetPlace(&tp, aimobj);
+                            FIELD(obj, 0x1c0, VECTOR) = tp;
+                            FIELD(obj, 0x1c0, int) = aimobj->pos.x * 17 - aimobj->aim.x * 16;
+                            FIELD(obj, 0x1c4, int) = aimobj->pos.y * 17 - aimobj->aim.y * 16;
+                            FIELD(obj, 0x1c8, int) = aimobj->pos.z * 5 - aimobj->aim.z * 4;
+                        }
+                        from.z = eye.pos.z;
+                        ax = FIELD(obj, 0x1c0, int);
+                        dx = ax - from.x;
+                        ay = FIELD(obj, 0x1c4, int);
+                        dy = ay - from.y;
+                        if ((int)sqrt((double)dx * dx + (double)dy * dy) > 0x30000) {
+                            from = eye.pos;
+                        } else {
+                            from.x += (eye.pos.x - from.x) >> 2;
+                            from.y += (eye.pos.y - from.y) >> 2;
+                        }
+                        dx = ax - from.x;
+                        dy = ay - from.y;
+                        dz = FIELD(obj, 0x1c8, int) - from.z;
+                        yaw = ex - NANGLE2(dy, dx);
+                        if (abs(yaw - obj->wantyaw) < 0x2e38e360) {
+                            SOLDIERDATA(obj)->unknown1a4 = ex + yaw;
+                            SOLDIERDATA(obj)->unknown208 = 1;
+                            h = (int)sqrt((double)dx * dx + (double)dy * dy);
+                            FIELD(obj, 0x18c, int) = ey - NANGLE2(dz, h);
+                            look = 1;
+                            td = (unsigned)Distance(abs(dx), abs(dy), abs(dz) >> 1);
+                            if (abs(SOLDIERDATA(obj)->unknown1a4 - obj->yaw) < 0x38e38e0
+                                && FIELD(obj, 0x118, int) < FIELD(info, 0xc0, int) >> 5
+                                && td < FIELD(info, 0xa4, unsigned int) && !(def->flags & 4)) {
+                                FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
+                                fire = 1;
                             }
                         }
                     }
                 }
-            }
-            dir90 = turn + 0x3fffffc0;
-            dirm90 = turn - 0x3fffffc0;
-            dir180 = turn + 0x7fffff80;
-            dir45 = turn + 0x1fffffe0;
-            dirm45 = turn - 0x1fffffe0;
-            dir135 = turn + 0x5fffffa0;
-            dirm135 = turn - 0x5fffffa0;
-            wall = obj->pos;
-            SinCos2(turn, &sn, &cs);
-            wall.x += FixedMul22(cs, 0x30000);
-            wall.y += FixedMul22(sn, 0x30000);
-            wall.z += 0x4000;
-            if (!VisibleParts(obj, obj, &obj->pos, &wall, 0x8000, 0, 0)) {
-                turn += 0x7fffff80 / ++cnt;
-                AWAY(dir90);
-                AWAY(dirm90);
-                AWAY(dir180);
-                AWAY(dir45);
-                AWAY(dirm45);
-                AWAY(dir135);
-                AWAY(dirm135);
-            }
-            if (cnt)
-                obj->wantyaw = turn;
-        }
 
-        // The face of its model.
-        if (FIELD(obj, 0x15c, unsigned short))
-            GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = (unsigned char)g_TokenClass[obj->unknown164];
+                // The aim at the target when it shoots.
+                aimobj = FIELD(obj, 0x1dc, OBJECT *);
+                if (aimobj != obj && !(obj->flags & 0x200000)) {
+                    a = obj->unknown164;
+                    if (a == 0x11 || a == 0x12 || a == 0x13 || a == 0x14 || a == 0x68 || a == 0x69 || a == 0x6a
+                        || a == 0x6b || a == 0x45 || a == 0x4f || a == 0x50 || a == 0x56 || a == 0x4c || a == 4
+                        || a == 5 || a == 6 || a == 0x61 || a == 0x62) {
+                        k = (FIELD(info, 0x90, int) * 0x123456 + 0xb60b6) >> 5;
+                        ex = (0x20 - (((unsigned int)phase >> 5) & 0x3f)) * k;
+                        ey = (0x20 - ((((unsigned int)phase >> 9) + ((unsigned int)phase >> 5)) & 0x3f)) * k;
+                        from.x = obj->pos.x;
+                        from.y = obj->pos.y;
+                        if (info->flags & 0x10000)
+                            FIELD(obj, 0x118, int) = FIELD(info, 0xc0, int) >> 4;
+                        PointPlace(&eye, obj, FIELD(obj, 0x20e, unsigned char));
+                        if (aimobj) {
+                            GetPlace(&tp, aimobj);
+                            FIELD(obj, 0x1c0, VECTOR) = tp;
+                            FIELD(obj, 0x1c0, int) = aimobj->pos.x * 17 - aimobj->aim.x * 16;
+                            FIELD(obj, 0x1c4, int) = aimobj->pos.y * 17 - aimobj->aim.y * 16;
+                            FIELD(obj, 0x1c8, int) = aimobj->pos.z * 5 - aimobj->aim.z * 4;
+                        } else if (obj->attach && p6 == 0x20) {
+                            FIELD(obj, 0x1c0, VECTOR) = obj->aim;
+                            SinCos2(obj->yaw, &p6, &cs);
+                            FIELD(obj, 0x1c8, int) += (obj->pos.z - obj->aim.z) << 5;
+                            FIELD(obj, 0x1c0, int) += FixedMul22(cs, 0x640000) + ((obj->pos.x - obj->aim.x) << 5);
+                            FIELD(obj, 0x1c4, int) += FixedMul22(p6, 0x640000) + ((obj->pos.y - obj->aim.y) << 5);
+                        }
+                        ax = FIELD(obj, 0x1c0, int);
+                        dx = ax - from.x;
+                        from.z = eye.pos.z;
+                        ay = FIELD(obj, 0x1c4, int);
+                        dy = ay - from.y;
+                        if ((int)sqrt((double)dx * dx + (double)dy * dy) > 0x30000) {
+                            from = eye.pos;
+                        } else {
+                            from.x += (eye.pos.x - from.x) >> 2;
+                            from.y += (eye.pos.y - from.y) >> 2;
+                        }
+                        dx = ax - from.x;
+                        dy = ay - from.y;
+                        yaw = ex - NANGLE2(dy, dx);
+                        dz = FIELD(obj, 0x1c8, int) - from.z;
+                        SOLDIERDATA(obj)->unknown1a4 = yaw;
+                        h = (int)sqrt((double)dx * dx + (double)dy * dy);
+                        FIELD(obj, 0x18c, int) = ey - NANGLE2(dz, h);
+                        SOLDIERDATA(obj)->unknown208 = 1;
+                        look = 1;
+                        if (abs(yaw - obj->wantyaw) > 0xfa4fa40)
+                            obj->wantyaw = yaw;
+                        FIELD(obj, 0x211, char) = 0;
+                        if (mode != 5 && mode != 1) {
+                            mode = 7;
+                            d = 0;
+                        }
+                        if (info->path == 0x7e) {
+                            yaw = obj->wantyaw;
+                            a = 0x24;
+                            if (obj->info->brain)
+                                obj->info->brain->Think(&a);
+                            obj->wantyaw = yaw;
+                        }
+                    }
+                }
+                // It looks at the player.
+                a = obj->unknown164;
+                if ((a == 0x5d || a == 7 || a == 8 || a == 9 || a == 0xa || a == 0xb || a == 0xc)
+                    && g_PlayerState.player) {
+                    dx = g_PlayerState.player->pos.x - obj->pos.x;
+                    dy = g_PlayerState.player->pos.y - obj->pos.y;
+                    dz = g_PlayerState.player->pos.z - obj->pos.z;
+                    yaw = ANGLE2(dy, dx);
+                    SOLDIERDATA(obj)->unknown1a4 = yaw;
+                    d = (int)sqrt((double)dx * dx + (double)dy * dy);
+                    FIELD(obj, 0x18c, int) = ANGLE2(dz, d);
+                    SOLDIERDATA(obj)->unknown208 = 0;
+                    look = 1;
+                    if (abs(yaw - obj->wantyaw) > 0x1fffffe0)
+                        obj->wantyaw = yaw;
+                    mode = 0;
+                    d = 0;
+                    FIELD(obj, 0x211, char) = 0;
+                }
+                if (FIELD(obj, 0x212, char) == 5) {
+                    dest = obj->pos;
+                    mode = 5;
+                    d = 0x140000;
+                    stop = 0xa0000;
+                }
+                if (FIELD(def, 0x798, int) && TBLANIM(tb, 0x4b) && FIELD(obj, 0x204, short) <= 0) {
+                    anim = 0x4b;
+                    mode = 0;
+                    d = 0;
+                }
+                if (obj->unknown164 == 0x4b)
+                    FIELD(obj, 0x204, short) = FIELD(def, 0x798, short);
+                if (obj->flags & 0x400000) {
+                    mode = 0;
+                    d = 0;
+                }
+                if (info->flags & 2) {
+                    mode = 0;
+                    d = 0;
+                    if (TBLANIM(tb, 0x55))
+                        anim = 0x55;
+                    else
+                        info->flags &= ~2;
+                    if (busy && TBLANIM(tb, 0x76))
+                        anim = 0x76;
+                    if (attack && TBLANIM(tb, 0x63)) {
+                        anim = 0x63;
+                        mode = 7;
+                    }
+                } else if (TBLANIM(tb, 0x75)) {
+                    a = obj->unknown164;
+                    if (a == 0x76 || a == 0x55 || a == 0x74 || a == 0x63) {
+                        anim = 0x75;
+                        mode = 0;
+                        d = 0;
+                    }
+                }
+                if (attack) {
+                    d = 0;
+                    mode = 7;
+                }
+                if (g_Unknown7c72c4) {
+                    anim = g_Unknown7c72c4;
+                    obj->unknown164 = g_Unknown7c72c4;
+                    mode = 0;
+                    d = 0;
+                }
+                if (obj->unknown1e0 && FIELD(obj, 0x20c, char)) {
+                    if (seatdist > 0x10000) {
+                        dest.x = seatx;
+                        dest.y = seaty;
+                        dest.z = seatz;
+                        mode = 6;
+                        stop = 0x10000;
+                    } else {
+                        anim = 0x51;
+                        yaw = ((OBJECT *)obj->unknown1e0)->yaw;
+                        obj->wantyaw = yaw;
+                        SOLDIERDATA(obj)->unknown1a4 = yaw;
+                        SOLDIERDATA(obj)->unknown1a0 = yaw;
+                        SOLDIERDATA(obj)->unknown19c = yaw;
+                        FIELD(obj, 0x18c, int) = 0;
+                        look = 1;
+                        mode = 0;
+                        d = 0;
+                    }
+                }
+                if (!d) {
+                    FIELD(obj, 0x211, char) = 0;
+                    obj->flags &= ~0x100000;
+                } else {
+                    // It moves to dest.
+                    FIELD(obj, 0x1bc, int) = dest.z;
+                    anim = 0x2c;
+                    if (FIELD(obj, 0x1b0, int) || FIELD(info, 0x108, char) || FIELD(obj, 0x213, char))
+                        anim = 0x24;
+                    if ((mode == 2 || mode == 3) && last) {
+                        if (d <= 0x22000) {
+                            if (stop < 0x12000)
+                                anim = 0x2c;
+                            if (stop < 0x22000)
+                                anim = 0x52;
+                        } else if (d <= 0x42000 && stop < 0x22000) {
+                            anim = 0x52;
+                        }
+                    }
+                    if (FIELD(obj, 0x1ec, OBJECT *) == obj)
+                        FIELD(obj, 0x60, int) += 0x80000000;
+                    if (!g_9f2f0f && !FIELD(obj, 0x209, char)) {
+                        if (mode != 2 && info->path == 0x7e) {
+                            anim = 0x24;
+                            if (obj->info->brain)
+                                obj->info->brain->Think(&anim);
+                            found = 1;
+                            if (anim == 1) {
+                                if (!(obj->flags & 0x100000)) {
+                                    anim = 2;
+                                    if (info->target)
+                                        anim = 3;
+                                } else {
+                                    anim = 3;
+                                    if (TBLANIM(tb, 0x77))
+                                        anim = 0x77;
+                                }
+                            }
+                            mode = 3;
+                        } else {
+                            if (mode == 5) {
+                                if (info->flags & 0x10000)
+                                    found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == 5, 2,
+                                                     FindNearestNode(&dest, 0x80000, 0));
+                                else
+                                    found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == 5, 1,
+                                                     FindNearestNode(&dest, 0x80000, 0));
+                            } else {
+                                found = FindPath(obj, &dest, FIELD(obj, 0x212, char) == mode, 0,
+                                                 FindNearestNode(&dest, 0x80000, 0));
+                            }
+                            MoveState(obj, &anim);
+                            if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) > 0x38e38e00)
+                                anim = 1;
+                        }
+                    } else {
+                        TURNTO();
+                        found = 1;
+                        if (mode == 5)
+                            anim = 1;
+                        if (abs(obj->wantyaw - FIELD(obj, 0x60, int)) > 0x15555540)
+                            anim = 1;
+                    }
+                    if (anim == 1) {
+                        anim = 3;
+                        if (TBLANIM(tb, 0x77))
+                            anim = 0x77;
+                    }
+                    if (!found) {
+                        switch (mode) {
+                        case 1:
+                            anim = 3;
+                            break;
+                        case 2:
+                            anim = 2;
+                            FIELD(obj, 0x1dc, int) = 0;
+                            break;
+                        case 3:
+                            TURNTO();
+                            mode = 0x21;
+                            break;
+                        case 4:
+                            TURNTO();
+                        case 6:
+                            TURNTO();
+                            mode = 0x42;
+                            break;
+                        case 5:
+                            TURNTO();
+                            mode = 0x37;
+                            break;
+                        }
+                    }
+                    if (FIELD(obj, 0x1ec, OBJECT *) == obj) {
+                        FIELD(obj, 0x60, int) += 0x80000000;
+                        obj->wantyaw += 0x80000000;
+                    }
+                    if (anim == 0x52 && !TBLANIM(tb, 0x52))
+                        anim = 0x24;
+                    if (anim == 0x24 && !TBLANIM(tb, 0x24))
+                        anim = TBLANIM(tb, 0x52) ? 0x52 : 0x2c;
+                }
+                if ((FIELD(obj, 0x1b0, int) || FIELD(info, 0x108, char)) && anim == 1)
+                    anim = info->target ? 3 : 2;
+                if (mode == 5 && (anim == 0x77 || anim == 3 || anim == 2 || anim == 1) && !(obj->flags & 0x100000)) {
+                    mode = 0;
+                    FIELD(obj, 0x211, char) = 0;
+                }
+                FIELD(obj, 0x212, char) = mode;
+                if (FIELD(obj, 0x1ec, OBJECT *) == obj) {
+                    look = 1;
+                    FIELD(obj, 0x18c, int) = 0;
+                    if (anim == 0x52 || anim == 0x24 || anim == 0x2c) {
+                        if (TBLANIM(tb, 0x6d))
+                            anim = 0x6d;
+                    } else if (TBLANIM(tb, 0x6c)) {
+                        anim = 0x6c;
+                    }
+                }
+                if (obj->flags & 0x20000) {
+                    if ((anim == 0x52 || anim == 0x24 || anim == 0x2c) && TBLANIM(tb, 0x47))
+                        anim = 0x47;
+                    else if ((anim == 1 || anim == 2 || anim == 3) && TBLANIM(tb, 0x46))
+                        anim = 0x46;
+                    else if ((anim == 0x11 || anim == 0x12) && TBLANIM(tb, 0x4c))
+                        anim = 0x4c;
+                }
+                if (FIELD(obj, 0x213, char)) {
+                    if ((anim == 1 || anim == 2) && TBLANIM(tb, 0x4d))
+                        anim = 0x4d;
+                    else if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x4e))
+                        anim = 0x4e;
+                    FIELD(obj, 0x213, char) = 0;
+                }
+                if (obj->health <= (short)(def->maxhealth >> 1)) {
+                    if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x67))
+                        anim = 0x67;
+                    else if (anim == 0x2c && TBLANIM(tb, 0x66))
+                        anim = 0x66;
+                }
+                if (mode == 1) {
+                    if (anim == 0x24 && TBLANIM(tb, 0x57))
+                        anim = 0x57;
+                } else if (mode == 5) {
+                    if (anim == 0x24 && TBLANIM(tb, 0x58))
+                        anim = 0x58;
+                }
+                if (FindRenderItemNear(&obj->pos, 0xf0000)) {
+                    if (anim == 0x2c) {
+                        if (TBLANIM(tb, 0x49))
+                            anim = 0x49;
+                    } else if ((anim == 0x24 || anim == 0x52) && TBLANIM(tb, 0x4a)) {
+                        anim = 0x4a;
+                    } else if ((anim == 1 || anim == 2) && TBLANIM(tb, 0x48)) {
+                        anim = 0x48;
+                    }
+                }
+            }
+            if ((obj->flags & 0x2000) && !(info->flags & 2) && TBLANIM(tb, 0x73))
+                anim = 0x73;
 
-        // The object that it looks at.
-        if (!(phase & 0xff) || (obj == g_SpeechObj2 && !p5)) {
-            best = 0;
-            range = 0x140000;
-            if (FIELD(info, 0xac, int) < 0x140000)
-                range = FIELD(info, 0xac, int);
-            eyepos.x = obj->pos.x + FIELD(obj, 0x3c, int);
-            eyepos.y = obj->pos.y + FIELD(obj, 0x40, int);
-            eyepos.z = obj->pos.z + FIELD(obj, 0x44, int);
-            FIELD(obj, 0x1e4, int) = 0;
-            o = g_Objects;
-            for (i = 0; i < g_NumObjects; i++, o++) {
-                if (!o->used)
-                    continue;
-                dx = o->pos.x - obj->pos.x;
-                adx = abs(dx);
-                if (adx > range)
-                    continue;
-                dy = o->pos.y - obj->pos.y;
-                ady = abs(dy);
-                if (ady > range)
-                    continue;
-                adz = abs(o->pos.z - obj->pos.z);
-                if (adz > range)
-                    continue;
-                if (o == obj)
-                    continue;
-                score = (unsigned int)(range - Distance(adx, ady, adz)) >> 16;
-                if (score < 0)
-                    continue;
+            // The new animation: now, or after the one that it plays.
+            cur = obj->unknown164;
+            if (cur != anim) {
+                was1 = 0;
+                was2 = 0;
+                was3 = 0;
+                was4 = 0;
+                was55 = 0;
+                is1 = 0;
+                is2 = 0;
+                is3 = 0;
+                is4 = 0;
+                is55 = 0;
+                now = 0;
+                if (cur == 0x55)
+                    was55 = 1;
+                if (cur == 0x46)
+                    was1 = 1;
+                if (cur == 1)
+                    was1 = 1;
+                if (cur == 0xf)
+                    was1 = 1;
+                if (cur == 2)
+                    was1 = 1;
+                if (cur == 0x10)
+                    was1 = 1;
+                if (cur == 3)
+                    was1 = 1;
+                if (cur == 0x48)
+                    was1 = 1;
+                if (cur == 0x47)
+                    was2 = 1;
+                if (cur == 0x2c)
+                    was2 = 1;
+                if (cur == 0x30)
+                    was2 = 1;
+                if (cur == 0x52)
+                    was3 = 1;
+                if (cur == 0x24)
+                    was4 = 1;
+                if (cur == 0x49)
+                    was2 = 1;
+                if (cur == 0x4a)
+                    was4 = 1;
+                if (cur == 0x4e)
+                    was4 = 1;
+                if (cur == 0x67)
+                    was4 = 1;
+                if (cur == 0x66)
+                    was2 = 1;
+                if (anim == 0x55)
+                    is55 = 1;
+                else if (anim == 0x46)
+                    is1 = 1;
+                else if (anim == 1)
+                    is1 = 1;
+                else if (anim == 0xf)
+                    is1 = 1;
+                else if (anim == 2)
+                    is1 = 1;
+                else if (anim == 0x10)
+                    is1 = 1;
+                else if (anim == 3)
+                    is1 = 1;
+                else if (anim == 0x48)
+                    is1 = 1;
+                else if (anim == 0x47)
+                    is2 = 1;
+                else if (anim == 0x2c)
+                    is2 = 1;
+                else if (anim == 0x30)
+                    is2 = 1;
+                else if (anim == 0x24)
+                    is4 = 1;
+                else if (anim == 0x52)
+                    is3 = 1;
+                else if (anim == 0x49)
+                    is2 = 1;
+                else if (anim == 0x4a)
+                    is4 = 1;
+                else if (anim == 0x67)
+                    is4 = 1;
+                else if (anim == 0x66)
+                    is2 = 1;
+                if (was55 && !is55)
+                    now = 1;
+                if (was4 && !is4)
+                    now = 1;
+                if (was3 && !is3)
+                    now = 1;
+                if (was2 && !is2)
+                    now = 1;
+                if (was1 && !is1)
+                    now = 1;
+                if (was2) {
+                    if (is3)
+                        now = 0;
+                    if (is4)
+                        now = 0;
+                }
+                if (was3 && is4)
+                    now = 0;
+                if (cur == 0x73)
+                    now = 1;
+                if (cur == 0x55)
+                    now = 1;
+                if (anim == 0x59 || anim == 0x5a || anim == 0x5b || anim == 0x5c || anim == 0x73 || anim >= 0xb2)
+                    now = 1;
+                if (!cur || now) {
+                    obj->unknown164 = anim;
+                    obj->speed = 0;
+                } else {
+                    obj->speed = anim;
+                }
+            }
+
+            // A soldier that stands keeps away from the others of its side and
+            // from the walls.
+            a = obj->unknown164;
+            if ((a == 0x4d || a == 2 || a == 0x10) && !(def->flags & 0x200) && !(obj->flags & 0x100000)) {
+                o = g_Objects;
+                turn = 0;
+                cnt = 0;
+                if (!(def->flags & 0x1000000)) {
+                    FIELD(obj, 0x211, char) = 0;
+                    n = 1;
+                    for (i = 0; i < g_NumObjects; i++, o++) {
+                        if (o->used && !(o->flags & 4) && o != obj && o->side == obj->side) {
+                            dx = obj->pos.x - o->pos.x;
+                            adx = abs(dx);
+                            if (adx <= 0x38000) {
+                                dy = obj->pos.y - o->pos.y;
+                                ady = abs(dy);
+                                if (ady <= 0x38000 && abs(o->pos.z - obj->pos.z) <= 0x18000
+                                    && Distance(adx, ady, 0) <= 0x38000
+                                    && VisibleParts(obj, o, &obj->pos, &o->pos, 0x4000, 0, 0)) {
+                                    turn -= (turn - ANGLE2(dy, dx)) / n;
+                                    cnt++;
+                                    n++;
+                                }
+                            }
+                        }
+                    }
+                }
+                dir90 = turn + 0x3fffffc0;
+                dirm90 = turn - 0x3fffffc0;
+                dir180 = turn + 0x7fffff80;
+                dir45 = turn + 0x1fffffe0;
+                dirm45 = turn - 0x1fffffe0;
+                dir135 = turn + 0x5fffffa0;
+                dirm135 = turn - 0x5fffffa0;
+                wall = obj->pos;
+                SinCos2(turn, &sn, &cs);
+                wall.x += FixedMul22(cs, 0x30000);
+                wall.y += FixedMul22(sn, 0x30000);
+                wall.z += 0x4000;
+                if (!VisibleParts(obj, obj, &obj->pos, &wall, 0x8000, 0, 0)) {
+                    turn += 0x7fffff80 / ++cnt;
+                    AWAY(dir90);
+                    AWAY(dirm90);
+                    AWAY(dir180);
+                    AWAY(dir45);
+                    AWAY(dirm45);
+                    AWAY(dir135);
+                    AWAY(dirm135);
+                }
+                if (cnt)
+                    obj->wantyaw = turn;
+            }
+
+            // The face of its model.
+            if (FIELD(obj, 0x15c, unsigned short))
+                GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = (unsigned char)g_TokenClass[obj->unknown164];
+
+            // The object that it looks at.
+            if (!(phase & 0xff) || (obj == g_SpeechObj2 && !p5)) {
+                best = 0;
+                range = 0x140000;
+                if (FIELD(info, 0xac, int) < 0x140000)
+                    range = FIELD(info, 0xac, int);
+                eyepos.x = obj->pos.x + FIELD(obj, 0x3c, int);
+                eyepos.y = obj->pos.y + FIELD(obj, 0x40, int);
+                eyepos.z = obj->pos.z + FIELD(obj, 0x44, int);
+                FIELD(obj, 0x1e4, int) = 0;
+                o = g_Objects;
+                for (i = 0; i < g_NumObjects; i++, o++) {
+                    if (!o->used)
+                        continue;
+                    dx = o->pos.x - obj->pos.x;
+                    adx = abs(dx);
+                    if (adx > range)
+                        continue;
+                    dy = o->pos.y - obj->pos.y;
+                    ady = abs(dy);
+                    if (ady > range)
+                        continue;
+                    adz = abs(o->pos.z - obj->pos.z);
+                    if (adz > range)
+                        continue;
+                    if (o == obj)
+                        continue;
+                    score = (unsigned int)(range - Distance(adx, ady, adz)) >> 16;
+                    if (score < 0)
+                        continue;
+                    wall.x = o->pos.x + FIELD(o, 0x3c, int);
+                    wall.y = o->pos.y + FIELD(o, 0x40, int);
+                    wall.z = o->pos.z + FIELD(o, 0x44, int);
+                    if (obj == g_SpeechObj2 && obj->side && o->side && obj->side == o->side
+                        && !FIELD(obj, 0x1b0, int)) {
+                        score += 4;
+                        FIELD(obj, 0x1e8, int) = 0;
+                    }
+                    if (o == g_PlayerState.player)
+                        score += 2;
+                    if ((unsigned int)adz < 0x20000 && abs(ANGLE2(dy, dx) - o->yaw - 0x80000000) < 0x18e38e20) {
+                        score += 4;
+                        FIELD(obj, 0x1e8, int) = 0;
+                    }
+                    if (o == FIELD(obj, 0x1e8, OBJECT *))
+                        continue;
+                    if (!VisibleParts(obj, o, &eyepos, &wall, 0, 1, 0))
+                        continue;
+                    if ((o->flags & 4) && !FIELD(obj, 0x1b0, int)) {
+                        FIELD(obj, 0x1b0, int) = 0x19;
+                        score += 4;
+                    }
+                    if (obj->side && o->side && o->side != obj->side && !FIELD(obj, 0x1b0, int)) {
+                        if (!(info->flags & 1)) {
+                            FIELD(obj, 0x1c0, VECTOR) = o->pos;
+                            FIELD(obj, 0x1dc, OBJECT *) = o;
+                            FIELD(obj, 0x1b0, int) = 0xa;
+                        }
+                        score += 4;
+                    }
+                    score += (((unsigned int)phase >> 8) - o->pathid + obj->pathid) & 7;
+                    if (score > best && abs(-obj->wantyaw - NANGLE2(dy, dx)) <= 0x31c71c40) {
+                        best = score;
+                        FIELD(obj, 0x1e4, OBJECT *) = o;
+                    }
+                }
+                FIELD(obj, 0x1e8, int) = FIELD(obj, 0x1e4, int);
+            }
+
+            // The head turns to it.
+            a = obj->unknown164;
+            if (a == 0x55 && TBLANIM(tb, 0x74))
+                look = 1;
+            if (a == 1 && !TBLANIM(tb, 0xf))
+                look = 1;
+            if (a == 2 && !TBLANIM(tb, 0x10))
+                look = 1;
+            if (!look && (o = FIELD(obj, 0x1e4, OBJECT *)) != 0) {
+                eyepos.x = obj->pos.x + FIELD(obj, 0x3c, int);
+                eyepos.y = obj->pos.y + FIELD(obj, 0x40, int);
+                eyepos.z = obj->pos.z + FIELD(obj, 0x44, int);
                 wall.x = o->pos.x + FIELD(o, 0x3c, int);
                 wall.y = o->pos.y + FIELD(o, 0x40, int);
                 wall.z = o->pos.z + FIELD(o, 0x44, int);
-                if (obj == g_SpeechObj2 && obj->side && o->side && obj->side == o->side
-                    && !FIELD(obj, 0x1b0, int)) {
-                    score += 4;
-                    FIELD(obj, 0x1e8, int) = 0;
-                }
-                if (o == g_PlayerState.player)
-                    score += 2;
-                if ((unsigned int)adz < 0x20000 && abs(ANGLE2(dy, dx) - o->yaw - 0x80000000) < 0x18e38e20) {
-                    score += 4;
-                    FIELD(obj, 0x1e8, int) = 0;
-                }
-                if (o == FIELD(obj, 0x1e8, OBJECT *))
-                    continue;
-                if (!VisibleParts(obj, o, &eyepos, &wall, 0, 1, 0))
-                    continue;
-                if ((o->flags & 4) && !FIELD(obj, 0x1b0, int)) {
-                    FIELD(obj, 0x1b0, int) = 0x19;
-                    score += 4;
-                }
-                if (obj->side && o->side && o->side != obj->side && !FIELD(obj, 0x1b0, int)) {
-                    if (!(info->flags & 1)) {
-                        FIELD(obj, 0x1c0, VECTOR) = o->pos;
-                        FIELD(obj, 0x1dc, OBJECT *) = o;
-                        FIELD(obj, 0x1b0, int) = 0xa;
+                j = phase & 0xc0;
+                wall.x += j * 8 - 0x400;
+                wall.y += j * 8 - 0x200;
+                k = phase & 0x180;
+                wall.z += k * 4 - 0x400;
+                dx = wall.x - eyepos.x;
+                dy = wall.y - eyepos.y;
+                dz = wall.z - eyepos.z;
+                td = (unsigned)Distance(abs(dx), abs(dy), abs(dz));
+                if (td < 0x190000) {
+                    yaw = ANGLE2(dy, dx);
+                    if (abs(yaw - obj->wantyaw) < 0x35555520) {
+                        SOLDIERDATA(obj)->unknown1a4 = yaw;
+                        SOLDIERDATA(obj)->unknown208 = 0;
+                        h = (int)sqrt((double)dx * dx + (double)dy * dy);
+                        a = ANGLE2(dz, h);
+                        if (a > 0x15555540)
+                            a = 0x15555540;
+                        else if (a < (int)0xeaaaaac0)
+                            a = 0xeaaaaac0;
+                        FIELD(obj, 0x18c, int) = a;
+                        if (td < 0x20000 && abs(yaw - o->yaw - 0x80000000) < 0x11c71c60
+                            && FIELD(obj, 0x15c, unsigned short)) {
+                            if (k == 0x100)
+                                GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 5;
+                            if (k == 0x180)
+                                GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 7;
+                            if (k == 0x80)
+                                GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 6;
+                        }
+                        if (obj->unknown164 == 0x55 && TBLANIM(tb, 0x74))
+                            obj->unknown164 = 0x74;
+                        if (obj->speed == 0x55 && TBLANIM(tb, 0x74))
+                            obj->speed = 0x74;
+                        if (obj->unknown164 == 1 && TBLANIM(tb, 0xf))
+                            obj->unknown164 = 0xf;
+                        if (obj->unknown164 == 2 && TBLANIM(tb, 0x10))
+                            obj->unknown164 = 0x10;
+                        if (obj->speed == 1 && TBLANIM(tb, 0xf))
+                            obj->speed = 0xf;
+                        if (obj->speed == 2 && TBLANIM(tb, 0x10))
+                            obj->speed = 0x10;
+                    } else {
+                        FIELD(obj, 0x1e4, int) = 0;
                     }
-                    score += 4;
-                }
-                score += (((unsigned int)phase >> 8) - o->pathid + obj->pathid) & 7;
-                if (score > best && abs(-obj->wantyaw - NANGLE2(dy, dx)) <= 0x31c71c40) {
-                    best = score;
-                    FIELD(obj, 0x1e4, OBJECT *) = o;
-                }
-            }
-            FIELD(obj, 0x1e8, int) = FIELD(obj, 0x1e4, int);
-        }
-
-        // The head turns to it.
-        a = obj->unknown164;
-        if (a == 0x55 && TBLANIM(tb, 0x74))
-            look = 1;
-        if (a == 1 && !TBLANIM(tb, 0xf))
-            look = 1;
-        if (a == 2 && !TBLANIM(tb, 0x10))
-            look = 1;
-        if (!look && (o = FIELD(obj, 0x1e4, OBJECT *)) != 0) {
-            eyepos.x = obj->pos.x + FIELD(obj, 0x3c, int);
-            eyepos.y = obj->pos.y + FIELD(obj, 0x40, int);
-            eyepos.z = obj->pos.z + FIELD(obj, 0x44, int);
-            wall.x = o->pos.x + FIELD(o, 0x3c, int);
-            wall.y = o->pos.y + FIELD(o, 0x40, int);
-            wall.z = o->pos.z + FIELD(o, 0x44, int);
-            j = phase & 0xc0;
-            wall.x += j * 8 - 0x400;
-            wall.y += j * 8 - 0x200;
-            k = phase & 0x180;
-            wall.z += k * 4 - 0x400;
-            dx = wall.x - eyepos.x;
-            dy = wall.y - eyepos.y;
-            dz = wall.z - eyepos.z;
-            td = (unsigned)Distance(abs(dx), abs(dy), abs(dz));
-            if (td < 0x190000) {
-                yaw = ANGLE2(dy, dx);
-                if (abs(yaw - obj->wantyaw) < 0x35555520) {
-                    SOLDIERDATA(obj)->unknown1a4 = yaw;
-                    SOLDIERDATA(obj)->unknown208 = 0;
-                    h = (int)sqrt((double)dx * dx + (double)dy * dy);
-                    a = ANGLE2(dz, h);
-                    if (a > 0x15555540)
-                        a = 0x15555540;
-                    else if (a < (int)0xeaaaaac0)
-                        a = 0xeaaaaac0;
-                    FIELD(obj, 0x18c, int) = a;
-                    if (td < 0x20000 && abs(yaw - o->yaw - 0x80000000) < 0x11c71c60
-                        && FIELD(obj, 0x15c, unsigned short)) {
-                        if (k == 0x100)
-                            GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 5;
-                        if (k == 0x180)
-                            GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 7;
-                        if (k == 0x80)
-                            GRMFACE(FIELD(obj, 0x15c, unsigned short) & 0x7fff) = 6;
-                    }
-                    if (obj->unknown164 == 0x55 && TBLANIM(tb, 0x74))
-                        obj->unknown164 = 0x74;
-                    if (obj->speed == 0x55 && TBLANIM(tb, 0x74))
-                        obj->speed = 0x74;
-                    if (obj->unknown164 == 1 && TBLANIM(tb, 0xf))
-                        obj->unknown164 = 0xf;
-                    if (obj->unknown164 == 2 && TBLANIM(tb, 0x10))
-                        obj->unknown164 = 0x10;
-                    if (obj->speed == 1 && TBLANIM(tb, 0xf))
-                        obj->speed = 0xf;
-                    if (obj->speed == 2 && TBLANIM(tb, 0x10))
-                        obj->speed = 0x10;
                 } else {
                     FIELD(obj, 0x1e4, int) = 0;
                 }
-            } else {
-                FIELD(obj, 0x1e4, int) = 0;
             }
         }
-    }
     }
     FIELD(obj, 0x68, int) -= (FIELD(obj, 0x68, int) + 4) >> 3;
     FIELD(obj, 0x84, int) -= (FIELD(obj, 0x84, int) + 8) >> 4;
