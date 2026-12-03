@@ -14,6 +14,7 @@
 #include "object.h"
 #include "player.h"
 #include "netlib.h"
+#include "menustack.h"
 
 // The data of a sound that the menus play (PlaySoundSet).
 struct MNUSOUND {
@@ -72,6 +73,8 @@ extern "C" struct WEAPONDEF *WeaponDef(int i);               // 0x4cab90 (weapon
 #define OBJCHARACTER(o) (*(int *)((char *)(o) + 0x244))
 
 int Unknown4e8e90(void);                                     // 0x4e8e90
+int StartHost(void);                                         // 0x4e8720
+int JoinGame(void);                                          // 0x4e8a60
 extern "C" int GetState4(void);                                       // 0x425830 (clientovr.cpp)
 void Unknown4e9340(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
@@ -181,8 +184,265 @@ extern char g_9f1f51[];                                      // 0x9f1f51
 extern int g_9f21b0;                                         // 0x9f21b0
 extern unsigned char g_9f2150;                               // 0x9f2150, the character
 extern int g_9f21a0;                                         // 0x9f21a0, the send rate
+extern int g_GameType;                                       // 0x9f21a4
+extern char g_PlayerName[];                                  // 0x9f1f28 (links.cpp)
+extern unsigned short g_7c7244;                              // 0x7c7244 (client.cpp)
+extern unsigned short g_7c7246;                              // 0x7c7246
+extern unsigned short g_7c7248;                              // 0x7c7248
+extern int g_7c725c;                                         // 0x7c725c (client.cpp)
+extern int g_a78f30;                                         // 0xa78f30 (mnucursor.cpp)
+extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
+extern char g_LocalPort[];                                   // 0x9dda70
+extern char g_9dda90[];                                      // 0x9dda90
+extern "C" {
+void ServerShutdown(void);                                   // 0x4a4530 (srvgame.cpp)
+char *CurrentMenu(void);                                     // 0x4bf250
+int ClientOpenDriver(int type, char **phone, int *serial, char **address, int port); // 0x425ae0
+void ClientJoin(int unknown);                                // 0x425c50 (client.cpp)
+int ClientWaitJoin(void);                                    // 0x4261f0 (client.cpp)
+}
 extern struct STATEMSG g_StateMsg;                           // 0x9f3754
 extern int g_StateMsgLen;                                    // 0x9fb3ec
+
+// The text key of the label of g_ErrText in the status line of the game.
+inline void ShowStatus(char *label, char *key)
+{
+    char *t = *GetText(g_ErrText, label, key);
+
+    if (t) {
+        g_GameStatus = t;
+        txt_SetBuffer("tGameStatus", t, 0x80, menus_TextDone, menus_TextDone);
+    }
+}
+
+// near: retail puts the test of the end of the system after the first step
+// and joins more of the status blocks (tail merge).
+// 0x4e7fb0: the pump of the menu after a game (the handler at .data
+// 0x648b54): the next action g_aa7a4c (1 and 8 the main menu, 4 the game),
+// then the steps of the connection g_aa7a6c: 1 the host, 2 the join (for
+// TCP/IP the sessions of the master server first), 4 the wait of the
+// answer of the server, 5 the end. 1 when the menus change.
+int menus_PostPump(void)
+{
+    char *addr;
+    unsigned long t0;
+    int k;
+    int r;
+
+    g_7c725c = g_aa7a6c == 4;
+    if (g_aa7a54)
+        g_aa7a4c = g_aa7a54 == 1 ? 8 : 1;
+    if (g_aa7a4c) {
+        switch (g_aa7a4c) {
+        case 1:
+            g_aa7a4c = 0;
+            if (g_9f218c == 1)
+                g_a78f30 = 0;
+            g_aa7a6c = 0;
+            ServerShutdown();
+            CloseClient();
+            g_NetAPI.Leave();
+            Unknown4a49b0();
+            InitClient();
+            g_a34714 = 1;
+            if (!menus_Load()) {
+                ShowErrorBox("Menu init error", "MNU_POST: Unable to initialize menu system");
+                SetGameMenu(0);
+                return 1;
+            }
+            SetGameMenu("MainMenu");
+            return 1;
+        case 4:
+            g_aa7a4c = 0;
+            SetGameMenu("Game Loop");
+            g_Menus.unknown = 1;
+            return 1;
+        case 8:
+            g_aa7a4c = 0;
+            g_a34714 = 1;
+            if (!menus_Load()) {
+                ShowErrorBox("Menu init error", "MNU_POST: Unable to initialize menu system");
+                SetGameMenu(0);
+                return 1;
+            }
+            SetGameMenu("MainMenu");
+            return 1;
+        }
+    }
+    if (CurrentMenu())
+        return 1;
+    if (g_aa7a6c == 0) {
+        if (g_Replay)
+            g_aa7a6c = 1;
+        else {
+            g_aa7a58 = 0;
+            g_aa7a6c = 2;
+        }
+    } else if (g_aa7a6c == 1) {
+        r = StartHost();
+        if (!r)
+            g_aa7a6c = 5;
+        else {
+            switch (r) {
+            case 1:
+                ShowStatus("Generic Error Strings", "STRE_NOINITPRO");
+                break;
+            case 2:
+                ShowStatus("Generic Error Strings", "STRE_CANTHOST");
+                break;
+            case 3:
+                ShowStatus("Generic Error Strings", "STRE_NOCREATEHOST");
+                break;
+            case 4:
+                ShowStatus("MP Errors", "CVUNKNOWN");
+                break;
+            }
+            g_aa7a54 = 3;
+            return 0;
+        }
+    } else if (g_aa7a6c == 2) {
+        ShowStatus("Generic Strings", "PRE_JOININGSESSION");
+        if (g_9f218c == 1) {
+            addr = g_LocalAddr;
+            if (!atol(g_LocalPort) || (int)strlen(addr) < 8) {
+                ShowStatus("MP Errors", "CVSTATCLIENTERR");
+                g_aa7a54 = 2;
+                return 0;
+            }
+            if (!ClientOpenDriver(1, 0, 0, &addr, atoi(g_LocalPort))) {
+                ShowStatus("Generic Error Strings", "STRE_NOINITPRO");
+                g_aa7a54 = 2;
+                return 0;
+            }
+            t0 = GetTickCount();
+            g_NetAPI.FreeSessions();
+            while (!g_NetAPI.count) {
+                g_NetAPI.Enum();
+                sys_Pump();
+                k = key_Any();
+                if (k && (char)k == 0x1b) {
+                    ShowStatus("MP Errors", "CVNWTIMEOUT");
+                    g_aa7a54 = 2;
+                    return 0;
+                }
+                if (GetTickCount() - t0 > 120000) {
+                    ShowStatus("MP Errors", "CVNWTIMEOUT");
+                    g_aa7a54 = 2;
+                    return 0;
+                }
+            }
+            g_aa7a68 = 0;
+        }
+        if (!JoinGame())
+            return 0;
+        g_aa7a6c = 4;
+        ClientJoin(atoi(g_9dda90));
+    } else if (g_aa7a6c == 4) {
+        ShowStatus("Generic Strings", "PRE_VERIFYING");
+        for (;;) {
+            sys_Pump();
+            k = key_Any();
+            if (k && (char)k == 0x1b) {
+                ShowStatus("MP Errors", "CVUNKNOWNJOIN");
+                g_aa7a54 = 3;
+                return 0;
+            }
+            r = ClientWaitJoin();
+            if (r)
+                break;
+        }
+        if (r == 1)
+            g_aa7a6c = 5;
+        else {
+            switch (r) {
+            case -18:
+                ShowStatus("MP Errors", "CVBADLOAD");
+                break;
+            case -2:
+                ShowStatus("MP Errors", "CVOLDVERSION");
+                break;
+            case -5:
+                ShowStatus("MP Errors", "CVNEWVERSION");
+                break;
+            case -3:
+                ShowStatus("MP Errors", "CVTIMEOUT");
+                break;
+            case -4:
+                ShowStatus("MP Errors", "CVBADKEY");
+                break;
+            case -6:
+                ShowStatus("MP Errors", "CVBADBUILD");
+                break;
+            case -7:
+                ShowStatus("MP Errors", "CVBADSPASS");
+                g_aa7a64 = 1;
+                g_aa7a60 = 0;
+                g_aa7a54 = 2;
+                return 0;
+            case -8:
+                ShowStatus("MP Errors", "CVBANNED");
+                break;
+            case -20:
+                ShowStatus("MP Errors", "CVBANNED");
+                break;
+            case -21:
+                ShowStatus("MP Errors", "CVBBONLY");
+                break;
+            case -9:
+                ShowStatus("MP Errors", "CVCLOSED");
+                break;
+            case -10:
+                ShowStatus("MP Errors", "CVSTATSERVER");
+                break;
+            case -11:
+                ShowStatus("MP Errors", "CVUSERONLINE");
+                break;
+            case -12:
+                ShowStatus("MP Errors", "CVNOLOGIN");
+                break;
+            case -13:
+                ShowStatus("MP Errors", "CVLOGINMISMATCH");
+                break;
+            case -14:
+                ShowStatus("MP Errors", "CVNOCHARACTER");
+                break;
+            case -15:
+                ShowStatus("MP Errors", "CVBADRANK");
+                break;
+            case -16:
+                ShowStatus("MP Errors", "CVSTATCLIENTERR");
+                break;
+            case -17:
+                ShowStatus("MP Errors", "CVSTATSYASNO");
+                break;
+            case -19:
+                ShowStatus("MP Errors", "CVBADLOGINCREDENTIALS");
+                break;
+            case -22:
+                ShowStatus("MP Errors", "WRONGMOD");
+                break;
+            default:
+                ShowStatus("MP Errors", "CVUNKNOWN");
+                break;
+            }
+            g_aa7a54 = 2;
+            return 0;
+        }
+    } else if (g_aa7a6c == 5) {
+        ShowStatus("Generic Strings", "PRE_CONNECTED");
+        g_aa7a4c = 4;
+        g_aa7a5c = 0;
+        g_aa7a60 = 0;
+        g_aa7a64 = 0;
+        return 0;
+    }
+    if (g_af65550) {
+        menus_Free();
+        SetGameMenu(0);
+        return 1;
+    }
+    return 0;
+}
 
 // 0x4e8720: hosts the multiplayer game: opens the connection, the game
 // (its name, the players, the password, the flags of the service and of
@@ -268,6 +528,122 @@ int StartHost(void)
     }
     ServerSetHost(player, g_Player9f1f38, g_Player9f1f3c, g_9f2150);
     g_9f21a0 = NetRateOfGame(g_9f218c, 0);
+    return 0;
+}
+
+// near: retail joins the first error blocks with the last one (tail
+// merge); ours keeps a copy of the status of the search.
+// 0x4e8a60: joins the game g_aa7a68 of the sessions of the service (the
+// flags 0x400 NovaWorld, 0x100 and 0x200 the others) and creates the
+// player. 1, or 0 with the error in the status line: g_aa7a54 1 when a
+// password is missing (g_aa7a60 the game, g_aa7a64 the team), else 2.
+int JoinGame(void)
+{
+    NETAPISESSION *s;
+    int n;
+    unsigned int flags;
+    int r;
+    int k;
+    STATEHDR hdr;
+
+    if (!g_NetAPI.count) {
+        ShowStatus("MP Errors", "CVUNABLETOCREATE");
+        g_aa7a54 = 2;
+        return 0;
+    }
+    if (g_aa7a68 >= g_NetAPI.count) {
+        ShowStatus("MP Errors", "CVUNABLETOCREATE");
+        g_aa7a54 = 2;
+        return 0;
+    }
+    n = 0;
+    for (s = g_NetAPI.first; s; s = s->next) {
+        if (s->user[3] & 0x400) {
+            if (g_Options.mp_service == 1)
+                goto match;
+        } else if (s->user[3] & 0x100) {
+            if (g_Options.mp_service == 2)
+                goto match;
+        } else if (!(s->user[3] & 0x200) || g_Options.mp_service == 4) {
+        match:
+            if (n == g_aa7a68)
+                goto found;
+            n++;
+        }
+    }
+    ShowStatus("MP Errors", "CVUNABLETOCREATE");
+    g_aa7a54 = 2;
+    return 0;
+found:
+    g_GameType = s->user[0];
+    flags = s->user[3];
+    g_aa7a58 = flags;
+    if ((flags & 8) && !g_Options.join_password[0]) {
+        ShowStatus("MP Errors", "CVNEEDPW");
+        g_aa7a54 = 1;
+        g_aa7a60 = 1;
+        return 0;
+    }
+    if (!g_Options.team_password[0] && (flags & 0xf0)) {
+        ShowStatus("MP Errors", "CVNEEDPW");
+        g_aa7a54 = 1;
+        g_aa7a64 = 1;
+        return 0;
+    }
+    InitClient();
+    while ((r = g_NetAPI.Join(s, g_Options.join_password)) == 1) {
+        sys_Pump();
+        k = key_Any();
+        if (k && (char)k == 0x1b)
+            return 0;
+    }
+    if (r == -1) {
+        ShowStatus("MP Errors", "CVUNKNOWNJOIN");
+        g_aa7a54 = 2;
+        return 0;
+    }
+    if (r == -3) {
+        ShowStatus("MP Errors", "CVSERVERFULL");
+        g_aa7a54 = 2;
+        return 0;
+    }
+    if (r == -2) {
+        ShowStatus("MP Errors", "CVINCORRECTPW");
+        g_aa7a54 = 2;
+        g_aa7a60 = 1;
+        g_aa7a64 = 0;
+        return 0;
+    }
+    Unknown4daf30();
+    memset(&hdr, 0, sizeof(hdr));
+    hdr.data[0x11] = (char)g_Player9f1f38;
+    hdr.data[0x12] = (char)g_9f21b0;
+    *(short *)&hdr.data[0x16] = *(short *)&g_9f2150;
+    StrCopy(&hdr.data[0x20], g_95d484, 0x20);
+    if (strlen(g_9f1f51))
+        strcpy(hdr.data, g_9f1f51);
+    if (g_Player9f1f3c)
+        hdr.data[0x11] |= 0x80;
+    if ((flags & 0x402) == 0x402)
+        mnu_Nop();
+    BuildStateMsg2(&hdr, flags);
+    r = g_NetAPI.CreatePlayer(g_PlayerName, 0, &g_StateMsg, g_StateMsgLen);
+    if (!r) {
+        g_NetAPI.GetLocalId(10);
+        g_9f21a0 = NetRateOfGame(g_9f218c, 0);
+        g_7c7246 = NetRateOfGame(g_9f218c, 0);
+        g_7c7244 = NetRateOfGame(g_9f218c, 0);
+        g_7c7248 = 0;
+        return 1;
+    }
+    if (r == -3) {
+        ShowStatus("MP Errors", "CVSERVERFULL");
+        g_aa7a54 = 2;
+        return 0;
+    }
+    ShowStatus("MP Errors", "CVUNABLETOCREATE");
+    g_aa7a54 = 2;
+    g_NetAPI.Leave();
     return 0;
 }
 
