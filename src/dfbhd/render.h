@@ -462,6 +462,7 @@ void ClearRenderItems(void);                                 // 0x526060
 int AddRenderItem(int a, int b, int c, int d);               // 0x526070
 void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0
 int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550
+void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength); // 0x526d20
 
 // scorch.cpp
 void InitScorch(void);                                       // 0x527050

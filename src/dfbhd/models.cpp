@@ -2,21 +2,35 @@
 // splashes (the names of the map, upl.3di), and their particles.
 // Reconstructed for dfsrc from dfbhd.exe (0x50e6f0..0x50fb80).
 
+#include <stdlib.h>
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include "game.h"
+#include "player.h"
 
 extern "C" {
 void SunDir(VECTOR *v);                                      // 0x4f9ed0 (render1.h)
 void FIdentity(D3DXMATRIX *m);                               // 0x55d650 (fixmath.cpp)
 void DrawModels(int a, D3DXMATRIX *m);                       // 0x4ffb20 (render1.h)
 void SunFlare(int i, int *glare, int *dark);                 // 0x50f280
+int TerrainFn543330(int a, int b);                           // 0x543330 (tiles.cpp)
+int Unknown4684a0(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
+int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0 (startup.h)
+void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
 }
+#include <math.h>
 
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 #define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 #define g_WeatherFade (g_CtrlRegs[31])                      // 0xb5bb70
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
@@ -26,6 +40,101 @@ CModel *g_Rain;                                              // 0xc51790
 CModel *g_Snow;                                              // 0xc4ef7c
 CModel *g_Splash;                                            // 0xc4ef78
 CModel *g_Upl;                                               // 0xc51794
+int g_WaterGlare;                                            // 0xc4ef84
+int g_SunGlare;                                              // 0xc4ef88
+int g_SunFrame;                                              // 0xc517a4
+unsigned int g_SunBits;                                      // 0xc517b4
+int g_WaterFrame;                                            // 0xc517a8
+unsigned int g_WaterBits;                                    // 0xc5179c
+
+#pragma warning(disable: 4035)
+// The dot product (16.16) of a and b with a 64-bit sum.
+inline int WeatherDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+4]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+#pragma warning(default: 4035)
+
+// A splash of the rain on the water (0x28 bytes, 256 at 0xc4ef90).
+struct SPLASH {
+    VECTOR pos;                                 // +0x00, from the eye
+    int scale;                                  // +0x0c
+    int base;                                   // +0x10
+    int mask;                                   // +0x14
+    int value;                                  // +0x18
+    VECTOR normal;                              // +0x1c
+};
+
+SPLASH g_Splashes[256];                                      // 0xc4ef90
+unsigned int g_WeatherSeed = 0xa55b1eed;                     // 0x64c1a4 (.data)
+
+#pragma warning(disable: 4035)
+// The random generator of the weather (in the FPU-free form of retail).
+inline int WeatherRand(void)
+{
+    int r;
+
+    __asm {
+        mov eax, g_WeatherSeed
+        rol eax, 11
+        add eax, g_WeatherSeed
+        rol eax, 4
+        xor eax, 1
+        mov g_WeatherSeed, eax
+        and eax, 0xffff
+        mov r, eax
+    }
+    return r;
+}
+
+// x * x + y * y + z * z (16.16) with a 64-bit sum.
+inline int WeatherDot3(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+// The integer square root, rounded by the FPU (objtype.h's ISqrt).
+inline int WeatherSqrt(int n)
+{
+    __asm {
+        fild n
+        fsqrt
+        fistp n
+    }
+    return n;
+}
 
 // 0x50e6f0: loads the models of the weather of the map.
 void LoadWeatherModels(void)
@@ -59,6 +168,41 @@ void ClearWeatherModels(void)
     g_Upl = 0;
 }
 
+// 0x50e7f0 (near: the schedule of the stores of pos.y and of the
+// normal): the splashes at random places around the eye, their sizes,
+// their values and their normals.
+void InitWeather(void)
+{
+    SPLASH *s;
+    int y, d;
+    int len, inv;
+
+    for (s = g_Splashes; s < &g_Splashes[256]; s++) {
+        s->pos.x = (WeatherRand() - 0x8000) << 9;
+        y = (WeatherRand() - 0x8000) << 9;
+        s->pos.y = y;
+        d = (abs(s->pos.x) + abs(y)) >> 3;
+        s->pos.z = ((WeatherRand() + 0x20000) << 6) - d;
+        s->scale = (WeatherRand() & 0x3ff) + 0x3000;
+        s->mask = 0x1f >> (WeatherRand() & 3);
+        if ((s->base = WeatherRand() & 0xff) == 0)
+            s->base = 1;
+        d = 0xff - s->mask;
+        if (s->base > d)
+            s->base = d;
+        s->normal.x = s->pos.x >> 8;
+        s->normal.y = s->pos.y >> 8;
+        s->normal.z = s->pos.z >> 8;
+        len = WeatherSqrt(WeatherDot3(s->normal.x, s->normal.y, s->normal.z)) << 8;
+        if (len) {
+            inv = FixedDiv(0x10000, len);
+            s->normal.x = FixedMul(s->normal.x, inv);
+            s->normal.y = FixedMul(s->normal.y, inv);
+            s->normal.z = FixedMul(s->normal.z, inv);
+        }
+    }
+}
+
 // 0x50ea20: the rain, at the eye.
 void DrawRain(void)
 {
@@ -80,6 +224,82 @@ void DrawRain(void)
         else
             g_WeatherFade = f;
         DrawModels((int)g_Rain->time, &m);
+    }
+}
+
+// 0x50eb00 (near: the schedule of the first computations): the glare of the sun (the model g_Snow) in its direction
+// from the eye. Each frame a ray to the sun from a point of four tests
+// the terrain and the objects: g_SunBits keeps the last four results.
+void DrawSun(void)
+{
+    VECTOR d;
+    D3DXMATRIX m;
+    HITRAY ray;
+    VECTOR eye;
+    VECTOR end;
+    int x;
+    int n, t;
+
+    SunDir(&d);
+    FIdentity(&m);
+    m._41 = -((d.y << 6) + g_EyePos.y) * (1.0f / 65536.0f);
+    x = (d.x << 6) + g_EyePos.x;
+    m._42 = ((d.z << 6) + g_EyePos.z) * (1.0f / 65536.0f);
+    end.y = (d.y << 10) + g_EyePos.y;
+    m._43 = x * (1.0f / 65536.0f);
+    end.x = (d.x << 10) + g_EyePos.x;
+    end.z = (d.z << 10) + g_EyePos.z;
+    g_SunFrame++;
+    eye.z = ((g_SunFrame & 3) + 2) * 0x8000 + g_EyePos.z;
+    eye.x = g_EyePos.x;
+    g_SunBits >>= 1;
+    eye.y = g_EyePos.y;
+    if (TerrainFn543330((int)&eye, (int)&end)) {
+        eye.z = g_EyePos.z;
+        if (g_SunFrame & 1)
+            end.x += 0x20000;
+        else
+            end.x -= 0x20000;
+        if (g_SunFrame & 2)
+            end.z += 0x20000;
+        else
+            end.z -= 0x20000;
+        if (!MakeRay(&ray, &eye, &end, 0)) {
+            ray.from = g_PlayerState.player;
+            if (Unknown4684a0(g_Objects2, g_NumObjects2, &ray) && Unknown4684a0(g_ObjectsB, g_NumObjectsB, &ray)
+                && Unknown4684a0(g_Objects, g_NumObjects, &ray))
+                g_SunBits |= 8;
+        } else
+            g_SunBits |= 8;
+    }
+    n = 0;
+    if (g_SunBits & 1)
+        n = 0x40;
+    if (g_SunBits & 2)
+        n += 0x40;
+    if (g_SunBits & 4)
+        n += 0x40;
+    if (g_SunBits & 8)
+        n += 0x40;
+    if (g_SunGlare < n)
+        g_SunGlare += 0x10;
+    else if (g_SunGlare > n)
+        g_SunGlare -= 0x10;
+    if (g_SunGlare && g_Snow) {
+        TransformDir((MATRIX *)(g_Camera + 0xbc), &d, &d);
+        if (d.x > 0) {
+            t = FixedMul(d.x, d.x);
+            n = FixedMul(t, t) >> 1;
+        } else
+            n = 0;
+        n = ((g_SunGlare * n >> 8) * ((0x640000 - g_Sky.sunfade) >> 8)) / 25600;
+        if (n < 0)
+            g_WeatherFade = 0;
+        else if (n > 0x10000)
+            g_WeatherFade = 0x10000;
+        else
+            g_WeatherFade = n;
+        DrawModels((int)g_Snow->time, &m);
     }
 }
 
@@ -109,6 +329,84 @@ int SunOnWater(int depth, VECTOR *out)
     return 1;
 }
 
+// 0x50ee90 (near: as DrawSun): the glare of the reflection of the sun on
+// the water (the model g_Snow, mirrored), with the tests of DrawSun from
+// the point where the sun meets the water to the eye.
+void DrawSunReflection(void)
+{
+    VECTOR eye;
+    VECTOR d;
+    D3DXMATRIX m;
+    HITRAY ray;
+    VECTOR far_;
+    VECTOR w;
+    int x, z;
+    int n, t;
+
+    eye.x = g_EyePos.x;
+    eye.y = g_EyePos.y;
+    eye.z = g_EyePos.z;
+    SunDir(&d);
+    far_.x = (d.x << 11) + g_EyePos.x;
+    far_.y = (d.y << 11) + g_EyePos.y;
+    far_.z = (d.z << 11) + g_EyePos.z;
+    FIdentity(&m);
+    x = (d.x << 7) + g_EyePos.x;
+    m._41 = -((d.y << 7) + g_EyePos.y) * (1.0f / 65536.0f);
+    z = g_EyePos.z - (d.z << 7);
+    g_WaterBits >>= 1;
+    g_WaterFrame++;
+    m._42 = z * (1.0f / 65536.0f);
+    m._43 = x * (1.0f / 65536.0f);
+    if (SunOnWater((g_WaterFrame & 3) << 14, &w) && TerrainFn543330((int)&w, (int)&far_)) {
+        if (g_WaterFrame & 1)
+            w.x += 0x20000;
+        else
+            w.x -= 0x20000;
+        if (g_WaterFrame & 2)
+            w.z += 0x20000;
+        else
+            w.z -= 0x20000;
+        if (!MakeRay(&ray, &eye, &w, 0)) {
+            ray.from = g_PlayerState.player;
+            if (Unknown4684a0(g_Objects2, g_NumObjects2, &ray) && Unknown4684a0(g_ObjectsB, g_NumObjectsB, &ray)
+                && Unknown4684a0(g_Objects, g_NumObjects, &ray))
+                g_WaterBits |= 8;
+        } else
+            g_WaterBits |= 8;
+    }
+    n = 0;
+    if (g_WaterBits & 1)
+        n = 0x40;
+    if (g_WaterBits & 2)
+        n += 0x40;
+    if (g_WaterBits & 4)
+        n += 0x40;
+    if (g_WaterBits & 8)
+        n += 0x40;
+    if (g_WaterGlare < n)
+        g_WaterGlare += 0x10;
+    else if (g_WaterGlare > n)
+        g_WaterGlare -= 0x10;
+    if (g_WaterGlare && g_Snow) {
+        d.z = -d.z;
+        TransformDir((MATRIX *)(g_Camera + 0xbc), &d, &d);
+        if (d.x > 0) {
+            t = FixedMul(d.x, d.x);
+            n = FixedMul(t, t) - 0x7000;
+        } else
+            n = 0;
+        n = ((n * g_WaterGlare >> 8) * ((0x640000 - g_Sky.sunfade) >> 8)) / 25600;
+        if (n < 0)
+            g_WeatherFade = 0;
+        else if (n > 0x10000)
+            g_WeatherFade = 0x10000;
+        else
+            g_WeatherFade = n;
+        DrawModels((int)g_Snow->time, &m);
+    }
+}
+
 // 0x50f190: the snow, at the eye.
 void DrawSnow(void)
 {
@@ -131,6 +429,68 @@ void DrawSnow(void)
             g_WeatherFade = f;
         DrawModels((int)g_Snow->time, &m);
     }
+}
+
+// 0x50f280 (near: retail copies v.y and v.z to a slot before the
+// divisions and keeps scale in memory): the glare and the dark that the
+// sun (i 0) or its reflection
+// on the water (i 1) gives to the view: more when the view looks at it.
+void SunFlare(int i, int *glare, int *dark)
+{
+    MATRIX m;
+    VECTOR dir;
+    VECTOR v;
+    int scale;
+    int g, k, f;
+
+    if (i) {
+        SunOnWater(0, &v);
+        v.y -= g_EyePos.y;
+        v.z -= g_EyePos.z;
+        v.x -= g_EyePos.x;
+        {
+            float z = (float)v.z;
+            float y = (float)v.y;
+            float x = (float)v.x;
+            int len = (int)sqrt(x * x + y * y + z * z);
+            if (len) {
+                v.x = FixedDiv(v.x, len);
+                v.y = FixedDiv(v.y, len);
+                v.z = FixedDiv(v.z, len);
+                scale = g_WaterGlare;
+            } else {
+                v.z = 0;
+                v.y = 0;
+                v.x = 0;
+                scale = g_WaterGlare;
+            }
+        }
+    } else {
+        SunDir(&v);
+        scale = g_SunGlare;
+    }
+    InvertMatrix((MATRIX *)(g_Camera + 0xbc), &m);
+    MatrixColumn0(&m, &dir);
+    {
+        int d = WeatherDot(&dir, &v);
+        if (d > 0) {
+            d = FixedMul(d, d);
+            d = FixedMul(d, d);
+            d = FixedMul(d, d) * scale >> 8;
+            g = d * 0xc0 >> 16;
+            if (g > 0xff)
+                g = 0xff;
+            k = (FixedMul(d, d) * scale >> 8) * 40 >> 16;
+            if (k > 40)
+                k = 40;
+        } else {
+            g = 0;
+            k = 0;
+        }
+    }
+    f = (0x640000 - g_Sky.sunfade) >> 8;
+    *glare = f * g / 25600;
+    *dark = f * k / 25600;
 }
 
 // 0x50f490: the glare of the sun over the view, and the dark of the
@@ -167,20 +527,8 @@ void DrawSunGlare(void)
     }
 }
 
-// A splash of the rain on the water (0x28 bytes, 256 at 0xc4ef90).
-struct SPLASH {
-    VECTOR pos;                                 // +0x00, from the eye
-    int scale;                                  // +0x0c
-    int base;                                   // +0x10
-    int mask;                                   // +0x14
-    int value;                                  // +0x18
-    VECTOR normal;                              // +0x1c
-};
-
-SPLASH g_Splashes[256];                                      // 0xc4ef90
 #define g_EyeAngle (*(VECTOR *)(g_Camera + 0x10))           // 0x715940
 #define g_ViewFMatrix (*(D3DXMATRIX *)(g_Camera + 0xfc))     // 0x715a2c
-unsigned int g_WeatherSeed = 0xa55b1eed;                     // 0x64c1a4 (.data)
 
 extern "C" {
 void FPlaceMatrixEx(D3DXMATRIX *m, PLACE *place, int scale); // 0x55dcd0 (fixmath.cpp)
@@ -188,30 +536,6 @@ D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmat
 void DrawRainSplashes(void);
 }
 
-#pragma warning(disable: 4035)
-// The dot product (16.16) of a and b with a 64-bit sum.
-inline int WeatherDot(VECTOR *a, VECTOR *b)
-{
-    __asm {
-        mov esi, a
-        mov edi, b
-        mov eax, [esi]
-        imul dword ptr [edi]
-        mov ebx, eax
-        mov eax, [esi+4]
-        mov ecx, edx
-        imul dword ptr [edi+4]
-        add ebx, eax
-        mov eax, [esi+8]
-        adc ecx, edx
-        imul dword ptr [edi+8]
-        add eax, ebx
-        adc edx, ecx
-        shrd eax, edx, 16
-    }
-}
-
-#pragma warning(default: 4035)
 
 // 0x50f5a0: the splashes that face the sun less than 0.98: each at its
 // place from the eye, its value a random step towards base.
