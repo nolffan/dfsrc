@@ -32,8 +32,7 @@ int g_HeldCmds[768];                                         // 0x8727f8 (pilot.
 int g_NumJoyCmds;                                            // 0x8737fc, after g_Cmds (pilot.h: C linkage)
 FADELINE g_FadeLines1[4];                                    // 0x875f88 (hud.h; hudmisc.cpp)
 FADELINE g_FadeLines2[4];                                    // 0x87738c
-// The size is not known: the next address that the code uses is 0x878d00.
-int g_ActiveCmds[59];                                        // 0x878c14, after g_Cmds2 (player.cpp)
+int g_ActiveCmds[768];                                        // 0x878c14, after g_Cmds2 (player.cpp)
 
 int g_KeyFrame;                                              // 0x87a7bc, the frame of the last key times
 // The keys of the overlays (OverlayKey).
@@ -55,6 +54,10 @@ extern int g_OverlayMode;                                    // 0x7c6568
 extern int g_7c656c;                                         // 0x7c656c, the page of the list
 extern int g_ShowHelp;                                       // 0x9f36b4
 extern int g_Replay;                                         // 0x9f2190
+extern int g_9f20f8;                                         // 0x9f20f8 (links.cpp)
+extern int g_9f2100;                                         // 0x9f2100 (links.cpp)
+extern int g_9f2108;                                         // 0x9f2108 (links.cpp: not defined yet)
+extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 
 extern "C" {
@@ -72,6 +75,8 @@ void Toggle9dda38(void);                                     // 0x4ac940 (psp.cp
 void BriefingPage(int d);                                    // 0x51b240 (scores.cpp)
 void Unknown4638e0(char ch, int ev);                         // 0x4638e0
 void MouseCommands(int target);                              // 0x45fdf0 (pilot.cpp)
+void PlayerKeyEvent(int event, int arg);                     // 0x489b00 (player.cpp)
+void ClipCursorToMenu(void);                                 // 0x4628b0
 void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
 }
 
@@ -205,6 +210,100 @@ void AskText(char *title, char *text, ASKFN fn, int max)
         g_Ask.fn = fn;
         g_Ask.active = 1;
     }
+}
+
+// 0x462360: starts the commands: the handler of the mouse, the axes, the
+// logs and the queues; the lists of the commands that keys hold
+// (g_HeldCmds), of the active commands and of the joystick commands, first
+// those with a second key, then the others; the keys of the questions.
+// near: in the loops of the active and joystick commands, retail loads the
+// two operands of the `or` (`and`) in the other order (the induction pointer
+// of the active commands is at key2).
+void InitCommands(void)
+{
+    char *s;
+    int i;
+
+    g_CmdMode = 0;
+    mouse_SetHandler((MOUSEHANDLER)PlayerKeyEvent);
+    g_KeyFrame = g_Frame;
+    g_AxisMask = 0xff000;
+    if (!g_9f20f8)
+        g_AxisMask = 0xfb000;
+    if (!g_9f2100)
+        g_AxisMask ^= 0x8000;
+    ClipCursorToMenu();
+    memset(g_TextLogs[0].lines, 0, sizeof(g_TextLogs[0].lines));
+    g_TextLogs[0].count = 0;
+    memset(g_TextLogs[1].lines, 0, sizeof(g_TextLogs[1].lines));
+    g_TextLogs[1].count = 0;
+    memset(g_TextLogs[2].lines, 0, sizeof(g_TextLogs[2].lines));
+    g_TextLogs[2].count = 0;
+    memset(g_TextLogs[3].lines, 0, sizeof(g_TextLogs[3].lines));
+    g_TextLogs[3].count = 0;
+    ResetCommands();
+    g_LastChat = g_Time7c72c8;
+    memset(g_HeldCmds, 0, sizeof(g_HeldCmds));
+    memset(g_ActiveCmds, 0, sizeof(g_ActiveCmds));
+    memset(g_JoyCmds, 0, 768 * sizeof(int));
+    g_NumHeldCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].flags & 4)
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4 | g_KeyCmdDefs[i].button2))
+            g_HeldCmds[g_NumHeldCmds++] = i;
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].flags & 4)
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4 | g_KeyCmdDefs[i].button2))
+            g_HeldCmds[g_NumHeldCmds++] = i;
+    }
+    g_NumActiveCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
+            g_ActiveCmds[g_NumActiveCmds++] = i;
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
+            g_ActiveCmds[g_NumActiveCmds++] = i;
+    }
+    g_NumJoyCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && ((g_KeyCmdDefs[i].flags & g_AxisMask) | g_KeyCmdDefs[i].button)
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].button2)) {
+            if (g_9f2108 || g_KeyCmdDefs[i].button < 0x81 || g_KeyCmdDefs[i].button > 0x84)
+                g_JoyCmds[g_NumJoyCmds++] = i;
+        }
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && ((g_KeyCmdDefs[i].flags & g_AxisMask) | g_KeyCmdDefs[i].button)
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].button2)) {
+            if (g_9f2108 || g_KeyCmdDefs[i].button < 0x81 || g_KeyCmdDefs[i].button > 0x84)
+                g_JoyCmds[g_NumJoyCmds++] = i;
+        }
+    }
+    memset(g_ChatHist, 0, sizeof(g_ChatHist));
+    g_KeyOvr0 = 'Y';
+    g_KeyOvr1 = 'N';
+    g_KeyOvr2 = 'R';
+    g_KeyOvr3 = 'A';
+    g_KeyOvr4 = 'S';
+    s = MenuText("KeyPress", "STRKEYPRESS_YES");
+    if (*s)
+        g_KeyOvr0 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_NO");
+    if (*s)
+        g_KeyOvr1 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_RESTART");
+    if (*s)
+        g_KeyOvr2 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_ADVANCED");
+    if (*s)
+        g_KeyOvr3 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_SAVE");
+    if (*s)
+        g_KeyOvr4 = *s;
 }
 
 // 0x462790: puts each command of the keyboard at the index of its id.
