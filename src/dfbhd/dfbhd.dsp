@@ -308,6 +308,10 @@ SOURCE=.\novaworld.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\serverini.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\waypoint.cpp
 # End Source File
 # Begin Source File

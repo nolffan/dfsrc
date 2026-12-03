@@ -1756,7 +1756,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	import KERNEL32.dll FormatMessageA
 dfbhd.exe	retail	import KERNEL32.dll GetProcessHeap
 dfbhd.exe	retail	import KERNEL32.dll GetSystemInfo
 dfbhd.exe	retail	import KERNEL32.dll MulDiv
@@ -2159,9 +2158,3 @@ dfbhd.exe	ours	import binkw32.dll #36
 dfbhd.exe	ours	import binkw32.dll #37
 dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crng`{D
-dfbhd.exe	ours	crng`{D
-dfbhd.exe	ours	lehc yC
-dfbhd.exe	ours	rcrt`{D

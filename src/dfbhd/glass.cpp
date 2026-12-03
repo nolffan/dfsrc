@@ -44,6 +44,15 @@ void TracerSound(OBJECT *r);
 void SoldierRoundHit(OBJECT *obj, char *hit);
 void RoundPassBy(char *ray, OBJECT *r);
 void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n);
+void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out);
+void RoundHitWater(OBJECT *r, int x, int y, int z);
+void FindObjectPlane(OBJECT *obj);                           // 0x475460 (bms.cpp)
+int GroundHeight(int x, int y);                              // 0x5409a0 (polytrnmp.cpp)
+int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
+int GroundZ(int x, int y);                                   // 0x540900 (polytrnmp.cpp)
+void MapCrater(int x, int y, int kind);                      // 0x5432e0 (tiles.cpp)
+int RoundDamage(OBJECT *r, OBJECT *obj, char *hit);          // 0x4907e0 (rounds.cpp)
+void RoundLoseEnergy(int loss, OBJECT *r);                   // 0x4905f0 (rounds.cpp)
 void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
 extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
@@ -148,6 +157,151 @@ static void EndRound(OBJECT *r)
     UntouchObject(r);
     g_RoundUsed[i] = 0;
     r->delay = 0;
+}
+
+// The length of (x, y, z) (16.16; the square root is rounded by the FPU).
+inline int FixedLength(int x, int y, int z)
+{
+    x = FixedMul(x, x) + FixedMul(y, y) + FixedMul(z, z);
+    __asm {
+        fild x
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// 0x490d60: the round r hits the water at x, y, z: the plane under that
+// place (g_PassBy), the mark (when the ammunition makes one and r is
+// still fast), the effect of the impact on the ground type there, the
+// crater of the map, the event of the round. A round that goes on (flag
+// 0x100000 of +0xd8) is slowed down in the water and rests on the ground
+// when it is slow; another one ends.
+// Retail bug: it reads OBJECT+0x16c of r before it tests r for 0.
+// near: retail pops the arguments of GroundHeight and TerrainTypeAt with
+// those of the later calls.
+void RoundHitWater(OBJECT *r, int x, int y, int z)
+{
+    AMMODEF *a;
+    int v;
+    IMPACT e;
+    PLACE pl;
+
+    a = &g_AmmoDefs[r->wantspeed];
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.pos.z = z;
+    pl.angle.y = r->angle.y;
+    pl.angle.z = r->angle.z;
+    pl.angle.x = r->angle.x;
+    if (!r)
+        return;
+    g_PassBy = *r;
+    g_PassBy.pos.x = x;
+    g_PassBy.pos.y = y;
+    g_PassBy.pos.z = z;
+    FindObjectPlane(&g_PassBy);
+    if (a->unknown38) {
+        if (r->anim - r->delay >= a->unknown0c)
+            AddHole2((OBJECT *)a, &pl, r->unknown134, 0, r->unknown15e, 0, 0, 0);
+        else {
+            EndRound(r);
+            return;
+        }
+    }
+    e.unknown00 = 0;
+    e.unknown04 = 0;
+    e.pos.x = x;
+    e.pos.y = y;
+    e.pos.z = GroundHeight(x, y);
+    e.flags = 0xc0000200;
+    e.unknown18 = (int)r;
+    AmmoEffect(a, TerrainTypeAt(x, y) + 4, &e);
+    MapCrater(x, y, *(unsigned short *)((char *)a + 0x84));
+    MakeEvent(r, &g_Event);
+    FIELD(&g_Event, 0x30, int) = 0;
+    FIELD(&g_Event, 0x48, int) = 0;
+    if (FIELD(r, 0xd8, int) & 0x100000) {
+        v = FixedLength(r->vel.x, r->vel.y, r->vel.z);
+        r->vel.x -= FixedMul(r->vel.x, 0x8000);
+        r->vel.y -= FixedMul(r->vel.y, 0x8000);
+        r->vel.z -= FixedMul(r->vel.z, 0x18000);
+        if (v < 0x21 && r->vel.z > 0) {
+            r->vel.x = 0;
+            r->vel.y = 0;
+            r->vel.z = 0;
+            r->pos.z = GroundZ(r->pos.x, r->pos.y);
+            FIELD(r, 0xd8, int) |= 0x402;
+        }
+        return;
+    }
+    r->delay = 0;
+    EndRound(r);
+}
+
+// 0x491490: the round r hits the object of hit (its number at +0x78) at
+// x, y, z: the round goes through it or loses energy, the effect of the
+// impact (on the player: without the sound of a hit by his own side; on
+// another soldier: not when he is of the group of the player and has at
+// least half of his health), the mark (not on a client of a network game),
+// and the end of r. When r goes on and out is given, *out is 0 and res
+// gets the object.
+void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out)
+{
+    AMMODEF *a;
+    OBJECT *obj;
+    OBJECT *s;
+    int n;
+    IMPACT e;
+    PLACE pl;
+
+    a = &g_AmmoDefs[r->wantspeed];
+    obj = &g_Objects[FIELD(hit, 0x78, int)];
+    pl.pos.x = x;
+    pl.pos.y = y;
+    pl.pos.z = z;
+    pl.angle.y = r->angle.y;
+    pl.angle.z = r->angle.z;
+    pl.angle.x = r->angle.x;
+    if (r->delay > 0 && !(FIELD(r, 0xd8, int) & 1)) {
+        if (RoundDamage(r, obj, hit))
+            r->delay = 0;
+    }
+    if (!a->unknown38)
+        RoundLoseEnergy(0x140000, r);
+    e.unknown00 = (int)hit;
+    e.unknown04 = (int)obj;
+    e.pos.x = x;
+    e.pos.y = y;
+    e.pos.z = z;
+    e.flags = 0xc0000200;
+    e.unknown18 = (int)r;
+    if (obj == g_PlayerState.player) {
+        if (r->unknown134 && FIELD(r->unknown134, 0xf6, char) == g_PlayerState.player->side)
+            e.flags = 0x200;
+        AmmoEffect(a, 2, &e);
+    } else if (g_PlayerState.player->group != obj->group || obj->health < FIELD(obj->def, 0x15c, short) >> 1)
+        AmmoEffect(a, 0x17, &e);
+    if (a->unknown38) {
+        s = (OBJECT *)r->unknown134;
+        if (!g_Multiplayer || g_Replay) {
+            if (s && OBJINDEX(s) < 0x100 && !(s->flags & 1))
+                n = (unsigned short)a->unknown3c;
+            else
+                n = (unsigned short)a->unknown3a;
+            if (n) {
+                AddHole2((OBJECT *)a, &pl, (int)s, (int)obj, r->unknown15e, 0, 0, 0);
+                r->delay = 0;
+            }
+        }
+    }
+    if (r->delay > 0 && out) {
+        *out = 0;
+        FIELD(res, 0x44, OBJECT *) = &g_Objects[FIELD(hit, 0x78, int)];
+        return;
+    }
+    if (r->delay <= 0)
+        EndRound(r);
 }
 
 // 0x491720: the round r hits the ground at x, y, z (n: the normal): the

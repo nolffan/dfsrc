@@ -26,7 +26,7 @@ extern "C" int SpawnParticle(PARTICLE *particle, int flags);            // 0x55b
 extern "C" ITEMDEF *GetAmmoDef(int id);                                 // 0x40f4f0
 extern "C" void MuzzleLight(OBJECT *target, VECTOR *pos, int amount);      // 0x4ec330
 extern "C" void VehicleEye(int *place, VECTOR *dir, int matrix[16], int attach, int, USERPOINT *point); // 0x4d3f30
-void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECTOR *pos,
+extern "C" void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECTOR *pos,
                   int firstperson, int flags);               // 0x481100
 extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0

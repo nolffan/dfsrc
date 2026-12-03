@@ -441,6 +441,22 @@ Sources: `src/dfbhd/`.
   texture of the normals of the waves, but it writes the clamped value
   into dx. A dy outside 0..255 thus changes dx and is not clamped.
 
+* `PengFn4` (0x482a90, `bms.cpp`), the save and the load of a penguin:
+  the save writes OBJECT+0x19c as one byte, but the load reads four
+  bytes. The load thus reads three bytes after the record of the object.
+* `ResetWeaponSway` (0x4892f0, `player.cpp`): with the object flag
+  0x80000 it copies only 24 bytes (a `PLACE`) of the matrix at
+  OBJECT+0x88 into the 64-byte matrix of the weapon. The other 40 bytes
+  keep the values of the frame before.
+* `RoundHitWater` (0x490d60, `glass.cpp`) reads the ammunition type of
+  the round (OBJECT+0x16c) before it tests the round for 0.
+* `WriteTriggerSections` (0x470c70, `mapfile.cpp`) writes only the first
+  half (0x400 bytes) of the three blocks of trigger bits of 0x800 bytes
+  (0x7fbcc4, 0x80c8c8, 0x80e0d4). A loaded game loses the other half.
+* `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
+  definition has the flag 0x2000, the place of the carried model is not
+  set: the position comes from the stack slot.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

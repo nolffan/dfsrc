@@ -39,7 +39,9 @@ struct PLAYERSTATE {
     OBJECT *unknown184;                         // 0x96c414
     char unknown188[0x19c - 0x188];
     int unknown19c;                             // 0x96c42c
-    char unknown1a0[0x208 - 0x1a0];
+    char unknown1a0[0x1b0 - 0x1a0];
+    PLACE weaponplace;                          // 0x96c440, the place of the weapon in the view
+    MATRIX weaponmatrix;                        // 0x96c458, its matrix (with the sway)
     VECTOR recoil;                              // 0x96c498, the kick of the view
     VECTOR weaponview;                          // 0x96c4a4, the place of the view of the weapon
     char unknown220;                            // 0x96c4b0

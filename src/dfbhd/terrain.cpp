@@ -99,6 +99,10 @@ void SinkObject(OBJECT *obj);
 void DoorModelFns(OBJECT *obj);
 void UpdateDoorAnim(DOORANIM *d);
 void Unknown46d670(OBJECT *obj);
+void GullFly(OBJECT *obj);
+void PrnhMove(OBJECT *obj);
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
+int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);     // 0x4be5d0 (dbf.cpp)
 float SetFadeRegs(OBJECT *obj);                              // 0x521ad0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x55ced0 (ptlfiles.cpp)
@@ -122,6 +126,7 @@ struct DAMAGEFX {
 };
 
 extern int g_Replay;                                         // 0x9f2190
+extern int g_a021e0;                                         // 0xa021e0, a sound set (dbf.cpp; not defined yet)
 extern int g_ReportColor;                                    // 0x9f3660 (pilot.h)
 extern int g_ShadowColor;                                    // 0x9f3664
 extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
@@ -706,4 +711,183 @@ void Unknown46d670(OBJECT *obj)
             }
         }
     }
+}
+
+// 0x46d6f0: the flight of a seagull ("sgul"): alive, it flies forward
+// (OBJECT+0x6c, +0x70) at the height +0x198, turns to its target yaw and
+// rolls (+0x18c) from side to side; dead, it falls (+0x19c) and bounces
+// on the ground with a sound.
+// near: registers and the order of the loads of the moves.
+void GullFly(OBJECT *obj)
+{
+    int g;
+    int speed;
+    int d;
+    int step;
+
+    if (obj->flags & 4) {
+        g = GroundHeight(obj->pos.x, obj->pos.y) + 0x1000;
+        if (obj->pos.z >= g) {
+            obj->pos.z += obj->state;
+            obj->state -= 0xa7;
+        }
+        if (obj->pos.z <= g) {
+            if (obj->state < -0x1000)
+                PlaySound3(g_a021e0, &obj->pos, obj);
+            obj->pos.z = g;
+            obj->state = -obj->state >> 3;
+            obj->motion[0] >>= 2;
+            obj->motion[1] >>= 2;
+        } else {
+            obj->pos.x += obj->motion[0];
+            obj->pos.y += obj->motion[1];
+        }
+        if (obj->state < -0x14e) {
+            if (obj->unknown18c > 0x30000000)
+                obj->unknown18c -= 0x2000000;
+            if (obj->unknown18c < 0x30000000)
+                obj->unknown18c += 0x2000000;
+        } else {
+            if (obj->unknown18c > 0)
+                obj->unknown18c -= 0x2000000;
+            if (obj->unknown18c < 0)
+                obj->unknown18c += 0x2000000;
+        }
+        return;
+    }
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
+    speed = obj->speed;
+    if (obj->pos.z < obj->counter)
+        obj->pos.z += speed >> 9;
+    else if (obj->pos.z > speed + obj->counter)
+        obj->pos.z -= speed >> 9;
+    d = obj->wantyaw - obj->yaw;
+    if (obj->rank) {
+        if (d > 0x800000)
+            d = 0x800000;
+        else if (d < -0x800000)
+            d = -0x800000;
+    } else {
+        if (d > 0x80000)
+            d = 0x80000;
+        else if (d < -0x80000)
+            d = -0x80000;
+        if (obj->pos.z < obj->counter)
+            obj->pos.z += speed >> 9;
+    }
+    obj->yaw += d;
+    step = (speed < 0x30000 ? 0x1000000 : 0) + 0x2000000;
+    if (!obj->unknown194) {
+        if (obj->unknown190) {
+            obj->unknown18c += step;
+            if (obj->unknown18c > 0x18000000)
+                obj->unknown190 = 0;
+        } else {
+            obj->unknown18c -= step;
+            if (obj->unknown18c < (int)0xe8000000)
+                obj->unknown190 = 1;
+        }
+    } else {
+        if (obj->unknown18c > 0)
+            obj->unknown18c -= step;
+        if (obj->unknown18c < 0)
+            obj->unknown18c += step;
+    }
+}
+
+// 0x46df40: the move of a boat ("prnh"): it rocks (OBJECT+0x18c, +0x190);
+// sunk, it rolls over. Its speed (+0x160) goes to the speed of its
+// throttle (+0x19c, which falls with time; with OBJINFO+0x5c not below
+// 0x60 while it goes ahead) at the rate OBJDEF+0x790; it turns to its
+// target yaw at OBJDEF+0x794 degrees a frame (four times that with
+// OBJINFO+0x5c). +0x198 is the phase of its wake.
+// near: retail loads OBJINFO+0x5c before OBJDEF+0x794 (scheduling).
+void PrnhMove(OBJECT *obj)
+{
+    int want;
+    int cur;
+    int d;
+    int c;
+    int s;
+    int t;
+
+    obj->pos.z += obj->unknown18c;
+    obj->unknown18c += obj->unknown190;
+    obj->pitch = -obj->unknown18c << 18;
+    if (obj->flags & 4) {
+        if ((unsigned int)obj->roll < 0x40000000) {
+            obj->roll += 0x1000000;
+            obj->counter &= 0x1ff0000;
+            if (obj->counter > 0x100000)
+                obj->counter -= 0x100000;
+        }
+        return;
+    }
+    if (FIELD(obj->info, 0x5c, int)) {
+        if (abs(obj->wantyaw - obj->yaw) < 0x40000000) {
+            if (obj->state > 0xe0)
+                obj->state -= 2;
+            else if (obj->state > 0x60)
+                obj->state -= 8;
+        } else {
+            if (obj->state > 0xe0)
+                obj->state -= 2;
+            else if (obj->state > 0)
+                obj->state -= 8;
+        }
+    } else {
+        if (obj->state > 0xe0)
+            obj->state -= 2;
+        else if (obj->state > 0)
+            obj->state -= 8;
+    }
+    want = (obj->state << 12) + obj->wantspeed;
+    cur = obj->speed;
+    if (cur != want) {
+        int rate;
+
+        d = want - cur;
+        rate = FIELD(obj->def, 0x790, int);
+        if (abs(d) < rate)
+            obj->speed = want;
+        else {
+            if (d > 0)
+                cur += rate;
+            else
+                cur -= rate;
+            obj->speed = cur;
+        }
+    }
+    if (obj->speed) {
+        SinCos(obj->yaw, &s, &c);
+        obj->motion[0] = FixedMul22(obj->speed, c) >> 6;
+        obj->motion[1] = FixedMul22(obj->speed, s) >> 6;
+    } else {
+        obj->motion[0] = 0;
+        obj->motion[1] = 0;
+    }
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
+    s = FIELD(obj->def, 0x794, int);
+    if (FIELD(obj->info, 0x5c, int))
+        FIELD(obj->def, 0x794, int) = s << 2;
+    FIELD(obj, 0x174, int) = 0;
+    if (obj->yaw != obj->wantyaw) {
+        t = FIELD(obj->def, 0x794, int);
+        d = (obj->wantyaw - obj->yaw) >> 16;
+        if (abs(d) < t)
+            obj->yaw = obj->wantyaw;
+        else {
+            if (d > 0)
+                obj->yaw += t << 16;
+            else {
+                obj->yaw -= t << 16;
+                t = -t;
+            }
+            FIELD(obj, 0x174, int) = t << 16;
+        }
+    }
+    FIELD(obj->def, 0x794, int) = s;
+    obj->counter += obj->speed * 4 + 0x20000;
 }

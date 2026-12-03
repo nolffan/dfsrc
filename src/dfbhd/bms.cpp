@@ -9,6 +9,10 @@
 #include "objtype.h"
 #include "world.h"
 #include "game.h"
+#include "weapon.h"
+#include "session.h"
+
+extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 
 // A point of a segment (0x10 bytes).
 struct VECTOR4 {
@@ -98,9 +102,31 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
 void EwepAttach(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
+void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (units.cpp)
+void Unknown415740(OBJECT *obj);                             // 0x415740
+int AddShadow(OBJECT *obj, int kind);                        // 0x534c20 (shadow.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+void HealObject(OBJECT *obj);                                // 0x441b30 (dlgitems.cpp)
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (clientmsg.cpp)
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
+void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
+void PlayerInit(OBJECT *obj, int event, int arg);
+void BounceObject(OBJECT *obj, char *hit, OBJECT *other);
+void FlagTouch(OBJECT *obj, OBJECT *item);
+int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
+void ServerHit(OBJECT *obj, OBJECT *other, int x, int y, int z); // 0x4aa880 (srvgame.cpp: x, z)
+void ServerPlayerUnused(OBJECT *obj, OBJECT *item);          // 0x4aa990 (srvgame.cpp: obj only)
+void ServerPickup(OBJECT *obj, OBJECT *item);                // 0x4a3f00 (srvgame.cpp)
+short PackInt(int v);                                        // 0x432a20 (netmsg.cpp)
+int UnpackInt(short v);                                      // 0x432a70 (netmsg.cpp)
+void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson);
+void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
 }
 
 // C++ linkage, as their callers in other files declare them.
+void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src);
+extern "C" void TryTakeObject(OBJECT *holder, OBJECT *obj);             // 0x43d3e0 (savegame.cpp)
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0 (action.cpp's declaration)
@@ -119,6 +145,15 @@ struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_9f2194;                                         // 0x9f2194
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_b635c0;                                         // 0xb635c0, the shake of the view (not defined yet)
+extern int g_b635c4;                                         // 0xb635c4
+// The message to send (client.h's MSGBUF, which this file does not include).
+struct MSGBUF;
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+#define g_MsgData ((char *)&g_Msg)                           // 0x71e0b8
+#define g_MsgLen (*(int *)((char *)&g_Msg + 0x400))          // 0x71e4b8
 extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
 // The test of a point against the static objects (0x20 bytes).
@@ -135,13 +170,53 @@ struct PLANERAY {
     int unknown24;                              // +0x24
 };
 
+// The save and the load of the state of an object (the fourth function
+// of an object type; landmine.cpp's OBJIO).
+struct OBJIO {
+    int unknown00;
+    int unknown04;
+    char *end;                                  // +0x08
+    char *p;                                    // +0x0c
+    OBJECT *obj;                                // +0x10
+    int op;                                     // +0x14, 1: save, 2: load
+    int kind;                                   // +0x18
+};
+extern "C" {
+int SlgtFn4(OBJIO *io);
+int SgulFn4(OBJIO *io);
+int PrnhFn4(OBJIO *io);
+int PengFn4(OBJIO *io);
+}
+// A trace of a read (client.h's MSGTRACE): VC6 removes the branch only
+// late, thus the value is kept as it was read.
+void MsgReadTrace(const void *p);
+#define IOTRACE(p) { int msgtrace = 0; if (msgtrace) MsgReadTrace(p); }
+// A value of the type T from the stream of io.
+#define IOREAD(io, T) (*(T *)(((io)->p += sizeof(T)) - sizeof(T)))
+// The value v of the type T to the stream of io, if it has the room.
+#define IOWRITE(io, T, v) { (io)->p += sizeof(T); if ((io)->p < (io)->end) ((T *)(io)->p)[-1] = (v); }
+// A position packed into 16 bits (PackInt is called also without room).
+#define IOPACK(io, v) { if (((io)->p += 2) >= (io)->end) PackInt(v); else ((short *)(io)->p)[-1] = PackInt(v); }
+
+
+// The places that the packed positions are relative to (client.h's
+// CLIENTCOUNTS, server.h's SVRCOUNTS).
+struct CLIENTCOUNTS {
+    int a, b, c;
+};
+struct SVRCOUNTS {
+    int a, b, c;
+};
+extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0 (dcb.cpp)
+extern SVRCOUNTS g_ServerCounts;                             // 0x9e06a8 (serverlog.cpp)
+
 // The data of a soldier at OBJECT+0x18c (its names are the offsets in
 // the object). Stores to it make VC6 load the fields of the object again.
 struct SOLDIER {
     char unknown18c[0x190 - 0x18c];
     int unknown190;                             // +0x190
     int unknown194;                             // +0x194
-    char unknown198[0x19c - 0x198];
+    int unknown198;                             // +0x198
     int unknown19c;                             // +0x19c
     int unknown1a0;                             // +0x1a0
     int unknown1a4;                             // +0x1a4
@@ -150,9 +225,15 @@ struct SOLDIER {
     int homeyaw;                                // +0x1d8
     char unknown1dc[0x1ec - 0x1dc];
     int unknown1ec;                             // +0x1ec
-    char unknown1f0[0x208 - 0x1f0];
+    char unknown1f0[0x200 - 0x1f0];
+    int unknown200;                             // +0x200
+    char unknown204[0x208 - 0x204];
     char unknown208;                            // +0x208
-    char unknown209[0x217 - 0x209];
+    char unknown209[0x210 - 0x209];
+    char unknown210;                            // +0x210, the hit animation
+    char unknown211[0x215 - 0x211];
+    char unknown215;                            // +0x215
+    char unknown216;
     char unknown217;                            // +0x217
 };
 #define SOLDIERDATA(obj) ((SOLDIER *)((char *)(obj) + 0x18c))
@@ -273,6 +354,91 @@ void ResetObjects(void)
     for (i = 0; i < g_NumObjectsB; i++, o++) {
         if (o->used && !(o->flags & 2))
             FindNearObjects(o);
+    }
+}
+
+// 0x4755b0: the push of a hit from pos on obj (C++ linkage, as
+// objtype.cpp calls it): flag (the hit animation, OBJECT+0x210) and its
+// time (+0x118: less from the side of the shooter src and from behind);
+// kind 1 and 4 push it up and away, kind 2 away along the ground, kind 3
+// shakes the view of the player (not for the shots of his own side in a
+// network game with the session flag 0x200).
+// near: retail keeps info in the slot of obj and loads the flags again
+// after the store of +0x210 (registers).
+void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src)
+{
+    OBJINFO *info;
+    int a;
+    int m;
+    int v;
+    int c;
+    int s;
+
+    info = obj->info;
+    a = (int)(atan2((double)(obj->pos.y - pos.y), (double)(obj->pos.x - pos.x)) * RAD2ANGLE);
+    m = 4;
+    if (abs(a - obj->yaw) < 0x3fffffc0)
+        m = 3;
+    if (flag && !(obj->flags & 4)) {
+        SOLDIERDATA(obj)->unknown210 = flag;
+        if (obj->flags & 1)
+            v = 1;
+        else if (src->group == obj->group)
+            v = (m * 2) >> 2;
+        else
+            v = (m * 48) >> 2;
+        FIELD(obj, 0x118, int) = v;
+    }
+    switch (kind) {
+    case 1:
+        if (obj->motion[2] < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            if (obj->flags & 4) {
+                obj->motion[2] += 0xa00;
+                obj->motion[0] += FixedMul22(0x1200, c);
+                obj->motion[1] += FixedMul22(0x1200, s);
+            } else {
+                obj->motion[2] += 0x1400;
+                obj->motion[0] += FixedMul22(0x2400, c);
+                obj->motion[1] += FixedMul22(0x2400, s);
+            }
+        }
+        break;
+    case 2:
+        if (abs(obj->motion[1]) + abs(obj->motion[0]) < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            if (obj->flags & 4) {
+                obj->motion[0] += FixedMul22(0x900, c);
+                obj->motion[1] += FixedMul22(0x900, s);
+            } else {
+                obj->motion[0] += FixedMul22(0x2400, c);
+                obj->motion[1] += FixedMul22(0x2400, s);
+            }
+        }
+        break;
+    case 3:
+        if (obj == g_PlayerState.player) {
+            if (src != obj && (src->group != obj->group || src->side != obj->side)) {
+                FIELD(&g_PlayerState, 0x198, int) = 0xff;
+                g_b635c0 = 0xa000;
+                g_b635c4 = ((m << 15) >> 2) / ((m * 310) >> 2);
+                return;
+            }
+            if (g_Multiplayer && (g_GameFlags & 0x200))
+                return;
+            FIELD(&g_PlayerState, 0x198, int) = 0xff;
+            g_b635c0 = 0xa000;
+            g_b635c4 = 0x8000 / ((m * 124) >> 2);
+        }
+        break;
+    case 4:
+        if (obj->motion[2] < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            obj->motion[0] += FixedMul22(0x400, c);
+            obj->motion[1] += FixedMul22(0x400, s);
+            obj->motion[2] += 0x400;
+        }
+        break;
     }
 }
 
@@ -444,6 +610,124 @@ void FindNearObjects(OBJECT *obj)
     }
 }
 
+// 0x472650: the soldier obj (of the server, with OBJECT+0x100 flag
+// 0x80000 or 0x100000) touches item: an item that it can carry (OBJDEF
+// flag 0x2000); a flag of a base (0xffb, 0xffd: its own side returns it,
+// the other side takes it; 0xfff: any side takes it); a base (0x1002,
+// 0x1004, 0x1007, 0x1006 for the sides 1..4) where it brings the flag
+// that it carries.
+// near: retail keeps obj in esi and item in edi (registers).
+void FlagTouch(OBJECT *obj, OBJECT *item)
+{
+    int f;
+    int x;
+    int y;
+    int z;
+    OBJECT *h;
+
+    if (!g_Replay || !(FIELD(obj, 0x100, int) & 0x180000) || !item || (obj->flags & 4))
+        return;
+    f = obj->flags & 1;
+    if (f && !obj->holder && (item->def->flags & 0x2000)) {
+        TryTakeObject(obj, item);
+        return;
+    }
+    switch (item->def->kind) {
+    case 0xffd:
+        if (!f)
+            return;
+        if (obj->side == 2) {
+            x = item->pos.x;
+            y = item->pos.y;
+            z = item->pos.z;
+            if (ReturnFlag(item))
+                ServerHit(obj, item, x, y, z);
+            return;
+        }
+        goto take;
+    case 0xffb:
+        if (!f)
+            return;
+        if (obj->side == 1) {
+            x = item->pos.x;
+            y = item->pos.y;
+            z = item->pos.z;
+            if (ReturnFlag(item))
+                ServerHit(obj, item, x, y, z);
+            return;
+        }
+        goto take;
+    case 0xfff:
+        if (!f)
+            return;
+take:
+        if (!obj->holder) {
+            TryTakeObject(obj, item);
+            ServerPlayerUnused(obj, item);
+            FIELD(obj, 0xf8, int) = 0;
+        }
+        return;
+    case 0x1002:
+        if (!f)
+            return;
+        if (g_GameType != 9 && obj->side != 1)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xffd || h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1004:
+        if (!f || obj->side != 2)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xffb || h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1007:
+        if (!f || obj->side != 3)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1006:
+        if (!f || obj->side != 4)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    }
+}
+
 // 0x472910: the bob of the view of the player when he goes up or down
 // (g_BobOffset moves to the push and comes back), and a small bob when he
 // stops; then the place of this frame is kept.
@@ -504,6 +788,100 @@ void BobView(void)
     g_LastX = pl->pos.x;
     g_LastY = pl->pos.y;
     g_LastZ = pl->pos.z;
+}
+
+// The matrix function of a model (MODEL+0x80).
+typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
+
+// obj turns back (once: OBJECT+0x84) and the function returns.
+#define TURNBACK(obj) { \
+    if (!FIELD(obj, 0x84, int)) { \
+        (obj)->motion[0] = -(obj)->motion[0]; \
+        (obj)->motion[1] = -(obj)->motion[1]; \
+        FIELD(obj, 0x84, int) = 1; \
+    } \
+    return; \
+}
+
+// The dot product of a and b (16.16, in 64 bits).
+inline int FixedDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+// 0x472ea0: obj bounces off the polygon of hit (+0x68: the part, +0x6c:
+// the polygon) of the model of other: its velocity is reflected about the
+// normal of the polygon (with a loss); without a polygon it turns back
+// (once: OBJECT+0x84).
+// near: retail keeps other in edx and the mesh of the model in ecx
+// (registers).
+void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
+{
+    MODEL *model;
+    MATRIX *m;
+    char *mesh;
+    char *poly;
+    short *n;
+    int part;
+    int d;
+    VECTOR *vel;
+    VECTOR v;
+
+    if (!other)
+        return;
+    if (!(other->flags & 8) || !(model = (MODEL *)other->unknown2c)) {
+        model = other->model;
+        if (!model)
+            TURNBACK(obj);
+    }
+    if (!FIELD(model, 0x84, char *) || !FIELD(model, 0x80, MATRIXFN3))
+        TURNBACK(obj);
+    m = FIELD(model, 0x80, MATRIXFN3)(FIELD(model, 0x84, char *), other, 0);
+    part = FIELD(hit, 0x68, int);
+    if (part < 0 || part >= FIELD(model, 0x90, GMODEL *)->numparts)
+        TURNBACK(obj);
+    m += part;
+    if (!m)
+        TURNBACK(obj);
+    mesh = FIELD(FIELD(model, 0x84, char *), 0x4c, char *) + part * 0x80;
+    if (!mesh)
+        TURNBACK(obj);
+    if (FIELD(hit, 0x6c, int) < 0 || FIELD(hit, 0x6c, int) >= FIELD(mesh, 0xc, int))
+        TURNBACK(obj);
+    poly = FIELD(mesh, 0x10, char *) + FIELD(hit, 0x6c, int) * 0x2c;
+    if (!poly)
+        TURNBACK(obj);
+    n = (short *)(FIELD(mesh, 0x18, char *) + FIELD(poly, 6, short) * 8);
+    if (!n)
+        TURNBACK(obj);
+    v.x = n[0] << 2;
+    v.y = n[1] << 2;
+    v.z = n[2] << 2;
+    TransformDir(m, &v, &v);
+    vel = &obj->vel;
+    d = FixedDot(&v, &obj->vel);
+    vel->x -= FixedMul(FixedMul(v.x, d), 0x15eb8);
+    obj->vel.y -= FixedMul(FixedMul(v.y, d), 0x15eb8);
+    obj->vel.z -= FixedMul(FixedMul(v.z, d), 0x15eb8);
+    vel->x = FixedMul(vel->x, 0xe666);
+    obj->vel.y = FixedMul(obj->vel.y, 0xe666);
+    obj->vel.z = FixedMul(obj->vel.z, 0xe666);
 }
 
 // 0x473490: obj falls (its velocity +0x6c; the gravity takes 0xa7 from
@@ -1115,6 +1493,62 @@ void SkipAnimation(OBJECT *obj)
     }
 }
 
+// 0x480eb0: the start of a player soldier (the function 1 of the type
+// "plyr"): the weapon CAR15AUTO, the full health, the yaw of the object
+// for its views; the steps of the animation that the flags of +0x48 give.
+void PlayerInit(OBJECT *obj, int event, int arg)
+{
+    int i;
+    SOLDIER *s;
+    int state[5];
+
+    s = SOLDIERDATA(obj);
+    FIELD(obj, 0x100, int) &= ~0x60;
+    if (g_Replay)
+        FindPlayer(obj);
+    Unknown415740(obj);
+    if (g_PlayerState.player == obj) {
+        FIELD(&g_PlayerState, 0x190, int) = 0;
+        FIELD(&g_PlayerState, 0x1a0, int) = 0;
+        if (!obj->unknown15a)
+            obj->unknown15a = AddShadow(obj, 1);
+    }
+    FIELD(obj, 0xf4, short) = 3;
+    obj->weapondef = FindWeaponIndex(g_DefLoadout[0]);   // "WPN_CAR15AUTO"
+    if (!g_Multiplayer)
+        g_PlayerState.player = obj;
+    HealObject(obj);
+    FIELD(obj, 0xe4, short) = FIELD(obj->def, 0x15e, short);
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        g_MsgLen = BuildObjState(g_MsgData, 0x400, g_PlayerState.player, 3);
+        if (g_MsgLen > 0)
+            NetSend(10, 1, -1, g_MsgData, g_MsgLen);
+    }
+    QueueRadio(obj, -1);
+    FIELD(obj, 0x164, int) = 1;
+    FIELD(obj, 0x160, int) = 0;
+    obj->pathid = FIELD(obj, 0x48, int) + 10000;
+    s->unknown215 = 0;
+    s->unknown200 = 0;
+    s->unknown19c = obj->yaw;
+    s->unknown1a0 = obj->yaw;
+    s->unknown190 = obj->yaw;
+    s->unknown194 = obj->yaw;
+    s->unknown217 = 0;
+    FIELD(obj, 0x60, int) = obj->yaw;
+    s->unknown198 = 0;
+    FIELD(obj, 0x84, int) = 0;
+    obj->spin = 0;
+    obj->roll = 0;
+    FIELD(obj, 0x64, int) = 0;
+    obj->pitch = 0;
+    if (FIELD(obj, 0x27c, int)) {
+        for (i = 0; i < ((FIELD(obj, 0x48, int) & 0xc) + ((FIELD(obj, 0x48, int) & 2)
+                         + (FIELD(obj, 0x48, int) & 1) * 4) * 8) * 8 + 10; i++)
+            AnimStep(state, FIELD(obj, 0x27c, int), obj);
+    }
+}
+
 // 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
 // up and down; it stays on what is under it.
 // near: our compiler joins the first add and the sub of pos.z (retail
@@ -1137,10 +1571,295 @@ void AnimMove(OBJECT *obj)
     }
 }
 
+// The weapon in the hands of an object.
+#define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
+
+// 0x481100: the matrix m and the place out of the user point point of the
+// weapon of obj: the eye in a vehicle (without a first-person model of
+// the weapon); the bones of the model of obj (not firstperson); else the
+// bones of the first-person model of the weapon in the matrix of the
+// weapon of the player (that matrix itself for no point); without that
+// model, the place and the matrix (OBJECT+0x88) of obj.
+void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson)
+{
+    MODEL *model;
+    GMODEL *gm;
+    int part;
+    FMATRIX fm[64];
+    FMATRIX root;
+    FMATRIX f;
+
+    part = point ? FIELD(point, 0x18, int) : 0;
+    memset(out, 0, sizeof(PLACE));
+    if (obj->attached && (obj->attached->def->flags & 0x20) && !CURWEAPON(obj)->def->fpmodel) {
+        VehicleEye(out, 0, m, obj->attached, 0, (int)point);
+        return;
+    }
+    if (!firstperson && obj->model) {
+        BoneMatrices(fm, obj, (int)&root, 0, 0);
+        MatrixFromF(m, &root);
+        CopyMatrix((MATRIX *)out, m);
+        return;
+    }
+    if (CURWEAPON(obj)->def->fpmodel) {
+        model = CURWEAPON(obj)->def->fpmodel;
+        gm = FIELD(model, 0x90, GMODEL *);
+        ResetWeaponSway();
+        FMatrixFrom(&f, &g_PlayerState.weaponmatrix);
+        BoneMatricesAt(fm, &f, gm, (int)CURWEAPON(obj)->def->animobj);
+        if (part > 0 && part <= FIELD(model, 0x90, GMODEL *)->numparts) {
+            MatrixFromF(m, &fm[part]);
+            CopyMatrix((MATRIX *)out, m);
+            return;
+        }
+        *m = g_PlayerState.weaponmatrix;
+    } else {
+        *out = obj->place;
+        *m = FIELD(obj, 0x88, MATRIX);
+    }
+    CopyMatrix((MATRIX *)out, m);
+}
+
 // 0x481320
 int SoldierFlag212(OBJECT *obj)
 {
     return FIELD(obj, 0x212, unsigned char);
+}
+
+// 0x481fd0: the save (op 1) and the load (op 2) of a seagull ("sgul"):
+// kind 11 its place, yaw, the low byte of its flags (not in a replay),
+// speed, +0x16c, +0x198, +0x19c, target yaw and +0x194 (its velocity
+// comes from the speed and the yaw); kind 12 its place only.
+int SgulFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    int c;
+    int s;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, short, obj->speed >> 8);
+            IOWRITE(io, short, obj->wantspeed >> 8);
+            IOWRITE(io, int, obj->counter);
+            IOWRITE(io, short, obj->state >> 4);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (char)obj->unknown194);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            {
+                char f;
+
+                f = IOREAD(io, char);
+                IOTRACE(&f);
+                if (!g_Replay)
+                    obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            }
+            obj->speed = IOREAD(io, short) << 8;
+            obj->wantspeed = IOREAD(io, short) << 8;
+            obj->counter = IOREAD(io, int);
+            obj->state = IOREAD(io, short) << 4;
+            obj->wantyaw = IOREAD(io, char) << 24;
+            obj->unknown194 = IOREAD(io, char);
+            SinCos(obj->yaw, &s, &c);
+            obj->motion[0] = FixedMul22(obj->speed, c) >> 6;
+            obj->motion[1] = FixedMul22(obj->speed, s) >> 6;
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482470: the save (op 1) and the load (op 2) of a boat ("prnh"): kind
+// 11 its place, yaw, the low byte of its flags (not in a replay), its
+// rocking (+0x18c, +0x190) and its throttle (+0x19c); kind 12 its place
+// only.
+int PrnhFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, short, (short)obj->unknown18c);
+            IOWRITE(io, short, (short)obj->unknown190);
+            IOWRITE(io, char, (char)obj->state);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            f = IOREAD(io, char);
+            IOTRACE(&f);
+            if (!g_Replay)
+                obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            obj->unknown18c = IOREAD(io, short);
+            obj->unknown190 = IOREAD(io, short);
+            obj->state = IOREAD(io, char);
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482820: the save (op 1) and the load (op 2) of a searchlight ("slgt";
+// kind 11): its place (packed, from the place of the counts), its yaw,
+// the low byte of its flags (not in a replay), its target yaw, +0x19c and
+// +0x198.
+int SlgtFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        if (io->kind != 11)
+            return -1;
+        IOPACK(io, obj->pos.x - g_ServerCounts.a);
+        IOPACK(io, obj->pos.y - g_ServerCounts.b);
+        IOPACK(io, obj->pos.z - g_ServerCounts.c);
+        IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+        IOWRITE(io, char, (char)obj->flags);
+        IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+        IOWRITE(io, char, obj->state >> 24);
+        IOWRITE(io, short, obj->counter >> 8);
+        break;
+    case 2:
+        if (io->kind != 11)
+            break;
+        obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+        obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+        obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+        obj->yaw = IOREAD(io, char) << 24;
+        f = IOREAD(io, char);
+        IOTRACE(&f);
+        if (!g_Replay)
+            obj->flags = obj->flags & ~0xff | (unsigned char)f;
+        obj->wantyaw = IOREAD(io, char) << 24;
+        obj->state = IOREAD(io, char) << 24;
+        obj->counter = IOREAD(io, short) << 8;
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// 0x482a90: the save (op 1) and the load (op 2) of a penguin ("peng"):
+// kind 11 its place, yaw, the low byte of its flags (not in a replay),
+// target yaw and +0x19c; kind 12 its place only.
+// Retail bug: the save writes +0x19c as one byte, the load reads four.
+int PengFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    char f;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (char)obj->state);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 11:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            obj->yaw = IOREAD(io, char) << 24;
+            f = IOREAD(io, char);
+            IOTRACE(&f);
+            if (!g_Replay)
+                obj->flags = obj->flags & ~0xff | (unsigned char)f;
+            obj->wantyaw = IOREAD(io, char) << 24;
+            obj->state = IOREAD(io, int);
+            break;
+        case 12:
+            obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            break;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
 }
 
 // 0x484f90: the goal of obj.

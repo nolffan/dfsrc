@@ -152,16 +152,16 @@ void GenericInit(OBJECT *obj);
 void Org1Hit(OBJECT *obj, int event, int arg);               // 0x4809f0
 extern "C" void TargetPlace(OBJECT *obj, int event, int arg);            // 0x480410
 void ObjectHit(OBJECT *obj, int event, int arg);             // 0x481330
-void PlayerHit(OBJECT *obj, int event, int arg);             // 0x480eb0
+extern "C" void PlayerInit(OBJECT *obj, int event, int arg);             // 0x480eb0
 void PlayerKill(OBJECT *obj, int event, int arg);            // 0x482e10
 void EwepUpdate(OBJECT *obj, int event, int arg);            // 0x4d41f0
 void EwepInit(OBJECT *obj, int event, int arg);              // 0x4d40c0
 void EwepFn3(OBJECT *obj, int event, int arg);               // 0x5382e0
-void SlgtFn4(OBJECT *obj, int event, int arg);               // 0x482820
+extern "C" void SlgtFn4(OBJECT *obj, int event, int arg);               // 0x482820
 extern "C" void Ele0Update(OBJECT *obj, int event, int arg);            // 0x467440
-void SgulFn4(OBJECT *obj, int event, int arg);               // 0x481fd0
-void PrnhFn4(OBJECT *obj, int event, int arg);               // 0x482470
-void PengFn4(OBJECT *obj, int event, int arg);               // 0x482a90
+extern "C" void SgulFn4(OBJECT *obj, int event, int arg);               // 0x481fd0
+extern "C" void PrnhFn4(OBJECT *obj, int event, int arg);               // 0x482470
+extern "C" void PengFn4(OBJECT *obj, int event, int arg);               // 0x482a90
 void SquibUpdate(OBJECT *obj, int event, int arg);           // 0x43fb40
 extern "C" void SquibInit(OBJECT *obj, int event, int arg);             // 0x43fac0
 void NadeInit(OBJECT *obj, int event, int arg);              // 0x4cf260
@@ -183,7 +183,7 @@ OBJTYPE g_ObjTypes[] = {
     { "loco",   { F(LocoUpdate), 0, 0, 0 } },
     { "org0",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
     { "org1",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
-    { "plyr",   { F(PlayerUpdate), PlayerHit, TargetPlace, PlayerKill } },
+    { "plyr",   { F(PlayerUpdate), PlayerInit, TargetPlace, PlayerKill } },
     { "brrl",   { F(BarrelUpdate), 0, 0, 0 } },
     { "schg",   { F(ChargeUpdate), 0, 0, 0 } },
     { "ibom",   { F(BombUpdate), 0, 0, 0 } },

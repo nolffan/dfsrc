@@ -52,6 +52,13 @@ int WriteAiSections(HANDLE f, char *header);
 int WriteWeaponsSection(HANDLE f, char *header);
 int WriteDoorsSection(HANDLE f, char *header);
 int WriteRoundsSection(HANDLE f, char *header);
+int WritePlayerSection(HANDLE f, char *header);
+int ReadTriggerSections(HANDLE f, char *header);
+int WriteTriggerSections(HANDLE f, char *header);
+int ReadPlayerSection(HANDLE f, char *header);
+WEAPONDEF *WeaponDef(int id);                                // 0x4cab90 (weapon.cpp)
+int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force); // 0x4d43f0 (arty.cpp)
+int WriteObjectSections(HANDLE f, char *header);
 int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
 struct AMMODEF *GetAmmoDef(int id);                          // 0x40f4f0 (ammodef.cpp)
 }
@@ -83,8 +90,8 @@ void FloatOnCarrier(void);                                   // 0x46d3e0 (terrai
 void LiftUpdate(void);                                       // 0x46d440 (terrain.cpp)
 void Unknown46d670(void);                                    // 0x46d670 (terrain.cpp)
 void Ele1Update(void);                                       // 0x467470 (itemdefs.cpp)
-void Unknown46d6f0(void);                                    // 0x46d6f0 (terrain.cpp)
-void Unknown46df40(void);                                    // 0x46df40 (terrain.cpp)
+void GullFly(void);                                          // 0x46d6f0 (terrain.cpp)
+void PrnhMove(void);                                         // 0x46df40 (terrain.cpp)
 void SinkObject(void);                                       // 0x46d520 (terrain.cpp)
 void Unknown46d950(void);                                    // 0x46d950 (terrain.cpp)
 void DoorModelFns(void);                                     // 0x46d580 (terrain.cpp)
@@ -110,8 +117,8 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "loco", OFN(LiftUpdate), 0 },
     { "slgt", OFN(Unknown46d670), 0 },
     { "ele0", OFN(Ele1Update), 0 },
-    { "sgul", OFN(Unknown46d6f0), 0 },
-    { "prnh", OFN(Unknown46df40), 0 },
+    { "sgul", OFN(GullFly), 0 },
+    { "prnh", OFN(PrnhMove), 0 },
     { "para", OFN(SinkObject), 0 },
     { "peng", OFN(Unknown46d950), 0 },
     { "door", OFN(DoorModelFns), 0 },
@@ -130,9 +137,25 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
 int g_NumMapObjFns = sizeof(g_MapObjFns) / sizeof(g_MapObjFns[0]); // 0x63bf68
 
 extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern DOOR g_Doors[0x9600];                                 // 0x87a7d8
+extern unsigned int g_TrigBits7fbcc4[0x80][4];               // 0x7fbcc4 (triggers.cpp)
+extern unsigned int g_TrigBits7fc4c8[0x80][2];               // 0x7fc4c8 (triggers.cpp)
+extern unsigned int g_TrigBits80c8c8[0x80][4];               // 0x80c8c8 (triggers.cpp)
+extern unsigned int g_TrigBits80d0c8[0x40][2];               // 0x80d0c8 (triggers.cpp)
+extern unsigned int g_TrigBits80d2c8[0x80][2];               // 0x80d2c8 (triggers.cpp)
+extern unsigned int g_TrigBits80d6c8[0x80][2];               // 0x80d6c8 (triggers.cpp)
+extern unsigned int g_TrigBits80dad0[0x40][2];               // 0x80dad0 (triggers.cpp)
+extern unsigned int g_TrigBits80dcd0[0x80][2];               // 0x80dcd0 (triggers.cpp)
+extern unsigned int g_TrigBits80e0d4[0x80][4];               // 0x80e0d4 (triggers.cpp)
+extern unsigned int g_TrigBits80e8d8[0x80][2];               // 0x80e8d8 (triggers.cpp)
+extern unsigned int g_TrigBits816cd8[0x40][2];               // 0x816cd8 (triggers.cpp)
+extern unsigned int g_TrigBits816ed8[0x80][2];               // 0x816ed8 (triggers.cpp)
 // The bits of the paths of triggers.cpp, written as bytes.
 extern int g_PathNodeBits[0x40 * 0x80];                      // 0x80ecd8
 extern int g_PathScriptBits[0x80 * 0x80];                    // 0x7fc8c8
@@ -447,6 +470,75 @@ int ReadRoundsSection(HANDLE f, char *header)
     return 1;
 }
 
+// 0x46ed90: the twelve blocks of the bits of the triggers (triggers.cpp)
+// of a saved map: for each, the header gives the place, the count and the
+// size of an element.
+int ReadTriggerSections(HANDLE f, char *header)
+{
+    DWORD n;
+    DWORD size;
+
+    size = FIELD(header, 0x150, int) * FIELD(header, 0x14c, int);
+    SetFilePointer(f, FIELD(header, 0x148, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80dad0, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x160, int) * FIELD(header, 0x15c, int);
+    SetFilePointer(f, FIELD(header, 0x158, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80d0c8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x170, int) * FIELD(header, 0x16c, int);
+    SetFilePointer(f, FIELD(header, 0x168, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits816cd8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x180, int) * FIELD(header, 0x17c, int);
+    SetFilePointer(f, FIELD(header, 0x178, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits816ed8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x190, int) * FIELD(header, 0x18c, int);
+    SetFilePointer(f, FIELD(header, 0x188, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80dcd0, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1a0, int) * FIELD(header, 0x19c, int);
+    SetFilePointer(f, FIELD(header, 0x198, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits7fc4c8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1b0, int) * FIELD(header, 0x1ac, int);
+    SetFilePointer(f, FIELD(header, 0x1a8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80d2c8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1c0, int) * FIELD(header, 0x1bc, int);
+    SetFilePointer(f, FIELD(header, 0x1b8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80d6c8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1d0, int) * FIELD(header, 0x1cc, int);
+    SetFilePointer(f, FIELD(header, 0x1c8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80e8d8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1e0, int) * FIELD(header, 0x1dc, int);
+    SetFilePointer(f, FIELD(header, 0x1d8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits7fbcc4, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x1f0, int) * FIELD(header, 0x1ec, int);
+    SetFilePointer(f, FIELD(header, 0x1e8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80c8c8, size, &n, 0);
+    if (n != size)
+        return 0;
+    size = FIELD(header, 0x200, int) * FIELD(header, 0x1fc, int);
+    SetFilePointer(f, FIELD(header, 0x1f8, int), 0, FILE_BEGIN);
+    ReadFile(f, g_TrigBits80e0d4, size, &n, 0);
+    return n == size;
+}
+
 // 0x46f0d0: the section of the ammunition of the player (the header gives
 // its offset at +0x128, the size of a record at +0x12c and their count at
 // +0x130): the ammunition of each class and the rounds in the clips.
@@ -630,6 +722,80 @@ RECTAIL::RECTAIL()
 }
 #pragma auto_inline(on)
 
+// A record of an object in the map file (0x5b4 bytes; RECTAIL at +0x1cc
+// has a constructor).
+struct OBJREC {
+    char head[0x1cc];
+    RECTAIL tail;                               // +0x1cc
+    char rest[0x5b4 - 0x1d0];
+};
+
+// The state of the player as the map file keeps it: the block of 0xe48
+// bytes at 0x96c290 (g_PlayerState and the globals of player.cpp after
+// it), with the objects as their numbers and the weapons as their places.
+struct PLAYERSAVE {
+    char data[0xe48];
+};
+#define PS_OBJ(s, off) FIELD(&(s), off, OBJECT *)
+#define PS_INT(s, off) FIELD(&(s), off, int)
+
+// 0x46fef0: the section of the player (see WritePlayerSection): the state
+// of the player but his weapons, with the objects from their numbers; the
+// record of the object of the player; his weapon (or the one that he had),
+// the emplaced weapon that he controls, his grenades.
+int ReadPlayerSection(HANDLE f, char *header)
+{
+    OBJREC rec;
+    WEAPON *next;
+    WEAPON *weapons;
+    int unknown0c;
+    WEAPON *w;
+    DWORD n;
+    int i;
+    PLAYERSAVE s;
+
+    next = g_PlayerState.next;
+    weapons = g_PlayerState.weapons;
+    unknown0c = g_PlayerState.unknown0c;
+    SetFilePointer(f, FIELD(header, 0x108, int), 0, FILE_BEGIN);
+    ReadFile(f, &s, FIELD(header, 0x110, int), &n, 0);
+    if (n != FIELD(header, 0x110, DWORD))
+        return 0;
+    memcpy(&g_PlayerState, &s, sizeof(s));
+    g_PlayerState.next = next;
+    g_PlayerState.weapons = weapons;
+    g_PlayerState.unknown0c = unknown0c;
+    PS_OBJ(g_PlayerState, 0x17c) = ObjectByNumber(PS_INT(g_PlayerState, 0x17c));
+    PS_OBJ(g_PlayerState, 0x184) = ObjectByNumber(PS_INT(g_PlayerState, 0x184));
+    g_PlayerState.grenades = 0;
+    g_PlayerState.grenades2 = 0;
+    for (i = 0; i < 8; i++) {
+        PS_OBJ(g_PlayerState, 0x46c + i * 4) = ObjectByNumber(PS_INT(g_PlayerState, 0x46c + i * 4));
+        PS_OBJ(g_PlayerState, 0x48c + i * 4) = ObjectByNumber(PS_INT(g_PlayerState, 0x48c + i * 4));
+    }
+    for (i = 0; i < g_PlayerState.unknown23c; i++)
+        g_PlayerState.objects[i] = ObjectByNumber((int)g_PlayerState.objects[i]);
+    PS_OBJ(g_PlayerState, 0x448) = ObjectByNumber(PS_INT(g_PlayerState, 0x448));
+    PS_OBJ(g_PlayerState, 0x240) = ObjectByNumber(PS_INT(g_PlayerState, 0x240));
+    SaveObjectRecord(f, 0, (char *)&rec, sizeof(rec), 0);
+    g_PlayerState.player = ObjectByNumber((int)g_PlayerState.player);
+    w = FIELD(g_PlayerState.player, 0xdc, WEAPON *);
+    FIELD(g_PlayerState.player, 0xdc, WEAPON *) = FindWeapon(WeaponDef(g_PlayerState.player->weapondef), g_PlayerState.weapons, g_PlayerState.player);
+    if (!FIELD(g_PlayerState.player, 0xdc, WEAPON *))
+        FIELD(g_PlayerState.player, 0xdc, WEAPON *) = w;
+    if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20)) {
+        EwepEnter(g_PlayerState.player, g_PlayerState.player->attached,
+                  FIELD(g_PlayerState.player->attached, 0x212, unsigned char), 1);
+        if (!FIELD(g_PlayerState.player, 0xdc, WEAPON *)->def)
+            FIELD(g_PlayerState.player, 0xdc, WEAPON *)->def = WeaponDef(g_PlayerState.player->attached->weapondef);
+    }
+    if (PS_INT(s, 0x18))
+        g_PlayerState.grenades2 = (int)&g_PlayerState.weapons[PS_INT(s, 0x18)];
+    if (PS_INT(s, 0x14))
+        g_PlayerState.grenades = &g_PlayerState.weapons[PS_INT(s, 0x14)];
+    return 1;
+}
+
 extern OBJECT g_Rounds[512];                                 // 0x983970 (rounds.cpp)
 
 // 0x470ab0: the rounds in flight (with a time and an update function).
@@ -679,6 +845,89 @@ int WriteRoundsSection(HANDLE f, char *header)
         return 0;
     fmem_Free(buf);
     return 1;
+}
+
+// 0x470c70: the twelve blocks of the bits of the triggers at the end of f
+// (see ReadTriggerSections), with their places in the header.
+// Retail bug: of the three blocks of 0x800 bytes (0x7fbcc4, 0x80c8c8,
+// 0x80e0d4) it writes only the first half.
+int WriteTriggerSections(HANDLE f, char *header)
+{
+    DWORD n;
+    DWORD size;
+
+    FIELD(header, 0x148, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x14c, int) = sizeof(g_TrigBits80dad0) / 4;
+    FIELD(header, 0x150, int) = 4;
+    size = FIELD(header, 0x14c, int) * FIELD(header, 0x150, int);
+    WriteFile(f, g_TrigBits80dad0, size, &n, 0);
+    if (n != size)
+        return 0;
+    FIELD(header, 0x158, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x15c, int) = sizeof(g_TrigBits80d0c8) / 4;
+    FIELD(header, 0x160, int) = 4;
+    WriteFile(f, g_TrigBits80d0c8, sizeof(g_TrigBits80d0c8), &n, 0);
+    if (n != sizeof(g_TrigBits80d0c8))
+        return 0;
+    FIELD(header, 0x168, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x16c, int) = sizeof(g_TrigBits816cd8) / 4;
+    FIELD(header, 0x170, int) = 4;
+    WriteFile(f, g_TrigBits816cd8, sizeof(g_TrigBits816cd8), &n, 0);
+    if (n != sizeof(g_TrigBits816cd8))
+        return 0;
+    FIELD(header, 0x178, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x17c, int) = sizeof(g_TrigBits816ed8) / 4;
+    FIELD(header, 0x180, int) = 4;
+    WriteFile(f, g_TrigBits816ed8, sizeof(g_TrigBits816ed8), &n, 0);
+    if (n != sizeof(g_TrigBits816ed8))
+        return 0;
+    FIELD(header, 0x188, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x18c, int) = sizeof(g_TrigBits80dcd0) / 4;
+    FIELD(header, 0x190, int) = 4;
+    WriteFile(f, g_TrigBits80dcd0, sizeof(g_TrigBits80dcd0), &n, 0);
+    if (n != sizeof(g_TrigBits80dcd0))
+        return 0;
+    FIELD(header, 0x198, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x19c, int) = sizeof(g_TrigBits7fc4c8) / 4;
+    FIELD(header, 0x1a0, int) = 4;
+    WriteFile(f, g_TrigBits7fc4c8, sizeof(g_TrigBits7fc4c8), &n, 0);
+    if (n != sizeof(g_TrigBits7fc4c8))
+        return 0;
+    FIELD(header, 0x1a8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1ac, int) = sizeof(g_TrigBits80d2c8) / 4;
+    FIELD(header, 0x1b0, int) = 4;
+    WriteFile(f, g_TrigBits80d2c8, sizeof(g_TrigBits80d2c8), &n, 0);
+    if (n != sizeof(g_TrigBits80d2c8))
+        return 0;
+    FIELD(header, 0x1b8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1bc, int) = sizeof(g_TrigBits80d6c8) / 4;
+    FIELD(header, 0x1c0, int) = 4;
+    WriteFile(f, g_TrigBits80d6c8, sizeof(g_TrigBits80d6c8), &n, 0);
+    if (n != sizeof(g_TrigBits80d6c8))
+        return 0;
+    FIELD(header, 0x1c8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1cc, int) = sizeof(g_TrigBits80e8d8) / 4;
+    FIELD(header, 0x1d0, int) = 4;
+    WriteFile(f, g_TrigBits80e8d8, sizeof(g_TrigBits80e8d8), &n, 0);
+    if (n != sizeof(g_TrigBits80e8d8))
+        return 0;
+    FIELD(header, 0x1d8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1dc, int) = sizeof(g_TrigBits7fbcc4) / 8;
+    FIELD(header, 0x1e0, int) = 4;
+    WriteFile(f, g_TrigBits7fbcc4, sizeof(g_TrigBits7fbcc4) / 2, &n, 0);
+    if (n != sizeof(g_TrigBits7fbcc4) / 2)
+        return 0;
+    FIELD(header, 0x1e8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1ec, int) = sizeof(g_TrigBits80c8c8) / 8;
+    FIELD(header, 0x1f0, int) = 4;
+    WriteFile(f, g_TrigBits80c8c8, sizeof(g_TrigBits80c8c8) / 2, &n, 0);
+    if (n != sizeof(g_TrigBits80c8c8) / 2)
+        return 0;
+    FIELD(header, 0x1f8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x1fc, int) = sizeof(g_TrigBits80e0d4) / 8;
+    FIELD(header, 0x200, int) = 4;
+    WriteFile(f, g_TrigBits80e0d4, sizeof(g_TrigBits80e0d4) / 2, &n, 0);
+    return n == sizeof(g_TrigBits80e0d4) / 2;
 }
 
 // 0x471010: two blocks of the AI (0x80ecd8, 0x7fc8c8) at the end of f,
@@ -777,4 +1026,97 @@ int WriteDoorsSection(HANDLE f, char *header)
     }
     WriteFile(f, states, sizeof(states), &n, 0);
     return n == sizeof(states);
+}
+
+
+// 0x471320: the section of the player (one record of 0xe48 bytes), then
+// the record of the object of the player.
+int WritePlayerSection(HANDLE f, char *header)
+{
+    int i;
+    DWORD n;
+    PLAYERSAVE s;
+
+    FIELD(header, 0x108, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x10c, int) = 1;
+    FIELD(header, 0x110, int) = sizeof(s);
+    memcpy(&s, &g_PlayerState, sizeof(s));
+    memset(&FIELD(&s, 0x4b4, int), 0, 8 * sizeof(int));
+    PS_INT(s, 0x1a4) = 0;
+    PS_INT(s, 0x000) = ObjectNumber(PS_OBJ(s, 0x000));
+    PS_INT(s, 0x17c) = ObjectNumber(PS_OBJ(s, 0x17c));
+    PS_INT(s, 0x184) = ObjectNumber(PS_OBJ(s, 0x184));
+    if (FIELD(&s, 0x14, WEAPON *))
+        PS_INT(s, 0x14) = FIELD(&s, 0x14, WEAPON *)->def->slot * 25 + FIELD(&s, 0x14, WEAPON *)->def->index;
+    if (FIELD(&s, 0x18, WEAPON *))
+        PS_INT(s, 0x18) = FIELD(&s, 0x18, WEAPON *)->def->slot * 25 + FIELD(&s, 0x18, WEAPON *)->def->index;
+    for (i = 0; i < 8; i++) {
+        PS_INT(s, 0x46c + i * 4) = ObjectNumber(PS_OBJ(s, 0x46c + i * 4));
+        PS_INT(s, 0x48c + i * 4) = ObjectNumber(PS_OBJ(s, 0x48c + i * 4));
+    }
+    PS_INT(s, 0x448) = ObjectNumber(PS_OBJ(s, 0x448));
+    PS_INT(s, 0x240) = ObjectNumber(PS_OBJ(s, 0x240));
+    for (i = 0; i < PS_INT(s, 0x23c); i++)
+        PS_INT(s, 0x244 + i * 4) = ObjectNumber(PS_OBJ(s, 0x244 + i * 4));
+    WriteFile(f, &s, sizeof(s), &n, 0);
+    if (n != sizeof(s))
+        return 0;
+    return SaveObjectRecord(f, g_PlayerState.player, 0, 0, 1);
+}
+
+// The records of the count objects of objs that have a definition (or
+// +0x298), not the player; -1 when a write fails.
+inline int WriteObjects(HANDLE f, OBJECT *objs, int count)
+{
+    int n;
+    int i;
+    OBJECT *o;
+
+    n = 0;
+    o = objs;
+    for (i = 0; i < count; i++, o++) {
+        if ((o->def || FIELD(o, 0x298, int)) && g_PlayerState.player != o) {
+            if (!SaveObjectRecord(f, o, 0, 0, 1))
+                return -1;
+            n++;
+        }
+    }
+    return n;
+}
+
+// 0x471cc0: the records of the objects of the map in f: the 256 objects
+// of g_Objects, the 1200 of g_Objects2 and of g_ObjectsB; then the path
+// objects that have an effect. The header gives the place and the count
+// of each group.
+int WriteObjectSections(HANDLE f, char *header)
+{
+    FIELD(header, 0xf8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x100, int) = 0x5b4;
+    if ((FIELD(header, 0xfc, int) = WriteObjects(f, g_Objects, 0x100)) == -1)
+        return 0;
+    FIELD(header, 0xd8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0xe0, int) = 0x5b4;
+    if ((FIELD(header, 0xdc, int) = WriteObjects(f, g_Objects2, 0x4b0)) == -1)
+        return 0;
+    FIELD(header, 0xe8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0xf0, int) = 0x5b4;
+    if ((FIELD(header, 0xec, int) = WriteObjects(f, g_ObjectsB, 0x4b0)) == -1)
+        return 0;
+    FIELD(header, 0x118, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x120, int) = 0x5b4;
+    FIELD(header, 0x11c, int) = 0;
+    {
+        int i;
+        OBJECT *o;
+
+        o = g_PathObjects;
+        for (i = 0; i < g_NumPathObjects; i++, o++) {
+            if (o->effect) {
+                if (!SaveObjectRecord(f, o, 0, 0, 1))
+                    return 0;
+                FIELD(header, 0x11c, int)++;
+            }
+        }
+    }
+    return 1;
 }

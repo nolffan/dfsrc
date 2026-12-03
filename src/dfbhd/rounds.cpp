@@ -8,6 +8,8 @@
 #include "ammodef.h"
 #include "objtype.h"
 #include "world.h"
+#include "weapon.h"
+#include "session.h"
 
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -27,12 +29,28 @@ void RemoveLight(int id);                                    // 0x50cbb0 (lights
 void UntouchObject(OBJECT *obj);                             // 0x441ab0
 TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);          // 0x4941d0 (glass.cpp)
 void ClearRounds(void);
+int RoundDamage(OBJECT *r, OBJECT *obj, char *hit);
+WEAPONDEF *FindWeaponDef(int id);                            // 0x4cabe0 (weapon.cpp)
+void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)
+void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
+void PlayerHitFlash(OBJECT *obj, VECTOR *pos);               // 0x4898b0 (player.cpp)
+void MakeEvent(OBJECT *obj, EVENT *e);                       // 0x494120 (glass.cpp)
+void SetTrigBit4449f0(int a, int b);                         // 0x4449f0 (triggers.cpp)
+void SetTrigBit444a80(unsigned int a, int b);                // 0x444a80
+void SetTrigBit444b10(int b, unsigned int a);                // 0x444b10
+void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
 }
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern int g_AmmoType;                                       // 0x683ef4
 extern int g_RoundIndex;                                     // 0x9d7a84
 extern int g_NumTracks;                                      // 0x9d7a80
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f21fc;                                         // 0x9f21fc (not defined yet)
+extern OBJECT *g_Objects;                                    // 0x715900
+extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
+extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 
 char g_RoundUsed[512];                                       // 0x96eb50
 int g_NumHoles;                                              // 0x96ed50
@@ -337,4 +355,130 @@ void RoundLoseEnergy(int loss, OBJECT *r)
     if (FIELD(r, 0xd8, int) & 0x100000)
         return;
     EndRound(r);
+}
+
+// The object that fired the round r (OBJECT+0x134).
+#define SHOOTER(r) ((OBJECT *)(r)->unknown134)
+
+// 0x4907e0: the damage of the round r to obj (hit: the part, +0x7c, and
+// the kind of the hit, +0x58): the damage of the ammunition to a soldier
+// of the first 256 objects, or to another object (500 on a server with
+// 0x9f21fc); none for the parts that a hit does not hurt; six times on
+// the head of an animal with flag 0x200 (parts 2, 3, 6, 7), three times
+// on part 14 of a soldier; the triggers of the hit; the kill; the event
+// of the hit. 0 when the round stops: friendly fire that is not allowed,
+// or the hit kinds 0x11, 0x10, 0x13, 7. Retail jumps from the test of the
+// friendly fire to the last return 0: a goto to it gives the same code.
+int RoundDamage(OBJECT *r, OBJECT *obj, char *hit)
+{
+    AMMODEF *a;
+    OBJDEF *def;
+    OBJECT *s;
+    int dmg;
+    int k;
+    int f;
+    WEAPONDEF *wd;
+
+    a = (AMMODEF *)GetAmmoDef(r->wantspeed);
+    def = obj->def;
+    if (!def)
+        return 0;
+    s = SHOOTER(r);
+    if (g_Multiplayer && !g_Replay)
+        dmg = 0;
+    else if (s && OBJINDEX(s) < 0x100 && !(s->flags & 1))
+        dmg = a->unknown2c;
+    else if (g_Multiplayer && g_Replay && g_9f21fc)
+        dmg = 500;
+    else
+        dmg = a->unknown28;
+    if (obj->flags & 0x40000000)
+        dmg = 0;
+    if (FIELD(def, 0x160, short) == -1)
+        dmg = 0;
+    if (dmg < FIELD(def, 0x160, short))
+        dmg = 0;
+    if (FIELD(obj, 0xf8, int))
+        dmg = 0;
+    if (def->category == 3) {
+        if (def->flags & 0x200) {
+            k = FIELD(hit, 0x7c, int);
+            if (k == 2 || k == 3 || k == 6 || k == 7) {
+                dmg *= 6;
+                obj->flags |= 0x8000;
+            }
+        } else if (FIELD(hit, 0x7c, int) == 14) {
+            dmg *= 3;
+            obj->flags |= 0x8000;
+        }
+    }
+    if ((def->flags & 0x40000000) && dmg >= obj->health)
+        dmg = obj->health - 1;
+    f = 0;
+    if (g_Satchel && (FIELD(g_Satchel, 0x14, int) == obj->used || FIELD(g_Satchel, 0x10, int) == obj->used))
+        f = 1;
+    if (g_Claymore && (FIELD(g_Claymore, 0x14, int) == obj->used || FIELD(g_Claymore, 0x10, int) == obj->used))
+        f = 1;
+    if (SHOOTER(r)) {
+        if (!f && SHOOTER(r)->side == obj->side && (g_GameFlags & 0x200) && obj->info
+            && !(FIELD(obj->info, 0x34, int) & 0x200)) {
+            if (g_Multiplayer)
+                goto no;
+            if (SHOOTER(r) != g_PlayerState.player)
+                return 0;
+        }
+        if (g_Replay) {
+            SetTrigBit4449f0(SHOOTER(r)->group, obj->group);
+            SetTrigBit444a80(SHOOTER(r)->pathid, obj->group);
+            SetTrigBit444b10(SHOOTER(r)->group, obj->pathid);
+            SetTrigBit444bb0(SHOOTER(r)->pathid, obj->pathid);
+        }
+    }
+    if (obj->health > 0 && dmg >= obj->health && !FIELD(obj, 0xf8, int)) {
+        if (!(obj->flags & 0xc)) {
+            if (r->unknown15e) {
+                wd = FindWeaponDef(r->unknown15e);
+                if (wd && (wd->flags & 0x1000))
+                    obj->flags |= 0x100;
+            }
+            Killed(SHOOTER(r), obj, 1.0f);
+            Nothing(SHOOTER(r), obj);
+        }
+        if (!g_Replay)
+            goto event;
+        if (obj->flags & 1) {
+            if (++FIELD(r, 0x178, int) > 1)
+                obj->flags |= 0x10000000;
+            obj->unknown15e = r->unknown15e;
+            obj->explosion = r->unknown134;
+            if (obj->func22c)
+                ((void (*)(OBJECT *, int, int))obj->func22c)(obj, 4, 0);
+        }
+    }
+    if (g_Replay && dmg && obj->health > 0) {
+        obj->health -= dmg;
+        if (!(obj->def->flags & 0x20))
+            obj->explosion = r->unknown134;
+    }
+event:
+    MakeEvent(r, &g_Event);
+    FIELD(&g_Event, 0x30, int) = dmg;
+    g_Event.kind = FIELD(hit, 0x7c, int);
+    FIELD(&g_Event, 0x48, OBJECT *) = obj;
+    if (obj->func22c)
+        ((void (*)(OBJECT *, int, int))obj->func22c)(obj, 1, 0);
+    if (!(obj->flags & 0xc) && g_PlayerState.player == obj && dmg > 5)
+        PlayerHitFlash(r, &r->pos);
+    k = FIELD(hit, 0x58, int);
+    if (k) {
+        if (k == 0x11)
+            return 0;
+        if (k == 0x10)
+            return 0;
+        if (k == 0x13)
+            return 0;
+        if (k == 7)
+no:         return 0;
+    }
+    return 1;
 }
