@@ -1797,7 +1797,7 @@ int CountSavedGames(void);                                   // 0x5192f0 (scores
 void ScoreSlot(int a, int b);                                // 0x519460 (scores.cpp)
 }
 CActor *g_EpilogFade;                                        // 0xb5b878
-char g_EpilogSlots[8][0x80];                                 // 0xb5abc8, the texts of the save slots
+char g_EpilogSlots[8][0x80];                                 // 0xb5abc8, the texts of the save slots (to 0xb5afc8)
 
 // 0x4f2cd0: the stages of the end of a mission: 1: when the letterbox is in,
 // a white flash, the picture bhd_Epl2.tga and the texts (the name of the

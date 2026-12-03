@@ -462,6 +462,17 @@ Sources: `src/dfbhd/`.
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
 
+* `GRMMESH::ParseLine` (0x4f7be0, `eyes.cpp`): the lines "vertex", "tri"
+  and "parm" compare the index with `>` against the count, not `>=`. Thus
+  an index equal to the count writes one entry after the end of the array.
+  The names of the vertices, the gestures and the parameters go to
+  `sprintf` as the format: a `%` in a name reads arguments that are not
+  there.
+* `DrawHudRectBox` (0x507650, `hudmisc.cpp`): the ring of the twelve
+  sectors has three bands, but the table of colours has values for two
+  bands only. The third band reads two colours from the stack that are
+  not set.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
