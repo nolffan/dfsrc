@@ -4,8 +4,7 @@
 // "control", "sit").
 // Reconstructed for dfsrc from dfbhd.exe (0x42fef0..0x4318c0; the start of
 // the object is not proven, the first functions are the callbacks of the
-// command map). The name of the file is ours. Not written yet: 0x430630
-// (the search for the nearest control).
+// command map). The name of the file is ours.
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -15,6 +14,7 @@
 #include "cmap.h"
 #include "game.h"
 #include "player.h"
+#include "world.h"
 
 // The message of a control (6 bytes): the soldier, the vehicle, the seat
 // and the kind (0: the controls, 1: a seat, 2: a gun).
@@ -335,7 +335,7 @@ void CmapRename(char *name)
 void SendControl(OBJECT *obj, OBJECT *veh, int kind);
 OBJECT *CarriedObject(OBJECT *obj);                          // 0x47c8b0
 extern "C++" int AboveGround(OBJECT *obj);                                // 0x44b900
-int FindControl(OBJECT *obj, OBJECT **veh, int *gun, int *seat, int *dist); // 0x430630
+int FindControl(OBJECT *obj, OBJECT **veh, int *kind, char *seat, int *dist); // 0x430630
 void UseControl(OBJECT *obj, OBJECT *veh, int gun, int seat); // 0x430950
 void MsgAskControl(int from, void *data);                    // 0x4310e0
 void *FindPlayer(OBJECT *obj);                               // 0x4b1650
@@ -374,8 +374,94 @@ void UseVehicle(OBJECT *obj)
             SendControl(obj, carried, 0);
         return;
     }
-    if (FindControl(obj, &veh, &gun, &seat, &dist))
+    if (FindControl(obj, &veh, &gun, (char *)&seat, &dist))
         UseControl(obj, veh, gun, seat);
+}
+
+extern "C" int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (scan.cpp)
+
+// 0x430630: the nearest point of a vehicle in 5 m of obj that obj can see
+// ("sit": a seat, "control": the controls, "UseGun": a gun): the vehicle,
+// the kind, the seat (the number of the point from 1) and the distance.
+int FindControl(OBJECT *obj, OBJECT **veh, int *kind, char *seat, int *dist)
+{
+    OBJECT **list;
+    int n;
+    char s;
+    OBJECT *best;
+    int bestdist;
+    OBJECT *o;
+    OBJECT *c;
+    MODEL *model;
+    USERPOINT *pt;
+    int i;
+    int k;
+    int d;
+    int bestkind;
+    MATRIX m;
+    VECTOR v;
+
+    list = (OBJECT **)OBJ_FIELD(obj, int, 0x21c);
+    n = OBJ_FIELD(obj, int, 0x220);
+    s = 0;
+    best = 0;
+    if (!n)
+        return 0;
+    bestdist = 0x80000;
+    for (i = 0; i < n; i++) {
+        o = list[i];
+        if (!o->def || o->unknown134 || !o->model || !o->model->numpoints)
+            continue;
+        if (o->flags & 4)
+            continue;
+        UpdateObjMatrix(o);
+        model = o->model;
+        pt = model->points;
+        for (int j = 0; j < model->numpoints; j++, pt++) {
+            k = 0xff;
+            if (!_stricmp(pt->name, "sit"))
+                k = 0;
+            if (!_stricmp(pt->name, "control"))
+                k = 1;
+            if (!_stricmp(pt->name, "UseGun"))
+                k = 2;
+            if (k >= 0 && k <= 2) {
+                PartPointMatrix(&m, OBJMATRIX(o), o, (PARTPOINT *)pt, (GMODELINST *)model);
+                v.x = m.m[3] - obj->pos.x;
+                v.y = m.m[7] - obj->pos.y;
+                v.z = m.m[11] - obj->pos.z;
+                d = VecLength(v.x, v.y, v.z);
+            }
+            if (k != 0xff && d <= 0x50000) {
+                v.x = m.m[3];
+                v.y = m.m[7];
+                v.z = m.m[11];
+                c = o->carrier;
+                if (!c)
+                    c = obj;
+                v.z += 0x3000;
+                if (Visible(o, c, &obj->pos, &v, 0)) {
+                    v.z -= 0x3000;
+                    if (!best) {
+                        best = o;
+                        s = (char)(pt - model->points) + 1;
+                        bestdist = d;
+                        bestkind = k;
+                    } else if (d < bestdist) {
+                        best = o;
+                        s = (char)(pt - model->points) + 1;
+                        bestdist = d;
+                        bestkind = k;
+                    }
+                }
+            }
+        }
+    }
+    *veh = best;
+    *seat = s;
+    *dist = bestdist;
+    *kind = bestkind;
+    return best != 0;
 }
 
 // Asks for a control: a client sends the request, the host answers it

@@ -149,7 +149,7 @@ void CmapZoomOut(void)
 void CmapZoomIn(void)
 {
     g_PlayerState.cmapzoom = (int)(g_PlayerState.cmapzoom * 1.1);
-    if (g_PlayerState.cmapzoom > 235930.0)
+    if (g_PlayerState.cmapzoom > 235929.6)
         g_PlayerState.cmapzoom = 0x39999;
 }
 

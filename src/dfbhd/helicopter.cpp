@@ -15,6 +15,8 @@
 #include "world.h"
 #include "action.h"
 #include "sky.h"
+#include "ammodef.h"
+#include "weapon.h"
 
 // A line of a loadout file: the bay and the weapon in it.
 struct LOADLINE {
@@ -65,8 +67,9 @@ extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
 unsigned int g_ScrambleMul = 0x4b05731;                      // 0x625d30, after the literals of this file
 
 // The globals of this file (.bss 0x7f2c50..0x7f2d94).
-// The gap 0x7f2c90..0x7f2cf8 is not known.
+// The gap 0x7f2c80..0x7f2c98 is not known.
 MATRIX g_HeliMatrix;                                         // 0x7f2c50
+WEAPON g_HeliFlare;                                          // 0x7f2c98, the flares of the player's helicopter (HeliInit)
 PLACE g_HeliEyePlace;                                        // 0x7f2cf8 (the next global is at 0x7f2d28)
 #define g_HeliAim (g_HeliEyePlace.pos)                       // 0x7f2cf8, the point that HeliAim returns
 WEAPON g_HeliWeapon;                                         // 0x7f2d28, the gun of the player's helicopter (airweapons.cpp)
@@ -85,11 +88,155 @@ extern int g_LastTarget;                                     // 0x96c6f8
 extern OBJECT *g_LastTargets[8];                             // 0x96c71c
 extern int g_9f2170;                                         // 0x9f2170
 
-struct TOKENS;
-
 extern "C" {
+// The flight model of the Comanche and the sound loops of its rotor
+// (c4ctrl.cfg; airweapons.cpp).
+extern int g_ComaMaxVertSpeed;                               // 0x625870
+extern int g_ComaMinVertSpeed;                               // 0x625874
+extern int g_ComaMaxVertAccel;                               // 0x625878
+extern int g_ComaMaxFwrdAccel;                               // 0x62587c
+extern int g_ComaMaxForward;                                 // 0x625880
+extern int g_ComaMinForward;                                 // 0x625884
+extern int g_ComaMaxSide;                                    // 0x625888
+extern int g_ComaMinSide;                                    // 0x62588c
+extern int g_ComaAltAdjust;                                  // 0x625890
+extern int g_ComaAltTime;                                    // 0x625894
+extern int g_ComaLowAlt;                                     // 0x625898
+extern int g_ComaMedAlt;                                     // 0x62589c
+extern int g_ComaHighAlt;                                    // 0x6258a0
+extern float g_ComaFDrag;                                    // 0x6258a4
+extern float g_ComaLDrag;                                    // 0x6258a8
+extern int g_RotorSpinUpTime;                                // 0x6258ac
+extern int g_RotorSpinDnTime;                                // 0x6258b0
+extern int g_RotorLoops[12];                                 // 0x6258b4: medloop*, crsloop* (in 1/100 of 65536)
+
+// 0x435e60: one line of c4ctrl.cfg: a value of the flight model of the
+// Comanche (the speeds in feet for each minute or knots, the heights in
+// meters) or of the sound loops of its rotor. The units of the world are
+// 21501 for each foot (65536 for each meter); a second is 62 frames.
+int ControlLine(TOKENS *tokens, int line)
+{
+    if (!tokens)
+        return 0;
+    if (!_stricmp(tokens->token[0], "COMA_MAX_VERT_SPEED")) {
+        g_ComaMaxVertSpeed = (int)(1.0 / 3720.0 * (atof(tokens->token[1]) * 21501.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MIN_VERT_SPEED")) {
+        g_ComaMinVertSpeed = (int)(1.0 / 3720.0 * (atof(tokens->token[1]) * 21501.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MAX_VERT_ACCEL")) {
+        g_ComaMaxVertAccel = (int)(atof(tokens->token[1]) * (160727.0 / 961.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MAX_FWRD_ACCEL")) {
+        g_ComaMaxFwrdAccel = (int)(1.0 / 62.0 * (atof(tokens->token[1]) * 21501.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MAX_FORWARD")) {
+        g_ComaMaxForward = (int)(1.0 / 223200.0 * (atof(tokens->token[1]) * 130640076.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MIN_FORWARD")) {
+        g_ComaMinForward = (int)(1.0 / 223200.0 * (atof(tokens->token[1]) * 130640076.0));
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MAX_SIDE")) {
+        g_ComaMaxSide = (int)(1.0 / 223200.0 * (atof(tokens->token[1]) * 130640076.0));
+        g_ComaMinSide = -g_ComaMaxSide;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_ALT_ADJST")) {
+        g_ComaAltAdjust = (int)(atof(tokens->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_ALT_TIME")) {
+        g_ComaAltTime = (int)(atof(tokens->token[1]) * 62.0);
+        if (g_ComaAltTime < 1)
+            g_ComaAltTime = 1;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_FDRAG_CONST")) {
+        g_ComaFDrag = (float)atof(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_LDRAG_CONST")) {
+        g_ComaLDrag = (float)atof(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_LOW_ALT")) {
+        g_ComaLowAlt = (int)(atof(tokens->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_MED_ALT")) {
+        g_ComaMedAlt = (int)(atof(tokens->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "COMA_HIGH_ALT")) {
+        g_ComaHighAlt = (int)(atof(tokens->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "RotorSpinUpTime")) {
+        g_RotorSpinUpTime = (int)atof(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "RotorSpinDnTime")) {
+        g_RotorSpinDnTime = (int)atof(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medloopfadeinstart")) {
+        g_RotorLoops[0] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medloopfadeinend")) {
+        g_RotorLoops[1] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medloopfadeoutstart")) {
+        g_RotorLoops[2] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medloopfadeoutend")) {
+        g_RotorLoops[3] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medlooppitchstart")) {
+        g_RotorLoops[4] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medlooppitchend")) {
+        g_RotorLoops[5] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medlooppitchstartp")) {
+        g_RotorLoops[6] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "medlooppitchendp")) {
+        g_RotorLoops[7] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "crsloopfadeinstart")) {
+        g_RotorLoops[8] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "crsloopfadeinend")) {
+        g_RotorLoops[9] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "crslooppitchstartp")) {
+        g_RotorLoops[10] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "crslooppitchendp")) {
+        g_RotorLoops[11] = (int)atof(tokens->token[1]) * 655;
+        return 0;
+    }
+    return 0;
+}
+
 int ParseTextFile(char *file, int (*fn)(TOKENS *tokens, int line)); // 0x4c63f0
-int ControlLine(TOKENS *tokens, int line);                   // 0x435e60
 
 // 0x4364d0: reads the controls of the helicopter (c4ctrl.cfg).
 void LoadHeliControls(void)
@@ -113,15 +260,164 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
 
 void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n);  // 0x437020
 
-extern unsigned char g_BayWeapons[HELI_BAYS][2];             // 0x6258e4: [1] the weapon type
+extern "C" unsigned char g_BayWeapons[16][2];               // 0x6258e4: [0] the part, [1] the point
 extern BAYWEAPON g_BayWeaponDefs[];                          // 0x6259a8 (airweapons.cpp)
 extern "C++" int g_DebugFlags;                               // 0x9f3718, 0x100: the rounds are not used
 extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
-// Bytes of the shared block of farp.cpp (0x817658, 0x2c bytes).
-extern "C++" int g_817658[11];                               // 0x817658 (farp.cpp)
-#define g_FlareFired (((unsigned char *)g_817658)[0x22])     // 0x81767a
-#define g_LeftFired (((unsigned char *)g_817658)[0x23])      // 0x81767b
-#define g_RightFired (((unsigned char *)g_817658)[0x24])     // 0x81767c
+extern "C++" FFSTATE g_FFState;                              // 0x817658 (farp.cpp)
+#define g_FlareFired (g_FFState.flare)                       // 0x81767a
+#define g_LeftFired (g_FFState.left)                         // 0x81767b
+#define g_RightFired (g_FFState.right)                       // 0x81767c
+
+void HeliGauges(OBJECT *obj);                                // 0x434070 (airweapons.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+FMATRIX *AnimateParts(GMODEL *model, FMATRIX *m, int a);     // 0x4fd850
+void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out);   // 0x55e1a0
+void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
+void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
+extern "C++" void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def); // 0x4d3260 (arty.cpp)
+void LocalBearing(BEARING *out, MATRIX *m, PLACE *p);        // 0x4d3330 (arty.cpp)
+void RotateMatrix(MATRIX *m, int x, int y, int z);           // 0x55fe00 (fixmath.cpp)
+void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+extern "C++" AMMODEF *g_AmmoDefs;                           // 0x683ee8 (ammodef.cpp)
+extern int g_NumBayWeapons;                                  // 0x625908, the entries of g_BayWeapons
+extern int g_BayWeaponGun;                                   // 0x625904, the entry 16 of g_BayWeapons
+
+// near: registers (retail keeps obj in edi and a in ebx; the count of
+// the rounds in its own slot).
+// 0x4364f0: the matrix and the place of the gun of a bay of a helicopter
+// (0x10: the gun, 0xe: an air strike, 0xf: a flare): the point of the
+// mesh on its part of the animated model; a: the gun of the gunner (the
+// view of the turret). The gun aims at the target of the AI (with its
+// lead for the gunner seats 3 and 6), else to the angles of the view.
+void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target)
+{
+    unsigned int n;
+    WEAPONDEF *def;
+    AMMODEF *ammo;
+    int lead;
+    MESH *mesh;
+    GMODEL *gm;
+    FMATRIX *fm;
+    unsigned int part;
+    unsigned int pt;
+    unsigned int b;
+    OBJECT *t;
+    OBJECT *c;
+    FMATRIX mats[64];
+    FMATRIX f;
+    VECTOR in;
+    VECTOR out;
+    VECTOR vel;
+    VECTOR d;
+    PLACE p;
+    BEARING br;
+
+    def = WeaponDef(OBJ_FIELD(obj, int, 0x178));
+    if (!def)
+        return;
+    if (target)
+        *target = 0;
+    ammo = &g_AmmoDefs[def->item];
+    HeliGauges(obj);
+    lead = (OBJ_FIELD(obj, short, 0xf4) == 6) | (OBJ_FIELD(obj, short, 0xf4) == 3);
+    if (bay == 0x10)
+        n = (unsigned short)HELIOF(obj)->rounds;
+    else if (bay == 0xe)
+        n = g_StrikesLeft;
+    else if (bay == 0xf)
+        n = (unsigned char)HELIOF(obj)->unknown67;
+    else {
+        b = HELIOF(obj)->bays[bay];
+        n = b >> 4;
+        switch (b & 0xf) {
+        case 1:
+            part = 1;
+            break;
+        case 3:
+            part = 3;
+            break;
+        case 5:
+            part = 5;
+            break;
+        }
+    }
+    mesh = obj->model->mesh;
+    gm = (GMODEL *)obj->model->set;
+    FPlaceMatrix(&mats[0], &obj->place);
+    for (int i = 1; i < gm->numparts; i++)
+        mats[i] = mats[0];
+    fm = AnimateParts(gm, mats, 0);
+    part = 0;
+    pt = 0;
+    if (bay < g_NumBayWeapons) {
+        part = g_BayWeapons[bay][0];
+        pt = g_BayWeapons[bay][1];
+    }
+    if (!n) {
+        part = g_BayWeaponGun & 0xff;
+        pt = ((unsigned char *)&g_BayWeaponGun)[1];
+    }
+    if (a) {
+        if (OBJ_FIELD(obj->def, MODEL *, 0x100)) {
+            mesh = OBJ_FIELD(obj->def, MODEL *, 0x100)->mesh;
+            pt = 2;
+        } else
+            pt = 0;
+        part = 0;
+    }
+    in.x = FIELD(mesh, 0x54, VECTOR *)[pt].y;
+    in.y = FIELD(mesh, 0x54, VECTOR *)[pt].z;
+    in.z = FIELD(mesh, 0x54, VECTOR *)[pt].x;
+    f = fm[part];
+    FTransformPoint(&f, &in, &out);
+    MatrixFromF(m, &mats[0]);
+    if (a) {
+        RotateMatrix(m, HELIOF(obj)->viewx << 16, HELIOF(obj)->viewy << 16, 0);
+    } else {
+        t = obj->info->target;
+        if (t && (OBJ_FIELD(obj->info, int, 0x38) & 1)) {
+            if (target)
+                *target = (int)t;
+            p = t->place;
+            GetPlace(&p, t);
+            if (lead && t->def) {
+                if (t->def->category == 3) {
+                    vel.x = t->pos.x - t->aim.x;
+                    vel.y = t->pos.y - t->aim.y;
+                    vel.z = t->pos.z - t->aim.z;
+                } else {
+                    vel = t->vel;
+                    c = t->carrier;
+                    if (c) {
+                        vel.x += c->vel.x;
+                        vel.y += c->vel.y;
+                        vel.z += c->vel.z;
+                    }
+                }
+                FlightVelocity(&d, &obj->pos, &vel, &p.pos, ammo);
+                p.pos.x += d.x;
+                p.pos.y += d.y;
+                p.pos.z += d.z;
+            }
+            m->m[3] = out.z;
+            m->m[7] = -out.x;
+            m->m[11] = out.y;
+            LocalBearing(&br, m, &p);
+            RotateMatrix(m, br.yaw, br.pitch, 0);
+            m->m[3] = out.z;
+            m->m[7] = -out.x;
+            m->m[11] = out.y;
+            CopyMatrix(pl, m);
+            return;
+        }
+        RotateMatrix(m, HELIOF(obj)->unknown40 << 16, HELIOF(obj)->unknown42 << 16, 0);
+    }
+    m->m[3] = out.z;
+    m->m[7] = -out.x;
+    m->m[11] = out.y;
+    CopyMatrix(pl, m);
+}
 
 // 0x4368a0: fires the weapon of a bay of a helicopter (0x10: the gun,
 // 0xe: an air strike, 0xf: a flare): one round less, the shot, the
@@ -434,6 +730,153 @@ void ModelPointPos(OBJECT *obj, VECTOR *out, int a, int n)
     out->x = r.z;
     out->y = -r.x;
     out->z = r.y;
+}
+
+void HeliCrash(OBJECT *obj);                                 // 0x43b310
+void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
+void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+extern "C++" int g_9f3710;                                  // 0x9f3710 (gameloop.cpp)
+extern "C++" int g_Snd_CMNCHE_BAY_OPEN;                            // 0xa01ff0 (dbf.cpp)
+extern "C++" int g_Snd_CMNCHE_BAY_CLOSE;                           // 0xa01ff4
+extern "C++" int g_Snd_CMNCHE_GEAR_DOWN;                           // 0xa01ff8
+extern "C++" int g_Snd_CMNCHE_GEAR_UP;                             // 0xa01ffc
+extern "C++" int g_Snd_OCV_GEARUP;                                 // 0xa02034
+extern "C++" int g_Snd_OCV_GEARDOWN;                               // 0xa02038
+extern "C++" int g_Snd_OCV_BAYOPEN;                                // 0xa02040
+extern "C++" int g_Snd_OCV_BAYCLOSED;                              // 0xa02044
+#define g_GearMove (g_FFState.gearmove)                      // 0x817680: 1 down, -1 up
+#define g_GearDone (g_FFState.geardone)                      // 0x817681
+#define g_BayMove (g_FFState.baymove)                        // 0x81767e: 1 open, -1 closed
+#define g_BayDone (g_FFState.baydone)                        // 0x81767f
+
+#define ROTOR_MAX 0x11c71c60                                 // the full speed of the rotor
+
+// near: retail adds and masks the two fields of the first branch in
+// memory; ours loads both, then stores both.
+// 0x437d30: moves the parts of a helicopter in a frame: the three parts
+// of the gear (gauges 0..2, flag 8: down), the doors of the bays (gauge
+// 3, flag 0x400: open), with their sounds and radio messages, and the
+// speed and the angle of the rotor (flag 0x10: the engine is on).
+void MoveHeliParts(OBJECT *obj)
+{
+    int a, b, c, d;
+
+    if (obj->flags & 4) {
+        obj->motion[4] -= 0x100000;
+        HELIOF(obj)->flags &= ~0x10;
+    } else if (g_Replay && obj->health <= 0)
+        HeliCrash(obj);
+    a = HELIOF(obj)->gauges[0];
+    b = HELIOF(obj)->gauges[1];
+    c = HELIOF(obj)->gauges[2];
+    if (HELIOF(obj)->flags & 8) {
+        if (a != 0xffff) {
+            if (a == 0)
+                PlaySoundDelayed(g_Snd_CMNCHE_GEAR_DOWN, &obj->pos, obj);
+            a += 0x63e;
+            if (a > 0xffff)
+                a = 0xffff;
+        } else if (b != 0xffff) {
+            b += 0x63e;
+            if (b > 0xffff)
+                b = 0xffff;
+        } else if (c != 0xffff) {
+            c += 0x63e;
+            if (c >= 0xffff) {
+                c = 0xffff;
+                if (!g_9f3710)
+                    QueueRadio(obj, g_Snd_OCV_GEARDOWN);
+            }
+        }
+    } else {
+        if (c) {
+            if (c == 0xffff)
+                PlaySoundDelayed(g_Snd_CMNCHE_GEAR_UP, &obj->pos, obj);
+            c -= 0x63e;
+            if (c < 0)
+                c = 0;
+        } else if (b) {
+            b -= 0x63e;
+            if (b < 0)
+                b = 0;
+        } else if (a) {
+            a -= 0x63e;
+            if (a <= 0) {
+                a = 0;
+                if (!g_9f3710)
+                    QueueRadio(obj, g_Snd_OCV_GEARUP);
+            }
+        }
+    }
+    HELIOF(obj)->gauges[0] = a;
+    HELIOF(obj)->gauges[1] = b;
+    HELIOF(obj)->gauges[2] = c;
+    if (obj == g_PlayerState.player) {
+        if (g_GearMove)
+            g_GearDone = 0xff;
+        g_GearMove = 0;
+        if (HELIOF(obj)->flags & 8) {
+            if (HELIOF(obj)->gauges[2] != 0xffff) {
+                g_GearMove = 1;
+                g_GearDone = 0;
+            }
+        } else if (HELIOF(obj)->gauges[0] != 0) {
+            g_GearMove = 0xff;
+            g_GearDone = 0;
+        }
+    }
+    d = HELIOF(obj)->gauges[3];
+    if (HELIOF(obj)->flags & 0x400) {
+        if (d) {
+            if (d == 0xffff)
+                PlaySoundDelayed(g_Snd_CMNCHE_BAY_OPEN, &obj->pos, obj);
+            d -= 0x842;
+            if (d <= 0) {
+                d = 0;
+                if (!g_9f3710)
+                    QueueRadio(obj, g_Snd_OCV_BAYOPEN);
+            }
+        }
+    } else if (d != 0xffff) {
+        if (!d)
+            PlaySoundDelayed(g_Snd_CMNCHE_BAY_CLOSE, &obj->pos, obj);
+        d += 0x842;
+        if (d >= 0xffff) {
+            d = 0xffff;
+            if (!g_9f3710)
+                QueueRadio(obj, g_Snd_OCV_BAYCLOSED);
+        }
+    }
+    HELIOF(obj)->gauges[3] = d;
+    if (obj == g_PlayerState.player) {
+        if (g_BayMove)
+            g_BayDone = 0xff;
+        g_BayMove = 0;
+        if (HELIOF(obj)->flags & 0x400) {
+            if (HELIOF(obj)->gauges[3] != 0) {
+                g_BayMove = 1;
+                g_BayDone = 0;
+            }
+        } else if (HELIOF(obj)->gauges[3] != 0xffff) {
+            g_BayMove = 0xff;
+            g_BayDone = 0;
+        }
+    }
+    if ((HELIOF(obj)->flags & 0x10) && obj->health > 0) {
+        HELIOF(obj)->unknown04 += ROTOR_MAX / (g_RotorSpinUpTime * 62);
+        if (HELIOF(obj)->unknown04 > ROTOR_MAX)
+            HELIOF(obj)->unknown04 = ROTOR_MAX;
+    } else if (HELIOF(obj)->unknown04) {
+        HELIOF(obj)->unknown04 -= ROTOR_MAX / (g_RotorSpinDnTime * 62);
+        if ((int)HELIOF(obj)->unknown04 < 0)
+            HELIOF(obj)->unknown04 = 0;
+        if (obj->health <= 0)
+            HELIOF(obj)->unknown04 <<= 1;
+    }
+    a = HELIOF(obj)->unknown04;
+    if ((unsigned int)a > ROTOR_MAX / 2)
+        a = (unsigned int)a >> 1;
+    HELIOF(obj)->unknown08 += a;
 }
 
 // 0x4380c0: moves *v by step to the value to and keeps it between min and

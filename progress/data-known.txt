@@ -293,7 +293,6 @@ dfbhd.exe	retail	AMBIENTCOLOR
 dfbhd.exe	retail	AMMOCOUNTX
 dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
-dfbhd.exe	retail	ARMHP
 dfbhd.exe	retail	ATEAM
 dfbhd.exe	retail	ATEAM_LOCK
 dfbhd.exe	retail	ATTENUATION=
@@ -377,20 +376,6 @@ dfbhd.exe	retail	CMCRC
 dfbhd.exe	retail	COLLIDEBOUNCE
 dfbhd.exe	retail	COLLIDEKILL
 dfbhd.exe	retail	COLLIDESLIDE
-dfbhd.exe	retail	COMA_ALT_ADJST
-dfbhd.exe	retail	COMA_ALT_TIME
-dfbhd.exe	retail	COMA_FDRAG_CONST
-dfbhd.exe	retail	COMA_HIGH_ALT
-dfbhd.exe	retail	COMA_LDRAG_CONST
-dfbhd.exe	retail	COMA_LOW_ALT
-dfbhd.exe	retail	COMA_MAX_FORWARD
-dfbhd.exe	retail	COMA_MAX_FWRD_ACCEL
-dfbhd.exe	retail	COMA_MAX_SIDE
-dfbhd.exe	retail	COMA_MAX_VERT_ACCEL
-dfbhd.exe	retail	COMA_MAX_VERT_SPEED
-dfbhd.exe	retail	COMA_MED_ALT
-dfbhd.exe	retail	COMA_MIN_FORWARD
-dfbhd.exe	retail	COMA_MIN_VERT_SPEED
 dfbhd.exe	retail	COMBAT_FLAGS
 dfbhd.exe	retail	CONTROLEDALLIGNMENT
 dfbhd.exe	retail	COUNTER
@@ -643,12 +628,6 @@ dfbhd.exe	retail	FADEIN_TICKS
 dfbhd.exe	retail	FADEOUT_TICKS
 dfbhd.exe	retail	FADESOURCE
 dfbhd.exe	retail	FADETYPE
-dfbhd.exe	retail	FARPCOLOR
-dfbhd.exe	retail	FARPGRAYED
-dfbhd.exe	retail	FARPPOSX
-dfbhd.exe	retail	FARPPOSY
-dfbhd.exe	retail	FARPSIZEX
-dfbhd.exe	retail	FARPSIZEY
 dfbhd.exe	retail	FBALL
 dfbhd.exe	retail	FIELD
 dfbhd.exe	retail	FIELD "%s" %ld
@@ -896,16 +875,13 @@ dfbhd.exe	retail	HUDWPNICON
 dfbhd.exe	retail	H_docmnt.tga
 dfbhd.exe	retail	H_flag.tga
 dfbhd.exe	retail	H_roomtd.tga
-dfbhd.exe	retail	HardPointcount
 dfbhd.exe	retail	Hat_down
 dfbhd.exe	retail	Hat_left
 dfbhd.exe	retail	Hat_right
 dfbhd.exe	retail	Hat_up
-dfbhd.exe	retail	Hellfirecount
 dfbhd.exe	retail	Highest
 dfbhd.exe	retail	HudNz
 dfbhd.exe	retail	HudScn
-dfbhd.exe	retail	Hydracount
 dfbhd.exe	retail	IMAGEFACE_F01
 dfbhd.exe	retail	IMAGEFACE_F02
 dfbhd.exe	retail	IMAGEFACE_F03
@@ -1136,8 +1112,6 @@ dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	Reverb
 dfbhd.exe	retail	Robot #%ld
-dfbhd.exe	retail	RotorSpinDnTime
-dfbhd.exe	retail	RotorSpinUpTime
 dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
@@ -1392,7 +1366,6 @@ dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	Stateplate
 dfbhd.exe	retail	StaticVB workaround enabled\n
 dfbhd.exe	retail	Stats%03ld.txt
-dfbhd.exe	retail	Stingercount
 dfbhd.exe	retail	Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n
 dfbhd.exe	retail	TARGET
 dfbhd.exe	retail	TELETYPE
@@ -1474,7 +1447,6 @@ dfbhd.exe	retail	Unknown effect
 dfbhd.exe	retail	Unknown face expression
 dfbhd.exe	retail	Unnamed Application
 dfbhd.exe	retail	Usage:  CREATEUNIT <name>
-dfbhd.exe	retail	UseGun
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
 dfbhd.exe	retail	VAR "%s" %ld
@@ -1653,10 +1625,6 @@ dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	couldn't find ammodef frndlyTrcrID
 dfbhd.exe	retail	couldn't find ammodef type_id
 dfbhd.exe	retail	crosshair
-dfbhd.exe	retail	crsloopfadeinend
-dfbhd.exe	retail	crsloopfadeinstart
-dfbhd.exe	retail	crslooppitchendp
-dfbhd.exe	retail	crslooppitchstartp
 dfbhd.exe	retail	ctrblda
 dfbhd.exe	retail	ctrblda
 dfbhd.exe	retail	ctrbldb
@@ -1679,7 +1647,6 @@ dfbhd.exe	retail	depthspin
 dfbhd.exe	retail	destroy_timing
 dfbhd.exe	retail	dfvgame.lwf
 dfbhd.exe	retail	disk_function
-dfbhd.exe	retail	displaypiece
 dfbhd.exe	retail	dmgslice.tga
 dfbhd.exe	retail	door_dir
 dfbhd.exe	retail	door_type
@@ -1736,7 +1703,6 @@ dfbhd.exe	retail	fog_level
 dfbhd.exe	retail	fog_rgb
 dfbhd.exe	retail	fog_type
 dfbhd.exe	retail	foliagedebris
-dfbhd.exe	retail	fontcolor
 dfbhd.exe	retail	forceon
 dfbhd.exe	retail	forcetracer
 dfbhd.exe	retail	fp_Opt%1d
@@ -1770,7 +1736,6 @@ dfbhd.exe	retail	health
 dfbhd.exe	retail	heat_det_range
 dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
-dfbhd.exe	retail	highlight
 dfbhd.exe	retail	hmetal
 dfbhd.exe	retail	hparmdta.csv
 dfbhd.exe	retail	hud_mission
@@ -1788,7 +1753,6 @@ dfbhd.exe	retail	husk_swap_at_sec
 dfbhd.exe	retail	huskfinal
 dfbhd.exe	retail	huskshadow
 dfbhd.exe	retail	ibrowse
-dfbhd.exe	retail	iconpos
 dfbhd.exe	retail	ignore
 dfbhd.exe	retail	ignoredmg
 dfbhd.exe	retail	illegal register in index expression
@@ -1907,14 +1871,6 @@ dfbhd.exe	retail	max_chase_dist
 dfbhd.exe	retail	max_engagement_dist
 dfbhd.exe	retail	max_respawns
 dfbhd.exe	retail	mcia0HC
-dfbhd.exe	retail	medloopfadeinend
-dfbhd.exe	retail	medloopfadeinstart
-dfbhd.exe	retail	medloopfadeoutend
-dfbhd.exe	retail	medloopfadeoutstart
-dfbhd.exe	retail	medlooppitchend
-dfbhd.exe	retail	medlooppitchendp
-dfbhd.exe	retail	medlooppitchstart
-dfbhd.exe	retail	medlooppitchstartp
 dfbhd.exe	retail	medmssn.bin
 dfbhd.exe	retail	metal
 dfbhd.exe	retail	min_agl
@@ -2244,9 +2200,6 @@ dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	0pwp`JD
-dfbhd.exe	ours	crng0ID
-dfbhd.exe	ours	crng0ID
-dfbhd.exe	ours	npwe`FD
-dfbhd.exe	ours	rcrt0ID
-dfbhd.exe	ours	tsfbPQD
+dfbhd.exe	ours	gdlbplD
+dfbhd.exe	ours	hevc@sC
+dfbhd.exe	ours	rood0tD
