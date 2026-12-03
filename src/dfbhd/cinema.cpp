@@ -342,6 +342,19 @@ CActor::~CActor()
         next->prev = prev;
 }
 
+// 0x4ef930: CActor's scalar deleting destructor (`??_GCActor`), which
+// the compiler makes. Retail's StartMissionEnd calls it; ours inlines it, so
+// the compiler does not make it there. This helper (not a function of the
+// game) deletes an actor without inlining (inline_depth 0), which makes the
+// compiler emit the destructor; the pointer keeps the helper in the link.
+#pragma inline_depth(0)
+static void DeleteActor(CActor *a)
+{
+    delete a;
+}
+#pragma inline_depth()
+void (*g_DeleteActor)(CActor *) = DeleteActor;
+
 int g_Unknownb5b8f0[3];                                    // 0xb5b8f0
 int g_Unknownb5b030[3];                                    // 0xb5b030
 int g_Unknownb5b02c;                                         // 0xb5b02c

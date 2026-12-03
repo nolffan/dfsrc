@@ -1394,6 +1394,14 @@ make. Remove an item when it is done.
   order of a hash table of the symbols. render.h declares two more real
   functions of scores.cpp for this (`DrawTeamScores`, `DrawMPBriefing`).
   When a header that scores.cpp includes changes, check it with try.sh.
+* `ShowCinemaImage` 0x4f0d70 (cinema.cpp) is written, but ours inlines
+  `~CActor` (0x4f04b0) into its delete loop, where retail calls it: ours
+  is 382 bytes against 309, too far for the scorer to pair, and the row
+  counts as unwritten. `StartEpilogue`, with the same `ClearCinema`, calls
+  it as retail does. Tried without effect: `inline_depth(1)` on it, the
+  body of ClearCinema written out, a local for the delete loop, up to 32
+  dead locals in the caller, no `auto_inline(off)` around it, and one to
+  three more inlined uses of `~CActor` before it (no count limit).
 * Six MN2 parse messages ("Starting MN2 Parse" and the parse errors) are
   in our image and not in retail (progress/data-known.txt). Find the
   code that uses them; retail probably compiles it out.
