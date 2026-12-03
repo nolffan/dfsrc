@@ -416,7 +416,9 @@ struct KEYCMDDEF {
 };
 
 extern int g_ShowMap;                                        // 0x9f36bc
-extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
+// pilot.h has the C linkage and the type KEYCMD; this file uses only the
+// fields above.
+extern "C" KEYCMDDEF g_KeyCmdDefs[768];                      // 0x627bf0 (pilot.cpp)
 extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
 extern int g_ActiveCmds[];                                   // 0x878c14 (overlay.cpp)
 // The state of the keys: a field of g_Keys (keyboard.c, nlib.h).
