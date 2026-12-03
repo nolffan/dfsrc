@@ -83,6 +83,27 @@ extern HUDICON *g_HudIcon;                                   // 0xbf01b4 (hudmis
 extern int g_HudRounds;                                      // 0xbf008c (hudmisc.cpp), -1: none
 extern int g_HudClips;                                       // 0xbf0090 (hudmisc.cpp), -1: none
 
+// A player of the network game (client.h's PLAYER: the fields that the HUD
+// reads).
+struct HUDPLAYER {
+    char unknown00[0x10];
+    char used;                                  // +0x10
+    char unknown11[0x13 - 0x11];
+    unsigned char score;                        // +0x13
+    char *name;                                 // +0x14
+    char unknown18[0x20 - 0x18];
+    struct OBJECT *obj;                         // +0x20
+    char unknown24[0x28 - 0x24];
+    char flash;                                 // +0x28
+};
+
+// A player of the game and its object (clientmsg.cpp's PLAYERREF; the
+// list g_ClientStats2, 0x7c7280, of g_ClientStats2Count, 0x7c7284).
+struct HUDPLAYERREF {
+    struct OBJECT *obj;
+    HUDPLAYER *player;
+};
+
 struct D3DXVECTOR3;
 struct VIEWPORT;
 struct HUDCIRCLE;
@@ -93,6 +114,7 @@ void DrawMapCircle(VIEWPORT *view, HUDCIRCLE *c);               // 0x506d50
 void DrawObjectCircle(struct OBJECT *obj, int a, int b, int c, int d, int alpha); // 0x506e30
 void DrawObjMark(struct OBJECT *obj, int a, int b, int c, int d, int e, int f, int color, int kind); // 0x506f00
 void DrawMapObject(struct OBJECT *obj, int a, int b, int c, int d, int e, int f); // 0x507480
+void DrawMapPlayers(int a, int b, int c, int d, int e, int unused, int f); // 0x5079c0
 void DrawViewBox(int x1, int y1, int x2, int y2);            // 0x5091e0
 void DrawGridRef(int x, int y, int color);                   // 0x5092d0
 void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color); // 0x502a60

@@ -367,6 +367,83 @@ void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size)
     }
 }
 
+extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
+#define g_PlayerRefs (*(HUDPLAYERREF **)&g_ClientStats2)
+extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
+extern int g_Unknown9fb3f8;                                  // 0x9fb3f8 (gameloop.cpp)
+extern DWORD g_MarkColors[];                                 // 0x64b588 (hud.cpp)
+extern "C" int HasCharAttr(char id, int bit);               // 0x418ec0 (chardefs.cpp)
+struct PLAYER;
+extern PLAYER *g_Pilot;                                      // 0xa34828 (menus.cpp)
+#define g_PilotAutoCry (*(int *)((char *)g_Pilot + 0x3548))
+void DrawFrameBox(float x0, float y0, float x1, float y1, int flag, unsigned char alpha); // 0x50b780
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
+
+// 0x5079c0 (near: registers of special and f): the players of a network
+// game on the map: the team mates with
+// a score as marks of kind 8 (14 when they flash), the special players as
+// frames, the others as marks of kind 3. The players of the other side
+// only when g_Unknown9fb3f8 is set.
+void DrawMapPlayers(int a, int b, int c, int d, int e, int unused, int f)
+{
+    HUDPLAYERREF *ref;
+    int i;
+    OBJECT *obj;
+    int special, x, y;
+    DWORD color, c2;
+    D3DXVECTOR3 p;
+
+    if (!g_ClientStats2Count)
+        return;
+    if (!g_PlayerRefs)
+        return;
+    ref = g_PlayerRefs;
+    for (i = 0; i < g_ClientStats2Count; i++, ref++) {
+        if (!ref->player || !ref->player->used)
+            continue;
+        obj = ref->player->obj;
+        if (!obj)
+            continue;
+        special = HasCharAttr(*((unsigned char *)obj + 0x244), 8);
+        if (obj->side != g_PlayerState.player->side) {
+            special = 0;
+            if (!g_Unknown9fb3f8)
+                continue;
+        }
+        color = g_MarkColors[obj->side == 1 ? 10 : obj->side == 2 ? 9 : 12];
+        if (obj->flags & 4) {
+            if (ref->player->score) {
+                c2 = color;
+                if (ref->obj == g_PlayerState.player && g_PilotAutoCry && !ref->player->flash)
+                    DrawObjMark(obj, a, b, c, d, e, f, color, 8);
+                else {
+                if (ref->player->flash) {
+                    DWORD c3 = color;
+                    int t = (g_Time7c72d0 - 8) & 0x3f;
+                    if (t > 32)
+                        t = 63 - t;
+                    ((unsigned char *)&c3)[2] = ((unsigned char *)&color)[2] + (((255 - ((unsigned char *)&color)[2]) * t) >> 5);
+                    ((unsigned char *)&c3)[1] += ((255 - ((unsigned char *)&c3)[1]) * t) >> 5;
+                    ((unsigned char *)&c3)[0] += ((255 - ((unsigned char *)&c3)[0]) * t) >> 5;
+                    c2 = c3;
+                }
+                DrawObjMark(obj, a, b, c, d, e, f, c2, 14);
+                }
+            } else
+                DrawObjMark(obj, a, b, c, d, e, f, color, 8);
+        } else if (special) {
+            float fx, fy;
+            MapPoint(&p, &obj->place.pos);
+            x = (int)p.x;
+            y = (int)p.y;
+            fx = (float)x;
+            fy = (float)y;
+            DrawFrameBox(fx + 0.5f - 4.0f, fy + 0.5f - 4.0f, fx + 4.5f, fy + 4.5f, 1, f);
+        } else
+            DrawObjMark(obj, a, b, c, d, e - obj->place.angle.x, f, color, 3);
+    }
+}
+
 // 0x5091e0: the box of the HUD between two points of the 3D view.
 void DrawViewBox(int x1, int y1, int x2, int y2)
 {

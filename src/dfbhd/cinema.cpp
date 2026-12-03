@@ -897,7 +897,7 @@ public:
     void Load() {}                              // (folded into 0x5382e0)
     void Draw() {}
     void Free() {}
-    int Type();                                                  // 0x4eef00
+    int Type() { return 2; }                                     // 0x4eef00
 };
 
 // 0x4f14a0
@@ -1207,7 +1207,7 @@ public:
     void Save();                                                 // 0x4f1f70
     void Load() {}                              // (folded into 0x5382e0)
     void Free() {}                              // (folded into 0x5382e0)
-    int Type();                                                  // 0x4eef10
+    int Type() { return 4; }                                     // 0x4eef10
 };
 
 // 0x4f1d80
@@ -1310,7 +1310,7 @@ public:
     void Save();                                                 // 0x4f2380
     void End() {}                               // (folded into 0x5382e0)
     void Free() {}
-    int Type();                                                  // 0x4f2100
+    int Type() { return 5; }                                     // 0x4f2100
 };
 
 // 0x4f1010: the text "LOCALE" of the scene. Its new has an unwind state
@@ -1612,6 +1612,7 @@ public:
     void Start();                                                // 0x4f28b0
     void Update();                                               // 0x4f28d0
     void Draw();                                                 // 0x4f2960
+    int Type() { return 11; }                                    // 0x4ef9a0
 };
 
 // 0x4f28b0
@@ -1677,6 +1678,7 @@ void CCineEdit::Draw()
 class CChapterMarker : public CActor {
 public:
     void Save();                                                 // 0x4f2ab0
+    int Type() { return 6; }                                     // 0x4eef20
 };
 
 // 0x4f2ab0

@@ -92,6 +92,91 @@ int ParseHudPicture(TOKENS *tokens, int line)
     return 0;
 }
 
+struct SNDSET;
+struct SNDBANK;
+extern "C" {
+int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
+SNDSET *FindSoundSet(char *name, SNDBANK *bank);             // 0x562a40 (sndtrig.c)
+}
+CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cpp)
+int ParseHudPos(TOKENS *tokens, int line);                   // 0x504230
+void ResetHud(void);                                         // 0x500f90
+extern char g_SoundBank[];                                   // 0x9fb900
+extern OBJECT *g_PathObjects;                                // 0x71590c, 768
+struct MAPHEADER;
+extern "C++" MAPHEADER g_MapHeader;
+#define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
+extern OBJECT *g_GridObj;                                    // 0xbf6ef8 (hudmisc.cpp)
+extern int g_CompassNorth;                                   // 0xbf6ef4
+extern int g_MsTextX;                                        // 0xbf6a3c
+extern int g_MsTextY;                                        // 0xbf6a40
+extern int g_MsTextCentred;                                  // 0xbf6a44
+extern int g_Unknownbf6b28[8];                               // 0xbf6b28
+extern int g_Unknownbf6b24;                                  // 0xbf6b24
+extern int g_Unknownbf6b48;                                  // 0xbf6b48
+extern int g_Unknownbf6b4c;                                  // 0xbf6b4c
+extern char g_bf0058[];                                      // 0xbf0058
+SNDSET *g_LockOnSound;                                       // 0xbf6b20
+
+// 0x500bd0 (near: the north of the compass is a shl, retail neg, sbb):
+// the start of the HUD: the default and the hudfx.def names of
+// the HUD models and their load, the lock-on sound, the place of the
+// mission text, hudpos.def, the reset of the HUD, the object of the grid
+// (kind 0x7fb) and the north of the compass. Retail clears 0xbf0058..
+// 0xbf0284 as one block (the globals of hud.cpp and hudmisc.cpp there are
+// one structure in retail).
+void InitHud(void)
+{
+    int size;
+    OBJECT *o;
+    int i;
+
+    strcpy(g_HudPictures[0], "hud");
+    strcpy(g_HudPictures[1], "invul");
+    strcpy(g_HudPictures[2], "invul");
+    strcpy(g_HudPictures[3], "invul");
+    strcpy(g_HudPictures[4], "invul");
+    strcpy(g_HudPictures[5], "invul");
+    strcpy(g_HudPictures[6], "invul");
+    strcpy(g_HudPictures[7], "invul");
+    strcpy(g_HudPictures[8], "invul");
+    ParseFile("hudfx.def", ParseHudPicture, 0x2a5a8ead);
+    if (!g_Unknownbf6b24)
+        g_Unknownbf6b24 = (int)LoadGpmModel(g_HudPictures[0], &size);
+    if (!g_Unknownbf6b28[0])
+        g_Unknownbf6b28[0] = (int)LoadGpmModel(g_HudPictures[1], &size);
+    if (!g_Unknownbf6b28[1])
+        g_Unknownbf6b28[1] = (int)LoadGpmModel(g_HudPictures[2], &size);
+    if (!g_Unknownbf6b28[2])
+        g_Unknownbf6b28[2] = (int)LoadGpmModel(g_HudPictures[3], &size);
+    if (!g_Unknownbf6b28[3])
+        g_Unknownbf6b28[3] = (int)LoadGpmModel(g_HudPictures[4], &size);
+    if (!g_Unknownbf6b28[4])
+        g_Unknownbf6b28[4] = (int)LoadGpmModel(g_HudPictures[5], &size);
+    if (!g_Unknownbf6b28[5])
+        g_Unknownbf6b28[5] = (int)LoadGpmModel(g_HudPictures[6], &size);
+    if (!g_Unknownbf6b28[6])
+        g_Unknownbf6b28[6] = (int)LoadGpmModel(g_HudPictures[7], &size);
+    if (!g_Unknownbf6b28[7])
+        g_Unknownbf6b28[7] = (int)LoadGpmModel(g_HudPictures[8], &size);
+    g_Unknownbf6b48 = 0;
+    g_Unknownbf6b4c = 0;
+    g_LockOnSound = FindSoundSet("LPLOCKONME", (SNDBANK *)g_SoundBank);
+    g_MsTextX = 10;
+    g_MsTextY = 10;
+    g_MsTextCentred = 0;
+    ParseFile("hudpos.def", ParseHudPos, 0x2a5a8ead);
+    memset(g_bf0058, 0, 0x22c);
+    ResetHud();
+    for (i = 0, o = g_PathObjects; i < 0x300; i++, o++) {
+        if (o->def && o->def->kind == 0x7fb) {
+            g_GridObj = o;
+            break;
+        }
+    }
+    g_CompassNorth = (g_Unknown715720 & 0x20) ? 0x80000000 : 0;
+}
+
 // 0x500f70
 void SetHudOn(int on)
 {
@@ -146,9 +231,9 @@ int g_Unknownbf6b28[8];                                      // 0xbf6b28
 int g_Unknownbf6b24;                                         // 0xbf6b24
 int g_Unknownbf6b48;                                         // 0xbf6b48
 int g_Unknownbf6b4c;                                         // 0xbf6b4c
-int g_Unknownbf6b54;                                         // 0xbf6b54
-int g_Unknownbf6b60;                                         // 0xbf6b60
-int g_Unknownbf6b6c;                                         // 0xbf6b6c
+HUDTEX g_Unknownbf6b54;                                      // 0xbf6b54
+HUDTEX g_TargetTex;                                          // 0xbf6b60, the mark of the target
+HUDTEX g_TargetTex2;                                         // 0xbf6b6c, of a target of the side of the player
 
 // A corner of an MFD screen of the cockpit (0x24 bytes).
 struct MFDVERTEX {
@@ -226,9 +311,9 @@ void ResetHudState(void)
     g_Unknownbf6b24 = 0;
     g_Unknownbf6b48 = 0;
     g_Unknownbf6b4c = 0;
-    g_Unknownbf6b54 = 0;
-    g_Unknownbf6b60 = 0;
-    g_Unknownbf6b6c = 0;
+    g_Unknownbf6b54.mat = 0;
+    g_TargetTex.mat = 0;
+    g_TargetTex2.mat = 0;
 }
 
 int g_HudMode = 3;                                           // 0x64b5f8
@@ -491,6 +576,118 @@ void DrawScopeText(void)
         sprintf(text, MenuText("hud", "hud_scope_mag"), OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->unknown10);
         ViewPoint(&g_Viewport, &p.x, &p.y);
         DrawFontText(&g_SmallFont, p.x, p.y, text, g_HudColor, 1);
+    }
+}
+
+#include "game.h"
+#include "session.h"
+
+extern OBJECT *g_Objects;                                    // 0x715900, 256
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_ReportColor;                                    // 0x9f3660
+extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
+extern int g_Unknown9f3680;                                  // 0x9f3680
+extern int g_CamMode;                                        // 0x7f2dd0
+extern "C" {
+int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500 (dlgitems.cpp)
+VECTOR *Hook467950(OBJECT *obj, int a, int b);               // 0x467950 (main.cpp)
+}
+int g_TargetSize;                                            // 0xbf6998
+#define g_bf0058_on (*(int *)(g_bf0058 + 0))                 // 0xbf0058
+#define g_bf0060 (*(int *)(g_bf0058 + 8))                    // 0xbf0060
+#define g_bf0064 (*(int *)(g_bf0058 + 0xc))                  // 0xbf0064
+
+// 0x503880 (near: registers): the marks of the
+// target (g_bf01bc) and of the aim of the player in the HUD: the target
+// in the colour of its side, a square around a target of kind 3.
+void DrawTargetMarks(OBJECT *player)
+{
+    int friendly, show, color, c;
+    int sx, sy, x, y;
+    int x1, y1, x2, y2, x3, y3;
+    HUDTEX *icon, *tex;
+    OBJECT *t;
+    int side;
+    PLACE pl;
+    VECTOR v;
+
+    friendly = 0;
+    show = 0;
+    t = g_bf01bc;
+    if (t && (unsigned)((char *)t - (char *)g_Objects) / sizeof(OBJECT) < 256) {
+        side = t->side;
+        if (side == player->side || (side != 1 && side != 2))
+            friendly = 1;
+        else
+            friendly = 0;
+        if (g_Multiplayer && (g_GameType == 0 || g_GameType == 4 || g_GameType == 9))
+            friendly = 0;
+        show = (g_9f2194 ? ~g_GameFlags >> 3 : ~g_GameFlags >> 8) & 1;
+    }
+    sx = g_TargetSize;
+    y = g_TargetSize;
+    ViewPointInv(&g_Viewport, &sx, &y);
+    icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
+    tex = &g_TargetTex;
+    if (!g_HudIcon || !g_HudItemOn[14] || g_PlayerState.unknown220)
+        return;
+    if (g_TargetTex.mat && g_bf01bc && g_bf0060) {
+        if (g_bf0058_on)
+            c = g_HudColor;
+        else
+            c = g_Unknown9f3680;
+        if (g_bf01bc->side == player->side) {
+            c = g_ReportColor2;
+            if (g_TargetTex2.mat)
+                tex = &g_TargetTex2;
+        }
+        pl = g_bf01bc->place;
+        GetPlace(&pl.pos, g_bf01bc);
+        TransformPoint(&g_ViewMatrix, &pl.pos, &v);
+        color = HudProject(&v) ? g_ReportColor2 : c;
+        x = v.x;
+        y = v.y;
+        ViewPointInv(&g_Viewport, &x, &y);
+        DrawHudQuadAt(x, y, tex->width, tex->height, tex->mat, color);
+    }
+    tex = icon;
+    if (g_MapObj == g_PlayerState.player && !g_CamMode) {
+        v.x = g_Viewport.width / 2;
+        v.y = g_Viewport.height / 2;
+        color = g_ReportColor;
+    } else {
+        TransformPoint(&g_ViewMatrix, Hook467950(g_PlayerState.player, 1, 1), &v);
+        color = g_ReportColor;
+        if (HudProject(&v))
+            color = g_ReportColor2;
+        if (g_bf0064)
+            color = g_Unknown9f3680;
+    }
+    if (g_bf01bc && !g_bf0060 && g_bf01bc->side == player->side && friendly && show)
+        color = g_ReportColor2;
+    x = v.x;
+    y = v.y;
+    ViewPointInv(&g_Viewport, &x, &y);
+    if (!IsThirdPerson() && (!g_MapObj || !(g_MapObj->flags & 0x2000) || OBJ_FIELD(g_MapObj, int, 0x74) < 1))
+        DrawHudQuadAt(x, y, tex->width, tex->height, tex->mat, color);
+    if (g_bf01bc && g_bf01bc->def && g_bf01bc->def->category == 3 && show && friendly) {
+        x = v.x;
+        y = v.y;
+        ViewPointInv(&g_Viewport, &x, &y);
+        color = g_ReportColor2;
+        x1 = x + 3;
+        y1 = y + 3;
+        x2 = x - 3;
+        y2 = y - 3;
+        y3 = y + 13;
+        y = y - 13;
+        x3 = x + 13;
+        x = x - 13;
+        DrawViewLineB(&g_Viewport, x, y, 0, x2, y2, 0, g_ReportColor2);
+        DrawViewLineB(&g_Viewport, x, y3, 0, x2, y1, 0, color);
+        DrawViewLineB(&g_Viewport, x3, y3, 0, x1, y1, 0, color);
+        DrawViewLineB(&g_Viewport, x3, y, 0, x1, y2, 0, color);
     }
 }
 
