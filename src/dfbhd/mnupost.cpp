@@ -13,6 +13,7 @@
 #include "sound.h"
 #include "object.h"
 #include "player.h"
+#include "netlib.h"
 
 // The data of a sound that the menus play (PlaySoundSet).
 struct MNUSOUND {
@@ -70,6 +71,7 @@ extern "C" struct WEAPONDEF *WeaponDef(int i);               // 0x4cab90 (weapon
 // OBJECT +0x244 (object.h does not name it): the character.
 #define OBJCHARACTER(o) (*(int *)((char *)(o) + 0x244))
 
+int Unknown4e8e90(void);                                     // 0x4e8e90
 extern "C" int GetState4(void);                                       // 0x425830 (clientovr.cpp)
 void Unknown4e9340(void);                                    // 0x4e9340
 void Unknown4e1b90(void);                                    // 0x4e1b90
@@ -153,6 +155,120 @@ void Unknown4e7f80(void)
         g_aa7a6c = 0;
         g_aa7a4c = 4;
     }
+}
+
+// The header of the state message of the game (netmsg.cpp).
+struct STATEHDR {
+    char data[0x40];
+};
+
+extern "C" {
+int Unknown485640(void);                                     // 0x485640, the login to NovaWorld
+void Unknown4daf30(void);                                    // 0x4daf30 (menus.cpp)
+void input_ShowCursor(void);                                 // 0x5675b0
+void input_HideCursor(void);                                 // 0x5675c0
+void BuildStateMsg2(STATEHDR *hdr, unsigned int flags);      // 0x431d40 (netmsg.cpp)
+int NetRateOfGame(int type, int *kind);                      // 0x431950 (netmsg.cpp)
+void StrCopy(char *dst, char *src, int size);                // 0x446ed0
+void ServerSetHost(char *name, int a, int b, char charid);   // 0x4ab6a0 (server.h)
+}
+extern char *g_DefGameName;                                  // 0x646888 (menus.cpp)
+extern int g_95bb48;                                         // 0x95bb48 (main.cpp)
+extern char g_95d484[];                                      // 0x95d484 (main.cpp)
+extern int g_Player9f1f38;                                   // 0x9f1f38 (links.cpp)
+extern int g_Player9f1f3c;                                   // 0x9f1f3c
+extern char g_9f1f51[];                                      // 0x9f1f51
+extern int g_9f21b0;                                         // 0x9f21b0
+extern unsigned char g_9f2150;                               // 0x9f2150, the character
+extern int g_9f21a0;                                         // 0x9f21a0, the send rate
+extern struct STATEMSG g_StateMsg;                           // 0x9f3754
+extern int g_StateMsgLen;                                    // 0x9fb3ec
+
+// 0x4e8720: hosts the multiplayer game: opens the connection, the game
+// (its name, the players, the password, the flags of the service and of
+// the passwords) and the player of the host. 0, or the error: 1 the
+// connection, 2 the game, 3 the player, 4 the login to NovaWorld.
+int StartHost(void)
+{
+    char name[0x40];
+    STATEHDR hdr;
+    char player[0x10];
+    char *password;
+    int max;
+    unsigned int flags;
+    int r;
+
+    if (!Unknown4e8e90())
+        return 1;
+    if (g_Options.mp_service == 1 && Unknown485640() < 0)
+        return 4;
+    if (g_9f218c == 5 || g_9f218c == 6)
+        password = 0;
+    else
+        password = g_Options.host_password;
+    if (!strlen(g_Options.game_name))
+        strcpy(g_Options.game_name, g_DefGameName);
+    strcpy(name, g_Options.game_name);
+    if (g_Options.dedicated)
+        strcpy(player, "Host");
+    else
+        StrCopy(player, g_Pilot->name, 0x10);
+    max = g_Options.maxplayers;
+    if (g_Options.dedicated)
+        max++;
+    flags = 0;
+    if (g_Options.mp_service == 1)
+        flags = 0x400;
+    else if (g_Options.mp_service == 2)
+        flags = 0x100;
+    else if (g_Options.mp_service == 4)
+        flags = 0x200;
+    flags |= 0x800;
+    if (g_Options.mp_service == 1 && g_Options.hostrequiresnovaworldlogin)
+        flags &= ~0x800;
+    if ((g_Options.mp_gametype == 1 || g_Options.mp_gametype == 2) && (g_Options.mpattrib & 4))
+        flags |= 4;
+    if (g_Options.host_password[0])
+        flags |= 8;
+    if (g_Options.mp_gametype != 0 && g_Options.mp_gametype != 4 && g_Options.mp_gametype != 9) {
+        if (g_Options.red_password[0])
+            flags |= 0x10;
+        if (g_Options.blue_password[0])
+            flags |= 0x20;
+        if (g_Options.yellow_password[0])
+            flags |= 0x40;
+        if (g_Options.violet_password[0])
+            flags |= 0x80;
+    }
+    if (g_9f218c == 6)
+        input_ShowCursor();
+    do
+        r = g_NetAPI.Host(name, (int)player, max, password, g_Options.mp_gametype,
+                          g_Options.dedicated, g_95bb48, flags);
+    while (r == 1);
+    if (g_9f218c == 6)
+        input_HideCursor();
+    if (r == -1)
+        return 2;
+    Unknown4daf30();
+    Unknown4a49b0();
+    memset(&hdr, 0, sizeof(hdr));
+    hdr.data[0x11] = (char)g_Player9f1f38;
+    hdr.data[0x12] = (char)g_9f21b0;
+    *(short *)&hdr.data[0x16] = *(short *)&g_9f2150;
+    StrCopy(&hdr.data[0x20], g_95d484, 0x20);
+    if (strlen(g_9f1f51))
+        strcpy(hdr.data, g_9f1f51);
+    if (g_Player9f1f3c)
+        hdr.data[0x11] |= 0x80;
+    BuildStateMsg2(&hdr, flags);
+    if (g_NetAPI.CreatePlayer(player, 1, &g_StateMsg, g_StateMsgLen) == 1) {
+        g_NetAPI.Leave();
+        return 3;
+    }
+    ServerSetHost(player, g_Player9f1f38, g_Player9f1f3c, g_9f2150);
+    g_9f21a0 = NetRateOfGame(g_9f218c, 0);
+    return 0;
 }
 
 // 0x4e8e90: opens the connection of the type g_9f218c (1 TCP/IP, 2 the

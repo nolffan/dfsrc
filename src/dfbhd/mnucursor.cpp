@@ -91,8 +91,12 @@ extern int g_aa7a4c;                                         // 0xaa7a4c
 
 // The globals of this file (menu.h; .bss 0xa78f18..0xa78fa4).
 unsigned int g_a78f18;                                       // 0xa78f18
-unsigned int g_BrowseShift;                                  // 0xa78f1c (the next global is at 0xa78f28)
-int g_a78f28;                                                // 0xa78f28 (the next global is at 0xa78f40)
+unsigned int g_BrowseShift;                                  // 0xa78f1c (the next global is at 0xa78f24)
+int g_a78f20;                                                // 0xa78f20 (not used)
+int g_a78f24;                                                // 0xa78f24
+int g_a78f28;                                                // 0xa78f28, the browser is open
+int g_a78f2c;                                                // 0xa78f2c
+int g_a78f30;                                                // 0xa78f30 (mnupost.cpp; the next global is at 0xa78f40)
 void *g_BrowsePixels;                                        // 0xa78f40
 BUTTONPRIM *g_BrowseButton;                                  // 0xa78f44
 int g_BrowseX;                                               // 0xa78f48
@@ -109,6 +113,8 @@ void Unknown4b8fb0(void);                                    // 0x4b8fb0
 void Unknown56f1a8(char *url);                               // 0x56f1a8: the browser opens the address
 void Unknown56f1ae(char *name, char *value, int size);       // 0x56f1ae: a meta value of the page
 void Unknown56f1b4(char *title);                             // 0x56f1b4: the title of the page
+void Unknown56f1cc(void);                                    // 0x56f1cc
+void Unknown56f1d8(int width, int height, int bytes);        // 0x56f1d8: the size of the picture
 }
 void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size); // 0x4e1e50
 
@@ -354,6 +360,99 @@ int browse_Key(int key)
         Unknown56f1c0(c);
     Unknown56f1ba(key & 0xff);
     return 1;
+}
+
+// 0x4e21f0: the screen "initibrowse": the browser in the button
+// "NWBrowser" (a picture of half the size when it is wider than 1024), its
+// callbacks and cursors, and its first page: startup.htm with the key of
+// CC.BIN (or "usqq"), written to lstartup.htm. The data of the screen is
+// the screen after the login.
+void initibrowse(SCREENITEM *s)
+{
+    WNDPRIM *w;
+    int n;
+    int *p;
+    char key[5];
+    int ok;
+    HANDLE h;
+    DWORD got;
+
+    g_a78f18 = 0;
+    mouse_AddHandler(browse_Mouse, &g_a78f18);
+    g_ButtonKeyFunc = browse_Key;
+    strcpy(g_a78f58, s->u.cb.data);
+    g_BrowseButton = button_Find("NWBrowser");
+    if (g_BrowseButton) {
+        cursor_MakeImage((MNUPICTURE *)g_BrowseButton);
+        g_BrowseButton->img->frames = 1;
+        g_BrowseW = (int)(atoi(g_BrowseButton->param1) * g_MnuScaleX + 0.5);
+        g_BrowseH = (int)(atoi(g_BrowseButton->param2) * g_MnuScaleY + 0.5);
+        g_BrowseShift = 0;
+        if (g_BrowseW > 0x400) {
+            g_BrowseShift = 1;
+            g_BrowseW >>= 1;
+            g_BrowseH >>= 1;
+        }
+        w = wnd_Find(g_BrowseButton->wnd);
+        if (w) {
+            g_BrowseX = w->x;
+            g_BrowseY = w->y;
+        } else {
+            g_BrowseX = 0;
+            g_BrowseY = 0;
+        }
+        g_BrowsePixels = fmem_AllocNamed(g_BrowseW * g_BrowseH * 4, 4, 0, "ibrowse");
+        if (g_BrowsePixels) {
+            memset(g_BrowsePixels, 0, g_BrowseW * g_BrowseH * 4);
+            n = g_BrowseH * g_BrowseW;
+            p = (int *)g_BrowsePixels;
+            while (n-- > 0)
+                *p++ = 0x431300;
+            GImage_CreateFrames(g_BrowseButton->img->gimage, g_BrowsePixels, g_BrowseW, g_BrowseH,
+                                g_BrowseH, 0x600, 0);
+        }
+    }
+    g_a78f2c = 1;
+    Unknown56f1d8(g_BrowseW, g_BrowseH, 4);
+    Unknown56f1a2(1);
+    Unknown56f1d2(5, browse_Unknown4e1a60);
+    Unknown56f1d2(1, browse_Unknown4e1a70);
+    Unknown56f1d2(2, (void (*)(void))browse_SetCursor);
+    Unknown56f1d2(3, browse_ResetCursor);
+    cursor_Set("HAND_CURSOR");
+    cursor_Set("IBAR_CURSOR");
+    cursor_Set("HOURGLASS_CURSOR");
+    cursor_Set("CURSOR_1");
+    Unknown56f1cc();
+    g_a78f30 = 1;
+    memset(key, 0, sizeof(key));
+    ok = 0;
+    h = CreateFile("CC.BIN", GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (GetFileSize(h, 0) >= 4) {
+            ReadFile(h, key, 4, &got, 0);
+            if (got == 4)
+                ok = 1;
+        }
+        CloseHandle(h);
+    }
+    if (!ok)
+        strcpy(key, "usqq");
+    {
+        char *buf;
+        DWORD size;
+
+        browse_ReadPage("startup.htm", key, &buf, &size);
+        h = CreateFile("lstartup.htm", GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, 0);
+        if (h != INVALID_HANDLE_VALUE) {
+            WriteFile(h, buf, size, &size, 0);
+            free(buf);
+            CloseHandle(h);
+        }
+    }
+    Unknown56f1a8("file://lstartup.htm");
+    g_a78f24 = 0;
+    g_a78f28 = 1;
 }
 
 // 0x4e2580: the screen "uninitibrowse".

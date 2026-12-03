@@ -65,7 +65,8 @@ int g_Unknown95bb14;                                         // 0x95bb14 (the ne
 extern "C" {
 int g_MakeShadows;                                           // 0x95bb1c (polytrn2.cpp: C linkage)
 }
-int g_NumErrors;                                             // 0x95bb44 (the next global is at 0x95bb4c)
+int g_NumErrors;                                             // 0x95bb44
+int g_95bb48;                                                // 0x95bb48, an argument of the host of a game (mnupost.cpp)
 char g_VersionText[0x20];                                    // 0x95bb4c (the next global is at 0x95bcf0)
 int g_CapsLock;                                              // 0x95bcf0
 char g_Expanded[0x100];                                      // 0x95bcf4
@@ -75,6 +76,7 @@ ERRORREC g_Errors[64];                                       // 0x95c1f8
 char g_95d3f8[0x80];                                         // 0x95d3f8, the name of the pilot (client.cpp)
 int g_Windowed;                                              // 0x95d47c
 int g_Bits;                                                  // 0x95d480
+char g_95d484[0x28];                                         // 0x95d484, a name of the state message (mnupost.cpp; the size to g_AutoRes)
 int g_AutoRes;                                               // 0x95d4ac
 
 // 0x467640
