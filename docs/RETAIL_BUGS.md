@@ -295,6 +295,23 @@ Sources: `src/dfbhd/`.
   `-0x10000 - y` of the walk, not `0x10000 - y` (the inverse of the start
   `0x10000 - a->y`). The point is 2.0 units wrong in y, and the sign of the
   walk is not removed.
+* `FileFind::Find` (0x5435f0, `tiles.cpp`), the reader of the TGA files
+  of the particles, turns the rows upside down with the height as the
+  length of a row. Only a square texture is turned correctly; for other
+  sizes the rows are mixed or the read goes past the pixels.
+* `PolytrnLine` (0x541b70, `polytrnmp.cpp`), the line `match` of a
+  foliage of the terrain settings, keeps up to 7 values in a field of 4
+  bytes. The values 5 to 7 overwrite the first characters of the name of
+  the `stampdown_file`.
+* `DrawMap` (0x540f30, `polytrnmp.cpp`) changes the texture coordinates
+  of the clipped vertices to the quarter of the colour map after it draws
+  them. The change has no effect.
+* `DrawTerrainTiles` (0x53b6b0, `polytrn2.cpp`) sorts the far tiles by the
+  float at +0x14 of `DRAWTILE`, but `QUADNODE::Draw` (0x53a530) never
+  writes that field. The sort does nothing.
+* `LoadTerrainTextures` (0x53d580, `polytrn2.cpp`), the shaded colour map
+  of 256x256: each output texel reads the depth at the column offset
+  0..3 of the first row of its 4x4 block, not the depth of each row.
 
 * `UpdateMarks` (0x51e030, P10) counts down the time of only the first
   256 of the 512 marks of the map (`ClearMarks` clears all 512).
