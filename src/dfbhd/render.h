@@ -190,8 +190,8 @@ public:
     int numobjs;                                // +0x20
     char unknown24[0x88 - 0x24];
     GPMMESH *mesh;                              // +0x88
-    int unknown8c;                              // +0x8c
-    int time;                                   // +0x90
+    int numverts;                               // +0x8c
+    char *verts;                                // +0x90 (fmem), 0x28 bytes each
     GPMOBJ *objs[7];                            // +0x94
     int numpoints;                              // +0xb0
     USERPOINT *points;                          // +0xb4
@@ -209,7 +209,9 @@ public:
     int unknownf4;
     int unknownf8;                              // +0xf8
     int unknownfc;                              // +0xfc
-    char unknown100[0x10c - 0x100];
+    int unknown100;
+    int unknown104;
+    int numindices;                             // +0x108
     char name[0x12c - 0x10c];                   // +0x10c
     int drawn;                                  // +0x12c
     int copy;                                   // +0x130, not 0: the model shares the data of another
@@ -295,8 +297,10 @@ struct GPMMATERIAL {
 struct MODELVB {
     IDirect3DVertexBuffer8 *vb;                 // +0x00
     IDirect3DIndexBuffer8 *ib;                  // +0x04
-    int size;                                   // +0x08
-    int unknown0c[3];
+    int size;                                   // +0x08, of the vertices
+    int isize;                                  // +0x0c, of the indices
+    int vid;                                    // +0x10, 1: in video memory
+    int kind;                                   // +0x14, 1: no tangents, 2: tangents
 };
 
 // The static vertices of a function (shaders.cpp, vshaders.cpp): one
@@ -549,6 +553,8 @@ void FreeShadowTargets(void);                                // 0x534ba0
 void RemoveShadow(OBJECT *obj);                              // 0x534bd0
 int AddShadow(OBJECT *obj, int kind);                        // 0x534c20
 void DrawShadows(void);                                      // 0x5354a0
+int FindLitShadows(VECTOR *pos, int range);                  // 0x535990
+int NextLitShadow(OBJECT **obj, int lit);                    // 0x535c20
 void ShadowLightsOff(void);                                  // 0x536070
 void ShadowLightsOn(void);                                   // 0x5360b0
 void SetShadowTime(int t, int n);                            // 0x536100

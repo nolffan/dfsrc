@@ -223,7 +223,7 @@ void DrawRain(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = f;
-        DrawModels((int)g_Rain->time, &m);
+        DrawModels((int)g_Rain->verts, &m);
     }
 }
 
@@ -299,7 +299,7 @@ void DrawSun(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = n;
-        DrawModels((int)g_Snow->time, &m);
+        DrawModels((int)g_Snow->verts, &m);
     }
 }
 
@@ -403,7 +403,7 @@ void DrawSunReflection(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = n;
-        DrawModels((int)g_Snow->time, &m);
+        DrawModels((int)g_Snow->verts, &m);
     }
 }
 
@@ -427,7 +427,7 @@ void DrawSnow(void)
             g_WeatherFade = 0x10000;
         else
             g_WeatherFade = f;
-        DrawModels((int)g_Snow->time, &m);
+        DrawModels((int)g_Snow->verts, &m);
     }
 }
 
@@ -624,7 +624,7 @@ void DrawRainSplashes(void)
                 s->value = ((s->mask & r) + s->base + s->value) >> 1;
                 FPlaceMatrixEx(&m, &p, s->scale);
                 m = *FMulMatrix(&g_ViewFMatrix, &m);
-                DrawModels((int)model->time, &m);
+                DrawModels((int)model->verts, &m);
             }
         }
     }

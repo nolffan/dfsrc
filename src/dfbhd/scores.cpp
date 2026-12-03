@@ -32,7 +32,10 @@ int Unknown416eb0(void);                                     // 0x416eb0
 char *AskTitle(void);                                        // 0x462290 (pilot.h)
 char *AskAnswer(void);                                       // 0x4622a0 (pilot.h)
 int Unknown4f7120(char *text, GAMEFONT *font, int x0, int y0, int x1, int y1, int a, int b, int start); // 0x4f7120
+void GetTrigValues4458f0(int *a, int *b);                    // 0x4458f0 (trigger.h)
+void GetTrigValues445910(int *a, int *b);                    // 0x445910 (trigger.h)
 }
+extern int g_Unknown9f36d0;                                  // 0x9f36d0 (pilot.h), the alpha of the boxes
 
 extern "C" {
 extern char g_NoText[];                                      // 0x71e014
@@ -1160,6 +1163,78 @@ void DrawDirectives(VIEWPORT *view)
         DrawTextBox3(view, 0x200 - w, 0x30, w + 0x200, 0x84, MenuText("Overlays", "STROVER_WNDTITLE_DIRECTIVES"), 0xff);
         DrawViewText(view, 0x240 - w, 0x50, 0, g_Directive, &g_GameFonts[2], -1, 0);
         g_DirectiveTime = strlen(g_Directive) * 4;
+    }
+}
+
+// 0x51c8a0: the box of the objectives of the mission at x, y: a box for
+// each objective that is shown, with a red cross when it is done.
+void DrawObjectives(VIEWPORT *view, int x, int y)
+{
+    char title[0x40];
+    char key[0x40];
+    int heights[8];
+    int shown, done;
+    int a, b;
+    int total;
+    int w, maxw;
+    int i, c, bit;
+    int *h;
+    char *text;
+
+    if (g_GameType != 2)
+        return;
+    strcpy(title, MenuText("Overlays", "STROVER_MISSIONOBJECTIVES"));
+    GetTrigValues4458f0(&done, &a);
+    GetTrigValues445910(&shown, &b);
+    maxw = 0;
+    total = 0;
+    for (i = 1, h = heights; i < 9; i++, h++) {
+        c = g_WinDirective[i];
+        if (!c || c == 0xff)
+            break;
+        if (shown & (1 << i)) {
+            sprintf(key, "STRWINCOND%03i", c);
+            text = GameText2("WinConditions", key);
+            TextSize(text, &g_GameFonts[2], &w, h);
+            *h = (*h << 10) / ((int *)&g_Viewport)[0];
+            if (w > maxw)
+                maxw = w;
+            total += *h;
+        }
+    }
+    w = TextWidth(title, &g_GameFonts[2]);
+    if (w > maxw)
+        maxw = w;
+    DrawTextBox3(view, x, y - 0x18, (maxw << 10) / ((int *)&g_Viewport)[0] + x + 0x48,
+                 total + y + 0x30, 0, g_Unknown9f36d0);
+    x += 0x18;
+    DrawViewTextA(view, x, y, 0, title, &g_GameFonts[1], (g_Unknown9f36d0 << 24) + 0xffffff, 0);
+    y += 0x18;
+    for (i = 1, h = heights; i < 9; i++, h++) {
+        c = g_WinDirective[i];
+        if (!c || c == 0xff)
+            return;
+        bit = 1 << i;
+        if (shown & bit) {
+            bit &= done;
+            DrawViewLineA(view, x, y, x + 0x10, y, 0xffe0e0e0, g_Unknown9f36d0);
+            DrawViewLineA(view, x + 0x10, y, x + 0x10, y + 0x10, 0xffe0e0e0, g_Unknown9f36d0);
+            DrawViewLineA(view, x + 0x10, y + 0x10, x, y + 0x10, 0xffe0e0e0, g_Unknown9f36d0);
+            DrawViewLineA(view, x, y + 0x10, x, y, 0xffe0e0e0, g_Unknown9f36d0);
+            if (bit) {
+                DrawViewLineA(view, x, y, x + 0x10, y + 0x10, 0xffff0000, g_Unknown9f36d0);
+                DrawViewLineA(view, x + 1, y, x + 0x10, y + 0xf, 0xffff0000, g_Unknown9f36d0);
+                DrawViewLineA(view, x, y + 1, x + 0xf, y + 0x10, 0xffff0000, g_Unknown9f36d0);
+                DrawViewLineA(view, x + 0x10, y, x, y + 0x10, 0xffff0000, g_Unknown9f36d0);
+                DrawViewLineA(view, x + 0xf, y, x, y + 0xf, 0xffff0000, g_Unknown9f36d0);
+                DrawViewLineA(view, x + 0x10, y + 1, x + 1, y + 0x10, 0xffff0000, g_Unknown9f36d0);
+            }
+            sprintf(key, "STRWINCOND%03i", c);
+            text = GameText2("WinConditions", key);
+            DrawViewTextA(view, x + 0x18, y - 2, 0, text, &g_GameFonts[2],
+                          (bit ? 0x808080 : 0xffffff) + (g_Unknown9f36d0 << 24), 0);
+            y += *h;
+        }
     }
 }
 

@@ -47,7 +47,7 @@ struct RVIEW {
 int g_NumViews;                                              // 0xdc3e50
 RVIEW g_Views[0x80];                                         // 0xdc5118 (?)
 int g_d99164;                                                // 0xd99164
-int g_d99168;                                                // 0xd99168
+int g_d99168;                                                // 0xd99168, the size of g_RenderList
 int g_d99214;                                                // 0xd99214
 int g_d99338;                                                // 0xd99338
 int g_d99210;                                                // 0xd99210
@@ -163,7 +163,12 @@ void FindHulls(void);                                        // 0x4f3a30 (render
 void DrawHulls(void);                                        // 0x4f3cf0 (render1.h)
 D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
 void DrawParticles(void);                                    // 0x55cac0 (ptlfiles.cpp)
-void Unknown523810(void);                                    // 0x523810
+void DrawRenderList(void);                                   // 0x523810
+void SetUnknownb7fefc(float v);                              // 0x4fedb0 (mdtcache.cpp: an int there)
+void PushGMatrix(D3DXMATRIX *m);                             // 0x4f8fd0 (render1.h: MATRIX)
+void SetGSys3(void (*fn)(OBJECT *obj), OBJECT *obj, int c);  // 0x4f9040 (render1.h: int)
+void PopGState(void);                                        // 0x4f8f80 (render1.h)
+void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render1.h)
 void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
 int Unknown540c80(int x, int y, int z);                      // 0x540c80 (P11)
@@ -672,6 +677,125 @@ void FindVehicleParts(void)
     }
 }
 
+// An object in the list of the objects to draw (0x18 bytes, at 0xdac750;
+// g_d99168 counts them).
+struct RENTRY {
+    OBJECT *obj;                                // +0x00
+    int dist;                                   // +0x04
+    int b;                                      // +0x08
+    int unknown0c;
+    int unknown10;
+    int flags;                                  // +0x14, 1: draw it in two passes
+};
+RENTRY g_RenderList[4000];                                   // 0xdac750
+extern int g_ShadowDetail;                                   // 0x9f20c4
+extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
+// The lowest z of a mesh (MESH +0x28).
+#define MESHMINZ(m) (*(int *)((char *)(m) + 0x28))
+
+// 0x523810 (near: retail reads the number of the parts of the type
+// again, and puts the block of the two passes after the loop): draws the objects of the list, with the shadows that fall on
+// them. An object with the flag 1 is drawn in two passes (the part 0 in
+// the lights of the objects, then the other parts in the lights of the
+// world).
+void DrawRenderList(void)
+{
+    RENTRY *e;
+    OBJECT *obj;
+    OBJECT *lit;
+    MODEL *model;
+    VECTOR min, max;
+    int t0, u0, v0;
+    int t1, u1, v1;
+    int mask;
+    int pass;
+    int reflect;
+    int last;
+    int bits;
+    int i, k;
+    unsigned int held;
+    int r;
+
+    g_HiddenParts = 0;
+    SetObjectLight();
+    SetUnknownb7fefc(1.0f);
+    for (i = 0; i < g_d99168; i++) {
+        e = &g_RenderList[i];
+        obj = e->obj;
+        if (!obj)
+            continue;
+        mask = g_ObjectMasks[obj - g_Objects2];
+        if (OBJBYTE(obj->def, 0x791))
+            mask |= -1 << OBJBYTE(obj->def, 0x791);
+        model = obj->model;
+        SetLightView((int)obj, 0);
+        for (pass = 0; pass < 2; pass++) {
+            if (e->flags & 1) {
+                if (pass) {
+                    g_HiddenParts = ~mask | 1;
+                    SetWorldLight();
+                } else {
+                    g_HiddenParts = ~mask | 0xfffffffe;
+                    SetObjectLight();
+                }
+            } else {
+                if (pass)
+                    continue;
+                g_HiddenParts = ~mask;
+                SetObjectLight();
+            }
+            reflect = 0;
+            if (g_Reflecting && MESHMINZ(model->mesh) + obj->pos.z < g_Sky.water - 0x4000) {
+                PushGMatrix(&g_ReflectMatrix);
+                reflect = 1;
+            }
+            SetGSys3(DrawPlayerIn, obj, 0);
+            r = obj->radius;
+            min.x = obj->pos.x - r;
+            min.y = obj->pos.y - r;
+            min.z = obj->pos.z - r;
+            max.x = r + obj->pos.x;
+            max.y = r + obj->pos.y;
+            max.z = obj->pos.z + r;
+            if (g_ShadowDetail > 1 && !reflect) {
+                if (FindLitShadows(&obj->pos, r)) {
+                    SetBoxLights(&min, &max);
+                    DrawObject(obj, e->dist, e->b);
+                    DisableFoundLights();
+                    ShadowLightsOff();
+                    last = pass > 0;
+                    while (NextLitShadow(&lit, last)) {
+                        if (pass > 0) {
+                            bits = 0;
+                            for (k = 0; k < 4; k++) {
+                                held = OBJINT(lit, 0x234 + k * 4);
+                                if (held && &g_Objects2[held >> 20] == obj)
+                                    bits |= 1 << ((held >> 12) & 0x1f);
+                            }
+                            g_HiddenParts = ~(bits & mask) | 1;
+                        }
+                        GetGClip(&t0, &u0, &v0);
+                        DrawObject(obj, e->dist, e->b);
+                        GetGClip(&t1, &u1, &v1);
+                        g_da0744 += t1 - t0;
+                        g_d96910++;
+                    }
+                    ShadowLightsOn();
+                } else {
+                    SetBoxLights(&min, &max);
+                    DrawObject(obj, e->dist, e->b);
+                }
+            } else {
+                SetBoxLights(&min, &max);
+                DrawObject(obj, e->dist, e->b);
+                if (reflect)
+                    PopGState();
+            }
+        }
+    }
+    SetLightView(0, 0);
+}
+
 // 0x523b50: the lights of obj: those of the vehicle that holds it, or
 // those of its place.
 // near: the registers of the arguments of 0x540c80 and of the last sum.
@@ -922,7 +1046,7 @@ void DrawWorld(RCAMERA *cam, int a)
     if (g_Unknown715720 & 0x100000)
         DrawRainSplashes();
     FlushObjects();
-    Unknown523810();
+    DrawRenderList();
     Unknown523c30();
     DrawHulls();
     SetObjectLight();
@@ -1008,7 +1132,7 @@ void DrawReflection(void)
     g_ReflectMatrix._44 = 1.0f;
     g_ReflectMatrix = *FMulMatrix(&g_b808c8, &g_ReflectMatrix);
     g_Reflecting = 1;
-    Unknown523810();
+    DrawRenderList();
     Unknown523c30();
     FlushObjects();
     if (g_Detail >= 3) {
@@ -1288,6 +1412,87 @@ int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
     return 0;
 }
 
+extern int g_9f20d4;                                         // 0x9f20d4
+
+// 0x526780 (near: as FindRenderItemAxis, VC6 folds p->z - (pos.z - k)):
+// the push of the item id (a rotor) on the point p, near its
+// axis (the third row of its matrix): down near the axis, away from the
+// axis further out. The point stays over the ground and over the water.
+void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
+{
+    int i;
+    RITEM *r;
+    int ax, ay, az;
+    int t;
+    int x, y, z;
+    int d;
+    int k;
+    int f;
+    int ground;
+    VECTOR v;
+    VECTOR n;
+
+    i = id & 0x7fff;
+    r = &g_RenderItems[i];
+    if (!g_9f20d4 || i >= g_NumRenderItems || r->d < 0x2000
+        || p->x < r->min.x || p->y < r->min.y || p->z < r->min.z
+        || p->x > r->max.x || p->y > r->max.y || p->z > r->max.z)
+        return;
+    ax = -r->m.m[8] >> 6;
+    ay = -r->m.m[9] >> 6;
+    az = -r->m.m[10] >> 6;
+    t = -FixedMul(ax, p->x) - FixedMul(ay, p->y) - FixedMul(az, p->z)
+        + FixedMul(ax, r->pos.x) + FixedMul(ay, r->pos.y) + FixedMul(az, r->pos.z);
+    x = r->pos.x - FixedMul(ax, t);
+    y = r->pos.y - FixedMul(ay, t);
+    z = r->pos.z - FixedMul(az, t);
+    v.x = p->x - x;
+    v.y = p->y - y;
+    v.z = p->z - z;
+    d = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
+    if (d > 0x100) {
+        k = FixedDiv(0x10000, d);
+        n.x = FixedMul(v.x, k);
+        n.y = FixedMul(v.y, k);
+        n.z = FixedMul(v.z, k);
+    } else {
+        n.x = v.x << 4;
+        n.y = v.y << 4;
+        n.z = v.z << 4;
+    }
+    ground = GroundZ(p->x, p->y) + 0x1c000;
+    if (g_Sky.water + 0x1c000 > ground)
+        ground = g_Sky.water + 0x1c000;
+    if (d < r->b) {
+        if (t < r->radius >> 1) {
+            f = (abs(t) << 8) / r->radius;
+            force->z -= f > 0xff ? 0 : FixedMul((0x100 - f) << 3, r->d);
+        }
+        if (force->z > 0)
+            force->z -= 0x400;
+        p->z -= 0x1000;
+        if (p->z + force->z <= ground) {
+            p->z = ground;
+            force->z = 0;
+            force->x += FixedMul(n.x, r->d) >> 6;
+            force->y += FixedMul(n.y, r->d) >> 6;
+        } else {
+            force->x += FixedMul(n.x, r->d) >> 8;
+            force->y += FixedMul(n.y, r->d) >> 8;
+        }
+    } else if (d < r->c) {
+        force->x = force->x - (force->x >> 4) - (n.x >> 7);
+        force->y = force->y - (force->y >> 4) - (n.y >> 7);
+        if (force->z < 0x800)
+            force->z += 0x80;
+    }
+    if (p->z <= ground) {
+        p->z = ground;
+        if (force->z < 0)
+            force->z = 0;
+    }
+}
+
 // 0x526b00: the item of the render (an id: index | 0x8000) whose box holds
 // p and whose centre is the nearest, within its range (c3); 0 if none.
 int FindRenderItem(VECTOR *p)
@@ -1353,7 +1558,6 @@ RITEM *FindRenderItemNear(VECTOR *p, int range)
     return found;
 }
 
-extern int g_9f20d4;                                         // 0x9f20d4
 
 // 0x526d20: the push of the item id (a rotor) on the point p: the force
 // (x and y away from the axis, z down) and the strength. The point stays

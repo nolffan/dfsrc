@@ -18,7 +18,9 @@ void PushGClip(void);                                        // 0x4f9d90 (render
 void PopGClip(void);                                         // 0x4f9dc0 (render1.h)
 void GetGClip(int *x, int *y, int *z);                       // 0x4f9df0 (render1.h)
 void Unknown4fcb70(void *m);                                 // 0x4fcb70 (texcache.cpp)
+void FlushObjects(void);                                     // 0x4f9e40 (render1.h)
 }
+void Unknown4fb880(D3DVECTOR *dir, float size);              // 0x4fb880 (texcache.cpp)
 
 extern int g_CamMode;                                         // 0x7f2dd0
 extern int g_ShadowDetail;                                   // 0x9f20c4
@@ -88,6 +90,7 @@ GTarget *g_ShadowTarget2;                                    // 0xe142a0
 int g_ShadowTarget2W;                                        // 0xe142a4
 int g_ShadowTarget2H;                                        // 0xe142a8
 int g_ShadowFrame;                                           // 0xe1426c
+extern int g_AllShadows;                                     // 0xe14298
 // The statistics of the shadows in a frame.
 struct SHADOWSTATS {
     int time;                                   // +0x00, the time of the targets
@@ -507,6 +510,90 @@ void DrawShadows(void)
     }
 }
 
+// The parts of a MODEL that the shadows use: the number of the levels of
+// detail (+0x1c), the draw function (+0x70) and the mesh set (+0x90) of
+// each level.
+typedef void (*MODELDRAWFN)(void *set, int a, OBJECT *obj, int lod);
+#define MODELLODS(m) (*(int *)((char *)(m) + 0x1c))
+#define MODELDRAW(m, i) (((MODELDRAWFN *)((char *)(m) + 0x70))[i])
+#define MODELSET(m, i) (((void **)((char *)(m) + 0x90))[i])
+// The draw function of a type of object (OBJDEF +0x114), the matrix of
+// an object (OBJECT +0x88).
+#define DEFDRAW(d) (*(MODELDRAWFN *)((char *)(d) + 0x114))
+#define OBJMATRIX(o) (*(D3DXMATRIX *)((char *)(o) + 0x88))
+
+// 0x535570: draws the model of obj into the target of its shadow id (as
+// seen from the light), and a frame around the target. A shadow far from
+// the camera is drawn in one frame of 4 (or of 8).
+void DrawShadowTarget(int id, OBJECT *obj, MODEL *model)
+{
+    SHADOW *s = &g_Shadows[id & 0x7fff];
+    D3DXVECTOR3 dir;
+    PLACE place;
+    int m[24];
+    DWORD color;
+    int mask;
+    MODELDRAWFN fn;
+    void *set;
+    int lod;
+    int n;
+
+    if (!s->obj || !s->kind || !s->unknown04)
+        return;
+    color = s->light ? 0xffffff : 0x404040;
+    if (!g_AllShadows) {
+        mask = g_ShadowDetail < 2 ? 7 : 3;
+        if (obj != g_PlayerState.player || g_CamMode || g_ShadowDetail < 3) {
+            if ((g_ShadowFrame & mask) != (mask & id) && !s->unknown0c)
+                return;
+        }
+    }
+    GTarget_Select(g_ShadowTargets[s->level], color, 0.99995f);
+    if (!Ghw_BeginScene()) {
+        if (model) {
+            s->f50 = model->unknown60 * 1.9073486e-5f;
+            s->i54 = model->unknown60;
+            dir = s->dir;
+            Unknown4fb880(&dir, s->f50);
+            memset(m, 0, sizeof(m));
+            Unknown4fcb70(m);
+            DisableFoundLights();
+            Ghw_SetBackColor(0);
+            if (MODELLODS(model) > 2) {
+                fn = MODELDRAW(model, 2);
+                lod = 2;
+            } else if (MODELLODS(model) > 1) {
+                fn = MODELDRAW(model, 1);
+                lod = 1;
+            } else {
+                fn = MODELDRAW(model, 0);
+                lod = 0;
+            }
+            set = MODELSET(model, lod);
+            if (DEFDRAW(obj->def))
+                fn = DEFDRAW(obj->def);
+            place.pos = obj->pos;
+            place.angle = obj->angle;
+            D3DXMATRIX mat = OBJMATRIX(obj);
+            obj->pos.x = obj->pos.y = obj->pos.z = 0;
+            OBJMATRIX(obj)._14 = OBJMATRIX(obj)._24 = OBJMATRIX(obj)._34 = 0;
+            fn(set, 0, obj, lod);
+            obj->place = place;
+            OBJMATRIX(obj) = mat;
+            FlushObjects();
+        }
+        Ghw_SetColor(GColor(0xffffff));
+        Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+        n = g_ShadowSizes[s->level] - 1;
+        Ghw_LineXY(0, 0, n, 0);
+        Ghw_LineToXY(n, n);
+        Ghw_LineToXY(0, n);
+        Ghw_LineToXY(0, 0);
+        Ghw_EndScene();
+    }
+    GTarget_End(g_ShadowTargets[s->level]);
+}
+
 // 0x535810: the statistics of the frame, and (if draw) the targets of
 // the shadows with the time that they take (the mean of 8 frames).
 void UpdateShadows(int draw)
@@ -550,7 +637,6 @@ void UpdateShadows(int draw)
 
 SHADOW *g_LitShadows[48];                                    // 0xe14194
 int g_NumLitShadows;                                         // 0xe14268
-extern int g_AllShadows;                                     // 0xe14298
 
 // The planes of the view of the camera (four D3DXPLANE, g_Camera + 0x13c).
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)

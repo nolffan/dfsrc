@@ -74,6 +74,9 @@ IUnknown *g_unkd06018[2];                                    // 0xd06018
 IUnknown *g_unkd06200[2];                                    // 0xd06200
 MODELVB g_VBs[64];                                           // 0xc51930
 char g_ModelText[0x100];                                     // 0xd06098
+extern DWORD g_VShadere0c938;                                // 0xe0c938 (vshaders.cpp)
+extern DWORD g_VShadere088f8;                                // 0xe088f8 (vshaders.cpp)
+extern DWORD g_VShadere088fc;                                // 0xe088fc (vshaders.cpp)
 
 // 0x510c90: frees the data of the model and takes it out of the list.
 CModel::~CModel()
@@ -103,8 +106,8 @@ CModel::~CModel()
         delete buff0;
     bufb8 = 0;
     buff0 = 0;
-    if (time)
-        fmem_Free((void *)time);
+    if (verts)
+        fmem_Free(verts);
     if (bufcc)
         fmem_Free(bufcc);
     if (bufc4)
@@ -115,7 +118,7 @@ CModel::~CModel()
         fmem_Free(bufbc);
     if (bufd8)
         fmem_Free(bufd8);
-    time = 0;
+    verts = 0;
     bufcc = 0;
     bufc4 = 0;
     bufd0 = 0;
@@ -290,7 +293,7 @@ void CModel::SetAnim(int a, int b, int c, int d, int e, int arg, int id)
             anim[1].loop = 0;
     }
     animarg = arg;
-    animtime = time;
+    animtime = (int)verts;
 }
 
 // 0x511f70 (near: retail loads numparts again after the test): reports the models without bounding data and the models
@@ -346,13 +349,14 @@ void MakeModelIds(void)
     }
 }
 
-// The reports of the lists of the models of each kind (not written yet).
-void ReportList(int a, std::deque<CSegmented1 *> *list, int mem);   // 0x513240
-void ReportList(int a, std::deque<CSegmented2 *> *list, int mem);   // 0x513780
-void ReportList(int a, std::deque<CSegTangent *> *list, int mem);   // 0x512c00
-void ReportList(int a, std::deque<CSkinned *> *list, int mem);      // 0x5141d0
-void ReportList(int a, std::deque<CSkinTangent *> *list, int mem);  // 0x514710
-void ReportList(int a, std::deque<CSkinnedOld *> *list, int mem);   // 0x513ca0
+// The vertex buffers of the lists of the models of each kind (below
+// PrintVBStats, in the order of retail).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *list, int mem);   // 0x513240
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *list, int mem);   // 0x513780
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *list, int mem);   // 0x512c00
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, int mem);      // 0x5141d0
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *list, int mem);  // 0x514710
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *list, int mem);   // 0x513ca0
 
 // The model m into the list of its kind: the list in system memory when
 // the model wants it (1), the list in video memory (2); a model whose two
@@ -422,22 +426,579 @@ void PrintVBStats(void)
     int i;
 
     ReportModelCount();
-    ReportList(0, &CModelList<CSegmented1>::s_Vid, 2);
-    ReportList(0, &CModelList<CSegmented2>::s_Vid, 2);
-    ReportList(0, &CModelList<CSegTangent>::s_Vid, 2);
-    ReportList(0, &CModelList<CSkinned>::s_Vid, 2);
-    ReportList(0, &CModelList<CSkinTangent>::s_Vid, 2);
-    ReportList(0, &CModelList<CSkinnedOld>::s_Vid, 2);
-    ReportList(0, &CModelList<CSegmented1>::s_Sys, 1);
-    ReportList(0, &CModelList<CSegmented2>::s_Sys, 1);
-    ReportList(0, &CModelList<CSegTangent>::s_Sys, 1);
-    ReportList(0, &CModelList<CSkinned>::s_Sys, 1);
-    ReportList(0, &CModelList<CSkinTangent>::s_Sys, 1);
-    ReportList(0, &CModelList<CSkinnedOld>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSegmented1>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSegmented2>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSegTangent>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSkinned>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSkinTangent>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSkinnedOld>::s_Vid, 2);
+    CreateModelVB(0, &CModelList<CSegmented1>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSegmented2>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSegTangent>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSkinned>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSkinTangent>::s_Sys, 1);
+    CreateModelVB(0, &CModelList<CSkinnedOld>::s_Sys, 1);
     total = 0;
     for (i = 0; i < g_NumVB; i++)
         total += g_VBs[i].size;
     sprintf(g_ModelText, "Total VB Usage: %3.2fMb\n", total * (1.0f / 1048576.0f));
+}
+
+// The vertex of a model in its file (0x28 bytes) and its tangent
+// (0x18 bytes).
+struct GPMVERT {
+    int v[10];
+};
+struct GPMTANGENT {
+    int v[6];
+};
+struct GPMVERT32 {
+    int v[8];
+};
+struct GPMVERT56 {
+    int v[14];
+};
+
+// 0x512c00: the vertex buffers of the models of the list (SegTangent, 0x40
+// bytes for each vertex: the vertex and its tangent): the models go into
+// one buffer until it has 0x7fff vertices. bufs: the vertex and the index
+// buffer to use, or 0 to make them (mem 1: in system memory, 2: in video
+// memory).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSegTangent *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    GPMTANGENT *tan;
+    DWORD pool, usage;
+    GPMVERT *src;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    int hastan;
+    unsigned char *dst;
+    int i;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY;
+        pool = D3DPOOL_DEFAULT;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSegTangent *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 64, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 64;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 2;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - SegTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 64) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        src = (GPMVERT *)m->verts;
+                        tan = (GPMTANGENT *)((char *)m->bufd0 + 0x10);
+                        dst = vdata + nverts * 64;
+                        hastan = m->bufd0 != 0;
+                        for (i = 0; i < m->numverts; i++) {
+                            *(GPMVERT *)dst = *src;
+                            if (hastan)
+                                *(GPMTANGENT *)(dst + 0x28) = *tan;
+                            else
+                                memset(dst + 0x28, 0, sizeof(GPMTANGENT));
+                            src++;
+                            tan++;
+                            dst += 0x40;
+                        }
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x40, g_VShadere0c938, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
+}
+
+// 0x513240: as the SegTangent list (Segmented1, 0x20 bytes for each vertex: the first 0x20 bytes of the vertex of the file).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSegmented1 *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    DWORD pool, usage;
+    GPMVERT *src;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    GPMVERT32 *dst;
+    int i;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY;
+        pool = D3DPOOL_DEFAULT;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSegmented1 *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 32, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 32;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 1;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - Segmented1: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 32) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        src = (GPMVERT *)m->verts;
+                        dst = (GPMVERT32 *)(vdata + nverts * 32);
+                        for (i = 0; i < m->numverts; i++) {
+                            *dst = *(GPMVERT32 *)src;
+                            src++;
+                            dst++;
+                        }
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x20, 0x112, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
+}
+
+// 0x513780: as the SegTangent list (Segmented2, 0x28 bytes for each vertex: the vertices of the file).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSegmented2 *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    DWORD pool, usage;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY;
+        pool = D3DPOOL_DEFAULT;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSegmented2 *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 40, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 40;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 1;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - Segmented2: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 40) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        memcpy(vdata + nverts * 40, m->verts, m->numverts * 40);
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x28, 0x212, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
+}
+
+// 0x513ca0: as the SegTangent list (Skinned OLD, 0x2c bytes for each vertex; always in system memory).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSkinnedOld *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    DWORD pool, usage;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSkinnedOld *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 44, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 44;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 3;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - Skinned OLD: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 44) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        memcpy(vdata + nverts * 44, m->verts, m->numverts * 44);
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x2c, 0x216, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
+}
+
+// 0x5141d0: as the SegTangent list (Skinned, 0x38 bytes for each vertex).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSkinned *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    DWORD pool, usage;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY;
+        pool = D3DPOOL_DEFAULT;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSkinned *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 56, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 56;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 4;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 56) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        memcpy(vdata + nverts * 56, m->verts, m->numverts * 56);
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x38, g_VShadere088f8, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
+}
+
+// 0x514710: as the SegTangent list (SkinnedTangent, 0x50 bytes for each vertex: the vertex (0x38 bytes) and its tangent).
+void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *list, int mem)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    CModel *m;
+    int nverts, ninds;
+    std::deque<CSkinTangent *> batch;
+    IDirect3DIndexBuffer8 *ib;
+    IDirect3DVertexBuffer8 *vb;
+    GPMTANGENT *tan;
+    DWORD pool, usage;
+    GPMVERT56 *src;
+    unsigned short *idata;
+    int n;
+    unsigned char *vdata;
+    unsigned char *dst;
+    int i;
+    MODELVB *e;
+
+    switch (mem) {
+    case 0:
+        return;
+    case 1:
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        pool = D3DPOOL_SYSTEMMEM;
+        break;
+    case 2:
+        usage = D3DUSAGE_WRITEONLY;
+        pool = D3DPOOL_DEFAULT;
+        break;
+    }
+    while (list->size()) {
+        nverts = 0;
+        ninds = 0;
+        while (list->size()) {
+            if ((*(CModel **)&list->front())->numverts + nverts >= 0x7fff)
+                break;
+            m = (CModel *)list->front();
+            list->pop_front();
+            batch.push_back((CSkinTangent *&)m);
+            nverts += m->numverts;
+            ninds += m->numindices;
+            m->frame = 1;
+        }
+        if (batch.size()) {
+            if (bufs) {
+                vb = bufs[0];
+                ib = (IDirect3DIndexBuffer8 *)bufs[1];
+            } else {
+                vb = 0;
+                if (dev->CreateVertexBuffer(nverts * 80, usage, 0, (D3DPOOL)pool, &vb) < 0)
+                    return;
+                ib = 0;
+                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                    return;
+                e = &g_VBs[g_NumVB];
+                e->vb = vb;
+                e->ib = ib;
+                e->size = nverts * 80;
+                e->isize = ninds * 2;
+                e->vid = mem == 2;
+                e->kind = 5;
+                g_NumVB++;
+                sprintf(g_ModelText, "Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
+                    batch.size(), (nverts * 80) >> 10, nverts, ninds);
+            }
+            if (vb->Lock(0, 0, &vdata, 0) >= 0) {
+                if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
+                    nverts = 0;
+                    ninds = 0;
+                    while (batch.size()) {
+                        m = (CModel *)batch.front();
+                        batch.pop_front();
+                        tan = (GPMTANGENT *)((char *)m->bufd0 + 0x10);
+                        src = (GPMVERT56 *)m->verts;
+                        dst = vdata + nverts * 80;
+                        for (i = 0; i < m->numverts; i++) {
+                            *(GPMVERT56 *)dst = *src;
+                            *(GPMTANGENT *)(dst + 0x38) = *tan;
+                            src++;
+                            tan++;
+                            dst += 0x50;
+                        }
+                        m->GetIndices(idata + ninds, &n);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x50, g_VShadere088fc, mem);
+                        nverts += m->numverts;
+                        ninds += n;
+                    }
+                    ib->Unlock();
+                }
+                vb->Unlock();
+            }
+        }
+    }
 }
 
 // 0x514c80: releases the vertex and index buffers of the models.

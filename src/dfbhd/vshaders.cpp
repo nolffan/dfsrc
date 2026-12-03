@@ -46,8 +46,11 @@ DWORD g_PShadere0ca30;                                       // 0xe0ca30
 // The handles of the vertex shaders of the models (InitVertexShaders;
 // gpm.cpp's RestoreModelShaders makes their materials).
 DWORD g_VShadere088ac;                                       // 0xe088ac
+DWORD g_VShadere088f8;                                       // 0xe088f8
+DWORD g_VShadere088fc;                                       // 0xe088fc
 DWORD g_VShadere0890c;                                       // 0xe0890c
 DWORD g_VShadere08928;                                       // 0xe08928
+DWORD g_VShadere0c938;                                       // 0xe0c938
 DWORD g_VShadere0c978;                                       // 0xe0c978
 DWORD g_VShadere0ca34;                                       // 0xe0ca34
 DWORD g_VShadere0ca58;                                       // 0xe0ca58

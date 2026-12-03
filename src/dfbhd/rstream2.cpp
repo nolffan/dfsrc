@@ -71,7 +71,7 @@ struct RGEOM {
     int unknown04;
     unsigned short numindices;                  // +0x08
 };
-#define RGEOMOF(m) (**(RGEOM ***)(*(char **)((char *)(m)->time + 0x14)))
+#define RGEOMOF(m) (**(RGEOM ***)(*(char **)((char *)(m)->verts + 0x14)))
 
 // The pool of the streams: the static member of a template (its
 // destructor is guarded).
@@ -151,7 +151,7 @@ void InitStreams(int size, int unused, unsigned short *heights)
         if (model) {
             SetModelDrawn(model);
             g_StreamModels[i].model = model;
-            g_StreamModels[i].unknown04 = model->unknown8c;
+            g_StreamModels[i].unknown04 = model->numverts;
             g_StreamModels[i].numverts = (int)model->mesh;
             g_StreamModels[i].verts = (char *)RGEOMOF(model) + 0x28;
             g_StreamModels[i].numindices = RGEOMOF(model)->numindices;
