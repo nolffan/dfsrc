@@ -498,6 +498,9 @@ Sources: `src/dfbhd/`.
 * `ServerFireObject` (0x49af80, `server.cpp`): the message 0x1e gives the
   two values at +12 and +14 of the message two times, in the places of
   the values at +8 and +10 (`BuildObjectState`).
+* `ServerCheckMoves` (0x4a20a0, `server.cpp`): the jump check compares an
+  `int` of the soldier (+0x74) with 0x7fffffff (`jle`): it is never
+  greater, thus the check never kills or kicks a player (JUMP).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

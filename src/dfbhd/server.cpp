@@ -2327,6 +2327,90 @@ void ServerCheckKeys(void)
     g_CheckTurn ^= 1;
 }
 
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_9dae08;                                         // 0x9dae08 (srvgame.cpp)
+extern "C" int Distance(int a, int b, int c);                // 0x55e6a0 (fixmath.cpp)
+
+// 0x4a20a0: the checks of the moves of the soldier of a player in the
+// game: a fall that is too long (FALL: the soldier dies), a speed over
+// 0xc000 for more than 13 frames (FAST: the soldier dies) and a jump
+// (JUMP: the player is kicked). Retail bug: the jump check compares an
+// int with 0x7fffffff and is never true (see docs/RETAIL_BUGS.md).
+// The test of g_9dae08 is unsigned (`ja`).
+void ServerCheckMoves(SVRPLAYER *pl)
+{
+    OBJECT *obj;
+    int now, k;
+    int dx, dy, dt, speed;
+    int id;
+
+    if (!pl->used)
+        return;
+    obj = pl->obj;
+    if (!obj || (obj->flags & 4) || g_9f3710 || g_9dae04 || !g_Multiplayer)
+        return;
+    now = g_7c72cc;
+    if ((unsigned)now < 0xf0 || pl->state != 8)
+        return;
+    if (pl->seq >= 0xba && pl->z0 + 0xfae1 >= pl->z1) {
+        PuntLog(pl, "FALL", g_NoText);
+        ServerCheat(pl->id, 0x16, pl->z0, pl->z1);
+        if (pl && pl->used && !pl->bot && !pl->unknownade09)
+            ext_Call(pl->netconn, 0x16, 0);
+        if (pl->obj->health > 0) {
+            pl->obj->health = 0;
+            pl->obj->explosion = 0;
+        }
+        return;
+    }
+    k = (OBJ_FIELD(obj, int, 0x100) >> 19) & 3;
+    if (k && (OBJ_FIELD(obj, int, 0x100) & 0x20))
+        k = 1;
+    if ((unsigned)g_9dae08 <= 0 && k && !pl->unknownada30 && !OBJ_FIELD(obj, int, 0xf8) && !obj->carrier) {
+        dx = abs(obj->pos.x - pl->spawn.x);
+        dy = abs(obj->pos.y - pl->spawn.y);
+        dt = now - pl->spawntime;
+        if (dt < 1)
+            dt = 1;
+        speed = Distance(dx, dy, 0) >> 16;
+        speed = FixedDiv(speed, dt);
+        if (speed > 0xc000) {
+            if (++pl->fastcount > 13) {
+                PuntLog(pl, "FAST", g_NoText);
+                if (pl->obj->health > 0) {
+                    pl->obj->health = 0;
+                    pl->obj->explosion = 0;
+                }
+                ServerCheat(pl->id, 0x13, speed, dt);
+                if (pl && pl->used && !pl->bot && !pl->unknownade09)
+                    ext_Call(pl->netconn, 0x13, 0);
+                return;
+            }
+        } else {
+            pl->fastcount = 0;
+        }
+    }
+    *(PLACE *)&pl->spawn = obj->place;
+    pl->spawntime = g_7c72cc;
+    if (pl->unknownada30 != 2)
+        pl->unknownada30 = 0;
+    if (OBJ_FIELD(pl->obj, int, 0x74) <= 0x7fffffff)
+        return;
+    if (pl->obj->health > 0) {
+        pl->obj->health = 0;
+        pl->obj->explosion = 0;
+    }
+    pl->jumped = 1;
+    if (pl->bot || pl->unknownade0b || pl->unknownad9fc)
+        return;
+    PuntLog(pl, "JUMP", g_NoText);
+    id = pl->id;
+    ServerCheat(id, 0x12, 0, 0);
+    ServerKick(id);
+    if (pl && pl->used && !pl->bot && !pl->unknownade09)
+        ext_Call(pl->netconn, 0x12, 0);
+}
+
 extern "C" int ScoreValue(int unused, int i);               // 0x4c2200 (score.cpp)
 extern "C" void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 extern int g_NumPathObjects;                                 // 0x70ddd8 (items.cpp)
