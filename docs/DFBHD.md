@@ -366,6 +366,7 @@ linkage has no unwind state for its own `new` expressions either
   that it is aligned); for an `extern` global it is a 16-bit `mov`. This
   shows the object that defines a global (`socket_SendPort` 0x5c0160:
   `socket.cpp` and `compress.cpp` are one object).
+* (P12) `f = (float)a / b * max;` in each branch of an `if` gives retail's
   `fimul`; `f = cond ? a / b : c / d; ... f * max` keeps the quotient on the
   x87 stack and gives `fild; fmul %st(1)` (`scroll_Drag` 0x575c30).
 * (P13) A helper that VC6 inlines and that writes its result through a
