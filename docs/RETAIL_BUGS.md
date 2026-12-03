@@ -461,6 +461,10 @@ Sources: `src/dfbhd/`.
 * `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
   definition has the flag 0x2000, the place of the carried model is not
   set: the position comes from the stack slot.
+* `InitLightShaders` (0x50c2b0, `lights.cpp`) fills a cube of 32 x 32 x
+  32 texels (128 KiB) on the stack that nothing uses. It also does not
+  release the buffer of the code of its pixel shader (no
+  `code->Release()`, which `InitPixelShaders` 0x5334c0 has).
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag

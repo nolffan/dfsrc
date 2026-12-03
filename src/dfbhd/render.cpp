@@ -37,8 +37,8 @@ int g_ObjectMasks[0x4b1];                                    // 0xdc3e54
 // A view through a portal of the render (0x14 bytes, at 0xdc5118): the
 // views are drawn in the order of their distance, the farthest first.
 struct RVIEW {
-    int unknown00;
-    int unknown04;
+    OBJECT *obj;                                // +0x00
+    char *part;                                 // +0x04, the part of the model (0x3c bytes)
     int dist;                                   // +0x08
     int unknown0c;
     int unknown10;
@@ -176,9 +176,16 @@ void Unknown523c30(void);                                    // 0x523c30
 void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
-void Unknown525800(int flags);                               // 0x525800
+void AddViewObjects(int flags);                              // 0x525800
+int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
+void MatrixRow3(MATRIX *m, VECTOR *v);                       // 0x55e330 (fixmath.cpp)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+int PointHidden(VECTOR *p, int h);                           // 0x543370 (tiles.cpp)
+void D3DToVec(VECTOR *out, D3DVECTOR *v);                    // 0x55d610 (fixmath.cpp)
 void Unknown524c70(void);                                    // 0x524c70
-void Unknown525c20(OBJECT *objs, int n, int flags, int a);   // 0x525c20
+void AddObjects(OBJECT *objs, int n, int flags, int defflags); // 0x525c20
+int PlayerCanFire(OBJECT *obj);                              // 0x488920 (player.cpp)
+struct WEAPONDEF *WeaponDef(int i);                          // 0x4cab90 (weapon.cpp)
 void DrawFontText2(struct GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6dc0 (render1.h)
 void Unknown5382e0(...);                                     // 0x5382e0 (folded empty function; render1.h)
 void Unknown4fcb70(void *l);                                 // 0x4fcb70 (texcache.cpp; render1.h: int)
@@ -681,17 +688,19 @@ void FindVehicleParts(void)
 // g_d99168 counts them).
 struct RENTRY {
     OBJECT *obj;                                // +0x00
-    int dist;                                   // +0x04
-    int b;                                      // +0x08
-    int unknown0c;
-    int unknown10;
-    int flags;                                  // +0x14, 1: draw it in two passes
+    int frame;                                  // +0x04, g_715ac0
+    int clip;                                   // +0x08, the clip flags
+    short x;                                    // +0x0c, the place in the view
+    short y;                                    // +0x0e
+    int z;                                      // +0x10
+    int flags;                                  // +0x14, 1: draw it in two passes (it has views)
 };
 RENTRY g_RenderList[4000];                                   // 0xdac750
 extern int g_ShadowDetail;                                   // 0x9f20c4
 extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
 // The lowest z of a mesh (MESH +0x28).
 #define MESHMINZ(m) (*(int *)((char *)(m) + 0x28))
+#define MESHMAXZ(m) (*(int *)((char *)(m) + 0x2c))
 
 // 0x523810 (near: retail reads the number of the parts of the type
 // again, and puts the block of the two passes after the loop): draws the objects of the list, with the shadows that fall on
@@ -760,7 +769,7 @@ void DrawRenderList(void)
             if (g_ShadowDetail > 1 && !reflect) {
                 if (FindLitShadows(&obj->pos, r)) {
                     SetBoxLights(&min, &max);
-                    DrawObject(obj, e->dist, e->b);
+                    DrawObject(obj, e->frame, e->clip);
                     DisableFoundLights();
                     ShadowLightsOff();
                     last = pass > 0;
@@ -775,7 +784,7 @@ void DrawRenderList(void)
                             g_HiddenParts = ~(bits & mask) | 1;
                         }
                         GetGClip(&t0, &u0, &v0);
-                        DrawObject(obj, e->dist, e->b);
+                        DrawObject(obj, e->frame, e->clip);
                         GetGClip(&t1, &u1, &v1);
                         g_da0744 += t1 - t0;
                         g_d96910++;
@@ -783,11 +792,11 @@ void DrawRenderList(void)
                     ShadowLightsOn();
                 } else {
                     SetBoxLights(&min, &max);
-                    DrawObject(obj, e->dist, e->b);
+                    DrawObject(obj, e->frame, e->clip);
                 }
             } else {
                 SetBoxLights(&min, &max);
-                DrawObject(obj, e->dist, e->b);
+                DrawObject(obj, e->frame, e->clip);
                 if (reflect)
                     PopGState();
             }
@@ -1093,7 +1102,7 @@ void RenderViews(int a)
     g_RenderScale = (g_Unknown9f20b8 * 0.33f + 0.34f) * (640.0f / g_Viewport.width);
     if (g_ShotFlags)
         g_RenderScale = 4.0f;
-    Unknown525800(0x2000000);
+    AddViewObjects(0x2000000);
     n = g_NumViews;
     for (i = 0; i < n; i++) {
         for (j = 0; j < g_NumViews - 1; j++) {
@@ -1108,13 +1117,13 @@ void RenderViews(int a)
         g_NumViews = 14;
     Unknown524c70();
     if (!a) {
-        Unknown525c20(g_Objects2, g_NumObjects2, 0x2000000, 0);
-        Unknown525c20(g_Objects, g_NumObjects, 0x2000000, 0);
-        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0x2000000, 0);
+        AddObjects(g_Objects2, g_NumObjects2, 0x2000000, 0);
+        AddObjects(g_Objects, g_NumObjects, 0x2000000, 0);
+        AddObjects(g_ObjectsB, g_NumObjectsB, 0x2000000, 0);
     } else {
-        Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
-        Unknown525c20(g_Objects, g_NumObjects, 0, 0);
-        Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+        AddObjects(g_Objects2, g_NumObjects2, 0, 0);
+        AddObjects(g_Objects, g_NumObjects, 0, 0);
+        AddObjects(g_ObjectsB, g_NumObjectsB, 0, 0);
     }
 }
 
@@ -1178,7 +1187,7 @@ void RenderFrame(void)
     g_d99168 = 0;
     g_d99214 = 0;
     g_NumViews = 0;
-    Unknown525800(0);
+    AddViewObjects(0);
     n = g_NumViews;
     for (i = 0; i < n; i++) {
         for (j = 0; j < g_NumViews - 1; j++) {
@@ -1192,9 +1201,9 @@ void RenderFrame(void)
     if (g_NumViews > 14)
         g_NumViews = 14;
     Unknown524c70();
-    Unknown525c20(g_Objects2, g_NumObjects2, 0, 0);
-    Unknown525c20(g_Objects, g_NumObjects, 0, 0);
-    Unknown525c20(g_ObjectsB, g_NumObjectsB, 0, 0);
+    AddObjects(g_Objects2, g_NumObjects2, 0, 0);
+    AddObjects(g_Objects, g_NumObjects, 0, 0);
+    AddObjects(g_ObjectsB, g_NumObjectsB, 0, 0);
     Unknown5382e0();
     FindVisibleScars();
     FindHulls();
@@ -1315,6 +1324,274 @@ void SetObjectBounds(OBJECT *obj)
     OBJINT(obj, 0x274) = RenderSqrt(RenderLenSq(ex, ey, ez)) << 12;
 }
 
+// The soldiers to draw in this frame (g_d99164 counts them).
+RENTRY g_RenderSoldiers[0x1aa];                              // 0xd96960
+#define OBJWEAPON(o) OBJINT(o, 0x178)
+#define OBJWEAPONMODEL(o) OBJINT(o, 0x170)
+#define WEAPONDEFMODEL(d) (*(int *)((char *)(d) + 0xc8))
+
+// 0x525c20: the n objects from objs (with all the flags flags, their types
+// with all the flags defflags) that the camera can see: the soldiers
+// (category 3) into g_RenderSoldiers with the model of their weapon, the
+// other objects (not the buildings) into g_RenderRounds. An object that
+// another object holds is drawn only when that part is drawn. With the
+// flag 0x2000000 (the views) the vehicles of some kinds under the water
+// are not drawn.
+void AddObjects(OBJECT *objs, int n, int flags, int defflags)
+{
+    OBJECT *obj = objs;
+    VECTOR c;
+    VECTOR v;
+    D3DXVECTOR3 eye;
+    MATRIX m;
+    MODEL *model;
+    int test;
+    int r;
+    int clip;
+    int vis;
+    int k;
+    int i;
+    unsigned int *h;
+    OBJECT *o;
+    struct WEAPONDEF *w;
+    int height;
+    unsigned char t;
+
+    c.x = 0;
+    c.y = 0;
+    c.z = 0;
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
+    test = (unsigned)((char)~g_9f371c & 2) >> 1;
+    for (i = n; i > 0; i--, obj++) {
+        if (!obj->used)
+            continue;
+        if (obj->flags & 2)
+            continue;
+        model = obj->model;
+        if (!model)
+            continue;
+        if (flags && (obj->flags & flags) != flags)
+            continue;
+        r = obj->radius;
+        if (abs(obj->pos.x - ((VECTOR *)(g_Camera + 4))->x) > r + g_Sky.fogdist)
+            continue;
+        if (abs(obj->pos.y - ((VECTOR *)(g_Camera + 4))->y) > r + g_Sky.fogdist)
+            continue;
+        if (defflags) {
+            if (!obj->def)
+                continue;
+            if ((obj->def->flags & defflags) != defflags)
+                continue;
+        }
+        if (OBJHELD(obj)) {
+            vis = 0;
+            h = &OBJHELD(obj);
+            for (k = 4; k; k--, h++) {
+                if (*h) {
+                    o = &g_Objects2[*h >> 20];
+                    if (g_ObjectMasks[o - g_Objects2] & (1 << ((*h >> 12) & 0x1f)))
+                        vis = 1;
+                }
+            }
+            if (!vis)
+                continue;
+        }
+        if (obj->def->category == 5)
+            continue;
+        if (obj->def->category == 3) {
+            TransformPoint((MATRIX *)(g_Camera + 0xbc), &obj->pos, &v);
+            if (abs(v.x) >= g_Sky.fogdist + r)
+                continue;
+            clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+            if (clip == 1)
+                continue;
+            if (g_715ac0 <= 0xc000)
+                continue;
+            if (!(flags & 0x2000000)) {
+                if (OBJBYTE(obj, 0x127)) {
+                    OBJBYTE(obj, 0x127)--;
+                } else {
+                    if (test && !PointHidden(&obj->pos, r))
+                        continue;
+                    OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+                }
+            }
+            if (obj == g_PlayerState.player)
+                OBJWEAPONMODEL(obj) = 0;
+            if (OBJWEAPON(obj) && PlayerCanFire(obj) && (w = WeaponDef(OBJWEAPON(obj))) != 0)
+                OBJWEAPONMODEL(obj) = WEAPONDEFMODEL(w);
+            else
+                OBJWEAPONMODEL(obj) = 0;
+            g_RenderSoldiers[g_d99164].obj = obj;
+            g_RenderSoldiers[g_d99164].frame = g_715ac0;
+            g_RenderSoldiers[g_d99164].clip = clip;
+            g_RenderSoldiers[g_d99164].x = (short)(v.x >> 16);
+            g_RenderSoldiers[g_d99164].y = (short)(v.y >> 16);
+            g_RenderSoldiers[g_d99164].z = v.z;
+            g_d99164++;
+            continue;
+        }
+        if (!OBJINT(obj, 0x274))
+            SetObjectBounds(obj);
+        r = OBJINT(obj, 0x274);
+        PlaceMatrix(&m, &obj->place);
+        TransformPoint(&m, (VECTOR *)((char *)obj + 0x268), &c);
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &c, &v);
+        if (abs(v.x) >= g_Sky.fogdist + r)
+            continue;
+        clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+        if (clip == 1)
+            continue;
+        if (!(flags & 0x2000000)) {
+            if (OBJBYTE(obj, 0x127)) {
+                OBJBYTE(obj, 0x127)--;
+            } else {
+                if (test && !PointHidden(&c, r))
+                    continue;
+                OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+            }
+        } else if (obj->def->category == 1) {
+            height = MESHMAXZ(model->mesh) - MESHMINZ(model->mesh);
+            t = OBJBYTE(obj->def, 0x166);
+            if (t == 3 || t == 4) {
+                if (c.z - g_Sky.water < height >> 1)
+                    continue;
+            } else if (t < 5 || t > 8) {
+                if (c.z - g_Sky.water < -height)
+                    continue;
+            }
+        }
+        g_RenderRounds[g_d99214].obj = obj;
+        g_RenderRounds[g_d99214].unknown04 = g_715ac0;
+        g_RenderRounds[g_d99214].clip = clip;
+        g_RenderRounds[g_d99214].x = (short)(v.x >> 16);
+        g_RenderRounds[g_d99214].y = (short)(v.y >> 16);
+        g_RenderRounds[g_d99214].z = v.z;
+        g_d99214++;
+    }
+}
+
+// A part of a model of a building that is a view (a portal): its kind
+// (+0x00: 0 or 1), its centre (+0x04), its radius (+0x10) and the scale
+// of its distance (+0x2c).
+#define VIEWPART_POS(p) ((float *)((p) + 0x04))
+#define VIEWPART_RADIUS(p) (*(float *)((p) + 0x10))
+#define VIEWPART_SCALE(p) (*(float *)((p) + 0x2c))
+
+// 0x525800: the objects of g_Objects2 (with all the flags flags) that the
+// camera can see: into the list of the objects to draw; the buildings
+// (category 5) out of the range of the hidden ones (a random delay of 16
+// to 23 frames before the next test); the views of their models that are
+// near enough into the list of the views.
+void AddViewObjects(int flags)
+{
+    OBJECT *obj = g_Objects2;
+    int n = g_NumObjects2;
+    VECTOR c;
+    VECTOR v;
+    VECTOR w;
+    D3DXVECTOR3 eye;
+    D3DXVECTOR3 p, t;
+    MATRIX m;
+    D3DXMATRIX fm;
+    int test;
+    int dx, dy;
+    int r;
+    int clip;
+    RENTRY *e;
+    RVIEW *rv;
+    char *part;
+    int i, off;
+    float f;
+    float ex, ey, ez;
+
+    c.x = 0;
+    c.y = 0;
+    c.z = 0;
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
+    test = (unsigned)((char)~g_9f371c & 2) >> 1;
+    for (; n > 0; n--, obj++) {
+        if (!obj->used)
+            continue;
+        dx = abs(obj->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        if (dx > obj->radius + g_Sky.fogdist)
+            continue;
+        dy = abs(obj->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        if (dy > obj->radius + g_Sky.fogdist)
+            continue;
+        if (!obj->def)
+            continue;
+        if (flags && (obj->def->flags & flags) != flags)
+            continue;
+        if (obj->def->category != 5)
+            continue;
+        if (!obj->model)
+            continue;
+        if (!OBJINT(obj, 0x274))
+            SetObjectBounds(obj);
+        r = OBJINT(obj, 0x274);
+        PlaceMatrix(&m, &obj->place);
+        TransformPoint(&m, (VECTOR *)((char *)obj + 0x268), &c);
+        TransformPoint((MATRIX *)(g_Camera + 0xbc), &c, &v);
+        if (abs(v.x) >= g_Sky.fogdist + r)
+            continue;
+        clip = ClipSphere((struct VIEW *)g_Camera, &v, r);
+        if (clip == 1)
+            continue;
+        if (!(flags & 0x2000000)) {
+            if (OBJBYTE(obj, 0x127)) {
+                OBJBYTE(obj, 0x127)--;
+            } else {
+                if (test && !PointHidden(&c, r))
+                    continue;
+                OBJBYTE(obj, 0x127) = (RandomD() & 7) + 0x10;
+            }
+        }
+        e = &g_RenderList[g_d99168++];
+        e->obj = obj;
+        e->clip = clip;
+        e->frame = g_715ac0;
+        e->x = (short)(v.x >> 16);
+        e->y = (short)(v.y >> 16);
+        e->z = v.z;
+        e->flags = 0;
+        if (dx >= 0xfa0000 || dy >= 0xfa0000 || g_NumViews >= 0x80)
+            continue;
+        if (!MODELPARTS(obj->model))
+            continue;
+        FPlaceMatrix(&fm, &obj->place);
+        for (i = 0, off = 0; i < MODELNUMPARTS(obj->model); i++, off += 0x3c) {
+            part = MODELPARTS(obj->model) + off;
+            if (*part)
+                e->flags = 1;
+            if (*part != 0 && *part != 1)
+                continue;
+            t.x = fm._31 * VIEWPART_POS(part)[2] + fm._11 * VIEWPART_POS(part)[0] + fm._21 * VIEWPART_POS(part)[1] + fm._41;
+            t.y = fm._32 * VIEWPART_POS(part)[2] + fm._12 * VIEWPART_POS(part)[0] + fm._22 * VIEWPART_POS(part)[1] + fm._42;
+            t.z = fm._33 * VIEWPART_POS(part)[2] + fm._13 * VIEWPART_POS(part)[0] + fm._23 * VIEWPART_POS(part)[1] + fm._43;
+            p = t;
+            D3DToVec(&w, &p);
+            TransformPoint((MATRIX *)(g_Camera + 0xbc), &w, &w);
+            if (ClipSphere((struct VIEW *)g_Camera, &w, (int)(VIEWPART_RADIUS(part) * 65536.0f)) == 1)
+                continue;
+            ex = p.x - eye.x;
+            ey = p.y - eye.y;
+            ez = p.z - eye.z;
+            f = VIEWPART_RADIUS(part) * VIEWPART_RADIUS(part) / (ez * ez + ey * ey + ex * ex);
+            if (f > 0.01f) {
+                rv = &g_Views[g_NumViews];
+                rv->obj = obj;
+                rv->part = part;
+                rv->dist = (int)(f * VIEWPART_SCALE(part) * 16777216.0f);
+                rv->unknown0c = 0;
+                rv->unknown10 = 0;
+                if (++g_NumViews >= 0x80)
+                    break;
+            }
+        }
+    }
+}
+
 // 0x526060
 void ClearRenderItems(void)
 {
@@ -1366,7 +1643,6 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
 }
 
 extern "C" {
-int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 EFFECT *SpawnEffect(OBJECT *owner, EFFECTPARAMS *params, VECTOR *pos, int effect); // 0x55c0e0 (ptlfiles.cpp)
