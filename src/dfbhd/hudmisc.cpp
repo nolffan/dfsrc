@@ -54,7 +54,7 @@ void FlushHudPrims(void)
 }
 
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
 
 // 0x506c20: the colour of a flag or a base of the game types 7 and 8 on
@@ -66,7 +66,7 @@ int FlagColor(OBJECT *obj, int *kind, DWORD *color)
 {
     int type;
 
-    if (!g_IsServer || (obj->flags & 2))
+    if (!g_Multiplayer || (obj->flags & 2))
         return 0;
     if (g_GameType < 7 || g_GameType > 8)
         return 0;
@@ -532,7 +532,7 @@ void DrawTeamText(void)
     x = g_TeamTextX;
     y = g_TeamTextY;
     ViewPoint(&g_Viewport, &x, &y);
-    if (!g_GameType || g_GameType == 4 || g_GameType == 9 || !g_IsServer)
+    if (!g_GameType || g_GameType == 4 || g_GameType == 9 || !g_Multiplayer)
         return;
     switch (g_HudTeam) {
     case 0:

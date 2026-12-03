@@ -26,18 +26,18 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_9f2198;                                         // 0x9f2198
+extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
-extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_9f25a4;                                         // 0x9f25a4
-extern int g_9f2110;                                         // 0x9f2110
 extern int g_9f210c;                                         // 0x9f210c
+extern int g_9f2110;                                         // 0x9f2110
 extern int g_9f20dc;                                         // 0x9f20dc
-extern int g_9f20f0;                                         // 0x9f20f0
+extern int g_JoyOn;                                          // 0x9f20f0
 extern int g_9f2114;                                         // 0x9f2114
 extern int g_9f20e0;                                         // 0x9f20e0
-extern int g_9f20f4;                                         // 0x9f20f4
+extern int g_InvertAxis1;                                    // 0x9f20f4
 extern int g_9f20f8;                                         // 0x9f20f8
 extern int g_9f2100;                                         // 0x9f2100
 extern char g_9f2f0d;                                        // 0x9f2f0d
@@ -117,7 +117,7 @@ void menus_Start(void)
     STRINGPRIM *nothing;
 
     g_a35580 = 0;
-    g_a03388 = 0;
+    g_Menus.unknown = 0;
     g_af65550 = 0;
     g_a35378 = 0;
     if (!g_a34708)
@@ -164,8 +164,8 @@ void menus_Start(void)
         sprintf(g_SearchStat, "%s %s", status->text, nothing->text);
     menus_Unknown4e92a0();
     if (g_a34714) {
-        g_a0338c = g_a34718;
-        screen_Open(g_Screens0[g_a34718], 0);
+        g_Menus.top = g_a34718;
+        screen_Open(g_Menus.rec[g_a34718].next, 0);
         g_a34714 = 0;
     } else {
         screen_Open("Startup", 0);
@@ -183,7 +183,7 @@ int menus_Pump(void)
         return 1;
     if (g_a11728 && credits_Unknown4d6eb0())
         return 1;
-    if (g_a03388 == 1)
+    if (g_Menus.unknown == 1)
         return 1;
     return g_a35580 == 1;
 }
@@ -231,7 +231,7 @@ void menus_LoadMenu(char *file, void (*init)(void))
     RECT r;
 
     g_a35580 = 0;
-    g_a03388 = 0;
+    g_Menus.unknown = 0;
     g_af65550 = 0;
     g_a35378 = 0;
     mnu_Init(g_ScreenW, g_ScreenH);
@@ -339,7 +339,7 @@ void menus_accept(BUTTONPRIM *b, int state)
 void menus_exit(BUTTONPRIM *b, int state)
 {
     if (state) {
-        g_a03388 = 1;
+        g_Menus.unknown = 1;
         SetGameMenu(NULL);
     }
 }
@@ -566,15 +566,15 @@ void loadgame_play(BUTTONPRIM *b, int state)
             g_Multiplayer = 0;
             g_Replay = 1;
             g_9f2194 = 1;
-            g_9f2198 = 1;
+            g_MaxPlayers = 1;
             g_9f21a0 = 1;
-            g_9f21a4 = 2;
+            g_GameType = 2;
             g_9f52bc = 0;
             Unknown4b8fb0();
             if (g_Multiplayer == 0)
                 ApplyServerOptions();
             SetGameMenu("Game Loop");
-            g_a03388 = 1;
+            g_Menus.unknown = 1;
         }
     }
 }
@@ -587,8 +587,8 @@ void SetGameOptions(void)
 {
     g_9f25a4 = g_Options.player_index;
     g_9f218c = g_Options.mp_service;
-    g_9f2110 = g_Options.AltLock;
-    g_9f210c = g_Options.AltLockType;
+    g_9f210c = g_Options.AltLock;
+    g_9f2110 = g_Options.AltLockType;
     if (!g_Multiplayer)
         g_9f2194 = 1;
     else if (!g_Replay)
@@ -596,13 +596,13 @@ void SetGameOptions(void)
     else
         g_9f2194 = g_Options.dedicated == 0;
     g_9f20dc = g_Pilot->unknown23f4;
-    g_9f20f0 = g_Pilot->unknown2400;
+    g_JoyOn = g_Pilot->unknown2400;
     if (g_Pilot->unknown2400 && g_Pilot->unknown240c)
         g_9f2114 = 1;
     else
         g_9f2114 = 0;
     g_9f20e0 = g_Pilot->unknown23fc;
-    g_9f20f4 = g_Pilot->unknown2404;
+    g_InvertAxis1 = g_Pilot->unknown2404;
     g_9f20f8 = g_Pilot->unknown2408;
     g_9f2100 = g_Pilot->unknown2418;
     g_9f2f0d = 0;
@@ -1018,10 +1018,10 @@ void starthosting(BUTTONPRIM *b, int state)
     g_9f2194 = !g_Options.dedicated;
     Unknown4b8fb0();
     g_Pilot = &g_Players[g_Options.player_index];
-    g_9f21a4 = g_Options.mp_gametype;
-    g_9f2198 = g_Options.maxplayers;
+    g_GameType = g_Options.mp_gametype;
+    g_MaxPlayers = g_Options.maxplayers;
     if (!g_9f2194)
-        g_9f2198++;
+        g_MaxPlayers++;
     strcpy(g_9f1f62, g_Saves[g_a348d0].name);
     g_9f1fc4 = g_Saves[g_a348d0].valid;
     NameListNew(g_NumSaves);
@@ -1039,7 +1039,7 @@ void starthosting(BUTTONPRIM *b, int state)
         fclose(f);
     }
     g_aa7a48 = 0;
-    g_a34718 = g_a0338c;
+    g_a34718 = g_Menus.top;
     change_screen(b, 1);
 }
 
@@ -1064,7 +1064,7 @@ int Unknown4de010(char *name)
     fclose(f);
     if (!g_Multiplayer || !g_Replay || g_9f2194)
         return 0;
-    g_a0338c = 0;
+    g_Menus.top = 0;
     NameListNew(g_NumSaves);
     for (i = 0; i < g_NumSaves; i++)
         NameListAdd(g_Saves[i].name, g_Saves[i].valid);
@@ -1298,8 +1298,8 @@ void menus_StopNetwork(void)
     g_9f218c = g_Options.mp_service;
     g_Replay = 0;
     g_9f2194 = 0;
-    g_9f2198 = 0;
-    g_9f21a4 = 0;
+    g_MaxPlayers = 0;
+    g_GameType = 0;
     ServerShutdown();
     CloseClient();
     g_NetAPI.Leave();

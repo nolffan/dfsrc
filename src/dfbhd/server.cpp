@@ -234,11 +234,10 @@ extern CLock g_ServerLock;                                   // 0x9eaad0
 extern CLock g_ServerLock2;                                  // 0x9ea7b8
 extern "C" char g_Session[0xb0];                                 // 0x9fb150
 extern int g_9f217c;                                         // 0x9f217c
-extern int g_9f2198;                                         // 0x9f2198
+extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21b4;                                         // 0x9f21b4
 extern int g_9f21b8;                                         // 0x9f21b8
 extern int g_9f219c;                                         // 0x9f219c
-extern int g_9f21a4;                                         // 0x9f21a4
 extern int g_9f21a8;                                         // 0x9f21a8
 extern int g_9f21ac;                                         // 0x9f21ac
 extern int g_9f21bc;                                         // 0x9f21bc
@@ -1425,7 +1424,7 @@ int BuildPlayerPlace(char *buf, int size, int n, SVRPLAYER *pl)
         PutInt(p, end, pl->unknownada7c[3]);
         PutChar(p, end, g_9f217c);
         PutChar(p, end, (char)pl->id);
-        count = g_9f2198;
+        count = g_MaxPlayers;
         if (count > g_Server->count)
             count = g_Server->count;
         PutChar(p, end, count);
@@ -1512,7 +1511,7 @@ int BuildSettings(char *buf, int size)
     PutInt(p, end, g_9f21b4);
     PutInt(p, end, g_9f21b8);
     PutInt(p, end, g_9f219c);
-    PutInt(p, end, g_9f21a4);
+    PutInt(p, end, g_GameType);
     PutInt(p, end, g_9f21a8);
     PutInt(p, end, g_9f21ac);
     PutInt(p, end, g_9f21bc);
@@ -2321,7 +2320,6 @@ int BuildPlayerStatus(char *buf, int size, SVRPLAYER *pl)
     return p - buf;
 }
 
-extern int g_Network;                                        // 0x9f2194 (credits.cpp)
 
 // Writes the number of the object obj (-1: none) at q.
 static inline void PutObjNumber(char *q, OBJECT *obj)
@@ -2368,7 +2366,7 @@ int BuildState(char *buf, int size, SVRPLAYER *pl, int a)
             for (n = count; n > 0; n--, other++) {
                 if (!other->used || !other->obj)
                     continue;
-                if (other->bot && !g_Network)
+                if (other->bot && !g_9f2194)
                     continue;
                 if (other->unknownade09 && other->unknownaee24)
                     continue;

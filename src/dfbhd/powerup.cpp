@@ -56,7 +56,7 @@ typedef int (*POWERUPFN)(ACTION *action, OBJECT *obj, OBJECT *taker);
 
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_Replay;                                         // 0x9f2190
-extern int g_SoundBank;                                      // 0xa021a8
+extern int g_a021a8;                                      // 0xa021a8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_ObjectsB;                                   // 0x715904, the static things
@@ -218,8 +218,8 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         health = taker->health;
         HealObject(taker);
         if (health == taker->health) {
-            if (taker == g_PlayerState.player && AddTimedSound(g_SoundBank, 0xba))
-                PlaySound2(g_SoundBank, &g_PlayerState.player->pos);
+            if (taker == g_PlayerState.player && AddTimedSound(g_a021a8, 0xba))
+                PlaySound2(g_a021a8, &g_PlayerState.player->pos);
             return 0;
         }
     } else if (p->health > 0) {
@@ -228,8 +228,8 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
         if (health < taker->health)
             taker->health = health + (short)p->health;
         else {
-            if (taker == g_PlayerState.player && AddTimedSound(g_SoundBank, 0xba))
-                PlaySound2(g_SoundBank, &g_PlayerState.player->pos);
+            if (taker == g_PlayerState.player && AddTimedSound(g_a021a8, 0xba))
+                PlaySound2(g_a021a8, &g_PlayerState.player->pos);
             return 0;
         }
     }

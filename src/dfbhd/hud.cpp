@@ -292,7 +292,7 @@ extern "C" {
 char *GameText(char *section, char *key);                    // 0x4b4dc0 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 }
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 
 extern DWORD g_HudColor;                                     // 0x64b5fc
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
@@ -517,7 +517,7 @@ void DrawHudItems(int a)
             DrawHudQuad(g_CarryX, g_CarryY, tex->width, tex->height, tex->width, tex->height, tex->mat, g_FlagColor);
     }
     DrawHelpKey();
-    if (g_HudItemOn[22] && g_IsServer && g_ReplayTime >= 0) {
+    if (g_HudItemOn[22] && g_Multiplayer && g_ReplayTime >= 0) {
         s = g_ReplayTime / 62;
         m = s / 60;
         sprintf(text, "%s %i:%02i:%02i", MenuText("Overlays", "STROVER50"), m / 60, m % 60, s % 60);
@@ -550,7 +550,7 @@ void WaypointName(OBJECT *obj, char **name)
     n = obj->unknown164;
     *name = 0;
     key[0] = 0;
-    if (g_IsServer) {
+    if (g_Multiplayer) {
         n++;
         if (obj->def) {
             if (obj->def->flags & 0x80000)

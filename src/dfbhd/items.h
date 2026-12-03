@@ -46,7 +46,7 @@ void Unknown5432e0(int x, int y, int n);                     // 0x5432e0
 void *FindSoundSet(char *name, void *bank);                  // 0x562a40 (sndtrig.c)
 }
 
-extern char g_GameSounds[];                                  // 0x9fb900, the sound bank of the game
-extern int g_Server9f2190;                                   // 0x9f2190
+extern char g_SoundBank[];                                  // 0x9fb900, the sound bank of the game
+extern int g_Replay;                                         // 0x9f2190
 
 #endif

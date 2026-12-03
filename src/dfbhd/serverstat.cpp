@@ -12,7 +12,7 @@
 #include "game.h"
 #include "server.h"
 
-extern int g_9f21a4;                                         // 0x9f21a4, the kind of the game
+extern int g_GameType;                                       // 0x9f21a4, the kind of the game
 extern SVRTEAM g_Teams[70];                                  // 0x9e06b8
 extern char *g_PuntReasons[];                                // 0x63df3c
 
@@ -150,8 +150,8 @@ void ServerTeamKill(OBJECT *obj, OBJECT *src)
     *p++ = 0;
     g_ServerMsg.len = p - g_ServerMsg.data;
     ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-    ScoreEvent(g_9f21a4, src, 5, 0, 0);
-    ScoreEvent(g_9f21a4, obj, 6, 0, 0);
+    ScoreEvent(g_GameType, src, 5, 0, 0);
+    ScoreEvent(g_GameType, obj, 6, 0, 0);
     OBJ_FIELD(obj, PLACE, 0x24c) = obj->place;
     OBJ_FIELD(obj, int, 0x254) += 0x4000;
     OBJ_FIELD(obj, short, 0x264) = OBJINDEX(src);
@@ -252,7 +252,7 @@ void CountTeams(void)
     SVRTEAM *t;
     int i;
 
-    if (!g_9f21a4 || g_9f21a4 == 4 || g_9f21a4 == 9)
+    if (!g_GameType || g_GameType == 4 || g_GameType == 9)
         return;
     for (i = 70, t = g_Teams; i; i--, t++)
         t->count = 0;

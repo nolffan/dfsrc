@@ -1340,7 +1340,7 @@ void menus_SetVideo(void)
     }
     g_a34708 = 0;
     g_a34714 = 1;
-    g_a34718 = g_a0338c;
+    g_a34718 = g_Menus.top;
     menus_Start();
 }
 

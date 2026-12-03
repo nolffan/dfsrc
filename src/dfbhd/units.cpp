@@ -152,7 +152,7 @@ void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 
 extern int g_Replay;                                         // 0x9f2190
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_GameType;                                       // 0x9f21a4
 extern CLINKS g_ServerLinks;                                 // 0x9e4728
 int g_UnitIds;                                               // 0x9ed6ac
 
@@ -239,15 +239,15 @@ void UnitScore(OBJECT *obj, OBJECT *soldier)
 {
     SVRPLAYER *pl;
 
-    if (!obj || !soldier || !g_Multiplayer || !g_9f21a4 || g_9f21a4 == 4 || g_9f21a4 == 9)
+    if (!obj || !soldier || !g_Multiplayer || !g_GameType || g_GameType == 4 || g_GameType == 9)
         return;
     pl = FindPlayer(soldier);
     if (!pl)
         return;
     if (!obj->side)
-        ScoreEvent(g_9f21a4, soldier, 7, 0, 0);
+        ScoreEvent(g_GameType, soldier, 7, 0, 0);
     else
-        ScoreEvent(g_9f21a4, soldier, 8, 0, 0);
+        ScoreEvent(g_GameType, soldier, 8, 0, 0);
 }
 
 // 0x4b1aa0: adds the soldier obj to the unit.

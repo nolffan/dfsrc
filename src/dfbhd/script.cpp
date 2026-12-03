@@ -206,7 +206,7 @@ extern FACESTATE g_Faces[];                                  // 0xb63e10
 extern int g_Quake;                                          // 0xb635bc
 extern int g_Flash;                                          // 0xb635c8
 extern int g_FarFlash;                                       // 0xb635cc
-extern int g_SoundsOn;                                       // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_DialogVolume;                                   // 0x9f2138
 extern LISTENER g_Listener;                                  // 0x9fbaa0
 extern OBJECT *g_NearObject;                                 // 0x9d7b30
@@ -249,7 +249,7 @@ unsigned int *g_ScriptEnd;                                   // 0x9d84b0
 int g_Unknown9d9d70;                                         // 0x9d9d70
 int g_Unknown9d9d94;                                         // 0x9d9d94
 extern char g_MissionName[];                                 // 0x9f1f62
-extern int g_GameType;                                       // 0x9f3704
+extern int g_GameState;                                      // 0x9f3704
 int g_Unknown9d84a8;                                         // 0x9d84a8
 int g_ScriptResult;                                          // 0x9d9d88
 int g_SpeechRange;                                           // 0x9d7b38
@@ -987,7 +987,7 @@ int ScSS2SSN(int *sound, int *id)
             goto found;
     return 1;
 found:
-    if (g_SoundsOn)
+    if (g_9f2194)
         PlaySound3(*sound, &obj->pos, obj);
     return 0;
 }
@@ -995,7 +995,7 @@ found:
 // 0x495450: "sound sound range volume"
 int ScSound(int *sound, int *range, int *volume)
 {
-    if (g_SoundsOn)
+    if (g_9f2194)
         Unknown4be350(*sound, *range << 16, *volume);
     return 0;
 }
@@ -1970,7 +1970,7 @@ int ScriptInit(void)
     g_Unknown9d7b48 = g_ScriptLine;
     memset(g_ScriptState.vars, 0, sizeof(g_ScriptState.vars));
     memset(g_ScriptState.times, -1, sizeof(g_ScriptState.times));
-    if (g_GameType != 8)
+    if (g_GameState != 8)
         memset(g_ScriptState.gvars, 0, sizeof(g_ScriptState.gvars));
     g_ForceAnim = 0;
     g_ScriptPaused = 0;

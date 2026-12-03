@@ -76,7 +76,7 @@ extern char g_RecExtra[0x14];                                // 0x8723a4
 extern char g_PlayerName[];                                  // 0x9f1f28
 extern int g_Player9f1f38;                                   // 0x9f1f38
 extern int g_Player9f1f3c;                                   // 0x9f1f3c
-extern char g_PlayerName2[];                                 // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_Player9f2148;                                   // 0x9f2148
 extern int g_Player9f2468;                                   // 0x9f2468
 
@@ -391,7 +391,7 @@ void ReadPlayerRec(char *name)
         strcpy(g_PlayerName, rec.name);
         g_Player9f1f38 = rec.unknown10;
         g_Player9f1f3c = rec.unknown14;
-        strcpy(g_PlayerName2, rec.name2);
+        strcpy(g_9f1f62, rec.name2);
         g_Player9f2468 = rec.unknown3c;
         g_Player9f2148 = rec.unknown40;
         g_PlayerRec872368 = 0;
@@ -406,7 +406,7 @@ void WritePlayerRec(void)
     strcpy(rec.name, g_PlayerName);
     rec.unknown10 = g_Player9f1f38;
     rec.unknown14 = g_Player9f1f3c;
-    strcpy(rec.name2, g_PlayerName2);
+    strcpy(rec.name2, g_9f1f62);
     rec.unknown3c = g_Player9f2468;
     rec.unknown40 = g_Player9f2148;
     fwrite(&rec, sizeof(rec), 1, g_RecOut);

@@ -85,7 +85,7 @@ struct WEAPONDEF {
 };
 #define WDEF(w, o) (*(int *)((char *)(w) + (o)))
 
-extern int g_9f2150;                                         // 0x9f2150, the game type
+extern unsigned char g_9f2150;                               // 0x9f2150, the character; here read as an int
 extern "C" {
 WEAPONDEF *FindWeaponByName(char *name);                     // 0x4cad00 (weapon.cpp)
 int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
@@ -187,12 +187,12 @@ extern int g_Version;                                        // 0x625530
 extern int g_65dcb0;                                         // 0x65dcb0
 extern CUnknown7f0c20 g_7f0c20;                              // 0x7f0c20
 extern int g_7f2c28;                                         // 0x7f2c28
-extern char g_MapName[];                                     // 0x95bb00
-extern char g_PlayerName[];                                  // 0x95d3f8
+extern char g_95bb00[];                                      // 0x95bb00
+extern char g_95d3f8[];                                      // 0x95d3f8
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_ReplayLevelOn;                                  // 0x9f2194
-extern int g_ReplayLevel;                                    // 0x9f2198
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_Quit;                                           // 0x9f369c
 extern int g_Abort;                                          // 0x9f36a0
 extern int g_9f3710;                                         // 0x9f3710
@@ -243,8 +243,8 @@ void ClientReplayLevel(void)
 {
     int n;
 
-    if (g_Replay && g_ReplayLevelOn) {
-        n = g_ReplayLevel;
+    if (g_Replay && g_9f2194) {
+        n = g_MaxPlayers;
         if (n > 0x33)
             n = 0x33;
         g_7c7235 = n;
@@ -353,8 +353,8 @@ void ClientJoin(int unknown)
     g_Join.unknown1c = Unknown44dbe0();
     g_Join.unknown20 = Unknown44dbe0();
     g_Join.unknown24 = Unknown44dbe0();
-    StrCopy(g_Join.name, g_MapName, 8);
-    StrCopy(g_Join.player, g_PlayerName, 0x20);
+    StrCopy(g_Join.name, g_95bb00, 8);
+    StrCopy(g_Join.player, g_95d3f8, 0x20);
     g_ClientJoined = 0;
     sys_Pump();
     g_ClientTime1 = GetTickCount();
@@ -624,7 +624,7 @@ void SendLoadout(char id, char *list)
     if (!list)
         return;
     if (g_Multiplayer) {
-        switch (g_9f2150) {
+        switch (*(int *)&g_9f2150) {
         case 5:
         case 9:
             mask = 1;

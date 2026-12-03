@@ -7,6 +7,93 @@
 #include <string.h>
 #include "game.h"
 
+// The .bss of this object (0x9e4798..0x9f22a8, the table of the
+// translation units). Most of it is the state of the game and its
+// settings. The size of an array that no code reads to its end comes from
+// the address of the next global; it is not known.
+int g_LossIn;                                                // 0x9ed624, the percentage of the lost messages (netmsg.cpp)
+int g_LossOut;                                               // 0x9ed628
+int g_CheckTurn;                                             // 0x9ed62c (server.cpp)
+int g_DoorNext;                                              // 0x9ed648 (psp.cpp)
+char g_ServerName[0x20];                                     // 0x9ed6b8 (gameloop.cpp)
+int g_ShotNumber;                                            // 0x9ed6d8
+char g_StateData3[0x800];                                    // 0x9ed6dc (netmsg.cpp)
+int g_LoadLines;                                             // 0x9ededc (gameloop.cpp)
+char g_ServerMission[0x40];                                  // 0x9edee0
+// 0x9f1f28..0x9f325c: one block of 0x1334 bytes that autores.bin keeps
+// (mnumain.cpp). It continues in gameloop.cpp's .bss: thus it is not
+// one structure here.
+char g_PlayerName[0x10];                                     // 0x9f1f28 (chardefs.cpp, mnumain.cpp)
+int g_Player9f1f38;                                          // 0x9f1f38 (chardefs.cpp)
+int g_Player9f1f3c;                                          // 0x9f1f3c
+char g_9f1f62[0x62];                                         // 0x9f1f62, the name of the mission or the map
+int g_9f1fc4;                                                // 0x9f1fc4
+char g_Unknown9f1fe8[0x20];                                  // 0x9f1fe8
+char g_SessionName[0x20];                                    // 0x9f2008
+char g_9f2028[0x74];                                         // 0x9f2028, the password of the game; size not known
+int g_Unknown9f209c;                                         // 0x9f209c (gameloop.cpp)
+int g_Unknown9f20a0;                                         // 0x9f20a0
+int g_Unknown9f20b4;                                         // 0x9f20b4 (polytrnmp.cpp, tiles.cpp)
+int g_Unknown9f20b8;                                         // 0x9f20b8, a detail setting (hull.cpp, render.cpp)
+int g_Detail;                                                // 0x9f20c0 (render.cpp)
+int g_ShadowDetail;                                          // 0x9f20c4 (bms.cpp, shadow.cpp, tiles.cpp)
+int g_Unknown9f20c8;                                         // 0x9f20c8, the detail of the particles (cinema.cpp)
+int g_TerrainHigh;                                           // 0x9f20d0 (tiles.cpp)
+int g_9f20dc;                                                // 0x9f20dc (mnumain.cpp)
+int g_9f20e0;                                                // 0x9f20e0
+int g_JoyOn;                                                 // 0x9f20f0 (pilot.h)
+int g_InvertAxis1;                                           // 0x9f20f4
+int g_9f20f8;                                                // 0x9f20f8 (mnumain.cpp)
+int g_InvertAxis2;                                           // 0x9f20fc
+int g_9f2100;                                                // 0x9f2100 (mnumain.cpp)
+int g_InvertAxis3;                                           // 0x9f2104
+int g_9f210c;                                                // 0x9f210c (mnumain.cpp)
+int g_9f2110;                                                // 0x9f2110
+int g_9f2114;                                                // 0x9f2114
+int g_ApiRegistered;                                         // 0x9f2118 (startup.h)
+int g_Unknown9f211c;                                         // 0x9f211c (gameloop.cpp)
+int g_Unknown9f2124;                                         // 0x9f2124, a bit number (hud.cpp)
+int g_9f2128;                                                // 0x9f2128 (shaders.cpp)
+int g_9f212c;                                                // 0x9f212c
+int g_DialogVolume;                                          // 0x9f2138 (dbf.cpp)
+int g_SoundVolume;                                           // 0x9f213c
+int g_Player9f2148;                                          // 0x9f2148 (chardefs.cpp)
+unsigned char g_9f2150;                                      // 0x9f2150, the character (gameloop.cpp; client.cpp reads an int)
+int g_OptionNoFlags;                                         // 0x9f2154 (client.cpp, srvgame.cpp)
+int g_OptionNoRecoil;                                        // 0x9f2158
+int g_OptionNoXhair;                                         // 0x9f215c
+int g_OptionNoScope;                                         // 0x9f2160
+int g_9f2170;                                                // 0x9f2170 (helicopter.cpp)
+int g_9f217c;                                                // 0x9f217c, -1: easy, 1: hard
+int g_AutoReload;                                            // 0x9f2184 (weapon.cpp)
+int g_Multiplayer;                                           // 0x9f2188
+int g_9f218c;                                                // 0x9f218c, 1: the server
+int g_Replay;                                                // 0x9f2190
+int g_9f2194;                                                // 0x9f2194, 0: a dedicated server; also the sounds are on
+int g_MaxPlayers;                                            // 0x9f2198
+int g_9f219c;                                                // 0x9f219c, the kind of the session
+int g_9f21a0;                                                // 0x9f21a0
+int g_GameType;                                              // 0x9f21a4
+int g_9f21a8;                                                // 0x9f21a8 (server.cpp)
+int g_9f21ac;                                                // 0x9f21ac
+int g_9f21b4;                                                // 0x9f21b4
+int g_9f21b8;                                                // 0x9f21b8
+int g_9f21bc;                                                // 0x9f21bc
+int g_9f21c0;                                                // 0x9f21c0 (clientovr.cpp)
+int g_9f21d0;                                                // 0x9f21d0, the time of the game (minutes)
+int g_9f21d4;                                                // 0x9f21d4
+int g_9f21d8;                                                // 0x9f21d8
+int g_FlagReturn;                                            // 0x9f21e4 (objtype.cpp, savegame.cpp)
+char g_9f21e8;                                               // 0x9f21e8 (srvgame.cpp)
+int g_9f21f8;                                                // 0x9f21f8, the PUBPCID check is on
+int g_MinPing;                                               // 0x9f220c (server.cpp)
+int g_MinPingOn;                                             // 0x9f2210
+int g_MaxPing;                                               // 0x9f2214
+int g_MaxPingOn;                                             // 0x9f2218
+int g_DirtyLevel;                                            // 0x9f221c (clientcmd.cpp, clientovr.cpp)
+int g_DirtyMode;                                             // 0x9f2220, 0: PRE, 1: POST
+char g_CustomText[0x80];                                     // 0x9f2224 (gameloop.cpp); size not known (0x84 to the end of the .bss)
+
 // 0x4c54c0: the constructor.
 CLINKS::CLINKS()
 {

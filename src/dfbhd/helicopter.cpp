@@ -67,7 +67,7 @@ extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 extern unsigned int g_GameTime;                              // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
@@ -583,7 +583,7 @@ void HeliNextTarget(OBJECT *obj)
             g_SendFlags = 0xc;
             ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
         }
-    } else if (g_ReplayLevelOn && obj == g_Player) {
+    } else if (g_9f2194 && obj == g_Player) {
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1);
         if (g_Msg.len > 0)
             NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
@@ -605,7 +605,7 @@ void ClearKills(OBJECT *obj)
                 g_SendFlags = 0xc;
                 ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
             }
-        } else if (g_ReplayLevelOn && obj == g_Player) {
+        } else if (g_9f2194 && obj == g_Player) {
             if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 1)) > 0)
                 NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
         }

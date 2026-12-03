@@ -111,7 +111,7 @@ struct CLIENTCLOCK {
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_Poof;                                           // 0x7c724c
@@ -217,7 +217,7 @@ void CNetIcon::Draw()
     int h;
     int f;
 
-    if (g_Multiplayer && g_ReplayLevelOn && (t = tex) != 0 && (a = alpha) != 0) {
+    if (g_Multiplayer && g_9f2194 && (t = tex) != 0 && (a = alpha) != 0) {
         x = (int)(10.0f * (g_Sys.screenW * 0.0015625f));
         y = (int)(20.0f * (g_Sys.screenH * 0.00208333333f));
         w = (g_Sys.screenW << 5) / 800;

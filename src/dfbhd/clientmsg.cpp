@@ -422,7 +422,7 @@ extern int g_GameType;                                       // 0x9f21a4
 
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_ClientLevel;                                    // 0x71f4c8
-extern char g_ServerName[];                                  // 0x7c6524
+extern char g_7c6524[];                                      // 0x7c6524
 extern int g_ClientJoined;                                   // 0x7c71c8
 extern unsigned char g_7c7234;                                    // 0x7c7234
 extern char g_7c7235;                                        // 0x7c7235
@@ -431,23 +431,22 @@ extern int g_96c42c;                                         // 0x96c42c
 extern char g_96c4b0;                                        // 0x96c4b0
 extern char g_96c4b1;                                        // 0x96c4b1
 extern int g_96c4c8;                                         // 0x96c4c8
-extern char g_PlayerName2[];                                 // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_9f217c;                                         // 0x9f217c
 extern int g_Replay;                                         // 0x9f2190
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_ReportColor2;                                   // 0x9f3674
 extern int g_9f36c0;                                         // 0x9f36c0
 extern int g_GameScreen;                                     // 0x9f3704
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_ReplayTime;                                     // 0x9f3740
 extern int g_MissionsOver;                                   // 0x9f52bc
-extern char g_SoundCache[];                                  // 0x9fb900
+extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_SoundDenied;                                    // 0xa021cc
 extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
 extern char *g_a34828;                                       // 0xa34828
 extern int g_71f4c8;                                         // 0x71f4c8
-extern int g_9f2190;                                         // 0x9f2190
 extern int g_7c723c;                                         // 0x7c723c, the ping time
 extern int g_7c7250, g_7c7254;                               // 0x7c7250, 0x7c7254
 extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244
@@ -598,8 +597,8 @@ void MsgPlayerNames(int from, char *msg)
         if (g_ClientLevel < 1)
             g_ClientLevel = 1;
         name2 = msg + strlen(msg) + 1;
-        strcpy(g_ServerName, msg);
-        strcpy(g_PlayerName2, name2);
+        strcpy(g_7c6524, msg);
+        strcpy(g_9f1f62, name2);
     }
 }
 
@@ -613,7 +612,7 @@ void MsgEmote(int from, unsigned char *msg)
     int *anims;
     void *snd;
 
-    if (g_ReplayLevelOn) {
+    if (g_9f2194) {
         emote = MSGREAD(msg, unsigned char);
         id = MSGREAD(msg, unsigned char);
         MSGTRACE(msg);
@@ -625,7 +624,7 @@ void MsgEmote(int from, unsigned char *msg)
                 OBJF(obj, int, 0x164) = emote + 0x14;
                 OBJF(obj, int, 0x160) = 0;
             }
-            snd = (void *)FindSoundSet(name, g_SoundCache);
+            snd = (void *)FindSoundSet(name, g_SoundBank);
             PlayEffect(snd, obj);
         }
     }
@@ -675,7 +674,7 @@ void MsgCarried(int from, char *msg)
 
     if (!def || (def->kind != 0xffb && def->kind != 0xffd && def->kind != 0xfff))
         return;
-    if (!g_9f2190) {
+    if (!g_Replay) {
         moved = obj->pos.x != x || obj->pos.y != y || obj->pos.z != z;
         obj->flags = (obj->flags & ~0xff) | flags;
         obj->pos.x = x;
@@ -837,7 +836,7 @@ void MsgSoundName(int from, char *msg)
     int x, y, z;
     int sound;
 
-    if (g_ReplayLevelOn) {
+    if (g_9f2194) {
         p = msg;
         kind = MSGREAD(p, char);
         MSGTRACE(p);
@@ -856,7 +855,7 @@ void MsgSoundName(int from, char *msg)
             y = 0;
             z = 0;
         }
-        sound = FindSoundSet(name, g_SoundCache);
+        sound = FindSoundSet(name, g_SoundBank);
         if (sound) {
             if (kind == 0)
                 PlayMenuSound(sound);
@@ -1219,7 +1218,7 @@ void MsgObjSide2(int from, char *msg)
 
     p++;
     MSGTRACE(p);
-    if (!g_9f2190)
+    if (!g_Replay)
         obj->side = p[-1];
     if (obj->flags & 1) {
         q = g_Msg.data;
@@ -1240,7 +1239,7 @@ void MsgObjSide(int from, short *msg)
 
     p++;
     MSGTRACE(p);
-    if (!g_9f2190)
+    if (!g_Replay)
         g_Objects[o].side = p[-1];
     q = (short *)g_Msg.data;
     *q++ = id + 1;
@@ -1469,7 +1468,7 @@ void MsgRemoveObjects(int from, char *msg, int len)
     int id;
     PLAYER *pl;
 
-    if (!g_9f2190) {
+    if (!g_Replay) {
         p = msg;
         end = msg + len;
         if (end - p > 0) do {
@@ -1558,7 +1557,7 @@ void MsgSessionPart(int from, char *msg, int len)
     }
     g_Unknown71e4c0 = 1;
     StrCopy(g_SessionName, g_Session.name, 0x20);
-    StrCopy(g_PlayerName2, g_Session.unknown50, 0x20);
+    StrCopy(g_9f1f62, g_Session.unknown50, 0x20);
     StrCopy(g_Unknown9f1fe8, g_Session.unknown70, 0x20);
 }
 
@@ -1985,7 +1984,7 @@ int BuildNearList(char *buf, int size)
     SORTENTRY *e;
     int n;
 
-    if (g_9f2190 || !g_Player)
+    if (g_Replay || !g_Player)
         return p - buf;
     if (g_NearList) {
         if (g_NearList->max < g_NumObjects)
@@ -2228,9 +2227,9 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         third = 0;
     bar = b + (third ? 0x80 : 0);
     e = g_e934f8;
-    if (g_9f2190) {
+    if (g_Replay) {
         ammo = FindPlayer(obj);
-        if (g_Multiplayer && g_ReplayLevelOn && obj == g_Player && ammo
+        if (g_Multiplayer && g_9f2194 && obj == g_Player && ammo
             && !Unknown499d40(ammo, g_7c7250))
             return 0;
         OBJF(ammo, char, 0xade0a) = 0;
@@ -2364,7 +2363,7 @@ int Unknown423f90(void)
             Unknown425690(1);
     } else {
         t = GetTickCount();
-        if (!g_9f2190 && t > g_71f4fc) {
+        if (!g_Replay && t > g_71f4fc) {
             Unknown425690(2);
             g_71f4fc = t + 10000;
         }
@@ -2398,7 +2397,7 @@ void Unknown4240c0(void)
         g_7c7254 = g_7c7250;
     }
     g_7c72ac++;
-    if (g_ReplayLevelOn) {
+    if (g_9f2194) {
         g_96c4b0 = g_96c4b1;
         if (!g_Player || g_Player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_unk7f2dd0 == 1)
             g_96c4b0 = 0;
@@ -2430,7 +2429,7 @@ void Unknown4240c0(void)
     if (g_7c7248 && --g_7c7248)
         return;
     g_7c7248 = g_7c7246;
-    if (g_Multiplayer && !g_9f2190 && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
+    if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
         g_Msg.len = BuildNearList(g_Msg.data, 0x400);
         g_Net.Send(0x35, 0, 0, g_Msg.data, g_Msg.len);
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_Player, 10);
@@ -2456,7 +2455,7 @@ void Unknown4240c0(void)
             }
         }
     }
-    if (g_Multiplayer && !g_9f2190 && !g_ClientUnknown6239e0 && !g_9f3710) {
+    if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710) {
         t = GetTickCount();
         if ((g_7c7240 -= g_7c7246) <= 0) {
             c = g_Msg.data;

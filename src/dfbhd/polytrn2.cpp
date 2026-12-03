@@ -691,7 +691,7 @@ void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void LoadProgressNow(void);                                  // 0x4b8f30
 }
 extern unsigned short *g_TerrainE75e54;                      // 0xe75e54, the shadow map
-extern "C" char g_9f1f62[];                                  // 0x9f1f62, the name of the map
+extern char g_9f1f62[];                                      // 0x9f1f62, the name of the map
 extern "C" int g_MakeShadows;                                // 0x95bb1c
 
 // 0x53e9f0: the shadow map of the terrain (1024x1024

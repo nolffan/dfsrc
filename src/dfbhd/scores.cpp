@@ -50,12 +50,12 @@ struct TEXTLOG {
 
 extern "C" {
 extern TEXTLOG g_TextLogs[4];                                // 0x873800
-extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_Frame;                                          // 0x9f374c
 extern unsigned int g_Time7c72c8;                            // 0x7c72c8
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 }
+extern int g_9f2194;                                         // 0x9f2194 (pilot.h: C++ linkage)
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_PathObjects;                                // 0x71590c
@@ -189,8 +189,8 @@ extern char g_9f1f62[];                                      // 0x9f1f62, the na
 extern int g_9f36b4, g_9f36b8, g_9f36bc, g_9f36c4, g_9f36cc;
 extern int g_9f25a4;                                         // 0x9f25a4
 extern int g_NumPlayers;                                     // 0x9f73b0
-extern int g_IsServer;                                       // 0x9f2188
-extern int g_Multiplayer;                                    // 0x9f2190
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
 extern int g_9f3668;                                         // 0x9f3668, a colour
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0
 
@@ -351,7 +351,7 @@ void StartScores(void)
 {
     file_SetDiskFirst(1);
     g_9f36b4 = 0;
-    if (g_IsServer && g_GameType != 2)
+    if (g_Multiplayer && g_GameType != 2)
         UpdateScores();
 }
 
@@ -727,8 +727,8 @@ void DrawQuitBox(VIEWPORT *view)
     int color = g_9f3668;
 
     DrawTextBox3(view, 0x118, 0x154, 0x2e8, 0x1ac, 0, 0xff);
-    if (g_IsServer) {
-        if (g_Multiplayer)
+    if (g_Multiplayer) {
+        if (g_Replay)
             DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITSERVER"), color, 1);
         else
             DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITCLIENT"), color, 1);
@@ -764,7 +764,7 @@ void BriefingPage(int d)
         g_BriefPage = 0;
         return;
     }
-    if (g_IsServer) {
+    if (g_Multiplayer) {
         if (d > 0)
             g_BriefPage = (g_BriefPage + d) % 4;
         else if (d < 0)
@@ -901,7 +901,7 @@ void DrawTextLog(VIEWPORT *view, int x, int unused, int y)
     int i;
     int ty;
 
-    if (!g_ReplayLevelOn) {
+    if (!g_9f2194) {
         ty = y + 8;
         for (i = 0; i < 4; i++, ty += 0x18) {
             if (g_TextLogs[0].lines[3 - i].text[0])

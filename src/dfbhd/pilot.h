@@ -258,7 +258,6 @@ extern unsigned int g_Time7c72c8;                            // 0x7c72c8
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
 extern int g_ReportColor;                                    // 0x9f3660
-extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_f65504;                                         // 0xf65504
 extern unsigned int g_JoyButtons;                            // 0xf655e8
 extern int g_CmdBuf[0x80];                                   // 0x872158
@@ -267,17 +266,12 @@ void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (client
 void ReadPlayerRec(char *name);                              // 0x419180 (chardefs.cpp)
 extern ELEMFNS g_ElemFns[];                                  // 0x63b418
 extern int g_NumElemFns;                                     // 0x63b4f0
-extern int g_JoyOn;                                          // 0x9f20f0
 extern int g_JoyAxis[8];                                     // 0xe937d8 (joystick.c)
 extern unsigned int g_MouseDown[];                           // 0xe937f8
 extern unsigned int g_MouseHeld[];                           // 0xe9380c
 extern int g_MouseCount[][5];                                // 0x879b54
-extern int g_InvertAxis1;                                    // 0x9f20f4
-extern int g_InvertAxis2;                                    // 0x9f20fc
-extern int g_InvertAxis3;                                    // 0x9f2104
 extern char g_KeyDown[256];                                  // 0xf64ecc
 extern unsigned char g_KeyTime[256];                         // 0xf650cc
-extern int g_IsServer;                                       // 0x9f2188
 extern int g_Frame;                                          // 0x9f374c
 extern int g_95b9e4;                                         // 0x95b9e4
 extern "C" WEAPONFLAG g_WeaponFlags[15];                         // 0x6425a8
@@ -304,6 +298,14 @@ void DrawHudBox(float x1, float y1, float x2, float y2, int width, int color); /
 void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); // 0x5aceb0
 char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
 }
+
+// The settings of the game (links.cpp): C++ linkage.
+extern int g_JoyOn;                                          // 0x9f20f0
+extern int g_InvertAxis1;                                    // 0x9f20f4
+extern int g_InvertAxis2;                                    // 0x9f20fc
+extern int g_InvertAxis3;                                    // 0x9f2104
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_9f2194;                                         // 0x9f2194
 
 // glib.cpp: C++ linkage.
 void Ghw_SetZ(float z);                                      // 0x5a9d50

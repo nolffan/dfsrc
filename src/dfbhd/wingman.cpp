@@ -28,7 +28,7 @@ int HasWingmen(void);
 }
 
 extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_WingSound;                                      // 0xa02010, the sound of the menu
 extern char g_872398;                                        // 0x872398
 extern int g_8172f4;                                         // 0x8172f4
@@ -92,7 +92,7 @@ void InitWingmanMenu(void)
 // open already.
 int OpenWingmanMenu(OBJECT *obj)
 {
-    if (obj == g_Player && !g_IsServer) {
+    if (obj == g_Player && !g_Multiplayer) {
         if (g_WingOpen)
             return 1;
         g_872398 = 0;

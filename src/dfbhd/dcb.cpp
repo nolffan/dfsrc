@@ -232,14 +232,14 @@ extern int g_71f298;                                         // 0x71f298
 extern unsigned long g_71f2a4;                               // 0x71f2a4
 extern char g_7c7236;                                        // 0x7c7236
 extern short g_7c7238;                                       // 0x7c7238
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern int g_e934f8;                                         // 0xe934f8
 extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
 extern int g_Time;                                           // 0x9f374c
-extern char g_SoundCache[];                                  // 0x9fb900
+extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_RespawnEffect;                                  // 0xa02138
 
 CLIENTSTATE g_ClientState;                                   // 0x71e918 (0x41a850)
@@ -420,7 +420,7 @@ void MsgStart(int from, char *msg)
     SendMsgEnd(0x22, q);
     SendEmptyMsg(0x23);
     g_7c7238 = -1;
-    if (!g_Replay && g_ReplayLevelOn && g_NumObjectsB) {
+    if (!g_Replay && g_9f2194 && g_NumObjectsB) {
         for (i = 0, obj = g_ObjectsB; i <= g_NumObjectsB; i++, obj++)
             if (obj->def && (obj->def->flags & 0x60)) {
                 short s;
@@ -634,7 +634,7 @@ void MsgSound(int from, char *msg)
         pos.z = MSGREAD(p, volatile int);
         sound = MSGREAD(p, unsigned short);
         MSGTRACE(p);
-        s = FindSoundSet(p, g_SoundCache);
+        s = FindSoundSet(p, g_SoundBank);
         SpawnEffect(0, 0, &pos, sound);
         if (s)
             PlaySound2(s, &pos);

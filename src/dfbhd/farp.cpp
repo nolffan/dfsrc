@@ -30,7 +30,7 @@ int g_817650;                                                // 0x817650
 int g_817658[11];                                            // 0x817658
 int *g_817684;                                               // 0x817684
 int g_817688;                                                // 0x817688
-extern char *g_MapName;                                      // 0x626c80, "Delta Force"
+extern char *g_626c80;                                       // 0x626c80, "Delta Force"
 extern char g_872398;                                        // 0x872398
 char g_FarpNames[9][13];                                     // 0x8175c8
 int g_FarpModels[9][3];                                      // 0x81755c
@@ -459,7 +459,7 @@ inline void *MapShared(void)
     FARPMAP *m;
 
     m = g_FarpMap = (FARPMAP *)malloc(sizeof(FARPMAP));
-    m->handle = CreateFileMapping((HANDLE)0xffffffff, 0, PAGE_READWRITE, 0, 0x2c, g_MapName);
+    m->handle = CreateFileMapping((HANDLE)0xffffffff, 0, PAGE_READWRITE, 0, 0x2c, g_626c80);
     if (m->handle == 0)
         return 0;
     return m->view = MapViewOfFile(m->handle, FILE_MAP_WRITE, 0, 0, 0);

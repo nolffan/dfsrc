@@ -49,7 +49,7 @@ void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server
 void Nothing(OBJECT *a, OBJECT *b);                          // 0x5382e0 (an empty function)
 }
 
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern LISTENER g_Listener;                                  // 0x9fbaa0 (dbf.cpp)
 
 OBJECT g_PassBy;                                             // 0x9d77e0, the place where a round passed the listener
@@ -417,7 +417,7 @@ void SoldierRoundHit(OBJECT *obj, char *hit)
         if (!(obj->flags & 0xc) && health > 0) {
             obj->explosion = FIELD(hit, 0x20, int);
             src = FIELD(hit, 0x20, OBJECT *);
-            if (g_IsServer && !g_Replay)
+            if (g_Multiplayer && !g_Replay)
                 damage = 0;
             else if (src && (unsigned)((char *)src - (char *)g_Objects) / sizeof(OBJECT) < 0x100 && !(src->flags & 1))
                 damage = FIELD(FIELD(hit, 0x1c, char *), 0x3c, unsigned short);

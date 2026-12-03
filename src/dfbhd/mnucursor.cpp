@@ -75,15 +75,6 @@ int browse_UpdateImage(void)
     return 1;
 }
 
-// The record of the current menu (dbf.cpp): +0x2c is a function here.
-struct MENUREC {
-    char name[0x20];                            // +0x00
-    int unknown20;                              // +0x20
-    int unknown24;                              // +0x24
-    int unknown28;                              // +0x28
-    void (*unknown2c)(void);                    // +0x2c
-};
-extern MENUREC *g_CurMenu;                                   // 0xa02250 (dbf.cpp)
 extern int g_a78f98;                                         // 0xa78f98, the update runs
 extern char g_a78f58[];                                      // 0xa78f58, the screen after the login
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
@@ -92,10 +83,10 @@ extern char g_9dda90[];                                      // 0x9dda90
 extern char g_MasterAddr[];                                  // 0x9ddab0
 extern char g_MasterPort[];                                  // 0x9ddad0
 extern char g_MasterKey[];                                   // 0x9ddaf0
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
-extern int g_Multiplayer;                                    // 0x9f2190
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_aa7a48;                                         // 0xaa7a48
 extern int g_aa7a4c;                                         // 0xaa7a4c
@@ -172,16 +163,16 @@ int Unknown4e1b90(void)
     }
     if (strstr(title, "NK=")) {
         Unknown56f1a2(0);
-        g_IsServer = 1;
-        g_ReplayLevelOn = 1;
-        g_Multiplayer = 0;
+        g_Multiplayer = 1;
+        g_9f2194 = 1;
+        g_Replay = 0;
         g_9f218c = 1;
         g_9f52bc = 0;
         Unknown4b8fb0();
         browse_ParseLogin(title, g_LocalAddr, g_LocalPort, g_9dda90, g_MasterAddr, g_MasterPort, g_MasterKey, 0x20);
         g_aa7a4c = 0;
         g_aa7a48 = 0;
-        g_a34718 = g_a0338c;
+        g_a34718 = g_Menus.top;
         ScreenGoto(g_a78f58);
         if (g_CurMenu->unknown2c)
             g_CurMenu->unknown2c();
