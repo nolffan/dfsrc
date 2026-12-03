@@ -150,8 +150,6 @@ struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 #define g_DialogName ((char *)&g_MapHeader + 0x54)           // 0x7156ec
 extern char g_9f1f62[];                                      // 0x9f1f62 (links.cpp)
-extern SOUNDNAME g_SoundNames[];                             // 0x6403d8
-extern int g_NumSoundNames;                                  // 0x6416f8
 extern int g_Frame;                                          // 0x9f374c
 
 // The .bss of the sounds (0x9fb900..0xa02250). The size of a block that
@@ -171,24 +169,123 @@ DELAYSOUND g_DelaySounds[128];                               // 0xa012e4
 TIMEDSOUND g_TimedSounds[32];                                // 0xa01ee4
 int g_SavedVolume;                                           // 0xa01fe4
 int g_Unknowna01fe8;                                         // 0xa01fe8
+int g_Snd_CMNCHE_BAY_OPEN;                                   // 0xa01ff0
+int g_Snd_CMNCHE_BAY_CLOSE;                                  // 0xa01ff4
+int g_Snd_CMNCHE_GEAR_DOWN;                                  // 0xa01ff8
+int g_Snd_CMNCHE_GEAR_UP;                                    // 0xa01ffc
+int g_Snd_EFAMS_OFF;                                         // 0xa02000
+int g_Snd_ENG_CMNCH_STRT;                                    // 0xa02004
+int g_Snd_GS_20MMTAIL;                                       // 0xa02008
 int g_ArriveSound;                                           // 0xa0200c (farp.cpp)
 int g_WingSound;                                             // 0xa02010 (wingman.cpp)
+int g_Snd_FARP_INCDEC;                                       // 0xa02014
 int g_RefuelSound;                                           // 0xa02018 (farp.cpp)
 int g_HealSound;                                             // 0xa0201c (airweapons.cpp)
+int g_Snd_GF_SCOPE;                                          // 0xa02020
 int g_RangeSound;                                            // 0xa02024 (waypoint.cpp)
+int g_Snd_NV_ON;                                             // 0xa02028
+int g_Snd_NV_OFF;                                            // 0xa0202c
+int g_Snd_DRY_CLAYSATCH;                                     // 0xa02030
+int g_Snd_OCV_GEARUP;                                        // 0xa02034
+int g_Snd_OCV_GEARDOWN;                                      // 0xa02038
+int g_Snd_OCV_GEARDMG;                                       // 0xa0203c
+int g_Snd_OCV_BAYOPEN;                                       // 0xa02040
+int g_Snd_OCV_BAYCLOSED;                                     // 0xa02044
+int g_Snd_OCV_BAYDMG;                                        // 0xa02048
+int g_Snd_OCV_CANNONDMG;                                     // 0xa0204c
+int g_Snd_OCV_ROCKETDMG;                                     // 0xa02050
+int g_Snd_OCV_MISSILEDMG;                                    // 0xa02054
+int g_Snd_OCV_TADSDMG;                                       // 0xa02058
+int g_Snd_OCV_TARGETINGDMG;                                  // 0xa0205c
+int g_Snd_OCV_FANTAILDMG;                                    // 0xa02060
+int g_Snd_OCV_ROTORDMG;                                      // 0xa02064
+int g_Snd_OCV_ENGINESDMG;                                    // 0xa02068
+int g_Snd_OCV_PASSWAYPNT;                                    // 0xa0206c
+int g_Snd_IMP_DEBSML_WATER;                                  // 0xa02070
+int g_Snd_IMP_DEBSML_LAND;                                   // 0xa02074
+int g_Snd_IMP_DEBMED_WATER;                                  // 0xa02078
+int g_Snd_IMP_DEBMED_LAND;                                   // 0xa0207c
 void *g_a02080;                                              // 0xa02080, a sound (explode.cpp)
+int g_Snd_IMP_DEBLRG_LAND;                                   // 0xa02084
 void *g_a02088;                                              // 0xa02088
 void *g_a0208c;                                              // 0xa0208c
+int g_Snd_EXPLO_SHIP_SM;                                     // 0xa02090
+int g_Snd_EXPLO_SHIP_MED;                                    // 0xa02094
+int g_Snd_EXPLO_SHIP_LG;                                     // 0xa02098
 void *g_a0209c;                                              // 0xa0209c
 void *g_a020a0;                                              // 0xa020a0
 void *g_a020a4;                                              // 0xa020a4
+int g_Snd_EXPLO_HELO_AIR;                                    // 0xa020a8
 void *g_a020ac;                                              // 0xa020ac
+int g_Snd_SHIP_FIREALARM;                                    // 0xa020b0
+int g_Snd_SHIP_GNRLALARM;                                    // 0xa020b4
+int g_Snd_SHIP_HORN;                                         // 0xa020b8
+int g_Snd_SHIP_GONE;                                         // 0xa020bc
+int g_Snd_SHIP_HEEL;                                         // 0xa020c0
+int g_Snd_SHIP_WATERFLOW;                                    // 0xa020c4
+int g_Snd_SHIP_CREAK;                                        // 0xa020c8
+int g_Snd_SHIP_GURGLE;                                       // 0xa020cc
+int g_Snd_SHIP_CRUSH;                                        // 0xa020d0
+int g_Snd_SHIP_WATERSUCK;                                    // 0xa020d4
+int g_Snd_FLAME_ON;                                          // 0xa020d8
+int g_Snd_FLAME_OFF;                                         // 0xa020dc
+int g_Snd_SHSM_GONE;                                         // 0xa020e0
+int g_Snd_SHSM_HEEL;                                         // 0xa020e4
+int g_Snd_SHSM_WATERFLOW;                                    // 0xa020e8
+int g_Snd_SHSM_CREAK;                                        // 0xa020ec
+int g_Snd_SHSM_GURGLE;                                       // 0xa020f0
+int g_Snd_SHSM_CRUSH;                                        // 0xa020f4
+int g_Snd_SHSM_WATERSUCK;                                    // 0xa020f8
+int g_Snd_WING_MYTARGET;                                     // 0xa020fc
+int g_Snd_WING_ROGER;                                        // 0xa02100
+int g_Snd_WING_PATROL;                                       // 0xa02104
+int g_Snd_WING_RTB;                                          // 0xa02108
+int g_Snd_WING_FOLLOWENG;                                    // 0xa0210c
+int g_Snd_WING_FOLLOWEVD;                                    // 0xa02110
+int g_Snd_IMP_CMNCHE_GRND;                                   // 0xa02114
+int g_Snd_IMP_ROTOR_THING;                                   // 0xa02118
+int g_Snd_TIRE_SKID;                                         // 0xa0211c
+int g_Snd_WIN_WHOOSH;                                        // 0xa02120
 int g_Unknowna02124;                                         // 0xa02124, a sound (cinema.cpp)
+int g_Snd_THUNDER;                                           // 0xa02128
+int g_Snd_FS_DIRT_L;                                         // 0xa0212c
+int g_Snd_FS_DIRT_R;                                         // 0xa02130
 int g_HitSound;                                              // 0xa02134 (savegame.cpp)
 int g_RespawnEffect;                                         // 0xa02138 (dcb.cpp)
 char *g_a0213c;                                              // 0xa0213c, a text (+4) (psp.cpp)
+int g_Snd_FLAG_DO_OT;                                        // 0xa02140
+int g_Snd_FLAG_PU_OT;                                        // 0xa02144
+int g_Snd_FLAG_SV_OT;                                        // 0xa02148
+int g_Snd_FLAG_DO_T;                                         // 0xa0214c
+int g_Snd_FLAG_PU_T;                                         // 0xa02150
+int g_Snd_FLAG_SV_T;                                         // 0xa02154
+int g_Snd_FLAG_DO_P;                                         // 0xa02158
+int g_Snd_FLAG_PU_P;                                         // 0xa0215c
+int g_Snd_FLAG_SV_P;                                         // 0xa02160
+int g_Snd_FLAG_VXDO_OT;                                      // 0xa02164
+int g_Snd_FLAG_VXPU_OT;                                      // 0xa02168
+int g_Snd_FLAG_VXSV_OT;                                      // 0xa0216c
+int g_Snd_FLAG_VXDO_T;                                       // 0xa02170
+int g_Snd_FLAG_VXPU_T;                                       // 0xa02174
+int g_Snd_FLAG_VXSV_T;                                       // 0xa02178
+int g_Snd_FLAG_VXDO_P;                                       // 0xa0217c
+int g_Snd_FLAG_VXPU_P;                                       // 0xa02180
+int g_Snd_FLAG_VXSV_P;                                       // 0xa02184
+int g_Snd_FLAG_WIN_OT;                                       // 0xa02188
+int g_Snd_FLAG_WIN_T;                                        // 0xa0218c
+int g_Snd_FLAG_WIN_P;                                        // 0xa02190
+int g_Snd_FLAG_VWIN_OT;                                      // 0xa02194
+int g_Snd_FLAG_VWIN_T;                                       // 0xa02198
+int g_Snd_FLAG_VWIN_P;                                       // 0xa0219c
 int g_TakeSound;                                             // 0xa021a0 (savegame.cpp)
+int g_Snd_NEW_GOAL;                                          // 0xa021a4
 int g_a021a8;                                                // 0xa021a8, a sound (powerup.cpp)
+int g_Snd_PSP_THREAT_T;                                      // 0xa021ac
+int g_Snd_PSP_THREAT_OT;                                     // 0xa021b0
+int g_Snd_PSP_WIN;                                           // 0xa021b4
+int g_Snd_PSP_LOST;                                          // 0xa021b8
+int g_Snd_PSP_LOSTVX;                                        // 0xa021bc
+int g_Snd_PSP_THREATVX_OT;                                   // 0xa021c0
 int g_a021c4;                                                // 0xa021c4 (clientutil.cpp)
 int g_SoundOk;                                               // 0xa021c8 (clientmsg.cpp)
 int g_SoundDenied;                                           // 0xa021cc
@@ -197,6 +294,8 @@ int g_EffectPengSurface;                                     // 0xa021d8
 int g_a021dc;                                                // 0xa021dc
 void *g_a021e4;                                              // 0xa021e4, a sound (psp.cpp)
 void *g_a021e8;                                              // 0xa021e8
+int g_Snd_BODYWATER1;                                        // 0xa021ec
+int g_Snd_SURFACE_WTR;                                       // 0xa021f0
 int g_unka021f8;                                             // 0xa021f8 (objtype.cpp)
 int g_SoundSetSgulDie;                                       // 0xa021fc
 int g_SoundSetSgulCall;                                      // 0xa02200
@@ -204,12 +303,162 @@ int g_SoundSetPengDie;                                       // 0xa02204
 int g_ClickSound;                                            // 0xa02208 (neticon.cpp)
 int g_Unknowna0220c;                                         // 0xa0220c (gameloop.cpp)
 int g_Unknowna02210;                                         // 0xa02210
+int g_Snd_PU_EXIT_CONFIRM;                                   // 0xa02214
 int g_Bell0;                                                 // 0xa02218 (client.cpp)
 int g_Bell1;                                                 // 0xa0221c
 struct MEDTEXT *g_a02220;                                    // 0xa02220 (server.cpp)
+int g_Snd_TO_CROUCH;                                         // 0xa02224
+int g_Snd_TO_PRONE;                                          // 0xa02228
+int g_Snd_TO_STAND;                                          // 0xa0222c
+int g_Snd_VX_BERZERKER;                                      // 0xa02230
+int g_Snd_VX_BERZERKER_NEUT;                                 // 0xa02234
+int g_Snd_VX_WARN_TEAM;                                      // 0xa02238
+int g_Snd_VX_WARN_NEUT;                                      // 0xa0223c
 int g_Unknowna02240;                                         // 0xa02240
 int g_Unknowna02248;                                         // 0xa02248 (gameloop.cpp)
 int g_Unknowna0224c;                                         // 0xa0224c
+
+// The sounds of the game by their names in the sound bank: the global that
+// keeps the handle of each (dbf.cpp's .bss 0xa01ff0..0xa02240).
+SOUNDNAME g_SoundNames[136] = {                              // 0x6403d8
+    { "CMNCHE_BAY_OPEN", &g_Snd_CMNCHE_BAY_OPEN },
+    { "CMNCHE_BAY_CLOSE", &g_Snd_CMNCHE_BAY_CLOSE },
+    { "CMNCHE_GEAR_DOWN", &g_Snd_CMNCHE_GEAR_DOWN },
+    { "CMNCHE_GEAR_UP", &g_Snd_CMNCHE_GEAR_UP },
+    { "EFAMS_OFF", &g_Snd_EFAMS_OFF },
+    { "GS_20MMTAIL", &g_Snd_GS_20MMTAIL },
+    { "ENG_CMNCH_STRT", &g_Snd_ENG_CMNCH_STRT },
+    { "FARP_START", &g_ArriveSound },
+    { "FARP_SELECT", &g_WingSound },
+    { "FARP_INCDEC", &g_Snd_FARP_INCDEC },
+    { "FARP_DONE", &g_RefuelSound },
+    { "FARP_REPAIRDONE", &g_HealSound },
+    { "GF_SCOPE", &g_Snd_GF_SCOPE },
+    { "GF_SCOPE_ZERO", &g_RangeSound },
+    { "NV_ON", &g_Snd_NV_ON },
+    { "NV_OFF", &g_Snd_NV_OFF },
+    { "DRY_CLAYSATCH", &g_Snd_DRY_CLAYSATCH },
+    { "OCV_GEARUP", &g_Snd_OCV_GEARUP },
+    { "OCV_GEARDOWN", &g_Snd_OCV_GEARDOWN },
+    { "OCV_GEARDMG", &g_Snd_OCV_GEARDMG },
+    { "OCV_BAYOPEN", &g_Snd_OCV_BAYOPEN },
+    { "OCV_BAYCLOSED", &g_Snd_OCV_BAYCLOSED },
+    { "OCV_BAYDMG", &g_Snd_OCV_BAYDMG },
+    { "OCV_CANNONDMG", &g_Snd_OCV_CANNONDMG },
+    { "OCV_ROCKETDMG", &g_Snd_OCV_ROCKETDMG },
+    { "OCV_MISSILEDMG", &g_Snd_OCV_MISSILEDMG },
+    { "OCV_TADSDMG", &g_Snd_OCV_TADSDMG },
+    { "OCV_TARGETINGDMG", &g_Snd_OCV_TARGETINGDMG },
+    { "OCV_FANTAILDMG", &g_Snd_OCV_FANTAILDMG },
+    { "OCV_ROTORDMG", &g_Snd_OCV_ROTORDMG },
+    { "OCV_ENGINESDMG", &g_Snd_OCV_ENGINESDMG },
+    { "OCV_PASSWAYPNT", &g_Snd_OCV_PASSWAYPNT },
+    { "IMP_DEBSML_WATER", &g_Snd_IMP_DEBSML_WATER },
+    { "IMP_DEBSML_LAND", &g_Snd_IMP_DEBSML_LAND },
+    { "IMP_DEBMED_WATER", &g_Snd_IMP_DEBMED_WATER },
+    { "IMP_DEBMED_LAND", &g_Snd_IMP_DEBMED_LAND },
+    { "IMP_DEBLRG_WATER", (int *)&g_a02080 },
+    { "IMP_DEBLRG_LAND", &g_Snd_IMP_DEBLRG_LAND },
+    { "IMP_VCL_DROP", (int *)&g_a02088 },
+    { "EXPLO_SHIP_TINY", (int *)&g_a0208c },
+    { "EXPLO_SHIP_SM", &g_Snd_EXPLO_SHIP_SM },
+    { "EXPLO_SHIP_MED", &g_Snd_EXPLO_SHIP_MED },
+    { "EXPLO_SHIP_LG", &g_Snd_EXPLO_SHIP_LG },
+    { "EXPLO_SHIP_SM", (int *)&g_a0209c },
+    { "EXPLO_VEHCL_LG", (int *)&g_a020a0 },
+    { "EXPLO_HELO_WATER", (int *)&g_a020a4 },
+    { "EXPLO_HELO_LAND", (int *)&g_a020ac },
+    { "EXPLO_HELO_AIR", &g_Snd_EXPLO_HELO_AIR },
+    { "SHIP_FIREALARM", &g_Snd_SHIP_FIREALARM },
+    { "SHIP_GNRLALARM", &g_Snd_SHIP_GNRLALARM },
+    { "SHIP_HORN", &g_Snd_SHIP_HORN },
+    { "SHIP_GONE", &g_Snd_SHIP_GONE },
+    { "SHIP_HEEL", &g_Snd_SHIP_HEEL },
+    { "SHIP_WATERFLOW", &g_Snd_SHIP_WATERFLOW },
+    { "SHIP_CREAK", &g_Snd_SHIP_CREAK },
+    { "SHIP_GURGLE", &g_Snd_SHIP_GURGLE },
+    { "SHIP_CRUSH", &g_Snd_SHIP_CRUSH },
+    { "SHIP_WATERSUCK", &g_Snd_SHIP_WATERSUCK },
+    { "FLAME_ON", &g_Snd_FLAME_ON },
+    { "FLAME_OFF", &g_Snd_FLAME_OFF },
+    { "SHSM_WATERFLOW", &g_Snd_SHSM_WATERFLOW },
+    { "SHSM_CREAK", &g_Snd_SHSM_CREAK },
+    { "SHSM_GURGLE", &g_Snd_SHSM_GURGLE },
+    { "SHSM_CRUSH", &g_Snd_SHSM_CRUSH },
+    { "SHSM_HEEL", &g_Snd_SHSM_HEEL },
+    { "SHSM_WATERSUCK", &g_Snd_SHSM_WATERSUCK },
+    { "SHSM_GONE", &g_Snd_SHSM_GONE },
+    { "WING_MYTARGET", &g_Snd_WING_MYTARGET },
+    { "WING_ROGER", &g_Snd_WING_ROGER },
+    { "WING_PATROL", &g_Snd_WING_PATROL },
+    { "WING_RTB", &g_Snd_WING_RTB },
+    { "WING_FOLLOWENG", &g_Snd_WING_FOLLOWENG },
+    { "WING_FOLLOWEVD", &g_Snd_WING_FOLLOWEVD },
+    { "WING_ROGER", &g_Snd_WING_ROGER },
+    { "IMP_CMNCHE_GRND", &g_Snd_IMP_CMNCHE_GRND },
+    { "IMP_ROTOR_THING", &g_Snd_IMP_ROTOR_THING },
+    { "TIRE_SKID", &g_Snd_TIRE_SKID },
+    { "WIN_WHOOSH", &g_Snd_WIN_WHOOSH },
+    { "TEXT_END", &g_Unknowna02124 },
+    { "THUNDER", &g_Snd_THUNDER },
+    { "FS_DIRT_L", &g_Snd_FS_DIRT_L },
+    { "FS_DIRT_R", &g_Snd_FS_DIRT_R },
+    { "PUP_EMPTY", &g_a021a8 },
+    { "GLASS_SMASH", &g_HitSound },
+    { "MEDIC_KIT_USE", &g_RespawnEffect },
+    { "WATER_GAG", (int *)&g_a0213c },
+    { "SURFACE_GASP", (int *)&g_a021e4 },
+    { "SURFACE_BREATH", (int *)&g_a021e8 },
+    { "BODYWATER1", &g_Snd_BODYWATER1 },
+    { "SURFACE_WTR", &g_Snd_SURFACE_WTR },
+    { "FLAG_DO_OT", &g_Snd_FLAG_DO_OT },
+    { "FLAG_PU_OT", &g_Snd_FLAG_PU_OT },
+    { "FLAG_SV_OT", &g_Snd_FLAG_SV_OT },
+    { "FLAG_DO_T", &g_Snd_FLAG_DO_T },
+    { "FLAG_PU_T", &g_Snd_FLAG_PU_T },
+    { "FLAG_SV_T", &g_Snd_FLAG_SV_T },
+    { "FLAG_DO_P", &g_Snd_FLAG_DO_P },
+    { "FLAG_PU_P", &g_Snd_FLAG_PU_P },
+    { "FLAG_SV_P", &g_Snd_FLAG_SV_P },
+    { "FLAG_VXDO_OT", &g_Snd_FLAG_VXDO_OT },
+    { "FLAG_VXPU_OT", &g_Snd_FLAG_VXPU_OT },
+    { "FLAG_VXSV_OT", &g_Snd_FLAG_VXSV_OT },
+    { "FLAG_VXDO_T", &g_Snd_FLAG_VXDO_T },
+    { "FLAG_VXPU_T", &g_Snd_FLAG_VXPU_T },
+    { "FLAG_VXSV_T", &g_Snd_FLAG_VXSV_T },
+    { "FLAG_VXDO_P", &g_Snd_FLAG_VXDO_P },
+    { "FLAG_VXPU_P", &g_Snd_FLAG_VXPU_P },
+    { "FLAG_VXSV_P", &g_Snd_FLAG_VXSV_P },
+    { "FLAG_WIN_OT", &g_Snd_FLAG_WIN_OT },
+    { "FLAG_WIN_T", &g_Snd_FLAG_WIN_T },
+    { "FLAG_WIN_P", &g_Snd_FLAG_WIN_P },
+    { "FLAG_VWIN_OT", &g_Snd_FLAG_VWIN_OT },
+    { "FLAG_VWIN_T", &g_Snd_FLAG_VWIN_T },
+    { "FLAG_VWIN_P", &g_Snd_FLAG_VWIN_P },
+    { "SPGOAL_PU", &g_TakeSound },
+    { "NEW_GOAL", &g_Snd_NEW_GOAL },
+    { "PSP_THREAT_T", &g_Snd_PSP_THREAT_T },
+    { "PSP_THREAT_OT", &g_Snd_PSP_THREAT_OT },
+    { "PSP_WIN", &g_Snd_PSP_WIN },
+    { "PSP_LOST", &g_Snd_PSP_LOST },
+    { "PSP_LOSTVX", &g_Snd_PSP_LOSTVX },
+    { "PSP_THREATVX_OT", &g_Snd_PSP_THREATVX_OT },
+    { "PU_CSCREEN_BUTN", &g_ClickSound },
+    { "PU_CSCREEN_CLOSE", &g_Unknowna0220c },
+    { "PU_CSCREEN_OPEN", &g_Unknowna02210 },
+    { "PU_EXIT_CONFIRM", &g_Snd_PU_EXIT_CONFIRM },
+    { "PU_STATMESSAGE", &g_Bell0 },
+    { "PROMOTION", &g_Bell1 },
+    { "MEDIC_REQUEST", (int *)&g_a02220 },
+    { "TO_CROUCH", &g_Snd_TO_CROUCH },
+    { "TO_PRONE", &g_Snd_TO_PRONE },
+    { "TO_STAND", &g_Snd_TO_STAND },
+    { "VX_BERZERKER", &g_Snd_VX_BERZERKER },
+    { "VX_BERZERKER_NEUT", &g_Snd_VX_BERZERKER_NEUT },
+    { "VX_WARN_TEAM", &g_Snd_VX_WARN_TEAM },
+    { "VX_WARN_NEUT", &g_Snd_VX_WARN_NEUT },
+};
+int g_NumSoundNames = 136;                                   // 0x6416f8
 
 // 0x4bd570
 void Unknown4bd570(void)
