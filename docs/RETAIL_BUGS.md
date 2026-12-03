@@ -426,6 +426,16 @@ Sources: `src/dfbhd/`.
   it also reads the ninth.
 
 ## The mod tools
+* `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
+  `found` again for each part of a sound. The search for the channel of
+  the next part thus starts after the channel of the last part, and can
+  read past the end of `g_DialogChannels` (511 channels). When a part is
+  found and a later part is not, the later part is written to the channel
+  after the end of the search, past the end of the array.
+* `credits_Load` (0x4d6ee0) reads `l->y` of a new line before it checks
+  that the allocation did not fail.
+* `credits_Draw` (0x4d71c0) gives the text of a line to `sprintf` as the
+  format. A "%" in nlist.kda thus reads arguments that are not there.
 
 ### `TextTool.exe`
 

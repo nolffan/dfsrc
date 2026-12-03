@@ -634,6 +634,98 @@ void PlayDialogSound(int a, int sound, int c, int channel, int e, int volume, sh
     PlayDialog(&s);
 }
 
+
+extern int g_9f2194;                                         // 0x9f2194 (links.cpp), the sounds are on
+
+// The dialog channels that play sound on channel stop (inline in
+// PlayDialog).
+static void StopDialogSound(int sound, int channel)
+{
+    int i;
+    DLGCHANNEL *c;
+
+    for (i = 0, c = g_DialogChannels; i < 511; i++, c++)
+        if (c->sound == sound && c->channel == channel)
+            memset(c, 0, sizeof(DLGCHANNEL));
+}
+
+// 0x4bda00: plays the parts of a dialog sound on the dialog channels: a
+// channel that plays the same sound (unknown00) and part on the same
+// channel gets the new position, else a free channel gets them. Without a
+// volume (or with the flag unknown1c 0) it stops the sound on the channel.
+// Retail bug: c and found are not set again for each part (RETAIL_BUGS.md).
+// near: retail compares g_9f2194 with the zero register of found; ours
+// loads it into a register first (2 bytes longer).
+void PlayDialog(DLGSOUND *s)
+{
+    SOUNDDATA *data = (SOUNDDATA *)s->sound;
+    int channel = s->channel;
+    int found = 0;
+    DLGCHANNEL *c = g_DialogChannels;
+    unsigned int part;
+    int i;
+
+    if (!g_9f2194)
+        return;
+    if ((s->unknown1c == 0) | (s->volume == 0)) {
+        StopDialogSound(s->unknown00, channel);
+        return;
+    }
+    for (part = 0; part < data->parts; part++) {
+        for (i = 0; i < 511; i++, c++)
+            if (c->sound == s->unknown00 && c->channel == channel && c->part == part) {
+                found = 1;
+                break;
+            }
+        if (!found) {
+            for (i = 0, c = g_DialogChannels; i < 511; i++, c++)
+                if (!c->sound) {
+                    c->data = data;
+                    c->part = part;
+                    c->sound = s->unknown00;
+                    c->pos[0] = ((int *)s->unknown08)[0];
+                    c->pos[1] = ((int *)s->unknown08)[1];
+                    c->pos[2] = ((int *)s->unknown08)[2];
+                    if (s->unknown0c) {
+                        c->vel[0] = ((int *)s->unknown0c)[0];
+                        c->vel[1] = ((int *)s->unknown0c)[1];
+                        c->vel[2] = ((int *)s->unknown0c)[2];
+                    } else {
+                        c->vel[0] = 0;
+                        c->vel[1] = 0;
+                        c->vel[2] = 0;
+                    }
+                    c->channel = channel;
+                    c->unknown29 = (char)0x80;
+                    c->volume = s->volume;
+                    c->unknown24 = s->unknown1c;
+                    c->unknown26 = (short)s->unknown14;
+                    break;
+                }
+        } else {
+            c->data = data;
+            c->part = part;
+            c->pos[0] = ((int *)s->unknown08)[0];
+            c->pos[1] = ((int *)s->unknown08)[1];
+            c->pos[2] = ((int *)s->unknown08)[2];
+            if (s->unknown0c) {
+                c->vel[0] = ((int *)s->unknown0c)[0];
+                c->vel[1] = ((int *)s->unknown0c)[1];
+                c->vel[2] = ((int *)s->unknown0c)[2];
+            } else {
+                c->vel[0] = 0;
+                c->vel[1] = 0;
+                c->vel[2] = 0;
+            }
+            c->channel = channel;
+            c->unknown29 = (char)0x80;
+            c->volume = s->volume;
+            c->unknown24 = s->unknown1c;
+            c->unknown26 = (short)s->unknown14;
+        }
+    }
+}
+
 // 0x4bdbc0: frees the dialog channels that play a sound.
 void ClearDialogSound(int sound)
 {
@@ -703,7 +795,6 @@ void FixInterp(int *out, int x, int x0, int x1, int y0, int y1);
 void Doppler(int *freq, VECTOR *pos, VECTOR *vel, VECTOR *lpos, VECTOR *lvel);
 }
 
-extern int g_9f2194;                                         // 0x9f2194 (links.cpp), the sounds are on
 extern int g_SoundVolume;                                    // 0x9f213c (links.cpp)
 #define g_ListenerYaw g_Listener.unknown0c
 extern unsigned int g_Unknowna033a0;                         // 0xa033a0 (defined below)

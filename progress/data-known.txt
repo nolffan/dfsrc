@@ -311,7 +311,6 @@ dfbhd.exe	retail	BEGIN TEXTFADE\n
 dfbhd.exe	retail	BLOCK "PLAYER"\r\n
 dfbhd.exe	retail	BLOCK "SERVER"\r\n
 dfbhd.exe	retail	BLUE=
-dfbhd.exe	retail	BOTTOM_Y
 dfbhd.exe	retail	BRIEFING
 dfbhd.exe	retail	BUBBLE
 dfbhd.exe	retail	BURSTDISTRIBUTE
@@ -331,11 +330,9 @@ dfbhd.exe	retail	CAMERA1
 dfbhd.exe	retail	CAMERA2
 dfbhd.exe	retail	CAMERA3
 dfbhd.exe	retail	CAMERA=
-dfbhd.exe	retail	CAPTUREDFLAG
 dfbhd.exe	retail	CBEGIN
 dfbhd.exe	retail	CBEGIN_COM
 dfbhd.exe	retail	CEND_COM
-dfbhd.exe	retail	CENTER_X
 dfbhd.exe	retail	CHAPTERMARKER
 dfbhd.exe	retail	CHOOSE_CARD
 dfbhd.exe	retail	CINDEX
@@ -398,7 +395,6 @@ dfbhd.exe	retail	COMBAT_FLAGS
 dfbhd.exe	retail	CONTROLEDALLIGNMENT
 dfbhd.exe	retail	COUNTER
 dfbhd.exe	retail	CPU class: %s ~%iMhz (%i)  with:%s%s%s\n
-dfbhd.exe	retail	CREDIT
 dfbhd.exe	retail	CTRLREG=
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
@@ -454,9 +450,7 @@ dfbhd.exe	retail	Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n
 dfbhd.exe	retail	Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n
 dfbhd.exe	retail	D3DX8 Shader Assembler Version 0.91
 dfbhd.exe	retail	DELTA=
-dfbhd.exe	retail	DESTROYEDTARGET
 dfbhd.exe	retail	DISGUST
-dfbhd.exe	retail	DOUBLEKILLBONUS
 dfbhd.exe	retail	DeadDist
 dfbhd.exe	retail	DeadGroup
 dfbhd.exe	retail	DeadMove
@@ -478,10 +472,8 @@ dfbhd.exe	retail	ELSE before THEN
 dfbhd.exe	retail	ELSE without IF
 dfbhd.exe	retail	EMITVECTOR
 dfbhd.exe	retail	ENDBLOCK\r\n
-dfbhd.exe	retail	ENEMYKILL
 dfbhd.exe	retail	EVADE_FLAGS
 dfbhd.exe	retail	EWeap
-dfbhd.exe	retail	EXPERIENCEPOINTS
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
@@ -660,13 +652,11 @@ dfbhd.exe	retail	FARPSIZEY
 dfbhd.exe	retail	FBALL
 dfbhd.exe	retail	FIELD
 dfbhd.exe	retail	FIELD "%s" %ld
-dfbhd.exe	retail	FLAGCARRIERKILLBONUS
 dfbhd.exe	retail	FOCALWIND
 dfbhd.exe	retail	FOCALWINDFORCEAGING
 dfbhd.exe	retail	FOLLOW_WP
 dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	FOREVEREMIT
-dfbhd.exe	retail	FRATRICIDE
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
@@ -792,7 +782,6 @@ dfbhd.exe	retail	GameOver
 dfbhd.exe	retail	GateTypeAbbrev
 dfbhd.exe	retail	GenuineIntel
 dfbhd.exe	retail	HAPPY
-dfbhd.exe	retail	HEADSHOTKILLBONUS
 dfbhd.exe	retail	HELO_COMBAT
 dfbhd.exe	retail	HELO_DEAD
 dfbhd.exe	retail	HELO_DYING
@@ -934,8 +923,6 @@ dfbhd.exe	retail	INFINITE
 dfbhd.exe	retail	INFORMATION
 dfbhd.exe	retail	INITIAL=
 dfbhd.exe	retail	INITIALYCLIP
-dfbhd.exe	retail	INTHEZONEBONUS
-dfbhd.exe	retail	ITEMPOINTS
 dfbhd.exe	retail	IgnorFoilage
 dfbhd.exe	retail	Illegal Item Type, dcb_EnableItemType
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
@@ -948,7 +935,6 @@ dfbhd.exe	retail	Internal assembler error! %d
 dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	JOYBUTTON
-dfbhd.exe	retail	KNIFEKILLBONUS
 dfbhd.exe	retail	KeyPress
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_GRENADE
@@ -994,10 +980,6 @@ dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	LodStorageStream
 dfbhd.exe	retail	MAINTAIN_SPEED
-dfbhd.exe	retail	MEDICSAVE
-dfbhd.exe	retail	MEINMYZONEKILLBONUS
-dfbhd.exe	retail	MEINTHEIRZONEKILLBONUS
-dfbhd.exe	retail	MEINZONEKILLBONUS
 dfbhd.exe	retail	METERS
 dfbhd.exe	retail	METIPADDRESS
 dfbhd.exe	retail	METIPPORT
@@ -1035,34 +1017,6 @@ dfbhd.exe	retail	NO_BRIEFING
 dfbhd.exe	retail	NO_CAP
 dfbhd.exe	retail	NULL dcb in AddRound, server state %i
 dfbhd.exe	retail	NULL ptr
-dfbhd.exe	retail	NUMDEATHS
-dfbhd.exe	retail	NUMDOUBLEKILLS
-dfbhd.exe	retail	NUMENEMYKILLS
-dfbhd.exe	retail	NUMFLAGCARRIERKILLS
-dfbhd.exe	retail	NUMFLAGSCAPTURED
-dfbhd.exe	retail	NUMFLAGSSAVED
-dfbhd.exe	retail	NUMFRIENDLYKILLS
-dfbhd.exe	retail	NUMHEADSHOTKILLS
-dfbhd.exe	retail	NUMKNIFEKILLS
-dfbhd.exe	retail	NUMMEDICSAVES
-dfbhd.exe	retail	NUMMEINFLAGZONEKILLS
-dfbhd.exe	retail	NUMMEINMYZONEKILLS
-dfbhd.exe	retail	NUMMEINTHEIRZONEKILLS
-dfbhd.exe	retail	NUMMEINZONEKILLS
-dfbhd.exe	retail	NUMPSPATTEMPTS
-dfbhd.exe	retail	NUMPSPTAKEOVERS
-dfbhd.exe	retail	NUMREVIVES
-dfbhd.exe	retail	NUMSECONDSINZONE
-dfbhd.exe	retail	NUMSHOTSFIRED
-dfbhd.exe	retail	NUMSHOTSPERKILL
-dfbhd.exe	retail	NUMSNIPERENEMYKILLS
-dfbhd.exe	retail	NUMSNIPERSKILLKILLS
-dfbhd.exe	retail	NUMSUICIDES
-dfbhd.exe	retail	NUMTARGETSDESTROYED
-dfbhd.exe	retail	NUMTHEMINFLAGZONEKILLS
-dfbhd.exe	retail	NUMTHEMINMYZONEKILLS
-dfbhd.exe	retail	NUMTHEMINTHEIRZONEKILLS
-dfbhd.exe	retail	NUMTHEMINZONEKILLS
 dfbhd.exe	retail	NWBrowser
 dfbhd.exe	retail	NearAtMax
 dfbhd.exe	retail	NearBlind
@@ -1125,8 +1079,6 @@ dfbhd.exe	retail	PREPARE_FOR_RESTEST
 dfbhd.exe	retail	PRE_CONNECTED
 dfbhd.exe	retail	PRE_VERIFYING
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
-dfbhd.exe	retail	PSPATTEMPT
-dfbhd.exe	retail	PSPTAKEOVER
 dfbhd.exe	retail	Parent
 dfbhd.exe	retail	Particle Effect Not Found! (%s)\n
 dfbhd.exe	retail	ParticleDef
@@ -1177,7 +1129,6 @@ dfbhd.exe	retail	RESOLUTION_TEST
 dfbhd.exe	retail	RESOLUTION_TEST_COMPLETE
 dfbhd.exe	retail	RESOLUTION_TEST_FAILED
 dfbhd.exe	retail	RESOLUTION_TEST_PASSED
-dfbhd.exe	retail	REVIVE
 dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	ReflectRamp
@@ -1191,7 +1142,6 @@ dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
-dfbhd.exe	retail	SAVEDFLAG
 dfbhd.exe	retail	SAVEKEYS
 dfbhd.exe	retail	SAVENFO
 dfbhd.exe	retail	SCAR RDATA
@@ -1199,17 +1149,10 @@ dfbhd.exe	retail	SCAR RFACES
 dfbhd.exe	retail	SCAR RNDR INFO
 dfbhd.exe	retail	SCAR RVERTS
 dfbhd.exe	retail	SCORE_TITLE
-dfbhd.exe	retail	SCROLL_RATE
 dfbhd.exe	retail	SELECT_DEVICE
-dfbhd.exe	retail	SHOTFIRED
 dfbhd.exe	retail	SIGNEDROTATIONS
 dfbhd.exe	retail	SLOT=
 dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	SNIPERENEMYKILLBONUS
-dfbhd.exe	retail	SNIPERSKILLKILLBONUSMAX
-dfbhd.exe	retail	SNIPERSKILLKILLBONUSMIN
-dfbhd.exe	retail	SNIPERSKILLKILLDISTANCEMAX
-dfbhd.exe	retail	SNIPERSKILLKILLDISTANCEMIN
 dfbhd.exe	retail	SOFTWARE\\Microsoft\\Direct3D
 dfbhd.exe	retail	SPOS1
 dfbhd.exe	retail	SPOS2
@@ -1424,7 +1367,6 @@ dfbhd.exe	retail	STRSRV35
 dfbhd.exe	retail	STRSRV36
 dfbhd.exe	retail	STRWINCOND%03i
 dfbhd.exe	retail	STRWINMSG%03i
-dfbhd.exe	retail	SUICIDE
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	SYSTEM: %s Alloced mem for %d particles
 dfbhd.exe	retail	SYSTEM: %s could not alloc mem for %d particles
@@ -1457,9 +1399,6 @@ dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
 dfbhd.exe	retail	TEXT_POINT
-dfbhd.exe	retail	THEMINMYZONEKILLBONUS
-dfbhd.exe	retail	THEMINTHEIRZONEKILLBONUS
-dfbhd.exe	retail	THEMINZONEKILLBONUS
 dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
@@ -1473,7 +1412,6 @@ dfbhd.exe	retail	TOPPLAYERS_XXXTOXXX
 dfbhd.exe	retail	TOPRED
 dfbhd.exe	retail	TOPVIOLET
 dfbhd.exe	retail	TOPYELLOW
-dfbhd.exe	retail	TOP_Y
 dfbhd.exe	retail	TRAIN
 dfbhd.exe	retail	TSDicon.tga
 dfbhd.exe	retail	TXTWD_ACCESSORY
@@ -1553,7 +1491,6 @@ dfbhd.exe	retail	VERSION %ld
 dfbhd.exe	retail	VERSION %ld\r\n
 dfbhd.exe	retail	VERSION2
 dfbhd.exe	retail	VERSION2 %ld
-dfbhd.exe	retail	VERTICAL_SPACE
 dfbhd.exe	retail	VIDEO_CARD_LIST
 dfbhd.exe	retail	VIDEO_TEST
 dfbhd.exe	retail	VOODOO3\n
@@ -1578,7 +1515,6 @@ dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
 dfbhd.exe	retail	You do not belong to a unit.
-dfbhd.exe	retail	ZONEQUANTUM
 dfbhd.exe	retail	_%d.tga
 dfbhd.exe	retail	_0%d.tga
 dfbhd.exe	retail	_VIDTEST.TXT
@@ -1938,7 +1874,6 @@ dfbhd.exe	retail	kz_physics
 dfbhd.exe	retail	kz_pieslice
 dfbhd.exe	retail	kz_sound
 dfbhd.exe	retail	kztype
-dfbhd.exe	retail	large
 dfbhd.exe	retail	launchups_closeattack
 dfbhd.exe	retail	launchups_marker3
 dfbhd.exe	retail	launchups_rocket
@@ -1962,7 +1897,6 @@ dfbhd.exe	retail	lock_bottomleft
 dfbhd.exe	retail	lock_bottomright
 dfbhd.exe	retail	lock_topleft
 dfbhd.exe	retail	lock_topright
-dfbhd.exe	retail	lrgmarked
 dfbhd.exe	retail	mapcoords
 dfbhd.exe	retail	marker
 dfbhd.exe	retail	match
@@ -2168,8 +2102,6 @@ dfbhd.exe	retail	sky_rgb
 dfbhd.exe	retail	sky_speed
 dfbhd.exe	retail	skyfog_rgb
 dfbhd.exe	retail	slide
-dfbhd.exe	retail	small
-dfbhd.exe	retail	smlmarked
 dfbhd.exe	retail	sounddeath
 dfbhd.exe	retail	soundfireloop
 dfbhd.exe	retail	soundhead
@@ -2306,3 +2238,13 @@ dfbhd.exe	ours	crngPID
 dfbhd.exe	ours	crngPID
 dfbhd.exe	ours	rcrtPID
 dfbhd.exe	ours	tsfbpQD
+
+# the Bink imports by ordinal (src/dfbhd/implib/binkw32.def has ordinals; retail imports by name): build/mkdef.py to fix; and the tables of a four-character code and a function pointer
+dfbhd.exe	ours	import binkw32.dll #16
+dfbhd.exe	ours	import binkw32.dll #19
+dfbhd.exe	ours	import binkw32.dll #22
+dfbhd.exe	ours	import binkw32.dll #35
+dfbhd.exe	ours	import binkw32.dll #36
+dfbhd.exe	ours	import binkw32.dll #37
+dfbhd.exe	ours	import binkw32.dll #53
+dfbhd.exe	ours	import binkw32.dll #57

@@ -293,7 +293,9 @@ void pcx_Palette(void)
     file_ReadEx(g_Pal, 0x300);
 }
 
-/* 0x56d9f0: turns the image upside down (the lines of a .bmp file go up). */
+/* 0x56d9f0: turns the image upside down (the lines of a .bmp file go up).
+ * near: retail keeps the column counter in the place of the argument p
+ * and p + i in ebp (2 bytes). */
 void bmp_Flip(unsigned char *p)
 {
     unsigned int pitch, i, j;
@@ -301,13 +303,13 @@ void bmp_Flip(unsigned char *p)
 
     pitch = (g_ImgDepth * g_ImgWidth) >> 3;
     line = fmem_Alloc(g_ImgHeight, 4, 0);
-    for (i = pitch; i; i--, p++) {
-        s = p + (g_ImgHeight - 1) * pitch;
+    for (i = 0; i < pitch; i++) {
+        s = p + i + (g_ImgHeight - 1) * pitch;
         d = line;
         for (j = 0; j < g_ImgHeight; j++, s -= pitch)
             *d++ = *s;
         s = line;
-        d = p;
+        d = p + i;
         for (j = 0; j < g_ImgHeight; j++, d += pitch)
             *d = *s++;
     }
@@ -427,10 +429,12 @@ void bmp_8To16(unsigned short *d, unsigned char *s, int n)
 /* 0x56ddd0: blue, green, red to 16 bits. */
 void bmp_24To16(unsigned short *d, unsigned char *s, int n)
 {
+    unsigned short c;
+
     for (; n > 0; n--) {
-        *d++ = (unsigned short)(s[0] >> (8 - (unsigned char)g_BBits16)) << g_BShift16 |
-               (unsigned short)(s[1] >> (8 - (unsigned char)g_GBits16)) << g_GShift16 |
-               (unsigned short)(s[2] >> (8 - (unsigned char)g_RBits16)) << g_RShift16;
-        s += 3;
+        c = (unsigned short)(*s++ >> (8 - (unsigned char)g_BBits16)) << g_BShift16;
+        c |= (unsigned short)(*s++ >> (8 - (unsigned char)g_GBits16)) << g_GShift16;
+        c |= (unsigned short)(*s++ >> (8 - (unsigned char)g_RBits16)) << g_RShift16;
+        *d++ = c;
     }
 }

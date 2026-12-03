@@ -50,8 +50,10 @@ void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0
 void ClearMineField(OBJECT *obj);
 int SatchelInArea(int *args);
 void FreeObject(OBJECT *obj);                                // 0x4418b0
+int RandomC(void);                                           // 0x55e7d0 (fixmath.cpp)
 }
 
+extern OBJECT *g_Objects;                                   // 0x715900
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AREA g_Areas[128];                                    // 0x70dde8
@@ -91,6 +93,67 @@ void DrawLndm(GMODEL *model, int unused, OBJECT *obj, int lod)
             }
         }
     }
+}
+
+// 0x4d4e00: the start of a mine field: its matrix, its ammunition
+// (OBJDEF+0x519, +0x539) and a mine at each user point "smlmarked" (1),
+// "small" (2), "lrgmarked" (3) or "large" (4) of its model, 14 at most,
+// on the ground, with a random angle.
+void LndmInit(OBJECT *obj, int event, int arg)
+{
+    OBJDEF *def;
+    MINEFIELD *f;
+    MODEL *model;
+    int n;
+    USERPOINT *pt;
+    int i;
+    char kind;
+    MATRIX m;
+
+    def = obj->def;
+    f = MINES(obj);
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (def && FIELD(def, 0x184, int))
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, FIELD(def, 0x184, int));
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    obj->flags |= 0x80000;
+    memset(f, 0, sizeof(MINEFIELD));
+    model = obj->model;
+    if (!model)
+        return;
+    FIELD(obj, 0x218, int) = OBJINDEX(obj) + 7;
+    if (FIELD(def, 0x519, char))
+        f->ammo = FindAmmoDef((char *)def + 0x519);
+    if (FIELD(def, 0x539, char))
+        f->ammo2 = FindAmmoDef((char *)def + 0x539);
+    n = 0;
+    pt = model->points;
+    for (i = 0; i < model->numpoints; i++, pt++) {
+        kind = 0;
+        if (!_stricmp(pt->name, "smlmarked"))
+            kind = 1;
+        if (!_stricmp(pt->name, "small"))
+            kind = 2;
+        if (!_stricmp(pt->name, "lrgmarked"))
+            kind = 3;
+        if (!_stricmp(pt->name, "large"))
+            kind = 4;
+        if (kind) {
+            f->armed[n] = kind;
+            PartPointMatrix(&m, OBJMATRIX(obj), obj, (PARTPOINT *)pt, (GMODELINST *)model);
+            m.m[11] = GroundHeight(m.m[3], m.m[7]);
+            f->x[n] = (short)((m.m[3] - obj->pos.x) >> 8);
+            f->y[n] = (short)((m.m[7] - obj->pos.y) >> 8);
+            f->z[n] = (short)((m.m[11] - obj->pos.z) >> 8);
+            f->angle[n] = (signed char)RandomC();
+            n++;
+        }
+        if (n == 14)
+            break;
+    }
+    obj->flags |= 0x20000000;
 }
 
 // 0x4d5420: the save (op 1) and the load (op 2) of the armed mines. The
