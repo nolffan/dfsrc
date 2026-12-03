@@ -108,6 +108,11 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (client
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
 void PlayerInit(OBJECT *obj, int event, int arg);
+void FlagTouch(OBJECT *obj, OBJECT *item);
+int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
+void ServerHit(OBJECT *obj, OBJECT *other, int x, int y, int z); // 0x4aa880 (srvgame.cpp: x, z)
+void ServerPlayerUnused(OBJECT *obj, OBJECT *item);          // 0x4aa990 (srvgame.cpp: obj only)
+void ServerPickup(OBJECT *obj, OBJECT *item);                // 0x4a3f00 (srvgame.cpp)
 short PackInt(int v);                                        // 0x432a20 (netmsg.cpp)
 int UnpackInt(short v);                                      // 0x432a70 (netmsg.cpp)
 void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson);
@@ -116,6 +121,7 @@ void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmat
 }
 
 // C++ linkage, as their callers in other files declare them.
+void TryTakeObject(OBJECT *holder, OBJECT *obj);             // 0x43d3e0 (savegame.cpp)
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0 (action.cpp's declaration)
@@ -135,6 +141,7 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_GameType;                                       // 0x9f21a4
 // The message to send (client.h's MSGBUF, which this file does not include).
 struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
@@ -506,6 +513,124 @@ void FindNearObjects(OBJECT *obj)
                 FIELD(obj, 0x220, int)++;
             }
         }
+    }
+}
+
+// 0x472650: the soldier obj (of the server, with OBJECT+0x100 flag
+// 0x80000 or 0x100000) touches item: an item that it can carry (OBJDEF
+// flag 0x2000); a flag of a base (0xffb, 0xffd: its own side returns it,
+// the other side takes it; 0xfff: any side takes it); a base (0x1002,
+// 0x1004, 0x1007, 0x1006 for the sides 1..4) where it brings the flag
+// that it carries.
+// near: retail keeps obj in esi and item in edi (registers).
+void FlagTouch(OBJECT *obj, OBJECT *item)
+{
+    int f;
+    int x;
+    int y;
+    int z;
+    OBJECT *h;
+
+    if (!g_Replay || !(FIELD(obj, 0x100, int) & 0x180000) || !item || (obj->flags & 4))
+        return;
+    f = obj->flags & 1;
+    if (f && !obj->holder && (item->def->flags & 0x2000)) {
+        TryTakeObject(obj, item);
+        return;
+    }
+    switch (item->def->kind) {
+    case 0xffd:
+        if (!f)
+            return;
+        if (obj->side == 2) {
+            x = item->pos.x;
+            y = item->pos.y;
+            z = item->pos.z;
+            if (ReturnFlag(item))
+                ServerHit(obj, item, x, y, z);
+            return;
+        }
+        goto take;
+    case 0xffb:
+        if (!f)
+            return;
+        if (obj->side == 1) {
+            x = item->pos.x;
+            y = item->pos.y;
+            z = item->pos.z;
+            if (ReturnFlag(item))
+                ServerHit(obj, item, x, y, z);
+            return;
+        }
+        goto take;
+    case 0xfff:
+        if (!f)
+            return;
+take:
+        if (!obj->holder) {
+            TryTakeObject(obj, item);
+            ServerPlayerUnused(obj, item);
+            FIELD(obj, 0xf8, int) = 0;
+        }
+        return;
+    case 0x1002:
+        if (!f)
+            return;
+        if (g_GameType != 9 && obj->side != 1)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xffd || h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1004:
+        if (!f || obj->side != 2)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xffb || h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1007:
+        if (!f || obj->side != 3)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
+    case 0x1006:
+        if (!f || obj->side != 4)
+            return;
+        h = obj->holder;
+        if (!h)
+            return;
+        if (!h->def) {
+            h->unknown134 = 0;
+            obj->holder = 0;
+            return;
+        }
+        if (h->def->kind == 0xfff)
+            ServerPickup(obj, h);
+        return;
     }
 }
 

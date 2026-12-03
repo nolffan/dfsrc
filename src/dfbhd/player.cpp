@@ -11,6 +11,7 @@
 #include "world.h"
 #include "stats.h"
 #include "grminst.h"
+#include "glib.h"
 
 extern "C" {
 void PlayerKeyEvent(int event, int arg);
@@ -19,7 +20,16 @@ int menus_Loaded(void);                                      // 0x4dc2b0
 int IsReady(WEAPON *w);                                      // 0x4c8ee0 (weapon.cpp)
 int HasRounds(WEAPON *w, OBJECT *obj);                       // 0x4ca630 (weapon.cpp)
 int CommandEvent(int event, int cmd, int a, int b, int c, int d, int joy); // 0x4640f0 (pilot.cpp)
-void SetZoomFactor(float f);                                 // 0x488a10
+void DrawWeaponView(float zoom);
+float SetFloat64b4f0(float v);                               // 0x4fbca0 (texcache.cpp)
+void SetViewportNear(DWORD x, DWORD y, DWORD w, DWORD h);    // 0x4fb4b0 (texcache.cpp)
+void SetViewMatrixAt(struct D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (texcache.cpp)
+void ObjectLight(OBJECT *obj);                               // 0x4679b0 (main.cpp)
+void SetObjectLights(OBJECT *obj);                           // 0x523b50 (render.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim); // 0x484e20 (bms.cpp)
+void DrawModels(GMODEL *model, FMATRIX *m);                  // 0x4ffb20 (mdtcache.cpp)
+void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0 (mdtcache.cpp)
 int RandomB(void);                                           // 0x55e780
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int ClientIdle(void);                                        // 0x4265a0
@@ -32,6 +42,10 @@ int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
 int WeaponAmmo(WEAPON *w, OBJECT *obj, int *ammo, int *clip); // 0x4cd520 (weapon.cpp)
 void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
 void SelectSlotWeapon(int n);
+void TroopKeys(void);
+void DrawSightLines(void);
+void ViewPoint(struct VIEWPORT *view, int *x, int *y);       // 0x52ced0 (vshaders.cpp)
+int AmmoBar(int scoped, int index);                          // 0x423b00 (clientmsg.cpp)
 void ResetWeaponSway(void);
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
@@ -73,6 +87,20 @@ void ToggleOverlayMenu(void);
 
 extern int g_9f72e0;                                         // 0x9f72e0
 extern int g_Snd_DRY_CLAYSATCH;                              // 0xa02030 (dbf.cpp)
+extern int g_872360;                                         // 0x872360, the keys (overlay.cpp)
+extern int g_9f212c;                                         // 0x9f212c (links.cpp)
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_CamX0 (*(int *)(g_Camera + 0x24))                  // 0x715954
+#define g_CamY0 (*(int *)(g_Camera + 0x28))                  // 0x715958
+#define g_CamX1 (*(int *)(g_Camera + 0x2c))                  // 0x71595c
+#define g_CamY1 (*(int *)(g_Camera + 0x30))                  // 0x715960
+#define g_ViewFMatrix (*(struct D3DXMATRIX *)(g_Camera + 0xfc)) // 0x715a2c
+extern int g_be8b74;                                         // 0xbe8b74, the frame of the flash 1 (not defined yet)
+extern int g_be8b78;                                         // 0xbe8b78, the frame of the flash 2 (not defined yet)
+extern int g_be8b80;                                         // 0xbe8b80, the side of the lights (not defined yet)
+extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
+extern char g_9f21e8;                                        // 0x9f21e8 (links.cpp)
+extern int g_96c76c;                                         // 0x96c76c
 extern VECTOR g_CamSpeed;                                    // 0x7f2dc0 (rotor.cpp)
 extern int g_FireReadyFrame;                                 // 0x96c764
 extern int g_CamMode;                                         // 0x7f2dd0
@@ -89,6 +117,7 @@ struct MSGBUF {
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 
+int g_FlashFrame;                                            // 0x96c28c, the frame of the flashes of the weapon
 // The player and his weapons. The other files use its fields (they had
 // globals of their own: g_Player, g_Ammo, g_SlotAmmo...).
 PLAYERSTATE g_PlayerState;                                   // 0x96c290
@@ -97,6 +126,7 @@ WEAPON *g_SavedWeapon;                                       // 0x96b674
 WEAPON g_SavedWeapons[250];                                  // 0x965858
 int g_Level;                                                 // 0x96c6dc
 int g_ShownLevel;                                            // 0x96c6e0
+int g_SightZoom;                                             // 0x96c6e4, the zoom of the lines of the sight
 int g_BobOffset;                                             // 0x96c6e8, the bob of the view (bms.cpp)
 int g_BobSpeed;                                              // 0x96c6ec
 int g_BobPush;                                               // 0x96c6f0
@@ -143,6 +173,83 @@ no:             return 0;
     return 1;
 }
 
+// 0x488a10: the first-person model of the weapon of the player (with the
+// flag 0x80 of the weapon or the option 0x9f212c), in its place in the
+// view (zoom: the scale of the view): its animation, or the matrix of the
+// weapon for all its parts, the two flashes (parts 1 and 2: the frames
+// of the flags 0x800 and 0x1000 of the player, else hidden), and the
+// model at WEAPONDEF+0xc4.
+// near: registers (retail loads WEAPONDEF+0xd0 again for the bones).
+void DrawWeaponView(float zoom)
+{
+    WEAPON *w;
+    GMODEL *gm;
+    GMODEL *g2;
+    int i;
+    FMATRIX fm[48];
+    FMATRIX bones[64];
+
+    w = CURWEAPON(g_PlayerState.player);
+    if (!w || !w->def || !w->def->fpmodel)
+        return;
+    ResetWeaponSway();
+    if (!(w->def->flags & 0x80) && !(g_9f212c & 1))
+        return;
+    SetFloat64b4f0(0.05f);
+    SetViewportNear(g_CamX0, g_CamY0, g_CamX1 - g_CamX0 + 1, g_CamY1 - g_CamY0 + 1);
+    SetViewMatrixAt(&g_ViewFMatrix, w->def->unknownbc, 1.0f, zoom);
+    ObjectLight(g_PlayerState.player);
+    g_be8b80 = g_PlayerState.player->side;
+    SetObjectLights(g_PlayerState.player);
+    gm = FIELD(w->def->fpmodel, 0x90, GMODEL *);
+    FPlaceMatrix(&fm[0], &g_PlayerState.weaponplace);
+    if (!w->def->animobj) {
+        if (gm->numparts > 0x30)
+            return;
+        for (i = 1; i < gm->numparts; i++)
+            fm[i] = fm[0];
+        if (g_PlayerState.player->flags & 0x800) {
+            if (++g_FlashFrame > 2)
+                g_FlashFrame = 0;
+            g_be8b74 = g_FlashFrame;
+        } else
+            fm[1].m[15] = 0.0f;
+        if (g_PlayerState.player->flags & 0x1000) {
+            if (++g_FlashFrame > 2)
+                g_FlashFrame = 0;
+            g_be8b78 = g_FlashFrame;
+        } else
+            fm[2].m[15] = 0.0f;
+        if (gm->flags & 1)
+            DrawModels2(gm, fm);
+        else
+            DrawModels(gm, fm);
+        if (w->def->unknownc4) {
+            g2 = FIELD(w->def->unknownc4, 0x90, GMODEL *);
+            if (g2->flags & 1)
+                DrawModels2(g2, fm);
+            else
+                DrawModels(g2, fm);
+        }
+        g_be8b74 = 0;
+        g_be8b78 = 0;
+    } else {
+        BoneMatricesAt(bones, fm, gm, (int)w->def->animobj);
+        if (gm->flags & 1)
+            DrawModels2(gm, bones);
+        else
+            DrawModels(gm, bones);
+        if (w->def->unknownc4) {
+            g2 = FIELD(w->def->unknownc4, 0x90, GMODEL *);
+            if (g2->flags & 1)
+                DrawModels2(g2, bones);
+            else
+                DrawModels(g2, bones);
+        }
+    }
+    SetFloat64b4f0(0.2f);
+}
+
 // 0x488cc0: the scope of the weapon of the player in or out (the places
 // at WEAPONDEF+0x7c and +0x94).
 void ToggleScope(void)
@@ -172,7 +279,7 @@ void ToggleScope(void)
 void ResetZoom(void)
 {
     if (!(g_PlayerState.player->flags & 4) && !g_GameStats.winner)
-        SetZoomFactor(1.0f);
+        DrawWeaponView(1.0f);
 }
 
 // 0x488d90: the weapon of the player has the mode 1 (WEAPONDEF+0x28 bit
@@ -207,6 +314,102 @@ int WeaponReloading(void)
     if (!(w ? w->def : 0))
         return 0;
     return w->mode == 4;
+}
+
+// 0x488e20: the lines of the sight of the weapon of the player
+// (WEAPONDEF+0x17c of them, 0x24 bytes each from +0xec: the material, the
+// rectangle in the units of the view, a scale by the zoom of the sight
+// (+0x1c) or a step down for each clip (+0x20)).
+void DrawSightLines(void)
+{
+    WEAPON *w;
+    int n;
+    int off;
+    char *l;
+    int cx;
+    int cy;
+    int dx;
+    int dy;
+    int s;
+    int v;
+    char c;
+    int x;
+    int y;
+    float uv[4];
+    float rect[4];
+
+    w = CURWEAPON(g_PlayerState.player);
+    n = FIELD(w->def, 0x17c, int);
+    Ghw_SetAlphaRef(0x80);
+    if (n <= 0)
+        return;
+    for (off = 0; n; n--, off += 0x24) {
+        l = (char *)w->def + 0xec + off;
+        if (!FIELD(l, 4, GMaterial *))
+            continue;
+        Ghw_SelectMaterial(FIELD(l, 4, GMaterial *), 0x700000);
+        uv[0] = 0.0f;
+        uv[1] = 0.0f;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        if (FIELD(l, 0x1c, int)) {
+            cx = (FIELD(l, 8, int) + FIELD(l, 0x10, int)) >> 1;
+            cy = (FIELD(l, 0xc, int) + FIELD(l, 0x14, int)) >> 1;
+            dx = FIELD(l, 0x10, int) - FIELD(l, 8, int);
+            dy = FIELD(l, 0x14, int) - FIELD(l, 0xc, int);
+            x = cx - ((g_SightZoom + 2) * dx >> 3);
+            y = cy - ((g_SightZoom + 2) * dy >> 3);
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[0] = (float)x;
+            rect[1] = (float)y;
+            x = ((g_SightZoom + 2) * dx >> 3) + cx;
+            y = ((g_SightZoom + 2) * dy >> 3) + cy;
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[2] = (float)x;
+            rect[3] = (float)y;
+        } else if (FIELD(l, 0x20, int)) {
+            dy = 0;
+            c = w->clips;
+            if (c) {
+                if (c == -1) {
+                    v = g_96c76c / (CURWEAPON(g_PlayerState.player)->def->clipsize << 16);
+                    if (v < 0)
+                        v = 0;
+                    else if (v > CURWEAPON(g_PlayerState.player)->def->unknown30)
+                        v = CURWEAPON(g_PlayerState.player)->def->unknown30;
+                    dy = FIELD(l, 0x18, int) * v;
+                } else
+                    dy = FIELD(l, 0x18, int) * c;
+            } else if (!g_9f21e8) {
+                v = AmmoBar(0, 12) * 25 / CURWEAPON(g_PlayerState.player)->def->clipsize;
+                dy = FIELD(l, 0x18, int) * v;
+            }
+            x = FIELD(l, 8, int);
+            y = FIELD(l, 0xc, int) + dy;
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[0] = (float)x;
+            rect[1] = (float)y;
+            x = FIELD(l, 0x10, int);
+            y = FIELD(l, 0x14, int) + dy;
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[2] = (float)x;
+            rect[3] = (float)y;
+        } else {
+            x = FIELD(l, 8, int);
+            y = FIELD(l, 0xc, int);
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[0] = (float)x;
+            rect[1] = (float)y;
+            x = FIELD(l, 0x10, int);
+            y = FIELD(l, 0x14, int);
+            ViewPoint(&g_Viewport, &x, &y);
+            rect[2] = (float)x;
+            rect[3] = (float)y;
+        }
+        Ghw_SetColor(GColor(0xff808080));
+        Ghw_SetZ(0.1f);
+        Ghw_DrawRect(uv, rect);
+    }
 }
 
 // 0x4890c0: the object that the player looks at (not an enemy soldier).
@@ -633,6 +836,118 @@ void PlayerKeyEvent(int event, int arg)
         if (!g_KeyCmdDefs[cmd].key && !g_KeyCmdDefs[cmd].joy && CommandEvent(event, cmd, 0, 0, 0, 0, 0))
             return;
     }
+}
+
+// 0x48ad00: the keys of a soldier (the input mode "troop", pilot.cpp):
+// the four directions (0x872360 bits 0x2, 0x4, 0x8, 0x10) give the move
+// (OBJECT+0x100: 0..7, and the speed 1 or 2 with the bit 0x1 at bit 19);
+// a move takes the scope of a weapon of the mode 1 down, no move brings it
+// up again; then the flags of the other keys.
+// near: block order (retail puts the block without a move before the
+// switch).
+void TroopKeys(void)
+{
+    int dir;
+    int speed;
+    int move;
+    WEAPONDEF *def;
+
+    if (!g_PlayerState.player)
+        return;
+    dir = 0;
+    if (g_872360 & 2)
+        dir = 1;
+    if (g_872360 & 4)
+        dir |= 2;
+    if (g_872360 & 8)
+        dir |= 4;
+    if (g_872360 & 0x10)
+        dir |= 8;
+    if (dir)
+        g_PlayerState.unknown220 = 0;
+    if (g_View.weapon && g_View.weapon->def && (g_View.weapon->def->flags & 1)) {
+        if (dir) {
+            if (g_View.moving && !g_View.start) {
+                def = CURWEAPON(g_PlayerState.player)->def;
+                g_View.Move(0xf, (VECTOR *)((char *)def + 0x64), (PLACE *)((char *)def + 0x7c));
+                g_View.start = 1;
+            }
+            if (g_PlayerState.unknown150 && !g_View.moving && !g_View.start) {
+                def = CURWEAPON(g_PlayerState.player)->def;
+                g_View.Move(0xf, (VECTOR *)((char *)def + 0x94), (PLACE *)((char *)def + 0x7c));
+                g_View.start = 1;
+            }
+        } else if (g_PlayerState.unknown150 && !g_View.moving && g_View.start) {
+            g_PlayerState.unknown150 = 0;
+            g_View.zoom = 1;
+            def = CURWEAPON(g_PlayerState.player)->def;
+            g_View.Move(0xf, (VECTOR *)((char *)def + 0x7c), (PLACE *)((char *)def + 0x94));
+            g_View.start = 0;
+        }
+    }
+    if (dir || (g_872360 & 1)) {
+        speed = (g_872360 & 1) + 1;
+        move = 0;
+        switch (dir) {
+        case 5:
+            move = 1;
+            break;
+        case 4:
+        case 7:
+            move = 2;
+            break;
+        case 6:
+            move = 3;
+            break;
+        case 2:
+        case 14:
+            move = 4;
+            break;
+        case 10:
+            move = 5;
+            break;
+        case 8:
+        case 11:
+            move = 6;
+            break;
+        case 9:
+            move = 7;
+            break;
+        case 1:
+        case 13:
+            move = 0;
+            break;
+        case 3:
+        case 12:
+        case 15:
+            speed = 0;
+            move = 0;
+            break;
+        }
+    } else {
+        speed = 0;
+        move = 0;
+    }
+    FIELD(g_PlayerState.player, 0x100, int) = move;
+    FIELD(g_PlayerState.player, 0x100, int) |= speed << 19;
+    if (g_PlayerState.flag20)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x20;
+    if (g_PlayerState.flag40)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x40;
+    if ((g_872360 & 0x1000) && !(FIELD(g_PlayerState.player, 0x100, int) & 0x20))
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x10000;
+    if (g_872360 & 0x2000)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x20000;
+    if (g_872360 & 0x4000)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x40000;
+    if (g_872360 & 0x100)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x1000;
+    if (g_872360 & 0x200)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x2000;
+    if (g_872360 & 0x20)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x4000;
+    if (g_872360 & 0x40)
+        FIELD(g_PlayerState.player, 0x100, int) |= 0x8000;
 }
 
 // 0x48b000: a copy of the weapons of the player and his weapon.

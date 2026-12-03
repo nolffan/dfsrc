@@ -426,6 +426,11 @@ Sources: `src/dfbhd/`.
   0x80000 it copies only 24 bytes (a `PLACE`) of the matrix at
   OBJECT+0x88 into the 64-byte matrix of the weapon. The other 40 bytes
   keep the values of the frame before.
+* `RoundHitWater` (0x490d60, `glass.cpp`) reads the ammunition type of
+  the round (OBJECT+0x16c) before it tests the round for 0.
+* `WriteTriggerSections` (0x470c70, `mapfile.cpp`) writes only the first
+  half (0x400 bytes) of the three blocks of trigger bits of 0x800 bytes
+  (0x7fbcc4, 0x80c8c8, 0x80e0d4). A loaded game loses the other half.
 
 ## The mod tools
 
