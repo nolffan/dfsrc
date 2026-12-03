@@ -1310,7 +1310,7 @@ struct GPMTEX {
 extern "C" {
 GTexture *LoadColorTexture(char *name, int c, unsigned flags); // 0x4fa360 (render1.h)
 extern "C++" GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0 (render1.h)
-GTexture *Unknown4fadf0(char *name, char *name2, int slot, unsigned flags, float scale); // 0x4fadf0
+extern "C++" GTexture *LoadBumpAlphaTexture(char *name, char *name2, int slot, unsigned flags, float scale); // 0x4fadf0
 }
 
 // The stand-in of a texture that does not load: a checker of w x h.
@@ -1362,7 +1362,7 @@ extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
     if (slot == 0) {
         if (bump) {
             if (!t->bump) {
-                t->bump = Unknown4fadf0(t->name, t->name2, 0, flags | 0x1000, 0.015625f);
+                t->bump = LoadBumpAlphaTexture(t->name, t->name2, 0, flags | 0x1000, 0.015625f);
                 sprintf(text, "'%s'", t->name);
             }
             return;
@@ -1386,7 +1386,7 @@ extern "C" void __stdcall LoadModelTexture(GPMTEX *t, int slot, int bump)
         if (t->tex[1])
             return;
         if (bump) {
-            t->bump = Unknown4fadf0(t->name, t->name2, 1, flags, 0.015625f);
+            t->bump = LoadBumpAlphaTexture(t->name, t->name2, 1, flags, 0.015625f);
             sprintf(text, "'%s'", t->name);
         } else if (alpha) {
             t->tex[1] = LoadColorTexture(t->name2, 1, flags);

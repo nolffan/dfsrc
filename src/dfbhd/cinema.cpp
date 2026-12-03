@@ -897,7 +897,7 @@ public:
     void Load() {}                              // (folded into 0x5382e0)
     void Draw() {}
     void Free() {}
-    int Type();                                                  // 0x4eef00
+    int Type() { return 2; }                                     // 0x4eef00
 };
 
 // 0x4f14a0
@@ -1207,7 +1207,7 @@ public:
     void Save();                                                 // 0x4f1f70
     void Load() {}                              // (folded into 0x5382e0)
     void Free() {}                              // (folded into 0x5382e0)
-    int Type();                                                  // 0x4eef10
+    int Type() { return 4; }                                     // 0x4eef10
 };
 
 // 0x4f1d80
@@ -1310,7 +1310,7 @@ public:
     void Save();                                                 // 0x4f2380
     void End() {}                               // (folded into 0x5382e0)
     void Free() {}
-    int Type();                                                  // 0x4f2100
+    int Type() { return 5; }                                     // 0x4f2100
 };
 
 // 0x4f1010: the text "LOCALE" of the scene. Its new has an unwind state
@@ -1609,9 +1609,29 @@ public:
     float y;                                    // +0x43c, of 768
     int pos;                                    // +0x440
     int state;                                  // +0x444
+    CCineEdit(int time, char *label, int value, int max, float y)
+    {
+        this->time = time;
+        flags = 1;
+        length = 0x367e0;
+        strcpy(this->label, label);
+        target = -1;
+        step = -1;
+        x0 = 192.0f;
+        x1 = 692.0f;
+        x2 = 832.0f;
+        this->y = y;
+        this->value = value;
+        this->max = max;
+    }
     void Start();                                                // 0x4f28b0
     void Update();                                               // 0x4f28d0
     void Draw();                                                 // 0x4f2960
+    void Load() {}                              // (folded into 0x5382e0)
+    void End() {}
+    void Free() {}
+    void Save() {}
+    int Type() { return 11; }                                    // 0x4ef9a0
 };
 
 // 0x4f28b0
@@ -1677,6 +1697,13 @@ void CCineEdit::Draw()
 class CChapterMarker : public CActor {
 public:
     void Save();                                                 // 0x4f2ab0
+    void Load() {}                              // (folded into 0x5382e0)
+    void Start() {}
+    void Update() {}
+    void Draw() {}
+    void End() {}
+    void Free() {}
+    int Type() { return 6; }                                     // 0x4eef20
 };
 
 // 0x4f2ab0
@@ -1984,3 +2011,138 @@ void StartMissionEnd(void)
     g_Unknownb5b8fc = 0;
     HideOverlays();
 }
+
+// The statistics of the game (g_Stats, 0x9eaa30) by their address.
+#define STAT(a) (*(int *)((char *)&g_Stats + ((a) - 0x9eaa30)))
+#define g_EndTargetX (g_CinemaCameras[1].place.pos.x)           // 0xb5b968
+#define g_EndTargetY (g_CinemaCameras[1].place.pos.y)           // 0xb5b96c
+CActor *g_Unknownb5b390;                                     // 0xb5b390, the last fade of the end
+extern int g_Snd_WIN_WHOOSH;                                 // 0xa02120 (dbf.cpp)
+extern "C" {
+void QueueCommand(int cmd, int target, int a, int b, int c); // 0x45f8c0
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+int MissionRating(void);                                     // 0x416eb0 (items.cpp)
+}
+
+// 0x4ef9b0: the stages of the end of a mission (g_CinemaStage): 0: the
+// scene runs to its last frame; 1: the player climbs to 0xdc0000; 2: he
+// flies to the target point (the second camera); 3: he turns to it and
+// the screen goes white near it; 4: the picture bhd_Epil.tga and the
+// statistics of the mission (CCineEdit); 5: the fade, then the game ends.
+// (The rows 0x4ef9e1, 0x4efd52 and 0x4f010a are inside it.) near: retail
+// has unwind states for its new expressions: there the constructor of
+// CActor (0x4f03f0) comes after this function; our file defines it first.
+void Unknown4ef9b0(void)
+{
+    OBJECT *pl;
+    int tx, ty;
+    int d, turn, done, t, v;
+
+    ty = g_EndTargetY;
+    pl = g_PlayerState.player;
+    tx = g_EndTargetX;
+    switch (g_CinemaStage) {
+    case 0:
+        if (g_CinemaTime >= g_CinemaLast)
+            g_CinemaStage = 4;
+        break;
+    case 1:
+        if (pl->place.pos.z >= 0xdc0000)
+            g_CinemaStage++;
+        break;
+    case 2:
+        if (Distance(abs(pl->place.pos.x - tx), abs(pl->place.pos.y - ty), 0) < 0xb40000) {
+            if (g_Unknownb5b028 < 0x578)
+                g_Unknownb5b028 += 0x28;
+            QueueCommand(0x104, 0, 0, g_Unknownb5b028, 0x12345678);
+            return;
+        }
+        g_Unknownb5b048 = -1;
+        g_Unknownb5b8fc = 0;
+        g_CinemaStage++;
+        break;
+    case 3:
+        g_Unknownb5b8fc++;
+        d = Distance(abs(pl->place.pos.x - tx), abs(pl->place.pos.y - ty), 0);
+        turn = ((int)(atan2((double)(ty - pl->place.pos.y), (double)(tx - pl->place.pos.x)) * 683565275.5764316)
+                - pl->place.angle.x) >> 17;
+        if (turn > 0x400)
+            turn = 0x400;
+        else if (turn < -0x400)
+            turn = -0x400;
+        QueueCommand(0x107, 0, 0, turn, 0x12345678);
+        QueueCommand(0x104, 0, 0, g_Unknownb5b028, 0x12345678);
+        if (d < 0x500000)
+            g_Unknownb5b048 = d;
+        if (d < 0x180000) {
+            g_Unknownb5b860 = 0xffffff;
+            g_Unknownb5afc8 = 1;
+            g_Unknownb5ba70 = 1.0f - d * 6.357829e-07f;
+        }
+        if (d < 0x100000 && !g_Unknownb5b03c) {
+            PlayMenuSound(g_Snd_WIN_WHOOSH);
+            g_Unknownb5b03c = 1;
+        }
+        done = 0;
+        if (d > g_Unknownb5b048 && g_Unknownb5b048 != -1)
+            done = 1;
+        if (g_Unknownb5b8fc > 0x744)
+            done = 1;
+        if (d < 0x40000 || done) {
+            g_Unknownb5afc8 = 1;
+            g_Unknownb5b394 = 1;
+            g_Unknownb5b860 = 0xffffff;
+            g_Unknownb5ba70 = 1.0f;
+            g_CinemaStage++;
+            g_Unknownb5b87c = 0;
+        }
+        break;
+    case 4:
+        if (!g_Unknownb5b87c)
+            break;
+        t = g_CinemaTime + 1;
+        g_Unknown7c72c0 = 1;
+        g_Unknownb5b390 = new CImageFade(t, 0x20, g_NoText, 1, 0, 1, 0xffffff);
+        g_Unknownb5b390->Load();
+        t += 0x20;
+        g_Unknownb5b390 = new CImageFade(t, 0x20, g_NoText, 2, 0, 1, 0xffffff);
+        g_Unknownb5b390->Load();
+        g_Unknownb5b390 = new CImageFade(t, 0x367e0, "bhd_Epil.tga", 3, 0);
+        g_Unknownb5b390->Load();
+        t += 0x7c;
+        new CCineEdit(t, MenuText("Epilog", "STREPILOG_OBJECTIVEBONUS"), STAT(0x9eaa78),
+                      STAT(0x9eaa34), 160.0f);
+        v = STAT(0x9eaa90) + STAT(0x9eaa60) + STAT(0x9eaa88) + STAT(0x9eaa58) + STAT(0x9eaa80)
+            + STAT(0x9eaa50);
+        t += 0x3c;
+        if (v < 0)
+            v = 0;
+        else if (v > STAT(0x9eaa38))
+            v = STAT(0x9eaa38);
+        new CCineEdit(t, MenuText("Epilog", "STREPILOG_ENEMYUNITS"), v, STAT(0x9eaa38), 208.0f);
+        v = STAT(0x9eaa98) + STAT(0x9eaa68);
+        t += 0x3c;
+        new CCineEdit(t, MenuText("Epilog", "STREPILOG_TEAMUNITS"), v, -1, 256.0f);
+        v = STAT(0x9eaaa0) + STAT(0x9eaa70);
+        t += 0x3c;
+        new CCineEdit(t, MenuText("Epilog", "STREPILOG_FRIENDLYUNITS"), v, -1, 304.0f);
+        v = g_SaveCount.used;
+        t += 0x3c;
+        MissionRating();
+        new CCineEdit(t, MenuText("Epilog", "STREPILOG_SAVEGAME_BONUS"), v, -1, 352.0f);
+        t += 0x3c;
+        new CTextFade(t, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO"), 0, 0x26c, -2,
+                      0x8c, 0x8c, 0x400, 100, 1);
+        g_CinemaStage++;
+        break;
+    case 5:
+        g_Unknownb5ba70 -= 0.01f;
+        g_Unknownb5b8fc++;
+        if (g_Unknownb5ba70 < 0.0f)
+            g_Unknownb5afc8 = 0;
+        if (g_Unknownb5b8fc > 0x48a8)
+            g_GameState = 1;
+        break;
+    }
+}
+

@@ -11,6 +11,12 @@
 
 GMaterial *g_ReflectMat;                                     // 0xb80908
 GTexture *g_GSysClip;                                        // 0xb808c4
+DWORD g_Unknownb80710;                                       // 0xb80710, the second colour of a stage
+DWORD g_Unknownb80714;                                       // 0xb80714, the colour of the other stages
+int g_Unknownb8078c;                                         // 0xb8078c, the shadow matrices of the vertex shaders
+D3DCOLORVALUE g_Unknownb80800;                               // 0xb80800, the colour of the material now
+D3DCOLORVALUE g_Unknownb807e0;                                // 0xb807e0, the first colour of the material
+D3DCOLORVALUE g_Unknownb807f0;                                // 0xb807f0, its second colour
 
 D3DVIEWPORT8 g_Viewport3D;                                   // 0xbea6e0
 float g_Float64b4ec = 1000.0f;                                       // 0x64b4ec
@@ -396,6 +402,129 @@ GTexture *LoadBumpTexture(char *name, int c, unsigned flags, float scale)
     return tex;
 }
 
+unsigned char g_Unknownb8090c[0x100];                        // 0xb8090c, the grey of each colour of a palette
+
+// 0x4fadf0 (near: registers and the order of the loads): the bump texture with alpha
+// ("%s:BA:%c", c + '1') of the height map name: a .TGA from its alpha (a
+// .mdt file of the same name is the texture itself; a .dds one is loaded
+// in its place), else the grey of the PCX picture alpha. Then the normal
+// of each pixel as in LoadBumpTexture.
+GTexture *LoadBumpAlphaTexture(char *name, char *alpha, int c, unsigned flags, float scale)
+{
+    char key[0x100];
+    char path[0x100];
+    char path2[0x100];
+    char mdt[0x100];
+    char dds[0x100];
+    PICTURE pic;
+    IMAGEFILE img;
+    GTexture *tex;
+    DWORD *out;
+    DWORD v32;
+    char *p;
+    int err, i;
+    int x, y;
+    int wmask, hmask;
+    int ym, yp;
+    int left, up, mid, dx, dy;
+    int r, g, b;
+    D3DXVECTOR3 v;
+
+    img.data = 0;
+    pic.data = 0;
+    sprintf(key, "%s:BA:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    sprintf(path2, "%s%s", g_TexturePath, alpha);
+    _strupr(path2);
+    if (strstr(path, ".TGA")) {
+        sprintf(mdt, "%s%s", g_TexturePath, name);
+        p = strrchr(mdt, '.');
+        if (p)
+            *p = 0;
+        strcat(mdt, ".mdt");
+        if (file_ExistsEx(mdt)) {
+            if (LoadTGA(&img, mdt))
+                return 0;
+            tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags | 0x1100000);
+            FreeImage(&img);
+            return tex;
+        }
+        sprintf(dds, "%s%s", g_TexturePath, name);
+        p = strrchr(dds, '.');
+        if (p)
+            *p = 0;
+        strcat(dds, ".dds");
+        if (!g_FileSource || !file_Exists(name)) {
+            if (file_ExistsEx(dds))
+                err = LoadDxtPicture((PICTURE *)&img, dds);
+            else
+                err = LoadTGA(&img, path);
+        } else
+            err = LoadTGA(&img, path);
+        if (err)
+            return 0;
+        for (i = 0; i < img.width * img.height; i++) {
+            v32 = ((DWORD *)img.data)[i];
+            ((DWORD *)img.data)[i] = (v32 >> 24) * 0x10101 | v32 << 24;
+        }
+    } else {
+        if (!strstr(path2, ".PCX") || LoadPcxPicture(&pic, path2))
+            return 0;
+        for (i = 0; i < 0x100; i++)
+            g_Unknownb8090c[i] = (unsigned)((pic.pal[i * 4] + pic.pal[i * 4 + 2] + pic.pal[i * 4 + 1]) * 85) >> 8;
+        AllocPicture((PICTURE *)&img, pic.width, pic.height);
+        for (i = 0; i < pic.width * pic.height; i++)
+            ((DWORD *)img.data)[i] = g_Unknownb8090c[pic.data[i]] * 0x10101 | 0xff000000;
+    }
+    if (strstr(path, ".TGA"))
+        flags |= 0x100000;
+    hmask = img.height - 1;
+    wmask = img.width - 1;
+    out = (DWORD *)operator new(img.height * img.width * 4);
+    for (y = 0; y < img.height; y++) {
+        ym = (y - 1) & hmask;
+        yp = (y + 1) & hmask;
+        for (x = 0; x < img.width; x++) {
+            left = ((DWORD *)img.data)[y * img.width + ((x - 1) & wmask)] & 0xff;
+            up = ((DWORD *)img.data)[yp * img.width + x] & 0xff;
+            mid = ((DWORD *)img.data)[y * img.width + x] & 0xff;
+            dx = (((DWORD *)img.data)[y * img.width + ((x + 1) & wmask)] & 0xff) - mid;
+            dy = (((DWORD *)img.data)[ym * img.width + x] & 0xff) - mid;
+            v = D3DXVECTOR3(-(dx * scale), -(dy * scale), 1.0f);
+            v += D3DXVECTOR3(-((mid - left) * scale), -((mid - up) * scale), 1.0f);
+            D3DXVec3Normalize(&v, &v);
+            v.x = v.x * 1.0f;
+            v.y = -(v.y * 1.0f);
+            v.z = v.z * 1.0f;
+            r = (int)((v.x + 1.0f) * 127.5f);
+            g = (int)((v.y + 1.0f) * 127.5f);
+            b = (int)((v.z + 1.0f) * 127.5f);
+            if (r < 0)
+                r = 0;
+            else if (r > 0xff)
+                r = 0xff;
+            if (g < 0)
+                g = 0;
+            else if (g > 0xff)
+                g = 0xff;
+            if (b < 0)
+                b = 0;
+            else if (b > 0xff)
+                b = 0xff;
+            out[img.width * y + x] = (((DWORD *)img.data)[img.width * y + x] & 0xff000000) + (((r << 8) + g) << 8) + b;
+        }
+    }
+    tex = Ghw_CreateTexture(key, out, img.width, img.height, c, flags | 0x1000000);
+    operator delete(out);
+    FreeImage(&img);
+    return tex;
+}
+
 // 0x4fb430
 void LightingOff(void)
 {
@@ -577,11 +706,154 @@ float CtrlValueNow(CTRLSPEC *c)
     return (float)(((g_WaveTables.Value(c->kind, (unsigned short)((((unsigned int)g_Unknownb807bc << 8) / 1000) * c->rate) + (c->reg << 8)) * range) >> 8) + lo);
 }
 
+// The lights of the scene (0x60 bytes, copied in as one block).
+struct SCENELIGHTS {
+    int sun;                                    // +0x00, the sun is on
+    D3DCOLORVALUE suncolor;                     // +0x04 (the alpha is cleared)
+    int light2;                                 // +0x14, the second light is on
+    D3DCOLORVALUE color2;                       // +0x18 (the alpha is cleared)
+    D3DCOLORVALUE ambient;                      // +0x28, the mean of sky and ground
+    D3DCOLORVALUE sky;                          // +0x38 (the alpha is cleared)
+    D3DCOLORVALUE ground;                       // +0x48 (the alpha is cleared)
+    float hemi;                                 // +0x58, the part of the sky and ground lights
+    int nolight;                                // +0x5c, 1: no lighting of the materials (mdtcache.cpp)
+};
+SCENELIGHTS g_SceneLights;                                   // 0xb80a10
+D3DCOLORVALUE g_Unknownb80820;                               // 0xb80820, the ambient colour
+D3DCOLORVALUE g_Unknownb80850;                               // 0xb80850, the colour of the sun
+extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
+#define g_SkyConst ((float *)&g_Unknownb7fe60[0x10])         // 0xb7fea0, the sky colour of the shaders
+#define g_GroundConst ((float *)&g_Unknownb7fe60[0x14])      // 0xb7feb0
+#define g_AmbientConst ((float *)&g_Unknownb7fe60[0x18])     // 0xb7fec0
+#define g_SunConst ((float *)&g_Unknownb7fe60[0x20])         // 0xb7fee0
+extern "C" void SinCos2(int angle, int *sin, int *cos);      // 0x55e6e0 (fixmath.cpp)
+
+// 0x4fc4a0 (near: the schedule of the colour stores): the lights of the scene: the
+// sun (light 0), a second light (1), the sky and the ground lights (2 and
+// 3, by hemi) around the ambient colour, and the same colours for the
+// vertex and pixel shaders.
+void SetSceneLights(SCENELIGHTS *l)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DLIGHT8 light;
+    D3DXVECTOR3 v;
+    D3DCOLORVALUE k1, k2;
+    float h, r, g, b, a;
+    int s, c, x, y;
+
+    g_SceneLights = *l;
+    g_SceneLights.suncolor.a = 0;
+    g_SceneLights.color2.a = 0;
+    g_SceneLights.sky.a = 0;
+    g_SceneLights.ground.a = 0;
+    if (g_SceneLights.sun) {
+        memset(&light, 0, sizeof(light));
+        light.Type = D3DLIGHT_DIRECTIONAL;
+        light.Diffuse = g_SceneLights.suncolor;
+        SinCos2(0x9ffff600, &s, &c);
+        x = FixedMul(s >> 6, 0xfc1c);
+        y = FixedMul(-c >> 6, 0xfc1c);
+        v.x = -0.17364501953125f;
+        v.y = y * (1.0f / 65536);
+        v.z = x * (1.0f / 65536);
+        D3DXVec3Normalize(&v, &v);
+        light.Direction.x = -v.x;
+        light.Direction.y = -v.y;
+        light.Direction.z = -v.z;
+        light.Range = 100000.0f;
+        light.Attenuation0 = 1.0f;
+        dev->SetLight(0, &light);
+        dev->LightEnable(0, TRUE);
+        g_SunConst[0] = g_SceneLights.suncolor.r;
+        g_SunConst[1] = g_SceneLights.suncolor.g;
+        g_SunConst[2] = g_SceneLights.suncolor.b;
+        g_Unknownb80850 = g_SceneLights.suncolor;
+    } else {
+        dev->LightEnable(0, FALSE);
+        g_SunConst[0] = 0;
+        g_SunConst[1] = 0;
+        g_SunConst[2] = 0;
+        g_Unknownb80850.r = 0;
+        g_Unknownb80850.g = 0;
+        g_Unknownb80850.b = 0;
+        g_Unknownb80850.a = 0;
+    }
+    if (g_SceneLights.light2) {
+        memset(&light, 0, sizeof(light));
+        light.Type = D3DLIGHT_DIRECTIONAL;
+        light.Diffuse = g_SceneLights.color2;
+        v = D3DXVECTOR3(-0.15f, -1.0f, -1.2f);
+        light.Direction = *D3DXVec3Normalize(&v, &v);
+        light.Range = 100000.0f;
+        light.Attenuation0 = 1.0f;
+        dev->SetLight(1, &light);
+        dev->LightEnable(1, TRUE);
+    } else
+        dev->LightEnable(1, FALSE);
+    r = g_SceneLights.ground.r + g_SceneLights.sky.r;
+    g = g_SceneLights.sky.g + g_SceneLights.ground.g;
+    b = g_SceneLights.sky.b + g_SceneLights.ground.b;
+    a = g_SceneLights.ground.a + g_SceneLights.sky.a;
+    g_SceneLights.ambient.r = r * 0.5f;
+    g_Unknownb80820.r = g_SceneLights.ambient.r;
+    g_SceneLights.ambient.g = g * 0.5f;
+    g_Unknownb80820.g = g_SceneLights.ambient.g;
+    g_SceneLights.ambient.b = b * 0.5f;
+    g_Unknownb80820.b = g_SceneLights.ambient.b;
+    g_SceneLights.ambient.a = a * 0.5f;
+    g_Unknownb80820.a = g_SceneLights.ambient.a;
+    if (g_SceneLights.hemi > 0.0f) {
+        h = g_SceneLights.hemi;
+        if (h > 1.0f)
+            h = 1.0f;
+        memset(&light, 0, sizeof(light));
+        light.Type = D3DLIGHT_DIRECTIONAL;
+        k1.r = (g_SceneLights.sky.r - g_SceneLights.ambient.r) * h;
+        k1.g = (g_SceneLights.sky.g - g_SceneLights.ambient.g) * h;
+        k1.b = (g_SceneLights.sky.b - g_SceneLights.ambient.b) * h;
+        k1.a = (g_SceneLights.sky.a - g_SceneLights.ambient.a) * h;
+        light.Diffuse = k1;
+        k2.r = (g_SceneLights.ground.r - g_SceneLights.ambient.r) * h;
+        k2.g = (g_SceneLights.ground.g - g_SceneLights.ambient.g) * h;
+        k2.b = (g_SceneLights.ground.b - g_SceneLights.ambient.b) * h;
+        k2.a = (g_SceneLights.ground.a - g_SceneLights.ambient.a) * h;
+        light.Direction = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+        light.Range = 100000.0f;
+        light.Attenuation0 = 1.0f;
+        dev->SetLight(2, &light);
+        dev->LightEnable(2, TRUE);
+        light.Diffuse = k2;
+        light.Direction = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        light.Range = 100000.0f;
+        light.Attenuation0 = 1.0f;
+        dev->SetLight(3, &light);
+        dev->LightEnable(3, TRUE);
+        g_SkyConst[0] = k1.r + g_SceneLights.ambient.r;
+        g_AmbientConst[0] = g_SceneLights.ambient.r;
+        g_AmbientConst[1] = g_SceneLights.ambient.g;
+        g_AmbientConst[2] = g_SceneLights.ambient.b;
+        g_SkyConst[1] = k1.g + g_SceneLights.ambient.g;
+        g_SkyConst[2] = k1.b + g_SceneLights.ambient.b;
+        g_GroundConst[0] = k2.r + g_SceneLights.ambient.r;
+        g_GroundConst[1] = k2.g + g_SceneLights.ambient.g;
+        g_GroundConst[2] = k2.b + g_SceneLights.ambient.b;
+    } else {
+        dev->LightEnable(2, FALSE);
+        dev->LightEnable(3, FALSE);
+        g_SkyConst[0] = g_GroundConst[0] = g_AmbientConst[0] = g_SceneLights.ambient.r;
+        g_SkyConst[1] = g_GroundConst[1] = g_AmbientConst[1] = g_SceneLights.ambient.g;
+        g_SkyConst[2] = g_GroundConst[2] = g_AmbientConst[2] = g_SceneLights.ambient.b;
+    }
+    g_Unknownb80714 = PackColor(g_SceneLights.suncolor.r, g_SceneLights.suncolor.g, g_SceneLights.suncolor.b);
+    g_Unknownb80710 = PackColor(g_SkyConst[0] - g_SceneLights.ambient.r, g_SkyConst[1] - g_SceneLights.ambient.g,
+                                g_SkyConst[2] - g_SceneLights.ambient.b);
+}
+
 // 0x4fcb70
 void Unknown4fcb70(int a)
 {
     Ghw_GetDevice();
-    Unknown4fc4a0(a);
+    SetSceneLights((SCENELIGHTS *)a);
 }
 
 // 0x4fcb90

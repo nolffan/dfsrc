@@ -142,11 +142,9 @@ dfbhd.exe	retail	# secs zone is occupied: #%ld
 dfbhd.exe	retail	# shots fired: #%ld
 dfbhd.exe	retail	# suicides: #%ld
 dfbhd.exe	retail	%X.dmp
-dfbhd.exe	retail	%ld/%ld
 dfbhd.exe	retail	%s is missing parameter
 dfbhd.exe	retail	%s.cht
 dfbhd.exe	retail	%s.map
-dfbhd.exe	retail	%s:BA:%c
 dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
 dfbhd.exe	retail	.?AUmessages_base@std@@
@@ -752,12 +750,7 @@ dfbhd.exe	retail	HUDWPC
 dfbhd.exe	retail	HUDWPDX
 dfbhd.exe	retail	HUDWPDY
 dfbhd.exe	retail	HUDWPNICON
-dfbhd.exe	retail	H_docmnt.tga
-dfbhd.exe	retail	H_flag.tga
-dfbhd.exe	retail	H_roomtd.tga
 dfbhd.exe	retail	Highest
-dfbhd.exe	retail	HudNz
-dfbhd.exe	retail	HudScn
 dfbhd.exe	retail	IMAGEFACE_F01
 dfbhd.exe	retail	IMAGEFACE_F02
 dfbhd.exe	retail	IMAGEFACE_F03
@@ -791,7 +784,6 @@ dfbhd.exe	retail	LBUTTON_CTRLREG=
 dfbhd.exe	retail	LETTERBOX
 dfbhd.exe	retail	LIGHT=
 dfbhd.exe	retail	LOOP=
-dfbhd.exe	retail	LPLOCKONME
 dfbhd.exe	retail	LTGT_AD
 dfbhd.exe	retail	LTGT_COOP
 dfbhd.exe	retail	LTGT_CTF
@@ -1193,7 +1185,6 @@ dfbhd.exe	retail	TOPRED
 dfbhd.exe	retail	TOPVIOLET
 dfbhd.exe	retail	TOPYELLOW
 dfbhd.exe	retail	TRAIN
-dfbhd.exe	retail	TSDicon.tga
 dfbhd.exe	retail	TXTWD_ACCESSORY
 dfbhd.exe	retail	TXTWD_GRENADE1COUNT
 dfbhd.exe	retail	TXTWD_GRENADE1LABEL
@@ -1273,7 +1264,6 @@ dfbhd.exe	retail	WEAPON_PITCHLOCKED
 dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
 dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
-dfbhd.exe	retail	WPIndctr.tga
 dfbhd.exe	retail	Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\nYou may have to reduce video detail settings in the game in order to play the game.\r\nPlease refer to the README.TXT for more information.
 dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
@@ -1311,7 +1301,6 @@ dfbhd.exe	retail	ammoclass
 dfbhd.exe	retail	ammoclass_max_carry
 dfbhd.exe	retail	anim_def
 dfbhd.exe	retail	animcal
-dfbhd.exe	retail	arial12.fnt
 dfbhd.exe	retail	arm_age
 dfbhd.exe	retail	armor
 dfbhd.exe	retail	assets.cd
@@ -1350,7 +1339,6 @@ dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	basealphavalue
 dfbhd.exe	retail	basetime
 dfbhd.exe	retail	begin
-dfbhd.exe	retail	bhd_Epil.tga
 dfbhd.exe	retail	blue_func
 dfbhd.exe	retail	blue_func\t= %s%s;\n
 dfbhd.exe	retail	border.tga
@@ -1388,14 +1376,10 @@ dfbhd.exe	retail	color_upper
 dfbhd.exe	retail	colormap
 dfbhd.exe	retail	colormipmap
 dfbhd.exe	retail	colortga
-dfbhd.exe	retail	comacent.tga
-dfbhd.exe	retail	comalck2.tga
 dfbhd.exe	retail	combat_altitude
 dfbhd.exe	retail	combat_climb
 dfbhd.exe	retail	combat_speed
 dfbhd.exe	retail	comdlg32.dll
-dfbhd.exe	retail	comlck2x.tga
-dfbhd.exe	retail	compring.tga
 dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	couldn't find ammodef frndlyTrcrID
 dfbhd.exe	retail	couldn't find ammodef type_id
@@ -1417,7 +1401,6 @@ dfbhd.exe	retail	depthspin
 dfbhd.exe	retail	destroy_timing
 dfbhd.exe	retail	dfvgame.lwf
 dfbhd.exe	retail	disk_function
-dfbhd.exe	retail	dmgslice.tga
 dfbhd.exe	retail	door_dir
 dfbhd.exe	retail	door_type
 dfbhd.exe	retail	drive_skill
@@ -1501,9 +1484,7 @@ dfbhd.exe	retail	hmetal
 dfbhd.exe	retail	hparmdta.csv
 dfbhd.exe	retail	hud_mission
 dfbhd.exe	retail	hudclipgfx
-dfbhd.exe	retail	hudfx.def
 dfbhd.exe	retail	hudicon
-dfbhd.exe	retail	hudpos.def
 dfbhd.exe	retail	hudrndgfx
 dfbhd.exe	retail	hunt_flags
 dfbhd.exe	retail	hunt_limit
@@ -1563,7 +1544,6 @@ dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
 dfbhd.exe	retail	interrupt_sound_id2
 dfbhd.exe	retail	invalid action
-dfbhd.exe	retail	invul
 dfbhd.exe	retail	item points: #%ld
 dfbhd.exe	retail	items.def
 dfbhd.exe	retail	keyhelp.bin
@@ -1881,7 +1861,6 @@ dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crngpHE
-dfbhd.exe	ours	crngpHE
-dfbhd.exe	ours	prgt@?O
-dfbhd.exe	ours	rcrtpHE
+dfbhd.exe	ours	crng`HE
+dfbhd.exe	ours	crng`HE
+dfbhd.exe	ours	rcrt`HE

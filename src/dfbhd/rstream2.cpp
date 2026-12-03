@@ -7,7 +7,7 @@
 
 extern "C" {
 extern "C++" GTexture *LoadTexture(char *name, int a, int flags);         // 0x4f9f30 (texcache.cpp, P9)
-void Unknown4fd460(int a, int b);                            // 0x4fd460 (texcache.cpp, P9)
+void SetMaterialStage(int a, int b);                            // 0x4fd460 (texcache.cpp, P9)
 }
 
 // A tile of a stream (0x10c bytes).
@@ -332,7 +332,7 @@ int GetStreamTile(int i, int id, int unused, RTILEINFO *out)
                 out->start = s->tiles[k].start;
                 out->a = s->tiles[k].a;
                 out->b = s->tiles[k].b;
-                Unknown4fd460(g_StreamModels[i].unknown14, 0);
+                SetMaterialStage(g_StreamModels[i].unknown14, 0);
                 return 0;
             }
         }
