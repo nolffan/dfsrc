@@ -30,12 +30,17 @@ struct REMAPLINE {
     int cmd;                                    // +0x1c
     int index;                                  // +0x20, of the key of the player
     char desc[0x80];                            // +0x24
-    char text[0x12c - 0xa4];                    // +0xa4
+    char text[0x80];                            // +0xa4
+    char sel[6];                                // +0x124, the buttons of the columns are selected
+    char unknown12a[0x12c - 0x12a];
 };
 
 // The globals of this file (menu.h; .bss 0xa78fa8..0xa87044).
-int g_a78fa8;                                                // 0xa78fa8
+int g_a78fa8;                                                // 0xa78fa8, the hat of the joystick: 1 turns, 2 weapons
+int g_a78fac;                                                // 0xa78fac, the wheel of the mouse: 1 turbo, 2 weapons
+int g_a78fb0;                                                // 0xa78fb0
 int g_a78fb4;                                                // 0xa78fb4, the device of the remap
+int g_a78fb8;                                                // 0xa78fb8
 int g_a78fbc;                                                // 0xa78fbc
 int g_a78fc0;                                                // 0xa78fc0 (the next global is at 0xa78ff0)
 char g_a78ff0[0x100];                                        // 0xa78ff0
@@ -300,6 +305,220 @@ void Unknown4e37e0(void)
         }
         n++;
         l = &g_RemapLines[n];
+    }
+}
+
+// 0x4e39e0: the buttons <name>0, <name>1... of the list of the remap from
+// the line pos: the command and the binding of the device g_a78fb4 (0 the
+// keys, 1 the mouse, 2 the joystick), and the selection.
+void Unknown4e39e0(int pos, char *name)
+{
+    char button[0x100];
+    char text[0x80];
+    BUTTONPRIM *b;
+    REMAPLINE *l;
+    int i;
+    int c;
+
+    switch (g_a78fb4) {
+    case 0:
+        for (i = 0; i < g_a87034; i++) {
+            l = &g_RemapLines[pos + i];
+            sprintf(button, "%s%d", name, i);
+            b = button_Find(button);
+            if (!b)
+                continue;
+            strncpy(b->unknown1e8, l->text, 0x80);
+            txt_SetBuffer(button, l->desc, 0x80, menus_TextDone, menus_TextDone);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[0])
+                    b->state = 2;
+            }
+        }
+        break;
+    case 1:
+        for (i = 0; i < g_a87034; i++) {
+            l = &g_RemapLines[pos + i];
+            sprintf(button, "%s%d", name, i);
+            b = button_Find(button);
+            if (!b)
+                continue;
+            text[0] = 0;
+            switch (l->bind[2]) {
+            case 2:
+                strcat(text, MenuText2Default("Keys", "RIGHT", "XXRight"));
+                break;
+            case 1:
+                strcat(text, MenuText2Default("Keys", "LEFT", "XXLeft"));
+                break;
+            case 0x10:
+                strcat(text, MenuText2Default("Keys", "MIDDLE", "XXMiddle"));
+                break;
+            case 0x800:
+                strcat(text, MenuText2Default("Keys", "MWHLDN", "XXMouse Whl Dn"));
+                break;
+            case 0x400:
+                strcat(text, MenuText2Default("Keys", "MWHLUP", "XXMouse Whl Up"));
+                break;
+            }
+            strncpy(b->unknown1e8, text, 0x80);
+            txt_SetBuffer(button, l->desc, 0x80, menus_TextDone, menus_TextDone);
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                // RETAIL BUG: the selection of the line that the button
+                // showed before, not of the new line.
+                if (g_RemapLines[b->unknown2ec].sel[1])
+                    b->state = 2;
+            }
+            b->unknown2ec = pos + i;
+        }
+        break;
+    case 2:
+        for (i = 0; i < g_a87034; i++) {
+            l = &g_RemapLines[pos + i];
+            sprintf(button, "%s%d", name, i);
+            b = button_Find(button);
+            if (!b)
+                continue;
+            text[0] = 0;
+            if (l->bind1c) {
+                c = (unsigned char)l->bind1c;
+                switch (c) {
+                case 0x81:
+                    sprintf(text, MenuText2Default("Keys", "Hat_up", "!Hat Up"), c);
+                    break;
+                case 0x82:
+                    sprintf(text, MenuText2Default("Keys", "Hat_down", "!Hat Down"), c);
+                    break;
+                case 0x83:
+                    sprintf(text, MenuText2Default("Keys", "Hat_left", "!Hat Left"), c);
+                    break;
+                case 0x84:
+                    sprintf(text, MenuText2Default("Keys", "Hat_right", "!Hat Right"), c);
+                    break;
+                default:
+                    sprintf(text, MenuText2Default("Keys", "JOYBUTTON", "!Button %d"), c);
+                    break;
+                }
+            }
+            strncpy(b->unknown1e8, text, 0x80);
+            txt_SetBuffer(button, l->desc, 0x80, menus_TextDone, menus_TextDone);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[4])
+                    b->state = 2;
+            }
+        }
+        break;
+    }
+}
+
+// 0x4e3e40: the buttons of the five columns of the list of the remap from
+// the line pos (<name>0.., <name>10.., <name>20.., <name>30.., <name>40..):
+// the command, the key, the button of the mouse and the two bindings of
+// the joystick, and their selection.
+void Unknown4e3e40(int pos, char *name)
+{
+    char button[0x100];
+    char key[0x20];
+    char mod[0x20];
+    char text[0x80];
+    BUTTONPRIM *b;
+    REMAPLINE *l;
+    int i;
+
+    for (i = 0; i < g_a87034; i++) {
+        l = &g_RemapLines[pos + i];
+        sprintf(button, "%s%d", name, i);
+        b = button_Find(button);
+        if (b) {
+            strncpy(b->unknown1e8, l->text, 0xff);
+            txt_SetBuffer(button, l->desc, 0x80, menus_TextDone, menus_TextDone);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[0])
+                    b->state = 2;
+            }
+        }
+        sprintf(button, "%s%d", name, i + 10);
+        b = button_Find(button);
+        if (b) {
+            text[0] = 0;
+            if (l->bind[1]) {
+                KeyName(mod, key, l->bind[1]);
+                strcat(text, MenuText2Default("Keys", mod, key));
+            }
+            strncpy(b->unknown1e8, text, 0xff);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[2])
+                    b->state = 2;
+            }
+        }
+        sprintf(button, "%s%d", name, i + 20);
+        b = button_Find(button);
+        if (b) {
+            text[0] = 0;
+            switch (l->bind[3]) {
+            case 2:
+                strcat(text, MenuText2Default("Keys", "RIGHT", "XXRight"));
+                break;
+            case 1:
+                strcat(text, MenuText2Default("Keys", "LEFT", "XXLeft"));
+                break;
+            case 0x10:
+                strcat(text, MenuText2Default("Keys", "MIDDLE", "XXMiddle"));
+                break;
+            case 0x800:
+                strcat(text, MenuText2Default("Keys", "MWHLDN", "XXMouse Whl Dn"));
+                break;
+            case 0x400:
+                strcat(text, MenuText2Default("Keys", "MWHLUP", "XXMouse Whl Up"));
+                break;
+            }
+            strncpy(b->unknown1e8, text, 0xff);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[3])
+                    b->state = 2;
+            }
+        }
+        sprintf(button, "%s%d", name, i + 30);
+        b = button_Find(button);
+        if (b) {
+            text[0] = 0;
+            if (l->bind1c)
+                sprintf(text, "%d", (unsigned char)l->bind1c);
+            strncpy(b->unknown1e8, text, 0xff);
+            b->unknown2ec = pos + i;
+        }
+        sprintf(button, "%s%d", name, i + 40);
+        b = button_Find(button);
+        if (b) {
+            text[0] = 0;
+            if (l->bind1d)
+                sprintf(text, "%d", (unsigned char)l->bind1d);
+            strncpy(b->unknown1e8, text, 0xff);
+            b->unknown2ec = pos + i;
+            if (b->group) {
+                if (b->state == 2)
+                    b->state = 0;
+                if (l->sel[5])
+                    b->state = 2;
+            }
+        }
     }
 }
 
@@ -709,6 +928,76 @@ void RotorVolup(BUTTONPRIM *b, int state)
         scroll_Move(b->scroll, atoi(b->param1));
         g_Options.rotor_volume = b->scroll->pos;
     }
+}
+
+// The index of the key of the pilot with the name name, or -1.
+inline int PilotKey(char *name)
+{
+    int i;
+
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if (!_stricmp(g_Pilot->keys[i].name, name))
+            return i;
+    }
+    return -1;
+}
+
+// 0x4e52b0: the screen "init_controls": the use of the hat of the joystick
+// (1 the collective and the turns, 2 the collective and the weapons, else
+// 0) and of the wheel of the mouse (1 the turbo of the collective, 2 the
+// weapons) from the bindings of the pilot.
+void init_controls(SCREENITEM *s)
+{
+    int hat = 1;
+    int hatw = 1;
+    int wheel = 1;
+    int wheelw = 1;
+    int i;
+
+    i = PilotKey("collective_inc");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x81) {
+        hat = 0;
+        hatw = 0;
+    }
+    i = PilotKey("collective_dec");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x82) {
+        hat = 0;
+        hatw = 0;
+    }
+    i = PilotKey("turn_left");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x83)
+        hat = 0;
+    i = PilotKey("turn_right");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x84)
+        hat = 0;
+    i = PilotKey("cycleweaponP");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x83)
+        hatw = 0;
+    i = PilotKey("cycleweaponN");
+    if (i == -1 || g_Pilot->keys[i].bind1c != (char)0x84)
+        hatw = 0;
+    if (hat)
+        g_a78fa8 = 1;
+    else
+        g_a78fa8 = hatw ? 2 : 0;
+    i = PilotKey("collectiveturbo_inc");
+    if (i == -1 || g_Pilot->keys[i].bind[2] != 0x400)
+        wheel = 0;
+    i = PilotKey("collectiveturbo_dec");
+    if (i == -1 || g_Pilot->keys[i].bind[2] != 0x800)
+        wheel = 0;
+    i = PilotKey("cycleweaponN");
+    if (i == -1 || g_Pilot->keys[i].bind[2] != 0x400)
+        wheelw = 0;
+    i = PilotKey("cycleweaponP");
+    if (i == -1 || g_Pilot->keys[i].bind[2] != 0x800)
+        wheelw = 0;
+    if (wheel)
+        g_a78fac = 1;
+    else
+        g_a78fac = wheelw ? 2 : 0;
+    if (!g_Pilot->unknown243c)
+        g_Pilot->unknown243c = 2;
 }
 
 // 0x4e5710: the buttons "flightctrl_set": the mode of the flight controls

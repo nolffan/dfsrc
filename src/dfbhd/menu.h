@@ -486,6 +486,7 @@ void MSense_up(BUTTONPRIM *b, int state);                    // 0x4e27b0
 int SMSense_slider(SCROLLPRIM *s, int pos);                  // 0x4e2800
 void SMSense_up(BUTTONPRIM *b, int state);                   // 0x4e2880
 int browse_Key(int key);                                     // 0x4e21a0
+void init_controls(SCREENITEM *s);                           // 0x4e52b0
 void initibrowse(SCREENITEM *s);                             // 0x4e21f0
 void uninitibrowse(void);                                    // 0x4e2580
 void browse_Mouse(UINT event, int buttons);                  // 0x4e2610
