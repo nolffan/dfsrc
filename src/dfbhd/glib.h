@@ -174,7 +174,7 @@ public:
     void Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     void CreatePaletted(int width, int height, const BYTE *data, const RGBQUAD *palette, DWORD flags); // 0x5b7fe0
     void InitFromFile(const char *name, DWORD flags);           // 0x5b81b0
-    int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
+    void InitFromMemory(void *data, int size, DWORD flags);     // 0x5b8280
     static void ResetStats();                                   // 0x5b7980
     static void DestroyAll();                                   // 0x5b79c0
     static void SetLimits(int a, int b);                        // 0x5b7a00

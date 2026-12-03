@@ -220,6 +220,7 @@ void Ghw_LineXY(int x1, int y1, int x2, int y2);             // 0x5aa040
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
 void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
+extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
 void SavePCXShot(char *name);                                // 0x4b8550
 void Screenshot(void);
@@ -1587,6 +1588,250 @@ void Screenshot(void)
         if (i < 99999)
             SavePCXShot(name);
     }
+}
+
+// The header of a PCX file (0x80 bytes with its palette and filler).
+#pragma pack(push, 1)
+struct PCXHEADER {
+    char manufacturer;                          // +0x00: 10
+    char version;                               // +0x01: 5
+    char encoding;                              // +0x02: 1, run lengths
+    char bits;                                  // +0x03: 8
+    short xmin, ymin, xmax, ymax;               // +0x04
+    short hdpi, vdpi;                           // +0x0c
+};
+struct PCXHEADER2 {
+    char reserved;                              // +0x40
+    char planes;                                // +0x41: 3 (red, green, blue)
+    short bpl;                                  // +0x42: the bytes of a line of a plane
+    short paltype;                              // +0x44
+};
+#pragma pack(pop)
+
+// 0x4b8550: saves the screen to name (as .pcx): 24 bits in three planes,
+// with run lengths.
+// near: registers and the order of the loops (retail is 44 bytes longer).
+void SavePCXShot(char *name)
+{
+    char path[256];
+    char filler[0x3a];
+    char palette[48];
+    RECT r;
+    PCXHEADER hdr;
+    PCXHEADER2 hdr2;
+    FILE *f;
+    unsigned char *pixels;
+    unsigned char *line;
+    unsigned char *src;
+    unsigned char c;
+    unsigned char b;
+    char run;
+    char v;
+    int w, h, bpl, size, n, i, x, y;
+
+    strcpy(path, name);
+    SetExtension(path, "pcx");
+    f = fopen(path, "wb");
+    if (!f)
+        return;
+    Ghw_GetViewport(&r);
+    w = r.right - r.left;
+    h = r.bottom - r.top;
+    bpl = w;
+    if (w & 1)
+        bpl = w + 1;
+    size = h * w;
+    pixels = (unsigned char *)fmem_AllocNamed(size * 4, 0x10, 0, "Snap Buffer for PCX ss");
+    if (!pixels) {
+        fclose(f);
+        return;
+    }
+    ReadScreen(0, pixels, size, 1);
+    hdr.xmax = w - 1;
+    hdr.ymax = h - 1;
+    hdr.hdpi = 75;
+    hdr.vdpi = 75;
+    hdr2.bpl = bpl;
+    hdr.manufacturer = 10;
+    hdr.version = 5;
+    hdr.encoding = 1;
+    hdr.bits = 8;
+    hdr.xmin = 0;
+    hdr.ymin = 0;
+    hdr2.reserved = 0;
+    hdr2.planes = 3;
+    hdr2.paltype = 1;
+    v = 16;
+    for (i = 0; i < 48; i += 3) {
+        v--;
+        palette[i] = v;
+        palette[i + 1] = v;
+        palette[i + 2] = v;
+    }
+    memset(filler, 0, sizeof(filler));
+    fwrite(&hdr.manufacturer, 1, 1, f);
+    fwrite(&hdr.version, 1, 1, f);
+    fwrite(&hdr.encoding, 1, 1, f);
+    fwrite(&hdr.bits, 1, 1, f);
+    fwrite(&hdr.xmin, 2, 1, f);
+    fwrite(&hdr.ymin, 2, 1, f);
+    fwrite(&hdr.xmax, 2, 1, f);
+    fwrite(&hdr.ymax, 2, 1, f);
+    fwrite(&hdr.hdpi, 2, 1, f);
+    fwrite(&hdr.vdpi, 2, 1, f);
+    fwrite(palette, 48, 1, f);
+    fwrite(&hdr2.reserved, 1, 1, f);
+    fwrite(&hdr2.planes, 1, 1, f);
+    fwrite(&hdr2.bpl, 2, 1, f);
+    fwrite(&hdr2.paltype, 2, 1, f);
+    fwrite(filler, sizeof(filler), 1, f);
+    line = (unsigned char *)fmem_TempAlloc(0x2000);
+    if (!line) {
+        fmem_Free(pixels);
+        fclose(f);
+        return;
+    }
+    src = pixels;
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            line[x] = src[x * 4 + 2];
+            line[w + x] = src[x * 4 + 1];
+            line[w * 2 + x] = src[x * 4];
+        }
+        n = bpl * 3;
+        for (i = 0; i < n; i += run) {
+            c = line[i];
+            for (run = 1; run < 63; run++)
+                if (line[run + i] != c)
+                    break;
+            if (run + i > n)
+                run = bpl * 3 - i;
+            if (run == 1) {
+                if ((c & 0xc0) == 0xc0) {
+                    b = 0xc1;
+                    fwrite(&b, 1, 1, f);
+                }
+            } else {
+                b = run | 0xc0;
+                fwrite(&b, 1, 1, f);
+            }
+            fwrite(&c, 1, 1, f);
+        }
+        src += w * 4;
+    }
+    fmem_TempFree(line);
+    fmem_Free(pixels);
+    fclose(f);
+}
+
+// The header of a TGA file (18 bytes).
+#pragma pack(push, 1)
+struct TGAHEADER {
+    unsigned char idlen;                        // +0x00
+    unsigned char cmaptype;                     // +0x01
+    unsigned char type;                         // +0x02: 10, true colour with run lengths
+    short cmapstart;                            // +0x03
+    short cmaplen;                              // +0x05
+    unsigned char cmapbits;                     // +0x07
+    short xorg, yorg;                           // +0x08
+    short width, height;                        // +0x0c
+    unsigned char bits;                         // +0x10: 24
+    unsigned char desc;                         // +0x11
+};
+#pragma pack(pop)
+
+// 0x4b8910: saves pixels (w x h, 32 bits, from the top) to name (as .tga):
+// 24 bits from the bottom, in packets of run lengths (at most 128 pixels).
+// A packet can continue on the next line (up).
+// near: registers (retail keeps the count in the slot of name).
+void SaveTGA(char *name, void *pixels, int w, int h)
+{
+    char path[256];
+    unsigned char raw[128 * 3];
+    TGAHEADER hdr;
+    DWORD *p;
+    DWORD *row;
+    DWORD c;
+    DWORD first;
+    DWORD packet;
+    unsigned char count;
+    FILE *f;
+    int x, y, k;
+
+    strcpy(path, name);
+    SetExtension(path, "tga");
+    f = fopen(path, "wb");
+    if (!f)
+        return;
+    hdr.idlen = 0;
+    hdr.cmaptype = 0;
+    hdr.cmapstart = 0;
+    hdr.cmaplen = 0;
+    hdr.cmapbits = 0;
+    hdr.xorg = 0;
+    hdr.yorg = 0;
+    hdr.desc = 0;
+    hdr.type = 10;
+    hdr.width = w;
+    hdr.height = h;
+    hdr.bits = 24;
+    fwrite(&hdr, sizeof(hdr), 1, f);
+    for (y = h - 1; y >= 0; y--) {
+        p = (DWORD *)pixels + y * w;
+        for (x = 0; x < w; x++, p++) {
+            first = *p;
+            c = first & 0xffffff;
+            count = 0;
+            if (c == (p[1] & 0xffffff)) {
+                row = (DWORD *)pixels + y * w;
+                do {
+                    if (count > 126)
+                        break;
+                    count++;
+                    x++;
+                    p++;
+                    if (x == w) {
+                        x = 0;
+                        y--;
+                        row -= w;
+                        p = row;
+                    }
+                } while (c == (p[1] & 0xffffff));
+                if (count) {
+                    packet = first << 8 | count | 0x80;
+                    fwrite(&packet, 4, 1, f);
+                    continue;
+                }
+            }
+            raw[0] = (unsigned char)c;
+            raw[1] = (unsigned char)(c >> 8);
+            raw[2] = (unsigned char)(c >> 16);
+            if (c != (p[1] & 0xffffff)) {
+                row = (DWORD *)pixels + y * w;
+                do {
+                    if (!((p[2] ^ p[1]) & 0xffffff) || count > 126)
+                        break;
+                    count++;
+                    x++;
+                    p++;
+                    if (x == w) {
+                        x = 0;
+                        y--;
+                        row -= w;
+                        p = row;
+                    }
+                    c = *p & 0xffffff;
+                    k = count * 3;
+                    raw[k] = (unsigned char)c;
+                    raw[k + 1] = (unsigned char)(c >> 8);
+                    raw[k + 2] = (unsigned char)(c >> 16);
+                } while (c != (p[1] & 0xffffff));
+            }
+            fwrite(&count, 1, 1, f);
+            fwrite(raw, count + 1, 3, f);
+        }
+    }
+    fclose(f);
 }
 
 // 0x4b8ba0: draws the loading screen: the picture, the bar of the

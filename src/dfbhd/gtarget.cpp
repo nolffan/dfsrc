@@ -382,13 +382,17 @@ void GTarget_SetTexture(GTarget *t, int stage)
     g_Ghw.m_pDevice->SetTexture(stage, t->m_pTex);
 }
 
-// An object class with an empty destructor (not known: nothing calls it).
+// An object class with an empty destructor (not known). Only the unwind
+// code of the destructors 0x5b5060 (GTarget), 0x5b5af0 (GEnvCube),
+// 0x5b78e0 and 0x5b7a90 (gtexture.cpp) calls it: thus it is probably the
+// destructor of a base class (between GObject and these classes) that
+// these destructors inline.
 class GUnknownObject : public GObject {
 public:
     ~GUnknownObject();
 };
 
-// 0x5b5a70: nothing calls it.
+// 0x5b5a70: see GUnknownObject.
 GUnknownObject::~GUnknownObject()
 {
 }
