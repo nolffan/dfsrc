@@ -71,6 +71,640 @@ static inline int ListObject(SVRPLAYER *pl, int i)
     return -1;
 }
 
+#include "session.h"
+
+// The application side of the network library (netlib.h; its NETSTATS
+// is another type than server.h's).
+class NetAPI {
+public:
+    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
+    int SendRaw(void *data, int size, int to, short port); // 0x5bb260
+};
+
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
+extern char g_SessionName[];                                 // 0x9f2008 (links.cpp)
+extern char g_Unknown9f1fe8[];                               // 0x9f1fe8 (links.cpp)
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698 (items.cpp, 0x268 bytes)
+extern "C" char g_NoText[];                                  // 0x71e014, an empty text
+
+extern "C" {
+void WebText(char *dst, char *src);                          // 0x4ac880 (psp.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+int SameWord(char *a, char *b);                              // 0x431c10
+}
+extern char g_StatusLobby[0x6c];                             // 0x9ddc10 (serverlog.cpp): +0x20 the address, +0x24 the port
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_MaxPlayers;                                     // 0x9f2198
+extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
+extern int g_ReplayTime;                                     // 0x9f3740
+extern char g_9f2028[];                                      // 0x9f2028, the password of the game
+extern char g_95d484[];                                      // 0x95d484 (main.cpp), the mod
+extern char g_9f207d[];                                      // 0x9f207d, the country
+extern char g_CustomText[];                                  // 0x9f2224 (gameloop.cpp)
+extern int g_9f21ec;                                         // 0x9f21ec
+extern int g_9f22cc;                                         // 0x9f22cc, the time of the day (1..4)
+extern unsigned int g_9dda44;                                // 0x9dda44, a random key (srvgame.cpp)
+extern unsigned int g_9dda48;                                // 0x9dda48, the echo key (srvgame.cpp)
+extern unsigned long g_9dda4c;                               // 0x9dda4c, the start of the game (GetTickCount)
+extern int g_9f2204;                                         // 0x9f2204
+extern int g_9f21f0;                                         // 0x9f21f0
+extern char g_95d3f8[];                                      // 0x95d3f8, the version of the game (main.cpp)
+extern int g_9fb3d8;                                         // 0x9fb3d8
+extern int g_a34548;                                         // 0xa34548
+extern unsigned int g_9e0664[5];                             // 0x9e0664 (cheats.cpp)
+extern unsigned int g_9e0678[5];                             // 0x9e0678 (cheats.cpp)
+extern unsigned int g_9e068c[5];                             // 0x9e068c (cheats.cpp)
+#define g_Unknown71571c (*(int *)((char *)&g_MapHeader + 0x84)) // 0x71571c, the region of the mission
+#define g_MissionFile ((char *)&g_MapHeader + 0x4)           // 0x71569c
+
+// Adds a line of the report to buf.
+#define REPORT sprintf(buf + strlen(buf),
+
+// 0x4ad230: the report of the server to the lobby (NovaWorld): its name,
+// the game, the players and the options as "key = value" pairs; with a
+// set (the server closes), only " Port = -1 DELETE" (sent four times).
+// near: the tails of " Port = -1 DELETE" and " p=" are not shared, the
+// loop of the MI sums has another induction (registers).
+void ServerReport(int a)
+{
+    unsigned int s1 = 0;
+    unsigned int s3 = 0;
+    unsigned int s2;
+    int addr;
+    int port;
+    int m1, m2, m3;
+    int n;
+    int found;
+    int i;
+    unsigned int t;
+    unsigned int sec, min, hour;
+    char *s;
+    SVRPLAYER *pl;
+    char buf[0x2000];
+    char tmp[0x200];
+    char stat[0x20];
+    char range[0x20];
+    char val[0x200];
+
+    s2 = 0;
+    if (!g_Multiplayer || g_9f218c != 1)
+        return;
+    addr = *(int *)(g_StatusLobby + 0x20);
+    port = *(int *)(g_StatusLobby + 0x24);
+    strcpy(val, g_StatusLobby);
+    buf[0] = 0;
+    sprintf(buf, "%s", val);
+    if (a)
+        REPORT " Port = -1 DELETE");
+    else {
+        WebText(val, g_SessionName);
+        REPORT " ServerName = %s", val);
+        switch (g_GameType) {
+        case 2:
+            strcpy(val, MenuText("GateTypeAbbrev", "COOP"));
+            break;
+        case 0:
+            strcpy(val, MenuText("GateTypeAbbrev", "DM"));
+            break;
+        case 1:
+            strcpy(val, MenuText("GateTypeAbbrev", "TDM"));
+            break;
+        case 4:
+            strcpy(val, MenuText("GateTypeAbbrev", "KOTH"));
+            break;
+        case 3:
+            strcpy(val, MenuText("GateTypeAbbrev", "TKOTH"));
+            break;
+        case 7:
+            strcpy(val, MenuText("GateTypeAbbrev", "CTF"));
+            break;
+        case 5:
+            strcpy(val, MenuText("GateTypeAbbrev", "SD"));
+            break;
+        case 6:
+            strcpy(val, MenuText("GateTypeAbbrev", "AD"));
+            break;
+        case 8:
+            strcpy(val, MenuText("GateTypeAbbrev", "FB"));
+            break;
+        case 9:
+            strcpy(val, MenuText("GateTypeAbbrev", "FM"));
+            break;
+        default:
+            strcpy(val, "?");
+            break;
+        }
+        WebText(tmp, val);
+        REPORT " GameType = %s", tmp);
+        if (g_GameType == 2)
+            WebText(val, g_Unknown9f1fe8);
+        else
+            WebText(val, g_MissionFile);
+        REPORT " MissionName = %s", val);
+        switch (g_Unknown71571c) {
+        case 0:
+            strcpy(val, MenuText("NovaWorld", "STRNOVA07"));
+            break;
+        case 1:
+            strcpy(val, MenuText("NovaWorld", "STRNOVA08"));
+            break;
+        case 2:
+            strcpy(val, MenuText("NovaWorld", "STRNOVA09"));
+            break;
+        default:
+            strcpy(val, "?");
+            break;
+        }
+        REPORT " Region = %s", val);
+        n = 0;
+        for (i = g_Server->count, pl = g_Server->players; i > 0; i--, pl++)
+            if (pl->used && (g_9f2194 || !pl->bot))
+                n++;
+        REPORT " Players = %ld", n);
+        n = g_MaxPlayers;
+        if (!g_9f2194)
+            n--;
+        REPORT " MaxPlayers = %ld", n);
+        for (i = 0; i < 5; i++) {
+            s1 += g_9e0664[i];
+            s2 += g_9e0678[i];
+            s3 += g_9e068c[i];
+        }
+        m2 = s2 / 5;
+        m3 = s3 / 5;
+        if (g_9fb3d8)
+            m1 = 0;
+        else {
+            m1 = s1 / 5;
+            if (m1 < 0)
+                m1 = 0;
+            else if (m1 > 0xff)
+                m1 = 0xff;
+        }
+        REPORT " MI1 = %ld", m1);
+        if (g_9fb3d8)
+            m2 = 0;
+        else if (m2 < 0)
+            m2 = 0;
+        else if (m2 > 0xff)
+            m2 = 0xff;
+        REPORT " MI2 = %ld", m2);
+        if (g_9fb3d8)
+            m3 = 0;
+        else if (m3 < 0)
+            m3 = 0;
+        else if (m3 > 0xff)
+            m3 = 0xff;
+        REPORT " MI3 = %ld", m3);
+        if (!g_9f2194)
+            s = MenuText("NovaWorld", "STRNOVA11");
+        else
+            s = MenuText("NovaWorld", "STRNOVA12");
+        strcpy(val, s);
+        REPORT " Dedicated = %s", val);
+        if (g_ReportOn)
+            s = MenuText("NovaWorld", "STRNOVA11");
+        else
+            s = MenuText("NovaWorld", "STRNOVA12");
+        strcpy(val, s);
+        REPORT " Locked = %s", val);
+        if (g_a34548)
+            s = MenuText("NovaWorld", "STRNOVA11");
+        else
+            s = MenuText("NovaWorld", "STRNOVA12");
+        strcpy(val, s);
+        REPORT " Skins = %s", val);
+        if (g_ReplayTime >= 0)
+            sprintf(val, "%i", g_ReplayTime / 3720);
+        else
+            strcpy(val, MenuText("NovaWorld", "STRNOVA10"));
+        REPORT " TimeLeft = %s", val);
+        if (strlen(g_9f2028))
+            s = MenuText("NovaWorld", "STRNOVA11");
+        else
+            s = MenuText("NovaWorld", "STRNOVA12");
+        strcpy(val, s);
+        REPORT " Password = %s", val);
+        if (g_GameFlags & 1)
+            s = MenuText("NovaWorld", "STRNOVA12");
+        else
+            s = MenuText("NovaWorld", "STRNOVA11");
+        strcpy(val, s);
+        REPORT " Tracers = %s", val);
+        if (!g_95d484[0])
+            WebText(val, " ");
+        else
+            WebText(val, g_95d484);
+        REPORT " Mod = %s", val);
+        if (g_ReportOn)
+            WebText(val, "XX");
+        else if (SameWord(g_9f207d, "XX"))
+            WebText(val, " ");
+        else if (SameWord(g_9f207d, g_NoText))
+            WebText(val, " ");
+        else
+            WebText(val, g_9f207d);
+        REPORT " Country = %s", val);
+        WebText(val, g_CustomText);
+        REPORT " Msg = %s", val);
+        REPORT " Port = -1");
+        strcpy(val, g_9f21ec ? "y" : "n");
+        REPORT " AllowPing = %s", val);
+        t = (GetTickCount() - g_9dda4c) / 1000;
+        sec = t % 60;
+        t /= 60;
+        min = t % 60;
+        t /= 60;
+        hour = t % 24;
+        t /= 24;
+        sprintf(tmp, "%ld %2.2ld:%2.2ld:%2.2ld", t, hour, min, sec);
+        WebText(val, tmp);
+        REPORT " Age = %s", val);
+        if (g_9f22cc == 1)
+            s = MenuTextDefault("TimeOfDay", "DAWN", "Dawn");
+        else if (g_9f22cc == 2)
+            s = MenuTextDefault("TimeOfDay", "DAY", "Day");
+        else if (g_9f22cc == 3)
+            s = MenuTextDefault("TimeOfDay", "DUSK", "Dusk");
+        else if (g_9f22cc == 4)
+            s = MenuTextDefault("TimeOfDay", "NIGHT", "Night");
+        else
+            s = MenuTextDefault("TimeOfDay", "UNKNOWN", "Unknown");
+        strcpy(tmp, s);
+        WebText(val, tmp);
+        REPORT " TimeOfDay = %s", val);
+        sprintf(val, "%i", g_9dda44);
+        REPORT " AppID = %s", val);
+        sprintf(val, "%ld", g_ServerKeys.keys[g_ServerKeys.index]);
+        REPORT " PCIDKey = %s", val);
+        sprintf(val, "%ld", g_9dda48);
+        REPORT " GameServerBaffleKey = %s", val);
+        strcpy(stat, "N");
+        strcpy(range, "+");
+        REPORT " Stat = %s LevelRange = %s", stat, range);
+        sprintf(val, "%ld", g_9f2204);
+        REPORT " BBMode = %s", val);
+        sprintf(val, "%s", g_ServerStatus.text);
+        WebText(tmp, val);
+        REPORT " GCC = %s", tmp);
+        sprintf(val, "%s", g_95d3f8);
+        WebText(tmp, val);
+        REPORT " GV = %s", tmp);
+        sprintf(val, "%s", g_95d3f8);
+        WebText(tmp, val);
+        REPORT " Version = %s", tmp);
+        if (g_9f21f0) {
+            found = a;
+            for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++)
+                if (pl->used && (g_9f2194 || !pl->bot)) {
+                    WebText(val, pl->name);
+                    REPORT " p=%s", val);
+                    found = 1;
+                }
+            if (!found)
+                REPORT " p=");
+        }
+    }
+    if (a)
+        n = 4;
+    else
+        n = 1;
+    do
+        g_NetAPI.SendRaw(buf, strlen(buf), addr, port);
+    while (--n);
+}
+
+// The objects of the paths that the server sends to a player (message
+// 0x1c, 0x11c bytes): the first one and the count, then 5 of 10 places.
+#pragma pack(push, 1)
+struct PATHOBJMSG {
+    short start;                                // +0x00
+    short count;                                // +0x02
+    struct {
+        short kind;                             // +0x00, of the definition (0: none)
+        int x, y, z;                            // +0x02
+        int yaw;                                // +0x0e, >> 16
+        char side;                              // +0x12
+        int unknown04;                          // +0x13, +0x04 of the object
+        char unknowne6;                         // +0x17, +0xe6 of the object
+        int pathid;                             // +0x18
+    } items[10];                                // +0x04
+};
+#pragma pack(pop)
+
+extern "C" {
+int Hook468460(short *sector, char *buf, int size, int *len);   // 0x468460 (main.cpp; returns the result of BuildSectorMsg)
+void ServerCheckMoves(SVRPLAYER *pl);                        // 0x4a20a0 (server.cpp)
+int BuildObjectStates(char *buf, int size, SVRPLAYER *pl);   // 0x49df60 (server.cpp)
+int BuildObjectFull(char *buf, int size, short id, OBJECT *obj); // 0x49dbe0 (server.cpp)
+int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj); // 0x49d8c0 (server.cpp)
+int BuildSettings(char *buf, int size);                      // 0x49efd0 (server.cpp)
+int BuildFreeSides(char *buf, int size);                     // 0x4b2bf0 (units.cpp)
+}
+void ServerSendNearObjects(SVRPLAYER *pl);
+extern OBJECT *g_ObjectsB;                                   // 0x715904, 1200 static things
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_9dda30;                                         // 0x9dda30 (srvgame.cpp)
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern OBJECT *g_PathObjects;                                // 0x71590c, 768
+extern int g_NumPathObjects;                                 // 0x70ddd8 (items.cpp)
+
+extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
+
+// A note that the server starts with (0x10 bytes; serverlog.cpp).
+struct SVRNOTE {
+    int unknown00;
+    char note[0x0c];                            // a NOTE (client.h, 10 bytes)
+};
+extern SVRNOTE g_ServerNotes[6];                             // 0x63dfd0 (serverlog.cpp)
+
+// A NOTE (client.h) as one block of 10 bytes.
+struct NOTEBLOCK {
+    char data[10];
+};
+
+// Copies the structure v to p if it fits before end; moves p past it.
+template <class T> inline void PutStruct(char *&p, char *end, T *v)
+{
+    if (end - p >= (int)sizeof(T)) {
+        *(T *)p = *v;
+        p += sizeof(T);
+    }
+}
+
+// The map header (0x268 bytes) as one block.
+struct MAPBLOCK {
+    int data[0x268 / 4];
+};
+
+// 0x4ae070: each frame of the server, the next step of the player pl: in
+// the state 4 the data of the game in turn (the session, the settings,
+// the notes, then the map, the free sides and the state 5); in the state 6
+// the objects in turn (their states, the static things, the objects, the
+// objects of the paths, the sectors, then the time and the state 7); in
+// the state 8 the objects, the events and the checks of the moves.
+// near: registers (retail keeps 0 in esi and 1 in edi) and a frame of 4
+// bytes more.
+void ServerPlayerStep(SVRPLAYER *pl)
+{
+    if (!g_9dda30)
+        return;
+    switch (pl->state) {
+    case 4:
+        if (g_9f3710 || pl->net.used.count > 1)
+            return;
+        if (pl->unknown68ee < 8)
+            pl->unknown68ee = 8;
+        if (pl->unknown68ee < 9) {
+            TEXTBUF b;
+
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data;
+            if (g_9f218c == 3 || g_9f218c == 2 || g_9f218c == 5 || g_9f218c == 6) {
+                if (g_9f218c == 1)
+                    PutText(b.cur, b.end, g_SessionName);
+                else
+                    PutText(b.cur, b.end, g_Unknown9f1fe8);
+            } else
+                PutText(b.cur, b.end, g_NoText);
+            TextBufAdd(&b, g_9f1f62);
+            g_ServerMsg.len = b.cur - b.start;
+            ServerSend(0x28, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            pl->unknown68ee++;
+            return;
+        }
+        if (pl->unknown68ee < 10) {
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = BuildSettings(g_ServerMsg.data, sizeof(g_ServerMsg.data));
+            ServerSend(2, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            pl->unknown68ee++;
+            return;
+        }
+        if (pl->unknown68ee < 16) {
+            SVRNOTE *n = &g_ServerNotes[pl->unknown68ee - 10];
+
+            if (n->unknown00 <= pl->unknown68c8) {
+                char *p;
+                char *end;
+
+                g_SendFlags = SEND_PLAYER;
+                g_SendPlayer = pl;
+                p = g_ServerMsg.data;
+                end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+                PutStruct(p, end, (NOTEBLOCK *)n->note);
+                g_ServerMsg.len = p - g_ServerMsg.data;
+                ServerSend(0x26, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            }
+            pl->unknown68ee++;
+            return;
+        }
+        {
+            char *p;
+            char *end;
+
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = g_ServerMsg.data;
+            g_ServerMsg.len = p - g_ServerMsg.data;
+            ServerSend(0x17, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = g_ServerMsg.data;
+            end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            PutStruct(p, end, (MAPBLOCK *)&g_MapHeader);
+            g_ServerMsg.len = p - g_ServerMsg.data;
+            ServerSend(6, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = BuildFreeSides(g_ServerMsg.data, sizeof(g_ServerMsg.data));
+            ServerSend(0x63, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = g_ServerMsg.data;
+            g_ServerMsg.len = p - g_ServerMsg.data;
+            ServerSend(0xc, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            SetPlayerState(pl, 5);
+            pl->unknown68ee = 0;
+        }
+        return;
+    case 6:
+        if (g_9f3710 || pl->net.used.count > 1)
+            return;
+        switch (pl->unknown68f2) {
+        case 0:
+            pl->unknown68f2 = 1;
+            pl->unknown68f4 = 0;
+            return;
+        case 1:
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = BuildObjectStates(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
+            ServerSend(0xb, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            if (pl->unknown68f4 >= g_NumObjects2) {
+                pl->unknown68f4 = 0;
+                pl->unknown68f2 = 2;
+            }
+            return;
+        case 2: {
+            int i;
+            int n;
+
+            for (i = pl->unknown68f4, n = 0; i < 1200; i++) {
+                OBJECT *obj;
+
+                if (n >= 8) {
+                    if (i < 1200)
+                        return;
+                    break;
+                }
+                obj = &g_ObjectsB[i];
+                if (obj->used && obj->def) {
+                    pl->unknown68f4 = i;
+                    g_SendFlags = SEND_PLAYER;
+                    g_SendPlayer = pl;
+                    g_ServerMsg.len = BuildObjectFull(g_ServerMsg.data, sizeof(g_ServerMsg.data), i, obj);
+                    ServerSend(8, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                    n++;
+                }
+            }
+            pl->unknown68f2 = 3;
+            pl->unknown68f4 = 0;
+            return;
+        }
+        case 3: {
+            int i;
+            int n;
+
+            for (i = pl->unknown68f4, n = 0; i < 256; i++) {
+                OBJECT *obj;
+
+                if (n >= 6) {
+                    if (i < 256)
+                        return;
+                    break;
+                }
+                obj = &g_Objects[i];
+                if (obj->used && obj->def && obj->info) {
+                    pl->unknown68f4 = i;
+                    g_SendFlags = SEND_PLAYER;
+                    g_SendPlayer = pl;
+                    g_ServerMsg.len = BuildObjectInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)pl, obj);
+                    ServerSend(7, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                    n++;
+                }
+            }
+            pl->unknown68f2 = 4;
+            pl->unknown68f4 = 0;
+            return;
+        }
+        case 4: {
+            PATHOBJMSG m;
+            OBJECT *obj;
+            int start;
+            int n;
+            int i;
+
+            start = pl->unknown68f4;
+            n = g_NumPathObjects - start;
+            memset(&m, 0, sizeof(m));
+            if (n > 5)
+                n = 5;
+            if (n > 0) {
+                i = 0;
+                do {
+                    obj = &g_PathObjects[start + i];
+                    if (obj->used && obj->def) {
+                        m.items[i].kind = OBJ_FIELD(obj->def, short, 0x30);
+                        m.items[i].x = obj->pos.x;
+                        m.items[i].y = obj->pos.y;
+                        m.items[i].z = obj->pos.z;
+                        m.items[i].yaw = (unsigned int)obj->yaw >> 16;
+                        m.items[i].unknown04 = OBJ_FIELD(obj, int, 4);
+                        m.items[i].unknowne6 = OBJ_FIELD(obj, char, 0xe6);
+                        m.items[i].pathid = obj->pathid;
+                        m.items[i].side = obj->side;
+                    } else
+                        m.items[i].kind = 0;
+                } while (++i < n);
+            }
+            m.start = pl->unknown68f4;
+            m.count = n;
+            pl->unknown68f4 = m.start + m.count;
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            ServerSend(0x1c, 1, -1, &m, sizeof(m));
+            if (g_NumPathObjects <= pl->unknown68f4) {
+                pl->unknown68f2 = 5;
+                pl->unknown68f4 = 0;
+            }
+            return;
+        }
+        case 5: {
+            char buf[200];
+            int len;
+            short *sector;
+            char *p;
+            int r;
+
+            sector = &pl->unknown68f4;
+            if (Hook468460(sector, buf, sizeof(buf), &len))
+                r = 0;
+            else if (len <= 0)
+                r = 0;
+            else {
+                p = g_ServerMsg.data;
+                if (len <= (int)sizeof(g_ServerMsg.data)) {
+                    memcpy(p, buf, len);
+                    p += len;
+                }
+                r = p - g_ServerMsg.data;
+            }
+            g_ServerMsg.len = r;
+            if (!r) {
+                *sector = 0;
+                pl->unknown68f2 = 6;
+                return;
+            }
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            ServerSend(0x42, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            return;
+        }
+        case 6: {
+            int *p;
+
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            p = (int *)g_ServerMsg.data;
+            *p++ = GetTickCount();
+            g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+            ServerSend(0x15, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            SetPlayerState(pl, 7);
+            return;
+        }
+        }
+        return;
+    case 8:
+        if (!pl->bot && !pl->unknownade0b) {
+            ServerSendObjects(pl);
+            ServerSendEvents(pl);
+            if (g_Multiplayer)
+                ServerSendNearObjects(pl);
+        }
+        ServerCheckMoves(pl);
+        return;
+    }
+}
+
 // 0x4ae850: the priorities of the soldiers of the other players in the
 // game to the player pl: the players in turn and the soldiers of pl's
 // list (at most 2) get the most; the others get more when they are near,
@@ -520,14 +1154,6 @@ struct CHEATREC {
     int chid;                                   // +0x58
 };
 
-// The application side of the network library (netlib.h; its NETSTATS
-// is another type than server.h's).
-class NetAPI {
-public:
-    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
-};
-
-extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
 extern int g_9e0610;                                         // 0x9e0610, the bad CRCs of the maps
 extern int g_9e0614;                                         // 0x9e0614, the bad weapons

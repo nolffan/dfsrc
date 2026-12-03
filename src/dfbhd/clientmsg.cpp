@@ -159,7 +159,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
 int IsThirdPerson(void);                                     // 0x52ce00
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int ServerPlayerReady(PLAYERAMMO *ammo, int a);                  // 0x499d40
-void Unknown4a9bc0(struct SHOTINFO *shot);                        // 0x4a9bc0
+void ServerFiredRound(struct SHOTINFO *shot);                        // 0x4a9bc0
 OBJECT *GetRounds(void);                                 // 0x48e210
 int FireShot(struct SHOTREQ *req);                      // 0x48e2c0
 int WeaponItem(int i);                                       // 0x4cad60
@@ -2370,7 +2370,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.unknown04 = 0;
         shot.c = c;
         shot.d = d;
-        Unknown4a9bc0(&shot);
+        ServerFiredRound(&shot);
         return 0;
     }
     objs = GetRounds();

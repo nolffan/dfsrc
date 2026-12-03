@@ -661,3 +661,4 @@ addr,reason
 0x005c1bd0,"NOT A FUNCTION OF THE GAME: libcmt's _fpmath (the floating-point initialisation of the C runtime), linked after the game's code"
 0x005c1be7,NOT A FUNCTION OF THE GAME: libcmt's _cfltcvt_init (the floating-point conversions of the C runtime)
 0x0040c9bd,"NOT A FUNCTION: the catch (...) block of 0x0040c580 (_AITeamTaskAutoAttackRoom::Update), which the function's exception table points to; aitask.cpp writes it as a try/catch in that function"
+0x004b0000,"NOT A FUNCTION: interior block of 0x004aff40 (ObjectIcon, 0x4aff40..0x4b02ac); the dwords equal to 0x004b0000 in the file are not pointers to it (found in the fourth round)"

@@ -21,41 +21,10 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	          : Dist:%8.8x DcbIdx: %d
 dfbhd.exe	retail	  DISBANUNIT, UNITCHAT <chat msg>
 dfbhd.exe	retail	  LEAVEUNIT, GRANTEUNITENTRY, GRANTUNITENTRY <player #>
 dfbhd.exe	retail	  UNITHELP, SHOWUNIT, SHOWUNITS, CREATEUNIT <name>, JOINUNIT, JOINUNIT <unit #>
 dfbhd.exe	retail	 (LOCKED!)
-dfbhd.exe	retail	 Age = %s
-dfbhd.exe	retail	 AllowPing = %s
-dfbhd.exe	retail	 AppID = %s
-dfbhd.exe	retail	 BBMode = %s
-dfbhd.exe	retail	 Country = %s
-dfbhd.exe	retail	 Dedicated = %s
-dfbhd.exe	retail	 GCC = %s
-dfbhd.exe	retail	 GameServerBaffleKey = %s
-dfbhd.exe	retail	 GameType = %s
-dfbhd.exe	retail	 Locked = %s
-dfbhd.exe	retail	 MI1 = %ld
-dfbhd.exe	retail	 MI2 = %ld
-dfbhd.exe	retail	 MI3 = %ld
-dfbhd.exe	retail	 MaxPlayers = %ld
-dfbhd.exe	retail	 MissionName = %s
-dfbhd.exe	retail	 Mod = %s
-dfbhd.exe	retail	 Msg = %s
-dfbhd.exe	retail	 PCIDKey = %s
-dfbhd.exe	retail	 Password = %s
-dfbhd.exe	retail	 Players = %ld
-dfbhd.exe	retail	 Port = -1
-dfbhd.exe	retail	 Port = -1 DELETE
-dfbhd.exe	retail	 Region = %s
-dfbhd.exe	retail	 ServerName = %s
-dfbhd.exe	retail	 Skins = %s
-dfbhd.exe	retail	 Stat = %s LevelRange = %s
-dfbhd.exe	retail	 TimeLeft = %s
-dfbhd.exe	retail	 TimeOfDay = %s
-dfbhd.exe	retail	 Tracers = %s
-dfbhd.exe	retail	 Version = %s
 dfbhd.exe	retail	%s is missing parameter
 dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
@@ -208,7 +177,6 @@ dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
 dfbhd.exe	retail	FastRope
 dfbhd.exe	retail	Fatal error loading particle definitions.
-dfbhd.exe	retail	Fog!!!: Player:%s
 dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
@@ -217,7 +185,6 @@ dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
 dfbhd.exe	retail	GameOver
-dfbhd.exe	retail	GateTypeAbbrev
 dfbhd.exe	retail	HAPPY
 dfbhd.exe	retail	HUDAGLBRX
 dfbhd.exe	retail	HUDAGLLEN
@@ -322,9 +289,6 @@ dfbhd.exe	retail	IMAGEFADE
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
-dfbhd.exe	retail	Imposter!!!: Player:%s
-dfbhd.exe	retail	Interesting: Player:%s
-dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	LETTERBOX
 dfbhd.exe	retail	LTGT_AD
 dfbhd.exe	retail	LTGT_COOP
@@ -361,7 +325,6 @@ dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
-dfbhd.exe	retail	Marie Curie: Player:%s 
 dfbhd.exe	retail	MemMgr Base
 dfbhd.exe	retail	Message from Game Server
 dfbhd.exe	retail	Missile
@@ -370,9 +333,6 @@ dfbhd.exe	retail	Missing Parameter
 dfbhd.exe	retail	Mission is too large
 dfbhd.exe	retail	Move Camera
 dfbhd.exe	retail	Movecb
-dfbhd.exe	retail	NIGHT
-dfbhd.exe	retail	NULL dcb in AddRound, server state %i
-dfbhd.exe	retail	NULL ptr
 dfbhd.exe	retail	NearAtMax
 dfbhd.exe	retail	NearBlind
 dfbhd.exe	retail	NearCoward
@@ -393,7 +353,6 @@ dfbhd.exe	retail	NearTSSN
 dfbhd.exe	retail	NearTeam
 dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
-dfbhd.exe	retail	Night
 dfbhd.exe	retail	NoCTool
 dfbhd.exe	retail	NoDie
 dfbhd.exe	retail	NoDismember
@@ -437,12 +396,8 @@ dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
-dfbhd.exe	retail	Robot #%ld
-dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	SPOS1
-dfbhd.exe	retail	SPOS2
 dfbhd.exe	retail	SSAudio1
 dfbhd.exe	retail	SSAudio2
 dfbhd.exe	retail	SSAudio3
@@ -532,12 +487,6 @@ dfbhd.exe	retail	STRMISC_TALKRED
 dfbhd.exe	retail	STRMISC_TALKTEAM
 dfbhd.exe	retail	STRMISC_VERBOSE_OFF
 dfbhd.exe	retail	STRMISC_VERBOSE_ON
-dfbhd.exe	retail	STRNOVA07
-dfbhd.exe	retail	STRNOVA08
-dfbhd.exe	retail	STRNOVA09
-dfbhd.exe	retail	STRNOVA10
-dfbhd.exe	retail	STRNOVA11
-dfbhd.exe	retail	STRNOVA12
 dfbhd.exe	retail	STROVER_WNDTITLE_LOADOUT
 dfbhd.exe	retail	STRSRV01
 dfbhd.exe	retail	STRSRV02
@@ -555,28 +504,14 @@ dfbhd.exe	retail	STRSRV13
 dfbhd.exe	retail	STRSRV17
 dfbhd.exe	retail	STRSRV24
 dfbhd.exe	retail	STRSRV25
-dfbhd.exe	retail	STRSRV26
-dfbhd.exe	retail	STRSRV27
-dfbhd.exe	retail	STRSRV28
-dfbhd.exe	retail	STRSRV29
-dfbhd.exe	retail	STRSRV30
-dfbhd.exe	retail	STRSRV31
-dfbhd.exe	retail	STRSRV32
-dfbhd.exe	retail	STRSRV33
-dfbhd.exe	retail	STRSRV34
-dfbhd.exe	retail	STRSRV35
-dfbhd.exe	retail	STRSRV36
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	Save Scores: Off
 dfbhd.exe	retail	Save Scores: On
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
-dfbhd.exe	retail	Sky!!!: Player:%s
 dfbhd.exe	retail	Sniper_Start()\n
 dfbhd.exe	retail	SpawnPoint
-dfbhd.exe	retail	Speedhack fire %ld%%/%ld%%
-dfbhd.exe	retail	Speedhack...fire.  Player:%s Percent:%ld%% > %ld%% serverDelta:%ld ClientDelta:%ld
 dfbhd.exe	retail	SquadSSN
 dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
@@ -592,11 +527,8 @@ dfbhd.exe	retail	TICKS_START
 dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
-dfbhd.exe	retail	Terrain!!!: Player:%s
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	TimeOfDay
 dfbhd.exe	retail	Train
-dfbhd.exe	retail	Tried to fire NULL wpn, %i
 dfbhd.exe	retail	Unable to load mission file "%s"!
 dfbhd.exe	retail	Unable to load mission file!
 dfbhd.exe	retail	Unable to load powerup.def
@@ -623,7 +555,6 @@ dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
@@ -771,7 +702,6 @@ dfbhd.exe	retail	particlespawn
 dfbhd.exe	retail	person
 dfbhd.exe	retail	phrase_set
 dfbhd.exe	retail	pinedeb
-dfbhd.exe	retail	player %s bad addround owner NPdcb: %i, addrounddcb: %i
 dfbhd.exe	retail	powerup.def
 dfbhd.exe	retail	powerupdef
 dfbhd.exe	retail	prgtp}F
@@ -796,8 +726,6 @@ dfbhd.exe	retail	scope_max_zero
 dfbhd.exe	retail	score
 dfbhd.exe	retail	scrbdeb
 dfbhd.exe	retail	seatbelt
-dfbhd.exe	retail	server_ClientFiredRound: Player:%s Type:%d Ammo left:%d (NO AMMO!)
-dfbhd.exe	retail	server_PlayerAdd(): Unable to find empty slot!?
 dfbhd.exe	retail	shadow
 dfbhd.exe	retail	sights
 dfbhd.exe	retail	slide
@@ -832,17 +760,6 @@ dfbhd.exe	retail	ups_pfx
 dfbhd.exe	retail	vehicle
 dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	retail	virtualdisplay
-dfbhd.exe	retail	was denied entry because NovaWorld login credentials are absent, expired, or invalid.
-dfbhd.exe	retail	was denied entry because client has a newer version.
-dfbhd.exe	retail	was denied entry because client has an older version.
-dfbhd.exe	retail	was denied entry because client has been banned from this server.
-dfbhd.exe	retail	was denied entry because client is incompatible with server.
-dfbhd.exe	retail	was denied entry because client provided incorrect key.
-dfbhd.exe	retail	was denied entry because client provided incorrect team password.
-dfbhd.exe	retail	was denied entry because demo time has expired.
-dfbhd.exe	retail	was denied entry because game is closed.
-dfbhd.exe	retail	was denied entry because the connection between you and the server did not meet the servers minimum specifications.
-dfbhd.exe	retail	was denied entry due to incompatible weapon configuration..
 dfbhd.exe	retail	weapon didn't have an end
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)

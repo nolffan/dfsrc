@@ -151,6 +151,229 @@ inline void SendToPlayer(SVRPLAYER *pl, int type, void *end)
     ServerSend(type, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// The application side of the network library (netlib.h, which this file
+// cannot include, as srvgame.cpp).
+class NetAPI {
+public:
+    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
+};
+extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
+extern int g_9e0644;                                         // 0x9e0644, the names are coded
+extern int g_9e0648;                                         // 0x9e0648, the key of the code of the names
+extern int g_625530;                                         // 0x625530, the version of the protocol
+extern int g_9ed5e0;                                         // 0x9ed5e0
+extern unsigned int g_9dda44;                                // 0x9dda44, a random key (srvgame.cpp)
+extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
+extern "C" {
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+}
+
+// The code of the name of a player (8 digits) in out.
+static inline void NameCode(char *name, char *out)
+{
+    unsigned int v;
+    int n;
+    int i;
+
+    if (name && out) {
+        n = strlen(name);
+        v = name[0];
+        for (i = 1; i < n; i++)
+            v += name[i - 1] * name[i];
+        v += n + g_9e0648;
+        for (i = 0; i < 8; i++) {
+            v = (v << 4 | v >> 28) ^ 1;
+            out[i] = abs((int)v % 10) + '0';
+        }
+        out[8] = 0;
+    }
+}
+
+// 0x4993f0: the join of the player pl (msg: the kind, the version, the
+// protocol, the CRCs, the key, the PCC, the PV): its checks (the version,
+// the password, the key of the server, the code of the name, the banned
+// addresses and names); a player that is denied entry gets the reason
+// (message 0x1a, a line to the report); else its state is 2 and its
+// network statistics start (message 0x66).
+// near: written from the decompilation.
+void ServerJoinMsg(SVRPLAYER *pl, int *msg)
+{
+    int kind, ver, proto, crc, len, key, sk;
+    int r;
+    int i;
+    int *p;
+    char *s;
+    SVRPLAYER *q;
+    unsigned int addr;
+    unsigned short port;
+    int tag;
+    char code[12];
+    char line[0x80];
+
+    if (pl->state != 1)
+        return;
+    kind = msg[0];
+    ver = msg[1];
+    proto = msg[2];
+    crc = msg[3];
+    len = msg[4];
+    key = msg[5];
+    sk = msg[6];
+    s = (char *)(msg + 10);
+    p = (int *)(s + strlen(s) + 1 + 4);
+    StrCopy(pl->pcc, s, 8);
+    tag = p[-1];
+    pl->unknown7c = p[0];
+    StrCopy(pl->pv, (char *)(p + 1), 0x20);
+    if (pl->state != 1)
+        return;
+    pl->unknownaddd4 = crc;
+    r = 1;
+    *(int *)((char *)pl + 0xaddd8) = len;
+    pl->unknownaddc8 = kind;
+    *(int *)((char *)pl + 0xaddcc) = ver;
+    *(int *)((char *)pl + 0xaddd0) = proto;
+    *(int *)((char *)pl + 0xadddc) = key;
+    if (proto != 1)
+        r = -2;
+    if (ver < 1)
+        r = -2;
+    else if (ver > 1)
+        r = -5;
+    if (kind == 2)
+        r = -6;
+    else if (pl->unknownb0 == 2)
+        r = -0x16;
+    else if (pl->unknownb0 == 1)
+        r = -7;
+    else if (g_ReportOn)
+        r = -9;
+    if (len != 0x3b || key != g_625530)
+        r = -2;
+    if (tag != 0xb0)
+        r = -2;
+    if (g_9f218c == 1 && sk != (int)g_9dda44)
+        r = -4;
+    else if (pl->id < 0 || pl->id >= g_Server->count || !(q = &g_Server->players[pl->id]) || !q->used)
+        r = -7;
+    else {
+        if (g_9e0644)
+            NameCode(q->name, code);
+        if (strcmp(code, q->joinname))
+            r = -7;
+        else if ((g_9f218c == 2 || g_9f218c == 4 || g_9f218c == 1) && r == 1) {
+            addr = 0;
+            port = 0;
+            g_NetAPI.GetPlayerAddrPort(pl->netid, (int *)&addr, &port);
+            for (i = 0; i < g_Addr.count; i++)
+                if (addr == g_Addr.addrs[i])
+                    r = -8;
+            for (i = 0; i < g_Addr.count; i++)
+                if (!strcmp(g_Addr.names[i], pl->name))
+                    r = -8;
+        }
+    }
+    pl->unknownada7c[0] = 0;
+    pl->unknownada7c[1] = 0;
+    pl->unknownada7c[2] = 0;
+    pl->unknownada7c[3] = 0;
+    if (kind == 1)
+        r = 1;
+    if (pl->joincheck && r == 1) {
+        if (pl->joincheck == 1)
+            r = -0x13;
+        else if (pl->joincheck == 2)
+            r = -0x14;
+    }
+    if (!pl)
+        r = -0x12;
+    switch (r) {
+    case 0:
+    case 1:
+        line[0] = 0;
+        goto done;
+    case -0x15:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV36", "was denied entry because the connection between you and the server did not meet the servers minimum specifications."));
+        break;
+    case -0x14:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV32", "was denied entry because client has been banned from this server."));
+        break;
+    case -0x13:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV35", "was denied entry because NovaWorld login credentials are absent, expired, or invalid."));
+        break;
+    case -0x12:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV34", "was denied entry due to incompatible weapon configuration.."));
+        break;
+    case -9:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV33", "was denied entry because game is closed."));
+        break;
+    case -8:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV32", "was denied entry because client has been banned from this server."));
+        break;
+    case -7:
+        sprintf(line, "%s %s (%s)", pl->name, MenuTextDefault("Server", "STRSRV31", "was denied entry because client provided incorrect team password."), pl->joinname);
+        break;
+    case -6:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV30", "was denied entry because client is incompatible with server."));
+        break;
+    case -5:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV29", "was denied entry because client has a newer version."), ver);
+        break;
+    case -4:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV28", "was denied entry because client provided incorrect key."), sk);
+        break;
+    case -3:
+        sprintf(line, "%s %s", pl->name, MenuTextDefault("Server", "STRSRV27", "was denied entry because demo time has expired."));
+        break;
+    case -2:
+        sprintf(line, "%s %s (%i)", pl->name, MenuTextDefault("Server", "STRSRV26", "was denied entry because client has an older version."), ver);
+        break;
+    }
+    if (line[0])
+        Report(line, 0xff0000, 0x3a2);
+done:
+    if (r != 1) {
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = BuildPlayerPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), r, pl);
+        ServerSend(0x1a, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        SetPlayerState(pl, -1);
+        return;
+    }
+    SetPlayerState(pl, 2);
+    pl->unknownaee30 = 0;
+    pl->frames = 0;
+    pl->movetime = 0;
+    *(short *)((char *)pl + 0xaee86) = 0;
+    pl->stats.count8 = 0;
+    pl->stats.countc = 0;
+    pl->stats.count10 = 0;
+    pl->stats.count = 0;
+    pl->stats.min = 0;
+    pl->stats.max = 0;
+    pl->stats.rate8 = 0;
+    pl->stats.ratec = 0;
+    pl->stats.rate10 = 0;
+    pl->stats.rate = 0;
+    pl->stats.mid = 0;
+    if (!pl->stats.recs) {
+        pl->stats.recs = (NETREC *)malloc(0x2000);
+        if (!pl->stats.recs)
+            pl->stats.maxrecs = 0;
+        else
+            pl->stats.maxrecs = 0x200;
+    }
+    pl->stats.nrecs = 0;
+    pl->stats.start = GetTickCount();
+    *(int *)((char *)pl + 0xaee80) = 0;
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)pl, g_9ed5e0, 0x200, 0x100);
+    ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    pl->stats.count8 += 0x200;
+    pl->stats.count10++;
+}
+
 // 0x499c50: the player waits (state 4).
 void ServerPlayerWait(SVRPLAYER *pl)
 {
@@ -274,6 +497,140 @@ int g_TargetZ;                                               // 0x9dddcc
 int g_TargetTime;                                            // 0x9dddd0
 int g_StrikesLeft;                                           // 0x9dddd4
 
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern "C" char g_NoText[];                                  // 0x71e014, an empty text
+extern "C" int ext_Call(int a, int b, int c);                // 0x56f1f0 (nlib.h)
+extern int g_9ed5ec;                                         // 0x9ed5ec, the bar of the shots of the others
+extern "C" WEAPONDEF *FindWeaponDef(int id);                 // 0x4cab90
+
+// 0x499db0: a shot of the player pl (msg: its number, the object, the
+// flags, the weapon, the seed, the place, the angles, the target, the
+// round and the differences of the start from the soldier) to
+// ServerFiredRound; then the check of the rate of the shots ("Speedhack
+// fire": the shots in the time against a limit that goes from 150% to
+// 103%).
+// near: written from the decompilation.
+void ServerFireMsg(SVRPLAYER *pl, char *msg)
+{
+    SHOTINFO shot;
+    OBJECT *obj;
+    OBJECT *target;
+    WEAPONDEF *def;
+    int seq;
+    int flags;
+    int weapon;
+    int x, y, z, yaw, pitch;
+    int ti;
+    unsigned int round;
+    unsigned int c4c;
+    char c54;
+    unsigned int dx, dy, dz, dyaw, droll;
+    int r;
+    int extra;
+    unsigned int t;
+    int n;
+    int pct;
+    int limit;
+    float k;
+    char line[0x200];
+    char tmp[0x200];
+
+    if (!pl->obj || g_ServerStatus.state != 3)
+        return;
+    seq = *(int *)msg;
+    weapon = *(short *)(msg + 7);
+    flags = *(unsigned char *)(msg + 6);
+    g_Seed = *(int *)(msg + 9);
+    x = *(int *)(msg + 0xd);
+    y = *(int *)(msg + 0x11);
+    yaw = *(int *)(msg + 0x19);
+    z = *(int *)(msg + 0x15);
+    pitch = *(int *)(msg + 0x1d) << 16;
+    round = *(unsigned short *)(msg + 0x23);
+    ti = *(short *)(msg + 0x21);
+    c4c = *(unsigned char *)(msg + 0x25);
+    g_9ed5ec = *(unsigned char *)(msg + 0x26);
+    c54 = msg[0x27];
+    dx = *(unsigned short *)(msg + 0x28);
+    dy = *(unsigned short *)(msg + 0x2a);
+    dz = *(unsigned short *)(msg + 0x2c);
+    dyaw = *(unsigned short *)(msg + 0x2e);
+    droll = *(unsigned short *)(msg + 0x30);
+    if (*(short *)(msg + 4) < 0)
+        obj = 0;
+    else
+        obj = &g_Objects[*(short *)(msg + 4)];
+    if (pl->obj != obj || !pl || !seq)
+        return;
+    if (!pl->unknownade08) {
+        if (!pl->unknownaddf4 || GetTickCount() - pl->unknownaddf4 < 500)
+            return;
+    } else if (!pl->unknownade00 || seq <= pl->unknownade00)
+        return;
+    pl->unknownade0a = 0;
+    if (ti < 0)
+        target = 0;
+    else
+        target = &g_Objects[ti];
+    memset(&shot, 0, sizeof(shot));
+    shot.pl = pl;
+    shot.flags04 = 1;
+    shot.obj = obj;
+    shot.flags = flags;
+    shot.weapon = weapon;
+    shot.place.pos.x = x;
+    shot.place.pos.y = y;
+    shot.place.pos.z = z;
+    shot.place.angle.x = yaw << 16;
+    shot.place.angle.y = pitch;
+    shot.place.angle.z = 0;
+    shot.place2 = obj->place;
+    shot.place2.pos.x += dx;
+    shot.place2.pos.y += dy;
+    shot.place2.angle.x += dyaw;
+    shot.place2.pos.z += dz;
+    shot.place2.angle.z += droll;
+    shot.unknown44 = (int)target;
+    shot.round = round;
+    shot.unknown4c = c4c;
+    shot.bar = g_9ed5ec;
+    shot.c = c54;
+    shot.target = 0;
+    r = ServerFiredRound(&shot);
+    if (r < 0 || !pl->unknownade08)
+        return;
+    extra = 0;
+    if (!(flags & 1) && (def = FindWeaponDef(weapon)) != 0)
+        extra = OBJ_FIELD(def, int, 0x334);
+    t = (GetTickCount() * 62 - pl->unknownaddf0 * 62) / 1000;
+    n = seq - pl->unknownaddf8;
+    if (t > 0x10f4) {
+        pct = n * 100 / (int)t;
+        limit = 103;
+    } else if (t > 0x26c) {
+        pct = n * 100 / (int)t;
+        k = (int)(t - 0x26c) * 0.00026881721f;
+        limit = (int)((1.0 - k) * 150.0 + k * 103.0f);
+    } else {
+        pct = 0;
+        limit = 150;
+    }
+    pl->unknownade00 = extra + seq;
+    if (limit < pct && g_Multiplayer && g_Replay && !g_9f2194 && !pl->bot && !pl->unknownade0b && !pl->unknownad9fc) {
+        sprintf(tmp, "Speedhack fire %ld%%/%ld%%", pct, limit);
+        PuntLog(pl, "SHF", g_NoText);
+        sprintf(line, "Speedhack...fire.  Player:%s Percent:%ld%% > %ld%% serverDelta:%ld ClientDelta:%ld",
+                pl->name, pct, limit, t, n);
+        ServerLogLine(line);
+        ServerCheat(pl->id, 0x1d, pct, limit);
+        ServerKick(pl->id);
+        if (pl->used && !pl->bot && !pl->unknownade09)
+            ext_Call(pl->netconn, 0x1d, 0);
+    }
+}
+
 // 0x49a2f0: the text of a player after its ':' to out, and to out2 with
 // the name of the player before it.
 void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, int n2)
@@ -296,6 +653,118 @@ void ServerPlayerText(SVRPLAYER *pl, char *text, char *out, int n, char *out2, i
         StrCat(out2, ": ", n2);
         StrCat(out2, p, n2);
     }
+}
+
+// A text of the kind 2 (the text t) to the players that send selects
+// (message 0xf): through PutText.
+#define CHATTO(sel, t) \
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) \
+        if (sel) { \
+            g_SendFlags = SEND_PLAYER; \
+            g_SendPlayer = q; \
+            p = g_ServerMsg.data; \
+            *p++ = 2; \
+            PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), t); \
+            g_ServerMsg.len = p - g_ServerMsg.data; \
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+        }
+
+// A text of the kind k (the text t) to the players that send selects
+// (message 0xf): through a text buffer.
+#define CHATBUF(sel, k, t) \
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) \
+        if (sel) { \
+            g_SendFlags = SEND_PLAYER; \
+            b.start = g_ServerMsg.data; \
+            b.size = sizeof(g_ServerMsg.data); \
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data); \
+            b.cur = g_ServerMsg.data + 1; \
+            g_SendPlayer = q; \
+            *g_ServerMsg.data = k; \
+            TextBufAdd(&b, t); \
+            g_ServerMsg.len = b.cur - b.start; \
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+        }
+
+#define INGAME(q) ((q)->used && ((q)->state == 8 || (q)->state == 9))
+
+// 0x49a370: a text of the player pl (msg: the kind, then the text; at
+// most one in each second): 2 to its side, 4 to the side 2, 5 to the
+// side 1, 7 (an observer) the text without the name, else to all; the
+// players that mask pl do not get it; the bots get it too.
+// near: written from the decompilation.
+void ServerChatMsg(SVRPLAYER *pl, char *msg)
+{
+    SVRPLAYER *q;
+    TEXTBUF b;
+    unsigned int t;
+    char kind;
+    int i;
+    char *p;
+    char text[0x400];
+    char named[0x400];
+
+    if (pl->state != 8 && pl->state != 9 && !pl->bot)
+        return;
+    t = GetTickCount();
+    if (t - pl->unknownaf308 < 1000)
+        return;
+    pl->unknownaf308 = t;
+    ServerPlayerText(pl, msg + 1, text, sizeof(text), named, sizeof(named));
+    kind = msg[0];
+    if (kind == 2) {
+        CHATTO(INGAME(q) && !(q->masks[pl->id] & 1) && (q->obj->side == pl->obj->side || q->unknownade09), named);
+    } else if (kind == 4) {
+        CHATTO(INGAME(q) && q->obj->side == 2, named);
+    } else {
+        if (kind == 5) {
+            CHATTO(INGAME(q) && q->obj->side == 1, named);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = 2;
+            TextBufAdd(&b, named);
+        } else if (kind == 7) {
+            if (!pl->unknownade09)
+                return;
+            CHATBUF(INGAME(q) && !(q->masks[pl->id] & 1), 7, text);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = 7;
+            TextBufAdd(&b, text);
+        } else {
+            CHATBUF(INGAME(q) && !(q->masks[pl->id] & 1), kind, named);
+            if (g_9f2194)
+                return;
+            g_SendFlags = SEND_BOT;
+            b.start = g_ServerMsg.data;
+            b.size = sizeof(g_ServerMsg.data);
+            b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+            b.cur = g_ServerMsg.data + 1;
+            *g_ServerMsg.data = kind;
+            TextBufAdd(&b, named);
+        }
+        g_ServerMsg.len = b.cur - b.start;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        return;
+    }
+    if (g_9f2194)
+        return;
+    g_SendFlags = SEND_BOT;
+    p = g_ServerMsg.data;
+    *p++ = 2;
+    PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), named);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
 // 0x49aa00: adds the text s to the buffer b; returns where it is.
@@ -2180,13 +2649,6 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text)
     }
 }
 
-// The application side of the network library (netlib.h, which this file
-// cannot include, as srvgame.cpp).
-class NetAPI {
-public:
-    int GetPlayerAddrPort(int id, int *addr, unsigned short *port); // 0x5bb220
-};
-extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 extern int g_ReportColor;                                    // 0x9f3660, a color
 

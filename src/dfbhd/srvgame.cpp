@@ -219,6 +219,263 @@ int g_9ed618;                                                // 0x9ed618
 void *g_9ed61c;                                              // 0x9ed61c, an index (BuildIndex)
 int g_9ed620;                                                // 0x9ed620, its count
 
+
+typedef int (*FIREFN)(ACTION *action, WEAPON *w, OBJECT *obj);
+
+extern "C" {
+VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch); // 0x4808d0 (bms.cpp)
+OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags); // 0x4c3700 (scan.cpp)
+int HasCharAttr(char id, int bit);                           // 0x418ec0 (chardefs.cpp)
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
+int CanFire(WEAPON *w, OBJECT *obj);                         // 0x4ca6a0 (weapon.cpp)
+WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+}
+extern "C++" struct AMMODEF *g_AmmoDefs;                     // 0x683ee8 (ammodef.cpp)
+extern int g_683ef0;                                         // 0x683ef0
+extern int g_9ed5ec;                                         // 0x9ed5ec, the bar of the shots of the others
+extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
+extern char g_LogText[0x204];                                // 0x9ea80c (serverstat.cpp)
+
+// A shot is too far from the soldier: two lines of the log.
+#define TOOFAR(pl, d, obj) { \
+    sprintf(g_LogText, "RoundFired: Rejected - Too far, Player:%s", (pl)->name); \
+    ServerLogLine(g_LogText); \
+    sprintf(g_LogText, "          : Dist:%8.8x DcbIdx: %d", d, OBJINDEX(obj)); \
+    ServerLogLine(g_LogText); \
+    return -0x11; \
+}
+
+// 0x4a9bc0: a round that a client fired (server_ClientFiredRound): the
+// checks of the weapon, of the owner, of the ammunition and of the place
+// of the shot; then the shot is recorded (RecordShot). Returns 0, or a
+// negative error.
+// near: written from the decompilation; the order of the blocks.
+int ServerFiredRound(SHOTINFO *shot)
+{
+    SVRPLAYER *pl;
+    OBJECT *obj;
+    OBJECT *c;
+    OBJECT *hit;
+    WEAPONDEF *def;
+    WEAPON *w;
+    WEAPONDEF *wd;
+    int direct;
+    int ammo;
+    int target;
+    int dx, dy, dz;
+    int d, d2;
+    int stat;
+    unsigned int low;
+    unsigned int ax, ay, az;
+    int t;
+    SHOTARGS a;
+    PLACE place;
+
+    pl = shot->pl;
+    target = (int)shot->target;
+    obj = shot->obj;
+    stat = 0;
+    if (!obj)
+        c = 0;
+    else {
+        c = obj->carrier;
+        if ((obj->flags & 0x2000) && (obj->flags & 1) && OBJ_FIELD(obj, int, 0x74) > 0)
+            return -2;
+    }
+    if (!(shot->flags & 1)) {
+        direct = 0;
+        def = FindWeaponDef(shot->weapon);
+        if (!def) {
+            sprintf(g_LogText, "Tried to fire NULL wpn, %i", shot->weapon);
+            ServerLogLine(g_LogText);
+            return -3;
+        }
+        ammo = def->item;
+    } else {
+        ammo = shot->weapon;
+        direct = 1;
+    }
+    dx = 0;
+    dy = 0;
+    dz = 0;
+    if (obj) {
+        dx = obj->aim.x - obj->pos.x;
+        dy = obj->aim.y - obj->pos.y;
+        dz = obj->aim.z - obj->pos.z;
+    }
+    if (c) {
+        dx += c->aim.x - c->pos.x;
+        dy += c->aim.y - c->pos.y;
+        dz += c->aim.z - c->pos.z;
+    }
+    if ((shot->flags04 & 1) && obj && c && ((c->pos.x - c->aim.x) & ~0xf || (c->pos.y - c->aim.y) & ~0xf
+                                            || (c->pos.z - c->aim.z) & ~0xf)) {
+        unsigned int f = *(unsigned int *)((char *)g_AmmoDefs + ammo * 0xcc);
+
+        if (f & 0x1000)
+            shot->place = shot->place2;
+        else if (!(f & 0x80) && !(f & 0x600000)) {
+            place = *(PLACE *)AimTarget(obj, 0x3e80000, 0, 0);
+            hit = RayHit(obj, (VECTOR *)&shot->place2, (VECTOR *)&place, 1);
+            if (!hit || hit != obj->carrier)
+                target = (int)obj->carrier;
+            else
+                shot->place = shot->place2;
+        }
+    }
+    if (g_Replay) {
+        if ((shot->flags04 & 1) && pl && pl->obj == obj) {
+            OBJ_FIELD(pl->obj, short, 0xf4) = shot->unknown4c;
+            if (!direct)
+                OBJ_FIELD(pl->obj, int, 0x178) = shot->weapon;
+        }
+        if (g_Replay && obj != g_PlayerState.player)
+            shot->bar = g_9ed5ec;
+    }
+    low = shot->bar & 0x3f;
+    shot->bar >>= 7;
+    memset(&a, 0, sizeof(a));
+    if (direct) {
+        if (!pl)
+            g_RoundId = shot->round & 0x1ff | 0x6600;
+        else
+            g_RoundId = (unsigned short)(pl->id << 9) | shot->round & 0x1ff;
+        a.place = &shot->place;
+        a.obj = obj;
+        a.flags = shot->flags;
+        a.weapon = shot->weapon;
+        a.id = ammo;
+        a.bar = shot->bar;
+        a.c = shot->c;
+        a.unknown1c = 0;
+        a.unknown20 = dx;
+        a.unknown24 = dy;
+        a.unknown28 = dz;
+        a.unknown2c = target;
+        return RecordShot(&a) ? 0 : -4;
+    }
+    if (!pl) {
+        if (g_Replay && !g_Multiplayer) {
+            g_RoundId = shot->round;
+            a.place = &shot->place;
+            a.obj = obj;
+            a.flags = shot->flags;
+            a.weapon = shot->weapon;
+            a.id = ammo;
+            a.bar = shot->bar;
+            a.c = shot->c;
+            a.unknown1c = 0;
+            a.unknown20 = dx;
+            a.unknown24 = dy;
+            a.unknown28 = dz;
+            a.unknown2c = target;
+            if (RecordShot(&a))
+                return -5;
+        }
+        return -7;
+    }
+    if (!pl->obj) {
+        sprintf(g_LogText, "NULL dcb in AddRound, server state %i", g_9dda30);
+        ServerLogLine(g_LogText);
+        return -8;
+    }
+    if (pl->obj != obj) {
+        sprintf(g_LogText, "player %s bad addround owner NPdcb: %i, addrounddcb: %i", pl->name,
+                OBJINDEX(pl->obj), OBJINDEX(obj));
+        ServerLogLine(g_LogText);
+        return -9;
+    }
+    if ((def->flags & 0x80) && !pl->obj->attach)
+        return (pl->obj->flags & 4) ? -0x12 : -0xc;
+    if (ammo != -1 && ammo == g_683ef0 && !HasCharAttr(OBJ_FIELD(pl->obj, char, 0x244), 8))
+        return -0xe;
+    t = def->slot * 25 + def->index;
+    if (!pl->obj->attach)
+        d = CanFire(&pl->weapons[0][t], obj);
+    else
+        d = CanFire(VehicleWeapon(pl->obj->attached), obj);
+    if (!d) {
+        sprintf(g_LogText, "server_ClientFiredRound: Player:%s Type:%d Ammo left:%d (NO AMMO!)", pl->name, ammo, 0);
+        ServerLogLine(g_LogText);
+        return -0xf;
+    }
+    if (shot->flags04 & 1) {
+        if (!g_Replay || pl->obj != g_PlayerState.player) {
+            if (!pl->obj->attach)
+                w = &pl->weapons[0][t];
+            else
+                w = VehicleWeapon(pl->obj->attached);
+            OBJ_FIELD(pl->obj, WEAPON *, 0xdc) = w;
+            t = g_Frame;
+            wd = w->def;
+            w->delay = 0;
+            g_RoundId = shot->round;
+            w->unknown59 = 0x40;
+            *((char *)w + 0x58) = 1;
+            *(PLACE *)((char *)w + 0x40) = shot->place;
+            w->mode = 2;
+            w->unknown5b = shot->c;
+            *(OBJECT **)((char *)w + 0x5c) = (OBJECT *)target;
+            (*(FIREFN *)wd->actions[2])(wd->actions[2], w, pl->obj);
+            t += w->delay;
+            *(OBJECT **)((char *)w + 0x5c) = 0;
+            *((char *)w + 0x58) = 0;
+            if (w->next == 5) {
+                w->delay += t;
+                return -0x10;
+            }
+            w->delay = 0;
+            w->unknown59 = 0x40;
+            w->mode = 3;
+            (*(FIREFN *)wd->actions[3])(wd->actions[3], w, pl->obj);
+            w->mode = 0;
+            w->delay += t;
+        }
+        return 0;
+    }
+    ax = obj->pos.x - shot->place.pos.x;
+    az = obj->pos.z - shot->place.pos.z;
+    ay = obj->pos.y - shot->place.pos.y;
+    if (!(def->flags & 0x200) && (obj->flags & 1) && (!(c = obj->carrier) || (c->pos.x == c->aim.x
+        && c->pos.y == c->aim.y && c->pos.z == c->aim.z && c->roll == OBJ_FIELD(c, int, 0x68)
+        && c->yaw == OBJ_FIELD(c, int, 0x60) && c->pitch == OBJ_FIELD(c, int, 0x64)))) {
+        d2 = abs((int)az);
+        d = Distance(abs((int)ax), abs((int)ay), d2);
+        if (!obj->attach) {
+            d = Distance(abs((int)ax), abs((int)ay), 0);
+            if (d > 0x20000)
+                TOOFAR(pl, d, obj);
+            if (d2 > 0x20000)
+                TOOFAR(pl, d2, obj);
+        } else {
+            if (d > 0x30000)
+                TOOFAR(pl, d, obj);
+            if (d2 > 0x30000)
+                TOOFAR(pl, d2, obj);
+        }
+    }
+    ScoreEvent(g_GameType, obj, 4, 0, 0);
+    if ((shot->flags & 2) && (wd = FindWeaponDef(shot->weapon)) != 0)
+        stat = wd->id;
+    if (g_Multiplayer && g_Replay && pl->obj && OBJ_FIELD(pl->obj, int, 0xf8) && OBJ_FIELD(pl->obj, short, 0xf4) != 9)
+        OBJ_FIELD(pl->obj, int, 0xf8) = 0;
+    g_RoundId = shot->round;
+    memset(&a, 0, sizeof(a));
+    a.place = &shot->place;
+    a.obj = obj;
+    a.flags = shot->flags;
+    a.weapon = shot->weapon;
+    a.id = ammo;
+    a.bar = shot->bar << 7 | low;
+    a.c = shot->c;
+    a.unknown1c = stat;
+    a.unknown20 = dx;
+    a.unknown24 = dy;
+    a.unknown28 = dz;
+    a.unknown2c = target;
+    return RecordShot(&a) ? 0 : -6;
+}
+
 // The player of the object obj, or 0 (a count down).
 static inline SVRPLAYER *FindPlayerIn(OBJECT *obj)
 {
@@ -843,6 +1100,7 @@ public:
     int GetPort(unsigned long *port);           // 0x5bb1e0
     int SetCompress(int on);                    // 0x5bb200
     int Service(void);                          // 0x5bb290
+    char *GetPlayerName(int id);                // 0x5bb180
 };
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
@@ -1297,6 +1555,215 @@ void PlayerKilledPlayer(int unused, OBJECT *killer, OBJECT *victim)
         return;
 }
 
+extern "C" {
+void LeaveControl(OBJECT *obj, OBJECT *attached, int mode); // 0x430ee0
+int NumMarks(void);                                          // 0x441bf0
+int RandomB(void);                                           // 0x55e780 (fixmath.cpp)
+}
+extern int g_9f21bc;                                         // 0x9f21bc (links.cpp), the frames before a bot respawns
+extern int g_9f21d8;                                         // 0x9f21d8
+extern int g_Frame;                                          // 0x9f374c
+
+// 0x4a6120: the soldier obj of a player died (message 0xe to the players
+// in the states 8, 9): the time of the respawn of the player, the score,
+// the place of the death (message 0x4f) and the text of the death to all
+// (message 0x19: the kind by the killer and how it died), the medic
+// requests of its team (message 0x51); then what it holds drops.
+// near: the order of the blocks of the texts of the death.
+void ServerRemoveObject(OBJECT *obj)
+{
+    int conn;
+    unsigned int kn;
+    int how;
+    OBJECT *att;
+    OBJECT *killer;
+    SVRPLAYER *pl;
+    SVRPLAYER *kp;
+    SVRPLAYER *q;
+    unsigned int oi;
+    unsigned int ki;
+    int msg;
+    int n;
+    int *p;
+    char *c;
+
+    conn = 0;
+    how = 0;
+    if (!g_Replay)
+        return;
+    att = obj->attached;
+    kn = 0;
+    if (att && att->def) {
+        if (att->def->flags & 0x20)
+            LeaveControl(obj, att, 2);
+        else if (att->def->flags & 0x40)
+            LeaveControl(obj, att, 1);
+    }
+    pl = FindPlayerIn(obj);
+    if (pl) {
+        g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+        c = g_ServerMsg.data;
+        *(short *)c = OBJINDEX(obj);
+        c += 2;
+        *(short *)c = obj->anim;
+        c += 2;
+        g_ServerMsg.len = c - g_ServerMsg.data;
+        ServerSend(0xe, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        if (GetTickCount() - pl->unknownaddf0 > 10000)
+            pl->unknown70 = 3;
+        else {
+            pl->unknown70 = g_9f21bc;
+            if (pl->unknown70 < 3)
+                pl->unknown70 = 3;
+        }
+        if (!NumMarks())
+            pl->unknown74 = 0;
+        else {
+            if (pl->unknown74 < 10)
+                pl->unknown74 = 10;
+            if (pl->unknown74 < pl->unknown70)
+                pl->unknown74 = pl->unknown70;
+        }
+        ServerSyncStart(pl, 0);
+        ScoreEvent(g_GameType, obj, 10, 0, 0);
+        if (g_9f2194 && obj == g_PlayerState.player)
+            g_PlayerState.deathtime = g_Frame;
+        if ((g_GameType == 2 || g_GameType == 1 || g_GameType == 3 || g_GameType == 7 || g_GameType == 5
+             || g_GameType == 6 || g_GameType == 8) && !(obj->flags & 0x18000) && obj != (OBJECT *)obj->explosion)
+            pl->unknown78 = 0x78;
+        ki = OBJINDEX(obj->explosion);
+        oi = OBJINDEX(obj);
+        ScoreEvent(g_GameType, (OBJECT *)obj->explosion, 0xb, obj, 0);
+        kp = FindPlayerIn((OBJECT *)obj->explosion);
+        if (kp && kp->unknownade09 && (kp->unknownaee24 || kp->unknownaee28))
+            obj->explosion = 0;
+        g_SendFlags = SEND_PLAYER;
+        if (!obj->explosion) {
+            p = (int *)g_ServerMsg.data;
+            *p++ = obj->pos.x;
+            *p++ = obj->pos.y;
+            *p++ = obj->pos.z;
+            g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+            ServerSend(0x4f, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            if (pl->unknownb4 > 0xb40) {
+                msg = 0x1a;
+                how = 0x20;
+            } else if (obj->flags & 0x2000000) {
+                msg = 0x30;
+                obj->flags &= ~0x2000000;
+                how = 0x20;
+            } else
+                msg = 0x16;
+            if (!g_Multiplayer || g_9f21d8) {
+                kn = 0;
+                goto send;
+            }
+        } else {
+            killer = (OBJECT *)obj->explosion;
+            g_SendPlayer = pl;
+            p = (int *)g_ServerMsg.data;
+            *p++ = killer->pos.x;
+            *p++ = killer->pos.y;
+            *p++ = killer->pos.z;
+            g_ServerMsg.len = (char *)p - g_ServerMsg.data;
+            ServerSend(0x4f, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            killer = (OBJECT *)obj->explosion;
+            if (!(killer->flags & 1)) {
+                if (!g_Multiplayer || g_9f21d8) {
+                    kn = 0;
+                    msg = 0x16;
+                    goto send;
+                }
+            } else {
+                kp = FindPlayerIn(killer);
+                if (kp) {
+                    if (pl->obj == kp->obj) {
+                        msg = (RandomB() * 3 >> 16) + 1;
+                        conn = pl->netconn;
+                        how = 0x10;
+                        ki = oi;
+                    } else {
+                        kn = oi;
+                        if (kp->obj->side == pl->obj->side) {
+                            msg = (RandomB() * 3 >> 16) + 7;
+                            conn = kp->netconn;
+                            how = 4;
+                        } else {
+                            conn = kp->netconn;
+                            if (obj->holder && obj->holder->def && (obj->holder->def->kind == 0xffd
+                                || obj->holder->def->kind == 0xffb || obj->holder->def->kind == 0xfff)) {
+                                msg = 0x18;
+                                how = 8;
+                            } else if (obj->flags & 0x10000000) {
+                                n = ((rand() >> 8) & 0xffff) / 0x5555;
+                                if (n < 0)
+                                    n = 0;
+                                else if (n > 2)
+                                    n = 2;
+                                msg = n + 0x20;
+                                obj->flags &= ~0x10000000;
+                            } else if (obj->flags & 0x8000) {
+                                msg = (RandomB() * 3 >> 16) + 10;
+                                obj->flags &= ~0x8000;
+                                how = 1;
+                            } else if (obj->flags & 0x10000) {
+                                msg = (RandomB() * 3 >> 16) + 0xd;
+                                obj->flags &= ~0x10000;
+                                how = 2;
+                            } else
+                                msg = (RandomB() * 3 >> 16) + 4;
+                        }
+                    }
+                    if (!g_Multiplayer || g_9f21d8) {
+                        oi = ki;
+                        goto send;
+                    }
+                }
+            }
+        }
+        goto sent;
+send:
+        g_SendFlags = SEND_STATE89;
+        g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), msg, oi, kn, 0, 0);
+        ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+sent:
+        pl->unknownada40 = how;
+        if (conn && conn != pl->netconn && g_Server)
+            for (n = g_Server->count, q = g_Server->players; n > 0; n--, q++)
+                if (q->used && q->netconn == conn)
+                    break;
+        if (pl->unknown78 && pl->obj) {
+            g_SendFlags = SEND_TEAM | SEND_STATE89 | SEND_CLASS;
+            g_SendTeam = pl->obj->side;
+            if (!pl->unknown7c) {
+                c = g_ServerMsg.data;
+                *(short *)c = OBJINDEX(pl->obj);
+                c += 2;
+                *c++ = pl->unknown78;
+                g_ServerMsg.len = c - g_ServerMsg.data;
+                ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            } else {
+                c = g_ServerMsg.data;
+                *(short *)c = OBJINDEX(pl->obj);
+                c += 2;
+                *c++ = 0;
+                g_ServerMsg.len = c - g_ServerMsg.data;
+                ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                g_SendFlags = SEND_PLAYER;
+                g_SendPlayer = pl;
+                c = g_ServerMsg.data;
+                *(short *)c = OBJINDEX(pl->obj);
+                c += 2;
+                *c++ = pl->unknown78;
+                g_ServerMsg.len = c - g_ServerMsg.data;
+                ServerSend(0x51, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            }
+        }
+    }
+    if (obj->holder)
+        DropObject(obj);
+}
+
 // 0x4a6ab0: shows eight counters of the server.
 void ShowServerCounts(void)
 {
@@ -1396,7 +1863,7 @@ struct JOINREQ {
     int len;                                    // +0x1040
 };
 
-extern "C" void ServerJoinPlayer(JOINREQ *req);              // 0x4a7040
+extern "C" SVRPLAYER *ServerJoinPlayer(JOINREQ *req);        // 0x4a7040
 
 // 0x4a7b90: the callback of a join in a network game: the data of the
 // player to ServerJoinPlayer.
@@ -2577,6 +3044,223 @@ void CheckPcid(SVRPLAYER *pl, char *buf, int len)
     } while (++i < (int)g_ServerKeys.count);
     pl->joincheck = 1;
 }
+
+extern "C" {
+void SendTextToTeam(int team, char *text);                   // 0x4b1ee0 (units.cpp)
+void UnitRemove(UNITNODE **pnode);                           // 0x4b1b40 (units.cpp)
+void UnitDisband(UNIT *unit);                                // 0x4b29d0 (units.cpp)
+int SetPlayerTeam(SVRPLAYER *pl, char *pass, int team, int bycount); // 0x4ac230 (psp.cpp)
+int SameWord(char *a, char *b);                              // 0x431c10
+}
+extern char g_95d484[];                                      // 0x95d484 (main.cpp), the mod
+struct OPTIONS;
+extern OPTIONS g_Options;                                    // 0xa341b8 (menus.cpp)
+#define g_a343d3 (*((char *)&g_Options + 0x21b))             // 0xa343d3
+#define g_a343e4 (*((char *)&g_Options + 0x22c))             // 0xa343e4
+#define g_a343f5 (*((char *)&g_Options + 0x23d))             // 0xa343f5
+#define g_a34406 (*((char *)&g_Options + 0x24e))             // 0xa34406
+#define g_a3447c (*(int *)((char *)&g_Options + 0x2c4))      // 0xa3447c
+
+// The free player that was free the longest, or 0.
+static inline SVRPLAYER *FreePlayer(void)
+{
+    SVRPLAYER *pl;
+    SVRPLAYER *q;
+    int best;
+    int n;
+
+    pl = 0;
+    for (n = g_Server->count, q = g_Server->players; n > 0; n--, q++)
+        if (!q->used) {
+            if (!pl) {
+                pl = q;
+                best = q->unknown84;
+            } else if (q->unknown84 > best) {
+                pl = q;
+                best = q->unknown84;
+            }
+        }
+    return pl;
+}
+
+// The first bot, or 0.
+static inline SVRPLAYER *FirstBot(void)
+{
+    SVRPLAYER *q;
+    int n;
+
+    for (n = g_Server->count, q = g_Server->players; n > 0; n--, q++)
+        if (q->unknownade0b)
+            return q;
+    return 0;
+}
+
+// 0x4a7040: a player joins the server (req: from the network or a bot):
+// it takes the free record that was free the longest (else the place of a
+// bot), leaves its unit, gets its name, team, class and soldier, its
+// weapons; the players get its name (message 0x2f) and its data (message
+// 0x43); the punt log ("ADD").
+// near: the order of the blocks and registers.
+SVRPLAYER *ServerJoinPlayer(JOINREQ *req)
+{
+    SVRPLAYER *pl;
+    SVRPLAYER *q;
+    UNIT *unit;
+    int force;
+    int cls;
+    int alt;
+    int team;
+    int kind;
+    int id;
+    int n;
+    char *name;
+    char *p;
+    char tmp[0x200];
+    char rob[0x20];
+
+    force = 0;
+    if (!req || !g_Replay)
+        return 0;
+    if (g_a3447c == 1 && (force = g_a343f5 || g_a343e4 || g_a343d3, g_a34406))
+        force = 1;
+    if (req->unknown00)
+        force = 1;
+    cls = req->a & 0x7f;
+    alt = (unsigned)(int)req->a >> 7 & 1;
+    if (force)
+        req->b = 0;
+    team = req->b;
+    kind = (unsigned short)req->c;
+    if (!kind)
+        kind = (g_Multiplayer ? 4 : 0) + 1;
+    pl = FreePlayer();
+    while (!pl) {
+        q = FirstBot();
+        if (!q) {
+            ServerLogLine("server_PlayerAdd(): Unable to find empty slot!?");
+            return 0;
+        }
+        ServerRemovePlayer(q);
+        pl = FreePlayer();
+    }
+    id = pl->id;
+    if (pl->unknownadde0) {
+        UNITNODE *node = (UNITNODE *)pl->unknownadde0;
+
+        unit = node->unit;
+        sprintf(tmp, "Player #%ld \"%s\" has left unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+        SendTextToTeam(unit->kind, tmp);
+        UnitRemove(&node);
+        pl->unknownadde0 = 0;
+        if (!unit->count)
+            UnitDisband(unit);
+    }
+    ((CFileList *)pl->files)->Free();
+    pl->textlen = 0;
+    pl->stats.Free();
+    memset(pl, 0, sizeof(*pl));
+    pl->used = 1;
+    pl->id = id;
+    pl->status.Reset();
+    pl->state = 0;
+    SetPlayerState(pl, 0);
+    if (!req->unknown00)
+        pl->unknownaee3c = 4;
+    else
+        pl->unknownaee3c = 8;
+    SetSendRate(pl);
+    pl->unknownaee30 = 0;
+    pl->unknownaee34 = 0;
+    pl->unknownaee84 = 0;
+    pl->unknownaee32 = 1;
+    pl->unknownaee38 = 0;
+    pl->unknownadb30 = GetTickCount();
+    pl->joincheck = 0;
+    if (!req->unknown00)
+        CheckPcid(pl, req->data, req->len);
+    else
+        CheckPcid(pl, 0, 0);
+    pl->netconn = 0;
+    pl->unknownad9bc = 0;
+    pl->unknownad9b8 = 0;
+    pl->unknownad9bd = 0;
+    pl->unknownad9c0 = 0;
+    SetNames(pl->wpnames[0], pl->unknownadb70);
+    pl->net.Open(1);
+    if (!req->unknown00) {
+        name = g_NetAPI.GetPlayerName(req->from);
+        if (!name)
+            strcpy(pl->name, "NULL ptr");
+        else
+            StrCopy(pl->name, name, 0x10);
+    } else {
+        sprintf(rob, "Robot #%ld", pl->id);
+        StrCopy(pl->name, rob, 0x10);
+    }
+    pl->netid = req->from;
+    pl->used = 1;
+    pl->bot = 0;
+    pl->unknown68c6 = 0;
+    SetPlayerState(pl, 1);
+    pl->team = team;
+    pl->unknowna4 = alt;
+    pl->unknowna0 = cls;
+    pl->unknownade0b = (char)req->unknown00;
+    strcpy(pl->joinname, req->name);
+    pl->unknownb0 = 0;
+    if (!SetPlayerTeam(pl, req->name, team, req->unknown00))
+        pl->unknownb0 = 1;
+    if (!SameWord(req->text, g_95d484))
+        pl->unknownb0 = 2;
+    if (g_9dda30) {
+        pl->obj = CreateSoldier(pl, cls, alt, kind);
+        if (pl->obj) {
+            OBJ_FIELD(pl->obj, int, 0x48) = req->from;
+            strcpy((char *)pl->obj + 200, pl->name);
+            OBJ_FIELD(pl->obj, char, 0x124) = id;
+        }
+    }
+    pl->charid = kind;
+    if (pl->obj)
+        OBJ_FIELD(pl->obj, int, 0x244) = kind;
+    if (pl->charid < 5 || pl->charid > 12) {
+        pl->charid = 5;
+        if (pl->obj)
+            OBJ_FIELD(pl->obj, int, 0x244) = pl->charid;
+    }
+    if (pl->unknownade0b)
+        memcpy(pl->unknownadb70, g_9f2f11, sizeof(g_9f2f11));
+    ClearWeapons(pl->weapons[0], pl->obj);
+    LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+    ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
+    g_SendFlags = SEND_STATE89;
+    p = g_ServerMsg.data;
+    *p++ = 1;
+    PutText(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), pl->name);
+    PutChar(p, g_ServerMsg.data + sizeof(g_ServerMsg.data), pl->team);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    ServerSend(0x2f, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    g_ServerMsg.len = BuildPlayerInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl, 0x37);
+    g_SendFlags = SEND_STATE89;
+    ServerSend(0x43, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    pl->unknownada30 |= 1;
+    pl->unknownaf2a8 = 0;
+    memset(pl->spawnrec, 0, sizeof(pl->spawnrec));
+    pl->spawnnext = 0;
+    pl->unknownaf28c = 0;
+    PuntLog(pl, "ADD", g_NoText);
+    if (pl->unknownade0b)
+        ServerJoin(pl, 0, 0, 0, 0);
+    n = 0;
+    if (g_Server)
+        for (id = g_Server->count, q = g_Server->players; id > 0; id--, q++)
+            if (q->used && (!q->bot ? !q->unknownade0b : g_9f2194))
+                n++;
+    if (g_ServerStatus.unknown48 < n)
+        g_ServerStatus.unknown48 = n;
+    return pl;
+}
+
 
 extern int g_9f21d0;                                         // 0x9f21d0, the time of the game (minutes)
 extern int g_9dae08;                                         // 0x9dae08

@@ -18,7 +18,7 @@ int FindWeaponIndex(char *name);                             // 0x4cacb0
 WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90
 void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80
 void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420
-void ServerReport(int a);                                    // 0x4ad230
+extern "C++" void ServerReport(int a);                                    // 0x4ad230
 void FreeSortList(void **list);                              // 0x4bd260 (sortlist.cpp)
 SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
 int Distance(int a, int b, int c);                           // 0x55e6a0
