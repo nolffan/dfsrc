@@ -330,7 +330,7 @@ extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
-extern char g_Camera[];                                      // 0x715930
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70

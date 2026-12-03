@@ -132,7 +132,6 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern char g_RoundUsed[512];                                // 0x96eb50
-extern int g_715ac0;                                         // 0x715ac0
 extern int g_CamMode;                                         // 0x7f2dd0
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
@@ -189,7 +188,12 @@ void Unknown50f760(OBJECT *obj, LODSET *l);                  // 0x50f760 (models
 MODEL *ObjectModel(OBJECT *obj);                             // 0x43dd30 (dlgitems.cpp)
 void Unknown52a510(OBJECT *obj, int lod);                    // 0x52a510 (scorch.cpp)
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit); // 0x4c3fa0 (scan.cpp)
-extern char g_Camera[];                                      // 0x715930 (client.h's VIEW)
+// 0x715930: the camera (client.h's VIEW, 0x194 bytes). It is not in the
+// .bss of a known object (bone.cpp's ends at 0x71592c, chardefs.cpp's
+// starts at 0x715ac8); it is defined here, in the file that uses it most.
+// Other files declare it with their own types (C linkage).
+char g_Camera[0x194];                                        // 0x715930
+#define g_715ac0 (*(int *)(g_Camera + 0x190))                // 0x715ac0, VIEW.scale
 OBJECT *GetRounds(void);                                     // 0x48e210 (P5)
 int ClipSphere(struct VIEW *v, VECTOR *p, int r);            // 0x4187e0 (chardefs.cpp)
 }

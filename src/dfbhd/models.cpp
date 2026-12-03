@@ -13,7 +13,8 @@ void DrawModels(int a, D3DXMATRIX *m);                       // 0x4ffb20 (render
 void SunFlare(int i, int *glare, int *dark);                 // 0x50f280
 }
 
-extern VECTOR g_EyePos;                                      // 0x715934
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
 extern int g_WeatherFade;                                    // 0xb5bb70
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
@@ -176,8 +177,8 @@ struct SPLASH {
 };
 
 SPLASH g_Splashes[256];                                      // 0xc4ef90
-extern VECTOR g_EyeAngle;                                    // 0x715940
-extern D3DXMATRIX g_ViewFMatrix;                             // 0x715a2c
+#define g_EyeAngle (*(VECTOR *)(g_Camera + 0x10))           // 0x715940
+#define g_ViewFMatrix (*(D3DXMATRIX *)(g_Camera + 0xfc))     // 0x715a2c
 extern unsigned int g_WeatherSeed;                           // 0x64c1a4
 
 extern "C" {
