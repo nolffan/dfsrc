@@ -23,10 +23,19 @@ struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 
-int g_9e0660;                                                // 0x9e0660 (netmsg.cpp clears it)
-unsigned int g_9e0664[5];                                    // 0x9e0664, the values of MI1 (ServerReport)
-unsigned int g_9e0678[5];                                    // 0x9e0678, of MI2
-unsigned int g_9e068c[5];                                    // 0x9e068c, of MI3
+int g_9e0660;                                                // 0x9e0660, the mean of g_MI (netmsg.cpp clears it)
+
+// The values of the quality of the server (MI1..MI3 of ServerReport) of
+// the last five frames. One structure: a store to an entry makes VC6 read
+// the index again, and the sums address the three arrays from one pointer
+// (UpdateServerMI 0x4b40b0, ServerReport 0x4ad230).
+struct MIVALUES {
+    unsigned int mi1[5];                        // +0x00 (0x9e0664), from the frame time
+    unsigned int mi2[5];                        // +0x14 (0x9e0678), from the pings
+    unsigned int mi3[5];                        // +0x28 (0x9e068c), from the acknowledgements
+    int index;                                  // +0x3c (0x9e06a0), the entry that is written next
+};
+MIVALUES g_MI;                                               // 0x9e0664
 
 extern "C" {
 void Error(char *message);                                   // 0x4c5ee0
@@ -174,4 +183,93 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
         return;
     }
     pl->crctime = g_7c72cc;
+}
+
+extern int g_Multiplayer;                                    // 0x9f2188 (links.cpp)
+extern int g_Replay;                                         // 0x9f2190 (links.cpp)
+extern int g_9fb3d8;                                         // 0x9fb3d8 (gameloop.cpp), a mission is loading
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
+extern unsigned int g_a033a8;                                // 0xa033a8 (dbf.cpp), the frames in 16000 units
+
+// 0x4b40b0: the three values of the quality of the server (MI1..MI3 of
+// ServerReport) for this frame: MI1 from the frame time, MI2 from the
+// pings, MI3 from the acknowledgements of the players. g_9e0660 is the
+// mean of the three over the last five frames.
+void UpdateServerMI(void)
+{
+    unsigned int pingsum = 0;
+    unsigned int i = 0;
+    unsigned int s1 = 0;
+    unsigned int s2 = 0;
+    unsigned int s3 = 0;
+    unsigned int n = 0;
+    unsigned int acks = 0;
+    unsigned int sum;
+    unsigned int k;
+    int v;
+    unsigned int u;
+    float r;
+    SVRPLAYER *pl;
+
+    if (!g_Multiplayer || !g_Replay)
+        return;
+    if (g_9fb3d8 || g_9f3710 || g_9dae04) {
+        g_9e0660 = 0;
+        g_MI.index = 0;
+        memset(g_MI.mi1, 0, sizeof(g_MI.mi1));
+        memset(g_MI.mi2, 0, sizeof(g_MI.mi2));
+        memset(g_MI.mi3, 0, sizeof(g_MI.mi3));
+        return;
+    }
+    if (++g_MI.index >= 5)
+        g_MI.index = 0;
+    v = g_a033a8;
+    if (v > 16)
+        v = 16;
+    v = 256 - (v << 4);
+    if (v < 1)
+        v = 1;
+    else if (v > 255)
+        v = 255;
+    g_MI.mi1[g_MI.index] = v;
+    for (pl = g_Server->players; i < (unsigned int)g_Server->count; pl++, i++) {
+        if (pl->used && !pl->bot && !pl->unknownade0b && pl->unknown8c >= 0x744) {
+            acks += pl->acks;
+            n++;
+            pl->acks = 0;
+            sum = 0;
+            for (k = 0; k < 10; k++)
+                sum += pl->pings[k];
+            pingsum += sum / 10;
+        }
+    }
+    if (!n) {
+        g_MI.mi2[g_MI.index] = 0;
+        g_MI.mi3[g_MI.index] = 0;
+    } else {
+        u = pingsum / n;
+        if (u < 201)
+            u = 201;
+        u -= 200;
+        if (u > 800)
+            u = 800;
+        u = u * 255 / 800;
+        if (u < 1)
+            u = 1;
+        g_MI.mi2[g_MI.index] = u;
+        r = (float)acks / n;
+        if (r > 2.0f)
+            r = 2.0f;
+        u = (unsigned int)(0.5f * (r * 255.0f));
+        if (u < 1)
+            u = 1;
+        g_MI.mi3[g_MI.index] = u;
+    }
+    for (k = 0; k < 5; k++) {
+        s1 += g_MI.mi1[k];
+        s2 += g_MI.mi2[k];
+        s3 += g_MI.mi3[k];
+    }
+    g_9e0660 = (s3 / 5 + s2 / 5 + s1 / 5) / 3;
 }
