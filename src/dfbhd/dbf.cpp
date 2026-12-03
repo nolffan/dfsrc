@@ -1206,7 +1206,16 @@ int g_a03390;                                                // 0xa03390
 int g_a03394;                                                // 0xa03394
 int g_Unknowna03398;                                         // 0xa03398 (gameloop.cpp)
 unsigned int g_FrameCount;                                   // 0xa0339c (airweapons.cpp)
-unsigned int g_Unknowna033a0;                                // 0xa033a0
+unsigned int g_Unknowna033a0;                                // 0xa033a0: the frame time (1/16 ms)
+int g_a033a4;                                                // 0xa033a4: the frames wait
+unsigned int g_a033a8;                                       // 0xa033a8: the frames in 16000 units
+unsigned int g_a033ac;                                       // 0xa033ac: 16000 / the longest frame
+unsigned int g_a033b0;                                       // 0xa033b0: 16000 / the shortest frame
+unsigned int g_a033b4;                                       // 0xa033b4: the frames counted
+unsigned int g_a033b8;                                       // 0xa033b8: their time
+int g_a033bc;                                                // 0xa033bc: the draw took long
+unsigned int g_FrameMin = 2000;                              // 0x641710
+unsigned int g_FrameMax = 1;                                 // 0x641714
 int g_Unknowna033c0;                                         // 0xa033c0 (cinema.cpp, missiondlg.cpp)
 
 extern "C" {
@@ -1217,6 +1226,165 @@ void key_Flush(void);                                        // 0x56a390
 int TakeA03390(void);
 void ScreenGoto(char *name);
 void ScreenBack(char *name);
+void RunMenus(MENUREC *rec);
+int UpdateMusic(void);                                       // 0x561040 (sound.h)
+void mnu_Nop(void);                                          // 0x5382e0
+extern int g_95b9e4;                                         // 0x95b9e4 (main.cpp)
+}
+extern int g_ShotFlags;                                      // 0x95b9e8 (main.cpp)
+extern int g_ShotRate;                                       // 0x95b9ec: the frame time of the shots (not defined yet)
+extern int g_MenusInit;                                      // 0xa3470c
+extern int g_aa7ddc;                                         // 0xaa7ddc (mnupost.cpp)
+extern int g_9dae10;                                         // 0x9dae10 (script.cpp)
+extern unsigned int g_9dae14;                                // 0x9dae14 (not defined yet)
+
+// 0x4beca0: the loop of the menus from rec: for each record its start
+// (+0x20), then the frames until its frame function (+0x24) returns
+// nonzero: the time of a frame is measured (1/16 ms, smoothed), the
+// frame waits for the next tick when g_a033a4 is set, and the frame
+// function runs at each fourth step of 4 ms; +0x28 runs at each step,
+// +0x2c draws, +0x30 ends the record. The next record is g_a02254.
+// near: registers and the order of the stores (the start is in ebx).
+void RunMenus(MENUREC *rec)
+{
+    unsigned int t;
+    unsigned int rate;
+    unsigned int k;
+    unsigned int f;
+    DWORD start;
+    DWORD tick;
+    DWORD now;
+    int done;
+    int i;
+    int n;
+
+    g_Menus.top = 0;
+    g_a02254 = 0;
+    g_CurMenu = rec;
+    strcpy(g_Menus.rec[0].name, rec->name);
+    g_Menus.rec[g_Menus.top].unknown20 = rec->unknown20;
+    g_Menus.rec[g_Menus.top].unknown24 = rec->unknown24;
+    g_Menus.rec[g_Menus.top].unknown2c = rec->unknown2c;
+    g_Menus.rec[g_Menus.top].unknown30 = rec->unknown30;
+    strcpy(g_Menus.rec[g_Menus.top].next, rec->next);
+    t = 16;
+    while (g_CurMenu) {
+        done = 0;
+        if (g_CurMenu->unknown20) {
+            ((void (*)(void))g_CurMenu->unknown20)();
+            g_FrameCount = 0;
+            g_Unknowna033a0 = 0;
+            g_a033a4 = 0;
+            g_a033a8 = 0;
+            g_a033ac = 0;
+            g_a033b0 = 0;
+            g_a033b4 = 0;
+            g_a033b8 = 0;
+            t = 16;
+        }
+        start = GetTickCount();
+        do {
+            tick = GetTickCount();
+            t += (tick - start) * 16;
+            if (t > 8000)
+                t = 8000;
+            if (g_Unknowna033a0)
+                t = g_Unknowna033a0 * 7 + 4 + t >> 3;
+            rate = t;
+            if (g_95b9e4 && (g_ShotFlags & 2))
+                rate = g_ShotRate << 8;
+            if (g_MenusInit || g_Replay && g_Multiplayer)
+                g_a033a4 = 1;
+            else
+                g_a033a4 = 0;
+            g_Unknowna033a0 = t;
+            if (!g_Unknowna033c0) {
+                for (i = 0; rate < (unsigned int)(g_a033a4 << 8); i++) {
+                    if (i > 499)
+                        break;
+                    Sleep(1);
+                    now = GetTickCount();
+                    rate += (now - tick) * 16;
+                    tick = now;
+                }
+            }
+            if (g_Unknowna033a0)
+                rate = g_Unknowna033a0 * 7 + 4 + rate >> 3;
+            g_Unknowna033a0 = rate;
+            if (g_95b9e4 && (g_ShotFlags & 2))
+                g_Unknowna033a0 = g_ShotRate << 8;
+            g_a033b4++;
+            g_a033b8 += g_Unknowna033a0;
+            if (g_Unknowna033a0 > g_FrameMax)
+                g_FrameMax = g_Unknowna033a0;
+            t = g_FrameMax;
+            if (g_Unknowna033a0 < g_FrameMin)
+                g_FrameMin = g_Unknowna033a0;
+            if (g_a033b8 > 31999) {
+                k = g_FrameMin;
+                if (!k)
+                    k = 1;
+                g_a033a8 = g_a033b4 * 16000 / g_a033b8;
+                g_FrameMin = 32000;
+                g_FrameMax = 1;
+                g_a033b0 = 16000 / k;
+                g_a033ac = 16000 / t;
+                g_a033b4 = 0;
+                g_a033b8 = 0;
+            }
+            t = g_Unknowna033a0;
+            if (!g_CurMenu->unknown24)
+                break;
+            n = 0;
+            g_Unknowna02248 = 0;
+            if (g_Unknowna033a0 >> 4 > 3) {
+                f = g_FrameCount;
+                for (k = g_Unknowna033a0 >> 6; k; k--, f++)
+                    if (!(f & 3))
+                        n++;
+                g_Unknowna02248 = n;
+            }
+            g_Unknowna03398 = 1;
+            g_9dae14 = g_Unknowna033a0;
+            start = tick;
+            while (!done && (t & ~15) > 0x30) {
+                g_9dae10 += 4;
+                t -= 0x40;
+                if (t <= 0xff && !g_Unknowna033c0)
+                    g_Unknowna0224c = 1;
+                else
+                    g_Unknowna0224c = 0;
+                if (!(g_FrameCount & 3)) {
+                    done = ((int (*)(void))g_CurMenu->unknown24)();
+                    g_Unknowna03398 = 0;
+                }
+                if (g_CurMenu->unknown28)
+                    ((void (*)(void))g_CurMenu->unknown28)();
+                g_FrameCount++;
+                if (g_Unknowna033c0) {
+                    t = 0x100;
+                    start = GetTickCount();
+                }
+            }
+            if (!g_a02254) {
+                if (!done && g_CurMenu->unknown2c) {
+                    g_a033bc = 0;
+                    g_CurMenu->unknown2c();
+                    if (g_a033bc)
+                        start = GetTickCount();
+                }
+                if (g_aa7ddc) {
+                    mnu_Nop();
+                    UpdateMusic();
+                }
+            }
+            g_a03390 += GetTickCount() - tick;
+        } while (!done);
+        if (g_CurMenu->unknown30)
+            ((void (*)(void))g_CurMenu->unknown30)();
+        g_CurMenu = (MENUREC *)g_a02254;
+        g_a02254 = 0;
+    }
 }
 
 // 0x4bf120: the record rec of the menus goes on the top of their stack
