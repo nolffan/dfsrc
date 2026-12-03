@@ -163,12 +163,6 @@ extern "C" int Unknown53fb90(int x, int y)
         + m[((py << 6) + px) * 2 + 1] * w00 + m[((py1 << 6) + px) * 2 + 1] * w01) >> 1;
 }
 
-// The edges of the four quarters of the height map (0xe72044): whether a
-// quarter wraps at its own edge in x and in y.
-struct QUARTER {
-    int wrapx;                                  // +0x00
-    int wrapy;                                  // +0x04
-};
 extern QUARTER g_Quarters[4];                                // 0xe72044
 
 // 0x5404c0: the slope of the ground at (x, y): the differences of the

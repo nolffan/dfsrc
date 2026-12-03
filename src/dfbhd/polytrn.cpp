@@ -164,6 +164,8 @@ void LoadLods(int d);                                        // 0x538b60
 
 extern int g_LodLoaded;                                      // 0xe5d744
 int g_LodSize;                                               // 0xe5d778
+int g_LodE6d900;                                             // 0xe6d900, the most values in one run of bits
+int g_LodDataSize;                                           // 0xe6d904, the size of g_LodBuffer
 int g_LodMask;                                               // 0xe6d908
 int g_LodParam;                                              // 0xe6d91c
 
@@ -225,16 +227,13 @@ int LodValue2(int i)
     return LodStorageStream::all[i].unknown2014[1];
 }
 
-extern void *g_LodData;                                      // 0xe6d918
-extern int g_LodDataSize;                                    // 0xe6d904
-extern int g_LodE6d900;                                      // 0xe6d900
 
 // 0x539460: the stream of the tile key (x | y << 16) of the LOD.
 void LodStorageStream::Select(int key)
 {
     int i = (key & 0xfff) / tile * (g_LodSize / tile) + (int)((unsigned int)key >> 16 & 0xfff) / tile;
 
-    g_TerrainBits.SetData(g_LodData, g_LodDataSize);
+    g_TerrainBits.SetData(g_LodBuffer, g_LodDataSize);
     g_TerrainBits.Seek(unknown200c ? offset1[0] : offset1[i], 0);
     g_TerrainBits.Skip(10);
     g_TerrainBits.Skip(10);

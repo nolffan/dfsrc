@@ -88,4 +88,12 @@ int GroundZ(int x, int y);                                   // 0x540900
 }
 void LoadTerrainMaps(void);                                  // 0x5417a0 (C++: its new has an unwind state)
 
+// The edges of the four quarters of the height map (g_Quarters 0xe72044,
+// polytrn2.cpp): whether a
+// quarter wraps at its own edge in x and in y.
+struct QUARTER {
+    int wrapx;                                  // +0x00
+    int wrapy;                                  // +0x04
+};
+
 #endif

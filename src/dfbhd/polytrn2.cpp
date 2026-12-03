@@ -46,6 +46,19 @@ TERRAINTARGET g_TerrainTargets[72];                          // 0xe75340
 GTexture *g_TerrainTex3;                                     // 0xe7533c
 GTarget *g_TerrainTarget;                                    // 0xe6f308
 int g_TerrainTargetSize;                                     // 0xe89efc
+
+// The map of the terrain (polytrnmp.cpp uses them).
+float g_MapSin;                                              // 0xe6f2fc
+int g_MapCX;                                                 // 0xe6f31c
+int g_MapCY;                                                 // 0xe6f320
+unsigned char *g_ShadeMap;                                   // 0xe70f44
+int g_MapY0;                                                 // 0xe7102c
+QUARTER g_Quarters[4];                                       // 0xe72044
+float g_MapCos;                                              // 0xe75224
+float g_e75238;                                              // 0xe75238
+VECTOR g_TerrainStep;                                        // 0xe75ea0
+int g_TileTypeShift;                                         // 0xe8ef10
+int g_TileTypePitch;                                         // 0xe8ef28
 // A colour that nothing reads; its initialiser is the third of the file's
 // constructor table (0x539810).
 GColor g_TerrainColor0(0xffff0000);                          // 0xe6d9e8
@@ -224,34 +237,34 @@ extern "C" void SetDetailAngle(float a)
 }
 
 extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
-extern "C" int g_TerrainFrame;                               // 0xe6f304
-extern "C" GTexture *g_TerrainTex4;                          // 0xe75308
+extern "C" { int g_TerrainFrame; }                           // 0xe6f304
+extern "C" { GTexture *g_TerrainTex4; }                      // 0xe75308
 
 extern "C" float g_TerrainDetail2;                           // 0x652bd4
 extern "C" float g_TerrainFar;                               // 0x652bec
-extern float g_ViewEyeX;                                     // 0xe75220
-extern float g_ViewEyeY;                                     // 0xe89eb4
-extern float g_ViewEyeZ;                                     // 0xe8ef08
-extern int g_View5c;                                         // 0xe6f270
-extern int g_TerrainDrawing;                                 // 0xe6d93c
-extern int g_View60;                                         // 0xe75e40
-extern int g_ViewNoSea;                                      // 0xe7522c
-extern int g_View68;                                         // 0xe6d9e4
-extern int g_View50;                                         // 0xe71024
-extern float g_ViewDetail;                                   // 0xe75228
-extern int g_View6c;                                         // 0xe6d924
-extern int g_View70;                                         // 0xe75e48
+int g_View6c;                                                // 0xe6d924
+int g_TerrainDrawing;                                        // 0xe6d93c
+int g_View68;                                                // 0xe6d9e4
+int g_View5c;                                                // 0xe6f270
+int g_View50;                                                // 0xe71024
+float g_ViewEyeX;                                            // 0xe75220
+float g_ViewDetail;                                          // 0xe75228
+int g_ViewNoSea;                                             // 0xe7522c
+int g_View60;                                                // 0xe75e40
+int g_View70;                                                // 0xe75e48
+float g_ViewEyeY;                                            // 0xe89eb4
+float g_ViewEyeZ;                                            // 0xe8ef08
 extern D3DVECTOR g_TerrainE89ec0;                            // 0xe89ec0, the lower bound of the drawn
 extern D3DVECTOR g_TerrainE6d950;                            // 0xe6d950, the upper bound
-extern int g_DrawBlockY;                                     // 0xe89eb8
-extern int g_DrawBlockX;                                     // 0xe722b4
-extern int g_DrawBlockKey;                                   // 0xe6f30c
-extern QUADNODE *g_QuadTree;                                 // 0xe75e44
-extern int g_BlockX0;                                        // 0xe7521c
-extern int g_BlockY0;                                        // 0xe730d8
-extern int g_BlockXMask;                                     // 0xe71014
-extern int g_BlockYMask;                                     // 0xe75a20
-extern int g_Blocks[256];                                    // 0xe75a24
+int g_DrawBlockKey;                                          // 0xe6f30c
+int g_BlockXMask;                                            // 0xe71014
+int g_DrawBlockX;                                            // 0xe722b4
+int g_BlockY0;                                               // 0xe730d8
+int g_BlockX0;                                               // 0xe7521c
+int g_BlockYMask;                                            // 0xe75a20
+int g_Blocks[256];                                           // 0xe75a24
+QUADNODE *g_QuadTree;                                        // 0xe75e44
+int g_DrawBlockY;                                            // 0xe89eb8
 
 // A static of DrawTerrainMain with an empty destructor (its atexit
 // function is 0x53b060).
@@ -269,10 +282,10 @@ struct NEARTILE {
     QUADNODE *node;                             // +0x18
 };
 
-extern NEARTILE g_NearTiles[0x80];                           // 0xe722d8
-extern int g_NumNearTiles;                                   // 0xe752f8
-extern int g_NearKeys[0x80];                                 // 0xe720b0
-extern int g_NumNearKeys;                                    // 0xe75e50
+int g_NearKeys[0x80];                                        // 0xe720b0
+NEARTILE g_NearTiles[0x80];                                  // 0xe722d8
+int g_NumNearTiles;                                          // 0xe752f8
+int g_NumNearKeys;                                           // 0xe75e50
 extern "C" int g_TerrainAc;                                  // 0x652bdc
 
 // 0x53a330: the leaves of the tree within 48 of the eye (96 when the
@@ -344,11 +357,11 @@ struct DRAWTILE {
     int unknown14[2];
 };
 
-extern int g_LodCounts[7];                                   // 0xe75e24
-extern int g_LodIds[7][32];                                  // 0xe70bb4
-extern int g_TerrainE70fe8;                                  // 0xe70fe8
-extern int g_NumDrawTiles;                                   // 0xe6f328
-extern DRAWTILE g_DrawTiles[];                               // 0xe6f330
+int g_NumDrawTiles;                                          // 0xe6f328
+DRAWTILE g_DrawTiles[224];                                   // 0xe6f330, the count is not known (224 fill the space to 0xe70bb4)
+int g_LodIds[7][32];                                         // 0xe70bb4
+int g_TerrainE70fe8;                                         // 0xe70fe8
+int g_LodCounts[7];                                          // 0xe75e24
 extern "C" int FindLod(int i, int *ids, int n, int max);     // 0x538720 (rstream3.cpp)
 extern "C" void DrawTile(int a, int b, int c, int d);        // 0x53c730
 
@@ -520,7 +533,7 @@ struct TSDNAME {
 };
 
 extern TSDNAME g_TsdNames[];                                 // 0x652bf0, "TSD_NULL", ...
-extern char g_TileTsd[];                                     // 0xe73108
+char g_TileTsd[256];                                         // 0xe73108, by the tile type (an unsigned char)
 
 extern "C" {
 int file_ExistsEx(char *name);                               // 0x564200
@@ -679,10 +692,10 @@ extern "C" {
 int LoadPictureAny(PICTURE *pic, char *name);                // 0x4ec9e0
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
 }
-extern unsigned char *g_TileFlags;                           // 0xe71010
-extern int g_TileFlagsShift;                                 // 0xe6f2f8
-extern int g_TileFlagsPitch;                                 // 0xe722b0
-extern char g_FoliageMapName[];                              // 0xe71a30
+int g_TileFlagsShift;                                        // 0xe6f2f8
+unsigned char *g_TileFlags;                                  // 0xe71010
+char g_FoliageMapName[0x614];                                // 0xe71a30, the size is not known (the space to 0xe72044)
+int g_TileFlagsPitch;                                        // 0xe722b0
 
 extern "C" {
 void AddError(int code, char *where, char *detail);          // 0x469c60
@@ -690,7 +703,7 @@ void SaveImage(IMAGEFILE *img, char *name);                  // 0x4ec4a0
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void LoadProgressNow(void);                                  // 0x4b8f30
 }
-extern unsigned short *g_TerrainE75e54;                      // 0xe75e54, the shadow map
+unsigned short *g_TerrainE75e54;                             // 0xe75e54, the shadow map
 extern "C" char g_9f1f62[];                                  // 0x9f1f62, the name of the map
 extern "C" int g_MakeShadows;                                // 0x95bb1c
 
@@ -872,14 +885,13 @@ void SetTerrainColor(unsigned int c)
 }
 
 struct SECTOR;
-extern void *g_SectorData;                                   // 0xe6f274
-extern SECTOR *g_Sectors;                                    // 0xe6f300
-extern int g_NumSectors;                                     // 0xe722cc
-extern unsigned short *g_TerrainE75e54;                      // 0xe75e54, the shadow map
-extern void *g_TerrainE75330;                                // 0xe75330
-extern void *g_TerrainE70fec;                                // 0xe70fec
-extern void *g_TerrainE722b8;                                // 0xe722b8
-extern QUADNODE *g_QuadTree;                                 // 0xe75e44
+struct SECTORDATA;
+SECTORDATA *g_SectorData;                                    // 0xe6f274
+SECTOR *g_Sectors;                                           // 0xe6f300
+void *g_TerrainE70fec;                                       // 0xe70fec
+void *g_TerrainE722b8;                                       // 0xe722b8
+int g_NumSectors;                                            // 0xe722cc
+void *g_TerrainE75330;                                       // 0xe75330
 extern "C" void FreeLodData(void);                           // 0x538b00
 
 // 0x53f5e0: frees the maps of the terrain.
