@@ -8,6 +8,7 @@
 #include <time.h>
 #include <stdio.h>
 #include <ctype.h>
+#include <stdlib.h>
 #include "object.h"
 #include "netmsg.h"
 #include "weapon.h"
@@ -205,6 +206,15 @@ struct NETSTATS {
         maxrecs = 0;
         nrecs = 0;
         start = GetTickCount();
+    }
+    void Free(void)
+    {
+        if (recs) {
+            free(recs);
+            recs = 0;
+        }
+        maxrecs = 0;
+        nrecs = 0;
     }
     void Update(void);                          // 0x49feb0
     void Add(int time, int a, int b, int c);    // 0x49ff50
@@ -988,6 +998,9 @@ void ListUnits(SVRPLAYER *pl);                                         // 0x4b1f
 void ServerSendLoadout(SVRPLAYER *pl);                                 // 0x49ca60
 void ServerThrowRequest(SVRPLAYER *pl, char *msg);                     // 0x49ad20
 void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead);     // 0x4aff40
+void ServerRemovePlayer(SVRPLAYER *pl);                                // 0x4a7900
+void ServerGameOver(int winner);                                       // 0x4a3540
+void ServerRespawnAll(void);                                           // 0x4a4e30
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900

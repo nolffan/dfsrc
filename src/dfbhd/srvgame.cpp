@@ -48,7 +48,7 @@ void FreeObject(OBJECT *obj);                                // 0x4418b0
 void FireCharges(OBJECT *owner);                             // 0x4d1eb0 (projectile.cpp)
 void SlotsAmmo(void *slots, int *ammo, int mode);            // 0x4c94b0
 void ReloadWeapons(int *ammo, void *slots, OBJECT *obj);     // 0x4cd120
-void ServerResetStrikes(int a);                              // 0x4a3540
+void ServerGameOver(int winner);                             // 0x4a3540
 void FireSmoke(OBJECT *obj, int *pos, int kind);             // 0x43dd70
 void SetNames(char *dst, char *name);                   // 0x4da470
 int Distance(int a, int b, int c);                           // 0x55e6a0
@@ -142,6 +142,7 @@ int g_9dadf0;                                                // 0x9dadf0
 int g_9dadf4;                                                // 0x9dadf4
 int g_9dadf8;                                                // 0x9dadf8
 int g_9dadfc;                                                // 0x9dadfc
+int g_9dae00;                                                // 0x9dae00
 int g_9dae04;                                                // 0x9dae04
 int g_9dae08;                                                // 0x9dae08
 EVENTREC g_EventRecs[256];                                   // 0x9dae20 (serverstat.cpp)
@@ -158,6 +159,8 @@ int g_9ddcac;                                                // 0x9ddcac, of the
 int g_9ddcb0;                                                // 0x9ddcb0, of the side 1 with the flag 0x8000
 int g_9ddcb4;                                                // 0x9ddcb4
 int g_9ddcb8;                                                // 0x9ddcb8
+int g_9ddcbc;                                                // 0x9ddcbc, the games that the team 3 won
+int g_9ddcc0;                                                // 0x9ddcc0, the games that the team 4 won
 int g_9ddcc4;                                                // 0x9ddcc4
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 
@@ -694,6 +697,7 @@ public:
     int SetPortMode(int mode);                  // 0x5bb1c0
     int GetPort(unsigned long *port);           // 0x5bb1e0
     int SetCompress(int on);                    // 0x5bb200
+    int Service(void);                          // 0x5bb290
 };
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
@@ -1272,7 +1276,7 @@ void ServerReloadPlayer(SVRPLAYER *pl)
 // 0x4a95c0
 void ServerResetGame(void)
 {
-    ServerResetStrikes(0);
+    ServerGameOver(0);
     g_9ddcb4 = 0;
     g_9ddcb8 = 0;
     g_9ddcc4 = 0;
@@ -1450,6 +1454,374 @@ extern int g_BotMode;                                        // 0x63df38 (server
 #ifndef RAD2ANGLE
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
 #endif
+
+extern "C" void Unknown4985a0(SVRPLAYER *pl);               // 0x4985a0 (serverlog.cpp)
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
+
+extern "C" {
+void RadioSpeech(int on);                                    // 0x4434a0
+void ClearDialogQueue(void);                                 // 0x442c70
+void Unknown4bec30(void);                                    // 0x4bec30
+void Unknown4ef500(void);                                    // 0x4ef500
+void Unknown4f2b20(void);                                    // 0x4f2b20
+void MusicEvent(int event);                                  // 0x560e00
+int Unknown49e980(char *buf, int size, SVRPLAYER *pl);       // 0x49e980 (server.cpp)
+SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
+}
+extern int g_9f370c;                                         // 0x9f370c, the team that won (not defined yet)
+extern int g_MissionsOver;                                   // 0x9f52bc
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern int g_9f2194;                                         // 0x9f2194
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+struct GAMESCORE;
+extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
+#define g_GameStatsWinner (*(int *)&g_GameStats)             // 0x9f72e0, GAMESCORE.winner
+struct GAMEOVER;
+extern GAMEOVER g_GameOver;                                  // 0x71f1a8 (client.cpp)
+#define g_GameOverTime (*(unsigned long *)((char *)&g_GameOver + 4)) // 0x71f1ac
+extern "C" int FindObjDef(int id);                           // 0x466cc0
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern VECTOR *g_SpawnPlaces;                                // 0x9ed630 (not defined yet)
+extern int g_NumSpawnPlaces;                                 // 0x9ed634 (not defined yet)
+
+// 0x4a4670: the places where the players start (the path objects of the
+// spawn kinds of the type of the game); on 0 they are only freed.
+void ServerInitTeam(int on)
+{
+    int a1, b1, a2, b2, a3, b3, a4, b4, a5, b5, a6, b6;
+    int count;
+    OBJECT *o;
+    VECTOR *v;
+    int f;
+
+    if (g_SpawnPlaces) {
+        free(g_SpawnPlaces);
+        g_SpawnPlaces = 0;
+    }
+    g_NumSpawnPlaces = 0;
+    if (!on)
+        return;
+    a1 = FindObjDef(0x17ce);
+    a2 = FindObjDef(0x17cf);
+    a3 = FindObjDef(0x17d0);
+    a4 = FindObjDef(0x17d1);
+    a5 = FindObjDef(0x17d2);
+    a6 = FindObjDef(0x17d3);
+    b1 = FindObjDef(0x1771);
+    b2 = FindObjDef(0x1772);
+    b3 = FindObjDef(0x1773);
+    b4 = FindObjDef(0x1774);
+    b5 = FindObjDef(0x17ca);
+    b6 = FindObjDef(0x17cb);
+    count = 0;
+    {
+        int n;
+
+        for (n = g_NumPathObjects, o = g_PathObjects; n > 0; n--, o++) {
+            f = 0;
+            switch (g_GameType) {
+            case 2:
+                if (o->used == a1)
+                    f = 1;
+                if (o->used == b1)
+                    f = 1;
+                break;
+            case 0:
+            case 4:
+            case 9:
+                if (o->used == a2)
+                    f = 1;
+                if (o->used == b2)
+                    f = 1;
+                break;
+            case 1:
+            case 3:
+            case 5:
+            case 6:
+            case 7:
+            case 8:
+                if (o->used == a3)
+                    f = 1;
+                if (o->used == b3)
+                    f = 1;
+                if (o->used == a4)
+                    f = 1;
+                if (o->used == b4)
+                    f = 1;
+                if (o->used == a5)
+                    f = 1;
+                if (o->used == b5)
+                    f = 1;
+                if (o->used == a6)
+                    f = 1;
+                if (o->used == b6)
+                    f = 1;
+                break;
+            }
+            if (f)
+                count++;
+        }
+    }
+    g_SpawnPlaces = (VECTOR *)malloc(count * sizeof(VECTOR));
+    if (!g_SpawnPlaces)
+        return;
+    v = g_SpawnPlaces;
+    {
+        int n;
+
+        for (n = g_NumPathObjects, o = g_PathObjects; n > 0; n--, o++) {
+            f = 0;
+            switch (g_GameType) {
+            case 2:
+                if (o->used == a1)
+                    f = 1;
+                if (o->used == b1)
+                    f = 1;
+                break;
+            case 0:
+            case 4:
+            case 9:
+                if (o->used == a2)
+                    f = 1;
+                if (o->used == b2)
+                    f = 1;
+                break;
+            case 1:
+            case 3:
+            case 5:
+            case 6:
+            case 7:
+            case 8:
+                if (o->used == a3)
+                    f = 1;
+                if (o->used == b3)
+                    f = 1;
+                if (o->used == a4)
+                    f = 1;
+                if (o->used == b4)
+                    f = 1;
+                if (o->used == a5)
+                    f = 1;
+                if (o->used == b5)
+                    f = 1;
+                if (o->used == a6)
+                    f = 1;
+                if (o->used == b6)
+                    f = 1;
+                break;
+            }
+            if (f) {
+                v->x = o->pos.x;
+                v->y = o->pos.y;
+                v->z = o->pos.z;
+                g_NumSpawnPlaces++;
+                v++;
+            }
+        }
+    }
+}
+
+extern "C" {
+OBJECT *CreateSoldier(SVRPLAYER *pl, int ammo, int unused, int cls); // 0x43c560 (savegame.cpp)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160 (weapon.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80 (weapon.cpp)
+void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420 (weapon.cpp)
+}
+extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
+
+// The names of the weapons of slots (250) into the list names (60
+// entries of 0x28 bytes: a flag and a name).
+static inline void ListWeaponNames(WEAPON *slots, char *names)
+{
+    int n;
+    WEAPON *w;
+
+    memset(names, 0, 60 * 0x28);
+    for (n = 250, w = slots; n; n--, w++)
+        if (w->def) {
+            strncpy(names + 1, (char *)w->def + 0x1e3, 0x20);
+            *names = 1;
+            names += 0x28;
+        }
+}
+
+// The player pl gets the weapons of its list of names (psp.cpp's
+// GivePlayerWeapons 0x4ac1a0, inlined here).
+static inline void GiveWeaponsOf(SVRPLAYER *pl)
+{
+    char *name;
+    WEAPONDEF *def;
+    int n;
+
+    name = &pl->wpnames[0][1];
+    for (n = 60; n; n--, name += 0x28) {
+        if (!name[-1])
+            continue;
+        def = WeaponDef(FindWeaponIndex(name));
+        if (!def)
+            continue;
+        SetWeapon(&pl->weapons[def->slot][def->index], def, pl->obj);
+        SetSlotAmmo(def->ammoslot, pl->obj, 0);
+    }
+}
+
+// 0x4a4e30: each player gets a new soldier with its weapons (a bot or a
+// player of the host without a list of weapons takes g_9f2f11).
+// near: our compiler keeps a second pointer of the loop (the player +
+// 0x118, the weapons); retail keeps one.
+void ServerRespawnAll(void)
+{
+    int i;
+    SVRPLAYER *pl;
+
+    if (!g_Replay)
+        return;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (!pl->used)
+            continue;
+        pl->obj = CreateSoldier(pl, pl->unknowna0, pl->unknowna4, (unsigned char)pl->charid);
+        OBJ_FIELD(pl->obj, int, 0x48) = pl->netid;
+        pl->obj->side = pl->team;
+        OBJ_FIELD(pl->obj, char, 0x124) = pl->id;
+        StrCopy((char *)pl->obj + 0xc8, pl->name, 0x10);
+        OBJ_FIELD(pl->obj->info, char, 0x10e) = 0;
+        OBJ_FIELD(pl->obj->info, char, 0x10a) = 0;
+        OBJ_FIELD(pl->obj->info, char, 0x10b) = 0;
+        OBJ_FIELD(pl->obj->info, char, 0x10c) = 0;
+        OBJ_FIELD(pl->obj->info, char, 0x10d) = 0;
+        OBJ_FIELD(pl->obj->info, char, 0x10f) = 0;
+        OBJ_FIELD(pl->obj, int, 0xf8) = 0x26c;
+        if ((pl->bot || pl->unknownade0b) && !pl->unknownadb70[0])
+            memcpy(pl->unknownadb70, g_9f2f11, sizeof(g_9f2f11));
+        SetNames(pl->wpnames[0], pl->unknownadb70);
+        ClearWeapons(pl->weapons[0], pl->obj);
+        LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+        ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
+        GiveWeaponsOf(pl);
+        ServerReloadPlayer(pl);
+    }
+}
+
+// 0x4a3540: the game is over (winner: the team that won, 0: none): the
+// players in the game get the statistics (message 0x18) and go to the
+// state 9, the counts of the won games, the end of the mission.
+void ServerGameOver(int winner)
+{
+    int i;
+    SVRPLAYER *pl;
+    int n;
+
+    g_9dda30 = 0;
+    if (g_9f3710)
+        return;
+    g_9f370c = winner;
+    g_GameStatsWinner = winner;
+    g_MissionsOver++;
+    Unknown4a3960(1, winner);
+    if (g_Replay)
+        g_ServerStatus.SetState(4);
+    if (g_Multiplayer)
+        g_9dae00 = 0xae6;
+    n = g_Server->count;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < n)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc)
+        g_9ed5fc = NewSortList(n);
+    else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (!pl->used || pl->state != 8)
+            continue;
+        ServerSyncStart(pl, 0);
+        if (g_GameType && g_GameType != 4 && g_GameType != 9 && pl->obj && g_9f370c
+            && g_9f370c == pl->obj->side && g_9ed5fc)
+            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        g_ServerMsg.len = Unknown49e980(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl);
+        ServerSend(0x18, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        SetPlayerState(pl, 9);
+    }
+    if (g_9ed5fc)
+        ((SORTLIST *)g_9ed5fc)->SortDown();
+    if (g_GameType == 1 || g_GameType == 3 || g_GameType == 7) {
+        g_9ddcc4++;
+        if (g_9f370c == 1)
+            g_9ddcb4++;
+        else if (g_9f370c == 2)
+            g_9ddcb8++;
+        else if (g_9f370c == 3)
+            g_9ddcbc++;
+        else if (g_9f370c == 4)
+            g_9ddcc0++;
+    }
+    g_9f3710 = 1;
+    g_PlayerState.unknown220 = 0;
+    g_PlayerState.unknown221 = 0;
+    g_Unknown9f36c0 = 0;
+    g_PlayerState.unknown150 = 0;
+    if (g_Replay && g_9f2194)
+        g_GameOverTime = GetTickCount();
+    if (g_Multiplayer && g_9f218c == 1)
+        g_NetAPI.Service();
+    if (g_Multiplayer)
+        return;
+    RadioSpeech(0);
+    ClearDialogQueue();
+    Unknown4bec30();
+    if (g_9f370c == 1) {
+        Unknown4ef500();
+        MusicEvent(1);
+    } else {
+        Unknown4f2b20();
+        MusicEvent(2);
+    }
+}
+
+// 0x4a7900: the player pl leaves the server: the punt log ("REM"), its
+// name and team to the players in the game (message 0x2f), its soldier is
+// finished, the masks of the other players for it are cleared, the
+// player is cleared whole and the players get its free record (message
+// 0x43).
+void ServerRemovePlayer(SVRPLAYER *pl)
+{
+    TEXTBUF b;
+    int id;
+    int n;
+    SVRPLAYER *o;
+
+    if (!pl || !g_Replay || !pl->used)
+        return;
+    PuntLog(pl, "REM", g_NoText);
+    pl->status.SetState(0);
+    Unknown4985a0(pl);
+    g_SendFlags = SEND_STATE89;
+    b.start = g_ServerMsg.data;
+    b.size = sizeof(g_ServerMsg.data);
+    b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    b.cur = g_ServerMsg.data + 1;
+    *b.start = 2;
+    TextBufAdd(&b, pl->name);
+    PutChar(b.cur, b.end, pl->team);
+    g_ServerMsg.len = b.cur - b.start;
+    ServerSend(0x2f, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    FinishObject(pl->obj);
+    for (n = g_Server->count, o = g_Server->players; n > 0; n--, o++)
+        if (o->used)
+            o->masks[pl->id] = 0;
+    pl->stats.Free();
+    id = pl->id;
+    memset(pl, 0, sizeof(*pl));
+    pl->id = id;
+    pl->state = 0;
+    SetPlayerState(pl, 0);
+    g_ServerMsg.len = BuildPlayerInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl, 0x37);
+    g_SendFlags = SEND_STATE89;
+    ServerSend(0x43, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
 
 // 0x4a7e00: the bots in the game in each frame: a bot that is dead
 // respawns; by g_BotMode it turns (1), turns to its nearest enemy (2) or
