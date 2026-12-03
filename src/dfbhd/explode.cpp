@@ -1769,7 +1769,7 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod);
 }
 
 extern "C" {
-void Unknown44c380(OBJECT *obj);                             // 0x44c380 (attach.cpp)
+void DrawRope(OBJECT *obj);                             // 0x44c380 (attach.cpp)
 void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod);
 }
 
@@ -1798,7 +1798,7 @@ void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
 
     VehicleLight(obj);
     if (obj->def && (obj->def->flags & 0x1000))
-        Unknown44c380(obj);
+        DrawRope(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
         g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
         g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);

@@ -59,7 +59,7 @@ void Unknown455050(void);                                    // 0x455050 (explod
 void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
 void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
 void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
-void Unknown456d60(void);                                    // 0x456d60 (explode.cpp)
+void HoverUpdate(OBJECT *obj);                               // 0x456d60 (explode.cpp)
 void Unknown458470(void);                                    // 0x458470 (explode.cpp)
 void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
 void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
@@ -160,7 +160,7 @@ OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "cbot", OFN(BoatUpdate), 0 },
     { "cbbt", OFN(RotorBoatUpdate), 0 },
     { "cjbt", OFN(JetBoatUpdate), 0 },
-    { "cpln", OFN(Unknown456d60), 0 },
+    { "cpln", OFN(HoverUpdate), 0 },
     { "ctrn", OFN(Call455050), 0 },
     { "aflr", OFN(RoundUpdate), 0 },
     { "gflr", OFN(RockInit), 0 },

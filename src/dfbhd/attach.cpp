@@ -30,6 +30,8 @@ OBJECT *FindPlaneTarget(OBJECT *obj);                        // 0x44de30
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai);                // 0x44dbf0
 int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
 int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
+void DrawRope(OBJECT *obj);                                  // 0x44c380
+void VehicleFollowLink(OBJECT *obj);                         // 0x450070
 }
 
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
