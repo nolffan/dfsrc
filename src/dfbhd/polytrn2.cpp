@@ -754,6 +754,7 @@ int g_TerrainE75234;                                         // 0xe75234
 D3DVECTOR g_TerrainE89ec0;                                   // 0xe89ec0
 D3DVECTOR g_TerrainE6d950;                                   // 0xe6d950
 unsigned int *g_TerrainColors;                               // 0xe6d920
+unsigned short *g_HeightMaxMap;                              // 0xe70f3c, 128x128 of each block (TerrainSight)
 
 // A crater (0x14 bytes).
 struct CRATER {

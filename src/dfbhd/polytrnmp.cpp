@@ -37,6 +37,7 @@ float MapDistance(int d);
 }
 
 extern unsigned short *g_HeightMap;                          // 0xe722d0
+extern unsigned short *g_HeightMaxMap;                       // 0xe70f3c (polytrn2.cpp)
 extern int g_NumSectors;                                     // 0xe722cc
 extern SECTOR *g_Sectors;                                    // 0xe6f300
 extern unsigned char *g_TileFlags;                           // 0xe71010
@@ -56,7 +57,8 @@ extern float g_MapCos;                                       // 0xe75224
 extern float g_MapSin;                                       // 0xe6f2fc
 
 extern "C" {
-int Unknown5400a0(VECTOR *a, VECTOR *b, VECTOR *hit);        // 0x5400a0
+int TerrainSight(VECTOR *a, VECTOR *b, VECTOR *hit);         // 0x53fcd0
+int TerrainRayMarch(VECTOR *a, VECTOR *b, VECTOR *hit);      // 0x5400a0
 int GroundHeight(int x, int y);                              // 0x5409a0
 }
 extern VECTOR g_TerrainStep;                                 // 0xe75ea0
@@ -71,7 +73,7 @@ extern "C" int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit)
     int r;
     VECTOR d;
 
-    r = Unknown5400a0(a, b, hit);
+    r = TerrainRayMarch(a, b, hit);
     if (r)
         return r;
     if (!hit)
@@ -164,6 +166,237 @@ extern "C" int Unknown53fb90(int x, int y)
 }
 
 extern QUARTER g_Quarters[4];                                // 0xe72044
+
+// The next block of the height map on the way of the ray (TerrainSight,
+// TerrainRayMarch).
+#define NEXTBLOCK() \
+    { \
+        bx = bx + fx & 0xfe000000; \
+        by = by + fy & 0xfe000000; \
+        i = (bx >> 25) - g_BlockX0; \
+        j = (by >> 25) - g_BlockY0; \
+        if (i & g_BlockXMask) \
+            i = ~(i >> 31); \
+        if (j & g_BlockYMask) \
+            j = ~(j >> 31); \
+        cur = blk[g_Blocks[(j & 15) * 16 + (i & 15)]]; \
+        fx &= 0x1ffffff; \
+        fy &= 0x1ffffff; \
+    }
+
+// 0x53fcd0: the line of sight from a to b over the terrain, in steps of
+// four texels against the highest heights (g_HeightMaxMap): 1 when it is
+// clear, else 0 (the point and the step in hit and g_TerrainStep). A short
+// line tests only the ground at a and at b.
+// Retail bug: the y of the point of the hit is -0x10000 - y, not
+// 0x10000 - y (docs/RETAIL_BUGS.md).
+// near: the registers and the place of the start values.
+int TerrainSight(VECTOR *a, VECTOR *b, VECTOR *hit)
+{
+    unsigned short *blk[5];
+    int ax, ay, az;
+    int dx, dy, dz;
+    int adx, ady;
+    int k;
+    int sx, sy, sz;
+    int t;
+    int bx, by;
+    int fx, fy;
+    int cz;
+    unsigned short *cur;
+    int i, j;
+
+    ay = 0x10000 - a->y;
+    az = a->z;
+    ax = a->x + 0x10000;
+    dx = b->x + 0x10000 - ax;
+    dz = b->z - az;
+    dy = 0x10000 - b->y - ay;
+    adx = abs(dx);
+    ady = abs(dy);
+    if (adx < 0x20000 && ady < 0x20000) {
+        if (GroundZ(a->x, a->y) > a->z) {
+            if (hit)
+                *hit = *a;
+            return 0;
+        }
+        if (GroundZ(b->x, b->y) > b->z) {
+            if (hit)
+                *hit = *a;
+            return 0;
+        }
+        return 1;
+    }
+    if (adx > ady)
+        k = FixedDiv(0x40000, adx);
+    else
+        k = FixedDiv(0x40000, ady);
+    sx = FixedMul(dx, k);
+    sy = FixedMul(dy, k);
+    sz = FixedMul(dz, k);
+    bx = ax;
+    by = ay;
+    cz = az;
+    t = 0x10000;
+    if (!g_HeightMaxMap)
+        return 0;
+    blk[0] = 0;
+    blk[1] = g_HeightMaxMap;
+    blk[2] = (unsigned short *)((char *)g_HeightMaxMap + 0x10000);
+    blk[3] = (unsigned short *)((char *)g_HeightMaxMap + 0x100);
+    blk[4] = (unsigned short *)((char *)g_HeightMaxMap + 0x10100);
+    fx = 0;
+    fy = 0;
+    NEXTBLOCK();
+    fx = ax & 0x1ffffff;
+    fy = ay & 0x1ffffff;
+    for (;;) {
+        while (cur) {
+            if ((*(unsigned char *)&cur[(fy >> 18 & 0x7f) * 0x100 + (fx >> 18 & 0x7f)] << 15) >= cz)
+                goto blocked;
+            fx += sx;
+            fy += sy;
+            cz += sz;
+            t -= k;
+            if (t <= 0)
+                return 1;
+            if ((fy | fx) & 0xfe000000)
+                NEXTBLOCK();
+        }
+        if (cz <= 0)
+            goto blocked;
+        fx += sx;
+        fy += sy;
+        cz += sz;
+        t -= k;
+        if (t <= 0)
+            return 1;
+        if ((fy | fx) & 0xfe000000)
+            NEXTBLOCK();
+    }
+blocked:
+    if (hit) {
+        hit->x = bx - 0x10000 + fx;
+        hit->z = cz;
+        hit->y = -0x10000 - fy - by;
+        g_TerrainStep.x = sx;
+        g_TerrainStep.y = sy;
+        g_TerrainStep.z = sz;
+    }
+    return 0;
+}
+
+// 0x5400a0: the ray from a to b against the terrain, in steps of at most
+// one texel: 1 when it does not reach b, else 0 (the point of the hit and
+// the step in hit and g_TerrainStep). A short ray tests only the ground at
+// a: 1 when both ends are on one side of it.
+// near: the registers and the place of the start values.
+int TerrainRayMarch(VECTOR *a, VECTOR *b, VECTOR *hit)
+{
+    unsigned short *blk[5];
+    int ax, ay, az;
+    int dx, dy, dz;
+    int adx, ady;
+    int k;
+    int sx, sy, sz;
+    int t;
+    int bx, by;
+    int fx, fy;
+    int cz;
+    unsigned short *cur;
+    int h;
+    int i, j;
+
+    ax = a->x + 0x8000;
+    ay = 0x8000 - a->y;
+    az = a->z;
+    dx = b->x + 0x8000 - ax;
+    dy = 0x8000 - b->y - ay;
+    dz = b->z - az;
+    adx = abs(dx);
+    ady = abs(dy);
+    if (adx ? adx < 0x1000 && ady < 0x1000 : !ady || ady < 0x1000) {
+        h = GroundZ(a->x, a->y);
+        if (hit) {
+            hit->x = a->x;
+            hit->y = a->y;
+            hit->z = h;
+        }
+        if (h < a->z && h < b->z)
+            return 1;
+        if (h > a->z && h > b->z)
+            return 1;
+        return 0;
+    }
+    bx = ax;
+    by = ay;
+    cz = az;
+    if (adx > ady)
+        k = FixedDiv(0x10000, adx);
+    else
+        k = FixedDiv(0x10000, ady);
+    sx = FixedMul(dx, k);
+    sy = FixedMul(dy, k);
+    sz = FixedMul(dz, k);
+    t = 0x10000;
+    if (!g_HeightMap)
+        return 0;
+    blk[0] = 0;
+    blk[1] = g_HeightMap;
+    blk[2] = (unsigned short *)((char *)g_HeightMap + 0x100000);
+    blk[3] = (unsigned short *)((char *)g_HeightMap + 0x400);
+    blk[4] = (unsigned short *)((char *)g_HeightMap + 0x100400);
+    fx = 0;
+    fy = 0;
+    NEXTBLOCK();
+    fx = ax & 0x1ffffff;
+    fy = ay & 0x1ffffff;
+    for (;;) {
+        while (!cur) {
+            if (cz <= 0) {
+                if (hit) {
+                    hit->x = bx - 0x8000 + fx;
+                    hit->z = cz;
+                    hit->y = 0x8000 - fy - by;
+                    g_TerrainStep.x = sx;
+                    g_TerrainStep.y = sy;
+                    g_TerrainStep.z = sz;
+                }
+                return 0;
+            }
+            fx += sx;
+            fy += sy;
+            cz += sz;
+            t -= k;
+            if (t <= 0)
+                return 1;
+            if ((fy | fx) & 0xfe000000)
+                NEXTBLOCK();
+        }
+        if ((cur[(fy >> 16 & 0x1ff) * 0x400 + (fx >> 16 & 0x1ff)] << 8) >= cz) {
+            h = GroundHeight(bx - 0x8000 + fx, 0x8000 - fy - by);
+            if (h >= cz) {
+                if (hit) {
+                    hit->x = bx - 0x8000 + fx;
+                    hit->y = 0x8000 - fy - by;
+                    hit->z = cz;
+                    g_TerrainStep.x = sx;
+                    g_TerrainStep.y = sy;
+                    g_TerrainStep.z = sz;
+                }
+                return 0;
+            }
+        }
+        fx += sx;
+        fy += sy;
+        cz += sz;
+        t -= k;
+        if (t <= 0)
+            return 1;
+        if ((fy | fx) & 0xfe000000)
+            NEXTBLOCK();
+    }
+}
 
 // 0x5404c0: the slope of the ground at (x, y): the differences of the
 // heights on both sides in x and in y.
