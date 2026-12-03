@@ -431,6 +431,9 @@ Sources: `src/dfbhd/`.
 * `WriteTriggerSections` (0x470c70, `mapfile.cpp`) writes only the first
   half (0x400 bytes) of the three blocks of trigger bits of 0x800 bytes
   (0x7fbcc4, 0x80c8c8, 0x80e0d4). A loaded game loses the other half.
+* `DrawOrg` (0x48deb0, `effects.cpp`): for a carried object whose
+  definition has the flag 0x2000, the place of the carried model is not
+  set: the position comes from the stack slot.
 
 ## The mod tools
 

@@ -38,7 +38,10 @@ void DrawGeneric(GMODEL *model, int unused, OBJECT *obj);      // 0x48d060
 MATRIX *GenericMatrices(MODEL *model, OBJECT *obj);          // 0x48cef0
 void DrawBuilding(GMODEL *model, int unused, OBJECT *obj);     // 0x48caf0
 void DrawWeapon(GMODEL *model, int unused, OBJECT *obj);       // 0x48cd90
-void DrawOrg(GMODEL *model, int unused, OBJECT *obj);          // 0x48deb0
+void DrawOrg(GMODEL *model, int unused, OBJECT *obj, int lod);
+int CinemaCameraOn(void);                                    // 0x4ef0b0 (cinema.cpp)
+void SelectInstTargets(int index);                           // 0x4f6a80 (grm.cpp)
+void ClearModelTargets(void);                                // 0x4f6ae0 (grm.cpp)
 void BeforeOrg(OBJECT *obj);                                 // 0x48de10
 MATRIX *OrgMatrices(MODEL *model, OBJECT *obj);              // 0x48dc90
 void DrawPlain(GMODEL *model, int unused, OBJECT *obj);        // 0x48d190
@@ -74,6 +77,16 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern DOOR g_Doors[];                                       // 0x87a7d8
 #define g_DoorAnim (&g_CtrlRegs[15])                         // 0xb5bb30
+extern OBJECT *g_CamTarget;                                  // 0x7f2dd4 (rotor.cpp)
+extern int g_CamMode;                                        // 0x7f2dd0
+extern int g_Multiplayer;                                    // 0x9f2188
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+extern int g_7f569c;                                         // 0x7f569c (dlgitems.cpp)
+extern int g_be8b74;                                         // 0xbe8b74 (not defined yet)
+#define g_b5bb20 (g_CtrlRegs[11])                            // 0xb5bb20
+extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698
+#define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
 extern MODELFNS g_ItemModelFns[];                            // 0x63b190 (itemdefs.cpp)
 extern int g_NumItemModelFns;                                // 0x63b4e4
 
@@ -83,11 +96,11 @@ MODELFNS g_ModelFns[] = {
     { 'bldg', DrawBuilding, (MODELDRAWFN)Nop5382e0, PartMatrices },
     { 'ewpn', DrawWeapon, (MODELDRAWFN)Nop5382e0, TurretMatrices },
     { 'gnrc', DrawGeneric, (MODELDRAWFN)Nop5382e0, GenericMatrices },
-    { 'org0', DrawOrg, (MODELDRAWFN)BeforeOrg, OrgMatrices },
+    { 'org0', (MODELDRAWFN)DrawOrg, (MODELDRAWFN)BeforeOrg, OrgMatrices },
     { 'pwp0', DrawPlain, (MODELDRAWFN)Nop5382e0, (MODELMATRIXFN2)Nop44dbe0 },
     { 'door', DrawDoor, (MODELDRAWFN)Nop5382e0, DoorMatrices },
     { 'tree', DrawTree, (MODELDRAWFN)Nop5382e0, TreeMatrices },
-    { 'bone', DrawOrg, (MODELDRAWFN)BeforeOrg, OrgMatrices },
+    { 'bone', (MODELDRAWFN)DrawOrg, (MODELDRAWFN)BeforeOrg, OrgMatrices },
     { 'bfst', DrawBfst, (MODELDRAWFN)BeforeOrg, BfstMatrices },
     { 'ewep', DrawEwep, BeforeEwep, GenericMatrices },
     { 'trcr', DrawGeneric, BeforeTrcr, GenericMatrices },
@@ -553,4 +566,102 @@ void DrawBfst(GMODEL *model, int unused, OBJECT *obj)
         DrawModels2(model, m);
     else
         DrawModels(model, m);
+}
+
+// 0x48deb0 ("org0" and others): the draw of a soldier at the level of
+// detail lod: its bones, then the model of g_ObjDefs[0x7f569c] in his hand
+// (for the group of the player in a game with the map flag 0x100000),
+// the model at OBJECT+0x170 (his weapon) and the model of the object that
+// he carries (behind his back).
+// Retail bug: for a carried object with OBJDEF flag 0x2000 the place of
+// the carried model is not set (the stack slot).
+// near: registers (retail copies the definition of the carried object to
+// another register).
+void DrawOrg(GMODEL *model, int unused, OBJECT *obj, int lod)
+{
+    GMODEL *gm;
+    MODEL *mdl;
+    OBJDEF *def;
+    int l;
+    int i;
+    FMATRIX m[64];
+    FMATRIX r1;
+    FMATRIX r2;
+    FMATRIX hand;
+    PLACE pl;
+
+    if (obj == g_CamTarget && !CinemaCameraOn() && !g_CamMode)
+        return;
+    if (!FIELD(obj, 0x27c, int))
+        return;
+    BoneMatrices(m, obj, (int)&r1, (int)&r2, 0);
+    g_be8b74 = obj->wantspeed;
+    hand = m[14];
+    if (FIELD(obj, 0x15c, unsigned short))
+        SelectInstTargets(FIELD(obj, 0x15c, unsigned short));
+    if (model->flags & 1)
+        DrawModels2(model, m);
+    else
+        DrawModels(model, m);
+    if (FIELD(obj, 0x15c, unsigned short))
+        ClearModelTargets();
+    if (!g_Multiplayer && (g_Unknown715720 & 0x100000) && g_PlayerState.player
+        && obj->group == g_PlayerState.player->group) {
+        mdl = g_ObjDefs[g_7f569c].model;
+        l = lod;
+        if (l >= FIELD(mdl, 0x1c, int))
+            l = FIELD(mdl, 0x1c, int) - 1;
+        gm = FIELD(mdl, 0x90 + l * 4, GMODEL *);
+        if (!(obj->flags & 4))
+            g_b5bb20 = g_PlayerState.unknown22c - (g_PlayerState.unknown22c << 16) + 0xffff;
+        else
+            g_b5bb20 = 0xffff;
+        if (gm) {
+            for (i = 0; i < gm->numparts; i++)
+                m[i] = hand;
+            if (gm->flags & 1)
+                DrawModels2(gm, m);
+            else
+                DrawModels(gm, m);
+        }
+    }
+    mdl = FIELD(obj, 0x170, MODEL *);
+    if (mdl) {
+        l = lod;
+        if (l >= FIELD(mdl, 0x1c, int))
+            l = FIELD(mdl, 0x1c, int) - 1;
+        gm = FIELD(mdl, 0x90 + l * 4, GMODEL *);
+        if (gm) {
+            for (i = 0; i < gm->numparts; i++)
+                m[i] = r1;
+            if (gm->flags & 1)
+                DrawModels2(gm, m);
+            else
+                DrawModels(gm, m);
+        }
+    }
+    if (obj->holder && obj->holder->def) {
+        def = obj->holder->def;
+        if (!(def->flags & 0x2000))
+            pl = obj->place;
+        pl.angle.x += 0x7fffffff;
+        pl.angle.y = 0;
+        pl.angle.z = 0;
+        FPlaceMatrix(&hand, &pl);
+        hand.m[12] = r2.m[12];
+        hand.m[13] = r2.m[13];
+        hand.m[14] = r2.m[14];
+        mdl = obj->holder->model;
+        if (mdl) {
+            if (lod >= FIELD(mdl, 0x1c, int))
+                lod = FIELD(mdl, 0x1c, int) - 1;
+            gm = FIELD(mdl, 0x90 + lod * 4, GMODEL *);
+            for (i = 0; i < gm->numparts; i++)
+                m[i] = hand;
+            if (gm->flags & 1)
+                DrawModels2(gm, m);
+            else
+                DrawModels(gm, m);
+        }
+    }
 }

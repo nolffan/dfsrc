@@ -10,6 +10,7 @@
 #include "world.h"
 #include "game.h"
 #include "weapon.h"
+#include "session.h"
 
 // A point of a segment (0x10 bytes).
 struct VECTOR4 {
@@ -121,6 +122,7 @@ void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmat
 }
 
 // C++ linkage, as their callers in other files declare them.
+void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src);
 void TryTakeObject(OBJECT *holder, OBJECT *obj);             // 0x43d3e0 (savegame.cpp)
 int NearestPathNode(OBJECT *obj, int path);                  // 0x406460
 void PointPosition(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
@@ -142,6 +144,8 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
+extern int g_b635c0;                                         // 0xb635c0, the shake of the view (not defined yet)
+extern int g_b635c4;                                         // 0xb635c4
 // The message to send (client.h's MSGBUF, which this file does not include).
 struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
@@ -222,7 +226,9 @@ struct SOLDIER {
     int unknown200;                             // +0x200
     char unknown204[0x208 - 0x204];
     char unknown208;                            // +0x208
-    char unknown209[0x215 - 0x209];
+    char unknown209[0x210 - 0x209];
+    char unknown210;                            // +0x210, the hit animation
+    char unknown211[0x215 - 0x211];
     char unknown215;                            // +0x215
     char unknown216;
     char unknown217;                            // +0x217
@@ -345,6 +351,91 @@ void ResetObjects(void)
     for (i = 0; i < g_NumObjectsB; i++, o++) {
         if (o->used && !(o->flags & 2))
             FindNearObjects(o);
+    }
+}
+
+// 0x4755b0: the push of a hit from pos on obj (C++ linkage, as
+// objtype.cpp calls it): flag (the hit animation, OBJECT+0x210) and its
+// time (+0x118: less from the side of the shooter src and from behind);
+// kind 1 and 4 push it up and away, kind 2 away along the ground, kind 3
+// shakes the view of the player (not for the shots of his own side in a
+// network game with the session flag 0x200).
+// near: retail keeps info in the slot of obj and loads the flags again
+// after the store of +0x210 (registers).
+void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src)
+{
+    OBJINFO *info;
+    int a;
+    int m;
+    int v;
+    int c;
+    int s;
+
+    info = obj->info;
+    a = (int)(atan2((double)(obj->pos.y - pos.y), (double)(obj->pos.x - pos.x)) * RAD2ANGLE);
+    m = 4;
+    if (abs(a - obj->yaw) < 0x3fffffc0)
+        m = 3;
+    if (flag && !(obj->flags & 4)) {
+        SOLDIERDATA(obj)->unknown210 = flag;
+        if (obj->flags & 1)
+            v = 1;
+        else if (src->group == obj->group)
+            v = (m * 2) >> 2;
+        else
+            v = (m * 48) >> 2;
+        FIELD(obj, 0x118, int) = v;
+    }
+    switch (kind) {
+    case 1:
+        if (obj->motion[2] < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            if (obj->flags & 4) {
+                obj->motion[2] += 0xa00;
+                obj->motion[0] += FixedMul22(0x1200, c);
+                obj->motion[1] += FixedMul22(0x1200, s);
+            } else {
+                obj->motion[2] += 0x1400;
+                obj->motion[0] += FixedMul22(0x2400, c);
+                obj->motion[1] += FixedMul22(0x2400, s);
+            }
+        }
+        break;
+    case 2:
+        if (abs(obj->motion[1]) + abs(obj->motion[0]) < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            if (obj->flags & 4) {
+                obj->motion[0] += FixedMul22(0x900, c);
+                obj->motion[1] += FixedMul22(0x900, s);
+            } else {
+                obj->motion[0] += FixedMul22(0x2400, c);
+                obj->motion[1] += FixedMul22(0x2400, s);
+            }
+        }
+        break;
+    case 3:
+        if (obj == g_PlayerState.player) {
+            if (src != obj && (src->group != obj->group || src->side != obj->side)) {
+                FIELD(&g_PlayerState, 0x198, int) = 0xff;
+                g_b635c0 = 0xa000;
+                g_b635c4 = ((m << 15) >> 2) / ((m * 310) >> 2);
+                return;
+            }
+            if (g_Multiplayer && (g_GameFlags & 0x200))
+                return;
+            FIELD(&g_PlayerState, 0x198, int) = 0xff;
+            g_b635c0 = 0xa000;
+            g_b635c4 = 0x8000 / ((m * 124) >> 2);
+        }
+        break;
+    case 4:
+        if (obj->motion[2] < 0x1000 && !(FIELD(info, 0x34, int) & 2)) {
+            SinCos(a, &s, &c);
+            obj->motion[0] += FixedMul22(0x400, c);
+            obj->motion[1] += FixedMul22(0x400, s);
+            obj->motion[2] += 0x400;
+        }
+        break;
     }
 }
 

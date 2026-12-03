@@ -51,7 +51,7 @@ int GroundHeight(int x, int y);                              // 0x5409a0 (polytr
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (polytrnmp.cpp)
 void MapCrater(int x, int y, int kind);                      // 0x5432e0 (tiles.cpp)
-int Unknown4907e0(OBJECT *r, OBJECT *obj, char *hit);        // 0x4907e0 (rounds.cpp)
+int RoundDamage(OBJECT *r, OBJECT *obj, char *hit);          // 0x4907e0 (rounds.cpp)
 void RoundLoseEnergy(int loss, OBJECT *r);                   // 0x4905f0 (rounds.cpp)
 void AddHudHit(OBJECT *obj, VECTOR *pos, int arg);           // 0x50afb0 (hudmisc.cpp: hud.h has int kind)
 int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
@@ -264,7 +264,7 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
     pl.angle.z = r->angle.z;
     pl.angle.x = r->angle.x;
     if (r->delay > 0 && !(FIELD(r, 0xd8, int) & 1)) {
-        if (Unknown4907e0(r, obj, hit))
+        if (RoundDamage(r, obj, hit))
             r->delay = 0;
     }
     if (!a->unknown38)
