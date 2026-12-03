@@ -82,7 +82,6 @@ dfbhd.exe	retail	// the BAN and UNBAN commands on the ~ command line in the game
 dfbhd.exe	retail	0123456789abcdefABCDEF
 dfbhd.exe	retail	1STPTARGETNAMEX
 dfbhd.exe	retail	1STPTARGETNAMEY
-dfbhd.exe	retail	4Team
 dfbhd.exe	retail	:Jan:January:Feb:February:Mar:March:Apr:April:May:May:Jun:June:Jul:July:Aug:August:Sep:September:Oct:October:Nov:November:Dec:December
 dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday
 dfbhd.exe	retail	AGGRESSIVE
@@ -91,8 +90,6 @@ dfbhd.exe	retail	AHZFRONT
 dfbhd.exe	retail	AMMOCOUNTX
 dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
-dfbhd.exe	retail	Aidata
-dfbhd.exe	retail	Armory
 dfbhd.exe	retail	Attached
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BAN "%s"\r\n
@@ -124,10 +121,8 @@ dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
 dfbhd.exe	retail	Cannot BAN the host player.
 dfbhd.exe	retail	Cannot UNBAN the host player.
-dfbhd.exe	retail	ChangeTeam
 dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Client halted parsing at line %d\n
-dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	DISGUST
@@ -142,7 +137,6 @@ dfbhd.exe	retail	EDITFADE
 dfbhd.exe	retail	EDITOR_FLAGS
 dfbhd.exe	retail	ELSE before THEN
 dfbhd.exe	retail	ELSE without IF
-dfbhd.exe	retail	EWeap
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
@@ -167,7 +161,6 @@ dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
-dfbhd.exe	retail	FastRope
 dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	Game Console
@@ -279,8 +272,6 @@ dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	LETTERBOX
-dfbhd.exe	retail	Landable
-dfbhd.exe	retail	LeaveCorpse
 dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
@@ -288,11 +279,9 @@ dfbhd.exe	retail	Linked
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MemMgr Base
-dfbhd.exe	retail	Missile
 dfbhd.exe	retail	Missing ENDIF
 dfbhd.exe	retail	Missing Parameter
 dfbhd.exe	retail	Move Camera
-dfbhd.exe	retail	Movecb
 dfbhd.exe	retail	NearAtMax
 dfbhd.exe	retail	NearBlind
 dfbhd.exe	retail	NearCoward
@@ -313,25 +302,13 @@ dfbhd.exe	retail	NearTSSN
 dfbhd.exe	retail	NearTeam
 dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
-dfbhd.exe	retail	NoCTool
-dfbhd.exe	retail	NoDie
-dfbhd.exe	retail	NoDismember
-dfbhd.exe	retail	NoHud
-dfbhd.exe	retail	NoMoveShoot
-dfbhd.exe	retail	NoScar
-dfbhd.exe	retail	NoShadow
-dfbhd.exe	retail	NoTarget
-dfbhd.exe	retail	NoTool
-dfbhd.exe	retail	NoWeapon
 dfbhd.exe	retail	Nobody has requested you to join their unit yet.
 dfbhd.exe	retail	Out of IF space
 dfbhd.exe	retail	Out of num space
 dfbhd.exe	retail	Out of string space
 dfbhd.exe	retail	Over Buffersize
 dfbhd.exe	retail	PAUSETICKS
-dfbhd.exe	retail	PFoil
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
-dfbhd.exe	retail	Parent
 dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
 dfbhd.exe	retail	Player #%ld "%s" wishes to join your unit.
 dfbhd.exe	retail	Player #%ld "%s" with PCID of "%s" doesn't appear in your banned list.
@@ -341,8 +318,6 @@ dfbhd.exe	retail	Player #%ld out of range.
 dfbhd.exe	retail	Player number %ld doesn't exist.
 dfbhd.exe	retail	Player number %ld not used.
 dfbhd.exe	retail	Player number %ld out of range.
-dfbhd.exe	retail	PlayerControl
-dfbhd.exe	retail	Powerup
 dfbhd.exe	retail	Quadratic
 dfbhd.exe	retail	RANK_CO
 dfbhd.exe	retail	RANK_LTCO
@@ -353,39 +328,9 @@ dfbhd.exe	retail	RANK_WO2
 dfbhd.exe	retail	RANK_WO3
 dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	ROTOR_BLADE
-dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	SSAudio1
-dfbhd.exe	retail	SSAudio2
-dfbhd.exe	retail	SSAudio3
-dfbhd.exe	retail	SSAudio4
-dfbhd.exe	retail	SSAudio5
-dfbhd.exe	retail	SSAudio6
-dfbhd.exe	retail	SSFallAlive
-dfbhd.exe	retail	SSFallDead
-dfbhd.exe	retail	SSFootWater
-dfbhd.exe	retail	SSLFootGND
-dfbhd.exe	retail	SSLFootOBJ
-dfbhd.exe	retail	SSNightDead
-dfbhd.exe	retail	SSRFootGND
-dfbhd.exe	retail	SSRFootOBJ
-dfbhd.exe	retail	STRMISC_ENTERCMD
-dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_BRIEF
-dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_FULL
-dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_OFF
-dfbhd.exe	retail	STRMISC_LASTGAME_OFF
-dfbhd.exe	retail	STRMISC_LASTGAME_ON
-dfbhd.exe	retail	STRMISC_LOCKGAME_OFF
-dfbhd.exe	retail	STRMISC_LOCKGAME_ON
-dfbhd.exe	retail	STRMISC_MOUSESCALE
-dfbhd.exe	retail	STRMISC_TALK
-dfbhd.exe	retail	STRMISC_TALKBLUE
-dfbhd.exe	retail	STRMISC_TALKRED
-dfbhd.exe	retail	STRMISC_TALKTEAM
-dfbhd.exe	retail	STRMISC_VERBOSE_OFF
-dfbhd.exe	retail	STRMISC_VERBOSE_ON
 dfbhd.exe	retail	STRSRV01
 dfbhd.exe	retail	STRSRV02
 dfbhd.exe	retail	STRSRV03
@@ -403,12 +348,9 @@ dfbhd.exe	retail	STRSRV17
 dfbhd.exe	retail	STRSRV24
 dfbhd.exe	retail	STRSRV25
 dfbhd.exe	retail	SURPRISE
-dfbhd.exe	retail	Save Scores: Off
-dfbhd.exe	retail	Save Scores: On
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
-dfbhd.exe	retail	SpawnPoint
 dfbhd.exe	retail	SquadSSN
 dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
@@ -421,11 +363,9 @@ dfbhd.exe	retail	TEXT_POINT
 dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
-dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	Train
 dfbhd.exe	retail	Unbanned Player #%ld "%s".
 dfbhd.exe	retail	Unexpected AND
 dfbhd.exe	retail	Unexpected ENDIF
@@ -449,54 +389,16 @@ dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	addeweap
-dfbhd.exe	retail	addtime
-dfbhd.exe	retail	ai_function
 dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
-dfbhd.exe	retail	ammo_advancedrocket
-dfbhd.exe	retail	ammo_closeattack
-dfbhd.exe	retail	ammo_easyrocket
-dfbhd.exe	retail	ammo_marker3
-dfbhd.exe	retail	anim_def
-dfbhd.exe	retail	armor
-dfbhd.exe	retail	attrib:
-dfbhd.exe	retail	aux_parts
 dfbhd.exe	retail	bad allocation
-dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	basealphavalue
-dfbhd.exe	retail	basetime
-dfbhd.exe	retail	begin
-dfbhd.exe	retail	building
-dfbhd.exe	retail	cactdeb
 dfbhd.exe	retail	cargopos
-dfbhd.exe	retail	cblsdeb
 dfbhd.exe	retail	comdlg32.dll
-dfbhd.exe	retail	deathfx
-dfbhd.exe	retail	deathtime
-dfbhd.exe	retail	debris_scale
-dfbhd.exe	retail	decoration
-dfbhd.exe	retail	default_aip
-dfbhd.exe	retail	destroy_timing
-dfbhd.exe	retail	disk_function
-dfbhd.exe	retail	door_dir
-dfbhd.exe	retail	door_type
-dfbhd.exe	retail	effect
 dfbhd.exe	retail	false
-dfbhd.exe	retail	fire_timer
-dfbhd.exe	retail	first_door
-dfbhd.exe	retail	foliagedebris
-dfbhd.exe	retail	graphicenemy
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	health
-dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
-dfbhd.exe	retail	husk_sub_part_types
-dfbhd.exe	retail	husk_sub_parts
-dfbhd.exe	retail	husk_swap_at
-dfbhd.exe	retail	husk_swap_at_sec
-dfbhd.exe	retail	huskfinal
-dfbhd.exe	retail	huskshadow
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetMetaValue
@@ -511,12 +413,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	input_function
-dfbhd.exe	retail	interrupt_sound_id
-dfbhd.exe	retail	interrupt_sound_id2
-dfbhd.exe	retail	launchups_closeattack
-dfbhd.exe	retail	launchups_marker3
-dfbhd.exe	retail	launchups_rocket
 dfbhd.exe	retail	ldo_artillery
 dfbhd.exe	retail	ldo_cannon
 dfbhd.exe	retail	ldo_efamsempty
@@ -526,71 +422,35 @@ dfbhd.exe	retail	ldo_hydra
 dfbhd.exe	retail	ldo_stinger
 dfbhd.exe	retail	lehcpzE
 dfbhd.exe	retail	mapcoords
-dfbhd.exe	retail	marker
-dfbhd.exe	retail	max_angle
-dfbhd.exe	retail	max_attack_dist
-dfbhd.exe	retail	max_engagement_dist
 dfbhd.exe	retail	mcia0HC
-dfbhd.exe	retail	min_engagement_dist
 dfbhd.exe	retail	missing locale facet
-dfbhd.exe	retail	move_function
-dfbhd.exe	retail	mrshdeb
-dfbhd.exe	retail	music
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	novaworld.net
-dfbhd.exe	retail	num_doors
-dfbhd.exe	retail	object
-dfbhd.exe	retail	open_rate
-dfbhd.exe	retail	palmdeb
 dfbhd.exe	retail	particle pool
 dfbhd.exe	retail	particle wrap
-dfbhd.exe	retail	particledeath
-dfbhd.exe	retail	particlefinale
-dfbhd.exe	retail	particlefire
-dfbhd.exe	retail	particlefx
-dfbhd.exe	retail	particleother
-dfbhd.exe	retail	particlespawn
-dfbhd.exe	retail	person
-dfbhd.exe	retail	phrase_set
-dfbhd.exe	retail	pinedeb
-dfbhd.exe	retail	powerupdef
 dfbhd.exe	retail	prgtp}F
-dfbhd.exe	retail	primary_weapon
 dfbhd.exe	retail	ptl\\*.ptg
 dfbhd.exe	retail	ptl\\*.ptl
 dfbhd.exe	retail	ptl\\*.ptu
-dfbhd.exe	retail	radarsig
-dfbhd.exe	retail	random_size
-dfbhd.exe	retail	render_function
 dfbhd.exe	retail	result
-dfbhd.exe	retail	reverb
 dfbhd.exe	retail	roomtkpos
 dfbhd.exe	retail	roomtktxtpos
-dfbhd.exe	retail	rotor_parts
-dfbhd.exe	retail	score
-dfbhd.exe	retail	scrbdeb
 dfbhd.exe	retail	seatbelt
-dfbhd.exe	retail	shadow
-dfbhd.exe	retail	sounddeath
-dfbhd.exe	retail	soundloop
-dfbhd.exe	retail	spindeb
-dfbhd.exe	retail	sqb_distance
-dfbhd.exe	retail	sqb_error
-dfbhd.exe	retail	sqb_rate
 dfbhd.exe	retail	stancecolor_bad
 dfbhd.exe	retail	stancecolor_good
 dfbhd.exe	retail	stancecolor_middle
 dfbhd.exe	retail	startup
-dfbhd.exe	retail	textid
 dfbhd.exe	retail	ticks
-dfbhd.exe	retail	unit_type
-dfbhd.exe	retail	ups_pfx
-dfbhd.exe	retail	vehicle
 dfbhd.exe	retail	vidtest.txt
-dfbhd.exe	retail	virtualdisplay
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	lehc0bE
 dfbhd.exe	ours	mciaPAC
 dfbhd.exe	ours	nlpc0hE
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	0grop H
+dfbhd.exe	ours	enobp H
+dfbhd.exe	ours	mdnl0>L
+dfbhd.exe	ours	pewe`5L

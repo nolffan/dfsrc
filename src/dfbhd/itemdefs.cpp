@@ -199,6 +199,729 @@ int g_NumElemFns = sizeof(g_ElemFns) / sizeof(g_ElemFns[0]);               // 0x
 }
 int g_NumActionFuncs = sizeof(g_ActionFuncs) / sizeof(g_ActionFuncs[0]);   // 0x63b4f4
 
+// ParseItemDef (0x464350): the functions and the globals of other files.
+extern "C" {
+int IsComanche(char *name);                                  // 0x467640 (main.cpp)
+int FindHullType(char *name);                                // 0x4f3800 (hull.cpp)
+}
+// The effects of the debris of the foliage (ptlfiles.cpp).
+extern int g_Effect_pover_bana;                              // 0xe91d94
+extern int g_Effect_pover_cact;                              // 0xe91d98
+extern int g_Effect_pover_cbls;                              // 0xe91d9c
+extern int g_Effect_pover_mrsh;                              // 0xe91da0
+extern int g_Effect_pover_palm;                              // 0xe91da4
+extern int g_Effect_pover_pine;                              // 0xe91da8
+extern int g_Effect_pover_scrb;                              // 0xe91dac
+extern int g_Effect_pover_spin;                              // 0xe91db0
+
+// The fields of the definition that the parser fills (g_95b7dc is the
+// index of the definition).
+#define PDEF ((char *)&defs[g_95b7dc])
+#define PINT(o) (*(int *)(PDEF + (o)))
+#define PSHORT(o) (*(short *)(PDEF + (o)))
+#define PCHAR(o) (*(char *)(PDEF + (o)))
+#define PFLOAT(o) (*(float *)(PDEF + (o)))
+#define PSTR(o) (PDEF + (o))
+
+// A free death effect of a definition (5 of 0x38 bytes at +0x3a4: a
+// flag, the effect name +0x01, the sound name +0x21, the time +0x34).
+static char *NewDeathFx(char *def)
+{
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        if (!def[0x3a4 + i * 0x38]) {
+            def[0x3a4 + i * 0x38] = 1;
+            return def + 0x3a4 + i * 0x38;
+        }
+    }
+    return 0;
+}
+
+// 0x464350: a line of items.def (or of a *.nsi file): "begin" starts a
+// definition, "end" ends it; the other keywords set its fields. 1 when
+// the keyword is not known.
+// near: the begin block (retail keeps the index in edi and on the
+// stack), and the places of the tails that VC6 shares (the strcpy tail of
+// "graphic", the 62.0 product of "husk_swap_at", the store of "powerup").
+// Retail bug: the name of a new definition goes to the old array when the
+// array moves (RETAIL_BUGS.md).
+int ParseItemDef(TOKENS *t, int line)
+{
+    OBJDEF *defs = g_ObjDefs;
+    char msg[0x40];
+    OBJDEF *old;
+    char *name, *s, *fx;
+    char **p;
+    int n, i, k;
+    char c;
+
+    if (!t)
+        return 0;
+    if (!_stricmp(t->token[0], "end")) {
+        g_95b7e0 = 0;
+        return 0;
+    }
+    if (!IsComanche(t->token[0]) && !_stricmp(t->token[0], "begin")) {
+        n = g_NumObjDefs++;
+        g_95b7e0 = 1;
+        if (g_NumObjDefs >= g_MaxObjDefs) {
+            old = g_ObjDefs;
+            g_MaxObjDefs += 50;
+            g_ObjDefs = (OBJDEF *)fmem_Realloc(g_ObjDefs, g_MaxObjDefs * sizeof(OBJDEF), 0x10);
+            sprintf(msg, "Items: item memory expanded, allocated %i, used %i", g_MaxObjDefs, g_NumObjDefs);
+            Error(msg);
+            if (old != g_ObjDefs)
+                ErrorBox(g_hWnd, "check items.def pre-allocation", "Warning! (ok to continue)", 1);
+        }
+        memset(&g_ObjDefs[n], 0, sizeof(OBJDEF));
+        g_95b7dc = n;
+        if (g_95b7e0) {
+            name = t->token[1];
+            if (strlen(name) >= 0x1e)
+                name[0x1e] = 0;
+            strcpy(PSTR(0), t->token[1]);
+        }
+        return 0;
+    }
+    if (!g_95b7e0)
+        return 0;
+    if (!_stricmp(t->token[0], "id")) {
+        PINT(0x30) = atoi(t->token[1]) - 100000;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "sid")) {
+        strncpy(PSTR(0x20), t->token[1], 8);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "graphic")) {
+        strcpy(PSTR(0x3c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "graphicenemy")) {
+        strcpy(PSTR(0x6c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "default_aip")) {
+        PINT(0x34) |= 0x100000;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "textid")) {
+        strcpy(PSTR(0x364), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "unit_type")) {
+        PCHAR(0x166) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "destroy_timing")) {
+        PINT(0x170) = (int)(atof(t->token[1]) * 62.0);
+        PINT(0x174) = (int)(atof(t->token[2]) * 62.0);
+        PINT(0x178) = (int)(atof(t->token[3]) * 62.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "debris_scale")) {
+        PFLOAT(0x188) = atof(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "rotor_parts")) {
+        PCHAR(0x790) = atoi(t->token[1]);
+        PCHAR(0x791) = atoi(t->token[2]);
+        PCHAR(0x794) = atoi(t->token[3]);
+        PCHAR(0x795) = atoi(t->token[4]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "aux_parts")) {
+        PCHAR(0x796) = atoi(t->token[1]);
+        PCHAR(0x797) = atoi(t->token[2]);
+        PCHAR(0x792) = atoi(t->token[3]);
+        PCHAR(0x793) = atoi(t->token[4]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "sqb_rate")) {
+        PINT(0x790) = (int)(62.0 / atof(t->token[1]));
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "sqb_distance")) {
+        PINT(0x794) = (int)(atof(t->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "sqb_error")) {
+        PINT(0x798) = (int)(atof(t->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "husk")) {
+        strcpy(PSTR(0x4c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "huskfinal")) {
+        strcpy(PSTR(0x5c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "husk_swap_at_sec")) {
+        PFLOAT(0x16c) = atof(t->token[1]) * 62.0;
+        if (PFLOAT(0x16c) == 0.0f)
+            PFLOAT(0x16c) = 1.0f;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "husk_swap_at")) {
+        if (PFLOAT(0x16c) == 0.0f)
+            PFLOAT(0x168) = atoi(t->token[1]) * 0.01f;
+        else
+            PFLOAT(0x168) = atof(t->token[1]) * 62.0;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "husk_sub_parts")) {
+        PCHAR(0xcc) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "husk_sub_part_types")) {
+        n = 0;
+        for (p = &t->token[1]; *p && n < 16; p++) {
+            s = strstr(*p, "_");
+            if (s) {
+                *s = 0;
+                k = atoi(*p) - 1;
+                if (k >= 0 && k < 16) {
+                    n++;
+                    PCHAR(0xcd + k) = FindHullType(s + 1);
+                }
+            }
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "deathfx")) {
+        fx = NewDeathFx(PDEF);
+        if (fx) {
+            strcpy(fx + 0x21, t->token[2]);
+            strcpy(fx + 1, t->token[1]);
+            *(float *)(fx + 0x34) = atoi(t->token[3]) * 0.01f;
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ups_pfx")) {
+        strcpy(PSTR(0x4bd), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "shadow")) {
+        strcpy(PSTR(0x7c), t->token[1]);
+        PFLOAT(0xe8) = atof(t->token[2]);
+        PFLOAT(0xec) = atof(t->token[3]);
+        PFLOAT(0xf0) = atof(t->token[4]);
+        PFLOAT(0xf4) = atof(t->token[5]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "huskshadow")) {
+        strcpy(PSTR(0x8c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "anim_def")) {
+        strcpy(PSTR(0x9c), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "virtualdisplay")) {
+        strcpy(PSTR(0xac), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ai_function")) {
+        strcpy(PSTR(0x104), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "render_function")) {
+        strcpy(PSTR(0x110), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "move_function")) {
+        strcpy(PSTR(0x124), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "disk_function")) {
+        strcpy(PSTR(0x134), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "input_function")) {
+        strcpy(PSTR(0x140), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "powerupdef")) {
+        strcpy(PSTR(0x790), t->token[1]);
+        PINT(0x34) |= 2;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "basetime")) {
+        PINT(0x790) = (int)(atof(t->token[1]) * 62.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "addtime")) {
+        PINT(0x794) = (int)(atof(t->token[1]) * 62.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "scale")) {
+        PINT(0x184) = (int)(atof(t->token[1]) * 65536.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "num_doors")) {
+        c = atoi(t->token[1]);
+        if (c < 0)
+            c = 0;
+        else if (c > 30)
+            c = 30;
+        PCHAR(0x790) = c;
+        PINT(0x34) |= 0x80;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "first_door")) {
+        c = atoi(t->token[1]) - 1;
+        if (c < 0)
+            c = 0;
+        else if (c > 30)
+            c = 30;
+        PCHAR(0x791) = c;
+        PINT(0x34) |= 0x80;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "door_type")) {
+        PINT(0x798) = 0;
+        for (i = 1; i < t->count && i <= 30; i++) {
+            if (atoi(t->token[i]))
+                PINT(0x798) |= 1 << i;
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "door_dir")) {
+        PINT(0x794) = 0;
+        for (i = 1; i < t->count && i <= 30; i++) {
+            if (atoi(t->token[i]))
+                PINT(0x794) |= 1 << i;
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "open_rate")) {
+        PINT(0x79c) = (int)(65536.0 / (atof(t->token[1]) * 62.0));
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "max_angle")) {
+        PINT(0x7a0) = (int)(atof(t->token[1]) * (1.0 / 360.0) * 4294967295.0);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "phrase_set")) {
+        PINT(0x790) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "clipsize")) {
+        PINT(0x798) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "deathtime")) {
+        PINT(0x794) = atoi(t->token[1]) * 62;
+        if (!PINT(0x794))
+            PINT(0x794) = 0x1f0;
+        PINT(0x794) += 62;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "interrupt_sound_id")) {
+        strcpy(PSTR(0x5c9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "interrupt_sound_id2")) {
+        strcpy(PSTR(0x5e1), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "hp")) {
+        PSHORT(0x15c) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "kz")) {
+        PFLOAT(0x158) = atof(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "score")) {
+        PSHORT(0x164) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "armor")) {
+        PSHORT(0x160) = atoi(t->token[1]);
+        PSHORT(0x162) = atoi(t->token[1]);
+        if (t->count > 2)
+            PSHORT(0x160) = atoi(t->token[2]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "mana")) {
+        PSHORT(0x15e) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "reverb")) {
+        PSHORT(0x17c) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "music")) {
+        PSHORT(0x17e) = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "type")) {
+        if (!_stricmp(t->token[1], "person")) {
+            PINT(0x38) = 3;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "vehicle")) {
+            PINT(0x38) = 1;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "building")) {
+            PINT(0x38) = 5;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "decoration") || !_stricmp(t->token[1], "foliage")) {
+            PINT(0x38) = 2;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "powerup")) {
+            PINT(0x38) = 6;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "marker")) {
+            PINT(0x38) = 4;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "object")) {
+            PINT(0x38) = 6;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "effect"))
+            PINT(0x38) = 8;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "foliagedebris")) {
+        if (!_stricmp(t->token[1], "cactdeb")) {
+            PINT(0x290) = g_Effect_pover_cact;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "palmdeb")) {
+            PINT(0x290) = g_Effect_pover_palm;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "scrbdeb")) {
+            PINT(0x290) = g_Effect_pover_scrb;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "banadeb")) {
+            PINT(0x290) = g_Effect_pover_bana;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "pinedeb")) {
+            PINT(0x290) = g_Effect_pover_pine;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "cblsdeb")) {
+            PINT(0x290) = g_Effect_pover_cbls;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "spindeb")) {
+            PINT(0x290) = g_Effect_pover_spin;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "mrshdeb"))
+            PINT(0x290) = g_Effect_pover_mrsh;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "attrib:")) {
+        for (i = 1; i < t->count; i++) {
+            p = &t->token[i];
+            if (!_stricmp(*p, "Good"))
+                continue;
+            if (!_stricmp(*p, "Evil"))
+                continue;
+            if (!_stricmp(*p, "Aidata")) {
+                PINT(0x34) |= 0x100000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoScar")) {
+                PINT(0x34) |= 0x10000000;
+                continue;
+            }
+            if (!_stricmp(*p, "Movecb")) {
+                PINT(0x34) |= 0x1;
+                continue;
+            }
+            if (!_stricmp(*p, "Powerup")) {
+                PINT(0x34) |= 0x2;
+                continue;
+            }
+            if (!_stricmp(*p, "NoMoveShoot")) {
+                PINT(0x34) |= 0x4;
+                continue;
+            }
+            if (!_stricmp(*p, "NoTool")) {
+                PINT(0x34) |= 0x8;
+                continue;
+            }
+            if (!_stricmp(*p, "Snap")) {
+                PINT(0x34) |= 0x10;
+                continue;
+            }
+            if (!_stricmp(*p, "PFoil")) {
+                PINT(0x34) |= 0x200000;
+                continue;
+            }
+            if (!_stricmp(*p, "Train"))
+                continue;
+            if (!_stricmp(*p, "S&D")) {
+                PINT(0x34) |= 0x8000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoCTool"))
+                continue;
+            if (!_stricmp(*p, "4Team")) {
+                PINT(0x34) |= 0x10000;
+                continue;
+            }
+            if (!_stricmp(*p, "EWeap")) {
+                PINT(0x34) |= 0x20;
+                continue;
+            }
+            if (!_stricmp(*p, "PlayerControl")) {
+                PINT(0x34) |= 0x40;
+                continue;
+            }
+            if (!_stricmp(*p, "NoTarget")) {
+                PINT(0x34) |= 0x100;
+                continue;
+            }
+            if (!_stricmp(*p, "NoWeapon")) {
+                PINT(0x34) |= 0x1000000;
+                continue;
+            }
+            if (!_stricmp(*p, "Landable")) {
+                PINT(0x34) |= 0x200;
+                continue;
+            }
+            if (!_stricmp(*p, "LeaveCorpse")) {
+                PINT(0x34) |= 0x400000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoDie")) {
+                PINT(0x34) |= 0x40000000;
+                continue;
+            }
+            if (!_stricmp(*p, "FastRope")) {
+                PINT(0x34) |= 0x1000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoDismember")) {
+                PINT(0x34) |= 0x800000;
+                continue;
+            }
+            if (!_stricmp(*p, "Tire")) {
+                PINT(0x34) |= 0x800;
+                continue;
+            }
+            if (!_stricmp(*p, "Easy")) {
+                PINT(0x34) |= 0x4000;
+                continue;
+            }
+            if (!_stricmp(*p, "Missile")) {
+                PINT(0x34) |= 0x400;
+                continue;
+            }
+            if (!_stricmp(*p, "Reflect")) {
+                PINT(0x34) |= 0x2000000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoShadow")) {
+                PINT(0x34) |= 0x4000000;
+                continue;
+            }
+            if (!_stricmp(*p, "Armory")) {
+                PINT(0x34) |= 0x80000;
+                continue;
+            }
+            if (!_stricmp(*p, "SpawnPoint")) {
+                PINT(0x34) |= 0x40000;
+                continue;
+            }
+            if (!_stricmp(*p, "ChangeTeam")) {
+                PINT(0x34) |= 0x20000;
+                continue;
+            }
+            if (!_stricmp(*p, "Takeable")) {
+                PINT(0x34) |= 0x2000;
+                continue;
+            }
+            if (!_stricmp(*p, "Concave")) {
+                PINT(0x34) |= 0x8000000;
+                continue;
+            }
+            if (!_stricmp(*p, "NoHud")) {
+                PINT(0x34) |= 0x20000000;
+                continue;
+            }
+            if (!_stricmp(*p, "Door")) {
+                PINT(0x34) |= 0x80;
+                if (!PCHAR(0x790))
+                    PCHAR(0x790) = 1;
+                continue;
+            }
+            if (!_stricmp(*p, "Parent"))
+                PCHAR(0x4f6) = 1;
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "soundloop")) {
+        for (i = 0; i < 7; i++) {
+            if (!PCHAR(0x18c + i * 0x18)) {
+                strcpy(PSTR(0x18c + i * 0x18), t->token[1]);
+                return 0;
+            }
+        }
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "addeweap")) {
+        for (k = 0; k < 4; k++) {
+            if (!PCHAR(0x250 + k * 11))
+                break;
+        }
+        strcpy(PSTR(0x250 + k * 11), t->token[1]);
+        PINT(0x27c + k * 4) = atoi(t->token[2]) - 100000;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "heatsig")) {
+        PSHORT(0x156) = (short)((atoi(t->token[1]) << 16) >> 16);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "radarsig")) {
+        PSHORT(0x154) = (short)((atoi(t->token[1]) << 16) >> 16);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particlefx")) {
+        strcpy(PSTR(0x294), t->token[1]);
+        strcpy(PSTR(0x2b4), t->token[2]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSNightDead")) {
+        strcpy(PSTR(0x5f9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSFallDead")) {
+        strcpy(PSTR(0x611), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSFallAlive")) {
+        strcpy(PSTR(0x629), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSLFootGND")) {
+        strcpy(PSTR(0x641), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSRFootGND")) {
+        strcpy(PSTR(0x659), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSLFootOBJ")) {
+        strcpy(PSTR(0x671), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSRFootOBJ")) {
+        strcpy(PSTR(0x689), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSFootWater")) {
+        strcpy(PSTR(0x6a1), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio1")) {
+        strcpy(PSTR(0x6b9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio2")) {
+        strcpy(PSTR(0x6d1), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio3")) {
+        strcpy(PSTR(0x6e9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio4")) {
+        strcpy(PSTR(0x701), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio5")) {
+        strcpy(PSTR(0x719), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "SSAudio6")) {
+        strcpy(PSTR(0x731), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particledeath")) {
+        strcpy(PSTR(0x2c4), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particlefinale")) {
+        strcpy(PSTR(0x324), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particlefire")) {
+        strcpy(PSTR(0x2e4), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particleother")) {
+        strcpy(PSTR(0x304), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "particlespawn")) {
+        strcpy(PSTR(0x344), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "sounddeath")) {
+        strcpy(PSTR(0x384), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "primary_weapon")) {
+        strcpy(PSTR(0x4f9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ammo_closeattack")) {
+        strcpy(PSTR(0x519), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ammo_marker3")) {
+        strcpy(PSTR(0x539), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ammo_easyrocket")) {
+        strcpy(PSTR(0x559), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "ammo_advancedrocket")) {
+        strcpy(PSTR(0x579), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "launchups_closeattack")) {
+        strcpy(PSTR(0x599), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "launchups_rocket")) {
+        strcpy(PSTR(0x5a9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "launchups_marker3")) {
+        strcpy(PSTR(0x5b9), t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "random_size"))
+        return 0;
+    if (!_stricmp(t->token[0], "max_attack_dist"))
+        return 0;
+    if (!_stricmp(t->token[0], "max_engagement_dist"))
+        return 0;
+    if (!_stricmp(t->token[0], "min_engagement_dist"))
+        return 0;
+    if (!_stricmp(t->token[0], "fire_timer"))
+        return 0;
+    return 1;
+}
+
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.
 // near: retail returns for t == 0 before it saves ebx and edi
