@@ -126,7 +126,8 @@ void TakeEvents(int *p);
 void UpdateDialogSounds(int frame);
 extern "C++" void UpdateForceFeedback(int frame);
 void EndMissionSounds(void);
-void Unknown4b9460(int a);
+void StartMission(int restart);
+void MakeLoadScreen(void);
 
 int GameLoop(void);
 EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40
@@ -398,6 +399,7 @@ char g_HaveFgn2;                                            // 0x9f2f0c
 char g_9f2f0d;                                              // 0x9f2f0d
 unsigned char g_9f2f0e;                                     // 0x9f2f0e
 char g_9f2f10;                                              // 0x9f2f10, the loading screen file exists (MakeLoadScreen)
+char g_9f2f11[0x258];                                       // 0x9f2f11, the loadout of the player
 int g_SideState[60];                                        // 0x9f316c, the size is not known (60 used)
 int g_ReportColor;                                          // 0x9f3660, the colors of the texts: dcb.cpp uses them as a table
 int g_ShadowColor;                                          // 0x9f3664
@@ -405,9 +407,14 @@ int g_ChatColor;                                            // 0x9f3668
 int g_TeamColor;                                            // 0x9f366c
 int g_Color9f3670;                                          // 0x9f3670
 int g_ReportColor2;                                         // 0x9f3674
+int g_9f3678;                                               // 0x9f3678, a colour (StartMission)
 int g_Color9f367c;                                          // 0x9f367c
+int g_Unknown9f3680;                                        // 0x9f3680, a colour
+int g_9f3684;                                               // 0x9f3684, a colour
 int g_FlagColor;                                            // 0x9f368c
 int g_TextColor;                                            // 0x9f3690
+int g_9f3694;                                               // 0x9f3694
+int g_9f3698;                                               // 0x9f3698
 int g_SessionLost;                                          // 0x9f369c, NetSessionLost 0x4ab650 sets it
 int g_Abort;                                                // 0x9f36a0
 int g_Unknown9f36a4;                                        // 0x9f36a4
@@ -419,9 +426,11 @@ int g_ShowLegend;                                           // 0x9f36b8
 int g_ShowMap;                                              // 0x9f36bc
 int g_Unknown9f36c0;                                        // 0x9f36c0
 int g_Unknown9f36c4;                                        // 0x9f36c4
+int g_Unknown9f36c8;                                        // 0x9f36c8: 1: names, 2: marks
 int g_Unknown9f36cc;                                        // 0x9f36cc
 int g_Unknown9f36d0;                                        // 0x9f36d0
 int g_Unknown9f36d4;                                        // 0x9f36d4
+int g_9f36d8;                                               // 0x9f36d8
 int g_9f36dc;                                               // 0x9f36dc, the left of the view
 int g_9f36e0;                                               // 0x9f36e0
 int g_9f36e4;                                               // 0x9f36e4
@@ -433,6 +442,7 @@ int g_9f36f8;                                               // 0x9f36f8
 int g_Unknown9f3700;                                        // 0x9f3700
 int g_GameState;                                            // 0x9f3704
 int g_9f3710;                                               // 0x9f3710
+int g_9f3714;                                               // 0x9f3714, not a multiplayer game
 int g_DebugFlags;                                           // 0x9f3718, 0x100: the rounds are not used
 int g_9f371c;                                               // 0x9f371c
 int g_Unknown9f3720;                                        // 0x9f3720
@@ -451,6 +461,7 @@ STATEMSG g_StateMsg;                                        // 0x9f3754, netmsg.
 int g_Unknown9f528c;                                        // 0x9f528c
 int g_ServerGameType;                                       // 0x9f5290
 int g_Unknown9f5294;                                        // 0x9f5294
+int g_9f5298;                                               // 0x9f5298, the material of the screen
 int g_9f52a0;                                               // 0x9f52a0, the sums that neticon.cpp sends
 int g_9f52a4;                                               // 0x9f52a4
 int g_9f52a8;                                               // 0x9f52a8
@@ -473,7 +484,10 @@ extern "C" { SESSION g_Session; }                            // 0x9fb150, sessio
 int g_LoadLine[32];                                         // 0x9fb200, by the line of g_LoadText
 int g_Unknown9fb280;                                        // 0x9fb280
 unsigned long g_LoadColor;                                  // 0x9fb284: of the picture of the loading screen
+int g_9fb288;                                               // 0x9fb288
+int g_9fb28c;                                               // 0x9fb28c
 int g_Unknown9fb290;                                        // 0x9fb290
+int g_9fb3d8;                                               // 0x9fb3d8, a mission is loading
 int g_StateSize1;                                           // 0x9fb3dc
 int g_StateSize2;                                           // 0x9fb3e0
 int g_StateSize3;                                           // 0x9fb3e4
@@ -490,6 +504,7 @@ unsigned long g_LoadTick;                                   // 0x9fb420: the tim
 int g_LoadProgress;                                         // 0x9fb424
 unsigned int g_LoadShown;                                   // 0x9fb428: the percent of the bar
 int g_LoadFrame;                                            // 0x9fb42c
+int g_9fb430;                                               // 0x9fb430
 unsigned long g_LoadInterval = 100;                         // 0x63fcac (.data)
 
 // 0x4b43f0: clears the session and sets the number of players.
@@ -819,7 +834,7 @@ int GameLoop(void)
                 g_Player9f2468 = g_Unknown9f3744;
             UpdatePilotStats();
             ServerRestart();
-            Unknown4b9460(1);
+            StartMission(1);
             return 0;
         }
         if (!g_Replay) {
@@ -925,7 +940,7 @@ char *MenuText2Default(char *section, char *key, char *def)
 // 0x4b4f40: the start of the menu "Game Loop".
 void GameLoopInit(void)
 {
-    Unknown4b9460(0);
+    StartMission(0);
     g_Unknown9fb3f8 = 0;
 }
 
@@ -1761,6 +1776,7 @@ void DrawScopeRing(void);                                    // 0x52c470 (shader
 class CNetIcon {
 public:
     void Draw();                                             // 0x427c40
+    void Load();                                             // 0x427b20
 };
 extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
 extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
@@ -2821,6 +2837,933 @@ void Unknown4bc790(void)
 
 unsigned int g_GlassCount;                                   // 0x9fb3f0
 char g_GlassStates[0x4000];                                  // 0x9edf24
+
+// The functions and globals that StartMission uses.
+struct MAPHEADER;
+struct SNDBANK;
+struct SNDSET;
+struct GImage;
+extern "C" {
+int ResetAINodes(void);                                      // 0x4066d0 (ainode.cpp)
+void LoadMapAINodes(void);                                   // 0x408430 (aipath.cpp)
+int InitPaths(void);                                         // 0x408540 (aipath.cpp)
+void LoadAmmoDefs(char *file);                               // 0x40f2e0 (ammodef.cpp)
+void InitAnimMaps(void);                                     // 0x412fc0 (animmap.c)
+void StartObjects(void);                                     // 0x415590
+int LoadMapHeader(char *name, int disk);                     // 0x415d50
+int Unknown415f70(char *name, int disk);                     // 0x415f70: loads the mission file
+void CountGroups(void);                                      // 0x416930
+int ReadMapHeader(char *name, void *h);                      // 0x416b10 (MAPHEADER *)
+int BuildText3(char *buf, int size, char *s, int a, int b, int c); // 0x422e00
+void ClientReplayLevel(void);                                // 0x425980
+void FreeClientStats(void);                                  // 0x4259c0
+void ResetClientOverlay(void);                               // 0x425ac0
+int ClientLeave(void);                                       // 0x425d80
+int ClientConnect(void);                                     // 0x425e40
+void ClientPoll(void);                                       // 0x4261c0
+void SendLoadout(char id, char *list);                       // 0x4262d0
+void SendUnknown30(void);                                    // 0x4279e0
+void ResetClock(void);                                       // 0x428ae0
+void ClearButtons(void);                                     // 0x428d80
+int Unknown43c150(int a, int b);                             // 0x43c150
+void ReportLoadError(void);                                  // 0x43c300
+void RequestLoadSlot(int slot);                              // 0x43c4d0
+void ClearTimedMarks(void);                                  // 0x43d150
+void ClearMarks1(void);                                      // 0x43d190
+void ClearMarks2(void);                                      // 0x43d1a0
+void FindMarks(void);                                        // 0x441c60
+void RunTriggers2(void);                                     // 0x445050
+void ClearPlanes(void);                                      // 0x4498b0
+void LoadoutAvail(int *out, int *def, char *names);          // 0x45f6e0
+void SetCmdMode(int mode);                                   // 0x45f8b0
+void ClearTextLogs(void);                                    // 0x4601b0
+void ResetCommands(void);                                    // 0x462230
+void LoadPlayerRec(char *name);                              // 0x464060
+void StartRecord(void);                                      // 0x464080
+void LoadDefSounds(void);                                    // 0x466fa0
+void ResetCamera(void);                                      // 0x467880
+void StartCinema(int skip);                                  // 0x4678c0
+void FatalError2(char *text);                                // 0x469860
+void AddError(int code, char *where, char *detail);          // 0x469c60
+int ErrorCount(void);                                        // 0x469cd0
+char *ErrorText(int i);                                      // 0x469ce0
+void ResetObjects(void);                                     // 0x4742a0
+int LoadPowerups(char *file);                                // 0x48b430
+void PowerupObjects(void);                                   // 0x48c850
+void ClearRounds(void);                                      // 0x48f190
+void ServerClearPlayers(void);                               // 0x4991a0
+void ServerFreeLists(void);                                  // 0x4a4500
+void ServerInitTeams(void);                                  // 0x4a4940
+void ServerRespawnAll(void);                                 // 0x4a4e30
+void InitStats(void);                                        // 0x4a59d0
+void JoinWaiting(void);                                      // 0x4a7cd0
+void ClearServerCounts(void);                                // 0x4aaba0
+void ServerSetHost(char *name, int a, int b, char charid);   // 0x4ab6a0
+void Set9dda30(int v);                                       // 0x4ac220
+void LoadMissionSounds(char *bank, char *bank2);             // 0x4bd620
+void Unknown4be280(void);                                    // 0x4be280
+int WeaponCount(void);                                       // 0x4ca980
+void InitWeaponDefs(void);                                   // 0x4caa40
+void ResetWeaponAnims(void);                                 // 0x4cab60
+void LoadWeaponDefs(char *name);                             // 0x4cae50
+void SetupWeaponDefs(void);                                  // 0x4ccb40
+void InitWingmanMenu(void);                                  // 0x4cd9e0
+void CopyString(char *dst, char *src, int size);             // 0x4d7590
+void ApplyGameOptions(void);                                 // 0x4daf30
+void *NewImage(char *name, char *a, char *b, char *c);       // 0x4ea580
+void Unknown4ea6e0(void *image);                             // 0x4ea6e0
+void InitWakeBuffers(void);                                  // 0x4ebb30
+void LoadWakeTextures(void);                                 // 0x4ebb60
+int LoadTGA(IMAGE *img, char *name);                         // 0x4ecd70
+void InitCinemaTarget(void);                                 // 0x4ed720
+void ResetHulls(void);                                       // 0x4f39b0
+void ResetModels(void);                                      // 0x4f6540
+void ResetUnknownb6a210(void);                               // 0x4f6550
+void Unknown4f6590(void);                                    // 0x4f6590
+void CreateModelTargets(void);                               // 0x4f65f0
+void SetGSysFlags(int flags);                                // 0x4f9060
+void SetGSysUnknown64b4fc(int v);                            // 0x4f90b0
+void Unknown4f92c0(void);                                    // 0x4f92c0
+void CreateEnvCubes(void);                                   // 0x4f94d0
+void InitMfdVerts(void);                                     // 0x5015a0
+void LoadWeatherModels(void);                                // 0x50e6f0
+void SetLodScale(int mode);                                  // 0x518660
+void ResetGpmModels(int flags);                              // 0x518690
+void SetModelDetail(int detail);                             // 0x518790
+void RestoreModels(void);                                    // 0x518950
+void InitModelVB(void);                                      // 0x518a40
+void InitScores(void);                                       // 0x519180
+void InitOceanMaterials(void);                               // 0x51e650
+void CreateOceanTarget(void);                                // 0x51ea30
+void InitOceanVB(void);                                      // 0x51eb90
+void PrepareRender(void);                                    // 0x523370
+void ClearRenderItems(void);                                 // 0x526060
+void InitScorch(void);                                       // 0x527050
+void LoadScorchTextures(void);                               // 0x5270b0
+void InitScorchBuffers(void);                                // 0x527110
+void InitShaderCaps(void);                                   // 0x52a910
+void InitShaderMaterials(void);                              // 0x52a9d0
+void CreateShaderTargets(void);                              // 0x52afd0
+void CreateShadowTarget2(void);                              // 0x536170
+void SetRippleMode(int mode);                                // 0x536f80
+void SetSun(int elev, int dist);                             // 0x5370e0
+void RandomSun(void);                                        // 0x5371d0
+void LoadPolytrn(char *trn, char *env);                      // 0x5419b0
+void InitTerrain(int water, int b);                          // 0x542300
+void LoadTerrainPart(int part);                              // 0x5424b0
+void RestoreTerrain(void);                                   // 0x542510
+void CreateTerrainTargets(void);                             // 0x542550
+void SetTerrainColors(void);                                 // 0x5425e0
+void ResetTerrain2(void);                                    // 0x542660
+void ClearPair(int *a, int *b);                              // 0x5434e0
+int Unknown55c1d0(unsigned int key);                         // 0x55c1d0: loads the particle definitions
+void LoadStockEffects(void);                                 // 0x55c790
+void ResetParticles(void);                                   // 0x55c800
+void RestartParticles(void);                                 // 0x55ce80
+void ParticlesLost(void);                                    // 0x55cea0
+void SeedRandomC(int seed);                                  // 0x55e7c0
+void SeedRandomB(int seed);                                  // 0x55e810
+void SeedRandomD(int seed);                                  // 0x55e860
+int PlayMusic(char *name, char *script, char *program);      // 0x560d70
+void SetMusicVolume(int volume);                             // 0x561110
+void SetMusicVar(int var, int val);                          // 0x561140
+SNDSET *FindSoundSet(char *name, SNDBANK *bank);             // 0x562a40
+void PlayMenuSound(int sound);                               // 0x4be3a0
+void fmem_Stats(int *count, unsigned int *used, unsigned int *wasted); // 0x563b40
+TEXTRES *text_Load(char *name, int id);                      // 0x565020
+void mouse_Center(void);                                     // 0x567880
+int key_Any(void);                                           // 0x56a320
+void key_Flush(void);                                        // 0x56a390
+void joy_SetDeadZone(int n);                                 // 0x56b5a0
+void Error(char *message);                                   // 0x4c5ee0
+int GImage_CreateFrames(GImage *img, void *data, int width, int height,
+                        int frameHeight, int format, DWORD flags); // 0x5acf30
+void GImage_DrawFrame(GImage *img, int *rect, unsigned long color, int frame); // 0x5acef0
+void MouseHandler489b00(void);                               // 0x489b00 (player.cpp)
+void Hook467940(void);                                       // 0x467940 (main.cpp)
+void Unknown4eb560(void);                                    // 0x4eb560
+void Unknown4eb5e0(void);                                    // 0x4eb5e0
+}
+extern "C++" {
+void LoadFarps(void);                                        // 0x446f60 (farp.cpp)
+void LoadFarpModels(void);                                   // 0x448e30 (farp.cpp)
+void ClearRadio(void);                                       // 0x443510 (radiomsg.cpp)
+void InitCommands(void);                                     // 0x462360 (overlay.cpp)
+int StartPlayer(int restart);                                // 0x4884f0 (player.cpp)
+void StartStats(void);                                       // 0x4a51f0 (srvgame.cpp)
+void InitGSys(int n);                                        // 0x4f90c0 (gsys.cpp)
+void InitHud(void);                                          // 0x500bd0 (hud.cpp)
+void LoadHudTextures(void);                                  // 0x501020 (hud.cpp)
+GMaterial *Ghw_CreateMaterial(void *t, DWORD blend);         // 0x5a9ad0 (glib.h)
+}
+// The state of the server log (serverlog.cpp).
+struct SVRSTATUS {
+    void SetState(int s);                                    // 0x498510
+};
+extern SVRSTATUS g_SvrStatus;                                // (serverlog.cpp)
+extern int g_GameVersion;                                    // 0x63b618 (main.cpp)
+extern int g_ScreenH;                                        // 0x95b8b0 (main.cpp)
+extern int g_95b9e0;                                         // 0x95b9e0
+extern char g_95b9f0[];                                      // 0x95b9f0, the name of the record of the player
+extern int g_NumEventRecs;                                   // 0x9dda20 (srvgame.cpp)
+extern int g_EventRecNext;                                   // 0x9dda24 (srvgame.cpp)
+extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
+extern int g_9e4734;                                         // 0x9e4734
+extern int g_9e4744;                                         // 0x9e4744
+extern unsigned char g_SaveCounts[2];                        // 0x9eaaac (savegame.cpp)
+extern int g_9eab14;                                         // 0x9eab14
+extern int g_9ed5d8;                                         // 0x9ed5d8 (serverstat.cpp)
+extern int g_9ed5e0;                                         // 0x9ed5e0
+extern int g_9ed5e4;                                         // 0x9ed5e4
+extern int g_Player9f1f38;                                   // 0x9f1f38 (links.cpp)
+extern int g_Player9f1f3c;                                   // 0x9f1f3c (links.cpp)
+extern char g_9f1f28[];                                      // 0x9f1f28 (links.cpp)
+extern char g_9f1f51[];                                      // 0x9f1f51 (menus.cpp)
+extern char g_9f1f82[];                                      // 0x9f1f82, the title of the mission
+extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
+extern char g_9f1fc8[];                                      // 0x9f1fc8, the music of the mission
+extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting
+extern int g_JoyOn;                                          // 0x9f20f0 (links.cpp)
+extern int g_9f2120;                                         // 0x9f2120
+extern int g_9f214c;                                         // 0x9f214c, the sun
+extern int g_9f21b4;                                         // 0x9f21b4 (links.cpp)
+extern int g_9f21dc;                                         // 0x9f21dc, the sun of a multiplayer game
+extern int g_7c729c;                                         // 0x7c729c (client.cpp)
+struct PLAYER;
+extern PLAYER *g_Pilot;                                      // 0xa34828 (menus.cpp)
+extern int g_a34228;                                         // 0xa34228
+extern int g_a3422c;                                         // 0xa3422c
+extern int g_a34378;                                         // 0xa34378, the volume of the music
+extern int g_a35884;                                         // 0xa35884 (mnusingle.cpp)
+struct SAVEGAME;
+extern SAVEGAME *g_CurMission;                               // 0xa3f680 (mnusingle.cpp)
+extern int g_b6341c;                                         // 0xb6341c
+extern int g_b63ddc;                                         // 0xb63ddc
+extern int g_f656e4;                                         // 0xf656e4
+extern char **g_f656e8;                                      // 0xf656e8
+extern char g_SoundBank[];                                   // 0x9fb900 (dbf.cpp)
+#define MHF(T, off) (*(T *)((char *)&g_MapHeader + (off)))   // a field of g_MapHeader
+#define SYSF(T, off) (*(T *)((char *)&g_Sys + (off)))        // a field of g_Sys (nlib.h)
+
+// The texts of the mission: the header of the mission and its file of
+// texts (<mission>.bin, or medmssn.bin).
+inline void LoadMissionTexts(void)
+{
+    char hdr[0x3c8];
+    char name[0x10];
+
+    if (g_GameTexts) {
+        fmem_Free(g_GameTexts);
+        g_GameTexts = 0;
+    }
+    ReadMapHeader(g_9f1f62, hdr);
+    g_9f1fc8[0] = 0;
+    if (g_f656e4 < 5)
+        strcpy(g_9f1fc8, *g_f656e8 + 4);
+    strcpy(name, g_9f1f62);
+    SetExtension(name, "bin");
+    g_GameTexts = text_Load(file_ExistsEx(name) ? name : "medmssn.bin", 0x3000);
+}
+
+// The terrain of the mission (full: from the files, else reset).
+inline void LoadMissionTerrain(int full)
+{
+    if (!full)
+        ResetTerrain2();
+    else {
+        LoadMessage(MenuText("LoadingText", "STRLTEXT5"), 0xff8040, 10);
+        LoadPolytrn(&MHF(char, 0x44), &MHF(char, 0xdc));
+        InitTerrain((g_715720 & 1) ? (MHF(int, 0x98) | 0xffff0000) << 15 : 0, g_715720 & 0x100000);
+        LoadMessage(g_NoText, 0xff8040, 25);
+        Ghw_SetClearZ(0.99999f);
+    }
+}
+
+// 0x4b9460: starts the mission (restart: again, without the load of the
+// files): the server and the client, the loading screen, the mission file
+// and its terrain, the definitions (ammunition, weapons, powerups), the
+// objects, the textures and the targets of the graphics, the music; waits
+// for a key after the load; then the player, the cinema and the triggers.
+// near: written from the Ghidra draft; not compared in detail.
+void StartMission(int restart)
+{
+    int full;
+    int errors;
+    int i;
+    int y;
+    int count;
+    unsigned int used;
+    unsigned int wasted;
+    int restore;
+    int x, z;
+    int w, h;
+    unsigned int flags;
+    int detail;
+    int n;
+    int sound;
+    char *text;
+    GImage *arrow;
+    OBJECT *obj;
+    unsigned long tick;
+    float sx, sy;
+    int a, b;
+    int rect[4];
+    int rect2[4];
+    IMAGE img;
+    char name[0x10];
+    char mus[0x100];
+    char script[0x80];
+    char line[0x100];
+    char hdr[0x68];
+    char buf[0x100];
+    char load[0x420];
+
+    full = restart == 0;
+    g_9fb3d8 = 1;
+    if (g_Replay && (g_SvrStatus.SetState(1), g_Replay)) {
+        g_9ed5e0++;
+        g_9ed5e4 = 0x3e;
+        g_NumEventRecs = 0;
+        g_EventRecNext = 0;
+    }
+    g_Abort = 0;
+    FreeClientStats();
+    ServerFreeLists();
+    Ghw_Log("<BREAK>");
+    Ghw_Log("Sniper_Start()\n");
+    sys_Pump();
+    mouse_Center();
+    if (full)
+        Ghw_SetE9eeb8((int)Unknown5382e0, (int)Unknown5382e0);
+    else
+        Ghw_SetE9eeb8((int)Unknown4eb560, (int)Unknown4eb5e0);
+    g_9fb288 = 100;
+    g_9fb28c = 150;
+    g_LoadLines = 0;
+    g_Unknown9fa938 = 0;
+    fmem_Stats(&count, &used, &wasted);
+    Set9dda30(0);
+    ServerSendAll();
+    SeedRandomB(0x10101010);
+    SeedRandomB(0x1a10101a);
+    SeedRandomD(0x10101010);
+    SeedRandomC(0x5adeada5);
+    ResetViewClip(&g_Viewport);
+    if (full) {
+        memset(&g_9f52a0, 0, 0x18);
+        g_MissionFile[0] = 0;
+    }
+    if (g_JoyOn)
+        joy_SetDeadZone(0x3f);
+    if (!full) {
+        text = (char *)g_Pilot + 0x2464;
+        if (!*text && (!g_CurMission || !*(text = (char *)g_CurMission + 0x51c)))
+            text = "WPN_CAR15AUTO";
+        CopyString(g_9f2f11, text, 600);
+        if (!g_CurMission)
+            LoadoutAvail(g_SideState, 0, 0);
+        else
+            LoadoutAvail(g_SideState, (int *)((char *)g_CurMission + 0x61c), 0);
+    } else {
+        ApplyGameOptions();
+        flags = 0;
+        g_Unknown9f36c8 = 1;
+        if (g_a34228)
+            flags = 2;
+        if (g_a3422c)
+            flags |= 4;
+        SetGSysFlags(flags);
+        if (g_Unknown9f20bc == 2)
+            detail = 0;
+        else if (g_Unknown9f20bc == 1)
+            detail = 1;
+        else
+            detail = 2;
+        SetGSysUnknown64b4fc(detail);
+        InitGSys(0x400);
+        sys_Pump();
+    }
+    if (g_Multiplayer && g_Replay) {
+        if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
+            g_MissionFile[0] = 0;
+    }
+    if (g_Replay) {
+        g_ServerData.Truncate(0);
+        WriteServerInfo(&g_ServerData);
+        g_9ed5d8++;
+    }
+    if (g_9f2194)
+        GetServerInfo();
+    g_Score.Make();
+    if (full)
+        MakeLoadScreen();
+    g_LoadTick = GetTickCount() - g_LoadInterval;
+    g_LoadProgress = 0;
+    g_LoadShown = 0;
+    g_LoadFrame = 0;
+    g_9fb430 = 0;
+    g_Session.Start();
+    if (g_Multiplayer && g_Replay)
+        ServerClearPlayers();
+    ClientReplayLevel();
+    LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 1);
+    if (full) {
+        if (!Unknown55c1d0(0x2a5a8ead))
+            ((void (*)(char *))Unknown5382e0)("Fatal error loading particle definitions.");
+        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 2);
+        LoadStockEffects();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 3);
+        ResetParticles();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 4);
+    }
+    memset(&g_GameStats, 0, 0x2bb8);
+    g_Unknown9f3744 = 0;
+    if (g_95b9e4)
+        LoadPlayerRec(g_95b9f0);
+    SetCmdMode(0);
+    ClearTextLogs();
+    g_9f3710 = 0;
+    g_7c729c = 0;
+    if (g_9f246e > 0) {
+        Unknown43c150((int)g_9f2470, (int)load);
+        strncpy(g_9f1f62, load + 8, 0x20);
+        g_9f246e = -1;
+    }
+    g_ReplayTime = -1;
+    ServerSendAll();
+    if (!restart) {
+        if (!g_Multiplayer) {
+            if (g_9f2f0d != 1)
+                ServerSetHost(g_9f1f28, g_Player9f1f38, g_Player9f1f3c, g_9f2150);
+        } else if (!g_Replay) {
+            LoadMessage(MenuText("LoadingText", "STRLTEXT2"), 0xff8040, 5);
+            n = ClientLeave();
+            if (n == 1)
+                goto loop;
+            if (n == 2 || n == 3 || n == 4)
+                goto post;
+            LoadMissionTerrain(full);
+            LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
+            n = ClientConnect();
+            if (n == 1) {
+loop:
+                SetGameMenu("Game Loop");
+                g_9fb3d8 = 0;
+                return;
+            }
+            if (n == 2 || n == 3 || n == 4) {
+post:
+                g_GameState = 1;
+                SetGameMenu("Post Menu");
+                g_9fb3d8 = 0;
+                return;
+            }
+            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+            LoadMissionTexts();
+            goto loaded;
+        }
+        LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 5);
+        LoadMissionTexts();
+        if (!LoadMapHeader(g_9f1f62, g_9f1fc4)) {
+            sprintf(line, "Unable to load mission file \"%s\"!", g_9f1f62);
+            FatalError2(line);
+        }
+        ServerSendAll();
+        LoadMissionTerrain(full);
+        ServerSendAll();
+        if (!g_Multiplayer) {
+            if (!g_9f214c)
+                SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+            else if (g_9f214c == 1)
+                SetSun(0, 0);
+            else if (g_9f214c == 2)
+                RandomSun();
+        } else if (!g_9f21dc)
+            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+        else if (g_9f21dc == 1)
+            SetSun(0, 0);
+        else if (g_9f21dc == 2)
+            RandomSun();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
+        Unknown415f70(g_9f1f62, g_9f1fc4);
+        if (g_Multiplayer && g_GameType != 2 && g_9f21b4)
+            g_ReplayTime = g_9f21b4 * 0xe88;
+        ServerSendAll();
+    } else {
+        if (!LoadMapHeader(g_9f1f62, g_9f1fc4))
+            FatalError2("Unable to load mission file!");
+        if (!g_9f214c)
+            SetSun(MHF(int, 0x100), MHF(int, 0xfc));
+        else if (g_9f214c == 1)
+            SetSun(0, 0);
+        else if (g_9f214c == 2)
+            RandomSun();
+        LoadMissionTerrain(full);
+        ServerSendAll();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT3"), 0xff8040, 20);
+        if (!Unknown415f70(g_9f1f62, g_9f1fc4))
+            FatalError2("Error while loading mission file!");
+    }
+loaded:
+    sprintf(buf, "Mission:\"%s\" - \"%s\" - \"%s\" - \"%s\"\n", g_9f1f62, g_9f1f82, g_Unknown9f1fe8,
+            GameText("info", "title"));
+    Ghw_Log(buf);
+    fmem_Stats(&count, &used, &wasted);
+    LoadMessage(MenuText("LoadingText", "STRLTEXT4"), 0xff8040, 26);
+    ResetAINodes();
+    LoadMessage(MenuText("LoadingText", "STRLTEXT4"), 0xff8040, 27);
+    LoadMapAINodes();
+    LoadMessage(MenuText("LoadingText", "STRLTEXT4"), 0xff8040, 28);
+    InitPaths();
+    LoadMessage(MenuText("LoadingText", "STRLTEXT4"), 0xff8040, 29);
+    fmem_Stats(&count, &used, &wasted);
+    if (g_715720 & 2)
+        g_b63ddc = MHF(int, 0x9c);
+    if (g_715720 & 4)
+        g_b6341c = MHF(int, 0xa0);
+    if (g_715720 & 8)
+        SetRippleMode(MHF(int, 0xb8));
+    ServerSendAll();
+    ClientPoll();
+    if (full) {
+        LoadMessage(MenuText("LoadingText", "STRLTEXT4"), 0xff8040, 30);
+        flags = 0;
+        if (g_a34228)
+            flags = 2;
+        if (g_a3422c)
+            flags |= 4;
+        ResetGpmModels(flags);
+    }
+    SetLodScale(g_Unknown9f20bc);
+    if (!full)
+        ResetUnknownb6a210();
+    else
+        ResetModels();
+    InitAnimMaps();
+    if (!full)
+        ResetWeaponAnims();
+    else {
+        LoadMessage(g_NoText, 0xff8040, 31);
+        LoadMissionSounds("dfvgame.lwf", "cdfvnew.lwf");
+        fmem_Stats(&count, &used, &wasted);
+        LoadAmmoDefs("ammo.def");
+        fmem_Stats(&count, &used, &wasted);
+        LoadMessage(g_NoText, 0xff8040, 34);
+        InitWeaponDefs();
+        fmem_Stats(&count, &used, &wasted);
+        LoadWeaponDefs("weapon.def");
+        fmem_Stats(&count, &used, &wasted);
+    }
+    fmem_Stats(&count, &used, &wasted);
+    ReloadObjects(full);
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 32);
+    fmem_Stats(&count, &used, &wasted);
+    if (full) {
+        if (g_GameState == 2)
+            goto abort;
+        sys_Pump();
+        n = key_Any();
+        if (n && (char)n == 0x1b) {
+            g_GameState = 1;
+            goto abort;
+        }
+        LoadDefSounds();
+    }
+    if (!g_9f1fc8[0])
+        PlayMusic("GAMEMUS.SBF", "GAMEMUS.BIN", "dfvmusic");
+    else {
+        strcpy(mus, g_9f1fc8);
+        SetExtension(mus, "sbf");
+        strcpy(script, g_9f1fc8);
+        SetExtension(script, "bin");
+        PlayMusic(mus, script, "dfvmusic");
+    }
+    SetMusicVolume(g_a34378);
+    SetMusicVar(1, MHF(int, 0x110));
+    SetMusicVar(2, 0);
+    SetMusicVar(3, 0);
+    SetMusicVar(4, 0);
+    SetMusicVar(5, 0);
+    SetMusicVar(6, 0);
+    SetMusicVar(7, 100);
+    SetMusicVar(8, 0);
+    SetMusicVar(9, 0);
+    SetMusicVar(10, 0);
+    SetMusicVar(11, 0);
+    SetMusicVar(12, 0);
+    if (full && g_Unknown9fb148) {
+        LoadMessage(g_NoText, 0xff8040, 33);
+        LoadMessage(g_NoText, 0xff8040, 35);
+    }
+    ClearPlanes();
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 36);
+    StartObjects();
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 37);
+    sprintf(line, "Weapon Table CRC: %x", WeaponCount());
+    Error(line);
+    if (LoadPowerups("powerup.def"))
+        Error("Unable to load powerup.def");
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 38);
+    Unknown5382e0();
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 39);
+    LoadWeatherModels();
+    ClearRounds();
+    ClearRenderItems();
+    InitHud();
+    LoadFarps();
+    InitWingmanMenu();
+    ResetHulls();
+    Unknown4be280();
+    fmem_Stats(&count, &used, &wasted);
+    SetupWeaponDefs();
+    if (g_Multiplayer && g_9f2194)
+        SendLoadout(0, g_9f2f11);
+    fmem_Stats(&count, &used, &wasted);
+    InitShaderCaps();
+    if (full)
+        LoadMessage(MenuText("LoadingText", "STRLTEXT6"), 0xff8040, 40);
+    InitScorch();
+    SetObjectNames();
+    InitGlassStates();
+    ServerSendAll();
+    ClientPoll();
+    if (full) {
+        ServerSendAll();
+        ClientPoll();
+        LoadMessage(MenuText("LoadingText", "STRLTEXT8"), 0xff8040, 45);
+        g_ReportColor = 0xffffffff;
+        g_ShadowColor = 0xff010101;
+        g_ReportColor2 = 0xffff0101;
+        g_ChatColor = 0xff00ff00;
+        g_TeamColor = 0xffa0c0ff;
+        g_Color9f3670 = 0xffffff00;
+        g_9f3678 = 0xffff40ff;
+        g_Color9f367c = 0xffff6000;
+        g_Unknown9f3680 = 0xff6f6f6f;
+        g_9f3684 = 0xff4040ff;
+        g_TextColor = 0xff00;
+        g_9f3694 = 0x41018101;
+        g_9f3698 = 0x1e093309;
+        g_FlagColor = (&g_ReportColor)[g_9f2120];
+    }
+    if (g_Replay) {
+        g_9e4734 = 0;
+        g_9e4744 = 0;
+        g_9eab14 = 0;
+    }
+    ClearTimedMarks();
+    ClearMarks1();
+    ClearMarks2();
+    ResetClientOverlay();
+    ServerSendAll();
+    ClientPoll();
+    InitScores();
+    if (!full)
+        goto start;
+    if (g_GameState == 2)
+        goto abort;
+    sys_Pump();
+    n = key_Any();
+    if (n && (char)n == 0x1b) {
+        g_GameState = 1;
+        goto abort;
+    }
+    fmem_Stats(&count, &used, &wasted);
+    LoadMessage(MenuText("LoadingText", "STRLTEXT9"), 0xff8040, 50);
+    fmem_Stats(&count, &used, &wasted);
+    if ((unsigned int)(g_MemSize - used) < 0xc00000)
+        AddError(3, "Mission is too large", "Remove some object types and re-export");
+    if (g_Unknown9fb148) {
+        GImage_Delete(g_Unknown9fb148);
+        g_Unknown9fb148 = 0;
+    }
+    if (!g_Multiplayer || !g_Replay || g_9f2194) {
+        restore = 0;
+        SetModelDetail(1);
+        CreateEnvCubes();
+        LoadMessage(g_NoText, 0xff8040, 52);
+        CreateTerrainTargets();
+        LoadMessage(g_NoText, 0xff8040, 53);
+        CreateShadowTarget2();
+        LoadMessage(g_NoText, 0xff8040, 54);
+        CreateOceanTarget();
+        LoadMessage(g_NoText, 0xff8040, 54);
+        Unknown5382e0();
+        LoadMessage(g_NoText, 0xff8040, 55);
+        InitCinemaTarget();
+        LoadMessage(g_NoText, 0xff8040, 56);
+        CreateShaderTargets();
+        LoadMessage(g_NoText, 0xff8040, 57);
+        CreateModelTargets();
+        if (g_Unknown9fb148) {
+            LoadMessage(g_NoText, 0xff8040, 58);
+            LoadMessage(g_NoText, 0xff8040, 60);
+        }
+        ServerSendAll();
+        ClientPoll();
+        RestoreTerrain();
+        LoadMessage(g_NoText, 0xff8040, 62);
+        Unknown5382e0();
+        LoadMessage(g_NoText, 0xff8040, 63);
+        InitOceanVB();
+        LoadMessage(g_NoText, 0xff8040, 63);
+        InitModelVB();
+        LoadMessage(g_NoText, 0xff8040, 64);
+        ParticlesLost();
+        LoadMessage(g_NoText, 0xff8040, 66);
+        InitScorchBuffers();
+        LoadMessage(g_NoText, 0xff8040, 68);
+        InitWakeBuffers();
+    } else {
+        restore = 1;
+        SetModelDetail(0);
+    }
+    MakeLoadScreen();
+    Ghw_SetE9eeb8((int)Unknown4eb560, (int)Unknown4eb5e0);
+    LoadMessage(g_NoText, 0xff8040, 70);
+    ServerSendAll();
+    ClientPoll();
+    if (g_GameState == 2) {
+abort:
+        g_Abort = 1;
+        SetGameMenu("Post Menu");
+        g_9fb3d8 = 0;
+        return;
+    }
+    sys_Pump();
+    n = key_Any();
+    if (n && (char)n == 0x1b) {
+        g_GameState = 1;
+        goto abort;
+    }
+    if (restore) {
+        LoadTerrainPart(0);
+        LoadMessage(g_NoText, 0xff8040, 73);
+        RestoreModels();
+        LoadMessage(g_NoText, 0xff8040, 79);
+    } else {
+        LoadWakeTextures();
+        Unknown4f92c0();
+        LoadMessage(g_NoText, 0xff8040, 72);
+        LoadTerrainPart(0);
+        LoadMessage(g_NoText, 0xff8040, 73);
+        LoadTerrainPart(1);
+        LoadMessage(g_NoText, 0xff8040, 74);
+        LoadTerrainPart(2);
+        LoadMessage(g_NoText, 0xff8040, 75);
+        LoadTerrainPart(3);
+        LoadMessage(g_NoText, 0xff8040, 76);
+        LoadTerrainPart(4);
+        LoadMessage(g_NoText, 0xff8040, 77);
+        Unknown5382e0();
+        LoadMessage(g_NoText, 0xff8040, 78);
+        InitOceanMaterials();
+        LoadMessage(g_NoText, 0xff8040, 78);
+        RestoreModels();
+        LoadMessage(g_NoText, 0xff8040, 79);
+        RestartParticles();
+        LoadMessage(g_NoText, 0xff8040, 80);
+        LoadScorchTextures();
+        LoadMessage(g_NoText, 0xff8040, 82);
+        LoadHudTextures();
+        LoadMessage(g_NoText, 0xff8040, 84);
+        LoadFarpModels();
+        LoadMessage(g_NoText, 0xff8040, 85);
+        InitShaderMaterials();
+        LoadMessage(g_NoText, 0xff8040, 86);
+        Unknown4f6590();
+        LoadMessage(g_NoText, 0xff8040, 87);
+        ((CNetIcon *)&g_NetTimer)->Load();
+        LoadMessage(g_NoText, 0xff8040, 88);
+    }
+    LoadGameFonts(g_Viewport.width);
+    LoadMessage(g_NoText, 0xff8040, 90);
+    Unknown4ea6e0(NewImage("stdbox", "border.tga", "boxtile.tga", "monogram.tga"));
+    g_9f5298 = (int)Ghw_CreateMaterial(0, 0x600221);
+    ServerSendAll();
+    ClientPoll();
+    fmem_Stats(&count, &used, &wasted);
+    if (ErrorCount()) {
+        errors = ErrorCount();
+        Ghw_BeginScene();
+        i = 0;
+        Ghw_Clear(0, 3);
+        if (g_Unknown9fb148) {
+            rect[2] = g_ScreenW;
+            rect[3] = g_ScreenH;
+            rect[0] = 0;
+            rect[1] = 0;
+            GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+        }
+        for (y = 0xac; i < errors; i++, y += 0x18)
+            DrawViewText(&g_Viewport, 0x40, y, 0, ErrorText(i), &g_GameFonts[1], 0xffffff7f, 0);
+        Ghw_EndScene();
+        Ghw_Present();
+        for (i = 10; i; i--) {
+            sys_Pump();
+            Sleep(500);
+        }
+        g_GameState = 1;
+        g_Unknown9fa938 = 1;
+        SetGameMenu("Post Menu");
+        g_9fb3d8 = 0;
+        return;
+    }
+start:
+    if (g_9f2194) {
+        g_7c7250 = 0;
+        g_7c7254 = 0;
+        sys_Pump();
+        ClearPair(&a, &b);
+        g_Unknown71e4b8 = BuildText3(g_Unknown71e0b8, 0x400, g_9f1f51, a, b, g_GameVersion);
+        NetSend(9, 1, -1, g_Unknown71e0b8, g_Unknown71e4b8);
+        ClientNetFrame();
+        sys_Pump();
+    }
+    if (full)
+        LoadMessage(g_NoText, 0xff8040, 95);
+    g_9f3714 = !g_Multiplayer;
+    g_GameState = 0;
+    g_DebugFlags = 0;
+    g_Unknown9f36a4 = 0;
+    g_9f36d8 = 0;
+    if (g_Replay) {
+        g_NumEventRecs = 0;
+        g_EventRecNext = 0;
+        RunTriggers2();
+        CountGroups();
+        StartStats();
+    }
+    g_Score.Make();
+    g_Frame = 0;
+    InitCommands();
+    ResetClock();
+    ServerRespawnAll();
+    StartPlayer(restart);
+    InitMfdVerts();
+    g_DebugFlags &= ~0x80;
+    g_9f371c &= ~0x3e;
+    ClearButtons();
+    if (g_PlayerState.player)
+        ResetCamera();
+    if (g_95b9e0)
+        StartRecord();
+    ResetCommands();
+    if (g_PlayerState.player) {
+        g_PlayerState.player->flags &= ~0x10;
+        OBJFIELD(g_PlayerState.player, 0x248) = 0;
+        g_PlayerState.player->flags &= ~2;
+    }
+    ResetObjects();
+    if (g_PlayerState.player)
+        g_PlayerState.player->flags |= 2;
+    if (g_Replay)
+        JoinWaiting();
+    SetTerrainColors();
+    Unknown4b5100();
+    if (!restart)
+        LoadMessage(g_NoText, 0xff8040, 100);
+    if (full && g_9f2f10 && !g_Multiplayer) {
+        sx = SYSF(int, 0x40) * 0.0015625f;
+        sy = SYSF(int, 0x44) * 0.0020833334f;
+        InitImage(&img);
+        key_Flush();
+        mouse_SetHandler(0);
+        LoadTGA(&img, "newarow1.tga");
+        w = img.width * SYSF(int, 0x40) / 800;
+        h = img.height * SYSF(int, 0x44) / 600;
+        arrow = (GImage *)GImage_New();
+        GImage_CreateFrames(arrow, img.data, img.width, img.height, img.height, 0x431, 0x140000);
+        GImage_SetName((int)arrow, ":newarow1.tga");
+        FreeImage(&img);
+        PlayMenuSound((int)FindSoundSet("START_MISSION", (SNDBANK *)g_SoundBank));
+        while (!key_Any()) {
+            x = (int)(sx * 0x2ac);
+            z = (int)(sy * 0x220);
+            tick = GetTickCount();
+            text = MenuText("LoadingText", "LT_Continue");
+            Ghw_BeginScene();
+            Ghw_Clear(0, 3);
+            if (g_Unknown9fb148) {
+                rect[0] = 0;
+                rect[1] = 0;
+                rect[2] = g_ScreenW;
+                rect[3] = g_ScreenH;
+                GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+            }
+            DrawViewText(&g_Viewport, 0x200, 0x2da, 0, text, &g_GameFonts[2],
+                         (tick & 0x200) ? 0xffffffff : 0xffff8080, 2);
+            rect2[2] = x + w;
+            rect2[3] = z + h;
+            rect2[0] = x;
+            rect2[1] = z;
+            GImage_DrawFrame(arrow, rect2, 0xffffffff, 0);
+            Ghw_EndScene();
+            Ghw_Present();
+            sys_Pump();
+            if (SYSF(int, 0x108))
+                break;
+        }
+        Ghw_BeginScene();
+        Ghw_Clear(0, 3);
+        if (g_Unknown9fb148) {
+            rect[2] = g_ScreenW;
+            rect[3] = g_ScreenH;
+            rect[0] = 0;
+            rect[1] = 0;
+            GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+        }
+        Ghw_EndScene();
+        Ghw_Present();
+        GImage_Delete((int)arrow);
+    }
+    if (g_Unknown9fb148) {
+        GImage_Delete(g_Unknown9fb148);
+        g_Unknown9fb148 = 0;
+    }
+    Set9dda30(1);
+    InitStats();
+    mouse_SetHandler((MOUSEHANDLER)MouseHandler489b00);
+    if (!restart)
+        Hook467940();
+    StartCinema(restart);
+    if (restart)
+        Unknown5382e0();
+    StartAllPointEffects();
+    PowerupObjects();
+    FindMarks();
+    ClearRadio();
+    if (full)
+        PrepareRender();
+    VIEWPORTF(6) = 1;
+    if (g_Replay && (g_SvrStatus.SetState(3 - (g_9dae04 != 0)), g_Replay))
+        ServerInitTeams();
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
+        if (obj->used && OBJFIELD(obj, 0x224) != (int)Unknown5382e0 && OBJFIELD(obj, 0x224))
+            ((void (*)(OBJECT *))OBJFIELD(obj, 0x224))(obj);
+    g_SaveCounts[0] = MHF(unsigned char, 0x22b);
+    if (!g_SaveCounts[0])
+        g_SaveCounts[0] = 1;
+    else if (g_SaveCounts[0] > 9)
+        g_SaveCounts[0] = 9;
+    g_SaveCounts[1] = g_SaveCounts[0];
+    Unknown4bd120();
+    if (g_a35884 != -1) {
+        RequestLoadSlot(g_a35884);
+        g_a35884 = -1;
+    }
+    if (g_7fab10 && !g_Multiplayer)
+        SendUnknown30();
+    ReportLoadError();
+    if (g_Replay)
+        ClearServerCounts();
+    g_9fb3d8 = 0;
+}
 
 // 0x4bc7b0: the names of the objects of g_ObjectsB on the map (OBJECT+0xc8,
 // from the section "Overlays"): the flags of the sides (with their
