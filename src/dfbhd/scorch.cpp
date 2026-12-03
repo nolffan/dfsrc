@@ -1138,6 +1138,9 @@ void *mem_HeapRealloc(void *heap, void *p, int size, int unused); // 0x563e60 (n
         }                                                                          \
     }
 
+extern "C" void AddScarTriangle(OBJECT *obj, SCARBLOCK *blk, short *out, int lod, SCARVTX *a, SCARVTX *b,
+                                SCARVTX *c);                 // 0x529250
+
 // 0x529250: the three vertices of a triangle of a scar of obj at the
 // level lod of blk (with their texture coordinates): out gets their
 // indices.

@@ -615,6 +615,8 @@ extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcac
         sy = r_.y / w_ * (float)(CAMI(0x30) - CAMI(0x28));                         \
     }
 
+extern "C" void SeaHorizon(SEAHORIZON *h, int z);          // 0x51ed30
+
 // 0x51ed30: the horizon of the sea at the height z (16.16) on the view:
 // the points far ahead of the eye at that height.
 // near: the x87 order.

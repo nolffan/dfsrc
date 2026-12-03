@@ -426,6 +426,7 @@ void ShowObjective(int i, int win, int show);                // 0x51c6d0
 void DrawDirectives(struct VIEWPORT *view);                  // 0x51c7b0
 void ToggleMarks(void);                                      // 0x51d360
 void ScrollScores(int n);                                    // 0x51dc30
+void DrawGameOverlays(struct VIEWPORT *view);                // 0x51cc20
 void DrawZoneMeter(struct VIEWPORT *view, int x, int y);     // 0x51dc70
 void GetScoreTab(int i, int *a, int *b);                     // 0x51de20
 void FreeScoreIcons(void);                                   // 0x51de40

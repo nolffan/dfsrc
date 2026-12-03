@@ -1151,6 +1151,8 @@ void ShowObjective(int i, int win, int show)
         ShowText(text, -1, 0x3a2);
 }
 
+// DrawGameOverlays (0x51cc20) calls it.
+#pragma auto_inline(off)
 // 0x51c7b0: the box of the directives of the mission.
 void DrawDirectives(VIEWPORT *view)
 {
@@ -1168,6 +1170,7 @@ void DrawDirectives(VIEWPORT *view)
         g_DirectiveTime = strlen(g_Directive) * 4;
     }
 }
+#pragma auto_inline(on)
 
 // 0x51c8a0: the box of the objectives of the mission at x, y: a box for
 // each objective that is shown, with a red cross when it is done.
