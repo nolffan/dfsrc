@@ -54,7 +54,7 @@ void HeliEvent(void);                                    // 0x4338c0 (airweapons
 void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
-void Unknown44bab0(void);                                    // 0x44bab0 (flares.cpp)
+int VehicleIO(struct OBJIO *io);                             // 0x44bab0 (flares.cpp)
 void Unknown455050(void);                                    // 0x455050 (explode.cpp)
 void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
 void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
@@ -135,16 +135,16 @@ MODELFNS g_ItemModelFns[] = {                                // 0x63b190
 
 OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
     { "cmch", { OFN(HeliEvent), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
-    { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(VehicleIO) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
     { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
     { "stng", { OFN(MissileInit), OFN(StngInit), 0, OFN(RoktIO) } },
     { "hlfr", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
     { "arty", { OFN(MissileInit), OFN(ArtyInit), 0, OFN(RoktIO) } },
-    { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "ctrn", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "ctrn", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(VehicleIO) } },
     { "aflr", { OFN(dplay_Nop), OFN(AflrInit), 0, 0 } },
     { "gflr", { OFN(dplay_Nop), OFN(GflrInit), 0, 0 } },
 };
