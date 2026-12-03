@@ -601,6 +601,16 @@ Sources: `src/dfbhd/`.
   animations have points, the blend reads the second point `numbones`
   points after the local variable (stack data), not the local variable.
 
+* `ParseItemDef` (0x464350, `itemdefs.cpp`): the function keeps the
+  address of the definitions (`g_ObjDefs`) when it starts. When "begin"
+  makes the array larger, `fmem_Realloc` can move it, but the name of
+  the new definition is copied into the old array (freed memory). The
+  new definition thus has no name.
+* `ParseItemDef` (0x464350), "addeweap": when the four names are used,
+  the function writes the fifth name at `+0x27c` (over the first
+  identifiers) and its identifier at `+0x28c`. It does not check the end
+  of the table ("soundloop" and "deathfx" do).
+
 * `ParseAmmoDef` (0x40f860, `ammodef.cpp`): with the "debug" level of
   messages, the message "loaded" at the "end" of a definition gives the
   name of the definition after the pointer to the definition is set to 0
