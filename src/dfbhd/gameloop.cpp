@@ -1762,7 +1762,7 @@ void DrawFadeLines(void);                                    // 0x50ace0 (hudmis
 void DrawObjectNames(void);                                  // 0x521760 (render.cpp)
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0 (render.cpp)
 void DrawSunGlare(void);                                     // 0x50f490 (models.cpp)
-void Unknown507d00(void);                                    // 0x507d00
+void DrawMapScreen(void);                                    // 0x507d00
 void DrawClientText(void);                                   // 0x427010 (client.cpp)
 void DrawNetCounts(void);                                    // 0x432350 (netmsg.cpp)
 void DrawGameOverlays(VIEWPORT *view);                       // 0x51cc20 (scores.cpp)
@@ -2037,7 +2037,7 @@ void DrawGameFrame(void)
                     g_Unknown9f36c0 = 0;
             } else {
                 LightingOff();
-                Unknown507d00();
+                DrawMapScreen();
             }
         }
     }

@@ -736,6 +736,280 @@ void PolytrnDrawMap(int *center, float *rect, float scale, int angle, int flat, 
 // A component of a colour towards 255 by t (0..32).
 #define BRIGHTEN(c, i, t) (((unsigned char *)&(c))[i] += (0xff - ((unsigned char *)&(c))[i]) * (t) >> 5)
 
+// The line of the map screen (two vertices): a static local, its
+// destructor at exit is empty (0x508ad0).
+struct HUDLINE {
+    HUDVERT v[2];
+    ~HUDLINE() {}
+};
+
+extern int g_Unknown9f36c0;                                  // 0x9f36c0 (gameloop.cpp): 1 small map, 2 full screen
+extern int g_CompassNorth;                                   // 0xbf6ef4 (hud.cpp)
+extern OBJECT *g_GridObj;                                    // 0xbf6ef8
+extern OBJECT *g_MapObj;                                     // 0xbf01b0
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern char g_bf0058[];                                      // 0xbf0058 (hud.cpp), the HUD block
+#define HUDB(off, type) (*(type *)(g_bf0058 + (off)))
+extern int g_HudOn;                                          // 0xbf6b50 (hud.cpp)
+extern DWORD g_HeightColor;                                  // 0xbf6ed8 (hud.cpp)
+extern "C" void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s); // 0x540de0 (polytrnmp.cpp)
+#define g_CmapScale (((int *)&g_PlayerState.cmapzoom)[1])   // 0x96c400
+
+// 0x507d00: the map screen (g_Unknown9f36c0: 1 a small map at the top
+// left, else the full screen): the terrain, the marks of the map, the
+// players, the marked objects with their letters, the circles of the path
+// objects of the kind 0x1776, the mark of the target and the line to it,
+// the grid of 50 m with its letters and numbers (when north is up or
+// down), and the grid reference of the map object. near: the x87 order of
+// the rectangle of the target (retail loads the memory operand first) and
+// the order of some loads.
+void DrawMapScreen(void)
+{
+    int a0, a1, a2, a3;
+    int s;
+    float rect[4];
+    int w, h;
+    float cx, cy;
+    int r;
+    VECTOR pos;
+    int angle;
+    char letter;
+    HUDMARK *m;
+    int i, j, k, n, gs;
+    OBJECT *obj;
+    DWORD color;
+    int tm, st;
+    int fw, fh;
+    D3DXVECTOR3 p;
+    OBJECT *o;
+    int frame;
+    int sn, cs;
+    float fc, fs, px, py, hf, ex, ey;
+    int d;
+    float f, half, gf;
+    VECTOR a;
+    D3DXVECTOR3 g;
+    char buf[0x20];
+    char text[0x40];
+    float clip[4];
+    D3DVIEWPORT8 vp;
+    D3DVIEWPORT8 old;
+
+    if (!g_MapObj)
+        return;
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    static HUDLINE line;
+    a0 = 0x80;
+    a1 = 0x40;
+    a2 = 0x60;
+    a3 = 0x80;
+    if (g_Unknown9f36c0 == 1) {
+        s = 0x168;
+        ViewPoint(&g_Viewport, &s, &s);
+        if (s < 0x168)
+            s = 0x168;
+        rect[0] = 15.0f;
+        rect[1] = 15.0f;
+        rect[2] = rect[3] = s + 15.0f;
+    } else {
+        a0 = 0xff;
+        rect[0] = 0.0f;
+        rect[1] = 0.0f;
+        rect[2] = (float)g_Viewport.width;
+        a1 = 0x80;
+        rect[3] = (float)g_Viewport.height;
+        a2 = 0xff;
+        a3 = 0xff;
+    }
+    w = 2;
+    h = 10;
+    ViewPoint(&g_Viewport, &w, &h);
+    cx = (rect[2] + rect[0]) * 0.5f;
+    cy = (rect[3] + rect[1]) * 0.5f;
+    r = -w - (int)((rect[2] - rect[0]) * -0.5f);
+    dev->GetViewport(&old);
+    vp.X = (int)rect[0];
+    vp.Y = (int)rect[1];
+    vp.Width = (int)(rect[2] - rect[0]);
+    vp.Height = (int)(rect[3] - rect[1]);
+    vp.MinZ = 0.0f;
+    *(DWORD *)&vp.MaxZ = 0x3f7ffe00;
+    dev->SetViewport(&vp);
+    Ghw_SetClipRect((RECT *)rect);
+    pos = g_MapObj->pos;
+    angle = g_CompassNorth + 0x40000000;
+    PolytrnDrawMap((int *)&pos, rect, g_CmapScale * (1.0f / 65536), angle, 0, (a0 << 24) + 0x606060);
+    DrawMarks((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], angle, a2);
+    DrawMapPlayers((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], angle, 1, a2);
+    FlushHudPrims();
+    fw = 8;
+    fh = 16;
+    ViewPoint(&g_Viewport, &fw, &fh);
+    letter = 'A';
+    m = (HUDMARK *)g_Marks;
+    for (i = 0x200; i; i--, m++) {
+        if (m->id == -1)
+            continue;
+        obj = &g_Objects[m->id];
+        if (!obj || !obj->def || !(OBJ_FIELD(obj->def, unsigned, 0x34) & 0x40000))
+            continue;
+        color = obj->side == 1 ? 0xff6060ff : obj->side == 2 ? 0xffff6060 : 0xff60ff60;
+        tm = (g_Time7c72d0 - 8) & 0x3f;
+        st = GetState1();
+        if (tm > 32)
+            tm = 63 - tm;
+        if (st)
+            tm = 0;
+        if (obj->side == g_PlayerState.player->side) {
+            BRIGHTEN(color, 2, tm);
+            BRIGHTEN(color, 1, tm);
+            BRIGHTEN(color, 0, tm);
+        }
+        sprintf(buf, "%c", letter);
+        MapPoint(&p, &obj->place.pos);
+        p.x -= fw >> 1;
+        p.y -= fh >> 1;
+        DrawFontText2(&g_SmallFont, (int)p.x, (int)p.y, buf, color, 1);
+        letter++;
+    }
+    for (i = 0; i < g_NumPathObjects; i++) {
+        o = &g_PathObjects[i];
+        if (o->used && o->def->kind == 0x1776)
+            DrawObjectCircle(o, (int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], a2);
+    }
+    if (g_HudOn && (!g_HudValue[5] || (g_HudValue[5] & 0x10)) && HUDB(0x171, char)) {
+        float pts[8];
+
+        color = g_HeightColor;
+        frame = 7;
+        SinCos(0xc0000040 - (int)(atan2((double)(HUDB(0x18c, int) - g_PlayerState.player->pos.x), (double)(g_PlayerState.player->pos.y - HUDB(0x190, int))) * -683565275.5764316), &sn, &cs);
+        fc = cs * (1.0f / 0x400000);
+        fs = sn * (-1.0f / 0x400000);
+        px = fc * (r - h) + cx;
+        py = fs * (r - h) + cy;
+        hf = (float)h;
+        MapPoint(&p, (VECTOR *)&HUDB(0x18c, int));
+        ex = p.x - cx;
+        ey = p.y - cy;
+        d = (int)(ex * ex + ey * ey);
+        if (d < (r - h) * (r - h)) {
+            hf *= 0.75f;
+            px = p.x;
+            py = p.y;
+            frame = 1;
+            if (g_Time7c72d0 & 0x20)
+                color = (color & 0xff000000) + ((color >> 1) & 0x7f7f7f);
+        }
+        line.v[0].x = cx;
+        line.v[0].y = cy;
+        line.v[0].z = 0.5f;
+        line.v[0].diffuse = (color | 0xff800000) << 1;
+        line.v[1].x = px;
+        line.v[1].y = py;
+        line.v[1].z = 0.5f;
+        line.v[1].diffuse = (color | 0xff800000) << 1;
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x200000);
+        Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)line.v, 2);
+        pts[6] = px - hf * fc + hf * fs;
+        pts[7] = py - hf * fs - hf * fc;
+        pts[0] = px + (fs + fc) * hf;
+        pts[1] = py + hf * fs - hf * fc;
+        pts[2] = px + hf * fc - hf * fs;
+        pts[3] = py + (fs + fc) * hf;
+        pts[4] = px - hf * fc - hf * fs;
+        pts[5] = py - hf * fs + hf * fc;
+        GImage_DrawScaled(g_HudImage1, (int *)pts, color, frame);
+    }
+    FlushHudPrims();
+    if (g_GridObj) {
+        pos.x = g_GridObj->pos.x / 3276800 * 3276800;
+        pos.y = g_GridObj->pos.y / 3276800 * 3276800;
+    } else {
+        pos.x = 0;
+        pos.y = 0;
+    }
+    line.v[0].diffuse = (a1 << 24) + 0xffff7f;
+    line.v[1].diffuse = (a1 << 24) + 0xffff7f;
+    gs = 0x5a;
+    ViewPoint(&g_Viewport, &gs, &gs);
+    if (gs < 0x5a)
+        gs = 0x5a;
+    f = MapDistance(0x320000);
+    if (!g_CompassNorth) {
+        a.x = (g_PlayerState.player->pos.x / 3276800 - (gs >> 1)) * 3276800;
+        a.y = (g_PlayerState.player->pos.y / 3276800 - (gs >> 1)) * 3276800;
+        a.x -= 0x190000;
+        MapPointRotated(&g, &a, 1.0f, 0.0f);
+        k = (a.y - pos.y) / 3276800 - 1;
+        n = a.x - pos.x;
+        for (j = 0; j < gs; j++) {
+            line.v[0].x = g.x;
+            line.v[0].y = rect[1];
+            line.v[1].x = g.x;
+            line.v[1].y = rect[3];
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)line.v, 2);
+            GridLetters(n, buf);
+            DrawFontText2(&g_GameFonts[2], (int)(g.x + f * 0.5f - 2.0f), (int)rect[1], buf, (a3 << 24) + 0xffff7f, 0);
+            n += 0x320000;
+            g.x += f;
+        }
+        for (j = 0; j < gs; j++) {
+            line.v[0].x = rect[0];
+            line.v[0].y = g.y;
+            line.v[1].x = rect[2];
+            line.v[1].y = g.y;
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)line.v, 2);
+            sprintf(buf, "%d", k);
+            DrawFontText2(&g_GameFonts[2], (int)(rect[0] + 15.0f), (int)(g.y + f * 0.5f - 6.0f), buf, (a3 << 24) + 0xffff7f, 0);
+            k++;
+            g.y -= f;
+        }
+    } else if (g_CompassNorth == 0x80000000) {
+        a.y = (g_PlayerState.player->pos.y / 3276800 - (gs >> 1)) * 3276800;
+        a.x = (g_PlayerState.player->pos.x / 3276800 - (gs >> 1)) * 3276800 - 0x190000;
+        MapPointRotated(&g, &a, -1.0f, 0.0f);
+        k = (a.y - pos.y) / 3276800;
+        n = a.x - pos.x - 0x320000;
+        for (j = 0; j < gs; j++) {
+            line.v[0].x = g.x;
+            line.v[0].y = rect[1];
+            line.v[1].x = g.x;
+            line.v[1].y = rect[3];
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)line.v, 2);
+            GridLetters(n, buf);
+            DrawFontText2(&g_GameFonts[2], (int)(g.x + f * 0.5f - 2.0f), (int)rect[1], buf, (a3 << 24) + 0xffff7f, 0);
+            n += 0x320000;
+            g.x -= f;
+        }
+        for (j = 0; j < gs; j++) {
+            line.v[0].x = rect[0];
+            line.v[0].y = g.y;
+            line.v[1].x = rect[2];
+            line.v[1].y = g.y;
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)line.v, 2);
+            sprintf(buf, "%d", k);
+            DrawFontText2(&g_GameFonts[2], (int)(rect[0] + 15.0f), (int)(g.y + f * 0.5f - 6.0f), buf, (a3 << 24) + 0xffff7f, 0);
+            k++;
+            g.y += f;
+        }
+    }
+    gf = g_MapObj->pos.y * (1.0f / 3276800.0f) - pos.y * (1.0f / 3276800.0f) - 1.0f;
+    GridLetters(g_MapObj->pos.x - pos.x - 0x190000, buf);
+    sprintf(text, "(%s,%d)", buf, (int)(gf > 0.0f ? gf + 1.0f : gf));
+    DrawFontText2(&g_GameFonts[2], (int)(rect[2] - 50.0f), (int)(rect[3] - 25.0f), text, (a3 << 24) + 0xffff7f, 1);
+    dev->SetViewport(&old);
+    clip[0] = 0.0f;
+    clip[1] = 0.0f;
+    clip[2] = (float)g_Viewport.width;
+    clip[3] = (float)g_Viewport.height;
+    Ghw_SetClipRect((RECT *)clip);
+}
+
 // 0x508ae0: the map of the area x1, y1, x2, y2 in its box of the screen:
 // the terrain, the marks of the map, the players, the marked objects with
 // their letters (A, B, ...; with the value of GetState1 for the objects of
@@ -925,6 +1199,240 @@ void DrawGridRef(int x, int y, int color)
     GridLetters((int)((float)(g_MapObj->pos.x - 0x190000) - g.x), letters);
     sprintf(text, "(%s,%d)", letters, (int)(f > 0.0f ? f + 1.0f : f));
     DrawFontText3(&g_SmallFont, x, y, text, color, 1);
+}
+
+// The fan of the disc of the spin map: a static local, its destructor at
+// exit is empty (0x50a000).
+struct HUDFAN {
+    HUDVERT v[34];
+    ~HUDFAN() {}
+};
+
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern char g_bf0058[];                                      // 0xbf0058 (hud.cpp), the HUD block
+#define HUDB(off, type) (*(type *)(g_bf0058 + (off)))
+extern int g_HudOn;                                          // 0xbf6b50 (hud.cpp)
+extern GImage *g_HudImage2;                                  // 0xbf5d10 (hud.cpp)
+extern DWORD g_HeightColor;                                  // 0xbf6ed8 (hud.cpp)
+extern int g_HeightState;                                    // 0xbf6edc (hud.cpp)
+
+// 0x5093e0: the spin map of the HUD in the box x1, y1 .. x2, y2 (the
+// HUDSPINMAP* keys of hudpos.def): with back a dark disc, the map of the
+// terrain turned with the map object, the circles of the path objects of
+// the kind 0x1776, the players, the cross through the centre, the arrow to
+// the waypoint (when the HUD value 14 permits it), the mark of the target
+// (on the map when it is in the disc, else at the edge, flashing), and
+// the mark of the height of the target at the left of the box. near: the
+// x87 order of the arrow and of the rectangle, the registers of the colour
+// and the player.
+void DrawSpinMap(int x1, int y1, int x2, int y2, int back)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    static HUDFAN fan;
+    WORD idx[96] = {
+        0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5,
+        0, 5, 6, 0, 6, 7, 0, 7, 8, 0, 8, 9,
+        0, 9, 10, 0, 10, 11, 0, 11, 12, 0, 12, 13,
+        0, 13, 14, 0, 14, 15, 0, 15, 16, 0, 16, 17,
+        0, 17, 18, 0, 18, 19, 0, 19, 20, 0, 20, 21,
+        0, 21, 22, 0, 22, 23, 0, 23, 24, 0, 24, 25,
+        0, 25, 26, 0, 26, 27, 0, 27, 28, 0, 28, 29,
+        0, 29, 30, 0, 30, 31, 0, 31, 32, 0, 32, 1
+    };
+    float uv[4] = { 0, 0, 0, 0 };
+    VECTOR pos;
+    int yaw;
+    float rect[4];
+    float cx, cy;
+    float scale, r;
+    int w, h, i;
+    int c, s;
+    int angle;
+    float fc, fs, px, py, hc, hs, ax, by, q;
+    float hf, t, ex, ey;
+    int d, frame;
+    OBJECT *o, *pl;
+    DWORD color;
+    float pts[8];
+    float pts2[8];
+    D3DXVECTOR3 p;
+    int box[4];
+    int x, y, dx, dy;
+    float clip[4];
+    D3DVIEWPORT8 vp;
+    D3DVIEWPORT8 old;
+
+    if (!g_MapObj)
+        return;
+    pos = g_MapObj->pos;
+    yaw = g_MapObj->yaw;
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    rect[0] = (float)x1;
+    rect[1] = (float)y1;
+    rect[2] = (float)x2;
+    rect[3] = (float)y2;
+    cx = (rect[2] + rect[0]) * 0.5f;
+    cy = (rect[3] + rect[1]) * 0.5f;
+    dev->GetViewport(&old);
+    vp.X = x1;
+    vp.Y = y1;
+    vp.Width = x2 - x1;
+    vp.Height = y2 - y1;
+    vp.MinZ = 0.0f;
+    *(DWORD *)&vp.MaxZ = 0x3f7ffe00;
+    dev->SetViewport(&vp);
+    Ghw_SetClipRect((RECT *)rect);
+    w = 2;
+    h = 10;
+    ViewPoint(&g_Viewport, &w, &h);
+    scale = g_PlayerState.cmapzoom / ((x2 - x1) * 400.0f);
+    r = (rect[2] - rect[0]) * 0.5f - w;
+    if (back) {
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x600000);
+        Ghw_SetColor(GColor(0));
+        Ghw_SetZ(0.1f);
+        Ghw_DrawRect(uv, rect);
+        fan.v[0].x = cx;
+        fan.v[0].y = cy;
+        *(DWORD *)&fan.v[0].z = 0x3f7fffbd;
+        fan.v[0].rhw = 1.0f;
+        fan.v[0].diffuse = 0;
+        for (i = 1, angle = 0; i < 34; i++, angle += 0x8000000) {
+            SinCos(angle, &s, &c);
+            fan.v[i].x = c * r * (1.0f / 0x400000) + cx;
+            fan.v[i].y = s * r * (1.0f / 0x400000) + cy;
+            *(DWORD *)&fan.v[i].z = 0x3f7fffbd;
+            fan.v[i].rhw = 1.0f;
+            fan.v[i].diffuse = 0;
+        }
+        Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)fan.v, 33, idx, 96);
+    }
+    rect[0] = w + rect[0];
+    rect[1] = w + rect[1];
+    rect[2] -= w;
+    rect[3] -= w;
+    PolytrnDrawMap((int *)&pos, rect, scale, yaw, 1, 0xd0606060);
+    if (g_HudImage1) {
+        DrawMarks((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], yaw, 0xff);
+        for (i = 0; i < g_NumPathObjects; i++) {
+            o = &g_PathObjects[i];
+            if (o->used && o->def->kind == 0x1776)
+                DrawObjectCircle(o, x1, y1, x2, y2, 0xff);
+        }
+        DrawMapPlayers((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], yaw, 0, 0xff);
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+        fan.v[0].x = cx - r;
+        fan.v[0].y = cy;
+        fan.v[0].diffuse = 0x40ffffff;
+        fan.v[1].x = r + cx;
+        fan.v[1].y = cy;
+        fan.v[1].diffuse = 0x40ffffff;
+        fan.v[2].x = cx;
+        fan.v[2].y = cy - r;
+        fan.v[2].diffuse = 0x40ffffff;
+        fan.v[3].x = cx;
+        fan.v[3].y = r + cy;
+        fan.v[3].diffuse = 0x40ffffff;
+        Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)fan.v, 4);
+        if ((!g_HudValue[14] || (g_HudValue[14] & 0x10)) && HUDB(0x10, int)) {
+            pl = g_PlayerState.player;
+            SinCos((int)(atan2((double)(HUDB(0x180, int) - pl->pos.x), (double)(pl->pos.y - HUDB(0x184, int))) * 683565275.5764316) - pl->yaw, &s, &c);
+            fc = c * (1.0f / 0x400000);
+            fs = s * (-1.0f / 0x400000);
+            px = fc * (r - h) + cx;
+            py = fs * (r - h) + cy;
+            hc = h * fc;
+            ax = px - hc;
+            hs = h * fs;
+            pts[6] = ax + hs;
+            by = py - hs;
+            pts[7] = by - hc;
+            q = (fc + fs) * h;
+            pts[0] = px + q;
+            pts[1] = py + hs - hc;
+            pts[2] = px + hc - hs;
+            pts[3] = py + q;
+            pts[4] = ax - hs;
+            pts[5] = by + hc;
+            GImage_DrawScaled(g_HudImage1, (int *)pts, 0xff808000, 7);
+        }
+        if (g_HudOn && (!g_HudValue[5] || (g_HudValue[5] & 0x10)) && HUDB(0x171, char)) {
+            pl = g_PlayerState.player;
+            color = g_HeightColor;
+            frame = 7;
+            SinCos((int)(atan2((double)(HUDB(0x18c, int) - pl->pos.x), (double)(pl->pos.y - HUDB(0x190, int))) * 683565275.5764316) - pl->yaw, &s, &c);
+            fc = c * (1.0f / 0x400000);
+            fs = s * (-1.0f / 0x400000);
+            px = fc * (r - h) + cx;
+            py = fs * (r - h) + cy;
+            hf = (float)h;
+            MapPoint(&p, (VECTOR *)&HUDB(0x18c, int));
+            ex = p.x - cx;
+            ey = p.y - cy;
+            t = r - h;
+            d = (int)(ex * ex + ey * ey);
+            if (d < t * t) {
+                hf *= 0.75f;
+                px = p.x;
+                py = p.y;
+                frame = 1;
+                if (g_Time7c72d0 & 0x20)
+                    color = (color & 0xff000000) + ((color >> 1) & 0x7f7f7f);
+            }
+            fan.v[0].x = cx;
+            fan.v[0].y = cy;
+            fan.v[0].z = 0.5f;
+            fan.v[0].diffuse = (color | 0xff800000) << 1;
+            fan.v[1].x = px;
+            fan.v[1].y = py;
+            fan.v[1].z = 0.5f;
+            fan.v[1].diffuse = (color | 0xff800000) << 1;
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x200000);
+            Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)fan.v, 2);
+            hc = hf * fc;
+            ax = px - hc;
+            hs = hf * fs;
+            pts2[6] = ax + hs;
+            by = py - hs;
+            pts2[7] = by - hc;
+            q = (fs + fc) * hf;
+            pts2[0] = px + q;
+            pts2[1] = hs + py - hc;
+            pts2[2] = hc + px - hs;
+            pts2[3] = py + q;
+            pts2[4] = ax - hs;
+            pts2[5] = by + hc;
+            GImage_DrawScaled(g_HudImage1, (int *)pts2, color, frame);
+        }
+    }
+    FlushHudPrims();
+    clip[0] = 0.0f;
+    clip[1] = 0.0f;
+    clip[2] = (float)g_Viewport.width;
+    clip[3] = (float)g_Viewport.height;
+    Ghw_SetClipRect((RECT *)clip);
+    dev->SetViewport(&old);
+    if (g_HudOn && HUDB(0x171, char)) {
+        x = x1 - ((x2 - x1) >> 5);
+        y = (y1 + y2) >> 1;
+        w = 10;
+        h = 10;
+        dx = 0;
+        dy = 8;
+        ViewPoint(&g_Viewport, &w, &h);
+        ViewPoint(&g_Viewport, &dx, &dy);
+        if (g_HeightState == 0)
+            y -= dy;
+        else if (g_HeightState == 1)
+            y += dy;
+        box[0] = x - w * 2;
+        box[1] = y - h;
+        box[2] = x;
+        box[3] = y + h;
+        GImage_DrawFrame(g_HudImage2, box, g_HeightColor, g_HeightState);
+    }
 }
 
 extern "C" void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color); // 0x502a60

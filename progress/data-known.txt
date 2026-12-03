@@ -80,15 +80,9 @@ dfbhd.exe	retail	// joining your game server.\r\n
 dfbhd.exe	retail	// that you, as a game server host, chose to exclude from\r\n
 dfbhd.exe	retail	// the BAN and UNBAN commands on the ~ command line in the game.\r\n
 dfbhd.exe	retail	0123456789abcdefABCDEF
-dfbhd.exe	retail	1STPTARGETNAMEX
-dfbhd.exe	retail	1STPTARGETNAMEY
 dfbhd.exe	retail	:Jan:January:Feb:February:Mar:March:Apr:April:May:May:Jun:June:Jul:July:Aug:August:Sep:September:Oct:October:Nov:November:Dec:December
 dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday
 dfbhd.exe	retail	AGGRESSIVE
-dfbhd.exe	retail	AHZBACK
-dfbhd.exe	retail	AHZFRONT
-dfbhd.exe	retail	AMMOCOUNTX
-dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Attached
 dfbhd.exe	retail	BACKUP_DIR
@@ -168,105 +162,6 @@ dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
 dfbhd.exe	retail	GameOver
 dfbhd.exe	retail	HAPPY
-dfbhd.exe	retail	HUDAGLBRX
-dfbhd.exe	retail	HUDAGLLEN
-dfbhd.exe	retail	HUDAGLRADIUS
-dfbhd.exe	retail	HUDAGLTLX
-dfbhd.exe	retail	HUDAGLY
-dfbhd.exe	retail	HUDBINOCSRANGEXY
-dfbhd.exe	retail	HUDBayX
-dfbhd.exe	retail	HUDBayY
-dfbhd.exe	retail	HUDCHATTEXT
-dfbhd.exe	retail	HUDCHLINE
-dfbhd.exe	retail	HUDCLIPDX
-dfbhd.exe	retail	HUDCLIPDY
-dfbhd.exe	retail	HUDCTR
-dfbhd.exe	retail	HUDDECLUT_ALTGRP
-dfbhd.exe	retail	HUDDECLUT_CFGDISP
-dfbhd.exe	retail	HUDDECLUT_CKPTCOND
-dfbhd.exe	retail	HUDDECLUT_CLOCK
-dfbhd.exe	retail	HUDDECLUT_CTAPE
-dfbhd.exe	retail	HUDDECLUT_DMGBAR
-dfbhd.exe	retail	HUDDECLUT_FARPIND
-dfbhd.exe	retail	HUDDECLUT_FARPINFO
-dfbhd.exe	retail	HUDDECLUT_HOLEINGRND
-dfbhd.exe	retail	HUDDECLUT_LOLLIS
-dfbhd.exe	retail	HUDDECLUT_MSNTITLE
-dfbhd.exe	retail	HUDDECLUT_PWRBAR
-dfbhd.exe	retail	HUDDECLUT_SPEED
-dfbhd.exe	retail	HUDDECLUT_SPINMAP
-dfbhd.exe	retail	HUDDECLUT_TARGDMGDISP
-dfbhd.exe	retail	HUDDECLUT_TEAMID
-dfbhd.exe	retail	HUDDECLUT_TMODE
-dfbhd.exe	retail	HUDDECLUT_TRGTCNT
-dfbhd.exe	retail	HUDDECLUT_TRQIND
-dfbhd.exe	retail	HUDDECLUT_VELVECT
-dfbhd.exe	retail	HUDDECLUT_WAYPOINT
-dfbhd.exe	retail	HUDDECLUT_WPNGRP
-dfbhd.exe	retail	HUDDECLUT_XHAIRS
-dfbhd.exe	retail	HUDFARPINFOX
-dfbhd.exe	retail	HUDFARPINFOY
-dfbhd.exe	retail	HUDFLAGCARRIER
-dfbhd.exe	retail	HUDGSXPOS
-dfbhd.exe	retail	HUDGSYPOS
-dfbhd.exe	retail	HUDGearX
-dfbhd.exe	retail	HUDGearY
-dfbhd.exe	retail	HUDHDTFOV
-dfbhd.exe	retail	HUDHDTY1
-dfbhd.exe	retail	HUDHDTY2
-dfbhd.exe	retail	HUDHLTHX
-dfbhd.exe	retail	HUDHLTHXS
-dfbhd.exe	retail	HUDHLTHY
-dfbhd.exe	retail	HUDHLTHYS
-dfbhd.exe	retail	HUDLANDWIDTH
-dfbhd.exe	retail	HUDLANDX
-dfbhd.exe	retail	HUDLANDY
-dfbhd.exe	retail	HUDLMODEX
-dfbhd.exe	retail	HUDLMODEY
-dfbhd.exe	retail	HUDPINGRIGHT
-dfbhd.exe	retail	HUDPINGX
-dfbhd.exe	retail	HUDPINGY
-dfbhd.exe	retail	HUDPWRX
-dfbhd.exe	retail	HUDPWRXS
-dfbhd.exe	retail	HUDPWRY
-dfbhd.exe	retail	HUDPWRYS
-dfbhd.exe	retail	HUDROCLEN
-dfbhd.exe	retail	HUDSCOPEMAGXY
-dfbhd.exe	retail	HUDSCOPERANGEXY
-dfbhd.exe	retail	HUDSCOPEZEROXY
-dfbhd.exe	retail	HUDSPINMAPX1
-dfbhd.exe	retail	HUDSPINMAPX2
-dfbhd.exe	retail	HUDSPINMAPY1
-dfbhd.exe	retail	HUDSPINMAPY2
-dfbhd.exe	retail	HUDSTANCE
-dfbhd.exe	retail	HUDSTANCEPOS
-dfbhd.exe	retail	HUDSTATEDX
-dfbhd.exe	retail	HUDSTATEDY
-dfbhd.exe	retail	HUDSYSTEXT
-dfbhd.exe	retail	HUDTARGETCAMX1
-dfbhd.exe	retail	HUDTARGETCAMX2
-dfbhd.exe	retail	HUDTARGETCAMY1
-dfbhd.exe	retail	HUDTARGETCAMY2
-dfbhd.exe	retail	HUDTEAMXY
-dfbhd.exe	retail	HUDTI
-dfbhd.exe	retail	HUDTIBY
-dfbhd.exe	retail	HUDTIMECLOCK
-dfbhd.exe	retail	HUDTITLEX
-dfbhd.exe	retail	HUDTITLEY
-dfbhd.exe	retail	HUDTITY
-dfbhd.exe	retail	HUDTMODEX
-dfbhd.exe	retail	HUDTMODEY
-dfbhd.exe	retail	HUDTargetsX
-dfbhd.exe	retail	HUDTargetsY
-dfbhd.exe	retail	HUDVVLEN
-dfbhd.exe	retail	HUDVVR
-dfbhd.exe	retail	HUDVVX
-dfbhd.exe	retail	HUDVVY
-dfbhd.exe	retail	HUDWIPX
-dfbhd.exe	retail	HUDWPC
-dfbhd.exe	retail	HUDWPDX
-dfbhd.exe	retail	HUDWPDY
-dfbhd.exe	retail	HUDWPNICON
 dfbhd.exe	retail	IMAGEFADE
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
@@ -355,7 +250,6 @@ dfbhd.exe	retail	SquadSSN
 dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Starting MN2 Parse\n
-dfbhd.exe	retail	Stateplate
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
@@ -389,16 +283,12 @@ dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
 dfbhd.exe	retail	bad allocation
-dfbhd.exe	retail	basealphavalue
-dfbhd.exe	retail	cargopos
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	false
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	health
-dfbhd.exe	retail	highalphavalue
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetMetaValue
@@ -413,15 +303,7 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	ldo_artillery
-dfbhd.exe	retail	ldo_cannon
-dfbhd.exe	retail	ldo_efamsempty
-dfbhd.exe	retail	ldo_flares
-dfbhd.exe	retail	ldo_hellfire
-dfbhd.exe	retail	ldo_hydra
-dfbhd.exe	retail	ldo_stinger
 dfbhd.exe	retail	lehcpzE
-dfbhd.exe	retail	mapcoords
 dfbhd.exe	retail	mcia0HC
 dfbhd.exe	retail	missing locale facet
 dfbhd.exe	retail	no menu
@@ -434,12 +316,7 @@ dfbhd.exe	retail	ptl\\*.ptg
 dfbhd.exe	retail	ptl\\*.ptl
 dfbhd.exe	retail	ptl\\*.ptu
 dfbhd.exe	retail	result
-dfbhd.exe	retail	roomtkpos
-dfbhd.exe	retail	roomtktxtpos
 dfbhd.exe	retail	seatbelt
-dfbhd.exe	retail	stancecolor_bad
-dfbhd.exe	retail	stancecolor_good
-dfbhd.exe	retail	stancecolor_middle
 dfbhd.exe	retail	startup
 dfbhd.exe	retail	ticks
 dfbhd.exe	retail	vidtest.txt
