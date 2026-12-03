@@ -18,8 +18,8 @@ void UnmuteSounds(void);                                     // 0x4bec50 (dbf.cp
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230 (tokfile.cpp)
 void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfile.cpp)
 void DeleteSceneActors(void);                                // 0x41a810 (actor.cpp)
-int CinemaToken(TOKENS *tokens, int line);                   // 0x4ed9d0
 }
+int CinemaToken(TOKENS *tokens, int line);                   // 0x4ed9d0 (C++: its new expressions have unwind states)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern unsigned char g_Unknown71816c;                        // 0x71816c
 extern int g_Unknown95bb14;                                  // 0x95bb14
@@ -317,48 +317,6 @@ int CinemaKey(int key)
     return 0;
 }
 
-// 0x4f03f0: the actor goes into the list, which is sorted by time.
-CActor::CActor()
-{
-    CActor *a;
-
-    scene = 0;
-    flags = 0;
-    if (!g_Actors) {
-        g_NumActors = 1;
-        prev = 0;
-        next = 0;
-        g_CinemaFile = 0;
-        g_Actors = this;
-        g_LastActor = this;
-        return;
-    }
-    g_NumActors++;
-    if (time < g_Actors->time) {
-        prev = 0;
-        next = g_Actors;
-        g_Actors->prev = this;
-        g_Actors = this;
-        return;
-    }
-    if (time >= g_LastActor->time) {
-        prev = g_LastActor;
-        next = 0;
-        g_LastActor->next = this;
-        g_LastActor = this;
-        return;
-    }
-    for (a = g_Actors; a->next; a = a->next) {
-        if (time < a->next->time) {
-            prev = a;
-            next = a->next;
-            a->next->prev = this;
-            a->next = this;
-            return;
-        }
-    }
-}
-
 // 0x4f04b0
 CActor::~CActor()
 {
@@ -409,6 +367,7 @@ CINEFLAG g_CinemaFlags[] = {                                 // 0x64a0a8
     { "RENDER_LAST", 1 },
     { 0, 0xffffffff },
 };
+int g_CineType = -1;                                         // 0x64a0b8, the actor between BEGIN and END
 
 // 0x4f0630
 void CActor::SaveFlags()
@@ -984,14 +943,14 @@ public:
     CINECAMERA from;                            // +0x09c
     CINECAMERA to;                              // +0x0f4
     CINECAMERA cur;                             // +0x14c
-    int unknown1a4;                             // +0x1a4
-    int unknown1a8;                             // +0x1a8
-    int unknown1ac;                             // +0x1ac
+    int unknown1a4;                             // +0x1a4, FOV
+    int unknown1a8;                             // +0x1a8, CURVE_TYPE
+    float unknown1ac;                           // +0x1ac, CURVE_PARAM
     int skip;                                   // +0x1b0, the frames before the start of the scene
     int unknown1b4;                             // +0x1b4
     int unknown1b8;                             // +0x1b8
     CCameraMove(int time, int length, int camera, CINECAMERA *from, CINECAMERA *to,
-                int a, int b, int c, char *name1, char *name2, int flags); // 0x4f15f0
+                int a, int b, float c, CAMSPEC *name1, CAMSPEC *name2, int flags); // 0x4f15f0
     void Load() {}
     void Start() {}
     void Update();                                               // 0x4f19a0
@@ -1006,7 +965,7 @@ public:
 // 0x4f15f0: a move that starts before the scene starts at 0 with the
 // frames before it in skip.
 CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CINECAMERA *to,
-                         int a, int b, int c, char *name1, char *name2, int flags)
+                         int a, int b, float c, CAMSPEC *name1, CAMSPEC *name2, int flags)
 {
     this->flags = flags;
     this->time = time;
@@ -1696,6 +1655,12 @@ void CCineEdit::Draw()
 // CHAPTERMARKER (vtable 0x611978)
 class CChapterMarker : public CActor {
 public:
+    CChapterMarker(int time, int length)
+    {
+        flags = 0;
+        this->time = time;
+        this->length = length;
+    }
     void Save();                                                 // 0x4f2ab0
     void Load() {}                              // (folded into 0x5382e0)
     void Start() {}
@@ -1718,47 +1683,6 @@ void CChapterMarker::Save()
     fprintf(g_CinemaFile, "END\n\n");
 }
 
-#pragma auto_inline(off)
-// 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
-// inlines ~CActor into the delete loop, retail calls it here (and inlines
-// it into FreeCinema).
-void ShowCinemaImage(char *file)
-{
-    CActor *a;
-    CImageFade *f;
-
-    g_CinemaMode = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Free();
-    while (g_Actors)
-        delete g_Actors;
-    FreeCinemaFont(&g_CinemaFonts[0]);
-    g_CinemaName[0] = 0;
-    g_CinemaCamera = 0;
-    f = new CImageFade(0, 0x5d, file, 2, 0);
-    f->scene = 1;
-    g_Unknownb5ab40 = g_CinemaCamera;
-    g_Unknownb5b394 = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Load();
-}
-#pragma auto_inline(on)
-
-// 0x4f0eb0: the scene of the loading screen: loadscrn.pcx fades out,
-// with the bars of the letterbox in and out.
-void AddLoadScreen(void)
-{
-    CActor *a;
-
-    a = new CImageFade(0, 0x5d, "loadscrn.pcx", 2, 0x17);
-    a->scene = 1;
-    a = new CLetterbox(0, 0x3e, 1);
-    a->scene = 1;
-    CinemaTimes();
-    a = new CLetterbox(g_CinemaEnd, 0x3e, 2);
-    a->scene = 1;
-}
-
 extern "C" {
 void ClearDialogQueue(void);                                 // 0x442c70 (dialog.h)
 void Unknown4bd7a0(void);                                    // 0x4bd7a0 (dbf.cpp)
@@ -1767,44 +1691,6 @@ void HideOverlays(void);                                     // 0x464310 (pilot.
 extern int g_9f3710;                                         // 0x9f3710
 int g_Unknownb5a474;                                         // 0xb5a474
 int g_Unknownb5b8e0;                                         // 0xb5b8e0
-
-// 0x4f2b20: the scene of the end of a mission: the scene that runs is
-// freed, the letterbox comes in and the first camera is cut to. near: as
-// in ShowCinemaImage, ours inlines ~CActor into the delete loop, retail
-// calls it.
-void StartEpilogue(void)
-{
-    CActor *a;
-
-    g_9f3710 = 1;
-    ClearDialogQueue();
-    Unknown4bd7a0();
-    g_CinemaMode = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Free();
-    while (g_Actors)
-        delete g_Actors;
-    FreeCinemaFont(&g_CinemaFonts[0]);
-    g_CinemaName[0] = 0;
-    g_CinemaTime = -1;
-    g_CinemaCamera = g_Unknownb5ab40;
-    g_CinemaCamera2 = 0;
-    g_Unknownb5b36c = 0;
-    g_Unknownb5a998 = 0;
-    g_Unknownb5b044 = 0;
-    SetCinemaColors();
-    new CLetterbox(0, 100, 1);
-    new CEditFade(0, 1, 0, 0);
-    g_CinemaOn = 1;
-    g_Unknownb5b90c = 0;
-    g_Unknownb5b394 = 0;
-    for (a = g_Actors; a; a = a->next)
-        a->Load();
-    g_CinemaMode = 2;
-    g_Unknownb5b8e0 = 0;
-    g_Unknownb5a474 = 0;
-    HideOverlays();
-}
 
 struct GAMESTATS;
 extern GAMESTATS g_Stats;                                    // 0x9eaa30 (items.cpp)
@@ -1825,72 +1711,6 @@ void ScoreSlot(int a, int b);                                // 0x519460 (scores
 }
 CActor *g_EpilogFade;                                        // 0xb5b878
 char g_EpilogSlots[8][0x80];                                 // 0xb5abc8, the texts of the save slots (to 0xb5afc8)
-
-// 0x4f2cd0: the stages of the end of a mission: 1: when the letterbox is in,
-// a white flash, the picture bhd_Epl2.tga and the texts (the name of the
-// player, the save slots, the keys); 2: the fade of the scene; the game
-// ends after 0x48a8 frames. near: retail keeps the zero in esi and the
-// time in edi (ours the reverse).
-void UpdateEpilogue(void)
-{
-    int y;
-    int n;
-    int i;
-    char *slot;
-    int t;
-
-    y = 0xe6;
-    switch (g_Unknownb5b8e0) {
-    case 0:
-        g_Unknownb5b8e0 = 1;
-        break;
-    case 1:
-        if (!g_Unknownb5b87c)
-            break;
-        t = g_CinemaTime + 0xf9;
-        g_Unknown7c72c0 = 1;
-        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 1, 0, 1, 0xffffff);
-        g_EpilogFade->Load();
-        t += 0x20;
-        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 2, 0, 1, 0xffffff);
-        g_EpilogFade->Load();
-        g_EpilogFade = new CImageFade(t, 0x367e0, "bhd_Epl2.tga", 3, 0);
-        g_EpilogFade->Load();
-        new CTextFade(t, 0x367e0, "CineText", MenuText("Overlays", "STROVER2"), 0, 0x78, -2, 100,
-                      0x8c, 0x400, 100, 1);
-        if (g_StatsName[0])
-            new CTextFade(t, 0x367e0, g_StatsName, 0.0f, 160.0f, -2, 0x8c, 0x8c, 1024.0f, 100.0f, 1);
-        n = CountSavedGames();
-        if (n) {
-            slot = g_EpilogSlots[0];
-            for (i = 1; i <= (int)g_SaveCount.max; i++) {
-                ScoreSlot(i, (int)slot);
-                t += 0x20;
-                new CTextFade(t, 0x367e0, "CineText", slot, 0, y, -2, 0x8c, 0x8c, 0x400, 100, 1);
-                y += 0x20;
-                slot += 0x80;
-            }
-        }
-        t += 0x7c;
-        new CTextFade(t, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO"), 0, 600, -2,
-                      0x8c, 0x8c, 0x400, 100, 1);
-        if (n)
-            new CTextFade(t + 0x3e, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO2"), 0,
-                          0x278, -2, 0x8c, 0x8c, 0x400, 100, 1);
-        g_Unknownb5b8e0++;
-        ClearDialogQueue();
-        Unknown4bd7a0();
-        break;
-    case 2:
-        g_Unknownb5ba70 -= 0.01f;
-        g_Unknownb5a474++;
-        if (g_Unknownb5ba70 < 0.0f)
-            g_Unknownb5afc8 = 0;
-        if (g_Unknownb5a474 > 0x48a8)
-            g_GameState = 1;
-        break;
-    }
-}
 
 extern "C" int file_ExistsEx(char *name);                    // 0x564200 (nlib.h)
 int g_CinemaLast;                                            // 0xb5b884, the last frame of the scene
@@ -2029,9 +1849,8 @@ int MissionRating(void);                                     // 0x416eb0 (items.
 // flies to the target point (the second camera); 3: he turns to it and
 // the screen goes white near it; 4: the picture bhd_Epil.tga and the
 // statistics of the mission (CCineEdit); 5: the fade, then the game ends.
-// (The rows 0x4ef9e1, 0x4efd52 and 0x4f010a are inside it.) near: retail
-// has unwind states for its new expressions: there the constructor of
-// CActor (0x4f03f0) comes after this function; our file defines it first.
+// (The rows 0x4ef9e1, 0x4efd52 and 0x4f010a are inside it.) near: the
+// registers of the two distances (the size is retail's).
 void Unknown4ef9b0(void)
 {
     OBJECT *pl;
@@ -2146,3 +1965,581 @@ void Unknown4ef9b0(void)
     }
 }
 
+
+// The parser of the scripts: what a block BEGIN <type> .. END gives to the
+// constructor of its actor.
+int g_CineStart;                                             // 0xb5ba7c, TICKS_START
+int g_CineLength;                                            // 0xb5ba80, TICKS_DURATION
+unsigned int g_CineFlags;                                    // 0xb5ba84, FLAGS
+int g_CineArgA;                                              // 0xb5b864, the kind, the camera, the font
+int g_CineArgB;                                              // 0xb5b398, the source, the second camera, FOV, FADEIN_TICKS
+int g_CineArgC;                                              // 0xb5a590, PAUSETICKS, CURVE_TYPE, FADEOUT_TICKS
+float g_CineCurve;                                           // 0xb5b368, CURVE_PARAM
+int g_CineX;                                                 // 0xb5a580
+int g_CineY;                                                 // 0xb5a584
+int g_CineW;                                                 // 0xb5a588
+int g_CineH;                                                 // 0xb5a58c
+DWORD g_CineColor;                                           // 0xb5afcc, RGB
+char g_CineText[0x400];                                      // 0xb5a598, FILENAME, TTID
+extern char g_CinemaBackupDir[];                             // 0x71850c (actor.cpp's .bss)
+extern CINEFLAG g_EditorFlags[];                             // 0x623150 (actor.cpp's .data): Show_Ticks, Use_System_Events
+#define g_EditorFlagBits (*(int *)&g_Unknown71816c)          // 0x71816c
+extern "C" OBJECT *FindObjectById(int id);                   // 0x43c040 (savegame.cpp)
+
+// The static places of the parser have an empty destructor.
+struct CINECAMERAS : CINECAMERA {
+    ~CINECAMERAS() {}
+};
+struct CAMSPECS : CAMSPEC {
+    ~CAMSPECS() {}
+};
+
+// 0x4ed9d0: one line of a script (ParseFile). BEGIN <type> starts an
+// actor, the lines after it set its values, END makes it. Not 0 stops the
+// parse (END of MOVEOBJECT: a retail bug).
+// near (40 bytes more): the tail merges. Retail keeps the copies of case 1
+// (FADESTAY, FILENAME) and the other cases jump to them; ours keeps the
+// last copies (case 3, case 7).
+int CinemaToken(TOKENS *tokens, int line)
+{
+    static CINECAMERAS from;                                 // 0xb5b408, CBEGIN
+    static CINECAMERAS to;                                   // 0xb5afd0, CEND
+    static CAMSPECS spec1;                                   // 0xb5a9a0, CBEGIN_COM
+    static CAMSPECS spec2;                                   // 0xb5b3a0, CEND_COM
+    int i, j;
+    unsigned char r, g, b;
+
+    if (!tokens)
+        return 0;
+    if (!_stricmp(tokens->token[0], "BACKUP_DIR")) {
+        strcpy(g_CinemaBackupDir, tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "EDITOR_FLAGS")) {
+        for (i = 1; i < 30; i++) {
+            if (!*tokens->token[i])
+                return 0;
+            for (j = 0; g_EditorFlags[j].name; j++) {
+                if (!_stricmp(tokens->token[i], g_EditorFlags[j].name))
+                    g_EditorFlagBits |= g_EditorFlags[j].bit;
+            }
+        }
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "PRIMARYCAMERA_INDEX")) {
+        if (!_stricmp(tokens->token[1], "CAMERA0")) {
+            g_CinemaCamera = 0;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "CAMERA1")) {
+            g_CinemaCamera = 1;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "CAMERA2")) {
+            g_CinemaCamera = 2;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "CAMERA3")) {
+            g_CinemaCamera = 3;
+            return 0;
+        }
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "BEGIN")) {
+        if (!_stricmp(tokens->token[1], "CHAPTERMARKER")) {
+            g_CineType = 6;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "EDITFADE")) {
+            g_CineType = 4;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "IMAGEFADE")) {
+            g_CineType = 1;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "LETTERBOX")) {
+            g_CineType = 2;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "MOVECAMERA")) {
+            memset(&spec1, 0, sizeof(CAMSPEC));
+            memset(&spec2, 0, sizeof(CAMSPEC));
+            g_CineType = 3;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "MOVEOBJECT")) {
+            g_CineType = 12;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "TELETYPE")) {
+            g_CineType = 5;
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "TEXTFADE")) {
+            g_CineType = 7;
+            return 0;
+        }
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "END")) {
+        switch (g_CineType) {
+        case 1:
+            new CImageFade(g_CineStart, g_CineLength, g_CineText, g_CineArgA, g_CineArgC, g_CineArgB,
+                           g_CineColor);
+            break;
+        case 2:
+            new CLetterbox(g_CineStart, g_CineLength, g_CineArgA);
+            break;
+        case 3:
+            new CCameraMove(g_CineStart - 0x30, g_CineLength, g_CineArgA, &from, &to, g_CineArgB,
+                            g_CineArgC, g_CineCurve, &spec1, &spec2, 0);
+            break;
+        case 4:
+            new CEditFade(g_CineStart, g_CineLength, g_CineArgA, g_CineArgB);
+            break;
+        case 5:
+            new CTeletype(g_CineStart, g_CineLength, g_CineText, g_CineX, g_CineY, g_CineArgA, 0);
+            break;
+        case 6:
+            new CChapterMarker(g_CineStart, g_CineStart + 0x1f);
+            break;
+        case 7:
+            new CTextFade(g_CineStart, g_CineLength, "CineText", g_CineText, g_CineX, g_CineY,
+                          g_CineArgA, g_CineArgB, g_CineArgC, g_CineW, g_CineH, g_CineFlags);
+            break;
+        default:
+            return 1;
+        }
+        g_CineStart = 0;
+        g_CineLength = 0;
+        g_CineType = -1;
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "TICKS_START")) {
+        g_CineStart = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "TICKS_DURATION")) {
+        g_CineLength = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(tokens->token[0], "FLAGS")) {
+        for (i = 1; i < tokens->count; i++) {
+            for (j = 0; g_CinemaFlags[j].name; j++) {
+                if (!_stricmp(tokens->token[i], g_CinemaFlags[j].name))
+                    g_CineFlags |= g_CinemaFlags[j].bit;
+            }
+        }
+        return 0;
+    }
+    switch (g_CineType) {
+    case 4:
+        if (!_stricmp(tokens->token[0], "CINDEX") || !_stricmp(tokens->token[0], "CINDEX_BEGIN")) {
+            if (!_stricmp(tokens->token[1], "CAMERA0")) {
+                g_CineArgA = 0;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA1")) {
+                g_CineArgA = 1;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA2")) {
+                g_CineArgA = 2;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA3")) {
+                g_CineArgA = 3;
+                return 0;
+            }
+        } else if (!_stricmp(tokens->token[0], "CINDEX_END")) {
+            if (!_stricmp(tokens->token[1], "CAMERA0")) {
+                g_CineArgB = 0;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA1")) {
+                g_CineArgB = 1;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA2")) {
+                g_CineArgB = 2;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA3")) {
+                g_CineArgB = 3;
+                return 0;
+            }
+        }
+        break;
+    case 1:
+        if (!_stricmp(tokens->token[0], "FILENAME")) {
+            strcpy(g_CineText, tokens->token[1]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "FADETYPE")) {
+            if (!_stricmp(tokens->token[1], "FADEIN")) {
+                g_CineArgA = 1;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "FADEOUT")) {
+                g_CineArgA = 2;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "FADESTAY")) {
+                g_CineArgA = 3;
+                return 0;
+            }
+        } else if (!_stricmp(tokens->token[0], "FADESOURCE")) {
+            if (!_stricmp(tokens->token[1], "IMAGE")) {
+                g_CineArgB = 0;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "RGB")) {
+                g_CineArgB = 1;
+                return 0;
+            }
+        } else if (!_stricmp(tokens->token[0], "RGB")) {
+            r = atoi(tokens->token[1]);
+            g = atoi(tokens->token[2]);
+            b = atoi(tokens->token[3]);
+            g_CineColor = 0xff000000 + (r << 16) + (g << 8) + b;
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "PAUSETICKS")) {
+            g_CineArgC = atoi(tokens->token[1]);
+        }
+        break;
+    case 2:
+        if (!_stricmp(tokens->token[0], "FADETYPE")) {
+            if (!_stricmp(tokens->token[1], "FADEIN")) {
+                g_CineArgA = 1;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "FADEOUT")) {
+                g_CineArgA = 2;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "FADESTAY")) {
+                g_CineArgA = 3;
+                return 0;
+            }
+        }
+        break;
+    case 3:
+        if (!_stricmp(tokens->token[0], "CINDEX") || !_stricmp(tokens->token[0], "CINDEX_BEGIN")) {
+            if (!_stricmp(tokens->token[1], "CAMERA0")) {
+                g_CineArgA = 0;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA1")) {
+                g_CineArgA = 1;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA2")) {
+                g_CineArgA = 2;
+                return 0;
+            }
+            if (!_stricmp(tokens->token[1], "CAMERA3")) {
+                g_CineArgA = 3;
+                return 0;
+            }
+        } else if (!_stricmp(tokens->token[0], "CBEGIN")) {
+            from.place.pos.x = (int)(atof(tokens->token[1]) * 65536.0);
+            from.place.pos.y = (int)(atof(tokens->token[2]) * 65536.0);
+            from.place.pos.z = (int)(atof(tokens->token[3]) * 65536.0);
+            from.place.angle.x = (int)(atoi(tokens->token[4]) * 11930465.0f);
+            from.place.angle.y = (int)(atoi(tokens->token[5]) * 11930465.0f);
+            from.place.angle.z = (int)(atoi(tokens->token[6]) * 11930465.0f);
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "CEND")) {
+            to.place.pos.x = (int)(atof(tokens->token[1]) * 65536.0);
+            to.place.pos.y = (int)(atof(tokens->token[2]) * 65536.0);
+            to.place.pos.z = (int)(atof(tokens->token[3]) * 65536.0);
+            to.place.angle.x = (int)(atoi(tokens->token[4]) * 11930465.0f);
+            to.place.angle.y = (int)(atoi(tokens->token[5]) * 11930465.0f);
+            to.place.angle.z = (int)(atoi(tokens->token[6]) * 11930465.0f);
+            g_CineArgC = 0;
+            g_CineArgB = 0x500000;
+            g_CineCurve = 0;
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "CBEGIN_COM")) {
+            spec1.posmode = atoi(tokens->token[1]);
+            spec1.unknown04 = atoi(tokens->token[2]);
+            if (spec1.unknown04)
+                spec1.posobj = FindObjectById(spec1.unknown04);
+            spec1.offset.x = (int)(atof(tokens->token[3]) * 65536.0);
+            spec1.offset.y = (int)(atof(tokens->token[4]) * 65536.0);
+            spec1.offset.z = (int)(atof(tokens->token[5]) * 65536.0);
+            spec1.angmode = atoi(tokens->token[6]);
+            spec1.unknown1c = atoi(tokens->token[7]);
+            if (spec1.unknown1c)
+                spec1.angobj = FindObjectById(spec1.unknown1c);
+            spec1.amp.x = (int)(atoi(tokens->token[8]) * 11930465.0f);
+            spec1.amp.y = (int)(atoi(tokens->token[9]) * 11930465.0f);
+            spec1.amp.z = (int)(atoi(tokens->token[10]) * 11930465.0f);
+            spec1.angle.x = (int)(atoi(tokens->token[11]) * 11930465.0f);
+            spec1.angle.y = (int)(atoi(tokens->token[12]) * 11930465.0f);
+            spec1.angle.z = (int)(atoi(tokens->token[13]) * 11930465.0f);
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "CEND_COM")) {
+            spec2.posmode = atoi(tokens->token[1]);
+            spec2.unknown04 = atoi(tokens->token[2]);
+            if (spec2.unknown04)
+                spec2.posobj = FindObjectById(spec2.unknown04);
+            spec2.offset.x = (int)(atof(tokens->token[3]) * 65536.0);
+            spec2.offset.y = (int)(atof(tokens->token[4]) * 65536.0);
+            spec2.offset.z = (int)(atof(tokens->token[5]) * 65536.0);
+            spec2.angmode = atoi(tokens->token[6]);
+            spec2.unknown1c = atoi(tokens->token[7]);
+            if (spec2.unknown1c)
+                spec2.angobj = FindObjectById(spec2.unknown1c);
+            spec2.amp.x = (int)(atoi(tokens->token[8]) * 11930465.0f);
+            spec2.amp.y = (int)(atoi(tokens->token[9]) * 11930465.0f);
+            spec2.amp.z = (int)(atoi(tokens->token[10]) * 11930465.0f);
+            spec2.angle.x = (int)(atoi(tokens->token[11]) * 11930465.0f);
+            spec2.angle.y = (int)(atoi(tokens->token[12]) * 11930465.0f);
+            spec2.angle.z = (int)(atoi(tokens->token[13]) * 11930465.0f);
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "FOV")) {
+            g_CineArgB = atoi(tokens->token[1]);
+            return 0;
+        } else if (!_stricmp(tokens->token[0], "CURVE_TYPE")) {
+            g_CineArgC = atoi(tokens->token[1]);
+        } else if (!_stricmp(tokens->token[0], "CURVE_PARAM")) {
+            g_CineCurve = (float)atof(tokens->token[1]);
+            return 0;
+        }
+        break;
+    case 5:
+        if (!_stricmp(tokens->token[0], "TTID")) {
+            strcpy(g_CineText, tokens->token[1]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "TEXT_POINT")) {
+            g_CineX = atoi(tokens->token[1]);
+            g_CineY = atoi(tokens->token[2]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "FONTINDEX")) {
+            g_CineArgA = atoi(tokens->token[1]);
+            return 0;
+        }
+        break;
+    case 7:
+        if (!_stricmp(tokens->token[0], "TTID")) {
+            strcpy(g_CineText, tokens->token[1]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "TEXT_POINT")) {
+            g_CineX = atoi(tokens->token[1]);
+            g_CineY = atoi(tokens->token[2]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "TEXT_DIMENSION")) {
+            g_CineW = atoi(tokens->token[1]);
+            g_CineH = atoi(tokens->token[2]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "FONTINDEX")) {
+            g_CineArgA = atoi(tokens->token[1]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "FADEIN_TICKS")) {
+            g_CineArgB = atoi(tokens->token[1]);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[0], "FADEOUT_TICKS"))
+            g_CineArgC = atoi(tokens->token[1]);
+        break;
+    }
+    return 0;
+}
+
+// The constructor of CActor comes after the functions that have unwind
+// states for their new expressions (CinemaToken, Unknown4ef9b0), as in
+// retail.
+// 0x4f03f0: the actor goes into the list, which is sorted by time.
+CActor::CActor()
+{
+    CActor *a;
+
+    scene = 0;
+    flags = 0;
+    if (!g_Actors) {
+        g_NumActors = 1;
+        prev = 0;
+        next = 0;
+        g_CinemaFile = 0;
+        g_Actors = this;
+        g_LastActor = this;
+        return;
+    }
+    g_NumActors++;
+    if (time < g_Actors->time) {
+        prev = 0;
+        next = g_Actors;
+        g_Actors->prev = this;
+        g_Actors = this;
+        return;
+    }
+    if (time >= g_LastActor->time) {
+        prev = g_LastActor;
+        next = 0;
+        g_LastActor->next = this;
+        g_LastActor = this;
+        return;
+    }
+    for (a = g_Actors; a->next; a = a->next) {
+        if (time < a->next->time) {
+            prev = a;
+            next = a->next;
+            a->next->prev = this;
+            a->next = this;
+            return;
+        }
+    }
+}
+
+#pragma auto_inline(off)
+// 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
+// inlines ~CActor into the delete loop, retail calls it here (and inlines
+// it into FreeCinema).
+void ShowCinemaImage(char *file)
+{
+    CActor *a;
+    CImageFade *f;
+
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaCamera = 0;
+    f = new CImageFade(0, 0x5d, file, 2, 0);
+    f->scene = 1;
+    g_Unknownb5ab40 = g_CinemaCamera;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+}
+#pragma auto_inline(on)
+
+// 0x4f0eb0: the scene of the loading screen: loadscrn.pcx fades out,
+// with the bars of the letterbox in and out.
+void AddLoadScreen(void)
+{
+    CActor *a;
+
+    a = new CImageFade(0, 0x5d, "loadscrn.pcx", 2, 0x17);
+    a->scene = 1;
+    a = new CLetterbox(0, 0x3e, 1);
+    a->scene = 1;
+    CinemaTimes();
+    a = new CLetterbox(g_CinemaEnd, 0x3e, 2);
+    a->scene = 1;
+}
+
+// 0x4f2b20: the scene of the end of a mission: the scene that runs is
+// freed, the letterbox comes in and the first camera is cut to. near: as
+// in ShowCinemaImage, ours inlines ~CActor into the delete loop, retail
+// calls it.
+void StartEpilogue(void)
+{
+    CActor *a;
+
+    g_9f3710 = 1;
+    ClearDialogQueue();
+    Unknown4bd7a0();
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaTime = -1;
+    g_CinemaCamera = g_Unknownb5ab40;
+    g_CinemaCamera2 = 0;
+    g_Unknownb5b36c = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    SetCinemaColors();
+    new CLetterbox(0, 100, 1);
+    new CEditFade(0, 1, 0, 0);
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+    g_CinemaMode = 2;
+    g_Unknownb5b8e0 = 0;
+    g_Unknownb5a474 = 0;
+    HideOverlays();
+}
+
+// 0x4f2cd0: the stages of the end of a mission: 1: when the letterbox is in,
+// a white flash, the picture bhd_Epl2.tga and the texts (the name of the
+// player, the save slots, the keys); 2: the fade of the scene; the game
+// ends after 0x48a8 frames. near: retail keeps the zero in esi and the
+// time in edi (ours the reverse).
+void UpdateEpilogue(void)
+{
+    int y;
+    int n;
+    int i;
+    char *slot;
+    int t;
+
+    y = 0xe6;
+    switch (g_Unknownb5b8e0) {
+    case 0:
+        g_Unknownb5b8e0 = 1;
+        break;
+    case 1:
+        if (!g_Unknownb5b87c)
+            break;
+        t = g_CinemaTime + 0xf9;
+        g_Unknown7c72c0 = 1;
+        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 1, 0, 1, 0xffffff);
+        g_EpilogFade->Load();
+        t += 0x20;
+        g_EpilogFade = new CImageFade(t, 0x20, g_NoText, 2, 0, 1, 0xffffff);
+        g_EpilogFade->Load();
+        g_EpilogFade = new CImageFade(t, 0x367e0, "bhd_Epl2.tga", 3, 0);
+        g_EpilogFade->Load();
+        new CTextFade(t, 0x367e0, "CineText", MenuText("Overlays", "STROVER2"), 0, 0x78, -2, 100,
+                      0x8c, 0x400, 100, 1);
+        if (g_StatsName[0])
+            new CTextFade(t, 0x367e0, g_StatsName, 0.0f, 160.0f, -2, 0x8c, 0x8c, 1024.0f, 100.0f, 1);
+        n = CountSavedGames();
+        if (n) {
+            slot = g_EpilogSlots[0];
+            for (i = 1; i <= (int)g_SaveCount.max; i++) {
+                ScoreSlot(i, (int)slot);
+                t += 0x20;
+                new CTextFade(t, 0x367e0, "CineText", slot, 0, y, -2, 0x8c, 0x8c, 0x400, 100, 1);
+                y += 0x20;
+                slot += 0x80;
+            }
+        }
+        t += 0x7c;
+        new CTextFade(t, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO"), 0, 600, -2,
+                      0x8c, 0x8c, 0x400, 100, 1);
+        if (n)
+            new CTextFade(t + 0x3e, 0x367e0, "CineText", MenuText("Epilog", "STREPILOG_KEYINFO2"), 0,
+                          0x278, -2, 0x8c, 0x8c, 0x400, 100, 1);
+        g_Unknownb5b8e0++;
+        ClearDialogQueue();
+        Unknown4bd7a0();
+        break;
+    case 2:
+        g_Unknownb5ba70 -= 0.01f;
+        g_Unknownb5a474++;
+        if (g_Unknownb5ba70 < 0.0f)
+            g_Unknownb5afc8 = 0;
+        if (g_Unknownb5a474 > 0x48a8)
+            g_GameState = 1;
+        break;
+    }
+}
