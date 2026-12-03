@@ -749,7 +749,7 @@ struct GPMTEX {
 
 extern "C" {
 GTexture *LoadColorTexture(char *name, int c, unsigned flags); // 0x4fa360 (render1.h)
-GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0 (render1.h)
+extern "C++" GTexture *LoadTexture2(char *name, char *path, int a, int flags); // 0x4fa6a0 (render1.h)
 GTexture *Unknown4fadf0(char *name, char *name2, int slot, unsigned flags, float scale); // 0x4fadf0
 }
 

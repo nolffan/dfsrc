@@ -3,8 +3,11 @@
 // texture. Reconstructed for dfsrc from dfbhd.exe (0x4f75e0..0x4f8500).
 // The name of the file is ours.
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "render1.h"
+#include "tokfile.h"
 #include <shlwapi.h>
 
 // The initialiser 0x4f75e0 is only `ret` (a class with an empty
@@ -171,4 +174,113 @@ void GRMMESH::LoadTextures()
     eyemat = Ghw_NewMaterial(eyetex, 0x430);
     mat324 = Ghw_NewMaterial2(tex320, tex31c, 0x431, 2);
     mat328 = Ghw_NewMaterial2(tex320, tex31c, 0x421, 2);
+}
+
+int g_Gesture;                                               // 0xb79e20
+
+// 0x4f7be0: one line of a .GRM text file: the textures, the vertices
+// (their UV and name), the triangles, the gestures and their parameters,
+// the eyes. A retail bug: an index is tested with > against the count,
+// not >=. The names are given to sprintf as the format. near: retail
+// returns at a null t before it pushes edi (an epilogue of its own).
+int GRMMESH::ParseLine(TOKENS *t, int line)
+{
+    int i;
+    char *a, *b;
+
+    if (!t)
+        return 0;
+    if (!_stricmp(t->token[0], "basetexture")) {
+        strcpy(name, t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "eyetexture")) {
+        b = t->token[2];
+        a = t->token[1];
+        if (!*a || !*b)
+            return 0;
+        strcpy(eyename, a);
+        strcpy(envname, b);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "vertices")) {
+        i = atoi(t->token[1]);
+        GrowFaces(i);
+        buf[0].unknown08 = i;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "vertex")) {
+        i = atoi(t->token[1]);
+        if (i > buf[0].unknown08)
+            return 0;
+        ((GRMFACE *)buf[0].data)[i].u = (float)atof(t->token[2]);
+        ((GRMFACE *)buf[0].data)[i].v = (float)atof(t->token[3]);
+        ((GRMFACE *)buf[0].data)[i].unknown08 = 0;
+        sprintf(((GRMFACE *)buf[0].data)[i].name, t->token[4]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "triangles")) {
+        i = atoi(t->token[1]);
+        GrowPoints(i);
+        buf[1].unknown08 = i;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "tri")) {
+        i = atoi(t->token[1]);
+        if (i > buf[1].unknown08)
+            return 0;
+        ((int *)buf[1].data)[i * 3 + 0] = atoi(t->token[2]);
+        ((int *)buf[1].data)[i * 3 + 1] = atoi(t->token[3]);
+        ((int *)buf[1].data)[i * 3 + 2] = atoi(t->token[4]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "gestures")) {
+        i = atoi(t->token[1]);
+        GrowParts(i);
+        buf[2].unknown08 = i;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "gesture")) {
+        i = atoi(t->token[1]);
+        sprintf(((GRMPART *)buf[2].data)[i].name, t->token[2]);
+        g_Gesture = i;
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "parameters")) {
+        ((GRMPART *)buf[2].data)[g_Gesture].numentries = atoi(t->token[1]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "parm")) {
+        GRMPART *p = &((GRMPART *)buf[2].data)[g_Gesture];
+
+        i = atoi(t->token[1]);
+        if (i > p->numentries)
+            return 0;
+        p->entries[i].u = (float)atof(t->token[2]);
+        p->entries[i].v = (float)atof(t->token[3]);
+        sprintf(p->entries[i].name, t->token[4]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "eyes"))
+        return 0;
+    if (!_stricmp(t->token[0], "eyesize")) {
+        params[4] = (float)atof(t->token[1]);
+        params[5] = (float)atof(t->token[2]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "eye1center")) {
+        params[0] = (float)atof(t->token[1]);
+        params[1] = (float)atof(t->token[2]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "eye2center")) {
+        params[2] = (float)atof(t->token[1]);
+        params[3] = (float)atof(t->token[2]);
+        return 0;
+    }
+    if (!_stricmp(t->token[0], "eyelimits")) {
+        params[6] = (float)atof(t->token[1]);
+        params[7] = (float)atof(t->token[2]);
+    }
+    return 0;
 }

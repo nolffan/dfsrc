@@ -255,6 +255,118 @@ void DrawMapObject(OBJECT *obj, int a, int b, int c, int d, int e, int f)
     DrawObjMark(obj, a, b, c, d, e, f, color, kind);
 }
 
+int g_NumHudBlips;                                           // 0xbf00a0
+OBJECT *g_HudBlips[64];                                      // 0xbf00b0
+extern int g_NumHudTargets;                                  // 0xbea81c
+extern char g_HitSectors[2][12];                             // 0xbf6920
+extern "C" void SinCos(int angle, int *sin, int *cos);       // 0x55e750 (fixmath.cpp)
+
+// A vertex of the ring of the HUD: a static local, its destructor at exit
+// is empty (0x5079b0).
+struct HUDRING {
+    HUDVERT v[10];
+    ~HUDRING() {}
+};
+
+// 0x507650: the ring of twelve sectors around the centre c: each sector
+// in the colour of what is in it (0: nothing, 1: a blip, 2: a target or a
+// hit that flashes). A retail bug: the colours of the third band are not
+// set. near: the code is retail's; the frame is 0x20 bytes larger in
+// retail and the stack slots are in another order.
+void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size)
+{
+    static HUDRING ring;
+    int k;
+    int ro;
+    int *mark;
+    int w;
+    int m;
+    int s;
+    DWORD c1;
+    int co;
+    DWORD c2;
+    int m6;
+    int h;
+    int ri;
+    int angle;
+    int b;
+    int marks[12];
+    DWORD colors[3][6];
+    float rad[4];
+    OBJECT *pl;
+    int i, j;
+    float fs, fc;
+
+    w = 2;
+    h = 0;
+    ViewPoint(&g_Viewport, &w, &h);
+    pl = g_PlayerState.player;
+    memset(marks, 0, sizeof(marks));
+    for (i = 0; i < g_NumHudBlips; i++) {
+        if (g_HudBlips[i])
+            marks[((unsigned)((int)(atan2((double)(g_HudBlips[i]->pos.x - pl->pos.x), (double)(pl->pos.y - g_HudBlips[i]->pos.y)) * 683565275.5764316) - pl->yaw - 0xaaaa800) >> 16) * 12 >> 16] = 1;
+    }
+    if (g_NumHudTargets) {
+        for (i = 0; i < g_NumHudTargets; i++) {
+            if (g_HudTargets[i].obj)
+                marks[((unsigned)((int)(atan2((double)(g_HudTargets[i].obj->pos.x - pl->pos.x), (double)(pl->pos.y - g_HudTargets[i].obj->pos.y)) * 683565275.5764316) - pl->yaw - 0xaaaa800) >> 16) * 12 >> 16] = 2;
+        }
+    }
+    if (!(g_GameFlags & 1)) {
+        for (i = 0; i < 12; i++) {
+            if (g_HitSectors[0][i] && (g_Frame & 8))
+                marks[i] = 2;
+        }
+    }
+    size -= w;
+    Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x700000);
+    rad[0] = size - 1.0f;
+    rad[1] = size;
+    rad[2] = w + size;
+    rad[3] = rad[2] + 1.0f;
+    colors[0][0] = 0xf0f0f;
+    colors[0][1] = 0x807f7f7f;
+    colors[0][2] = 0x807f7f7f;
+    colors[0][3] = 0xf0f0f;
+    colors[1][0] = 0xf0f0f;
+    colors[1][1] = 0xffd0d000;
+    colors[1][2] = 0xffd0d000;
+    colors[1][3] = 0xf0f0f;
+    colors[2][0] = 0x800f0f;
+    colors[2][1] = 0xffff4040;
+    colors[2][2] = 0xffff4040;
+    colors[2][3] = 0x800f0f;
+    mark = marks;
+    angle = 0xaaaa800;
+    for (k = 12; k; k--, mark++, angle += 0x15555000) {
+        m = *mark;
+        m6 = m * 6;
+        for (b = 0; b < 3; b++) {
+            j = angle;
+            c1 = colors[0][m6 + b];
+            c2 = colors[0][m6 + b + 1];
+            for (i = 0; i < 10; i += 2, j += 0x5555400) {
+                SinCos(j, &s, &co);
+                fs = co * (1.0f / 0x400000);
+                fc = s * (1.0f / 0x400000);
+                ri = (int)(b == 0 ? rad[0] - m * 2 : rad[b]);
+                ro = (int)(b == 2 ? m * 2 + rad[3] : rad[b + 1]);
+                ring.v[i].x = ri * fs + c.x;
+                ring.v[i].y = c.y - ri * fc;
+                ring.v[i].z = 0.1f;
+                ring.v[i].rhw = 1.0f;
+                ring.v[i + 1].x = ro * fs + c.x;
+                ring.v[i + 1].y = c.y - ro * fc;
+                ring.v[i + 1].z = 0.1f;
+                ring.v[i + 1].rhw = 1.0f;
+                ring.v[i].diffuse = c1;
+                ring.v[i + 1].diffuse = c2;
+            }
+            Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)ring.v, 10);
+        }
+    }
+}
+
 // 0x5091e0: the box of the HUD between two points of the 3D view.
 void DrawViewBox(int x1, int y1, int x2, int y2)
 {
@@ -857,6 +969,127 @@ void UpdateHudHits(int frame)
 }
 
 extern OBJECT *g_CounterObj;                                 // 0x7c7204: what the player takes over
+extern int g_ChatColor;                                      // 0x9f3668 (gameloop.cpp)
+extern "C" {
+WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0 (arty.cpp)
+int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (scan.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+}
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
+#define OBJDEFFN(def, off) (*(void (**)(OBJECT *))((char *)(def) + (off)))
+#define WEAPONTITLE(def) (*(char **)((char *)(def) + 0x284))
+
+// The length of a vector (fild, fsqrt, fistp; script.h's Length3).
+inline int HudLength3(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// 0x50b050: the labels of the user points of the objects near g_MapObj
+// ("sit": attach, "control", "USEGUN": the name of the weapon) that it can
+// see, closer than 8 m (in the chat colour closer than 5 m). near: the
+// code is retail's; the stack slots of the locals are in another order.
+void DrawUserPointLabels(void)
+{
+    int color;
+    char *text;
+    char *name;
+    USERPOINT *pt;
+    OBJECT **list;
+    int n;
+    int j;
+    VECTOR pos;
+    int dz;
+    MODEL *model;
+    int dy;
+    int size[2];
+    VECTOR v;
+    MATRIX m;
+    OBJECT *obj;
+    WEAPON *w;
+    int i;
+    int dx;
+    int dist;
+    int x, y;
+
+    n = OBJ_FIELD(g_MapObj, int, 0x220);
+    list = OBJ_FIELD(g_MapObj, OBJECT **, 0x21c);
+    if (!n)
+        return;
+    if (g_MapObj->attached && g_MapObj->attached->def && (g_MapObj->attached->def->flags & 0x20))
+        return;
+    for (i = 0; i < n; i++) {
+        obj = list[i];
+        if (!obj->def || !obj->model)
+            continue;
+        if ((obj->def->flags & 0x20) && obj->unknown134)
+            continue;
+        if ((obj->def->flags & 0x40) && obj->unknown134)
+            continue;
+        if (obj->flags & 4)
+            continue;
+        if (OBJDEFFN(obj->def, 0x118))
+            OBJDEFFN(obj->def, 0x118)(obj);
+        UpdateObjMatrix(obj);
+        model = obj->model;
+        pt = model->points;
+        for (j = 0; j < model->numpoints; j++, pt++) {
+            name = pt->name;
+            if (!_stricmp(name, "sit")) {
+                text = "attach";
+            } else if (!_stricmp(name, "control")) {
+                text = "control";
+            } else if (!_stricmp(name, "USEGUN")) {
+                w = VehicleWeapon(obj);
+                if (w)
+                    text = WEAPONTITLE(w->def);
+                else
+                    text = "UseGun";
+            } else {
+                continue;
+            }
+            if (!text)
+                continue;
+            PartPointMatrix(&m, OBJMATRIX(obj), obj, (struct PARTPOINT *)pt, (struct GMODELINST *)model);
+            pos.x = m.m[3];
+            pos.y = m.m[7];
+            pos.z = m.m[11] + 0x3000;
+            dz = m.m[11] - g_MapObj->pos.z;
+            dy = m.m[7] - g_MapObj->pos.y;
+            dx = m.m[3] - g_MapObj->pos.x;
+            dist = HudLength3(dx, dy, dz);
+            if (dist >= 0x80000)
+                continue;
+            if (!Visible(obj, obj->carrier ? obj->carrier : g_MapObj, &g_MapObj->pos, &pos, 0))
+                continue;
+            TransformPoint(&g_ViewMatrix, &pos, &v);
+            color = g_ReportColor2;
+            if (dist < 0x50000)
+                color = g_ChatColor;
+            if (HudProject(&v))
+                continue;
+            x = v.x;
+            y = v.y;
+            TextSize(text, &g_SmallFont, &size[0], &size[1]);
+            DrawFrame(&g_Viewport, x - size[0] / 2, y - 2, x + size[0] / 2 + 5, y + size[1] + 1, 0, color);
+            DrawFontText2(&g_SmallFont, x, y, text, color, 1);
+        }
+    }
+}
+
 extern int g_CounterState;                                   // 0x7c720c
 extern int g_CounterTime2;                                   // 0x7c7214
 extern int g_CounterTime3;                                   // 0x7c7218

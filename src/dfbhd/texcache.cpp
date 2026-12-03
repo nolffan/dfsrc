@@ -223,6 +223,179 @@ GTexture *LoadAlphaTexture(char *name, int c, unsigned flags)
     return tex;
 }
 
+extern "C++" int LoadPcxPicture(PICTURE *pic, char *name);   // 0x4ec9e0 (dxt.cpp)
+unsigned char g_GrayTable[0x100];                            // 0xb79ef8
+
+// 0x4fa6a0: the texture of the file name with the alpha of the PCX file
+// alpha ("%s/%s:%c", c + '1'): from the cache, from a .dds file of the
+// same name, or loaded (.TGA and .MDT keep their alpha; else the grey of
+// each pixel of alpha is its alpha). Its +0x24 is the sum of every second
+// byte of the data. near: the registers of the last sum loop (as
+// LoadColorTexture).
+GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
+{
+    char key[0x100];
+    char path[0x100];
+    PICTURE pic;
+    IMAGEFILE img;
+    GTexture *tex;
+    char *p;
+    int i, err, sum, n, j;
+    unsigned char *q;
+
+    img.data = 0;
+    pic.data = 0;
+    sprintf(key, "%s/%s:%c", name, alpha, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    if (!g_FileSource || !file_Exists(name)) {
+        sprintf(path, "%s%s", g_TexturePath, name);
+        p = strrchr(path, '.');
+        if (p)
+            *p = 0;
+        strcat(path, ".dds");
+        if (file_ExistsEx(path)) {
+            if (LoadPictureFile((PICTURE *)&img, path))
+                return 0;
+            tex = Ghw_LoadTextureFromMemory(key, img.data, img.size, c, flags | 0x80100000);
+            n = img.size;
+            q = (unsigned char *)img.data;
+            sum = 0;
+            for (j = 0; j < n; j += 2) {
+                sum += *q;
+                q += 2;
+            }
+            tex->m_24 = sum;
+            FreeImage(&img);
+            return tex;
+        }
+    }
+    InitPicture(&pic);
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".MDT"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (strstr(path, ".TGA") || strstr(path, ".MDT")) {
+        flags |= 0x100000;
+    } else {
+        sprintf(path, "%s%s", g_TexturePath, alpha);
+        _strupr(path);
+        if (strstr(path, ".PCX") && file_ExistsEx(path) && !LoadPcxPicture(&pic, path)) {
+            for (i = 0; i < 0x100; i++)
+                g_GrayTable[i] = (unsigned)((pic.pal[i * 4] + pic.pal[i * 4 + 2] + pic.pal[i * 4 + 1]) * 85) >> 8;
+            for (i = 0; i < pic.width * pic.height; i++) {
+                ((DWORD *)img.data)[i] &= 0xffffff;
+                ((DWORD *)img.data)[i] |= g_GrayTable[pic.data[i]] << 24;
+            }
+        }
+    }
+    tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
+    q = (unsigned char *)img.data;
+    n = img.height * img.width * 4;
+    sum = 0;
+    for (i = 0; i < n; i += 2) {
+        sum += *q;
+        q += 2;
+    }
+    tex->m_24 = sum;
+    FreeImage(&img);
+    FreePicture(&pic);
+    return tex;
+}
+
+// 0x4faa50: the bump texture of the height map name ("%s:B:%c", c + '1'):
+// the normal of each pixel from the red of its four neighbours (the map
+// wraps), at the scale scale, in the colour; the alpha stays. near: the
+// order of the loads of the neighbours and the temporaries of the normal.
+GTexture *LoadBumpTexture(char *name, int c, unsigned flags, float scale)
+{
+    char key[0x100];
+    char path[0x100];
+    IMAGEFILE img;
+    GTexture *tex;
+    DWORD *out;
+    char *p;
+    int err;
+    int x, y;
+    int wmask, hmask;
+    int ym, yp;
+    int left, up, mid, dx, dy;
+    int r, g, b;
+    D3DXVECTOR3 v;
+
+    img.data = 0;
+    sprintf(key, "%s:B:%c", name, c + '1');
+    tex = Ghw_FindTexture(key);
+    if (tex)
+        return tex;
+    InitImage(&img);
+    sprintf(path, "%s%s", g_TexturePath, name);
+    _strupr(path);
+    p = strstr(path, ":");
+    if (p)
+        *p = 0;
+    if (strstr(path, ".TGA"))
+        err = LoadTGA(&img, path);
+    else if (strstr(path, ".PCX"))
+        err = LoadPicture(&img, path);
+    else
+        err = 1;
+    if (err)
+        return 0;
+    if (strstr(path, ".TGA"))
+        flags |= 0x100000;
+    hmask = img.height - 1;
+    wmask = img.width - 1;
+    out = (DWORD *)operator new(img.height * img.width * 4);
+    for (y = 0; y < img.height; y++) {
+        ym = (y - 1) & hmask;
+        yp = (y + 1) & hmask;
+        for (x = 0; x < img.width; x++) {
+            left = ((DWORD *)img.data)[y * img.width + ((x - 1) & wmask)] & 0xff;
+            up = ((DWORD *)img.data)[yp * img.width + x] & 0xff;
+            mid = ((DWORD *)img.data)[y * img.width + x] & 0xff;
+            dx = (((DWORD *)img.data)[y * img.width + ((x + 1) & wmask)] & 0xff) - mid;
+            dy = (((DWORD *)img.data)[ym * img.width + x] & 0xff) - mid;
+            v = D3DXVECTOR3(-(dx * scale), -(dy * scale), 1.0f);
+            v += D3DXVECTOR3(-((mid - left) * scale), -((mid - up) * scale), 1.0f);
+            D3DXVec3Normalize(&v, &v);
+            v.x = v.x * 1.0f;
+            v.y = -(v.y * 1.0f);
+            v.z = v.z * 1.0f;
+            r = (int)((v.x + 1.0f) * 127.5f);
+            g = (int)((v.y + 1.0f) * 127.5f);
+            b = (int)((v.z + 1.0f) * 127.5f);
+            if (r < 0)
+                r = 0;
+            else if (r > 0xff)
+                r = 0xff;
+            if (g < 0)
+                g = 0;
+            else if (g > 0xff)
+                g = 0xff;
+            if (b < 0)
+                b = 0;
+            else if (b > 0xff)
+                b = 0xff;
+            out[img.width * y + x] = (((DWORD *)img.data)[img.width * y + x] & 0xff000000) + (((r << 8) + g) << 8) + b;
+        }
+    }
+    tex = Ghw_CreateTexture(key, out, img.width, img.height, c, flags | 0x1000000);
+    operator delete(out);
+    FreeImage(&img);
+    return tex;
+}
+
 // 0x4fb430
 void LightingOff(void)
 {

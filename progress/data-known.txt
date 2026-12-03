@@ -21,8 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	\tFADEIN_TICKS   %d\n
-dfbhd.exe	retail	\tFADEOUT_TICKS  %d\n
 dfbhd.exe	retail	\tGAMEOVERSTATS %ld\r\n
 dfbhd.exe	retail	\tGAMETYPE "%s"\r\n
 dfbhd.exe	retail	\tGCC "%s"\r\n
@@ -37,7 +35,6 @@ dfbhd.exe	retail	\tPCC "%s"\r\n
 dfbhd.exe	retail	\tPID "%s"\r\n
 dfbhd.exe	retail	\tPLAYING %ld\r\n
 dfbhd.exe	retail	\tRUNNING %ld\r\n
-dfbhd.exe	retail	\tTEXT_DIMENSION %.3d %.3d\n
 dfbhd.exe	retail	\tWAITINGTOBEGIN %ld\r\n
 dfbhd.exe	retail	\talpha_func\t= %s%s;\n
 dfbhd.exe	retail	\tblue_func\t= %s%s;\n
@@ -145,7 +142,6 @@ dfbhd.exe	retail	!Hat Right
 dfbhd.exe	retail	!Hat Up
 dfbhd.exe	retail	!Max Players:
 dfbhd.exe	retail	!Missionname:
-dfbhd.exe	retail	!NO_TTID
 dfbhd.exe	retail	!Num Players:
 dfbhd.exe	retail	!Penalties:
 dfbhd.exe	retail	!Points:
@@ -303,7 +299,6 @@ dfbhd.exe	retail	AuthenticAMD
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	BEGIN TEXTFADE\n
 dfbhd.exe	retail	BLOCK "PLAYER"\r\n
 dfbhd.exe	retail	BLOCK "SERVER"\r\n
 dfbhd.exe	retail	BLUE=
@@ -1179,8 +1174,6 @@ dfbhd.exe	retail	STRCND_SSKB1
 dfbhd.exe	retail	STRCND_SSKBX
 dfbhd.exe	retail	STRCND_YRSSKB1
 dfbhd.exe	retail	STRCND_YRSSKBX
-dfbhd.exe	retail	STREPILOG_KEYINFO
-dfbhd.exe	retail	STREPILOG_KEYINFO2
 dfbhd.exe	retail	STRE_CANTHOST
 dfbhd.exe	retail	STRE_NOCREATEHOST
 dfbhd.exe	retail	STRE_NOINITPRO
@@ -1225,7 +1218,6 @@ dfbhd.exe	retail	STRNOVA10
 dfbhd.exe	retail	STRNOVA11
 dfbhd.exe	retail	STRNOVA12
 dfbhd.exe	retail	STROVER19
-dfbhd.exe	retail	STROVER2
 dfbhd.exe	retail	STROVER20
 dfbhd.exe	retail	STROVER21
 dfbhd.exe	retail	STROVER22
@@ -1520,11 +1512,9 @@ dfbhd.exe	retail	bad param, not received packet data, or can't allocate memory!
 dfbhd.exe	retail	bad param, or can't allocate memory, or can't create socket
 dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	basealphavalue
-dfbhd.exe	retail	basetexture
 dfbhd.exe	retail	basetime
 dfbhd.exe	retail	begin
 dfbhd.exe	retail	bhd_Epil.tga
-dfbhd.exe	retail	bhd_Epl2.tga
 dfbhd.exe	retail	blue_func
 dfbhd.exe	retail	blue_func\t= %s%s;\n
 dfbhd.exe	retail	border.tga
@@ -1636,11 +1626,6 @@ dfbhd.exe	retail	eurhr3
 dfbhd.exe	retail	eurhr3b
 dfbhd.exe	retail	eurhr3c
 dfbhd.exe	retail	experience points: #%ld
-dfbhd.exe	retail	eye1center
-dfbhd.exe	retail	eye2center
-dfbhd.exe	retail	eyelimits
-dfbhd.exe	retail	eyesize
-dfbhd.exe	retail	eyetexture
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fgrenade
 dfbhd.exe	retail	file://lstartup.htm
@@ -1667,8 +1652,6 @@ dfbhd.exe	retail	frndlyTrcrID
 dfbhd.exe	retail	fx table loaded
 dfbhd.exe	retail	gameerr.bin
 dfbhd.exe	retail	gametext.bin
-dfbhd.exe	retail	gesture
-dfbhd.exe	retail	gestures
 dfbhd.exe	retail	gfx already loaded
 dfbhd.exe	retail	gfx1_sa
 dfbhd.exe	retail	gfx1_sb
@@ -1859,7 +1842,6 @@ dfbhd.exe	retail	overlays
 dfbhd.exe	retail	ownerimmune
 dfbhd.exe	retail	packeddirt
 dfbhd.exe	retail	palmdeb
-dfbhd.exe	retail	parameters
 dfbhd.exe	retail	particle pool
 dfbhd.exe	retail	particle wrap
 dfbhd.exe	retail	particledeath
@@ -2072,7 +2054,6 @@ dfbhd.exe	retail	timeout!
 dfbhd.exe	retail	title
 dfbhd.exe	retail	too few params
 dfbhd.exe	retail	tracerRate
-dfbhd.exe	retail	triangles
 dfbhd.exe	retail	trscrch1.tga
 dfbhd.exe	retail	trscrch2.tga
 dfbhd.exe	retail	trscrch3.tga
@@ -2095,9 +2076,7 @@ dfbhd.exe	retail	use_waypoint_z
 dfbhd.exe	retail	useownmove
 dfbhd.exe	retail	vehicle
 dfbhd.exe	retail	velocity
-dfbhd.exe	retail	vertex
 dfbhd.exe	retail	vertex_rgb
-dfbhd.exe	retail	vertices
 dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	retail	view_dist
 dfbhd.exe	retail	view_fov
@@ -2127,6 +2106,3 @@ dfbhd.exe	retail	z_offset
 
 # the link keeps every function with a retail address (build/mkincludes.py): its imports (DINPUT8, APIClient #5), a four-character code and a function pointer, and the message "Particle Effect Not Found! (%s)" (to examine)
 dfbhd.exe	ours	Particle Effect Not Found! (%s)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	prgt@oM

@@ -618,7 +618,6 @@ void DrawMsText(void)
 
 extern "C" {
 void Unknown503880(int a);                                   // 0x503880
-void Unknown50b050(void);                                    // 0x50b050 (hudmisc.cpp)
 }
 extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
 extern int g_FlagColor;                                      // 0x9f368c
@@ -663,7 +662,7 @@ void DrawHudItems(int a)
         DrawFontText(&g_SmallFont, x, a, text, g_HudColor, 1);
     }
     if (!IsThirdPerson())
-        Unknown50b050();
+        DrawUserPointLabels();
     if (g_HudOn && g_HudItemOn[2])
         DrawWaypointDist();
     if (g_HudItemOn[7])
@@ -969,4 +968,95 @@ void LoadHudTex(char *name, HUDTEX *tex)
             tex->height = height;
         }
     }
+}
+
+VECTOR g_HudEye;                                             // 0xbf57b0, the eye of the view
+
+// The dot product of the plane p and the point v in 22-bit fixed point
+// (rounded), with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int PlaneDot22(int *p, VECTOR *v)
+{
+    __asm {
+        mov esi, p
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+
+// a * b / c with a 64-bit product.
+inline int HudMulDiv(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+#pragma warning(default: 4035)
+
+// v moves to the plane p of the view when the eye is in front of the plane
+// and v is behind it. 1 when it moves.
+inline int ClipToPlane(int *p, VECTOR *v)
+{
+    int a, b, s;
+    VECTOR d;
+
+    a = PlaneDot22(p, &g_HudEye) + p[3];
+    b = PlaneDot22(p, v) + p[3];
+    if (a > 0 && b < 0) {
+        a = abs(a);
+        s = abs(b) + a;
+        d.x = v->x - g_HudEye.x;
+        d.y = v->y - g_HudEye.y;
+        d.z = v->z - g_HudEye.z;
+        v->x = g_HudEye.x + HudMulDiv(d.x, a, s);
+        v->y = g_HudEye.y + HudMulDiv(d.y, a, s);
+        v->z = g_HudEye.z + HudMulDiv(d.z, a, s);
+        return 1;
+    }
+    return 0;
+}
+
+// 0x502d60: the point v of the view (x is the depth) in pixels of the HUD
+// (x, y), clipped to the four side planes of the view. 1 when it was
+// clipped or when it is nearer than the near plane. near: retail loads the
+// planes as immediates (a global of their own at 0x7159ac, not a part of
+// render.cpp's g_Camera); ours keeps g_Camera + 0x7c in a stack slot.
+int HudProject(VECTOR *v)
+{
+    int clipped = 0;
+    int s;
+
+    if (ClipToPlane((int *)(g_Camera + 0x7c), v))
+        clipped = 1;
+    if (ClipToPlane((int *)(g_Camera + 0x8c), v))
+        clipped = 1;
+    if (ClipToPlane((int *)(g_Camera + 0x9c), v))
+        clipped = 1;
+    if (ClipToPlane((int *)(g_Camera + 0xac), v))
+        clipped = 1;
+    if (v->x < *(int *)(g_Camera + 0x78))
+        return 1;
+    if (v->x > g_HudFocal >> 15)
+        s = FixedDiv(g_HudFocal, v->x);
+    else
+        s = 0x7fffffff;
+    v->x = (g_HudCenterX - FixedMul(v->y, s)) >> 16;
+    v->y = (g_HudCenterY - FixedMul(v->z, s)) >> 16;
+    return clipped;
 }
