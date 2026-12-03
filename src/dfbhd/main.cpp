@@ -10,6 +10,19 @@
 #include "sky.h"
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
+extern FMATRIX g_DrawMatrices[50];                           // 0x96d208 (effects.cpp)
+extern "C" {
+int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550 (render.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+void FTranslation(FMATRIX *m, float x, float y, float z);   // 0x55d680 (fixmath.cpp)
+void FRotationX(FMATRIX *m, float a);                        // 0x55d6c0 (fixmath.cpp)
+void FRotationY(FMATRIX *m, float a);                        // 0x55d700 (fixmath.cpp)
+void FRotationZ(FMATRIX *m, float a);                        // 0x55d740 (fixmath.cpp)
+FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780 (fixmath.cpp)
+void DrawModels(GMODEL *model, FMATRIX *m);                  // 0x4ffb20
+void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0
+}
 
 // The .data of this file.
 char *g_a63b61c = "fsaSyAof";                                // 0x63b61c, the 8 bytes at the end of dfvplr.sav (menus.cpp)
@@ -361,6 +374,110 @@ int Hook467ad0(int a, int b, int c, int d, int e)
     if (Unknown4cebf0(a, b, c, d, e))
         return 1;
     return CinemaKey(a, b, c, d, e) != 0;
+}
+
+// The pivot of the model of a thing that sways (GMODEL +0x14: its floats at
+// +0x64).
+#define SWAYPIVOT(model) ((float *)(*(char **)((char *)(model) + 0x14) + 0x64))
+
+// 0x467d70: the draw of a thing that sways in the wind of a helicopter
+// (a tree): the part 1 turns about its pivot by the strength of the wind
+// at the object and a sum of sines of the time and the place.
+// near: registers (retail keeps &obj->place in ebx from the start).
+void DrawSway(GMODEL *model, int unused, OBJECT *obj)
+{
+    int strength;
+    int a, b, c, d;
+    int t;
+    int s, co;
+    int sum, y, z;
+    float fx, fy, fz;
+    float *pivot;
+    PLACE *pl;
+    VECTOR p;
+    float v[3];
+    FMATRIX save;
+    FMATRIX rot;
+    FMATRIX place;
+    FMATRIX m;
+    int i;
+
+    pl = &obj->place;
+    FPlaceMatrix(&place, pl);
+    for (i = 0; i < model->numparts + 1; i++)
+        g_DrawMatrices[i] = place;
+    p.x = pl->pos.x;
+    p.y = pl->pos.y;
+    p.z = pl->pos.z + 0x20000;
+    if (FindRenderItemAxis(&p, &strength, (VECTOR *)v)) {
+        a = strength;
+        if (a > 0xc000)
+            a = 0xc000;
+        b = strength - 0x3000;
+        if (b < 0)
+            b = 0;
+        else if (b > 0x4000)
+            b = 0x4000;
+        c = strength - 0x6000;
+        if (c < 0)
+            c = 0;
+        else if (c > 0x4000)
+            c = 0x4000;
+        d = strength - 0x9000;
+        if (d < 0)
+            d = 0;
+        else if (d > 0x4000)
+            d = 0x4000;
+        t = (pl->pos.x >> 14) + (obj->pos.y >> 14) + g_Frame + (obj->pos.z >> 14);
+        SinCos2(t * 0xe000000, &s, &co);
+        sum = FixedMul(s >> 11, a);
+        SinCos2(t * 0xb000000, &s, &co);
+        y = FixedMul(s >> 10, b);
+        SinCos2(t * 0x8000000, &s, &co);
+        z = FixedMul(s >> 10, c);
+        SinCos2(t * 0x5000000, &s, &co);
+        a = FixedMul(s >> 9, d);
+        SinCos2(t * 0x2000000, &s, &co);
+        sum = (FixedMul(s >> 12, strength) + a + sum) >> 4;
+        y >>= 4;
+        z >>= 4;
+        fx = (float)sum;
+        g_DrawMatrices[1].m[13] += fx * (1.0f / 1024.0f);
+        fy = (float)y;
+        g_DrawMatrices[1].m[12] += fy * (1.0f / 1024.0f);
+        fz = (float)z;
+        g_DrawMatrices[1].m[14] += fz * (1.0f / 1024.0f);
+        pivot = SWAYPIVOT(model);
+        save = g_DrawMatrices[1];
+        save.m[14] = 0.0f;
+        save.m[13] = 0.0f;
+        save.m[12] = 0.0f;
+        FTranslation(&m, -pivot[0], -pivot[1], -pivot[2]);
+        m.m[0] = 1.0f;
+        m.m[5] = 1.0f;
+        m.m[10] = 1.0f;
+        FRotationY(&rot, fx * (6.2831855f / 65536.0f));
+        m = *FMulMatrix(&m, &rot);
+        FRotationX(&rot, fy * (6.2831855f / 65536.0f));
+        m = *FMulMatrix(&m, &rot);
+        FRotationZ(&rot, fz * (6.2831855f / 65536.0f));
+        m = *FMulMatrix(&m, &rot);
+        m = *FMulMatrix(&m, &save);
+        pivot = SWAYPIVOT(model);
+        v[0] = pivot[0] * g_DrawMatrices[0].m[0] + pivot[1] * g_DrawMatrices[0].m[4]
+             + pivot[2] * g_DrawMatrices[0].m[8] + g_DrawMatrices[0].m[12];
+        v[1] = pivot[0] * g_DrawMatrices[0].m[1] + pivot[1] * g_DrawMatrices[0].m[5]
+             + pivot[2] * g_DrawMatrices[0].m[9] + g_DrawMatrices[0].m[13];
+        m.m[12] += v[0];
+        m.m[13] += v[1];
+        m.m[14] += pivot[0] * g_DrawMatrices[0].m[2] + pivot[1] * g_DrawMatrices[0].m[6]
+             + pivot[2] * g_DrawMatrices[0].m[10] + g_DrawMatrices[0].m[14];
+        g_DrawMatrices[1] = m;
+    }
+    if (model->flags & 1)
+        DrawModels2(model, g_DrawMatrices);
+    else
+        DrawModels(model, g_DrawMatrices);
 }
 
 // 0x4681c0: all the parts with the matrix of the object (the same code
