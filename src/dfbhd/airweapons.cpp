@@ -40,21 +40,22 @@ extern MATRIX g_PartMatrices[50];                            // 0x96dec8
 extern WEAPON g_HeliWeapon;                                  // 0x7f2d28
 
 // The gauges of the cockpit (0xb5bb8c..).
-extern int g_GaugeCollective;                                // 0xb5bb8c
-extern int g_GaugeB90;                                       // 0xb5bb90
-extern int g_GaugeB94;                                       // 0xb5bb94
-extern int g_GaugeB98;                                       // 0xb5bb98
-extern int g_GaugeB9c;                                       // 0xb5bb9c
-extern int g_GaugeSpeed;                                     // 0xb5bba8
-extern int g_GaugeBac;                                       // 0xb5bbac
-extern int g_GaugeViewX;                                     // 0xb5bbb0
-extern int g_GaugeViewY;                                     // 0xb5bbb4
-extern int g_GaugeBb8;                                       // 0xb5bbb8
-extern int g_GaugeBbc;                                       // 0xb5bbbc
-extern int g_GaugeBc0;                                       // 0xb5bbc0
-extern int g_GaugeBc4;                                       // 0xb5bbc4
-extern int g_GaugeC04;                                       // 0xb5bc04
-extern int g_GaugeC08;                                       // 0xb5bc08
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_GaugeCollective (g_CtrlRegs[38])                   // 0xb5bb8c
+#define g_GaugeB90 (g_CtrlRegs[39])                          // 0xb5bb90
+#define g_GaugeB94 (g_CtrlRegs[40])                          // 0xb5bb94
+#define g_GaugeB98 (g_CtrlRegs[41])                          // 0xb5bb98
+#define g_GaugeB9c (g_CtrlRegs[42])                          // 0xb5bb9c
+#define g_GaugeSpeed (g_CtrlRegs[45])                        // 0xb5bba8
+#define g_GaugeBac (g_CtrlRegs[46])                          // 0xb5bbac
+#define g_GaugeViewX (g_CtrlRegs[47])                        // 0xb5bbb0
+#define g_GaugeViewY (g_CtrlRegs[48])                        // 0xb5bbb4
+#define g_GaugeBb8 (g_CtrlRegs[49])                          // 0xb5bbb8
+#define g_GaugeBbc (g_CtrlRegs[50])                          // 0xb5bbbc
+#define g_GaugeBc0 (g_CtrlRegs[51])                          // 0xb5bbc0
+#define g_GaugeBc4 (g_CtrlRegs[52])                          // 0xb5bbc4
+#define g_GaugeC04 (g_CtrlRegs[68])                          // 0xb5bc04
+#define g_GaugeC08 (g_CtrlRegs[69])                          // 0xb5bc08
 
 extern "C" {
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0

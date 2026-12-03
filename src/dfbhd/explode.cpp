@@ -74,13 +74,14 @@ extern DEATHFX g_DeathFx[];                                  // 0x626b58
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 #define g_9e4798 g_SendFlags
-extern int g_b5bb94;                                         // 0xb5bb94
-extern int g_b5bba8;                                         // 0xb5bba8
-extern int g_b5bbac;                                         // 0xb5bbac
-extern unsigned int g_b5bbc0;                                // 0xb5bbc0
-extern unsigned int g_b5bbc4;                                // 0xb5bbc4
-extern int g_b5bbdc;                                         // 0xb5bbdc
-extern unsigned int g_b5bbe0;                                // 0xb5bbe0
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bb94 (g_CtrlRegs[40])                            // 0xb5bb94
+#define g_b5bba8 (g_CtrlRegs[45])                            // 0xb5bba8
+#define g_b5bbac (g_CtrlRegs[46])                            // 0xb5bbac
+#define g_b5bbc0 (*(unsigned int *)&g_CtrlRegs[51])          // 0xb5bbc0
+#define g_b5bbc4 (*(unsigned int *)&g_CtrlRegs[52])          // 0xb5bbc4
+#define g_b5bbdc (g_CtrlRegs[58])                            // 0xb5bbdc
+#define g_b5bbe0 (*(unsigned int *)&g_CtrlRegs[59])          // 0xb5bbe0
 
 extern "C" {
 void Notify(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50

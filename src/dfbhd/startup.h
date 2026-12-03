@@ -30,8 +30,9 @@ inline int RayLength(int x, int y, int z)
 extern char g_Expanded[0x100];                              // 0x95bcf4
 extern float g_Score2Avg;                                    // 0x95b7e8
 extern float g_Score3Avg;                                    // 0x95b7ec
-extern int g_b5bb04;                                         // 0xb5bb04
-extern int g_HealthBar2;                                     // 0xb5bb08
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bb04 (g_CtrlRegs[4])                             // 0xb5bb04
+#define g_HealthBar2 (g_CtrlRegs[5])                         // 0xb5bb08
 
 extern "C" {
 // main.cpp
@@ -263,12 +264,12 @@ extern int g_9f2134;                                         // 0x9f2134 (not ro
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10
 extern int g_FlickerRand;                                    // 0xb5bb18
-extern int g_FlickerRand2;                                   // 0xb5bb1c
-extern unsigned int g_b5bbc0;                                // 0xb5bbc0
-extern unsigned int g_b5bbc4;                                // 0xb5bbc4
-extern unsigned int g_b5bbe4;                                // 0xb5bbe4
-extern unsigned int g_b5bbe8;                                // 0xb5bbe8
-extern int g_b5bc04;                                         // 0xb5bc04
-extern int g_b5bc08;                                         // 0xb5bc08
+#define g_FlickerRand2 (g_CtrlRegs[10])                      // 0xb5bb1c
+#define g_b5bbc0 (*(unsigned int *)&g_CtrlRegs[51])          // 0xb5bbc0
+#define g_b5bbc4 (*(unsigned int *)&g_CtrlRegs[52])          // 0xb5bbc4
+#define g_b5bbe4 (*(unsigned int *)&g_CtrlRegs[60])          // 0xb5bbe4
+#define g_b5bbe8 (*(unsigned int *)&g_CtrlRegs[61])          // 0xb5bbe8
+#define g_b5bc04 (g_CtrlRegs[68])                            // 0xb5bc04
+#define g_b5bc08 (g_CtrlRegs[69])                            // 0xb5bc08
 
 #endif

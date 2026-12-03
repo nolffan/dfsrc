@@ -64,15 +64,16 @@ void InitOrgMatrix(void);
 extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
 #define g_9dadd0 g_SpeechObj2
 extern unsigned int g_Ticks60a924;                           // 0x60a924 (_text)
-extern int g_b5bb24;                                         // 0xb5bb24
-extern int g_b5bb28;                                         // 0xb5bb28
-extern unsigned int g_b5bb2c;                                // 0xb5bb2c
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bb24 (g_CtrlRegs[12])                            // 0xb5bb24
+#define g_b5bb28 (g_CtrlRegs[13])                            // 0xb5bb28
+#define g_b5bb2c (*(unsigned int *)&g_CtrlRegs[14])          // 0xb5bb2c
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern DOOR g_Doors[];                                       // 0x87a7d8
-extern int g_DoorAnim[];                                     // 0xb5bb30
+#define g_DoorAnim (&g_CtrlRegs[15])                         // 0xb5bb30
 extern MODELFNS g_ItemModelFns[];                            // 0x63b190 (itemdefs.cpp)
 extern int g_NumItemModelFns;                                // 0x63b4e4
 
