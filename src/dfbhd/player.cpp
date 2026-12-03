@@ -964,6 +964,433 @@ void PlayerKeyEvent(int event, int arg)
     }
 }
 
+extern "C" {
+void UseVehicle(OBJECT *obj);                                // 0x430540 (control.cpp)
+void PlayerAmmoPowerup(OBJECT *obj);                         // 0x488150 (waypoint.cpp)
+void key_ScrollLockOff(int unused);                          // 0x56a3e0 (nlib.h)
+void SetHudItems(int bit);                                   // 0x50ae50 (hud.h)
+void Unknown4bc790(void);                                    // 0x4bc790 (gameloop.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+char *ExpandText(char *fmt, char *a, char *b, char *c);      // 0x469890 (startup.h)
+void Report(char *text, int color, int time);                // 0x462eb0 (pilot.h)
+void SetStrikesLeft(int unused, int n);                      // 0x4ab690 (server.h)
+int Fire(WEAPON *w);                                         // 0x4c8e30 (weapon.cpp)
+int FireAt(WEAPON *w, int what, int arg);                    // 0x4c8e50 (weapon.cpp)
+int GetSlotAmmo(int slot, OBJECT *obj);                      // 0x4cd3b0 (weapon.cpp)
+void Reload(WEAPON *w);                                      // 0x4c8f30 (weapon.cpp)
+int BuildShort(char *buf, int size, int what);               // 0x423170 (clientmsg.cpp)
+int IsThirdPerson(void);                                     // 0x52ce00 (render.h)
+void CycleWeapon(int dir);                                   // 0x4880b0 (waypoint.cpp)
+void ChangeRange(int delta);                                 // 0x487570 (waypoint.cpp)
+void AttackPendingRoom(void);                                // 0x40ebc0 (aitask.cpp)
+OBJECT *CarriedObject(OBJECT *obj);                          // 0x47c8b0 (bms.cpp)
+void QueueCommand(int cmd, int target, int a, int b, int c); // 0x45f8c0 (pilot.h)
+void QueueCommand2(int cmd, int target, int a, int b, int c); // 0x45f9c0 (pilot.h)
+int TroopCommand(int cmd, int a, int b, int c, int d);
+}
+extern "C++" int AboveGround(OBJECT *obj);                   // 0x44b900 (flares.cpp)
+extern int g_Unknown9f211c;                                  // 0x9f211c, the crosshairs
+extern int g_Unknown9f2124;                                  // 0x9f2124, the HUD detail
+extern int g_9f20e8;                                         // 0x9f20e8, the scale of the scope
+extern int g_DebugFlags;                                     // 0x9f3718
+extern int g_Snd_NV_ON;                                      // 0xa02028 (dbf.cpp)
+extern int g_Snd_NV_OFF;                                     // 0xa0202c (dbf.cpp)
+extern int g_Snd_GF_SCOPE;                                   // 0xa02020 (dbf.cpp)
+extern int g_9d9cc4[10];                                     // 0x9d9cc4 (script.cpp's .bss; not defined yet)
+extern int g_9d9cec[10];                                     // 0x9d9cec (script.cpp's .bss; not defined yet)
+
+// The model instance of the player looks at nothing and plays the
+// animation 4 (the fire of the weapon).
+#define PLAYERLOOK() { \
+    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x2c, int) = 4; \
+    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x30, int) = 15; \
+    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x48, int) = 0; \
+    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x4c, int) = 0; \
+    FIELD(&GRMINST::all[FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff], 0x50, int) = 15; \
+}
+
+// The zoom of the scope of the weapon w of the player by step (2..the
+// maximum of the weapon, WEAPONDEF+0x34).
+#define SCOPEZOOM(step) { \
+    w = CURWEAPON(g_PlayerState.player); \
+    if (!IsThirdPerson() || !w || !w->def) \
+        return 1; \
+    z = w->unknown10 + (step); \
+    if (z < 2) \
+        z = 2; \
+    else if (z > w->def->unknown34) \
+        z = w->def->unknown34; \
+    if (w->unknown10 != z) \
+        PlayMenuSound(g_Snd_GF_SCOPE); \
+    w->unknown10 = z; \
+}
+
+// 0x489cc0: a command of a soldier (the input mode "troop", pilot.cpp):
+// the scope, the HUD, the zoom and the range of the sight, the fire and
+// the reload, the use of a vehicle, the change of the weapon and the
+// grenades; some debug commands. 1: the command is taken.
+// near: 8 bytes less (registers, block order).
+int TroopCommand(int cmd, int a, int b, int c, int d)
+{
+    OBJECT *obj;
+    WEAPON *w;
+    int z;
+    int n;
+    int m;
+    float f;
+    short what;
+    char buf[120];
+
+    obj = g_PlayerState.player;
+    switch (cmd) {
+    case 6:
+        ToggleScope();
+        return 1;
+    case 14:
+        g_Unknown9f211c ^= 1;
+        return 1;
+    case 17:
+        g_9f212c = g_9f212c + 1 & 3;
+        return 1;
+    case 27:
+        g_Unknown9f2124++;
+        if (g_Unknown9f2124 > 3)
+            g_Unknown9f2124 = 0;
+        SetHudItems(g_Unknown9f2124);
+        return 1;
+    case 35:
+        if (!g_FireReadyFrame)
+            g_PlayerState.unknown221 = !g_PlayerState.unknown221;
+        return 1;
+    case 38:
+        Unknown4bc790();
+        return 1;
+    case 51:
+        if (!g_PlayerState.unknown22c) {
+            g_PlayerState.unknown22c = 1;
+            PlayMenuSound(g_Snd_NV_ON);
+        } else {
+            g_PlayerState.unknown22c = 0;
+            PlayMenuSound(g_Snd_NV_OFF);
+        }
+        return 1;
+    case 59:
+        if (!a) {
+            if (!d)
+                a = g_9f20e8 + 16;
+            else
+                a = g_9f20e8 - 16;
+        }
+        g_9f20e8 = a;
+        if (a >= 0x200)
+            g_9f20e8 = 0x1ff;
+        else if (a <= 0x80)
+            g_9f20e8 = 0x80;
+        sprintf(buf, "%i", g_9f20e8);
+        Report(ExpandText(MenuText("Misc", "STRMISC_SCOPESCALE"), buf, 0, 0), -1, 0x3a2);
+        return 1;
+    case 62:
+        g_PlayerState.unknown22c = 2;
+        return 1;
+    case 120:
+        PlayerAmmoPowerup(g_PlayerState.player);
+        return 1;
+    case 121:
+        g_DebugFlags ^= 0x100;
+        PlayerAmmoPowerup(g_PlayerState.player);
+        if (g_DebugFlags & 0x100)
+            Report(MenuText("Misc", "STRMISC_INFAMMO"), -1, 0x3a2);
+        return 1;
+    case 122:
+        g_PlayerState.player->health = 0x4000;
+        return 1;
+    case 123:
+        g_DebugFlags ^= 0x800;
+        return 1;
+    case 124:
+        SetStrikesLeft(1, 8);
+        return 1;
+    case 125:
+        FIELD(g_PlayerState.player, 0xe4, short) = 0x2000;
+        return 1;
+    case 147:
+        g_872360 |= 0x4000;
+        return 1;
+    case 148:
+        g_872360 |= 0x2000;
+        return 1;
+    case 149:
+        if (g_PlayerState.unknown220)
+            return 1;
+        w = CURWEAPON(g_PlayerState.player);
+        if (w && w->def && w->def->slot < 10) {
+            g_9d9cc4[w->def->slot] = 1;
+            if (g_9d9cec[w->def->slot])
+                return 1;
+        }
+        if (!Fire(CURWEAPON(obj)))
+            return 1;
+        if (!FIELD(g_PlayerState.player, 0x15c, unsigned short))
+            return 1;
+        PLAYERLOOK();
+        return 1;
+    case 150:
+        if (g_PlayerState.unknown220)
+            return 1;
+        if (!g_FireReadyFrame || !CURWEAPON(g_PlayerState.player)
+            || FIELD(CURWEAPON(g_PlayerState.player)->def, 0x288, int) != 3)
+            return 0;
+        f = (g_Frame - g_FireReadyFrame) * 0.010752688f;
+        g_FireReadyFrame = 0;
+        if (f > 1.0f)
+            f = 1.0f;
+        else if (f < 0.1f)
+            f = 0.1f;
+        if (!FireAt(CURWEAPON(obj), 0x96, (int)(f * 255.0f)))
+            return 1;
+        if (!FIELD(g_PlayerState.player, 0x15c, unsigned short))
+            return 1;
+        PLAYERLOOK();
+        return 1;
+    case 151:
+        if (!(g_DebugFlags & 0x20)) {
+            if (g_PlayerState.player->attach) {
+                UseVehicle(g_PlayerState.player);
+                key_ScrollLockOff(0);
+                return 1;
+            }
+            g_872360 |= 4;
+        }
+        key_ScrollLockOff(0);
+        return 1;
+    case 152:
+        if (g_DebugFlags & 0x20)
+            return 1;
+        {
+            OBJECT *o = CarriedObject(g_PlayerState.player);
+
+            if (o && !AboveGround(o))
+                SendControl(g_PlayerState.player, o, 0);
+        }
+        if (g_PlayerState.player->attach && !c) {
+            UseVehicle(g_PlayerState.player);
+            key_ScrollLockOff(0);
+            return 1;
+        }
+        g_872360 |= 2;
+        if (!c)
+            key_ScrollLockOff(0);
+        return 1;
+    case 153:
+        g_872360 |= 0x1000;
+        return 1;
+    case 154:
+        if (!(g_DebugFlags & 0x20))
+            g_872360 |= 0x40;
+        return 1;
+    case 155:
+        if (!(g_DebugFlags & 0x20))
+            g_872360 |= 0x20;
+        return 1;
+    case 156:
+        if (!(g_DebugFlags & 0x20)) {
+            if (g_PlayerState.player->attach) {
+                UseVehicle(g_PlayerState.player);
+                key_ScrollLockOff(0);
+                return 1;
+            }
+            g_872360 |= 8;
+        }
+        key_ScrollLockOff(0);
+        return 1;
+    case 157:
+        if (!(g_DebugFlags & 0x20)) {
+            if (g_PlayerState.player->attach) {
+                UseVehicle(g_PlayerState.player);
+                key_ScrollLockOff(0);
+                return 1;
+            }
+            g_872360 |= 0x10;
+        }
+        key_ScrollLockOff(0);
+        return 1;
+    case 158:
+        g_872360 |= 0x100;
+        return 1;
+    case 159:
+        g_872360 |= 0x200;
+        return 1;
+    case 160:
+    case 162:
+    case 172:
+        return 1;
+    case 161:
+        g_PlayerState.player->pitch = 0;
+        return 1;
+    case 164:
+        z = 0x38e38e00;
+        if (FIELD(g_PlayerState.player, 0x100, unsigned char) & 0x20)
+            z = 0x1c71c700;
+        g_PlayerState.player->pitch += a * 0x10000;
+        if (g_PlayerState.player->pitch > z)
+            g_PlayerState.player->pitch = z;
+        if (g_PlayerState.player->pitch < -0x38e38e00)
+            g_PlayerState.player->pitch = -0x38e38e00;
+        return 1;
+    case 165:
+        g_PlayerState.player->pitch += a * -0x10000;
+        return 1;
+    case 166:
+        g_PlayerState.player->yaw += a * -0x10000;
+        return 1;
+    case 167:
+        g_PlayerState.player->yaw += a * 0x10000;
+        return 1;
+    case 168:
+        g_872360 |= 1;
+        return 1;
+    case 170:
+        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
+            return 1;
+        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x40 ? 3 : 0) + 0xaa;
+        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
+        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        return 1;
+    case 171:
+        if (g_PlayerState.player->attached && (g_PlayerState.player->attached->def->flags & 0x20))
+            return 1;
+        what = (FIELD(g_PlayerState.player, 0x100, int) & 0x20 ? 2 : 0) + 0xab;
+        g_Msg.len = BuildShort(g_Msg.data, 0x400, what);
+        NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        return 1;
+    case 173:
+        if (!g_PlayerState.player->attached || !(g_PlayerState.player->attached->def->flags & 0x20)) {
+            g_Msg.len = BuildShort(g_Msg.data, 0x400, 0xad);
+            NetSend(0x1d, 1, -1, g_Msg.data, g_Msg.len);
+        }
+        return 1;
+    case 176:
+        key_ScrollLockOff(0);
+        if (!g_PlayerState.unknown220)
+            UseVehicle(g_PlayerState.player);
+        return 1;
+    case 201:
+    case 202:
+    case 203:
+    case 204:
+    case 205:
+    case 206:
+    case 207:
+    case 208:
+    case 209:
+        if (!g_PlayerState.unknown220)
+            SelectSlotWeapon((cmd * 5 - 1000) * 5, 1);
+        return 1;
+    case 210:
+        if (g_PlayerState.unknown220)
+            return 1;
+        w = CURWEAPON(g_PlayerState.player);
+        if (!w)
+            return 1;
+        n = AmmoCount(w->def->ammoclass, g_PlayerState.player);
+        m = w->def->ammoslot;
+        if (!m)
+            m = w->rounds;
+        else
+            m = GetSlotAmmo(m, g_PlayerState.player);
+        if (m == w->def->unknown0c || !n)
+            return 1;
+        Reload(w);
+        return 1;
+    case 211:
+        if (g_PlayerState.unknown220)
+            return 1;
+        w = CURWEAPON(g_PlayerState.player);
+        if (!w || !w->def || !w->def->unknown30 || !IsThirdPerson()) {
+            if (!d)
+                CycleWeapon(1);
+            else
+                CycleWeapon(-1);
+            return 1;
+        }
+        if (!d)
+            SCOPEZOOM(-2)
+        else
+            SCOPEZOOM(2)
+        return 1;
+    case 212:
+        if (!d)
+            ChangeRange(1);
+        else
+            ChangeRange(-1);
+        return 1;
+    case 214:
+        if (!d)
+            SCOPEZOOM(2)
+        else
+            SCOPEZOOM(-2)
+        return 1;
+    case 215:
+        g_SightZoom++;
+        if (g_SightZoom > 2)
+            g_SightZoom = 0;
+        return 1;
+    case 218:
+        AttackPendingRoom();
+        return 1;
+    case 219:
+        w = CURWEAPON(g_PlayerState.player);
+        if (w && w->def) {
+            if (w->mode == 4) {
+                QueueCommand2(cmd, g_Frame, a, b, c);
+                return 1;
+            }
+            if (g_PlayerState.grenades && !g_PlayerState.grenades2 && !g_PlayerState.player->attach
+                && g_PlayerState.grenades != w) {
+                g_PlayerState.grenades2 = (int)w;
+                if (!g_PlayerState.grenades || !g_PlayerState.grenades->def) {
+                    PlayMenuSound(g_Snd_DRY_CLAYSATCH);
+                    g_PlayerState.grenades2 = 0;
+                    return 1;
+                }
+                g_PlayerState.unknown14c = g_PlayerState.grenades->def->slot * 25
+                    + FIELD(g_PlayerState.grenades->def, 4, int);
+                SelectWeapon(g_PlayerState.grenades);
+                g_PlayerState.unknown221 = 0;
+                return 1;
+            }
+        }
+        return 1;
+    case 220:
+        w = CURWEAPON(g_PlayerState.player);
+        if (w && w->def) {
+            if (w->mode == 4) {
+                QueueCommand2(cmd, g_Frame, a, b, c);
+                return 1;
+            }
+            if (g_PlayerState.grenades2 && !g_PlayerState.player->attach) {
+                w = (WEAPON *)g_PlayerState.grenades2;
+                if (!w || !w->def) {
+                    // A retail bug: it reads the definition that is 0.
+                    PlayMenuSound(g_Snd_DRY_CLAYSATCH);
+                    SelectSlotWeapon(w->def->slot, 1);
+                } else {
+                    g_PlayerState.unknown14c = w->def->slot * 25 + FIELD(w->def, 4, int);
+                    SelectWeapon(w);
+                }
+                g_PlayerState.grenades2 = 0;
+                g_PlayerState.unknown221 = 0;
+                return 1;
+            }
+        }
+        return 1;
+    case 425:
+        QueueCommand(0x98, 0, 0, 0, 1);
+        return 1;
+    }
+    return 0;
+}
+
 // 0x48ad00: the keys of a soldier (the input mode "troop", pilot.cpp):
 // the four directions (0x872360 bits 0x2, 0x4, 0x8, 0x10) give the move
 // (OBJECT+0x100: 0..7, and the speed 1 or 2 with the bit 0x1 at bit 19);

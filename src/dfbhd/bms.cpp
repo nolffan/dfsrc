@@ -153,6 +153,10 @@ void SoldierStart(OBJECT *obj);
 int PathSpeed(OBJECT *obj, int max);
 }
 extern int g_7fab10;                                         // 0x7fab10
+extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_7c7250;                                         // 0x7c7250 (client.cpp), the time
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 
 // C++ linkage, as their callers in other files declare them.
 void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src);
@@ -217,9 +221,17 @@ struct OBJIO {
     OBJECT *obj;                                // +0x10
     int op;                                     // +0x14, 1: save, 2: load
     int kind;                                   // +0x18
+    char *player;                               // +0x1c, the player of the session (op 3, 4)
 };
 extern "C" {
 int SlgtFn4(OBJIO *io);
+int OrgFn4(OBJIO *io);
+int PlyrFn4(OBJIO *io);
+char HealthState(OBJECT *obj);                               // 0x50be60 (hud.h)
+int HealthLevel(OBJECT *obj, char state);                    // 0x50bed0 (hud.h)
+int GetCammo(int character, int slot);                       // 0x418f20 (chardefs.cpp)
+int FindObjDef(int id);                                      // 0x466cc0 (items.h)
+void SetModelFns(void *model);                               // 0x414840 (animmap.c)
 int SgulFn4(OBJIO *io);
 int PrnhFn4(OBJIO *io);
 int PengFn4(OBJIO *io);
@@ -2788,6 +2800,208 @@ int SoldierFlag212(OBJECT *obj)
     return FIELD(obj, 0x212, unsigned char);
 }
 
+// The place of obj relative to its carrier (OBJECT+0x13c): the difference
+// turned back by the yaw, the pitch and the roll of the carrier.
+#define CARRIER_LOCAL(c, dx, dy, dz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, x1, y1, z1; \
+    SinCos2((c)->yaw, &sy, &cy); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->roll, &sr, &cr); \
+    sr = -sr; \
+    sp = -sp; \
+    sy = -sy; \
+    x1 = FixedMul22(cy, dx) - FixedMul22(sy, dy); \
+    y1 = FixedMul22(cy, dy) + FixedMul22(sy, dx); \
+    z1 = FixedMul22(cp, dz) + FixedMul22(sp, x1); \
+    ox = FixedMul22(cp, x1) - FixedMul22(sp, dz); \
+    oy = FixedMul22(cr, y1) - FixedMul22(sr, z1); \
+    oz = FixedMul22(cr, z1) + FixedMul22(sr, y1); \
+}
+
+// The place in the world of the point x, y, z relative to the carrier c.
+#define CARRIER_WORLD(c, px, py, pz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, y1, z1, x1, x0; \
+    SinCos2((c)->roll, &sr, &cr); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->yaw, &sy, &cy); \
+    x0 = px; \
+    z1 = FixedMul22(cr, pz) + FixedMul22(sr, py); \
+    x1 = FixedMul22(cp, x0) - FixedMul22(sp, z1); \
+    y1 = FixedMul22(cr, py) - FixedMul22(sr, pz); \
+    ox = FixedMul22(cy, x1) - FixedMul22(sy, y1); \
+    oy = FixedMul22(sy, x1) + FixedMul22(cy, y1); \
+    oz = FixedMul22(cp, z1) + FixedMul22(sp, x0); \
+    ox += (c)->pos.x; \
+    oy += (c)->pos.y; \
+    oz += (c)->pos.z; \
+}
+
+// 0x481330: the save (op 1) and the load (op 2) of a soldier ("org0",
+// "org1", "ewep", "ele0", "flag"): kind 1 its target; kind 11 its place
+// (relative to its carrier, if it has one), the low byte of its flags, the
+// yaw it wants, +0x1a4, +0x18c and +0x164; kind 12 its place only. Not
+// for an object with the flag 4, and only in a replay.
+// near: 116 bytes less (the order of the products and of the reads).
+int OrgFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    OBJECT *c;
+    unsigned short id;
+    int x, y, z;
+    int dx, dy, dz;
+    unsigned char f, b1, b2, b3, b4;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        if (!obj->info || !g_Replay || (obj->flags & 4))
+            return -1;
+        switch (io->kind) {
+        case 1:
+            IOWRITE(io, int, obj->info->target ? OBJINDEX(obj->info->target) : -1);
+            break;
+        case 11:
+            dx = obj->pos.x;
+            dy = obj->pos.y;
+            dz = obj->pos.z;
+            c = obj->carrier;
+            if (c) {
+                dx -= c->pos.x;
+                dy -= c->pos.y;
+                dz -= c->pos.z;
+                CARRIER_LOCAL(c, dx, dy, dz, x, y, z);
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, x);
+                IOPACK(io, y);
+                IOPACK(io, z);
+            } else {
+                IOWRITE(io, short, 0);
+                IOPACK(io, dx - g_ServerCounts.a);
+                IOPACK(io, dy - g_ServerCounts.b);
+                IOPACK(io, dz - g_ServerCounts.c);
+            }
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (unsigned int)FIELD(obj, 0x1a4, int) >> 24);
+            IOWRITE(io, char, (unsigned int)obj->unknown18c >> 24);
+            IOWRITE(io, char, (char)obj->unknown164);
+            break;
+        case 12:
+            dx = obj->pos.x;
+            dy = obj->pos.y;
+            dz = obj->pos.z;
+            c = obj->carrier;
+            if (c) {
+                dx -= c->pos.x;
+                dy -= c->pos.y;
+                dz -= c->pos.z;
+                CARRIER_LOCAL(c, dx, dy, dz, x, y, z);
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, x);
+                IOPACK(io, y);
+                IOPACK(io, z);
+            } else {
+                IOWRITE(io, short, 0);
+                IOPACK(io, dx - g_ServerCounts.a);
+                IOPACK(io, dy - g_ServerCounts.b);
+                IOPACK(io, dz - g_ServerCounts.c);
+            }
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 1:
+            x = IOREAD(io, int);
+            if (obj->info) {
+                if (x == -1)
+                    obj->info->target = 0;
+                else
+                    obj->info->target = &g_Objects[x];
+            }
+            break;
+        case 11:
+            id = IOREAD(io, unsigned short);
+            if (!id) {
+                x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                x = UnpackInt(IOREAD(io, short));
+                y = UnpackInt(IOREAD(io, short));
+                z = UnpackInt(IOREAD(io, short));
+            }
+            f = IOREAD(io, unsigned char);
+            b1 = IOREAD(io, unsigned char);
+            b2 = IOREAD(io, unsigned char);
+            b3 = IOREAD(io, unsigned char);
+            b4 = IOREAD(io, unsigned char);
+            if (!id) {
+                obj->carrier = 0;
+            } else {
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, x, y, z, x, y, z);
+            }
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                obj->pos.x = x;
+                obj->pos.y = y;
+                obj->pos.z = z;
+                obj->aim.x = x;
+                obj->aim.y = y;
+                obj->aim.z = z;
+                if (obj->def && obj->def->category == 3) {
+                    obj->wantyaw = b1 << 24;
+                    FIELD(obj, 0x1a4, int) = b2 << 24;
+                    obj->unknown18c = b3 << 24;
+                    obj->unknown164 = b4;
+                    obj->speed = 0;
+                    FindObjectPlane(obj);
+                }
+                if (!g_Replay)
+                    obj->flags = obj->flags & ~0xff | f;
+            }
+            break;
+        case 12:
+            id = IOREAD(io, unsigned short);
+            if (!id) {
+                x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+                obj->carrier = 0;
+            } else {
+                x = UnpackInt(IOREAD(io, short));
+                y = UnpackInt(IOREAD(io, short));
+                z = UnpackInt(IOREAD(io, short));
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, x, y, z, x, y, z);
+            }
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                obj->pos.x = x;
+                obj->pos.y = y;
+                obj->pos.z = z;
+                obj->aim.x = x;
+                obj->aim.y = y;
+                obj->aim.z = z;
+                if (obj->def && obj->def->category == 3)
+                    FindObjectPlane(obj);
+            }
+            break;
+        default:
+            return -1;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
 // 0x481fd0: the save (op 1) and the load (op 2) of a seagull ("sgul"):
 // kind 11 its place, yaw, the low byte of its flags (not in a replay),
 // speed, +0x16c, +0x198, +0x19c, target yaw and +0x194 (its velocity
@@ -3017,6 +3231,256 @@ int PengFn4(OBJIO *io)
             obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
             break;
         }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+// The place of a point relative to the carrier c, with the sines
+// negated in the products (the network form of the player).
+#define CARRIER_LOCAL2(c, dx, dy, dz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, x1, y1, z1; \
+    SinCos2((c)->yaw, &sy, &cy); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->roll, &sr, &cr); \
+    x1 = FixedMul22(cy, dx) - FixedMul22(-sy, dy); \
+    y1 = FixedMul22(cy, dy) + FixedMul22(-sy, dx); \
+    z1 = FixedMul22(cp, dz) + FixedMul22(-sp, x1); \
+    ox = FixedMul22(cp, x1) - FixedMul22(-sp, dz); \
+    oy = FixedMul22(cr, y1) - FixedMul22(-sr, z1); \
+    oz = FixedMul22(cr, z1) + FixedMul22(-sr, y1); \
+}
+
+// The object of a network number (0: none).
+#define OBJBYID(id) ((id) ? &g_Objects[(id) - 1] : 0)
+
+// 0x482e10: the save (op 1, 3) and the load (op 2, 4) of a player soldier
+// ("plyr"): kind 11 its place (relative to its carrier), its angles, +0x74,
+// the byte 2 of +0x100, the low byte of its flags, +0x164, its weapon and
+// the object it is attached to (or its health state and its character);
+// kind 12 its place only; kind 10 (op 3, 4) the place with the time
+// g_7c7250 for the player of the session io->player.
+// near: 76 bytes less (registers, the order of the products).
+int PlyrFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    OBJECT *c;
+    char *player;
+    unsigned short id;
+    unsigned short a;
+    int n;
+    int t;
+    unsigned char f, b1, b2;
+    PLACE p;
+    OBJDEF *def;
+
+    obj = io->obj;
+    player = io->player;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            p = obj->place;
+            c = obj->carrier;
+            if (c) {
+                p.pos.x -= c->pos.x;
+                p.pos.y -= c->pos.y;
+                p.pos.z -= c->pos.z;
+                CARRIER_LOCAL(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+            }
+            f = (char)obj->flags;
+            if (!c) {
+                IOWRITE(io, short, 0);
+                IOPACK(io, p.pos.x - g_ServerCounts.a);
+                IOPACK(io, p.pos.y - g_ServerCounts.b);
+                IOPACK(io, p.pos.z - g_ServerCounts.c);
+            } else {
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, p.pos.x);
+                IOPACK(io, p.pos.y);
+                IOPACK(io, p.pos.z);
+            }
+            IOWRITE(io, char, (unsigned int)(obj->yaw + 0x800000) >> 24);
+            IOWRITE(io, char, (unsigned int)(obj->pitch + 0x800000) >> 24);
+            IOWRITE(io, short, FIELD(obj, 0x74, int));
+            IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+            IOWRITE(io, char, f);
+            IOWRITE(io, char, (char)obj->unknown164);
+            IOWRITE(io, char, (char)obj->weapondef);
+            if (!obj->attach) {
+                IOWRITE(io, short, (HealthState(obj) & 3) * 16 + (FIELD(obj, 0x244, unsigned char) & 0xf) | 0x8000);
+            } else {
+                IOWRITE(io, short, (short)OBJINDEX(obj->attached) + 1);
+            }
+            break;
+        case 12:
+            p = obj->place;
+            c = obj->carrier;
+            if (!c) {
+                IOWRITE(io, short, 0);
+                IOPACK(io, p.pos.x - g_ServerCounts.a);
+                IOPACK(io, p.pos.y - g_ServerCounts.b);
+                IOPACK(io, p.pos.z - g_ServerCounts.c);
+                break;
+            }
+            p.pos.x -= c->pos.x;
+            p.pos.y -= c->pos.y;
+            p.pos.z -= c->pos.z;
+            CARRIER_LOCAL(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+            IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+            IOPACK(io, p.pos.x);
+            IOPACK(io, p.pos.y);
+            IOPACK(io, p.pos.z);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        if (io->kind == 11) {
+            id = IOREAD(io, unsigned short);
+            if (!OBJBYID(id)) {
+                obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                obj->pos.x = UnpackInt(IOREAD(io, short));
+                obj->pos.y = UnpackInt(IOREAD(io, short));
+                obj->pos.z = UnpackInt(IOREAD(io, short));
+            }
+            obj->yaw = IOREAD(io, unsigned char) << 24;
+            obj->pitch = IOREAD(io, unsigned char) << 24;
+            FIELD(obj, 0x74, int) = IOREAD(io, short);
+            FIELD(obj, 0x100, int) = IOREAD(io, unsigned char) << 16 | FIELD(obj, 0x100, int) & 0xffff;
+            f = IOREAD(io, unsigned char);
+            b1 = IOREAD(io, unsigned char);
+            b2 = IOREAD(io, unsigned char);
+            a = IOREAD(io, unsigned short);
+            obj->wantyaw = obj->yaw;
+            obj->flags = obj->flags & ~0xff | f;
+            obj->unknown164 = b1;
+            obj->speed = 0;
+            obj->weapondef = b2 & 0x3f;
+            if (!id) {
+                obj->carrier = 0;
+            } else {
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, obj->pos.x, obj->pos.y, obj->pos.z, obj->pos.x, obj->pos.y, obj->pos.z);
+            }
+            if (!(a & 0x8000)) {
+                obj->attached = &g_Objects[a - 1];
+                FindObjectPlane(obj);
+                return 0;
+            }
+            obj->attach = 0;
+            FIELD(obj, 0x244, int) = a & 0xf;
+            if (!g_Replay && g_PlayerState.player != obj)
+                obj->health = HealthLevel(obj, (unsigned char)a >> 4 & 3);
+            n = FindObjDef(GetCammo(FIELD(obj, 0x244, unsigned char), 10));
+            if (n != obj->used) {
+                def = OBJDEFAT(n);
+                obj->def = def;
+                obj->used = n;
+                obj->model = def->model;
+                FIELD(obj, 0x2c, int) = FIELD(def, 0xc0, int);
+                FIELD(obj, 0x30, int) = FIELD(def, 0xc4, int);
+                SetModelFns(def->model);
+                SetModelFns(FIELD(def, 0xc8, void *));
+                FindObjectPlane(obj);
+                return 0;
+            }
+            FindObjectPlane(obj);
+        } else if (io->kind == 12) {
+            id = IOREAD(io, unsigned short);
+            if (!OBJBYID(id)) {
+                obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                obj->pos.x = UnpackInt(IOREAD(io, short));
+                obj->pos.y = UnpackInt(IOREAD(io, short));
+                obj->pos.z = UnpackInt(IOREAD(io, short));
+            }
+            if (!id) {
+                obj->carrier = 0;
+                FindObjectPlane(obj);
+                return 0;
+            }
+            c = &g_Objects[id - 1];
+            obj->carrier = c;
+            CARRIER_WORLD(c, obj->pos.x, obj->pos.y, obj->pos.z, obj->pos.x, obj->pos.y, obj->pos.z);
+            FindObjectPlane(obj);
+        }
+        break;
+    case 3:
+        if (io->kind != 10)
+            return -1;
+        p = obj->place;
+        c = obj->carrier;
+        if (c) {
+            p.pos.x -= c->pos.x;
+            p.pos.y -= c->pos.y;
+            p.pos.z -= c->pos.z;
+            CARRIER_LOCAL2(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+        }
+        IOWRITE(io, int, g_7c7250);
+        IOWRITE(io, int, p.pos.x);
+        IOWRITE(io, int, p.pos.y);
+        IOWRITE(io, int, p.pos.z);
+        IOWRITE(io, short, (unsigned int)obj->yaw >> 16);
+        IOWRITE(io, short, (unsigned int)obj->pitch >> 16);
+        IOWRITE(io, short, FIELD(obj, 0x74, int));
+        IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+        IOWRITE(io, char, (char)obj->unknown164);
+        IOWRITE(io, char, (char)obj->weapondef);
+        if (!c) {
+            IOWRITE(io, short, 0);
+        } else {
+            IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+        }
+        break;
+    case 4:
+        if (io->kind != 10)
+            break;
+        p = obj->place;
+        if (g_9dae04) {
+            if (obj->health > 0) {
+                obj->health = 0;
+                obj->explosion = 0;
+            }
+            break;
+        }
+        t = IOREAD(io, int);
+        p.pos.x = IOREAD(io, int);
+        p.pos.y = IOREAD(io, int);
+        p.pos.z = IOREAD(io, int);
+        p.angle.x = IOREAD(io, short) << 16;
+        p.angle.y = IOREAD(io, short) << 16;
+        FIELD(obj, 0x74, int) = IOREAD(io, short);
+        FIELD(obj, 0x100, int) = IOREAD(io, unsigned char) << 16 | FIELD(obj, 0x100, int) & 0xffff;
+        b1 = IOREAD(io, unsigned char);
+        b2 = IOREAD(io, unsigned char);
+        id = IOREAD(io, unsigned short);
+        if (!id) {
+            obj->carrier = 0;
+        } else {
+            c = &g_Objects[id - 1];
+            obj->carrier = c;
+            CARRIER_WORLD(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+        }
+        if (obj->flags & 4 || g_9f3710 || FIELD(player, 0x68e8, int) != 8 || g_9dae04)
+            break;
+        obj->place = p;
+        t = FIELD(player, 0xada4c, int);
+        FIELD(player, 0xada4c, int) = p.pos.z;
+        FIELD(player, 0xada50, int) = t;
+        obj->weapondef = b2;
+        obj->unknown164 = b1;
+        obj->speed = 0;
+        FindObjectPlane(obj);
         break;
     default:
         return -1;
