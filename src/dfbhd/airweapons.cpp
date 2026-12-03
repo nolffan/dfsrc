@@ -39,16 +39,44 @@ extern int g_HealSound;                                      // 0xa0201c
 extern MATRIX g_PartMatrices[50];                            // 0x96dec8
 extern WEAPON g_HeliWeapon;                                  // 0x7f2d28
 
-// The tables of the bays and their weapons (.data 0x6258e4..0x6259f8,
-// before the literals of this file; helicopter.cpp uses them).
+// The values of c4ctrl.cfg (.data 0x625870..0x6258e4; helicopter.cpp
+// reads them: ControlLine 0x435e60) and the tables of the bays and their
+// weapons (.data 0x6258e4..0x6259f8), before the literals of this file.
 extern "C" {
-// The bays: [0] the group of the bay, [1] the weapon type.
-unsigned char g_BayWeapons[HELI_BAYS][2] = {                 // 0x6258e4
+int g_ComaMaxVertSpeed = 12137;                              // 0x625870
+int g_ComaMinVertSpeed = -8091;                              // 0x625874
+int g_ComaMaxVertAccel = 334;                                // 0x625878
+int g_ComaMaxFwrdAccel = 5548;                               // 0x62587c
+int g_ComaMaxForward = 117000;                               // 0x625880
+int g_ComaMinForward = -46800;                               // 0x625884
+int g_ComaMaxSide = 35100;                                   // 0x625888
+int g_ComaMinSide = -46800;                                  // 0x62588c
+int g_ComaAltAdjust = 0x20000;                               // 0x625890
+int g_ComaAltTime = 31;                                      // 0x625894
+int g_ComaLowAlt = 0xf0000;                                  // 0x625898
+int g_ComaMedAlt = 0x140000;                                 // 0x62589c
+int g_ComaHighAlt = 0x4b0000;                                // 0x6258a0
+float g_ComaFDrag = 0.98f;                                   // 0x6258a4
+float g_ComaLDrag = 0.96f;                                   // 0x6258a8
+int g_RotorSpinUpTime = 7;                                   // 0x6258ac
+int g_RotorSpinDnTime = 16;                                  // 0x6258b0
+int g_RotorLoops[12] = {                                     // 0x6258b4
+    13100, 19650, 39300, 58950, 13100, 52400, 13100, 98250, 39300, 52400, 51090, 65500,
+};
+// The bays: [0] the part of the model, [1] the point of its mesh (the
+// entries 14 and 15: the air strike and the flare).
+unsigned char g_BayWeapons[16][2] = {                        // 0x6258e4
     { 10, 27 }, { 11, 24 }, { 10, 28 }, { 11, 25 }, { 10, 29 }, { 11, 26 }, { 12, 31 },
     { 13, 34 }, { 12, 30 }, { 13, 35 }, { 12, 32 }, { 13, 37 }, { 12, 33 }, { 13, 36 },
+    { 18, 38 }, { 3, 21 },
 };
+// The part and the point of the gun (bay 0x10, the entry 16 of
+// g_BayWeapons for HeliGunPlace 0x4364f0, which also reads it as one int
+// for a bay without rounds) and the count of the entries.
+int g_BayWeaponGun = 0x2612;                                 // 0x625904
+int g_NumBayWeapons = 17;                                    // 0x625908
 }
-// 0x625900..0x625910: globals that are not known.
+// 0x62590c..0x625910: a global that is not known.
 BAYNAME g_BayNames[14] = {                                   // 0x625910
     { "BAY_L1", 0 },
     { "BAY_L2", 2 },
