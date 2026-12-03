@@ -391,7 +391,8 @@ struct SVRPLAYER {
     unsigned char team;                         // +0x90
     char unknown91[0x94 - 0x91];
     int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
-    char unknown98[0xa0 - 0x98];
+    char unknown98;                             // +0x98, a text of the join waits
+    char unknown99[0xa0 - 0x99];
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
@@ -453,7 +454,8 @@ struct SVRPLAYER {
     int weaponkey;                              // +0xada3c, a random key of the weapon
     char unknownada40[0xada44 - 0xada40];
     int unknownada44;                           // +0xada44
-    char unknownada48[0xada58 - 0xada48];
+    char unknownada48[0xada54 - 0xada48];
+    int unknownada54;                           // +0xada54
     unsigned int pingfirst;                     // +0xada58, GetTickCount of the first ping
     unsigned int pingsent;                      // +0xada5c, of the ping that waits for its answer (0: none)
     int unknownada60;                           // +0xada60
@@ -462,7 +464,7 @@ struct SVRPLAYER {
     int unknownada6c;                           // +0xada6c
     int pingid;                                 // +0xada70, the number of the last ping
     int unknownada74;                           // +0xada74
-    char unknownada78[0xada7c - 0xada78];
+    int unknownada78;                           // +0xada78
     int unknownada7c[4];                        // +0xada7c
     int unknownada8c;                           // +0xada8c
     int unknownada90;                           // +0xada90
@@ -511,7 +513,8 @@ struct SVRPLAYER {
     char unknownade09;                          // +0xade09
     char unknownade0a;                          // +0xade0a
     char unknownade0b;                          // +0xade0b
-    char unknownade0c[0xade14 - 0xade0c];
+    int unknownade0c;                           // +0xade0c
+    char unknownade10[0xade14 - 0xade10];
     int unknownade14;                           // +0xade14
     char unknownade18[0xade1c - 0xade18];
     int unknownade1c;                           // +0xade1c
@@ -523,12 +526,15 @@ struct SVRPLAYER {
     unsigned short frames;                      // +0xaee2c, the frames of the last update
     unsigned short movetime;                    // +0xaee2e, the places of the speed check
     short unknownaee30;                         // +0xaee30
-    char unknownaee32[0xaee34 - 0xaee32];
+    char unknownaee32;                          // +0xaee32
+    char unknownaee33;
     int unknownaee34;                           // +0xaee34
     int unknownaee38;                           // +0xaee38
     char unknownaee3c[0xaee40 - 0xaee3c];
     NETSTATS stats;                             // +0xaee40, the network statistics
-    char unknownaee80[0xaee88 - 0xaee80];
+    char unknownaee80[0xaee84 - 0xaee80];
+    char unknownaee84;                          // +0xaee84
+    char unknownaee85[0xaee88 - 0xaee85];
     SPAWNPT spawnrec[64];                       // +0xaee88, the places of the player
     int spawnnext;                              // +0xaf288, the next record (64: the first)
     int unknownaf28c;                           // +0xaf28c
@@ -980,6 +986,8 @@ void UpdateBots(void);                                                 // 0x4a7e
 void DrawPlayerList(void);                                             // 0x4afa70
 void ListUnits(SVRPLAYER *pl);                                         // 0x4b1f70
 void ServerSendLoadout(SVRPLAYER *pl);                                 // 0x49ca60
+void ServerThrowRequest(SVRPLAYER *pl, char *msg);                     // 0x49ad20
+void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead);     // 0x4aff40
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900
