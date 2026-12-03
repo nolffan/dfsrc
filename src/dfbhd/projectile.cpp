@@ -10,6 +10,8 @@
 
 #define PARTICLE_API
 #include "object.h"
+#include "objtype.h"
+#include <math.h>
 #include "weapon.h"
 #include "ammodef.h"
 #include "world.h"
@@ -17,6 +19,8 @@
 #include <string.h>
 #include "game.h"
 #include "sky.h"
+#include "player.h"
+#include "session.h"
 
 void AflrInit(OBJECT *obj, int event, int arg);
 void NadeInit(OBJECT *obj, int event, int arg);
@@ -36,12 +40,25 @@ TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);          // 0x4941d0 (glass.
 int Unknown48e2c0(struct ROUNDREQ *req);                     // 0x48e2c0 (rounds.cpp)
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
+int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
+VECTOR *Unknown48eed0(VECTOR *out, OBJECT *obj, HITRAY2 *ray, OBJECT *model); // 0x48eed0 (rounds.cpp)
+void InitObject(OBJECT *obj);                                // 0x466ee0
+void Unknown415740(OBJECT *obj);                             // 0x415740 (items.cpp)
+void Unknown46d010(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
+void MsgRound(int from, struct MSGROUND *msg);
+int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50 (dlgitems.cpp)
 }
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_SatchelBoom;                               // 0xa05348 (weapon.cpp)
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT g_Rounds[512];                                 // 0x983970 (rounds.cpp)
+extern AMMODEF *g_ClaymoreShrapnel;                          // 0xa05354 (weapon.cpp)
+extern AMMODEF *g_ClaymoreKillZone;                          // 0xa05358 (weapon.cpp)
+
+void ClymUpdate(OBJECT *obj, int event, int arg);
 
 // A round that is made (0x2c bytes; client.h's SHOTREQ, mapfile.cpp).
 struct ROUNDREQ {
@@ -83,6 +100,43 @@ inline void SatchelBlast(OBJECT *obj)
     imp.flags = 0xc0000200;
     imp.unknown18 = (int)obj;
     AmmoEffect(g_SatchelBoom, 4, &imp);
+}
+
+// A round of def from obj (as the one of SatchelBlast).
+inline void ChargeRound(OBJECT *obj, AMMODEF *def, int id)
+{
+    ROUNDREQ r;
+
+    memset(&r, 0, sizeof(r));
+    r.pl = &obj->place;
+    r.obj = OBJPTR(obj, 0x134);
+    r.id = def - g_AmmoDefs;
+    r.def = 0;
+    r.bar = 0;
+    r.c = 0;
+    r.unknown18 = id;
+    r.unknown1c = 0;
+    r.unknown20 = 0;
+    r.unknown24 = 0;
+    r.d = 0;
+    Unknown48e2c0(&r);
+}
+
+// The blast of a claymore at obj: its two rounds and its effect.
+inline void ClaymoreBlast(OBJECT *obj)
+{
+    IMPACT imp;
+    int id;
+
+    id = FIELD(obj, 0x15e, unsigned short);
+    ChargeRound(obj, g_ClaymoreShrapnel, id);
+    ChargeRound(obj, g_ClaymoreKillZone, id);
+    imp.unknown00 = 0;
+    imp.unknown04 = 0;
+    imp.pos = obj->pos;
+    imp.flags = 0xc0000200;
+    imp.unknown18 = (int)obj;
+    AmmoEffect(g_ClaymoreKillZone, 4, &imp);
 }
 
 int g_FlareSide = -1;                                        // 0x6431f8
@@ -171,11 +225,232 @@ void SchlUpdate(OBJECT *obj, int event, int arg)
     }
 }
 
+// 0x4d0440: the frame of a claymore: it goes off (the server: when it is
+// destroyed or an enemy is in its range and view; else at the event 4).
+void ClymUpdate(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *def;
+    int seen;
+
+    seen = 0;
+    def = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    if (!g_Replay) {
+        if (event == 4) {
+            ClaymoreBlast(obj);
+            FreeObject(obj);
+        }
+    } else {
+        if (EnemyInView(obj, def->unknown44, def->unknown4c))
+            seen = 1;
+        if (obj->health <= 0 || seen) {
+            ClaymoreBlast(obj);
+            if (g_Multiplayer)
+                Destroyed(obj, 0);
+            FreeObject(obj);
+        }
+    }
+}
+
 // 0x4d06f0
 int ClymFn(OBJECT *obj, int event, int arg)
 {
     if (!arg)
         OBJFIELD(obj, 0x174) = 1;
+    return 0;
+}
+
+// The dot product of a and b (16.16, in 64 bits; as bms.cpp's).
+#pragma warning(disable: 4035)
+inline int FixedDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+// Message 86 of the server (dcb.cpp's table): a round that the weapon of
+// an object throws or puts down (a grenade, a satchel charge, a claymore).
+// The objects are numbers in g_Objects from 1.
+struct MSGROUND {
+    unsigned short used;                        // +0x00
+    unsigned short owner;                       // +0x02
+    unsigned short type;                        // +0x04
+    unsigned short type2;                       // +0x06: the type for the other side
+    unsigned short obj;                         // +0x08
+    unsigned short holder;                      // +0x0a
+    VECTOR pos;                                 // +0x0c
+    unsigned short angle[3];                    // +0x18
+};
+
+// The place of obj from the message: its matrix, and it does not move.
+inline void SetRoundPlace(OBJECT *obj, MSGROUND *m)
+{
+    obj->pos = m->pos;
+    obj->angle.x = m->angle[0] << 16;
+    obj->angle.y = m->angle[1] << 16;
+    obj->angle.z = m->angle[2] << 16;
+    *(PLACE *)&obj->aim = obj->place;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    obj->motion[0] = 0;
+    obj->motion[1] = 0;
+    obj->motion[2] = 0;
+}
+
+// 0x4d0f70: message 86. A round of the same type (or of the same owner and
+// type2) takes the new place; else obj is made.
+// near: retail reloads m before type after the matrix (one swap).
+void MsgRound(int from, MSGROUND *m)
+{
+    OBJECT *obj;
+    OBJECT *owner;
+    OBJECT *holder;
+    OBJECT *r;
+    int type;
+    int type2;
+    int used;
+    int found;
+    int i;
+
+    type = m->type;
+    obj = &g_Objects[m->obj - 1];
+    owner = &g_Objects[m->owner - 1];
+    type2 = m->type2;
+    if (m->holder)
+        holder = &g_Objects[m->holder - 1];
+    else
+        holder = 0;
+    used = m->used;
+    found = 0;
+    r = g_Rounds;
+    for (i = 512; i; i--, r++) {
+        if (r->used == type || r->used == type2 && OBJPTR(r, 0x134) == owner) {
+            if (m->obj - 1 >= g_NumObjectsB)
+                g_NumObjectsB = m->obj;
+            r->carrier = holder;
+            r->holder = 0;
+            if (r->def) {
+                *obj = *r;
+                Unknown415740(obj);
+            }
+            r->delay = 1;
+            r->flags &= ~0x10000;
+            if (obj->carrier)
+                obj->func224 = Unknown46d010;
+            else
+                obj->func224 = 0;
+            found = 1;
+            SetRoundPlace(obj, m);
+        }
+    }
+    if (found || !m->type || !m->type2)
+        return;
+    if (m->obj - 1 >= g_NumObjectsB)
+        g_NumObjectsB = m->obj;
+    memset(obj, 0, sizeof(OBJECT));
+    obj->used = used;
+    if (owner && g_PlayerState.player && m->type && m->type2) {
+        if (owner->side == g_PlayerState.player->side && (g_GameFlags & 0x8000))
+            obj->used = m->type;
+        else
+            obj->used = m->type2;
+    } else
+        obj->used = m->type;
+    InitObject(obj);
+    Unknown415740(obj);
+    obj->holder = 0;
+    obj->carrier = holder;
+    if (holder)
+        obj->func224 = Unknown46d010;
+    else
+        obj->func224 = 0;
+    SetRoundPlace(obj, m);
+}
+
+// 0x4d1320: obj on its carrier: a line goes down from above its aim to its
+// position; where it meets the model of the carrier, obj turns to the
+// normal there (when turn is set) and slides down the slope. 1 when it
+// slides. Nothing calls it.
+// near: retail keeps k in esi and stores it for each FixedMul, and
+// subtracts 0x1000 after the copy of the position.
+int SlideOnCarrier(OBJECT *obj, int turn)
+{
+    HITRAY2 ray;
+    VECTOR tmp;
+    VECTOR v;
+    int x, y, len, z;
+    float d;
+
+    if (!obj->carrier)
+        return 0;
+    memset(&ray, 0, sizeof(ray));
+    ray.start = obj->aim;
+    ray.end = obj->pos;
+    ray.from = OBJPTR(obj, 0x134);
+    ray.start.z -= 0x1000;
+    ray.dir.x = 0;
+    ray.dir.y = 0;
+    ray.dir.z = -0x10000;
+    ray.len = 0x400;
+    if (ray.start.x < ray.end.x) {
+        ray.min.x = ray.start.x;
+        ray.max.x = ray.end.x;
+    } else {
+        ray.min.x = ray.end.x;
+        ray.max.x = ray.start.x;
+    }
+    if (ray.start.y < ray.end.y) {
+        ray.min.y = ray.start.y;
+        ray.max.y = ray.end.y;
+    } else {
+        ray.min.y = ray.end.y;
+        ray.max.y = ray.start.y;
+    }
+    if (ray.start.z < ray.end.z) {
+        ray.min.z = ray.start.z;
+        ray.max.z = ray.end.z;
+    } else {
+        ray.min.z = ray.end.z;
+        ray.max.z = ray.start.z;
+    }
+    if (RayModels(obj->carrier, 1, &ray, 1) || ray.t >= 0x400)
+        return 0;
+    v = *Unknown48eed0(&tmp, obj, &ray, obj->carrier);
+    FIELD(obj, 0x125, char)++;
+    x = v.x;
+    y = v.y;
+    z = v.z;
+    len = ISqrt(FixedMul(x, x) + FixedMul(y, y));
+    if (turn) {
+        obj->yaw = (int)(atan2((double)y, (double)x) * RAD2ANGLE);
+        obj->pitch = (int)(atan2((double)z, (double)(len << 8)) * RAD2ANGLE);
+    }
+    obj->roll = 0;
+    d = FixedDot(&v, &ray.dir) / 65536.0f;
+    if (d < 0.0f && d > -0.5) {
+        int k = (int)((d + 1.0f) * 512.0f);
+        obj->motion[0] += FixedMul(v.x, k);
+        obj->motion[1] += FixedMul(v.y, k);
+        return 1;
+    }
     return 0;
 }
 

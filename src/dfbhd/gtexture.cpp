@@ -3,12 +3,16 @@
 // search by name, and the copy of their pixels.
 // Reconstructed for dfsrc from dfbhd.exe (0x5b6e00..0x5b8900).
 
+#include <stdio.h>
 #include <string.h>
 #include <windows.h>
 #include <d3d8.h>
 #include <d3dx8.h>
 #include "glib.h"
 
+GEMPTY g_GTexUnknown1;              // (0x5b6e00): the initialisers are only `ret`
+GEMPTY g_GTexUnknown2;              // (0x5b6e10)
+GEMPTY g_GTexUnknown3;              // (0x5b6e20)
 int g_MaxTexHeight;                 // 0xecd81c
 int g_MaxTexWidth;                  // 0xecd820
 GTexture *g_TexList;                // 0xecd824
@@ -280,7 +284,8 @@ struct GCLIPRECT { float left, top, right, bottom; };
 // The same bits (an exact compare of two floats).
 #define SAME(a, b) (*(DWORD *)&(a) == *(DWORD *)&(b))
 
-static GVERTEX s_ClipVerts[32];     // 0xecd0e8: the vertices of the clip
+static GVERTEXDATA s_ClipVerts0[32]; // 0xecd0e8: the vertices of the clip
+#define s_ClipVerts ((GVERTEX *)s_ClipVerts0)
 static WORD s_ClipIdxB[8];          // 0xecd5e8
 static WORD s_ClipIdxA[8];          // 0xecd5f8
 
@@ -695,6 +700,164 @@ void GTexture::InitFromFile(const char *name, DWORD flags)
     m_10 = info.Height;
     m_0c = info.Width;
     m_Size = info.Height * info.Width * 4;
+    g_TexMem += m_Size;
+    Ghw_StatAdd(1, m_Size);
+}
+
+// The format of the textures that are made smaller: 32 bits, or 16 bits
+// when the device asks for them (flag 0x100000: A4R4G4B4; 0x200000:
+// A1R5G5B5; else R5G6B5).
+inline D3DFORMAT SmallFormat(DWORD flags)
+{
+    if (!g_Ghw.m_b16Bit)
+        return D3DFMT_A8R8G8B8;
+    if (flags & 0x100000)
+        return D3DFMT_A4R4G4B4;
+    return (D3DFORMAT)((~flags & 0x200000 | 0x1500000) >> 20);
+}
+
+// 0x5b8280. Loads the texture from a file in memory with D3DX (the flags
+// of InitFromFile; 0x10000, 0x20000: half and quarter size; 0x1000,
+// 0x2000, 0x4000: at most 512, 256, 128 pixels). With the flag
+// 0x80000000 the levels of the file are kept: they are copied from a
+// texture in the system memory, without its first levels.
+// near: the code of the two copies is written from the draft only.
+void GTexture::InitFromMemory(void *data, int size, DWORD flags)
+{
+    D3DXIMAGE_INFO info;
+    IDirect3DTexture8 *tmp;
+    IDirect3DSurface8 *src;
+    IDirect3DSurface8 *dst;
+    int shift, levels, max, w, h, i, hr, n;
+    int mips;
+    D3DFORMAT fmt;
+
+    if (flags & 0x10000000)
+        return;
+    m_68 = 4;
+    if (flags & 0x40000)
+        m_68 = 1;
+    if (flags & 0x80000)
+        m_68 = m_68 > 3 ? 3 : m_68;
+    if (flags & 0x20000)
+        shift = 2;
+    else
+        shift = flags >> 16 & 1;
+    if (flags & 0x80000000) {
+        m_68 = 0;
+        if (!(flags & 0x40000000)) {
+            if (!g_Ghw.GetTexOption()) {
+                tmp = 0;
+                src = 0;
+                dst = 0;
+                hr = D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                        D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
+                        D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                        &info, 0, &tmp);
+                if (hr) {
+                    static char s_Msg1[256];    // 0xecd71c
+                    sprintf(s_Msg1, "GTexture::InitFromMemory failed during D3DX call (%08x) line %ld", hr, 641);
+                    g_Ghw.Log(s_Msg1);
+                    m_pTex = 0;
+                    return;
+                }
+                h = info.Height >> shift;
+                w = info.Width >> shift;
+                levels = tmp->GetLevelCount();
+                max = g_MaxTexWidth;
+                if (flags & 0x1000 && max > 0x200)
+                    max = 0x200;
+                if (flags & 0x2000 && max > 0x100)
+                    max = 0x100;
+                if (flags & 0x4000 && max > 0x80)
+                    max = 0x80;
+                for (; max < w || max < h; h >>= 1) {
+                    w >>= 1;
+                    shift++;
+                }
+                D3DXCreateTexture(g_Ghw.m_pDevice, w, h, levels - shift, 0,
+                                  SmallFormat(flags), D3DPOOL_MANAGED, &m_pTex);
+                for (i = shift; i < levels; i++) {
+                    tmp->GetSurfaceLevel(i, &src);
+                    m_pTex->GetSurfaceLevel(i - shift, &dst);
+                    D3DXLoadSurfaceFromSurface(dst, 0, 0, src, 0, 0, D3DX_FILTER_NONE, 0);
+                    dst->Release();
+                    src->Release();
+                }
+                tmp->Release();
+            } else if (!shift) {
+                D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                        D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
+                        D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                        &info, 0, &m_pTex);
+            } else {
+                tmp = 0;
+                dst = 0;
+                src = 0;
+                hr = D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                        D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, D3DFMT_UNKNOWN,
+                        D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                        &info, 0, &tmp);
+                if (hr) {
+                    static char s_Msg2[256];    // 0xecd61c
+                    sprintf(s_Msg2, "GTexture::InitFromMemory failed during D3DX call (%08x) line %ld", hr, 711);
+                    g_Ghw.Log(s_Msg2);
+                    m_pTex = 0;
+                    return;
+                }
+                h = info.Height >> shift;
+                w = info.Width >> shift;
+                levels = tmp->GetLevelCount();
+                max = g_MaxTexWidth;
+                if (flags & 0x1000 && max > 0x200)
+                    max = 0x200;
+                if (flags & 0x2000 && max > 0x100)
+                    max = 0x100;
+                if (flags & 0x4000 && max > 0x80)
+                    max = 0x80;
+                for (; max < w || max < h; h >>= 1) {
+                    w >>= 1;
+                    shift++;
+                }
+                if (shift + 1 < levels) {
+                    D3DXCreateTexture(g_Ghw.m_pDevice, w, h, levels - shift, 0,
+                                      info.Format, D3DPOOL_MANAGED, &m_pTex);
+                    for (i = shift; i < levels; i++) {
+                        tmp->GetSurfaceLevel(i, &src);
+                        m_pTex->GetSurfaceLevel(i - shift, &dst);
+                        g_Ghw.m_pDevice->CopyRects(src, 0, 0, dst, 0);
+                        dst->Release();
+                        src->Release();
+                    }
+                } else {
+                    D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size,
+                            D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0, info.Format,
+                            D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR, 0,
+                            &info, 0, &m_pTex);
+                }
+                tmp->Release();
+            }
+            info.Height >>= shift;
+            info.Width >>= shift;
+            m_10 = info.Height;
+            m_0c = info.Width;
+            n = info.Height * info.Width;
+            goto done;
+        }
+        mips = 0;
+        fmt = D3DFMT_UNKNOWN;
+    } else {
+        mips = m_68;
+        fmt = D3DFMT_A8R8G8B8;
+    }
+    D3DXCreateTextureFromFileInMemoryEx(g_Ghw.m_pDevice, data, size, D3DX_DEFAULT,
+            D3DX_DEFAULT, mips, 0, fmt, D3DPOOL_SYSTEMMEM, D3DX_FILTER_NONE,
+            D3DX_FILTER_LINEAR, 0, &info, 0, &m_pTex);
+    m_10 = info.Height;
+    m_0c = info.Width;
+    n = info.Height * info.Width;
+done:
+    m_Size = n * 4;
     g_TexMem += m_Size;
     Ghw_StatAdd(1, m_Size);
 }

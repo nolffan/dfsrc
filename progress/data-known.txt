@@ -740,7 +740,6 @@ dfbhd.exe	retail	GROUND_PRETTY
 dfbhd.exe	retail	GROUND_RETURNTOBASE
 dfbhd.exe	retail	GSysClip
 dfbhd.exe	retail	GSysGray
-dfbhd.exe	retail	GTexture::InitFromMemory failed during D3DX call (%08x) line %ld
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
@@ -1314,7 +1313,6 @@ dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
 dfbhd.exe	retail	Sky!!!: Player:%s
-dfbhd.exe	retail	Snap Buffer for PCX ss
 dfbhd.exe	retail	Sniper_Start()\n
 dfbhd.exe	retail	SpawnPoint
 dfbhd.exe	retail	Speedhack fire %ld%%/%ld%%

@@ -17,12 +17,18 @@
 // DIFFUSE, SPECULAR, TEX2; 0x28 bytes).
 #define GVERTEX_FVF 0x2c4
 
-struct GVERTEX {
+// The fields of a vertex. Retail's static arrays of vertices have no
+// destructor (gtexture.cpp has no initialiser for its array), but its static
+// local vertices have an empty one (vshaders.cpp): GVERTEX.
+struct GVERTEXDATA {
     float x, y, z, rhw;
     DWORD diffuse;
     DWORD specular;
     float u0, v0;
     float u1, v1;
+};
+
+struct GVERTEX : GVERTEXDATA {
     ~GVERTEX() {}
 };
 
@@ -46,6 +52,14 @@ struct GFOG {
 // constructor calls one and has no unwind state.
 extern "C" void Ghw_StatSub(int which, int n);                  // 0x5abcb0
 extern "C" void Ghw_StatAdd(int which, int n);                  // 0x5abce0
+
+// A global of a class with an empty inline constructor: its initialiser
+// is only `ret`. The classes of these globals are not known (glib.cpp,
+// gversion.cpp, gpermute.cpp, gtexture.cpp).
+struct GEMPTY {
+    int unknown00;
+    GEMPTY() {}
+};
 
 class GObject {
 public:
@@ -160,7 +174,7 @@ public:
     void Create(int width, int height, void *data, DWORD flags); // 0x5b7e30
     void CreatePaletted(int width, int height, const BYTE *data, const RGBQUAD *palette, DWORD flags); // 0x5b7fe0
     void InitFromFile(const char *name, DWORD flags);           // 0x5b81b0
-    int InitFromMemory(void *data, int size, DWORD flags);      // 0x5b8280
+    void InitFromMemory(void *data, int size, DWORD flags);     // 0x5b8280
     static void ResetStats();                                   // 0x5b7980
     static void DestroyAll();                                   // 0x5b79c0
     static void SetLimits(int a, int b);                        // 0x5b7a00
@@ -530,8 +544,8 @@ public:
     int m_KeepCopy;             // +0x12f0
     DWORD *m_Buf;               // +0x12f4: the target of the software draw
     int m_Pitch;                // +0x12f8
-    GTEXTSTATE m_State;         // +0x12fc
-    int m_130c;                 // +0x130c
+    DWORD m_LastColor;          // +0x12fc: the colour at the end of the last draw
+    GTEXTSTATE m_State;         // +0x1300: the state at the end of the last draw
     GFont *m_pNext;             // +0x1310
 
     GFont();                                                    // 0x5acf70
@@ -547,6 +561,8 @@ public:
     bool ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state);   // 0x5add50
     int Draw(float x, float y, DWORD color, const unsigned char *text, float sx,
               float sy, DWORD flags, float z, GTEXTSTATE *state); // 0x5adfc0
+    int DrawSoft(float x, float y, DWORD color, const unsigned char *text,
+                 DWORD flags, GTEXTSTATE *state);               // 0x5aea60
     void BlendGlyph(int x, int y, DWORD color, GGLYPH *g);     // 0x5aee60: software draw
     int Unknown5aea60(float x, float y, DWORD color, const unsigned char *text,
                       DWORD flags, GTEXTSTATE *state);          // 0x5aea60

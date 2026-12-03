@@ -561,12 +561,12 @@ void GameMain(char *cmdline)
                 g_MissionsOver = 0;
                 Unknown4b8fb0();
                 menus_Free();
-                Unknown4beca0("PreMenu");
+                RunMenus("PreMenu");
             } else {
-                Unknown4beca0("MainMenu");
+                RunMenus("MainMenu");
             }
         } else {
-            Unknown4beca0("MainMenu");
+            RunMenus("MainMenu");
         }
     }
     SaveOptions();

@@ -64,7 +64,7 @@ void Unknown458470(void);                                    // 0x458470 (explod
 void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
 void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
 void Unknown4d2a70(void);                                    // 0x4d2a70 (arty.cpp)
-void Unknown4d35c0(void);                                    // 0x4d35c0 (arty.cpp)
+void RoktIO(void);                                    // 0x4d35c0 (arty.cpp)
 void Nop44dbe0(void);                                        // 0x44dbe0
 void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)
 void HeliGauges(void);                                       // 0x434070
@@ -137,10 +137,10 @@ OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
     { "cmch", { OFN(Unknown4338c0), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
     { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
-    { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(Unknown4d35c0) } },
-    { "stng", { OFN(MissileInit), OFN(StngInit), 0, OFN(Unknown4d35c0) } },
-    { "hlfr", { OFN(MissileInit), OFN(RoktInit), 0, OFN(Unknown4d35c0) } },
-    { "arty", { OFN(MissileInit), OFN(ArtyInit), 0, OFN(Unknown4d35c0) } },
+    { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
+    { "stng", { OFN(MissileInit), OFN(StngInit), 0, OFN(RoktIO) } },
+    { "hlfr", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
+    { "arty", { OFN(MissileInit), OFN(ArtyInit), 0, OFN(RoktIO) } },
     { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
     { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
     { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(Unknown44bab0) } },

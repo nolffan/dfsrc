@@ -14,6 +14,13 @@ static RECT s_WindowRect;           // 0xe94898: the window before Ghw_Init
 static LONG s_WindowStyle;          // 0xe948a8
 D3DGAMMARAMP g_GammaRamp;           // 0xe948b0: see Ghw_SetGammaRamp (gversion.cpp)
 int g_Stat[10];                     // 0xe94eb0: see Ghw_StatAdd (gversion.cpp)
+// 0xe94ed8..0xe94eef: no code uses these; their initialisers are only `ret`.
+GEMPTY g_GlibUnknown1;              // (0x5a89b0)
+GEMPTY g_GlibUnknown2;              // (0x5a89c0)
+GEMPTY g_GlibUnknown3;              // (0x5a89d0)
+GEMPTY g_GlibUnknown4;              // (0x5a89e0)
+GEMPTY g_GlibUnknown5;              // (0x5a89f0)
+GEMPTY g_GlibUnknown6;              // (0x5a8a00)
 GMaterial *g_MatSolid;              // 0xe94ef0
 WORD g_QuadIndices[512][6];         // 0xe94ef4: two triangles for each quad
 GIndexBuffer g_IB;                  // 0xe966f8
@@ -815,7 +822,11 @@ int Ghw_DrawIndexed(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned nverts,
 // nothing is drawn.
 int Ghw_DrawRect(const float *uv, const float *pos)
 {
-    static GVERTEX s_Verts[4];      // 0xe947f0
+    // 0xe947f0; its guard is 0xe94890 and its destructor (0x5aa7d0) is empty.
+    static struct GRECTVERTS {
+        GVERTEXDATA v[4];
+        ~GRECTVERTS() {}
+    } s_Rect;
     GVERTEX *v;
     unsigned start;
     int ok;
@@ -824,11 +835,11 @@ int Ghw_DrawRect(const float *uv, const float *pos)
     if (g_VB.Lock(4, &start, (void **)&v) == 0) {
         ok = 1;
     } else {
-        v = s_Verts;
+        v = (GVERTEX *)s_Rect.v;
         ok = 0;
     }
     if (!v) {
-        v = s_Verts;
+        v = (GVERTEX *)s_Rect.v;
         ok = 0;
     }
     v[0].x = pos[0];

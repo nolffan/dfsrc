@@ -24,6 +24,8 @@ int g_DestBlend;                    // 0xe9f7c0
 int g_BlendOn;                      // 0xe9f7c4
 GSTAGE g_CurStage[4];               // 0xe9f7c8
 extern int g_83c;                   // 0xe9683c (glib.cpp)
+GEMPTY g_GPermUnknown1;             // (0x5b23c0): the initialisers are only `ret`
+GEMPTY g_GPermUnknown2;             // (0x5b23d0)
 char g_e9f028[0x100];               // 0xe9f028: the text of the override
 // 0xe9f128: the matrices that the stages name (GMaterial_Draw2D); gsys.cpp
 // sets [0] and [1], texcache.cpp [2], [10] and [11], gsys.cpp [12] (a
