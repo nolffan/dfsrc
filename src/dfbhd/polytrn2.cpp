@@ -25,6 +25,7 @@ void InvalidateTargets(int *lo, int *hi);
 void AddCrater(int kind, int x, int y, int w, int h);
 void SetTerrainDetail(float detail, int a, int b, int c);
 void SetTerrainColor(unsigned int c);
+void Unknown53f6e0(void);
 void ResetTerrainTargets(void);
 void TerrainFn53f720(int a);
 void TerrainFn53f750(int *a, int *b);
@@ -581,6 +582,107 @@ float g_ColorMapCellU;                                       // 0xe730f0
 float g_ColorMapCellV;                                       // 0xe730f4
 float g_ColorMapU;                                           // 0xe730f8
 float g_ColorMapV;                                           // 0xe730fc
+
+// 0x53ce80: draws a quad of the colour map: rect is the place on the
+// screen (left, top, right, bottom), uv the place in the map. flags: 1
+// mirrors u, 2 mirrors v, 4 turns the quad. The coordinates move half a
+// texel to the inside.
+// A vertex of GLib2 (GVERTEX without its destructor).
+struct MAPVERTEX {
+    float x, y, z, rhw;
+    DWORD diffuse;
+    DWORD specular;
+    float u0, v0;
+    float u1, v1;
+};
+
+void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
+{
+    MAPVERTEX v[4];
+    float t;
+    float du;
+    float dv;
+
+    v[0].x = rect[0];
+    v[0].y = rect[1];
+    v[1].x = rect[2];
+    v[1].y = rect[1];
+    v[2].x = rect[0];
+    v[2].y = rect[3];
+    v[3].x = rect[2];
+    v[3].y = rect[3];
+    v[0].u0 = uv[0];
+    v[2].u0 = uv[0];
+    v[1].u0 = uv[2];
+    v[3].u0 = uv[2];
+    v[0].v0 = uv[1];
+    v[1].v0 = uv[1];
+    v[2].v0 = uv[3];
+    v[3].v0 = uv[3];
+    if (flags & 1) {
+        t = v[0].u0;
+        v[0].u0 = v[1].u0;
+        v[1].u0 = t;
+        t = v[2].u0;
+        v[2].u0 = v[3].u0;
+        v[3].u0 = t;
+    }
+    if (flags & 2) {
+        t = v[0].v0;
+        v[0].v0 = v[2].v0;
+        v[2].v0 = t;
+        t = v[1].v0;
+        v[1].v0 = v[3].v0;
+        v[3].v0 = t;
+    }
+    if (flags & 4) {
+        t = v[0].u0;
+        v[0].u0 = v[1].u0;
+        v[1].u0 = v[3].u0;
+        v[3].u0 = v[2].u0;
+        v[2].u0 = t;
+        t = v[0].v0;
+        v[0].v0 = v[1].v0;
+        v[1].v0 = v[3].v0;
+        v[3].v0 = v[2].v0;
+        v[2].v0 = t;
+    }
+    if (v[0].u0 > v[1].u0 || v[0].u0 > v[2].u0)
+        du = -0.5f;
+    else
+        du = 0.5f;
+    if (v[0].v0 > v[2].v0 || v[0].v0 > v[1].v0)
+        dv = -0.5f;
+    else
+        dv = 0.5f;
+    du = g_ColorMapU * du;
+    dv = g_ColorMapV * dv;
+    v[0].diffuse = color;
+    v[1].diffuse = color;
+    v[2].diffuse = color;
+    v[3].diffuse = color;
+    v[0].specular = 0xff000000;
+    v[1].specular = 0xff000000;
+    v[2].specular = 0xff000000;
+    v[3].specular = 0xff000000;
+    v[0].z = 0.5f;
+    v[1].z = 0.5f;
+    v[2].z = 0.5f;
+    v[3].z = 0.5f;
+    v[0].rhw = 1.0f;
+    v[1].rhw = 1.0f;
+    v[2].rhw = 1.0f;
+    v[3].rhw = 1.0f;
+    v[0].u0 += du;
+    v[0].v0 += dv;
+    v[1].u0 += du;
+    v[1].v0 += dv;
+    v[2].u0 += du;
+    v[2].v0 += dv;
+    v[3].u0 += du;
+    v[3].v0 += dv;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+}
 
 // 0x53d0a0: the colour map of the terrain (a TGA file): its texture, its
 // size in cells of 64 pixels.
@@ -1327,6 +1429,15 @@ void ResetTerrainMaps(void)
         g_QuadTree = 0;
     }
     FreeLodData();
+}
+
+// 0x53f6e0: frees the vertex streams of the terrain (the device is lost).
+// The name is that of the callers (render1.h); a better name is
+// ReleaseTerrainStreams.
+void Unknown53f6e0(void)
+{
+    FreeStreams();
+    FreeLodStreams();
 }
 
 // 0x53f6f0

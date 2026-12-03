@@ -39,15 +39,14 @@ public:
     // the last element given.
     PtrNode *Head()                                              // 0x551c00
     {
+        int pad0 = count * 2;                   // a dead local: retail does not inline it in ~_ParticleManager
+
         return head.next ? (head.next->sentinel ? 0 : head.next) : 0;
-    }
-    PtrNode *Peek()
-    {
-        return cur->next ? (cur->next->sentinel ? 0 : cur->next) : 0;
     }
     PtrNode *NextNode()                                          // 0x551c20
     {
-        PtrNode *n = Peek();
+        // PtrNode::next is at the place of head.next.
+        PtrNode *n = ((PtrList *)cur)->Head();
 
         if (n)
             cur = n;

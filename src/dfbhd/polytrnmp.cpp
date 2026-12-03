@@ -17,6 +17,9 @@ int GroundZ(int x, int y);
 void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s);
 void MapPoint(D3DXVECTOR3 *out, VECTOR *p);
 float MapDistance(int d);
+int BlockTileFlags(int x, int y);
+int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len);
+int DepthAt(int x, int y, int z);
 }
 
 extern unsigned short *g_HeightMap;                          // 0xe722d0
@@ -519,7 +522,7 @@ extern "C" int TerrainTypeAt(int x, int y)
 
 // 0x5407f0: the flags of the tile at (x, y) of the map of 16 blocks.
 // near: as GroundZ (registers, the order of the first loads).
-extern "C" int BlockTileFlags(int x, int y)
+int BlockTileFlags(int x, int y)
 {
     unsigned char *flags = g_TileFlags;
     int bx;
@@ -741,7 +744,7 @@ extern SECTORDATA *g_SectorData;                             // 0xe6f274
 // Returns 1 when there is nothing more to send.
 // near: retail puts the block of the failure after the tests, copies the
 // header through another register and gives add -4.
-extern "C" int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len)
+int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len)
 {
     short i;
     char *p;
@@ -880,7 +883,7 @@ inline int SmoothHeight(unsigned short *map, int x, int y)
 // 0x540c80: the depth of the point (x, y, z) under the second height map
 // (16.16 / 8, 0 to 1.0).
 // near: the registers of x and -y (as GroundZ).
-extern "C" int DepthAt(int x, int y, int z)
+int DepthAt(int x, int y, int z)
 {
     int bx;
     int by;
