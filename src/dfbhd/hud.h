@@ -113,6 +113,9 @@ void DrawMsText(void);                                       // 0x5040d0
 void WaypointName(struct OBJECT *obj, char **name);          // 0x503de0
 GTexture *LoadHudTexture(char *name, int *width, int *height); // 0x502be0
 void LoadHudTex(char *name, HUDTEX *tex);                    // 0x502d10
+int HudProject(VECTOR *v);                                   // 0x502d60
+void DrawHudRectBox(struct HUDRECT r, struct HUDPOINT c, float size); // 0x507650
+void DrawUserPointLabels(void);                              // 0x50b050
 void SetHudOn(int on);                                       // 0x500f70
 int HudOn(void);                                             // 0x500f80
 void ResetHud(void);                                         // 0x500f90 (dcb.cpp: ResetHud)

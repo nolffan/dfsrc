@@ -4,6 +4,7 @@
 // (0x4ebea0..0x4ed580). The name of the file is ours.
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "render1.h"
 #include "vecmath.h"
@@ -579,6 +580,194 @@ int LoadDxtPicture(PICTURE *pic, char *name)
     pic->data = (unsigned char *)fmem_Alloc(pic->size * 4, 0x10, 0);
     Ghw_GetTexturePixels(tex, (DWORD *)pic->data, 0);
     Ghw_DestroyTexture(tex);
+    return 0;
+}
+
+// The header of a .tga file (18 bytes).
+#pragma pack(push, 1)
+struct TGAHEAD {
+    unsigned char idlen;                        // +0x00
+    unsigned char cmaptype;                     // +0x01
+    unsigned char type;                         // +0x02
+    unsigned short cmapstart;                   // +0x03
+    unsigned short cmaplen;                     // +0x05
+    unsigned char cmapbits;                     // +0x07
+    short xorg, yorg;                           // +0x08
+    short width, height;                        // +0x0c
+    unsigned char bits;                         // +0x10
+    unsigned char desc;                         // +0x11
+};
+#pragma pack(pop)
+
+// 0x4ecd70: a .tga file (colour mapped, true colour, grey, run length
+// true colour) as 32-bit pixels; other kinds give black pixels. The name
+// of the picture is the file name without its path and extension. 1:
+// there is no file; 2: no memory. near: retail adds the palette to the
+// pixels as (n + p) + 2 * n, ours as (p + 2 * n) + n.
+int LoadTGA(IMAGEFILE *img, char *name)
+{
+    TGAHEAD head;
+    unsigned char *buf;
+    unsigned char *dst;
+    unsigned char *src;
+    unsigned char *idx;
+    unsigned char c;
+    int size;
+    int n, i, j, k, x, y;
+    DWORD *a, *b;
+
+    if (!file_ExistsEx(name))
+        return 1;
+    size = file_FileSizeEx(name);
+    for (i = strlen(name); i > 0 && name[i - 1] != '\\'; i--)
+        ;
+    for (j = i; j < i + 9; j++) {
+        if (!name[j] || name[j] == '.') {
+            img->name[j - i] = 0;
+            break;
+        }
+        img->name[j - i] = name[j];
+    }
+    img->name[8] = 0;
+    file_OpenEx(name);
+    file_ReadEx(&head, sizeof(head));
+    file_CloseEx();
+    if (img->data) {
+        fmem_Free(img->data);
+        img->data = 0;
+    }
+    img->width = head.width;
+    img->height = head.height;
+    img->size = img->width * img->height;
+    img->flags = 0;
+    img->data = fmem_Alloc(img->size * 4, 0x20, 0);
+    if (!img->data)
+        return 2;
+    buf = (unsigned char *)malloc(size);
+    if (!buf)
+        return 2;
+    file_OpenEx(name);
+    file_ReadEx(buf, size);
+    file_CloseEx();
+    src = buf + sizeof(head) + head.idlen;
+    n = img->size;
+    dst = (unsigned char *)img->data;
+    switch (head.type) {
+    case 1:
+        if (head.cmapbits == 24) {
+            idx = src + head.cmaplen * 3;
+            for (i = 0; i < n; i++) {
+                dst[i * 4 + 0] = src[idx[i] * 3 + 0];
+                dst[i * 4 + 1] = src[idx[i] * 3 + 1];
+                dst[i * 4 + 2] = src[idx[i] * 3 + 2];
+                dst[i * 4 + 3] = 0xff;
+            }
+        } else {
+            memset(dst, 0, n * 4);
+        }
+        break;
+    case 2:
+        if (head.bits == 24) {
+            for (i = 0; i < n; i++) {
+                dst[i * 4 + 0] = src[i * 3 + 0];
+                dst[i * 4 + 1] = src[i * 3 + 1];
+                dst[i * 4 + 2] = src[i * 3 + 2];
+                dst[i * 4 + 3] = 0xff;
+            }
+        } else if (head.bits == 32) {
+            memcpy(dst, src, n * 4);
+        } else {
+            memset(dst, 0, n * 4);
+        }
+        break;
+    case 3:
+        if (head.bits == 8) {
+            for (i = 0; i < n; i++) {
+                dst[i * 4 + 0] = src[i];
+                dst[i * 4 + 1] = src[i];
+                dst[i * 4 + 2] = src[i];
+                dst[i * 4 + 3] = 0xff;
+            }
+        }
+        break;
+    case 10:
+        if (head.bits == 24) {
+            for (i = 0; i < n;) {
+                c = *src++;
+                if (c & 0x80) {
+                    c = (c & 0x7f) + 1;
+                    for (k = 0; k < c; k++) {
+                        if (i >= n)
+                            break;
+                        dst[i * 4 + 0] = src[0];
+                        dst[i * 4 + 1] = src[1];
+                        dst[i * 4 + 2] = src[2];
+                        dst[i * 4 + 3] = 0xff;
+                        i++;
+                    }
+                    src += 3;
+                } else {
+                    c = (c & 0x7f) + 1;
+                    for (k = 0; k < c; k++) {
+                        if (i >= n)
+                            break;
+                        dst[i * 4 + 0] = src[0];
+                        dst[i * 4 + 1] = src[1];
+                        dst[i * 4 + 2] = src[2];
+                        src += 3;
+                        dst[i * 4 + 3] = 0xff;
+                        i++;
+                    }
+                }
+            }
+        } else if (head.bits == 32) {
+            for (i = 0; i < n;) {
+                c = *src++;
+                if (c & 0x80) {
+                    c = (c & 0x7f) + 1;
+                    for (k = 0; k < c; k++) {
+                        if (i >= n)
+                            break;
+                        dst[i * 4 + 0] = src[0];
+                        dst[i * 4 + 1] = src[1];
+                        dst[i * 4 + 2] = src[2];
+                        dst[i * 4 + 3] = src[3];
+                        i++;
+                    }
+                    src += 4;
+                } else {
+                    c = (c & 0x7f) + 1;
+                    for (k = 0; k < c; k++) {
+                        if (i >= n)
+                            break;
+                        dst[i * 4 + 0] = src[0];
+                        dst[i * 4 + 1] = src[1];
+                        dst[i * 4 + 2] = src[2];
+                        dst[i * 4 + 3] = src[3];
+                        src += 4;
+                        i++;
+                    }
+                }
+            }
+        } else {
+            memset(dst, 0, n * 4);
+        }
+        break;
+    case 9:
+    case 11:
+        memset(dst, 0, n * 4);
+        break;
+    }
+    free(buf);
+    for (y = 0; y < img->height >> 1; y++) {
+        a = (DWORD *)img->data + img->width * y;
+        b = (DWORD *)img->data + (img->height - y - 1) * img->width;
+        for (x = 0; x < img->width; x++) {
+            a[x] ^= b[x];
+            b[x] ^= a[x];
+            a[x] ^= b[x];
+        }
+    }
     return 0;
 }
 

@@ -973,7 +973,6 @@ extern int g_ChatColor;                                      // 0x9f3668 (gamelo
 extern "C" {
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0 (arty.cpp)
 int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h); // 0x4c3e30 (scan.cpp)
-int HudProject(VECTOR *v);                                   // 0x502d60 (hud.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 }
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
