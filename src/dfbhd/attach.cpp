@@ -10,6 +10,8 @@
 #include "game.h"
 #include "sky.h"
 #include "player.h"
+#include <d3d8.h>
+#include <d3dx8math.h>
 
 
 extern int g_Frame;                                          // 0x9f374c
@@ -28,6 +30,135 @@ OBJECT *FindPlaneTarget(OBJECT *obj);                        // 0x44de30
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai);                // 0x44dbf0
 int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
 int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
+}
+
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
+extern "C" {
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+void VecToD3D(D3DVECTOR *out, VECTOR *v);                    // 0x55d5d0 (fixmath.cpp)
+void DrawWakePrims(int type, void *verts, unsigned count);   // 0x4ebd70 (wake.cpp)
+}
+// glib.cpp (C++ linkage)
+class GMaterial;
+IDirect3DDevice8 *Ghw_GetDevice();                           // 0x5aaf80
+void Ghw_SetBlendMode(DWORD mode);                           // 0x5aabf0
+GMaterial *Ghw_GetMaterial(int which);                       // 0x5a92e0
+int Ghw_SelectMaterial(GMaterial *m, DWORD flags);           // 0x5a9ca0
+
+// A vertex of the rope (0x24 bytes, the format 0x2c2 of DrawWakePrims).
+struct ROPEVERT {
+    float x, y, z;
+    DWORD diffuse;
+    DWORD specular;
+    float u1, v1, u2, v2;
+};
+
+// The unit vector of v (0 when v is 0).
+inline void RopeNormalize(D3DXVECTOR3 *v)
+{
+    float l = (float)sqrt(v->x * v->x + v->y * v->y + v->z * v->z);
+
+    if (l == 0.0f) {
+        v->x = 0.0f;
+        v->y = 0.0f;
+        v->z = 0.0f;
+    } else {
+        l = 1.0f / l;
+        v->x *= l;
+        v->y *= l;
+        v->z *= l;
+    }
+}
+
+// 0x44c380: the rope of a helicopter (from its "attach" point): 30 points
+// that sway with the time and the turn of the helicopter, drawn as a strip
+// of 58 vertices that faces the eye.
+// near: the slots of t and i and the schedule of the first loop.
+void DrawRope(OBJECT *obj)
+{
+    IDirect3DDevice8 *dev;
+    VEHAI *ai;
+    int n, step, len;
+    int dx, dy;
+    int s1, c1, s2, c2;
+    int i, h;
+    float t;
+    double d1, d2, d3, d4;
+    VECTOR *p;
+    VECTOR pt;
+    VECTOR pts[30];
+    D3DXVECTOR3 eye, a, b, n1, n2, c, c2v;
+    D3DXMATRIX ident;
+    ROPEVERT verts[58];
+    ROPEVERT *v;
+
+    dev = Ghw_GetDevice();
+    ai = VEHAI_OF(obj);
+    n = OBJ_FIELD(ai, int, 0x1c8) * 2 / 3;
+    t = (float)(g_Frame * 4) * 0.00390625f;
+    dx = 0;
+    dy = 0;
+    SinCos(obj->place.angle.x, &s1, &c1);
+    SinCos(g_Frame << 27, &s2, &c2);
+    UserPointPlace(obj, "attach", &pt, 0);
+    d1 = t * 4.1;
+    d2 = t * 6.1;
+    d3 = t * 5.1;
+    d4 = t * 7.1;
+    step = n >> 7;
+    len = 0;
+    p = pts;
+    for (i = 0; i < 30; i++, p++) {
+        float fi;
+
+        p->z = pt.z - len;
+        if (i) {
+            h = i >> 1;
+            p->z -= (int)(cos(t * 4.5 + h) * -3224.0);
+        }
+        if (p->z > OBJ_FIELD(ai, int, 0x228)) {
+            dx = 0;
+            dy = 0;
+        }
+        p->x = ((dx >> 8) * step * i >> 5) + pt.x;
+        p->y = ((dy >> 8) * step * i >> 5) + pt.y;
+        fi = (float)i;
+        dx += (int)(sin(fi * 0.41f + d1) * 3224.0) - (c1 >> 10)
+            - (int)(cos(fi * 0.31f + d2) * -4224.0) - FixedMul22(c1 >> 13, s2);
+        dy += (int)(cos(fi * 0.36f + d3) * 4224.0) - (s1 >> 10)
+            - (int)(sin(fi * 0.21f + d4) * -3224.0) - FixedMul22(s1 >> 13, c2);
+        dx -= FixedMul22(s1 >> 15, s2 + c2);
+        dy -= FixedMul22(c1 >> 15, c2 - s2);
+        len += n;
+    }
+    VecToD3D(&eye, &g_EyePos);
+    v = verts;
+    p = &pts[1];
+    for (i = 29; i; i--, p++, v += 2) {
+        VecToD3D(&a, p - 1);
+        VecToD3D(&b, p);
+        n1 = a - eye;
+        n2 = b - a;
+        RopeNormalize(&n1);
+        RopeNormalize(&n2);
+        D3DXVec3Cross(&c, &n1, &n2);
+        c2v = c;
+        c2v *= 0.05f;
+        v[0].diffuse = 0;
+        v[0].x = c2v.x + a.x;
+        v[0].y = c2v.y + a.y;
+        v[0].z = c2v.z + a.z;
+        v[1].diffuse = 0;
+        v[1].x = a.x - c2v.x;
+        v[1].y = a.y - c2v.y;
+        v[1].z = a.z - c2v.z;
+    }
+    D3DXMatrixIdentity(&ident);
+    dev->SetTransform(D3DTS_WORLD, &ident);
+    Ghw_SetBlendMode(0);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x10420000);
+    DrawWakePrims(5, verts, 58);
 }
 
 // 0x44c910: the two blends of a vehicle (+0x1c8: mode +0x1b8, step
