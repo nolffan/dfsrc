@@ -1782,3 +1782,48 @@ void PtlTexture::Release()
         Ghw_DestroyTexture(tex);
     tex = 0;
 }
+
+// 0x557060: makes the w x h pixels p (their blue byte a height) a map of
+// the normals (x in red, y in green, z in blue; alpha stays); the edges
+// wrap. s is the scale of the heights.
+// near: retail walks the rows with pointers (the loops).
+void PtlNormalMap(unsigned long *p, int w, int h, float s)
+{
+    unsigned long *out = new unsigned long[w * h];
+    int x, y;
+    int c;
+    int r, g, b;
+    int i;
+    D3DXVECTOR3 n;
+
+    for (y = 0; y < h; y++) {
+        for (x = 0; x < w; x++) {
+            c = p[y * w + x] & 0xff;
+            n = D3DXVECTOR3(-((int)((p[y * w + (x + 1 & w - 1)] & 0xff) - c) * s),
+                            -((int)((p[(y - 1 & h - 1) * w + x] & 0xff) - c) * s), 1.0f) +
+                D3DXVECTOR3(-((c - (int)(p[y * w + (x - 1 & w - 1)] & 0xff)) * s),
+                            -((c - (int)(p[(y + 1 & h - 1) * w + x] & 0xff)) * s), 1.0f);
+            D3DXVec3Normalize(&n, &n);
+            n *= 1.0f;
+            r = (int)((n.x + 1.0f) * 127.5f);
+            g = (int)((n.y + 1.0f) * 127.5f);
+            b = (int)((n.z + 1.0f) * 127.5f);
+            if (r < 0)
+                r = 0;
+            else if (r > 0xff)
+                r = 0xff;
+            if (g < 0)
+                g = 0;
+            else if (g > 0xff)
+                g = 0xff;
+            if (b < 0)
+                b = 0;
+            else if (b > 0xff)
+                b = 0xff;
+            out[y * w + x] = (p[y * w + x] & 0xff000000) + (((r << 8) + g) << 8) + b;
+        }
+    }
+    for (i = 0; i < w * h; i++)
+        p[i] = out[i];
+    delete out;
+}
