@@ -55,7 +55,7 @@ struct SCROLLBAR {
 struct CMAPPAGE {
     char name[0x30];
     void (*init)(void);                         // +0x30
-    void (*draw)(void);                         // +0x34
+    void (*draw)(VIEWPORT *v);                  // +0x34
     void (*close)(void);                        // +0x38
     void (*input)(void);                        // +0x3c
     int unknown40;

@@ -92,6 +92,13 @@ void CmapScroll3(void);                                      // 0x4304b0
 void CmapSendWaypoint(void);                                 // 0x430100
 void CmapSetWay(int up);                                     // 0x430450
 void Nothing(void);                                          // 0x5382e0
+// The pages of the command map that are not written yet (g_CmapPages).
+void CmapMapInput(void);                                     // 0x429d90
+void CmapMapPage(VIEWPORT *v);                               // 0x42a220
+void CmapVonPage(VIEWPORT *v);                               // 0x42bb10
+void CmapPlayersPage(VIEWPORT *v);                           // 0x42c000
+void CmapTeamPage(VIEWPORT *v);                              // 0x42c620
+void CmapBriefing(VIEWPORT *v);                              // 0x42fa10 (briefing.cpp)
 }
 extern "C" int GetState4(void);                                       // 0x425830
 
@@ -765,3 +772,15 @@ void CmapSettings(void)
 }
 
 }
+
+// The pages of the command map (cmap.h's CMAPPAGE): the name, then the
+// functions init, draw, close and input (Nothing: none), and a flag.
+CMAPPAGE g_CmapPages[7] = {                                  // 0x624ab0
+    { "!Map", ResetCmap429d80, CmapMapPage, Nothing, CmapMapInput, 0 },
+    { "VON", Nothing, CmapVonPage, Nothing, Nothing, 0 },
+    { "!Players", Nothing, CmapPlayersPage, Nothing, Nothing, 0 },
+    { "!Team", Nothing, CmapTeamPage, Nothing, Nothing, 0 },
+    { "!Weapons", GetWaySettings, CmapWeapons, Nothing, Nothing, 4 },
+    { "!Mission", CmapSettings, CmapBriefing, Nothing, Nothing, 4 },
+    { "", 0, 0, 0, 0, 0 },
+};

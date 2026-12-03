@@ -101,6 +101,14 @@ int g_Way3;                                                  // 0x7e74b0
 int g_Way4;                                                  // 0x7e74b4
 int g_Way5;                                                  // 0x7e74b8
 int g_Way6;                                                  // 0x7e74bc
+// 0x7ecac8..0x7ecadc: the waypoint settings of the player before a change
+// (cmap.cpp's GetWaySettings); between this file's .bss and netmsg.cpp's,
+// put here by the address. g_OldWay6 (0x7ecadc) is in another list.
+int g_OldWay1;                                               // 0x7ecac8
+int g_OldWay2;                                               // 0x7ecacc
+int g_OldWay3;                                               // 0x7ecad0
+int g_OldWay4;                                               // 0x7ecad4
+int g_OldWay5;                                               // 0x7ecad8
 
 extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Unknown9d84a8;                                  // 0x9d84a8
