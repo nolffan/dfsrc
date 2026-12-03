@@ -118,7 +118,7 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern int g_7f2dd4;                                         // 0x7f2dd4
+extern OBJECT *g_CamTarget;                                         // 0x7f2dd4
 extern int g_Frame;                                          // 0x9f374c
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_NumObjects2;                                    // 0x683f14
@@ -138,7 +138,7 @@ extern int g_b63384;                                         // 0xb63384, a colo
 extern int g_b633e4;                                         // 0xb633e4, a colour of the world
 extern int g_b63504;                                         // 0xb63504, the colour of the flash
 extern int g_96c4bc;                                         // 0x96c4bc
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
 extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
 extern int g_Unknown715720;                                  // 0x715720
@@ -542,13 +542,13 @@ void DrawObject(OBJECT *obj, int dist, int a)
 // 0x5220c0: draws the player when he is in or on obj.
 void DrawPlayerIn(OBJECT *obj)
 {
-    int saved = g_7f2dd4;
+    OBJECT *saved = g_CamTarget;
 
-    g_7f2dd4 = 0;
+    g_CamTarget = 0;
     if (g_Player->carrier == obj
         || (OBJHELD(g_Player) && &g_Objects2[OBJHELD(g_Player) >> 20] == obj))
         DrawObject(g_Player, 0xc80000, 0);
-    g_7f2dd4 = saved;
+    g_CamTarget = saved;
 }
 
 // 0x523370
@@ -794,7 +794,7 @@ void SetObjectLightAt(OBJECT *obj, int light)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_96c4bc && !g_CamMode) {
         float r;
         float g;
         float b;
@@ -835,7 +835,7 @@ void SetObjectLight(void)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_96c4bc && !g_CamMode) {
         float r;
         float g;
         float b;
@@ -872,7 +872,7 @@ void SetWorldLight(void)
     l.r2 = ((unsigned char *)&c)[2] * (1.0f / 255.0f);
     l.g2 = ((unsigned char *)&c)[1] * (1.0f / 255.0f);
     l.b2 = (c & 0xff) * (1.0f / 255.0f);
-    if (g_96c4bc && !g_7f2dd0) {
+    if (g_96c4bc && !g_CamMode) {
         float r;
         float g;
         float b;

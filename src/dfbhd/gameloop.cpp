@@ -304,7 +304,7 @@ extern int g_Unknown9f3710;                                  // 0x9f3710
 extern OBJECT *g_Player;                                     // 0x96c290
 extern short g_Unknown7c7248;                                // 0x7c7248
 extern short g_Unknown7c7246;                                // 0x7c7246
-extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
+extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
 extern int g_Unknown9fb400;                                  // 0x9fb400
 extern int g_Unknown9f3720;                                  // 0x9f3720
 extern int g_Unknown9f3724;                                  // 0x9f3724
@@ -679,7 +679,7 @@ int GameLoop(void)
         Unknown4280f0();
     else
         Unknown428230();
-    if (g_Unknown7f2dd4)
+    if (g_CamTarget)
         Unknown43bd80();
     if (!g_Unknown7c72bc) {
         Unknown4c8df0();

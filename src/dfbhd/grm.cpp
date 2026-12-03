@@ -119,7 +119,7 @@ struct GRMSORT {
 };
 GRMSORT g_ModelSort[256];                                    // 0xb78a30
 extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern "C" VIEWCAM g_Camera;                                 // 0x715930
 
 // 0x4f6860: the models of the objects sorted by their distance (0x40000000:
@@ -143,7 +143,7 @@ void Unknown4f6860(void)
         if (inst->obj) {
             if (inst->obj->flags & 2)
                 g_ModelSort[i].dist = 0x40000000;
-            if (inst->obj == g_Player && !g_7f2dd0)
+            if (inst->obj == g_Player && !g_CamMode)
                 g_ModelSort[i].dist = 0x40000000;
         } else
             g_ModelSort[i].dist = 0x40000000;

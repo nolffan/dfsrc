@@ -73,7 +73,7 @@ extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f212c;                                         // 0x9f212c
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_SysWidth;                                       // 0xf65520
 extern int g_SysHeight;                                      // 0xf65524
@@ -118,7 +118,7 @@ void StartMenuGame(char *mission)
         g_a11728 = 1;
         g_9f212c = 0;
         SetHudMode(0);
-        g_7f2dd0 = 0;
+        g_CamMode = 0;
         if (!g_SysWindowed) {
             r.left = 0;
             r.right = g_SysWidth;

@@ -254,8 +254,8 @@ extern int g_HaveCD;                                         // 0x95b8cc
 extern GHWDEV g_Devices[3];                                  // 0xa04998
 extern int g_NumDevices;                                     // 0xa0533c
 extern int g_CamAngle;                                       // 0x7f2e08
-extern int g_CamAngle2;                                      // 0x7f2e0c
-extern int g_CamScale;                                       // 0x7f2e10
+extern int g_CamDist;                                      // 0x7f2e0c
+extern int g_CamHeight;                                       // 0x7f2e10
 extern int g_9f2134;                                         // 0x9f2134 (not rotor.cpp's g_CamMode)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10

@@ -83,8 +83,8 @@ extern "C" OBJECT *g_Player;                                 // 0x96c290
 extern "C" int g_EnvPos[3];                                  // 0x9fb13c
 extern "C" unsigned char g_9f2f0e;                        // 0x9f2f0e
 extern "C" int g_Unknown96c4bc;                              // 0x96c4bc
-extern "C" int g_Unknown7f2dd0;                              // 0x7f2dd0
-extern "C" int g_Unknown7f2dd4;                              // 0x7f2dd4
+extern int g_CamMode;                                  // 0x7f2dd0
+extern OBJECT *g_CamTarget;                              // 0x7f2dd4
 extern "C" int g_Unknowne90a0c;                              // 0xe90a0c
 extern "C" int g_EnvLocked;                                  // 0xe8ef38
 extern "C" int g_SeaVisible;                                 // 0xe8ef40
@@ -612,14 +612,15 @@ void UpdateEnvMap(void)
 // 0x5430d0
 void DrawShadowPass(void)
 {
-    int on = 1, saved;
+    int on = 1;
+    OBJECT *saved;
 
     if (!g_9f20c4)
         on = 0;
-    saved = g_Unknown7f2dd4;
-    g_Unknown7f2dd4 = 0;
+    saved = g_CamTarget;
+    g_CamTarget = 0;
     Unknown535810(on);
-    g_Unknown7f2dd4 = saved;
+    g_CamTarget = saved;
 }
 
 // 0x543110
@@ -633,7 +634,7 @@ void DrawWorldTerrain(void)
         DrawOcean();
     UpdateEnvMap();
     ((CLodEx *)&g_Lod)->Nop();
-    if (g_Unknown96c4bc && !g_Unknown7f2dd0) {
+    if (g_Unknown96c4bc && !g_CamMode) {
         GColor c = g_b634a4;
         ((unsigned char *)&c)[2] = (unsigned char)(int)(((unsigned char *)&g_SkyColor)[2] * 0.3984375f
             + ((unsigned char *)&c)[2] * 0.25f);

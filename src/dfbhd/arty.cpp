@@ -49,7 +49,7 @@ void EwepInit(OBJECT *obj, int event, int arg);
 void EwepUpdate(OBJECT *obj, int event, int arg);
 void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (control.cpp)
 void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 extern int g_AnimFrame;                                      // 0xbe8b74
 extern int g_HiddenParts;                                    // 0x96d1c0
@@ -488,7 +488,7 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
     FMATRIX m;
     int i;
 
-    if (g_PlayerState.player && OBJPTR(g_PlayerState.player, 0x130) == obj && !g_7f2dd0
+    if (g_PlayerState.player && OBJPTR(g_PlayerState.player, 0x130) == obj && !g_CamMode
         && EWEPOF(obj)->w.def->fpmodel)
         return;
     if (obj->def && DEFFIELD(obj->def, 0x118))

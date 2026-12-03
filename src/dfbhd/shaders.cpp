@@ -19,11 +19,11 @@ int ClampZoom(void);                                         // 0x488260 (waypoi
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9f2128;                                         // 0x9f2128
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_FogType;                                        // 0xb6357c
 extern int g_FogDist;                                        // 0xb63584
-extern PLACE g_7f2dd8;                                       // 0x7f2dd8, the camera
+extern PLACE g_CamPlace;                                       // 0x7f2dd8, the camera
 extern char g_96c4b0;                                        // 0x96c4b0 (g_PlayerState.unknown220)
 
 #define PLAYERDCB(obj) (*(OBJECT **)((char *)(obj) + 0xdc))
@@ -168,7 +168,7 @@ void DrawCameraView(void)
     PLACE place;
 
     if (!g_ShaderVersion) {
-        place = g_7f2dd8;
+        place = g_CamPlace;
         if (IsThirdPerson() && PLAYERDCB(g_Player))
             place.angle.y -= PLAYERDCB(g_Player)->pos.x;
         DrawWorldView(&place, (int)(1.0f / ClampZoom() * 7864320.0f), g_TargetAspect, 1, 0, 0, 0);
@@ -291,7 +291,7 @@ int IsThirdPerson(void)
         return 0;
     if (Unknown488df0())
         return 0;
-    if ((g_Player->flags & 0x2004) || (!g_9f2128 && g_7f2dd0)
+    if ((g_Player->flags & 0x2004) || (!g_9f2128 && g_CamMode)
         || ((OBJFLAGS100(g_Player) & 0x180000) && !Unknown488dc0())
         || (!WeaponMode1() && !Unknown488dc0()))
         third = 0;

@@ -188,7 +188,7 @@ int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);   
 
 extern unsigned short g_9d7a7c;
 extern int g_9f212c;                                         // 0x9f212c
-extern int g_unk7f2dd0;                                      // 0x7f2dd0
+extern int g_CamMode;                                      // 0x7f2dd0
 extern int g_IsServer;                                       // 0x9f2188
 extern WEAPON *g_PlayerWeapons;                              // 0x96c298
 extern WEAPON *g_NextWeapon;                                 // 0x96c294, the player's weapon after the change
@@ -1174,7 +1174,7 @@ int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
     if (g_Player == owner) {
         if (owner->attached && (owner->attached->def->flags & 0x20))
             particle = 1;
-        if ((g_9f212c & 1) && (!g_96c3e0 || g_unk7f2dd0))
+        if ((g_9f212c & 1) && (!g_96c3e0 || g_CamMode))
             particle = 1;
         if (particle)
             return WeaponActionStep(action, w, owner, done);

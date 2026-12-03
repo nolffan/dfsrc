@@ -215,9 +215,9 @@ void DefaultVideo2(int *cfg)
 // 0x467860
 void ResetCamAngle(void)
 {
-    g_CamScale = 0x10000;
+    g_CamHeight = 0x10000;
     g_CamAngle = 0;
-    g_CamAngle2 = 0;
+    g_CamDist = 0;
 }
 
 // 0x467880
