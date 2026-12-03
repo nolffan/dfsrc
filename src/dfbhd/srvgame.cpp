@@ -89,7 +89,7 @@ extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
 extern int g_ReportColor;                                    // 0x9f3660, a color
-extern int g_65dcb0;                                         // 0x65dcb0
+extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
 extern int g_9dade8, g_9dadec, g_9dadf0, g_9dadf4, g_9dadf8, g_9dadfc; // 0x9dade8..
 extern int g_StrikesLeft;                                    // 0x9dddd4
 extern char g_9f21e8;                                        // 0x9f21e8
@@ -1181,7 +1181,7 @@ void ServerSetHost(char *name, int a, int b, char charid)
         charid = host->charid;
         team = host->team;
     }
-    host->netid = g_65dcb0;
+    host->netid = g_NetPlayerId;
     strcpy(host->name, name);
     host->unknowna0 = a;
     host->unknowna4 = b;

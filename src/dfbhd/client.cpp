@@ -184,7 +184,7 @@ extern int g_7c72a8;                                         // 0x7c72a8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_ClientTable[];                                  // 0x6239e8
 extern int g_Version;                                        // 0x625530
-extern int g_65dcb0;                                         // 0x65dcb0
+extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
 extern int g_7f2c28;                                         // 0x7f2c28
 extern char g_95bb00[];                                      // 0x95bb00
 extern char g_95d3f8[];                                      // 0x95d3f8
@@ -265,7 +265,7 @@ void InitClient(void)
         g_NetSession.Open(6);
     else
         g_NetSession.Open(2);
-    g_65dcb0 = 0;
+    g_NetPlayerId = 0;
     for (i = 0; i < 16; i++)
         g_Notes[i].used = 0;
     memset(g_Marks, 0, sizeof(g_Marks));
