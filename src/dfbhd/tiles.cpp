@@ -98,7 +98,7 @@ void SetTerrainDetail(float detail, int a, int b, int c);    // 0x53f110 (polytr
 void SetTerrainColor(unsigned int c);                        // 0x53f180 (polytrn2.cpp)
 void LoadProgressNow(void);                                  // 0x4b8f30
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
-void LoadTerrainSets(void *settings);                        // 0x53f1b0 (polytrn2.cpp)
+void InitPolytrn(POLYTRN *pt);                               // 0x53f1b0 (polytrn2.cpp)
 void InitTerrain(int water, int b);
 }
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -162,7 +162,7 @@ void InitTerrain(int water, int b)
     SetExtension(g_Polytrn.til2, "TIL");
     SetStreamKeys((struct RKEYS *)g_Polytrn.unknown1044);
     LoadProgressNow();
-    LoadTerrainSets(&g_Polytrn);
+    InitPolytrn(&g_Polytrn);
     LoadProgressNow();
     g_Unknowne90a0c = 0;
     memset(g_TerrainE907f8, 0, sizeof(g_TerrainE907f8));

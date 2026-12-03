@@ -9,23 +9,6 @@
 #include "terrain.h"
 #include "render1.h"
 
-// A sector of the map (0x0c bytes).
-struct SECTOR {
-    int x;                                      // +0x00, the corner (16.16)
-    int y;                                      // +0x04, the corner (16.16, negated)
-    int unknown08;
-};
-
-// The sectors of a multiplayer map as the server sends them: a header and
-// the sectors.
-struct SECTORDATA {
-    int magic;                                  // +0x00, '0lit'
-    unsigned int count;                         // +0x04
-    int size;                                   // +0x08
-    int unknown0c;
-    SECTOR sectors[1];                          // +0x10
-};
-
 extern "C" {
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align);  // 0x563930
 int InSector(int x, int y, int r);
@@ -165,7 +148,6 @@ extern "C" int Unknown53fb90(int x, int y)
         + m[((py << 6) + px) * 2 + 1] * w00 + m[((py1 << 6) + px) * 2 + 1] * w01) >> 1;
 }
 
-extern QUARTER g_Quarters[4];                                // 0xe72044
 
 // The next block of the height map on the way of the ray (TerrainSight,
 // TerrainRayMarch).
@@ -434,14 +416,14 @@ extern "C" void GroundSlope(int x, int y, int *dx, int *dy)
     *dx = 0;
     if (px < 0x200) {
         if (py < 0x200)
-            q = &g_Quarters[0];
+            q = &g_PolyFiles.quarters[0];
         else
-            q = &g_Quarters[2];
+            q = &g_PolyFiles.quarters[2];
     } else {
         if (py < 0x200)
-            q = &g_Quarters[1];
+            q = &g_PolyFiles.quarters[1];
         else
-            q = &g_Quarters[3];
+            q = &g_PolyFiles.quarters[3];
     }
     if (q->wrapx) {
         maskx = 0x1ff;
@@ -654,14 +636,14 @@ extern "C" int GroundHeight(int x, int y)
         px += 0x200;
     if (px < 0x200) {
         if (py < 0x200)
-            q = &g_Quarters[0];
+            q = &g_PolyFiles.quarters[0];
         else
-            q = &g_Quarters[2];
+            q = &g_PolyFiles.quarters[2];
     } else {
         if (py < 0x200)
-            q = &g_Quarters[1];
+            q = &g_PolyFiles.quarters[1];
         else
-            q = &g_Quarters[3];
+            q = &g_PolyFiles.quarters[3];
     }
     if (q->wrapx) {
         maskx = 0x1ff;
