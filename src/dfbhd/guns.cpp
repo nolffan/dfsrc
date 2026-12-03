@@ -11,7 +11,6 @@
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
 extern int g_Frame;                                          // 0x9f374c
-extern char g_626530[];                                      // 0x626530
 extern PATH g_Paths[];                                       // 0x70fff0
 
 extern "C" {

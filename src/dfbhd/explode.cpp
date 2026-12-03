@@ -242,8 +242,6 @@ void SaveVehicleAI(char *rec, OBJECT *obj)
     }
 }
 
-extern char g_626518[];                                      // 0x626518, the modes of the vehicles
-extern char g_626540[];                                      // 0x626540
 extern "C" {
 int ObjectByNumber(int i);                                   // 0x46e2a0 (mapfile.cpp)
 void LoadVehicleAI(OBJECT *obj, char *rec);
