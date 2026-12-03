@@ -1027,6 +1027,8 @@ void _ParticleManager::BeginDraw()
 }
 
 // 0x54fd40: selects the texture t (its blend and its material).
+// The draw functions of the emitters call it (not inlined).
+#pragma auto_inline(off)
 int _ParticleManager::SetTexture(PtlTexture *t, int n)
 {
     if (unknown88)
@@ -1059,6 +1061,7 @@ int _ParticleManager::SetTexture(PtlTexture *t, int n)
     curTex = t;
     return 1;
 }
+#pragma auto_inline(on)
 
 // 0x54fe10
 void _ParticleManager::EndDraw()
@@ -1514,7 +1517,7 @@ void _ParticleManager::DrawGroup(void **items, int n)
     PTLSORTITEM **p;
     PTLSORTITEM *s;
     PTLDEPTH *d;
-    short *idx;
+    unsigned short *idx;
     int count;
     int i, j;
     int start;
@@ -1538,7 +1541,7 @@ void _ParticleManager::DrawGroup(void **items, int n)
         if (!pool3.Reserve(unknown6c + count))
             goto end;
         d = (PTLDEPTH *)pool2.At(unknown6c);
-        idx = (short *)pool3.At(unknown6c);
+        idx = (unsigned short *)pool3.At(unknown6c);
         if (!d || !idx)
             goto end;
         for (j = 0; j < count; j++) {
@@ -1565,7 +1568,7 @@ void _ParticleManager::DrawGroup(void **items, int n)
     for (i = n; i > 0; i--, p++)
         (*p)->unknown04 = 1;
     d = (PTLDEPTH *)pool2.At(0);
-    idx = (short *)pool3.At(0);
+    idx = (unsigned short *)pool3.At(0);
     if (!d || !idx)
         goto end;
     SortKeys((char *)d, (char *)idx, unknown6c, 8, 2, (SORTFN)CompareFloat, 0);
@@ -2607,6 +2610,227 @@ void _PtlEmitter::Move(float dt)
         }
     }
 }
+
+// A vertex of the particles (0x1c bytes).
+struct PTLVERTEX {
+    D3DXVECTOR3 pos;                            // +0x00
+    unsigned long diffuse;                      // +0x0c
+    unsigned long specular;                     // +0x10
+    float u, v;                                 // +0x14
+};
+
+// A colour as its four bytes.
+struct PTLCOLOR {
+    unsigned b : 8;
+    unsigned g : 8;
+    unsigned r : 8;
+    unsigned a : 8;
+};
+
+// A matrix with an empty destructor (the statics of Vf28 0x554960: their
+// atexit destructors are 0x555150 and 0x555160).
+struct PTLDMAT : D3DXMATRIX {
+    ~PTLDMAT() {}
+};
+
+// The part of a particle.
+#define PART(p) PDF(p, PTLPARTDEF *, 0x14)
+
+// 0x554960: draws the particles idx[0..n-1] of the emitter (pass 0 only):
+// for each one a quad that faces the view, turned by the angle of the
+// particle, with the texture frame of its age. The tables of its part
+// change its colour and its size; the light of the emitter changes the
+// colour; a lit particle gets its normal as the diffuse colour. When the
+// scale of the manager is below 1, only each step-th particle is drawn.
+// near (42 bytes more): retail keeps the count in a stack slot; the
+// statics of the colour block are not known.
+void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
+{
+    int cnt;
+    int a;
+    unsigned short *ip;
+    int vbase;
+    PTLVERTEX *verts;
+    int first;
+    int remaining;
+    PTLTEXREF *tex;
+    int i;
+    int flag;
+    char c;
+    int step;
+    char *p;
+    PTLVERTEX *v;
+    unsigned short *ix;
+    PTLCOLOR color;
+    PTLCOLOR light;
+    PTLCOLOR rgb;
+    int frame;
+    int age;
+    int q;
+    float h;
+    float nh;
+    float t;
+    unsigned char *s;
+    D3DXVECTOR3 c1, c3, c4, c2;
+    PTLMATRIX view;
+
+    if (pass)
+        return;
+    if (!unknownf8)
+        return;
+    verts = 0;
+    ix = 0;
+    vbase = 0;
+    flag = PDF(unknown04, int, 0x8c) & 0x1000000;
+    step = (int)(1.0f / mgr->scale);
+    cnt = 0;
+    if (step == 1)
+        cnt = n;
+    else {
+        for (i = 0; i < n; i++)
+            if (!(((unsigned char *)buf)[idx[i] * unknownfc] % step))
+                cnt++;
+    }
+    mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+    view = mgr->view;
+    first = 0;
+    remaining = cnt;
+    ip = idx;
+    for (i = 0; i < n; i++, ip++) {
+        static PTLDMAT m;
+        static PTLDMAT r;
+
+        p = (char *)buf + *ip * unknownfc;
+        c = *p;
+        if (flag) {
+            PDF(p, int, 0x10) = 0;
+            if (unknownf0 && (PDF(unknown04, char, 0x8c) & 0x10))
+                *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+        }
+        if ((unsigned char)c % step)
+            continue;
+        if (PDF(p, char, 4) & 0x20) {
+            frame = 0;
+            if (PDF(unknown04, int, 0x8c) & 0x200000)
+                frame = (((unsigned int)p >> 3) + (unsigned int)p) % PART(p)->frames;
+            frame -= (int)(256.0f / PDF(p, float, 0x34) * PART(p)->unknown2d0 * PDF(p, float, 0x30) * -0.015625);
+            tex = PART(p)->tex[frame % PART(p)->frames];
+        } else
+            tex = PART(p)->tex[0];
+        D3DXMatrixRotationZ(&r, PDF(p, float, 0x3c) * 0.017453292f);
+        D3DXMatrixMultiply(&m, &r, (D3DXMATRIX *)&view);
+        if (mgr->curTex != tex->tex) {
+            mgr->SetTexture(tex->tex, remaining);
+            mgr->Alloc(remaining, (void **)&verts, (void **)&ix, (short *)&vbase);
+            vbase -= first;
+        }
+        v = verts;
+        if (!v)
+            return;
+        {
+            static PTLDVEC u1, u2;
+
+            h = PDF(p, float, 0x38);
+            PDF(p, int, 0x44) = 1;
+            color = PDF(p, PTLCOLOR, 8);
+            age = (int)PDF(p, float, 0x30);
+            a = age % 256;
+            if (PDF(p, int, 4)) {
+                if (PDF(p, char, 4) & 1)
+                    color.a = color.a * ((unsigned char *)PART(p)->table1.table)[a] >> 8;
+                if (PDF(p, char, 4) & 2)
+                    color.r = color.r * ((unsigned char *)PART(p)->table2.table)[a] >> 8;
+                if (PDF(p, char, 4) & 4)
+                    color.g = color.g * ((unsigned char *)PART(p)->table3.table)[a] >> 8;
+                if (PDF(p, char, 4) & 8)
+                    color.b = color.b * ((unsigned char *)PART(p)->table4.table)[a] >> 8;
+                if (PDF(p, char, 4) & 0x10) {
+                    t = PDF(p, float, 0x30) - (float)age;
+                    s = (unsigned char *)PART(p)->table0.table + a;
+                    h = h * (s[1] * (1.0f - t) + s[0] * t) * 0.0078125f;
+                }
+            }
+            h *= 0.5f;
+        }
+        light = PDF(this, PTLCOLOR, 0xc8);
+        color.r = color.r * light.r >> 8;
+        color.g = color.g * light.g >> 8;
+        color.b = color.b * light.b >> 8;
+        {
+            static PTLDVEC off;
+            static D3DXMATRIX inv;
+            static D3DXVECTOR3 l;
+
+            off.x = g_PtlViewDir.x * PDF(this, float, 0x140) + PDF(p, float, 0x18);
+            off.y = g_PtlViewDir.y * PDF(this, float, 0x140) + PDF(p, float, 0x1c);
+            off.z = g_PtlViewDir.z * PDF(this, float, 0x140) + PDF(p, float, 0x20);
+            nh = -h;
+            c1.x = nh;
+            c1.y = nh;
+            c1.z = 0.0f;
+            D3DXVec3TransformNormal(&v[0].pos, &c1, &m);
+            c2.x = h;
+            c2.y = nh;
+            c2.z = 0.0f;
+            D3DXVec3TransformNormal(&v[1].pos, &c2, &m);
+            c3.x = h;
+            c3.y = h;
+            c3.z = 0.0f;
+            D3DXVec3TransformNormal(&v[2].pos, &c3, &m);
+            c4.x = nh;
+            c4.y = h;
+            c4.z = 0.0f;
+            D3DXVec3TransformNormal(&v[3].pos, &c4, &m);
+            v[0].pos.x += off.x;
+            v[0].pos.y += off.y;
+            v[0].pos.z += off.z;
+            v[1].pos.x += off.x;
+            v[1].pos.y += off.y;
+            v[1].pos.z += off.z;
+            v[2].pos.x += off.x;
+            v[2].pos.y += off.y;
+            v[2].pos.z += off.z;
+            v[3].pos.x += off.x;
+            v[3].pos.y += off.y;
+            v[3].pos.z += off.z;
+            v[0].u = tex->u + tex->scale;
+            v[0].v = tex->v + tex->scale;
+            v[1].u = tex->u2 - tex->scale;
+            v[1].v = tex->v + tex->scale;
+            v[2].u = tex->u2 - tex->scale;
+            v[2].v = tex->v2 - tex->scale;
+            v[3].u = tex->u + tex->scale;
+            v[3].v = tex->v2 - tex->scale;
+            if (PDF(p, char, 4) & 0x80) {
+                D3DXMatrixTranspose(&inv, &m);
+                l.x = -(g_PtlLightDir.x * PDF(this, float, 0x130));
+                l.y = -(g_PtlLightDir.y * PDF(this, float, 0x130));
+                l.z = g_PtlLightDir.z * PDF(this, float, 0x130);
+                D3DXVec3TransformNormal(&l, &l, &inv);
+                *(unsigned long *)&rgb = (((unsigned char)(int)((l.x + 1.0f) * 127.5f) << 8
+                                        | (unsigned char)(int)((l.y + 1.0f) * 127.5f)) << 8)
+                                        | (unsigned char)(int)((l.z + 1.0f) * 127.5f);
+                rgb.a = color.a;
+                v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = *(unsigned long *)&rgb;
+                color.a = 0xff;
+                v[0].specular = v[1].specular = v[2].specular = v[3].specular = *(unsigned long *)&color;
+            } else
+                v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = *(unsigned long *)&color;
+        }
+        verts += 4;
+        q = ((unsigned short)vbase + first) << 2;
+        ix[0] = q;
+        ix[1] = q + 1;
+        ix[2] = q + 2;
+        ix[3] = q + 2;
+        ix[4] = q + 3;
+        ix[5] = q;
+        ix += 6;
+        first++;
+        remaining--;
+    }
+}
+#undef PART
 
 // 0x555170: moves the emitter on by dt: makes the emissions whose time
 // has come (each part of the definition emits; the interval comes from the
