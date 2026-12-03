@@ -986,3 +986,245 @@ void SetLightColor(int color)
     g_LightColor[1] = ((unsigned char *)&color)[1] * (1.0f / 64);
     g_LightColor[2] = ((unsigned char *)&color)[0] * (1.0f / 64);
 }
+
+extern D3DXMATRIX g_bea768;                                  // 0xbea768 (P9: a matrix of the fog)
+extern "C" {
+void MatrixRow0(MATRIX *m, VECTOR *v);                       // 0x55e310 (fixmath.cpp)
+void MatrixRow1(MATRIX *m, VECTOR *v);                       // 0x55e2f0 (fixmath.cpp)
+int PackColor(float r, float g, float b);                    // 0x4fc310 (render1.h)
+void DrawWakePrims(int type, void *verts, unsigned count);   // 0x4ebd70 (P9)
+int ObjectMask(OBJECT *obj, int bit);                        // 0x524c10 (render.cpp)
+extern char g_Camera[];                                      // 0x715930 (render.cpp)
+}
+
+// A vertex of a halo (0x24 bytes).
+struct HALOVTX {
+    D3DXVECTOR3 pos;                            // +0x00
+    DWORD diffuse;                              // +0x0c
+    DWORD specular;                             // +0x10
+    float u, v;                                 // +0x14
+    float u2, v2;                               // +0x1c
+};
+
+#pragma warning(disable: 4035)
+// The view depth of v (row 0 of the matrix m, 2.22 rounded) without the
+// translation.
+inline int HaloDepth(int *m, VECTOR *v)
+{
+    __asm {
+        mov esi, m
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+4]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+
+// The distance (16.16) from the eye.
+inline int HaloDist(int x, int y, int z)
+{
+    int d;
+
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+        mov d, eax
+    }
+    if (d > 0x800000) {
+        __asm {
+            fild d
+            fsqrt
+            fistp d
+        }
+        return d << 8;
+    }
+    d <<= 8;
+    __asm {
+        fild d
+        fsqrt
+        fistp d
+    }
+    return d << 4;
+}
+#pragma warning(default: 4035)
+
+#define CAMEYE (*(VECTOR *)(g_Camera + 0x04))                // 0x715934
+#define CAMROW0 ((int *)(g_Camera + 0xbc))                   // 0x7159ec
+#define CAMROW0T (*(int *)(g_Camera + 0xc8))                 // 0x7159f8
+#define CAMNEAR (*(int *)(g_Camera + 0x78))                  // 0x7159a8
+
+// 0x50de30: the halos of the lights: three quads that face the eye at
+// each light that can be seen (masked: only the lights of the objects
+// that are drawn), faded by the fog, in batches of 32 quads.
+// near: the x87 order of the corners.
+void DrawLightHalos(int masked)
+{
+    HALOVTX verts[0xc0];
+    D3DXVECTOR3 uv[6];
+    D3DXVECTOR3 pos[6];
+    D3DXMATRIX m;
+    D3DCOLORVALUE fc;
+    IDirect3DDevice8 *dev;
+    LIGHT *l;
+    int i, k;
+    int n;
+    VECTOR p;
+    int dx, dy, dz;
+    int d;
+    float rad;
+    float col[3];
+    D3DXVECTOR3 c;
+    D3DXVECTOR3 right;
+    D3DXVECTOR3 up;
+    D3DXVECTOR3 dir;
+    D3DXVECTOR3 q0, q1;
+    float hr;
+    float a;
+    float len;
+    float off;
+    int layers;
+    DWORD color;
+
+    dev = Ghw_GetDevice();
+    if (g_LightsOff)
+        return;
+    D3DXMatrixIdentity(&m);
+    dev->SetTransform(D3DTS_WORLD, &m);
+    Ghw_SetBlendMode(2);
+    Ghw_SelectMaterial(g_LightCrnMat, 0x500000);
+    n = 0;
+    for (i = 0, l = g_Lights; i < g_NumLights; i++, l++) {
+        if (!l->flags || (l->flags & 2))
+            continue;
+        if (masked && l->owner && !ObjectMask((OBJECT *)l->owner, l->owner2))
+            continue;
+        p = l->pos;
+        if (l->flags & 0x100)
+            p.z -= l->radius >> 1;
+        switch (g_LightFrame & 3) {
+        case 0:
+            p.x += 0x200;
+            break;
+        case 1:
+            p.x -= 0x200;
+            break;
+        case 2:
+            p.y += 0x200;
+            break;
+        case 3:
+            p.y -= 0x200;
+            break;
+        }
+        dx = p.x - CAMEYE.x;
+        dy = p.y - CAMEYE.y;
+        dz = p.z - CAMEYE.z;
+        d = HaloDist(dx, dy, dz);
+        if (!d || d > 0x640000)
+            continue;
+        if (HaloDepth(CAMROW0, &p) + CAMROW0T <= CAMNEAR)
+            continue;
+        rad = l->radius * (1.0f / 65536.0f);
+        col[0] = l->r * l->intensity * g_LightColor[0] * 0.0625f;
+        col[1] = l->g * l->intensity * g_LightColor[1] * 0.0625f;
+        col[2] = l->b * l->intensity * g_LightColor[2] * 0.0625f;
+        if (l->flicker) {
+            g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+            fc = FlickerColor(l->flicker);
+            col[0] = fc.r * col[0];
+            col[1] = fc.g * col[1];
+            col[2] = fc.b * col[2];
+        }
+        VecToD3D((D3DVECTOR *)&c, &p);
+        MatrixRow0((MATRIX *)&g_b808c8, (VECTOR *)&right);
+        MatrixRow1((MATRIX *)&g_b808c8, (VECTOR *)&up);
+        hr = rad * 0.5f;
+        right *= hr;
+        up *= hr;
+        dir.x = g_b808c8._41 - c.x;
+        dir.y = g_b808c8._42 - c.y;
+        dir.z = g_b808c8._43 - c.z;
+        len = D3DXVec3Length(&dir);
+        if (len != 0.0f) {
+            len = 1.0f / len;
+            dir.x = len * dir.x;
+            dir.y = len * dir.y;
+            dir.z = len * dir.z;
+        } else {
+            dir.x = dir.y = dir.z = 0.0f;
+        }
+        off = rad * 0.1f;
+        dir *= off;
+        uv[0].x = 0;
+        uv[0].y = 0;
+        uv[1].x = 1.0f;
+        uv[1].y = 0;
+        uv[2].x = 0;
+        uv[2].y = 1.0f;
+        uv[3].x = 1.0f;
+        uv[3].y = 0;
+        uv[4].x = 1.0f;
+        uv[4].y = 1.0f;
+        uv[5].x = 0;
+        uv[5].y = 1.0f;
+        layers = 3;
+        do {
+            c += dir;
+            a = (g_bea768._33 * c.z + g_bea768._23 * c.y + g_bea768._13 * c.x + g_bea768._43) / hr;
+            if (a > 1.0f)
+                a = 1.0f;
+            else if (a < 0.0f)
+                a = 0.0f;
+            color = PackColor(a * col[0], a * col[1], a * col[2]);
+            q0 = c - right;
+            q1 = right + c;
+            pos[0] = q0 + up;
+            pos[1] = q1 + up;
+            pos[2] = q0 - up;
+            pos[3] = q1 + up;
+            pos[4] = q1 - up;
+            pos[5] = q0 - up;
+            for (k = 0; k < 6; k++) {
+                verts[n + k].pos = pos[k];
+                verts[n + k].diffuse = color;
+                verts[n + k].specular = 0;
+                verts[n + k].u = uv[k].x;
+                verts[n + k].v = uv[k].y;
+                verts[n + k].u2 = 0.5f;
+                verts[n + k].v2 = 0.5f;
+            }
+            n += 6;
+            if (n >= 0xc0) {
+                DrawWakePrims(4, verts, n);
+                n = 0;
+            }
+            right *= 0.66f;
+            up *= 0.66f;
+            c += dir;
+        } while (--layers);
+    }
+    if (n)
+        DrawWakePrims(4, verts, n);
+}

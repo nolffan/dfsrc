@@ -74,6 +74,7 @@ int EnableFoundLights(void);                                 // 0x50d6c0
 void SetLightsOff(int off);                                  // 0x50dd90
 void EnableLight(int id);                                    // 0x50dda0
 void SetLightColor(int color);                               // 0x50ddd0
+void DrawLightHalos(int masked);                             // 0x50de30
 
 // Of other packages (P9, P11): the colour of a flickering light, and a
 // position in the coordinates of Direct3D.

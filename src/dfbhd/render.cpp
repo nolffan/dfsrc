@@ -177,7 +177,6 @@ void FPlaceMatrix(D3DXMATRIX *m, PLACE *place);              // 0x55db60 (fixmat
 void Unknown4fcbf0(MODEL *model, D3DXMATRIX *m);             // 0x4fcbf0 (P9)
 int DepthAt(int x, int y, int z);                      // 0x540c80 (P11)
 void DrawRoundsAndSoldiers(void);                            // 0x523c30
-void Unknown50de30(int a);                                   // 0x50de30 (lights.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 int GroundZ(int x, int y);                                   // 0x540900 (terrain.h)
 void AddViewObjects(int flags);                              // 0x525800
@@ -1673,7 +1672,7 @@ void DrawWorld(RCAMERA *cam, int a)
     if (!(g_9f371c & 8) || g_ddd2bc)
         SetSeaView(0, g_ddd2bc);
     FlushObjects();
-    Unknown50de30(1);
+    DrawLightHalos(1);
     if (!(g_9f371c & 8) || g_ddd2bc)
         SetSeaView(1, g_ddd2bc);
     if (!(g_DebugFlags & 0x80000))
@@ -1761,7 +1760,7 @@ void DrawReflection(void)
         DrawHulls();
         DrawParticles();
         FlushObjects();
-        Unknown50de30(1);
+        DrawLightHalos(1);
     }
 }
 
