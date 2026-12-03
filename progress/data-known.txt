@@ -579,13 +579,11 @@ dfbhd.exe	retail	STRMISC_ENTERCMD
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_BRIEF
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_FULL
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_OFF
-dfbhd.exe	retail	STRMISC_INFAMMO
 dfbhd.exe	retail	STRMISC_LASTGAME_OFF
 dfbhd.exe	retail	STRMISC_LASTGAME_ON
 dfbhd.exe	retail	STRMISC_LOCKGAME_OFF
 dfbhd.exe	retail	STRMISC_LOCKGAME_ON
 dfbhd.exe	retail	STRMISC_MOUSESCALE
-dfbhd.exe	retail	STRMISC_SCOPESCALE
 dfbhd.exe	retail	STRMISC_TALK
 dfbhd.exe	retail	STRMISC_TALKBLUE
 dfbhd.exe	retail	STRMISC_TALKRED
@@ -1048,3 +1046,9 @@ dfbhd.exe	retail	water_opacity
 dfbhd.exe	retail	water_rgb
 dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	crng`QG
+dfbhd.exe	ours	crng`QG
+dfbhd.exe	ours	rcrt`QG
+dfbhd.exe	ours	tsfbp^G

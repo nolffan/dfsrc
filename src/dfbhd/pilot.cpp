@@ -28,7 +28,7 @@ int g_JoyCmds[715];                                          // 0x879bbc (pilot.
 
 extern "C" {
 void Nop44dbe0(void);                                        // 0x44dbe0 (one copy of many empty functions)
-void Unknown489cc0(void);                                    // 0x489cc0 (player.cpp)
+void TroopCommand(void);                                    // 0x489cc0 (player.cpp)
 void TroopKeys(void);                                    // 0x48ad00 (player.cpp)
 void CameraView(void);                                       // 0x4882a0 (waypoint.cpp)
 
@@ -182,7 +182,7 @@ KEYCMD g_KeyCmdDefs[768] = {                                 // 0x627bf0
 // of the game, g_ElemFns of itemdefs.cpp).
 ELEMFNS g_DefElemFns[2] = {                                  // 0x63a7f0
     { "null", { (void *)Nop44dbe0, (void *)Nop44dbe0, (void *)CameraView } },
-    { "troop", { (void *)Unknown489cc0, (void *)TroopKeys, (void *)CameraView } },
+    { "troop", { (void *)TroopCommand, (void *)TroopKeys, (void *)CameraView } },
 };
 int g_NumDefElemFns = sizeof(g_DefElemFns) / sizeof(g_DefElemFns[0]); // 0x63a818
 }

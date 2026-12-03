@@ -11,6 +11,7 @@
 #include "game.h"
 #include "weapon.h"
 #include "session.h"
+#include "sky.h"
 
 extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 
@@ -67,11 +68,10 @@ void EyePlace(PLACE *out, OBJECT *obj, char *cam);            // 0x488450 (waypo
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void MatrixToPlace(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void WaterCross(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
 void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim);
 void PointPlace(PLACE *out, OBJECT *obj, unsigned char point);
-void BoneMatrices(FMATRIX *m, OBJECT *obj, int a, int b, int c); // 0x484150
+void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c); // 0x484150
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0
 void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
 void FaceTo(OBJECT *obj, VECTOR *p);
@@ -101,7 +101,7 @@ void SetTrigBit444b70(unsigned int a, unsigned int b);       // 0x444b70
 void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0
 int PointInParts(OBJECT *obj, int x, int y, int z);
 void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
-int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
+int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, int *flags, int mode);
 void EwepAttach(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (units.cpp)
@@ -153,6 +153,10 @@ void SoldierStart(OBJECT *obj);
 int PathSpeed(OBJECT *obj, int max);
 }
 extern int g_7fab10;                                         // 0x7fab10
+extern int g_9dae04;                                         // 0x9dae04 (srvgame.cpp)
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_7c7250;                                         // 0x7c7250 (client.cpp), the time
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
 
 // C++ linkage, as their callers in other files declare them.
 void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src);
@@ -217,9 +221,17 @@ struct OBJIO {
     OBJECT *obj;                                // +0x10
     int op;                                     // +0x14, 1: save, 2: load
     int kind;                                   // +0x18
+    char *player;                               // +0x1c, the player of the session (op 3, 4)
 };
 extern "C" {
 int SlgtFn4(OBJIO *io);
+int OrgFn4(OBJIO *io);
+int PlyrFn4(OBJIO *io);
+char HealthState(OBJECT *obj);                               // 0x50be60 (hud.h)
+int HealthLevel(OBJECT *obj, char state);                    // 0x50bed0 (hud.h)
+int GetCammo(int character, int slot);                       // 0x418f20 (chardefs.cpp)
+int FindObjDef(int id);                                      // 0x466cc0 (items.h)
+void SetModelFns(void *model);                               // 0x414840 (animmap.c)
 int SgulFn4(OBJIO *io);
 int PrnhFn4(OBJIO *io);
 int PengFn4(OBJIO *io);
@@ -385,6 +397,8 @@ extern int g_BobPush;                                        // 0x96c6f0
 int g_HitUnknown961640;                                      // 0x961640
 int g_PartsYaw;                                              // 0x961644
 int g_PartsPitch;                                            // 0x961648
+int g_Unknown96164c;                                         // 0x96164c
+VECTOR g_PartsPos;                                           // 0x961650, the place of the ladder that a soldier touches
 int g_HitPlane[4];                                           // 0x96165c
 int g_HitObject;                                             // 0x63c064 (.data)
 
@@ -392,6 +406,8 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
 
 int g_962270;                                                // 0x962270
+int g_965158;                                                // 0x965158, the soldier moved against a part (MoveSoldier)
+char g_9651b8;                                               // 0x9651b8, the soldier that moves is the player
 int g_962274;                                                // 0x962274
 MATRIX g_AimMatrix;                                          // 0x965160
 MATRIX g_AimMatrix2;                                         // 0x9651a0
@@ -399,6 +415,342 @@ MATRIX g_AimMatrix2;                                         // 0x9651a0
 extern PLACE g_HeliTarget;                                   // 0xa034f8
 #define g_AimPoint (g_HeliTarget.pos)                        // 0xa034f8
 #define g_AimPoint2 (g_HeliTarget.angle)                     // 0xa03504
+
+// The vertical segment of a test against the parts (0x20 bytes).
+struct PARTRAY {
+    VECTOR from;                                // +0x00
+    int unknown0c;                              // +0x0c
+    VECTOR to;                                  // +0x10
+    int unknown1c;                              // +0x1c
+};
+
+extern "C" {
+void PowerupPickup(OBJECT *taker, OBJECT *obj);              // 0x48b560 (powerup.cpp)
+void ServerAddLink(int a, int b, int c);                     // 0x4b18f0 (units.cpp)
+}
+
+// The push of one hit of a part (MoveSoldier): a push down that is larger
+// than the side push is no push; a soldier on the ground (flag 0x2000)
+// that is pushed up falls less.
+#define PARTPUSH(p, acc) { \
+    if ((p).z < 0) { \
+        if (abs((p).y) + abs((p).x) < abs((p).z)) { \
+            (p).x = 0; \
+            (p).y = 0; \
+        } \
+        (p).z = 0; \
+    } \
+    if (!inveh) { \
+        if ((p).z > 0 && obj->vel.z > -0xa7 && (obj->flags & 0x2000)) { \
+            if (abs((p).y) < (p).z && abs((p).x) < (p).z) \
+                obj->vel.z = -0xa7; \
+            else \
+                obj->vel.z -= 0x53; \
+        } \
+        (acc).x -= (p).x; \
+        (acc).y -= (p).y; \
+        (acc).z -= (p).z; \
+        moved = 1; \
+    } \
+}
+
+// 0x473600: the move of the soldier obj against the parts near it
+// (OBJECT+0x21c, the count +0x220) from the height lo to hi over its feet:
+// the push out of the solid parts (tested two times), the powerups and the
+// flags that it touches, the damage of the parts (the flags 0x40, 0x80,
+// 0x100), the ladders (the flag 1: OBJECT+0x20 0x400000), the push away
+// from the other objects when it did not move; the result is the drop to
+// the ground under it.
+// near: 40 bytes more (registers).
+int MoveSoldier(OBJECT *obj, int lo, int hi)
+{
+    int inveh;
+    int turned;
+    int flat;
+    int net;
+    int x0, y0;
+    int moved;
+    int *parts;
+    int h;
+    int low;
+    int top;
+    int r1;
+    int m;
+    int mode;
+    int i;
+    int s, c, s2, c2;
+    int t;
+    int fl;
+    int z;
+    int dz;
+    int hp;
+    int rad;
+    int lim;
+    int dx, dy;
+    int ang;
+    OBJECT *o;
+    OBJDEF *d;
+    PARTRAY ray;
+    int scale[2];
+    VECTOR push;
+    VECTOR4 p1;
+    VECTOR4 p2;
+
+    inveh = (obj->attach && obj->health > 0) ? 1 : 0;
+    turned = ((unsigned int)obj->flags >> 22) & 1;
+    flat = obj->flags & 1;
+    net = 0;
+    if (g_Replay && g_Multiplayer && flat && obj != g_PlayerState.player)
+        net = 4;
+    x0 = obj->pos.x;
+    y0 = obj->pos.y;
+    if (!flat) {
+        if ((x0 == obj->aim.x && y0 == obj->aim.y && obj->pos.z == obj->aim.z)
+            || obj->unknown164 == 99 || obj->unknown164 == 0x74 || obj->unknown164 == 0x55
+            || obj->unknown164 == 1 || obj->unknown164 == 0xf || obj->unknown164 == 2
+            || obj->unknown164 == 0x10) {
+            unsigned char n = FIELD(obj, 0x217, unsigned char);
+
+            if (n < 13)
+                FIELD(obj, 0x217, unsigned char) = n + 1;
+            else if (!obj->vel.x && !obj->vel.y) {
+                FIELD(obj, 0x217, unsigned char) = ++n;
+                if (n > 24)
+                    FIELD(obj, 0x217, unsigned char) = 0;
+                t = obj->vel.z;
+                obj->vel.z = 0;
+                obj->pos.z -= t;
+                return 0;
+            }
+        } else
+            FIELD(obj, 0x217, unsigned char) = 0;
+    }
+    if (inveh && !obj->attached->def)
+        inveh = 0;
+    inveh |= obj->info->flags & 2;
+    obj->flags &= 0xfebfffef;
+    moved = 0;
+    if (obj == g_PlayerState.player) {
+        g_PlayerState.player->flags &= ~0x10;
+        g_9f371c = 0;
+    }
+    g_HitPlane[0] = 0;
+    g_HitPlane[1] = 0;
+    g_HitPlane[2] = 0;
+    g_HitPlane[3] = 0;
+    g_HitObject = 0;
+    g_HitUnknown961640 = 0;
+    g_9651b8 = (char)obj->flags & 1;
+    push.x = 0;
+    push.y = 0;
+    push.z = 0;
+    if (FIELD(obj, 0x220, int)) {
+        parts = FIELD(obj, 0x21c, int *);
+        h = hi - lo;
+        low = lo >> 4;
+        top = (h >> 1) + low;
+        m = top * -2 + 0xe000;
+        r1 = lo >> 1;
+        if (m < 0x1000)
+            m = 0x1000;
+        if (top < m) {
+            r1 -= 0x1000;
+            top = m;
+        }
+        if (FIELD(obj, 0x84, int)) {
+            SinCos(FIELD(g_PlayerState.player, 0x84, int), &s, &c);
+            t = FixedMul22(s, h) * 3;
+            top += abs(t >> 3);
+        }
+        if (!turned && !net) {
+            if (r1 < 0x1800)
+                r1 = 0x1800;
+            if (top < 0x1800)
+                top = 0x1800;
+        } else {
+            r1 = 0x6200;
+            top = 0x6200;
+        }
+        ray.from.x = obj->pos.x;
+        ray.from.y = obj->pos.y;
+        ray.to.z = top - low + 0x1000;
+        ray.from.z = 0x1000;
+        ray.to.x = ray.from.x;
+        ray.to.y = ray.from.y;
+        scale[0] = r1;
+        scale[1] = top;
+        if (turned) {
+            SinCos(FIELD(obj, 0x64, int), &s, &c);
+            SinCos(FIELD(obj, 0x60, int), &s2, &c2);
+            t = FixedMul22(ray.from.z, s);
+            ray.from.z = FixedMul22(ray.from.z, c);
+            ray.from.x += FixedMul22(c2, t);
+            ray.from.y += FixedMul22(s2, t);
+        }
+        ray.to.z += obj->pos.z + lo;
+        ray.from.z += obj->pos.z + lo;
+        mode = net + flat * 2;
+        for (i = 0; i < FIELD(obj, 0x220, int); i++) {
+            if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], &p1, &fl, mode + turned)) {
+                o = (OBJECT *)parts[i];
+                d = o->def;
+                if (d && (d->flags & 2)) {
+                    if (obj->flags & 1)
+                        PowerupPickup(obj, o);
+                } else if (d && (d->flags & 1))
+                    FlagTouch(obj, o);
+                else
+                    PARTPUSH(p1, push);
+            }
+            if (g_Replay) {
+                hp = obj->health;
+                if ((fl & 0x40) && hp > 0) {
+                    obj->health = hp - 1;
+                    obj->explosion = (int)obj;
+                }
+                if ((fl & 0x80) && obj->health > 0) {
+                    obj->health -= 6;
+                    obj->explosion = (int)obj;
+                }
+                if ((fl & 0x100) && obj->health > 0) {
+                    obj->health -= 50;
+                    obj->explosion = (int)obj;
+                }
+                if (hp > 0 && obj->health < 1)
+                    obj->flags |= 0x2000000;
+                if (fl & 0x200) {
+                    o = (OBJECT *)parts[i];
+                    if (o->def && (o->def->flags & 0x20000) && !g_9f3710 && !g_9dae04 && o && g_Replay
+                        && !(obj->flags & 4) && obj->health > 0 && g_GameType && g_GameType != 4
+                        && g_GameType != 9)
+                        ServerAddLink((int)o, obj->side, (int)obj);
+                }
+            }
+            if ((fl & 1) && !(obj->flags & 4)
+                && (turned || (obj->flags & 1) || (obj->info->flags & 0x400))) {
+                z = obj->pos.z;
+                dz = g_PartsPos.z - z;
+                if (turned)
+                    obj->flags |= 0x400000;
+                if ((!(obj->flags & 1) || ((dz < 0 || abs(obj->yaw - g_PartsPitch) < 0x2aaaaa80)
+                                           && (dz > 0) == (obj->pitch > 0))) && !turned) {
+                    obj->pos.x = g_PartsPos.x;
+                    obj->pos.y = g_PartsPos.y;
+                    scale[1] = 0x6200;
+                    scale[0] = 0x6200;
+                    obj->flags |= 0x400000;
+                    turned = 1;
+                    if (dz < 0 && z > g_Sky.water)
+                        z -= 0x10000;
+                    else
+                        z += 0x5000;
+                    obj->pos.z = z;
+                }
+                if (obj->flags & 0x400000) {
+                    if (!(obj->flags & 1)) {
+                        FIELD(obj, 0x1a4, int) = g_PartsPitch;
+                        obj->wantyaw = g_PartsPitch;
+                        obj->yaw = g_PartsPitch;
+                        FIELD(obj, 0x60, int) = g_PartsPitch;
+                    } else {
+                        t = (g_PartsPitch - FIELD(obj, 0x60, int) + 8) >> 4;
+                        FIELD(obj, 0x60, int) += t;
+                        obj->yaw += t;
+                    }
+                    FIELD(obj, 0x64, int) = g_PartsYaw;
+                    SinCos2(g_PartsPitch, &s, &c);
+                    obj->pos.x += FixedMul22(c, 0x1000);
+                    obj->pos.y += FixedMul22(s, 0x1000);
+                    obj->pos.x += (g_PartsPos.x - obj->pos.x + 0x20) >> 6;
+                    obj->pos.y += (g_PartsPos.y - obj->pos.y + 0x20) >> 6;
+                }
+            }
+            if (fl & 4)
+                obj->flags |= 0x1000000;
+            if (fl & 0x10) {
+                if (!(obj->flags & 1) || obj != g_PlayerState.player) {
+                    if (g_HitUnknown961640 & 2)
+                        obj->flags |= 0x10;
+                } else {
+                    g_9f371c |= g_HitUnknown961640;
+                    if (g_HitUnknown961640 & 2) {
+                        g_PlayerState.player->flags |= 0x10;
+                        obj->flags |= 0x10;
+                    }
+                }
+            }
+            if (fl & 0x20)
+                ((OBJECT *)parts[i])->func22c((OBJECT *)parts[i], 6, 0);
+        }
+        if (moved) {
+            ray.from.x += push.x;
+            ray.from.y += push.y;
+            ray.to.x += push.x;
+            ray.to.y += push.y;
+            p1.x = 0;
+            p1.y = 0;
+            p1.z = 0;
+            moved = 0;
+            for (i = 0; i < FIELD(obj, 0x220, int); i++) {
+                if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], &p2, &fl, mode + turned)
+                    && (!(d = ((OBJECT *)parts[i])->def) || (!(d->flags & 2) && !(d->flags & 1))))
+                    PARTPUSH(p2, p1);
+            }
+            if (!moved || (obj->flags & 0x400000)) {
+                obj->pos.x += push.x;
+                obj->pos.y += push.y;
+                obj->pos.z += push.z;
+            } else {
+                obj->pos.x += (p1.x + push.x) >> 1;
+                obj->pos.y += (p1.y + push.y) >> 1;
+                obj->pos.z += push.z;
+            }
+            moved = 1;
+        }
+    }
+    FIELD(obj, 0x234, int) = g_HitPlane[0];
+    FIELD(obj, 0x238, int) = g_HitPlane[1];
+    FIELD(obj, 0x23c, int) = g_HitPlane[2];
+    FIELD(obj, 0x240, int) = g_HitPlane[3];
+    if (moved) {
+        dy = y0 - obj->pos.y;
+        dx = x0 - obj->pos.x;
+        FIELD(obj, 0x217, char) = 0;
+        if (dy + dx && abs(obj->wantyaw - FIELD(obj, 0x60, int)) < 0x5b05b00) {
+            ang = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+            if (abs(obj->wantyaw - ang) < 0xaaaaaa0)
+                FIELD(obj, 0x211, char)++;
+        }
+    }
+    g_965158 = moved;
+    if (!moved && !(obj->flags & 4) && !inveh && obj->unknown164 != 0x6e && obj->unknown164 != 0x6d
+        && obj->unknown164 != 0x6c && obj->unknown164 != 0x48 && obj->unknown164 != 0x55) {
+        rad = obj->radius;
+        o = g_Objects;
+        for (i = 0; i < g_NumObjects; i++, o++) {
+            if (o->used && !(o->flags & 4) && o != obj) {
+                lim = (o->radius + rad) * 30 / 100;
+                dx = obj->pos.x - o->pos.x;
+                if (abs(dx) <= lim) {
+                    dy = obj->pos.y - o->pos.y;
+                    if (abs(dy) <= lim && abs(o->pos.z - obj->pos.z - lo) <= lim
+                        && (t = Distance(abs(dx), abs(dy), 0)) <= lim) {
+                        ang = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+                        t = (lim - t) >> 2;
+                        SinCos(ang, &s, &c);
+                        obj->pos.x += FixedMul22(c, t);
+                        obj->pos.y += FixedMul22(s, t);
+                    }
+                }
+            }
+        }
+    }
+    z = obj->pos.z;
+    obj->pos.z = (z + 0xfff + lo) & 0xfffff000;
+    h = HeightAt(obj, 0, 0, 0, 0x1000, 1);
+    obj->pos.z = z;
+    return z - h;
+}
 
 // 0x474190: turns the player with the keys of the view (+0x100: 0x1000
 // left, 0x2000 right, 0x4000 up, 0x8000 down; 0x800 slow) and keeps the
@@ -1297,6 +1649,277 @@ inline int SpheresNear(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
     return 0;
 }
 
+// The dot product of a and b in 64 bits, shifted right by 11.
+#pragma warning(disable: 4035)
+inline int FixedDot11(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 11
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x474330: the segment pts (n spheres, the radii in radius) against the
+// hulls of the parts of obj: the push out of the solid hulls (*push, 16.16)
+// and the flags of the special hulls (*flags: 1 a ladder, its place in
+// g_PartsPos and its angles in g_PartsPitch and g_PartsYaw; 4, 8, 0x10 the
+// kinds 6, 7, 8 (the last as StaticPartsHit); 0x20 a door node; 0x40,
+// 0x80, 0x100 the damage of the kinds 18, 17, 16 in a network game; 0x200
+// the kind 10). The parts of the open doors are not tested. mode: 1 a
+// player in a network game (the first push only), 2 flat (the kind 19),
+// 4 the ladder boxes are larger. The result is 1 when it pushes.
+// near: 74 bytes less (registers, the order of the tests).
+int Unknown474330(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR4 *push, int *flags, int mode)
+{
+    int doors;
+    int ndoors;
+    int firstdoor;
+    int firstnode;
+    int net;
+    int result;
+    int first;
+    int start;
+    int count;
+    int i;
+    int k;
+    int h;
+    int p;
+    int any;
+    int was;
+    int r;
+    int d;
+    int best;
+    int second;
+    int bi;
+    int bi2;
+    int hyp;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    MESHPART *part;
+    PARTHULL *hull;
+    int *box;
+    VECTOR t;
+    VECTOR v;
+    VECTOR pa;
+    VECTOR pb;
+    VECTOR c;
+    int sn;
+    int cs;
+    MATRIX inv;
+
+    doors = 0;
+    ndoors = 0;
+    firstdoor = 0;
+    firstnode = 0;
+    net = (g_Replay && g_Multiplayer) ? 1 : 0;
+    *flags = 0;
+    push->x = 0;
+    push->y = 0;
+    push->z = 0;
+    push->unknown0c = 0;
+    if (!obj)
+        return 0;
+    if (!obj->radius)
+        return 0;
+    if (!SpheresNear(pts, radius, n, obj))
+        return 0;
+    if (!(obj->flags & 8) || !(model = FIELD(obj, 0x2c, MODEL *)))
+        model = obj->model;
+    if (!model)
+        return 0;
+    mesh = model->mesh;
+    if (!mesh)
+        return 0;
+    if (!FIELD(mesh, 0x60, int))
+        return 0;
+    m = model->matrix(mesh, obj, 0);
+    if (!m)
+        return 0;
+    result = 0;
+    if (obj->def->category == 5)
+        obj->unknown18c = 0;
+    if (!g_9651b8 && obj->def->category == 5 && (ndoors = obj->def->numdoors) != 0) {
+        firstnode = obj->def->firstnode;
+        firstdoor = obj->firstdoor;
+        doors = 1;
+    }
+    first = -1;
+    part = mesh->parts;
+    for (i = 0; i < mesh->numparts; i++, part++, m++) {
+        any = 0;
+        if (!PART_NUMHULLS(part))
+            continue;
+        if (doors && i - firstnode >= 0 && i - firstnode < ndoors
+            && (g_Doors[firstdoor + i - firstnode].state == 2 || g_Doors[firstdoor + i - firstnode].state == 1))
+            continue;
+        if (m->m[15] & 1)
+            continue;
+        InvertMatrix(m, &inv);
+        pa.x = 0;
+        pa.y = 0;
+        pa.z = 0;
+        pb.x = 0;
+        pb.y = 0;
+        pb.z = 0;
+        start = first;
+        for (k = 0; k < n; k++) {
+            was = any;
+            r = radius[k];
+            v.x = pts[k].x + inv.m[3];
+            v.y = pts[k].y + inv.m[7];
+            v.z = inv.m[11] + pts[k].z;
+            t.x = RowDot22(inv.m, &v);
+            t.y = RowDot22(inv.m + 4, &v);
+            t.z = RowDot22(inv.m + 8, &v);
+            box = PART_BOX(part);
+            if (t.x - r > box[1] || r + t.x < box[0] || t.y - r > box[3] || r + t.y < box[2]
+                || t.z - r > box[5] || r + t.z < box[4])
+                continue;
+            count = start;
+            hull = PART_HULLS(part);
+            for (h = 0; h < PART_NUMHULLS(part); h++, hull++) {
+                if (hull->kind == 8)
+                    count++;
+                if ((mode & 5) && hull->kind == 4) {
+                    if (t.x - r - 0x8000 > hull->maxx || r + t.x + 0x8000 < hull->minx
+                        || t.y - r - 0x8000 > hull->maxy || r + t.y + 0x8000 < hull->miny
+                        || t.z - r - 0x8000 > hull->maxz || r + t.z + 0x8000 < hull->minz)
+                        continue;
+                    best = 0xc0000000;
+                    second = 0xc0000000;
+                    bi = 0;
+                    bi2 = 0;
+                    for (p = 0; p < hull->numplanes; p++) {
+                        d = FixedDot11(&hull->planes[p].n, &t) + ((hull->planes[p].d - r - 0x8000) << 5);
+                        if (d >= 0)
+                            goto next;
+                        if (d > best) {
+                            best = d;
+                            bi = p;
+                        }
+                    }
+                } else {
+                    if (t.x - r > hull->maxx || r + t.x < hull->minx || t.y - r > hull->maxy
+                        || r + t.y < hull->miny || t.z - r > hull->maxz || r + t.z < hull->minz)
+                        continue;
+                    best = 0xc0000000;
+                    second = 0xc0000000;
+                    bi = 0;
+                    bi2 = 0;
+                    for (p = 0; p < hull->numplanes; p++) {
+                        d = FixedDot11(&hull->planes[p].n, &t) + ((hull->planes[p].d - r) << 5);
+                        if (d >= 0)
+                            goto next;
+                        if (d > best) {
+                            second = best;
+                            bi2 = bi;
+                            best = d;
+                            bi = p;
+                        } else if (d > second) {
+                            second = d;
+                            bi2 = p;
+                        }
+                    }
+                }
+                if (hull->kind == 4) {
+                    *flags |= 1;
+                    g_PartsPos.x = ((hull->maxx - hull->minx) >> 1) + hull->minx;
+                    c.x = g_PartsPos.x;
+                    g_PartsPos.y = ((hull->maxy - hull->miny) >> 1) + hull->miny;
+                    c.y = g_PartsPos.y;
+                    g_PartsPos.z = t.z;
+                    c.z = hull->maxz - 0x10000;
+                    TransformDir(m, &g_PartsPos, &g_PartsPos);
+                    TransformDir(m, &c, &c);
+                    g_PartsPos.z = c.z;
+                    g_PartsPos.x += obj->pos.x;
+                    g_PartsPos.y += obj->pos.y;
+                    g_PartsPos.z += obj->pos.z;
+                    hyp = (int)sqrt((float)hull->planes[0].n.x * hull->planes[0].n.x
+                                    + (float)hull->planes[0].n.y * hull->planes[0].n.y);
+                    g_PartsPitch = obj->yaw - (int)(atan2((double)-hull->planes[0].n.y,
+                                                          (double)-hull->planes[0].n.x) * -RAD2ANGLE);
+                    g_PartsYaw = obj->pitch - (int)(atan2((double)hull->planes[0].n.z, (double)hyp) * -RAD2ANGLE);
+                    SinCos2(g_PartsPitch, &sn, &cs);
+                    g_PartsPos.x -= FixedMul22(cs, 0x6000);
+                    g_PartsPos.y -= FixedMul22(sn, 0x6000);
+                } else if (hull->kind == 6)
+                    *flags |= 4;
+                else if (hull->kind == 7)
+                    *flags |= 8;
+                else if (hull->kind == 8) {
+                    *flags |= 0x10;
+                    if (obj->def->category == 5) {
+                        g_HitUnknown961640 |= FIELD(hull, 0x04, int) ^ 6;
+                        if (g_HitObject != -1 && g_HitObject < 4 && count < 16)
+                            g_HitPlane[g_HitObject++] = (((obj - g_Objects2) & 0xfff) * 0x100 + (i & 0x1f)) << 12;
+                    }
+                } else if (hull->kind == 9) {
+                    *flags |= 0x20;
+                    obj->unknown18c |= 1 << (i - obj->def->firstnode);
+                } else if (hull->kind == 16 && net)
+                    *flags |= 0x100;
+                else if (hull->kind == 17 && net)
+                    *flags |= 0x80;
+                else if (hull->kind == 18 && net)
+                    *flags |= 0x40;
+                else if (hull->kind == 10)
+                    *flags |= 0x200;
+                else if (hull->kind == 5)
+                    any = 1;
+                else if (hull->kind != 19 || (mode & 2)) {
+                    if (was && (mode & 1))
+                        continue;
+                    if ((r << 5) + second > 0 && !(mode & 1)) {
+                        pb.x += FixedMul(best, hull->planes[bi2].n.x);
+                        pb.y += FixedMul(best, hull->planes[bi2].n.y);
+                        pb.z += FixedMul(best, hull->planes[bi2].n.z);
+                    }
+                    any = 1;
+                    pa.x += FixedMul(best, hull->planes[bi].n.x);
+                    pa.y += FixedMul(best, hull->planes[bi].n.y);
+                    pa.z += FixedMul(best, hull->planes[bi].n.z);
+                }
+            next:
+                ;
+            }
+        }
+        if (any) {
+            TransformDir(m, &pa, &pa);
+            push->x += pa.x;
+            push->y += pa.y;
+            push->z += pa.z;
+            if (abs(pb.y) + abs(pb.z) + abs(pb.x)) {
+                TransformDir(m, &pb, &pb);
+                if (abs(push->x) < abs(pb.x))
+                    push->x += pb.x;
+                if (abs(push->y) < abs(pb.y))
+                    push->y += pb.y;
+            }
+            result = 1;
+        }
+    }
+    push->x = (push->x + 0x10) >> 5;
+    push->y = (push->y + 0x10) >> 5;
+    push->z = (push->z + 0x10) >> 5;
+    return result;
+}
+
 // 0x474f00: the spheres pts (n of them, the radii in radius) against the
 // hulls of the kind 8 of the static object obj (category 5): the result is
 // 1 when a sphere is in one. The flags of the hull (+0x04, xor 6) go into
@@ -1612,6 +2235,267 @@ inline int NodeFlatDist(AINODE *a, VECTOR *p)
     int dz = 0;
 
     return Distance(abs(p->x - a->x), abs(p->y - a->y), abs(dz));
+}
+
+extern "C" {
+void AddLinkCost(unsigned short a, unsigned short b, int cost); // 0x4094d0 (aipath.cpp)
+int NodeRadius(unsigned short node);                         // 0x406d70 (ainode.cpp)
+int FindNodeLink(unsigned short a, unsigned short b);        // 0x407470 (ainode.cpp)
+unsigned char NodeLinkFlags(unsigned short n, int link);     // 0x4074d0 (ainode.cpp)
+int MoveState(OBJECT *obj, int *state);
+}
+
+// The count and the nodes of the path of an object.
+#define PATH_COUNT(p) FIELD(p, 0x00, int)
+#define PATH_NODES(p) FIELD(p, 0x08, unsigned short *)
+
+// The animation of a move at the speed speed (-1: the one it has).
+#define MOVEANIM(speed) { \
+    switch (speed) { \
+    case 1: \
+        *state = 0x2c; \
+        return 1; \
+    case 2: \
+        *state = 0x52; \
+        return 1; \
+    case 3: \
+        *state = 0x24; \
+        return 1; \
+    case -1: \
+        *state = FIELD(obj, 0x164, int); \
+        return 1; \
+    case 0: \
+    default: \
+        *state = 1; \
+        return 1; \
+    } \
+}
+
+// 0x475f60: the move of obj along its path (g_ObjPaths) with the
+// animation *state: a stuck soldier (OBJECT+0x211) adds a cost to the link
+// and loses its path; a jump over a link (OBJINFO+0x178: 1 to the node
+// +0x17c, 2 the turn to +0x17e, 3 the jump, 4..7 in the air, 8 again);
+// else the next node that it sees (OBJINFO+0x15c counts down), the flags of
+// the link (+0x154: 1 a jump, 8 a ladder), the yaw it wants and the speed
+// of the animation. The result is 1.
+// near: registers; the two tails of the speed are one block in retail.
+int MoveState(OBJECT *obj, int *state)
+{
+    OBJINFO *info;
+    int stance;
+    unsigned int i;
+    unsigned short n;
+    unsigned short to;
+    int dist;
+    int speed;
+    int k;
+    int j;
+    int p;
+    int see;
+    int d;
+    int margin;
+    unsigned char f;
+    unsigned short prev;
+    AINODE *a;
+    VECTOR *pos;
+    int dx, dy;
+    int ax, ay, az;
+    int t;
+
+    info = obj->info;
+    stance = AnimStance(*state);
+    i = OBJINDEX(obj);
+    if (FIELD(obj, 0x211, char)) {
+        AddLinkCost(FindNearestNode(&obj->pos, 0x80000, obj),
+                    PATH_NODES(&g_ObjPaths[i])[info->pathindex], 0x1900000);
+        FIELD(obj, 0x211, char) = 0;
+        g_ObjPaths[i].valid = 0;
+        return 1;
+    }
+    if (FIELD(info, 0x178, int)) {
+        a = &g_AINodes.data[FIELD(info, 0x17c, unsigned short)];
+        dist = Distance(abs(a->x - obj->pos.x), abs(a->y - obj->pos.y), abs(a->z - obj->pos.z));
+        n = FindNearestNode(&obj->pos, 0x80000, obj);
+        switch (FIELD(info, 0x178, int)) {
+        case 1:
+            info->pathindex = 0;
+            g_ObjPaths[i].valid = 0;
+            if (!FindNodePath(obj, n, FIELD(info, 0x17c, unsigned short))) {
+                FIELD(info, 0x154, short) &= ~1;
+                FIELD(info, 0x178, int) = 0;
+                FIELD(info, 0x17c, unsigned short) = 0xffff;
+                FIELD(info, 0x17e, unsigned short) = 0xffff;
+            }
+            a = &g_AINodes.data[FIELD(info, 0x17c, unsigned short)];
+            obj->wantyaw = (int)(atan2((double)(a->y - obj->pos.y), (double)(a->x - obj->pos.x)) * RAD2ANGLE);
+            d = FIELD(obj, 0x60, int) - obj->wantyaw;
+            if ((d <= 0x30000000 || (unsigned int)d >= 0xd0000000)
+                && (unsigned int)dist < (unsigned int)NodeRadius(FIELD(info, 0x17c, unsigned short)) >> 1)
+                FIELD(info, 0x178, int) = 2;
+            if (FIELD(info, 0x178, int) != 2)
+                break;
+        case 2:
+            a = &g_AINodes.data[FIELD(info, 0x17e, unsigned short)];
+            obj->wantyaw = (int)(atan2((double)(a->y - obj->pos.y), (double)(a->x - obj->pos.x)) * RAD2ANGLE);
+            d = FIELD(obj, 0x60, int) - obj->wantyaw;
+            if ((d <= 0x20000000 || (unsigned int)d >= 0xe0000000)
+                && (unsigned int)dist > (unsigned int)(NodeRadius(FIELD(info, 0x17c, unsigned short)) * 2) / 3)
+                FIELD(info, 0x178, int) = 3;
+            if (FIELD(info, 0x178, int) != 3)
+                break;
+        case 3:
+            a = &g_AINodes.data[FIELD(info, 0x17e, unsigned short)];
+            dx = a->x - obj->pos.x;
+            dy = a->y - obj->pos.y;
+            d = Distance(abs(dx), abs(dy), abs(0));
+            obj->flags |= 0x2000;
+            t = 0x4000;
+            obj->vel.x += FixedDiv(FixedMul(dx, t), d);
+            obj->vel.y += FixedDiv(FixedMul(dy, t), d);
+            obj->vel.z = 0x1e00;
+            FIELD(info, 0x178, int) = 4;
+            *state = 0x73;
+            return 1;
+        case 4:
+            if (n != FIELD(info, 0x17c, unsigned short)) {
+                FIELD(info, 0x154, short) &= ~1;
+                FIELD(info, 0x178, int) = 0;
+                FIELD(info, 0x17c, unsigned short) = 0xffff;
+                FIELD(info, 0x17e, unsigned short) = 0xffff;
+                g_ObjPaths[i].valid = 0;
+                break;
+            }
+        case 5:
+        case 6:
+        case 7:
+            if (!(obj->flags & 0x2000))
+                FIELD(info, 0x178, int)++;
+            break;
+        case 8:
+            FIELD(info, 0x178, int) = 2;
+            break;
+        }
+        MOVEANIM(stance);
+    }
+    n = FindNearestNode(&obj->pos, 0x80000, obj);
+    if (n != 0xffff) {
+        if (n >= g_AINodes.count)
+            goto have;
+        a = &g_AINodes.data[n];
+        if (NodeFlatDist(a, &obj->pos) <= (a->radius + 8) << 12 && abs(obj->pos.z - a->z) <= 0x10000)
+            goto have;
+        n = 0xffff;
+    }
+    if (info->ainode != 0xffff) {
+        a = &g_AINodes.data[info->ainode];
+        if (NodeFlatDist(a, &obj->pos) <= a->radius << 13 && abs(obj->pos.z - a->z) <= 0x10000)
+            n = info->ainode;
+    }
+have:
+    if (info->ainode != n) {
+        info->lastainode = info->ainode;
+        info->ainode = n;
+    }
+    pos = &g_ObjPaths[i].pos;
+    to = FindNearestNode(pos, 0x80000, 0);
+    if (to != 0xffff && to < g_AINodes.count) {
+        a = &g_AINodes.data[to];
+        if (NodeFlatDist(a, pos) > a->radius << 13 || abs(pos->z - a->z) > 0x14000)
+            to = 0xffff;
+    }
+    if (n == to && n != 0xffff && n < g_AINodes.count && to != 0xffff && to < g_AINodes.count) {
+        if (FIELD(info, 0x160, int))
+            goto direct;
+        speed = PathSpeed(obj, stance);
+        if (speed > 0 || Distance(abs(obj->pos.x - pos->x), abs(obj->pos.y - pos->y), abs(obj->pos.z - pos->z)) > 0x10000)
+            obj->wantyaw = (int)(atan2((double)(pos->y - obj->pos.y), (double)(pos->x - obj->pos.x)) * RAD2ANGLE);
+        MOVEANIM(speed);
+    }
+    if (FIELD(info, 0x160, int) || !g_ObjPaths[i].valid)
+        goto direct;
+    k = info->pathindex;
+    margin = -0x2000;
+    if (PATH_COUNT(&g_ObjPaths[i]) - 1 == k)
+        margin = 0x2000;
+    a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[k]];
+    if (NodeFlatDist(a, &obj->pos) <= (a->radius << 12) + margin && abs(obj->pos.z - a->z) <= 0x14000)
+        info->pathindex = k - 1;
+    d = 0;
+    see = 1;
+    j = PATH_COUNT(&g_ObjPaths[i]) - 1;
+    if (j >= info->pathindex)
+        j = info->pathindex;
+    p = (short)j;
+    if (info->pathindex >= 0)
+        FIELD(info, 0x154, short) = NodeLinkFlags(n, FindNodeLink(n, PATH_NODES(&g_ObjPaths[i])[info->pathindex]));
+    else
+        FIELD(info, 0x154, short) = 0;
+    if (!(FIELD(info, 0x154, short) & 9)) {
+        p = info->pathindex;
+        while (p > 0) {
+            see = 0;
+            if (VisibleParts(obj, 0, &obj->pos, (VECTOR *)&g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[p]], 0x8000, 1, 0))
+                see = 1;
+            prev = PATH_NODES(&g_ObjPaths[i])[(short)j];
+            if (g_AINodes.data[prev].flags & 1)
+                see = 0;
+            f = NodeLinkFlags(PATH_NODES(&g_ObjPaths[i])[(short)j],
+                              FindNodeLink(prev, PATH_NODES(&g_ObjPaths[i])[p]));
+            FIELD(info, 0x154, short) = f;
+            if (f & 9)
+                see = 0;
+            a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[p]];
+            d = Distance(abs(obj->pos.x - a->x), abs(obj->pos.y - a->y), abs(obj->pos.z - a->z));
+            if (!see || d > 0xa0000)
+                break;
+            j = p;
+            p--;
+        }
+    }
+    if (p < 0) {
+        info->pathindex = 0;
+        if (d < (g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[PATH_COUNT(&g_ObjPaths[i]) - 1]].radius + 4) << 12) {
+            FIELD(info, 0x160, int) = 1;
+            g_ObjPaths[i].valid = 0;
+        }
+    } else if (see)
+        info->pathindex = p;
+    else
+        info->pathindex = j;
+    a = &g_AINodes.data[PATH_NODES(&g_ObjPaths[i])[info->pathindex]];
+    ax = a->x;
+    ay = a->y;
+    az = a->z;
+    obj->wantyaw = (int)(atan2((double)(ay - obj->pos.y), (double)(ax - obj->pos.x)) * RAD2ANGLE);
+    f = NodeLinkFlags(n, FindNodeLink(n, PATH_NODES(&g_ObjPaths[i])[info->pathindex]));
+    FIELD(info, 0x154, short) = f;
+    if (f & 1) {
+        FIELD(info, 0x178, int) = 1;
+        FIELD(info, 0x17c, unsigned short) = n;
+        FIELD(info, 0x17e, unsigned short) = PATH_NODES(&g_ObjPaths[i])[info->pathindex];
+    }
+    if (f & 8)
+        info->flags |= 0x400;
+    else {
+        info->flags &= ~0x400;
+        obj->flags &= ~0x400000;
+    }
+    speed = PathSpeed(obj, stance);
+    if (n == to) {
+        d = Distance(abs(ax - obj->pos.x), abs(ay - obj->pos.y), abs(az - obj->pos.z));
+        if (d > g_AINodes.data[to].radius * 5 << 13)
+            speed = 3;
+        else
+            speed = (d > g_AINodes.data[to].radius * 5 << 12) + 1;
+    }
+    MOVEANIM(speed);
+direct:
+    speed = PathSpeed(obj, stance);
+    if (speed > 0 || Distance(abs(obj->pos.x - pos->x), abs(obj->pos.y - pos->y), abs(obj->pos.z - pos->z)) > 0x10000)
+        obj->wantyaw = (int)(atan2((double)(pos->y - obj->pos.y), (double)(pos->x - obj->pos.x)) * RAD2ANGLE);
+    if (Distance(abs(pos->x - obj->pos.x), abs(pos->y - obj->pos.y), abs(pos->z - obj->pos.z)) < 0x10000)
+        speed = 0;
+    MOVEANIM(speed);
 }
 
 // 0x476d00: a new path of obj to pos (mode 0: a path along the nodes to
@@ -2482,7 +3366,7 @@ VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
     MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
     if (!keep) {
-        WaterCross(&eye, &g_AimPoint, &g_AimPoint);
+        WaterCross(&eye.pos, &g_AimPoint, &g_AimPoint);
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     }
     return &g_AimPoint;
@@ -2508,7 +3392,7 @@ VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
     v.z = 0;
     MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
-    WaterCross(&eye, &g_AimPoint, &g_AimPoint);
+    WaterCross(&eye.pos, &g_AimPoint, &g_AimPoint);
     if (!(obj->flags & 0x10))
         Unknown543350(&eye, &g_AimPoint, &g_AimPoint);
     return &g_AimPoint;
@@ -2758,7 +3642,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
         return;
     }
     if (!firstperson && obj->model) {
-        BoneMatrices(fm, obj, (int)&root, 0, 0);
+        BoneMatrices(fm, obj, &root, 0, 0);
         MatrixFromF(m, &root);
         MatrixToPlace((MATRIX *)out, m);
         return;
@@ -2786,6 +3670,208 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
 int SoldierFlag212(OBJECT *obj)
 {
     return FIELD(obj, 0x212, unsigned char);
+}
+
+// The place of obj relative to its carrier (OBJECT+0x13c): the difference
+// turned back by the yaw, the pitch and the roll of the carrier.
+#define CARRIER_LOCAL(c, dx, dy, dz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, x1, y1, z1; \
+    SinCos2((c)->yaw, &sy, &cy); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->roll, &sr, &cr); \
+    sr = -sr; \
+    sp = -sp; \
+    sy = -sy; \
+    x1 = FixedMul22(cy, dx) - FixedMul22(sy, dy); \
+    y1 = FixedMul22(cy, dy) + FixedMul22(sy, dx); \
+    z1 = FixedMul22(cp, dz) + FixedMul22(sp, x1); \
+    ox = FixedMul22(cp, x1) - FixedMul22(sp, dz); \
+    oy = FixedMul22(cr, y1) - FixedMul22(sr, z1); \
+    oz = FixedMul22(cr, z1) + FixedMul22(sr, y1); \
+}
+
+// The place in the world of the point x, y, z relative to the carrier c.
+#define CARRIER_WORLD(c, px, py, pz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, y1, z1, x1, x0; \
+    SinCos2((c)->roll, &sr, &cr); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->yaw, &sy, &cy); \
+    x0 = px; \
+    z1 = FixedMul22(cr, pz) + FixedMul22(sr, py); \
+    x1 = FixedMul22(cp, x0) - FixedMul22(sp, z1); \
+    y1 = FixedMul22(cr, py) - FixedMul22(sr, pz); \
+    ox = FixedMul22(cy, x1) - FixedMul22(sy, y1); \
+    oy = FixedMul22(sy, x1) + FixedMul22(cy, y1); \
+    oz = FixedMul22(cp, z1) + FixedMul22(sp, x0); \
+    ox += (c)->pos.x; \
+    oy += (c)->pos.y; \
+    oz += (c)->pos.z; \
+}
+
+// 0x481330: the save (op 1) and the load (op 2) of a soldier ("org0",
+// "org1", "ewep", "ele0", "flag"): kind 1 its target; kind 11 its place
+// (relative to its carrier, if it has one), the low byte of its flags, the
+// yaw it wants, +0x1a4, +0x18c and +0x164; kind 12 its place only. Not
+// for an object with the flag 4, and only in a replay.
+// near: 116 bytes less (the order of the products and of the reads).
+int OrgFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    OBJECT *c;
+    unsigned short id;
+    int x, y, z;
+    int dx, dy, dz;
+    unsigned char f, b1, b2, b3, b4;
+
+    obj = io->obj;
+    switch (io->op) {
+    case 1:
+        if (!obj->info || !g_Replay || (obj->flags & 4))
+            return -1;
+        switch (io->kind) {
+        case 1:
+            IOWRITE(io, int, obj->info->target ? OBJINDEX(obj->info->target) : -1);
+            break;
+        case 11:
+            dx = obj->pos.x;
+            dy = obj->pos.y;
+            dz = obj->pos.z;
+            c = obj->carrier;
+            if (c) {
+                dx -= c->pos.x;
+                dy -= c->pos.y;
+                dz -= c->pos.z;
+                CARRIER_LOCAL(c, dx, dy, dz, x, y, z);
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, x);
+                IOPACK(io, y);
+                IOPACK(io, z);
+            } else {
+                IOWRITE(io, short, 0);
+                IOPACK(io, dx - g_ServerCounts.a);
+                IOPACK(io, dy - g_ServerCounts.b);
+                IOPACK(io, dz - g_ServerCounts.c);
+            }
+            IOWRITE(io, char, (char)obj->flags);
+            IOWRITE(io, char, (unsigned int)obj->wantyaw >> 24);
+            IOWRITE(io, char, (unsigned int)FIELD(obj, 0x1a4, int) >> 24);
+            IOWRITE(io, char, (unsigned int)obj->unknown18c >> 24);
+            IOWRITE(io, char, (char)obj->unknown164);
+            break;
+        case 12:
+            dx = obj->pos.x;
+            dy = obj->pos.y;
+            dz = obj->pos.z;
+            c = obj->carrier;
+            if (c) {
+                dx -= c->pos.x;
+                dy -= c->pos.y;
+                dz -= c->pos.z;
+                CARRIER_LOCAL(c, dx, dy, dz, x, y, z);
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, x);
+                IOPACK(io, y);
+                IOPACK(io, z);
+            } else {
+                IOWRITE(io, short, 0);
+                IOPACK(io, dx - g_ServerCounts.a);
+                IOPACK(io, dy - g_ServerCounts.b);
+                IOPACK(io, dz - g_ServerCounts.c);
+            }
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        switch (io->kind) {
+        case 1:
+            x = IOREAD(io, int);
+            if (obj->info) {
+                if (x == -1)
+                    obj->info->target = 0;
+                else
+                    obj->info->target = &g_Objects[x];
+            }
+            break;
+        case 11:
+            id = IOREAD(io, unsigned short);
+            if (!id) {
+                x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                x = UnpackInt(IOREAD(io, short));
+                y = UnpackInt(IOREAD(io, short));
+                z = UnpackInt(IOREAD(io, short));
+            }
+            f = IOREAD(io, unsigned char);
+            b1 = IOREAD(io, unsigned char);
+            b2 = IOREAD(io, unsigned char);
+            b3 = IOREAD(io, unsigned char);
+            b4 = IOREAD(io, unsigned char);
+            if (!id) {
+                obj->carrier = 0;
+            } else {
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, x, y, z, x, y, z);
+            }
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                obj->pos.x = x;
+                obj->pos.y = y;
+                obj->pos.z = z;
+                obj->aim.x = x;
+                obj->aim.y = y;
+                obj->aim.z = z;
+                if (obj->def && obj->def->category == 3) {
+                    obj->wantyaw = b1 << 24;
+                    FIELD(obj, 0x1a4, int) = b2 << 24;
+                    obj->unknown18c = b3 << 24;
+                    obj->unknown164 = b4;
+                    obj->speed = 0;
+                    FindObjectPlane(obj);
+                }
+                if (!g_Replay)
+                    obj->flags = obj->flags & ~0xff | f;
+            }
+            break;
+        case 12:
+            id = IOREAD(io, unsigned short);
+            if (!id) {
+                x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+                obj->carrier = 0;
+            } else {
+                x = UnpackInt(IOREAD(io, short));
+                y = UnpackInt(IOREAD(io, short));
+                z = UnpackInt(IOREAD(io, short));
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, x, y, z, x, y, z);
+            }
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                obj->pos.x = x;
+                obj->pos.y = y;
+                obj->pos.z = z;
+                obj->aim.x = x;
+                obj->aim.y = y;
+                obj->aim.z = z;
+                if (obj->def && obj->def->category == 3)
+                    FindObjectPlane(obj);
+            }
+            break;
+        default:
+            return -1;
+        }
+        break;
+    default:
+        return -1;
+    }
+    return 0;
 }
 
 // 0x481fd0: the save (op 1) and the load (op 2) of a seagull ("sgul"):
@@ -3024,6 +4110,546 @@ int PengFn4(OBJIO *io)
     return 0;
 }
 
+// The place of a point relative to the carrier c, with the sines
+// negated in the products (the network form of the player).
+#define CARRIER_LOCAL2(c, dx, dy, dz, ox, oy, oz) { \
+    int sy, cy, sp, cp, sr, cr, x1, y1, z1; \
+    SinCos2((c)->yaw, &sy, &cy); \
+    SinCos2((c)->pitch, &sp, &cp); \
+    SinCos2((c)->roll, &sr, &cr); \
+    x1 = FixedMul22(cy, dx) - FixedMul22(-sy, dy); \
+    y1 = FixedMul22(cy, dy) + FixedMul22(-sy, dx); \
+    z1 = FixedMul22(cp, dz) + FixedMul22(-sp, x1); \
+    ox = FixedMul22(cp, x1) - FixedMul22(-sp, dz); \
+    oy = FixedMul22(cr, y1) - FixedMul22(-sr, z1); \
+    oz = FixedMul22(cr, z1) + FixedMul22(-sr, y1); \
+}
+
+// The object of a network number (0: none).
+#define OBJBYID(id) ((id) ? &g_Objects[(id) - 1] : 0)
+
+// 0x482e10: the save (op 1, 3) and the load (op 2, 4) of a player soldier
+// ("plyr"): kind 11 its place (relative to its carrier), its angles, +0x74,
+// the byte 2 of +0x100, the low byte of its flags, +0x164, its weapon and
+// the object it is attached to (or its health state and its character);
+// kind 12 its place only; kind 10 (op 3, 4) the place with the time
+// g_7c7250 for the player of the session io->player.
+// near: 76 bytes less (registers, the order of the products).
+int PlyrFn4(OBJIO *io)
+{
+    OBJECT *obj;
+    OBJECT *c;
+    char *player;
+    unsigned short id;
+    unsigned short a;
+    int n;
+    int t;
+    unsigned char f, b1, b2;
+    PLACE p;
+    OBJDEF *def;
+
+    obj = io->obj;
+    player = io->player;
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 11:
+            p = obj->place;
+            c = obj->carrier;
+            if (c) {
+                p.pos.x -= c->pos.x;
+                p.pos.y -= c->pos.y;
+                p.pos.z -= c->pos.z;
+                CARRIER_LOCAL(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+            }
+            f = (char)obj->flags;
+            if (!c) {
+                IOWRITE(io, short, 0);
+                IOPACK(io, p.pos.x - g_ServerCounts.a);
+                IOPACK(io, p.pos.y - g_ServerCounts.b);
+                IOPACK(io, p.pos.z - g_ServerCounts.c);
+            } else {
+                IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+                IOPACK(io, p.pos.x);
+                IOPACK(io, p.pos.y);
+                IOPACK(io, p.pos.z);
+            }
+            IOWRITE(io, char, (unsigned int)(obj->yaw + 0x800000) >> 24);
+            IOWRITE(io, char, (unsigned int)(obj->pitch + 0x800000) >> 24);
+            IOWRITE(io, short, FIELD(obj, 0x74, int));
+            IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+            IOWRITE(io, char, f);
+            IOWRITE(io, char, (char)obj->unknown164);
+            IOWRITE(io, char, (char)obj->weapondef);
+            if (!obj->attach) {
+                IOWRITE(io, short, (HealthState(obj) & 3) * 16 + (FIELD(obj, 0x244, unsigned char) & 0xf) | 0x8000);
+            } else {
+                IOWRITE(io, short, (short)OBJINDEX(obj->attached) + 1);
+            }
+            break;
+        case 12:
+            p = obj->place;
+            c = obj->carrier;
+            if (!c) {
+                IOWRITE(io, short, 0);
+                IOPACK(io, p.pos.x - g_ServerCounts.a);
+                IOPACK(io, p.pos.y - g_ServerCounts.b);
+                IOPACK(io, p.pos.z - g_ServerCounts.c);
+                break;
+            }
+            p.pos.x -= c->pos.x;
+            p.pos.y -= c->pos.y;
+            p.pos.z -= c->pos.z;
+            CARRIER_LOCAL(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+            IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+            IOPACK(io, p.pos.x);
+            IOPACK(io, p.pos.y);
+            IOPACK(io, p.pos.z);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    case 2:
+        if (io->kind == 11) {
+            id = IOREAD(io, unsigned short);
+            if (!OBJBYID(id)) {
+                obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                obj->pos.x = UnpackInt(IOREAD(io, short));
+                obj->pos.y = UnpackInt(IOREAD(io, short));
+                obj->pos.z = UnpackInt(IOREAD(io, short));
+            }
+            obj->yaw = IOREAD(io, unsigned char) << 24;
+            obj->pitch = IOREAD(io, unsigned char) << 24;
+            FIELD(obj, 0x74, int) = IOREAD(io, short);
+            FIELD(obj, 0x100, int) = IOREAD(io, unsigned char) << 16 | FIELD(obj, 0x100, int) & 0xffff;
+            f = IOREAD(io, unsigned char);
+            b1 = IOREAD(io, unsigned char);
+            b2 = IOREAD(io, unsigned char);
+            a = IOREAD(io, unsigned short);
+            obj->wantyaw = obj->yaw;
+            obj->flags = obj->flags & ~0xff | f;
+            obj->unknown164 = b1;
+            obj->speed = 0;
+            obj->weapondef = b2 & 0x3f;
+            if (!id) {
+                obj->carrier = 0;
+            } else {
+                c = &g_Objects[id - 1];
+                obj->carrier = c;
+                CARRIER_WORLD(c, obj->pos.x, obj->pos.y, obj->pos.z, obj->pos.x, obj->pos.y, obj->pos.z);
+            }
+            if (!(a & 0x8000)) {
+                obj->attached = &g_Objects[a - 1];
+                FindObjectPlane(obj);
+                return 0;
+            }
+            obj->attach = 0;
+            FIELD(obj, 0x244, int) = a & 0xf;
+            if (!g_Replay && g_PlayerState.player != obj)
+                obj->health = HealthLevel(obj, (unsigned char)a >> 4 & 3);
+            n = FindObjDef(GetCammo(FIELD(obj, 0x244, unsigned char), 10));
+            if (n != obj->used) {
+                def = OBJDEFAT(n);
+                obj->def = def;
+                obj->used = n;
+                obj->model = def->model;
+                FIELD(obj, 0x2c, int) = FIELD(def, 0xc0, int);
+                FIELD(obj, 0x30, int) = FIELD(def, 0xc4, int);
+                SetModelFns(def->model);
+                SetModelFns(FIELD(def, 0xc8, void *));
+                FindObjectPlane(obj);
+                return 0;
+            }
+            FindObjectPlane(obj);
+        } else if (io->kind == 12) {
+            id = IOREAD(io, unsigned short);
+            if (!OBJBYID(id)) {
+                obj->pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+                obj->pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+                obj->pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            } else {
+                obj->pos.x = UnpackInt(IOREAD(io, short));
+                obj->pos.y = UnpackInt(IOREAD(io, short));
+                obj->pos.z = UnpackInt(IOREAD(io, short));
+            }
+            if (!id) {
+                obj->carrier = 0;
+                FindObjectPlane(obj);
+                return 0;
+            }
+            c = &g_Objects[id - 1];
+            obj->carrier = c;
+            CARRIER_WORLD(c, obj->pos.x, obj->pos.y, obj->pos.z, obj->pos.x, obj->pos.y, obj->pos.z);
+            FindObjectPlane(obj);
+        }
+        break;
+    case 3:
+        if (io->kind != 10)
+            return -1;
+        p = obj->place;
+        c = obj->carrier;
+        if (c) {
+            p.pos.x -= c->pos.x;
+            p.pos.y -= c->pos.y;
+            p.pos.z -= c->pos.z;
+            CARRIER_LOCAL2(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+        }
+        IOWRITE(io, int, g_7c7250);
+        IOWRITE(io, int, p.pos.x);
+        IOWRITE(io, int, p.pos.y);
+        IOWRITE(io, int, p.pos.z);
+        IOWRITE(io, short, (unsigned int)obj->yaw >> 16);
+        IOWRITE(io, short, (unsigned int)obj->pitch >> 16);
+        IOWRITE(io, short, FIELD(obj, 0x74, int));
+        IOWRITE(io, char, (unsigned int)FIELD(obj, 0x100, int) >> 16);
+        IOWRITE(io, char, (char)obj->unknown164);
+        IOWRITE(io, char, (char)obj->weapondef);
+        if (!c) {
+            IOWRITE(io, short, 0);
+        } else {
+            IOWRITE(io, short, (short)OBJINDEX(c) + 1);
+        }
+        break;
+    case 4:
+        if (io->kind != 10)
+            break;
+        p = obj->place;
+        if (g_9dae04) {
+            if (obj->health > 0) {
+                obj->health = 0;
+                obj->explosion = 0;
+            }
+            break;
+        }
+        t = IOREAD(io, int);
+        p.pos.x = IOREAD(io, int);
+        p.pos.y = IOREAD(io, int);
+        p.pos.z = IOREAD(io, int);
+        p.angle.x = IOREAD(io, short) << 16;
+        p.angle.y = IOREAD(io, short) << 16;
+        FIELD(obj, 0x74, int) = IOREAD(io, short);
+        FIELD(obj, 0x100, int) = IOREAD(io, unsigned char) << 16 | FIELD(obj, 0x100, int) & 0xffff;
+        b1 = IOREAD(io, unsigned char);
+        b2 = IOREAD(io, unsigned char);
+        id = IOREAD(io, unsigned short);
+        if (!id) {
+            obj->carrier = 0;
+        } else {
+            c = &g_Objects[id - 1];
+            obj->carrier = c;
+            CARRIER_WORLD(c, p.pos.x, p.pos.y, p.pos.z, p.pos.x, p.pos.y, p.pos.z);
+        }
+        if (obj->flags & 4 || g_9f3710 || FIELD(player, 0x68e8, int) != 8 || g_9dae04)
+            break;
+        obj->place = p;
+        t = FIELD(player, 0xada4c, int);
+        FIELD(player, 0xada4c, int) = p.pos.z;
+        FIELD(player, 0xada50, int) = t;
+        obj->weapondef = b2;
+        obj->unknown164 = b1;
+        obj->speed = 0;
+        FindObjectPlane(obj);
+        break;
+    default:
+        return -1;
+    }
+    return 0;
+}
+
+extern "C" {
+void BeforeOrg(OBJECT *obj);                                 // 0x48de10 (effects.cpp)
+void ComputeBones(void *s, float *out);                      // 0x418060 (animmap.c)
+void FIdentity(FMATRIX *m);                                  // 0x55d650 (fixmath.cpp)
+void FTranslation(FMATRIX *m, float x, float y, float z);    // 0x55d680 (fixmath.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+extern int g_Unknown60a928;                                  // 0x60a928 (an object of _text, not known)
+}
+extern WEAPONDEF g_WeaponDefs[];                             // 0xa05360 (weapon.cpp)
+extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
+
+// The pivot of the bone n of gm turned by the matrix of the bone (the
+// place of the output out, else a copy of base).
+#define BONEPOINT(out, n, dx, dy, dz) { \
+    char *bn = FIELD(gm, 0x14, char *) + (n) * 0x48; \
+    float vx = FIELD(bn, 0x1c, float) + (dx); \
+    float vy = FIELD(bn, 0x20, float) - (dy); \
+    float vz = FIELD(bn, 0x24, float) + (dz); \
+    neck.m[12] = vz * m[n].m[8] + vy * m[n].m[4] + vx * m[n].m[0] + m[n].m[12]; \
+    neck.m[13] = vz * m[n].m[9] + vy * m[n].m[5] + vx * m[n].m[1] + m[n].m[13]; \
+    neck.m[14] = vz * m[n].m[10] + vy * m[n].m[6] + vx * m[n].m[2] + m[n].m[14]; \
+    *(out) = neck; \
+}
+
+// 0x484150: the matrices m of the bones of the soldier obj (its animation
+// OBJECT+0x27c, then the bones of the body turned by the aim of the body
+// +0x60..+0x68, the lean +0x84, the hits +0x216, the parts that are gone
+// +0x104); the places of the head (a), of the bone 15 (b) and of the bone
+// 5 (c) when they are given. Without a model, only the places.
+// near: the order of the float stores and of the copies of the matrices.
+void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c)
+{
+    OBJINFO *info;
+    int inveh;
+    int crouch;
+    GMODEL *gm;
+    void *anim;
+    int n;
+    int i;
+    int yaw0, pitch0, roll0, roll1;
+    int sway;
+    int bob;
+    float f;
+    float *s;
+    FMATRIX *src;
+    char *bone;
+    int k;
+    float px, py, pz;
+    float x, y, z;
+    FMATRIX body;
+    FMATRIX lower;
+    FMATRIX neck;
+    FMATRIX legs;
+    FMATRIX tmp;
+    FMATRIX t;
+    FMATRIX hips;
+    FMATRIX spine;
+    FMATRIX arms;
+    FMATRIX feet;
+    FMATRIX root;
+    FMATRIX legl;
+    FMATRIX legr;
+    float bones[0x4e0];
+
+    inveh = (obj->attach && obj->health > 0) ? 1 : 0;
+    info = obj->info;
+    if (!obj->model) {
+        if (a)
+            FPlaceMatrix(a, &obj->place);
+        if (b)
+            FPlaceMatrix(b, &obj->place);
+        if (c)
+            FPlaceMatrix(c, &obj->place);
+        return;
+    }
+    if (inveh && !obj->attached->def)
+        inveh = 0;
+    crouch = FIELD(obj, 0x100, int) & 0x20;
+    if (info && (inveh || (info->flags & 2)))
+        crouch = 0;
+    BeforeOrg(obj);
+    gm = FIELD(obj->model, 0x90, GMODEL *);
+    anim = FIELD(obj, 0x27c, void *);
+    ComputeBones(anim, bones);
+    n = 0;
+    s = bones;
+    for (i = 0; i < FIELD(FIELD(anim, 0x40, char *), 0x14, int); i++, s += 16) {
+        m[i].m[0] = s[0];
+        m[i].m[1] = -s[4];
+        m[i].m[2] = -s[8];
+        m[i].m[4] = -s[1];
+        m[i].m[5] = s[5];
+        m[i].m[6] = s[9];
+        m[i].m[8] = -s[2];
+        m[i].m[9] = s[6];
+        m[i].m[10] = s[10];
+        m[i].m[12] = 0;
+        m[i].m[13] = 0;
+        m[i].m[14] = 0;
+        m[i].m[3] = 0;
+        n++;
+        m[i].m[7] = 0;
+        m[i].m[11] = 0;
+        m[i].m[15] = 1.0f;
+    }
+    yaw0 = obj->yaw;
+    pitch0 = obj->pitch;
+    roll0 = roll1 = obj->roll;
+    if (FIELD(obj, 0x164, int) == 0x5f || FIELD(obj, 0x164, int) == 0x60)
+        roll1 = 0;
+    obj->roll = (FIELD(obj, 0x84, int) >> 1) + FIELD(obj, 0x198, int);
+    if (g_SpeechObj2 == obj)
+        obj->pitch = (g_Unknown60a928 << 17) + pitch0;
+    FPlaceMatrix(&root, &obj->place);
+    obj->roll = roll1;
+    obj->pitch = FIELD(obj, 0x64, int);
+    obj->yaw = FIELD(obj, 0x60, int);
+    FPlaceMatrix(&body, &obj->place);
+    obj->yaw = FIELD(obj, 0x190, int);
+    FPlaceMatrix(&legl, &obj->place);
+    obj->yaw = FIELD(obj, 0x194, int);
+    FPlaceMatrix(&legr, &obj->place);
+    if (inveh) {
+        obj->yaw = FIELD(obj, 0x60, int) - ((yaw0 - FIELD(obj, 0x60, int)) >> 2);
+        obj->roll = FIELD(obj, 0x84, int) + roll1;
+        obj->pitch = (FIELD(obj, 0x68, int) >> 1) - ((pitch0 - FIELD(obj, 0x64, int)) >> 1) + FIELD(obj, 0x64, int);
+        FPlaceMatrix(&lower, &obj->place);
+        obj->yaw = FIELD(obj, 0x60, int) - ((yaw0 - FIELD(obj, 0x60, int)) >> 4);
+        obj->roll = (FIELD(obj, 0x84, int) >> 1) + roll1;
+        obj->pitch = (FIELD(obj, 0x68, int) >> 1) + FIELD(obj, 0x64, int);
+        FPlaceMatrix(&spine, &obj->place);
+        hips = body;
+        neck = lower;
+        legs = lower;
+        arms = lower;
+        feet = root;
+    } else {
+        obj->roll = FIELD(obj, 0x84, int) + roll1;
+        obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0;
+        obj->pitch = FIELD(obj, 0x68, int) + pitch0;
+        FPlaceMatrix(&lower, &obj->place);
+        if (!crouch && !(obj->flags & 0x420000)) {
+            obj->roll = (FIELD(obj, 0x84, int) >> 1) + roll1;
+            obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 1) + yaw0;
+            obj->pitch = ((pitch0 - FIELD(obj, 0x64, int)) >> 2) + FIELD(obj, 0x64, int) + (FIELD(obj, 0x68, int) >> 1);
+            FPlaceMatrix(&hips, &obj->place);
+            spine = lower;
+            arms = lower;
+            feet = lower;
+            sway = FIELD(obj, 0x200, int);
+            bob = 0;
+            if (FIELD(obj, 0x216, unsigned char)) {
+                f = FIELD(obj, 0x216, unsigned char) * 0.0785397f;
+                sway -= abs((int)(sin(f * 3.0f) * 178956960.0));
+                bob = (int)(sin(f) * -238609280.0);
+                if (bob > 0)
+                    bob >>= 1;
+                if (sway < 0)
+                    sway <<= 1;
+            }
+            if (abs(sway) > 0x100) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + bob + yaw0;
+                obj->pitch = (pitch0 >> 1) + FIELD(obj, 0x68, int) + sway;
+                FPlaceMatrix(&lower, &obj->place);
+            }
+            legs = lower;
+            neck = lower;
+            if (FIELD(obj, 0x216, char)) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0 + bob * 2;
+                obj->pitch = (pitch0 >> 1) + sway * 4 + FIELD(obj, 0x68, int);
+                FPlaceMatrix(&neck, &obj->place);
+            }
+            if (g_WeaponDefs[obj->weapondef].specialhold == 1) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1 + 0xfa4fa40;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0;
+                obj->pitch = (pitch0 >> 1) + FIELD(obj, 0x68, int) - 0xfa4fa40;
+                FPlaceMatrix(&legs, &obj->place);
+            }
+        } else {
+            hips = body;
+            spine = body;
+            arms = body;
+            feet = body;
+            neck = lower;
+            if (obj->flags & 0x400000)
+                lower = body;
+            legs = lower;
+        }
+    }
+    if (obj->def && (obj->def->flags & 0x200)) {
+        root = body;
+        lower = body;
+        legs = body;
+        spine = body;
+        arms = body;
+        feet = body;
+        hips = body;
+        neck = body;
+        legl = body;
+        legr = body;
+    }
+    obj->yaw = yaw0;
+    obj->pitch = pitch0;
+    obj->roll = roll0;
+    for (i = n; i < gm->numparts; i++)
+        FIdentity(&m[i]);
+    bone = FIELD(gm, 0x14, char *);
+    for (i = 0; i < gm->numparts; i++, bone += 0x48) {
+        if (obj->hitmask & (1 << i)) {
+            memset(&m[i], 0, sizeof(FMATRIX));
+            m[i].m[15] = 1.0f;
+        }
+        switch (i) {
+        case 1:
+            src = &hips;
+            break;
+        case 2:
+            src = &spine;
+            break;
+        case 3:
+        case 4:
+            src = &arms;
+            break;
+        case 5:
+        case 9:
+            src = &lower;
+            break;
+        case 6:
+        case 10:
+        case 15:
+            src = &legs;
+            break;
+        case 7:
+        case 11:
+        case 17:
+            src = &legl;
+            break;
+        case 8:
+        case 12:
+        case 18:
+            src = &legr;
+            break;
+        case 13:
+            src = &feet;
+            break;
+        case 14:
+            src = &root;
+            break;
+        case 16:
+            if ((inveh && !(obj->flags & 1)) || ((obj->flags & 4) && FIELD(obj, 0x1ec, int))) {
+                memset(&m[i], 0, sizeof(FMATRIX));
+                m[i].m[15] = 1.0f;
+            }
+            src = &lower;
+            break;
+        default:
+            src = &body;
+            break;
+        }
+        m[i] = *FMulMatrix(&m[i], src);
+        if (i == n)
+            m[i] = m[14];
+        k = FIELD(bone, 0x0c, int);
+        px = FIELD(bone, 0x1c, float);
+        py = FIELD(bone, 0x20, float);
+        pz = FIELD(bone, 0x24, float);
+        tmp = m[i];
+        tmp.m[12] = 0;
+        tmp.m[13] = 0;
+        tmp.m[14] = 0;
+        FTranslation(&t, -px, -py, -pz);
+        t = *FMulMatrix(&t, &tmp);
+        x = pz * m[k].m[8] + py * m[k].m[4] + px * m[k].m[0] + m[k].m[12];
+        y = pz * m[k].m[9] + py * m[k].m[5] + px * m[k].m[1] + m[k].m[13];
+        z = pz * m[k].m[10] + py * m[k].m[6] + px * m[k].m[2] + m[k].m[14];
+        t.m[12] += x;
+        t.m[13] += y;
+        t.m[14] += z;
+        m[i] = t;
+    }
+    if (a)
+        BONEPOINT(a, 16, 0.05f, 0.05f, 0.051f);
+    if (b)
+        BONEPOINT(b, 15, 0.05f, 0.05f, 0.051f);
+    if (c)
+        BONEPOINT(c, 5, 0, 0, 0);
+}
+
 // 0x484f90: the goal of obj.
 void SetSoldierGoal(OBJECT *obj, VECTOR *goal)
 {
@@ -3077,13 +4703,6 @@ void PointPlace(PLACE *out, OBJECT *obj, unsigned char point)
     *out = obj->place;
 }
 
-// The vertical segment of PointInParts (0x20 bytes).
-struct PARTRAY {
-    VECTOR from;                                // +0x00
-    int unknown0c;                              // +0x0c
-    VECTOR to;                                  // +0x10
-    int unknown1c;                              // +0x1c
-};
 
 // 0x484fc0: 1 when the point x, y (from z + 0x1000 up to z + 0x11000)
 // hits a part of obj (the list +0x21c, the count +0x220) that is solid
@@ -3127,7 +4746,7 @@ int PointInParts(OBJECT *obj, int x, int y, int z)
         ray.from.z += z;
         ray.to.z += z;
         for (i = 0; i < FIELD(obj, 0x220, int); i++) {
-            if (Unknown474330(&ray, scale, 2, parts[i], hit, &x, turned + flat * 2) && (x & 1))
+            if (Unknown474330((VECTOR4 *)&ray, scale, 2, (OBJECT *)parts[i], (VECTOR4 *)hit, &x, turned + flat * 2) && (x & 1))
                 return 1;
         }
     }

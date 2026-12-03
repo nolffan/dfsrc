@@ -151,9 +151,9 @@ void GenericInit(OBJECT *obj);
 // Functions of other objects in the table.
 extern "C" void SoldierStart(OBJECT *obj, int event, int arg);               // 0x4809f0
 extern "C" void TargetPlace(OBJECT *obj, int event, int arg);            // 0x480410
-void ObjectHit(OBJECT *obj, int event, int arg);             // 0x481330
+extern "C" void OrgFn4(OBJECT *obj, int event, int arg);             // 0x481330
 extern "C" void PlayerInit(OBJECT *obj, int event, int arg);             // 0x480eb0
-void PlayerKill(OBJECT *obj, int event, int arg);            // 0x482e10
+extern "C" void PlyrFn4(OBJECT *obj, int event, int arg);            // 0x482e10
 void EwepUpdate(OBJECT *obj, int event, int arg);            // 0x4d41f0
 void EwepInit(OBJECT *obj, int event, int arg);              // 0x4d40c0
 void EwepFn3(OBJECT *obj, int event, int arg);               // 0x5382e0
@@ -181,18 +181,18 @@ OBJTYPE g_ObjTypes[] = {
     { "bld2",   { F(Bld2Update), 0, 0, 0 } },
     { "cran",   { F(CraneUpdate), 0, 0, 0 } },
     { "loco",   { F(LocoUpdate), 0, 0, 0 } },
-    { "org0",   { F(OrgUpdate), SoldierStart, TargetPlace, ObjectHit } },
-    { "org1",   { F(OrgUpdate), SoldierStart, TargetPlace, ObjectHit } },
-    { "plyr",   { F(PlayerUpdate), PlayerInit, TargetPlace, PlayerKill } },
+    { "org0",   { F(OrgUpdate), SoldierStart, TargetPlace, OrgFn4 } },
+    { "org1",   { F(OrgUpdate), SoldierStart, TargetPlace, OrgFn4 } },
+    { "plyr",   { F(PlayerUpdate), PlayerInit, TargetPlace, PlyrFn4 } },
     { "brrl",   { F(BarrelUpdate), 0, 0, 0 } },
     { "schg",   { F(ChargeUpdate), 0, 0, 0 } },
     { "ibom",   { F(BombUpdate), 0, 0, 0 } },
     { "smok",   { F(SmokeUpdate), 0, 0, 0 } },
     { "envs",   { F(EnvSoundUpdate), 0, 0, 0 } },
-    { "ewep",   { EwepUpdate, EwepInit, EwepFn3, ObjectHit } },
+    { "ewep",   { EwepUpdate, EwepInit, EwepFn3, OrgFn4 } },
     { "slgt",   { F(SlgtThink), 0, 0, SlgtFn4 } },
     { "tree",   { F(TreeUpdate), 0, 0, 0 } },
-    { "ele0",   { Ele0Update, 0, 0, ObjectHit } },
+    { "ele0",   { Ele0Update, 0, 0, OrgFn4 } },
     { "sgul",   { F(SgulUpdate), 0, 0, SgulFn4 } },
     { "prnh",   { F(PrnhThink), 0, 0, PrnhFn4 } },
     { "gnrc",   { F(GenericUpdate), F(GenericInit), 0, 0 } },
@@ -200,7 +200,7 @@ OBJTYPE g_ObjTypes[] = {
     { "gnl2",   { F(General2Update), F(GenericInit), 0, 0 } },
     { "bldg",   { F(BuildingUpdate), 0, 0, 0 } },
     { "peng",   { F(PengUpdate), 0, 0, PengFn4 } },
-    { "flag",   { F(FlagUpdate), 0, 0, ObjectHit } },
+    { "flag",   { F(FlagUpdate), 0, 0, OrgFn4 } },
     { "door",   { F(DoorUpdate), 0, 0, 0 } },
     { "towr",   { F(TowerUpdate), 0, 0, 0 } },
     { "target", { F(TargetUpdate), 0, 0, 0 } },
