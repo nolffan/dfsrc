@@ -42,15 +42,22 @@ extern int g_InvertAxis1;                                    // 0x9f20f4
 extern int g_9f20f8;                                         // 0x9f20f8
 extern int g_9f2100;                                         // 0x9f2100
 extern char g_9f2f0d;                                        // 0x9f2f0d
-extern char g_Eula[10][0x100];                               // 0xa348e8
-extern int g_a348d8;                                         // 0xa348d8
-extern int g_a348d0;                                         // 0xa348d0
 extern int g_aa7a48;                                         // 0xaa7a48
 extern char g_PlayerName[];                                  // 0x9f1f28, a block of 0x1334 bytes
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_9f1fc4;                                         // 0x9f1fc4
 
-// The globals of this file (.bss 0xa35378..0xa357fc).
+// The globals of this file (.bss 0xa3483c..0xa357fc; the part before
+// 0xa35378 is used by this file and mnusingle.cpp).
+int g_NumSaves;                                              // 0xa3483c (menu.h)
+int g_a34840;                                                // 0xa34840 (menu.h)
+int g_a3484c;                                                // 0xa3484c (menu.h; only mnusingle.cpp uses it)
+char g_a34850[0x80];                                         // 0xa34850 (menu.h; the size: the next global)
+int g_a348d0;                                                // 0xa348d0
+int g_a348d4;                                                // 0xa348d4 (menu.h; only mnusingle.cpp uses it)
+int g_a348d8;                                                // 0xa348d8
+char g_Eula[10][0x100];                                      // 0xa348e8
+char g_PilotName[0x10];                                      // 0xa352f8 (menu.h)
 int g_a35378;                                                // 0xa35378 (menu.h)
 char g_a3537c[0x200];                                        // 0xa3537c
 int g_EulaLines;                                             // 0xa3557c

@@ -11,6 +11,9 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
+// The .data of this file.
+char *g_a63b61c = "fsaSyAof";                                // 0x63b61c, the 8 bytes at the end of dfvplr.sav (menus.cpp)
+
 // The globals of this file (.bss 0x95b7e8..0x95d484). The globals that
 // pilot.h declares (g_95b9e4, g_MultiPlayer) have C linkage.
 float g_Score2Avg;                                           // 0x95b7e8

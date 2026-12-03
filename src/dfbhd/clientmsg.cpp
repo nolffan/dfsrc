@@ -397,7 +397,7 @@ extern char g_SoundBank[];                                  // 0x9fb900
 extern int g_SoundDenied;                                    // 0xa021cc
 extern int g_SoundOk;                                        // 0xa021c8
 extern JOININFO g_Join;                                      // 0x71f418
-extern char *g_a34828;                                       // 0xa34828
+extern PLAYER *g_Pilot;                                      // 0xa34828 (menu.h: a pilot of the menus, not client.h's PLAYER)
 extern int g_9f2190;                                         // 0x9f2190
 extern int g_MsCount;                                        // 0x7c723c, the ping time (client.cpp)
 #define g_7c723c g_MsCount
@@ -1649,7 +1649,7 @@ int BuildJoin(char *buf, int size, JOININFO *join)
     PutInt(p, end, join->unknown24);
     PutText(p, end, join->name);
     PutInt(p, end, 0xb0);
-    PutInt(p, end, OBJF(g_a34828, int, 0x3548));
+    PutInt(p, end, OBJF(g_Pilot, int, 0x3548));
     PutText(p, end, join->player);
     return p - buf;
 }

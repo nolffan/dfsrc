@@ -21,8 +21,7 @@ extern "C" void StrCopy(char *dst, char *src, int size);     // 0x446ed0
 extern int g_VideoMem;                                       // 0x95b83c
 extern int g_VideoCard;                                      // 0x95b84c
 extern char g_HaveFgn2;                                      // 0x9f2f0c
-extern char *g_a63b61c;                                      // 0x63b61c
-extern char g_DefLoadout[6][0x258];                          // 0x643700
+extern char *g_a63b61c;                                      // 0x63b61c (main.cpp)
 
 // The callbacks of the menus (C++ linkage: their files define them so).
 struct BUTTONPRIM;
@@ -336,11 +335,24 @@ BUTTONCB g_MenuCallbacks[] = {
     { "", 0, 0 },
 };
 
+// 0x643700: the default loadouts (the names of the weapons, each one ends
+// with a zero): [0] is the argument of InitPlayer, [1]..[5] are the five
+// loadouts of a player.
+char g_DefLoadout[6][0x258] = {                              // 0x643700
+    "WPN_CAR15AUTO\0WPN_CAR15\0WPN_colt45\0WPN_AT4\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE",
+    "WPN_CAR15AUTO\0WPN_CAR15\0WPN_colt45\0WPN_AT4\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE",
+    "WPN_CAR15AUTO\0WPN_colt45\0WPN_SATCHEL_CHARGE\0WPN_SATCHEL_DETONATOR\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE",
+    "WPN_CAR15AUTO\0WPN_colt45\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE\0WPN_MEDPACK",
+    "WPN_M21\0WPN_M9Beretta\0WPN_CLAYMORE\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE",
+    "WPN_M60\0WPN_RemmingtonSG\0WPN_AT4\0WPN_GRENADEFB\0WPN_GRENADEHE\0WPN_GRENADESM\0WPN_KNIFE",
+};
+
 char *g_DefGameName = "Untitled";                            // 0x646888 (.data; the text 0x64688c)
 
 int g_NumKeys;                                               // 0xa11758
 KEYDEF g_KeyDefs[190];                                          // 0xa11760
 TEXTRES *g_GameText;                                         // 0xa146e0
+TEXTRES *g_MissionText;                                      // 0xa146e4
 PLAYER g_Players[5];                                         // 0xa146e8
 
 OPTIONS g_Options;                                           // 0xa341b8
@@ -348,6 +360,7 @@ int g_PlayersFlag;                                           // 0xa346f4
 char *g_UnknownText;                                              // 0xa346f8
 int g_a34708;                                                // 0xa34708
 int g_MenusInit;                                             // 0xa3470c
+int g_a34710;                                                // 0xa34710
 int g_a34714;                                                // 0xa34714
 int g_a34718;                                                // 0xa34718
 int g_a34720;                                                // 0xa34720
