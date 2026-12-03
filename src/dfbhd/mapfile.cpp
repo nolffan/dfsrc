@@ -158,7 +158,7 @@ void NadeMove(void);                                    // 0x4cf2c0 (projectile.
 void RockMove(void);                                    // 0x4cfa80 (projectile.cpp)
 void SchlMove(void);                                    // 0x4d1580 (projectile.cpp)
 void ClymMove(void);                                    // 0x4d0710 (projectile.cpp)
-void Unknown43ff30(void);                                    // 0x43ff30 (dlgitems.cpp)
+extern "C++" void SquibMove(void);                                    // 0x43ff30 (dlgitems.cpp)
 }
 #define OFN(f) ((OBJFN)(f))
 
@@ -185,7 +185,7 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "rock", OFN(RockMove), 0 },
     { "schl", OFN(SchlMove), 0 },
     { "clym", OFN(ClymMove), 0 },
-    { "squib", OFN(Unknown43ff30), 0 },
+    { "squib", OFN(SquibMove), 0 },
 };
 int g_NumMapObjFns = sizeof(g_MapObjFns) / sizeof(g_MapObjFns[0]); // 0x63bf68
 

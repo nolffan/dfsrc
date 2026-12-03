@@ -55,7 +55,7 @@ void Unknown435120(void);                                    // 0x435120 (airwea
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void HeliIO(void);                                    // 0x437100 (helicopter.cpp)
 int VehicleIO(struct OBJIO *io);                             // 0x44bab0 (flares.cpp)
-void Unknown455050(void);                                    // 0x455050 (explode.cpp)
+void GroundVehicleUpdate(void);                                    // 0x455050 (explode.cpp)
 void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
 void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
 void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
@@ -156,7 +156,7 @@ OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "stng", OFN(StngUpdate), 0 },
     { "hlfr", OFN(HlfrUpdate), 0 },
     { "arty", OFN(ArtyUpdate), 0 },
-    { "cveh", OFN(Unknown455050), 0 },
+    { "cveh", OFN(GroundVehicleUpdate), 0 },
     { "cbot", OFN(BoatUpdate), 0 },
     { "cbbt", OFN(RotorBoatUpdate), 0 },
     { "cjbt", OFN(JetBoatUpdate), 0 },

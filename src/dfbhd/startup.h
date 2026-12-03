@@ -151,7 +151,7 @@ void Unknown480990(OBJECT *obj, int a, int b);               // 0x480990 (bms.cp
 void Unknown480460(int a, int b);                            // 0x480460
 void Nothing2(int a, int b);                                 // 0x5382e0 (folded empty function)
 void Nothing(void);                                          // 0x5382e0
-int Unknown448130(int a, int b, int c, int d, int e);        // 0x448130
+int FarpMenuKey(int key, int b, int c, int d, int e);       // 0x448130 (farp.cpp)
 int WingmanMenuKey(int a, int b, int c, int d, int e);        // 0x4cebf0
 }
 

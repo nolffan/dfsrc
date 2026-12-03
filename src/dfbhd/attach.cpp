@@ -1364,6 +1364,467 @@ void PlaneHit(OBJECT *obj)
     ai->mode = 1;
 }
 
+// The values of the AI in a plane definition (LoadPlaneDef, +0x3c).
+struct PLANEWEAP {
+    int ammo;                                   // +0x00, "primary_weap"
+    int count;                                  // +0x04
+    int rate;                                   // +0x08
+    int fov;                                    // +0x0c
+    int range;                                  // +0x10
+    int flags;                                  // +0x14, 1: WEAPON_TURRET
+    int facing;                                 // +0x18
+    int pitch;                                  // +0x1c
+};
+
+struct PLANEAI {
+    int rank;                                   // +0x00 (def +0x3c)
+    int viewfov;                                // +0x04
+    int viewdist;                               // +0x08
+    int radarfov;                               // +0x0c
+    int radardist;                              // +0x10
+    int priority[4];                            // +0x14
+    int evade;                                  // +0x24, EVADE_FLAGS
+    int combat;                                 // +0x28, COMBAT_FLAGS
+    int react;                                  // +0x2c
+    int checksix;                               // +0x30
+    int targeteval;                             // +0x34
+    int tether;                                 // +0x38
+    PLANEWEAP weap[2];                          // +0x3c, primary and secondary
+};
+
+extern int g_8176d8;                                         // 0x8176d8 (aiplane.cpp)
+extern int g_8176dc;                                         // 0x8176dc
+extern int g_8176e0;                                         // 0x8176e0
+extern int g_8176e4;                                         // 0x8176e4
+extern int g_8180e8;                                         // 0x8180e8
+extern int g_8180ec;                                         // 0x8180ec
+extern int g_8180f4;                                         // 0x8180f4
+extern int g_8180fc;                                         // 0x8180fc
+extern "C" int TerrainRay(void);                             // 0x543320 (tiles.cpp)
+extern "C" OBJECT *FindVehicleTarget(OBJECT *obj);           // 0x451b70 (guns.cpp)
+
+#define AIFIELD(type, off) OBJ_FIELD(ai, type, off)
+#define WANTAMMO OBJ_FIELD(obj, int, 0x178)
+
+// The ammunition of the weapon w against t (another one against a
+// target that flies: flags 1).
+#define PLANE_AMMO(w)                                                   \
+    {                                                                   \
+        int a = WANTAMMO = (w)->ammo;                                   \
+        if ((t->flags & 1) && (a == g_8180e8 || a == g_8176dc || a == g_8180f4 || \
+            a == g_8180ec || a == g_8176d8 || a == g_8180fc)) {         \
+            a = TerrainRay();                                           \
+            if (a == 0)                                                 \
+                WANTAMMO = g_8176e0;                                    \
+            else if (a == 2)                                            \
+                WANTAMMO = g_8176e4;                                    \
+        }                                                               \
+    }
+
+// The lead of the aim (ATEAM: it grows each shot; ATEAM_LOCK: fixed).
+#define PLANE_LEAD()                                                    \
+    {                                                                   \
+        if (pa->combat & 0x20)                                          \
+            g_858d14 = (OBJECT *)AIFIELD(int, 0x2d4);                   \
+        else                                                            \
+            g_858d14 = (OBJECT *)(-((pa->combat & 0x40) != 0) & 0xfffd0000); \
+    }
+
+// The offsets of the shot from the plane (kept for ATEAM_LOCK).
+#define PLANE_KEEP(off)                                                 \
+    {                                                                   \
+        if (pa->combat & 0x40) {                                        \
+            AIFIELD(int, (off) + 0x0c) = pl.angle.x - obj->yaw;              \
+            AIFIELD(int, (off) + 0x10) = pl.angle.y - obj->pitch;          \
+            AIFIELD(int, (off) + 0x14) = pl.angle.z - obj->roll;            \
+            AIFIELD(int, (off) + 0x00) = pl.pos.x - obj->pos.x;          \
+            AIFIELD(int, (off) + 0x04) = pl.pos.y - obj->pos.y;          \
+            AIFIELD(int, (off) + 0x08) = pl.pos.z - obj->pos.z;          \
+        }                                                               \
+    }
+
+// A random error of the aim (less with a better skill).
+#define PLANE_SPREAD()                                                  \
+    {                                                                   \
+        if (AIFIELD(int, 0xb0) != 4) {                                  \
+            r = (int)((float)(Random() % (6 - AIFIELD(int, 0xb0))) * 8947848.0f); \
+            if (r % 2)                                                  \
+                pl.angle.x += r;                                            \
+            else                                                        \
+                pl.angle.x -= r;                                            \
+            r = (int)((float)(Random() % (6 - AIFIELD(int, 0xb0))) * 8947848.0f); \
+            if (r % 2)                                                  \
+                pl.angle.y += r;                                          \
+            else                                                        \
+                pl.angle.y -= r;                                          \
+        }                                                               \
+    }
+
+// After a shot: the next lead.
+#define PLANE_NEXTLEAD()                                                \
+    {                                                                   \
+        if (pa->combat & 0x20) {                                        \
+            AIFIELD(int, 0x2d4) += 0x2aa6;                              \
+            if (AIFIELD(int, 0x2d4) > 0x30000) {                        \
+                AIFIELD(int, 0x2d4) = 0xfffd0000;                       \
+                ai->target = 0;                                         \
+            }                                                           \
+        } else if (pa->combat & 0x40)                                   \
+            AIFIELD(int, 0x2d8) = 1;                                    \
+    }
+
+// The height and the heading of a plane on its own (not on a path).
+#define PLANE_ALTITUDE(heading)                                         \
+    {                                                                   \
+        AIFIELD(int, 0x20c) = (heading);                                \
+        if (*(int *)(ai->def + 0x14) == 2)                              \
+            ai->ground = *(int *)(ai->def + 0xd8) + ai->unknownd0;      \
+        else                                                            \
+            ai->ground = g + *(int *)(ai->def + 0xd8) + ai->unknownd0;  \
+        g += *(int *)(ai->def + 0xe8);                                  \
+        if (ai->ground < g)                                             \
+            ai->ground = g;                                             \
+        ai->unknown210 = 0;                                             \
+        ai->unknown214 = 0;                                             \
+        ai->unknown21c = ai->unknownc8;                                 \
+        ai->unknown220 = *(int *)(ai->def + 0xdc);                      \
+    }
+
+// 0x44ea90: the combat of a plane (state 8): the clocks of its weapons,
+// its flares, then: a burst of ATEAM_LOCK shots, a search for a target
+// (without one it flies its mode or its path), the aim of its turrets,
+// or the attack: it turns to the target and fires the primary weapon,
+// else the secondary weapon. A dead plane falls (the command 4, or 3 on
+// the ground).
+// near: written from the code; the order of the blocks and the
+// registers differ.
+void PlaneCombat(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    VEHEXTRA *x;
+    PLANEAI *pa;
+    OBJECT *t;
+    int tick;
+    unsigned int fov;
+    unsigned int d;
+    int angle;
+    int g;
+    int r;
+    VEHMSG m;
+    PLACE pl;
+
+    tick = 0;
+    if (!ai)
+        return;
+    x = ai->extra;
+    pa = (PLANEAI *)(ai->def + 0x3c);
+    fov = (pa->viewfov | 0x1000000) >> 24;
+    if (obj->health <= 0) {
+        if (Unknown44d360(obj, 0) > obj->pos.z) {
+            m.type = 4;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        } else {
+            m.type = 3;
+            m.vehicle = ai - g_VehAIs;
+            m.unknown04 = 0;
+            *(float *)&m.unknown08 = 0.0f;
+            AddVehMsg(&m);
+        }
+        return;
+    }
+    AIFIELD(int, 0x20) += ai->mode;
+    AIFIELD(int, 0xd4) += ai->mode;
+    AIFIELD(int, 0xd4) += ai->mode << 16;
+    if ((pa->combat & 0x40) && AIFIELD(unsigned int, 0x2d8) && AIFIELD(unsigned int, 0x2d8) <= 0xba)
+        AIFIELD(int, 0x2d8) += ai->mode;
+    else
+        AIFIELD(int, 0x2d8) = 0;
+    if (AIFIELD(int, 0x20) >= 16) {
+        tick = 1;
+        if (ai->def[0x60] & 0x10) {
+            if (ai->flaretime > 0)
+                FireFlares(obj);
+            else
+                ai->flaretime = 0;
+        }
+        ai->unknowna4 += 16;
+        AIFIELD(int, 0x20) = 0;
+        if ((ai->unknowna8 -= 16) < 0)
+            ai->unknowna8 = 0;
+        if ((ai->flaretime -= 16) < 0)
+            ai->flaretime = 0;
+        AIFIELD(int, 0xac) += 16;
+    }
+    t = ai->target;
+    if (pa->combat & 0x80) {
+        if (!AIFIELD(char, 0x315)) {
+            AIFIELD(char, 0x314) = 0;
+            if (ai->unknowna4 >= 0x26c)
+                ai->state = ai->unknown18;
+        } else {
+            ai->unknowna4 = 0;
+            if (!ai->unknownc4) {
+                if (AIFIELD(int, 0xd8) && (AIFIELD(unsigned int, 0xd4) & 0xffff) >= (unsigned int)pa->weap[0].rate) {
+                    PLANE_AMMO(&pa->weap[0]);
+                    pl = *(PLACE *)&obj->pos;
+                    PLANE_LEAD();
+                    if (VehWeaponAim(obj, &pl, ai->numprim, (char **)ai->prim, (char *)&pa->weap[0], AIFIELD(int, 0xd8), 0)) {
+                        if (AIFIELD(int, 0xd8) > 0)
+                            AIFIELD(int, 0xd8)--;
+                        ShotEffects(&pl, obj, WANTAMMO);
+                        AIFIELD(int, 0xd4) &= 0xffff0000;
+                        AIFIELD(int, 0x1ac) = 1;
+                        AIFIELD(char, 0x314) |= 0x40;
+                        goto done;
+                    }
+                }
+                if (AIFIELD(int, 0xdc) && AIFIELD(unsigned int, 0xd4) >> 16 >= (unsigned int)pa->weap[1].rate) {
+                    PLANE_AMMO(&pa->weap[1]);
+                    pl = *(PLACE *)&obj->pos;
+                    PLANE_LEAD();
+                    if (VehWeaponAim(obj, &pl, ai->numsec, (char **)ai->sec, (char *)&pa->weap[1], AIFIELD(int, 0xdc), 0)) {
+                        if (AIFIELD(int, 0xdc) > 0)
+                            AIFIELD(int, 0xdc)--;
+                        ShotEffects(&pl, obj, WANTAMMO);
+                        AIFIELD(int, 0xd4) &= 0xffff;
+                        AIFIELD(int, 0x1ac) = 2;
+                        goto done;
+                    }
+                }
+                AIFIELD(char, 0x314) = 0;
+                AIFIELD(int, 0x1ac) = 0;
+            }
+        }
+done:
+        if (!tick)
+            return;
+        SetVehicleTarget(obj, 0);
+        if (pa->combat & 1)
+            PlaneFollowPath(obj, ai);
+        return;
+    }
+    if ((pa->combat & 0x40) && AIFIELD(int, 0x2d8)) {
+        if (!ai->unknownc4) {
+            if (AIFIELD(int, 0x1ac) == 1) {
+                if (AIFIELD(int, 0xd8)) {
+                    if ((AIFIELD(unsigned int, 0xd4) & 0xffff) >= (unsigned int)pa->weap[0].rate) {
+                        WANTAMMO = pa->weap[0].ammo;
+                        pl = *(PLACE *)&obj->pos;
+                        pl.angle.x += AIFIELD(int, 0x2e8);
+                        pl.angle.y += AIFIELD(int, 0x2ec);
+                        pl.angle.z += AIFIELD(int, 0x2f0);
+                        pl.pos.x += AIFIELD(int, 0x2dc);
+                        pl.pos.y += AIFIELD(int, 0x2e0);
+                        pl.pos.z += AIFIELD(int, 0x2e4);
+                        if (AIFIELD(int, 0xd8) > 0)
+                            AIFIELD(int, 0xd8)--;
+                        ShotEffects(&pl, obj, WANTAMMO);
+                        AIFIELD(int, 0xd4) &= 0xffff0000;
+                        AIFIELD(char, 0x314) |= 0x40;
+                    } else if ((AIFIELD(unsigned int, 0xd4) & 0xffff) >= (unsigned int)(pa->weap[0].rate - (pa->weap[0].rate >> 2)))
+                        AIFIELD(char, 0x314) = 0;
+                }
+            } else if (AIFIELD(int, 0x1ac) == 2) {
+                if (AIFIELD(int, 0xdc)) {
+                    d = AIFIELD(unsigned int, 0xd4) >> 16;
+                    if (d >= (unsigned int)pa->weap[1].rate) {
+                        WANTAMMO = pa->weap[1].ammo;
+                        pl = *(PLACE *)&obj->pos;
+                        pl.angle.x += AIFIELD(int, 0x300);
+                        pl.angle.y += AIFIELD(int, 0x304);
+                        pl.angle.z += AIFIELD(int, 0x308);
+                        pl.pos.x += AIFIELD(int, 0x2f4);
+                        pl.pos.y += AIFIELD(int, 0x2f8);
+                        pl.pos.z += AIFIELD(int, 0x2fc);
+                        if (AIFIELD(int, 0xdc) > 0)
+                            AIFIELD(int, 0xdc)--;
+                        ShotEffects(&pl, obj, WANTAMMO);
+                        AIFIELD(int, 0xd4) &= 0xffff;
+                    } else if (d >= (unsigned int)(pa->weap[0].rate - (pa->weap[0].rate >> 2)))
+                        AIFIELD(char, 0x314) = 0;
+                }
+            } else
+                AIFIELD(char, 0x314) = 0;
+        } else
+            AIFIELD(char, 0x314) = 0;
+        if (!tick)
+            return;
+        if (pa->combat & 1)
+            PlaneFollowPath(obj, ai);
+        return;
+    }
+    if (!t) {
+        AIFIELD(int, 0x2d4) = 0xfffd0000;
+        ai->unknown200 = 0;
+        ai->unknown204 = 0;
+        g = GroundAround(obj);
+        ai->ground = g + *(int *)(ai->def + 0xd8) + ai->unknownd0;
+        ai->unknown210 = 0;
+        ai->unknown214 = 0;
+        ai->unknown21c = ai->unknownc8;
+        ai->unknown220 = *(int *)(ai->def + 0xdc);
+        if (pa->combat & 1)
+            PlaneFollowPath(obj, ai);
+        else if (pa->combat & 4)
+            PLANE_ALTITUDE(obj->yaw)
+        else {
+            ((VEHMODE *)x->table)->fn(obj);
+            t = FindPlaneTarget(obj);
+            if (t) {
+                SetTrigBit4449c0(obj->group, t->group);
+                SetTrigBit444a50(obj->pathid, t->group);
+                SetTrigBit444ae0(obj->group, t->pathid);
+                SetTrigBit444b70(obj->pathid, t->pathid);
+                SetVehicleTarget(obj, t);
+                ai->unknowna4 = 0;
+                ai->unknowna8 = *(int *)(ai->def + 0x68);
+                if (ai->unknowna8)
+                    ai->unknowna8 += Random() % 62;
+                SetTrigBit444a20(obj->group, t->group);
+                SetTrigBit444ab0(obj->pathid, t->group);
+                SetTrigBit444b40(obj->group, t->pathid);
+                SetTrigBit444bf0(obj->pathid, t->pathid);
+                return;
+            }
+        }
+        if (*(int *)(ai->def + 0x14) == 2) {
+            if (ai->unknowna4 >= 0x3a2) {
+                SetVehicleTarget(obj, 0);
+                ai->state = ai->unknown18;
+            }
+            return;
+        }
+        if (ai->unknowna4 >= 0x26c) {
+            SetVehicleTarget(obj, 0);
+            ai->state = ai->unknown18;
+        }
+        return;
+    }
+    if (t->health <= 0) {
+        SetVehicleTarget(obj, 0);
+        return;
+    }
+    if (!tick && !ai->unknownc4) {
+        if (AIFIELD(int, 0x1ac) == 1) {
+            if (!AIFIELD(int, 0xd8) || (AIFIELD(unsigned int, 0xd4) & 0xffff) < (unsigned int)pa->weap[0].rate)
+                return;
+            PLANE_AMMO(&pa->weap[0]);
+            pl = *(PLACE *)&obj->pos;
+            PLANE_LEAD();
+            if (!VehWeaponAim(obj, &pl, ai->numprim, (char **)ai->prim, (char *)&pa->weap[0], AIFIELD(int, 0xd8), 1))
+                return;
+            if (AIFIELD(int, 0xd8) > 0)
+                AIFIELD(int, 0xd8)--;
+            PLANE_KEEP(0x2dc);
+            PLANE_SPREAD();
+            ShotEffects(&pl, obj, WANTAMMO);
+            PLANE_NEXTLEAD();
+            AIFIELD(int, 0xd4) &= 0xffff0000;
+            AIFIELD(char, 0x314) |= 0x40;
+            return;
+        }
+        if (AIFIELD(int, 0x1ac) == 2) {
+            if (!AIFIELD(int, 0xdc) || AIFIELD(unsigned int, 0xd4) >> 16 < (unsigned int)pa->weap[1].rate)
+                return;
+            PLANE_AMMO(&pa->weap[1]);
+            pl = *(PLACE *)&obj->pos;
+            PLANE_LEAD();
+            if (!VehWeaponAim(obj, &pl, ai->numsec, (char **)ai->sec, (char *)&pa->weap[1], AIFIELD(int, 0xdc), 1))
+                return;
+            if (AIFIELD(int, 0xdc) > 0)
+                AIFIELD(int, 0xdc)--;
+            PLANE_KEEP(0x2f4);
+            PLANE_SPREAD();
+            ShotEffects(&pl, obj, WANTAMMO);
+            PLANE_NEXTLEAD();
+            AIFIELD(int, 0xd4) &= 0xffff;
+            return;
+        }
+        if (pa->weap[0].flags & 1) {
+            pl = *(PLACE *)&obj->pos;
+            PLANE_LEAD();
+            VehWeaponAim(obj, &pl, ai->numprim, (char **)ai->prim, (char *)&pa->weap[0], AIFIELD(int, 0xd8), 1);
+            PLANE_KEEP(0x2dc);
+        } else if (pa->weap[1].flags & 1) {
+            pl = *(PLACE *)&obj->pos;
+            PLANE_LEAD();
+            VehWeaponAim(obj, &pl, ai->numsec, (char **)ai->sec, (char *)&pa->weap[1], AIFIELD(int, 0xdc), 1);
+            PLANE_KEEP(0x2f4);
+        } else
+            return;
+        AIFIELD(char, 0x314) = 0;
+        return;
+    }
+    if (ai->unknowna8) {
+        if (pa->combat & 1)
+            PlaneFollowPath(obj, ai);
+        return;
+    }
+    if (VEHAI_OF(obj) && AIFIELD(int, 0xac) > 0xf8) {
+        OBJECT *n;
+        AIFIELD(int, 0xac) = 0;
+        if (*(int *)(ai->def + 0x10) == 1)
+            n = FindPlaneTarget(obj);
+        else
+            n = FindVehicleTarget(obj);
+        SetVehicleTarget(obj, n);
+        if (n)
+            t = n;
+    }
+    angle = (int)(atan2((double)(t->pos.y - obj->pos.y), (double)(t->pos.x - obj->pos.x)) * RAD2ANGLE);
+    if (pa->combat & 1)
+        PlaneFollowPath(obj, ai);
+    else if (!(pa->combat & 4) && !ai->unknownc4)
+        ((VEHMODE *)x->table)->fn(obj);
+    else {
+        g = GroundAround(obj);
+        PLANE_ALTITUDE(angle + 0x7fffff80)
+    }
+    d = (unsigned int)(angle - obj->yaw) >> 24;
+    if (d > 0x7f)
+        d = 0x100 - d;
+    if (d > (fov | 2) >> 1)
+        return;
+    if (AIFIELD(int, 0xd8) && (AIFIELD(unsigned int, 0xd4) & 0xffff) >= (unsigned int)pa->weap[0].rate) {
+        PLANE_AMMO(&pa->weap[0]);
+        pl = *(PLACE *)&obj->pos;
+        PLANE_LEAD();
+        if (VehWeaponAim(obj, &pl, ai->numprim, (char **)ai->prim, (char *)&pa->weap[0], AIFIELD(int, 0xd8), 0)) {
+            if (AIFIELD(int, 0xd8) > 0)
+                AIFIELD(int, 0xd8)--;
+            PLANE_KEEP(0x2dc);
+            PLANE_SPREAD();
+            ShotEffects(&pl, obj, WANTAMMO);
+            PLANE_NEXTLEAD();
+            AIFIELD(int, 0xd4) &= 0xffff0000;
+            AIFIELD(int, 0x1ac) = 1;
+            AIFIELD(char, 0x314) |= 0x40;
+            return;
+        }
+    }
+    if (AIFIELD(int, 0xdc) && AIFIELD(unsigned int, 0xd4) >> 16 >= (unsigned int)pa->weap[1].rate) {
+        PLANE_AMMO(&pa->weap[1]);
+        pl = *(PLACE *)&obj->pos;
+        PLANE_LEAD();
+        if (VehWeaponAim(obj, &pl, ai->numsec, (char **)ai->sec, (char *)&pa->weap[1], AIFIELD(int, 0xdc), 0)) {
+            if (AIFIELD(int, 0xdc) > 0)
+                AIFIELD(int, 0xdc)--;
+            PLANE_KEEP(0x2f4);
+            PLANE_SPREAD();
+            ShotEffects(&pl, obj, WANTAMMO);
+            PLANE_NEXTLEAD();
+            AIFIELD(int, 0xd4) &= 0xffff;
+            AIFIELD(int, 0x1ac) = 2;
+            return;
+        }
+    }
+    AIFIELD(char, 0x314) = 0;
+    AIFIELD(int, 0x1ac) = 0;
+}
+
 // 0x450050
 void VehicleMode10c(OBJECT *obj)
 {
