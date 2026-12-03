@@ -565,10 +565,10 @@ void FreeShadowTarget2(void);                                // 0x536190
 void InitShaders(int flags);                                 // 0x52e7e0
 void InitVertexShaders(void);                                // 0x52e830
 void FreePixelShaders(void);                                 // 0x533350
-void FreeShadowTextures(void);                               // 0x532fb0
+void FreeVertexShaders(void);                                // 0x532fb0
 void FreePixelShaders(void);                                      // 0x533350
-void InitShadows(void);                                      // 0x5334c0
-void RestoreShadows(void);                                   // 0x533940
+void InitPixelShaders(void);                                 // 0x5334c0
+void RestoreShaderMaterials(void);                           // 0x533940
 
 // rstream3.cpp: an empty function; the link folds the empty functions of
 // the game into it.

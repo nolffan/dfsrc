@@ -8,6 +8,7 @@
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include <d3dx8core.h>
 
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 #define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
@@ -37,6 +38,16 @@ GMaterial *g_LightSpotMat;                                   // 0xbf6f10
 GMaterial *g_LightMat;                                       // 0xbf6f3c
 GMaterial *g_LightPSSpotMat;                                 // 0xbf6f2c
 GMaterial *g_LightPSMat;                                     // 0xc4ef64
+GTexture *g_TexLight2d;                                      // 0xc4af48
+GTexture *g_TexLightSpot1d;                                  // 0xc4ef70
+GTexture *g_TexLightCrn;                                     // 0xbf6f0c
+GMaterial *g_LightColorMat;                                  // 0xc4ef60
+GMaterial *g_LightCrnMat;                                    // 0xbf6f24
+extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
+extern "C" {
+void *fmem_TempAlloc(int size);                              // 0x563980 (nlib.h)
+void fmem_TempFree(void *p);                                 // 0x5639f0 (nlib.h)
+}
 
 // The texture matrices of the stages 0 and 1 (GLib2's).
 extern D3DXMATRIX g_e9f528;                                  // 0xe9f528
@@ -124,6 +135,134 @@ void FillLightTexture(unsigned int *bits, int size, int kind)
         }
         break;
     }
+}
+
+// 0x50c2b0 (near: the x87 registers of the two squares): the textures of the lights (texlight2d: a spot, 64 x 64;
+// texlightspot1d: the falloff of a spot, 64 x 8; texlightcrn: a cone,
+// 128 x 128), their materials and, when the card has pixel shaders, the
+// pixel shader of the lit textures and its two materials. Retail bug:
+// it also fills a cube of 32 x 32 x 32 texels on the stack that nothing
+// uses, and it does not release the code of the shader.
+void InitLightShaders(void)
+{
+    DWORD cube[32 * 32 * 32];
+    DWORD *bits;
+    DWORD *bits2;
+    int x, y, z;
+    float fx, fy, fz;
+    int v;
+    GHWCAPS caps;
+    GPERMDATA p;
+
+    bits = (DWORD *)fmem_TempAlloc(0x10000);
+    bits2 = (DWORD *)fmem_TempAlloc(0x10000);
+    if (!bits || !bits2)
+        return;
+    FillLightTexture((unsigned int *)bits, 64, 2);
+    g_TexLight2d = Ghw_CreateTexture("texlight2d", bits, 64, 64, 0, 0x40001);
+    for (y = 0; y < 8; y++) {
+        for (x = 0; x < 64; x++) {
+            if (x == 0 || x == 63) {
+                bits2[y * 64 + x] = 0xffffffff;
+            } else if (x > 0) {
+                v = (y + 1) * x >> 1;
+                bits2[y * 64 + x] = v * 0x10101 | 0xff000000;
+            } else {
+                bits2[y * 64 + x] = 0xff000000;
+            }
+        }
+    }
+    g_TexLightSpot1d = Ghw_CreateTexture("texlightspot1d", bits2, 64, 8, 0, 0x40001);
+    for (y = 0; y < 128; y++) {
+        fy = abs(y - 64) * (1.0f / 64.0f);
+        for (x = 0; x < 128; x++) {
+            fx = abs(x - 64) * (1.0f / 64.0f);
+            if (x == 0 || x == 127 || y == 0 || y == 127) {
+                bits[y * 128 + x] = 0;
+            } else {
+                v = (int)((0.4 - sqrt(fy * fy + fx * fx) * 0.45) * 255.0);
+                if (v < 0)
+                    v = 0;
+                bits[y * 128 + x] = v * 0x10101 | 0xff000000;
+            }
+        }
+    }
+    g_TexLightCrn = Ghw_CreateTexture("texlightcrn", bits, 128, 128, 0, 1);
+    for (z = 0; z < 32; z++) {
+        fz = abs(z - 16) * (1.0f / 14.0f);
+        for (y = 0; y < 32; y++) {
+            fy = abs(y - 16) * (1.0f / 14.0f);
+            for (x = 0; x < 32; x++) {
+                fx = abs(x - 16) * (1.0f / 14.0f);
+                if (x == 0 || x == 31 || y == 0 || y == 31 || z == 0 || z == 31) {
+                    cube[(z * 32 + y) * 32 + x] = 0;
+                } else {
+                    v = (int)((1.0 - sqrt(fz * fz + fy * fy + fx * fx)) * 255.0);
+                    if (v < 0)
+                        v = 0;
+                    cube[(z * 32 + y) * 32 + x] = v * 0x10101 | 0xff000000;
+                }
+            }
+        }
+    }
+    g_LightTexture = 0;
+    g_LightSpotMat = Ghw_NewColorMaterial2(0x17, 0x17, 0x600, 0);
+    g_LightSpotMat->Set44(1, 0, 0, 0);
+    g_LightSpotMat->SetStage(0, 0xc, 0x11);
+    g_LightSpotMat->SetStage(1, 0xc, 0x12);
+    g_LightMat = Ghw_NewColorMaterial2(0x17, 0x17, 0x602, 0);
+    g_LightMat->Set44(1, 0, 0, 0);
+    g_LightMat->SetStage(0, 0xc, 0x11);
+    g_LightMat->SetStage(1, 0xc, 0x12);
+    g_LightColorMat = Ghw_CreateColorMaterial(0x17, 0x16, 0x602, 6);
+    g_LightCrnMat = Ghw_NewMaterial(g_TexLightCrn, 0x20602);
+    g_LightCrnMat->Set44((BYTE *)0);
+    Ghw_GetDeviceCaps(&caps);
+    if (caps.pshaders && caps.filter >= 4) {
+        char ps[] =
+        "\r\n"
+        " ps.1.1\r\n"
+        "  tex t0\r\n"
+        "  tex t1\r\n"
+        "  tex t2\r\n"
+        "  tex t3\r\n"
+        "  mov\t\tr0, t0\r\n"
+        "  dp3_sat\tr0, r0_bx2, t1_bx2\r\n"
+        "  mov\t\tr1, t2\r\n"
+        "  mul\t\tr1, r1, t3\r\n"
+        "  mul\t\tr0, r0, r1\r\n"
+        "  mul\t\tr0, r0, c0\r\n";
+        IDirect3DDevice8 *dev = Ghw_GetDevice();
+        ID3DXBuffer *code;
+
+        memset(&p, 0, sizeof(p));
+        code = 0;
+        g_LightShader = 0;
+        D3DXAssembleShader(ps, sizeof(ps) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_LightShader);
+        p.color[3] = 0;
+        p.color[1] = 2;
+        p.color[2] = 1;
+        p.m_a4 = g_LightShader;
+        g_LightPSSpotMat = Ghw_NewColorStageMaterial(0x10, 3, 0x17, 0x17, (GPERM *)&p, 0);
+        g_LightPSSpotMat->Set44((BYTE *)0);
+        g_LightPSSpotMat->SetStage(0, 0xd, 0x10);
+        g_LightPSSpotMat->SetStage(2, 0xc, 0x11);
+        g_LightPSSpotMat->SetStage(3, 0xc, 0x12);
+        p.color[3] = 1;
+        p.color[1] = 2;
+        p.color[2] = 2;
+        g_LightPSMat = Ghw_NewColorStageMaterial(0x10, 3, 0x17, 0x17, (GPERM *)&p, 0);
+        g_LightPSMat->Set44((BYTE *)0);
+        g_LightPSMat->SetStage(0, 0xd, 0x10);
+        g_LightPSMat->SetStage(2, 0xc, 0x11);
+        g_LightPSMat->SetStage(3, 0xc, 0x12);
+    }
+    g_StageTex[22] = g_TexLightSpot1d;
+    g_StageTex[23] = g_TexLight2d;
+    g_StageTex[24] = (GTexture *)g_LightTexture;
+    fmem_TempFree(bits);
+    fmem_TempFree(bits2);
 }
 
 // 0x50c7f0

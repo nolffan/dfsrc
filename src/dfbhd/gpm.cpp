@@ -75,8 +75,7 @@ IUnknown *g_unkd06200[2];                                    // 0xd06200
 MODELVB g_VBs[64];                                           // 0xc51930
 char g_ModelText[0x100];                                     // 0xd06098
 extern DWORD g_VShadere0c938;                                // 0xe0c938 (vshaders.cpp)
-extern DWORD g_VShadere088f8;                                // 0xe088f8 (vshaders.cpp)
-extern DWORD g_VShadere088fc;                                // 0xe088fc (vshaders.cpp)
+extern DWORD g_VShadere088f8[2];                             // 0xe088f8 (vshaders.cpp)
 
 // 0x510c90: frees the data of the model and takes it out of the list.
 CModel::~CModel()
@@ -893,7 +892,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
                         batch.pop_front();
                         memcpy(vdata + nverts * 56, m->verts, m->numverts * 56);
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x38, g_VShadere088f8, mem);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x38, g_VShadere088f8[0], mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -989,7 +988,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *li
                             dst += 0x50;
                         }
                         m->GetIndices(idata + ninds, &n);
-                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x50, g_VShadere088fc, mem);
+                        m->SetAnim((int)vb, nverts, (int)ib, ninds, 0x50, g_VShadere088f8[1], mem);
                         nverts += m->numverts;
                         ninds += n;
                     }
@@ -1597,7 +1596,7 @@ void FreeModelBuffers(void)
 {
     FreeModelLists();
     FreePixelShaders();
-    FreeShadowTextures();
+    FreeVertexShaders();
 }
 
 // 0x518090 (near: retail adds the offset of the entry to its base in
@@ -1612,8 +1611,8 @@ void RebuildModels(void)
     int i, j, k;
 
     InitVertexShaders();
-    InitShadows();
-    RestoreShadows();
+    InitPixelShaders();
+    RestoreShaderMaterials();
     for (m = g_ModelList; m; m = m->next)
         m->frame = 0;
     PrintVBStats();
@@ -1651,6 +1650,158 @@ void RebuildModels(void)
             }
         }
     }
+}
+
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+class CWaveTables {
+public:
+    int Value(int wave, int phase);                             // 0x536dc0 (rstream1.cpp)
+};
+extern CWaveTables g_WaveTables;                             // 0xe142b0 (rstream1.cpp)
+
+// The texture matrix of the animated textures of the models.
+D3DMATRIX g_TexWaveMatrix;                                   // 0xc51f38
+
+// 0x518230 (near: retail merges the stores of the cases):
+// the texture matrix of the two waves u and v of a material at
+// the time t (each wave: the kind, the control register, the speed and the
+// range): a scroll (0x10, 0x11), a turn about the centre (0x20, 0x21), a
+// value of a wave table (0x30..0x60) or of a control register (0x71..0x74)
+// as the offset or the scale.
+D3DMATRIX *TexWaveMatrix(int t, unsigned char *u, unsigned char *v)
+{
+    unsigned char k, hi;
+    int x;
+    float a, lo, range, val, c, s;
+
+    memset(&g_TexWaveMatrix, 0, sizeof(g_TexWaveMatrix));
+    g_TexWaveMatrix._44 = 1.0f;
+    g_TexWaveMatrix._33 = 1.0f;
+    k = u[0];
+    hi = k & 0xf0;
+    if (hi) {
+        x = ((*(unsigned short *)(u + 2) * t) & 0xffff) + (u[1] << 8);
+        if (hi == 0x10) {
+            if (k == 0x10) {
+                g_TexWaveMatrix._11 = 1.0f;
+                g_TexWaveMatrix._31 = x * (1.0f / 65536.0f);
+            } else if (k == 0x11) {
+                g_TexWaveMatrix._11 = 1.0f;
+                g_TexWaveMatrix._31 = x * (-1.0f / 65536.0f);
+            }
+        } else if (hi == 0x20) {
+            if (k == 0x20) {
+                a = x * 9.58738e-05f;
+                c = (float)cos(a);
+                g_TexWaveMatrix._11 = c;
+                s = (float)sin(a);
+                g_TexWaveMatrix._21 = s;
+                g_TexWaveMatrix._31 = 0.5f - (c + s) * 0.5f;
+            } else if (k == 0x21) {
+                a = x * 9.58738e-05f;
+                c = (float)cos(a);
+                g_TexWaveMatrix._11 = c;
+                s = (float)sin(a);
+                g_TexWaveMatrix._21 = -s;
+                g_TexWaveMatrix._31 = 0.5f - (c - s) * 0.5f;
+            }
+        } else {
+            lo = *(short *)(u + 4) * 0.00390625f;
+            range = *(short *)(u + 6) * 0.00390625f - lo;
+            if (k > 0x70) {
+                val = g_CtrlRegs[u[1]] * range * (1.0f / 65536.0f) + lo;
+                if (k == 0x71) {
+                    g_TexWaveMatrix._31 = val;
+                } else if (k == 0x72) {
+                    g_TexWaveMatrix._31 = val;
+                    g_TexWaveMatrix._11 = 1.0f;
+                } else if (k == 0x73) {
+                    g_TexWaveMatrix._21 = val;
+                    g_TexWaveMatrix._11 = 1.0f;
+                } else if (k == 0x74) {
+                    g_TexWaveMatrix._11 = val;
+                }
+            } else {
+                val = g_WaveTables.Value(k, x) * 1.5259022e-05f * range + lo;
+                if (hi == 0x30) {
+                    g_TexWaveMatrix._31 = val;
+                } else if (hi == 0x40) {
+                    g_TexWaveMatrix._31 = val;
+                    g_TexWaveMatrix._11 = 1.0f;
+                } else if (hi == 0x50) {
+                    g_TexWaveMatrix._21 = val;
+                    g_TexWaveMatrix._11 = 1.0f;
+                } else if (hi == 0x60) {
+                    g_TexWaveMatrix._11 = val;
+                }
+            }
+        }
+    } else {
+        g_TexWaveMatrix._11 = 1.0f;
+    }
+    k = v[0];
+    hi = k & 0xf0;
+    if (hi) {
+        x = ((*(unsigned short *)(v + 2) * t) & 0xffff) + (v[1] << 8);
+        if (hi == 0x10) {
+            if (k == 0x10) {
+                g_TexWaveMatrix._22 = 1.0f;
+                g_TexWaveMatrix._32 = x * (1.0f / 65536.0f);
+            } else if (k == 0x11) {
+                g_TexWaveMatrix._22 = 1.0f;
+                g_TexWaveMatrix._32 = x * (-1.0f / 65536.0f);
+            }
+        } else if (hi == 0x20) {
+            if (k == 0x20) {
+                a = x * 9.58738e-05f;
+                s = (float)sin(a);
+                g_TexWaveMatrix._12 = -s;
+                c = (float)cos(a);
+                g_TexWaveMatrix._22 = c;
+                g_TexWaveMatrix._32 = 0.5f - (c - s) * 0.5f;
+            } else if (k == 0x21) {
+                a = x * 9.58738e-05f;
+                s = (float)sin(a);
+                g_TexWaveMatrix._12 = s;
+                c = (float)cos(a);
+                g_TexWaveMatrix._22 = c;
+                g_TexWaveMatrix._32 = 0.5f - (c + s) * 0.5f;
+            }
+        } else {
+            lo = *(short *)(v + 4) * 0.00390625f;
+            range = *(short *)(v + 6) * 0.00390625f - lo;
+            if (k > 0x70) {
+                val = g_CtrlRegs[v[1]] * range * (1.0f / 65536.0f) + lo;
+                if (k == 0x71) {
+                    g_TexWaveMatrix._32 = val;
+                } else if (k == 0x72) {
+                    g_TexWaveMatrix._32 = val;
+                    g_TexWaveMatrix._22 = 1.0f;
+                } else if (k == 0x73) {
+                    g_TexWaveMatrix._12 = val;
+                    g_TexWaveMatrix._22 = 1.0f;
+                } else if (k == 0x74) {
+                    g_TexWaveMatrix._22 = val;
+                }
+            } else {
+                val = g_WaveTables.Value(k, x) * 1.5259022e-05f * range + lo;
+                if (hi == 0x30) {
+                    g_TexWaveMatrix._32 = val;
+                } else if (hi == 0x40) {
+                    g_TexWaveMatrix._32 = val;
+                    g_TexWaveMatrix._22 = 1.0f;
+                } else if (hi == 0x50) {
+                    g_TexWaveMatrix._12 = val;
+                    g_TexWaveMatrix._22 = 1.0f;
+                } else if (hi == 0x60) {
+                    g_TexWaveMatrix._22 = val;
+                }
+            }
+        }
+    } else {
+        g_TexWaveMatrix._22 = 1.0f;
+    }
+    return &g_TexWaveMatrix;
 }
 
 // 0x518630
@@ -1694,7 +1845,7 @@ void ResetGpmModels(int flags)
         g_ShaderOff[3] = 0;
     InitShaders(flags);
     InitVertexShaders();
-    InitShadows();
+    InitPixelShaders();
 }
 
 // 0x518730
@@ -1705,7 +1856,7 @@ void FreeModels(void)
         delete g_ModelList;
     FreeModelLists();
     FreePixelShaders();
-    FreeShadowTextures();
+    FreeVertexShaders();
 }
 
 // 0x518770
@@ -1774,7 +1925,7 @@ void RestoreModels(void)
 {
     CModel *m;
 
-    RestoreShadows();
+    RestoreShaderMaterials();
     RestoreModelShaders();
     for (m = g_ModelList; m; m = m->next) {
         m->Restore();

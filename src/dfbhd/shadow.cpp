@@ -26,6 +26,7 @@ void FlushObjects(void);                                     // 0x4f9e40 (render
 void Unknown4fb880(D3DVECTOR *dir, float size);              // 0x4fb880 (texcache.cpp)
 
 extern int g_CamMode;                                         // 0x7f2dd0
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 extern int g_ShadowDetail;                                   // 0x9f20c4
 
 // A shadow (0x6c bytes).
@@ -230,6 +231,111 @@ void SHADOW::Draw()
     dev->SetVertexShader(0x212);
     dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, g_ShadowVerts[sh->size - 1], g_ShadowFirst[sh->size - 1],
                               g_ShadowTris[sh->size - 1]);
+}
+
+extern "C" {
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmath.cpp)
+void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,
+                       float *pos, D3DVECTOR *dir2, int inv);     // 0x4fb510 (render1.h)
+}
+extern D3DXMATRIX g_e9f3e8;                                  // 0xe9f3e8, the texture matrix of the stage 1 (glib)
+
+// 0x534210: draws the grid of the shadow on the ground with the target of
+// the shadow (a picture of the object from the light), fading out from
+// 40 to 80 units from the camera; its light (half grey, negative) as the
+// light 4.
+void SHADOW::DrawTarget()
+{
+    SHADOW *sh = this;
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    float fade;
+    int d, dx, dy, dz;
+    D3DXVECTOR3 dir1, dir2;
+    D3DXVECTOR3 p;
+    D3DXMATRIX m1, m2;
+    D3DLIGHT8 light;
+    D3DMATERIAL8 mat;
+    D3DMATRIX world;
+    float lum, k, a;
+
+    dx = abs(pos.x - ((VECTOR *)(g_Camera + 4))->x);
+    dy = abs(pos.y - ((VECTOR *)(g_Camera + 4))->y);
+    dz = abs(pos.z - ((VECTOR *)(g_Camera + 4))->z);
+    d = Distance(dx, dy, dz);
+    if (d < 0x280000) {
+        fade = 0;
+    } else {
+        if (d >= 0x500000)
+            return;
+        fade = (d - 0x280000) * (1.0f / 2621440.0f);
+    }
+    dir1 = dir;
+    dir2 = dir;
+    if (obj->def->category == 3)
+        dir2.y *= 4.0f;
+    p.x = x44 - dir1.x;
+    p.y = y48 - dir1.y;
+    p.z = z4c - dir1.z;
+    ShadowTexMatrices(&m1, &m2, &dir1, f50, (float *)&p, &dir2, 1);
+    g_e9f3a8 = m1;
+    g_e9f3e8 = m2;
+    g_StageTex[8] = (GTexture *)g_ShadowTargets[sh->level];
+    Ghw_SelectMaterial(g_ShadowMat1, 0x100000);
+    GTarget_SetTexture(g_ShadowTargets[sh->level], 0);
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    if (sh->light) {
+        if (!GetD3DLight(sh->light, &light)) {
+            lum = light.Diffuse.r * 0.3f + light.Diffuse.g * 0.6f + light.Diffuse.b * 0.1f;
+            light.Diffuse.r = (light.Diffuse.r + lum) * 0.5f;
+            light.Diffuse.g = (light.Diffuse.g + lum) * 0.5f;
+            light.Diffuse.b = (light.Diffuse.b + lum) * 0.5f;
+            k = (1.0f - fade) * -2.0f;
+            light.Diffuse.r *= k;
+            light.Diffuse.g *= k;
+            light.Diffuse.b *= k;
+            dev->SetLight(4, &light);
+            dev->LightEnable(4, TRUE);
+        }
+        memset(&mat, 0, sizeof(mat));
+        mat.Ambient.b = 1.0f;
+        mat.Ambient.g = 1.0f;
+        mat.Ambient.r = 1.0f;
+        mat.Diffuse.b = 1.0f;
+        mat.Diffuse.g = 1.0f;
+        mat.Diffuse.r = 1.0f;
+        dev->SetMaterial(&mat);
+    } else {
+        a = fade * 0.25f + 0.75f;
+        memset(&mat, 0, sizeof(mat));
+        mat.Ambient.b = a;
+        mat.Ambient.g = a;
+        mat.Ambient.r = a;
+        dev->SetMaterial(&mat);
+    }
+    world._44 = 1.0f;
+    world._43 = 0;
+    world._42 = 0;
+    world._41 = 0;
+    world._34 = 0;
+    world._33 = 1.0f;
+    world._32 = 0;
+    world._31 = 0;
+    world._24 = 0;
+    world._23 = 0;
+    world._22 = 1.0f;
+    world._21 = 0;
+    world._14 = 0;
+    world._13 = 0;
+    world._12 = 0;
+    world._11 = 1.0f;
+    dev->SetTransform(D3DTS_WORLD, &world);
+    dev->SetStreamSource(0, (IDirect3DVertexBuffer8 *)g_ShadowIB, sizeof(SHADOWVERT));
+    dev->SetIndices((IDirect3DIndexBuffer8 *)g_ShadowVB, sh->vbase);
+    dev->SetVertexShader(0x212);
+    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, g_ShadowVerts[sh->size - 1], g_ShadowFirst[sh->size - 1],
+                              g_ShadowTris[sh->size - 1]);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+    dev->LightEnable(4, FALSE);
 }
 
 // 0x534610: the vertex buffer of the grids and the index buffer of the
@@ -490,28 +596,157 @@ int AddShadow(OBJECT *obj, int kind)
     return id;
 }
 
-// 0x5354a0: draws the shadows.
-void DrawShadows(void)
-{
-    int i;
-    int m[24];
 
-    memset(m, 0, sizeof(m));
-    Unknown4fcb70(m);
-    DisableFoundLights();
+// A shadow and its distance from the camera, for the sort of the shadows
+// (the nearest ones get the targets).
+struct SHADOWSORT {
+    SHADOW *s;
+    int dist;
+};
+SHADOWSORT g_ShadowSort[256];                                // 0xe0cba0
+extern "C" {
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
+void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
+}
+
+// 0x534d30: the shadows by their distance in front of the camera: the 48
+// nearest have a grid (and a place in the vertex buffer), the 12 nearest
+// of the kinds with a target have a target (the nearest the largest).
+void PrepareShadows(void)
+{
+    SHADOWSORT *e;
+    SHADOWSORT t;
+    SHADOW *s;
+    int i, j, k, n;
+    int dx, dy;
+    float x, y, z;
+    int len;
+    VECTOR r;
+    VECTOR v;
+    MATRIX m;
+    int sorted;
+
     for (i = 0; i < g_NumShadows; i++) {
-        if (g_Shadows[i].target && g_Shadows[i].size >= 2 && g_Shadows[i].obj
-            && !(g_Shadows[i].obj->flags & 2)
-            && (g_Shadows[i].obj != g_PlayerState.player || g_CamMode || (!g_PlayerState.flag20 && g_ShadowDetail >= 2))) {
-            if (g_Shadows[i].kind && g_Shadows[i].unknown04) {
-                Ghw_SetBlendMode(3);
-                g_Shadows[i].DrawTarget();
-            } else {
-                Ghw_SetBlendMode(0);
-                g_Shadows[i].Draw();
+        e = &g_ShadowSort[i];
+        s = &g_Shadows[i];
+        e->s = s;
+        if (!s->obj) {
+            e->dist = 0x40000000;
+            continue;
+        }
+        if (s->obj->flags & 2) {
+            e->dist = 0x40000000;
+            continue;
+        }
+        dx = abs(s->pos.x - ((VECTOR *)(g_Camera + 4))->x);
+        x = (float)dx;
+        dy = abs(s->pos.y - ((VECTOR *)(g_Camera + 4))->y);
+        y = (float)dy;
+        e->dist = (int)sqrt(x * x + y * y);
+        if (e->dist > 0x500000) {
+            e->dist = 0x40000000;
+            continue;
+        }
+        InvertMatrix((MATRIX *)(g_Camera + 0xbc), &m);
+        MatrixColumn0(&m, &v);
+        r.x = s->pos.x - ((VECTOR *)(g_Camera + 4))->x;
+        r.y = s->pos.y - ((VECTOR *)(g_Camera + 4))->y;
+        r.z = 0;
+        v.z = 0;
+        y = (float)r.y;
+        x = (float)r.x;
+        len = (int)sqrt(x * x + y * y);
+        if (len) {
+            r.x = FixedDiv(r.x, len);
+            r.y = FixedDiv(r.y, len);
+            r.z = FixedDiv(r.z, len);
+        } else {
+            r.z = 0;
+            r.y = 0;
+            r.x = 0;
+        }
+        y = (float)v.y;
+        z = (float)v.z;
+        x = (float)v.x;
+        len = (int)sqrt(x * x + z * z + y * y);
+        if (len) {
+            v.x = FixedDiv(v.x, len);
+            v.y = FixedDiv(v.y, len);
+            v.z = FixedDiv(v.z, len);
+        } else {
+            v.z = 0;
+            v.y = 0;
+            v.x = 0;
+        }
+        e->dist = FixedMul(e->dist, 0x18000 - FixedMul(r.z, v.z) - FixedMul(r.y, v.y) - FixedMul(r.x, v.x));
+    }
+    n = g_NumShadows - 1;
+    for (i = 0; i < n; i++) {
+        sorted = 1;
+        for (j = 0; j < n; j++) {
+            if (g_ShadowSort[j].dist > g_ShadowSort[j + 1].dist) {
+                t = g_ShadowSort[j];
+                g_ShadowSort[j] = g_ShadowSort[j + 1];
+                g_ShadowSort[j + 1] = t;
+                sorted = 0;
+            }
+        }
+        if (sorted)
+            break;
+    }
+    for (i = 0; i < g_NumShadows; i++) {
+        s = g_ShadowSort[i].s;
+        if ((g_ShadowSort[i].dist == 0x40000000 || i >= 48) && s->target) {
+            g_ShadowUsed[s->index] = 0;
+            s->target = 0;
+            s->index = 0;
+            s->vbase = 0;
+            s->gridx = -1;
+            s->gridz = -1;
+            if (s->kind) {
+                s->level = -1;
+                s->unknown04 = 0;
             }
         }
     }
+    k = 0;
+    for (i = 0; i < g_NumShadows && i < 48; i++) {
+        if (g_ShadowSort[i].dist == 0x40000000)
+            continue;
+        s = g_ShadowSort[i].s;
+        if (!s->target) {
+            s->target = 1;
+            for (j = 0; j < 48; j++) {
+                if (!g_ShadowUsed[j]) {
+                    s->vbase = j * 441;
+                    s->index = j;
+                    s->gridx = -1;
+                    s->gridz = -1;
+                    g_ShadowUsed[j] = 1;
+                    break;
+                }
+            }
+        }
+        if (s->kind) {
+            if (k < 12) {
+                j = k++;
+                if (s->level == j) {
+                    s->unknown0c = 0;
+                    s->unknown04 = 1;
+                } else {
+                    s->level = j;
+                    s->unknown0c = 1;
+                    s->unknown04 = 1;
+                }
+            } else {
+                s->level = -1;
+                s->unknown04 = 0;
+                s->unknown0c = 0;
+            }
+        }
+    }
+    for (i = 0; i < g_NumShadows && i < 48; i++)
+        g_ShadowSort[i].s->MakeGrid();
 }
 
 #define OBJINT(o, off) (*(int *)((char *)(o) + (off)))
@@ -620,6 +855,30 @@ void UpdateShadow(int id, OBJECT *obj)
     }
     s->x = x;
     s->z = y;
+}
+
+// 0x5354a0: draws the shadows.
+void DrawShadows(void)
+{
+    int i;
+    int m[24];
+
+    memset(m, 0, sizeof(m));
+    Unknown4fcb70(m);
+    DisableFoundLights();
+    for (i = 0; i < g_NumShadows; i++) {
+        if (g_Shadows[i].target && g_Shadows[i].size >= 2 && g_Shadows[i].obj
+            && !(g_Shadows[i].obj->flags & 2)
+            && (g_Shadows[i].obj != g_PlayerState.player || g_CamMode || (!g_PlayerState.flag20 && g_ShadowDetail >= 2))) {
+            if (g_Shadows[i].kind && g_Shadows[i].unknown04) {
+                Ghw_SetBlendMode(3);
+                g_Shadows[i].DrawTarget();
+            } else {
+                Ghw_SetBlendMode(0);
+                g_Shadows[i].Draw();
+            }
+        }
+    }
 }
 
 // The parts of a MODEL that the shadows use: the number of the levels of
@@ -751,7 +1010,6 @@ SHADOW *g_LitShadows[48];                                    // 0xe14194
 int g_NumLitShadows;                                         // 0xe14268
 
 // The planes of the view of the camera (four D3DXPLANE, g_Camera + 0x13c).
-extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 #define CAMPLANE(i) ((float *)(g_Camera + 0x13c + (i) * 16))
 
 // 0x535990 (near: the float order of the planes): the shadows that a
@@ -1056,7 +1314,6 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 #define CAMY1 (*(int *)(g_Camera + 0x30))
 #define CAMFOV (*(int *)(g_Camera + 0x3c))                   // 0x71596c
 #define CAMMATRIX (*(D3DXMATRIX *)(g_Camera + 0xfc))         // 0x715a2c
-extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
 // 0x5361b0 (near: retail pushes the saved registers after the zoom):
 // the view from place (with the zoom and the sway of the
