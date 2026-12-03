@@ -51,7 +51,7 @@ void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
 void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
-void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
+void MatrixToPlace(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 
 int PlayerCanFire(OBJECT *obj);
 void AddHudHit(OBJECT *obj, VECTOR *pos, int color);        // 0x50afb0
@@ -555,7 +555,7 @@ void ResetWeaponSway(void)
     g_PlayerState.weaponmatrix.m[3] = FIELD(g_PlayerState.player, 0x3c, int) + v.x;
     g_PlayerState.weaponmatrix.m[7] = FIELD(g_PlayerState.player, 0x40, int) + v.y;
     g_PlayerState.weaponmatrix.m[11] = FIELD(g_PlayerState.player, 0x44, int) + v.z;
-    MatrixAngles(&g_PlayerState.weaponplace, &g_PlayerState.weaponmatrix);
+    MatrixToPlace(&g_PlayerState.weaponplace, &g_PlayerState.weaponmatrix);
 }
 
 // The weapon of the player becomes w (and its index, OBJECT+0x178).

@@ -115,7 +115,7 @@ void GunnerPlace(PLACE *out, OBJECT *obj);
 FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);    // 0x4fd850 (mdtcache.cpp)
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
-void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
+void MatrixToPlace(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 }
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
@@ -530,7 +530,7 @@ void EwepAttach(OBJECT *obj, OBJECT *gun)
         MatrixFromF(&m, &parts[FIELD(pt, 0x18, int)]);
         v = pt->pos;
         TransformPoint(&m, &v, &v);
-        MatrixAngles(place, &m);
+        MatrixToPlace(place, &m);
         place->pos = v;
         place->angle.x = yaw;
         place->angle.y = pitch;
@@ -788,7 +788,7 @@ void GunnerPlace(PLACE *out, OBJECT *obj)
             MatrixFromF(&m, &parts[FIELD(pt, 0x18, int)]);
             v = pt->pos;
             TransformPoint(&m, &v, &v);
-            MatrixAngles(out, &m);
+            MatrixToPlace(out, &m);
             out->pos = v;
         } else {
             out->pos = gun->place.pos;

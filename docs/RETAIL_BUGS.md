@@ -290,6 +290,11 @@ Sources: `src/dfbhd/`.
   that it examined, and does not reset it for each start column. After one
   column that is too high, no later start column fits. A texture can thus
   go to a new atlas when there is space in the current one.
+* `TerrainSight` (0x53fcd0, `polytrnmp.cpp`), the line of sight over the
+  terrain, gives the y of the point where the line stops as
+  `-0x10000 - y` of the walk, not `0x10000 - y` (the inverse of the start
+  `0x10000 - a->y`). The point is 2.0 units wrong in y, and the sign of the
+  walk is not removed.
 
 * `UpdateMarks` (0x51e030, P10) counts down the time of only the first
   256 of the 512 marks of the map (`ClearMarks` clears all 512).

@@ -130,7 +130,7 @@ extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cp
 extern "C" {
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0
 void RotateMatrix(MATRIX *m, int x, int y, int z);           // 0x55fe00
-void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 int SetBay(OBJECT *obj, int weapon, int bay);                // 0x43ae40
 void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80
 int HasWingmen(void);                                        // 0x4cf0f0
@@ -251,7 +251,7 @@ void UpdateHeliView(OBJECT *obj)
     OBJ_MATRIX(obj)->m[11] += (obj->aim.z + 2) >> 2;
     RotateMatrix(OBJ_MATRIX(obj), (obj->motion[3] + 2) >> 2, (obj->motion[4] + 2) >> 2,
                  (obj->motion[5] + 2) >> 2);
-    CopyMatrix(&obj->place, OBJ_MATRIX(obj));
+    MatrixToPlace(&obj->place, OBJ_MATRIX(obj));
     obj->flags |= 0x80000;
     UpdateListener();
 }
@@ -313,7 +313,7 @@ void HeliEye(OBJECT *obj, PLACE *place)
         y = 0;
     }
     RotateMatrix(&m, x, y, 0);
-    CopyMatrix(place, &m);
+    MatrixToPlace(place, &m);
     place->pos = v;
 }
 

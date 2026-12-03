@@ -1667,7 +1667,7 @@ void DeathBridge(OBJECT *obj, int a, int b)
 
 extern "C" {
 FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);  // 0x4fd850
-void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 void PlaceOnCarrier(OBJECT *obj, OBJECT *carrier);
 }
 
@@ -1718,7 +1718,7 @@ void PlaceOnCarrier(OBJECT *obj, OBJECT *carrier)
     v.y = pt->pos.y;
     v.z = pt->pos.z;
     TransformPoint(&m, &v, &v);
-    CopyMatrix(place, &m);
+    MatrixToPlace(place, &m);
     place->pos = v;
     place->angle.x = yaw;
     place->angle.y = pitch;

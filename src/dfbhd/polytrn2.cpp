@@ -52,7 +52,6 @@ int g_MapCX;                                                 // 0xe6f31c
 int g_MapCY;                                                 // 0xe6f320
 unsigned char *g_ShadeMap;                                   // 0xe70f44
 int g_MapY0;                                                 // 0xe7102c
-QUARTER g_Quarters[4];                                       // 0xe72044
 float g_MapCos;                                              // 0xe75224
 float g_e75238;                                              // 0xe75238
 VECTOR g_TerrainStep;                                        // 0xe75ea0
@@ -208,7 +207,8 @@ float g_TerrainDetail2 = 1.0f;                               // 0x652bd4
 int g_TerrainA8 = 1;                                         // 0x652bd8
 int g_TerrainAc = 2;                                         // 0x652bdc
 int g_TerrainB0 = 1;                                         // 0x652be0
-// 0x652be4 and 0x652be8 (1 and 1): no code that we know uses them.
+int g_TerrainStreams = 1;                                    // 0x652be4, the device can use the streams
+int g_TerrainPShaders = 1;                                   // 0x652be8, the device has pixel shaders
 float g_TerrainFar = 2000.0f;                                // 0x652bec
 }
 float g_DetailRot1[4];                                       // 0xe75320
@@ -565,7 +565,9 @@ extern "C" { int g_TerrainDrawOn = 1; }                      // 0x653130
 char g_TileTsd[256];                                         // 0xe73108, by the tile type (an unsigned char)
 
 extern "C" {
+int file_CloseEx(void);                                      // 0x5641e0
 int file_ExistsEx(char *name);                               // 0x564200
+int file_OpenEx(char *name);                                 // 0x564380
 int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
 }
 extern int g_ColorMapSum;                                    // 0x9f52ac (gameloop.cpp)
@@ -690,6 +692,58 @@ void CreateTerrainBuffers(void)
     g_TerrainTarget = GTarget_NewDepth(g_TerrainTargetSize, g_TerrainTargetSize, 0);
 }
 
+// A colour of four floats (a D3DCOLORVALUE).
+struct FCOLOR {
+    float r, g, b, a;
+};
+
+FCOLOR g_FogColors[7];                                       // 0xe6d960
+FCOLOR g_FogWhite[7];                                        // 0xe70f78
+
+// 0x53d3d0: the colours of the terrain for the fog colour fog and the
+// ambient colour; g_TerrainColor0 is the ambient part of them.
+// near: retail keeps r, g and b on the FPU stack in the loop (here they are
+// copied with integer moves).
+void SetTerrainFog(CColor fog, GColor ambient)
+{
+    D3DXCOLOR f(((unsigned char *)&fog)[2] * (1.0f / 255.0f),
+                ((unsigned char *)&fog)[1] * (1.0f / 255.0f),
+                ((unsigned char *)&fog)[0] * (1.0f / 255.0f), 1.0f);
+    D3DXCOLOR a(((unsigned char *)&ambient)[2] * (1.0f / 255.0f),
+                ((unsigned char *)&ambient)[1] * (1.0f / 255.0f),
+                ((unsigned char *)&ambient)[0] * (1.0f / 255.0f), 1.0f);
+    float sr, sg, sb;
+    float r, g, b;
+    int i;
+
+    r = f.r * 0.707f + a.r;
+    g = f.g * 0.707f + a.g;
+    b = f.b * 0.707f + a.b;
+    for (i = 0; i < 7; i++) {
+        g_FogWhite[i].r = 1.0f;
+        g_FogColors[i].r = r;
+        g_FogWhite[i].g = 1.0f;
+        g_FogWhite[i].b = 1.0f;
+        g_FogColors[i].g = g;
+        g_FogWhite[i].a = 1.0f;
+        g_FogColors[i].b = b;
+        g_FogColors[i].a = 1.0f;
+    }
+    sr = 1.0f;
+    sg = 1.0f;
+    sb = 1.0f;
+    if (r != 0.0f)
+        sr = a.r / r;
+    if (g != 0.0f)
+        sg = a.g / g;
+    if (b != 0.0f)
+        sb = a.b / b;
+    ((unsigned char *)&g_TerrainColor0)[2] = (unsigned char)(sr * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[1] = (unsigned char)(sg * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[0] = (unsigned char)(sb * 255.0f);
+    ((unsigned char *)&g_TerrainColor0)[3] = 0xff;
+}
+
 extern "C" {
 void TerrainFn53b070(int a);                                 // 0x53b070
 void TerrainFn53b6b0(int a);                                 // 0x53b6b0
@@ -718,7 +772,6 @@ void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align)
 }
 int g_TileFlagsShift;                                        // 0xe6f2f8
 unsigned char *g_TileFlags;                                  // 0xe71010
-char g_FoliageMapName[0x614];                                // 0xe71a30, the size is not known (the space to 0xe72044)
 int g_TileFlagsPitch;                                        // 0xe722b0
 
 extern "C" {
@@ -730,6 +783,133 @@ void LoadProgressNow(void);                                  // 0x4b8f30
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the map
 unsigned short *g_TerrainE75e54;                             // 0xe75e54, the shadow map
 extern "C" int g_MakeShadows;                                // 0x95bb1c
+
+extern void *g_TerrainE722b8;                                // 0xe722b8, the mips of the height map
+int g_DepthMipLevel;                                         // 0xe70f34
+unsigned char *g_DepthMips[10];                              // 0xe70f38, by the level (TerrainSight reads level 1)
+
+// 0x53e6f0: the mips of the height map: in each entry the lowest and the
+// highest height (in 1/128) of 3x3 texels, then of 2x2 entries of the
+// level before, down to 1x1; g_QuadHeights from the smallest level.
+// near: retail walks the entries of a level with pointers (the loops).
+extern "C" void MakeDepthMips(void)
+{
+    unsigned char *levels[16];
+    unsigned char *p;
+    unsigned char *cur;
+    unsigned char *a, *b;
+    int size, n;
+    int x, y;
+    int r0, r1, r2;
+    int c0, c1, c2;
+    int h0, h1, h2, h3, h4, h5, h6, h7, h8;
+    int lo, hi;
+    int i, j;
+    unsigned char **q;
+
+    g_TerrainE722b8 = fmem_AllocAlign(0xaaaac, 16, 0, "PolyTrn mips", 0xa100);
+    if (!g_TerrainE722b8) {
+        AddError(1, "Polytrn", "depthmapm");
+        return;
+    }
+    cur = (unsigned char *)g_TerrainE722b8;
+    size = 0x200;
+    p = cur;
+    levels[0] = cur;
+    n = 1;
+    for (y = 2; y < 0x402; y += 2) {
+        r0 = (y - 2 & 0x3ff) << 10;
+        r1 = (y - 1 & 0x3ff) << 10;
+        r2 = (y & 0x3ff) << 10;
+        for (x = 2; x < 0x402; x += 2) {
+            c0 = x - 2 & 0x3ff;
+            h0 = g_HeightMap[c0 + r0];
+            h1 = g_HeightMap[c0 + r1];
+            h2 = g_HeightMap[c0 + r2];
+            c1 = x - 1 & 0x3ff;
+            h3 = g_HeightMap[c1 + r0];
+            h4 = g_HeightMap[c1 + r1];
+            h5 = g_HeightMap[c1 + r2];
+            c2 = x & 0x3ff;
+            h6 = g_HeightMap[c2 + r0];
+            h7 = g_HeightMap[c2 + r1];
+            h8 = g_HeightMap[c2 + r2];
+            lo = h0;
+            if (h1 < lo)
+                lo = h1;
+            if (h2 < lo)
+                lo = h2;
+            if (h3 < lo)
+                lo = h3;
+            if (h4 < lo)
+                lo = h4;
+            if (h5 < lo)
+                lo = h5;
+            if (h6 < lo)
+                lo = h6;
+            if (h7 < lo)
+                lo = h7;
+            if (h8 < lo)
+                lo = h8;
+            hi = h0;
+            if (h1 > hi)
+                hi = h1;
+            if (h2 > hi)
+                hi = h2;
+            if (h3 > hi)
+                hi = h3;
+            if (h4 > hi)
+                hi = h4;
+            if (h5 > hi)
+                hi = h5;
+            if (h6 > hi)
+                hi = h6;
+            if (h7 > hi)
+                hi = h7;
+            if (h8 > hi)
+                hi = h8;
+            p[0] = lo >> 7;
+            p[1] = (hi + 0x7f) >> 7;
+            p += 2;
+        }
+    }
+    do {
+        a = cur;
+        size >>= 1;
+        levels[n++] = p;
+        cur = p;
+        b = a + size * 4;
+        for (i = size; i > 0; i--) {
+            for (j = 0; j < size; j++) {
+                lo = a[j * 4];
+                if (b[j * 4] < lo)
+                    lo = b[j * 4];
+                if (a[j * 4 + 2] < lo)
+                    lo = a[j * 4 + 2];
+                if (b[j * 4 + 2] < lo)
+                    lo = b[j * 4 + 2];
+                hi = a[j * 4 + 1];
+                if (b[j * 4 + 1] > hi)
+                    hi = b[j * 4 + 1];
+                if (a[j * 4 + 3] > hi)
+                    hi = a[j * 4 + 3];
+                if (b[j * 4 + 3] > hi)
+                    hi = b[j * 4 + 3];
+                p[1] = hi;
+                p[0] = lo;
+                p += 2;
+            }
+            a += size * 8;
+            b += size * 8;
+        }
+    } while (size > 1);
+    q = g_QuadHeights;
+    for (i = n - 1; i >= 0; i--) {
+        *q++ = levels[i];
+        g_DepthMips[i] = levels[i];
+    }
+    g_DepthMipLevel = 0;
+}
 
 // 0x53e9f0: the shadow map of the terrain (1024x1024
 // heights): the file .smp of the map, else made from the height map (the
@@ -807,7 +987,7 @@ extern "C" void LoadFoliageMap(void)
     int n, w, i;
 
     InitPicture(&pic);
-    if (!LoadPcxPicture(&pic, g_FoliageMapName)) {
+    if (!LoadPcxPicture(&pic, g_PolyFiles.foliagemap)) {
         g_TileFlags = (unsigned char *)fmem_AllocAlign(pic.width * pic.height, 16, 0,
                                                        "PolyTrn Foliagemap", 0xa100);
         memcpy(g_TileFlags, pic.data, pic.width * pic.height);
@@ -820,6 +1000,69 @@ extern "C" void LoadFoliageMap(void)
             g_TileFlags[i] = StreamKeyMask(g_TileFlags[i]);
     }
     FreePicture(&pic);
+}
+
+POLYFILES g_PolyFiles;                                       // 0xe71030
+int g_HeightScale;                                           // 0xe6d9d0
+
+// 0x53ed20: the height map (1024x1024 bytes in the file g_PolyFiles.depthmap,
+// times g_HeightScale), smoothed in each quarter (1 2 1, 2 4 2, 1 2 1).
+// near: the strength reduction of the inner loops (retail tests y against
+// the end with another variable).
+extern "C" void LoadDepthMap(void)
+{
+    unsigned char *buf;
+    unsigned char *p;
+    int i;
+    int x, y;
+    int qx, qy;
+    int xm, xp;
+    int j;
+
+    if (g_HeightMap)
+        return;
+    g_HeightMap = (unsigned short *)fmem_AllocAlign(0x200000, 16, 0, "PolyTrn Depth", 0xa100);
+    if (!g_HeightMap) {
+        AddError(1, "Polytrn", "depthmap");
+        if (!g_HeightMap)
+            return;
+    }
+    if (!file_ExistsEx(g_PolyFiles.depthmap))
+        return;
+    file_OpenEx(g_PolyFiles.depthmap);
+    buf = (unsigned char *)malloc(0x100000);
+    p = buf;
+    for (i = 0x400; i; i--) {
+        file_ReadEx(p, 0x400);
+        p += 0x400;
+    }
+    file_CloseEx();
+    for (y = 0; y < 0x400; y++)
+        for (x = 0; x < 0x400; x++)
+            g_HeightMap[y * 0x400 + x] = buf[(y & 0x3ff) * 0x400 + (x & 0x3ff)] * g_HeightScale;
+    for (qx = 0; qx < 0x400; qx += 0x200) {
+        for (qy = 0; qy < 0x400; qy += 0x200) {
+            for (i = 2; i < 500; i++) {
+                x = qx + i;
+                xm = x - 1 & 0x3ff;
+                xp = x + 1 & 0x3ff;
+                for (j = 2; j < 500; j++) {
+                    y = qy + j;
+                    g_HeightMap[y * 0x400 + x] =
+                        (((buf[((y - 1) & 0x3ff) * 0x400 + (x & 0x3ff)] +
+                           buf[(y & 0x3ff) * 0x400 + (x & 0x3ff)] * 2 +
+                           buf[(y & 0x3ff) * 0x400 + xp] +
+                           buf[(y & 0x3ff) * 0x400 + xm] +
+                           buf[((y + 1) & 0x3ff) * 0x400 + (x & 0x3ff)]) * 2 +
+                          buf[((y - 1) & 0x3ff) * 0x400 + xp] +
+                          buf[((y - 1) & 0x3ff) * 0x400 + xm] +
+                          buf[((y + 1) & 0x3ff) * 0x400 + xp] +
+                          buf[((y + 1) & 0x3ff) * 0x400 + xm]) * g_HeightScale) >> 4;
+                }
+            }
+        }
+    }
+    free(buf);
 }
 
 // 0x53efb0: frees the render targets of the tiles inside the bounds.
@@ -917,6 +1160,130 @@ void *g_TerrainE722b8;                                       // 0xe722b8
 int g_NumSectors;                                            // 0xe722cc
 void *g_TerrainE75330;                                       // 0xe75330
 extern "C" void FreeLodData(void);                           // 0x538b00
+
+int g_PolyLeft;                                              // 0xe89ecc
+int g_PolyUp;                                                // 0xe6f318
+GHWCAPS g_TerrainCaps;                                       // 0xe75258
+extern int g_e9e5a0;                                         // 0xe9e5a0 (not defined yet), 'P' or 'I'
+extern int g_Replay;                                         // 0x9f2190 (links.cpp)
+extern SECTORDATA *g_SectorData;                             // 0xe6f274
+extern SECTOR *g_Sectors;                                    // 0xe6f300
+extern int g_NumSectors;                                     // 0xe722cc
+extern void *g_TerrainE75330;                                // 0xe75330, the tile types (the charmap)
+extern "C" {
+void InitLods(int size, int min, int c, char *name);         // 0x538ab0 (polytrn.cpp)
+void SetTerrainParams(int a, int b, int c, int d, int e, int f, int g, int h); // 0x5389e0
+void SetTerrainScale(int scale);                             // 0x538a30
+int file_SetDiskFirst(int on);                               // 0x563fa0
+void *file_LoadFileEx(char *name);                           // 0x564890
+void fmem_SetId(void *p, int id);                            // 0x563a40
+}
+
+// The sectors of a multiplayer map from the file name: 0 when the file is
+// not there or is not a file of sectors (InitPolytrn has it inline).
+static int LoadSectors(char *name)
+{
+    int old = file_SetDiskFirst(1);
+
+    if (!file_ExistsEx(name)) {
+        g_SectorData = 0;
+        g_Sectors = 0;
+        g_NumSectors = 0;
+        file_SetDiskFirst(old);
+        return 0;
+    }
+    g_SectorData = (SECTORDATA *)file_LoadFileEx(name);
+    if (g_SectorData) {
+        fmem_SetId(g_SectorData, 0xa100);
+        if (g_SectorData->magic != '0lit') {
+            fmem_Free(g_SectorData);
+            g_SectorData = 0;
+            g_Sectors = 0;
+            g_NumSectors = 0;
+            file_SetDiskFirst(old);
+            return 0;
+        }
+        g_Sectors = g_SectorData->sectors;
+        g_NumSectors = g_SectorData->count;
+    }
+    file_SetDiskFirst(old);
+    return 1;
+}
+
+// 0x53f1b0: starts the polygon terrain of a map: its files and settings,
+// the height map and its LODs and mips, the tile types, the foliage map,
+// the quad tree, the shadow map and, in a replay, the sectors.
+// near: retail keeps left and up in registers over the copy of the cells
+// (and the count of that loop in a stack slot).
+extern "C" void InitPolytrn(POLYTRN *pt)
+{
+    PICTURE pic;
+    unsigned int w;
+    int x, y;
+    int left, up;
+
+    memcpy(&g_PolyFiles, pt, sizeof(g_PolyFiles));
+    if (pt->unknown1038) {
+        g_TargetSize = 0x100;
+        g_TerrainTargetSize = 0x200;
+    } else {
+        g_TargetSize = 0x80;
+        g_TerrainTargetSize = 0x100;
+    }
+    left = pt->left;
+    g_PolyLeft = left;
+    up = pt->up;
+    g_PolyUp = up;
+    for (x = 0; x < 16; x++)
+        for (y = 0; y < 16; y++)
+            g_Blocks[y * 16 + x] = pt->cells[y][x];
+    g_BlockXMask = left ? 0 : -0x10;
+    g_BlockYMask = up ? 0 : -0x10;
+    g_BlockX0 = pt->unknown1008[0];
+    g_BlockY0 = pt->unknown1008[1];
+    g_HeightScale = pt->unknown1010;
+    Ghw_GetDeviceCaps(&g_TerrainCaps);
+    if (g_TerrainCaps.streams) {
+        g_TerrainStreams = 1;
+        g_TerrainPShaders = g_TerrainCaps.pshaders != 0;
+        if (g_e9e5a0 == 'P' || g_e9e5a0 == 'I')
+            g_TerrainStreams = 0;
+    } else {
+        g_TerrainStreams = 0;
+        g_TerrainPShaders = 0;
+    }
+    LoadDepthMap();
+    if (!g_HeightMap)
+        return;
+    LoadProgressNow();
+    InitLods(0x400, 0x40, (int)g_HeightMap, pt->polydata);
+    SetTerrainParams(pt->unknown1014[0], pt->unknown1014[1], pt->unknown1014[2],
+                     pt->unknown1014[3], pt->unknown1014[4], pt->unknown1014[5],
+                     pt->unknown1014[6], pt->unknown1014[7]);
+    SetTerrainScale(pt->unknown1034);
+    LoadProgressNow();
+    MakeDepthMips();
+    if (!g_TerrainE722b8)
+        return;
+    LoadProgressNow();
+    InitPicture(&pic);
+    if (!LoadPcxPicture(&pic, g_PolyFiles.charmap)) {
+        g_TerrainE75330 = fmem_AllocAlign(pic.width * pic.height, 16, 0, "PolyTrn Charmap", 0xa100);
+        memcpy(g_TerrainE75330, pic.data, pic.width * pic.height);
+        g_TileTypeShift = 0;
+        g_TileTypePitch = pic.width;
+        for (w = g_TileTypePitch; w > 1; w >>= 1)
+            g_TileTypeShift++;
+    }
+    FreePicture(&pic);
+    LoadFoliageMap();
+    LoadProgressNow();
+    g_QuadTree = new QUADNODE(0x400, 0x40, 0, 0);
+    LoadProgressNow();
+    LoadShadowMap();
+    if (g_Replay && !LoadSectors(pt->til2))
+        LoadSectors(pt->til);
+}
 
 // 0x53f5e0: frees the maps of the terrain.
 void ResetTerrainMaps(void)

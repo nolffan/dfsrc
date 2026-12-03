@@ -278,7 +278,7 @@ void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
 extern "C++" void FlightVelocity(VECTOR *out, VECTOR *a, VECTOR *dir, VECTOR *b, AMMODEF *def); // 0x4d3260 (arty.cpp)
 void LocalBearing(BEARING *out, MATRIX *m, PLACE *p);        // 0x4d3330 (arty.cpp)
 void RotateMatrix(MATRIX *m, int x, int y, int z);           // 0x55fe00 (fixmath.cpp)
-void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 extern "C++" AMMODEF *g_AmmoDefs;                           // 0x683ee8 (ammodef.cpp)
 extern int g_NumBayWeapons;                                  // 0x625908, the entries of g_BayWeapons
 extern int g_BayWeaponGun;                                   // 0x625904, the entry 16 of g_BayWeapons
@@ -408,7 +408,7 @@ void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target
             m->m[3] = out.z;
             m->m[7] = -out.x;
             m->m[11] = out.y;
-            CopyMatrix(pl, m);
+            MatrixToPlace(pl, m);
             return;
         }
         RotateMatrix(m, HELIOF(obj)->unknown40 << 16, HELIOF(obj)->unknown42 << 16, 0);
@@ -416,7 +416,7 @@ void HeliGunPlace(OBJECT *obj, int bay, MATRIX *m, PLACE *pl, int a, int *target
     m->m[3] = out.z;
     m->m[7] = -out.x;
     m->m[11] = out.y;
-    CopyMatrix(pl, m);
+    MatrixToPlace(pl, m);
 }
 
 // 0x4368a0: fires the weapon of a bay of a helicopter (0x10: the gun,
@@ -912,7 +912,7 @@ int Approach(int *v, int to, int step, int max, int min)
     return 1;
 }
 
-void CopyMatrix(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
+void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
@@ -935,7 +935,7 @@ PLACE *HeliAimPoint(OBJECT *obj, int keep, int a)
     fwd.x = 0x2ee0000;
     fwd.y = 0;
     fwd.z = 0;
-    CopyMatrix(&g_HeliEyePlace, &g_HeliMatrix);
+    MatrixToPlace(&g_HeliEyePlace, &g_HeliMatrix);
     TransformPoint(&g_HeliMatrix, &fwd, &g_HeliTarget.pos);
     if (keep)
         return &g_HeliTarget;

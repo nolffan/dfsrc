@@ -98,7 +98,7 @@ void SetTerrainDetail(float detail, int a, int b, int c);    // 0x53f110 (polytr
 void SetTerrainColor(unsigned int c);                        // 0x53f180 (polytrn2.cpp)
 void LoadProgressNow(void);                                  // 0x4b8f30
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
-void LoadTerrainSets(void *settings);                        // 0x53f1b0 (polytrn2.cpp)
+void InitPolytrn(POLYTRN *pt);                               // 0x53f1b0 (polytrn2.cpp)
 void InitTerrain(int water, int b);
 }
 extern int g_Multiplayer;                                    // 0x9f2188
@@ -162,7 +162,7 @@ void InitTerrain(int water, int b)
     SetExtension(g_Polytrn.til2, "TIL");
     SetStreamKeys((struct RKEYS *)g_Polytrn.unknown1044);
     LoadProgressNow();
-    LoadTerrainSets(&g_Polytrn);
+    InitPolytrn(&g_Polytrn);
     LoadProgressNow();
     g_Unknowne90a0c = 0;
     memset(g_TerrainE907f8, 0, sizeof(g_TerrainE907f8));
@@ -650,8 +650,8 @@ void AddWeaponCrater(int x, int y, int kind);                // 0x53f8f0
 void AddSizedCrater(int x, int y, int kind, int size);       // 0x53f9a0
 void InvalidateTargets2(int *lo, int *hi);                   // 0x53fa20
 int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit);       // 0x53fa50 (polytrnmp.cpp)
-int TerrainSight(VECTOR *a, VECTOR *b, int flags);           // 0x53fcd0
-int Unknown5400a0(int a, int b, int c);                      // 0x5400a0
+int TerrainSight(VECTOR *a, VECTOR *b, VECTOR *hit);         // 0x53fcd0 (polytrnmp.cpp)
+int TerrainRayMarch(VECTOR *a, VECTOR *b, VECTOR *hit);      // 0x5400a0 (polytrnmp.cpp)
 void UpdateTerrainLights(void);
 void MapCrater(int x, int y, int kind);
 void MapMarkPoint(int x, int y, int a, int b);
@@ -701,7 +701,7 @@ int TerrainRay(VECTOR *a, VECTOR *dir, int len)
 // 0x543330
 int TerrainFn543330(int a, int b)
 {
-    return Unknown5400a0(a, b, 0);
+    return TerrainRayMarch((VECTOR *)a, (VECTOR *)b, 0);
 }
 
 // 0x543350

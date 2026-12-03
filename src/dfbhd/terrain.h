@@ -88,12 +88,42 @@ int GroundZ(int x, int y);                                   // 0x540900
 }
 void LoadTerrainMaps(void);                                  // 0x5417a0 (C++: its new has an unwind state)
 
-// The edges of the four quarters of the height map (g_Quarters 0xe72044,
-// polytrn2.cpp): whether a
-// quarter wraps at its own edge in x and in y.
+// The edges of the four quarters of the height map (g_PolyFiles.quarters
+// 0xe72044, polytrn2.cpp): whether a quarter wraps at its own edge in x
+// and in y.
 struct QUARTER {
     int wrapx;                                  // +0x00
     int wrapy;                                  // +0x04
 };
+
+// A sector of the map (0x0c bytes).
+struct SECTOR {
+    int x;                                      // +0x00, the corner (16.16)
+    int y;                                      // +0x04, the corner (16.16, negated)
+    int unknown08;
+};
+
+// The sectors of a multiplayer map as the server sends them: a header and
+// the sectors.
+struct SECTORDATA {
+    int magic;                                  // +0x00, '0lit'
+    unsigned int count;                         // +0x04
+    int size;                                   // +0x08
+    int unknown0c;
+    SECTOR sectors[1];                          // +0x10
+};
+
+// The files and the settings of the polygon terrain that InitPolytrn
+// (0x53f1b0) copies from the start of a POLYTRN (0x103c bytes).
+struct POLYFILES {
+    char depthmap[0x300];                       // +0x000
+    char charmap[0x700];                        // +0x300
+    char foliagemap[0x614];                     // +0xa00
+    QUARTER quarters[4];                        // +0x1014, the edges of the four quarters
+    int scale;                                  // +0x1034
+    int bigtargets;                             // +0x1038
+};
+
+extern POLYFILES g_PolyFiles;                                // 0xe71030 (polytrn2.cpp)
 
 #endif

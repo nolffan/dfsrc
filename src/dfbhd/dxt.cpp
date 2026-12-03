@@ -64,7 +64,7 @@ struct PARTPOINT {
 extern "C" {
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
-void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
+void MatrixToPlace(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
 FMATRIX *AnimateParts(GMODEL *model, FMATRIX *mats, int a);  // 0x4fd850 (mdtcache.cpp; the name
@@ -103,7 +103,7 @@ void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, OBJECT *obj, PARTPOINT *
     v.y = pt->pos.y;
     v.z = pt->pos.z;
     TransformPoint(&pm, &v, &v);
-    MatrixAngles(out, &pm);
+    MatrixToPlace(out, &pm);
     out->pos.x = v.x;
     out->pos.y = v.y;
     out->pos.z = v.z;

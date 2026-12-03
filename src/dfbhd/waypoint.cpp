@@ -40,7 +40,7 @@ void CycleCamera(int dir);
 int CameraView(OBJECT *obj, MATRIX *out);
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
-void CopyMatrix(MATRIX *dst, MATRIX *src);                   // 0x55e450
+void MatrixToPlace(MATRIX *dst, MATRIX *src);                   // 0x55e450
 extern "C++" void PartPointMatrix(MATRIX *out, MATRIX *m, OBJECT *obj, USERPOINT *pt, MODEL *model); // 0x4ebfe0
 void Unknown480460(char *a, OBJECT *obj);                    // 0x480460 (bms.cpp)
 OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner);
@@ -374,7 +374,7 @@ int CameraView(OBJECT *obj, MATRIX *out)
                 PlaceMatrix(OBJMATRIX(veh), &veh->place);
         }
         PartPointMatrix(&mat, OBJMATRIX(veh), veh, pt, m);
-        CopyMatrix(out, &mat);
+        MatrixToPlace(out, &mat);
         return 1;
     }
     if (!IsThirdPerson())

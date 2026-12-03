@@ -65,7 +65,7 @@ MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target);
 VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch);
 void EyePlace(PLACE *out, OBJECT *obj, char *cam);            // 0x488450 (waypoint.cpp)
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
-void CopyMatrix(MATRIX *dst, MATRIX *src);                   // 0x55e450
+void MatrixToPlace(MATRIX *dst, MATRIX *src);                   // 0x55e450
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void WaterCross(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x4f6080
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
@@ -1440,7 +1440,7 @@ VECTOR *AimPoint(OBJECT *obj, int keep, int b, int dist)
     v.x = dist;
     v.y = 0;
     v.z = 0;
-    CopyMatrix(&g_AimMatrix2, &g_AimMatrix);
+    MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
     if (!keep) {
         WaterCross(&eye, &g_AimPoint, &g_AimPoint);
@@ -1467,7 +1467,7 @@ VECTOR *AimTarget(OBJECT *obj, int dist, int dyaw, int dpitch)
     v.x = dist;
     v.y = 0;
     v.z = 0;
-    CopyMatrix(&g_AimMatrix2, &g_AimMatrix);
+    MatrixToPlace(&g_AimMatrix2, &g_AimMatrix);
     TransformPoint(&g_AimMatrix, &v, &g_AimPoint);
     WaterCross(&eye, &g_AimPoint, &g_AimPoint);
     if (!(obj->flags & 0x10))
@@ -1598,7 +1598,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
     if (!firstperson && obj->model) {
         BoneMatrices(fm, obj, (int)&root, 0, 0);
         MatrixFromF(m, &root);
-        CopyMatrix((MATRIX *)out, m);
+        MatrixToPlace((MATRIX *)out, m);
         return;
     }
     if (CURWEAPON(obj)->def->fpmodel) {
@@ -1609,7 +1609,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
         BoneMatricesAt(fm, &f, gm, (int)CURWEAPON(obj)->def->animobj);
         if (part > 0 && part <= FIELD(model, 0x90, GMODEL *)->numparts) {
             MatrixFromF(m, &fm[part]);
-            CopyMatrix((MATRIX *)out, m);
+            MatrixToPlace((MATRIX *)out, m);
             return;
         }
         *m = g_PlayerState.weaponmatrix;
@@ -1617,7 +1617,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
         *out = obj->place;
         *m = FIELD(obj, 0x88, MATRIX);
     }
-    CopyMatrix((MATRIX *)out, m);
+    MatrixToPlace((MATRIX *)out, m);
 }
 
 // 0x481320

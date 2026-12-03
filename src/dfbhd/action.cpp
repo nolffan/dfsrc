@@ -30,7 +30,7 @@ extern "C" void ObjectMatrix(OBJECT *obj, USERPOINT *point, int matrix[16], VECT
                   int firstperson, int flags);               // 0x481100
 extern "C" void PartPointPlace(VECTOR *pos, int matrix[16], VECTOR *dir, OBJECT *obj,
                    USERPOINT *point, MODEL *model);          // 0x4ebec0
-int FindParticle(char *name);                                // 0x55cb30
+extern "C" int FindParticle(char *name);                                // 0x55cb30
 extern "C" int FindSoundSet(char *name, void *sets);                    // 0x562a40
 extern "C" int FindCtrlReg(char *name);                                 // 0x4f3770
 extern "C" void Error(char *message);                                   // 0x4c5ee0

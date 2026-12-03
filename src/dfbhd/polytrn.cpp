@@ -14,6 +14,7 @@ public:
     LodStorageStream();
     ~LodStorageStream();
     void SetUnknown2010(int value);
+    void FillVerts(int key, void *verts);
     void Select(int key);
     void ReadHeights(short *out, int *count, int *base, int *flag);
 
@@ -40,6 +41,12 @@ LodStorageStream *GetLodStream(int i);
 
 LodStorageStream LodStorageStream::all[8];                   // 0xe5d780
 
+// A position in a bit stream (render.h).
+struct BITPOS {
+    int pos;
+    int bit;
+};
+
 // A bit stream of rstream1.cpp (CBitStream, render.h: it conflicts with
 // this file's fmem_Free, thus only its constructor here), whose destructor
 // is the empty function 0x5382e0.
@@ -57,7 +64,10 @@ public:
     void SetData(void *p, int n);                               // 0x537310
     void Seek(int byte, int bits);                              // 0x537350
 
+    BITPOS *Tell();                                             // 0x537390
     void AlignByte();                                           // 0x5373b0
+    void AlignDword();                                          // 0x5373d0
+    void Read(void *dst, int n);                                // 0x537400
     void SetBits(int n)
     {
         nbits = n;
@@ -158,8 +168,8 @@ void LodStorageStream::SetUnknown2010(int value)
 }
 
 extern "C" {
-void InitLods(int size, int min, int c, int d);
-void LoadLods(int d);                                        // 0x538b60
+void InitLods(int size, int min, int c, char *name);
+void LoadLods(char *name);                                   // 0x538b60
 }
 
 extern int g_LodLoaded;                                      // 0xe5d744
@@ -167,27 +177,34 @@ int g_LodSize;                                               // 0xe5d778
 int g_LodE6d900;                                             // 0xe6d900, the most values in one run of bits
 int g_LodDataSize;                                           // 0xe6d904, the size of g_LodBuffer
 int g_LodMask;                                               // 0xe6d908
-int g_LodParam;                                              // 0xe6d91c
+unsigned short *g_LodParam;                                  // 0xe6d91c, the heights
 
 // 0x538ab0: the size of the terrain (a power of 2), the number of its LODs
 // down to the size min.
-void InitLods(int size, int min, int c, int d)
+void InitLods(int size, int min, int c, char *name)
 {
     int n;
 
     g_LodSize = size;
     g_LodMask = size - 1;
-    g_LodParam = c;
+    g_LodParam = (unsigned short *)c;
     n = 0;
     while (size >= min) {
         size >>= 1;
         n++;
     }
     g_LodLoaded = n;
-    LoadLods(d);
+    LoadLods(name);
 }
 
 extern "C" {
+int file_CloseEx(void);                                      // 0x5641e0
+int file_ExistsEx(char *name);                               // 0x564200
+int file_OpenEx(char *name);                                 // 0x564380
+int file_ReadEx(void *buf, int size);                        // 0x564610
+int file_FileSizeEx(char *name);                             // 0x5646d0
+void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align); // 0x563930
+int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
 void FreeLodData(void);
 int LodValue1(int i);
 int LodValue2(int i);
@@ -196,6 +213,7 @@ void fmem_Free(void *p);                                     // 0x563a20
 
 int g_LodLoaded;                                             // 0xe5d744
 void *g_LodBuffer;                                           // 0xe6d918
+extern int g_9f52b4;                                         // 0x9f52b4 (gameloop.cpp), the sum of the file
 
 // 0x538b00
 void FreeLodData(void)
@@ -215,6 +233,111 @@ void FreeLodData(void)
     }
 }
 
+// 0x538b60: reads the file of the LODs of the terrain: the heights (the
+// block DPTH), then for each LOD the place of the stream of each tile,
+// the size of its tiles and the largest numbers of vertices and indices.
+// near: retail walks the offsets of a LOD with a pointer and keeps more in
+// stack slots (the shape of the loops).
+void LoadLods(char *name)
+{
+    int size;
+    char *hdr;
+    int tag;
+    int n, k;
+    int tile;
+    LodStorageStream *s;
+    int x, y, i;
+    int nverts, nidx;
+    int maxverts, maxidx;
+    int levels, flag, run;
+    int count, bits, j;
+
+    if (!file_ExistsEx(name))
+        return;
+    size = file_FileSizeEx(name);
+    hdr = (char *)fmem_AllocAlign(size, 0x10, 0, "LodStorageStream", 0xa101);
+    g_LodBuffer = hdr;
+    g_LodDataSize = size;
+    file_OpenEx(name);
+    file_ReadEx(g_LodBuffer, size);
+    file_CloseEx();
+    g_9f52b4 = ByteSum((unsigned char *)g_LodBuffer, size);
+    g_TerrainBits.SetData(g_LodBuffer, size);
+    g_TerrainBits.Seek(0xa0, 0);
+    if (*(int *)hdr == *(int *)"CPT0") {
+        g_TerrainBits.AlignDword();
+        tag = *(int *)"POLY";
+    } else {
+        do {
+            g_TerrainBits.AlignDword();
+            g_TerrainBits.Read(&tag, 4);
+            if (tag == *(int *)"DPTH")
+                g_TerrainBits.Read(g_LodParam, 0x200000);
+        } while (tag != *(int *)"POLY");
+    }
+    n = *(unsigned short *)(hdr + 6);
+    if (n > g_LodLoaded)
+        n = g_LodLoaded;
+    tile = g_LodSize;
+    for (k = 0; k < n; k++) {
+        s = &LodStorageStream::all[k];
+        i = 0;
+        maxverts = 0;
+        maxidx = 0;
+        for (x = 0; x < g_LodSize; x += tile) {
+            for (y = 0; y < g_LodSize; y += tile) {
+                nidx = 0;
+                g_TerrainBits.AlignDword();
+                s->offset1[i] = g_TerrainBits.Tell()->pos;
+                g_TerrainBits.Skip(10);
+                g_TerrainBits.Skip(10);
+                nverts = g_TerrainBits.Get(16);
+                bits = g_TerrainBits.Get(4);
+                levels = g_TerrainBits.Get(7);
+                flag = g_TerrainBits.Get(1);
+                run = g_TerrainBits.Get(8);
+                g_TerrainBits.SetBits(bits);
+                for (j = nverts; j; j--)
+                    g_TerrainBits.Read();
+                g_TerrainBits.AlignDword();
+                s->offset2[i] = g_TerrainBits.Tell()->pos;
+                for (; levels; levels--) {
+                    g_TerrainBits.AlignByte();
+                    count = g_TerrainBits.Get(16);
+                    g_TerrainBits.Get(15);
+                    g_TerrainBits.Get(1);
+                    nidx += count;
+                    for (; count > 0; count -= run) {
+                        j = run;
+                        if (count <= j)
+                            j = count;
+                        bits = g_TerrainBits.Get(4);
+                        g_TerrainBits.Get(12);
+                        g_TerrainBits.SetBits(bits);
+                        for (; j > 0; j--)
+                            g_TerrainBits.Read();
+                    }
+                }
+                if (maxverts < nverts)
+                    maxverts = nverts;
+                if (maxidx < nidx)
+                    maxidx = nidx;
+                if (flag)
+                    break;
+                i++;
+            }
+            if (flag)
+                break;
+        }
+        s->tile = tile;
+        tile >>= 1;
+        s->used = (g_LodSize / s->tile) * (g_LodSize / s->tile);
+        s->unknown200c = flag;
+        s->unknown2014[0] = maxverts;
+        s->unknown2014[1] = maxidx;
+    }
+}
+
 // 0x5390c0
 int LodValue1(int i)
 {
@@ -227,6 +350,99 @@ int LodValue2(int i)
     return LodStorageStream::all[i].unknown2014[1];
 }
 
+
+// A vertex of a tile of the terrain (0x20 bytes).
+struct LODVERTEX {
+    float x;                                    // +0x00
+    float z;                                    // +0x04
+    float y;                                    // +0x08
+    unsigned long color;                        // +0x0c
+    float u, v;                                 // +0x10, in the tile
+    float u2, v2;                               // +0x18, in the map
+};
+
+// The two flags of a quarter of the height map (SetTerrainParams): whether
+// the quarter wraps in y and in x.
+struct LODQUARTER {
+    int wrapy;
+    int wrapx;
+};
+
+// 0x539100: the vertices of the tile key (x | y << 16; bit 31: flat, without
+// heights).
+// near: retail computes x and y after the first division (the schedule of
+// the start).
+void LodStorageStream::FillVerts(int key, void *verts)
+{
+    int flat = key & 0x80000000;
+    int x = key & 0xfff;
+    int y = (unsigned int)key >> 16 & 0xfff;
+    int i = x / tile * (g_LodSize / tile) + y / tile;
+    LODQUARTER *q;
+    LODVERTEX *v = (LODVERTEX *)verts;
+    int n, bits;
+    int masky, offy, maskx, offx;
+    int a, b;
+    int off;
+    int j;
+
+    off = offset1[i];
+    if (unknown200c)
+        off = offset1[0];
+    g_TerrainBits.SetData(g_LodBuffer, g_LodDataSize);
+    g_TerrainBits.Seek(off, 0);
+    g_TerrainBits.Skip(10);
+    g_TerrainBits.Skip(10);
+    n = g_TerrainBits.Get(16);
+    bits = g_TerrainBits.Get(4);
+    g_TerrainBits.Skip(7);
+    g_TerrainBits.Skip(1);
+    g_TerrainBits.Skip(8);
+    if (y < 0x200) {
+        if (x < 0x200)
+            q = (LODQUARTER *)&g_TerrainA;
+        else
+            q = (LODQUARTER *)&g_TerrainE;
+    } else {
+        if (x < 0x200)
+            q = (LODQUARTER *)&g_TerrainC;
+        else
+            q = (LODQUARTER *)&g_TerrainG;
+    }
+    if (q->wrapy) {
+        offy = y & 0x200;
+        masky = 0x1ff;
+    } else {
+        masky = 0x3ff;
+        offy = 0;
+    }
+    if (q->wrapx) {
+        maskx = 0x1ff;
+        offx = x & 0x200;
+    } else {
+        maskx = 0x3ff;
+        offx = 0;
+    }
+    g_TerrainBits.SetBits(bits);
+    for (j = 0; j < n; j++) {
+        a = g_TerrainBits.Read();
+        b = g_TerrainBits.Read();
+        v->x = (float)((x & 0x1ff) + b);
+        v->y = (float)((y & 0x1ff) + a);
+        v->z = (float)g_LodParam[((b + x & maskx) + offx) * g_LodSize + (a + y & masky) + offy] * (1.0f / 256.0f);
+        v->color = 0xffffffff;
+        v->u = 1.0f / tile * a;
+        v->v = 1.0f / tile * b;
+        v->u2 = (a + y) * g_TerrainScale;
+        v->v2 = (b + x) * g_TerrainScale;
+        if (flat) {
+            v->z = 0;
+            v->u = 0;
+            v->v = 0;
+        }
+        v++;
+    }
+}
 
 // 0x539460: the stream of the tile key (x | y << 16) of the LOD.
 void LodStorageStream::Select(int key)

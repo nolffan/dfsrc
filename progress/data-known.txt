@@ -945,7 +945,6 @@ dfbhd.exe	retail	LoadDebugRuntime
 dfbhd.exe	retail	Loading '%s'\n
 dfbhd.exe	retail	LoadingText
 dfbhd.exe	retail	Loadscrn
-dfbhd.exe	retail	LodStorageStream
 dfbhd.exe	retail	MAINTAIN_SPEED
 dfbhd.exe	retail	METERS
 dfbhd.exe	retail	METIPADDRESS
@@ -1060,18 +1059,12 @@ dfbhd.exe	retail	Player number %ld doesn't exist.
 dfbhd.exe	retail	Player number %ld not used.
 dfbhd.exe	retail	Player number %ld out of range.
 dfbhd.exe	retail	PlayerControl
-dfbhd.exe	retail	PolyTrn Charmap
-dfbhd.exe	retail	PolyTrn Depth
-dfbhd.exe	retail	PolyTrn Foliagemap
 dfbhd.exe	retail	PolyTrn MP TileData
-dfbhd.exe	retail	PolyTrn Shd
 dfbhd.exe	retail	PolyTrn colormap
 dfbhd.exe	retail	PolyTrn colormap2
-dfbhd.exe	retail	PolyTrn mips
 dfbhd.exe	retail	PolyTrnClip
 dfbhd.exe	retail	PolyTrnNoise
 dfbhd.exe	retail	PolyTrnTemp
-dfbhd.exe	retail	Polytrn
 dfbhd.exe	retail	Powerup
 dfbhd.exe	retail	Priority
 dfbhd.exe	retail	Quadratic
@@ -1606,8 +1599,6 @@ dfbhd.exe	retail	default_aip
 dfbhd.exe	retail	default_state
 dfbhd.exe	retail	definition missing end
 dfbhd.exe	retail	definition missing start
-dfbhd.exe	retail	depthmap
-dfbhd.exe	retail	depthmapm
 dfbhd.exe	retail	depthspin
 dfbhd.exe	retail	destroy_timing
 dfbhd.exe	retail	dfvgame.lwf
@@ -2007,7 +1998,6 @@ dfbhd.exe	retail	secondary_weap
 dfbhd.exe	retail	server_ClientFiredRound: Player:%s Type:%d Ammo left:%d (NO AMMO!)
 dfbhd.exe	retail	server_PlayerAdd(): Unable to find empty slot!?
 dfbhd.exe	retail	shadow
-dfbhd.exe	retail	shadowmap
 dfbhd.exe	retail	shotgun
 dfbhd.exe	retail	shrapnel
 dfbhd.exe	retail	sights
@@ -2046,7 +2036,6 @@ dfbhd.exe	retail	startup
 dfbhd.exe	retail	startup.htm
 dfbhd.exe	retail	statement expected
 dfbhd.exe	retail	statid
-dfbhd.exe	retail	stockeffect
 dfbhd.exe	retail	stone
 dfbhd.exe	retail	subtype
 dfbhd.exe	retail	sun_3di
@@ -2158,3 +2147,6 @@ dfbhd.exe	ours	import binkw32.dll #36
 dfbhd.exe	ours	import binkw32.dll #37
 dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	prgt@oM

@@ -43,6 +43,7 @@ void MatrixRow0(MATRIX *m, VECTOR *v);
 void MatrixRow3(MATRIX *m, VECTOR *v);
 void InitSinTable(void);
 void Normalize(int *x, int *y, int *z);
+void MatrixToPlace(PLACE *p, MATRIX *m);
 int Distance(int a, int b, int c);
 void SinCos2(int angle, int *sin, int *cos);
 void SinCos(int angle, int *sin, int *cos);
@@ -60,6 +61,9 @@ void TranslationMatrix(MATRIX *m, int x, int y, int z);
 void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);
 void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);
 void InvertMatrix(MATRIX *m, MATRIX *out);
+void PlaceMatrix(MATRIX *m, PLACE *p);
+void PlaceMatrixEx(MATRIX *m, PLACE *p, int scale);
+void PlaceMatrix2(MATRIX *m, PLACE *p);
 void OrthoMatrix(MATRIX *m);
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);
 void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);
@@ -567,37 +571,10 @@ void Normalize(int *x, int *y, int *z)
     *z = FixedDiv(*z, len);
 }
 
-// 0x55e6a0: an estimate of the length of a vector from the absolute
-// values of its components: the largest + 11/32 of the middle one + 1/4
-// of the smallest.
-int Distance(int a, int b, int c)
-{
-    int t;
-
-    if (a < b) {
-        t = a;
-        a = b;
-        b = t;
-    }
-    if (a < c) {
-        t = a;
-        a = c;
-        c = t;
-    }
-    if (b < c) {
-        t = b;
-        b = c;
-        c = t;
-    }
-    return a + (b * 11 >> 5) + (c >> 2);
-}
-
-// 0x55e6e0: the sine and the cosine of an angle (0x100000000 is a turn),
-// interpolated between the 1024 steps of the table. Not inlined into the
-// matrices of Direct3D before it (0x55db60): see docs/DFBHD.md, the
-// objects of cl 8799.
-#pragma auto_inline(off)
-void SinCos2(int angle, int *sin, int *cos)
+// The sine and the cosine of an angle (0x100000000 is a turn),
+// interpolated between the 1024 steps of the table. MatrixToPlace
+// (0x55e450) has it inline; SinCos2 is its copy that is not inlined.
+inline void SinCosLerp(int angle, int *sin, int *cos)
 {
     unsigned int i = (unsigned int)angle >> 22;
     int frac = angle & 0x3fffff;
@@ -626,6 +603,76 @@ void SinCos2(int angle, int *sin, int *cos)
         add eax, base
         mov [ecx], eax
     }
+}
+
+// Turns (y, x) by the angle of the sine s and the cosine c (2.22).
+#define ROTATE22(y, x, c, s) \
+    t = y; \
+    y = FixedMul22(y, c) + FixedMul22(x, s); \
+    x = FixedMul22(x, c) - FixedMul22(t, s)
+
+// 0x55e450: the place of a matrix: the angles (yaw, pitch, roll) of the
+// rotation and the translation.
+// near: retail loads m[0] after the first fild (the register of the load).
+void MatrixToPlace(PLACE *p, MATRIX *m)
+{
+    int x0, y0, z0;
+    int x2, y2, z2;
+    int t;
+    int s, c;
+    int s2, c2;
+
+    y2 = -m->m[6];
+    z2 = m->m[10];
+    y0 = -m->m[4];
+    x0 = m->m[0];
+    x2 = m->m[2];
+    z0 = m->m[8];
+    p->angle.x = (int)(atan2((double)y0, (double)x0) * -683565275.5764316);
+    SinCosLerp(p->angle.x, &s, &c);
+    ROTATE22(y2, x2, c, s);
+    ROTATE22(y0, x0, c, s);
+    p->angle.y = (int)(atan2((double)z0, (double)x0) * 683565275.5764316);
+    SinCosLerp(p->angle.y, &s2, &c2);
+    ROTATE22(x2, z2, s2, c2);
+    ROTATE22(x0, z0, s2, c2);
+    p->angle.z = (int)(atan2((double)y2, (double)z2) * 683565275.5764316);
+    p->pos.x = m->m[3];
+    p->pos.y = m->m[7];
+    p->pos.z = m->m[11];
+}
+
+// 0x55e6a0: an estimate of the length of a vector from the absolute
+// values of its components: the largest + 11/32 of the middle one + 1/4
+// of the smallest.
+int Distance(int a, int b, int c)
+{
+    int t;
+
+    if (a < b) {
+        t = a;
+        a = b;
+        b = t;
+    }
+    if (a < c) {
+        t = a;
+        a = c;
+        c = t;
+    }
+    if (b < c) {
+        t = b;
+        b = c;
+        c = t;
+    }
+    return a + (b * 11 >> 5) + (c >> 2);
+}
+
+// 0x55e6e0: SinCosLerp, not inlined into the matrices of Direct3D before
+// it (0x55db60): see docs/DFBHD.md, the objects of cl 8799.
+#pragma auto_inline(off)
+void SinCos2(int angle, int *sin, int *cos)
+{
+    SinCosLerp(angle, sin, cos);
 }
 #pragma auto_inline(on)
 
@@ -840,6 +887,221 @@ void InvertMatrix(MATRIX *m, MATRIX *out)
     out->m[8] = m->m[2];
     out->m[9] = m->m[6];
     out->m[10] = m->m[10];
+}
+
+// 0x55eee0: the matrix of a place: the rotation about x (the roll, angle
+// z), then about y (angle y), then about z (the yaw, angle x), and the
+// position.
+// near: retail keeps other in a stack slot (registers, the order of the
+// first stores).
+void PlaceMatrix(MATRIX *m, PLACE *p)
+{
+    MATRIX r;
+    MATRIX *cur;
+    MATRIX *other;
+    MATRIX *t;
+    int s;
+    int c;
+
+    memset(&r, 0, sizeof(r));
+    cur = &r;
+    other = m;
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        cur->m[0] = 0x400000;
+        cur->m[5] = c;
+        cur->m[6] = -s;
+        cur->m[9] = s;
+        cur->m[10] = c;
+    } else {
+        cur->m[0] = cur->m[5] = cur->m[10] = 0x400000;
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[8]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[9]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[10]);
+        other->m[3] = 0;
+        other->m[4] = cur->m[4];
+        other->m[5] = cur->m[5];
+        other->m[6] = cur->m[6];
+        other->m[7] = cur->m[7];
+        other->m[8] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[8]);
+        other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
+        other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
+        other->m[11] = 0;
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[4]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[5]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[6]);
+        other->m[3] = FixedMul22(c, cur->m[3]) + FixedMul22(-s, cur->m[7]);
+        other->m[4] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[4]);
+        other->m[5] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[5]);
+        other->m[6] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[6]);
+        other->m[7] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[7]);
+        other->m[8] = cur->m[8];
+        other->m[9] = cur->m[9];
+        other->m[10] = cur->m[10];
+        other->m[11] = cur->m[11];
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    cur->m[3] = p->pos.x;
+    cur->m[7] = p->pos.y;
+    cur->m[11] = p->pos.z;
+    if (cur != m)
+        memcpy(m, &r, 12 * sizeof(int));
+}
+
+// 0x55f260: the same with a uniform scale (16.16).
+// near: as PlaceMatrix.
+void PlaceMatrixEx(MATRIX *m, PLACE *p, int scale)
+{
+    int r[12];
+    MATRIX *cur;
+    MATRIX *other;
+    MATRIX *t;
+    int s;
+    int c;
+
+    memset(r, 0, sizeof(r));
+    cur = (MATRIX *)r;
+    other = m;
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        scale <<= 6;
+        cur->m[0] = scale;
+        cur->m[5] = FixedMul22(c, scale);
+        cur->m[6] = FixedMul22(-s, scale);
+        cur->m[9] = FixedMul22(s, scale);
+        cur->m[10] = FixedMul22(c, scale);
+    } else {
+        cur->m[0] = cur->m[5] = cur->m[10] = scale << 6;
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[8]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[9]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[10]);
+        other->m[3] = 0;
+        other->m[4] = cur->m[4];
+        other->m[5] = cur->m[5];
+        other->m[6] = cur->m[6];
+        other->m[7] = cur->m[7];
+        other->m[8] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[8]);
+        other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
+        other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
+        other->m[11] = 0;
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[4]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[5]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[6]);
+        other->m[3] = FixedMul22(c, cur->m[3]) + FixedMul22(-s, cur->m[7]);
+        other->m[4] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[4]);
+        other->m[5] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[5]);
+        other->m[6] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[6]);
+        other->m[7] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[7]);
+        other->m[8] = cur->m[8];
+        other->m[9] = cur->m[9];
+        other->m[10] = cur->m[10];
+        other->m[11] = cur->m[11];
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    cur->m[3] = p->pos.x;
+    cur->m[7] = p->pos.y;
+    cur->m[11] = p->pos.z;
+    if (cur != m)
+        memcpy(m, r, sizeof(r));
+}
+
+// 0x55f600: the matrix of a place about its position: the position, then
+// the rotations about x (angle z), y (angle y) and z (angle x).
+// near: as PlaceMatrix (registers and stack slots).
+void PlaceMatrix2(MATRIX *m, PLACE *p)
+{
+    int r[12];
+    MATRIX *cur;
+    MATRIX *other;
+    MATRIX *t;
+    int s;
+    int c;
+
+    cur = (MATRIX *)r;
+    other = m;
+    cur->m[0] = cur->m[5] = cur->m[10] = 0x400000;
+    cur->m[3] = p->pos.x;
+    cur->m[7] = p->pos.y;
+    cur->m[11] = p->pos.z;
+    cur->m[1] = cur->m[2] = cur->m[4] = cur->m[6] = cur->m[8] = cur->m[9] = 0;
+    if (p->angle.z) {
+        SinCos2(p->angle.z, &s, &c);
+        other->m[0] = cur->m[0];
+        other->m[1] = cur->m[1];
+        other->m[2] = cur->m[2];
+        other->m[3] = cur->m[3];
+        other->m[4] = FixedMul22(c, cur->m[4]) + FixedMul22(-s, cur->m[8]);
+        other->m[5] = FixedMul22(c, cur->m[5]) + FixedMul22(-s, cur->m[9]);
+        other->m[6] = FixedMul22(c, cur->m[6]) + FixedMul22(-s, cur->m[10]);
+        other->m[7] = FixedMul22(c, cur->m[7]) + FixedMul22(-s, cur->m[11]);
+        other->m[8] = FixedMul22(s, cur->m[4]) + FixedMul22(c, cur->m[8]);
+        other->m[9] = FixedMul22(s, cur->m[5]) + FixedMul22(c, cur->m[9]);
+        other->m[10] = FixedMul22(s, cur->m[6]) + FixedMul22(c, cur->m[10]);
+        other->m[11] = FixedMul22(s, cur->m[7]) + FixedMul22(c, cur->m[11]);
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (p->angle.y) {
+        SinCos2(p->angle.y, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[8]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[9]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[10]);
+        other->m[3] = FixedMul22(c, cur->m[3]) + FixedMul22(-s, cur->m[11]);
+        other->m[4] = cur->m[4];
+        other->m[5] = cur->m[5];
+        other->m[6] = cur->m[6];
+        other->m[7] = cur->m[7];
+        other->m[8] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[8]);
+        other->m[9] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[9]);
+        other->m[10] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[10]);
+        other->m[11] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[11]);
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (p->angle.x) {
+        SinCos2(p->angle.x, &s, &c);
+        other->m[0] = FixedMul22(c, cur->m[0]) + FixedMul22(-s, cur->m[4]);
+        other->m[1] = FixedMul22(c, cur->m[1]) + FixedMul22(-s, cur->m[5]);
+        other->m[2] = FixedMul22(c, cur->m[2]) + FixedMul22(-s, cur->m[6]);
+        other->m[3] = FixedMul22(c, cur->m[3]) + FixedMul22(-s, cur->m[7]);
+        other->m[4] = FixedMul22(s, cur->m[0]) + FixedMul22(c, cur->m[4]);
+        other->m[5] = FixedMul22(s, cur->m[1]) + FixedMul22(c, cur->m[5]);
+        other->m[6] = FixedMul22(s, cur->m[2]) + FixedMul22(c, cur->m[6]);
+        other->m[7] = FixedMul22(s, cur->m[3]) + FixedMul22(c, cur->m[7]);
+        other->m[8] = cur->m[8];
+        other->m[9] = cur->m[9];
+        other->m[10] = cur->m[10];
+        other->m[11] = cur->m[11];
+        t = cur;
+        cur = other;
+        other = t;
+    }
+    if (cur != m)
+        memcpy(m, r, sizeof(r));
 }
 
 // 0x55fb10: makes the rotation of a matrix orthonormal again: each axis
