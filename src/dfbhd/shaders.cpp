@@ -772,6 +772,156 @@ void DrawShaderPass1(void)
     DrawShaderPass(1);
 }
 
+// 0x52bf50: the lens of the scope at (cx, cy) with the radius r: four
+// quarters of a dark ring around the view, then the black cross of the
+// reticle (four rows of four small diamonds).
+// near: the x87 order of the corners.
+void DrawScopeLens(int r, int cx, int cy, float aspect)
+{
+    static RVERTS<7> s;
+    short ring[18] = { 0, 1, 2, 0, 2, 3, 2, 1, 4, 2, 4, 5, 3, 2, 5, 3, 5, 6 };
+    short cross[12] = { 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1 };
+    float fcx, fy;
+    float fr, rx;
+    float t, ty;
+    float w, w2;
+    float a, b, c, d;
+    float px, py;
+    int x0, y0, x1, y1;
+    int x2, y2, x3, y3;
+    int i, j;
+    RVERTEX *v;
+
+    fcx = (float)cx;
+    fr = (float)r;
+    rx = fr * aspect;
+    t = rx * 0.4f;
+    x0 = (int)(fcx - t);
+    fy = (float)cy;
+    ty = fr * 0.4f;
+    y0 = (int)(fy - ty);
+    x1 = (int)(t + fcx);
+    y1 = (int)(ty + fy);
+    t = rx * 0.71f;
+    x2 = (int)(fcx - t);
+    ty = fr * 0.71f;
+    y2 = (int)(fy - ty);
+    x3 = (int)(t + fcx);
+    y3 = (int)(ty + fy);
+    w = 2.0f * g_Viewport.width * 0.0015625f;
+    for (v = s.v; v < &s.v[7]; v++) {
+        v->z = 0.5f;
+        v->rhw = 1.0f;
+        v->specular = 0;
+    }
+    s.v[0].x = fcx;
+    s.v[0].y = fy;
+    s.v[0].diffuse = 0x20000000;
+    s.v[1].diffuse = 0;
+    s.v[2].diffuse = 0xff000000;
+    s.v[3].diffuse = 0;
+    s.v[4].diffuse = 0;
+    s.v[5].diffuse = 0xff000000;
+    s.v[6].diffuse = 0;
+    Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x700000);
+    a = fy - w;
+    b = fy + w;
+    s.v[1].x = (float)x0;
+    s.v[1].y = a;
+    s.v[2].x = (float)x0;
+    s.v[2].y = fy;
+    s.v[3].x = (float)x0;
+    s.v[3].y = b;
+    s.v[4].x = (float)x2;
+    s.v[4].y = a;
+    s.v[5].x = (float)x2;
+    s.v[5].y = fy;
+    s.v[6].x = (float)x2;
+    s.v[6].y = b;
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 7, (WORD *)ring, 0x12);
+    c = fcx - w;
+    d = fcx + w;
+    s.v[1].x = c;
+    s.v[1].y = (float)y0;
+    s.v[2].x = fcx;
+    s.v[2].y = (float)y0;
+    s.v[3].x = d;
+    s.v[3].y = (float)y0;
+    s.v[4].x = c;
+    s.v[4].y = (float)y2;
+    s.v[5].x = fcx;
+    s.v[5].y = (float)y2;
+    s.v[6].x = d;
+    s.v[6].y = (float)y2;
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 7, (WORD *)ring, 0x12);
+    s.v[1].x = (float)x1;
+    s.v[1].y = a;
+    s.v[2].x = (float)x1;
+    s.v[2].y = fy;
+    s.v[3].x = (float)x1;
+    s.v[3].y = b;
+    s.v[4].x = (float)x3;
+    s.v[4].y = a;
+    s.v[5].x = (float)x3;
+    s.v[5].y = fy;
+    s.v[6].x = (float)x3;
+    s.v[6].y = b;
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 7, (WORD *)ring, 0x12);
+    s.v[1].x = c;
+    s.v[1].y = (float)y1;
+    s.v[2].x = fcx;
+    s.v[2].y = (float)y1;
+    s.v[3].x = d;
+    s.v[3].y = (float)y1;
+    s.v[4].x = c;
+    s.v[4].y = (float)y3;
+    s.v[5].x = fcx;
+    s.v[5].y = (float)y3;
+    s.v[6].x = d;
+    s.v[6].y = (float)y3;
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 7, (WORD *)ring, 0x12);
+    w2 = 2.0f * g_Viewport.width * 0.0015625f;
+    w = 10.0f * g_Viewport.width * 0.0015625f;
+    s.v[0].diffuse = 0xff000000;
+    s.v[1].diffuse = 0x10000000;
+    s.v[2].diffuse = 0x10000000;
+    s.v[3].diffuse = 0x10000000;
+    s.v[4].diffuse = 0x10000000;
+    for (i = 0; i < 4; i++) {
+        for (j = 1; j <= 4; j++) {
+            switch (i) {
+            case 0:
+                py = fy;
+                px = j * w + fcx;
+                break;
+            case 1:
+                py = fy;
+                px = fcx - j * w;
+                break;
+            case 2:
+                px = fcx;
+                py = j * w + fy;
+                break;
+            case 3:
+                px = fcx;
+                py = fy - j * w;
+                break;
+            }
+            s.v[1].x = px + w2;
+            s.v[1].y = py;
+            s.v[2].y = py + w2;
+            s.v[0].x = px;
+            s.v[2].x = px;
+            s.v[0].y = py;
+            s.v[3].x = px - w2;
+            s.v[3].y = py;
+            s.v[4].x = px;
+            s.v[4].y = py - w2;
+            Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)s.v, 5, (WORD *)cross, 0xc);
+        }
+    }
+}
+
 // 0x52c470: the ring of the scope around the centre of the view: a strip
 // of 64 segments from 0.71 to 1.5 times the radius, dark to the outside.
 
@@ -834,6 +984,220 @@ void DrawScopeRing(void)
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, v, 130);
         DrawScopeLens(r, cx, cy, aspect);
     }
+}
+
+// 0x52c630: the view of the scope: the rings of the lens (four rings of
+// a strip each, from the target of the view, in five passes with the
+// square targets: the colour, then four shifted samples), the dark ring
+// of the edge from the small target, the lens (DrawScopeLens) and the
+// camera at the zoom of the weapon. night: the green of the night view.
+// near: the registers and the x87 order.
+void DrawShaderPass(int night)
+{
+    static RVERTS<130> s;
+    DWORD alphas[4] = { 0xff000000, 0x80000000, 0x55000000, 0x40000000 };
+    DWORD ringcol[7] = { 0xff808080, 0xff808080, 0xff505050, 0xff000000, 0xff202030, 0xff202030, 0xff000000 };
+    unsigned int shift[7] = { 0, 8, 0x1a, 0x20, 0x24, 0x28, 0x30 };
+    float vv[7] = { 0, 0.324f, 0.475f, 0.4775f, 0.48f, 0.49f, 0.5f };
+    float rad[7];
+    int cx, cy, h, hh;
+    float fh;
+    DWORD c1, c2, col;
+    GMaterial *mat, *mat2;
+    GTarget *tgt, *tgt2;
+    int npass;
+    int pass;
+    int a;
+    int ring;
+    float du, dv, dvv, sc;
+    DWORD alpha;
+    DWORD cin, cout;
+    float zin, zout;
+    int ang, t;
+    int sn, cs;
+    int k;
+    float fcx, fcy;
+    float fc, fs, u;
+    RVERTEX *v;
+    CAMERA cam;
+
+    cx = (((int *)&g_Viewport)[2] + ((int *)&g_Viewport)[4]) >> 1;
+    cy = (((int *)&g_Viewport)[3] + ((int *)&g_Viewport)[5]) >> 1;
+    h = (((int *)&g_Viewport)[5] - ((int *)&g_Viewport)[3]) >> 1;
+    h += h >> 2;
+    fh = (float)h;
+    rad[0] = 0;
+    rad[1] = fh * 0.5f;
+    rad[2] = fh * 0.7f;
+    rad[3] = fh * 0.705f;
+    rad[4] = fh * 0.71f;
+    rad[5] = fh * 0.71f;
+    rad[6] = fh * 0.71f * 1.5f;
+    c1 = 0;
+    c2 = 0;
+    if (night) {
+        if (g_SquareTargets) {
+            mat = g_GlowMat;
+            tgt = g_ShaderTarget[0];
+            c1 = 0xff408040;
+            c2 = 0xff202020;
+            mat2 = g_GlowMat2;
+            tgt2 = g_ShaderTarget[1];
+        } else {
+            c1 = 0xff084808;
+            mat = Ghw_GetMaterial(1);
+            tgt2 = g_ShaderTarget[0];
+            tgt = 0;
+            c2 = 0xff102810;
+            mat2 = g_GlowMat;
+            Ghw_Set83c(0x20b0c0b0);
+        }
+    } else {
+        mat = g_ShaderMat4;
+        tgt = g_ShaderTarget[0];
+        mat2 = mat;
+        if (g_SquareTargets)
+            tgt2 = g_ShaderTarget[1];
+        else
+            tgt2 = tgt;
+    }
+    npass = 5;
+    if (!g_SquareTargets)
+        npass = 4;
+    Ghw_SelectMaterial(mat, 0x700000);
+    if (tgt)
+        GTarget_SetTexture(tgt, 0);
+    for (pass = 0; pass < npass; pass++) {
+        fcx = (float)cx;
+        fcy = (float)cy;
+        if (g_SquareTargets) {
+            if (pass) {
+                a = pass - 1;
+            } else {
+                a = 0;
+                col = c1;
+                goto passes;
+            }
+        } else {
+            a = pass;
+        }
+        if (pass == 0) {
+            col = c1;
+        } else if (pass == 1) {
+            col = c2;
+            Ghw_SelectMaterial(mat2, 0x700000);
+            GTarget_SetTexture(tgt2, 0);
+        }
+passes:
+        du = 0.5f / g_TargetWidth;
+        if (!(pass & 1))
+            du = -du;
+        dv = 0.5f / g_TargetHeight;
+        if (!(pass & 2))
+            dv = -dv;
+        alpha = alphas[a];
+        sc = a * 0.00018f;
+        dvv = dv + 0.5f;
+        for (ring = 0; ring < 4; ring++) {
+            cin = (ringcol[ring] & 0xffffff) + alpha;
+            cout = (ringcol[ring + 1] & 0xffffff) + alpha;
+            zin = (float)shift[ring];
+            zout = (float)shift[ring + 1];
+            ang = 0;
+            v = s.v;
+            for (k = 0x41; k; k--) {
+                SinCos(ang, &sn, &cs);
+                v->x = cs * 2.384185791015625e-07f * rad[ring] + fcx;
+                v->y = fcy - sn * 2.384185791015625e-07f * rad[ring];
+                if (a == 2)
+                    t = ang + (shift[ring] << 17);
+                else if (a == 3)
+                    t = ang - (shift[ring] << 17);
+                else
+                    t = ang;
+                SinCos(t, &sn, &cs);
+                u = vv[ring] - zin * sc;
+                v->z = 0.5f;
+                v->rhw = 1.0f;
+                v->diffuse = cin;
+                v->u0 = cs * 2.384185791015625e-07f * u + du + 0.5f;
+                v->v0 = dvv - sn * 2.384185791015625e-07f * u;
+                if (col)
+                    v->diffuse = col;
+                if (g_SquareTargets && pass > 0 && ring < 2)
+                    v->diffuse &= 0xffffff;
+                v++;
+                SinCos(ang, &sn, &cs);
+                v->x = cs * 2.384185791015625e-07f * rad[ring + 1] + fcx;
+                v->y = fcy - sn * 2.384185791015625e-07f * rad[ring + 1];
+                if (a == 2)
+                    t = ang + (shift[ring] << 17);
+                else if (a == 3)
+                    t = ang - (shift[ring] << 17);
+                else
+                    t = ang;
+                SinCos(t, &sn, &cs);
+                u = vv[ring + 1] - zout * sc;
+                v->diffuse = cout;
+                v->z = 0.5f;
+                v->rhw = 1.0f;
+                v->u0 = cs * 2.384185791015625e-07f * u + du + 0.5f;
+                v->v0 = dvv - sn * 2.384185791015625e-07f * u;
+                if (col)
+                    v->diffuse = col;
+                if (g_SquareTargets && pass > 0 && ring + 1 < 2)
+                    v->diffuse &= 0xffffff;
+                v++;
+                ang += 0x4000000;
+            }
+            Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)s.v, 0x82);
+        }
+    }
+    Ghw_SelectMaterial(g_ShaderMat5, 0x700000);
+    GTarget_SetTexture(g_ShaderTarget[2], 0);
+    GTarget_SetTexture(g_ShaderTarget[2], 1);
+    fcx = (float)cx;
+    v = s.v;
+    fcy = (float)cy;
+    for (k = 0, ang = 0; k <= 0x40; ang += 0x4000000) {
+        SinCos(ang, &sn, &cs);
+        v[0].diffuse = 0xff181820;
+        fc = cs * 2.384185791015625e-07f;
+        v[0].v0 = 0;
+        v[0].v1 = 0;
+        v[0].rhw = 1.0f;
+        v[0].z = 0.5f;
+        v[0].x = fc * rad[4] + fcx;
+        fs = sn * 2.384185791015625e-07f;
+        v[0].y = fcy - fs * rad[4];
+        u = k++ * 0.015625f;
+        v[0].u0 = u;
+        v[0].u1 = u;
+        v[1].z = 0.5f;
+        v[1].rhw = 1.0f;
+        v[1].diffuse = 0xff040408;
+        v[1].v0 = 1.0f;
+        v[1].v1 = 0;
+        v[1].x = fc * rad[6] + fcx;
+        v[1].y = fcy - fs * rad[6];
+        v[1].u0 = u;
+        v[1].u1 = u;
+        v += 2;
+    }
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)s.v, 0x82);
+    DrawScopeLens(h, cx, cy, 1.0f);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+    LightingOff();
+    *(PLACE *)cam.pos = g_CamPlace;
+    cam.width = g_Viewport.width;
+    cam.height = g_Viewport.height;
+    hh = (((int *)&g_Viewport)[5] - ((int *)&g_Viewport)[3]) >> 1;
+    cam.left = (g_Viewport.width >> 1) - hh;
+    cam.top = ((int *)&g_Viewport)[3];
+    cam.right = (g_Viewport.width >> 1) + hh;
+    cam.bottom = ((int *)&g_Viewport)[5];
+    cam.fov = (int)(1.0f / ClampZoom() * 7864320.0f);
+    SetCamera(g_Camera, &cam);
 }
 
 // 0x52ce00: not 0 when the view of the player is from behind him. Retail
