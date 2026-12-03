@@ -392,6 +392,121 @@ bool GFont::ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state)
     return true;
 }
 
+// 0x5aea60. The software draw of text into m_Buf (see BlendGlyph), once
+// for each page of the font: the lines (flag 1: centred on x; 2: ending
+// at x), the tags (see ParseTag; not with the flag 0x100), the tab stops
+// and the flags 0x10 (bold), 0x20 (italic) and 0x40 (underline). The state
+// at the end is kept and returned in state.
+// near: registers (retail keeps this in ebx) and the order of the copies.
+int GFont::DrawSoft(float x, float y, DWORD color, const unsigned char *text,
+                    DWORD flags, GTEXTSTATE *state)
+{
+    GTEXTSTATE init;
+    GTEXTSTATE st;
+    unsigned char line[256];
+    int size1[2];
+    int size2[2];
+    GGLYPH *g;
+    float left;
+    float top;
+    float nx;
+    float t;
+    unsigned char c;
+    int page, pos, n, len, i, ix, iy, k;
+    DWORD *p;
+
+    if (state) {
+        init = *state;
+    } else {
+        init.bold = 0;
+        init.color = color;
+        init.baseColor = color;
+        init.tab = m_Tab;
+        init.underline = 0;
+        init.italic = 0;
+        init.raw = 0;
+    }
+    if (flags & 0x100)
+        init.raw = 1;
+    if (flags & 0x10)
+        init.bold = 1;
+    if (flags & 0x20)
+        init.italic = 1;
+    if (flags & 0x40)
+        init.underline = 1;
+    left = x;
+    top = y;
+    for (page = 0; page < m_NumPages; page++) {
+        y = top;
+        st = init;
+        pos = 0;
+        line[0] = 0;
+        for (;;) {
+            n = 0;
+            while (text[pos] && text[pos] != '\n') {
+                if (text[pos] != '\r')
+                    line[n++] = text[pos];
+                pos++;
+            }
+            if (text[pos])
+                pos++;
+            else if (!n)
+                break;
+            line[n] = 0;
+            len = n;
+            if (flags & 1) {
+                GetTextSize(line, size1, 0);
+                x = left - size1[0] * 0.5f;
+            } else if (flags & 2) {
+                GetTextSize(line, size2, 0);
+                x = left - size2[0];
+            } else {
+                x = left;
+            }
+            for (i = 0; i < len; i++) {
+                c = line[i];
+                if (c == '<') {
+                    if (!st.raw && ParseTag(line, &i, &st))
+                        continue;
+                } else if (c == '\t') {
+                    if (st.tab > 0) {
+                        for (t = left; t <= x; t += st.tab)
+                            ;
+                        x = t;
+                        continue;
+                    }
+                    c = ' ';
+                } else if (c < 0x20 || c == 0x7f || c == 0x80 || c == 0x81) {
+                    continue;
+                }
+                g = &m_Glyphs[c - 32];
+                k = m_Spacing - 1;
+                nx = (float)floor(k + (g->u1 - g->u0) * 256.0f + x + 0.5f);
+                if (g->page == page) {
+                    iy = (int)y;
+                    ix = (int)x;
+                    BlendGlyph(ix, iy, st.color, g);
+                    if (st.bold)
+                        BlendGlyph(ix + 1, iy, st.color, g);
+                    if (st.underline) {
+                        k = (int)((g->u1 - g->u0) * 256.0f);
+                        p = m_Buf + (iy - (int)((g->v1 - g->v0) * -256.0f)) * m_Pitch + ix;
+                        for (; k > 0; k--)
+                            *p++ = st.color;
+                    }
+                }
+                x = nx;
+            }
+            y += (m_Glyphs[0].v1 - m_Glyphs[0].v0) * 256.0f;
+        }
+    }
+    m_LastColor = st.color;
+    m_State = st;
+    if (state)
+        *state = st;
+    return 0;
+}
+
 // 0x5aee60. The software draw of one glyph into m_Buf (m_Pitch pixels a
 // row) from the copy of its page: the alpha of the glyph blends the
 // colour (multiplied by the glyph) with the pixels there.

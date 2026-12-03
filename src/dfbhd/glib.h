@@ -544,8 +544,8 @@ public:
     int m_KeepCopy;             // +0x12f0
     DWORD *m_Buf;               // +0x12f4: the target of the software draw
     int m_Pitch;                // +0x12f8
-    GTEXTSTATE m_State;         // +0x12fc
-    int m_130c;                 // +0x130c
+    DWORD m_LastColor;          // +0x12fc: the colour at the end of the last draw
+    GTEXTSTATE m_State;         // +0x1300: the state at the end of the last draw
     GFont *m_pNext;             // +0x1310
 
     GFont();                                                    // 0x5acf70
@@ -561,6 +561,8 @@ public:
     bool ParseTag(const unsigned char *text, int *pos, GTEXTSTATE *state);   // 0x5add50
     int Draw(float x, float y, DWORD color, const unsigned char *text, float sx,
               float sy, DWORD flags, float z, GTEXTSTATE *state); // 0x5adfc0
+    int DrawSoft(float x, float y, DWORD color, const unsigned char *text,
+                 DWORD flags, GTEXTSTATE *state);               // 0x5aea60
     void BlendGlyph(int x, int y, DWORD color, GGLYPH *g);     // 0x5aee60: software draw
     void Restore() {}
 };
