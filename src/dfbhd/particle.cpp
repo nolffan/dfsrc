@@ -1544,6 +1544,38 @@ struct PTLDVEC {
     ~PTLDVEC() {}
 };
 
+extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
+
+// 0x555360: the first pass of the draw: an emitter with particles whose
+// bounds are seen goes into the list of the sorted pass (pool0).
+// near: retail calls PtlArray::Reserve (0x553230) in the inline At; here
+// it is inlined (the inline budget).
+void _PtlEmitter::Draw(int pass)
+{
+    PSPHERE s;
+    PTLSORTITEM *item;
+    _ParticleManager *m;
+
+    if (pass || unknownf8 <= 0)
+        return;
+    ((PTLBOX *)&unknownd4)->Sphere(&s);
+    if (s.radius == 0.0f)
+        s.radius = 0.01f;
+    if (!SphereVisible(&s))
+        return;
+    m = mgr;
+    item = (PTLSORTITEM *)m->pool0.At(m->unknown18);
+    if (!item)
+        return;
+    item->unknown00 = (int)this;
+    item->unknown04 = 0;
+    PTLBOX box = *(PTLBOX *)&unknownd4;
+    box.Sphere((PSPHERE *)&item->pos);
+    m->unknown18++;
+    GetInfo(&pass, 0, 0, 0);
+    m->unknown78 += pass + 1;
+}
+
 // 0x555500: the depths of the particles in the view, to the elements start..
 // of out (stride bytes apart); returns their number.
 // near: in the first inline Reserve retail loads this again between the
