@@ -557,6 +557,396 @@ void MoveRounds(void)
     }
 }
 
+extern "C" {
+int TerrainRay(VECTOR *a, VECTOR *dir, int len);             // 0x543320 (tiles.cpp)
+int Unknown543350(VECTOR *a, VECTOR *b, VECTOR *out);        // 0x543350 (tiles.cpp)
+int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
+int RayWorld(HITRAY2 *ray, int dist);                        // 0x48f1f0 (rounds.cpp)
+void MoveObjectEffect(OBJECT *obj);                          // 0x55ccf0 (ptlfiles.cpp)
+void MoveLight(int id, VECTOR *pos);                         // 0x50cd30 (lights.cpp)
+}
+extern int g_NumAmmoDefs;                                    // 0x683eec (ammodef.cpp)
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_9f2200;                                         // 0x9f2200 (menus.cpp: the fat bullets)
+struct SERVER;
+extern SERVER *g_Server;                                     // 0x9ed600 (server.cpp)
+
+// The length of (x, y, z) with the float unit (rounded by the FPU).
+#pragma warning(disable: 4035)
+inline int FloatLength(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// The length of (x, y, z) in 16.16 with a 64-bit sum of the squares.
+inline int FixedLength64(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+        mov x, eax
+        fild x
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+#pragma warning(default: 4035)
+
+// The count down of the time of a round (OBJECT+0x218) to 0.
+#define COUNTDOWN(r) { \
+    if ((r)->delay > 1) \
+        (r)->delay--; \
+    else if ((r)->delay == 1) \
+        (r)->delay = 0; \
+}
+
+// The point of the ray at t.
+#define RAYPOINT(t) { \
+    x = FixedMul(t, dir.x) + ray.start.x; \
+    y = FixedMul(t, dir.y) + ray.start.y; \
+    z = FixedMul(t, dir.z) + ray.start.z; \
+}
+
+// 0x491b00: the move of the round r in one frame: a round without an
+// ammunition or out of time ends; the flags of +0xd8: 0x4000 a mark and the
+// effect 4 at its place, 0x8000 it moves with its function (+0x224), 2 it
+// waits for its time (the effect 5 with 0x100000). Else the ray of its
+// velocity is tested against the water (kind 0), the vehicles (1), the
+// static things (2), the objects (3) and the ground (4); the nearest hit is
+// handled, the effect and the light move with it, the listener hears it
+// pass, and gravity (less in the water) and the drag change its velocity.
+// near: 280 bytes less (our compiler merges two of the seven inlined copies
+// of EndRound).
+void MoveRound(OBJECT *r)
+{
+    AMMODEF *a;
+    void (*fn)(OBJECT *);
+    unsigned int f;
+    int len;
+    int inv;
+    int t;
+    int kind;
+    int flag;
+    int x, y, z;
+    int d, dz;
+    int h;
+    OBJECT *s;
+    VECTOR *vel;
+    VECTOR *pos;
+    VECTOR dir;
+    VECTOR w;
+    IMPACT e;
+    PARTICLE pt;
+    HITRAY2 ray;
+    HITRAY2 hit;
+
+    if (r->wantspeed < 0 || r->wantspeed > g_NumAmmoDefs) {
+        EndRound(r);
+        return;
+    }
+    if (r->delay < 1) {
+        EndRound(r);
+        return;
+    }
+    a = &g_AmmoDefs[r->wantspeed];
+    r->partmask >>= 1;
+    if (FIELD(r, 0xd8, int) & 0x4000) {
+        if (FIELD(a, 0x38, short)) {
+            AddHole2((OBJECT *)a, &r->place, FIELD(r, 0x134, int), 0, FIELD(r, 0x15e, short), 0, 0, 0);
+            e.pos.x = r->pos.x;
+            e.pos.y = r->pos.y;
+            e.pos.z = r->pos.z;
+            e.unknown00 = 0;
+            e.unknown04 = 0;
+            e.flags = 0xc0000200;
+            e.unknown18 = (int)r;
+            AmmoEffect(a, 4, &e);
+            EndRound(r);
+        }
+        EndRound(r);
+        return;
+    }
+    fn = (void (*)(OBJECT *))r->func224;
+    if (FIELD(r, 0xd8, int) & 0x8000) {
+        if (fn && (void *)fn != (void *)Nothing) {
+            fn(r);
+            FindObjectPlane(r);
+        }
+        if (!(FIELD(r, 0xd8, int) & 0x10000))
+            COUNTDOWN(r);
+        if (!a->unknown80)
+            return;
+        if (r->effect || !r->delay) {
+            if (a->unknown80)
+                MoveObjectEffect(r);
+            return;
+        }
+        memset(&pt, 0, sizeof(pt));
+        pt.pos.x = r->pos.x;
+        pt.pos.y = r->pos.y;
+        pt.pos.z = r->pos.z;
+        pt.dir.x = r->vel.x;
+        pt.dir.y = r->vel.y;
+        pt.dir.z = r->vel.z;
+        pt.type = 1;
+        pt.target = r;
+        pt.particle = a->unknown80;
+        FIELD(r, 0x230, int) = SpawnParticle(&pt, 0);
+        return;
+    }
+    if (fn && (void *)fn != (void *)Nothing)
+        fn(r);
+    f = FIELD(r, 0xd8, int);
+    if (f & 2) {
+        COUNTDOWN(r);
+        if (r->delay > 10)
+            return;
+        if (!(f & 0x100000))
+            return;
+        e.pos.x = r->pos.x;
+        e.pos.y = r->pos.y;
+        e.pos.z = r->pos.z;
+        e.unknown00 = 0;
+        e.unknown04 = 0;
+        e.flags = 0xc0000200;
+        e.unknown18 = (int)r;
+        AmmoEffect(a, 5, &e);
+        FindObjectPlane(r);
+        EndRound(r);
+        return;
+    }
+    if (!(f & 0x200) && r->pos.z <= -0x10001) {
+        EndRound(r);
+        return;
+    }
+    vel = &r->vel;
+    len = FloatLength(r->vel.x, r->vel.y, r->vel.z);
+    if (r->pos.z < g_Sky.water && len < 0x4000) {
+        r->delay = 0;
+        r->used = 0;
+    }
+    if (!len) {
+        r->vel.z -= 0xa7;
+        COUNTDOWN(r);
+        return;
+    }
+    inv = FixedDiv(0x10000, len);
+    dir.x = FixedMul(vel->x, inv);
+    dir.y = FixedMul(r->vel.y, inv);
+    dir.z = FixedMul(r->vel.z, inv);
+    memset(&ray, 0, sizeof(ray));
+    memset(&hit, 0, sizeof(hit));
+    pos = &r->pos;
+    ray.start.x = pos->x;
+    ray.start.y = r->pos.y;
+    ray.start.z = r->pos.z;
+    ray.end.x = vel->x + pos->x;
+    ray.end.y = r->pos.y + r->vel.y;
+    ray.end.z = r->vel.z + r->pos.z;
+    ray.dir = dir;
+    ray.len = len;
+    ray.unknown28 = a->unknown00;
+    f = FIELD(r, 0xd8, int);
+    if (!(f & 0x10)) {
+        s = FIELD(r, 0x134, OBJECT *);
+        ray.from = s;
+        if (s && s->attached) {
+            ray.fromholder = FIELD(r, 0x134, OBJECT *)->attached->carrier;
+            ray.to = s->attached;
+        }
+    } else
+        ray.from = 0;
+    ray.toholder = r->partner;
+    ray.unknown54 = 0;
+    ray.unknown58 = 0;
+    if (ray.end.z < -0x3e800000) {
+        EndRound(r);
+        return;
+    }
+    t = len;
+    flag = 0;
+    if (ray.start.x < ray.end.x) {
+        ray.min.x = ray.start.x;
+        ray.max.x = ray.end.x;
+    } else {
+        ray.min.x = ray.end.x;
+        ray.max.x = ray.start.x;
+    }
+    if (ray.start.y < ray.end.y) {
+        ray.min.y = ray.start.y;
+        ray.max.y = ray.end.y;
+    } else {
+        ray.min.y = ray.end.y;
+        ray.max.y = ray.start.y;
+    }
+    if (ray.start.z < ray.end.z) {
+        ray.min.z = ray.start.z;
+        ray.max.z = ray.end.z;
+    } else {
+        ray.min.z = ray.end.z;
+        ray.max.z = ray.start.z;
+    }
+    kind = -1;
+    if (!(f & 0x200) && !(r->flags & 0x10)) {
+        h = TerrainRay(pos, &dir, len);
+        if (h == 1) {
+            if (Unknown543350(&ray.start, &ray.end, &w) != 1) {
+                d = FixedLength64(w.x - ray.start.x, w.y - ray.start.y, w.z - ray.start.z);
+                t = d << 8;
+                if (t > ray.len) {
+                    h = GroundHeight(ray.end.x, ray.end.y);
+                    if (ray.end.z < h) {
+                        dz = abs(ray.start.z - ray.end.z);
+                        if (dz < 0x199a) {
+                            t = len;
+                            kind = 0;
+                            goto water;
+                        }
+                        d = abs(h - ray.start.z);
+                        d = FixedDiv(d, dz);
+                        t = FixedMul(ray.len, d);
+                    }
+                }
+                kind = 0;
+            }
+        } else
+            t = -h;
+    }
+water:
+    if (g_Sky.water) {
+        if (ray.start.z > g_Sky.water && ray.end.z < g_Sky.water) {
+            d = ray.start.z - g_Sky.water;
+            ray.t = -FixedDiv(d, ray.dir.z);
+            if (ray.t < t) {
+                kind = 4;
+                t = ray.t;
+            }
+        } else if (ray.start.z < g_Sky.water && ray.end.z > g_Sky.water) {
+            d = g_Sky.water - ray.start.z;
+            ray.t = -FixedDiv(d, ray.dir.z);
+            if (ray.t < t) {
+                kind = 4;
+                t = ray.t;
+            }
+        }
+    }
+    if (!RayModels(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < t) {
+        kind = 1;
+        hit = ray;
+        t = ray.t;
+    }
+    if (!RayModels(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < t) {
+        kind = 2;
+        hit = ray;
+        t = ray.t;
+    }
+    d = r->unknown164;
+    if (g_Multiplayer && g_Replay && g_9f2200 && (s = FIELD(r, 0x134, OBJECT *)) != 0 && (s->flags & 1)
+        && s != FIELD(FIELD(g_Server, 4, char *), 0x18, OBJECT *) && d < 0x1999)
+        d = 0x1999;
+    if (!RayWorld(&ray, d) && ray.t < t) {
+        kind = 3;
+        hit = ray;
+        t = ray.t;
+    } else if (kind == -1) {
+        x = ray.end.x;
+        y = ray.end.y;
+        z = ray.end.z;
+        goto moved;
+    }
+    t -= 0x800;
+    RAYPOINT(t);
+    hit.unknown5c[0] = r->yaw;
+    hit.unknown5c[1] = r->pitch;
+    hit.unknown5c[2] = vel->x;
+    hit.unknown5c[3] = r->vel.y;
+    hit.unknown5c[4] = r->vel.z;
+    switch (kind) {
+    case 0:
+        RoundHitWater(r, x, y, z);
+        t += 0x1000;
+        RAYPOINT(t);
+        break;
+    case 1:
+    case 2:
+        RoundHitThing(r, x, y, z, kind, (char *)&hit, &flag, (int *)&dir);
+        t += 0x1000;
+        RAYPOINT(t);
+        break;
+    case 3:
+        RoundHitObject(r, x, y, z, (char *)&hit, (char *)&ray, &flag);
+        t += 0x1000 + g_Objects[hit.index].radius;
+        RAYPOINT(t);
+        break;
+    case 4:
+        RoundHitGround(r, x, y, z, &dir);
+        t += 0x1000;
+        RAYPOINT(t);
+        break;
+    }
+moved:
+    if (a->unknown80) {
+        if (!r->effect && r->delay) {
+            memset(&pt, 0, sizeof(pt));
+            pt.pos.x = pos->x;
+            pt.pos.y = pos->y;
+            pt.pos.z = pos->z;
+            pt.dir.x = vel->x;
+            pt.dir.y = vel->y;
+            pt.dir.z = vel->z;
+            pt.type = 1;
+            pt.particle = a->unknown80;
+            pt.target = r;
+            FIELD(r, 0x230, int) = SpawnParticle(&pt, 0);
+        } else if (a->unknown80)
+            MoveObjectEffect(r);
+    }
+    if (!(FIELD(r, 0xd8, int) & 0x980000)
+        && (abs(ray.start.x - g_Listener.x) < a->unknown9c || abs(x - g_Listener.x) < a->unknown9c)
+        && (abs(ray.start.y - g_Listener.y) < a->unknown9c || abs(y - g_Listener.y) < a->unknown9c))
+        RoundPassBy((char *)&ray, r);
+    FIELD(r, 0x54, PLACE) = r->place;
+    pos->x = x;
+    r->pos.y = y;
+    r->pos.z = z;
+    if ((void *)r->func224 == (void *)Nothing || !r->func224) {
+        if (!(FIELD(r, 0xd8, int) & 0x400)) {
+            if (!(FIELD(r, 0xd8, int) & 0x100000) || z > g_Sky.water)
+                r->vel.z -= 0xa7;
+            else
+                r->vel.z -= 0x14;
+        }
+        RoundDrag(r);
+    }
+    COUNTDOWN(r);
+    MoveLight(FIELD(r, 0x158, short), pos);
+}
+
 // 0x492970: the next round of the ring of 512; a round that is in use
 // is removed, except one with the flag 0x10000000 (OBJECT+0xd8). Its number
 // is g_RoundId, or a new one of the slot of the player.
