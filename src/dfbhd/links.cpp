@@ -212,3 +212,123 @@ int CLINKS::Resize2(int n)
         count2 = n;
     return 0;
 }
+
+extern "C" {
+// server.h declares the four flags as char; retail pushes the whole counts.
+int BuildObjFlags(char *buf, int size, OBJECT *obj, int a, int b, int c, int d); // 0x49f920 (server.cpp)
+int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
+// server.h declares two arguments; retail gives three (0x4c5a46).
+void ServerSetSide(OBJECT *obj, int side, int a);            // 0x4b1920
+void UnitScore(OBJECT *obj, int a);                          // 0x4b1a00 (server.h: OBJECT *)
+void ServerFlagEvent(OBJECT *flag, int how, int a);          // 0x4afd70 (server.h: OBJECT *)
+void ServerFlagCaptured(OBJECT *flag, int a);                // 0x4afe00 (server.h: OBJECT *)
+}
+// The message of the server (server.h's MSGBUF).
+struct LINKMSG {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+extern LINKMSG g_ServerMsg;                                  // 0x9e47b0 (server.cpp)
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+extern "C" unsigned int g_Unknown9f22a8;                     // 0x9f22a8: the frames of a capture (not defined yet)
+
+// 0x4c5890: the frame of the zones of the flags (the server): the second
+// list holds the objects that a side captures (key, side, count to
+// limit); the first one, the objects and the sides in their zones in
+// this frame. A capture that goes to its limit changes the side of the
+// object. A retail bug: without a capture time (0x9f22a8) the capture
+// gives the value of a stale entry of the second list (l2) to
+// ServerFlagCaptured.
+// near: registers and stack slots (retail keeps the index of the second
+// list beside its offset).
+void CLINKS::Update(void)
+{
+    LINK2 *l2;
+    int i;
+    OBJECT *obj;
+    int b;
+    int side;
+    LINK *link;
+    unsigned int limit;
+    int value;
+    int changed;
+
+    for (i = 0; i < count2;) {
+        l2 = &links2[i];
+        obj = (OBJECT *)l2->key;
+        b = l2->b;
+        side = obj->side;
+        link = FindOther((int)obj, b);
+        if (link) {
+            l2->b = link->b;
+            l2->count = 0;
+            g_SendFlags = 4;
+            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, link->b, 0, 0);
+            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            i++;
+            continue;
+        }
+        if (++l2->count < l2->limit) {
+            g_SendFlags = 4;
+            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            Remove((int)obj);
+            i++;
+        } else {
+            g_SendFlags = 4;
+            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            ServerSetSide(obj, b, l2->unknown10);
+            UnitScore(obj, l2->unknown10);
+            ServerFlagCaptured(obj, l2->unknown10);
+            Remove((int)obj);
+            Remove2((int)obj);
+        }
+    }
+    while (count) {
+        link = links;
+        obj = (OBJECT *)link->a;
+        b = link->b;
+        side = obj->side;
+        if (Find((int)obj, side)) {
+            Remove((int)obj);
+            continue;
+        }
+        if (!FindOther((int)obj, b)) {
+            if (g_Unknown9f22a8) {
+                if (obj->side)
+                    ServerSetSide(obj, 0, link->value);
+                UnitScore(obj, link->value);
+                l2 = Find2((int)obj);
+                if (l2) {
+                    value = link->value;
+                    if (l2->unknown10 != value) {
+                        changed = 1;
+                        l2->unknown10 = value;
+                    } else
+                        changed = 0;
+                } else {
+                    value = link->value;
+                    limit = g_Unknown9f22a8;
+                    l2 = Add2((int)obj, b, limit, value);
+                    changed = 1;
+                }
+                if (l2 && changed) {
+                    g_SendFlags = 4;
+                    g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+                    ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+                    ServerFlagEvent(obj, b, l2->unknown10);
+                }
+            } else {
+                if (obj->side) {
+                    ServerSetSide(obj, 0, link->value);
+                    UnitScore(obj, link->value);
+                }
+                ServerSetSide(obj, b, link->value);
+                UnitScore(obj, link->value);
+                ServerFlagCaptured(obj, l2->unknown10);
+            }
+        }
+        Remove((int)obj);
+    }
+}
