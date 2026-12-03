@@ -1575,3 +1575,592 @@ int HudProject(VECTOR *v)
     v->y = (g_HudCenterY - FixedMul(v->z, s)) >> 16;
     return clipped;
 }
+
+// The places of the items of the HUD (hudpos.def) that no other function
+// of the HUD reads yet; the names come from the keys of the file.
+struct HUDLDO {
+    int x;                                      // +0x00
+    int y;                                      // +0x04
+    int w;                                      // +0x08
+};
+int g_TargetCamBox[4];                                       // 0xbf6988: x1, x2, y1, y2
+int g_LModeX;                                                // 0xbf69b8
+int g_LModeY;                                                // 0xbf69bc
+int g_FarpInfoX;                                             // 0xbf69c0
+int g_FarpInfoY;                                             // 0xbf69c4
+int g_TModeX;                                                // 0xbf69c8
+int g_TModeY;                                                // 0xbf69cc
+int g_BayX;                                                  // 0xbf69d8
+int g_BayY;                                                  // 0xbf69dc
+int g_GearX;                                                 // 0xbf69e0
+int g_GearY;                                                 // 0xbf69e4
+int g_TargetsX;                                              // 0xbf69e8
+int g_TargetsY;                                              // 0xbf69ec
+int g_AglRadius;                                             // 0xbf69f8
+int g_AglTLX;                                                // 0xbf69fc
+int g_AglBRX;                                                // 0xbf6a00
+int g_AglY;                                                  // 0xbf6a04
+int g_AglLen;                                                // 0xbf6a08
+int g_RocLen;                                                // 0xbf6a0c
+int g_VvR;                                                   // 0xbf6a10
+int g_VvX;                                                   // 0xbf6a14
+int g_VvY;                                                   // 0xbf6a18
+int g_VvLen;                                                 // 0xbf6a1c
+int g_LandX;                                                 // 0xbf6a20
+int g_LandY;                                                 // 0xbf6a24
+int g_LandWidth;                                             // 0xbf6a28
+int g_FlagCarrierX;                                          // 0xbf6a48
+int g_FlagCarrierY;                                          // 0xbf6a4c
+int g_HudCtr;                                                // 0xbf6a50
+int g_HdtY1;                                                 // 0xbf6a54
+int g_HdtY2;                                                 // 0xbf6a58
+int g_HudWpc;                                                // 0xbf6a5c
+int g_HdtFov;                                                // 0xbf6a60
+int g_HudTi;                                                 // 0xbf6a64
+int g_HudTiTY;                                               // 0xbf6a68
+int g_HudTiBY;                                               // 0xbf6a6c
+int g_GsXPos;                                                // 0xbf6a70
+int g_GsYPos;                                                // 0xbf6a74
+int g_TargetNameX;                                           // 0xbf6a78
+int g_TargetNameY;                                           // 0xbf6a7c
+int g_StateDX;                                               // 0xbf6a98
+int g_StateDY;                                               // 0xbf6a9c
+HUDLDO g_Ldo[6];                                             // 0xbf6ac8: ldo_cannon, _hydra, _stinger, _hellfire, _artillery, _flares
+int g_LdoEfamsEmptyX;                                        // 0xbf6b10
+int g_LdoEfamsEmptyY;                                        // 0xbf6b14
+int g_StatePlateX[8];                                        // 0xbf6c68
+int g_StatePlateY[8];                                        // 0xbf6c88
+extern int g_IconAlphaMin;                                   // 0xbf69ac (hudmisc.cpp)
+extern int g_IconAlphaMax;                                   // 0xbf69b0 (hudmisc.cpp)
+extern int g_IconFade;                                       // 0xbf69b4 (hudmisc.cpp)
+extern int g_FadeLines1X;                                    // 0xbf6a88 (hudmisc.cpp)
+extern int g_FadeLines1Y;                                    // 0xbf6a8c (hudmisc.cpp)
+extern int g_FadeLines2X;                                    // 0xbf6a90 (hudmisc.cpp)
+extern int g_FadeLines2Y;                                    // 0xbf6a94 (hudmisc.cpp)
+extern int g_HudBaseX;                                       // 0xbf6aa0 (hudmisc.cpp)
+extern int g_HudBaseY;                                       // 0xbf6aa4 (hudmisc.cpp)
+extern RECT g_HealthBar;                                     // 0xbf6aa8 (hudmisc.cpp)
+extern RECT g_ChargeBar;                                     // 0xbf6ab8 (hudmisc.cpp)
+extern int g_TeamTextX;                                      // 0xbf6b18 (hudmisc.cpp)
+extern int g_TeamTextY;                                      // 0xbf6b1c (hudmisc.cpp)
+extern DWORD g_StanceColors[3];                              // 0xbf6ca8 (hudmisc.cpp)
+extern int g_StanceX;                                        // 0xbf6cb4 (hudmisc.cpp)
+extern int g_StanceY;                                        // 0xbf6cb8 (hudmisc.cpp)
+extern int g_HelpKeyTexX;                                    // 0xbf6cc4 (hudmisc.cpp)
+extern int g_HelpKeyTexY;                                    // 0xbf6cc8 (hudmisc.cpp)
+extern int g_HelpKeyX;                                       // 0xbf6ccc (hudmisc.cpp)
+extern int g_HelpKeyY;                                       // 0xbf6cd0 (hudmisc.cpp)
+extern int g_StanceDX[5];                                    // 0xbf6cd4 (hudmisc.cpp)
+extern int g_StanceDY[5];                                    // 0xbf6ce8 (hudmisc.cpp)
+extern int g_IconX;                                          // 0xbf6ea8 (hudmisc.cpp)
+extern int g_IconY;                                          // 0xbf6eac (hudmisc.cpp)
+
+// 0x504230: a line of hudpos.def: the places of the items of the HUD, the
+// pictures of the stances and of the state plates, the colours of the
+// stances, and (HUDDECLUT_*) the masks of the game types that show an item.
+// The return value is always 0 (the parse does not stop).
+int ParseHudPos(TOKENS *tokens, int line)
+{
+    int i;
+    int m;
+
+    if (!tokens)
+        return 0;
+    if (!_stricmp(tokens->token[0], "HUDSPINMAPX1"))
+        g_HitBox[0] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSPINMAPX2"))
+        g_HitBox[1] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSPINMAPY1"))
+        g_HitBox[2] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSPINMAPY2"))
+        g_HitBox[3] = (int)atof(tokens->token[1]);
+
+    if (!_stricmp(tokens->token[0], "HUDTARGETCAMX1"))
+        g_TargetCamBox[0] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTARGETCAMX2"))
+        g_TargetCamBox[1] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTARGETCAMY1"))
+        g_TargetCamBox[2] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTARGETCAMY2"))
+        g_TargetCamBox[3] = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDCHLINE"))
+        g_HudTargetSize = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDWIPX")) {
+        g_WeaponNameX = (int)atof(tokens->token[1]);
+        g_WeaponNameY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "AMMOCOUNTX"))
+        g_AmmoTextX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "AMMOCOUNTY"))
+        g_AmmoTextY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTMODEX"))
+        g_TModeX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTMODEY"))
+        g_TModeY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDLMODEX"))
+        g_LModeX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDLMODEY"))
+        g_LModeY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTIMECLOCK")) {
+        g_ReplayTextX = (int)atof(tokens->token[1]);
+        g_ReplayTextY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDBayX"))
+        g_BayX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDBayY"))
+        g_BayY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDGearX"))
+        g_GearX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDGearY"))
+        g_GearY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTargetsX"))
+        g_TargetsX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTargetsY"))
+        g_TargetsY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDAGLRADIUS"))
+        g_AglRadius = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDAGLTLX"))
+        g_AglTLX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDAGLBRX"))
+        g_AglBRX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDAGLY"))
+        g_AglY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDAGLLEN"))
+        g_AglLen = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDROCLEN"))
+        g_RocLen = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDVVR"))
+        g_VvR = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDVVX"))
+        g_VvX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDVVY"))
+        g_VvY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDVVLEN"))
+        g_VvLen = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDLANDWIDTH"))
+        g_LandWidth = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDLANDX"))
+        g_LandX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDLANDY"))
+        g_LandY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDWPDX"))
+        g_WaypointTextX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDWPDY"))
+        g_WaypointTextY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDFARPINFOX"))
+        g_FarpInfoX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDFARPINFOY"))
+        g_FarpInfoY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "1STPTARGETNAMEX"))
+        g_TargetNameX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "1STPTARGETNAMEY"))
+        g_TargetNameY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTITLEX"))
+        g_HudTitleX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTITLEY"))
+        g_HudTitleY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPINGX"))
+        g_MsTextX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPINGY"))
+        g_MsTextY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPINGRIGHT"))
+        g_MsTextCentred = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDFLAGCARRIER")) {
+        g_FlagCarrierX = (int)atof(tokens->token[1]);
+        g_FlagCarrierY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDCTR"))
+        g_HudCtr = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHDTY1"))
+        g_HdtY1 = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHDTY2"))
+        g_HdtY2 = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHDTFOV"))
+        g_HdtFov = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDWPC"))
+        g_HudWpc = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTI"))
+        g_HudTi = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTITY"))
+        g_HudTiTY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDTIBY"))
+        g_HudTiBY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDGSXPOS"))
+        g_GsXPos = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDGSYPOS"))
+        g_GsYPos = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "basealphavalue"))
+        g_IconAlphaMin = (int)(atof(tokens->token[1]) * 0.01 * 255);
+    else if (!_stricmp(tokens->token[0], "highalphavalue"))
+        g_IconAlphaMax = (int)(atof(tokens->token[1]) * 0.01 * 255);
+    else if (!_stricmp(tokens->token[0], "alphafadetime"))
+        g_IconFade = (int)(atof(tokens->token[1]) * 62);
+    else if (!_stricmp(tokens->token[0], "mapcoords")) {
+        g_GridRefX = (int)atof(tokens->token[1]);
+        g_GridRefY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDCLIPDX"))
+        g_HudBaseX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDCLIPDY"))
+        g_HudBaseY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDWPNICON")) {
+        g_IconX = (int)atof(tokens->token[1]);
+        g_IconY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDCHATTEXT")) {
+        g_FadeLines1X = (int)atof(tokens->token[1]);
+        g_FadeLines1Y = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDSYSTEXT")) {
+        g_FadeLines2X = (int)atof(tokens->token[1]);
+        g_FadeLines2Y = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDSTANCE")) {
+        i = (int)atof(tokens->token[1]);
+        g_StanceDX[i] = (int)atof(tokens->token[2]);
+        g_StanceDY[i] = (int)atof(tokens->token[3]);
+        strcpy(g_StanceNames[i], tokens->token[4]);
+    } else if (!_stricmp(tokens->token[0], "HUDSTANCEPOS")) {
+        g_StanceX = (int)atof(tokens->token[1]);
+        g_StanceY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "cargopos")) {
+        g_CarryX = (int)atof(tokens->token[1]);
+        g_CarryY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "roomtktxtpos")) {
+        g_HelpKeyX = (int)atof(tokens->token[1]);
+        g_HelpKeyY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "roomtkpos")) {
+        g_HelpKeyTexX = (int)atof(tokens->token[1]);
+        g_HelpKeyTexY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "stancecolor_good")) {
+        g_StanceColors[0] = (int)atof(tokens->token[1]) << 16;
+        g_StanceColors[0] |= (int)atof(tokens->token[2]) << 8;
+        g_StanceColors[0] |= (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "stancecolor_middle")) {
+        g_StanceColors[1] = (int)atof(tokens->token[1]) << 16;
+        g_StanceColors[1] |= (int)atof(tokens->token[2]) << 8;
+        g_StanceColors[1] |= (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "stancecolor_bad")) {
+        g_StanceColors[2] = (int)atof(tokens->token[1]) << 16;
+        g_StanceColors[2] |= (int)atof(tokens->token[2]) << 8;
+        g_StanceColors[2] |= (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "AHZFRONT"))
+        strcpy(g_HudTexName9, tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "AHZBACK"))
+        strcpy(g_HudTexName10, tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSCOPERANGEXY")) {
+        g_ScopeDistPos.x = (int)atof(tokens->token[1]);
+        g_ScopeDistPos.y = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDBINOCSRANGEXY")) {
+        g_DistTextX = (int)atof(tokens->token[1]);
+        g_DistTextY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDSCOPEZEROXY")) {
+        g_ScopeZeroPos.x = (int)atof(tokens->token[1]);
+        g_ScopeZeroPos.y = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDSCOPEMAGXY")) {
+        g_ScopeMagPos.x = (int)atof(tokens->token[1]);
+        g_ScopeMagPos.y = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDTEAMXY")) {
+        g_TeamTextX = (int)atof(tokens->token[1]);
+        g_TeamTextY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDHLTHX"))
+        g_HealthBar.left = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHLTHY"))
+        g_HealthBar.top = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHLTHXS"))
+        g_HealthBar.right = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDHLTHYS"))
+        g_HealthBar.bottom = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPWRX"))
+        g_ChargeBar.left = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPWRY"))
+        g_ChargeBar.top = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPWRXS"))
+        g_ChargeBar.right = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDPWRYS"))
+        g_ChargeBar.bottom = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSTATEDX"))
+        g_StateDX = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "HUDSTATEDY"))
+        g_StateDY = (int)atof(tokens->token[1]);
+    else if (!_stricmp(tokens->token[0], "Stateplate")) {
+        i = (int)atof(tokens->token[1]);
+        g_StatePlateX[i] = (int)atof(tokens->token[2]);
+        g_StatePlateY[i] = (int)atof(tokens->token[3]);
+        strcpy(g_HudTexNames[i], tokens->token[4]);
+    } else if (!_stricmp(tokens->token[0], "ldo_cannon")) {
+        g_Ldo[0].x = (int)atof(tokens->token[1]);
+        g_Ldo[0].w = (int)atof(tokens->token[2]);
+        g_Ldo[0].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_hydra")) {
+        g_Ldo[1].x = (int)atof(tokens->token[1]);
+        g_Ldo[1].w = (int)atof(tokens->token[2]);
+        g_Ldo[1].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_stinger")) {
+        g_Ldo[2].x = (int)atof(tokens->token[1]);
+        g_Ldo[2].w = (int)atof(tokens->token[2]);
+        g_Ldo[2].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_hellfire")) {
+        g_Ldo[3].x = (int)atof(tokens->token[1]);
+        g_Ldo[3].w = (int)atof(tokens->token[2]);
+        g_Ldo[3].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_artillery")) {
+        g_Ldo[4].x = (int)atof(tokens->token[1]);
+        g_Ldo[4].w = (int)atof(tokens->token[2]);
+        g_Ldo[4].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_flares")) {
+        g_Ldo[5].x = (int)atof(tokens->token[1]);
+        g_Ldo[5].w = (int)atof(tokens->token[2]);
+        g_Ldo[5].y = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ldo_efamsempty")) {
+        g_LdoEfamsEmptyX = (int)atof(tokens->token[1]);
+        g_LdoEfamsEmptyY = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_MSNTITLE")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[0] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_FARPINFO")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[1] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_WAYPOINT")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[2] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_ALTGRP")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[3] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_SPEED")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[4] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_TMODE")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[5] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_CKPTCOND")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[6] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_DMGBAR")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[7] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_PWRBAR")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[21] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_CLOCK")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[22] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_WPNGRP")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[8] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_CFGDISP")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[9] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_TRQIND")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[10] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_CTAPE")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[11] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_LOLLIS")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[12] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_HOLEINGRND")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[13] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_XHAIRS")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[14] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_VELVECT")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[15] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_FARPIND")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[16] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_TARGDMGDISP")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[17] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_SPINMAP")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[18] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_TRGTCNT")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[19] = m;
+    } else if (!_stricmp(tokens->token[0], "HUDDECLUT_TEAMID")) {
+        m = 0;
+        if (atof(tokens->token[1]) != 0.0)
+            m = 1;
+        if (atof(tokens->token[2]) != 0.0)
+            m |= 2;
+        if (atof(tokens->token[3]) != 0.0)
+            m |= 4;
+        if (atof(tokens->token[4]) != 0.0)
+            m |= 8;
+        g_HudItemMask[20] = m;
+    }
+    return 0;
+}
