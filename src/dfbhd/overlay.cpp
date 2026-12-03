@@ -251,7 +251,7 @@ void ChatSend5(char *text)
             ShowText(text, g_TeamColor, 0x3a2);
             return;
         }
-        if (!g_ReplayLevelOn) {
+        if (!g_9f2194) {
             sprintf(buf, "%s: %s", (char *)g_PlayerState.player + 0xc8, text);
             g_Msg.len = BuildCharText(g_Msg.data, 0x400, 5, buf);
             NetSend(11, 1, 0x50, g_Msg.data, g_Msg.len);
@@ -304,7 +304,7 @@ void ChatSend4(char *text)
             ShowText(text, g_TeamColor, 0x3a2);
             return;
         }
-        if (!g_ReplayLevelOn) {
+        if (!g_9f2194) {
             sprintf(buf, "%s: %s", (char *)g_PlayerState.player + 0xc8, text);
             g_Msg.len = BuildCharText(g_Msg.data, 0x400, 4, buf);
             NetSend(11, 1, 0x50, g_Msg.data, g_Msg.len);

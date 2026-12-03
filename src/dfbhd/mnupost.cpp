@@ -27,8 +27,8 @@ struct MNUSTRING {
     char *text;                                 // +0x24
 };
 
-extern int g_IsServer;                                       // 0x9f2188
-extern int g_Multiplayer;                                    // 0x9f2190
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
 extern int g_aa7a48;                                         // 0xaa7a48, the screen before the game is open
 extern int g_aa7a4c;                                         // 0xaa7a4c, the next action of its pump
@@ -107,7 +107,7 @@ int menus_PostStart(void)
         if (g_GameState == 9 || g_GameState == 10 || g_GameState == 11) {
             g_a34714 = 1;
             g_a34718 = 0;
-        } else if (g_IsServer && g_Multiplayer) {
+        } else if (g_Multiplayer && g_Replay) {
             if (g_9f219c == 1 || g_9f219c == 2) {
                 if (g_9f219c == 2)
                     NameListNext(g_9f1f62, &g_9f1fc4);
@@ -122,13 +122,13 @@ int menus_PostStart(void)
         SetGameMenu(0);
     } else {
         menus_Unknown4e92a0();
-        if (!g_IsServer) {
+        if (!g_Multiplayer) {
             if (g_GameState == 1)
                 SetMusicVar(2, 2);
             else
                 SetMusicVar(2, 1);
         }
-        if (g_Multiplayer)
+        if (g_Replay)
             ServerReset();
         menus_StopNetwork();
     }
@@ -144,7 +144,7 @@ void Unknown4e7f80(void)
     menus_StopSound();
     SetGameOptions();
     SaveOptions();
-    if (!g_IsServer) {
+    if (!g_Multiplayer) {
         g_aa7a6c = 0;
         g_aa7a4c = 4;
     }
@@ -246,7 +246,7 @@ void initPreGame(void)
         g_aa7a78 = 0;
         g_a34718 = g_Menus.top;
         txt_SetBuffer("tGameStatus", 0, 0x80, menus_TextDone, menus_TextDone);
-        if (g_Multiplayer) {
+        if (g_Replay) {
             if ((t = MenuString("HOSTING_GAME_TITLE")) != 0) {
                 g_aa7a70 = t;
                 txt_SetBuffer("tGameStatusLbl", t, 0x80, menus_TextDone, menus_TextDone);
@@ -338,7 +338,7 @@ void Unknown4e9990(void)
 
     g_aa82d8 = 1;
     g_aa82d4 = OBJCHARACTER(g_Player);
-    if (!g_IsServer) {
+    if (!g_Multiplayer) {
         b = button_Find("CHARACTERTYPE");
         if (b) {
             b->state = 3;

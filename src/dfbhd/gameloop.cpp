@@ -249,14 +249,14 @@ struct SCOREINFO {
 };
 
 
-extern int g_IsServer;                                       // 0x9f2188
-extern int g_Multiplayer;                                    // 0x9f2190
-extern int g_Dedicated;                                      // 0x9f2194
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
-extern int g_GameType9f219c;                                 // 0x9f219c
-extern int g_Unknown9f21a4;                                  // 0x9f21a4
+extern int g_9f219c;                                         // 0x9f219c
+extern int g_GameType;                                       // 0x9f21a4
 extern char g_SessionName[];                                 // 0x9f2008
-extern char g_Unknown9f1f62[];                               // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern int g_Unknowna34390;                                  // 0xa34390
 extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
@@ -326,7 +326,7 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_Unknown71571c;                                  // 0x71571c
-extern unsigned char g_Character;                            // 0x9f2150
+extern unsigned char g_9f2150;                               // 0x9f2150, the character (client.cpp reads it as an int)
 extern int g_LoadProgress;                                   // 0x9fb424
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_ScreenWidth;                                    // 0x9f72c0
@@ -403,11 +403,11 @@ void SESSION::Reset(void)
     memset(this, 0, sizeof(*this));
     id = 0;
     maxplayers = g_MaxPlayers;
-    if (!g_Dedicated)
+    if (!g_9f2194)
         maxplayers--;
     if (maxplayers > 51)
         maxplayers = 51;
-    unknown28 = g_Unknown9f21a4;
+    unknown28 = g_GameType;
 }
 
 // 0x4b4440: starts a session: on a server makes its keys and its id; on
@@ -420,23 +420,23 @@ void SESSION::Start(void)
     memset(this, 0, sizeof(*this));
     id = 0;
     maxplayers = g_MaxPlayers;
-    if (!g_Dedicated)
+    if (!g_9f2194)
         maxplayers--;
     if (maxplayers > 51)
         maxplayers = 51;
-    unknown28 = g_Unknown9f21a4;
-    if (g_Multiplayer) {
+    unknown28 = g_GameType;
+    if (g_Replay) {
         for (i = 0; i < 32; i++)
             key[i] = (unsigned char)((GetTickCount() * rand()) >> 8);
         id = (GetTickCount() * GetTickCount()) & 0xffff;
         while (!id)
             id = (GetTickCount() * GetTickCount()) & 0xffff;
-        if (g_IsServer)
+        if (g_Multiplayer)
             port = g_Unknowna34390;
         else
             port = 0x4204;
         StrCopy(name, g_SessionName, 32);
-        StrCopy(unknown50, g_Unknown9f1f62, 32);
+        StrCopy(unknown50, g_9f1f62, 32);
         StrCopy(unknown70, g_Unknown9f1fe8, 32);
         for (i = 0; i < 32; i++)
             key2[i] = (unsigned char)((GetTickCount() * rand()) >> 8);
@@ -484,7 +484,7 @@ void EndGame(void)
     Ghw_Log("Sniper_Clear()\n");
     reload = 0;
     if (CurrentMenu() == "Post Menu") {
-        if (g_IsServer && g_Multiplayer && (g_GameType9f219c == 1 || g_GameType9f219c == 2))
+        if (g_Multiplayer && g_Replay && (g_9f219c == 1 || g_9f219c == 2))
             reload = 0;
         else
             reload = 1;
@@ -508,7 +508,7 @@ void EndGame(void)
     snd_Unknown56ba30();
     FreeMissionSounds();
     // the client's branch first, as retail lays it out
-    if ((g_IsServer && g_Multiplayer && !g_Dedicated) == 0) {
+    if ((g_Multiplayer && g_Replay && !g_9f2194) == 0) {
         g_Client.Unknown427bb0();
         Unknown4f65c0();
         Unknown52aef0();
@@ -541,14 +541,14 @@ void EndGame(void)
         Unknown542570();
     }
     Unknown536f60();
-    if (g_Multiplayer)
+    if (g_Replay)
         Unknown445090();
     g_Unknown9f209c = g_Sys.windowed;
     g_Unknown9f20a0 = g_Unknown95b850;
-    if (!g_IsServer && g_Unknown9f72e0 == 1)
+    if (!g_Multiplayer && g_Unknown9f72e0 == 1)
         g_Unknown9f2468 = g_Unknown9f3744;
     Unknown4da7a0();
-    if (g_Multiplayer)
+    if (g_Replay)
         Unknown4a3180();
     FreeFont(&g_GameFonts[0]);
     FreeFont(&g_GameFonts[1]);
@@ -656,7 +656,7 @@ int GameLoop(void)
             g_Unknown9dae0c = Unknown4c7b20();
     }
     Unknown428b00();
-    if (g_Multiplayer && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Unknown4a44f0()
+    if (g_Replay && !g_Unknown7c72bc && !g_Unknown7c72c0 && !Unknown4a44f0()
         && g_Unknown9f3740 > 0)
         g_Unknown9f3740--;
     sys_Pump();
@@ -666,9 +666,9 @@ int GameLoop(void)
     Unknown4be2b0();
     Unknown4be290();
     Unknown48b030();
-    if (g_Multiplayer && !g_Unknown7c72bc)
+    if (g_Replay && !g_Unknown7c72bc)
         Unknown4aabd0();
-    if (!GetState4() && (!g_IsServer || !g_Unknown9f3710)) {
+    if (!GetState4() && (!g_Multiplayer || !g_Unknown9f3710)) {
         Unknown472ab0(g_Frame);
         Unknown444890();
     }
@@ -703,7 +703,7 @@ int GameLoop(void)
     if (g_GameState == 8)
         goto menu;
     if (g_GameState == 4) {
-        if (!g_IsServer) {
+        if (!g_Multiplayer) {
             g_Unknown9f36b0 = 0;
             g_Unknown9f372c = 0;
             Unknown4bd850();
@@ -716,18 +716,18 @@ int GameLoop(void)
                 FreeObject(&g_Objects2[i]);
             Unknown414c30();
             Unknown55c820();
-            if (g_Multiplayer)
+            if (g_Replay)
                 Unknown445090();
             g_Unknown9f209c = g_Sys.windowed;
             g_Unknown9f20a0 = g_Unknown95b850;
-            if (!g_IsServer && g_Unknown9f72e0 == 1)
+            if (!g_Multiplayer && g_Unknown9f72e0 == 1)
                 g_Unknown9f2468 = g_Unknown9f3744;
             Unknown4da7a0();
             Unknown4a3180();
             Unknown4b9460(1);
             return 0;
         }
-        if (!g_Multiplayer) {
+        if (!g_Replay) {
 menu:
             SetGameMenu("Game Loop");
             return 1;
@@ -918,7 +918,7 @@ void ReloadObjects(int show)
     int hide;
     OBJECT *obj;
 
-    if (g_IsServer) {
+    if (g_Multiplayer) {
         LoadItem(FindObjDef((int)(float)CharItem(5, 10)));
         LoadItem(FindObjDef((int)(float)CharItem(6, 10)));
         LoadItem(FindObjDef((int)(float)CharItem(7, 10)));
@@ -930,13 +930,13 @@ void ReloadObjects(int show)
     } else {
         switch (g_Unknown71571c) {
         case 1:
-            item = FindObjDef((int)(float)CharItem(g_Character, 10));
+            item = FindObjDef((int)(float)CharItem(g_9f2150, 10));
             break;
         case 2:
-            item = FindObjDef((int)(float)CharItem(g_Character, 12));
+            item = FindObjDef((int)(float)CharItem(g_9f2150, 12));
             break;
         default:
-            item = FindObjDef((int)(float)CharItem(g_Character, 11));
+            item = FindObjDef((int)(float)CharItem(g_9f2150, 11));
             break;
         }
         LoadItem(item);
@@ -955,7 +955,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Multiplayer && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
@@ -978,7 +978,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Multiplayer && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         LoadItem(obj->used);
         obj->def = OBJDEFAT(obj->used);
@@ -1001,7 +1001,7 @@ void ReloadObjects(int show)
         if (!obj->used)
             continue;
         hide = 0;
-        if (!g_Multiplayer && !(obj->flags & 1) && (obj->flags & 0xc))
+        if (!g_Replay && !(obj->flags & 1) && (obj->flags & 0xc))
             hide = 1;
         if (obj->flags & 1)
             obj->used = FindObjDef((int)(float)CharItem(*((unsigned char *)obj + 0x244), 10));
@@ -1192,12 +1192,12 @@ void GameLoopRestart(void)
 
     if (!g_Unknown7c72bc)
         Unknown561040();
-    if (g_Dedicated && g_Multiplayer && g_IsServer) {
+    if (g_9f2194 && g_Replay && g_Multiplayer) {
         if (g_Unknown9f3700)
             Unknown4a8410();
         else
             Unknown4b7110();
-    } else if (g_Multiplayer && g_IsServer)
+    } else if (g_Replay && g_Multiplayer)
         Unknown4a8410();
     else
         Unknown4b7110();
@@ -1325,7 +1325,7 @@ void DrawRespawnMenu(void)
     PLAYERSLOT::PLAYERINFO *player;
     OBJECT *obj;
 
-    if (!g_Unknown9f21a4 || g_Unknown9f21a4 == 4 || g_Unknown9f21a4 == 9)
+    if (!g_GameType || g_GameType == 4 || g_GameType == 9)
         return;
     text = g_NoText;
     if (g_Player)
@@ -1540,7 +1540,7 @@ void Unknown4b8fb0(void)
     g_Unknown7c7274 = 0;
     g_Unknown9ed5dc = 0;
     Unknown4a49b0();
-    if (g_Multiplayer)
+    if (g_Replay)
         Unknown498f10();
 }
 
@@ -1574,14 +1574,14 @@ void WriteServerInfo(DATABLOCK *block)
     block->WriteText("SERVERNAME");
     block->WriteInt(n);
     block->Write(buffer, n);
-    if (g_Unknown9f21a4 == 2)
+    if (g_GameType == 2)
         n = PackString(buffer, g_Unknown9f1fe8, sizeof(buffer));
     else
         n = PackString(buffer, g_MissionFile, sizeof(buffer));
     block->WriteText("MISSIONNAME");
     block->WriteInt(n);
     block->Write(buffer, n);
-    *(int *)buffer = g_Unknown9f21a4;
+    *(int *)buffer = g_GameType;
     block->WriteText("GAMETYPE");
     n = 4;
     block->WriteInt(n);
@@ -1640,7 +1640,7 @@ void GetServerInfo(void)
     int n;
 
     g_ServerInfo.Truncate(0);
-    if (g_Multiplayer) {
+    if (g_Replay) {
         data = g_ServerData.Data();
         n = g_ServerData.Length();
         if (data && n > 0)
@@ -1792,7 +1792,7 @@ void Unknown4bd120(void)
     OBJECT *obj;
 
     g_Unknown96d0d4 = 0;
-    if (g_Unknown9f21a4 != 6)
+    if (g_GameType != 6)
         return;
     g_Unknown96d0d4 = 0;
     for (i = 0, obj = g_Objects2; i < g_NumObjects2; i++, obj++)

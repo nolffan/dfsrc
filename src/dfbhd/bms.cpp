@@ -115,7 +115,7 @@ extern int g_NumObjects;                                     // 0x683f10
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_Unknown7c72bc;                                  // 0x7c72bc
-extern int g_Network;                                        // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
 // The test of a point against the static objects (0x20 bytes).
@@ -1010,7 +1010,7 @@ void UpdateObjectsLate(void)
     if (g_Unknown7c72bc || !g_PlayerState.player)
         return;
     for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
-        if (o == g_PlayerState.player && !g_Network)
+        if (o == g_PlayerState.player && !g_9f2194)
             continue;
         fn = FIELD(o, 0x228, OBJFN1);
         if (fn == ObjectNop || !fn)

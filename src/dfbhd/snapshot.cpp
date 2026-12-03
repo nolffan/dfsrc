@@ -9,8 +9,8 @@
 
 extern char g_9f2028[];                                      // 0x9f2028, the password of the game
 extern int g_9f2194;                                         // 0x9f2194, a dedicated server
-extern int g_9f2198;                                         // 0x9f2198, the count of the players
-extern int g_9f21a4;                                         // 0x9f21a4, the type of the game
+extern int g_MaxPlayers;                                     // 0x9f2198, the count of the players
+extern int g_GameType;                                       // 0x9f21a4, the type of the game
 extern int g_95bb08;                                         // 0x95bb08, the key
 extern char g_9ed318[];                                      // 0x9ed318, the tag
 
@@ -33,7 +33,7 @@ void MakeGameTag(void)
         sprintf(host, "P");
     else
         sprintf(host, "Q");
-    n = g_9f2194 ? g_9f2198 : g_9f2198 - 1;
+    n = g_9f2194 ? g_MaxPlayers : g_MaxPlayers - 1;
     if (n <= 0)
         sprintf(count, "___");
     else if (n < 10)
@@ -48,7 +48,7 @@ void MakeGameTag(void)
         sprintf(net, "S");
     else
         sprintf(net, "P");
-    switch (g_9f21a4) {
+    switch (g_GameType) {
     case 2:
         strcpy(type, "COP");
         break;

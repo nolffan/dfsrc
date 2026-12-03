@@ -66,9 +66,9 @@ CREDITS g_Credits;                                           // 0xa11730
 CREDITLINE *g_CreditLines;                                   // 0xa11750
 extern char g_9f25a9;                                        // 0x9f25a9
 extern short g_9f246e;                                       // 0x9f246e
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_Network;                                        // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
@@ -104,9 +104,9 @@ void StartMenuGame(char *mission)
     if (!g_a11728) {
         strcpy(g_9f1f62, mission);
         g_9f246e = 0;
-        g_IsServer = 0;
+        g_Multiplayer = 0;
         g_Replay = 1;
-        g_Network = 1;
+        g_9f2194 = 1;
         g_MaxPlayers = 1;
         g_9f21a0 = 1;
         g_GameType = 2;

@@ -83,10 +83,10 @@ extern char g_9dda90[];                                      // 0x9dda90
 extern char g_MasterAddr[];                                  // 0x9ddab0
 extern char g_MasterPort[];                                  // 0x9ddad0
 extern char g_MasterKey[];                                   // 0x9ddaf0
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
-extern int g_Multiplayer;                                    // 0x9f2190
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_Replay;                                         // 0x9f2190
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_aa7a48;                                         // 0xaa7a48
 extern int g_aa7a4c;                                         // 0xaa7a4c
@@ -163,9 +163,9 @@ int Unknown4e1b90(void)
     }
     if (strstr(title, "NK=")) {
         Unknown56f1a2(0);
-        g_IsServer = 1;
-        g_ReplayLevelOn = 1;
-        g_Multiplayer = 0;
+        g_Multiplayer = 1;
+        g_9f2194 = 1;
+        g_Replay = 0;
         g_9f218c = 1;
         g_9f52bc = 0;
         Unknown4b8fb0();

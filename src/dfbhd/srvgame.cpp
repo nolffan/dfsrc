@@ -74,7 +74,7 @@ extern int g_9f218c;                                         // 0x9f218c, 1: the
 extern int g_9f21f8;                                         // 0x9f21f8, the PUBPCID check is on
 extern "C" int g_NetFromId;                                      // 0x65dcb8 (netapi.cpp)
 extern "C" void *g_NetJoinUserData;                              // 0x65dcdc (netapi.cpp)
-extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_GameType;                                       // 0x9f21a4
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9e0624[8];                                      // 0x9e0624
 extern OBJECT *g_ObjectsB;                                   // 0x715904
@@ -83,7 +83,7 @@ extern int g_NumObjects;                                     // 0x683f10
 extern unsigned char g_SideList[8];                          // 0x715754, the sides of the mission (0 or 0xff ends it)
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
-extern int g_9f2154, g_9f2158, g_9f215c, g_9f2160;          // 0x9f2154..: options of the game
+extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
 extern int g_9f3660;                                         // 0x9f3660, a color
 extern int g_65dcb0;                                         // 0x65dcb0
 extern int g_9dade8, g_9dadec, g_9dadf0, g_9dadf4, g_9dadf8, g_9dadfc; // 0x9dade8..
@@ -160,12 +160,12 @@ void ServerPickup(OBJECT *obj, OBJECT *item)
     if (!g_Replay)
         return;
     FindPlayerIn(obj);
-    ScoreEvent(g_9f21a4, obj, 1, item, 0);
+    ScoreEvent(g_GameType, obj, 1, item, 0);
     g_SendFlags = SEND_STATE89;
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x13, OBJINDEX(obj), 0,
                                       item->pos.x, item->pos.y);
     ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-    if (g_9f21a4 == 7) {
+    if (g_GameType == 7) {
         FinishObject(item);
         return;
     }
@@ -588,13 +588,13 @@ void ServerSendOptions(int id)
     pl = &g_Server->players[id];
     if (!pl || !pl->used)
         return;
-    if (g_9f2154)
+    if (g_OptionNoFlags)
         SendOption(pl, 0);
-    if (g_9f2158)
+    if (g_OptionNoRecoil)
         SendOption(pl, 5);
-    if (g_9f215c)
+    if (g_OptionNoXhair)
         SendOption(pl, 6);
-    if (g_9f2160)
+    if (g_OptionNoScope)
         SendOption(pl, 7);
 }
 
@@ -791,7 +791,7 @@ void Killed(OBJECT *obj, OBJECT *other, int how)
 {
     if (!obj || !other || !g_Replay || !other->def || !OBJ_FIELD(other->def, short, 0x164))
         return;
-    ScoreEvent(g_9f21a4, obj, 9, other, 0);
+    ScoreEvent(g_GameType, obj, 9, other, 0);
     if (g_Multiplayer)
         return;
     if (obj == g_Player)
@@ -816,7 +816,7 @@ void ObjectGone(OBJECT *obj)
     *p++ = obj->anim;
     g_ServerMsg.len = (char *)p - g_ServerMsg.data;
     ServerSend(0xe, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-    ScoreEvent(g_9f21a4, (OBJECT *)obj->explosion, 0xb, obj, 0);
+    ScoreEvent(g_GameType, (OBJECT *)obj->explosion, 0xb, obj, 0);
 }
 
 // The player of the object obj, or 0.
@@ -1126,7 +1126,7 @@ void ServerHit(OBJECT *obj, OBJECT *other, int x, int z)
     g_SendFlags = SEND_STATE89;
     g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), 0x15, OBJINDEX(obj), 0, x, z);
     ServerSend(0x19, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
-    ScoreEvent(g_9f21a4, obj, 2, other, 0);
+    ScoreEvent(g_GameType, obj, 2, other, 0);
     FindPlayerIn(obj);
     kind = other->def->kind;
     if (kind == 0xffb || kind == 0xffd || kind == 0xfff) {
@@ -1265,8 +1265,8 @@ void ServerObjectKilled(OBJECT *killer, OBJECT *obj)
     Destroyed(obj, 0);
     if (!(obj->def->flags & 0x8000))
         return;
-    ScoreEvent(g_9f21a4, killer, 3, obj, 0);
-    if (g_9f21a4 != 5 && g_9f21a4 != 6)
+    ScoreEvent(g_GameType, killer, 3, obj, 0);
+    if (g_GameType != 5 && g_GameType != 6)
         return;
     FindPlayerIn(killer);
 }

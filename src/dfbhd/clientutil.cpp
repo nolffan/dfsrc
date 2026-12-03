@@ -61,7 +61,7 @@ extern int g_9f3710;                                         // 0x9f3710
 extern int g_9f72e0, g_9f72e4, g_9f72e8;                     // 0x9f72e0
 extern int g_9f73b0;                                         // 0x9f73b0
 extern int g_a021c4;                                         // 0xa021c4
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_7c7230;                                         // 0x7c7230
 extern int g_95b8c4;                                         // 0x95b8c4
@@ -417,7 +417,7 @@ void MsgGameOver(int from, char *msg)
     g_9f72e8 = g_GameOver.unknown10;
     g_9f73b0 = 0;
     Unknown51a2b0();
-    if (g_ReplayLevelOn) {
+    if (g_9f2194) {
         char *q = g_Msg.data;
 
         *(short *)q = 0;

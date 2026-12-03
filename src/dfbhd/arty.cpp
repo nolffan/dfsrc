@@ -162,7 +162,7 @@ void StngInit(OBJECT *obj, int event, int arg)
     int *p;
 
     p = &OBJFIELD(obj, 0x1ac);
-    if (g_IsServer && !g_Multiplayer)
+    if (g_Multiplayer && !g_Replay)
         *p = -1;
     else
         *p = 15;
@@ -194,7 +194,7 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
     obj->vel.x = 0;
     obj->vel.y = 0;
     obj->vel.z = 0;
-    retries = g_Multiplayer ? 0x50 : -1;
+    retries = g_Replay ? 0x50 : -1;
     st = ARTY(obj);
     if (st->time && st->count && (n = g_Frame - st->time) > st->unknown10
         && (int)(((unsigned int)obj->roll >> 16) & 0x1f) == (n & 0x1f)) {
@@ -229,7 +229,7 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
         ShotEffects(&p, (OBJECT *)obj->unknown134, obj->weapondef);
         st->count--;
     }
-    if (g_IsServer) {
+    if (g_Multiplayer) {
         int len;
 
         if (BuildCarriedData(obj, buf, sizeof(buf), 9, &len) >= 0) {
@@ -332,7 +332,7 @@ OBJECT *FindRoundTarget(OBJECT *obj)
 
     a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
     g_RoundScan.place = &obj->place;
-    g_RoundScan.kind = g_IsServer ? 11 : 6;
+    g_RoundScan.kind = g_Multiplayer ? 11 : 6;
     g_RoundScan.self = obj;
     g_RoundScan.range2 = a->unknown74 << 16;
     g_RoundScan.range1 = 0;
@@ -359,7 +359,7 @@ int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force)
     ok = 0;
     if (force)
         ok = 1;
-    if (g_Multiplayer && (!OBJPTR(veh, 0x134) || OBJPTR(veh, 0x134) == obj))
+    if (g_Replay && (!OBJPTR(veh, 0x134) || OBJPTR(veh, 0x134) == obj))
         ok = 1;
     else if (!ok)
         goto end;
@@ -625,7 +625,7 @@ void EwepUpdate(OBJECT *obj, int event, int arg)
         OBJWORD(obj, 0x204) = (unsigned int)(obj->yaw - OBJPTR(obj, 0x134)->yaw) >> 16;
         obj->delay = 1;
     }
-    if (!g_Multiplayer) {
+    if (!g_Replay) {
         if (event != 4)
             return;
         obj->flags |= 0xc;

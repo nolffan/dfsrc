@@ -194,7 +194,7 @@ void StartCinema(int skip)
     strcpy(name, g_9f1f62);
     SetExtension(name, "cin");
     Unknown4ed5f0();
-    if (!skip && !g_7fab10 && !g_IsServer) {
+    if (!skip && !g_7fab10 && !g_Multiplayer) {
         Unknown4ed780(name);
         ResetCinemaTime();
         UpdateCinema();
@@ -323,7 +323,7 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
     void *snd;
 
     GetEvent();
-    if (!g_Server9f2190) {
+    if (!g_Replay) {
         if (event == 4) {
             RemoveObject(obj);
             if ((snd = (void *)obj->def->deathsound) != 0)

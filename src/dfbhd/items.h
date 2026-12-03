@@ -47,6 +47,6 @@ void *FindSoundSet(char *name, void *bank);                  // 0x562a40 (sndtri
 }
 
 extern char g_SoundBank[];                                  // 0x9fb900, the sound bank of the game
-extern int g_Server9f2190;                                   // 0x9f2190
+extern int g_Replay;                                         // 0x9f2190
 
 #endif

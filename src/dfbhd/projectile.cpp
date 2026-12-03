@@ -158,14 +158,14 @@ void SchlInit(OBJECT *obj, int event, int arg)
 // it is destroyed; else at the event 4).
 void SchlUpdate(OBJECT *obj, int event, int arg)
 {
-    if (!g_Multiplayer) {
+    if (!g_Replay) {
         if (event == 4) {
             SatchelBlast(obj);
             FreeObject(obj);
         }
     } else if (obj->health <= 0) {
         SatchelBlast(obj);
-        if (g_IsServer)
+        if (g_Multiplayer)
             Destroyed(obj, 0);
         FreeObject(obj);
     }

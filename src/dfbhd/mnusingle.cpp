@@ -15,15 +15,15 @@
 extern int g_a78f10;                                         // 0xa78f10 (pilot.h)
 extern int g_LoadoutMenu;                                    // 0x872144 (loadout.cpp)
 extern char *g_LoadoutNames;                                 // 0x8700a4 (loadout.cpp)
-extern char g_MapName[];                                     // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_95b804;                                         // 0x95b804
 extern short g_9f246e;                                       // 0x9f246e
-extern int g_IsServer;                                       // 0x9f2188
-extern int g_Multiplayer;                                    // 0x9f2190
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Replay;                                         // 0x9f2190
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_9f2198;                                         // 0x9f2198
+extern int g_MaxPlayers;                                     // 0x9f2198
 extern int g_9f21a0;                                         // 0x9f21a0
-extern int g_9f21a4;                                         // 0x9f21a4
+extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f52bc;                                         // 0x9f52bc
 extern int g_a3f5b8;                                         // 0xa3f5b8
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
@@ -520,15 +520,15 @@ void newgame_Start(BUTTONPRIM *b, int state)
         menus_StopSound();
         SetGameOptions();
         g_9f246e = 0;
-        g_IsServer = 0;
-        g_Multiplayer = 1;
+        g_Multiplayer = 0;
+        g_Replay = 1;
         g_9f2194 = 1;
-        g_9f2198 = 1;
+        g_MaxPlayers = 1;
         g_9f21a0 = 1;
-        g_9f21a4 = 2;
+        g_GameType = 2;
         g_9f52bc = 0;
         Unknown4b8fb0();
-        if (!g_IsServer)
+        if (!g_Multiplayer)
             ApplyServerOptions();
         screen_Close(g_Menus.rec[g_Menus.top].next);
         SetGameMenu("Game Loop");
@@ -698,7 +698,7 @@ void initnewgame(SCREENITEM *s)
         p = strtok(0, ",");
         if (p)
             Unknown4e1020(0, p, 1);
-        g_MapName[0] = 0;
+        g_9f1f62[0] = 0;
     }
     g_LoadoutNames = g_Pilot->loadout[0];
     SetLoadout(g_LoadoutNames);

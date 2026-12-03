@@ -29,8 +29,8 @@ void Unknown427a10(void);
 extern int g_ClientDebugMsgs;                                // 0x71f19c
 extern char g_7c7236;                                        // 0x7c7236
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_NovaWorld;                                      // 0x9f218c
-extern int g_9f2190;                                         // 0x9f2190
+extern int g_9f218c;                                         // 0x9f218c
+extern int g_Replay;                                         // 0x9f2190
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
 extern int g_ReportColor;                                    // 0x9f3660
@@ -130,8 +130,8 @@ int ClientCommand(char *cmd)
         return 1;
     }
     if (SameWord(argv[0], "BAN")) {
-        if (g_Multiplayer && g_NovaWorld == 1) {
-            if (g_9f2190) {
+        if (g_Multiplayer && g_9f218c == 1) {
+            if (g_Replay) {
                 SendText(cmd);
                 return 1;
             }
@@ -168,8 +168,8 @@ int ClientCommand(char *cmd)
         return 1;
     }
     if (SameWord(argv[0], "UNBAN")) {
-        if (g_Multiplayer && g_NovaWorld == 1) {
-            if (g_9f2190) {
+        if (g_Multiplayer && g_9f218c == 1) {
+            if (g_Replay) {
                 SendText(cmd);
                 return 1;
             }

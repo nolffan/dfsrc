@@ -144,7 +144,7 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9f25a4;                                         // 0x9f25a4
-extern char g_PlayerName2[];                                 // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
 extern int g_GameState;                                      // 0x9f3704
 extern char g_LoadName[0x20];                                // 0x7f5a30
@@ -239,7 +239,7 @@ int SaveGame(int slot, int unknown)
     if (slot == -1)
         slot = g_SaveCount.max - g_SaveCount.used + 1;
     if (!g_Multiplayer && !(g_Player->flags & 4)) {
-        SaveGameName(g_9f25a4, g_PlayerName2, slot, name);
+        SaveGameName(g_9f25a4, g_9f1f62, slot, name);
         switch (WriteSaveGame(name, unknown)) {
         case 0:
             sprintf(text, MenuText("Overlays", "STROVER_SAVEGAME"), g_SaveCount.used);
@@ -321,7 +321,7 @@ void RequestLoadSlot(int slot)
 {
     char name[0x104];
 
-    SaveGameName(g_9f25a4, g_PlayerName2, slot, name);
+    SaveGameName(g_9f25a4, g_9f1f62, slot, name);
     RequestLoad(name);
 }
 

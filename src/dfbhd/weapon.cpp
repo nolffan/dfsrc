@@ -189,7 +189,7 @@ int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);   
 extern unsigned short g_9d7a7c;
 extern int g_9f212c;                                         // 0x9f212c
 extern int g_unk7f2dd0;                                      // 0x7f2dd0
-extern int g_IsServer;                                       // 0x9f2188
+extern int g_Multiplayer;                                    // 0x9f2188
 extern WEAPON *g_PlayerWeapons;                              // 0x96c298
 extern WEAPON *g_NextWeapon;                                 // 0x96c294, the player's weapon after the change
 extern int g_SwitchTime;                                     // 0x96c2ac
@@ -959,7 +959,7 @@ void ReloadWeapon(OBJECT *obj, int n)
         w = VehicleWeapon(obj);
     else {
         *((char *)obj + 0x215) = 0x50;
-        if (g_Replay && g_IsServer)
+        if (g_Replay && g_Multiplayer)
             w = (WEAPON *)((char *)FindPlayer(obj) + 0xe0) + n;
         else if (g_Player == obj)
             w = &g_PlayerWeapons[n];

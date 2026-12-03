@@ -28,8 +28,8 @@ extern GROUPSTATE g_Groups[];                                // 0x714430
 extern DOOR g_Doors[];                                       // 0x87a7d8
 extern OBJTYPE g_ObjTypes2[];                                // 0x63b1f0 (another object)
 extern int g_NumObjTypes2;                                   // 0x63b4e8
-extern int g_WorldRunning;                                   // 0x9f2190, 0: only set the delays
-extern int g_Network;                                        // 0x9f2194
+extern int g_Replay;                                         // 0x9f2190, 0: only set the delays
+extern int g_9f2194;                                         // 0x9f2194
 extern int g_FlagReturn;                                     // 0x9f21e4
 extern int g_GameFlags;                                      // 0x9f3718 (bit 0x800)
 extern int g_GameTime;                                       // 0x9f374c
@@ -304,7 +304,7 @@ void BuildingUpdate(OBJECT *obj)
 {
     int r, h;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x400;
         return;
     }
@@ -326,7 +326,7 @@ void BuildingUpdate(OBJECT *obj)
 // 0x4023b0 ("ibom")
 void BombUpdate(OBJECT *obj)
 {
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x1000000;
         return;
     }
@@ -352,7 +352,7 @@ void FlagUpdate(OBJECT *obj)
     int dx, dy;
     int i;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x1000000;
         return;
     }
@@ -389,7 +389,7 @@ void GenericUpdate(OBJECT *obj, int event, int arg)
 {
     int by;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4) {
             RemoveObject(obj);
             KillObjectBy(obj, arg);
@@ -438,7 +438,7 @@ void GeneralUpdate(OBJECT *obj, int event)
         obj->delay = 0x3e0;
         return;
     }
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4) {
             obj->flags |= 0xc;
             if (!obj->deathtime)
@@ -475,7 +475,7 @@ void General2Update(OBJECT *obj, int event)
     EVENT *by;
     PLACE place;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4) {
             RemoveObject(obj);
             obj->flags |= 0xc;
@@ -545,7 +545,7 @@ inline void NotifyAttach(OBJECT *obj, int event)
     OBJECT *attach = obj->attached;
     int kind = AttachKind(attach, event);
 
-    if (g_WorldRunning && !g_Network)
+    if (g_Replay && !g_9f2194)
         AttachHitLocal(obj, attach, kind);
     else
         AttachHit(obj, attach, kind);
@@ -561,8 +561,8 @@ void LocoUpdate(OBJECT *obj, int event)
     int angle;
     PLACE place;
 
-    if (!g_WorldRunning) {
-        if (g_Network)
+    if (!g_Replay) {
+        if (g_9f2194)
             SendObject(obj, 0, obj->unknown50);
         obj->delay = 0x10;
         return;
@@ -601,11 +601,11 @@ void LocoUpdate(OBJECT *obj, int event)
             TargetVector(obj, &angle, &dist, &speed, &unknown);
         }
     }
-    if (!obj->unknown16c && g_Groups[obj->group].active && g_Network)
+    if (!obj->unknown16c && g_Groups[obj->group].active && g_9f2194)
         GroupSound(g_unka021f8, &obj->pos);
     obj->unknown16c = g_Groups[obj->group].active;
     obj->delay = 0x40;
-    if (g_Network)
+    if (g_9f2194)
         SendObject(obj, 0, obj->unknown50);
 }
 
@@ -661,7 +661,7 @@ void OrgUpdate(OBJECT *obj, int event)
                 obj->spin = -0x5b05b00;
         }
         HitEffect(obj, def, source->unknown134);
-        if (g_WorldRunning && !(obj->flags & 1) && hit->kind > 0
+        if (g_Replay && !(obj->flags & 1) && hit->kind > 0
             && !(obj->def->flags & 0x800000) && obj->health <= 0
             && obj->health <= obj->def->maxhealth >> 1 && !(obj->flags & 4)) {
             int bits = 1 << hit->kind;
@@ -773,7 +773,7 @@ void PlayerUpdate(OBJECT *obj, int event)
                     obj->spin = -0x5b05b00;
             }
             HitEffect(obj, def, source->unknown134);
-            if (g_WorldRunning && !(obj->flags & 1) && hit->kind > 0
+            if (g_Replay && !(obj->flags & 1) && hit->kind > 0
                 && !(obj->def->flags & 0x800000) && obj->health <= 0
                 && obj->health <= obj->def->maxhealth >> 1 && !(obj->flags & 4)) {
                 int bits = 1 << hit->kind;
@@ -811,7 +811,7 @@ void PlayerUpdate(OBJECT *obj, int event)
     } else if (event == 4) {
         if (obj->def->deathsound)
             PlaySound3(obj->def->deathsound, &obj->pos, obj);
-        if (g_WorldRunning && obj->attached)
+        if (g_Replay && obj->attached)
             NotifyAttach(obj, event);
     }
     if (obj->health <= 0) {
@@ -825,7 +825,7 @@ void PlayerUpdate(OBJECT *obj, int event)
     }
     if (event != 4 && event != 1 && event != 3 && event != 5)
         obj->flags &= 0xedfe7eff;
-    if (!g_WorldRunning)
+    if (!g_Replay)
         SetObjectDelay(obj, 0x40);
     if (obj->info->path && (obj->side == 1 || obj->side == 2)) {
         for (i = 0; i < g_Paths[obj->info->path].count; i++) {
@@ -847,7 +847,7 @@ void BarrelUpdate(OBJECT *obj, int event)
 {
     PLACE place;
 
-    if (!g_WorldRunning)
+    if (!g_Replay)
         return;
     if (obj->flags & 4) {
         place = obj->place;
@@ -867,7 +867,7 @@ void BarrelUpdate(OBJECT *obj, int event)
 // 0x4036c0 ("schg")
 void ChargeUpdate(OBJECT *obj, int event)
 {
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x400;
         return;
     }
@@ -889,7 +889,7 @@ void ChargeUpdate(OBJECT *obj, int event)
 // 0x403750 ("smok")
 void SmokeUpdate(OBJECT *obj, int event)
 {
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4) {
             RemoveObject(obj);
             SpawnEffect(0, 0, &obj->pos, g_SmokeEffect);
@@ -948,7 +948,7 @@ void TreeUpdate(OBJECT *obj, int event)
         obj->delay = delay;
         return;
     }
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4)
             FellTree(obj);
         return;
@@ -1160,7 +1160,7 @@ void Bld2Update(OBJECT *obj, int msg)
         obj->delay = 0x40;
         return;
     }
-    if (!g_WorldRunning)
+    if (!g_Replay)
         return;
     if (obj->health <= 0) {
     if (obj->def->deathsound)
@@ -1297,7 +1297,7 @@ linked:
         obj->delay = 0x40;
         return;
     }
-    if (!g_WorldRunning)
+    if (!g_Replay)
         return;
     if (obj->health <= 0) {
     if (obj->def->deathsound)
@@ -1407,7 +1407,7 @@ void TowerUpdate(OBJECT *obj, int event)
     int part;
     int i;
 
-    if (!g_WorldRunning && event == 1) {
+    if (!g_Replay && event == 1) {
         ev = GetEvent();
         part = ev->part;
         if (part > 0) {
@@ -1559,7 +1559,7 @@ void DoorUpdate(OBJECT *obj, int event, int arg)
                     sound = obj->def->sound2;
                     break;
                 }
-                if (g_WorldRunning)
+                if (g_Replay)
                     DoorPartRemote(obj, i);
                 else
                     DoorPartLocal(obj, i);
@@ -1601,7 +1601,7 @@ void SgulUpdate(OBJECT *obj)
     int d;
     int sin, cos;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x400;
         return;
     }
@@ -1708,7 +1708,7 @@ void PengUpdate(OBJECT *obj, int event)
 
     obj->delay = 8;
     info = obj->info;
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         if (event == 4) {
             RemoveObject(obj);
             PlaySound3(g_SoundSetPengDie, &obj->pos, obj);
@@ -1948,7 +1948,7 @@ void SlgtThink(OBJECT *obj)
     int range;
     PLACE place;
 
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x400;
         return;
     }
@@ -2139,7 +2139,7 @@ void PrnhThink(OBJECT *obj)
     int angle, dist, speed, unknown;
 
     obj->delay = 8;
-    if (!g_WorldRunning) {
+    if (!g_Replay) {
         obj->delay = 0x400;
         return;
     }

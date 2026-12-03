@@ -21,7 +21,7 @@ struct POS3 {
 
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_NumObjects;                                     // 0x683f10
-extern char g_MapName[];                                     // 0x9f1f62
+extern char g_9f1f62[];                                      // 0x9f1f62
 
 // Functions of other objects.
 extern "C" {
@@ -613,7 +613,7 @@ void LoadMapAINodes(void)
 {
     char name[32];
 
-    strcpy(name, g_MapName);
+    strcpy(name, g_9f1f62);
     strtok(name, ".");
     strcat(name, ".ain");
     LoadAINodes(name);

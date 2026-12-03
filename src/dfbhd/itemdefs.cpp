@@ -15,7 +15,7 @@
 extern int g_Mods;                                           // 0x95baf8
 extern int g_95b7dc;                                         // 0x95b7dc
 extern int g_95b7e0;                                         // 0x95b7e0
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 
 extern "C" {
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
@@ -348,7 +348,7 @@ extern "C" int Unknown467290(int a)
 // 0x467440: the update of an "ele0" object.
 void Ele0Update(OBJECT *obj, int event, int arg)
 {
-    if (!g_Server9f2190)
+    if (!g_Replay)
         obj->delay = 15;
     else
         obj->delay = 62;
@@ -378,7 +378,7 @@ void Ele1Update(OBJECT *obj, int event, int arg)
         obj->lasty = obj->speed;
         if (obj->speed == 1)
             PlaySoundDelayed((void *)obj->def->sound, &obj->pos, obj);
-        if (g_ReplayLevelOn)
+        if (g_9f2194)
             ObjectAmbient(obj, 0, 0x10000);
     }
 }

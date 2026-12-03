@@ -102,7 +102,7 @@ int ToggleReport(void)
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_9dae04;                                         // 0x9dae04
 extern int g_Unknown7c72bc;                                  // 0x7c72bc
-extern int g_ReplayLevelOn;                                  // 0x9f2194
+extern int g_9f2194;                                         // 0x9f2194
 extern char *g_a0213c;                                       // 0xa0213c, a text (+4)
 extern void *g_a021e4;                                       // 0xa021e4, a sound
 extern void *g_a021e8;                                       // 0xa021e8, a sound
@@ -152,7 +152,7 @@ void ServerDrown(void)
                     DrownWarning(&pl->obj->pos);
                 continue;
             }
-            if (pl->unknownb4 > 0x3c && g_ReplayLevelOn) {
+            if (pl->unknownb4 > 0x3c && g_9f2194) {
                 if (pl->unknownb4 > 0x480)
                     PlayEffect(g_a021e4, pl->obj);
                 else

@@ -59,7 +59,7 @@ void QueueCommand(int cmd, int target, int a, int b, int c)
 
     if (g_Cmds.count < 32
         && (g_CmdMode != 1 || !(g_KeyCmdDefs[cmd].flags & 0x1000000))
-        && (!g_IsServer || !(g_KeyCmdDefs[cmd].flags & 0x2000000))) {
+        && (!g_Multiplayer || !(g_KeyCmdDefs[cmd].flags & 0x2000000))) {
         if (!target)
             target = g_Frame;
         g_Cmds.cmds[g_Cmds.count].cmd = cmd;
