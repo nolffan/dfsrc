@@ -120,7 +120,7 @@ int SpawnPointEffectsN(OBJECT *obj, MODEL *model, char *point, int effect, EFFEC
 void SetEffectCallback(EFFECT *effect, int fn, WEAPON *data); // 0x55c180 (ptlfiles.cpp)
 int BuildCoded(char *buf, int size, OBJECT *obj, int a);  // 0x49e130
 void ServerSend(int type, int a, int b, void *buf, int len); // 0x49fcd0
-void Unknown455050(OBJECT *obj);                             // 0x455050
+void GroundVehicleUpdate(OBJECT *obj);                       // 0x455050
 void MoveDeathEffects(OBJECT *obj);                          // 0x45b420
 int ModelPoint(OBJECT *obj, MODEL *model, char *name, VECTOR *out, int n); // 0x4f42f0
 void MoveParticle(EFFECT *effect, VECTOR *pos, int a);       // 0x55ce20
@@ -171,10 +171,338 @@ DEATHFX g_DeathFx[] = {                                      // 0x626b58
 // 0x626bf8..0x626c08: 0 (the end of the table or another global), then
 // the literals of this file.
 
+extern "C++" void VehicleBob(OBJECT *obj);                  // 0x44c910 (attach.cpp)
+extern "C" {
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
+void PointEffects(OBJECT *obj, MODEL *model, char *name, int particle); // 0x454eb0 (rockets.cpp)
+void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
+void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int, int, int, int, int *handle); // 0x4bd9b0
+}
+extern int g_Unknowna0224c;                                  // 0xa0224c
+#ifndef RAD2ANGLE
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+#endif
+
+extern int g_Effect_snowmobilewake;                          // 0xe91dcc (ptlfiles.cpp)
+extern int g_Effect_DirtWake;                                // 0xe91dd0 (ptlfiles.cpp)
+extern int g_7c72ac;                                         // 0x7c72ac (client.cpp)
+extern int g_Snd_TIRE_SKID;                                  // 0xa0211c (dbf.cpp)
+extern "C" int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all); // 0x47fd80 (bms.cpp)
+extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);        // 0x55eee0 (fixmath.cpp)
+
+#define GV(type, off) OBJ_FIELD(obj, type, off)
+
+// 0x455050: the update of a ground vehicle (a car, a truck): a client
+// moves it to the place from the server; the server drives it: the turn
+// to its heading, the speed (VEHAI+0x21c) on its axis, the tilt on the
+// heights of its four corners, its fall to the ground, the push of the
+// other vehicles near it, the move on its carrier, the wakes "FX00" and
+// "FX01", the sound of the tires in a fast turn and the engine sound.
+// near: written from the code; the registers and the stack slots.
+void GroundVehicleUpdate(OBJECT *obj)
+{
+    VEHAI *ai;
+    OBJECT *o;
+    OBJECT *c;
+    unsigned int sp;
+    int vol;
+    int vol2;
+    int turn;
+    int max;
+    int s;
+    int co;
+    int fx;
+    int fy;
+    int bx;
+    int by;
+    int h1, h2, h3, h4;
+    int low;
+    int z;
+    int d;
+    int r;
+    int i;
+    int adx;
+    int ady;
+    int adz;
+    int a;
+    int dz;
+    VEHMSG m;
+    VECTOR pos;
+    VECTOR axis;
+    MATRIX mat;
+
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return;
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (ai->laststate == 0x18)
+        return;
+    VehicleBob(obj);
+    if (!g_Replay) {
+        if (obj->flags & 4)
+            return;
+        ai->place.pos.x += obj->motion[0];
+        ai->place.pos.y += obj->motion[1];
+        ai->place.pos.z += obj->motion[2];
+        obj->pos.x += (ai->place.pos.x - obj->pos.x) >> 4;
+        obj->pos.y += (ai->place.pos.y - obj->pos.y) >> 4;
+        obj->pos.z += (ai->place.pos.z - obj->pos.z) >> 4;
+        obj->roll += (ai->place.angle.z - obj->roll) >> 4;
+        obj->yaw += (ai->place.angle.x - obj->yaw) >> 4;
+        obj->pitch += (ai->place.angle.y - obj->pitch) >> 4;
+        OBJ_FIELD(ai, int, 0x1e0) += (OBJ_FIELD(ai, int, 0x1f8) - OBJ_FIELD(ai, int, 0x1e0)) >> 4;
+        OBJ_FIELD(ai, int, 0x1dc) += (OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc)) >> 4;
+        sp = Distance(abs(obj->motion[0]), abs(obj->motion[1]), 0);
+        if (sp > 0x1000 && !(g_Frame & 3)) {
+            PointEffects(obj, obj->model, "FX00", g_Effect_snowmobilewake);
+            PointEffects(obj, obj->model, "FX01", g_Effect_DirtWake);
+        }
+        if (sp <= 0x100) {
+            GV(int, 0x178) = 0;
+            GV(int, 0x1a8) = 0;
+        } else {
+            GV(int, 0x178) = g_7c72ac;
+            GV(int, 0x18c) += sp * 0x2000;
+            if (GV(unsigned int, 0x178) > 0x71c71c0 && GV(int, 0x1a8) <= 0x71c71c0 &&
+                abs((int)sp) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800)) {
+                PlaySoundDelayed((void *)g_Snd_TIRE_SKID, &obj->pos, obj);
+                GV(int, 0x1a8) = GV(int, 0x178);
+            }
+        }
+        if (!g_Unknowna0224c || (obj->flags & 4) || !sp)
+            return;
+        vol2 = sp * 8;
+        vol = sp * 16;
+        if (vol < 0x10000) {
+            if (vol < 0x8000)
+                vol = 0x8000;
+        } else
+            vol = 0xffff;
+        if (vol2 > 0x10000)
+            vol2 = 0x10000;
+        if (vol2 < 0x4000)
+            vol2 = 0x4000;
+        PointAhead(&pos, &obj->place, obj->radius / 2);
+        PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol2, vol, obj->motion);
+        return;
+    }
+    if (ai->laststate == 0x17)
+        return;
+    if (!ai->unknown21c)
+        obj->motion[3] = 0;
+    else {
+        max = OBJ_FIELD(ai->def, int, 200);
+        turn = (ai->unknown20c - obj->yaw + 0x20) >> 6;
+        if (turn > max)
+            turn = max;
+        if (turn < -max)
+            turn = -max;
+        obj->motion[3] = turn;
+    }
+    obj->yaw += obj->motion[3];
+    sp = (obj->pos.y + obj->pos.x) * 0x4000;
+    GV(int, 0x80) += ((int)(sp ^ 0x16968000) >> 15) + (obj->motion[3] >> 3);
+    GV(int, 0x7c) += (int)(sp ^ 0x29690000) >> 15;
+    PlaceMatrix(&mat, &obj->place);
+    if (ai->unknown21c > 0x1000 && !(g_Frame & 3)) {
+        PointEffects(obj, obj->model, "FX00", g_Effect_snowmobilewake);
+        PointEffects(obj, obj->model, "FX01", g_Effect_DirtWake);
+    }
+    GV(int, 0x164) = (ai->unknown21c - GV(int, 0x160) + 0x20) >> 6;
+    if (GV(int, 0x164) > 0x80)
+        GV(int, 0x164) = 0x80;
+    GV(int, 0x160) += GV(int, 0x164);
+    if (abs(GV(int, 0x160)) < 0x30)
+        GV(int, 0x160) = 0;
+    if (!GV(int, 0x164))
+        GV(int, 0x160) = ai->unknown21c;
+    MatrixColumn0(&mat, &axis);
+    r = GV(int, 0x160);
+    obj->motion[0] = FixedMul(axis.x, r);
+    obj->motion[1] = FixedMul(axis.y, r);
+    obj->pos.x += obj->motion[0];
+    obj->pos.y += obj->motion[1];
+    GV(int, 0x18c) += GV(int, 0x160) * 0x2000;
+    GV(int, 0x178) = obj->motion[3] * -12;
+    if (GV(unsigned int, 0x178) > 0x71c71c0 && GV(int, 0x1a8) <= 0x71c71c0 &&
+        abs(GV(int, 0x160)) > 0x1800 && (OBJ_FIELD(obj->def, int, 0x34) & 0x800)) {
+        PlaySoundDelayed((void *)g_Snd_TIRE_SKID, &obj->pos, obj);
+        GV(int, 0x1a8) = GV(int, 0x178);
+    }
+    if (!((g_Frame + (int)obj) & 3)) {
+        SinCos(obj->yaw, &s, &co);
+        fx = FixedMul22(s, 0x2c000);
+        fy = FixedMul22(co, 0x2c000);
+        by = fy >> 2;
+        bx = fx >> 2;
+        h1 = HeightAt(obj, fy - bx, by + fx, 0x10000, 0x10000, 0);
+        h2 = HeightAt(obj, -(bx + fy), by - fx, 0x10000, 0x10000, 0);
+        h3 = HeightAt(obj, bx + fy, fx - by, 0x10000, 0x10000, 0);
+        h4 = HeightAt(obj, bx - fy, -(by + fx), 0x10000, 0x10000, 0);
+        i = 1;
+        low = h1;
+        if (h2 < low) {
+            i = 2;
+            low = h2;
+        }
+        if (h3 < low) {
+            i = 3;
+            low = h3;
+        }
+        if (h4 < low) {
+            d = h1 - h2;
+            i = 4;
+        } else if (i == 1 || i == 2)
+            d = h3 - h4;
+        else
+            d = h1 - h2;
+        if (d > 0x50000)
+            d = 0x50000;
+        else if (d < -0x50000)
+            d = -0x50000;
+        GV(int, 0x7c) += (d * 0x800 - obj->pitch + 4) >> 2;
+        if (i == 1 || i == 3)
+            d = h2 - h4;
+        else
+            d = h1 - h3;
+        if (d > 0x14000)
+            d = 0x14000;
+        else if (d < -0x14000)
+            d = -0x14000;
+        GV(int, 0x80) += (d * 0x2000 - obj->roll + 4) >> 2;
+        if (GV(int, 0x80) < -0x1000000)
+            GV(int, 0x80) = -0x1000000;
+        if (GV(int, 0x80) > 0x1000000)
+            GV(int, 0x80) = 0x1000000;
+        if (GV(int, 0x7c) < -0x1000000)
+            GV(int, 0x7c) = -0x1000000;
+        if (GV(int, 0x7c) > 0x1000000)
+            GV(int, 0x7c) = 0x1000000;
+        z = h1;
+        switch (i) {
+        case 1:
+            z = (h4 + h3 + h2) / 3;
+            break;
+        case 2:
+            z = (h4 + h3 + h1) / 3;
+            break;
+        case 3:
+            z = (h2 + h4 + h1) / 3;
+            break;
+        case 4:
+            z = (h2 + h3 + h1) / 3;
+            break;
+        }
+        dz = (z - obj->pos.z + 2) >> 2;
+        if (dz < -0xa70)
+            dz = -0xa70;
+        obj->motion[2] += dz;
+        if (obj->motion[2] > 0x7d4)
+            obj->motion[2] = 0x7d4;
+        if (obj->pos.z < z - 0x3000)
+            obj->pos.z = z - 0x3000;
+        if (obj->pos.z < z && obj->motion[2] < -0x1e00) {
+            obj->pos.z = z;
+            m.type = 4;
+            m.vehicle = (short)(ai - g_VehAIs);
+            m.unknown04 = 0;
+            *(int *)&m.unknown08 = 0;
+            AddVehMsg(&m);
+        }
+        SinCos(obj->motion[3] << 4, &s, &co);
+        GV(int, 0x160) = FixedMul22(GV(int, 0x160), co);
+        SinCos(obj->pitch, &s, &co);
+        GV(int, 0x160) = FixedMul22(GV(int, 0x160), co);
+    }
+    obj->pos.z += obj->motion[2];
+    obj->pitch += GV(int, 0x7c);
+    obj->roll += GV(int, 0x80);
+    if (obj->pitch > 0x28000000)
+        obj->pitch = 0x28000000;
+    if (obj->pitch < -0x28000000)
+        obj->pitch = -0x28000000;
+    if (obj->roll > 0x28000000)
+        obj->roll = 0x28000000;
+    if (obj->roll < -0x28000000)
+        obj->roll = -0x28000000;
+    obj->motion[2] = (obj->motion[2] * 0xf9 + 0x80) >> 8;
+    GV(int, 0x80) = (GV(int, 0x80) >> 8) * 0xf2;
+    GV(int, 0x7c) = (GV(int, 0x7c) >> 8) * 0xf2;
+    if (!(obj->flags & 4) && !((g_Frame - 2 + (int)obj) & 3) && GV(int, 0x160)) {
+        r = obj->radius;
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++) {
+            if (!o->used)
+                continue;
+            fx = obj->pos.x - o->pos.x;
+            d = o->radius + r;
+            adx = abs(fx);
+            if (adx > d)
+                continue;
+            fy = obj->pos.y - o->pos.y;
+            ady = abs(fy);
+            if (ady > d || o == obj || o->carrier == obj || obj->carrier == o)
+                continue;
+            adz = abs((obj->pos.z - o->pos.z) * 2);
+            if (adz > d)
+                continue;
+            dz = Distance(adx, ady, adz);
+            if (dz > d)
+                continue;
+            a = (int)(atan2((double)fy, (double)fx) * RAD2ANGLE);
+            SinCos(o->yaw - a, &s, &co);
+            h1 = o->radius >> 1;
+            h2 = abs(co);
+            SinCos(obj->yaw - a, &s, &co);
+            h3 = r >> 1;
+            h4 = (o->radius >> 1) + FixedMul22(h2, h1) + h3 + FixedMul22(abs(co), h3);
+            if (dz <= h4) {
+                dz = (h4 - dz) >> 4;
+                SinCos(a, &s, &co);
+                obj->pos.x += FixedMul22(co, dz);
+                obj->pos.y += FixedMul22(s, dz);
+            }
+        }
+    }
+    c = obj->carrier;
+    if (c) {
+        a = c->yaw - OBJ_FIELD(c, int, 0x60);
+        obj->pos.x += c->pos.x - OBJ_FIELD(c, int, 0x54);
+        obj->pos.y += c->pos.y - OBJ_FIELD(c, int, 0x58);
+        obj->pos.z += c->pos.z - OBJ_FIELD(c, int, 0x5c);
+        if (a) {
+            fx = obj->pos.x - c->pos.x;
+            fy = obj->pos.y - c->pos.y;
+            SinCos2(a, &s, &co);
+            obj->pos.x = c->pos.x - FixedMul22(s, fy) + FixedMul22(co, fx);
+            obj->pos.y = c->pos.y + FixedMul22(co, fy) + FixedMul22(s, fx);
+            obj->yaw += a;
+        }
+    }
+    d = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+    if (abs(d) < 0x2108421)
+        OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+    else if (d > 0)
+        OBJ_FIELD(ai, int, 0x1dc) += 0x2108421;
+    else
+        OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
+    if (!g_Unknowna0224c || (obj->flags & 4) || !GV(int, 0x160))
+        return;
+    vol = GV(int, 0x160) * 8;
+    if (vol > 0xffff)
+        vol = 0xffff;
+    vol2 = vol * 2;
+    if (vol2 > 0xffff)
+        vol2 = 0xffff;
+    PointAhead(&pos, &obj->place, obj->radius / 2);
+    PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol2, obj->motion);
+}
+
 // 0x455c30
 void Call455050(OBJECT *obj)
 {
-    Unknown455050(obj);
+    GroundVehicleUpdate(obj);
 }
 
 // 0x457390: near: register allocation. The place and the object of the target of a vehicle.
@@ -2326,7 +2654,9 @@ extern int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfil
 extern int g_Effect_DebrisSmokes;                            // 0xe91e14 (ptlfiles.cpp)
 extern int g_Effect_sboatwakef;                              // 0xe91dc8 (ptlfiles.cpp)
 
+#ifndef RAD2ANGLE
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+#endif
 
 extern "C" {
 
