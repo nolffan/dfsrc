@@ -3,6 +3,7 @@
 // (0x4fcbd0..0x5009c0). The name of the file is ours.
 
 #include <string.h>
+#include <math.h>
 #include <windows.h>
 #include <mmsystem.h>
 #include <d3dx8math.h>
@@ -512,6 +513,65 @@ static void SunDirInline(float *v)
     *(DWORD *)&v[0] = 0xbe31d000;
     v[1] = d.z * (1.0f / 65536);
     v[2] = d.x * (1.0f / 65536);
+}
+
+extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60 (texcache.cpp)
+extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcache.cpp), the projection
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse view
+extern float g_FogStart;                                     // 0xb808c0 (texcache.cpp)
+extern float g_FogEnd;                                       // 0xb7fe58 (texcache.cpp)
+
+// 0x4fedc0: the constants of the vertex shaders (the direction of the sun,
+// the place of the camera, the fog) and of the pixel shaders. near: the
+// schedule of the pushes around the fog and the last difference.
+void Unknown4fedc0(void)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    float zn;
+    D3DXVECTOR4 c10(0.0f, 0.5f, 1.0f, 0.25f);
+    D3DXVECTOR4 c13(10.0f, 0.5f, 0.0f, 0.0f);
+    D3DXVECTOR3 dir(0.15f, -1.0f, 1.2f);
+    D3DXVECTOR4 c14(-1.0f, 1.0f, 1.0f, 1.0f);
+    D3DXVECTOR4 fog;
+    D3DXVECTOR4 sun;
+    D3DXVECTOR4 diff;
+    D3DXVECTOR4 eye;
+    D3DXVECTOR4 exp;
+
+    dev->SetVertexShaderConstant(10, &c10, 1);
+    SunDirInline((float *)&dir);
+    D3DXVec3Normalize(&dir, &dir);
+    sun.x = -dir.x;
+    sun.y = -dir.y;
+    sun.z = -dir.z;
+    sun.w = 0.8f;
+    dev->SetVertexShaderConstant(8, &g_Unknownb7fe60[0x18], 1);
+    dev->SetVertexShaderConstant(11, &g_Unknownb7fe60[0x14], 1);
+    dev->SetVertexShaderConstant(12, &g_Unknownb7fe60[0x10], 1);
+    dev->SetVertexShaderConstant(13, &c13, 1);
+    dev->SetVertexShaderConstant(14, &c14, 1);
+    dev->SetVertexShaderConstant(15, &g_Unknownb7fe60[0x20], 1);
+    dev->SetVertexShaderConstant(16, &sun, 1);
+    eye.x = g_b808c8._41;
+    eye.y = g_b808c8._42;
+    eye.z = g_b808c8._43;
+    eye.w = 1.0f;
+    dev->SetVertexShaderConstant(17, &eye, 1);
+    dev->SetVertexShaderConstant(18, &g_Unknownb7fe60[0x24], 1);
+    exp.x = (float)(1.0 / log(2.0)) * (float)(log(64.0) / g_FogEnd);
+    dev->SetVertexShaderConstant(19, &exp, 1);
+    fog.x = zn = g_FogStart * g_Unknownb79eb8._33 + g_Unknownb79eb8._43;
+    fog.y = 1.0f / (g_FogEnd * g_Unknownb79eb8._33 + g_Unknownb79eb8._43 - zn);
+    fog.w = fog.y * 1.1f;
+    fog.z = 1.0f;
+    dev->SetVertexShaderConstant(20, &fog, 1);
+    dev->SetPixelShaderConstant(4, &g_Unknownb7fe60[0x20], 1);
+    dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
+    diff.x = *(float *)&g_Unknownb7fe60[0x10] - *(float *)&g_Unknownb7fe60[0x18];
+    diff.y = *(float *)&g_Unknownb7fe60[0x11] - *(float *)&g_Unknownb7fe60[0x19];
+    diff.z = *(float *)&g_Unknownb7fe60[0x12] - *(float *)&g_Unknownb7fe60[0x1a];
+    diff.w = *(float *)&g_Unknownb7fe60[0x13] - *(float *)&g_Unknownb7fe60[0x1b];
+    dev->SetPixelShaderConstant(6, &diff, 1);
 }
 
 // 0x4ffdf0: a skinned part in the vertex shader: its bone matrices, the

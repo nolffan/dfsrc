@@ -728,3 +728,120 @@ next:
         i++;
     }
 }
+
+// 0x4f7360: the text in the box (x0, y0)-(x1, y1) with the font f, as
+// Unknown4f7120. The first line starts at the tab of the font when indent1
+// is set, the lines after a drawn line when indent2 is set. A line that is
+// not wider than its indent is drawn at the left and is half a line high.
+// near: retail keeps i in esi and reads f from its parameter; ours keeps
+// f in edi and i in a stack slot.
+int DrawWrappedText(char *text, GFont *f, int x0, int y0, int x1, int y1, int align, int color,
+                    int start, int indent1, int indent2)
+{
+    int y = y0;
+    int x = x0;
+    int space;
+    int i;
+    int lines;
+    int width = x1 - x0;
+    int half;
+    int lh;
+    char *p;
+    int indent;
+    int w;
+    char *line, *end;
+    char c, save;
+    int size[2];
+    int tsize[2];
+    GTEXTSTATE st;
+
+    line = text;
+    indent = indent1 ? f->m_Tab : 0;
+    if (!f)
+        return 0;
+    if (!text)
+        return 0;
+    if (width <= 0)
+        return 0;
+    f->GetCharSize('I', size);
+    lh = size[1];
+    half = lh >> 1;
+    st.color = st.baseColor = color;
+    st.tab = f->m_Tab;
+    st.raw = 0;
+    st.underline = 0;
+    st.italic = 0;
+    st.bold = 0;
+    i = 0;
+    lines = 0;
+    w = 0;
+    space = 0;
+    for (;;) {
+        p = text + i;
+        if (*p == ' ')
+            space = i;
+        if (*p) {
+            c = text[i + 1];
+            text[i + 1] = 0;
+            f->GetTextSize((unsigned char *)line, tsize, 0);
+            w = tsize[0] + indent;
+            text[i + 1] = c;
+        }
+        if (w > width) {
+            if (space) {
+                end = text + space;
+                i = space;
+            } else {
+                end = p;
+            }
+        } else {
+            if (*p != '\r' && *p)
+                goto next;
+            end = p;
+        }
+        if (lines >= start) {
+            if (line == end) {
+                y += half;
+                indent = indent1 ? f->m_Tab : 0;
+            } else {
+                save = *end;
+                *end = 0;
+                if (w <= indent) {
+                    f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
+                    y += half;
+                    *end = save;
+                    indent = indent1 ? f->m_Tab : 0;
+                } else {
+                    switch (align) {
+                    case 4:
+                        x = x0 + (width >> 1);
+                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 1, &st);
+                        break;
+                    case 5:
+                        x = x0 + width;
+                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 2, &st);
+                        break;
+                    default:
+                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
+                        break;
+                    }
+                    y += lh;
+                    *end = save;
+                    indent = indent2 ? f->m_Tab : 0;
+                }
+            }
+        }
+        lines++;
+        if (!text[i])
+            return 0;
+        if (y0 != y1 && y + lh > y1)
+            return lines;
+        line = end + 1;
+        w = 0;
+        if (*line == '\n')
+            line++;
+        space = 0;
+next:
+        i++;
+    }
+}
