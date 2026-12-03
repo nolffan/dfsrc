@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4bf500..0x4c2780). The name
 // of the file is ours.
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
@@ -77,6 +78,7 @@ struct SCORETEAM {
     SCOREFIELD fields[24];                      // +0x18
     int values[29];                             // +0xd8
 
+    int Load(char *name);
     int Save(char *name);
 };
 
@@ -89,6 +91,7 @@ struct SCOREVAR {
 
 extern "C" {
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
+int IsFile(char *name);                                      // 0x4328e0 (netmsg.cpp)
 int OpenLog(char *name, int *file, int mode);                // 0x432950 (netmsg.cpp)
 void WriteLogLine(int file, char *text);                     // 0x4329d0 (netmsg.cpp)
 void CloseLog(int file);                                     // 0x432a10 (netmsg.cpp)
@@ -411,6 +414,165 @@ SCORETEAM *ScoreTeam(SCORETEAM *score, int team)
     return &score[team];
 }
 
+extern "C" {
+int SplitWords(char *text, char *out, char **words);         // 0x486450 (novaworld.cpp)
+int SameWord(char *a, char *b);                              // 0x431c10
+IDNAME *FindNameId(IDNAME *list, char *name);                // 0x4bd0d0 (gameloop.cpp)
+}
+
+// Are a and b the same text (without case)?
+inline int SameText(char *a, char *b)
+{
+    if (*a) {
+        do {
+            if (!*b)
+                break;
+            if (toupper(*b) != toupper(*a))
+                break;
+            b++;
+        } while (*++a);
+        if (*a)
+            return 0;
+    }
+    return !*b;
+}
+
+// 0x4bf8d0: loads the score file name: its version (20), then the fields
+// and the values of each game type (the sniper values only when VERSION2
+// is 1; else the file is written again). An old file is written again
+// with the defaults. It always returns -1.
+// near: written from the disassembly, not compared in detail.
+int SCORETEAM::Load(char *name)
+{
+    char *buf;
+    char *p;
+    SCORETEAM *team;
+    SCORETEAM *t;
+    SCOREVAR *v;
+    IDNAME *f;
+    int file;
+    int size;
+    int n;
+    int i;
+    int version, version2;
+    int sniper;
+    int first;
+    int resave;
+    char kind;
+    char *words[64];
+    char line[0x800];
+    char out[0x1000];
+    char msg[0x200];
+
+    resave = 0;
+    if (!name || OpenLog(name, &file, 1) < 0)
+        return -1;
+    size = _llseek(file, 0, 2);
+    if (size == -1) {
+        CloseLog(file);
+        return size;
+    }
+    if (_llseek(file, 0, 0) < 0) {
+        CloseLog(file);
+        return -1;
+    }
+    buf = (char *)malloc(size + 1);
+    if (!buf) {
+        CloseLog(file);
+        return -1;
+    }
+    memset(buf, 0, size + 1);
+    n = _hread(file, buf, size);
+    if (n == -1) {
+        GetLastError();
+        FormatMessage(0x1200, 0, GetLastError(), 0x400, msg, 0x200, 0);
+        free(buf);
+        CloseLog(file);
+        return -1;
+    }
+    if (n != size) {
+        free(buf);
+        CloseLog(file);
+        return -1;
+    }
+    CloseLog(file);
+    p = buf;
+    version = 0;
+    version2 = 0;
+    while (ReadLine(p, &p, line, 0x800) >= 0) {
+        if (line[0] == '/' || line[1] == '/')
+            continue;
+        n = SplitWords(line, out, words);
+        if (n <= 0 || n <= 1)
+            continue;
+        if (SameWord(words[0], "VERSION"))
+            version = atol(words[1]);
+        else if (SameWord(words[0], "VERSION2"))
+            version2 = atol(words[1]);
+    }
+    if (version != 20) {
+        free(buf);
+        Save("score.ini");
+        return -1;
+    }
+    sniper = version2 == 1;
+    p = buf;
+    team = 0;
+    first = 0;
+    while (ReadLine(p, &p, line, 0x800) >= 0) {
+        if (line[0] == '/' || line[1] == '/')
+            continue;
+        n = SplitWords(line, out, words);
+        if (n <= 0)
+            continue;
+        if (n > 1 && SameWord(words[0], "GAMETYPE")) {
+            if (this && words[1]) {
+                t = this;
+                for (i = 9; i > 0; i--, t++)
+                    if (t->name && SameText(words[1], t->name)) {
+                        team = t;
+                        first = 0;
+                        goto next;
+                    }
+            }
+            team = 0;
+            first = 0;
+            continue;
+        }
+        if (n <= 2)
+            continue;
+        if (SameWord(words[0], "FIELD")) {
+            if (team && (f = FindNameId(g_ScoreFieldNames, words[1])) != 0) {
+                if (!first) {
+                    first = 1;
+                    team->count = 0;
+                }
+                kind = (char)atol(words[2]);
+                if (team->count < 24) {
+                    team->fields[team->count].kind = kind;
+                    team->fields[team->count].id = f->id;
+                    team->count++;
+                }
+            }
+        } else if (SameWord(words[0], "VAR") && team) {
+            for (v = g_ScoreVars; v->name; v++)
+                if (v->name && words[1] && SameText(v->name, words[1]))
+                    break;
+            if (v->name && v) {
+                if (v->sniper && !sniper)
+                    resave = 1;
+                else
+                    team->values[v->index] = atol(words[2]);
+            }
+        }
+next:;
+    }
+    free(buf);
+    if (resave)
+        Save(name);
+    return -1;
+}
+
 // near: registers (retail keeps dst and size in their own registers).
 // The value i (0..28) of the score file.
 inline SCOREVAR *ScoreVar(int i)
@@ -482,6 +644,751 @@ int SCORETEAM::Save(char *name)
         }
     }
     CloseLog(file);
+    return 0;
+}
+
+// 0x4c00d0: the default score of the nine game types (DM, TDM, COOP,
+// TKOTH, KOTH, SD, AD, CTF, FB): their fields and their values; then
+// the score file score.ini (SCORETEAM::Load) changes them.
+// near: written from the disassembly (VC6 stops the inlining of
+// AddScoreField and ScoreTeam in CTF), not compared in detail.
+SCORETEAM *LoadScoreFile(void)
+{
+    SCORETEAM *score;
+    SCORETEAM *t;
+
+    score = (SCORETEAM *)malloc(9 * sizeof(SCORETEAM));
+    if (!score)
+        return 0;
+    memset(score, 0, 9 * sizeof(SCORETEAM));
+    t = ScoreTeam(score, 0);
+    if (t) {
+        strcpy(t->name, "DM");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = 0;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 0;
+        t->values[11] = 0;
+        t->values[12] = 0;
+        t->values[13] = 0;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 1);
+    if (t) {
+        strcpy(t->name, "TDM");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 1);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 2);
+    if (t) {
+        strcpy(t->name, "COOP");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 0;
+        t->values[11] = 0;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 3);
+    if (t) {
+        strcpy(t->name, "TKOTH");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 5, 1);
+        AddScoreField(t, 22, 1);
+        AddScoreField(t, 18, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 1);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 0;
+        t->values[7] = 3;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 5;
+        t->values[19] = 5;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 4);
+    if (t) {
+        strcpy(t->name, "KOTH");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 5, 1);
+        AddScoreField(t, 22, 1);
+        AddScoreField(t, 18, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = 0;
+        t->values[6] = 0;
+        t->values[7] = 3;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 0;
+        t->values[11] = 0;
+        t->values[12] = 0;
+        t->values[13] = 0;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 5;
+        t->values[19] = 5;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 5);
+    if (t) {
+        strcpy(t->name, "SD");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 8, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 23, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 1);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 50;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 10;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 6);
+    if (t) {
+        strcpy(t->name, "AD");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 8, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 23, 1);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 1);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 0;
+        t->values[1] = 0;
+        t->values[2] = 50;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 0;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 10;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 7);
+    if (t) {
+        strcpy(t->name, "CTF");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 6, 1);
+        AddScoreField(t, 7, 1);
+        AddScoreField(t, 14, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 0);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 40;
+        t->values[1] = 20;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 5;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 0;
+        t->values[19] = 0;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    t = ScoreTeam(score, 8);
+    if (t) {
+        strcpy(t->name, "FB");
+        t->count = 0;
+        AddScoreField(t, 19, 1);
+        AddScoreField(t, 6, 1);
+        AddScoreField(t, 14, 1);
+        AddScoreField(t, 29, 1);
+        AddScoreField(t, 28, 1);
+        AddScoreField(t, 3, 1);
+        AddScoreField(t, 2, 0);
+        AddScoreField(t, 4, 1);
+        AddScoreField(t, 1, 0);
+        AddScoreField(t, 10, 1);
+        AddScoreField(t, 11, 0);
+        AddScoreField(t, 12, 0);
+        AddScoreField(t, 13, 0);
+        AddScoreField(t, 16, 0);
+        AddScoreField(t, 17, 0);
+        AddScoreField(t, 27, 0);
+        AddScoreField(t, 21, 1);
+        t->values[0] = 40;
+        t->values[1] = 0;
+        t->values[2] = 0;
+        t->values[3] = -2;
+        t->values[4] = -2;
+        t->values[5] = -20;
+        t->values[6] = 5;
+        t->values[7] = 0;
+        t->values[8] = 5;
+        t->values[9] = 0;
+        t->values[10] = 10;
+        t->values[11] = 10;
+        t->values[12] = 0;
+        t->values[13] = 15;
+        t->values[14] = 15;
+        t->values[15] = 10;
+        t->values[16] = 5;
+        t->values[17] = 5;
+        t->values[18] = 10;
+        t->values[19] = 10;
+        t->values[20] = 0;
+        t->values[21] = 0;
+        t->values[22] = 0;
+        t->values[23] = 0;
+        t->values[24] = 0;
+        t->values[25] = 20;
+        t->values[26] = 100;
+        t->values[27] = 900;
+        t->values[28] = 5;
+    }
+    if (IsFile("score.ini"))
+        score->Load("score.ini");
+    else
+        score->Save("score.ini");
+    return score;
+}
+
+extern "C" {
+char *FindPlayer(OBJECT *obj);                               // 0x4b1650 (server.cpp: SVRPLAYER *)
+int BuildFlagsPlace(char *buf, int size, char a, char b, char c, int x, int z); // 0x49ed10
+int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other);
+}
+extern char g_Teams[];                                       // 0x9e06b8 (server.cpp: SVRTEAM, 0xe8 bytes)
+extern char *g_SendPlayer;                                   // 0x9e479c (server.cpp)
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+struct SCOREMSG {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+extern SCOREMSG g_ServerMsg;                                 // 0x9e47b0 (server.cpp)
+#ifndef FIELD
+#define FIELD(p, offset, type) (*(type *)((char *)(p) + (offset)))
+#endif
+extern OBJECT *g_Objects;                                    // 0x715900
+#ifndef OBJINDEX
+#define OBJINDEX(o) (((unsigned int)(o) - (unsigned int)g_Objects) / sizeof(OBJECT))
+#endif
+// The statistics of a player of the server and of a team.
+#define PLAYERSTATSOF(p) ((PLAYERSTATS *)((p) + 0xada8c))
+#define TEAMSTATSOF(t) ((PLAYERSTATS *)((t) + 0x44))
+#define PLAYERFLAGS(p) (*(unsigned char *)((p) + 0x68d0))
+
+// The event e of the statistics s, and its points v.
+inline void ScoreStat(PLAYERSTATS *s, int e, int v)
+{
+    s->Event(e, 0);
+    s->Event(0x19, v);
+}
+
+// 0x4c14a0: the score of an event (1..13) of obj (with other: the victim
+// of a kill, 11) in the game type type: the statistics of the player of
+// obj and of its team (not in the types 0, 4 and 9) get the event and
+// the points of the score file. -1 for a bad type or event.
+// near: written from the Ghidra draft, not compared in detail.
+int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
+{
+    SCORETEAM *t;
+    char *p;
+    char *po;
+    char *team;
+    char *oteam;
+    int v;
+    int lo, hi, dlo, dhi;
+    int d;
+    int vehicle;
+
+    if (!g_ScoreData || type < 0 || type > 8 || !(t = &g_ScoreData[type]))
+        return -1;
+    p = 0;
+    team = 0;
+    if (obj) {
+        if (type && type != 4 && type != 9)
+            team = &g_Teams[obj->side * 0xe8];
+        if (obj->flags & 1)
+            p = FindPlayer(obj);
+    }
+    po = 0;
+    oteam = 0;
+    if (other) {
+        if (type && type != 4 && type != 9)
+            oteam = &g_Teams[other->side * 0xe8];
+        if (other->flags & 1)
+            po = FindPlayer(other);
+    }
+    switch (event) {
+    case 1:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 6, t->values[0]);
+        if (other) {
+            v = FIELD(other->def, 0x30, int);
+            if (v == 0xffb)
+                team = &g_Teams[2 * 0xe8];
+            else if (v == 0xffd)
+                team = &g_Teams[1 * 0xe8];
+            else if (v != 0xfff)
+                return 0;
+            if (team) {
+                ScoreStat(TEAMSTATSOF(team), 6, t->values[0]);
+                return 0;
+            }
+        }
+        break;
+    case 2:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 7, t->values[1]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 7, t->values[1]);
+            return 0;
+        }
+        break;
+    case 3:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 8, t->values[2]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 8, t->values[2]);
+            return 0;
+        }
+        break;
+    case 4:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 9, t->values[9]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 9, t->values[9]);
+            return 0;
+        }
+        break;
+    case 5:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 10, t->values[10]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 10, t->values[10]);
+            return 0;
+        }
+        break;
+    case 6:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 11, t->values[11]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 11, t->values[11]);
+            return 0;
+        }
+        break;
+    case 7:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 12, t->values[12]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 12, t->values[12]);
+            return 0;
+        }
+        break;
+    case 8:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 13, t->values[13]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 13, t->values[13]);
+            return 0;
+        }
+        break;
+    case 9:
+        if (other && other->def) {
+            if (p)
+                PLAYERSTATSOF(p)->Event(0x1a, FIELD(other->def, 0x164, short));
+            if (team) {
+                TEAMSTATSOF(team)->Event(0x1a, FIELD(other->def, 0x164, short));
+                return 0;
+            }
+        }
+        break;
+    case 10:
+        if (p)
+            ScoreStat(PLAYERSTATSOF(p), 4, t->values[3]);
+        if (team) {
+            ScoreStat(TEAMSTATSOF(team), 4, t->values[3]);
+            return 0;
+        }
+        break;
+    case 11:
+        if (!p || !obj || !other || !po)
+            break;
+        if (obj == other) {
+            ScoreStat(PLAYERSTATSOF(p), 1, t->values[4]);
+            if (team) {
+                ScoreStat(TEAMSTATSOF(team), 1, t->values[4]);
+                return 0;
+            }
+            break;
+        }
+        if (team && oteam && team == oteam) {
+            ScoreStat(PLAYERSTATSOF(p), 2, t->values[5]);
+            ScoreStat(TEAMSTATSOF(team), 2, t->values[5]);
+            return 0;
+        }
+        vehicle = 0;
+        if (other->holder && other->holder->def
+            && ((v = FIELD(other->holder->def, 0x30, int)) == 0xffd || v == 0xffb || v == 0xfff))
+            vehicle = 1;
+        v = t->values[6];
+        ScoreStat(PLAYERSTATSOF(p), 3, v);
+        if (team)
+            ScoreStat(TEAMSTATSOF(team), 3, v);
+        if (vehicle) {
+            v = t->values[14];
+            ScoreStat(PLAYERSTATSOF(p), 0xe, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0xe, v);
+        }
+        if (other->flags & 0x10000000) {
+            v = t->values[15];
+            ScoreStat(PLAYERSTATSOF(p), 0xf, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0xf, v);
+        }
+        if (other->flags & 0x8000) {
+            v = t->values[16];
+            ScoreStat(PLAYERSTATSOF(p), 0x10, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x10, v);
+        }
+        if (other->flags & 0x10000) {
+            v = t->values[17];
+            ScoreStat(PLAYERSTATSOF(p), 0x11, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x11, v);
+        }
+        if (other->flags & 0x100) {
+            lo = t->values[24];
+            hi = t->values[25];
+            if (hi < lo) {
+                lo = t->values[25];
+                hi = t->values[24];
+            }
+            dlo = t->values[26];
+            dhi = t->values[27];
+            if (dhi < dlo) {
+                dlo = t->values[27];
+                dhi = t->values[26];
+            }
+            d = Distance(abs(obj->pos.x - other->pos.x), abs(obj->pos.y - other->pos.y),
+                         abs(obj->pos.z - other->pos.z)) >> 16;
+            if (d > dlo) {
+                if (d < dhi) {
+                    if (dhi - dlo > 0)
+                        lo = (d - dlo) * (hi - lo) / (dhi - dlo) + 1 + lo;
+                } else
+                    lo = hi;
+            }
+            ScoreStat(PLAYERSTATSOF(p), 0x12, lo);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x12, lo);
+            if (lo > 0 && g_Replay && g_Multiplayer) {
+                g_SendPlayer = p;
+                g_SendFlags = 6;
+                g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, 0x400, 0x2e, (char)OBJINDEX(obj), 0, lo << 16, 0);
+                ServerSend(0x19, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+                g_SendPlayer = p;
+                g_SendFlags = 1;
+                g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, 0x400, 0x2f, (char)OBJINDEX(obj), 0, lo << 16, 0);
+                ServerSend(0x19, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            }
+        }
+        if (FIELD(other, 0x244, int) == 7) {
+            v = t->values[28];
+            ScoreStat(PLAYERSTATSOF(p), 0x1b, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x1b, v);
+        }
+        if (PLAYERFLAGS(po) & 1) {
+            v = t->values[18];
+            ScoreStat(PLAYERSTATSOF(p), 0x13, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x13, v);
+        }
+        if (PLAYERFLAGS(p) & 1) {
+            v = t->values[19];
+            ScoreStat(PLAYERSTATSOF(p), 0x14, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x14, v);
+        }
+        if (PLAYERFLAGS(p) > 1 && team && (PLAYERFLAGS(p) & (1 << obj->side))) {
+            v = t->values[21];
+            ScoreStat(PLAYERSTATSOF(p), 0x16, v);
+            ScoreStat(TEAMSTATSOF(team), 0x16, v);
+        }
+        if (PLAYERFLAGS(po) > 1 && oteam && (PLAYERFLAGS(po) & (1 << other->side))) {
+            v = t->values[22];
+            ScoreStat(PLAYERSTATSOF(p), 0x17, v);
+            if (team)
+                ScoreStat(TEAMSTATSOF(team), 0x17, v);
+        }
+        if (PLAYERFLAGS(p) > 1 && team && oteam && (PLAYERFLAGS(p) & (1 << other->side))) {
+            v = t->values[23];
+            ScoreStat(PLAYERSTATSOF(p), 0x18, v);
+            ScoreStat(TEAMSTATSOF(team), 0x18, v);
+        }
+        if (PLAYERFLAGS(po) > 1 && team && oteam && (PLAYERFLAGS(po) & (1 << obj->side))) {
+            v = t->values[20];
+            ScoreStat(PLAYERSTATSOF(p), 0x15, v);
+            ScoreStat(TEAMSTATSOF(team), 0x15, v);
+            return 0;
+        }
+        break;
+    case 13:
+        if (p) {
+            PLAYERSTATSOF(p)->Event(5, t->values[8]);
+            PLAYERSTATSOF(p)->Event(0x19, t->values[7]);
+        }
+        if (team) {
+            TEAMSTATSOF(team)->Event(5, t->values[8]);
+            TEAMSTATSOF(team)->Event(0x19, t->values[7]);
+            return 0;
+        }
+        break;
+    default:
+        return -1;
+    }
     return 0;
 }
 

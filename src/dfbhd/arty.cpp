@@ -186,6 +186,367 @@ int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fc
 }
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 
+extern "C" {
+int IsRound(OBJECT *obj);                                    // 0x48e220 (rounds.cpp)
+void GetPlace(PLACE *place, OBJECT *obj);                    // 0x441500
+void AddHudTarget(OBJECT *obj);                              // 0x50af40 (hudmisc.cpp)
+}
+// The volume of the warning of a missile at the player (a field of
+// g_PlayerState).
+#define g_MissileWarning (*(int *)((char *)&g_PlayerState + 0x1a0)) // 0x96c430
+
+// A function of an object definition (OBJDEF+0x120): the target of a
+// missile that obj fires.
+typedef void (*AIMFN)(OBJECT *obj, int a, PLACE *place, OBJECT **target);
+
+// The server sends the state of the round obj (message 0x41).
+inline void SendRound(OBJECT *obj, int kind, int retries)
+{
+    char buf[0x80];
+    int len;
+
+    if (BuildCarriedData(obj, buf, sizeof(buf), kind, &len) >= 0) {
+        g_SendFlags = 0xc;
+        ServerSend(0x41, 1, retries, buf, len);
+    }
+}
+
+// The search for a target of a guided missile: a round (a flare) takes
+// it to the place of the round.
+inline void StngTarget(OBJECT *obj)
+{
+    OBJECT *target;
+
+    OBJFIELD(obj, 0x1ac) = 15;
+    target = FindRoundTarget(obj);
+    OBJPTR(obj, 0x1a8) = target;
+    if (!target)
+        return;
+    if (IsRound(target)) {
+        FIELD(obj, 0x190, PLACE) = OBJPTR(obj, 0x1a8)->place;
+        OBJPTR(obj, 0x1a8) = 0;
+        StngInit(obj, 0, 0);
+        if (g_Multiplayer)
+            SendRound(obj, 8, 0x10);
+    } else {
+        OBJWORD(obj, 0x18c) |= 2;
+        if (g_Multiplayer)
+            SendRound(obj, 6, 0x50);
+    }
+}
+
+// 0x4d22f0 ("stng"): the frame of a guided missile: the target from its
+// launcher (OBJDEF+0x120), the search for a target, the turn to the
+// target; it is lost when it goes out of the angle of the ammunition
+// (AMMODEF+0x68) or when it is near (OBJECT+0x1c4, the range).
+// near: retail ors the flag 0x4000 of OBJECT+0xd8 in memory (ours loads
+// it before the "orb" of OBJECT+0x18c).
+void StngUpdate(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    OBJECT *owner;
+    PLACE *p;
+    unsigned int lim;
+    BEARING b;
+    int t[4];
+    unsigned short *flags;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    flags = &OBJWORD(obj, 0x18c);
+    if (*flags & 1)
+        return;
+    if (OBJFIELD(obj, 0x1ac) > 0)
+        OBJFIELD(obj, 0x1ac)--;
+    if (g_Multiplayer && obj->delay == -1)
+        SendRound(obj, 4, 0x20);
+    if (obj->anim - obj->delay < 2) {
+        if (*flags & 4)
+            return;
+        *flags |= 4;
+        owner = (OBJECT *)obj->unknown134;
+        if (owner && owner->def && FIELD(owner->def, 0x120, AIMFN))
+            FIELD(owner->def, 0x120, AIMFN)(owner, 0, &FIELD(obj, 0x190, PLACE), &OBJPTR(obj, 0x1a8));
+        if (OBJPTR(obj, 0x1a8)) {
+            *flags |= 2;
+            StngInit(obj, 0, 0);
+            return;
+        }
+        StngInit(obj, 0, 0);
+        if (g_Multiplayer && g_Replay)
+            OBJFIELD(obj, 0x1ac) = -1;
+        return;
+    }
+    if (g_Replay) {
+        if ((*flags & 2) && OBJPTR(obj, 0x1a8)->health <= 0) {
+            *flags &= ~2;
+            OBJFIELD(obj, 0x1ac) = 0;
+            OBJPTR(obj, 0x1a8) = 0;
+            if (g_Multiplayer)
+                SendRound(obj, 5, 0x50);
+        }
+        if (!(*flags & 2)) {
+            if (!OBJFIELD(obj, 0x1ac))
+                StngTarget(obj);
+        } else if (!OBJFIELD(obj, 0x1ac))
+            StngTarget(obj);
+    } else if ((*flags & 2) && OBJPTR(obj, 0x1a8) && OBJPTR(obj, 0x1a8)->health <= 0) {
+        *flags &= ~2;
+        OBJFIELD(obj, 0x1ac) = -1;
+        OBJPTR(obj, 0x1a8) = 0;
+    }
+    if (!OBJPTR(obj, 0x1a8))
+        OBJWORD(obj, 0x18c) &= ~2;
+    p = &FIELD(obj, 0x190, PLACE);
+    if (*flags & 2)
+        GetPlace(p, OBJPTR(obj, 0x1a8));
+    else if (!p->pos.x && !OBJFIELD(obj, 0x194) && !OBJFIELD(obj, 0x198))
+        return;
+    {
+        MATRIX m;
+
+        PlaceMatrix(&m, &obj->place);
+        LocalBearing(&b, &m, p);
+    }
+    t[0] = b.pitch;
+    t[1] = b.yaw;
+    t[3] = b.range;
+    t[2] = b.x;
+    if (!g_Multiplayer || g_Replay) {
+        if (abs(b.pitch) > 0x16c16c0 || abs(b.yaw) > 0x16c16c0)
+            OBJFIELD(obj, 0x1ac) = 15;
+        if (*flags & 2) {
+            lim = abs(a->unknown68 << 3);
+            if ((unsigned int)abs(b.pitch) > lim || (unsigned int)abs(b.yaw) > lim) {
+                *flags &= ~2;
+                OBJFIELD(obj, 0x1ac) = 0;
+                if (g_Multiplayer)
+                    SendRound(obj, 5, 0x50);
+            }
+        }
+        if (abs(t[0]) > 0x3fffffc0 || abs(t[1]) > 0x3fffffc0) {
+            *flags |= 1;
+            FIELD(obj, 0xd8, unsigned int) |= 0x4000;
+            if (g_Multiplayer && g_Replay)
+                SendRound(obj, 4, 0x20);
+        }
+        OBJFIELD(obj, 0x1c4) = t[3];
+        if (t[3] < 0x8000) {
+            *flags |= 1;
+            FIELD(obj, 0xd8, unsigned int) |= 0x4000;
+            if (g_Multiplayer && g_Replay)
+                SendRound(obj, 4, 0x20);
+            return;
+        }
+    }
+    if (OBJPTR(obj, 0x1a8) == g_PlayerState.player) {
+        g_MissileWarning = 0x1f;
+        AddHudTarget(obj);
+    }
+    TurnRound(obj, t, (unsigned int)(a->unknown04 << 16) / 62);
+}
+
+extern "C" void UpdateHeliView(OBJECT *obj);                  // 0x433210 (airweapons.cpp)
+
+// The stages of the flight of a Hellfire missile (OBJECT+0x18e): a stage
+// ends when the part of the distance to the target that is left is less
+// than limit; climb is the height over the target (a part of the
+// distance at the start, OBJECT+0x1b4).
+struct HLFRSTAGE {
+    int limit;
+    int climb;
+};
+HLFRSTAGE g_HlfrStages[5] = {                                // 0x643200
+    { 0x10000, 0x9999 },
+    { 0x8ccc, 0x8000 },
+    { 0x8000, 0x6666 },
+    { 0x4ccc, 0x2666 },
+    { 0x2666, 0 },
+};
+
+// The square of the length of (x, y, z) (16.16, in 64 bits).
+#pragma warning(disable: 4035)
+inline int FixedLength2(int x, int y, int z)
+{
+    __asm {
+        mov eax, x
+        imul x
+        mov ebx, eax
+        mov ecx, edx
+        mov eax, y
+        imul y
+        add ebx, eax
+        adc ecx, edx
+        mov eax, z
+        imul z
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x4d2a70 ("hlfr"): the frame of a Hellfire missile of a helicopter: the
+// target of the helicopter (its OBJINFO+0x5c, or OBJDEF+0x120), the
+// climb over the stages of the flight, the turn to the target and the
+// speed (between a quarter and 1.5 of the speed of the ammunition).
+// near: the stack slots (retail puts the bearing under the scalars and
+// the ammunition among the temporaries of the inline functions).
+void HlfrUpdate(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    int retries;
+    HLFRSTAGE *stage;
+    OBJECT *owner;
+    int f;
+    int max, min, speed;
+    BEARING b;
+    int t[4];
+    unsigned short *flags;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    flags = &OBJWORD(obj, 0x18c);
+    if (!obj->unknown134)
+        *flags |= 1;
+    if (*flags & 1)
+        return;
+    if (((OBJECT *)obj->unknown134)->func224 != (OBJFN)UpdateHeliView)
+        return;
+    retries = g_Replay ? 0x50 : -1;
+    stage = &g_HlfrStages[OBJWORD(obj, 0x18e)];
+    switch (OBJWORD(obj, 0x18e)) {
+    case 0:
+        if (OBJFIELD(obj, 0x1ac) < 6) {
+            OBJFIELD(obj, 0x1ac)++;
+            t[0] = 0;
+            t[1] = 0;
+            break;
+        }
+        if (!(*flags & 4)) {
+            *flags |= 4;
+            if (OBJPTR(obj, 0x134)->info && OBJPTR(obj, 0x134)->info->target) {
+                *flags |= 2;
+                OBJPTR(obj, 0x1a8) = OBJPTR(obj, 0x134)->info->target;
+                GetPlace(&FIELD(obj, 0x190, PLACE), OBJPTR(obj, 0x1a8));
+            } else if ((owner = OBJPTR(obj, 0x134)) && owner->def && FIELD(owner->def, 0x120, AIMFN))
+                FIELD(owner->def, 0x120, AIMFN)(owner, 5, &FIELD(obj, 0x190, PLACE), &OBJPTR(obj, 0x1a8));
+            {
+                MATRIX m;
+    
+                PlaceMatrix(&m, &obj->place);
+                LocalBearing(&b, &m, &FIELD(obj, 0x190, PLACE));
+            }
+            t[0] = b.pitch;
+            t[1] = b.yaw;
+            t[3] = b.range;
+            t[2] = b.x;
+            if (!t[2]) {
+                *flags |= 1;
+                OBJFIELD(obj, 0xd8) |= 0x4000;
+                if (g_Multiplayer && g_Replay)
+                    SendRound(obj, 4, 0x20);
+                return;
+            }
+            OBJFIELD(obj, 0x1b4) = t[2];
+            if (t[2] > 0x3e80000)
+                OBJFIELD(obj, 0x1b4) = 0x3e80000;
+            if (OBJFIELD(obj, 0x1b4) < 0x12c0000)
+                OBJFIELD(obj, 0x1b4) = 0x12c0000;
+            FIELD(obj, 0x1b8, VECTOR) = FIELD(obj, 0x190, VECTOR);
+        }
+        if (g_Multiplayer)
+            SendRound(obj, 9, retries);
+        stage++;
+        *flags |= 8;
+        OBJWORD(obj, 0x18e) = 1;
+    case 1:
+    case 2:
+        FIELD(obj, 0x190, VECTOR) = FIELD(obj, 0x1b8, VECTOR);
+        OBJFIELD(obj, 0x198) += FixedMul(stage->climb, OBJFIELD(obj, 0x1b4));
+        {
+            MATRIX m;
+
+            PlaceMatrix(&m, &obj->place);
+            LocalBearing(&b, &m, &FIELD(obj, 0x190, PLACE));
+        }
+        t[0] = b.pitch;
+        t[1] = b.yaw;
+        t[3] = b.range;
+        t[2] = b.x;
+        if (t[2] == OBJFIELD(obj, 0x1b4))
+            f = 0x10000;
+        else
+            f = FixedDiv(t[2], OBJFIELD(obj, 0x1b4));
+        if (f < stage->limit) {
+            OBJWORD(obj, 0x18e)++;
+            *flags |= 8;
+        }
+        break;
+    case 3:
+        owner = (OBJECT *)obj->unknown134;
+        if (owner && owner->def && FIELD(owner->def, 0x120, AIMFN))
+            FIELD(owner->def, 0x120, AIMFN)(owner, 5, &FIELD(obj, 0x190, PLACE), &OBJPTR(obj, 0x1a8));
+        OBJFIELD(obj, 0x198) += FixedMul(stage->climb, OBJFIELD(obj, 0x1b4));
+        {
+            MATRIX m;
+
+            PlaceMatrix(&m, &obj->place);
+            LocalBearing(&b, &m, &FIELD(obj, 0x190, PLACE));
+        }
+        t[0] = b.pitch;
+        t[1] = b.yaw;
+        t[3] = b.range;
+        t[2] = b.x;
+        if (t[2] == OBJFIELD(obj, 0x1b4))
+            f = 0x10000;
+        else
+            f = FixedDiv(t[2], OBJFIELD(obj, 0x1b4));
+        if (f < stage->limit) {
+            *flags |= 8;
+            OBJWORD(obj, 0x18e) = 4;
+            OBJFIELD(obj, 0x1c4) = 0x7fffffff;
+            OBJFIELD(obj, 0x1ac) = 0;
+        }
+        break;
+    }
+    if (*flags & 8) {
+        *flags &= ~8;
+        if (g_Multiplayer)
+            SendRound(obj, 7, retries);
+    }
+    if (OBJWORD(obj, 0x18e) >= 4) {
+        owner = (OBJECT *)obj->unknown134;
+        if (owner && owner->def && FIELD(owner->def, 0x120, AIMFN))
+            FIELD(owner->def, 0x120, AIMFN)(owner, 5, &FIELD(obj, 0x190, PLACE), &OBJPTR(obj, 0x1a8));
+        {
+            MATRIX m;
+
+            PlaceMatrix(&m, &obj->place);
+            LocalBearing(&b, &m, &FIELD(obj, 0x190, PLACE));
+        }
+        t[0] = b.pitch;
+        t[1] = b.yaw;
+        t[3] = b.range;
+        t[2] = b.x;
+        if ((abs(t[0]) > 0x471c7180 || abs(t[1]) > 0x471c7180) && OBJFIELD(obj, 0x1c4) < t[3]) {
+            *flags |= 1;
+            OBJFIELD(obj, 0xd8) |= 0x4000;
+            if (g_Multiplayer && g_Replay)
+                SendRound(obj, 4, 0x20);
+        }
+    }
+    OBJFIELD(obj, 0x1c4) = t[3];
+    speed = (a->unknown04 << 16) / 62;
+    max = FixedMul(0x18000, speed);
+    min = FixedMul(0x4000, max);
+    speed = ISqrt(FixedLength2(obj->vel.x, obj->vel.y, obj->vel.z)) << 8;
+    if (speed > max)
+        speed = max;
+    if (speed < min)
+        speed = min;
+    TurnRound(obj, t, speed);
+    obj->vel.z -= 0xa7;
+}
+
 // 0x4d30d0: the frame of a round of artillery: after its delay, a shell
 // falls at a random place near it on each 32nd frame, until its count
 // is 0. The server sends the state of the round (message 0x41).
@@ -334,7 +695,8 @@ void TurnRound(OBJECT *obj, int *turn, int speed)
 }
 
 // 0x4d3500: the search for a target of the round obj (the range and the
-// angle of its ammunition).
+// angle of its ammunition). StngUpdate calls it (not inlined).
+#pragma auto_inline(off)
 OBJECT *FindRoundTarget(OBJECT *obj)
 {
     AMMODEF *a;
@@ -356,6 +718,7 @@ OBJECT *FindRoundTarget(OBJECT *obj)
     g_RoundScan.flags = 0x662;
     return ScanTargets(&g_RoundScan, 0, 0);
 }
+#pragma auto_inline(on)
 
 // The save and the load of the state of an object (as landmine.cpp's).
 struct OBJIO {
@@ -520,6 +883,100 @@ int RoktIO(OBJIO *io)
         break;
     }
     return -1;
+}
+
+extern "C" int ClampInt(int *v, int max, int min);            // 0x4cd8c0 (weapon.cpp)
+extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
+// The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
+struct DLGSOUND {
+    OBJECT *obj;                                // +0x00
+    int sound;                                  // +0x04
+    VECTOR *pos;                                // +0x08
+    VECTOR *vel;                                // +0x0c
+    int channel;                                // +0x10
+    int count;                                  // +0x14
+    int volume;                                 // +0x18
+    short unknown1c;                            // +0x1c
+};
+extern "C" void PlayDialog(DLGSOUND *sound);                 // 0x4bda00 (dbf.cpp)
+
+// 0x4d3ac0: the place of an emplaced weapon on its carrier (at the user
+// point OBJECT+0x211 of the carrier, else at the place of the carrier),
+// the limits of its angles (the definition at OBJECT+0x1dc) and the
+// sounds and the recoil of its shots (OBJECT+0x1fe, +0x213).
+// near: registers (retail keeps the carrier in edi and the definition in
+// the place of the argument).
+void EwepPlace(OBJECT *obj)
+{
+    char *def;
+    OBJECT *carrier;
+    USERPOINT *pt;
+    MATRIX *m;
+    OBJECT *gunner;
+    int yaw, pitch;
+    DLGSOUND s;
+    char c;
+
+    def = (char *)OBJFIELD(obj, 0x1dc);
+    carrier = obj->carrier;
+    if (carrier) {
+        if (OBJCHAR(obj, 0x211) && carrier->model) {
+            pt = &carrier->model->points[OBJCHAR(obj, 0x211) - 1];
+            if (pt) {
+                UpdateObjMatrix(carrier);
+                PartPointMatrix(OBJMATRIX(obj), OBJMATRIX(carrier), obj->carrier, (PARTPOINT *)pt, (GMODELINST *)obj->carrier->model);
+                obj->aim = obj->pos;
+                FIELD(obj, 0x60, VECTOR) = obj->angle;
+                MatrixToPlace(&obj->place, OBJMATRIX(obj));
+            }
+        } else if (!(carrier->flags & 0x80000)) {
+            m = OBJMATRIX(carrier);
+            if (carrier->unknown12c)
+                PlaceMatrixEx(m, &carrier->place, carrier->unknown12c);
+            else if (carrier->def && carrier->def->unknown184)
+                PlaceMatrixEx(m, &carrier->place, carrier->def->unknown184);
+            else
+                PlaceMatrix(m, &carrier->place);
+            obj->place = carrier->place;
+            FIELD(obj, 0x54, PLACE) = FIELD(carrier, 0x54, PLACE);
+            *OBJMATRIX(obj) = *m;
+        }
+        obj->flags |= 0x80000;
+    }
+    gunner = (OBJECT *)obj->unknown134;
+    if (gunner && gunner->attached == obj) {
+        yaw = OBJWORD(obj, 0x204) << 16;
+        pitch = OBJWORD(obj, 0x206) << 16;
+        if (ClampInt(&yaw, FIELD(def, 0xb4, int), FIELD(def, 0xb8, int))) {
+            OBJWORD(obj, 0x204) = (unsigned int)yaw >> 16;
+            ((OBJECT *)obj->unknown134)->yaw = obj->yaw - yaw;
+        }
+        if (ClampInt(&pitch, FIELD(def, 0xac, int), FIELD(def, 0xb0, int))) {
+            OBJWORD(obj, 0x206) = (unsigned int)pitch >> 16;
+            ((OBJECT *)obj->unknown134)->pitch = obj->pitch - pitch;
+        }
+    }
+    if (g_Unknowna0224c && OBJCHAR(obj, 0x1fe) && FIELD(def, 0x1b0, int)) {
+        s.obj = obj;
+        s.sound = FIELD(def, 0x1b0, int);
+        s.pos = &obj->pos;
+        s.vel = &obj->vel;
+        s.channel = 0;
+        s.count = OBJCHAR(obj, 0x1fe);
+        s.volume = 0x10000;
+        s.unknown1c = -1;
+        PlayDialog(&s);
+    }
+    if (OBJCHAR(obj, 0x1fe)) {
+        OBJCHAR(obj, 0x213) = 60;
+        if (!--OBJCHAR(obj, 0x1fe))
+            PlaySoundDelayed(FIELD(def, 0x1b4, int), &obj->pos, obj);
+    }
+    if (OBJCHAR(obj, 0x213)) {
+        c = --OBJCHAR(obj, 0x213);
+        if (c)
+            OBJWORD(obj, 0x208) += (short)c << 5;
+    }
 }
 
 // 0x4d43f0: obj takes the emplaced weapon veh (force: also when another

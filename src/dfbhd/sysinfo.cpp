@@ -2,16 +2,17 @@
 // file of the program (%s.map: the functions and data and their
 // addresses) for the dump of a crash, the coded files.
 // Reconstructed for dfsrc from dfbhd.exe (0x4c6620..0x4c7bf0). The name
-// of the file is ours. Todo: the processor report 0x4c6620 (cpuid) and the
-// crash dump 0x4c7190. 0x4c7b20 is the import thunk of GetTickCount (from
+// of the file is ours. 0x4c7b20 is the import thunk of GetTickCount (from
 // kernel32.lib, not from this file).
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 #include "game.h"
 #include "tokfile.h"
+#include "startup.h"
 
 // The compare function of SortKeys: below 0 when a comes before b.
 typedef int (*SORTFN)(void *a, void *b, void *ctx);
@@ -21,8 +22,14 @@ void Decode(char *p, int n, unsigned int key);
 int HexNumber(char *s);
 void UpdateMemoryStatus(void);
 int PageFileUsed(void);
-int MapSymbolLine(TOKENS *t);
-int MapNameLine(TOKENS *t);
+int MapSymbolLine(TOKENS *t, int line);
+int MapNameLine(TOKENS *t, int line);
+void MakeMapDump(char *name, unsigned int time);
+// tokfile.cpp's Tokenize (0x4c64e0) returns its TOKENS by value: the C
+// call gives the place of the result and gets it back. Retail has one
+// copy of the result less than a call by value gives.
+TOKENS *Tokenize(TOKENS *out, char *line);
+int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 void SortRange(char *keys, char *data, char *tmp, int w, int dw, int lo, int hi, SORTFN cmp,
                void *ctx);
 int SortKeys(char *keys, char *data, int n, int w, int dw, SORTFN cmp, void *ctx);
@@ -54,6 +61,203 @@ int g_NumMapSymbols;                                         // 0xa0497c
 unsigned int g_MaxAvailPhys;                                 // 0xa0498c
 unsigned int g_MaxAvailPageFile;                             // 0xa04990
 VIDEOCARD g_VideoCards[3];                                   // 0xa04998, to g_VideoText 0xa04d10
+
+// The sizes of the caches of a descriptor byte of cpuid 2 in the four
+// bytes of r.
+inline void CacheDescriptors(CPUSYSINFO *info, unsigned int r)
+{
+    int i;
+
+    if (r & 0x80000000)
+        return;
+    for (i = 0; i < 32; i += 8) {
+        switch ((r >> i) & 0xff) {
+        case 0x06:
+            info->l1data = 8;
+            break;
+        case 0x08:
+            info->l1data = 16;
+            break;
+        case 0x0a:
+            info->l1code = 8;
+            break;
+        case 0x0c:
+            info->l1code = 16;
+            break;
+        case 0x40:
+            info->l2 = 0;
+            break;
+        case 0x41:
+            info->l2 = 128;
+            break;
+        case 0x42:
+            info->l2 = 256;
+            break;
+        case 0x43:
+            info->l2 = 512;
+            break;
+        case 0x44:
+            info->l2 = 1024;
+            break;
+        case 0x45:
+            info->l2 = 2048;
+            break;
+        }
+    }
+}
+
+// 0x4c6620: the processor (cpuid: Intel and AMD), the memory and the
+// version of Windows. A retail bug: for the size of the second cache of
+// an AMD processor, it compares the signature of cpuid 0x80000001 (not the
+// highest function of cpuid 0x80000000) with 6.
+// near: the stack slots of the registers of cpuid and the order of a few
+// stores.
+void GetSysInfo(CPUSYSINFO *info)
+{
+    unsigned int a;
+    unsigned int d;
+    unsigned int c;
+    int n;
+    unsigned int b;
+    OSVERSIONINFO vi;
+    SYSTEM_INFO si;
+    MEMORYSTATUS ms;
+
+    n = (int)info;
+    memset(info, 0, sizeof(*info));
+    __asm {
+        pushad
+        mov edi, n
+        mov eax, 0
+        cpuid
+        mov a, eax
+        mov [edi], ebx
+        mov [edi+8], ecx
+        mov [edi+4], edx
+        popad
+    }
+    n = a;
+    if (!strcmp(info->vendor, "GenuineIntel")) {
+
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info->type = (a >> 12) & 3;
+        info->family = (a >> 8) & 0xf;
+        info->model = (a >> 4) & 0xf;
+        info->stepping = a & 0xf;
+        info->mmx = (d >> 23) & 1;
+        info->simd = (d >> 25) & 1;
+        info->unknown4c = (d >> 18) & 1;
+        info->amd3dnow = 0;
+        if ((unsigned int)n >= 2) {
+            info->cache = 1;
+            __asm {
+                pushad
+                mov eax, 2
+                cpuid
+                mov a, eax
+                mov b, ebx
+                mov c, ecx
+                mov d, edx
+                popad
+            }
+            n = a & 0xff;
+            if (n > 0) {
+                do {
+                    __asm {
+                        pushad
+                        mov eax, 2
+                        cpuid
+                        mov a, eax
+                        mov b, ebx
+                        mov c, ecx
+                        mov d, edx
+                        popad
+                    }
+                    a &= 0xffffff00;
+                    CacheDescriptors(info, a);
+                    CacheDescriptors(info, b);
+                    CacheDescriptors(info, c);
+                    CacheDescriptors(info, d);
+                } while (--n);
+            }
+        }
+    } else if (!strcmp(info->vendor, "AuthenticAMD")) {
+        __asm {
+            pushad
+            mov eax, 1
+            cpuid
+            mov a, eax
+            mov d, edx
+            popad
+        }
+        info->type = (a >> 12) & 3;
+        info->family = (a >> 8) & 0xf;
+        info->model = (a >> 4) & 0xf;
+        info->stepping = a & 0xf;
+        info->mmx = (d >> 23) & 1;
+        info->simd = (d >> 25) & 1;
+        info->unknown4c = (d >> 18) & 1;
+        __asm {
+            pushad
+            mov eax, 0x80000001
+            cpuid
+            mov d, edx
+            popad
+        }
+        info->amd3dnow = d >> 31;
+        info->cache = 1;
+        __asm {
+            pushad
+            mov eax, 0x80000005
+            cpuid
+            mov c, ecx
+            mov d, edx
+            popad
+        }
+        info->l1code = c >> 24;
+        info->l1data = d >> 24;
+        __asm {
+            pushad
+            mov c, 0
+            mov eax, 0x80000001
+            cpuid
+            and eax, 0xffff
+            cmp eax, 6
+            jl nol2
+            mov eax, 0x80000006
+            cpuid
+            mov c, ecx
+        nol2:
+            popad
+        }
+        info->l2 = c >> 16;
+    }
+    memset(&si, 0, sizeof(si));
+    GetSystemInfo(&si);
+    info->numcpus = si.dwNumberOfProcessors;
+    memset(&ms, 0, sizeof(ms));
+    ms.dwLength = sizeof(ms);
+    GlobalMemoryStatus(&ms);
+    info->physmem = ms.dwTotalPhys;
+    info->physfree = ms.dwAvailPhys;
+    info->pagemem = ms.dwTotalPageFile;
+    info->pagefree = ms.dwAvailPageFile;
+    memset(&vi, 0, sizeof(vi));
+    vi.dwOSVersionInfoSize = sizeof(vi);
+    GetVersionEx(&vi);
+    info->minor = vi.dwMinorVersion;
+    info->major = vi.dwMajorVersion;
+    info->os = vi.dwPlatformId;
+    info->unknown80 = vi.dwBuildNumber;
+    strcpy(info->csd, vi.szCSDVersion);
+}
 
 // 0x4c6dc0: decodes the n bytes at p: their order is turned around, then
 // each byte is XORed with a key that changes with each byte.
@@ -144,11 +348,12 @@ int PageFileUsed(void)
     return g_MaxAvailPageFile - g_MinAvailPageFile;
 }
 
+#pragma auto_inline(off)
 // near: retail pushes the saved registers late (shrink-wrapping).
 // 0x4c6fa0: the parser of the second pass of the map file: the address
 // of the current symbol, then its size (to the last "ret" before the next
 // symbol).
-int MapSymbolLine(TOKENS *t)
+int MapSymbolLine(TOKENS *t, int line)
 {
     MAPSYMBOL *sym;
     char *p;
@@ -189,7 +394,7 @@ int MapSymbolLine(TOKENS *t)
 
 // 0x4c70d0: the parser of the first pass of the map file: it counts the
 // symbols ("function" and "data"), then copies their names.
-int MapNameLine(TOKENS *t)
+int MapNameLine(TOKENS *t, int line)
 {
     if (t) {
         if (g_MapCounting) {
@@ -203,6 +408,137 @@ int MapNameLine(TOKENS *t)
         g_NumMapSymbols++;
     }
     return 0;
+}
+#pragma auto_inline(on)
+
+// The first pass of the map file (as MapNameLine, which retail inlines
+// here).
+inline void CountMapName(TOKENS *t)
+{
+    if (t) {
+        if (g_MapCounting) {
+            if (!_stricmp(t->token[0], "function") || !_stricmp(t->token[0], "data"))
+                g_MapCount++;
+        } else if (!_stricmp(t->token[0], "function") || !_stricmp(t->token[0], "data")) {
+            strcpy(g_MapSymbols[g_NumMapSymbols].name, t->token[1]);
+            g_NumMapSymbols++;
+        }
+    }
+}
+
+// 0x4c7190: the dump file "%X.dmp" (time) of the program name: the
+// symbols of name.cht (their names), their addresses and sizes from
+// name.map, then the time, the count, the symbols and their bytes.
+// near: retail pops the arguments of the three sprintf calls at once, and
+// the registers differ.
+void MakeMapDump(char *name, unsigned int time)
+{
+    FILE *f;
+    int r;
+    int line;
+    int n;
+    struct {
+        unsigned int time;
+        int count;
+    } head;
+    char buf[0x400];
+    TOKENS tmp;
+    TOKENS t;
+    char dmp[32];
+    char map[32];
+    char cht[32];
+
+    if (!name || !*name)
+        return;
+    sprintf(map, "%s.map", name);
+    sprintf(cht, "%s.cht", name);
+    sprintf(dmp, "%X.dmp", time);
+    if (!file_ExistsEx(map) || !file_ExistsEx(cht))
+        return;
+    g_MapCount = 0;
+    g_MapCounting = 1;
+    g_MapSymbols = 0;
+    f = fopen(cht, "r");
+    if (f) {
+        while (fgets(buf, 0x400, f)) {
+            *strchr(buf, '\n') = 0;
+            t = *Tokenize(&tmp, buf);
+            if (t.count && t.token[0][0] != '/')
+                CountMapName(&t);
+        }
+        fclose(f);
+    }
+    if (!g_MapCount) {
+        g_MapSymbols = 0;
+        return;
+    }
+    g_MapSymbols = (MAPSYMBOL *)malloc(g_MapCount * sizeof(MAPSYMBOL));
+    if (!g_MapSymbols)
+        return;
+    memset(g_MapSymbols, 0, g_MapCount * sizeof(MAPSYMBOL));
+    g_MapCounting = 0;
+    g_NumMapSymbols = 0;
+    r = 0;
+    line = 1;
+    f = fopen(cht, "r");
+    if (f) {
+        do {
+            if (!fgets(buf, 0x400, f))
+                break;
+            *strchr(buf, '\n') = 0;
+            t = *Tokenize(&tmp, buf);
+            if (t.count && t.token[0][0] != '/')
+                r = MapNameLine(&t, line);
+            line++;
+        } while (!r);
+        fclose(f);
+    }
+    n = 0;
+    for (g_NumMapSymbols = 0; g_NumMapSymbols < g_MapCount; g_NumMapSymbols++) {
+        g_MapInSymbol = 0;
+        r = 0;
+        line = 1;
+        f = fopen(map, "r");
+        if (f) {
+            do {
+                if (!fgets(buf, 0x400, f)) {
+                    MapSymbolLine(0, line);
+                    break;
+                }
+                *strchr(buf, '\n') = 0;
+                t = *Tokenize(&tmp, buf);
+                if (t.count && t.token[0][0] != '/')
+                    r = MapSymbolLine(&t, line);
+                line++;
+            } while (!r);
+            fclose(f);
+        }
+        if (g_MapSymbols[g_NumMapSymbols].addr)
+            n++;
+    }
+    f = fopen(dmp, "wb");
+    if (f) {
+        head.time = time;
+        head.count = n;
+        fwrite(&head, 8, 1, f);
+        for (g_NumMapSymbols = 0; g_NumMapSymbols < g_MapCount; g_NumMapSymbols++)
+            if (g_MapSymbols[g_NumMapSymbols].addr)
+                fwrite(&g_MapSymbols[g_NumMapSymbols], sizeof(MAPSYMBOL), 1, f);
+        for (g_NumMapSymbols = 0; g_NumMapSymbols < g_MapCount; g_NumMapSymbols++)
+            if (g_MapSymbols[g_NumMapSymbols].addr) {
+                g_MapSymbols[g_NumMapSymbols].unknown108[0] = ftell(f);
+                fwrite(g_MapSymbols[g_NumMapSymbols].addr, g_MapSymbols[g_NumMapSymbols].size, 1, f);
+            }
+        fseek(f, 8, SEEK_SET);
+        for (g_NumMapSymbols = 0; g_NumMapSymbols < g_MapCount; g_NumMapSymbols++)
+            if (g_MapSymbols[g_NumMapSymbols].addr)
+                fwrite(&g_MapSymbols[g_NumMapSymbols], sizeof(MAPSYMBOL), 1, f);
+        fclose(f);
+    }
+    if (g_MapSymbols) {
+        free(g_MapSymbols);
+        g_MapSymbols = 0;
+    }
 }
 
 // near: retail keeps i and j in the slots of the parameters, and copies

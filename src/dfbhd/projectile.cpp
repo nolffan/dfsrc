@@ -208,6 +208,449 @@ void SchlInit(OBJECT *obj, int event, int arg)
     obj->motion[5] = 0xb60b60;
 }
 
+extern "C" {
+int DropHeight(VECTOR *pos, OBJECT *obj, OBJECT **carrier, int c); // 0x472290 (bms.cpp)
+int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
+void NadeMove(OBJECT *obj, int event, int arg);
+void RockMove(OBJECT *obj, int event, int arg);
+int RayWorld(HITRAY2 *ray, int flags);                       // 0x48f1f0 (rounds.cpp)
+void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *out); // 0x491490 (glass.cpp)
+}
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern int g_NumObjects2;                                    // 0x683f14
+extern "C" {
+void RayEnd(OBJECT *obj, VECTOR *from, VECTOR *to);           // 0x4c3a30 (scan.cpp)
+OBJECT *SpawnObject(OBJECT *tmpl);                           // 0x43c930 (savegame.cpp)
+void FinishObject(OBJECT *obj);                              // 0x4a8230
+int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
+void SchlMove(OBJECT *obj, int event, int arg);
+void ClymMove(OBJECT *obj, int event, int arg);
+}
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+
+int SlideOnCarrier(OBJECT *obj, int turn);
+struct MSGROUND;
+
+// 0x4cf2c0 ("nade" in mapfile.cpp's g_MapObjFns): the flight of a
+// grenade: the drag of its ammunition (AMMODEF+0x1c) and of the water,
+// the gravity, the bounces on the ground (with the sound of the terrain)
+// and on the models (RayModels, RoundRicochet), its rest on the ground or
+// on a carrier, and the sound of its fuse (AMMODEF+0x0c).
+// near: registers and stack slots.
+void NadeMove(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    OBJECT *carrier;
+    OBJECT *hit;
+    int bounce;
+    int dz;
+    int speed;
+    int kind;
+    int ground;
+    int which;
+    int best;
+    int inv;
+    int d;
+    int x, y, z;
+    VECTOR v;
+    HITRAY2 ray;
+    IMPACT imp;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    carrier = 0;
+    hit = 0;
+    bounce = 0;
+    if (obj->vel.x) {
+        obj->vel.x = FixedMul(a->unknown1c, obj->vel.x);
+        obj->pos.x += obj->vel.x;
+    }
+    if (obj->vel.y) {
+        obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
+        obj->pos.y += obj->vel.y;
+    }
+    if (obj->pos.z > g_Sky.water)
+        dz = obj->vel.z - 0xa7;
+    else
+        dz = obj->vel.z - 0x37;
+    obj->pos.z += dz;
+    obj->vel.z = dz;
+    obj->yaw += obj->motion[3];
+    obj->pitch += obj->motion[4];
+    speed = VecLength(obj->vel.x, obj->vel.y, 0);
+    if (speed < 0x800)
+        speed = 0;
+    if (obj->pos.z <= g_Sky.water && obj->aim.z > g_Sky.water) {
+        imp.unknown00 = 0;
+        imp.unknown04 = 0;
+        imp.pos = obj->pos;
+        imp.flags = 0xc0000000;
+        imp.unknown18 = (int)obj;
+        AmmoEffect(a, 11, &imp);
+    }
+    if (obj->pos.z <= g_Sky.water) {
+        obj->motion[3] = FixedMul(0xfae1, obj->motion[3]);
+        obj->motion[4] = FixedMul(0xfae1, obj->motion[4]);
+        obj->motion[5] = FixedMul(0xfae1, obj->motion[5]);
+        obj->vel.x = FixedMul(0xf0a3, obj->vel.x);
+        obj->vel.y = FixedMul(0xf0a3, obj->vel.y);
+        obj->vel.z = FixedMul(0xf0a3, obj->vel.z);
+    }
+    if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)
+        && (ground = GroundHeight(obj->pos.x, obj->pos.y)) > obj->pos.z) {
+        obj->pos.z = ground;
+        obj->motion[3] = FixedMul(0xcccc, obj->motion[3]);
+        obj->motion[4] = FixedMul(0xcccc, obj->motion[4]);
+        obj->motion[5] = FixedMul(0xcccc, obj->motion[5]);
+        obj->vel.x = FixedMul(0xcccc, obj->vel.x);
+        obj->vel.y = FixedMul(0xcccc, obj->vel.y);
+        if (speed) {
+            obj->vel.z = FixedMul(-0x3333, obj->vel.z);
+            bounce = 1;
+            FIELD(obj, 0x125, char)++;
+            kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
+            x = rand() % 10 - 5;
+            obj->motion[3] += x * 0xb60b60;
+            obj->motion[4] += (rand() % 10 - 5) * 0xb60b60;
+        } else {
+            obj->motion[4] = 0;
+            obj->motion[5] = 0;
+            obj->motion[3] = 0;
+            obj->roll = 0x3fffffc0;
+            obj->pitch = 0;
+        }
+    }
+    if (obj->carrier)
+        RideCarrier2(obj, 0, 0);
+    v.x = obj->aim.x;
+    v.y = obj->aim.y;
+    v.z = obj->aim.z + 0x2000;
+    ground = DropHeight(&v, obj, &carrier, obj->flags & 0x10);
+    if (speed) {
+        inv = FixedDiv(0x10000, speed);
+        v.x = FixedMul(obj->vel.x, inv);
+        v.y = FixedMul(obj->vel.y, inv);
+        v.z = FixedMul(obj->vel.z, inv);
+        memset(&ray, 0, sizeof(ray));
+        ray.start = obj->aim;
+        ray.end = obj->pos;
+        ray.from = OBJPTR(obj, 0x134);
+        ray.dir = v;
+        ray.unknown28 = a->unknown00;
+        ray.len = speed;
+        if (ray.start.x < ray.end.x) {
+            ray.min.x = ray.start.x;
+            ray.max.x = ray.end.x;
+        } else {
+            ray.min.x = ray.end.x;
+            ray.max.x = ray.start.x;
+        }
+        if (ray.start.y < ray.end.y) {
+            ray.min.y = ray.start.y;
+            ray.max.y = ray.end.y;
+        } else {
+            ray.min.y = ray.end.y;
+            ray.max.y = ray.start.y;
+        }
+        if (ray.start.z < ray.end.z) {
+            ray.min.z = ray.start.z;
+            ray.max.z = ray.end.z;
+        } else {
+            ray.min.z = ray.end.z;
+            ray.max.z = ray.start.z;
+        }
+        best = speed;
+        which = -1;
+        if (!RayModels(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            hit = &g_Objects2[ray.index];
+            which = 1;
+        }
+        if (!RayModels(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            hit = &g_ObjectsB[ray.index];
+            which = 2;
+        } else if (which == -1)
+            goto nohit;
+        if (best > 0x800)
+            d = best - 0x800;
+        else
+            d = 0;
+        x = FixedMul(d, v.x) + obj->aim.x;
+        y = FixedMul(d, v.y) + obj->aim.y;
+        z = FixedMul(d, v.z) + obj->aim.z;
+        if (which && hit) {
+            RoundRicochet(&v, obj, &ray, hit);
+            FIELD(obj, 0x125, char)++;
+        }
+        switch (which) {
+        case 3:
+            kind = hit == g_PlayerState.player ? -2 : 19;
+            break;
+        case 4:
+            kind = 7;
+            break;
+        default:
+            kind = ray.unknown58;
+            break;
+        }
+        obj->pos.x = x;
+        obj->pos.y = y;
+        obj->pos.z = z;
+    } else {
+nohit:
+        if (!bounce)
+            goto rest;
+    }
+    imp.unknown00 = 0;
+    imp.unknown04 = (int)hit;
+    imp.pos = obj->pos;
+    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.unknown18 = (int)obj;
+    if (kind)
+        AmmoEffect(a, kind + 4, &imp);
+rest:
+    if (obj->pos.z < ground && obj->vel.z < 0) {
+        obj->pos.z = ground;
+        obj->carrier = carrier;
+        if (carrier) {
+            obj->motion[4] = 0;
+            obj->motion[3] = 0;
+            obj->roll = 0x3fffffc0;
+            obj->vel.z = 0;
+            obj->vel.x = FixedMul(0xcccc, obj->vel.x);
+            obj->vel.y = FixedMul(0xcccc, obj->vel.y);
+        }
+    }
+    if (obj->delay == 2)
+        OBJFIELD(obj, 0xd8) |= 0x4000;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    if (a->unknown0c && obj->anim - obj->delay == a->unknown0c) {
+        imp.unknown00 = 0;
+        imp.unknown04 = 0;
+        imp.pos = obj->pos;
+        imp.flags = 0xc0000000;
+        imp.unknown18 = (int)obj;
+        AmmoEffect(a, 4, &imp);
+    }
+    FIELD(obj, 0x54, PLACE) = obj->place;
+}
+
+// 0x4cfa80 ("rock" in mapfile.cpp's g_MapObjFns): the flight of a rock
+// (as NadeMove): it slows more in the water, and it also hits the world
+// (RayWorld with AMMODEF+0x24) and the objects (RoundHitObject).
+// near: registers and stack slots.
+void RockMove(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    OBJECT *carrier;
+    OBJECT *hit;
+    int bounce;
+    int dz;
+    int speed;
+    int kind;
+    int ground;
+    int which;
+    int best;
+    int inv;
+    int d;
+    int x, y, z;
+    VECTOR v;
+    HITRAY2 ray;
+    IMPACT imp;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    carrier = 0;
+    hit = 0;
+    bounce = 0;
+    if (obj->vel.x) {
+        obj->vel.x = FixedMul(a->unknown1c, obj->vel.x);
+        obj->pos.x += obj->vel.x;
+    }
+    if (obj->vel.y) {
+        obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
+        obj->pos.y += obj->vel.y;
+    }
+    if (obj->pos.z > g_Sky.water)
+        dz = obj->vel.z - 0xa7;
+    else
+        dz = obj->vel.z - 0x37;
+    obj->vel.z = dz;
+    obj->pos.z += dz;
+    obj->yaw += obj->motion[3];
+    obj->pitch += obj->motion[4];
+    speed = VecLength(obj->vel.x, obj->vel.y, 0);
+    if (speed < 0x800)
+        speed = 0;
+    if (obj->pos.z <= g_Sky.water && obj->aim.z > g_Sky.water) {
+        imp.unknown00 = 0;
+        imp.unknown04 = 0;
+        imp.pos = obj->pos;
+        imp.flags = 0xc0000000;
+        imp.unknown18 = (int)obj;
+        AmmoEffect(a, 11, &imp);
+        obj->motion[3] = FixedMul(0x3333, obj->motion[3]);
+        obj->motion[4] = FixedMul(0x3333, obj->motion[4]);
+        obj->motion[5] = FixedMul(0x3333, obj->motion[5]);
+        obj->vel.x = FixedMul(0x3333, obj->vel.x);
+        obj->vel.y = FixedMul(0x3333, obj->vel.y);
+        obj->vel.z = FixedMul(0x3333, obj->vel.z);
+    }
+    if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)
+        && (ground = GroundHeight(obj->pos.x, obj->pos.y)) > obj->pos.z) {
+        obj->pos.z = ground;
+        obj->motion[3] = FixedMul(0xcccc, obj->motion[3]);
+        obj->motion[4] = FixedMul(0xcccc, obj->motion[4]);
+        obj->motion[5] = FixedMul(0xcccc, obj->motion[5]);
+        obj->vel.x = FixedMul(0xcccc, obj->vel.x);
+        obj->vel.y = FixedMul(0xcccc, obj->vel.y);
+        if (speed) {
+            obj->vel.z = FixedMul(-0x3333, obj->vel.z);
+            bounce = 1;
+            FIELD(obj, 0x125, char)++;
+            kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
+            x = rand() % 10 - 5;
+            obj->motion[3] += x * 0xb60b60;
+            obj->motion[4] += (rand() % 10 - 5) * 0xb60b60;
+        } else {
+            obj->motion[4] = 0;
+            obj->motion[5] = 0;
+            obj->motion[3] = 0;
+            obj->roll = 0x3fffffc0;
+            obj->pitch = 0;
+        }
+    }
+    if (obj->carrier)
+        RideCarrier2(obj, 0, 0);
+    v.x = obj->aim.x;
+    v.y = obj->aim.y;
+    v.z = obj->aim.z + 0x2000;
+    ground = DropHeight(&v, obj, &carrier, obj->flags & 0x10);
+    if (speed) {
+        inv = FixedDiv(0x10000, speed);
+        v.x = FixedMul(obj->vel.x, inv);
+        v.y = FixedMul(obj->vel.y, inv);
+        v.z = FixedMul(obj->vel.z, inv);
+        memset(&ray, 0, sizeof(ray));
+        ray.start = obj->aim;
+        ray.end = obj->pos;
+        ray.from = OBJPTR(obj, 0x134);
+        ray.dir = v;
+        ray.unknown28 = a->unknown00;
+        ray.len = speed;
+        if (ray.start.x < ray.end.x) {
+            ray.min.x = ray.start.x;
+            ray.max.x = ray.end.x;
+        } else {
+            ray.min.x = ray.end.x;
+            ray.max.x = ray.start.x;
+        }
+        if (ray.start.y < ray.end.y) {
+            ray.min.y = ray.start.y;
+            ray.max.y = ray.end.y;
+        } else {
+            ray.min.y = ray.end.y;
+            ray.max.y = ray.start.y;
+        }
+        if (ray.start.z < ray.end.z) {
+            ray.min.z = ray.start.z;
+            ray.max.z = ray.end.z;
+        } else {
+            ray.min.z = ray.end.z;
+            ray.max.z = ray.start.z;
+        }
+        best = speed;
+        which = -1;
+        if (!RayModels(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            hit = &g_Objects2[ray.index];
+            which = 1;
+        }
+        if (!RayModels(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            hit = &g_ObjectsB[ray.index];
+            which = 2;
+        }
+        if (!RayWorld(&ray, a->unknown24) && ray.t < best) {
+            best = ray.t;
+            hit = &g_Objects[ray.index];
+            which = 3;
+        } else if (which == -1)
+            goto nohit;
+        if (best > 0x800)
+            d = best - 0x800;
+        else
+            d = 0;
+        x = FixedMul(d, v.x) + obj->aim.x;
+        y = FixedMul(d, v.y) + obj->aim.y;
+        z = FixedMul(d, v.z) + obj->aim.z;
+        if (which && hit) {
+            RoundRicochet(&v, obj, &ray, hit);
+            FIELD(obj, 0x125, char)++;
+        }
+        switch (which) {
+        case 3:
+            kind = hit == g_PlayerState.player ? -2 : 19;
+            RoundHitObject(obj, x, y, z, (char *)&ray, (char *)&ray, 0);
+            break;
+        case 4:
+            kind = 7;
+            break;
+        default:
+            kind = ray.unknown58;
+            break;
+        }
+        obj->pos.x = x;
+        obj->pos.y = y;
+        obj->pos.z = z;
+    } else {
+nohit:
+        if (!bounce)
+            goto rest;
+    }
+    imp.unknown00 = 0;
+    imp.unknown04 = (int)hit;
+    imp.pos = obj->pos;
+    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.unknown18 = (int)obj;
+    if (kind)
+        AmmoEffect(a, kind + 4, &imp);
+rest:
+    if (obj->pos.z < ground && obj->vel.z < 0) {
+        obj->pos.z = ground;
+        obj->carrier = carrier;
+        if (carrier) {
+            obj->motion[4] = 0;
+            obj->motion[3] = 0;
+            obj->roll = 0x3fffffc0;
+            obj->vel.z = 0;
+            obj->vel.x = FixedMul(0xcccc, obj->vel.x);
+            obj->vel.y = FixedMul(0xcccc, obj->vel.y);
+        }
+    }
+    if (obj->delay == 2)
+        OBJFIELD(obj, 0xd8) |= 0x4000;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    if (a->unknown0c && obj->anim - obj->delay == a->unknown0c) {
+        imp.unknown00 = 0;
+        imp.unknown04 = 0;
+        imp.pos = obj->pos;
+        imp.flags = 0xc0000000;
+        imp.unknown18 = (int)obj;
+        AmmoEffect(a, 4, &imp);
+    }
+    FIELD(obj, 0x54, PLACE) = obj->place;
+}
+
 // 0x4d0290: the frame of a satchel charge: it goes off (the server: when
 // it is destroyed; else at the event 4).
 void SchlUpdate(OBJECT *obj, int event, int arg)
@@ -313,6 +756,274 @@ inline void SetRoundPlace(OBJECT *obj, MSGROUND *m)
     obj->motion[0] = 0;
     obj->motion[1] = 0;
     obj->motion[2] = 0;
+}
+
+// 0x4d0710 ("clym" in mapfile.cpp's g_MapObjFns): the flight of a
+// claymore (as SchlMove): it keeps its yaw on a model and stands upright;
+// the water halves its speed.
+// near: written from the Ghidra draft, not compared in detail.
+void ClymMove(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    OBJECT *hit;
+    OBJECT *o;
+    OBJECT *p;
+    OBJECT *oldest;
+    int floor;
+    int ground;
+    int bounce;
+    int kind;
+    int dz;
+    int speed;
+    int inv;
+    int best;
+    int which;
+    int z0;
+    int g;
+    int d;
+    int len;
+    int ammo;
+    int n;
+    int min;
+    int i;
+    VECTOR from;
+    VECTOR to;
+    VECTOR nv;
+    VECTOR tmp;
+    HITRAY2 ray;
+    IMPACT imp;
+    MSGROUND m;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    floor = 0;
+    ground = 0;
+    hit = 0;
+    bounce = 0;
+    if (obj->vel.x) {
+        obj->vel.x = FixedMul(a->unknown1c, obj->vel.x);
+        obj->pos.x += obj->vel.x;
+        if (abs(obj->vel.x) < 0x100)
+            obj->vel.x = 0;
+    }
+    if (obj->vel.y) {
+        obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
+        obj->pos.y += obj->vel.y;
+        if (abs(obj->vel.y) < 0x100)
+            obj->vel.y = 0;
+    }
+    if (obj->carrier)
+        SlideOnCarrier(obj, 0);
+    dz = obj->vel.z - 0xa7;
+    obj->vel.z = dz;
+    obj->pos.z += dz;
+    obj->yaw -= obj->motion[3];
+    obj->pitch = 0;
+    if (dz < 1) {
+        from = obj->aim;
+        to.x = from.x;
+        to.y = from.y;
+        to.z = from.z - 0x50000;
+        RayEnd(obj, &from, &to);
+        floor = to.z;
+    }
+    if (obj->pos.z <= g_Sky.water) {
+        if (obj->aim.z > g_Sky.water) {
+            imp.unknown00 = 0;
+            imp.unknown04 = 0;
+            imp.pos = obj->pos;
+            imp.flags = 0xc0000000;
+            imp.unknown18 = (int)obj;
+            AmmoEffect(a, 11, &imp);
+        }
+        if (obj->pos.z <= g_Sky.water) {
+            obj->vel.x = FixedMul(obj->vel.x, 0x8000);
+            obj->vel.y = FixedMul(obj->vel.y, 0x8000);
+            if (obj->vel.z < -0xa7)
+                obj->vel.z = FixedMul(obj->vel.z, 0x8000);
+        }
+    }
+    speed = VecLength(obj->vel.x, obj->vel.y, obj->vel.z);
+    if (speed < 0x100)
+        speed = 0;
+    if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)) {
+        g = GroundHeight(obj->pos.x, obj->pos.y);
+        ground = g;
+        floor = g;
+        if (obj->pos.z < g) {
+            kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
+            obj->pos.z = g;
+            obj->vel.x = 0;
+            obj->vel.y = 0;
+            obj->vel.z = 0;
+            obj->carrier = 0;
+            speed = 0;
+            FIELD(obj, 0x125, char)++;
+            bounce = 1;
+        }
+    }
+    if (obj->carrier)
+        RideCarrier2(obj, 0, 0);
+    if (!speed) {
+nohit:
+        if (!bounce)
+            goto rest;
+    } else {
+        inv = FixedDiv(0x10000, speed);
+        nv.x = FixedMul(obj->vel.x, inv);
+        nv.y = FixedMul(obj->vel.y, inv);
+        nv.z = FixedMul(obj->vel.z, inv);
+        memset(&ray, 0, sizeof(ray));
+        ray.start = obj->aim;
+        ray.end = obj->pos;
+        ray.from = OBJPTR(obj, 0x134);
+        ray.dir = nv;
+        ray.len = speed;
+        if (ray.start.x < ray.end.x) {
+            ray.min.x = ray.start.x;
+            ray.max.x = ray.end.x;
+        } else {
+            ray.min.x = ray.end.x;
+            ray.max.x = ray.start.x;
+        }
+        if (ray.start.y < ray.end.y) {
+            ray.min.y = ray.start.y;
+            ray.max.y = ray.end.y;
+        } else {
+            ray.min.y = ray.end.y;
+            ray.max.y = ray.start.y;
+        }
+        if (ray.start.z < ray.end.z) {
+            ray.min.z = ray.start.z;
+            ray.max.z = ray.end.z;
+        } else {
+            ray.min.z = ray.end.z;
+            ray.max.z = ray.start.z;
+        }
+        which = -1;
+        best = speed;
+        if (!RayModels(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            which = 1;
+            hit = &g_Objects2[ray.index];
+        }
+        if (!RayModels(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+            which = 2;
+            hit = &g_ObjectsB[ray.index];
+        } else if (which == -1)
+            goto nohit;
+        to = obj->aim;
+        if (which && hit) {
+            nv = *RoundRicochet(&tmp, obj, &ray, hit);
+            len = ISqrt(FixedMul(nv.y, nv.y) + FixedMul(nv.x, nv.x));
+            obj->roll = 0;
+            obj->motion[4] = 0;
+            obj->motion[3] = 0;
+        }
+        switch (which) {
+        case 4:
+            kind = 7;
+            break;
+        default:
+            kind = ray.unknown58;
+            break;
+        }
+        obj->pos = to;
+        obj->carrier = hit;
+        FIELD(obj, 0x125, char)++;
+    }
+    imp.unknown00 = 0;
+    imp.unknown04 = (int)hit;
+    imp.pos = obj->pos;
+    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.unknown18 = (int)obj;
+    if (kind)
+        AmmoEffect(a, kind + 4, &imp);
+rest:
+    z0 = floor;
+    g = ground;
+    if (obj->pos.z < floor && obj->vel.z < 0) {
+        obj->pos.z = floor;
+        obj->carrier = 0;
+    } else if (FIELD(obj, 0x125, char) > 5) {
+        z0 = obj->pos.z;
+        obj->vel.z = 0;
+        obj->vel.x = 0;
+        obj->vel.y = 0;
+        g = z0;
+    }
+    d = obj->pos.z - z0;
+    if (d >= 0 && d < 0x100 && (g == z0 || !speed || obj->vel.z <= 0)) {
+        if (obj->carrier)
+            obj->func224 = RideCarrier2;
+        else if (obj->pos.z == g) {
+            obj->pos.z += 0x1000;
+            obj->func224 = 0;
+        }
+        obj->motion[4] = 0;
+        obj->motion[3] = 0;
+        obj->vel.z = 0;
+        obj->pitch = 0;
+        if (obj->holder) {
+            if (!g_Replay) {
+                OBJFIELD(obj, 0xd8) &= ~0x10000;
+                obj->delay = 0x7c;
+            } else {
+                o = SpawnObject(obj);
+                obj->holder = 0;
+                if (obj->def) {
+                    *o = *obj;
+                    Unknown415740(o);
+                }
+                obj->delay = 1;
+                OBJFIELD(obj, 0xd8) &= ~0x10000;
+                if (o->carrier)
+                    o->func224 = RideCarrier2;
+                else
+                    o->func224 = 0;
+                m.used = (unsigned short)o->used;
+                m.owner = (unsigned short)(OBJINDEX(OBJPTR(o, 0x134)) + 1);
+                m.type = (unsigned short)FIELD(a, 0x10, int);
+                m.type2 = (unsigned short)FIELD(a, 0x14, int);
+                m.obj = (unsigned short)(OBJINDEX(o) + 1);
+                m.holder = o->carrier ? (unsigned short)(OBJINDEX(o->carrier) + 1) : 0;
+                m.pos = obj->pos;
+                m.angle[0] = (unsigned short)((unsigned int)obj->yaw >> 16);
+                m.angle[1] = (unsigned short)((unsigned int)obj->pitch >> 16);
+                m.angle[2] = (unsigned short)((unsigned int)obj->roll >> 16);
+                g_SendFlags = 0xc;
+                ServerSend(0x56, 1, -1, &m, sizeof(m));
+                ammo = FIELD(obj->def, 0x30, int);
+                min = 0;
+                n = 0;
+                oldest = 0;
+                p = g_ObjectsB;
+                for (i = g_NumObjectsB; i > 0; i--, p++) {
+                    if (p->used && OBJPTR(p, 0x134) == OBJPTR(obj, 0x134) && FIELD(p->def, 0x30, int) == ammo) {
+                        n++;
+                        if (p->delay < min) {
+                            min = p->delay;
+                            oldest = p;
+                        }
+                    }
+                }
+                if (n > 8)
+                    FinishObject(oldest);
+                obj->vel.x = 0;
+                obj->vel.y = 0;
+                obj->vel.z = 0;
+                o->vel.x = 0;
+                o->vel.y = 0;
+                o->vel.z = 0;
+            }
+        }
+    }
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    FIELD(obj, 0x54, PLACE) = obj->place;
 }
 
 // 0x4d0f70: message 86. A round of the same type (or of the same owner and
@@ -452,6 +1163,285 @@ int SlideOnCarrier(OBJECT *obj, int turn)
         return 1;
     }
     return 0;
+}
+
+// 0x4d1580 ("schl" in mapfile.cpp's g_MapObjFns): the flight of a
+// satchel charge: it sticks where it hits the ground or a model (it
+// turns to the normal there). When it rests, a thrown charge is made a
+// fixed object (message 86 in a network game); a player has 8 of them
+// at most (the oldest goes).
+// near: written from the Ghidra draft, not compared in detail.
+void SchlMove(OBJECT *obj, int event, int arg)
+{
+    AMMODEF *a;
+    OBJECT *hit;
+    OBJECT *o;
+    OBJECT *p;
+    OBJECT *oldest;
+    int floor;
+    int ground;
+    int bounce;
+    int kind;
+    int dz;
+    int speed;
+    int inv;
+    int best;
+    int which;
+    int z0;
+    int g;
+    int d;
+    int len;
+    int ammo;
+    int n;
+    int min;
+    int i;
+    VECTOR from;
+    VECTOR to;
+    VECTOR nv;
+    VECTOR tmp;
+    HITRAY2 ray;
+    IMPACT imp;
+    MSGROUND m;
+
+    a = &g_AmmoDefs[OBJFIELD(obj, 0x16c)];
+    floor = 0;
+    ground = 0;
+    hit = 0;
+    bounce = 0;
+    if (obj->vel.x) {
+        obj->vel.x = FixedMul(a->unknown1c, obj->vel.x);
+        obj->pos.x += obj->vel.x;
+        if (abs(obj->vel.x) < 0x100)
+            obj->vel.x = 0;
+    }
+    if (obj->vel.y) {
+        obj->vel.y = FixedMul(a->unknown1c, obj->vel.y);
+        obj->pos.y += obj->vel.y;
+        if (abs(obj->vel.y) < 0x100)
+            obj->vel.y = 0;
+    }
+    if (obj->carrier)
+        SlideOnCarrier(obj, 1);
+    if (obj->pos.z > g_Sky.water)
+        dz = obj->vel.z - 0x37;
+    else
+        dz = obj->vel.z - 0xa7;
+    obj->pos.z += dz;
+    obj->yaw -= obj->motion[3];
+    obj->vel.z = dz;
+    obj->pitch -= obj->motion[4];
+    if (dz < 1) {
+        from = obj->aim;
+        to.x = from.x;
+        to.y = from.y;
+        to.z = from.z - 0x50000;
+        RayEnd(obj, &from, &to);
+        floor = to.z;
+    }
+    if (obj->pos.z <= g_Sky.water) {
+        if (obj->aim.z > g_Sky.water) {
+            imp.unknown00 = 0;
+            imp.unknown04 = 0;
+            imp.pos = obj->pos;
+            imp.flags = 0xc0000000;
+            imp.unknown18 = (int)obj;
+            AmmoEffect(a, 11, &imp);
+        }
+        if (obj->pos.z <= g_Sky.water) {
+            obj->motion[3] = FixedMul(0xfae1, obj->motion[3]);
+            obj->motion[4] = FixedMul(0xfae1, obj->motion[4]);
+            obj->motion[5] = FixedMul(0xfae1, obj->motion[5]);
+            obj->vel.x = FixedMul(0xf0a3, obj->vel.x);
+            obj->vel.y = FixedMul(0xf0a3, obj->vel.y);
+            obj->vel.z = FixedMul(0xf0a3, obj->vel.z);
+        }
+    }
+    speed = VecLength(obj->vel.x, obj->vel.y, obj->vel.z);
+    if (speed < 0x100)
+        speed = 0;
+    if (!(OBJFIELD(obj, 0xd8) & 0x200) && !(obj->flags & 0x10)) {
+        g = GroundHeight(obj->pos.x, obj->pos.y);
+        if (floor < g)
+            floor = g;
+        ground = g;
+        if (obj->pos.z < g) {
+            kind = TerrainTypeAt(obj->pos.x, obj->pos.y);
+            obj->pos.z = g;
+            obj->vel.x = 0;
+            obj->vel.y = 0;
+            obj->vel.z = 0;
+            obj->carrier = 0;
+            speed = 0;
+            FIELD(obj, 0x125, char)++;
+            bounce = 1;
+        }
+    }
+    if (obj->carrier)
+        RideCarrier2(obj, 0, 0);
+    if (!speed) {
+nohit:
+        if (!bounce)
+            goto rest;
+        ray.unknown58 = kind;
+    } else {
+        inv = FixedDiv(0x10000, speed);
+        nv.x = FixedMul(obj->vel.x, inv);
+        nv.y = FixedMul(obj->vel.y, inv);
+        nv.z = FixedMul(obj->vel.z, inv);
+        memset(&ray, 0, sizeof(ray));
+        ray.start = obj->aim;
+        ray.end = obj->pos;
+        ray.from = OBJPTR(obj, 0x134);
+        ray.dir = nv;
+        ray.len = speed;
+        if (ray.start.x < ray.end.x) {
+            ray.min.x = ray.start.x;
+            ray.max.x = ray.end.x;
+        } else {
+            ray.min.x = ray.end.x;
+            ray.max.x = ray.start.x;
+        }
+        if (ray.start.y < ray.end.y) {
+            ray.min.y = ray.start.y;
+            ray.max.y = ray.end.y;
+        } else {
+            ray.min.y = ray.end.y;
+            ray.max.y = ray.start.y;
+        }
+        if (ray.start.z < ray.end.z) {
+            ray.min.z = ray.start.z;
+            ray.max.z = ray.end.z;
+        } else {
+            ray.min.z = ray.end.z;
+            ray.max.z = ray.start.z;
+        }
+        which = -1;
+        best = speed;
+        if (!RayModels(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+            best = ray.t;
+            which = 1;
+            hit = &g_Objects2[ray.index];
+        }
+        if (!RayModels(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+            which = 2;
+            hit = &g_ObjectsB[ray.index];
+        } else if (which == -1)
+            goto nohit;
+        to = obj->aim;
+        if (which && hit) {
+            nv = *RoundRicochet(&tmp, obj, &ray, hit);
+            len = ISqrt(FixedMul(nv.y, nv.y) + FixedMul(nv.x, nv.x));
+            obj->yaw = (int)(atan2((double)nv.y, (double)nv.x) * RAD2ANGLE);
+            obj->pitch = (int)(atan2((double)nv.z, (double)(len << 8)) * RAD2ANGLE);
+            obj->roll = 0;
+            obj->motion[4] = 0;
+            obj->motion[3] = 0;
+        }
+        switch (which) {
+        case 3:
+            ray.unknown58 = hit == g_PlayerState.player ? -2 : 19;
+            break;
+        case 4:
+            ray.unknown58 = 7;
+            break;
+        }
+        obj->pos = to;
+        obj->carrier = hit;
+        FIELD(obj, 0x125, char)++;
+    }
+    imp.unknown00 = 0;
+    imp.unknown04 = (int)hit;
+    imp.pos = obj->pos;
+    imp.flags = FIELD(obj, 0x125, char) <= 5 ? 0x80000400 : 0x400;
+    imp.unknown18 = (int)obj;
+    if (ray.unknown58)
+        AmmoEffect(a, ray.unknown58 + 4, &imp);
+rest:
+    z0 = floor;
+    g = ground;
+    if (obj->pos.z < floor && obj->vel.z < 0) {
+        obj->pos.z = floor;
+        obj->carrier = 0;
+    } else if (FIELD(obj, 0x125, char) > 5) {
+        z0 = obj->pos.z;
+        obj->vel.z = 0;
+        obj->vel.x = 0;
+        obj->vel.y = 0;
+        g = z0;
+    }
+    d = obj->pos.z - z0;
+    if (d >= 0 && d < 0x100 && (g == z0 || !speed || obj->vel.z <= 0)) {
+        if (obj->carrier)
+            obj->func224 = RideCarrier2;
+        else if (obj->pos.z == g) {
+            obj->pos.z += 0x1000;
+            obj->pitch = 0xc0000040;
+            obj->func224 = 0;
+        }
+        obj->motion[4] = 0;
+        obj->motion[3] = 0;
+        obj->vel.z = 0;
+        if (obj->holder) {
+            if (!g_Replay) {
+                OBJFIELD(obj, 0xd8) &= ~0x10000;
+                obj->delay = 0x7c;
+            } else {
+                o = SpawnObject(obj);
+                obj->holder = 0;
+                if (obj->def) {
+                    *o = *obj;
+                    Unknown415740(o);
+                }
+                obj->delay = 1;
+                OBJFIELD(obj, 0xd8) &= ~0x10000;
+                if (o->carrier)
+                    o->func224 = RideCarrier2;
+                else
+                    o->func224 = 0;
+                m.used = (unsigned short)o->used;
+                m.owner = (unsigned short)(OBJINDEX(OBJPTR(o, 0x134)) + 1);
+                m.type = (unsigned short)FIELD(a, 0x10, int);
+                m.type2 = (unsigned short)FIELD(a, 0x14, int);
+                m.obj = (unsigned short)(OBJINDEX(o) + 1);
+                m.holder = o->carrier ? (unsigned short)(OBJINDEX(o->carrier) + 1) : 0;
+                m.pos = obj->pos;
+                m.angle[0] = (unsigned short)((unsigned int)obj->yaw >> 16);
+                m.angle[1] = (unsigned short)((unsigned int)obj->pitch >> 16);
+                m.angle[2] = (unsigned short)((unsigned int)obj->roll >> 16);
+                g_SendFlags = 0xc;
+                ServerSend(0x56, 1, -1, &m, sizeof(m));
+                ammo = FIELD(obj->def, 0x30, int);
+                min = 0;
+                n = 0;
+                oldest = 0;
+                p = g_ObjectsB;
+                for (i = g_NumObjectsB; i > 0; i--, p++) {
+                    if (p->used && OBJPTR(p, 0x134) == OBJPTR(obj, 0x134) && FIELD(p->def, 0x30, int) == ammo) {
+                        n++;
+                        if (p->delay < min) {
+                            min = p->delay;
+                            oldest = p;
+                        }
+                    }
+                }
+                if (n > 8)
+                    FinishObject(oldest);
+                obj->vel.x = 0;
+                obj->vel.y = 0;
+                obj->vel.z = 0;
+                o->vel.x = 0;
+                o->vel.y = 0;
+                o->vel.z = 0;
+            }
+        }
+    }
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    FIELD(obj, 0x54, PLACE) = obj->place;
 }
 
 // 0x4d1eb0: the satchel charges and the claymores of owner go off.

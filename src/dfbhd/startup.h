@@ -152,7 +152,7 @@ void Unknown480460(int a, int b);                            // 0x480460
 void Nothing2(int a, int b);                                 // 0x5382e0 (folded empty function)
 void Nothing(void);                                          // 0x5382e0
 int Unknown448130(int a, int b, int c, int d, int e);        // 0x448130
-int Unknown4cebf0(int a, int b, int c, int d, int e);        // 0x4cebf0
+int WingmanMenuKey(int a, int b, int c, int d, int e);        // 0x4cebf0
 }
 
 // The CPU, the memory and the system (0x104 bytes; GetSysInfo).

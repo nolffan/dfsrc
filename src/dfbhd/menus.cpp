@@ -91,9 +91,9 @@ void FreeMenuModel(char *name);                              // 0x4d65b0 (menuct
 // serves several buttons: the data of the entry tells which).
 extern "C" {
 int hostgame_inc(BUTTONPRIM *b, int a);                      // 0x4dd1b0
-int init_3di(BUTTONPRIM *b, int a);                          // 0x4d5ea0
+int ParseMenuModel(BUTTONPRIM *b, int a);                          // 0x4d5ea0
 int pumpctrlremap(BUTTONPRIM *b, int a);                     // 0x4e2a40
-int render_3di(BUTTONPRIM *b, int a);                        // 0x4d57f0
+int DrawMenuModel(BUTTONPRIM *b, int a);                        // 0x4d57f0
 int wd_button(BUTTONPRIM *b, int a);                         // 0x4e99f0
 }
 
@@ -308,8 +308,8 @@ BUTTONCB g_MenuCallbacks[] = {
     { "playcreditsnow", (BUTTONFUNC)playcreditsnow, 1 },     // 0x4e6ae0
     { "playintro", (BUTTONFUNC)playintro, 1 },               // 0x4e6920
     { "play_bink_now", (BUTTONFUNC)play_bink_now, 1 },       // 0x4e69a0
-    { "render_3di", (BUTTONFUNC)render_3di, 0 },             // 0x4d57f0
-    { "init_3di", (BUTTONFUNC)init_3di, 0 },                 // 0x4d5ea0
+    { "render_3di", (BUTTONFUNC)DrawMenuModel, 0 },             // 0x4d57f0
+    { "init_3di", (BUTTONFUNC)ParseMenuModel, 0 },                 // 0x4d5ea0
     { "uninit_3di", (BUTTONFUNC)FreeMenuModel, 0 },          // 0x4d65b0
     { "wd_cancel", (BUTTONFUNC)wd_button, 1 },               // 0x4e99f0
     { "wd_accept", (BUTTONFUNC)wd_button, 2 },               // 0x4e99f0

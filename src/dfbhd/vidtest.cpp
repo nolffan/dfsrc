@@ -1,17 +1,30 @@
 // vidtest.cpp -- the video test: the report of the video card that the
 // test chose, the dialog of the test, the resolution test.
 // Reconstructed for dfsrc from dfbhd.exe (0x4c7bf0..0x4c8b70). The name
-// of the file is ours. Todo: the resolution test 0x4c8210.
+// of the file is ours.
 
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
 #include "game.h"
+#include "menu.h"
+
+// GLib2 (glib.h; menu.h does not declare them).
+int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
+             int windowed, int d, int e);                       // 0x5a8a70
+void Ghw_Shutdown();                                            // 0x5a8f80
+int Ghw_GetModes(int a, int b, int c, int d);                   // 0x5ab230
 
 extern "C" {
 char *MenuText(char *section, char *key);                    // 0x4b4e50
 
 void VideoReport(HWND dlg, char *text, int best);
+int VideoResTest(void);
+LRESULT Nop44dbe0(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam); // 0x44dbe0 (a folded empty function)
+void DefaultVideo(int *cfg);                                 // 0x467b40 (main.cpp)
+void DefaultVideo2(int *cfg);                                // 0x467ca0
+void SaveOptions(void);                                      // 0x4d7900 (menus.cpp)
+extern int g_Unknown95b844;                                  // 0x95b844: the video test runs (not defined yet)
 BOOL CALLBACK VideoTestDlgProc(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam);
 }
 
@@ -140,4 +153,207 @@ BOOL CALLBACK VideoTestDlgProc(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam)
         return TRUE;
     }
     return FALSE;
+}
+
+// The options of the video test (fields of g_Options).
+#define VT_RES (*(unsigned int *)((char *)&g_Options + 0x5c))    // 0xa34214, the tested resolutions
+#define VT_CAPS(off) (*(int *)((char *)&g_Options + (off)))      // the caps of the device
+
+// The resolution w x h (bit of VT_RES, index res) is tested on the card
+// of the test: the mode of the device, or a start of the device.
+inline void TestResolution(HINSTANCE inst, HWND wnd, int w, int h, unsigned int bit, int res)
+{
+    int r;
+
+    r = Ghw_GetModes(g_TestCard, w, h, 3);
+    if (r == -0x7ff1) {
+        if (Ghw_Init((int)inst, wnd, g_TestCard, w, h, 1, 0, 3, 0))
+            goto fail;
+        sys_SetWndHook(Nop44dbe0);
+        sys_Pump();
+        Ghw_Present();
+        sys_Pump();
+        Ghw_Shutdown();
+        sys_Pump();
+    } else if (r)
+        goto fail;
+    VT_RES |= bit;
+    g_Options.unknown084 = res;
+    return;
+fail:
+    VT_RES &= ~bit;
+}
+
+// The text of a detail level (0 Low/Off, 1 Normal, 2 High).
+#define LEVEL3(v, a, b, c) ((v) == (a) ? "Low" : (v) == (b) ? "Normal" : (v) == (c) ? "High" : "Unknown")
+
+// The text of a resolution index.
+inline char *ResText(int res)
+{
+    switch (res) {
+    case 1:
+        return "320x240";
+    case 2:
+        return "400x300";
+    case 3:
+        return "512x384";
+    case 4:
+        return "640x480";
+    case 5:
+        return "800x600";
+    case 6:
+        return "1024x768";
+    case 7:
+        return "1280x1024";
+    case 8:
+        return "1600x1200";
+    case 9:
+        return "1920x1440";
+    case 10:
+        return "2048x1536";
+    }
+    return "Unknown";
+}
+
+// 0x4c8210: the video test (unless _VIDTEST.TXT is there): the dialog of
+// the cards, then the resolutions 640x480 to 1280x1024 on the chosen
+// card, the default details of the card and the report of the test.
+// near: retail puts the blocks of the early returns after the end, and
+// keeps 0 in ebx.
+int VideoResTest(void)
+{
+    char *pass;
+    char *fail;
+    HANDLE h;
+    HWND top;
+    HWND wnd;
+    HINSTANCE inst;
+    int r;
+    int shaders;
+    VIDEOCAPS *caps;
+    char *res640, *res800, *res1024, *res1280;
+    char *s1, *s2, *s3, *s4, *s5, *s6, *s7, *s8, *s9, *s10, *s11, *s12, *s13, *s14;
+    WIN32_FIND_DATA fd2;
+    WIN32_FIND_DATA fd;
+
+    caps = &g_VideoCards[g_TestCard].caps;
+    g_Unknown95b844 = 1;
+    pass = MenuText("Vidtest", "PASS");
+    if (!pass)
+        pass = "PASS";
+    fail = MenuText("Vidtest", "FAIL");
+    if (!fail)
+        fail = "FAIL";
+    h = FindFirstFile("_VIDTEST.TXT", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (!FindNextFile(h, &fd2) && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            FindClose(h);
+            return 1;
+        }
+        FindClose(h);
+    }
+    inst = g_Sys.hInst;
+    top = g_Sys.hWnd;
+    wnd = CreateWindowEx(0, "STATIC", 0, 0x17000004, 0, 0, CW_USEDEFAULT, CW_USEDEFAULT, top, 0, inst, 0);
+    if (!DialogBoxParam(inst, "VIDEO_TEST", wnd, VideoTestDlgProc, 0)) {
+        DestroyWindow(wnd);
+        ShowWindow(top, SW_MAXIMIZE);
+        return 0;
+    }
+    VT_RES = 0;
+    g_Options.unknown084 = 0;
+    sys_SetWndHook(0);
+    input_HideCursor();
+    TestResolution(inst, wnd, 640, 480, 2, 4);
+    TestResolution(inst, wnd, 800, 600, 4, 5);
+    TestResolution(inst, wnd, 1024, 768, 8, 6);
+    TestResolution(inst, wnd, 1280, 1024, 0x10, 7);
+    g_Options.hw3d_matchz = 1;
+    r = Ghw_GetModes(g_TestCard, 640, 480, 2);
+    if ((!r || r == -0x7ff1) && !(r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 0, 2, 0))) {
+        g_Options.hw3d_matchz = r;
+        Ghw_Shutdown();
+    }
+    r = Ghw_Init((int)inst, wnd, g_TestCard, 640, 480, 1, 0, 3, 0);
+    DefaultVideo(&g_Options.terrain_detail);
+    DefaultVideo2(&g_Options.unknown13c[0]);
+    if (g_Options.unknown104) {
+        VT_RES |= 0x20;
+        g_Options.unknown084 = 8;
+    }
+    if (!VT_CAPS(0xd8))
+        g_Options.game_res = 4;
+    else if (!VT_CAPS(0xe0) || (g_Options.game_res = 6, !VT_CAPS(0xdc)))
+        g_Options.game_res = 5;
+    if (!r)
+        Ghw_Shutdown();
+    input_ShowCursor();
+    if (!VT_RES) {
+        MessageBox(wnd, MenuText("Vidtest", "RESOLUTION_TEST_FAILED"), 0, 0x10010);
+        g_Options.hw3d_name[0] = 0;
+        g_Options.hw3d_guid[0] = 0;
+        DestroyWindow(wnd);
+        return 0;
+    }
+    SaveOptions();
+    if (!caps->vshaders || (shaders = 1, !caps->pshaders))
+        shaders = 0;
+    res1280 = (VT_RES & 0x10) ? pass : fail;
+    res1024 = (VT_RES & 8) ? pass : fail;
+    res800 = (VT_RES & 4) ? pass : fail;
+    res640 = (VT_RES & 2) ? pass : fail;
+    s14 = LEVEL3(g_Options.unknown13c[5], 0, 1, 2);
+    s13 = g_Options.unknown13c[4] == 0 ? "Off" : g_Options.unknown13c[4] == 1 ? "Normal" : g_Options.unknown13c[4] == 3 ? "High" : "Unknown";
+    s12 = LEVEL3(g_Options.unknown13c[3], 1, 2, 3);
+    s11 = g_Options.unknown13c[2] == 0 ? "High" : g_Options.unknown13c[2] == 1 ? "Normal" : g_Options.unknown13c[2] == 2 ? "Low" : "Unknown";
+    s10 = LEVEL3(g_Options.unknown13c[1], 0, 1, 2);
+    switch (g_Options.unknown13c[0]) {
+    case 0:
+        s9 = "Low";
+        break;
+    case 1:
+        s9 = "Normal";
+        break;
+    case 2:
+        s9 = "High";
+        break;
+    case 3:
+        s9 = "Highest";
+        break;
+    default:
+        s9 = "Unknown";
+    }
+    s8 = ResText(g_Options.unknown084);
+    s7 = LEVEL3(g_Options.particle_density, 0, 1, 2);
+    s6 = g_Options.shadow_quality == 0 ? "Off" : g_Options.shadow_quality == 1 ? "Normal" : g_Options.shadow_quality == 3 ? "High" : "Unknown";
+    s5 = LEVEL3(g_Options.water_quality, 1, 2, 3);
+    s4 = g_Options.texture_res == 0 ? "High" : g_Options.texture_res == 1 ? "Normal" : g_Options.texture_res == 2 ? "Low" : "Unknown";
+    s3 = LEVEL3(g_Options.object_detail, 0, 1, 2);
+    switch (g_Options.terrain_detail) {
+    case 0:
+        s2 = "Low";
+        break;
+    case 1:
+        s2 = "Normal";
+        break;
+    case 2:
+        s2 = "High";
+        break;
+    case 3:
+        s2 = "Highest";
+        break;
+    default:
+        s2 = "Unknown";
+    }
+    s1 = ResText(g_Options.game_res);
+    sprintf(g_VideoText, MenuText("Vidtest", "RESOLUTION_TEST_PASSED"), res640,
+            caps->directx8 ? "Detected" : "Not Detected", res800,
+            caps->tnl ? "Detected" : "Not Detected", res1024,
+            caps->textures >= 2 ? "Detected" : "Not Detected", res1280,
+            shaders ? "Detected" : "Not Detected", s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12,
+            s13, s14);
+    MessageBox(wnd, g_VideoText, MenuText("Vidtest", "RESOLUTION_TEST_COMPLETE"), 0x10030);
+    DestroyWindow(wnd);
+    ShowWindow(top, SW_MAXIMIZE);
+    return 1;
 }

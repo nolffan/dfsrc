@@ -538,6 +538,11 @@ Sources: `src/dfbhd/`.
   `earlyerr.txt` (the errors before the texts of the game are loaded)
   opens the file and does not close it.
 
+* `ParseMenuModel` (0x4d5ea0, `menuctrl.cpp`): the "CAMERA=" line of the
+  description of a menu model adds one to the count of the
+  "MOUSE_IN_CTRLREG=" registers (0x4d62fd). The next such register thus
+  goes one slot further, and the count includes an empty register.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

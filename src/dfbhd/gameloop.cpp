@@ -9,6 +9,7 @@
 // (0x63fc94..0x63fca8) are used through all of it: the functions that
 // use them inline GameText and MenuText. The name of the file is ours.
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -122,7 +123,7 @@ void SetParticleLight(int frame);
 void UpdateTerrainLights(void);
 void TickTextLogs(void);
 void TakeEvents(int *p);
-void Unknown4bdbf0(int frame);
+void UpdateDialogSounds(int frame);
 extern "C++" void UpdateForceFeedback(int frame);
 void EndMissionSounds(void);
 void Unknown4b9460(int a);
@@ -785,7 +786,7 @@ int GameLoop(void)
         TakeEvents(&g_Unknown9f3738);
     }
     if (g_Unknowna0224c) {
-        Unknown4bdbf0(g_Frame);
+        UpdateDialogSounds(g_Frame);
         UpdateForceFeedback(g_Frame);
     }
     g_Unknown9f372c++;
@@ -1468,6 +1469,117 @@ void DrawRespawnMenu(void)
     }
 }
 
+extern "C" {
+int GetState1(void);                                         // 0x4257b0 (clientovr.cpp)
+int GetState2(void);                                         // 0x4257d0
+int GetState3(void);                                         // 0x4257f0
+int HaveMarks(void);                                         // 0x441be0
+void GetCameraPos(VECTOR *pos, VECTOR *angle);               // 0x441c20
+void Unknown508ae0(int x1, int y1, int x2, int y2);          // 0x508ae0: the part of the map that the view shows
+void KeyCmdName(void *cmd, char *out);                       // 0x45c2b0 (keynames.cpp)
+extern char g_KeyCmdDefs[768 * 100];                         // 0x627bf0 (pilot.cpp: KEYCMD, 100 bytes)
+void DrawRespawnOverlay(void);
+void SetObjectNames(void);
+}
+#define KEYCMD_KEYS(i) ((short *)((char *)g_KeyCmdDefs + (i) * 100 + 0x10))
+extern int g_9f3710;                                         // 0x9f3710
+
+// 0x4b7a90: the overlay of a dead player: the timers (penalty, respawn
+// point, medic) and the key that calls a medic; in a game without lives
+// the respawn text, else the map zooms out from the player to the area of
+// the marks, with the respawn text of the side.
+// near: written from the Ghidra draft, not compared in detail.
+void DrawRespawnOverlay(void)
+{
+    int n;
+    char *text;
+    int x0, y0, x1, y1;
+    int hw, hh, cx, cy;
+    float t, c, s;
+    float x, y, w, h;
+    VECTOR a, b;
+    VECTOR p;
+    char key[0x100];
+    char buf[0x100];
+
+    if (g_9f3710)
+        return;
+    DrawTextBox(&g_Viewport, 0x334, 0x60, 0x3fc, 0x2d0, 0, 0xff);
+    n = GetState2();
+    if (n) {
+        sprintf(buf, "%i", n);
+        DrawViewText(&g_Viewport, 0x398, 0xa0, 0, MenuText("Overlays", "STROVER_PENALTYTIMER"), &g_GameFonts[1], 0xffffff, 2);
+        DrawViewText(&g_Viewport, 0x398, 0xb4, 0, buf, &g_GameFonts[3], 0xffffff, 2);
+    }
+    n = GetState1();
+    if (n) {
+        sprintf(buf, "%i", n);
+        DrawViewText(&g_Viewport, 0x398, 0x104, 0, MenuText("Overlays", "STROVER_PSPRESPAWN"), &g_GameFonts[1], 0xffffff, 2);
+        DrawViewText(&g_Viewport, 0x398, 0x118, 0, buf, &g_GameFonts[3], 0xffffff, 2);
+    }
+    n = GetState3();
+    if (n && !OBJFIELD(g_PlayerState.player, 0x248)) {
+        sprintf(buf, "%i", n);
+        DrawViewText(&g_Viewport, 0x398, 0x168, 0, MenuText("Overlays", "STROVER_MEDICTIMER"), &g_GameFonts[1], 0xffffff, 2);
+        DrawViewText(&g_Viewport, 0x398, 0x17c, 0, buf, &g_GameFonts[3], 0xffffff, 2);
+        if (!KEYCMD_KEYS(216)[0] && !KEYCMD_KEYS(216)[1])
+            DrawViewText(&g_Viewport, 0x398, 0x1cc, 0, MenuText("Overlays", "STROVER_CALLMEDIC_NOKEY"), &g_GameFonts[1], 0xffffff, 2);
+        else {
+            KeyCmdName(&g_KeyCmdDefs[216 * 100], key);
+            sprintf(buf, MenuText("Overlays", "STROVER_CALLMEDIC"), key);
+            DrawViewText(&g_Viewport, 0x398, 0x1cc, 0, buf, &g_GameFonts[1], 0xffffff, 2);
+        }
+    }
+    if ((!g_GameType || g_GameType == 4 || g_GameType == 9) && !HaveMarks()) {
+        DrawTextBox(&g_Viewport, 0xfc, 0x280, 0x304, 0x2c6, 0, 0xff);
+        DrawViewText(&g_Viewport, 0x200, 0x294, 0, MenuText("Overlays", "STROVER_RESPAWN"), &g_GameFonts[3], 0xff00, 2);
+        return;
+    }
+    if (g_Frame - g_PlayerState.deathtime < 0x3c)
+        return;
+    DrawTextBox(&g_Viewport, 0xd4, 0x60, 0x32c, 0x2e4, 0, 0xff);
+    GetCameraPos(&a, &b);
+    x0 = a.x;
+    y0 = a.y;
+    x1 = b.x;
+    y1 = b.y;
+    if (x0 > g_PlayerState.player->pos.x - 0x140000)
+        x0 = g_PlayerState.player->pos.x - 0x140000;
+    if (y0 > g_PlayerState.player->pos.y - 0x140000)
+        y0 = g_PlayerState.player->pos.y - 0x140000;
+    if (x1 < g_PlayerState.player->pos.x + 0x140000)
+        x1 = g_PlayerState.player->pos.x + 0x140000;
+    if (y1 < g_PlayerState.player->pos.y + 0x140000)
+        y1 = g_PlayerState.player->pos.y + 0x140000;
+    hw = (x1 - x0) >> 1;
+    hh = (y1 - y0) >> 1;
+    p = g_PlayerState.player->pos;
+    cy = (y1 + y0) >> 1;
+    cx = (x1 + x0) >> 1;
+    t = ((float)(g_Frame - g_PlayerState.deathtime) - 60.0f) * (1.0f / 60.0f);
+    if (t < 0.0f)
+        t = 0.0f;
+    else if (t > 1.0f)
+        t = 1.0f;
+    c = (float)cos(t * 1.570795f);
+    s = (t * t + t) * 0.5f;
+    x = cx * (1.0f - c) + p.x * c;
+    w = hw * s;
+    y = cy * (1.0f - c) + p.y * c;
+    h = hh * s;
+    Unknown508ae0((int)(x - w - 1048576.0f), (int)(y - h - 1048576.0f), (int)(w + x + 1048576.0f), (int)(h + y + 1048576.0f));
+    DrawViewText(&g_Viewport, 0x200, 0x278, 0, MenuText("Overlays", "STROVER_RESPAWN"), &g_GameFonts[3], 0xffffff, 2);
+    if (!HaveMarks())
+        return;
+    if (g_PlayerState.player->side == 1)
+        text = MenuText("Overlays", "STROVER_RESPAWNBLUE");
+    else if (g_PlayerState.player->side == 2)
+        text = MenuText("Overlays", "STROVER_RESPAWNRED");
+    else
+        return;
+    DrawViewText(&g_Viewport, 0x200, 0x2a0, 0, text, &g_GameFonts[3], 0xffffff, 2);
+}
+
 // 0x4b8180: draws a bar of percent (a black, grey and black frame, then
 // the bar: green to 90, yellow to 100, red to 150, then blinking); mark:
 // the width of 100% and a grey line there, or 0.
@@ -2132,6 +2244,82 @@ void Unknown4bc790(void)
 
 unsigned int g_GlassCount;                                   // 0x9fb3f0
 char g_GlassStates[0x4000];                                  // 0x9edf24
+
+// 0x4bc7b0: the names of the objects of g_ObjectsB on the map (OBJECT+0xc8,
+// from the section "Overlays"): the flags of the sides (with their
+// marks, OBJECT+0xe6) and the vehicles and the places of the missions.
+// near: written from the disassembly, not compared in detail.
+void SetObjectNames(void)
+{
+    OBJECT *o;
+    int i;
+
+    o = g_ObjectsB;
+    for (i = 0; i < 0xc60; i++, o++) {
+        if (!o->def)
+            continue;
+        if (FIELD(o->def, 0x34, int) & 0x8000) {
+            if (FIELD(o->def, 0x38, int) == 5) {
+                if (!OBJSHORT(o, 0xe6))
+                    OBJSHORT(o, 0xe6) = 6;
+            } else if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 4;
+            if (o->side == 1)
+                strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER71"));
+            else if (o->side == 2)
+                strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER72"));
+            continue;
+        }
+        switch (FIELD(o->def, 0x30, int)) {
+        case 0xffd:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER19"));
+            break;
+        case 0xffb:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER20"));
+            break;
+        case 0xfff:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER60"));
+            break;
+        case 0x1002:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER21"));
+            break;
+        case 0x1004:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER22"));
+            break;
+        case 0x1007:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER67"));
+            break;
+        case 0x1006:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER68"));
+            break;
+        case 0x178a:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER23"));
+            if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 3;
+            break;
+        case 0x178b:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER24"));
+            if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 3;
+            break;
+        case 0x178c:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER25"));
+            if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 3;
+            break;
+        case 0x17cc:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER69"));
+            if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 3;
+            break;
+        case 0x17cd:
+            strcpy((char *)o + 0xc8, MenuText("Overlays", "STROVER70"));
+            if (!OBJSHORT(o, 0xe6))
+                OBJSHORT(o, 0xe6) = 3;
+            break;
+        }
+    }
+}
 
 // 0x4bced0: the panes of glass of the buildings (category 5: the faces
 // of the type 8 of their meshes, 16 at most for each, +0x190): their

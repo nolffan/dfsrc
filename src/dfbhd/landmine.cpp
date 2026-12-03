@@ -7,6 +7,7 @@
 // boundaries are not proven (the literals "large".."smlmarked" are its
 // own; the draw of the mines 0x4d4cd0 is put here for its subject).
 
+#include <stdlib.h>
 #include <string.h>
 #include "world.h"
 #include "ammodef.h"
@@ -154,6 +155,125 @@ void LndmInit(OBJECT *obj, int event, int arg)
             break;
     }
     obj->flags |= 0x20000000;
+}
+
+extern "C" {
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+int DropHeight(VECTOR *pos, OBJECT *obj, int *out, int c);   // 0x472290 (bms.cpp)
+void ShotEffects(PLACE *pl, OBJECT *obj, int ammo);          // 0x4c95c0 (weapon.cpp)
+}
+extern int g_NumObjects;                                     // 0x683f10
+
+// 0x4d5030: the frame of a mine field: the field goes when it has no
+// armed mine; in a game on the server, a mine goes off (the ammunition
+// of its kind) when a soldier (by his stance) or a vehicle (OBJDEF+0x38
+// is 1, on the ground) comes in 0.75 m of it.
+// near: registers and stack slots (retail keeps the count of the mines in
+// esi in the first loop).
+void LndmUpdate(OBJECT *obj, int event, int arg)
+{
+    int i;
+    int j;
+    char c;
+    int n;
+    OBJECT *o;
+    int prone;
+    int x, y, z;
+    int crouch;
+    MINEFIELD *f;
+    VECTOR pos[14];
+    char idx[14];
+
+    f = MINES(obj);
+    n = 0;
+    for (i = 0; i < 14; i++) {
+        c = f->armed[i];
+        if (c > 0) {
+            pos[n].x = (f->x[i] << 8) + OBJMATRIX(obj)->m[3];
+            pos[n].y = (f->y[i] << 8) + OBJMATRIX(obj)->m[7];
+            pos[n].z = (f->z[i] << 8) + OBJMATRIX(obj)->m[11];
+            idx[n++] = i + 1;
+        }
+    }
+    if (!n) {
+        FreeObject(obj);
+        return;
+    }
+    if (!g_Replay) {
+        obj->delay = 0x3e;
+        return;
+    }
+    obj->delay = 2;
+    o = g_Objects;
+    for (i = 0; i < g_NumObjects; i++, o++) {
+        if (!o->used || (o->flags & 2))
+            continue;
+        if (Distance(abs(o->pos.x - obj->pos.x), abs(o->pos.y - obj->pos.y), abs(o->pos.z - obj->pos.z)) > obj->radius)
+            continue;
+        prone = OBJFIELD(o, 0x100) & 0x40;
+        crouch = OBJFIELD(o, 0x100) & 0x20;
+        for (j = 0; j < n; j++) {
+            c = idx[j];
+            if (!c || (c & 0x80))
+                continue;
+            x = o->pos.x;
+            y = o->pos.y;
+            z = o->pos.z;
+            if (crouch) {
+                if (prone)
+                    z -= 0x8000;
+            } else if (prone)
+                z -= 0x8000;
+            else
+                z -= 0x10000;
+            if (Distance(abs(x - pos[j].x), abs(y - pos[j].y), abs(z - pos[j].z)) < 0xc000)
+                idx[j] = c | 0x80;
+        }
+    }
+    o = g_ObjectsB;
+    for (i = 0; i < g_NumObjectsB; i++, o++) {
+        if (!o->used || (o->flags & 2) || !o->def || FIELD(o->def, 0x38, int) != 1)
+            continue;
+        if (Distance(abs(o->pos.x - obj->pos.x), abs(o->pos.y - obj->pos.y), abs(o->pos.z - obj->pos.z)) > obj->radius)
+            continue;
+        for (j = 0; j < n; j++) {
+            c = idx[j];
+            if (!c || (c & 0x80))
+                continue;
+            {
+                VECTOR v;
+
+                v = o->pos;
+                v.z += 0x1000;
+                z = DropHeight(&v, o, 0, o->flags & 0x10) + 0x8000;
+                if (Distance(abs(v.x - pos[j].x), abs(v.y - pos[j].y), abs(z - pos[j].z)) < 0xc000)
+                    idx[j] = c | 0x80;
+            }
+        }
+    }
+    for (j = 0; j < n; j++) {
+        c = idx[j];
+        if (!(c & 0x80))
+            continue;
+        {
+            PLACE p;
+
+            p = obj->place;
+            p.pos = pos[j];
+            i = (c & 0x7f) - 1;
+            switch (f->armed[i]) {
+            case 1:
+            case 2:
+                ShotEffects(&p, obj, f->ammo);
+                break;
+            case 3:
+            case 4:
+                ShotEffects(&p, obj, f->ammo2);
+                break;
+            }
+            f->armed[i] = 0;
+        }
+    }
 }
 
 // 0x4d5420: the save (op 1) and the load (op 2) of the armed mines. The

@@ -32,7 +32,7 @@ void InitBfstMatrix(void);                                   // 0x48db30 (effect
 void InitOrgMatrix(void);                                    // 0x48db70 (effects.cpp)
 void LoadNwConfig(void);                                     // 0x485520 (novaworld.cpp)
 int VideoCardChanged(void);                                  // 0x4c7b90 (sysinfo.cpp)
-int Unknown4c8210(void);                                     // 0x4c8210 (vidtest.cpp)
+int VideoResTest(void);                                     // 0x4c8210 (vidtest.cpp)
 void Unknown4bd570(void);                                    // 0x4bd570 (dbf.cpp)
 void InitFont(GAMEFONT *font);                               // 0x4f6b40 (grm.cpp)
 void LoadTeamNames(void);                                    // 0x4a5860 (srvgame.cpp)
@@ -41,7 +41,7 @@ void SetUnknown63fc38(int value);                            // 0x4b8350
 void SetHudMode(int mode);                                   // 0x501830
 void ServerLog(struct SVRPLAYER *pl, char *a, char *b);      // 0x498410
 void UpdateMemoryStatus(void);                               // 0x4c6f20
-void Unknown4c7190(char *name, int version);                 // 0x4c7190
+void MakeMapDump(char *name, int version);                 // 0x4c7190
 __declspec(dllimport) char InitDll(char (*a)(void), bool (*b)(char, char, char), char (*c)(void)); // APIClient.dll
 __declspec(dllimport) char GetActiveCover(void);             // APIClient.dll
 char ApiTrue(void);                                          // 0x46a110
@@ -425,7 +425,7 @@ int Hook467ad0(int a, int b, int c, int d, int e)
 {
     if (Unknown448130(a, b, c, d, e))
         return 1;
-    if (Unknown4cebf0(a, b, c, d, e))
+    if (WingmanMenuKey(a, b, c, d, e))
         return 1;
     return CinemaKey(a, b, c, d, e) != 0;
 }
@@ -1110,7 +1110,7 @@ int GameInit(void)
         if (!_stricmp(arg, "/16"))
             g_Bits = 16;
         if (!_stricmp(arg, "/DUMP"))
-            Unknown4c7190("dfbhd", g_GameVersion);
+            MakeMapDump("dfbhd", g_GameVersion);
     }
     h = FindFirstFile("_devnova.txt", &fd);
     if (h != INVALID_HANDLE_VALUE) {
@@ -1466,7 +1466,7 @@ int GameStart(char *cmdline)
         MessageBox(0, g_SwapWarning, g_SwapCaption, 0);
     if (!ListDevices())
         return 0;
-    if ((g_95b840 || VideoCardChanged()) && !Unknown4c8210())
+    if ((g_95b840 || VideoCardChanged()) && !VideoResTest())
         return 0;
     SetResolutions();
     Unknown4bd570();

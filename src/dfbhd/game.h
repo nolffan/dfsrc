@@ -179,9 +179,9 @@ struct HITRAY2 {
     VECTOR end;                                 // +0x0c
     VECTOR dir;                                 // +0x18
     int len;                                    // +0x24
-    VECTOR min;                                 // +0x28
-    VECTOR max;                                 // +0x34
-    int unknown40;                              // +0x40
+    int unknown28;                              // +0x28, the ammunition
+    VECTOR min;                                 // +0x2c
+    VECTOR max;                                 // +0x38
     OBJECT *from;                               // +0x44
     OBJECT *to;                                 // +0x48
     OBJECT *fromholder;                         // +0x4c
@@ -240,6 +240,112 @@ struct CLINKS {
                 return link;
         return 0;
     }
+    // The entry of a with another value than b.
+    LINK *FindOther(int a, int b)
+    {
+        LINK *link;
+        int i;
+
+        link = links;
+        for (i = count; i > 0; i--, link++)
+            if (link->a == a && link->b != b)
+                return link;
+        return 0;
+    }
+    // Takes the entry i out of the first list (the bytes after it move;
+    // retail moves one entry more than there is).
+    void RemoveAt(int i)
+    {
+        char *d;
+        char *s;
+        int n;
+
+        if (i < count) {
+            d = (char *)&links[i];
+            s = (char *)&links[i + 1];
+            for (n = (count - i) * sizeof(LINK); n > 0; n--)
+                *d++ = *s++;
+        }
+        count--;
+    }
+    // Takes the entries of a out of the first list.
+    void Remove(int a)
+    {
+        LINK *link;
+        int i;
+
+        link = links;
+        i = 0;
+        while (i < count) {
+            if (link->a == a)
+                RemoveAt(i);
+            else {
+                link++;
+                i++;
+            }
+        }
+    }
+    // The entry of a in the second list.
+    LINK2 *Find2(int a)
+    {
+        LINK2 *link;
+        int i;
+
+        link = links2;
+        for (i = count2; i > 0; i--, link++)
+            if (link->key == a)
+                return link;
+        return 0;
+    }
+    // Takes the entry i out of the second list.
+    void RemoveAt2(int i)
+    {
+        char *d;
+        char *s;
+        int n;
+
+        if (i < count2) {
+            d = (char *)&links2[i];
+            s = (char *)&links2[i + 1];
+            for (n = (count2 - i) * sizeof(LINK2); n > 0; n--)
+                *d++ = *s++;
+        }
+        count2--;
+    }
+    // Takes the entries of a out of the second list.
+    void Remove2(int a)
+    {
+        LINK2 *link;
+        int i;
+
+        link = links2;
+        i = 0;
+        while (i < count2) {
+            if (link->key == a)
+                RemoveAt2(i);
+            else {
+                link++;
+                i++;
+            }
+        }
+    }
+    // A new entry of the second list (it grows by grow, not grow2).
+    LINK2 *Add2(int a, int b, unsigned int limit, int value)
+    {
+        LINK2 *link;
+
+        if (count2 == max2 && Resize2(max2 + grow) < 0)
+            return 0;
+        link = &links2[count2++];
+        memset(link, 0, sizeof(LINK2));
+        link->limit = limit;
+        link->key = a;
+        link->b = b;
+        link->count = 0;
+        link->unknown10 = value;
+        return link;
+    }
+    void Update(void);
     void Reset(void)
     {
         Resize(0);

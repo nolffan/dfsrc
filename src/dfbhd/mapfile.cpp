@@ -85,7 +85,7 @@ extern int g_NumObjFns;                                      // 0x63b4ec
 extern "C" {
 void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)
 void PlayAmbientSounds(void);                                // 0x46c3d0 (terrain.cpp)
-void Unknown4d3ac0(void);                                    // 0x4d3ac0 (arty.cpp)
+void EwepPlace(void);                                    // 0x4d3ac0 (arty.cpp)
 void FloatOnCarrier(void);                                   // 0x46d3e0 (terrain.cpp)
 void LiftUpdate(void);                                       // 0x46d440 (terrain.cpp)
 void Unknown46d670(void);                                    // 0x46d670 (terrain.cpp)
@@ -101,10 +101,10 @@ void SoldierInit2(void);                                     // 0x477310 (bms.cp
 void SoldierUpdate2(void);                                   // 0x477350 (bms.cpp)
 void PlayerSoldierUpdate(void);                              // 0x47ca90 (bms.cpp)
 void ObjectEffects(void);                                    // 0x46c230 (terrain.cpp)
-void Unknown4cf2c0(void);                                    // 0x4cf2c0 (projectile.cpp)
-void Unknown4cfa80(void);                                    // 0x4cfa80 (projectile.cpp)
-void Unknown4d1580(void);                                    // 0x4d1580 (projectile.cpp)
-void Unknown4d0710(void);                                    // 0x4d0710 (projectile.cpp)
+void NadeMove(void);                                    // 0x4cf2c0 (projectile.cpp)
+void RockMove(void);                                    // 0x4cfa80 (projectile.cpp)
+void SchlMove(void);                                    // 0x4d1580 (projectile.cpp)
+void ClymMove(void);                                    // 0x4d0710 (projectile.cpp)
 void Unknown43ff30(void);                                    // 0x43ff30 (dlgitems.cpp)
 }
 #define OFN(f) ((OBJFN)(f))
@@ -112,7 +112,7 @@ void Unknown43ff30(void);                                    // 0x43ff30 (dlgite
 OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "null", OFN(dplay_Nop), 0 },
     { "envs", OFN(PlayAmbientSounds), 0 },
-    { "ewep", OFN(Unknown4d3ac0), 0 },
+    { "ewep", OFN(EwepPlace), 0 },
     { "carg", OFN(FloatOnCarrier), 0 },
     { "loco", OFN(LiftUpdate), 0 },
     { "slgt", OFN(Unknown46d670), 0 },
@@ -128,10 +128,10 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
     { "org1", OFN(SoldierUpdate2), 0 },
     { "org2", OFN(PlayerSoldierUpdate), 0 },
     { "upfx", OFN(ObjectEffects), 0 },
-    { "nade", OFN(Unknown4cf2c0), 0 },
-    { "rock", OFN(Unknown4cfa80), 0 },
-    { "schl", OFN(Unknown4d1580), 0 },
-    { "clym", OFN(Unknown4d0710), 0 },
+    { "nade", OFN(NadeMove), 0 },
+    { "rock", OFN(RockMove), 0 },
+    { "schl", OFN(SchlMove), 0 },
+    { "clym", OFN(ClymMove), 0 },
     { "squib", OFN(Unknown43ff30), 0 },
 };
 int g_NumMapObjFns = sizeof(g_MapObjFns) / sizeof(g_MapObjFns[0]); // 0x63bf68

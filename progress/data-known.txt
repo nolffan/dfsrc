@@ -103,10 +103,7 @@ dfbhd.exe	retail	# secs in zone: #%ld
 dfbhd.exe	retail	# secs zone is occupied: #%ld
 dfbhd.exe	retail	# shots fired: #%ld
 dfbhd.exe	retail	# suicides: #%ld
-dfbhd.exe	retail	%X.dmp
 dfbhd.exe	retail	%s is missing parameter
-dfbhd.exe	retail	%s.cht
-dfbhd.exe	retail	%s.map
 dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
 dfbhd.exe	retail	.?AUmessages_base@std@@
@@ -150,9 +147,7 @@ dfbhd.exe	retail	// BAN "A-MM-WXXIB2" "Knightmare"\r\n
 dfbhd.exe	retail	// BAN "A-WC-WXXIAD"\r\n
 dfbhd.exe	retail	// Do not modify this file while the game is running!\r\n
 dfbhd.exe	retail	// Example:\r\n
-dfbhd.exe	retail	// FIELD "%s"
 dfbhd.exe	retail	// NovaLogic Ban List File\r\n
-dfbhd.exe	retail	// NovaLogic Score INI file
 dfbhd.exe	retail	// This file contains a list of PCID's (Public Customer ID's)\r\n
 dfbhd.exe	retail	// This file loads into memory when the game is run, and\r\n
 dfbhd.exe	retail	// Usage:  BAN "<pcid goes here>" "<optional player name>"\r\n
@@ -181,18 +176,15 @@ dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	ATEAM
 dfbhd.exe	retail	ATEAM_LOCK
-dfbhd.exe	retail	ATTENUATION=
 dfbhd.exe	retail	Aidata
 dfbhd.exe	retail	Approx Tex Mem: %5.1fMb\n
 dfbhd.exe	retail	Arial22.fnt
 dfbhd.exe	retail	Arials18.fnt
 dfbhd.exe	retail	Armory
 dfbhd.exe	retail	Attached
-dfbhd.exe	retail	AuthenticAMD
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	BLUE=
 dfbhd.exe	retail	BRIEFING
 dfbhd.exe	retail	BadDist
 dfbhd.exe	retail	BadGroup
@@ -208,12 +200,10 @@ dfbhd.exe	retail	CAMERA0
 dfbhd.exe	retail	CAMERA1
 dfbhd.exe	retail	CAMERA2
 dfbhd.exe	retail	CAMERA3
-dfbhd.exe	retail	CAMERA=
 dfbhd.exe	retail	CBEGIN
 dfbhd.exe	retail	CBEGIN_COM
 dfbhd.exe	retail	CEND_COM
 dfbhd.exe	retail	CHAPTERMARKER
-dfbhd.exe	retail	CHOOSE_CARD
 dfbhd.exe	retail	CINDEX
 dfbhd.exe	retail	CINDEX_BEGIN
 dfbhd.exe	retail	CINDEX_END
@@ -226,7 +216,6 @@ dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	COMBAT_FLAGS
 dfbhd.exe	retail	COUNTER
 dfbhd.exe	retail	CPU class: %s ~%iMhz (%i)  with:%s%s%s\n
-dfbhd.exe	retail	CTRLREG=
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
 dfbhd.exe	retail	Canned Msg
@@ -241,7 +230,6 @@ dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	CreateDevice:  device:%ld   %ldx%ld  %s  %s  %s  aa%ld\n
-dfbhd.exe	retail	DELTA=
 dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	DeadDist
 dfbhd.exe	retail	DeadGroup
@@ -249,7 +237,6 @@ dfbhd.exe	retail	DeadMove
 dfbhd.exe	retail	DeadSSN
 dfbhd.exe	retail	DeadType
 dfbhd.exe	retail	Default Application Id
-dfbhd.exe	retail	Detected
 dfbhd.exe	retail	Detonatesatchels
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
 dfbhd.exe	retail	Driver:   DX6 level\n
@@ -284,8 +271,6 @@ dfbhd.exe	retail	FADEOUT_TICKS
 dfbhd.exe	retail	FADESOURCE
 dfbhd.exe	retail	FADETYPE
 dfbhd.exe	retail	FBALL
-dfbhd.exe	retail	FIELD
-dfbhd.exe	retail	FIELD "%s" %ld
 dfbhd.exe	retail	FOLLOW_WP
 dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	Fade In
@@ -303,7 +288,6 @@ dfbhd.exe	retail	Fullscreen
 dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
-dfbhd.exe	retail	GAMETYPE "%s"
 dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	GPM CtrlReg
 dfbhd.exe	retail	GPM Lightinfo
@@ -311,7 +295,6 @@ dfbhd.exe	retail	GPM RMatrix
 dfbhd.exe	retail	GPM RPSVerts
 dfbhd.exe	retail	GPM RVerts
 dfbhd.exe	retail	GPM VStream
-dfbhd.exe	retail	GREEN=
 dfbhd.exe	retail	GRENADE1_DN
 dfbhd.exe	retail	GRENADE1_UP
 dfbhd.exe	retail	GRENADE2_DN
@@ -332,7 +315,6 @@ dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
 dfbhd.exe	retail	GameOver
 dfbhd.exe	retail	GateTypeAbbrev
-dfbhd.exe	retail	GenuineIntel
 dfbhd.exe	retail	HAPPY
 dfbhd.exe	retail	HELO_COMBAT
 dfbhd.exe	retail	HELO_DEAD
@@ -444,7 +426,6 @@ dfbhd.exe	retail	HUDWPC
 dfbhd.exe	retail	HUDWPDX
 dfbhd.exe	retail	HUDWPDY
 dfbhd.exe	retail	HUDWPNICON
-dfbhd.exe	retail	Highest
 dfbhd.exe	retail	IMAGEFACE_F01
 dfbhd.exe	retail	IMAGEFACE_F02
 dfbhd.exe	retail	IMAGEFACE_F03
@@ -459,8 +440,6 @@ dfbhd.exe	retail	IMAGEFACE_M08
 dfbhd.exe	retail	IMAGEFACE_M09
 dfbhd.exe	retail	IMAGEFADE
 dfbhd.exe	retail	INFINITE
-dfbhd.exe	retail	INFORMATION
-dfbhd.exe	retail	INITIAL=
 dfbhd.exe	retail	IgnorFoilage
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
@@ -472,10 +451,7 @@ dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_GRENADE
-dfbhd.exe	retail	LBUTTON_CTRLREG=
 dfbhd.exe	retail	LETTERBOX
-dfbhd.exe	retail	LIGHT=
-dfbhd.exe	retail	LOOP=
 dfbhd.exe	retail	LTGT_AD
 dfbhd.exe	retail	LTGT_COOP
 dfbhd.exe	retail	LTGT_CTF
@@ -513,12 +489,10 @@ dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	MAINTAIN_SPEED
 dfbhd.exe	retail	METERS
 dfbhd.exe	retail	MF_Light
-dfbhd.exe	retail	MOUSE_IN_CTRLREG=
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n
 dfbhd.exe	retail	MPSCREENKEYS
-dfbhd.exe	retail	MS Sans Serif
 dfbhd.exe	retail	Marie Curie: Player:%s 
 dfbhd.exe	retail	MemMgr Base
 dfbhd.exe	retail	Memory:    Physical:  %4iMb  (%iMb available)\n
@@ -533,7 +507,6 @@ dfbhd.exe	retail	Movecb
 dfbhd.exe	retail	Multilight workaround enabled\n
 dfbhd.exe	retail	Multipass workaround enabled\n
 dfbhd.exe	retail	NIGHT
-dfbhd.exe	retail	NOTHING_SUITABLE
 dfbhd.exe	retail	NO_ACTION
 dfbhd.exe	retail	NO_BRIEFING
 dfbhd.exe	retail	NO_CAP
@@ -575,8 +548,6 @@ dfbhd.exe	retail	NoTarget
 dfbhd.exe	retail	NoTool
 dfbhd.exe	retail	NoWeapon
 dfbhd.exe	retail	Nobody has requested you to join their unit yet.
-dfbhd.exe	retail	Normal
-dfbhd.exe	retail	Not Detected
 dfbhd.exe	retail	ORGANIC
 dfbhd.exe	retail	Out of IF space
 dfbhd.exe	retail	Out of num space
@@ -585,7 +556,6 @@ dfbhd.exe	retail	Over Buffersize
 dfbhd.exe	retail	PAUSETICKS
 dfbhd.exe	retail	PFoil
 dfbhd.exe	retail	PLANE
-dfbhd.exe	retail	PREPARE_FOR_RESTEST
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
 dfbhd.exe	retail	Parent
 dfbhd.exe	retail	PeopleNames
@@ -610,13 +580,7 @@ dfbhd.exe	retail	RANK_WO
 dfbhd.exe	retail	RANK_WO2
 dfbhd.exe	retail	RANK_WO3
 dfbhd.exe	retail	RANK_WO4
-dfbhd.exe	retail	RATE=
 dfbhd.exe	retail	RC_FIRE
-dfbhd.exe	retail	RECOMMENDATION
-dfbhd.exe	retail	RESOLUTION_TEST
-dfbhd.exe	retail	RESOLUTION_TEST_COMPLETE
-dfbhd.exe	retail	RESOLUTION_TEST_FAILED
-dfbhd.exe	retail	RESOLUTION_TEST_PASSED
 dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	Relative
@@ -626,8 +590,6 @@ dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
-dfbhd.exe	retail	SELECT_DEVICE
-dfbhd.exe	retail	SLOT=
 dfbhd.exe	retail	SMIRK
 dfbhd.exe	retail	SPOS1
 dfbhd.exe	retail	SPOS2
@@ -645,10 +607,8 @@ dfbhd.exe	retail	SSLFootOBJ
 dfbhd.exe	retail	SSNightDead
 dfbhd.exe	retail	SSRFootGND
 dfbhd.exe	retail	SSRFootOBJ
-dfbhd.exe	retail	START=
 dfbhd.exe	retail	START_MISSION
 dfbhd.exe	retail	STATE_END_OF_LIST
-dfbhd.exe	retail	STATIC
 dfbhd.exe	retail	STRCLI01
 dfbhd.exe	retail	STRCLI04
 dfbhd.exe	retail	STRCLI07
@@ -736,34 +696,12 @@ dfbhd.exe	retail	STRNOVA09
 dfbhd.exe	retail	STRNOVA10
 dfbhd.exe	retail	STRNOVA11
 dfbhd.exe	retail	STRNOVA12
-dfbhd.exe	retail	STROVER19
-dfbhd.exe	retail	STROVER20
-dfbhd.exe	retail	STROVER21
-dfbhd.exe	retail	STROVER22
-dfbhd.exe	retail	STROVER23
-dfbhd.exe	retail	STROVER24
-dfbhd.exe	retail	STROVER25
-dfbhd.exe	retail	STROVER60
-dfbhd.exe	retail	STROVER67
-dfbhd.exe	retail	STROVER68
-dfbhd.exe	retail	STROVER69
-dfbhd.exe	retail	STROVER70
-dfbhd.exe	retail	STROVER71
-dfbhd.exe	retail	STROVER72
-dfbhd.exe	retail	STROVER_CALLMEDIC
-dfbhd.exe	retail	STROVER_CALLMEDIC_NOKEY
 dfbhd.exe	retail	STROVER_ENDGAMECOND_TITLEWIN
 dfbhd.exe	retail	STROVER_FLAGCARRIER
 dfbhd.exe	retail	STROVER_GAMETYPE
 dfbhd.exe	retail	STROVER_MAXPLAYERSALLOWED
-dfbhd.exe	retail	STROVER_MEDICTIMER
 dfbhd.exe	retail	STROVER_MISSIONNAME
 dfbhd.exe	retail	STROVER_NUMPLAYERS
-dfbhd.exe	retail	STROVER_PENALTYTIMER
-dfbhd.exe	retail	STROVER_PSPRESPAWN
-dfbhd.exe	retail	STROVER_RESPAWN
-dfbhd.exe	retail	STROVER_RESPAWNBLUE
-dfbhd.exe	retail	STROVER_RESPAWNRED
 dfbhd.exe	retail	STROVER_RULEPENALTIES
 dfbhd.exe	retail	STROVER_RULEPOINTS
 dfbhd.exe	retail	STROVER_RULES_AD
@@ -851,7 +789,6 @@ dfbhd.exe	retail	TXTWD_GRENADE3COUNT
 dfbhd.exe	retail	TXTWD_GRENADE3LABEL
 dfbhd.exe	retail	TXTWD_PRIMARY
 dfbhd.exe	retail	TXTWD_SECONDARY
-dfbhd.exe	retail	TYPE=
 dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Team: %s
@@ -889,7 +826,6 @@ dfbhd.exe	retail	Unnamed Application
 dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
-dfbhd.exe	retail	VAR "%s" %ld
 dfbhd.exe	retail	VENDOR_3DFX\n
 dfbhd.exe	retail	VENDOR_ATI\n
 dfbhd.exe	retail	VENDOR_DIAMOND\n
@@ -899,12 +835,7 @@ dfbhd.exe	retail	VENDOR_MATROX\n
 dfbhd.exe	retail	VENDOR_NUMBER9\n
 dfbhd.exe	retail	VENDOR_NVIDIA\n
 dfbhd.exe	retail	VENDOR_REAL3D\n
-dfbhd.exe	retail	VERSION %ld
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	VERSION2
-dfbhd.exe	retail	VERSION2 %ld
-dfbhd.exe	retail	VIDEO_CARD_LIST
-dfbhd.exe	retail	VIDEO_TEST
 dfbhd.exe	retail	VOODOO3\n
 dfbhd.exe	retail	Violet
 dfbhd.exe	retail	WEAPON_FAST
@@ -918,7 +849,6 @@ dfbhd.exe	retail	Weapon not found
 dfbhd.exe	retail	Windowed
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
-dfbhd.exe	retail	_VIDTEST.TXT
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
@@ -1074,14 +1004,8 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
 dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
-dfbhd.exe	retail	import KERNEL32.dll GetSystemInfo
-dfbhd.exe	retail	import USER32.dll CheckRadioButton
-dfbhd.exe	retail	import USER32.dll DialogBoxParamA
-dfbhd.exe	retail	import USER32.dll EndDialog
 dfbhd.exe	retail	import USER32.dll GetDC
-dfbhd.exe	retail	import USER32.dll GetDlgItem
 dfbhd.exe	retail	import USER32.dll ReleaseDC
-dfbhd.exe	retail	import USER32.dll SendDlgItemMessageA
 dfbhd.exe	retail	input_function
 dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
@@ -1237,7 +1161,6 @@ dfbhd.exe	retail	scope_max_mag
 dfbhd.exe	retail	scope_max_zero
 dfbhd.exe	retail	scorch_id
 dfbhd.exe	retail	score
-dfbhd.exe	retail	score.ini
 dfbhd.exe	retail	scrbdeb
 dfbhd.exe	retail	seatbelt
 dfbhd.exe	retail	secondary_ammo
@@ -1341,4 +1264,4 @@ dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mdnl`<H
+dfbhd.exe	ours	eertp?R
