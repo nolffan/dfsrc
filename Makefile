@@ -105,10 +105,10 @@ reference: check-tools retail
 link: game
 	$(DOCKER_RUN) bash build/link.sh
 
-progress: check-tools retail
+progress: check-tools retail link
 	$(DOCKER_RUN) bash -c '$(if $(COMPLETE),COMPLETE=1) $(if $(COVERED),COVERED=1) bash build/progress.sh check'
 
-progress-update: check-tools retail
+progress-update: check-tools retail link
 	$(DOCKER_RUN) bash -c '$(if $(ACCEPT_LOSSES),ACCEPT_LOSSES=1) bash build/progress.sh update'
 
 progress-ci: check-tools image
