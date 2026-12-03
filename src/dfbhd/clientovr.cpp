@@ -5,6 +5,7 @@
 // twentieth object of the link. The name of the file is ours.
 
 #include <stdio.h>
+#include <string.h>
 #include "object.h"
 #include "client.h"
 #include "game.h"
@@ -39,7 +40,7 @@ extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 extern "C" {
-void DrawScores(int unknown);                                // 0x424490
+void DrawScores(VIEWPORT *view);                             // 0x424490
 void DrawKillList(void);                                     // 0x424f70
 int HostUnknownB4(void);                                    // 0x4a44a0
 unsigned short HostHealth(void);                           // 0x4a44b0
@@ -147,6 +148,153 @@ inline char *ClassName(int c)
     return MenuText("Overlays", "STROVR_UNKNOWN");
 }
 
+extern int g_9f368c;                                         // 0x9f368c, the color of the scores
+extern OBJECT *g_7c721c;                                     // 0x7c721c, the flag carrier
+// The score of an entry of the score list (in the name field of the kill
+// list).
+#define KILLSCORE(e) (*(int *)((e)->name + 0x20))
+
+// The line of the score list at y.
+#define SCORELINE(view, y, buf) \
+    DrawViewText(view, 0x34d, y, 0, buf, &g_GameFonts[1], g_9f368c, 0)
+#define SCORELINEF(view, y, buf) \
+    DrawViewTextFlags(view, 0x34d, y, 0, buf, &g_GameFonts[1], g_9f368c, 0, 0x100)
+
+// near: the registers and the order of the blocks.
+// 0x424490: the score list of the multiplayer game: the count of the
+// players, then by the type of the game the scores of the first players
+// (with the player when he is not one of them), of the teams (2 or 4),
+// the times of the teams or the flags; and the flag carrier.
+void DrawScores(VIEWPORT *view)
+{
+    int y;
+    int n;
+    int i;
+    int mine;
+    int t;
+    KILLENTRY *e;
+    char buf[0x40];
+    char text[0x200];
+
+    sprintf(buf, "%s %i", MenuText("Client", "STRCLI04"), g_7c6570);
+    SCORELINE(view, 0x177, buf);
+    y = 0x18b;
+    if (g_GameType == 2) {
+        n = g_7c6570;
+        if (n > 8)
+            n = 8;
+        for (i = 0; i < n; i++) {
+            sprintf(buf, "%3i %s", KILLSCORE(&g_Kills[i]), g_Kills[i].name);
+            SCORELINE(view, y, buf);
+            y += 15;
+        }
+    } else if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9) {
+        n = g_7c6570;
+        if (n > 8)
+            n = 8;
+        mine = 0;
+        for (i = 0; i < n; i++) {
+            e = &g_Kills[i];
+            if (&g_Objects[e->obj] == g_PlayerState.player)
+                mine = 1;
+            if (g_7c6564 & 2)
+                sprintf(buf, "%2i:%02i %s", KILLSCORE(e) / 60, KILLSCORE(e) % 60, e->name);
+            else
+                sprintf(buf, "%3i %s", KILLSCORE(e), e->name);
+            SCORELINEF(view, y, buf);
+            y += 15;
+        }
+        if (!mine) {
+            for (i = n; i < g_7c6570; i++) {
+                if (&g_Objects[g_Kills[i].obj] == g_PlayerState.player) {
+                    e = &g_Kills[i];
+                    if (g_7c6564 & 2)
+                        sprintf(buf, "%2i:%02i %s", KILLSCORE(e) / 60, KILLSCORE(e) % 60, e->name);
+                    else
+                        sprintf(buf, "%3i %s", KILLSCORE(e), e->name);
+                    SCORELINEF(view, y, buf);
+                    y += 15;
+                    break;
+                }
+            }
+        }
+    } else if (g_GameType == 1) {
+        sprintf(buf, "%3i %s", g_ScoreTeams.teams[1].a, MenuText("Client", "STRCLI05"));
+        SCORELINE(view, 0x18b, buf);
+        sprintf(buf, "%3i %s", g_ScoreTeams.teams[2].a, MenuText("Client", "STRCLI06"));
+        SCORELINE(view, 0x19a, buf);
+        y = 0x1a9;
+        if (g_ScoreTeams.count == 4) {
+            sprintf(buf, "%3i %s", g_ScoreTeams.teams[3].a, MenuText("Client", "STRCLI17"));
+            SCORELINE(view, y, buf);
+            sprintf(buf, "%3i %s", g_ScoreTeams.teams[4].a, MenuText("Client", "STRCLI18"));
+            SCORELINE(view, 0x1b8, buf);
+            y = 0x1c7;
+        }
+    } else if (g_GameType == 3) {
+        t = g_ScoreTeams.teams[1].a;
+        if (g_ScoreTeams.teams[1].c)
+            sprintf(buf, "%2i:%02i %s (%i)", t / 60, t % 60, MenuText("Client", "STRCLI05"), g_ScoreTeams.teams[1].c);
+        else
+            sprintf(buf, "%2i:%02i %s", t / 60, t % 60, MenuText("Client", "STRCLI05"));
+        SCORELINE(view, 0x18b, buf);
+        t = g_ScoreTeams.teams[2].a;
+        if (g_ScoreTeams.teams[2].c)
+            sprintf(buf, "%2i:%02i %s (%i)", t / 60, t % 60, MenuText("Client", "STRCLI06"), g_ScoreTeams.teams[2].c);
+        else
+            sprintf(buf, "%2i:%02i %s", t / 60, t % 60, MenuText("Client", "STRCLI06"));
+        SCORELINE(view, 0x19a, buf);
+        y = 0x1a9;
+        if (g_ScoreTeams.count == 4) {
+            t = g_ScoreTeams.teams[3].a;
+            if (g_ScoreTeams.teams[3].c)
+                sprintf(buf, "%2i:%02i %s (%i)", t / 60, t % 60, MenuText("Client", "STRCLI17"), g_ScoreTeams.teams[3].c);
+            else
+                sprintf(buf, "%2i:%02i %s", t / 60, t % 60, MenuText("Client", "STRCLI17"));
+            SCORELINE(view, y, buf);
+            t = g_ScoreTeams.teams[4].a;
+            if (g_ScoreTeams.teams[4].c)
+                sprintf(buf, "%2i:%02i %s (%i)", t / 60, t % 60, MenuText("Client", "STRCLI18"), g_ScoreTeams.teams[4].c);
+            else
+                sprintf(buf, "%2i:%02i %s", t / 60, t % 60, MenuText("Client", "STRCLI18"));
+            SCORELINE(view, 0x1b8, buf);
+            y = 0x1c7;
+        }
+    } else if (g_GameType == 7 || g_GameType == 5) {
+        sprintf(buf, "%i %s %i)", g_ScoreTeams.teams[1].a, MenuText("Client", "STRCLI07"), g_ScoreTeams.teams[2].d);
+        SCORELINE(view, 0x18b, buf);
+        sprintf(buf, "%i %s %i)", g_ScoreTeams.teams[2].a, MenuText("Client", "STRCLI08"), g_ScoreTeams.teams[1].d);
+        SCORELINE(view, 0x19a, buf);
+        y = 0x1a9;
+    } else if (g_GameType == 6) {
+        if (g_ScoreTeams.teams[2].d)
+            sprintf(buf, "%i %s %i)", g_ScoreTeams.teams[1].a, MenuText("Client", "STRCLI07"), g_ScoreTeams.teams[2].d);
+        else
+            sprintf(buf, "%i %s %i)", g_ScoreTeams.teams[2].a, MenuText("Client", "STRCLI08"), g_ScoreTeams.teams[1].d);
+        SCORELINE(view, 0x18b, buf);
+        y = 0x19a;
+    } else if (g_GameType == 8) {
+        sprintf(buf, "%3i %s", g_ScoreTeams.teams[1].a, MenuText("Client", "STRCLI05"));
+        SCORELINE(view, 0x18b, buf);
+        sprintf(buf, "%3i %s", g_ScoreTeams.teams[2].a, MenuText("Client", "STRCLI06"));
+        SCORELINE(view, 0x19a, buf);
+        y = 0x1a9;
+        if (g_ScoreTeams.count == 4) {
+            sprintf(buf, "%3i %s", g_ScoreTeams.teams[3].a, MenuText("Client", "STRCLI17"));
+            SCORELINE(view, y, buf);
+            sprintf(buf, "%3i %s", g_ScoreTeams.teams[4].a, MenuText("Client", "STRCLI18"));
+            SCORELINE(view, 0x1b8, buf);
+            y = 0x1c7;
+        }
+    }
+    if ((g_GameType == 8 || g_GameType == 9) && g_7c721c) {
+        sprintf(text, MenuTextDefault("Overlays", "STROVER_FLAGCARRIER", "!FlagCarrier:"));
+        strcat(text, "  ");
+        strcat(text, (char *)g_7c721c + 0xc8);
+        SCORELINEF(view, y, text);
+    }
+}
+
 // 0x424f70: the kill list: the kills of each player, in two columns by
 // side (with the class of the players of our side) or in columns of 16,
 // and the ping of each player.
@@ -244,7 +392,7 @@ void DrawOverlay(int unknown)
 {
     if (g_Multiplayer && !g_9f3710) {
         if (g_OverlayMode == 0)
-            DrawScores(unknown);
+            DrawScores((VIEWPORT *)unknown);
         else if (g_OverlayMode == 1)
             DrawKillList();
     }
