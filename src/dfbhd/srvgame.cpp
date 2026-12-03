@@ -516,6 +516,130 @@ int StatValue(int stat, int *v, int n)
     }
 }
 
+#include "stats.h"
+extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
+extern int g_9f21c0;                                         // 0x9f21c0 (links.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+
+extern "C" {
+SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
+void GetScoreFields(void);                                   // 0x4c2190 (score.cpp)
+int ScoreValue(int unused, int i);                           // 0x4c2200 (score.cpp)
+}
+
+// 0x4a3960: the statistics of the end of the game (g_GameStats; over 0:
+// cleared only): the players in the game (state 8; the bots only with
+// g_9f2194), the best 64 first, with the values of the columns of the
+// game type, and the teams; then the same as a message in g_ServerLock.
+// near: registers.
+void MakeGameStats(int over, int winner)
+{
+    int i, j;
+    int n;
+    SVRPLAYER *pl;
+    SORTENTRY *e;
+    STATSPLAYER *sp;
+    PLAYERSTATS *ps;
+    int factor;
+    int *tv;
+    SVRTEAM *t;
+
+    memset(&g_GameStats, 0, sizeof(g_GameStats));
+    g_ServerLock.Truncate(0);
+    if (!over)
+        return;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < 64)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(64);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    g_GameStats.winner = winner;
+    g_GameStats.bluescore = ((PLAYERSTATS *)&g_Teams[1].values[9])->Get(g_GameType, g_Teams[1].unknowne4);
+    g_GameStats.redscore = ((PLAYERSTATS *)&g_Teams[2].values[9])->Get(g_GameType, g_Teams[2].unknowne4);
+    GetScoreFields();
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (((SORTLIST *)g_9ed5fc)->count >= 64 || !pl || !pl->used || pl->state != 8 ||
+            !pl->obj || (pl->bot && !g_9f2194))
+            continue;
+        ((PLAYERSTATS *)&pl->unknownada8c)->Get(g_GameType, pl->points);
+        pl->unknownadb34 = pl->unknownadaf4;
+        ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+    }
+    ((SORTLIST *)g_9ed5fc)->SortDown();
+    factor = ScoreValue(g_GameType, 8);
+    g_GameStats.numplayers = 0;
+    for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
+        pl = (SVRPLAYER *)e->a;
+        sp = &g_GameStats.players[g_GameStats.numplayers];
+        sp->id = pl->id;
+        StrCopy(sp->name, pl->name, 0x10);
+        StrCopy(sp->name + 0x10, pl->unknownad9cc, 0x10);
+        sp->side = pl->obj->side;
+        sp->unknown25 = OBJ_FIELD(pl->obj, char, 0x244);
+        ps = (PLAYERSTATS *)&pl->unknownada8c;
+        sp->unknown28 = ps->Get(g_GameType, pl->points);
+        sp->unknown2c = pl->unknownadaf4;
+        sp->unknown30 = pl->unknownadaf8;
+        sp->unknown34 = pl->unknownada98;
+        sp->unknown38 = pl->unknownada94;
+        sp->unknown3c = pl->unknownadaac;
+        if (pl->unknownada94)
+            sp->unknown40 = FixedDiv(pl->unknownadab4, pl->unknownada94);
+        else
+            sp->unknown40 = -1;
+        for (j = 0; j < g_GameStats.numcols; j++)
+            sp->values[j] = StatValue(g_GameStats.cols[j].kind, (int *)ps, factor);
+        g_GameStats.numplayers++;
+    }
+    n = 0;
+    if (g_GameType != 0 && g_GameType != 4 && g_GameType != 9) {
+        n = 3;
+        if (g_9f21c0 == 4 && (g_GameType == 1 || g_GameType == 3 || g_GameType == 8))
+            n = 5;
+    }
+    g_GameStats.numteams = n;
+    for (i = 0, t = g_Teams, tv = g_GameStats.teams[0]; i < g_GameStats.numteams; i++, t++, tv += 24) {
+        for (j = 0; j < g_GameStats.numcols; j++) {
+            if (g_GameStats.cols[j].kind == 5)
+                tv[j] = t->unknowne4;
+            else
+                tv[j] = StatValue(g_GameStats.cols[j].kind, &t->values[9], factor);
+        }
+    }
+    g_ServerLock.WriteChar((char)g_GameStats.winner);
+    g_ServerLock.WriteShort((short)g_GameStats.bluescore);
+    g_ServerLock.WriteShort((short)g_GameStats.redscore);
+    g_ServerLock.WriteChar((char)g_GameStats.numcols);
+    for (j = 0; j < g_GameStats.numcols; j++) {
+        g_ServerLock.WriteChar((char)g_GameStats.cols[j].kind);
+        g_ServerLock.WriteChar(g_GameStats.cols[j].flags);
+    }
+    g_ServerLock.WriteChar((char)g_GameStats.numplayers);
+    for (i = 0, sp = g_GameStats.players; i < g_GameStats.numplayers; i++, sp++) {
+        g_ServerLock.WriteChar((char)sp->id);
+        g_ServerLock.WriteText(sp->name);
+        g_ServerLock.WriteText(sp->name + 0x10);
+        g_ServerLock.WriteChar(sp->side);
+        g_ServerLock.WriteChar(sp->unknown25);
+        g_ServerLock.WriteShort((short)sp->unknown28);
+        g_ServerLock.WriteShort((short)sp->unknown2c);
+        g_ServerLock.WriteShort((short)sp->unknown30);
+        g_ServerLock.WriteShort((short)sp->unknown38);
+        g_ServerLock.WriteShort((short)sp->unknown34);
+        g_ServerLock.WriteShort((short)sp->unknown3c);
+        g_ServerLock.WriteShort((short)sp->unknown40);
+        for (j = 0; j < g_GameStats.numcols; j++)
+            g_ServerLock.WriteShort((short)sp->values[j]);
+    }
+    g_ServerLock.WriteChar((char)g_GameStats.numteams);
+    for (i = 0; i < g_GameStats.numteams; i++)
+        for (j = 0; j < g_GameStats.numcols; j++)
+            g_ServerLock.WriteShort((short)g_GameStats.teams[i][j]);
+}
+
 char g_ClassText[0x20];                                      // 0x9ea7ec
 
 // 0x4a82a0: the text of the class c of a soldier (section "ServerCTA";
@@ -1999,7 +2123,7 @@ void ServerGameOver(int winner)
     g_9f370c = winner;
     g_GameStatsWinner = winner;
     g_MissionsOver++;
-    Unknown4a3960(1, winner);
+    MakeGameStats(1, winner);
     if (g_Replay)
         g_ServerStatus.SetState(4);
     if (g_Multiplayer)

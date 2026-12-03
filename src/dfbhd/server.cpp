@@ -3626,7 +3626,7 @@ void ServerRestart(void)
     SVRTEAM *t;
     int i;
 
-    Unknown4a3960(0, 0);
+    MakeGameStats(0, 0);
     for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
         if (pl->used) {
         switch (pl->state) {

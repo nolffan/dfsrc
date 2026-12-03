@@ -983,7 +983,7 @@ void SetPlayerState(SVRPLAYER *pl, int state);                         // 0x4b16
 SERVER *ServerNew(int count);                                          // 0x4b13d0
 void ServerCheckSpeed(SVRPLAYER *pl);                                  // 0x4b34d0
 void ServerCheat(int id, char kind, int a, int b);                     // 0x4af790
-void Unknown4a3960(int a, int b);                                      // 0x4a3960
+void MakeGameStats(int over, int winner);                              // 0x4a3960 (srvgame.cpp)
 void ServerRestart(void);                                              // 0x4a3180
 void ServerSetWeapons(SVRPLAYER *pl, char *msg);                       // 0x49bd90
 void ServerNextDoor(void);                                             // 0x4acd10
