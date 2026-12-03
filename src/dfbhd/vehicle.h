@@ -50,4 +50,25 @@ struct HELI {
 #define OBJ_NEAR(o) (*(short *)((char *)(o) + 0x146))
 #define OBJ_FAR(o) (*(short *)((char *)(o) + 0x148))
 
+// The names of the bays (0x625910) and of the weapons (0x625980) in the
+// loadout files (airweapons.cpp).
+struct BAYNAME {
+    char *name;
+    int bay;
+};
+
+struct WEAPONNAME {
+    char *name;
+    int weapon;
+};
+
+// A weapon of the bays (0x6259a8, 8 bytes): its weapon slot, and its
+// weight: mul for each round and add.
+struct BAYWEAPON {
+    int slot;                                   // +0x00
+    unsigned char mul;                          // +0x04
+    unsigned char add;                          // +0x05
+    short unknown06;
+};
+
 #endif

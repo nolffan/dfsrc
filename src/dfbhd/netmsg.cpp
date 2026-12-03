@@ -102,6 +102,10 @@ void *g_StatsBlock;                                          // 0x7f2c38
 int g_KeepStats;                                             // 0x7f2c3c
 int g_ShowNetCounts;                                         // 0x7f2c44
 
+// The version of the network protocol (client.cpp sends it, server.cpp
+// tests it); the first .data of this file.
+int g_Version = 5;                                           // 0x625530
+// 0x625534: 1, a global that is not known.
 char *g_LogEol = "\r\n";                                     // 0x625538
 char *g_LogName = "_netlog.txt";                             // 0x62553c
 
