@@ -388,6 +388,12 @@ Sources: `src/dfbhd/`.
 * `CCameraMove::CCameraMove` (0x4f15f0, P9 `cinema.cpp`) has the same
   bug as the constructors above: the camera move is sorted before its
   time is set.
+* `CinemaToken` (0x4ed9d0, P9 `cinema.cpp`), the parser of the cut scene
+  scripts: `BEGIN MOVEOBJECT` sets the type 12, but `END` makes no actor
+  for this type and returns 1. Thus the parse of the script stops at the
+  first `MOVEOBJECT` block. Also `END` does not clear the `FLAGS` of the
+  block (0xb5ba84): the flags of a text fade go to all the text fades
+  after it.
 * `LoadMfdTexture` (0x50ae90, P9 `hudmisc.cpp`): when the sides of
   MFD1.PCX are not powers of 2, it keeps the texture without a material,
   does not free the picture and does not set `g_FileSource` (0xf65694)
