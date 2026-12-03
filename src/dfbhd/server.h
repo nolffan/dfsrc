@@ -376,6 +376,10 @@ struct UPDATEMSG {
 0xadaf8 int unknownadaf8
 0xad9b8 int unknownad9b8
 0x8c int unknown8c
+0x3c char joinname[0x11]
+0x84 int unknown84
+0xb0 int unknownb0
+0xada40 int unknownada40
 0xada04 int unknownada04
 0xada34 int unknownada34
 */
@@ -390,7 +394,7 @@ struct SVRPLAYER {
     OBJECT *obj;                                // +0x18, the soldier of the player
     char name[0x10];                            // +0x1c
     char pcid[0x10];                            // +0x2c, the PUBPCID of the join
-    char unknown3c[0x4d - 0x3c];
+    char joinname[0x11];                        // +0x3c, the name of the join (ServerJoinPlayer)
     char nick[0x20];                            // +0x4d
     char unknown6d[0x70 - 0x6d];
     int unknown70;                              // +0x70
@@ -398,7 +402,7 @@ struct SVRPLAYER {
     int unknown78;                              // +0x78, a medic request (its count)
     int unknown7c;                              // +0x7c
     int unknown80;                              // +0x80
-    char unknown84[0x88 - 0x84];
+    int unknown84;                              // +0x84, the free player with the largest is taken
     int idle;                                   // +0x88, cleared by each packet
     int unknown8c;                              // +0x8c, the frames in the game (ServerUpdatePlayers)
     unsigned char team;                         // +0x90
@@ -409,7 +413,8 @@ struct SVRPLAYER {
     int group;                                  // +0x9c, the group of its soldier
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
-    char unknowna8[0xb4 - 0xa8];
+    char unknowna8[0xb0 - 0xa8];
+    int unknownb0;                              // +0xb0, the result of the join: 1 bad team, 2 other mod
     int unknownb4;                              // +0xb4
     char pcc[8];                                // +0xb8, the CRC of the player's files (a text)
     char pv[0x20];                              // +0xc0, the version of the player (a text)
@@ -475,7 +480,7 @@ struct SVRPLAYER {
     int unknownada34;                           // +0xada34, a count down of 0x7c frames
     int checkkey;                               // +0xada38, a random key of the check (message 0x2c)
     int weaponkey;                              // +0xada3c, a random key of the weapon
-    char unknownada40[0xada44 - 0xada40];
+    int unknownada40;                           // +0xada40, how the soldier died (ServerRemoveObject)
     int unknownada44;                           // +0xada44
     int fastcount;                              // +0xada48, the frames that were too fast
     int z0;                                     // +0xada4c, the height of the start
@@ -979,6 +984,7 @@ void ServerSetSide(OBJECT *obj, int side);                             // 0x4b19
 void ServerUpdatePlayers(void);                                        // 0x4b09c0
 void CheckCheats(SVRPLAYER *pl, char *msg);                            // 0x4b3700
 void ServerPlayerStep(SVRPLAYER *pl);                                  // 0x4ae070
+int ServerFiredRound(struct SHOTINFO *shot);                           // 0x4a9bc0 (srvgame.cpp)
 void CheckCrcs(SVRPLAYER *pl, char *msg);                              // 0x4b3fc0
 void CountTeams(void);                                                 // 0x4af6e0
 void WritePuntLog(void);                                               // 0x4af9b0
