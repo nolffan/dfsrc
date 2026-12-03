@@ -4,6 +4,7 @@
 // the file is ours.
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "ammodef.h"
 #include "objtype.h"
@@ -46,6 +47,12 @@ void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 MATRIX *OrgMatrices(MESH *mesh, OBJECT *obj, int flags);     // 0x48dc90 (effects.cpp)
 int RayWorld(HITRAY2 *ray, int size);
+int RayFaces(OBJECT *objs, int n, HITRAY2 *ray);
+int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags);
+void Error(char *message);                                   // 0x4c5ee0
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
+void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);  // 0x55ed70 (fixmath.cpp)
+int PointInTriangle(int *p, short *idx, short *verts, unsigned char axes); // 0x4192f0 (chardefs.cpp)
 }
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
@@ -580,6 +587,341 @@ static void EndRound(OBJECT *r)
     UntouchObject(r);
     g_RoundUsed[i] = 0;
     r->delay = 0;
+}
+
+// The dot product of a normal of shorts (2.14) and p, in 64 bits.
+#pragma warning(disable: 4035)
+inline int ShortDot14(short *n, VECTOR *p)
+{
+    __asm {
+        mov esi, n
+        mov edi, p
+        movsx eax, word ptr [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        movsx eax, word ptr [esi + 2]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        movsx eax, word ptr [esi + 4]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 14
+    }
+}
+
+// a * b / c with a 64-bit product.
+inline int MulDiv64(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x48f6c0: the line ray against the faces of the models of the n objects
+// objs (not those of the ray, nor of the side of ray->to, nor those with
+// the flags 2 or 0x20000000), by the nearest point of the line to each
+// object: the nearest face that the line crosses from its front (both
+// sides with the face flag 1, or with flags when the face has not the flag
+// 0x800; the special surfaces 0x11 not with the ray flag 0x8000000) goes
+// into the ray. The result is 1 when nothing is hit.
+// near: registers and the order of some loads and tests.
+int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags)
+{
+    int maxx;
+    int minx;
+    int maxy;
+    int miny;
+    int maxz;
+    int minz;
+    int i;
+    MODEL *model;
+    int scale;
+    int r;
+    int t;
+    MATRIX *m;
+    int count;
+    int j;
+    MESHPART *part;
+    char *face;
+    int k;
+    short *nrm;
+    int d0;
+    int d1;
+    int a;
+    int sum;
+    VECTOR v;
+    VECTOR lo;
+    VECTOR hi;
+    VECTOR p0;
+    VECTOR p1;
+    VECTOR d;
+    VECTOR q;
+    MATRIX inv;
+    char buf[0x58];
+
+    maxx = FIELD(ray, 0x38, int);
+    minx = FIELD(ray, 0x2c, int);
+    maxy = FIELD(ray, 0x3c, int);
+    miny = FIELD(ray, 0x30, int);
+    maxz = FIELD(ray, 0x40, int);
+    minz = FIELD(ray, 0x34, int);
+    ray->t = ray->len;
+    ray->hit = 0;
+    for (i = 0; i < n; i++, objs++) {
+        if (!objs->used)
+            continue;
+        if ((objs->flags & 2) || (objs->flags & 0x20000000))
+            continue;
+        r = objs->radius;
+        if (!r)
+            continue;
+        if (minx > objs->pos.x + r || objs->pos.x - r > maxx || miny > objs->pos.y + r
+            || objs->pos.y - r > maxy || minz > objs->pos.z + r || objs->pos.z - r > maxz)
+            continue;
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
+            continue;
+        if (FIELD(objs, 0x285, char) && ray->to && FIELD(objs, 0x285, char) == FIELD(ray->to, 0x285, char))
+            continue;
+        if (!(objs->flags & 8) || !(model = FIELD(objs, 0x2c, MODEL *)))
+            model = objs->model;
+        if (!model)
+            continue;
+        scale = 0;
+        if ((t = objs->unknown12c) != 0 || (t = objs->def->unknown184) != 0)
+            scale = t;
+        if (scale)
+            r = FixedMul(FIELD(model, 0x60, int), scale);
+        else
+            r = FIELD(model, 0x60, int);
+        if (FIELD(ray, 0x2c, int) > objs->pos.x + r || FIELD(ray, 0x38, int) < objs->pos.x - r
+            || FIELD(ray, 0x30, int) > objs->pos.y + r || FIELD(ray, 0x3c, int) < objs->pos.y - r
+            || FIELD(ray, 0x34, int) > objs->pos.z + r || FIELD(ray, 0x40, int) < objs->pos.z - r)
+            continue;
+        v.x = objs->pos.x - ray->start.x;
+        v.y = objs->pos.y - ray->start.y;
+        v.z = objs->pos.z - ray->start.z;
+        t = FixedDot(&v, &ray->dir);
+        if (Distance(abs(ray->start.x + FixedMul(t, ray->dir.x) - objs->pos.x),
+                     abs(ray->start.y + FixedMul(t, ray->dir.y) - objs->pos.y),
+                     abs(ray->start.z + FixedMul(t, ray->dir.z) - objs->pos.z)) > r)
+            continue;
+        m = model->matrix(model->mesh, objs, 0);
+        if (!m)
+            continue;
+        count = model->mesh->numparts;
+        part = model->mesh->parts;
+        for (j = 0; j < count; j++, m++, part++) {
+            if (m->m[15] & 3)
+                continue;
+            if (scale)
+                InvertScaledMatrix(m, &inv, scale);
+            else
+                InvertMatrix(m, &inv);
+            v.x = inv.m[3] + ray->start.x;
+            v.y = inv.m[7] + ray->start.y;
+            v.z = inv.m[11] + ray->start.z;
+            p0.x = RowDot22(inv.m, &v);
+            p0.y = RowDot22(inv.m + 4, &v);
+            p0.z = RowDot22(inv.m + 8, &v);
+            v.x = inv.m[3] + ray->end.x;
+            v.y = ray->end.y + inv.m[7];
+            v.z = ray->end.z + inv.m[11];
+            p1.x = RowDot22(inv.m, &v);
+            p1.y = RowDot22(inv.m + 4, &v);
+            p1.z = RowDot22(inv.m + 8, &v);
+            TransformDir(&inv, &ray->dir, &d);
+            lo.x = p0.x < p1.x ? p0.x : p1.x;
+            hi.x = p0.x > p1.x ? p0.x : p1.x;
+            lo.y = p0.y < p1.y ? p0.y : p1.y;
+            hi.y = p0.y > p1.y ? p0.y : p1.y;
+            lo.z = p0.z < p1.z ? p0.z : p1.z;
+            hi.z = p0.z > p1.z ? p0.z : p1.z;
+            face = (char *)part->faces;
+            for (k = 0; k < part->numfaces; k++, face += 0x2c) {
+                if (lo.x > FIELD(face, 0x10, int) || hi.x < FIELD(face, 0x0c, int)
+                    || lo.y > FIELD(face, 0x18, int) || hi.y < FIELD(face, 0x14, int)
+                    || lo.z > FIELD(face, 0x20, int) || hi.z < FIELD(face, 0x1c, int))
+                    continue;
+                if (FIELD(face, 0x24, int) & 0x100)
+                    continue;
+                if (FIELD(face, 0x28, char) == 0x11 && (FIELD(ray, 0x28, int) & 0x8000000))
+                    continue;
+                nrm = FIELD(part, 0x18, short *) + FIELD(face, 0x06, short) * 4;
+                d0 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p0);
+                d1 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p1);
+                if (d0 > 0 ? d1 > 0 : d1 <= 0)
+                    continue;
+                if (!(FIELD(face, 0x24, int) & 1) && (!flags || (FIELD(face, 0x24, int) & 0x800))
+                    && !(d0 > 0 && d1 <= 0))
+                    continue;
+                a = abs(d0);
+                sum = abs(d1) + a;
+                if (a > sum) {
+                    sprintf(buf, "Rounds Divide Error: %i / %i", a, sum);
+                    Error(buf);
+                    t = 0x40000000;
+                } else
+                    t = MulDiv64(ray->len, a, sum);
+                if (t > ray->t)
+                    continue;
+                q.x = FixedMul(t, d.x) + p0.x;
+                q.y = FixedMul(t, d.y) + p0.y;
+                q.z = FixedMul(t, d.z) + p0.z;
+                if (PointInTriangle((int *)&q, (short *)face, (short *)part->verts, (unsigned char)nrm[3])) {
+                    ray->unknown54 = FIELD(face, 0x24, int);
+                    ray->index = i;
+                    ray->hit = 1;
+                    ray->t = t;
+                    ray->unknown80 = k;
+                    ray->unknown58 = FIELD(face, 0x28, unsigned char);
+                    ray->unknown7c = j;
+                }
+            }
+        }
+    }
+    return ray->hit == 0;
+}
+
+// 0x48ff40: the line ray against the faces of the models of the n objects
+// objs (not those of the ray, nor of the side of ray->to, nor those with
+// the flag 2): the first face that the line crosses (in the box of the
+// face and in its triangle) goes into the ray (its flags at +0x54, its
+// material at +0x58, the object, the part and the face at +0x78..+0x80).
+// The result is 1 when nothing is hit.
+// near: registers and the order of some loads.
+int RayFaces(OBJECT *objs, int n, HITRAY2 *ray)
+{
+    int minx;
+    int maxx;
+    int miny;
+    int maxy;
+    int i;
+    int y;
+    MODEL *model;
+    int r;
+    MATRIX *m;
+    int scale;
+    int j;
+    MESHPART *part;
+    char *face;
+    int k;
+    short *nrm;
+    int d0;
+    int d1;
+    int a;
+    int t;
+    VECTOR lo;
+    VECTOR hi;
+    VECTOR v;
+    VECTOR p0;
+    VECTOR p1;
+    VECTOR d;
+    VECTOR q;
+    MATRIX inv;
+
+    maxy = FIELD(ray, 0x3c, int) + 0x800000;
+    minx = FIELD(ray, 0x2c, int) - 0x800000;
+    maxx = FIELD(ray, 0x38, int) + 0x800000;
+    miny = FIELD(ray, 0x30, int) - 0x800000;
+    ray->t = ray->len;
+    ray->hit = 0;
+    for (i = 0; i < n; i++, objs++) {
+        if (!objs->used)
+            continue;
+        if (minx > objs->pos.x || maxx < objs->pos.x)
+            continue;
+        y = objs->pos.y;
+        if (miny > y || maxy < y)
+            continue;
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
+            continue;
+        if (objs->flags & 2)
+            continue;
+        if (FIELD(objs, 0x285, char) && ray->to && FIELD(objs, 0x285, char) == FIELD(ray->to, 0x285, char))
+            continue;
+        if (!(objs->flags & 8) || !(model = FIELD(objs, 0x2c, MODEL *)))
+            if (!(model = objs->model))
+                continue;
+        r = FIELD(model, 0x60, int);
+        if (FIELD(ray, 0x2c, int) > objs->pos.x + r || objs->pos.x - r > FIELD(ray, 0x38, int)
+            || FIELD(ray, 0x30, int) > y + r || y - r > FIELD(ray, 0x3c, int)
+            || FIELD(ray, 0x34, int) > objs->pos.z + r || objs->pos.z - r > FIELD(ray, 0x40, int))
+            continue;
+        m = model->matrix(model->mesh, objs, 0);
+        if (!m)
+            continue;
+        scale = 0;
+        if (objs->unknown12c)
+            scale = objs->unknown12c;
+        else if (objs->def->unknown184)
+            scale = objs->def->unknown184;
+        part = model->mesh->parts;
+        for (j = 0; j < model->mesh->numparts; j++, m++, part++) {
+            if (m->m[15] & 3)
+                continue;
+            if (!scale)
+                InvertMatrix(m, &inv);
+            else
+                InvertScaledMatrix(m, &inv, scale);
+            v.x = inv.m[3] + ray->start.x;
+            v.y = ray->start.y + inv.m[7];
+            v.z = ray->start.z + inv.m[11];
+            p0.x = RowDot22(inv.m, &v);
+            p0.y = RowDot22(inv.m + 4, &v);
+            p0.z = RowDot22(inv.m + 8, &v);
+            v.x = ray->end.x + inv.m[3];
+            v.y = ray->end.y + inv.m[7];
+            v.z = ray->end.z + inv.m[11];
+            p1.x = RowDot22(inv.m, &v);
+            p1.y = RowDot22(inv.m + 4, &v);
+            p1.z = RowDot22(inv.m + 8, &v);
+            TransformDir(&inv, &ray->dir, &d);
+            lo.x = p0.x < p1.x ? p0.x : p1.x;
+            hi.x = p0.x > p1.x ? p0.x : p1.x;
+            lo.y = p0.y < p1.y ? p0.y : p1.y;
+            hi.y = p0.y > p1.y ? p0.y : p1.y;
+            lo.z = p0.z < p1.z ? p0.z : p1.z;
+            hi.z = p0.z > p1.z ? p0.z : p1.z;
+            face = (char *)part->faces;
+            for (k = 0; k < part->numfaces; k++, face += 0x2c) {
+                if (lo.x > FIELD(face, 0x10, int) || hi.x < FIELD(face, 0x0c, int)
+                    || lo.y > FIELD(face, 0x18, int) || hi.y < FIELD(face, 0x14, int)
+                    || lo.z > FIELD(face, 0x20, int) || hi.z < FIELD(face, 0x1c, int))
+                    continue;
+                if ((FIELD(face, 0x24, int) & 0x100) || (FIELD(face, 0x24, int) & 2))
+                    continue;
+                nrm = FIELD(part, 0x18, short *) + FIELD(face, 0x06, short) * 4;
+                d0 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p0);
+                d1 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p1);
+                if (d0 > 0 ? d1 > 0 : d1 <= 0)
+                    continue;
+                a = abs(d0);
+                t = MulDiv64(ray->len, a, abs(d1) + a);
+                if (t > ray->t)
+                    continue;
+                q.x = FixedMul(t, d.x) + p0.x;
+                q.y = FixedMul(t, d.y) + p0.y;
+                q.z = FixedMul(t, d.z) + p0.z;
+                if (PointInTriangle((int *)&q, (short *)face, (short *)part->verts, (unsigned char)nrm[3])) {
+                    ray->unknown54 = FIELD(face, 0x24, int);
+                    ray->t = t;
+                    ray->index = i;
+                    ray->hit = 1;
+                    ray->unknown58 = FIELD(face, 0x28, unsigned char);
+                    ray->unknown7c = j;
+                    ray->unknown80 = k;
+                    return 0;
+                }
+            }
+        }
+    }
+    return ray->hit == 0;
 }
 
 // 0x4905f0: the round r loses the energy loss (its mass at +0x174): it

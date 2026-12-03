@@ -174,7 +174,7 @@ extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.
 // stops), his name, his weapons (those of the server, or the saved ones),
 // and the models of the weapons of the slots.
 // near: two registers swap in the copy of the saved weapons.
-int InitPlayer(void)
+int StartPlayer(void)
 {
     char name[12];
     char *p;

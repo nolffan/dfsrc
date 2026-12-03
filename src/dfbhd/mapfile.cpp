@@ -18,7 +18,32 @@ struct BRAINSAVE;
 unsigned int LoadTeams(TEAMSAVE *s, unsigned int size);      // 0x40ee50 (aiteam.cpp)
 void LoadBrains(BRAINSAVE *s, unsigned int size);            // 0x409d30 (aibrain.cpp)
 
+struct TRIGGER;
+struct TRIGACTION;
+struct GAMESTATS;
+extern int g_NumTriggers;                                    // 0x8172dc (triggers.cpp)
+extern TRIGGER *g_Triggers;                                  // 0x8172e0
+extern TRIGACTION *g_Conds;                                  // 0x8172e8
+extern TRIGACTION *g_Actions;                                // 0x8172f0
+extern int g_7fc4c4;                                         // 0x7fc4c4
+extern int g_8172d8;                                         // 0x8172d8
+extern int g_80dacc;                                         // 0x80dacc
+extern int g_80e0d0;                                         // 0x80e0d0
+extern int g_626008;                                         // 0x626008 (triggers.cpp)
+extern int g_Frame;                                          // 0x9f374c (gameloop.cpp)
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+
 extern "C" {
+int ReadSaveGame(char *name);
+int ReadObjectSections(HANDLE f, char *header);
+int ReadRoundsSection(HANDLE f, char *header);
+int GetUnknown70dde0(void);                                  // 0x416b00 (items.cpp)
+void SetNodeVars(int *vars, int size);                       // 0x4084e0 (ainode.cpp)
+void LoadRadio(void *s);                                     // 0x443650 (dlgitems.cpp: a RADIOMSG)
+void ScriptLoad(void *s);                                    // 0x496b00 (script.cpp: a SCRIPTSTATE)
+void SetSky(void *sky);                                      // 0x4f6110 (sky.cpp: a SKYINFO)
+int LoadHudState(void *file, void *dir);                     // 0x50bf40 (hud.cpp: a SAVEDIR)
+void LoadMusic(void *save);                                  // 0x561100 (a VMSAVE)
 int LoadMapFileB(char *name, void *data);                    // 0x46f460
 int LoadMapFileA(char *name, void *data);                    // 0x471540
 void SetLightScales(int *in);                                // 0x50c070 (lights.cpp)
@@ -309,6 +334,177 @@ found:
             return 0;
     }
     return 1;
+}
+
+// A section of a saved game in its header: the offset in the file, the
+// count and the size of the records.
+#define SEC_OFS(h, o) FIELD(h, o, int)
+#define SEC_LEN(h, o) (FIELD(h, (o) + 8, int) * FIELD(h, (o) + 4, int))
+
+// 0x46e4a0: the load of the saved game name: its header (the size first,
+// the magic "701B" at +4, the version of the game at +0x38, the state of
+// the triggers and the frame at +0x3c..+0x50), then the sections: the
+// objects, the player, his ammunition and weapons, the two blocks of the
+// AI, the triggers, their events (the pointers of each event are kept),
+// conditions and actions, the doors (their states), the rounds, the
+// statistics, the script, the radio, the music, the variables of the
+// nodes, the HUD, the sky, the lights, the teams and the brains. The
+// result is 1 when all of them load.
+// near: retail keeps ReadFile, SetFilePointer and 0 in registers (ours is
+// 370 bytes larger).
+int ReadSaveGame(char *name)
+{
+    int result;
+    DWORD size;
+    DWORD n;
+    int disk;
+    HANDLE f;
+    int i;
+    char *p;
+    DWORD m;
+    char trig[0x18];
+    char header[0x428];
+    char music[0x90];
+    char radio[0x1a0];
+    char sky[0xacc];
+    char script[0x189c];
+    unsigned char doors[0x9600];
+
+    result = 0;
+    disk = file_SetDiskFirst(1);
+    f = CreateFileA(name, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE)
+        return result;
+    ReadFile(f, &size, 4, &n, 0);
+    if (n != 4)
+        goto done;
+    SetFilePointer(f, 0, 0, FILE_BEGIN);
+    ReadFile(f, header, size, &n, 0);
+    if (n != size)
+        goto done;
+    if (FIELD(header, 0x04, int) != '701B')
+        goto done;
+    if (GetUnknown70dde0() != FIELD(header, 0x38, int))
+        goto done;
+    file_SetDiskFirst(disk);
+    g_7fc4c4 = FIELD(header, 0x3c, int);
+    g_80e0d0 = FIELD(header, 0x48, int);
+    g_8172d8 = FIELD(header, 0x40, int);
+    g_80dacc = FIELD(header, 0x44, int);
+    g_626008 = FIELD(header, 0x4c, int);
+    g_Frame = FIELD(header, 0x50, int);
+    if (!ReadObjectSections(f, header))
+        goto done;
+    if (!ReadPlayerSection(f, header))
+        goto done;
+    if (!ReadAmmoSection(f, header))
+        goto done;
+    if (!ReadWeaponsSection(f, header))
+        goto done;
+    m = SEC_LEN(header, 0x238);
+    SetFilePointer(f, SEC_OFS(header, 0x238), 0, FILE_BEGIN);
+    ReadFile(f, g_PathNodeBits, m, (DWORD *)&disk, 0);
+    if ((DWORD)disk != m)
+        goto done;
+    m = SEC_LEN(header, 0x248);
+    SetFilePointer(f, SEC_OFS(header, 0x248), 0, FILE_BEGIN);
+    ReadFile(f, g_PathScriptBits, m, (DWORD *)&disk, 0);
+    if ((DWORD)disk != m)
+        goto done;
+    if (!ReadTriggerSections(f, header))
+        goto done;
+    p = (char *)g_Triggers;
+    SetFilePointer(f, SEC_OFS(header, 0x208), 0, FILE_BEGIN);
+    disk = FIELD(header, 0x20c, int);
+    if (disk) {
+        do {
+            memcpy(trig, p, sizeof(trig));
+            ReadFile(f, p, FIELD(header, 0x210, int), &n, 0);
+            if (n != FIELD(header, 0x210, DWORD))
+                goto done;
+            FIELD(p, 0x08, int) = FIELD(trig, 0x08, int);
+            FIELD(p, 0x04, int) = FIELD(trig, 0x04, int);
+            p += 0x18;
+        } while (--disk);
+    }
+    g_NumTriggers = FIELD(header, 0x20c, int);
+    m = SEC_LEN(header, 0x218);
+    SetFilePointer(f, SEC_OFS(header, 0x218), 0, FILE_BEGIN);
+    ReadFile(f, g_Conds, m, &n, 0);
+    if (n != m)
+        goto done;
+    m = SEC_LEN(header, 0x228);
+    SetFilePointer(f, SEC_OFS(header, 0x228), 0, FILE_BEGIN);
+    ReadFile(f, g_Actions, m, &n, 0);
+    if (n != m)
+        goto done;
+    SetFilePointer(f, SEC_OFS(header, 0x258), 0, FILE_BEGIN);
+    m = SEC_LEN(header, 0x258);
+    ReadFile(f, doors, m, &n, 0);
+    if (m != n)
+        goto done;
+    for (i = 0; i < FIELD(header, 0x25c, int); i++)
+        if (g_Doors[i].obj)
+            g_Doors[i].state = doors[i];
+    if (!ReadRoundsSection(f, header))
+        goto done;
+    m = SEC_LEN(header, 0x278);
+    SetFilePointer(f, SEC_OFS(header, 0x278), 0, FILE_BEGIN);
+    ReadFile(f, &g_Stats, m, &n, 0);
+    FIELD(&g_Stats, 0x7e, char)++;
+    if (n != m)
+        goto done;
+    m = SEC_LEN(header, 0x288);
+    SetFilePointer(f, SEC_OFS(header, 0x288), 0, FILE_BEGIN);
+    ReadFile(f, script, m, &n, 0);
+    if (n != m)
+        goto done;
+    ScriptLoad(script);
+    m = SEC_LEN(header, 0x2a8);
+    SetFilePointer(f, SEC_OFS(header, 0x2a8), 0, FILE_BEGIN);
+    ReadFile(f, radio, m, &n, 0);
+    if (n != m)
+        goto done;
+    LoadRadio(radio);
+    m = SEC_LEN(header, 0x298);
+    SetFilePointer(f, SEC_OFS(header, 0x298), 0, FILE_BEGIN);
+    ReadFile(f, music, m, &n, 0);
+    if (n != m)
+        goto done;
+    LoadMusic(music);
+    m = SEC_LEN(header, 0x2b8);
+    SetFilePointer(f, SEC_OFS(header, 0x2b8), 0, FILE_BEGIN);
+    if (m) {
+        p = (char *)fmem_TempAlloc(m);
+        if (!p)
+            goto done;
+        ReadFile(f, p, m, &n, 0);
+        if (n != m) {
+            fmem_TempFree(p);
+            CloseHandle(f);
+            return result;
+        }
+        SetNodeVars((int *)p, m);
+        fmem_TempFree(p);
+    }
+    if (!LoadHudState(f, header))
+        goto done;
+    m = SEC_LEN(header, 0x2d8);
+    SetFilePointer(f, SEC_OFS(header, 0x2d8), 0, FILE_BEGIN);
+    ReadFile(f, sky, m, &n, 0);
+    if (n != m)
+        goto done;
+    SetSky(sky);
+    if (!ReadLightsSection(f, header))
+        goto done;
+    if (!ReadTeamsSection(f, header))
+        goto done;
+    if (!ReadBrainsSection(f, header))
+        goto done;
+    result = 1;
+done:
+    CloseHandle(f);
+    return result;
 }
 
 // 0x46ea90: the section of the teams of a saved map (the header gives its

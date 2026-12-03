@@ -150,6 +150,7 @@ USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
 struct RITEM *FindRenderItemNear(VECTOR *p, int range);      // 0x526c30 (render.cpp)
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SoldierStart(OBJECT *obj);
+int PathSpeed(OBJECT *obj, int max);
 }
 extern int g_7fab10;                                         // 0x7fab10
 
@@ -1492,8 +1493,121 @@ void AttachTo(OBJECT *obj, int id)
         obj->unknown1e0 = 0;
 }
 
+// The stance of the animation anim of a soldier: 1 crouched, 2 and 3 the
+// others; 0 standing.
+inline int AnimStance(int anim)
+{
+    if (anim == 0x2c || anim == 0x66 || anim == 0x20 || anim == 0x1f || anim == 0x21 || anim == 0x53
+        || anim == 0x47 || anim == 0x49 || anim == 0x6d || anim == 0x30)
+        return 1;
+    if (anim == 0x52)
+        return 2;
+    if (anim == 0x24 || anim == 0x67 || anim == 0x4e || anim == 0x4a || anim == 0x57 || anim == 0x58)
+        return 3;
+    return 0;
+}
+
+// The direction of (x, y) on the ground: (x, y, 0) of the length 1, or
+// zero.
+inline void FlatDir(VECTOR *v, int x, int y)
+{
+    float fx;
+    float fy;
+    int l;
+
+    fy = (float)y;
+    fx = (float)x;
+    l = (int)sqrt(fx * fx + fy * fy);
+    if (l) {
+        v->x = FixedDiv(x, l);
+        v->y = FixedDiv(y, l);
+        v->z = FixedDiv(0, l);
+    } else {
+        v->z = 0;
+        v->y = 0;
+        v->x = 0;
+    }
+}
+
+// 0x475a70: the speed (0 to max) of obj along its path: its next node
+// (OBJINFO+0x15c) or the goal of the path. It is 0 when the node is behind
+// obj (then the flag 0x100000), less in a turn and more on a straight
+// line; 1 when the next node is under obj. -1 for an object with the flag
+// 4.
+// near: retail keeps speed in the slot of obj; registers.
+int PathSpeed(OBJECT *obj, int max)
+{
+    OBJINFO *info;
+    int i;
+    int speed;
+    unsigned short cur;
+    unsigned short next;
+    unsigned int d;
+    VECTOR v1;
+    VECTOR v2;
+
+    info = obj->info;
+    if (obj->flags & 4)
+        return -1;
+    i = OBJINDEX(obj);
+    speed = max;
+    if (info->pathindex > 0) {
+        cur = FindNearestNode(&obj->pos, 0x80000, obj);
+        next = FIELD(&g_ObjPaths[i], 0x08, unsigned short *)[info->pathindex];
+        if (next == 0xffff || next >= g_AINodes.count)
+            return speed;
+        speed = AnimStance(FIELD(obj, 0x164, int)) + 1;
+        if (max < speed)
+            speed = max;
+        obj->wantyaw = (int)(atan2((double)(g_AINodes.data[next].y - obj->pos.y), (double)(g_AINodes.data[next].x - obj->pos.x)) * RAD2ANGLE);
+        if (Distance(abs(g_AINodes.data[next].x - g_AINodes.data[cur].x), abs(g_AINodes.data[next].y - g_AINodes.data[cur].y), abs(g_AINodes.data[next].z - g_AINodes.data[cur].z)) < 0x10000 && info->pathindex == 0)
+            speed = 0;
+        FlatDir(&v1, g_AINodes.data[next].x - obj->pos.x, g_AINodes.data[next].y - obj->pos.y);
+        FlatDir(&v2, g_AINodes.data[cur].x - obj->pos.x, g_AINodes.data[cur].y - obj->pos.y);
+        d = (int)(atan2((double)(g_AINodes.data[next].y - obj->pos.y), (double)(g_AINodes.data[next].x - obj->pos.x)) * RAD2ANGLE) - FIELD(obj, 0x60, int);
+        if (d > 0x38000000 && d < 0xc8000000) {
+            obj->flags |= 0x100000;
+            speed = 0;
+        } else {
+            obj->flags &= ~0x100000;
+            if (FixedMul(v1.x, v2.x) + FixedMul(v1.y, v2.y) + FixedMul(v1.z, v2.z) < 0xc000
+                && (d < 0x10000000 || d > 0xf0000000))
+                speed = speed < max ? speed + 1 : max;
+        }
+        if (next < g_AINodes.count) {
+            Distance(abs(g_AINodes.data[next].x - obj->pos.x), abs(g_AINodes.data[next].y - obj->pos.y), abs(g_AINodes.data[next].z - obj->pos.z));
+            if (obj->pos.z - g_AINodes.data[cur].z > abs(obj->pos.z - g_AINodes.data[cur].z) >> 1)
+                speed = 1;
+        }
+        return speed;
+    }
+    d = Distance(abs(g_ObjPaths[i].pos.x - obj->pos.x), abs(g_ObjPaths[i].pos.y - obj->pos.y),
+                 abs(g_ObjPaths[i].pos.z - obj->pos.z));
+    switch (max) {
+    case 3:
+        speed = 3;
+        if ((int)d > 0x18000)
+            break;
+    case 2:
+        speed = 2;
+        if ((int)d > 0x18000)
+            break;
+    case 1:
+        speed = 1;
+    }
+    d = (int)(atan2((double)(g_ObjPaths[i].pos.y - obj->pos.y), (double)(g_ObjPaths[i].pos.x - obj->pos.x))
+              * RAD2ANGLE) - FIELD(obj, 0x60, int);
+    if (d > 0x38000000 && d < 0xc8000000) {
+        obj->flags |= 0x100000;
+        speed = 0;
+        return speed;
+    }
+    obj->flags &= ~0x100000;
+    return speed;
+}
+
 // The distance of p from the node a on the ground.
-inline int NodeDistance(AINODE *a, VECTOR *p)
+inline int NodeFlatDist(AINODE *a, VECTOR *p)
 {
     int dz = 0;
 
@@ -1524,7 +1638,7 @@ int FindPath(OBJECT *obj, VECTOR *pos, int unused, int mode, unsigned short node
             return 1;
         if (n != 0xffff && n < g_AINodes.count) {
             a = &g_AINodes.data[n];
-            if (NodeDistance(a, pos) > a->radius * 0x2000
+            if (NodeFlatDist(a, pos) > a->radius * 0x2000
                 || abs(pos->z - a->z) > 0x14000)
                 n = 0xffff;
         }
@@ -1539,7 +1653,7 @@ int FindPath(OBJECT *obj, VECTOR *pos, int unused, int mode, unsigned short node
     to = FindNearestNode(pos, 0x80000, 0);
     if (to != 0xffff && to < g_AINodes.count) {
         a = &g_AINodes.data[to];
-        if (NodeDistance(a, pos) > a->radius * 0x2000
+        if (NodeFlatDist(a, pos) > a->radius * 0x2000
             || abs(pos->z - a->z) > 0x14000)
             to = 0xffff;
     }
@@ -1551,7 +1665,7 @@ int FindPath(OBJECT *obj, VECTOR *pos, int unused, int mode, unsigned short node
     FIELD(info, 0x160, int) = 0;
     if (to != 0xffff && to < g_AINodes.count) {
         a = &g_AINodes.data[to];
-        if (NodeDistance(a, &obj->pos) <= (a->radius + 8) * 0x1000
+        if (NodeFlatDist(a, &obj->pos) <= (a->radius + 8) * 0x1000
             && abs(obj->pos.z - a->z) <= 0x10000)
             n = to;
     }

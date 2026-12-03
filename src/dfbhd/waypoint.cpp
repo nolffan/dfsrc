@@ -349,6 +349,101 @@ done:
         g_9eaaa8 = g_Unknown9f3730;
 }
 
+// The index of the selected object of the player (OBJECT+0x240 of the
+// state) in his list, or 0.
+#define CURINDEX(i) \
+    for (i = 0; i < g_PlayerState.unknown23c; i++) \
+        if (g_PlayerState.objects[i] == (OBJECT *)g_PlayerState.unknown240) \
+            break; \
+    if (i >= g_PlayerState.unknown23c) \
+        i = 0
+
+// The next object (from i + 1, then from 0) or the previous one (from
+// i - 1, then from the end) of the list of the player for which TEST(o) is
+// true becomes the selected one.
+#define SELECTNEXT(i, j, o, TEST) \
+    for (j = i + 1; j < g_PlayerState.unknown23c; j++) { \
+        o = g_PlayerState.objects[j]; \
+        if (TEST) { \
+            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            return; \
+        } \
+    } \
+    for (j = 0; j < i; j++) { \
+        o = g_PlayerState.objects[j]; \
+        if (TEST) { \
+            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            return; \
+        } \
+    }
+#define SELECTPREV(i, j, o, TEST) \
+    for (j = i - 1; j >= 0; j--) { \
+        o = g_PlayerState.objects[j]; \
+        if (TEST) { \
+            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            return; \
+        } \
+    } \
+    for (j = g_PlayerState.unknown23c - 1; j >= i; j--) { \
+        o = g_PlayerState.objects[j]; \
+        if (TEST) { \
+            g_PlayerState.unknown240 = (int)g_PlayerState.objects[j]; \
+            return; \
+        } \
+    }
+
+// The tests of a base: a flag of the kind k (OBJDEF+0x30); a base of the
+// side s (OBJDEF flag 0x8000).
+#define FLAGBASE(o, k) ((o) && (o)->def && (o)->def->kind == (k))
+#define SIDEBASE(o, s) ((o) && (o)->def && ((o)->def->flags & 0x8000) && (o)->side == (s))
+
+// 0x487a30: the next (dir >= 0) or the previous base of the player in his
+// list: in a game of the type 7 the flags of his side (kind 0xffd for the
+// side 1, 0xffb for the side 2); in the types 5 and 6 the bases of the
+// other side.
+void CycleBase(int dir)
+{
+    int i;
+    int j;
+    OBJECT *o;
+
+    if (g_PlayerState.unknown23c <= 1)
+        return;
+    if (g_GameType == 7) {
+        if (g_PlayerState.player->side == 1) {
+            CURINDEX(i);
+            if (dir >= 0) {
+                SELECTNEXT(i, j, o, FLAGBASE(o, 0xffd))
+            } else {
+                SELECTPREV(i, j, o, FLAGBASE(o, 0xffd))
+            }
+        } else if (g_PlayerState.player->side == 2) {
+            CURINDEX(i);
+            if (dir >= 0) {
+                SELECTNEXT(i, j, o, FLAGBASE(o, 0xffb))
+            } else {
+                SELECTPREV(i, j, o, FLAGBASE(o, 0xffb))
+            }
+        }
+    } else if (g_GameType == 5 || g_GameType == 6) {
+        if (g_PlayerState.player->side == 1) {
+            CURINDEX(i);
+            if (dir >= 0) {
+                SELECTNEXT(i, j, o, SIDEBASE(o, 2))
+            } else {
+                SELECTPREV(i, j, o, SIDEBASE(o, 2))
+            }
+        } else if (g_PlayerState.player->side == 2) {
+            CURINDEX(i);
+            if (dir >= 0) {
+                SELECTNEXT(i, j, o, SIDEBASE(o, 1))
+            } else {
+                SELECTPREV(i, j, o, SIDEBASE(o, 1))
+            }
+        }
+    }
+}
+
 // 0x487f30: the next (dir >= 0) or the previous camera of the player
 // (g_PlayerState.objects) that has a definition; no camera is left when
 // none has one. In a game of the types 5 and 6 of the server, a dead
