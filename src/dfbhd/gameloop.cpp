@@ -200,7 +200,6 @@ void ShowReloadScreen(void);
 void RenderEnvFace(int unused, int face, int size);
 void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 void DrawRespawnMenu(void);
-void GetOrigin(int *origin);                                 // 0x5a9220
 // GLib2 (glib.h, C++ linkage).
 extern "C++" {
 int Ghw_TestDevice();                                        // 0x5a9410
@@ -211,9 +210,14 @@ void Ghw_SetClearColor(GCOLOR color);                        // 0x5a9d10
 void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 void Ghw_SetClearZ(float z);                                 // 0x5a9d40
 void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
+void Ghw_GetViewport(RECT *r);                               // 0x5a9220
+int Ghw_MoveToXY(int x, int y);                              // 0x5a9eb0
+void Ghw_LineToXY(int x, int y);                             // 0x5aa0a0
+class GMaterial;
+GMaterial *Ghw_GetMaterial(int which);                       // 0x5a92e0
+int Ghw_SelectMaterial(GMaterial *m, DWORD flags);           // 0x5a9ca0
+void Ghw_LineXY(int x1, int y1, int x2, int y2);             // 0x5aa040
 }
-void GMoveTo(int x, int y);                                   // 0x5a9eb0
-void GLineTo(int x, int y);                                   // 0x5aa0a0
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
 void ReadScreen(int a, void *buffer, int size, int b);       // 0x5aa7e0
@@ -464,17 +468,23 @@ int g_Unknown9fb14c;                                        // 0x9fb14c
 extern "C" { SESSION g_Session; }                            // 0x9fb150, session.h
 int g_LoadLine[32];                                         // 0x9fb200, by the line of g_LoadText
 int g_Unknown9fb280;                                        // 0x9fb280
+unsigned long g_LoadColor;                                  // 0x9fb284: of the picture of the loading screen
 int g_Unknown9fb290;                                        // 0x9fb290
 int g_StateSize1;                                           // 0x9fb3dc
 int g_StateSize2;                                           // 0x9fb3e0
 int g_StateSize3;                                           // 0x9fb3e4
 int g_StateMsgLen;                                          // 0x9fb3ec
+int g_LoadDigits;                                           // 0x9fb3f4: the loading screen shows the percent
 int g_Unknown9fb3f8;                                        // 0x9fb3f8, (g_GlassCount 0x9fb3f0 is below)
 int g_Unknown9fb400;                                        // 0x9fb400
 char g_EmptyText1[4];                                       // 0x9fb404, the empty texts of GameText and MenuText: the sizes are not known
 char g_EmptyText2[8];                                       // 0x9fb408
 char g_EmptyText3[0x14];                                    // 0x9fb410
+unsigned long g_LoadTick;                                   // 0x9fb420: the time of the last draw
 int g_LoadProgress;                                         // 0x9fb424
+unsigned int g_LoadShown;                                   // 0x9fb428: the percent of the bar
+int g_LoadFrame;                                            // 0x9fb42c
+unsigned long g_LoadInterval = 100;                         // 0x63fcac (.data)
 
 // 0x4b43f0: clears the session and sets the number of players.
 void SESSION::Reset(void)
@@ -1470,7 +1480,7 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
 
     if (percent < 0)
         percent = 0;
-    GetOrigin(origin);
+    Ghw_GetViewport((RECT *)origin);
     rect[0] = origin[0] + x;
     rect[1] = origin[1] + y;
     rect[2] = rect[0] + w + 6;
@@ -1498,8 +1508,8 @@ void DrawBar(int x, int y, int w, int h, int mark, int percent, int color)
     Ghw_Clear((RECT *)rect, 1);
     if (mark) {
         Ghw_SetColor(GCOLOR(0xa0a0a0));
-        GMoveTo(rect[0] + mark + 1, rect[1]);
-        GLineTo(rect[0] + mark + 1, rect[3]);
+        Ghw_MoveToXY(rect[0] + mark + 1, rect[1]);
+        Ghw_LineToXY(rect[0] + mark + 1, rect[3]);
     }
     rect[0]++;
     rect[1]++;
@@ -1534,7 +1544,7 @@ inline void SnapTGA(char *name)
     int size;
     void *buffer;
 
-    GetOrigin(rect);
+    Ghw_GetViewport((RECT *)rect);
     w = (unsigned short)(rect[2] - rect[0]);
     h = (unsigned short)(rect[3] - rect[1]);
     size = w * h;
@@ -1578,6 +1588,101 @@ void Screenshot(void)
         if (i < 99999)
             SavePCXShot(name);
     }
+}
+
+// 0x4b8ba0: draws the loading screen: the picture, the bar of the
+// percent (it moves to value + 10 by one each draw) and, with
+// g_LoadDigits, the percent in segment digits. Not more than one draw
+// in g_LoadInterval ms for the same value.
+// near: retail keeps the number of a digit in eax, ours in edx (same size).
+void DrawLoadScreen(int value)
+{
+    int x, y;
+    int i;
+    unsigned int n, digit;
+    int seg;
+    int rect[4];
+    int bx, bw, by, bh;
+    int sw, sh;
+
+    if (GetTickCount() - g_LoadTick < g_LoadInterval) {
+        if (g_LoadProgress == value && g_LoadShown >= (unsigned int)value)
+            return;
+    } else if (++g_LoadFrame > 7)
+        g_LoadFrame = 0;
+    g_LoadTick = GetTickCount();
+    g_LoadProgress = value;
+    if (g_LoadShown < (unsigned int)value + 10 && g_LoadShown < 100)
+        g_LoadShown++;
+    Ghw_BeginScene();
+    Ghw_Clear(0, 3);
+    if (g_Unknown9fb148) {
+        rect[0] = 0;
+        rect[1] = 0;
+        rect[2] = g_ScreenW;
+        rect[3] = g_ScreenH;
+        GImage_Draw((GImage *)g_Unknown9fb148, rect, g_LoadColor);
+    }
+    by = 0x11e;
+    bh = 0xf;
+    bx = 0x170;
+    bw = 0x2dc;
+    ViewPoint(&g_Viewport, &bx, &bw);
+    ViewPoint(&g_Viewport, &by, &bh);
+    DrawBar(bx, bw, by, bh, 0, g_LoadShown, 0xffff5a00);
+    if (g_LoadDigits) {
+        sw = 6;
+        sh = 12;
+        ViewPoint(&g_Viewport, &sw, &sh);
+        x = by / 2 - sh + bx;
+        y = bh / 2 - sw + bw + 2;
+        Ghw_SetColor(GCOLOR(0xffffffff));
+        Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+        for (i = 0; i < 3; i++) {
+            // the segments: 1 top, 2 top right, 4 bottom right, 8 bottom,
+            // 0x10 bottom left, 0x20 top left, 0x40 middle
+            seg = 0;
+            if (i == 0)
+                n = (unsigned int)g_LoadProgress / 100;
+            else if (i == 1)
+                n = (unsigned int)g_LoadProgress / 10;
+            else
+                n = g_LoadProgress;
+            digit = n % 10;
+            switch (digit) {
+            case 0: seg = 0x3f; break;
+            case 1: seg = 0x06; break;
+            case 2: seg = 0x5b; break;
+            case 3: seg = 0x4f; break;
+            case 4: seg = 0x66; break;
+            case 5: seg = 0x6d; break;
+            case 6: seg = 0x7d; break;
+            case 7: seg = 0x07; break;
+            case 8: seg = 0x7f; break;
+            case 9: seg = 0x6f; break;
+            }
+            if (i || digit) {
+                if (seg & 0x01)
+                    Ghw_LineXY(x + 1, y, x + sw, y);
+                if (seg & 0x02)
+                    Ghw_LineXY(x + sw, y + 1, x + sw, y + sw);
+                if (seg & 0x04)
+                    Ghw_LineXY(x + sw, y + sw + 1, x + sw, y + sh);
+                if (seg & 0x08)
+                    Ghw_LineXY(x + 1, y + sh, x + sw, y + sh);
+                if (seg & 0x10)
+                    Ghw_LineXY(x, y + sw + 1, x, y + sh);
+                if (seg & 0x20)
+                    Ghw_LineXY(x, y + 1, x, y + sw);
+                if (seg & 0x40)
+                    Ghw_LineXY(x + 1, y + sw, x + sw, y + sw);
+            }
+            x += sw + 2;
+        }
+    }
+    Ghw_EndScene();
+    Ghw_Present();
+    sys_Pump();
 }
 
 // 0x4b8f10: shows the progress of the load.
