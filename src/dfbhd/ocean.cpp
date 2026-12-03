@@ -8,6 +8,7 @@
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include <d3dx8core.h>
 
 // A mark of an object (0x2c bytes).
 struct MARK {
@@ -329,6 +330,133 @@ void UpdateOceanWaves(void)
         }
     }
     ((int (*)(GTexture *, DWORD *))Ghw_SetTextureLod)((GTexture *)g_OceanWaveOwned, g_OceanNormals);
+}
+
+// An 8 x 8 checker of white and black (0x64d250): the sky when its file
+// is not there.
+DWORD g_OceanChecker[64] = {
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+};
+GTexture *g_OceanSkyTex;                                     // 0xd96820
+GMaterial *g_OceanMat38;                                     // 0xd96838
+GMaterial *g_OceanMat44;                                     // 0xd96844
+extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
+
+extern "C" {
+int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
+void *pcx_Load(char *name);                                  // 0x56d4c0 (nlib.h)
+void *fmem_Free(void *p);                                    // 0x563a20 (nlib.h)
+extern unsigned char g_Pal[0x300];                           // 0xf64b40 (nlib.h)
+extern unsigned int g_ImgWidth, g_ImgHeight;                 // 0xf64e40 (nlib.h)
+}
+
+// 0x51e650: the materials of the sea: the two textures of the sky that it
+// reflects (sky1, sky2 from the PCX files of the sky, or a checker), the
+// textures of the waves (w2a, w2b) and, at the detail 3 with pixel
+// shaders, the pixel shader of the waves. near: the loop of the palette
+// and the registers of the zero and of the device.
+void InitOceanMaterials(void)
+{
+    RGBQUAD pal[256];
+    int i;
+    RGBQUAD *q;
+    void *img;
+    DWORD flags;
+
+    g_OceanMat[0] = Ghw_GetMaterial(2);
+    if (g_Detail >= 3 && !g_GSysCaps.pshaders)
+        g_Detail = 2;
+    if (!g_OceanMat[1]) {
+        flags = 0;
+        if (g_Unknown9f20bc > 0)
+            flags = 0x10000;
+        if (g_Detail >= 2)
+            flags |= 1;
+        file_ExistsEx(g_Sky.lodtex);
+        if (file_ExistsEx(g_Sky.lodtex)) {
+            img = pcx_Load(g_Sky.lodtex);
+            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
+                q->rgbRed = g_Pal[i];
+                q->rgbGreen = g_Pal[i + 1];
+                q->rgbBlue = g_Pal[i + 2];
+                q->rgbReserved = 0xff;
+            }
+            g_OceanSkyTex = Ghw_CreatePalettedTexture("sky1", img, pal, g_ImgWidth, g_ImgHeight, 1, flags);
+            fmem_Free(img);
+        } else {
+            g_OceanSkyTex = Ghw_CreateTexture("sky1", g_OceanChecker, 8, 8, 1, flags);
+        }
+        file_ExistsEx(g_Sky.lodtex2);
+        if (file_ExistsEx(g_Sky.lodtex2)) {
+            img = pcx_Load(g_Sky.lodtex2);
+            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
+                q->rgbRed = g_Pal[i];
+                q->rgbGreen = g_Pal[i + 1];
+                q->rgbBlue = g_Pal[i + 2];
+                q->rgbReserved = 0xff;
+            }
+            g_OceanTex[1] = Ghw_CreatePalettedTexture("sky2", img, pal, g_ImgWidth, g_ImgHeight, 0, flags);
+            fmem_Free(img);
+        } else {
+            g_OceanTex[1] = Ghw_CreateTexture("sky2", g_OceanChecker, 8, 8, 0, flags);
+        }
+        g_OceanMat[1] = Ghw_CreateMaterial2(g_OceanTex[1], g_OceanSkyTex, 0x20600, 0);
+    }
+    InitOceanNoise();
+    g_OceanWaveTex = Ghw_CreateTexture("w2a", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
+    g_OceanWaveOwned = (int)Ghw_CreateTexture("w2b", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
+    g_OceanMats[0] = Ghw_NewMaterial(g_OceanWaveTex, 0x621);
+    g_OceanMats[2] = Ghw_CreateMaterial2(g_OceanWaveTex, g_OceanSkyTex, 0x20651, 0);
+    g_OceanMat38 = Ghw_NewMaterial((GTexture *)g_OceanTarget, 0x600);
+    if (g_Detail >= 3) {
+        char ps[] =
+        "\r\n"
+        " ps.1.1\r\n"
+        "\r\n"
+        "\r\n"
+        "  tex\t\t\tt0\r\n"
+        "  texm3x2pad\tt1, t0_bx2\r\n"
+        "  texm3x2tex\tt2, t0_bx2\r\n"
+        "  tex\t\t\tt3\r\n"
+        "\r\n"
+        "  mov\t\tr0, t2\r\n"
+        "  mul_x2\tr0.rgb, r0, v0\r\n"
+        "  mul_x4\tr0.rgb, r0, t3\r\n"
+        "  +mul_x2\tr0.a, t3.a, v0.a\r\n"
+        "\r\n";
+        IDirect3DDevice8 *dev = Ghw_GetDevice();
+        GSTAGEDESC desc;
+        ID3DXBuffer *code;
+
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 1;
+        desc.color[1] = 6;
+        desc.color[2] = 5;
+        g_OceanShader = 0;
+        code = 0;
+        D3DXAssembleShader(ps, sizeof(ps) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_OceanShader);
+        code->Release();
+        g_OceanMat3c = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
+                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+        desc.color[3] = 0;
+        desc.color[1] = 2;
+        desc.color[2] = 1;
+        g_OceanMat40 = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
+                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+    } else {
+        g_OceanMat3c = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x102065b, 7);
+        g_OceanMat40 = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x1020600, 7);
+    }
+    g_OceanMat44 = Ghw_NewMaterial(0, 0x222);
 }
 
 // 0x51ea30: the target of the reflection: 256 or 512 pixels.

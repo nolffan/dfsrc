@@ -397,6 +397,7 @@ void DrawRain(void);                                         // 0x50ea20
 int SunOnWater(int depth, VECTOR *out);                      // 0x50edd0
 void DrawSnow(void);                                         // 0x50f190
 void DrawSunGlare(void);                                     // 0x50f490
+void DrawLightGlares(OBJECT *obj, CModel *model);            // 0x50f760
 CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cpp)
 
 // scores.cpp
@@ -431,6 +432,7 @@ void DrawMarks(int a, int b, int c, int d, int e, int f);    // 0x51dea0
 void UpdateMarks(int dt);                                    // 0x51e030
 void ClearMarks(void);                                       // 0x51e070
 void CreateOceanTarget(void);                                // 0x51ea30
+void InitOceanMaterials(void);                               // 0x51e650
 void FreeOceanTarget(void);                                  // 0x51eb60
 void FreeOceanMaterials(void);                               // 0x51ea70
 void FreeOceanVB(void);                                      // 0x51eb80
@@ -482,6 +484,7 @@ void AddScar(OBJECT *obj, int part, int x, int y, int z, int a, int b); // 0x527
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind); // 0x5283d0
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0
 void FreeObjectScars(OBJECT *obj);                           // 0x528e50
+void DrawObjectScars(OBJECT *obj, int lod);                  // 0x52a510
 
 // shaders.cpp
 int GetShaderVersion(void);                                  // 0x52a900

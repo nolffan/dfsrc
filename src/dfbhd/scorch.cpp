@@ -48,17 +48,30 @@ struct SCAR {
     char unknown3d[0x40 - 0x3d];
 };
 
+// A vertex of a scar (0x28 bytes, the format 0x212): the place, the
+// normal and two pairs of texture coordinates.
+struct SCARVTX {
+    float x, y, z;                              // +0x00
+    float nx, ny, nz;                           // +0x0c
+    float u, v;                                 // +0x18
+    float u2, v2;                               // +0x20
+};
+
 // The scars of an object (OBJECT+0x28c): blocks of eight.
+// Each of the eight slots is a level of detail of the model.
 struct SCARBLOCK {
-    char unknown00[0x58];
-    void *verts[8];                             // +0x58
-    void *faces[8];                             // +0x78
-    char unknown98[0x9c - 0x98];
+    SCORCHTEX *tex;                             // +0x00
+    char unknown04[0x18 - 0x04];
+    int nfaces[8];                              // +0x18
+    int nverts[8];                              // +0x38
+    short *faces[8];                            // +0x58, three indices a face
+    SCARVTX *verts[8];                          // +0x78
+    unsigned int flags;                         // +0x98, 1: drawn in this frame
     SCARBLOCK *next;                            // +0x9c
 };
 
 struct SCARLIST {
-    int unknown00;
+    int count;                                  // +0x00, the blocks
     SCARBLOCK *first;                           // +0x04
 };
 
@@ -358,8 +371,8 @@ void FreeObjectScars(OBJECT *obj)
     while (list->first) {
         next = list->first->next;
         for (i = 0; i < 8; i++) {
-            mem_HeapFree(g_ScorchHeap, list->first->verts[i]);
             mem_HeapFree(g_ScorchHeap, list->first->faces[i]);
+            mem_HeapFree(g_ScorchHeap, list->first->verts[i]);
         }
         mem_HeapFree(g_ScorchHeap, list->first);
         list->first = next;
@@ -437,5 +450,149 @@ void ScarTexCoords(SCARHIT *h, OBJECT *obj, float *a, float *b, float *c)
         b[7] = (p.y - b[1]) / size + 0.5f;
         c[6] = (p.x - c[0]) / size + 0.5f;
         c[7] = (p.y - c[1]) / size + 0.5f;
+    }
+}
+
+// 0x52a510: draws the glass scars of the object at the level of detail
+// lod. The blocks of one material go into the buffers together; a block
+// that does not fit is drawn in the next pass.
+// near: the registers and the stack slots of the locals.
+void DrawObjectScars(OBJECT *obj, int lod)
+{
+    int full;
+    int count;
+    int nv;
+    int done;
+    int ni;
+    unsigned icount;
+    unsigned vcount;
+    GMaterial *mat;
+    SCARVTX *vdata;
+    unsigned k;
+    int vfull;
+    int tri;
+    unsigned base;
+    unsigned vstart;
+    int more;
+    IDirect3DDevice8 *dev;
+    unsigned istart;
+    SCARLIST *list;
+    SCARBLOCK *blk;
+    short *idata;
+    short *src;
+    D3DXMATRIX m;
+
+    dev = Ghw_GetDevice();
+    full = 0;
+    done = 0;
+    if (!OBJSCARS(obj))
+        return;
+    if (!(obj->flags & 0xc)) {
+        SetObjectLight();
+        Ghw_SetBlendMode(0);
+        FPlaceMatrix(&m, &obj->place);
+        dev->SetTransform(D3DTS_WORLD, &m);
+        dev->SetVertexShader(0x212);
+        dev->SetStreamSource(0, g_GlassVB.m_pVB, 0x28);
+        dev->SetIndices(g_GlassIB.m_pIB, 0);
+        list = OBJSCARS(obj);
+        count = list->count;
+        mat = 0;
+        for (blk = list->first; blk; blk = blk->next)
+            blk->flags = 0;
+        if (count <= 0)
+            return;
+        do {
+            more = 0;
+            vfull = 0;
+            nv = 0;
+            ni = 0;
+            if (g_GlassVB.LockAll(&vcount, &vstart, (void **)&vdata)) {
+                g_GlassVB.Unlock();
+                return;
+            }
+            if (g_GlassIB.LockAll(&icount, &istart, (void **)&idata)) {
+                g_GlassVB.Unlock();
+                return;
+            }
+            base = vstart;
+            if (!full)
+                blk = list->first;
+            while (blk) {
+                if (!full) {
+                    if (!blk->nfaces[lod]) {
+                        count--;
+                        blk = blk->next;
+                        continue;
+                    }
+                    if (blk->flags & 1) {
+                        blk = blk->next;
+                        continue;
+                    }
+                    if (blk->tex->mat != mat) {
+                        if (mat) {
+                            blk = blk->next;
+                            continue;
+                        }
+                        mat = blk->tex->mat;
+                    }
+                }
+                if (vcount < (unsigned)blk->nverts[lod]) {
+                    full = 1;
+                    vfull = 1;
+                    break;
+                }
+                vfull = 0;
+                k = (blk->nfaces[lod] - done) * 3;
+                if (icount < k) {
+                    full = 1;
+                    k = icount;
+                    more = 1;
+                } else {
+                    full = 0;
+                }
+                tri = (int)k / 3;
+                src = blk->faces[lod] + done * 3;
+                memcpy(vdata, blk->verts[lod], blk->nverts[lod] * sizeof(SCARVTX));
+                for (int i = 0; i < tri; i++) {
+                    *idata++ = src[0] + (short)base;
+                    *idata++ = src[1] + (short)base;
+                    *idata++ = src[2] + (short)base;
+                    src += 3;
+                    done++;
+                }
+                base += blk->nverts[lod];
+                vdata += blk->nverts[lod];
+                nv += blk->nverts[lod];
+                vcount -= blk->nverts[lod];
+                ni += k;
+                icount -= k;
+                if (full)
+                    break;
+                count--;
+                blk->flags |= 1;
+                done = 0;
+                blk = blk->next;
+            }
+            if (more || vfull) {
+                g_GlassIB.Unlock(ni + icount);
+                g_GlassVB.Unlock(vcount + nv);
+            } else {
+                g_GlassIB.Unlock(ni);
+                g_GlassVB.Unlock(nv);
+            }
+            if (nv) {
+                Ghw_SelectMaterial(mat, 0x100000);
+                dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, vstart, nv, istart, (unsigned)ni / 3);
+            } else if (vfull) {
+                blk->flags |= 1;
+                count--;
+                blk = blk->next;
+            }
+            if (!full)
+                mat = 0;
+        } while (count > 0);
+    } else {
+        FreeObjectScars(obj);
     }
 }

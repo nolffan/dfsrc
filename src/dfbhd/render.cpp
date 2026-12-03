@@ -156,7 +156,9 @@ extern D3DXMATRIX g_b808c8;                                  // 0xb808c8
 D3DXMATRIX g_ReflectMatrix;                                  // 0xd96918
 int g_Reflecting;                                            // 0xd96868
 
+struct RENTRY;
 extern "C" {
+int render_TOC(RENTRY *e);                                   // 0x522130
 void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
 void FlushObjects(void);                                     // 0x4f9e40 (render1.h)
 void FindHulls(void);                                        // 0x4f3a30 (render1.h)
@@ -197,9 +199,7 @@ void DrawRainSplashes(void);                                    // 0x50f5a0 (mod
 extern "C++" void DrawSunReflection(void);                                // 0x50ee90 (models.cpp)
 extern "C++" void DrawSun(void);                                          // 0x50eb00 (models.cpp)
 void Unknown528660(void);                                    // 0x528660 (scorch.cpp)
-void Unknown50f760(OBJECT *obj, LODSET *l);                  // 0x50f760 (models.cpp)
 MODEL *ObjectModel(OBJECT *obj);                             // 0x43dd30 (dlgitems.cpp)
-void Unknown52a510(OBJECT *obj, int lod);                    // 0x52a510 (scorch.cpp)
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit); // 0x4c3fa0 (scan.cpp)
 // 0x715930: the camera (client.h's VIEW, 0x194 bytes). It is not in the
 // .bss of a known object (bone.cpp's ends at 0x71592c, chardefs.cpp's
@@ -362,7 +362,7 @@ void DrawObjectLod(OBJECT *obj, int dist, int a)
     } else if (l->data[lod] && fn)
         fn(l->data[lod], a, obj, lod);
     if (l->unknownb0)
-        Unknown50f760(obj, l);
+        DrawLightGlares(obj, (CModel *)l);
 }
 
 // The clamp of a fade to the control register r: 0 before the start,
@@ -545,7 +545,7 @@ void DrawObject(OBJECT *obj, int dist, int a)
     } else if (l->data[lod] && fn)
         fn(l->data[lod], a, obj, lod);
     if (OBJINT(obj, 0x28c) && !(g_DebugFlags & 0x80000))
-        Unknown52a510(obj, lod);
+        DrawObjectScars(obj, lod);
     if (l->unknownb0)
         Unknown5382e0(obj, l);
 }
@@ -560,6 +560,200 @@ void DrawPlayerIn(OBJECT *obj)
         || (OBJHELD(g_PlayerState.player) && &g_Objects2[OBJHELD(g_PlayerState.player) >> 20] == obj))
         DrawObject(g_PlayerState.player, 0xc80000, 0);
     g_CamTarget = saved;
+}
+
+// An object in the list of the objects to draw (0x18 bytes, at 0xdac750;
+// g_d99168 counts them).
+struct RENTRY {
+    OBJECT *obj;                                // +0x00
+    int frame;                                  // +0x04, g_715ac0
+    int clip;                                   // +0x08, the clip flags
+    short x;                                    // +0x0c, the place in the view
+    short y;                                    // +0x0e
+    int z;                                      // +0x10
+    int flags;                                  // +0x14, 1: draw it in two passes (it has views)
+};
+// The lowest z of a mesh (MESH +0x28).
+#define MESHMINZ(m) (*(int *)((char *)(m) + 0x28))
+#define MESHMAXZ(m) (*(int *)((char *)(m) + 0x2c))
+
+// A plane of the clip (Direct3D space): a x + b y + c z + d.
+struct RPLANE {
+    float a, b, c, d;
+};
+
+// A convex volume: its planes (render_VPT).
+struct RPLANESET {
+    RPLANE *planes;                             // +0x00
+    int num;                                    // +0x04
+};
+
+RPLANESET g_PlaneSets[0x200];                                // 0xde52c0
+int g_NumPlaneSets;                                          // 0xde62c0
+int g_ddd28c;                                                // 0xddd28c, the items in the views
+int g_ddd290;                                                // 0xddd290
+int g_ddd2a0;                                                // 0xddd2a0, the plane below is used
+float g_ddd2a4[3];                                           // 0xddd2a4, a point of the plane
+float g_ddd2b0[3];                                           // 0xddd2b0, its normal
+
+// The point p (with the radius r) is in one of the n volumes of sets.
+inline int InPlaneSets(RPLANESET *sets, int n, D3DVECTOR *p, float r)
+{
+    RPLANE *pl;
+    int i, j;
+
+    for (i = 0; i < n; i++, sets++) {
+        pl = sets->planes;
+        for (j = 0; j < sets->num; j++, pl++) {
+            if (p->z * pl->c + p->x * pl->a + p->y * pl->b + pl->d < -r)
+                break;
+        }
+        if (j >= sets->num)
+            return 1;
+    }
+    return 0;
+}
+
+// 0x522130: render_TOC: the item e can be seen: in a volume of the
+// clip, and not hidden behind the part of a view (a portal) of another
+// object. When it cannot be seen, e->obj is 0 and the result is 1.
+// near: the x87 order of the tests.
+int render_TOC(RENTRY *e)
+{
+    D3DVECTOR p;
+    float r;
+    RVIEW *v;
+    int i;
+    float nr;
+    D3DXVECTOR3 lo;
+    D3DXVECTOR3 hi;
+    D3DVECTOR c;
+    D3DXMATRIX om;
+    D3DVECTOR eye;
+    D3DXMATRIX m;
+    RPLANE back[0x20];
+    RPLANE front[0x20];
+    int nfront;
+    int nback;
+    int in;
+    int j, k;
+    int n;
+    MESH *mesh;
+    float x, y, z;
+    RPLANESET *sets;
+    RPLANE *pl;
+
+    MatrixRow3((MATRIX *)&g_b808c8, (VECTOR *)&eye);
+    VecToD3D(&p, &e->obj->pos);
+    r = e->obj->radius * (1.0f / 65536.0f);
+    if (g_NumPlaneSets && !g_ddd2a0) {
+        if (!InPlaneSets(g_PlaneSets, g_NumPlaneSets, &p, r)) {
+            e->obj = 0;
+            return 1;
+        }
+    } else if (g_ddd290 && !g_ddd2a0) {
+        e->obj = 0;
+        return 1;
+    } else if (g_ddd2a0
+               && (g_ddd2a4[0] - p.x) * g_ddd2b0[0] + (g_ddd2a4[1] - p.y) * g_ddd2b0[1]
+                  + (g_ddd2a4[2] - p.z) * g_ddd2b0[2] > r) {
+        if (!g_NumPlaneSets) {
+            e->obj = 0;
+            return 1;
+        }
+        if (!InPlaneSets(g_PlaneSets, g_NumPlaneSets, &p, r)) {
+            e->obj = 0;
+            return 1;
+        }
+    }
+    for (i = 0, v = g_Views; i < g_NumViews; i++, v++) {
+        if (v->obj == e->obj)
+            continue;
+        if (v->part[0] == 1 && !(g_ObjectMasks[v->obj - g_Objects2] & 0x80000000))
+            continue;
+        FPlaceMatrix(&m, &v->obj->place);
+        in = 0;
+        DrawModel((int)v->part, (int)&m, (int)&eye, (int)back, (int)&nback, (int)front, (int)&nfront);
+        if (nback >= 0x20 || nfront >= 0x20) {
+            OutputDebugStringA("render_TOC() : too many planes generated!\n");
+            Ghw_Log("render_TOC() : too many planes generated!\n");
+        }
+        for (j = 0; j < nfront; j++) {
+            pl = &front[j];
+            if (p.z * pl->c + p.y * pl->b + p.x * pl->a + pl->d > 0.0f)
+                break;
+        }
+        if (j >= nfront)
+            continue;
+        nr = -r;
+        for (j = 0; j < nback; j++) {
+            pl = &back[j];
+            x = p.z * pl->c + p.y * pl->b + p.x * pl->a + pl->d;
+            if (x < 0.0f)
+                in = 1;
+            if (x > nr)
+                break;
+        }
+        if (j >= nback) {
+            n = v->unknown10;
+            if (!n) {
+                e->obj = 0;
+                return 1;
+            }
+            if (InPlaneSets((RPLANESET *)v->unknown0c, n, &p, r))
+                continue;
+            e->obj = 0;
+            return 1;
+        }
+        if (!in)
+            continue;
+        mesh = e->obj->model->mesh;
+        lo.x = (float)-mesh->miny * (1.0f / 65536.0f);
+        lo.y = MESHMINZ(mesh) * (1.0f / 65536.0f);
+        lo.z = mesh->minx * (1.0f / 65536.0f);
+        hi.x = (float)-mesh->maxy * (1.0f / 65536.0f);
+        hi.y = MESHMAXZ(mesh) * (1.0f / 65536.0f);
+        hi.z = mesh->maxx * (1.0f / 65536.0f);
+        FPlaceMatrix(&om, &e->obj->place);
+        for (k = 0; k < 8; k++) {
+            x = k & 1 ? lo.x : hi.x;
+            y = k & 2 ? lo.y : hi.y;
+            z = k & 4 ? lo.z : hi.z;
+            c.x = om._31 * z + om._11 * x + om._21 * y + om._41;
+            c.y = om._32 * z + om._12 * x + om._22 * y + om._42;
+            c.z = om._33 * z + om._13 * x + om._23 * y + om._43;
+            for (j = 0; j < nback; j++) {
+                pl = &back[j];
+                if (c.z * pl->c + c.y * pl->b + c.x * pl->a + pl->d > 0.0f)
+                    break;
+            }
+            if (j < nback)
+                break;
+        }
+        if (k < 8)
+            continue;
+        n = v->unknown10;
+        if (!n) {
+            e->obj = 0;
+            return 1;
+        }
+        sets = (RPLANESET *)v->unknown0c;
+        for (k = 0; k < n; k++, sets++) {
+            pl = sets->planes;
+            for (j = 0; j < sets->num; j++, pl++) {
+                if (p.z * pl->c + p.x * pl->a + p.y * pl->b + pl->d < nr)
+                    break;
+            }
+            if (j >= sets->num)
+                break;
+        }
+        if (k < n)
+            continue;
+        e->obj = 0;
+        return 1;
+    }
+    g_ddd28c++;
+    return 0;
 }
 
 // 0x523370
@@ -684,23 +878,9 @@ void FindVehicleParts(void)
     }
 }
 
-// An object in the list of the objects to draw (0x18 bytes, at 0xdac750;
-// g_d99168 counts them).
-struct RENTRY {
-    OBJECT *obj;                                // +0x00
-    int frame;                                  // +0x04, g_715ac0
-    int clip;                                   // +0x08, the clip flags
-    short x;                                    // +0x0c, the place in the view
-    short y;                                    // +0x0e
-    int z;                                      // +0x10
-    int flags;                                  // +0x14, 1: draw it in two passes (it has views)
-};
 RENTRY g_RenderList[4000];                                   // 0xdac750
 extern int g_ShadowDetail;                                   // 0x9f20c4
 extern int g_HiddenParts;                                    // 0x96d1c0 (effects.cpp)
-// The lowest z of a mesh (MESH +0x28).
-#define MESHMINZ(m) (*(int *)((char *)(m) + 0x28))
-#define MESHMAXZ(m) (*(int *)((char *)(m) + 0x2c))
 
 // 0x523810 (near: retail reads the number of the parts of the type
 // again, and puts the block of the two passes after the loop): draws the objects of the list, with the shadows that fall on

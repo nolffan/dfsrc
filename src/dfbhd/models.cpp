@@ -629,3 +629,135 @@ void DrawRainSplashes(void)
         }
     }
 }
+
+extern int g_Unknown9f3720;                                  // 0x9f3720 (gameloop.cpp), a count of frames
+extern "C" {
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260 (game.h)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+int Unknown48ff40(OBJECT *list, int n, HITRAY2 *ray);         // 0x48ff40
+}
+#define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
+#define g_ViewNear (*(int *)(g_Camera + 0x78))               // 0x7159a8
+
+// 0x50f760: the glares of the lights of the object: each user point "L"
+// of the model that the eye sees (no object on the line to it) gets the
+// model upl.3di, faded with the distance. Bit 0 of the byte +0x1f of the
+// point keeps the last test. Retail bug: the cases of the jitter have no
+// break; only the frames 3 move the point (y - 0x200).
+void DrawLightGlares(OBJECT *obj, CModel *model)
+{
+    VECTOR v;
+    USERPOINT *pt;
+    int inv;
+    int vis;
+    PLACE p;
+    int i;
+    int dz;
+    int dx;
+    int dy;
+    HITRAY2 ray;
+    MATRIX m;
+    D3DXMATRIX m2;
+    int len;
+    int a;
+    int nx, ny, nz;
+
+    pt = model->points;
+    if (!pt || !g_Upl)
+        return;
+    if (obj->unknown12c)
+        PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(&m, &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(&m, &obj->place);
+    for (i = 0; i < model->numpoints; i++, pt++) {
+        if (pt->unknown00[0x1c] != 'L' || pt->unknown00[0x1d])
+            continue;
+        v = pt->pos;
+        TransformPoint(&m, &v, &v);
+        switch (g_Unknown9f3720 & 3) {
+        case 0:
+            v.x += 0x200;
+        case 1:
+            v.x -= 0x200;
+        case 2:
+            v.y += 0x200;
+        case 3:
+            v.y -= 0x200;
+        }
+        dx = v.x - g_EyePos.x;
+        dy = v.y - g_EyePos.y;
+        dz = v.z - g_EyePos.z;
+        len = WeatherDot3(dx, dy, dz);
+        if (len > 0x800000)
+            len = WeatherSqrt(len) << 8;
+        else
+            len = WeatherSqrt(len << 8) << 4;
+        if (!len || len > 0x300000)
+            continue;
+        vis = 0xff;
+        if (len > 0x5000) {
+            inv = FixedDiv(0x10000, len);
+            nx = FixedMul(dx, inv);
+            ny = FixedMul(dy, inv);
+            nz = FixedMul(dz, inv);
+            ray.start = g_EyePos;
+            ray.end.x = v.x - (nx >> 2);
+            ray.end.y = v.y - (ny >> 2);
+            ray.end.z = v.z - (nz >> 2);
+            ray.dir.x = nx;
+            ray.dir.y = ny;
+            ray.dir.z = nz;
+            ray.len = len - 0x4000;
+            ray.from = 0;
+            ray.to = 0;
+            ray.fromholder = 0;
+            ray.toholder = 0;
+            if (ray.start.x < ray.end.x) {
+                ray.min.x = ray.start.x;
+                ray.max.x = ray.end.x;
+            } else {
+                ray.min.x = ray.end.x;
+                ray.max.x = ray.start.x;
+            }
+            if (ray.start.y < ray.end.y) {
+                ray.min.y = ray.start.y;
+                ray.max.y = ray.end.y;
+            } else {
+                ray.min.y = ray.end.y;
+                ray.max.y = ray.start.y;
+            }
+            if (ray.start.z < ray.end.z) {
+                ray.min.z = ray.start.z;
+                ray.max.z = ray.end.z;
+            } else {
+                ray.min.z = ray.end.z;
+                ray.max.z = ray.start.z;
+            }
+            if (!Unknown48ff40(g_Objects2, g_NumObjects2, &ray))
+                vis = 0;
+        }
+        pt->unknown00[0x1f] = pt->unknown00[0x1f] << 1 | vis & 1;
+        a = (pt->unknown00[0x1f] & 1) * 0xff;
+        if (a < 0x20)
+            continue;
+        p.pos = v;
+        p.angle.x = 0;
+        p.angle.y = 0;
+        p.angle.z = 0;
+        FPlaceMatrixEx(&m2, &p, 0x4000);
+        TransformPoint(&g_ViewMatrix, &v, &v);
+        if (v.x <= g_ViewNear)
+            continue;
+        a = (FixedDiv(0x8000, v.x) * 3 >> 9) * a;
+        if (a < 0)
+            g_WeatherFade = 0;
+        else if (a > 0x10000)
+            g_WeatherFade = 0x10000;
+        else
+            g_WeatherFade = a;
+        DrawModels((int)g_Upl->verts, &m2);
+    }
+}
