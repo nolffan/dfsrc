@@ -16,6 +16,7 @@
 #include "object.h"
 #include "pdef.h"
 #include "filefind.h"
+#include "ptldraw.h"
 
 extern "C" void *mem_HeapFree(HEAP *heap, void *p);         // 0x563e50
 struct IDirect3DDevice8;
@@ -2519,12 +2520,6 @@ void PTLBOX::Sphere(PSPHERE *s)
     s->radius = (float)sqrt(d.x * d.x + d.y * d.y + d.z * d.z) * 0.5f;
 }
 
-// A vector with an empty destructor (the static of Depths: its atexit
-// destructor is the folded empty function 0x55bf30).
-struct PTLDVEC {
-    float x, y, z;
-    ~PTLDVEC() {}
-};
 
 
 // 0x5544c0: moves the particles by dt ("move" 1: the gravity down; 2: the
@@ -2611,22 +2606,6 @@ void _PtlEmitter::Move(float dt)
     }
 }
 
-// A vertex of the particles (0x1c bytes).
-struct PTLVERTEX {
-    D3DXVECTOR3 pos;                            // +0x00
-    unsigned long diffuse;                      // +0x0c
-    unsigned long specular;                     // +0x10
-    float u, v;                                 // +0x14
-};
-
-// A colour as its four bytes.
-struct PTLCOLOR {
-    unsigned b : 8;
-    unsigned g : 8;
-    unsigned r : 8;
-    unsigned a : 8;
-};
-
 // A matrix with an empty destructor (the statics of Vf28 0x554960: their
 // atexit destructors are 0x555150 and 0x555160).
 struct PTLDMAT : D3DXMATRIX {
@@ -2647,7 +2626,6 @@ struct PTLDMAT : D3DXMATRIX {
 void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
 {
     int cnt;
-    int a;
     unsigned short *ip;
     int vbase;
     PTLVERTEX *verts;
@@ -2661,17 +2639,10 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
     char *p;
     PTLVERTEX *v;
     unsigned short *ix;
-    PTLCOLOR color;
-    PTLCOLOR light;
-    PTLCOLOR rgb;
+    unsigned long color;
     int frame;
-    int age;
     int q;
     float h;
-    float nh;
-    float t;
-    unsigned char *s;
-    D3DXVECTOR3 c1, c3, c4, c2;
     PTLMATRIX view;
 
     if (pass)
@@ -2727,96 +2698,8 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
         v = verts;
         if (!v)
             return;
-        {
-            static PTLDVEC u1, u2;
-
-            h = PDF(p, float, 0x38);
-            PDF(p, int, 0x44) = 1;
-            color = PDF(p, PTLCOLOR, 8);
-            age = (int)PDF(p, float, 0x30);
-            a = age % 256;
-            if (PDF(p, int, 4)) {
-                if (PDF(p, char, 4) & 1)
-                    color.a = color.a * ((unsigned char *)PART(p)->table1.table)[a] >> 8;
-                if (PDF(p, char, 4) & 2)
-                    color.r = color.r * ((unsigned char *)PART(p)->table2.table)[a] >> 8;
-                if (PDF(p, char, 4) & 4)
-                    color.g = color.g * ((unsigned char *)PART(p)->table3.table)[a] >> 8;
-                if (PDF(p, char, 4) & 8)
-                    color.b = color.b * ((unsigned char *)PART(p)->table4.table)[a] >> 8;
-                if (PDF(p, char, 4) & 0x10) {
-                    t = PDF(p, float, 0x30) - (float)age;
-                    s = (unsigned char *)PART(p)->table0.table + a;
-                    h = h * (s[1] * (1.0f - t) + s[0] * t) * 0.0078125f;
-                }
-            }
-            h *= 0.5f;
-        }
-        light = PDF(this, PTLCOLOR, 0xc8);
-        color.r = color.r * light.r >> 8;
-        color.g = color.g * light.g >> 8;
-        color.b = color.b * light.b >> 8;
-        {
-            static PTLDVEC off;
-            static D3DXMATRIX inv;
-            static D3DXVECTOR3 l;
-
-            off.x = g_PtlViewDir.x * PDF(this, float, 0x140) + PDF(p, float, 0x18);
-            off.y = g_PtlViewDir.y * PDF(this, float, 0x140) + PDF(p, float, 0x1c);
-            off.z = g_PtlViewDir.z * PDF(this, float, 0x140) + PDF(p, float, 0x20);
-            nh = -h;
-            c1.x = nh;
-            c1.y = nh;
-            c1.z = 0.0f;
-            D3DXVec3TransformNormal(&v[0].pos, &c1, &m);
-            c2.x = h;
-            c2.y = nh;
-            c2.z = 0.0f;
-            D3DXVec3TransformNormal(&v[1].pos, &c2, &m);
-            c3.x = h;
-            c3.y = h;
-            c3.z = 0.0f;
-            D3DXVec3TransformNormal(&v[2].pos, &c3, &m);
-            c4.x = nh;
-            c4.y = h;
-            c4.z = 0.0f;
-            D3DXVec3TransformNormal(&v[3].pos, &c4, &m);
-            v[0].pos.x += off.x;
-            v[0].pos.y += off.y;
-            v[0].pos.z += off.z;
-            v[1].pos.x += off.x;
-            v[1].pos.y += off.y;
-            v[1].pos.z += off.z;
-            v[2].pos.x += off.x;
-            v[2].pos.y += off.y;
-            v[2].pos.z += off.z;
-            v[3].pos.x += off.x;
-            v[3].pos.y += off.y;
-            v[3].pos.z += off.z;
-            v[0].u = tex->u + tex->scale;
-            v[0].v = tex->v + tex->scale;
-            v[1].u = tex->u2 - tex->scale;
-            v[1].v = tex->v + tex->scale;
-            v[2].u = tex->u2 - tex->scale;
-            v[2].v = tex->v2 - tex->scale;
-            v[3].u = tex->u + tex->scale;
-            v[3].v = tex->v2 - tex->scale;
-            if (PDF(p, char, 4) & 0x80) {
-                D3DXMatrixTranspose(&inv, &m);
-                l.x = -(g_PtlLightDir.x * PDF(this, float, 0x130));
-                l.y = -(g_PtlLightDir.y * PDF(this, float, 0x130));
-                l.z = g_PtlLightDir.z * PDF(this, float, 0x130);
-                D3DXVec3TransformNormal(&l, &l, &inv);
-                *(unsigned long *)&rgb = (((unsigned char)(int)((l.x + 1.0f) * 127.5f) << 8
-                                        | (unsigned char)(int)((l.y + 1.0f) * 127.5f)) << 8)
-                                        | (unsigned char)(int)((l.z + 1.0f) * 127.5f);
-                rgb.a = color.a;
-                v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = *(unsigned long *)&rgb;
-                color.a = 0xff;
-                v[0].specular = v[1].specular = v[2].specular = v[3].specular = *(unsigned long *)&color;
-            } else
-                v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = *(unsigned long *)&color;
-        }
+        color = PtlLook(this, p, &h);
+        PtlQuad(this, v, p, tex, &m, color, h);
         verts += 4;
         q = ((unsigned short)vbase + first) << 2;
         ix[0] = q;
@@ -2954,12 +2837,6 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 // A random number 0..1 and -1..1 (as in ptlfiles.cpp).
 #define PTLRAND() ((rand() & 0x3ff) * (1.0f / 1023.0f))
 #define PTLSIGNED() (2.0f * (PTLRAND() - 0.5f))
-
-// The colour of a particle as its alpha and the other three bytes.
-struct PTLCOLOR24 {
-    unsigned rgb : 24;
-    unsigned a : 8;
-};
 
 // 0x555680: a new particle of the emitter at pos (moved on by dt): a
 // random part of the definition, its size, colour, life, angle and spin;

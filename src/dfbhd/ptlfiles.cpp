@@ -14,6 +14,7 @@
 #include "client.h"
 #include "sound.h"
 #include "particle.h"
+#include "ptldraw.h"
 #include "sky.h"
 // nlib.h for HEAP (g_PtlHeap). Its mem_HeapRealloc has three arguments,
 // that of particle.h has four: the name of the nlib.h one is changed here.
@@ -188,15 +189,16 @@ public:
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
     int Vf08();                                                  // 0x5594c0
     int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // 0x5594d0
+    void Vf28(int pass, unsigned short *idx, int n);             // 0x55aad0
 };
 
-class _PtlEmitterB : public _PtlEmitter {
+// The second emitter: the first one with another draw (its vtable has the
+// functions of _PtlEmitterA in the other slots).
+class _PtlEmitterB : public _PtlEmitterA {
 public:
-    char unknown14c[0x19c - 0x14c];
-
-    _PtlEmitterB(int a, _ParticleManager *m) : _PtlEmitter(a, m) {}
+    _PtlEmitterB(int a, _ParticleManager *m) : _PtlEmitterA(a, m) {}
     ~_PtlEmitterB();                                             // 0x55b3b0
-    void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x55b3c0
+    void Vf28(int pass, unsigned short *idx, int n);             // 0x55b3c0
 };
 
 _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a);
@@ -311,6 +313,110 @@ int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int 
         return 1;
     }
     return 0;
+}
+
+// A matrix with an empty destructor (the statics of the draw functions:
+// their atexit destructors are 0x55b2d0 and others).
+struct PTLDMAT : D3DXMATRIX {
+    ~PTLDMAT() {}
+};
+
+// 0x55aad0: draws the particles idx[0..n-1] of the first emitter (pass 0
+// only). Without the flag 0x100 of the definition, the common draw does
+// it. Otherwise each particle is turned by its two angles of the emitter
+// and its own angle (not to the view).
+// near: see _PtlEmitter::Vf28 0x554960.
+void _PtlEmitterA::Vf28(int pass, unsigned short *idx, int n)
+{
+    char *d;
+    int cnt;
+    unsigned short *ip;
+    int vbase;
+    PTLVERTEX *verts;
+    int first;
+    PTLTEXREF *tex;
+    int i;
+    int flag;
+    char c;
+    int step;
+    char *p;
+    float *ext;
+    PTLVERTEX *v;
+    unsigned short *ix;
+    unsigned long color;
+    int frame;
+    int q;
+    float h;
+
+    d = (char *)unknown04 + 8;
+    if (!(*(int *)((char *)unknown04 + 0x8c) & 0x100)) {
+        _PtlEmitter::Vf28(pass, idx, n);
+        return;
+    }
+    if (pass)
+        return;
+    verts = 0;
+    ix = 0;
+    vbase = 0;
+    if (!unknownf8)
+        return;
+    flag = *(int *)(d + 0x84) & 0x1000000;
+    step = (int)(1.0f / mgr->scale);
+    cnt = 0;
+    if (step == 1)
+        cnt = n;
+    else {
+        for (i = 0; i < n; i++)
+            if (!(((unsigned char *)buf)[idx[i] * unknownfc] % step))
+                cnt++;
+    }
+    mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+    static PTLDMAT m;
+    first = 0;
+    ip = idx;
+    for (i = 0; i < n; i++, ip++) {
+        p = (char *)buf + *ip * unknownfc;
+        ext = (float *)(unknown14c + *ip * unknownfc);
+        if (*(char *)(p + 4) & 0x20) {
+            frame = 0;
+            if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
+                frame = (((unsigned int)p >> 3) + (unsigned int)p)
+                        % (*(PTLPARTDEF **)(p + 0x14))->frames;
+            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                           * *(float *)(p + 0x30) * -0.015625);
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
+        } else
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];
+        c = *p;
+        if (flag) {
+            *(int *)(p + 0x10) = 0;
+            if (unknownf0 && (*(char *)((char *)unknown04 + 0x8c) & 0x10))
+                *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+        }
+        if ((unsigned char)c % step)
+            continue;
+        if (mgr->curTex != tex->tex) {
+            mgr->SetTexture(tex->tex, cnt);
+            mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+            vbase -= first;
+        }
+        D3DXMatrixRotationYawPitchRoll(&m, ext[0] * 0.017453292f, ext[2] * 0.017453292f,
+                                       *(float *)(p + 0x3c) * 0.017453292f);
+        v = verts;
+        color = PtlLook(this, p, &h);
+        PtlQuad(this, v, p, tex, &m, color, h);
+        verts += 4;
+        q = ((unsigned short)vbase + first) << 2;
+        ix[0] = q;
+        ix[1] = q + 1;
+        ix[2] = q + 2;
+        ix[3] = q + 2;
+        ix[4] = q + 3;
+        ix[5] = q;
+        ix += 6;
+        first++;
+        cnt--;
+    }
 }
 
 // 0x55b2e0
