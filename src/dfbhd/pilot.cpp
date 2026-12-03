@@ -8,6 +8,13 @@
 #include <string.h>
 #include "pilot.h"
 
+// The .bss 0x872158..0x87235c, after that of loadout.cpp (pilot.h: C
+// linkage; overlay.cpp uses them).
+extern "C" {
+int g_CmdBuf[0x80];                                          // 0x872158
+int g_NumHeldCmds;                                           // 0x872358
+unsigned int g_AxisMask;                                     // 0x87235c
+}
 int g_CmdMode;                                               // 0x87a7c0
 CMDQUEUE g_Cmds;                                             // 0x8733f8
 CMDQUEUE g_Cmds2;                                            // 0x878810
