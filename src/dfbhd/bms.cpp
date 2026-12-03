@@ -130,7 +130,7 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480 (weapon.cpp)
 int GetSlotAmmo(int slot, OBJECT *obj);                      // 0x4cd3b0 (weapon.cpp)
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0
-int Unknown4684a0(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
+int RayObjects(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
 int TerrainRay(VECTOR *a, VECTOR *dir, int len);             // 0x543320 (tiles.cpp)
 void FlagTouch(OBJECT *obj, OBJECT *item);
 int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
@@ -1076,19 +1076,19 @@ void ThrownMove(OBJECT *obj)
         obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y) + 0x400;
         return;
     }
-    if (!Unknown4684a0(g_Objects2, g_NumObjects2, &ray) && ray.t < t) {
+    if (!RayObjects(g_Objects2, g_NumObjects2, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;
         o = &g_Objects2[ray.index];
     }
-    if (!Unknown4684a0(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < t) {
+    if (!RayObjects(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;
         o = &g_ObjectsB[ray.index];
     }
-    if (!Unknown4684a0(g_Objects, g_NumObjects, &ray) && ray.t < t) {
+    if (!RayObjects(g_Objects, g_NumObjects, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;

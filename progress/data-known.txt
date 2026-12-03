@@ -200,35 +200,6 @@ dfbhd.exe	retail	// is modified by the game server when people are BANNED or UNB
 dfbhd.exe	retail	// joining your game server.\r\n
 dfbhd.exe	retail	// that you, as a game server host, chose to exclude from\r\n
 dfbhd.exe	retail	// the BAN and UNBAN commands on the ~ command line in the game.\r\n
-dfbhd.exe	retail	/?             - Show this list.
-dfbhd.exe	retail	/BADPACKETS
-dfbhd.exe	retail	/DUMP
-dfbhd.exe	retail	/FRISK
-dfbhd.exe	retail	/LOADBAR
-dfbhd.exe	retail	/NETFLOW
-dfbhd.exe	retail	/NETLOG
-dfbhd.exe	retail	/NOBLOOD
-dfbhd.exe	retail	/NOCASINGS
-dfbhd.exe	retail	/NOHUD
-dfbhd.exe	retail	/NOPARTICLES
-dfbhd.exe	retail	/NOSMOKE
-dfbhd.exe	retail	/NOSTACKTRACE
-dfbhd.exe	retail	/NOSTAT
-dfbhd.exe	retail	/NOSYSDUMP
-dfbhd.exe	retail	/PUNT.TXT
-dfbhd.exe	retail	/STACKTRACE
-dfbhd.exe	retail	/SYSDUMP
-dfbhd.exe	retail	/VIDTEST
-dfbhd.exe	retail	/autorestart
-dfbhd.exe	retail	/betamp
-dfbhd.exe	retail	/d             - Read resources form directory instead of pff.
-dfbhd.exe	retail	/l             - Turn on error log.
-dfbhd.exe	retail	/noreload
-dfbhd.exe	retail	/p filename    - Playback demo.
-dfbhd.exe	retail	/r             - Record demo (single player only)
-dfbhd.exe	retail	/s             - Turn on save scores mode.
-dfbhd.exe	retail	/shadowmap
-dfbhd.exe	retail	/vt\t\t\t- record tgas of playback./sys           - Get system information.
 dfbhd.exe	retail	0123456789abcdefABCDEF
 dfbhd.exe	retail	1STPTARGETNAMEX
 dfbhd.exe	retail	1STPTARGETNAMEY
@@ -316,7 +287,6 @@ dfbhd.exe	retail	Colormap0
 dfbhd.exe	retail	Colormap1
 dfbhd.exe	retail	Colormap2
 dfbhd.exe	retail	Colormap3
-dfbhd.exe	retail	Command Line Parameters
 dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
@@ -329,7 +299,6 @@ dfbhd.exe	retail	DeadMove
 dfbhd.exe	retail	DeadSSN
 dfbhd.exe	retail	DeadType
 dfbhd.exe	retail	Default Application Id
-dfbhd.exe	retail	Delta Force, 
 dfbhd.exe	retail	Detected
 dfbhd.exe	retail	Detonatesatchels
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
@@ -492,11 +461,9 @@ dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
 dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BoatExp_OilFire
 dfbhd.exe	retail	Emotes
 dfbhd.exe	retail	Ending MN2 Parse\n
 dfbhd.exe	retail	Error while loading mission file!
-dfbhd.exe	retail	Error: Unable to open EARLYERR.TXT
 dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
 dfbhd.exe	retail	Expected '{' got '%c' at line %d\n
 dfbhd.exe	retail	FACEANIM_AGGRESSIVE
@@ -777,7 +744,6 @@ dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
 dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
-dfbhd.exe	retail	KeyPress
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_GRENADE
 dfbhd.exe	retail	LBUTTON_CTRLREG=
@@ -971,7 +937,6 @@ dfbhd.exe	retail	SSLFootOBJ
 dfbhd.exe	retail	SSNightDead
 dfbhd.exe	retail	SSRFootGND
 dfbhd.exe	retail	SSRFootOBJ
-dfbhd.exe	retail	START
 dfbhd.exe	retail	START=
 dfbhd.exe	retail	START_MISSION
 dfbhd.exe	retail	STATE_END_OF_LIST
@@ -1030,11 +995,6 @@ dfbhd.exe	retail	STRCND_SSKB1
 dfbhd.exe	retail	STRCND_SSKBX
 dfbhd.exe	retail	STRCND_YRSSKB1
 dfbhd.exe	retail	STRCND_YRSSKBX
-dfbhd.exe	retail	STRKEYPRESS_ADVANCED
-dfbhd.exe	retail	STRKEYPRESS_NO
-dfbhd.exe	retail	STRKEYPRESS_RESTART
-dfbhd.exe	retail	STRKEYPRESS_SAVE
-dfbhd.exe	retail	STRKEYPRESS_YES
 dfbhd.exe	retail	STRLTEXT1
 dfbhd.exe	retail	STRLTEXT2
 dfbhd.exe	retail	STRLTEXT3
@@ -1202,7 +1162,6 @@ dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Terrain!!!: Player:%s
 dfbhd.exe	retail	Texsize workaround enabled\n
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	This Demo version has expired.
 dfbhd.exe	retail	TimeOfDay
 dfbhd.exe	retail	Train
 dfbhd.exe	retail	Tried to fire NULL wpn, %i
@@ -1212,9 +1171,6 @@ dfbhd.exe	retail	USEPARENTCOLOR
 dfbhd.exe	retail	USEPARENTROTATIONS
 dfbhd.exe	retail	USEPARENTSCALE
 dfbhd.exe	retail	Unable to find any valid display combinations\n
-dfbhd.exe	retail	Unable to load game strings
-dfbhd.exe	retail	Unable to load items.def
-dfbhd.exe	retail	Unable to load keyboard map strings
 dfbhd.exe	retail	Unable to load mission file "%s"!
 dfbhd.exe	retail	Unable to load mission file!
 dfbhd.exe	retail	Unable to load powerup.def
@@ -1264,7 +1220,6 @@ dfbhd.exe	retail	WEAPON_PITCHLOCKED
 dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
 dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
-dfbhd.exe	retail	Warning:  Your Windows Virtual Memory swap file is less than the minimum recommended size of 140Mb\r\nYou may have to reduce video detail settings in the game in order to play the game.\r\nPlease refer to the README.TXT for more information.
 dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	Weapon not found
@@ -1273,7 +1228,6 @@ dfbhd.exe	retail	YAWANDPITCH
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
 dfbhd.exe	retail	_VIDTEST.TXT
-dfbhd.exe	retail	_devnova.txt
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
@@ -1303,7 +1257,6 @@ dfbhd.exe	retail	anim_def
 dfbhd.exe	retail	animcal
 dfbhd.exe	retail	arm_age
 dfbhd.exe	retail	armor
-dfbhd.exe	retail	assets.cd
 dfbhd.exe	retail	atrm1a
 dfbhd.exe	retail	atrm1a
 dfbhd.exe	retail	atrm1a
@@ -1404,7 +1357,6 @@ dfbhd.exe	retail	disk_function
 dfbhd.exe	retail	door_dir
 dfbhd.exe	retail	door_type
 dfbhd.exe	retail	drive_skill
-dfbhd.exe	retail	earlyerr.txt
 dfbhd.exe	retail	effect
 dfbhd.exe	retail	effectdef
 dfbhd.exe	retail	effects_table
@@ -1456,8 +1408,6 @@ dfbhd.exe	retail	fp_Opt%1d
 dfbhd.exe	retail	fp_accept
 dfbhd.exe	retail	frndlyTrcrID
 dfbhd.exe	retail	fx table loaded
-dfbhd.exe	retail	gameerr.bin
-dfbhd.exe	retail	gametext.bin
 dfbhd.exe	retail	gfx already loaded
 dfbhd.exe	retail	gfx1_sa
 dfbhd.exe	retail	gfx1_sb
@@ -1481,7 +1431,6 @@ dfbhd.exe	retail	heat_det_range
 dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
 dfbhd.exe	retail	hmetal
-dfbhd.exe	retail	hparmdta.csv
 dfbhd.exe	retail	hud_mission
 dfbhd.exe	retail	hudclipgfx
 dfbhd.exe	retail	hudicon
@@ -1498,8 +1447,6 @@ dfbhd.exe	retail	ignore
 dfbhd.exe	retail	ignoredmg
 dfbhd.exe	retail	impact_AI_damage
 dfbhd.exe	retail	impact_damage
-dfbhd.exe	retail	import APIClient.dll GetActiveCover
-dfbhd.exe	retail	import APIClient.dll InitDll
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetCookieBufferData
@@ -1531,8 +1478,6 @@ dfbhd.exe	retail	interrupt_sound_id
 dfbhd.exe	retail	interrupt_sound_id2
 dfbhd.exe	retail	invalid action
 dfbhd.exe	retail	item points: #%ld
-dfbhd.exe	retail	items.def
-dfbhd.exe	retail	keyhelp.bin
 dfbhd.exe	retail	kz_AI_damage
 dfbhd.exe	retail	kz_damage
 dfbhd.exe	retail	kz_maxradius
@@ -1847,11 +1792,7 @@ dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	0gropQE
-dfbhd.exe	ours	0pwppIE
-dfbhd.exe	ours	crng@HE
-dfbhd.exe	ours	crng@HE
-dfbhd.exe	ours	enobpQE
-dfbhd.exe	ours	npwepEE
-dfbhd.exe	ours	rcrt@HE
-dfbhd.exe	ours	tsfb`PE
+dfbhd.exe	ours	hcmc@IP
+dfbhd.exe	ours	mciaPIP
+dfbhd.exe	ours	mdnl@<H
+dfbhd.exe	ours	pewep3H

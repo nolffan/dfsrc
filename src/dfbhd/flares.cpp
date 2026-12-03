@@ -9,7 +9,38 @@
 
 extern "C" {
 int DropHeight(VECTOR *pos, OBJECT *obj, int *out, int c);     // 0x472290
+short PackInt(int v);                                        // 0x432a20 (netmsg.cpp)
+int UnpackInt(short v);                                      // 0x432a70 (netmsg.cpp)
+int VehicleIO(struct OBJIO *io);                             // 0x44bab0
 }
+
+// The save and the load of the state of an object (bms.cpp's OBJIO).
+struct OBJIO {
+    int unknown00;
+    int unknown04;
+    char *end;                                  // +0x08
+    char *p;                                    // +0x0c
+    OBJECT *obj;                                // +0x10
+    int op;                                     // +0x14, 1: save, 2: load
+    int kind;                                   // +0x18
+};
+// A value of the type T from the stream of io.
+#define IOREAD(io, T) (*(T *)(((io)->p += sizeof(T)) - sizeof(T)))
+// The value v of the type T to the stream of io, if it has the room.
+#define IOWRITE(io, T, v) { (io)->p += sizeof(T); if ((io)->p < (io)->end) ((T *)(io)->p)[-1] = (v); }
+// A position packed into 16 bits (PackInt is called also without room).
+#define IOPACK(io, v) { if (((io)->p += 2) >= (io)->end) PackInt(v); else ((short *)(io)->p)[-1] = PackInt(v); }
+
+// The places that the packed positions are relative to (client.h,
+// server.h).
+struct CLIENTCOUNTS {
+    int a, b, c;
+};
+struct SVRCOUNTS {
+    int a, b, c;
+};
+extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0 (dcb.cpp)
+extern SVRCOUNTS g_ServerCounts;                             // 0x9e06a8 (serverlog.cpp)
 
 
 // 0x44b6a0: near: retail reads the kind of the definition again for the
@@ -137,6 +168,128 @@ void UpdateVehMsgs(void)
             m++;
         } while (i < g_VehQueue.count);
     }
+}
+
+// 0x44bab0: the save and the load of the state of a vehicle (the fourth
+// function of its object type): its target (1), its place, its speed and
+// its states (11), or its position only (12). The save writes the VEHAI
+// fields +0x1dc and +0x1e0, the load sets +0x1f4 and +0x1f8.
+// near: retail keeps ai of the load in the home slot of io.
+int VehicleIO(OBJIO *io)
+{
+    OBJECT *obj = io->obj;
+    int n;
+    int c1, c2, c3, c4;
+    PLACE pl;
+    VECTOR v;
+    int vx, vy, vz;
+
+    switch (io->op) {
+    case 1: {
+        VEHAI *ai = VEHAI_OF(obj);
+
+        if (!ai)
+            return -1;
+        if (obj->flags & 4)
+            return -1;
+        switch (io->kind) {
+        case 1:
+            IOWRITE(io, int, ai->target ? ai->target - g_Objects : -1);
+            break;
+        case 11:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            IOWRITE(io, char, (unsigned int)obj->yaw >> 24);
+            IOWRITE(io, char, (unsigned int)obj->pitch >> 24);
+            IOWRITE(io, char, (unsigned int)obj->roll >> 24);
+            IOPACK(io, obj->vel.x);
+            IOPACK(io, obj->vel.y);
+            IOPACK(io, obj->vel.z);
+            IOWRITE(io, char, (unsigned int)OBJ_FIELD(ai, int, 0x1dc) >> 24);
+            IOWRITE(io, char, (unsigned int)OBJ_FIELD(ai, int, 0x1e0) >> 24);
+            IOWRITE(io, char, (char)ai->laststate);
+            IOWRITE(io, char, (char)ai->state);
+            break;
+        case 12:
+            IOPACK(io, obj->pos.x - g_ServerCounts.a);
+            IOPACK(io, obj->pos.y - g_ServerCounts.b);
+            IOPACK(io, obj->pos.z - g_ServerCounts.c);
+            break;
+        default:
+            return -1;
+        }
+        break;
+    }
+    case 2: {
+        VEHAI *ai = VEHAI_OF(obj);
+
+        switch (io->kind) {
+        case 1:
+            n = IOREAD(io, int);
+            if (ai) {
+                if (n == -1) {
+                    ai->target = 0;
+                    if (obj->info)
+                        obj->info->target = 0;
+                } else {
+                    ai->target = &g_Objects[n];
+                    if (obj->info)
+                        obj->info->target = ai->target;
+                }
+            }
+            break;
+        case 11:
+            pl.pos.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            pl.pos.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            pl.pos.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            pl.angle.x = IOREAD(io, char) << 24;
+            pl.angle.y = IOREAD(io, char) << 24;
+            pl.angle.z = IOREAD(io, char) << 24;
+            vx = UnpackInt(IOREAD(io, short));
+            vy = UnpackInt(IOREAD(io, short));
+            vz = UnpackInt(IOREAD(io, short));
+            c1 = IOREAD(io, char) << 24;
+            c2 = IOREAD(io, char) << 24;
+            c3 = IOREAD(io, char);
+            c4 = IOREAD(io, char);
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                if (ai) {
+                    ai->place = pl;
+                    OBJ_FIELD(ai, int, 0x1f4) = c1;
+                    OBJ_FIELD(ai, int, 0x1f8) = c2;
+                    ai->laststate = c3;
+                    ai->state = c4;
+                } else {
+                    obj->place = pl;
+                }
+                obj->vel.z = vz;
+                obj->vel.x = vx;
+                obj->vel.y = vy;
+            }
+            break;
+        case 12:
+            v.x = UnpackInt(IOREAD(io, short)) + g_ClientCounts.a;
+            v.y = UnpackInt(IOREAD(io, short)) + g_ClientCounts.b;
+            v.z = UnpackInt(IOREAD(io, short)) + g_ClientCounts.c;
+            if (!(obj->flags & 4)) {
+                obj->flags &= ~2;
+                if (ai)
+                    ai->place.pos = v;
+                else
+                    obj->pos = v;
+            }
+            break;
+        default:
+            return -1;
+        }
+        break;
+    }
+    default:
+        return -1;
+    }
+    return 0;
 }
 
 // 0x44c0f0: a vehicle fires its flares (FLARE; GROUND_FLARE for the

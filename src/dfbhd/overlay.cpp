@@ -18,6 +18,7 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern MSGBUF g_Msg;                                         // 0x71e0b8 (clientmsg.cpp)
 
 CHATLINE g_ChatHist[16];                                     // 0x8723b8
+char g_AskHist[5][100];                                      // 0x879818, the last answers
 ASK g_Ask;                                                   // 0x879a0c
 unsigned int g_LastChat;                                     // 0x879b50
 
@@ -32,8 +33,7 @@ int g_HeldCmds[768];                                         // 0x8727f8 (pilot.
 int g_NumJoyCmds;                                            // 0x8737fc, after g_Cmds (pilot.h: C linkage)
 FADELINE g_FadeLines1[4];                                    // 0x875f88 (hud.h; hudmisc.cpp)
 FADELINE g_FadeLines2[4];                                    // 0x87738c
-// The size is not known: the next address that the code uses is 0x878d00.
-int g_ActiveCmds[59];                                        // 0x878c14, after g_Cmds2 (player.cpp)
+int g_ActiveCmds[768];                                        // 0x878c14, after g_Cmds2 (player.cpp)
 
 int g_KeyFrame;                                              // 0x87a7bc, the frame of the last key times
 // The keys of the overlays (OverlayKey).
@@ -55,6 +55,13 @@ extern int g_OverlayMode;                                    // 0x7c6568
 extern int g_7c656c;                                         // 0x7c656c, the page of the list
 extern int g_ShowHelp;                                       // 0x9f36b4
 extern int g_Replay;                                         // 0x9f2190
+extern int g_9f20f8;                                         // 0x9f20f8 (links.cpp)
+extern int g_9f2100;                                         // 0x9f2100 (links.cpp)
+extern int g_9f2108;                                         // 0x9f2108 (links.cpp: not defined yet)
+extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
+extern char g_ChatMacros[10][0x28];                          // 0x9f22d8, the texts of the keys F1..F10 (not defined yet)
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+extern "C" int SaveGame(int slot, int unknown);                         // 0x43c170 (savegame.cpp)
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 
 extern "C" {
@@ -70,8 +77,10 @@ int NumMarks(void);                                          // 0x441bf0 (dlgite
 int GetMark(int n);                                          // 0x441c00 (dlgitems.cpp)
 void Toggle9dda38(void);                                     // 0x4ac940 (psp.cpp)
 void BriefingPage(int d);                                    // 0x51b240 (scores.cpp)
-void Unknown4638e0(char ch, int ev);                         // 0x4638e0
+void AskKey(char ch, int ev);                                // 0x4638e0
 void MouseCommands(int target);                              // 0x45fdf0 (pilot.cpp)
+void PlayerKeyEvent(int event, int arg);                     // 0x489b00 (player.cpp)
+void ClipCursorToMenu(void);                                 // 0x4628b0
 void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
 }
 
@@ -205,6 +214,100 @@ void AskText(char *title, char *text, ASKFN fn, int max)
         g_Ask.fn = fn;
         g_Ask.active = 1;
     }
+}
+
+// 0x462360: starts the commands: the handler of the mouse, the axes, the
+// logs and the queues; the lists of the commands that keys hold
+// (g_HeldCmds), of the active commands and of the joystick commands, first
+// those with a second key, then the others; the keys of the questions.
+// near: in the loops of the active and joystick commands, retail loads the
+// two operands of the `or` (`and`) in the other order (the induction pointer
+// of the active commands is at key2).
+void InitCommands(void)
+{
+    char *s;
+    int i;
+
+    g_CmdMode = 0;
+    mouse_SetHandler((MOUSEHANDLER)PlayerKeyEvent);
+    g_KeyFrame = g_Frame;
+    g_AxisMask = 0xff000;
+    if (!g_9f20f8)
+        g_AxisMask = 0xfb000;
+    if (!g_9f2100)
+        g_AxisMask ^= 0x8000;
+    ClipCursorToMenu();
+    memset(g_TextLogs[0].lines, 0, sizeof(g_TextLogs[0].lines));
+    g_TextLogs[0].count = 0;
+    memset(g_TextLogs[1].lines, 0, sizeof(g_TextLogs[1].lines));
+    g_TextLogs[1].count = 0;
+    memset(g_TextLogs[2].lines, 0, sizeof(g_TextLogs[2].lines));
+    g_TextLogs[2].count = 0;
+    memset(g_TextLogs[3].lines, 0, sizeof(g_TextLogs[3].lines));
+    g_TextLogs[3].count = 0;
+    ResetCommands();
+    g_LastChat = g_Time7c72c8;
+    memset(g_HeldCmds, 0, sizeof(g_HeldCmds));
+    memset(g_ActiveCmds, 0, sizeof(g_ActiveCmds));
+    memset(g_JoyCmds, 0, 768 * sizeof(int));
+    g_NumHeldCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].flags & 4)
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4 | g_KeyCmdDefs[i].button2))
+            g_HeldCmds[g_NumHeldCmds++] = i;
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].flags & 4)
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4 | g_KeyCmdDefs[i].button2))
+            g_HeldCmds[g_NumHeldCmds++] = i;
+    }
+    g_NumActiveCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
+            g_ActiveCmds[g_NumActiveCmds++] = i;
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
+            g_ActiveCmds[g_NumActiveCmds++] = i;
+    }
+    g_NumJoyCmds = 0;
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && ((g_KeyCmdDefs[i].flags & g_AxisMask) | g_KeyCmdDefs[i].button)
+            && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].button2)) {
+            if (g_9f2108 || g_KeyCmdDefs[i].button < 0x81 || g_KeyCmdDefs[i].button > 0x84)
+                g_JoyCmds[g_NumJoyCmds++] = i;
+        }
+    }
+    for (i = 0; i < 768; i++) {
+        if (g_KeyCmdDefs[i].id && ((g_KeyCmdDefs[i].flags & g_AxisMask) | g_KeyCmdDefs[i].button)
+            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].button2)) {
+            if (g_9f2108 || g_KeyCmdDefs[i].button < 0x81 || g_KeyCmdDefs[i].button > 0x84)
+                g_JoyCmds[g_NumJoyCmds++] = i;
+        }
+    }
+    memset(g_ChatHist, 0, sizeof(g_ChatHist));
+    g_KeyOvr0 = 'Y';
+    g_KeyOvr1 = 'N';
+    g_KeyOvr2 = 'R';
+    g_KeyOvr3 = 'A';
+    g_KeyOvr4 = 'S';
+    s = MenuText("KeyPress", "STRKEYPRESS_YES");
+    if (*s)
+        g_KeyOvr0 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_NO");
+    if (*s)
+        g_KeyOvr1 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_RESTART");
+    if (*s)
+        g_KeyOvr2 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_ADVANCED");
+    if (*s)
+        g_KeyOvr3 = *s;
+    s = MenuText("KeyPress", "STRKEYPRESS_SAVE");
+    if (*s)
+        g_KeyOvr4 = *s;
 }
 
 // 0x462790: puts each command of the keyboard at the index of its id.
@@ -761,7 +864,7 @@ extern "C" void KeyCommands(int target)
                 }
             }
         } else {
-            Unknown4638e0(((KEYEVENT *)&ev)->ch, ev);
+            AskKey(((KEYEVENT *)&ev)->ch, ev);
         }
 next:
         ;
@@ -782,6 +885,148 @@ void TickTextLogs(void)
             g_TextLogs[1].lines[i].time--;
         if (g_TextLogs[3].lines[i].time)
             g_TextLogs[3].lines[i].time--;
+    }
+}
+
+// The end of a question.
+#define ASKRESET() \
+    g_Ask.active = 0; \
+    g_Ask.fn = 0; \
+    g_Ask.unknown04 = 0; \
+    g_Ask.title[0] = 0; \
+    g_Ask.text[0] = 0; \
+    g_Ask.max = 100; \
+    g_Ask.hist = -1
+
+// 0x4638e0: a key of the question: a character, the backspace, the return
+// (the answer goes to the function of the question, or is the name of a
+// save in the mode 3, and to the history) or the escape; in the mode 1 the
+// arrows give the last answers and F1..F10 the texts of the keys.
+// near: retail has an epilogue of its own at more returns (28 bytes).
+void AskKey(char ch, int ev)
+{
+    int n;
+    int i;
+
+    if (!g_Ask.active)
+        return;
+    if (g_Ask.active == 1) {
+        n = strlen(g_Ask.text);
+        switch (ch) {
+        case 0:
+            switch ((char)ev) {
+            case 0x70:
+                strcpy(g_Ask.text, g_ChatMacros[0]);
+                return;
+            case 0x71:
+                strcpy(g_Ask.text, g_ChatMacros[1]);
+                return;
+            case 0x72:
+                strcpy(g_Ask.text, g_ChatMacros[2]);
+                return;
+            case 0x73:
+                strcpy(g_Ask.text, g_ChatMacros[3]);
+                return;
+            case 0x74:
+                strcpy(g_Ask.text, g_ChatMacros[4]);
+                return;
+            case 0x75:
+                strcpy(g_Ask.text, g_ChatMacros[5]);
+                return;
+            case 0x76:
+                strcpy(g_Ask.text, g_ChatMacros[6]);
+                return;
+            case 0x77:
+                strcpy(g_Ask.text, g_ChatMacros[7]);
+                return;
+            case 0x78:
+                strcpy(g_Ask.text, g_ChatMacros[8]);
+                return;
+            case 0x79:
+                strcpy(g_Ask.text, g_ChatMacros[9]);
+                return;
+            case 0x26:
+                strcpy(g_Ask.text, g_Ask.last);
+                return;
+            case 0x28:
+                if (++g_Ask.hist > 4)
+                    g_Ask.hist = 0;
+                strcpy(g_Ask.text, g_AskHist[g_Ask.hist]);
+                return;
+            }
+            break;
+        case 8:
+            if (n)
+                g_Ask.text[n - 1] = 0;
+            break;
+        case 13:
+            g_Ask.active = 0;
+            for (i = 0; i < 5; i++)
+                if (!_stricmp(g_AskHist[i], g_Ask.text))
+                    break;
+            if (i >= 5) {
+                for (i = 4; i > 0; i--)
+                    strcpy(g_AskHist[i], g_AskHist[i - 1]);
+                strcpy(g_AskHist[0], g_Ask.text);
+            }
+            strcpy(g_Ask.last, g_Ask.text);
+            g_Ask.fn(g_Ask.text);
+            ASKRESET();
+            return;
+        case 27:
+            g_Ask.fn(0);
+            ASKRESET();
+            return;
+        default:
+            if (n < g_Ask.max) {
+                g_Ask.text[n] = ch;
+                g_Ask.text[n + 1] = 0;
+                return;
+            }
+            break;
+        }
+    } else if (g_Ask.active == 2) {
+    } else if (g_Ask.active == 3) {
+        n = strlen(g_Ask.text);
+        if (ch == 8) {
+            if (n)
+                g_Ask.text[n - 1] = 0;
+        } else if (ch == 13) {
+            g_Ask.active = 0;
+            for (i = 0; i < 5; i++)
+                if (!_stricmp(g_AskHist[i], g_Ask.text))
+                    break;
+            if (i >= 5) {
+                for (i = 4; i > 0; i--)
+                    strcpy(g_AskHist[i], g_AskHist[i - 1]);
+                strcpy(g_AskHist[0], g_Ask.text);
+            }
+            strcpy(g_Ask.last, g_Ask.text);
+            SaveGame(g_Ask.slot, (int)g_Ask.text);
+            g_Ask.active = 0;
+            g_Ask.fn = 0;
+            g_Ask.unknown04 = 0;
+            g_Unknown7c72c0 = 0;
+            g_Unknown7c72bc = 0;
+            g_Ask.title[0] = 0;
+            g_Ask.text[0] = 0;
+            g_Ask.max = 100;
+            g_Ask.hist = -1;
+        } else if (ch == 27) {
+            g_Ask.fn(0);
+            g_Ask.active = 0;
+            g_Ask.fn = 0;
+            g_Ask.unknown04 = 0;
+            g_Unknown7c72c0 = 0;
+            g_Unknown7c72bc = 0;
+            g_Ask.title[0] = 0;
+            g_Ask.text[0] = 0;
+            g_Ask.max = 100;
+            g_Ask.hist = -1;
+        } else if (n < g_Ask.max) {
+            g_Ask.text[n] = ch;
+            g_Ask.text[n + 1] = 0;
+        }
     }
 }
 

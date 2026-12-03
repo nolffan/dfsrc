@@ -62,6 +62,7 @@ void BreakUpdate(OBJECT *obj, int event, int arg);           // 0x468260
 void LoadPointModels(OBJECT *obj);                           // 0x468380
 void Hook468460(int a, int b, int c, int d);                 // 0x468460
 void Hook468480(int a, int b);                               // 0x468480
+int RayObjects(OBJECT *objs, int n, HITRAY *ray);           // 0x4684a0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0
 int ObjectsVisible(OBJECT *a, OBJECT *b);                    // 0x468de0
 int LoadPffs(char *dir);                                     // 0x468e20

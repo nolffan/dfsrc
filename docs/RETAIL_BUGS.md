@@ -502,6 +502,10 @@ Sources: `src/dfbhd/`.
   `int` of the soldier (+0x74) with 0x7fffffff (`jle`): it is never
   greater, thus the check never kills or kicks a player (JUMP).
 
+* `GameStart` (0x46a160, `main.cpp`): each of the three messages of
+  `earlyerr.txt` (the errors before the texts of the game are loaded)
+  opens the file and does not close it.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

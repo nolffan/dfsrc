@@ -361,6 +361,198 @@ void RunTriggers4(void)
     }
 }
 
+#include "session.h"
+extern struct SCRIPTSTATE g_ScriptState;                     // 0x9d84c0 (script.cpp)
+extern GROUPSTATE g_Groups[64];                              // 0x714430 (items.cpp)
+extern int g_bf01c8;                                         // 0xbf01c8 (not defined yet)
+extern int g_817644;                                         // 0x817644 (farp.cpp)
+int RadioActive(void);                                       // 0x443770 (radiomsg.cpp)
+int ObjectInArea(struct AREACOND *c);                        // 0x441250 (dlgitems.cpp)
+extern "C" {
+int GroupInArea(struct AREATEST *t);                         // 0x43cfc0 (savegame.cpp)
+int GroupCarries(int group, int carried);                    // 0x43d0e0 (savegame.cpp)
+int OutTime(void);                                           // 0x43cfb0 (savegame.cpp)
+int SatchelInArea(int *args);                                // 0x4d5590 (landmine.cpp)
+}
+
+// The bit b of the row i of a table of bits.
+#define TESTBIT(a, i, b) (((a)[i][(b) >> 5] & (1 << ((b) & 31))) != 0)
+// A key of the control (g_ControlKeys) that the trigger takes.
+inline int CtrlKey(unsigned int m)
+{
+    if (g_ControlKeys & m) {
+        g_80dac8 ^= m;
+        return 1;
+    }
+    return 0;
+}
+
+// 0x4450d0: a condition of a trigger (its kind +0x04 and its test +0x08):
+// the bits of the events of the groups (1) and the objects (2), a
+// trigger that fired (3), a variable of the script (4), the phase (5),
+// the game (6) and the keys and the other states (7).
+// near: retail shares the mask of the keys 0x20 and 0x21 (8 bytes).
+int TestCond(TRIGACTION *c)
+{
+    TRIGGER *t;
+
+    switch (c->type) {
+    case 1:
+        switch (c->arg) {
+        case 1:
+            return TESTBIT(g_TrigBits80dad0, c->unknown0c, c->unknown10);
+        case 2:
+            return TESTBIT(g_TrigBits80d0c8, c->unknown0c, c->unknown10);
+        case 13:
+            return TESTBIT(g_TrigBits816cd8, c->unknown0c, c->unknown10);
+        case 3:
+            return g_Groups[c->unknown0c].state == 2;
+        case 14:
+            return g_Groups[c->unknown0c].state == 1;
+        case 4:
+            if (g_Groups[c->unknown0c].alive <= 0)
+                return 1;
+            break;
+        case 5:
+            if (g_Groups[c->unknown0c].alive > 0)
+                return 1;
+            break;
+        case 6:
+            return c->unknown10 <= g_Groups[c->unknown0c].count - g_Groups[c->unknown0c].alive;
+        case 7:
+            return (g_PathNodeBits[c->unknown0c * 0x80 + c->unknown10] & (1 << c->unknown14)) != 0;
+        case 9:
+            return g_Groups[c->unknown0c].count == g_Groups[c->unknown0c].alive;
+        case 10:
+            return GroupInArea((struct AREATEST *)c);
+        case 11:
+            return GroupCarries(c->unknown0c, c->unknown10);
+        case 12:
+            return c->unknown10 <= g_Groups[c->unknown0c].alive;
+        case 16:
+            return TESTBIT(g_TrigBits816ed8, c->unknown10, c->unknown0c);
+        case 15:
+            return TESTBIT(g_TrigBits80dcd0, c->unknown10, c->unknown0c);
+        case 17:
+            return TESTBIT(g_TrigBits7fc4c8, c->unknown10, c->unknown0c);
+        }
+        break;
+    case 2:
+        switch (c->arg) {
+        case 16:
+            return TESTBIT(g_TrigBits7fbcc4, c->unknown0c, c->unknown10);
+        case 15:
+            return TESTBIT(g_TrigBits80c8c8, c->unknown0c, c->unknown10);
+        case 17:
+            return TESTBIT(g_TrigBits80e0d4, c->unknown0c, c->unknown10);
+        case 3:
+            return HasAIState(c->unknown0c, 2);
+        case 14:
+            return HasAIState(c->unknown0c, 1);
+        case 4:
+            return IsAlive(c->unknown0c) == 0;
+        case 5:
+            return IsAlive(c->unknown0c);
+        case 6:
+            return DamageAtLeast(c->unknown0c, c->unknown10);
+        case 7:
+            return (g_PathScriptBits[c->unknown0c * 0x80 + c->unknown10] & (1 << c->unknown14)) != 0;
+        case 9:
+            return FullHealth(c->unknown0c);
+        case 10:
+            return ObjectInArea((struct AREACOND *)c);
+        case 11:
+            return IsHeldByGroup(c->unknown0c, c->unknown10);
+        case 12:
+            return HealthAtLeast(c->unknown0c, c->unknown10);
+        case 1:
+            return TESTBIT(g_TrigBits80d2c8, c->unknown0c, c->unknown10);
+        case 2:
+            return TESTBIT(g_TrigBits80d6c8, c->unknown0c, c->unknown10);
+        case 13:
+            return TESTBIT(g_TrigBits80e8d8, c->unknown0c, c->unknown10);
+        }
+        break;
+    case 3:
+        t = &g_Triggers[c->unknown0c];
+        if (t->fired && !t->wait)
+            return 1;
+        break;
+    case 4:
+        switch (c->arg) {
+        case 1:
+            return ((int *)&g_ScriptState)[c->unknown0c] == c->unknown10;
+        case 2:
+            return ((int *)&g_ScriptState)[c->unknown0c] < c->unknown10;
+        case 3:
+            return c->unknown10 < ((int *)&g_ScriptState)[c->unknown0c];
+        case 4:
+            return ((int *)&g_ScriptState)[c->unknown0c] <= c->unknown10;
+        case 5:
+            return c->unknown10 <= ((int *)&g_ScriptState)[c->unknown0c];
+        }
+        break;
+    case 5:
+        return g_626008;
+    case 6:
+        switch (c->arg) {
+        case 2:
+        case 3:
+            return RadioActive();
+        case 1:
+            if (!g_Multiplayer)
+                return (unsigned char)~g_GameFlags >> 5 & 1;
+            break;
+        }
+        break;
+    case 7:
+        switch (c->arg) {
+        case 0x12:
+            return OBJ_FIELD(g_PlayerState.player->info, int, 0x34) & 0x200;
+        case 0x13:
+            return CtrlKey(0x4000000);
+        case 0x25:
+            return SatchelInArea((int *)c);
+        case 0x15:
+            return CtrlKey(0x10000000);
+        case 0x14:
+            return CtrlKey(0x8000000);
+        case 0x16:
+            return CtrlKey(0x400);
+        case 0x17:
+            return CtrlKey(0x800);
+        case 0x18:
+            return CtrlKey(0x1000);
+        case 0x19:
+            return CtrlKey(0x2000);
+        case 0x1a:
+            return ~g_bf01c8 & 1;
+        case 0x1b:
+            return g_bf01c8 & 1;
+        case 0x1c:
+            return CtrlKey(0x20000000);
+        case 0x1d:
+            return CtrlKey(0x4000);
+        case 0x1e:
+            return CtrlKey(0x8000);
+        case 0x1f:
+            return g_817644;
+        case 0x20:
+            return CtrlKey(1 << c->unknown0c);
+        case 0x21:
+            return CtrlKey(1 << (c->unknown0c + 15));
+        case 0x22:
+            return DialogQueued(c->unknown0c) == 0;
+        case 0x23:
+            return DialogDone(c->unknown0c);
+        case 0x24:
+            return c->unknown0c <= OutTime();
+        }
+        break;
+    }
+    return 0;
+}
+
 // 0x4458f0
 void GetTrigValues4458f0(int *a, int *b)
 {

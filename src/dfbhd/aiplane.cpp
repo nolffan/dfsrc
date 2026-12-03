@@ -28,7 +28,7 @@ extern "C" {
 void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)
 void Nop44dbe0(void);                                        // 0x44dbe0 (one copy of many empty functions)
 void Unknown44ea90(void);                                    // 0x44ea90 (attach.cpp)
-void Unknown450070(void);                                    // 0x450070 (attach.cpp)
+void VehicleFollowLink(OBJECT *obj);                         // 0x450070 (attach.cpp)
 void Unknown450630(void);                                    // 0x450630 (attach.cpp)
 void Unknown4523c0(void);                                    // 0x4523c0 (guns.cpp)
 void VehHunt(void);                                          // 0x4539d0 (guns.cpp)
@@ -104,7 +104,7 @@ VEHSTATE g_VehStates[25] = {                                 // 0x626388
     { VS_ENTER(VehicleHit), VS_UPDATE(VehicleFall), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand450c20) },
     { VS_ENTER(VehicleMode40), VS_UPDATE(VehicleDead), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand450dd0) },
     { VS_ENTER(VehicleDestroyed), VS_UPDATE(dplay_Nop), VS_LEAVE(dplay_Nop), VS_MSG(TerrainRay) },
-    { VS_ENTER(VehicleMode10c), VS_UPDATE(Unknown450070), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand450870) },
+    { VS_ENTER(VehicleMode10c), VS_UPDATE(VehicleFollowLink), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand450870) },
     { VS_ENTER(SetAIMode10), VS_UPDATE(VehHunt), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand453c90) },
     { VS_ENTER(VehicleHit1), VS_UPDATE(Unknown4523c0), VS_LEAVE(ClearAI314), VS_MSG(VehicleCommand453c90) },
     { VS_ENTER(HeliHit), VS_UPDATE(HeliTurn), VS_LEAVE(dplay_Nop), VS_MSG(VehicleCommand453c90) },

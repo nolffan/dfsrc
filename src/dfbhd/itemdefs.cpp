@@ -54,14 +54,14 @@ void HeliEvent(void);                                    // 0x4338c0 (airweapons
 void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
-void Unknown44bab0(void);                                    // 0x44bab0 (flares.cpp)
+int VehicleIO(struct OBJIO *io);                             // 0x44bab0 (flares.cpp)
 void Unknown455050(void);                                    // 0x455050 (explode.cpp)
 void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
 void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
 void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
-void Unknown456d60(void);                                    // 0x456d60 (explode.cpp)
-void Unknown458470(void);                                    // 0x458470 (explode.cpp)
-void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
+void FlyUpdate(OBJECT *obj);                               // 0x456d60 (explode.cpp)
+void HeliUpdate(OBJECT *obj);                                // 0x458470 (explode.cpp)
+void DrawSway(GMODEL *model, int unused, OBJECT *obj);       // 0x467d70 (main.cpp)
 void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
 void Unknown4d2a70(void);                                    // 0x4d2a70 (arty.cpp)
 void RoktIO(void);                                    // 0x4d35c0 (arty.cpp)
@@ -129,29 +129,29 @@ MODELFNS g_ItemModelFns[] = {                                // 0x63b190
     { 'chel', MDRAW(DrawHelicopter), MDRAW(VehicleLight), MMAT(GenericMatrices) },
     { 'cveh', MDRAW(DrawVehicle), MDRAW(ObjectLight2), MMAT(GenericMatrices) },
     { 'cpln', MDRAW(DrawTurretVehicle), MDRAW(TurretLight), MMAT(GenericMatrices) },
-    { 'tgrp', MDRAW(Unknown467d70), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
+    { 'tgrp', MDRAW(DrawSway), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
     { 'aicm', MDRAW(Unknown434830), MDRAW(VehicleGauges), MMAT(HeliMatrix) },
 };
 
 OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
     { "cmch", { OFN(HeliEvent), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
-    { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(VehicleIO) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
     { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
     { "stng", { OFN(MissileInit), OFN(StngInit), 0, OFN(RoktIO) } },
     { "hlfr", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
     { "arty", { OFN(MissileInit), OFN(ArtyInit), 0, OFN(RoktIO) } },
-    { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(Unknown44bab0) } },
-    { "ctrn", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(VehicleIO) } },
+    { "ctrn", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(VehicleIO) } },
     { "aflr", { OFN(dplay_Nop), OFN(AflrInit), 0, 0 } },
     { "gflr", { OFN(dplay_Nop), OFN(GflrInit), 0, 0 } },
 };
 
 OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "cmch", OFN(UpdateHeliView), OFN(UpdateHeliView) },
-    { "CHel", OFN(Unknown458470), 0 },
+    { "CHel", OFN(HeliUpdate), 0 },
     { "rokt", OFN(RoktThink), 0 },
     { "stng", OFN(Unknown4d22f0), 0 },
     { "hlfr", OFN(Unknown4d2a70), 0 },
@@ -160,7 +160,7 @@ OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "cbot", OFN(BoatUpdate), 0 },
     { "cbbt", OFN(RotorBoatUpdate), 0 },
     { "cjbt", OFN(JetBoatUpdate), 0 },
-    { "cpln", OFN(Unknown456d60), 0 },
+    { "cpln", OFN(FlyUpdate), 0 },
     { "ctrn", OFN(Call455050), 0 },
     { "aflr", OFN(RoundUpdate), 0 },
     { "gflr", OFN(RockInit), 0 },

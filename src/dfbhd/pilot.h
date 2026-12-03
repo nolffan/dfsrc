@@ -143,9 +143,11 @@ struct ASK {
     int unknown04;
     char text[100];                             // 0x879a14, the answer
     char title[100];                            // 0x879a78
-    char unknown0d0[0x134 - 0x0d0];
-    int active;                                 // 0x879b40
+    char last[100];                             // 0x879adc, the last answer
+    int active;                                 // 0x879b40, 1 a text, 3 the name of a save
     int max;                                    // 0x879b44
+    int hist;                                   // 0x879b48, the line of the history (-1)
+    int slot;                                   // 0x879b4c, the slot of the save
 };
 
 #include "gamefont.h"

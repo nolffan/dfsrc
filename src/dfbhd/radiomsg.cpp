@@ -2,6 +2,7 @@
 // (H_BHawkN, DltB086C.wav): the eight radio slots, their save and load.
 // Reconstructed for dfsrc from dfbhd.exe (0x443500..0x444960).
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +36,7 @@ int g_RadioActive;                                           // 0x7fbcc0
 
 void UpdateRadioMsg(RADIOMSG *m);                             // 0x4440e0
 
+extern int g_Frame;                                          // 0x9f374c
 extern OBJDEF *g_ObjDefs;                                        // 0x87a7c8, 0x7b8 bytes each
 
 // A position and a yaw, copied as one block.
@@ -57,6 +59,7 @@ void RadioConvoy(int id, int marker);                        // 0x443c20
 void RadioHeli(int id, int marker);                          // 0x443df0
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 int ScSSNWave(int *id, char *name, int *range);              // 0x495730
+void FreeObject(OBJECT *obj);                                // 0x4418b0 (dlgitems.cpp)
 }
 
 // 0x443510: empties the radio slots.
@@ -442,6 +445,255 @@ void RadioHeli(int id, int marker)
     }
     OBJ_FIELD(r->obj0, int, 0x118) = 30000;
     r->unknown24 = 0;
+}
+
+// The length of a difference of two places.
+inline int RadioDist(VECTOR *d)
+{
+    double z = d->z;
+    double y = d->y;
+    double x = d->x;
+
+    return (int)sqrt(x * x + y * y + z * z);
+}
+
+// The soldier on the rope sways with the time.
+inline void RadioSway(OBJECT *o)
+{
+    int s1, c1, s2, c2;
+    int a, b;
+    int x, y;
+
+    SinCos2(g_Frame << 26, &s1, &c1);
+    SinCos2(g_Frame << 22, &s2, &c2);
+    a = FixedMul22(c1, 0xfa4fa40);
+    b = FixedMul22(s1, 0xfa4fa40);
+    x = FixedMul22(c2, a);
+    y = FixedMul22(s2, b);
+    if (abs(x) > 0xaaaaaa0)
+        x = 0;
+    OBJ_FIELD(o, int, 0x18c) = x >> 3;
+    OBJ_FIELD(o, int, 0x198) = (x - y) >> 2;
+}
+
+// The two soldiers follow the leader (obj); obj is their leader.
+#define RADIOFOLLOW(s, leader) \
+    OBJ_FIELD((s)->info, int, 0x13c) = 0x7d; \
+    OBJ_FIELD((s)->info, int, 0x140) = (leader)->pathid; \
+    OBJ_FIELD((s)->info, OBJECT *, 0x134) = (leader); \
+    OBJ_FIELD((s)->info, char, 0x108) = 2
+
+// 0x4440e0: a step of a radio slot (unknown20 is the state): the
+// helicopter comes to the marker (4, 5), lands its soldiers by the rope
+// (6, 0: obj0 sways on the rope), they take the object (1, 2), the
+// helicopter goes away (3, 7) and is removed with them (8; 9 is free).
+// near: 24 bytes less than retail (not compared in detail: the image has
+// data in the code at 0x444141).
+void UpdateRadioMsg(RADIOMSG *m)
+{
+    VEHAI *ai;
+    OBJECT *o;
+    OBJECT *t;
+    int d1, d2;
+    int a;
+    int s, c;
+    VECTOR d;
+    VEHMSG msg;
+
+    ai = 0;
+    if (m->obj3)
+        ai = VEHAI_OF(m->obj3);
+    switch (m->unknown20) {
+    case 4:
+        if (ai) {
+            if (OBJ_FIELD(ai, int, 0x5c) && OBJ_FIELD(ai, int, 0x5c) < 0x280000) {
+                msg.type = 11;
+                msg.vehicle = ai - g_VehAIs;
+                msg.unknown04 = 0;
+                msg.unknown08 = 0;
+                msg.value = 20;
+                msg.unknown10 = 0;
+                QueueVehMsg(&msg);
+                m->unknown20 = 5;
+            }
+        }
+    case 5:
+        if (ai && OBJ_FIELD(ai, int, 0x5c) && OBJ_FIELD(ai, int, 0x5c) < 0x50000) {
+            ai->unknown38 = 3;
+            OBJ_FIELD(ai, VECTOR, 0x48) = m->pos;
+            OBJ_FIELD(ai, int, 0x54) = 0x140000;
+            msg.type = 11;
+            msg.vehicle = ai - g_VehAIs;
+            msg.unknown04 = 0;
+            msg.unknown08 = 0;
+            msg.value = 0;
+            msg.unknown10 = 0;
+            QueueVehMsg(&msg);
+            m->unknown20 = 6;
+        }
+        if (m->obj0)
+            RadioSway(m->obj0);
+        break;
+    case 6:
+        if (ai) {
+            d.x = m->obj0->pos.x - m->obj3->pos.x;
+            d.y = m->obj0->pos.y - m->obj3->pos.y;
+            a = 0x42000000 - (int)(atan2((double)d.y, (double)d.x) * -683565275.5764316);
+            m->unknown1c = a;
+            ai->unknown20c = a;
+            SinCos2(a, &s, &c);
+            OBJ_FIELD(ai, int, 0x48) = m->pos.x + FixedMul22(c, 0x1e0000);
+            OBJ_FIELD(ai, int, 0x4c) = m->pos.y + FixedMul22(s, 0x1e0000);
+            if (m->obj3->pos.z == OBJ_FIELD(m->obj3, int, 0x5c)) {
+                RADIOFOLLOW(m->obj1, m->obj0);
+                RADIOFOLLOW(m->obj2, m->obj1);
+                m->unknown20 = 0;
+                m->unknown28 = 0;
+                return;
+            }
+        }
+        break;
+    case 7:
+        if (ai) {
+            ai->unknown38 = 3;
+            if (m->obj3->pos.z < m->pos.z + 0x230000) {
+                OBJ_FIELD(ai, int, 0x50) = m->pos.z + 0x370000;
+                OBJ_FIELD(ai, int, 0x54) = 0x140000;
+                return;
+            }
+            OBJ_FIELD(ai, int, 0x48) = m->pos.x + 0x2580000;
+            OBJ_FIELD(ai, int, 0x50) = m->pos.z + 0x500000;
+            OBJ_FIELD(ai, int, 0x54) = 0x140000;
+            msg.type = 11;
+            msg.vehicle = ai - g_VehAIs;
+            msg.unknown04 = 0;
+            msg.unknown08 = 0;
+            msg.value = 120;
+            msg.unknown10 = 0;
+            QueueVehMsg(&msg);
+            OBJ_FIELD(ai, int, 0x5c) = 0;
+        }
+        m->unknown20 = 8;
+        return;
+    case 8:
+        if (!ai) {
+            if (m->obj0) {
+                FreeObject(m->obj0);
+                m->obj0 = 0;
+            }
+            if (m->obj1) {
+                FreeObject(m->obj1);
+                OBJ_FIELD(m->obj1, int, 0x298) = 0;
+                m->obj1 = 0;
+            }
+            if (m->obj2) {
+                FreeObject(m->obj2);
+                OBJ_FIELD(m->obj2, int, 0x298) = 0;
+                m->obj2 = 0;
+            }
+            m->unknown20 = 9;
+            return;
+        }
+        if (OBJ_FIELD(ai, int, 0x5c) && OBJ_FIELD(ai, int, 0x5c) < 0x1e0000) {
+            if (m->obj0) {
+                FreeObject(m->obj0);
+                m->obj0 = 0;
+            }
+            if (m->obj1) {
+                FreeObject(m->obj1);
+                OBJ_FIELD(m->obj1, int, 0x298) = 0;
+                m->obj1 = 0;
+            }
+            if (m->obj2) {
+                FreeObject(m->obj2);
+                OBJ_FIELD(m->obj2, int, 0x298) = 0;
+                m->obj2 = 0;
+            }
+            FreeObject(m->obj3);
+            OBJ_FIELD(m->obj3, int, 0x298) = 0;
+            m->obj3 = 0;
+            m->unknown20 = 9;
+            return;
+        }
+        break;
+    case 0:
+        o = m->obj0;
+        d.x = o->pos.x - m->obj1->pos.x;
+        d.y = o->pos.y - m->obj1->pos.y;
+        d.z = o->pos.z - m->obj1->pos.z;
+        d1 = RadioDist(&d);
+        RadioSway(o);
+        m->unknown24 = 1;
+        if (ai)
+            ai->unknown20c = m->unknown1c;
+        if (m->obj1->flags & 4)
+            m->unknown20 = 1;
+        if (d1 < 0x12000) {
+            m->unknown20 = 1;
+            m->unknown28 = 1;
+        }
+        if (m->unknown20 == 1) {
+            m->unknown2c = 0;
+            return;
+        }
+        break;
+    case 1:
+        if (!m->unknown2c) {
+            m->unknown2c = g_Frame + 0x136;
+            OBJ_FIELD(m->obj1->info, unsigned int, 0x34) |= 2;
+        }
+        if (ai)
+            ai->unknown20c = m->unknown1c;
+        if (g_Frame <= m->unknown2c)
+            return;
+        o = m->obj0;
+        if (m->unknown28 == 1) {
+            OBJ_FIELD(m->obj1, OBJECT *, 0x1ec) = m->obj1;
+            t = m->obj1;
+            OBJ_FIELD(o, OBJECT *, 0x1ec) = t;
+        } else if (m->unknown28 == 2) {
+            OBJ_FIELD(m->obj2, OBJECT *, 0x1ec) = m->obj2;
+            t = m->obj2;
+            OBJ_FIELD(o, OBJECT *, 0x1ec) = t;
+        }
+        if (m->obj1) {
+            RADIOFOLLOW(m->obj1, m->obj3);
+            OBJ_FIELD(m->obj1->info, unsigned int, 0x34) &= ~2;
+        }
+        if (m->obj2) {
+            RADIOFOLLOW(m->obj2, m->obj3);
+            OBJ_FIELD(m->obj2->info, unsigned int, 0x34) &= ~2;
+        }
+        m->unknown20 = 2;
+        return;
+    case 2:
+        if (!m->obj3) {
+            m->unknown20 = 3;
+            return;
+        }
+        if (ai)
+            ai->unknown20c = m->unknown1c;
+        d.x = m->obj3->pos.x - m->obj1->pos.x;
+        d.y = m->obj3->pos.y - m->obj1->pos.y;
+        d.z = m->obj3->pos.z - m->obj1->pos.z;
+        d1 = RadioDist(&d);
+        d.x = m->obj3->pos.x - m->obj2->pos.x;
+        d.y = m->obj3->pos.y - m->obj2->pos.y;
+        d.z = m->obj3->pos.z - m->obj2->pos.z;
+        d2 = RadioDist(&d);
+        if (d1 < 0x20000)
+            m->unknown20 = 3;
+        if (d2 < 0x20000 && (m->obj1->flags & 4))
+            m->unknown20 = 3;
+        if ((m->obj2->flags & 4) && (m->obj1->flags & 4)) {
+            m->unknown20 = 3;
+            return;
+        }
+        break;
+    case 3:
+        m->unknown20 = 7;
+        break;
+    }
 }
 
 // 0x444890: updates the radio slots and removes the free ones.
