@@ -558,6 +558,14 @@ Sources: `src/dfbhd/`.
   1). Thus the bays usually show no weapons, but the result depends on the
   stack.
 
+* `BlendBones` (0x417450, `bone.cpp`): when the time of a channel is
+  after its last key, the key pointer is NULL and the game reads the
+  rotation at address 0 and 0x10. For the points of the bones (flag 2), the
+  second frame of a point is always `numbones` of the first animation
+  after the first frame, also for the second animation. When both
+  animations have points, the blend reads the second point `numbones`
+  points after the local variable (stack data), not the local variable.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
