@@ -1037,7 +1037,7 @@ void DrawMsText(void);                                       // 0x5040d0
 void DrawFadeLines(void);                                    // 0x50ace0 (hudmisc.cpp)
 void FMatrixFrom(float *m, MATRIX *from);                    // 0x55d400 (fixmath.cpp)
 void SetWorldMatrix(D3DMATRIX *m);                           // 0x4fc0e0 (texcache.cpp)
-void Unknown5093e0(int x1, int y1, int x2, int y2, int a);   // 0x5093e0 (hudmisc.cpp)
+void DrawSpinMap(int x1, int y1, int x2, int y2, int back);  // 0x5093e0 (hudmisc.cpp)
 void DrawHitSectors(void);                                   // 0x5035f0
 void DrawCompassRose(int x1, int y1, int x2, int y2);        // 0x503400
 void DrawViewBox(int x1, int y1, int x2, int y2);            // 0x5091e0 (hudmisc.cpp)
@@ -1209,7 +1209,7 @@ int Unknown501fc0(void)
             SetWorldMatrix((D3DMATRIX *)m);
         }
         if ((!g_HudValue[7] || (g_HudValue[7] & 0x10)) && g_HudItemOn[18] && !g_Unknown9f36c0) {
-            Unknown5093e0(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3], 1);
+            DrawSpinMap(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3], 1);
             DrawHitSectors();
             DrawCompassRose(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
             DrawViewBox(g_HitBox[0], g_HitBox[1], g_HitBox[2], g_HitBox[3]);
