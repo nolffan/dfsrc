@@ -71,7 +71,7 @@ void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
 void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
 void BoneMatricesAt(FMATRIX *m, FMATRIX *f, GMODEL *model, int anim);
 void PointPlace(PLACE *out, OBJECT *obj, unsigned char point);
-void BoneMatrices(FMATRIX *m, OBJECT *obj, int a, int b, int c); // 0x484150
+void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c); // 0x484150
 void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0
 void VehicleEye(PLACE *out, int a, MATRIX *m, OBJECT *vehicle, void *cam, int b); // 0x4d3f30
 void FaceTo(OBJECT *obj, VECTOR *p);
@@ -3642,7 +3642,7 @@ void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firs
         return;
     }
     if (!firstperson && obj->model) {
-        BoneMatrices(fm, obj, (int)&root, 0, 0);
+        BoneMatrices(fm, obj, &root, 0, 0);
         MatrixFromF(m, &root);
         MatrixToPlace((MATRIX *)out, m);
         return;
@@ -4358,6 +4358,296 @@ int PlyrFn4(OBJIO *io)
         return -1;
     }
     return 0;
+}
+
+extern "C" {
+void BeforeOrg(OBJECT *obj);                                 // 0x48de10 (effects.cpp)
+void ComputeBones(void *s, float *out);                      // 0x418060 (animmap.c)
+void FIdentity(FMATRIX *m);                                  // 0x55d650 (fixmath.cpp)
+void FTranslation(FMATRIX *m, float x, float y, float z);    // 0x55d680 (fixmath.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+extern int g_Unknown60a928;                                  // 0x60a928 (an object of _text, not known)
+}
+extern WEAPONDEF g_WeaponDefs[];                             // 0xa05360 (weapon.cpp)
+extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
+
+// The pivot of the bone n of gm turned by the matrix of the bone (the
+// place of the output out, else a copy of base).
+#define BONEPOINT(out, n, dx, dy, dz) { \
+    char *bn = FIELD(gm, 0x14, char *) + (n) * 0x48; \
+    float vx = FIELD(bn, 0x1c, float) + (dx); \
+    float vy = FIELD(bn, 0x20, float) - (dy); \
+    float vz = FIELD(bn, 0x24, float) + (dz); \
+    neck.m[12] = vz * m[n].m[8] + vy * m[n].m[4] + vx * m[n].m[0] + m[n].m[12]; \
+    neck.m[13] = vz * m[n].m[9] + vy * m[n].m[5] + vx * m[n].m[1] + m[n].m[13]; \
+    neck.m[14] = vz * m[n].m[10] + vy * m[n].m[6] + vx * m[n].m[2] + m[n].m[14]; \
+    *(out) = neck; \
+}
+
+// 0x484150: the matrices m of the bones of the soldier obj (its animation
+// OBJECT+0x27c, then the bones of the body turned by the aim of the body
+// +0x60..+0x68, the lean +0x84, the hits +0x216, the parts that are gone
+// +0x104); the places of the head (a), of the bone 15 (b) and of the bone
+// 5 (c) when they are given. Without a model, only the places.
+// near: the order of the float stores and of the copies of the matrices.
+void BoneMatrices(FMATRIX *m, OBJECT *obj, FMATRIX *a, FMATRIX *b, FMATRIX *c)
+{
+    OBJINFO *info;
+    int inveh;
+    int crouch;
+    GMODEL *gm;
+    void *anim;
+    int n;
+    int i;
+    int yaw0, pitch0, roll0, roll1;
+    int sway;
+    int bob;
+    float f;
+    float *s;
+    FMATRIX *src;
+    char *bone;
+    int k;
+    float px, py, pz;
+    float x, y, z;
+    FMATRIX body;
+    FMATRIX lower;
+    FMATRIX neck;
+    FMATRIX legs;
+    FMATRIX tmp;
+    FMATRIX t;
+    FMATRIX hips;
+    FMATRIX spine;
+    FMATRIX arms;
+    FMATRIX feet;
+    FMATRIX root;
+    FMATRIX legl;
+    FMATRIX legr;
+    float bones[0x4e0];
+
+    inveh = (obj->attach && obj->health > 0) ? 1 : 0;
+    info = obj->info;
+    if (!obj->model) {
+        if (a)
+            FPlaceMatrix(a, &obj->place);
+        if (b)
+            FPlaceMatrix(b, &obj->place);
+        if (c)
+            FPlaceMatrix(c, &obj->place);
+        return;
+    }
+    if (inveh && !obj->attached->def)
+        inveh = 0;
+    crouch = FIELD(obj, 0x100, int) & 0x20;
+    if (info && (inveh || (info->flags & 2)))
+        crouch = 0;
+    BeforeOrg(obj);
+    gm = FIELD(obj->model, 0x90, GMODEL *);
+    anim = FIELD(obj, 0x27c, void *);
+    ComputeBones(anim, bones);
+    n = 0;
+    s = bones;
+    for (i = 0; i < FIELD(FIELD(anim, 0x40, char *), 0x14, int); i++, s += 16) {
+        m[i].m[0] = s[0];
+        m[i].m[1] = -s[4];
+        m[i].m[2] = -s[8];
+        m[i].m[4] = -s[1];
+        m[i].m[5] = s[5];
+        m[i].m[6] = s[9];
+        m[i].m[8] = -s[2];
+        m[i].m[9] = s[6];
+        m[i].m[10] = s[10];
+        m[i].m[12] = 0;
+        m[i].m[13] = 0;
+        m[i].m[14] = 0;
+        m[i].m[3] = 0;
+        n++;
+        m[i].m[7] = 0;
+        m[i].m[11] = 0;
+        m[i].m[15] = 1.0f;
+    }
+    yaw0 = obj->yaw;
+    pitch0 = obj->pitch;
+    roll0 = roll1 = obj->roll;
+    if (FIELD(obj, 0x164, int) == 0x5f || FIELD(obj, 0x164, int) == 0x60)
+        roll1 = 0;
+    obj->roll = (FIELD(obj, 0x84, int) >> 1) + FIELD(obj, 0x198, int);
+    if (g_SpeechObj2 == obj)
+        obj->pitch = (g_Unknown60a928 << 17) + pitch0;
+    FPlaceMatrix(&root, &obj->place);
+    obj->roll = roll1;
+    obj->pitch = FIELD(obj, 0x64, int);
+    obj->yaw = FIELD(obj, 0x60, int);
+    FPlaceMatrix(&body, &obj->place);
+    obj->yaw = FIELD(obj, 0x190, int);
+    FPlaceMatrix(&legl, &obj->place);
+    obj->yaw = FIELD(obj, 0x194, int);
+    FPlaceMatrix(&legr, &obj->place);
+    if (inveh) {
+        obj->yaw = FIELD(obj, 0x60, int) - ((yaw0 - FIELD(obj, 0x60, int)) >> 2);
+        obj->roll = FIELD(obj, 0x84, int) + roll1;
+        obj->pitch = (FIELD(obj, 0x68, int) >> 1) - ((pitch0 - FIELD(obj, 0x64, int)) >> 1) + FIELD(obj, 0x64, int);
+        FPlaceMatrix(&lower, &obj->place);
+        obj->yaw = FIELD(obj, 0x60, int) - ((yaw0 - FIELD(obj, 0x60, int)) >> 4);
+        obj->roll = (FIELD(obj, 0x84, int) >> 1) + roll1;
+        obj->pitch = (FIELD(obj, 0x68, int) >> 1) + FIELD(obj, 0x64, int);
+        FPlaceMatrix(&spine, &obj->place);
+        hips = body;
+        neck = lower;
+        legs = lower;
+        arms = lower;
+        feet = root;
+    } else {
+        obj->roll = FIELD(obj, 0x84, int) + roll1;
+        obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0;
+        obj->pitch = FIELD(obj, 0x68, int) + pitch0;
+        FPlaceMatrix(&lower, &obj->place);
+        if (!crouch && !(obj->flags & 0x420000)) {
+            obj->roll = (FIELD(obj, 0x84, int) >> 1) + roll1;
+            obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 1) + yaw0;
+            obj->pitch = ((pitch0 - FIELD(obj, 0x64, int)) >> 2) + FIELD(obj, 0x64, int) + (FIELD(obj, 0x68, int) >> 1);
+            FPlaceMatrix(&hips, &obj->place);
+            spine = lower;
+            arms = lower;
+            feet = lower;
+            sway = FIELD(obj, 0x200, int);
+            bob = 0;
+            if (FIELD(obj, 0x216, unsigned char)) {
+                f = FIELD(obj, 0x216, unsigned char) * 0.0785397f;
+                sway -= abs((int)(sin(f * 3.0f) * 178956960.0));
+                bob = (int)(sin(f) * -238609280.0);
+                if (bob > 0)
+                    bob >>= 1;
+                if (sway < 0)
+                    sway <<= 1;
+            }
+            if (abs(sway) > 0x100) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + bob + yaw0;
+                obj->pitch = (pitch0 >> 1) + FIELD(obj, 0x68, int) + sway;
+                FPlaceMatrix(&lower, &obj->place);
+            }
+            legs = lower;
+            neck = lower;
+            if (FIELD(obj, 0x216, char)) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0 + bob * 2;
+                obj->pitch = (pitch0 >> 1) + sway * 4 + FIELD(obj, 0x68, int);
+                FPlaceMatrix(&neck, &obj->place);
+            }
+            if (g_WeaponDefs[obj->weapondef].specialhold == 1) {
+                obj->roll = FIELD(obj, 0x84, int) + roll1 + 0xfa4fa40;
+                obj->yaw = ((FIELD(obj, 0x60, int) - yaw0) >> 2) + yaw0;
+                obj->pitch = (pitch0 >> 1) + FIELD(obj, 0x68, int) - 0xfa4fa40;
+                FPlaceMatrix(&legs, &obj->place);
+            }
+        } else {
+            hips = body;
+            spine = body;
+            arms = body;
+            feet = body;
+            neck = lower;
+            if (obj->flags & 0x400000)
+                lower = body;
+            legs = lower;
+        }
+    }
+    if (obj->def && (obj->def->flags & 0x200)) {
+        root = body;
+        lower = body;
+        legs = body;
+        spine = body;
+        arms = body;
+        feet = body;
+        hips = body;
+        neck = body;
+        legl = body;
+        legr = body;
+    }
+    obj->yaw = yaw0;
+    obj->pitch = pitch0;
+    obj->roll = roll0;
+    for (i = n; i < gm->numparts; i++)
+        FIdentity(&m[i]);
+    bone = FIELD(gm, 0x14, char *);
+    for (i = 0; i < gm->numparts; i++, bone += 0x48) {
+        if (obj->hitmask & (1 << i)) {
+            memset(&m[i], 0, sizeof(FMATRIX));
+            m[i].m[15] = 1.0f;
+        }
+        switch (i) {
+        case 1:
+            src = &hips;
+            break;
+        case 2:
+            src = &spine;
+            break;
+        case 3:
+        case 4:
+            src = &arms;
+            break;
+        case 5:
+        case 9:
+            src = &lower;
+            break;
+        case 6:
+        case 10:
+        case 15:
+            src = &legs;
+            break;
+        case 7:
+        case 11:
+        case 17:
+            src = &legl;
+            break;
+        case 8:
+        case 12:
+        case 18:
+            src = &legr;
+            break;
+        case 13:
+            src = &feet;
+            break;
+        case 14:
+            src = &root;
+            break;
+        case 16:
+            if ((inveh && !(obj->flags & 1)) || ((obj->flags & 4) && FIELD(obj, 0x1ec, int))) {
+                memset(&m[i], 0, sizeof(FMATRIX));
+                m[i].m[15] = 1.0f;
+            }
+            src = &lower;
+            break;
+        default:
+            src = &body;
+            break;
+        }
+        m[i] = *FMulMatrix(&m[i], src);
+        if (i == n)
+            m[i] = m[14];
+        k = FIELD(bone, 0x0c, int);
+        px = FIELD(bone, 0x1c, float);
+        py = FIELD(bone, 0x20, float);
+        pz = FIELD(bone, 0x24, float);
+        tmp = m[i];
+        tmp.m[12] = 0;
+        tmp.m[13] = 0;
+        tmp.m[14] = 0;
+        FTranslation(&t, -px, -py, -pz);
+        t = *FMulMatrix(&t, &tmp);
+        x = pz * m[k].m[8] + py * m[k].m[4] + px * m[k].m[0] + m[k].m[12];
+        y = pz * m[k].m[9] + py * m[k].m[5] + px * m[k].m[1] + m[k].m[13];
+        z = pz * m[k].m[10] + py * m[k].m[6] + px * m[k].m[2] + m[k].m[14];
+        t.m[12] += x;
+        t.m[13] += y;
+        t.m[14] += z;
+        m[i] = t;
+    }
+    if (a)
+        BONEPOINT(a, 16, 0.05f, 0.05f, 0.051f);
+    if (b)
+        BONEPOINT(b, 15, 0.05f, 0.05f, 0.051f);
+    if (c)
+        BONEPOINT(c, 5, 0, 0, 0);
 }
 
 // 0x484f90: the goal of obj.
