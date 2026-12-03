@@ -22,7 +22,13 @@ struct HELI {
     unsigned int flags;                         // +0x00 (OBJECT+0x18c)
     unsigned int unknown04;                     // +0x04 (0x190)
     unsigned int unknown08;                     // +0x08 (0x194)
-    char unknown0c[0x26 - 0x0c];
+    int collective;                             // +0x0c (0x198), the last value of the throttle axis
+    int throttle;                               // +0x10 (0x19c), 0..0x1fff
+    int wantthrottle;                           // +0x14 (0x1a0), the throttle of an altitude key (0: none)
+    int oldthrottle;                            // +0x18 (0x1a4), the throttle of the last frame
+    int clearance;                              // +0x1c (0x1a8), the height of the model over the ground
+    struct OBJECT *aimtarget;                   // +0x20 (0x1ac), the object in the line of the gun
+    short pedal;                                // +0x24 (0x1b0), the turn of the tail rotor
     unsigned short unknown26;                   // +0x26 (0x1b2)
     unsigned short gauges[4];                   // +0x28 (0x1b4)
     char unknown30[0x34 - 0x30];

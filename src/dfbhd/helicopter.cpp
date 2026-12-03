@@ -4,11 +4,13 @@
 // the ranges of their sensors, their crash, and the scramble of a block.
 // Reconstructed for dfsrc from dfbhd.exe (0x435e60..0x43b560). The name
 // of the file is ours. Written so far: the small functions of the flight
-// model (0x4364d0, 0x436d80, 0x4380c0, 0x43a960, 0x43aa70) and
+// model (0x4364d0, 0x436d80, 0x4380c0, 0x43a960, 0x43aa70), the flight
+// of the player's helicopter (0x438150) and
 // 0x43ac90..0x43b560.
 
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 #include "object.h"
 #include "vehicle.h"
 #include "game.h"
@@ -1155,6 +1157,8 @@ void MoveHeliParts(OBJECT *obj)
     HELIOF(obj)->unknown08 += a;
 }
 
+// Retail calls it from FlyHeli (the inline budget).
+#pragma auto_inline(off)
 // 0x4380c0: moves *v by step to the value to and keeps it between min and
 // max. Returns -1 when it was kept, 1 when it reached to, else 0.
 // near: retail tests reached and returns 1 or 0 with branches; ours uses
@@ -1186,6 +1190,1104 @@ int Approach(int *v, int to, int step, int max, int min)
     if (!reached)
         return 0;
     return 1;
+}
+#pragma auto_inline(on)
+
+// The flight of the player's helicopter (0x438150).
+
+// A point of a test of the spheres (bms.cpp's VECTOR4).
+struct VECTOR4 {
+    int x;
+    int y;
+    int z;
+    int unknown0c;
+};
+
+// The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
+struct DLGSOUND {
+    int unknown00;                              // +0x00, the object
+    int sound;                                  // +0x04
+    int unknown08;                              // +0x08, its position
+    int unknown0c;                              // +0x0c, its move
+    int channel;                                // +0x10
+    int unknown14;                              // +0x14
+    int volume;                                 // +0x18
+    short unknown1c;                            // +0x1c
+};
+
+extern "C" {
+void PlayDialog(DLGSOUND *sound);                            // 0x4bda00 (dbf.cpp)
+void PlaySoundVolume(int sound, VECTOR *pos, int volume);    // 0x4be930 (dbf.cpp)
+void AddHull(struct HULLMODEL *model, int kind, VECTOR *vel, PLACE *place); // 0x4f3e60 (hull.cpp)
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmath.cpp)
+int SpheresHitObject(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR *push); // 0x47f2e0 (bms.cpp)
+void FlagTouch(OBJECT *obj, OBJECT *item);                   // 0x472650 (bms.cpp)
+OBJECT *RayHit2(OBJECT *from, VECTOR *a, VECTOR *b);         // 0x4c3d60 (scan.cpp)
+void OrthoMatrix(MATRIX *m);                                 // 0x55fb10 (fixmath.cpp)
+void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out);     // 0x543350
+}
+
+extern "C++" int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
+extern "C++" PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
+extern "C++" int g_9f212c;                                         // 0x9f212c (links.cpp)
+extern "C++" int g_9f2174;                                         // 0x9f2174, the flight model is simple
+extern "C++" int g_9f2178;                                         // 0x9f2178
+extern "C++" int g_9f2180;                                         // 0x9f2180, the rotor damage is high
+extern "C++" int g_b63374;                                         // 0xb63374, the height of the water (not defined yet)
+extern int g_a34384;                                         // 0xa34384, the volume of the engine (not defined yet)
+extern "C++" int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
+extern "C++" int g_872360;                                         // 0x872360 (overlay.cpp), the keys
+extern "C++" int g_872364;                                         // 0x872364 (overlay.cpp)
+extern "C++" short g_CmdAxes[8];                                   // 0x872384 (overlay.cpp)
+extern "C++" int g_Effect_BullVMud;                                // 0xe91d80 (ptlfiles.cpp)
+extern "C++" int g_Effect_sboatwake;                               // 0xe91dc4 (ptlfiles.cpp)
+extern "C++" int g_Snd_EFAMS_OFF;                            // 0xa02000 (dbf.cpp)
+extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004
+extern "C++" int g_Snd_GS_20MMTAIL;                          // 0xa02008
+extern "C++" int g_Snd_OCV_GEARDMG;                          // 0xa0203c
+extern "C++" int g_Snd_OCV_BAYDMG;                           // 0xa02048
+extern "C++" int g_Snd_OCV_FANTAILDMG;                       // 0xa02060
+extern "C++" int g_Snd_OCV_ROTORDMG;                         // 0xa02064
+extern "C++" int g_Snd_OCV_ENGINESDMG;                       // 0xa02068
+extern "C++" int g_Snd_IMP_CMNCHE_GRND;                      // 0xa02114
+extern "C++" int g_Snd_IMP_ROTOR_THING;                      // 0xa02118
+#define g_CamShake (*(int *)((char *)&g_PlayerState + 0x190)) // 0x96c420, the shake of the view
+
+#define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
+
+#pragma warning(disable: 4035)
+// a * b / c with a 64-bit product.
+inline int HeliMulDiv(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+
+// (a * b) >> 16 rounded.
+inline int FixedMulRound(int a, int b)
+{
+    __asm {
+        mov eax, a
+        imul b
+        add eax, 0x8000
+        adc edx, 0
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+// The second flags of a helicopter (HELI.unknown62): the damage that the
+// radio told.
+#define HELIDMG(h) (*(unsigned short *)&(h)->unknown62)
+
+// The damage d to the helicopter obj: on the server to its health, on a
+// client to the damage of the frame (g_96c770, which the client sends).
+#define HELIHURT(obj, d) { \
+    if (g_Replay) { \
+        (obj)->health -= (d); \
+        if ((obj)->health < 0) \
+            (obj)->health = 0; \
+    } else \
+        g_96c770 += (d); \
+}
+
+// The shake of the view grows by n (at most 255).
+#define CAMSHAKE(n) { \
+    g_CamShake += (n); \
+    if (g_CamShake > 0xff) \
+        g_CamShake = 0xff; \
+}
+
+// The motion of the target t (for the lead of a shot): of a soldier the
+// last move, else its speed and the speed of its carrier.
+#define TARGETMOTION(t, v) { \
+    if ((t)->def->category == 3) { \
+        (v).x = (t)->pos.x - (t)->aim.x; \
+        (v).y = (t)->pos.y - (t)->aim.y; \
+        (v).z = (t)->pos.z - (t)->aim.z; \
+    } else { \
+        (v) = (t)->vel; \
+        if ((t)->carrier) { \
+            (v).x += (t)->carrier->vel.x; \
+            (v).y += (t)->carrier->vel.y; \
+            (v).z += (t)->carrier->vel.z; \
+        } \
+    } \
+}
+
+#define HMATRIX(obj) (&OBJ_FIELD(obj, MATRIX, 0x88))
+#define HPOSX(obj) (HMATRIX(obj)->m[3])
+#define HPOSY(obj) (HMATRIX(obj)->m[7])
+#define HPOSZ(obj) (HMATRIX(obj)->m[11])
+
+extern "C" void FlyHeli(OBJECT *obj);
+inline int ToggleWings(HELI *h, int keep);
+
+// near: about 240 bytes longer (registers and the stack slots of the
+// locals).
+// 0x438150: the flight of the player's helicopter in a frame: the keys and
+// the axes of the controls (the view, the throttle, the gear, the bays, the
+// wings, the altitude keys), the damage, the aim of the gun, the lift and
+// the turn from the flight model of the Comanche, the hits of the rotor,
+// the water and the ground, and the sounds of the rotor.
+void FlyHeli(OBJECT *obj)
+{
+    OBJINFO *info;
+    HELI *h;
+    WEAPONDEF *def;
+    WEAPONDEF *def2;
+    AMMODEF *ammo;
+    OBJECT *t;
+    OBJECT **list;
+    int keys, keys2;
+    int oldviewx, oldviewy;
+    int x, y, v;
+    short yawrate;
+    short pedal;
+    int s, c, s2, c2;
+    int dx, dy, h1, h2, h3, h4;
+    int ground, low, hit, rollt, pitcht;
+    int r, diff, reached, clamped, lead;
+    int lift, up, a, b, e, f, rel, ang, yawt, speed, side, fwd, p, rpm, rs;
+    int fx, fy, i, j, d, k, dmg, turn, vol;
+    unsigned char key;
+    int radii[6];
+    VECTOR4 pts[4];
+    VECTOR4 tail[2];
+    MATRIX m;
+    PLACE pl;
+    PLACE shot;
+    VECTOR vel;
+    VECTOR lv;
+    VECTOR push;
+    BEARING br;
+    PARTICLE part;
+    DLGSOUND snd;
+    VECTOR *pos;
+
+    info = obj->info;
+    h = HELIOF(obj);
+    if (g_CmdAxes[4]) {
+        g_872360 |= 0x100;
+        g_CmdAxes[3] = g_CmdAxes[4];
+    }
+    oldviewx = h->viewx;
+    oldviewy = h->viewy;
+    if (obj->health <= 0)
+        h->unknown62 = -1;
+    if (obj->health <= (obj->def->maxhealth << 4) >> 6 && !(HELIDMG(h) & 8)) {
+        HELIDMG(h) |= 8;
+        QueueRadio(obj, g_Snd_OCV_ENGINESDMG);
+    }
+    if (obj->health <= (obj->def->maxhealth * 11) >> 6 && !(HELIDMG(h) & 1))
+        HELIDMG(h) |= 1;
+    if (obj->health <= (obj->def->maxhealth * 3) >> 6 && !(HELIDMG(h) & 4)) {
+        HELIDMG(h) |= 4;
+        QueueRadio(obj, g_Snd_OCV_FANTAILDMG);
+    }
+    def = WeaponDef(obj->weapondef);
+    h->unknown3e = obj->pitch >> 16;
+    if (!obj->def)
+        h->clearance = 0x20000;
+    else if (!obj->def->model)
+        h->clearance = 0x20000;
+    else
+        h->clearance = abs(obj->def->model->mesh->maxy);
+    keys = g_872360;
+    keys2 = g_872364;
+    h->oldthrottle = h->throttle;
+
+    // the view
+    y = (h->viewy + g_CmdAxes[6]) << 16;
+    if (y > 0x18e38e20)
+        y = 0x18e38e20;
+    if (g_PlayerState.player == obj && !g_CamMode && (g_9f212c & 1)) {
+        if (y < (int)0xf1111120)
+            y = 0xf1111120;
+    } else if (y < (int)0xe71c71e0)
+        y = 0xe71c71e0;
+    h->viewy = (y + 0x8000) >> 16;
+    x = (h->viewx + g_CmdAxes[7]) << 16;
+    if (x > 0x471c7180)
+        x = 0x471c7180;
+    else if (x < (int)0xb8e38e80)
+        x = 0xb8e38e80;
+    h->viewx = (x + 0x8000) >> 16;
+    yawrate = 0;
+    if (keys & 0x10)
+        h->flags ^= 0x4000;
+    if (h->flags & 0x4000)
+        x = 0;
+    else {
+        if (g_PlayerState.player == obj && g_CamMode) {
+            x = (x + 4) >> 3;
+            if (x > 0x2800000)
+                x = 0x2800000;
+            else if (x < (int)0xfd800000)
+                x = 0xfd800000;
+        }
+        yawrate = -((x + 0x8000) >> 16);
+    }
+
+    // the tail rotor
+    if (obj->health <= (obj->def->maxhealth * 3) >> 6 && !(h->flags & 0x10000))
+        h->pedal -= 60;
+    pedal = h->pedal + g_CmdAxes[5];
+    h->pedal = pedal - ((pedal + 4) >> 3);
+    v = h->pedal * 0xc00;
+    if (abs(v) > abs(x))
+        x = v;
+    obj->motion[3] = x;
+
+    // the engine, the gear, the bays and the wings
+    if (keys2 & 0x10) {
+        h->flags ^= 0x10;
+        if (h->flags & 0x10)
+            PlaySoundVolume(g_Snd_ENG_CMNCH_STRT, &obj->pos, g_a34384);
+    }
+    if (keys2 & 0x20) {
+        if (!(HELIDMG(h) & 0x10))
+            h->flags = (h->flags ^ 8) | 0x80000;
+        else
+            QueueRadio(obj, g_Snd_OCV_GEARDMG);
+    }
+    if (keys2 & 0x40) {
+        if (!(HELIDMG(h) & 0x20))
+            h->flags ^= 0x400;
+        else
+            QueueRadio(obj, g_Snd_OCV_BAYDMG);
+    }
+    if ((keys2 & 0x80) && (h->flags & HELI_WINGS)) {
+        vel.x = 0;
+        vel.z = 0;
+        vel.y = 0x1084;
+        TransformDir(HMATRIX(obj), &vel, &vel);
+        MatrixToPlace(&pl, HMATRIX(obj));
+        ModelPointPos(obj, &pl.pos, 0xd, 0x22);
+        AddHull((struct HULLMODEL *)obj->model, 0xc, &vel, &pl);
+        vel.x = 0;
+        vel.y = -0x1084;
+        vel.z = 0;
+        TransformDir(HMATRIX(obj), &vel, &vel);
+        ModelPointPos(obj, &pl.pos, 0xc, 0x1e);
+        AddHull((struct HULLMODEL *)obj->model, 0xd, &vel, &pl);
+        ToggleWings(h, 1);
+        PlaySoundDelayed(g_Snd_EFAMS_OFF, &obj->pos, obj);
+        if (g_PlayerState.player == obj)
+            g_FFState.crash = 0xff;
+    }
+
+    // the ground under the helicopter
+    SinCos(obj->yaw, &s, &c);
+    dx = FixedMul22(0x58000, s);
+    dy = FixedMul22(0x58000, c);
+    h1 = HeightAt(obj, dy, dx, 0, 0x10000, 0);
+    h2 = HeightAt(obj, -dy, -dx, 0, 0x10000, 0);
+    rollt = h2 - h1;
+    if (rollt > 0xa0000)
+        rollt = 0xa0000;
+    else if (rollt < -0xa0000)
+        rollt = -0xa0000;
+    rollt <<= 10;
+    dx >>= 2;
+    dy >>= 2;
+    h3 = HeightAt(obj, -dx, dy, 0, 0x10000, 0);
+    h4 = HeightAt(obj, dx, -dy, 0, 0x10000, 0);
+    pitcht = h4 - h3;
+    if (pitcht > 0x28000)
+        pitcht = 0x28000;
+    else if (pitcht < -0x28000)
+        pitcht = -0x28000;
+    pitcht <<= 12;
+    ground = (h1 + h2 + h3 + h4 + 2) >> 2;
+    hit = 0;
+    if (h1 > ground + 0x20000) {
+        rollt -= 0x16c16c0;
+        ground = h1;
+        hit = 1;
+    }
+    if (h2 > ground + 0x20000) {
+        rollt += 0x16c16c0;
+        ground = h2;
+        hit = 1;
+    }
+    if (h3 > ground + 0x20000) {
+        ground = h3;
+        hit = 1;
+    }
+    if (h4 > ground + 0x20000) {
+        ground = h4;
+        hit = 1;
+    }
+    low = ground;
+    if (low < g_b63374)
+        low = g_b63374;
+    v = GroundHeight(obj->pos.x + 0x80000, obj->pos.y);
+    if (v > low)
+        low = v;
+    v = GroundHeight(obj->pos.x - 0x80000, obj->pos.y);
+    if (v > low)
+        low = v;
+    v = GroundHeight(obj->pos.x, obj->pos.y + 0x80000);
+    if (v > low)
+        low = v;
+    v = GroundHeight(obj->pos.x, obj->pos.y - 0x80000);
+    if (v > low)
+        low = v;
+    ground += h->clearance;
+    low += h->clearance;
+
+    // the throttle
+    key = keys & 0xf;
+    switch (key) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+        h->throttle = (key - 1) * 0x333;
+        h->wantthrottle = 0;
+        h->flags &= ~0x20000;
+        g_CmdAxes[4] = 0;
+        break;
+    case 9:
+        h->wantthrottle = 0;
+        h->flags &= ~0x20000;
+        if (h->throttle < 0x200) {
+            if (h->throttle + 15 > 0x1fff)
+                h->throttle = 0x1fff;
+            else
+                h->throttle += 15;
+        } else if (h->throttle + 25 > 0x1fff)
+            h->throttle = 0x1fff;
+        else
+            h->throttle += 25;
+        break;
+    case 10:
+        h->wantthrottle = 0;
+        h->flags &= ~0x20000;
+        if (h->throttle < 0x200) {
+            if (h->throttle < 15)
+                h->throttle = 0;
+            else
+                h->throttle -= 15;
+        } else if (h->throttle < 25)
+            h->throttle = 0;
+        else
+            h->throttle -= 25;
+        break;
+    case 11:
+        h->flags &= ~0x20000;
+        h->wantthrottle = 0;
+        g_CmdAxes[4] = 0;
+        v = abs(obj->motion[2]) < 0x43bb ? 6 : 5;
+        if (h->throttle < 0x200)
+            v = 3;
+        if (h->throttle < v)
+            h->throttle = 0;
+        else
+            h->throttle -= v;
+        break;
+    case 12:
+        h->wantthrottle = 0;
+        h->flags &= ~0x20000;
+        g_CmdAxes[4] = 0;
+        v = abs(obj->motion[2]) < 0x43bb ? 6 : 5;
+        if (h->throttle < 0x200)
+            v = 3;
+        if (h->throttle > 0x1fff - v)
+            h->throttle = 0x1fff;
+        else
+            h->throttle += v;
+        break;
+    case 13:
+        h->wantthrottle = g_ComaLowAlt / 0x960;
+        h->flags &= ~0x20000;
+        g_CmdAxes[4] = 0;
+        break;
+    case 14:
+        h->wantthrottle = g_ComaMedAlt / 0x960;
+        h->flags &= ~0x20000;
+        g_CmdAxes[4] = 0;
+        break;
+    case 15:
+        h->wantthrottle = g_ComaHighAlt / 0x960;
+        h->flags &= ~0x20000;
+        g_CmdAxes[4] = 0;
+        break;
+    }
+    if (keys & 0x100) {
+        if (h->flags & 0x20000) {
+            d = 0x7d;
+            if (h->throttle < 0x200) {
+                k = g_CmdAxes[3] > 0 ? 0x1c2 : 0x96;
+                d = (((0x200 - h->throttle) * 0x8c) >> 8) + 0x7d;
+                if (d > k)
+                    d = k;
+            }
+            h->collective = g_CmdAxes[3];
+            h->throttle -= ((d >> 1) + g_CmdAxes[3]) / d;
+            if (h->throttle < 0)
+                h->throttle = 0;
+            if (h->throttle > 0x1fff)
+                h->throttle = 0x1fff;
+            h->wantthrottle = 0;
+        } else if (abs(h->collective - g_CmdAxes[3]) > 100)
+            h->flags |= 0x20000;
+    }
+    if (h->wantthrottle) {
+        v = h->throttle;
+        if (h->wantthrottle == v)
+            h->wantthrottle = 0;
+        else {
+            r = obj->pos.z - ground;
+            r = (r >> 18) + (r >> 17);
+            diff = h->wantthrottle - v;
+            if (obj->motion[2] > -0x200) {
+                if (r < 3)
+                    r = 3;
+                else if (r > 9)
+                    r = 9;
+            } else {
+                r = r * 2 / 3;
+                if (r > 9)
+                    r = 9;
+            }
+            if (diff > r)
+                diff = r;
+            if (diff < -r)
+                diff = -r;
+            h->throttle = diff + v;
+        }
+    }
+
+    // the aim of the gun
+    OBJ_FIELD(info, unsigned int, 0x38) &= ~3;
+    if (obj->info->target) {
+        clamped = 0;
+        reached = 0;
+        ammo = &g_AmmoDefs[WeaponDef(obj->weapondef)->item];
+        lead = (OBJ_FIELD(obj, short, 0xf4) == 6) | (OBJ_FIELD(obj, short, 0xf4) == 3);
+        pl = info->target->place;
+        GetPlace(&pl, info->target);
+        if (lead) {
+            TARGETMOTION(obj->info->target, vel);
+            FlightVelocity(&lv, &obj->pos, &vel, &pl.pos, ammo);
+            pl.pos.x += lv.x;
+            pl.pos.y += lv.y;
+            pl.pos.z += lv.z;
+        }
+        LocalBearing(&br, HMATRIX(obj), &pl);
+        x = OBJ_FIELD(obj, short, 0x1cc) << 16;
+        r = Approach(&x, br.yaw, 0x7fffff80, OBJ_FIELD(def, int, 0xb4), OBJ_FIELD(def, int, 0xb8));
+        if (r == 1)
+            reached++;
+        else if (r == -1)
+            clamped++;
+        OBJ_FIELD(obj, short, 0x1cc) = x >> 16;
+        x = OBJ_FIELD(obj, short, 0x1ce) << 16;
+        r = Approach(&x, br.pitch, 0x7fffff80, OBJ_FIELD(def, int, 0xac), OBJ_FIELD(def, int, 0xb0));
+        if (r == 1)
+            reached++;
+        else if (r == -1)
+            clamped++;
+        OBJ_FIELD(obj, short, 0x1ce) = x >> 16;
+        if (reached == 2)
+            OBJ_FIELD(info, unsigned int, 0x38) |= 1;
+        if (clamped)
+            OBJ_FIELD(info, unsigned int, 0x38) |= 2;
+        OBJ_FIELD(obj, VECTOR, 0x1e0) = pl.pos;
+    } else {
+        def2 = WeaponDef(obj->weapondef);
+        if (def2) {
+            lead = (OBJ_FIELD(obj, short, 0xf4) == 6) | (OBJ_FIELD(obj, short, 0xf4) == 3);
+            clamped = 0;
+            m = *HMATRIX(obj);
+            pl = *HeliAimPoint(obj, 0, 1);
+            m.m[3] = g_HeliMatrix.m[3];
+            m.m[7] = g_HeliMatrix.m[7];
+            m.m[11] = g_HeliMatrix.m[11];
+            if (g_PlayerState.player == obj && g_CamMode) {
+                pl = *HeliAimPoint(obj, 1, 1);
+                WaterCross(&g_CamPlace.pos, &pl.pos, &pl.pos);
+                Unknown543350(&g_CamPlace, &pl.pos, &pl.pos);
+                h->aimtarget = RayHit2(obj, &g_CamPlace.pos, &pl.pos);
+            } else {
+                pl = *HeliAimPoint(obj, 0, 1);
+                h->aimtarget = RayHit2(obj, &g_CamPlace.pos, &pl.pos);
+            }
+            if (lead && h->aimtarget) {
+                ammo = &g_AmmoDefs[def2->item];
+                t = h->aimtarget;
+                TARGETMOTION(t, vel);
+                FlightVelocity(&lv, &obj->pos, &vel, &pl.pos, ammo);
+                pl.pos.x += lv.x;
+                pl.pos.y += lv.y;
+                pl.pos.z += lv.z;
+            }
+            LocalBearing(&br, &m, &pl);
+            x = OBJ_FIELD(obj, short, 0x1cc) << 16;
+            if (Approach(&x, br.yaw, 0x7fffff80, OBJ_FIELD(def, int, 0xb4), OBJ_FIELD(def, int, 0xb8)) == -1)
+                clamped++;
+            OBJ_FIELD(obj, short, 0x1cc) = x >> 16;
+            x = OBJ_FIELD(obj, short, 0x1ce) << 16;
+            if (Approach(&x, br.pitch, 0x7fffff80, OBJ_FIELD(def, int, 0xac), OBJ_FIELD(def, int, 0xb0)) == -1)
+                clamped++;
+            OBJ_FIELD(obj, short, 0x1ce) = x >> 16;
+            if (clamped)
+                OBJ_FIELD(info, unsigned int, 0x38) |= 2;
+            OBJ_FIELD(obj, VECTOR, 0x1e0) = pl.pos;
+        }
+    }
+
+    // the lift
+    lift = h->throttle * 0x960;
+    if (keys & 0x200)
+        lift = 0x12c0000;
+    if (!(h->flags & 0x10))
+        lift = 0;
+    if (lift > 0xa00000)
+        up = lift;
+    else
+        up = HeliMulDiv(0xa00000 - low, lift, 0xa00000);
+    a = (up - obj->pos.z + low) >> 8;
+    if (a < 0)
+        a = 0;
+    else if (a > 0xa00)
+        a = 0xa00;
+    if (lift > 0xeffff)
+        lift = 0xf0000;
+    b = (lift - obj->pos.z + low) >> 9;
+    if (b < 0)
+        b = 0;
+    else if (b > 0x500)
+        b = 0x500;
+    if (b > a)
+        a = b;
+    if (a > 0 && obj->pos.z > 0xb40000)
+        a = HeliMulDiv(a, 0x1f40000 - obj->pos.z, 0x1400000);
+
+    // the turn
+    ang = (int)(atan2((double)obj->vel.y, (double)obj->vel.x) * RAD2ANGLE);
+    rel = obj->yaw - ang;
+    yawt = rel >> 16;
+    if (rel > 0x40000000)
+        yawt = 0x3000;
+    if (rel < (int)0xc0000000)
+        yawt = 0xd000;
+    SinCos2(rel, &s2, &c2);
+    speed = Distance(abs(obj->vel.x), abs(obj->vel.y), 0);
+    if (speed < 0x800)
+        yawt >>= 2;
+    if (speed < 0x400)
+        yawt >>= 2;
+    h->unknown3c += ((short)yawt - h->unknown3c + 8) >> 4;
+    if (speed > 0x10000)
+        speed = 0x10000;
+    side = FixedMul22(s2, speed);
+    fwd = FixedMul22(c2, speed);
+    if (g_9f2174)
+        obj->roll += side << 13;
+    else {
+        if (rel > 0x40000000)
+            rel = 0x80000000 - rel;
+        if (rel < (int)0xc0000000)
+            rel -= 0x80000000;
+        if (rel > 0x20000000)
+            rel = 0x20000000;
+        else if (rel < (int)0xe0000000)
+            rel = 0xe0000000;
+        v = (rel + 0x20) >> 6;
+        obj->motion[3] -= FixedMul(v, speed);
+    }
+    side = (side >> 7) + (side >> 6);
+    if ((keys & 0x200) && a > 0) {
+        k = abs(fwd);
+        k = (k >> 6) + (k >> 5);
+        v = (obj->pos.z - ground) & 0xffff0000;
+        if (v > 0x100000)
+            k = k > 1;
+        if (v > 0x200000)
+            k = k > 1;
+        if (v > 0x300000)
+            k = k > 1;
+        a += k;
+    }
+    SinCos2(obj->pitch, &s2, &c2);
+    p = FixedMul22(s2, fwd);
+    if (p < 0) {
+        v = (obj->pos.z - ground) & 0xffff0000;
+        if (v < 0x140000)
+            p >>= 1;
+        if (v < 0x280000)
+            p >>= 1;
+        p >>= 2;
+    }
+    a += p >> 2;
+    rpm = abs(side >> 6) + (h->throttle - h->oldthrottle) * 6 + 0x41 + (p >> 8);
+    if (!(keys & 0x200)) {
+        if (rpm < 35)
+            rpm = 35;
+        else if (rpm > 100)
+            rpm = 100;
+    } else
+        rpm = 100;
+    v = (FixedMul(rpm, h->unknown04 / 0x11c7) - h->unknown26 + 4) >> 3;
+    if (v > 3)
+        v = 3;
+    else if (v < -3)
+        v = -3;
+    h->unknown26 += v;
+    up = FixedMul(a, h->unknown04 / 0x11c7);
+    if (g_9f2178) {
+        SinCos2(obj->pitch, &s, &c);
+        SinCos2(obj->roll, &s2, &c2);
+    } else {
+        v = FixedMul(obj->pitch, 0x8000);
+        k = obj->roll;
+        if (!g_9f2174)
+            k = FixedMul(k, 0x8000);
+        SinCos2(v, &s, &c);
+        SinCos2(k, &s2, &c2);
+    }
+    c2 = FixedMul22(c2, c2);
+    c = FixedMul22(c, c);
+    c = FixedMul22(c, c);
+    c = FixedMul22(c, c);
+    fx = FixedMul22(-FixedMul22(s, 0xd0c), c2);
+    if (!g_9f2174)
+        side >>= 3;
+    fy = FixedMul22(FixedMul22(s2, 0x9c9), c) - side;
+    SinCos2(obj->yaw, &s2, &c2);
+    obj->vel.x += FixedMul22(c2, fx) + FixedMul22(s2, fy);
+    obj->vel.y += FixedMul22(s2, fx) - FixedMul22(c2, fy);
+    obj->vel.z += up - 0x538;
+    if (g_9f2174)
+        obj->motion[5] = g_CmdAxes[2] << 15;
+    else
+        obj->motion[5] = g_CmdAxes[2] << 13;
+    obj->motion[4] = g_CmdAxes[0] << 14;
+    if (!g_9f2178) {
+        if (!g_9f2174)
+            obj->motion[5] = FixedMul(obj->motion[5], 0x21000);
+        obj->motion[4] = FixedMul(obj->motion[4], 0x21000);
+    }
+    if (keys & 0x200)
+        obj->motion[4] -= (obj->pitch + 8) >> 4;
+
+    // the rotor against the objects near
+    if (OBJ_FIELD(obj, int, 0x220)) {
+        list = OBJ_FIELD(obj, OBJECT **, 0x21c);
+        SinCos(obj->yaw, &s, &c);
+        a = FixedMul22(0x44000, s);
+        b = FixedMul22(0x44000, c);
+        e = FixedMul22(0x74000, s);
+        f = FixedMul22(0x74000, c);
+        pts[0].x = HPOSX(obj) - a;
+        pts[0].y = HPOSY(obj) + b;
+        pts[0].z = HPOSZ(obj) - 0x4000;
+        pts[1].x = HPOSX(obj) + a;
+        pts[1].y = HPOSY(obj) - b;
+        pts[1].z = HPOSZ(obj) - 0x4000;
+        pts[2].x = HPOSX(obj) + b;
+        pts[2].y = HPOSY(obj) + a;
+        pts[2].z = HPOSZ(obj) - 0x4000;
+        pts[3].x = HPOSX(obj);
+        pts[3].y = HPOSY(obj);
+        pts[3].z = HPOSZ(obj) - 0x4000;
+        tail[0].x = HPOSX(obj) - f;
+        tail[0].y = HPOSY(obj) - e;
+        tail[0].z = HPOSZ(obj) - 0x12000;
+        tail[1].x = HPOSX(obj) + b;
+        tail[1].y = HPOSY(obj) + a;
+        tail[1].z = HPOSZ(obj) - 0x14000;
+        radii[0] = 0x18000;
+        radii[1] = 0x18000;
+        radii[2] = 0x14000;
+        radii[3] = 0x14000;
+        radii[4] = 0x1c000;
+        radii[5] = 0x14000;
+        for (i = 0; i < OBJ_FIELD(obj, int, 0x220); i++, list++) {
+            if (SpheresHitObject(tail, &radii[4], 2, *list, &push)) {
+                if ((*list)->def && ((*list)->def->flags & 1))
+                    FlagTouch(obj, *list);
+                else {
+                    HPOSX(obj) -= push.x;
+                    HPOSY(obj) -= push.y;
+                    HPOSZ(obj) -= push.z;
+                }
+            }
+            for (j = 0; j < 4; j++) {
+                if (!SpheresHitObject(&pts[j], &radii[j], 1, *list, &push))
+                    continue;
+                if ((*list)->def && ((*list)->def->flags & 1)) {
+                    FlagTouch(obj, *list);
+                    continue;
+                }
+                x = push.x;
+                y = push.y;
+                if (abs(y) + abs(x) > 0x10000) {
+                    x >>= 1;
+                    y >>= 1;
+                }
+                if (abs(y) + abs(x) > 0x10000) {
+                    x >>= 1;
+                    y >>= 1;
+                }
+                HPOSY(obj) -= push.y;
+                obj->vel.x = (obj->vel.x >> 1) - x * 2;
+                HPOSX(obj) -= push.x;
+                obj->vel.y = (obj->vel.y >> 1) - y * 2;
+                if (h->pedal < 12000)
+                    h->pedal += 4000;
+                if (!(HELIDMG(h) & 2)) {
+                    HELIDMG(h) |= 2;
+                    QueueRadio(obj, g_Snd_OCV_ROTORDMG);
+                }
+                if (g_9f2180)
+                    HELIHURT(obj, 100)
+                else
+                    HELIHURT(obj, 6)
+                CAMSHAKE(100)
+                memset(&part, 0, sizeof(part));
+                part.unknown08 = 0;
+                part.particle = g_Effect_BullVMud;
+                part.pos.x = pts[j].x;
+                part.pos.y = pts[j].y;
+                part.pos.z = pts[j].z;
+                part.dir.x = -push.x;
+                part.dir.y = -push.y;
+                part.dir.z = -push.z;
+                part.type = 1;
+                part.target = obj;
+                SpawnParticle(&part, 0);
+                shot.angle.x = obj->yaw;
+                if (j == 1)
+                    shot.angle.x += 0xc0000040;
+                else if (j == 0)
+                    shot.angle.x += 0x3fffffc0;
+                shot.angle.y = 0;
+                shot.angle.z = 0;
+                shot.pos.x = pts[j].x;
+                shot.pos.y = pts[j].y;
+                shot.pos.z = pts[j].z;
+                v = FindAmmoDef("ROTOR_BLADE");
+                PlaySoundDelayed(g_Snd_IMP_ROTOR_THING, &obj->pos, obj);
+                ClientShot(&shot, obj, 0, 1, v, 0, 0);
+            }
+        }
+    }
+
+    // the shake of the view
+    if (g_CamShake) {
+        k = g_CamShake << 15;
+        obj->yaw += (int)(sin(g_CamShake * 0.4000000059604645f) * k);
+        obj->pitch += (int)(sin(g_CamShake * 0.2857142984867096f) * k);
+        obj->roll += (int)(sin(g_CamShake * 0.1818181872367859f) * k);
+        obj->pitch -= (int)(sin(g_Frame * 0.7352941036224365f) * k) >> 2;
+        obj->roll -= (int)(cos(g_Frame * 0.8620690107345581f) * k) >> 2;
+    }
+
+    // the water
+    if (g_b63374 + h->clearance > HPOSZ(obj)) {
+        obj->vel.x = (obj->vel.x * 216 + 0x80) >> 8;
+        obj->vel.y = (obj->vel.y * 216 + 0x80) >> 8;
+        if (obj->vel.z < 0)
+            obj->vel.z = ((obj->vel.z + 1) << 7) >> 8;
+        else
+            obj->vel.z = (obj->vel.z * 192 + 0x80) >> 8;
+        obj->motion[4] -= (obj->pitch + 4) >> 3;
+        obj->motion[3] -= (obj->motion[3] + 1) >> 1;
+        yawrate -= (yawrate + 1) >> 1;
+        obj->motion[5] -= (obj->roll + 8) >> 4;
+        if (g_b63374 + h->clearance - 0x8000 > HPOSZ(obj)) {
+            HELIHURT(obj, 1)
+            CAMSHAKE(6)
+        }
+        if (abs(obj->vel.x) > 0x1000 || abs(obj->vel.y) > 0x1000) {
+            memset(&part, 0, sizeof(part));
+            part.pos.x = HPOSX(obj);
+            part.pos.y = HPOSY(obj);
+            part.particle = g_Effect_sboatwake;
+            part.pos.z = g_b63374;
+            part.type = 2;
+            part.target = obj;
+            part.dir.x = -obj->vel.x >> 11;
+            part.dir.y = -obj->vel.y >> 11;
+            part.dir.z = 0;
+            SpawnParticle(&part, 0);
+        }
+    }
+    obj->motion[4] -= (obj->pitch + 4) >> 3;
+    obj->motion[5] -= (obj->roll + 8) >> 4;
+    obj->vel.z = (obj->vel.z * 240) >> 8;
+    HPOSZ(obj) += obj->vel.z;
+
+    // the damage of the engines
+    if (obj->health < 0x80) {
+        k = 0x80 - obj->health;
+        obj->motion[5] += (int)(sin(g_Frame * 0.21978020668029785f) * (k * 2958));
+        obj->motion[4] += (int)(sin(g_Frame * 0.19417475163936615f) * (k * 2700));
+        obj->motion[5] += (int)((k * 4740) * cos(g_Frame * 1.25f));
+        obj->motion[4] += (int)(cos(g_Frame * 1.4285714626312256f) * (k * 4500));
+        obj->motion[5] += (int)((k * 4740) * cos(g_Frame * 0.625f));
+        obj->motion[4] += (int)(sin(g_Frame * 0.6666666865348816f) * (k * 4500));
+    }
+
+    // the ground
+    if (HPOSZ(obj) > ground) {
+        h->flags &= ~0x10000;
+        if (h->flags & HELI_WINGS) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffa0);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffa0);
+        }
+        if (h->flags & 0x400) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe0);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe0);
+        }
+        if (h->flags & 8) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe8);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe8);
+        }
+        obj->vel.x = FixedMulRound(obj->vel.x, 0xfe00);
+        obj->vel.y = FixedMulRound(obj->vel.y, 0xfe00);
+        HPOSX(obj) += obj->vel.x;
+        HPOSY(obj) += obj->vel.y;
+        turn = yawrate;
+    } else {
+        d = Distance(abs(obj->vel.x), abs(obj->vel.y), abs(obj->vel.z) >> 2);
+        if (!(h->flags & 8) && !(h->flags & 0x10000)) {
+            dmg = obj->health < 25 ? obj->health : 25;
+            HELIHURT(obj, dmg)
+            if (obj->vel.z < -0x1000) {
+                PlaySoundDelayed(g_Snd_IMP_CMNCHE_GRND, &obj->pos, obj);
+                if ((h->flags & 0x400) && !(HELIDMG(h) & 0x20)) {
+                    HELIDMG(h) |= 0x20;
+                    QueueRadio(obj, g_Snd_OCV_BAYDMG);
+                }
+            }
+            CAMSHAKE(100)
+        }
+        if (d > 0x4000) {
+            dmg = d >> 10;
+            if (dmg > obj->health)
+                dmg = obj->health;
+            if (hit == 1)
+                PlaySoundDelayed(g_Snd_IMP_ROTOR_THING, &obj->pos, obj);
+            else
+                PlaySoundDelayed(g_Snd_IMP_CMNCHE_GRND, &obj->pos, obj);
+            HELIHURT(obj, dmg)
+            if (h->flags & 8) {
+                if (!(HELIDMG(h) & 0x10)) {
+                    HELIDMG(h) |= 0x10;
+                    QueueRadio(obj, g_Snd_OCV_GEARDMG);
+                }
+            } else if ((h->flags & 0x400) && !(HELIDMG(h) & 0x20)) {
+                HELIDMG(h) |= 0x20;
+                QueueRadio(obj, g_Snd_OCV_BAYDMG);
+            }
+            CAMSHAKE(100)
+        }
+        HPOSZ(obj) = ground;
+        if (abs(obj->roll) < 0xaaaaaa0 && abs(obj->pitch) < 0xaaaaaa0) {
+            obj->vel.x = 0;
+            obj->vel.y = 0;
+            if (obj->vel.z < -0x2000)
+                obj->vel.z = abs(obj->vel.z << 6) >> 7;
+            else if (obj->vel.z < 0)
+                obj->vel.z = 0;
+            if (!obj->vel.z)
+                h->flags = (h->flags & ~0x80000) | 0x10000;
+        } else {
+            // Retail bug: the speed x is made from the speed y.
+            obj->vel.x = abs(obj->vel.y * 120) >> 7;
+            obj->vel.y = abs(obj->vel.x * 120) >> 7;
+            obj->vel.z = abs(obj->vel.z * 120) >> 7;
+        }
+        obj->motion[4] = (0x16c16be - obj->pitch - rollt) >> 2;
+        obj->motion[3] = (obj->motion[3] + 2) >> 2;
+        obj->motion[5] = (-2 - obj->roll - pitcht) >> 2;
+        if (abs(obj->motion[3]) < 0x40000)
+            obj->motion[3] = 0;
+        turn = (yawrate + 2) >> 2;
+        if (obj->carrier) {
+            t = obj->carrier;
+            HPOSX(obj) += t->vel.x;
+            HPOSY(obj) += t->vel.y;
+            HPOSZ(obj) += t->vel.z;
+            if (t->motion[3]) {
+                dx = HPOSX(obj) - t->pos.x;
+                dy = HPOSY(obj) - t->pos.y;
+                SinCos2(t->motion[3], &s, &c);
+                HPOSX(obj) = obj->carrier->pos.x - FixedMul22(s, dy) + FixedMul22(c, dx);
+                HPOSY(obj) = obj->carrier->pos.y + FixedMul22(c, dy) + FixedMul22(s, dx);
+                obj->motion[3] += obj->carrier->motion[3];
+                obj->motion[4] += obj->carrier->motion[4];
+                obj->motion[5] += obj->carrier->motion[5];
+            }
+        }
+    }
+    if (!obj->info->target)
+        OBJ_FIELD(obj, short, 0x1cc) += turn;
+    h->viewx += turn;
+
+    // the move of the frame
+    pos = &obj->pos;
+    obj->aim.x = HPOSX(obj) - pos->x;
+    obj->aim.y = HPOSY(obj) - obj->pos.y;
+    obj->aim.z = HPOSZ(obj) - obj->pos.z;
+    HPOSX(obj) = pos->x;
+    HPOSY(obj) = obj->pos.y;
+    HPOSZ(obj) = obj->pos.z;
+    h->viewdx = h->viewx - oldviewx;
+    h->viewx = oldviewx;
+    h->viewdy = h->viewy - oldviewy;
+    h->viewy = oldviewy;
+    if (g_Frame - obj->anim > 0x136) {
+        OrthoMatrix(HMATRIX(obj));
+        obj->anim = g_Frame;
+    }
+    if (obj->flags & 0x800)
+        h->unknown66 = 12;
+
+    // the sounds of the rotor
+    if (g_Unknowna0224c) {
+        snd.unknown08 = (int)pos;
+        snd.unknown0c = (int)obj->motion;
+        g_RotorSpeed = h->unknown04 / 0x11c7;
+        snd.unknown00 = (int)obj;
+        snd.unknown14 = 0xf;
+        if (g_RotorSpeed)
+            rpm = ((h->unknown26 * 0x28f5c + 0x80) >> 8) - 0x800;
+        else
+            rpm = 0;
+        if (g_RotorSpeed > 0x10000)
+            g_RotorSpeed = 0x10000;
+        g_RotorPitch = 0;
+        g_RotorVol = 0;
+        g_RotorPitch3 = 0;
+        g_RotorVol4 = 0;
+        g_RotorPitch4 = 0;
+        g_RotorVol2 = 0;
+        g_RotorPitch2 = 0;
+        g_RotorVol3 = 0;
+        if (h->flags & 0x10) {
+            v = 0;
+            if (g_RotorSpeed <= g_RotorLoops[1])
+                FixInterp(&v, g_RotorSpeed, g_RotorLoops[0], g_RotorLoops[1], 0, 0xffff);
+            else if (g_RotorSpeed <= g_RotorLoops[2])
+                v = 0xffff;
+            else if (g_RotorSpeed <= g_RotorLoops[3])
+                FixInterp(&v, g_RotorSpeed, g_RotorLoops[2], g_RotorLoops[3], 0xffff, 0);
+            g_RotorVol = v;
+            FixInterp(&g_RotorPitch, g_RotorSpeed, g_RotorLoops[4], g_RotorLoops[5], g_RotorLoops[6], g_RotorLoops[7]);
+            FixInterp(&v, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], 0, 0xffff);
+            FixInterp(&g_RotorPitch3, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], g_RotorLoops[10], g_RotorLoops[11]);
+            if (rpm > 0xffff)
+                rpm = 0xffff;
+            g_RotorVol4 = ((v & 0xffff) * g_a34384 + 0x80) >> 8;
+            g_RotorVol = ((g_RotorVol & 0xffff) * g_a34384 + 0x80) >> 8;
+            if (g_PlayerState.player == obj)
+                g_FFState.rumble = rpm & 0xffff;
+            vol = ((rpm & 0xffff) * g_a34384 + 0x80) >> 8;
+            if (g_PlayerState.player == obj && !g_CamMode) {
+                snd.unknown0c = 0;
+                if (OBJ_FIELD(obj->def, int, 0x23c)) {
+                    snd.channel = 2;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x23c);
+                    snd.unknown1c = g_RotorVol4;
+                    snd.volume = g_RotorPitch3;
+                    PlayDialog(&snd);
+                }
+                if (OBJ_FIELD(obj->def, int, 0x238)) {
+                    snd.channel = 1;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x238);
+                    snd.unknown1c = g_RotorVol;
+                    snd.volume = g_RotorPitch;
+                    PlayDialog(&snd);
+                }
+                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                    snd.channel = 0;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    snd.volume = g_RotorSpeed;
+                    snd.unknown1c = vol;
+                    PlayDialog(&snd);
+                }
+            } else {
+                if (OBJ_FIELD(obj->def, int, 0x244)) {
+                    snd.channel = 4;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x244);
+                    snd.volume = g_RotorPitch3;
+                    snd.unknown1c = g_RotorVol4;
+                    PlayDialog(&snd);
+                }
+                if (OBJ_FIELD(obj->def, int, 0x240)) {
+                    snd.channel = 3;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x240);
+                    snd.volume = g_RotorPitch;
+                    snd.unknown1c = g_RotorVol;
+                    PlayDialog(&snd);
+                }
+                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                    snd.channel = 0;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    snd.volume = g_RotorSpeed;
+                    snd.unknown1c = vol;
+                    PlayDialog(&snd);
+                }
+            }
+        } else {
+            if (rpm > 0xffff)
+                rpm = 0xffff;
+            if (g_PlayerState.player == obj)
+                g_FFState.rumble = rpm & 0xffff;
+            if (OBJ_FIELD(obj->def, int, 0x234)) {
+                snd.channel = 0;
+                snd.sound = OBJ_FIELD(obj->def, int, 0x234);
+                snd.volume = g_RotorSpeed;
+                snd.unknown1c = ((rpm & 0xffff) * g_a34384 + 0x80) >> 8;
+                PlayDialog(&snd);
+            }
+        }
+        if (h->unknown66) {
+            if (g_PlayerState.player == obj)
+                g_FFState.unknown25 = 1;
+            if (g_PlayerState.player == obj && !g_CamMode) {
+                if (OBJ_FIELD(obj->def, int, 0x248)) {
+                    snd.unknown0c = 0;
+                    snd.channel = 5;
+                    snd.sound = OBJ_FIELD(obj->def, int, 0x248);
+                    snd.volume = 0x10000;
+                    snd.unknown1c = (short)0xffff;
+                    PlayDialog(&snd);
+                }
+            } else if (OBJ_FIELD(obj->def, int, 0x24c)) {
+                // Retail bug: the test is of the sound 0x24c, the sound is 0x248.
+                snd.unknown0c = (int)obj->motion;
+                snd.channel = 6;
+                snd.sound = OBJ_FIELD(obj->def, int, 0x248);
+                snd.volume = 0x10000;
+                snd.unknown1c = (short)0xffff;
+                PlayDialog(&snd);
+            }
+        } else if (g_PlayerState.player == obj)
+            g_FFState.unknown25 = 0;
+        if (g_PlayerState.player == obj) {
+            g_FFState.unknown00[2] = obj->pitch;
+            g_FFState.unknown00[1] = obj->roll;
+            g_FFState.unknown00[3] = obj->yaw;
+        }
+    }
+    if (h->unknown66 && !--h->unknown66)
+        PlaySoundDelayed(g_Snd_GS_20MMTAIL, pos, obj);
 }
 
 void MatrixToPlace(PLACE *place, MATRIX *m);                    // 0x55e450, the angles of a matrix
