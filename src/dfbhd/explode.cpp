@@ -121,9 +121,9 @@ void Unknown458090(OBJECT *obj, int fall, int b);            // 0x458090
 extern "C" {
 void VehFallObject(OBJECT *obj);                             // 0x459760
 void VehSinkObject(OBJECT *obj);                             // 0x459920
-void Unknown459b40(OBJECT *obj);                             // 0x459b40
+void ShipSinkObject(OBJECT *obj);                            // 0x459b40
 void Unknown459f90(OBJECT *obj);                             // 0x459f90
-void Unknown45a870(OBJECT *obj);                             // 0x45a870
+void ShipBurnObject(OBJECT *obj);                            // 0x45a870
 void DeathSink(OBJECT *obj, int fn, int b);                  // 0x45b0c0
 }
 void DeathFireball(OBJECT *obj, int fn, int b);              // 0x45acf0
@@ -134,9 +134,9 @@ void DeathBridge(OBJECT *obj, int a, int b);                 // 0x45b600
 
 DEATHFX g_DeathFx[] = {                                      // 0x626b58
     { 5, 0x4, (int)VehSinkObject, DeathFireball },
-    { 6, 0xc, (int)Unknown459b40, DeathFall },
+    { 6, 0xc, (int)ShipSinkObject, DeathFall },
     { 7, 0xc, (int)Unknown459f90, DeathShipFire },
-    { 8, 0xc, (int)Unknown45a870, DeathSink },
+    { 8, 0xc, (int)ShipBurnObject, DeathSink },
     { 1, 0xc, (int)VehFallObject, Explode45b330 },
     { 2, 0xc, (int)VehFallObject, Explode45b330 },
     { 10, 0xc, (int)VehFallObject, Explode45b330 },
@@ -1034,6 +1034,281 @@ void VehSinkObject(OBJECT *obj)
         StopObjectMove(obj);
         FinishObject(obj);
     }
+}
+
+extern int g_Effect_Type6Bubs;                               // 0xe91e78 (ptlfiles.cpp)
+extern int g_Effect_ShipSmoke;                               // 0xe91e48 (ptlfiles.cpp)
+extern int g_Effect_Boatexp_Lastbubm;                        // 0xe91de8 (ptlfiles.cpp)
+extern int g_Snd_SHIP_FIREALARM;                             // 0xa020b0 (dbf.cpp)
+extern int g_Snd_SHIP_GNRLALARM;                             // 0xa020b4
+extern int g_Snd_SHIP_HORN;                                  // 0xa020b8
+extern int g_Snd_SHSM_GONE;                                  // 0xa020e0 (dbf.cpp)
+extern int g_Snd_SHSM_HEEL;                                  // 0xa020e4
+extern int g_Snd_SHSM_WATERFLOW;                             // 0xa020e8
+extern int g_Snd_SHSM_CREAK;                                 // 0xa020ec
+extern int g_Snd_SHSM_GURGLE;                                // 0xa020f0
+extern int g_Snd_SHSM_CRUSH;                                 // 0xa020f4
+extern int g_Snd_SHSM_WATERSUCK;                             // 0xa020f8
+extern "C" {
+void AddHullSound(int min, int max, int sound, OBJECT *owner); // 0x4f3860 (hull.cpp)
+void RemoveHullSound(OBJECT *owner, int sound);              // 0x4f3900 (hull.cpp)
+void FinishObject(OBJECT *obj);                              // 0x4a8230 (server.cpp)
+
+// 0x459b40: a destroyed ship sinks: it slows down (0.995 of its speed in
+// each frame); stopped, it heels (OBJECT+0x80: to that roll) or, in deep
+// water, it tips up and goes down with the sounds of its hull, the
+// bubbles "DEAD" (+0x18c) on the water, to the ground (or 0x19 below it in
+// deep water, where it is finished).
+// near: the registers and the order of the tests of the heel.
+void ShipSinkObject(OBJECT *obj)
+{
+    int h;
+    MODEL *model;
+    int deep;
+    int mx, my;
+    int roll;
+    int r;
+    int i;
+    EFFECT **e;
+    VECTOR v;
+
+    h = GroundHeight(obj->pos.x, obj->pos.y);
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    model = OBJ_FIELD(obj, MODEL *, 0x30);
+    if (!model)
+        model = (MODEL *)obj->unknown2c;
+    if (!model)
+        return;
+    deep = 0;
+    if (g_Sky.water - h > 0xa0000)
+        deep = 1;
+    mx = obj->motion[0];
+    my = obj->motion[1];
+    obj->pos.x += mx;
+    obj->pos.y += my;
+    obj->pos.z += obj->motion[2];
+    obj->motion[0] = (int)(mx * 0.995f);
+    if (abs(obj->motion[0]) < 8)
+        obj->motion[0] = 0;
+    obj->motion[1] = (int)(my * 0.995f);
+    if (abs(obj->motion[1]) < 8)
+        obj->motion[1] = 0;
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    MoveDeathEffects(obj);
+    if (obj->motion[0] || obj->motion[1])
+        return;
+    if (OBJ_FIELD(obj, int, 0x80)) {
+        if (!(OBJ_FIELD(obj, int, 0x244) & 1)) {
+            OBJ_FIELD(obj, int, 0x244) |= 1;
+            AddHullSound(2, 3, g_Snd_SHSM_WATERFLOW, obj);
+            AddHullSound(5, 8, g_Snd_SHSM_CREAK, obj);
+            AddHullSound(3, 6, g_Snd_SHSM_GURGLE, obj);
+        }
+        r = OBJ_FIELD(obj, int, 0x78);
+        roll = obj->roll + r;
+        obj->roll = roll;
+        if (r < 0 ? roll < OBJ_FIELD(obj, int, 0x80) : r > 0 && roll > OBJ_FIELD(obj, int, 0x80)) {
+            OBJ_FIELD(obj, int, 0x80) = 0;
+            OBJ_FIELD(obj, int, 0x244) = 0;
+            RemoveHullSounds(obj);
+        }
+    } else {
+        if (!(OBJ_FIELD(obj, int, 0x244) & 1)) {
+            OBJ_FIELD(obj, int, 0x244) |= 1;
+            AddHullSound(2, 3, g_Snd_SHSM_WATERFLOW, obj);
+            AddHullSound(2, 4, g_Snd_SHSM_GURGLE, obj);
+            AddHullSound(3, 6, g_Snd_SHSM_CRUSH, obj);
+            AddHullSound(3, 6, g_Snd_SHSM_CREAK, obj);
+        }
+        if (deep) {
+            if (obj->pitch < 0x40000000) {
+                r = OBJ_FIELD(obj, int, 0x78);
+                if (r < 0 ? (unsigned int)obj->roll > 0x80000000 : (unsigned int)obj->roll < 0x80000000)
+                    obj->roll += (r >> 1) + (r >> 2);
+                if (!(OBJ_FIELD(obj, int, 0x244) & 2)) {
+                    OBJ_FIELD(obj, int, 0x244) |= 2;
+                    PlaySoundDelayed((void *)g_Snd_SHSM_HEEL, &obj->pos, obj);
+                }
+                obj->pitch += OBJ_FIELD(obj, int, 0x7c);
+                OBJ_FIELD(obj, int, 0x7c) += 0x400;
+            }
+            if (obj->pitch > 0x10000000) {
+                v.x = obj->pos.x;
+                v.y = obj->pos.y;
+                v.z = g_Sky.water;
+                RemoveHullSound(obj, g_Snd_SHSM_CRUSH);
+                RemoveHullSound(obj, g_Snd_SHSM_CREAK);
+                if (!(OBJ_FIELD(obj, int, 0x244) & 4)) {
+                    OBJ_FIELD(obj, int, 0x244) |= 4;
+                    AddHullSound(2, 4, g_Snd_SHSM_CRUSH, obj);
+                    AddHullSound(2, 4, g_Snd_SHSM_WATERSUCK, obj);
+                }
+                obj->motion[2] -= 10;
+            }
+        } else
+            obj->motion[2] -= 10;
+    }
+    for (i = 0, e = &OBJ_FIELD(obj, EFFECT *, 0x18c); i < 4; i++, e++) {
+        if (ModelPoint(obj, model, "DEAD", &v, i)) {
+            if (!e[8] && v.z < g_Sky.water && !*e)
+                *e = SpawnEffect(0, 0, &v, g_Effect_Type6Bubs);
+            if (*e) {
+                v.z = g_Sky.water;
+                MoveParticle(*e, &v, 0);
+            }
+        }
+    }
+    if (OBJ_FIELD(model, int, 0x60) + obj->pos.z < g_Sky.water
+        && g_Sky.water <= OBJ_FIELD(model, int, 0x60) - obj->motion[2] + obj->pos.z) {
+        PlaySoundDelayed((void *)g_Snd_SHSM_GONE, &obj->pos, obj);
+        OBJ_FIELD(obj, int, 0x244) = 0;
+        RemoveHullSounds(obj);
+    }
+    if (!deep) {
+        if (obj->pos.z < h) {
+            OBJ_FIELD(obj, int, 0x244) = 0;
+            obj->pos.z = h;
+            StopObjectMove(obj);
+        }
+    } else {
+        if (!(OBJ_FIELD(obj, int, 0x244) & 0x10)) {
+            OBJ_FIELD(obj, int, 0x244) |= 0x10;
+            PlaySoundDelayed((void *)g_Snd_SHSM_HEEL, &obj->pos, obj);
+        }
+        if (obj->pos.z < h - 0x190000) {
+            StopObjectMove(obj);
+            OBJ_FIELD(obj, int, 0x244) = 0;
+            FinishObject(obj);
+        }
+    }
+}
+
+// 0x45a870: a destroyed ship burns: it slows down (0.995 of its speed in
+// each frame), its alarms sound, the points 1..7 of its model (above the
+// water) smoke, with fireballs at the first three; stopped, it heels to the
+// roll OBJECT+0x80 with its horn, then it stops with a last bubble.
+// near: the registers and the order of the tests of the smoke points.
+void ShipBurnObject(OBJECT *obj)
+{
+    MODEL *model;
+    int mx, my;
+    int i, n, off, bit;
+    char *pt;
+    EFFECT **e;
+    int r, roll;
+    VECTOR v;
+    VECTOR w;
+
+    GroundHeight(obj->pos.x, obj->pos.y);
+    model = OBJ_FIELD(obj, MODEL *, 0x30);
+    OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+    if (!model)
+        model = (MODEL *)obj->unknown2c;
+    if (!model)
+        return;
+    mx = obj->motion[0];
+    my = obj->motion[1];
+    obj->pos.x += mx;
+    obj->pos.y += my;
+    obj->pos.z += obj->motion[2];
+    obj->motion[0] = (int)(mx * 0.995f);
+    if (abs(obj->motion[0]) < 8)
+        obj->motion[0] = 0;
+    obj->motion[1] = (int)(my * 0.995f);
+    if (abs(obj->motion[1]) < 8)
+        obj->motion[1] = 0;
+    if (g_Frame - OBJ_FIELD(obj, int, 0x150) > 0x1f0 && !(OBJ_FIELD(obj, int, 0x244) & 1)) {
+        OBJ_FIELD(obj, int, 0x244) |= 1;
+        AddHullSound(4, 4, g_Snd_SHIP_GNRLALARM, obj);
+        AddHullSound(1, 1, g_Snd_SHIP_FIREALARM, obj);
+    }
+    if (!(obj->flags & 0x80000)) {
+        if (obj->unknown12c)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->unknown12c);
+        else if (obj->def && obj->def->unknown184)
+            PlaceMatrixEx(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place, obj->def->unknown184);
+        else
+            PlaceMatrix(&OBJ_FIELD(obj, MATRIX, 0x88), &obj->place);
+    }
+    n = OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10);
+    for (i = 1, off = 0x80, e = &OBJ_FIELD(obj, EFFECT *, 0x1e0); i < n; i++, off += 0x80, e++) {
+        if (off > 0x400)
+            break;
+        bit = n + i;
+        pt = OBJ_FIELD(OBJ_FIELD(model, char *, 0x84), char *, 0x4c) + off;
+        v.x = OBJ_FIELD(pt, int, 0x34);
+        v.y = OBJ_FIELD(pt, int, 0x38);
+        v.z = OBJ_FIELD(pt, int, 0x3c) - OBJ_FIELD(pt, int, 0x64);
+        TransformDir(&OBJ_FIELD(obj, MATRIX, 0x88), &v, &v);
+        if (obj->pos.z + v.z > g_Sky.water) {
+            if (off < 0x200 && !(rand() % 20000)) {
+                PlaySoundDelayed(g_a020a0, &obj->pos, 0);
+                SpawnNamedEffect(0, 0, obj->pos.x + v.x, v.y + obj->pos.y, obj->pos.z + v.z, "Effect_FireballOnly");
+                if (g_Replay) {
+                    w.x = obj->pos.x + v.x;
+                    w.y = v.y + obj->pos.y;
+                    w.z = obj->pos.z + v.z;
+                    AddHole(g_a0534c, &w, 0, 0, 0, 0, 0, 0x40400000);
+                }
+            }
+            if ((off < 0x200 || (OBJ_FIELD(obj, unsigned int, 0x104) & (1 << bit))) && !(g_Frame & 0x3f)) {
+                if (*e) {
+                    StopEffect(*e);
+                    *e = 0;
+                }
+                w.x = obj->pos.x + v.x;
+                w.y = v.y + obj->pos.y;
+                w.z = obj->pos.z + v.z;
+                *e = SpawnEffect(obj, 0, &w, g_Effect_ShipSmoke);
+            } else if (*e) {
+                OBJ_FIELD(*e, int, 4) = obj->pos.x + v.x;
+                OBJ_FIELD(*e, int, 8) = v.y + obj->pos.y;
+                OBJ_FIELD(*e, int, 0xc) = obj->pos.z + v.z;
+            }
+        } else if (*e) {
+            StopEffect(*e);
+            *e = 0;
+        }
+    }
+    if (obj->motion[0] || obj->motion[1])
+        return;
+    if ((g_Frame & 7) == 7) {
+        w.x = obj->pos.x;
+        w.y = obj->pos.y;
+        w.z = g_Sky.water;
+        SpawnEffect(0, 0, &w, g_e91de0);
+    }
+    if (OBJ_FIELD(obj, int, 0x80)) {
+        if ((OBJ_FIELD(obj, int, 0x244) & 1) && !(OBJ_FIELD(obj, int, 0x244) & 2)) {
+            OBJ_FIELD(obj, int, 0x244) |= 2;
+            AddHullSound(0xc, 0x12, g_Snd_SHIP_HORN, obj);
+        }
+        r = OBJ_FIELD(obj, int, 0x78);
+        roll = obj->roll + r;
+        obj->roll = roll;
+        if (r < 0) {
+            if (roll < OBJ_FIELD(obj, int, 0x80))
+                OBJ_FIELD(obj, int, 0x80) = 0;
+        } else if (r > 0 && roll > OBJ_FIELD(obj, int, 0x80))
+            OBJ_FIELD(obj, int, 0x80) = 0;
+    } else {
+        w.x = obj->pos.x;
+        w.y = obj->pos.y;
+        w.z = g_Sky.water;
+        SpawnEffect(0, 0, &w, g_Effect_Boatexp_Lastbubm);
+        OBJ_FIELD(obj, int, 0x224) = 0;
+        OBJ_FIELD(obj, int, 0x228) = 0;
+        OBJ_FIELD(obj, PLACE, 0x54) = obj->place;
+        RemoveHullSounds(obj);
+    }
+}
 }
 
 // 0x45acf0: the death of a boat: it sinks (fn moves it) with a fireball

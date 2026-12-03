@@ -67,12 +67,24 @@ extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
 unsigned int g_ScrambleMul = 0x4b05731;                      // 0x625d30, after the literals of this file
 
 // The globals of this file (.bss 0x7f2c50..0x7f2d94).
-// The gap 0x7f2c80..0x7f2c98 is not known.
+// The rotor sounds of the helicopters (UpdateHeli 0x433300 in
+// airweapons.cpp): the volumes and the pitches of the loops.
 MATRIX g_HeliMatrix;                                         // 0x7f2c50
+short g_RotorVol;                                            // 0x7f2c90, the medium loop
+int g_7f2c94;                                                // 0x7f2c94
 WEAPON g_HeliFlare;                                          // 0x7f2c98, the flares of the player's helicopter (HeliInit)
-PLACE g_HeliEyePlace;                                        // 0x7f2cf8 (the next global is at 0x7f2d28)
+PLACE g_HeliEyePlace;                                        // 0x7f2cf8
 #define g_HeliAim (g_HeliEyePlace.pos)                       // 0x7f2cf8, the point that HeliAim returns
+short g_RotorVol2;                                           // 0x7f2d10
+short g_RotorVol3;                                           // 0x7f2d12
+int g_7f2d14;                                                // 0x7f2d14
+int g_RotorPitch3;                                           // 0x7f2d18, the cruise loop
+int g_RotorPitch2;                                           // 0x7f2d1c
+int g_RotorPitch;                                            // 0x7f2d20, the medium loop
+int g_RotorSpeed;                                            // 0x7f2d24, the speed of the rotor (0..0x10000)
 WEAPON g_HeliWeapon;                                         // 0x7f2d28, the gun of the player's helicopter (airweapons.cpp)
+int g_RotorPitch4;                                           // 0x7f2d88
+short g_RotorVol4;                                           // 0x7f2d8c, the cruise loop
 unsigned int g_ScrambleSeed;                                 // 0x7f2d90
 extern PLACE g_HeliTarget;                                   // 0xa034f8, the point that the gun aims at
 extern int g_SvrTargeting;                                   // 0x9f22c8

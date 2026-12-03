@@ -772,10 +772,22 @@ void KillObjectId(int id)
 }
 
 // The data of a squib (OBJECT+0x18c, 0x88 bytes).
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
 struct SQUIB {
-    char unknown00[0x14];
+    int speed;                                  // +0x00 (OBJECT+0x18c)
+    int start;                                  // +0x04 (OBJECT+0x190), the frame of the start
+    int steps;                                  // +0x08 (OBJECT+0x194)
+    int target;                                 // +0x0c (OBJECT+0x198)
+    char unknown10[0x14 - 0x10];
     int unknown14;                              // +0x14 (OBJECT+0x1a0)
-    char unknown18[0x88 - 0x18];
+    WEAPONDEF *weapon;                          // +0x18 (OBJECT+0x1a4)
+    char unknown1c[0x2c - 0x1c];
+    VECTOR mid;                                 // +0x2c (OBJECT+0x1b8), the top of the curve
+    VECTOR from;                                // +0x38 (OBJECT+0x1c4)
+    VECTOR step;                                // +0x44 (OBJECT+0x1d0)
+    VECTOR dir;                                 // +0x50 (OBJECT+0x1dc)
+    char unknown5c[0x88 - 0x5c];
 };
 
 // 0x43fac0
@@ -795,6 +807,117 @@ void SquibInit(OBJECT *obj, int event, int arg)
         obj->unknown16c = wd->item;
     }
     s->unknown14 = OBJ_FIELD(def, int, 0x798);
+}
+
+extern "C" {
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
+void IdentityMatrix(MATRIX *m);                              // 0x55e960 (fixmath.cpp)
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00 (fixmath.cpp)
+int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
+}
+
+// 0x43fb40: the function of a squib: when it starts (4), it takes the
+// place of the object of its path identifier (OBJECT+0x164) as its
+// target, and a copy of it flies on a curve to it.
+// near: retail repeats the end of the function in the loop of the free
+// object, and the order of the sums of the middle point.
+void SquibUpdate(OBJECT *obj, int event, int arg)
+{
+    SQUIB *s = (SQUIB *)&obj->doormask;
+    OBJECT *o;
+    int id;
+    int i;
+    int d;
+    int n;
+    int angle;
+    int x;
+    VECTOR step;
+    MATRIX m;
+
+    if (event != 4) {
+        obj->delay = 0x7ffffff;
+        return;
+    }
+    s->target = 0;
+    if (g_Multiplayer && g_Replay)
+        Destroyed(obj, 0);
+    id = OBJ_FIELD(obj, int, 0x164);
+    if (id) {
+        for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+            if (o->used && o->pathid == id) {
+                if (OBJ_FIELD(o->def, char, 0x539))
+                    s->target = id;
+                else
+                    s->target = OBJ_FIELD(o, int, 0x164);
+                break;
+            }
+        }
+        s->dir.x = o->pos.x - obj->pos.x;
+        s->dir.y = o->pos.y - obj->pos.y;
+        s->dir.z = o->pos.z - obj->pos.z;
+        d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
+        if (d < OBJ_FIELD(obj->def, int, 0x794)) {
+            step.x = 0;
+            step.y = 0;
+            step.z = 0;
+            s->steps = 1;
+        } else {
+            n = d / OBJ_FIELD(obj->def, int, 0x794);
+            step.x = s->dir.x / n;
+            s->steps = n;
+            step.y = s->dir.y / n;
+            step.z = s->dir.z / n;
+        }
+        s->start = g_Frame;
+        s->speed = OBJ_FIELD(obj->def, int, 0x790);
+        s->from = obj->pos;
+        s->step = step;
+        IdentityMatrix(&m);
+        if (d) {
+            s->dir.x = FixedDiv(s->dir.x, d);
+            s->dir.y = FixedDiv(s->dir.y, d);
+            s->dir.z = FixedDiv(s->dir.z, d);
+            x = s->dir.x;
+            angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
+            if (x <= 0) {
+                angle += 0x7fffff80;
+                RotateMatrix(&m, 0, 0x3fffffc0, 0);
+            } else
+                RotateMatrix(&m, 0, 0xc0000040, 0);
+        } else {
+            s->dir.x = 0;
+            s->dir.y = 0x10000;
+            s->dir.z = 0;
+        }
+        RotateMatrix(&m, -(obj->yaw + angle), 0, 0);
+        TransformPoint(&m, &s->dir, &s->dir);
+        s->mid.x = (o->pos.x + obj->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
+        s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
+        s->mid.z = (obj->pos.z + o->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
+        if (OBJ_FIELD(obj->def, char, 0x539))
+            OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
+        if (OBJ_FIELD(obj, int, 0x178))
+            s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
+        else
+            s->weapon = 0;
+        if (OBJ_FIELD(obj, short, 0xf4)) {
+            for (i = 0, o = g_ObjectsB; o->used || OBJ_FIELD(o, int, 0x298); ) {
+                i++;
+                o++;
+                if (i < 0x4b0)
+                    continue;
+                obj->delay = 0x7ffffff;
+                return;
+            }
+            if (i + 1 > g_NumObjectsB)
+                g_NumObjectsB = i + 1;
+            if (o) {
+                *o = *obj;
+                OBJ_FIELD(o, int, 0x150) = g_Frame;
+            }
+        }
+    }
+    obj->delay = 0x7ffffff;
 }
 
 // 0x440900: puts the object of an identifier (a soldier or a static
