@@ -170,7 +170,7 @@ void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x
 void Report(char *text, int a, int b);                  // 0x462eb0
 void UpdateMusic(void);
 void Unknown4a8410(void);
-void DrawFrame(void);
+void DrawGameFrame(void);
 void LoadGameFonts(int width);
 void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color);
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text);
@@ -468,7 +468,7 @@ int g_9f52a8;                                               // 0x9f52a8
 int g_ColorMapSum;                                          // 0x9f52ac, polytrn2.cpp
 int g_9f52b0;                                               // 0x9f52b0
 int g_9f52b4;                                               // 0x9f52b4
-int g_9f52b8;                                               // 0x9f52b8, the last view of the weapon (DrawFrame)
+int g_9f52b8;                                               // 0x9f52b8, the last view of the weapon (DrawGameFrame)
 int g_MissionsOver;                                         // 0x9f52bc
 char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
 VIEWPORT g_Viewport;                                        // 0x9f72c0, game.h
@@ -1306,11 +1306,11 @@ void GameLoopRestart(void)
         if (g_Unknown9f3700)
             Unknown4a8410();
         else
-            DrawFrame();
+            DrawGameFrame();
     } else if (g_Replay && g_Multiplayer)
         Unknown4a8410();
     else
-        DrawFrame();
+        DrawGameFrame();
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         obj->flags &= ~0x1800;
     for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
@@ -1709,7 +1709,7 @@ void SetObjectNames(void);
 #define KEYCMD_KEYS(i) ((short *)((char *)g_KeyCmdDefs + (i) * 100 + 0x10))
 extern int g_9f3710;                                         // 0x9f3710
 
-// The functions that DrawFrame calls.
+// The functions that DrawGameFrame calls.
 extern "C" {
 void Hook467a90(void);                                       // 0x467a90 (main.cpp, StepCinema)
 void Hook467aa0(void);                                       // 0x467aa0 (main.cpp, DrawCinema)
@@ -1810,7 +1810,7 @@ extern int g_b635a0;                                         // 0xb635a0, the fi
 // cinema, the views of the weapon, the flashes of the view, the HUD, the
 // overlays and the menus; then ends the scene and presents it.
 // near: written from the Ghidra draft; the registers.
-void DrawFrame(void)
+void DrawGameFrame(void)
 {
     int cinema;
     int terrain;
