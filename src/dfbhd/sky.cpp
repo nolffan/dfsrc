@@ -11,8 +11,13 @@
 SKYINFO g_Sky;                                               // 0xb63320
 int g_LastFogEnd;                                            // 0xb62f10
 int g_LastLodDist;                                           // 0xb62f14
+int g_SkyNoiseVel;                                           // 0xb62f0c
+int g_SkyNoise;                                              // 0xb62f18
+int g_SkyNoiseLevel;                                         // 0xb63df0
+int g_SkyNoisePos;                                           // 0xb63df4
 
-int g_SkyLoadArg;                                            // 0xb63dec
+int g_SkyLoadArg;                                            // 0xb63dec, the PARSEFN of the caller of LoadSky
+extern int g_9f22cc;                                         // 0x9f22cc, the time of day (1 dawn .. 4 night)
 
 extern "C" {
 void SetLodDist(int d);                                      // 0x543540 (tiles.cpp)
@@ -20,6 +25,69 @@ void SetExtension(char *name, char *ext);                    // 0x4c5f90 (tokfil
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230 (tokfile.cpp)
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
 int ParseSky(TOKENS *tokens, int line);                      // 0x4f4690
+void PlayBankSoundEx(int sound, int distance, int pan);      // 0x4be350 (dbf.cpp)
+void SetLightColor(int color);                               // 0x50ddd0 (render.h)
+}
+struct OBJECT;
+struct PLAYERSTATE;
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_NumObjects;                                     // 0x683f10
+extern int g_9f2194;                                         // 0x9f2194, the sound is on
+extern int g_Snd_THUNDER;                                    // 0xa02128 (dbf.cpp)
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+
+#ifndef FIELD
+#define FIELD(p, offset, type) (*(type *)((char *)(p) + (offset))) // as world.h
+#endif
+
+// The size of an OBJECT (object.h).
+#define SKY_OBJSIZE 0x29c
+
+// The next random value of the sky (0..0xfff) into r: the seed is
+// unknown2b4 (in assembly, as retail).
+#define SKYRAND(r) __asm { \
+    __asm push eax \
+    __asm push edx \
+    __asm mov eax, g_Sky.unknown2b4 \
+    __asm rol eax, 9 \
+    __asm mov edx, eax \
+    __asm sar edx, 31 \
+    __asm and edx, 0x1abb09 \
+    __asm add eax, edx \
+    __asm mov g_Sky.unknown2b4, eax \
+    __asm and eax, 0xfff \
+    __asm mov r, eax \
+    __asm pop edx \
+    __asm pop eax \
+}
+
+// The flash of a lightning of the brightness k (0..255): the colour of
+// the lightning, times k, is added to the fog, the sky fog (a half), the
+// sky and the ground (a quarter); the sun gets none.
+#define SKYFLASH(k) __asm { \
+    __asm movd mm7, k \
+    __asm pxor mm5, mm5 \
+    __asm movd mm4, g_Sky.lightning \
+    __asm punpcklbw mm7, mm5 \
+    __asm punpcklwd mm7, mm7 \
+    __asm punpcklbw mm4, mm5 \
+    __asm punpckldq mm7, mm7 \
+    __asm pmullw mm4, mm7 \
+    __asm movq mm5, mm4 \
+    __asm movq mm6, mm4 \
+    __asm psrlw mm4, 8 \
+    __asm psrlw mm5, 9 \
+    __asm psrlw mm6, 10 \
+    __asm pxor mm7, mm7 \
+    __asm packuswb mm4, mm4 \
+    __asm packuswb mm5, mm5 \
+    __asm packuswb mm6, mm6 \
+    __asm movd dword ptr [g_Sky + 0x0f8], mm5 \
+    __asm movd dword ptr [g_Sky + 0x128], mm5 \
+    __asm movd dword ptr [g_Sky + 0x158], mm7 \
+    __asm movd dword ptr [g_Sky + 0x188], mm4 \
+    __asm movd dword ptr [g_Sky + 0x1b8], mm6 \
+    __asm emms \
 }
 
 // 0x4f43e0: the default settings of the sky. near: retail puts the
@@ -85,6 +153,121 @@ int LoadSky(char *trn, char *env, int arg)
     return 0;
 }
 
+// 0x4f4690: a line of a .trn or .env file (after the parser of the caller
+// of LoadSky, when it has one). A retail bug: the tests of "timeofday" are
+// the wrong way: each value other than "dawn" gives 1, and "dawn" gives 2.
+int ParseSky(TOKENS *tokens, int line)
+{
+    int r, g, b;
+
+    if (!tokens)
+        return 0;
+    if (g_SkyLoadArg && ((PARSEFN)g_SkyLoadArg)(tokens, line))
+        return 0;
+    if (!_stricmp(tokens->token[0], "sun_rgb")) {
+        g_Sky.fades[5].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[5].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[5].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ambient_rgb") || !_stricmp(tokens->token[0], "ground_rgb")) {
+        g_Sky.fades[7].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[7].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[7].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "sky_rgb")) {
+        g_Sky.fades[6].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[6].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[6].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "lightning_rgb")) {
+        g_Sky.lightning = atoi(tokens->token[1]) << 16;
+        g_Sky.lightning += atoi(tokens->token[2]) << 8;
+        g_Sky.lightning += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "cloud_rgb")) {
+        g_Sky.fades[1].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[1].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[1].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ceiling_rgb")) {
+        g_Sky.fades[0].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[0].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[0].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "floor_rgb")) {
+        g_Sky.fades[2].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[2].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[2].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "terrain_rgb")) {
+        r = atoi(tokens->token[1]);
+        g = atoi(tokens->token[2]);
+        b = atoi(tokens->token[3]);
+        g_Sky.unknown248 = (((r << 8) + g) << 8) + b;
+        r = r ? 0x7f80 / r : 0x80;
+        g = g ? 0x7f80 / g : 0x80;
+        b = b ? 0x7f80 / b : 0x80;
+        if (r > 255)
+            r = 255;
+        if (g > 255)
+            g = 255;
+        if (b > 255)
+            b = 255;
+        g_Sky.unknown24c = (((r << 8) + g) << 8) + b;
+    } else if (!_stricmp(tokens->token[0], "vertex_rgb")) {
+        g_Sky.unknown250 = atoi(tokens->token[1]) << 16;
+        g_Sky.unknown250 += atoi(tokens->token[2]) << 8;
+        g_Sky.unknown250 += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "water_rgb")) {
+        g_Sky.unknown254 = atoi(tokens->token[1]) << 16;
+        g_Sky.unknown254 += atoi(tokens->token[2]) << 8;
+        g_Sky.unknown254 += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "murk_rgb")) {
+        g_Sky.unknown258 = atoi(tokens->token[1]) << 16;
+        g_Sky.unknown258 += atoi(tokens->token[2]) << 8;
+        g_Sky.unknown258 += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "sun_slope")) {
+        g_Sky.unknown050 = atoi(tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "sky_height")) {
+        g_Sky.unknownac4 = atoi(tokens->token[1]) << 16;
+    } else if (!_stricmp(tokens->token[0], "sky_speed")) {
+        g_Sky.unknownac8 = atoi(tokens->token[1]) << 10;
+    } else if (!_stricmp(tokens->token[0], "water_height")) {
+        g_Sky.water = atoi(tokens->token[1]) << 15;
+    } else if (!_stricmp(tokens->token[0], "water_opacity")) {
+        g_Sky.unknown058 = (int)(atof(tokens->token[1]) * 65536.0);
+    } else if (!_stricmp(tokens->token[0], "sky_map1")) {
+        strcpy(g_Sky.lodtex, tokens->token[1]);
+        SetExtension(g_Sky.lodtex, "pcx");
+    } else if (!_stricmp(tokens->token[0], "sky_map2")) {
+        strcpy(g_Sky.lodtex2, tokens->token[1]);
+        SetExtension(g_Sky.lodtex2, "pcx");
+    } else if (!_stricmp(tokens->token[0], "fog_level")) {
+        g_Sky.unknownabc = atoi(tokens->token[1]) << 16;
+    } else if (!_stricmp(tokens->token[0], "fog_type")) {
+        g_Sky.fogmode = atoi(tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "fog_rgb")) {
+        g_Sky.fades[3].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[3].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[3].base += atoi(tokens->token[3]);
+        if (g_Sky.fades[4].base == 0xc0c0ff)
+            g_Sky.fades[4].base = g_Sky.fades[3].base;
+    } else if (!_stricmp(tokens->token[0], "skyfog_rgb")) {
+        g_Sky.fades[4].base = atoi(tokens->token[1]) << 16;
+        g_Sky.fades[4].base += atoi(tokens->token[2]) << 8;
+        g_Sky.fades[4].base += atoi(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "sun_3di")) {
+        strcpy(g_Sky.sun, tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "glare_3di")) {
+        strcpy(g_Sky.glare, tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "star_3di")) {
+        strcpy(g_Sky.star, tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "timeofday")) {
+        if (_stricmp(tokens->token[1], "dawn"))
+            g_9f22cc = 1;
+        else if (_stricmp(tokens->token[1], "day"))
+            g_9f22cc = 2;
+        else if (_stricmp(tokens->token[1], "dusk"))
+            g_9f22cc = 3;
+        else
+            g_9f22cc = _stricmp(tokens->token[1], "night") ? 4 : 0;
+    }
+    return 0;
+}
+
 // 0x4f6110
 void SetSky(SKYINFO *sky)
 {
@@ -142,7 +325,7 @@ void ResetSkyColors(void)
     g_Sky.unknown2b4 = 0x12333333;
 }
 
-extern "C" void Unknown4f56e0(void);                         // 0x4f56e0
+extern "C" void Unknown4f56e0(void);                             // 0x4f56e0
 
 // 0x4f50c0: the fades of the sky start at their colours, the values of
 // the sky are at their targets, and the sky runs 255 frames. VC6 inlines
@@ -297,6 +480,213 @@ pos:
         movd [esi + 4], mm3
         emms
     }
+}
+
+// 0x4f56e0 (UpdateSky): a frame of the sky: the flicker of the lights (the tables of
+// random values), the quake (it shakes the objects), the flashes of the
+// lightning (near and far, with the thunder at the end), the values that
+// move to their targets, the colour fades, and the fog colour over the
+// far terrain (MMX).
+void Unknown4f56e0(void)
+{
+    int r;
+    int k;
+    int v;
+    int d;
+    int i;
+    char *o;
+
+    SKYRAND(r);
+    g_Sky.randindex = (g_Sky.randindex + 1) & 0xff;
+    v = ((r * r >> 8) + g_SkyNoise * 15) * g_Sky.unknown2b0 >> 12;
+    g_Sky.randtable[g_Sky.randindex] = 0xffff - v * 2;
+    g_SkyNoise = v;
+    if (g_Sky.randtable[g_Sky.randindex] < 0)
+        g_Sky.randtable[g_Sky.randindex] = 0;
+    g_SkyNoisePos += g_SkyNoiseVel + v;
+    g_SkyNoiseLevel = (g_SkyNoiseLevel * 31 + g_SkyNoisePos) >> 5;
+    g_SkyNoiseVel = (((0x8000 - g_SkyNoisePos) >> 4) + g_SkyNoiseVel) * 63 >> 6;
+    if (g_SkyNoiseLevel < 0)
+        g_SkyNoiseLevel = 0;
+    else if (g_SkyNoiseLevel > 0xffff)
+        g_SkyNoiseLevel = 0xffff;
+    g_Sky.randtable2[g_Sky.randindex] = g_SkyNoiseLevel;
+
+    g_Sky.unknown2a0 -= g_Sky.unknown2a4;
+    if (g_Sky.unknown2a0 < 0)
+        g_Sky.unknown2a0 = 0;
+    if (g_Sky.quake) {
+        o = (char *)g_Objects;
+        for (i = 0; i < g_NumObjects; i++, o += SKY_OBJSIZE) {
+            if (FIELD(o, 0x00, int)) {
+                FIELD(o, 0x08, int) += (r << 16) >> 22;
+                FIELD(o, 0x0c, int) += (r << 24) >> 22;
+                FIELD(o, 0x60, int) += (r << 4) >> 7;
+                FIELD(&g_PlayerState, 0x190, int) = 32;
+                SKYRAND(r);
+            }
+        }
+        g_Sky.quake--;
+    }
+
+    if (g_Sky.flash) {
+        g_Sky.flash--;
+        if (g_Sky.flash == 10) {
+            k = 200;
+            SKYFLASH(k);
+        }
+        if (g_Sky.flash == 6) {
+            k = 255;
+            SKYFLASH(k);
+        }
+        if (g_Sky.flash == 4) {
+            k = 200;
+            SKYFLASH(k);
+        }
+        if (g_Sky.flash == 2) {
+            k = 255;
+            SKYFLASH(k);
+        }
+        if (g_Sky.flash == 0) {
+            k = 0;
+            SKYFLASH(k);
+        }
+        if (g_Sky.flash == 0 && g_9f2194)
+            PlayBankSoundEx(g_Snd_THUNDER, 0x10000, 0);
+    }
+    if (g_Sky.farflash) {
+        g_Sky.farflash--;
+        if (g_Sky.farflash == 31) {
+            k = 200;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 28) {
+            k = 150;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 26) {
+            k = 200;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 24) {
+            k = 150;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 23) {
+            k = 100;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 22) {
+            k = 50;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 20) {
+            k = 0;
+            SKYFLASH(k);
+        }
+        if (g_Sky.farflash == 0 && g_9f2194)
+            PlayBankSoundEx(g_Snd_THUNDER, 0xa0000, 100);
+    }
+
+    d = (g_Sky.fogdistwant - g_Sky.fogdist + 31) >> 5;
+    if (d > g_Sky.fogdiststep)
+        d = g_Sky.fogdiststep;
+    if (d < -g_Sky.fogdiststep)
+        d = -g_Sky.fogdiststep;
+    g_Sky.fogdist += d;
+    d = (g_Sky.sunfadewant - g_Sky.sunfade + 31) >> 5;
+    if (d > g_Sky.sunfadestep)
+        d = g_Sky.sunfadestep;
+    if (d < -g_Sky.sunfadestep)
+        d = -g_Sky.sunfadestep;
+    g_Sky.sunfade += d;
+    g_Sky.unknown280 += (g_Sky.fov - g_Sky.unknown280 + 31) >> 5;
+    g_Sky.loddist += (g_Sky.skyheight - g_Sky.loddist + 31) >> 5;
+    g_Sky.unknown290 += (g_Sky.skyspeed - g_Sky.unknown290 + 31) >> 5;
+    UpdateColorFade(&g_Sky.fades[9]);
+    UpdateColorFade(&g_Sky.fades[8]);
+    UpdateColorFade(&g_Sky.fades[5]);
+    UpdateColorFade(&g_Sky.fades[6]);
+    UpdateColorFade(&g_Sky.fades[7]);
+    UpdateColorFade(&g_Sky.fades[3]);
+    UpdateColorFade(&g_Sky.fades[4]);
+    UpdateColorFade(&g_Sky.fades[0]);
+    UpdateColorFade(&g_Sky.fades[1]);
+    UpdateColorFade(&g_Sky.fades[2]);
+    __asm {
+        mov ebx, g_Sky.fogdistmax
+        shr ebx, 1
+        mov edi, offset g_Sky + 0x120
+        mov ecx, ebx
+        mov edx, g_Sky.fogdist
+        shr ecx, 1
+        cmp edx, ebx
+        jae nofog
+        sub ebx, ecx
+        sub edx, ecx
+        jae fogpos
+        xor edx, edx
+fogpos:
+        xor eax, eax
+        mov esi, offset g_Sky + 0xf0
+        div ebx
+        shr eax, 16
+        movd mm0, [esi + 4]
+        movd mm7, eax
+        movd mm1, [edi + 4]
+        punpcklwd mm7, mm7
+        punpcklbw mm0, mm0
+        punpckldq mm7, mm7
+        punpcklbw mm1, mm1
+        pcmpeqw mm6, mm6
+        pxor mm6, mm7
+        psrlw mm0, 1
+        psrlw mm6, 1
+        psrlw mm1, 1
+        psrlw mm7, 1
+        pmulhw mm0, mm6
+        pmulhw mm1, mm7
+        paddsw mm0, mm1
+        psrlw mm0, 6
+        packuswb mm0, mm0
+        movd [edi + 4], mm0
+nofog:
+        mov eax, 0xb500b5
+        mov esi, offset g_Sky + 0x150
+        mov edi, offset g_Sky + 0x180
+        movd mm7, eax
+        pxor mm2, mm2
+        movd mm0, [esi + 4]
+        punpckldq mm7, mm7
+        movd mm1, [edi + 4]
+        punpcklbw mm0, mm2
+        punpcklbw mm1, mm1
+        pmullw mm0, mm7
+        paddusw mm0, mm1
+        psrlw mm0, 8
+        packuswb mm0, mm0
+        movd g_Sky.unknown240, mm0
+        mov eax, 0x5a005a
+        mov esi, offset g_Sky + 0x150
+        mov edi, offset g_Sky + 0x180
+        movd mm7, eax
+        pxor mm2, mm2
+        movd mm0, [esi + 4]
+        punpckldq mm7, mm7
+        movd mm1, [edi + 4]
+        punpcklbw mm0, mm2
+        punpcklbw mm1, mm1
+        pmullw mm0, mm7
+        paddusw mm0, mm1
+        psrlw mm0, 8
+        packuswb mm0, mm0
+        movd g_Sky.unknown244, mm0
+        emms
+    }
+    g_Sky.cloudtime += g_Sky.unknown290;
+    SetEmissive(g_Sky.fades[8].cur);
+    SetMaterialColors(g_Sky.unknown240, g_Sky.unknown244);
+    SetLightColor(g_Sky.fades[8].cur);
 }
 
 // 0x4f6080: the point where the line a-b crosses the water level (out is

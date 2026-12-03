@@ -718,6 +718,158 @@ void DrawMapPlayers(int a, int b, int c, int d, int e, int unused, int f)
     }
 }
 
+// A mark of the map (ocean.cpp's MARK, 0x2c bytes).
+struct HUDMARK {
+    int id;                                     // +0x00, the object; -1: free
+    char unknown04[0x2c - 0x04];
+};
+struct MARK;
+extern MARK g_Marks[];                                       // 0xd068f8 (ocean.cpp), 0x200
+extern OBJECT *g_Objects;                                    // 0x715900
+extern "C" {
+int GetState1(void);                                         // 0x4257b0 (clientovr.cpp)
+void PolytrnDrawMap(int *center, float *rect, float scale, int angle, int flat, DWORD color); // 0x540f30 (polytrnmp.cpp)
+}
+
+// The colour of a side on the map (1: blue, 2: red, else grey).
+#define SIDECOLOR(side) ((side) == 1 ? 0xff4040ff : (side) == 2 ? 0xffff4040 : 0xffa0a0a0)
+// A component of a colour towards 255 by t (0..32).
+#define BRIGHTEN(c, i, t) (((unsigned char *)&(c))[i] += (0xff - ((unsigned char *)&(c))[i]) * (t) >> 5)
+
+// 0x508ae0: the map of the area x1, y1, x2, y2 in its box of the screen:
+// the terrain, the marks of the map, the players, the marked objects with
+// their letters (A, B, ...; with the value of GetState1 for the objects of
+// the side of the player) and the lines through the place of the player.
+void Unknown508ae0(int x1, int y1, int x2, int y2)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int l, t, r, b;
+    int cw, ch;
+    int state;
+    int center[3];
+    int size;
+    unsigned tm;
+    DWORD color;
+    char letter;
+    HUDMARK *m;
+    int i;
+    OBJECT *obj;
+    float rect[4];
+    D3DXVECTOR3 p;
+    D3DVIEWPORT8 vp;
+    HUDVERT v[4];
+    char buf[32];
+    D3DVIEWPORT8 old;
+
+    l = 0x110;
+    t = 0x90;
+    r = 0x2f0;
+    b = 0x270;
+    ch = 20;
+    cw = 12;
+    state = GetState1();
+    ViewPoint(&g_Viewport, &l, &t);
+    ViewPoint(&g_Viewport, &r, &b);
+    ViewPoint(&g_Viewport, &cw, &ch);
+    rect[0] = (float)l;
+    rect[1] = (float)t;
+    rect[2] = (float)r;
+    rect[3] = (float)b;
+    dev->GetViewport(&old);
+    vp.X = l;
+    vp.Y = t;
+    vp.Width = r - l;
+    vp.Height = b - t;
+    vp.MinZ = 0.0f;
+    *(DWORD *)&vp.MaxZ = 0x3f7ffe00;
+    dev->SetViewport(&vp);
+    center[0] = (x1 + x2) >> 1;
+    center[1] = (y1 + y2) >> 1;
+    center[2] = g_PlayerState.player->place.pos.z;
+    size = 0x960000;
+    if (x2 - x1 > size)
+        size = x2 - x1;
+    if (y2 - y1 > size)
+        size = y2 - y1;
+    PolytrnDrawMap(center, rect, size * (1.0f / 65536) / (b - t) * 1.2f, 0x40000000, 0, 0xd0606060);
+    Ghw_SetClipRect((RECT *)rect);
+    DrawMarks((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], 0x3fffffc0, 0xff);
+    DrawMapPlayers((int)rect[0], (int)rect[1], (int)rect[2], (int)rect[3], 0x40000000, 1, 0xff);
+    FlushHudPrims();
+    letter = 'A';
+    m = (HUDMARK *)g_Marks;
+    for (i = 0x200; i; i--, m++) {
+        if (m->id == -1)
+            continue;
+        obj = &g_Objects[m->id];
+        if (!obj || !obj->def || !(OBJ_FIELD(obj->def, unsigned, 0x34) & 0x40000))
+            continue;
+        DrawMapObject(obj, l, t, r, b, 0x40000000 - obj->yaw, 0);
+        FlushHudPrims();
+        color = SIDECOLOR(obj->side);
+        tm = (g_Time7c72d0 - 8) & 0x3f;
+        if (tm > 32)
+            tm = 63 - tm;
+        if (state)
+            tm = 0;
+        if (obj->side == g_PlayerState.player->side) {
+            BRIGHTEN(color, 2, tm);
+            BRIGHTEN(color, 1, tm);
+            BRIGHTEN(color, 0, tm);
+        }
+        sprintf(buf, "%c", letter);
+        MapPoint(&p, &obj->place.pos);
+        p.x -= cw >> 1;
+        p.y -= ch >> 1;
+        DrawFontText2(&g_SmallFont, (int)p.x, (int)p.y, buf, color, 1);
+        if (state && obj->side == g_PlayerState.player->side) {
+            sprintf(buf, "%ld", state);
+            DrawFontText2(&g_SmallFont, (int)p.x, (int)(p.y - ch), buf, color, 1);
+        }
+        letter++;
+    }
+    if (g_PlayerState.player) {
+        MapPoint(&p, &g_PlayerState.player->place.pos);
+        tm = (g_Time7c72d0 - 8) & 0x3f;
+        color = SIDECOLOR(g_PlayerState.player->side);
+        if (tm > 32)
+            tm = 63 - tm;
+        ((unsigned char *)&color)[3] = 0x70;
+        BRIGHTEN(color, 2, tm);
+        BRIGHTEN(color, 1, tm);
+        BRIGHTEN(color, 0, tm);
+        v[0].x = rect[0];
+        v[0].y = p.y;
+        v[0].z = 0.5f;
+        v[0].rhw = 1.0f;
+        v[0].diffuse = color;
+        v[1].x = rect[2];
+        v[1].y = p.y;
+        v[1].z = 0.5f;
+        v[1].rhw = 1.0f;
+        v[1].diffuse = color;
+        v[2].x = p.x;
+        v[2].y = rect[1];
+        v[2].z = 0.5f;
+        v[2].rhw = 1.0f;
+        v[2].diffuse = color;
+        v[3].x = p.x;
+        v[3].y = rect[3];
+        v[3].z = 0.5f;
+        v[3].rhw = 1.0f;
+        v[3].diffuse = color;
+        Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x10300000);
+        Ghw_DrawPrimitive(D3DPT_LINELIST, (GVERTEX *)v, 4);
+    }
+    FlushHudPrims();
+    dev->SetViewport(&old);
+    rect[2] = (float)g_Viewport.width;
+    rect[0] = 0.0f;
+    rect[3] = (float)g_Viewport.height;
+    rect[1] = 0.0f;
+    Ghw_SetClipRect((RECT *)rect);
+}
+
 // 0x5091e0: the box of the HUD between two points of the 3D view.
 void DrawViewBox(int x1, int y1, int x2, int y2)
 {

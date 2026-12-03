@@ -369,14 +369,14 @@ void GRMINST::Unknown4f63a0()
         Ghw_Draw2D(0, 1, 0);
         Ghw_Draw2D(1, 1, 0);
         SetRendRect(&r);
-        mesh->Unknown4f8820(t, 1);
+        mesh->DrawEyes(t, 1);
         Ghw_EndScene();
     }
     GTarget_End(g_TargetB[target]);
     GTarget_Select(g_TargetA[target], color, 0.99996f);
     if (!Ghw_BeginScene()) {
         SetRendRect(&r);
-        mesh->Unknown4f8820(t, 0);
+        mesh->DrawEyes(t, 0);
         Ghw_EndScene();
     }
     GTarget_End(g_TargetA[target]);

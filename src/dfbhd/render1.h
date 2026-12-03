@@ -330,7 +330,7 @@ struct GRMFACE {
     char unknown29[3];
 };
 struct GRMPOINT {
-    char unknown00[0x0c];
+    int face[3];                                // a triangle: three faces (corners)
 };
 // An entry of a part (0x28 bytes): a name, and two floats at +0x20.
 struct GRMPARTENTRY {
@@ -386,7 +386,7 @@ public:
     void FindParts(char *a, char *b);                            // 0x4f8610
     void FaceUV(GRMFACE *f, float *u, float *v, float t);        // 0x4f86c0
     void SetUnknown378(float a, float b);                        // 0x4f87d0
-    void Unknown4f8820(float t, int a);                          // 0x4f8820
+    void DrawEyes(float t, int pass);                            // 0x4f8820
 };
 
 // grm.cpp: a model (0x3a0 bytes, 64 at 0xb6a230).
