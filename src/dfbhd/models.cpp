@@ -175,7 +175,7 @@ struct SPLASH {
     VECTOR normal;                              // +0x1c
 };
 
-extern SPLASH g_Splashes[256];                               // 0xc4ef90
+SPLASH g_Splashes[256];                                      // 0xc4ef90
 extern VECTOR g_EyeAngle;                                    // 0x715940
 extern D3DXMATRIX g_ViewFMatrix;                             // 0x715a2c
 extern unsigned int g_WeatherSeed;                           // 0x64c1a4

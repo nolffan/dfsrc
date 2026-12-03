@@ -133,12 +133,12 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 extern char g_RoundUsed[512];                                // 0x96eb50
 extern int g_715ac0;                                         // 0x715ac0
 extern int g_7f2dd0;                                         // 0x7f2dd0
-extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
-extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
+int g_d96910;                                                // 0xd96910
+int g_da0744;                                                // 0xda0744
 extern int g_Unknown715720;                                  // 0x715720
 extern int g_9f371c;                                         // 0x9f371c
 extern int g_GameFlags;                                      // 0x9f3718
-extern int g_ddd2bc;                                         // 0xddd2bc
+int g_ddd2bc;                                                // 0xddd2bc
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 

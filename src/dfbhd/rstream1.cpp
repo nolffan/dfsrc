@@ -19,6 +19,7 @@ public:
 
 CWaveTables g_WaveTables;                                    // 0xe142b0
 int g_Ripples[0x140e];                                       // 0xe14db0
+VECTOR g_Wind;                                               // 0xe19dc0 (glass.cpp)
 int g_RippleMode;                                            // 0xe19de0
 BITPOS g_StreamPos;                                          // 0xe19de8
 

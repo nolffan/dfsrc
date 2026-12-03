@@ -400,7 +400,15 @@ struct MDTSKIN {
 struct MDTVERT {
     char unknown00[0x38];
 };
-extern GVertexBuffer g_SkinVB;                               // 0xc51f88
+// The vertex buffer of the models (gpm.cpp: a static member of a
+// template, CModelBuffers<CModel>::s_VB, 0xc51f88).
+class CModel;
+template <class T> class CModelBuffers {
+public:
+    static GVertexBuffer s_VB;
+    static GIndexBuffer s_IB;
+};
+#define g_SkinVB CModelBuffers<CModel>::s_VB
 extern "C" void Unknown536950(MDTVERT *src, void *dst, unsigned count, D3DMATRIX *mats); // 0x536950 (P10)
 
 // 0x4fff70: a skinned part in software: its bone matrices, its vertices

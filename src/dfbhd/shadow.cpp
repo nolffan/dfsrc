@@ -108,7 +108,7 @@ struct SHADOWVERT {
     DWORD unknown18[4];
 };
 
-extern DWORD g_LockFlags;                                    // 0xe1410c
+DWORD g_LockFlags;                                           // 0xe1410c
 int g_ShadowUsage;                                           // 0xe0ca80
 int g_ShadowFirst[20];                                       // 0xe140bc
 int g_ShadowTris[20];                                        // 0xe14114

@@ -56,8 +56,8 @@ float g_Gamma = 1.0f;               // 0x65bc48
 #define g_Mat10         g_Mat[2]    // 0xe96778 (10)
 #define g_Mat16         g_Mat[0]    // 0xe96770 (16)
 
-extern int g_TexStatA;              // 0xecd828 (gtexture.cpp)
-extern int g_TexStatB;              // 0xecd830
+extern int g_TexNew;                // 0xecd828 (gtexture.cpp)
+extern int g_TexMem;                // 0xecd830
 
 // 0x5a8a70
 // near: the registers of the window offsets (dx, dy) in the windowed branch.
@@ -262,8 +262,8 @@ void Ghw_GetViewport(RECT *r)
 int Ghw_GetStat(int which)
 {
     switch (which) {
-    case 1: return g_TexStatB;
-    case 2: return g_TexStatA;
+    case 1: return g_TexMem;
+    case 2: return g_TexNew;
     case 4: return g_StatPolys;
     case 5: return g_StatVerts;
     case 6: return g_StatPrims;
