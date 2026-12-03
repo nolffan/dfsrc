@@ -14,6 +14,11 @@
 #include "client.h"
 #include "sound.h"
 #include "particle.h"
+// nlib.h for HEAP (g_PtlHeap). Its mem_HeapRealloc has three arguments,
+// that of particle.h has four: the name of the nlib.h one is changed here.
+#define mem_HeapRealloc nlib_mem_HeapRealloc
+#include "nlib.h"
+#undef mem_HeapRealloc
 
 extern "C" {
 int ClipSphere(VIEW *v, VECTOR *p, int r);                   // 0x4187e0
@@ -77,6 +82,28 @@ D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Times)(FLOAT) const = &D3DXVECTOR3::operator*;
 FLOAT (*g_Vec3Length)(CONST D3DXVECTOR3 *) = D3DXVec3Length;
 FLOAT (*g_Vec3Dot)(CONST D3DXVECTOR3 *, CONST D3DXVECTOR3 *) = D3DXVec3Dot;
 
+// The numbers of the stock effects (g_StockEffects points to them) that
+// other files use.
+int g_ArtySound;                                             // 0xe91d68
+int g_EffectTable;                                           // 0xe91d6c
+int g_e91d74;                                                // 0xe91d74
+int g_e91d90;                                                // 0xe91d90, the smoke effect
+int g_SmokeEffect;                                           // 0xe91db4
+int g_TreeEffect1;                                           // 0xe91db8
+int g_TreeEffect2;                                           // 0xe91dbc
+int g_e91de0;                                                // 0xe91de0
+int g_e91df0;                                                // 0xe91df0
+int g_e91df4;                                                // 0xe91df4
+int g_e91e20;                                                // 0xe91e20
+int g_e91e2c;                                                // 0xe91e2c
+int g_LodMin;                                                // 0xe91e34
+int g_LodMax;                                                // 0xe91e44
+int g_e91e70;                                                // 0xe91e70
+int g_e91e74;                                                // 0xe91e74
+int g_e91e7c;                                                // 0xe91e7c
+int g_e91e80;                                                // 0xe91e80
+PtlArray *g_ParticleDefs;                                    // 0xe91e94
+HEAP g_PtlHeap;                                              // 0xe91e98
 _ParticleManager *g_ParticleManager;                         // 0xe91f14
 int g_ParticlesOn = 1;                                       // 0x654460
 

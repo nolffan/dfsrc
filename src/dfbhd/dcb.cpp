@@ -217,7 +217,7 @@ extern char g_7c7236;                                        // 0x7c7236
 extern short g_7c7238;                                       // 0x7c7238
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
-extern int g_e934f8;                                         // 0xe934f8
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
 extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
@@ -1072,7 +1072,7 @@ void MsgShot(int from, char *msg)
     p = msg;
     flags = MSGREAD(p, unsigned char);
     id = MSGREAD(p, unsigned char);
-    g_e934f8 = MSGREAD(p, int);
+    g_Seed = MSGREAD(p, int);
     x = MSGREAD(p, int);
     y = MSGREAD(p, int);
     z = MSGREAD(p, int);

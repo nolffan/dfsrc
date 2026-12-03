@@ -200,7 +200,7 @@ extern int g_872360;                                         // 0x872360
 extern int g_unk7f2dd0;                                      // 0x7f2dd0
 
 extern int g_96c76c;                                         // 0x96c76c
-extern int g_e934f8;                                         // 0xe934f8
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
 extern unsigned short g_9d7a7c;                              // 0x9d7a7c
 
 // A shot that is fired (0x5c bytes, 0x4a9bc0).
@@ -2222,7 +2222,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     } else
         third = 0;
     bar = b + (third ? 0x80 : 0);
-    e = g_e934f8;
+    e = g_Seed;
     if (g_9f2190) {
         ammo = FindPlayer(obj);
         if (g_Multiplayer && g_ReplayLevelOn && obj == g_PlayerState.player && ammo
