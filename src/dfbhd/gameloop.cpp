@@ -338,7 +338,10 @@ extern int g_Unknown9fb3f8;                                  // 0x9fb3f8
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjects;                                     // 0x683f10
-extern int g_Unknown71571c;                                  // 0x71571c
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_Unknown71571c (*(int *)((char *)&g_MapHeader + 0x84)) // 0x71571c
 extern unsigned char g_Character;                            // 0x9f2150
 extern int g_LoadProgress;                                   // 0x9fb424
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
@@ -354,7 +357,7 @@ extern int g_FogColor;                                       // 0xb63444
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
-extern char g_MissionFile[];                                 // 0x71569c
+#define g_MissionFile ((char *)&g_MapHeader + 0x4)           // 0x71569c
 extern char g_CustomText[];                                  // 0x9f2224
 extern char g_ServerName[];                                  // 0x9ed6b8
 extern char g_ServerMission[];                               // 0x9edee0

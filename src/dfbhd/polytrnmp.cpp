@@ -801,7 +801,10 @@ int PolytrnLine(struct TSDLINE *l);                               // 0x541b70
 extern int g_Unknown9f20b4;                                  // 0x9f20b4
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern int g_UnknownE91918;                                  // 0xe91918
-extern char g_MapPath[];                                     // 0x7157b0
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_MapPath ((char *)&g_MapHeader + 0x118)             // 0x7157b0
 extern SKYINFO g_Sky;                                        // 0xb63320
 int g_UnknownE90a08;                                         // 0xe90a08
 int g_PolytrnState;                                          // 0xe91910

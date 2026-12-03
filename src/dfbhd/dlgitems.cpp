@@ -18,7 +18,9 @@ struct SCRIPTTIMER {
     char unknown10[0x40 - 0x10];
 };
 
-extern SCRIPTTIMER g_ScriptTimers[64];                       // 0x714440
+// The timers are in the state of the groups: g_Groups[n] + 0x10 (items.cpp).
+extern GROUPSTATE g_Groups[64];                              // 0x714430
+#define g_ScriptTimers ((SCRIPTTIMER *)((char *)g_Groups + 0x10)) // 0x714440
 
 VECTOR g_CameraPos;                                          // 0x7f2e30
 VECTOR g_CameraAngle;                                        // 0x7f2e40

@@ -128,7 +128,10 @@ extern int g_HaveBank;                                       // 0x9fbac4
 extern int g_HaveBank2;                                      // 0x9fbac8
 extern char g_SoundBank[];                                   // 0x9fb900
 extern char g_SoundBank2[];                                  // 0x9fb9d0
-extern char g_DialogName[];                                  // 0x7156ec
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_DialogName ((char *)&g_MapHeader + 0x54)           // 0x7156ec
 extern char g_Unknown9f1f62[];                               // 0x9f1f62
 extern SOUNDNAME g_SoundNames[];                             // 0x6403d8
 extern int g_NumSoundNames;                                  // 0x6416f8

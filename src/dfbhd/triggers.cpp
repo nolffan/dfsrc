@@ -139,7 +139,7 @@ void SetTrigBit444bf0(unsigned int a, unsigned int b)
 
 extern int g_ControlKeys;                                    // 0x87236c
 extern int g_80dac8;                                         // 0x80dac8
-extern char g_715793;                                        // 0x715793
+#define g_715793 (*(char *)((char *)&g_MapHeader + 0xfb))    // 0x715793
 
 extern "C" {
 int TestTrigger(TRIGGER *t);                                 // 0x444c30

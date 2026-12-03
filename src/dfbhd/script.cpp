@@ -199,7 +199,10 @@ extern AREA g_Areas[128];                                    // 0x70dde8
 extern int g_NumRegions;                                     // 0x70ede8
 extern REGION g_Regions[];                                   // 0x70edf0
 extern GROUPSTATE g_Groups[64];                              // 0x714430
-extern int g_NumEvents;                                      // 0x71574c
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_NumEvents (*(int *)((char *)&g_MapHeader + 0xb4))  // 0x71574c
 extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
 extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
 extern FACESTATE g_Faces[];                                  // 0xb63e10

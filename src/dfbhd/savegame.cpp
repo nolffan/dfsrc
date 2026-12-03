@@ -156,7 +156,10 @@ extern int g_HitSound;                                       // 0xa02134
 extern int g_TakeSound;                                      // 0xa021a0
 extern int g_FlagReturn;                                     // 0x9f21e4
 extern char g_SoundSets[];                                   // 0x9fb900
-extern short g_NumAreas;                                     // 0x7158d8
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_NumAreas (*(short *)((char *)&g_MapHeader + 0x240)) // 0x7158d8
 extern AREA g_Areas[];                                       // 0x70dde8
 extern int g_OutTime;                                        // 0x7f832c
 extern REPLAYMARK g_Marks2[0xff];                            // 0x7f2e50
@@ -165,7 +168,7 @@ extern REPLAYMARK g_TimedMarks[0xff];                        // 0x7f8330
 extern int g_NumMarks1;                                      // 0x7fab08
 extern int g_NumMarks2;                                      // 0x7fab0c
 extern int g_7f569c;                                         // 0x7f569c
-extern int g_Unknown71571c;                                  // 0x71571c
+#define g_Unknown71571c (*(int *)((char *)&g_MapHeader + 0x84)) // 0x71571c
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 

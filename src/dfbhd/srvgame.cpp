@@ -80,7 +80,10 @@ extern int g_9e0624[8];                                      // 0x9e0624
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects;                                     // 0x683f10
-extern unsigned char g_SideList[8];                          // 0x715754, the sides of the mission (0 or 0xff ends it)
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_SideList ((unsigned char *)&g_MapHeader + 0xbc)    // 0x715754, the sides of the mission (0 or 0xff ends it)
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_9f2154, g_9f2158, g_9f215c, g_9f2160;          // 0x9f2154..: options of the game
@@ -1548,7 +1551,7 @@ extern int g_9ddca4;                                         // 0x9ddca4, the ob
 extern int g_9ddca8;                                         // 0x9ddca8, the objects of the kind 0xffd
 extern int g_9ddcac;                                         // 0x9ddcac, of the side 2 with the flag 0x8000
 extern int g_9ddcb0;                                         // 0x9ddcb0, of the side 1 with the flag 0x8000
-extern int g_71572c;                                         // 0x71572c, the artillery strikes of the mission
+#define g_71572c (*(int *)((char *)&g_MapHeader + 0x94))     // 0x71572c, the artillery strikes of the mission
 extern "C" void ApplyServerOptions(void);                    // 0x4265b0 (client.cpp)
 extern "C" void CountVehicles(void);                         // 0x4a5520
 

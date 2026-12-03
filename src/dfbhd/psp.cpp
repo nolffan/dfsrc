@@ -25,7 +25,10 @@ extern int g_9dda34;                                         // 0x9dda34
 extern int g_9dda38;                                         // 0x9dda38
 int g_ReportOn;                                              // 0x9e064c
 extern int g_Replay;                                         // 0x9f2190
-extern int g_71573c;                                         // 0x71573c, the used entries of g_ObjectsB
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_71573c (*(int *)((char *)&g_MapHeader + 0xa4))     // 0x71573c, the used entries of g_ObjectsB
 extern int g_DoorNext;                                       // 0x9ed648
 
 // 0x4ac1a0: the player pl gets the weapons of its list of names.
