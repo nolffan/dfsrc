@@ -384,7 +384,8 @@ void SetModelDrawn(CModel *m);                               // 0x518b50
 
 void PrintVBStats(void);                                     // 0x512b00
 void FreeModelLists(void);                                   // 0x514c80
-void DrawModelEx(int a, int b, int c, int d, int e, int f, int g); // 0x515280
+void PortalPlanes(struct GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
+                  D3DXVECTOR4 *front, int *nfront);           // 0x515280
 void MakeStageDesc(struct GPMSTAGEDESC *d, struct GPMSURFDESC *s); // 0x517c60
 void RestoreModelShaders(void);                              // 0x517d20
 void FreeModelBuffers(void);                                 // 0x518080

@@ -1238,6 +1238,128 @@ GPMOCC *CModel::ReadOccluders()
     return occ;
 }
 
+// A part of kind 2, 3 or 5 of a model (a portal or an occluder, 0x3c
+// bytes; render.cpp's RPORTAL).
+struct GPMPORTALFACE {
+    unsigned char v;                            // +0x00, the first vertex
+    unsigned char unknown01[2];
+    unsigned char plane;                        // +0x03
+    unsigned short edges[3];                    // +0x04: two vertices, bit 15 the direction
+    short unknown0a;
+};
+
+struct GPMPORTAL {
+    char unknown00[0x18];
+    D3DXVECTOR3 *verts;                         // +0x18
+    int unknown1c;
+    D3DXVECTOR4 *planes;                        // +0x20
+    int nfaces;                                 // +0x24
+    GPMPORTALFACE *faces;                       // +0x28
+};
+
+// v moved by the matrix m.
+#define GPM_POINT(r, m, v)                                                         \
+    {                                                                              \
+        (r).x = (m)->_21 * (v).y + (m)->_11 * (v).x + (m)->_31 * (v).z + (m)->_41; \
+        (r).y = (m)->_22 * (v).y + (m)->_12 * (v).x + (m)->_32 * (v).z + (m)->_42; \
+        (r).z = (m)->_13 * (v).x + (m)->_33 * (v).z + (m)->_23 * (v).y + (m)->_43; \
+    }
+
+// n turned by the matrix m.
+#define GPM_DIR(r, m, n)                                                           \
+    {                                                                              \
+        (r).x = (m)->_31 * (n).z + (m)->_11 * (n).x + (m)->_21 * (n).y;            \
+        (r).y = (m)->_32 * (n).z + (m)->_22 * (n).y + (m)->_12 * (n).x;            \
+        (r).z = (m)->_13 * (n).x + (m)->_33 * (n).z + (m)->_23 * (n).y;            \
+    }
+
+// 0x515280: the planes of the part (a portal) of a model at m, seen from
+// eye: back (nback) are the planes through the eye and each edge of the
+// outline of the faces that face away from the eye; front (nfront) are
+// the planes of the faces that face the eye, one for each plane.
+// near: the x87 order.
+void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
+                  D3DXVECTOR4 *front, int *nfront)
+{
+    unsigned short fronts[0x80];
+    unsigned short edges[0x80];
+    GPMPORTALFACE *f;
+    int nf;
+    int ne;
+    int k, c, q;
+    unsigned short e;
+    unsigned short code;
+    D3DXVECTOR3 p, n, a, b, u, w, nrm;
+    float len;
+
+    nf = 0;
+    ne = 0;
+    for (k = 0, f = part->faces; k < part->nfaces; k++, f++) {
+        GPM_POINT(p, m, part->verts[f->v]);
+        GPM_DIR(n, m, part->planes[f->plane]);
+        if ((p.x - eye->x) * n.x + (p.y - eye->y) * n.y + (p.z - eye->z) * n.z <= 0.0f) {
+            for (c = 0; c < 3; c++) {
+                e = f->edges[c];
+                for (q = 0; q < ne; q++) {
+                    if (!((edges[q] ^ e) & 0x7fff)) {
+                        edges[q--] = edges[--ne];
+                        break;
+                    }
+                }
+                if (q >= ne)
+                    edges[ne++] = e;
+            }
+        } else {
+            code = (f->v << 8) + f->plane;
+            for (q = 0; q < nf; q++) {
+                if ((unsigned char)code == (unsigned char)fronts[q])
+                    break;
+            }
+            if (q >= nf)
+                fronts[nf++] = code;
+        }
+    }
+    for (k = 0; k < ne; k++, back++) {
+        e = edges[k];
+        GPM_POINT(a, m, part->verts[e & 0xff]);
+        GPM_POINT(b, m, part->verts[(e >> 8) & 0x7f]);
+        u.x = b.x - a.x;
+        u.y = b.y - a.y;
+        u.z = b.z - a.z;
+        w.x = eye->x - a.x;
+        w.y = eye->y - a.y;
+        w.z = eye->z - a.z;
+        if (e & 0x8000)
+            D3DXVec3Cross(&nrm, &u, &w);
+        else
+            D3DXVec3Cross(&nrm, &w, &u);
+        len = D3DXVec3Length(&nrm);
+        if (len != 0.0f) {
+            len = 1.0f / len;
+            nrm.x = len * nrm.x;
+            nrm.y = len * nrm.y;
+            nrm.z = len * nrm.z;
+        } else {
+            nrm.x = nrm.y = nrm.z = 0.0f;
+        }
+        back->x = nrm.x;
+        back->y = nrm.y;
+        back->z = nrm.z;
+        back->w = -(nrm.z * a.z + nrm.y * a.y + nrm.x * a.x);
+    }
+    *nback = ne;
+    for (k = 0; k < nf; k++, front++) {
+        code = fronts[k];
+        GPM_DIR(n, m, part->planes[code & 0xff]);
+        GPM_POINT(p, m, part->verts[code >> 8]);
+        front->x = n.x;
+        front->y = n.y;
+        front->z = n.z;
+        front->w = -(n.z * p.z + n.y * p.y + n.x * p.x);
+    }
+    *nfront = nf;
+}
+
 // 0x515e30: the indices of all the records of the objects, one after the
 // other, into out; their number into count.
 void CModel::GetIndices(unsigned short *out, int *count)
@@ -2005,7 +2127,8 @@ USERPOINT *FindUserPoint(MODEL *model, char *name)
 // 0x518b20
 void DrawModel(int a, int b, int c, int d, int e, int f, int g)
 {
-    DrawModelEx(a, b, c, d, e, f, g);
+    PortalPlanes((GPMPORTAL *)a, (D3DXMATRIX *)b, (D3DXVECTOR3 *)c, (D3DXVECTOR4 *)d, (int *)e,
+                 (D3DXVECTOR4 *)f, (int *)g);
 }
 
 // 0x518b50
