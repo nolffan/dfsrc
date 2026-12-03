@@ -2438,14 +2438,14 @@ void JetBoatUpdate(OBJECT *obj)
         PlayDialogSound(obj, OBJ_FIELD(obj->def, int, 0x234), &pos, 0, 10, vol + 1, vol, obj->motion);
     }
 }
-// 0x456d60: the update of a hovercraft (OBJDEF +0x790: with a rotor), as
+// 0x456d60: the update of a plane ("cpln"; OBJDEF +0x790: with a rotor), as
 // BoatUpdate (0x455db0): a client moves it to the place from the server;
 // the server drives it: the turn to its heading, the height above the
 // ground (VEHAI +0x208), the thrust (VEHAI+0x21c), the drag, the heel in
 // the turns, the push of the static things that it touches (every other
 // frame), and the engine sound.
 // near: the order of the stores of the drag; retail reads obj again.
-void HoverUpdate(OBJECT *obj)
+void FlyUpdate(OBJECT *obj)
 {
     VEHAI *ai;
     OBJECT *r;
