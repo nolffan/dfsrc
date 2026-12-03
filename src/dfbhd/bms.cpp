@@ -112,6 +112,16 @@ void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (client
 void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
 void PlayerInit(OBJECT *obj, int event, int arg);
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other);
+void ThrownMove(OBJECT *obj);
+void Unknown480460(char *s, OBJECT *obj);
+int RoomPending(void);                                       // 0x40d2d0 (aitask.cpp)
+int MaxHealth(OBJECT *obj);                                  // 0x441b90 (dlgitems.cpp)
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480 (weapon.cpp)
+int GetSlotAmmo(int slot, OBJECT *obj);                      // 0x4cd3b0 (weapon.cpp)
+int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0
+int Unknown4684a0(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
+int TerrainRay(VECTOR *a, VECTOR *dir, int len);             // 0x543320 (tiles.cpp)
 void FlagTouch(OBJECT *obj, OBJECT *item);
 int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
 void ServerHit(OBJECT *obj, OBJECT *other, int x, int y, int z); // 0x4aa880 (srvgame.cpp: x, z)
@@ -154,6 +164,7 @@ struct MSGBUF;
 extern MSGBUF g_Msg;                                         // 0x71e0b8
 #define g_MsgData ((char *)&g_Msg)                           // 0x71e0b8
 #define g_MsgLen (*(int *)((char *)&g_Msg + 0x400))          // 0x71e4b8
+extern int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
 extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
 // The test of a point against the static objects (0x20 bytes).
@@ -884,6 +895,114 @@ void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
     obj->vel.z = FixedMul(obj->vel.z, 0xe666);
 }
 
+// 0x4730e0: obj is thrown (its velocity +0x6c, and that of the object
+// that carries it): it moves to the ground or to the nearest object on its
+// way (the vehicles, the static things, the objects), slows down, falls
+// and bounces off the objects (OBJECT+0x125: the bounces that are left;
+// +0x84 adds one at each hit of an object). At rest it takes the update of
+// its definition (OBJDEF+0x12c).
+// near: retail keeps the velocity in eax, esi, edi and loads the carrier
+// after it (registers).
+void ThrownMove(OBJECT *obj)
+{
+    int hit;
+    OBJECT *c;
+    OBJECT *o;
+    int t;
+    VECTOR *pos;
+    VECTOR v;
+    VECTOR end;
+    VECTOR ground;
+    HITRAY ray;
+    HITRAY best;
+
+    hit = 0;
+    o = 0;
+    pos = &obj->pos;
+    FIELD(obj, 0x54, PLACE) = *(PLACE *)pos;
+    if (!obj)
+        return;
+    v = obj->vel;
+    if ((c = obj->carrier) != 0) {
+        v.x += c->vel.x;
+        v.y += c->vel.y;
+        v.z += c->vel.z;
+    }
+    if (!v.x && !v.y && !v.z) {
+        if (FIELD(obj, 0x125, char))
+            return;
+        if (!obj->def)
+            return;
+        obj->func224 = FIELD(obj->def, 0x12c, OBJFN);
+        return;
+    }
+    end.x = pos->x + v.x;
+    end.y = obj->pos.y + v.y;
+    end.z = obj->pos.z + v.z;
+    if (MakeRay(&ray, pos, &end, 0))
+        return;
+    t = ray.len;
+    best = ray;
+    if (!(obj->flags & 0x10) && TerrainRay(&obj->pos, &ground, t) != 1) {
+        obj->vel.x = 0;
+        obj->vel.y = 0;
+        obj->vel.z = 0;
+        FIELD(obj, 0x125, char) = 0;
+        obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y) + 0x400;
+        return;
+    }
+    if (!Unknown4684a0(g_Objects2, g_NumObjects2, &ray) && ray.t < t) {
+        t = ray.t;
+        best = ray;
+        hit = 1;
+        o = &g_Objects2[ray.index];
+    }
+    if (!Unknown4684a0(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < t) {
+        t = ray.t;
+        best = ray;
+        hit = 1;
+        o = &g_ObjectsB[ray.index];
+    }
+    if (!Unknown4684a0(g_Objects, g_NumObjects, &ray) && ray.t < t) {
+        t = ray.t;
+        best = ray;
+        hit = 1;
+        o = &g_Objects[ray.index];
+        if (FIELD(obj, 0x84, int))
+            FIELD(obj, 0x125, char)++;
+    }
+    if (t < ray.len) {
+        if (hit && FIELD(obj, 0x125, char) > 0)
+            BounceObject(obj, (char *)&best, o);
+    } else {
+        obj->vel.x = obj->vel.x - FixedMul(obj->vel.x, 0x400);
+        obj->vel.y = obj->vel.y - FixedMul(obj->vel.y, 0x400);
+        obj->vel.z -= 0x14e;
+        if (obj->vel.z < -0xffff)
+            obj->vel.z = -0xffff;
+        else if (obj->vel.z > 0xfffe)
+            obj->vel.z = 0xfffe;
+    }
+    obj->pos.x = FixedMul(ray.t, ray.dir.x) + ray.end.x;
+    obj->pos.y = FixedMul(ray.t, ray.dir.y) + ray.end.y;
+    obj->pos.z = FixedMul(ray.t >> 1, ray.dir.z) + ray.end.z;
+    obj->flags &= ~0x80000;
+    if (hit && FIELD(obj, 0x125, char) > 0 && !--FIELD(obj, 0x125, char)) {
+        obj->vel.x = 0;
+        obj->vel.y = 0;
+        obj->vel.z = 0;
+        obj->func224 = FIELD(obj->def, 0x12c, OBJFN);
+    }
+    if (obj->pos.z <= 0) {
+        obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y);
+        obj->vel.x = 0;
+        obj->vel.y = 0;
+        obj->vel.z = 0;
+    }
+    if (!(g_Frame & 0xf))
+        FindObjectPlane(obj);
+}
+
 // 0x473490: obj falls (its velocity +0x6c; the gravity takes 0xa7 from
 // the vertical speed each frame) to the ground or the object under it. On
 // the ground it rests on that object (OBJECT+0x13c) and moves with it.
@@ -1421,6 +1540,130 @@ MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
             *target = obj->info->target;
     }
     return &g_AimMatrix2;
+}
+
+// The square root of v (rounded as the FPU rounds).
+inline int IntSqrt(int v)
+{
+    __asm {
+        fild v
+        fsqrt
+        fistp v
+    }
+    return v;
+}
+
+// 0x480460: the state of obj (the player) for the view in s: its stance,
+// its health, its target and the name of the target, the place where it
+// aims and the distance to it, the number of the object that the player
+// selected, its weapon and the rounds and the clips of it, its speed and
+// the air strikes that are left. (Our name: ObjectStatus; main.cpp and
+// waypoint.cpp call it Unknown480460.)
+void Unknown480460(char *s, OBJECT *obj)
+{
+    int n = FIELD(obj, 0xf4, short);
+    int max;
+    int i;
+    int vx;
+    int vy;
+    int k;
+    OBJECT *o;
+    char *w;
+    char *def;
+
+    FIELD(s, 0x158, OBJECT *) = obj;
+    FIELD(s, 0x170, char) = 0;
+    if (FIELD(obj, 0x100, int) & 0x40)
+        FIELD(s, 0x50, char) = 1;
+    else if (FIELD(obj, 0x100, int) & 0x20)
+        FIELD(s, 0x50, char) = 2;
+    else
+        FIELD(s, 0x50, char) = 0;
+    if (obj->attached && (obj->attached->def->flags & 0x20))
+        FIELD(s, 0x50, char) = 4;
+    FIELD(s, 0x14, int) = RoomPending();
+    if (obj->info && (obj->info->flags & 2))
+        FIELD(s, 0x50, char) = 3;
+    FIELD(s, 0x172, char) = obj->side;
+    if (!obj->def || !(max = MaxHealth(obj)))
+        max = 1;
+    FIELD(s, 0x54, unsigned int) = FixedDiv(obj->health, max);
+    if (FIELD(s, 0x54, unsigned int) > 0x10000)
+        FIELD(s, 0x54, unsigned int) = 0x10000;
+    FIELD(s, 0, int) = 0;
+    FIELD(s, 8, int) = 0;
+    if (obj->info) {
+        FIELD(s, 0x164, OBJECT *) = obj->info->target;
+        if (FIELD(obj->info, 0x38, unsigned int) & 1)
+            FIELD(s, 0, int) = 1;
+        FIELD(s, 0xc, int) = (FIELD(obj->info, 0x38, unsigned int) >> 1) & 1;
+    }
+    if (!FIELD(s, 0x164, OBJECT *))
+        FIELD(s, 0x164, int) = FIELD(obj, 0x1e4, int);
+    else
+        FIELD(s, 8, int) = 1;
+    FIELD(s, 0x174, VECTOR) = FIELD(obj, 0x1c0, VECTOR);
+    FIELD(s, 0x168, int) = VecLength(FIELD(s, 0x174, int) - obj->pos.x, FIELD(s, 0x178, int) - obj->pos.y,
+        FIELD(s, 0x17c, int) - obj->pos.z);
+    FIELD(s, 0x171, char) = 0;
+    for (i = 0; i < g_PlayerState.unknown23c; i++) {
+        if ((OBJECT *)g_PlayerState.unknown240 == g_PlayerState.objects[i]) {
+            FIELD(s, 0x171, char) = i + 1;
+            FIELD(s, 0x18c, int) = ((OBJECT *)g_PlayerState.unknown240)->pos.x;
+            FIELD(s, 0x190, int) = ((OBJECT *)g_PlayerState.unknown240)->pos.y;
+            FIELD(s, 0x194, int) = ((OBJECT *)g_PlayerState.unknown240)->pos.z;
+            break;
+        }
+    }
+    o = FIELD(s, 0x164, OBJECT *);
+    if (o) {
+        if (o->flags & 1)
+            FIELD(s, 0x16c, char *) = (char *)o + 0xc8;
+        else {
+            if (o->def && strlen((char *)o->def + 0x364))
+                FIELD(s, 0x16c, char *) = MenuText("item", (char *)o->def + 0x364);
+            if (!FIELD(s, 0x16c, char *))
+                FIELD(s, 0x16c, char *) = MenuText("item", "text_default");
+        }
+        if (!strlen(FIELD(s, 0x16c, char *)))
+            FIELD(s, 0x16c, char *) = MenuText("item", "text_default");
+    }
+    w = FIELD(obj, 0xdc, char *);
+    if (w && FIELD(w, 0x38, char *)) {
+        FIELD(s, 0x228, char *) = w;
+        FIELD(s, 0x15c, int) = FIELD(w, 0x38, int);
+        FIELD(s, 0x160, int) = n - 1;
+        FIELD(s, 0x3c, int) = FIELD(FIELD(w, 0x38, char *), 0xc, int);
+        k = FIELD(w, 0x2c, int);
+        if (k == 6 || k == 7 || k == 8)
+            FIELD(s, 0x34, int) = FIELD(s, 0x38, int) = -1;
+        else {
+            def = FIELD(w, 0x38, char *);
+            if (FIELD(def, 0x60, int))
+                FIELD(s, 0x34, int) = AmmoCount(FIELD(def, 0x58, int), obj) / FIELD(FIELD(w, 0x38, char *), 0x60, int);
+            else
+                FIELD(s, 0x34, int) = AmmoCount(FIELD(def, 0x58, int), obj);
+            if (FIELD(FIELD(w, 0x38, char *), 0xc, int) != -1) {
+                def = FIELD(w, 0x38, char *);
+                if (FIELD(def, 0x5c, int))
+                    FIELD(s, 0x38, int) = GetSlotAmmo(FIELD(def, 0x5c, int), obj);
+                else
+                    FIELD(s, 0x38, int) = FIELD(w, 0x18, int);
+                if (FIELD(FIELD(w, 0x38, char *), 0xc, int) == 1)
+                    FIELD(s, 0x34, int) = FIELD(s, 0x38, int) + FIELD(s, 0x34, int);
+            } else
+                FIELD(s, 0x38, int) = -1;
+        }
+        FIELD(s, 0x173, char) = FIELD(FIELD(w, 0x38, char *), 0x1e2, char);
+    }
+    vy = obj->vel.y >> 8;
+    vx = obj->vel.x >> 8;
+    FIELD(s, 0x44, int) = IntSqrt(vx * vx + vy * vy) * 300 / 585;
+    FIELD(s, 0x52, short) = 0;
+    FIELD(s, 0x1a8, int) = g_StrikesLeft;
+    FIELD(s, 0x19c, int) = 0;
+    FIELD(s, 0x1a4, int) = 0;
+    FIELD(s, 0x1a0, int) = 0;
 }
 
 #pragma auto_inline(off)

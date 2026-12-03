@@ -24,6 +24,9 @@ int FireRound(PLACE *place, OBJECT *owner, int speed);
 int FireSpread(PLACE *place, OBJECT *owner, int type, short id);
 int FireCone(PLACE *place, OBJECT *owner, int type, short id);
 void RoundLoseEnergy(int loss, OBJECT *r);
+void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other);
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (fixmath.cpp)
+void Normalize(int *x, int *y, int *z);                      // 0x55e390 (fixmath.cpp)
 void FreeObjectEffect(OBJECT *obj);                          // 0x55ce50
 void RemoveLight(int id);                                    // 0x50cbb0 (lights.cpp)
 void UntouchObject(OBJECT *obj);                             // 0x441ab0
@@ -268,6 +271,109 @@ int FireRound(PLACE *place, OBJECT *owner, int speed)
     if (owner && (owner->flags & 0x10))
         FIELD(r, 0xd8, int) = 0x210;
     return g_RoundIndex;
+}
+
+// The dot product of a and b (16.16, in 64 bits).
+inline int FixedDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+typedef MATRIX *(*MATRIXFN3)(char *mesh, OBJECT *obj, int a);
+
+// 0x48eed0: the round r glances off the polygon of hit (+0x7c: the part,
+// +0x80: the polygon) of other. n is the normal of the polygon (without a
+// polygon: the reverse of the direction of r). The velocity of r turns
+// along the surface and keeps 0.35 of its horizontal speed.
+// near: retail keeps the zero in ebx up to the test of the part and the
+// matrix in eax (registers).
+void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
+{
+    int len;
+    int d;
+    int k;
+    int t;
+    float x;
+    float y;
+    float z;
+    float f;
+    char *mdl;
+    MATRIX *m;
+    char *mesh;
+    char *poly;
+    short *sn;
+    int part;
+    VECTOR v;
+
+    v.x = -r->vel.x;
+    v.y = -r->vel.y;
+    v.z = -r->vel.z;
+    z = (float)v.z;
+    y = (float)v.y;
+    x = (float)v.x;
+    len = (int)sqrt(x * x + y * y + z * z);
+    if (len) {
+        v.x = FixedDiv(v.x, len);
+        t = v.y;
+        v.y = FixedDiv(t, len);
+        t = v.z;
+        v.z = FixedDiv(t, len);
+    } else {
+        v.z = 0;
+        v.y = 0;
+        v.x = 0;
+    }
+    if (((other->flags & 8) && (mdl = (char *)other->unknown2c) != 0)
+        || (mdl = (char *)other->model) != 0) {
+        if (FIELD(mdl, 0x84, char *) && FIELD(mdl, 0x80, MATRIXFN3)) {
+            m = FIELD(mdl, 0x80, MATRIXFN3)(FIELD(mdl, 0x84, char *), other, 0);
+            part = FIELD(hit, 0x7c, int);
+            if (part >= 0 && part < FIELD(FIELD(mdl, 0x84, char *), 0x48, int)
+                && (m += part) != 0
+                && (mesh = FIELD(FIELD(mdl, 0x84, char *), 0x4c, char *) + part * 0x80) != 0
+                && FIELD(hit, 0x80, int) >= 0 && FIELD(hit, 0x80, int) < FIELD(mesh, 0xc, int)
+                && (poly = FIELD(mesh, 0x10, char *) + FIELD(hit, 0x80, int) * 0x2c) != 0
+                && (sn = (short *)(FIELD(mesh, 0x18, char *) + FIELD(poly, 6, short) * 8)) != 0) {
+                v.x = sn[0] << 2;
+                v.y = sn[1] << 2;
+                v.z = sn[2] << 2;
+                TransformDir(m, &v, &v);
+            }
+        }
+    }
+    d = FixedDot(&v, &r->vel);
+    k = r->vel.x * r->vel.x + r->vel.y * r->vel.y;
+    f = (float)sqrt((float)k) * (1.0f / 65536.0f);
+    Normalize(&r->vel.x, &r->vel.y, &r->vel.z);
+    r->vel.x -= FixedMul(v.x, d);
+    r->vel.y -= FixedMul(v.y, d);
+    r->vel.z -= FixedMul(v.z, d);
+    f = f * 0.35f;
+    r->vel.x += FixedMul(v.x, 0x10000 - abs(d));
+    r->vel.y += FixedMul(v.y, 0x10000 - abs(d));
+    r->vel.z += FixedMul(v.z, 0x10000 - abs(d));
+    r->vel.x = FixedMul(r->vel.x, (int)(f * 65536.0f));
+    r->vel.y = FixedMul(r->vel.y, (int)(f * 65536.0f));
+    r->vel.z = FixedMul(r->vel.z, (int)(f * 65536.0f));
+    n->x = v.x;
+    n->y = v.y;
+    n->z = v.z;
 }
 
 // 0x48f190: no rounds.
