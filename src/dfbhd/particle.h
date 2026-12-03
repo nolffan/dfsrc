@@ -124,6 +124,15 @@ inline void *PtlArray::At(int i)
 
 // A definition of the particle system (particledef, effectdef, tabledef):
 // the interface of the three classes below.
+extern "C" char g_NoText[];                                  // 0x71e014, an empty text
+
+// The data of an effect definition from its group (0x844 bytes).
+struct PTLEFFECTDATA {
+    char name[0x40];                            // +0x000
+    char defnames[0x20][0x40];                  // +0x040, the particle definitions
+    int numdefs;                                // +0x840
+};
+
 class _ParticleDef {
 public:
     virtual char *Name() = 0;                                   // +0x00
@@ -147,6 +156,14 @@ public:
     class _ParticleManager *mgr;                // +0x24c
 
     _PtlTableDef(int f) { flags = f; }
+    // An empty table of the manager m (ParseDefs).
+    _PtlTableDef(class _ParticleManager *m)
+    {
+        flags = 0;
+        strcpy(name, g_NoText);
+        strcpy(classname, g_NoText);
+        mgr = m;
+    }
     // A copy of src with the flags f (inverted, reversed).
     _PtlTableDef(_PtlTableDef *src, int f, class _ParticleManager *m)
     {
@@ -350,6 +367,15 @@ public:
     char defnames[0x20][0x40];                  // +0x154, the particle definitions
     PtrList pdefs;                              // +0x954, _ParticleDef (resolved)
 
+    // An effect definition with the name n of the manager m (ParseDefs).
+    _PtlEffectDef(char *n, class _ParticleManager *m)
+    {
+        strcpy(name, n);
+        strcpy(classname, g_NoText);
+        unknown04 = (int)m;
+        unknown14c = 1;
+        numdefs = 0;
+    }
     ~_PtlEffectDef() {}
     void SetClass(char *s) { strcpy(classname, s); }            // 0x5533e0
     char *GetClass() { return classname; }                      // 0x553410

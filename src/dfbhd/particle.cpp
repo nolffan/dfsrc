@@ -44,7 +44,7 @@ void *(PtrList::*g_PtrListGetFirst)(int) = &PtrList::GetFirst;
 D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Minus)(CONST D3DXVECTOR3 &) const = &D3DXVECTOR3::operator-;
 
 // The same for std::map::find (0x557600) and std::string::compare
-// (0x559100), which ParseDefs 0x54ee50 (todo) uses.
+// (0x559100), which ParseDefs 0x54ee50 uses.
 PDEFSECTIONS::iterator (PDEFSECTIONS::*g_PdefFind)(const std::string &) = &PDEFSECTIONS::find;
 int (std::string::*g_StrCompare)(std::string::size_type, std::string::size_type,
     const char *, std::string::size_type) const = &std::string::compare;
@@ -72,18 +72,6 @@ void PdefCopyString(std::string *d, const std::string &s)
 }
 #pragma inline_depth()
 
-// Not in the game: ParseDefs (0x54ee50, todo) creates the definitions
-// (their constructors are inline); this emits their vtables and their
-// inline methods here.
-_ParticleDef *NewPtlDef(int kind)
-{
-    if (kind == 0)
-        return new _PtlTableDef(0);
-    if (kind == 1)
-        return new _PtlEffectDef;
-    return new _PtlParticleDef(0);
-}
-
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
 int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
 
@@ -92,8 +80,13 @@ extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
 extern "C" char g_NoText[];                                  // 0x71e014
 extern "C" void LoadProgressNow(void);                       // 0x4b8f30 (gameloop.cpp)
 _PtlEmitter *CreateEmitter(_ParticleManager *m, int a);      // 0x54bbd0
+void SplitTableRef(PTLTABLEREF *r);                          // 0x556b30
+int ParseBlend(char *s);                                     // 0x556b90
 struct EFFECTMASK;
 extern "C" int EffectVisible(EFFECTMASK *e);                            // 0x55d330 (ptlfiles.cpp)
+
+// A field of a structure at its offset.
+#define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
 
 // 0x54b490: the pools, the lists, the heap of the particles and the factory
 // of the plain emitter.
@@ -491,6 +484,209 @@ _ParticleDef *_ParticleManager::FindDef(char *name)
     return 0;
 }
 
+// 0x54c650: the data of an effect definition from its group: the name
+// ("id") and the names of its particle definitions ("pdefs").
+void LoadEffectData(PDEFGROUP *g, PTLEFFECTDATA *d)
+{
+    PDEFSECTION *sec;
+    std::vector<PDEFVALUE>::iterator v;
+
+    g->GetText("id", d->name);
+    d->numdefs = 0;
+    sec = g->Find("pdefs");
+    if (sec) {
+        for (v = sec->values.begin(); v != sec->values.end(); v++) {
+            strcpy(d->defnames[d->numdefs], (*v).text.c_str());
+            d->numdefs++;
+        }
+    }
+}
+
+// The names of the flags of a particle definition (its lines "flags" and
+// "move").
+struct PTLFLAGNAME {
+    int mask;                                   // +0x00
+    char *name;                                 // +0x04
+    int index;                                  // +0x08
+};
+
+PTLFLAGNAME g_PtlFlagNames[27] = {                           // 0x65362c
+    { 0x1, "NOVISNOUPDATE", 1 },
+    { 0x2, "INITIALYCLIP", 2 },
+    { 0x4, "NEVERAGE", 3 },
+    { 0x8, "TOPALIGN", 4 },
+    { 0x10, "ONMYDEATH", 5 },
+    { 0x20, "USEPARENTSCALE", 6 },
+    { 0x40, "USEPARENTCOLOR", 7 },
+    { 0x80, "USEPARENTALPHA", 8 },
+    { 0x100, "YAWANDPITCH", 9 },
+    { 0x200, "HAZE", 10 },
+    { 0x400, "GLOBALWIND", 11 },
+    { 0x800, "FOCALWIND", 12 },
+    { 0x1000, "FOCALWINDFORCEAGING", 13 },
+    { 0x2000, "COLLIDEBOUNCE", 14 },
+    { 0x4000, "COLLIDESLIDE", 15 },
+    { 0x8000, "COLLIDEKILL", 16 },
+    { 0x10000, "EMITVECTOR", 17 },
+    { 0x20000, "POSITIONINTERPOLATE", 18 },
+    { 0x40000, "FOREVEREMIT", 19 },
+    { 0x80000, "POSITIONRELATIVE", 20 },
+    { 0x100000, "USEPARENTROTATIONS", 21 },
+    { 0x200000, "GFXFLIPRAND", 22 },
+    { 0x400000, "CONTROLEDALLIGNMENT", 23 },
+    { 0x800000, "SIGNEDROTATIONS", 24 },
+    { 0x1000000, "ONEFRAME", 25 },
+    { 0x2000000, "BURSTDISTRIBUTE", 26 },
+    { 0x4000000, "AMBIENTCOLOR", 27 },
+};
+int g_NumPtlFlagNames = 27;                                  // 0x65376c
+int g_PtlBumpEnv = 1;                                        // 0x6537b0, the device has D3DTOP_BUMPENVMAP
+
+// 0x54c840: the data of a particle definition from its group: the shared
+// values, then the parts "graphic1".."graphic4" (each with the values
+// "g1_scale", ... of its own).
+void LoadParticleData(PDEFGROUP *g, PTLPARTICLEDATA *d)
+{
+    int i;
+    int m;
+    int n;
+    int k;
+    PDEFSECTION *sec;
+    PTLPARTDEF *part;
+    char buf[512];
+    char key[40];
+    std::string nums[4] = { "1", "2", "3", "4" };
+
+    g->GetText("id", d->name);
+    PDF(d, int, 0x80) = g->GetText("child_id", (char *)d + 0x40);
+    if (g->GetText("flags", buf)) {
+        m = 0;
+        for (i = 0; i < g_NumPtlFlagNames; i++)
+            if (strstr(buf, g_PtlFlagNames[i].name))
+                m |= g_PtlFlagNames[i].mask;
+        PDF(d, int, 0x84) = m;
+    }
+    if (g->GetText("move", buf)) {
+        m = 0;
+        for (i = 0; i < g_NumPtlFlagNames; i++)
+            if (strstr(buf, g_PtlFlagNames[i].name))
+                m |= g_PtlFlagNames[i].mask;
+        PDF(d, int, 0x88) = m;
+    }
+    g->GetFloat("emit_dur", &PDF(d, float, 0xe1c));
+    g->GetFloat("emit_dur_adj", &PDF(d, float, 0xe20));
+    g->GetFloat("emit_rate", &PDF(d, float, 0xe24));
+    g->GetFloat("emit_rate_adj", &PDF(d, float, 0xe28));
+    g->GetText("emit_rate_func", d->table5.name);
+    g->GetFloat("emit_delay", &PDF(d, float, 0xe74));
+    g->GetInt("emit_burst", &PDF(d, int, 0xe78));
+    n = PDF(d, int, 0xe78);
+    if (n < 1)
+        n = 1;
+    PDF(d, int, 0xe78) = n;
+    g->GetInt("emit_maxoverride", &PDF(d, int, 0xe7c));
+    g->GetInt("emit_shape", &PDF(d, int, 0xf50));
+    g->GetVector("emit_shape_size", &PDF(d, float, 0xf54));
+    g->GetVector("emit_shape_size_skip", &PDF(d, float, 0xf60));
+    g->GetFloat("y_offset", &PDF(d, float, 0xe88));
+    g->GetFloat("z_offset", &PDF(d, float, 0xe8c));
+    g->GetFloat("age", &PDF(d, float, 0xe80));
+    g->GetFloat("age_adj", &PDF(d, float, 0xe84));
+    g->GetFloat("scale", &PDF(d, float, 0xe90));
+    g->GetFloat("scale_adj", &PDF(d, float, 0xe98));
+    g->GetText("scale_func", d->table6.name);
+    SplitTableRef(&d->table6);
+    g->GetFloat("alpha", &PDF(d, float, 0xce4));
+    g->GetText("alpha_func", d->table1.name);
+    g->GetText("red_func", d->table2.name);
+    g->GetText("blue_func", d->table4.name);
+    g->GetText("green_func", d->table3.name);
+    SplitTableRef(&d->table1);
+    SplitTableRef(&d->table2);
+    SplitTableRef(&d->table4);
+    SplitTableRef(&d->table3);
+    g->GetColor("color1", &PDF(d, unsigned long, 0xe08));
+    g->GetColor("color2", &PDF(d, unsigned long, 0xe0c));
+    g->GetColor("color3", &PDF(d, unsigned long, 0xe10));
+    g->GetColor("color4", &PDF(d, unsigned long, 0xe14));
+    g->GetFloat("bump_scale", &PDF(d, float, 0xe18));
+    g->GetFloat("spread", &PDF(d, float, 0xf28));
+    g->GetFloat("spread_skip", &PDF(d, float, 0xf2c));
+    g->GetVector("orientation", &PDF(d, float, 0xee4));
+    g->GetVector("orientationadj", &PDF(d, float, 0xef0));
+    g->GetFloat("yaw_rot", &PDF(d, float, 0xefc));
+    g->GetFloat("yaw_rot_adj", &PDF(d, float, 0xf00));
+    g->GetFloat("pitch_rot", &PDF(d, float, 0xf04));
+    g->GetFloat("pitch_rot_adj", &PDF(d, float, 0xf08));
+    g->GetFloat("roll_rot", &PDF(d, float, 0xf0c));
+    g->GetFloat("roll_rot_adj", &PDF(d, float, 0xf10));
+    g->GetFloat("speed", &PDF(d, float, 0xf30));
+    g->GetFloat("speed_adj", &PDF(d, float, 0xf34));
+    g->GetFloat("elastic", &PDF(d, float, 0xf38));
+    g->GetFloat("gravity", &PDF(d, float, 0xf3c));
+    g->GetVector("gravity_mask", &PDF(d, float, 0xf40));
+    g->GetFloat("drag", &PDF(d, float, 0xf4c));
+    g->GetFloat("orbitalspeed", &PDF(d, float, 0xf14));
+    g->GetFloat("orbitalspeed_adj", &PDF(d, float, 0xf18));
+    if (!g->GetVector("orbital_axis", &PDF(d, float, 0xf1c))) {
+        PDF(d, float, 0xf1c) = 0.0f;
+        PDF(d, float, 0xf20) = 1.0f;
+        PDF(d, float, 0xf24) = 0.0f;
+    }
+    for (i = 0; i < 20; i++) {
+        sprintf(key, "collide_sound%d", i);
+        g->GetText(key, (char *)d + 0xf6c + i * 0x20);
+    }
+    d->numparts = 0;
+    for (k = 0; k < 4; k++) {
+        std::string prefix = std::string("g") + std::string(nums[k]) + std::string("_");
+        std::string name = std::string("graphic") + std::string(nums[k]);
+        sec = g->Find(name);
+        if (sec) {
+            part = &d->parts[k];
+            strcpy(part->texname, sec->values[0].text.c_str());
+            if (sec->values.size() > 1)
+                strcpy(part->texname + 0x104, sec->values[1].text.c_str());
+            _strlwr(part->texname + 0x104);
+            part->format = ParseBlend(part->texname + 0x104);
+            PDF(part, unsigned long, 0x2bc) = PDF(d, unsigned long, 0xe08);
+            PDF(part, unsigned long, 0x2c0) = PDF(d, unsigned long, 0xe0c);
+            PDF(part, unsigned long, 0x2c4) = PDF(d, unsigned long, 0xe10);
+            PDF(part, unsigned long, 0x2c8) = PDF(d, unsigned long, 0xe14);
+            part->unknown198 = PDF(d, int, 0xce4);
+            PDF(part, int, 0x148) = PDF(d, int, 0xe90);
+            PDF(part, int, 0x14c) = PDF(d, int, 0xe98);
+            part->table0 = d->table6;
+            part->table1 = d->table1;
+            part->table2 = d->table2;
+            part->table3 = d->table3;
+            part->table4 = d->table4;
+            if (!g->GetInt(prefix + "flip_frames", &part->frames))
+                part->frames = 1;
+            else
+                g->GetInt(prefix + "flip_rate", &part->unknown2d0);
+            g->GetFloat(prefix + "scale", &PDF(part, float, 0x148));
+            g->GetFloat(prefix + "scale_adj", &PDF(part, float, 0x14c));
+            g->GetText(prefix + "scale_func", part->table0.name);
+            g->GetText(prefix + "alpha_func", part->table1.name);
+            g->GetText(prefix + "red_func", part->table2.name);
+            g->GetText(prefix + "green_func", part->table3.name);
+            g->GetText(prefix + "blue_func", part->table4.name);
+            SplitTableRef(&part->table0);
+            SplitTableRef(&part->table1);
+            SplitTableRef(&part->table2);
+            SplitTableRef(&part->table3);
+            SplitTableRef(&part->table4);
+            g->GetFloat(prefix + "alpha", &PDF(part, float, 0x198));
+            g->GetColor(prefix + "color1", &PDF(part, unsigned long, 0x2bc));
+            g->GetColor(prefix + "color2", &PDF(part, unsigned long, 0x2c0));
+            g->GetColor(prefix + "color3", &PDF(part, unsigned long, 0x2c4));
+            g->GetColor(prefix + "color4", &PDF(part, unsigned long, 0x2c8));
+            d->numparts++;
+        }
+    }
+}
+
 // 0x54e830: a table definition from its group: the name ("id") and the
 // rows "tl1" .. "tl32", eight values each.
 // near: our compiler inlines string::_Eos into the second temporary string
@@ -533,6 +729,104 @@ int _ParticleManager::LoadDefs(char *buf, int len, char *name)
     std::strstream in(buf, len, std::ios::in);
     PDEFFILE f(in);
     return ParseDefs(f, name);
+}
+
+void PdefLoadTable(PDEFGROUP *g, _PtlTableDef *t);           // 0x54e830
+void LoadParticleData(PDEFGROUP *g, PTLPARTICLEDATA *d);      // 0x54c840
+void PtlDefaults(PTLPARTICLEDATA *d);                        // 0x551aa0
+
+// 0x54ee50: makes the definitions of the groups of the file f (particledef,
+// effectdef, tabledef). A definition whose name is known already goes to
+// the log function, which can keep it (not 2 or 3); without a log function
+// it is freed. The count of the groups.
+int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
+{
+    int n;
+    IDirect3DDevice8 *dev;
+    _PtlParticleDef *pd;
+    _PtlEffectDef *ed;
+    _PtlTableDef *td;
+    PtrNode *p;
+    char *name;
+    int i;
+    int r;
+    D3DCAPS8 caps;
+    PTLEFFECTDATA edata;
+    PTLPARTICLEDATA pdata;
+
+    n = 0;
+    dev = Ghw_GetDevice();
+    memset(&caps, 0, sizeof(caps));
+    dev->GetDeviceCaps(&caps);
+    g_PtlBumpEnv = (caps.TextureOpCaps >> 23) & 1;
+    std::vector<PDEFGROUP> groups(f.groups);
+    for (std::vector<PDEFGROUP>::iterator g = groups.begin(); g != groups.end(); g++) {
+        std::string type = (*g).name;
+        if (type == "particledef") {
+            PtlDefaults(&pdata);
+            LoadParticleData(&*g, &pdata);
+            pd = new _PtlParticleDef(this);
+            memcpy(pd->name, &pdata, 0x123c);
+            pd->unknown04 = (int)pd->mgr->FindHandler(PDF(pd, int, 0x8c), PDF(pd, int, 0x90));
+            pd->SetClass(file);
+            name = pd->Name();
+            if (FindDef2(name) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, pd->Name(), logdata)) == 2) {
+                    delete pd;
+                    goto next;
+                }
+                if (r == 3) {
+                    delete pd;
+                    goto next;
+                }
+            }
+            pd->LoadPartTextures();
+            unknown104.AddTail(pd);
+        } else if (type == "effectdef") {
+            memset(&edata, 0, sizeof(edata));
+            LoadEffectData(&*g, &edata);
+            ed = new _PtlEffectDef(edata.name, this);
+            strcpy(ed->name, edata.name);
+            for (i = 0; i < edata.numdefs; i++)
+                strcpy(ed->defnames[i], edata.defnames[i]);
+            ed->numdefs = edata.numdefs;
+            ed->unknown14c = 0;
+            ed->SetClass(file);
+            name = ed->Name();
+            for (p = unknown104.First(1); p && !p->sentinel; p = p->next)
+                if (!_stricmp(((_ParticleDef *)p->data)->Name(), name))
+                    break;
+            if ((p && !p->sentinel && p->data) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, ed->Name(), logdata)) == 2) {
+                    delete ed;
+                    goto next;
+                }
+                if (r == 3) {
+                    delete ed;
+                    goto next;
+                }
+            }
+            defs.AddTail(ed);
+        } else if (type == "tabledef") {
+            td = new _PtlTableDef(this);
+            PdefLoadTable(&*g, td);
+            td->SetClass(file);
+            name = td->Name();
+            for (p = unknown104.First(1); p && !p->sentinel; p = p->next)
+                if (!_stricmp(((_ParticleDef *)p->data)->Name(), name))
+                    break;
+            if ((p && !p->sentinel && p->data) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, td->Name(), logdata)) == 2 || r == 3) {
+                    delete td;
+                    goto next;
+                }
+            }
+            tables.AddTail(td);
+        }
+next:
+        n++;
+    }
+    return n;
 }
 
 // 0x54f620
@@ -1277,7 +1571,6 @@ struct PTL4 {
     }
 };
 
-#define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
 
 // 0x551910: the textures of the parts (a part of more than one frame has
 // the files name_01.tga, name_02.tga, ...); frees the textures that they
