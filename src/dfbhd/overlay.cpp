@@ -71,7 +71,7 @@ int GetMark(int n);                                          // 0x441c00 (dlgite
 void Toggle9dda38(void);                                     // 0x4ac940 (psp.cpp)
 void BriefingPage(int d);                                    // 0x51b240 (scores.cpp)
 void Unknown4638e0(char ch, int ev);                         // 0x4638e0
-void Unknown45fdf0(int target);                              // 0x45fdf0 (pilot.cpp)
+void MouseCommands(int target);                              // 0x45fdf0 (pilot.cpp)
 void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
 }
 
@@ -100,7 +100,7 @@ void Unknown461f90(int frame)
     g_CmdAxes[7] = 0;
     KeyCommands(frame);
     if (!g_CmdReplay) {
-        Unknown45fdf0(frame);
+        MouseCommands(frame);
         JoyCommands(frame);
     }
     if (key_ScrollLock())

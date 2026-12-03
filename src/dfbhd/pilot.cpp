@@ -396,6 +396,126 @@ void HeldKeyCommands(int target)
     }
 }
 
+// 0x9f20e4: the speed of the mouse (links.cpp; not defined yet).
+extern int g_MouseSpeed;                                     // 0x9f20e4
+extern int g_9f20dc;                                         // 0x9f20dc, the mouse is on
+extern int g_9f20e0;                                         // 0x9f20e0, 0: invert the mouse
+extern "C" int IsThirdPerson(void);                          // 0x52ce00 (shaders.cpp)
+extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
+extern "C" int ClampZoom(void);                              // 0x488260 (waypoint.cpp)
+
+// 0x45fdf0: the commands of the movement of the mouse: the held commands
+// of flag 0x200000 get the movement (x with flag 0x100000, else y), those
+// of flag 0x100000 get x; a command must have its key (key3) or mouse
+// button (key4) down, or none of them. Then the commands of the mouse
+// buttons (key2) of the held commands. The zoom of the weapon divides the
+// speed. near: our build pushes the two zeros of the calls of the first
+// loop before the test of the flag 0x100000 (retail after it), and places
+// the loop exits in the other order.
+extern "C" void MouseCommands(int target)
+{
+    int dx, dy;
+    int speed;
+    int x;
+    int i, c;
+    unsigned int flags;
+    short k, m;
+
+    if (g_ShowMap || !g_f65504 || !g_AppActive || !g_9f20dc)
+        return;
+    dx = g_Mouse.dx;
+    dy = g_Mouse.dy;
+    if (!g_9f20e0)
+        dy = -dy;
+    speed = g_MouseSpeed << 11;
+    if (IsThirdPerson() && WeaponMode1() && !g_PlayerState.unknown220)
+        speed /= ClampZoom();
+    x = FixedMul(speed, dx);
+    dy = FixedMul(speed, dy);
+    if (x | dy) {
+        for (i = 0; i < g_NumHeldCmds; i++) {
+            c = g_HeldCmds[i];
+            if (g_CmdFilter && g_KeyCmdDefs[c].type != g_CmdFilter)
+                continue;
+            if ((g_KeyCmdDefs[c].type == 8 || g_KeyCmdDefs[c].type == 12)
+                && g_KeyCmdDefs[c].type != g_CmdFilter)
+                continue;
+            flags = g_KeyCmdDefs[c].flags;
+            if (!(flags & 0x200000))
+                continue;
+            k = g_KeyCmdDefs[c].key3;
+            if (k && g_KeyDown[k]) {
+                if (!(flags & 0x100000))
+                    QueueCommand(g_KeyCmdDefs[c].id, target, dy, 0, 0);
+                else
+                    QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+            m = g_KeyCmdDefs[c].key4;
+            if (m && (g_JoyButtons & m)) {
+                if (!(flags & 0x100000))
+                    QueueCommand(g_KeyCmdDefs[c].id, target, dy, 0, 0);
+                else
+                    QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+            if (!k && !m) {
+                if (!(flags & 0x100000))
+                    QueueCommand(g_KeyCmdDefs[c].id, target, dy, 0, 0);
+                else
+                    QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+        }
+        for (i = 0; i < g_NumHeldCmds; i++) {
+            c = g_HeldCmds[i];
+            if (g_CmdFilter && g_KeyCmdDefs[c].type != g_CmdFilter)
+                continue;
+            if ((g_KeyCmdDefs[c].type == 8 || g_KeyCmdDefs[c].type == 12)
+                && g_KeyCmdDefs[c].type != g_CmdFilter)
+                continue;
+            if (!(g_KeyCmdDefs[c].flags & 0x100000))
+                continue;
+            k = g_KeyCmdDefs[c].key3;
+            if (k && g_KeyDown[k]) {
+                QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+            m = g_KeyCmdDefs[c].key4;
+            if (m && (g_JoyButtons & m)) {
+                QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+            if (!k && !m) {
+                QueueCommand(g_KeyCmdDefs[c].id, target, x, 0, 0);
+                break;
+            }
+        }
+    }
+    for (i = 0; i < g_NumHeldCmds; i++) {
+        c = g_HeldCmds[i];
+        if (g_CmdFilter && g_KeyCmdDefs[c].type != g_CmdFilter)
+            continue;
+        if ((g_KeyCmdDefs[c].type == 8 || g_KeyCmdDefs[c].type == 12)
+            && g_KeyCmdDefs[c].type != g_CmdFilter)
+            continue;
+        if (!(g_KeyCmdDefs[c].key2 & g_JoyButtons))
+            continue;
+        k = g_KeyCmdDefs[c].key3;
+        if (k && g_KeyDown[k]) {
+            QueueCommand(g_KeyCmdDefs[c].id, target, 0, 0, 0);
+            continue;
+        }
+        m = g_KeyCmdDefs[c].key4;
+        if (m && (g_JoyButtons & m)) {
+            QueueCommand(g_KeyCmdDefs[c].id, target, 0, 0, 0);
+            continue;
+        }
+        if (!k && !m)
+            QueueCommand(g_KeyCmdDefs[c].id, target, 0, 0, 0);
+    }
+}
+
 // 0x4601b0
 void ClearTextLogs(void)
 {
@@ -427,4 +547,115 @@ void StopRecord(void)
         fclose(g_CmdRecord);
         g_CmdRecord = 0;
     }
+}
+
+// client.h's message buffer (client.h and menu.h do not go together).
+struct MSGBUF {
+    char data[0x400];
+    int len;                                    // +0x400
+};
+// server.h's server (its first fields).
+struct SVRPLAYER;
+struct SERVER {
+    int count;                                  // +0x00
+    SVRPLAYER *players;                         // +0x04
+};
+
+extern MSGBUF g_Msg;                                         // 0x71e0b8 (clientmsg.cpp)
+extern SERVER *g_Server;                                     // 0x9ed600 (server.cpp)
+extern int g_9f2194;                                         // 0x9f2194 (links.cpp)
+extern int g_Replay;                                         // 0x9f2190
+extern int g_Frame;                                          // 0x9f374c
+
+extern "C" {
+void WriteKeyList(void);                                     // 0x4e43d0 (keyremap.cpp)
+void DumpItems(char *map);                                   // 0x415bc0 (items.cpp)
+int BuildText(char *buf, int size, char *s);                 // 0x4234a0 (clientmsg.cpp)
+int ClientCommand(char *text);                               // 0x427100 (clientcmd.cpp)
+int ServerCommand(SVRPLAYER *pl, char *msg);                 // 0x4a0670 (server.cpp)
+TOKENS Tokenize(char *line);                                 // 0x4c64e0 (tokfile.cpp)
+int SendKeyCommand(char *text);                              // 0x425f40 (client.cpp)
+unsigned int Crc32(char *p, int n);                          // 0x4c6010 (tokfile.cpp)
+}
+
+static int StartsWith(char *text, char *key);
+
+// 0x460260: a command that the player types: SAVEKEYS, SAVENFO, STAT
+// (to the server), a command of the client or of the server, else the
+// name of a key command (or its CRC) and up to three numbers.
+// near: in the three inlined StartsWith, our build tests the first
+// character of the literal before the loop (retail tests it in the loop),
+// and retail keeps the difference of the pointers in the frame.
+extern "C" void TypedCommand(char *text)
+{
+    TOKENS t;
+    char hex[0x20];
+    unsigned int crc;
+    int i;
+
+    if (StartsWith(text, "SAVEKEYS")) {
+        WriteKeyList();
+        return;
+    }
+    if (StartsWith(text, "SAVENFO")) {
+        DumpItems("debug.nfo");
+        return;
+    }
+    if (StartsWith(text, "STAT")) {
+        g_Msg.len = BuildText(g_Msg.data, 0x400, text + 4);
+        NetSend(30, 1, -1, g_Msg.data, g_Msg.len);
+        return;
+    }
+    if (g_9f2194) {
+        if (ClientCommand(text))
+            return;
+    } else if (g_Replay && g_Server && g_Server->players) {
+        if (ServerCommand(g_Server->players, text))
+            return;
+    }
+    t = Tokenize(text);
+    if (!t.count)
+        return;
+    if (SendKeyCommand(text))
+        return;
+    for (i = 0; i < 768; i++) {
+        if (!_stricmp(t.token[0], g_KeyCmdDefs[i].name))
+            break;
+    }
+    if (i >= 768) {
+        crc = Crc32(t.token[0], strlen(t.token[0]));
+        sprintf(hex, "%8x", crc);
+        for (i = 0; i < 768; i++) {
+            if (*(unsigned int *)g_KeyCmdDefs[i].name == crc)
+                break;
+        }
+        if (i >= 768)
+            return;
+    }
+    if (t.count == 1)
+        QueueCommand(i, g_Frame, 0, 0, 0);
+    else if (t.count == 2)
+        QueueCommand(i, g_Frame, atoi(t.token[1]), 0, 0);
+    else if (t.count == 3)
+        QueueCommand(i, g_Frame, atoi(t.token[1]), atoi(t.token[2]), 0);
+    else if (t.count == 4)
+        QueueCommand(i, g_Frame, atoi(t.token[1]), atoi(t.token[2]), atoi(t.token[3]));
+}
+
+// 1 if text starts with key (the case is not compared).
+static int StartsWith(char *text, char *key)
+{
+    if (text && key) {
+        if (*text) {
+            do {
+                if (!*key || toupper(*text) != toupper(*key))
+                    break;
+                text++;
+                key++;
+            } while (*text);
+        }
+        if (!*key)
+            return 1;
+    }
+    return 0;
 }
