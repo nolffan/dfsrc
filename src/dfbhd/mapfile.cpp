@@ -69,13 +69,7 @@ struct AMMOSAVE {
 
 // The functions of an object type by its tag (0x10 bytes): the update
 // (OBJDEF+0x12c) and OBJDEF+0x130.
-struct OBJFNS {
-    char tag[8];
-    OBJFN update;
-    OBJFN fn130;
-};
-
-extern OBJFNS g_ObjFns[];                                    // 0x63b328 (another object: "cmch", ...)
+extern OBJFNS g_ObjFns[];                                    // 0x63b328 (itemdefs.cpp: "cmch", ...)
 extern int g_NumObjFns;                                      // 0x63b4ec
 extern OBJFNS g_MapObjFns[];                                 // 0x63bdf8 ("null", "envs", "ewep", ...)
 extern int g_NumMapObjFns;                                   // 0x63bf68

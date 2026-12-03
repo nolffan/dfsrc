@@ -14,6 +14,14 @@ struct OBJTYPE {
     OBJFN fn[4];                                // fn[0] is the update ("think") function
 };
 
+// The update functions of a type of map object (mapfile.cpp; the tables
+// g_ObjFns of itemdefs.cpp and g_MapObjFns).
+struct OBJFNS {
+    char tag[8];
+    OBJFN update;
+    OBJFN fn130;
+};
+
 // The record that SetObjectType fills (an element of the table at
 // 0x87a7c8).
 struct OBJCLASS {

@@ -11,6 +11,10 @@
 #include "tokfile.h"
 #include "ainode.h"
 #include "items.h"
+#include "world.h"
+#include "objtype.h"
+#include "action.h"
+#include "pilot.h"
 
 extern int g_Mods;                                           // 0x95baf8
 extern int g_9f2194;                                         // 0x9f2194
@@ -35,6 +39,165 @@ DOOR g_Doors[0x9600];                                        // 0x87a7d8
 int g_NumDoors;                                              // 0x95b7d8
 int g_95b7dc;                                                // 0x95b7dc
 int g_95b7e0;                                                // 0x95b7e0
+
+// The tables of the functions of the game (.data 0x63b190..0x63b4f8,
+// after the literals of this file and before those of main.cpp): the
+// models of the items (effects.cpp), the object types (objtype.cpp),
+// the update functions of the map objects (mapfile.cpp), the menu
+// elements (pilot.cpp) and the weapon actions (action.cpp). Each table
+// is followed by its count. The functions that have no name yet are
+// UnknownXXXXXX.
+extern "C" {
+void Unknown434170(void);                                    // 0x434170 (airweapons.cpp)
+void Unknown434830(void);                                    // 0x434830 (airweapons.cpp)
+void Unknown4338c0(void);                                    // 0x4338c0 (airweapons.cpp)
+void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
+void Unknown435a70(void);                                    // 0x435a70 (airweapons.cpp)
+void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
+void Unknown44bab0(void);                                    // 0x44bab0 (flares.cpp)
+void Unknown455050(void);                                    // 0x455050 (explode.cpp)
+void Unknown455db0(void);                                    // 0x455db0 (explode.cpp)
+void Unknown456300(void);                                    // 0x456300 (explode.cpp)
+void Unknown456860(void);                                    // 0x456860 (explode.cpp)
+void Unknown456d60(void);                                    // 0x456d60 (explode.cpp)
+void Unknown458470(void);                                    // 0x458470 (explode.cpp)
+void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
+void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
+void Unknown4d2a70(void);                                    // 0x4d2a70 (arty.cpp)
+void Unknown4d35c0(void);                                    // 0x4d35c0 (arty.cpp)
+void Nop44dbe0(void);                                        // 0x44dbe0
+void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)
+void HeliGauges(void);                                       // 0x434070
+void HeliMatrix(void);                                       // 0x433d60
+void VehicleGauges(void);                                    // 0x434750
+void UpdateHeliView(void);                                   // 0x433210
+void HeliEye(void);                                          // 0x433e10
+void HeliAim(void);                                          // 0x436d80
+void HeliFire(void);                                         // 0x436aa0
+void HeliFireFlare(void);                                    // 0x436c20
+void RocketVehicleEvent(void);                               // 0x454870
+void GunVehicleInit(void);                                   // 0x4545a0
+void RocketVehicleEvent2(void);                              // 0x454cd0
+void RocketVehicleInit(void);                                // 0x454a70
+void DrawHelicopter(void);                                   // 0x457a70
+void DrawVehicle(void);                                      // 0x458e30
+void DrawTurretVehicle(void);                                // 0x459110
+void BreakUpdate(void);                                      // 0x468260
+void LoadPointModels(void);                                  // 0x468380
+void ObjectMatrices(void);                                   // 0x4681c0
+void GenericMatrices(void);                                  // 0x48cef0
+void PickupAction(void);                                     // 0x48b5f0
+void RespawnAction(void);                                    // 0x48b890
+void IdleAction(void);                                       // 0x4c96e0
+void EmptyIdleAction(void);                                  // 0x4c97e0
+void FireAction(void);                                       // 0x4c98f0
+void RecoilAction(void);                                     // 0x4c9b20
+void ReloadAction(void);                                     // 0x4c9d70
+void EmptyAction(void);                                      // 0x4c9f90
+void SwitchToAction(void);                                   // 0x4c9fe0
+void SwitchFromAction(void);                                 // 0x4ca0c0
+void SwitchRankAction(void);                                 // 0x4ca230
+void RoundUpdate(void);                                      // 0x4d2020
+}
+void VehicleLight(OBJECT *obj);                              // 0x457a00 (explode.cpp)
+void ObjectLight2(OBJECT *obj);                              // 0x458de0 (explode.cpp)
+void TurretLight(OBJECT *obj);                               // 0x459090 (explode.cpp)
+void VehicleTarget(OBJECT *obj, int a, PLACE *place, OBJECT **target); // 0x457390 (explode.cpp)
+void Call4545a0(OBJECT *obj);                                // 0x454580 (guns.cpp)
+void Call454870(OBJECT *obj, int event, int arg);            // 0x454850 (rockets.cpp)
+void Call454a70(OBJECT *obj);                                // 0x454a50 (rockets.cpp)
+void Call454cd0(OBJECT *obj, int event, int arg);            // 0x454cb0 (rockets.cpp)
+void Call455050(OBJECT *obj);                                // 0x455c30 (explode.cpp)
+void AflrInit(OBJECT *obj, int event, int arg);              // 0x4cf140 (projectile.cpp)
+void GflrInit(OBJECT *obj, int event, int arg);              // 0x4d1fb0 (projectile.cpp)
+void RockInit(OBJECT *obj, int event, int arg);              // 0x4d21c0 (projectile.cpp)
+void RoktInit(OBJECT *obj, int event, int arg);              // 0x4d21e0 (projectile.cpp)
+void ArtyInit(OBJECT *obj, int event, int arg);              // 0x4d2200 (arty.cpp)
+void MissileInit(OBJECT *obj, int event, int arg);           // 0x4d2270 (arty.cpp)
+void RoktThink(OBJECT *obj, int event, int arg);             // 0x4d2290 (arty.cpp)
+void StngInit(OBJECT *obj, int event, int arg);              // 0x4d22b0 (arty.cpp)
+void ArtyUpdate(OBJECT *obj, int event, int arg);            // 0x4d30d0 (arty.cpp)
+int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos); // 0x401100 (action.cpp)
+
+#define MDRAW(f) ((MODELDRAWFN)(f))
+#define MMAT(f) ((MODELMATRIXFN2)(f))
+#define OFN(f) ((OBJFN)(f))
+#define AFN(f) ((ACTIONHANDLER)(f))
+
+MODELFNS g_ItemModelFns[] = {                                // 0x63b190
+    { 'cmch', MDRAW(Unknown434170), MDRAW(HeliGauges), MMAT(HeliMatrix) },
+    { 'chel', MDRAW(DrawHelicopter), MDRAW(VehicleLight), MMAT(GenericMatrices) },
+    { 'cveh', MDRAW(DrawVehicle), MDRAW(ObjectLight2), MMAT(GenericMatrices) },
+    { 'cpln', MDRAW(DrawTurretVehicle), MDRAW(TurretLight), MMAT(GenericMatrices) },
+    { 'tgrp', MDRAW(Unknown467d70), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
+    { 'aicm', MDRAW(Unknown434830), MDRAW(VehicleGauges), MMAT(HeliMatrix) },
+};
+
+OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
+    { "cmch", { OFN(Unknown4338c0), OFN(Unknown435a70), OFN(HeliAim), OFN(Unknown437100) } },
+    { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
+    { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(Unknown4d35c0) } },
+    { "stng", { OFN(MissileInit), OFN(StngInit), 0, OFN(Unknown4d35c0) } },
+    { "hlfr", { OFN(MissileInit), OFN(RoktInit), 0, OFN(Unknown4d35c0) } },
+    { "arty", { OFN(MissileInit), OFN(ArtyInit), 0, OFN(Unknown4d35c0) } },
+    { "cveh", { OFN(RocketVehicleEvent2), OFN(RocketVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "cbot", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "cpln", { OFN(Call454870), OFN(Call4545a0), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "ctrn", { OFN(Call454cd0), OFN(Call454a70), OFN(VehicleTarget), OFN(Unknown44bab0) } },
+    { "aflr", { OFN(dplay_Nop), OFN(AflrInit), 0, 0 } },
+    { "gflr", { OFN(dplay_Nop), OFN(GflrInit), 0, 0 } },
+};
+
+OBJFNS g_ObjFns[] = {                                        // 0x63b328
+    { "cmch", OFN(UpdateHeliView), OFN(UpdateHeliView) },
+    { "CHel", OFN(Unknown458470), 0 },
+    { "rokt", OFN(RoktThink), 0 },
+    { "stng", OFN(Unknown4d22f0), 0 },
+    { "hlfr", OFN(Unknown4d2a70), 0 },
+    { "arty", OFN(ArtyUpdate), 0 },
+    { "cveh", OFN(Unknown455050), 0 },
+    { "cbot", OFN(Unknown455db0), 0 },
+    { "cbbt", OFN(Unknown456300), 0 },
+    { "cjbt", OFN(Unknown456860), 0 },
+    { "cpln", OFN(Unknown456d60), 0 },
+    { "ctrn", OFN(Call455050), 0 },
+    { "aflr", OFN(RoundUpdate), 0 },
+    { "gflr", OFN(RockInit), 0 },
+    { "chld", OFN(dplay_Nop), 0 },
+};
+
+extern "C" {
+ELEMFNS g_ElemFns[] = {                                      // 0x63b418
+    { "pilot", { (void *)Unknown435120, (void *)dplay_Nop, (void *)HeliEye } },
+};
+}
+
+ACTIONFUNC g_ActionFuncs[] = {                               // 0x63b430
+    { "null", AFN(DefaultAction), 0 },
+    { "wpn_std_null", AFN(Nop44dbe0), 0 },
+    { "wpn_std_idle", AFN(IdleAction), 0 },
+    { "wpn_std_emptyidle", AFN(EmptyIdleAction), 0 },
+    { "wpn_std_fire", AFN(FireAction), 0 },
+    { "wpn_std_recoil", AFN(RecoilAction), 0 },
+    { "wpn_std_reload", AFN(ReloadAction), 0 },
+    { "wpn_std_empty", AFN(EmptyAction), 0 },
+    { "wpn_std_switchto", AFN(SwitchToAction), 0 },
+    { "wpn_std_switchfrom", AFN(SwitchFromAction), 0 },
+    { "wpn_std_switchrank", AFN(SwitchRankAction), 0 },
+    { "cmch_fire", AFN(HeliFire), 0 },
+    { "cmch_fireflare", AFN(HeliFireFlare), 0 },
+    { "powerup_pickup", AFN(PickupAction), 0 },
+    { "powerup_respawn", AFN(RespawnAction), 0 },
+};
+
+int g_NumItemModelFns = sizeof(g_ItemModelFns) / sizeof(g_ItemModelFns[0]); // 0x63b4e4
+int g_NumObjTypes2 = sizeof(g_ObjTypes2) / sizeof(g_ObjTypes2[0]);         // 0x63b4e8
+int g_NumObjFns = sizeof(g_ObjFns) / sizeof(g_ObjFns[0]);                  // 0x63b4ec
+extern "C" {
+int g_NumElemFns = sizeof(g_ElemFns) / sizeof(g_ElemFns[0]);               // 0x63b4f0
+}
+int g_NumActionFuncs = sizeof(g_ActionFuncs) / sizeof(g_ActionFuncs[0]);   // 0x63b4f4
 
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.
