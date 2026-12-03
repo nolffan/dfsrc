@@ -8,7 +8,7 @@
 #include "glib.h"
 #include "render1.h"
 
-extern char g_NoText[];                                      // 0x71e014 (clientmsg.cpp)
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 extern int g_Unknowne90a0c;                                  // 0xe90a0c
 
 // A static member of the class: its destructor at exit has a guard

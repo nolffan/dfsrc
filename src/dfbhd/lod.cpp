@@ -7,7 +7,7 @@
 #include <string.h>
 #include "render1.h"
 
-extern char g_NoText[];                                      // 0x71e014 (clientmsg.cpp)
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 
 
 CLod g_Lod;                                                  // 0xb5ba88 (0x4f3140)

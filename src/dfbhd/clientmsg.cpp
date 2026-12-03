@@ -240,7 +240,7 @@ inline int GetBytes(void *dst, char *src, int n)
 extern MARK g_Marks[64];                                     // 0x71e8d4
 
 extern char g_ExpandBuf[];                                   // 0x71f2a8
-extern char g_NoText[];                                      // 0x71e014
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 extern int g_NumAmmoDefs;                                    // 0x683eec

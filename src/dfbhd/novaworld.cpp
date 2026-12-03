@@ -71,7 +71,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Objects;                                    // 0x715900
 extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
-extern char g_NoText[];                                      // 0x71e014
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 extern unsigned int g_NwCrcTable[256];                       // 0x63c618
 
 char g_NwServer[0x40] = "novaworld.net";                     // 0x63c090

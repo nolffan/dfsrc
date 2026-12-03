@@ -16,7 +16,7 @@ BOOL CALLBACK VideoTestDlgProc(HWND dlg, UINT msg, WPARAM wparam, LPARAM lparam)
 }
 
 extern VIDEOCARD g_VideoCards[];                             // 0xa04998
-extern char g_NoText[];                                      // 0x71e014
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 extern int g_VideoCard;                                      // 0x95b84c
 
 char g_VideoText[0x200];                                     // 0xa04d10, the report
