@@ -25,6 +25,7 @@ void SaveFileName(int player, char *dir, int slot, char *file); // 0x4721d0 (mis
 int GetScore1(void);                                         // 0x425750 (clientovr.cpp)
 void DrawProgressBar(int x0, int y0, int x1, int y1, int c1, int c2, float f, int a); // 0x50b390 (P9)
 int file_SetDiskFirst(int on);                               // 0x563fa0 (nlib.h)
+int file_Exists(char *name);                                 // 0x564040 (nlib.h)
 void DrawEndGame(void);                                     // 0x51acd0
 char *GameText2(char *section, char *key);                   // 0x4b4ea0 (gameloop.cpp)
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text); // 0x4b5a50 (gameloop.cpp)
@@ -806,6 +807,188 @@ char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gamelo
 void DrawTeamScores(void);                                   // 0x51a530
 }
 
+// The title of the top players of a team.
+inline char *TeamTopText(int team)
+{
+    switch (team) {
+    case 0:
+        return MenuText("Overlays", "TOPNEUTRAL");
+    case 1:
+        return MenuText("Overlays", "TOPBLUE");
+    case 2:
+        return MenuText("Overlays", "TOPRED");
+    case 3:
+        return MenuText("Overlays", "TOPYELLOW");
+    case 4:
+        return MenuText("Overlays", "TOPVIOLET");
+    default:
+        return MenuText("Overlays", "TOPPLAYERS");
+    }
+}
+
+// A text in the middle of the view at y (in the units of the view).
+inline void ScoreText(int x, int y, char *text, int color)
+{
+    ViewPoint(&g_Viewport, &x, &y);
+    DrawFontText2(&g_GameFonts[1], x, g_ViewTop + y, text, color, 1);
+}
+
+// 0x51a530 (near: registers; retail keeps color in memory and first,
+// last and y in ebx, edi and esi): the end of a game of teams: the box with the title of the
+// winner, the top players of each team (by the page g_ScrollPos: 0 the
+// team of the player, 1 the other team, 2 both teams with the line of
+// the team, 3 and 4 the players 1..25 and 26..50 of all teams) and the
+// keys of the pages.
+void DrawTeamScores(void)
+{
+    int npages;
+    int n;
+    int lineh;
+    int color = g_TextColor;
+    int team;
+    int c;
+    int last;
+    int count;
+    int maxlines;
+    int first;
+    int page;
+    char *title;
+    int y;
+    int i;
+    char text[0x80];
+
+    SetStatFields(0x28, 0x3d8);
+    if (g_GameStats.winner == 1)
+        title = MenuText("Overlays", "STROVER32");
+    else if (g_GameStats.winner == 2)
+        title = MenuText("Overlays", "STROVER33");
+    else if (g_GameStats.winner == 3)
+        title = MenuText("Overlays", "STROVER61");
+    else if (g_GameStats.winner == 4)
+        title = MenuText("Overlays", "STROVER62");
+    else
+        title = MenuText("Overlays", "STROVER34");
+    MenuTextDefault("Overlays", "STROVER_ENDGAME", "!End Game");
+    DrawTextBox3(&g_Viewport, 8, g_ViewTop + 8, 0x3f7, g_ViewBottom, title, 0xff);
+    npages = 1;
+    y = 0x28;
+    first = 0;
+    last = g_GameStats.numplayers - 1;
+    if (g_ScrollPos == 3) {
+        first = 0;
+        if (last > 0x18)
+            last = 0x18;
+    } else if (g_ScrollPos == 4) {
+        first = 0x19;
+        last = 0x31;
+        if (g_GameStats.numplayers - 1 < 0x31)
+            last = g_GameStats.numplayers - 1;
+    } else if (g_ScrollPos == 2)
+        npages = 2;
+    count = g_GameStats.numplayers;
+    maxlines = 0x20;
+    if (g_ScrollPos == 2)
+        maxlines = 10;
+    else if (g_ScrollPos == 3)
+        maxlines = 0x19;
+    else if (g_ScrollPos == 4)
+        maxlines = 0x19;
+    else
+        count = 0x20;
+    for (page = 0; page < npages; page++) {
+        n = 0;
+        if (g_ScrollPos == 3) {
+            team = 0;
+            lineh = 0x13;
+            if (first == last && !first)
+                sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS", "!Top Players"));
+            else
+                sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS_XXXTOXXX", "!Top Players (%ld-%ld)"), first + 1, last + 1);
+            ScoreText(0x200, y, text, color);
+        } else if (g_ScrollPos == 4) {
+            team = 0;
+            lineh = 0x13;
+            if (first == last && !first)
+                sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS", "!Top Players"));
+            else
+                sprintf(text, MenuTextDefault("Overlays", "TOPPLAYERS_XXXTOXXX", "!Top Players (%ld-%ld)"), first + 1, last + 1);
+            ScoreText(0x200, y, text, color);
+        } else if (g_ScrollPos == 2) {
+            lineh = 0x14;
+            team = (page != 0) + 1;
+            sprintf(text, TeamTopText(team));
+            ScoreText(0x200, y, text, color);
+        } else {
+            if (g_ScrollPos == 0) {
+                team = g_PlayerState.player->side;
+                lineh = 0x14;
+            } else if (g_ScrollPos == 1) {
+                team = (g_PlayerState.player->side == 1) + 1;
+                lineh = 0x14;
+            }
+            sprintf(text, TeamTopText(team));
+            ScoreText(0x200, y, text, color);
+        }
+        DrawStatHeader(y += 0x19, color);
+        y += 0x2a;
+        for (i = 0; i < count; i++) {
+            char side;
+
+            if (i >= g_GameStats.numplayers)
+                break;
+            if (i < first || i > last)
+                continue;
+            if (team && g_GameStats.players[i].side != team)
+                continue;
+            if (++n > maxlines) {
+                y += lineh;
+                break;
+            }
+            side = g_GameStats.players[i].side;
+            if (side == 1)
+                c = 0xff00afff;
+            else if (side == 2)
+                c = 0xffff0000;
+            else if (side == 3)
+                c = 0xffffff00;
+            else if (side == 4)
+                c = 0xffff027f;
+            else
+                c = color;
+            if (i == g_GameOver.unknown18) {
+                int t;
+
+                c = c >> 1 & 0xff7f7f7f;
+                t = (g_ClockTime - 8) & 0x3f;
+                if (t > 0x20)
+                    t = 0x3f - t;
+                ((unsigned char *)&c)[2] += (0xff - ((unsigned char *)&c)[2]) * t >> 5;
+                ((unsigned char *)&c)[1] += (0xff - ((unsigned char *)&c)[1]) * t >> 5;
+                ((unsigned char *)&c)[0] += (0xff - ((unsigned char *)&c)[0]) * t >> 5;
+            }
+            DrawStatLine(i, y, c);
+            y += lineh;
+        }
+        if (g_ScrollPos == 2) {
+            y += lineh >> 1;
+            if (!page)
+                DrawTeamLine(1, y, 0xff00afff);
+            else
+                DrawTeamLine(2, y, 0xffff0000);
+            y += lineh;
+        }
+        y += lineh;
+    }
+    if (g_ScrollMax) {
+        sprintf(text, MenuText2Default("Text", "PAGE", "!Page %i of %i"), g_ScrollPos + 1, g_ScrollMax + 1);
+        ScoreText(0x200, 0x2b8, text, color);
+        sprintf(text, MenuText2Default("Text", "CHANGE_SCREEN", "!PgUp and PgDn to change pages"));
+        ScoreText(0x200, 0x2ca, text, color);
+    }
+    sprintf(text, MenuText2Default("Text", "MPSCREENKEYS", "!Press 'A' for advanced stats, 'S' to save to file"));
+    ScoreText(0x200, 0x2dc, text, color);
+}
+
 // 0x51acd0 (near: registers of y and of the text of the page): the end
 // of the game: the box, a page of 17 top players with
 // the lines of their statistics (the player of the end blinks) and the
@@ -1038,6 +1221,243 @@ void EndCondText(char *out, ENDCOND *cond)
         return;
     default:
         sprintf(out, (char *)cond, v);
+    }
+}
+
+// The score of the game from the server (score.cpp, 0x12c bytes: the
+// fields and the methods that this file uses).
+struct CSCORE {
+    int used;                                   // +0x00
+    char name[32];                              // +0x04
+    char mission[64];                           // +0x24
+    int gametype;                               // +0x64
+    int maxplayers;                             // +0x68
+    int time;                                   // +0x6c
+    int start;                                  // +0x70
+    int values[29];                             // +0x74
+    int count;                                  // +0xe8
+
+    int Value(int i);                                        // 0x4c24d0
+    int Time(void);                                          // 0x4c2500
+    ENDCOND *Pair(int i);                                    // 0x4c2520
+};
+
+extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.cpp)
+extern int g_7c6570;                                         // 0x7c6570 (client.cpp), the number of the players
+
+extern "C" {
+int HaveMarks(void);                                         // 0x441be0 (dlgitems.cpp)
+void DrawMPBriefing(void);                                   // 0x51b5b0
+}
+
+// 0x51b5b0 (near: registers): the briefing of a game of the network (4 pages): the server
+// and the conditions to win (pages 0 and 1), the rules of the kind of
+// game (page 0), the points and the penalties (page 1), and the
+// explanations of the points (pages 2 and 3).
+void DrawMPBriefing(void)
+{
+    int v;
+    int n;
+    int x1;
+    int y0;
+    int x0;
+    int y1;
+    int skip;
+    int i;
+    int ty;
+    int tx;
+    char key[0x40];
+    char def[0x40];
+    char line[0x100];
+    char cond[0x100];
+    char text[0x1000];
+
+    x0 = 0xaa;
+    y0 = 0x4c;
+    x1 = 0x356;
+    y1 = 0x2b4;
+    DrawTextBox3(&g_Viewport, 0xaa, 0x4c, 0x356, 0x2b4, 0, 0xff);
+    x0 += 0x2a;
+    y0 += 0x26;
+    x1 -= 0x2a;
+    y1 -= 0x30;
+    ViewPoint(&g_Viewport, &x0, &y0);
+    ViewPoint(&g_Viewport, &x1, &y1);
+    if (!g_Score.used)
+        return;
+    tx = 0xf0;
+    ty = 0;
+    ViewPoint(&g_Viewport, &tx, &ty);
+    GFont_SetTab(g_GameFonts[1].font, tx);
+    text[0] = 0;
+    if (g_BriefPage < 2) {
+        unsigned int t, sec, min;
+
+        t = (unsigned int)g_Score.Time() / 1000;
+        sec = t % 60;
+        t /= 60;
+        min = t % 60;
+        t /= 60;
+
+        sprintf(line, "%s\t%s\r\n", MenuTextDefault("Overlays", "STROVER_SERVERNAME", "!Servername:"), g_Score.name);
+        strcat(text, line);
+        sprintf(line, "%s\t%s\r\n", MenuTextDefault("Overlays", "STROVER_MISSIONNAME", "!Missionname:"), g_Score.mission);
+        strcat(text, line);
+        sprintf(line, "%s\t%ld %2.2ld:%2.2ld:%2.2ld\r\n", MenuTextDefault("Overlays", "STROVER_UPTIME", "!Uptime:"),
+                t / 24, t % 24, min, sec);
+        strcat(text, line);
+        sprintf(line, "%s\t%s\r\n", MenuTextDefault("Overlays", "STROVER_GAMETYPE", "!Gametype:"),
+                GameTypeName(g_Score.gametype));
+        strcat(text, line);
+        sprintf(line, "%s\t%ld\r\n", MenuTextDefault("Overlays", "STROVER_MAXPLAYERSALLOWED", "!Max Players:"),
+                g_Score.maxplayers);
+        strcat(text, line);
+        sprintf(line, "%s\t%ld\r\n", MenuTextDefault("Overlays", "STROVER_NUMPLAYERS", "!Num Players:"), g_7c6570);
+        strcat(text, line);
+        strcat(text, "\r\n");
+        n = g_Score.count;
+        for (i = 0; i < n; i++) {
+            EndCondText(cond, g_Score.Pair(i));
+            if (!i)
+                sprintf(line, "%s\t%s\r\n", MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_TITLEWIN", "!Win Condition:"), cond);
+            else
+                sprintf(line, "\t%s\r\n", cond);
+            strcat(text, line);
+        }
+        strcat(text, "\r\n\r\n\r\n\r\n");
+    }
+    switch (g_BriefPage) {
+    case 0:
+        switch (g_GameType) {
+        case 0:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_DM", "!"));
+            break;
+        case 1:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_TDM", "!"));
+            if (HaveMarks()) {
+                strcat(text, "\r\n\r\n");
+                strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_PSPGAMES", "!"));
+            }
+            break;
+        case 4:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_KOTH", "!"));
+            break;
+        case 3:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_TKOTH", "!"));
+            if (HaveMarks()) {
+                strcat(text, "\r\n\r\n");
+                strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_PSPGAMES", "!"));
+            }
+            break;
+        case 7:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_CTF", "!"));
+            break;
+        case 5:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_SD", "!"));
+            if (HaveMarks()) {
+                strcat(text, "\r\n\r\n");
+                strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_PSPGAMES", "!"));
+            }
+            break;
+        case 6:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_AD", "!"));
+            if (HaveMarks()) {
+                strcat(text, "\r\n\r\n");
+                strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_PSPGAMES", "!"));
+            }
+            break;
+        case 8:
+            strcat(text, MenuTextDefault("Overlays", "STROVER_RULES_FB", "!"));
+            break;
+        }
+        break;
+    case 1:
+        sprintf(line, "%s\r\n", MenuTextDefault("Overlays", "STROVER_RULEPOINTS", "!Points:"));
+        strcat(text, line);
+        for (i = 0; i <= 28; i++) {
+            if (i == 8 && !g_Score.Value(7))
+                continue;
+            v = g_Score.Value(i);
+            if (v > 0) {
+                sprintf(key, "STROVER_STATVAR%02ld", i);
+                sprintf(def, "!STROVER_STATVAR%02ld", i);
+                if (i == 26 || i == 27)
+                    sprintf(line, "%s:\t%ld %s\r\n", MenuTextDefault("Overlays", key, def), v,
+                            MenuTextDefault("Overlays", "METERS", "!meters"));
+                else
+                    sprintf(line, "%s:\t%+ld\r\n", MenuTextDefault("Overlays", key, def), v);
+                strcat(text, line);
+            }
+        }
+        strcat(text, "\r\n");
+        sprintf(line, "%s\r\n", MenuTextDefault("Overlays", "STROVER_RULEPENALTIES", "!Penalties:"));
+        strcat(text, line);
+        for (i = 0; i <= 28; i++) {
+            if (i == 8 && !g_Score.Value(7))
+                continue;
+            v = g_Score.Value(i);
+            if (v < 0) {
+                sprintf(key, "STROVER_STATVAR%02ld", i);
+                sprintf(def, "!STROVER_STATVAR%02ld", i);
+                if (i == 26 || i == 27)
+                    sprintf(line, "%s:\t%ld %s\r\n", MenuTextDefault("Overlays", key, def), v,
+                            MenuTextDefault("Overlays", "METERS", "!meters"));
+                else
+                    sprintf(line, "%s:\t%+ld\r\n", MenuTextDefault("Overlays", key, def), v);
+                strcat(text, line);
+            }
+        }
+        break;
+    case 2:
+    case 3:
+        // Retail bug: the keys of the penalties have no default text
+        // (the key itself is given as the default, without the '!').
+        skip = g_BriefPage != 2 ? 8 : 0;
+        n = 8;
+        for (i = 0; i <= 28; i++) {
+            v = g_Score.Value(i);
+            if (v > 0 && --skip < 0 && --n >= 0) {
+                sprintf(key, "STROVER_STATVAR%02ld", i);
+                sprintf(def, "!STROVER_STATVAR%02ld", i);
+                sprintf(line, "<b>%s<-b>\r\n", MenuTextDefault("Overlays", key, def));
+                strcat(text, line);
+                sprintf(key, "STROVER_STATVAREXP%02ld", i);
+                sprintf(def, "!STROVER_STATVAREXP%02ld", i);
+                sprintf(line, "%s\r\n\r\n", MenuTextDefault("Overlays", key, def));
+                strcat(text, line);
+            }
+        }
+        for (i = 0; i <= 28; i++) {
+            v = g_Score.Value(i);
+            if (v < 0 && --skip < 0 && --n >= 0) {
+                sprintf(key, "STROVER_STATVAR%02ld", i);
+                sprintf(def, "STROVER_STATVAR%02ld", i);
+                sprintf(line, "<b>%s<-b>\r\n", MenuTextDefault("Overlays", key, def));
+                strcat(text, line);
+                sprintf(key, "STROVER_STATVAREXP%02ld", i);
+                sprintf(def, "STROVER_STATVAREXP%02ld", i);
+                sprintf(line, "%s\r\n\r\n", MenuTextDefault("Overlays", key, def));
+                strcat(text, line);
+            }
+        }
+        break;
+    }
+    n = Unknown4f7120(text, &g_GameFonts[1], x0, y0, x1, y1, 0, -1, 0);
+    if (n)
+        g_BriefPages[g_BriefPage + 1] = n;
+    {
+        int px, py;
+
+        sprintf(line, MenuText2Default("Text", "PAGE", "!Page %i of %i"), g_BriefPage + 1, 4);
+        py = 0x2bc;
+        px = 0x200;
+        ViewPoint(&g_Viewport, &px, &py);
+        DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, line, -1, 1);
+        sprintf(line, MenuText2Default("Text", "CHANGE_SCREEN", "!PgUp and PgDn to change pages"));
+        py = 0x2d0;
+        px = 0x200;
+        ViewPoint(&g_Viewport, &px, &py);
+        DrawFontText2(&g_GameFonts[1], px, py + g_ViewTop, line, -1, 1);
     }
 }
 
@@ -1455,6 +1875,235 @@ void DrawGameOverlays(VIEWPORT *view)
 void ToggleMarks(void)
 {
     g_ShowMarks = !g_ShowMarks;
+}
+
+// A column of the statistics file: its width and the two lines of its
+// title.
+struct STATSFILECOL {
+    int width;                                  // +0x00
+    char title1[0x20];                          // +0x04
+    char title2[0x20];                          // +0x24
+};
+
+int g_StatsFileNum;                                          // 0xd062f0, the number of the next file
+char g_StatsDashes[0x100];                                   // 0xd0c134
+
+// The name of a team.
+inline char *StatsTeamName(int team)
+{
+    switch (team) {
+    case 0:
+        return MenuText("client", "strcli19");
+    case 1:
+        return MenuText("client", "strcli05");
+    case 2:
+        return MenuText("client", "strcli06");
+    case 3:
+        return MenuText("client", "strcli17");
+    case 4:
+        return MenuText("client", "strcli18");
+    default:
+        return MenuText("client", "strcli01");
+    }
+}
+
+extern "C" {
+void SaveStatsFile(void);                                    // 0x51d380
+}
+
+// 0x51d380 (near: retail does not reduce the index of the columns in the
+// loops of the titles to a pointer): writes the statistics of the end of
+// the game to the first
+// free file Stats000.txt .. Stats998.txt: a table of the players (one
+// table for all, and in the games of teams one for each team) with a
+// column for each field of the score.
+void SaveStatsFile(void)
+{
+    int c;
+    FILE *f;
+    int k;
+    int t;
+    int ncols;
+    int team;
+    int p;
+    int i;
+    int nteams;
+    SYSTEMTIME st;
+    char name[0x100];
+    STATSFILECOL cols[20];
+    char text[0x400];
+
+    for (; g_StatsFileNum <= 999; g_StatsFileNum++) {
+        sprintf(name, "Stats%03ld.txt", g_StatsFileNum);
+        if (!file_Exists(name))
+            break;
+    }
+    if (g_StatsFileNum >= 999)
+        return;
+    f = fopen(name, "wt");
+    GetLocalTime(&st);
+    fprintf(f, "MP Game Stats - %i/%i/%i, %i:%02i:%02i\n\n", st.wMonth, st.wDay, st.wYear,
+            st.wHour, st.wMinute, st.wSecond);
+    fprintf(f, "%s\n\n", GameTypeName(g_GameType));
+    g_unkd068f0 = 1;
+    SetStatFields(0, 1000);
+    g_unkd068f0 = 0;
+    for (c = 0; c < 20; c++) {
+        cols[c].width = 0;
+        cols[c].title1[0] = 0;
+        cols[c].title2[0] = 0;
+    }
+    strcpy(cols[0].title1, MenuText("Overlays", "STROVER36"));
+    cols[0].width = strlen(cols[0].title1) + 4;
+    for (p = 0; p < g_GameStats.numplayers; p++) {
+        k = strlen(g_GameStats.players[p].name) + 4;
+        if (k > cols[0].width)
+            cols[0].width = k;
+    }
+    ncols = 1;
+    for (c = 0; c < g_NumStatFields; c++) {
+        char *s = g_StatFields[c].text;
+        char *d;
+        int a, b;
+
+        d = cols[c + 1].title1;
+        while (*s && *s != '\n' && *s != '\r')
+            *d++ = *s++;
+        *d = 0;
+        while (*s == '\n' || *s == '\r')
+            s++;
+        d = cols[c + 1].title2;
+        while (*s && *s != '\n' && *s != '\r')
+            *d++ = *s++;
+        *d = 0;
+        a = strlen(cols[c + 1].title1) + 3;
+        b = strlen(cols[c + 1].title2) + 3;
+        cols[c + 1].width = a > b ? a : b;
+        ncols++;
+    }
+    nteams = 1;
+    if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+        nteams = 0;
+    nteams = nteams ? 3 : 1;
+    for (t = 0; t < nteams; t++) {
+        if (t == 0)
+            team = 0;
+        else if (t == 1)
+            team = g_PlayerState.player->side;
+        else if (t == 2)
+            team = (g_PlayerState.player->side == 1) + 1;
+        if (team)
+            fprintf(f, "%s\n", StatsTeamName(team));
+        for (c = 0; c < ncols; c++) {
+            k = cols[c].width - 1;
+            if (k > 0)
+                memset(g_StatsDashes, '-', k);
+            else
+                k = 0;
+            g_StatsDashes[k] = 0;
+            fprintf(f, "%s+", g_StatsDashes);
+        }
+        fprintf(f, "\n");
+        for (c = 0; c < ncols; c++) {
+            int width = cols[c].width;
+            char *s = cols[c].title1;
+            int pad = (width - (int)strlen(s)) / 2;
+
+            if (c && pad)
+                fprintf(f, "%*s%-*s", pad, g_NoText, width - pad, s);
+            else
+                fprintf(f, "%-*s", width, s);
+        }
+        fprintf(f, "\n");
+        for (c = 0; c < ncols; c++) {
+            int width = cols[c].width;
+            char *s = cols[c].title2;
+            int pad = (width - (int)strlen(s)) / 2;
+
+            if (c && pad)
+                fprintf(f, "%*s%-*s", pad, g_NoText, width - pad, s);
+            else
+                fprintf(f, "%-*s", width, s);
+        }
+        fprintf(f, "\n");
+        for (c = 0; c < ncols; c++) {
+            k = cols[c].width - 1;
+            if (k > 0)
+                memset(g_StatsDashes, '-', k);
+            else
+                k = 0;
+            g_StatsDashes[k] = 0;
+            fprintf(f, "%s+", g_StatsDashes);
+        }
+        fprintf(f, "\n");
+        for (p = 0; p < g_GameStats.numplayers; p++) {
+            STATSPLAYER *pl = &g_GameStats.players[p];
+
+            if (team && pl->side != team)
+                continue;
+            fprintf(f, "%-*s", cols[0].width, pl->name);
+            for (i = 0; i < g_NumStatFields; i++) {
+                int field = g_StatFields[i].field;
+                int width;
+                int pad;
+
+                switch (g_ScoreFields[field].id) {
+                case 19:
+                    sprintf(text, "%i", g_ScorePlayers[p].values[field]);
+                    break;
+                case 1:
+                case 2:
+                case 3:
+                case 4:
+                case 6:
+                case 7:
+                case 8:
+                case 9:
+                case 10:
+                case 11:
+                case 12:
+                case 13:
+                case 14:
+                case 15:
+                case 16:
+                case 17:
+                case 18:
+                case 20:
+                case 21:
+                case 22:
+                case 23:
+                case 24:
+                case 25:
+                case 26:
+                case 27:
+                case 28:
+                case 29:
+                case 30:
+                    if (g_ScorePlayers[p].values[field] != -1)
+                        sprintf(text, "%i", g_ScorePlayers[p].values[field]);
+                    else
+                        strcpy(text, "-");
+                    break;
+                case 5:
+                    sprintf(text, "%i:%02i", g_ScorePlayers[p].values[field] / 60,
+                            g_ScorePlayers[p].values[field] % 60);
+                    break;
+                default:
+                    strcpy(text, "??");
+                    break;
+                }
+                width = cols[i + 1].width;
+                pad = (width - (int)strlen(text)) / 2;
+                if (pad)
+                    fprintf(f, "%*s%-*s", pad, g_NoText, width - pad, text);
+                else
+                    fprintf(f, "%-*s", width, text);
+            }
+            fprintf(f, "\n");
+        }
+        fprintf(f, "\n\n");
+    }
+    fclose(f);
 }
 
 // 0x51dc30: scrolls the list; it wraps at its ends.
