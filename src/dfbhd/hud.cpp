@@ -618,7 +618,6 @@ void DrawMsText(void)
 
 extern "C" {
 void Unknown503880(int a);                                   // 0x503880
-void Unknown50a600(void);                                    // 0x50a600 (hudmisc.cpp)
 void Unknown50b050(void);                                    // 0x50b050 (hudmisc.cpp)
 }
 extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
@@ -643,7 +642,7 @@ void DrawHudItems(int a)
     if (g_HudItemOn[8]) {
         DrawAmmoText();
         DrawAmmoIcons();
-        Unknown50a600();
+        DrawStanceIcon();
         DrawWeaponIcon();
     }
     held = g_MapObj->holder;
