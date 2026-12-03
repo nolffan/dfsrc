@@ -13,6 +13,35 @@ extern "C" {
 int CompareKeyCmds(const void *a, const void *b);
 }
 
+// The icons of the legend of the map: the name of the text, the frame
+// of the image, the size and the color (.data 0x626dc8, before the
+// literals of keynames.cpp). "" ends the table.
+extern "C" {
+LEGENDICON g_MapLegend[] = {                                 // 0x626dc8
+    { "hud_icon_person", 3, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_medic", 0, 3.0f, { 255, 255, 255, 255 } },
+    { "hud_icon_persondead", 8, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_personmedicable", 14, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_waypoint", 1, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_armoury", 13, 0.8f, { 127, 127, 127, 127 } },
+    { "hud_icon_emplaced", 4, 0.8f, { 127, 127, 127, 127 } },
+    { "hud_icon_emplaced2", 12, 0.8f, { 127, 127, 127, 127 } },
+    { "hud_icon_bldg", 0, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_vehicle", 10, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_watervehicle", 15, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_helo", 11, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_helopad", 5, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_flag", 2, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_flagbay", 6, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_psp", 0, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_bridge", 9, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_pwrmed", 16, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_pwrammo", 17, 1.0f, { 127, 127, 127, 127 } },
+    { "hud_icon_plane", 18, 1.0f, { 127, 127, 127, 127 } },
+    { "", 0, 0.0f, { 0, 0, 0, 0 } },
+};
+}
+
 HELP g_Help;                                                 // 0x858d18
 KEYCMD g_HelpKeys[768];                                      // 0x8598a0
 // The text of the page that is shown: the title, the page number, then
