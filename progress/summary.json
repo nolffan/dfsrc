@@ -245,7 +245,7 @@
       "encrypted_bytes": 0,
       "funcs": 4991,
       "identical": 3714,
-      "identical_unproven": 1051,
+      "identical_unproven": 1050,
       "kind": "image",
       "middleware": 866,
       "middleware_bytes": 197965,

@@ -1717,7 +1717,6 @@ dfbhd.exe	retail	impact_AI_damage
 dfbhd.exe	retail	impact_damage
 dfbhd.exe	retail	import APIClient.dll GetActiveCover
 dfbhd.exe	retail	import APIClient.dll InitDll
-dfbhd.exe	retail	import APIClient.dll RegisterClient
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import GDI32.dll CreateCompatibleDC
 dfbhd.exe	retail	import GDI32.dll CreateDIBSection
@@ -1758,14 +1757,6 @@ dfbhd.exe	retail	import USER32.dll GetDC
 dfbhd.exe	retail	import USER32.dll GetDlgItem
 dfbhd.exe	retail	import USER32.dll ReleaseDC
 dfbhd.exe	retail	import USER32.dll SendDlgItemMessageA
-dfbhd.exe	retail	import binkw32.dll _BinkClose@4
-dfbhd.exe	retail	import binkw32.dll _BinkCopyToBufferRect@44
-dfbhd.exe	retail	import binkw32.dll _BinkDoFrame@4
-dfbhd.exe	retail	import binkw32.dll _BinkNextFrame@4
-dfbhd.exe	retail	import binkw32.dll _BinkOpen@8
-dfbhd.exe	retail	import binkw32.dll _BinkOpenDirectSound@4
-dfbhd.exe	retail	import binkw32.dll _BinkSetSoundSystem@8
-dfbhd.exe	retail	import binkw32.dll _BinkWait@4
 dfbhd.exe	retail	input_function
 dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
@@ -2136,17 +2127,6 @@ dfbhd.exe	retail	z_offset
 
 # the link keeps every function with a retail address (build/mkincludes.py): its imports (DINPUT8, APIClient #5), a four-character code and a function pointer, and the message "Particle Effect Not Found! (%s)" (to examine)
 dfbhd.exe	ours	Particle Effect Not Found! (%s)
-dfbhd.exe	ours	import APIClient.dll #5
-
-# the Bink imports by ordinal (src/dfbhd/implib/binkw32.def has ordinals; retail imports by name): build/mkdef.py to fix; and the tables of a four-character code and a function pointer
-dfbhd.exe	ours	import binkw32.dll #16
-dfbhd.exe	ours	import binkw32.dll #19
-dfbhd.exe	ours	import binkw32.dll #22
-dfbhd.exe	ours	import binkw32.dll #35
-dfbhd.exe	ours	import binkw32.dll #36
-dfbhd.exe	ours	import binkw32.dll #37
-dfbhd.exe	ours	import binkw32.dll #53
-dfbhd.exe	ours	import binkw32.dll #57
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	prgt@oM

@@ -36,6 +36,7 @@ for d in src/dfbhd/implib/*.def; do
   run_lib /nologo /MACHINE:IX86 /DEF:"$(dfsrc_wpath "$REPO/$d")" \
     /OUT:"$(dfsrc_wpath "$REPO/$OUT/$b.lib")" > "$OUT/implib-$b.log" 2>&1 \
     || { cat "$OUT/implib-$b.log"; exit 1; }
+  python3 build/implibfix.py "$OUT/$b.lib" >> "$OUT/implib-$b.log"
 done
 
 LIBS="kernel32.lib user32.lib gdi32.lib advapi32.lib comdlg32.lib ole32.lib shlwapi.lib

@@ -9,9 +9,11 @@ we hold: binkw32.dll (RAD's Bink), APIClient.dll (Ideazon's Zboard client)
 and IBrowse.dll (the game's in-game browser). build/link.sh makes their
 import libraries from the installed retail DLLs.
 
-The names are written as the DLL exports them. A name with an @n suffix
-(stdcall, `_BinkOpen@8`) is written without its leading underscore, as
-lib.exe adds it back.
+The names are written as the DLL exports them, without ordinals: the game
+imports by name. A name with an @n suffix (stdcall, `_BinkOpen@8`) is
+written `BinkOpen@8=_BinkOpen@8` (lib.exe adds the underscore of the
+symbol back); build/implibfix.py then makes the import name the full
+`_BinkOpen@8`, as retail imports it.
 """
 import os
 import struct
@@ -59,8 +61,8 @@ def main():
         f.write(f"LIBRARY {name}\nEXPORTS\n")
         for n, o in sorted(ex, key=lambda x: x[1]):
             if "@" in n and n.startswith("_"):
-                n = n[1:]
-            f.write(f"    {n} @{o}\n")
+                n = f"{n[1:]}={n}"
+            f.write(f"    {n}\n")
     print(f"{out_def}: {len(ex)} exports of {name}")
 
 
