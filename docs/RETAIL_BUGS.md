@@ -429,6 +429,11 @@ Sources: `src/dfbhd/`.
   on the stack.
 * `WriteRoundsSection` (0x470ab0, `mapfile.cpp`) does not free its buffer
   ("temp rounds") when the write of the section fails.
+* `TroopCommand` (0x489cc0, `player.cpp`), the command 220 (back from the
+  grenades to the weapon that the player had): when the saved weapon has
+  no definition, the code plays the "dry" sound and then reads the slot
+  of that definition (`w->def->slot`) to select a weapon. It reads through
+  a null pointer. A fix: select no weapon in that case.
 * `NwDecode` (0x485fa0, `novaworld.cpp`) uses the seed 0xcb4 when it has
   no key, but then calls `strlen` on the key (address 0).
 * `FireSpread` (0x48e9c0, `rounds.cpp`) turns each round by a random yaw
