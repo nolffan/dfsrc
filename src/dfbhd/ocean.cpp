@@ -581,6 +581,123 @@ void ClipToMap(float x, float y, float k, float *out)
         out[4] = 0;
 }
 
+// The horizon of the sea on the view (0x28 bytes): a point and the step
+// of the line, a second point, the normal of the line, and 1 when the
+// view is all on one side of it.
+struct SEAHORIZON {
+    float x, y;                                 // +0x00
+    float dx, dy;                               // +0x08
+    float x1, y1;                               // +0x10
+    float nx, ny;                               // +0x18
+    int full;                                   // +0x20
+    int full2;                                  // +0x24
+};
+
+extern "C" {
+void FTransform4(D3DXMATRIX *m, D3DXVECTOR3 *in, D3DXVECTOR4 *out); // 0x55e230 (fixmath.cpp)
+}
+extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcache.cpp), the projection
+#define VFM (*(D3DXMATRIX *)(g_Camera + 0xfc))               // 0x715a2c, the view matrix
+#define CAMI(off) (*(int *)(g_Camera + (off)))
+
+// The place on the view of the point a of the world (Direct3D).
+#define SEA_PROJECT(a, sx, sy)                                                     \
+    {                                                                              \
+        D3DXVECTOR3 p_;                                                            \
+        D3DXVECTOR4 r_;                                                            \
+        float w_;                                                                  \
+        p_.x = VFM._21 * (a).y + VFM._31 * (a).z + VFM._11 * (a).x + VFM._41;      \
+        p_.y = VFM._32 * (a).z + VFM._22 * (a).y + VFM._12 * (a).x + VFM._42;      \
+        p_.z = VFM._33 * (a).z + VFM._23 * (a).y + VFM._13 * (a).x + VFM._43;      \
+        FTransform4(&g_Unknownb79eb8, &p_, &r_);                                   \
+        w_ = r_.w + r_.w;                                                          \
+        sx = r_.x / w_ * (float)(CAMI(0x2c) - CAMI(0x24));                         \
+        sy = r_.y / w_ * (float)(CAMI(0x30) - CAMI(0x28));                         \
+    }
+
+// 0x51ed30: the horizon of the sea at the height z (16.16) on the view:
+// the points far ahead of the eye at that height.
+// near: the x87 order.
+void SeaHorizon(SEAHORIZON *h, int z)
+{
+    float ex, ey;
+    float fx, fz;
+    float len;
+    D3DXVECTOR3 a, b;
+    float sx, sy;
+    float clip[5];
+    float d, e, f;
+
+    ex = -CAMI(0x08) * (1.0f / 65536.0f);
+    ey = CAMI(0x04) * (1.0f / 65536.0f);
+    fz = VFM._33;
+    fx = VFM._13;
+    len = (float)sqrt(fz * fz + fx * fx);
+    if (len != 0.0f) {
+        len = 1.0f / len;
+        fx = len * fx;
+        fz = len * fz;
+    }
+    a.x = fx * 2000.0f + ex;
+    a.y = z * (1.0f / 65536.0f);
+    a.z = fz * 2000.0f + ey;
+    SEA_PROJECT(a, sx, sy);
+    h->x = CAMI(0x44) + sx;
+    h->y = CAMI(0x48) - sy;
+    b.x = VFM._11 * 1000.0f + a.x;
+    b.y = a.y;
+    b.z = VFM._31 * 1000.0f + a.z;
+    SEA_PROJECT(b, sx, sy);
+    h->dx = CAMI(0x44) + sx - h->x;
+    h->dy = CAMI(0x48) - sy - h->y;
+    if (h->dy == 0.0f)
+        h->dy = 1e-6f;
+    b.x = fx * 1000.0f + ex;
+    b.y = a.y;
+    b.z = fz * 1000.0f + ey;
+    SEA_PROJECT(b, sx, sy);
+    h->x1 = CAMI(0x44) + sx;
+    h->y1 = CAMI(0x48) - sy;
+    h->nx = h->x1 - h->x;
+    h->ny = h->y1 - h->y;
+    len = (float)sqrt(h->ny * h->ny + h->nx * h->nx);
+    if (len != 0.0f) {
+        len = 1.0f / len;
+        h->nx = h->nx * len;
+        h->ny = h->ny * len;
+    } else {
+        h->nx = 0;
+        h->ny = 1.0f;
+    }
+    h->full = 0;
+    if (h->x >= CAMI(0x24) && h->x <= CAMI(0x2c) && h->y >= CAMI(0x28) && h->y <= CAMI(0x30)) {
+        h->full = 1;
+    } else {
+        ClipToMap(h->x, h->y, h->dx / h->dy, clip);
+        h->full = *(int *)&clip[4];
+    }
+    h->full2 = h->full;
+    if (!h->full) {
+        d = -(h->ny * h->y + h->nx * h->x);
+        e = h->ny * h->y1 + h->nx * h->x1 + d;
+        f = CAMI(0x48) * h->ny + CAMI(0x44) * h->nx + d;
+        if (e > 0.0f && f > 0.0f)
+            h->full = 1;
+        else if (e < 0.0f && f < 0.0f)
+            h->full = 1;
+        if (h->full) {
+            if (h->ny > 0.0f)
+                h->y = (float)CAMI(0x28);
+            else
+                h->y = CAMI(0x30) + 1.0f;
+            if (h->nx > 0.0f)
+                h->x = (float)CAMI(0x24);
+            else
+                h->x = CAMI(0x2c) + 1.0f;
+        }
+    }
+}
+
 extern "C" {
 void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
 void SetUnknownb7a03c(int v);                                // 0x4fd440 (render1.h)
