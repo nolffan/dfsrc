@@ -12,11 +12,17 @@
 #include "nlib.h"
 #include "session.h"
 #include "player.h"
+#include "game.h"
 
 
-// The globals of this file (.bss 0x7cfe88..0x7d09b8, the first part).
+// The globals of this file (.bss 0x7cfe7c..0x7d09b8, the first part).
+int g_CmapDragging;                                          // 0x7cfe7c, 1: the right button moves the map
+int g_CmapMoving;                                            // 0x7cfe80, 1: the left button moves a waypoint
+OBJECT *g_CmapPicked;                                        // 0x7cfe84, the waypoint that the left button moves
 int g_CmapMouseX;                                            // 0x7cfe88 (neticon.cpp)
-int g_CmapMouseY;                                            // 0x7cfe8c (the next global is at 0x7cfe98)
+int g_CmapMouseY;                                            // 0x7cfe8c
+int g_CmapDragX;                                             // 0x7cfe90, the mouse at the last frame
+int g_CmapDragY;                                             // 0x7cfe94
 int g_7cfe98;                                                // 0x7cfe98
 int g_7cfe9c;                                                // 0x7cfe9c
 int g_CmapBuildings;                                         // 0x7cfea0 (briefing.cpp: the switches of the map)
@@ -24,18 +30,17 @@ int g_CmapVehicles;                                          // 0x7cfea4
 int g_CmapWaypoints;                                         // 0x7cfea8
 int g_CmapPeople;                                            // 0x7cfeac
 int g_CmapNames;                                             // 0x7cfeb0
-int g_CmapGrid;                                              // 0x7cfeb4 (the next global is at 0x7cfebc)
-int g_CmapSendToAll;                                         // 0x7cfebc (the next global is at 0x7cfec4)
+int g_CmapGrid;                                              // 0x7cfeb4
+int g_CmapSendToAll;                                         // 0x7cfebc, 1: a click puts a new waypoint
+BUTTON *g_CmapWayButton;                                     // 0x7cfec0, the button of the new waypoint
 int g_Scroll1;                                               // 0x7cfec4, the positions of the scroll bars
 int g_Scroll2;                                               // 0x7cfec8
 int g_Scroll3;                                               // 0x7cfecc
 int g_Scroll4;                                               // 0x7cfed0
 int g_Scroll5;                                               // 0x7cfed4
 int g_CmapDone;                                              // 0x7cfed8
-char g_CmapText[0x834];                                      // 0x7cfedc, the text with its names
-// The count is not known: 13 of 0x34 bytes fill 0x7d0710..0x7d09b4, and
-// the code uses 0x7d09b8.
-CMAPPLAYER g_CmapPlayers[13];                                // 0x7d0710 (control.cpp)
+char g_CmapText[0x804];                                      // 0x7cfedc, the text with its names
+CMAPLINE g_VonLines[16];                                     // 0x7d06e0, the players of the page "VON" (control.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900
 extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
@@ -106,7 +111,7 @@ void CmapSendWaypoint(void);                                 // 0x430100
 void CmapSetWay(int up);                                     // 0x430450
 void Nothing(void);                                          // 0x5382e0
 // The pages of the command map that are not written yet (g_CmapPages).
-void CmapMapInput(void);                                     // 0x429d90
+void CmapMapInput(VIEWPORT *v);                              // 0x429d90
 void CmapMapPage(VIEWPORT *v);                               // 0x42a220
 void CmapVonPage(VIEWPORT *v);                               // 0x42bb10
 void CmapPlayersPage(VIEWPORT *v);                           // 0x42c000
@@ -114,6 +119,55 @@ void CmapTeamPage(VIEWPORT *v);                              // 0x42c620
 void CmapBriefing(VIEWPORT *v);                              // 0x42fa10 (briefing.cpp)
 }
 extern "C" int GetState4(void);                                       // 0x425830
+extern int g_CmapCursor;                                     // 0x7cfd5c (neticon.cpp's .bss): 1, 2, 3
+extern int g_MouseEvents;                                    // 0x7cfd74 (neticon.cpp), bit 0: a click
+extern OBJECT *g_CmapSel;                                    // 0x7cfd08 (neticon.cpp), the selected waypoint
+extern "C" {
+void MapToWorld(VIEWPORT *v, int *x, int *z);                // 0x46c190 (terrain.cpp)
+int NearestMapPoint(int x, int y);                           // 0x46b950 (terrain.cpp)
+OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner); // 0x4873a0 (waypoint.cpp)
+void AskText(char *title, char *text, void (*fn)(char *name), int max); // 0x4622b0 (overlay.cpp)
+void CmapRename(char *name);                                 // 0x4304e0 (control.cpp)
+void CmapShowWaypoint(VIEWPORT *v, OBJECT *way);             // 0x42aca0
+void SetTerrainFlag(int v);                                  // 0x46aca0 (main.cpp)
+void Unknown46acb0(VIEWPORT *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid, int a, int b, unsigned int flags); // 0x46acb0 (terrain.cpp): draws the map
+// briefing.cpp: the buttons of the page of the map
+void CmapBuildings(int up);                                  // 0x42fc80
+void CmapVehicles(int up);                                   // 0x42fcc0
+void CmapWaypoints(int up);                                  // 0x42fd00
+void CmapPeople(int up);                                     // 0x42fd40
+void CmapNames(int up);                                      // 0x42fd80
+void CmapGrid(int up);                                       // 0x42fdc0
+void CmapZoomOut(void);                                      // 0x42fe00
+void CmapZoomIn(void);                                       // 0x42fe30
+void CmapSendToAll(int up);                                  // 0x42fe70
+void CmapMakePerm(int up);                                   // 0x42feb0
+// control.cpp: the buttons of a waypoint
+void CmapSelect(void);                                       // 0x4300e0
+void CmapSetDone(void);                                      // 0x4300f0
+void CmapDelete(int up);                                     // 0x430270
+void CmapSetOwner(void);                                     // 0x430320
+void CmapAskRename(int up);                                  // 0x4303c0
+void CmapScroll1(void);                                      // 0x430490
+void CmapScroll2(void);                                      // 0x4304a0
+void CmapSetPlanPart(int up);                                // 0x42fef0 (control.cpp)
+void CmapSetPlan(int up);                                    // 0x430020 (control.cpp)
+void HoverButtons(int x, int y);                             // 0x429310 (neticon.cpp)
+void CmapUnmute(int up);                                     // 0x4300a0 (control.cpp)
+void CmapMute(int up);                                       // 0x430410 (control.cpp)
+int IsMarked2(OBJECT *obj);                                  // 0x426490 (client.cpp)
+int IsMarked1(OBJECT *obj);                                  // 0x4264c0 (client.cpp)
+}
+// The images of the buttons of the page of the map (neticon.cpp's .bss).
+extern char g_ResetImage[];                                  // 0x7cfe2c
+extern char g_SendImage[];                                   // 0x7cfe3c
+extern char g_PermImage[];                                   // 0x7cfe6c
+extern char g_MuteImage[];                                   // 0x7cfe1c
+extern char g_RecvImage[];                                   // 0x7cfe4c
+extern int g_ButtonTextH;                                    // 0x7cfd80 (neticon.cpp)
+extern int g_NumVonLines;                                    // 0x7c72dc (neticon.cpp's .bss)
+extern int g_ReportColor2;                                   // 0x9f3674 (gameloop.cpp)
+int g_7cfeb8;                                                // 0x7cfeb8
 
 
 extern "C" {
@@ -224,6 +278,227 @@ void ResetCmap429d80(void)
     g_7cfe9c = 0;
 }
 
+// 0x429d90: the input of the page of the map: the right button moves the
+// map, the left button selects a waypoint and moves it, or puts a new
+// waypoint (after the button "new waypoint").
+// near: registers of the test of the box (retail keeps the mouse x in ecx).
+void CmapMapInput(VIEWPORT *v)
+{
+    int x1, x2, y1, y2;
+    int i;
+
+    x1 = 0x30;
+    y1 = 200;
+    x2 = 0x280;
+    y2 = 0x290;
+    ViewPoint(v, &x1, &y1);
+    ViewPoint(v, &x2, &y2);
+    if (x1 < g_CmapMouseX && g_CmapMouseX < x2 && y1 < g_CmapMouseY && g_CmapMouseY < y2) {
+        if (g_Mouse.buttons & 2) {
+            if (g_CmapDragging) {
+                int ax, ay, bx, by;
+
+                ay = g_CmapMouseY;
+                bx = g_CmapMouseX;
+                ax = g_CmapDragX;
+                by = g_CmapDragY;
+                MapToWorld(v, &ax, &by);
+                MapToWorld(v, &bx, &ay);
+                g_7cfe98 += ax - bx;
+                g_7cfe9c += by - ay;
+                if (g_7cfe98 > 0x4000000)
+                    g_7cfe98 = 0x4000000;
+                else if (g_7cfe98 < -0x4000000)
+                    g_7cfe98 = -0x4000000;
+                if (g_7cfe9c > 0x4000000)
+                    g_7cfe9c = 0x4000000;
+                else if (g_7cfe9c < -0x4000000)
+                    g_7cfe9c = -0x4000000;
+            }
+            g_CmapDragX = g_CmapMouseX;
+            g_CmapDragY = g_CmapMouseY;
+            g_CmapDragging = 1;
+            g_CmapCursor = 1;
+        } else {
+            g_CmapDragging = 0;
+            g_CmapCursor = 2;
+        }
+        if (g_MouseEvents & 1) {
+            g_CmapDone = 0;
+            for (i = 0; i < g_NumScrollBars; i++) {
+                FreeButton(g_ScrollBars[i].buttons[0]);
+                FreeButton(g_ScrollBars[i].buttons[1]);
+                FreeButton(g_ScrollBars[i].buttons[2]);
+                FreeButton(g_ScrollBars[i].buttons[3]);
+                FreeButton(g_ScrollBars[i].buttons[4]);
+            }
+            g_NumScrollBars = 0;
+            if (g_CmapSendToAll) {
+                if (!g_CmapMoving) {
+                    int ax, ay;
+
+                    ax = g_CmapMouseX;
+                    ay = g_CmapMouseY;
+                    MapToWorld(v, &ax, &ay);
+                    g_CmapSel = AddWaypoint(ax, ay, "WP", g_PlayerState.player);
+                    RemoveButtons(2);
+                    RemoveButtons(3);
+                    CmapShowWaypoint(&g_Viewport, g_CmapSel);
+                    AskText(MenuText("Cmap", "CMAP_WPNAME"), 0, CmapRename, 0x10);
+                }
+                g_CmapSendToAll = 0;
+                g_CmapWayButton->state = 0;
+            } else {
+                if (!g_CmapMoving) {
+                    g_CmapPicked = (OBJECT *)NearestMapPoint(g_CmapMouseX, g_CmapMouseY);
+                    if (g_CmapPicked) {
+                        g_CmapSel = g_CmapPicked;
+                        RemoveButtons(2);
+                        RemoveButtons(3);
+                        CmapShowWaypoint(&g_Viewport, g_CmapPicked);
+                        if (g_CmapPicked->def->category != 7 && g_CmapPicked->def->kind != 0x1775 && g_CmapPicked->def->kind != 0x17c9)
+                            g_CmapPicked = 0;
+                    }
+                }
+                if (g_CmapPicked && g_CmapMoving) {
+                    int ax, ay, bx, by;
+
+                    ax = g_CmapDragX;
+                    ay = g_CmapDragY;
+                    bx = g_CmapMouseX;
+                    by = g_CmapMouseY;
+                    MapToWorld(v, &ax, &ay);
+                    MapToWorld(v, &bx, &by);
+                    g_CmapPicked->pos.x += bx - ax;
+                    g_CmapPicked->pos.y += by - ay;
+                }
+            }
+            g_CmapDragX = g_CmapMouseX;
+            g_CmapDragY = g_CmapMouseY;
+            g_CmapMoving = 1;
+        } else {
+            g_CmapMoving = 0;
+            g_CmapPicked = 0;
+        }
+    } else {
+        g_CmapMoving = 0;
+        g_CmapDragging = 0;
+    }
+    if (g_CmapSendToAll)
+        g_CmapCursor = 3;
+}
+
+void CmapPlayers(VIEWPORT *v, int nbars);
+void CmapInfo(VIEWPORT *v, OBJECT *obj, int x, int y);
+
+// A switch of the page of the map: a text button that shows its state.
+inline void SwitchButton(char *text, int x, int y, BUTTONFN fn, int on)
+{
+    BUTTON *b;
+    int w, h;
+
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, text, x, y, fn);
+    h = 0;
+    w = 0x98;
+    ViewPoint(&g_Viewport, &w, &h);
+    SizeButton(b, w, h);
+    b->flags |= 0x20;
+    b->flags |= 0x200;
+    b->state = on != 0;
+}
+
+// Gives a button an image of size x size (0: the size of the button).
+inline void ButtonImage(BUTTON *b, void *image, int size)
+{
+    b->flags |= 4;
+    b->image = image;
+    if (size) {
+        b->x2 = b->x1 + size;
+        b->y2 = b->y1 + size;
+    }
+    b->flags &= ~1;
+}
+
+// 0x42a220: draws the page of the map: the map, its switches and its
+// buttons (zoom, new waypoint), and the selected waypoint.
+// near: retail copies x and y of the inline buttons before it calls
+// MenuText, and reads the switch globals after SizeButton; the inline
+// budget refuses the last TextButton, thus it is written out.
+void CmapMapPage(VIEWPORT *v)
+{
+    unsigned int flags;
+    int n;
+    int i;
+    int size;
+    BUTTON *b;
+    int x, y, w, h;
+
+    flags = 0xd010;
+    if (g_CmapNames)
+        flags = 0xd012;
+    if (g_CmapGrid)
+        flags |= 1;
+    if (g_CmapPeople)
+        flags |= 8;
+    if (g_CmapWaypoints)
+        flags |= 4;
+    if (g_CmapVehicles)
+        flags |= 0x20;
+    if (g_7cfeb8)
+        flags |= 0x2000;
+    SetTerrainFlag((int)g_CmapSel);
+    Unknown46acb0(v, g_PlayerState.player->pos.x + g_7cfe98, g_PlayerState.player->pos.y + g_7cfe9c,
+        g_PlayerState.cmapzoom, 0x30, 200, 0x280, 0x290, g_CmapBuildings, 0, 1, flags);
+    n = 0;
+    for (i = 0; i < CMAP_BUTTONS; i++) {
+        if (g_Buttons[i].used && g_Buttons[i].group == 0)
+            n++;
+    }
+    if (!n) {
+        SwitchButton(MenuText("Cmap", "CMAP_BTN_GRIDLINES"), 0x30, 0x29c, CmapBuildings, g_CmapBuildings);
+        SwitchButton(MenuText("Cmap", "CMAP_BTN_NAMES"), 0x30, 0x2bc, CmapVehicles, g_CmapVehicles);
+        SwitchButton(MenuText("Cmap", "CMAP_BTN_PEOPLE"), 0xd0, 0x29c, CmapWaypoints, g_CmapWaypoints);
+        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_WAYPOINTS"), 0xd0, 0x2bc, CmapPeople, 0x98);
+        b->flags |= 0x200;
+        b->state = g_CmapPeople != 0;
+        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_VEHICLES"), 0x170, 0x29c, CmapNames, 0x98);
+        b->flags |= 0x200;
+        b->state = g_CmapNames != 0;
+        b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_BUILDINGS"), 0x170, 0x2bc, CmapGrid, 0x98);
+        b->flags |= 0x200;
+        b->state = g_CmapGrid != 0;
+        size = (g_ButtonTextH + 2) * v->width / 800;
+        b = TextButton(&g_Viewport, "W", 0x210, 0x29c, CmapSendToAll, 0x20);
+        g_CmapWayButton = b;
+        ButtonImage(b, g_SendImage, size);
+        b = TextButton(&g_Viewport, "D", 0x210, 0x2bc, CmapMakePerm, 0x20);
+        b->state = g_PlayerState.cmapperm;
+        ButtonImage(b, g_PermImage, size);
+        b = TextButton(&g_Viewport, "><", 0x238, 0x29c, (BUTTONFN)ResetCmap429d80, 0x20);
+        ButtonImage(b, g_ResetImage, size);
+        TextButton(&g_Viewport, "+", 0x260, 0x29c, (BUTTONFN)CmapZoomOut, 0x20);
+        x = 0x260;
+        y = 0x2bc;
+        ViewPoint(&g_Viewport, &x, &y);
+        b = AddButton(&g_Viewport, "-", x, y, (BUTTONFN)CmapZoomIn);
+        h = 0;
+        w = 0x20;
+        ViewPoint(&g_Viewport, &w, &h);
+        if (w)
+            b->x2 = b->x1 + w;
+        if (h)
+            b->y2 = b->y1 + h;
+        b->flags |= 0x20;
+    }
+    DrawButtons(v);
+    DrawScrollBars(v);
+    if (g_CmapDone)
+        CmapPlayers(v, 1);
+    else if (g_CmapSel)
+        CmapInfo(v, g_CmapSel, 0x2ac, 200);
+}
+
 void CmapInfoPlayer(VIEWPORT *v, OBJECT *obj, int x, int y);
 void CmapInfoItem(VIEWPORT *v, OBJECT *obj, int x, int y);
 void CmapInfoBuilding(VIEWPORT *v, OBJECT *obj, int x, int y);
@@ -273,6 +548,64 @@ void CmapPlayers(VIEWPORT *v, int nbars)
     if (all) {
         b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SENDTOALL"), 0x2b0, 0x2b8, (BUTTONFN)CmapSendWaypoint, 0x118);
         b->group = 2;
+    }
+}
+
+// 0x42aca0: the buttons of the selected object of the map, from the bottom
+// up: for a player "bozo" and "set waypoint", for a waypoint "send to",
+// "delete", "rename", "make permanent" and "set waypoint".
+void CmapShowWaypoint(VIEWPORT *v, OBJECT *obj)
+{
+    BUTTON *b;
+    int y;
+
+    if (!obj || g_CmapPage == 1)
+        return;
+    y = 0x2b8;
+    if (obj - g_Objects < 256) {
+        if (obj->flags & 1) {
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_BOZO"), 0x2b0, y, (BUTTONFN)Nothing, 0x118);
+            b->group = 2;
+            y -= 0x20;
+        }
+        if (obj->side == g_PlayerState.player->side) {
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SETWAY"), 0x2b0, y, (BUTTONFN)CmapSelect, 0x118);
+            b->group = 2;
+            y -= 0x20;
+        }
+    }
+    if (obj->def) {
+        if (obj->def->category == 7 || obj->def->kind == 0x1775) {
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SETWAY"), 0x2b0, y, (BUTTONFN)CmapSelect, 0x118);
+            b->group = 2;
+            y -= 0x20;
+        }
+        if (obj->def->kind == 0x17c9) {
+            if (g_Multiplayer) {
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SENDTO"), 0x2b0, y, (BUTTONFN)CmapSetDone, 0x118);
+                b->group = 2;
+                y -= 0x20;
+            }
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_DELETE"), 0x2b0, y, CmapDelete, 0x118);
+            b->group = 2;
+            y -= 0x20;
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_RENAME"), 0x2b0, y, CmapAskRename, 0x118);
+            b->group = 2;
+            y -= 0x20;
+            if ((OBJECT *)obj->unknown134 != g_PlayerState.player) {
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_MAKEPERM"), 0x2b0, y, (BUTTONFN)CmapSetOwner, 0x118);
+                b->group = 2;
+                y -= 0x20;
+            }
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SETWAY"), 0x2b0, y, (BUTTONFN)CmapSelect, 0x118);
+            b->group = 2;
+            y -= 0x20;
+        }
+        if (obj->def->kind == 0xffb || obj->def->kind == 0xffd) {
+            b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_SETWAY"), 0x2b0, y, (BUTTONFN)CmapSelect, 0x118);
+            b->group = 2;
+            y -= 0x20;
+        }
     }
 }
 
@@ -408,6 +741,367 @@ void CmapInfoVehicle(VIEWPORT *v, OBJECT *obj, int x, int y)
 }
 
 #pragma auto_inline(on)
+
+// 0x42bb10: the page of the voice chat (VON): the players with their
+// numbers, the selected one between brackets, and the buttons "talk",
+// "mute all" and "unmute all".
+// near: the stack slots and the registers of the loop.
+void CmapVonPage(VIEWPORT *v)
+{
+    int i;
+    OBJECT *obj;
+    int x, y;
+    int color;
+    int bracket;
+    SCROLLBAR *s;
+    BUTTON *b;
+    char num[16];
+    char text[256];
+
+    RemoveButtons(0);
+    if (!g_NumScrollBars) {
+        s = NewBar(v, 0x260, 0xd8, 0x2a0, CmapScroll1, 0x40, 0x10);
+        s->pos = g_Scroll1;
+        PlaceThumb(s);
+    }
+    g_NumVonLines = ListPlayers(g_VonLines, v, 0x50, 0xf0, 0x100, 0x1c, g_Scroll1, 1, 0, 1, 0);
+    bracket = g_ReportColor2;
+    sprintf(text, MenuText("Cmap", "CMAP_HEADING_NAME"));
+    DrawViewText(v, 0x50, 0xcc, 0, text, &g_SmallFont, 0x9600, 0);
+    DrawViewText(v, 0x142, 0xc4, 0, MenuText("Cmap", "CMAP_COL_VIOCECHAT"), &g_SmallFont, 0x9600, 2);
+    DrawViewText(v, 0x142, 0xd4, 0, MenuText("Cmap", "CMAP_COL_RECIPIENT"), &g_SmallFont, 0x9600, 2);
+    DrawViewText(v, 0x1b0, 0xc4, 0, MenuText("Cmap", "CMAP_COL_PLAYER"), &g_SmallFont, 0x9600, 2);
+    DrawViewText(v, 0x1b0, 0xd4, 0, MenuText("Cmap", "CMAP_COL_MUTED"), &g_SmallFont, 0x9600, 2);
+    DrawViewText(v, 0x21e, 0xc4, 0, MenuText("Cmap", "CMAP_COL_PLAYER"), &g_SmallFont, 0x9600, 2);
+    DrawViewText(v, 0x21e, 0xd4, 0, MenuText("Cmap", "CMAP_COL_LISTENING"), &g_SmallFont, 0x9600, 2);
+    for (i = 0; i < 16; i++) {
+        obj = g_VonLines[i].obj;
+        x = g_VonLines[i].x1;
+        y = g_VonLines[i].y1;
+        sprintf(num, "%ld", g_Scroll1 + i + 1);
+        if (!obj)
+            color = 0x9600;
+        else
+            color = obj == g_CmapSel ? 0xff00 : 0x9600;
+        DrawMenuText(v, x - 4, y + 1, 0, num, &g_SmallFont, 0, 1);
+        DrawMenuText(v, x - 5, y, 0, num, &g_SmallFont, color, 1);
+        if (i < g_NumVonLines) {
+            color = 0x9600;
+            if (obj == g_CmapSel) {
+                DrawMenuText(v, g_VonLines[i].x1, y, 0, "[", &g_SmallFont, bracket, 1);
+                DrawMenuText(v, g_VonLines[i].x2, y, 0, "]", &g_SmallFont, bracket, 0);
+                color = 0xff00;
+            }
+            DrawMenuText(v, x + 1, y + 1, 0, g_VonLines[i].text, &g_SmallFont, 0, 0);
+            DrawMenuText(v, x, y, 0, g_VonLines[i].text, &g_SmallFont, color, 0);
+        }
+    }
+    if (g_Multiplayer) {
+        x = 0x210;
+        y = 700;
+        ViewPoint(&g_Viewport, &x, &y);
+        b = AddButton(&g_Viewport, g_ReplayNames[5], x, y, (BUTTONFN)Nothing);
+        b->leave = Nothing;
+        b->flags |= 0x20;
+    }
+    x = 0x38;
+    y = 700;
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, g_ReplayNames[3], x, y, (BUTTONFN)Nothing);
+    b->flags |= 0x20;
+    x = 0xf8;
+    y = 700;
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, g_ReplayNames[4], x, y, (BUTTONFN)Nothing);
+    b->flags |= 0x20;
+    if (g_CmapDone)
+        CmapPlayers(v, 2);
+    else if (g_CmapSel)
+        CmapInfo(v, g_CmapSel, 0x2ac, 200);
+    HoverButtons(g_CmapMouseX, g_CmapMouseY);
+    DrawButtons(v);
+    DrawScrollBars(v);
+}
+
+// 0x42c000: the page of the players: the players with their numbers,
+// the selected one between brackets, and for each other player the
+// switches "receive waypoints" and "text chat".
+// near: the stack slots and the registers of the loop.
+void CmapPlayersPage(VIEWPORT *v)
+{
+    int i;
+    CMAPLINE *l;
+    OBJECT *obj;
+    int x, y;
+    int color;
+    int bracket;
+    SCROLLBAR *s;
+    BUTTON *b;
+    char num[16];
+    char text[256];
+
+    RemoveButtons(0);
+    if (!g_NumScrollBars) {
+        s = NewBar(v, 0x260, 0xd8, 0x2a0, CmapScroll1, 0x40, 0x10);
+        s->pos = g_Scroll1;
+        PlaceThumb(s);
+    }
+    g_NumVonLines = ListPlayers(g_VonLines, v, 0x50, 0xf0, 0x100, 0x1c, g_Scroll1, 1, 0, 1, 0);
+    bracket = g_ReportColor2;
+    sprintf(text, MenuText("Cmap", "CMAP_HEADING_NAME"));
+    DrawViewText(v, 0x50, 0xcc, 0, text, &g_SmallFont, 0x9600, 0);
+    sprintf(text, MenuText("Cmap", "CMAP_RECEIVE"));
+    DrawViewText(v, 0x14c, 0xc4, 0, text, &g_SmallFont, 0x9600, 2);
+    sprintf(text, MenuText("Cmap", "CMAP_WAYPOINTS"));
+    DrawViewText(v, 0x14c, 0xd4, 0, text, &g_SmallFont, 0x9600, 2);
+    sprintf(text, MenuText("Cmap", "CMAP_MUTE"));
+    DrawViewText(v, 0x1c9, 0xc4, 0, text, &g_SmallFont, 0x9600, 2);
+    sprintf(text, MenuText("Cmap", "CMAP_TEXT_CHAT"));
+    DrawViewText(v, 0x1c9, 0xd4, 0, text, &g_SmallFont, 0x9600, 2);
+    for (i = 0, l = g_VonLines; l < g_VonLines + 16; i++, l++) {
+        obj = l->obj;
+        x = l->x1;
+        y = l->y1;
+        sprintf(num, "%ld", g_Scroll1 + i + 1);
+        if (!obj)
+            color = 0x9600;
+        else
+            color = obj == g_CmapSel ? 0xff00 : 0x9600;
+        DrawMenuText(v, x - 4, y + 1, 0, num, &g_SmallFont, 0, 1);
+        DrawMenuText(v, x - 5, y, 0, num, &g_SmallFont, color, 1);
+        if (i < g_NumVonLines) {
+            color = 0x9600;
+            if (obj == g_CmapSel) {
+                DrawMenuText(v, l->x1, y, 0, "[", &g_SmallFont, bracket, 1);
+                DrawMenuText(v, l->x2, y, 0, "]", &g_SmallFont, bracket, 0);
+                color = 0xff00;
+            }
+            DrawMenuText(v, x + 1, y + 1, 0, l->text, &g_SmallFont, 0, 0);
+            DrawMenuText(v, x, y, 0, l->text, &g_SmallFont, color, 0);
+            y -= 2;
+            if (obj != g_PlayerState.player) {
+                x = v->width * 0x13c / 1024;
+                if (IsMarked2(obj)) {
+                    b = AddButton(&g_Viewport, "Recv", x, y, CmapUnmute);
+                    b->state = 0;
+                } else {
+                    b = AddButton(&g_Viewport, "No Recv", x, y, CmapUnmute);
+                    b->state = 1;
+                }
+                b->image = g_RecvImage;
+                b->flags |= 4;
+                b->bar = i;
+                b->x2 = b->x1 + 0x10;
+                b->y2 = b->y1 + 0x10;
+                b->flags &= ~1;
+                b->flags |= 0x80;
+                x = v->width * 0x1b9 / 1024;
+                if (IsMarked1(obj)) {
+                    b = AddButton(&g_Viewport, "Recv", x, y, CmapMute);
+                    b->state = 1;
+                } else {
+                    b = AddButton(&g_Viewport, "No Recv", x, y, CmapMute);
+                    b->state = 0;
+                }
+                b->flags |= 4;
+                b->image = g_MuteImage;
+                b->bar = i;
+                b->x2 = b->x1 + 0x10;
+                b->y2 = b->y1 + 0x10;
+                b->flags &= ~1;
+                b->flags |= 0x80;
+            }
+        }
+    }
+    if (g_Multiplayer) {
+        x = 0x210;
+        y = 0x2bc;
+        ViewPoint(&g_Viewport, &x, &y);
+        b = AddButton(&g_Viewport, g_ReplayNames[5], x, y, (BUTTONFN)Nothing);
+        b->leave = Nothing;
+        b->flags |= 0x20;
+    }
+    x = 0x38;
+    y = 0x2bc;
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, g_ReplayNames[3], x, y, (BUTTONFN)Nothing);
+    b->flags |= 0x20;
+    x = 0xf8;
+    y = 0x2bc;
+    ViewPoint(&g_Viewport, &x, &y);
+    b = AddButton(&g_Viewport, g_ReplayNames[4], x, y, (BUTTONFN)Nothing);
+    b->flags |= 0x20;
+    if (g_CmapDone)
+        CmapPlayers(v, 2);
+    else if (g_CmapSel)
+        CmapInfo(v, g_CmapSel, 0x2ac, 200);
+    HoverButtons(g_CmapMouseX, g_CmapMouseY);
+    DrawButtons(v);
+    DrawScrollBars(v);
+}
+
+// 0x42c620: the page of the team: the players of the side of the player
+// with their numbers and their plans (the team orders), and the buttons
+// of the plan of the player or of the selected team mate.
+// near: the stack slots and the registers of the loop.
+void CmapTeamPage(VIEWPORT *v)
+{
+    int i;
+    CMAPLINE *l;
+    OBJECT *obj;
+    int x, y, tx;
+    int color;
+    int bracket;
+    int mate;
+    int add;
+    int n;
+    char *key;
+    SCROLLBAR *s;
+    BUTTON *b;
+    char num[16];
+    char text[256];
+
+    mate = 0;
+    RemoveButtons(0);
+    n = 0;
+    for (i = 0; i < CMAP_BUTTONS; i++) {
+        if (g_Buttons[i].used && g_Buttons[i].group == 3)
+            n++;
+    }
+    add = n == 0;
+    if (!g_NumScrollBars) {
+        s = NewBar(v, 0x260, 0xd8, 0x268, CmapScroll2, 0x40, 0xe);
+        s->pos = g_Scroll2;
+        PlaceThumb(s);
+    }
+    g_NumVonLines = ListPlayers(g_VonLines, v, 0x50, 0xf0, 0x100, 0x1c, g_Scroll2, 0, 1, 1, 0);
+    bracket = g_ReportColor2;
+    sprintf(text, MenuText("Cmap", "CMAP_HEADING_NAME"));
+    DrawViewText(v, 0x50, 0xcc, 0, text, &g_SmallFont, 0x9600, 0);
+    sprintf(text, MenuText("Cmap", "CMAP_HEADING_WEAPON"));
+    DrawViewText(v, 0x102, 0xcc, 0, text, &g_SmallFont, 0x9600, 0);
+    sprintf(text, MenuText("Cmap", "CMAP_HEADING_PLAN"));
+    DrawViewText(v, 0x1d0, 0xcc, 0, text, &g_SmallFont, 0x9600, 0);
+    for (i = 0, l = g_VonLines; l < g_VonLines + 14; i++, l++) {
+        x = l->x1;
+        y = l->y1;
+        obj = l->obj;
+        sprintf(num, "%ld", g_Scroll2 + i + 1);
+        if (!obj)
+            color = 0x9600;
+        else
+            color = obj == g_CmapSel ? 0xff00 : 0x9600;
+        DrawMenuText(v, x - 4, y + 1, 0, num, &g_SmallFont, 0, 1);
+        DrawMenuText(v, x - 5, y, 0, num, &g_SmallFont, color, 1);
+        if (i < g_NumVonLines) {
+            color = 0x9600;
+            if (obj == g_CmapSel) {
+                DrawMenuText(v, l->x1, y, 0, "[", &g_SmallFont, bracket, 1);
+                DrawMenuText(v, l->x2, y, 0, "]", &g_SmallFont, bracket, 0);
+                color = 0xff00;
+                mate = 1;
+            }
+            DrawMenuText(v, x + 1, y + 1, 0, l->text, &g_SmallFont, 0, 0);
+            DrawMenuText(v, x, y, 0, l->text, &g_SmallFont, color, 0);
+            // The column of the weapon has no text.
+            text[0] = 0;
+            color = obj == g_CmapSel ? 0xff00 : 0x9600;
+            tx = v->width * 0xb2 / 1024 + x;
+            DrawMenuText(v, tx + 1, y + 1, 0, text, &g_SmallFont, 0, 0);
+            DrawMenuText(v, tx, y, 0, text, &g_SmallFont, color, 0);
+            color = obj == g_CmapSel ? 0xff00 : 0x9600;
+            if (obj->side == g_PlayerState.player->side) {
+                text[0] = 0;
+                if (obj->info) {
+                    if (obj->flags & 1)
+                        sprintf(text, obj->info->text);
+                    else {
+                        switch (obj->info->order) {
+                        case 1:
+                            key = "S_HPHF";
+                            break;
+                        case 2:
+                            key = "S_HPCM";
+                            break;
+                        case 3:
+                            key = "S_HP";
+                            break;
+                        default:
+                            key = "S_NONE";
+                            break;
+                        }
+                        strcpy(text, MenuText("TeamOrders", key));
+                    }
+                }
+                if (!text[0])
+                    strcpy(text, MenuText("Cmap", "CMAP_PLANNONE"));
+            } else
+                strcpy(text, "-");
+            tx = v->width * 0x180 / 1024 + x;
+            DrawMenuText(v, tx + 1, y + 1, 0, text, &g_SmallFont, 0, 0);
+            DrawMenuText(v, tx, y, 0, text, &g_SmallFont, color, 0);
+        }
+    }
+    if (g_CmapDone)
+        CmapPlayers(v, 2);
+    else if (g_CmapSel)
+        CmapInfo(v, g_CmapSel, 0x2ac, 200);
+    if (g_CmapSel) {
+        if (g_CmapSel == g_PlayerState.player) {
+            DrawViewText(v, 0x50, 0x280, 0, MenuText("Cmap", "CMAP_SETPLAN"), &g_SmallFont, 0x9600, 0);
+            if (add) {
+                b = TextButton(&g_Viewport, g_PlanNamesA[0], 0x38, 0x298, CmapSetPlanPart, 0x20);
+                b->bar = 0;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesA[1], 100, 0x298, CmapSetPlanPart, 0x7c);
+                b->bar = 1;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesA[2], 0xec, 0x298, CmapSetPlanPart, 0x7c);
+                b->bar = 2;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesA[3], 0x174, 0x298, CmapSetPlanPart, 0x7c);
+                b->bar = 3;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesA[4], 0x1fc, 0x298, CmapSetPlanPart, 0x7c);
+                b->bar = 4;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesB[0], 0x38, 0x2b8, CmapSetPlanPart, 0x20);
+                b->bar = 0x10;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesB[1], 100, 0x2b8, CmapSetPlanPart, 0x7c);
+                b->bar = 0x11;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesB[2], 0xec, 0x2b8, CmapSetPlanPart, 0x7c);
+                b->bar = 0x12;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesB[3], 0x174, 0x2b8, CmapSetPlanPart, 0x7c);
+                b->bar = 0x13;
+                b->group = 3;
+                b = TextButton(&g_Viewport, g_PlanNamesB[4], 0x1fc, 0x2b8, CmapSetPlanPart, 0x7c);
+                b->bar = 0x14;
+                b->group = 3;
+            }
+        } else if (mate) {
+            DrawViewText(v, 0x50, 0x280, 0, MenuText("Cmap", "CMAP_SETTEAMMATE"), &g_SmallFont, 0x9600, 0);
+            if (add) {
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_NOORDER"), 0x38, 0x298, CmapSetPlan, 0x118);
+                b->bar = 0;
+                b->group = 3;
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_HPHF"), 0x158, 0x298, CmapSetPlan, 0x118);
+                b->bar = 1;
+                b->group = 3;
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_HPCM"), 0x38, 0x2b8, CmapSetPlan, 0x118);
+                b->bar = 2;
+                b->group = 3;
+                b = TextButton(&g_Viewport, MenuText("Cmap", "CMAP_BTN_HP"), 0x158, 0x2b8, CmapSetPlan, 0x118);
+                b->bar = 3;
+                b->group = 3;
+            }
+        }
+    }
+    DrawButtons(v);
+    DrawScrollBars(v);
+}
 
 // 0x42d480: the settings of the waypoints from those of the player.
 void GetWaySettings(void)
@@ -789,7 +1483,7 @@ void CmapSettings(void)
 // The pages of the command map (cmap.h's CMAPPAGE): the name, then the
 // functions init, draw, close and input (Nothing: none), and a flag.
 CMAPPAGE g_CmapPages[7] = {                                  // 0x624ab0
-    { "!Map", ResetCmap429d80, CmapMapPage, Nothing, CmapMapInput, 0 },
+    { "!Map", ResetCmap429d80, CmapMapPage, Nothing, (void (*)(void))CmapMapInput, 0 },
     { "VON", Nothing, CmapVonPage, Nothing, Nothing, 0 },
     { "!Players", Nothing, CmapPlayersPage, Nothing, Nothing, 0 },
     { "!Team", Nothing, CmapTeamPage, Nothing, Nothing, 0 },
