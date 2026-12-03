@@ -171,6 +171,13 @@ struct GUARDDATA {
 class _AITaskGuard : public _AITask {
 public:
     _AITaskGuard() { unknown48 = 0; }
+    // To guard at pos (the team tasks of the rooms).
+    _AITaskGuard(CAIBrain *b, VECTOR *pos) : _AITask(b), unknown48(1)
+    {
+        data.d[0] = pos->x;
+        data.d[1] = pos->y;
+        data.d[2] = pos->z;
+    }
     virtual const char *GetName() { return "_AITaskGuard"; }
     virtual int Update();
     virtual void Draw();
@@ -200,6 +207,9 @@ public:
 
 class _AITaskGoTo : public _AITask {
 public:
+    _AITaskGoTo() {}
+    // To go to pos; the path of the object is made again (aitask.cpp).
+    inline _AITaskGoTo(CAIBrain *b, VECTOR *p);
     virtual const char *GetName();
     virtual int Update();
     virtual void Draw();
