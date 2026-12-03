@@ -1001,6 +1001,8 @@ void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead);     // 0x4aff
 void ServerRemovePlayer(SVRPLAYER *pl);                                // 0x4a7900
 void ServerGameOver(int winner);                                       // 0x4a3540
 void ServerRespawnAll(void);                                           // 0x4a4e30
+void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
+void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900

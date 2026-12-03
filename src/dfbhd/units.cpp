@@ -598,6 +598,9 @@ static inline void SendText(char *text)
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// Retail calls SendTextToPlayer (UnitCreate): the larger source of
+// retail is not known.
+#pragma auto_inline(off)
 // 0x4b1dc0: a text to the player pl.
 void SendTextToPlayer(SVRPLAYER *pl, char *text)
 {
@@ -605,6 +608,7 @@ void SendTextToPlayer(SVRPLAYER *pl, char *text)
     g_SendFlags = SEND_PLAYER;
     SendText(text);
 }
+#pragma auto_inline(on)
 
 // 0x4b1e50: a text to the players of the key (that are in the states
 // 8, 9).
@@ -1043,6 +1047,96 @@ void ListUnits(SVRPLAYER *pl)
         g_SendPlayer = pl;
         SendText(text);
     }
+}
+
+extern "C" int BuildCharText(char *buf, int size, char c, char *s); // 0x4230d0 (clientmsg.cpp)
+
+// The player pl leaves its unit (a text to the team of the unit); an
+// empty unit is disbanded.
+static inline void LeaveUnit(SVRPLAYER *pl)
+{
+    UNITNODE *node = (UNITNODE *)pl->unknownadde0;
+    UNIT *unit;
+    char text[0x400];
+
+    if (!node) {
+        char none[0x400];
+
+        sprintf(none, "You do not belong to a unit.");
+        SendTextToPlayer(pl, none);
+        return;
+    }
+    unit = node->unit;
+    sprintf(text, "Player #%ld \"%s\" has left unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+    g_SendTeam = unit->kind;
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    g_ServerMsg.len = BuildCharText(g_ServerMsg.data, sizeof(g_ServerMsg.data), 8, text);
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+    UnitRemove(&node);
+    pl->unknownadde0 = 0;
+    if (!unit->count)
+        UnitDisband(unit);
+}
+
+// 0x4b2180: the player pl makes the unit name for its team and joins it
+// (it leaves its unit first).
+// near: retail calls UnitRemove here (the inline budget); ours inlines it.
+void UnitCreate(SVRPLAYER *pl, char *name)
+{
+    UNIT *unit;
+    UNITNODE *node;
+    char text[0x800];
+
+    unit = UnitNew(g_Units, name, pl->team);
+    if (!unit) {
+        sprintf(text, "Unable to create unit \"%s\"!", name);
+        SendPlayerText(pl, text);
+        return;
+    }
+    if (pl->unknownadde0)
+        LeaveUnit(pl);
+    node = UnitAdd(unit, (OBJECT *)pl);
+    if (!node) {
+        sprintf(text, "Unable to create unit \"%s\"!", name);
+        SendPlayerText(pl, text);
+        UnitFree(&unit);
+        return;
+    }
+    pl->unknownadde0 = (int *)node;
+    sprintf(text, "Unit \"%s\" created.", unit->name);
+    g_SendTeam = unit->kind;
+    g_SendFlags = SEND_TEAM | SEND_STATE89;
+    SendText(text);
+}
+
+// 0x4b2440: the player pl joins the unit (of its team; it leaves its
+// unit first).
+// near: retail loads b.start before b.cur for the lengths of the texts
+// (as UnitDisband).
+void UnitJoin(SVRPLAYER *pl, UNIT *unit)
+{
+    UNITNODE *node;
+    char text[0x800];
+
+    if (pl->team != unit->kind) {
+        sprintf(text, "Cannot join units of different teams.");
+        SendPlayerText(pl, text);
+        return;
+    }
+    node = UnitAdd(unit, (OBJECT *)pl);
+    if (!node) {
+        sprintf(text, "Unable to join unit \"%s\"!", unit->name);
+        SendPlayerText(pl, text);
+        return;
+    }
+    if (pl->unknownadde0)
+        LeaveUnit(pl);
+    pl->unknownadde0 = (int *)node;
+    pl->unknownaddec = 0;
+    pl->unknownadde4 = 0;
+    pl->unknownadde8 = 0;
+    sprintf(text, "Player #%ld \"%s\" has joined unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+    SendUnitText(unit->kind, text);
 }
 
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text
