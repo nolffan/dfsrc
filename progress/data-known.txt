@@ -2299,5 +2299,10 @@ dfbhd.exe	retail	z_offset
 # the link keeps every function with a retail address (build/mkincludes.py): its imports (DINPUT8, APIClient #5), a four-character code and a function pointer, and the message "Particle Effect Not Found! (%s)" (to examine)
 dfbhd.exe	ours	DINPUT8.dll
 dfbhd.exe	ours	Particle Effect Not Found! (%s)
-dfbhd.exe	ours	gdlb06D
 dfbhd.exe	ours	import APIClient.dll #5
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	crngPID
+dfbhd.exe	ours	crngPID
+dfbhd.exe	ours	rcrtPID
+dfbhd.exe	ours	tsfbpQD

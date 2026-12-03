@@ -35,9 +35,43 @@ FADELINE g_FadeLines2[4];                                    // 0x87738c
 // The size is not known: the next address that the code uses is 0x878d00.
 int g_ActiveCmds[59];                                        // 0x878c14, after g_Cmds2 (player.cpp)
 
+int g_KeyFrame;                                              // 0x87a7bc, the frame of the last key times
+// The keys of the overlays (OverlayKey).
+int g_KeyOvr0;                                               // 0x872370, the question: yes
+int g_KeyOvr1;                                               // 0x872374, the question: no
+int g_KeyOvr2;                                               // 0x872378, continue
+int g_KeyOvr3;                                               // 0x87237c, the marks of the score screen
+int g_KeyOvr4;                                               // 0x872380
+
+// gameloop.cpp, links.cpp, clientovr.cpp, neticon.cpp (C++ linkage)
+extern int g_Unknown9f36a4;                                  // 0x9f36a4
+extern int g_Unknown9f36d4;                                  // 0x9f36d4
+extern int g_Unknown9f36cc;                                  // 0x9f36cc
+extern int g_Unknown9f3700;                                  // 0x9f3700
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_9f25a4;                                         // 0x9f25a4
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_OverlayMode;                                    // 0x7c6568
+extern int g_7c656c;                                         // 0x7c656c, the page of the list
+extern int g_ShowHelp;                                       // 0x9f36b4
+extern int g_Replay;                                         // 0x9f2190
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+
 extern "C" {
-void Unknown463570(int target);                              // 0x463570
-void Unknown45fdf0(int target);                              // 0x45fdf0 (pilot.cpp)
+void KeyCommands(int target);                                // 0x463570
+int OverlayKey(int key);                                     // 0x4630e0
+void SaveFileName(int slot, char *name, int n, char *out);   // 0x4721d0 (mission.cpp)
+void RequestLoad(char *name);                                // 0x43c470 (savegame.cpp)
+void Send13(short v);                                        // 0x423f00 (clientmsg.cpp)
+void ScrollScores(int n);                                    // 0x51dc30 (scores.cpp)
+void ToggleMarks(void);                                      // 0x51d360 (scores.cpp)
+void Unknown51d380(void);                                    // 0x51d380
+int NumMarks(void);                                          // 0x441bf0 (dlgitems.cpp)
+int GetMark(int n);                                          // 0x441c00 (dlgitems.cpp)
+void Toggle9dda38(void);                                     // 0x4ac940 (psp.cpp)
+void BriefingPage(int d);                                    // 0x51b240 (scores.cpp)
+void Unknown4638e0(char ch, int ev);                         // 0x4638e0
+void MouseCommands(int target);                              // 0x45fdf0 (pilot.cpp)
 void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
 }
 
@@ -64,9 +98,9 @@ void Unknown461f90(int frame)
     g_CmdAxes[5] = 0;
     g_CmdAxes[6] = 0;
     g_CmdAxes[7] = 0;
-    Unknown463570(frame);
+    KeyCommands(frame);
     if (!g_CmdReplay) {
-        Unknown45fdf0(frame);
+        MouseCommands(frame);
         JoyCommands(frame);
     }
     if (key_ScrollLock())
@@ -375,6 +409,362 @@ void ShowText(char *text, int color, int time)
         for (i = 0; i < n; i++)
             dst[i] = *p++;
         l->color = color;
+    }
+}
+
+// 0x462eb0: a report. In a single player game it goes to log 0 (as
+// ShowText, in the colour 0xffffe080). Else it goes to log 1 and, broken
+// into lines of the width of the score tabs 3 and 4, to log 3.
+// near: as ShowText (retail keeps the text pointer and the line offset in
+// the home slots of time and text).
+void Report(char *text, int color, int time)
+{
+    LOGLINE *l;
+    char *p, *dst;
+    int x1, x2, y;
+    int n, i, count, k;
+
+    if (!g_Multiplayer) {
+        ShowText(text, 0xffffe080, time);
+        return;
+    }
+    if (!*text)
+        return;
+    for (i = 39; i >= 1; i--)
+        g_TextLogs[1].lines[i] = g_TextLogs[1].lines[i - 1];
+    memset(&g_TextLogs[1].lines[0], 0, sizeof(LOGLINE));
+    n = strlen(text);
+    if (n >= 0x78)
+        n = 0x77;
+    for (i = 0; i < n; i++)
+        g_TextLogs[1].lines[0].text[i] = text[i];
+    g_TextLogs[1].lines[0].color = color;
+    g_TextLogs[1].lines[0].time = time;
+    GetScoreTab(4, &x2, &y);
+    GetScoreTab(3, &x1, &y);
+    x1 -= 4;
+    count = CountLines(&g_GameFonts[1], text, x2 - x1, 0);
+    for (i = 39 - count; i >= 0; i--)
+        g_TextLogs[3].lines[i + count] = g_TextLogs[3].lines[i];
+    memset(g_TextLogs[3].lines, 0, count * sizeof(LOGLINE));
+    g_TextLogs[3].lines[0].time = time;
+    if (time < g_TextLogs[3].lines[1].time + 0xba)
+        g_TextLogs[3].lines[0].time = g_TextLogs[3].lines[1].time + 0xba;
+    p = text;
+    for (k = count; k; k--) {
+        n = strlen(p) + 1;
+        if (n >= 0x78)
+            n = 0x77;
+        l = &g_TextLogs[3].lines[k - 1];
+        if (k == count) {
+            dst = l->text;
+        } else {
+            strcpy(l->text, "  ");
+            dst = l->text + strlen("  ");
+        }
+        for (i = 0; i < n; i++)
+            dst[i] = *p++;
+        l->color = color;
+    }
+}
+
+// 0x4630e0: the keys of the overlays: the question of a load (the keys
+// 1..9 load a saved game), the choice of a number (Send13), the end of a
+// mission, the pages of the lists, the marks, the help and the briefing.
+// 1 when the key is used.
+extern "C" int OverlayKey(int key)
+{
+    OBJECT *mark;
+    int n;
+
+    if (g_Unknown9f36a4) {
+        if (key == g_KeyOvr0) {
+            DoCommand(3, 0, 0, 0, 0);
+            return 1;
+        }
+        if (key == g_KeyOvr1) {
+            g_Unknown9f36a4 = 0;
+            return 1;
+        }
+        if (key == g_KeyOvr2) {
+            QueueCommand(13, 0, 0, 0, 0);
+            return 1;
+        }
+        if (key >= '1' && key <= ':') {
+            char name[0x104];
+
+            SaveFileName(g_9f25a4, g_9f1f62, key - '0', name);
+            RequestLoad(name);
+            return 1;
+        }
+    } else if (g_Unknown9f36d4) {
+        if (key == '1') {
+            Send13(1);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '2') {
+            Send13(2);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '3') {
+            Send13(3);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '4') {
+            Send13(4);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '5') {
+            Send13(5);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '6') {
+            Send13(6);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '7') {
+            Send13(7);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '8') {
+            Send13(8);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+        if (key == '9') {
+            Send13(9);
+            g_Unknown9f36d4 = 0;
+            return 1;
+        }
+    } else if (g_9f3710) {
+        if (g_Multiplayer && g_GameType != 2) {
+            if (key == VK_PRIOR) {
+                ScrollScores(-1);
+                return 1;
+            }
+            if (key == VK_NEXT) {
+                ScrollScores(1);
+                return 1;
+            }
+            if (key == g_KeyOvr3)
+                ToggleMarks();
+            if (key == g_KeyOvr4)
+                Unknown51d380();
+        } else {
+            if (key >= '1' && key <= ':') {
+                char name[0x104];
+
+                SaveFileName(g_9f25a4, g_9f1f62, key - '0', name);
+                RequestLoad(name);
+                return 1;
+            }
+            if (key == g_KeyOvr2) {
+                g_Unknown7c72c0 = 0;
+                QueueCommand(13, 0, 0, 0, 0);
+                return 1;
+            }
+            if (key == VK_RETURN) {
+                g_GameState = 1;
+                return 1;
+            }
+            if (key == VK_ESCAPE)
+                return 1;
+        }
+    } else if (g_Multiplayer) {
+        if (g_OverlayMode == 1) {
+            if (key == VK_PRIOR) {
+                if (--g_7c656c < 0)
+                    g_7c656c = 1;
+                return 1;
+            }
+            if (key == VK_NEXT) {
+                if (++g_7c656c > 1)
+                    g_7c656c = 0;
+                return 1;
+            }
+        }
+        if (g_PlayerState.player->flags & 4) {
+            if (key == VK_SPACE) {
+                QueueCommand(13, 0, 0, 0, 0);
+                return 1;
+            }
+            if (key >= 'A' && key <= 'Z') {
+                n = key - 'A';
+                if (n < NumMarks()) {
+                    mark = (OBJECT *)GetMark(n);
+                    if (mark && mark->side == g_PlayerState.player->side) {
+                        QueueCommand(13, 0, n + 1, 0, 0);
+                        return 1;
+                    }
+                }
+            }
+        }
+        if (g_Unknown9f3700 && g_Replay && key == VK_RETURN) {
+            Toggle9dda38();
+            return 1;
+        }
+        if (!g_9f2194 && key == VK_RETURN) {
+            Toggle9dda38();
+            return 1;
+        }
+    }
+    if (g_ShowHelp) {
+        if (key == VK_PRIOR) {
+            TurnHelpPage(0);
+            return 1;
+        }
+        if (key == VK_NEXT) {
+            TurnHelpPage(1);
+            return 1;
+        }
+    } else if (g_Unknown9f36cc & 2) {
+        if (key == VK_PRIOR) {
+            BriefingPage(-1);
+            return 1;
+        }
+        if (key == VK_NEXT) {
+            BriefingPage(1);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x463570: the commands of the keyboard and of the mouse buttons of the
+// frame. First the times that the keys and the buttons are held (3 for
+// each frame, at most 0xff and 0x1ff). Then the commands of the keys that
+// are released (flag 0x800000). Then, for each key event: the answer of
+// the question to the player, or the command of the key and a held second
+// key (key3), else the command of the key alone (flag 0x100: only with
+// control). Flag 1: not when the player crouches (OBJECT flag 4); flag
+// 0x40: only then.
+// Retail bug: the released keys read the flag 0x200 of the command of the
+// key's index and the time of the command's index (docs/RETAIL_BUGS.md).
+// near: retail keeps d in the frame and the bits in edi; the base of the
+// pointer of the first search loop is +4 in retail, +8 in ours.
+extern "C" void KeyCommands(int target)
+{
+    int ev;
+    int k;
+    int ask;
+    int shift;
+    int d;
+    int i, j;
+    unsigned int hi;
+    unsigned int flags;
+    int evflags;
+    unsigned char type;
+    unsigned int bits;
+    int t;
+
+    shift = g_PlayerState.player->flags & 4;
+    if (g_KeyFrame != g_Frame) {
+        d = (g_Frame - g_KeyFrame) * 3;
+        for (i = 0; i < 255; i++) {
+            if (g_KeyDown[i]) {
+                t = g_KeyTime[i] + d;
+                if (t > 0xff)
+                    t = 0xff;
+                g_KeyTime[i] = t;
+            } else {
+                g_KeyTime[i] = 0;
+            }
+        }
+        for (i = 0; i < 5; i++) {
+            bits = g_JoyState.bits[i];
+            for (j = 0; j < 5; j++) {
+                if (bits & (1 << j)) {
+                    t = g_MouseCount[i][j] + d;
+                    if (t > 0x1ff)
+                        t = 0x1ff;
+                    g_MouseCount[i][j] = t;
+                } else {
+                    g_MouseCount[i][j] = 0;
+                }
+            }
+        }
+        g_KeyFrame = g_Frame;
+    }
+    ask = g_Ask.active;
+    for (i = 0; i < 512; i++) {
+        if (((char *)g_CmdBuf)[i] && !g_KeyDown[i]) {
+            for (j = 0; j < 768; j++) {
+                if (g_KeyCmdDefs[j].key == i && (g_KeyCmdDefs[j].flags & 0x800000)) {
+                    if (g_KeyDown[0x10] || (g_KeyCmdDefs[i].flags & 0x200))
+                        hi = 0x80000000;
+                    else
+                        hi = 0;
+                    if (!ask)
+                        QueueCommand(g_KeyCmdDefs[j].id | hi, target, ask, g_KeyTime[j], ask);
+                    ((char *)g_CmdBuf)[i] = 0;
+                    break;
+                }
+            }
+        }
+    }
+    while ((ev = key_Any()) != 0) {
+        k = ev & 0xff;
+        ((char *)g_CmdBuf)[k] = 1;
+        if (!(((KEYEVENT *)&ev)->flags & 0x80))
+            g_KeyTime[k] = 3;
+        if (!g_Ask.active) {
+            if (OverlayKey(k))
+                goto next;
+            for (j = 0; j < 768; j++) {
+                flags = g_KeyCmdDefs[j].flags;
+                if ((flags & 1) && shift)
+                    continue;
+                if ((flags & 0x40) && !shift)
+                    continue;
+                if (flags & 0x800000)
+                    continue;
+                if (g_CmdFilter && g_KeyCmdDefs[j].type != g_CmdFilter)
+                    continue;
+                type = g_KeyCmdDefs[j].type;
+                if ((type == 8 || type == 12) && type != g_CmdFilter)
+                    continue;
+                if (g_KeyCmdDefs[j].key3 && !(flags & 4) && g_KeyDown[g_KeyCmdDefs[j].key3]
+                    && g_KeyCmdDefs[j].key == k) {
+                    QueueCommand(g_KeyCmdDefs[j].id, target, 0, g_KeyTime[k], 0);
+                    goto next;
+                }
+            }
+            evflags = *(int *)&((KEYEVENT *)&ev)->flags;
+            for (j = 0; j < 768; j++) {
+                flags = g_KeyCmdDefs[j].flags;
+                if ((flags & 1) && shift)
+                    continue;
+                if ((flags & 0x40) && !shift)
+                    continue;
+                if (flags & 0x800000)
+                    continue;
+                if (g_CmdFilter && g_KeyCmdDefs[j].type != g_CmdFilter)
+                    continue;
+                type = g_KeyCmdDefs[j].type;
+                if ((type == 8 || type == 12) && type != g_CmdFilter)
+                    continue;
+                if (!g_KeyCmdDefs[j].key3 && g_KeyCmdDefs[j].key == k && !(flags & 4)
+                    && (!(flags & 0x100) || (evflags & 0x800))) {
+                    if (g_KeyDown[0x10] || (g_KeyCmdDefs[j].flags & 0x200))
+                        hi = 0x80000000;
+                    else
+                        hi = 0;
+                    QueueCommand(g_KeyCmdDefs[j].id | hi, target, 0, g_KeyTime[k], 0);
+                    break;
+                }
+            }
+        } else {
+            Unknown4638e0(((KEYEVENT *)&ev)->ch, ev);
+        }
+next:
+        ;
     }
 }
 
