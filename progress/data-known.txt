@@ -85,9 +85,6 @@ dfbhd.exe	retail	1STPTARGETNAMEY
 dfbhd.exe	retail	4Team
 dfbhd.exe	retail	:Jan:January:Feb:February:Mar:March:Apr:April:May:May:Jun:June:Jul:July:Aug:August:Sep:September:Oct:October:Nov:November:Dec:December
 dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday
-dfbhd.exe	retail	:newarow1.tga
-dfbhd.exe	retail	<c80E0FF>%s:\r\n<cFFFFFF>
-dfbhd.exe	retail	<cFFFFFF>
 dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	AHZBACK
 dfbhd.exe	retail	AHZFRONT
@@ -95,8 +92,6 @@ dfbhd.exe	retail	AMMOCOUNTX
 dfbhd.exe	retail	AMMOCOUNTY
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Aidata
-dfbhd.exe	retail	Arial22.fnt
-dfbhd.exe	retail	Arials18.fnt
 dfbhd.exe	retail	Armory
 dfbhd.exe	retail	Attached
 dfbhd.exe	retail	BACKUP_DIR
@@ -133,7 +128,6 @@ dfbhd.exe	retail	Cannot UNBAN the host player.
 dfbhd.exe	retail	ChangeTeam
 dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Client halted parsing at line %d\n
-dfbhd.exe	retail	ClientNetIcon
 dfbhd.exe	retail	Concave
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
@@ -154,7 +148,6 @@ dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
 dfbhd.exe	retail	Ending MN2 Parse\n
-dfbhd.exe	retail	Error while loading mission file!
 dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
 dfbhd.exe	retail	Expected '{' got '%c' at line %d\n
 dfbhd.exe	retail	FACEANIM_AGGRESSIVE
@@ -176,10 +169,7 @@ dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
 dfbhd.exe	retail	FastRope
-dfbhd.exe	retail	Fatal error loading particle definitions.
 dfbhd.exe	retail	G# too big
-dfbhd.exe	retail	GAMEMUS.BIN
-dfbhd.exe	retail	GAMEMUS.SBF
 dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
@@ -290,47 +280,18 @@ dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	LETTERBOX
-dfbhd.exe	retail	LTGT_AD
-dfbhd.exe	retail	LTGT_COOP
-dfbhd.exe	retail	LTGT_CTF
-dfbhd.exe	retail	LTGT_DM
-dfbhd.exe	retail	LTGT_FB
-dfbhd.exe	retail	LTGT_KOTH
-dfbhd.exe	retail	LTGT_SD
-dfbhd.exe	retail	LTGT_TDM
-dfbhd.exe	retail	LTGT_TKOTH
-dfbhd.exe	retail	LT_ARMORY
-dfbhd.exe	retail	LT_Continue
-dfbhd.exe	retail	LT_EWEAPS
-dfbhd.exe	retail	LT_MAPLEGEND
-dfbhd.exe	retail	LT_MEDICS
-dfbhd.exe	retail	LT_PRIMARY_AD
-dfbhd.exe	retail	LT_PRIMARY_COOP
-dfbhd.exe	retail	LT_PRIMARY_CTF
-dfbhd.exe	retail	LT_PRIMARY_DM
-dfbhd.exe	retail	LT_PRIMARY_FB
-dfbhd.exe	retail	LT_PRIMARY_KOTH
-dfbhd.exe	retail	LT_PRIMARY_SD
-dfbhd.exe	retail	LT_PRIMARY_TDM
-dfbhd.exe	retail	LT_PRIMARY_TKOTH
-dfbhd.exe	retail	LT_PSPS
-dfbhd.exe	retail	LT_SERVERMSG
 dfbhd.exe	retail	Landable
 dfbhd.exe	retail	LeaveCorpse
 dfbhd.exe	retail	Letterbox
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linear
 dfbhd.exe	retail	Linked
-dfbhd.exe	retail	LoadingText
-dfbhd.exe	retail	Loadscrn
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MemMgr Base
-dfbhd.exe	retail	Message from Game Server
 dfbhd.exe	retail	Missile
 dfbhd.exe	retail	Missing ENDIF
 dfbhd.exe	retail	Missing Parameter
-dfbhd.exe	retail	Mission is too large
 dfbhd.exe	retail	Move Camera
 dfbhd.exe	retail	Movecb
 dfbhd.exe	retail	NearAtMax
@@ -395,7 +356,6 @@ dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	ROTOR_BLADE
 dfbhd.exe	retail	Reflect
 dfbhd.exe	retail	Relative
-dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
 dfbhd.exe	retail	SSAudio1
@@ -412,7 +372,6 @@ dfbhd.exe	retail	SSLFootOBJ
 dfbhd.exe	retail	SSNightDead
 dfbhd.exe	retail	SSRFootGND
 dfbhd.exe	retail	SSRFootOBJ
-dfbhd.exe	retail	START_MISSION
 dfbhd.exe	retail	STRCLI01
 dfbhd.exe	retail	STRCND01
 dfbhd.exe	retail	STRCND02
@@ -464,14 +423,6 @@ dfbhd.exe	retail	STRCND_SSKB1
 dfbhd.exe	retail	STRCND_SSKBX
 dfbhd.exe	retail	STRCND_YRSSKB1
 dfbhd.exe	retail	STRCND_YRSSKBX
-dfbhd.exe	retail	STRLTEXT1
-dfbhd.exe	retail	STRLTEXT2
-dfbhd.exe	retail	STRLTEXT3
-dfbhd.exe	retail	STRLTEXT4
-dfbhd.exe	retail	STRLTEXT5
-dfbhd.exe	retail	STRLTEXT6
-dfbhd.exe	retail	STRLTEXT8
-dfbhd.exe	retail	STRLTEXT9
 dfbhd.exe	retail	STRMISC_ENTERCMD
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_BRIEF
 dfbhd.exe	retail	STRMISC_FRIENDLYTAGS_FULL
@@ -487,7 +438,6 @@ dfbhd.exe	retail	STRMISC_TALKRED
 dfbhd.exe	retail	STRMISC_TALKTEAM
 dfbhd.exe	retail	STRMISC_VERBOSE_OFF
 dfbhd.exe	retail	STRMISC_VERBOSE_ON
-dfbhd.exe	retail	STROVER_WNDTITLE_LOADOUT
 dfbhd.exe	retail	STRSRV01
 dfbhd.exe	retail	STRSRV02
 dfbhd.exe	retail	STRSRV03
@@ -510,7 +460,6 @@ dfbhd.exe	retail	Save Scores: On
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
-dfbhd.exe	retail	Sniper_Start()\n
 dfbhd.exe	retail	SpawnPoint
 dfbhd.exe	retail	SquadSSN
 dfbhd.exe	retail	SquadWho
@@ -529,9 +478,6 @@ dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
 dfbhd.exe	retail	Train
-dfbhd.exe	retail	Unable to load mission file "%s"!
-dfbhd.exe	retail	Unable to load mission file!
-dfbhd.exe	retail	Unable to load powerup.def
 dfbhd.exe	retail	Unbanned Player #%ld "%s".
 dfbhd.exe	retail	Unexpected AND
 dfbhd.exe	retail	Unexpected ENDIF
@@ -555,24 +501,17 @@ dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	V# too big
 dfbhd.exe	retail	VERSION %ld\r\n
-dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
 dfbhd.exe	retail	ai_function
 dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
-dfbhd.exe	retail	ammo.def
 dfbhd.exe	retail	ammo_advancedrocket
 dfbhd.exe	retail	ammo_closeattack
 dfbhd.exe	retail	ammo_easyrocket
 dfbhd.exe	retail	ammo_marker3
-dfbhd.exe	retail	ammoclass
-dfbhd.exe	retail	ammoclass_max_carry
 dfbhd.exe	retail	anim_def
-dfbhd.exe	retail	animcal
 dfbhd.exe	retail	armor
-dfbhd.exe	retail	attachtextid
-dfbhd.exe	retail	attack_anim
 dfbhd.exe	retail	attrib:
 dfbhd.exe	retail	aux_parts
 dfbhd.exe	retail	bad allocation
@@ -580,52 +519,30 @@ dfbhd.exe	retail	banadeb
 dfbhd.exe	retail	basealphavalue
 dfbhd.exe	retail	basetime
 dfbhd.exe	retail	begin
-dfbhd.exe	retail	border.tga
-dfbhd.exe	retail	boxtile.tga
 dfbhd.exe	retail	building
 dfbhd.exe	retail	cactdeb
 dfbhd.exe	retail	cargopos
-dfbhd.exe	retail	category
-dfbhd.exe	retail	category out of range, reset to zero
 dfbhd.exe	retail	cblsdeb
-dfbhd.exe	retail	cdfvnew.lwf
-dfbhd.exe	retail	classrounds
-dfbhd.exe	retail	clipsize
-dfbhd.exe	retail	clipslot
 dfbhd.exe	retail	comdlg32.dll
-dfbhd.exe	retail	could not find file
-dfbhd.exe	retail	crosshair
 dfbhd.exe	retail	deathfx
 dfbhd.exe	retail	deathtime
 dfbhd.exe	retail	debris_scale
 dfbhd.exe	retail	decoration
 dfbhd.exe	retail	default_aip
 dfbhd.exe	retail	destroy_timing
-dfbhd.exe	retail	dfvgame.lwf
 dfbhd.exe	retail	disk_function
 dfbhd.exe	retail	door_dir
 dfbhd.exe	retail	door_type
 dfbhd.exe	retail	effect
-dfbhd.exe	retail	error_hip
-dfbhd.exe	retail	error_up
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fire_timer
 dfbhd.exe	retail	first_door
 dfbhd.exe	retail	foliagedebris
-dfbhd.exe	retail	gfx already loaded
-dfbhd.exe	retail	gfx1_sa
-dfbhd.exe	retail	gfx1_sb
-dfbhd.exe	retail	gfx1a
-dfbhd.exe	retail	gfx1b
-dfbhd.exe	retail	gfxhands
 dfbhd.exe	retail	graphicenemy
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	health
 dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
-dfbhd.exe	retail	hudclipgfx
-dfbhd.exe	retail	hudicon
-dfbhd.exe	retail	hudrndgfx
 dfbhd.exe	retail	husk_sub_part_types
 dfbhd.exe	retail	husk_sub_parts
 dfbhd.exe	retail	husk_swap_at
@@ -649,11 +566,9 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
 dfbhd.exe	retail	input_function
 dfbhd.exe	retail	interrupt_sound_id
 dfbhd.exe	retail	interrupt_sound_id2
-dfbhd.exe	retail	invalid action
 dfbhd.exe	retail	launchups_closeattack
 dfbhd.exe	retail	launchups_marker3
 dfbhd.exe	retail	launchups_rocket
-dfbhd.exe	retail	launchuserpoint
 dfbhd.exe	retail	ldo_artillery
 dfbhd.exe	retail	ldo_cannon
 dfbhd.exe	retail	ldo_efamsempty
@@ -662,34 +577,23 @@ dfbhd.exe	retail	ldo_hellfire
 dfbhd.exe	retail	ldo_hydra
 dfbhd.exe	retail	ldo_stinger
 dfbhd.exe	retail	lehcpzE
-dfbhd.exe	retail	load failed
-dfbhd.exe	retail	loadout_menu_icon
 dfbhd.exe	retail	mapcoords
 dfbhd.exe	retail	marker
 dfbhd.exe	retail	max_angle
 dfbhd.exe	retail	max_attack_dist
 dfbhd.exe	retail	max_engagement_dist
 dfbhd.exe	retail	mcia0HC
-dfbhd.exe	retail	medmssn.bin
 dfbhd.exe	retail	min_engagement_dist
-dfbhd.exe	retail	missing end with action
-dfbhd.exe	retail	missing end with weapon "name"
 dfbhd.exe	retail	missing locale facet
-dfbhd.exe	retail	monogram.tga
 dfbhd.exe	retail	move_function
 dfbhd.exe	retail	mrshdeb
 dfbhd.exe	retail	music
-dfbhd.exe	retail	need more space in table
-dfbhd.exe	retail	neticon1.tga
-dfbhd.exe	retail	newarow1.tga
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	no menu
-dfbhd.exe	retail	nocheckdepth
 dfbhd.exe	retail	novaworld.net
 dfbhd.exe	retail	num_doors
 dfbhd.exe	retail	object
 dfbhd.exe	retail	open_rate
-dfbhd.exe	retail	overlays
 dfbhd.exe	retail	palmdeb
 dfbhd.exe	retail	particle pool
 dfbhd.exe	retail	particle wrap
@@ -702,7 +606,6 @@ dfbhd.exe	retail	particlespawn
 dfbhd.exe	retail	person
 dfbhd.exe	retail	phrase_set
 dfbhd.exe	retail	pinedeb
-dfbhd.exe	retail	powerup.def
 dfbhd.exe	retail	powerupdef
 dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	primary_weapon
@@ -711,30 +614,18 @@ dfbhd.exe	retail	ptl\\*.ptl
 dfbhd.exe	retail	ptl\\*.ptu
 dfbhd.exe	retail	radarsig
 dfbhd.exe	retail	random_size
-dfbhd.exe	retail	rank out of range, reset to zero
 dfbhd.exe	retail	render_function
-dfbhd.exe	retail	renderfov
 dfbhd.exe	retail	result
 dfbhd.exe	retail	reverb
 dfbhd.exe	retail	roomtkpos
 dfbhd.exe	retail	roomtktxtpos
 dfbhd.exe	retail	rotor_parts
-dfbhd.exe	retail	round_type
-dfbhd.exe	retail	run_anim
-dfbhd.exe	retail	scope_max_mag
-dfbhd.exe	retail	scope_max_zero
 dfbhd.exe	retail	score
 dfbhd.exe	retail	scrbdeb
 dfbhd.exe	retail	seatbelt
 dfbhd.exe	retail	shadow
-dfbhd.exe	retail	sights
-dfbhd.exe	retail	slide
 dfbhd.exe	retail	sounddeath
-dfbhd.exe	retail	soundfireloop
-dfbhd.exe	retail	soundhead
 dfbhd.exe	retail	soundloop
-dfbhd.exe	retail	soundtrailoff
-dfbhd.exe	retail	special_hold
 dfbhd.exe	retail	spindeb
 dfbhd.exe	retail	sqb_distance
 dfbhd.exe	retail	sqb_error
@@ -742,25 +633,14 @@ dfbhd.exe	retail	sqb_rate
 dfbhd.exe	retail	stancecolor_bad
 dfbhd.exe	retail	stancecolor_good
 dfbhd.exe	retail	stancecolor_middle
-dfbhd.exe	retail	startrounds
 dfbhd.exe	retail	startup
-dfbhd.exe	retail	statid
-dfbhd.exe	retail	targetpitchmax
-dfbhd.exe	retail	targetpitchmin
-dfbhd.exe	retail	targetyawrange
 dfbhd.exe	retail	textid
 dfbhd.exe	retail	ticks
-dfbhd.exe	retail	too few params
 dfbhd.exe	retail	unit_type
-dfbhd.exe	retail	unknown
-dfbhd.exe	retail	unknown round
-dfbhd.exe	retail	unrecognized ammo class
-dfbhd.exe	retail	unrecognized character type
 dfbhd.exe	retail	ups_pfx
 dfbhd.exe	retail	vehicle
 dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	retail	virtualdisplay
-dfbhd.exe	retail	weapon didn't have an end
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mcia0\rC
+dfbhd.exe	ours	hevc 3E

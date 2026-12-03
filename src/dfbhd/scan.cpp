@@ -864,3 +864,397 @@ int VisibleParts2(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h)
     return 1;
 }
 
+
+extern "C" void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out); // 0x560160
+
+#pragma warning(disable: 4035)
+// The dot product of two 16.16 vectors (one 64-bit sum), as sight.cpp.
+inline int ScanDotV16(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+// A row of a 2.22 matrix by a vector, rounded (as sight.cpp).
+inline int ScanDotV22R(int *m, VECTOR *v)
+{
+    __asm {
+        mov esi, m
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+
+// a * b / c with a 64-bit product.
+inline int ScanMulDiv(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+#pragma warning(default: 4035)
+
+// The length of a vector (fild, fsqrt, fistp in the FPU), as script.h.
+inline int ScanLength3(int x, int y, int z)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        fild z
+        fmul st, st(0)
+        faddp st(1), st
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+// A convex hull of a part of a mesh (0x60 bytes): its planes (nx, ny, nz,
+// d) bound the solid space.
+struct SCANHULL {
+    int kind;                                   // +0x00, 1: solid
+    char unknown04[0x48 - 0x04];
+    int numplanes;                              // +0x48
+    int *planes;                                // +0x4c
+    char unknown50[0x60 - 0x50];
+};
+
+// A field of a structure at its offset.
+#define SCANF(p, T, off) (*(T *)((char *)(p) + (off)))
+
+// The test of the segment s0..s1 (in the space of a part) against the
+// hulls of the part: the segment is cut by the planes of each solid hull;
+// a hull that holds a part of it gives the point where the line enters it
+// (hit) and sets found.
+#define SCAN_HULLS(nhulls, hulls)                                             \
+    for (h = 0, hull = (hulls); h < (nhulls); h++, hull++) {                  \
+        if (hull->kind != 1)                                                  \
+            continue;                                                         \
+        c1 = s1;                                                              \
+        c0 = s0;                                                              \
+        for (k = 0, pl = hull->planes; k < hull->numplanes; k++, pl += 4) {   \
+            if (!pl)                                                          \
+                continue;                                                     \
+            d0 = ScanDotV16((VECTOR *)pl, &c0) + pl[3] - ray->unknown40;      \
+            d1 = ScanDotV16((VECTOR *)pl, &c1) + pl[3] - ray->unknown40;      \
+            if (d0 < 1) {                                                     \
+                if (d1 < 1)                                                   \
+                    continue;                                                 \
+            } else if (d1 > 0)                                                \
+                goto nexthull;                                                \
+            e0 = abs(d0 + ray->unknown40);                                    \
+            e1 = abs(d1 + ray->unknown40) + e0;                               \
+            if (!e1)                                                          \
+                e1 = 1;                                                       \
+            if (d0 + ray->unknown40 < 0) {                                    \
+                c1.x = ScanMulDiv(c1.x - c0.x, e0, e1) + c0.x;                \
+                c1.y = ScanMulDiv(c1.y - c0.y, e0, e1) + c0.y;                \
+                c1.z = ScanMulDiv(c1.z - c0.z, e0, e1) + c0.z;                \
+            } else {                                                          \
+                c0.x += ScanMulDiv(c1.x - c0.x, e0, e1);                      \
+                c0.y += ScanMulDiv(c1.y - c0.y, e0, e1);                      \
+                c0.z += ScanMulDiv(c1.z - c0.z, e0, e1);                      \
+            }                                                                 \
+        }                                                                     \
+        found = 1;                                                            \
+        hit = c0;                                                             \
+    nexthull:;                                                                \
+    }
+
+// The end of the line at the hit t of the object i (when flags or the
+// object counts), its box and its length.
+#define SCAN_HIT(o, i)                                                        \
+    if (!((o)->flags & 0x80000000) && !((o)->flags & 8) || flags) {           \
+        ray->t = t;                                                           \
+        ray->hit = 1;                                                         \
+        ray->index = (i);                                                     \
+    } else {                                                                  \
+        ray->hit = 0;                                                         \
+        ray->t = ray->len;                                                    \
+        ray->index = 0;                                                       \
+    }                                                                         \
+    clear = 0;                                                                \
+    ray->end.x = FixedMul(t, ray->dir.x) + ray->start.x;                      \
+    ray->end.y = FixedMul(t, ray->dir.y) + ray->start.y;                      \
+    ray->end.z = FixedMul(t, ray->dir.z) + ray->start.z;                      \
+    if (ray->start.x < ray->end.x) {                                          \
+        ray->min.x = ray->start.x;                                            \
+        ray->max.x = ray->end.x;                                              \
+    } else {                                                                  \
+        ray->min.x = ray->end.x;                                              \
+        ray->max.x = ray->start.x;                                            \
+    }                                                                         \
+    if (ray->start.y < ray->end.y) {                                          \
+        ray->min.y = ray->start.y;                                            \
+        ray->max.y = ray->end.y;                                              \
+    } else {                                                                  \
+        ray->min.y = ray->end.y;                                              \
+        ray->max.y = ray->start.y;                                            \
+    }                                                                         \
+    if (ray->start.z < ray->end.z) {                                          \
+        ray->min.z = ray->start.z;                                            \
+        ray->max.z = ray->end.z;                                              \
+    } else {                                                                  \
+        ray->min.z = ray->end.z;                                              \
+        ray->max.z = ray->start.z;                                            \
+    }                                                                         \
+    ray->len = ScanLength3(ray->end.x - ray->start.x, ray->end.y - ray->start.y, \
+                           ray->end.z - ray->start.z);                        \
+    ray->t = ray->len;
+
+// near: written from the code; the registers and the stack slots.
+// 0x4c42d0: the line ray against the hulls of the parts of the objects
+// (the soldiers of category 3 by their place): each object that the line
+// hits cuts the line there. Objects with the flags 0x80000000 or 8 count
+// as a hit only with flags. 1 when nothing blocks the line, else 0.
+int RayObjectsEx(OBJECT *objs, int count, HITRAY *ray, int flags)
+{
+    int clear;
+    int i;
+    int r;
+    int t;
+    int ax, ay, az;
+    int dist;
+    int found;
+    int p;
+    int h;
+    int k;
+    int d0, d1;
+    int e0, e1;
+    int *pl;
+    int *box;
+    OBJECT *o;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *mats;
+    SCANHULL *hull;
+    VECTOR d;
+    VECTOR a, b;
+    VECTOR s0, s1;
+    VECTOR c0, c1;
+    VECTOR hit;
+    MATRIX inv;
+
+    ray->t = ray->len;
+    clear = 1;
+    ray->hit = 0;
+    for (i = 0, o = objs; i < count; i++, o++) {
+        if (!o->def || (o->flags & 2) || !o->radius)
+            continue;
+        if ((o->flags & 0x80000000) && !flags)
+            continue;
+        r = o->radius + ray->unknown40;
+        if (ray->min.x > o->pos.x + r || o->pos.x - r > ray->max.x)
+            continue;
+        if (ray->min.y > o->pos.y + r || o->pos.y - r > ray->max.y)
+            continue;
+        if (ray->min.z > o->pos.z + r || o->pos.z - r > ray->max.z)
+            continue;
+        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+            continue;
+        d.x = o->pos.x - ray->start.x;
+        d.y = o->pos.y - ray->start.y;
+        d.z = o->pos.z - ray->start.z;
+        t = ScanDotV16(&d, &ray->dir);
+        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x)) > r)
+            continue;
+        if ((ay = abs(ray->start.y + FixedMul(t, ray->dir.y) - o->pos.y)) > r)
+            continue;
+        if ((az = abs(ray->start.z + FixedMul(t, ray->dir.z) - o->pos.z)) > r)
+            continue;
+        if ((int)sqrt((double)ax * ax + (double)ay * ay + (double)az * az) > r)
+            continue;
+        if (o->def->category == 3) {
+            if (ray->from->side == o->side) {
+                dist = ScanLength3(d.x, d.y, d.z);
+                if (dist < 0x30000)
+                    continue;
+                ray->end = o->pos;
+            }
+        } else {
+            if (!(o->flags & 8) || (model = (MODEL *)o->unknown2c) == 0)
+                if ((model = o->model) == 0)
+                    continue;
+            mesh = model->mesh;
+            if (!mesh || !SCANF(mesh, int, 0x60) || !SCANF(mesh, int, 0x58))
+                continue;
+            mats = model->matrix(mesh, o, 0);
+            if (!mats)
+                continue;
+            found = 0;
+            box = (int *)((char *)mesh->parts + 0x44);
+            for (p = 0; p < mesh->numparts; p++, mats++, box += 0x20) {
+                if (mats->m[15] & 1)
+                    continue;
+                InvertMatrix(mats, &inv);
+                a.x = inv.m[3] + ray->start.x;
+                a.y = ray->start.y + inv.m[7];
+                a.z = ray->start.z + inv.m[11];
+                s0.x = ScanDotV22R(&inv.m[0], &a);
+                s0.y = ScanDotV22R(&inv.m[4], &a);
+                s0.z = ScanDotV22R(&inv.m[8], &a);
+                b.x = ray->end.x + inv.m[3];
+                b.y = ray->end.y + inv.m[7];
+                b.z = ray->end.z + inv.m[11];
+                s1.x = ScanDotV22R(&inv.m[0], &b);
+                s1.y = ScanDotV22R(&inv.m[4], &b);
+                s1.z = ScanDotV22R(&inv.m[8], &b);
+                if ((box[-1] > s0.x && box[-1] > s1.x) || (s0.x > box[0] && s1.x > box[0])
+                    || (box[1] > s0.y && box[1] > s1.y) || (s0.y > box[2] && s1.y > box[2])
+                    || (box[3] > s0.z && box[3] > s1.z) || (s0.z > box[4] && s1.z > box[4]))
+                    continue;
+                SCAN_HULLS(box[-10], (SCANHULL *)box[-9])
+                if (found)
+                    TransformPoint(mats, &hit, &ray->end);
+            }
+            if (!found)
+                continue;
+        }
+        SCAN_HIT(o, i)
+    }
+    return clear;
+}
+
+// near: written from the code; the registers and the stack slots.
+// 0x4c4c00: the same test against the hulls of the parts of the objects
+// that have the flag 0x40000000 (not of category 1), without the boxes of
+// the parts.
+int RayParts(OBJECT *objs, int count, HITRAY *ray, int flags)
+{
+    int clear;
+    int i;
+    int r;
+    int t;
+    int ax, ay, az;
+    int dist;
+    int found;
+    int p;
+    int h;
+    int k;
+    int d0, d1;
+    int e0, e1;
+    int *pl;
+    int *part;
+    OBJECT *o;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *mats;
+    SCANHULL *hull;
+    VECTOR d;
+    VECTOR a, b;
+    VECTOR s0, s1;
+    VECTOR c0, c1;
+    VECTOR hit;
+    MATRIX inv;
+
+    ray->t = ray->len;
+    clear = 1;
+    ray->hit = 0;
+    for (i = 0, o = objs; i < count; i++, o++) {
+        if (!o->def || (o->flags & 2) || !o->radius)
+            continue;
+        if ((o->flags & 0x80000000) && !flags)
+            continue;
+        if (o->def->category == 1 || !(o->flags & 0x40000000))
+            continue;
+        r = ray->unknown40 + o->radius;
+        if (ray->min.x > o->pos.x + r || o->pos.x - r > ray->max.x)
+            continue;
+        if (ray->min.y > o->pos.y + r || o->pos.y - r > ray->max.y)
+            continue;
+        if (ray->min.z > r + o->pos.z || o->pos.z - r > ray->max.z)
+            continue;
+        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+            continue;
+        d.x = o->pos.x - ray->start.x;
+        d.y = o->pos.y - ray->start.y;
+        d.z = o->pos.z - ray->start.z;
+        t = ScanDotV16(&d, &ray->dir);
+        if ((ax = abs(FixedMul(t, ray->dir.x) + ray->start.x - o->pos.x)) > r)
+            continue;
+        if ((ay = abs(FixedMul(t, ray->dir.y) + ray->start.y - o->pos.y)) > r)
+            continue;
+        if ((az = abs(FixedMul(t, ray->dir.z) + ray->start.z - o->pos.z)) > r)
+            continue;
+        if ((int)sqrt((double)ax * ax + (double)ay * ay + (double)az * az) > r)
+            continue;
+        if (o->def->category == 3) {
+            if (ray->from->side == o->side) {
+                dist = ScanLength3(d.x, d.y, d.z);
+                if (dist < 0x30000)
+                    continue;
+                ray->end = o->pos;
+            }
+        } else {
+            if (!(o->flags & 8) || (model = (MODEL *)o->unknown2c) == 0)
+                if ((model = o->model) == 0)
+                    continue;
+            mesh = model->mesh;
+            if (!mesh || !SCANF(mesh, int, 0x60) || !SCANF(mesh, int, 0x58))
+                continue;
+            mats = model->matrix(mesh, o, 0);
+            if (!mats)
+                continue;
+            found = 0;
+            part = (int *)((char *)mesh->parts + 0x1c);
+            for (p = 0; p < mesh->numparts; p++, mats++, part += 0x20) {
+                if (mats->m[15] & 1)
+                    continue;
+                InvertMatrix(mats, &inv);
+                a.x = inv.m[3] + ray->start.x;
+                a.y = inv.m[7] + ray->start.y;
+                a.z = inv.m[11] + ray->start.z;
+                s0.x = ScanDotV22R(&inv.m[0], &a);
+                s0.y = ScanDotV22R(&inv.m[4], &a);
+                s0.z = ScanDotV22R(&inv.m[8], &a);
+                b.x = ray->end.x + inv.m[3];
+                b.y = ray->end.y + inv.m[7];
+                b.z = ray->end.z + inv.m[11];
+                s1.x = ScanDotV22R(&inv.m[0], &b);
+                s1.y = ScanDotV22R(&inv.m[4], &b);
+                s1.z = ScanDotV22R(&inv.m[8], &b);
+                SCAN_HULLS(part[0], (SCANHULL *)part[1])
+                if (found)
+                    TransformPoint(mats, &hit, &ray->end);
+            }
+            if (!found)
+                continue;
+        }
+        SCAN_HIT(o, i)
+    }
+    return clear;
+}

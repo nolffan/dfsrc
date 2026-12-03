@@ -430,7 +430,7 @@ public:
     virtual void RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip); // +0x1c, 0x556540
     virtual void RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip); // +0x20, 0x556220
     virtual void Draw(int pass);                                 // +0x24
-    virtual void Vf28();
+    virtual void Vf28(int pass, unsigned short *idx, int n);     // +0x28, 0x554960, draws the particles idx
     virtual short Depths(class PtlArray *out, int stride, int start); // +0x2c, 0x555500
     virtual void Vf30();
     virtual void Vf34();

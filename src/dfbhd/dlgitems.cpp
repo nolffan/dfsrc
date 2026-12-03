@@ -1269,7 +1269,7 @@ int MakeRay(SQUIBRAY *ray, VECTOR *a, VECTOR *b, int h);          // 0x468cb0 (m
 int Unknown543350(VECTOR *a, VECTOR *b, VECTOR *out);        // 0x543350 (tiles.cpp)
 int GroundHeight(int x, int y);                              // 0x5409a0 (polytrnmp.cpp)
 int RayWater(SQUIBRAY *ray);                                      // 0x41a690 (sight.cpp)
-int Unknown4c42d0(OBJECT *objs, int n, SQUIBRAY *ray, int flag);  // 0x4c42d0 (scan.cpp)
+int RayObjectsEx(OBJECT *objs, int n, SQUIBRAY *ray, int flag);  // 0x4c42d0 (scan.cpp)
 int TerrainTypeAt(int x, int y);                             // 0x5406c0 (polytrnmp.cpp)
 int RoundDamage(OBJECT *r, OBJECT *obj, HITRAY2 *hit);       // 0x4907e0 (rounds.cpp)
 int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
@@ -1387,19 +1387,19 @@ void SquibMove(OBJECT *obj)
             kind = 4;
             SQUIB_HIT(hit, ray);
         }
-        if (!Unknown4c42d0(g_Objects, g_NumObjects, &ray, 1) && ray.t <= best) {
+        if (!RayObjectsEx(g_Objects, g_NumObjects, &ray, 1) && ray.t <= best) {
             best = ray.t;
             kind = 3;
             facekind = ray.facekind;
             SQUIB_HIT(hit, ray);
         }
-        if (!Unknown4c42d0(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
+        if (!RayObjectsEx(g_Objects2, g_NumObjects2, &ray, 1) && ray.t < best) {
             best = ray.t;
             kind = 1;
             facekind = ray.facekind;
             SQUIB_HIT(hit, ray);
         }
-        if (!Unknown4c42d0(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
+        if (!RayObjectsEx(g_ObjectsB, g_NumObjectsB, &ray, 1) && ray.t < best) {
             best = ray.t;
             kind = 2;
             facekind = ray.facekind;

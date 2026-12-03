@@ -14,6 +14,7 @@
 #include "client.h"
 #include "sound.h"
 #include "particle.h"
+#include "ptldraw.h"
 #include "sky.h"
 // nlib.h for HEAP (g_PtlHeap). Its mem_HeapRealloc has three arguments,
 // that of particle.h has four: the name of the nlib.h one is changed here.
@@ -188,15 +189,17 @@ public:
     void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x5592a0
     int Vf08();                                                  // 0x5594c0
     int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // 0x5594d0
+    void Move(float dt);                                         // 0x559740
+    void Vf28(int pass, unsigned short *idx, int n);             // 0x55aad0
 };
 
-class _PtlEmitterB : public _PtlEmitter {
+// The second emitter: the first one with another draw (its vtable has the
+// functions of _PtlEmitterA in the other slots).
+class _PtlEmitterB : public _PtlEmitterA {
 public:
-    char unknown14c[0x19c - 0x14c];
-
-    _PtlEmitterB(int a, _ParticleManager *m) : _PtlEmitter(a, m) {}
+    _PtlEmitterB(int a, _ParticleManager *m) : _PtlEmitterA(a, m) {}
     ~_PtlEmitterB();                                             // 0x55b3b0
-    void Start(PTLSPAWN *s, _ParticleEffect *e);                 // 0x55b3c0
+    void Vf28(int pass, unsigned short *idx, int n);             // 0x55b3c0
 };
 
 _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a);
@@ -313,6 +316,444 @@ int _PtlEmitterA::Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int 
     return 0;
 }
 
+extern D3DXVECTOR3 g_PtlAxis;                                // 0xe91b18 (particle.cpp)
+void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force);  // 0x526780 (render.cpp)
+extern "C" void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength); // 0x526d20 (render.cpp)
+// A test of the path of a particle against the world: a folded function
+// that returns 0 (0x44dbe0).
+extern "C" int Unknown44dbe0(D3DXVECTOR3 *from, D3DXVECTOR3 *to, D3DXVECTOR3 *normal,
+                             D3DXVECTOR3 *hit, int a, int *material);
+
+// A field of a particle at its offset.
+#define PF(p, T, off) (*(T *)((char *)(p) + (off)))
+
+// 0x559740: moves the particles of the first emitter by dt ("move" 1: the
+// gravity down; 2: the gravity to the emitter), with the test of the
+// world (the flags of the definition: 0x8000 the particle dies, 0x2000 it
+// bounces with the sound of the material, 0x4000 it slides), the wind,
+// the pushes of the render items, the two angles of the particle, the
+// turn of the particles around the axis of the definition, and the
+// motion of the emitter; then the bounds of the particles.
+// near: retail calls the D3DXVECTOR3 operators that it does not inline
+// (0x55bd70..0x55bf10, 0x5536a0, 0x5561f0); the slide keeps the result of
+// w + n * k in no place (docs/RETAIL_BUGS.md).
+void _PtlEmitterA::Move(float dt)
+{
+    char *d;
+    char *p;
+    float *ext;
+    float *e;
+    unsigned int flags;
+    unsigned int move;
+    int force;
+    int items;
+    int coll;
+    int spin;
+    int follow;
+    int i;
+    int mat;
+    int strength;
+    float len;
+    float speed;
+    float k;
+    float f;
+    float d1, d2;
+    D3DXVECTOR3 dpos;
+    D3DXVECTOR3 r;
+    D3DXVECTOR3 w;
+    D3DXVECTOR3 refl;
+    D3DXVECTOR3 a, b, c;
+    D3DXVECTOR3 rel;
+    VECTOR ip, iv;
+    D3DXQUATERNION q;
+    D3DXMATRIX mr, mt;
+
+    d = (char *)unknown04;
+    unknownd4.z = 1e15f;
+    unknownd4.y = 1e15f;
+    unknownd4.x = 1e15f;
+    unknowne0.z = -1e15f;
+    unknowne0.y = -1e15f;
+    unknowne0.x = -1e15f;
+    PF(this, D3DXVECTOR3, 0x150) = D3DXVECTOR3(0.0f, 0.0f, 0.0f);
+    if (PF(d, int, 0x8c) & 0x400)
+        PF(this, D3DXVECTOR3, 0x150) = g_PtlAxis;
+    flags = PF(d, unsigned int, 0x8c);
+    force = flags & 0x1000;
+    items = flags & 0x800 | force;
+    coll = (flags & 0x8000) != 0;
+    if (flags & 0x2000)
+        coll |= 2;
+    if (flags & 0x4000)
+        coll |= 4;
+    move = PF(d, unsigned int, 0x90);
+    dpos.x = pos.x - PF(this, float, 0x24);
+    spin = move & 4;
+    follow = flags & 0x80000;
+    dpos.y = pos.y - PF(this, float, 0x28);
+    dpos.z = pos.z - PF(this, float, 0x2c);
+    if (move & 1) {
+        p = (char *)buf;
+        ext = (float *)unknown14c;
+        for (i = 0; i < unknownf8; i++) {
+            if (coll) {
+                static PTLDVEC to, normal, hit;
+
+                *(D3DXVECTOR3 *)&to = PF(p, D3DXVECTOR3, 0x18);
+                *(D3DXVECTOR3 *)&to += PF(p, D3DXVECTOR3, 0x24) * dt;
+                mat = 0;
+                if (Unknown44dbe0(&PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&to,
+                                  (D3DXVECTOR3 *)&normal, (D3DXVECTOR3 *)&hit,
+                                  *(int *)unknown10, &mat)) {
+                    if ((coll & 1) && (PF(p, int, 0x10) = 0, unknownf0)) {
+                        if (PF(unknown04, char, 0x8c) & 0x10)
+                            *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+                        if (unknownf0 && unknown0c) {
+                            e = (float *)(unknown14c + i * unknownfc);
+                            a = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+                            b = D3DXVECTOR3(normal.x, 0.0f, normal.z);
+                            c = D3DXVECTOR3(normal.x, normal.y, 0.0f);
+                            D3DXVec3Normalize(&b, &b);
+                            D3DXVec3Normalize(&c, &c);
+                            d1 = D3DXVec3Dot(&a, &b);
+                            d2 = D3DXVec3Dot(&b, (D3DXVECTOR3 *)&normal);
+                            e[0] = (float)acos(d1) * 57.29578f;
+                            e[2] = (float)acos(d2) * 57.29578f;
+                            PF(p, float, 0x3c) = 0.0f;
+                            PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
+                        }
+                    }
+                    if (coll & 2) {
+                        r = *(D3DXVECTOR3 *)&hit - PF(p, D3DXVECTOR3, 0x18);
+                        len = D3DXVec3Length(&r);
+                        speed = D3DXVec3Length(&PF(p, D3DXVECTOR3, 0x24));
+                        r *= 1.0f / len;
+                        k = -(r.y * normal.y) + -(r.z * normal.z) + -(r.x * normal.x);
+                        refl = D3DXVECTOR3(k * normal.x * 2.0f + r.x, k * normal.y * 2.0f + r.y,
+                                           k * normal.z * 2.0f + r.z);
+                        D3DXVec3Normalize(&refl, &refl);
+                        PF(p, D3DXVECTOR3, 0x24) = refl * speed * PF(this, float, 0x13c);
+                        PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit + refl * ((speed - len) * dt);
+                        if (mat < 0)
+                            mat = 0;
+                        else if (mat > 0x13)
+                            mat = 0x13;
+                        if (PF(unknown04, char, 0xf74 + mat * 0x20))
+                            PF(unknown04, SNDSET *, 0x11f4 + mat * 4) =
+                                PlayEffectSound(&PF(unknown04, char, 0xf74 + mat * 0x20),
+                                                PF(unknown04, SNDSET *, 0x11f4 + mat * 4),
+                                                (D3DXVECTOR3 *)&hit);
+                    }
+                    if (coll & 4) {
+                        w = PF(p, D3DXVECTOR3, 0x18) + PF(p, D3DXVECTOR3, 0x24) * dt - *(D3DXVECTOR3 *)&hit;
+                        k = -(w.y * normal.y) + -(w.z * normal.z) + -(w.x * normal.x);
+                        r = w + *(D3DXVECTOR3 *)&normal * k;
+                        PF(p, D3DXVECTOR3, 0x24) *= PF(this, float, 0x13c);
+                        PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
+                    }
+                    goto moved1;
+                }
+            }
+            PF(p, float, 0x18) = dt * PF(p, float, 0x24) + PF(p, float, 0x18);
+            PF(p, float, 0x1c) = dt * PF(p, float, 0x28) + PF(p, float, 0x1c);
+            PF(p, float, 0x20) = dt * PF(p, float, 0x2c) + PF(p, float, 0x20);
+moved1:
+            PF(p, float, 0x28) = dt * PF(this, float, 0x134) + PF(p, float, 0x28);
+            f = dt * PF(this, float, 0x138);
+            PF(p, D3DXVECTOR3, 0x24) -= D3DXVECTOR3(f * PF(p, float, 0x24), f * PF(p, float, 0x28),
+                                                    f * PF(p, float, 0x2c));
+            PF(p, int, 0x44) = 0;
+            PF(p, float, 0x3c) = dt * PF(p, float, 0x40) + PF(p, float, 0x3c);
+            if (!(PF(unknown04, char, 0x8c) & 4))
+                PF(p, float, 0x10) -= dt;
+            PF(p, float, 0x30) = dt * PF(p, float, 0x34) + PF(p, float, 0x30);
+            PF(p, D3DXVECTOR3, 0x18) += D3DXVECTOR3(dt * PF(this, float, 0x150), dt * PF(this, float, 0x154),
+                                                    dt * PF(this, float, 0x158));
+            if (items) {
+                D3DToVec(&ip, &PF(p, D3DXVECTOR3, 0x18));
+                D3DToVec(&iv, &PF(p, D3DXVECTOR3, 0x24));
+                if ((char)((p - (char *)buf) / 0x48 + (int)PF(p, float, 0x30)) % 16 == 15)
+                    PF(p, int, 0xc) = FindRenderItem(&ip);
+                if (PF(p, int, 0xc)) {
+                    if (force)
+                        RenderItemForce(PF(p, int, 0xc), &ip, &iv, &strength);
+                    else
+                        RenderItemAxisForce(PF(p, int, 0xc), &ip, &iv);
+                    VecToD3D(&PF(p, D3DXVECTOR3, 0x24), &iv);
+                }
+            }
+            ext[2] = dt * ext[3] + ext[2];
+            ext[0] = dt * ext[1] + ext[0];
+            if (spin) {
+                rel = D3DXVECTOR3(PF(p, float, 0x18) - pos.x, PF(p, float, 0x1c) - pos.y,
+                                  PF(p, float, 0x20) - pos.z);
+                D3DXQuaternionRotationAxis(&q, &PF(unknown04, D3DXVECTOR3, 0xf24), dt * ext[4]);
+                D3DXMatrixRotationQuaternion(&mr, &q);
+                D3DXMatrixTranslation(&mt, rel.x, rel.y, rel.z);
+                D3DXMatrixMultiply(&mt, &mt, &mr);
+                D3DXVec3TransformCoord(&PF(p, D3DXVECTOR3, 0x18), &D3DXVECTOR3(0.0f, 0.0f, 0.0f), &mt);
+                D3DXVec3TransformNormal(&PF(p, D3DXVECTOR3, 0x24), &PF(p, D3DXVECTOR3, 0x24), &mr);
+                PF(p, D3DXVECTOR3, 0x18) += *(D3DXVECTOR3 *)&pos;
+            }
+            if (follow) {
+                PF(p, float, 0x18) = dpos.x + PF(p, float, 0x18);
+                PF(p, float, 0x1c) = dpos.y + PF(p, float, 0x1c);
+                PF(p, float, 0x20) = dpos.z + PF(p, float, 0x20);
+            }
+            D3DXVec3Minimize((D3DXVECTOR3 *)&unknownd4, &PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknownd4);
+            D3DXVec3Maximize((D3DXVECTOR3 *)&unknowne0, &PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknowne0);
+            p += unknownfc;
+            ext = (float *)((char *)ext + unknownfc);
+        }
+    } else if (move & 2) {
+        ext = (float *)unknown14c;
+        p = (char *)buf;
+        for (i = 0; i < unknownf8; i++) {
+            if (!coll) {
+                PF(p, float, 0x18) = dt * PF(p, float, 0x24) + PF(p, float, 0x18);
+                PF(p, float, 0x1c) = dt * PF(p, float, 0x28) + PF(p, float, 0x1c);
+                PF(p, float, 0x20) = dt * PF(p, float, 0x2c) + PF(p, float, 0x20);
+            } else {
+                static PTLDVEC to, normal, hit;
+
+                *(D3DXVECTOR3 *)&to = PF(p, D3DXVECTOR3, 0x18);
+                *(D3DXVECTOR3 *)&to += PF(p, D3DXVECTOR3, 0x24) * dt;
+                mat = 0;
+                if (!Unknown44dbe0(&PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&to,
+                                   (D3DXVECTOR3 *)&normal, (D3DXVECTOR3 *)&hit,
+                                   *(int *)unknown10, &mat)) {
+                    PF(p, float, 0x18) = dt * PF(p, float, 0x24) + PF(p, float, 0x18);
+                    PF(p, float, 0x1c) = dt * PF(p, float, 0x28) + PF(p, float, 0x1c);
+                    PF(p, float, 0x20) = dt * PF(p, float, 0x2c) + PF(p, float, 0x20);
+                } else {
+                    if ((coll & 1) && (PF(p, int, 0x10) = 0, unknownf0)) {
+                        if (PF(unknown04, char, 0x8c) & 0x10)
+                            *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+                        if (unknownf0 && unknown0c) {
+                            e = (float *)(unknown14c + i * unknownfc);
+                            a = D3DXVECTOR3(0.0f, 0.0f, -1.0f);
+                            b = D3DXVECTOR3(normal.x, 0.0f, normal.z);
+                            c = D3DXVECTOR3(normal.x, normal.y, 0.0f);
+                            D3DXVec3Normalize(&b, &b);
+                            D3DXVec3Normalize(&c, &c);
+                            d1 = D3DXVec3Dot(&a, &b);
+                            d2 = D3DXVec3Dot(&b, (D3DXVECTOR3 *)&normal);
+                            e[0] = (float)acos(d1) * 57.29578f;
+                            e[2] = (float)acos(d2) * 57.29578f;
+                            PF(p, float, 0x3c) = 0.0f;
+                            PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
+                        }
+                    }
+                    if (coll & 2) {
+                        r = *(D3DXVECTOR3 *)&hit - PF(p, D3DXVECTOR3, 0x18);
+                        len = D3DXVec3Length(&r);
+                        speed = D3DXVec3Length(&PF(p, D3DXVECTOR3, 0x24));
+                        r *= 1.0f / len;
+                        k = -(r.y * normal.y) + -(r.z * normal.z) + -(r.x * normal.x);
+                        refl = D3DXVECTOR3(k * normal.x * 2.0f + r.x, k * normal.y * 2.0f + r.y,
+                                           k * normal.z * 2.0f + r.z);
+                        D3DXVec3Normalize(&refl, &refl);
+                        PF(p, D3DXVECTOR3, 0x24) = refl * speed * PF(this, float, 0x13c);
+                        PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit + refl * ((speed - len) * dt);
+                        if (mat < 0)
+                            mat = 0;
+                        else if (mat > 0x13)
+                            mat = 0x13;
+                        if (PF(unknown04, char, 0xf74 + mat * 0x20))
+                            PF(unknown04, SNDSET *, 0x11f4 + mat * 4) =
+                                PlayEffectSound(&PF(unknown04, char, 0xf74 + mat * 0x20),
+                                                PF(unknown04, SNDSET *, 0x11f4 + mat * 4),
+                                                (D3DXVECTOR3 *)&hit);
+                    }
+                    if (coll & 4) {
+                        w = PF(p, D3DXVECTOR3, 0x18) + PF(p, D3DXVECTOR3, 0x24) * dt - *(D3DXVECTOR3 *)&hit;
+                        k = -(w.y * normal.y) + -(w.z * normal.z) + -(w.x * normal.x);
+                        r = w + *(D3DXVECTOR3 *)&normal * k;
+                        PF(p, D3DXVECTOR3, 0x24) *= PF(this, float, 0x13c);
+                        PF(p, D3DXVECTOR3, 0x18) = *(D3DXVECTOR3 *)&hit;
+                    }
+                }
+            }
+            {
+                static PTLDVEC t;
+
+                t.x = PF(p, float, 0x18) - pos.x;
+                t.y = PF(p, float, 0x1c) - pos.y;
+                t.z = PF(p, float, 0x20) - pos.z;
+                D3DXVec3Normalize((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t);
+                if (PF(this, int, 0xcc)) {
+                    e = &PF(unknown04, float, 0xf48);
+                    D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PF(this, D3DXMATRIX, 0x7c));
+                    t.x *= e[0];
+                    t.y *= e[1];
+                    t.z *= e[2];
+                    D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PF(this, D3DXMATRIX, 0x3c));
+                }
+                PF(p, float, 0x24) = t.x * PF(this, float, 0x134) * dt + PF(p, float, 0x24);
+                PF(p, float, 0x28) = t.y * PF(this, float, 0x134) * dt + PF(p, float, 0x28);
+                PF(p, float, 0x2c) = t.z * PF(this, float, 0x134) * dt + PF(p, float, 0x2c);
+            }
+            f = dt * PF(this, float, 0x138);
+            w = D3DXVECTOR3(f * PF(p, float, 0x24), f * PF(p, float, 0x28), f * PF(p, float, 0x2c));
+            PF(p, float, 0x24) -= w.x;
+            PF(p, float, 0x28) -= w.y;
+            PF(p, float, 0x2c) -= w.z;
+            PF(p, int, 0x44) = 0;
+            PF(p, float, 0x3c) = dt * PF(p, float, 0x40) + PF(p, float, 0x3c);
+            if (!(PF(unknown04, char, 0x8c) & 4))
+                PF(p, float, 0x10) -= dt;
+            PF(p, float, 0x30) = dt * PF(p, float, 0x34) + PF(p, float, 0x30);
+            w = D3DXVECTOR3(dt * PF(this, float, 0x150), dt * PF(this, float, 0x154), dt * PF(this, float, 0x158));
+            PF(p, float, 0x18) = w.x + PF(p, float, 0x18);
+            PF(p, float, 0x1c) = w.y + PF(p, float, 0x1c);
+            PF(p, float, 0x20) = w.z + PF(p, float, 0x20);
+            if (items) {
+                D3DToVec(&ip, &PF(p, D3DXVECTOR3, 0x18));
+                D3DToVec(&iv, &PF(p, D3DXVECTOR3, 0x24));
+                if ((char)((p - (char *)buf) / 0x48 + (int)PF(p, float, 0x30)) % 16 == 15)
+                    PF(p, int, 0xc) = FindRenderItem(&ip);
+                if (PF(p, int, 0xc)) {
+                    if (force)
+                        RenderItemForce(PF(p, int, 0xc), &ip, &iv, &strength);
+                    else
+                        RenderItemAxisForce(PF(p, int, 0xc), &ip, &iv);
+                    VecToD3D(&PF(p, D3DXVECTOR3, 0x24), &iv);
+                }
+            }
+            ext[2] = dt * ext[3] + ext[2];
+            ext[0] = dt * ext[1] + ext[0];
+            if (spin) {
+                rel.x = PF(p, float, 0x18) - pos.x;
+                rel.y = PF(p, float, 0x1c) - pos.y;
+                rel.z = PF(p, float, 0x20) - pos.z;
+                D3DXQuaternionRotationAxis(&q, &PF(unknown04, D3DXVECTOR3, 0xf24), dt * ext[4]);
+                D3DXMatrixRotationQuaternion(&mr, &q);
+                D3DXMatrixTranslation(&mt, rel.x, rel.y, rel.z);
+                D3DXMatrixMultiply(&mt, &mt, &mr);
+                w = D3DXVECTOR3(0.0f, 0.0f, 0.0f);
+                D3DXVec3TransformCoord(&PF(p, D3DXVECTOR3, 0x18), &w, &mt);
+                D3DXVec3TransformNormal(&PF(p, D3DXVECTOR3, 0x24), &PF(p, D3DXVECTOR3, 0x24), &mr);
+                PF(p, float, 0x18) = PF(p, float, 0x18) + pos.x;
+                PF(p, float, 0x1c) = pos.y + PF(p, float, 0x1c);
+                PF(p, float, 0x20) = pos.z + PF(p, float, 0x20);
+            }
+            if (follow) {
+                PF(p, float, 0x18) = dpos.x + PF(p, float, 0x18);
+                PF(p, float, 0x1c) = dpos.y + PF(p, float, 0x1c);
+                PF(p, float, 0x20) = dpos.z + PF(p, float, 0x20);
+            }
+            D3DXVec3Minimize((D3DXVECTOR3 *)&unknownd4, &PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknownd4);
+            D3DXVec3Maximize((D3DXVECTOR3 *)&unknowne0, &PF(p, D3DXVECTOR3, 0x18), (D3DXVECTOR3 *)&unknowne0);
+            p += unknownfc;
+            ext = (float *)((char *)ext + unknownfc);
+        }
+    }
+}
+
+// A matrix with an empty destructor (the statics of the draw functions:
+// their atexit destructors are 0x55b2d0 and others).
+struct PTLDMAT : D3DXMATRIX {
+    ~PTLDMAT() {}
+};
+
+// 0x55aad0: draws the particles idx[0..n-1] of the first emitter (pass 0
+// only). Without the flag 0x100 of the definition, the common draw does
+// it. Otherwise each particle is turned by its two angles of the emitter
+// and its own angle (not to the view).
+// near: see _PtlEmitter::Vf28 0x554960.
+void _PtlEmitterA::Vf28(int pass, unsigned short *idx, int n)
+{
+    char *d;
+    int cnt;
+    unsigned short *ip;
+    int vbase;
+    PTLVERTEX *verts;
+    int first;
+    PTLTEXREF *tex;
+    int i;
+    int flag;
+    char c;
+    int step;
+    char *p;
+    float *ext;
+    PTLVERTEX *v;
+    unsigned short *ix;
+    unsigned long color;
+    int frame;
+    int q;
+    float h;
+
+    d = (char *)unknown04 + 8;
+    if (!(*(int *)((char *)unknown04 + 0x8c) & 0x100)) {
+        _PtlEmitter::Vf28(pass, idx, n);
+        return;
+    }
+    if (pass)
+        return;
+    verts = 0;
+    ix = 0;
+    vbase = 0;
+    if (!unknownf8)
+        return;
+    flag = *(int *)(d + 0x84) & 0x1000000;
+    step = (int)(1.0f / mgr->scale);
+    cnt = 0;
+    if (step == 1)
+        cnt = n;
+    else {
+        for (i = 0; i < n; i++)
+            if (!(((unsigned char *)buf)[idx[i] * unknownfc] % step))
+                cnt++;
+    }
+    mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+    static PTLDMAT m;
+    first = 0;
+    ip = idx;
+    for (i = 0; i < n; i++, ip++) {
+        p = (char *)buf + *ip * unknownfc;
+        ext = (float *)(unknown14c + *ip * unknownfc);
+        if (*(char *)(p + 4) & 0x20) {
+            frame = 0;
+            if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
+                frame = (((unsigned int)p >> 3) + (unsigned int)p)
+                        % (*(PTLPARTDEF **)(p + 0x14))->frames;
+            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                           * *(float *)(p + 0x30) * -0.015625);
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
+        } else
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];
+        c = *p;
+        if (flag) {
+            *(int *)(p + 0x10) = 0;
+            if (unknownf0 && (*(char *)((char *)unknown04 + 0x8c) & 0x10))
+                *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+        }
+        if ((unsigned char)c % step)
+            continue;
+        if (mgr->curTex != tex->tex) {
+            mgr->SetTexture(tex->tex, cnt);
+            mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+            vbase -= first;
+        }
+        D3DXMatrixRotationYawPitchRoll(&m, ext[0] * 0.017453292f, ext[2] * 0.017453292f,
+                                       *(float *)(p + 0x3c) * 0.017453292f);
+        v = verts;
+        color = PtlLook(this, p, &h);
+        PtlQuad(this, v, p, tex, &m, color, h);
+        verts += 4;
+        q = ((unsigned short)vbase + first) << 2;
+        ix[0] = q;
+        ix[1] = q + 1;
+        ix[2] = q + 2;
+        ix[3] = q + 2;
+        ix[4] = q + 3;
+        ix[5] = q;
+        ix += 6;
+        first++;
+        cnt--;
+    }
+}
+
 // 0x55b2e0
 _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a)
 {
@@ -338,6 +779,134 @@ int EmitterBFlag(unsigned char flags)
 // 0x55b3b0
 _PtlEmitterB::~_PtlEmitterB()
 {
+}
+
+// 0x55b3c0: draws the particles idx[0..n-1] of the second emitter (pass 0
+// only): each quad is turned to the direction of the motion of its
+// particle, on the screen (the inverse of the view) or, with the flag
+// 0x100 of the definition, around the up axis of the two angles of the
+// emitter. The angle goes into the particle.
+// near: see _PtlEmitter::Vf28 0x554960.
+void _PtlEmitterB::Vf28(int pass, unsigned short *idx, int n)
+{
+    int cnt;
+    int remaining;
+    unsigned short *ip;
+    int vbase;
+    PTLVERTEX *verts;
+    int first;
+    PTLTEXREF *tex;
+    int i;
+    int flag;
+    int turn;
+    char c;
+    int step;
+    char *p;
+    float *ext;
+    PTLVERTEX *v;
+    unsigned short *ix;
+    unsigned long color;
+    int frame;
+    int q;
+    float h;
+    float dot;
+    char *d;
+    D3DXVECTOR3 a, b, dir, up;
+    float det;
+    D3DXMATRIX inv;
+    PTLMATRIX view;
+
+    d = (char *)unknown04 + 8;
+    if (pass)
+        return;
+    verts = 0;
+    ix = 0;
+    vbase = 0;
+    if (!unknownf8)
+        return;
+    flag = *(int *)(d + 0x84) & 0x1000000;
+    step = (int)(1.0f / mgr->scale);
+    cnt = 0;
+    if (step == 1)
+        cnt = n;
+    else {
+        for (i = 0; i < n; i++)
+            if (!(((unsigned char *)buf)[idx[i] * unknownfc] % step))
+                cnt++;
+    }
+    mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+    view = mgr->view;
+    D3DXMatrixInverse(&inv, &det, (D3DXMATRIX *)&view);
+    turn = *(int *)(d + 0x84) & 0x100;
+    first = 0;
+    remaining = cnt;
+    ip = idx;
+    for (i = 0; i < n; i++, ip++) {
+        static PTLDMAT m;
+        static PTLDMAT rot;
+        static PTLDMAT rz;
+
+        p = (char *)buf + *ip * unknownfc;
+        if (*(char *)(p + 4) & 0x20) {
+            frame = 0;
+            if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
+                frame = (((unsigned int)p >> 3) + (unsigned int)p)
+                        % (*(PTLPARTDEF **)(p + 0x14))->frames;
+            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                           * *(float *)(p + 0x30) * -0.015625);
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
+        } else
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];
+        c = *p;
+        if (flag) {
+            *(int *)(p + 0x10) = 0;
+            if (unknownf0 && (*(char *)((char *)unknown04 + 0x8c) & 0x10))
+                *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+        }
+        if ((unsigned char)c % step)
+            continue;
+        a = *(D3DXVECTOR3 *)(p + 0x18) + *(D3DXVECTOR3 *)(p + 0x24);
+        b = *(D3DXVECTOR3 *)(p + 0x18);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        if (turn) {
+            ext = (float *)(unknown14c + *ip * unknownfc);
+            D3DXMatrixRotationYawPitchRoll(&rot, ext[0] * 0.017453292f, ext[2] * 0.017453292f, 0.0f);
+            D3DXVec3TransformNormal(&up, &up, &rot);
+        } else {
+            D3DXVec3TransformCoord(&a, &a, &inv);
+            D3DXVec3TransformCoord(&b, &b, &inv);
+            a.z = 0.0f;
+            b.z = 0.0f;
+        }
+        dir = a - b;
+        D3DXVec3Normalize(&dir, &dir);
+        dot = D3DXVec3Dot(&up, &dir);
+        if (dir.x > 0.0f)
+            *(float *)(p + 0x3c) = -((float)acos(dot) * 57.29578f);
+        else
+            *(float *)(p + 0x3c) = (float)acos(dot) * 57.29578f;
+        D3DXMatrixRotationZ(&rz, *(float *)(p + 0x3c) * 0.017453292f);
+        D3DXMatrixMultiply(&m, &rz, turn ? (D3DXMATRIX *)&rot : (D3DXMATRIX *)&view);
+        if (mgr->curTex != tex->tex) {
+            mgr->SetTexture(tex->tex, remaining);
+            mgr->Alloc(remaining, (void **)&verts, (void **)&ix, (short *)&vbase);
+            vbase -= first;
+        }
+        v = verts;
+        color = PtlLook(this, p, &h);
+        PtlQuad(this, v, p, tex, &m, color, h);
+        verts += 4;
+        q = ((unsigned short)vbase + first) << 2;
+        ix[0] = q;
+        ix[1] = q + 1;
+        ix[2] = q + 2;
+        ix[3] = q + 2;
+        ix[4] = q + 3;
+        ix[5] = q;
+        ix += 6;
+        first++;
+        remaining--;
+    }
 }
 
 // 0x55bdc0

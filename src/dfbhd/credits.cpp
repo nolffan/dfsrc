@@ -91,7 +91,7 @@ void VideoDone(void);
 void VideoFrame(void);
 void StartMenuGame(char *mission);
 void Unknown4b8fb0(void);                                    // 0x4b8fb0 (gameloop.cpp)
-void Unknown4b9460(int a);                                   // 0x4b9460 (gameloop.cpp)
+void StartMission(int a);                                   // 0x4b9460 (gameloop.cpp)
 void credits_Unknown4d6e80(void);
 int credits_Unknown4d6eb0(void);
 void credits_Unknown4d6ed0(void);
@@ -366,7 +366,7 @@ void StartMenuGame(char *mission)
         g_MissionsOver = 0;
         Unknown4b8fb0();
         g_9f25a9 = 1;
-        Unknown4b9460(0);
+        StartMission(0);
         g_a35594 = 1;
         g_a11728 = 1;
         g_9f212c = 0;
