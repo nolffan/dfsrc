@@ -736,6 +736,7 @@ float MapDistance(int d)
     return d / g_e75238 * (1.0f / 65536.0f);
 }
 
+extern "C" { int g_EnvLocked; }                              // 0xe8ef38 (tiles.cpp; between polytrn2.cpp's .bss and this file's)
 GImage *g_MapIcons;                                          // 0xe8ef3c
 extern "C" {
 int g_SeaVisible;                                            // 0xe8ef40 (tiles.cpp)
@@ -798,7 +799,6 @@ int PolytrnLine(struct TSDLINE *l);                               // 0x541b70
 }
 extern int g_Unknown9f20b4;                                  // 0x9f20b4
 extern int g_ShotFlags;                                      // 0x95b9e8
-extern int g_UnknownE91918;                                  // 0xe91918
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
@@ -806,6 +806,8 @@ extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 extern SKYINFO g_Sky;                                        // 0xb63320
 int g_UnknownE90a08;                                         // 0xe90a08
 int g_PolytrnState;                                          // 0xe91910
+extern "C" { int g_SeaForced; }                              // 0xe91914 (tiles.cpp)
+int g_UnknownE91918;                                         // 0xe91918
 int g_PolytrnCount;                                          // 0xe907ec
 extern "C" {
 int g_TerrainHi;                                             // 0xe907f0 (tiles.cpp)
