@@ -4,6 +4,7 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x4bf500..0x4c2780). The name
 // of the file is ours.
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <windows.h>
 #include <string.h>
@@ -70,14 +71,29 @@ struct SCOREFIELD {
 // The score of a game type (0x14c bytes, nine of them): the fields of
 // its line of the score file and its values.
 struct SCORETEAM {
-    char unknown00[0x14];
+    int unknown00;                              // +0x00
+    char name[0x10];                            // +0x04, GAMETYPE
     int count;                                  // +0x14
     SCOREFIELD fields[24];                      // +0x18
     int values[29];                             // +0xd8
+
+    int Save(char *name);
+};
+
+// A value of the score file ("VAR"; 0x0c bytes).
+struct SCOREVAR {
+    int index;                                  // in SCORETEAM.values
+    char *name;
+    int sniper;                                 // 1: the sniper skill values
 };
 
 extern "C" {
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
+int OpenLog(char *name, int *file, int mode);                // 0x432950 (netmsg.cpp)
+void WriteLogLine(int file, char *text);                     // 0x4329d0 (netmsg.cpp)
+void CloseLog(int file);                                     // 0x432a10 (netmsg.cpp)
+IDNAME *FindIdName(IDNAME *list, int id);                    // 0x4bd0a0 (gameloop.cpp)
+extern char g_NoText[];                                      // 0x71e014 (clientmsg.cpp)
 SCOREFIELD *AddScoreField(SCORETEAM *line, int id, char kind);
 SCORETEAM *ScoreTeam(SCORETEAM *score, int team);
 SCORETEAM *LoadScoreFile(void);                              // 0x4c00d0
@@ -87,6 +103,77 @@ void FreeScore(void);
 void GetScoreFields(void);
 int ScoreValue(int unused, int i);
 }
+
+// The values of the score file (.data 0x641718).
+SCOREVAR g_ScoreVars[29] = {
+    { 0, "CAPTUREDFLAG", 0 },
+    { 1, "SAVEDFLAG", 0 },
+    { 2, "DESTROYEDTARGET", 0 },
+    { 3, "DIED", 0 },
+    { 4, "SUICIDE", 0 },
+    { 5, "FRATRICIDE", 0 },
+    { 6, "ENEMYKILL", 0 },
+    { 7, "INTHEZONEBONUS", 0 },
+    { 8, "ZONEQUANTUM", 0 },
+    { 9, "SHOTFIRED", 0 },
+    { 10, "MEDICSAVE", 0 },
+    { 11, "REVIVE", 0 },
+    { 12, "PSPATTEMPT", 0 },
+    { 13, "PSPTAKEOVER", 0 },
+    { 14, "FLAGCARRIERKILLBONUS", 0 },
+    { 15, "DOUBLEKILLBONUS", 0 },
+    { 16, "HEADSHOTKILLBONUS", 0 },
+    { 17, "KNIFEKILLBONUS", 0 },
+    { 18, "THEMINZONEKILLBONUS", 0 },
+    { 19, "MEINZONEKILLBONUS", 0 },
+    { 20, "THEMINMYZONEKILLBONUS", 0 },
+    { 21, "MEINMYZONEKILLBONUS", 0 },
+    { 22, "THEMINTHEIRZONEKILLBONUS", 0 },
+    { 23, "MEINTHEIRZONEKILLBONUS", 0 },
+    { 24, "SNIPERSKILLKILLBONUSMIN", 1 },
+    { 25, "SNIPERSKILLKILLBONUSMAX", 1 },
+    { 26, "SNIPERSKILLKILLDISTANCEMIN", 1 },
+    { 27, "SNIPERSKILLKILLDISTANCEMAX", 1 },
+    { 28, "SNIPERENEMYKILLBONUS", 0 },
+};
+
+// The fields of the score file (.data 0x641880; -1 ends it).
+IDNAME g_ScoreFieldNames[32] = {
+    { 0, "NONE" },
+    { 1, "NUMSUICIDES" },
+    { 2, "NUMFRIENDLYKILLS" },
+    { 3, "NUMENEMYKILLS" },
+    { 4, "NUMDEATHS" },
+    { 5, "NUMSECONDSINZONE" },
+    { 6, "NUMFLAGSCAPTURED" },
+    { 7, "NUMFLAGSSAVED" },
+    { 8, "NUMTARGETSDESTROYED" },
+    { 9, "NUMSHOTSFIRED" },
+    { 10, "NUMMEDICSAVES" },
+    { 11, "NUMREVIVES" },
+    { 12, "NUMPSPATTEMPTS" },
+    { 13, "NUMPSPTAKEOVERS" },
+    { 14, "NUMFLAGCARRIERKILLS" },
+    { 15, "NUMDOUBLEKILLS" },
+    { 16, "NUMHEADSHOTKILLS" },
+    { 17, "NUMKNIFEKILLS" },
+    { 18, "NUMTHEMINZONEKILLS" },
+    { 19, "EXPERIENCEPOINTS" },
+    { 20, "ITEMPOINTS" },
+    { 21, "NUMSHOTSPERKILL" },
+    { 22, "NUMMEINZONEKILLS" },
+    { 23, "NUMTHEMINMYZONEKILLS" },
+    { 24, "NUMMEINMYZONEKILLS" },
+    { 25, "NUMTHEMINTHEIRZONEKILLS" },
+    { 26, "NUMMEINTHEIRZONEKILLS" },
+    { 27, "NUMSNIPERSKILLKILLS" },
+    { 28, "NUMTHEMINFLAGZONEKILLS" },
+    { 29, "NUMMEINFLAGZONEKILLS" },
+    { 30, "NUMSNIPERENEMYKILLS" },
+    { -1, 0 },
+};
+
+char *g_ScoreSep = "//---------------------------------------------------"; // 0x641980
 
 extern "C" { CSCORE g_Score; }                                              // 0xa033c8
 SCORETEAM *g_ScoreData;                                      // 0xa034f4
@@ -325,6 +412,79 @@ SCORETEAM *ScoreTeam(SCORETEAM *score, int team)
 }
 
 // near: registers (retail keeps dst and size in their own registers).
+// The value i (0..28) of the score file.
+inline SCOREVAR *ScoreVar(int i)
+{
+    if (i < 0 || i > 28)
+        return 0;
+    return &g_ScoreVars[i];
+}
+
+// 0x4bfe20: writes the score file: the fields that it can have, then the
+// fields and the values of each game type. -1 when the file cannot be
+// opened.
+// near: retail takes the name of the game type from the pointer to the
+// fields (same size, one block).
+int SCORETEAM::Save(char *name)
+{
+    int file;
+    int i, j, k;
+    IDNAME *n;
+    SCOREVAR *v;
+    SCORETEAM *t;
+    SCOREFIELD *f;
+    char text[0x200];
+
+    if (!name)
+        return -1;
+    DeleteFileA(name);
+    if (OpenLog(name, &file, 2) < 0)
+        return -1;
+    WriteLogLine(file, g_ScoreSep);
+    WriteLogLine(file, "// NovaLogic Score INI file");
+    WriteLogLine(file, g_ScoreSep);
+    WriteLogLine(file, g_NoText);
+    sprintf(text, "VERSION %ld", 20);
+    WriteLogLine(file, text);
+    sprintf(text, "VERSION2 %ld", 1);
+    WriteLogLine(file, text);
+    WriteLogLine(file, g_NoText);
+    for (i = 0; i <= 30; i++)
+        if (i && (n = FindIdName(g_ScoreFieldNames, i)) != 0) {
+            sprintf(text, "// FIELD \"%s\"", n->name);
+            WriteLogLine(file, text);
+        }
+    WriteLogLine(file, g_NoText);
+    for (j = 0; j <= 8; j++) {
+        t = ScoreTeam(this, j);
+        if (!t)
+            continue;
+        f = t->fields;
+        WriteLogLine(file, g_NoText);
+        WriteLogLine(file, g_NoText);
+        sprintf(text, "GAMETYPE \"%s\"", t->name);
+        WriteLogLine(file, text);
+        WriteLogLine(file, g_NoText);
+        for (k = 0; k < t->count; k++, f++) {
+            n = FindIdName(g_ScoreFieldNames, f->id);
+            if (n) {
+                sprintf(text, "FIELD \"%s\" %ld", n->name, (unsigned char)f->kind);
+                WriteLogLine(file, text);
+            }
+        }
+        WriteLogLine(file, g_NoText);
+        for (i = 0; i <= 28; i++) {
+            v = ScoreVar(i);
+            if (v) {
+                sprintf(text, "VAR \"%s\" %ld", v->name, t->values[v->index]);
+                WriteLogLine(file, text);
+            }
+        }
+    }
+    CloseLog(file);
+    return 0;
+}
+
 // 0x4c20a0: copies a line of text (to the end of the line, at most size
 // - 1 characters) and gives the start of the next line; -2 at the end of
 // the text, -1 for bad arguments.
