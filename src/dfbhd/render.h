@@ -236,6 +236,7 @@ public:
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
     GPMMESH *ReadMesh();                                        // 0x514d70
     struct GPMOCC *ReadOccluders();                             // 0x514fb0
+    GPMOBJ *ReadObject();                                       // 0x5157f0
     void GetIndices(unsigned short *out, int *count);           // 0x515e30
 };
 

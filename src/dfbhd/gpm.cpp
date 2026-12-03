@@ -1360,6 +1360,211 @@ void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 
     *nfront = nf;
 }
 
+#define I32(p, off) (*(int *)((char *)(p) + (off)))
+#define U16(p, off) (*(unsigned short *)((char *)(p) + (off)))
+#define U8(p, off) (*(unsigned char *)((char *)(p) + (off)))
+#define PTR(p, off) (*(char **)((char *)(p) + (off)))
+
+// 0x5157f0: reads an object (a level of detail) of the model from the open
+// file: its header and its data (the sum of its bytes into id[3]); sets
+// the lists in the data, the surfaces of the records and the counts of
+// the indices.
+// near: the registers.
+GPMOBJ *CModel::ReadObject()
+{
+    GPMOBJ *o;
+    char *q;
+    char *r;
+    char *rl;
+    char *ent;
+    char *g;
+    char *d;
+    char *t;
+    unsigned char *p;
+    int i, j, k, n;
+    int total;
+    int idx;
+
+    o = (GPMOBJ *)operator new(0x88);
+    file_ReadEx(o, 0x88);
+    o->data = fmem_AllocAlign(I32(o, 0), 16, 0, "GPM RModel", 0xaaaa);
+    if (!o->data)
+        return 0;
+    file_ReadEx(o->data, I32(o, 0));
+    n = 0;
+    p = (unsigned char *)o->data;
+    for (i = I32(o, 0); i > 0; i--)
+        n += *p++;
+    id[3] = n;
+    q = (char *)o->data;
+    PTR(o, 0x1c) = q;
+    q += I32(o, 0x18) * 12;
+    o->groups = q;
+    if (o->flags & 1) {
+        if (unknownfc == 3) {
+            rl = q + o->numgroups * 0x48;
+            o->reclist = (GPMRECLIST **)rl;
+            ent = rl + 0x1c;
+            r = ent + I32(rl, 4) * 0x20;
+            PTR(rl, 0) = ent;
+            for (i = 0; i < I32(rl, 4); i++, ent += 0x20) {
+                PTR(ent, 0) = r;
+                for (k = I32(ent, 4); k > 0; k--)
+                    r += 0x30 + U16(r, 8) * 2;
+                PTR(ent, 8) = r;
+                for (k = I32(ent, 0xc); k > 0; k--)
+                    r += 0x30 + U16(r, 8) * 2;
+            }
+        } else {
+            rl = q + o->numgroups * 0x48;
+            o->reclist = (GPMRECLIST **)rl;
+            ent = rl + 0x1c;
+            r = ent + I32(rl, 4) * 0x20;
+            PTR(rl, 0) = ent;
+            for (i = 0; i < I32(rl, 4); i++, ent += 0x20) {
+                U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                I32(r, 0x14)++;
+                U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                U8(r, 0x2f) = 2;
+                PTR(ent, 0) = r;
+                for (k = 0; k < I32(ent, 4); k++) {
+                    U8(r, 0x5f + U16(r, 8) * 2) = 2;
+                    r += 0x30 + U16(r, 8) * 2;
+                    U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                    U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                    I32(r, 0x14)++;
+                }
+                PTR(ent, 8) = r;
+                for (k = 0; k < I32(ent, 0xc); k++) {
+                    U8(r, 0x5f + U16(r, 8) * 2) = 2;
+                    r += 0x30 + U16(r, 8) * 2;
+                    U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                    U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                    I32(r, 0x14)++;
+                }
+            }
+        }
+    } else {
+        r = q + o->numgroups * 0x48;
+        for (i = 0, g = q; i < o->numgroups; i++, g += 0x48) {
+            PTR(g, 0) = r;
+            r += I32(g, 4) * 0x20;
+        }
+        for (i = 0, g = q; i < o->numgroups; i++, g += 0x48) {
+            for (j = 0; j < I32(g, 4); j++) {
+                ent = PTR(g, 0) + j * 0x20;
+                PTR(ent, 0) = r;
+                for (k = I32(ent, 4); k > 0; k--)
+                    r += 0x28 + U16(r, 8) * 2;
+                PTR(ent, 8) = r;
+                for (k = I32(ent, 0xc); k > 0; k--)
+                    r += 0x28 + U16(r, 8) * 2;
+            }
+        }
+    }
+    o->descs = r;
+    r += o->numdescs * 0x98;
+    if (o->flags & 2) {
+        PTR(o, 0x58) = r;
+        r += o->numgroups * 0x5c;
+    } else {
+        PTR(o, 0x58) = 0;
+    }
+    if (o->numrecs) {
+        o->recs = r;
+        for (k = o->numrecs; k > 0; k--)
+            r += 0x58 + U16(r, 0x38) * 2;
+    } else {
+        o->recs = 0;
+    }
+    if (o->numsurf)
+        o->surf = (GPMSURF *)r;
+    else
+        o->surf = 0;
+    if (o->flags & 1) {
+        rl = (char *)o->reclist;
+        for (i = 0; i < I32(rl, 4); i++) {
+            ent = PTR(rl, 0) + i * 0x20;
+            r = PTR(ent, 0);
+            total = I32(ent, 4) + I32(ent, 0xc);
+            for (k = 0; k < total; k++) {
+                PTR(r, 0) = o->descs + I32(r, 0) * 0x98;
+                I32(r, 4) = numindices;
+                numindices += U16(r, 8);
+                if (g_VBSize <= I32(r, 0x14))
+                    g_VBSize = I32(r, 0x14);
+                if (g_IBSize <= U16(r, 8))
+                    g_IBSize = U16(r, 8);
+                r += 0x30 + U16(r, 8) * 2;
+            }
+        }
+    } else {
+        for (i = 0, g = o->groups; i < o->numgroups; i++, g += 0x48) {
+            for (j = 0; j < I32(g, 4); j++) {
+                ent = PTR(g, 0) + j * 0x20;
+                r = PTR(ent, 0);
+                for (k = 0; k < I32(ent, 4) + I32(ent, 0xc); k++) {
+                    PTR(r, 0) = o->descs + I32(r, 0) * 0x98;
+                    I32(r, 4) = numindices;
+                    numindices += U16(r, 8);
+                    r += 0x28 + U16(r, 8) * 2;
+                }
+            }
+        }
+    }
+    if (o->recs) {
+        r = o->recs;
+        for (k = 0; k < o->numrecs; k++) {
+            PTR(r, 0x30) = o->descs + I32(r, 0x30) * 0x98;
+            I32(r, 0x34) = numindices;
+            numindices += U16(r, 0x38);
+            r += 0x58 + U16(r, 0x38) * 2;
+        }
+    }
+    if (o->surf) {
+        for (k = 0; k < o->numsurf; k++)
+            o->surf[k].texinfo = o->descs + (int)o->surf[k].texinfo * 0x98;
+    }
+    for (i = 0; i < o->numdescs; i++) {
+        d = o->descs + i * 0x98;
+        if (U8(d, 0x10) & 0x10)
+            *(short *)(d + 0x14) = (short)(*(short *)(d + 0x14) * 0.62);
+        if (U8(d, 0x38) == 2)
+            idx = *(signed char *)(d + g_d06284 + 0x28);
+        else if (U8(d, 0x39) == 2)
+            idx = *(signed char *)(d + 0x2b);
+        else
+            idx = -1;
+        t = d + g_d06284 * 3 + 0x1f;
+        I32(d, 0x18) = (U8(t, 0) << 8 | U8(t, 1)) << 8 | U8(t, 2);
+        if (idx >= 0) {
+            t = (char *)buff0;
+            for (k = 0; k < unknownf4; k++, t += 0x3c) {
+                if (*(short *)(t + 0x24) == idx) {
+                    PTR(d, 0x74) = t;
+                    break;
+                }
+            }
+        } else {
+            PTR(d, 0x74) = 0;
+        }
+    }
+    if (o->flags & 1) {
+        PTR(o->reclist, 8) = (char *)anim;
+        return o;
+    }
+    for (i = 0; i < o->numgroups; i++)
+        PTR(o->groups + i * 0x48, 8) = (char *)anim;
+    if (o->recs) {
+        r = o->recs;
+        for (k = 0; k < o->numrecs; k++) {
+            PTR(r, 0x1c) = (char *)anim;
+            r += 0x58 + U16(r, 0x38) * 2;
+        }
+    }
+    return o;
+}
+
 // 0x515e30: the indices of all the records of the objects, one after the
 // other, into out; their number into count.
 void CModel::GetIndices(unsigned short *out, int *count)
