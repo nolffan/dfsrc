@@ -72,6 +72,21 @@ void PdefCopyString(std::string *d, const std::string &s)
 }
 #pragma inline_depth()
 
+// Not in the game: the copy of std::vector<PDEFGROUP>::_Ucopy that is not
+// inlined (0x558410): ParseDefs 0x54ee50 calls it for the copy of the
+// groups. _Ucopy is protected; without inlining, this emits it.
+struct PDEFGROUPS : std::vector<PDEFGROUP> {
+    PDEFGROUP *Copy(const PDEFGROUP *f, const PDEFGROUP *l, PDEFGROUP *p);
+};
+#pragma inline_depth(0)
+PDEFGROUP *PDEFGROUPS::Copy(const PDEFGROUP *f, const PDEFGROUP *l, PDEFGROUP *p)
+{
+    return _Ucopy(f, l, p);
+}
+#pragma inline_depth()
+PDEFGROUP *(PDEFGROUPS::*g_PdefGroupsCopy)(const PDEFGROUP *, const PDEFGROUP *,
+    PDEFGROUP *) = &PDEFGROUPS::Copy;
+
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
 int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
 
@@ -394,6 +409,16 @@ int _ParticleManager::Reset()
         delete list;
     return 1;
 }
+
+// Not in the game: the scalar deleting destructor of PtlTexture (0x54c280),
+// which Reset 0x54be50 calls; without inlining, this emits it.
+#pragma inline_depth(0)
+void PtlTextureDelete(PtlTexture *t)
+{
+    delete t;
+}
+#pragma inline_depth()
+void (*g_PtlTextureDelete)(PtlTexture *t) = PtlTextureDelete;
 
 // 0x54c2d0: frees the textures; clears the entries of the second list.
 void _ParticleManager::FreeTextures()
@@ -1471,7 +1496,113 @@ int CompareFloat(const void *a, const void *b)
     return 0;
 }
 
+// An entry of pool2: the depth of a particle and the item of its emitter.
+struct PTLDEPTH {
+    float depth;
+    int item;
+};
+
+// 0x550e00: draws the emitters of the n items (the particles of a group
+// that does not overlap others) together: the depths of all their
+// particles are sorted, and each run of particles of one emitter is drawn
+// with one call. With the debug flag, it also draws the markers, the
+// bounds of the emitters and the box of the group.
+// near: the registers and the schedule of the first loop (the inline
+// Reserve and At of pool2 and pool3).
+void _ParticleManager::DrawGroup(void **items, int n)
+{
+    PTLSORTITEM **p;
+    PTLSORTITEM *s;
+    PTLDEPTH *d;
+    short *idx;
+    int count;
+    int i, j;
+    int start;
+    int cur;
+    float z;
+    D3DXVECTOR3 a, b;
+    PTLBOX box;
+    PTLBOX bounds;
+
+    bounds.min.z = 1e15f;
+    bounds.min.y = 1e15f;
+    bounds.min.x = 1e15f;
+    bounds.max.z = -1e15f;
+    bounds.max.y = -1e15f;
+    bounds.max.x = -1e15f;
+    p = (PTLSORTITEM **)items;
+    for (i = 0; i < n; i++, p++) {
+        if ((*p)->unknown04)
+            continue;
+        count = (unsigned short)((_PtlEmitter *)(*p)->unknown00)->Depths(&pool2, pool2.elemsize, unknown6c);
+        if (!pool3.Reserve(unknown6c + count))
+            goto end;
+        d = (PTLDEPTH *)pool2.At(unknown6c);
+        idx = (short *)pool3.At(unknown6c);
+        if (!d || !idx)
+            goto end;
+        for (j = 0; j < count; j++) {
+            idx[j] = j;
+            d[j].item = i;
+        }
+        unknown6c += count;
+        s = *p;
+        a.x = s->pos.x - s->ext.x - 3.0f;
+        a.y = s->pos.y - s->ext.y - 3.0f;
+        b.x = s->pos.x + s->ext.x + 3.0f;
+        z = s->pos.z;
+        b.y = s->ext.y + s->pos.y + 3.0f;
+        a.z = z;
+        b.z = z;
+        D3DXVec3Minimize(&bounds.min, &bounds.min, &a);
+        D3DXVec3Maximize(&bounds.max, &bounds.max, &a);
+        D3DXVec3Minimize(&bounds.min, &bounds.min, &b);
+        D3DXVec3Maximize(&bounds.max, &bounds.max, &b);
+    }
+    if (!unknown6c)
+        return;
+    p = (PTLSORTITEM **)items;
+    for (i = n; i > 0; i--, p++)
+        (*p)->unknown04 = 1;
+    d = (PTLDEPTH *)pool2.At(0);
+    idx = (short *)pool3.At(0);
+    if (!d || !idx)
+        goto end;
+    SortKeys((char *)d, (char *)idx, unknown6c, 8, 2, (SORTFN)CompareFloat, 0);
+    cur = d[0].item;
+    start = 0;
+    if (n > 1) {
+        for (j = 0; j < unknown6c; j++) {
+            if (d[j].item != cur) {
+                s = (PTLSORTITEM *)items[cur];
+                ((_PtlEmitter *)s->unknown00)->Vf28(pass, &idx[start], j - start);
+                s = (PTLSORTITEM *)items[cur];
+                if (unknown26c) {
+                    DrawMarker((PTLMARKER *)s);
+                    box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
+                    DrawBounds(&box, 0xffff0000);
+                }
+                start = j;
+                cur = d[j].item;
+            }
+        }
+        if (unknown26c)
+            DrawBox(&bounds.min, &bounds.max, 0xffffff00);
+    }
+    s = (PTLSORTITEM *)items[cur];
+    ((_PtlEmitter *)s->unknown00)->Vf28(pass, &idx[start], unknown6c - start);
+    s = (PTLSORTITEM *)items[cur];
+    if (unknown26c) {
+        DrawMarker((PTLMARKER *)s);
+        box = *(PTLBOX *)&((_PtlEmitter *)s->unknown00)->unknownd4;
+        DrawBounds(&box, 0xffff0000);
+    }
+end:
+    unknown6c = 0;
+}
+
 // 0x551330: a flat box at the marker.
+#pragma auto_inline(off)
 void _ParticleManager::DrawMarker(PTLMARKER *m)
 {
     D3DXVECTOR3 lo = *(D3DXVECTOR3 *)&m->pos;
@@ -1484,6 +1615,7 @@ void _ParticleManager::DrawMarker(PTLMARKER *m)
     hi.y += m->h;
     DrawBox(&lo, &hi, 0xff00ff00);
 }
+#pragma auto_inline(on)
 
 typedef _PtlEmitter *(*PTLFACTORY)(int a, _PtlParticleDef *def, int b);
 
