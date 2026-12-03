@@ -2679,7 +2679,10 @@ public:
 };
 extern int g_Frame;                                          // 0x9f374c
 extern char g_9f2f0f;                                        // 0x9f2f0f
-extern int g_715720;                                         // 0x715720
+// The flags of the map: a field of g_MapHeader (trigger.h).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698 (items.cpp)
+#define g_715720 (*(int *)((char *)&g_MapHeader + 0x88))     // 0x715720
 extern PATH g_Paths[];                                       // 0x70fff0 (items.cpp)
 extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
 extern char g_TokenClass[256];                               // 0x9d7b94 (script.cpp), the face of each animation
@@ -2763,6 +2766,9 @@ inline int SoldierLength2(int x, int y)
 // it): its death and its new start, the tilt to the ground, the seat, the
 // carrier, the AI of its path (OBJINFO+0x13c) and of its brain, its
 // animation (OBJECT+0x164) and its move.
+// near: the order of some blocks (retail puts the path of the nodes and
+// some cases of the seats after the code that follows them) and the stack
+// slots (retail shares more slots between the blocks).
 void SoldierUpdate2(OBJECT *obj)
 {
     int phase;
