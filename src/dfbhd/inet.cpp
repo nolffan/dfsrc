@@ -41,10 +41,10 @@ public:
     ~NetMemList();
 };
 
-extern "C" char g_unk71e014[];                               // 0x71e014
+extern "C" char g_NoText[];                                  // 0x71e014, "" (dcb.cpp)
 
 NetMemList g_NetMem;                                         // 0xecdf68 (0x5bc920: its initialiser)
-extern "C" char *g_NetAllocName = g_unk71e014;               // 0x65e470
+extern "C" char *g_NetAllocName = g_NoText;               // 0x65e470
 extern "C" int g_unk65e474 = 0;                              // 0x65e474
 
 extern "C" {

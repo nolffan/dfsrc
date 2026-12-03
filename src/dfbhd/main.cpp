@@ -11,6 +11,9 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
+// The .data of this file.
+char *g_a63b61c = "fsaSyAof";                                // 0x63b61c, the 8 bytes at the end of dfvplr.sav (menus.cpp)
+
 // The resource files that the game opens (.data 0x63b628), the first
 // entry is empty.
 char g_PffNames[][16] = {                                    // 0x63b628

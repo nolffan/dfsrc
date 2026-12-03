@@ -377,6 +377,13 @@ void *g_SpeechWave;                                          // 0x9d9d90
 void *g_Speech;                                              // 0x9dadc8
 OBJECT *g_SpeechObj;                                         // 0x9dadcc
 OBJECT *g_SpeechObj2;                                        // 0x9dadd0
+// 0x9dadd4..0x9ddc10: the globals between this file's .bss and that of
+// serverlog.cpp. Other files use them (srvgame.cpp, gameloop.cpp,
+// client.cpp, the menus); they are put here by their address, not proven.
+int g_Unknown9dae0c;                                         // 0x9dae0c (gameloop.cpp, srvgame.cpp)
+int g_9dae10;                                                // 0x9dae10 (srvgame.cpp, dbf.cpp)
+char g_LocalPort[0x20];                                      // 0x9dda70 (client.cpp, the menus; the size: the next global)
+char g_9dda90[0x20];                                         // 0x9dda90 (the menus; the size: the next global)
 
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
 

@@ -248,8 +248,10 @@ void WritePlayerRec(void);                                   // 0x419250 (charde
 struct CLIENTCLOCK;
 extern "C++" CLIENTCLOCK g_Clock;                            // 0x7c72b8
 #define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
-extern int g_f65504;                                         // 0xf65504
-extern unsigned int g_JoyButtons;                            // 0xf655e8
+#define g_f65504 (g_Sys.active)                              // 0xf65504 (nlib.h)
+// 0xf655e8: g_Mouse.buttons (nlib.h; the buttons of the mouse, not of a
+// joystick).
+#define g_JoyButtons (*(unsigned int *)&g_Mouse.buttons)
 extern int g_CmdBuf[0x80];                                   // 0x872158
 int BuildCharText(char *buf, int size, char c, char *s);     // 0x4230d0 (clientmsg.cpp)
 void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)

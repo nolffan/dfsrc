@@ -25,7 +25,8 @@ extern int g_9f21a0;                                         // 0x9f21a0
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_a3f5b8;                                         // 0xa3f5b8
-extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 extern int g_9f1fc4;                                         // 0x9f1fc4
 

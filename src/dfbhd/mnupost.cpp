@@ -31,10 +31,10 @@ struct MNUSTRING {
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f218c;                                         // 0x9f218c, the type of the connection
-extern int g_aa7a48;                                         // 0xaa7a48, the screen before the game is open
 extern int g_95b804;                                         // 0x95b804
 
-// The globals of this file (.bss 0xaa7a4c..0xaa82dc).
+// The globals of this file (.bss 0xaa7a48..0xaa82dc).
+int g_aa7a48;                                                // 0xaa7a48, the screen before the game is open
 int g_aa7a4c;                                                // 0xaa7a4c, the next action of its pump
 int g_aa7a54;                                                // 0xaa7a54
 int g_aa7a58;                                                // 0xaa7a58

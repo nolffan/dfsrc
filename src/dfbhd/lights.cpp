@@ -9,11 +9,12 @@
 #include "render.h"
 #include "sky.h"
 
-extern int g_FlickerRand;                                    // 0xb5bb18
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
 
 int g_LightBase = 6;                                         // 0x64c0b8, the first light of Direct3D
 float g_LightColor[3] = { 1.0f, 1.0f, 1.0f };                // 0x64c0c0
-extern int g_SavedScales[4];                                 // 0xb5bb74
+#define g_SavedScales (g_CtrlRegs + 32)                      // 0xb5bb74, 4 registers
 
 int g_NumFound;                                              // 0xbf6f08
 int g_LightScale[4];                                         // 0xbf6f14

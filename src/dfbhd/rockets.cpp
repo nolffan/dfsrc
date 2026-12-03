@@ -7,7 +7,8 @@
 #include <string.h>
 #include "dialog.h"
 
-extern VECTOR g_EyePos;                                      // 0x715934
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
 extern int g_Frame;                                          // 0x9f374c
 
 extern "C" {

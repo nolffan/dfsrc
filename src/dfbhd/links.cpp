@@ -55,6 +55,7 @@ int g_Unknown9f211c;                                         // 0x9f211c (gamelo
 int g_Unknown9f2124;                                         // 0x9f2124, a bit number (hud.cpp)
 int g_9f2128;                                                // 0x9f2128 (shaders.cpp)
 int g_9f212c;                                                // 0x9f212c
+int g_9f2134;                                                // 0x9f2134, the camera of the vehicle (startup.h: main.cpp, menus.cpp)
 int g_DialogVolume;                                          // 0x9f2138 (dbf.cpp)
 int g_SoundVolume;                                           // 0x9f213c
 int g_Player9f2148;                                          // 0x9f2148 (chardefs.cpp)

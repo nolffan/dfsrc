@@ -36,7 +36,6 @@ void AddSizedCrater(int x, int y, int kind, int size);
 void InvalidateTargets2(int *lo, int *hi);
 }
 
-extern "C" float g_652bd0;                                // 0x652bd0
 
 GTexture *g_TerrainTex[4];                                   // 0xe722bc
 unsigned short *g_HeightMap;                                 // 0xe722d0
@@ -203,6 +202,15 @@ QUADNODE::~QUADNODE()
 
 float g_DetailAngle = 45.0f;                                 // 0x652bc8
 float g_DetailAngle2 = 36.0f;                                // 0x652bcc
+extern "C" {
+float g_652bd0 = 1.0f;                                       // 0x652bd0
+float g_TerrainDetail2 = 1.0f;                               // 0x652bd4
+int g_TerrainA8 = 1;                                         // 0x652bd8
+int g_TerrainAc = 2;                                         // 0x652bdc
+int g_TerrainB0 = 1;                                         // 0x652be0
+// 0x652be4 and 0x652be8 (1 and 1): no code that we know uses them.
+float g_TerrainFar = 2000.0f;                                // 0x652bec
+}
 float g_DetailRot1[4];                                       // 0xe75320
 float g_DetailRot2[4];                                       // 0xe6d940
 float g_DetailRot3[4];                                       // 0xe75310
@@ -240,8 +248,6 @@ extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermu
 extern "C" { int g_TerrainFrame; }                           // 0xe6f304
 extern "C" { GTexture *g_TerrainTex4; }                      // 0xe75308
 
-extern "C" float g_TerrainDetail2;                           // 0x652bd4
-extern "C" float g_TerrainFar;                               // 0x652bec
 int g_View6c;                                                // 0xe6d924
 int g_TerrainDrawing;                                        // 0xe6d93c
 int g_View68;                                                // 0xe6d9e4
@@ -286,7 +292,6 @@ int g_NearKeys[0x80];                                        // 0xe720b0
 NEARTILE g_NearTiles[0x80];                                  // 0xe722d8
 int g_NumNearTiles;                                          // 0xe752f8
 int g_NumNearKeys;                                           // 0xe75e50
-extern "C" int g_TerrainAc;                                  // 0x652bdc
 
 // 0x53a330: the leaves of the tree within 48 of the eye (96 when the
 // detail is 1 or g_View70 is set), into g_NearTiles and g_NearKeys.
@@ -532,7 +537,31 @@ struct TSDNAME {
     char name[0x40];
 };
 
-extern TSDNAME g_TsdNames[];                                 // 0x652bf0, "TSD_NULL", ...
+// The names of the tile sets of the .tsd files (the last one is empty).
+TSDNAME g_TsdNames[21] = {                                   // 0x652bf0
+    { "TSD_NULL" },
+    { "TSD_DIRT" },
+    { "TSD_GRASS" },
+    { "TSD_SNOW" },
+    { "TSD_CEMENT" },
+    { "TSD_SAND" },
+    { "TSD_PACKEDDIRT" },
+    { "TSD_UNDERWATER" },
+    { "TSD_RAILROAD" },
+    { "TSD_MUD" },
+    { "TSD_ICE" },
+    { "TSD_QUICKSAND" },
+    { "TSD_STONE" },
+    { "TSD_WOOD" },
+    { "TSD_METAL" },
+    { "TSD_GLASS" },
+    { "TSD_CLOTH" },
+    { "TSD_FOLIAGE" },
+    { "TSD_HMETAL" },
+    { "TSD_FLESH" },
+    { "" },
+};
+extern "C" { int g_TerrainDrawOn = 1; }                      // 0x653130
 char g_TileTsd[256];                                         // 0xe73108, by the tile type (an unsigned char)
 
 extern "C" {
@@ -666,11 +695,6 @@ void TerrainFn53b070(int a);                                 // 0x53b070
 void TerrainFn53b6b0(int a);                                 // 0x53b6b0
 }
 
-extern "C" float g_TerrainDetail2;                           // 0x652bd4
-extern "C" int g_TerrainA8;                                  // 0x652bd8
-extern "C" int g_TerrainAc;                                  // 0x652bdc
-extern "C" int g_TerrainB0;                                  // 0x652be0
-extern "C" int g_TerrainDrawOn;                              // 0x653130
 unsigned int g_TerrainColor;                                 // 0xe89ef8
 unsigned int g_TerrainShade;                                 // 0xe8ef30
 int g_TerrainE752dc[7];                                      // 0xe752dc

@@ -70,7 +70,8 @@ extern EVENT g_Event;                                        // 0x9d7178
 extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
 
 unsigned short g_RoundId;                                    // 0x9d7a7c, 0xffff: a new number
-extern VECTOR g_EyePos;                                      // 0x715934
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 #define g_TracerNear (g_CtrlRegs[56])                        // 0xb5bbd4

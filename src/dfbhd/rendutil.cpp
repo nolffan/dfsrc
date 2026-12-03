@@ -4,6 +4,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <d3dx8math.h>
 #include "render1.h"
 #include "tokfile.h"
 
@@ -19,6 +20,7 @@ char g_MeshNames[64][0x20];                                  // 0xb79230
 int g_NumMeshNames;                                          // 0xb79a30
 char g_MeshLine[1004];                                       // 0xb79a34
 TOKENS g_MeshTokens;                                         // 0xb79e38
+D3DXMATRIX g_Unknownb79eb8;                                  // 0xb79eb8, the projection (texcache.cpp, ocean.cpp)
 
 // 0x4f80a0: the words of a line of a mesh file (tokfile.cpp's Tokenize
 // without the comments; a method that does not use this).

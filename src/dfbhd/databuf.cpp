@@ -6,7 +6,7 @@
 #include <string.h>
 #include "databuf.h"
 
-extern "C" char g_unk71e014[];                               // 0x71e014, ""
+extern "C" char g_NoText[];                                  // 0x71e014, "" (dcb.cpp)
 
 // The copy of StrCopy (mutex.cpp) that this file inlines.
 static inline void CopyText(char *dst, char *src, int size)
@@ -50,7 +50,7 @@ void CDataBuf::Init(int grow, char *name)
     if (name)
         CopyText(this->name, name, 0x20);
     else
-        CopyText(this->name, g_unk71e014, 0x20);
+        CopyText(this->name, g_NoText, 0x20);
 }
 
 // 0x446910

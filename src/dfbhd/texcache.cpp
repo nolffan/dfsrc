@@ -21,7 +21,8 @@ char g_TexturePath[0x100];                                   // 0xb7a044
 extern "C" {
 int file_Exists(char *name);                                 // 0x564040 (nlib.h)
 int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
-extern int g_FileSource;                                     // 0xf65694 (the C library)
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 }
 
 // The sum of every second byte of a texture (its +0x24).

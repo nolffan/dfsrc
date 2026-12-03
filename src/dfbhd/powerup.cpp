@@ -61,6 +61,11 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_ObjectsB;                                   // 0x715904, the static things
 
+// 0x96d0d4: in a game of type 6, 0 (none), 1 (the flag thing of the
+// player's side) or 2 (of the other side); gameloop.cpp sets it,
+// hudmisc.cpp reads it. It is before this file's .bss (0x96d0e0);
+// it is put here by its address, not proven.
+int g_Unknown96d0d4;                                         // 0x96d0d4
 int g_PowerupLine;                                           // 0x96d198
 char *g_PowerupFile;                                         // 0x96d19c
 int g_PowerupPass;                                           // 0x96d1a0

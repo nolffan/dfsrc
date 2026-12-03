@@ -41,7 +41,8 @@ int file_ExistsEx(char *name);                               // 0x564200
 int file_FileSizeEx(char *name);                             // 0x5646d0
 int file_RawLoadBlockEx(char *name, void *buf, int offset, int size); // 0x564d60
 void StrCopy(char *dst, char *src, int size);                // 0x446ed0
-extern int g_FileSource;                                     // 0xf65694
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 }
 
 // The message that the client sends (client.h's MSGBUF).
@@ -71,7 +72,7 @@ extern int g_9f2194;                                         // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Objects;                                    // 0x715900
 extern struct AMMODEF *g_AmmoDefs;                           // 0x683ee8
-extern char g_NoText[];                                      // 0x71e014
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 // The table of the CRC (the polynomial 0x04c11db7, the high bit first).
 unsigned int g_NwCrcTable[256] = {                           // 0x63c618
     0x00000000, 0x04c11db7, 0x09823b6e, 0x0d4326d9, 0x130476dc, 0x17c56b6b,

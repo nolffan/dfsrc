@@ -409,6 +409,10 @@ CLIENTEMPTY g_ClientEmpty;                                   // 0x41a8a0
 CLock g_ClientLock1;                                         // 0x71f3e0 (0x41a8b0)
 CLock g_ClientLock2;                                         // 0x71e7a0 (0x41a8e0)
 CLIENTCOUNTS g_ClientCounts;                                 // 0x71f3d0 (0x41a910)
+// 0x71e014: the empty text that many files use (C linkage: the C library
+// uses it too). Its place is before this file's other .bss; the size: the
+// next global.
+extern "C" { char g_NoText[4]; }                             // 0x71e014
 NOTE g_Notes[16];                                            // 0x71e018
 MSGBUF g_Msg;                                                // 0x71e0b8
 int g_Unknown71e4bc;                                         // 0x71e4bc

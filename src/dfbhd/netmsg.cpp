@@ -67,7 +67,8 @@ void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *fon
 extern int g_9e0660;                                         // 0x9e0660
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
-extern int g_ReplayMode;                                     // 0xa34560
+extern struct OPTIONS g_Options;                             // 0xa341b8 (menu.h)
+#define g_ReplayMode (*(int *)((char *)&g_Options + 0x3a8))  // 0xa34560: g_Options.lanmode
 extern int g_LossIn;                                         // 0x9ed624, the percentage of the lost messages
 extern int g_LossOut;                                        // 0x9ed628
 extern int g_ClientLossIn;                                   // 0x7c7288

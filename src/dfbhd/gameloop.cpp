@@ -330,7 +330,7 @@ extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
 extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
-extern char g_Camera[];                                      // 0x715930
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
@@ -347,7 +347,7 @@ extern DATABLOCK g_ServerLock2;                              // 0x9ea7b8 (server
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
 extern int g_Unknowna02210;                                  // 0xa02210
 extern int g_Unknowna0220c;                                  // 0xa0220c
-extern int g_Unknown96d0d4;                                  // 0x96d0d4
+extern int g_Unknown96d0d4;                                  // 0x96d0d4 (powerup.cpp)
 extern int g_LoadLines;                                      // 0x9ededc
 extern char g_LoadText[][256];                               // 0x9f52c0
 extern int g_LoadLine[];                                     // 0x9fb200
@@ -362,7 +362,6 @@ extern int g_Poof;                                           // 0x7c724c (client
 extern int g_9ed5e8;                                         // 0x9ed5e8 (serverstat.cpp)
 #define g_Unknown9ed5e8 g_9ed5e8
 extern int g_ShotNumber;                                     // 0x9ed6d8
-extern int g_Unknown63fc38;                                  // 0x63fc38
 extern char g_NoText[];                                      // 0x71e014
 extern int g_ClientStats2Count;                              // 0x7c7284 (client.cpp)
 #define g_NumPlayers g_ClientStats2Count
@@ -378,11 +377,14 @@ struct PLAYERSLOT {
 extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
 #define g_7c7280 (*(PLAYERSLOT **)&g_ClientStats2)
 
+int g_Unknown63fc38 = 1;                                     // 0x63fc38 (.data)
+
 // The globals of this file (.bss 0x9f22b0..0x9fb428), in the order of
 // their addresses. VC6 does not keep this order (docs/DFBHD.md).
 int g_SvrAirCfg[7];                                         // 0x9f22b0, the air weapons of the server: gun, hellfire, hydra, stinger, wings, ?, targeting
 int g_Player9f2468;                                         // 0x9f2468
 short g_9f246e;                                             // 0x9f246e
+char g_9f2470[0x12c];                                       // 0x9f2470, the name of a saved game (mnumain.cpp; the size: the next global)
 int g_Unknown9f259c;                                        // 0x9f259c
 int g_Unknown9f25a0;                                        // 0x9f25a0
 int g_9f25a4;                                               // 0x9f25a4

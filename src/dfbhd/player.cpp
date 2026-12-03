@@ -425,7 +425,8 @@ extern int g_ActiveCmds[];                                   // 0x878c14 (overla
 struct KEYSTATE;
 extern "C" KEYSTATE g_Keys;                                  // 0xf64ec0
 #define g_KeyDown ((char *)&g_Keys + 0x0c)                   // 0xf64ecc
-extern unsigned int g_JoyButtons;                            // 0xf655e8
+extern "C" struct MOUSESTATE g_Mouse;                        // 0xf655e0 (nlib.h)
+#define g_JoyButtons (*(unsigned int *)((char *)&g_Mouse + 8)) // 0xf655e8, g_Mouse.buttons
 extern int g_Frame;                                          // 0x9f374c
 int g_FireReadyFrame;                                        // 0x96c764
 int g_96c76c;                                                // 0x96c76c (clientmsg.cpp)

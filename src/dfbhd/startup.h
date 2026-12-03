@@ -243,7 +243,7 @@ extern int g_ScreenW;                                        // 0x95b8ac
 extern int g_ScreenH;                                        // 0x95b8b0
 #define g_SysWidth (g_Sys.screenW)                           // 0xf65520 (nlib.h)
 #define g_SysHeight (g_Sys.screenH)                          // 0xf65524
-extern int g_SysWindowed;                                    // 0xf65528
+#define g_SysWindowed (g_Sys.windowed)                       // 0xf65528
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
 extern int g_9f36e4;                                         // 0x9f36e4
@@ -263,7 +263,7 @@ extern int g_CamHeight;                                       // 0x7f2e10
 extern int g_9f2134;                                         // 0x9f2134 (not rotor.cpp's g_CamMode)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10
-extern int g_FlickerRand;                                    // 0xb5bb18
+#define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
 #define g_FlickerRand2 (g_CtrlRegs[10])                      // 0xb5bb1c
 #define g_b5bbc0 (*(unsigned int *)&g_CtrlRegs[51])          // 0xb5bbc0
 #define g_b5bbc4 (*(unsigned int *)&g_CtrlRegs[52])          // 0xb5bbc4

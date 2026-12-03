@@ -116,9 +116,10 @@ void LocalBearing(BEARING *out, MATRIX *m, PLACE *p);
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
 
-extern int g_b5bbc8;                                         // 0xb5bbc8
-extern int g_b5bbcc;                                         // 0xb5bbcc
-extern int g_b5bbd0;                                         // 0xb5bbd0
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bbc8 (g_CtrlRegs[53])                           // 0xb5bbc8
+#define g_b5bbcc (g_CtrlRegs[54])                           // 0xb5bbcc
+#define g_b5bbd0 (g_CtrlRegs[55])                           // 0xb5bbd0
 
 SCAN g_RoundScan;                                            // 0xa116a8
 

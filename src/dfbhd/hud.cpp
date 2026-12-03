@@ -160,7 +160,23 @@ struct MFDVERTEX {
     char unknown1c[0x24 - 0x1c];
 };
 MFDVERTEX g_MfdVerts[4][4];                                  // 0xbea828
-extern DWORD g_MfdColors[4];                                 // 0x64b5e8
+
+// The colours of the marks of the map (ocean.cpp; the .data before
+// g_MfdColors: its place is that of this file's .data, not proven).
+DWORD g_MarkColors[14] = {                                   // 0x64b588
+    0xff707070, 0xff204080, 0xff204080, 0xff204080,
+    0xff802020, 0xff802020, 0xff808000, 0xff008000,
+    0xff907000, 0xff802020, 0xff304080, 0xff208020,
+    0xff208020, 0x7fffffff
+};
+DWORD g_MarkColors2[10] = {                                  // 0x64b5c0 (the last one is 0; the size: the next global)
+    0xffffffff, 0xff000000, 0xff208020, 0xff304080,
+    0xffffff00, 0xff802020, 0xffff027f, 0xff7f4000,
+    0xff3f3f3f, 0
+};
+DWORD g_MfdColors[4] = {                                     // 0x64b5e8
+    0xff0f7f1f, 0xff7f7f7f, 0xff7f7f7f, 0xff7f7f7f
+};
 
 // 0x5015a0: the corners of the four MFD screens, from the user points
 // MFD_<screen>_<corner> of the model of the player. The v of the screens

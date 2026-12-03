@@ -128,11 +128,16 @@ struct SAVECOUNT {
     char unknown02[2];
 };
 
-// g_SaveCount is a field of g_Stats (0x9eaa30 + 0x7c, srvgame.cpp). Declared as
-// its own extern (one stub in the link) because the full GAMESTATS here
-// changes DrawTeamLine 0x51a010, which reacts to the declarations of the
-// translation unit (an open item in docs/DFBHD.md).
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+// g_SaveCount is a field of g_Stats (0x9eaa30 + 0x7c, srvgame.cpp). The
+// full GAMESTATS here changes DrawTeamLine 0x51a010, which reacts to the
+// declarations of the translation unit (an open item in docs/DFBHD.md):
+// thus only the start of GAMESTATS (srvgame.cpp has all of it).
+struct GAMESTATS {
+    char unknown00[0x7c];
+    SAVECOUNT savecount;                        // +0x7c
+};
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+#define g_SaveCount (g_Stats.savecount)                      // 0x9eaaac
 
 // An icon of the score and of the map (0x24 bytes; the last has id -1).
 struct SCOREICON {

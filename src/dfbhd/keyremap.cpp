@@ -13,7 +13,8 @@
 #include "pilot.h"
 #include "startup.h"
 
-extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
+extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c)
+#define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 
 // A line of the list of the remap (0x12c bytes, at 0xa790f0): the bindings
 // of a key of the player and their text.
@@ -32,7 +33,8 @@ struct REMAPLINE {
     char text[0x12c - 0xa4];                    // +0xa4
 };
 
-// The globals of this file (menu.h; .bss 0xa78fb4..0xa87040).
+// The globals of this file (menu.h; .bss 0xa78fa8..0xa87044).
+int g_a78fa8;                                                // 0xa78fa8
 int g_a78fb4;                                                // 0xa78fb4, the device of the remap
 int g_a78fbc;                                                // 0xa78fbc
 int g_a78fc0;                                                // 0xa78fc0 (the next global is at 0xa78ff0)
@@ -41,6 +43,7 @@ REMAPLINE g_RemapLines[190];                                 // 0xa790f0 (the ne
 int g_a87034;                                                // 0xa87034
 int g_a87038;                                                // 0xa87038
 int g_a8703c;                                                // 0xa8703c
+int g_a87040;                                                // 0xa87040, the version line of userdef.key was read
 int CompareKeys(const void *a, const void *b);               // 0x4e42b0
 
 // 0x4e28d0: the buttons "select_control": the device of the remap
