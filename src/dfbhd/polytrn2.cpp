@@ -82,7 +82,7 @@ struct QUADNODE {
     ~QUADNODE();
     int Behind(float *plane, float *m);                          // 0x53a020
     void Collect();                                              // 0x53a330
-    void Draw(TERRAINVIEW *v, int a, int b);                     // 0x53a530
+    void Draw(TERRAINVIEW *v, char lods, char bounds);           // 0x53a530
 };
 
 typedef int (*SELECTFN)(GTarget *t, CColor color, float z);
@@ -254,7 +254,7 @@ int g_View6c;                                                // 0xe6d924
 int g_TerrainDrawing;                                        // 0xe6d93c
 int g_View68;                                                // 0xe6d9e4
 int g_View5c;                                                // 0xe6f270
-int g_View50;                                                // 0xe71024
+float g_View50;                                              // 0xe71024
 float g_ViewEyeX;                                            // 0xe75220
 float g_ViewDetail;                                          // 0xe75228
 int g_ViewNoSea;                                             // 0xe7522c
@@ -435,12 +435,13 @@ void QUADNODE::Collect()
 
 // A tile of the terrain to draw into its render target (0x1c bytes).
 struct DRAWTILE {
-    int a;                                      // +0x00
-    int b;                                      // +0x04
-    int unknown08;
-    int c;                                      // +0x0c
-    int d;                                      // +0x10
-    int unknown14[2];
+    int key;                                    // +0x00
+    int level;                                  // +0x04
+    int lod;                                    // +0x08, 0..15
+    int bx;                                     // +0x0c, the corner of the block
+    int by;                                     // +0x10
+    int unknown14;
+    QUADNODE *node;                             // +0x18
 };
 
 int g_NumDrawTiles;                                          // 0xe6f328
@@ -450,6 +451,201 @@ int g_TerrainE70fe8;                                         // 0xe70fe8
 int g_LodCounts[7];                                          // 0xe75e24
 extern "C" int FindLod(int i, int *ids, int n, int max);     // 0x538720 (rstream3.cpp)
 extern "C" void DrawTile(int a, int b, int c, int d);        // 0x53c730
+
+DRAWTILE g_FarTiles[224];                                    // 0xe6d9f0, the tiles of DrawTerrainMain
+int g_LevelTiles[9];                                         // 0xe75a00, the number of tiles of each level
+int g_NewLods;                                               // 0xe75334, the LODs that DrawTerrain can add
+
+// 0x53a530: draws the node of the tree of the block that is drawn: it is
+// culled by the far clip and the four planes of the view; a node near the
+// eye is split into its children. lods: the LODs of the tiles are found
+// (DrawTerrain), else the tiles are kept for DrawTerrainMain. bounds: only
+// the bounds of what is drawn are found.
+void QUADNODE::Draw(TERRAINVIEW *v, char lods, char bounds)
+{
+    float *m = (float *)v;
+    float ex, ez;
+    int bx, by;
+    float x, y, z;
+    float tx, ty, tz;
+    float d0, d1, d2, d3;
+    float r;
+    int split;
+    float lx, lz, hx, hz;
+    float dx, dz, dy;
+    float d;
+    float far16;
+    int lim;
+    float t;
+    int lod;
+    int lvl;
+    int cnt;
+    int key;
+    int found;
+    int j;
+    int *ids;
+
+    bx = g_DrawBlockY << 9;
+    ex = (float)bx;
+    x = ex + cx;
+    by = g_DrawBlockX << 9;
+    y = height;
+    ez = (float)by;
+    split = 0;
+    z = ez + cz;
+    if (g_DrawBlockKey)
+        y = 0.0f;
+    tx = x * m[0] + y * m[4] + z * m[8] + m[12];
+    ty = x * m[1] + y * m[5] + z * m[9] + m[13];
+    tz = x * m[2] + y * m[6] + z * m[10] + m[14];
+    if (tz - radius > g_TerrainFar)
+        return;
+    if (tz + radius < 0.0f)
+        return;
+    if (tz - g_TerrainFar > 0.0f && id == 0)
+        split = 1;
+    if (tz - g_TerrainFar > radius * 0.25f && id == 1)
+        split = 1;
+    r = -radius;
+    d0 = g_DetailRot1[2] * tz + g_DetailRot1[0] * tx + g_DetailRot1[1] * ty + g_DetailRot1[3];
+    if (d0 < r)
+        return;
+    d1 = g_DetailRot2[2] * tz + g_DetailRot2[0] * tx + g_DetailRot2[1] * ty + g_DetailRot2[3];
+    if (d1 < r)
+        return;
+    d2 = g_DetailRot4[2] * tz + g_DetailRot4[0] * tx + g_DetailRot4[1] * ty + g_DetailRot4[3];
+    if (d2 < r)
+        return;
+    d3 = g_DetailRot3[2] * tz + g_DetailRot3[0] * tx + g_DetailRot3[1] * ty + g_DetailRot3[3];
+    if (d3 < r)
+        return;
+    if (d0 < -(radius * 0.33f)) {
+        if (Behind(g_DetailRot1, m))
+            return;
+        if (id < 3)
+            split = 1;
+    }
+    if (d1 < -(radius * 0.33f)) {
+        if (Behind(g_DetailRot2, m))
+            return;
+        if (id < 3)
+            split = 1;
+    }
+    if (d2 < -(radius * 0.33f)) {
+        if (Behind(g_DetailRot4, m))
+            return;
+        if (id < 3)
+            split = 1;
+    }
+    if (d3 < -(radius * 0.33f)) {
+        if (Behind(g_DetailRot3, m))
+            return;
+        if (id < 3)
+            split = 1;
+    }
+    lx = ex + x0;
+    lz = ez + z0;
+    hx = ex + x1;
+    hz = ez + z1;
+    if (g_ViewEyeX < lx)
+        dx = (float)fabs(lx - g_ViewEyeX);
+    else if (g_ViewEyeX > hx)
+        dx = (float)fabs(g_ViewEyeX - hx);
+    else
+        dx = 0.0f;
+    if (g_ViewEyeZ < lz)
+        dz = (float)fabs(lz - g_ViewEyeZ);
+    else if (g_ViewEyeZ > hz)
+        dz = (float)fabs(g_ViewEyeZ - hz);
+    else
+        dz = 0.0f;
+    dy = (float)fabs(y - g_ViewEyeY);
+    d = (float)sqrt(dy * dy + dz * dz + dx * dx);
+    far16 = g_ViewDetail * 16.0f;
+    if (d > far16)
+        d -= far16;
+    else
+        d = 0.0f;
+    if (!unknown00) {
+        if (d >= unknown14 * g_ViewDetail * 0.7f && !split && !bounds)
+            goto draw;
+        lim = (unsigned int)g_QuadDepth > (unsigned int)g_View6c ? g_View6c : g_QuadDepth;
+        if (id < lim) {
+            child[0]->Draw(v, lods, bounds);
+            child[1]->Draw(v, lods, bounds);
+            child[2]->Draw(v, lods, bounds);
+            child[3]->Draw(v, lods, bounds);
+            return;
+        }
+    }
+    if (bounds) {
+        if (x0 < g_TerrainE89ec0.x)
+            g_TerrainE89ec0.x = x0;
+        if (y0 < g_TerrainE89ec0.y)
+            g_TerrainE89ec0.y = y0;
+        if (z0 < g_TerrainE89ec0.z)
+            g_TerrainE89ec0.z = z0;
+        if (x1 > g_TerrainE6d950.x)
+            g_TerrainE6d950.x = x1;
+        if (y1 > g_TerrainE6d950.y)
+            g_TerrainE6d950.y = y1;
+        if (z1 > g_TerrainE6d950.z)
+            g_TerrainE6d950.z = z1;
+        return;
+    }
+draw:
+    t = unknown14 * 0.7f;
+    lod = (int)((d - t) / (t * 2 - t) * 16.0f);
+    if (lod > 15)
+        lod = 15;
+    else if (lod < 0)
+        lod = 0;
+    if (lods) {
+        if (g_NewLods > 0) {
+            lvl = id;
+            cnt = g_LodCounts[lvl];
+            if (cnt < 32) {
+                key = (oy << 16) + ox + g_DrawBlockKey;
+                found = 0;
+                ids = g_LodIds[lvl];
+                for (j = cnt; j; j--, ids++)
+                    if (*ids == key)
+                        found = 1;
+                if (!found) {
+                    g_LodIds[lvl][cnt] = key;
+                    g_LodCounts[id]++;
+                    g_NewLods--;
+                }
+            }
+        }
+        if (g_NumDrawTiles < 224) {
+            g_DrawTiles[g_NumDrawTiles].key = (oy << 16) + ox + g_DrawBlockKey;
+            g_DrawTiles[g_NumDrawTiles].level = id;
+            g_DrawTiles[g_NumDrawTiles].lod = lod;
+            g_DrawTiles[g_NumDrawTiles].bx = bx;
+            g_DrawTiles[g_NumDrawTiles].by = by;
+            g_DrawTiles[g_NumDrawTiles].node = this;
+            g_NumDrawTiles++;
+        }
+        return;
+    }
+    if (g_TerrainE70fe8 < 224) {
+        g_FarTiles[g_TerrainE70fe8].key = (oy << 16) + ox + g_DrawBlockKey;
+        g_FarTiles[g_TerrainE70fe8].level = id;
+        g_FarTiles[g_TerrainE70fe8].lod = lod;
+        g_FarTiles[g_TerrainE70fe8].bx = bx;
+        g_FarTiles[g_TerrainE70fe8].by = by;
+        g_FarTiles[g_TerrainE70fe8].node = this;
+        g_TerrainE70fe8++;
+    }
+    g_LevelTiles[id]++;
+    if (g_LodCounts[id] < 32) {
+        g_LodIds[id][g_LodCounts[id]] = (oy << 16) + ox + g_DrawBlockKey;
+        g_LodCounts[id]++;
+    }
+    if (g_TerrainAc && g_View68 && id >= 3 && d <= 48.0f)
+        Collect();
+}
 
 // 0x53ac30: draws the 11x11 blocks of the map around the eye as DrawTerrainMain,
 // then finds the LODs of the visible tiles and draws the tiles into their
@@ -514,7 +710,7 @@ extern "C" void DrawTerrain(TERRAINVIEW *v)
             break;
     Ghw_SaveTarget();
     for (i = 0; i < g_NumDrawTiles; i++)
-        DrawTile(g_DrawTiles[i].b, g_DrawTiles[i].a, g_DrawTiles[i].c, g_DrawTiles[i].d);
+        DrawTile(g_DrawTiles[i].level, g_DrawTiles[i].key, g_DrawTiles[i].bx, g_DrawTiles[i].by);
     Ghw_RestoreTarget();
 }
 
@@ -578,6 +774,448 @@ extern "C" void DrawTerrainMain(TERRAINVIEW *v)
     }
 }
 
+extern "C" {
+D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
+D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
+}
+
+D3DXMATRIX g_LastView;                                       // 0xe72070, the view of the last frame
+D3DVECTOR g_LastEye;                                         // 0xe6d930
+
+// 0x53b070: the LODs and the render targets of the tiles for the view v:
+// the 11x11 blocks around the eye. When the LODs are all ready, the LODs
+// of the next frames are found from the movement of the view since the
+// last frame (up to 7 steps ahead), until FindLod finds work.
+extern "C" void UpdateTerrain(TERRAINVIEW *v)
+{
+    static TERRAINSTATIC s;
+    int ex, ez;
+    int j;
+    int x, y;
+    int k;
+    int n;
+    int bx, by;
+    int i;
+    float f;
+    D3DXMATRIX step;
+    D3DXMATRIX view;
+    D3DXMATRIX m;
+    D3DXMATRIX last;
+    D3DXMATRIX cur;
+    float pos[3];
+    float dpos[3];
+    float deye[3];
+
+    g_TerrainFrame++;
+    SetDetailAngle(v->fov);
+    g_ViewEyeX = v->eye.x;
+    g_ViewEyeY = v->eye.y;
+    g_ViewEyeZ = v->eye.z;
+    g_View5c = v->unknown5c;
+    g_TerrainDrawing = 1;
+    g_View60 = v->unknown60;
+    g_ViewNoSea = v->unknown64;
+    g_View68 = v->unknown68;
+    g_View50 = v->unknown50;
+    g_ViewDetail = g_TerrainDetail2 * v->unknown54;
+    g_View6c = v->unknown6c;
+    g_View70 = v->unknown70;
+    if (v->farclip > 0.0f)
+        g_TerrainFar = v->farclip;
+    memset(g_LodCounts, 0, sizeof(g_LodCounts));
+    g_TerrainE70fe8 = 0;
+    g_NumNearKeys = 0;
+    g_NumNearTiles = 0;
+    g_NumDrawTiles = 0;
+    g_TerrainE89ec0.x = 1073741824.0f;
+    g_TerrainE89ec0.y = 1073741824.0f;
+    g_TerrainE89ec0.z = 1073741824.0f;
+    g_TerrainE6d950.x = -1073741824.0f;
+    g_TerrainE6d950.y = -1073741824.0f;
+    g_TerrainE6d950.z = -1073741824.0f;
+    ex = (int)v->eye.x >> 9;
+    ez = (int)v->eye.z >> 9;
+    for (j = -5; j <= 5; j++) {
+        for (k = -5; k <= 5; k++) {
+            y = ex + j;
+            x = ez + k;
+            g_DrawBlockY = y;
+            g_DrawBlockX = x;
+            bx = x - g_BlockX0;
+            by = y - g_BlockY0;
+            if (bx & g_BlockXMask)
+                bx = ~(bx >> 31);
+            if (by & g_BlockYMask)
+                by = ~(by >> 31);
+            n = g_Blocks[(by & 15) * 16 + (bx & 15)];
+            if (n) {
+                g_DrawBlockKey = 0;
+                g_QuadTree->child[n - 1]->Draw(v, 0, 0);
+            } else {
+                g_DrawBlockKey = 0x80000000;
+                if (!g_ViewNoSea)
+                    g_QuadTree->child[0]->Draw(v, 0, 0);
+            }
+        }
+    }
+    n = 0;
+    for (i = 0; i < 7; i++)
+        if (g_LodCounts[i])
+            n += FindLod(i, g_LodIds[i], g_LodCounts[i], 999);
+    if (!n && !g_View70) {
+        cur = *FMatrixInvert(&v->matrix);
+        last = *FMatrixInvert(&g_LastView);
+        dpos[0] = cur._41 - last._41;
+        dpos[1] = cur._42 - last._42;
+        dpos[2] = cur._43 - last._43;
+        pos[0] = cur._41;
+        pos[1] = cur._42;
+        pos[2] = cur._43;
+        deye[0] = v->eye.x - g_LastEye.x;
+        cur._43 = 0.0f;
+        cur._42 = 0.0f;
+        cur._41 = 0.0f;
+        last._43 = 0.0f;
+        last._42 = 0.0f;
+        deye[1] = v->eye.y - g_LastEye.y;
+        last._41 = 0.0f;
+        deye[2] = v->eye.z - g_LastEye.z;
+        step = *FMulMatrix(&cur, FMatrixInvert(&last));
+        m = cur;
+        g_NewLods = 999;
+        if (fabs(deye[0]) < 2.0 && fabs(deye[1]) < 2.0 && fabs(deye[2]) < 2.0) {
+            for (i = 1; i < 8; i++) {
+                m = *FMulMatrix(&m, &step);
+                f = (float)i;
+                m._41 = f * dpos[0] + pos[0];
+                m._42 = f * dpos[1] + pos[1];
+                m._43 = f * dpos[2] + pos[2];
+                view = *FMatrixInvert(&m);
+                g_ViewEyeX = f * deye[0] + v->eye.x;
+                g_ViewEyeY = f * deye[1] + v->eye.y;
+                g_ViewEyeZ = f * deye[2] + v->eye.z;
+                ex = (int)g_ViewEyeX >> 9;
+                ez = (int)g_ViewEyeZ >> 9;
+                for (j = -5; j <= 5; j++) {
+                    for (k = -5; k <= 5; k++) {
+                        y = ex + j;
+                        x = ez + k;
+                        g_DrawBlockY = y;
+                        g_DrawBlockX = x;
+                        bx = x - g_BlockX0;
+                        by = y - g_BlockY0;
+                        if (bx & g_BlockXMask)
+                            bx = ~(bx >> 31);
+                        if (by & g_BlockYMask)
+                            by = ~(by >> 31);
+                        n = g_Blocks[(by & 15) * 16 + (bx & 15)];
+                        if (n) {
+                            g_DrawBlockKey = 0;
+                            g_QuadTree->child[n - 1]->Draw((TERRAINVIEW *)&view, 1, 0);
+                        } else {
+                            g_DrawBlockKey = 0x80000000;
+                            if (!g_ViewNoSea)
+                                g_QuadTree->child[0]->Draw((TERRAINVIEW *)&view, 1, 0);
+                        }
+                    }
+                }
+                for (j = 0; j < 7; j++)
+                    if (g_LodCounts[j] && FindLod(j, g_LodIds[j], g_LodCounts[j], 1))
+                        goto found;
+            }
+        }
+    }
+found:
+    Ghw_SaveTarget();
+    for (i = 0; i < g_TerrainE70fe8; i++)
+        DrawTile(g_FarTiles[i].level, g_FarTiles[i].key, g_FarTiles[i].bx, g_FarTiles[i].by);
+    Ghw_RestoreTarget();
+    for (i = 0; i < 4; i++)
+        if (g_NumNearKeys)
+            FindStreamTiles(i, g_NearKeys, g_NumNearKeys);
+    g_LastView = v->matrix;
+    g_LastEye.x = v->eye.x;
+    g_LastEye.y = v->eye.y;
+    g_LastEye.z = v->eye.z;
+}
+
+// What GetLodTile and GetStreamTile give (0x1c bytes): the buffers and the
+// primitives of a tile.
+struct TILEINFO {
+    IDirect3DVertexBuffer8 *vb;                 // +0x00
+    IDirect3DIndexBuffer8 *ib;                  // +0x04
+    int base;                                   // +0x08, the first vertex
+    int numverts;                               // +0x0c
+    int start;                                  // +0x10, the first index
+    int count;                                  // +0x14, the indexes
+    int strip;                                  // +0x18, a triangle strip, else a list
+};
+
+// Draws the primitives of the tile t.
+#define DRAW_TILEINFO(dev, t)                                                       \
+    if ((t).strip)                                                                  \
+        dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (t).numverts, (t).start, (t).count - 2); \
+    else                                                                            \
+        dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, (t).numverts, (t).start, (t).count / 3)
+
+// The same, and counts the triangles.
+#define DRAW_TILEINFO_COUNT(dev, t)                                                 \
+    DRAW_TILEINFO(dev, t);                                                          \
+    if ((t).strip)                                                                  \
+        g_TerrainTris += (t).count - 2;                                             \
+    else                                                                            \
+        g_TerrainTris += (t).count / 3
+
+void SetLightTexture(int id, int spot);                      // 0x50d790 (lights.cpp)
+void SetLightTexturePS(int id, int spot);                    // 0x50da40 (lights.cpp)
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (texcache.cpp), the inverse of the view
+extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
+// A colour of floats (a D3DCOLORVALUE).
+struct FCOLOR {
+    float r, g, b, a;
+};
+
+extern FCOLOR g_FogColors[7];                                // 0xe6d960
+extern FCOLOR g_FogWhite[7];                                 // 0xe70f78
+extern int g_TerrainE752dc[7];                               // 0xe752dc, the tiles drawn of each level
+extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy);
+
+int g_TerrainLightPS;                                        // 0xe752a8, the lights use the pixel shaders
+int g_TerrainMats;                                           // 0xe7524c, the materials selected
+int g_TerrainTris;                                           // 0xe75304, the triangles drawn
+int g_TerrainWire;                                           // 0xe89ed4, the wires over the tiles
+GMaterial *g_TerrainSeaMat;                                  // 0xe70bb0
+GMaterial *g_TerrainLitMat;                                  // 0xe8ef2c
+GMaterial *g_TerrainLitMat2;                                 // 0xe7101c
+GMaterial *g_TerrainMat;                                     // 0xe6d9ec
+
+// 0x53b6b0: draws the tiles of UpdateTerrain with their render targets (lit
+// by the lights near them), then the tiles near the eye.
+extern "C" void DrawTerrainTiles(TERRAINVIEW *v)
+{
+    IDirect3DDevice8 *dev;
+    int j;
+    DRAWTILE *t;
+    int i;
+    int nlights;
+    int *lights;
+    int vis;
+    int first;
+    NEARTILE *nt;
+    float fx;
+    TILEINFO tile;
+    D3DXVECTOR3 a;
+    D3DXVECTOR3 b;
+    VECTOR va;
+    VECTOR vb;
+    D3DMATERIAL8 mat;
+    D3DXMATRIX m;
+    D3DLIGHT8 light;
+    D3DXMATRIX world;
+    DRAWTILE tmp;
+    D3DVECTOR dir;
+
+    dev = Ghw_GetDevice();
+    SetDetailAngle(v->fov);
+    g_ViewEyeX = v->eye.x;
+    g_ViewEyeY = v->eye.y;
+    g_ViewEyeZ = v->eye.z;
+    g_View5c = v->unknown5c;
+    g_TerrainDrawing = 1;
+    g_View60 = v->unknown60;
+    g_ViewNoSea = v->unknown64;
+    g_View68 = v->unknown68;
+    g_View50 = v->unknown50;
+    g_ViewDetail = g_TerrainDetail2 * v->unknown54;
+    g_View70 = v->unknown70;
+    if (g_ViewNoSea) {
+        memset(&m, 0, sizeof(m));
+        m._41 = 0.45f - g_View50;
+        m._11 = 0.0f;
+        m._21 = 1.0f;
+        m._31 = 0.0f;
+        m._44 = 1.0f;
+        m = *FMulMatrix(&g_b808c8, &m);
+        g_StageMatrix[12] = m;
+        Ghw_SetAlphaRef(0x80);
+    }
+    Ghw_SetE9e6b4(1);
+    memset(&mat, 0, sizeof(mat));
+    mat.Diffuse.a = 1.0f;
+    dev->SetVertexShader(0x242);
+    for (i = 0; i < g_TerrainE70fe8; i++) {
+        for (j = 0; j < i; j++) {
+            if (*(float *)&g_FarTiles[j].unknown14 > *(float *)&g_FarTiles[j + 1].unknown14) {
+                tmp = g_FarTiles[j];
+                g_FarTiles[j] = g_FarTiles[j + 1];
+                g_FarTiles[j + 1] = tmp;
+            }
+        }
+    }
+    for (i = 0; i < g_TerrainE70fe8; i++) {
+        t = &g_FarTiles[i];
+        if (GetLodTile(t->level, t->key, t->lod, (LODINFO *)&tile))
+            continue;
+        g_TerrainE752dc[t->level]++;
+        D3DXMatrixTranslation(&world, (float)t->bx, 0.0f, (float)t->by);
+        dev->SetTransform(D3DTS_WORLD, &world);
+        if (!g_TerrainDrawing)
+            continue;
+        nlights = 0;
+        if (g_TerrainStreams) {
+            fx = (float)t->bx;
+            a.x = fx + t->node->x0;
+            b.y = t->node->y0;
+            fx = (float)t->by;
+            b.z = fx + t->node->z0;
+            b.x = (float)t->bx + t->node->x1;
+            a.y = t->node->y1;
+            a.z = fx + t->node->z1;
+            D3DToVec(&vb, &b);
+            D3DToVec(&va, &a);
+            lights = FindLights(&vb, &va, &nlights, 16);
+            SetLightView(0, 0);
+            SetLightView2(0, 0);
+            vis = 0;
+            for (j = 0; j < nlights; j++)
+                if (LightVisible(lights[j]))
+                    vis++;
+            if (!vis)
+                nlights = 0;
+        }
+        if (g_View5c)
+            dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+        dev->SetStreamSource(0, tile.vb, 0x20);
+        dev->SetIndices(tile.ib, tile.base);
+        SelectTerrainTarget(t->level, t->key, t->bx, t->by);
+        if (nlights && !g_ViewNoSea) {
+            first = 1;
+            for (j = 0; j < nlights; j++) {
+                if (LightVisible(lights[j])) {
+                    if (g_TerrainLightPS)
+                        SetLightTexturePS(lights[j], first);
+                    else
+                        SetLightTexture(lights[j], first);
+                    DRAW_TILEINFO_COUNT(dev, tile);
+                    first = 0;
+                }
+            }
+            Ghw_Draw2D(0, 1, 0);
+            Ghw_Draw2D(1, 1, 0);
+            if (g_TerrainLightPS) {
+                Ghw_Draw2D(2, 1, 0);
+                Ghw_Draw2D(3, 1, 0);
+            }
+            if (!g_View60) {
+                g_TerrainMats++;
+                if (g_ViewNoSea)
+                    Ghw_SelectMaterial(g_TerrainSeaMat, 0);
+                else
+                    Ghw_SelectMaterial(g_TerrainLitMat, 0);
+            }
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogWhite[t->level];
+            dev->SetMaterial(&mat);
+            DRAW_TILEINFO_COUNT(dev, tile);
+            if (!g_View60) {
+                g_TerrainMats++;
+                if (g_ViewNoSea)
+                    Ghw_SelectMaterial(g_TerrainSeaMat, 0);
+                else
+                    Ghw_SelectMaterial(g_TerrainLitMat2, 0);
+            }
+            mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+            dev->SetMaterial(&mat);
+            DRAW_TILEINFO_COUNT(dev, tile);
+        } else {
+            if (!g_View60) {
+                g_TerrainMats++;
+                if (g_ViewNoSea)
+                    Ghw_SelectMaterial(g_TerrainSeaMat, 0);
+                else
+                    Ghw_SelectMaterial(g_TerrainMat, 0);
+            }
+            if (g_ViewNoSea || !g_View60) {
+                mat.Ambient = *(D3DCOLORVALUE *)&g_FogColors[t->level];
+                dev->SetMaterial(&mat);
+            }
+            DRAW_TILEINFO_COUNT(dev, tile);
+            if (g_TerrainWire) {
+                Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+                dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+                DRAW_TILEINFO(dev, tile);
+                dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+            }
+        }
+        if (g_View5c)
+            dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+        if (g_TerrainWire) {
+            Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+            dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+            DRAW_TILEINFO(dev, tile);
+            dev->SetRenderState(D3DRS_FILLMODE, D3DFILL_SOLID);
+        }
+    }
+    memset(&mat, 0, sizeof(mat));
+    mat.Diffuse.a = 1.0f;
+    LightsOff();
+    memset(&light, 0, sizeof(light));
+    light.Ambient.r = g_FogColors[0].r * 2;
+    light.Ambient.g = g_FogColors[0].g * 2;
+    light.Ambient.b = g_FogColors[0].b * 2;
+    dir.x = 1.0f;
+    dir.y = 0.0f;
+    dir.z = 0.0f;
+    light.Type = D3DLIGHT_DIRECTIONAL;
+    light.Direction = dir;
+    light.Attenuation0 = 1.0f;
+    light.Range = 100000.0f;
+    dev->SetLight(4, &light);
+    dev->LightEnable(4, TRUE);
+    for (i = 0; i < g_NumNearTiles; i++) {
+        nt = &g_NearTiles[i];
+        for (j = 0; j < 4; j++) {
+            memset(&tile, 0, sizeof(tile));
+            if (GetStreamTile(j, nt->key, nt->unknown08, (RTILEINFO *)&tile) || !tile.count)
+                continue;
+            D3DXMatrixTranslation(&world, (float)nt->bx, 0.0f, (float)nt->by);
+            dev->SetTransform(D3DTS_WORLD, &world);
+            if (!g_TerrainDrawing)
+                continue;
+            if (!g_View60) {
+                dev->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
+                dev->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_COLOR1);
+                dev->SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, D3DMCS_MATERIAL);
+                dev->SetRenderState(D3DRS_AMBIENT, 0);
+                mat.Diffuse.r = 0.8f;
+                mat.Diffuse.g = 1.0f;
+                mat.Diffuse.b = 0.7f;
+                if (nt->dist > 28.0f)
+                    mat.Diffuse.a = 1.0f - (nt->dist - 28.0f) * 0.025f;
+                else
+                    mat.Diffuse.a = 1.0f;
+                dev->SetMaterial(&mat);
+            }
+            fx = (float)nt->bx;
+            b.x = fx + nt->node->x0;
+            a.y = nt->node->y0;
+            fx = (float)nt->by;
+            a.z = fx + nt->node->z0;
+            a.x = (float)nt->bx + nt->node->x1;
+            b.y = nt->node->y1;
+            b.z = fx + nt->node->z1;
+            D3DToVec(&vb, &a);
+            D3DToVec(&va, &b);
+            SetBoxLights(&vb, &va);
+            dev->SetStreamSource(0, tile.vb, 0x24);
+            dev->SetIndices(tile.ib, tile.base);
+            dev->SetVertexShader(0x152);
+            DRAW_TILEINFO(dev, tile);
+        }
+    }
+    Ghw_SetE9e6b4(0);
+    dev->LightEnable(4, FALSE);
+}
+
 // 0x53c260: the render target of the tile (level, key, ox, oy) and the
 // textures of the terrain to the stages of the material.
 extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy)
@@ -603,6 +1241,389 @@ extern "C" void SelectTerrainTarget(int level, int key, int ox, int oy)
     g_StageTex[2] = g_TerrainTex2;
     g_StageTex[3] = g_TerrainTex3;
     g_StageTex[25] = g_TerrainTex4;
+}
+
+// A set of meshes of a model (MODEL+0x90): the fields that the shadows of
+// the tiles use.
+struct TILEMESHSET {
+    char unknown00[0x10];
+    int numgroups;                              // +0x10
+    char unknown14[0x50 - 0x14];
+    int flags;                                  // +0x50, 1: DrawModels2
+};
+
+// A float matrix of Direct3D (world.h's FMATRIX).
+struct TILEMATRIX {
+    float m[16];
+};
+
+// The material of DrawTileShadows (0x60 bytes, Unknown4fcb70).
+struct TILEMATERIAL {
+    int unknown00[0x17];
+    int unknown5c;                              // +0x5c
+};
+
+extern "C" {
+void SetTopShadowView(D3DVECTOR *dir, float size);           // 0x4fba40 (texcache.cpp)
+void FPlaceMatrix(TILEMATRIX *m, PLACE *place);              // 0x55db60 (fixmath.cpp)
+}
+
+extern OBJECT *g_Objects2;                                   // 0x715908, the vehicles
+extern int g_NumObjects2;                                    // 0x683f14
+extern OBJECT *g_ObjectsB;                                   // 0x715904, the static things
+extern int g_NumObjectsB;                                    // 0x70dddc
+OBJECT *g_TileObjs[0x400];                                   // 0xe74208, the objects over the tile
+TILEMATRIX g_TileMatrices[64];                               // 0xe73208, by the group of the meshes
+
+// 0x53c300: draws the shadows of the vehicles and of the static things
+// (only the kinds 0x1002, 0x1004..0x1007) that are over the tile (level,
+// key, ox, oy) into g_TerrainTarget, seen from the sun. 0: no object.
+extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
+{
+    IDirect3DDevice8 *dev;
+    int kx;
+    int size;
+    int x0, x1;
+    int y0, y1;
+    int ky;
+    int n;
+    int pass;
+    OBJECT *objs;
+    int num;
+    OBJECT **list;
+    int i;
+    OBJECT *o;
+    MODEL *m;
+    int r;
+    TILEMESHSET *set;
+    float dir[3];
+    float uv[4];
+    float pos[4];
+    PLACE pl;
+    TILEMATRIX fm;
+    TILEMATERIAL mat;
+
+    dev = Ghw_GetDevice();
+    kx = (key >> 16) & 0x1ff;
+    size = 0x400 >> level;
+    ky = (key & 0x1ff) + ox;
+    x0 = (oy + kx) * 0x10000;
+    x1 = x0 + size * 0x10000;
+    y1 = -ky * 0x10000;
+    y0 = y1 - size * 0x10000;
+    n = 0;
+    for (pass = 0; pass < 2; pass++) {
+        if (pass == 0) {
+            objs = g_Objects2;
+            num = g_NumObjects2;
+        } else if (pass == 1) {
+            objs = g_ObjectsB;
+            num = g_NumObjectsB;
+        }
+        list = &g_TileObjs[n];
+        for (i = 0; i < num; i++) {
+            o = &objs[i];
+            if (!o->used || (o->flags & 2) || !o->def || (o->def->flags & 0x4000000) || o->def->numparts)
+                continue;
+            if (pass == 1 && o->def->kind != 0x1002 && o->def->kind != 0x1004 && o->def->kind != 0x1005
+                && o->def->kind != 0x1006 && o->def->kind != 0x1007)
+                continue;
+            if (!(o->flags & 8) || (m = (MODEL *)o->unknown2c) == 0) {
+                m = o->model;
+                if (!m)
+                    continue;
+            }
+            r = m->unknown60;
+            if (o->pos.x + r < x0 || o->pos.x - r > x1 || o->pos.y + r < y0 || o->pos.y - r > y1)
+                continue;
+            if (list < &g_TileObjs[0x400]) {
+                *list++ = o;
+                n++;
+            }
+        }
+    }
+    if (!n)
+        return 0;
+    ((SELECTFN)GTarget_Select)(g_TerrainTarget, -1, 0.99995f);
+    Ghw_BeginScene();
+    dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+    Ghw_SetColor(0xff808080);
+    Ghw_SetZ(0.5f);
+    dir[0] = 0.0f;
+    dir[1] = 1.0f;
+    dir[2] = 0.7f;
+    SunDirF(dir);
+    dir[0] = -dir[0];
+    dir[2] = -dir[2];
+    SetTopShadowView((D3DVECTOR *)dir, size * 0.5f);
+    memset(&mat, 0, sizeof(mat));
+    mat.unknown5c = 1;
+    Unknown4fcb70((int)&mat);
+    Ghw_SetE9e6b4(0);
+    for (i = 0; i < n; i++) {
+        o = g_TileObjs[i];
+        if (!(o->flags & 8) || (m = (MODEL *)o->unknown2c) == 0)
+            m = o->model;
+        set = (TILEMESHSET *)m->set;
+        pl = o->place;
+        pl.pos.z = o->pos.z - GroundZ(o->pos.x, o->pos.y);
+        pl.pos.x -= (oy << 16) + (kx << 16) + ((size >> 1) << 16);
+        pl.pos.y += ((size >> 1) + ky) << 16;
+        FPlaceMatrix(&fm, &pl);
+        for (r = 0; r < set->numgroups + 1; r++)
+            g_TileMatrices[r] = fm;
+        PushGState2();
+        if (set->flags & 1)
+            DrawModels2((int)set, (int)g_TileMatrices);
+        else
+            DrawModels((int)set, (int)g_TileMatrices);
+        PopGState();
+    }
+    FlushObjects();
+    Ghw_SetE9e6b4(0);
+    pos[3] = pos[2] = (float)g_TerrainTargetSize;
+    uv[0] = 0.0f;
+    uv[1] = 0.0f;
+    uv[2] = 1.0f;
+    uv[3] = 1.0f;
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    Ghw_SelectMaterial(Ghw_GetMaterial(6), 0x700000);
+    Ghw_SetColor(g_TerrainColor0);
+    Ghw_SetZ(0.5f);
+    Ghw_DrawRect(uv, pos);
+    Ghw_EndScene();
+    GTarget_End(g_TerrainTarget);
+    return 1;
+}
+
+int g_TargetsMade;                                           // 0xe71018, render targets drawn
+int g_TargetsMade2;                                          // 0xe89eb0
+GMaterial *g_TileMat;                                        // 0xe6f324, the tile from the textures
+GMaterial *g_TileDetailMat;                                  // 0xe8ef14
+GMaterial *g_TileShadowMat;                                  // 0xe6d928
+GMaterial *g_CraterMats[8];                                  // 0xe89ed8, by the kind of crater
+int g_TerrainDark;                                           // 0xe75270, half bright colours
+extern unsigned int g_TerrainColor;                          // 0xe89ef8
+extern unsigned int g_TerrainShade;                          // 0xe8ef30
+extern int g_TerrainE75234;                                  // 0xe75234, the number of craters
+
+// A crater (0x14 bytes).
+struct CRATER {
+    int kind;                                   // +0x00
+    int x0, y0;                                 // +0x04, the bounds (16.16)
+    int x1, y1;                                 // +0x0c
+};
+
+extern CRATER g_Craters[0x1000];                             // 0xe75eb0
+extern int g_NumSectors;                                     // 0xe722cc
+extern SECTOR *g_Sectors;                                    // 0xe6f300
+extern "C" int g_TerrainDrawOn;                              // 0x653130
+extern GMaterial *g_ColorMapMat;                             // 0xe73104
+extern int g_ColorMapCellsX;                                 // 0xe730e8
+extern float g_ColorMapCellU;                                // 0xe730f0
+extern float g_ColorMapCellV;                                // 0xe730f4
+void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags);
+
+// 0x53c730: draws the tile (level, key, ox, oy) into a render target: the
+// target that has it already is only marked as used; else the target that
+// was not used for the longest time gets it. The tile is the terrain
+// textures, the detail, the colour map of the sectors, the craters and the
+// shadows of the objects.
+extern "C" void DrawTile(int level, int key, int ox, int oy)
+{
+    IDirect3DDevice8 *dev;
+    int shadows;
+    int i;
+    int all;
+    int best;
+    int maxage;
+    int frame;
+    int age;
+    int size;
+    int kx, ky;
+    int x0;
+    int sizes;
+    int ys, y1;
+    int n;
+    SECTOR *sec;
+    int sx, sy;
+    int dx, dy;
+    float scale;
+    float u, v;
+    int ya, yb, xb;
+    CRATER *c;
+    GMaterial *mat;
+    float f;
+    float pos[4];
+    float uv[4];
+
+    dev = Ghw_GetDevice();
+    shadows = 0;
+    all = key & 0x80000000;
+    if (all) {
+        level = 0;
+        key = all;
+        ox = 0;
+        oy = 0;
+    }
+    for (i = 0; i < 72; i++) {
+        if (g_TerrainTargets[i].level == level && g_TerrainTargets[i].key == key
+            && g_TerrainTargets[i].ox == ox && g_TerrainTargets[i].oy == oy) {
+            g_TerrainTargets[i].unknown10 = g_TerrainFrame;
+            return;
+        }
+    }
+    frame = g_TerrainFrame;
+    best = -1;
+    maxage = 1;
+    for (i = 0; i < 72; i++) {
+        age = frame - g_TerrainTargets[i].unknown10;
+        if (age > maxage) {
+            maxage = age;
+            best = i;
+        }
+    }
+    if (best == -1)
+        return;
+    g_TargetsMade++;
+    g_TargetsMade2++;
+    g_TerrainTargets[best].level = level;
+    g_TerrainTargets[best].key = key;
+    g_TerrainTargets[best].ox = ox;
+    g_TerrainTargets[best].oy = oy;
+    g_TerrainTargets[best].unknown10 = frame;
+    if (g_TerrainB0)
+        shadows = DrawTileShadows(level, key, ox, oy);
+    ((SELECTFN)GTarget_Select)(g_TerrainTargets[best].target, CColor(g_TerrainTargets[best].key | 0xff00e000), 0.99995f);
+    Ghw_BeginScene();
+    Ghw_SetColor(0xff808080);
+    Ghw_SetZ(0.5f);
+    dev->SetRenderState(D3DRS_COLORWRITEENABLE, 0xf);
+    kx = (key >> 16) & 0x1ff;
+    uv[0] = kx * (1.0f / 512);
+    ky = key & 0x1ff;
+    uv[1] = ky * (1.0f / 512);
+    size = 0x400 >> level;
+    uv[2] = (kx + size) * (1.0f / 512);
+    uv[3] = (ky + size) * (1.0f / 512);
+    if (key & 0x80000000)
+        uv[0] = uv[1] = uv[2] = uv[3] = 0.0f;
+    pos[3] = pos[2] = (float)g_TargetSize;
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    g_StageTex[1] = g_TerrainTex[(((unsigned int)key >> 24) & 2) + (((unsigned int)key >> 9) & 1)];
+    Ghw_SelectMaterial(g_TileMat, 0x1700000);
+    Ghw_DrawRect(uv, pos);
+    dev->SetRenderState(D3DRS_COLORWRITEENABLE, 7);
+    if (g_TerrainDrawOn) {
+        Ghw_SelectMaterial(g_TileDetailMat, 0x700000);
+        dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 1);
+        pos[3] = pos[2] = (float)g_TargetSize - 0.5f;
+        uv[0] = 0.0f;
+        uv[1] = 0.0f;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        pos[0] = -0.5f;
+        pos[1] = -0.5f;
+        if (g_TerrainDark)
+            Ghw_SetColor(0xff808080);
+        else
+            Ghw_SetColor(0xffffffff);
+        Ghw_DrawRect(uv, pos);
+    }
+    x0 = (kx + oy) << 16;
+    ky += ox;
+    sizes = size << 16;
+    ys = ky << 16;
+    y1 = sizes + ys;
+    if (!(key & 0x80000000) && g_Sectors) {
+        sec = g_Sectors;
+        n = g_NumSectors;
+    } else
+        n = 0;
+    Ghw_SelectMaterial(g_ColorMapMat, 0x700000);
+    Ghw_SetZ(0.5f);
+    for (; n > 0; n--, sec++) {
+        sx = sec->x;
+        sy = -sec->y;
+        if (sx > x0 + sizes || sy > y1 || sx + 0x100000 < x0 || sy + 0x100000 < ys)
+            continue;
+        scale = (float)g_TargetSize / size * (1.0f / 65536);
+        dx = sx - x0;
+        dy = sy - ys;
+        pos[0] = dx * scale;
+        pos[1] = dy * scale;
+        pos[2] = (dx + 0x100000) * scale;
+        pos[3] = (dy + 0x100000) * scale;
+        u = (((unsigned char *)sec)[8] % g_ColorMapCellsX) * g_ColorMapCellU;
+        v = (((unsigned char *)sec)[8] / g_ColorMapCellsX) * g_ColorMapCellV;
+        uv[0] = u;
+        uv[1] = v;
+        uv[2] = u + g_ColorMapCellU;
+        uv[3] = v + g_ColorMapCellV;
+        if (g_TerrainStreams && g_TerrainPShaders) {
+            if (g_TerrainDark)
+                DrawMapQuad(uv, pos, g_TerrainShade, ((unsigned char *)sec)[9]);
+            else
+                DrawMapQuad(uv, pos, g_TerrainColor, ((unsigned char *)sec)[9]);
+        } else {
+            if (g_TerrainDark)
+                DrawMapQuad(uv, pos, ((g_TerrainShade >> 1) & 0x7f7f7f) | 0xff000000, ((unsigned char *)sec)[9]);
+            else
+                DrawMapQuad(uv, pos, ((g_TerrainColor >> 1) & 0x7f7f7f) | 0xff000000, ((unsigned char *)sec)[9]);
+        }
+    }
+    ya = -ky << 16;
+    sizes = size << 16;
+    yb = ya - sizes;
+    xb = sizes + x0;
+    for (i = 0; i < g_TerrainE75234; i++) {
+        c = &g_Craters[i];
+        if (c->x0 > xb || c->y0 > ya || c->x1 < x0 || c->y1 < yb)
+            continue;
+        mat = g_CraterMats[c->kind];
+        if (!mat)
+            continue;
+        scale = (float)g_TargetSize;
+        f = scale / sizes;
+        pos[0] = (c->x0 - x0) * f;
+        pos[1] = scale - (c->y0 - yb) * f;
+        pos[2] = (c->x1 - x0) * f;
+        pos[3] = scale - (c->y1 - yb) * f;
+        Ghw_SelectMaterial(mat, 0x700000);
+        if (g_TerrainDark)
+            Ghw_SetColor(0xff808080);
+        else
+            Ghw_SetColor(0xffffffff);
+        Ghw_SetZ(0.5f);
+        uv[0] = 0.0f;
+        uv[1] = 0.0f;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        Ghw_DrawRect(uv, pos);
+    }
+    if (g_TerrainB0 && shadows) {
+        dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 2);
+        Ghw_SelectMaterial(g_TileShadowMat, 0x700000);
+        GTarget_SetTexture(g_TerrainTarget, 0);
+        pos[3] = pos[2] = (float)g_TargetSize - 0.5f;
+        uv[0] = 0.0f;
+        uv[1] = 0.0f;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        pos[0] = -0.5f;
+        pos[1] = -0.5f;
+        if (g_TerrainDark)
+            Ghw_SetColor(0xff808080);
+        else
+            Ghw_SetColor(0xffffffff);
+        Ghw_DrawRect(uv, pos);
+    }
+    dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 2);
+    dev->SetRenderState(D3DRS_COLORWRITEENABLE, 0xf);
+    Ghw_EndScene();
+    GTarget_End(g_TerrainTargets[best].target);
 }
 
 // A line of a tile set file (name = value).
@@ -663,10 +1684,6 @@ float g_ColorMapCellV;                                       // 0xe730f4
 float g_ColorMapU;                                           // 0xe730f8
 float g_ColorMapV;                                           // 0xe730fc
 
-// 0x53ce80: draws a quad of the colour map: rect is the place on the
-// screen (left, top, right, bottom), uv the place in the map. flags: 1
-// mirrors u, 2 mirrors v, 4 turns the quad. The coordinates move half a
-// texel to the inside.
 // A vertex of GLib2 (GVERTEX without its destructor).
 struct MAPVERTEX {
     float x, y, z, rhw;
@@ -676,6 +1693,10 @@ struct MAPVERTEX {
     float u1, v1;
 };
 
+// 0x53ce80: draws a quad of the colour map: rect is the place on the
+// screen (left, top, right, bottom), uv the place in the map. flags: 1
+// mirrors u, 2 mirrors v, 4 turns the quad. The coordinates move half a
+// texel to the inside.
 void DrawMapQuad(float *uv, float *rect, DWORD color, unsigned char flags)
 {
     MAPVERTEX v[4];
@@ -875,10 +1896,6 @@ void CreateTerrainBuffers(void)
 }
 
 // A colour of four floats (a D3DCOLORVALUE).
-struct FCOLOR {
-    float r, g, b, a;
-};
-
 FCOLOR g_FogColors[7];                                       // 0xe6d960
 FCOLOR g_FogWhite[7];                                        // 0xe70f78
 
@@ -927,8 +1944,6 @@ void SetTerrainFog(CColor fog, GColor ambient)
 }
 
 extern "C" {
-void TerrainFn53b070(int a);                                 // 0x53b070
-void TerrainFn53b6b0(int a);                                 // 0x53b6b0
 }
 
 unsigned int g_TerrainColor;                                 // 0xe89ef8
@@ -938,13 +1953,6 @@ int g_TerrainE75234;                                         // 0xe75234
 D3DVECTOR g_TerrainE89ec0;                                   // 0xe89ec0
 D3DVECTOR g_TerrainE6d950;                                   // 0xe6d950
 unsigned int *g_TerrainColors;                               // 0xe6d920
-
-// A crater (0x14 bytes).
-struct CRATER {
-    int kind;                                   // +0x00
-    int x0, y0;                                 // +0x04, the bounds (16.16)
-    int x1, y1;                                 // +0x0c
-};
 
 CRATER g_Craters[0x1000];                                    // 0xe75eb0
 
@@ -968,6 +1976,417 @@ extern "C" int g_MakeShadows;                                // 0x95bb1c
 
 extern void *g_TerrainE722b8;                                // 0xe722b8, the mips of the height map
 int g_DepthMipLevel;                                         // 0xe70f34
+// The class of polytrn.cpp (only the method that is used here).
+class LodStorageStream {
+public:
+    void SetUnknown2010(int value);                             // 0x538aa0
+};
+
+extern "C" {
+LodStorageStream *GetLodStream(int i);                       // 0x538a80 (polytrn.cpp)
+GTexture *Unknown4faa50(char *name, int a, int flags, float f); // 0x4faa50
+int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
+int ParseFile(char *file, void *fn, int magic);              // 0x4c6230
+}
+extern "C++" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (texcache.cpp)
+extern int g_9f52a4;                                         // 0x9f52a4 (gameloop.cpp), the sum of the detail map
+extern int g_9f52a8;                                         // 0x9f52a8 (gameloop.cpp), the sum of the colour map
+extern int g_9f52b0;                                         // 0x9f52b0 (gameloop.cpp)
+extern int g_WaterLevel;                                     // 0xb63374 (16.16)
+extern GTexture *g_TerrainTex3;                              // 0xe7533c
+extern unsigned int *g_TerrainColors;                        // 0xe6d920
+extern void *g_TerrainE70fec;                                // 0xe70fec
+extern "C" void LoadColorMap(char *name);                    // 0x53d0a0
+GTexture *g_DepthSpinTex;                                    // 0xe75218
+GMaterial *g_DepthSpinMat;                                   // 0xe70f74
+GMaterial *g_DepthSpinMat2;                                  // 0xe75250
+GMaterial *g_TerrainE75338;                                  // 0xe75338
+GMaterial *g_ColorMats[4];                                   // 0xe8ef18, the four quarters of the colour map
+GMaterial *g_TerrainE75a1c;                                  // 0xe75a1c
+GTexture *g_TerrainTempTex;                                  // 0xe75300
+GTexture *g_TerrainNoiseTex;                                 // 0xe75230
+GTexture *g_CraterTex[5];                                    // 0xe70ff0
+
+// The material of GLib2 from the descriptor (the descriptor is copied).
+static inline GMaterial *PermMaterial(int c1, int c2, int c3, int c4, GPERM perm, int pass)
+{
+    return Ghw_NewColorStageMaterial(c1, c2, c3, c4, &perm, pass);
+}
+
+// 0x53d580: loads the textures of the polygon terrain and makes its
+// materials: the height map (for the shading and the depth spin), the
+// detail map, the colour map (in four quarters, and premultiplied by its
+// alpha), the shaded colour map of 256x256 (the terrain under the water
+// is darker and blue), the noise, the craters and the tile sets.
+extern "C" void LoadTerrainTextures(void)
+{
+    unsigned char *depth;
+    unsigned char *p;
+    int i;
+    int *pixels;
+    int *src;
+    int *dst;
+    int w;
+    int half;
+    int size;
+    int q;
+    int y, x;
+    int n;
+    unsigned int c;
+    unsigned int a;
+    unsigned char thr;
+    int rowc, colc, out;
+    unsigned char *drow, *dcol;
+    unsigned char *cp;
+    unsigned char *pp;
+    unsigned char d;
+    int r, g, b;
+    int j, k;
+    unsigned char *o;
+    unsigned int *buf;
+    unsigned int *bp;
+    int *noise;
+    int *np;
+    int v;
+    unsigned int col;
+    char *err;
+    int clip[16];
+    GPERM *perm;
+    IMAGEFILE img;
+    IMAGEFILE map;
+    GSTAGEDESC desc;
+
+    depth = new unsigned char[0x100000];
+    file_OpenEx(g_PolyFiles.depthmap);
+    p = depth;
+    for (i = 0x400; i; i--) {
+        file_ReadEx(p, 0x400);
+        p += 0x400;
+    }
+    file_CloseEx();
+    InitImage(&img);
+    g_9f52a4 = 0;
+    if (file_ExistsEx(g_PolyFiles.detailmap) && !LoadTGA(&img, g_PolyFiles.detailmap))
+        g_9f52a4 = ByteSum((unsigned char *)img.data, img.width * img.height * 4);
+    FreeImage(&img);
+    if (g_TerrainDark)
+        g_TerrainTex2 = LoadTexture(g_PolyFiles.detailmap, 1, 0);
+    else
+        g_TerrainTex2 = LoadBrightTexture(g_PolyFiles.detailmap, 1, 0);
+    g_TerrainTex3 = Unknown4faa50(g_PolyFiles.detailmap, 1, 0, 0.03125f);
+    InitImage(&map);
+    if (!file_ExistsEx(g_PolyFiles.colormap)) {
+        AddError(2, "Polytrn", "colormap");
+        return;
+    }
+    if (LoadTGA(&map, g_PolyFiles.colormap)) {
+        err = "colortga";
+        goto error;
+    }
+    g_9f52a8 = ByteSum((unsigned char *)map.data, 0x400000);
+    if (g_TerrainStreams && g_TerrainPShaders) {
+        pixels = new int[map.width * map.height];
+        w = map.width;
+        half = w >> 1;
+        size = map.width >> 1;
+        dst = pixels;
+        for (q = 0; q < 4; q++) {
+            src = (int *)map.data;
+            if (q & 1)
+                src += half * w;
+            if (q & 2)
+                src += half;
+            for (y = 0; y < half; y++) {
+                for (x = 0; x < half; x++)
+                    *dst++ = src[x];
+                src += w;
+            }
+        }
+        g_TerrainTex[0] = Ghw_CreateTexture("Colormap0", pixels, size, size, 0, 0x100001);
+        g_TerrainTex[1] = Ghw_CreateTexture("Colormap1", pixels + size * size, size, size, 0, 0x100001);
+        g_TerrainTex[2] = Ghw_CreateTexture("Colormap2", pixels + size * size * 2, size, size, 0, 0x100001);
+        g_TerrainTex[3] = Ghw_CreateTexture("Colormap3", pixels + size * size * 3, size, size, 0, 0x100001);
+        delete pixels;
+    }
+    g_TerrainColors = (unsigned int *)fmem_AllocAlign(0x400000, 0x10, 0, "PolyTrn colormap", 0xa100);
+    if (!g_TerrainColors) {
+        err = "colormap";
+        goto error;
+    }
+    for (i = 0; i < 0x400000; i += 4) {
+        c = *(unsigned int *)((char *)map.data + i);
+        a = c >> 24;
+        *(unsigned int *)((char *)g_TerrainColors + i) = ((((a << 8) + (((c >> 16) & 0xff) * a >> 8)) << 8)
+            + (((c >> 8) & 0xff) * a >> 8)) * 0x100 + ((c & 0xff) * a >> 8);
+    }
+    g_TerrainE70fec = fmem_AllocAlign(0x40000, 0x10, 0, "PolyTrn colormap2", 0xa100);
+    if (!g_TerrainE70fec) {
+        g_TerrainE70fec = 0;
+        err = "colormipmap";
+        goto error;
+    }
+    thr = (unsigned char)(g_WaterLevel >> 15);
+    rowc = 0;
+    out = 0;
+    drow = depth;
+    do {
+        colc = rowc;
+        dcol = drow;
+        for (n = 0x100; n; n--) {
+            cp = (unsigned char *)g_TerrainColors + colc;
+            r = 0;
+            o = (unsigned char *)g_TerrainE70fec + out;
+            b = 0;
+            g = 0;
+            for (j = 0, k = 0; k < 0x1000; j++, k += 0x400) {
+                d = dcol[j];
+                for (i = 0; i < 4; i++) {
+                    if (d > thr) {
+                        pp = cp + (k + i) * 4;
+                        r += pp[2];
+                        g += pp[1];
+                        b += pp[0];
+                    } else {
+                        pp = cp + (k + i) * 4;
+                        r += (pp[2] >> 2) + 0x20;
+                        g += (pp[1] >> 2) + 0x20;
+                        b += (pp[0] >> 2) + 0x30;
+                    }
+                }
+            }
+            o[2] = (unsigned char)((((unsigned char *)&g_TerrainColor)[2] * r) >> 12);
+            o[1] = (unsigned char)((((unsigned char *)&g_TerrainColor)[1] * g) >> 12);
+            o[0] = (unsigned char)(((g_TerrainColor & 0xff) * b) >> 12);
+            colc += 0x10;
+            dcol += 4;
+            out += 4;
+        }
+        rowc += 0x4000;
+        drow += 0x1000;
+    } while (out < 0x40000);
+    if (!g_TerrainStreams || !g_TerrainPShaders) {
+        pixels = new int[map.width * map.height];
+        w = map.width;
+        half = w >> 1;
+        size = map.width >> 1;
+        dst = pixels;
+        for (q = 0; q < 4; q++) {
+            src = (int *)g_TerrainColors;
+            if (q & 1)
+                src += half * w;
+            if (q & 2)
+                src += half;
+            for (y = 0; y < half; y++) {
+                for (x = 0; x < half; x++)
+                    *dst++ = src[x];
+                src += w;
+            }
+        }
+        g_TerrainTex[0] = Ghw_CreateTexture("Colormap0", pixels, size, size, 0, 0x100001);
+        g_TerrainTex[1] = Ghw_CreateTexture("Colormap1", pixels + size * size, size, size, 0, 0x100001);
+        g_TerrainTex[2] = Ghw_CreateTexture("Colormap2", pixels + size * size * 2, size, size, 0, 0x100001);
+        g_TerrainTex[3] = Ghw_CreateTexture("Colormap3", pixels + size * size * 3, size, size, 0, 0x100001);
+        delete pixels;
+    }
+    FreeImage(&map);
+    buf = new unsigned int[0x10000];
+    p = depth + 2;
+    bp = buf;
+    for (y = 0x100; y; y--) {
+        pp = p;
+        for (x = 0x100; x; x--) {
+            *bp++ = ((pp[0x800] + pp[0x7fe] + pp[-2] + pp[0]) << 22) | 0xffffff;
+            pp += 4;
+        }
+        p += 0x1000;
+    }
+    g_DepthSpinTex = Ghw_CreateTexture("depthspin", buf, 0x100, 0x100, 0, 0x140000);
+    g_DepthSpinMat = Ghw_NewMaterial(g_DepthSpinTex, 0x40230);
+    g_DepthSpinMat2 = Ghw_NewMaterial(g_DepthSpinTex, 0x40232);
+    delete buf;
+    for (i = 0; i < 16; i++)
+        clip[i] = (i & 2) ? 0xff808080 : 0x808080;
+    g_TerrainTex4 = Ghw_CreateTexture("PolyTrnClip", clip, 4, 4, 0, 0x140003);
+    if (!g_TerrainStreams || !g_TerrainPShaders) {
+        g_TerrainE75338 = Ghw_NewColorMaterial2(1, 2, 0x20620, 0);
+        g_TileMat = Ghw_NewColorMaterial(1, 0x20620);
+        g_ColorMats[0] = Ghw_NewMaterial(g_TerrainTex[0], 0x20621);
+        g_ColorMats[1] = Ghw_NewMaterial(g_TerrainTex[1], 0x20621);
+        g_ColorMats[2] = Ghw_NewMaterial(g_TerrainTex[2], 0x20621);
+        g_ColorMats[3] = Ghw_NewMaterial(g_TerrainTex[3], 0x20621);
+    } else {
+        g_TerrainE75338 = Ghw_NewColorMaterial2(1, 2, 0x20650, 0);
+        g_TileMat = Ghw_NewColorMaterial(1, 0x20650);
+        memset(&desc, 0, sizeof(desc));
+        desc.stage1.state[6] = 1;
+        desc.stage1.state[2] = 1;
+        desc.color[3] = 1;
+        desc.color[0] = 2;
+        desc.stage0.state[4] = 5;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 2;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[4] = 5;
+        desc.stage1.state[7] = 0x21;
+        desc.stage1.state[0] = 3;
+        desc.stage1.state[3] = 0;
+        desc.color[1] = 5;
+        desc.color[2] = 6;
+        g_ColorMats[0] = Ghw_NewStageMaterial(g_TerrainTex[0], &desc, 0x20000);
+        g_ColorMats[1] = Ghw_NewStageMaterial(g_TerrainTex[1], &desc, 0x20000);
+        g_ColorMats[2] = Ghw_NewStageMaterial(g_TerrainTex[2], &desc, 0x20000);
+        g_ColorMats[3] = Ghw_NewStageMaterial(g_TerrainTex[3], &desc, 0x20000);
+    }
+    g_TerrainSeaMat = Ghw_NewColorMaterial2(1, 0x19, 0x1060660, 0);
+    g_TerrainSeaMat->Set44(1, 0, 0, 0);
+    g_TerrainSeaMat->SetStage(1, 0xc, 0xc);
+    g_TerrainE75a1c = Ghw_CreateMaterial(0, 0x100);
+    for (i = 0; i < 7; i++) {
+        ((FCOLOR *)g_FogWhite)[i].r = 1.0f;
+        ((FCOLOR *)g_FogColors)[i].r = 1.0f;
+        ((FCOLOR *)g_FogWhite)[i].g = 1.0f;
+        ((FCOLOR *)g_FogColors)[i].g = 1.0f;
+        ((FCOLOR *)g_FogWhite)[i].b = 1.0f;
+        ((FCOLOR *)g_FogColors)[i].b = 1.0f;
+        ((FCOLOR *)g_FogWhite)[i].a = 1.0f;
+        ((FCOLOR *)g_FogColors)[i].a = 1.0f;
+        GetLodStream(i)->SetUnknown2010(0x3f800000);
+    }
+    noise = new int[0x10000];
+    v = 0;
+    for (y = 0; y < 0x80; y++) {
+        np = noise + v;
+        for (x = 0; x < 0x80; x++) {
+            if ((y ^ x) & 1)
+                *np = 0xffff40c0;
+            else
+                *np = 0xffffc040;
+            v++;
+            np++;
+        }
+    }
+    g_TerrainTempTex = Ghw_CreateTexture("PolyTrnTemp", noise, 0x80, 0x80, 0, 0);
+    delete noise;
+    buf = new unsigned int[0x10000];
+    col = 0xff000000;
+    bp = buf;
+    for (y = 0x100; y; y--) {
+        for (x = 0x100; x; x--) {
+            v = (RandomD() & 0xf) - 8;
+            if (v < 0) {
+                ((unsigned char *)&col)[2] = (unsigned char)(v - (RandomD() & 3) - 0x80);
+                ((unsigned char *)&col)[1] = (unsigned char)(v - (RandomD() & 3) - 0x80);
+                ((unsigned char *)&col)[0] = (unsigned char)(v - (RandomD() & 3) - 0x80);
+            } else {
+                ((unsigned char *)&col)[2] = (unsigned char)((RandomD() & 3) + v - 0x80);
+                ((unsigned char *)&col)[1] = (unsigned char)((RandomD() & 3) + v - 0x80);
+                ((unsigned char *)&col)[0] = (unsigned char)((RandomD() & 3) + v - 0x80);
+            }
+            *bp++ = col;
+        }
+    }
+    g_TerrainNoiseTex = Ghw_CreateTexture("PolyTrnNoise", buf, g_TargetSize, g_TargetSize, 0, 0);
+    g_TileDetailMat = Ghw_NewMaterial(g_TerrainNoiseTex, 0x428);
+    delete buf;
+    memset(&desc, 0, sizeof(desc));
+    if (!g_TerrainStreams) {
+        desc.color[0] = 2;
+        desc.stage0.state[4] = 5;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 2;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[4] = 6;
+        desc.stage1.state[6] = 2;
+        desc.stage1.state[7] = 1;
+        desc.stage1.state[0] = 2;
+        desc.stage1.state[2] = 1;
+        desc.stage1.state[3] = 1;
+        desc.color[3] = 0;
+        g_TerrainMat = PermMaterial(1, 2, 0, 0, GPERM(desc), 0x1020000);
+        g_TerrainLitMat = 0;
+        g_TerrainLitMat2 = 0;
+    } else if (!g_TerrainPShaders) {
+        desc.color[0] = 2;
+        desc.stage0.state[4] = 5;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 2;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[4] = 6;
+        desc.stage1.state[6] = 2;
+        desc.stage1.state[7] = 1;
+        desc.stage1.state[0] = 2;
+        desc.stage1.state[2] = 1;
+        desc.stage1.state[3] = 1;
+        desc.color[3] = 0;
+        g_TerrainMat = PermMaterial(1, 2, 0, 0, GPERM(desc), 0x1020000);
+        g_TerrainMat->Set44(1, 0, 0, 0);
+        g_TerrainLitMat = Ghw_NewColorMaterial2(1, 2, 0x1000628, 0);
+        g_TerrainLitMat->Set44(1, 0, 0, 0);
+        desc.color[3] = 1;
+        desc.color[1] = 2;
+        desc.color[2] = 2;
+        g_TerrainLitMat2 = PermMaterial(1, 2, 0, 0, GPERM(desc), 0x1020002);
+        g_TerrainLitMat2->Set44(1, 0, 0, 0);
+    } else {
+        desc.stage0.state[4] = 5;
+        desc.stage1.state[4] = 5;
+        desc.stage2.state[4] = 5;
+        desc.color[0] = 3;
+        desc.stage0.state[6] = 2;
+        desc.stage0.state[7] = 0;
+        desc.stage0.state[0] = 2;
+        desc.stage0.state[2] = 2;
+        desc.stage0.state[3] = 0;
+        desc.stage1.state[6] = 2;
+        desc.stage1.state[7] = 1;
+        desc.stage1.state[0] = 2;
+        desc.stage1.state[2] = 1;
+        desc.stage1.state[3] = 1;
+        desc.stage2.state[6] = 1;
+        desc.stage2.state[7] = 0x21;
+        desc.stage2.state[0] = 2;
+        desc.stage2.state[2] = 1;
+        desc.stage2.state[3] = 1;
+        desc.color[3] = 0;
+        g_TerrainMat = PermMaterial(1, 2, 0, 0, GPERM(desc), 0x1020000);
+        g_TerrainMat->Set44(1, 0, 0, 0);
+        g_TerrainLitMat = Ghw_NewColorMaterial(1, 0x1000626);
+        g_TerrainLitMat->Set44(1, 0, 0, 0);
+        desc.color[3] = 1;
+        desc.color[1] = 2;
+        desc.color[2] = 2;
+        g_TerrainLitMat2 = PermMaterial(1, 2, 0, 0, GPERM(desc), 0x1020002);
+        g_TerrainLitMat2->Set44(1, 0, 0, 0);
+    }
+    g_TileShadowMat = Ghw_NewMaterial(g_TerrainTempTex, 0x1000626);
+    g_CraterTex[0] = LoadTexture("trscrch1.tga", 0, 0);
+    g_CraterMats[0] = Ghw_NewMaterial(g_CraterTex[0], 0x300628);
+    g_CraterTex[1] = LoadTexture("trscrch2.tga", 0, 0);
+    g_CraterMats[1] = Ghw_NewMaterial(g_CraterTex[1], 0x300628);
+    g_CraterTex[2] = LoadTexture("trscrch3.tga", 0, 0);
+    g_CraterMats[2] = Ghw_NewMaterial(g_CraterTex[2], 0x300628);
+    g_CraterTex[3] = 0;
+    g_CraterMats[3] = 0;
+    g_CraterTex[4] = LoadTexture("qburn01.tga", 0, 0);
+    g_CraterMats[4] = Ghw_NewMaterial(g_CraterTex[4], 0x300628);
+    g_TerrainE75234 = 0;
+    LoadColorMap(g_PolyFiles.tga);
+    memset(g_TileTsd, 0, sizeof(g_TileTsd));
+    if (file_ExistsEx(g_PolyFiles.tsd))
+        ParseFile(g_PolyFiles.tsd, (void *)TsdIndex, 0);
+    g_9f52b0 = g_PolyFiles.unknown1010;
+    delete depth;
+    return;
+error:
+    AddError(1, "Polytrn", err);
+}
+
 unsigned char *g_DepthMips[10];                              // 0xe70f38, by the level (TerrainSight reads level 1)
 
 // 0x53e6f0: the mips of the height map: in each entry the lowest and the
@@ -1538,7 +2957,7 @@ void ResetTerrainTargets(void)
 void TerrainFn53f720(int a)
 {
     memset(g_TerrainE752dc, 0, sizeof(g_TerrainE752dc));
-    TerrainFn53b070(a);
+    UpdateTerrain((TERRAINVIEW *)a);
 }
 
 // 0x53f750
@@ -1559,7 +2978,7 @@ void TerrainFn53f790(int a)
     IDirect3DDevice8 *dev = Ghw_GetDevice();
 
     dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
-    TerrainFn53b6b0(a);
+    DrawTerrainTiles((TERRAINVIEW *)a);
     dev->SetRenderState(D3DRS_LIGHTING, 0);
 }
 

@@ -30,7 +30,7 @@ struct TERRAINVIEW {
     D3DXMATRIX matrix;                          // +0x00
     D3DXVECTOR3 eye;                            // +0x40
     float fov;                                  // +0x4c
-    int unknown50;
+    float unknown50;                            // +0x50
     float unknown54;                            // +0x54
     float farclip;                              // +0x58
     int unknown5c;
@@ -116,9 +116,15 @@ struct SECTORDATA {
 // The files and the settings of the polygon terrain that InitPolytrn
 // (0x53f1b0) copies from the start of a POLYTRN (0x103c bytes).
 struct POLYFILES {
-    char depthmap[0x300];                       // +0x000
-    char charmap[0x700];                        // +0x300
-    char foliagemap[0x614];                     // +0xa00
+    char depthmap[0x100];                       // +0x000
+    char colormap[0x100];                       // +0x100
+    char detailmap[0x100];                      // +0x200
+    char charmap[0x300];                        // +0x300
+    char tga[0x100];                            // +0x600, the colours of the sectors
+    char tsd[0x100];                            // +0x700, the names of the tile sets
+    char unknown800[0x200];
+    char foliagemap[0x610];                     // +0xa00
+    int unknown1010;                            // +0x1010
     QUARTER quarters[4];                        // +0x1014, the edges of the four quarters
     int scale;                                  // +0x1034
     int bigtargets;                             // +0x1038
