@@ -1475,7 +1475,7 @@ int GetState2(void);                                         // 0x4257d0
 int GetState3(void);                                         // 0x4257f0
 int HaveMarks(void);                                         // 0x441be0
 void GetCameraPos(VECTOR *pos, VECTOR *angle);               // 0x441c20
-void Unknown508ae0(int x1, int y1, int x2, int y2);          // 0x508ae0: the part of the map that the view shows
+extern "C++" void Unknown508ae0(int x1, int y1, int x2, int y2);          // 0x508ae0: the part of the map that the view shows
 void KeyCmdName(void *cmd, char *out);                       // 0x45c2b0 (keynames.cpp)
 extern char g_KeyCmdDefs[768 * 100];                         // 0x627bf0 (pilot.cpp: KEYCMD, 100 bytes)
 void DrawRespawnOverlay(void);

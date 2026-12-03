@@ -13,17 +13,31 @@
 
 // boxes.cpp: an image of a box (a frame drawn from parts of a texture;
 // 0x178 bytes, eight at 0xaa82e0).
+// A part of the frame: its size in pixels and its texture rectangle (u0,
+// v0, u1, v1) in the frame texture.
+struct BOXCELL {
+    int w;                                      // +0x00
+    int h;                                      // +0x04
+    float uv[4];                                // +0x08
+};
+
 struct BOXIMAGE {
     char name[0x20];                            // +0x00
-    GTexture *tex[4];                           // +0x20
-    GMaterial *mat[3];                          // +0x30
-    char unknown3c[0x178 - 0x3c];
+    GTexture *tex[4];                           // +0x20: frame, tile, centre, monogram
+    GMaterial *mat[3];                          // +0x30: frame and tile, centre, monogram
+    BOXCELL cells[12];                          // +0x3c
+    float tilew;                                // +0x15c: the size of the tile texture
+    float tileh;                                // +0x160
+    int margin[4];                              // +0x164: of the centre (left, top, right, bottom)
+    float aspect;                               // +0x174: of the monogram
 };
 
 extern "C" {
 BOXIMAGE *NewImage(char *name);                              // 0x4ea580
 BOXIMAGE *FindImage(char *name);                             // 0x4ea5d0
 void FreeImages(void);                                       // 0x4ea620
+void LoadBoxImage(BOXIMAGE *img, char *frame, char *tile, char *mono); // 0x4ea6e0
+void DrawBox(BOXIMAGE *img, int *box, int width, float scale, int color); // 0x4ead00
 }
 
 // cinema.cpp: an actor of a cut scene (actor.cpp has the same class; the
@@ -316,7 +330,7 @@ struct GRMFACE {
     char unknown29[3];
 };
 struct GRMPOINT {
-    char unknown00[0x0c];
+    int face[3];                                // a triangle: three faces (corners)
 };
 // An entry of a part (0x28 bytes): a name, and two floats at +0x20.
 struct GRMPARTENTRY {
@@ -372,7 +386,7 @@ public:
     void FindParts(char *a, char *b);                            // 0x4f8610
     void FaceUV(GRMFACE *f, float *u, float *v, float t);        // 0x4f86c0
     void SetUnknown378(float a, float b);                        // 0x4f87d0
-    void Unknown4f8820(float t, int a);                          // 0x4f8820
+    void DrawEyes(float t, int pass);                            // 0x4f8820
 };
 
 // grm.cpp: a model (0x3a0 bytes, 64 at 0xb6a230).

@@ -730,10 +730,14 @@ void Unknown4fedc0(void);                                    // 0x4fedc0
 
 // A stream of vertices of the model draw.
 struct MDTSTREAM {
-    char unknown00[0x08];
+    IDirect3DVertexBuffer8 *vb;                 // +0x00
+    IDirect3DIndexBuffer8 *ib;                  // +0x04
     int base;                                   // +0x08
-    char unknown0c[0x10 - 0x0c];
+    int ibase;                                  // +0x0c
     int stride;                                 // +0x10
+    char unknown14[0x30 - 0x14];
+    DWORD shader;                               // +0x30, the vertex shader of the blend in hardware
+    MDTVERT *verts;                             // +0x34, the vertices for the blend in software
 };
 
 // The direction of the sun, as gsys.cpp's SunDir and SunDirF (they are
@@ -847,6 +851,184 @@ void ShaderSkinPart(MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, ID
 extern int g_Unknown64b4f8;                                  // 0x64b4f8 (gsys.cpp), the passes of the textures
 extern "C" {
 D3DMATRIX *AnimateParts(MDTMESH *m, int a, int b);           // 0x4fd850
+}
+
+// The meshes of a skinned mesh (type 3; MDTMESH +0x54).
+struct MDTSKINNED {
+    MDTLISTS *lists;                            // +0x00 (the primitives are MDTSKIN)
+    int unknown04;
+    MDTSTREAM *stream;                          // +0x08
+};
+extern int g_NumFound;                                       // 0xbf6f08 (lights.cpp)
+extern int g_FoundLights[];                                  // 0xc4af4c (lights.cpp)
+#define g_SunColor ((float *)((char *)&g_SceneLights + 4))   // 0xb80a14 (texcache.cpp)
+extern "C" {
+int LightVisible(int id);                                    // 0x50d230 (render.h)
+int GetLightConsts(int id, float *pos, float *color, float *atten); // 0x50d2a0 (render.h)
+}
+
+// A skinned part with the blend of the card: the matrices of its bones
+// as the world matrices, and its stream.
+static inline void HwSkinPart(MDTSKIN *s, D3DMATRIX *mats, IDirect3DVertexBuffer8 *vb, IDirect3DIndexBuffer8 *ib, MDTSTREAM *st, DWORD shader)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int i;
+
+    for (i = 0; i < s->numbones; i++)
+        dev->SetTransform(D3DTS_WORLDMATRIX(i), &mats[s->bones[i]]);
+    dev->SetStreamSource(0, vb, st->stride);
+    dev->SetIndices(ib, s->first + st->base);
+    dev->SetVertexShader(shader);
+}
+
+// 0x500050: a skinned mesh (type 3) in the mode of SetVertexBlend (1: the
+// vertex shader, with up to three lights of the stage; 2: in software; 3:
+// the blend of the card): for each pass of the textures, the parts of its
+// two lists. A stage with the flag 1 is drawn again for each light that
+// is found. A retail bug: a list of triangles is drawn with one vertex
+// less than a strip (p->count, not p->count + 1).
+// near: the stack slots (retail keeps pass and the light count in the
+// slots of the parameters b and a).
+void Unknown500050(MDTMESH *m, int a, int b, int c, int mode)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    MDTLISTS *lists = ((MDTSKINNED *)m->rigid)->lists;
+    MDTSTREAM *st = ((MDTSKINNED *)m->rigid)->stream;
+    IDirect3DVertexBuffer8 *vb = st->vb;
+    IDirect3DIndexBuffer8 *ib = st->ib;
+    D3DMATRIX *mats;
+    MDTSKIN *p;
+    MDTSTAGE *stage;
+    DWORD shader;
+    int list, pass, n, i, j, reg, r, g;
+
+    if (!vb)
+        return;
+    SetVertexBlend(mode);
+    mats = AnimateParts(m, a, b);
+    switch (mode) {
+    case 1:
+        if (g_GState->unknown28 || g_GState->unknown30)
+            return;
+        {
+            float c9[4];
+
+            dev->SetVertexShaderConstant(0, g_Unknownb7fe60, 4);
+            c9[0] = 1023.0f;
+            c9[1] = 1.0f;
+            c9[2] = 255.0f;
+            c9[3] = 0.0f;
+            dev->SetVertexShaderConstant(9, c9, 1);
+            r = (int)(g_SunColor[0] * -255.0f);
+            g = (int)(g_SunColor[1] * -255.0f);
+            Ghw_Set83c(GColor((int)(g_SunColor[2] * 255.0f) - (r << 16) - (g << 8)));
+        }
+        break;
+    case 2:
+        SetVertexBlend(2);
+        g_SkinVB.m_Discard = 1;
+        {
+            D3DXMATRIX id;
+
+            D3DXMatrixIdentity(&id);
+            dev->SetTransform(D3DTS_WORLD, &id);
+        }
+        break;
+    }
+    for (list = 0; list < 2; list++) {
+        for (pass = 0; pass < g_Unknown64b4f8; pass++) {
+            if (list == 0) {
+                n = lists->n0;
+                p = (MDTSKIN *)lists->p0;
+            } else {
+                n = lists->n1;
+                p = (MDTSKIN *)lists->p1;
+            }
+            for (; n > 0; n--) {
+                stage = SetMaterialStage((MDTMAT *)((MDTPRIM *)p)->tex, pass);
+                if (stage) {
+                    switch (mode) {
+                    case 1:
+                        shader = stage->shader;
+                        if ((stage->flags2 & 2) && g_NumFound) {
+                            float pos[4], color[4], atten[4];
+
+                            i = 0;
+                            reg = 0x16;
+                            for (j = 0; j < g_NumFound; j++) {
+                                if (LightVisible(g_FoundLights[j]) && !GetLightConsts(g_FoundLights[j], pos, color, atten)) {
+                                    dev->SetVertexShaderConstant(reg - 1, pos, 1);
+                                    dev->SetVertexShaderConstant(reg, color, 1);
+                                    dev->SetVertexShaderConstant(reg + 1, atten, 1);
+                                    i++;
+                                    reg += 3;
+                                }
+                                if (reg >= 0x1f)
+                                    break;
+                            }
+                            shader = (&stage->shader)[i];
+                        }
+                        ShaderSkinPart(p, (D3DXMATRIX *)mats, vb, ib, st, shader);
+                        if (pass > 0)
+                            dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x28], 1);
+                        else
+                            dev->SetPixelShaderConstant(5, &g_Unknownb7fe60[0x18], 1);
+                        break;
+                    case 2:
+                        SkinPart(p, mats, (int)vb, ib, (int)st, st->verts);
+                        break;
+                    case 3:
+                        HwSkinPart(p, mats, vb, ib, st, st->shader);
+                        break;
+                    }
+                    if (stage->flags2 & 1) {
+                        for (j = 0; j < g_NumFound; j++) {
+                            float pos[4], color[4], atten[4];
+
+                            if (LightVisible(g_FoundLights[j]) && !GetLightConsts(g_FoundLights[j], pos, color, atten)) {
+                                dev->SetVertexShaderConstant(0x15, pos, 1);
+                                dev->SetVertexShaderConstant(0x16, color, 1);
+                                dev->SetVertexShaderConstant(0x17, atten, 1);
+                                if (mode == 1) {
+                                    for (i = 0; i < p->numbones; i++) {
+                                        D3DXVec3TransformCoord((D3DXVECTOR3 *)&g_ShaderBones[i]._41, (D3DXVECTOR3 *)pos, (D3DXMATRIX *)&g_ShaderBones[i + 16]);
+                                        g_ShaderBones[i]._44 = 1.0f;
+                                    }
+                                    dev->SetVertexShaderConstant(0x20, g_ShaderBones, p->numbones * 4);
+                                }
+                                if (!((MDTPRIM *)p)->strip) {
+                                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, p->count, ((MDTPRIM *)p)->first + st->ibase, ((MDTPRIM *)p)->nidx / 3);
+                                    g_GClip.left += ((MDTPRIM *)p)->nidx / 3;
+                                    g_GClip.top += p->count + 1;
+                                    g_GClip.right++;
+                                } else {
+                                    dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, p->count + 1, ((MDTPRIM *)p)->first + st->ibase, ((MDTPRIM *)p)->nidx - 2);
+                                    g_GClip.left += ((MDTPRIM *)p)->nidx - 2;
+                                    g_GClip.top += p->count + 1;
+                                    g_GClip.bottom++;
+                                }
+                            }
+                        }
+                    } else {
+                        if (!((MDTPRIM *)p)->strip) {
+                            dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, p->count, ((MDTPRIM *)p)->first + st->ibase, ((MDTPRIM *)p)->nidx / 3);
+                            g_GClip.left += ((MDTPRIM *)p)->nidx / 3;
+                            g_GClip.top += p->count + 1;
+                            g_GClip.right++;
+                        } else {
+                            dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, p->count + 1, ((MDTPRIM *)p)->first + st->ibase, ((MDTPRIM *)p)->nidx - 2);
+                            g_GClip.left += ((MDTPRIM *)p)->nidx - 2;
+                            g_GClip.top += p->count + 1;
+                            g_GClip.bottom++;
+                        }
+                    }
+                }
+                p = (MDTSKIN *)((char *)p + sizeof(MDTPRIM) + ((MDTPRIM *)p)->nidx * 2);
+            }
+        }
+    }
+    SetVertexBlend(0);
+    Ghw_Draw2D(0, 1, (int)&s_Identity);
 }
 
 // 0x500750: a rigid mesh (type 2): for each pass of the textures, the

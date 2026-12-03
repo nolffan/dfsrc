@@ -139,10 +139,6 @@ dfbhd.exe	retail	BadMove
 dfbhd.exe	retail	BadSSN
 dfbhd.exe	retail	BadType
 dfbhd.exe	retail	Banned Player #%ld "%s".
-dfbhd.exe	retail	BoxCtr%p
-dfbhd.exe	retail	BoxMG%p
-dfbhd.exe	retail	BoxTexA%p
-dfbhd.exe	retail	BoxTexB%p
 dfbhd.exe	retail	CAMERA0
 dfbhd.exe	retail	CAMERA1
 dfbhd.exe	retail	CAMERA2
@@ -634,7 +630,6 @@ dfbhd.exe	retail	addtime
 dfbhd.exe	retail	ai_function
 dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
-dfbhd.exe	retail	ambient_rgb
 dfbhd.exe	retail	ammo.def
 dfbhd.exe	retail	ammo_advancedrocket
 dfbhd.exe	retail	ammo_closeattack
@@ -663,11 +658,9 @@ dfbhd.exe	retail	category
 dfbhd.exe	retail	category out of range, reset to zero
 dfbhd.exe	retail	cblsdeb
 dfbhd.exe	retail	cdfvnew.lwf
-dfbhd.exe	retail	ceiling_rgb
 dfbhd.exe	retail	classrounds
 dfbhd.exe	retail	clipsize
 dfbhd.exe	retail	clipslot
-dfbhd.exe	retail	cloud_rgb
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	crosshair
@@ -687,10 +680,6 @@ dfbhd.exe	retail	error_up
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fire_timer
 dfbhd.exe	retail	first_door
-dfbhd.exe	retail	floor_rgb
-dfbhd.exe	retail	fog_level
-dfbhd.exe	retail	fog_rgb
-dfbhd.exe	retail	fog_type
 dfbhd.exe	retail	foliagedebris
 dfbhd.exe	retail	gfx already loaded
 dfbhd.exe	retail	gfx1_sa
@@ -698,14 +687,11 @@ dfbhd.exe	retail	gfx1_sb
 dfbhd.exe	retail	gfx1a
 dfbhd.exe	retail	gfx1b
 dfbhd.exe	retail	gfxhands
-dfbhd.exe	retail	glare_3di
 dfbhd.exe	retail	graphicenemy
-dfbhd.exe	retail	ground_rgb
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	health
 dfbhd.exe	retail	heatsig
 dfbhd.exe	retail	highalphavalue
-dfbhd.exe	retail	hud_mission
 dfbhd.exe	retail	hudclipgfx
 dfbhd.exe	retail	hudicon
 dfbhd.exe	retail	hudrndgfx
@@ -745,7 +731,6 @@ dfbhd.exe	retail	ldo_hellfire
 dfbhd.exe	retail	ldo_hydra
 dfbhd.exe	retail	ldo_stinger
 dfbhd.exe	retail	lehcpzE
-dfbhd.exe	retail	lightning_rgb
 dfbhd.exe	retail	load failed
 dfbhd.exe	retail	loadout_menu_icon
 dfbhd.exe	retail	mapcoords
@@ -762,12 +747,10 @@ dfbhd.exe	retail	missing locale facet
 dfbhd.exe	retail	monogram.tga
 dfbhd.exe	retail	move_function
 dfbhd.exe	retail	mrshdeb
-dfbhd.exe	retail	murk_rgb
 dfbhd.exe	retail	music
 dfbhd.exe	retail	need more space in table
 dfbhd.exe	retail	neticon1.tga
 dfbhd.exe	retail	newarow1.tga
-dfbhd.exe	retail	night
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	nocheckdepth
@@ -817,12 +800,6 @@ dfbhd.exe	retail	server_ClientFiredRound: Player:%s Type:%d Ammo left:%d (NO AMM
 dfbhd.exe	retail	server_PlayerAdd(): Unable to find empty slot!?
 dfbhd.exe	retail	shadow
 dfbhd.exe	retail	sights
-dfbhd.exe	retail	sky_height
-dfbhd.exe	retail	sky_map1
-dfbhd.exe	retail	sky_map2
-dfbhd.exe	retail	sky_rgb
-dfbhd.exe	retail	sky_speed
-dfbhd.exe	retail	skyfog_rgb
 dfbhd.exe	retail	slide
 dfbhd.exe	retail	sounddeath
 dfbhd.exe	retail	soundfireloop
@@ -837,21 +814,14 @@ dfbhd.exe	retail	sqb_rate
 dfbhd.exe	retail	stancecolor_bad
 dfbhd.exe	retail	stancecolor_good
 dfbhd.exe	retail	stancecolor_middle
-dfbhd.exe	retail	star_3di
 dfbhd.exe	retail	startrounds
 dfbhd.exe	retail	startup
 dfbhd.exe	retail	statid
-dfbhd.exe	retail	sun_3di
-dfbhd.exe	retail	sun_rgb
-dfbhd.exe	retail	sun_slope
 dfbhd.exe	retail	targetpitchmax
 dfbhd.exe	retail	targetpitchmin
 dfbhd.exe	retail	targetyawrange
-dfbhd.exe	retail	terrain_rgb
 dfbhd.exe	retail	textid
 dfbhd.exe	retail	ticks
-dfbhd.exe	retail	timeofday
-dfbhd.exe	retail	title
 dfbhd.exe	retail	too few params
 dfbhd.exe	retail	unit_type
 dfbhd.exe	retail	unknown
@@ -860,7 +830,6 @@ dfbhd.exe	retail	unrecognized ammo class
 dfbhd.exe	retail	unrecognized character type
 dfbhd.exe	retail	ups_pfx
 dfbhd.exe	retail	vehicle
-dfbhd.exe	retail	vertex_rgb
 dfbhd.exe	retail	vidtest.txt
 dfbhd.exe	retail	virtualdisplay
 dfbhd.exe	retail	was denied entry because NovaWorld login credentials are absent, expired, or invalid.
@@ -874,10 +843,7 @@ dfbhd.exe	retail	was denied entry because demo time has expired.
 dfbhd.exe	retail	was denied entry because game is closed.
 dfbhd.exe	retail	was denied entry because the connection between you and the server did not meet the servers minimum specifications.
 dfbhd.exe	retail	was denied entry due to incompatible weapon configuration..
-dfbhd.exe	retail	water_height
-dfbhd.exe	retail	water_opacity
-dfbhd.exe	retail	water_rgb
 dfbhd.exe	retail	weapon didn't have an end
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	hevcp1E
+dfbhd.exe	ours	mcia0\rC

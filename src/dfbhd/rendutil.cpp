@@ -260,3 +260,112 @@ void SetRendRect(RECT *r)
 {
     g_RendRect = *r;
 }
+
+// The corners of a vertex of the screen (z 0.5, rhw 1, a grey colour).
+#define EYEVERT(c, px, py, tu, tv, su, sv) \
+    (c).x = (px); \
+    (c).y = (py); \
+    (c).z = 0.5f; \
+    (c).rhw = 1.0f; \
+    (c).diffuse = 0xff808080; \
+    (c).specular = 0; \
+    (c).u0 = (tu); \
+    (c).v0 = (tv); \
+    (c).u1 = (su); \
+    (c).v1 = (sv)
+
+// 0x4f8820: the eyes into the render target of the size of g_RendRect.
+// Pass 1 (else 0): a grey background, then the triangles of the mesh with
+// the eye texture (1) or the base texture (0). Pass 0 then adds the two
+// pupils (params 0, 1 and 2, 3; the half size is params 4, 5), moved by
+// where the eyes look (unknown378, unknown37c). near: retail keeps the
+// first two faces in esi and edi and loads t again for each call (ours
+// keeps t in edi); the stack slots of the vertices.
+void GRMMESH::DrawEyes(float t, int pass)
+{
+    int i;
+    GRMFACE *f0, *f1, *f2;
+    float u0, v0, u1, v1, u2, v2;
+    float a, b;
+    int x0, y0, x1, y1;
+    GVERTEXDATA v[4];
+    GVERTEXDATA va;
+    GVERTEXDATA vb;
+    float pos[4];
+    float uv[4];
+    GVERTEXDATA vc;
+
+    if (pass)
+        Ghw_SelectMaterial(eyemat, 0x700000);
+    else
+        Ghw_SelectMaterial(mat, 0x700000);
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    pos[2] = (float)g_RendRect.right;
+    pos[3] = (float)g_RendRect.bottom;
+    uv[0] = 0.0f;
+    uv[1] = 0.0f;
+    uv[2] = 1.0f;
+    uv[3] = 1.0f;
+    Ghw_SetColor(GColor(0xe0808080));
+    Ghw_SetZ(0.5f);
+    Ghw_DrawRect(uv, pos);
+    Ghw_SetColor(GColor(0xff808080));
+    for (i = 0; i < buf[1].unknown08; i++) {
+        f0 = &((GRMFACE *)buf[0].data)[((GRMPOINT *)buf[1].data)[i].face[0]];
+        f1 = &((GRMFACE *)buf[0].data)[((GRMPOINT *)buf[1].data)[i].face[1]];
+        f2 = &((GRMFACE *)buf[0].data)[((GRMPOINT *)buf[1].data)[i].face[2]];
+        FaceUV(f0, &u0, &v0, t);
+        FaceUV(f1, &u1, &v1, t);
+        FaceUV(f2, &u2, &v2, t);
+        EYEVERT(va, (float)(int)(g_RendRect.right * u0), (float)(int)(g_RendRect.bottom * v0), f0->u, f0->v, 0.0f, 0.0f);
+        v[0] = va;
+        EYEVERT(vb, (float)(int)(g_RendRect.right * u1), (float)(int)(g_RendRect.bottom * v1), f1->u, f1->v, 0.0f, 0.0f);
+        v[1] = vb;
+        EYEVERT(vc, (float)(int)(g_RendRect.right * u2), (float)(int)(g_RendRect.bottom * v2), f2->u, f2->v, 0.0f, 0.0f);
+        v[2] = vc;
+        Ghw_DrawPrimitive(D3DPT_TRIANGLELIST, (GVERTEX *)v, 3);
+    }
+    if (pass)
+        return;
+
+    Ghw_SelectMaterial(mat324, 0x700000);
+    GetTickCount();
+    a = unknown378;
+    b = unknown37c;
+    u0 = a + params[0] - params[4];
+    v0 = b + params[1] - params[5];
+    u1 = params[4] + params[0] + a;
+    v1 = params[5] + params[1] + b;
+    x0 = (int)(g_RendRect.right * u0);
+    y0 = (int)(g_RendRect.bottom * v0);
+    x1 = (int)(g_RendRect.right * u1);
+    y1 = (int)(g_RendRect.bottom * v1);
+    EYEVERT(vc, (float)x0, (float)y0, u0, v0, 0.0f, 0.0f);
+    v[0] = vc;
+    EYEVERT(vc, (float)x1, (float)y0, u1, v0, 1.0f, 0.0f);
+    v[1] = vc;
+    EYEVERT(vc, (float)x0, (float)y1, u0, v1, 0.0f, 1.0f);
+    v[2] = vc;
+    EYEVERT(vc, (float)x1, (float)y1, u1, v1, 1.0f, 1.0f);
+    v[3] = vc;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+
+    u0 = a + params[2] - params[4];
+    v0 = b + params[3] - params[5];
+    u1 = params[4] + params[2] + a;
+    v1 = b + params[5] + params[3];
+    x0 = (int)(g_RendRect.right * u0);
+    y0 = (int)(g_RendRect.bottom * v0);
+    x1 = (int)(g_RendRect.right * u1);
+    y1 = (int)(g_RendRect.bottom * v1);
+    EYEVERT(vc, (float)x0, (float)y0, u0, v0, 0.0f, 0.0f);
+    v[0] = vc;
+    EYEVERT(vc, (float)x1, (float)y0, u1, v0, 1.0f, 0.0f);
+    v[1] = vc;
+    EYEVERT(vc, (float)x0, (float)y1, u0, v1, 0.0f, 1.0f);
+    v[2] = vc;
+    EYEVERT(vc, (float)x1, (float)y1, u1, v1, 1.0f, 1.0f);
+    v[3] = vc;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+}

@@ -605,6 +605,23 @@ Sources: `src/dfbhd/`.
   also stops at `Stats998.txt`: the loop tests `<= 999`, the check after
   it `>= 999`.
 
+* `LoadBoxImage` (0x4ea6e0, `boxes.cpp`): before it loads the textures
+  of a box image again, the function releases the texture of the tile
+  only when the frame texture is set (it tests `tex[0]` two times), and it
+  does not clear the released pointers. The function does not release the
+  centre and monogram textures and their materials. Each load of the same
+  image thus loses device objects.
+
+* `ParseSky` (0x4f4690, `sky.cpp`): the tests of the values of
+  "timeofday" are the wrong way (`if (_stricmp(v, "dawn")) t = 1; else if
+  (_stricmp(v, "day")) t = 2; ...`). Each value other than "dawn" gives 1
+  (dawn), and "dawn" gives 2 (day). The values 3 and 4 are never set.
+
+* `Unknown500050` (0x500050, `mdtcache.cpp`): a skinned part that is a
+  list of triangles is drawn with its vertex count, a strip with the
+  count plus one (the other draws of the file use the count plus one for
+  both).
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
