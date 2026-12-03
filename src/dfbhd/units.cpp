@@ -247,6 +247,127 @@ void ObjectIcon(OBJECT *obj, char *icon, char *color, char *dead)
         *icon = 0;
 }
 
+extern OBJECT *g_Objects2;                                   // 0x715908, 1200 vehicles
+extern int g_NumObjects2;                                    // 0x683f14
+extern int g_NumObjects;                                     // 0x683f10
+
+// Sends the icon of obj (message 0x3d) to g_SendPlayer; nonzero when the
+// queue is full.
+static inline int SendIcon(OBJECT *obj, char icon, char color, char dead)
+{
+    g_SendFlags = SEND_PLAYER;
+    g_ServerMsg.len = BuildPlayerFlags(g_ServerMsg.data, sizeof(g_ServerMsg.data), OBJINDEX(obj), icon, color, dead);
+    return ServerSend(0x3d, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b02b0: the icons of the map to the player n (message 0x3d for each
+// object with an icon): once the vehicles (from the one where the queue
+// was full), the objects of the map with the flag 0x40000, then each
+// fourth static thing and soldier (from pl->unknownada08); in a game of
+// the types 8, 9 the players that hold a flag.
+// near: registers (retail keeps pl in edi and the index in ebx).
+void ServerSendIcons(int n)
+{
+    SVRPLAYER *pl;
+    OBJECT *obj;
+    int i;
+    int start;
+    char icon;
+    char color;
+    char dead;
+
+    pl = PlayerAt(n);
+    if (!pl || !pl->used)
+        return;
+    start = pl->unknownada08;
+    if (pl->flags & 1) {
+        if (!pl->unknownada0c) {
+            char *p = g_ServerMsg.data;
+            char *end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+
+            if (p < end) {
+            }
+            g_ServerMsg.len = p - g_ServerMsg.data;
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            ServerSend(0x3b, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+        }
+        for (i = pl->unknownada0c, obj = &g_Objects2[i]; i < g_NumObjects2; i++, obj++) {
+            if (!obj->used || !obj->def || (obj->flags & 2))
+                continue;
+            ObjectIcon(obj, &icon, &color, &dead);
+            if (icon == -1)
+                continue;
+            if (OBJ_FIELD(obj, char, 0x289))
+                color = OBJ_FIELD(obj, char, 0x289) + 0x20;
+            dead |= 0x10;
+            g_SendPlayer = pl;
+            if (SendIcon(obj, icon, color, dead)) {
+                pl->unknownada0c = i;
+                return;
+            }
+        }
+        pl->flags &= ~1;
+        pl->unknownada0c = 0;
+    }
+    for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++) {
+        if (!obj->used || !obj->def || !(obj->def->flags & 0x40000) || (obj->flags & 2))
+            continue;
+        ObjectIcon(obj, &icon, &color, &dead);
+        if (icon == -1)
+            continue;
+        if (OBJ_FIELD(obj, char, 0x289))
+            color = OBJ_FIELD(obj, char, 0x289) + 0x20;
+        dead |= 0x10;
+        g_SendPlayer = pl;
+        if (SendIcon(obj, icon, color, dead))
+            return;
+    }
+    for (i = start, obj = &g_ObjectsB[start]; i < g_NumObjectsB; i += 4, obj += 4) {
+        if (!obj->used || !obj->def || (obj->flags & 2) || (obj->def->flags & 0x40000))
+            continue;
+        if (!g_Multiplayer && obj->side && obj->side != g_PlayerState.player->side)
+            continue;
+        ObjectIcon(obj, &icon, &color, &dead);
+        if (icon == -1)
+            continue;
+        if (OBJ_FIELD(obj, char, 0x289))
+            color = OBJ_FIELD(obj, char, 0x289) + 0x20;
+        g_SendPlayer = pl;
+        if (SendIcon(obj, icon, color, dead))
+            return;
+    }
+    if (!g_Multiplayer)
+        for (i = start, obj = &g_Objects[start]; i < g_NumObjects; i += 4, obj += 4) {
+            if (!obj->used || !obj->def || (obj->flags & 3))
+                continue;
+            if (obj->side != g_PlayerState.player->side && !OBJ_FIELD(obj, char, 0x289))
+                continue;
+            ObjectIcon(obj, &icon, &color, &dead);
+            if (icon == -1)
+                continue;
+            if (OBJ_FIELD(obj, char, 0x289))
+                color = OBJ_FIELD(obj, char, 0x289) + 0x20;
+            g_SendPlayer = pl;
+            if (SendIcon(obj, icon, color, dead))
+                return;
+        }
+    if (g_GameType == 8 || g_GameType == 9)
+        for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+            if (pl->flagtime <= 0x3c)
+                continue;
+            icon = 2;
+            color = 0xc;
+            dead = 0;
+            g_SendFlags = SEND_PLAYER;
+            g_SendPlayer = pl;
+            g_ServerMsg.len = BuildPlayerFlags(g_ServerMsg.data, sizeof(g_ServerMsg.data), OBJINDEX(pl->obj), icon, color, dead);
+            ServerSend(0x3d, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+            if (ServerSend(0x3d, 0, 0, g_ServerMsg.data, g_ServerMsg.len))
+                return;
+        }
+}
+
 // 0x4afd70: a flag is taken (how 1) or returned (how 2) by obj (message
 // 0x19 to the players in the states 8, 9).
 void ServerFlagEvent(OBJECT *flag, int how, OBJECT *obj)

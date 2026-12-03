@@ -458,7 +458,9 @@ struct SVRPLAYER {
     int unknownad9f4;                           // +0xad9f4
     int unknownad9f8;                           // +0xad9f8
     int unknownad9fc;                           // +0xad9fc
-    char unknownada00[0xada10 - 0xada00];
+    char unknownada00[0xada08 - 0xada00];
+    int unknownada08;                           // +0xada08, the start of the icons in turn (ServerSendIcons)
+    int unknownada0c;                           // +0xada0c, the next vehicle of the icons (ServerSendIcons)
     unsigned char flags;                        // +0xada10
     char unknownada11[0xada14 - 0xada11];
     VECTOR spawn;                               // +0xada14, the place of the respawn
@@ -884,6 +886,8 @@ void ServerTextTo(SVRPLAYER *pl, int kind, char *text);               // 0x4a19c
 void ExplodeAt(int type, PLACE *place, int size);                      // 0x4a1f30
 void ServerCheckKeys(void);                                            // 0x4a1f90
 void UpdateTeamPoints(void);                                           // 0x4a2ae0
+void ServerCheckGameOver(void);                                        // 0x4a2ba0
+void ServerCheckZones(void);                                           // 0x4a26b0
 void WriteBanned(void);                                                // 0x4a30d0
 struct ARTYPOS;
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n);                       // 0x43cb00
@@ -958,6 +962,7 @@ void SendTextToTeam(int team, char *text);                             // 0x4b1e
 void CountStaticObjects(void);                                         // 0x4b0930
 int BuildFreeSides(char *buf, int size);                               // 0x4b2bf0
 void ServerAddPlace(SVRPLAYER *pl, SPAWNPT *pt);                       // 0x4b2c60
+void ServerSendIcons(int n);                                           // 0x4b02b0
 void ServerPlaceMsg(SVRPLAYER *pl, int *msg);                          // 0x4b33f0
 void ServerMoveMsg(SVRPLAYER *pl, char *msg);                          // 0x4b3430
 void ServerSyncStart(SVRPLAYER *pl, int on);                           // 0x4b1810
