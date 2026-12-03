@@ -109,6 +109,180 @@ void SetGameKeys(void)
     }
 }
 
+int KeyFree(unsigned char key);                              // 0x4e49f0
+int MouseFree(unsigned int bits);                            // 0x4e49a0
+int JoyButtonFree(int button);                               // 0x4e4940
+void remap_SetKey4(int k, int key);                          // 0x4e3270
+void remap_SetButton(int k, int button);                     // 0x4e32f0
+
+// Gives the button (or POV hat 0x81..0x84) b of the joystick to the line
+// g_a78fb0, when no key that is not an axis has it. Returns 1 when it gives
+// it.
+inline int RemapJoy(int b)
+{
+    PLAYER *p = g_Pilot;
+    int i;
+
+    for (i = 0; i < p->numKeys; i++) {
+        if (p->keys[i].flags & 0x800)
+            continue;
+        if ((unsigned char)p->keys[i].bind1d == b)
+            return 0;
+        if (!p->keys[i].bind1d && !p->keys[i].bind[1] && (unsigned char)p->keys[i].bind1c == b)
+            return 0;
+    }
+    for (i = 0; i < g_Pilot->numKeys; i++) {
+        if ((unsigned char)g_Pilot->keys[i].bind1d == b)
+            g_Pilot->keys[i].bind1d = 0;
+        if ((unsigned char)g_Pilot->keys[i].bind1c == b)
+            g_Pilot->keys[i].bind1c = 0;
+    }
+    g_Pilot->keys[g_a78fb0].bind1c = b;
+    Unknown4e37e0();
+    Unknown4e39e0(g_a8703c, g_a78ff0);
+    g_a78fb8 = 0;
+    return 1;
+}
+
+// near: the registers and the order of the blocks.
+// 0x4e2a40: the button "pumpctrlremap": in each frame of the remap of the
+// line g_a78fcc, the key, the mouse button or axis, or the joystick button,
+// axis or hat that the player presses for the column that is selected.
+// When the remap ends, the menu gets the mouse and the focus again.
+extern "C" int pumpctrlremap(BUTTONPRIM *b, int a)
+{
+    int key;
+    int i;
+    unsigned int bits;
+    int k;
+    REMAPLINE *line;
+
+    if (!g_a78fb8)
+        return 0;
+    key = key_Any();
+    if ((char)key == 27) {
+        g_a78fb8 = 0;
+        key = 0;
+    }
+    if (g_RemapLines[g_a78fcc].sel[0]) {
+        if (key) {
+            do {
+                if (KeyFree(key)) {
+                    for (i = 0; i < g_Pilot->numKeys; i++) {
+                        if (g_Pilot->keys[i].bind[1] == (unsigned char)key)
+                            g_Pilot->keys[i].bind[1] = 0;
+                        if (g_Pilot->keys[i].bind[0] == (unsigned char)key)
+                            g_Pilot->keys[i].bind[0] = 0;
+                    }
+                    g_Pilot->keys[g_a78fb0].bind[0] = (unsigned char)key;
+                    Unknown4e37e0();
+                    Unknown4e39e0(g_a8703c, g_a78ff0);
+                    g_a78fb8 = 0;
+                }
+            } while (key_Any());
+        }
+    } else if (g_RemapLines[g_a78fcc].sel[1]) {
+        bits = g_a78fbc;
+        if (bits) {
+            for (i = 0; i < g_Pilot->numKeys; i++) {
+                if (g_Pilot->keys[i].flags & 0x800)
+                    continue;
+                if (g_Pilot->keys[i].bind[3] & bits)
+                    goto taken;
+                if (!g_Pilot->keys[i].bind[3] && !g_Pilot->keys[i].bind[1]
+                    && !(g_Pilot->keys[i].flags & 0x180) && (g_Pilot->keys[i].bind[2] & bits))
+                    goto taken;
+            }
+            for (i = 0; i < g_Pilot->numKeys; i++) {
+                if (g_Pilot->keys[i].bind[3] == (int)bits)
+                    g_Pilot->keys[i].bind[3] = 0;
+                if (g_Pilot->keys[i].bind[2] == (int)bits)
+                    g_Pilot->keys[i].bind[2] = 0;
+            }
+            g_Pilot->keys[g_a78fb0].bind[2] = (short)bits;
+            Unknown4e37e0();
+            Unknown4e39e0(g_a8703c, g_a78ff0);
+            g_a78fb8 = 0;
+        }
+    } else if (g_RemapLines[g_a78fcc].sel[4]) {
+        joy_Update();
+        for (k = 1; k < 0x81; k++)
+            if ((g_JoyState.bits[(k - 1) >> 5] & (1 << ((k - 1) & 0x1f))) && RemapJoy(k))
+                break;
+        if (*(char *)&g_JoyState.bits[4] & 1)
+            RemapJoy(0x81);
+        else if (*(char *)&g_JoyState.bits[4] & 2)
+            RemapJoy(0x82);
+        else if (*(char *)&g_JoyState.bits[4] & 4)
+            RemapJoy(0x83);
+        else if (*(char *)&g_JoyState.bits[4] & 8)
+            RemapJoy(0x84);
+    } else if (g_RemapLines[g_a78fcc].sel[2]) {
+        while ((key = key_Any()) != 0) {
+            if ((char)key == 27) {
+                g_a78fb8 = 0;
+                break;
+            }
+            for (i = 0; i < g_Pilot->numKeys; i++) {
+                if (g_Pilot->keys[i].bind[1] == (unsigned char)key)
+                    break;
+                if (!(g_Pilot->keys[i].flags & 0x800) && g_Pilot->keys[i].bind[0] == (unsigned char)key)
+                    goto next;
+            }
+            for (i = 0; i < g_Pilot->numKeys; i++)
+                if (g_Pilot->keys[i].bind[0] == (unsigned char)key)
+                    g_Pilot->keys[i].bind[0] = 0;
+            g_Pilot->keys[g_a78fb0].bind[1] = (unsigned char)key;
+            g_Pilot->keys[g_a78fb0].bind1d = 0;
+            g_Pilot->keys[g_a78fb0].bind[3] = 0;
+            Unknown4e37e0();
+            Unknown4e39e0(g_a8703c, g_a78ff0);
+            g_a78fb8 = 0;
+        next:
+            ;
+        }
+    } else if (g_RemapLines[g_a78fcc].sel[3]) {
+        if (g_a78fbc) {
+            if (MouseFree(g_a78fbc)) {
+                remap_SetKey4(g_a78fb0, g_a78fbc);
+                g_a78fb8 = 0;
+            } else
+                g_a78fbc = 0;
+        }
+    } else if (g_RemapLines[g_a78fcc].sel[5]) {
+        joy_Update();
+        for (k = 1; k < 0x81; k++)
+            if ((g_JoyState.bits[(k - 1) >> 5] & (1 << ((k - 1) & 0x1f))) && JoyButtonFree(k)) {
+                remap_SetButton(g_a78fb0, k);
+                g_a78fb8 = 0;
+                break;
+            }
+    }
+    if (0) {
+    taken:
+        g_a78fbc = 0;
+    }
+    if (!g_a78fb8) {
+        mouse_AddHandler(0, &g_a8702c);
+        button_Lock(0);
+        button_SetFocus(0);
+        line = &g_RemapLines[g_a78fcc];
+        line->sel[0] = 0;
+        line->sel[2] = 0;
+        line->sel[1] = 0;
+        line->sel[3] = 0;
+        line->sel[4] = 0;
+        line->sel[5] = 0;
+        g_a78fbc = 0;
+        g_a78fc0 = 0;
+        g_a78fc4 = 0;
+        line->sel[6] = 0;
+        Unknown4e39e0(g_a8703c, g_a78ff0);
+    }
+}
+
+// pumpctrlremap (above) calls these two; our compiler would inline them.
+#pragma auto_inline(off)
 // 0x4e3270: gives the key (the fourth binding) to the command k and takes
 // it from the commands that have it as their third.
 void remap_SetKey4(int k, int key)
@@ -148,6 +322,8 @@ void remap_SetButton(int k, int button)
     Unknown4e37e0();
     Unknown4e39e0(g_a8703c, g_a78ff0);
 }
+
+#pragma auto_inline(on)
 
 // 0x4e3370: the mouse handler of the remap: the button or the axis that
 // the player moves.
@@ -748,6 +924,8 @@ void Key_default(BUTTONPRIM *b, int state)
     }
 }
 
+// pumpctrlremap (0x4e2a40) calls these two; our compiler would inline them.
+#pragma auto_inline(off)
 // 0x4e4940: may the button of the joystick be given to a key? Not when a
 // key that is not an axis (0x800) has it.
 int JoyButtonFree(int button)
@@ -778,6 +956,8 @@ int MouseFree(unsigned int bits)
     }
     return 1;
 }
+
+#pragma auto_inline(on)
 
 // 0x4e49f0: may the key be given? Not when a command of the game that is
 // not an axis has it.
