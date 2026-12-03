@@ -948,7 +948,7 @@ struct CMAPPAGE {
 
 extern "C" {
 void MenuMouse(int event);
-int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap);
+int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap);
 void ClearButtons(void);
 BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click);
 void SizeButton(BUTTON *b, int w, int h);
@@ -958,10 +958,10 @@ void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN change
 void PlaceThumb(SCROLLBAR *s);
 void DrawScrollBars(VIEWPORT *v);
 void ScrollClick(int count);
-int FontHeight(int c, FONT *font);                           // 0x4f70b0
-int TextWidth(char *text, FONT *font);                       // 0x4f7080
+int FontHeight(int c, GAMEFONT *font);                           // 0x4f70b0
+int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void ViewPoint(VIEWPORT *v, int *x, int *y);                 // 0x52ced0
-void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52de40
+void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52de40
 void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
@@ -975,6 +975,16 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 extern int g_CmapMouseX;                                     // 0x7cfe88
 extern int g_CmapMouseY;                                     // 0x7cfe8c
 extern int g_MouseDown;                                      // 0x7cfd70
+extern int g_MouseEvents;                                    // 0x7cfd74, bit 0: a click
+extern int g_Repeat;                                         // 0x7cfd78
+extern int g_ButtonLeft;                                     // 0x7cfd7c, the margins of the text
+extern int g_ButtonTextH;                                    // 0x7cfd80
+extern int g_ButtonRight;                                    // 0x7cfd9c
+extern BUTTONIMG g_UpImage;                                  // 0x7cfdcc
+extern BUTTONIMG g_DownImage;                                // 0x7cfddc
+extern int g_7cfe98, g_7cfe9c;                               // 0x7cfe98, 0x7cfe9c (cmap.cpp)
+extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll5;       // 0x7cfec4, 0x7cfec8, 0x7cfecc, 0x7cfed4
+extern int g_CmapDone;                                       // 0x7cfed8
 extern int g_7cfe98, g_7cfe9c, g_7cfec4, g_7cfec8, g_7cfecc, g_7cfed4, g_7cfed8;
 extern CMAPPAGE g_CmapPages[];                               // 0x624ab0
 BUTTON *g_CurButton;                                         // 0x7c72d8
@@ -999,7 +1009,7 @@ extern SCROLLBAR g_ScrollBars[];                             // 0x7d3ae0
 extern int g_NumButtons;                                     // 0x7e3fa0
 extern int g_NumScrollBars;                                  // 0x7e74c0
 extern BUTTON g_Buttons[256];                                // 0x7e76c8
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 extern int g_ClickSound;                                     // 0xa02208
 extern char g_NoText[];                                      // 0x71e014
 
@@ -1025,7 +1035,7 @@ void MenuMouse(int event)
 // 0x428be0: draws the text in the box, broken into lines at the spaces
 // (nowrap: only at the ends of the lines); skips the first lines. Returns
 // the number of lines.
-int DrawWrapped(VIEWPORT *v, char *text, FONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap)
+int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2, int y2, int color, int skip, int nowrap)
 {
     int lines;
     int lineh;
@@ -1099,10 +1109,10 @@ void ClearButtons(void)
 
     g_7cfe98 = 0;
     g_7cfe9c = 0;
-    g_7cfec4 = 0;
-    g_7cfec8 = 0;
-    g_7cfed4 = 0;
-    g_7cfecc = 0;
+    g_Scroll1 = 0;
+    g_Scroll2 = 0;
+    g_Scroll5 = 0;
+    g_Scroll3 = 0;
     if (g_CmapPage != -1)
         g_CmapPages[g_CmapPage].close();
     for (i = 0; i < 256; i++)
@@ -1133,7 +1143,7 @@ void ClearButtons(void)
     }
     g_NumScrollBars = 0;
     g_LastButton = 0;
-    g_7cfed8 = 0;
+    g_CmapDone = 0;
     g_CmapSel = 0;
 }
 

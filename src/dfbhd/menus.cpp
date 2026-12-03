@@ -472,7 +472,7 @@ void SaveOptions(void)
     fprintf(f, "hw3d_res1920x1440 = %i\n", g_Options.res1920x1440);
     fprintf(f, "hw3d_res2048x1536 = %i\n", g_Options.res2048x1536);
     fprintf(f, "game_res         = %i\n", g_Options.game_res);
-    fprintf(f, "gamma            = %.1f\n", g_Gamma);
+    fprintf(f, "gamma            = %.1f\n", g_GameGamma);
     fprintf(f, "no_anim          = %i\n", g_Options.no_anim);
     fprintf(f, "window_size      = %i\n", g_Options.window_size);
     fprintf(f, "version          = %i\n", g_Options.version);
@@ -707,7 +707,7 @@ void LoadOptions(void)
     if (g_Options.version != 8)
         ResetOptions();
     CheckOptions();
-    g_Gamma = g_Options.gamma;
+    g_GameGamma = g_Options.gamma;
     SetResolutions();
     g_HaveFgn2 = file_ExistsEx("fgn2.bin") != 0;
 }

@@ -12,12 +12,13 @@
 #include <string.h>
 #include <windows.h>
 #include "menu.h"
+#include "pilot.h"
 #include "netlib.h"
 
-extern int g_CurRes;                                         // 0x95b850
-extern int g_CurDepth;                                       // 0x95b8b4
-extern int g_CurAA;                                          // 0x95b8b8
-extern int g_a95b8cc;                                        // 0x95b8cc
+extern int g_VideoMode;                                         // 0x95b850
+extern int g_DefBits;                                       // 0x95b8b4
+extern int g_Device;                                          // 0x95b8b8
+extern int g_HaveCD;                                        // 0x95b8cc
 extern int g_CursorW;                                        // 0xf65520
 extern int g_CursorH;                                        // 0xf65524
 extern char g_9f2470[];                                      // 0x9f2470 (not savegame.cpp's g_LoadName, 0x7f5a30)
@@ -41,28 +42,45 @@ extern int g_InvertAxis1;                                    // 0x9f20f4
 extern int g_9f20f8;                                         // 0x9f20f8
 extern int g_9f2100;                                         // 0x9f2100
 extern char g_9f2f0d;                                        // 0x9f2f0d
-extern int g_EulaLines;                                      // 0xa3557c
 extern char g_Eula[10][0x100];                               // 0xa348e8
 extern int g_a348d8;                                         // 0xa348d8
 extern int g_a348d0;                                         // 0xa348d0
-extern int g_a356e8;                                         // 0xa356e8
-extern int g_a357f0;                                         // 0xa357f0
 extern int g_aa7a48;                                         // 0xaa7a48
 extern char g_PlayerName[];                                  // 0x9f1f28, a block of 0x1334 bytes
-extern int g_SearchTime;                                     // 0xa357f8
-extern int g_SearchDots;                                     // 0xa357f4
-extern int g_a356e0;                                         // 0xa356e0
 extern int g_AutoRes;                                        // 0x95d4ac
 extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// The globals of this file (.bss 0xa35378..0xa357fc).
+int g_a35378;                                                // 0xa35378 (menu.h)
+char g_a3537c[0x200];                                        // 0xa3537c
+int g_EulaLines;                                             // 0xa3557c
+int g_a35580;                                                // 0xa35580 (the next global is at 0xa35594)
+int g_a35594;                                                // 0xa35594
+char g_RecMaxPL[0x80];                                       // 0xa35598
+int g_a35618;                                                // 0xa35618, the most of the variable control (the next global is at 0xa35624)
+char g_FFKills[0x20];                                        // 0xa35624
+SCROLLPRIM *g_a35644;                                        // 0xa35644
+char g_PlayerLimit[8];                                       // 0xa35648
+int *g_a35650;                                               // 0xa35650, the value of the variable control
+int g_a35654;                                                // 0xa35654
+char g_SearchStat[0x80];                                     // 0xa35658
+char g_ScoreLimit[8];                                        // 0xa356d8
+int g_a356e0;                                                // 0xa356e0
+int g_a356e8;                                                // 0xa356e8
+char g_a356ec[0x40];                                         // 0xa356ec
+char g_RespawnTime[0x20];                                    // 0xa3572c
+char g_TimeLimit[0x20];                                      // 0xa3574c
+char g_HostStatus[0x80];                                     // 0xa3576c
+int g_a357ec;                                                // 0xa357ec
+int g_a357f0;                                                // 0xa357f0
+int g_SearchDots;                                            // 0xa357f4
+int g_SearchTime;                                            // 0xa357f8
 
 // A STRINGDATA of string_Find (pilot.h): the text is at +0x24.
 struct MNUSTRING {
     char unknown00[0x24];
     char *text;                                 // +0x24
 };
-extern int *g_a35650;                                        // 0xa35650, the value of the variable control
-extern int g_a35618;                                         // 0xa35618, its most
-extern int g_a35654;                                         // 0xa35654
 extern "C" int ClientOpenDriver(int type, char **phone, int *serial, char **address, int port); // 0x425ae0 (P1)
 extern "C" {
 void NameListNew(int max);                                   // 0x499240 (server.cpp)
@@ -270,7 +288,7 @@ int menus_Loaded(void)
 int change_screen(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+        if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
     } else if (state == 1) {
         ScreenGoto(b->param1);
@@ -286,7 +304,7 @@ int change_screen(BUTTONPRIM *b, int state)
 void mp_change_screen(BUTTONPRIM *b, int state)
 {
     if (state == 0) {
-        if (!g_a95b8cc && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
+        if (!g_HaveCD && (!_stricmp(b->param1, "SINGLEPLAYER") || !_stricmp(b->param1, "MULTIPLAYER")))
             b->state = 3;
     } else if (g_Options.mp_eula_accepted != 1) {
         ScreenGoto(b->param2);
@@ -303,7 +321,7 @@ void menus_Back(BUTTONPRIM *b, int state)
         LoadOptions();
         Ghw_GetDeviceCaps((GHWCAPS *)g_Options.unknown090);
         Unknown467ca0(g_Options.unknown13c);
-        Ghw_SetGammaRamp(g_Gamma);
+        Ghw_SetGammaRamp(g_GameGamma);
         LoadPlayers();
         ScreenBack(b->param1);
     }
@@ -323,10 +341,10 @@ void menus_accept(BUTTONPRIM *b, int state)
     if (state) {
         SaveOptions();
         SavePlayers();
-        if (g_Options.game_res != g_CurRes || g_Options.bit_depth != g_CurDepth
-            || g_Options.antialias_mode != g_CurAA) {
-            g_CurDepth = g_Options.bit_depth;
-            g_CurAA = g_Options.antialias_mode;
+        if (g_Options.game_res != g_VideoMode || g_Options.bit_depth != g_DefBits
+            || g_Options.antialias_mode != g_Device) {
+            g_DefBits = g_Options.bit_depth;
+            g_Device = g_Options.antialias_mode;
             menus_SetVideo();
         }
         if (g_a34720 && g_Pilot->unknown243c)
@@ -1542,7 +1560,7 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
     if (_stricmp(b->param1, "ALL")) {
         n = atoi(b->param1) + g_a35644->pos;
         for (i = 0; i < 60; i++) {
-            if (g_WpnAvail[i].used) {
+            if (g_Loadouts[i].selectable) {
                 if (count == n) {
                     slot = i;
                     break;
@@ -1565,7 +1583,7 @@ void hostgame_weapavail(BUTTONPRIM *b, int state)
             mode = 2;
         atoi(b->param1);
         for (i = 0; i < 60; i++) {
-            if (g_WpnAvail[i].used)
+            if (g_Loadouts[i].selectable)
                 g_Options.avail[i] = mode;
         }
         return;
@@ -1595,8 +1613,8 @@ int hostgame_weap_scroll(SCROLLPRIM *s, int pos)
 
     if (pos == -1) {
         n = 0;
-        for (i = 0; i < g_NumWpnAvail; i++) {
-            if (g_WpnAvail[i].used)
+        for (i = 0; i < g_NumLoadouts; i++) {
+            if (g_Loadouts[i].selectable)
                 n++;
         }
         g_a35644 = s;

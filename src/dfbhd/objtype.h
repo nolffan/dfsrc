@@ -76,12 +76,6 @@ struct GROUPSTATE {
     char unknown20[0x40 - 0x20];
 };
 
-// A door of the world (0x18 bytes, 0x87a7d8).
-struct DOOR {
-    int state;                                  // 0 closed, 1 opening, 2 open, 3 closing
-    char unknown04[0x18 - 4];
-};
-
 // The integer square root, rounded by the FPU.
 inline int ISqrt(int n)
 {

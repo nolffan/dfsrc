@@ -31,7 +31,16 @@ struct REMAPLINE {
     char desc[0x80];                            // +0x24
     char text[0x12c - 0xa4];                    // +0xa4
 };
-extern REMAPLINE g_RemapLines[190];                          // 0xa790f0
+
+// The globals of this file (menu.h; .bss 0xa78fb4..0xa87040).
+int g_a78fb4;                                                // 0xa78fb4, the device of the remap
+int g_a78fbc;                                                // 0xa78fbc
+int g_a78fc0;                                                // 0xa78fc0 (the next global is at 0xa78ff0)
+char g_a78ff0[0x100];                                        // 0xa78ff0
+REMAPLINE g_RemapLines[190];                                 // 0xa790f0 (the next global is at 0xa87034)
+int g_a87034;                                                // 0xa87034
+int g_a87038;                                                // 0xa87038
+int g_a8703c;                                                // 0xa8703c
 int CompareKeys(const void *a, const void *b);               // 0x4e42b0
 
 // 0x4e28d0: the buttons "select_control": the device of the remap
@@ -1439,15 +1448,15 @@ int Gamma_slider(SCROLLPRIM *s, int pos)
 
     if (pos == -1) {
         if (g_Options.canGamma) {
-            s->pos = (int)((float)((g_Gamma - 0.5) * 10.0) + 0.5f);
+            s->pos = (int)((float)((g_GameGamma - 0.5) * 10.0) + 0.5f);
             return 16;
         }
         s->hidden = 1;
         return 0;
     }
     g = (float)((unsigned int)pos * 0.1 + 0.5);
-    if (g_Gamma != g) {
-        g_Gamma = g;
+    if (g_GameGamma != g) {
+        g_GameGamma = g;
         Ghw_SetGammaRamp(g);
     }
     return 0;
@@ -1458,7 +1467,7 @@ void CB_Gamma(BUTTONPRIM *b, int state)
 {
     if (state) {
         scroll_Move(b->scroll, atoi(b->param1));
-        g_Gamma = (float)(b->scroll->pos * 0.1 + 0.5);
+        g_GameGamma = (float)(b->scroll->pos * 0.1 + 0.5);
     } else if (!g_Options.canGamma) {
         b->state = 3;
     }

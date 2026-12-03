@@ -5,7 +5,8 @@
 #include <string>
 #include "dialog.h"
 
-extern int g_87a7cc;                                         // 0x87a7cc
+extern int g_NumObjDefs;                                     // 0x87a7cc (itemdefs.cpp)
+extern int g_NumEvents;                                      // 0x71574c
 // Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
@@ -130,8 +131,8 @@ void EditIncrease(int n)
         break;
     case 9:
         g_EditValue9 += n;
-        if (g_EditValue9 >= g_87a7cc)
-            g_EditValue9 = g_87a7cc - 1;
+        if (g_EditValue9 >= g_NumObjDefs)
+            g_EditValue9 = g_NumObjDefs - 1;
         break;
     case 7:
     case 8:

@@ -551,11 +551,11 @@ void UpdateListener(void)
         MoveListener((LISTENER *)&place);
         return;
     }
-    if (!g_7f2dd0) {
+    if (!g_CamMode) {
         if (g_Player)
             MoveListener((LISTENER *)&g_Player->place);
     } else
-        MoveListener((LISTENER *)&g_7f2dd8);
+        MoveListener((LISTENER *)&g_CamPlace);
 }
 
 // 0x43f3a0: finishes the objects of a group.

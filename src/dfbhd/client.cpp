@@ -20,13 +20,9 @@ public:
 };
 
 #include "databuf.h"
+#include "netqueue.h"
 // The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
 typedef CDataBuf CLock;
-
-class CUnknown7f0c20 {
-public:
-    void Reset();                               // 0x432f40
-};
 
 class CNetSession {
 public:
@@ -50,7 +46,7 @@ void ClientReplayLevel(void);
 void FreeClientStats(void);
 void DrawGameOverStats(void *stats);                         // 0x426670
 void DrawClientText(void);
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 void CloseClient(void);
 void ResetClientOverlay(void);
 void ClientJoin(int unknown);
@@ -180,7 +176,7 @@ extern int g_ClientStats1Count;                              // 0x7c727c
 extern void *g_ClientStats2;                                 // 0x7c7280
 extern int g_ClientStats2Count;                              // 0x7c7284
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 extern void *g_ClientStats3;                                 // 0x7c7294
 extern int g_7c729c;                                         // 0x7c729c
 extern int g_7c72a4;                                         // 0x7c72a4
@@ -189,7 +185,6 @@ extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_ClientTable[];                                  // 0x6239e8
 extern int g_Version;                                        // 0x625530
 extern int g_65dcb0;                                         // 0x65dcb0
-extern CUnknown7f0c20 g_7f0c20;                              // 0x7f0c20
 extern int g_7f2c28;                                         // 0x7f2c28
 extern char g_95bb00[];                                      // 0x95bb00
 extern char g_95d3f8[];                                      // 0x95d3f8
@@ -207,14 +202,7 @@ extern int g_OptionNoRecoil;                                 // 0x9f2158
 extern int g_OptionNoXhair;                                  // 0x9f215c
 extern int g_OptionNoScope;                                  // 0x9f2160
 
-// An entry of the item table (0x18 bytes, 0x87a7c8).
-struct ITEMSLOT {
-    char unknown00[0x10];
-    int id;                                     // +0x10
-    int unknown14;
-};
-
-extern ITEMSLOT g_ItemSlots[];                               // 0x87a7c8
+extern DOOR g_Doors[];                                       // 0x87a7d8 (itemdefs.cpp)
 
 JOININFO g_Join;                                             // 0x71f418
 
@@ -272,7 +260,7 @@ void InitClient(void)
     g_ClientTime0 = t;
     g_ClientTime1 = t;
     g_ClientTime2 = t;
-    g_7f0c20.Reset();
+    g_LoopQueue.Reset();
     if (g_Replay)
         g_NetSession.Open(6);
     else
@@ -755,8 +743,8 @@ void ClearMark(OBJECT *obj)
 }
 
 // 0x426510: asks the server to use the door door (1..) of obj.
-// near: retail loads the id of the slot as a dword and stores it before the
-// index of the object.
+// near: retail loads the state of the door as a dword and stores it before
+// the index of the object.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;
@@ -768,7 +756,7 @@ void SendUseDoor(OBJECT *obj, int door)
 
             *(short *)p = obj - g_Objects;
             p += 2;
-            *(short *)p = g_ItemSlots[i].id;
+            *(short *)p = g_Doors[i].state;
             p += 2;
             *p++ = door;
             SendMsgEnd(0x1a, p);

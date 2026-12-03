@@ -8,6 +8,8 @@
 
 class CNetClient;
 
+#include "netqueue.h"
+
 // A message that waits for its acknowledgement (0x29c bytes).
 struct QUEUED {
     CNetClient *owner;                          // +0x00

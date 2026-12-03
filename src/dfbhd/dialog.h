@@ -56,8 +56,8 @@ WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90
 
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 extern int g_9f2194;                                         // 0x9f2194
-extern int g_7f2dd0;                                         // 0x7f2dd0
-extern PLACE g_7f2dd8;                                       // 0x7f2dd8
+extern int g_CamMode;                                         // 0x7f2dd0
+extern PLACE g_CamPlace;                                       // 0x7f2dd8
 
 void ChangeTeam(OBJECT *obj, int from, int to);              // 0x40e050
 

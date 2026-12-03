@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "pilot.h"
+#include "hud.h"
 
 // client.h's message buffer (client.h and menu.h do not go together).
 struct MSGBUF {
@@ -25,7 +26,14 @@ int g_872364;                                                // 0x872364
 int g_ControlKeys;                                           // 0x87236c
 int g_PlayerRec872368;                                       // 0x872368, the replay file has ended
 short g_CmdAxes[8];                                          // 0x872384
+unsigned char g_CmdFilter;                                   // 0x872398 (pilot.h: C linkage; farp.cpp, wingman.cpp)
 CMDREC g_ReplayRec;                                          // 0x8723a4, the next command of the replay file
+int g_HeldCmds[768];                                         // 0x8727f8 (pilot.h: C linkage)
+int g_NumJoyCmds;                                            // 0x8737fc, after g_Cmds (pilot.h: C linkage)
+FADELINE g_FadeLines1[4];                                    // 0x875f88 (hud.h; hudmisc.cpp)
+FADELINE g_FadeLines2[4];                                    // 0x87738c
+// The size is not known: the next address that the code uses is 0x878d00.
+int g_ActiveCmds[59];                                        // 0x878c14, after g_Cmds2 (player.cpp)
 
 extern "C" {
 void Unknown463570(int target);                              // 0x463570
@@ -313,13 +321,8 @@ void ChatSend4(char *text)
     }
 }
 
-class GFont;
-struct GAMEFONT {                               // (render1.h)
-    GFont *font;
-    float sx;
-    float sy;
-};
-extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (gameloop.cpp)
+#include "gamefont.h"
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
 extern "C" {
 int CountLines(GAMEFONT *font, char *text, int width, int indent); // 0x4f6fa0 (grm.cpp)
 void GetScoreTab(int i, int *a, int *b);                     // 0x51de20

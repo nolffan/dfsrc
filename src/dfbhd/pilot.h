@@ -55,8 +55,8 @@ struct LEGENDICON {
     unsigned char color[4];                     // +0x28
 };
 
-// A weapon of the loadouts (0x78 bytes; g_Loadouts, 0x870440, 60 of
-// them; menu.h's WPNAVAIL is its part from +0x20).
+// A weapon of the loadouts (0x78 bytes; g_Loadouts, 0x870420, 60 of
+// them). The menus use the fields from +0x20 (0x870440: selectable, text).
 struct LOADOUT {
     char name[0x20];                            // +0x00
     int selectable;                             // +0x20
@@ -148,7 +148,7 @@ struct ASK {
     int max;                                    // 0x879b44
 };
 
-struct GAMEFONT;
+#include "gamefont.h"
 struct VIEWPORT;
 struct TOKENS;
 struct BUTTONPRIM;
@@ -268,6 +268,7 @@ extern int g_MultiPlayer;                                    // 0x95bafc
 extern int g_a78f10;                                         // 0xa78f10
 void Unknown4e77b0(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)
 extern LEGENDICON g_MapLegend[];                             // 0x626dc8
+extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
@@ -282,6 +283,9 @@ void GImage_DrawScaled(GImage *img, int *rect, unsigned long color, int frame); 
 char *MenuText2Default(char *section, char *key, char *def); // 0x4b4ef0 (gameloop.cpp)
 }
 
+extern LOADOUT g_Loadouts[60];                               // 0x870420 (loadout.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 // The settings of the game (links.cpp): C++ linkage.
 extern int g_JoyOn;                                          // 0x9f20f0
 extern int g_InvertAxis1;                                    // 0x9f20f4

@@ -16,20 +16,6 @@
 #include "netlib.h"
 #include "netmsg.h"
 
-// A queue of messages in one block (0x2008 bytes): each message is its
-// length (an int) and its bytes.
-class NETQUEUE {
-public:
-    NETQUEUE() { memset(this, 0, sizeof(*this)); Reset(); }
-    ~NETQUEUE() { Reset(); }
-    void Reset();                                           // 0x432f40
-    int Put(void *data, int size);
-    int Get(void *buf, int size, int *got);                 // 0x432f50
-
-    char data[0x2000];
-    int len;                                    // +0x2000, the bytes used
-    int count;                                  // +0x2004, the messages
-};
 
 // 0x432f40
 void NETQUEUE::Reset()
@@ -75,7 +61,7 @@ void Unknown4a49a0(void);                                    // 0x4a49a0
 int PlayerSlot(int id);                                      // 0x4b1610
 void Unknown4b1cf0(void);                                    // 0x4b1cf0
 void Unknown4b1d70(void);                                    // 0x4b1d70
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 }
 
 extern int g_9e0660;                                         // 0x9e0660
@@ -87,7 +73,7 @@ extern int g_LossOut;                                        // 0x9ed628
 extern int g_ClientLossIn;                                   // 0x7c7288
 extern int g_ClientLossOut;                                  // 0x7c728c
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern FONT g_GameFonts[4];                                  // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                  // 0x95b9b0
 
 struct STATEHDR {
     char data[0x40];
@@ -104,10 +90,14 @@ extern int g_StateSize3;                                     // 0x9fb3e4
 
 NETQUEUE g_LoopQueue;                                        // 0x7f0c20
 NETQUEUE g_ReplayQueue;                                      // 0x7ecbf0
+int g_7eebf8;                                                // 0x7eebf8 (dcb.cpp: a position x, y, z)
+int g_7eebfc;                                                // 0x7eebfc
+int g_7eec00;                                                // 0x7eec00 (the next global is at 0x7eec10)
 char g_RecvBuf[0x2000];                                      // 0x7eec10
 void *g_RecvData;                                            // 0x7f0c10
 int g_RecvSize;                                              // 0x7f0c14
 int g_RecvFrom;                                              // 0x7f0c18
+int g_7f2c28;                                                // 0x7f2c28, after g_LoopQueue (client.cpp, clientmsg.cpp: a time)
 void *g_StatsBlock;                                          // 0x7f2c38
 int g_KeepStats;                                             // 0x7f2c3c
 int g_ShowNetCounts;                                         // 0x7f2c44

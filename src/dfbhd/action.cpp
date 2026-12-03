@@ -35,7 +35,7 @@ int FindCtrlReg(char *name);                                 // 0x4f3770
 void Error(char *message);                                   // 0x4c5ee0
 
 extern OBJECT *g_Player;                                     // 0x96c290
-extern int g_unk7f2dd0;                                      // 0x7f2dd0
+extern int g_CamMode;                                      // 0x7f2dd0
 extern int g_CtrlRegs[];                                     // 0xb5baf4
 extern char g_SoundBank[];                                   // 0x9fb900
 extern ACTIONFUNC g_ActionFuncs[];                           // 0x63b430
@@ -209,7 +209,7 @@ USERPOINT *ParticlePosition(PARTICLE *particle, OBJECT *target, ACTION *action, 
     USERPOINT *point;
     MODEL *model;
 
-    if (g_Player == target && !g_unk7f2dd0 && !IsThirdPerson())
+    if (g_Player == target && !g_CamMode && !IsThirdPerson())
         firstperson = 1;
     else
         firstperson = 0;

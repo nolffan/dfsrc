@@ -499,13 +499,8 @@ int NewModelInst(int a, char *file);                         // 0x4f67e0
 void Unknown4f6860(void);                                    // 0x4f6860
 }
 
-// grm.cpp: a font of the game (0x0c bytes; game.h has it as FONT).
-class GFont;
-struct GAMEFONT {
-    GFont *font;                                // +0x00
-    float sx;                                   // +0x04
-    float sy;                                   // +0x08
-};
+// grm.cpp: a font of the game (0x0c bytes).
+#include "gamefont.h"
 struct VIEWPORT;
 extern "C" {
 void SetInstPos(int index, struct GRMPOS *pos);              // 0x4f69c0

@@ -46,7 +46,7 @@ int RandomB(void);                                           // 0x55e780 (fixmat
 }
 
 #define MODELD4(m) (*(int *)((char *)(m) + 0xd4))
-extern PLACE g_7f2dd8;                                       // 0x7f2dd8, the camera
+extern PLACE g_CamPlace;                                       // 0x7f2dd8, the camera
 
 // 0x51dea0: the marks of the objects on the map: those of 256..511 on
 // the vehicles first, then the others, then those of 0..255.
@@ -353,11 +353,11 @@ void DrawOcean(void)
 {
     PLACE p;
 
-    p.pos.x = g_7f2dd8.pos.x;
-    p.pos.y = g_7f2dd8.pos.y;
-    p.pos.z = g_7f2dd8.pos.z;
-    p.angle.x = g_7f2dd8.angle.x;
-    p.angle.y = g_7f2dd8.angle.y;
-    p.angle.z = g_7f2dd8.angle.z;
+    p.pos.x = g_CamPlace.pos.x;
+    p.pos.y = g_CamPlace.pos.y;
+    p.pos.z = g_CamPlace.pos.z;
+    p.angle.x = g_CamPlace.angle.x;
+    p.angle.y = g_CamPlace.angle.y;
+    p.angle.z = g_CamPlace.angle.z;
     DrawOceanFrom(&p);
 }

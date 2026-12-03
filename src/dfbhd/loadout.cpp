@@ -13,19 +13,22 @@ extern "C" {
 int ParseLoadout(TOKENS *t, int line);
 }
 
-int g_LoadoutItem;                                           // 0x8700a0
+// The names of the texts and of the accessory are those of menu.h (the
+// menus use them).
+int g_LoadoutAccessory;                                      // 0x8700a0
 char *g_LoadoutNames;                                        // 0x8700a4
-char g_ItemDesc[0x80];                                       // 0x8700a8
+char g_LOAccessoryDesc[0x80];                                // 0x8700a8
 int g_NumLoadouts;                                           // 0x870128
 int g_LoadoutSecondary;                                      // 0x87012c
-char g_ItemText[0x100];                                      // 0x870220
-char g_PrimaryText[0x80];                                    // 0x8702a0
-char g_SecondaryDesc[0x80];                                  // 0x870320
-char g_PrimaryDesc[0x80];                                    // 0x8703a0
+int g_Slots[60];                                             // 0x870130 (neticon.cpp)
+char g_LOAccessory[0x80];                                    // 0x870220
+char g_LOPrimary[0x80];                                      // 0x8702a0
+char g_LOSecondaryDesc[0x80];                                // 0x870320
+char g_LOPrimaryDesc[0x80];                                  // 0x8703a0
 LOADOUT g_Loadouts[60];                                      // 0x870420
 int g_LoadoutPrimary;                                        // 0x872040
-char g_MaxSaves[0x80];                                       // 0x872044
-char g_SecondaryText[0x80];                                  // 0x8720c4
+char g_MaxSavesAvail[0x80];                                  // 0x872044
+char g_LOSecondary[0x80];                                    // 0x8720c4
 int g_LoadoutMenu;                                           // 0x872144
 int g_LoadoutSub;                                            // 0x872148
 int g_LoadoutState;                                          // 0x87214c
@@ -169,7 +172,7 @@ void SetLoadout(char *loadout)
     }
     g_LoadoutPrimary = 0;
     g_LoadoutSecondary = 0;
-    g_LoadoutItem = 0;
+    g_LoadoutAccessory = 0;
     found = 0;
     while (*names && !found) {
         i = FindLoadout(names);
@@ -195,7 +198,7 @@ void SetLoadout(char *loadout)
         i = FindLoadout(names);
         if (i != -1 && g_Loadouts[i].wclass == 0 && g_Loadouts[i].selectable
             && (g_Loadouts[i].classes & mask)) {
-            g_LoadoutItem = i;
+            g_LoadoutAccessory = i;
             found = 1;
         }
         names += strlen(names) + 1;
@@ -204,8 +207,8 @@ void SetLoadout(char *loadout)
         NextLoadout(0, &g_LoadoutPrimary, 1, 1);
     if (!g_LoadoutSecondary)
         NextLoadout(0, &g_LoadoutSecondary, 2, 1);
-    if (!g_LoadoutItem)
-        NextLoadout(0, &g_LoadoutItem, 0, 1);
+    if (!g_LoadoutAccessory)
+        NextLoadout(0, &g_LoadoutAccessory, 0, 1);
 }
 
 // 0x45edb0: the texts and the descriptions of the chosen weapons.
@@ -219,30 +222,30 @@ void LoadoutTexts(char *names)
     text = g_Loadouts[g_LoadoutPrimary].text;
     if (!text)
         text = none->text;
-    strcpy(g_PrimaryText, text);
+    strcpy(g_LOPrimary, text);
     s = (STRINGDATA *)string_Find(g_Loadouts[g_LoadoutPrimary].desc);
     if (s)
-        strcpy(g_PrimaryDesc, s->text);
+        strcpy(g_LOPrimaryDesc, s->text);
     else
-        strcpy(g_PrimaryDesc, g_NoText);
+        strcpy(g_LOPrimaryDesc, g_NoText);
     text = g_Loadouts[g_LoadoutSecondary].text;
     if (!text)
         text = none->text;
-    strcpy(g_SecondaryText, text);
+    strcpy(g_LOSecondary, text);
     s = (STRINGDATA *)string_Find(g_Loadouts[g_LoadoutSecondary].desc);
     if (s)
-        strcpy(g_SecondaryDesc, s->text);
+        strcpy(g_LOSecondaryDesc, s->text);
     else
-        strcpy(g_SecondaryDesc, g_NoText);
-    text = g_Loadouts[g_LoadoutItem].text;
+        strcpy(g_LOSecondaryDesc, g_NoText);
+    text = g_Loadouts[g_LoadoutAccessory].text;
     if (!text)
         text = none->text;
-    strcpy(g_ItemText, text);
-    s = (STRINGDATA *)string_Find(g_Loadouts[g_LoadoutItem].desc);
+    strcpy(g_LOAccessory, text);
+    s = (STRINGDATA *)string_Find(g_Loadouts[g_LoadoutAccessory].desc);
     if (s)
-        strcpy(g_ItemDesc, s->text);
+        strcpy(g_LOAccessoryDesc, s->text);
     else
-        strcpy(g_ItemDesc, g_NoText);
+        strcpy(g_LOAccessoryDesc, g_NoText);
 }
 
 // 0x45ef90: the names of the chosen weapons and of their sub classes, and
@@ -274,7 +277,7 @@ void LoadoutNames(char *out)
         strcpy(p, w->name);
         p += strlen(w->name) + 1;
     }
-    i = g_LoadoutItem;
+    i = g_LoadoutAccessory;
     w = &g_Loadouts[i];
     strcpy(p, w->name);
     p += strlen(w->name) + 1;
@@ -310,7 +313,7 @@ void LoadoutMenuStart(void)
     if (g_CurMission) {
         s = (STRINGDATA *)string_Find("MAX_SAVES_AVAIL");
         if (s && s->text)
-            sprintf(g_MaxSaves, s->text, MISSIONSAVES(g_CurMission));
+            sprintf(g_MaxSavesAvail, s->text, MISSIONSAVES(g_CurMission));
     }
     g_LoadoutNames = g_Pilot->loadout[0];
     g_LoadoutMenu = 1;
@@ -349,16 +352,16 @@ void SelectLoadout(BUTTONPRIM *b, int i)
     none = (STRINGDATA *)string_Find("NONE");
     switch (w->wclass) {
     case 0:
-        text = g_ItemText;
-        desc = g_ItemDesc;
+        text = g_LOAccessory;
+        desc = g_LOAccessoryDesc;
         break;
     case 1:
-        text = g_PrimaryText;
-        desc = g_PrimaryDesc;
+        text = g_LOPrimary;
+        desc = g_LOPrimaryDesc;
         break;
     case 2:
-        text = g_SecondaryText;
-        desc = g_SecondaryDesc;
+        text = g_LOSecondary;
+        desc = g_LOSecondaryDesc;
         break;
     }
     src = w->text;
@@ -419,7 +422,7 @@ void LoadoutSecondary(BUTTONPRIM *b, int dir)
 void LoadoutItem(BUTTONPRIM *b, int dir)
 {
     if (dir)
-        NextLoadout(b, &g_LoadoutItem, 0, dir);
+        NextLoadout(b, &g_LoadoutAccessory, 0, dir);
 }
 
 // 0x45f570: the name of the weapon of a button ('P', 'S' or 'A').
@@ -435,7 +438,7 @@ void LoadoutButtonName(BUTTONPRIM *b)
     else if (c == 'S')
         i = g_LoadoutSecondary;
     else if (c == 'A')
-        i = g_LoadoutItem;
+        i = g_LoadoutAccessory;
     sprintf(b->image, "i%s", g_Loadouts[i].name);
 }
 

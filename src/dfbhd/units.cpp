@@ -13,7 +13,7 @@
 #include "objtype.h"
 #include "server.h"
 
-extern DOOR g_Doors[];                                       // 0x87a7c0
+extern DOOR g_Doors[];                                       // 0x87a7d8
 int g_9e0650;                                                // 0x9e0650
 
 // 0x4afc80

@@ -72,7 +72,7 @@ void Unknown536f60(void);
 void Unknown445090(void);
 void Unknown4da7a0(void);
 void Unknown4a3180(void);
-void FreeFont(FONT *font);                                   // 0x4f6b60
+void FreeFont(GAMEFONT *font);                                   // 0x4f6b60
 void FreeModels(void);
 void Unknown467a70(void);
 void Unknown542640(void);
@@ -158,12 +158,12 @@ int Unknown444ff0(void);
 void Unknown443730(void);
 void ReloadObjects(int show);
 void StartAllPointEffects(void);
-void LoadFont(char *name, FONT *font, int scale);            // 0x4f6ba0
+void LoadFont(char *name, GAMEFONT *font, int scale);            // 0x4f6ba0
 int FindImage(char *name);                                   // 0x4ea5d0
 void ViewPoint(VIEWPORT *view, int *x, int *y);                    // 0x52ced0
 void DrawBox(int image, int *box, int width, float scale, int color); // 0x4ead00
-int TextWidth(char *text, FONT *font);                       // 0x4f7080
-void DrawFontText(FONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
+int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
+void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
 void Report(char *text, int a, int b);                  // 0x462eb0
 void Unknown5a9760(void);
 void Unknown561040(void);
@@ -197,7 +197,7 @@ void FlushObjects(void);
 
 void ShowReloadScreen(void);
 void RenderEnvFace(int unused, int face, int size);
-void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, FONT *font, int color, int b); // 0x52dd90
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52dd90
 void DrawRespawnMenu(void);
 void GetOrigin(int *origin);                                 // 0x5a9220
 // GLib2 (glib.h, C++ linkage).
@@ -285,10 +285,10 @@ extern char g_9f2f0d;                                 // 0x9f2f0d
 class CNetTimer;
 extern CNetTimer g_NetTimer;                                 // 0x71f288
 #define g_Client (*(CLIENTSTATE *)&g_NetTimer)
-extern int g_Unknown95b850;                                  // 0x95b850
+extern int g_VideoMode;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
-extern FONT g_GameFonts[4];                                      // 0x95b9b0
+extern GAMEFONT g_GameFonts[4];                                      // 0x95b9b0
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
@@ -311,11 +311,11 @@ extern unsigned short g_7c7248;                              // 0x7c7248 (client
 #define g_Unknown7c7248 (*(short *)&g_7c7248)
 extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
 #define g_Unknown7c7246 (*(short *)&g_7c7246)
-extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
-extern int g_Unknown95baf0;                                  // 0x95baf0
-extern int g_MenuTexts;                                      // 0x95b8d4
-extern int g_MenuTexts2;                                     // 0x95b8d8
-extern int g_GameTexts;                                      // 0x95b8dc
+extern OBJECT *g_CamTarget;                                  // 0x7f2dd4
+extern int g_ShutDown;                                  // 0x95baf0
+extern TEXTRES *g_MenuTexts;                                      // 0x95b8d4
+extern TEXTRES *g_MenuTexts2;                                     // 0x95b8d8
+extern TEXTRES *g_GameTexts;                                      // 0x95b8dc
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjects;                                     // 0x683f10
@@ -621,7 +621,7 @@ void EndGame(void)
     if (g_Replay)
         Unknown445090();
     g_Unknown9f209c = g_Sys.windowed;
-    g_Unknown9f20a0 = g_Unknown95b850;
+    g_Unknown9f20a0 = g_VideoMode;
     if (!g_Multiplayer && g_GameStats.winner == 1)
         g_Player9f2468 = g_Unknown9f3744;
     Unknown4da7a0();
@@ -756,7 +756,7 @@ int GameLoop(void)
         Unknown4280f0();
     else
         Unknown428230();
-    if (g_Unknown7f2dd4)
+    if (g_CamTarget)
         Unknown43bd80();
     if (!g_Unknown7c72bc) {
         Unknown4c8df0();
@@ -796,7 +796,7 @@ int GameLoop(void)
             if (g_Replay)
                 Unknown445090();
             g_Unknown9f209c = g_Sys.windowed;
-            g_Unknown9f20a0 = g_Unknown95b850;
+            g_Unknown9f20a0 = g_VideoMode;
             if (!g_Multiplayer && g_GameStats.winner == 1)
                 g_Player9f2468 = g_Unknown9f3744;
             Unknown4da7a0();
@@ -810,7 +810,7 @@ menu:
             return 1;
         }
     }
-    if (g_Unknown95baf0) {
+    if (g_ShutDown) {
         SetGameMenu(0);
         return 1;
     }
@@ -833,7 +833,7 @@ char *GameText(char *section, char *key)
     if (g_GameTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)text_Find((TEXTRES *)g_GameTexts, section, key);
+        text = (char **)text_Find(g_GameTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -849,7 +849,7 @@ char *MenuTextDefault(char *section, char *key, char *def)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)text_Find((TEXTRES *)g_MenuTexts, section, key);
+        text = (char **)text_Find(g_MenuTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -865,7 +865,7 @@ char *MenuText(char *section, char *key)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)text_Find((TEXTRES *)g_MenuTexts, section, key);
+        text = (char **)text_Find(g_MenuTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -881,7 +881,7 @@ char *GameText2(char *section, char *key)
     if (g_GameTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)text_Find((TEXTRES *)g_GameTexts, section, key);
+        text = (char **)text_Find(g_GameTexts, section, key);
         if (text && *text)
             return *text;
     }
@@ -897,7 +897,7 @@ char *MenuText2Default(char *section, char *key, char *def)
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
             return none;
-        text = (char **)text_Find((TEXTRES *)g_MenuTexts2, section, key);
+        text = (char **)text_Find(g_MenuTexts2, section, key);
         if (text && *text)
             return *text;
     }

@@ -52,7 +52,7 @@ struct MSGBUF {
 extern MSGBUF g_Msg;                                       // 0x71e0b8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 
-extern int g_MultiPlayer;                                    // 0x95bafc
+extern "C" int g_MultiPlayer;                                    // 0x95bafc (main.cpp; pilot.h: C linkage)
 
 // The data of a round that a message gives to the function of its
 // definition (OBJDEF+0x13c; 0x20 bytes).

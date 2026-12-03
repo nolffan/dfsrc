@@ -61,7 +61,8 @@ void StepLevel(void);
 void ToggleOverlayMenu(void);
 }
 
-extern int g_7f2dd0;                                         // 0x7f2dd0
+extern int g_9f72e0;                                         // 0x9f72e0
+extern int g_CamMode;                                         // 0x7f2dd0
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_GameType;                                       // 0x9f21a4
 extern VIEWSTATE g_View;                                     // 0x96b618 (waypoint.cpp)
@@ -118,7 +119,7 @@ int PlayerCanFire(OBJECT *obj)
                 return 0;
             if (!w->def->fpmodel)
                 return 0;
-            if (obj->attached && (obj->attached->def->flags & 0x20) && g_7f2dd0)
+            if (obj->attached && (obj->attached->def->flags & 0x20) && g_CamMode)
 no:             return 0;
         }
     }
@@ -411,8 +412,8 @@ struct KEYCMDDEF {
 
 extern int g_ShowMap;                                        // 0x9f36bc
 extern KEYCMDDEF g_KeyCmdDefs[768];                          // 0x627bf0
-extern int g_NumActiveCmds;                                  // 0x879bb8
-extern int g_ActiveCmds[];                                   // 0x878c14
+extern int g_NumActiveCmds;                                  // 0x879bb8 (pilot.cpp)
+extern int g_ActiveCmds[];                                   // 0x878c14 (overlay.cpp)
 extern char g_KeyDown[256];                                  // 0xf64ecc
 extern unsigned int g_JoyButtons;                            // 0xf655e8
 extern int g_Frame;                                          // 0x9f374c

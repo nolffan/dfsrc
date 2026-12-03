@@ -220,6 +220,16 @@ struct OBJECT {
     char unknown234[0x29c - 0x234];
 };
 
+// A door of the world (0x18 bytes; g_Doors, 0x87a7d8, itemdefs.cpp).
+struct DOOR {
+    int state;                                  // +0x00, 0 closed, 1 opening, 2 open, 3 closing
+    int open;                                   // +0x04
+    int unknown08;                              // +0x08
+    int unknown0c;                              // +0x0c
+    OBJECT *obj;                                // +0x10
+    int index;                                  // +0x14, 1..numdoors
+};
+
 // A path (0x88 bytes, g_Paths at 0x70fff0).
 struct PATH {
     int flags;                                  // +0x00, bit 0: stop at the end

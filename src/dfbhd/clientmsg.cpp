@@ -200,7 +200,7 @@ extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 extern int g_GameState4;                                     // 0x7c71e8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_872360;                                         // 0x872360
-extern int g_unk7f2dd0;                                      // 0x7f2dd0
+extern int g_CamMode;                                      // 0x7f2dd0
 
 extern int g_96c76c;                                         // 0x96c76c
 extern int g_e934f8;                                         // 0xe934f8
@@ -2361,7 +2361,7 @@ void Unknown4240c0(void)
     g_7c72ac++;
     if (g_9f2194) {
         g_96c4b0 = g_96c4b1;
-        if (!g_Player || g_Player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_unk7f2dd0 == 1)
+        if (!g_Player || g_Player->health <= 0 || g_9f3710 || (g_872360 & 0x1e) || g_CamMode == 1)
             g_96c4b0 = 0;
     }
     ((CNetIcon *)&g_NetTimer)->Update();

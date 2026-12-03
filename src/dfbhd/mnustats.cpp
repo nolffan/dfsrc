@@ -19,14 +19,17 @@ struct STATTEXT {
     char text[0x10];                            // +0xa0
 };
 
-extern PLAYER g_SavedPlayers[5];                             // 0xa877e0
 extern int g_SavedPilot;                                     // 0xa87048
 extern STATTEXT g_PilotStats[11];                            // 0xa87050
-extern STATTEXT g_PilotStatsMp[11];                          // 0xaa72b0
 extern int g_FaceCount;                                      // 0x6488b8
 extern int g_PlayersFlag;                                    // 0xa346f4 (menus.cpp)
 extern int g_95b804;                                         // 0x95b804
 extern int g_AutoRes;                                        // 0x95d4ac
+
+// The globals of this file.
+PLAYER g_SavedPlayers[5];                                    // 0xa877e0
+STATTEXT g_PilotStatsMp[11];                                 // 0xaa72b0
+int g_aa7a40;                                                // 0xaa7a40 (menu.h)
 
 
 // Adds the count n with the text of the string name ("%d%s ") to out.

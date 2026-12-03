@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include "world.h"
 #include "glib.h"
+#include "gamefont.h"
 
 // The opening of a door (0x18 bytes).
 struct DOORANIM {
@@ -123,7 +124,8 @@ extern int g_ReportColor;                                    // 0x9f3660 (pilot.
 extern int g_ShadowColor;                                    // 0x9f3664
 extern int g_ReportColor2;                                   // 0x9f3674 (clientmsg.cpp)
 extern int g_TextColor;                                      // 0x9f3690 (pilot.h)
-extern GAMEFONT g_SmallFont;                                 // 0x95b9bc (pilot.h)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+#define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 
 // A text with a shadow: the shadow one pixel up and to the left.
 inline void ShadowText(MAPVIEW *v, int x, int y, char *text, GAMEFONT *font, int color, int shadow, int align)

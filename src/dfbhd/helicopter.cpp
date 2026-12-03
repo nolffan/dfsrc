@@ -76,10 +76,13 @@ extern int g_817648;                                         // 0x817648
 extern BAYNAME g_BayNames[14];                               // 0x625910
 extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
 extern unsigned int g_ScrambleMul;                           // 0x625d30
-extern unsigned int g_ScrambleSeed;                          // 0x7f2d90
-extern VECTOR g_HeliAim;                                     // 0x7f2cf8
 extern MATRIX g_HeliMatrix;                                  // 0x7f2c50
-extern PLACE g_HeliEyePlace;                                 // 0x7f2cf8
+
+// The globals of this file (.bss 0x7f2cf8..0x7f2d94).
+PLACE g_HeliEyePlace;                                        // 0x7f2cf8 (the next global is at 0x7f2d28)
+#define g_HeliAim (g_HeliEyePlace.pos)                       // 0x7f2cf8, the point that HeliAim returns
+WEAPON g_HeliWeapon;                                         // 0x7f2d28, the gun of the player's helicopter (airweapons.cpp)
+unsigned int g_ScrambleSeed;                                 // 0x7f2d90
 extern PLACE g_HeliTarget;                                   // 0xa034f8, the point that the gun aims at
 extern int g_SvrTargeting;                                   // 0x9f22c8
 // The loadout bytes of g_ServerInfo (0x71e4f0, SERVERINFO.aircfg of

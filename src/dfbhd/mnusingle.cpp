@@ -12,7 +12,6 @@
 #include "menu.h"
 #include "pilot.h"
 
-extern int g_a78f10;                                         // 0xa78f10 (pilot.h)
 extern int g_LoadoutMenu;                                    // 0x872144 (loadout.cpp)
 extern char *g_LoadoutNames;                                 // 0x8700a4 (loadout.cpp)
 extern char g_9f1f62[];                                      // 0x9f1f62
@@ -29,6 +28,24 @@ extern int g_a3f5b8;                                         // 0xa3f5b8
 extern "C" int g_FileSource;                                 // 0xf65694 (the C library)
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 extern int g_9f1fc4;                                         // 0x9f1fc4
+
+// The globals of this file (.bss 0xa35800..0xa78f18). g_a78f10 has C
+// linkage: pilot.h declares it in its extern "C" block.
+int g_a35800;                                                // 0xa35800 (menu.h)
+char g_SPLoadoutSecondary[0x80];                             // 0xa35804
+int g_a35884;                                                // 0xa35884
+IMAGEPRIM g_SlotImages[9];                                   // 0xa35888
+int g_a35fb4;                                                // 0xa35fb4
+CAMPAIGN g_Campaigns[128];                                   // 0xa35fb8
+int g_a3f5b8;                                                // 0xa3f5b8 (the next global is at 0xa3f5fc)
+int g_a3f5fc;                                                // 0xa3f5fc
+char g_SPLoadoutPrimary[0x80];                               // 0xa3f600
+SAVEGAME *g_CurMission;                                      // 0xa3f680 (the next global is at 0xa3f688)
+SAVEGAME g_Saves[128];                                       // 0xa3f688
+int g_a78e88;                                                // 0xa78e88
+int g_a78e8c;                                                // 0xa78e8c
+char g_SPLoadoutAccessory[0x80];                             // 0xa78e90
+int g_a78f10;                                                // 0xa78f10 (pilot.h: C linkage)
 int g_a78f14;                                                // 0xa78f14, in a block of MisList.txt
 extern "C" int CountSaves(int slot, char *name);             // 0x4720e0 (mission.cpp)
 
@@ -48,8 +65,8 @@ void Unknown4df630(void)
         first = g_a35644->pos;
         last = g_a35644->items + first;
         n = 0;
-        for (i = 0; i < g_NumWpnAvail; i++) {
-            if (g_WpnAvail[i].used) {
+        for (i = 0; i < g_NumLoadouts; i++) {
+            if (g_Loadouts[i].selectable) {
                 if (n >= first && n < last) {
                     sprintf(name, "t%s%d", g_a35644->button, n - first);
                     t = txt_Find(name);
@@ -60,7 +77,7 @@ void Unknown4df630(void)
                         if (!t->fnt)
                             return;
                     }
-                    txt_SetBuffer(name, g_WpnAvail[i].name, strlen(g_WpnAvail[i].name),
+                    txt_SetBuffer(name, g_Loadouts[i].text, strlen(g_Loadouts[i].text),
                                   menus_TextDone, menus_TextDone);
                 }
                 if (++n >= last)
@@ -964,15 +981,15 @@ void Unknown4e1180(char *loadout)
     char *name;
 
     none = (STRINGPRIM *)string_Find("NONE");
-    if (g_WpnAvail[g_LoadoutPrimary].name)
-        sprintf(g_SPLoadoutPrimary, g_WpnAvail[g_LoadoutPrimary].name);
+    if (g_Loadouts[g_LoadoutPrimary].text)
+        sprintf(g_SPLoadoutPrimary, g_Loadouts[g_LoadoutPrimary].text);
     else
         sprintf(g_SPLoadoutPrimary, none->text);
-    name = g_WpnAvail[g_LoadoutSecondary].name;
+    name = g_Loadouts[g_LoadoutSecondary].text;
     if (!name)
         name = none->text;
     sprintf(g_SPLoadoutSecondary, name);
-    name = g_WpnAvail[g_LoadoutAccessory].name;
+    name = g_Loadouts[g_LoadoutAccessory].text;
     if (name)
         sprintf(g_SPLoadoutAccessory, name);
     else
