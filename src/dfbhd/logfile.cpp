@@ -30,11 +30,13 @@ struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
 #define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 
-int GetEyePlace(VECTOR *out, OBJECT *obj);                   // 0x4416a0
+extern "C" {
+int GetEyePlace(VECTOR *out, OBJECT *obj);                   // 0x4416a0 (dlgitems.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
 int MaxHealth(OBJECT *obj);                                  // 0x441b90 (dlgitems.cpp)
-extern "C" int HasCharAttr(char id, int bit);               // 0x418ec0 (chardefs.cpp)
+int HasCharAttr(char id, int bit);                           // 0x418ec0 (chardefs.cpp)
 int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
+}
 void DrawFrameBox(float x1, float y1, float x2, float y2, int width, unsigned char alpha); // 0x50b780 (hudmisc.cpp)
 
 // The length of a vector (fild, fsqrt, fistp in the FPU; script.h's Length3).

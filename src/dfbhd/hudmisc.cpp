@@ -36,8 +36,8 @@ extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c
 #define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 extern unsigned char g_HudItemMask[23];                      // 0xbf6e38 (hud.cpp)
 
-HUDVERT g_HudTris[0x100];                                    // 0xbeb058
-HUDVERT g_HudLines[0x100];                                   // 0xbf07b0
+HUDVERT g_HudTris[0x200];                                    // 0xbeb058 (flushed above 0x1e7)
+HUDVERT g_HudLines[0x200];                                   // 0xbf07b0 (flushed above 0x1ef)
 unsigned g_NumHudLines;                                      // 0xbf6efc
 unsigned g_NumHudTris;                                       // 0xbf6f00
 int g_HudValue[23];                                          // 0xbf6e50
@@ -60,6 +60,281 @@ extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.c
 #define g_SmallFont (g_GameFonts[1])                         // 0x95b9bc
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
+
+// The outline of a model on the map (MODEL +0xd0: a count of parts of
+// 0x3c bytes and the parts at +0xd4).
+struct MAPFACE {
+    unsigned char v[3];                         // +0x00
+    unsigned char mat;                          // +0x03
+    unsigned short edges[3];                    // +0x04, two vertices; 0x8000 a direction
+    short unknown0a;
+};
+struct MAPMAT {
+    float unknown00;
+    float alpha;                                // +0x04, the face is drawn above 0.5
+    char unknown08[0x10 - 0x08];
+};
+struct MAPPART {
+    char kind;                                  // +0x00, 0 and 1 are drawn
+    char unknown01[0x18 - 0x01];
+    float (*verts)[3];                          // +0x18
+    char unknown1c[0x20 - 0x1c];
+    MAPMAT *mats;                               // +0x20
+    int numfaces;                               // +0x24
+    MAPFACE *faces;                             // +0x28
+    char unknown2c[0x3c - 0x2c];
+};
+#define MAPPARTS(m) (*(int *)((char *)(m) + 0xd0))
+#define MAPPARTP(m) (*(MAPPART **)((char *)(m) + 0xd4))
+extern "C" float MapScale(int size);                         // 0x540f10 (polytrnmp.cpp, P11)
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc, 0x10: dim the player, 0x20: dim the others
+
+// 0x5067d0 (near: registers and the edge search): the outline of an
+// object on the map at the angle: its faces as
+// triangles in the colour of its side, and the edges that only one face
+// has as lines.
+void DrawObjOutline(OBJECT *obj, int a, int b, int c, int d, unsigned angle, unsigned char alpha)
+{
+    unsigned short edges[128];
+    D3DXVECTOR3 p;
+    MODEL *model;
+    MAPPART *part;
+    MAPFACE *face;
+    unsigned short *end;
+    float s, sn, cs, x, z, f;
+    DWORD color;
+    HUDVERT *t;
+    int i, j, k, m, n;
+    unsigned short e;
+
+    MapPoint(&p, &obj->place.pos);
+    s = MapScale(0x10000);
+    f = (float)(angle >> 16) * 9.58738019107841e-05f;
+    sn = (float)sin(f);
+    cs = (float)cos(f);
+    if (!alpha)
+        alpha = 0xff;
+    if (obj->side == 1)
+        color = (alpha << 24) + 0x4050a0;
+    else if (obj->side == 2)
+        color = (alpha << 24) + 0xa05040;
+    else if (!(obj->def->flags & 0x20000))
+        color = (alpha << 24) + 0xa0a0a0;
+    else
+        color = (alpha << 24) + 0x60a060;
+    if ((obj->def->flags & 0x20000) && !obj->side && OBJ_FIELD(obj, char, 0x266) && (g_7c72cc & 0x20)) {
+        if (OBJ_FIELD(obj, char, 0x266) == 1)
+            color = 0xff304080;
+        else if (OBJ_FIELD(obj, char, 0x266) == 2)
+            color = 0xff802020;
+    }
+    model = obj->model;
+    for (i = 0; i < MAPPARTS(model); i++) {
+        part = &MAPPARTP(model)[i];
+        if (part->kind == 1 || part->kind == 0) {
+            n = 0;
+            end = edges;
+            for (j = 0; j < part->numfaces; j++) {
+                face = &part->faces[j];
+                if (part->mats[face->mat].alpha > 0.5f) {
+                    for (k = 0; k < 3; k++) {
+                        e = face->edges[k];
+                        for (m = 0; m < n; m++) {
+                            if (!((e ^ edges[m]) & 0x7fff))
+                                break;
+                        }
+                        if (m < n) {
+                            end--;
+                            n--;
+                            edges[m] = *end;
+                        } else {
+                            *end++ = e;
+                            n++;
+                        }
+                        x = s * part->verts[face->v[k]][0];
+                        z = s * part->verts[face->v[k]][2];
+                        t = &g_HudTris[g_NumHudTris];
+                        t->x = z * sn + x * cs + p.x;
+                        t->y = x * sn + p.y - z * cs;
+                        t->z = 0.2f;
+                        t->diffuse = color;
+                        g_NumHudTris++;
+                        t->specular = 0;
+                        t->rhw = 0.5f;
+                    }
+                }
+            }
+            for (m = 0; m < n; m++) {
+                e = edges[m];
+                x = s * part->verts[e & 0xff][0];
+                z = s * part->verts[e & 0xff][2];
+                t = &g_HudLines[g_NumHudLines];
+                t->x = z * sn + x * cs + p.x;
+                t->y = x * sn + p.y - z * cs;
+                t->z = 0.2f;
+                t->diffuse = 0x80000000;
+                t->specular = 0;
+                t->rhw = 0.5f;
+                x = s * part->verts[(e >> 8) & 0x7f][0];
+                z = s * part->verts[(e >> 8) & 0x7f][2];
+                t = &g_HudLines[g_NumHudLines + 1];
+                g_NumHudLines += 2;
+                t->x = z * sn + x * cs + p.x;
+                t->y = x * sn + p.y - z * cs;
+                t->z = 0.2f;
+                t->diffuse = 0x80000000;
+                t->specular = 0;
+                t->rhw = 0.5f;
+            }
+        }
+        if (g_NumHudLines + 0x10 > 0x1ff || g_NumHudTris + 0x18 > 0x1ff)
+            FlushHudPrims();
+    }
+}
+
+extern "C++" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
+extern "C" void PlaceMatrix(MATRIX *m, PLACE *place);         // 0x55eee0 (fixmath.cpp)
+extern "C" void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out); // 0x560160 (fixmath.cpp)
+extern GImage *g_HudImage1;                                  // 0xbeb050 (hud.cpp)
+int g_MarkDim[6];                                            // 0xbf6e78, 0x10: no mark of the kind (3, 0, blue, red, -, 5)
+
+// 0x506f00 (written from the draft): the mark of an object on the map
+// (x1, y1 .. x2, y2) at the angle, of the size of its model (at least min
+// pixels, at most 32), in the colour and of the kind (a frame of the HUD
+// picture). Models with an outline draw it (DrawObjOutline).
+void DrawObjMark(OBJECT *obj, int x1, int y1, int x2, int y2, int angle, int alpha, int color, int kind)
+{
+    MATRIX m;
+    VECTOR v;
+    D3DXVECTOR3 p;
+    float pts[8];
+    float min, w, h, r, fx1, fy1, fx2, fy2, a, sn, cs, hc, ws, hs, wc;
+    MESH *mesh;
+    int dim;
+
+    min = 6.0f;
+    if (!obj->def)
+        return;
+    PlaceMatrix(&m, &obj->place);
+    TransformPoint(&m, &OBJ_FIELD(obj, VECTOR, 0x268), &v);
+    v.z = OBJ_FIELD(obj, int, 4);
+    MapPoint(&p, &v);
+    if (p.z <= 100.0f)
+        p.z = 100.0f;
+    fx1 = (float)x1;
+    if (p.x + p.z < fx1)
+        return;
+    fy1 = (float)y1;
+    if (p.y + p.z < fy1)
+        return;
+    fx2 = (float)x2;
+    if (fx2 < p.x - p.z)
+        return;
+    fy2 = (float)y2;
+    if (fy2 < p.y - p.z)
+        return;
+    if (!obj->model)
+        w = h = MapScale(0xa0000);
+    else {
+        mesh = obj->model->mesh;
+        w = MapScale((mesh->maxx - mesh->minx) >> 1);
+        mesh = obj->model->mesh;
+        h = MapScale((mesh->maxy - mesh->miny) >> 1);
+    }
+    if (obj->def->flags & 0x80000) {
+        w = h = MapScale(0x40000);
+        angle = 0;
+    } else if (obj->def->category == 5) {
+        if (obj->model && MAPPARTP(obj->model)) {
+            r = h + w;
+            if (r + p.x < fx1 || r + p.y < fy1 || fx2 < p.x - r || fy2 < p.y - r)
+                return;
+            DrawObjOutline(obj, x1, y1, x2, y2, angle, alpha);
+            return;
+        }
+    } else if (obj->def->category == 3) {
+        w = h = MapScale(0x20000);
+        if (obj->flags & 4)
+            angle = 0;
+    } else {
+        if (IsFarp(obj))
+            w = h = MapScale(0xc0000);
+        else if (obj->def->flags & 0x20) {
+            w = h = MapScale(0x40000);
+            min = 4.0f;
+            angle = 0;
+        } else if (obj->def->flags & 2) {
+            w = h = MapScale(0x10000);
+            min = 3.0f;
+        } else if (kind == 6 || kind == 2) {
+            w = h = MapScale(0x40000);
+            if (kind == 6)
+                min = 12.0f;
+            angle = 0;
+        }
+        if (obj->def->flags & 0x20000) {
+            min = 12.0f;
+            if (!obj->side && OBJ_FIELD(obj, char, 0x266)) {
+                if (g_7c72cc & 0x20) {
+                    if (OBJ_FIELD(obj, char, 0x266) == 1)
+                        color = 0xff304080;
+                    else if (OBJ_FIELD(obj, char, 0x266) == 2)
+                        color = 0xff802020;
+                }
+            } else if (g_7c72cc & 0x20)
+                color = (color >> 1) & 0x7f7f7f7f;
+        }
+    }
+    if (kind == 9) {
+        w *= 1.2f;
+        h *= 1.2f;
+    } else if (kind) {
+        if (w > h) {
+            if (w > 32.0f) {
+                h = 32.0f / w * h;
+                w = 32.0f;
+            }
+        } else if (h > 32.0f) {
+            w = 32.0f / h * w;
+            h = 32.0f;
+        }
+    }
+    if (w < min)
+        w = min;
+    if (h < min)
+        h = min;
+    r = h + w;
+    if (r + p.x < fx1 || r + p.y < fy1 || p.x - r > fx2 || p.y - r > fy2)
+        return;
+    dim = 0;
+    if (kind == 5 && (g_MarkDim[5] & 0x10))
+        dim = 1;
+    if ((color == (int)0xff204080 && (g_MarkDim[2] & 0x10)) || (color == (int)0xff802020 && (g_MarkDim[3] & 0x10)))
+        dim = 1;
+    if ((kind == 3 && (g_MarkDim[0] & 0x10)) || (kind == 0 && (g_MarkDim[1] & 0x10)) || dim)
+        return;
+    a = (float)((unsigned)angle >> 16) * 9.58738019107841e-05f;
+    sn = (float)sin(a);
+    cs = (float)cos(a);
+    hc = cs * h;
+    ws = sn * w;
+    hs = h * sn;
+    wc = cs * w;
+    pts[0] = ws + (p.x - hc);
+    pts[1] = p.y - hs - wc;
+    pts[2] = ws + hc + p.x;
+    pts[3] = hs + p.y - wc;
+    pts[4] = hc + p.x - ws;
+    pts[5] = wc + hs + p.y;
+    pts[6] = p.x - hc - ws;
+    pts[7] = wc + (p.y - hs);
+    if ((char)alpha)
+        color = (alpha << 24) + (color & 0xffffff);
+    Ghw_SetZ(0.5f);
+    GImage_DrawScaled(g_HudImage1, (int *)pts, color, kind);
+}
 
 // 0x506c20: the colour of a flag or a base of the game types 7 and 8 on
 // the map (kind 2: the flags 0xffb..0xfff, kind 6: the bases
@@ -193,7 +468,6 @@ struct HUDPOINT {
 };
 extern "C" void DrawHudRectBox(HUDRECT r, HUDPOINT c, float size); // 0x507650
 
-extern "C++" int IsFarp(OBJECT *obj);                          // 0x448e00 (farp.cpp)
 // The clock of the client: fields of g_Clock (neticon.cpp).
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8

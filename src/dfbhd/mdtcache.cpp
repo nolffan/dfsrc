@@ -180,17 +180,52 @@ void Unknown4fd330(void)
 // A material of the model draw (0x98 bytes): its flags, the count of its
 // frames and the control register that picks one, the flicker of its
 // colour and the control value of its alpha.
+// A stage list entry of a material (0x2c bytes).
+struct MDTSTAGE {
+    GMaterial *mat;                             // +0x00
+    unsigned char flags;                        // +0x04, 1: the material flag 0x400000
+    char unknown05;
+    unsigned char flags2;                       // +0x06, 4: the second colour
+    unsigned char blend;                        // +0x07
+    char unknown08[0x20 - 0x08];
+    unsigned char ambient[2];                   // +0x20, the sum of two colours of the table
+    unsigned char emissive[2];                  // +0x22
+    unsigned char diffuse;                      // +0x24
+    unsigned char scale;                        // +0x25, above 1: a colour that scales the others
+    unsigned char alpha[2];                     // +0x26, the product of two alphas of the table
+    unsigned char ambientsrc;                   // +0x28
+    unsigned char emissivesrc;                  // +0x29
+    unsigned char unknown2a;                    // +0x2a
+    unsigned char light;                        // +0x2b, the ambient light
+};
 struct MDTMAT {
     char unknown00[0x10];
-    unsigned char flags;                        // +0x10, 0x10: animated
-    char unknown11[0x16 - 0x11];
+    union {
+        unsigned char flags;                    // +0x10, 0x10: animated, 2, 4: alpha references
+        unsigned int allflags;                  // +0x10, as the masks of g_GState see them
+    };
+    char unknown14[0x16 - 0x14];
     char frames;                                // +0x16
     char reg;                                   // +0x17
-    char unknown18[0x60 - 0x18];
+    DWORD color18;                              // +0x18
+    char unknown1c[0x2c - 0x1c];
+    DWORD color2c;                              // +0x2c
+    char unknown30[0x3a - 0x30];
+    unsigned char alpha;                        // +0x3a
+    unsigned char alpharef;                     // +0x3b
+    char unknown3c;
+    char big;                                   // +0x3d, the material is 0x130 bytes
+    char unknown3e[0x50 - 0x3e];
+    unsigned char wave[2][8];                   // +0x50, the waves u and v of the texture
     FLICKER flicker;                            // +0x60
     CTRLSPEC ctrl;                              // +0x6c
-    char unknown74[0x98 - 0x74];
+    char unknown74[0x78 - 0x74];
+    MDTSTAGE *stages[3];                        // +0x78, plain, +0x7c, +0x80
+    unsigned char slot[4];                      // +0x84, the stage of each texture
+    GTexture *tex[4];                           // +0x88
 };
+// The second waves of a big material (0x130 bytes: big is set).
+#define MATWAVE2(m, i) ((unsigned char *)(m) + 0xe8 + (i) * 8)
 // A queued draw of a mesh (0x68 bytes).
 struct MDTDRAW {
     int mesh;                                   // +0x00
@@ -238,6 +273,210 @@ void SetUnknownb7a03c(int v)
 {
     g_Unknownb7a03c = v;
     Ghw_SetE9e6b4(v);
+}
+
+// The colours (0xb807c0: 0, 1 of gsys.cpp, 2, 3 of the material, 4 the
+// flicker) and the alphas (0xb79ffc: 0, 1 of gsys.cpp, 2 of the material,
+// 3 its control value) that the stages of a material name by index.
+struct GSYSCOLOR;
+extern GSYSCOLOR g_GSysColor0;                               // 0xb807c0 (gsys.cpp)
+extern int g_Unknownb79ffc;                                  // 0xb79ffc (gsys.cpp)
+#define g_MatColors ((D3DXCOLOR *)&g_GSysColor0)
+#define g_MatAlphas ((float *)&g_Unknownb79ffc)
+extern D3DCOLORVALUE g_Unknownb807e0;                         // 0xb807e0 (texcache.cpp), g_MatColors[2]
+extern D3DCOLORVALUE g_Unknownb807f0;                         // 0xb807f0 (texcache.cpp), g_MatColors[3]
+extern float g_Unknownb7a004;                                // 0xb7a004 (gsys.cpp), g_MatAlphas[2]
+int g_Unknownb80a6c;                                         // 0xb80a6c, 1: no lighting of the materials
+
+// The material and the light states of a stage (0x54 bytes, cleared as one).
+struct MDTLIGHT {
+    D3DMATERIAL8 mat;                           // +0x00
+    DWORD unknown44;                            // +0x44
+    DWORD emissivesrc;                          // +0x48
+    DWORD ambientsrc;                           // +0x4c
+    DWORD ambient;                              // +0x50
+};
+#define COLORBYTE(v) ((v) >= 1.0f ? 0xff : (v) > 0.0f ? (int)((v) * 255.0f + 0.5f) : 0)
+
+// 0x4fcec0 (near: the schedule of the colour copies): the material of a
+// stage from the tables of colours and alphas,
+// and the light states.
+void SetStageLight(MDTMAT *mat, MDTSTAGE *s)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    MDTLIGHT l;
+    D3DXCOLOR *c;
+    DWORD color;
+    int r, g, b, a;
+
+    memset(&l, 0, sizeof(l));
+    g_Unknownb7a004 = mat->alpha * (1.0f / 255);
+    color = mat->color18;
+    g_Unknownb807e0 = D3DXCOLOR(((color >> 16) & 0xff) * (1.0f / 255), ((color >> 8) & 0xff) * (1.0f / 255),
+                                (color & 0xff) * (1.0f / 255), 0.0f);
+    color = mat->color2c;
+    g_Unknownb807f0 = D3DXCOLOR(((color >> 16) & 0xff) * (1.0f / 255), ((color >> 8) & 0xff) * (1.0f / 255),
+                                (color & 0xff) * (1.0f / 255), 0.0f);
+    if (g_Unknownb80a6c) {
+        l.unknown44 = 0;
+        l.ambientsrc = 0;
+        l.emissivesrc = 0;
+        l.mat.Diffuse.a = g_MatAlphas[s->alpha[1]] * g_MatAlphas[s->alpha[0]] * *(float *)&g_Unknownb7fefc;
+    } else {
+        l.unknown44 = s->unknown2a;
+        l.ambientsrc = s->ambientsrc;
+        l.emissivesrc = s->emissivesrc;
+        l.mat.Ambient = g_MatColors[s->ambient[1]] + g_MatColors[s->ambient[0]];
+        l.mat.Emissive = g_MatColors[s->emissive[1]] + g_MatColors[s->emissive[0]];
+        c = &g_MatColors[s->diffuse];
+        l.mat.Diffuse.r = c->r;
+        l.mat.Diffuse.g = c->g;
+        l.mat.Diffuse.b = c->b;
+        l.mat.Diffuse.a = g_MatAlphas[s->alpha[1]] * g_MatAlphas[s->alpha[0]] * *(float *)&g_Unknownb7fefc;
+        c = &g_MatColors[s->light];
+        r = COLORBYTE(c->r);
+        g = COLORBYTE(c->g);
+        b = COLORBYTE(c->b);
+        a = COLORBYTE(c->a);
+        l.ambient = ((a << 8 | r) << 8 | g) << 8 | b;
+        if (s->scale > 1) {
+            c = &g_MatColors[s->scale];
+            l.mat.Diffuse.r *= c->r;
+            l.mat.Diffuse.g *= c->g;
+            l.mat.Diffuse.b *= c->b;
+            l.mat.Ambient.r *= c->r;
+            l.mat.Ambient.g *= c->g;
+            l.mat.Ambient.b *= c->b;
+            l.mat.Emissive.r *= c->r;
+            l.mat.Emissive.g *= c->g;
+            l.mat.Emissive.b *= c->b;
+        }
+    }
+    dev->SetMaterial(&l.mat);
+    dev->SetRenderState(D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL);
+    dev->SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, l.emissivesrc);
+    dev->SetRenderState(D3DRS_AMBIENTMATERIALSOURCE, l.ambientsrc);
+    dev->SetRenderState(D3DRS_AMBIENT, l.ambient);
+    dev->SetRenderState(D3DRS_LIGHTING, TRUE);
+}
+
+extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
+extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
+extern GEnvCube *g_EnvCube1;                                 // 0xb807a4 (gsys.cpp)
+extern GEnvCube *g_EnvCube2;                                 // 0xbea748 (gsys.cpp)
+extern GEnvCube *g_EnvCube3;                                 // 0xb807b4 (gsys.cpp)
+extern GTarget *g_ModelTarget;                               // 0xbea74c (gsys.cpp)
+extern GTarget *g_ModelTarget2;                              // 0xb79ff8 (gsys.cpp)
+extern GTexture *g_GSysClip;                                 // 0xb808c4 (texcache.cpp)
+extern int g_BlendModeAsked;                                 // 0xbea808
+extern int g_Unknownb80a10;                                  // 0xb80a10 (texcache.cpp)
+extern DWORD g_Unknownb80710;                                // 0xb80710 (texcache.cpp)
+extern DWORD g_Unknownb80714;                                // 0xb80714 (texcache.cpp)
+extern float g_Unknownb7a008;                                // 0xb7a008 (gsys.cpp)
+extern D3DCOLORVALUE g_Unknownb80800;                        // 0xb80800 (texcache.cpp)
+D3DMATRIX *TexWaveMatrix(int t, unsigned char *u, unsigned char *v); // 0x518230 (gpm.cpp)
+
+// 0x4fd460 (near: registers): the states of the draw of the stage n of a
+// material (the
+// list of the stages by the mode of g_GState): the textures of the stages,
+// the blend mode, the texture waves, the second colour, the material, the
+// alpha reference, the alpha and the colour now. 0 when there is nothing
+// to draw.
+MDTSTAGE *SetMaterialStage(MDTMAT *mat, int n)
+{
+    MDTSTAGE *list, *stage;
+    unsigned char *slot;
+    GTexture **tex;
+    DWORD blend, flags;
+    unsigned t;
+    int ref;
+
+    Ghw_GetDevice();
+    if (g_GState->unknown30)
+        list = mat->stages[2];
+    else if (g_GState->unknown28)
+        list = mat->stages[1];
+    else
+        list = mat->stages[0];
+    if (!list)
+        return 0;
+    stage = &list[n];
+    if (n > 0) {
+        if (!stage->mat)
+            return 0;
+        if (g_GState->unknown34)
+            return 0;
+    }
+    if (g_GState->unknown08 && (mat->flags & 0x10) && mat->reg < 0x10) {
+        if (!mat->big)
+            mat = (MDTMAT *)((char *)mat + g_AnimRegs[mat->reg] % mat->frames * 0x98);
+        else
+            mat = (MDTMAT *)((char *)mat + g_AnimRegs[mat->reg] % mat->frames * 0x130);
+    }
+    if (g_GState->flags & mat->allflags)
+        return 0;
+    if ((g_GState->unknown04 & mat->allflags) != g_GState->unknown04)
+        return 0;
+    slot = mat->slot;
+    tex = mat->tex;
+    do {
+        if (*slot)
+            g_StageTex[*slot] = *tex;
+        tex++;
+        slot++;
+    } while (slot - mat->slot < 4);
+    g_StageTex[18] = (GTexture *)g_EnvCube2;
+    g_StageTex[16] = (GTexture *)g_EnvCube3;
+    g_StageTex[17] = (GTexture *)g_EnvCube1;
+    if (g_ModelTarget)
+        g_StageTex[19] = (GTexture *)g_ModelTarget;
+    else
+        g_StageTex[19] = g_StageTex[1];
+    if (g_ModelTarget2)
+        g_StageTex[20] = (GTexture *)g_ModelTarget2;
+    else
+        g_StageTex[20] = g_StageTex[3];
+    g_StageTex[21] = g_GSysPhong;
+    g_StageTex[25] = g_GSysClip;
+    if (g_GState->unknown20) {
+        g_StageTex[2] = (GTexture *)g_GState->unknown20;
+        g_StageTex[1] = (GTexture *)g_GState->unknown20;
+        g_StageTex[19] = (GTexture *)g_GState->unknown20;
+    }
+    blend = (mat->allflags >> 18) & 4;
+    if (g_BlendModeAsked != 2 && g_BlendModeAsked != 3)
+        blend = stage->blend;
+    Ghw_SetBlendMode(blend);
+    if (g_GState->unknown18) {
+        if (mat->wave[0][0] || mat->wave[1][0])
+            g_StageMatrix[8] = *TexWaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, mat->wave[0], mat->wave[1]);
+        if (mat->big && (*MATWAVE2(mat, 0) || *MATWAVE2(mat, 1)))
+            g_StageMatrix[9] = *TexWaveMatrix(((unsigned)g_Unknownb807bc << 8) / 1000, MATWAVE2(mat, 0), MATWAVE2(mat, 1));
+    }
+    Ghw_Set83c(!(stage->flags2 & 4) || g_Unknownb80a10 ? g_Unknownb80714 : g_Unknownb80710);
+    flags = 0;
+    if (stage->flags & 1)
+        flags = 0x400000;
+    if (g_GState->unknown0c)
+        Ghw_SelectMaterial(stage->mat, flags);
+    else if (g_GState->unknown10)
+        Ghw_SelectMaterial(g_GState->unknown10, flags);
+    ref = g_GState->unknown38;
+    if (ref)
+        Ghw_SetAlphaRef(ref);
+    else if (g_GState->unknown14) {
+        if (mat->flags & 2)
+            Ghw_SetAlphaRef(mat->alpharef);
+        if (mat->flags & 4)
+            Ghw_SetAlphaRef(-mat->alpharef);
+    }
+    if (g_GState->unknown1c) {
+        t = ((unsigned)g_Unknownb807bc << 8) / 1000;
+        g_Unknownb7a008 = CtrlValue(&mat->ctrl, t);
+        g_Unknownb80800 = D3DXCOLOR(FlickerColorAt(&mat->flicker, t));
+        SetStageLight(mat, stage);
+    }
+    return stage;
 }
 
 // 0x4fd840
@@ -604,7 +843,6 @@ void ShaderSkinPart(MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, ID
 extern int g_Unknown64b4f8;                                  // 0x64b4f8 (gsys.cpp), the passes of the textures
 extern "C" {
 D3DMATRIX *AnimateParts(MDTMESH *m, int a, int b);           // 0x4fd850
-int Unknown4fd460(int tex, int pass);                        // 0x4fd460
 }
 
 // 0x500750: a rigid mesh (type 2): for each pass of the textures, the
@@ -636,7 +874,7 @@ void Unknown500750(MDTMESH *m, int a, int b, int c)
                 p = lists->p1;
             }
             for (; n > 0; n--) {
-                if (Unknown4fd460(p->tex, pass)) {
+                if (SetMaterialStage((MDTMAT *)p->tex, pass)) {
                     dev->SetTransform(D3DTS_WORLDMATRIX(0), &mats[p->bone0]);
                     dev->SetTransform(D3DTS_WORLDMATRIX(1), &mats[p->bone1]);
                     dev->SetStreamSource(0, vb, bufs->stride);

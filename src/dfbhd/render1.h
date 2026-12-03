@@ -68,7 +68,7 @@ void StepCinema(void);                                       // 0x4ef0d0
 int CinemaKey(int key);                                      // 0x4ef390
 void PlayCinema(char *name);                                // 0x4ed780
 void StartMissionEnd(void);                                  // 0x4ef500
-void Unknown4ef9b0(void);                                    // 0x4ef9b0
+extern "C++" void Unknown4ef9b0(void);                       // 0x4ef9b0 (C++: its new expressions have unwind states)
 void UpdateActors(void);                                     // 0x4f0500
 void Unknown4f0bf0(void);                                    // 0x4f0bf0
 void UpdateEpilogue(void);                                   // 0x4f2cd0
@@ -449,16 +449,19 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 // 0xb7a248, its top g_GState 0x64b4f4).
 struct GSTATE {
     unsigned int flags;                         // +0x00
-    char unknown04[0x08 - 0x04];
-    int unknown08;                              // +0x08
-    char unknown0c[0x1c - 0x0c];
+    unsigned int unknown04;                     // +0x04, the flags that a material must have
+    int unknown08;                              // +0x08, the animated materials
+    int unknown0c;                              // +0x0c, the materials of the stages
+    class GMaterial *unknown10;                 // +0x10, else this material
+    int unknown14;                              // +0x14, the alpha references
+    int unknown18;                              // +0x18, the texture waves
     int unknown1c;                              // +0x1c
-    char unknown20[0x24 - 0x20];
+    int unknown20;                              // +0x20, a texture of the stages 1, 2 and 19
     int unknown24;                              // +0x24
     int unknown28;                              // +0x28
     int unknown2c;                              // +0x2c
     int unknown30;                              // +0x30
-    char unknown34[0x38 - 0x34];
+    int unknown34;                              // +0x34
     int unknown38;                              // +0x38
     char unknown3c[0x5c - 0x3c];
 };
@@ -532,6 +535,8 @@ void Unknown4fe810(void);                                    // 0x4fe810
 void ResetUnknownb807b8(void);                               // 0x4fcbe0
 void Unknown4fcbf0(struct MDTMODEL *model, struct MDTMATRIX *m); // 0x4fcbf0
 void SetEmissive(DWORD color);                               // 0x4fcd10
+void SetStageLight(struct MDTMAT *mat, struct MDTSTAGE *s);  // 0x4fcec0
+struct MDTSTAGE *SetMaterialStage(struct MDTMAT *mat, int n); // 0x4fd460 (rstream2.cpp: Unknown4fd460)
 void SetMaterialColors(DWORD diffuse, DWORD ambient);        // 0x4fcdd0
 void SetVertexBlend(int mode);                               // 0x4ffbe0
 void QueueDraw(int mesh, D3DMATRIX *m, int a, struct MDTMAT **pmat, float dist); // 0x4fe6e0

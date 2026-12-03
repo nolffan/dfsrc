@@ -97,14 +97,14 @@ struct SNDBANK;
 extern "C" {
 int ParseFile(char *file, PARSEFN fn, int magic);            // 0x4c6230
 SNDSET *FindSoundSet(char *name, SNDBANK *bank);             // 0x562a40 (sndtrig.c)
-}
 CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cpp)
+}
 int ParseHudPos(TOKENS *tokens, int line);                   // 0x504230
 void ResetHud(void);                                         // 0x500f90
 extern char g_SoundBank[];                                   // 0x9fb900
 extern OBJECT *g_PathObjects;                                // 0x71590c, 768
 struct MAPHEADER;
-extern "C++" MAPHEADER g_MapHeader;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698 (items.cpp)
 #define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
 extern OBJECT *g_GridObj;                                    // 0xbf6ef8 (hudmisc.cpp)
 extern int g_CompassNorth;                                   // 0xbf6ef4
@@ -212,6 +212,90 @@ GImage *g_HudImage2;                                         // 0xbf5d10
 GAMEFONT g_HudFont;                                          // 0xbf6dd0
 GMaterial *g_MfdMat;                                         // 0xbf57bc
 
+HUDTEX g_Unknownbf6b54;                                      // 0xbf6b54, comacent.tga
+HUDTEX g_TargetTex;                                          // 0xbf6b60, the mark of the target (comalck2.tga)
+HUDTEX g_TargetTex2;                                         // 0xbf6b6c, of a target of the side of the player (comlck2x.tga)
+HUDTEX g_CompassTex;                                         // 0xbf6b78, compring.tga
+HUDTEX g_DamageTex;                                          // 0xbf6b84, dmgslice.tga
+extern HUDTEX g_CarryTex;                                    // 0xbf6b90, H_docmnt.tga
+extern HUDTEX g_CarryFlagTex;                                // 0xbf6b9c, H_flag.tga
+extern HUDTEX g_HelpKeyTex;                                  // 0xbf6ba8 (hudmisc.cpp), H_roomtd.tga
+extern HUDTEX g_StanceTex[5];                                // 0xbf6bb4 (hudmisc.cpp)
+HUDTEX g_HudTexs[8];                                         // 0xbf6bf0
+HUDTEX g_HudTex9;                                            // 0xbf6c50
+HUDTEX g_HudTex10;                                           // 0xbf6c5c, 128 x 128
+char g_HudTexName9[12];                                      // 0xbf6d0c
+char g_HudTexName10[12];                                     // 0xbf6d18
+char g_StanceNames[5][13];                                   // 0xbf6d24
+char g_HudTexNames[8][13];                                   // 0xbf6d65
+GTexture *g_HudNoise;                                        // 0xbf6cfc
+GTexture *g_HudScan;                                         // 0xbf6d00
+GMaterial *g_HudNoiseMat;                                    // 0xbf6d04
+GMaterial *g_HudScanMat;                                     // 0xbf6d08
+GMaterial *g_Unknownbea820;                                  // 0xbea820
+GMaterial *g_Unknownbf5d14;                                  // 0xbf5d14
+
+// 0x501020 (near: the inlined LoadHudTex and the loops): the textures,
+// the pictures and the font of the HUD; the
+// noise (HudNz) and the scan lines (HudScn) are made here.
+void LoadHudTextures(void)
+{
+    DWORD pixels[0x400];
+    GTexture *t;
+    int i, x, y, c;
+    DWORD *p;
+
+    LoadHudTex("comacent.tga", &g_Unknownbf6b54);
+    LoadHudTex("comlck2x.tga", &g_TargetTex2);
+    LoadHudTex("comalck2.tga", &g_TargetTex);
+    LoadHudTex("compring.tga", &g_CompassTex);
+    LoadHudTex("dmgslice.tga", &g_DamageTex);
+    LoadHudTex("H_flag.tga", &g_CarryFlagTex);
+    LoadHudTex("H_docmnt.tga", &g_CarryTex);
+    LoadHudTex("H_roomtd.tga", &g_HelpKeyTex);
+    LoadMfdTexture();
+    for (i = 0; i < 5; i++) {
+        if (strlen(g_StanceNames[i]))
+            LoadHudTex(g_StanceNames[i], &g_StanceTex[i]);
+    }
+    for (i = 0; i < 8; i++) {
+        if (strlen(g_HudTexNames[i]))
+            LoadHudTex(g_HudTexNames[i], &g_HudTexs[i]);
+    }
+    if (strlen(g_HudTexName9))
+        LoadHudTex(g_HudTexName9, &g_HudTex9);
+    t = LoadTexture(g_HudTexName10, 0, 0x40001);
+    if (t) {
+        g_HudTex10.mat = Ghw_CreateMaterial(t, 0x400400);
+        g_HudTex10.width = 0x80;
+        g_HudTex10.height = 0x80;
+    }
+    g_HudImage1 = LoadHudImage("TSDicon.tga", 0x631, 0x100000);
+    g_HudImage2 = LoadHudImage("WPIndctr.tga", 0x300631, 0x140000);
+    g_Unknownbea820 = Ghw_CreateMaterial(0, 0x600);
+    g_Unknownbf5d14 = Ghw_CreateMaterial(0, 0x621);
+    p = pixels;
+    for (i = 0x400; i; i--) {
+        c = rand() & 0xff;
+        c = (c * c * c) >> 16;
+        *p++ = c * 0x1010101;
+    }
+    g_HudNoise = Ghw_CreateTexture("HudNz", pixels, 0x20, 0x20, 0, 0x40000);
+    g_HudNoiseMat = Ghw_CreateMaterial(g_HudNoise, 0x602);
+    p = pixels;
+    for (y = 0; y < 0x20; y++) {
+        for (x = 0x20; x; x--) {
+            if (y & 1)
+                *p++ = (rand() & 0x3f) * 0x10101 - 0x3f3f40;
+            else
+                *p++ = 0xff000000;
+        }
+    }
+    g_HudScan = Ghw_CreateTexture("HudScn", pixels, 0x20, 0x20, 0, 0x40000);
+    g_HudScanMat = Ghw_CreateMaterial(g_HudScan, 0x608);
+    LoadFont("arial12.fnt", &g_HudFont, 0x10000);
+}
+
 // 0x501550
 void FreeHudImages(void)
 {
@@ -231,9 +315,6 @@ int g_Unknownbf6b28[8];                                      // 0xbf6b28
 int g_Unknownbf6b24;                                         // 0xbf6b24
 int g_Unknownbf6b48;                                         // 0xbf6b48
 int g_Unknownbf6b4c;                                         // 0xbf6b4c
-HUDTEX g_Unknownbf6b54;                                      // 0xbf6b54
-HUDTEX g_TargetTex;                                          // 0xbf6b60, the mark of the target
-HUDTEX g_TargetTex2;                                         // 0xbf6b6c, of a target of the side of the player
 
 // A corner of an MFD screen of the cockpit (0x24 bytes).
 struct MFDVERTEX {
@@ -593,7 +674,7 @@ extern "C" {
 int GetPlace(VECTOR *out, OBJECT *obj);                      // 0x441500 (dlgitems.cpp)
 VECTOR *Hook467950(OBJECT *obj, int a, int b);               // 0x467950 (main.cpp)
 }
-int g_TargetSize;                                            // 0xbf6998
+int g_HudTargetSize;                                            // 0xbf6998
 #define g_bf0058_on (*(int *)(g_bf0058 + 0))                 // 0xbf0058
 #define g_bf0060 (*(int *)(g_bf0058 + 8))                    // 0xbf0060
 #define g_bf0064 (*(int *)(g_bf0058 + 0xc))                  // 0xbf0064
@@ -625,8 +706,8 @@ void DrawTargetMarks(OBJECT *player)
             friendly = 0;
         show = (g_9f2194 ? ~g_GameFlags >> 3 : ~g_GameFlags >> 8) & 1;
     }
-    sx = g_TargetSize;
-    y = g_TargetSize;
+    sx = g_HudTargetSize;
+    y = g_HudTargetSize;
     ViewPointInv(&g_Viewport, &sx, &y);
     icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
     tex = &g_TargetTex;
@@ -965,7 +1046,8 @@ void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
     }
 }
 
-GMaterial *g_CompassMat;                                     // 0xbf6b78
+extern HUDTEX g_CompassTex;                                  // 0xbf6b78, compring.tga
+#define g_CompassMat (g_CompassTex.mat)
 int g_CompassNorth;                                          // 0xbf6ef4
 
 // 0x503400: the picture of the compass in the box x1, y1 .. x2, y2 (1.25
