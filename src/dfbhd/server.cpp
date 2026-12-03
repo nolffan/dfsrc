@@ -2062,6 +2062,61 @@ extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 
 extern int g_ReportColor;                                    // 0x9f3660, a color
 
+extern int g_9f22a4;                                         // 0x9f22a4 (not defined yet), the kills of the own team before a kick (-1: none)
+extern "C" {
+void DropObject(OBJECT *obj);                                // 0x43d420
+void ReturnFlag(OBJECT *obj);                                // 0x43e3d0
+}
+
+// 0x4a1a50: the checks of the players in each second: a player that holds
+// a flag for 600 frames drops it (the flag goes back) and dies; a human
+// player that killed too many of its team ("#FK>x") or that has more than
+// 9 of the statistic 0 ("#S>9") goes to the punt log, counts as a cheat
+// (6) and is kicked.
+void ServerCheckPlayers(void)
+{
+    int i;
+    SVRPLAYER *pl;
+    OBJECT *obj;
+    OBJECT *h;
+
+    if (!g_Multiplayer)
+        return;
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (!pl->used || !pl->obj || pl->state != 8)
+            continue;
+        if (g_GameType == 7 || g_GameType == 8 || g_GameType == 9) {
+            obj = pl->obj;
+            if (obj && obj->holder && obj->holder->def
+                && (obj->holder->def->kind == 0xffd || obj->holder->def->kind == 0xffb
+                    || obj->holder->def->kind == 0xfff))
+                pl->flagtime++;
+            else
+                pl->flagtime = 0;
+            if (pl->flagtime >= 600) {
+                pl->flagtime = 0;
+                h = obj->holder;
+                DropObject(obj);
+                ReturnFlag(h);
+                pl->obj->health = -1;
+            }
+        }
+        if (pl->bot || pl->unknownade0b)
+            continue;
+        if (g_9f22a4 >= 0 && PLSTATS(pl)->stat[1] > g_9f22a4) {
+            if (pl->unknownad9fc)
+                continue;
+            PuntLog(pl, "#FK>x", g_NoText);
+        } else {
+            if (PLSTATS(pl)->stat[0] <= 9 || pl->unknownad9fc)
+                continue;
+            PuntLog(pl, "#S>9", g_NoText);
+        }
+        ServerCheat(i, 6, 0, 0);
+        ServerKick(i);
+    }
+}
+
 // 0x4a1d90: bans the player i: its address and its name go to the list of
 // the banned players (when the list is full, the first one goes out), the
 // player gets the message 0x2a (1) and banned.txt is written again.

@@ -422,7 +422,9 @@ struct SVRPLAYER {
     char unknown68ca[0x68cc - 0x68ca];
     int unknown68cc;                            // +0x68cc
     unsigned char unknown68d0;                  // +0x68d0
-    char unknown68d1[0x68d8 - 0x68d1];
+    char unknown68d1[0x68d4 - 0x68d1];
+    int flagtime;                               // +0x68d4, the frames with a flag
+
     unsigned int statetime;                     // +0x68d8, GetTickCount of the last change of state
     unsigned int playtime;                      // +0x68dc, in the states 3..7
     unsigned int time8;                         // +0x68e0, in the state 8
@@ -1005,6 +1007,7 @@ void ServerRespawnAll(void);                                           // 0x4a4e
 void UnitCreate(SVRPLAYER *pl, char *name);                            // 0x4b2180
 void UnitJoin(SVRPLAYER *pl, UNIT *unit);                              // 0x4b2440
 int BuildGameStats(char *buf, int size, SVRPLAYER *pl);               // 0x49e980
+void ServerCheckPlayers(void);                                         // 0x4a1a50
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900
