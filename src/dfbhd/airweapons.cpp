@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include "dialog.h"
 #include "vehicle.h"
+#include "client.h"
 
 // The loadout that the player permits (0x71e4f0): not 0, the weapon can
 // be used.
@@ -23,8 +24,14 @@ struct AIRCONFIG {
     unsigned char wings;                        // +0x04
 };
 
-extern unsigned char g_AirCfg[8];                                // 0x71e4f0
+// The loadout bytes of g_ServerInfo (0x71e4f0, SERVERINFO.aircfg of
+// client.h).
+#define g_AirCfg (g_ServerInfo.aircfg)                       // 0x71e4f0
 extern int g_SvrAirCfg[7];                                   // 0x9f22b0, the same from the server
+extern int g_SvrHellfire;                                    // 0x9f22b4
+extern int g_SvrHydra;                                       // 0x9f22b8
+extern int g_SvrStinger;                                     // 0x9f22bc
+extern int g_SvrWings;                                       // 0x9f22c0
 extern int g_9f212c;                                         // 0x9f212c
 extern unsigned int g_FrameCount;                            // 0xa0339c
 extern int g_HealSound;                                      // 0xa0201c

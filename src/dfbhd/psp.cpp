@@ -25,7 +25,10 @@ extern int g_9dda34;                                         // 0x9dda34
 extern int g_9dda38;                                         // 0x9dda38
 int g_ReportOn;                                              // 0x9e064c
 extern int g_Replay;                                         // 0x9f2190
-extern int g_71573c;                                         // 0x71573c, the used entries of g_ObjectsB
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_71573c (*(int *)((char *)&g_MapHeader + 0xa4))     // 0x71573c, the used entries of g_ObjectsB
 extern int g_DoorNext;                                       // 0x9ed648
 
 // 0x4ac1a0: the player pl gets the weapons of its list of names.
@@ -101,7 +104,10 @@ int ToggleReport(void)
 
 extern int g_WaterLevel;                                     // 0xb63374
 extern int g_9dae04;                                         // 0x9dae04
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_9f2194;                                         // 0x9f2194
 extern char *g_a0213c;                                       // 0xa0213c, a text (+4)
 extern void *g_a021e4;                                       // 0xa021e4, a sound

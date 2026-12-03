@@ -1,4 +1,4 @@
-// stats.h -- the statistics of the end of a game (GAMESTATS, 0x2bb8 bytes,
+// stats.h -- the statistics of the end of a game (GAMESCORE, 0x2bb8 bytes,
 // g_GameStats 0x9f72e0, gameloop.cpp). clientmsg.cpp reads them from the
 // message of the server, clientutil.cpp sets the winner and the scores of
 // the teams, scores.cpp and score.cpp show them.
@@ -30,7 +30,7 @@ struct STATSPLAYER {
 
 // The statistics of the end of the game (0x9f72e0). The values of the
 // teams are five lines: g_ServerText (0x9f9e98) follows them.
-struct GAMESTATS {
+struct GAMESCORE {
     int winner;                                 // +0x00, the team that won (1..4)
     int bluescore;                              // +0x04
     int redscore;                               // +0x08
@@ -42,6 +42,6 @@ struct GAMESTATS {
     int teams[5][24];                           // +0x29d8, by the id of the column
 };
 
-extern GAMESTATS g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
+extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
 
 #endif

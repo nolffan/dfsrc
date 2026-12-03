@@ -672,7 +672,10 @@ void MapUpdateBox(VECTOR *lo, VECTOR *hi);
 void SetLodDist(int d);
 }
 
-extern "C" int g_Unknown7c72c0;                              // 0x7c72c0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
 extern "C" char g_NoText[];                                  // 0x71e014
 
 // 0x5432c0

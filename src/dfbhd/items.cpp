@@ -15,6 +15,7 @@
 #include "object.h"
 #include "objtype.h"
 #include "ai.h"
+#include "script.h"
 
 // The header of a map file (0x268 bytes): "BMS" 0x11.
 struct MAPHEADER {
@@ -90,6 +91,9 @@ OBJINFO g_ObjInfos[1456];                                    // 0x683f18
 int g_NumPathObjects;                                        // 0x70ddd8
 int g_NumObjectsB;                                           // 0x70dddc
 int g_Unknown70dde0;                                         // 0x70dde0
+AREA g_Areas[128];                                           // 0x70dde8
+int g_NumRegions;                                            // 0x70ede8
+REGION g_Regions[128];                                       // 0x70edf0
 PATH g_Paths[128];                                           // 0x70fff0
 int g_Unknown7143f0[8];                                      // 0x7143f0
 int g_Unknown714410[8];                                      // 0x714410
@@ -523,7 +527,7 @@ struct SAVECOUNT {
 };
 
 extern GAMESTATS g_Stats;                                    // 0x9eaa30
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+#define g_SaveCount (*(SAVECOUNT *)((char *)&g_Stats + 0x7c)) // 0x9eaaac, a field of g_Stats
 
 // near: retail adds the first two terms as two loaded values (faddp), and
 // takes `used` with xor edx,edx; mov dl,ch.

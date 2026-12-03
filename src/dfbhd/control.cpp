@@ -104,7 +104,9 @@ extern int g_SendFlags;                                         // 0x9e4798
 extern int g_Unknown9d84a8;                                  // 0x9d84a8
 extern int g_PlayerFlag40;                                   // 0x96c3e4
 extern int g_PlayerFlag20;                                   // 0x96c3e8
-extern int g_SendTo;                                         // 0x9e479c
+struct SVRPLAYER;
+extern SVRPLAYER *g_SendPlayer;                              // 0x9e479c (server.cpp)
+#define g_SendTo (*(int *)&g_SendPlayer)
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern int g_NumObjectsB;                                    // 0x70dddc
 // The next object of g_ObjectsB to tell (0x7c7238; retail knows that it is

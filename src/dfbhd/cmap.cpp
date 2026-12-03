@@ -25,8 +25,12 @@ extern CMAPLINE g_PlayerLines[32];                           // 0x7e3fa8
 extern int g_NumPlayerLines;                                 // 0x7ecae8
 extern int g_Scroll3;                                        // 0x7cfecc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
-extern char g_WeapImage1[];                                  // 0x7cfdcc, the images of the weapon buttons
-extern char g_WeapImage2[];                                  // 0x7cfddc
+// The images of the weapon buttons: those of the scroll bars (neticon.cpp).
+struct BUTTONIMG;
+extern BUTTONIMG g_UpImage;                                  // 0x7cfdcc
+extern BUTTONIMG g_DownImage;                                // 0x7cfddc
+#define g_WeapImage1 ((char *)&g_UpImage)
+#define g_WeapImage2 ((char *)&g_DownImage)
 
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_Way1, g_Way2, g_Way3, g_Way4, g_Way5, g_Way6;   // 0x7e74a8..0x7e74bc
@@ -35,17 +39,22 @@ extern int g_OldWay1, g_OldWay2, g_OldWay3, g_OldWay4, g_OldWay5, g_OldWay6; // 
 extern int g_GameType;                                       // 0x9f21a4
 extern char g_SettingsText[];                                // 0x7d3fa0, the text of the server settings
 
-extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_TimeLimit;                                      // 0x71e4c8
-extern int g_KothTime;                                       // 0x71e4cc
-extern int g_ReplayMode;                                     // 0x71e4d0
-extern int g_MaxLives;                                       // 0x71e4d8
-extern int g_MaxKills;                                       // 0x71e4dc
-extern int g_Timeout;                                        // 0x71e4e0
-extern int g_StartDelay;                                     // 0x71e4e4
-extern int g_DestroyBuildings;                               // 0x71e4e8
-extern int g_DeathMessages;                                  // 0x71e4ec
-extern int g_9fb174;                                         // 0x9fb174
+extern int g_Multiplayer;                                       // 0x9f2188
+// The settings of the game from the server: fields of g_ServerInfo
+// (0x71e4c8, a SERVERINFO of client.h).
+struct SERVERINFO;
+extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cpp)
+#define SERVERINFO_INT(off) (*(int *)((char *)&g_ServerInfo + (off)))
+#define g_TimeLimit SERVERINFO_INT(0x00)                     // 0x71e4c8
+#define g_KothTime SERVERINFO_INT(0x04)                      // 0x71e4cc
+#define g_ReplayMode SERVERINFO_INT(0x08)                    // 0x71e4d0
+#define g_MaxLives SERVERINFO_INT(0x10)                      // 0x71e4d8
+#define g_MaxKills SERVERINFO_INT(0x14)                      // 0x71e4dc
+#define g_Timeout SERVERINFO_INT(0x18)                       // 0x71e4e0
+#define g_StartDelay SERVERINFO_INT(0x1c)                    // 0x71e4e4
+#define g_DestroyBuildings SERVERINFO_INT(0x20)              // 0x71e4e8
+#define g_DeathMessages SERVERINFO_INT(0x24)                 // 0x71e4ec
+extern int g_9fb174;                                     // 0x9fb174
 extern char g_ReplayNames[][0x20];                           // 0x624dcc, "!None"
 extern char g_YesNo[][0x20];                                 // 0x624e8c, "!Yes"
 

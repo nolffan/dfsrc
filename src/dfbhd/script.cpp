@@ -199,9 +199,17 @@ extern AREA g_Areas[128];                                    // 0x70dde8
 extern int g_NumRegions;                                     // 0x70ede8
 extern REGION g_Regions[];                                   // 0x70edf0
 extern GROUPSTATE g_Groups[64];                              // 0x714430
-extern int g_NumEvents;                                      // 0x71574c
-extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
-extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_NumEvents (*(int *)((char *)&g_MapHeader + 0xb4))  // 0x71574c
+struct TRIGGER;
+extern TRIGGER *g_Triggers;                                  // 0x8172e0 (triggers.cpp)
+#define g_Events (*(char **)&g_Triggers)                     // 0x8172e0, 0x18 bytes each
+// The AI of the vehicles: g_VehData.ais (0x818100 + 0xcc08, dialog.h).
+struct VEHDATA;
+extern VEHDATA g_VehData;                                    // 0x818100 (aiplane.cpp)
+#define g_Vehicles ((char *)&g_VehData + 0xcc08)              // 0x824d08, 800 bytes each
 extern FACESTATE g_Faces[];                                  // 0xb63e10
 extern int g_Quake;                                          // 0xb635bc
 extern int g_Flash;                                          // 0xb635c8
@@ -232,7 +240,10 @@ extern int g_SunFade;                                        // 0xb63590
 extern int g_SunFadeWant;                                    // 0xb63594
 extern int g_SunFadeStep;                                    // 0xb63598
 extern int g_FogDistMax;                                     // 0xb635b8
-extern int g_ForceAnim;                                      // 0x7c72c4
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_ForceAnim (*(int *)((char *)&g_Clock + 0x0c))      // 0x7c72c4
 int g_ColorFade;                                             // 0x9d7b1c
 extern SCRIPTCMD g_ScriptConds[];                            // 0x63d0c8
 extern SCRIPTCMD g_ScriptCmds[];                             // 0x63d3c0

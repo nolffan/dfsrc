@@ -135,8 +135,19 @@ struct SOUNDSTATE {
 
 SOUNDSTATE g_SoundState;
 
+extern int g_Unknowna02240;                                  // 0xa02240
+extern int g_Unknowna01fe4;                                  // 0xa01fe4
 extern int g_DialogVolume;                                   // 0x9f2138 (links.cpp)
-extern char g_DialogName[];                                  // 0x7156ec
+extern int g_Unknown9fbacc;                                  // 0x9fbacc
+extern int g_Unknowna01fe8;                                  // 0xa01fe8
+extern int g_HaveBank;                                       // 0x9fbac4
+extern int g_HaveBank2;                                      // 0x9fbac8
+extern char g_SoundBank[];                                   // 0x9fb900
+extern char g_SoundBank2[];                                  // 0x9fb9d0
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_DialogName ((char *)&g_MapHeader + 0x54)           // 0x7156ec
 extern char g_9f1f62[];                                      // 0x9f1f62 (links.cpp)
 extern SOUNDNAME g_SoundNames[];                             // 0x6403d8
 extern int g_NumSoundNames;                                  // 0x6416f8

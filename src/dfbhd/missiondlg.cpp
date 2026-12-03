@@ -9,10 +9,18 @@
 #include "dialog.h"
 #include "sound.h"
 
+// The radio speech (dialog.h).
+int g_RadioA;                                                // 0x7fab70
+unsigned int g_RadioCount;                                   // 0x7fab74
+int g_RadioB;                                                // 0x7fab78
+void *g_RadioSound;                                          // 0x7fab7c
 // The speech sounds that play (0x7fab80) and their names (0x7faf80).
-extern void *g_SpeechSounds[256];                            // 0x7fab80
-extern char *g_SpeechNames[256];                             // 0x7faf80
-extern int g_NumSpeech;                                      // 0x7fb574
+void *g_SpeechSounds[256];                                   // 0x7fab80
+char *g_SpeechNames[256];                                    // 0x7faf80
+MISSIONDLG g_MissionDlg;                                     // 0x7fb380
+unsigned int g_DialogNames;                                  // 0x7fb570
+int g_NumSpeech;                                             // 0x7fb574
+char *g_DialogNameList[256];                                 // 0x7fb578 (at most 0x100 names)
 
 extern "C" void UpdateSpeech(void);                          // 0x442460
 
@@ -278,7 +286,7 @@ struct DLGSAY {
     int unknown14;                              // +0x14
 };
 
-extern DLGSAY g_DlgSay;                                      // 0x7fab58
+DLGSAY g_DlgSay;                                             // 0x7fab58
 extern TEXTRES *g_GameTexts;                                 // 0x95b8dc
 extern int g_Unknowna033c0;                                  // 0xa033c0
 

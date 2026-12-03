@@ -20,7 +20,7 @@ extern int g_CurAA;                                          // 0x95b8b8
 extern int g_a95b8cc;                                        // 0x95b8cc
 extern int g_CursorW;                                        // 0xf65520
 extern int g_CursorH;                                        // 0xf65524
-extern char g_LoadName[];                                    // 0x9f2470
+extern char g_9f2470[];                                      // 0x9f2470 (not savegame.cpp's g_LoadName, 0x7f5a30)
 extern short g_9f246e;                                       // 0x9f246e
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_9f218c;                                         // 0x9f218c
@@ -561,7 +561,7 @@ void loadgame_play(BUTTONPRIM *b, int state)
         }
         if (found) {
             SetGameOptions();
-            strcpy(g_LoadName, g_Saves[sel].name);
+            strcpy(g_9f2470, g_Saves[sel].name);
             g_9f246e = 1;
             g_Multiplayer = 0;
             g_Replay = 1;

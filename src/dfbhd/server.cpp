@@ -225,7 +225,10 @@ int ReadBytes(void *dst, char *src, int n);                  // 0x422ca0
 void ReloadWeapon(OBJECT *obj, int n);                       // 0x4c9e10
 }
 
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_Multiplayer;                                    // 0x9f2188
 extern char g_LogText[];                                     // 0x9ea80c
 extern OBJECT *g_Player;                                     // 0x96c290
@@ -1028,7 +1031,9 @@ extern "C++" void *g_9ed61c;                                       // 0x9ed61c, 
 extern "C++" int g_9ed620;                                         // 0x9ed620, their count
 }
 extern int g_9f2194;                                         // 0x9f2194, the counts of the client are kept
-extern NETCOUNTS g_7c6500;                                   // 0x7c6500, the counts of the client
+// The counts of the client: a field of g_Net (0x71f4d4, clientmsg.cpp).
+extern CNetClient g_Net;                                     // 0x71f4d4
+#define g_7c6500 (*(NETCOUNTS *)((char *)&g_Net + 0xa702c))  // 0x7c6500
 
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the

@@ -69,13 +69,6 @@ int GetPing16(void);
 void SendGameOver(int a, int b, int c);
 }
 
-// An entry of the kill list (0x30 bytes, 0x7c6574).
-struct KILLENTRY {
-    char name[0x28];                            // +0x00
-    int obj;                                    // +0x28, the index of the object
-    int kills;                                  // +0x2c
-};
-
 extern "C" {
 char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
 char *MenuText(char *section, char *key);                    // 0x4b4e50
@@ -88,9 +81,10 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_7c656c;                                         // 0x7c656c, the page of the list
-extern int g_7c6570;                                         // 0x7c6570, the entries of the kill list
-extern KILLENTRY g_Kills[];                                  // 0x7c6574
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f21c0;                                         // 0x9f21c0
 extern int g_TeamColor;                                      // 0x9f366c
@@ -103,13 +97,13 @@ extern int g_9f3710;                                         // 0x9f3710
 extern int g_SessionLost;                                    // 0x9f369c
 extern int g_7f2c28;                                         // 0x7f2c28
 extern unsigned long g_ClientTime0;                          // 0x7c7220
-extern char g_7c6500[];                                      // 0x7c6500
-extern char g_71f4ec;                                        // 0x71f4ec
-extern char g_71f4ed;                                        // 0x71f4ed
-extern char g_71f4ee;                                        // 0x71f4ee
-extern unsigned int g_71f4f0;                                // 0x71f4f0
-extern unsigned int g_71f4f4;                                // 0x71f4f4
-extern struct QUEUED *g_71f4e0;                              // 0x71f4e0
+#define g_7c6500 (*(char (*)[0x20])((char *)&g_Net + 0xa702c)) // 0x7c6500, the counts (NETCOUNTS)
+#define g_71f4ec NETCLIENT_FIELD(char, 0x18)                 // 0x71f4ec
+#define g_71f4ed NETCLIENT_FIELD(char, 0x19)                 // 0x71f4ed
+#define g_71f4ee NETCLIENT_FIELD(char, 0x1a)                 // 0x71f4ee
+#define g_71f4f0 NETCLIENT_FIELD(unsigned int, 0x1c)         // 0x71f4f0
+#define g_71f4f4 NETCLIENT_FIELD(unsigned int, 0x20)         // 0x71f4f4
+#define g_71f4e0 NETCLIENT_FIELD(struct QUEUED *, 0x0c)      // 0x71f4e0
 extern int g_7c725c;                                         // 0x7c725c
 extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
@@ -117,10 +111,15 @@ extern unsigned short g_7c7246;                              // 0x7c7246
 extern int g_Ping;                                           // 0x71f4d0
 
 int g_OverlayMode;                                           // 0x7c6568
+int g_7c6570;                                               // 0x7c6570, the entries of the kill list
+KILLENTRY g_Kills[64];                                       // 0x7c6574 (the score list of clientutil.cpp too)
+SCORETEAMS g_ScoreTeams;                                     // 0x7c7174
+int g_ClientJoined;                                          // 0x7c71c8
 int g_GameState2;                                            // 0x7c71e0
 int g_GameState3;                                            // 0x7c71e4
 int g_GameState4;                                            // 0x7c71e8
 int g_GameState1;                                            // 0x7c71ec
+int g_7c71f0;                                               // 0x7c71f0
 short g_Score1;                                              // 0x7c71f4
 int g_Score2;                                                // 0x7c71f8
 int g_Score3;                                                // 0x7c71fc

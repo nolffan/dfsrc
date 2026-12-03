@@ -19,11 +19,28 @@ struct SCRIPTTIMER {
     char unknown10[0x40 - 0x10];
 };
 
-extern SCRIPTTIMER g_ScriptTimers[64];                       // 0x714440
+// The timers are in the state of the groups: g_Groups[n] + 0x10 (items.cpp).
+extern GROUPSTATE g_Groups[64];                              // 0x714430
+#define g_ScriptTimers ((SCRIPTTIMER *)((char *)g_Groups + 0x10)) // 0x714440
+
+// A mark of the replay (0x28 bytes; savegame.cpp uses the marks).
+struct REPLAYMARK {
+    int flags;                                  // +0x00
+    int kind;                                   // +0x04
+    int x1, x2;                                 // +0x08
+    int y1, y2;                                 // +0x10
+    int z1, z2;                                 // +0x18
+    int value;                                  // +0x20
+    int time;                                   // +0x24, the marks with a time
+};
 
 VECTOR g_CameraPos;                                          // 0x7f2e30
 VECTOR g_CameraAngle;                                        // 0x7f2e40
+REPLAYMARK g_Marks2[0xff];                                   // 0x7f2e50
 int g_NumMarks;                                              // 0x7f5628
+int g_7f569c;                                                // 0x7f569c
+char g_LoadName[0x20];                                       // 0x7f5a30, the name of the saved game to load
+REPLAYMARK g_Marks1[0xff];                                   // 0x7f5a50
 int g_Marks[0x100];                                          // 0x7f8228
 
 // A condition on a rectangle of the map.

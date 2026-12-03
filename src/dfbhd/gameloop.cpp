@@ -263,13 +263,28 @@ extern int g_GameType;                                       // 0x9f21a4
 extern char g_SessionName[];                                 // 0x9f2008
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
-extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
-extern int g_Unknown7c7274;                                  // 0x7c7274
-extern char g_Unknown71e0b8[];                               // 0x71e0b8
-extern int g_Unknown71e4b8;                                  // 0x71e4b8
+extern int g_Unknowna34390;                                  // 0xa34390
+extern int g_9ed5dc;                                         // 0x9ed5dc (serverstat.cpp)
+#define g_Unknown9ed5dc g_9ed5dc
+extern int g_7c7274;                                         // 0x7c7274 (client.cpp)
+#define g_Unknown7c7274 g_7c7274
+// The data and the length of g_Msg (0x71e0b8, a MSGBUF of client.h).
+struct MSGBUF;
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+#define g_Unknown71e0b8 ((char *)&g_Msg)                      // 0x71e0b8
+#define g_Unknown71e4b8 (*(int *)((char *)&g_Msg + 0x400))    // 0x71e4b8
 extern int g_Unknown71e4c0;                                  // 0x71e4c0
+extern int g_Abort;                                  // 0x9f36a0
+extern int g_SessionLost;                                  // 0x9f369c
 extern "C" CSCORE g_Score;                                  // 0xa033c8 (score.cpp)
-extern CLIENTSTATE g_Client;                                 // 0x71f288
+extern int g_Unknown9fa938;                                  // 0x9fa938
+extern int g_GameState;                                      // 0x9f3704
+extern char g_9f2f0d;                                 // 0x9f2f0d
+// The connection timer of neticon.cpp (0x71f288); 0x427bb0 is
+// CNetIcon::Free.
+class CNetTimer;
+extern CNetTimer g_NetTimer;                                 // 0x71f288
+#define g_Client (*(CLIENTSTATE *)&g_NetTimer)
 extern int g_Unknown95b850;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
@@ -281,12 +296,21 @@ extern int g_Unknown9f211c;                                  // 0x9f211c
 extern int g_Unknowna03398;                                  // 0xa03398
 extern int g_Unknowna02248;                                  // 0xa02248
 extern int g_Unknowna0224c;                                  // 0xa0224c
-extern int g_Unknown7c72bc;                                  // 0x7c72bc
-extern int g_Unknown7c72c0;                                  // 0x7c72c0
+extern int g_Unknown9f3750;                                  // 0x9f3750
+extern int g_Unknown9fb280;                                  // 0x9fb280
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+extern int g_Unknown9f3748;                                  // 0x9f3748
+extern int g_Frame;                                          // 0x9f374c
 extern int g_Unknown9dae0c;                                  // 0x9dae0c
 extern OBJECT *g_Player;                                     // 0x96c290
-extern short g_Unknown7c7248;                                // 0x7c7248
-extern short g_Unknown7c7246;                                // 0x7c7246
+extern unsigned short g_7c7248;                              // 0x7c7248 (client.cpp)
+#define g_Unknown7c7248 (*(short *)&g_7c7248)
+extern unsigned short g_7c7246;                              // 0x7c7246 (client.cpp)
+#define g_Unknown7c7246 (*(short *)&g_7c7246)
 extern int g_Unknown7f2dd4;                                  // 0x7f2dd4
 extern int g_Unknown95baf0;                                  // 0x95baf0
 extern int g_MenuTexts;                                      // 0x95b8d4
@@ -295,8 +319,12 @@ extern int g_GameTexts;                                      // 0x95b8dc
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjects;                                     // 0x683f10
-extern int g_Unknown71571c;                                  // 0x71571c
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_Unknown71571c (*(int *)((char *)&g_MapHeader + 0x84)) // 0x71571c
 extern unsigned char g_9f2150;                               // 0x9f2150, the character (client.cpp reads it as an int)
+extern int g_LoadProgress;                                   // 0x9fb424
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 
 extern int g_ScreenW;                                        // 0x95b8ac
@@ -306,22 +334,33 @@ extern int g_FogColor;                                       // 0xb63444
 
 extern int g_ShotFlags;                                      // 0x95b9e8
 extern char g_ShotDir[];                                     // 0x95ba70
-extern char g_MissionFile[];                                 // 0x71569c
+#define g_MissionFile ((char *)&g_MapHeader + 0x4)           // 0x71569c
 extern char g_CustomText[];                                  // 0x9f2224
 extern char g_ServerName[];                                  // 0x9ed6b8
 extern char g_ServerMission[];                               // 0x9edee0
-extern DATABLOCK g_ServerInfo;                               // 0x71e7a0
-extern DATABLOCK g_ServerData;                               // 0x9ea7b8
+extern int g_ServerGameType;                                 // 0x9f5290
+extern char g_ServerText[];                                  // 0x9f9e98
+extern DATABLOCK g_ClientLock2;                              // 0x71e7a0 (dcb.cpp)
+extern DATABLOCK g_ServerLock2;                              // 0x9ea7b8 (serverlog.cpp)
+#define g_ServerInfo g_ClientLock2
+#define g_ServerData g_ServerLock2
 extern int g_Unknown71e4bc;                                  // 0x71e4bc
 extern int g_Unknowna02210;                                  // 0xa02210
 extern int g_Unknowna0220c;                                  // 0xa0220c
 extern int g_Unknown96d0d4;                                  // 0x96d0d4
 extern int g_LoadLines;                                      // 0x9ededc
-extern int g_Unknown7c7270;                                  // 0x7c7270
-extern int g_Unknown7c7250;                                  // 0x7c7250
-extern int g_Unknown7c7254;                                  // 0x7c7254
-extern int g_Unknown7c724c;                                  // 0x7c724c
-extern int g_Unknown9ed5e8;                                  // 0x9ed5e8
+extern char g_LoadText[][256];                               // 0x9f52c0
+extern int g_LoadLine[];                                     // 0x9fb200
+extern int g_7c7270;                                         // 0x7c7270 (client.cpp)
+#define g_Unknown7c7270 g_7c7270
+extern int g_7c7250;                                         // 0x7c7250 (client.cpp)
+#define g_Unknown7c7250 g_7c7250
+extern int g_7c7254;                                         // 0x7c7254 (client.cpp)
+#define g_Unknown7c7254 g_7c7254
+extern int g_Poof;                                           // 0x7c724c (client.cpp)
+#define g_Unknown7c724c g_Poof
+extern int g_9ed5e8;                                         // 0x9ed5e8 (serverstat.cpp)
+#define g_Unknown9ed5e8 g_9ed5e8
 extern int g_ShotNumber;                                     // 0x9ed6d8
 extern int g_Unknown63fc38;                                  // 0x63fc38
 extern char g_NoText[];                                      // 0x71e014
@@ -335,7 +374,8 @@ struct PLAYERSLOT {
         OBJECT *obj;                            // +0x20
     } *player;                                  // +0x04
 };
-extern PLAYERSLOT *g_7c7280;                                // 0x7c7280
+extern void *g_ClientStats2;                                 // 0x7c7280 (client.cpp)
+#define g_7c7280 (*(PLAYERSLOT **)&g_ClientStats2)
 
 // The globals of this file (.bss 0x9f22b0..0x9fb428), in the order of
 // their addresses. VC6 does not keep this order (docs/DFBHD.md).
@@ -411,7 +451,7 @@ int g_9f52b4;                                               // 0x9f52b4
 int g_MissionsOver;                                         // 0x9f52bc
 char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
 VIEWPORT g_Viewport;                                        // 0x9f72c0, game.h
-GAMESTATS g_GameStats;                                      // 0x9f72e0, stats.h
+GAMESCORE g_GameStats;                                      // 0x9f72e0, stats.h
 char g_ServerText[0x2a0];                                   // 0x9f9e98, StrCopy takes 512
 char g_StateData1[0x800];                                   // 0x9fa138
 int g_Unknown9fa938;                                        // 0x9fa938

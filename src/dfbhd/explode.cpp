@@ -72,7 +72,8 @@ struct DEATHFX {
 
 extern DEATHFX g_DeathFx[];                                  // 0x626b58
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
-extern int g_9e4798;                                         // 0x9e4798
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+#define g_9e4798 g_SendFlags
 extern int g_b5bb94;                                         // 0xb5bb94
 extern int g_b5bba8;                                         // 0xb5bba8
 extern int g_b5bbac;                                         // 0xb5bbac
@@ -1285,7 +1286,10 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
 }
 
 extern int g_AnimFrame;                                      // 0xbe8b74
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern "C" {
 void TranslationMatrix(MATRIX *m, int x, int y, int z);      // 0x55ea30 (fixmath.cpp)
 void MulMatrix(MATRIX *a, MATRIX *b, MATRIX *out);           // 0x55ea70 (fixmath.cpp)

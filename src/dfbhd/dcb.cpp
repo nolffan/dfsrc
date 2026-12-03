@@ -210,7 +210,10 @@ extern char g_96c4b1;                                        // 0x96c4b1
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_96c3e0;                                         // 0x96c3e0
 extern int g_96c4d0;                                         // 0x96c4d0
-extern int g_7c72cc;                                         // 0x7c72cc
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_7c72cc (*(int *)((char *)&g_Clock + 0x14))         // 0x7c72cc
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
@@ -222,20 +225,24 @@ extern int g_SlotAmmo[10];                                   // 0x96c328, by slo
 extern int g_96c3dc;                                         // 0x96c3dc
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_Multiplayer;                                    // 0x9f2188
-extern POSREC g_LastPos;                                     // 0x71f4a8
 extern int g_7eebf8, g_7eebfc, g_7eec00;                     // 0x7eebf8
-extern unsigned int g_7c7264;                                // 0x7c7264
-extern unsigned int g_7c7268;                                // 0x7c7268
+extern unsigned long g_7c7264;                               // 0x7c7264
+extern unsigned long g_7c7268;                               // 0x7c7268
 extern int g_96c4cc;                                         // 0x96c4cc
 extern OBJECT *g_96c4d4[];                                   // 0x96c4d4, the objects of the map
 extern int g_96c354;                                         // 0x96c354
 extern OBJECT *g_96c358[32];                                 // 0x96c358, the bases of the side of the player
-extern int g_71f290;                                         // 0x71f290
-extern int g_71f294;                                         // 0x71f294
-extern int g_71f298;                                         // 0x71f298
-extern unsigned long g_71f2a4;                               // 0x71f2a4
+// Fields of g_NetTimer (0x71f288, neticon.cpp).
+class CNetTimer;
+extern CNetTimer g_NetTimer;                                 // 0x71f288
+#define g_71f290 (*(int *)((char *)&g_NetTimer + 0x08))          // 0x71f290
+#define g_71f294 (*(int *)((char *)&g_NetTimer + 0x0c))          // 0x71f294
+#define g_71f298 (*(int *)((char *)&g_NetTimer + 0x10))          // 0x71f298
+#define g_71f2a4 (*(unsigned long *)((char *)&g_NetTimer + 0x1c)) // 0x71f2a4
 extern char g_7c7236;                                        // 0x7c7236
-extern short g_7c7238;                                       // 0x7c7238
+union NEXTLINK;
+extern NEXTLINK g_NextLink;                                  // 0x7c7238 (client.cpp)
+#define g_7c7238 (*(short *)&g_NextLink)                     // 0x7c7238
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern int g_e934f8;                                         // 0xe934f8
@@ -254,9 +261,16 @@ CLock g_ClientLock2;                                         // 0x71e7a0 (0x41a8
 CLIENTCOUNTS g_ClientCounts;                                 // 0x71f3d0 (0x41a910)
 NOTE g_Notes[16];                                            // 0x71e018
 MSGBUF g_Msg;                                                // 0x71e0b8
-int g_ClientUnknown71f4b8;                                   // 0x71f4b8
+int g_Unknown71e4bc;                                         // 0x71e4bc
+int g_Unknown71e4c0;                                         // 0x71e4c0
+SERVERINFO g_ServerInfo;                                     // 0x71e4c8
+OBJECT g_SoundObj;                                           // 0x71e500, the place of a sound
+char g_ExpandBuf[0x100];                                     // 0x71f2a8 (the size: up to g_ClientFiles)
+GAMEOVER g_GameOver;                                         // 0x71f1a8
+POSREC g_LastPos;                                            // 0x71f4a8
+int g_ClientDone;                                            // 0x71f4b8
 int g_ClientUnknown71f4bc;                                   // 0x71f4bc
-int g_ClientUnknown71f4c0;                                   // 0x71f4c0
+int g_ClientConnected;                                       // 0x71f4c0
 int g_ClientUnknown71f4c4;                                   // 0x71f4c4
 int g_ClientLevel;                                           // 0x71f4c8
 
@@ -998,7 +1012,7 @@ void MsgPathObjects(int from, char *msg)
 // 0x41bf90
 void MsgUnknown41bf90(int from, char *msg)
 {
-    g_ClientUnknown71f4b8 = 1;
+    g_ClientDone = 1;
 }
 
 // 0x41bfa0
@@ -1010,7 +1024,7 @@ void MsgUnknown41bfa0(int from, char *msg)
 // 0x41bfb0
 void MsgUnknown41bfb0(int from, char *msg)
 {
-    g_ClientUnknown71f4c0 = *(int *)msg;
+    g_ClientConnected = *(int *)msg;
 }
 
 // 0x41bfc0

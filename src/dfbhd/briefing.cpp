@@ -20,7 +20,10 @@ extern int g_CmapGrid;                                       // 0x7cfeb4
 extern int g_CmapSendToAll;                                  // 0x7cfebc
 extern int g_CmapZoom;                                       // 0x96c3fc
 extern int g_CmapPerm;                                       // 0x96c408
-extern int g_Unknown715720;                                  // 0x715720
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the mission
 extern int g_9f1fc4;                                         // 0x9f1fc4
 extern TEXTRES *g_MissionText;                               // 0xa146e4

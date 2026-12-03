@@ -81,7 +81,10 @@ extern int g_9e0624[8];                                      // 0x9e0624
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_NumObjects;                                     // 0x683f10
-extern unsigned char g_SideList[8];                          // 0x715754, the sides of the mission (0 or 0xff ends it)
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_SideList ((unsigned char *)&g_MapHeader + 0xbc)    // 0x715754, the sides of the mission (0 or 0xff ends it)
 extern int g_NumObjects2;                                    // 0x683f14
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_OptionNoFlags, g_OptionNoRecoil, g_OptionNoXhair, g_OptionNoScope;          // 0x9f2154..: options of the game
@@ -1549,7 +1552,7 @@ extern int g_9ddca4;                                         // 0x9ddca4, the ob
 extern int g_9ddca8;                                         // 0x9ddca8, the objects of the kind 0xffd
 extern int g_9ddcac;                                         // 0x9ddcac, of the side 2 with the flag 0x8000
 extern int g_9ddcb0;                                         // 0x9ddcb0, of the side 1 with the flag 0x8000
-extern int g_71572c;                                         // 0x71572c, the artillery strikes of the mission
+#define g_71572c (*(int *)((char *)&g_MapHeader + 0x94))     // 0x71572c, the artillery strikes of the mission
 extern "C" void ApplyServerOptions(void);                    // 0x4265b0 (client.cpp)
 extern "C" void CountVehicles(void);                         // 0x4a5520
 
@@ -1616,6 +1619,13 @@ int g_9e0600;                                                // 0x9e0600, kind 0
 int g_9e0604;                                                // 0x9e0604, kind 0x17d2
 int g_9e0608;                                                // 0x9e0608, kind 0x17d3
 int g_9e060c;                                                // 0x9e060c, kind 0x17cf
+// The cheats that the server finds (serverstat.cpp).
+int g_9e0610;                                                // 0x9e0610, the bad CRCs of the maps
+int g_9e0614;                                                // 0x9e0614, the bad weapons
+int g_9e0618;                                                // 0x9e0618, the bad clip sizes
+int g_9e061c;                                                // 0x9e061c, the killings
+int g_9e0620;                                                // 0x9e0620, the dead too long
+int g_9e0624[8];                                             // 0x9e0624
 
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8

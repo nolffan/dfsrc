@@ -6,7 +6,10 @@
 #include "dialog.h"
 
 extern int g_87a7cc;                                         // 0x87a7cc
-extern int g_NumEvents;                                      // 0x71574c
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_NumEvents (*(int *)((char *)&g_MapHeader + 0xb4))  // 0x71574c
 
 int g_EditIndex;                                             // 0x7fab24, 0..17
 int g_EditValue5;                                            // 0x7fab28

@@ -34,7 +34,10 @@ struct TRIGGER {
     char unknown17;
 };
 
-extern short g_NumAreas;                                     // 0x7158d8
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_NumAreas (*(short *)((char *)&g_MapHeader + 0x240)) // 0x7158d8
 extern AREA g_Areas[];                                       // 0x70dde8
 extern int g_NumTriggers;                                    // 0x8172dc
 extern TRIGGER *g_Triggers;                                  // 0x8172e0, "Events"

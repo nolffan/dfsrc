@@ -140,7 +140,10 @@ extern int g_96c4bc;                                         // 0x96c4bc
 extern int g_7f2dd0;                                         // 0x7f2dd0
 extern int g_d96910;                                         // 0xd96910 (shadow.cpp?)
 extern int g_da0744;                                         // 0xda0744 (shadow.cpp?)
-extern int g_Unknown715720;                                  // 0x715720
+// Fields of g_MapHeader (0x715698, a MAPHEADER of items.cpp: 0x268 bytes).
+struct MAPHEADER;
+extern "C" MAPHEADER g_MapHeader;                            // 0x715698
+#define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
 extern int g_9f371c;                                         // 0x9f371c
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_ddd2bc;                                         // 0xddd2bc

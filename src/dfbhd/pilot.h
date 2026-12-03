@@ -244,7 +244,10 @@ void StopRecord(void);                                       // 0x460240
 
 // other packages
 void WritePlayerRec(void);                                   // 0x419250 (chardefs.cpp)
-extern unsigned int g_Time7c72c8;                            // 0x7c72c8
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern "C++" CLIENTCLOCK g_Clock;                            // 0x7c72b8
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
 extern int g_f65504;                                         // 0xf65504
 extern unsigned int g_JoyButtons;                            // 0xf655e8
 extern int g_CmdBuf[0x80];                                   // 0x872158
@@ -265,7 +268,7 @@ extern int g_MultiPlayer;                                    // 0x95bafc
 extern int g_a78f10;                                         // 0xa78f10
 void Unknown4e77b0(struct BUTTONPRIM *b, int state);         // 0x4e77b0 (P8)
 extern LEGENDICON g_MapLegend[];                             // 0x626dc8
-extern unsigned int g_Time7c72d0;                            // 0x7c72d0
+#define g_Time7c72d0 (*(unsigned int *)((char *)&g_Clock + 0x18)) // 0x7c72d0
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70

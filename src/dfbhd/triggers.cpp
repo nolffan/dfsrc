@@ -23,6 +23,7 @@ int g_PathNodeBits[0x40 * 0x80];                              // 0x80ecd8
 unsigned int g_TrigBits816cd8[0x40][2];                      // 0x816cd8
 unsigned int g_TrigBits816ed8[0x80][2];                      // 0x816ed8
 int g_7fc4c4;                                                // 0x7fc4c4
+int g_80dac8;                                                // 0x80dac8
 int g_80dacc;                                                // 0x80dacc
 int g_80e0d0;                                                // 0x80e0d0
 int g_TriggerPhase;                                          // 0x80e8d4
@@ -138,8 +139,7 @@ void SetTrigBit444bf0(unsigned int a, unsigned int b)
 }
 
 extern int g_ControlKeys;                                    // 0x87236c
-extern int g_80dac8;                                         // 0x80dac8
-extern char g_715793;                                        // 0x715793
+#define g_715793 (*(char *)((char *)&g_MapHeader + 0xfb))    // 0x715793
 
 extern "C" {
 int TestTrigger(TRIGGER *t);                                 // 0x444c30

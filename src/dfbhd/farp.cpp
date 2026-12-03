@@ -17,8 +17,9 @@ struct FARPMAP {
 };
 
 extern int g_GameType;                                       // 0x9f21a4
-extern char g_71e4f0;                                        // 0x71e4f0
-extern char g_71e4f1;                                        // 0x71e4f1
+// The FARP options: fields of g_ServerInfo (client.h).
+#define g_71e4f0 (*(char *)&g_ServerInfo.aircfg[0])           // 0x71e4f0
+#define g_71e4f1 (*(char *)&g_ServerInfo.aircfg[1])           // 0x71e4f1
 extern int g_RefuelSound;                                    // 0xa02018
 
 OBJECT *g_FarpObject;                                        // 0x817340
@@ -65,10 +66,10 @@ int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 
 
 extern int g_ArriveSound;                                    // 0xa0200c
-extern int g_81734c;                                         // 0x81734c
-extern char g_817348[];                                      // 0x817348, the bays when it arrived
-extern int g_817450[5];                                      // 0x817450, the settings of the FARP
-extern int g_SvrAirCfg[7];                                   // 0x9f22b0, those of the server
+char g_817348[4];                                            // 0x817348, the bays when it arrived
+int g_81734c;                                                // 0x81734c
+int g_817450[5];                                             // 0x817450, the settings of the FARP
+extern int g_SvrAirCfg[5];                                      // 0x9f22b0, those of the server
 // The FARP options (0x71e4f0: g_71e4f0, g_71e4f1, ...), read as fields of
 // 8 bits.
 struct FARPOPTS {
@@ -78,9 +79,9 @@ struct FARPOPTS {
     unsigned int opt4 : 8;
 };
 
-extern FARPOPTS g_FarpOpts;                                  // 0x71e4f0
-extern unsigned char g_71e4f2;                               // 0x71e4f2
-extern unsigned char g_71e4f3;                               // 0x71e4f3
+#define g_FarpOpts (*(FARPOPTS *)g_ServerInfo.aircfg)         // 0x71e4f0
+#define g_71e4f2 (g_ServerInfo.aircfg[2])                     // 0x71e4f2
+#define g_71e4f3 (g_ServerInfo.aircfg[3])                     // 0x71e4f3
 
 extern "C" {
 int FarpDistance(OBJECT *obj);                               // 0x448bc0

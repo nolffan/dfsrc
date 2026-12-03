@@ -51,9 +51,12 @@ struct TEXTLOG {
 
 extern "C" {
 extern TEXTLOG g_TextLogs[4];                                // 0x873800
-extern unsigned int g_Time7c72c8;                            // 0x7c72c8
 }
 extern int g_Frame;                                          // 0x9f374c
+// The clock of the client: fields of g_Clock (neticon.cpp).
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
 extern int g_TextColor;                                      // 0x9f3690
 extern int g_ViewTop;                                        // 0x9f36e8
 extern int g_9f2194;                                         // 0x9f2194 (pilot.h: C++ linkage)
@@ -125,7 +128,16 @@ struct SAVECOUNT {
     char unknown02[2];
 };
 
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+// A field of g_Stats (0x9eaa30, a GAMESTATS of srvgame.cpp: 0x84 bytes).
+// VC6 reads the bits as those of a field of a global (the full structure),
+// not through a pointer.
+struct GAMESTATS {
+    int unknown00[0x7c / 4];
+    SAVECOUNT savecount;                        // +0x7c (0x9eaaac)
+    int unknown80;
+};
+extern GAMESTATS g_Stats;                                    // 0x9eaa30
+#define g_SaveCount (g_Stats.savecount)                      // 0x9eaaac
 
 // An icon of the score and of the map (0x24 bytes; the last has id -1).
 struct SCOREICON {

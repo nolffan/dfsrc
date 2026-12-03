@@ -84,8 +84,11 @@ extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern DOOR g_Doors[0x9600];                                 // 0x87a7d8
-extern char g_80ecd8[0x8000];                                // 0x80ecd8
-extern char g_7fc8c8[0x10000];                               // 0x7fc8c8
+// The bits of the paths of triggers.cpp, written as bytes.
+extern int g_PathNodeBits[0x40 * 0x80];                      // 0x80ecd8
+extern int g_PathScriptBits[0x80 * 0x80];                    // 0x7fc8c8
+#define g_80ecd8 (*(char (*)[0x8000])g_PathNodeBits)
+#define g_7fc8c8 (*(char (*)[0x10000])g_PathScriptBits)
 
 // 0x46e1a0: the functions of def from its tag: the first table, then
 // that of the map; else those of "null".
