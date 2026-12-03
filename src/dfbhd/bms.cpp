@@ -2816,6 +2816,9 @@ inline int FlatLength(int x, int y)
     return x;
 }
 
+// near: the stack slots (retail keeps temporaries in the slot of obj), the
+// order of the fixed-point products of the move with the carrier, and the
+// loads and stores of the fields of SOLDIER.
 // 0x47ca90: the update of the soldier of the player (the type "org2"):
 // the turn of the body to the view, the move to the seat that it takes,
 // the death, the aim point of the view, the move with the carrier, the
@@ -2831,7 +2834,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
     int keys = PS_KEYS(obj);
     int dir = keys & 7;
     int move = (keys >> 19) & 3;
-    int crouch = (keys >> 6) & 1;
+    int crouch = ((unsigned int)keys >> 6) & 1;
     int prone;
     int riding;
     int step[5];
@@ -2840,12 +2843,8 @@ void PlayerSoldierUpdate(OBJECT *obj)
     int r;
     OBJECT *o;
 
-    prone = 1;
-    if ((obj->flags & 0x422000) || !(keys & 0x20))
-        prone = 0;
-    riding = 1;
-    if (!obj->attach || obj->health <= 0)
-        riding = 0;
+    prone = !(obj->flags & 0x422000) && (keys & 0x20) ? 1 : 0;
+    riding = obj->attach && obj->health > 0 ? 1 : 0;
     step[0] = 0;
     step[1] = 0;
     step[2] = 0;
@@ -2907,41 +2906,41 @@ void PlayerSoldierUpdate(OBJECT *obj)
                 || d == 0x56 || d == 0x4c || d == 3 || d == 4 || d == 5 || d == 6 || d == 7
                 || d == 8 || d == 9 || d == 0xa || d == 0xb || d == 0xc || d == 0xe || d == 0xd) {
                 yaw = obj->yaw;
-                da = yaw - FIELD(obj, 0x190, int);
-                db = abs(yaw - FIELD(obj, 0x194, int));
+                da = yaw - SOLDIERDATA(obj)->unknown190;
+                db = abs(yaw - SOLDIERDATA(obj)->unknown194);
                 if ((db > 0x15555540 || !((frame - 0x20) & 0x3f)) && db > 0x38e38e0)
-                    FIELD(obj, 0x1a0, int) = yaw;
+                    SOLDIERDATA(obj)->unknown1a0 = yaw;
                 da = abs(da);
                 if ((da > 0x15555540 || !(frame & 0x3f)) && da > 0x38e38e0)
-                    FIELD(obj, 0x19c, int) = obj->yaw;
+                    SOLDIERDATA(obj)->unknown19c = obj->yaw;
             } else {
-                FIELD(obj, 0x19c, int) = obj->yaw;
-                FIELD(obj, 0x1a0, int) = obj->yaw;
+                SOLDIERDATA(obj)->unknown19c = obj->yaw;
+                SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
             }
-            d = (FIELD(obj, 0x19c, int) - FIELD(obj, 0x190, int) + 2) >> 2;
+            d = (SOLDIERDATA(obj)->unknown19c - SOLDIERDATA(obj)->unknown190 + 2) >> 2;
             if (d > 0x5000000)
                 d = 0x5000000;
             else if (d < -0x5000000)
                 d = -0x5000000;
-            FIELD(obj, 0x190, int) += d;
-            d = FIELD(obj, 0x190, int) - obj->yaw;
+            SOLDIERDATA(obj)->unknown190 += d;
+            d = SOLDIERDATA(obj)->unknown190 - obj->yaw;
             if (d > 0x30000000)
-                FIELD(obj, 0x190, int) = obj->yaw + 0x30000000;
+                SOLDIERDATA(obj)->unknown190 = obj->yaw + 0x30000000;
             if (d < -0x30000000)
-                FIELD(obj, 0x190, int) = obj->yaw - 0x30000000;
-            d = (FIELD(obj, 0x1a0, int) - FIELD(obj, 0x194, int) + 2) >> 2;
+                SOLDIERDATA(obj)->unknown190 = obj->yaw - 0x30000000;
+            d = (SOLDIERDATA(obj)->unknown1a0 - SOLDIERDATA(obj)->unknown194 + 2) >> 2;
             if (d > 0x5000000)
                 d = 0x5000000;
             else if (d < -0x5000000)
                 d = -0x5000000;
-            FIELD(obj, 0x194, int) += d;
-            d = FIELD(obj, 0x194, int) - obj->yaw;
+            SOLDIERDATA(obj)->unknown194 += d;
+            d = SOLDIERDATA(obj)->unknown194 - obj->yaw;
             if (d > 0x30000000)
-                FIELD(obj, 0x194, int) = obj->yaw + 0x30000000;
+                SOLDIERDATA(obj)->unknown194 = obj->yaw + 0x30000000;
             if (d < -0x30000000)
-                FIELD(obj, 0x194, int) = obj->yaw - 0x30000000;
-            PS_BODYYAW(obj) = ((FIELD(obj, 0x190, int) - FIELD(obj, 0x194, int)) >> 1)
-                + FIELD(obj, 0x194, int);
+                SOLDIERDATA(obj)->unknown194 = obj->yaw - 0x30000000;
+            PS_BODYYAW(obj) = ((SOLDIERDATA(obj)->unknown190 - SOLDIERDATA(obj)->unknown194) >> 1)
+                + SOLDIERDATA(obj)->unknown194;
         } else {
             int body = PS_BODYYAW(obj);
             OBJECT *carried;
@@ -2952,8 +2951,8 @@ void PlayerSoldierUpdate(OBJECT *obj)
             if (d < -0x50000000)
                 obj->yaw = body - 0x50000000;
             carried = (OBJECT *)obj->unknown1e0;
-            FIELD(obj, 0x190, int) = body;
-            FIELD(obj, 0x194, int) = PS_BODYYAW(obj);
+            SOLDIERDATA(obj)->unknown190 = body;
+            SOLDIERDATA(obj)->unknown194 = PS_BODYYAW(obj);
             if (carried && FIELD(obj, 0x20c, unsigned char)) {
                 int dist;
                 int ang;
@@ -2983,10 +2982,10 @@ void PlayerSoldierUpdate(OBJECT *obj)
                     d = (ang - PS_BODYYAW(obj) + 8) >> 4;
                     PS_BODYYAW(obj) += d;
                     obj->yaw += d;
-                    FIELD(obj, 0x190, int) += d;
-                    FIELD(obj, 0x194, int) += d;
-                    FIELD(obj, 0x19c, int) += d;
-                    FIELD(obj, 0x1a0, int) += d;
+                    SOLDIERDATA(obj)->unknown190 += d;
+                    SOLDIERDATA(obj)->unknown194 += d;
+                    SOLDIERDATA(obj)->unknown19c += d;
+                    SOLDIERDATA(obj)->unknown1a0 += d;
                 } else {
                     FIELD(obj, 0x20c, char) = 0;
                     obj->pos.x = pos.x;
@@ -2998,16 +2997,16 @@ void PlayerSoldierUpdate(OBJECT *obj)
         }
     } else if (obj->attached->def->delay == 1) {
         PS_BODYYAW(obj) = obj->attached->yaw;
-        FIELD(obj, 0x190, int) = obj->attached->yaw;
-        FIELD(obj, 0x194, int) = obj->attached->yaw;
-        FIELD(obj, 0x19c, int) = obj->attached->yaw;
-        FIELD(obj, 0x1a0, int) = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown190 = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown194 = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown19c = obj->attached->yaw;
+        SOLDIERDATA(obj)->unknown1a0 = obj->attached->yaw;
     } else {
         PS_BODYYAW(obj) = obj->yaw;
-        FIELD(obj, 0x190, int) = obj->yaw;
-        FIELD(obj, 0x194, int) = obj->yaw;
-        FIELD(obj, 0x19c, int) = obj->yaw;
-        FIELD(obj, 0x1a0, int) = obj->yaw;
+        SOLDIERDATA(obj)->unknown190 = obj->yaw;
+        SOLDIERDATA(obj)->unknown194 = obj->yaw;
+        SOLDIERDATA(obj)->unknown19c = obj->yaw;
+        SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
     }
 
     if (obj->delay <= 0 && obj->func22c)
@@ -3023,7 +3022,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
             PS_TIMER(obj) = def->delayrandom - 0x3d;
         } else {
             PS_TIMER(obj) = def->delayrandom;
-            n = (g_MapFlags & 0x100000) ? FIELD(def, 0x758, int) : def->deathsound;
+            n = !(g_MapFlags & 0x100000) ? def->deathsound : FIELD(def, 0x758, int);
             if (n)
                 PlaySound3(n, &obj->pos, obj);
         }
@@ -3031,10 +3030,10 @@ void PlayerSoldierUpdate(OBJECT *obj)
             obj->anim = ChooseAnim(obj, 0, 0, 4);
             obj->explosion = 0;
         }
-        if (obj->flags & 0x20000)
-            PS_ANIM(obj) = 0xf4;
-        else
+        if (!(obj->flags & 0x20000))
             PS_ANIM(obj) = obj->anim;
+        else
+            PS_ANIM(obj) = 0xf4;
         PS_NEXTANIM(obj) = 0;
         obj->flags |= 4;
         obj->deathtime = g_Frame;
@@ -3138,31 +3137,31 @@ void PlayerSoldierUpdate(OBJECT *obj)
             sp = -sp;
             sy = -sy;
             x1 = FixedMul22(cy, ax) - FixedMul22(sy, ay);
-            y1 = FixedMul22(cy, ay) + FixedMul22(sy, ax);
+            y1 = FixedMul22(sy, ax) + FixedMul22(cy, ay);
             x2 = FixedMul22(cp, x1) - FixedMul22(sp, az);
-            z1 = FixedMul22(cp, az) + FixedMul22(sp, x1);
+            z1 = FixedMul22(sp, x1) + FixedMul22(cp, az);
             y2 = FixedMul22(cr, y1) - FixedMul22(sr, z1);
-            z2 = FixedMul22(cr, z1) + FixedMul22(sr, y1);
+            z2 = FixedMul22(sr, y1) + FixedMul22(cr, z1);
             SinCos2(o->roll, &sr, &cr);
             SinCos2(o->pitch, &sp, &cp);
             SinCos2(o->yaw, &sy, &cy);
-            z1 = FixedMul22(cr, z2) + FixedMul22(sr, y2);
             y1 = FixedMul22(cr, y2) - FixedMul22(sr, z2);
+            z1 = FixedMul22(sr, y2) + FixedMul22(cr, z2);
             x1 = FixedMul22(cp, x2) - FixedMul22(sp, z1);
-            z2 = FixedMul22(cp, z1) + FixedMul22(sp, x2);
+            z2 = FixedMul22(sp, x2) + FixedMul22(cp, z1);
             obj->pos.x = ((FixedMul22(cy, x1) - FixedMul22(sy, y1)) >> 8) + o->pos.x;
-            obj->pos.y = ((FixedMul22(cy, y1) + FixedMul22(sy, x1)) >> 8) + o->pos.y;
+            obj->pos.y = ((FixedMul22(sy, x1) + FixedMul22(cy, y1)) >> 8) + o->pos.y;
             obj->pos.z = (z2 >> 8) + o->pos.z;
             obj->yaw += dyaw;
             PS_BODYYAW(obj) += dyaw;
-            FIELD(obj, 0x190, int) += dyaw;
-            FIELD(obj, 0x1a0, int) += dyaw;
-            FIELD(obj, 0x194, int) += dyaw;
-            FIELD(obj, 0x19c, int) += dyaw;
+            SOLDIERDATA(obj)->unknown190 += dyaw;
+            SOLDIERDATA(obj)->unknown1a0 += dyaw;
+            SOLDIERDATA(obj)->unknown194 += dyaw;
+            SOLDIERDATA(obj)->unknown19c += dyaw;
             SinCos2(o->yaw - PS_BODYYAW(obj), &s, &c);
             d = FixedMul22(c, dpitch) - FixedMul22(s, droll);
             PS_BODYPITCH(obj) += d;
-            obj->roll += FixedMul22(c, droll) + FixedMul22(s, dpitch);
+            obj->roll += FixedMul22(s, dpitch) + FixedMul22(c, droll);
             obj->pitch += d;
             FIELD(obj, 0x18c, int) += d;
         }
@@ -3184,16 +3183,14 @@ void PlayerSoldierUpdate(OBJECT *obj)
     }
     FIELD(obj, 0x200, int) -= (FIELD(obj, 0x200, int) + 4) >> 3;
     if (PS_ANIM(obj) == 0xe)
-        FIELD(obj, 0x198, int) -= (FIELD(obj, 0x198, int) + 0x10) >> 5;
+        SOLDIERDATA(obj)->unknown198 -= (SOLDIERDATA(obj)->unknown198 + 0x10) >> 5;
     else
-        FIELD(obj, 0x198, int) -= (FIELD(obj, 0x198, int) - obj->roll + 0x10) >> 5;
+        SOLDIERDATA(obj)->unknown198 -= (SOLDIERDATA(obj)->unknown198 - obj->roll + 0x10) >> 5;
 
     // The health, the armour and the music of the regions.
     if (!(frame & 0xf)) {
         if (obj->health > 0) {
-            short hp;
-            short ap;
-            int heal, armor;
+            short heal, armor;
             int mode, var2, var3, var4, var10;
             int i;
             REGION *rg;
@@ -3206,10 +3203,10 @@ void PlayerSoldierUpdate(OBJECT *obj)
                     UseAmmo(1, i + 0x16, obj);
                     switch (i) {
                     case 0:
-                        *(short *)&heal += 10;
+                        heal += 10;
                         break;
                     case 1:
-                        *(short *)&armor += 10;
+                        armor += 10;
                         break;
                     }
                 }
@@ -3232,10 +3229,10 @@ void PlayerSoldierUpdate(OBJECT *obj)
                     && obj->pos.z > rg->z1 && obj->pos.z < rg->z2)
                     switch (rg->type) {
                     case 1:
-                        *(short *)&heal = (short)rg->id;
+                        heal = (short)rg->id;
                         break;
                     case 2:
-                        *(short *)&armor = (short)rg->id;
+                        armor = (short)rg->id;
                         break;
                     case 3:
                         if (obj == g_PlayerState.player) {
@@ -3264,13 +3261,12 @@ void PlayerSoldierUpdate(OBJECT *obj)
             if (g_Replay) {
                 int max = MaxHealth(obj);
 
-                hp = (short)heal;
-                if (hp > 0 && obj->health < max) {
-                    obj->health += hp;
+                if (heal > 0 && obj->health < max) {
+                    obj->health += heal;
                     if (obj->health > max)
                         obj->health = (short)max;
-                } else if (hp < 0 && obj->health > 0) {
-                    obj->health += hp;
+                } else if (heal < 0 && obj->health > 0) {
+                    obj->health += heal;
                     obj->explosion = (int)obj;
                 }
             }
@@ -3282,10 +3278,9 @@ void PlayerSoldierUpdate(OBJECT *obj)
                 if (obj == g_PlayerState.player)
                     PlayerHitFlash(obj, &obj->pos);
             }
-            ap = (short)armor;
-            if ((ap > 0 && FIELD(obj, 0xe4, short) < FIELD(def, 0x15e, short))
-                || (ap < 0 && FIELD(obj, 0xe4, short) > 0))
-                FIELD(obj, 0xe4, short) += ap;
+            if ((armor > 0 && FIELD(obj, 0xe4, short) < FIELD(def, 0x15e, short))
+                || (armor < 0 && FIELD(obj, 0xe4, short) > 0))
+                FIELD(obj, 0xe4, short) += armor;
             if (obj == g_PlayerState.player) {
                 t = SoldierTarget(obj, g_b63584);
                 if (t && t->info) {
@@ -3396,11 +3391,11 @@ void PlayerSoldierUpdate(OBJECT *obj)
     }
     if (PS_ANIM(obj) == 0x5f) {
         obj->roll -= 0x4050000;
-        FIELD(obj, 0x198, int) -= 0x4000000;
+        SOLDIERDATA(obj)->unknown198 -= 0x4000000;
     }
     if (PS_ANIM(obj) == 0x60) {
         obj->roll += 0x4050000;
-        FIELD(obj, 0x198, int) += 0x4000000;
+        SOLDIERDATA(obj)->unknown198 += 0x4000000;
     }
     if (obj->carrier && obj->carrier->func224 == Ele1Update)
         obj->carrier->carrier = obj;
@@ -3414,28 +3409,31 @@ void PlayerSoldierUpdate(OBJECT *obj)
             old = PS_ANIM(obj);
             stance = crouch + prone * 2;
             if (stance != FIELD(obj, 0x1bc, int)) {
-                switch (stance) {
-                case 0:
+                if (stance == 0)
                     PlaySound3(g_Snd_TO_STAND, &obj->pos, obj);
-                    break;
-                case 1:
+                else if (stance == 1)
                     PlaySound3(g_Snd_TO_CROUCH, &obj->pos, obj);
-                    break;
-                case 2:
+                else if (stance == 2)
                     PlaySound3(g_Snd_TO_PRONE, &obj->pos, obj);
-                    break;
-                }
                 FIELD(obj, 0x1bc, int) = stance;
             }
-            if (!FIELD(obj, 0x210, char)) {
-                if (!move) {
-                    if (prone)
-                        PS_ANIM(obj) = 0xe;
-                    else if (crouch)
-                        PS_ANIM(obj) = 0xd;
+            if (FIELD(obj, 0x210, char)) {
+                if (FIELD(obj, 0x210, char) == 1 && PS_HASANIM(0x59))
+                    PS_ANIM(obj) = 0x59;
+                if (FIELD(obj, 0x210, char) == 2 && PS_HASANIM(0x5a))
+                    PS_ANIM(obj) = 0x5a;
+                if (FIELD(obj, 0x210, char) == 3 && PS_HASANIM(0x5b))
+                    PS_ANIM(obj) = 0x5b;
+                if (FIELD(obj, 0x210, char) == 4 && PS_HASANIM(0x5c))
+                    PS_ANIM(obj) = 0x5c;
+                if (!(frame & 0xf)) {
+                    if (!PS_TIMER(obj))
+                        FIELD(obj, 0x210, char) = 0;
                     else
-                        PS_ANIM(obj) = (++PS_TIMER(obj) > 0x3d) + 1;
-                } else {
+                        PS_TIMER(obj)--;
+                }
+            } else {
+                if (move) {
                     PS_TIMER(obj) = 0;
                     PS_ANIM(obj) = 0x24;
                     if (prone)
@@ -3465,21 +3463,13 @@ void PlayerSoldierUpdate(OBJECT *obj)
                         PS_ANIM(obj) += 1;
                         break;
                     }
-                }
-            } else {
-                if (FIELD(obj, 0x210, char) == 1 && PS_HASANIM(0x59))
-                    PS_ANIM(obj) = 0x59;
-                if (FIELD(obj, 0x210, char) == 2 && PS_HASANIM(0x5a))
-                    PS_ANIM(obj) = 0x5a;
-                if (FIELD(obj, 0x210, char) == 3 && PS_HASANIM(0x5b))
-                    PS_ANIM(obj) = 0x5b;
-                if (FIELD(obj, 0x210, char) == 4 && PS_HASANIM(0x5c))
-                    PS_ANIM(obj) = 0x5c;
-                if (!(frame & 0xf)) {
-                    if (!PS_TIMER(obj))
-                        FIELD(obj, 0x210, char) = 0;
+                } else {
+                    if (prone)
+                        PS_ANIM(obj) = 0xe;
+                    else if (crouch)
+                        PS_ANIM(obj) = 0xd;
                     else
-                        PS_TIMER(obj)--;
+                        PS_ANIM(obj) = (++PS_TIMER(obj) >= 0x3e) + 1;
                 }
             }
             if (PS_ANIM(obj) == 0x24) {
@@ -3492,7 +3482,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
                         || !obj->holder->def || (obj->holder->def->kind != 0xffd
                         && obj->holder->def->kind != 0xffb && obj->holder->def->kind != 0xfff))
                     && n >= 0) {
-                    if (n >= 3 || n == 2) {
+                    if (n > 2 || n == 2) {
                         if (PS_HASANIM(0x65))
                             PS_ANIM(obj) = 0x65;
                         else if (PS_HASANIM(100))
@@ -3527,11 +3517,10 @@ void PlayerSoldierUpdate(OBJECT *obj)
             PS_ANIM(obj) = 0x5e;
             PS_NEXTANIM(obj) = 0;
         }
-    }
+    } else if (!g_Replay)
+        __asm nop;
     if ((obj->flags & 0x20000) && !(obj->flags & 4)) {
-        if (!move)
-            PS_ANIM(obj) = 0x46;
-        else
+        if (move)
             switch (dir) {
             case 0:
                 PS_ANIM(obj) = 0x47;
@@ -3550,6 +3539,8 @@ void PlayerSoldierUpdate(OBJECT *obj)
                 PS_ANIM(obj) = 0x71;
                 break;
             }
+        else
+            PS_ANIM(obj) = 0x46;
         PS_NEXTANIM(obj) = 0;
     }
 
@@ -3558,10 +3549,7 @@ void PlayerSoldierUpdate(OBJECT *obj)
         obj->flags &= ~0x2000;
         obj->vel.z = 0;
         if (obj == g_PlayerState.player) {
-            if (!move) {
-                PS_ANIM(obj) = 0x1e;
-                PS_NEXTANIM(obj) = 0;
-            } else {
+            if (move) {
                 int up;
 
                 up = 0;
@@ -3599,6 +3587,9 @@ void PlayerSoldierUpdate(OBJECT *obj)
                     PS_OFFLADDER(g_PartsPitch);
                     break;
                 }
+            } else {
+                PS_ANIM(obj) = 0x1e;
+                PS_NEXTANIM(obj) = 0;
             }
         }
     }
