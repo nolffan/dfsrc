@@ -179,9 +179,9 @@ struct HITRAY2 {
     VECTOR end;                                 // +0x0c
     VECTOR dir;                                 // +0x18
     int len;                                    // +0x24
-    VECTOR min;                                 // +0x28
-    VECTOR max;                                 // +0x34
-    int unknown40;                              // +0x40
+    int unknown28;                              // +0x28, the ammunition
+    VECTOR min;                                 // +0x2c
+    VECTOR max;                                 // +0x38
     OBJECT *from;                               // +0x44
     OBJECT *to;                                 // +0x48
     OBJECT *fromholder;                         // +0x4c
