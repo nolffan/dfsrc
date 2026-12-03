@@ -257,6 +257,7 @@ struct CLIENTSTATE {
 // this file calls).
 struct CSCORE {
     void Reset(void);                                        // 0x4c24b0
+    void Make(void);                                         // 0x4c2250
 };
 
 
@@ -396,6 +397,7 @@ char g_9f25a9;                                              // 0x9f25a9
 char g_HaveFgn2;                                            // 0x9f2f0c
 char g_9f2f0d;                                              // 0x9f2f0d
 unsigned char g_9f2f0e;                                     // 0x9f2f0e
+char g_9f2f10;                                              // 0x9f2f10, the loading screen file exists (MakeLoadScreen)
 int g_SideState[60];                                        // 0x9f316c, the size is not known (60 used)
 int g_ReportColor;                                          // 0x9f3660, the colors of the texts: dcb.cpp uses them as a table
 int g_ShadowColor;                                          // 0x9f3664
@@ -1300,6 +1302,211 @@ void GameLoopRestart(void)
         obj->flags &= ~0x1800;
     g_Unknown9f3720++;
     g_Unknown9f3748 = 1;
+}
+
+// The functions that MakeLoadScreen calls.
+struct GHWCAPS;
+extern "C++" void Ghw_GetDeviceCaps(int *caps);              // 0x5a9210 (glib.h: GHWCAPS *)
+class GFont;
+extern "C" {
+int DrawWrappedText(char *text, GFont *f, int x0, int y0, int x1, int y1, int align, int color,
+                    int start, int indent1, int indent2);    // 0x4f7360 (grm.cpp)
+char *Substitute(char *text, char **args, int n);            // 0x4c7a40 (sysinfo.cpp)
+}
+// A font of GLib2 (glib.h; 0x1314 bytes): the methods that this file
+// calls, and the fields of the software draw.
+struct GFONTFILE;
+class GFont {
+public:
+    GFont();                                                 // 0x5acf70
+    ~GFont();                                                // 0x5acfb0
+    int Load(GFONTFILE *data);                               // 0x5acff0
+    int Free();                                              // 0x5ad9b0
+    int SetTab(int tab);                                     // 0x5ada60
+    char unknown0000[0x12f0];
+    int keepcopy;                                            // +0x12f0
+    void *buf;                                               // +0x12f4, the target of the software draw
+    int pitch;                                               // +0x12f8
+    char unknown12fc[0x1314 - 0x12fc];
+};
+extern char g_ServerName[];                                  // 0x9ed6b8
+extern char g_ServerMission[];                               // 0x9edee0
+
+// 0x4b5cf0: makes the texture of the loading screen: the picture of the
+// mission (loadscrn.pcx in a multiplayer game); in a multiplayer game the
+// texts are drawn into it: the server, the mission, the game type, the
+// goals and the hints of the game type, and the message of the server.
+// near: written from the Ghidra draft; the registers.
+void MakeLoadScreen(void)
+{
+    char *title;
+    char *goal;
+    int teams;
+    GFont *font1;
+    GFont *font2;
+    void *data1;
+    void *data2;
+    char *name;
+    char *colors[2];
+    char orange[] = "<cFC8932>";
+    char grey[] = "<cE0E0E0>\t";
+    IMAGE img;
+    char file[0x104];
+    char text[0x200];
+    char body[0x2000];
+    int caps[0x60];
+
+    Ghw_GetDeviceCaps(caps);
+    g_LoadColor = caps[6] ? 0xff7f7f7f : 0xffffffff;
+    if (g_Unknown9fb148) {
+        GImage_Delete(g_Unknown9fb148);
+        g_Unknown9fb148 = 0;
+    }
+    name = g_Multiplayer ? "loadscrn.pcx" : g_9f1f62;
+    strcpy(file, name);
+    SetExtension(file, "pcx");
+    if (file_ExistsEx(file))
+        g_9f2f10 = 1;
+    else {
+        g_9f2f10 = 0;
+        if (g_GameState == 8) {
+            strcpy(file, "loadscrn.pcx");
+            if (file_ExistsEx(file))
+                goto load;
+        }
+        strcpy(file, "loadscrn.pcx");
+    }
+load:
+    InitImage(&img);
+    LoadPicture(&img, file);
+    if (!img.data)
+        return;
+    if (g_Multiplayer) {
+        if (g_Replay)
+            g_Score.Make();
+        font1 = new GFont;
+        font1->keepcopy = 1;
+        data1 = file_LoadFileEx("Arials18.fnt");
+        if (data1) {
+            font2 = new GFont;
+            font1->Load((GFONTFILE *)data1);
+            font1->buf = img.data;
+            font1->pitch = img.width;
+            font1->SetTab(0);
+            font2->keepcopy = 1;
+            data2 = file_LoadFileEx("Arial22.fnt");
+            if (data2) {
+                font2->Load((GFONTFILE *)data2);
+                font2->buf = img.data;
+                font2->pitch = img.width;
+                font2->SetTab(0);
+            }
+            switch (g_GameType) {
+            case 0:
+                title = MenuText("LoadingText", "LTGT_DM");
+                goal = MenuText("LoadingText", "LT_PRIMARY_DM");
+                teams = 0;
+                break;
+            case 1:
+                title = MenuText("LoadingText", "LTGT_TDM");
+                goal = MenuText("LoadingText", "LT_PRIMARY_TDM");
+                teams = 1;
+                break;
+            case 2:
+                title = MenuText("LoadingText", "LTGT_COOP");
+                goal = MenuText("LoadingText", "LT_PRIMARY_COOP");
+                teams = 1;
+                break;
+            case 3:
+                title = MenuText("LoadingText", "LTGT_TKOTH");
+                goal = MenuText("LoadingText", "LT_PRIMARY_TKOTH");
+                teams = 1;
+                break;
+            case 4:
+                title = MenuText("LoadingText", "LTGT_KOTH");
+                goal = MenuText("LoadingText", "LT_PRIMARY_KOTH");
+                teams = 0;
+                break;
+            case 5:
+                title = MenuText("LoadingText", "LTGT_SD");
+                goal = MenuText("LoadingText", "LT_PRIMARY_SD");
+                teams = 1;
+                break;
+            case 6:
+                title = MenuText("LoadingText", "LTGT_AD");
+                goal = MenuText("LoadingText", "LT_PRIMARY_AD");
+                teams = 1;
+                break;
+            case 7:
+                title = MenuText("LoadingText", "LTGT_CTF");
+                goal = MenuText("LoadingText", "LT_PRIMARY_CTF");
+                teams = 1;
+                break;
+            case 8:
+                title = MenuText("LoadingText", "LTGT_FB");
+                goal = MenuText("LoadingText", "LT_PRIMARY_FB");
+                teams = 1;
+                break;
+            default:
+                title = goal = "??";
+                teams = 0;
+                break;
+            }
+            colors[0] = orange;
+            colors[1] = grey;
+            font1->SetTab(0x78);
+            if (g_ServerName[0]) {
+                text[0] = 0;
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                sprintf(&text[strlen(text)], "%s", g_ServerName);
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                DrawWrappedText(text, font2, 0x1c, 0x18, 0x304, 0x1f4, 3, -1, 0, 0, 1);
+            }
+            if (g_ServerMission[0]) {
+                text[0] = 0;
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                sprintf(&text[strlen(text)], "%s", g_ServerMission);
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                DrawWrappedText(text, font2, 0x1c, 0x18, 0x304, 0x1f4, 4, -1, 0, 0, 1);
+            }
+            if (title[0]) {
+                text[0] = 0;
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                sprintf(&text[strlen(text)], "%s", title);
+                sprintf(&text[strlen(text)], "<cFFFFFF>");
+                DrawWrappedText(text, font2, 0x1c, 0x18, 0x304, 0x1f4, 5, -1, 0, 0, 1);
+            }
+            body[0] = 0;
+            strcat(body, Substitute(goal, colors, 2));
+            strcat(body, Substitute(MenuText("LoadingText", "LT_ARMORY"), colors, 2));
+            if (teams) {
+                strcat(body, Substitute(MenuText("LoadingText", "LT_MEDICS"), colors, 2));
+                strcat(body, Substitute(MenuText("LoadingText", "LT_PSPS"), colors, 2));
+            }
+            strcat(body, Substitute(MenuText("LoadingText", "LT_EWEAPS"), colors, 2));
+            strcat(body, Substitute(MenuText("LoadingText", "LT_MAPLEGEND"), colors, 2));
+            DrawWrappedText(body, font1, 0x1c, 0x34, 0x304, 0x1f4, 3, -1, 0, 0, 1);
+            if (g_ServerText[0]) {
+                sprintf(body, "<c80E0FF>%s:\r\n<cFFFFFF>",
+                        MenuTextDefault("LoadingText", "LT_SERVERMSG", "Message from Game Server"));
+                strcat(body, g_ServerText);
+                DrawWrappedText(body, font1, 0x1c, 0x210, 0x304, 0x244, 3, -1, 0, 0, 1);
+            }
+            font2->Free();
+            delete font2;
+            font1->Free();
+            delete font1;
+            if (data2)
+                fmem_Free(data2);
+            fmem_Free(data1);
+        }
+    }
+    g_Unknown9fb148 = (int)GImage_New();
+    if (g_Unknown9fb148) {
+        GImage_CreateTexture((GImage *)g_Unknown9fb148, img.data, img.width, img.height, 0x600, 0x40000);
+        GImage_SetName(g_Unknown9fb148, "Loadscrn");
+    }
+    FreeImage(&img);
 }
 
 // 0x4b6bd0: shows the picture of the reload (mnurelod.pcx) on the two
