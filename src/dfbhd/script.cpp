@@ -203,8 +203,13 @@ extern GROUPSTATE g_Groups[64];                              // 0x714430
 struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 #define g_NumEvents (*(int *)((char *)&g_MapHeader + 0xb4))  // 0x71574c
-extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
-extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
+struct TRIGGER;
+extern TRIGGER *g_Triggers;                                  // 0x8172e0 (triggers.cpp)
+#define g_Events (*(char **)&g_Triggers)                     // 0x8172e0, 0x18 bytes each
+// The AI of the vehicles: g_VehData.ais (0x818100 + 0xcc08, dialog.h).
+struct VEHDATA;
+extern VEHDATA g_VehData;                                    // 0x818100 (aiplane.cpp)
+#define g_Vehicles ((char *)&g_VehData + 0xcc08)              // 0x824d08, 800 bytes each
 extern FACESTATE g_Faces[];                                  // 0xb63e10
 extern int g_Quake;                                          // 0xb635bc
 extern int g_Flash;                                          // 0xb635c8

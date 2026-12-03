@@ -20,6 +20,7 @@ PLANEPOS g_PlaneInit;
 PLANEPOS g_PlaneOffset(-0x12c0000, -0x190000, 0);            // 0x817690
 PLANEPOS g_PlaneInit2;
 
+char g_8176a0[0x38];                                         // 0x8176a0, the link of the lead vehicle (rockets.cpp)
 int g_8176d8;                                                // 0x8176d8
 int g_8176dc;                                                // 0x8176dc
 int g_8176e0;                                                // 0x8176e0

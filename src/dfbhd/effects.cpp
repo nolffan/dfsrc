@@ -61,7 +61,8 @@ void InitBfstMatrix(void);
 void InitOrgMatrix(void);
 }
 
-extern OBJECT *g_9dadd0;                                     // 0x9dadd0
+extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
+#define g_9dadd0 g_SpeechObj2
 extern unsigned int g_Ticks60a924;                           // 0x60a924 (_text)
 extern int g_b5bb24;                                         // 0xb5bb24
 extern int g_b5bb28;                                         // 0xb5bb28

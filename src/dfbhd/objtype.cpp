@@ -22,7 +22,10 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
-extern HITDEF *g_HitDefs;                                    // 0x683ee8
+// The ammunition definitions (ammodef.cpp), seen as hit definitions.
+struct AMMODEF;
+extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
+#define g_HitDefs (*(HITDEF **)&g_AmmoDefs)
 extern PATH g_Paths[];                                       // 0x70fff0
 extern GROUPSTATE g_Groups[];                                // 0x714430
 extern DOOR g_Doors[];                                       // 0x87a7d8

@@ -66,9 +66,9 @@ int FarpCheck(VECTOR *pos, OBJECT **farp);                   // 0x448cf0
 
 
 extern int g_ArriveSound;                                    // 0xa0200c
-extern int g_81734c;                                         // 0x81734c
-extern char g_817348[];                                      // 0x817348, the bays when it arrived
-extern int g_817450[5];                                      // 0x817450, the settings of the FARP
+char g_817348[4];                                            // 0x817348, the bays when it arrived
+int g_81734c;                                                // 0x81734c
+int g_817450[5];                                             // 0x817450, the settings of the FARP
 extern int g_9f22b0[5];                                      // 0x9f22b0, those of the server
 // The FARP options (0x71e4f0: g_71e4f0, g_71e4f1, ...), read as fields of
 // 8 bits.
