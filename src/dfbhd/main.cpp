@@ -1048,7 +1048,7 @@ int GameInit(void)
             g_ShowNetCounts = 1;
         if (!_stricmp(arg, "/PUNT.TXT")) {
             g_PuntLog = 1;
-            DeleteFile("PUNT.TXT");
+            DeleteFile("_PUNT.TXT");
             ServerLog(0, "START", g_NoText);
         }
         if (!_stricmp(arg, "/shadowmap"))
@@ -1061,13 +1061,13 @@ int GameInit(void)
         }
         if (!_stricmp(arg, "/?")) {
             sprintf(help, "%s\n%s\n%s\n%s\n%s\n%s\n%s",
-                    "/d - Read resources form directory instead of pff file.",
-                    "/r - Record demo (single player only)",
-                    "/p filename - Playback demo.",
-                    "/l - Turn on error log.",
-                    "/s - Turn on save scores mode.",
-                    "/vt - record tgas of playback (single player only).",
-                    "/? - Show this list.");
+                    "/d             - Read resources form directory instead of pff.",
+                    "/r             - Record demo (single player only)",
+                    "/p filename    - Playback demo.",
+                    "/l             - Turn on error log.",
+                    "/s             - Turn on save scores mode.",
+                    "/vt\t\t\t- record tgas of playback./sys           - Get system information.",
+                    "/?             - Show this list.");
             MessageBox(g_hWnd, help, "Command Line Parameters", 0);
             return 0;
         }
