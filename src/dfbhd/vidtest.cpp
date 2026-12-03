@@ -20,7 +20,7 @@ extern char g_NoText[];                                      // 0x71e014
 extern int g_VideoCard;                                      // 0x95b84c
 
 char g_VideoText[0x200];                                     // 0xa04d10, the report
-// 0xa04f10: g_GuidText (0x24 bytes), which only sysinfo.cpp uses.
+char g_GuidText[0x24];                                       // 0xa04f10, only sysinfo.cpp uses it
 char g_VideoText2[0x400];                                    // 0xa04f34
 HFONT g_VideoFont;                                           // 0xa05334
 int g_BestCard;                                              // 0xa05338
