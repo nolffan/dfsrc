@@ -4,6 +4,8 @@
 // Reconstructed for dfsrc from dfbhd.exe (0x48b350..0x48c6b0). The name of
 // the file is in its error messages (D:\NC\df4\code\powerup.cpp).
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "action.h"
 #include "nlib.h"
@@ -48,6 +50,9 @@ void AddPowerup(POWERUPDEF *def);
 void PowerupObject(OBJECT *obj);
 void PowerupObjects(void);
 void ShowObject(OBJECT *obj);
+WEAPONDEF *FindWeaponByName(char *name);                     // 0x4cad00 (weapon.cpp)
+int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90 (weapon.cpp)
+int AmmoClass(char *name);                                   // 0x4cd030 (weapon.cpp)
 int PowerupReset(OBJECT *obj, int event, int arg);
 }
 
@@ -66,10 +71,13 @@ extern OBJECT *g_ObjectsB;                                   // 0x715904, the st
 // hudmisc.cpp reads it. It is before this file's .bss (0x96d0e0);
 // it is put here by its address, not proven.
 int g_Unknown96d0d4;                                         // 0x96d0d4
-int g_PowerupLine;                                           // 0x96d198
+POWERUPDEF g_PowerupDef;                                     // 0x96d0e0, the powerup that is parsed
+int g_PowerupLine;                                           // 0x96d198, also the action that is parsed
 char *g_PowerupFile;                                         // 0x96d19c
 int g_PowerupPass;                                           // 0x96d1a0
 int g_PowerupLine2;                                          // 0x96d1a4
+int g_PowerupInDef;                                          // 0x96d1a8
+int g_PowerupInAction;                                       // 0x96d1ac
 int g_NumPowerups;                                           // 0x96d1b0
 int g_PowerupCount;                                          // 0x96d1b4
 POWERUPDEF *g_Powerups;                                      // 0x96d1b8
@@ -288,6 +296,141 @@ int RespawnAction(ACTION *action, OBJECT *obj, OBJECT *taker)
     }
     if (obj->used && obj->model && FIELD(obj->model, 0xb8, int))
         Unknown4ec190(obj);
+    return 0;
+}
+
+// An error of the item file in the second pass: the file, the line and the
+// powerup, the token where it is, its parameter and the text.
+inline void PowerupError(char *where, char *param, char *text)
+{
+    char buf[256];
+
+    if (!g_PowerupPass)
+        return;
+    sprintf(buf, "%s(%i): %s", g_PowerupFile, g_PowerupLine2, g_PowerupDef.name);
+    if (where) {
+        strcat(buf, " at ");
+        strcat(buf, where);
+    }
+    if (param) {
+        strcat(buf, " with param ");
+        strcat(buf, param);
+    }
+    if (text) {
+        strcat(buf, ": ");
+        strcat(buf, text);
+    }
+    Error(buf);
+}
+
+// 0x48b920: the second pass over the item file: a "powerup" section (its
+// name), its tokens ("action" pickup or respawn: an action that the
+// action parser reads up to its "end"; respawn_time, max_respawns, hp,
+// mana, weapon (a name or all), allammo, ammo <class> <n>) and its "end",
+// which adds it (AddPowerup).
+// near: registers and the order of some blocks.
+int ParsePowerup(TOKENS *tokens, int line)
+{
+    char *word;
+    char *param;
+    WEAPONDEF *w;
+    int cls;
+
+    if (!tokens)
+        return 0;
+    word = tokens->token[0];
+    g_PowerupLine2 = line;
+    if (!_stricmp(word, "powerup")) {
+        if (!g_PowerupInDef) {
+            strncpy(g_PowerupDef.name, tokens->token[1], 0x10);
+            g_PowerupInDef = 1;
+            return 0;
+        }
+        PowerupError("powerup", 0, "definition missing end");
+        return 0;
+    }
+    if (!_stricmp(word, "end")) {
+        if (!g_PowerupInAction) {
+            if (g_PowerupInDef) {
+                PowerupError(0, 0, "loaded");
+                AddPowerup(&g_PowerupDef);
+                memset(&g_PowerupDef, 0, sizeof(g_PowerupDef));
+                g_PowerupInDef = 0;
+                return 0;
+            }
+        } else if (g_PowerupInDef) {
+            PowerupError(((ACTION *)g_PowerupLine)->name, 0, "loaded action");
+            ParseAction(tokens, line, (char *)&g_PowerupDef);
+            g_PowerupInAction = 0;
+            return 0;
+        }
+        PowerupError("end", 0, "definition missing start");
+        return 0;
+    }
+    if (!g_PowerupInDef)
+        return 0;
+    if (g_PowerupInAction) {
+        ParseAction(tokens, line, (char *)&g_PowerupDef);
+        return 0;
+    }
+    if (!_stricmp(word, "action")) {
+        param = tokens->token[1];
+        if (_stricmp(param, "pickup") && _stricmp(param, "respawn")) {
+            PowerupError("action", param, "Invalid for powerup");
+            return 0;
+        }
+        g_PowerupInAction = 1;
+        ParseAction(tokens, line, (char *)&g_PowerupDef);
+        g_PowerupLine = (int)CurrentAction();
+        if (!_stricmp(param, "pickup"))
+            g_PowerupDef.pickup = CurrentAction();
+        else
+            g_PowerupDef.respawn = CurrentAction();
+        return 0;
+    }
+    if (!_stricmp(word, "respawn_time")) {
+        g_PowerupDef.respawntime = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(word, "max_respawns")) {
+        FIELD(&g_PowerupDef, 0xb4, int) = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(word, "hp")) {
+        g_PowerupDef.health = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(word, "mana")) {
+        g_PowerupDef.mana = atoi(tokens->token[1]);
+        return 0;
+    }
+    if (!_stricmp(word, "weapon")) {
+        w = FindWeaponByName(tokens->token[1]);
+        if (w) {
+            g_PowerupDef.weapon = WeaponDefIndex(w);
+            return 0;
+        }
+        if (!_stricmp(tokens->token[1], "all")) {
+            g_PowerupDef.weapon = -1;
+            return 0;
+        }
+        PowerupError(word, tokens->token[1], "Weapon not found");
+        return 0;
+    }
+    if (!_stricmp(word, "allammo")) {
+        g_PowerupDef.unknown38 = 1;
+        return 0;
+    }
+    if (!_stricmp(word, "ammo")) {
+        cls = AmmoClass(tokens->token[1]);
+        if (cls) {
+            g_PowerupDef.ammo[cls - 3] = atoi(tokens->token[2]);
+            return 0;
+        }
+        PowerupError(word, tokens->token[1], "ammo class error");
+        return 0;
+    }
+    PowerupError(word, 0, "unrecognized token");
     return 0;
 }
 

@@ -130,7 +130,7 @@ void AskText(char *title, char *text, void (*fn)(char *name), int max); // 0x462
 void CmapRename(char *name);                                 // 0x4304e0 (control.cpp)
 void CmapShowWaypoint(VIEWPORT *v, OBJECT *way);             // 0x42aca0
 void SetTerrainFlag(int v);                                  // 0x46aca0 (main.cpp)
-void Unknown46acb0(VIEWPORT *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid, int a, int b, unsigned int flags); // 0x46acb0 (terrain.cpp): draws the map
+void DrawMap(VIEWPORT *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid, int a, int b, unsigned int flags); // 0x46acb0 (terrain.cpp): draws the map
 // briefing.cpp: the buttons of the page of the map
 void CmapBuildings(int up);                                  // 0x42fc80
 void CmapVehicles(int up);                                   // 0x42fcc0
@@ -448,7 +448,7 @@ void CmapMapPage(VIEWPORT *v)
     if (g_7cfeb8)
         flags |= 0x2000;
     SetTerrainFlag((int)g_CmapSel);
-    Unknown46acb0(v, g_PlayerState.player->pos.x + g_7cfe98, g_PlayerState.player->pos.y + g_7cfe9c,
+    DrawMap(v, g_PlayerState.player->pos.x + g_7cfe98, g_PlayerState.player->pos.y + g_7cfe9c,
         g_PlayerState.cmapzoom, 0x30, 200, 0x280, 0x290, g_CmapBuildings, 0, 1, flags);
     n = 0;
     for (i = 0; i < CMAP_BUTTONS; i++) {

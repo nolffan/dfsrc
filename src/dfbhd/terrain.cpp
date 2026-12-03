@@ -5,6 +5,7 @@
 // the file is ours.
 
 #define PARTICLE_API
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "world.h"
@@ -69,6 +70,20 @@ void DrawViewLine(MAPVIEW *view, int x1, int y1, int a1, int x2, int y2, int a2,
 void DrawMenuText(MAPVIEW *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52de40
 
 void DrawViewCircle(MAPVIEW *view, MAPCIRCLE *c);           // 0x52e0a0
+void DrawFrame(MAPVIEW *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
+void DrawDiamond(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e4e0
+void DrawOctagon(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e580
+void DrawTriangle(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e6c0
+void DrawPlus(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e730
+void DrawCross(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e780
+void DrawMapMark(MAPVIEW *v, OBJECT *obj, int shape, unsigned int flags, int color);
+void DrawMap(MAPVIEW *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid,
+             int unused, int big, unsigned int flags);
+void ViewPoint(MAPVIEW *view, int *x, int *y);               // 0x52ced0 (vshaders.cpp)
+void DrawViewLineB(MAPVIEW *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52cf50
+void ResetViewClip(MAPVIEW *view);                           // 0x52e250 (vshaders.cpp)
+void SetViewClip(MAPVIEW *view, int x0, int y0, int x1, int y1); // 0x52e290
+void DrawTextAt2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6c50
 
 void DrawGridLineX(MAPVIEW *v, int y1, int y2, int x, char *label);
 void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label);
@@ -112,6 +127,21 @@ int SpawnPointEffects(OBJECT *obj, MODEL *model, char *point, char *name); // 0x
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50 (glass.cpp)
 }
 extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_Waterb63374;                                    // 0xb63374, the height of the water (not defined yet)
+extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_PathObjects;                                // 0x71590c (items.cpp)
+extern OBJECT *g_ObjectsEnd;                                 // 0x715910
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_GameType;                                       // 0x9f21a4
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+extern struct MAPMARK g_MapMarks[510];                       // 0xd06924 (not defined yet)
+extern int g_ChatColor;                                      // 0x9f3668
+extern int g_TeamColor;                                      // 0x9f366c
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
 struct AMMODEF;
 extern AMMODEF *g_KzOrganicBlast;                            // 0xa0534c (weapon.cpp)
 #define g_DestroyList1 ((void *)g_KzOrganicBlast)
@@ -167,9 +197,249 @@ int g_MapScale;                                              // 0x95d60c
 char g_GridName[16];                                         // 0x95d61c
 GTexture *g_MapTexture;                                      // 0x95d614
 GMaterial *g_MapMaterial;                                    // 0x95d62c
+GMaterial *g_MapMaterial2;                                   // 0x95d618, the map of the permanent marks
 MAPPOINT g_MapPoints[1024];                                  // 0x95d630
 int g_NumMapPoints;                                          // 0x961630
 int g_TerrainFlag;                                           // 0x961634 (main.cpp SetTerrainFlag)
+int g_SelectedShape;                                         // 0x961638
+int g_MapIconSize;                                           // 0x95d610
+
+// A mark of the map that the command map adds (0x2c bytes, 510 at
+// 0xd06924): the number of its object (-1: none), its color, its shape and
+// its flags (2: it blinks).
+struct MAPMARK {
+    int obj;                                    // +0x00
+    char unknown04[0x1c - 0x04];
+    int color;                                  // +0x1c
+    unsigned char shape;                        // +0x20
+    unsigned char flags;                        // +0x21
+    char unknown22[0x2c - 0x22];
+};
+
+// 0x46acb0: the map in the view v from (x1, y1) to (x2, y2) about the
+// world point (x, z) at the zoom zoom: its texture, the grid with its names
+// (grid), the marks, the objects of the paths, the bases of the player, the
+// player and his flag, the zones and the flags of the games of the types
+// 3, 4, 7 and 8, the selected object; the north arrow (grid). big draws the
+// marks twice as large; flags (with 0x8000; else 0x1f) selects what is
+// drawn (see DrawMapMark).
+// near: ours is 200 bytes smaller (the tests of the blink of the selected
+// object are shared).
+void DrawMap(MAPVIEW *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid,
+             int unused, int big, unsigned int flags)
+{
+    int w;
+    int ax;
+    int ay;
+    int bx;
+    int by;
+    int cx;
+    int cy;
+    int dx;
+    int dy;
+    int scale;
+    int range;
+    float hw;
+    float hh;
+    float u;
+    float t;
+    unsigned int fl;
+    unsigned int f2;
+    int color;
+    int gx;
+    int gy;
+    int i;
+    int c;
+    int pos;
+    OBJECT *o;
+    OBJECT *prev;
+    MAPMARK *m;
+    char name[0x10];
+    float uv[4];
+    float rect[4];
+
+    w = v->unknown00;
+    ax = x1;
+    ay = y1;
+    bx = x2;
+    by = y2;
+    cx = x1;
+    cy = y1;
+    dx = x2;
+    dy = y2;
+    fl = flags;
+    if (!(flags & 0x8000))
+        fl = 0x1f;
+    g_NumMapPoints = 0;
+    ViewPoint(v, &ax, &ay);
+    ViewPoint(v, &bx, &by);
+    ViewPoint(v, &cx, &cy);
+    ViewPoint(v, &dx, &dy);
+    scale = (zoom << 10) / w;
+    range = ((dx - cx >> 1) + 1) * scale;
+    hw = (float)(dx - cx) * (float)scale * 7.4505806e-09f;
+    hh = (float)(dy - cy) * (float)scale * 7.4505806e-09f;
+    Ghw_SelectMaterial(g_PlayerState.cmapperm ? g_MapMaterial2 : g_MapMaterial, 0x300000);
+    Ghw_SetColor(GColor(0xff7f7f7f));
+    u = (float)(x & 0x3ffffff) * 1.4901161e-08f;
+    t = (float)(-z & 0x3ffffff) * 1.4901161e-08f;
+    uv[0] = u - hw;
+    uv[1] = t - hh;
+    uv[2] = u + hw;
+    uv[3] = t + hh;
+    rect[0] = (float)cx;
+    rect[1] = (float)cy;
+    rect[2] = (float)dx;
+    rect[3] = (float)dy;
+    Ghw_DrawRect(uv, rect);
+    SetViewClip(v, cx, cy, dx, dy);
+    g_WorldX0 = x;
+    g_WorldZ0 = z;
+    g_MapZ0 = dy + cy >> 1;
+    g_MapX0 = dx + cx >> 1;
+    g_MapIconSize = w * 5 / 1024;
+    if (big)
+        g_MapIconSize <<= 1;
+    g_MapScale = scale;
+    g_MapRange = range;
+    if (grid) {
+        gx = (g_PlayerState.player->pos.x >> 16) / 100;
+        gy = (g_PlayerState.player->pos.y >> 16) / 100;
+        pos = (gx * 5 - 120) * 0x140000;
+        for (i = gx - 14; i - gx - 10 < 0x18; i++) {
+            c = i;
+            WRAP(c, 0x2be);
+            if (c < 26)
+                sprintf(name, "%c", c + 'A');
+            else
+                sprintf(name, "%c%c", c / 26 + '@', c % 26 + 'A');
+            DrawGridLineX(v, cy, dy, pos, name);
+            pos += 0x640000;
+        }
+        pos = (gy * 5 - 100) * 0x140000;
+        for (i = 40; i; i--) {
+            c = pos;
+            WRAP(c, 0x27100000);
+            c = 10 - c / 0x640000;
+            WRAP(c, 100);
+            sprintf(name, "%d", c);
+            DrawGridLineZ(v, cx, dx, pos, name);
+            pos += 0x640000;
+        }
+    }
+    for (m = g_MapMarks; m < g_MapMarks + 510; m++) {
+        if (m->obj == -1)
+            continue;
+        if (!(m->flags & 2)) {
+            color = m->color;
+            f2 = fl;
+        } else {
+            if (!(g_Time7c72c8 & 0x10))
+                continue;
+            color = 0xffffff00;
+            f2 = fl | 0x100;
+        }
+        DrawMapMark(v, &g_Objects[m->obj], m->shape, f2, color);
+    }
+    o = g_PathObjects;
+    for (i = 0; i < g_NumPathObjects; i++, o++) {
+        if (o->used && FIELD(o, 0xe6, short) && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+            DrawMapMark(v, o, FIELD(o, 0xe6, short), fl, 0);
+    }
+    if (fl & 8) {
+        for (i = 0; i < g_PlayerState.unknown23c; i++) {
+            o = g_PlayerState.objects[i];
+            if (o && o->def) {
+                if (!(o->def->flags & 0x8000)) {
+                    if (&g_PlayerState.objects[i] > &g_PlayerState.objects[0] && g_GameType == 2)
+                        DrawMapLine(v, (MAPAREA *)o, (MAPAREA *)prev, fl);
+                } else if (o->health > 0) {
+                    switch (o->side) {
+                    case 0:
+                        color = 0xff00ff00;
+                        break;
+                    case 1:
+                        color = 0xff00afff;
+                        break;
+                    case 2:
+                        color = 0xffff0000;
+                        break;
+                    case 3:
+                        color = 0xffffff00;
+                        break;
+                    case 4:
+                        color = 0xffff027f;
+                        break;
+                    default:
+                        color = 0xffff8000;
+                        break;
+                    }
+                    if (o == (OBJECT *)g_PlayerState.unknown240) {
+                        if (g_Time7c72c8 & 0x10)
+                            DrawMapMark(v, o, 6, fl | 0x100, color);
+                    } else
+                        DrawMapMark(v, o, 6, fl | 0x100, color);
+                }
+            }
+            prev = o;
+        }
+    }
+    o = g_ObjectsEnd;
+    for (i = 128; i; i--, o++) {
+        if (o->used && FIELD(o, 0xe6, short) && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+            DrawMapMark(v, o, FIELD(o, 0xe6, short), fl, 0);
+    }
+    DrawMapMark(v, g_PlayerState.player, 5, fl, 0);
+    if (g_PlayerState.player && (o = FIELD(g_PlayerState.player, 0x174, OBJECT *)) != 0 && o->def) {
+        c = o->def->kind;
+        if (c == 0xfff)
+            color = 0xff00ff00;
+        else if (c == 0xffd)
+            color = 0xffff0000;
+        else if (c == 0xffb)
+            color = 0xff00afff;
+        else
+            goto modes;
+        DrawMapMark(v, g_PlayerState.player, 8, fl | 0x100, color);
+    }
+modes:
+    if (g_Multiplayer) {
+        switch (g_GameType) {
+        case 3:
+        case 4:
+            o = g_PathObjects;
+            for (i = 0; i < g_NumPathObjects; i++, o++)
+                if (o->used && o->def->kind == 0x1776)
+                    DrawMapArea(v, (MAPAREA *)o);
+            break;
+        case 7:
+        case 8:
+            o = g_ObjectsB;
+            for (i = 0; i < g_NumObjectsB; i++, o++) {
+                if (!o->used || (o->flags & 2))
+                    continue;
+                c = o->def->kind;
+                if (c == 0x1002 || c == 0x1004 || c == 0x1006 || c == 0x1007) {
+                    if (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10))
+                        DrawMapMark(v, o, 1, fl, 0);
+                } else if ((c == 0xffb || c == 0xffd || c == 0xfff)
+                           && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+                    DrawMapMark(v, o, 8, fl, 0);
+            }
+            break;
+        }
+    }
+    if ((fl & 0x4000) && g_TerrainFlag
+        && (!(((OBJECT *)g_TerrainFlag)->flags & 1) || ((OBJECT *)g_TerrainFlag)->side == g_PlayerState.player->side))
+        DrawMapMark(v, (OBJECT *)g_TerrainFlag, g_SelectedShape, fl, 0);
+    ResetViewClip(v);
+    if (grid) {
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x32, y1 + 0x46, 0, g_TextColor);
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x28, y1 + 0x28, 0, g_TextColor);
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x3c, y1 + 0x28, 0, g_TextColor);
+        DrawTextAt2(&g_SmallFont, x2 - 0x46, y1 + 0x14, "N", g_TextColor, 1);
+    }
+}
 
 // 0x46b5c0: the line of the grid of the map at the world x (from y1 to
 // y2 in the view), and the label of the next line (50 m on) at its top.
@@ -297,6 +567,186 @@ int NearestMapPoint(int x, int y)
         }
     }
     return id;
+}
+
+// 0x46b9c0: the mark of obj on the map in the view v (shape: 1..8, a
+// circle, a diamond, a plus, an arrow, a frame, a ring and a cross, a
+// triangle) in the color of its side (unless the flag 0x100), with a dark
+// edge (the flag 0x1000 draws it) and its name (0x20). The flags select
+// the kinds of objects that are shown (1 static things, 2 vehicles, 8
+// buildings and guns, 0x10 flags, 4 the players). The point goes into the
+// list of the points of the map. The selected object (g_TerrainFlag)
+// blinks with the flag 0x4000.
+// near: our compiler joins the tests of the kinds that test the same flag.
+void DrawMapMark(MAPVIEW *v, OBJECT *obj, int shape, unsigned int flags, int color)
+{
+    int s;
+    int kind;
+    int dx;
+    int dy;
+    int mx;
+    int my;
+    int i;
+    int x;
+    int y;
+    int c;
+    int named;
+    int sn;
+    int cs;
+    MAPCIRCLE circle;
+
+    s = shape;
+    if (!obj)
+        return;
+    if (obj == (OBJECT *)g_PlayerState.unknown240 && !(g_Time7c72c8 & 0x10))
+        return;
+    if (!obj->def)
+        return;
+    kind = obj->def->category;
+    if (kind == 5 && !(flags & 1))
+        return;
+    if (kind == 2 && !(flags & 1))
+        return;
+    if (kind == 1 && !(flags & 2))
+        return;
+    if (kind == 7 && !(flags & 8))
+        return;
+    kind = obj->def->kind;
+    if (kind == 0x1775 && !(flags & 8))
+        return;
+    if (kind == 0x178a && !(flags & 8))
+        return;
+    if (kind == 0x178b && !(flags & 8))
+        return;
+    if (kind == 0x178c && !(flags & 8))
+        return;
+    if (kind == 0x17c9 && !(flags & 8))
+        return;
+    if (kind == 0x17cc && !(flags & 8))
+        return;
+    if (kind == 0x17cd && !(flags & 8))
+        return;
+    if (kind == 0xffb && !(flags & 0x10))
+        return;
+    if (kind == 0xffd && !(flags & 0x10))
+        return;
+    if (kind == 0xfff && !(flags & 0x10))
+        return;
+    if ((int)(obj - g_Objects) < 256 && !(flags & 4))
+        return;
+    if (obj == (OBJECT *)g_TerrainFlag)
+        g_SelectedShape = shape;
+    if (!(flags & 0x100)) {
+        if (obj->def->category == 3) {
+            if (obj->side == g_PlayerState.player->side) {
+                if (obj == g_PlayerState.player)
+                    color = 0xffff8000;
+                else
+                    color = g_ChatColor;
+            } else
+                color = g_ReportColor2;
+        } else {
+            switch (obj->side) {
+            case 0:
+                color = g_ChatColor;
+                break;
+            case 1:
+                color = g_TeamColor;
+                break;
+            case 2:
+                color = g_ReportColor2;
+                break;
+            case 3:
+                color = 0xffffff00;
+                break;
+            case 4:
+                color = 0xffff027f;
+                break;
+            }
+        }
+    }
+    dx = obj->pos.x - g_WorldX0;
+    dy = obj->pos.y - g_WorldZ0;
+    if (abs(dx) > (g_MapRange >> 2) + g_MapRange || abs(dy) > g_MapRange)
+        return;
+    my = g_MapZ0 - (FixedDiv(dy, g_MapScale) >> 16);
+    mx = (FixedDiv(dx, g_MapScale) >> 16) + g_MapX0;
+    if (mx < v->left - 0x28 || mx > v->right + 8 || my < v->top - 8 || my > v->bottom + 8)
+        return;
+    if (g_NumMapPoints < 1024) {
+        g_MapPoints[g_NumMapPoints].x = mx;
+        g_MapPoints[g_NumMapPoints].y = my;
+        g_MapPoints[g_NumMapPoints].unknown08 = shape;
+        g_MapPoints[g_NumMapPoints].id = (int)obj;
+        g_NumMapPoints++;
+    }
+    i = 4;
+    if (flags & 0x1000)
+        i = 0;
+    s--;
+    named = flags & 0x20;
+    for (; i <= 4; i++) {
+        x = mx;
+        y = my;
+        if (i < 4) {
+            if (i == 0)
+                y = my - 1;
+            else if (i == 1)
+                x = mx + 1;
+            else if (i == 2)
+                y = my + 1;
+            else if (i == 3)
+                x = mx - 1;
+            if (obj == (OBJECT *)g_TerrainFlag && (flags & 0x4000) && ((g_Time7c72c8 + 8) & 0x20))
+                c = color >> 1 & 0x7f7f7f;
+            else
+                c = 0x10101;
+        } else {
+            c = color;
+            if (obj == (OBJECT *)g_TerrainFlag && (flags & 0x4000) && ((g_Time7c72c8 + 8) & 0x20))
+                c = color | 0x808080;
+        }
+        switch (s) {
+        case 0:
+            DrawOctagon(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 1:
+            DrawOctagon(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 2:
+            DrawDiamond(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 3:
+            DrawPlus(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 4:
+            if (!(obj->flags & 4)) {
+                DrawOctagon(v, x, y, 0, g_MapIconSize, c);
+                SinCos2(obj->yaw, &sn, &cs);
+                DrawViewLine(v, x, y, 0, (g_MapIconSize * cs >> 21) + x, y - (g_MapIconSize * sn >> 21), 0, c);
+            } else
+                DrawCross(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 5:
+            DrawFrame(v, x - g_MapIconSize, y - g_MapIconSize, g_MapIconSize + x, g_MapIconSize + y, 0, c);
+            break;
+        case 6:
+            circle.x = x;
+            circle.y = y;
+            circle.unknown08 = 0;
+            circle.radius = g_MapIconSize;
+            circle.color = c;
+            circle.unknown14 = 0;
+            DrawViewCircle(v, &circle);
+            DrawCross(v, x, y, 0, g_MapIconSize, c);
+            break;
+        case 7:
+            DrawTriangle(v, x, y, 0, g_MapIconSize, c);
+            break;
+        }
+        if (named && FIELD(obj, 0xc8, char))
+            DrawMenuText(v, g_MapIconSize + x, y, 0, &FIELD(obj, 0xc8, char), &g_SmallFont, c, 0);
+    }
 }
 
 // 0x46c050: the name of the square of the grid of the map at the world
@@ -552,6 +1002,158 @@ void DeathEffectUpdate(OBJECT *obj, int event, int arg)
         obj->func224 = 0;
         FIELD(obj, 0x228, int) = 0;
     }
+}
+
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
+// The matrix of the place of obj, scaled by OBJECT+0x12c or else by
+// OBJDEF+0x184.
+inline void ObjectPlaceMatrix(MATRIX *m, OBJECT *obj)
+{
+    if (obj->unknown12c)
+        PlaceMatrixEx(m, &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(m, &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(m, &obj->place);
+}
+
+// The length of (x, y) (16.16), rounded by the FPU.
+inline int FixedLength2(int x, int y)
+{
+    int l = FixedMul(x, x) + FixedMul(y, y);
+
+    __asm {
+        fild l
+        fsqrt
+        fistp l
+    }
+    return l;
+}
+
+// 0x46c780: a part of an object that falls (a tree, a pole): it turns
+// (OBJECT+0x1da: the flag 0xf0 turns it the other way, 2 stops the pitch)
+// and moves with its speed to the ground, where it bounces once. Its
+// length is the sum of the heights of its parts from +0x1db that are not
+// gone. When its top hits the ground, it lies on the ground: its death
+// effect (OBJDEF+0x2c4) starts along it and its update becomes
+// DeathEffectUpdate.
+// near: stack slots (retail keeps len in the slot of obj) and registers.
+void PartUpdate(OBJECT *obj)
+{
+    int len;
+    int landed;
+    int i;
+    int g;
+    int z;
+    int dx;
+    int dy;
+    int dz;
+    int l;
+    int fall;
+    VECTOR tip;
+    MATRIX m;
+
+    landed = 0;
+    len = 0;
+    for (i = FIELD(obj, 0x1db, unsigned char); i < FIELD(obj->def, 0xcc, char); i++)
+        if (!(obj->partmask & (1 << i)))
+            len += FIELD(&obj->model->mesh->parts[i], 0x54, int) - FIELD(&obj->model->mesh->parts[i], 0x50, int);
+    if (FIELD(obj, 0x1da, char) & 0xf0)
+        obj->yaw -= 0x1000000;
+    else
+        obj->yaw += 0x1000000;
+    if (!(FIELD(obj, 0x1da, char) & 2)) {
+        if ((unsigned int)obj->pitch > 0x40000000)
+            FIELD(obj, 0x1dc, int) -= 0x1000000;
+        else
+            FIELD(obj, 0x1dc, int) += 0x1000000;
+        obj->pitch = FIELD(obj, 0x1e0, int) + FIELD(obj, 0x1dc, int) + obj->pitch;
+    }
+    if (FIELD(obj, 0x1da, char) & 3) {
+        obj->vel.x >>= 1;
+        obj->vel.y >>= 1;
+        if (obj->vel.z < 0)
+            obj->vel.z = 0;
+    }
+    g = GroundHeight(obj->pos.x, obj->pos.y) + 0x4000;
+    z = obj->pos.z + obj->vel.z;
+    if (z > g && obj->vel.z) {
+        obj->pos.x += obj->vel.x;
+        obj->pos.y += obj->vel.y;
+        obj->pos.z = z;
+        obj->vel.z -= 0x8000;
+    } else {
+        if (!FIELD(obj, 0x125, char)) {
+            obj->vel.x >>= 2;
+            obj->vel.y >>= 2;
+            obj->vel.z = -obj->vel.z >> 3;
+            FIELD(obj, 0x125, char) = 1;
+        }
+        landed = 1;
+        obj->pos.z = g;
+        if (!(FIELD(obj, 0x1da, char) & 1))
+            SpawnNamedEffect(0, 0, obj->pos.x, obj->pos.y, g, obj->def->effect);
+    }
+    ObjectPlaceMatrix(&m, obj);
+    tip.x = 0;
+    tip.y = 0;
+    tip.z = len;
+    TransformPoint(&m, &tip, &tip);
+    g = GroundHeight(tip.x, tip.y) + 0x4000;
+    if (tip.z < g) {
+        SpawnNamedEffect(0, 0, tip.x, tip.y, g, obj->def->effect);
+        if (landed) {
+            dx = tip.x - obj->pos.x;
+            dy = tip.y - obj->pos.y;
+            dz = g - obj->pos.z;
+            l = FixedLength2(dx, dy);
+            obj->pitch = 0x40000000 - (int)(atan2((double)dz, (double)(l << 8)) * RAD2ANGLE);
+            obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+            ObjectPlaceMatrix(&m, obj);
+            tip.x = 0;
+            tip.y = 0;
+            tip.z = len;
+            TransformPoint(&m, &tip, &tip);
+        }
+        fall = 1;
+        FIELD(obj, 0x1dc, int) = 0;
+        if (!FIELD(obj, 0x125, char)) {
+            if (!landed) {
+                obj->vel.x >>= 1;
+                obj->vel.y >>= 1;
+                obj->vel.z = -obj->vel.z >> 3;
+                FIELD(obj, 0x1e0, int) = -FixedMul(FIELD(obj, 0x1e0, int), 0x3333);
+                FIELD(obj, 0x125, char)++;
+                fall = 0;
+                goto flags;
+            }
+        } else if (!landed)
+            goto flags;
+        dx = tip.x - obj->pos.x;
+        dy = tip.y - obj->pos.y;
+        dz = g - obj->pos.z;
+        l = FixedLength2(dx, dy);
+        obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+        obj->pitch = 0x40000000 - (int)(atan2((double)dz, (double)(l << 8)) * RAD2ANGLE);
+        FIELD(obj, 0x1dc, int) = len;
+        len >>= 1;
+        FIELD(obj, 0x1e0, int) = len;
+        ObjectPlaceMatrix(&m, obj);
+        for (; len > 0; len -= 0x40000) {
+            tip.x = 0;
+            tip.y = 0;
+            tip.z = len;
+            TransformPoint(&m, &tip, &tip);
+            SpawnNamedEffect(obj, 0, tip.x, tip.y, tip.z, obj->def->effect);
+        }
+        FIELD(obj, 0x228, int) = 0;
+        obj->func224 = DeathEffectUpdate;
+        return;
+    }
+    fall = 0;
+flags:
+    FIELD(obj, 0x1da, char) = fall * 2 + landed | FIELD(obj, 0x1da, char) & 0xfc;
 }
 
 // 0x46cc40: obj rests on the object that carries it (OBJECT+0x13c): it
@@ -988,6 +1590,150 @@ void GullFly(OBJECT *obj)
         if (obj->unknown18c < 0)
             obj->unknown18c += step;
     }
+}
+
+// The speed of obj (OBJECT+0x160) goes to want by OBJDEF+0x790; its motion
+// in x and y follows its yaw.
+inline void PengSpeed(OBJECT *obj, int want)
+{
+    int cur;
+    int step;
+    int d;
+    int sn;
+    int cs;
+
+    cur = obj->speed;
+    if (cur != want) {
+        step = FIELD(obj->def, 0x790, int);
+        d = want - cur;
+        if (abs(d) < step)
+            obj->speed = want;
+        else {
+            if (d > 0)
+                cur += step;
+            else
+                cur -= step;
+            obj->speed = cur;
+        }
+    }
+    if (obj->speed) {
+        SinCos(obj->yaw, &sn, &cs);
+        obj->motion[0] = FixedMul22(obj->speed, cs) >> 6;
+        obj->motion[1] = FixedMul22(obj->speed, sn) >> 6;
+    } else {
+        obj->motion[0] = 0;
+        obj->motion[1] = 0;
+    }
+}
+
+// obj turns to its target yaw by OBJDEF+0x794 degrees; +0x174 is the turn
+// of this frame.
+inline void PengTurn(OBJECT *obj)
+{
+    int s;
+    int yaw;
+    int t;
+    int d;
+
+    s = FIELD(obj->def, 0x794, int);
+    FIELD(obj, 0x174, int) = 0;
+    yaw = obj->yaw;
+    if (yaw != obj->wantyaw) {
+        t = FIELD(obj->def, 0x794, int);
+        d = (obj->wantyaw - yaw) >> 16;
+        if (abs(d) < t)
+            obj->yaw = obj->wantyaw;
+        else {
+            if (d <= 0) {
+                obj->yaw = yaw - (t << 16);
+                t = -t;
+            } else
+                obj->yaw = (t << 16) + yaw;
+            FIELD(obj, 0x174, int) = t << 16;
+        }
+    }
+    FIELD(obj->def, 0x794, int) = s;
+}
+
+// 0x46d950: the move of a penguin ("peng") in its state (OBJECT+0x19c): 0
+// it walks, 1 it jumps (up by +0x198, down to the water 0xb63374), 2 it
+// runs on its belly, 3 it slides down to the ground, 4 it stands up. It
+// rocks from side to side (+0x18c, +0x190, +0x194: the phases). Dead, it
+// falls on its side.
+// near: registers.
+void PengMove(OBJECT *obj)
+{
+    unsigned int u;
+    int z;
+    int g;
+
+    if (obj->flags & 4) {
+        FIELD(obj, 0x18c, int) = 0;
+        FIELD(obj, 0x190, int) = 0;
+        FIELD(obj, 0x194, int) = 0;
+        if ((unsigned int)obj->roll < 0x40000000)
+            obj->roll += 0x3000000;
+        return;
+    }
+    if (obj->state == 0) {
+        PengSpeed(obj, 0x8000);
+        obj->pos.y += obj->motion[1];
+        obj->pos.x += obj->motion[0];
+        PengTurn(obj);
+        obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y) + 0x1000;
+        FIELD(obj, 0x18c, int) += 0x40000;
+        FIELD(obj, 0x190, int) += (obj->speed + 0x4000) * 16;
+        FIELD(obj, 0x194, int) += 0x60000;
+        obj->pitch = 0;
+    } else if (obj->state == 1) {
+        obj->speed = 0x24000;
+        PengSpeed(obj, 0x24000);
+        z = obj->pos.z + obj->counter;
+        obj->pos.x += obj->motion[0];
+        obj->counter -= 0xa7;
+        obj->pos.y += obj->motion[1];
+        obj->pos.z = z;
+        if (z <= g_Waterb63374 - 0x1000)
+            obj->counter = 0;
+        obj->pitch -= 0x2000000;
+    } else if (obj->state == 2) {
+        PengSpeed(obj, 0x24000);
+        obj->pos.y += obj->motion[1];
+        obj->pos.x += obj->motion[0];
+        PengTurn(obj);
+        FIELD(obj, 0x18c, int) += obj->speed * 4 + 0x40000;
+        FIELD(obj, 0x190, int) += obj->speed * 8 + 0x40000;
+        FIELD(obj, 0x194, int) = 0;
+        obj->pitch = 0xc8000000;
+    } else if (obj->state == 3) {
+        obj->speed = 0x30000;
+        PengSpeed(obj, 0x30000);
+        obj->pos.x += obj->motion[0];
+        obj->pos.y += obj->motion[1];
+        obj->pos.z += obj->counter;
+        obj->counter -= 0xa7;
+        g = GroundHeight(obj->pos.x, obj->pos.y);
+        if (obj->pos.z <= g) {
+            if (obj->counter < 0)
+                obj->counter = 0;
+            obj->pos.z = g;
+        }
+        obj->pitch = 0xe0000000;
+    } else if (obj->state == 4) {
+        PengSpeed(obj, 0x8000);
+        obj->pos.x += obj->motion[0];
+        obj->pos.y += obj->motion[1];
+        obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y) + 0x2000;
+        if (obj->speed <= 0x8000 && obj->pitch < 0)
+            obj->pitch += 0xc000000;
+        if (obj->pitch > 0)
+            obj->pitch = 0;
+    }
+    u = FIELD(obj, 0x190, int) - 0x400000 & 0x1ff0000;
+    if (u > 0x1000000)
+        obj->roll = (0x1800000 - u) * -8;
+    else
+        obj->roll = (u - 0x800000) * -8;
 }
 
 // 0x46df40: the move of a boat ("prnh"): it rocks (OBJECT+0x18c, +0x190);

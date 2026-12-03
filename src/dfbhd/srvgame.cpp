@@ -133,7 +133,7 @@ struct SVRSHOT {
 };
 extern "C" {
 OBJECT *GetRounds(void);                                 // 0x48e210 (rounds.cpp)
-int Unknown48e2c0(SVRSHOT *req);                             // 0x48e2c0 (rounds.cpp)
+int FireShot(SVRSHOT *req);                             // 0x48e2c0 (rounds.cpp)
 }
 
 // The .bss 0x9dade8..0x9ddcc4 (after that of script.cpp, before that of
@@ -1212,7 +1212,7 @@ int RecordShot(SHOTARGS *a)
     req.unknown20 = a->unknown24;
     req.unknown24 = a->unknown28;
     req.d = a->unknown2c;
-    round = &rounds[Unknown48e2c0(&req)];
+    round = &rounds[FireShot(&req)];
     if (!obj)
         rec->obj = 0;
     else

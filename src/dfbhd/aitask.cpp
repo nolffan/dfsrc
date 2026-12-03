@@ -24,7 +24,7 @@ void MoveState(OBJECT *obj, int *state);                     // 0x475f60
 int Visible(OBJECT *obj, int a, AINODE *node, VECTOR *pos, int b); // 0x4c3e30
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void SetSoldierGoal(OBJECT *obj, VECTOR *pos);                       // 0x484f90
-int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
+extern "C++" int FindPath(OBJECT *obj, VECTOR *pos, int a, int b, unsigned short node); // 0x476d00
 void DrawHudArrow(VECTOR *from, VECTOR *to, int color, int a);   // 0x501a60
 void DrawHudCircle(VECTOR *pos, int radius, int color, int a);  // 0x501c80
 void UpdateTeam(CAITeam *team);                              // 0x40d2f0

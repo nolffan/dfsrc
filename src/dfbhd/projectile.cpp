@@ -37,7 +37,7 @@ void RoundUpdate(OBJECT *obj);
 void FireCharges(OBJECT *owner);
 void RemoveSatchels(OBJECT *owner);
 TRACK *TrackObject(OBJECT *obj, TRACK *t, int arg);          // 0x4941d0 (glass.cpp)
-int Unknown48e2c0(struct ROUNDREQ *req);                     // 0x48e2c0 (rounds.cpp)
+int FireShot(struct ROUNDREQ *req);                     // 0x48e2c0 (rounds.cpp)
 void FreeObject(OBJECT *obj);                                // 0x4418b0
 void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
 int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
@@ -93,7 +93,7 @@ inline void SatchelBlast(OBJECT *obj)
     r.unknown20 = 0;
     r.unknown24 = 0;
     r.d = 0;
-    Unknown48e2c0(&r);
+    FireShot(&r);
     imp.unknown00 = 0;
     imp.unknown04 = 0;
     imp.pos = obj->pos;
@@ -119,7 +119,7 @@ inline void ChargeRound(OBJECT *obj, AMMODEF *def, int id)
     r.unknown20 = 0;
     r.unknown24 = 0;
     r.d = 0;
-    Unknown48e2c0(&r);
+    FireShot(&r);
 }
 
 // The blast of a claymore at obj: its two rounds and its effect.

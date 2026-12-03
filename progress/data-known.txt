@@ -447,7 +447,6 @@ dfbhd.exe	retail	Image Fade
 dfbhd.exe	retail	Imposter!!!: Player:%s
 dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
-dfbhd.exe	retail	Invalid for powerup
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
 dfbhd.exe	retail	LABEL_ACCESSORIES
 dfbhd.exe	retail	LABEL_GRENADE
@@ -587,7 +586,6 @@ dfbhd.exe	retail	Relative
 dfbhd.exe	retail	Remove some object types and re-export
 dfbhd.exe	retail	Robot #%ld
 dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
-dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
@@ -714,7 +712,6 @@ dfbhd.exe	retail	STROVER_RULES_SD
 dfbhd.exe	retail	STROVER_RULES_TDM
 dfbhd.exe	retail	STROVER_RULES_TKOTH
 dfbhd.exe	retail	STROVER_SERVERNAME
-dfbhd.exe	retail	STROVER_SLOT
 dfbhd.exe	retail	STROVER_STATVAR%02ld
 dfbhd.exe	retail	STROVER_STATVAREXP%02ld
 dfbhd.exe	retail	STROVER_UPTIME
@@ -845,7 +842,6 @@ dfbhd.exe	retail	WEAPON_SLOW
 dfbhd.exe	retail	WEAPON_TURRET
 dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
-dfbhd.exe	retail	Weapon not found
 dfbhd.exe	retail	Windowed
 dfbhd.exe	retail	YELLOW
 dfbhd.exe	retail	Yellow
@@ -857,11 +853,9 @@ dfbhd.exe	retail	ai_launch
 dfbhd.exe	retail	ai_launcheffect
 dfbhd.exe	retail	aim_skill
 dfbhd.exe	retail	alert
-dfbhd.exe	retail	allammo
 dfbhd.exe	retail	alphafadetime
 dfbhd.exe	retail	am/pm
 dfbhd.exe	retail	ambient_rgb
-dfbhd.exe	retail	ammo class error
 dfbhd.exe	retail	ammo.def
 dfbhd.exe	retail	ammo_advancedrocket
 dfbhd.exe	retail	ammo_closeattack
@@ -923,8 +917,6 @@ dfbhd.exe	retail	debug
 dfbhd.exe	retail	decoration
 dfbhd.exe	retail	default_aip
 dfbhd.exe	retail	default_state
-dfbhd.exe	retail	definition missing end
-dfbhd.exe	retail	definition missing start
 dfbhd.exe	retail	destroy_timing
 dfbhd.exe	retail	dfvgame.lwf
 dfbhd.exe	retail	disk_function
@@ -1036,8 +1028,6 @@ dfbhd.exe	retail	light_impact
 dfbhd.exe	retail	light_move
 dfbhd.exe	retail	lightning_rgb
 dfbhd.exe	retail	load failed
-dfbhd.exe	retail	loaded
-dfbhd.exe	retail	loaded action
 dfbhd.exe	retail	loadout_menu_icon
 dfbhd.exe	retail	mapcoords
 dfbhd.exe	retail	marker
@@ -1046,7 +1036,6 @@ dfbhd.exe	retail	max_angle
 dfbhd.exe	retail	max_attack_dist
 dfbhd.exe	retail	max_chase_dist
 dfbhd.exe	retail	max_engagement_dist
-dfbhd.exe	retail	max_respawns
 dfbhd.exe	retail	mcia0HC
 dfbhd.exe	retail	medmssn.bin
 dfbhd.exe	retail	metal
@@ -1098,13 +1087,10 @@ dfbhd.exe	retail	patrol_climb
 dfbhd.exe	retail	patrol_speed
 dfbhd.exe	retail	person
 dfbhd.exe	retail	phrase_set
-dfbhd.exe	retail	pickup
 dfbhd.exe	retail	pinedeb
 dfbhd.exe	retail	player
 dfbhd.exe	retail	player #: %ld
 dfbhd.exe	retail	player %s bad addround owner NPdcb: %i, addrounddcb: %i
-dfbhd.exe	retail	player_initPlayer: not using net weapon slots
-dfbhd.exe	retail	player_initplayer: loading all weapons for dev
 dfbhd.exe	retail	powerup.def
 dfbhd.exe	retail	powerupdef
 dfbhd.exe	retail	prgtp}F
@@ -1139,8 +1125,6 @@ dfbhd.exe	retail	react_time
 dfbhd.exe	retail	redefining the effect
 dfbhd.exe	retail	render_function
 dfbhd.exe	retail	renderfov
-dfbhd.exe	retail	respawn
-dfbhd.exe	retail	respawn_time
 dfbhd.exe	retail	result
 dfbhd.exe	retail	reverb
 dfbhd.exe	retail	roomtkpos
@@ -1234,7 +1218,6 @@ dfbhd.exe	retail	unknown round
 dfbhd.exe	retail	unrecognized ammo class
 dfbhd.exe	retail	unrecognized character type
 dfbhd.exe	retail	unrecognized flag
-dfbhd.exe	retail	unrecognized token
 dfbhd.exe	retail	ups_pfx
 dfbhd.exe	retail	use_waypoint_z
 dfbhd.exe	retail	useownmove
@@ -1264,4 +1247,6 @@ dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	eertp?R
+dfbhd.exe	ours	crngp'F
+dfbhd.exe	ours	crngp'F
+dfbhd.exe	ours	rcrtp'F

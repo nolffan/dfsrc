@@ -149,7 +149,7 @@ void PrnhThink(OBJECT *obj);
 void GenericInit(OBJECT *obj);
 
 // Functions of other objects in the table.
-void Org1Hit(OBJECT *obj, int event, int arg);               // 0x4809f0
+extern "C" void SoldierStart(OBJECT *obj, int event, int arg);               // 0x4809f0
 extern "C" void TargetPlace(OBJECT *obj, int event, int arg);            // 0x480410
 void ObjectHit(OBJECT *obj, int event, int arg);             // 0x481330
 extern "C" void PlayerInit(OBJECT *obj, int event, int arg);             // 0x480eb0
@@ -181,8 +181,8 @@ OBJTYPE g_ObjTypes[] = {
     { "bld2",   { F(Bld2Update), 0, 0, 0 } },
     { "cran",   { F(CraneUpdate), 0, 0, 0 } },
     { "loco",   { F(LocoUpdate), 0, 0, 0 } },
-    { "org0",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
-    { "org1",   { F(OrgUpdate), Org1Hit, TargetPlace, ObjectHit } },
+    { "org0",   { F(OrgUpdate), SoldierStart, TargetPlace, ObjectHit } },
+    { "org1",   { F(OrgUpdate), SoldierStart, TargetPlace, ObjectHit } },
     { "plyr",   { F(PlayerUpdate), PlayerInit, TargetPlace, PlayerKill } },
     { "brrl",   { F(BarrelUpdate), 0, 0, 0 } },
     { "schg",   { F(ChargeUpdate), 0, 0, 0 } },

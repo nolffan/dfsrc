@@ -62,7 +62,15 @@ void GetModelFns(int tag, MODELDRAWFN *draw, MODELDRAWFN *before);
 MODELMATRIXFN2 GetMatrixFn(int tag);
 void InitBfstMatrix(void);
 void InitOrgMatrix(void);
+int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir); // 0x526550 (render.cpp)
+void VecToD3D(struct FVEC3 *out, VECTOR *v);                 // 0x55d5d0 (fixmath.cpp: a D3DVECTOR)
+void FTranslation(FMATRIX *m, float x, float y, float z);    // 0x55d680 (fixmath.cpp)
+void FRotationX(FMATRIX *m, float a);                        // 0x55d6c0 (fixmath.cpp)
+void FRotationY(FMATRIX *m, float a);                        // 0x55d700 (fixmath.cpp)
+void FRotationZ(FMATRIX *m, float a);                        // 0x55d740 (fixmath.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 }
+extern int g_Frame;                                          // 0x9f374c
 
 extern OBJECT *g_SpeechObj2;                                 // 0x9dadd0 (script.cpp)
 #define g_9dadd0 g_SpeechObj2
@@ -344,6 +352,127 @@ MATRIX *TreeMatrices(MODEL *model, OBJECT *obj)
     for (i = 1; i < FIELD(model, 0x48, int); i++)
         g_PartMatrices[i] = g_PartMatrices[0];
     return g_PartMatrices;
+}
+
+// A vector of floats (D3DVECTOR).
+struct FVEC3 {
+    float x, y, z;
+};
+
+// 0x48d2b0 ("tree"): the draw of a tree: the matrix of the object in all
+// the parts (the parts that are gone are not drawn); in the wind at the
+// place of the tree (FindRenderItemAxis: its strength and direction), the
+// part 1 turns about the pivot of the first part (+0x64 of the parts of
+// the model, floats) with five waves of the frame and the place, and it
+// moves with the wind.
+// near: retail keeps the sine in the slot of obj; the order of the waves.
+void DrawTree(GMODEL *model, int unused, OBJECT *obj)
+{
+    int i;
+    int phase;
+    int a;
+    int b;
+    int c;
+    int d;
+    int e;
+    int lim1;
+    int lim2;
+    int lim3;
+    int lim4;
+    int strength;
+    int sn;
+    int cs;
+    float k;
+    float x;
+    float y;
+    float z;
+    FMATRIX save;
+    FMATRIX r;
+    FMATRIX m;
+    FMATRIX t;
+    FVEC3 v;
+    VECTOR pos;
+    VECTOR dir;
+
+    ObjectLight(obj);
+    if (model->anim.rate && &model->anim) {
+        g_AnimRegs[1] = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimRegs[1] %= model->anim.frames;
+    }
+    if (!(obj->flags & 0x80000))
+        FPlaceMatrix(&m, &obj->place);
+    else
+        FMatrixFrom(&m, OBJMATRIX(obj));
+    for (i = 0; i < model->numparts + 1; i++)
+        g_DrawMatrices[i] = m;
+    for (i = 0; i < model->numparts; i++) {
+        if ((obj->partmask | g_HiddenParts) & (1 << i))
+            FIELD(&g_DrawMatrices[i].m[15], 0, int) = 0;
+    }
+    pos.x = obj->pos.x;
+    pos.y = obj->pos.y;
+    pos.z = obj->pos.z + 0x20000;
+    if (FindRenderItemAxis(&pos, &strength, &dir)) {
+        lim1 = strength;
+        k = (float)strength * 4.57763671875e-05f;
+        if (lim1 > 0xc000)
+            lim1 = 0xc000;
+        lim2 = strength - 0x3000;
+        if (lim2 < 0)
+            lim2 = 0;
+        else if (lim2 > 0x4000)
+            lim2 = 0x4000;
+        lim3 = strength - 0x6000;
+        if (lim3 < 0)
+            lim3 = 0;
+        else if (lim3 > 0x4000)
+            lim3 = 0x4000;
+        lim4 = strength - 0x9000;
+        if (lim4 < 0)
+            lim4 = 0;
+        else if (lim4 > 0x4000)
+            lim4 = 0x4000;
+        phase = (obj->pos.x >> 14) + (obj->pos.y >> 14) + g_Frame + (obj->pos.z >> 14);
+        SinCos2(phase * 0xe000000, &sn, &cs);
+        a = FixedMul(sn >> 11, lim1);
+        SinCos2(phase * 0xb000000, &sn, &cs);
+        b = FixedMul(sn >> 10, lim2);
+        SinCos2(phase * 0x8000000, &sn, &cs);
+        c = FixedMul(sn >> 10, lim3);
+        SinCos2(phase * 0x5000000, &sn, &cs);
+        d = FixedMul(sn >> 9, lim4);
+        SinCos2(phase * 0x2000000, &sn, &cs);
+        e = FixedMul(sn >> 12, strength);
+        save = g_DrawMatrices[1];
+        FTranslation(&t, -FIELD(FIELD(model, 0x14, char *), 0x64, float), -FIELD(FIELD(model, 0x14, char *), 0x68, float),
+                     -FIELD(FIELD(model, 0x14, char *), 0x6c, float));
+        t.m[0] = 1.0f;
+        t.m[5] = 1.0f;
+        t.m[10] = 1.0f;
+        FRotationY(&r, (float)((e + d + a) >> 2) * 9.587380e-05f);
+        t = *FMulMatrix(&t, &r);
+        FRotationX(&r, (float)(b >> 2) * 9.587380e-05f);
+        t = *FMulMatrix(&t, &r);
+        FRotationZ(&r, (float)(c >> 2) * 9.587380e-05f);
+        t = *FMulMatrix(&t, &r);
+        t = *FMulMatrix(&t, &save);
+        x = FIELD(FIELD(model, 0x14, char *), 0x64, float);
+        y = FIELD(FIELD(model, 0x14, char *), 0x68, float);
+        z = FIELD(FIELD(model, 0x14, char *), 0x6c, float);
+        t.m[12] += x * g_DrawMatrices[0].m[0] + y * g_DrawMatrices[0].m[4] + z * g_DrawMatrices[0].m[8] + g_DrawMatrices[0].m[12];
+        t.m[13] += x * g_DrawMatrices[0].m[1] + y * g_DrawMatrices[0].m[5] + z * g_DrawMatrices[0].m[9] + g_DrawMatrices[0].m[13];
+        t.m[14] += g_DrawMatrices[0].m[2] * x + g_DrawMatrices[0].m[6] * y + g_DrawMatrices[0].m[10] * z + g_DrawMatrices[0].m[14];
+        g_DrawMatrices[1] = t;
+        VecToD3D(&v, &dir);
+        g_DrawMatrices[1].m[12] += v.x * k;
+        g_DrawMatrices[1].m[13] += v.y * k;
+        g_DrawMatrices[1].m[14] += v.z * k;
+    }
+    if (model->flags & 1)
+        DrawModels2(model, g_DrawMatrices);
+    else
+        DrawModels(model, g_DrawMatrices);
+    g_AnimRegs[1] = 0;
 }
 
 // 0x48d7d0 ("door"): the draw of an object with doors: the state of each

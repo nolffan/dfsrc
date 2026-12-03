@@ -159,9 +159,9 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
 int IsThirdPerson(void);                                     // 0x52ce00
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int ServerPlayerReady(PLAYERAMMO *ammo, int a);                  // 0x499d40
-void FireShot(struct SHOTINFO *shot);                        // 0x4a9bc0
+void Unknown4a9bc0(struct SHOTINFO *shot);                        // 0x4a9bc0
 OBJECT *GetRounds(void);                                 // 0x48e210
-int Unknown48e2c0(struct SHOTREQ *req);                      // 0x48e2c0
+int FireShot(struct SHOTREQ *req);                      // 0x48e2c0
 int WeaponItem(int i);                                       // 0x4cad60
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
 int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
@@ -2205,7 +2205,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.unknown04 = 0;
         shot.c = c;
         shot.d = d;
-        FireShot(&shot);
+        Unknown4a9bc0(&shot);
         return 0;
     }
     objs = GetRounds();
@@ -2230,7 +2230,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     req.unknown20 = 0;
     req.unknown24 = 0;
     req.d = d;
-    i = Unknown48e2c0(&req);
+    i = FireShot(&req);
     g_Msg.len = BuildHit(g_Msg.data, 0x400, obj, flags, weapon, &place, target,
                          OBJF(&objs[i], int, 0x48), OBJF(obj, short, 0xf4), e, bar, c);
     if (g_Msg.len > 0)

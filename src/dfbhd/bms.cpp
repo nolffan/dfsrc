@@ -32,7 +32,7 @@ void MoveObjectEffect(OBJECT *obj);                          // 0x55ccf0 (ptlfil
 void UpdateShadow(int index, OBJECT *obj);                  // 0x535110 (shadow.cpp?)
 void SetInstPos(int index, OBJECT *obj);                     // 0x4f69c0 (grm.cpp: a GRMPOS *)
 void UpdateObjectsLate(void);
-int Unknown474f00(void *ray, int *dist, int a, OBJECT *obj);  // 0x474f00
+int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj);
 void FindStaticHit(VECTOR *pos, int *plane, int *hit);
 void FindObjectPlane(OBJECT *obj);
 void FallObject(OBJECT *obj);
@@ -87,7 +87,9 @@ OBJECT *SoldierTarget(OBJECT *obj, int range);
 int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all); // 0x47fd80
 int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all);
 int GroundHeight(int x, int y);                              // 0x5409a0
-int PartsHit(VECTOR4 *pts, int len, int n, OBJECT *part, VECTOR4 *hit); // 0x47f770
+int PartsHit(VECTOR4 *pts, int r, int n, OBJECT *obj, VECTOR4 *out);
+int SpheresHitObject(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR *push);
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
 OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max);      // 0x4c2790 (scan.cpp)
 void SetTrigBit4449c0(int a, int b);                         // 0x4449c0 (trigger.h)
 void SetTrigBit444a20(int a, int b);                         // 0x444a20
@@ -118,7 +120,7 @@ void UpdateHulls(void);                                      // 0x4f3dd0
 void UpdateScoreAvg(void);                                   // 0x467710
 extern "C++" void RenderItemWash(void);                                    // 0x5261a0
 void MoveRounds(void);                                       // 0x491a40 (glass.cpp)
-void Unknown493670(void);                                    // 0x493670 (glass.cpp)
+void UpdateBlasts(void);                                    // 0x493670 (glass.cpp)
 void UpdateDoorAnim(DOOR *d);                                // 0x46d5e0 (terrain.cpp: a DOORANIM)
 void DecayLinkCosts(void);                                   // 0x4095b0 (aipath.cpp)
 void UpdateListener(void);                                   // 0x43f330
@@ -142,7 +144,15 @@ int UnpackInt(short v);                                      // 0x432a70 (netmsg
 void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson);
 void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
 void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
+int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
+WEAPON *TakeNearestGun(OBJECT *obj);                         // 0x4d4880 (arty.cpp)
+USERPOINT *FindUserPoint(MODEL *model, char *name);          // 0x518ab0
+extern "C++" struct RITEM *FindRenderItemNear(VECTOR *p, int range);      // 0x526c30 (render.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
+void SoldierStart(OBJECT *obj);
+int PathSpeed(OBJECT *obj, int max);
 }
+extern int g_7fab10;                                         // 0x7fab10
 
 // C++ linkage, as their callers in other files declare them.
 void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src);
@@ -274,6 +284,88 @@ struct OBJPATH {
     VECTOR pos;                                 // +0x14
 };
 extern OBJPATH g_ObjPaths[256];                              // 0x6819a8 (aipath.cpp)
+#define PATH_GOAL(p) (FIELD(p, 0x08, unsigned short *)[0])  // nodes.data[0]
+
+// An AI node (ainode.h, which this file cannot include either; 0x34 bytes).
+struct AINODE {
+    int x, y, z;                                // +0x00, 16.16
+    unsigned char flags;                        // +0x0c
+    unsigned char kind;                         // +0x0d
+    unsigned char team;                         // +0x0e
+    unsigned char radius;                       // +0x0f, << 12
+    char unknown10[0x34 - 0x10];
+};
+template <class T> struct ARRAY {
+    int count;
+    int max;
+    T *data;
+};
+extern ARRAY<AINODE> g_AINodes;                             // 0x680090 (ainode.cpp)
+
+// A plane of a hull of a part of a mesh (0x10 bytes): the normal and the
+// distance.
+struct HULLPLANE {
+    VECTOR n;                                   // +0x00
+    int d;                                      // +0x0c
+};
+
+// A hull of a part of a mesh (0x60 bytes): a convex volume (kind 1) with
+// its box and its planes.
+struct PARTHULL {
+    int kind;                                   // +0x00, 1: convex
+    char unknown04[0x30 - 0x04];
+    int minx;                                   // +0x30
+    int maxx;                                   // +0x34
+    int miny;                                   // +0x38
+    int maxy;                                   // +0x3c
+    int minz;                                   // +0x40
+    int maxz;                                   // +0x44
+    int numplanes;                              // +0x48
+    HULLPLANE *planes;                          // +0x4c
+    char unknown50[0x60 - 0x50];
+};
+
+// The hulls and the box of a part of a mesh (MESHPART).
+#define PART_NUMHULLS(part) FIELD(part, 0x1c, int)
+#define PART_HULLS(part) FIELD(part, 0x20, PARTHULL *)
+#define PART_BOX(part) (&FIELD(part, 0x40, int))
+
+// The dot product of the row p of a matrix and v in 22-bit fixed point
+// (rounded), with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int RowDot22(int *p, VECTOR *v)
+{
+    __asm {
+        mov esi, p
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+#pragma warning(default: 4035)
+
+extern "C" {
+float NodeCover(unsigned short n, OBJECT *obj);              // 0x406da0 (ainode.cpp)
+unsigned short FindNearestNode(VECTOR *pos, int maxdist, OBJECT *obj); // 0x406f00 (ainode.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal); // 0x408620 (aipath.cpp)
+int FindCoverPath(OBJECT *obj, unsigned short start, OBJECT *threat);     // 0x408a30 (aipath.cpp)
+unsigned short PathGoal(OBJECT *obj);                        // 0x408f90 (aipath.cpp)
+int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *from, VECTOR *to, int dz, int c, int d); // 0x4c3fa0
+}
 
 // The plane of a static object (OBJECT+0x234), copied as one block.
 struct PLANE4 {
@@ -904,7 +996,7 @@ void Unknown472ab0(int frame)
         UpdateScoreAvg();
         RenderItemWash();
         MoveRounds();
-        Unknown493670();
+        UpdateBlasts();
         for (i = frame & 7, o = &g_Objects2[i]; i < g_NumObjects2; i += 8, o += 8) {
             if (!o->used)
                 continue;
@@ -1189,6 +1281,113 @@ void FallObject(OBJECT *obj)
     RotateMatrix(OBJMATRIX(obj), FIELD(obj, 0x78, int), FIELD(obj, 0x7c, int), FIELD(obj, 0x80, int));
 }
 
+// 1 when one of the spheres pts (n of them, the radii in radius) is in
+// the box of the radius of obj.
+inline int SpheresNear(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
+{
+    int i;
+    int r;
+
+    for (i = 0; i < n; i++) {
+        r = obj->radius + radius[i];
+        if (abs(pts[i].x - obj->pos.x) <= r && abs(pts[i].y - obj->pos.y) <= r
+            && abs(pts[i].z - obj->pos.z) <= r)
+            return 1;
+    }
+    return 0;
+}
+
+// 0x474f00: the spheres pts (n of them, the radii in radius) against the
+// hulls of the kind 8 of the static object obj (category 5): the result is
+// 1 when a sphere is in one. The flags of the hull (+0x04, xor 6) go into
+// g_HitUnknown961640, and the first four hits into g_HitPlane (the object,
+// the part and the hull as one number).
+// near: registers and the place of the zero register.
+int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
+{
+    int i;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    int hit;
+    int first;
+    MESHPART *part;
+    int k;
+    int start;
+    int r;
+    int h;
+    int count;
+    PARTHULL *hull;
+    int p;
+    int *box;
+    VECTOR v;
+    VECTOR t;
+    MATRIX inv;
+
+    if (!obj)
+        return 0;
+    if (obj->def->category != 5)
+        return 0;
+    if (!SpheresNear(pts, radius, n, obj))
+        return 0;
+    if (!(obj->flags & 8) || !(model = FIELD(obj, 0x2c, MODEL *)))
+        model = obj->model;
+    if (!model)
+        return 0;
+    mesh = model->mesh;
+    if (!mesh)
+        return 0;
+    if (!FIELD(mesh, 0x60, int))
+        return 0;
+    m = model->matrix(mesh, obj, 0);
+    if (!m)
+        return 0;
+    hit = 0;
+    first = -1;
+    part = mesh->parts;
+    for (i = 0; i < mesh->numparts; i++, part++, m++) {
+        if (!PART_NUMHULLS(part) || (m->m[15] & 1))
+            continue;
+        InvertMatrix(m, &inv);
+        start = first;
+        for (k = 0; k < n; k++) {
+            v.x = pts[k].x + inv.m[3];
+            v.y = pts[k].y + inv.m[7];
+            v.z = inv.m[11] + pts[k].z;
+            t.x = RowDot22(inv.m, &v);
+            t.y = RowDot22(inv.m + 4, &v);
+            t.z = RowDot22(inv.m + 8, &v);
+            r = radius[k];
+            box = PART_BOX(part);
+            if (t.x - r > box[1] || r + t.x < box[0] || t.y - r > box[3] || r + t.y < box[2]
+                || t.z - r > box[5] || r + t.z < box[4])
+                continue;
+            count = start;
+            hull = PART_HULLS(part);
+            for (h = 0; h < PART_NUMHULLS(part); h++, hull++) {
+                if (hull->kind != 8)
+                    continue;
+                count++;
+                if (t.x - r > hull->maxx || r + t.x < hull->minx || t.y - r > hull->maxy
+                    || r + t.y < hull->miny || t.z - r > hull->maxz || r + t.z < hull->minz)
+                    continue;
+                for (p = 0; p < hull->numplanes; p++)
+                    if (hull->planes[p].d - r + FixedDot(&hull->planes[p].n, &t) >= 0)
+                        break;
+                if (p < hull->numplanes)
+                    continue;
+                if (obj->def->category == 5) {
+                    g_HitUnknown961640 |= FIELD(hull, 0x04, int) ^ 6;
+                    if (g_HitObject != -1 && g_HitObject < 4 && count < 16)
+                        g_HitPlane[g_HitObject++] = (((obj - g_Objects2) & 0xfff) * 0x100 + (i & 0x1f)) << 12;
+                }
+                hit = 1;
+            }
+        }
+    }
+    return hit;
+}
+
 // 0x4753a0: the plane (four ints) of the static object (category 5) that
 // pos hits, and its number.
 // near: our compiler keeps the zero in ebx for the test of the count
@@ -1211,7 +1410,7 @@ void FindStaticHit(VECTOR *pos, int *plane, int *hit)
     o = g_Objects2;
     for (i = 0; i < g_NumObjects2; i++, o++)
         if (o->def && o->def->category == 5)
-            Unknown474f00(&r, &dist, 1, o);
+            StaticPartsHit((VECTOR4 *)&r, &dist, 1, o);
     plane[0] = g_HitPlane[0];
     plane[1] = g_HitPlane[1];
     plane[2] = g_HitPlane[2];
@@ -1252,7 +1451,7 @@ void FindObjectPlane(OBJECT *obj)
             if (obj->def && obj->def->category == 5)
                 g_HitPlane[0] = obj->unknown190;
             else
-                Unknown474f00(&r, &r.dist, 1, o);
+                StaticPartsHit((VECTOR4 *)&r, &r.dist, 1, o);
         }
     }
     FIELD(obj, 0x234, PLANE4) = *(PLANE4 *)g_HitPlane;
@@ -1292,6 +1491,218 @@ void AttachTo(OBJECT *obj, int id)
         }
     } else
         obj->unknown1e0 = 0;
+}
+
+// The stance of the animation anim of a soldier: 1 crouched, 2 and 3 the
+// others; 0 standing.
+inline int AnimStance(int anim)
+{
+    if (anim == 0x2c || anim == 0x66 || anim == 0x20 || anim == 0x1f || anim == 0x21 || anim == 0x53
+        || anim == 0x47 || anim == 0x49 || anim == 0x6d || anim == 0x30)
+        return 1;
+    if (anim == 0x52)
+        return 2;
+    if (anim == 0x24 || anim == 0x67 || anim == 0x4e || anim == 0x4a || anim == 0x57 || anim == 0x58)
+        return 3;
+    return 0;
+}
+
+// The direction of (x, y) on the ground: (x, y, 0) of the length 1, or
+// zero.
+inline void FlatDir(VECTOR *v, int x, int y)
+{
+    float fx;
+    float fy;
+    int l;
+
+    fy = (float)y;
+    fx = (float)x;
+    l = (int)sqrt(fx * fx + fy * fy);
+    if (l) {
+        v->x = FixedDiv(x, l);
+        v->y = FixedDiv(y, l);
+        v->z = FixedDiv(0, l);
+    } else {
+        v->z = 0;
+        v->y = 0;
+        v->x = 0;
+    }
+}
+
+// 0x475a70: the speed (0 to max) of obj along its path: its next node
+// (OBJINFO+0x15c) or the goal of the path. It is 0 when the node is behind
+// obj (then the flag 0x100000), less in a turn and more on a straight
+// line; 1 when the next node is under obj. -1 for an object with the flag
+// 4.
+// near: retail keeps speed in the slot of obj; registers.
+int PathSpeed(OBJECT *obj, int max)
+{
+    OBJINFO *info;
+    int i;
+    int speed;
+    unsigned short cur;
+    unsigned short next;
+    unsigned int d;
+    VECTOR v1;
+    VECTOR v2;
+
+    info = obj->info;
+    if (obj->flags & 4)
+        return -1;
+    i = OBJINDEX(obj);
+    speed = max;
+    if (info->pathindex > 0) {
+        cur = FindNearestNode(&obj->pos, 0x80000, obj);
+        next = FIELD(&g_ObjPaths[i], 0x08, unsigned short *)[info->pathindex];
+        if (next == 0xffff || next >= g_AINodes.count)
+            return speed;
+        speed = AnimStance(FIELD(obj, 0x164, int)) + 1;
+        if (max < speed)
+            speed = max;
+        obj->wantyaw = (int)(atan2((double)(g_AINodes.data[next].y - obj->pos.y), (double)(g_AINodes.data[next].x - obj->pos.x)) * RAD2ANGLE);
+        if (Distance(abs(g_AINodes.data[next].x - g_AINodes.data[cur].x), abs(g_AINodes.data[next].y - g_AINodes.data[cur].y), abs(g_AINodes.data[next].z - g_AINodes.data[cur].z)) < 0x10000 && info->pathindex == 0)
+            speed = 0;
+        FlatDir(&v1, g_AINodes.data[next].x - obj->pos.x, g_AINodes.data[next].y - obj->pos.y);
+        FlatDir(&v2, g_AINodes.data[cur].x - obj->pos.x, g_AINodes.data[cur].y - obj->pos.y);
+        d = (int)(atan2((double)(g_AINodes.data[next].y - obj->pos.y), (double)(g_AINodes.data[next].x - obj->pos.x)) * RAD2ANGLE) - FIELD(obj, 0x60, int);
+        if (d > 0x38000000 && d < 0xc8000000) {
+            obj->flags |= 0x100000;
+            speed = 0;
+        } else {
+            obj->flags &= ~0x100000;
+            if (FixedMul(v1.x, v2.x) + FixedMul(v1.y, v2.y) + FixedMul(v1.z, v2.z) < 0xc000
+                && (d < 0x10000000 || d > 0xf0000000))
+                speed = speed < max ? speed + 1 : max;
+        }
+        if (next < g_AINodes.count) {
+            Distance(abs(g_AINodes.data[next].x - obj->pos.x), abs(g_AINodes.data[next].y - obj->pos.y), abs(g_AINodes.data[next].z - obj->pos.z));
+            if (obj->pos.z - g_AINodes.data[cur].z > abs(obj->pos.z - g_AINodes.data[cur].z) >> 1)
+                speed = 1;
+        }
+        return speed;
+    }
+    d = Distance(abs(g_ObjPaths[i].pos.x - obj->pos.x), abs(g_ObjPaths[i].pos.y - obj->pos.y),
+                 abs(g_ObjPaths[i].pos.z - obj->pos.z));
+    switch (max) {
+    case 3:
+        speed = 3;
+        if ((int)d > 0x18000)
+            break;
+    case 2:
+        speed = 2;
+        if ((int)d > 0x18000)
+            break;
+    case 1:
+        speed = 1;
+    }
+    d = (int)(atan2((double)(g_ObjPaths[i].pos.y - obj->pos.y), (double)(g_ObjPaths[i].pos.x - obj->pos.x))
+              * RAD2ANGLE) - FIELD(obj, 0x60, int);
+    if (d > 0x38000000 && d < 0xc8000000) {
+        obj->flags |= 0x100000;
+        speed = 0;
+        return speed;
+    }
+    obj->flags &= ~0x100000;
+    return speed;
+}
+
+// The distance of p from the node a on the ground.
+inline int NodeFlatDist(AINODE *a, VECTOR *p)
+{
+    int dz = 0;
+
+    return Distance(abs(p->x - a->x), abs(p->y - a->y), abs(dz));
+}
+
+// 0x476d00: a new path of obj to pos (mode 0: a path along the nodes to
+// the node at pos; modes 1 and 2: a path to cover from the threat at
+// OBJECT+0x1dc). The path that obj has is kept when its goal is the node
+// node. When there is no path, obj sees pos (VisibleParts) or it stops
+// (OBJINFO+0x160). The result is 1 when obj has a way to pos.
+// near: registers; retail is 30 bytes larger.
+int FindPath(OBJECT *obj, VECTOR *pos, int unused, int mode, unsigned short node)
+{
+    OBJINFO *info;
+    int i;
+    unsigned short n;
+    unsigned short to;
+    AINODE *a;
+    int r;
+
+    info = obj->info;
+    i = OBJINDEX(obj);
+    if (g_ObjPaths[i].valid) {
+        n = FindNearestNode(&g_ObjPaths[i].pos, 0x80000, 0);
+        if ((mode == 2 || mode == 1) && NodeCover(n, FIELD(obj, 0x1dc, OBJECT *)) != 0.0f
+            && n == PATH_GOAL(&g_ObjPaths[i]))
+            return 1;
+        if (n != 0xffff && n < g_AINodes.count) {
+            a = &g_AINodes.data[n];
+            if (NodeFlatDist(a, pos) > a->radius * 0x2000
+                || abs(pos->z - a->z) > 0x14000)
+                n = 0xffff;
+        }
+        if (n == node && node != 0xffff && node < g_AINodes.count) {
+            g_ObjPaths[i].pos.x = pos->x;
+            g_ObjPaths[i].pos.y = pos->y;
+            g_ObjPaths[i].pos.z = pos->z;
+            return 1;
+        }
+    }
+    n = FindNearestNode(&obj->pos, 0x80000, obj);
+    to = FindNearestNode(pos, 0x80000, 0);
+    if (to != 0xffff && to < g_AINodes.count) {
+        a = &g_AINodes.data[to];
+        if (NodeFlatDist(a, pos) > a->radius * 0x2000
+            || abs(pos->z - a->z) > 0x14000)
+            to = 0xffff;
+    }
+    info->pathindex = 0;
+    g_ObjPaths[i].pos.x = pos->x;
+    g_ObjPaths[i].pos.y = pos->y;
+    g_ObjPaths[i].pos.z = pos->z;
+    g_ObjPaths[i].valid = 0;
+    FIELD(info, 0x160, int) = 0;
+    if (to != 0xffff && to < g_AINodes.count) {
+        a = &g_AINodes.data[to];
+        if (NodeFlatDist(a, &obj->pos) <= (a->radius + 8) * 0x1000
+            && abs(obj->pos.z - a->z) <= 0x10000)
+            n = to;
+    }
+    switch (mode) {
+    case 0:
+        if (n == 0xffff || n >= g_AINodes.count || to == 0xffff || to >= g_AINodes.count
+            || (info->flags & 0x40000)
+            || (obj->carrier && obj->carrier->def && FIELD(obj->carrier->def, 0x38, int) == 1)
+            || n == to) {
+            FIELD(info, 0x160, int) = 1;
+            UnuseNode(obj);
+            return 1;
+        }
+        break;
+    case 1:
+    case 2:
+        to = 0xffff;
+        if (n == 0xffff)
+            return 0;
+        break;
+    }
+    r = 0;
+    if (to != n) {
+        if (mode == 0)
+            r = FindNodePath(obj, n, to);
+        else if (mode > 0 && mode <= 2 && (r = FindCoverPath(obj, n, FIELD(obj, 0x1dc, OBJECT *))) != 0
+                 && PathGoal(obj) == n && (info->covernode = n) != 0xffff && n < g_AINodes.count
+                 && NodeCover(n, FIELD(obj, 0x1dc, OBJECT *)) != 0.0f)
+            obj->wantyaw = (int)(atan2((double)(FIELD(obj, 0x1c4, int) - obj->pos.y),
+                                       (double)(FIELD(obj, 0x1c0, int) - obj->pos.x)) * RAD2ANGLE);
+    }
+    g_ObjPaths[i].valid = r;
+    if (!r && !FIELD(info, 0x160, int)) {
+        r = VisibleParts(obj, obj, &obj->pos, pos, 0x4000, 1, r);
+        FIELD(info, 0x160, int) = r;
+    }
+    return r;
 }
 
 // 0x4771a0: the soldier obj starts again (it leaves its emplaced
@@ -1415,6 +1826,266 @@ int DropCarried(OBJECT *obj, int what)
 
 // A function of an object with the object only.
 typedef void (*OBJFN1)(OBJECT *obj);
+
+// 0x47f2e0: the spheres pts (n of them, the radii in radius) against the
+// convex hulls of the model of obj: the sum of the pushes out of the hulls
+// (in the world) goes into push. The result is 1 when a sphere is in a hull.
+// near: registers.
+int SpheresHitObject(VECTOR4 *pts, int *radius, int n, OBJECT *obj, VECTOR *push)
+{
+    int i;
+    int r;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    int hit;
+    MESHPART *part;
+    int k;
+    int h;
+    PARTHULL *hull;
+    int p;
+    int best;
+    int bi;
+    int d;
+    int lx, ly, lz;
+    int hx, hy, hz;
+    VECTOR acc;
+    VECTOR t;
+    VECTOR v;
+    MATRIX inv;
+
+    push->x = 0;
+    push->y = 0;
+    push->z = 0;
+    if (!obj)
+        return 0;
+    if (!SpheresNear(pts, radius, n, obj))
+        return 0;
+    if (!(obj->flags & 8) || !(model = FIELD(obj, 0x2c, MODEL *)))
+        model = obj->model;
+    if (!model)
+        return 0;
+    mesh = model->mesh;
+    if (!mesh)
+        return 0;
+    if (!FIELD(mesh, 0x60, int))
+        return 0;
+    m = model->matrix(mesh, obj, 0);
+    if (!m)
+        return 0;
+    hit = 0;
+    part = mesh->parts;
+    for (i = 0; i < mesh->numparts; i++, part++, m++) {
+        if (!PART_NUMHULLS(part) || (m->m[15] & 1))
+            continue;
+        InvertMatrix(m, &inv);
+        acc.x = 0;
+        acc.y = 0;
+        acc.z = 0;
+        for (k = 0; k < n; k++) {
+            r = radius[k];
+            v.x = pts[k].x + inv.m[3];
+            v.y = pts[k].y + inv.m[7];
+            v.z = inv.m[11] + pts[k].z;
+            t.x = RowDot22(inv.m, &v);
+            t.y = RowDot22(inv.m + 4, &v);
+            t.z = RowDot22(inv.m + 8, &v);
+            hx = t.x + r;
+            hy = t.y + r;
+            hz = t.z + r;
+            lx = t.x - r;
+            ly = t.y - r;
+            lz = t.z - r;
+            hull = PART_HULLS(part);
+            for (h = 0; h < PART_NUMHULLS(part); h++, hull++) {
+                if (hull->kind != 1 || lx > hull->maxx || hx < hull->minx
+                    || ly > hull->maxy || hy < hull->miny || lz > hull->maxz || hz < hull->minz)
+                    continue;
+                best = 0xc0000000;
+                bi = 0;
+                for (p = 0; p < hull->numplanes; p++) {
+                    d = hull->planes[p].d - r + FixedDot(&hull->planes[p].n, &t);
+                    if (d >= 0)
+                        goto outside;
+                    if (d > best) {
+                        bi = p;
+                        best = d;
+                    }
+                }
+                hit = 1;
+                acc.x += FixedMul(best, hull->planes[bi].n.x);
+                acc.y += FixedMul(best, hull->planes[bi].n.y);
+                acc.z += FixedMul(best, hull->planes[bi].n.z);
+outside:        ;
+            }
+        }
+        if (hit) {
+            TransformDir(m, &acc, &acc);
+            push->x += acc.x;
+            push->y += acc.y;
+            push->z += acc.z;
+        }
+    }
+    return hit;
+}
+
+// 0x47f770: the spheres pts (n of them, all of the radius r) against the
+// convex hulls of the model of obj, from the first sphere that is near obj.
+// A hit in an earlier sphere replaces the push of the later ones; out is
+// the place where the last hit sphere stops (pts[last] less the push, with
+// z also less r). An object of the kind 5 skips the parts of its definition
+// (OBJDEF+0x791, the count +0x790). The result is 1 when a sphere hits.
+// near: registers and the test of first (retail: inc, test, dec).
+int PartsHit(VECTOR4 *pts, int r, int n, OBJECT *obj, VECTOR4 *out)
+{
+    int skip;
+    int i;
+    int rr;
+    int first;
+    MODEL *model;
+    MESH *mesh;
+    MATRIX *m;
+    OBJDEF *def;
+    int last;
+    int prev;
+    int found;
+    int count;
+    int start;
+    int j;
+    MESHPART *part;
+    int any;
+    int k;
+    VECTOR4 *pt;
+    int *box;
+    int h;
+    PARTHULL *hull;
+    int p;
+    int best;
+    int bi;
+    int d;
+    int z;
+    VECTOR acc;
+    VECTOR t;
+    VECTOR v;
+    MATRIX inv;
+
+    skip = 0;
+    out->z = 0;
+    out->y = 0;
+    out->x = 0;
+    if (!obj)
+        return 0;
+    first = -1;
+    rr = obj->radius + r;
+    for (i = 0; i < n; i++) {
+        if (abs(pts[i].x - obj->pos.x) <= rr && abs(pts[i].y - obj->pos.y) <= rr
+            && abs(pts[i].z - obj->pos.z) <= rr) {
+            first = i;
+            break;
+        }
+    }
+    if (first == -1)
+        return 0;
+    if ((!(obj->flags & 8) || !(model = FIELD(obj, 0x2c, MODEL *))) && !(model = obj->model))
+        return 0;
+    mesh = model->mesh;
+    if (!mesh)
+        return 0;
+    if (!FIELD(mesh, 0x60, int))
+        return 0;
+    m = model->matrix(mesh, obj, 0);
+    if (!m)
+        return 0;
+    def = obj->def;
+    last = prev = n - 1;
+    found = 0;
+    if (FIELD(def, 0x38, int) == 5 && (count = FIELD(def, 0x790, char)) != 0) {
+        start = FIELD(def, 0x791, char);
+        skip = 1;
+    }
+    part = mesh->parts;
+    for (j = 0; j < mesh->numparts; j++, part++, m++) {
+        if (!PART_NUMHULLS(part))
+            continue;
+        if (skip && j - start >= 0 && j - start < count)
+            continue;
+        if (m->m[15] & 1)
+            continue;
+        InvertMatrix(m, &inv);
+        any = 0;
+        acc.z = 0;
+        acc.y = 0;
+        acc.x = 0;
+        pt = &pts[first];
+        for (k = first; k <= last; k++, pt++) {
+            v.x = pt->x + inv.m[3];
+            v.y = pt->y + inv.m[7];
+            v.z = pt->z + inv.m[11];
+            t.x = RowDot22(inv.m, &v);
+            t.y = RowDot22(inv.m + 4, &v);
+            t.z = RowDot22(inv.m + 8, &v);
+            box = PART_BOX(part);
+            if (t.x > box[1] + r || t.x < box[0] - r || t.y > box[3] + r || t.y < box[2] - r
+                || t.z > box[5] + r || t.z < box[4] - r)
+                continue;
+            hull = PART_HULLS(part);
+            for (h = 0; h < PART_NUMHULLS(part); h++, hull++) {
+                if (hull->kind != 1 || t.x > hull->maxx + r || t.x < hull->minx - r
+                    || t.y > hull->maxy + r || t.y < hull->miny - r
+                    || t.z > hull->maxz + r || t.z < hull->minz - r)
+                    continue;
+                best = 0xc0000000;
+                bi = 0;
+                for (p = 0; p < hull->numplanes; p++) {
+                    d = hull->planes[p].d - r + FixedDot(&hull->planes[p].n, &t);
+                    if (d >= 0)
+                        goto outside;
+                    if (d > best) {
+                        bi = p;
+                        best = d;
+                    }
+                }
+                any = 1;
+                if (k < last) {
+                    last = k;
+                    acc.x = FixedMul(best, hull->planes[bi].n.x);
+                    acc.y = FixedMul(best, hull->planes[bi].n.y);
+                    acc.z = FixedMul(best, hull->planes[bi].n.z);
+                    out->z = 0;
+                    out->y = 0;
+                    out->x = 0;
+                } else {
+                    z = FixedMul(best, hull->planes[bi].n.z);
+                    if (z > acc.z) {
+                        acc.x += FixedMul(best, hull->planes[bi].n.x);
+                        acc.y += FixedMul(best, hull->planes[bi].n.y);
+                        acc.z += z;
+                    }
+                }
+outside:        ;
+            }
+        }
+        if (any) {
+            found = 1;
+            TransformDir(m, &acc, &acc);
+            if (prev == last) {
+                out->x += acc.x;
+                out->y += acc.y;
+                if (acc.z < out->z)
+                    out->z = acc.z;
+            } else {
+                prev = last;
+                out->x = acc.x;
+                out->y = acc.y;
+                out->z = acc.z;
+            }
+        }
+    }
+    out->x = pts[last].x - out->x;
+    out->y = pts[last].y - out->y;
+    out->z = pts[last].z - r - out->z;
+    return found;
+}
 
 // 0x47ff30: the best target of the soldier obj in range (and in half of it,
 // at most 40 units, around him); none when the class of obj is blind
@@ -1861,6 +2532,126 @@ void SkipAnimation(OBJECT *obj)
     }
 }
 
+// The animation n of the table tbl of an animation map: 1 when it is not
+// the default one (tbl[0]).
+#define HASANIM(tbl, n) ((tbl) && (tbl)[n] != (tbl)[0])
+
+// 0x4809f0: the start of a soldier (the function 1 of the types "org0",
+// "org1" and the other soldiers): its yaws, its home, its gun, the ammunition
+// of its definition (OBJDEF+0x519, +0x539, +0x559, +0x579), the user points
+// of its model (+0x599, +0x5a9, +0x5b9), its first animation (OBJECT+0x164)
+// from its state and its path, the steps of the animation that the flags
+// of +0x4c give, and the point that it aims at (3 m before it).
+// near: retail keeps def in ebx and info in its slot.
+void SoldierStart(OBJECT *obj)
+{
+    OBJINFO *info;
+    OBJDEF *def;
+    int *tbl;
+    MODEL *model;
+    USERPOINT *p;
+    int i;
+    int sn;
+    int cs;
+    int state[7];
+
+    info = obj->info;
+    def = obj->def;
+    tbl = 0;
+    if (FIELD(obj, 0x27c, int))
+        tbl = FIELD(FIELD(obj, 0x27c, int), 0x48, int *);
+    model = obj->model;
+    obj->wantyaw = obj->yaw;
+    SOLDIERDATA(obj)->unknown1a4 = obj->yaw;
+    SOLDIERDATA(obj)->unknown19c = obj->yaw;
+    SOLDIERDATA(obj)->unknown1a0 = obj->yaw;
+    SOLDIERDATA(obj)->unknown190 = obj->yaw;
+    SOLDIERDATA(obj)->unknown198 = 0;
+    SOLDIERDATA(obj)->unknown194 = obj->yaw;
+    SOLDIERDATA(obj)->unknown217 = 0;
+    FIELD(obj, 0x84, int) = 0;
+    obj->roll = 0;
+    obj->spin = 0;
+    obj->pitch = 0;
+    FIELD(obj, 0x64, int) = 0;
+    SOLDIERDATA(obj)->unknown200 = 0;
+    FIELD(obj, 0x209, char) = 0;
+    SOLDIERDATA(obj)->unknown215 = 0;
+    FIELD(obj, 0x60, int) = obj->yaw;
+    SOLDIERDATA(obj)->unknown1ec = 0;
+    FIELD(obj, 0x1e4, int) = 0;
+    FIELD(obj, 0x1e8, int) = 0;
+    SOLDIERDATA(obj)->home = obj->pos;
+    SOLDIERDATA(obj)->homeyaw = obj->yaw;
+    if (info)
+        FIELD(obj, 0x206, short) = FIELD(info, 0xb0, int) >> 6;
+    FIELD(obj, 0x1bc, int) = obj->pos.z;
+    FIELD(obj, 0x204, short) = FIELD(def, 0x798, short);
+    if (!g_7fab10 && HASANIM(tbl, 0x61))
+        FIELD(obj, 0xdc, WEAPON *) = TakeNearestGun(obj);
+    if (FIELD(def, 0x519, char))
+        FIELD(obj, 0x1f0, int) = FindAmmoDef(&FIELD(def, 0x519, char));
+    if (FIELD(def, 0x539, char))
+        FIELD(obj, 0x1fc, int) = FindAmmoDef(&FIELD(def, 0x539, char));
+    if (FIELD(def, 0x559, char))
+        FIELD(obj, 0x1f4, int) = FindAmmoDef(&FIELD(def, 0x559, char));
+    if (FIELD(def, 0x579, char))
+        FIELD(obj, 0x1f8, int) = FindAmmoDef(&FIELD(def, 0x579, char));
+    if (FIELD(def, 0x599, char) && (p = FindUserPoint(model, &FIELD(def, 0x599, char))) != 0)
+        FIELD(obj, 0x20d, char) = p - model->points + 1;
+    else
+        FIELD(obj, 0x20d, char) = 0;
+    if (FIELD(def, 0x5a9, char) && (p = FindUserPoint(model, &FIELD(def, 0x5a9, char))) != 0)
+        FIELD(obj, 0x20e, char) = p - model->points + 1;
+    else
+        FIELD(obj, 0x20e, char) = 0;
+    if (FIELD(def, 0x5b9, char) && (p = FindUserPoint(model, &FIELD(def, 0x5b9, char))) != 0)
+        FIELD(obj, 0x20f, char) = p - model->points + 1;
+    else
+        FIELD(obj, 0x20f, char) = 0;
+    FIELD(obj, 0x164, int) = 1;
+    if (info && info->mode)
+        FIELD(obj, 0x164, int) = 0x2c;
+    if ((obj->flags & 0x40) && HASANIM(tbl, 0x5e))
+        FIELD(obj, 0x164, int) = 0x5e;
+    if ((info->flags & 2) && HASANIM(tbl, 0x55))
+        FIELD(obj, 0x164, int) = 0x55;
+    if (info->path == 0x7e)
+        FIELD(obj, 0x164, int) = 2;
+    if (info->path == 0x7f)
+        FIELD(obj, 0x164, int) = 1;
+    if (FindRenderItemNear(&obj->pos, 0xf0000)) {
+        if (FIELD(obj, 0x164, int) == 0x2c && tbl[0x49] != tbl[0])
+            FIELD(obj, 0x164, int) = 0x49;
+        if ((FIELD(obj, 0x164, int) == 0x24 || FIELD(obj, 0x164, int) == 0x52) && tbl[0x4a] != tbl[0])
+            FIELD(obj, 0x164, int) = 0x4a;
+        if ((FIELD(obj, 0x164, int) == 1 || FIELD(obj, 0x164, int) == 2) && tbl[0x48] != tbl[0])
+            FIELD(obj, 0x164, int) = 0x48;
+    }
+    if (obj->attached) {
+        obj->carrier = obj->attached->carrier;
+        FIELD(obj, 0x164, int) = 0x61;
+        FIELD(obj, 0x160, int) = 0;
+        if (FIELD(obj->attached->def, 0x790, int) == 1 && tbl[0x62] != tbl[0])
+            FIELD(obj, 0x164, int) = 0x62;
+    }
+    if (FIELD(obj, 0x27c, int)) {
+        for (i = 0; i < ((obj->pathid & 0xc) + ((obj->pathid & 2) + (obj->pathid & 1) * 4) * 8) * 8 + 10; i++) {
+            AnimStep(state, FIELD(obj, 0x27c, int), obj);
+            if (!obj->attached)
+                obj->pos.z += state[2];
+        }
+        if (!obj->attached)
+            obj->pos.z += state[3];
+    }
+    if (!obj->attached)
+        AnimMove(obj);
+    FIELD(obj, 0x1c0, VECTOR) = obj->aim;
+    SinCos2(obj->yaw, &sn, &cs);
+    FIELD(obj, 0x1c0, int) += FixedMul22(cs, 0x30000);
+    FIELD(obj, 0x1c4, int) += FixedMul22(sn, 0x30000);
+}
+
 // 0x480eb0: the start of a player soldier (the function 1 of the type
 // "plyr"): the weapon CAR15AUTO, the full health, the yaw of the object
 // for its views; the steps of the animation that the flags of +0x48 give.
@@ -1917,6 +2708,8 @@ void PlayerInit(OBJECT *obj, int event, int arg)
     }
 }
 
+// Retail calls it from SoldierStart (0x4809f0).
+#pragma auto_inline(off)
 // 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
 // up and down; it stays on what is under it.
 // near: our compiler joins the first add and the sub of pos.z (retail
@@ -1938,6 +2731,7 @@ void AnimMove(OBJECT *obj)
             obj->pos.z -= h;
     }
 }
+#pragma auto_inline(on)
 
 // The weapon in the hands of an object.
 #define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)

@@ -155,7 +155,7 @@ void SelectWeapon(WEAPON *w);                               // 0x487270
 void NearestBase(void);                                    // 0x489200
 int BuildPosMsg(int *buf, int size, int *pos);               // 0x4280a0
 void MsgShot(int from, char *msg);
-int Unknown48e2c0(SHOTREQ *req);                             // 0x48e2c0
+int FireShot(SHOTREQ *req);                             // 0x48e2c0
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
 extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
@@ -1299,7 +1299,7 @@ void MsgShot(int from, char *msg)
         req.unknown20 = 0;
         req.unknown24 = 0;
         req.d = 0;
-        Unknown48e2c0(&req);
+        FireShot(&req);
         ammo = &g_AmmoDefs[id];
         if (ammo->unknown50)
             PlaySoundDelayed(ammo->unknown50, &place.pos, obj);
@@ -1367,7 +1367,7 @@ void MsgShot(int from, char *msg)
         req.unknown20 = 0;
         req.unknown24 = 0;
         req.d = 0;
-        Unknown48e2c0(&req);
+        FireShot(&req);
     }
 }
 

@@ -635,7 +635,7 @@ extern "C" {
 void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260 (game.h)
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
 void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
-int Unknown48ff40(OBJECT *list, int n, HITRAY2 *ray);         // 0x48ff40
+int RayFaces(OBJECT *list, int n, HITRAY2 *ray);         // 0x48ff40
 }
 #define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
 #define g_ViewNear (*(int *)(g_Camera + 0x78))               // 0x7159a8
@@ -736,7 +736,7 @@ void DrawLightGlares(OBJECT *obj, CModel *model)
                 ray.min.z = ray.end.z;
                 ray.max.z = ray.start.z;
             }
-            if (!Unknown48ff40(g_Objects2, g_NumObjects2, &ray))
+            if (!RayFaces(g_Objects2, g_NumObjects2, &ray))
                 vis = 0;
         }
         pt->unknown00[0x1f] = pt->unknown00[0x1f] << 1 | vis & 1;

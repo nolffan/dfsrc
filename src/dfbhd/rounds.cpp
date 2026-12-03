@@ -4,12 +4,14 @@
 // the file is ours.
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "ammodef.h"
 #include "objtype.h"
 #include "world.h"
 #include "weapon.h"
 #include "session.h"
+#include "game.h"
 
 extern "C" {
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
@@ -42,6 +44,22 @@ void SetTrigBit4449f0(int a, int b);                         // 0x4449f0 (trigge
 void SetTrigBit444a80(unsigned int a, int b);                // 0x444a80
 void SetTrigBit444b10(int b, unsigned int a);                // 0x444b10
 void SetTrigBit444bb0(unsigned int a, unsigned int b);       // 0x444bb0
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0
+MATRIX *OrgMatrices(MESH *mesh, OBJECT *obj, int flags);     // 0x48dc90 (effects.cpp)
+int RayWorld(HITRAY2 *ray, int size);
+int RayFaces(OBJECT *objs, int n, HITRAY2 *ray);
+int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags);
+int FireShot(struct SHOTREQ *req);
+int GetPlayerStat(int id, unsigned char n);                  // 0x4a9b70 (srvgame.cpp)
+void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, int dz); // 0x492ce0 (glass.cpp)
+void RemoveSatchels(OBJECT *owner);                          // 0x4d1f40 (projectile.cpp)
+void InitObject(OBJECT *obj);                                // 0x466ee0
+void PlayDialog(struct ROUNDSOUND *sound);                   // 0x4bda00 (dbf.cpp: a DLGSOUND)
+int AddLight(VECTOR *pos, int radius, int color, int mode, int time); // 0x50ca40 (lights.cpp: a GColor)
+void Error(char *message);                                   // 0x4c5ee0
+void InvertMatrix(MATRIX *m, MATRIX *out);                   // 0x55ee80 (fixmath.cpp)
+void InvertScaledMatrix(MATRIX *m, MATRIX *out, int scale);  // 0x55ed70 (fixmath.cpp)
+int PointInTriangle(int *p, short *idx, short *verts, unsigned char axes); // 0x4192f0 (chardefs.cpp)
 }
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8
@@ -52,8 +70,11 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Replay;                                         // 0x9f2190
 extern int g_9f21fc;                                         // 0x9f21fc (not defined yet)
 extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_NumObjects;                                     // 0x683f10
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
+extern int g_Frame;                                          // 0x9f374c (gameloop.cpp)
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 
 // The energy that a round loses in a material (HITRAY +0x58; glass.cpp).
 struct MATLOSS {
@@ -105,6 +126,232 @@ void RandomSpread(int *x, int *y, int spread)
         *x = (int)(sin(a) * r);
         *y = (int)(cos(a) * r);
     }
+}
+
+// A request of a shot (client.h's SHOTREQ, which this file does not
+// include).
+struct SHOTREQ {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08, the ammunition
+    WEAPONDEF *def;                             // +0x0c
+    int bar;                                    // +0x10
+    unsigned char c;                            // +0x14, the speed (0 and 0xff: full)
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28, the object that the round comes from
+};
+
+// A sound that follows an object (dbf.cpp's DLGSOUND, 0x20 bytes).
+struct ROUNDSOUND {
+    OBJECT *obj;                                // +0x00
+    int sound;                                  // +0x04
+    VECTOR *pos;                                // +0x08
+    VECTOR *vel;                                // +0x0c
+    int channel;                                // +0x10
+    int kind;                                   // +0x14
+    int volume;                                 // +0x18, 16.16
+    short unknown1c;                            // +0x1c
+};
+
+// 0x48e2c0: a shot of the request req: the ammunition req->id from the
+// place req->pl of req->obj. The bursts of the ammunition (AMMODEF+0xca)
+// count in OBJINFO+0x100: a round of a burst after the first one is not
+// drawn. Some kinds of ammunition are not rounds: a mark (0x1000), the
+// satchel charges go off (0x80), a shotgun (0x400000) and a cone
+// (0x200000). The spread of the weapon (WEAPONDEF+0x4c, standing still
+// +0x50) turns the round when the session asks for it. The round gets its
+// speed, its side, its model (by the side of the player, the claymores
+// with the flag 0x20000), its sound and its light. The result is the
+// number of the round.
+// near: registers and the order of some stores.
+int FireShot(SHOTREQ *req)
+{
+    unsigned char c;
+    WEAPONDEF *def;
+    int a18;
+    int a1c;
+    OBJECT *obj;
+    int a20;
+    int id;
+    int a24;
+    PLACE *place;
+    OBJECT *from;
+    AMMODEF *ammo;
+    int level;
+    int bar;
+    int ok;
+    OBJINFO *info;
+    int dx;
+    int dy;
+    OBJECT *r;
+    int s1;
+    int c1;
+    int s2;
+    int c2;
+    int speed;
+    int v;
+    int moving;
+    ROUNDSOUND snd;
+    VECTOR p;
+
+    c = req->c;
+    def = req->def;
+    a18 = req->unknown18;
+    a1c = req->unknown1c;
+    obj = req->obj;
+    a20 = req->unknown20;
+    id = req->id;
+    a24 = req->unknown24;
+    place = req->pl;
+    from = (OBJECT *)req->d;
+    ammo = &g_AmmoDefs[id];
+    level = req->bar >> 7;
+    bar = req->bar & 0x3f;
+    ok = 1;
+    if (obj && bar)
+        place->angle.y += GetPlayerStat(FIELD(obj, 0x178, int), bar);
+    if (FIELD(ammo, 0xca, char) && obj && (info = obj->info) != 0) {
+        if (g_Frame - FIELD(info, 0xfc, int) < 0xf9) {
+            FIELD(info, 0x100, char)++;
+            if (FIELD(obj->info, 0x100, unsigned char) >= FIELD(ammo, 0xca, unsigned char))
+                FIELD(obj->info, 0x100, char) = 0;
+        } else
+            FIELD(info, 0x100, char) = 0;
+        if (FIELD(obj->info, 0x100, char))
+            ok = 0;
+        FIELD(obj->info, 0xfc, int) = g_Frame;
+    }
+    if (ammo->unknown00 & 0x1000) {
+        AddHole2((OBJECT *)ammo, place, (int)obj, 0, (short)a18, a1c, a20, a24);
+        return 0;
+    }
+    if (ammo->unknown00 & 0x80) {
+        RemoveSatchels(obj);
+        return 0;
+    }
+    if (ammo->unknown00 & 0x400000)
+        return FireSpread(place, obj, id, (short)a18);
+    if (ammo->unknown00 & 0x200000) {
+        v = FireCone(place, obj, id, (short)a18);
+        if (obj->def->category == 3)
+            obj->spin += FIELD(ammo, 0xcb, unsigned char) << 20;
+        return v;
+    }
+    if (!def) {
+        RandomSpread(&dx, &dy, ammo->unknown18);
+        place->angle.x += dx;
+        place->angle.y += dy;
+    } else if ((obj->flags & 1) && def != (WEAPONDEF *)-1) {
+        moving = FIELD(obj, 0x100, int) & 0x20;
+        if (!g_Multiplayer) {
+            if (g_GameFlags & 0x4000) {
+                if (level == 0 && !moving)
+                    RandomSpread(&dx, &dy, FIELD(def, 0x50, int));
+                else
+                    RandomSpread(&dx, &dy, FIELD(def, 0x4c, int));
+            } else {
+                dx = 0;
+                dy = 0;
+            }
+        } else if (g_GameFlags & 0x2000) {
+            if (level == 0 && !moving)
+                RandomSpread(&dx, &dy, FIELD(def, 0x50, int));
+            else
+                RandomSpread(&dx, &dy, FIELD(def, 0x4c, int));
+        } else {
+            dx = 0;
+            dy = 0;
+        }
+        place->angle.x += dx;
+        place->angle.y += dy;
+    }
+    r = NewRound();
+    FIELD(r, 0x15e, short) = a18;
+    FIELD(r, 0x178, int) = 0;
+    v = place->angle.x;
+    SinCos2(place->angle.y & 0xffff0000, &s1, &c1);
+    SinCos2(v & 0xffff0000, &s2, &c2);
+    c2 = FixedMul22(c2, c1);
+    s2 = FixedMul22(s2, c1);
+    speed = (ammo->unknown04 << 16) / 62;
+    if (c && c != 0xff)
+        speed = FixedMul(speed, c << 8);
+    r->vel.x = FixedMul22(c2, speed);
+    r->vel.y = FixedMul22(s2, speed);
+    r->vel.z = FixedMul22(s1, speed);
+    FIELD(r, 0xd8, int) = ammo->unknown00;
+    r->angle.x = place->angle.x;
+    r->angle.y = place->angle.y;
+    r->pos.x = place->pos.x;
+    r->pos.y = place->pos.y;
+    r->pos.z = place->pos.z;
+    FIELD(r, 0x54, PLACE) = r->place;
+    FIELD(r, 0x108, int) = 3;
+    if (from) {
+        FIELD(r, 0x234, int) = FIELD(from, 0x234, int);
+        FIELD(r, 0x238, int) = FIELD(from, 0x238, int);
+        FIELD(r, 0x23c, int) = FIELD(from, 0x23c, int);
+        FIELD(r, 0x240, int) = FIELD(from, 0x240, int);
+        FIELD(r, 0xdc, int) = FIELD(from, 0xdc, int);
+        r->side = from->side;
+    } else
+        r->side = 0;
+    if (r->side == g_PlayerState.player->side || (v = ammo->sound2) == 0)
+        v = ammo->sound1;
+    if (g_Claymore == ammo && (ammo->unknown00 & 0x20000) && !(g_GameFlags & 0x8000))
+        v = ammo->sound2;
+    if (!v) {
+        r->used = 0;
+        r->def = 0;
+        r->model = 0;
+    } else {
+        if (!(g_GameFlags & 1) || (ammo->unknown00 & 0x20000)) {
+            r->used = v;
+            InitObject(r);
+        } else {
+            r->used = 0;
+            r->def = 0;
+            r->model = 0;
+        }
+        if (r->def && FIELD(r->def, 0x234, int)) {
+            snd.obj = r;
+            snd.pos = &r->pos;
+            snd.vel = &r->vel;
+            snd.channel = 0;
+            snd.kind = 0xf;
+            snd.sound = FIELD(r->def, 0x234, int);
+            snd.volume = 0x10000;
+            snd.unknown1c = -1;
+            PlayDialog(&snd);
+        }
+    }
+    if (obj) {
+        if (obj->flags & 0x10) {
+            FIELD(r, 0xd8, int) |= 0x200;
+            r->flags |= 0x10;
+        }
+        if (ammo->unknown00 & 4)
+            obj->flags |= 0x800;
+        if (ammo->unknown00 & 8)
+            obj->flags |= 0x1000;
+        if (!(ammo->unknown00 & 0x20))
+            obj->flags |= 0x4000;
+        if (obj->def->category == 3)
+            obj->spin += FIELD(ammo, 0xcb, unsigned char) << 20;
+        obj->flags |= 0x8000000;
+    }
+    if ((v = FIELD(ammo, 0x88, int)) != 0) {
+        p.x = place->pos.x;
+        p.y = place->pos.y;
+        p.z = (v >> 1) + place->pos.z;
+        FIELD(r, 0x158, short) = AddLight(&p, v, FIELD(ammo, 0x8c, int), 1, -1);
+    }
+    if (!ok)
+        r->model = 0;
+    return g_RoundIndex;
 }
 
 // 0x48e9c0: the rounds of a shot of the ammunition type (a shotgun: the
@@ -389,6 +636,33 @@ void RoundRicochet(VECTOR *n, OBJECT *r, char *hit, OBJECT *other)
     n->z = v.z;
 }
 
+// The dot product of the row p of a matrix and v in 22-bit fixed point
+// (rounded), with a 64-bit sum.
+#pragma warning(disable: 4035)
+inline int RowDot22(int *p, VECTOR *v)
+{
+    __asm {
+        mov esi, p
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+#pragma warning(default: 4035)
+
 // 0x48f190: no rounds.
 void ClearRounds(void)
 {
@@ -400,6 +674,113 @@ void ClearRounds(void)
     memset(g_Tracks, 0, sizeof(g_Tracks));
     g_NumTracks = 0;
     g_TrackIndex = 0;
+}
+
+
+// 0x48f1f0: the line ray against the bones of the objects (their parts
+// that a hit can hurt, OBJECT+0x104): the first one that the line passes
+// at less than its radius (part+0x64, 65 percent, the bones 15 and 16 at
+// most 0x3000) and size goes into the ray (+0x54: the kind of the hit, +0x58
+// 0x13, the object and the part at +0x78 and +0x7c). The objects of the
+// side of ray->from (OBJECT+0x285) and the objects with the flag 2 are
+// skipped. The result is 1 when nothing is hit.
+// near: registers and the order of the loads.
+int RayWorld(HITRAY2 *ray, int size)
+{
+    int t;
+    OBJECT *o;
+    int r;
+    int j;
+    VECTOR *dir;
+    int i;
+    int maxx;
+    int minx;
+    int maxy;
+    int miny;
+    int maxz;
+    int minz;
+    MODEL *model;
+    MESHPART *part;
+    int *m;
+    int qx;
+    int qy;
+    int qz;
+    int d;
+    VECTOR c;
+    VECTOR p;
+    VECTOR v;
+
+    maxx = FIELD(ray, 0x38, int);
+    minx = FIELD(ray, 0x2c, int);
+    maxy = FIELD(ray, 0x3c, int);
+    miny = FIELD(ray, 0x30, int);
+    maxz = FIELD(ray, 0x40, int);
+    minz = FIELD(ray, 0x34, int);
+    ray->hit = 0;
+    ray->t = ray->len;
+    size += 0xccc;
+    o = g_Objects;
+    for (i = 0; i < g_NumObjects; i++, o++) {
+        if (!o->used)
+            continue;
+        r = o->radius + size;
+        if (minx > o->pos.x + r || maxx < o->pos.x - r || miny > o->pos.y + r || maxy < o->pos.y - r
+            || minz > o->pos.z + r || maxz < o->pos.z - r)
+            continue;
+        if (o == ray->from)
+            continue;
+        if (FIELD(o, 0x285, char) && FIELD(o, 0x285, char) == FIELD(ray->from, 0x285, char))
+            continue;
+        if (o->flags & 2)
+            continue;
+        v.x = o->pos.x - ray->start.x;
+        v.y = o->pos.y - ray->start.y;
+        v.z = o->pos.z - ray->start.z;
+        dir = &ray->dir;
+        t = FixedDot(&v, dir);
+        if (t < 0)
+            continue;
+        qx = ray->start.x + FixedMul(t, dir->x);
+        qy = ray->start.y + FixedMul(t, ray->dir.y);
+        qz = ray->start.z + FixedMul(t, ray->dir.z);
+        if (Distance(abs(qx - o->pos.x), abs(qy - o->pos.y), abs(qz - o->pos.z)) > r)
+            continue;
+        model = o->model;
+        if (!model)
+            continue;
+        m = (int *)OrgMatrices(model->mesh, o, 0);
+        for (j = model->mesh->numparts - 1; j >= 0; j--) {
+            part = &model->mesh->parts[j];
+            if (FIELD(o, 0x104, int) & (1 << j))
+                continue;
+            c = FIELD(part, 0x58, VECTOR);
+            p.x = m[j * 16 + 3] + RowDot22(&m[j * 16], &c);
+            p.y = m[j * 16 + 7] + RowDot22(&m[j * 16 + 4], &c);
+            p.z = m[j * 16 + 11] + RowDot22(&m[j * 16 + 8], &c);
+            v.x = p.x - ray->start.x;
+            v.y = p.y - ray->start.y;
+            v.z = p.z - ray->start.z;
+            t = FixedDot(&v, dir);
+            if (t < 0 || t > ray->t)
+                continue;
+            d = Distance(abs(ray->start.x + FixedMul(t, dir->x) - p.x),
+                         abs(ray->start.y + FixedMul(t, ray->dir.y) - p.y),
+                         abs(ray->start.z + FixedMul(t, ray->dir.z) - p.z));
+            r = FIELD(part, 0x64, int) * 65 / 100 + size;
+            if ((j == 15 || j == 16) && r > 0x3000)
+                r = 0x3000;
+            if (d <= r) {
+                ray->unknown54 = FIELD(FIELD(part, 0x10, char *), 0x24, int);
+                ray->hit = 1;
+                ray->t = t - (FIELD(part, 0x64, int) >> 1);
+                ray->index = i;
+                ray->unknown7c = j;
+                ray->unknown58 = 0x13;
+                break;
+            }
+        }
+    }
+    return ray->hit == 0;
 }
 
 // The sum of the squares of x, y and z (16.16), in 64 bits.
@@ -441,6 +822,341 @@ static void EndRound(OBJECT *r)
     UntouchObject(r);
     g_RoundUsed[i] = 0;
     r->delay = 0;
+}
+
+// The dot product of a normal of shorts (2.14) and p, in 64 bits.
+#pragma warning(disable: 4035)
+inline int ShortDot14(short *n, VECTOR *p)
+{
+    __asm {
+        mov esi, n
+        mov edi, p
+        movsx eax, word ptr [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        movsx eax, word ptr [esi + 2]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        movsx eax, word ptr [esi + 4]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 14
+    }
+}
+
+// a * b / c with a 64-bit product.
+inline int MulDiv64(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+#pragma warning(default: 4035)
+
+// 0x48f6c0: the line ray against the faces of the models of the n objects
+// objs (not those of the ray, nor of the side of ray->to, nor those with
+// the flags 2 or 0x20000000), by the nearest point of the line to each
+// object: the nearest face that the line crosses from its front (both
+// sides with the face flag 1, or with flags when the face has not the flag
+// 0x800; the special surfaces 0x11 not with the ray flag 0x8000000) goes
+// into the ray. The result is 1 when nothing is hit.
+// near: registers and the order of some loads and tests.
+int RayModels(OBJECT *objs, int n, HITRAY2 *ray, int flags)
+{
+    int maxx;
+    int minx;
+    int maxy;
+    int miny;
+    int maxz;
+    int minz;
+    int i;
+    MODEL *model;
+    int scale;
+    int r;
+    int t;
+    MATRIX *m;
+    int count;
+    int j;
+    MESHPART *part;
+    char *face;
+    int k;
+    short *nrm;
+    int d0;
+    int d1;
+    int a;
+    int sum;
+    VECTOR v;
+    VECTOR lo;
+    VECTOR hi;
+    VECTOR p0;
+    VECTOR p1;
+    VECTOR d;
+    VECTOR q;
+    MATRIX inv;
+    char buf[0x58];
+
+    maxx = FIELD(ray, 0x38, int);
+    minx = FIELD(ray, 0x2c, int);
+    maxy = FIELD(ray, 0x3c, int);
+    miny = FIELD(ray, 0x30, int);
+    maxz = FIELD(ray, 0x40, int);
+    minz = FIELD(ray, 0x34, int);
+    ray->t = ray->len;
+    ray->hit = 0;
+    for (i = 0; i < n; i++, objs++) {
+        if (!objs->used)
+            continue;
+        if ((objs->flags & 2) || (objs->flags & 0x20000000))
+            continue;
+        r = objs->radius;
+        if (!r)
+            continue;
+        if (minx > objs->pos.x + r || objs->pos.x - r > maxx || miny > objs->pos.y + r
+            || objs->pos.y - r > maxy || minz > objs->pos.z + r || objs->pos.z - r > maxz)
+            continue;
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
+            continue;
+        if (FIELD(objs, 0x285, char) && ray->to && FIELD(objs, 0x285, char) == FIELD(ray->to, 0x285, char))
+            continue;
+        if (!(objs->flags & 8) || !(model = FIELD(objs, 0x2c, MODEL *)))
+            model = objs->model;
+        if (!model)
+            continue;
+        scale = 0;
+        if ((t = objs->unknown12c) != 0 || (t = objs->def->unknown184) != 0)
+            scale = t;
+        if (scale)
+            r = FixedMul(FIELD(model, 0x60, int), scale);
+        else
+            r = FIELD(model, 0x60, int);
+        if (FIELD(ray, 0x2c, int) > objs->pos.x + r || FIELD(ray, 0x38, int) < objs->pos.x - r
+            || FIELD(ray, 0x30, int) > objs->pos.y + r || FIELD(ray, 0x3c, int) < objs->pos.y - r
+            || FIELD(ray, 0x34, int) > objs->pos.z + r || FIELD(ray, 0x40, int) < objs->pos.z - r)
+            continue;
+        v.x = objs->pos.x - ray->start.x;
+        v.y = objs->pos.y - ray->start.y;
+        v.z = objs->pos.z - ray->start.z;
+        t = FixedDot(&v, &ray->dir);
+        if (Distance(abs(ray->start.x + FixedMul(t, ray->dir.x) - objs->pos.x),
+                     abs(ray->start.y + FixedMul(t, ray->dir.y) - objs->pos.y),
+                     abs(ray->start.z + FixedMul(t, ray->dir.z) - objs->pos.z)) > r)
+            continue;
+        m = model->matrix(model->mesh, objs, 0);
+        if (!m)
+            continue;
+        count = model->mesh->numparts;
+        part = model->mesh->parts;
+        for (j = 0; j < count; j++, m++, part++) {
+            if (m->m[15] & 3)
+                continue;
+            if (scale)
+                InvertScaledMatrix(m, &inv, scale);
+            else
+                InvertMatrix(m, &inv);
+            v.x = inv.m[3] + ray->start.x;
+            v.y = inv.m[7] + ray->start.y;
+            v.z = inv.m[11] + ray->start.z;
+            p0.x = RowDot22(inv.m, &v);
+            p0.y = RowDot22(inv.m + 4, &v);
+            p0.z = RowDot22(inv.m + 8, &v);
+            v.x = inv.m[3] + ray->end.x;
+            v.y = ray->end.y + inv.m[7];
+            v.z = ray->end.z + inv.m[11];
+            p1.x = RowDot22(inv.m, &v);
+            p1.y = RowDot22(inv.m + 4, &v);
+            p1.z = RowDot22(inv.m + 8, &v);
+            TransformDir(&inv, &ray->dir, &d);
+            lo.x = p0.x < p1.x ? p0.x : p1.x;
+            hi.x = p0.x > p1.x ? p0.x : p1.x;
+            lo.y = p0.y < p1.y ? p0.y : p1.y;
+            hi.y = p0.y > p1.y ? p0.y : p1.y;
+            lo.z = p0.z < p1.z ? p0.z : p1.z;
+            hi.z = p0.z > p1.z ? p0.z : p1.z;
+            face = (char *)part->faces;
+            for (k = 0; k < part->numfaces; k++, face += 0x2c) {
+                if (lo.x > FIELD(face, 0x10, int) || hi.x < FIELD(face, 0x0c, int)
+                    || lo.y > FIELD(face, 0x18, int) || hi.y < FIELD(face, 0x14, int)
+                    || lo.z > FIELD(face, 0x20, int) || hi.z < FIELD(face, 0x1c, int))
+                    continue;
+                if (FIELD(face, 0x24, int) & 0x100)
+                    continue;
+                if (FIELD(face, 0x28, char) == 0x11 && (FIELD(ray, 0x28, int) & 0x8000000))
+                    continue;
+                nrm = FIELD(part, 0x18, short *) + FIELD(face, 0x06, short) * 4;
+                d0 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p0);
+                d1 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p1);
+                if (d0 > 0 ? d1 > 0 : d1 <= 0)
+                    continue;
+                if (!(FIELD(face, 0x24, int) & 1) && (!flags || (FIELD(face, 0x24, int) & 0x800))
+                    && !(d0 > 0 && d1 <= 0))
+                    continue;
+                a = abs(d0);
+                sum = abs(d1) + a;
+                if (a > sum) {
+                    sprintf(buf, "Rounds Divide Error: %i / %i", a, sum);
+                    Error(buf);
+                    t = 0x40000000;
+                } else
+                    t = MulDiv64(ray->len, a, sum);
+                if (t > ray->t)
+                    continue;
+                q.x = FixedMul(t, d.x) + p0.x;
+                q.y = FixedMul(t, d.y) + p0.y;
+                q.z = FixedMul(t, d.z) + p0.z;
+                if (PointInTriangle((int *)&q, (short *)face, (short *)part->verts, (unsigned char)nrm[3])) {
+                    ray->unknown54 = FIELD(face, 0x24, int);
+                    ray->index = i;
+                    ray->hit = 1;
+                    ray->t = t;
+                    ray->unknown80 = k;
+                    ray->unknown58 = FIELD(face, 0x28, unsigned char);
+                    ray->unknown7c = j;
+                }
+            }
+        }
+    }
+    return ray->hit == 0;
+}
+
+// 0x48ff40: the line ray against the faces of the models of the n objects
+// objs (not those of the ray, nor of the side of ray->to, nor those with
+// the flag 2): the first face that the line crosses (in the box of the
+// face and in its triangle) goes into the ray (its flags at +0x54, its
+// material at +0x58, the object, the part and the face at +0x78..+0x80).
+// The result is 1 when nothing is hit.
+// near: registers and the order of some loads.
+int RayFaces(OBJECT *objs, int n, HITRAY2 *ray)
+{
+    int minx;
+    int maxx;
+    int miny;
+    int maxy;
+    int i;
+    int y;
+    MODEL *model;
+    int r;
+    MATRIX *m;
+    int scale;
+    int j;
+    MESHPART *part;
+    char *face;
+    int k;
+    short *nrm;
+    int d0;
+    int d1;
+    int a;
+    int t;
+    VECTOR lo;
+    VECTOR hi;
+    VECTOR v;
+    VECTOR p0;
+    VECTOR p1;
+    VECTOR d;
+    VECTOR q;
+    MATRIX inv;
+
+    maxy = FIELD(ray, 0x3c, int) + 0x800000;
+    minx = FIELD(ray, 0x2c, int) - 0x800000;
+    maxx = FIELD(ray, 0x38, int) + 0x800000;
+    miny = FIELD(ray, 0x30, int) - 0x800000;
+    ray->t = ray->len;
+    ray->hit = 0;
+    for (i = 0; i < n; i++, objs++) {
+        if (!objs->used)
+            continue;
+        if (minx > objs->pos.x || maxx < objs->pos.x)
+            continue;
+        y = objs->pos.y;
+        if (miny > y || maxy < y)
+            continue;
+        if (objs == ray->from || objs == ray->to || objs == ray->fromholder || objs == ray->toholder)
+            continue;
+        if (objs->flags & 2)
+            continue;
+        if (FIELD(objs, 0x285, char) && ray->to && FIELD(objs, 0x285, char) == FIELD(ray->to, 0x285, char))
+            continue;
+        if (!(objs->flags & 8) || !(model = FIELD(objs, 0x2c, MODEL *)))
+            if (!(model = objs->model))
+                continue;
+        r = FIELD(model, 0x60, int);
+        if (FIELD(ray, 0x2c, int) > objs->pos.x + r || objs->pos.x - r > FIELD(ray, 0x38, int)
+            || FIELD(ray, 0x30, int) > y + r || y - r > FIELD(ray, 0x3c, int)
+            || FIELD(ray, 0x34, int) > objs->pos.z + r || objs->pos.z - r > FIELD(ray, 0x40, int))
+            continue;
+        m = model->matrix(model->mesh, objs, 0);
+        if (!m)
+            continue;
+        scale = 0;
+        if (objs->unknown12c)
+            scale = objs->unknown12c;
+        else if (objs->def->unknown184)
+            scale = objs->def->unknown184;
+        part = model->mesh->parts;
+        for (j = 0; j < model->mesh->numparts; j++, m++, part++) {
+            if (m->m[15] & 3)
+                continue;
+            if (!scale)
+                InvertMatrix(m, &inv);
+            else
+                InvertScaledMatrix(m, &inv, scale);
+            v.x = inv.m[3] + ray->start.x;
+            v.y = ray->start.y + inv.m[7];
+            v.z = ray->start.z + inv.m[11];
+            p0.x = RowDot22(inv.m, &v);
+            p0.y = RowDot22(inv.m + 4, &v);
+            p0.z = RowDot22(inv.m + 8, &v);
+            v.x = ray->end.x + inv.m[3];
+            v.y = ray->end.y + inv.m[7];
+            v.z = ray->end.z + inv.m[11];
+            p1.x = RowDot22(inv.m, &v);
+            p1.y = RowDot22(inv.m + 4, &v);
+            p1.z = RowDot22(inv.m + 8, &v);
+            TransformDir(&inv, &ray->dir, &d);
+            lo.x = p0.x < p1.x ? p0.x : p1.x;
+            hi.x = p0.x > p1.x ? p0.x : p1.x;
+            lo.y = p0.y < p1.y ? p0.y : p1.y;
+            hi.y = p0.y > p1.y ? p0.y : p1.y;
+            lo.z = p0.z < p1.z ? p0.z : p1.z;
+            hi.z = p0.z > p1.z ? p0.z : p1.z;
+            face = (char *)part->faces;
+            for (k = 0; k < part->numfaces; k++, face += 0x2c) {
+                if (lo.x > FIELD(face, 0x10, int) || hi.x < FIELD(face, 0x0c, int)
+                    || lo.y > FIELD(face, 0x18, int) || hi.y < FIELD(face, 0x14, int)
+                    || lo.z > FIELD(face, 0x20, int) || hi.z < FIELD(face, 0x1c, int))
+                    continue;
+                if ((FIELD(face, 0x24, int) & 0x100) || (FIELD(face, 0x24, int) & 2))
+                    continue;
+                nrm = FIELD(part, 0x18, short *) + FIELD(face, 0x06, short) * 4;
+                d0 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p0);
+                d1 = FIELD(face, 0x08, int) + ShortDot14(nrm, &p1);
+                if (d0 > 0 ? d1 > 0 : d1 <= 0)
+                    continue;
+                a = abs(d0);
+                t = MulDiv64(ray->len, a, abs(d1) + a);
+                if (t > ray->t)
+                    continue;
+                q.x = FixedMul(t, d.x) + p0.x;
+                q.y = FixedMul(t, d.y) + p0.y;
+                q.z = FixedMul(t, d.z) + p0.z;
+                if (PointInTriangle((int *)&q, (short *)face, (short *)part->verts, (unsigned char)nrm[3])) {
+                    ray->unknown54 = FIELD(face, 0x24, int);
+                    ray->t = t;
+                    ray->index = i;
+                    ray->hit = 1;
+                    ray->unknown58 = FIELD(face, 0x28, unsigned char);
+                    ray->unknown7c = j;
+                    ray->unknown80 = k;
+                    return 0;
+                }
+            }
+        }
+    }
+    return ray->hit == 0;
 }
 
 // 0x4905f0: the round r loses the energy loss (its mass at +0x174): it

@@ -748,7 +748,7 @@ extern int g_e71020;                                         // 0xe71020
 // into rect (left, top, right, bottom): scale world units (16.16) for each
 // pixel, turned by angle; flat: the other blend. Each block of 512 is two
 // triangles clipped to rect. The map is kept for MapPoint.
-extern "C" void DrawMap(int *center, float *rect, float scale, int angle, int flat, DWORD color)
+extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle, int flat, DWORD color)
 {
     float cx;
     float cy;
