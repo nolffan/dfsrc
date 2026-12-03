@@ -55,6 +55,19 @@ extern OBJECT *g_Objects;                                    // 0x715900
 extern AMMODEF *g_Satchel;                                   // 0xa1150c (weapon.cpp)
 extern AMMODEF *g_Claymore;                                  // 0xa05350 (weapon.cpp)
 
+// The energy that a round loses in a material (HITRAY +0x58; glass.cpp).
+struct MATLOSS {
+    int material;
+    int loss;
+};
+MATLOSS g_MatLoss[5] = {                                     // 0x63d060
+    { 0x13, 0x140000 },
+    { 0x10, 0x40000 },
+    { 0xf, 0x140000 },
+    { 0x11, 0x40000 },
+    { 7, 0x40000 },
+};
+
 char g_RoundUsed[512];                                       // 0x96eb50
 int g_NumHoles;                                              // 0x96ed50
 TRACK g_Tracks[128];                                         // 0x96ed70
