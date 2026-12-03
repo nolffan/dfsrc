@@ -169,7 +169,7 @@ void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x
 void Report(char *text, int a, int b);                  // 0x462eb0
 void UpdateMusic(void);
 void Unknown4a8410(void);
-void Unknown4b7110(void);
+void DrawFrame(void);
 void LoadGameFonts(int width);
 void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color);
 void DrawTextBox2(VIEWPORT *view, int x, int y, int x2, int y2, char *text);
@@ -455,6 +455,7 @@ int g_9f52a8;                                               // 0x9f52a8
 int g_ColorMapSum;                                          // 0x9f52ac, polytrn2.cpp
 int g_9f52b0;                                               // 0x9f52b0
 int g_9f52b4;                                               // 0x9f52b4
+int g_9f52b8;                                               // 0x9f52b8, the last view of the weapon (DrawFrame)
 int g_MissionsOver;                                         // 0x9f52bc
 char g_LoadText[32][256];                                   // 0x9f52c0, the lines of the loading screen
 VIEWPORT g_Viewport;                                        // 0x9f72c0, game.h
@@ -480,7 +481,9 @@ int g_Unknown9fb3f8;                                        // 0x9fb3f8, (g_Glas
 int g_Unknown9fb400;                                        // 0x9fb400
 char g_EmptyText1[4];                                       // 0x9fb404, the empty texts of GameText and MenuText: the sizes are not known
 char g_EmptyText2[8];                                       // 0x9fb408
-char g_EmptyText3[0x14];                                    // 0x9fb410
+char g_EmptyText3[8];                                       // 0x9fb410
+int g_9fb418;                                               // 0x9fb418, the sway of the view is started
+int g_9fb41c;                                               // 0x9fb41c
 unsigned long g_LoadTick;                                   // 0x9fb420: the time of the last draw
 int g_LoadProgress;                                         // 0x9fb424
 unsigned int g_LoadShown;                                   // 0x9fb428: the percent of the bar
@@ -1286,11 +1289,11 @@ void GameLoopRestart(void)
         if (g_Unknown9f3700)
             Unknown4a8410();
         else
-            Unknown4b7110();
+            DrawFrame();
     } else if (g_Replay && g_Multiplayer)
         Unknown4a8410();
     else
-        Unknown4b7110();
+        DrawFrame();
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         obj->flags &= ~0x1800;
     for (i = 0, obj = g_ObjectsB; i < g_NumObjectsB; i++, obj++)
@@ -1483,6 +1486,373 @@ void SetObjectNames(void);
 }
 #define KEYCMD_KEYS(i) ((short *)((char *)g_KeyCmdDefs + (i) * 100 + 0x10))
 extern int g_9f3710;                                         // 0x9f3710
+
+// The functions that DrawFrame calls.
+extern "C" {
+void Hook467a90(void);                                       // 0x467a90 (main.cpp, StepCinema)
+void Hook467aa0(void);                                       // 0x467aa0 (main.cpp, DrawCinema)
+void Hook467ab0(void);                                       // 0x467ab0 (main.cpp, DrawCinemaOver)
+int Hook467ac0(void);                                        // 0x467ac0 (main.cpp, CinemaRunning)
+void SetVehicleCamera(OBJECT *obj, int mode);                // 0x43bec0 (rotor.cpp)
+void UpdateCamera(void);                                     // 0x43b5e0 (rotor.cpp)
+int WeaponMode1(void);                                       // 0x488d90 (player.cpp)
+int WeaponMode2(void);                                       // 0x488dc0 (player.cpp)
+int ScriptSpeechUpdate(void);                                // 0x495910 (script.cpp)
+void ApplySkyFog(void);                                      // 0x4f5450 (sky.cpp)
+void NewSway(void);                                          // 0x489860 (player.cpp)
+int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
+float SetFloat64b4ec(float v);                               // 0x4fbc80 (texcache.cpp)
+float SetFloat64b4f0(float v);                               // 0x4fbca0 (texcache.cpp)
+void DrawWorldTerrain(int a);                                // 0x543110 (tiles.cpp)
+void Unknown4f6a20(void);                                    // 0x4f6a20 (grm.cpp)
+void DrawSightView(PLACE *p, int a, int b);                  // 0x52b160 (shaders.cpp)
+void DrawZoomView(PLACE *p, int a);                          // 0x52b250 (shaders.cpp)
+void DrawWideView(PLACE *p, int a);                          // 0x52b320 (shaders.cpp)
+void DrawCameraView(void);                                   // 0x52b0d0 (shaders.cpp)
+void SetViewport3D(DWORD x, DWORD y, DWORD w, DWORD h);      // 0x4fb450 (texcache.cpp)
+struct D3DXMATRIX;
+void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0 (texcache.cpp)
+void DrawTerrainZoom(int zoom);                              // 0x542800 (tiles.cpp)
+void SaveGClip(void);                                        // 0x4f9d40 (gsys.cpp)
+void DiscardScorchBuffers(void);                             // 0x5271d0 (scorch.cpp)
+void ResetViewClip(VIEWPORT *view);                          // 0x52e250 (vshaders.cpp)
+void SaveLightScales(void);                                  // 0x50c9b0 (lights.cpp)
+void SetAllLights(void);                                     // 0x50d1a0 (lights.cpp)
+void DisableAllLights(void);                                 // 0x50d3f0 (lights.cpp)
+void EndLightFades(void);                                    // 0x50c9f0 (lights.cpp)
+void LightingOff(void);                                      // 0x4fb430 (texcache.cpp)
+void DrawShaderTargets(void);                                // 0x52bdb0 (shaders.cpp)
+void Unknown52bf20(void);                                    // 0x52bf20 (shaders.cpp: a jump to 0x52bdb0)
+void DrawShaderRect(void);                                   // 0x52b050 (shaders.cpp)
+void DrawShaderPass0(void);                                  // 0x52bf30 (shaders.cpp)
+void DrawShaderPass1(void);                                  // 0x52bf40 (shaders.cpp)
+int GetShaderVersion(void);                                  // 0x52a900 (shaders.cpp)
+void Unknown501fc0(void);                                    // 0x501fc0
+int DrawWingmanMenu(void);                                   // 0x4cdbc0 (wingman.cpp)
+void ResetZoom(void);                                        // 0x4889f0 (player.cpp)
+void DrawTerrainLit(int zoom);                               // 0x5428b0 (tiles.cpp)
+void SetParticleScale(float scale);                          // 0x55d3e0 (ptlfiles.cpp)
+struct RCAMERA;
+void DrawWorld(struct RCAMERA *cam, int a);                  // 0x5247f0 (render.cpp)
+void ShowPendingRoom(void);                                  // 0x40d430 (aitask.cpp)
+void DrawSightLines(void);                                   // 0x488e20 (player.cpp)
+void DrawFadeLines(void);                                    // 0x50ace0 (hudmisc.cpp)
+void DrawObjectNames(void);                                  // 0x521760 (render.cpp)
+void DrawViewQuad(int a, int b, int c, DWORD color, int mode); // 0x5240b0 (render.cpp)
+void DrawSunGlare(void);                                     // 0x50f490 (models.cpp)
+void Unknown507d00(void);                                    // 0x507d00
+void DrawClientText(void);                                   // 0x427010 (client.cpp)
+void DrawNetCounts(void);                                    // 0x432350 (netmsg.cpp)
+void DrawGameOverlays(VIEWPORT *view);                       // 0x51cc20 (scores.cpp)
+void menus_Unknown4dc160(void);                              // 0x4dc160 (mnumain.cpp)
+}
+extern "C++" {
+void Ghw_SetZ(float z);                                      // 0x5a9d50 (glib.h)
+void DrawScopeRing(void);                                    // 0x52c470 (shaders.cpp)
+}
+// The icon of the connection (neticon.cpp; g_NetTimer is one).
+class CNetIcon {
+public:
+    void Draw();                                             // 0x427c40
+};
+extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
+extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
+extern int g_CamAngle;                                       // 0x7f2e08 (rotor.cpp)
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_CamRect ((int *)(g_Camera + 0x24))                 // 0x715954: left, top, right, bottom
+#define g_CamFov (*(int *)(g_Camera + 0x3c))                 // 0x71596c
+#define g_CamMatrix ((D3DXMATRIX *)(g_Camera + 0xfc))        // 0x715a2c
+extern "C" int g_95b9e4;                                     // 0x95b9e4 (main.cpp)
+extern int g_aa82d8;                                         // 0xaa82d8 (mnupost.cpp), the weapons dialog is open
+extern int g_a033bc;                                         // 0xa033bc (dbf.cpp): the draw took long
+extern int g_Unknown9f20c8;                                  // 0x9f20c8 (links.cpp), the detail of the particles
+extern int g_9f2134;                                         // 0x9f2134 (links.cpp), the camera of the vehicle
+extern int g_7fab10;                                         // 0x7fab10 (dlgitems.cpp)
+extern int g_b63584;                                         // 0xb63584, the range of the near objects
+extern int g_b63444;                                         // 0xb63444, the clear colour of the view
+extern int g_b635a0;                                         // 0xb635a0, the field of view
+#define g_715720 (*(int *)((char *)&g_MapHeader + 0x88))     // 0x715720
+#define g_7c72d0 (*(int *)((char *)&g_Clock + 0x18))         // 0x7c72d0, the time
+#define g_GameFlags (*(int *)((char *)&g_Session + 0x2c))    // 0x9fb17c
+// Fields of g_PlayerState (player.h) that the frame uses.
+#define PS_CAMSET (*(int *)((char *)&g_PlayerState + 0x168)) // 0x96c3f8, the camera of the vehicle is set
+#define PS_SHAKE (*(int *)((char *)&g_PlayerState + 0x190))  // 0x96c420, the shake of the view
+#define PS_FLASH (*(int *)((char *)&g_PlayerState + 0x194))  // 0x96c424
+#define PS_FADE (*(int *)((char *)&g_PlayerState + 0x198))   // 0x96c428
+// The fields of g_Viewport after its size.
+#define VIEWPORTF(i) (((int *)&g_Viewport)[i])               // 0x9f72c0 + 4 * i
+
+// 0x4b7110: draws one frame of the game: the camera (the vehicle camera,
+// the shake, the sway and the zoom of the weapon), the world or the
+// cinema, the views of the weapon, the flashes of the view, the HUD, the
+// overlays and the menus; then ends the scene and presents it.
+// near: written from the Ghidra draft; the registers.
+void DrawFrame(void)
+{
+    int cinema;
+    int terrain;
+    int lit;
+    int zoom;
+    int sway;
+    int mode1;
+    int mode2;
+    int t;
+    OBJECT *veh;
+    char *text;
+    char **entry;
+    CAMERA cam;
+
+    if (Ghw_TestDevice())
+        return;
+    mode1 = 0;
+    if (!g_PlayerState.player)
+        return;
+    if (g_7fab10)
+        return;
+    cinema = Hook467ac0();
+    terrain = !(g_9f371c & 2);
+    lit = !(g_9f371c & 4);
+    if (g_715720 & 0x10)
+        g_9f371c |= 2;
+    if (g_PlayerState.player->flags & 0x10) {
+        if (g_PlayerState.player->flags & 4)
+            SetVehicleCamera(g_PlayerState.player, 1);
+    } else if ((g_PlayerState.player->flags & 4) || g_9f3710) {
+        if (g_Multiplayer || g_GameStats.winner == 2) {
+            if (g_CamTarget != g_PlayerState.player || g_CamMode != 1)
+                SetVehicleCamera(g_PlayerState.player, 1);
+            g_CamAngle = g_7c72d0 << 21;
+            PS_CAMSET = 1;
+        }
+    } else if (PS_CAMSET) {
+        SetVehicleCamera(g_PlayerState.player, g_9f2134);
+        PS_CAMSET = 0;
+    } else if (g_Multiplayer && (g_GameFlags & 0x40)
+               && (g_CamTarget != g_PlayerState.player || g_CamMode))
+        SetVehicleCamera(g_PlayerState.player, 0);
+    mode2 = 0;
+    if (IsThirdPerson()) {
+        if (WeaponMode1())
+            mode1 = 1;
+        if (WeaponMode2())
+            mode2 = 1;
+    }
+    zoom = 0;
+    if (g_CamTarget == g_PlayerState.player && !g_CamMode && !mode1 && !mode2
+        && !g_PlayerState.unknown220)
+        zoom = 1;
+    ScriptSpeechUpdate();
+    ApplySkyFog();
+    UpdateCamera();
+    cam.pos[0] = g_CamPlace.pos.x;
+    cam.pos[1] = g_CamPlace.pos.y;
+    cam.pos[2] = g_CamPlace.pos.z;
+    cam.yaw = g_CamPlace.angle.x;
+    cam.pitch = g_CamPlace.angle.y;
+    cam.roll = g_CamPlace.angle.z;
+    cam.width = VIEWPORTF(0);
+    cam.height = VIEWPORTF(1);
+    cam.left = VIEWPORTF(2);
+    cam.top = VIEWPORTF(3);
+    cam.right = VIEWPORTF(4);
+    cam.bottom = VIEWPORTF(5);
+    if (PS_SHAKE) {
+        t = PS_SHAKE >> 2;
+        cam.pos[0] += (int)(sin(PS_SHAKE * 0.3f) * t);
+        cam.pos[1] += (int)(cos(PS_SHAKE * 0.5f) * t);
+        cam.pos[2] += (int)(sin(PS_SHAKE * 0.7f) * t);
+    }
+    sway = (unsigned char)g_PlayerState.unknown220;
+    if (sway) {
+        if (!g_9fb418) {
+            g_9fb418 = 1;
+            NewSway();
+        }
+        cam.yaw += g_PlayerState.swayx;
+        cam.pitch += g_PlayerState.swayy;
+        cam.fov = 0x140000;
+    } else {
+        veh = (OBJECT *)OBJFIELD(g_PlayerState.player, 0xdc);
+        if (mode2)
+            cam.fov = (int)(g_b635a0 * 0.75f);
+        else if (mode1) {
+            t = ClampZoom();
+            cam.fov = (int)(1.0f / t * g_b635a0);
+            if (veh)
+                cam.pitch -= veh->pos.x;
+        } else
+            cam.fov = g_b635a0;
+        g_9fb418 = 0;
+    }
+    t = (g_b63584 >> 16) + 1;
+    SetFloat64b4ec((float)t);
+    SetFloat64b4f0(0.2f);
+    if (!cinema) {
+        DrawWorldTerrain(terrain);
+        Unknown4f6a20();
+    }
+    Unknown5382e0();
+    if (g_PlayerState.unknown22c && !g_CamMode) {
+        if (sway)
+            DrawSightView((PLACE *)cam.pos, g_PlayerState.unknown22c != g_9f52b8, 0);
+        else if (mode1)
+            DrawZoomView((PLACE *)cam.pos, g_PlayerState.unknown22c != g_9f52b8);
+        else if (mode2)
+            DrawWideView((PLACE *)cam.pos, g_PlayerState.unknown22c != g_9f52b8);
+        else
+            DrawSightView((PLACE *)cam.pos, g_PlayerState.unknown22c != g_9f52b8, 1);
+    } else if (mode1)
+        DrawCameraView();
+    g_9f52b8 = g_PlayerState.unknown22c;
+    SetCamera(g_Camera, &cam);
+    SetViewport3D(g_CamRect[0], g_CamRect[1], g_CamRect[2] - g_CamRect[0] + 1,
+                  g_CamRect[3] - g_CamRect[1] + 1);
+    SetViewMatrix(g_CamMatrix, g_CamFov * (1.0f / 65536.0f));
+    if (cinema) {
+        Hook467a90();
+        if (Ghw_BeginScene())
+            return;
+        Hook467aa0();
+    } else {
+        if (terrain)
+            DrawTerrainZoom(mode1);
+        if (Ghw_BeginScene())
+            return;
+        ResetBlendMode();
+        Unknown5382e0();
+        DiscardScorchBuffers();
+        ResetViewClip(&g_Viewport);
+        SaveLightScales();
+        SetAllLights();
+        DisableAllLights();
+        if (g_PlayerState.unknown22c && !g_CamMode) {
+            Ghw_SetClearColor(GCOLOR(0));
+            Ghw_SetClearZ(0.99999f);
+            Ghw_Clear(0, 3);
+            LightingOff();
+            if (g_PlayerState.unknown220) {
+                DrawShaderTargets();
+                DrawShaderRect();
+            } else if (mode1)
+                DrawShaderPass1();
+            else if (mode2)
+                Unknown52bf20();
+            else
+                DrawShaderTargets();
+            if (!g_ShowHelp) {
+                Unknown501fc0();
+                DrawWingmanMenu();
+            }
+            goto flashes;
+        }
+        if (mode1 && !g_PlayerState.unknown220 && !GetShaderVersion()) {
+            DrawShaderPass0();
+            if (!g_ShowHelp)
+                Unknown501fc0();
+            goto flashes;
+        }
+        Ghw_SetClearColor(GCOLOR(g_b63444));
+        Ghw_SetClearZ(0.99999f);
+        Ghw_Clear(0, 3);
+        if (g_Unknown9f36c0 != 2) {
+            if (lit)
+                DrawLodView(1);
+            if (zoom)
+                ResetZoom();
+            if (terrain)
+                DrawTerrainLit(mode1 || sway ? 1 : 0);
+            SetViewport3D(g_CamRect[0], g_CamRect[1], g_CamRect[2] - g_CamRect[0] + 1,
+                          g_CamRect[3] - g_CamRect[1] + 1);
+            SetViewMatrix(g_CamMatrix, g_CamFov * (1.0f / 65536.0f));
+            t = 0x10000 >> (2 - g_Unknown9f20c8);
+            SetParticleScale(t * (1.0f / 65536.0f));
+            DrawWorld((RCAMERA *)g_Camera, 0);
+            ShowPendingRoom();
+            LightingOff();
+            if (g_PlayerState.unknown220)
+                DrawShaderRect();
+            else if (mode2)
+                DrawSightLines();
+            else if (mode1)
+                DrawScopeRing();
+            if (g_Multiplayer && (DrawFadeLines(), g_Multiplayer)
+                && (g_PlayerState.player->flags & 4))
+                DrawRespawnOverlay();
+            else if (!g_CamMode && !(g_PlayerState.player->flags & 4)) {
+                if (g_ShowHelp)
+                    goto debug;
+                Unknown501fc0();
+            }
+            if (!g_ShowHelp)
+                DrawWingmanMenu();
+        debug:
+            if (g_DebugFlags & 0x1000)
+                Unknown5382e0();
+            else if (g_DebugFlags & 0x2000)
+                Unknown5382e0();
+            else if (g_DebugFlags & 0x4000)
+                Unknown5382e0();
+            else if (g_DebugFlags & 0x8000)
+                Unknown5382e0();
+            if (g_DebugFlags & 0x200000)
+                Unknown5382e0();
+            DrawObjectNames();
+        flashes:
+            Unknown5382e0();
+            if (PS_FADE)
+                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, PS_FADE * 0x1000000 + 0xffffff, 2);
+            if (PS_FLASH && g_CamMode != 3)
+                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0, -1 - (PS_FLASH >> 1) * 0x101, 0);
+            if (g_PlayerState.unknown19c)
+                DrawViewQuad((int)&g_Viewport, g_9f36dc, g_9f36e0,
+                             -1 - (g_PlayerState.unknown19c >> 1) * 0x10100, 0);
+            DrawSunGlare();
+        }
+        if (g_Unknown9f36c0) {
+            if (g_PlayerState.player->flags & 4) {
+                if (++g_Unknown9f36c0 > 2)
+                    g_Unknown9f36c0 = 0;
+            } else {
+                LightingOff();
+                Unknown507d00();
+            }
+        }
+    }
+    if (g_95b9e4 && (g_ShotFlags & 2))
+        Screenshot();
+    if (g_9f2194)
+        DrawClientText();
+    DrawNetCounts();
+    ((CNetIcon *)&g_NetTimer)->Draw();
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x300000);
+    Ghw_SetColor(GCOLOR(0));
+    Ghw_SetZ(0.9f);
+    Ghw_MoveToXY(0, 0);
+    Ghw_LineToXY(VIEWPORTF(0) - 1, 0);
+    Ghw_LineToXY(VIEWPORTF(0) - 1, VIEWPORTF(1) - 1);
+    Ghw_LineToXY(0, VIEWPORTF(1) - 1);
+    Ghw_LineToXY(0, 0);
+    SaveGClip();
+    Hook467ab0();
+    EndLightFades();
+    DrawGameOverlays(&g_Viewport);
+    if (menus_Loaded()) {
+        if (g_aa82d8) {
+            DrawTextBox(&g_Viewport, 0x100, 0x40, 0x300, 0x2c0,
+                        MenuText("Overlays", "STROVER_WNDTITLE_LOADOUT"), 0xff);
+            if (g_Multiplayer)
+                DrawRespawnMenu();
+        }
+        menus_Unknown4dc160();
+    }
+    Ghw_EndScene();
+    Ghw_Present();
+    __asm emms
+    g_9fb41c = 0;
+    if (VIEWPORTF(6))
+        g_a033bc = 1;
+    VIEWPORTF(6) = 0;
+}
 
 // 0x4b7a90: the overlay of a dead player: the timers (penalty, respawn
 // point, medic) and the key that calls a medic; in a game without lives
