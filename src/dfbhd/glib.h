@@ -457,6 +457,9 @@ public:
     GEnvCube(int size, int unused, int bits);                   // 0x5b5a80
     ~GEnvCube();                                                // 0x5b5af0
     int Create();                                               // 0x5b5c20
+    void Fill();                                                // 0x5b5ce0
+    void FillLights(void *lights, int n, int unused);           // 0x5b6230
+    void Render(float x, float y, float z, void (*face)(int, int, int)); // 0x5b6880
     static void LoseAll();                                      // 0x5b5bb0
     static void RestoreAll();                                   // 0x5b5bf0
 };

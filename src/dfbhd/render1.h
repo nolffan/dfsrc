@@ -169,13 +169,22 @@ struct HULL {
     int spin[3];                                // +0x28, the turn of each frame
     MATRIX matrix;                              // +0x34
     char kind;                                  // +0x74
-    char unknown75;                             // +0x75
-    char unknown76[0x7c - 0x76];
+    char unknown75;                             // +0x75, the bounces that are left
+    char unknown76;                             // +0x76, the bounces at the start
+    unsigned char unknown77;                    // +0x77, 1: it stays on the ground
+    char unknown78[0x7c - 0x78];
     unsigned int hidden;                        // +0x7c, the parts that are not drawn
     char unknown80[0x84 - 0x80];
     int radius;                                 // +0x84
     float unknown88;                            // +0x88, the scale
-    char unknown8c[0xac - 0x8c];
+    char unknown8c[0x90 - 0x8c];
+    int groundEffect;                           // +0x90, the effect when it stops on the ground
+    int airEffect;                              // +0x94, each frame in the air
+    int trailEffect;                            // +0x98, each second frame
+    int bounceEffect;                           // +0x9c, at a bounce
+    int bounceEffect2;                          // +0xa0
+    int waterEffect;                            // +0xa4, when it goes into the water
+    char unknowna8[0xac - 0xa8];
     void (*update)(HULL *h);                    // +0xac
     void (*draw)(HULLDRAW *d, int lod);         // +0xb0
 };
@@ -288,6 +297,7 @@ int LoadDxtPicture(PICTURE *pic, char *name);                // 0x4ecc90
 void InitPicture(PICTURE *pic);                              // 0x4ed540
 void FreeImage(IMAGEFILE *img);                              // 0x4ec3f0
 void InitImage(IMAGEFILE *img);                              // 0x4ed560
+int SaveImage(IMAGEFILE *img, char *name);              // 0x4ec4a0
 int LoadTGA(IMAGEFILE *img, char *name);                // 0x4ecd70
 int LoadPicture(IMAGEFILE *img, char *name);                // 0x4ed1c0
 void PartPointPlace(PLACE *out, MATRIX *m, VECTOR *dir, struct OBJECT *obj, struct PARTPOINT *pt, struct GMODELINST *inst); // 0x4ebec0
@@ -506,8 +516,9 @@ float CtrlValueNow(struct CTRLSPEC *c);                      // 0x4fc3f0
 void Unknown4fc4a0(int a);                                   // 0x4fc4a0
 void Unknown4fcb70(int a);                                   // 0x4fcb70
 void LightsOff(void);                                        // 0x4fcb90
-void Unknown4fb510(D3DMATRIX *m1, D3DMATRIX *m2, int a, int b, int c, int d, int e); // 0x4fb510
-void SetShaderMatrices(int a, int b, int c, int d);          // 0x4fb7e0
+void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,
+                       float *pos, D3DVECTOR *dir2, int inv);     // 0x4fb510
+void SetShaderMatrices(D3DVECTOR *dir, float size, float *pos, D3DVECTOR *dir2); // 0x4fb7e0
 }
 
 // mdtcache.cpp

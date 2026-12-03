@@ -264,6 +264,122 @@ GImage *LoadHudImage(char *name, int format, unsigned long flags)
     return img;
 }
 
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
+extern "C" {
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void Unknown52daa0(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int color, int a); // 0x52daa0
+}
+int g_HudCenterX;                                            // 0xbf6ee0
+int g_HudCenterY;                                            // 0xbf6ee4
+int g_HudFocal;                                              // 0xbf6ee8
+
+// 0x501840: a line of the world (a to b) on the HUD, clipped at the near
+// plane (x is the depth); n > 0 gives its alpha (n * 255). 1 when it is
+// drawn. near: retail keeps az in the home slot of a and bz in a slot of
+// its own; ours the reverse (also x1).
+int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n)
+{
+    VECTOR pa, pb;
+    float ax, ay, az, bx, by, bz;
+    float t, u, d, sa, sb;
+    float x1, y1, x2, y2;
+
+    if (n >= 256)
+        return 0;
+    TransformPoint(&g_ViewMatrix, a, &pa);
+    TransformPoint(&g_ViewMatrix, b, &pb);
+    if (pa.x <= 0x8000 && pb.x <= 0x8000)
+        return 0;
+    ay = pa.y * (1.0f / 65536);
+    az = pa.z * (1.0f / 65536);
+    ax = pa.x * (1.0f / 65536);
+    by = pb.y * (1.0f / 65536);
+    bz = pb.z * (1.0f / 65536);
+    bx = pb.x * (1.0f / 65536);
+    if (ax >= 0.5f) {
+        if (bx >= 0.5f)
+            goto project;
+    } else {
+        t = ay;
+        ay = by;
+        by = t;
+        t = az;
+        az = bz;
+        bz = t;
+        t = ax;
+        ax = bx;
+        bx = t;
+    }
+    t = (ax - 0.5f) / (ax - bx);
+    u = 1.0f - t;
+    by = by * t + u * ay;
+    bz = bz * t + u * az;
+    bx = bx * t + u * ax;
+project:
+    d = (float)-g_HudFocal;
+    sa = d / ax;
+    x1 = (ay * sa + g_HudCenterX) * (1.0f / 65536);
+    y1 = (az * sa + g_HudCenterY) * (1.0f / 65536);
+    sb = d / bx;
+    x2 = (by * sb + g_HudCenterX) * (1.0f / 65536);
+    y2 = (bz * sb + g_HudCenterY) * (1.0f / 65536);
+    if (n <= 0)
+        DrawViewLine(&g_Viewport, (int)x1, (int)y1, (int)ax, (int)x2, (int)y2, (int)bx, color);
+    else
+        Unknown52daa0(&g_Viewport, (int)x1, (int)y1, (int)x2, (int)y2, color, n * 255);
+    return 1;
+}
+
+extern "C" {
+void Cross(VECTOR *out, VECTOR *a, VECTOR *b);               // 0x55e8b0 (fixmath.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmath.cpp)
+}
+
+// 0x501a60: an arrow of the world from a to b on the HUD (aitask.cpp
+// calls it DrawLine): the line and a head of three lines.
+int DrawHudArrow(VECTOR *a, VECTOR *b, int color, int n)
+{
+    VECTOR d, up, r1, r2, q, p;
+    float f;
+    int x, y, z;
+
+    up.x = 0;
+    up.y = 0;
+    up.z = 0x10000;
+    if (!DrawHudLine(a, b, color, n))
+        return 0;
+    d.x = b->x - a->x;
+    d.y = b->y - a->y;
+    d.z = b->z - a->z;
+    Cross(&p, &d, &up);
+    p.z = 0;
+    f = Distance(abs(p.x), abs(p.y), abs(p.z)) * (1.0f / 16384);
+    if (f == 0.0f) {
+        p.x = 0x10000;
+        p.y = 0x10000;
+        f = Distance(abs(p.x), abs(p.y), abs(p.z)) * (1.0f / 16384);
+    }
+    p.x = (int)(p.x / f);
+    p.y = (int)(p.y / f);
+    x = (int)((b->x * 5.0f + a->x) * (1.0f / 6));
+    y = (int)((b->y * 5.0f + a->y) * (1.0f / 6));
+    z = (int)((b->z * 5.0f + a->z) * (1.0f / 6));
+    q.x = (int)((b->x * 12.0f + a->x) * (1.0f / 13));
+    q.y = (int)((b->y * 12.0f + a->y) * (1.0f / 13));
+    q.z = (int)((b->z * 12.0f + a->z) * (1.0f / 13));
+    r1.x = x + p.x;
+    r1.y = y + p.y;
+    r1.z = z;
+    DrawHudLine(&q, &r1, color, n);
+    r2.x = x - p.x;
+    r2.y = y - p.y;
+    r2.z = z;
+    DrawHudLine(&q, &r2, color, n);
+    DrawHudLine(&r1, &r2, color, n);
+    return 1;
+}
+
 // 0x501c80: a circle of eight lines around c (in the plane x, y).
 int DrawHudCircle(VECTOR *c, int r, int color, int n)
 {
@@ -595,6 +711,63 @@ void WaypointName(OBJECT *obj, char **name)
     if (*name && **name)
         return;
     *name = MenuText("WPNames", key);
+}
+
+extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
+
+// 0x502840: a picture of the HUD as a quad of w x h centred on x, y
+// (screen units of the HUD view), kept on the screen; a quad that is
+// moved gets the colour g_Color9f367c.
+void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
+{
+    int x0, y0, x1, y1;
+    float fy0, fy1, fu, fv;
+    HUDVERT v[4];
+
+    x0 = x - w / 2;
+    y0 = y - h / 2;
+    x1 = x + w / 2;
+    y1 = y + h / 2;
+    if (x0 < 0) {
+        color = g_Color9f367c;
+        x1 += abs(x0) + 1;
+        x0 = 1;
+    }
+    if (x1 > 0x400) {
+        color = g_Color9f367c;
+        x0 += 0x3ff - x1;
+        x1 = 0x3ff;
+    }
+    if (y0 < 0) {
+        color = g_Color9f367c;
+        y1 += abs(y0) + 1;
+        y0 = 1;
+    }
+    if (y1 > 0x300) {
+        color = g_Color9f367c;
+        y0 += 0x2ff - y1;
+        y1 = 0x2ff;
+    }
+    if (mat) {
+        Ghw_SelectMaterial(mat, 0x300000);
+        ViewPoint(&g_Viewport, &x0, &y0);
+        ViewPoint(&g_Viewport, &x1, &y1);
+        v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+        v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+        v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        v[0].x = v[2].x = (float)x0;
+        v[1].x = v[3].x = (float)x1;
+        v[0].y = v[1].y = fy0 = (float)y0;
+        v[2].y = v[3].y = fy1 = (float)y1;
+        fu = 0.05f / w;
+        fv = 0.05f / h;
+        v[0].u0 = v[2].u0 = fu;
+        v[0].v0 = v[1].v0 = fv;
+        v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
+        v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
+        Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    }
 }
 
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y

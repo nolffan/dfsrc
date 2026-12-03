@@ -380,6 +380,88 @@ void AddHull(HULLMODEL *model, int kind, VECTOR *vel, PLACE *place)
     h->spin[2] = RandomRange(1.5f, 3.0f);
 }
 
+extern "C" {
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);   // 0x55fe00
+int GroundHeight(int x, int y);                              // 0x5409a0
+void SpawnEffect(int a, int b, VECTOR *pos, int effect);     // 0x55c0e0
+void MapCrater(int x, int y, int n);                         // 0x5432e0
+}
+extern int g_Frame;                                          // 0x9f374c
+
+// 0x4f3fb0: the hull falls and turns; it bounces on the ground until it
+// has no bounces, then it stops (or is removed); in the water it sinks
+// and is removed. A retail bug: the height of the ground is that at
+// (x, x), not at (x, y). near: the order of the first loads and stores
+// (retail adds vel.y to the matrix before the stores of the place).
+void HullUpdate(HULL *h)
+{
+    VECTOR *pos;
+    int ground;
+
+    h->matrix.m[3] += h->vel.x;
+    h->vel.z -= 0x14e;
+    h->matrix.m[11] += h->vel.z;
+    h->matrix.m[7] += h->vel.y;
+    h->place.angle.x += h->spin[0];
+    h->place.angle.y += h->spin[1];
+    h->place.pos.x = h->matrix.m[3];
+    h->place.pos.z = h->matrix.m[11];
+    h->place.pos.y = h->matrix.m[7];
+    pos = &h->place.pos;
+    RotateMatrix(&h->matrix, h->spin[0], h->spin[1], h->spin[2]);
+    ground = GroundHeight(h->matrix.m[3], h->matrix.m[3]) + 0x666;
+    if (h->place.pos.z < g_Sky.water) {
+        if (h->place.pos.z - h->vel.z > g_Sky.water && h->waterEffect)
+            SpawnEffect(0, 0, pos, h->waterEffect);
+        if (h->matrix.m[11] < ground) {
+            h->place.pos.z = ground;
+            memset(h, 0, sizeof(*h));
+        }
+    } else {
+        if (h->place.pos.z < ground) {
+            if (h->unknown75) {
+                if ((h->bounceEffect | h->bounceEffect2)
+                    && (float)h->unknown75 / h->unknown76 > 0.85f) {
+                    if (h->bounceEffect)
+                        SpawnEffect(0, 0, pos, h->bounceEffect);
+                    if (h->bounceEffect2)
+                        SpawnEffect(0, 0, pos, h->bounceEffect2);
+                }
+                h->unknown75--;
+                h->spin[0] = (unsigned int)h->spin[0] >> 1;
+                h->spin[1] = (unsigned int)h->spin[1] >> 1;
+                h->vel.x = (int)(h->vel.x * 0.95f);
+                h->vel.y = (int)(h->vel.y * 0.95f);
+                h->vel.z += -0x9cccc;
+                h->place.pos.z = ground;
+            } else {
+                h->place.pos.z = ground + 0x8000;
+                MapCrater(pos->x, h->place.pos.y, 7);
+                if (h->groundEffect)
+                    SpawnEffect(0, 0, pos, h->groundEffect);
+                if (!(h->unknown77 & 1)) {
+                    memset(h, 0, sizeof(*h));
+                } else {
+                    h->spin[0] = 0;
+                    h->spin[1] = 0;
+                    h->vel.x = 0;
+                    h->vel.y = 0;
+                    h->vel.z = 0;
+                    h->place.pos.z = ground;
+                    h->update = 0;
+                }
+            }
+        } else if (h->airEffect) {
+            SpawnEffect(0, 0, pos, h->airEffect);
+        }
+        if ((g_Frame & 1) && h->trailEffect)
+            SpawnEffect(0, 0, pos, h->trailEffect);
+    }
+    h->matrix.m[3] = pos->x;
+    h->matrix.m[7] = h->place.pos.y;
+    h->matrix.m[11] = h->place.pos.z;
+}
+
 // 0x4f41e0: the draw of a hull of AddHull: only the part `kind` is
 // drawn, at its own centre.
 void HullDraw(HULLDRAW *d, int lod)

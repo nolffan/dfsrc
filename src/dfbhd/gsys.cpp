@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <string.h>
+#include <d3dx8math.h>
 #include "render1.h"
 #include "model.h"
 
@@ -297,6 +298,156 @@ GEnvCube *g_EnvCube1;                                        // 0xb807a4
 GEnvCube *g_EnvCube2;                                        // 0xbea748
 GEnvCube *g_EnvCube3;                                        // 0xb807b4
 
+extern int g_BlendMode;                                      // 0xbea804 (mdtcache.cpp)
+extern "C" {
+void CreateEnvCubes(void);                                   // 0x4f94d0
+void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int)); // 0x4f9b00
+}
+
+// A light of an environment cube (0x18 bytes).
+struct GCUBELIGHT {
+    float x, y, z;                              // +0x00, its direction
+    unsigned char b, g, r, a;                   // +0x0c
+    float scale;                                // +0x10
+    int power;                                  // +0x14
+};
+
+// A cube of the size of the detail setting (size for an other setting).
+static inline GEnvCube *NewEnvCube(int size)
+{
+    if (g_Unknown64b4fc == 0)
+        return new GEnvCube(64, 64, 0);
+    if (g_Unknown64b4fc == 1)
+        return new GEnvCube(128, 128, 0);
+    if (g_Unknown64b4fc == 2)
+        return new GEnvCube(256, 256, 0);
+    return new GEnvCube(size, size, 0);
+}
+
+// The second cube: the light of the sky from above and the sun.
+static inline void LightEnvCube(void)
+{
+    GCUBELIGHT l[2];
+    float d[3];
+    float len, inv;
+
+    l[0].x = 0;
+    l[0].y = -1.0f;
+    l[0].z = 0;
+    l[0].r = 0x40;
+    l[0].g = 0x80;
+    l[0].b = 0xff;
+    l[0].scale = 0.15f;
+    l[0].power = 1;
+    SunDirF(d);
+    len = (float)sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (len != 0.0f) {
+        inv = 1.0f / len;
+        d[0] *= inv;
+        d[1] *= inv;
+        d[2] *= inv;
+    } else {
+        d[0] = d[1] = d[2] = 0.0f;
+    }
+    l[1].x = -d[0];
+    l[1].y = -d[1];
+    l[1].z = -d[2];
+    l[1].r = 0xff;
+    l[1].g = 0xf0;
+    l[1].b = 0xa0;
+    l[1].scale = 1.5f;
+    l[1].power = 8;
+    g_EnvCube2->FillLights(l, 2, 1);
+}
+
+// 0x4f94d0: the three environment cubes: the first one of the scene, the
+// second one of the sky light and the sun, the third one filled.
+void CreateEnvCubes(void)
+{
+    g_EnvCube1 = NewEnvCube(128);
+    g_EnvCube1->Create();
+    if (g_GSysCaps.rangeFog && g_GSysCaps.cubeMap)
+        RenderCubeMap(0, 0, 0, 0);
+    g_EnvCube2 = new GEnvCube(64, 64, 0);
+    g_EnvCube2->Create();
+    if (g_GSysCaps.rangeFog && g_GSysCaps.cubeMap)
+        LightEnvCube();
+    g_EnvCube3 = NewEnvCube(256);
+    g_EnvCube3->Create();
+    if (g_GSysCaps.rangeFog && g_GSysCaps.cubeMap)
+        g_EnvCube3->Fill();
+}
+
+// 0x4f9790: the second and third cubes again (after a loss of the device).
+void Unknown4f9790(void)
+{
+    if (g_EnvCube3 && g_GSysCaps.rangeFog && g_GSysCaps.cubeMap)
+        g_EnvCube3->Fill();
+    if (g_EnvCube2 && g_GSysCaps.rangeFog && g_GSysCaps.cubeMap)
+        LightEnvCube();
+    g_BlendMode = -1;
+}
+
+// 0x4f9b00: the first cube: the scene at (x, y, z) through the face
+// function, else five lights (the sky above and below, three suns).
+void RenderCubeMap(float x, float y, float z, void (*face)(int, int, int))
+{
+    GCUBELIGHT l[8];
+    D3DXVECTOR3 d;
+
+    if (face) {
+        g_EnvCube1->Render(x, y, z, face);
+        return;
+    }
+    l[0].x = 0;
+    l[0].y = -1.0f;
+    l[0].z = 0;
+    l[0].r = 0x40;
+    l[0].g = 0x40;
+    l[0].b = 0xff;
+    l[0].scale = 0.3f;
+    l[0].power = 2;
+    l[1].x = 0;
+    l[1].y = 1.0f;
+    l[1].z = 0;
+    l[1].r = 0xff;
+    l[1].g = 0xc0;
+    l[1].b = 0;
+    l[1].scale = 0.25f;
+    l[1].power = 3;
+    d = D3DXVECTOR3(-0.15f, -1.0f, -0.2f);
+    D3DXVec3Normalize(&d, &d);
+    l[2].x = d.x;
+    l[2].y = d.y;
+    l[2].z = d.z;
+    l[2].r = 0xff;
+    l[2].g = 0xf0;
+    l[2].b = 0x80;
+    l[2].scale = 1.25f;
+    l[2].power = 50;
+    d = D3DXVECTOR3(-0.5f, -1.0f, -0.65f);
+    D3DXVec3Normalize(&d, &d);
+    l[3].x = d.x;
+    l[3].y = d.y;
+    l[3].z = d.z;
+    l[3].r = 0xff;
+    l[3].g = 0xf0;
+    l[3].b = 0x80;
+    l[3].scale = 1.0f;
+    l[3].power = 60;
+    d = D3DXVECTOR3(-0.45f, -1.0f, 0.5f);
+    D3DXVec3Normalize(&d, &d);
+    l[4].x = d.x;
+    l[4].y = d.y;
+    l[4].z = d.z;
+    l[4].r = 0xff;
+    l[4].g = 0xf0;
+    l[4].b = 0x80;
+    l[4].scale = 1.0f;
+    l[4].power = 60;
+    g_EnvCube1->FillLights(l, 5, 1);
+}
+
 // A vertex of the screen (GVERTEX without its destructor).
 struct SCREENVERT {
     float x, y, z, rhw;
@@ -384,7 +535,7 @@ void SunDirF(float *v)
     VECTOR d;
 
     SunDir(&d);
-    *(DWORD *)&v[0] = 0xbe31d000;
+    v[0] = -d.y * (1.0f / 65536);
     v[1] = d.z * (1.0f / 65536);
     v[2] = d.x * (1.0f / 65536);
 }

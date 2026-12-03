@@ -45,7 +45,7 @@ struct SKYINFO {
     DWORD unknown254;                           // +0x254
     DWORD unknown258;                           // +0x258
     int fogmode;                                // +0x25c
-    char unknown260[0x264 - 0x260];
+    int cloudtime;                              // +0x260, the move of the clouds (CLod::Draw)
     int fogdist;                                // +0x264, the end of the fog (16.16); added to the radius of a hull
     int fogdistwant;                            // +0x268, "movefog", "fogdist"
     int fogdiststep;                            // +0x26c
