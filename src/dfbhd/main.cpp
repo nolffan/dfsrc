@@ -3,6 +3,7 @@
 // functions that the frame of the game calls.
 // Reconstructed for dfsrc from dfbhd.exe (0x467640..0x46acb0).
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "startup.h"
@@ -593,6 +594,233 @@ void Hook468480(int a, int b)
 {
     ReadSectorMsg(a, b);
 }
+
+// The dot product of two fixed point vectors (16.16).
+inline int DotFixed(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+
+// The dot product of a row of a matrix (2.30) and a vector, rounded.
+inline int DotRow(int *row, VECTOR *v)
+{
+    __asm {
+        mov esi, row
+        mov edi, v
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi + 4]
+        mov ecx, edx
+        imul dword ptr [edi + 4]
+        add ebx, eax
+        mov eax, [esi + 8]
+        adc ecx, edx
+        imul dword ptr [edi + 8]
+        add eax, ebx
+        adc edx, ecx
+        add eax, 0x200000
+        adc edx, 0
+        shrd eax, edx, 22
+    }
+}
+
+// a * b / c with a 64-bit product.
+inline int RayMulDiv(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+
+// The length of (x, y, z).
+inline int RayDist(int x, int y, int z)
+{
+    double fz = z;
+    double fy = y;
+    double fx = x;
+
+    return (int)sqrt(fx * fx + fy * fy + fz * fz);
+}
+
+#define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
+
+// A plane of a hull of a model part (0x10 bytes).
+struct HULLPLANE {
+    VECTOR n;
+    int d;
+};
+
+#pragma warning(disable: 4035)
+// 0x4684a0: the first of the n objects (from objs) that the line ray
+// passes through: the objects near the line, then the convex hulls of the
+// parts of their models (the line is clipped by their planes). 0 and the
+// hit in ray (+0x5c, +0x60, +0x64) when one blocks the line; else 1.
+// near: 42 bytes less than retail (the schedule of the loops).
+int RayObjects(OBJECT *objs, int n, HITRAY *ray)
+{
+    int r = 1;
+    int i, j, k, p;
+    int rad;
+    int t;
+    int px, py, pz;
+    int dx, dy, dz;
+    int ds, de, a, sum;
+    int hit;
+    char *model;
+    char *set;
+    char *flags;
+    char *part;
+    char *hull;
+    HULLPLANE *pl;
+    OBJECT *o;
+    VECTOR v;
+    VECTOR s;
+    VECTOR e;
+    VECTOR d;
+    VECTOR w;
+    MATRIX inv;
+
+    ray->t = ray->len;
+    ray->hit = 0;
+    for (i = 0; i < n; i++, objs++) {
+        o = objs;
+        if (!OBJ_FIELD(o, int, 0) || (o->flags & 2))
+            continue;
+        rad = o->radius;
+        if (!rad)
+            continue;
+        if (ray->min.x > o->pos.x + rad || ray->max.x < o->pos.x - rad
+            || ray->min.y > o->pos.y + rad || ray->max.y < o->pos.y - rad
+            || ray->min.z > o->pos.z + rad || ray->max.z < o->pos.z - rad)
+            continue;
+        if (o == ray->from || o == ray->to || o == ray->fromholder || o == ray->toholder)
+            continue;
+        v.x = o->pos.x - ray->start.x;
+        v.y = o->pos.y - ray->start.y;
+        v.z = o->pos.z - ray->start.z;
+        t = DotFixed(&v, &ray->dir);
+        px = FixedMul(t, ray->dir.x) + ray->start.x;
+        py = FixedMul(t, ray->dir.y) + ray->start.y;
+        pz = FixedMul(t, ray->dir.z) + ray->start.z;
+        dx = abs(px - o->pos.x);
+        if (dx > rad)
+            continue;
+        dy = abs(py - o->pos.y);
+        if (dy > rad)
+            continue;
+        dz = abs(pz - o->pos.z);
+        if (dz > rad)
+            continue;
+        if (RayDist(dx, dy, dz) > rad)
+            continue;
+        if (!(o->flags & 8) || !(model = (char *)o->unknown2c))
+            model = (char *)o->model;
+        if (!model || !(set = OBJ_FIELD(model, char *, 0x84)) || !OBJ_FIELD(set, int, 0x60)
+            || !OBJ_FIELD(set, int, 0x58))
+            continue;
+        if (!(o->flags & 0x80000)) {
+            if (o->unknown12c)
+                PlaceMatrixEx(OBJMATRIX(o), &o->place, o->unknown12c);
+            else if (o->def && o->def->unknown184)
+                PlaceMatrixEx(OBJMATRIX(o), &o->place, o->def->unknown184);
+            else
+                PlaceMatrix(OBJMATRIX(o), &o->place);
+        }
+        InvertMatrix(OBJMATRIX(o), &inv);
+        w.x = ray->end.x + inv.m[3];
+        w.y = ray->end.y + inv.m[7];
+        w.z = ray->end.z + inv.m[11];
+        e.x = DotRow(&inv.m[0], &w);
+        e.y = DotRow(&inv.m[4], &w);
+        e.z = DotRow(&inv.m[8], &w);
+        flags = ((char *(*)(char *, OBJECT *, int))OBJ_FIELD(model, void *, 0x80))(set, o, 0);
+        if (!flags)
+            continue;
+        hit = 0;
+        part = OBJ_FIELD(set, char *, 0x4c);
+        flags += 0x3c;
+        for (j = 0; j < OBJ_FIELD(set, int, 0x48); j++, part += 0x80, flags += 0x40) {
+            if (*flags & 1)
+                continue;
+            hull = OBJ_FIELD(part, char *, 0x20);
+            for (k = 0; k < OBJ_FIELD(part, int, 0x1c); k++, hull += 0x60) {
+                if (OBJ_FIELD(hull, int, 0) != 1)
+                    continue;
+                w.x = inv.m[3] + ray->start.x;
+                w.y = ray->start.y + inv.m[7];
+                w.z = ray->start.z + inv.m[11];
+                s.x = DotRow(&inv.m[0], &w);
+                s.y = DotRow(&inv.m[4], &w);
+                s.z = DotRow(&inv.m[8], &w);
+                w.y = ray->end.y + inv.m[7];
+                w.x = ray->end.x + inv.m[3];
+                w.z = ray->end.z + inv.m[11];
+                e.x = DotRow(&inv.m[0], &w);
+                e.y = DotRow(&inv.m[4], &w);
+                e.z = DotRow(&inv.m[8], &w);
+                pl = OBJ_FIELD(hull, HULLPLANE *, 0x4c);
+                for (p = 0; p < OBJ_FIELD(hull, int, 0x48); p++, pl++) {
+                    if (!pl)
+                        continue;
+                    ds = DotFixed(&pl->n, &s) + pl->d;
+                    de = DotFixed(&pl->n, &e) + pl->d;
+                    if (ds > 0) {
+                        if (de > 0)
+                            goto miss;
+                    } else if (de <= 0) {
+                        continue;
+                    }
+                    a = abs(ds) >> 2;
+                    sum = (abs(de) >> 2) + a;
+                    d.x = e.x - s.x;
+                    d.y = e.y - s.y;
+                    d.z = e.z - s.z;
+                    if (!sum)
+                        goto miss;
+                    if (ds < 0) {
+                        e.x = RayMulDiv(d.x, a, sum) + s.x;
+                        e.y = RayMulDiv(d.y, a, sum) + s.y;
+                        e.z = RayMulDiv(d.z, a, sum) + s.z;
+                    } else {
+                        s.x += RayMulDiv(d.x, a, sum);
+                        s.y += RayMulDiv(d.y, a, sum);
+                        s.z += RayMulDiv(d.z, a, sum);
+                    }
+                }
+                hit = 1;
+            miss:
+                ;
+            }
+        }
+        if (hit) {
+            ray->hit = 1;
+            ray->t = t;
+            ray->index = i;
+            return 0;
+        }
+    }
+    return r;
+}
+#pragma warning(default: 4035)
 
 // 0x468cb0: the line from a to b: its direction, its length and its
 // box; 1 if it is shorter than 16.
