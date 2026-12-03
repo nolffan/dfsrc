@@ -44,7 +44,7 @@ int g_BotMode = 1;                                           // 0x63df38
 // The reasons of a punt (serverstat.cpp: punt.log). The array and its
 // literals are in .data 0x63df3c..0x63e6d4, after the literals of
 // script.cpp and before those of this file, thus it is put here. The
-// next dword (0x63dfd0) is 0: an end of the array, or another global.
+// next dword (0x63dfd0) is the first field of g_ServerNotes.
 char *g_PuntReasons[] = {                                    // 0x63df3c
     "NULL",
     "bad weapon ammo type",
@@ -83,6 +83,22 @@ char *g_PuntReasons[] = {                                    // 0x63df3c
     "need a quicker skin response",
     "XRAY",
     "Items.def",
+};
+
+// The notes that the server starts with (ServerInit 0x4a49b0 gives each
+// NOTE, +4, to AddNote): six copies of the note 0, used 4. After them
+// (0x63e030) comes the table of the messages of the server.
+struct SVRNOTE {
+    int unknown00;
+    char note[0x0c];                            // a NOTE (client.h)
+};
+SVRNOTE g_ServerNotes[6] = {                                 // 0x63dfd0
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
+    { 0, { 0, 4, (char)0xb0, (char)0xab, (char)0xb2, (char)0xb2, (char)0xbf, (char)0xbc, (char)0xbd, (char)0xba } },
 };
 
 extern SERVER *g_Server;                                     // 0x9ed600

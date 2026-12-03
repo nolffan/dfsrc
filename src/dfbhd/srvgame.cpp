@@ -14,6 +14,7 @@
 #include "server.h"
 #include "weapon.h"
 #include "player.h"
+#include "netqueue.h"
 #include <math.h>
 
 // The ban list (novaworld.cpp's list of names with values).
@@ -149,14 +150,20 @@ int g_9dadfc;                                                // 0x9dadfc
 int g_9dae00;                                                // 0x9dae00
 int g_9dae04;                                                // 0x9dae04
 int g_9dae08;                                                // 0x9dae08
+int g_9dae18;                                                // 0x9dae18
+int g_9dae1c;                                                // 0x9dae1c
 EVENTREC g_EventRecs[256];                                   // 0x9dae20 (serverstat.cpp)
 int g_NumEventRecs;                                          // 0x9dda20
 int g_EventRecNext;                                          // 0x9dda24, the next record of the ring
 int g_Difficulty;                                            // 0x9dda2c (scan.cpp)
+int g_9dda28;                                                // 0x9dda28, 300 at the start
 int g_9dda30;                                                // 0x9dda30 (psp.cpp: Set9dda30)
 int g_9dda34;                                                // 0x9dda34 (psp.cpp: Toggle9dda34)
 int g_9dda38;                                                // 0x9dda38 (psp.cpp: Toggle9dda38)
 unsigned long g_9dda40;                                      // 0x9dda40, the port that is open
+unsigned int g_9dda44;                                       // 0x9dda44, a random key (1000..9999)
+unsigned int g_9dda48;                                       // 0x9dda48, a random key (100000..999999), the echo key
+unsigned long g_9dda4c;                                      // 0x9dda4c, the start of the game (GetTickCount)
 int g_9ddca4;                                                // 0x9ddca4, the objects of the kind 0xffb
 int g_9ddca8;                                                // 0x9ddca8, the objects of the kind 0xffd
 int g_9ddcac;                                                // 0x9ddcac, of the side 2 with the flag 0x8000
@@ -688,9 +695,17 @@ void ServerSendOptions(int id)
 // The application side of the network library (netlib.h, which this file
 // cannot include: its NETSTATS is another structure than game.h's).
 struct NETOPEN;
+typedef void (*NETNOTIFY)(void);
 class NetAPI {
 public:
-    char unknown00[0x74];
+    char unknown00[0x20];
+    NETNOTIFY onjoin;                           // +0x20, a player joined
+    NETNOTIFY onremove;                         // +0x24, a player was removed
+    NETNOTIFY u28;                              // +0x28
+    NETNOTIFY onsys52;                          // +0x2c, the message 0x1052
+    char unknown30[0x6c - 0x30];
+    int echoon;                                 // +0x6c, NETECHOSTATE's on
+    int echokey;                                // +0x70, NETECHOSTATE's key
     int masteron;                               // +0x74, NETMASTER's on
 
     int Open(int driver);                       // 0x5bada0
@@ -2385,6 +2400,8 @@ int g_9e0618;                                                // 0x9e0618, the ba
 int g_9e061c;                                                // 0x9e061c, the killings
 int g_9e0620;                                                // 0x9e0620, the dead too long
 int g_9e0624[8];                                             // 0x9e0624
+int g_9e0644;                                                // 0x9e0644
+int g_9e0648;                                                // 0x9e0648
 
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8
@@ -2527,4 +2544,154 @@ int EventPriority(EVENTREC *r, SVRPLAYER *pl)
     if (d >= 0x400)
         return 0;
     return 0x400 - d;
+}
+
+
+// A note that the server starts with (0x10 bytes; serverlog.cpp).
+struct NOTE;
+struct SVRNOTE {
+    int unknown00;
+    char note[0x0c];                            // a NOTE (client.h)
+};
+extern SVRNOTE g_ServerNotes[6];                             // 0x63dfd0 (serverlog.cpp)
+struct SVRMSGFN;
+extern SVRMSGFN g_ServerTable[];                             // 0x63e030 (serverlog.cpp)
+extern NETQUEUE g_ReplayQueue;                               // 0x7ecbf0 (netmsg.cpp)
+extern "C" {
+void BeginSession(void);                                     // 0x432880 (netmsg.cpp)
+void AddNote(NOTE *note);                                    // 0x4237e0 (clientmsg.cpp)
+int ParseTextFile(char *file, int (*fn)(struct ADDRREC *rec)); // 0x4c63f0 (tokfile.cpp)
+int ServerAddAddress(struct ADDRREC *rec);                   // 0x4a6980
+}
+struct PLAYER;
+extern PLAYER *g_Pilot;                                      // 0xa34828 (menus.cpp)
+extern unsigned short g_7c7244, g_7c7246, g_7c7248;          // 0x7c7244 (client.cpp)
+extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp), here read as an int
+extern int g_9f21b0;                                         // 0x9f21b0, the team of the host
+extern int g_MaxPlayers;                                     // 0x9f2198
+extern int g_Unknown9f3700;                                  // 0x9f3700
+extern int g_SessionLost;                                    // 0x9f369c (gameloop.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern "C" int g_NetLocalId;                                 // 0x65dcb4 (netapi.cpp)
+extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
+extern PUNT g_Punts[256];                                    // 0x9e4bb8 (serverstat.cpp)
+#define g_OptMaxPlayers (*(int *)((char *)&g_Options + 0x2c8))  // 0xa34480
+#define g_OptDedicated (*(int *)((char *)&g_Options + 0x2cc))   // 0xa34484
+
+// 0x4a49b0: the start of the server: its lists, the players (the host is
+// the player 0), the callbacks of the network library, the ban list, the
+// random keys of the session.
+// near: retail makes the tests of the send rate of the host (SetSendRate)
+// in each branch of the test of g_9f2194, and stores aee38 three times.
+void ServerInit(void)
+{
+    SVRPLAYER *pl;
+    SVRPLAYER *host;
+    int n;
+    int i;
+
+    g_ServerLock.Init(0x400, "ServerGameOverStats");
+    g_ServerLinks.~CLINKS();
+    g_ServerLinks.grow = 0x40;
+    g_ServerLinks.grow2 = 8;
+    g_ServerLinks2.Init(0x40);
+    BeginSession();
+    BuildIndex(&g_9ed61c, &g_9ed620, g_ServerTable);
+    if (g_Server) {
+        for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++)
+            if (pl->used) {
+                pl->netconn = 0;
+                pl->unknownad9b8 = 0;
+            }
+        if (g_Server) {
+            free(g_Server);
+            g_Server = 0;
+        }
+    }
+    if (g_Replay) {
+        n = g_OptMaxPlayers;
+        if (g_OptDedicated)
+            n++;
+        if (n < 1)
+            n = 1;
+        else if (n > 0x33)
+            n = 0x33;
+        g_MaxPlayers = n;
+        g_Server = ServerNew(n);
+        if (!g_Server)
+            __asm nop;
+    }
+    g_ReplayQueue.Reset();
+    memset(g_Punts, 0, sizeof(g_Punts));
+    host = 0;
+    if (g_Server) {
+        host = g_Server->players;
+        if (g_9f2194)
+            host->unknownaee3c = 2;
+        else
+            host->unknownaee3c = 1;
+        SetSendRate(host);
+        host->unknownaee38 = 0;
+        host->unknownaee34 = 0;
+        host->unknownaee84 = 0;
+        host->unknownaee32 = 1;
+        host->unknownaee38 = 0;
+        strcpy(host->name, MenuText("Server", "STRSRV19"));
+        host->obj = 0;
+        host->used = 1;
+        host->bot = 1;
+        host->unknownaddd4 = 0;
+        host->unknownaddc8 = 0;
+        host->unknown68c6 = 0;
+        host->state = 0;
+        SetPlayerState(host, 0);
+        host->unknown68c8 = 3;
+        if (g_9f2194) {
+            host->unknown7c = OBJ_FIELD(g_Pilot, int, 0x3548);
+            g_7c7244 = host->frames;
+            g_7c7246 = host->movetime;
+            g_7c7248 = 0;
+            __asm nop;
+        }
+    }
+    g_9dda28 = 300;
+    g_9dadfc = 0;
+    g_9dae18 = 0;
+    g_9dae1c = 0;
+    g_9dda34 = 0;
+    g_ReportOn = 0;
+    g_9e0644 = 0;
+    g_9e0648 = 0;
+    g_NetLocalId = 0;
+    if (host) {
+        Unknown4ac230(host, 0, g_9f21b0, 0);
+        g_9f21b0 = host->team;
+    }
+    if (!*(int *)&g_9f2150)
+        *(int *)&g_9f2150 = g_Multiplayer ? 5 : 1;
+    if (host)
+        host->charid = *(int *)&g_9f2150;
+    g_NetAPI.onjoin = ServerJoinCB;
+    g_NetAPI.onremove = PlayerRemovedCB;
+    g_NetAPI.u28 = ReportNoStrikes;
+    g_NetAPI.onsys52 = NetSessionLost;
+    g_SessionLost = 0;
+    for (i = 0; i < 6; i++)
+        AddNote((NOTE *)g_ServerNotes[i].note);
+    g_Addr.count = 0;
+    g_Addr.unknown04 = 0;
+    ParseTextFile("banned.txt", ServerAddAddress);
+    if (g_Multiplayer && !g_9f2194)
+        g_Unknown9f3700 = 1;
+    else
+        g_Unknown9f3700 = 0;
+    g_9dda44 = (GetTickCount() + rand()) % 9000 + 1000;
+    g_9dda48 = (GetTickCount() + rand()) % 900000 + 100000;
+    g_ServerKeys.Reset();
+    g_NetAPI.echokey = g_9dda48;
+    if (g_Replay && g_Multiplayer && g_9f218c == 1)
+        g_NetAPI.echoon = 1;
+    else
+        g_NetAPI.echoon = 0;
+    g_9dda4c = GetTickCount();
 }

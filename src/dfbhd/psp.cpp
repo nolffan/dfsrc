@@ -337,3 +337,96 @@ void ServerDoor(OBJECT *obj)
 {
     SendDoor(obj);
 }
+
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f21c0;                                         // 0x9f21c0 (links.cpp)
+extern SVRTEAM g_Teams[70];                                  // 0x9e06b8 (srvgame.cpp)
+extern int g_9ddca4;                                         // 0x9ddca4 (srvgame.cpp)
+extern int g_9ddca8;                                         // 0x9ddca8
+extern int g_9ddcac;                                         // 0x9ddcac
+extern int g_9ddcb0;                                         // 0x9ddcb0
+
+// The statistics of the team t (PLAYERSTATS at +0x44).
+#define TEAMSTATS(t) ((PLAYERSTATS *)&g_Teams[t].values[9])
+
+// 0x4ace70: the scores of the players in the game (at most 64, the best
+// first) and of the teams (message 0x11 to the players in the states 8,
+// 9).
+// near: registers (the loads of the arguments of the team scores).
+void ServerSendUpdate(void)
+{
+    UPDATEMSG u;
+    SVRPLAYER *pl;
+    SORTENTRY *e;
+    int n;
+    int i;
+
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < 64)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(64);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    CountTeams();
+    memset(&u, 0, sizeof(u));
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (((SORTLIST *)g_9ed5fc)->count >= 64)
+            continue;
+        if (pl && pl->used && pl->state == 8 && pl->obj && (!pl->bot || g_9f2194)) {
+            ((PLAYERSTATS *)&pl->unknownada8c)->Get(g_GameType, pl->points);
+            pl->unknownadb34 = pl->unknownadaf4;
+            ((SORTLIST *)g_9ed5fc)->Add(pl->unknownadaf4, (int)pl, 0, 0);
+        }
+    }
+    ((SORTLIST *)g_9ed5fc)->SortDown();
+    u.count = 0;
+    for (i = 0, e = ((SORTLIST *)g_9ed5fc)->entries; i < ((SORTLIST *)g_9ed5fc)->count; i++, e++) {
+        pl = (SVRPLAYER *)e->a;
+        u.items[u.count].a = pl->id;
+        u.items[u.count].b = OBJINDEX(pl->obj);
+        u.items[u.count].c = (short)((PLAYERSTATS *)&pl->unknownada8c)->Get(g_GameType, pl->points);
+        u.items[u.count].d = (short)pl->unknownadaf4;
+        u.count++;
+    }
+    if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+        n = 0;
+    else if (g_9f21c0 == 4 && (g_GameType == 1 || g_GameType == 3 || g_GameType == 8)) {
+        n = 4;
+        u.items2[1].x = (short)TEAMSTATS(1)->Get(g_GameType, g_Teams[1].unknowne4);
+        u.items2[2].x = (short)TEAMSTATS(2)->Get(g_GameType, g_Teams[2].unknowne4);
+        u.items2[3].x = (short)TEAMSTATS(3)->Get(g_GameType, g_Teams[3].unknowne4);
+        u.items2[4].x = (short)TEAMSTATS(4)->Get(g_GameType, g_Teams[4].unknowne4);
+        u.items2[1].y = (short)g_Teams[1].values[35];
+        u.items2[2].y = (short)g_Teams[2].values[35];
+        u.items2[3].y = (short)g_Teams[3].values[35];
+        u.items2[4].y = (short)g_Teams[4].values[35];
+    } else {
+        n = 2;
+        u.items2[1].x = (short)TEAMSTATS(1)->Get(g_GameType, g_Teams[1].unknowne4);
+        u.items2[2].x = (short)TEAMSTATS(2)->Get(g_GameType, g_Teams[2].unknowne4);
+        u.items2[1].y = (short)g_Teams[1].values[35];
+        u.items2[2].y = (short)g_Teams[2].values[35];
+    }
+    if (g_GameType == 3) {
+        u.items2[1].a = (char)g_Teams[1].count;
+        u.items2[2].a = (char)g_Teams[2].count;
+        u.items2[3].a = (char)g_Teams[3].count;
+        u.items2[4].a = (char)g_Teams[4].count;
+    } else if (g_GameType == 7) {
+        u.items2[1].b = (char)g_9ddca4;
+        u.items2[2].b = (char)g_9ddca8;
+    } else if (g_GameType == 5 || g_GameType == 6) {
+        u.items2[1].b = g_9ddcb0;
+        u.items2[2].b = g_9ddcac;
+    }
+    u.count2 = (char)n;
+    if (n)
+        u.flags |= 1;
+    if (g_GameType == 4)
+        u.flags |= 2;
+    g_SendFlags = SEND_STATE89;
+    g_ServerMsg.len = BuildUpdate(g_ServerMsg.data, sizeof(g_ServerMsg.data), &u);
+    ServerSend(0x11, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+}
