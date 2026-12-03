@@ -12,6 +12,16 @@
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern char *g_SwapWarning;                                  // 0x626c90 (farp.cpp)
+extern char *g_626c88;                                       // 0x626c88 (farp.cpp)
+extern int g_ShotRate;                                       // 0x95b9ec
+extern int g_PuntLog;                                        // 0x9ed5f4
+extern int g_ShowNetCounts;                                  // 0x7f2c44
+extern char g_NwCfgServer[0x40];                             // 0x9651d8 (novaworld.cpp)
+extern int g_NwCfgPort;                                      // 0x965218 (novaworld.cpp)
+extern int g_LoadDigits;                                     // 0x9fb3f4
+extern char g_9f25a9;                                        // 0x9f25a9
+extern char g_9f25a8, g_9f25aa, g_9f25ab;                    // 0x9f25a8, 0x9f25aa, 0x9f25ab (not defined yet)
+extern int g_7f2c30, g_7f2c34;                               // 0x7f2c30, 0x7f2c34 (not defined yet)
 extern char *g_SwapCaption;                                  // 0x626c94 (farp.cpp)
 extern int g_9f2114;                                         // 0x9f2114 (links.cpp): the force feedback is on
 void OpenFarpMap(void);                                      // 0x449390 (farp.cpp)
@@ -27,6 +37,11 @@ void Unknown4bd570(void);                                    // 0x4bd570 (dbf.cp
 void InitFont(GAMEFONT *font);                               // 0x4f6b40 (grm.cpp)
 void LoadTeamNames(void);                                    // 0x4a5860 (srvgame.cpp)
 void Nothing3(char *text);                                   // 0x5382e0 (a folded empty function)
+void SetUnknown63fc38(int value);                            // 0x4b8350
+void SetHudMode(int mode);                                   // 0x501830
+void ServerLog(struct SVRPLAYER *pl, char *a, char *b);      // 0x498410
+void UpdateMemoryStatus(void);                               // 0x4c6f20
+void Unknown4c7190(char *name, int version);                 // 0x4c7190
 __declspec(dllimport) char InitDll(char (*a)(void), bool (*b)(char, char, char), char (*c)(void)); // APIClient.dll
 __declspec(dllimport) char GetActiveCover(void);             // APIClient.dll
 char ApiTrue(void);                                          // 0x46a110
@@ -48,6 +63,8 @@ void DrawSway(GMODEL *model, int unused, OBJECT *obj);       // 0x467d70
 }
 
 // The .data of this file.
+GUID g_GameGuid = { 0x60d0491c, 0xeba8, 0x415a, { 0xa9, 0x76, 0x16, 0xe7, 0xea, 0xd8, 0xf8, 0xc1 } }; // 0x63b608
+int g_GameVersion = 0x1050005;                               // 0x63b618
 char *g_a63b61c = "fsaSyAof";                                // 0x63b61c, the 8 bytes at the end of dfvplr.sav (menus.cpp)
 
 // The resource files that the game opens (.data 0x63b628), the first
@@ -70,7 +87,13 @@ float g_Score3Avg;                                           // 0x95b7ec
 int g_ScrollLock;                                            // 0x95b7f0
 PFF *g_Pffs[4];                                              // 0x95b7f4
 int g_95b804;                                                // 0x95b804 (the next global is at 0x95b810)
-int g_NumLock;                                               // 0x95b810 (the next global is at 0x95b83c)
+int g_NumLock;                                               // 0x95b810
+char g_CpuVendor[0x10];                                      // 0x95b818
+int g_CpuFamily;                                             // 0x95b828
+int g_CpuCount;                                              // 0x95b82c
+int g_CpuMMX;                                                // 0x95b830
+int g_Cpu3DNow;                                              // 0x95b834
+int g_CpuSIMD;                                               // 0x95b838
 int g_VideoMem;                                              // 0x95b83c
 int g_95b840;                                                // 0x95b840 (the next global is at 0x95b84c)
 int g_VideoCard;                                             // 0x95b84c
@@ -79,7 +102,8 @@ int g_ResAvail[11];                                          // 0x95b858, the re
 int g_ScreenW;                                               // 0x95b8ac
 int g_ScreenH;                                               // 0x95b8b0
 int g_DefBits;                                               // 0x95b8b4, the depth
-int g_Device;                                                // 0x95b8b8 (the next global is at 0x95b8c0)
+int g_Device;                                                // 0x95b8b8
+int g_95b8bc;                                                // 0x95b8bc
 float g_GameGamma;                                           // 0x95b8c0
 int g_95b8c4;                                                // 0x95b8c4
 char g_GameDir[4];                                           // 0x95b8c8
@@ -99,14 +123,18 @@ int g_MultiPlayer;                                           // 0x95bafc (pilot.
 char g_95bb00[4];                                            // 0x95bb00, the first characters of CC.BIN (client.cpp)
 int g_95bb04;                                                // 0x95bb04, g_95bb00 coded
 int g_95bb08;                                                // 0x95bb08 (the next global is at 0x95bb14)
-int g_Unknown95bb14;                                         // 0x95bb14 (the next global is at 0x95bb1c)
+int g_95bb0c;                                                // 0x95bb0c
+int g_Unknown95bb14;                                         // 0x95bb14
+int g_95bb18;                                                // 0x95bb18
 extern "C" {
 int g_MakeShadows;                                           // 0x95bb1c (polytrn2.cpp: C linkage)
 }
-char g_AssetsCd[0x24];                                       // 0x95bb20, the first 2 bytes of assets.cd
+char g_AssetsCd[4];                                          // 0x95bb20, the first 2 bytes of assets.cd
+char g_95bb24[0x20];                                         // 0x95bb24, the name of the map of the system
 int g_NumErrors;                                             // 0x95bb44
 int g_95bb48;                                                // 0x95bb48, an argument of the host of a game (mnupost.cpp)
-char g_VersionText[0x20];                                    // 0x95bb4c (the next global is at 0x95bcf0)
+char g_VersionText[0x20];                                    // 0x95bb4c
+char g_95bb8c[0x80];                                         // 0x95bb8c, the title of the window
 int g_CapsLock;                                              // 0x95bcf0
 char g_Expanded[0x100];                                      // 0x95bcf4
 char g_ErrorLine[0x100];                                     // 0x95bdf4 (the next global is at 0x95c1f8)
@@ -918,6 +946,213 @@ int LoadPffs(char *dir)
 }
 #pragma auto_inline(on)
 
+// The line n of earlyerr.txt (the messages of the errors before the
+// texts of the game are loaded) in a message box. The file is not closed
+// (docs/RETAIL_BUGS.md).
+inline void EarlyError(int n)
+{
+    char line[0x400];
+    char text[0x400];
+    FILE *f;
+    int i = 0;
+
+    f = fopen("earlyerr.txt", "rt");
+    if (!f) {
+        strcpy(text, "Error: Unable to open EARLYERR.TXT");
+    } else {
+        while (fgets(line, 0x400, f)) {
+            if (i == n) {
+                strncpy(text, line, 0x3ff);
+                break;
+            }
+            i++;
+        }
+    }
+    MessageBox(g_hWnd, text, g_NoText, 0);
+}
+
+#define g_a346f0 (*(int *)((char *)&g_Options + 0x538))      // 0xa346f0
+extern "C" TOKENS Tokenize(char *line);                      // 0x4c64e0 (tokfile.cpp)
+
+// A copy of a text of at most n - 1 characters (the loop of StrCopy).
+inline void CopyText(char *dst, char *src, int n)
+{
+    if (!dst)
+        return;
+    if (!src) {
+        *dst = 0;
+        return;
+    }
+    while (src[0]) {
+        *dst++ = *src++;
+        if (--n <= 1)
+            break;
+    }
+    *dst = 0;
+}
+
+// 0x468f10: the settings of the start: the keys of the toggles, the
+// options of the command line, the NovaWorld server of _devnova.txt, the
+// memory and the names of the system, the CPU (no MMX: an error).
+// near: the copy of the server name (CopyText) and the order of a store.
+int GameInit(void)
+{
+    CPUSYSINFO info;
+    TOKENS tk;
+    WIN32_FIND_DATA fd;
+    WIN32_FIND_DATA fd2;
+    char help[0xc0];
+    HANDLE h;
+    char *arg;
+    int i;
+
+    g_NetAPI.onbusy = sys_Pump;
+    g_NetAPI.SetGuid(&g_GameGuid);
+    g_ScrollLock = key_ScrollLock();
+    g_CapsLock = key_CapsLock();
+    g_NumLock = key_NumLock();
+    key_SetNumLock(1);
+    UpdateMemoryStatus();
+    g_Device = 0;
+    g_ShotRate = 2;
+    g_95b8bc = 1;
+    tk = Tokenize(GetCommandLine());
+    for (i = 1; i < tk.count; i++) {
+        arg = tk.token[i];
+        if (!_stricmp(arg, "/D"))
+            g_Mods = 1;
+        if (!_stricmp(arg, "/WDM"))
+            g_Options.audio_channels = 6;
+        if (!_stricmp(arg, "/FRISK"))
+            mem_SetDebug(1);
+        if (!_stricmp(arg, "/mod") && i + 1 < tk.count) {
+            arg = tk.token[++i];
+            if (strlen(arg) < 12) {
+                strcpy(g_PffNames[0], arg);
+                strcat(g_PffNames[0], ".pff");
+                strcpy(g_95d484, arg);
+            }
+        }
+        if (!_stricmp(arg, "/betamp"))
+            g_95b8bc = 1;
+        if (!_stricmp(arg, "/noreload"))
+            g_95bb18 = 1;
+        if (!_stricmp(arg, "/w")) {
+            g_Windowed = 1;
+            g_a346f0 = 1;
+        }
+        if (!_stricmp(arg, "/autorestart"))
+            g_AutoRes = 1;
+        _stricmp(arg, "/L");
+        if (!_stricmp(arg, "/BADPACKETS"))
+            g_ShowNetCounts = 1;
+        if (!_stricmp(arg, "/PUNT.TXT")) {
+            g_PuntLog = 1;
+            DeleteFile("PUNT.TXT");
+            ServerLog(0, "START", g_NoText);
+        }
+        if (!_stricmp(arg, "/shadowmap"))
+            g_MakeShadows = 1;
+        if (!_stricmp(arg, "/S"))
+            g_95baf4 = 1;
+        if (!_stricmp(arg, "/sys")) {
+            SystemInfoBox();
+            return 0;
+        }
+        if (!_stricmp(arg, "/?")) {
+            sprintf(help, "%s\n%s\n%s\n%s\n%s\n%s\n%s",
+                    "/d - Read resources form directory instead of pff file.",
+                    "/r - Record demo (single player only)",
+                    "/p filename - Playback demo.",
+                    "/l - Turn on error log.",
+                    "/s - Turn on save scores mode.",
+                    "/vt - record tgas of playback (single player only).",
+                    "/? - Show this list.");
+            MessageBox(g_hWnd, help, "Command Line Parameters", 0);
+            return 0;
+        }
+        if (!_stricmp(arg, "/NOSTAT"))
+            SetUnknown63fc38(0);
+        if (!_stricmp(arg, "/2"))
+            g_VideoCard = 1;
+        if (!_stricmp(arg, "/NOPARTICLES"))
+            g_9f25a9 = 1;
+        if (!_stricmp(arg, "/NOBLOOD"))
+            g_9f25a8 = 1;
+        if (!_stricmp(arg, "/NOCASINGS"))
+            g_9f25aa = 1;
+        if (!_stricmp(arg, "/NOSMOKE"))
+            g_9f25ab = 1;
+        if (!_stricmp(arg, "/VIDTEST"))
+            g_95b840 = 1;
+        if (!_stricmp(arg, "/NOHUD"))
+            SetHudMode(0);
+        if (!_stricmp(arg, "/NETLOG"))
+            g_7f2c34 = 1;
+        if (!_stricmp(arg, "/NETFLOW"))
+            g_7f2c30 = 1;
+        if (!_stricmp(arg, "/SYSDUMP"))
+            sys_SetDump(1);
+        if (!_stricmp(arg, "/NOSYSDUMP"))
+            sys_SetDump(0);
+        if (!_stricmp(arg, "/STACKTRACE"))
+            g_TraceStack = 1;
+        if (!_stricmp(arg, "/NOSTACKTRACE"))
+            g_TraceStack = 0;
+        if (!_stricmp(arg, "/LOADBAR"))
+            g_LoadDigits = 1;
+        if (!_stricmp(arg, "/AA") && i + 1 < tk.count) {
+            arg = tk.token[++i];
+            g_Device = atoi(arg);
+        }
+        if (!_stricmp(arg, "/TD"))
+            g_95bb0c = 1;
+        if (!_stricmp(arg, "/16"))
+            g_Bits = 16;
+        if (!_stricmp(arg, "/DUMP"))
+            Unknown4c7190("dfbhd", g_GameVersion);
+    }
+    h = FindFirstFile("_devnova.txt", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (FindNextFile(h, &fd2)) {
+            FindClose(h);
+        } else if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            FindClose(h);
+        } else {
+            FindClose(h);
+            CopyText(g_NwCfgServer, "65.211.238.229  ", 0x40);
+            g_NwCfgPort = 0x1dad;
+        }
+    }
+    g_Sys.tempMemSize = 0x200000;
+    g_Sys.sysMemSize = 0x100000;
+    g_Sys.timerRate = 50;
+    g_Sys.title = g_95bb8c;
+    g_Sys.memSize = (g_ShotFlags & 1 ? 0x2000000 : 0) + 0x6000000;
+    g_Sys.mapName = g_95bb24;
+    g_Sys.version = g_95d3f8;
+    g_Sys.unknown0c = 1;
+    *(int *)((char *)&g_Sys + 0xcc) = 1;
+    g_ShutDown = 0;
+    sys_SetDumpFile("SYSDUMP.TXT");
+    sprintf(g_95bb8c, g_626c88);
+    sprintf(g_95bb24, "%s%i_%i_%i_%i", "R", 1, 5, 0, 5);
+    sprintf(g_VersionText, "V%i.%i.%i", 1, 5, 0);
+    g_95bb48 = 0x1050005;
+    sprintf(g_95d3f8, "V%i.%i.%i.%i", 1, 5, 0, 5);
+    GetSysInfo(&info);
+    strcpy(g_CpuVendor, info.vendor);
+    g_CpuFamily = info.family;
+    g_CpuCount = info.numcpus;
+    g_CpuMMX = info.mmx;
+    g_Cpu3DNow = info.amd3dnow;
+    g_CpuSIMD = info.simd;
+    g_VideoMem = (info.physmem + 0xc0000) >> 20;
+    if (!g_CpuMMX)
+        EarlyError(0);
+    return 1;
+}
+
 // 0x469760: the game: the start, the menus, the end.
 void GameMain(char *cmdline)
 {
@@ -1140,31 +1375,6 @@ bool ApiRegister(char a, char b, char c)
     if (RegisterClient(0))
         return true;
     return false;
-}
-
-// The line n of earlyerr.txt (the messages of the errors before the
-// texts of the game are loaded) in a message box. The file is not closed
-// (docs/RETAIL_BUGS.md).
-inline void EarlyError(int n)
-{
-    char line[0x400];
-    char text[0x400];
-    FILE *f;
-    int i = 0;
-
-    f = fopen("earlyerr.txt", "rt");
-    if (!f) {
-        strcpy(text, "Error: Unable to open EARLYERR.TXT");
-    } else {
-        while (fgets(line, 0x400, f)) {
-            if (i == n) {
-                strncpy(text, line, 0x3ff);
-                break;
-            }
-            i++;
-        }
-    }
-    MessageBox(g_hWnd, text, g_NoText, 0);
 }
 
 // The second value of CC.BIN (0 without the file).
