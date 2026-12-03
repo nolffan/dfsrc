@@ -31,8 +31,8 @@ struct REMAPLINE {
     int index;                                  // +0x20, of the key of the player
     char desc[0x80];                            // +0x24
     char text[0x80];                            // +0xa4
-    char sel[6];                                // +0x124, the buttons of the columns are selected
-    char unknown12a[0x12c - 0x12a];
+    char sel[7];                                // +0x124, the buttons of the columns are selected
+    char unknown12b;
 };
 
 // The globals of this file (menu.h; .bss 0xa78fa8..0xa87044).
@@ -42,9 +42,14 @@ int g_a78fb0;                                                // 0xa78fb0
 int g_a78fb4;                                                // 0xa78fb4, the device of the remap
 int g_a78fb8;                                                // 0xa78fb8
 int g_a78fbc;                                                // 0xa78fbc
-int g_a78fc0;                                                // 0xa78fc0 (the next global is at 0xa78ff0)
+int g_a78fc0;                                                // 0xa78fc0
+int g_a78fc4;                                                // 0xa78fc4
+int g_a78fc8;                                                // 0xa78fc8 (not used)
+int g_a78fcc;                                                // 0xa78fcc, the line that is remapped
+int g_JoyAxes[8];                                            // 0xa78fd0, the axes of the joystick when the remap of an axis starts
 char g_a78ff0[0x100];                                        // 0xa78ff0
-REMAPLINE g_RemapLines[190];                                 // 0xa790f0 (the next global is at 0xa87034)
+REMAPLINE g_RemapLines[190];                                 // 0xa790f0 (the next global is at 0xa8702c)
+unsigned int g_a8702c;                                       // 0xa8702c, the slot of the mouse handler of the remap
 int g_a87034;                                                // 0xa87034
 int g_a87038;                                                // 0xa87038
 int g_a8703c;                                                // 0xa8703c
@@ -794,6 +799,133 @@ int KeyFree(unsigned char key)
             return 0;
     }
     return 1;
+}
+
+// Clears the selection of the columns of the lines of the remap (not the
+// second column).
+inline void ClearRemapSel(void)
+{
+    int i;
+    REMAPLINE *l = g_RemapLines;
+
+    for (i = 0; i < g_a87038; i++, l++) {
+        l->sel[0] = 0;
+        l->sel[2] = 0;
+        l->sel[3] = 0;
+        l->sel[4] = 0;
+        l->sel[5] = 0;
+        l->sel[6] = 0;
+    }
+}
+
+// The line of the button b is the line that is remapped.
+inline void SelectRemapLine(BUTTONPRIM *b)
+{
+    g_a78fb8 = 1;
+    g_a78fcc = b->unknown2ec;
+    g_a78fb0 = g_RemapLines[b->unknown2ec].index;
+}
+
+// near: retail tests b before it pushes the registers (an early return),
+// and its blocks of the device switch come in another order.
+// 0x4e4a70: the buttons "Input_remap" (DATA 0: the selection of the line,
+// 1: the remap for the device), "Input_remapKM" and the others (DATA 3..8:
+// the column of the remap): the line of the button waits for the new key,
+// button or axis.
+int Input_remap(BUTTONPRIM *b, int kind)
+{
+    if (!b)
+        return 0;
+    switch (kind) {
+    case 0:
+        if (g_a78fb8 == 1 && g_a78fb0 == g_RemapLines[b->unknown2ec].index) {
+            b->state = 2;
+            return 0;
+        }
+        if (b->state == 2)
+            b->state = 0;
+        return 0;
+    case 1:
+        switch (g_a78fb4) {
+        case 0:
+            ClearRemapSel();
+            g_RemapLines[b->unknown2ec].sel[0] = 1;
+            SelectRemapLine(b);
+            button_SetFocus(1);
+            button_Lock(1);
+            break;
+        case 1:
+            ClearRemapSel();
+            g_RemapLines[b->unknown2ec].sel[1] = 1;
+            SelectRemapLine(b);
+            button_SetFocus(1);
+            button_Lock(1);
+            mouse_AddHandler(remap_Mouse, &g_a8702c);
+            break;
+        case 2:
+            ClearRemapSel();
+            g_RemapLines[b->unknown2ec].sel[4] = 1;
+            SelectRemapLine(b);
+            button_Lock(1);
+            button_SetFocus(1);
+            break;
+        }
+        break;
+    case 3:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[0] = 1;
+        SelectRemapLine(b);
+        button_SetFocus(1);
+        button_Lock(1);
+        mouse_AddHandler(remap_Mouse, &g_a8702c);
+        break;
+    case 4:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[2] = 1;
+        SelectRemapLine(b);
+        button_SetFocus(1);
+        button_Lock(1);
+        break;
+    case 5:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[3] = 1;
+        SelectRemapLine(b);
+        button_SetFocus(1);
+        button_Lock(1);
+        mouse_AddHandler(remap_Mouse, &g_a8702c);
+        break;
+    case 6:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[4] = 1;
+        SelectRemapLine(b);
+        button_Lock(1);
+        button_SetFocus(1);
+        break;
+    case 7:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[5] = 1;
+        SelectRemapLine(b);
+        button_Lock(1);
+        button_SetFocus(1);
+        break;
+    case 8:
+        ClearRemapSel();
+        g_RemapLines[b->unknown2ec].sel[6] = 1;
+        SelectRemapLine(b);
+        joy_Update();
+        g_JoyAxes[0] = g_JoyState.axis[0];
+        g_JoyAxes[1] = g_JoyState.axis[1];
+        g_JoyAxes[2] = g_JoyState.axis[2];
+        g_JoyAxes[3] = g_JoyState.axis[3];
+        g_JoyAxes[4] = g_JoyState.axis[4];
+        g_JoyAxes[5] = g_JoyState.axis[5];
+        g_JoyAxes[6] = g_JoyState.axis[6];
+        g_JoyAxes[7] = g_JoyState.axis[7];
+        button_Lock(1);
+        button_SetFocus(1);
+        break;
+    }
+    return 0;
 }
 
 // 0x4e4f70: the scroll bar "Maplist_scroll": the keys of the player.
