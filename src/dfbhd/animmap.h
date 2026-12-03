@@ -75,11 +75,22 @@ typedef struct ANIMMOVE {
     int unknown14;                              /* +0x14 */
 } ANIMMOVE;
 
+/* A bone of an animation (0x64 bytes, bone.cpp's BONE): the top byte of
+ * +0x20 is the index of its matrix. */
+typedef struct ANIMBONE {
+    char unknown00[0x20];
+    unsigned int index;                         /* +0x20 */
+    char unknown24[0x64 - 0x24];
+} ANIMBONE;
+
 /* The fields of an animation (bone.cpp's ANIM) that AnimMotion reads. */
 typedef struct ANIMDEF {
     char unknown00[0x0c];
     unsigned int frames;                        /* +0x0c */
-    char unknown10[0x38 - 0x10];
+    unsigned int flags;                         /* +0x10 */
+    int numbones;                               /* +0x14 */
+    struct ANIMBONE *bones;                     /* +0x18 */
+    char unknown1c[0x38 - 0x1c];
     unsigned int nummoves;                      /* +0x38 */
     char unknown3c[0x40 - 0x3c];
     ANIMMOVE *moves;                            /* +0x40 */
