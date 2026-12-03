@@ -489,6 +489,10 @@ Sources: `src/dfbhd/`.
 * `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
   the end of the time, when the team 4 has the most time in the zone,
   the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
+* `ParseMenuModel` (0x4d5ea0, `menuctrl.cpp`): the "CAMERA=" line of the
+  description of a menu model adds one to the count of the
+  "MOUSE_IN_CTRLREG=" registers (0x4d62fd). The next such register thus
+  goes one slot further, and the count includes an empty register.
 
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
