@@ -37,7 +37,8 @@ int g_Unknownb807ac;                                         // 0xb807ac
 int g_Unknownb807a8;                                         // 0xb807a8
 int g_GSysFlags;                                             // 0xbea80c
 GHWCAPS g_GSysCaps;                                          // 0xb80720
-int g_Unknown64b4fc;                                         // 0x64b4fc
+int g_Unknown64b4f8 = 3;                                     // 0x64b4f8, the passes of the textures (mdtcache.cpp)
+int g_Unknown64b4fc = 2;                                     // 0x64b4fc
 RECT g_GClipSaved;                                           // 0xb7fe48
 int g_Unknownb7a040;                                         // 0xb7a040
 RECT g_GClipStack;                                           // 0xbea750
