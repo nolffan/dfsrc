@@ -565,7 +565,9 @@ extern "C" { int g_TerrainDrawOn = 1; }                      // 0x653130
 char g_TileTsd[256];                                         // 0xe73108, by the tile type (an unsigned char)
 
 extern "C" {
+int file_CloseEx(void);                                      // 0x5641e0
 int file_ExistsEx(char *name);                               // 0x564200
+int file_OpenEx(char *name);                                 // 0x564380
 int ByteSum(unsigned char *p, unsigned int size);            // 0x4bd1c0 (gameloop.cpp)
 }
 extern int g_ColorMapSum;                                    // 0x9f52ac (gameloop.cpp)
@@ -754,7 +756,6 @@ int g_TerrainE75234;                                         // 0xe75234
 D3DVECTOR g_TerrainE89ec0;                                   // 0xe89ec0
 D3DVECTOR g_TerrainE6d950;                                   // 0xe6d950
 unsigned int *g_TerrainColors;                               // 0xe6d920
-unsigned short *g_HeightMaxMap;                              // 0xe70f3c, 128x128 of each block (TerrainSight)
 
 // A crater (0x14 bytes).
 struct CRATER {
@@ -783,6 +784,133 @@ void LoadProgressNow(void);                                  // 0x4b8f30
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the map
 unsigned short *g_TerrainE75e54;                             // 0xe75e54, the shadow map
 extern "C" int g_MakeShadows;                                // 0x95bb1c
+
+extern void *g_TerrainE722b8;                                // 0xe722b8, the mips of the height map
+int g_DepthMipLevel;                                         // 0xe70f34
+unsigned char *g_DepthMips[10];                              // 0xe70f38, by the level (TerrainSight reads level 1)
+
+// 0x53e6f0: the mips of the height map: in each entry the lowest and the
+// highest height (in 1/128) of 3x3 texels, then of 2x2 entries of the
+// level before, down to 1x1; g_QuadHeights from the smallest level.
+// near: retail walks the entries of a level with pointers (the loops).
+extern "C" void MakeDepthMips(void)
+{
+    unsigned char *levels[16];
+    unsigned char *p;
+    unsigned char *cur;
+    unsigned char *a, *b;
+    int size, n;
+    int x, y;
+    int r0, r1, r2;
+    int c0, c1, c2;
+    int h0, h1, h2, h3, h4, h5, h6, h7, h8;
+    int lo, hi;
+    int i, j;
+    unsigned char **q;
+
+    g_TerrainE722b8 = fmem_AllocAlign(0xaaaac, 16, 0, "PolyTrn mips", 0xa100);
+    if (!g_TerrainE722b8) {
+        AddError(1, "Polytrn", "depthmapm");
+        return;
+    }
+    cur = (unsigned char *)g_TerrainE722b8;
+    size = 0x200;
+    p = cur;
+    levels[0] = cur;
+    n = 1;
+    for (y = 2; y < 0x402; y += 2) {
+        r0 = (y - 2 & 0x3ff) << 10;
+        r1 = (y - 1 & 0x3ff) << 10;
+        r2 = (y & 0x3ff) << 10;
+        for (x = 2; x < 0x402; x += 2) {
+            c0 = x - 2 & 0x3ff;
+            h0 = g_HeightMap[c0 + r0];
+            h1 = g_HeightMap[c0 + r1];
+            h2 = g_HeightMap[c0 + r2];
+            c1 = x - 1 & 0x3ff;
+            h3 = g_HeightMap[c1 + r0];
+            h4 = g_HeightMap[c1 + r1];
+            h5 = g_HeightMap[c1 + r2];
+            c2 = x & 0x3ff;
+            h6 = g_HeightMap[c2 + r0];
+            h7 = g_HeightMap[c2 + r1];
+            h8 = g_HeightMap[c2 + r2];
+            lo = h0;
+            if (h1 < lo)
+                lo = h1;
+            if (h2 < lo)
+                lo = h2;
+            if (h3 < lo)
+                lo = h3;
+            if (h4 < lo)
+                lo = h4;
+            if (h5 < lo)
+                lo = h5;
+            if (h6 < lo)
+                lo = h6;
+            if (h7 < lo)
+                lo = h7;
+            if (h8 < lo)
+                lo = h8;
+            hi = h0;
+            if (h1 > hi)
+                hi = h1;
+            if (h2 > hi)
+                hi = h2;
+            if (h3 > hi)
+                hi = h3;
+            if (h4 > hi)
+                hi = h4;
+            if (h5 > hi)
+                hi = h5;
+            if (h6 > hi)
+                hi = h6;
+            if (h7 > hi)
+                hi = h7;
+            if (h8 > hi)
+                hi = h8;
+            p[0] = lo >> 7;
+            p[1] = hi + 0x7f >> 7;
+            p += 2;
+        }
+    }
+    do {
+        a = cur;
+        size >>= 1;
+        levels[n++] = p;
+        cur = p;
+        b = a + size * 4;
+        for (i = size; i > 0; i--) {
+            for (j = 0; j < size; j++) {
+                lo = a[j * 4];
+                if (b[j * 4] < lo)
+                    lo = b[j * 4];
+                if (a[j * 4 + 2] < lo)
+                    lo = a[j * 4 + 2];
+                if (b[j * 4 + 2] < lo)
+                    lo = b[j * 4 + 2];
+                hi = a[j * 4 + 1];
+                if (b[j * 4 + 1] > hi)
+                    hi = b[j * 4 + 1];
+                if (a[j * 4 + 3] > hi)
+                    hi = a[j * 4 + 3];
+                if (b[j * 4 + 3] > hi)
+                    hi = b[j * 4 + 3];
+                p[1] = hi;
+                p[0] = lo;
+                p += 2;
+            }
+            a += size * 8;
+            b += size * 8;
+        }
+    } while (size > 1);
+    q = g_QuadHeights;
+    for (i = n - 1; i >= 0; i--) {
+        *q++ = levels[i];
+        g_DepthMips[i] = levels[i];
+    }
+    g_DepthMipLevel = 0;
+}
 
 // 0x53e9f0: the shadow map of the terrain (1024x1024
 // heights): the file .smp of the map, else made from the height map (the
@@ -873,6 +1001,69 @@ extern "C" void LoadFoliageMap(void)
             g_TileFlags[i] = StreamKeyMask(g_TileFlags[i]);
     }
     FreePicture(&pic);
+}
+
+char g_DepthMapName[0x100];                                  // 0xe71030, the size is not known
+int g_HeightScale;                                           // 0xe6d9d0
+
+// 0x53ed20: the height map (1024x1024 bytes in the file g_DepthMapName,
+// times g_HeightScale), smoothed in each quarter (1 2 1, 2 4 2, 1 2 1).
+// near: the strength reduction of the inner loops (retail tests y against
+// the end with another variable).
+extern "C" void LoadDepthMap(void)
+{
+    unsigned char *buf;
+    unsigned char *p;
+    int i;
+    int x, y;
+    int qx, qy;
+    int xm, xp;
+    int j;
+
+    if (g_HeightMap)
+        return;
+    g_HeightMap = (unsigned short *)fmem_AllocAlign(0x200000, 16, 0, "PolyTrn Depth", 0xa100);
+    if (!g_HeightMap) {
+        AddError(1, "Polytrn", "depthmap");
+        if (!g_HeightMap)
+            return;
+    }
+    if (!file_ExistsEx(g_DepthMapName))
+        return;
+    file_OpenEx(g_DepthMapName);
+    buf = (unsigned char *)malloc(0x100000);
+    p = buf;
+    for (i = 0x400; i; i--) {
+        file_ReadEx(p, 0x400);
+        p += 0x400;
+    }
+    file_CloseEx();
+    for (y = 0; y < 0x400; y++)
+        for (x = 0; x < 0x400; x++)
+            g_HeightMap[y * 0x400 + x] = buf[(y & 0x3ff) * 0x400 + (x & 0x3ff)] * g_HeightScale;
+    for (qx = 0; qx < 0x400; qx += 0x200) {
+        for (qy = 0; qy < 0x400; qy += 0x200) {
+            for (i = 2; i < 500; i++) {
+                x = qx + i;
+                xm = x - 1 & 0x3ff;
+                xp = x + 1 & 0x3ff;
+                for (j = 2; j < 500; j++) {
+                    y = qy + j;
+                    g_HeightMap[y * 0x400 + x] =
+                        (((buf[((y - 1) & 0x3ff) * 0x400 + (x & 0x3ff)] +
+                           buf[(y & 0x3ff) * 0x400 + (x & 0x3ff)] * 2 +
+                           buf[(y & 0x3ff) * 0x400 + xp] +
+                           buf[(y & 0x3ff) * 0x400 + xm] +
+                           buf[((y + 1) & 0x3ff) * 0x400 + (x & 0x3ff)]) * 2 +
+                          buf[((y - 1) & 0x3ff) * 0x400 + xp] +
+                          buf[((y - 1) & 0x3ff) * 0x400 + xm] +
+                          buf[((y + 1) & 0x3ff) * 0x400 + xp] +
+                          buf[((y + 1) & 0x3ff) * 0x400 + xm]) * g_HeightScale) >> 4;
+                }
+            }
+        }
+    }
+    free(buf);
 }
 
 // 0x53efb0: frees the render targets of the tiles inside the bounds.

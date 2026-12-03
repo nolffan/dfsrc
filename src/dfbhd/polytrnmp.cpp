@@ -37,7 +37,7 @@ float MapDistance(int d);
 }
 
 extern unsigned short *g_HeightMap;                          // 0xe722d0
-extern unsigned short *g_HeightMaxMap;                       // 0xe70f3c (polytrn2.cpp)
+extern unsigned char *g_DepthMips[10];                       // 0xe70f38 (polytrn2.cpp)
 extern int g_NumSectors;                                     // 0xe722cc
 extern SECTOR *g_Sectors;                                    // 0xe6f300
 extern unsigned char *g_TileFlags;                           // 0xe71010
@@ -185,7 +185,7 @@ extern QUARTER g_Quarters[4];                                // 0xe72044
     }
 
 // 0x53fcd0: the line of sight from a to b over the terrain, in steps of
-// four texels against the highest heights (g_HeightMaxMap): 1 when it is
+// four texels against the lowest heights of level 1 of g_DepthMips: 1 when it is
 // clear, else 0 (the point and the step in hit and g_TerrainStep). A short
 // line tests only the ground at a and at b.
 // Retail bug: the y of the point of the hit is -0x10000 - y, not
@@ -238,13 +238,13 @@ int TerrainSight(VECTOR *a, VECTOR *b, VECTOR *hit)
     by = ay;
     cz = az;
     t = 0x10000;
-    if (!g_HeightMaxMap)
+    if (!g_DepthMips[1])
         return 0;
     blk[0] = 0;
-    blk[1] = g_HeightMaxMap;
-    blk[2] = (unsigned short *)((char *)g_HeightMaxMap + 0x10000);
-    blk[3] = (unsigned short *)((char *)g_HeightMaxMap + 0x100);
-    blk[4] = (unsigned short *)((char *)g_HeightMaxMap + 0x10100);
+    blk[1] = (unsigned short *)g_DepthMips[1];
+    blk[2] = (unsigned short *)(g_DepthMips[1] + 0x10000);
+    blk[3] = (unsigned short *)(g_DepthMips[1] + 0x100);
+    blk[4] = (unsigned short *)(g_DepthMips[1] + 0x10100);
     fx = 0;
     fy = 0;
     NEXTBLOCK();
