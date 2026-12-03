@@ -84,6 +84,702 @@ void ClipCursorToMenu(void);                                 // 0x4628b0
 void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550
 }
 
+// DoCommand (0x460550): the globals and the functions of other files.
+extern int g_9f20e0;                                         // 0x9f20e0 (links.cpp)
+extern int g_MouseSpeed;                                     // 0x9f20e4 (links.cpp; not defined yet)
+extern int g_9f2120;                                         // 0x9f2120, the colour of the flags (not defined yet)
+extern int g_9f2128;                                         // 0x9f2128 (links.cpp)
+extern int g_9f212c;                                         // 0x9f212c (links.cpp), the camera of the player
+extern int g_9f2130;                                         // 0x9f2130 (not defined yet)
+extern int g_9f21c4;                                         // 0x9f21c4, verbose (not defined yet)
+extern short g_9f246c;                                       // 0x9f246c (not defined yet)
+extern char g_9f2f0f;                                        // 0x9f2f0f (not defined yet)
+extern char g_9f1f62[];                                      // 0x9f1f62 (links.cpp), the name of the mission
+extern int g_FlagColor;                                      // 0x9f368c (gameloop.cpp)
+extern int g_Unknown9f36c8;                                  // 0x9f36c8 (gameloop.cpp), the friendly tags
+extern int g_9f36d8;                                         // 0x9f36d8 (gameloop.cpp), the frame of the last save
+extern int g_GameState;                                      // 0x9f3704 (gameloop.cpp)
+extern int g_Unknown9fb3f8;                                  // 0x9fb3f8 (gameloop.cpp)
+extern int g_ShotFlags;                                      // 0x95b9e8 (main.cpp)
+extern int g_95baf4;                                         // 0x95baf4 (main.cpp), save the scores
+extern int g_95d478;                                         // 0x95d478 (main.cpp; not defined yet)
+extern int g_7c7230;                                         // 0x7c7230 (client.cpp)
+extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
+extern int g_CamDist;                                        // 0x7f2e0c (rotor.cpp)
+extern int g_CamHeight;                                      // 0x7f2e10 (rotor.cpp)
+extern int g_7fab20;                                         // 0x7fab20, the editor of dlgmgr.cpp is on (not defined yet)
+extern int g_96c768;                                         // 0x96c768 (player.cpp)
+extern int g_ClientUnknown6239e0;                            // 0x6239e0 (dcb.cpp)
+extern int g_Snd_PU_EXIT_CONFIRM;                            // 0xa02214 (dbf.cpp)
+extern OBJECT *g_Objects;                                    // 0x715900 (items.cpp)
+struct GAMESTATS;
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+#define g_SaveCounts ((unsigned char *)&g_Stats + 0x7c)     // 0x9eaaac: the saves left, the saves
+// Fields of g_PlayerState (player.h) in its unknown gaps.
+#define PS_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
+#define g_MapZoom2 PS_INT(0x170)                             // 0x96c400
+#define g_MapOn PS_INT(0x174)                                // 0x96c404
+#define g_96c410 PS_INT(0x180)                               // 0x96c410
+#define g_96c418 PS_INT(0x188)                               // 0x96c418
+#define g_96c41c PS_INT(0x18c)                               // 0x96c41c
+#define g_CamObject (*(OBJECT **)&g_PlayerState.unknown240)  // 0x96c4d0
+// The function of the commands of an object type (OBJDEF+0x148).
+typedef int (*OBJCMDFN)(int cmd, int a, int b, int c, int flag);
+#define OBJDEF_CMDFN(d) (*(OBJCMDFN *)((char *)(d) + 0x148))
+
+extern "C" {
+void key_CapsLockOff(void);                                  // 0x56a420 (keyboard.c; it takes one argument)
+int GetState4(void);                                         // 0x425830 (clientovr.cpp)
+void SendGameOver(int a, int b, int c);                      // 0x425870 (clientovr.cpp)
+void NextOverlayMode(void);                                  // 0x425d50 (client.cpp)
+void SendPoofState(void);                                    // 0x427df0 (neticon.cpp)
+void SendUnknown3b(int a);                                   // 0x427e40 (neticon.cpp)
+void SendUnknown41(int a);                                   // 0x427e70 (neticon.cpp)
+void SendPoof(void);                                         // 0x427ea0 (neticon.cpp)
+int BuildObjId(char *buf, int size, OBJECT *obj);            // 0x423130 (clientmsg.cpp)
+int BuildShort(char *buf, int size, int v);                  // 0x423170 (clientmsg.cpp)
+void SendMark(int index, int on);                            // 0x423f30 (clientmsg.cpp)
+void SetVehicleCamera(OBJECT *obj, int mode);                // 0x43bec0 (rotor.cpp)
+void DropObject(OBJECT *obj);                                // 0x43d420 (savegame.cpp)
+void EditIncrease1(void);                                    // 0x442130 (dlgmgr.cpp)
+void EditPrev(void);                                         // 0x442140
+void EditNext(void);                                         // 0x442160
+void EditDecrease1(void);                                    // 0x442180
+void EditIncreaseBig(void);                                  // 0x4422c0
+void EditDecreaseBig(void);                                  // 0x4422d0
+void EditIncrease15(void);                                   // 0x442420
+void EditDecrease15(void);                                   // 0x442430
+void ClearDialogQueue(void);                                 // 0x442c70 (missiondlg.cpp)
+void TypedCommand(char *text);                               // 0x460260 (pilot.cpp)
+void ResetCamAngle(void);                                    // 0x467860 (main.cpp)
+int Hook467ad0(int a, int b, int c, int d, int e);           // 0x467ad0 (main.cpp)
+char *ExpandText(char *fmt, char *a, char *b, char *c);      // 0x469890 (main.cpp)
+int DeleteSaves(int slot, char *name);                       // 0x471ef0 (mission.cpp)
+void CycleCamera(int dir);                                   // 0x487f30 (waypoint.cpp)
+int PlayerUse(OBJECT *obj, int arg);                         // 0x489a30 (player.cpp)
+void ServerBan(int a);                                       // 0x4a1d90 (server.cpp)
+void ShowServerCounts(void);                                 // 0x4a6ab0 (srvgame.cpp)
+void ServerKick(int a);                                      // 0x4a8120 (srvgame.cpp)
+void ServerResetGame(void);                                  // 0x4a95c0 (srvgame.cpp)
+void ServerSetDelay(int a);                                  // 0x4ab750 (srvgame.cpp)
+int Toggle9dda34(void);                                      // 0x4ac950 (psp.cpp)
+int ToggleReport(void);                                      // 0x4ac960 (psp.cpp)
+void WritePuntLog(void);                                     // 0x4af9b0 (serverstat.cpp)
+void Toggle9e0650(void);                                     // 0x4afc80 (units.cpp)
+void Unknown4b4900(void);                                    // 0x4b4900 (gameloop.cpp)
+void Screenshot(void);                                       // 0x4b8360 (gameloop.cpp)
+void ToggleMap(void);                                        // 0x4bc720 (gameloop.cpp)
+void Unknown4bd7a0(void);                                    // 0x4bd7a0 (dbf.cpp)
+void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
+int OpenWingmanMenu(OBJECT *obj);                            // 0x4ceb60 (wingman.cpp)
+void menus_LoadMenu(char *file, void (*init)(void));         // 0x4dc1f0 (mnumain.cpp)
+void menus_FreeMenu(void);                                   // 0x4dc280 (mnumain.cpp)
+int menus_Loaded(void);                                      // 0x4dc2b0 (mnumain.cpp)
+void Toggle64b504(void);                                     // 0x500980 (mdtcache.cpp)
+void Toggle64b508(void);                                     // 0x5009a0 (mdtcache.cpp)
+int HudOn(void);                                             // 0x500f80 (hud.cpp)
+void ToggleHudMode(void);                                    // 0x501810 (hud.cpp)
+void ToggleParticles(void);                                  // 0x55d3c0 (ptlfiles.cpp)
+}
+extern "C++" void CycleBase(int dir);                        // 0x487a30 (waypoint.cpp)
+extern "C++" void Unknown4e9990(void);                       // 0x4e9990 (mnupost.cpp)
+
+// Hides all the overlays (as HideOverlays, rcfile.cpp), then sets the
+// overlay *p to on (to def when there is no overlay).
+static void ShowOverlay(int *p, int on, int def)
+{
+    if (!p)
+        on = def;
+    g_Unknown9f36a4 = 0;
+    g_Unknown9f36a8 = 0;
+    g_Unknown9f36ac = 0;
+    g_ShowHelp = 0;
+    g_ShowLegend = 0;
+    g_Unknown9f36b0 = 0;
+    g_Unknown9f36cc = 0;
+    g_ShowMap = 0;
+    g_Unknown9f36c0 = 0;
+    g_Unknown9f36c4 = 0;
+    g_Unknown9f36d0 = 0;
+    g_Unknown9f36d4 = 0;
+    if (p)
+        *p = on;
+}
+
+// Sends the mark n (Send of 12 to the server).
+static void SendMarkCmd(int n)
+{
+    g_ClientUnknown6239e0 = 1;
+    g_Msg.len = BuildShort(g_Msg.data, 0x400, n);
+    NetSend(12, 1, -1, g_Msg.data, g_Msg.len);
+}
+
+// 0x460550: does the command cmd (an index of g_KeyCmdDefs) with its
+// arguments; flag is 1 for the second direction of a key (for example
+// back instead of next).
+void DoCommand(int cmd, int a, int b, int c, int flag)
+{
+    char buf[120];
+    int vehicle;
+    OBJDEF *def;
+    OBJECT *o;
+    int d;
+
+    vehicle = g_PlayerState.player->flags & 4;
+    if ((g_KeyCmdDefs[cmd].flags & 1) && vehicle)
+        return;
+    if ((g_KeyCmdDefs[cmd].flags & 0x40) && !vehicle)
+        return;
+    if (cmd == 0xfc || g_KeyCmdDefs[cmd].type == 8)
+        g_KeyCmdDefs[cmd].flags &= ~0x400;
+    if ((g_KeyCmdDefs[cmd].flags & 0x400) && GetState4())
+        return;
+    if ((g_KeyCmdDefs[cmd].flags & 1) && g_Unknown7c72bc)
+        return;
+    if (g_9f3710 && g_Multiplayer && (g_KeyCmdDefs[cmd].flags & 1))
+        return;
+    if ((g_KeyCmdDefs[cmd].flags & 1) && g_9f3710 && c != 0x12345678)
+        return;
+    if ((g_KeyCmdDefs[cmd].flags & 0x10) && g_Multiplayer)
+        return;
+    if (Hook467ad0(cmd, a, b, c, flag))
+        return;
+    def = g_PlayerState.player->def;
+    if (def && OBJDEF_CMDFN(def) && OBJDEF_CMDFN(def)(cmd, a, b, c, flag))
+        return;
+
+    switch (cmd) {
+    case 0x01:
+        ((void (*)(int))key_CapsLockOff)(0);
+        AskText(MenuText("Misc", "STRMISC_ENTERCMD"), 0, TypedCommand, 60);
+        break;
+    case 0x02:
+        Screenshot();
+        break;
+    case 0x03:
+        g_GameState = 1;
+        PlayMenuSound(g_Snd_PU_EXIT_CONFIRM);
+        break;
+    case 0x04:
+        g_GameState = 2;
+        break;
+    case 0x08:
+        g_9f2f0f ^= 1;
+        break;
+    case 0x7e:
+        TypedCommand(g_Ask.last);
+        break;
+    case 0x7f:
+        g_ShotFlags ^= 2;
+        break;
+    case 0x80:
+        ToggleHudMode();
+        break;
+    case 0x09:
+        ShowOverlay(&g_ShowHelp, g_ShowHelp ^ 1, flag);
+        break;
+    case 0x0a:
+        g_9f20e0 ^= 1;
+        break;
+    case 0x0b:
+        if (++g_9f2120 > 5)
+            g_9f2120 = 0;
+        g_FlagColor = (&g_ReportColor)[g_9f2120];
+        break;
+    case 0x0c:
+        g_Unknown9f3700 ^= 1;
+        break;
+    case 0x0d:
+        if (g_Unknown7c72c0)
+            QueueCommand(0x53, 0, 0, 0, 0);
+        ClearDialogQueue();
+        if (a)
+            SendMarkCmd((OBJECT *)GetMark(a - 1) - g_Objects);
+        else
+            SendMarkCmd(0);
+        break;
+    case 0x14:
+        if (!a)
+            a = flag ? g_MouseSpeed - 16 : g_MouseSpeed + 16;
+        g_MouseSpeed = a;
+        if (a >= 0x200)
+            g_MouseSpeed = a = 0x1ff;
+        else if (a <= 0)
+            g_MouseSpeed = a = 1;
+        sprintf(buf, "%i", a);
+        Report(ExpandText(MenuText("Misc", "STRMISC_MOUSESCALE"), buf, 0, 0), -1, 0x3a2);
+        break;
+    case 0x15:
+        if (!g_Multiplayer && g_9f3710)
+            break;
+        if (!g_Unknown7c72bc && !g_Unknown7c72c0) {
+            if (g_Unknown9f36d4) {
+                g_Unknown9f36d4 = 0;
+                break;
+            }
+            if (g_Unknown9f36a4) {
+                g_Unknown9f36a4 = 0;
+                break;
+            }
+            if (g_Unknown9f36c4) {
+                g_Unknown9f36c4 = 0;
+                break;
+            }
+            if (g_ShowHelp) {
+                g_ShowHelp = 0;
+                break;
+            }
+            if (g_Unknown9f36cc & 2) {
+                g_Unknown9f36cc = 0;
+                break;
+            }
+            if (g_MapOn) {
+                g_MapOn = 0;
+                break;
+            }
+            if (g_ShowMap && !GetState4()) {
+                ToggleMap();
+                break;
+            }
+            ShowOverlay(&g_Unknown9f36a4, 1, flag);
+            break;
+        }
+        g_Unknown7c72c0 = 0;
+        g_Unknown7c72bc = 0;
+        break;
+    case 0x1d:
+        g_9f2128 ^= 1;
+        break;
+    case 0x20:
+        if (g_Multiplayer) {
+            if (!flag)
+                CycleCamera(1);
+            else
+                CycleCamera(-1);
+            break;
+        }
+        if (!HudOn())
+            break;
+        o = g_CamObject;
+        if (!o)
+            break;
+        if (!flag) {
+            if (*((char *)o + 0x287) || *((char *)o + 0x288))
+                CycleCamera(1);
+        } else if (o != g_PlayerState.objects[0]) {
+            CycleCamera(-1);
+            if (!*((char *)g_CamObject + 0x287))
+                g_CamObject = o;
+        }
+        break;
+    case 0x3d:
+        Unknown4b4900();
+        break;
+    case 0x21:
+        if (!g_Multiplayer)
+            DropObject(g_PlayerState.player);
+        break;
+    case 0x3c:
+        if (!g_7c7230)
+            PlayerUse(g_PlayerState.player, 1);
+        break;
+    case 0x22:
+        if (!g_Multiplayer) {
+            g_Unknown7c72bc ^= 1;
+            g_Unknown9f36a4 = 0;
+            key_Flush();
+            if (g_Unknown7c72bc)
+                Unknown4bd7a0();
+        }
+        break;
+    case 0x24:
+        g_9f2130 ^= 1;
+        break;
+    case 0x27:
+        g_Unknown9f36c4 ^= 1;
+        break;
+    case 0x28:
+        if (g_Multiplayer && g_9f2194) {
+            if (++g_Unknown9f36c8 > 2) {
+                g_Unknown9f36c8 = 0;
+                Report(MenuText("Misc", "STRMISC_FRIENDLYTAGS_OFF"), -1, 0x3a2);
+            } else if (g_Unknown9f36c8 == 0) {
+                Report(MenuText("Misc", "STRMISC_FRIENDLYTAGS_OFF"), -1, 0x3a2);
+            } else if (g_Unknown9f36c8 == 1) {
+                Report(MenuText("Misc", "STRMISC_FRIENDLYTAGS_FULL"), -1, 0x3a2);
+            } else {
+                Report(MenuText("Misc", "STRMISC_FRIENDLYTAGS_BRIEF"), -1, 0x3a2);
+            }
+        }
+        break;
+    case 0x3f:
+        if (g_Multiplayer)
+            g_Unknown9f36cc = g_Unknown9f36cc ? 0 : 2;
+        if (g_Unknown9f36cc == 2) {
+            d = 0;
+        } else {
+            g_Unknown9f36cc = 2;
+            BriefingPage(0);
+            d = g_Unknown9f36cc;
+        }
+        ShowOverlay(&g_Unknown9f36cc, d, flag);
+        break;
+    case 0x29:
+        if (!g_Multiplayer)
+            ShowOverlay(&g_Unknown9f36d0, g_Unknown9f36d0 ^ 0xff, flag);
+        break;
+    case 0x2a:
+        if (!flag)
+            CycleBase(1);
+        else
+            CycleBase(-1);
+        break;
+    case 0x2b:
+        o = g_PlayerState.player->attached;
+        if (!o || !(o->def->flags & 0x20))
+            ShowOverlay(&g_Unknown9f36d4, g_Unknown9f36d4 ^ 1, flag);
+        break;
+    case 0x2c:
+        ServerKick(a);
+        break;
+    case 0x2d:
+        SendMark(a, b);
+        break;
+    case 0x2e:
+        g_GameState = 5;
+        break;
+    case 0x2f:
+        if (g_9f21c4 ^= 1)
+            Report(MenuText("Misc", "STRMISC_VERBOSE_ON"), -1, 0x3a2);
+        else
+            Report(MenuText("Misc", "STRMISC_VERBOSE_OFF"), -1, 0x3a2);
+        break;
+    case 0x30:
+        if (g_95baf4 ^= 1)
+            Report("Save Scores: On", -1, 0x3a2);
+        else
+            Report("Save Scores: Off", -1, 0x3a2);
+        break;
+    case 0x32:
+        SendGameOver(a, b, c);
+        break;
+    case 0x34:
+        g_96c410 ^= 1;
+        break;
+    case 0x38:
+        g_96c418 -= a;
+        break;
+    case 0x37:
+        g_96c418 += a;
+        break;
+    case 0x36:
+        g_96c41c += a;
+        break;
+    case 0x35:
+        g_96c41c -= a;
+        break;
+    case 0x39:
+        ShowServerCounts();
+        break;
+    case 0x3a:
+        WritePuntLog();
+        break;
+    case 0x86:
+        ((void (*)(int))key_CapsLockOff)(0);
+        if (g_Time7c72c8 - g_LastChat > 8)
+            AskText(MenuText("Misc", "STRMISC_TALK"), 0, ChatSend7, 60);
+        break;
+    case 0x65:
+        ((void (*)(int))key_CapsLockOff)(0);
+        if (g_Time7c72c8 - g_LastChat > 8)
+            AskText(MenuText("Misc", "STRMISC_TALK"), 0, ChatSend1, 60);
+        break;
+    case 0x64:
+        ((void (*)(int))key_CapsLockOff)(0);
+        if (g_Time7c72c8 - g_LastChat > 8 && g_Multiplayer)
+            AskText(MenuText("Misc", "STRMISC_TALKTEAM"), 0, ChatSend2, 60);
+        break;
+    case 0x66:
+        if (g_9f2194 && g_Replay && g_Multiplayer) {
+            if (g_Unknown9f3700)
+                Toggle9e0650();
+            else
+                NextOverlayMode();
+        } else if (g_Replay && g_Multiplayer) {
+            Toggle9e0650();
+        } else {
+            NextOverlayMode();
+        }
+        break;
+    case 0x67:
+        ServerSetDelay(a);
+        break;
+    case 0x68:
+        if (g_Multiplayer && g_Replay)
+            AskText(MenuText("Misc", "STRMISC_TALKRED"), 0, ChatSend4, 60);
+        break;
+    case 0x69:
+        if (g_Multiplayer && g_Replay)
+            AskText(MenuText("Misc", "STRMISC_TALKBLUE"), 0, ChatSend5, 60);
+        break;
+    case 0x6a:
+        if (g_Multiplayer && g_Replay)
+            ServerResetGame();
+        break;
+    case 0x6b:
+        ServerBan(a);
+        break;
+    case 0x81:
+        SendPoofState();
+        break;
+    case 0x83:
+        SendPoof();
+        break;
+    case 0x84:
+        SendUnknown3b(a);
+        break;
+    case 0x85:
+        SendUnknown41(a);
+        break;
+    case 0x82:
+        g_Unknown9fb3f8 = !g_Unknown9fb3f8;
+        break;
+    case 0x6c:
+        if (g_Multiplayer && g_Replay) {
+            if (Toggle9dda34())
+                Report(MenuText("Misc", "STRMISC_LASTGAME_ON"), -1, 0x3a2);
+            else
+                Report(MenuText("Misc", "STRMISC_LASTGAME_OFF"), -1, 0x3a2);
+        }
+        break;
+    case 0x77:
+        if (g_Multiplayer && g_Replay) {
+            if (ToggleReport())
+                Report(MenuText("Misc", "STRMISC_LOCKGAME_ON"), -1, 0x3a2);
+            else
+                Report(MenuText("Misc", "STRMISC_LOCKGAME_OFF"), -1, 0x3a2);
+        }
+        break;
+    case 0xa3:
+        if (vehicle)
+            DoCommand(13, 0, 0, 0, 0);
+        else if (g_9f3710)
+            DoCommand(13, 0, 0, 0, 0);
+        break;
+    case 0xea:
+        if (!g_Replay || !g_Unknown9f3700)
+            ShowOverlay(&g_ShowLegend, g_ShowLegend ^ 1, flag);
+        break;
+    case 0xd8:
+        o = g_PlayerState.player;
+        if (g_Multiplayer && o && (o->flags & 4) && !g_96c768) {
+            g_Msg.len = BuildObjId(g_Msg.data, 0x400, o);
+            NetSend(0x2e, 1, 0x50, g_Msg.data, g_Msg.len);
+            g_96c768 = 0x136;
+        }
+        break;
+    case 0xd9:
+        o = g_PlayerState.player;
+        if (o && ((o->flags & 0x1000000) || GetState4())) {
+            if (menus_Loaded())
+                menus_FreeMenu();
+            else
+                menus_LoadMenu("dfvovrly.mnu", Unknown4e9990);
+        }
+        break;
+    case 0x168:
+        if (!g_ShowMap && !g_Unknown9f36c0) {
+            g_PlayerState.cmapzoom = (int)(g_PlayerState.cmapzoom * 0.98);
+            if (g_PlayerState.cmapzoom < 0x1000)
+                g_PlayerState.cmapzoom = 0x1000;
+        } else {
+            g_MapZoom2 = (int)(g_MapZoom2 * 0.98);
+            if (g_MapZoom2 < 0x1000)
+                g_MapZoom2 = 0x1000;
+        }
+        break;
+    case 0x169:
+        if (!g_ShowMap && !g_Unknown9f36c0) {
+            g_PlayerState.cmapzoom = (int)(g_PlayerState.cmapzoom * 1.02);
+            if (g_PlayerState.cmapzoom > 0x40000)
+                g_PlayerState.cmapzoom = 0x40000;
+        } else {
+            g_MapZoom2 = (int)(g_MapZoom2 * 1.02);
+            if (g_MapZoom2 > 0x40000)
+                g_MapZoom2 = 0x40000;
+        }
+        break;
+    case 0x16a:
+        if (!g_PlayerState.cmapperm) {
+            g_MapOn ^= 1;
+        } else {
+            g_PlayerState.cmapperm = 0;
+            g_MapOn = 1;
+        }
+        break;
+    case 0x16b:
+        if (g_PlayerState.cmapperm == 1) {
+            g_MapOn ^= 1;
+        } else {
+            g_MapOn = 1;
+            g_PlayerState.cmapperm = 1;
+        }
+        break;
+    case 0x17c:
+        g_7fab20 ^= 1;
+        break;
+    case 0x17d:
+        if (g_7fab20)
+            EditIncrease1();
+        break;
+    case 0x17e:
+        if (g_7fab20)
+            EditDecrease1();
+        break;
+    case 0x17f:
+        if (g_7fab20)
+            EditIncrease15();
+        break;
+    case 0x180:
+        if (g_7fab20)
+            EditDecrease15();
+        break;
+    case 0x181:
+        if (g_7fab20)
+            EditPrev();
+        break;
+    case 0x182:
+        if (g_7fab20)
+            EditNext();
+        break;
+    case 0x183:
+        if (g_7fab20)
+            EditDecreaseBig();
+        break;
+    case 0x184:
+        if (g_7fab20)
+            EditIncreaseBig();
+        break;
+    case 0x12c:
+        OpenWingmanMenu(g_PlayerState.player);
+        break;
+    case 0x185:
+        g_95d478 ^= 1;
+        break;
+    case 0x1a6:
+        if (!g_Multiplayer)
+            ShowOverlay(&g_Unknown9f36b0, !g_Unknown9f36b0, flag);
+        break;
+    case 0x1a4:
+        if (!g_Multiplayer && !g_9f246c && g_Frame - g_9f36d8 >= 0xba) {
+            g_9f36d8 = g_Frame;
+            if (g_SaveCounts[0] == g_SaveCounts[1])
+                DeleteSaves(g_9f25a4, g_9f1f62);
+            ((int (*)(int, char *))SaveGame)(-1, MenuText("Overlays", "STROVER_SLOT"));
+        }
+        break;
+    case 0x191:
+        if (!g_CamMode) {
+            g_9f212c &= ~1;
+            g_ControlKeys |= 0x4000000;
+        } else {
+            g_9f212c &= ~1;
+            SetVehicleCamera(g_PlayerState.player, 0);
+            g_ControlKeys |= 0x4000000;
+        }
+        break;
+    case 0x192:
+        if (!g_CamMode) {
+            if (g_9f212c & 1)
+                g_9f212c ^= 4;
+            else
+                g_9f212c |= 1;
+        } else {
+            g_9f212c |= 1;
+            SetVehicleCamera(g_PlayerState.player, 0);
+        }
+        g_ControlKeys |= 0x10000000;
+        break;
+    case 0x193:
+        if (!(g_PlayerState.player->flags & 0x10))
+            SetVehicleCamera(g_PlayerState.player, 1);
+        g_ControlKeys |= 0x8000000;
+        break;
+    case 0x194:
+        if (!(g_PlayerState.player->flags & 0x10))
+            SetVehicleCamera(g_PlayerState.player, 2);
+        break;
+    case 0x195:
+        if (!(g_PlayerState.player->flags & 0x10))
+            SetVehicleCamera(g_PlayerState.player, 3);
+        break;
+    case 0x19a:
+        if (!g_7fab20)
+            g_ControlKeys |= 0x10;
+        break;
+    case 0x19b:
+        if (!g_7fab20)
+            g_ControlKeys |= 0x40;
+        break;
+    case 0x19c:
+    case 0x19d:
+        if (!g_7fab20) {
+            g_CamDist += cmd == 0x19c ? -0x800000 : 0x800000;
+            if ((unsigned int)g_CamDist > 0x80000000) {
+                if ((unsigned int)g_CamDist < 0xd0000000)
+                    g_CamDist = 0xd0000000;
+            } else if ((unsigned int)g_CamDist > 0x40000000) {
+                g_CamDist = 0x40000000;
+            }
+            g_ControlKeys |= cmd == 0x19c ? 0x100 : 4;
+        }
+        break;
+    case 0x1a0:
+        ResetCamAngle();
+        break;
+    case 0x19e:
+        d = g_CamHeight >> 6;
+        if (!g_7fab20) {
+            if (d < 0x800)
+                d = 0x800;
+            g_CamHeight -= d;
+            if (g_CamHeight < 0x8000)
+                g_CamHeight = 0x8000;
+            g_ControlKeys |= 0x80;
+        }
+        break;
+    case 0x19f:
+        d = g_CamHeight >> 6;
+        if (!g_7fab20) {
+            if (d < 0x800)
+                d = 0x800;
+            g_CamHeight += d;
+            if (g_CamHeight > 0x2000000)
+                g_CamHeight = 0x2000000;
+            g_ControlKeys |= 0x200;
+        }
+        break;
+    case 0x1ea:
+        Toggle64b504();
+        break;
+    case 0x1eb:
+        Toggle64b508();
+        break;
+    case 0x1ec:
+        ToggleParticles();
+        break;
+    case 0x1ed:
+        o = g_PlayerState.player;
+        if (o && ((o->flags & 0x1000000) || GetState4())) {
+            if (menus_Loaded())
+                menus_FreeMenu();
+            else
+                menus_LoadMenu("dfvovrly.mnu", Unknown4e9990);
+        }
+        break;
+    }
+}
+
 // 0x461f90: the commands of the frame: those of the keys, the joystick and
 // the mouse, then those that wait for this frame (and those of the replay
 // file, which are written to the record file). near: retail clears the
