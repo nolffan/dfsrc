@@ -1145,6 +1145,201 @@ void VehicleMode10c(OBJECT *obj)
     VEHAI_OF(obj)->mode = 0x10;
 }
 
+// The speed of an object on the ground plane (fild, fsqrt, fistp).
+inline int GroundSpeed(int x, int y)
+{
+    __asm {
+        fild x
+        fmul st, st(0)
+        fild y
+        fmul st, st(0)
+        faddp st(1), st
+        fsqrt
+        fistp x
+    }
+    return x;
+}
+
+#define VEHPD(ai, off) (*(int *)((ai)->def + 0x3c + (off)))
+
+// 0x450070: a vehicle that follows its link (the player, its leader, the
+// target of the link or a place): it attacks a target that it finds (as
+// 0x450630), else it flies to the place of the link at the height and
+// the speed of what it follows; a dead vehicle falls (the command 4, or 3
+// on the ground).
+// near: retail keeps t in esi (also the zero of the first tests); ours
+// keeps it in a stack slot; 28 bytes more.
+void VehicleFollowLink(OBJECT *obj)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    OBJECT *t = 0;
+    VEHLINK *link;
+    char *pd;
+    int ground, dist, sp, low;
+    int dx, dy;
+    OBJECT *o;
+    PLACE dest;
+    VEHMSG m;
+
+    if (!ai)
+        return;
+    pd = ai->def + 0x3c;
+    link = VEHLINK_OF(ai);
+    if (obj->health > 0) {
+        switch (link->mode) {
+        case 1:
+            dest = g_PlayerState.player->place;
+            break;
+        case 2:
+            if (ai->unknown98) {
+                dest = ((OBJECT *)ai->unknown98)->place;
+                break;
+            }
+            link->mode = 0;
+        case 0:
+            dest = g_PlayerState.player->place;
+            break;
+        case 3:
+            if (link->target) {
+                dest = link->target->place;
+                break;
+            }
+            link->mode = 0;
+            dest = obj->place;
+            break;
+        case 4:
+            dest = link->goal;
+            break;
+        }
+        if (!(ai->def[0x64] & 2) && link->mode != 1) {
+            t = FindPlaneTarget(obj);
+            if (t) {
+                switch (link->mode) {
+                case 2:
+                    if (t != (OBJECT *)ai->unknown98)
+                        t = 0;
+                    break;
+                case 3:
+                    if (!t->info || t->info->target != link->target)
+                        t = 0;
+                    break;
+                }
+            }
+        }
+        UpdateFlares(obj, ai, ai->def);
+        if (t) {
+            SetTrigBit4449c0(obj->group, t->group);
+            SetTrigBit444a50(obj->pathid, t->group);
+            SetTrigBit444ae0(obj->group, t->pathid);
+            SetTrigBit444b70(obj->pathid, t->pathid);
+            if (VEHAI_OF(t)) {
+                SetVehicleTarget(obj, t);
+                ai->unknowna4 = 0;
+                ai->unknowna8 = *(int *)(ai->def + 0x68);
+                if (ai->unknowna8)
+                    ai->unknowna8 += Random() % 62;
+            } else {
+                SetVehicleTarget(obj, t);
+                ai->unknowna4 = 0;
+                ai->unknowna8 = *(int *)(ai->def + 0x68);
+                if (ai->unknowna8)
+                    ai->unknowna8 += Random() % 62;
+            }
+            ai->state = 8;
+            SetTrigBit444a20(obj->group, t->group);
+            SetTrigBit444ab0(obj->pathid, t->group);
+            SetTrigBit444b40(obj->group, t->pathid);
+            SetTrigBit444bf0(obj->pathid, t->pathid);
+            return;
+        }
+        ground = GroundAround(obj);
+        *(PLACE *)&ai->unknown200 = dest;
+        dy = ai->unknown204 - obj->pos.y;
+        dx = ai->unknown200 - obj->pos.x;
+        ai->unknown20c = (int)(atan2((double)dy, (double)dx) * 683565275.5764316);
+        dist = Distance(abs(dx), abs(dy), 0);
+        if (dist < 0x1900000) {
+            switch (link->mode) {
+            case 0:
+            case 1:
+                sp = GroundSpeed(abs(g_PlayerState.player->vel.x), abs(g_PlayerState.player->vel.y));
+                if (dist < 0xc80000) {
+                    ai->ground = g_PlayerState.player->pos.z + 0x190000;
+                    ai->unknown21c = (int)(sp * 0.6f);
+                } else {
+                    ai->ground = g_PlayerState.player->pos.z;
+                    ai->unknown21c = sp;
+                }
+                break;
+            case 2:
+                if ((o = (OBJECT *)ai->unknown98) != 0) {
+                    if (VEHAI_OF(o)) {
+                        ai->unknown21c = VEHAI_OF(o)->unknown21c;
+                        ai->ground = VEHAI_OF(o)->ground;
+                    } else {
+                        ai->unknown21c = GroundSpeed(abs(o->vel.x), abs(o->vel.y));
+                        ai->ground = ((OBJECT *)ai->unknown98)->pos.z;
+                    }
+                }
+                break;
+            case 3:
+                if ((o = link->target) != 0) {
+                    if (VEHAI_OF(o)) {
+                        ai->unknown21c = VEHAI_OF(o)->unknown21c;
+                        ai->ground = VEHAI_OF(o)->ground;
+                        if (dist < 0xc80000) {
+                            ai->unknown21c = (int)(ai->unknown21c * 0.85f);
+                            ai->ground += 0x190000;
+                        }
+                    } else {
+                        sp = GroundSpeed(abs(o->vel.x), abs(o->vel.y));
+                        ai->unknown21c = sp;
+                        ai->ground = link->target->pos.z;
+                        if (dist < 0xc80000) {
+                            ai->unknown21c = (int)(sp * 0.6f);
+                            ai->ground += 0x190000;
+                        }
+                    }
+                }
+                break;
+            case 4:
+                ai->unknown21c = 0;
+                ai->ground = dest.pos.z;
+                break;
+            default:
+                ai->unknown21c = 0;
+                ai->ground = dest.pos.z;
+                break;
+            }
+        } else {
+            ai->unknown21c = ai->unknownc8;
+            ai->ground = *(int *)(pd + 0x90) + ground;
+        }
+        low = *(int *)(pd + 0xac) + ground;
+        if (ai->ground < low)
+            ai->ground = low;
+        if (ai->unknown21c > ai->unknownc8)
+            ai->unknown21c = ai->unknownc8;
+        else if (ai->unknown21c < *(int *)(pd + 0xb0))
+            ai->unknown21c = *(int *)(pd + 0xb0);
+        ai->unknown220 = *(int *)(pd + 0x94);
+        return;
+    }
+    if (Unknown44d360(obj, 0) > obj->pos.z) {
+        m.type = 4;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    } else {
+        m.type = 3;
+        m.vehicle = ai - g_VehAIs;
+        m.unknown04 = 0;
+        *(float *)&m.unknown08 = 0.0f;
+        AddVehMsg(&m);
+    }
+}
+
 // 0x450610: the same as 0x450050.
 void VehicleMode10d(OBJECT *obj)
 {
