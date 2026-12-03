@@ -75,7 +75,6 @@ int browse_UpdateImage(void)
     return 1;
 }
 
-extern int g_a78f98;                                         // 0xa78f98, the update runs
 extern char g_LocalAddr[];                                   // 0x9dda50 (client.cpp)
 extern char g_LocalPort[];                                   // 0x9dda70
 extern char g_9dda90[];                                      // 0x9dda90
@@ -90,7 +89,7 @@ extern int g_MissionsOver;                                   // 0x9f52bc
 extern int g_aa7a48;                                         // 0xaa7a48
 extern int g_aa7a4c;                                         // 0xaa7a4c
 
-// The globals of this file (menu.h; .bss 0xa78f18..0xa78f98).
+// The globals of this file (menu.h; .bss 0xa78f18..0xa78fa4).
 unsigned int g_a78f18;                                       // 0xa78f18
 unsigned int g_BrowseShift;                                  // 0xa78f1c (the next global is at 0xa78f28)
 int g_a78f28;                                                // 0xa78f28 (the next global is at 0xa78f40)
@@ -101,6 +100,9 @@ int g_BrowseY;                                               // 0xa78f4c
 int g_BrowseW;                                               // 0xa78f50
 int g_BrowseH;                                               // 0xa78f54
 char g_a78f58[0x40];                                         // 0xa78f58, the screen after the login
+int g_a78f98;                                                // 0xa78f98, the update runs
+int g_a78f9c;                                                // 0xa78f9c (menu.h; mnupost.cpp and 0x4e1a60 use it)
+int g_a78fa0;                                                // 0xa78fa0 (menu.h)
 extern "C" {
 unsigned int Crc32(char *p, int n);                          // 0x4c6010 (tokfile.cpp)
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
