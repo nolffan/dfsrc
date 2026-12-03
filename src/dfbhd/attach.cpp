@@ -10,6 +10,7 @@
 #include "game.h"
 #include "sky.h"
 #include "player.h"
+#include "world.h"
 #include <d3d8.h>
 #include <d3dx8math.h>
 
@@ -208,6 +209,228 @@ void ClearAI98(VEHAI *ai, int flag)
 extern "C" {
 OBJECT *AttachScan(OBJECT *obj);                             // 0x44ca30
 int ScanTarget(SCAN *scan, OBJECT *obj, BEARING *bearing);   // 0x4c3480
+}
+
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_b5bbc0 (*(unsigned int *)&g_CtrlRegs[51])          // 0xb5bbc0
+#define g_b5bbc4 (*(unsigned int *)&g_CtrlRegs[52])          // 0xb5bbc4
+#define g_b5bbe4 (*(unsigned int *)&g_CtrlRegs[60])          // 0xb5bbe4
+#define g_b5bbe8 (*(unsigned int *)&g_CtrlRegs[61])          // 0xb5bbe8
+OBJECT *g_858d14;                                            // 0x858d14, the target moves ahead by this distance for one scan
+struct MESHSET;
+extern "C" {
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void PointAhead(VECTOR *out, PLACE *place, int dist);        // 0x560340 (fixmath.cpp)
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00
+void MatrixToPlace(PLACE *place, MATRIX *m);                 // 0x55e450
+FMATRIX *AnimateParts(MESHSET *set, FMATRIX *mats, int a);   // 0x4fd850 (mdtcache.cpp)
+void MatrixFromF(MATRIX *m, FMATRIX *from);                  // 0x55d4e0 (fixmath.cpp)
+void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
+int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, int idx, int alt); // 0x44cb30
+}
+
+// The turret of a vehicle shows the aim: the control registers of the
+// model (the type 2 or 1 of the plane).
+#define SETAIMREGS(ai) \
+    t = OBJ_FIELD((ai)->def, int, 0x10); \
+    if (t == 2) { \
+        g_b5bbe4 = OBJ_FIELD(ai, unsigned int, 0x1dc) >> 16; \
+        g_b5bbe8 = OBJ_FIELD(ai, unsigned int, 0x1e0) >> 16; \
+    } else if (t == 1) { \
+        g_b5bbc0 = OBJ_FIELD(ai, unsigned int, 0x1dc) >> 16; \
+        g_b5bbc4 = OBJ_FIELD(ai, unsigned int, 0x1e0) >> 16; \
+    }
+
+// 0x44cb30: the place of a weapon of a vehicle (wd: its definition) and
+// its aim at the target: out is the place of the user point (one of the
+// n points, by idx or in turn) and its angles; the turret (VEHAI +0x1d0,
+// +0x1e8) turns to the target at once, or by steps (the flags 2 and 4 of
+// wd +0x14: 0 while it turns). 0: no target, or out of the field of the
+// weapon. With a model, the place of the point follows the turret.
+// near: registers and the order of the first loads.
+int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, int idx, int alt)
+{
+    VEHAI *ai;
+    OBJECT *target;
+    char *pt;
+    char *model;
+    char *def;
+    char *part;
+    PLACE *pl;
+    unsigned int k;
+    unsigned int a, lim;
+    int fl, d, t, i;
+    OBJECT *r;
+    VECTOR v;
+    VECTOR ahead;
+    SCAN scan;
+    BEARING b;
+    PLACE p2;
+    MATRIX m;
+    PLACE pz;
+    PLACE save;
+    FMATRIX mats[65];
+
+    ai = VEHAI_OF(obj);
+    target = ai->target;
+    pt = 0;
+    model = 0;
+    if (!(OBJ_FIELD(wd, unsigned char, 0x14) & 0x18) && !target)
+        return 0;
+    def = ai->def;
+    OBJ_FIELD(ai, char, 0x314) = 0;
+    if (n) {
+        if (idx > 0) {
+            k = idx % (int)n;
+        } else {
+            if (!OBJ_FIELD(ai, int, 0x1b0))
+                OBJ_FIELD(ai, int, 0x1b0) = -1;
+            k = OBJ_FIELD(ai, unsigned int, 0x1b0) % n;
+            OBJ_FIELD(ai, unsigned int, 0x1b0)--;
+        }
+        OBJ_FIELD(ai, char, 0x314) = (char)k | 0x80;
+        pt = pts[k];
+        idx = OBJ_FIELD(pt, int, 0x18);
+        model = (char *)obj->model;
+        part = OBJ_FIELD(OBJ_FIELD(model, char *, 0x84), char *, 0x4c) + idx * 0x80;
+        pl = &obj->place;
+        PlaceMatrix(&m, pl);
+        if (OBJ_FIELD(wd, unsigned char, 0x14) & 1)
+            v = OBJ_FIELD(part, VECTOR, 0x34);
+        else
+            v = *(VECTOR *)pt;
+        TransformPoint(&m, &v, &v);
+        out->pos.x = v.x;
+        out->pos.y = v.y;
+        out->pos.z = v.z;
+    } else {
+        pl = &obj->place;
+        PlaceMatrix(&m, pl);
+        out->pos.z += 0x20000;
+        idx = 0;
+    }
+    out->angle.x += OBJ_FIELD(wd, int, 0x18);
+    fl = OBJ_FIELD(wd, int, 0x14) & 0x10;
+    if (!fl && !(OBJ_FIELD(wd, unsigned char, 0x14) & 8)) {
+        scan.place = out;
+        scan.self = obj;
+        scan.kind = 0;
+        scan.side = 0;
+        if (OBJ_FIELD(ai->def, int, 0x10) == 1) {
+            scan.range2 = OBJ_FIELD(def, int, 0x44);
+            scan.range1 = OBJ_FIELD(def, int, 0x4c);
+            scan.fov2 = OBJ_FIELD(def, int, 0x40);
+            scan.fov1 = OBJ_FIELD(def, int, 0x48);
+        } else {
+            scan.range2 = OBJ_FIELD(def, int, 0x44);
+            scan.range1 = OBJ_FIELD(def, int, 0x4c);
+            scan.fov2 = OBJ_FIELD(def, int, 0x40);
+            scan.fov1 = OBJ_FIELD(def, int, 0x48);
+        }
+        scan.fov4 = OBJ_FIELD(wd, int, 0x0c);
+        scan.flags = 0x6f;
+        if (alt)
+            scan.flags = 0x806f;
+        if (g_858d14) {
+            save = target->place;
+            memset(&pz, 0, sizeof(pz));
+            ahead.x = 0;
+            ahead.y = 0;
+            ahead.z = 0;
+            pz.angle.x = obj->yaw;
+            PointAhead(&ahead, &pz, (int)g_858d14);
+            target->pos.x += ahead.x;
+            target->pos.y += ahead.y;
+            target->pos.z += ahead.z;
+        }
+        r = (OBJECT *)ScanTarget(&scan, target, &b);
+        if (!r) {
+            if (g_858d14) {
+                target->place = save;
+                g_858d14 = 0;
+            }
+            return 0;
+        }
+        if (g_858d14) {
+            target->place = save;
+            g_858d14 = 0;
+        }
+        RotateMatrix(&m, b.yaw, b.pitch, 0);
+        MatrixToPlace(&p2, &m);
+        out->angle = p2.angle;
+        a = (unsigned int)b.yaw >> 24;
+        if (a >= 0x80)
+            a = 0x100 - a;
+        lim = (OBJ_FIELD(wd, int, 0x0c) | 0x2000000) >> 25;
+        if (a > lim)
+            return 0;
+        a = (unsigned int)b.pitch >> 24;
+        if (a >= 0x80)
+            a = 0x100 - a;
+        if (a > lim)
+            return 0;
+        if (!(OBJ_FIELD(wd, unsigned char, 0x14) & 1))
+            return 1;
+        OBJ_FIELD(ai, BEARING, 0x1e8) = b;
+        OBJ_FIELD(ai, int, 0x1f4) = -1 - b.yaw;
+        OBJ_FIELD(ai, int, 0x1f4) -= OBJ_FIELD(wd, int, 0x18);
+        fl = OBJ_FIELD(wd, int, 0x14);
+        if (!(fl & 2) && !(fl & 4)) {
+            OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+        } else {
+            d = OBJ_FIELD(ai, int, 0x1f4) - OBJ_FIELD(ai, int, 0x1dc);
+            if (fl & 2) {
+                if (abs(d) >= ai->mode * 0x18c6318) {
+                    if (d > 0)
+                        OBJ_FIELD(ai, int, 0x1dc) += 0x2108421;
+                    else
+                        OBJ_FIELD(ai, int, 0x1dc) -= 0x2108421;
+                    return 0;
+                }
+                OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+            } else if (fl & 4) {
+                if (abs(d) >= ai->mode * 0x318c631) {
+                    if (d > 0)
+                        OBJ_FIELD(ai, int, 0x1dc) += 0x4210842;
+                    else
+                        OBJ_FIELD(ai, int, 0x1dc) -= 0x4210842;
+                    return 0;
+                }
+                OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+            }
+        }
+        SETAIMREGS(ai);
+        if (!model)
+            return 1;
+        FPlaceMatrix(&mats[0], pl);
+        for (i = 1; i < OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10); i++)
+            mats[i] = mats[0];
+    } else {
+        if (fl)
+            out->angle.y += 0xe0000020;
+        else
+            out->angle.y += OBJ_FIELD(ai, int, 0x318);
+        if (!(OBJ_FIELD(wd, unsigned char, 0x14) & 1))
+            return 1;
+        OBJ_FIELD(ai, PLACE, 0x1e8) = *out;
+        OBJ_FIELD(ai, int, 0x1f4) = -1 - out->angle.x;
+        OBJ_FIELD(ai, int, 0x1f4) -= OBJ_FIELD(wd, int, 0x18);
+        OBJ_FIELD(ai, PLACE, 0x1d0) = OBJ_FIELD(ai, PLACE, 0x1e8);
+        SETAIMREGS(ai);
+        if (!model)
+            return 1;
+        FPlaceMatrix(&mats[0], pl);
+        for (i = 1; i < OBJ_FIELD(OBJ_FIELD(model, char *, 0x90), int, 0x10); i++)
+            mats[i] = mats[0];
+    }
+    MatrixFromF(&m, AnimateParts(OBJ_FIELD(model, MESHSET *, 0x90), mats, 0) + idx);
+    v = *(VECTOR *)pt;
+    TransformPoint(&m, &v, &v);
+    out->pos.x = v.x;
+    out->pos.y = v.y;
+    out->pos.z = v.z;
+    return 1;
 }
 
 // 0x44ca30: near: retail reads obj again for the second result (1 byte;
