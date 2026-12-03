@@ -13,17 +13,31 @@
 
 // boxes.cpp: an image of a box (a frame drawn from parts of a texture;
 // 0x178 bytes, eight at 0xaa82e0).
+// A part of the frame: its size in pixels and its texture rectangle (u0,
+// v0, u1, v1) in the frame texture.
+struct BOXCELL {
+    int w;                                      // +0x00
+    int h;                                      // +0x04
+    float uv[4];                                // +0x08
+};
+
 struct BOXIMAGE {
     char name[0x20];                            // +0x00
-    GTexture *tex[4];                           // +0x20
-    GMaterial *mat[3];                          // +0x30
-    char unknown3c[0x178 - 0x3c];
+    GTexture *tex[4];                           // +0x20: frame, tile, centre, monogram
+    GMaterial *mat[3];                          // +0x30: frame and tile, centre, monogram
+    BOXCELL cells[12];                          // +0x3c
+    float tilew;                                // +0x15c: the size of the tile texture
+    float tileh;                                // +0x160
+    int margin[4];                              // +0x164: of the centre (left, top, right, bottom)
+    float aspect;                               // +0x174: of the monogram
 };
 
 extern "C" {
 BOXIMAGE *NewImage(char *name);                              // 0x4ea580
 BOXIMAGE *FindImage(char *name);                             // 0x4ea5d0
 void FreeImages(void);                                       // 0x4ea620
+void LoadBoxImage(BOXIMAGE *img, char *frame, char *tile, char *mono); // 0x4ea6e0
+void DrawBox(BOXIMAGE *img, int *box, int width, float scale, int color); // 0x4ead00
 }
 
 // cinema.cpp: an actor of a cut scene (actor.cpp has the same class; the

@@ -558,6 +558,13 @@ Sources: `src/dfbhd/`.
   1). Thus the bays usually show no weapons, but the result depends on the
   stack.
 
+* `LoadBoxImage` (0x4ea6e0, `boxes.cpp`): before it loads the textures
+  of a box image again, the function releases the texture of the tile
+  only when the frame texture is set (it tests `tex[0]` two times), and it
+  does not clear the released pointers. The function does not release the
+  centre and monogram textures and their materials. Each load of the same
+  image thus loses device objects.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of
