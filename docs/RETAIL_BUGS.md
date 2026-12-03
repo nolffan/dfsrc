@@ -340,6 +340,11 @@ Sources: `src/dfbhd/`.
   pointers that have no value (the index of the weapon).
 * `LoadoutButtonName` (0x45f570, P4) uses an index that has no value
   when the tag of the button is not 'P', 'S' or 'A'.
+* `KeyCommands` (0x463570, P4 `overlay.cpp`): for a released key, the
+  command search uses the index of the key where it must use the index of
+  the command. It reads the flag 0x200 (the shift modifier) of the command
+  at the index of the key, and it sends the held time of the key at the
+  index of the command.
 * `ChatFilter` (0x463f50, P4 `overlay.cpp`) moves the history of the
   chat down with `h[j] = h[j + 1]` for j up to 15, thus it reads one
   entry (0x44 bytes) after the end of the history. The last entry is
