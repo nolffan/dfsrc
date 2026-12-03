@@ -426,6 +426,9 @@ Sources: `src/dfbhd/`.
 * `CModel::ReadOccluders` (0x514fb0, `gpm.cpp`) does not free its copy
   of the records of the occluders when the allocation of "GPM OccData"
   fails (a memory leak).
+* `UpdateOceanWaves` (0x51e340, `ocean.cpp`) clamps the slope dy of the
+  texture of the normals of the waves, but it writes the clamped value
+  into dx. A dy outside 0..255 thus changes dx and is not clamped.
 
 ## The mod tools
 
