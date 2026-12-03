@@ -204,7 +204,4 @@ dfbhd.exe	retail	startup
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crngpCH
-dfbhd.exe	ours	crngpCH
 dfbhd.exe	ours	mcia@AC
-dfbhd.exe	ours	rcrtpCH

@@ -515,6 +515,13 @@ Sources: `src/dfbhd/`.
   texture of the normals of the waves, but it writes the clamped value
   into dx. A dy outside 0..255 thus changes dx and is not clamped.
 
+* `SoldierUpdate2` (0x477350, `bms.cpp`), the update of a soldier of the
+  AI: five limits of the turn speed test the top limit with a value that
+  has one zero more than the limit (for example `if (t > 0x1e000000) t =
+  0x1e00000; else if (t < -0x1e00000) t = -0x1e00000;`; also 0xe00000
+  and 0xc00000). A turn step between the limit and 16 times the limit is
+  thus not limited: a soldier can turn to the right faster than to the
+  left.
 * `PengFn4` (0x482a90, `bms.cpp`), the save and the load of a penguin:
   the save writes OBJECT+0x19c as one byte, but the load reads four
   bytes. The load thus reads three bytes after the record of the object.
