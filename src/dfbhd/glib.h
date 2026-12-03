@@ -401,7 +401,7 @@ public:
     int GetTexOption();                                         // 0x5b09a0
     void LogSysInfo(FILE *f);                                   // 0x5af3b0
     void GetCurrentCaps(GHWCAPS *caps);                         // 0x5b1730: of adapter m_Adapter
-    void Flush();                                               // 0x5b1750
+    int Flush();                                                // 0x5b1750
     int ValidateDisplayMode(unsigned adapter, int width, int height,
                             int mode);                          // 0x5b1180
     int GetCaps(GHWCAPS *caps, unsigned adapter);               // 0x5b13e0

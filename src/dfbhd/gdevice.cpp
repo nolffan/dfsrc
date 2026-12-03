@@ -644,6 +644,137 @@ void GHW::GetCurrentCaps(GHWCAPS *caps)
     GetCaps(caps, m_Adapter);
 }
 
+// The render states that Flush sets: the wanted ones from +0xc0, the
+// ones that the device has from +0x104 (the same 17 dwords).
+#define GHW_CUR(i) (((int *)m_104)[i])
+
+// 0x5b1750. Gives the device the render states and the texture stage
+// states that changed since the last flush (all of them when m_Dirty is
+// set): the depth write and the depth function, the alpha test, the fog, the
+// specular light, the filters and the addresses of the four stages, the
+// texture factor, the cull mode, the stencil mode (with a stencil
+// buffer) and the fog colour.
+// near: registers (retail keeps the device in ebp).
+int GHW::Flush()
+{
+    int f;
+
+    if (m_c0 != GHW_CUR(0) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_ZWRITEENABLE, m_c0 != 0);
+    if (m_c4 != GHW_CUR(1) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_ZFUNC, m_c4 ? m_150 : D3DCMP_ALWAYS);
+    if (m_cc != GHW_CUR(3) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_FOGENABLE, m_cc != 0);
+    if (m_c8 != GHW_CUR(2) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_ALPHATESTENABLE, m_c8 != 0);
+    if (m_d0 != GHW_CUR(4) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_SPECULARENABLE, m_d0 != 0);
+    if (m_f4 != GHW_CUR(13) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_TEXTUREFACTOR, m_f4);
+    if (m_bReady != GHW_CUR(16) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_CULLMODE, m_bReady);
+    if (m_TexClamp[0] != GHW_CUR(5) || m_Dirty) {
+        f = (m_TexClamp[0] != 0) + 1;
+        m_pDevice->SetTextureStageState(0, D3DTSS_MINFILTER, f);
+        m_pDevice->SetTextureStageState(0, D3DTSS_MAGFILTER, f);
+        m_pDevice->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    if (m_TexClamp[1] != GHW_CUR(6) || m_Dirty) {
+        f = (m_TexClamp[1] != 0) + 1;
+        m_pDevice->SetTextureStageState(1, D3DTSS_MINFILTER, f);
+        m_pDevice->SetTextureStageState(1, D3DTSS_MAGFILTER, f);
+        m_pDevice->SetTextureStageState(1, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    if (m_TexClamp[2] != GHW_CUR(7) || m_Dirty) {
+        f = (m_TexClamp[2] != 0) + 1;
+        m_pDevice->SetTextureStageState(2, D3DTSS_MINFILTER, f);
+        m_pDevice->SetTextureStageState(2, D3DTSS_MAGFILTER, f);
+        m_pDevice->SetTextureStageState(2, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    if (m_TexClamp[3] != GHW_CUR(8) || m_Dirty) {
+        f = (m_TexClamp[3] != 0) + 1;
+        m_pDevice->SetTextureStageState(3, D3DTSS_MINFILTER, f);
+        m_pDevice->SetTextureStageState(3, D3DTSS_MAGFILTER, f);
+        m_pDevice->SetTextureStageState(3, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    if (m_TexFlag1[0] != GHW_CUR(9) || m_Dirty) {
+        f = m_TexFlag1[0] ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP;
+        m_pDevice->SetTextureStageState(0, D3DTSS_ADDRESSU, f);
+        m_pDevice->SetTextureStageState(0, D3DTSS_ADDRESSV, f);
+        m_pDevice->SetTextureStageState(0, D3DTSS_ADDRESSW, f);
+    }
+    if (m_TexFlag1[1] != GHW_CUR(10) || m_Dirty) {
+        f = m_TexFlag1[1] ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP;
+        m_pDevice->SetTextureStageState(1, D3DTSS_ADDRESSU, f);
+        m_pDevice->SetTextureStageState(1, D3DTSS_ADDRESSV, f);
+        m_pDevice->SetTextureStageState(1, D3DTSS_ADDRESSW, f);
+    }
+    if (m_TexFlag1[2] != GHW_CUR(11) || m_Dirty) {
+        f = m_TexFlag1[2] ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP;
+        m_pDevice->SetTextureStageState(2, D3DTSS_ADDRESSU, f);
+        m_pDevice->SetTextureStageState(2, D3DTSS_ADDRESSV, f);
+        m_pDevice->SetTextureStageState(2, D3DTSS_ADDRESSW, f);
+    }
+    if (m_TexFlag1[3] != GHW_CUR(12) || m_Dirty) {
+        f = m_TexFlag1[3] ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP;
+        m_pDevice->SetTextureStageState(3, D3DTSS_ADDRESSU, f);
+        m_pDevice->SetTextureStageState(3, D3DTSS_ADDRESSV, f);
+        m_pDevice->SetTextureStageState(3, D3DTSS_ADDRESSW, f);
+    }
+    if ((m_InClear != GHW_CUR(14) || m_Dirty) && m_bStencil) {
+        switch (m_InClear) {
+        case 0:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILWRITEMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+            break;
+        case 1:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_REPLACE);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
+            break;
+        case 2:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_INCRSAT);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_INCRSAT);
+            break;
+        case 3:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_ALWAYS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_DECRSAT);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_DECRSAT);
+            break;
+        case 4:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_LESS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_REPLACE);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_REPLACE);
+            break;
+        case 5:
+            m_pDevice->SetRenderState(D3DRS_STENCILFUNC, D3DCMP_LESS);
+            m_pDevice->SetRenderState(D3DRS_STENCILREF, 0);
+            m_pDevice->SetRenderState(D3DRS_STENCILMASK, 0xffffffff);
+            m_pDevice->SetRenderState(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
+            m_pDevice->SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+            break;
+        }
+    }
+    if (m_ClearColor != GHW_CUR(15) || m_Dirty)
+        m_pDevice->SetRenderState(D3DRS_FOGCOLOR, m_ClearColor);
+    memcpy(m_104, &m_c0, 0x44);
+    m_Dirty = 0;
+    return 0;
+}
+
 // 0x5b1e00
 GVertexBuffer::GVertexBuffer()
 {

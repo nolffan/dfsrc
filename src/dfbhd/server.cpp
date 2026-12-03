@@ -2825,7 +2825,7 @@ void NETSTATS::Add(int time, int a, int b, int c)
 #pragma auto_inline(on)
 
 extern "C" {
-void Unknown4abc50(SVRPLAYER *pl, int a);                    // 0x4abc50 (psp.cpp)
+void PlacePlayer(SVRPLAYER *pl, int target);                 // 0x4abc50 (psp.cpp)
 int GetAttrMask(void);                                       // 0x418e20 (chardefs.cpp)
 void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
 void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 (weapon.cpp)
@@ -2877,7 +2877,7 @@ void ServerJoin(SVRPLAYER *pl, char *name, int hmcrc, int cmcrc, int v)
     SetPlayerState(pl, 8);
     pl->unknownada78 = 0;
     if (g_Multiplayer)
-        Unknown4abc50(pl, 0);
+        PlacePlayer(pl, 0);
     if (!pl->unknownade09 || !pl->unknownaee24)
         pl->obj->flags &= ~2;
     ServerSendOptions(pl->id);

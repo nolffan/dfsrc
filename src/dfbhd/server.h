@@ -402,7 +402,8 @@ struct SVRPLAYER {
     char unknown91[0x94 - 0x91];
     int joincheck;                              // +0x94, of the PUBPCID: 1 bad, 2 banned
     char unknown98;                             // +0x98, a text of the join waits
-    char unknown99[0xa0 - 0x99];
+    char unknown99[0x9c - 0x99];
+    int group;                                  // +0x9c, the group of its soldier
     int unknowna0;                              // +0xa0
     int unknowna4;                              // +0xa4
     char unknowna8[0xb4 - 0xa8];
@@ -995,7 +996,7 @@ void ServerResetPlayer(SVRPLAYER *pl, int keep);                       // 0x4b08
 void ServerSetDelay(int delay);                                         // 0x4ab750
 void NetSessionLost(void);                                             // 0x4ab650
 void ServerInit(void);                                                 // 0x4a49b0
-void Unknown4ac230(SVRPLAYER *pl, int a, int team, int b);             // 0x4ac230
+int SetPlayerTeam(SVRPLAYER *pl, char *pass, int team, int bycount);  // 0x4ac230 (psp.cpp)
 int BuildPlayerState(char *buf, int size, SVRPLAYER *pl);             // 0x49d6f0
 int BuildObjectInfo(char *buf, int size, int unused, OBJECT *obj);     // 0x49d8c0
 int BuildObjectFull(char *buf, int size, short id, OBJECT *obj);       // 0x49dbe0

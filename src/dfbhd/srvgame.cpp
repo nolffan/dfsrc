@@ -1417,6 +1417,142 @@ void ServerResetGame(void)
     g_9ddcc4 = 0;
 }
 
+extern "C" {
+void HealObject(OBJECT *obj);                                // 0x441b30 (dlgitems.cpp)
+void PlacePlayer(SVRPLAYER *pl, int target);                 // 0x4abc50 (psp.cpp)
+void ResetCamera(void);                                      // 0x467880 (main.cpp)
+void SaveWeapons(WEAPON *slots, struct WEAPONSAVE *save);    // 0x4c90a0 (weapon.cpp)
+void LoadWeapons(WEAPON *slots, struct WEAPONSAVE *save);    // 0x4c9060 (weapon.cpp)
+int WeaponDefIndex(WEAPONDEF *def);                          // 0x4cad90 (weapon.cpp)
+void SelectWeaponId(int a);                                  // 0x489570 (player.cpp)
+void SelectWeapon(WEAPON *w);                                // 0x487270 (player.cpp)
+void NearestBase(void);                                      // 0x489200 (player.cpp)
+void SetObjectState(OBJECT *obj, int state);                 // 0x43e2f0
+int CharAttrsOn(void);                                       // 0x418f10 (chardefs.cpp)
+void ResetHud(void);                                         // 0x500f90 (dcb.cpp)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160 (weapon.cpp)
+}
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern int g_Unknown9f36c0;                                  // 0x9f36c0
+extern char g_96c774[];                                      // 0x96c774 (player.cpp)
+extern int g_GameState;                                      // 0x9f3704
+extern int g_b635c0;                                         // 0xb635c0, the shake of the view
+extern int g_b635c4;                                         // 0xb635c4
+static inline void ListWeaponNames(WEAPON *slots, char *names);
+static inline void GiveWeaponsOf(SVRPLAYER *pl);
+
+// Fields of g_PlayerState (player.h) that it does not name.
+#define PLAYERFIELD(off) (*(int *)((char *)&g_PlayerState + (off)))
+
+// 0x4a95f0: a player starts again (at the object target, see
+// PlacePlayer): its soldier is healed, gets its definition's functions
+// and its weapons again (the player of the host also its own weapon
+// state), and the players in the game get its place (message 0x10).
+// near: our compiler inlines ServerReloadPlayer (retail calls it; the
+// same dead locals that stop it here stop it in ServerRespawnAll too).
+void ServerRespawn(SVRPLAYER *pl, int target)
+{
+    int i;
+    SVRPLAYER *p;
+
+    if (!g_Multiplayer) {
+        g_GameState = 4;
+        return;
+    }
+    if (g_9f3710)
+        return;
+    pl->flags = 1;
+    if (g_9dae04)
+        pl->flags = 3;
+    pl->unknownada30 |= 2;
+    OBJ_FIELD(pl->obj, short, 0xe4) = DEFSHORT(pl->obj->def, 0x15e);
+    HealObject(pl->obj);
+    PlacePlayer(pl, target);
+    if (target > 0)
+        pl->unknown74 = 30;
+    pl->obj->flags &= ~0xc;
+    pl->obj->partmask = 0;
+    pl->obj->func224 = OBJ_FIELD(pl->obj->def, OBJFN, 0x12c);
+    pl->obj->model = OBJ_FIELD(pl->obj->def, MODEL *, 0xbc);
+    pl->obj->unknown2c = OBJ_FIELD(pl->obj->def, int, 0xc0);
+    if (g_Replay && g_9f2194) {
+        OBJ_FIELD(pl->obj->def, OBJFN, 0x11c)(pl->obj, 0, 0);
+        if (g_PlayerState.player == pl->obj)
+            ResetCamera();
+    }
+    if (g_PlayerState.player == pl->obj) {
+        SaveWeapons(g_PlayerState.weapons, g_PlayerState.save);
+        PLAYERFIELD(0x198) = 0;
+        PLAYERFIELD(0x190) = 0;
+        PLAYERFIELD(0x194) = 0;
+        g_PlayerState.unknown220 = 0;
+        g_PlayerState.unknown221 = 0;
+        g_Unknown9f36c0 = 0;
+        g_PlayerState.unknown150 = 0;
+        g_PlayerState.flag40 = 0;
+        g_PlayerState.flag20 = 0;
+        g_PlayerState.unknown240 = 0;
+        g_PlayerState.unknown19c = 0;
+        g_b635c4 = 0;
+        g_b635c0 = 0;
+        if (!OBJ_FIELD(pl->obj, int, 0x248)) {
+            SetNames(g_96c774, pl->unknownadb70);
+            ClearWeapons(g_PlayerState.weapons, pl->obj);
+            LoadWeaponSlots(g_PlayerState.weapons, pl->obj, (WPNSLOT *)g_96c774);
+            SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo,
+                      OBJ_FIELD(g_PlayerState.player, int, 0x244));
+            ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, pl->obj);
+            SetNames(pl->wpnames[0], pl->unknownadb70);
+            ClearWeapons(pl->weapons[0], pl->obj);
+            LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+            ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
+            GiveWeaponsOf(pl);
+            ServerReloadPlayer(pl);
+        }
+        SelectWeaponId(g_PlayerState.unknown14c);
+        SelectWeapon(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc));
+        g_PlayerState.player->weapondef =
+            WeaponDefIndex(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc)->def);
+        ResetHud();
+        LoadWeapons(g_PlayerState.weapons, g_PlayerState.save);
+    } else if (!pl->unknownada44) {
+        SetNames(pl->wpnames[0], pl->unknownadb70);
+        ClearWeapons(pl->weapons[0], pl->obj);
+        LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+        ListWeaponNames(pl->weapons[0], pl->wpnames[0]);
+        GiveWeaponsOf(pl);
+        ServerReloadPlayer(pl);
+    }
+    if (pl->unknownade0b)
+        OBJ_FIELD(pl->obj, int, 0xf8) = 0;
+    else if (pl->unknownada44)
+        OBJ_FIELD(pl->obj, int, 0xf8) = 0x136;
+    else
+        OBJ_FIELD(pl->obj, int, 0xf8) = 0x26c;
+    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    g_ServerMsg.len = BuildObjectPlace(g_ServerMsg.data, sizeof(g_ServerMsg.data), pl->obj, 1);
+    ServerSend(0x10, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    ServerSyncStart(pl, 1);
+    SetObjectState(pl->obj, 1);
+    for (i = 0, p = g_Server->players; i < g_Server->count; i++, p++) {
+        if (p->used && p->obj == (OBJECT *)pl->obj->explosion) {
+            if (p && g_GameType != 0 && g_GameType != 4 && g_GameType != 9)
+                CharAttrsOn();
+            break;
+        }
+    }
+    pl->unknownada44 = 0;
+    pl->unknown78 = 0;
+    pl->unknown68c9 = 0;
+    if (g_PlayerState.player == pl->obj) {
+        OBJ_FIELD(pl->obj, int, 0x248) = 0;
+        if (g_GameType == 7 || g_GameType == 8)
+            NearestBase();
+    }
+}
+
 // 0x4a9b70: the value n (at most 0x27) of the drop table of the weapon
 // definition id (WEAPONDEF.drop, +0x294).
 int GetPlayerStat(int id, unsigned char n)
@@ -2664,7 +2800,7 @@ void ServerInit(void)
     g_9e0648 = 0;
     g_NetLocalId = 0;
     if (host) {
-        Unknown4ac230(host, 0, g_9f21b0, 0);
+        SetPlayerTeam(host, 0, g_9f21b0, 0);
         g_9f21b0 = host->team;
     }
     if (!*(int *)&g_9f2150)

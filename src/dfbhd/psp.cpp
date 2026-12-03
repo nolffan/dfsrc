@@ -104,6 +104,187 @@ void PlaceAtPathObject(OBJECT *obj, int kind)
     obj->place = ((OBJECT *)((SORTLIST *)g_9ed5fc)->entries->a)->place;
 }
 
+extern SVRTEAM g_Teams[70];                                  // 0x9e06b8 (srvgame.cpp)
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9e05e0, g_9e05e4, g_9e05e8, g_9e05ec, g_9e05f0; // the path objects of each kind (srvgame.cpp)
+extern int g_9e05f4, g_9e05f8, g_9e05fc, g_9e0600, g_9e0604;
+extern int g_9e0608, g_9e060c;
+extern int g_7fab10;                                         // 0x7fab10
+extern PLACE g_7eebf8;                                       // 0x7eebf8 (not defined yet)
+extern PLACE g_9eaab8;                                       // 0x9eaab8 (not defined yet)
+extern int g_63e410;                                         // 0x63e410 (not defined yet; 1 at the start)
+extern int g_9ed5f0;                                         // 0x9ed5f0 (not defined yet)
+extern int g_9ed640;                                         // 0x9ed640 (not defined yet)
+extern int g_9ed644;                                         // 0x9ed644 (not defined yet)
+extern "C" {
+int FindObjDef(int id);                                      // 0x466cc0
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void FindObjectPlane(OBJECT *obj);                           // 0x475460
+void AnimMove(OBJECT *obj);                                  // 0x481090 (bms.cpp)
+}
+void StopHeli(OBJECT *obj);                                  // 0x43b3c0 (helicopter.cpp)
+
+// The index of the n-th start point: a count that goes up for each start.
+#define NEXTSTART(n) ((n) ? g_9ed644 % (n) : 0)
+
+// 0x4abc50: puts the soldier of a player at its start: at the "psp" user
+// point of the object target (a carrier of the side of the player), or
+// at a path object of the start kind of the game type and the side (the
+// next one in turn; in a network game other than type 2 the one that is
+// farthest from the others). The first start is kept: with g_9ed5f0 the
+// next soldiers start beside it (5 units apart, in turns of five).
+// near: the jump tables and the shared tails.
+extern "C" void PlacePlayer(SVRPLAYER *pl, int target)
+{
+    OBJECT *obj;
+    OBJECT *t;
+    USERPOINT *up;
+    int id;
+    int kind;
+    int n, count, i, k;
+    OBJECT *p;
+    MATRIX m;
+
+    obj = pl->obj;
+    id = pl->id;
+    kind = 0;
+    n = 0;
+    if (!obj)
+        return;
+    if (target > 0 && target <= 0xa5f) {
+        t = &g_Objects[target];
+        if (t->def && (t->def->flags & 0x40000) && t->side == obj->side && t) {
+            obj->place = t->place;
+            up = FindUserPoint(t->model, "psp");
+            if (up) {
+                PlaceMatrix(&m, &t->place);
+                TransformPoint(&m, &up->pos, &obj->pos);
+            }
+            goto placed;
+        }
+    }
+    if (!g_Teams[pl->team].values[12]) {
+        switch (g_GameType) {
+        case 2:
+            kind = FindObjDef(0x17ce);
+            if (!g_9e05f8)
+                break;
+            n = id % g_9e05f8;
+            goto found;
+        case 0:
+        case 4:
+        case 9:
+            kind = FindObjDef(0x17cf);
+            count = g_9e060c;
+            goto next;
+        default:
+            if (obj->side == 1) {
+                kind = FindObjDef(0x17d0);
+                count = g_9e05fc;
+            } else if (obj->side == 2) {
+                kind = FindObjDef(0x17d1);
+                count = g_9e0600;
+            } else if (obj->side == 3) {
+                kind = FindObjDef(0x17d2);
+                count = g_9e0604;
+            } else if (obj->side == 4) {
+                kind = FindObjDef(0x17d3);
+                count = g_9e0608;
+            } else
+                break;
+        next:
+            if (!count)
+                break;
+            n = g_9ed644++ % count;
+            goto found;
+        }
+    }
+    switch (g_GameType) {
+    case 2:
+        kind = FindObjDef(0x1771);
+        if (g_9e05e0)
+            n = id % g_9e05e0;
+        else
+            n = 0;
+        break;
+    case 0:
+    case 4:
+    case 9:
+        kind = FindObjDef(0x1772);
+        n = NEXTSTART(g_9e05f4);
+        g_9ed644++;
+        break;
+    default:
+        if (obj->side == 1) {
+            kind = FindObjDef(0x1773);
+            n = NEXTSTART(g_9e05e4);
+        } else if (obj->side == 2) {
+            kind = FindObjDef(0x1774);
+            n = NEXTSTART(g_9e05e8);
+        } else if (obj->side == 3) {
+            kind = FindObjDef(0x17ca);
+            n = NEXTSTART(g_9e05ec);
+        } else if (obj->side == 4) {
+            kind = FindObjDef(0x17cb);
+            n = NEXTSTART(g_9e05f0);
+        }
+        g_9ed644++;
+        break;
+    }
+found:
+    if (g_GameType != 2 && g_Multiplayer) {
+        PlaceAtPathObject(obj, kind);
+        AnimMove(obj);
+    } else {
+        for (i = 0, k = 0; i < g_NumPathObjects; i++) {
+            if (g_PathObjects[i].used == kind) {
+                if (k == n)
+                    break;
+                k++;
+            }
+        }
+        if (i >= g_NumPathObjects)
+            goto placed;
+        p = &g_PathObjects[i];
+        obj->place = p->place;
+        if (p->flags & 0x20)
+            obj->flags |= 0x20;
+        if (p->side == 2 && !g_7fab10)
+            obj->flags |= 0x40;
+    }
+placed:
+    memset(&g_7eebf8, 0, sizeof(g_7eebf8));
+    g_7eebf8.pos.x = obj->pos.x;
+    g_7eebf8.pos.y = obj->pos.y;
+    g_7eebf8.pos.z = obj->pos.z;
+    if (g_63e410) {
+        g_9eaab8 = obj->place;
+        g_63e410 = 0;
+        g_9ed640 = 0;
+    }
+    if (pl->unknownada44) {
+        obj->pos = *(VECTOR *)((char *)obj + 0x24c);
+        memset((char *)obj + 0x24c, 0, sizeof(PLACE));
+    } else if (g_9ed5f0) {
+        if (++g_9ed640 > 4)
+            g_9ed640 = 0;
+        obj->place = g_9eaab8;
+        obj->pos.x += g_9ed640 * 5 << 16;
+    }
+    obj->carrier = 0;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJMATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJMATRIX(obj), &obj->place);
+    FindObjectPlane(obj);
+    pl->seq = 0;
+    *(short *)pl->unknown68f6 = 0;
+    *(int *)((char *)pl + 0xada50) = *(int *)((char *)pl + 0xada4c) = obj->pos.z;
+    StopHeli(obj);
+}
+
 // 0x4acb30: the artillery strikes in each frame: they move to the target
 // while it is set; at the time 0x6b the players get a text at the place
 // of the strike, at 0 the shells fall (smoke at the place).
@@ -188,6 +369,180 @@ void GivePlayerWeapons(SVRPLAYER *pl)
 void Set9dda30(int v)
 {
     g_9dda30 = v;
+}
+
+extern int g_9f21b0;                                         // 0x9f21b0, the team of the host (srvgame.cpp)
+extern char g_TeamPass2[17];                                 // 0x9f2039, the passwords of the teams
+extern char g_TeamPass1[17];                                 // 0x9f204a
+extern char g_TeamPass3[17];                                 // 0x9f205b
+extern char g_TeamPass4[17];                                 // 0x9f206c
+extern int g_9f21c0;                                         // 0x9f21c0 (links.cpp)
+
+// The player joins team t (its soldier gets the side t and the group g).
+#define JOINTEAM(t, g) \
+    { \
+        pl->team = (t); \
+        pl->group = (g); \
+        if (!pl->obj) \
+            return 1; \
+        pl->obj->side = (t); \
+        goto joined; \
+    }
+
+// 0x4ac230: the team of a player that joins: one of its own in the game
+// types 0, 4 and 9; else the team whose password pass is, or the team
+// asked for (with the attribute 4 of the game, when that team has no
+// password), else the team with the fewest players that has no
+// password. Two (or four) teams with passwords that pass does not open
+// refuse the player (0).
+// near: the shared tails of the joins.
+int SetPlayerTeam(SVRPLAYER *pl, char *pass, int team, int bycount)
+{
+    int teams;
+    int n, i, j;
+    SVRPLAYER *p;
+    int count[4];
+    int order[4];
+
+    teams = 2;
+    if (g_9f21c0 == 4 && (g_GameType == 1 || g_GameType == 3 || g_GameType == 8))
+        teams = 4;
+    if (g_GameType == 2 || !g_Multiplayer) {
+        pl->team = 1;
+        pl->group = 1;
+        if (pl->obj) {
+            pl->obj->side = 1;
+            pl->obj->group = (short)pl->group;
+        }
+        return 1;
+    }
+    if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9) {
+        for (i = 0, p = g_Server->players; i < g_Server->count; i++, p++)
+            if (p == pl)
+                JOINTEAM(i + 5, 0);
+    }
+    if (bycount)
+        goto fewest;
+    if (!pass) {
+        if (!g_9f21b0)
+            pl->team = 1;
+        else
+            pl->team = g_9f21b0;
+        pl->group = 1;
+        if (!pl->obj)
+            return 1;
+        pl->obj->side = pl->team;
+        goto joined;
+    }
+    n = 0;
+    if (strlen(g_TeamPass1)) {
+        n = 1;
+        if (!strcmp(pass, g_TeamPass1))
+            goto team1;
+    }
+    if (strlen(g_TeamPass2)) {
+        n++;
+        if (!strcmp(pass, g_TeamPass2))
+            JOINTEAM(2, 1);
+    }
+    if (teams == 2) {
+        if (n == 2)
+            return 0;
+        if (n == 1) {
+            if (strlen(g_TeamPass1))
+                JOINTEAM(2, 1);
+            if (strlen(g_TeamPass2))
+                goto team1;
+        }
+    } else if (teams == 4) {
+        if (strlen(g_TeamPass3)) {
+            n++;
+            if (!strcmp(pass, g_TeamPass3))
+                JOINTEAM(3, 3);
+        }
+        if (strlen(g_TeamPass4)) {
+            n++;
+            if (!strcmp(pass, g_TeamPass4))
+                JOINTEAM(4, 4);
+        }
+        if (n == 4)
+            return 0;
+    }
+    if (g_MpAttrib & 4) {
+        if (team == 1) {
+            if (!strlen(g_TeamPass1))
+                goto team1;
+        } else if (team == 2) {
+            if (!strlen(g_TeamPass2))
+                JOINTEAM(2, team);
+        }
+        if (teams == 4) {
+            if (team == 3) {
+                if (!strlen(g_TeamPass3))
+                    JOINTEAM(3, team);
+            } else if (team == 4) {
+                if (!strlen(g_TeamPass4))
+                    JOINTEAM(4, team);
+            }
+        }
+    }
+fewest:
+    count[0] = 0;
+    count[1] = 0;
+    count[2] = 0;
+    count[3] = 0;
+    for (i = g_Server->count, p = g_Server->players; i > 0; i--, p++) {
+        if (!p->used || p == pl)
+            continue;
+        if (p->team == 1)
+            count[0]++;
+        if (p->team == 2)
+            count[1]++;
+        if (p->team == 3)
+            count[2]++;
+        if (p->team == 4)
+            count[3]++;
+    }
+    if (teams == 2) {
+        if (count[0] <= count[1])
+            goto team1;
+        JOINTEAM(2, 2);
+    }
+    for (i = 0; i < 4; i++)
+        order[i] = i;
+    for (i = 0; i < 3; i++) {
+        for (j = i + 1; j < 4; j++) {
+            if (count[i] > count[j]) {
+                order[i] ^= order[j];
+                order[j] ^= order[i];
+                order[i] ^= order[j];
+                count[i] ^= count[j];
+                count[j] ^= count[i];
+                count[i] ^= count[j];
+            }
+        }
+    }
+    count[0] = strlen(g_TeamPass1) != 0;
+    count[1] = strlen(g_TeamPass2) != 0;
+    count[2] = strlen(g_TeamPass3) != 0;
+    count[3] = strlen(g_TeamPass4) != 0;
+    for (i = 0; i < 4; i++) {
+        if (!count[order[i]]) {
+            pl->group = order[i] + 1;
+            pl->team = order[i] + 1;
+            if (!pl->obj)
+                return 1;
+            pl->obj->side = pl->team;
+            pl->obj->group = (short)pl->group;
+            return 1;
+        }
+    }
+    return 0;
+team1:
+    JOINTEAM(1, 1);
+joined:
+    pl->obj->group = (short)pl->group;
+    return 1;
 }
 
 // 0x4ac880: the text src for a web address (dst; "---" if it is empty).
