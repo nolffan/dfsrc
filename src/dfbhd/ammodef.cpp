@@ -49,6 +49,8 @@ AMMOEFFECT g_ParsedEffects[24];                              // 0x683be4
 AMMOEFFECT g_DefaultEffects[24];                             // 0x683d68
 AMMODEF *g_AmmoDefs;                                         // 0x683ee8
 int g_NumAmmoDefs;                                           // 0x683eec
+// 0x683ef0: a global that is not known.
+int g_AmmoType;                                              // 0x683ef4, the ammunition of a new round (rounds.cpp)
 
 // 0x40f280: the particle of the effect of kind 5 of the ammunition id.
 PARTDEF *AmmoParticle(int id)
