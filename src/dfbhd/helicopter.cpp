@@ -1328,7 +1328,7 @@ inline int FixedMulRound(int a, int b)
 extern "C" void FlyHeli(OBJECT *obj);
 inline int ToggleWings(HELI *h, int keep);
 
-// near: about 240 bytes longer (registers and the stack slots of the
+// near: about 70 bytes longer (registers and the stack slots of the
 // locals).
 // 0x438150: the flight of the player's helicopter in a frame: the keys and
 // the axes of the controls (the view, the throttle, the gear, the bays, the
@@ -1355,19 +1355,7 @@ void FlyHeli(OBJECT *obj)
     int r, diff, reached, clamped, lead;
     int lift, up, a, b, e, f, rel, ang, yawt, speed, side, fwd, p, rpm, rs;
     int fx, fy, i, j, d, k, dmg, turn, vol;
-    unsigned char key;
-    int radii[6];
-    VECTOR4 pts[4];
-    VECTOR4 tail[2];
-    MATRIX m;
-    PLACE pl;
-    PLACE shot;
-    VECTOR vel;
-    VECTOR lv;
-    VECTOR push;
-    BEARING br;
-    PARTICLE part;
-    DLGSOUND snd;
+    int key;
     VECTOR *pos;
 
     info = obj->info;
@@ -1463,6 +1451,9 @@ void FlyHeli(OBJECT *obj)
             QueueRadio(obj, g_Snd_OCV_BAYDMG);
     }
     if ((keys2 & 0x80) && (h->flags & HELI_WINGS)) {
+        VECTOR vel;
+        PLACE pl;
+
         vel.x = 0;
         vel.z = 0;
         vel.y = 0x1084;
@@ -1553,7 +1544,7 @@ void FlyHeli(OBJECT *obj)
     case 6:
     case 7:
     case 8:
-        h->throttle = (key - 1) * 0x333;
+        h->throttle = ((unsigned char)key - 1) * 0x333;
         h->wantthrottle = 0;
         h->flags &= ~0x20000;
         g_CmdAxes[4] = 0;
@@ -1562,11 +1553,11 @@ void FlyHeli(OBJECT *obj)
         h->wantthrottle = 0;
         h->flags &= ~0x20000;
         if (h->throttle < 0x200) {
-            if (h->throttle + 15 > 0x1fff)
+            if (h->throttle > 0x1fff - 15)
                 h->throttle = 0x1fff;
             else
                 h->throttle += 15;
-        } else if (h->throttle + 25 > 0x1fff)
+        } else if (h->throttle > 0x1fff - 25)
             h->throttle = 0x1fff;
         else
             h->throttle += 25;
@@ -1672,6 +1663,11 @@ void FlyHeli(OBJECT *obj)
     // the aim of the gun
     OBJ_FIELD(info, unsigned int, 0x38) &= ~3;
     if (obj->info->target) {
+        VECTOR vel;
+        VECTOR lv;
+        PLACE pl;
+        BEARING br;
+
         clamped = 0;
         reached = 0;
         ammo = &g_AmmoDefs[WeaponDef(obj->weapondef)->item];
@@ -1708,6 +1704,12 @@ void FlyHeli(OBJECT *obj)
     } else {
         def2 = WeaponDef(obj->weapondef);
         if (def2) {
+            VECTOR vel;
+            VECTOR lv;
+            PLACE pl;
+            BEARING br;
+            MATRIX m;
+
             lead = (OBJ_FIELD(obj, short, 0xf4) == 6) | (OBJ_FIELD(obj, short, 0xf4) == 3);
             clamped = 0;
             m = *HMATRIX(obj);
@@ -1885,6 +1887,13 @@ void FlyHeli(OBJECT *obj)
 
     // the rotor against the objects near
     if (OBJ_FIELD(obj, int, 0x220)) {
+        int radii[6];
+        VECTOR4 pts[4];
+        VECTOR4 tail[2];
+        VECTOR push;
+        PARTICLE part;
+        PLACE shot;
+
         list = OBJ_FIELD(obj, OBJECT **, 0x21c);
         SinCos(obj->yaw, &s, &c);
         a = FixedMul22(0x44000, s);
@@ -2013,6 +2022,8 @@ void FlyHeli(OBJECT *obj)
             CAMSHAKE(6)
         }
         if (abs(obj->vel.x) > 0x1000 || abs(obj->vel.y) > 0x1000) {
+            PARTICLE part;
+
             memset(&part, 0, sizeof(part));
             part.pos.x = HPOSX(obj);
             part.pos.y = HPOSY(obj);
@@ -2043,26 +2054,7 @@ void FlyHeli(OBJECT *obj)
     }
 
     // the ground
-    if (HPOSZ(obj) > ground) {
-        h->flags &= ~0x10000;
-        if (h->flags & HELI_WINGS) {
-            obj->vel.x = FixedMulRound(obj->vel.x, 0xffa0);
-            obj->vel.y = FixedMulRound(obj->vel.y, 0xffa0);
-        }
-        if (h->flags & 0x400) {
-            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe0);
-            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe0);
-        }
-        if (h->flags & 8) {
-            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe8);
-            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe8);
-        }
-        obj->vel.x = FixedMulRound(obj->vel.x, 0xfe00);
-        obj->vel.y = FixedMulRound(obj->vel.y, 0xfe00);
-        HPOSX(obj) += obj->vel.x;
-        HPOSY(obj) += obj->vel.y;
-        turn = yawrate;
-    } else {
+    if (HPOSZ(obj) <= ground) {
         d = Distance(abs(obj->vel.x), abs(obj->vel.y), abs(obj->vel.z) >> 2);
         if (!(h->flags & 8) && !(h->flags & 0x10000)) {
             dmg = obj->health < 25 ? obj->health : 25;
@@ -2134,6 +2126,25 @@ void FlyHeli(OBJECT *obj)
                 obj->motion[5] += obj->carrier->motion[5];
             }
         }
+    } else {
+        h->flags &= ~0x10000;
+        if (h->flags & HELI_WINGS) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffa0);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffa0);
+        }
+        if (h->flags & 0x400) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe0);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe0);
+        }
+        if (h->flags & 8) {
+            obj->vel.x = FixedMulRound(obj->vel.x, 0xffe8);
+            obj->vel.y = FixedMulRound(obj->vel.y, 0xffe8);
+        }
+        obj->vel.x = FixedMulRound(obj->vel.x, 0xfe00);
+        obj->vel.y = FixedMulRound(obj->vel.y, 0xfe00);
+        HPOSX(obj) += obj->vel.x;
+        HPOSY(obj) += obj->vel.y;
+        turn = yawrate;
     }
     if (!obj->info->target)
         OBJ_FIELD(obj, short, 0x1cc) += turn;
@@ -2160,6 +2171,8 @@ void FlyHeli(OBJECT *obj)
 
     // the sounds of the rotor
     if (g_Unknowna0224c) {
+        DLGSOUND snd;
+
         snd.unknown08 = (int)pos;
         snd.unknown0c = (int)obj->motion;
         g_RotorSpeed = h->unknown04 / 0x11c7;
