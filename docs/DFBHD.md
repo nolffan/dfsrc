@@ -84,7 +84,8 @@ file.
   the vector constructor (`??_H`). Thus an object whose initialisers are
   all `ret` has no array of such a class.
 * C: a global with the initialiser 0 is in the `.bss` of its object, not
-  communal (`memmgr.c` `g_MemDebug`; `joystick.c` `g_JoyCaps`).
+  communal (`memmgr.c` `g_MemDebug`). `joystick.c` thus gives `g_JoyCaps`
+  and `g_JoyState` the initialiser 0 (their place is not proven yet).
 * Locals: scalars first in declaration order, then aggregates. Locals of
   disjoint blocks share stack slots.
 * At `/Ob2` VC6 also inlines a function that is defined later in the
