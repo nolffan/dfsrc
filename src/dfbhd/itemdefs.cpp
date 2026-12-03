@@ -61,7 +61,7 @@ void RotorBoatUpdate(void);                                    // 0x456300 (expl
 void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
 void FlyUpdate(OBJECT *obj);                               // 0x456d60 (explode.cpp)
 void HeliUpdate(OBJECT *obj);                                // 0x458470 (explode.cpp)
-void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
+void DrawSway(GMODEL *model, int unused, OBJECT *obj);       // 0x467d70 (main.cpp)
 void Unknown4d22f0(void);                                    // 0x4d22f0 (arty.cpp)
 void Unknown4d2a70(void);                                    // 0x4d2a70 (arty.cpp)
 void RoktIO(void);                                    // 0x4d35c0 (arty.cpp)
@@ -129,7 +129,7 @@ MODELFNS g_ItemModelFns[] = {                                // 0x63b190
     { 'chel', MDRAW(DrawHelicopter), MDRAW(VehicleLight), MMAT(GenericMatrices) },
     { 'cveh', MDRAW(DrawVehicle), MDRAW(ObjectLight2), MMAT(GenericMatrices) },
     { 'cpln', MDRAW(DrawTurretVehicle), MDRAW(TurretLight), MMAT(GenericMatrices) },
-    { 'tgrp', MDRAW(Unknown467d70), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
+    { 'tgrp', MDRAW(DrawSway), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
     { 'aicm', MDRAW(Unknown434830), MDRAW(VehicleGauges), MMAT(HeliMatrix) },
 };
 

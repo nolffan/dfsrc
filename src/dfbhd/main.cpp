@@ -44,6 +44,7 @@ void FRotationZ(FMATRIX *m, float a);                        // 0x55d740 (fixmat
 FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b);                 // 0x55d780 (fixmath.cpp)
 void DrawModels(GMODEL *model, FMATRIX *m);                  // 0x4ffb20
 void DrawModels2(GMODEL *model, FMATRIX *m);                 // 0x4ffba0
+void DrawSway(GMODEL *model, int unused, OBJECT *obj);       // 0x467d70
 }
 
 // The .data of this file.
@@ -1188,7 +1189,7 @@ inline int ReadCCValue(void)
 // start of the game: the memory, the input, the files and
 // the texts of the game, the API client, the CD and CC.BIN, the system,
 // the 3D device, the definitions and the fonts; 0 if the game cannot run.
-int InitGame(void)
+int GameStart(char *cmdline)
 {
     CPUSYSINFO info;
     char dir[0x80];

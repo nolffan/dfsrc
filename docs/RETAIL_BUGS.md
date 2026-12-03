@@ -489,7 +489,7 @@ Sources: `src/dfbhd/`.
 * `ServerCheckGameOver` (0x4a2ba0, `server.cpp`): in the game type 3, at
   the end of the time, when the team 4 has the most time in the zone,
   the function gives the win to the team 1 (`ServerGameOver(1)`, 0x4a2e74).
-* `InitGame` (0x46a160, `main.cpp`): each of the three messages of
+* `GameStart` (0x46a160, `main.cpp`): each of the three messages of
   `earlyerr.txt` (the errors before the texts of the game are loaded)
   opens the file and does not close it.
 
