@@ -2200,6 +2200,7 @@ dfbhd.exe	sub_50ddd0
 dfbhd.exe	sub_50e6f0
 dfbhd.exe	sub_50ea20
 dfbhd.exe	sub_50f190
+dfbhd.exe	sub_50f490
 dfbhd.exe	sub_50fb90
 dfbhd.exe	sub_50fbf0
 dfbhd.exe	sub_50fcf0
@@ -5651,6 +5652,7 @@ dfbhdlc.exe	sub_509ef0
 dfbhdlc.exe	sub_50a810
 dfbhdlc.exe	sub_50ab40
 dfbhdlc.exe	sub_50b2b0
+dfbhdlc.exe	sub_50b5b0
 dfbhdlc.exe	sub_50bcb0
 dfbhdlc.exe	sub_50bd10
 dfbhdlc.exe	sub_50be10
