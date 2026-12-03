@@ -52,6 +52,8 @@ int WriteAiSections(HANDLE f, char *header);
 int WriteWeaponsSection(HANDLE f, char *header);
 int WriteDoorsSection(HANDLE f, char *header);
 int WriteRoundsSection(HANDLE f, char *header);
+int WritePlayerSection(HANDLE f, char *header);
+int WriteObjectSections(HANDLE f, char *header);
 int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
 struct AMMODEF *GetAmmoDef(int id);                          // 0x40f4f0 (ammodef.cpp)
 }
@@ -130,6 +132,10 @@ OBJFNS g_MapObjFns[] = {                                     // 0x63bdf8
 int g_NumMapObjFns = sizeof(g_MapObjFns) / sizeof(g_MapObjFns[0]); // 0x63bf68
 
 extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_Objects2;                                   // 0x715908
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern DOOR g_Doors[0x9600];                                 // 0x87a7d8
@@ -777,4 +783,105 @@ int WriteDoorsSection(HANDLE f, char *header)
     }
     WriteFile(f, states, sizeof(states), &n, 0);
     return n == sizeof(states);
+}
+
+// The state of the player as the map file keeps it: the block of 0xe48
+// bytes at 0x96c290 (g_PlayerState and the globals of player.cpp after
+// it), with the objects as their numbers and the weapons as their places.
+struct PLAYERSAVE {
+    char data[0xe48];
+};
+#define PS_OBJ(s, off) FIELD(&(s), off, OBJECT *)
+#define PS_INT(s, off) FIELD(&(s), off, int)
+
+// 0x471320: the section of the player (one record of 0xe48 bytes), then
+// the record of the object of the player.
+int WritePlayerSection(HANDLE f, char *header)
+{
+    int i;
+    DWORD n;
+    PLAYERSAVE s;
+
+    FIELD(header, 0x108, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x10c, int) = 1;
+    FIELD(header, 0x110, int) = sizeof(s);
+    memcpy(&s, &g_PlayerState, sizeof(s));
+    memset(&FIELD(&s, 0x4b4, int), 0, 8 * sizeof(int));
+    PS_INT(s, 0x1a4) = 0;
+    PS_INT(s, 0x000) = ObjectNumber(PS_OBJ(s, 0x000));
+    PS_INT(s, 0x17c) = ObjectNumber(PS_OBJ(s, 0x17c));
+    PS_INT(s, 0x184) = ObjectNumber(PS_OBJ(s, 0x184));
+    if (FIELD(&s, 0x14, WEAPON *))
+        PS_INT(s, 0x14) = FIELD(&s, 0x14, WEAPON *)->def->slot * 25 + FIELD(&s, 0x14, WEAPON *)->def->index;
+    if (FIELD(&s, 0x18, WEAPON *))
+        PS_INT(s, 0x18) = FIELD(&s, 0x18, WEAPON *)->def->slot * 25 + FIELD(&s, 0x18, WEAPON *)->def->index;
+    for (i = 0; i < 8; i++) {
+        PS_INT(s, 0x46c + i * 4) = ObjectNumber(PS_OBJ(s, 0x46c + i * 4));
+        PS_INT(s, 0x48c + i * 4) = ObjectNumber(PS_OBJ(s, 0x48c + i * 4));
+    }
+    PS_INT(s, 0x448) = ObjectNumber(PS_OBJ(s, 0x448));
+    PS_INT(s, 0x240) = ObjectNumber(PS_OBJ(s, 0x240));
+    for (i = 0; i < PS_INT(s, 0x23c); i++)
+        PS_INT(s, 0x244 + i * 4) = ObjectNumber(PS_OBJ(s, 0x244 + i * 4));
+    WriteFile(f, &s, sizeof(s), &n, 0);
+    if (n != sizeof(s))
+        return 0;
+    return SaveObjectRecord(f, g_PlayerState.player, 0, 0, 1);
+}
+
+// The records of the count objects of objs that have a definition (or
+// +0x298), not the player; -1 when a write fails.
+inline int WriteObjects(HANDLE f, OBJECT *objs, int count)
+{
+    int n;
+    int i;
+    OBJECT *o;
+
+    n = 0;
+    o = objs;
+    for (i = 0; i < count; i++, o++) {
+        if ((o->def || FIELD(o, 0x298, int)) && g_PlayerState.player != o) {
+            if (!SaveObjectRecord(f, o, 0, 0, 1))
+                return -1;
+            n++;
+        }
+    }
+    return n;
+}
+
+// 0x471cc0: the records of the objects of the map in f: the 256 objects
+// of g_Objects, the 1200 of g_Objects2 and of g_ObjectsB; then the path
+// objects that have an effect. The header gives the place and the count
+// of each group.
+int WriteObjectSections(HANDLE f, char *header)
+{
+    FIELD(header, 0xf8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x100, int) = 0x5b4;
+    if ((FIELD(header, 0xfc, int) = WriteObjects(f, g_Objects, 0x100)) == -1)
+        return 0;
+    FIELD(header, 0xd8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0xe0, int) = 0x5b4;
+    if ((FIELD(header, 0xdc, int) = WriteObjects(f, g_Objects2, 0x4b0)) == -1)
+        return 0;
+    FIELD(header, 0xe8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0xf0, int) = 0x5b4;
+    if ((FIELD(header, 0xec, int) = WriteObjects(f, g_ObjectsB, 0x4b0)) == -1)
+        return 0;
+    FIELD(header, 0x118, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
+    FIELD(header, 0x120, int) = 0x5b4;
+    FIELD(header, 0x11c, int) = 0;
+    {
+        int i;
+        OBJECT *o;
+
+        o = g_PathObjects;
+        for (i = 0; i < g_NumPathObjects; i++, o++) {
+            if (o->effect) {
+                if (!SaveObjectRecord(f, o, 0, 0, 1))
+                    return 0;
+                FIELD(header, 0x11c, int)++;
+            }
+        }
+    }
+    return 1;
 }

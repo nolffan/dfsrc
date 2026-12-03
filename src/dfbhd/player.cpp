@@ -29,6 +29,15 @@ void menus_LoadMenu(char *file, void (*init)(void));         // 0x4dc1f0
 void InitOverlayMenu(void);                                  // 0x4e9990
 
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480
+int WeaponAmmo(WEAPON *w, OBJECT *obj, int *ammo, int *clip); // 0x4cd520 (weapon.cpp)
+void PlayMenuSound(int sound);                               // 0x4be3a0 (dbf.cpp)
+void SelectSlotWeapon(int n);
+void ResetWeaponSway(void);
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160
+void MatrixAngles(PLACE *place, MATRIX *m);                  // 0x55e450 (fixmath.cpp)
 
 int PlayerCanFire(OBJECT *obj);
 void HudHitMark(OBJECT *obj, VECTOR *pos, int color);        // 0x50afb0
@@ -63,6 +72,9 @@ void ToggleOverlayMenu(void);
 }
 
 extern int g_9f72e0;                                         // 0x9f72e0
+extern int g_Snd_DRY_CLAYSATCH;                              // 0xa02030 (dbf.cpp)
+extern VECTOR g_CamSpeed;                                    // 0x7f2dc0 (rotor.cpp)
+extern int g_FireReadyFrame;                                 // 0x96c764
 extern int g_CamMode;                                         // 0x7f2dd0
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_GameType;                                       // 0x9f21a4
@@ -267,6 +279,82 @@ void NearestBase(void)
     }
 }
 
+// 0x4892f0: the matrix and the place of the weapon of the player in the
+// view: the place of the player (with the roll of the sway and twice the
+// pitch of the aim), turned by WEAPONDEF+0x70, at the place WEAPONDEF+0x64
+// with the recoil, the place of the view of the weapon and the smoothed
+// speed of the camera (WEAPONDEF+0x7c when the player is dead or the game
+// is over).
+// Retail bug: with the flag 0x80000 it copies only 24 bytes of the matrix
+// at OBJECT+0x88.
+void ResetWeaponSway(void)
+{
+    OBJECT *pl;
+    WEAPON *w;
+    PLACE *p;
+    int roll;
+    int cx;
+    int cy;
+    int cz;
+    VECTOR v;
+
+    pl = g_PlayerState.player;
+    w = CURWEAPON(pl);
+    if (!w || !w->def)
+        return;
+    roll = pl->roll;
+    pl->roll = (FIELD(pl, 0x84, int) >> 2) + FIELD(pl, 0x198, int);
+    pl->pitch += pl->spin * 2;
+    if (!(g_PlayerState.player->flags & 0x80000)) {
+        if (pl->unknown12c)
+            PlaceMatrixEx(&g_PlayerState.weaponmatrix, &pl->place, pl->unknown12c);
+        else if (pl->def && pl->def->unknown184)
+            PlaceMatrixEx(&g_PlayerState.weaponmatrix, &pl->place, pl->def->unknown184);
+        else
+            PlaceMatrix(&g_PlayerState.weaponmatrix, &pl->place);
+    } else
+        *(PLACE *)&g_PlayerState.weaponmatrix = FIELD(pl, 0x88, PLACE);
+    pl->roll = roll;
+    pl->pitch -= g_PlayerState.player->spin << 1;
+    p = &FIELD(w->def, 0x64, PLACE);
+    RotateMatrix(&g_PlayerState.weaponmatrix, p->angle.x, p->angle.y, p->angle.z);
+    v.x = (p->pos.x << 8) + g_PlayerState.recoil.x;
+    v.y = (p->pos.y << 8) + g_PlayerState.recoil.y;
+    v.z = (p->pos.z << 8) + g_PlayerState.recoil.z;
+    if (!(g_PlayerState.player->flags & 0x2000)
+        && !(CURWEAPON(g_PlayerState.player) && CURWEAPON(g_PlayerState.player)->def
+             && CURWEAPON(g_PlayerState.player)->mode == 4)) {
+        v.x += g_PlayerState.weaponview.x;
+        v.y += g_PlayerState.weaponview.y;
+        v.z += g_PlayerState.weaponview.z;
+    }
+    cx = g_CamSpeed.x >> 7;
+    cy = g_CamSpeed.y >> 7;
+    cz = g_CamSpeed.z >> 7;
+    if (cx > 0x400)
+        cx = 0x400;
+    if (cy > 0x400)
+        cy = 0x400;
+    if (cz > 0x1000)
+        cz = 0x1000;
+    if (cx < -0x400)
+        cx = -0x400;
+    if (cy < -0x400)
+        cy = -0x400;
+    if (cz < -0x1000)
+        cz = -0x1000;
+    v.x += cx;
+    v.y += cy;
+    v.z += cz;
+    if ((g_PlayerState.player->flags & 4) || g_GameStats.winner)
+        v = FIELD(w->def, 0x7c, VECTOR);
+    TransformPoint(&g_PlayerState.weaponmatrix, &v, &v);
+    g_PlayerState.weaponmatrix.m[3] = FIELD(g_PlayerState.player, 0x3c, int) + v.x;
+    g_PlayerState.weaponmatrix.m[7] = FIELD(g_PlayerState.player, 0x40, int) + v.y;
+    g_PlayerState.weaponmatrix.m[11] = FIELD(g_PlayerState.player, 0x44, int) + v.z;
+    MatrixAngles(&g_PlayerState.weaponplace, &g_PlayerState.weaponmatrix);
+}
+
 // The weapon of the player becomes w (and its index, OBJECT+0x178).
 inline void SetPlayerWeapon(OBJECT *pl, WEAPON *w)
 {
@@ -308,6 +396,70 @@ int SelectWeaponId(int n)
             return 1;
         }
     return 0;
+}
+
+// 0x489680: the player takes the next weapon of the slot of n (slot * 25
+// + place) that he can fire; without a weapon in his hands, first the
+// weapon n or his first weapon. The dry sound when the slot has none.
+// near: retail keeps the player in ebx and n in its stack slot, and does
+// not keep slot * 25 in a register (registers).
+void SelectSlotWeapon(int n)
+{
+    WEAPON *w;
+    WEAPONDEF *def;
+    WEAPON *nw;
+    int slot;
+    int i;
+    int base;
+    int r;
+
+    if (g_PlayerState.player->attach)
+        return;
+    slot = n / 25;
+    n -= slot * 25;
+    g_FireReadyFrame = 0;
+    w = CURWEAPON(g_PlayerState.player);
+    if (w && w->def && w->mode == 4 && w->def->slot == slot)
+        return;
+    if (!w || !w->def) {
+        if (!SelectWeaponId(slot * 25 + n) && !SelectWeaponId(-1))
+            return;
+    }
+    w = CURWEAPON(g_PlayerState.player);
+    def = w->def;
+    if (!g_PlayerState.player || !g_PlayerState.player->info)
+        return;
+    g_View.weapon = (def->flags & 3) ? w : 0;
+    if (g_PlayerState.player->flags & 6)
+        return;
+    if (slot == def->slot) {
+        i = def->index;
+        n = i;
+    } else {
+        nw = &g_PlayerState.weapons[slot * 25 + n];
+        if (nw->def && (FIELD(nw->def, 0x288, int) == 1 || FIELD(nw->def, 0x288, int) == 2
+                        || AmmoCount(nw->def->ammoclass, g_PlayerState.player))) {
+            g_PlayerState.unknown14c = slot * 25 + n;
+            SelectWeapon(nw);
+            return;
+        }
+        i = 0;
+        n = 0;
+    }
+    base = slot * 25;
+    do {
+        i = (i + 1) % 25;
+        nw = &g_PlayerState.weapons[base + i];
+        if (nw->def) {
+            r = WeaponAmmo(nw, g_PlayerState.player, 0, 0);
+            if (FIELD(nw->def, 0x288, int) == 1 || FIELD(nw->def, 0x288, int) == 2 || r) {
+                g_PlayerState.unknown14c = base + i;
+                SelectWeapon(nw);
+                return;
+            }
+        }
+    } while (i != n);
+    PlayMenuSound(g_Snd_DRY_CLAYSATCH);
 }
 
 // 0x489860: a new random direction of the sway of the aim.

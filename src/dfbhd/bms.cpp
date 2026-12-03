@@ -9,6 +9,7 @@
 #include "objtype.h"
 #include "world.h"
 #include "game.h"
+#include "weapon.h"
 
 // A point of a segment (0x10 bytes).
 struct VECTOR4 {
@@ -98,6 +99,18 @@ void SinCos(int angle, int *sin, int *cos);                  // 0x55e750
 int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags, int mode); // 0x474330
 void Unknown4d4a60(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
+void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (units.cpp)
+void Unknown415740(OBJECT *obj);                             // 0x415740
+int AddShadow(OBJECT *obj, int kind);                        // 0x534c20 (shadow.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+void HealObject(OBJECT *obj);                                // 0x441b30 (dlgitems.cpp)
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70 (clientmsg.cpp)
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0 (clientmsg.cpp)
+void QueueRadio(OBJECT *obj, int sound);                     // 0x4be3f0 (dbf.cpp)
+void PlayerInit(OBJECT *obj, int event, int arg);
+void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson);
+void ResetWeaponSway(void);                                  // 0x4892f0 (player.cpp)
+void FMatrixFrom(FMATRIX *m, MATRIX *from);                  // 0x55d400 (fixmath.cpp)
 }
 
 // C++ linkage, as their callers in other files declare them.
@@ -119,6 +132,12 @@ struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8
 #define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
 extern int g_9f2194;                                         // 0x9f2194
+extern int g_Multiplayer;                                    // 0x9f2188
+// The message to send (client.h's MSGBUF, which this file does not include).
+struct MSGBUF;
+extern MSGBUF g_Msg;                                         // 0x71e0b8
+#define g_MsgData ((char *)&g_Msg)                           // 0x71e0b8
+#define g_MsgLen (*(int *)((char *)&g_Msg + 0x400))          // 0x71e4b8
 extern int g_ShadowDetail;                                   // 0x9f20c4 (shadow.cpp)
 
 // The test of a point against the static objects (0x20 bytes).
@@ -141,7 +160,7 @@ struct SOLDIER {
     char unknown18c[0x190 - 0x18c];
     int unknown190;                             // +0x190
     int unknown194;                             // +0x194
-    char unknown198[0x19c - 0x198];
+    int unknown198;                             // +0x198
     int unknown19c;                             // +0x19c
     int unknown1a0;                             // +0x1a0
     int unknown1a4;                             // +0x1a4
@@ -150,9 +169,13 @@ struct SOLDIER {
     int homeyaw;                                // +0x1d8
     char unknown1dc[0x1ec - 0x1dc];
     int unknown1ec;                             // +0x1ec
-    char unknown1f0[0x208 - 0x1f0];
+    char unknown1f0[0x200 - 0x1f0];
+    int unknown200;                             // +0x200
+    char unknown204[0x208 - 0x204];
     char unknown208;                            // +0x208
-    char unknown209[0x217 - 0x209];
+    char unknown209[0x215 - 0x209];
+    char unknown215;                            // +0x215
+    char unknown216;
     char unknown217;                            // +0x217
 };
 #define SOLDIERDATA(obj) ((SOLDIER *)((char *)(obj) + 0x18c))
@@ -1113,6 +1136,111 @@ void SkipAnimation(OBJECT *obj)
         for (i = 0xba; i; i--)
             AnimStep(state, FIELD(obj, 0x27c, int), obj);
     }
+}
+
+// 0x480eb0: the start of a player soldier (the function 1 of the type
+// "plyr"): the weapon CAR15AUTO, the full health, the yaw of the object
+// for its views; the steps of the animation that the flags of +0x48 give.
+void PlayerInit(OBJECT *obj, int event, int arg)
+{
+    int i;
+    SOLDIER *s;
+    int state[5];
+
+    s = SOLDIERDATA(obj);
+    FIELD(obj, 0x100, int) &= ~0x60;
+    if (g_Replay)
+        FindPlayer(obj);
+    Unknown415740(obj);
+    if (g_PlayerState.player == obj) {
+        FIELD(&g_PlayerState, 0x190, int) = 0;
+        FIELD(&g_PlayerState, 0x1a0, int) = 0;
+        if (!obj->unknown15a)
+            obj->unknown15a = AddShadow(obj, 1);
+    }
+    FIELD(obj, 0xf4, short) = 3;
+    obj->weapondef = FindWeaponIndex("WPN_CAR15AUTO");
+    if (!g_Multiplayer)
+        g_PlayerState.player = obj;
+    HealObject(obj);
+    FIELD(obj, 0xe4, short) = FIELD(obj->def, 0x15e, short);
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        g_MsgLen = BuildObjState(g_MsgData, 0x400, g_PlayerState.player, 3);
+        if (g_MsgLen > 0)
+            NetSend(10, 1, -1, g_MsgData, g_MsgLen);
+    }
+    QueueRadio(obj, -1);
+    FIELD(obj, 0x164, int) = 1;
+    FIELD(obj, 0x160, int) = 0;
+    obj->pathid = FIELD(obj, 0x48, int) + 10000;
+    s->unknown215 = 0;
+    s->unknown200 = 0;
+    s->unknown19c = obj->yaw;
+    s->unknown1a0 = obj->yaw;
+    s->unknown190 = obj->yaw;
+    s->unknown194 = obj->yaw;
+    s->unknown217 = 0;
+    FIELD(obj, 0x60, int) = obj->yaw;
+    s->unknown198 = 0;
+    FIELD(obj, 0x84, int) = 0;
+    obj->spin = 0;
+    obj->roll = 0;
+    FIELD(obj, 0x64, int) = 0;
+    obj->pitch = 0;
+    if (FIELD(obj, 0x27c, int)) {
+        for (i = 0; i < ((FIELD(obj, 0x48, int) & 0xc) + ((FIELD(obj, 0x48, int) & 2)
+                         + (FIELD(obj, 0x48, int) & 1) * 4) * 8) * 8 + 10; i++)
+            AnimStep(state, FIELD(obj, 0x27c, int), obj);
+    }
+}
+
+// The weapon in the hands of an object.
+#define CURWEAPON(obj) FIELD(obj, 0xdc, WEAPON *)
+
+// 0x481100: the matrix m and the place out of the user point point of the
+// weapon of obj: the eye in a vehicle (without a first-person model of
+// the weapon); the bones of the model of obj (not firstperson); else the
+// bones of the first-person model of the weapon in the matrix of the
+// weapon of the player (that matrix itself for no point); without that
+// model, the place and the matrix (OBJECT+0x88) of obj.
+void ObjectMatrix(OBJECT *obj, USERPOINT *point, MATRIX *m, PLACE *out, int firstperson)
+{
+    MODEL *model;
+    GMODEL *gm;
+    int part;
+    FMATRIX fm[64];
+    FMATRIX root;
+    FMATRIX f;
+
+    part = point ? FIELD(point, 0x18, int) : 0;
+    memset(out, 0, sizeof(PLACE));
+    if (obj->attached && (obj->attached->def->flags & 0x20) && !CURWEAPON(obj)->def->fpmodel) {
+        VehicleEye(out, 0, m, obj->attached, 0, (int)point);
+        return;
+    }
+    if (!firstperson && obj->model) {
+        BoneMatrices(fm, obj, (int)&root, 0, 0);
+        MatrixFromF(m, &root);
+        CopyMatrix((MATRIX *)out, m);
+        return;
+    }
+    if (CURWEAPON(obj)->def->fpmodel) {
+        model = CURWEAPON(obj)->def->fpmodel;
+        gm = FIELD(model, 0x90, GMODEL *);
+        ResetWeaponSway();
+        FMatrixFrom(&f, &g_PlayerState.weaponmatrix);
+        BoneMatricesAt(fm, &f, gm, (int)CURWEAPON(obj)->def->animobj);
+        if (part > 0 && part <= FIELD(model, 0x90, GMODEL *)->numparts) {
+            MatrixFromF(m, &fm[part]);
+            CopyMatrix((MATRIX *)out, m);
+            return;
+        }
+        *m = g_PlayerState.weaponmatrix;
+    } else {
+        *out = obj->place;
+        *m = FIELD(obj, 0x88, MATRIX);
+    }
+    CopyMatrix((MATRIX *)out, m);
 }
 
 // 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
