@@ -184,7 +184,7 @@ extern int g_7c729c;                                         // 0x7c729c
 extern int g_7c72a4;                                         // 0x7c72a4
 extern int g_7c72a8;                                         // 0x7c72a8
 extern int g_ClientUnknown6239e0;                            // 0x6239e0
-extern int g_ClientTable[];                                  // 0x6239e8
+extern CLIENTMSGFN g_ClientTable[];                          // 0x6239e8 (dcb.cpp)
 extern int g_Version;                                        // 0x625530
 extern int g_65dcb0;                                         // 0x65dcb0
 extern int g_7f2c28;                                         // 0x7f2c28

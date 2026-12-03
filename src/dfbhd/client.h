@@ -12,6 +12,16 @@ extern "C" void StrCopy(char *dst, char *src, int size);    // 0x446ed0
 
 // A character class of "charattr.def" (0x7c bytes, g_CharAttrs at
 // 0x715b80).
+// An entry of the table of the handlers of the messages of the client
+// (0x10 bytes, g_ClientTable of dcb.cpp; BuildIndex of netmsg.cpp
+// indexes it by the type).
+struct CLIENTMSGFN {
+    int type;                                   // +0x00
+    char *text;                                 // +0x04, not 0
+    void *fn;                                   // +0x08
+    int unknown0c;
+};
+
 struct CHARATTR {
     int used;                                   // +0x00
     char id;                                    // +0x04, 1..14
