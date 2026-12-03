@@ -543,6 +543,21 @@ Sources: `src/dfbhd/`.
   "MOUSE_IN_CTRLREG=" registers (0x4d62fd). The next such register thus
   goes one slot further, and the count includes an empty register.
 
+* `DrawGameOverStats` (0x426670, `client.cpp`): the debug view of the
+  statistics at the end of the game draws the line "# flags saved" two
+  times (for the player and for the team). The value after it (+0x68 and
+  +0xac of the record) is not drawn.
+* `hostgame_options` (0x4dd1b0, `mnumain.cpp`): when the host changes the
+  count of the friendly kills, the text of that value shows the time
+  limit (`time_limit`), not the count. The full update (the other states)
+  shows the correct value.
+* `DrawAIHeli` (0x434830, `airweapons.cpp`): the local that selects two
+  Stingers for each bay is set only when the weapon of the AI is
+  `AI_STINGER`. For another weapon the value is not set (retail keeps the
+  local in the stack slot of the first parameter, the model, which is not
+  1). Thus the bays usually show no weapons, but the result depends on the
+  stack.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

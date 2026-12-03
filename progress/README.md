@@ -28,8 +28,8 @@ the part of the code of each binary, by size, that those functions make.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `dfbhd.exe` | the game | 3,746 / 4,989 | 597,140 / 1,601,733 bytes | `███████░░░░░░░░░░░░░` 37.2% | 119 | 6 |
-| `dfbhdlc.exe` | the game, without the in-game browser | 3,477 / 4,920 | 585,093 / 1,578,553 bytes | `███████░░░░░░░░░░░░░` 37.0% | 537 | 512 |
+| `dfbhd.exe` | the game | 3,750 / 4,989 | 601,782 / 1,601,733 bytes | `███████░░░░░░░░░░░░░` 37.5% | 100 | 5 |
+| `dfbhdlc.exe` | the game, without the in-game browser | 3,479 / 4,920 | 589,199 / 1,578,553 bytes | `███████░░░░░░░░░░░░░` 37.3% | 528 | 521 |
 | `dfbhdmed.exe` | the mission editor | 116 / 736 | 19,137 / 385,685 bytes | `░░░░░░░░░░░░░░░░░░░░` 4.9% | 572 | 675 |
 | `IBrowse.dll` | the in-game web browser | 0 / 666 | 0 / 156,692 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 666 | 0 |
 | `IBGL.dll` | the in-game browser's network library | 0 / 256 | 0 / 66,016 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 256 | 0 |
@@ -41,7 +41,7 @@ the part of the code of each binary, by size, that those functions make.
 | `TrnGen.exe` | the terrain generator (mod tool) | 134 / 188 | 24,558 / 37,448 bytes | `█████████████░░░░░░░` 65.5% | 1 | 0 |
 | `TextTool.exe` | the text tool (mod tool) | 69 / 90 | 11,503 / 22,250 bytes | `██████████░░░░░░░░░░` 51.6% | 2 | 0 |
 | `nlascexp.dle` | the 3ds Max 5.1 ASCII exporter (mod tool) | 0 / 173 | 0 / 53,237 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 173 | 0 |
-| **All** | | **7,553 / 13,040** | **1,239,499 / 4,294,341 bytes** | `█████░░░░░░░░░░░░░░░` **28.8%** | **3,336** | **1,193** |
+| **All** | | **7,559 / 13,040** | **1,248,247 / 4,294,341 bytes** | `█████░░░░░░░░░░░░░░░` **29.0%** | **3,308** | **1,201** |
 <!-- progress:end -->
 
 ## What is scored

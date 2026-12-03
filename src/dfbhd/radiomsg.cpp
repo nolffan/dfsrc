@@ -51,7 +51,7 @@ OBJECT *CopyToObjects(OBJECT *t);                            // 0x43c7d0
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                               // 0x414840 (animmap.c)
 void NewAnimObj(OBJECT *obj);                             // 0x414960
-void Unknown415740(OBJECT *obj);                             // 0x415740
+void SetupObject(OBJECT *obj);                             // 0x415740
 OBJECT *CopyToObjectsB(OBJECT *t);                           // 0x43c890
 OBJECT *NewRadioHeli(POSYAW *place);                         // 0x443a80
 void SetObjectBounds(OBJECT *obj);                           // 0x525640 (render.cpp)
@@ -241,7 +241,7 @@ OBJECT *NewRadioObject(POSYAW *place, int id, int pathid)
             NewAnimObj(o);
         }
         TouchObject(o);
-        Unknown415740(o);
+        SetupObject(o);
         if (OBJ_FIELD(o->def, OBJFN, 0x11c))
             ((void (*)(OBJECT *))OBJ_FIELD(o->def, OBJFN, 0x11c))(o);
     }
@@ -286,7 +286,7 @@ OBJECT *NewRadioHeli(POSYAW *place)
         ResetHealth(o);
         OBJ_FIELD(o, short, 0xe4) = OBJ_FIELD(o->def, short, 0x15e);
         TouchObject(o);
-        Unknown415740(o);
+        SetupObject(o);
         if (OBJ_FIELD(o->def, OBJFN, 0x11c))
             ((void (*)(OBJECT *))OBJ_FIELD(o->def, OBJFN, 0x11c))(o);
         if (o->info) {

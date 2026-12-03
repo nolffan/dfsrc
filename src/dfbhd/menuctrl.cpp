@@ -131,8 +131,8 @@ void FreeMenuModel(char *name);
 void MenuModelMouse(UINT event, int buttons);
 void Unknown4d66d0(void);
 void Unknown4d66f0(void);
-void DrawMenuModel(int cursor, int b, int c, char *name, RECT *r);
-void ParseMenuModel(char *name, char *file, int n, char **lines);
+void render_3di(int cursor, int b, int c, char *name, RECT *r);
+void init_3di(char *name, char *file, int n, char **lines);
 int FindCtrlReg(char *name);                                 // 0x4f3770 (lod.cpp)
 void CreateEnvCubes(void);                                   // 0x4f94d0 (gsys.cpp)
 void Unknown4f92c0(void);                                    // 0x4f92c0 (gsys.cpp)
@@ -234,7 +234,7 @@ void MenuModelFrame(int a, int b, MENUMODEL *m)
 // lights of the model; the frame of its control registers.
 // near: retail multiplies the field of view by the two constants of the
 // tangent (ours folds them) and keeps the vectors in other stack slots.
-void DrawMenuModel(int cursor, int b, int c, char *name, RECT *r)
+void render_3di(int cursor, int b, int c, char *name, RECT *r)
 {
     MENUMODEL *m;
     MENUGPM *model;
@@ -413,7 +413,7 @@ MENUMODEL *LoadMenuModel(char *name, char *file)
 // Z=, TX=, TY=, TZ=, FOV=), the fields separated by ';'. A retail bug: the
 // camera adds one to the count of the MOUSE_IN_CTRLREG registers.
 // near: retail does not keep 0 in a register.
-void ParseMenuModel(char *name, char *file, int n, char **lines)
+void init_3di(char *name, char *file, int n, char **lines)
 {
     unsigned long color;
     char *buf;

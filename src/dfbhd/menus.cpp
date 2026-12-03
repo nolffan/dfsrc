@@ -91,10 +91,10 @@ void FreeMenuModel(char *name);                              // 0x4d65b0 (menuct
 // serves several buttons: the data of the entry tells which).
 extern "C" {
 int hostgame_inc(BUTTONPRIM *b, int a);                      // 0x4dd1b0
-int ParseMenuModel(BUTTONPRIM *b, int a);                          // 0x4d5ea0
+int init_3di(BUTTONPRIM *b, int a);                          // 0x4d5ea0
 int pumpctrlremap(BUTTONPRIM *b, int a);                     // 0x4e2a40
-int DrawMenuModel(BUTTONPRIM *b, int a);                        // 0x4d57f0
-int wd_button(BUTTONPRIM *b, int a);                         // 0x4e99f0
+int render_3di(BUTTONPRIM *b, int a);                        // 0x4d57f0
+extern "C++" int wd_accept(BUTTONPRIM *b, int a);                         // 0x4e99f0
 }
 
 // The table of the callbacks of the menus (227 entries, the last one
@@ -308,11 +308,11 @@ BUTTONCB g_MenuCallbacks[] = {
     { "playcreditsnow", (BUTTONFUNC)playcreditsnow, 1 },     // 0x4e6ae0
     { "playintro", (BUTTONFUNC)playintro, 1 },               // 0x4e6920
     { "play_bink_now", (BUTTONFUNC)play_bink_now, 1 },       // 0x4e69a0
-    { "render_3di", (BUTTONFUNC)DrawMenuModel, 0 },             // 0x4d57f0
-    { "init_3di", (BUTTONFUNC)ParseMenuModel, 0 },                 // 0x4d5ea0
+    { "render_3di", (BUTTONFUNC)render_3di, 0 },             // 0x4d57f0
+    { "init_3di", (BUTTONFUNC)init_3di, 0 },                 // 0x4d5ea0
     { "uninit_3di", (BUTTONFUNC)FreeMenuModel, 0 },          // 0x4d65b0
-    { "wd_cancel", (BUTTONFUNC)wd_button, 1 },               // 0x4e99f0
-    { "wd_accept", (BUTTONFUNC)wd_button, 2 },               // 0x4e99f0
+    { "wd_cancel", (BUTTONFUNC)wd_accept, 1 },               // 0x4e99f0
+    { "wd_accept", (BUTTONFUNC)wd_accept, 2 },               // 0x4e99f0
     { "wd_frag_grenade", (BUTTONFUNC)wd_cs_grenade, 1 },     // 0x4ea1b0
     { "wd_flashbang_grenade", (BUTTONFUNC)wd_cs_grenade, 2 }, // 0x4ea1b0
     { "wd_smoke_grenade", (BUTTONFUNC)wd_cs_grenade, 3 },    // 0x4ea1b0
@@ -330,6 +330,29 @@ BUTTONCB g_MenuCallbacks[] = {
     { "EULA_DN", (BUTTONFUNC)EULA_DN, 1 },                   // 0x4dcf20
     { "scroll_EULA", (BUTTONFUNC)scroll_EULA, 1 },           // 0x4dcf40
     { "", 0, 0 },
+};
+
+// The faces of the pilots (0x48 bytes; the index is PLAYER+0x2264): the
+// face, its image and the sex (1: female).
+struct FACEDEF {
+    int face;
+    char image[0x40];                           // +0x04
+    int female;                                 // +0x44
+};
+
+FACEDEF g_Faces[12] = {                                      // 0x6433a0
+    { 0, "IMAGEFACE_M01", 0 },
+    { 1, "IMAGEFACE_M02", 0 },
+    { 2, "IMAGEFACE_M03", 0 },
+    { 3, "IMAGEFACE_M04", 0 },
+    { 4, "IMAGEFACE_M05", 0 },
+    { 5, "IMAGEFACE_M06", 0 },
+    { 6, "IMAGEFACE_M07", 0 },
+    { 7, "IMAGEFACE_M08", 0 },
+    { 8, "IMAGEFACE_M09", 0 },
+    { 0, "IMAGEFACE_F01", 1 },
+    { 1, "IMAGEFACE_F02", 1 },
+    { 2, "IMAGEFACE_F03", 1 },
 };
 
 // 0x643700: the default loadouts (the names of the weapons, each one ends
@@ -1222,4 +1245,577 @@ void LoadPlayers(void)
     if (g_Options.player_index < 0 || g_Options.player_index > 5)
         g_Options.player_index = 0;
     g_Pilot = &g_Players[g_Options.player_index];
+}
+
+// The statistics of the game (srvgame.cpp, 0x9eaa30; 0x84 bytes).
+struct GAMESTATS {
+    int n[0x84 / 4];
+};
+
+// The end of the game that the server sends (client.h's GAMEOVER, 0xdc
+// bytes).
+struct GAMEOVER {
+    int n[0xdc / 4];
+};
+
+extern GAMESTATS g_Stats;                                    // 0x9eaa30 (srvgame.cpp)
+extern GAMEOVER g_GameOver;                              // 0x71f1a8 (clientmsg.cpp)
+extern int g_Multiplayer;                                    // 0x9f2188
+extern int g_GameType;                                       // 0x9f21a4
+extern int g_9f22d0;                                         // 0x9f22d0
+extern int g_9f2468;                                         // 0x9f2468
+extern int g_9f3710;                                         // 0x9f3710
+
+// A field of a pilot (PLAYER) that menu.h does not name.
+#define PILOTF(p, T, off) (*(T *)((char *)(p) + (off)))
+
+extern "C" void UpdatePilotStats(void);
+
+// near: 9 bytes over (the registers of the search of the record).
+// 0x4da7a0: adds the statistics of the game that ended to the pilot: of a
+// mission (its record: the count of the plays and of the wins, the best
+// score and its values) and the totals of the single player game, or the
+// totals and the wins and losses of the multiplayer game. Then it writes
+// the players (SavePlayers).
+void UpdatePilotStats(void)
+{
+    GAMEOVER go = g_GameOver;
+    GAMESTATS st = g_Stats;
+    MISSIONREC *rec;
+    MISSIONREC *r;
+    int i;
+    int score;
+
+    if (g_Multiplayer) {
+        PILOTF(g_Pilot, int, 0x2270) += go.n[17];
+        PILOTF(g_Pilot, int, 0x2274) += go.n[18];
+        PILOTF(g_Pilot, int, 0x2278) += go.n[19];
+        PILOTF(g_Pilot, int, 0x227c) += go.n[20];
+        PILOTF(g_Pilot, int, 0x2280) += go.n[21];
+        PILOTF(g_Pilot, int, 0x2288) += go.n[23];
+        PILOTF(g_Pilot, int, 0x228c) += go.n[24];
+        PILOTF(g_Pilot, int, 0x2290) += go.n[25];
+        PILOTF(g_Pilot, int, 0x2294) += go.n[26];
+        PILOTF(g_Pilot, int, 0x2298) += go.n[27];
+        PILOTF(g_Pilot, int, 0x229c) += go.n[28];
+        PILOTF(g_Pilot, int, 0x22a0) += go.n[29];
+        PILOTF(g_Pilot, int, 0x22a4) += go.n[30];
+        PILOTF(g_Pilot, int, 0x22a8) += go.n[31];
+        PILOTF(g_Pilot, int, 0x22ac) += go.n[32];
+        PILOTF(g_Pilot, int, 0x22b4) += go.n[34];
+        PILOTF(g_Pilot, int, 0x22b8) += go.n[35];
+        PILOTF(g_Pilot, int, 0x22bc) += go.n[36];
+        PILOTF(g_Pilot, int, 0x22c0) += go.n[37];
+        PILOTF(g_Pilot, int, 0x22c4) += go.n[38];
+        PILOTF(g_Pilot, int, 0x22c8) += go.n[39];
+        PILOTF(g_Pilot, int, 0x22cc) += go.n[40];
+        PILOTF(g_Pilot, int, 0x22d0) += go.n[41];
+        PILOTF(g_Pilot, int, 0x22d4) += go.n[42];
+        PILOTF(g_Pilot, int, 0x22d8) += go.n[43];
+        PILOTF(g_Pilot, int, 0x22dc) += go.n[44];
+        PILOTF(g_Pilot, int, 0x22e0) += go.n[45];
+        if (g_GameType && g_GameType != 4 && g_GameType != 9) {
+            if (go.n[2] == go.n[5]) {
+                PILOTF(g_Pilot, int, 0x2308)++;
+                memset(&g_GameOver, 0, sizeof(g_GameOver));
+                goto save;
+            }
+            PILOTF(g_Pilot, int, 0x230c)++;
+        }
+        memset(&g_GameOver, 0, sizeof(g_GameOver));
+    } else {
+        if (!g_9f3710)
+            return;
+        if (g_CurMission && SAVECAMPAIGN(g_CurMission) > 0) {
+            if (go.n[2] == 1) {
+                PILOTF(g_Pilot, int, 0x30 + SAVECAMPAIGN(g_CurMission) * 4) = g_9f2468;
+                if (g_Pilot->progress[SAVECAMPAIGN(g_CurMission) - 1] < PILOTF(g_CurMission, int, 0x108))
+                    g_Pilot->progress[SAVECAMPAIGN(g_CurMission) - 1] = (char)PILOTF(g_CurMission, int, 0x108);
+                PILOTF(g_Pilot, int, 0x23a4)++;
+            }
+            rec = PLAYERMISSIONS(g_Pilot);
+            for (i = 0, r = rec; i < 128; i++, r++)
+                if (r->used == (unsigned)SAVECAMPAIGN(g_CurMission)
+                    && r->unknown01 == (unsigned)PILOTF(g_CurMission, int, 0x108))
+                    goto found;
+            for (i = 0; i < 128; i++, rec++) {
+                if (!rec->used && !rec->unknown01) {
+                    memset(rec, 0, sizeof(MISSIONREC));
+                    rec->used = (unsigned char)SAVECAMPAIGN(g_CurMission);
+                    rec->unknown01 = (unsigned char)PILOTF(g_CurMission, int, 0x108);
+                    r = rec;
+                    goto found;
+                }
+            }
+            goto totals;
+found:
+            r->unknown02++;
+            if (go.n[2] != 1)
+                r->unknown03++;
+            score = st.n[7] + st.n[9] + st.n[11] + st.n[13] + st.n[15] + st.n[17] + st.n[19] + st.n[21]
+                + st.n[23] + st.n[25] + st.n[27] + st.n[29];
+            if (!r->unknown04 || r->unknown04 < score) {
+                r->unknown04 = score;
+                r->unknown15 = ((unsigned char *)&st)[4];
+                r->unknown14 = ((unsigned char *)&st)[0x48];
+                r->unknown16 = (short)st.n[28] + (short)st.n[16];
+                r->unknown18 = (short)st.n[26] + (short)st.n[14];
+                r->unknown0a = (short)st.n[22] + (short)st.n[10];
+                r->unknown0e = (short)st.n[3];
+                r->unknown08 = (short)st.n[20] + (short)st.n[8];
+                r->unknown10 = (short)st.n[4];
+                r->unknown0c = (short)st.n[24] + (short)st.n[12];
+                r->unknown12 = (short)st.n[5];
+            }
+        }
+totals:
+        PILOTF(g_Pilot, int, 0x2310) += go.n[17];
+        PILOTF(g_Pilot, int, 0x2314) += go.n[18];
+        PILOTF(g_Pilot, int, 0x2318) += go.n[19];
+        PILOTF(g_Pilot, int, 0x231c) += go.n[20];
+        PILOTF(g_Pilot, int, 0x2320) += go.n[21];
+        PILOTF(g_Pilot, int, 0x2328) += go.n[23];
+        PILOTF(g_Pilot, int, 0x232c) += go.n[24];
+        PILOTF(g_Pilot, int, 0x2330) += go.n[25];
+        PILOTF(g_Pilot, int, 0x2334) += go.n[26];
+        PILOTF(g_Pilot, int, 0x2338) += go.n[27];
+        PILOTF(g_Pilot, int, 0x233c) += go.n[28];
+        PILOTF(g_Pilot, int, 0x2340) += go.n[29];
+        PILOTF(g_Pilot, int, 0x2344) += go.n[30];
+        PILOTF(g_Pilot, int, 0x2348) += go.n[31];
+        PILOTF(g_Pilot, int, 0x234c) += go.n[32];
+        PILOTF(g_Pilot, int, 0x2354) += go.n[34];
+        PILOTF(g_Pilot, int, 0x2358) += go.n[35];
+        PILOTF(g_Pilot, int, 0x235c) += go.n[36];
+        PILOTF(g_Pilot, int, 0x2360) += go.n[37];
+        PILOTF(g_Pilot, int, 0x2364) += go.n[38];
+        PILOTF(g_Pilot, int, 0x2368) += go.n[39];
+        PILOTF(g_Pilot, int, 0x236c) += go.n[40];
+        PILOTF(g_Pilot, int, 0x2370) += go.n[41];
+        PILOTF(g_Pilot, int, 0x2374) += go.n[42];
+        PILOTF(g_Pilot, int, 0x2378) += go.n[43];
+        PILOTF(g_Pilot, int, 0x237c) += go.n[44];
+        PILOTF(g_Pilot, int, 0x2380) += go.n[45];
+    }
+save:
+    PILOTF(g_Pilot, int, 0x241c) = g_9f22d0;
+    SavePlayers();
+}
+
+// The game globals that ApplyGameOptions sets (gameloop.cpp and others).
+extern float g_GameGamma;                                    // 0x95b8c0
+extern TEXTRES *g_GameTexts;                                 // 0x95b8dc
+extern int g_95bb18;                                         // 0x95bb18
+extern char g_StateData3[];                                  // 0x9ed6dc
+extern char g_PlayerName[];                                  // 0x9f1f28
+extern int g_Player9f1f38;                                   // 0x9f1f38
+extern int g_Player9f1f3c;                                   // 0x9f1f3c
+extern char g_9f1f51[];                                      // 0x9f1f51
+extern char g_9f1f62[];                                      // 0x9f1f62
+extern char g_9f1f82[];                                      // 0x9f1f82, the title of the mission
+extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
+extern char g_SessionName[];                                 // 0x9f2008
+extern char g_9f2028[];                                      // 0x9f2028
+extern char g_9f2039[];                                      // 0x9f2039, the passwords of the teams
+extern char g_9f204a[];                                      // 0x9f204a
+extern char g_9f205b[];                                      // 0x9f205b
+extern char g_9f206c[];                                      // 0x9f206c
+extern char g_9f207d[];                                      // 0x9f207d, the country
+extern char g_9f2081[];                                      // 0x9f2081, the message
+extern int g_Unknown9f209c;                                  // 0x9f209c
+extern int g_Unknown9f20a0;                                  // 0x9f20a0
+extern float g_9f20a4;                                       // 0x9f20a4, the gamma
+extern int g_9f20a8;                                         // 0x9f20a8
+extern int g_9f20ac;                                         // 0x9f20ac
+struct OPTDETAIL {
+    int v[10];
+};
+extern int g_Unknown9f20b4;                                  // 0x9f20b4, 10 ints
+extern int g_9f20dc;                                         // 0x9f20dc
+extern int g_9f20e0;                                         // 0x9f20e0
+extern int g_MouseSpeed;                                     // 0x9f20e4
+extern int g_9f20e8;                                         // 0x9f20e8
+extern int g_JoyOn;                                          // 0x9f20f0
+extern int g_InvertAxis1;                                    // 0x9f20f4
+extern int g_9f20f8;                                         // 0x9f20f8
+extern int g_InvertAxis2;                                    // 0x9f20fc
+extern int g_9f2100;                                         // 0x9f2100
+extern int g_InvertAxis3;                                    // 0x9f2104
+extern int g_9f2108;                                         // 0x9f2108
+extern int g_9f2114;                                         // 0x9f2114
+extern int g_Unknown9f211c;                                  // 0x9f211c
+extern int g_9f2120;                                         // 0x9f2120
+extern int g_Unknown9f2124;                                  // 0x9f2124
+extern int g_9f2128;                                         // 0x9f2128
+extern int g_9f212c;                                         // 0x9f212c
+extern int g_9f2130;                                         // 0x9f2130
+extern int g_9f2134;                                         // 0x9f2134
+extern int g_DialogVolume;                                   // 0x9f2138
+extern int g_SoundVolume;                                    // 0x9f213c
+extern int g_9f2140;                                         // 0x9f2140
+extern int g_9f2144;                                         // 0x9f2144
+extern int g_Player9f2148;                                   // 0x9f2148
+extern int g_9f214c;                                         // 0x9f214c
+extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; here an int)
+extern int g_OptionNoFlags;                                  // 0x9f2154
+extern int g_OptionNoRecoil;                                 // 0x9f2158
+extern int g_OptionNoXhair;                                  // 0x9f215c
+extern int g_OptionNoScope;                                  // 0x9f2160
+extern int g_9f2164;                                         // 0x9f2164
+extern int g_9f2168;                                         // 0x9f2168
+extern int g_9f216c;                                         // 0x9f216c
+extern int g_9f2170;                                         // 0x9f2170
+extern int g_9f2174;                                         // 0x9f2174
+extern int g_9f2178;                                         // 0x9f2178
+extern int g_9f217c;                                         // 0x9f217c
+extern int g_9f2180;                                         // 0x9f2180
+extern int g_AutoReload;                                     // 0x9f2184
+extern int g_9f218c;                                         // 0x9f218c
+extern int g_MaxPlayers;                                     // 0x9f2198
+extern int g_9f219c;                                         // 0x9f219c
+extern int g_9f21a8;                                         // 0x9f21a8
+extern int g_9f21ac;                                         // 0x9f21ac
+extern int g_9f21b0;                                         // 0x9f21b0
+extern int g_9f21b4;                                         // 0x9f21b4
+extern int g_9f21b8;                                         // 0x9f21b8
+extern int g_9f21bc;                                         // 0x9f21bc
+extern int g_9f21c0;                                         // 0x9f21c0
+extern int g_9f21c4;                                         // 0x9f21c4
+extern int g_9f21c8;                                         // 0x9f21c8
+extern int g_9f21cc;                                         // 0x9f21cc
+extern int g_9f21d0;                                         // 0x9f21d0
+extern int g_9f21d4;                                         // 0x9f21d4
+extern int g_9f21d8;                                         // 0x9f21d8
+extern int g_9f21e0;                                         // 0x9f21e0
+extern int g_FlagReturn;                                     // 0x9f21e4
+extern int g_9f21ec;                                         // 0x9f21ec
+extern int g_9f21f0;                                         // 0x9f21f0
+extern int g_9f21f4;                                         // 0x9f21f4
+extern int g_9f21f8;                                         // 0x9f21f8
+extern int g_9f21fc;                                         // 0x9f21fc
+extern int g_9f2200;                                         // 0x9f2200
+extern int g_9f2204;                                         // 0x9f2204
+extern int g_9f2208;                                         // 0x9f2208
+extern int g_MinPing;                                        // 0x9f220c
+extern int g_MinPingOn;                                      // 0x9f2210
+extern int g_MaxPing;                                        // 0x9f2214
+extern int g_MaxPingOn;                                      // 0x9f2218
+extern int g_DirtyLevel;                                     // 0x9f221c
+extern int g_DirtyMode;                                      // 0x9f2220
+extern char g_CustomText[];                                  // 0x9f2224
+extern int g_9f22a4;                                         // 0x9f22a4
+extern int g_9f22a8;                                         // 0x9f22a8
+extern int g_9f22cc;                                         // 0x9f22cc
+struct MACROS {
+    char text[10][0x28];
+};
+extern MACROS g_9f22d8;                                      // 0x9f22d8, the macros of the pilot
+extern int g_9f2574;                                         // 0x9f2574
+extern int g_Unknown9f259c;                                  // 0x9f259c
+extern int g_Unknown9f25a0;                                  // 0x9f25a0
+extern int g_9f25a4;                                         // 0x9f25a4
+extern char g_9f25a8;                                        // 0x9f25a8
+extern char g_9f25aa;                                        // 0x9f25aa
+extern char g_9f25ab;                                        // 0x9f25ab
+extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
+extern int g_SideState[60];                                  // 0x9f316c (gameloop.cpp)
+extern char g_StateData1[];                                  // 0x9fa138
+extern char g_StateData2[];                                  // 0x9fa93c
+extern int g_StateSize1;                                     // 0x9fb3dc
+extern int g_StateSize2;                                     // 0x9fb3e0
+extern int g_StateSize3;                                     // 0x9fb3e4
+extern TEXTRES *g_MissionText;                               // 0xa146e4
+extern int g_9f22d0;                                         // 0x9f22d0
+extern int g_Player9f2468;                                   // 0x9f2468
+extern int g_MissionsOver;                                   // 0x9f52bc
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
+extern struct SERVERINFO g_ServerInfo;                       // 0x71e4c8 (client.h)
+#define g_AirCfg5 ((unsigned char *)&g_ServerInfo + 0x28)    // 0x71e4f0, SERVERINFO.aircfg
+extern int g_Replay;                                         // 0x9f2190
+extern "C" {
+void LoadoutAvail(int *out, int *def, char *names);          // 0x45f6e0
+int ibrowse_GetCookieValue(char *name, char *buf, int size); // IBrowse.dll
+int ibrowse_GetCookieBufferData(char *name, char *buf, int size); // IBrowse.dll
+}
+
+extern "C" void ApplyGameOptions(void);
+
+// near: 4 bytes short (the order of the first stores).
+// 0x4daf30: sets the globals of the game from the options and the pilot:
+// the display, the sound, the controls, the character and the loadout (of
+// the class in a network game), the cookies of the browser (a game of
+// NovaWorld), the settings of the server, the title of the mission.
+void ApplyGameOptions(void)
+{
+    char *p;
+    TEXTENTRY *e;
+    char **t;
+    char c;
+    int n;
+    char name[0x10];
+
+    g_9f25a8 = (char)g_Options.NoBlood;
+    g_Unknown9f20a0 = g_Options.game_res;
+    g_9f20a4 = g_GameGamma;
+    g_9f20ac = g_Options.window_size;
+    g_9f2130 = g_Options.turbo;
+    g_9f20a8 = g_Options.unknown084;
+    g_9f2120 = g_Options.hud_color_index;
+    g_Unknown9f2124 = g_Options.hud_detail;
+    g_Unknown9f211c = g_Options.crosshairs;
+    g_9f212c = g_Options.showgun;
+    g_Unknown9f259c = g_Options.crosshairs_color;
+    g_9f2128 = g_Options.picinpic;
+    g_Unknown9f209c = 0;
+    g_Unknown9f25a0 = 1;
+    *(OPTDETAIL *)&g_Unknown9f20b4 = *(OPTDETAIL *)&g_Options.terrain_detail;
+    g_9f25ab = (char)g_Options.NoSmoke;
+    g_9f25aa = (char)g_Options.NoCasings;
+    g_SoundVolume = g_Options.SFXLevel;
+    g_DialogVolume = g_Options.DialogueLevel;
+    g_9f2140 = PILOTF(g_Pilot, int, 0x2428);
+    g_9f2144 = PILOTF(g_Pilot, int, 0x242c);
+    g_JoyOn = g_Pilot->unknown2400;
+    g_InvertAxis1 = g_Pilot->unknown2404;
+    if (g_Pilot->unknown2400 && (g_9f2114 = 1, g_Pilot->unknown240c))
+        ;
+    else
+        g_9f2114 = 0;
+    if ((g_Pilot->unknown2448 & 1) || (g_9f20dc = 0, g_Pilot->unknown2444 & 1))
+        g_9f20dc = 1;
+    g_9f20e0 = g_Pilot->unknown23fc;
+    g_MouseSpeed = PILOTF(g_Pilot, int, 0x23f8);
+    g_9f20e8 = g_Pilot->unknown2430 + 0x80;
+    g_9f22d0 = g_Pilot->unknown241c;
+    g_9f2100 = g_Pilot->unknown2418;
+    g_InvertAxis3 = g_Pilot->unknown2410;
+    g_9f20f8 = g_Pilot->unknown2408;
+    g_InvertAxis2 = g_Pilot->unknown2414;
+    g_9f2108 = g_Pilot->unknown2450;
+    g_9f25a4 = g_Options.player_index;
+    StrCopy(g_PlayerName, g_Pilot->name, 0x10);
+    if (!g_Multiplayer) {
+        if (!g_CurMission || ((*(int *)&g_9f2150 = PILOTF(g_CurMission, int, 0x728)) != 1
+                              && *(int *)&g_9f2150 != 2 && *(int *)&g_9f2150 != 3 && *(int *)&g_9f2150 != 4))
+            *(int *)&g_9f2150 = 1;
+    } else {
+        if (!g_MissionsOver) {
+            if (g_Pilot->unknown14 < 5)
+                g_Pilot->unknown14 = 5;
+            else if (g_Pilot->unknown14 > 12)
+                g_Pilot->unknown14 = 12;
+            *(int *)&g_9f2150 = g_Pilot->unknown14;
+        }
+        if (g_Multiplayer) {
+            if (g_MissionsOver)
+                goto skip;
+            n = g_Pilot->unknown14;
+            if (n >= 5 && n <= 8)
+                p = g_Pilot->loadout[n - 5];
+            else if (n >= 9 && n <= 12)
+                p = g_Pilot->loadout[n - 9];
+            else
+                p = g_NoText;
+            if (!*p) {
+                switch (*(int *)&g_9f2150) {
+                case 5:
+                case 9:
+                    CopyString(g_9f2f11, g_DefLoadout[2], 0x258);
+                    break;
+                case 6:
+                case 10:
+                    CopyString(g_9f2f11, g_DefLoadout[3], 0x258);
+                    break;
+                case 7:
+                case 11:
+                    CopyString(g_9f2f11, g_DefLoadout[4], 0x258);
+                    break;
+                case 8:
+                case 12:
+                    CopyString(g_9f2f11, g_DefLoadout[5], 0x258);
+                    break;
+                }
+            } else
+                CopyString(g_9f2f11, p, 0x258);
+            LoadoutAvail(g_SideState, g_Options.avail, 0);
+            goto skip;
+        }
+    }
+    p = g_Pilot->loadout[0];
+    if (!*p) {
+        if (!g_CurMission || !*(p = g_CurMission->loadout))
+            CopyString(g_9f2f11, g_DefLoadout[1], 0x258);
+        else
+            CopyString(g_9f2f11, p, 0x258);
+    } else
+        CopyString(g_9f2f11, p, 0x258);
+    LoadoutAvail(g_SideState, g_CurMission ? (int *)((char *)g_CurMission + 0x61c) : 0, 0);
+skip:
+    g_9f2574 = g_Options.unknown004;
+    g_AutoReload = g_Pilot->unknown245c;
+    if (g_95bb18)
+        g_AutoReload = 0;
+    g_StateSize1 = 0;
+    g_StateSize2 = 0;
+    g_StateSize3 = 0;
+    if (g_9f218c == 1) {
+        name[0] = 0;
+        ibrowse_GetCookieValue("CHAR", name, 0xf);
+        if (name[0])
+            strcpy(g_PlayerName, name);
+        g_StateSize1 = ibrowse_GetCookieBufferData("NW*", g_StateData1, 0x800);
+        g_StateSize3 = ibrowse_GetCookieBufferData("PUB*", g_StateData3, 0x800);
+        g_StateSize2 = ibrowse_GetCookieBufferData("PUB*", g_StateData2, 0x800);
+    }
+    g_MaxPlayers = g_Options.maxplayers;
+    if (g_Options.dedicated)
+        g_MaxPlayers = g_Options.maxplayers + 1;
+    if (g_Options.mp_service == 1 && g_Options.maxplayers > 0x33)
+        g_MaxPlayers = 0x33;
+    g_9f21a8 = g_Options.max_team_lives;
+    g_9f21e0 = g_Options.mp_usealtnwport;
+    g_9f21ac = 65000;
+    if (g_Options.max_kills != 500)
+        g_9f21ac = g_Options.max_kills;
+    g_9f21b0 = g_Options.team_req;
+    g_9f21c0 = g_Options.mp_numteams;
+    g_9f21d0 = g_Options.startdelay;
+    g_9f21d4 = g_Options.destroybuild;
+    g_9f21f8 = g_Options.hostrequiresnovaworldlogin;
+    g_9f21fc = g_Options.oneshotonekill;
+    g_9f2200 = g_Options.fatbullets;
+    g_9f2204 = g_Options.unknown3a0;
+    g_9f2208 = g_Options.lanmode;
+    g_9f21f4 = g_Options.allowcustomskins;
+    StrCopy(g_CustomText, g_Options.servermsg, 0x80);
+    g_9f21f0 = g_Options.sendplayerlist;
+    g_MinPingOn = g_Options.dominpingcheck;
+    g_MinPing = g_Options.minping;
+    g_MaxPing = g_Options.maxping;
+    g_MaxPingOn = g_Options.domaxpingcheck;
+    g_DirtyLevel = g_Options.dirtyupstream;
+    if (g_Options.dirtyupstream < 0)
+        g_DirtyLevel = 0;
+    else if (g_Options.dirtyupstream > 5)
+        g_DirtyLevel = 5;
+    g_9f22a4 = g_Options.numallowablefriendlykills;
+    g_DirtyMode = g_Options.dirtyupstreampost;
+    g_9f21b4 = g_Options.time_limit;
+    g_9f219c = g_Options.replay;
+    g_FlagReturn = g_Options.flagreturntime;
+    g_9f21bc = g_Options.timeout;
+    g_9f21d8 = g_Options.deathmes;
+    g_9f21b8 = g_Options.koth_limit;
+    g_9f21c4 = g_Options.mp_verbose;
+    strcpy(g_9f1f51, g_Options.team_password);
+    g_9f22a8 = g_Options.teamchange_time;
+    g_9f21ec = g_Options.ping;
+    if (!g_Multiplayer) {
+        g_OptionNoFlags = PILOTF(g_Pilot, int, 0x23b0);
+        g_OptionNoRecoil = PILOTF(g_Pilot, int, 0x23b4);
+        g_OptionNoXhair = PILOTF(g_Pilot, int, 0x23bc);
+        g_OptionNoScope = PILOTF(g_Pilot, int, 0x23b8);
+        g_Player9f2148 = g_Pilot->unknown23c4;
+        g_9f214c = PILOTF(g_Pilot, int, 0x23c0);
+        g_9f21c8 = PILOTF(g_Pilot, int, 0x23c8);
+        g_9f217c = g_Pilot->unknown23cc;
+    } else if (!g_Replay) {
+        g_OptionNoFlags = g_Options.mp_NoCharAbilities;
+        g_OptionNoRecoil = g_Options.mp_NoWeaponRecoil;
+        g_OptionNoXhair = g_Options.mp_NoCrossHairSpread;
+        g_OptionNoScope = g_Options.mp_NoScopeDrift;
+        g_Player9f2148 = g_Options.mp_gpsicons;
+        g_9f214c = g_Options.mp_wind;
+        g_9f2164 = g_Options.mp_DroppedWeaponDisappear;
+        g_9f21c8 = g_Options.mp_NoDropWeapons;
+        g_9f21cc = g_Options.mp_NoRespawnWithPrimary;
+        g_9f217c = 0;
+    } else {
+        g_OptionNoFlags = g_Options.mp_NoCharAbilities;
+        g_OptionNoRecoil = g_Options.mp_NoWeaponRecoil;
+        g_OptionNoXhair = g_Options.mp_NoCrossHairSpread;
+        g_OptionNoScope = g_Options.mp_NoScopeDrift;
+        g_Player9f2148 = g_Options.mp_gpsicons;
+        g_9f214c = g_Options.mp_wind;
+        g_9f2164 = g_Options.mp_DroppedWeaponDisappear;
+        g_9f21c8 = g_Options.mp_NoDropWeapons;
+        g_9f21cc = g_Options.mp_NoRespawnWithPrimary;
+        g_9f217c = 0;
+    }
+    g_Player9f1f38 = g_Faces[g_Pilot->unknown2264].face;
+    g_Player9f1f3c = g_Faces[g_Pilot->unknown2264].female;
+    g_9f21c0 = g_Options.mp_numteams;
+    g_9f21b0 = g_Options.team_req;
+    if (g_CurMission && SAVECAMPAIGN(g_CurMission))
+        g_Player9f2468 = 0;
+    strncpy(g_Unknown9f1fe8, g_Options.game_name, 0x1f);
+    strncpy(g_SessionName, g_Options.game_name, 0x1f);
+    strncpy(g_9f2028, g_Options.host_password, 0x1f);
+    strncpy(g_9f207d, g_Options.country, 3);
+    strncpy(g_9f2081, g_Options.msg, 0x20);
+    strncpy(g_9f1f51, g_Options.team_password, 0x11);
+    strncpy(g_9f2039, g_Options.red_password, 0x11);
+    strncpy(g_9f204a, g_Options.blue_password, 0x11);
+    strncpy(g_9f205b, g_Options.yellow_password, 0x11);
+    strncpy(g_9f206c, g_Options.violet_password, 0x11);
+    g_9f22cc = 0;
+    g_9f22d8 = *(MACROS *)g_Pilot->macros;
+    if (g_GameTexts) {
+        fmem_Free(g_GameTexts);
+        g_GameTexts = 0;
+    }
+    sprintf(g_9f1f82, g_9f1f62);
+    p = strtok(g_9f1f82, ".");
+    if (p)
+        sprintf(g_9f1f82, p);
+    t = GetText(g_MissionText, "TITLE", g_9f1f82);
+    if (*t) {
+        strncpy(g_9f1f82, *t, 0x3f);
+        p = strrchr(g_9f1f82, '\r');
+        if (p)
+            *p = 0;
+    }
+    e = 0;
+    p = strrchr(g_9f1f62, '.');
+    if (p) {
+        c = *p;
+        *p = 0;
+        e = text_Find(g_MissionText, "TITLE", g_9f1f62);
+        *p = c;
+    }
+    memset(g_Unknown9f1fe8, 0, 0x20);
+    if (!e) {
+        n = 0x1f;
+        p = g_9f1f62;
+    } else {
+        p = strchr(e->text, '\r');
+        if (!p || (n = p - e->text) > 0x1f)
+            n = 0x1f;
+        p = e->text;
+    }
+    strncpy(g_Unknown9f1fe8, p, n);
+    if (g_Pilot->unknown2434 == 0) {
+        g_9f2134 = 0;
+        g_9f212c = 2;
+    } else if (g_Pilot->unknown2434 == 1) {
+        g_9f2134 = 0;
+        g_9f212c = 3;
+    } else if (g_Pilot->unknown2434 == 2)
+        g_9f2134 = 1;
+    if (g_Pilot->unknown2438 == 0)
+        g_9f2168 = 6;
+    else if (g_Pilot->unknown2438 == 1)
+        g_9f2168 = 4;
+    g_9f2170 = g_Pilot->unknown2440;
+    if (g_Pilot->unknown2444)
+        g_9f216c = 1;
+    g_9f2174 = g_Pilot->unknown2454;
+    g_9f2178 = g_Pilot->unknown2458;
+    g_9f2180 = g_Pilot->unknown2460;
+    g_AirCfg5[0] = 1;
+    g_AirCfg5[1] = 1;
+    g_AirCfg5[2] = 1;
+    g_AirCfg5[3] = 1;
+    g_AirCfg5[4] = 1;
+    g_9f217c = g_Pilot->unknown23cc;
 }

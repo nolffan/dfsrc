@@ -704,7 +704,7 @@ struct HULLPLANE {
 // parts of their models (the line is clipped by their planes). 0 and the
 // hit in ray (+0x5c, +0x60, +0x64) when one blocks the line; else 1.
 // near: 42 bytes less than retail (the schedule of the loops).
-int RayObjects(OBJECT *objs, int n, HITRAY *ray)
+int RayObjectParts(OBJECT *objs, int n, HITRAY *ray)
 {
     int r = 1;
     int i, j, k, p;

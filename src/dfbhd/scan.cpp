@@ -32,7 +32,7 @@ int TerrainSight(VECTOR *a, VECTOR *b, int flags);            // 0x53fcd0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);        // 0x468cb0
 int IsRound(OBJECT *obj);                                    // 0x48e220
 int RayObjects(OBJECT *objs, int count, HITRAY *ray);         // 0x419ba0
-int RayObjects0(OBJECT *objs, int count, HITRAY *ray);        // 0x4194b0
+int RayObjectsNear(OBJECT *objs, int count, HITRAY *ray);        // 0x4194b0
 int RayWorld(HITRAY2 *ray, int flags);                        // 0x48f1f0
 int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0
 void LocalBearing(BEARING *b, MATRIX *m, PLACE *place);       // 0x4d3330
@@ -705,11 +705,11 @@ OBJECT *RayHit0(OBJECT *from, VECTOR *a, VECTOR *b)
     ray.from = from;
     hit = 0;
     len = ray.len;
-    if (RayObjects0(g_Objects2, g_NumObjects2, &ray) && ray.t < len) {
+    if (RayObjectsNear(g_Objects2, g_NumObjects2, &ray) && ray.t < len) {
         len = ray.t;
         hit = &g_Objects2[ray.index];
     }
-    if (RayObjects0(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < len)
+    if (RayObjectsNear(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < len)
         hit = &g_ObjectsB[ray.index];
     return hit;
 }

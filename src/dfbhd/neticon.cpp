@@ -1165,7 +1165,7 @@ BUTTON *AddButton(VIEWPORT *v, char *text, int x, int y, BUTTONFN click)
     g_CurButton->x1 = x;
     g_CurButton->y1 = y;
     x += g_ButtonLeft;
-    x += TextWidth(text, &g_GameFonts[3]);
+    x += TextWidth(text, &g_GameFonts[1]);
     y += (g_ButtonTextH + 2) * v->width / 800;
     g_CurButton->x2 = g_ButtonRight + x;
     g_CurButton->y2 = y;

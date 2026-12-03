@@ -446,6 +446,16 @@ linkage has no unwind state for its own `new` expressions either
   did not change the decision there, nor in `RemoveEmitter` (the
   thresholds of `Update` 0x54ff80 and of `Free` 0x553520 are the same).
 
+* (P1, W1) A float zero that retail adds from the stack (`movl $0` to a
+  slot, then `fadds` of the slot) is a `volatile float` local set to 0;
+  a plain `float` zero is folded (`SetCamera` 0x4181a0).
+* (P8, W1) A literal that Ghidra shows as `DAT_` can have another case
+  than the name of its use: read it with `exedump.py` (`"Menu"`, not
+  `"MENU"`, `hostgame_options` 0x4dd1b0). A shift of an option field that
+  retail does with `shr` wants an `unsigned` cast of the `int` field.
+* (P0, W1) An inline function of the source can make a `memcmp` of two
+  vectors a `repz cmpsl` loop that Ghidra shows as a `do`-`while` (the
+  task `_AITaskGoTo` that is changed in place, 0x40b8f0).
 * (P4) A `bool` function that returns the test of a `char` result as
   `if (f()) return true; return false;` gives `test al,al; setne al`;
   `return f() != 0;` gives `neg; sbb; neg` (`ApiRegister` 0x46a120).

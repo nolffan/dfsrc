@@ -73,7 +73,7 @@ void FreeShadowTarget2(void);
 void FreeTerrainTargets(void);
 void ClearRipples(void);
 void RunTriggers4(void);
-void Unknown4da7a0(void);
+void UpdatePilotStats(void);
 void ServerRestart(void);
 void FreeFont(GAMEFONT *font);                                   // 0x4f6b60
 void FreeModels(void);
@@ -637,7 +637,7 @@ void EndGame(void)
     g_Unknown9f20a0 = g_VideoMode;
     if (!g_Multiplayer && g_GameStats.winner == 1)
         g_Player9f2468 = g_Unknown9f3744;
-    Unknown4da7a0();
+    UpdatePilotStats();
     if (g_Replay)
         ServerRestart();
     FreeFont(&g_GameFonts[0]);
@@ -812,7 +812,7 @@ int GameLoop(void)
             g_Unknown9f20a0 = g_VideoMode;
             if (!g_Multiplayer && g_GameStats.winner == 1)
                 g_Player9f2468 = g_Unknown9f3744;
-            Unknown4da7a0();
+            UpdatePilotStats();
             ServerRestart();
             Unknown4b9460(1);
             return 0;

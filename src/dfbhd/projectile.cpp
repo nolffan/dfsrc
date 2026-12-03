@@ -43,7 +43,7 @@ void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgam
 int RayModels(OBJECT *objs, int count, HITRAY2 *ray, int flags); // 0x48f6c0 (rounds.cpp)
 VECTOR *RoundRicochet(VECTOR *out, OBJECT *obj, HITRAY2 *ray, OBJECT *model); // 0x48eed0 (rounds.cpp)
 void InitObject(OBJECT *obj);                                // 0x466ee0
-void Unknown415740(OBJECT *obj);                             // 0x415740 (items.cpp)
+void SetupObject(OBJECT *obj);                             // 0x415740 (items.cpp)
 void RideCarrier2(OBJECT *obj, int event, int arg);         // 0x46d010 (terrain.cpp)
 void MsgRound(int from, struct MSGROUND *msg);
 int EnemyInView(OBJECT *obj, int range, unsigned int fov);   // 0x43de50 (dlgitems.cpp)
@@ -972,7 +972,7 @@ rest:
                 obj->holder = 0;
                 if (obj->def) {
                     *o = *obj;
-                    Unknown415740(o);
+                    SetupObject(o);
                 }
                 obj->delay = 1;
                 OBJFIELD(obj, 0xd8) &= ~0x10000;
@@ -1060,7 +1060,7 @@ void MsgRound(int from, MSGROUND *m)
             r->holder = 0;
             if (r->def) {
                 *obj = *r;
-                Unknown415740(obj);
+                SetupObject(obj);
             }
             r->delay = 1;
             r->flags &= ~0x10000;
@@ -1086,7 +1086,7 @@ void MsgRound(int from, MSGROUND *m)
     } else
         obj->used = m->type;
     InitObject(obj);
-    Unknown415740(obj);
+    SetupObject(obj);
     obj->holder = 0;
     obj->carrier = holder;
     if (holder)
@@ -1390,7 +1390,7 @@ rest:
                 obj->holder = 0;
                 if (obj->def) {
                     *o = *obj;
-                    Unknown415740(o);
+                    SetupObject(o);
                 }
                 obj->delay = 1;
                 OBJFIELD(obj, 0xd8) &= ~0x10000;

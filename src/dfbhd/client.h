@@ -345,9 +345,13 @@ struct RAY {
     };
     struct OBJECT *fromholder;                  // +0x4c, from->holder
     struct OBJECT *toholder;                    // +0x50, to->holder
-    char unknown54[0x60 - 0x54];
+    int faceflags;                              // +0x54, the flags of the face that is hit
+    int facekind;                               // +0x58, its kind (MESHFACE+0x28)
+    int hit;                                    // +0x5c, a face is hit
     int t;                                      // +0x60, where the line is blocked
-    char unknown64[0x70 - 0x64];
+    int index;                                  // +0x64, the object that is hit
+    int part;                                   // +0x68, its part
+    char unknown6c[0x70 - 0x6c];
 };
 
 // The square root of an integer (fild, fsqrt, fistp). objtype.h has the

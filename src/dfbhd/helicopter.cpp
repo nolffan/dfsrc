@@ -765,6 +765,270 @@ extern "C++" int g_Snd_OCV_BAYCLOSED;                              // 0xa02044
 
 // near: retail adds and masks the two fields of the first branch in
 // memory; ours loads both, then stores both.
+// The save and the load of the state of an object (the fourth function of
+// its type; arty.cpp's OBJIO), and the player that sent it.
+struct HELIIO {
+    int unknown00;
+    int unknown04;
+    char *end;                                  // +0x08
+    char *p;                                    // +0x0c
+    OBJECT *obj;                                // +0x10
+    int op;                                     // +0x14, 1, 3: save; 2, 4: load
+    int kind;                                   // +0x18
+    struct SVRPLAYER *from;                     // +0x1c
+};
+
+// A value of the type t to the save (when it has space) and from the load.
+#define HIOPUT(io, t, v) { (io)->p += sizeof(t); if ((io)->p < (io)->end) ((t *)(io)->p)[-1] = (v); }
+#define HIOGET(io, t) ((io)->p += sizeof(t), ((t *)(io)->p)[-1])
+
+extern "C" {
+void LimitLoadout(OBJECT *obj);                              // 0x433040 (airweapons.cpp)
+int HeliIO(HELIIO *io);
+}
+extern "C++" struct SVRPLAYER *g_SendPlayer;                 // 0x9e479c
+extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
+extern "C++" OBJECT *g_Objects;                              // 0x715900
+
+// The place and the motion of a helicopter to the save (in a block that
+// declares unsigned a, b, c and PLACE pl).
+#define HELIPUTSTATE(io, obj) \
+    { \
+    if (g_9f3710) \
+        return -1; \
+    if (obj->flags & 4) \
+        return -1; \
+    MatrixToPlace(&pl, &OBJ_FIELD(obj, MATRIX, 0x88)); \
+    HIOPUT(io, int, pl.pos.x); \
+    HIOPUT(io, int, pl.pos.y); \
+    HIOPUT(io, int, pl.pos.z); \
+    HIOPUT(io, char, ((char *)&pl.angle.x)[3]); \
+    HIOPUT(io, char, ((char *)&pl.angle.y)[3]); \
+    HIOPUT(io, char, ((char *)&pl.angle.z)[3]); \
+    HIOPUT(io, int, OBJ_FIELD(obj, int, 0x6c)); \
+    HIOPUT(io, int, OBJ_FIELD(obj, int, 0x70)); \
+    HIOPUT(io, int, OBJ_FIELD(obj, int, 0x74)); \
+    HIOPUT(io, int, OBJ_FIELD(obj, int, 0x18c)); \
+    HIOPUT(io, int, OBJ_FIELD(obj, int, 0x1cc)); \
+    a = OBJ_FIELD(obj, unsigned int, 0x1e0); \
+    b = OBJ_FIELD(obj, unsigned int, 0x1e4); \
+    c = OBJ_FIELD(obj, unsigned int, 0x1e8); \
+    HIOPUT(io, short, (short)(a >> 16)); \
+    HIOPUT(io, short, (short)(b >> 16)); \
+    HIOPUT(io, short, (short)(c >> 16)); \
+    if (g_Replay) \
+        return 0; \
+    HIOPUT(io, short, g_96c770); \
+    g_96c770 = 0; \
+    return 0; \
+    }
+
+// A place from the load (3 ints and the high bytes of the angles); none:
+// skips it.
+#define HELIGETPLACE(io, pl) \
+    { \
+        if (pl) { \
+            (pl)->pos.x = HIOGET(io, int); \
+            (pl)->pos.y = HIOGET(io, int); \
+            (pl)->pos.z = HIOGET(io, int); \
+            (pl)->angle.x = HIOGET(io, char) << 24; \
+            (pl)->angle.y = HIOGET(io, char) << 24; \
+            (pl)->angle.z = HIOGET(io, char) << 24; \
+        } else \
+            (io)->p += 15; \
+    }
+
+// The place and the motion of a helicopter from the load; in a replay the
+// damage of the frame.
+inline int HeliGetState(HELIIO *io, OBJECT *obj)
+{
+    PLACE pl;
+    int m0, m1, m2, f, g;
+    unsigned short a;
+    short b;
+    unsigned short c;
+    short d;
+
+    HELIGETPLACE(io, &pl);
+    m0 = HIOGET(io, int);
+    m1 = HIOGET(io, int);
+    m2 = HIOGET(io, int);
+    f = HIOGET(io, int);
+    g = HIOGET(io, int);
+    a = HIOGET(io, unsigned short);
+    b = HIOGET(io, short);
+    c = HIOGET(io, unsigned short);
+    if (g_Replay)
+        d = HIOGET(io, short);
+    else
+        d = 0;
+    if (obj->flags & 4)
+        return 0;
+    if (g_9f3710)
+        return 0;
+    obj->flags &= ~2;
+    OBJ_FIELD(obj, PLACE, 0x1f4) = pl;
+    OBJ_FIELD(obj, int, 0x6c) = m0;
+    OBJ_FIELD(obj, int, 0x70) = m1;
+    OBJ_FIELD(obj, int, 0x74) = m2;
+    OBJ_FIELD(obj, int, 0x18c) = f;
+    OBJ_FIELD(obj, short, 0x1cc) = (short)g;
+    OBJ_FIELD(obj, short, 0x1ce) = (short)((unsigned int)g >> 16);
+    OBJ_FIELD(obj, unsigned int, 0x1e0) = (unsigned int)a << 16;
+    OBJ_FIELD(obj, int, 0x1e4) = b << 16;
+    OBJ_FIELD(obj, unsigned int, 0x1e8) = (unsigned int)c << 16;
+    if (!g_Replay)
+        return 0;
+    if (OBJ_FIELD(obj, int, 0xf8))
+        return 0;
+    obj->health -= d;
+    if (obj->health < 0)
+        obj->health = 0;
+    return 0;
+}
+
+// near: about 200 bytes short (the stores of io->p of the reads, the
+// shared blocks of the cases).
+// 0x437100 ("cmch"): the save (op 1, 3) and the load (op 2, 4) of the state
+// of a helicopter: kind 1 its target, 2 its rounds and bays, 3 its health
+// and +0x1ee, 11 and 12 (10 for op 3, 4) its place and motion. In a
+// replay the server sends a loaded state to the others.
+int HeliIO(HELIIO *io)
+{
+    OBJECT *obj = io->obj;
+    struct SVRPLAYER *from = io->from;
+    OBJECT *t;
+    int v;
+    short h, s;
+    unsigned int a, b, c;
+    PLACE pl;
+
+    switch (io->op) {
+    case 1:
+        switch (io->kind) {
+        case 1:
+        put1:
+            if (!obj->info || !(t = obj->info->target))
+                v = -1;
+            else
+                v = OBJINDEX(t);
+            HIOPUT(io, int, v);
+            return 0;
+        case 2:
+            HIOPUT(io, short, OBJ_FIELD(obj, short, 0x1d0));
+            if (io->end - io->p < 14)
+                return 0;
+            memcpy(io->p, (char *)obj + 0x1d2, 14);
+            io->p += 14;
+            return 0;
+        case 3:
+            HIOPUT(io, short, obj->health);
+            HIOPUT(io, short, OBJ_FIELD(obj, short, 0x1ee));
+            return 0;
+        case 11:
+        case 12:
+            HELIPUTSTATE(io, obj);
+        }
+        return 0;
+    case 2:
+        switch (io->kind) {
+        case 1:
+        get1:
+            v = HIOGET(io, int);
+            if (g_PlayerState.player != obj) {
+                if (v == -1)
+                    obj->info->target = 0;
+                else
+                    obj->info->target = &g_Objects[v];
+            }
+            if (!g_Replay || !from)
+                return 0;
+            g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1);
+            if (g_ServerMsg.len < 1)
+                return 0;
+            g_SendFlags = 0xe;
+            g_SendPlayer = from;
+            ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+            return 0;
+        case 2:
+            OBJ_FIELD(obj, short, 0x1d0) = HIOGET(io, short);
+        get2b:
+            if ((char *)obj + 0x1d2)
+                memcpy((char *)obj + 0x1d2, io->p, 14);
+            io->p += 14;
+            LimitLoadout(obj);
+            if (!g_Replay || !from)
+                return 0;
+            g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 2);
+            break;
+        case 3:
+            h = HIOGET(io, short);
+            s = HIOGET(io, short);
+            obj->health = h;
+            OBJ_FIELD(obj, short, 0x1ee) = s;
+            if (!g_Replay || !from)
+                return 0;
+            g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 3);
+            break;
+        case 11:
+        case 12:
+            return HeliGetState(io, obj);
+        default:
+            return 0;
+        }
+        break;
+    case 3:
+        switch (io->kind) {
+        case 1:
+            goto put1;
+        case 2:
+            HIOPUT(io, short, OBJ_FIELD(obj, short, 0x1d0));
+            if (io->end - io->p < 14)
+                return 0;
+            memcpy(io->p, (char *)obj + 0x1d2, 14);
+            io->p += 14;
+            return 0;
+        case 3:
+            HIOPUT(io, short, obj->health);
+            HIOPUT(io, short, OBJ_FIELD(obj, short, 0x1ee));
+            return 0;
+        case 10:
+            HELIPUTSTATE(io, obj);
+        }
+        return 0;
+    case 4:
+        switch (io->kind) {
+        case 1:
+            goto get1;
+        case 2:
+            OBJ_FIELD(obj, short, 0x1d0) = HIOGET(io, short);
+            goto get2b;
+        case 3:
+            h = HIOGET(io, short);
+            s = HIOGET(io, short);
+            obj->health = h;
+            OBJ_FIELD(obj, short, 0x1ee) = s;
+            if (!g_Replay || !from)
+                return 0;
+            g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 3);
+            break;
+        case 10:
+            return HeliGetState(io, obj);
+        default:
+            return 0;
+        }
+        break;
+    default:
+        return -1;
+    }
+    if (g_ServerMsg.len > 0) {
+        g_SendFlags = 1;
+        g_SendPlayer = from;
+        ServerSend(0x12, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
+    return 0;
+}
+
 // 0x437d30: moves the parts of a helicopter in a frame: the three parts
 // of the gear (gauges 0..2, flag 8: down), the doors of the bays (gauge
 // 3, flag 0x400: open), with their sounds and radio messages, and the

@@ -926,6 +926,186 @@ struct AUTOATTACKSAVE {
     INTS10 unknownb0;                           // +0xac
 };
 
+inline _AITaskGoTo::_AITaskGoTo(CAIBrain *b, VECTOR *p) : _AITask(b), pos(*p), state(0x24), radius(0x4000)
+{
+    g_ObjPaths[OBJINDEX(b->obj)].valid = 0;
+}
+
+extern "C" void Nothing(void);                               // 0x5382e0 (folded empty function)
+extern unsigned short g_PendingRoom;                         // 0x61f884 (below)
+
+// Sends the member b to node n: its task to go to n is changed (its path
+// is made again when the place changes), else it gets a new one.
+#define GOTONODE(b, n) \
+    { \
+        _AITask *t = (b)->task; \
+        if (t && !_stricmp(t->GetName(), "_AITaskGoTo")) { \
+            if (memcmp(&((_AITaskGoTo *)t)->pos, (n), sizeof(VECTOR))) \
+                g_ObjPaths[OBJINDEX(t->brain->obj)].valid = 0; \
+            ((_AITaskGoTo *)t)->pos = *(VECTOR *)(n); \
+        } else \
+            (b)->SetTask(new _AITaskGoTo((b), (VECTOR *)(n))); \
+        (b)->obj->flags |= 0x200000; \
+    }
+
+// near: the order of the blocks; the constructor of the guard task has
+// no loop of its (empty) array constructor here.
+// 0x40b8f0: the members attack the room of the leader: state 0 frees the
+// entry nodes (kind 6) of the room; states 3 and 4 send the members to
+// the two nearest entries (by the side that the leader faces), then on to
+// a free node near each, and make each member that is there guard it;
+// state 5 waits 7.5 seconds after the last member; state 6 ends the task.
+int _AITeamTaskAttackRoom::Update()
+{
+    OBJECT *lobj = team->Leader()->obj;
+    unsigned short ln = lobj->info->ainode;
+    int n = team->members.size();
+    unsigned char r;
+    TEAMNODES *tn;
+    int i;
+    int j;
+    int k;
+    int m;
+    AINODE *a;
+    AINODE *b;
+    int x, y;
+    int yaw;
+    int d0, d1;
+    int side;
+    unsigned short v;
+    unsigned int done;
+    unsigned int alive;
+    unsigned int bit;
+    unsigned short *np;
+    int *tp;
+    CAIBrain *br;
+    OBJECT *o;
+    AINODE *nd;
+    int dead;
+
+    if (!lobj)
+        return 2;
+    r = g_AINodes.data[ln].team;
+    if (r != room)
+        return (unknown48 < 5) + 1;
+    switch (unknown48) {
+    case 0:
+        unknown48 = 3;
+        ((void (*)(OBJECT *, int))Nothing)(lobj, g_AINodes.data[lobj->info->ainode].team);
+        tn = GetTeamNodes(g_AINodes.data[lobj->info->ainode].team);
+        if (tn->e.count < 2) {
+            unknown48 = 6;
+            return 1;
+        }
+        for (i = 0; i < tn->e.count; i++)
+            g_AINodes.data[tn->e.data[i]].flags &= 0x7f;
+        if ((lobj->flags & 1) && !(g_NodeVars[g_AINodes.data[ln].team].value & 0x10)) {
+            TeamEvent(team, g_PlayerState.player->info->brain, 1, 0, 0);
+            g_NodeVars[g_AINodes.data[ln].team].value |= 0x10;
+        }
+    default:
+        return 0;
+    case 3:
+    case 4:
+        done = 0;
+        alive = 0;
+        bit = 1;
+        if (!count) {
+            tn = GetTeamNodes(g_AINodes.data[ln].team);
+            SortNodes((VECTOR *)&g_AINodes.data[node], tn->e.data, tn->e.count);
+            a = &g_AINodes.data[tn->e.data[1]];
+            y = lobj->pos.y;
+            x = lobj->pos.x;
+            yaw = (unsigned int)lobj->yaw >> 24;
+            b = &g_AINodes.data[tn->e.data[0]];
+            d0 = ((unsigned int)(int)(atan2((double)(y - b->y), (double)(x - b->x)) * (2147483648.0 / 3.14159265358979)) >> 24) - yaw;
+            d1 = ((unsigned int)(int)(atan2((double)(y - a->y), (double)(x - a->x)) * (2147483648.0 / 3.14159265358979)) >> 24) - yaw;
+            side = abs(d1) <= abs(d0);
+            m = team->members.size();
+            for (i = 0; i < m; i++) {
+                if (!(i & 1)) {
+                    nodes.v[i] = ((unsigned short *)&unknown20)[i] = tn->e.data[1 - side];
+                    v = tn->e.data[1 - side];
+                } else {
+                    nodes.v[i] = ((unsigned short *)&unknown20)[i] = tn->e.data[side];
+                    v = tn->e.data[side];
+                }
+                g_AINodes.data[v].flags |= 0x80;
+                unknown50.v[i] = g_Frame;
+                unknown78.v[i] = 0;
+            }
+            count = 1;
+        }
+        if (n > 0) {
+            tp = unknown50.v;
+            np = nodes.v;
+            for (i = n; i; i--, np++, tp++, bit <<= 1) {
+                br = team->members[np - nodes.v];
+                o = br->obj;
+                if ((unsigned int)(tp[10] + tp[0]) > (unsigned int)g_Frame)
+                    continue;
+                dead = o->flags & 1;
+                if (!dead)
+                    alive |= bit;
+                if (unknown4c & bit) {
+                    done |= bit;
+                    if (!dead)
+                        br->SetTask(new _AITaskGuard(br, (VECTOR *)&g_AINodes.data[np[10]]));
+                    br->obj->flags &= ~0x200000;
+                    continue;
+                }
+                nd = &g_AINodes.data[*np];
+                if (DIST(o->pos.x - nd->x, o->pos.y - nd->y, o->pos.z - nd->z) > 0x20000) {
+                    if (!(o->flags & 1))
+                        GOTONODE(br, nd);
+                    continue;
+                }
+                tn = GetTeamNodes(g_AINodes.data[lobj->info->ainode].team);
+                SortNodes((VECTOR *)&g_AINodes.data[*np], tn->e.data, tn->e.count);
+                k = tn->e.count;
+                if (k > 3)
+                    k = 3;
+                for (j = 0; j < k; j++) {
+                    if (!(g_AINodes.data[tn->e.data[j]].flags & 0x80)) {
+                        v = tn->e.data[j];
+                        *np = v;
+                        g_AINodes.data[tn->e.data[j]].flags |= 0x80;
+                        if (!(o->flags & 1))
+                            GOTONODE(br, &g_AINodes.data[v]);
+                        break;
+                    }
+                }
+                if (j == k && !(o->flags & 1))
+                    unknown4c |= bit;
+            }
+            if (done != alive)
+                return 0;
+        }
+        unknown48 = 5;
+        for (i = 0; i < n; i++)
+            unknowna0.v[i] = g_Frame + 465.0;
+        return 0;
+    case 5:
+        for (i = 0; i < n; i++) {
+            if ((unsigned int)unknowna0.v[i] > (unsigned int)g_Frame)
+                return 0;
+            if (team->members[i]->obj->info->target) {
+                for (i = 0; i < n; i++)
+                    unknowna0.v[i] = g_Frame + 465.0;
+                return 0;
+            }
+        }
+        unknown48 = 6;
+        return 0;
+    case 6:
+        if ((lobj->flags & 1) && !(g_NodeVars[r].value & 0x10))
+            TeamEvent(team, 0, 2, 0, 0);
+        for (i = 0; i < n; i++)
+            team->members[i]->obj->flags &= ~0x200000;
+        return 1;
+    }
+}
+
 // 0x40c290: a line from each member to its node.
 void _AITeamTaskAttackRoom::Draw()
 {
@@ -1018,6 +1198,201 @@ const char *_AITeamTaskAutoAttackRoom::GetName()
 float _AITeamTaskAutoAttackRoom::Priority()
 {
     return 1.0f;
+}
+
+// near: the order of the blocks (as _AITeamTaskAttackRoom::Update).
+// 0x40c580 (0x40c9bd is a part of it): the members attack the room that
+// the leader entered: state 0 frees the entry nodes (kind 6); state 1 makes
+// the second member throw grenades at the grenade nodes (kind 8) while the
+// others follow him; state 2 waits for the throw, then guards for 5
+// seconds; states 3 and 4 send the members into the room as
+// _AITeamTaskAttackRoom does; state 5 waits; state 6 ends the task.
+int _AITeamTaskAutoAttackRoom::Update()
+{
+    OBJECT *lobj = team->Leader()->obj;
+    int n = team->members.size();
+    TEAMNODES *tn;
+    int i;
+    int j;
+    int k;
+    int m;
+    VECTOR *pts;
+    unsigned short v;
+    unsigned int done;
+    unsigned int alive;
+    unsigned int bit;
+    unsigned short *np;
+    int *tp;
+    CAIBrain *br;
+    OBJECT *o;
+    AINODE *nd;
+    int dead;
+    _AITask *t;
+
+    if (!lobj)
+        return 2;
+    switch (unknown58) {
+    case 0:
+        g_PendingRoom = 0xffff;
+        unknown58 = 1;
+        tn = GetTeamNodes(room);
+        if (tn->e.count < 2) {
+            unknown58 = 6;
+            return 1;
+        }
+        for (i = 0; i < tn->e.count; i++)
+            g_AINodes.data[tn->e.data[i]].flags &= 0x7f;
+        if (lobj->flags & 1)
+            TeamEvent(team, 0, 0x17, 0, 0);
+        team->SetUnknown2c(1);
+        team->SetUnknown24(0);
+    case 1:
+        brain = team->members[1];
+        if (!brain) {
+            unknown58 = 6;
+            return 1;
+        }
+        tn = GetTeamNodes(room);
+        if (tn->f.count < 1) {
+            unknown58 = 6;
+            return 1;
+        }
+        unknownb0.v[0] = 0;
+        pts = new VECTOR[tn->f.count];
+        for (i = 0; i < tn->f.count; i++) {
+            pts[i].x = g_AINodes.data[tn->f.data[i]].x;
+            pts[i].y = g_AINodes.data[tn->f.data[i]].y;
+            pts[i].z = g_AINodes.data[tn->f.data[i]].z;
+        }
+        brain->obj->info->flags |= 1;
+        pos.x = brain->obj->pos.x;
+        pos.y = brain->obj->pos.y;
+        pos.z = brain->obj->pos.z;
+        brain->obj->flags &= ~0x200000;
+        brain->ThrowGrenade(pts, tn->f.count, 0, 0);
+        brain->obj->flags |= 0x100000;
+        delete pts;
+        for (i = 0; i < n; i++) {
+            br = team->members[i];
+            if (i != 1 && !(br->obj->flags & 1))
+                br->SetTask(new _AITaskFollow(br, brain->obj, 0x10000, 0));
+        }
+        unknown58 = 2;
+        break;
+    case 2:
+        t = brain->task;
+        if (t && !_stricmp(t->GetName(), "_AITaskThrowGrenade"))
+            return 0;
+        if (!unknownb0.v[0]) {
+            brain->SetTask(new _AITaskGuard(brain, &pos));
+            unknownb0.v[0] = g_Frame + 0x136;
+            if (lobj->flags & 1) {
+                TeamEvent(team, brain, 0x18, 0, 0);
+                return 0;
+            }
+        } else if ((unsigned int)unknownb0.v[0] < (unsigned int)g_Frame) {
+            brain->obj->info->flags &= ~1;
+            brain->obj->flags &= ~0x100000;
+            brain->obj->flags |= 0x200000;
+            unknown58 = 3;
+            brain->ClearTask();
+            return 0;
+        }
+        break;
+    case 3:
+    case 4:
+        done = 0;
+        alive = 0;
+        bit = 1;
+        if (!count) {
+            if (lobj->flags & 1)
+                TeamEvent(team, g_PlayerState.player->info->brain, 0x19, 0, 0);
+            tn = GetTeamNodes(room);
+            SortNodes((VECTOR *)&g_AINodes.data[node], tn->e.data, tn->e.count);
+            m = team->members.size();
+            for (i = 0; i < m; i++) {
+                if (!(i & 1)) {
+                    nodes.v[i] = ((unsigned short *)&unknown30)[i] = tn->e.data[1];
+                    v = tn->e.data[1];
+                } else {
+                    nodes.v[i] = ((unsigned short *)&unknown30)[i] = tn->e.data[0];
+                    v = tn->e.data[0];
+                }
+                g_AINodes.data[v].flags |= 0x80;
+                unknown60.v[i] = g_Frame;
+                unknown88.v[i] = 0;
+            }
+            count = 1;
+        }
+        if (n > 0) {
+            tp = unknown60.v;
+            np = nodes.v;
+            for (i = n; i; i--, np++, tp++, bit <<= 1) {
+                br = team->members[np - nodes.v];
+                o = br->obj;
+                if ((unsigned int)(tp[10] + tp[0]) > (unsigned int)g_Frame)
+                    continue;
+                dead = o->flags & 1;
+                if (!dead)
+                    alive |= bit;
+                if (unknown5c & bit) {
+                    done |= bit;
+                    if (!dead)
+                        br->SetTask(new _AITaskGuard(br, (VECTOR *)&g_AINodes.data[np[10]]));
+                    br->obj->flags &= ~0x200000;
+                    continue;
+                }
+                nd = &g_AINodes.data[*np];
+                if (DIST(o->pos.x - nd->x, o->pos.y - nd->y, o->pos.z - nd->z) > 0x20000) {
+                    if (!(o->flags & 1))
+                        GOTONODE(br, nd);
+                    continue;
+                }
+                tn = GetTeamNodes(room);
+                SortNodes((VECTOR *)&g_AINodes.data[*np], tn->e.data, tn->e.count);
+                k = tn->e.count;
+                if (k > 3)
+                    k = 3;
+                for (j = 0; j < k; j++) {
+                    if (!(g_AINodes.data[tn->e.data[j]].flags & 0x80)) {
+                        v = tn->e.data[j];
+                        *np = v;
+                        g_AINodes.data[tn->e.data[j]].flags |= 0x80;
+                        if (!(o->flags & 1))
+                            GOTONODE(br, &g_AINodes.data[v]);
+                        break;
+                    }
+                }
+                if (j == k && !(o->flags & 1))
+                    unknown5c |= bit;
+            }
+            if (done != alive)
+                return 0;
+        }
+        unknown58 = 5;
+        for (i = 0; i < n; i++)
+            unknownb0.v[i] = g_Frame + 465.0;
+        return 0;
+    case 5:
+        for (i = 0; i < n; i++) {
+            if ((unsigned int)unknownb0.v[i] > (unsigned int)g_Frame)
+                return 0;
+            if (team->members[i]->obj->info->target) {
+                for (i = 0; i < n; i++)
+                    unknownb0.v[i] = g_Frame + 465.0;
+                return 0;
+            }
+        }
+        unknown58 = 6;
+        return 0;
+    case 6:
+        if (lobj->flags & 1)
+            TeamEvent(team, 0, 0x1a, 0, 0);
+        for (i = 0; i < n; i++)
+            team->members[i]->obj->flags &= ~0x200000;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x40d0d0

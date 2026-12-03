@@ -1416,6 +1416,171 @@ void Msg422360(int from, int a, int b)
     g_Score.Read((char *)a, b);
 }
 
+extern "C" {
+void SetNames(char *dst, char *names);                       // 0x4da470 (menus.cpp)
+int GetCammo(char id, char attr);                            // 0x418f20 (chardefs.cpp)
+int FindObjDef(int id);                                      // 0x466cc0
+void SetModelFns(void *model);                               // 0x414840 (animmap.c)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160
+void SlotsAmmo(WEAPON *slots, int *ammo, int a);             // 0x4c94b0
+int SetAmmo(int n, int cls, OBJECT *obj);                    // 0x4cd7e0
+int SetWeaponAmmo(WEAPON *w, OBJECT *obj, int n);            // 0x4cd390
+void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
+void SelectWeaponId(int a);                                  // 0x489570
+void SelectWeapon(WEAPON *w);                                // 0x487270
+}
+extern char g_96c774[];                                      // 0x96c774 (player.cpp), 60 WPNSLOT
+extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp)
+extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
+extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; here an int)
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
+
+extern "C" void MsgLoadout(int from, char *msg);
+
+// near: 4 bytes over; the address of the inner loop of the variants
+// and the first read (the registers).
+// 0x422380: the loadout of the player (message 87): the character, the
+// selected weapon, two more weapons, three weapons with their rounds.
+// The weapons and their variants go into the list of slots and into the
+// default loadout; then the player gets the model of the character and
+// the weapons.
+void MsgLoadout(int from, char *msg)
+{
+    int weapon = 0;
+    int len = 0;
+    int chr;
+    int sel;
+    int w1;
+    int w2;
+    int count;
+    int ammo[3];
+    int rounds[3];
+    char *p;
+    int i;
+    int j;
+    int n;
+    int k;
+    WEAPONDEF *def;
+    WPNSLOT *slot;
+    WPNSLOT *slots = (WPNSLOT *)g_96c774;
+    OBJDEF *odef;
+    WEAPON *w;
+    int idx;
+
+    p = msg;
+    chr = MSGREAD(p, char);
+    sel = MSGREAD(p, char);
+    w1 = MSGREAD(p, char);
+    w2 = MSGREAD(p, char);
+    for (i = 0; i < 3; i++)
+        ammo[i] = MSGREAD(p, char);
+    for (i = 0; i < 3; i++)
+        rounds[i] = MSGREAD(p, char);
+    MSGTRACE(p);
+    memset(g_96c774, 0, 0x960);
+    memset(g_DefLoadout[0], 0, 0x258);
+    strcpy(slots[0].name, "WPN_KNIFE");
+    slots[0].used = 1;
+    n = 1;
+    for (i = 0; i < 6; i++) {
+        switch (i) {
+        case 0:
+            weapon = sel;
+            break;
+        case 1:
+            weapon = w1;
+            break;
+        case 2:
+            weapon = w2;
+            break;
+        case 3:
+            weapon = ammo[0];
+            break;
+        case 4:
+            weapon = ammo[1];
+            break;
+        case 5:
+            weapon = ammo[2];
+            break;
+        }
+        if (weapon > 0) {
+            def = WeaponDef(weapon);
+            if (def) {
+                strncpy(slots[n].name, def->name, 0x20);
+                slots[n].used = 1;
+                count = *(int *)((char *)def + 0x290);
+                n++;
+                if (count) {
+                    count++;
+                    slot = &slots[n];
+                    for (j = 1; j < count; j++) {
+                        def = WeaponDef(weapon + j);
+                        if (def) {
+                            strncpy(slot->name, def->name, 0x20);
+                            slot->used = 1;
+                            n++;
+                            slot++;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (chr == 6 || chr == 10) {
+        memset(slots[n].name, 0, 0x20);
+        strcpy(slots[n].name, "WPN_MEDPACK");
+        slots[n].used = 1;
+        n++;
+    }
+    for (i = 0; i < n; i++) {
+        if (slots[i].used) {
+            k = strlen(slots[i].name) + 1;
+            memcpy(g_DefLoadout[0] + len, slots[i].name, k);
+            len += k;
+        }
+    }
+    SetNames(g_96c774, g_DefLoadout[0]);
+    if (!g_Replay)
+        memcpy(g_9f2f11, g_DefLoadout[0], 0x258);
+    if (!g_PlayerState.player)
+        return;
+    OBJF(g_PlayerState.player, int, 0x244) = chr;
+    if (!g_Replay)
+        *(int *)&g_9f2150 = chr;
+    idx = FindObjDef(GetCammo(OBJF(g_PlayerState.player, unsigned char, 0x244), 10));
+    odef = OBJDEFAT(idx);
+    g_PlayerState.player->def = odef;
+    g_PlayerState.player->used = idx;
+    g_PlayerState.player->model = odef->model;
+    g_PlayerState.player->unknown2c = DEFFIELD(odef, 0xc0);
+    OBJF(g_PlayerState.player, int, 0x30) = DEFFIELD(odef, 0xc4);
+    SetModelFns(odef->model);
+    SetModelFns((void *)DEFFIELD(odef, 0xc8));
+    ClearWeapons(g_PlayerState.weapons, g_PlayerState.player);
+    LoadWeaponSlots(g_PlayerState.weapons, g_PlayerState.player, slots);
+    SlotsAmmo(g_PlayerState.weapons, g_PlayerState.ammo, OBJF(g_PlayerState.player, int, 0x244));
+    for (i = 0; i < 3; i++) {
+        if (ammo[i] > 0) {
+            def = WeaponDef(ammo[i]);
+            if (def) {
+                SetAmmo(rounds[i], def->ammoclass, g_PlayerState.player);
+                w = g_PlayerState.weapons;
+                for (k = 0; k < 250; k++, w++)
+                    if (w->def == def)
+                        SetWeaponAmmo(w, g_PlayerState.player, rounds[i]);
+            }
+        }
+    }
+    memset(g_PlayerState.slotammo, 0, sizeof(g_PlayerState.slotammo));
+    ReloadWeapons(g_PlayerState.slotammo, g_PlayerState.weapons, g_PlayerState.player);
+    def = WeaponDef(sel);
+    if (def)
+        g_PlayerState.unknown14c = def->slot * 25 + def->index;
+    SelectWeaponId(g_PlayerState.unknown14c);
+    SelectWeapon(OBJF(g_PlayerState.player, WEAPON *, 0xdc));
+}
+
 // 0x4227c0: the objects in the message are removed, with their players.
 // near: retail computes end - p at each test; ours makes a counter of it
 // (MSGREADU and MSGTRACE do not change it).

@@ -64,7 +64,9 @@ int g_EulaLines;                                             // 0xa3557c
 int g_a35580;                                                // 0xa35580 (the next global is at 0xa35594)
 int g_a35594;                                                // 0xa35594
 char g_RecMaxPL[0x80];                                       // 0xa35598
-int g_a35618;                                                // 0xa35618, the most of the variable control (the next global is at 0xa35624)
+int g_a35618;                                                // 0xa35618, the most of the variable control
+char g_TeamLives[8];                                         // 0xa3561c
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
 char g_FFKills[0x20];                                        // 0xa35624
 SCROLLPRIM *g_a35644;                                        // 0xa35644
 char g_PlayerLimit[8];                                       // 0xa35648
@@ -821,6 +823,161 @@ void hostgame_inc_players(BUTTONPRIM *b, int state)
     }
 }
 
+extern "C" void hostgame_inc(BUTTONPRIM *b, int state);
+
+// 0x4dd1b0: the buttons of the game options of the host; the state is the
+// option (2 the time limit, 3 the score limit, 8 the team lives, 9 the
+// friendly kills, 16 the respawn time: PARAM1 is the step; 4..7, 10..12
+// switch a bit of mpattrib). The other states show all the values; then
+// the buttons of the score limit are disabled when the game type has none.
+void hostgame_inc(BUTTONPRIM *b, int state)
+{
+    BUTTONPRIM *c;
+    int v;
+
+    switch (state) {
+    case 2:
+        g_Options.time_limit += atoi(b->param1);
+        if (g_Options.time_limit < 0)
+            g_Options.time_limit = 100;
+        else if (g_Options.time_limit > 100)
+            g_Options.time_limit = 0;
+        if (!g_Options.time_limit)
+            strcpy(g_TimeLimit, *GetText(g_GameText, "Menu", "INFINITE"));
+        else
+            sprintf(g_TimeLimit, "%d", g_Options.time_limit);
+        return;
+    case 3:
+        if (!g_a35650)
+            return;
+        *g_a35650 += atoi(b->param1);
+        if (*g_a35650 > g_a35618)
+            *g_a35650 = g_a35654;
+        else if (*g_a35650 < g_a35654)
+            *g_a35650 = g_a35618;
+        sprintf(g_ScoreLimit, "%d", *g_a35650);
+        return;
+    case 4:
+        g_Options.mpattrib ^= 0x200;
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 9) & 1;
+        return;
+    case 5:
+        g_Options.mpattrib ^= 0x400;
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 10) & 1;
+        return;
+    case 6:
+        g_Options.mpattrib ^= 4;
+        b->unknown2ec = (g_Options.mpattrib & 4) == 4;
+        return;
+    case 7:
+        g_Options.mpattrib ^= 8;
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 3) & 1;
+        return;
+    case 8:
+        g_Options.max_team_lives += atoi(b->param1);
+        if (g_Options.max_team_lives < 1)
+            g_Options.max_team_lives = 1;
+        sprintf(g_TeamLives, "%d", g_Options.max_team_lives);
+        return;
+    case 9:
+        // RETAIL BUG: the text shows the time limit, not the friendly kills.
+        g_Options.numallowablefriendlykills += atoi(b->param1);
+        if (g_Options.numallowablefriendlykills < -1)
+            g_Options.numallowablefriendlykills = 50;
+        else if (g_Options.numallowablefriendlykills > 50)
+            g_Options.numallowablefriendlykills = -1;
+        if (g_Options.numallowablefriendlykills == -1)
+            strcpy(g_FFKills, *GetText(g_GameText, "Menu", "INFINITE"));
+        else
+            sprintf(g_FFKills, "%d", g_Options.time_limit);
+        return;
+    case 10:
+        g_Options.mpattrib ^= 1;
+        b->unknown2ec = ~g_Options.mpattrib & 1;
+        return;
+    case 11:
+        g_Options.mpattrib ^= 0x8000;
+        b->unknown2ec = (g_Options.mpattrib & 0x8000) == 0x8000;
+        return;
+    case 12:
+        g_Options.mpattrib ^= 0x10000;
+        b->unknown2ec = (g_Options.mpattrib & 0x10000) == 0x10000;
+        return;
+    case 16:
+        g_Options.timeout += atoi(b->param1);
+        if (g_Options.timeout < 0)
+            g_Options.timeout = 120;
+        else if (g_Options.timeout > 120)
+            g_Options.timeout = 0;
+        sprintf(g_RespawnTime, "%d", g_Options.timeout);
+        return;
+    default:
+        if (!g_Options.time_limit)
+            strcpy(g_TimeLimit, *GetText(g_GameText, "Menu", "INFINITE"));
+        else
+            sprintf(g_TimeLimit, "%d", g_Options.time_limit);
+        sprintf(g_RespawnTime, "%d", g_Options.timeout);
+        sprintf(g_TeamLives, "%d", g_Options.max_team_lives);
+        if (g_Options.numallowablefriendlykills == -1)
+            strcpy(g_FFKills, *GetText(g_GameText, "Menu", "INFINITE"));
+        else
+            sprintf(g_FFKills, "%d", g_Options.numallowablefriendlykills);
+        break;
+    }
+    switch (g_Options.mp_gametype) {
+    case 0:
+    case 1:
+    case 8:
+        v = g_Options.max_kills;
+        sprintf(g_ScoreLimit, "%d", v);
+        break;
+    case 3:
+    case 4:
+        v = g_Options.koth_limit;
+        sprintf(g_ScoreLimit, "%d", v);
+        break;
+    }
+    if (!g_a35650) {
+        sprintf(g_ScoreLimit, g_NoText);
+        button_Find("bMPScoreR")->state = 3;
+        button_Find("bMPScoreL")->state = 3;
+        button_Find("bHost_MaxScore")->state = 3;
+    } else {
+        c = button_Find("bMPScoreR");
+        if (c->state == 3)
+            c->state = 0;
+        c = button_Find("bMPScoreL");
+        if (c->state == 3)
+            c->state = 0;
+        c = button_Find("bHost_MaxScore");
+        if (c->state == 3)
+            c->state = 0;
+    }
+    switch (atoi(b->param1)) {
+    case 4:
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 9) & 1;
+        return;
+    case 5:
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 10) & 1;
+        return;
+    case 6:
+        b->unknown2ec = (g_Options.mpattrib & 4) == 4;
+        return;
+    case 7:
+        b->unknown2ec = (~(unsigned)g_Options.mpattrib >> 3) & 1;
+        return;
+    case 10:
+        b->unknown2ec = ~g_Options.mpattrib & 1;
+        return;
+    case 11:
+        b->unknown2ec = (g_Options.mpattrib & 0x8000) == 0x8000;
+        return;
+    case 12:
+        b->unknown2ec = (g_Options.mpattrib & 0x10000) == 0x10000;
+        return;
+    }
+}
+
 // 0x4dd830 (near: retail keeps the tab in ecx, we in eax; the test of the
 // game type is the other way): the buttons "hostgame_OptionTab": the four tabs of the options
 // of the host (PARAM1 is the step; the tab of the teams needs a game type,
@@ -1471,7 +1628,7 @@ void inithostgame(SCREENITEM *s)
     }
     g_a34840 = 0;
     g_a348d0 = -1;
-    g_NumSaves = Unknown4df180(mask);
+    g_NumSaves = ListMissions(mask);
     if (s) {
         p = g_Saves[g_a34840].text;
         for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {

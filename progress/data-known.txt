@@ -90,19 +90,6 @@ dfbhd.exe	retail	!Servername:
 dfbhd.exe	retail	!Uptime:
 dfbhd.exe	retail	!Win Condition:
 dfbhd.exe	retail	!meters
-dfbhd.exe	retail	# enemy kills: #%ld
-dfbhd.exe	retail	# flags captured: #%ld
-dfbhd.exe	retail	# flags saved: #%ld
-dfbhd.exe	retail	# friendly kills: #%ld
-dfbhd.exe	retail	# medic saves: #%ld
-dfbhd.exe	retail	# players in zone: #%ld
-dfbhd.exe	retail	# psp attempts: #%ld
-dfbhd.exe	retail	# psp takeovers: #%ld
-dfbhd.exe	retail	# revives: #%ld
-dfbhd.exe	retail	# secs in zone: #%ld
-dfbhd.exe	retail	# secs zone is occupied: #%ld
-dfbhd.exe	retail	# shots fired: #%ld
-dfbhd.exe	retail	# suicides: #%ld
 dfbhd.exe	retail	%s is missing parameter
 dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
@@ -166,8 +153,6 @@ dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:F
 dfbhd.exe	retail	:newarow1.tga
 dfbhd.exe	retail	<c80E0FF>%s:\r\n<cFFFFFF>
 dfbhd.exe	retail	<cFFFFFF>
-dfbhd.exe	retail	ACCESSORIES_WEP_DN
-dfbhd.exe	retail	ACCESSORIES_WEP_UP
 dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	AHZBACK
 dfbhd.exe	retail	AHZFRONT
@@ -185,7 +170,6 @@ dfbhd.exe	retail	Attached
 dfbhd.exe	retail	BACKUP_DIR
 dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	BRIEFING
 dfbhd.exe	retail	BadDist
 dfbhd.exe	retail	BadGroup
 dfbhd.exe	retail	BadMove
@@ -223,7 +207,6 @@ dfbhd.exe	retail	Cannot BAN the host player.
 dfbhd.exe	retail	Cannot UNBAN the host player.
 dfbhd.exe	retail	ChangeTeam
 dfbhd.exe	retail	Chapter Mark
-dfbhd.exe	retail	Check Divide Error: %i / %i
 dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	ClientNetIcon
 dfbhd.exe	retail	Concave
@@ -295,12 +278,6 @@ dfbhd.exe	retail	GPM RMatrix
 dfbhd.exe	retail	GPM RPSVerts
 dfbhd.exe	retail	GPM RVerts
 dfbhd.exe	retail	GPM VStream
-dfbhd.exe	retail	GRENADE1_DN
-dfbhd.exe	retail	GRENADE1_UP
-dfbhd.exe	retail	GRENADE2_DN
-dfbhd.exe	retail	GRENADE2_UP
-dfbhd.exe	retail	GRENADE3_DN
-dfbhd.exe	retail	GRENADE3_UP
 dfbhd.exe	retail	GROUND
 dfbhd.exe	retail	GROUND_COMBAT
 dfbhd.exe	retail	GROUND_DEAD
@@ -426,20 +403,7 @@ dfbhd.exe	retail	HUDWPC
 dfbhd.exe	retail	HUDWPDX
 dfbhd.exe	retail	HUDWPDY
 dfbhd.exe	retail	HUDWPNICON
-dfbhd.exe	retail	IMAGEFACE_F01
-dfbhd.exe	retail	IMAGEFACE_F02
-dfbhd.exe	retail	IMAGEFACE_F03
-dfbhd.exe	retail	IMAGEFACE_M01
-dfbhd.exe	retail	IMAGEFACE_M02
-dfbhd.exe	retail	IMAGEFACE_M03
-dfbhd.exe	retail	IMAGEFACE_M04
-dfbhd.exe	retail	IMAGEFACE_M05
-dfbhd.exe	retail	IMAGEFACE_M06
-dfbhd.exe	retail	IMAGEFACE_M07
-dfbhd.exe	retail	IMAGEFACE_M08
-dfbhd.exe	retail	IMAGEFACE_M09
 dfbhd.exe	retail	IMAGEFADE
-dfbhd.exe	retail	INFINITE
 dfbhd.exe	retail	IgnorFoilage
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
@@ -448,8 +412,6 @@ dfbhd.exe	retail	Imposter!!!: Player:%s
 dfbhd.exe	retail	Initialize returned NULL device...  (%8X)\n
 dfbhd.exe	retail	Interesting: Player:%s
 dfbhd.exe	retail	ItemDef Mod: Player:%s 
-dfbhd.exe	retail	LABEL_ACCESSORIES
-dfbhd.exe	retail	LABEL_GRENADE
 dfbhd.exe	retail	LETTERBOX
 dfbhd.exe	retail	LTGT_AD
 dfbhd.exe	retail	LTGT_COOP
@@ -507,7 +469,6 @@ dfbhd.exe	retail	Multilight workaround enabled\n
 dfbhd.exe	retail	Multipass workaround enabled\n
 dfbhd.exe	retail	NIGHT
 dfbhd.exe	retail	NO_ACTION
-dfbhd.exe	retail	NO_BRIEFING
 dfbhd.exe	retail	NO_CAP
 dfbhd.exe	retail	NULL dcb in AddRound, server state %i
 dfbhd.exe	retail	NULL ptr
@@ -531,7 +492,6 @@ dfbhd.exe	retail	NearTSSN
 dfbhd.exe	retail	NearTeam
 dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
-dfbhd.exe	retail	Neutral/Green
 dfbhd.exe	retail	Night
 dfbhd.exe	retail	NoCTool
 dfbhd.exe	retail	NoDItems
@@ -762,7 +722,6 @@ dfbhd.exe	retail	Stateplate
 dfbhd.exe	retail	StaticVB workaround enabled\n
 dfbhd.exe	retail	Stats%03ld.txt
 dfbhd.exe	retail	Supports: T&L:%s  HWVS:%s  HWPS:%s  PALSKIN:%s\n
-dfbhd.exe	retail	TARGET
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
@@ -770,25 +729,14 @@ dfbhd.exe	retail	TEXT_POINT
 dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
-dfbhd.exe	retail	TITLE
 dfbhd.exe	retail	TOPBLUE
 dfbhd.exe	retail	TOPNEUTRAL
 dfbhd.exe	retail	TOPRED
 dfbhd.exe	retail	TOPVIOLET
 dfbhd.exe	retail	TOPYELLOW
 dfbhd.exe	retail	TRAIN
-dfbhd.exe	retail	TXTWD_ACCESSORY
-dfbhd.exe	retail	TXTWD_GRENADE1COUNT
-dfbhd.exe	retail	TXTWD_GRENADE1LABEL
-dfbhd.exe	retail	TXTWD_GRENADE2COUNT
-dfbhd.exe	retail	TXTWD_GRENADE2LABEL
-dfbhd.exe	retail	TXTWD_GRENADE3COUNT
-dfbhd.exe	retail	TXTWD_GRENADE3LABEL
-dfbhd.exe	retail	TXTWD_PRIMARY
-dfbhd.exe	retail	TXTWD_SECONDARY
 dfbhd.exe	retail	Takeable
 dfbhd.exe	retail	Target
-dfbhd.exe	retail	Team: %s
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Terrain!!!: Player:%s
 dfbhd.exe	retail	Texsize workaround enabled\n
@@ -834,7 +782,6 @@ dfbhd.exe	retail	VENDOR_NVIDIA\n
 dfbhd.exe	retail	VENDOR_REAL3D\n
 dfbhd.exe	retail	VERSION %ld\r\n
 dfbhd.exe	retail	VOODOO3\n
-dfbhd.exe	retail	Violet
 dfbhd.exe	retail	WEAPON_FAST
 dfbhd.exe	retail	WEAPON_PITCHLOCKED
 dfbhd.exe	retail	WEAPON_PITCHLOCKED_MINUS45
@@ -844,7 +791,6 @@ dfbhd.exe	retail	Water!!!: Player:%s
 dfbhd.exe	retail	Weapon Table CRC: %x
 dfbhd.exe	retail	Windowed
 dfbhd.exe	retail	YELLOW
-dfbhd.exe	retail	Yellow
 dfbhd.exe	retail	accel_time
 dfbhd.exe	retail	addeweap
 dfbhd.exe	retail	addtime
@@ -871,9 +817,6 @@ dfbhd.exe	retail	attachtextid
 dfbhd.exe	retail	attack_anim
 dfbhd.exe	retail	attrib:
 dfbhd.exe	retail	aux_parts
-dfbhd.exe	retail	bHost_MaxScore
-dfbhd.exe	retail	bMPScoreL
-dfbhd.exe	retail	bMPScoreR
 dfbhd.exe	retail	bad allocation
 dfbhd.exe	retail	bad kill zone type
 dfbhd.exe	retail	banadeb
@@ -928,7 +871,6 @@ dfbhd.exe	retail	effects_table
 dfbhd.exe	retail	error
 dfbhd.exe	retail	error_hip
 dfbhd.exe	retail	error_up
-dfbhd.exe	retail	experience points: #%ld
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fgrenade
 dfbhd.exe	retail	fire_timer
@@ -982,8 +924,6 @@ dfbhd.exe	retail	impact_AI_damage
 dfbhd.exe	retail	impact_damage
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
-dfbhd.exe	retail	import IBrowse.dll ibrowse_GetCookieBufferData
-dfbhd.exe	retail	import IBrowse.dll ibrowse_GetCookieValue
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetMetaValue
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetTitle
 dfbhd.exe	retail	import IBrowse.dll ibrowse_InitEx2
@@ -1003,7 +943,6 @@ dfbhd.exe	retail	instantkillzone
 dfbhd.exe	retail	interrupt_sound_id
 dfbhd.exe	retail	interrupt_sound_id2
 dfbhd.exe	retail	invalid action
-dfbhd.exe	retail	item points: #%ld
 dfbhd.exe	retail	kz_AI_damage
 dfbhd.exe	retail	kz_damage
 dfbhd.exe	retail	kz_maxradius
@@ -1053,7 +992,6 @@ dfbhd.exe	retail	murk_rgb
 dfbhd.exe	retail	music
 dfbhd.exe	retail	muzzle1
 dfbhd.exe	retail	muzzle2
-dfbhd.exe	retail	name: "%s"
 dfbhd.exe	retail	need more space in table
 dfbhd.exe	retail	neticon1.tga
 dfbhd.exe	retail	newarow1.tga
@@ -1089,7 +1027,6 @@ dfbhd.exe	retail	person
 dfbhd.exe	retail	phrase_set
 dfbhd.exe	retail	pinedeb
 dfbhd.exe	retail	player
-dfbhd.exe	retail	player #: %ld
 dfbhd.exe	retail	player %s bad addround owner NPdcb: %i, addrounddcb: %i
 dfbhd.exe	retail	powerup.def
 dfbhd.exe	retail	powerupdef
@@ -1120,7 +1057,6 @@ dfbhd.exe	retail	radio_distance
 dfbhd.exe	retail	railroad
 dfbhd.exe	retail	random_size
 dfbhd.exe	retail	rank out of range, reset to zero
-dfbhd.exe	retail	rank: "%s"
 dfbhd.exe	retail	react_time
 dfbhd.exe	retail	redefining the effect
 dfbhd.exe	retail	render_function
@@ -1247,6 +1183,5 @@ dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crngp'F
-dfbhd.exe	ours	crngp'F
-dfbhd.exe	ours	rcrtp'F
+dfbhd.exe	ours	gdlb`zF
+dfbhd.exe	ours	hevc0tD

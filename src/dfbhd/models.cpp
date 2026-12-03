@@ -15,7 +15,7 @@ void FIdentity(D3DXMATRIX *m);                               // 0x55d650 (fixmat
 void DrawModels(int a, D3DXMATRIX *m);                       // 0x4ffb20 (render1.h)
 void SunFlare(int i, int *glare, int *dark);                 // 0x50f280
 int TerrainFn543330(int a, int b);                           // 0x543330 (tiles.cpp)
-int RayObjects(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
+int RayObjectParts(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0 (startup.h)
 void MatrixColumn0(MATRIX *m, VECTOR *v);                    // 0x560310 (fixmath.cpp)
 }
@@ -266,8 +266,8 @@ void DrawSun(void)
             end.z -= 0x20000;
         if (!MakeRay(&ray, &eye, &end, 0)) {
             ray.from = g_PlayerState.player;
-            if (RayObjects(g_Objects2, g_NumObjects2, &ray) && RayObjects(g_ObjectsB, g_NumObjectsB, &ray)
-                && RayObjects(g_Objects, g_NumObjects, &ray))
+            if (RayObjectParts(g_Objects2, g_NumObjects2, &ray) && RayObjectParts(g_ObjectsB, g_NumObjectsB, &ray)
+                && RayObjectParts(g_Objects, g_NumObjects, &ray))
                 g_SunBits |= 8;
         } else
             g_SunBits |= 8;
@@ -369,8 +369,8 @@ void DrawSunReflection(void)
             w.z -= 0x20000;
         if (!MakeRay(&ray, &eye, &w, 0)) {
             ray.from = g_PlayerState.player;
-            if (RayObjects(g_Objects2, g_NumObjects2, &ray) && RayObjects(g_ObjectsB, g_NumObjectsB, &ray)
-                && RayObjects(g_Objects, g_NumObjects, &ray))
+            if (RayObjectParts(g_Objects2, g_NumObjects2, &ray) && RayObjectParts(g_ObjectsB, g_NumObjectsB, &ray)
+                && RayObjectParts(g_Objects, g_NumObjects, &ray))
                 g_WaterBits |= 8;
         } else
             g_WaterBits |= 8;

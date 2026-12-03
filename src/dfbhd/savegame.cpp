@@ -127,7 +127,7 @@ SOUNDFILE *FindSoundSet(char *name, void *sets);             // 0x562a40
 int FindObjDef(int id);                                      // 0x466cc0
 void LoadItem(int item);                                     // 0x43d6a0
 int GetCammo(int character, int slot);                       // 0x418f20
-void Unknown415740(OBJECT *obj);                             // 0x415740
+void SetupObject(OBJECT *obj);                             // 0x415740
 int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260
 void SetModelFns(void *model);                             // 0x414840
 void PlacePlayer(struct PLAYERSLOT *p, int a);             // 0x4abc50
@@ -388,7 +388,7 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     OBJ_INT(o, 0x30) = OBJ_INT(def, 0xc4);
     o->deathtime = OBJ_INT(def, 0x170);
     NewObjInfo(o);
-    Unknown415740(o);
+    SetupObject(o);
     if (OBJ_CHAR(o->def, 0x9c)) {
         LoadAnimMap((char *)o->def + 0x9c, 0x2a5a8ead, 0);
         SetModelFns(o->def->model);

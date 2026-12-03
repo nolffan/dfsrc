@@ -97,7 +97,7 @@ int LoadAnimMap(char *name, int magic, struct ANIMOBJ **obj); // 0x413260 (animm
 void SetModelFns(void *model);                             // 0x414840
 void NewAnimObj(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                               // 0x441a80
-void Unknown415740(OBJECT *obj);                             // 0x415740
+void SetupObject(OBJECT *obj);                             // 0x415740
 
 void SetObjectDef(int *rec, OBJECT *obj);
 int WriteAmmoSection(HANDLE f, char *header);
@@ -857,7 +857,7 @@ void SetObjectDef(int *rec, OBJECT *obj)
             obj->func22c = FIELD(obj->def, 0x10c, OBJFN);
             obj->func224 = FIELD(obj->def, 0x12c, OBJFN);
             FIELD(obj, 0x228, OBJFN) = FIELD(obj->def, 0x130, OBJFN);
-            Unknown415740(obj);
+            SetupObject(obj);
             if (FIELD(obj->def, 0x11c, OBJFN))
                 ((void (*)(OBJECT *))FIELD(obj->def, 0x11c, OBJFN))(obj);
         }

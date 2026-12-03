@@ -50,6 +50,149 @@ int g_a78f10;                                                // 0xa78f10 (pilot.
 int g_a78f14;                                                // 0xa78f14, in a block of MisList.txt
 extern "C" int CountSaves(int slot, char *name);             // 0x4720e0 (mission.cpp)
 
+extern "C" {
+int HasExtension(char *name, char *ext);                     // 0x4c5e90 (tokfile.cpp)
+int ReadMapHeader(char *name, void *h);                      // 0x416b10 (items.cpp)
+int ReadPackMapHeader(char *name, void *h);                  // 0x416bb0 (items.cpp)
+}
+extern int g_NumPffs;                                        // 0x63b698 (main.cpp)
+
+// The fields of the header of a map file (items.cpp's MAPHEADER, 0x268
+// bytes) that the list of the missions reads.
+#define MAPHDR_NAME(h) ((h) + 0x004)
+#define MAPHDR_FLAGS(h) (*(unsigned int *)((h) + 0x088))
+#define MAPHDR_BRIEF(h) ((h) + 0x128)
+
+// near: 36 bytes over; the registers of the loop over the packs (retail
+// keeps the entry offset in edi and the record in ebx).
+// 0x4df180: the list of the missions (g_Saves) for the game types in mask:
+// the maps of the packs, then the maps (*.bms) of the disk. The title and
+// the briefing come from the text file of the map (<map>.bin), else from
+// the header of the map. Returns the count.
+int ListMissions(unsigned int mask)
+{
+    int n;
+    int i;
+    int off;
+    int j;
+    PFF *pff;
+    HANDLE h;
+    char *p;
+    STRINGPRIM *none;
+    TEXTENTRY *e;
+    SAVEGAME *s;
+    char hdr[0x268];
+    WIN32_FIND_DATA fd;
+
+    memset(g_Saves, 0, sizeof(g_Saves));
+    n = 0;
+    for (i = 0; i < g_NumPffs; i++) {
+        pff = file_GetPff(i);
+        if (!pff)
+            continue;
+        for (j = 0, s = &g_Saves[n], off = 0; j < (int)pff->hdr.count; j++, off += sizeof(PFFENTRY)) {
+            if (!HasExtension(((PFFENTRY *)((char *)pff->entries + off))->name, ".bms"))
+                continue;
+            ReadMapHeader(((PFFENTRY *)((char *)pff->entries + off))->name, hdr);
+            if (!(mask & MAPHDR_FLAGS(hdr)))
+                continue;
+            strncpy(s->name, ((PFFENTRY *)((char *)pff->entries + off))->name, 0x104);
+            s->valid = 0;
+            strcpy(s->desc, s->name);
+            SetExtension(s->desc, "bin");
+            if (pff_Exists(s->desc, pff))
+                s->image = text_Load(s->desc, 0x2000);
+            if (s->image) {
+                e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                if (e && e->text) {
+                    strcpy(s->text, e->text);
+                } else {
+                    p = strchr(s->desc, '.');
+                    if (p)
+                        *p = 0;
+                    s->text[0] = 0;
+                }
+                e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                if (e && e->text) {
+                    s->brief2 = e->text;
+                } else {
+                    none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                    if (none && none->text)
+                        s->brief2 = none->text;
+                }
+            } else {
+                if (MAPHDR_NAME(hdr)[0]) {
+                    strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                } else {
+                    p = strchr(s->desc, '.');
+                    if (p)
+                        *p = 0;
+                    s->text[0] = 0;
+                }
+                none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                if (none && none->text)
+                    s->brief2 = none->text;
+            }
+            n++;
+            s++;
+        }
+    }
+    h = FindFirstFile("*.bms", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        s = &g_Saves[n];
+        do {
+            ReadPackMapHeader(fd.cFileName, hdr);
+            if (mask & MAPHDR_FLAGS(hdr)) {
+                strncpy(s->name, fd.cFileName, 0x104);
+                s->valid = 1;
+                strcpy(s->desc, s->name);
+                SetExtension(s->desc, "bin");
+                if (file_Exists(s->desc))
+                    s->image = text_Load(s->desc, 0x2000);
+                if (s->image) {
+                    e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                    if (e && e->text) {
+                        strcpy(s->text, e->text);
+                    } else {
+                        p = strchr(s->desc, '.');
+                        if (p)
+                            *p = 0;
+                        s->text[0] = 0;
+                    }
+                    e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                    if (e && e->text) {
+                        s->brief2 = e->text;
+                    } else {
+                        none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                        if (none && none->text)
+                            s->brief2 = none->text;
+                    }
+                } else {
+                    if (MAPHDR_NAME(hdr)[0]) {
+                        strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                    } else {
+                        p = strchr(s->desc, '.');
+                        if (p)
+                            *p = 0;
+                        s->text[0] = 0;
+                    }
+                    if (MAPHDR_BRIEF(hdr)[0]) {
+                        strncpy(s->brief, MAPHDR_BRIEF(hdr), 0xff);
+                    } else {
+                        none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                        if (none && none->text)
+                            s->brief2 = none->text;
+                    }
+                }
+                n++;
+                s++;
+            }
+        } while (FindNextFile(h, &fd));
+        FindClose(h);
+    }
+    return n;
+}
+
 // 0x4df630 (near: registers, the scroll bar in edx, not eax): the names of
 // the weapons of the multiplayer host in the
 // texts "t<button><n>" of the visible lines of the scroll bar.

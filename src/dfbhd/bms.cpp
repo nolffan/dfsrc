@@ -105,7 +105,7 @@ int Unknown474330(void *ray, int *scale, int a, int part, void *hit, int *flags,
 void EwepAttach(OBJECT *obj, OBJECT *vehicle);            // 0x4d4a60 (arty.cpp)
 void PlaceOnCarrier(OBJECT *obj, OBJECT *vehicle);            // 0x45c100 (explode.cpp)
 void *FindPlayer(OBJECT *obj);                               // 0x4b1650 (units.cpp)
-void Unknown415740(OBJECT *obj);                             // 0x415740
+void SetupObject(OBJECT *obj);                             // 0x415740
 int AddShadow(OBJECT *obj, int kind);                        // 0x534c20 (shadow.cpp)
 int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
 void HealObject(OBJECT *obj);                                // 0x441b30 (dlgitems.cpp)
@@ -132,7 +132,7 @@ char *MenuText(char *section, char *key);                    // 0x4b4e50 (gamelo
 int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480 (weapon.cpp)
 int GetSlotAmmo(int slot, OBJECT *obj);                      // 0x4cd3b0 (weapon.cpp)
 int MakeRay(HITRAY *ray, VECTOR *a, VECTOR *b, int h);       // 0x468cb0
-int RayObjects(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
+int RayObjectParts(OBJECT *list, int n, HITRAY *ray);         // 0x4684a0
 int TerrainRay(VECTOR *a, VECTOR *dir, int len);             // 0x543320 (tiles.cpp)
 void FlagTouch(OBJECT *obj, OBJECT *item);
 int ReturnFlag(OBJECT *obj);                                 // 0x43e3d0 (dlgitems.cpp)
@@ -1168,19 +1168,19 @@ void ThrownMove(OBJECT *obj)
         obj->pos.z = GroundHeight(obj->pos.x, obj->pos.y) + 0x400;
         return;
     }
-    if (!RayObjects(g_Objects2, g_NumObjects2, &ray) && ray.t < t) {
+    if (!RayObjectParts(g_Objects2, g_NumObjects2, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;
         o = &g_Objects2[ray.index];
     }
-    if (!RayObjects(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < t) {
+    if (!RayObjectParts(g_ObjectsB, g_NumObjectsB, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;
         o = &g_ObjectsB[ray.index];
     }
-    if (!RayObjects(g_Objects, g_NumObjects, &ray) && ray.t < t) {
+    if (!RayObjectParts(g_Objects, g_NumObjects, &ray) && ray.t < t) {
         t = ray.t;
         best = ray;
         hit = 1;
@@ -2665,7 +2665,7 @@ void PlayerInit(OBJECT *obj, int event, int arg)
     FIELD(obj, 0x100, int) &= ~0x60;
     if (g_Replay)
         FindPlayer(obj);
-    Unknown415740(obj);
+    SetupObject(obj);
     if (g_PlayerState.player == obj) {
         FIELD(&g_PlayerState, 0x190, int) = 0;
         FIELD(&g_PlayerState, 0x1a0, int) = 0;

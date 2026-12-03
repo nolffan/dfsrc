@@ -48,12 +48,12 @@ int g_95b7e0;                                                // 0x95b7e0
 // is followed by its count. The functions that have no name yet are
 // UnknownXXXXXX.
 extern "C" {
-void Unknown434170(void);                                    // 0x434170 (airweapons.cpp)
-void Unknown434830(void);                                    // 0x434830 (airweapons.cpp)
+void DrawHeli(void);                                    // 0x434170 (airweapons.cpp)
+void DrawAIHeli(void);                                    // 0x434830 (airweapons.cpp)
 void HeliEvent(void);                                    // 0x4338c0 (airweapons.cpp)
 void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
-void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
+void HeliIO(void);                                    // 0x437100 (helicopter.cpp)
 int VehicleIO(struct OBJIO *io);                             // 0x44bab0 (flares.cpp)
 void Unknown455050(void);                                    // 0x455050 (explode.cpp)
 void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
@@ -125,16 +125,16 @@ int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos); 
 #define AFN(f) ((ACTIONHANDLER)(f))
 
 MODELFNS g_ItemModelFns[] = {                                // 0x63b190
-    { 'cmch', MDRAW(Unknown434170), MDRAW(HeliGauges), MMAT(HeliMatrix) },
+    { 'cmch', MDRAW(DrawHeli), MDRAW(HeliGauges), MMAT(HeliMatrix) },
     { 'chel', MDRAW(DrawHelicopter), MDRAW(VehicleLight), MMAT(GenericMatrices) },
     { 'cveh', MDRAW(DrawVehicle), MDRAW(ObjectLight2), MMAT(GenericMatrices) },
     { 'cpln', MDRAW(DrawTurretVehicle), MDRAW(TurretLight), MMAT(GenericMatrices) },
     { 'tgrp', MDRAW(DrawSway), MDRAW(dplay_Nop), MMAT(ObjectMatrices) },
-    { 'aicm', MDRAW(Unknown434830), MDRAW(VehicleGauges), MMAT(HeliMatrix) },
+    { 'aicm', MDRAW(DrawAIHeli), MDRAW(VehicleGauges), MMAT(HeliMatrix) },
 };
 
 OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
-    { "cmch", { OFN(HeliEvent), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
+    { "cmch", { OFN(HeliEvent), OFN(HeliInit), OFN(HeliAim), OFN(HeliIO) } },
     { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(VehicleIO) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
     { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
