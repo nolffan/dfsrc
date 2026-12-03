@@ -1618,6 +1618,13 @@ int g_9e0600;                                                // 0x9e0600, kind 0
 int g_9e0604;                                                // 0x9e0604, kind 0x17d2
 int g_9e0608;                                                // 0x9e0608, kind 0x17d3
 int g_9e060c;                                                // 0x9e060c, kind 0x17cf
+// The cheats that the server finds (serverstat.cpp).
+int g_9e0610;                                                // 0x9e0610, the bad CRCs of the maps
+int g_9e0614;                                                // 0x9e0614, the bad weapons
+int g_9e0618;                                                // 0x9e0618, the bad clip sizes
+int g_9e061c;                                                // 0x9e061c, the killings
+int g_9e0620;                                                // 0x9e0620, the dead too long
+int g_9e0624[8];                                             // 0x9e0624
 
 extern OBJECT *g_PathObjects;                                // 0x71590c
 extern int g_NumPathObjects;                                 // 0x70ddd8

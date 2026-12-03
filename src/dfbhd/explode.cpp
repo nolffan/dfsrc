@@ -71,7 +71,8 @@ struct DEATHFX {
 
 extern DEATHFX g_DeathFx[];                                  // 0x626b58
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0
-extern int g_9e4798;                                         // 0x9e4798
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+#define g_9e4798 g_SendFlags
 extern int g_b5bb94;                                         // 0xb5bb94
 extern int g_b5bba8;                                         // 0xb5bba8
 extern int g_b5bbac;                                         // 0xb5bbac

@@ -127,7 +127,16 @@ struct SAVECOUNT {
     char unknown02[2];
 };
 
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+// A field of g_Stats (0x9eaa30, a GAMESTATS of srvgame.cpp: 0x84 bytes).
+// VC6 reads the bits as those of a field of a global (the full structure),
+// not through a pointer.
+struct GAMESTATS {
+    int unknown00[0x7c / 4];
+    SAVECOUNT savecount;                        // +0x7c (0x9eaaac)
+    int unknown80;
+};
+extern GAMESTATS g_Stats;                                    // 0x9eaa30
+#define g_SaveCount (g_Stats.savecount)                      // 0x9eaaac
 
 // An icon of the score and of the map (0x24 bytes; the last has id -1).
 struct SCOREICON {

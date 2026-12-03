@@ -145,7 +145,10 @@ extern int g_Replay;                                         // 0x9f2190
 extern OBJECT *g_Player;                                     // 0x96c290
 extern int g_9f25a4;                                         // 0x9f25a4
 extern char g_PlayerName2[];                                 // 0x9f1f62
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+// A field of g_Stats (0x9eaa30, a GAMESTATS of srvgame.cpp: 0x84 bytes).
+struct GAMESTATS;
+extern GAMESTATS g_Stats;                                    // 0x9eaa30
+#define g_SaveCount (*(SAVECOUNT *)((char *)&g_Stats + 0x7c)) // 0x9eaaac
 extern int g_GameState;                                      // 0x9f3704
 extern char g_LoadName[0x20];                                // 0x7f5a30
 extern int g_7fab10;                                         // 0x7fab10

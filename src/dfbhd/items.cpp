@@ -527,7 +527,7 @@ struct SAVECOUNT {
 };
 
 extern GAMESTATS g_Stats;                                    // 0x9eaa30
-extern SAVECOUNT g_SaveCount;                                // 0x9eaaac
+#define g_SaveCount (*(SAVECOUNT *)((char *)&g_Stats + 0x7c)) // 0x9eaaac, a field of g_Stats
 
 // near: retail adds the first two terms as two loaded values (faddp), and
 // takes `used` with xor edx,edx; mov dl,ch.

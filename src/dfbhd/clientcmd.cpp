@@ -35,7 +35,8 @@ extern int g_DirtyLevel;                                     // 0x9f221c
 extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE, 1: POST
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_9f3704;                                         // 0x9f3704
-extern void *g_BanList;                                      // 0x9ed5d4
+struct BANLIST;
+extern BANLIST *g_BanList;                                   // 0x9ed5d4
 extern int g_7fab10;                                         // 0x7fab10
 
 // Writes the text s (an empty text if s is 0) into the size bytes of buf.

@@ -259,7 +259,8 @@ extern char g_SessionName[];                                 // 0x9f2008
 extern char g_Unknown9f1f62[];                               // 0x9f1f62
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern int g_Unknowna34390;                                  // 0xa34390
-extern int g_Unknown9ed5dc;                                  // 0x9ed5dc
+extern int g_9ed5dc;                                         // 0x9ed5dc (serverstat.cpp)
+#define g_Unknown9ed5dc g_9ed5dc
 extern int g_7c7274;                                         // 0x7c7274 (client.cpp)
 #define g_Unknown7c7274 g_7c7274
 // The data and the length of g_Msg (0x71e0b8, a MSGBUF of client.h).
@@ -384,7 +385,8 @@ extern int g_7c7254;                                         // 0x7c7254 (client
 #define g_Unknown7c7254 g_7c7254
 extern int g_Poof;                                           // 0x7c724c (client.cpp)
 #define g_Unknown7c724c g_Poof
-extern int g_Unknown9ed5e8;                                  // 0x9ed5e8
+extern int g_9ed5e8;                                         // 0x9ed5e8 (serverstat.cpp)
+#define g_Unknown9ed5e8 g_9ed5e8
 extern int g_ShotNumber;                                     // 0x9ed6d8
 extern int g_Unknown63fc38;                                  // 0x63fc38
 extern char g_NoText[];                                      // 0x71e014

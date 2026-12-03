@@ -21,8 +21,15 @@ PUNT g_Punts[256];                                           // 0x9e4bb8
 
 extern EVENTREC g_EventRecs[256];                            // 0x9dae20
 extern int g_NumEventRecs;                                   // 0x9dda20
-extern void *g_9ed5fc;                                       // 0x9ed5fc, a SORTLIST (srvgame.cpp)
-extern int g_9ed5e8;                                         // 0x9ed5e8
+char g_LogText[0x204];                                       // 0x9ea80c (the size: up to 0x9eaa10)
+char g_9ed318[0x20];                                         // 0x9ed318, the tag of the game (snapshot.cpp)
+struct BANLIST *g_BanList;                                   // 0x9ed5d4 (srvgame.cpp)
+int g_9ed5d8;                                                // 0x9ed5d8
+int g_9ed5dc;                                                // 0x9ed5dc
+int g_9ed5e8;                                                // 0x9ed5e8
+int g_PuntLog;                                               // 0x9ed5f4
+void *g_9ed5fc;                                              // 0x9ed5fc, a SORTLIST (srvgame.cpp)
+SERVER *g_Server;                                            // 0x9ed600
 
 extern "C" {
 SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
