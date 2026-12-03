@@ -15,7 +15,8 @@ void SunFlare(int i, int *glare, int *dark);                 // 0x50f280
 
 extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
 #define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
-extern int g_WeatherFade;                                    // 0xb5bb70
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_WeatherFade (g_CtrlRegs[31])                      // 0xb5bb70
 extern int g_9f36dc;                                         // 0x9f36dc
 extern int g_9f36e0;                                         // 0x9f36e0
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
@@ -179,7 +180,7 @@ struct SPLASH {
 SPLASH g_Splashes[256];                                      // 0xc4ef90
 #define g_EyeAngle (*(VECTOR *)(g_Camera + 0x10))           // 0x715940
 #define g_ViewFMatrix (*(D3DXMATRIX *)(g_Camera + 0xfc))     // 0x715a2c
-extern unsigned int g_WeatherSeed;                           // 0x64c1a4
+unsigned int g_WeatherSeed = 0xa55b1eed;                     // 0x64c1a4 (.data)
 
 extern "C" {
 void FPlaceMatrixEx(D3DXMATRIX *m, PLACE *place, int scale); // 0x55dcd0 (fixmath.cpp)

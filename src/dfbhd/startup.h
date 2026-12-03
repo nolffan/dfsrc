@@ -262,7 +262,8 @@ extern int g_CamHeight;                                       // 0x7f2e10
 extern int g_9f2134;                                         // 0x9f2134 (not rotor.cpp's g_CamMode)
 extern char g_9f1f62[];                                      // 0x9f1f62
 extern int g_7fab10;                                         // 0x7fab10
-extern int g_FlickerRand;                                    // 0xb5bb18
+extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
+#define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
 extern int g_FlickerRand2;                                   // 0xb5bb1c
 extern unsigned int g_b5bbc0;                                // 0xb5bbc0
 extern unsigned int g_b5bbc4;                                // 0xb5bbc4
