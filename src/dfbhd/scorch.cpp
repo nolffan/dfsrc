@@ -10,6 +10,7 @@
 #include <d3dx8math.h>
 #include "render.h"
 #include "render1.h"
+#include "game.h"
 
 extern "C" {
 // nlib.h (P12) gives mem_InitHeap three parameters; the game gives four.
@@ -39,10 +40,12 @@ struct SCORCHTEX {
 
 // A scar on an object (0x40 bytes, 0x400 at 0xdf4820).
 struct SCAR {
-    char unknown00[0x24];
+    VECTOR n;                                   // +0x00, the normal of the face
+    VECTOR u;                                   // +0x0c, the axes of the mark (16.16)
+    VECTOR v;                                   // +0x18
     VECTOR pos;                                 // +0x24
     int radius;                                 // +0x30
-    int used;                                   // +0x34
+    SCORCHTEX *tex;                             // +0x34, 0: free
     OBJECT *obj;                                // +0x38
     unsigned char onobj;                        // +0x3c, not 0: drawn with obj
     char unknown3d[0x40 - 0x3d];
@@ -61,7 +64,8 @@ struct SCARVTX {
 // Each of the eight slots is a level of detail of the model.
 struct SCARBLOCK {
     SCORCHTEX *tex;                             // +0x00
-    char unknown04[0x18 - 0x04];
+    VECTOR pos;                                 // +0x04, the user point of a broken glass
+    char unknown10[0x18 - 0x10];
     int nfaces[8];                              // +0x18
     int nverts[8];                              // +0x38
     short *faces[8];                            // +0x58, three indices a face
@@ -119,6 +123,102 @@ SCORCHTEX g_ScorchTex[] = {                                  // 0x64d6d8
     { "atgls5b.tga", 0, 0, 0x40000 },
     { "atgls6a.tga", 0, 0, 0x40000 },
     { "" }
+};
+
+
+// A kind of glass or of scar: the textures first..last of g_ScorchTex and
+// the size (16.16). Retail bug: the search of a kind stops at -1, but the
+// table ends with 0.
+struct GLASSKIND {
+    int kind;                                   // +0x00
+    int first;                                  // +0x04
+    int last;                                   // +0x08
+    int size;                                   // +0x0c
+};
+
+// An effect of broken glass and the chance of it (0..1).
+struct GLASSEFFECT {
+    char name[0x20];                            // +0x00
+    float hit;                                  // +0x20, the chance on a hit
+    float blast;                                // +0x24, on a blast
+};
+
+// A part of a model that is glass (0xc0 bytes): the name of the part, of
+// the user point at its middle and of the model; the effects when it
+// breaks, its kind (GLASSKIND) and its half size (16.16).
+struct GLASSPART {
+    char part[0x10];                            // +0x00
+    char point[0x10];                           // +0x10
+    char model[0x10];                           // +0x20
+    char effects[4][0x20];                      // +0x30
+    int kind;                                   // +0xb0
+    int size;                                   // +0xb4
+    int atpoint;                                // +0xb8, the effect at the user point (else at the hit)
+    int breaks;                                 // +0xbc, 1: it breaks (BreakGlass), 0: a scar
+};
+
+GLASSKIND g_GlassKinds[] = {                                 // 0x64da08
+    { 1, 0, 3, 0x2000 },
+    { 2, 4, 4, 0x20000 },
+    { 3, 5, 8, 0x3cccc },
+    { 4, 9, 10, 0x29999 },
+    { 7, 11, 12, 0x79999 },
+    { 8, 13, 14, 0x33333 },
+    { 9, 15, 16, 0x23333 },
+    { 10, 17, 18, 0x46666 },
+    { 11, 19, 20, 0x140000 },
+    { 12, 21, 22, 0xccccc },
+    { 13, 23, 23, 0xb3333 },
+    { 14, 17, 18, 0x4b851 },
+    { 15, 24, 25, 0x10cccc },
+    { 16, 24, 25, 0xe147a },
+    { 17, 26, 26, 0x40000 },
+    { 0 },
+};
+GLASSEFFECT g_GlassEffects[] = {                             // 0x64db08
+    { "Effect_BldGlassExp", 1.0f, 0.33f },
+    { "Effect_BldPaperExp", 0.1f, 0.05f },
+    { "Effect_BldFireExp", 0.2f, 0.05f },
+    { "Effect_BldDustExp", 0.33f, 0.1f },
+    { "" },
+};
+GLASSPART g_GlassParts[] = {                                 // 0x64dbd0
+    { "GLASS1", "GLASS", "eurhr2", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 3, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS", "eurhr2a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 3, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS", "eurhr2b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 3, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr1", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr1b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr1c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr3", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr3b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS02", "eurhr3c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 4, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm2a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm2a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 14, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm2a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 16, 0x40000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm2b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm2b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 14, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm2b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 15, 0x40000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm2c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm2c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 14, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm2c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 15, 0x40000, 1, 1 },
+    { "GLASS1", "GLASS1", "ctrblda", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 7, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS2", "ctrblda", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 8, 0x10000, 1, 1 },
+    { "GLASS1", "GLASS1", "ctrbldb", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 7, 0x20000, 1, 1 },
+    { "GLASS2", "GLASS2", "ctrbldb", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 8, 0x10000, 1, 1 },
+    { "GLASS1", "GLASS01", "airtowr1", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 13, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm1a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm1a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 10, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm1a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 11, 0x80000, 1, 1 },
+    { "GLASS4", "GLASS4", "atrm1a", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 12, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm1b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm1b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 10, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm1b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 11, 0x80000, 1, 1 },
+    { "GLASS4", "GLASS4", "atrm1b", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 12, 0x20000, 1, 1 },
+    { "GLASS1", "GLASS1", "atrm1c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 9, 0x8000, 1, 1 },
+    { "GLASS2", "GLASS2", "atrm1c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 10, 0x10000, 1, 1 },
+    { "GLASS3", "GLASS3", "atrm1c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 11, 0x80000, 1, 1 },
+    { "GLASS4", "GLASS4", "atrm1c", { "Effect_BldGlassExp", "Effect_BldPaperExp", "Effect_BldFireExp", "Effect_BldDustExp" }, 12, 0x20000, 1, 1 },
+    { "" },
 };
 
 // 0x527050
@@ -191,6 +291,420 @@ float NormalizeVec(D3DXVECTOR3 *out, D3DXVECTOR3 *v)
     return len;
 }
 
+extern "C" {
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260 (game.h)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+void TransformDir(MATRIX *m, VECTOR *in, VECTOR *out);       // 0x560240 (game.h)
+EFFECT *SpawnParticle(PARTICLE *particle, int flags);        // 0x55bf40 (dialog.h)
+int BreakGlass(OBJECT *obj, int part, int x, int y, int z, int kind, int a); // 0x529a00
+}
+
+// The kind of glass k: the texture (a random one of first..last).
+inline SCORCHTEX *GlassTex(unsigned char k)
+{
+    GLASSKIND *g;
+    int n;
+
+    for (g = g_GlassKinds; g->kind != -1; g++) {
+        if (g->kind == k) {
+            n = g->last - g->first;
+            if (n <= 0)
+                return &g_ScorchTex[g->first];
+            return &g_ScorchTex[rand() % (n + 1) + g->first];
+        }
+    }
+    return 0;
+}
+
+// The size of the kind k (16.16).
+inline int GlassSize(unsigned char k)
+{
+    GLASSKIND *g;
+
+    for (g = g_GlassKinds; g->kind != -1; g++) {
+        if (g->kind == k)
+            return g->size;
+    }
+    return 0x10000;
+}
+
+// The glass part name of the model.
+inline GLASSPART *FindGlass(char *name, MODEL *model)
+{
+    GLASSPART *g;
+
+    for (g = g_GlassParts; g->part[0]; g++) {
+        if (!_stricmp(g->part, name) && !_stricmp(g->model, (char *)model + 8))
+            return g;
+    }
+    return 0;
+}
+
+// The effect name of the broken glass, by its chance on a hit.
+inline void GlassEffect(PARTICLE *p, char *name)
+{
+    GLASSEFFECT *e;
+
+    if (name) {
+        if (!*name)
+            return;
+        for (e = g_GlassEffects; e->name[0]; e++) {
+            if (!_stricmp(e->name, name)) {
+                srand(rand());
+                if (rand() % 100 > (int)(e->hit * 100.0f))
+                    return;
+                break;
+            }
+        }
+    }
+    if (*name) {
+        p->name = name;
+        p->particle = 0;
+        SpawnParticle(p, 0);
+    }
+}
+
+// The same on a blast.
+inline void GlassBlastEffect(PARTICLE *p, char *name)
+{
+    GLASSEFFECT *e;
+
+    if (name) {
+        if (!*name)
+            return;
+        for (e = g_GlassEffects; e->name[0]; e++) {
+            if (!_stricmp(e->name, name)) {
+                srand(rand());
+                if (rand() % 100 > (int)(e->blast * 100.0f))
+                    return;
+                break;
+            }
+        }
+    }
+    if (*name) {
+        p->name = name;
+        p->particle = 0;
+        SpawnParticle(p, 0);
+    }
+}
+
+// 0x527240: a hit at (x, y, z) on the part name of the glass of obj: each
+// user point of the glass that is near the hit breaks (BreakGlass) or
+// gets a scar, with the effects of the glass. Returns the points hit.
+// near: retail has an epilogue for each early return.
+int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind)
+{
+    MATRIX m;
+    PARTICLE p;
+    int i;
+    VECTOR v;
+    MODEL *model;
+    GLASSPART *g;
+    USERPOINT *pt;
+    int n;
+    int r;
+
+    if (!obj || !obj->def)
+        return 0;
+    if (obj->def->flags & 0x10000000)
+        return 0;
+    if (!(obj->flags & 8) || !(model = (MODEL *)obj->unknown2c))
+        model = obj->model;
+    if (!model)
+        return 0;
+    g = FindGlass(name, model);
+    if (!g)
+        return 0;
+    if (!GlassTex((unsigned char)kind))
+        return 0;
+    if (!GlassTex((unsigned char)g->kind))
+        return 0;
+    GlassSize((unsigned char)g->kind);
+    memset(&p, 0, sizeof(p));
+    pt = *(USERPOINT **)((char *)model + 0xb4);
+    n = 0;
+    if (obj->unknown12c)
+        PlaceMatrixEx(&m, &obj->place, obj->unknown12c);
+    else if (obj->def->unknown184)
+        PlaceMatrixEx(&m, &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(&m, &obj->place);
+    for (i = 0; i < *(int *)((char *)model + 0xb0); i++, pt++) {
+        if (_stricmp(pt->name, g->point))
+            continue;
+        v = pt->pos;
+        TransformPoint(&m, &v, &p.pos);
+        r = g->size;
+        if (x < p.pos.x - r || x > r + p.pos.x || y < p.pos.y - r || y > r + p.pos.y
+            || z < p.pos.z - r || z > r + p.pos.z)
+            continue;
+        n++;
+        if (!g->atpoint) {
+            p.pos.x = x;
+            p.pos.y = y;
+            p.pos.z = z;
+        }
+        if (g->breaks) {
+            if (!BreakGlass(obj, part, p.pos.x, p.pos.y, p.pos.z, g->kind, 0))
+                continue;
+        } else {
+            AddScar(obj, part, p.pos.x, p.pos.y, p.pos.z, g->kind, 1);
+        }
+        v = *(VECTOR *)((char *)pt + 0xc);
+        TransformDir(&m, &v, &v);
+        p.dir = v;
+        p.type = 2;
+        GlassEffect(&p, g->effects[0]);
+        GlassEffect(&p, g->effects[1]);
+        GlassEffect(&p, g->effects[2]);
+        GlassEffect(&p, g->effects[3]);
+    }
+    return n;
+}
+
+// 0x527850: a blast at pos with the radius r on the glass name of obj (a
+// static object): each user point of the glass in the radius that is not
+// broken yet breaks or gets a scar, with the effects of the glass.
+// near: the registers.
+void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name)
+{
+    PARTICLE p;
+    VECTOR c;
+    D3DXVECTOR3 a;
+    D3DXVECTOR3 b;
+    D3DXVECTOR3 d;
+    VECTOR v;
+    int i;
+    MODEL *model;
+    GLASSPART *g;
+    USERPOINT *pt;
+    SCARLIST *list;
+    SCARBLOCK *blk;
+
+    if (!obj || obj->def->category != 5)
+        return;
+    memset(&p, 0, sizeof(p));
+    if (!(obj->flags & 8) || !(model = (MODEL *)obj->unknown2c))
+        model = obj->model;
+    if (!model)
+        return;
+    g = FindGlass(name, model);
+    if (!g)
+        return;
+    if (!GlassTex((unsigned char)g->kind))
+        return;
+    memset(&p, 0, sizeof(p));
+    pt = *(USERPOINT **)((char *)model + 0xb4);
+    UpdateObjMatrix(obj);
+    for (i = 0; i < *(int *)((char *)model + 0xb0); i++, pt++) {
+        if (_stricmp(pt->name, g->point))
+            continue;
+        v = pt->pos;
+        TransformPoint(OBJMATRIX(obj), &v, &v);
+        list = OBJSCARS(obj);
+        if (list) {
+            for (blk = list->first; blk; blk = blk->next) {
+                if (blk->pos.x == v.x && blk->pos.y == v.y && blk->pos.z == v.z)
+                    break;
+            }
+            if (blk)
+                continue;
+        }
+        c = v;
+        a.x = pos->x * (1.0f / 65536.0f);
+        a.y = pos->y * (1.0f / 65536.0f);
+        a.z = pos->z * (1.0f / 65536.0f);
+        b.x = v.x * (1.0f / 65536.0f);
+        b.y = v.y * (1.0f / 65536.0f);
+        b.z = v.z * (1.0f / 65536.0f);
+        d = a - b;
+        if ((int)(D3DXVec3Length(&d) * 65536.0f) > r)
+            continue;
+        if (!g->atpoint)
+            c = *pos;
+        if (g->breaks) {
+            if (!BreakGlass(obj, 0, c.x, c.y, c.z, g->kind, 0))
+                continue;
+        } else {
+            AddScar(obj, 0, c.x, c.y, c.z, g->kind, 1);
+        }
+        v = *(VECTOR *)((char *)pt + 0xc);
+        TransformDir(OBJMATRIX(obj), &v, &v);
+        p.pos = c;
+        p.dir = v;
+        p.type = 2;
+        GlassBlastEffect(&p, g->effects[0]);
+        GlassBlastEffect(&p, g->effects[1]);
+        GlassBlastEffect(&p, g->effects[2]);
+        GlassBlastEffect(&p, g->effects[3]);
+    }
+}
+
+#pragma warning(disable: 4035)
+// The dot product (16.16) of a and b with a 64-bit sum.
+inline int ScarDot(VECTOR *a, VECTOR *b)
+{
+    __asm {
+        mov esi, a
+        mov edi, b
+        mov eax, [esi]
+        imul dword ptr [edi]
+        mov ebx, eax
+        mov eax, [esi+4]
+        mov ecx, edx
+        imul dword ptr [edi+4]
+        add ebx, eax
+        mov eax, [esi+8]
+        adc ecx, edx
+        imul dword ptr [edi+8]
+        add eax, ebx
+        adc edx, ecx
+        shrd eax, edx, 16
+    }
+}
+#pragma warning(default: 4035)
+
+extern "C" {
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+void Cross(VECTOR *out, VECTOR *a, VECTOR *b);               // 0x55e8b0 (fixmath.cpp)
+}
+extern int g_NumObjects2;                                    // 0x683f14
+
+// 0x527e10: a scar of the kind kind at (x, y, z) on the face of obj that
+// the hit hit (+0x7c: the part of the mesh, +0x80: the face); rnd turns
+// it at random. The scars are used in a ring.
+// near: the registers.
+void AddScar(OBJECT *obj, int hit, int x, int y, int z, int kind, int rnd)
+{
+    MODEL *model;
+    MATRIX *m;
+    MESH *mesh;
+    MESHPART *mp;
+    char *f;
+    MESHVERT *nv;
+    int idx;
+    int face;
+    VECTOR n;
+    int ax, ay, az;
+    double fx;
+    double len;
+    VECTOR t;
+    VECTOR u, v;
+    int sn, cs;
+
+    if (!kind)
+        return;
+    if (obj < g_Objects2 || obj >= &g_Objects2[g_NumObjects2] || !obj->def)
+        return;
+    if (z <= g_Sky.water)
+        return;
+    if (!(obj->flags & 8) || !(model = (MODEL *)obj->unknown2c)) {
+        model = obj->model;
+        if (!model)
+            return;
+    }
+    if (!model->mesh || !model->set || !model->matrix)
+        return;
+    m = model->matrix(model->mesh, obj, 0);
+    idx = *(int *)((char *)hit + 0x7c);
+    if (idx < 0 || idx >= model->mesh->numparts)
+        return;
+    m += idx;
+    if (!m)
+        return;
+    mp = &model->mesh->parts[idx];
+    if (!mp)
+        return;
+    face = *(int *)((char *)hit + 0x80);
+    if (face < 0 || face >= mp->numfaces)
+        return;
+    f = (char *)&mp->faces[face];
+    if (!f)
+        return;
+    if (*(int *)(f + 0x24) & 0x400)
+        return;
+    nv = &(*(MESHVERT **)((char *)mp + 0x18))[*(short *)(f + 6)];
+    if (!nv)
+        return;
+    n.x = nv->x << 2;
+    n.y = nv->y << 2;
+    n.z = nv->z << 2;
+    TransformDir(m, &n, &n);
+    g_ScarList->n.x = n.x;
+    g_ScarList->n.y = n.y;
+    g_ScarList->n.z = n.z;
+    ax = abs(n.x);
+    ay = abs(n.y);
+    az = abs(n.z);
+    if (ax > ay && ax > az) {
+        if (ay > az) {
+            g_ScarList->u.x = n.y;
+            g_ScarList->u.y = -n.x;
+            g_ScarList->u.z = 0;
+        } else {
+            g_ScarList->u.x = n.z;
+            g_ScarList->u.y = 0;
+            g_ScarList->u.z = -n.x;
+        }
+    } else if (ay > ax && ay > az) {
+        if (ax > az) {
+            g_ScarList->u.x = -n.y;
+            g_ScarList->u.y = n.x;
+            g_ScarList->u.z = 0;
+        } else {
+            g_ScarList->u.x = 0;
+            g_ScarList->u.y = n.z;
+            g_ScarList->u.z = -n.y;
+        }
+    } else if (ax > ay) {
+        g_ScarList->u.x = -n.z;
+        g_ScarList->u.y = 0;
+        g_ScarList->u.z = n.x;
+    } else {
+        g_ScarList->u.x = 0;
+        g_ScarList->u.y = -n.z;
+        g_ScarList->u.z = n.y;
+    }
+    fx = g_ScarList->u.x;
+    len = sqrt(fx * fx + (double)g_ScarList->u.y * g_ScarList->u.y + (double)g_ScarList->u.z * g_ScarList->u.z);
+    if (len != 0.0) {
+        len = 65536.0 / len;
+        g_ScarList->u.x = (int)(fx * len);
+        g_ScarList->u.y = (int)(g_ScarList->u.y * len);
+        g_ScarList->u.z = (int)(g_ScarList->u.z * len);
+    }
+    Cross(&g_ScarList->v, &g_ScarList->n, &g_ScarList->u);
+    Cross(&t, &g_ScarList->v, &g_ScarList->u);
+    if (ScarDot(&t, &g_ScarList->n) < 0) {
+        g_ScarList->u.x = -g_ScarList->u.x;
+        g_ScarList->u.y = -g_ScarList->u.y;
+        g_ScarList->u.z = -g_ScarList->u.z;
+    }
+    if (rnd)
+        SinCos2(rand() << 16, &sn, &cs);
+    else
+        SinCos2(0, &sn, &cs);
+    u = g_ScarList->u;
+    v = g_ScarList->v;
+    g_ScarList->u.x = FixedMul22(cs, u.x) - FixedMul22(sn, v.x);
+    g_ScarList->u.y = FixedMul22(cs, u.y) - FixedMul22(sn, v.y);
+    g_ScarList->u.z = FixedMul22(cs, u.z) - FixedMul22(sn, v.z);
+    g_ScarList->v.x = FixedMul22(sn, u.x) + FixedMul22(cs, v.x);
+    g_ScarList->v.y = FixedMul22(sn, u.y) + FixedMul22(cs, v.y);
+    g_ScarList->v.z = FixedMul22(sn, u.z) + FixedMul22(cs, v.z);
+    g_ScarList->pos.x = x;
+    g_ScarList->pos.y = y;
+    g_ScarList->pos.z = z;
+    g_ScarList->obj = obj;
+    g_ScarList->onobj = obj->def->category == 5;
+    g_ScarList->tex = GlassTex((unsigned char)kind);
+    if (!g_ScarList->tex)
+        return;
+    g_ScarList->radius = GlassSize((unsigned char)kind);
+    if (++g_ScarList >= &g_Scars[0x400])
+        g_ScarList = g_Scars;
+}
+
 // 0x5283d0: a hit on the object makes a crack in its glass or a scar.
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
 {
@@ -230,7 +744,7 @@ void FindVisibleScars(void)
     g_NumVisScars = 0;
     s = g_Scars;
     for (n = 0x400; n; n--, s++) {
-        if (!s->used || !s->obj)
+        if (!s->tex || !s->obj)
             continue;
         r = s->radius;
         if (abs(s->pos.x - cam.x) > r + range)
@@ -262,6 +776,126 @@ void FindVisibleScars(void)
     }
 }
 
+// A vertex of a scorch mark (0x18 bytes, the format 0x142).
+struct SCORCHVTX {
+    D3DXVECTOR3 pos;                            // +0x00
+    DWORD color;                                // +0x0c
+    float u, v;                                 // +0x10
+};
+
+// 0x528660: draws the visible scars (g_VisScars) that are not on an
+// object: a quad each, the scars of one material in one batch.
+// near: the registers and the slots of the temporaries.
+void DrawVisibleScars(void)
+{
+    IDirect3DDevice8 *dev;
+    D3DXMATRIX m;
+    int full;
+    int left;
+    GMaterial *mat;
+    int i;
+    SCAR **ps;
+    SCAR *s;
+    unsigned vcount, icount, vstart, istart;
+    SCORCHVTX *vdata;
+    short *idata;
+    int nv, ni;
+    int base;
+    D3DXVECTOR3 p, da, db;
+    VECTOR a, b;
+
+    dev = Ghw_GetDevice();
+    if (!g_NumVisScars)
+        return;
+    SetObjectLight();
+    Ghw_SetBlendMode(0);
+    D3DXMatrixIdentity(&m);
+    dev->SetTransform(D3DTS_WORLD, &m);
+    dev->SetVertexShader(0x142);
+    dev->SetStreamSource(0, g_ScorchVB.m_pVB, 0x18);
+    dev->SetIndices(g_ScorchIB.m_pIB, 0);
+    left = g_NumVisScars;
+    while (left) {
+        ni = 0;
+        nv = 0;
+        if (g_ScorchVB.LockAll(&vcount, &vstart, (void **)&vdata)) {
+            g_ScorchVB.Unlock();
+            return;
+        }
+        if (g_ScorchIB.LockAll(&icount, &istart, (void **)&idata)) {
+            g_ScorchVB.Unlock();
+            return;
+        }
+        mat = 0;
+        base = vstart;
+        for (i = 0, ps = g_VisScars; i < g_NumVisScars; i++, ps++) {
+            s = *ps;
+            if (!s)
+                continue;
+            if (s->tex->mat != mat) {
+                if (mat)
+                    continue;
+                mat = s->tex->mat;
+            }
+            if (vcount < 4 || icount < 6) {
+                full = 1;
+                break;
+            }
+            VecToD3D((D3DVECTOR *)&p, &s->pos);
+            a.x = FixedMul(s->u.x, s->radius);
+            a.y = FixedMul(s->u.y, s->radius);
+            a.z = FixedMul(s->u.z, s->radius);
+            b.x = FixedMul(s->v.x, s->radius);
+            b.y = FixedMul(s->v.y, s->radius);
+            b.z = FixedMul(s->v.z, s->radius);
+            VecToD3D((D3DVECTOR *)&da, &a);
+            VecToD3D((D3DVECTOR *)&db, &b);
+            vdata[0].pos = p - da - db;
+            vdata[0].color = 0xff7f7f7f;
+            vdata[0].u = 0.0f;
+            vdata[0].v = 0.0f;
+            vdata[1].pos = da + p - db;
+            vdata[1].color = 0xff7f7f7f;
+            vdata[1].u = 1.0f;
+            vdata[1].v = 0.0f;
+            vdata[2].pos = p - da + db;
+            vdata[2].color = 0xff7f7f7f;
+            vdata[2].u = 0.0f;
+            vdata[2].v = 1.0f;
+            vdata[3].pos = da + p + db;
+            vdata[3].color = 0xff7f7f7f;
+            vdata[3].u = 1.0f;
+            vdata[3].v = 1.0f;
+            *idata++ = base;
+            *idata++ = base + 1;
+            *idata++ = base + 2;
+            *idata++ = base + 1;
+            *idata++ = base + 3;
+            *idata++ = base + 2;
+            vdata += 4;
+            nv += 4;
+            ni += 6;
+            vcount -= 4;
+            icount -= 6;
+            base += 4;
+            *ps = 0;
+            left--;
+        }
+        if (full) {
+            g_ScorchIB.Unlock(icount + ni);
+            g_ScorchVB.Unlock(vcount + nv);
+            full = 0;
+        } else {
+            g_ScorchIB.Unlock(ni);
+            g_ScorchVB.Unlock(nv);
+        }
+        if (nv) {
+            Ghw_SelectMaterial(mat, 0x10100000);
+            dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, vstart, nv, istart, (unsigned)ni / 3);
+        }
+    }
+}
+
 // 0x528be0: removes the scars of the object; returns their number.
 int RemoveObjectScars(OBJECT *obj)
 {
@@ -286,29 +920,6 @@ struct SCARVERT {
     float nx, ny, nz;                           // +0x0c
 };
 
-#pragma warning(disable: 4035)
-// The dot product (16.16) of a and b with a 64-bit sum.
-inline int ScarDot(VECTOR *a, VECTOR *b)
-{
-    __asm {
-        mov esi, a
-        mov edi, b
-        mov eax, [esi]
-        imul dword ptr [edi]
-        mov ebx, eax
-        mov eax, [esi+4]
-        mov ecx, edx
-        imul dword ptr [edi+4]
-        add ebx, eax
-        mov eax, [esi+8]
-        adc ecx, edx
-        imul dword ptr [edi+8]
-        add eax, ebx
-        adc edx, ecx
-        shrd eax, edx, 16
-    }
-}
-#pragma warning(default: 4035)
 
 // 0x528c20: the triangle a, b, c (moved by m) can touch the cube of the
 // half size r around p, and its mean normal faces the direction n.

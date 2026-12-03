@@ -480,10 +480,13 @@ void ResetScorch(void);                                      // 0x527190
 void DiscardScorchBuffers(void);                             // 0x5271d0
 float NormalizeVec(D3DXVECTOR3 *out, D3DXVECTOR3 *v);        // 0x5271f0
 int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind); // 0x527240
+void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name); // 0x527850
 void AddScar(OBJECT *obj, int part, int x, int y, int z, int a, int b); // 0x527e10
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind); // 0x5283d0
+void DrawVisibleScars(void);                                 // 0x528660
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0
 void FreeObjectScars(OBJECT *obj);                           // 0x528e50
+int BreakGlass(OBJECT *obj, int part, int x, int y, int z, int kind, int a); // 0x529a00
 void DrawObjectScars(OBJECT *obj, int lod);                  // 0x52a510
 
 // shaders.cpp

@@ -201,7 +201,6 @@ void SetSeaView(int a, int forced);                          // 0x542f70 (tiles.
 void DrawRainSplashes(void);                                    // 0x50f5a0 (models.cpp)
 extern "C++" void DrawSunReflection(void);                                // 0x50ee90 (models.cpp)
 extern "C++" void DrawSun(void);                                          // 0x50eb00 (models.cpp)
-void Unknown528660(void);                                    // 0x528660 (scorch.cpp)
 MODEL *ObjectModel(OBJECT *obj);                             // 0x43dd30 (dlgitems.cpp)
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit); // 0x4c3fa0 (scan.cpp)
 // 0x715930: the camera (client.h's VIEW, 0x194 bytes). It is not in the
@@ -1678,7 +1677,7 @@ void DrawWorld(RCAMERA *cam, int a)
     if (!(g_9f371c & 8) || g_ddd2bc)
         SetSeaView(1, g_ddd2bc);
     if (!(g_DebugFlags & 0x80000))
-        Unknown528660();
+        DrawVisibleScars();
     DrawParticles();
     FlushObjects();
     if (g_Sky.water)
