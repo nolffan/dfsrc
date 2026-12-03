@@ -218,7 +218,7 @@ extern short g_7c7238;                                       // 0x7c7238
 extern int g_ReplayLevelOn;                                  // 0x9f2194
 extern int g_Replay;                                         // 0x9f2190
 extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
-extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 extern int g_7c7298;                                         // 0x7c7298
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8                                         // 0x9f2190
 extern int g_Time;                                           // 0x9f374c
@@ -1095,7 +1095,7 @@ void MsgShot(int from, char *msg)
         EFFECTARGS params;
         int sy, cy, sp, cp;
 
-        g_9d7a7c = key;
+        g_RoundId = key;
         memset(&req, 0, sizeof(req));
         req.pl = &place;
         req.obj = obj;
@@ -1163,7 +1163,7 @@ void MsgShot(int from, char *msg)
             if (OBJF(def, int, 0x44) == 2)
                 OBJF(obj, char, 0x215) = 8;
         }
-        g_9d7a7c = key;
+        g_RoundId = key;
         memset(&req, 0, sizeof(req));
         req.pl = &place;
         req.obj = obj;

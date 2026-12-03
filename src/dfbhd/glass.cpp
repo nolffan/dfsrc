@@ -69,7 +69,7 @@ extern EVENT g_Event;                                        // 0x9d7178
 
 extern unsigned char g_7c7234;                               // 0x7c7234, the slot of the player
 
-int g_RoundId;                                               // 0x9d7a7c, -1: a new number
+unsigned short g_RoundId;                                    // 0x9d7a7c, 0xffff: a new number
 extern VECTOR g_EyePos;                                      // 0x715934
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern int g_TracerNear;                                     // 0xb5bbd4
@@ -277,7 +277,7 @@ OBJECT *NewRound(void)
     unsigned int n;
 
     start = g_RoundIndex;
-    if ((short)g_RoundId == -1) {
+    if (g_RoundId == 0xffff) {
         g_RoundSeq = (g_RoundSeq + 1) & 0x1ff;
         id = g_7c7234 << 9 | g_RoundSeq;
     } else

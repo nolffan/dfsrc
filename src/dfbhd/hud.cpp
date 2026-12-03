@@ -310,7 +310,12 @@ struct HUDPOINT {
 };
 extern "C" int WeaponMode1(void);                            // 0x488d90 (player.cpp)
 extern GAMEFONT g_SmallFont;                                 // 0x95b9bc
+char g_bf0058[0x14];                                         // 0xbf0058 (waypoint.cpp), the size is not known (the space to 0xbf006c)
+OBJECT *g_MapObj;                                            // 0xbf01b0 (hudmisc.cpp)
+OBJECT *g_bf01bc;                                            // 0xbf01bc (dlgitems.cpp)
 int g_ScopeDist;                                             // 0xbf01c0, 16.16
+char g_HudTeam;                                              // 0xbf01ca (hudmisc.cpp)
+unsigned char g_HudRoundsPer;                                // 0xbf01cb (hudmisc.cpp), rounds to one picture
 HUDPOINT g_ScopeDistPos;                                     // 0xbf6eb8
 HUDPOINT g_ScopeZeroPos;                                     // 0xbf6ec0
 HUDPOINT g_ScopeMagPos;                                      // 0xbf6ec8
@@ -398,7 +403,6 @@ int g_MsTextX;                                               // 0xbf6a3c
 int g_MsTextY;                                               // 0xbf6a40
 int g_MsTextCentred;                                         // 0xbf6a44
 
-extern OBJECT *g_MapObj;                                     // 0xbf01b0 (hudmisc.cpp)
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 extern "C" int Distance(int adx, int ady, int adz);          // 0x55e6a0 (fixmath.cpp)
 int g_WaypointTextX;                                         // 0xbf6a2c

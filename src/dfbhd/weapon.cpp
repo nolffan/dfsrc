@@ -184,7 +184,7 @@ int SwitchFromAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);   
 int SwitchRankAction(ACTION *action, WEAPON *w, OBJECT *target, VECTOR *pos);      // 0x4ca230
 }
 
-extern unsigned short g_9d7a7c;
+extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 extern int g_9f212c;                                         // 0x9f212c
 extern int g_unk7f2dd0;                                      // 0x7f2dd0
 extern int g_IsServer;                                       // 0x9f2188
@@ -340,7 +340,7 @@ void UpdateWeapon(WEAPON *w)
         w->next = 0;
         w->delay = action->delaystart;
         w->unknown59 = 1;
-        g_9d7a7c = 0xffff;
+        g_RoundId = 0xffff;
         ((WPNHANDLER)action->handler)(action, w, w->owner);
         return;
     } else if (w->mode != w->next && (w->unknown59 == 0x40 || w->unknown59 == 0)) {
@@ -351,7 +351,7 @@ void UpdateWeapon(WEAPON *w)
         w->next = 0;
         w->delay = action->delaystart;
         w->unknown59 = 1;
-        g_9d7a7c = 0xffff;
+        g_RoundId = 0xffff;
         ((WPNHANDLER)action->handler)(action, w, w->owner);
         w->unknown59 = 0x40;
         return;

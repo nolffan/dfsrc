@@ -201,7 +201,7 @@ extern int g_unk7f2dd0;                                      // 0x7f2dd0
 
 extern int g_96c76c;                                         // 0x96c76c
 extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
-extern unsigned short g_9d7a7c;                              // 0x9d7a7c
+extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 
 // A shot that is fired (0x5c bytes, 0x4a9bc0).
 struct SHOTINFO {
@@ -2238,7 +2238,7 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.place2 = *pl;
         shot.bar = bar;
         shot.unknown44 = 0;
-        shot.unknown48 = g_9d7a7c;
+        shot.unknown48 = g_RoundId;
         shot.unknown4c = 0;
         shot.unknown04 = 0;
         shot.c = c;

@@ -12,7 +12,7 @@
 #include "object.h"
 #include "game.h"
 #include "sky.h"
-#include "player.h"
+#include "world.h"
 
 // A target that the search found: its rank and the object.
 struct SCANHIT {
@@ -61,8 +61,8 @@ extern int g_NumObjectsB;                                    // 0x70dddc
 extern OBJECT *g_Objects;                                    // 0x715900
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern OBJECT *g_Objects2;                                   // 0x715908
-extern OBJECT *g_ScanItems[][6];                             // 0x96ed70
-extern int g_NumScanItems;                                   // 0x9d7a80
+extern TRACK g_Tracks[128];                                  // 0x96ed70 (rounds.cpp)
+extern int g_NumTracks;                                      // 0x9d7a80 (glass.cpp)
 extern int g_Difficulty;                                     // 0x9dda2c
 extern int g_9f3710;                                         // 0x9f3710
 extern int g_GameFlags;                                      // 0x9f3718
@@ -236,8 +236,8 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
             }
         }
         if (scan->flags & SCAN_ITEMS) {
-            item = g_ScanItems[0];
-            for (i = 0; i < g_NumScanItems; i++, item += 6) {
+            item = &g_Tracks[0].obj;
+            for (i = 0; i < g_NumTracks; i++, item += 6) {
                 if (!*item)
                     continue;
                 place = (*item)->place;

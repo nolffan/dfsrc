@@ -16,6 +16,7 @@
 #include "script.h"
 #include "sky.h"
 #include "player.h"
+#include "grminst.h"
 
 extern "C" {
 int Unknown563790(int dist, int range, int a, int b);        // 0x563790
@@ -200,7 +201,6 @@ extern GROUPSTATE g_Groups[64];                              // 0x714430
 extern int g_NumEvents;                                      // 0x71574c
 extern char *g_Events;                                       // 0x8172e0, 0x18 bytes each
 extern char g_Vehicles[];                                    // 0x824d08, 800 bytes each
-extern FACESTATE g_Faces[];                                  // 0xb63e10
 extern int g_SoundsOn;                                       // 0x9f2194
 extern int g_DialogVolume;                                   // 0x9f2138
 extern LISTENER g_Listener;                                  // 0x9fbaa0
@@ -725,7 +725,7 @@ int ScSSNFace(int *id, int *face)
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
         if (obj->pathid == *id) {
             if (OBJ_FIELD(obj, unsigned short, 0x15c)) {
-                f = &g_Faces[OBJ_FIELD(obj, unsigned short, 0x15c) & 0x7fff];
+                f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(obj, unsigned short, 0x15c) & 0x7fff];
                 f->face = *face;
                 f->time = 80;
             }
@@ -1000,7 +1000,7 @@ int ScFace(int *face)
     if (!g_PlayerState.player)
         return 1;
     if (OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c)) {
-        f = &g_Faces[OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c) & 0x7fff];
+        f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(g_PlayerState.player, unsigned short, 0x15c) & 0x7fff];
         f->face = *face;
         f->time = 80;
     }
@@ -1015,7 +1015,7 @@ int ScNearFace(int *face)
     if (!g_NearObject)
         return 1;
     if (OBJ_FIELD(g_NearObject, unsigned short, 0x15c)) {
-        f = &g_Faces[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff];
+        f = (FACESTATE *)&GRMINST::all[OBJ_FIELD(g_NearObject, unsigned short, 0x15c) & 0x7fff];
         f->face = *face;
         f->time = 80;
     }

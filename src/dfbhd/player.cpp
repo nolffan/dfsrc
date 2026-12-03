@@ -9,6 +9,7 @@
 #include <string>
 #include "action.h"
 #include "world.h"
+#include "grminst.h"
 
 extern "C" {
 void PlayerKeyEvent(int event, int arg);
@@ -74,7 +75,6 @@ struct MSGBUF {
 };
 
 extern MSGBUF g_Msg;                                         // 0x71e0b8
-extern char g_HudObjects[];                                  // 0xb63e10, 100 bytes each
 
 // The player and his weapons. The other files use its fields (they had
 // globals of their own: g_Player, g_Ammo, g_SlotAmmo...).
@@ -337,7 +337,7 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
         HudHitMark(obj, pos, 0xff);
     else
         HudHitMark(obj, pos, 0);
-    e = g_HudObjects + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
+    e = (char *)GRMINST::all + (FIELD(g_PlayerState.player, 0x15c, unsigned short) & 0x7fff) * 100;
     FIELD(e, 0x2c, int) = 6;
     FIELD(e, 0x30, int) = 10;
 }
