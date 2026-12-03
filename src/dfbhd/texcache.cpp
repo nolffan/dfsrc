@@ -421,8 +421,7 @@ void LightsOff(void)
     dev->LightEnable(3, FALSE);
 }
 
-extern D3DMATRIX g_e9f3a8;                               // 0xe9f3a8 (in the .bss of GLib2, P13)
-extern D3DMATRIX g_ProjMatrix;                               // 0xe9f3e8
+extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
 
 // 0x4fb7e0: the matrices of the view to the vertex shader constants 0x20
 // and 0x24 (Unknown4fb510 makes them; with 1 first, kept in the globals).
@@ -432,8 +431,8 @@ void SetShaderMatrices(int a, int b, int c, int d)
     D3DMATRIX m1, m2;
 
     Unknown4fb510(&m1, &m2, a, b, c, d, 1);
-    g_e9f3a8 = m1;
-    g_ProjMatrix = m2;
+    g_StageMatrix[10] = m1;
+    g_StageMatrix[11] = m2;
     Unknown4fb510(&m1, &m2, a, b, c, d, 0);
     dev->SetVertexShaderConstant(0x20, &m1, 4);
     dev->SetVertexShaderConstant(0x24, &m2, 4);
@@ -448,7 +447,6 @@ extern float g_Unknownbea7a0;                                // 0xbea7a0
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
 extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection
 extern D3DXMATRIX g_Unknownbe8a70[4];                        // 0xbe8a70
-extern D3DXMATRIX g_Unknowne9f1a8;                           // 0xe9f1a8 (in the .bss of GLib2, P13)
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern "C" {
@@ -503,13 +501,13 @@ void Unknown4fb880(D3DVECTOR *dir, float size)
 
         m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
         m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     } else {
         D3DXMATRIX m;
 
         memset(&m, 0, sizeof(m));
         m._11 = m._22 = m._33 = m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     }
 }
 
@@ -554,13 +552,13 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
 
         m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
         m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     } else {
         D3DXMATRIX m;
 
         memset(&m, 0, sizeof(m));
         m._11 = m._22 = m._33 = m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     }
 }
 
@@ -604,12 +602,12 @@ void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
 
         m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
         m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     } else {
         D3DXMATRIX m;
 
         memset(&m, 0, sizeof(m));
         m._11 = m._22 = m._33 = m._44 = 1.0f;
-        g_Unknowne9f1a8 = m;
+        g_StageMatrix[2] = m;
     }
 }

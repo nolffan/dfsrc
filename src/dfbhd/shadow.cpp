@@ -71,7 +71,7 @@ int g_ShadowDepth;                                           // 0xe0caa0
 GMaterial *g_ShadowMat0;                                     // 0xe0ca74
 GMaterial *g_ShadowMat1;                                     // 0xe14290
 GMaterial *g_ShadowMat2;                                     // 0xe0ca7c
-extern int g_DepthFormat;                                    // 0xe9f74c
+extern GTexture *g_StageTex[32];                             // 0xe9f728 (gpermute.cpp)
 int g_ShadowLights;                                          // 0xe0ca84
 int g_ShadowTime;                                            // 0xe0cb00
 int g_ShadowCount;                                           // 0xe0caa4
@@ -215,7 +215,7 @@ void ReleaseShadowBuffers(void)
 void InitShadowDepth(void)
 {
     InitShadowStates();
-    g_DepthFormat = g_ShadowDepth;
+    g_StageTex[9] = (GTexture *)g_ShadowDepth;
 }
 
 // 0x534810: the direction of the light of the shadows (from the sun).
@@ -253,7 +253,7 @@ void InitShadowZTex(void)
                 tex[y * 32 + x] = 0xffffffff;
         }
     }
-    g_DepthFormat = g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1);
+    g_StageTex[9] = (GTexture *)(g_ShadowDepth = (int)Ghw_CreateTexture("shadowztex", tex, 32, 4, 0, 1));
     g_ShadowMat0 = Ghw_CreateMaterial(0, 0x1000600);
     memset(&d, 0, sizeof(d));
     d.color[3] = 1;
