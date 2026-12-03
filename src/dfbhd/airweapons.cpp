@@ -14,6 +14,7 @@
 #include "vehicle.h"
 #include "client.h"
 #include "player.h"
+#include "gcolor.h"
 
 // The loadout that the player permits (0x71e4f0): not 0, the weapon can
 // be used.
@@ -585,6 +586,133 @@ void SelectHeliWeapon(int key, int a)
             OBJ_SHORT(obj, 0x1ce) = 0;
         }
     }
+}
+
+void Unknown415740(OBJECT *obj);                             // 0x415740 (items.cpp)
+void CountAliveGroups(void);                                 // 0x416a10 (items.cpp)
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70
+int LoadoutLine(void *line);                                 // 0x43af10 (helicopter.cpp)
+extern "C++" void FarpRearmPlayer(OBJECT *obj);              // 0x4492e0 (farp.cpp)
+void PlaySoundAt(int sound, VECTOR *pos, OBJECT *src, int volume); // 0x4be770 (dbf.cpp)
+int ParseFile(char *file, void *fn, int magic);              // 0x4c6230
+int AddShadow(OBJECT *obj, int kind);                        // 0x534c20
+int AddLight(VECTOR *pos, int radius, GColor color, int mode, int time); // 0x50ca40
+void SetLightIntensity(int id, float v);                     // 0x50cbf0
+void HealObject(OBJECT *obj);                                // 0x441b30
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
+void PlaceMatrixEx(MATRIX *m, PLACE *place, int scale);      // 0x55f260
+extern "C++" int g_Frame;                                    // 0x9f374c
+extern "C++" int g_817648;                                   // 0x817648 (farp.cpp)
+extern "C++" int g_9f210c;                                   // 0x9f210c (mnumain.cpp)
+extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004 (dbf.cpp)
+extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
+extern "C++" WEAPON g_HeliFlare;                             // 0x7f2c98 (helicopter.cpp)
+extern short g_87238c;                                       // 0x87238c (pilot.cpp's .bss; not defined yet)
+extern int g_a34384;                                         // 0xa34384: the volume of the engine (not defined yet)
+extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
+extern struct MAPHEADER g_MapHeader;                         // 0x715698 (items.cpp)
+#define g_MapLoadout ((char *)&g_MapHeader + 0x74)           // 0x71570c, the loadout of the map
+#define PLAYER_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
+
+// near: retail sets its zero register (edi) before the first store.
+// 0x435a70: starts a helicopter: its flags, its gear and doors down and
+// closed, the loadout (the .ldo file of the map for the player's), the
+// rearm at a FARP, its matrix, the engine sound, its shadow and light, the
+// gun and the flares; a client tells the server.
+void HeliInit(OBJECT *obj)
+{
+    char name[20];
+    WEAPONDEF *def;
+
+    Unknown415740(obj);
+    HELIOF(obj)->flags = 0x4381f;
+    HELIOF(obj)->unknown04 = 0;
+    g_87238c = 0;
+    obj->group = 1;
+    CountAliveGroups();
+    obj->pitch = 0;
+    obj->state = 0;
+    obj->rank = 0;
+    HELIOF(obj)->unknown26 = 0;
+    obj->anim = g_Frame;
+    HELIOF(obj)->unknown67 = (char)200;
+    if (g_9f210c)
+        HELIOF(obj)->flags |= 0x2000;
+    else
+        HELIOF(obj)->flags &= ~0x2000;
+    HELIOF(obj)->gauges[0] = 0xffff;
+    HELIOF(obj)->gauges[1] = 0xffff;
+    HELIOF(obj)->gauges[2] = 0xffff;
+    HELIOF(obj)->gauges[3] = 0xffff;
+    if (obj == g_PlayerState.player && !g_817648) {
+        if (*g_MapLoadout) {
+            strcpy(name, g_MapLoadout);
+            strcat(name, ".ldo");
+            if (ParseFile(name, LoadoutLine, 0x2a5a8ead))
+                DefaultLoadout(obj, 0);
+        } else
+            DefaultLoadout(obj, 0);
+    }
+    LimitLoadout(obj);
+    FarpRearmPlayer(obj);
+    LimitLoadout(obj);
+    if (obj == g_PlayerState.player && !g_Replay && g_Multiplayer && g_9f2194) {
+        if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 2)) > 0)
+            NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+    }
+    obj->aim.x = 0;
+    obj->aim.y = 0;
+    obj->aim.z = 0;
+    obj->motion[0] = 0;
+    obj->motion[1] = 0;
+    obj->motion[2] = 0;
+    obj->motion[3] = 0;
+    obj->motion[4] = 0;
+    obj->motion[5] = 0;
+    if (obj->unknown12c)
+        PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->unknown12c);
+    else if (obj->def && obj->def->unknown184)
+        PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->def->unknown184);
+    else
+        PlaceMatrix(OBJ_MATRIX(obj), &obj->place);
+    obj->flags |= 0x80000;
+    if (g_PlayerState.player != obj) {
+        OBJ_FIELD(obj, int, 0x1f4) = obj->pos.x = OBJ_MATRIX(obj)->m[3];
+        OBJ_FIELD(obj, int, 0x1f8) = obj->pos.y = OBJ_MATRIX(obj)->m[7];
+        OBJ_FIELD(obj, int, 0x1fc) = obj->pos.z = OBJ_MATRIX(obj)->m[11];
+    }
+    if (g_PlayerState.player == obj) {
+        PLAYER_INT(0x190) = 0;
+        PLAYER_INT(0x1a0) = 0;
+        PLAYER_INT(0x1a8) = 0;
+        PLAYER_INT(0x1ac) = 0;
+        PlaySoundAt(g_Snd_ENG_CMNCH_STRT, &obj->pos, obj, g_a34384);
+        if (!obj->unknown15a)
+            obj->unknown15a = AddShadow(obj, 1);
+    }
+    if (!OBJ_FIELD(obj, unsigned short, 0x158) && g_TerrainE9191c)
+        SetLightIntensity(OBJ_FIELD(obj, unsigned short, 0x158) = AddLight(&obj->pos, 0x80000, GColor(0xffc0c0c0), 1, -1), 0);
+    OBJ_FIELD(obj, short, 0xf4) = 6;
+    obj->weapondef = FindWeaponIndex("WPN_20MM");
+    if (g_PlayerState.player == obj) {
+        def = WeaponDef(FindWeaponIndex("WPN_FLARE"));
+        if (def) {
+            SetWeapon(&g_HeliFlare, def, obj);
+            g_PlayerState.unknown0c = (int)&g_HeliFlare;
+        }
+        g_96c770 = 0;
+        def = WeaponDef(obj->weapondef);
+        if (def)
+            SetWeapon(&g_HeliWeapon, def, obj);
+    }
+    HealObject(obj);
+    HELIOF(obj)->unknown62 = 0;
+    if (g_Multiplayer && !g_Replay && g_9f2194 && obj == g_PlayerState.player) {
+        if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 3)) > 0)
+            NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+    }
+    QueueRadio(obj, -1);
 }
 
 }

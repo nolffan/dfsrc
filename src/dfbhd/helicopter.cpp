@@ -67,8 +67,9 @@ extern WEAPONNAME g_WeaponNames[3];                          // 0x625980
 unsigned int g_ScrambleMul = 0x4b05731;                      // 0x625d30, after the literals of this file
 
 // The globals of this file (.bss 0x7f2c50..0x7f2d94).
-// The gap 0x7f2c90..0x7f2cf8 is not known.
+// The gap 0x7f2c80..0x7f2c98 is not known.
 MATRIX g_HeliMatrix;                                         // 0x7f2c50
+WEAPON g_HeliFlare;                                          // 0x7f2c98, the flares of the player's helicopter (HeliInit)
 PLACE g_HeliEyePlace;                                        // 0x7f2cf8 (the next global is at 0x7f2d28)
 #define g_HeliAim (g_HeliEyePlace.pos)                       // 0x7f2cf8, the point that HeliAim returns
 WEAPON g_HeliWeapon;                                         // 0x7f2d28, the gun of the player's helicopter (airweapons.cpp)

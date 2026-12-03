@@ -21,7 +21,7 @@ int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80
 int Unknown53fb90(int x, int y);                             // 0x53fb90
 int GroundHeight(int x, int y);                              // 0x5409a0
 int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
-int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
+int VehOrderCommand(OBJECT *obj, int *msg);                  // 0x44d6d0
 int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
@@ -324,6 +324,112 @@ void SetVehMode(VEHAI *ai, int mode)
     }
 }
 
+// 0x44d6d0: the orders of a vehicle in a command (msg[3] is the value):
+// 6 the fire mode (0..2: a change makes a plane attack), 7 the mode of
+// its orders, 8 and 9 two levels (0..4), 10 and 11 two speeds (km/h),
+// 12 attack (the group is hit; the vehicles near are alerted), 0x15 a
+// flag that also makes a plane land, 0x16 an angle in degrees. 0: not an
+// order.
+int VehOrderCommand(OBJECT *obj, int *msg)
+{
+    VEHAI *ai = VEHAI_OF(obj);
+    int c;
+    int f;
+
+    if (!ai)
+        return 1;
+    switch (*msg) {
+    case 6:
+        c = msg[3];
+        if (c > 2)
+            c = 2;
+        else if (c < 0)
+            c = 0;
+        if (ai->unknownc0 != c) {
+            c = 2;
+            if (*(int *)(ai->def + 0x10) == 1) {
+                if (!(ai->def[0x60] & c) && ai->laststate != 14 && ai->laststate != 6)
+                    ai->state = 10;
+            } else if (*(int *)(ai->def + 0x10) == c && !(ai->def[0x60] & c) && ai->laststate != 0x17)
+                ai->state = 0x13;
+        }
+        ai->unknownc0 = c;
+        ai->unknownbc = c;
+        return 1;
+    case 7:
+        SetVehMode(ai, msg[3]);
+        return 1;
+    case 8:
+        c = msg[3];
+        ai->unknownb0 = c;
+        if (c > 4) {
+            ai->unknownb0 = 4;
+            return 1;
+        }
+        if (c < 0)
+            ai->unknownb0 = 0;
+        return 1;
+    case 9:
+        c = msg[3];
+        ai->unknownb4 = c;
+        if (c > 4) {
+            ai->unknownb4 = 4;
+            return 1;
+        }
+        if (c < 0)
+            ai->unknownb4 = 0;
+        return 1;
+    case 10:
+        ai->unknownc8 = (int)(65536.0f * (1.0f / 225000.0f * ((float)(unsigned int)msg[3] * 1000.0f)));
+        return 1;
+    case 11:
+        ai->unknowncc = (int)(65536.0f * (1.0f / 225000.0f * ((float)(unsigned int)msg[3] * 1000.0f)));
+        return 1;
+    case 12:
+        if (*(int *)(ai->def + 0x10) == 1) {
+            f = *(int *)(ai->def + 0x60);
+            c = 2;
+            if ((f & 0x10) && !(f & c) && ai->laststate != 14 && ai->laststate != 6) {
+                ai->state = 10;
+                ai->unknownc0 = c;
+                ai->unknownbc = c;
+                GroupHit(obj->group);
+                AlertVehicles(obj, 0x640000);
+                ai->flaretime = 0x5d;
+            }
+        } else {
+            c = 2;
+            if (*(int *)(ai->def + 0x10) == c) {
+                f = *(int *)(ai->def + 0x60);
+                if ((f & 0x10) && !(f & c) && ai->laststate != 0x17) {
+                    ai->state = 0x13;
+                    ai->unknownc0 = c;
+                    ai->unknownbc = c;
+                    GroupHit(obj->group);
+                    AlertVehicles(obj, 0x640000);
+                    ai->flaretime = 0x5d;
+                }
+            }
+        }
+        return 1;
+    case 0x15:
+        if (msg[3]) {
+            if (*(int *)(ai->def + 0x10) == 1) {
+                if (ai->laststate != 8)
+                    ai->state = 8;
+            } else if (*(int *)(ai->def + 0x10) == 2 && ai->laststate != 0x12)
+                ai->state = 0x12;
+            ai->unknown315[0] = 1;
+        } else
+            ai->unknown315[0] = 0;
+        return 1;
+    case 0x16:
+        ai->unknown318 = msg[3] * 0xb60b60;
+        return 1;
+    }
+    return 0;
+}
+
 // 0x44dbf0: a plane follows its path (slower near the end of a leg); the
 // state 7 flies with the speed and height of the patrol (def+0xcc), the
 // others with those of the combat (def+0xd8). At the end of a path that
@@ -469,7 +575,7 @@ int VehicleCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -791,7 +897,7 @@ int VehicleCommand450870(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -833,7 +939,7 @@ int VehicleCommand450960(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];

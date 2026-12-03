@@ -14,7 +14,7 @@ extern int g_Frame;                                          // 0x9f374c
 extern PATH g_Paths[];                                       // 0x70fff0
 
 extern "C" {
-int Unknown44d6d0(OBJECT *obj, int *msg);                    // 0x44d6d0
+int VehOrderCommand(OBJECT *obj, int *msg);                  // 0x44d6d0
 int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
 void VehHunt(OBJECT *obj);                                   // 0x4539d0
@@ -154,7 +154,7 @@ int VehicleCommand450dd0(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         if (*msg != 5)
             return 0;
         ai->state = 15;
@@ -828,7 +828,7 @@ int VehicleCommand453c90(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -872,7 +872,7 @@ int VehicleCommand453d80(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 1:
             ai->unknowna0 = msg[3];
@@ -1034,7 +1034,7 @@ int VehicleCommand454240(OBJECT *obj, int *msg)
 {
     VEHAI *ai = VEHAI_OF(obj);
 
-    if (ai && !Unknown44d6d0(obj, msg) && !VehLinkCommand(obj, msg)) {
+    if (ai && !VehOrderCommand(obj, msg) && !VehLinkCommand(obj, msg)) {
         switch (*msg) {
         case 3:
             ai->state = 22;
