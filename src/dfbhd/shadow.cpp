@@ -3,6 +3,7 @@
 // and their vertex buffers.
 // Reconstructed for dfsrc from dfbhd.exe (0x533d20..0x536af0).
 
+#include <math.h>
 #include <string.h>
 #include "render.h"
 #include "player.h"
@@ -26,7 +27,8 @@ extern int g_ShadowDetail;                                   // 0x9f20c4
 struct SHADOW {
     int kind;                                   // +0x00
     int unknown04;                              // +0x04
-    char unknown08[0x10 - 0x08];
+    int level;                                  // +0x08, the index of its target size
+    int unknown0c;                              // +0x0c
     OBJECT *obj;                                // +0x10
     int target;                                 // +0x14, not 0: it has a target
     char unknown18[0x24 - 0x18];
@@ -38,9 +40,14 @@ struct SHADOW {
     int z;                                      // +0x38
     int gridx;                                  // +0x3c, of the last grid
     int gridz;                                  // +0x40
-    char unknown44[0x58 - 0x44];
+    float x44;                                  // +0x44, the place of the grid
+    float y48;                                  // +0x48
+    float z4c;                                  // +0x4c
+    float f50;                                  // +0x50
+    int i54;                                    // +0x54
     D3DXVECTOR3 dir;                            // +0x58
-    char unknown64[0x6c - 0x64];
+    int light;                                  // +0x64, the light of the shadow
+    int hidden;                                 // +0x68
     SHADOW() { memset(this, 0, sizeof(*this)); }
     ~SHADOW() {}
     void MakeGrid();                                            // 0x533db0
@@ -154,6 +161,68 @@ void SHADOW::MakeGrid()
         }
     }
     ((IDirect3DVertexBuffer8 *)g_ShadowIB)->Unlock();
+}
+
+// The fields of the definition of an object that its shadow uses.
+#define DEFSHADOWMAT(d) (*(GMaterial **)((char *)(d) + 0xe0))
+#define DEFFLOAT(d, off) (*(float *)((char *)(d) + (off)))
+
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (render1.h)
+extern D3DXMATRIX g_e9f3a8;                                  // 0xe9f3a8, the texture matrix of the stage 0 (glib)
+
+extern "C" {
+D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
+void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
+}
+
+// 0x533f40 (near: retail loads the 1.0 first in the two reciprocals):
+// draws the grid of the shadow on the ground with the shadow
+// texture of the definition of the object, turned with the object.
+void SHADOW::Draw()
+{
+    IDirect3DDevice8 *dev;
+    D3DMATERIAL8 mat;
+    D3DXMATRIX rm;
+    D3DXMATRIX tm;
+    D3DXMATRIX world;
+    float sx, sz;
+    int s, c;
+    SHADOW *sh = this;
+
+    dev = Ghw_GetDevice();
+    if (!DEFSHADOWMAT(obj->def))
+        return;
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    memset(&mat, 0, sizeof(mat));
+    mat.Ambient.a = 1.0f;
+    dev->SetMaterial(&mat);
+    D3DXMatrixIdentity(&world);
+    dev->SetTransform(D3DTS_WORLD, &world);
+    sx = 1.0f / DEFFLOAT(obj->def, 0xe8);
+    sz = 1.0f / DEFFLOAT(obj->def, 0xec);
+    memset(&tm, 0, sizeof(tm));
+    tm._11 = 1.0f;
+    tm._32 = 1.0f;
+    tm._44 = 1.0f;
+    tm._41 = -x44;
+    tm._42 = -z4c;
+    tm = *FMulMatrix(&g_b808c8, &tm);
+    memset(&rm, 0, sizeof(rm));
+    SinCos2(sh->obj->angle.x - 0x80000000, &s, &c);
+    rm._11 = c * sx * (1.0f / 4194304.0f);
+    rm._21 = s * sx * (1.0f / 4194304.0f);
+    rm._12 = -s * sz * (1.0f / 4194304.0f);
+    rm._22 = c * sz * (1.0f / 4194304.0f);
+    rm._41 = DEFFLOAT(sh->obj->def, 0xf0) + 0.5f;
+    rm._42 = DEFFLOAT(sh->obj->def, 0xf4) + 0.5f;
+    rm._44 = 1.0f;
+    g_e9f3a8 = tm = *FMulMatrix(&tm, &rm);
+    Ghw_SelectMaterial(DEFSHADOWMAT(sh->obj->def), 0x100000);
+    dev->SetStreamSource(0, (IDirect3DVertexBuffer8 *)g_ShadowIB, sizeof(SHADOWVERT));
+    dev->SetIndices((IDirect3DIndexBuffer8 *)g_ShadowVB, sh->vbase);
+    dev->SetVertexShader(0x212);
+    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, g_ShadowVerts[sh->size - 1], g_ShadowFirst[sh->size - 1],
+                              g_ShadowTris[sh->size - 1]);
 }
 
 // 0x534610: the vertex buffer of the grids and the index buffer of the
@@ -477,6 +546,65 @@ void UpdateShadows(int draw)
     }
     g_ShadowStats.time += s0 / 8;
     g_ShadowStats.time2 += s1 / 8;
+}
+
+SHADOW *g_LitShadows[48];                                    // 0xe14194
+int g_NumLitShadows;                                         // 0xe14268
+extern int g_AllShadows;                                     // 0xe14298
+
+// The planes of the view of the camera (four D3DXPLANE, g_Camera + 0x13c).
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define CAMPLANE(i) ((float *)(g_Camera + 0x13c + (i) * 16))
+
+// 0x535990 (near: the float order of the planes): the shadows that a
+// light at pos with the range range (16.16) touches and that the camera
+// sees (g_LitShadows, 48 at most); not 0 if there are some.
+int FindLitShadows(VECTOR *pos, int range)
+{
+    int i;
+    SHADOW *sh;
+    float r;
+    D3DXVECTOR3 p;
+    D3DXVECTOR3 dir;
+    D3DXVECTOR3 d;
+    D3DXVECTOR3 c;
+    float b, rr;
+
+    r = range * (1.0f / 65536.0f);
+    g_NumLitShadows = 0;
+    for (i = 0; i < g_NumShadows; i++) {
+        sh = &g_Shadows[i];
+        if (sh->hidden || !sh->kind || !sh->unknown04 || !sh->obj || (sh->obj->flags & 2))
+            continue;
+        if (!g_AllShadows && sh->level >= g_ShadowLevel)
+            continue;
+        VecToD3D((D3DVECTOR *)&p, pos);
+        c = *(D3DXVECTOR3 *)&sh->x44;
+        d.x = c.x - p.x;
+        dir = sh->dir;
+        d.y = c.y - p.y;
+        d.z = c.z - p.z;
+        *(float *)&range = r + 16.0f;
+        if (fabs(d.x) > *(float *)&range || fabs(d.z) > *(float *)&range || fabs(d.y) > *(float *)&range)
+            continue;
+        rr = r + sh->f50;
+        b = dir.y * d.y + dir.z * d.z + dir.x * d.x;
+        if (b * b - (d.y * d.y + d.z * d.z + d.x * d.x - rr * rr) < 0.0f)
+            continue;
+        *(float *)&range = sh->obj->radius * (1.0f / 65536.0f) * -5.0f;
+        if (c.y * CAMPLANE(0)[1] + c.z * CAMPLANE(0)[2] + CAMPLANE(0)[0] * c.x + CAMPLANE(0)[3] < *(float *)&range)
+            continue;
+        if (CAMPLANE(1)[1] * c.y + c.z * CAMPLANE(1)[2] + CAMPLANE(1)[0] * c.x + CAMPLANE(1)[3] < *(float *)&range)
+            continue;
+        if (CAMPLANE(2)[2] * c.z + CAMPLANE(2)[1] * c.y + CAMPLANE(2)[0] * c.x + CAMPLANE(2)[3] < *(float *)&range)
+            continue;
+        if (CAMPLANE(3)[2] * c.z + CAMPLANE(3)[1] * c.y + CAMPLANE(3)[0] * c.x + CAMPLANE(3)[3] < *(float *)&range)
+            continue;
+        g_LitShadows[g_NumLitShadows++] = sh;
+        if (g_NumLitShadows >= 48)
+            break;
+    }
+    return g_NumLitShadows ? 1 : 0;
 }
 
 // 0x536070: the lights off for the drawing of the shadows.
