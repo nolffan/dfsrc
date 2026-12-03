@@ -72,9 +72,7 @@ struct AREACOND {
     int area;                                   // +0x10, the index of the area
 };
 
-void Unknown43e680(RECTCOND *c, OBJECT *obj);                // 0x43e680
-
-void Unknown43e680(RECTCOND *c, OBJECT *obj);                // 0x43e680
+void ObjectAction(RECTCOND *c, OBJECT *obj);                 // 0x43e680
 
 // The place of an artillery or smoke strike.
 struct ARTYPOS {
@@ -556,13 +554,13 @@ void GroupAction(RECTCOND *c)
         if (group) {
             for (i = 0, o = g_Objects2; i < g_NumObjects2; i++, o++)
                 if (o->group == group)
-                    Unknown43e680(c, o);
+                    ObjectAction(c, o);
             for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++)
                 if (o->group == group)
-                    Unknown43e680(c, o);
+                    ObjectAction(c, o);
             for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
                 if (o->group == group)
-                    Unknown43e680(c, o);
+                    ObjectAction(c, o);
             if (c->on == 5)
                 SetGroupState2(group);
             else if (c->on == 6)
@@ -570,6 +568,212 @@ void GroupAction(RECTCOND *c)
             else if (c->on == 22)
                 SetGroupState1(group);
         }
+    }
+}
+
+extern "C" {
+void SoldierUpdate2(OBJECT *obj);                            // 0x477350
+void SoldierInit2(OBJECT *obj, int event, int arg);          // 0x477310
+void AttachTo(OBJECT *obj, int id);                          // 0x475920
+}
+void ClearAI98(VEHAI *ai, int flag);                         // 0x44ca10 (attach.cpp)
+
+#define ACTARG(c, off) OBJ_FIELD(c, int, off)
+// A flag of the AI of a soldier (OBJINFO +0x34) on or off.
+#define INFOFLAG(obj, c, f) \
+    if ((obj)->info) { \
+        if (!ACTARG(c, 0x10)) \
+            OBJ_FIELD((obj)->info, unsigned int, 0x34) &= ~(f); \
+        else \
+            OBJ_FIELD((obj)->info, unsigned int, 0x34) |= (f); \
+    } \
+    break
+// A command of a vehicle.
+#define VEHCMD(obj, t, v) \
+    if (VEHAI_OF(obj)) { \
+        msg.type = (t); \
+        msg.vehicle = VEHAI_OF(obj) - g_VehAIs; \
+        msg.unknown04 = 0; \
+        msg.unknown08 = 0; \
+        msg.value = (v); \
+        msg.unknown10 = 0; \
+        QueueVehMsg(&msg); \
+    } \
+    break
+
+// 0x43e680: an action of a trigger on an object (c->on is the action,
+// +0x10.. its arguments): the settings of its AI (OBJINFO), the commands
+// of a vehicle, its update and its flags.
+// near: 40 bytes more than retail (the tests of OBJECT+0x38 and +0x34 are
+// loaded again in retail).
+void ObjectAction(RECTCOND *c, OBJECT *obj)
+{
+    VEHMSG msg;
+    int i, m, n;
+    float f;
+    VEHAI *ai;
+
+    switch (c->on) {
+    case 1:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0x80) = ACTARG(c, 0x10);
+        break;
+    case 2:
+        INFOFLAG(obj, c, 2);
+    case 3:
+        INFOFLAG(obj, c, 0x10);
+    case 4:
+        INFOFLAG(obj, c, 0x20);
+    case 5:
+        if (obj->info)
+            OBJ_FIELD(obj->info, char, 0x108) = 2;
+        VEHCMD(obj, 6, 2);
+    case 22:
+        if (obj->info) {
+            OBJ_FIELD(obj->info, char, 0x108) = 1;
+            OBJ_FIELD(obj->info, int, 0xf0) = 0xe88;
+            if (VEHAI_OF(obj)) {
+                msg.type = 6;
+                msg.vehicle = VEHAI_OF(obj) - g_VehAIs;
+                msg.unknown04 = 0;
+                msg.unknown08 = 0;
+                msg.value = 1;
+                msg.unknown10 = 0;
+                QueueVehMsg(&msg);
+            }
+        }
+        break;
+    case 6:
+        if (obj->info)
+            OBJ_FIELD(obj->info, char, 0x108) = 0;
+        VEHCMD(obj, 6, 0);
+    case 7:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0x104) = ACTARG(c, 0x10) * 0x10000 / 360;
+        break;
+    case 8:
+        if (obj->info && ACTARG(c, 0x10)) {
+            OBJ_FIELD(obj->info, int, 0x90) = 100 - ACTARG(c, 0x10);
+            if (OBJ_FIELD(obj->info, int, 0x90) < 0)
+                OBJ_FIELD(obj->info, int, 0x90) = 0;
+        }
+        break;
+    case 9:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0x98) = (ACTARG(c, 0x10) << 16) / 100;
+        break;
+    case 10:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0xb0) = ACTARG(c, 0x10) * 62;
+        break;
+    case 11:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0xb4) = ACTARG(c, 0x10) * 62;
+        break;
+    case 12:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0xbc) = ACTARG(c, 0x10) * 62;
+        break;
+    case 13:
+        if (obj->info)
+            OBJ_FIELD(obj->info, int, 0xa0) = ACTARG(c, 0x10) * 256 / 360;
+        break;
+    case 14:
+        INFOFLAG(obj, c, 0x100);
+    case 15:
+        INFOFLAG(obj, c, 1);
+    case 16:
+        INFOFLAG(obj, c, 0x200);
+    case 17:
+        INFOFLAG(obj, c, 0x400);
+    case 18:
+        INFOFLAG(obj, c, 0x800);
+    case 19:
+        INFOFLAG(obj, c, 0x200000);
+    case 23:
+        INFOFLAG(obj, c, 0x40000);
+    case 25:
+        INFOFLAG(obj, c, 0x100000);
+    case 24:
+        INFOFLAG(obj, c, 0x80000);
+    case 20:
+        INFOFLAG(obj, c, 0x8000);
+    case 21:
+        if (obj->info) {
+            OBJ_FIELD(obj->info, unsigned int, 0x34) &= ~0x20000;
+            if (!ACTARG(c, 0x10))
+                OBJ_FIELD(obj->info, unsigned int, 0x34) &= ~0x10000;
+            else
+                OBJ_FIELD(obj->info, unsigned int, 0x34) |= 0x10000;
+        }
+        break;
+    case 26:
+        VEHCMD(obj, 9, ACTARG(c, 0x10));
+    case 27:
+        VEHCMD(obj, 8, ACTARG(c, 0x10));
+    case 28:
+        VEHCMD(obj, 7, ACTARG(c, 0x10));
+    case 29:
+        VEHCMD(obj, 10, ACTARG(c, 0x10));
+    case 30:
+        VEHCMD(obj, 11, ACTARG(c, 0x10));
+    case 44:
+        if (VEHAI_OF(obj))
+            ClearAI98(VEHAI_OF(obj), ACTARG(c, 0x10));
+        break;
+    case 32:
+        if (VEHAI_OF(obj))
+            OBJ_FIELD(VEHAI_OF(obj), int, 0x1b4) = 1;
+        break;
+    case 33:
+        if (VEHAI_OF(obj))
+            OBJ_FIELD(VEHAI_OF(obj), int, 0x1b4) = 0;
+        break;
+    case 34:
+        i = ACTARG(c, 0x10) - 1;
+        m = ACTARG(c, 0x14);
+        if (i > 1 || i < 0)
+            break;
+        f = ACTARG(c, 0x18) ? ACTARG(c, 0x18) * (1.0f / 65536.0f) : 0.0f;
+        ai = VEHAI_OF(obj);
+        if (ai && m <= 1 && m >= -1) {
+            OBJ_FIELD(ai, int, 0x1b8 + i * 4) = m;
+            n = (int)(65536.0f / f * 0.016f);
+            if (!n)
+                n = 1;
+            OBJ_FIELD(ai, int, 0x1c0 + i * 4) = n;
+        }
+        break;
+    case 43:
+        if (!ACTARG(c, 0x10))
+            obj->flags &= ~0x40000000;
+        else
+            obj->flags |= 0x40000000;
+        break;
+    case 40:
+        if (!ACTARG(c, 0x10)) {
+            OBJ_FIELD(obj, int, 0x224) = OBJ_FIELD(obj->def, int, 300);
+            OBJ_FIELD(obj, int, 0x228) = OBJ_FIELD(obj->def, int, 0x130);
+        } else {
+            OBJ_FIELD(obj, void *, 0x224) = (void *)SoldierInit2;
+        }
+        break;
+    case 41:
+        OBJ_FIELD(obj->info, int, 0xa4) = ACTARG(c, 0x10) << 16;
+        break;
+    case 42:
+        OBJ_FIELD(obj->info, int, 0xa8) = ACTARG(c, 0x10) << 16;
+        OBJ_FIELD(obj->info, int, 0xac) = ACTARG(c, 0x14) << 16;
+        break;
+    case 31:
+        if (OBJ_FIELD(obj, void *, 0x224) == (void *)SoldierUpdate2
+            || OBJ_FIELD(obj, void *, 0x224) == (void *)SoldierInit2)
+            AttachTo(obj, ACTARG(c, 0x10));
+        break;
+    case 45:
+        VEHCMD(obj, 0x15, ACTARG(c, 0x10));
+    case 46:
+        VEHCMD(obj, 0x16, ACTARG(c, 0x10));
     }
 }
 
@@ -598,7 +802,7 @@ void SideInRect(RECTCOND *c)
         for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++) {
             if (o->side == side && o->pos.x >= x1 && o->pos.x <= x2
                 && o->pos.y >= y1 && o->pos.y <= y2)
-                Unknown43e680(c, o);
+                ObjectAction(c, o);
         }
     }
 }
@@ -1127,7 +1331,7 @@ void SetObjectTime(int id, int seconds)
 // The state of the AI of an object.
 inline void SetAIState(RECTCOND *c, OBJECT *o)
 {
-    Unknown43e680(c, o);
+    ObjectAction(c, o);
     if (!(o->flags & 1)) {
         if (c->on == 5)
             o->info->unknown108 = 2;
