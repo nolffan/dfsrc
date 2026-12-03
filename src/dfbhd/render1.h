@@ -545,7 +545,6 @@ void SetShaderMatrices(int a, int b, int c, int d);          // 0x4fb7e0
 
 // mdtcache.cpp
 extern RECT g_GClip;                                         // 0xbe8bb0
-extern int g_Unknownbe8b70[16];                              // 0xbe8b70
 extern GSTATE *g_GState;                                     // 0x64b4f4 (gsys.cpp)
 extern "C" {
 void Unknown4fe810(void);                                    // 0x4fe810

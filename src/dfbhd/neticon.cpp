@@ -478,7 +478,8 @@ extern OBJECT *g_Objects2;                                   // 0x715908
 extern int g_7c729c;                                         // 0x7c729c, the number of the state message
 extern STATEFN g_StateFn;                                    // 0x7c72b0
 extern int g_9f52a0, g_9f52a4, g_9f52a8, g_9f52ac, g_9f52b0, g_9f52b4;
-extern int g_683f10, g_683f14, g_70dddc, g_b808c0, g_b7fe58;
+extern int g_683f10, g_683f14, g_70dddc, g_b7fe58;
+extern float g_FogStart;                                     // 0xb808c0 (texcache.cpp)
 
 #define PUTINT(p, end, v) if (++(p) < (end)) (p)[-1] = (v)
 
@@ -550,7 +551,7 @@ int BuildStateMsg(int *buf, int size)
     PUTINT(p, end, g_683f14);
     PUTINT(p, end, nmoving);
     PUTINT(p, end, nflag);
-    PUTINT(p, end, g_b808c0);
+    PUTINT(p, end, *(int *)&g_FogStart);
     PUTINT(p, end, g_b7fe58);
     PUTINT(p, end, t);
     return (char *)p - (char *)buf;

@@ -139,9 +139,8 @@ extern int g_Unknown715720;                                  // 0x715720
 extern int g_9f371c;                                         // 0x9f371c
 extern int g_GameFlags;                                      // 0x9f3718
 extern int g_ddd2bc;                                         // 0xddd2bc
-extern int g_b80738;                                         // 0xb80738
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
-extern int g_be8b80;                                         // 0xbe8b80, the side of the object drawn
 
 // A part of a model (0x3c bytes; MODEL +0xd0 counts them, +0xd4 points to
 // them): +0x00 is its kind.
@@ -450,7 +449,7 @@ void DrawObject(OBJECT *obj, int dist, int a)
             }
         }
     }
-    g_be8b80 = obj->side;
+    g_AnimRegs[4] = obj->side;
     if (g_ForcedLod) {
         lod = g_ForcedLod - 1;
         g_LodBlend = 0;
@@ -931,7 +930,7 @@ void DrawWorld(RCAMERA *cam, int a)
     FlushObjects();
     if (cam->pos.z <= g_Sky.water) {
         c = g_Sky.unknown254;
-        if (!g_b80738)
+        if (!g_GSysCaps.stageOps)
             c = (c >> 1) & 0x7f7f7f;
         DrawAlphaQuad(cam, (c >> 1) & 0x7f7f7f, 0x80);
     }

@@ -83,4 +83,9 @@ struct MODEL {
     USERPOINT *points;                          // +0xb4
 };
 
+// mdtcache.cpp: the registers of the animated materials (16 at 0xbe8b70;
+// a material adds g_AnimRegs[reg] to its frame). [1] and [2]: the frames
+// of the animation of the model drawn; [4]: the side of the object drawn.
+extern int g_AnimRegs[16];                                   // 0xbe8b70
+
 #endif

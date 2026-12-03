@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 #include "render1.h"
+#include "model.h"
 
 extern "C" void SinCos2(int angle, int *sin, int *cos);     // 0x55e6e0 (fixmath.cpp)
 
@@ -285,7 +286,7 @@ void GetGClip(int *x, int *y, int *z)
 // 0x4f9e20
 void ClearUnknownbe8b70(void)
 {
-    memset(g_Unknownbe8b70, 0, sizeof(g_Unknownbe8b70));
+    memset(g_AnimRegs, 0, sizeof(g_AnimRegs));
 }
 
 // 0x4f9e40

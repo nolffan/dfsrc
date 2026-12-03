@@ -212,7 +212,7 @@ void EndLightFades(void)
     }
 }
 
-extern int g_unkb8075c, g_unkb80758, g_unkb80754, g_unkb80788;
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 
 // 0x50ca40
 int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
@@ -220,7 +220,7 @@ int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
     LIGHT *l = 0;
     int i;
 
-    if (!g_unkb8075c || !g_unkb80758 || !g_unkb80754 || g_unkb80788)
+    if (!g_GSysCaps.devCaps15 || !g_GSysCaps.devCaps13 || !g_GSysCaps.devCaps10 || g_GSysCaps.m_68)
         return 0;
     if (g_NumLights > 0) {
         for (i = 0; i < g_NumLights; i++) {

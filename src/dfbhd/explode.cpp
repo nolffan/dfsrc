@@ -1283,7 +1283,6 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
     DrawModels(part, g_DrawMatrices);
 }
 
-extern int g_AnimFrame;                                      // 0xbe8b74
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
 extern "C" {
 void TranslationMatrix(MATRIX *m, int x, int y, int z);      // 0x55ea30 (fixmath.cpp)
@@ -1295,7 +1294,6 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod);
 void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod);
 }
 
-extern int g_AnimFrame2;                                     // 0xbe8b78
 extern "C" {
 void Unknown44c380(OBJECT *obj);                             // 0x44c380 (attach.cpp)
 void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod);
@@ -1328,23 +1326,23 @@ void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
     if (obj->def && (obj->def->flags & 0x1000))
         Unknown44c380(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->flags & 0x800) {
         n = g_Frame & 3;
         if (!n)
             n = 1;
-        g_AnimFrame = n;
+        g_AnimRegs[1] = n;
     } else
-        g_AnimFrame = 0;
+        g_AnimRegs[1] = 0;
     if (obj->flags & 0x1000) {
         n = g_Frame & 3;
         if (!n)
             n = 1;
-        g_AnimFrame2 = n;
+        g_AnimRegs[2] = n;
     } else
-        g_AnimFrame2 = 0;
+        g_AnimRegs[2] = 0;
     if (obj->partmask) {
         first = 0;
         for (i = 0; i < OBJ_FIELD(model, int, 0x10); i++)
@@ -1396,7 +1394,7 @@ void DrawHelicopter(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x458e30: the draw of a vehicle with the model of the level lod: the
@@ -1417,8 +1415,8 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
 
     ObjectLight2(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->partmask) {
         first = 0;
@@ -1457,7 +1455,7 @@ void DrawVehicle(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x459110: the draw of a vehicle with a turret (as DrawVehicle; the
@@ -1476,8 +1474,8 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
 
     TurretLight(obj);
     if (OBJ_FIELD(model, short, 0x3a) && model + 0x20) {
-        g_AnimFrame = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
-        g_AnimFrame %= OBJ_FIELD(model, short, 0x22);
+        g_AnimRegs[1] = g_Time7c72d0 / OBJ_FIELD(model, short, 0x3a);
+        g_AnimRegs[1] %= OBJ_FIELD(model, short, 0x22);
     }
     if (obj->partmask) {
         first = 0;
@@ -1529,7 +1527,7 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
     else
         DrawModels(model, g_DrawMatrices);
     DrawVehicleFlash(obj, lod);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 

@@ -51,7 +51,6 @@ void SendControl(OBJECT *obj, OBJECT *veh, int kind);        // 0x430de0 (contro
 void LeaveControl(OBJECT *obj, OBJECT *veh, int kind);       // 0x430ee0 (control.cpp)
 extern int g_7f2dd0;                                         // 0x7f2dd0
 extern unsigned int g_Time7c72d0;                            // 0x7c72d0
-extern int g_AnimFrame;                                      // 0xbe8b74
 extern int g_HiddenParts;                                    // 0x96d1c0
 extern FMATRIX g_DrawMatrices[50];                           // 0x96d208
 extern "C" {
@@ -494,8 +493,8 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
     if (obj->def && DEFFIELD(obj->def, 0x118))
         ((void (*)(OBJECT *))DEFFIELD(obj->def, 0x118))(obj);
     if (model->anim.rate && &model->anim) {
-        g_AnimFrame = g_Time7c72d0 / (unsigned int)model->anim.rate;
-        g_AnimFrame %= model->anim.frames;
+        g_AnimRegs[1] = g_Time7c72d0 / (unsigned int)model->anim.rate;
+        g_AnimRegs[1] %= model->anim.frames;
     }
     if (!(obj->flags & 0x80000))
         FPlaceMatrix(&m, &obj->place);
@@ -513,7 +512,7 @@ void DrawEwep(GMODEL *model, int unused, OBJECT *obj)
         DrawModels2(model, g_DrawMatrices);
     else
         DrawModels(model, g_DrawMatrices);
-    g_AnimFrame = 0;
+    g_AnimRegs[1] = 0;
 }
 
 // 0x4d3f30: the place of the eye of the weapon w (the weapon of the

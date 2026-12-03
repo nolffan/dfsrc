@@ -439,11 +439,11 @@ void SetShaderMatrices(int a, int b, int c, int d)
     dev->SetVertexShaderConstant(0x24, &m2, 4);
 }
 
-extern int g_Unknownb7fe60[0x22e];                           // 0xb7fe60
+int g_Unknownb7fe60[0x22e];                                  // 0xb7fe60, up to g_GSysCaps
 
 // The matrices of the shadow projection (from the direction of the light).
 extern D3DXMATRIX g_Unknownbea768;                           // 0xbea768, the view
-extern D3DXMATRIX g_b808c8;                                  // 0xb808c8, its inverse
+D3DXMATRIX g_b808c8;                                         // 0xb808c8, its inverse
 extern float g_Unknownbea7a0;                                // 0xbea7a0
 extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8, the projection
 extern D3DXMATRIX g_Unknownbea700;                           // 0xbea700, view * projection

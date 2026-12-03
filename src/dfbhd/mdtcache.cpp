@@ -24,7 +24,11 @@ int g_Unknownb7a03c;                                         // 0xb7a03c
 char g_Unknownbe96e0[0x100];                                 // 0xbe96e0
 int g_Unknownb7fefc;                                         // 0xb7fefc
 RECT g_GClip;                                                // 0xbe8bb0
-int g_Unknownbe8b70[16];                                     // 0xbe8b70
+D3DXMATRIX g_Unknownbe8a70[4];                               // 0xbe8a70 (texcache.cpp)
+int g_AnimRegs[16];                                          // 0xbe8b70
+D3DXMATRIX g_Unknownbea700;                                  // 0xbea700 (texcache.cpp), view * projection
+D3DXMATRIX g_Unknownbea768;                                  // 0xbea768 (texcache.cpp), the view
+float g_Unknownbea7a0;                                       // 0xbea7a0 (texcache.cpp)
 
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
@@ -216,7 +220,7 @@ void QueueDraw(int mesh, D3DMATRIX *m, int a, MDTMAT **pmat, float dist)
         if (g_GState->unknown08) {
             mat = *pmat;
             if ((mat->flags & 0x10) && mat->reg < 0x10)
-                d->mat += g_Unknownbe8b70[mat->reg] % mat->frames;
+                d->mat += g_AnimRegs[mat->reg] % mat->frames;
         }
         t = ((unsigned)g_Unknownb807bc << 8) / 1000;
         d->alpha = CtrlValue(&d->mat->ctrl, t);
