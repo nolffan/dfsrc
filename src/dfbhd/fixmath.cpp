@@ -43,6 +43,7 @@ void MatrixRow0(MATRIX *m, VECTOR *v);
 void MatrixRow3(MATRIX *m, VECTOR *v);
 void InitSinTable(void);
 void Normalize(int *x, int *y, int *z);
+void MatrixToPlace(PLACE *p, MATRIX *m);
 int Distance(int a, int b, int c);
 void SinCos2(int angle, int *sin, int *cos);
 void SinCos(int angle, int *sin, int *cos);
@@ -567,37 +568,10 @@ void Normalize(int *x, int *y, int *z)
     *z = FixedDiv(*z, len);
 }
 
-// 0x55e6a0: an estimate of the length of a vector from the absolute
-// values of its components: the largest + 11/32 of the middle one + 1/4
-// of the smallest.
-int Distance(int a, int b, int c)
-{
-    int t;
-
-    if (a < b) {
-        t = a;
-        a = b;
-        b = t;
-    }
-    if (a < c) {
-        t = a;
-        a = c;
-        c = t;
-    }
-    if (b < c) {
-        t = b;
-        b = c;
-        c = t;
-    }
-    return a + (b * 11 >> 5) + (c >> 2);
-}
-
-// 0x55e6e0: the sine and the cosine of an angle (0x100000000 is a turn),
-// interpolated between the 1024 steps of the table. Not inlined into the
-// matrices of Direct3D before it (0x55db60): see docs/DFBHD.md, the
-// objects of cl 8799.
-#pragma auto_inline(off)
-void SinCos2(int angle, int *sin, int *cos)
+// The sine and the cosine of an angle (0x100000000 is a turn),
+// interpolated between the 1024 steps of the table. MatrixToPlace
+// (0x55e450) has it inline; SinCos2 is its copy that is not inlined.
+inline void SinCosLerp(int angle, int *sin, int *cos)
 {
     unsigned int i = (unsigned int)angle >> 22;
     int frac = angle & 0x3fffff;
@@ -626,6 +600,76 @@ void SinCos2(int angle, int *sin, int *cos)
         add eax, base
         mov [ecx], eax
     }
+}
+
+// Turns (y, x) by the angle of the sine s and the cosine c (2.22).
+#define ROTATE22(y, x, c, s) \
+    t = y; \
+    y = FixedMul22(y, c) + FixedMul22(x, s); \
+    x = FixedMul22(x, c) - FixedMul22(t, s)
+
+// 0x55e450: the place of a matrix: the angles (yaw, pitch, roll) of the
+// rotation and the translation.
+// near: retail loads m[0] after the first fild (the register of the load).
+void MatrixToPlace(PLACE *p, MATRIX *m)
+{
+    int x0, y0, z0;
+    int x2, y2, z2;
+    int t;
+    int s, c;
+    int s2, c2;
+
+    y2 = -m->m[6];
+    z2 = m->m[10];
+    y0 = -m->m[4];
+    x0 = m->m[0];
+    x2 = m->m[2];
+    z0 = m->m[8];
+    p->angle.x = (int)(atan2((double)y0, (double)x0) * -683565275.5764316);
+    SinCosLerp(p->angle.x, &s, &c);
+    ROTATE22(y2, x2, c, s);
+    ROTATE22(y0, x0, c, s);
+    p->angle.y = (int)(atan2((double)z0, (double)x0) * 683565275.5764316);
+    SinCosLerp(p->angle.y, &s2, &c2);
+    ROTATE22(x2, z2, s2, c2);
+    ROTATE22(x0, z0, s2, c2);
+    p->angle.z = (int)(atan2((double)y2, (double)z2) * 683565275.5764316);
+    p->pos.x = m->m[3];
+    p->pos.y = m->m[7];
+    p->pos.z = m->m[11];
+}
+
+// 0x55e6a0: an estimate of the length of a vector from the absolute
+// values of its components: the largest + 11/32 of the middle one + 1/4
+// of the smallest.
+int Distance(int a, int b, int c)
+{
+    int t;
+
+    if (a < b) {
+        t = a;
+        a = b;
+        b = t;
+    }
+    if (a < c) {
+        t = a;
+        a = c;
+        c = t;
+    }
+    if (b < c) {
+        t = b;
+        b = c;
+        c = t;
+    }
+    return a + (b * 11 >> 5) + (c >> 2);
+}
+
+// 0x55e6e0: SinCosLerp, not inlined into the matrices of Direct3D before
+// it (0x55db60): see docs/DFBHD.md, the objects of cl 8799.
+#pragma auto_inline(off)
+void SinCos2(int angle, int *sin, int *cos)
+{
+    SinCosLerp(angle, sin, cos);
 }
 #pragma auto_inline(on)
 

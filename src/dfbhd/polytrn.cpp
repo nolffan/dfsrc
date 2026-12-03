@@ -14,6 +14,7 @@ public:
     LodStorageStream();
     ~LodStorageStream();
     void SetUnknown2010(int value);
+    void FillVerts(int key, void *verts);
     void Select(int key);
     void ReadHeights(short *out, int *count, int *base, int *flag);
 
@@ -167,7 +168,7 @@ int g_LodSize;                                               // 0xe5d778
 int g_LodE6d900;                                             // 0xe6d900, the most values in one run of bits
 int g_LodDataSize;                                           // 0xe6d904, the size of g_LodBuffer
 int g_LodMask;                                               // 0xe6d908
-int g_LodParam;                                              // 0xe6d91c
+unsigned short *g_LodParam;                                  // 0xe6d91c, the heights
 
 // 0x538ab0: the size of the terrain (a power of 2), the number of its LODs
 // down to the size min.
@@ -177,7 +178,7 @@ void InitLods(int size, int min, int c, int d)
 
     g_LodSize = size;
     g_LodMask = size - 1;
-    g_LodParam = c;
+    g_LodParam = (unsigned short *)c;
     n = 0;
     while (size >= min) {
         size >>= 1;
@@ -227,6 +228,99 @@ int LodValue2(int i)
     return LodStorageStream::all[i].unknown2014[1];
 }
 
+
+// A vertex of a tile of the terrain (0x20 bytes).
+struct LODVERTEX {
+    float x;                                    // +0x00
+    float z;                                    // +0x04
+    float y;                                    // +0x08
+    unsigned long color;                        // +0x0c
+    float u, v;                                 // +0x10, in the tile
+    float u2, v2;                               // +0x18, in the map
+};
+
+// The two flags of a quarter of the height map (SetTerrainParams): whether
+// the quarter wraps in y and in x.
+struct LODQUARTER {
+    int wrapy;
+    int wrapx;
+};
+
+// 0x539100: the vertices of the tile key (x | y << 16; bit 31: flat, without
+// heights).
+// near: retail computes x and y after the first division (the schedule of
+// the start).
+void LodStorageStream::FillVerts(int key, void *verts)
+{
+    int flat = key & 0x80000000;
+    int x = key & 0xfff;
+    int y = (unsigned int)key >> 16 & 0xfff;
+    int i = x / tile * (g_LodSize / tile) + y / tile;
+    LODQUARTER *q;
+    LODVERTEX *v = (LODVERTEX *)verts;
+    int n, bits;
+    int masky, offy, maskx, offx;
+    int a, b;
+    int off;
+    int j;
+
+    off = offset1[i];
+    if (unknown200c)
+        off = offset1[0];
+    g_TerrainBits.SetData(g_LodBuffer, g_LodDataSize);
+    g_TerrainBits.Seek(off, 0);
+    g_TerrainBits.Skip(10);
+    g_TerrainBits.Skip(10);
+    n = g_TerrainBits.Get(16);
+    bits = g_TerrainBits.Get(4);
+    g_TerrainBits.Skip(7);
+    g_TerrainBits.Skip(1);
+    g_TerrainBits.Skip(8);
+    if (y < 0x200) {
+        if (x < 0x200)
+            q = (LODQUARTER *)&g_TerrainA;
+        else
+            q = (LODQUARTER *)&g_TerrainE;
+    } else {
+        if (x < 0x200)
+            q = (LODQUARTER *)&g_TerrainC;
+        else
+            q = (LODQUARTER *)&g_TerrainG;
+    }
+    if (q->wrapy) {
+        offy = y & 0x200;
+        masky = 0x1ff;
+    } else {
+        masky = 0x3ff;
+        offy = 0;
+    }
+    if (q->wrapx) {
+        maskx = 0x1ff;
+        offx = x & 0x200;
+    } else {
+        maskx = 0x3ff;
+        offx = 0;
+    }
+    g_TerrainBits.SetBits(bits);
+    for (j = 0; j < n; j++) {
+        a = g_TerrainBits.Read();
+        b = g_TerrainBits.Read();
+        v->x = (float)((x & 0x1ff) + b);
+        v->y = (float)((y & 0x1ff) + a);
+        v->z = (float)g_LodParam[((b + x & maskx) + offx) * g_LodSize + (a + y & masky) + offy] * (1.0f / 256.0f);
+        v->color = 0xffffffff;
+        v->u = 1.0f / tile * a;
+        v->v = 1.0f / tile * b;
+        v->u2 = (a + y) * g_TerrainScale;
+        v->v2 = (b + x) * g_TerrainScale;
+        if (flat) {
+            v->z = 0;
+            v->u = 0;
+            v->v = 0;
+        }
+        v++;
+    }
+}
 
 // 0x539460: the stream of the tile key (x | y << 16) of the LOD.
 void LodStorageStream::Select(int key)

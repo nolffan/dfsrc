@@ -386,7 +386,7 @@ public:
     virtual ~_PtlEmitter();                                      // 0x553ab0 (0x553a70)
     virtual void Start(struct PTLSPAWN *s, class _ParticleEffect *e); // +0x04
     virtual int Vf08();                                          // 0x554000
-    virtual void Vf0c();
+    virtual int Update(int dt);                                  // +0x0c, 0: ended
     virtual void Vf10();
     virtual void Vf14();
     virtual void Aim(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, int a, int b, int c, int d, int e); // +0x18
@@ -538,9 +538,14 @@ public:
     void EndDraw();                                              // 0x54fe10
     void Fn550710(int a);                                        // 0x550710
     void DrawEffects(D3DXMATRIX *view);                          // 0x54fe30
+    void Update(int dt);                                         // 0x54ff80
+    int Alloc(int n, void **verts, void **idx, short *base);     // 0x550110
     void DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long color); // 0x5502d0
+    void DrawBounds(struct PTLBOX *b, unsigned long color);      // 0x5503f0
     void DrawMarker(struct PTLMARKER *m);                        // 0x551330
-    void Fn550850();                                             // 0x550850
+    void DrawSorted();                                           // 0x550850
+    void SortGroup(void **items, int n, unsigned int axis, int done); // 0x550c40
+    void DrawGroup(void **items, int n);                         // 0x550e00
     void InitGfx();                                              // 0x54fa90
     void FreeGfx();                                              // 0x54fb70
 };

@@ -92,6 +92,8 @@ extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
 extern "C" char g_NoText[];                                  // 0x71e014
 extern "C" void LoadProgressNow(void);                       // 0x4b8f30 (gameloop.cpp)
 _PtlEmitter *CreateEmitter(_ParticleManager *m, int a);      // 0x54bbd0
+struct EFFECTMASK;
+int EffectVisible(EFFECTMASK *e);                            // 0x55d330 (ptlfiles.cpp)
 
 // 0x54b490: the pools, the lists, the heap of the particles and the factory
 // of the plain emitter.
@@ -733,7 +735,7 @@ void _ParticleManager::DrawEffects(D3DXMATRIX *v)
     unknown78 = 0;
     for (n = effects.First(1); n && !n->sentinel; n = n->next)
         ((_ParticleEffect *)n->data)->Draw(pass);
-    Fn550850();
+    DrawSorted();
     Fn550710(0);
     pass = 1;
     unknown78 = 0;
@@ -743,7 +745,89 @@ void _ParticleManager::DrawEffects(D3DXMATRIX *v)
             for (m = e->emitters.First(1); m && !m->sentinel; m = m->next)
                 ((_PtlEmitter *)m->data)->Draw(pass);
     }
-    Fn550850();
+    DrawSorted();
+}
+
+// 0x54ff80: moves the effects on by dt: removes the emitters that ended,
+// and the effects whose emitters all ended.
+// near: retail inlines e->Free() but calls RemoveEmitter in it (0x5539d0);
+// here RemoveEmitter is inlined there too (the inline budget: a larger
+// RemoveEmitter stops its inlining into Free 0x553520 and FreeEffects too).
+void _ParticleManager::Update(int dt)
+{
+    PtrNode *n, *next;
+    PtrNode *m, *mnext;
+    _ParticleEffect *e;
+    int alive, r;
+    int keep;
+
+    for (n = effects.First(1); n && !n->sentinel; n = next) {
+        e = (_ParticleEffect *)n->data;
+        next = n->next;
+        e->unknown64 = EffectVisible((EFFECTMASK *)e);
+        alive = 0;
+        for (m = e->emitters.First(1); m && !m->sentinel; m = mnext) {
+            r = ((_PtlEmitter *)m->data)->Update(dt);
+            mnext = m->next;
+            if (!r)
+                e->RemoveEmitter(m);
+            alive |= r;
+        }
+        if (!alive) {
+            m = effects.Find(e);
+            e = (_ParticleEffect *)m->data;
+            effects.Remove(m);
+            keep = 1;
+            if (logfn && !logfn(this, 1, (char *)e, logdata))
+                keep = 0;
+            e->Free();
+            if (keep && e)
+                delete e;
+        }
+    }
+}
+
+// 0x550110: the place of n particles in the buffers (4 vertices and 6
+// indices each): draws the particles of the buffers first when they are
+// full; locks the buffers at the first particles after a flush.
+int _ParticleManager::Alloc(int n, void **verts, void **idx, short *base)
+{
+    int last;
+    BYTE *vp, *ip;
+    DWORD flags;
+
+    *verts = 0;
+    *idx = 0;
+    if (unknown78 - unknown84 - unknown80 - n <= 0)
+        Fn550710(0);
+    if (maxParticles - unknown84 - unknown80 - n <= 0)
+        Fn550710(0);
+    if (maxParticles - unknown84 - unknown80 - n <= 0)
+        Fn550710(1);
+    if (unknown78 - unknown80 - unknown84 - n < 0)
+        unknown78 += n;
+    vp = 0;
+    ip = 0;
+    flags = D3DLOCK_DISCARD;
+    if (unknown74)
+        flags = D3DLOCK_DISCARD | D3DLOCK_NOOVERWRITE;
+    if (!unknown88) {
+        last = unknown78 < maxParticles ? unknown78 : maxParticles;
+        vb->Lock(unknown80 * 0x70, last * 0x70 - unknown80 * 0x70, &vp, flags);
+        ib->Lock(unknown80 * 12, last * 12 - unknown80 * 12, &ip, flags);
+        unknown94[0] = (int)vp;
+        unknown94[1] = (int)ip;
+        *base = (short)unknown80;
+    } else {
+        vp = (BYTE *)unknown94[0] + unknown84 * 0x70;
+        ip = (BYTE *)unknown94[1] + unknown84 * 12;
+        *base = (short)(unknown84 + unknown80);
+    }
+    *verts = vp;
+    *idx = ip;
+    unknown88 = 1;
+    unknown84 += n;
+    return 1;
 }
 
 // A vertex of the debug lines (D3DFVF_XYZRHW | D3DFVF_DIFFUSE).
@@ -787,6 +871,78 @@ void _ParticleManager::DrawBox(D3DXVECTOR3 *lo, D3DXVECTOR3 *hi, unsigned long c
     dev->SetRenderState(D3DRS_ZFUNC, zfunc);
 }
 
+// A box of an emitter (its bounds).
+struct PTLBOX {
+    D3DXVECTOR3 min;                            // +0x00
+    D3DXVECTOR3 max;                            // +0x0c
+
+    void Sphere(PSPHERE *s);                                     // 0x554450
+};
+
+// A vertex of the 3D debug lines (D3DFVF_XYZ | D3DFVF_DIFFUSE).
+struct PTLLINEVERTEX3 {
+    float x, y, z;
+    unsigned long color;
+};
+
+// 0x5503f0: the edges of the box b in the world.
+void _ParticleManager::DrawBounds(PTLBOX *b, unsigned long color)
+{
+    PTLLINEVERTEX3 v[8];
+    WORD idx[48] = {
+        0, 1, 1, 2, 2, 3, 3, 0,
+        0, 3, 3, 7, 7, 4, 4, 0,
+        1, 2, 2, 6, 6, 5, 5, 1,
+        4, 5, 5, 6, 6, 7, 7, 4,
+        0, 1, 1, 5, 5, 4, 4, 0,
+        3, 2, 2, 6, 6, 7, 7, 3,
+    };
+    IDirect3DDevice8 *dev;
+    IDirect3DBaseTexture8 *tex;
+    DWORD shader;
+    DWORD zfunc;
+
+    v[0].color = color;
+    v[1] = v[2] = v[3] = v[4] = v[0];
+    v[5] = v[6] = v[7] = v[0];
+    v[0].x = b->min.x;
+    v[0].y = b->max.y;
+    v[0].z = b->max.z;
+    v[1].x = b->max.x;
+    v[1].y = b->max.y;
+    v[1].z = b->max.z;
+    v[2].x = b->max.x;
+    v[2].y = b->max.y;
+    v[2].z = b->min.z;
+    v[3].x = b->min.x;
+    v[3].y = b->max.y;
+    v[3].z = b->min.z;
+    v[4].x = b->min.x;
+    v[4].y = b->min.y;
+    v[4].z = b->max.z;
+    v[5].x = b->max.x;
+    v[5].y = b->min.y;
+    v[5].z = b->max.z;
+    v[6].x = b->max.x;
+    v[6].y = b->min.y;
+    v[6].z = b->min.z;
+    v[7].x = b->min.x;
+    v[7].y = b->min.y;
+    v[7].z = b->min.z;
+    dev = Ghw_GetDevice();
+    dev->GetTexture(0, &tex);
+    dev->GetVertexShader(&shader);
+    dev->GetRenderState(D3DRS_ZFUNC, &zfunc);
+    dev->SetTexture(0, 0);
+    dev->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+    dev->SetVertexShader(D3DFVF_XYZ | D3DFVF_DIFFUSE);
+    dev->DrawIndexedPrimitiveUP(D3DPT_LINELIST, 0, 8, 24, idx, D3DFMT_INDEX16, v,
+                                sizeof(PTLLINEVERTEX3));
+    dev->SetTexture(0, tex);
+    dev->SetVertexShader(shader);
+    dev->SetRenderState(D3DRS_ZFUNC, zfunc);
+}
+
 // 0x550710: draws the particles written since the last flush; the
 // buffers start again from their start when they are full or at the last
 // flush of the frame.
@@ -820,6 +976,137 @@ void _ParticleManager::Fn550710(int last)
             unknown74 = 0;
     }
     unknown84 = 0;
+}
+
+// An entry of pool0: a particle of the sorted pass (0x20 bytes).
+struct PTLSORTITEM {
+    int unknown00;
+    int unknown04;
+    D3DXVECTOR3 pos;                            // +0x08, then on the screen
+    D3DXVECTOR3 ext;                            // +0x14, the radius, then the extents on the screen
+};
+
+// 0x550850: puts the particles of the sorted pass on the screen and draws
+// them in groups that do not overlap.
+// near: retail keeps p in a stack slot and stores 0 in it when the inline
+// At fails (stack slots, the order of two pushes).
+void _ParticleManager::DrawSorted()
+{
+    PTLSORTITEM *p;
+    PTLSORTITEM *e;
+    void **items;
+    IDirect3DDevice8 *dev;
+    D3DVIEWPORT8 vp;
+    D3DXMATRIX v, proj, world;
+    D3DXVECTOR3 out, a, b;
+    float r;
+    float dx, dy, dz;
+    int i, n;
+
+    if (!unknown18)
+        return;
+    dev = Ghw_GetDevice();
+    p = (PTLSORTITEM *)pool0.At(0);
+    dev->GetViewport(&vp);
+    dev->GetTransform(D3DTS_VIEW, &v);
+    dev->GetTransform(D3DTS_PROJECTION, &proj);
+    D3DXMatrixIdentity(&world);
+    e = p;
+    for (i = 0; i < unknown18; i++, e++) {
+        r = e->ext.x;
+        dx = r * view.m[0];
+        a.x = e->pos.x - dx;
+        dy = r * view.m[1];
+        a.y = e->pos.y - dy;
+        dz = r * view.m[2];
+        a.z = e->pos.z - dz;
+        b.x = dx + e->pos.x;
+        b.y = dy + e->pos.y;
+        b.z = dz + e->pos.z;
+        D3DXVec3Project(&out, &e->pos, &vp, &proj, &v, &world);
+        D3DXVec3Project(&a, &a, &vp, &proj, &v, &world);
+        D3DXVec3Project(&b, &b, &vp, &proj, &v, &world);
+        e->ext.x = e->ext.y = (float)fabs(b.x - a.x) * 0.5f;
+        dx = r * view.m[8];
+        a.x = e->pos.x - dx;
+        dz = r * view.m[9];
+        a.y = e->pos.y - dz;
+        dy = r * view.m[10];
+        a.z = e->pos.z - dy;
+        b.x = dx + e->pos.x;
+        b.y = dz + e->pos.y;
+        b.z = dy + e->pos.z;
+        D3DXVec3Project(&a, &a, &vp, &proj, &v, &world);
+        D3DXVec3Project(&b, &b, &vp, &proj, &v, &world);
+        e->ext.z = (float)fabs((b.z - a.z) * 0.5f);
+        e->pos = out;
+        e->pos.z = 1.0f - e->pos.z;
+    }
+    n = unknown18;
+    if (!pool1.Reserve(n))
+        return;
+    items = (void **)pool1.At(0);
+    for (i = 0; i < unknown18; i++)
+        items[i] = &p[i];
+    unknown38 = unknown18;
+    SortGroup(items, unknown18, 4, 0);
+}
+
+typedef int (*SORTFN)(void *a, void *b, void *ctx);
+extern "C" int SortKeys(char *keys, char *data, int n, int w, int dw, SORTFN cmp, void *ctx); // 0x4c79f0 (sysinfo.cpp)
+int CompareDepth(const void *a, const void *b, int *axis);   // 0x550bf0
+
+// 0x550c40: sorts the n particles of items along the axis (1: x, 2: y, 4: z)
+// and draws each group of them that overlaps none of the others; sorts the
+// groups that overlap along the next axis (done: the axes that were tried).
+void _ParticleManager::SortGroup(void **items, int n, unsigned int axis, int done)
+{
+    unsigned int half = axis >> 1;
+    unsigned int next = axis * 2 % 7;
+    float *f;
+    float hi, h;
+    int split, singles;
+    int start, i;
+
+    if (n <= 0)
+        return;
+    SortKeys((char *)items, 0, n, 4, 0, (SORTFN)CompareDepth, &half);
+    f = (float *)items[0];
+    hi = f[half + 5] + f[half + 2];
+    split = 0;
+    singles = 0;
+    start = 0;
+    for (i = 1; i < n; i++) {
+        f = (float *)items[i];
+        h = f[half + 2] + f[half + 5];
+        if (f[half + 2] - f[half + 5] < hi) {
+            split = 1;
+            if (hi < h)
+                hi = h;
+        } else {
+            if (split) {
+                SortGroup(&items[start], i - start, next, axis);
+            } else {
+                DrawGroup(&items[i - 1], 1);
+                singles++;
+            }
+            hi = h;
+            split = 0;
+            start = i;
+        }
+    }
+    if (!split) {
+        DrawGroup(&items[n - 1], 1);
+        return;
+    }
+    if (!singles) {
+        if ((axis | done) == 7)
+            DrawGroup(items, n);
+        else
+            SortGroup(items, n, next, axis | done);
+    } else {
+        SortGroup(&items[start], n - start, next, axis);
+    }
 }
 
 // 0x550bf0: the order of two particles by the difference of two of their
@@ -1196,14 +1483,6 @@ int _PtlEmitter::Vf08()
 {
     return unknown0c ? 0x54 : 0x48;
 }
-
-// A box of an emitter (its bounds).
-struct PTLBOX {
-    D3DXVECTOR3 min;                            // +0x00
-    D3DXVECTOR3 max;                            // +0x0c
-
-    void Sphere(PSPHERE *s);                                     // 0x554450
-};
 
 // 0x554450: the sphere around the box.
 void PTLBOX::Sphere(PSPHERE *s)
