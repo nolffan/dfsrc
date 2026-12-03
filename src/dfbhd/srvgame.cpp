@@ -14,6 +14,7 @@
 #include "server.h"
 #include "weapon.h"
 #include "player.h"
+#include <math.h>
 
 // The ban list (novaworld.cpp's list of names with values).
 struct BANLIST {
@@ -40,7 +41,7 @@ void ReportNoStrikes(void);
 void Report(char *text, int a, int b);                  // 0x462eb0
 void ScoreEvent(int a, OBJECT *obj, int kind, OBJECT *other, int b); // 0x4c14a0
 void PlayerKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5b10
-void ObjectKilled(OBJECT *obj, OBJECT *killer, int how);     // 0x4a5e60
+
 void ServerRemoveObject(OBJECT *obj);                        // 0x4a6120
 void *GiveWeapon(void *slots, OBJECT *owner, OBJECT *from);  // 0x4c90e0
 void FreeObject(OBJECT *obj);                                // 0x4418b0
@@ -92,6 +93,43 @@ extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi
 extern int g_StrikesLeft;                                    // 0x9dddd4
 extern char g_9f21e8;                                        // 0x9f21e8
 extern WEAPONDEF g_WeaponDefs[NUMWEAPONDEFS];                // 0xa05360 (weapon.cpp)
+extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
+extern int g_9ed5e8;                                         // 0x9ed5e8 (serverstat.cpp)
+
+// A round that a player fires (0x30 bytes): the server makes a SHOTREQ
+// (client.h) of it and keeps an event record.
+struct SHOTARGS {
+    PLACE *place;                               // +0x00
+    OBJECT *obj;                                // +0x04, the owner
+    int flags;                                  // +0x08, 2: the weapon gives +0x18
+    int weapon;                                 // +0x0c, the id of the weapon
+    int id;                                     // +0x10
+    int bar;                                    // +0x14
+    char c;                                     // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int unknown28;                              // +0x28
+    int unknown2c;                              // +0x2c
+};
+// The shot that rounds.cpp fires (0x2c bytes: client.h's SHOTREQ).
+struct SVRSHOT {
+    PLACE *pl;                                  // +0x00
+    OBJECT *obj;                                // +0x04
+    int id;                                     // +0x08
+    WEAPONDEF *def;                             // +0x0c
+    int bar;                                    // +0x10
+    char c;                                     // +0x14
+    int unknown18;                              // +0x18
+    int unknown1c;                              // +0x1c
+    int unknown20;                              // +0x20
+    int unknown24;                              // +0x24
+    int d;                                      // +0x28
+};
+extern "C" {
+OBJECT *Unknown48e210(void);                                 // 0x48e210 (rounds.cpp)
+int Unknown48e2c0(SVRSHOT *req);                             // 0x48e2c0 (rounds.cpp)
+}
 
 // The .bss 0x9dade8..0x9ddcc4 (after that of script.cpp, before that of
 // server.cpp). This file reads all of these globals; the other readers
@@ -108,6 +146,7 @@ int g_9dae04;                                                // 0x9dae04
 int g_9dae08;                                                // 0x9dae08
 EVENTREC g_EventRecs[256];                                   // 0x9dae20 (serverstat.cpp)
 int g_NumEventRecs;                                          // 0x9dda20
+int g_EventRecNext;                                          // 0x9dda24, the next record of the ring
 int g_Difficulty;                                            // 0x9dda2c (scan.cpp)
 int g_9dda30;                                                // 0x9dda30 (psp.cpp: Set9dda30)
 int g_9dda34;                                                // 0x9dda34 (psp.cpp: Toggle9dda34)
@@ -132,6 +171,18 @@ struct GAMESTATS {
     int soldiers;                               // 0x9eaa40
     int aircraft;                               // 0x9eaa44
     int unknown18[(0x48 - 0x18) / 4];
+    int killedai;                               // 0x9eaa48, the AI that the player killed
+    int killedaipoints;                         // 0x9eaa4c
+    int killedsoldiers;                         // 0x9eaa50
+    int killedsoldierpoints;                    // 0x9eaa54
+    int killedvehicles;                         // 0x9eaa58
+    int killedvehiclepoints;                    // 0x9eaa5c
+    int killedaircraft;                         // 0x9eaa60
+    int killedaircraftpoints;                   // 0x9eaa64
+    int killedside1;                            // 0x9eaa68
+    int killedside1points;                      // 0x9eaa6c
+    int killedside0;                            // 0x9eaa70
+    int killedside0points;                      // 0x9eaa74
     int scores;                                 // 0x9eaa78
     int points;                                 // 0x9eaa7c
     int unknown50[(0x84 - 0x50) / 4];
@@ -812,6 +863,116 @@ void CountScore(int unused, int points)
     g_StatPoints += points;
 }
 
+// 0x4a5e60: the player killed the object other: the counts and the
+// points of the statistics (the own sides take points away).
+void ObjectKilled(OBJECT *obj, OBJECT *other, int how)
+{
+    if (OBJ_FIELD(other, char, 0x286)) {
+        g_Stats.killedai++;
+        g_Stats.killedaipoints += OBJ_FIELD(other->def, short, 0x164);
+        return;
+    }
+    if (other->side == 0) {
+        g_Stats.killedside0++;
+        g_Stats.killedside0points -= OBJ_FIELD(other->def, short, 0x164);
+        return;
+    }
+    if (other->side == 1) {
+        g_Stats.killedside1++;
+        g_Stats.killedside1points -= OBJ_FIELD(other->def, short, 0x164);
+        return;
+    }
+    switch (OBJ_FIELD(other->def, unsigned char, 0x166)) {
+    case 3:
+    case 4:
+        g_Stats.killedvehicles++;
+        g_Stats.killedvehiclepoints += OBJ_FIELD(other->def, short, 0x164);
+        return;
+    case 1:
+    case 2:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 10:
+        g_Stats.killedsoldiers++;
+        g_Stats.killedsoldierpoints += OBJ_FIELD(other->def, short, 0x164);
+        return;
+    case 9:
+        g_Stats.killedaircraft++;
+        g_Stats.killedaircraftpoints += OBJ_FIELD(other->def, short, 0x164);
+        return;
+    default:
+        g_Stats.killedsoldiers++;
+        g_Stats.killedsoldierpoints += OBJ_FIELD(other->def, short, 0x164);
+        return;
+    }
+}
+
+// 0x4aa570: fires the round of a: the shot and its event record (the
+// ring g_EventRecs).
+int RecordShot(SHOTARGS *a)
+{
+    PLACE *place = a->place;
+    OBJECT *obj = a->obj;
+    int flags = a->flags;
+    int weapon = a->weapon;
+    int id = a->id;
+    int bar = a->bar;
+    char c = a->c;
+    int v = a->unknown1c;
+    OBJECT *rounds = Unknown48e210();
+    int seed = g_Seed;
+    WEAPONDEF *def;
+    EVENTREC *rec;
+    OBJECT *round;
+    PLACE pos;
+    SVRSHOT req;
+
+    if (flags & 2) {
+        def = WeaponDef(weapon);
+        if (def)
+            v = def->id;
+    } else
+        def = 0;
+    rec = &g_EventRecs[g_EventRecNext];
+    pos = *place;
+    memset(&req, 0, sizeof(req));
+    req.pl = place;
+    req.obj = obj;
+    req.id = id;
+    req.def = def;
+    req.bar = bar;
+    req.c = c;
+    req.unknown18 = v;
+    req.unknown1c = a->unknown20;
+    req.unknown20 = a->unknown24;
+    req.unknown24 = a->unknown28;
+    req.d = a->unknown2c;
+    round = &rounds[Unknown48e2c0(&req)];
+    if (!obj)
+        rec->obj = 0;
+    else
+        rec->obj = (unsigned)((char *)obj - (char *)g_Objects) / sizeof(OBJECT) + 1;
+    rec->time = g_9ed5e8;
+    rec->seed = seed;
+    rec->pos.x = pos.pos.x;
+    rec->pos.y = pos.pos.y;
+    rec->pos.z = pos.pos.z;
+    rec->yaw = pos.angle.x;
+    rec->pitch = pos.angle.y;
+    rec->flags = flags;
+    rec->weapon = weapon;
+    rec->round = OBJ_FIELD(round, short, 0x48);
+    rec->bar = bar;
+    rec->c = c;
+    if (g_NumEventRecs < 256)
+        g_NumEventRecs++;
+    if (++g_EventRecNext >= 256)
+        g_EventRecNext = 0;
+    return 1;
+}
+
 // 0x4a5f90: the object obj killed other.
 void Killed(OBJECT *obj, OBJECT *other, int how)
 {
@@ -1281,6 +1442,81 @@ OBJECT *NearestEnemy(SVRPLAYER *pl)
         }
     }
     return best;
+}
+
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+extern int g_9f21bc;                                         // 0x9f21bc (links.cpp), the frames before a bot respawns
+extern int g_BotMode;                                        // 0x63df38 (serverlog.cpp)
+#ifndef RAD2ANGLE
+#define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
+#endif
+
+// 0x4a7e00: the bots in the game in each frame: a bot that is dead
+// respawns; by g_BotMode it turns (1), turns to its nearest enemy (2) or
+// also fires at it (3).
+// near: retail keeps 0 in ebx for all the compares and the pushes of 0;
+// ours uses immediates.
+void UpdateBots(void)
+{
+    int wait;
+    int n;
+    SVRPLAYER *pl;
+    OBJECT *obj, *e;
+    int dx, dy;
+
+    if ((unsigned)g_9dae04 > 0 || g_9f3710)
+        return;
+    wait = g_9f21bc;
+    if (wait < 15)
+        wait = 15;
+    for (n = g_Server->count, pl = g_Server->players; n > 0; n--, pl++) {
+        if (!pl->used || !(obj = pl->obj) || pl->state != 8 || !pl->unknownade0b)
+            continue;
+        if (pl->unknownad9bd) {
+            ServerRemovePlayer(pl);
+            continue;
+        }
+        if (obj->flags & 4) {
+            if (pl->unknownada44)
+                ServerRespawn(pl, 0);
+            else if (pl->unknown68cc > wait)
+                ServerRespawn(pl, 0);
+            continue;
+        }
+        if (g_BotMode == 1) {
+            if (pl->id & 1) {
+                obj->yaw += 0xfc002000;
+                OBJ_FIELD(obj, int, 0x164) = 0x2c;
+            } else {
+                obj->yaw += 0x3ffe000;
+                OBJ_FIELD(obj, int, 0x164) = 0x2c;
+            }
+        } else if (g_BotMode == 2) {
+            e = NearestEnemy(pl);
+            if (e) {
+                dx = e->pos.x - obj->pos.x;
+                dy = e->pos.y - obj->pos.y;
+                if ((Distance(dx, dy, 0) >> 16) < 500)
+                    obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+            } else
+                obj->yaw += 0xfa002000;
+            OBJ_FIELD(obj, int, 0x164) = 1;
+        } else if (g_BotMode == 3) {
+            e = NearestEnemy(pl);
+            if (e) {
+                dx = e->pos.x - obj->pos.x;
+                dy = e->pos.y - obj->pos.y;
+                if ((Distance(dx, dy, 0) >> 16) < 500)
+                    obj->yaw = (int)(atan2((double)dy, (double)dx) * RAD2ANGLE);
+                OBJ_FIELD(obj, int, 0x164) = 0x24;
+            } else {
+                obj->yaw += 0xfa002000;
+                OBJ_FIELD(obj, int, 0x164) = 1;
+            }
+        } else
+            OBJ_FIELD(obj, int, 0x164) = 1;
+        OBJ_FIELD(obj, int, 0x160) = 0;
+    }
 }
 
 // 0x4aa710: killer destroyed obj in a game of the network (the score of

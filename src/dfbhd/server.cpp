@@ -267,13 +267,6 @@ extern int g_Replay;                                         // 0x9f2190
 extern int g_9dae04;                                         // 0x9dae04
 
 // An artillery strike that a player called (0x10 bytes).
-struct STRIKE {
-    OBJECT *obj;                                // +0x00, of the player
-    int x;                                      // +0x04
-    int z;                                      // +0x08
-    int time;                                   // +0x0c, > 0: in use
-};
-
 STRIKE g_Strikes[16];                                        // 0x9ddcc8
 int g_TargetX;                                               // 0x9dddc8
 int g_TargetZ;                                               // 0x9dddcc
@@ -1034,6 +1027,112 @@ extern int g_9f2194;                                         // 0x9f2194, the co
 // The counts of the client: a field of g_Net (0x71f4d4, clientmsg.cpp).
 extern CNetClient g_Net;                                     // 0x71f4d4
 #define g_7c6500 (*(NETCOUNTS *)((char *)&g_Net + 0xa702c))  // 0x7c6500
+
+extern "C" {
+WEAPONDEF *FindWeaponByName(char *name);                     // 0x4cad00 (weapon.cpp)
+int FindWeaponIndex(char *name);                             // 0x4cacb0 (weapon.cpp)
+int AmmoCount(int cls, OBJECT *obj);                         // 0x4cd480 (weapon.cpp)
+int GetSlotAmmo(int slot, OBJECT *obj);                      // 0x4cd3b0 (weapon.cpp)
+void SelectWeaponId(int a);                                  // 0x489570
+void SelectWeapon(WEAPON *w);                                // 0x487270
+}
+extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
+extern unsigned char g_9f2150;                               // 0x9f2150 (gameloop.cpp), the character
+
+// 0x49ca60: the weapons of the player pl: the first weapon of the kinds
+// 1, 2 and 0, and up to three weapons of the kind 3 with their rounds.
+// The player of the host selects its weapon; the other players get them
+// (message 0x57).
+// near: our compiler joins the pointer of the second loop of PutChar to
+// the first (retail keeps it); registers.
+void ServerSendLoadout(SVRPLAYER *pl)
+{
+    int primary, secondary, third;
+    char *name;
+    int n;
+    int ids[3];
+    int ammo[3];
+    WEAPONDEF *def;
+    int id;
+    int k;
+    int i;
+    WEAPON *w;
+    int r;
+    char *p, *end;
+
+    primary = 0;
+    secondary = 0;
+    third = 0;
+    k = 0;
+    if (pl->bot) {
+        memcpy(g_9f2f11, pl->unknownadb70, sizeof(g_9f2f11));
+        *(int *)&g_9f2150 = pl->charid;
+    }
+    memset(ids, 0, sizeof(ids));
+    for (n = 60, name = &pl->wpnames[0][1]; n; n--, name += 0x28) {
+        if (!name[-1])
+            continue;
+        def = FindWeaponByName(name);
+        if (!def)
+            continue;
+        id = FindWeaponIndex(name);
+        if (!OBJ_FIELD(def, int, 0x28c))
+            continue;
+        switch (OBJ_FIELD(def, int, 0x288)) {
+        case 1:
+            if (!primary)
+                primary = id;
+            break;
+        case 2:
+            if (!secondary)
+                secondary = id;
+            break;
+        case 0:
+            if (!third)
+                third = id;
+            break;
+        case 3:
+            if (k >= 3)
+                break;
+            ids[k] = id;
+            ammo[k] = AmmoCount(def->ammoclass, pl->obj);
+            r = 0;
+            if (def->ammoslot)
+                r = GetSlotAmmo(def->ammoslot, pl->obj);
+            else
+                for (i = 0, w = pl->weapons[0]; i < 250; i++, w++)
+                    if (w->def == def) {
+                        r = w->rounds;
+                        break;
+                    }
+            ammo[k] += r;
+            k++;
+            break;
+        }
+    }
+    if (g_PlayerState.player && g_PlayerState.player == pl->obj) {
+        def = WeaponDef(primary);
+        if (def)
+            g_PlayerState.unknown14c = def->slot * 25 + def->index;
+        SelectWeaponId(g_PlayerState.unknown14c);
+        SelectWeapon(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc));
+        return;
+    }
+    p = g_ServerMsg.data;
+    end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    PutChar(p, end, pl->charid);
+    PutChar(p, end, primary);
+    PutChar(p, end, secondary);
+    PutChar(p, end, third);
+    for (i = 0; i < 3; i++)
+        PutChar(p, end, ids[i]);
+    for (i = 0; i < 3; i++)
+        PutChar(p, end, ammo[i]);
+    g_ServerMsg.len = p - g_ServerMsg.data;
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    ServerSend(0x57, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+}
 
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the

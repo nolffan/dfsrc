@@ -17,6 +17,67 @@
 extern DOOR g_Doors[];                                       // 0x87a7d8
 int g_9e0650;                                                // 0x9e0650
 
+struct VIEWPORT;
+extern "C" {
+char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
+void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color); // 0x4b5b70
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52dd90
+}
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+extern int g_TeamColor;                                      // 0x9f366c
+extern int g_ReportColor2;                                   // 0x9f3674
+extern int g_TextColor;                                      // 0x9f3690
+extern int g_GameType;                                       // 0x9f21a4
+
+// 0x4afa70: draws the list of the players of the server (at most 64, in
+// four columns of 16): the number, a value by the type of the game and
+// the name, in the color of the team.
+void DrawPlayerList(void)
+{
+    int color;
+    int text;
+    SVRPLAYER *pl;
+    int x;
+    int y;
+    int i;
+    char buf[0x80];
+
+    text = g_TextColor;
+    DrawTextBox3(&g_Viewport, 100, 100, 0x39c, 0x29c, MenuText("Server", "STRSRV23"), 0xff);
+    for (i = 0, pl = g_Server->players; i < g_Server->count; i++, pl++) {
+        if (i >= 64)
+            continue;
+        x = i / 16 * 200 + 130;
+        y = (i % 16 + 6) * 30;
+        if (!pl->used) {
+            DrawViewText(&g_Viewport, x, y, 0, "--", &g_GameFonts[1], text, 0);
+            continue;
+        }
+        if (g_GameType == 0 || g_GameType == 4 || g_GameType == 9)
+            color = text;
+        else if (pl->team == 1)
+            color = g_TeamColor;
+        else if (pl->team == 2)
+            color = g_ReportColor2;
+        else if (pl->team == 3)
+            color = 0xffffff00;
+        else if (pl->team == 4)
+            color = 0xffff027f;
+        else
+            color = text;
+        if (g_GameType == 0 || g_GameType == 1)
+            sprintf(buf, "%2i %3i %s", i, pl->unknownadaf4, pl->name);
+        else if (g_GameType == 4 || g_GameType == 3)
+            sprintf(buf, "%2i %2i:%02i %s", i, pl->points / 60, pl->points % 60, pl->name);
+        else if (g_GameType == 7 || g_GameType == 8 || g_GameType == 9)
+            sprintf(buf, "%2i %2i %s", i, pl->unknownadaa8, pl->name);
+        else
+            sprintf(buf, "%2i %2i %s", i, 0, pl->name);
+        DrawViewText(&g_Viewport, x, y, 0, buf, &g_GameFonts[1], color, 0);
+    }
+}
+
 // 0x4afc80
 void Toggle9e0650(void)
 {
@@ -762,6 +823,63 @@ static inline void SendUnitText(int team, char *text)
     TextBufAdd(&b, text);
     g_ServerMsg.len = b.cur - b.start;
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// Sends a text (message 0xf, kind 8) to the player pl through a text
+// buffer.
+static inline void SendPlayerText(SVRPLAYER *pl, char *text)
+{
+    TEXTBUF b;
+
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    b.start = g_ServerMsg.data;
+    b.size = sizeof(g_ServerMsg.data);
+    b.end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
+    b.cur = g_ServerMsg.data + 1;
+    *b.start = 8;
+    TextBufAdd(&b, text);
+    g_ServerMsg.len = b.cur - b.start;
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// 0x4b1f70: the units of the team of the player pl and their members
+// (texts to pl).
+// near: retail loads b.start before b.cur for the length of the texts of
+// the members (as UnitDisband).
+void ListUnits(SVRPLAYER *pl)
+{
+    char text[0x800];
+    TEXTBUF m;
+    TEXTBUF b;
+    UNIT *u;
+    UNITNODE *n;
+    int count;
+
+    count = 0;
+    for (u = g_Units->head; u; u = u->next) {
+        if (u->kind != pl->team)
+            continue;
+        count++;
+        sprintf(text, "Unit (#%ld): \"%s\" (%ld member(s))", u->id, u->name, u->count);
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data));
+        PutChar(b.cur, b.end, 8);
+        TextBufAdd(&b, text);
+        g_ServerMsg.len = b.cur - b.start;
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+        for (n = u->head; n; n = n->next) {
+            sprintf(text, "  (%ld) %s", ((SVRPLAYER *)n->obj)->id, ((SVRPLAYER *)n->obj)->name);
+            SendPlayerText(pl, text);
+        }
+    }
+    if (!count) {
+        sprintf(text, "There are no units created on your team.");
+        g_SendFlags = SEND_PLAYER;
+        g_SendPlayer = pl;
+        SendText(text);
+    }
 }
 
 // 0x4b29d0: the unit is disbanded: each of its players leaves it (a text

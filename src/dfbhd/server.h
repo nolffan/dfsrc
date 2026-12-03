@@ -698,6 +698,14 @@ static inline SVRPLAYER *PlayerAt(int i)
     return &g_Server->players[i];
 }
 
+// An artillery strike (0x10 bytes; 16 at 0x9ddcc8, server.cpp).
+struct STRIKE {
+    OBJECT *obj;                                // +0x00, of the player
+    int x;                                      // +0x04
+    int z;                                      // +0x08
+    int time;                                   // +0x0c, > 0: in use
+};
+
 // A record of an event that the server keeps for its players (0x2c
 // bytes; 256 at 0x9dae20; BuildRecord sends 0x29 bytes of it).
 struct EVENTREC {
@@ -706,7 +714,13 @@ struct EVENTREC {
     VECTOR pos;                                 // +0x08
     int yaw;                                    // +0x14
     int pitch;                                  // +0x18
-    char unknown1c[0x2c - 0x1c];
+    int weapon;                                 // +0x1c, the id of the weapon
+    int seed;                                   // +0x20, the random seed
+    short round;                                // +0x24, a short of the round (+0x48)
+    char flags;                                 // +0x26
+    char bar;                                   // +0x27
+    char c;                                     // +0x28
+    char unknown29[0x2c - 0x29];
 };
 
 // The statistics of a player or a team (0x98 bytes; score.cpp, P7).
@@ -957,6 +971,15 @@ int ServerPacket(SVRPLAYER *pl, char *msg, int len, unsigned int flags);  // 0x4
 void ServerSendQueued(SVRPLAYER *pl);                                  // 0x4a4030
 char *ClassText(int c);                                                // 0x4a82a0
 int BuildObjectState(char *buf, int size, OBJECT *obj, short a, short b, char c, short d, char e, short f, char g, short h); // 0x49de00
+void ObjectKilled(OBJECT *obj, OBJECT *other, int how);                // 0x4a5e60
+struct SHOTARGS;
+int RecordShot(SHOTARGS *a);                                           // 0x4aa570
+void PlaceAtPathObject(OBJECT *obj, int kind);                         // 0x4aba80
+void UpdateStrikes(void);                                              // 0x4acb30
+void UpdateBots(void);                                                 // 0x4a7e00
+void DrawPlayerList(void);                                             // 0x4afa70
+void ListUnits(SVRPLAYER *pl);                                         // 0x4b1f70
+void ServerSendLoadout(SVRPLAYER *pl);                                 // 0x49ca60
 }
 
 extern OBJECT *g_Objects;                                    // 0x715900

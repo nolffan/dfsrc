@@ -37,6 +37,10 @@ SVRSTATUS g_ServerStatus;                                    // 0x9e4748
 
 SVRCOUNTS g_ServerCounts;                                    // 0x9e06a8
 
+// The behaviour of the bots (srvgame.cpp's UpdateBots): 1 turn, 2 turn
+// to the nearest enemy, 3 also fire.
+int g_BotMode = 1;                                           // 0x63df38
+
 // The reasons of a punt (serverstat.cpp: punt.log). The array and its
 // literals are in .data 0x63df3c..0x63e6d4, after the literals of
 // script.cpp and before those of this file, thus it is put here. The

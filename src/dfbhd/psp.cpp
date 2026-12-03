@@ -19,7 +19,21 @@ WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90
 void SetWeapon(WEAPON *w, WEAPONDEF *def, OBJECT *owner);    // 0x4c8b80
 void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420
 void ServerReport(int a);                                    // 0x4ad230
+void FreeSortList(void **list);                              // 0x4bd260 (sortlist.cpp)
+SORTLIST *NewSortList(int max);                              // 0x4bd200 (sortlist.cpp)
+int Distance(int a, int b, int c);                           // 0x55e6a0
 }
+extern void *g_9ed5fc;                                       // 0x9ed5fc, a SORTLIST (serverstat.cpp)
+extern OBJECT *g_PathObjects;                                // 0x71590c
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern int g_NumObjects;                                     // 0x683f10
+extern STRIKE g_Strikes[16];                                 // 0x9ddcc8 (server.cpp)
+extern int g_TargetX;                                        // 0x9dddc8 (server.cpp)
+extern int g_TargetZ;                                        // 0x9dddcc (server.cpp)
+extern int g_TargetTime;                                     // 0x9dddd0 (server.cpp)
+extern int g_9f2194;                                         // 0x9f2194
+extern struct MEDTEXT { int unknown00; char text[1]; } *g_ArtyText;  // 0xa021f4
+extern "C" void FireSmoke(OBJECT *obj, int *pos, int kind);  // 0x43dd70
 
 extern int g_9dda30;                                         // 0x9dda30
 extern int g_9dda34;                                         // 0x9dda34
@@ -31,6 +45,125 @@ struct MAPHEADER;
 extern "C" MAPHEADER g_MapHeader;                            // 0x715698
 #define g_71573c (*(int *)((char *)&g_MapHeader + 0xa4))     // 0x71573c, the used entries of g_ObjectsB
 extern int g_DoorNext;                                       // 0x9ed648
+
+// 0x4aba80: puts obj at the place of a path object of the kind kind: the
+// one whose nearest other active object is the farthest; when no other
+// object is active, one at random.
+// near: retail keeps 0 in esi for the last argument of Distance and the
+// store of any; ours pushes an immediate.
+void PlaceAtPathObject(OBJECT *obj, int kind)
+{
+    int n;
+    int i, j;
+    int count, any;
+    int d, best;
+    int dx, dy;
+    OBJECT *p, *o;
+    SORTENTRY *e;
+
+    n = 0;
+    for (i = 0; i < g_NumPathObjects; i++)
+        if (g_PathObjects[i].used == kind)
+            n++;
+    if (!n)
+        return;
+    if (g_9ed5fc && ((SORTLIST *)g_9ed5fc)->max < n)
+        FreeSortList(&g_9ed5fc);
+    if (!g_9ed5fc) {
+        g_9ed5fc = NewSortList(n);
+        if (!g_9ed5fc)
+            return;
+    } else
+        ((SORTLIST *)g_9ed5fc)->Clear();
+    any = 1;
+    count = 0;
+    for (i = 0; i < g_NumPathObjects; i++) {
+        p = &g_PathObjects[i];
+        if (p->used != kind)
+            continue;
+        best = 0x7fffffff;
+        for (j = 0; j < g_NumObjects; j++) {
+            o = &g_Objects[j];
+            if (!(o->flags & 1) || o == obj)
+                continue;
+            count++;
+            dx = abs(o->pos.x - p->pos.x);
+            dy = abs(o->pos.y - p->pos.y);
+            d = Distance(dx, dy, 0) >> 16;
+            if (best == 0x7fffffff || d < best) {
+                best = d;
+                any = 0;
+            }
+        }
+        ((SORTLIST *)g_9ed5fc)->Add(best, (int)p, i, 0);
+    }
+    if (count && any)
+        for (e = ((SORTLIST *)g_9ed5fc)->entries, i = ((SORTLIST *)g_9ed5fc)->count; i > 0; i--, e++)
+            e->key = (rand() >> 8) & 0xffff;
+    ((SORTLIST *)g_9ed5fc)->SortDown();
+    obj->place = ((OBJECT *)((SORTLIST *)g_9ed5fc)->entries->a)->place;
+}
+
+// 0x4acb30: the artillery strikes in each frame: they move to the target
+// while it is set; at the time 0x6b the players get a text at the place
+// of the strike, at 0 the shells fall (smoke at the place).
+void UpdateStrikes(void)
+{
+    int i;
+    int dx, dz, ax, az, d;
+    OBJECT *obj;
+    PLACE p;
+
+    for (i = 0; i < 16; i++) {
+        if (g_Strikes[i].time <= 0)
+            continue;
+        g_Strikes[i].time--;
+        if (g_TargetTime > 0) {
+            dx = g_TargetX - g_Strikes[i].x;
+            dz = g_TargetZ - g_Strikes[i].z;
+            az = abs(dz);
+            ax = abs(dx);
+            if (ax > az)
+                d = ax + (az >> 1);
+            else
+                d = az + (ax >> 1);
+            if (d) {
+                g_Strikes[i].x += FixedDiv(dx, d);
+                g_Strikes[i].z += FixedDiv(dz, d);
+            }
+        }
+        if (g_Strikes[i].time == 0x6b) {
+            p.pos.x = g_Strikes[i].x;
+            p.pos.y = g_Strikes[i].z;
+            p.pos.z = GroundHeight(p.pos.x, p.pos.y) + 0x1999;
+            if (p.pos.z < g_Sky.water)
+                p.pos.z = g_Sky.water + 0x4000;
+            if (g_9f2194 && g_ArtyText && g_Replay) {
+                g_SendFlags = SEND_STATE89;
+                g_ServerMsg.len = BuildTextVector(g_ServerMsg.data, sizeof(g_ServerMsg.data), 1, g_ArtyText->text, (int *)&p);
+                ServerSend(0x31, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            }
+        }
+        if (g_Strikes[i].time == 0) {
+            p.angle.x = 0;
+            p.angle.y = 0;
+            p.angle.z = 0;
+            p.pos.x = g_Strikes[i].x;
+            p.pos.y = g_Strikes[i].z;
+            p.pos.z = GroundHeight(p.pos.x, p.pos.y) + 0x1999;
+            if (p.pos.z < g_Sky.water)
+                p.pos.z = g_Sky.water + 0x4000;
+            obj = g_Strikes[i].obj;
+            if (g_Replay) {
+                g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+                g_ServerMsg.len = BuildHitMsg(g_ServerMsg.data, sizeof(g_ServerMsg.data), 2, 200, obj, (int *)&p, 0x3333);
+                ServerSend(0x1d, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                FireSmoke(obj, (int *)&p, 200);
+            }
+        }
+    }
+    g_TargetTime--;
+}
 
 // 0x4ac1a0: the player pl gets the weapons of its list of names.
 void GivePlayerWeapons(SVRPLAYER *pl)
