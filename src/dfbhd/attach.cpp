@@ -24,7 +24,7 @@ int Unknown44d360(OBJECT *obj, int a);                       // 0x44d360
 int VehOrderCommand(OBJECT *obj, int *msg);                  // 0x44d6d0
 int VehLinkCommand(OBJECT *obj, int *msg);                   // 0x44d9f0
 void Unknown450630(OBJECT *obj);                             // 0x450630
-OBJECT *Unknown44de30(OBJECT *obj);                          // 0x44de30
+OBJECT *FindPlaneTarget(OBJECT *obj);                        // 0x44de30
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai);                // 0x44dbf0
 int Unknown44d450(VEHPATH *p, OBJECT *obj);                  // 0x44d450
 int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int a); // 0x4801f0
@@ -516,6 +516,192 @@ void PlaneFollowPath(OBJECT *obj, VEHAI *ai)
     ai->unknown220 = turn;
 }
 
+extern "C++" int g_DebugFlags;                               // 0x9f3718, 0x800: the AI does not see the player
+extern "C++" int g_9f3710;                                   // 0x9f3710 (gameloop.cpp)
+extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
+#ifndef RAD2ANGLE
+#define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
+#endif
+
+// near: retail computes the address of the priorities (def+0x28) before
+// the first tests, then tests the flags of the info in memory.
+// 0x44de30: the target of a plane: for each of the four priorities of its
+// definition (def+0x28: 0 the planes, then the objects of g_Objects; 1 the
+// static objects; 2 g_Objects; 3 the vehicles) the enemy in one of its two
+// cones (def+0x48 and +0x4c, def+0x40 and +0x44) with the best score of
+// the angle, the distance, its kind and its cover. The target of its
+// orders or of its leader is taken first when it can be seen.
+OBJECT *FindPlaneTarget(OBJECT *obj)
+{
+    VEHAI *ai;
+    OBJECT *best;
+    int bestscore;
+    int passes;
+    int second;
+    int air;
+    char *def;
+    int fov1, fov2;
+    int k;
+    int n;
+    int i;
+    OBJECT *o;
+    VEHAI *oa;
+    int dx, dy, dz;
+    unsigned int d;
+    int dist;
+    int f;
+    int s1, s2;
+    int w3, w4;
+    int score;
+    unsigned short h;
+
+    best = 0;
+    bestscore = 0;
+    passes = 0;
+    second = 0;
+    air = 0;
+    ai = VEHAI_OF(obj);
+    if (!ai)
+        return 0;
+    def = ai->def;
+    fov1 = (*(int *)(def + 0x48) | 0x1000000) >> 24;
+    fov2 = (*(int *)(def + 0x40) | 0x1000000) >> 24;
+    if (!obj->side && !(OBJ_FIELD(obj->info, int, 0x34) & 0x200))
+        return 0;
+    if (g_9f3710)
+        return 0;
+    for (k = 0; k < 4; k++) {
+        switch (((int *)(def + 0x28))[k]) {
+        case 0:
+            if (!*(int *)(def + 0x50))
+                continue;
+            n = g_NumObjectsB;
+            o = g_ObjectsB;
+            air = 1;
+            second = 0;
+            passes = 2;
+            break;
+        case 1:
+            if (!*(int *)(def + 0x54))
+                continue;
+            n = g_NumObjectsB;
+            o = g_ObjectsB;
+            second = 0;
+            air = 0;
+            passes = 1;
+            break;
+        case 2:
+            if (!*(int *)(def + 0x58))
+                continue;
+            n = g_NumObjects;
+            o = g_Objects;
+            second = 0;
+            air = 0;
+            passes = 1;
+            break;
+        case 3:
+            if (!*(int *)(def + 0x5c))
+                continue;
+            n = g_NumObjects2;
+            o = g_Objects2;
+            second = 0;
+            passes = 1;
+            break;
+        default:
+            if (!passes)
+                continue;
+        }
+        for (;;) {
+            for (i = 0; i < n; i++, o++) {
+                oa = VEHAI_OF(o);
+                if (!o->used)
+                    continue;
+                if (!o->side && !(obj->info->flags & 0x200))
+                    continue;
+                if (o->side == obj->side && !(obj->info->flags & 0x200))
+                    continue;
+                if (o->flags & 4)
+                    continue;
+                if (o->health <= 0)
+                    continue;
+                if (o == obj)
+                    continue;
+                if (OBJ_FIELD(o, short, 0x282) > 0x10 && !(def[0x64] & 8))
+                    continue;
+                if (o->flags & 0x80000000)
+                    continue;
+                if (air) {
+                    if (second) {
+                        if (!(o->flags & 1))
+                            continue;
+                        if (o == g_PlayerState.player && (g_DebugFlags & 0x800))
+                            continue;
+                    } else if (oa && *(int *)(oa->def + 0x10) != 1)
+                        continue;
+                } else {
+                    if (o->flags & 1)
+                        continue;
+                    if (oa && *(int *)(oa->def + 0x10) == 1)
+                        continue;
+                }
+                dx = o->pos.x - obj->pos.x;
+                dy = o->pos.y - obj->pos.y;
+                dz = o->pos.z - obj->pos.z;
+                d = (unsigned int)((int)(atan2((double)dy, (double)dx) * RAD2ANGLE) - obj->yaw) >> 24;
+                if (d >= 0x80)
+                    d = 0x100 - d;
+                dist = Distance(abs(dx), abs(dy), abs(dz)) >> 16;
+                f = fov1;
+                if (d >= (unsigned int)((f | 2) >> 1) || dist > *(int *)(def + 0x4c) >> 16
+                    || dist > OBJ_FIELD(o, unsigned short, 0x148)) {
+                    f = fov2;
+                    if (d >= (unsigned int)((f | 2) >> 1) || dist > *(int *)(def + 0x44) >> 16
+                        || dist > OBJ_FIELD(o, unsigned short, 0x146))
+                        continue;
+                }
+                s1 = (((d << 16) - d + f) << 16) / (unsigned int)f;
+                if (dist <= 0x640000 && !dist)
+                    s2 = 0x640000;
+                else
+                    s2 = 0x640000 / dist;
+                w3 = (o->flags & 0x4000) ? 0x60000 : 0x10000;
+                h = OBJ_FIELD(o, unsigned short, 0x282);
+                if (h) {
+                    if ((short)h < 0x10)
+                        w4 = 0x10000 - (1 << (16 - h));
+                    else
+                        w4 = 0;
+                } else
+                    w4 = 0x10000;
+                s2 = FixedMul(s2, s1);
+                s2 = FixedMul(s2, w3);
+                score = FixedMul(s2, w4);
+                if (ai->unknown98 && (OBJECT *)ai->unknown98 == o) {
+                    if (ObjectsVisible(obj, o))
+                        return o;
+                    continue;
+                }
+                if (ai->link && VEHLINK_OF(ai)->target && VEHLINK_OF(ai)->target == o && VEHLINK_OF(ai)->mode == 3) {
+                    if (ObjectsVisible(obj, o))
+                        return o;
+                    continue;
+                }
+                if (score > bestscore && ObjectsVisible(obj, o)) {
+                    bestscore = score;
+                    best = o;
+                }
+            }
+            if (!--passes)
+                break;
+            n = g_NumObjects;
+            o = g_Objects;
+            second = 1;
+            air = 1;
+        }
+    }
+    return best;
+}
+
 // 0x44e2c0: the vehicle takes off (a command 4 to itself when it is
 // below the ground).
 void VehicleTakeOff(OBJECT *obj)
@@ -848,7 +1034,7 @@ void Unknown450630(OBJECT *obj)
         return;
     if (obj->health > 0) {
         if (!(ai->def[0x64] & 2))
-            t = Unknown44de30(obj);
+            t = FindPlaneTarget(obj);
         UpdateFlares(obj, ai, ai->def);
         if (t) {
             SetTrigBit4449c0(obj->group, t->group);
