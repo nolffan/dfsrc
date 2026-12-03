@@ -42,6 +42,7 @@ struct NAMELIST {
     int count;                                  // +0x04
     int max;                                    // +0x08
     int cur;                                    // +0x0c, of NameListNext
+    int Save(char *file);                       // 0x4868e0 (serverini.cpp: the ban list, world.h's NAMELIST)
 };
 
 NAMELIST *g_NameList;                                        // 0x9ed5f8
@@ -767,6 +768,8 @@ void ServerChatMsg(SVRPLAYER *pl, char *msg)
     ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+// Retail calls TextBufAdd in ServerCommand.
+#pragma auto_inline(off)
 // 0x49aa00: adds the text s to the buffer b; returns where it is.
 char *TextBufAdd(TEXTBUF *b, char *s)
 {
@@ -782,6 +785,7 @@ char *TextBufAdd(TEXTBUF *b, char *s)
     }
     return p;
 }
+#pragma auto_inline(on)
 
 // 0x49aa60: the respawn record of a player starts again at its place.
 void ServerSpawnReset(SVRPLAYER *pl, int *msg)
@@ -1807,6 +1811,275 @@ void ServerSendLoadout(SVRPLAYER *pl)
     ServerSend(0x57, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
 }
 
+extern "C" {
+int GetCammo(char id, char attr);                            // 0x418f20 (chardefs.cpp)
+void SetModelFns(void *model);                               // 0x414840 (animmap.c)
+void SetNames(char *list, char *names);                      // 0x4da470 (menus.cpp)
+void SlotsAmmo(WEAPON *slots, int *ammo, int mode);          // 0x4c94b0 (weapon.cpp)
+int WeaponRounds(WEAPONDEF *def, int mode);                  // 0x4c9550 (weapon.cpp)
+int SetWeaponAmmo(WEAPON *w, OBJECT *obj, int n);            // 0x4cd390 (weapon.cpp)
+void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120 (weapon.cpp)
+void SetSlotAmmo(int slot, OBJECT *obj, int n);              // 0x4cd420 (weapon.cpp)
+void ClearWeapons(WEAPON *slots, OBJECT *owner);             // 0x4c9030 (weapon.cpp)
+void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list);  // 0x4c9160 (weapon.cpp)
+}
+extern int g_SideState[60];                                  // 0x9f316c (gameloop.cpp)
+
+// near: registers (retail keeps 0 in esi, ours in edi) and the order of
+// some blocks.
+// 0x49ccb0: a player sets its loadout (msg: the class, six weapons and
+// the rounds of the last three). The weapons that the class or the sides
+// do not allow are removed. Then the weapons of the player are made again
+// from the list, and the player gets its loadout (ServerSendLoadout).
+void ServerLoadoutRequest(SVRPLAYER *pl, char *msg)
+{
+    int spectator;
+    int rounds;
+    int id;
+    int len;
+    int i;
+    int n;
+    int k;
+    int count;
+    int mask;
+    int left;
+    char *name;
+    char *q;
+    WEAPON *w;
+    WEAPONDEF *def;
+    OBJECT *obj;
+    OBJDEF *od;
+    char cls;
+    char w1, w2, w3, w4, w5, w6;
+    char a1, a2, a3;
+
+    spectator = 0;
+    rounds = 0;
+    id = 0;
+    len = 0;
+    if (pl->state == 8) {
+        if (!(pl->flags & 2) && !(pl->obj->flags & 0x1000000) && !g_9dae04) {
+            ServerSendLoadout(pl);
+            return;
+        }
+    } else if (!pl->obj)
+        spectator = 1;
+    pl->flags &= ~2;
+    cls = MSGREAD(msg, char);
+    w1 = MSGREAD(msg, char);
+    w2 = MSGREAD(msg, char);
+    w3 = MSGREAD(msg, char);
+    w4 = MSGREAD(msg, char);
+    w5 = MSGREAD(msg, char);
+    w6 = MSGREAD(msg, char);
+    a1 = MSGREAD(msg, char);
+    a2 = MSGREAD(msg, char);
+    a3 = MSGREAD(msg, char);
+    MSGTRACE(msg);
+    if (cls) {
+        if (cls < 5 || cls > 12)
+            goto done;
+        pl->charid = cls;
+        if (pl->obj)
+            OBJ_FIELD(pl->obj, int, 0x244) = cls;
+        obj = pl->obj;
+        if (obj) {
+            obj->used = FindObjDef(GetCammo(OBJ_FIELD(obj, unsigned char, 0x244), 10));
+            od = (OBJDEF *)((char *)g_ObjDefs + obj->used * 0x7b8);
+            obj->def = od;
+            obj->model = OBJ_FIELD(od, MODEL *, 0xbc);
+            obj->unknown2c = OBJ_FIELD(od, int, 0xc0);
+            OBJ_FIELD(obj, int, 0x30) = OBJ_FIELD(od, int, 0xc4);
+            SetModelFns(OBJ_FIELD(od, void *, 0xbc));
+            SetModelFns(OBJ_FIELD(od, void *, 0xc8));
+        }
+    }
+    if (pl->charid < 5 || pl->charid > 12) {
+        pl->charid = 5;
+        if (pl->obj)
+            OBJ_FIELD(pl->obj, int, 0x244) = 5;
+    }
+    if (g_Multiplayer) {
+        switch (pl->charid) {
+        case 5:
+        case 9:
+            mask = 1;
+            break;
+        case 6:
+        case 10:
+            mask = 2;
+            break;
+        case 7:
+        case 11:
+            mask = 4;
+            break;
+        case 8:
+        case 12:
+            mask = 8;
+            break;
+        default:
+            mask = 0;
+            break;
+        }
+        def = WeaponDef(w1);
+        if (def && !(def->unknown2c & mask))
+            w1 = 0;
+        def = WeaponDef(w2);
+        if (def && !(def->unknown2c & mask))
+            w2 = 0;
+        def = WeaponDef(w3);
+        if (def && !(def->unknown2c & mask))
+            w3 = 0;
+        def = WeaponDef(w4);
+        if (def && !(def->unknown2c & mask))
+            w4 = 0;
+        def = WeaponDef(w5);
+        if (def && !(def->unknown2c & mask))
+            w5 = 0;
+        def = WeaponDef(w6);
+        if (def && !(def->unknown2c & mask))
+            w6 = 0;
+        k = g_SideState[w1];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w1 = 0;
+        k = g_SideState[w2];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w2 = 0;
+        k = g_SideState[w3];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w3 = 0;
+        k = g_SideState[w4];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w4 = 0;
+        k = g_SideState[w5];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w5 = 0;
+        k = g_SideState[w6];
+        if (!k || (k == 2 && !(pl->obj->flags & 0x1000000)))
+            w6 = 0;
+    }
+    memset(pl->wpnames, 0, sizeof(pl->wpnames));
+    memset(pl->unknownadb70, 0, sizeof(pl->unknownadb70));
+    strcpy(&pl->wpnames[0][1], "WPN_KNIFE");
+    pl->wpnames[0][0] = 1;
+    n = 1;
+    if (pl->charid == 6 || pl->charid == 10) {
+        strcpy(&pl->wpnames[1][1], "WPN_MEDPACK");
+        pl->wpnames[1][0] = 1;
+        n = 2;
+    }
+    for (i = 0; i < 6; i++) {
+        switch (i) {
+        case 0:
+            id = w1;
+            break;
+        case 1:
+            id = w2;
+            break;
+        case 2:
+            id = w3;
+            break;
+        case 3:
+            id = w4;
+            break;
+        case 4:
+            id = w5;
+            break;
+        case 5:
+            id = w6;
+            break;
+        }
+        if (id > 0 && (def = WeaponDef(id)) != 0) {
+            strncpy(&pl->wpnames[n][1], def->name, 0x20);
+            pl->wpnames[n][0] = 1;
+            n++;
+            if (OBJ_FIELD(def, int, 0x290)) {
+                count = OBJ_FIELD(def, int, 0x290) + 1;
+                for (k = 1; k < count; k++) {
+                    def = WeaponDef(id + k);
+                    if (def) {
+                        strncpy(&pl->wpnames[n][1], def->name, 0x20);
+                        pl->wpnames[n][0] = 1;
+                        n++;
+                    }
+                }
+            }
+        }
+    }
+    for (left = n, name = &pl->wpnames[0][1]; left > 0; left--, name += 0x28) {
+        if (!name[-1])
+            continue;
+        k = strlen(name) + 1;
+        memcpy(&pl->unknownadb70[len], name, k);
+        len += k;
+    }
+    SetNames(pl->wpnames[0], pl->unknownadb70);
+    if (spectator)
+        goto done;
+    ClearWeapons(pl->weapons[0], pl->obj);
+    LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+    SlotsAmmo(pl->weapons[0], pl->ammo, pl->charid);
+    for (i = 0; i < 3; i++) {
+        switch (i) {
+        case 0:
+            id = w4;
+            rounds = a1;
+            break;
+        case 1:
+            id = w5;
+            rounds = a2;
+            break;
+        case 2:
+            id = w6;
+            rounds = a3;
+            break;
+        }
+        if (id > 0 && (def = WeaponDef(id)) != 0) {
+            k = WeaponRounds(def, pl->charid);
+            if (rounds > k)
+                rounds = k;
+            for (w = pl->weapons[0], k = 250; k; k--, w++)
+                if (w->def == def)
+                    SetWeaponAmmo(w, pl->obj, rounds);
+        }
+    }
+    ReloadWeapons(pl->slotammo, pl->weapons[0], pl->obj);
+    memset(pl->wpnames, 0, sizeof(pl->wpnames));
+    for (q = pl->wpnames[0], w = pl->weapons[0], k = 250; k; k--, w++)
+        if (w->def) {
+            strncpy(q + 1, w->def->name, 0x20);
+            q[0] = 1;
+            q += 0x28;
+        }
+    ClearWeapons(pl->weapons[0], pl->obj);
+    LoadWeaponSlots(pl->weapons[0], pl->obj, (WPNSLOT *)pl->wpnames);
+    memset(pl->wpnames, 0, sizeof(pl->wpnames));
+    for (q = pl->wpnames[0], w = pl->weapons[0], k = 250; k; k--, w++)
+        if (w->def) {
+            strncpy(q + 1, w->def->name, 0x20);
+            q[0] = 1;
+            q += 0x28;
+        }
+    for (name = &pl->wpnames[0][1], k = 60; k; k--, name += 0x28) {
+        if (!name[-1])
+            continue;
+        def = WeaponDef(FindWeaponIndex(name));
+        if (!def)
+            continue;
+        SetWeapon(&pl->weapons[def->slot][def->index], def, pl->obj);
+        SetSlotAmmo(def->ammoslot, pl->obj, 0);
+    }
+    if (!pl->unknownada44) {
+        SlotsAmmo(pl->weapons[0], pl->ammo, pl->charid);
+        memset(pl->slotammo, 0, sizeof(pl->slotammo));
+    }
+    ReloadWeapons(pl->slotammo, pl->weapons[0], pl->obj);
+    if (g_PlayerState.player == pl->obj && OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc))
+        OBJ_FIELD(OBJ_FIELD(g_PlayerState.player, WEAPON *, 0xdc), int, 0x30) = 0;
+done:
+    ServerSendLoadout(pl);
+}
+
 // 0x49d500: the filter of the packets from the player pl (as the client's
 // ClientRecv 0x422a80). A packet starts with its sequence number and the
 // number that the player acknowledges; sequence 0 lists the numbers that
@@ -2594,6 +2867,365 @@ struct MSGREADER {
     char *cur;
 };
 
+// The ban list (novaworld.cpp's list of names with values, NAMELIST of
+// world.h; serverstat.cpp defines g_BanList as a BANLIST).
+struct BANLIST;
+
+extern "C" {
+int SplitArgs(char *text, char *buf, char **argv);           // 0x431b70 (netmsg.cpp)
+int SameWord(char *a, char *b);                              // 0x431c10 (netmsg.cpp)
+int BuildCharText(char *buf, int size, char c, char *s);     // 0x4230d0 (clientmsg.cpp)
+void *NameValueAdd(BANLIST *list, char *name, char *value);  // 0x4861c0 (novaworld.cpp)
+void NameValueRemove(void **pnode);                          // 0x4862e0 (novaworld.cpp)
+void *NameValueFind(BANLIST *list, char *name);              // 0x486340 (novaworld.cpp)
+}
+extern "C" void UnitDisband(UNIT *unit);                     // 0x4b29d0 (units.cpp)
+extern UNITLIST *g_Units;                                    // 0x9ed6b4
+extern BANLIST *g_BanList;                                   // 0x9ed5d4 (serverstat.cpp)
+extern int g_ReportColor;                                    // 0x9f3660, a color
+
+// A text of the kind 3 to the player pl (message 0xf), through the text
+// buffer b of the caller.
+#define TEXTTOPLAYER(pl, text) \
+    if (g_Replay && (text) && strlen(text)) { \
+        g_SendFlags = SEND_PLAYER; \
+        g_SendPlayer = pl; \
+        ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data)); \
+        if (++b.cur < b.end) \
+            b.cur[-1] = 3; \
+        TextBufAdd(&b, text); \
+        g_ServerMsg.len = b.cur - b.start; \
+        ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+    }
+
+// The answer to a command: a text of the kind 3 to the player pl, or a
+// report of the host when pl is 0.
+#define COMMANDREPLY(pl, text) \
+    if (g_Replay && (text) && strlen(text)) { \
+        if (pl) { \
+            g_SendFlags = SEND_PLAYER; \
+            g_SendPlayer = pl; \
+            ReaderInit((MSGREADER *)&b, g_ServerMsg.data, sizeof(g_ServerMsg.data)); \
+            if (++b.cur < b.end) \
+                b.cur[-1] = 3; \
+            TextBufAdd(&b, text); \
+            g_ServerMsg.len = b.cur - b.start; \
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len); \
+        } else \
+            Report(text, g_ReportColor, 0x3a2); \
+    }
+
+// A text of the kind kind to the player pl (message 0xf).
+static inline void CharTextTo(SVRPLAYER *pl, char kind, char *text)
+{
+    g_SendFlags = SEND_PLAYER;
+    g_SendPlayer = pl;
+    g_ServerMsg.len = BuildCharText(g_ServerMsg.data, sizeof(g_ServerMsg.data), kind, text);
+    ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+}
+
+// A text of the kind 3 to the player pl, if there is a text.
+static inline void BanReply(SVRPLAYER *pl, char *text)
+{
+    if (g_Replay && text && strlen(text))
+        CharTextTo(pl, 3, text);
+}
+
+// The unit of the player pl, or 0.
+#define PLAYERUNIT(pl) ((pl)->unknownadde0 ? *(UNIT **)(pl)->unknownadde0 : 0)
+
+// near: VC6 joins more of the tails of the answers than retail (282 bytes
+// less), and the order of some blocks.
+// 0x4a0670: a command of the console of the player pl (0: the host): WHOIS
+// [n]; the commands of the units (UNITHELP, SHOWUNIT, SHOWUNITS,
+// CREATEUNIT, JOINUNIT, LEAVEUNIT, GRANTUNITENTRY, DISBANUNIT, UNITCHAT);
+// BAN n and UNBAN n (the ban list of the PCIDs); PUNT ALL or PUNT n (the
+// host only). It returns 0 when the text is not a command of the server.
+int ServerCommand(SVRPLAYER *pl, char *text)
+{
+    TEXTBUF b;
+    char *argv[64];
+    char bantext[0x200];
+    char msg[0x400];
+    char unittext[0x400];
+    char text2[0x400];
+    char helptext[0x400];
+    char args[0x800];
+    int argc;
+    int n;
+    SVRPLAYER *q;
+    UNIT *unit;
+    UNITNODE *node;
+    void *ban;
+    char *p;
+    int i;
+
+    if (!text)
+        return 0;
+    argc = SplitArgs(text, args, argv);
+    if (argc < 1)
+        return 0;
+    if (SameWord(argv[0], "WHOIS")) {
+        if (argc == 2) {
+            n = atol(argv[1]);
+            if (n < 0 || n > g_Server->count) {
+                sprintf(msg, "Player number %ld out of range.", n);
+                COMMANDREPLY(pl, msg);
+                return 1;
+            }
+            q = PlayerAt(n);
+            if (!q) {
+                sprintf(msg, "Player number %ld doesn't exist.", n);
+                COMMANDREPLY(pl, msg);
+                return 1;
+            }
+        } else {
+            q = pl;
+            if (!q)
+                return 1;
+        }
+        if (!q->used) {
+            sprintf(msg, "Player number %ld not used.", q->id);
+            COMMANDREPLY(pl, msg);
+            return 1;
+        }
+        sprintf(msg, "Player #%ld = \"%s\"", q->id, q->name);
+        if (q->pcid[0]) {
+            sprintf(text2, ", pcid=\"%s\"", q->pcid);
+            strcat(msg, text2);
+        }
+        strcat(msg, ".");
+        COMMANDREPLY(pl, msg);
+        return 1;
+    }
+    if (pl && g_Units) {
+        if (SameWord(argv[0], "UNITHELP")) {
+            sprintf(helptext, "Unit commands:");
+            CharTextTo(pl, 8, helptext);
+            sprintf(helptext, "  UNITHELP, SHOWUNIT, SHOWUNITS, CREATEUNIT <name>, JOINUNIT, JOINUNIT <unit #>");
+            SendTextToPlayer(pl, helptext);
+            sprintf(helptext, "  LEAVEUNIT, GRANTEUNITENTRY, GRANTUNITENTRY <player #>");
+            SendTextToPlayer(pl, helptext);
+            sprintf(helptext, "  DISBANUNIT, UNITCHAT <chat msg>");
+            SendTextToPlayer(pl, helptext);
+            return 1;
+        }
+        if (SameWord(argv[0], "SHOWUNIT")) {
+            if (!pl->unknownadde0) {
+                sprintf(text2, "You do not belong to a unit.");
+                SendTextToPlayer(pl, text2);
+                return 1;
+            }
+            unit = PLAYERUNIT(pl);
+            sprintf(unittext, "Unit (#%ld): \"%s\" (%ld member(s))", unit->id, unit->name, unit->count);
+            CharTextTo(pl, 8, unittext);
+            for (node = unit->head; node; node = node->next) {
+                sprintf(unittext, "  (%ld) %s", ((SVRPLAYER *)node->obj)->id, ((SVRPLAYER *)node->obj)->name);
+                SendTextToPlayer(pl, unittext);
+            }
+            return 1;
+        }
+        if (SameWord(argv[0], "SHOWUNITS")) {
+            ListUnits(pl);
+            return 1;
+        }
+        if (SameWord(argv[0], "CREATEUNIT")) {
+            if (argc == 1) {
+                sprintf(helptext, "Usage:  CREATEUNIT <name>");
+                CharTextTo(pl, 8, helptext);
+                return 1;
+            }
+            UnitCreate(pl, argv[1]);
+            return 1;
+        }
+        if (SameWord(argv[0], "JOINUNIT")) {
+            if (argc == 1) {
+                if (pl->unknownadde8) {
+                    UnitJoin(pl, (UNIT *)pl->unknownadde8);
+                    return 1;
+                }
+                sprintf(helptext, "Nobody has requested you to join their unit yet.");
+                CharTextTo(pl, 8, helptext);
+                return 1;
+            }
+            n = atol(argv[1]);
+            unit = 0;
+            if (g_Units)
+                for (unit = g_Units->head; unit; unit = unit->next)
+                    if (unit->id == n)
+                        break;
+            if (!unit) {
+                sprintf(helptext, "Unit #%ld doesn't exist.", n);
+                SendTextToPlayer(pl, helptext);
+                return 1;
+            }
+            pl->unknownadde4 = (int)unit;
+            if (unit == (UNIT *)pl->unknownadde8) {
+                UnitJoin(pl, unit);
+                return 1;
+            }
+            sprintf(helptext, "Player #%ld \"%s\" wishes to join your unit.", pl->id, pl->name);
+            SendTextToKey((int)unit, helptext);
+            pl->unknownaddec = 0x3c;
+            return 1;
+        }
+        if (SameWord(argv[0], "LEAVEUNIT")) {
+            node = (UNITNODE *)pl->unknownadde0;
+            if (!node) {
+                sprintf(text2, "You do not belong to a unit.");
+                SendTextToPlayer(pl, text2);
+                return 1;
+            }
+            unit = node->unit;
+            sprintf(msg, "Player #%ld \"%s\" has left unit #%ld \"%s\".", pl->id, pl->name, unit->id, unit->name);
+            g_SendFlags = SEND_STATE89 | SEND_TEAM;
+            g_SendTeam = unit->kind;
+            g_ServerMsg.len = BuildCharText(g_ServerMsg.data, sizeof(g_ServerMsg.data), 8, msg);
+            ServerSend(0xf, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+            UnitRemove(&node);
+            pl->unknownadde0 = 0;
+            if (!unit->count)
+                UnitDisband(unit);
+            return 1;
+        }
+        if (SameWord(argv[0], "GRANTUNITENTRY")) {
+            if (argc == 1) {
+                if (!pl->unknownadde0) {
+                    sprintf(text2, "You do not belong to a unit.");
+                    SendTextToPlayer(pl, text2);
+                    return 1;
+                }
+                unit = PLAYERUNIT(pl);
+                for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
+                    if (q->used && (UNIT *)q->unknownadde4 == unit && PLAYERUNIT(q) != unit)
+                        UnitJoin(q, unit);
+                return 1;
+            }
+            UnitInvite(pl, atol(argv[1]));
+            return 1;
+        }
+        if (SameWord(argv[0], "DISBANUNIT")) {
+            if (!pl->unknownadde0) {
+                sprintf(text2, "You do not belong to a unit.");
+                SendTextToPlayer(pl, text2);
+                return 1;
+            }
+            UnitDisband(PLAYERUNIT(pl));
+            return 1;
+        }
+        if (SameWord(argv[0], "UNITCHAT")) {
+            if (!g_Units)
+                return 1;
+            if (!pl->unknownadde0) {
+                sprintf(msg, "You do not belong to a unit.");
+                COMMANDREPLY(pl, msg);
+                return 1;
+            }
+            for (p = text; *p != ' ' && *p; p++)
+                ;
+            while (*p == ' ')
+                p++;
+            sprintf(text2, "%s: %s", pl->name, p);
+            if (pl->unknownadde0)
+                SendTextToKey(*pl->unknownadde0, text2);
+            return 1;
+        }
+    }
+    if (argc > 1) {
+        if (SameWord(argv[0], "BAN")) {
+            if (pl && !pl->bot)
+                return 1;
+            if (!g_BanList)
+                return 1;
+            n = atol(argv[1]);
+            if (n < 0 || n > g_Server->count) {
+                sprintf(bantext, "Player number %ld out of range.", n);
+                TEXTTOPLAYER(pl, bantext);
+                return 1;
+            }
+            q = PlayerAt(n);
+            if (!q) {
+                sprintf(bantext, "Player #%ld doesn't exist.", n);
+                TEXTTOPLAYER(pl, bantext);
+                return 1;
+            }
+            if (!q->used)
+                sprintf(bantext, "Player #%ld not used.", n);
+            else if (q->bot)
+                sprintf(bantext, "Cannot BAN the host player.");
+            else if (!q->pcid[0])
+                sprintf(bantext, "Player #%ld \"%s\" doesn't have a PCID.", n, q->name);
+            else {
+                if (!NameValueAdd(g_BanList, q->pcid, q->name))
+                    return 1;
+                ((NAMELIST *)g_BanList)->Save("banlist.txt");
+                sprintf(bantext, "Banned Player #%ld \"%s\".", n, q->name);
+            }
+            BanReply(pl, bantext);
+            return 1;
+        }
+        if (SameWord(argv[0], "UNBAN")) {
+            if (pl && !pl->bot)
+                return 1;
+            if (!g_BanList)
+                return 1;
+            n = atol(argv[1]);
+            if (n < 0 || n > g_Server->count) {
+                sprintf(bantext, "Player #%ld out of range.", n);
+                BanReply(pl, bantext);
+                return 1;
+            }
+            q = PlayerAt(n);
+            if (!q)
+                sprintf(bantext, "Player #%ld doesn't exist.", n);
+            else if (!q->used)
+                sprintf(bantext, "Player #%ld not used.", n);
+            else if (q->bot)
+                sprintf(bantext, "Cannot UNBAN the host player.");
+            else if (!q->pcid[0])
+                sprintf(bantext, "Player #%ld \"%s\" doesn't have a PCID.", n, q->name);
+            else {
+                ban = NameValueFind(g_BanList, q->pcid);
+                if (!ban) {
+                    sprintf(bantext, "Player #%ld \"%s\" with PCID of \"%s\" doesn't appear in your banned list.", n, q->name, q->pcid);
+                    ServerTextTo(pl, 3, bantext);
+                    return 1;
+                }
+                NameValueRemove(&ban);
+                ((NAMELIST *)g_BanList)->Save("banlist.txt");
+                sprintf(bantext, "Unbanned Player #%ld \"%s\".", n, q->name);
+            }
+            BanReply(pl, bantext);
+            return 1;
+        }
+    }
+    if ((!pl || pl->bot) && argc == 2 && SameWord(argv[0], "PUNT")) {
+        if (SameWord(argv[1], "ALL")) {
+            if (g_Server)
+                for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
+                    if (!q->bot && q->used) {
+                        q->unknownad9bd = 1;
+                        q->unknownad9c0 = 0;
+                        q->unknownad9bc = 1;
+                    }
+            return 1;
+        }
+        n = atol(argv[1]);
+        if (g_Server && n >= 0 && n <= g_Server->count) {
+            q = ServerGetPlayer(n);
+            if (q && q->used && !q->bot) {
+                q->unknownad9bd = 1;
+                q->unknownad9c0 = 0;
+                q->unknownad9bc = 1;
+            }
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// Retail calls ReaderInit (ServerCommand).
+#pragma auto_inline(off)
 // 0x4a1900: the reader r of the message data (len bytes).
 void ReaderInit(MSGREADER *r, char *data, int len)
 {
@@ -2602,6 +3234,7 @@ void ReaderInit(MSGREADER *r, char *data, int len)
     r->end = data + len;
     r->cur = data;
 }
+#pragma auto_inline(on)
 
 // 0x4a1920: a ping to the player pl (message 0x40: its number); a ping
 // that has no answer yet is sent again with the same number.

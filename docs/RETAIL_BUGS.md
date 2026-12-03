@@ -23,6 +23,14 @@ Sources: `src/dfbhd/`.
   player's (or in the external view), the code tests the sound +0x24c of
   the object definition but plays the sound +0x248. `UpdateHeli`
   (0x433300) tests and plays +0x24c.
+
+* `ScriptCompile` (0x496f00): after the error "Unknown '%s'" (a word
+  that is not a condition or a command), the code goes to the end of an
+  argument (0x49722e) and sets the code pointer to `j + 4` (`ebx` holds
+  the index of the command search there, not the code pointer). The
+  next argument is then written to a bad address. This occurs only when
+  no error was found before in the script. Our source goes to the next
+  word.
 * `FarpMenuKey` (0x448130): the key of the FARP option 1 (0x152) tests
   the setting of option 2 (`g_817450[2]`), not that of option 1. The
   select key (0x14e) plays the sound `FARP_INCDEC` two times when an

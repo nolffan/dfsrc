@@ -21,12 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	  DISBANUNIT, UNITCHAT <chat msg>
-dfbhd.exe	retail	  LEAVEUNIT, GRANTEUNITENTRY, GRANTUNITENTRY <player #>
-dfbhd.exe	retail	  UNITHELP, SHOWUNIT, SHOWUNITS, CREATEUNIT <name>, JOINUNIT, JOINUNIT <unit #>
-dfbhd.exe	retail	 (LOCKED!)
-dfbhd.exe	retail	%s is missing parameter
-dfbhd.exe	retail	, pcid="%s"
 dfbhd.exe	retail	.?AUctype_base@std@@
 dfbhd.exe	retail	.?AUmessages_base@std@@
 dfbhd.exe	retail	.?AUmoney_base@std@@
@@ -65,20 +59,6 @@ dfbhd.exe	retail	.?AVbad_cast@std@@
 dfbhd.exe	retail	.?AVcodecvt_base@std@@
 dfbhd.exe	retail	.?AVstrstream@std@@
 dfbhd.exe	retail	.?AVstrstreambuf@std@@
-dfbhd.exe	retail	// BAN "A-MM-WXXIB2" "Knightmare"\r\n
-dfbhd.exe	retail	// BAN "A-WC-WXXIAD"\r\n
-dfbhd.exe	retail	// Do not modify this file while the game is running!\r\n
-dfbhd.exe	retail	// Example:\r\n
-dfbhd.exe	retail	// NovaLogic Ban List File\r\n
-dfbhd.exe	retail	// This file contains a list of PCID's (Public Customer ID's)\r\n
-dfbhd.exe	retail	// This file loads into memory when the game is run, and\r\n
-dfbhd.exe	retail	// Usage:  BAN "<pcid goes here>" "<optional player name>"\r\n
-dfbhd.exe	retail	// You must run your server as a NOVAWORLD server with the REQUIRES NOVAWORLD LOGIN\r\n
-dfbhd.exe	retail	// feature turned on for this ban list to operate.\r\n
-dfbhd.exe	retail	// is modified by the game server when people are BANNED or UNBANNED using\r\n
-dfbhd.exe	retail	// joining your game server.\r\n
-dfbhd.exe	retail	// that you, as a game server host, chose to exclude from\r\n
-dfbhd.exe	retail	// the BAN and UNBAN commands on the ~ command line in the game.\r\n
 dfbhd.exe	retail	0123456789abcdefABCDEF
 dfbhd.exe	retail	:Jan:January:Feb:February:Mar:March:Apr:April:May:May:Jun:June:Jul:July:Aug:August:Sep:September:Oct:October:Nov:November:Dec:December
 dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday
@@ -86,14 +66,7 @@ dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Attached
 dfbhd.exe	retail	BACKUP_DIR
-dfbhd.exe	retail	BAN "%s"\r\n
 dfbhd.exe	retail	BEGIN CHAPTERMARKER\n
-dfbhd.exe	retail	BadDist
-dfbhd.exe	retail	BadGroup
-dfbhd.exe	retail	BadMove
-dfbhd.exe	retail	BadSSN
-dfbhd.exe	retail	BadType
-dfbhd.exe	retail	Banned Player #%ld "%s".
 dfbhd.exe	retail	CAMERA0
 dfbhd.exe	retail	CAMERA1
 dfbhd.exe	retail	CAMERA2
@@ -113,24 +86,15 @@ dfbhd.exe	retail	CMAP_WEAPON_SECONDARY
 dfbhd.exe	retail	CMAP_WEAPON_SIDEARM
 dfbhd.exe	retail	CURVE_PARAM
 dfbhd.exe	retail	CURVE_TYPE
-dfbhd.exe	retail	Cannot BAN the host player.
-dfbhd.exe	retail	Cannot UNBAN the host player.
 dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
 dfbhd.exe	retail	DISGUST
-dfbhd.exe	retail	DeadDist
-dfbhd.exe	retail	DeadGroup
-dfbhd.exe	retail	DeadMove
-dfbhd.exe	retail	DeadSSN
-dfbhd.exe	retail	DeadType
 dfbhd.exe	retail	Default Application Id
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
 dfbhd.exe	retail	EDITFADE
 dfbhd.exe	retail	EDITOR_FLAGS
-dfbhd.exe	retail	ELSE before THEN
-dfbhd.exe	retail	ELSE without IF
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
@@ -150,17 +114,14 @@ dfbhd.exe	retail	FADEIN_TICKS
 dfbhd.exe	retail	FADEOUT_TICKS
 dfbhd.exe	retail	FADESOURCE
 dfbhd.exe	retail	FADETYPE
-dfbhd.exe	retail	FBALL
 dfbhd.exe	retail	FONTINDEX
 dfbhd.exe	retail	Fade In
 dfbhd.exe	retail	Fade Out
 dfbhd.exe	retail	Fade Stay
-dfbhd.exe	retail	G# too big
 dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
-dfbhd.exe	retail	GameOver
 dfbhd.exe	retail	HAPPY
 dfbhd.exe	retail	IMAGEFADE
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
@@ -174,45 +135,9 @@ dfbhd.exe	retail	Linked
 dfbhd.exe	retail	MOVECAMERA
 dfbhd.exe	retail	MOVEOBJECT
 dfbhd.exe	retail	MemMgr Base
-dfbhd.exe	retail	Missing ENDIF
-dfbhd.exe	retail	Missing Parameter
 dfbhd.exe	retail	Move Camera
-dfbhd.exe	retail	NearAtMax
-dfbhd.exe	retail	NearBlind
-dfbhd.exe	retail	NearCoward
-dfbhd.exe	retail	NearDist
-dfbhd.exe	retail	NearEDMax
-dfbhd.exe	retail	NearEDMin
-dfbhd.exe	retail	NearFace
-dfbhd.exe	retail	NearFire
-dfbhd.exe	retail	NearFlying
-dfbhd.exe	retail	NearGroup
-dfbhd.exe	retail	NearGuard
-dfbhd.exe	retail	NearHP
-dfbhd.exe	retail	NearMode
-dfbhd.exe	retail	NearMove
-dfbhd.exe	retail	NearSSN
-dfbhd.exe	retail	NearSubWP
-dfbhd.exe	retail	NearTSSN
-dfbhd.exe	retail	NearTeam
-dfbhd.exe	retail	NearType
-dfbhd.exe	retail	NearWP
-dfbhd.exe	retail	Nobody has requested you to join their unit yet.
-dfbhd.exe	retail	Out of IF space
-dfbhd.exe	retail	Out of num space
-dfbhd.exe	retail	Out of string space
-dfbhd.exe	retail	Over Buffersize
 dfbhd.exe	retail	PAUSETICKS
 dfbhd.exe	retail	PRIMARYCAMERA_INDEX
-dfbhd.exe	retail	Player #%ld "%s" doesn't have a PCID.
-dfbhd.exe	retail	Player #%ld "%s" wishes to join your unit.
-dfbhd.exe	retail	Player #%ld "%s" with PCID of "%s" doesn't appear in your banned list.
-dfbhd.exe	retail	Player #%ld = "%s"
-dfbhd.exe	retail	Player #%ld not used.
-dfbhd.exe	retail	Player #%ld out of range.
-dfbhd.exe	retail	Player number %ld doesn't exist.
-dfbhd.exe	retail	Player number %ld not used.
-dfbhd.exe	retail	Player number %ld out of range.
 dfbhd.exe	retail	Quadratic
 dfbhd.exe	retail	RANK_CO
 dfbhd.exe	retail	RANK_LTCO
@@ -225,69 +150,30 @@ dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	S-curve
 dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	STRSRV01
-dfbhd.exe	retail	STRSRV02
-dfbhd.exe	retail	STRSRV03
-dfbhd.exe	retail	STRSRV04
-dfbhd.exe	retail	STRSRV05
-dfbhd.exe	retail	STRSRV06
-dfbhd.exe	retail	STRSRV07
-dfbhd.exe	retail	STRSRV08
-dfbhd.exe	retail	STRSRV09
-dfbhd.exe	retail	STRSRV10
-dfbhd.exe	retail	STRSRV11
-dfbhd.exe	retail	STRSRV12
-dfbhd.exe	retail	STRSRV13
-dfbhd.exe	retail	STRSRV17
-dfbhd.exe	retail	STRSRV24
-dfbhd.exe	retail	STRSRV25
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
-dfbhd.exe	retail	SquadSSN
-dfbhd.exe	retail	SquadWho
 dfbhd.exe	retail	SquareLaw
 dfbhd.exe	retail	Starting MN2 Parse\n
 dfbhd.exe	retail	TELETYPE
 dfbhd.exe	retail	TEXTFADE
 dfbhd.exe	retail	TEXT_DIMENSION
 dfbhd.exe	retail	TEXT_POINT
-dfbhd.exe	retail	THEN without IF
 dfbhd.exe	retail	TICKS_DURATION
 dfbhd.exe	retail	TICKS_START
 dfbhd.exe	retail	Target
 dfbhd.exe	retail	Teletype
 dfbhd.exe	retail	Text Fade
-dfbhd.exe	retail	Unbanned Player #%ld "%s".
-dfbhd.exe	retail	Unexpected AND
-dfbhd.exe	retail	Unexpected ENDIF
-dfbhd.exe	retail	Unexpected IF
-dfbhd.exe	retail	Unexpected NOT
-dfbhd.exe	retail	Unexpected OR
-dfbhd.exe	retail	Unexpected XOR
 dfbhd.exe	retail	Unexpected end of file at line %d\n
 dfbhd.exe	retail	Unexpected new line in quoted string at line %d\n
-dfbhd.exe	retail	Unit #%ld doesn't exist.
-dfbhd.exe	retail	Unit commands:
-dfbhd.exe	retail	Unknown '%s'
-dfbhd.exe	retail	Unknown FX_
-dfbhd.exe	retail	Unknown Soundset
-dfbhd.exe	retail	Unknown ammo_???
-dfbhd.exe	retail	Unknown anim_???
-dfbhd.exe	retail	Unknown effect
-dfbhd.exe	retail	Unknown face expression
 dfbhd.exe	retail	Unnamed Application
-dfbhd.exe	retail	Usage:  CREATEUNIT <name>
 dfbhd.exe	retail	Use_System_Events
-dfbhd.exe	retail	V# too big
-dfbhd.exe	retail	VERSION %ld\r\n
 dfbhd.exe	retail	am/pm
 dfbhd.exe	retail	bad allocation
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	false
 dfbhd.exe	retail	hcmcpAC
-dfbhd.exe	retail	health
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
 dfbhd.exe	retail	import IBrowse.dll ibrowse_GetMetaValue
@@ -314,16 +200,11 @@ dfbhd.exe	retail	prgtp}F
 dfbhd.exe	retail	ptl\\*.ptg
 dfbhd.exe	retail	ptl\\*.ptl
 dfbhd.exe	retail	ptl\\*.ptu
-dfbhd.exe	retail	result
-dfbhd.exe	retail	seatbelt
 dfbhd.exe	retail	startup
-dfbhd.exe	retail	ticks
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mciaPAC
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	eert =H
-dfbhd.exe	ours	gdlb`5H
-dfbhd.exe	ours	prgt pF
+dfbhd.exe	ours	crngpCH
+dfbhd.exe	ours	crngpCH
+dfbhd.exe	ours	mcia@AC
+dfbhd.exe	ours	rcrtpCH

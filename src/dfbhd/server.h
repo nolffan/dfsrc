@@ -921,7 +921,7 @@ void ServerCheckZones(void);                                           // 0x4a26
 void WriteBanned(void);                                                // 0x4a30d0
 struct ARTYPOS;
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n);                       // 0x43cb00
-void ServerCommand(SVRPLAYER *pl, char *msg);                          // 0x4a0670
+int ServerCommand(SVRPLAYER *pl, char *msg);                           // 0x4a0670
 void ServerRespawn(SVRPLAYER *pl, int id);                             // 0x4a95f0
 int BuildRandom(char *buf, int size, int unused, int a, int n, int b);  // 0x49fc50
 int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0

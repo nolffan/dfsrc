@@ -109,7 +109,7 @@ void Unknown4240c0(void);
 void UpdateDelayedSounds(void);
 void UpdateTimedSounds(void);
 void StepLevel(void);
-void Unknown4aabd0(void);
+void ServerFrame(void);
 int GetState4(void);                                          // 0x425830 (clientovr.cpp)
 void Unknown472ab0(int frame);
 extern "C++" void UpdateRadio(void);
@@ -169,7 +169,7 @@ int TextWidth(char *text, GAMEFONT *font);                       // 0x4f7080
 void DrawFontText(GAMEFONT *font, int x, int y, char *text, int a, int b); // 0x4f6cd0
 void Report(char *text, int a, int b);                  // 0x462eb0
 void UpdateMusic(void);
-void Unknown4a8410(void);
+void DrawServerScreen(void);
 void DrawGameFrame(void);
 void LoadGameFonts(int width);
 void DrawTextBox(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int color);
@@ -777,7 +777,7 @@ int GameLoop(void)
     UpdateTimedSounds();
     StepLevel();
     if (g_Replay && !g_Unknown7c72bc)
-        Unknown4aabd0();
+        ServerFrame();
     if (!GetState4() && (!g_Multiplayer || !g_9f3710)) {
         Unknown472ab0(g_Frame);
         UpdateRadio();
@@ -1304,11 +1304,11 @@ void GameLoopRestart(void)
         UpdateMusic();
     if (g_9f2194 && g_Replay && g_Multiplayer) {
         if (g_Unknown9f3700)
-            Unknown4a8410();
+            DrawServerScreen();
         else
             DrawGameFrame();
     } else if (g_Replay && g_Multiplayer)
-        Unknown4a8410();
+        DrawServerScreen();
     else
         DrawGameFrame();
     for (i = 0, obj = g_Objects; i < g_NumObjects; i++, obj++)
