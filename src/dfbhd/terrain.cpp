@@ -77,6 +77,13 @@ void DrawTriangle(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52
 void DrawPlus(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e730
 void DrawCross(MAPVIEW *v, int x, int y, int a, int size, int color); // 0x52e780
 void DrawMapMark(MAPVIEW *v, OBJECT *obj, int shape, unsigned int flags, int color);
+void DrawMap(MAPVIEW *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid,
+             int unused, int big, unsigned int flags);
+void ViewPoint(MAPVIEW *view, int *x, int *y);               // 0x52ced0 (vshaders.cpp)
+void DrawViewLineB(MAPVIEW *view, int x1, int y1, int a1, int x2, int y2, int a2, int color); // 0x52cf50
+void ResetViewClip(MAPVIEW *view);                           // 0x52e250 (vshaders.cpp)
+void SetViewClip(MAPVIEW *view, int x0, int y0, int x1, int y1); // 0x52e290
+void DrawTextAt2(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6c50
 
 void DrawGridLineX(MAPVIEW *v, int y1, int y2, int x, char *label);
 void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label);
@@ -122,6 +129,14 @@ void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, i
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_Waterb63374;                                    // 0xb63374, the height of the water (not defined yet)
 extern OBJECT *g_Objects;                                    // 0x715900
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+extern OBJECT *g_PathObjects;                                // 0x71590c (items.cpp)
+extern OBJECT *g_ObjectsEnd;                                 // 0x715910
+extern int g_NumPathObjects;                                 // 0x70ddd8
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern int g_GameType;                                       // 0x9f21a4
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+extern struct MAPMARK g_MapMarks[510];                       // 0xd06924 (not defined yet)
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
 struct CLIENTCLOCK;
@@ -182,11 +197,249 @@ int g_MapScale;                                              // 0x95d60c
 char g_GridName[16];                                         // 0x95d61c
 GTexture *g_MapTexture;                                      // 0x95d614
 GMaterial *g_MapMaterial;                                    // 0x95d62c
+GMaterial *g_MapMaterial2;                                   // 0x95d618, the map of the permanent marks
 MAPPOINT g_MapPoints[1024];                                  // 0x95d630
 int g_NumMapPoints;                                          // 0x961630
 int g_TerrainFlag;                                           // 0x961634 (main.cpp SetTerrainFlag)
 int g_SelectedShape;                                         // 0x961638
 int g_MapIconSize;                                           // 0x95d610
+
+// A mark of the map that the command map adds (0x2c bytes, 510 at
+// 0xd06924): the number of its object (-1: none), its color, its shape and
+// its flags (2: it blinks).
+struct MAPMARK {
+    int obj;                                    // +0x00
+    char unknown04[0x1c - 0x04];
+    int color;                                  // +0x1c
+    unsigned char shape;                        // +0x20
+    unsigned char flags;                        // +0x21
+    char unknown22[0x2c - 0x22];
+};
+
+// 0x46acb0: the map in the view v from (x1, y1) to (x2, y2) about the
+// world point (x, z) at the zoom zoom: its texture, the grid with its names
+// (grid), the marks, the objects of the paths, the bases of the player, the
+// player and his flag, the zones and the flags of the games of the types
+// 3, 4, 7 and 8, the selected object; the north arrow (grid). big draws the
+// marks twice as large; flags (with 0x8000; else 0x1f) selects what is
+// drawn (see DrawMapMark).
+// near: ours is 200 bytes smaller (the tests of the blink of the selected
+// object are shared).
+void DrawMap(MAPVIEW *v, int x, int z, int zoom, int x1, int y1, int x2, int y2, int grid,
+             int unused, int big, unsigned int flags)
+{
+    int w;
+    int ax;
+    int ay;
+    int bx;
+    int by;
+    int cx;
+    int cy;
+    int dx;
+    int dy;
+    int scale;
+    int range;
+    float hw;
+    float hh;
+    float u;
+    float t;
+    unsigned int fl;
+    unsigned int f2;
+    int color;
+    int gx;
+    int gy;
+    int i;
+    int c;
+    int pos;
+    OBJECT *o;
+    OBJECT *prev;
+    MAPMARK *m;
+    char name[0x10];
+    float uv[4];
+    float rect[4];
+
+    w = v->unknown00;
+    ax = x1;
+    ay = y1;
+    bx = x2;
+    by = y2;
+    cx = x1;
+    cy = y1;
+    dx = x2;
+    dy = y2;
+    fl = flags;
+    if (!(flags & 0x8000))
+        fl = 0x1f;
+    g_NumMapPoints = 0;
+    ViewPoint(v, &ax, &ay);
+    ViewPoint(v, &bx, &by);
+    ViewPoint(v, &cx, &cy);
+    ViewPoint(v, &dx, &dy);
+    scale = (zoom << 10) / w;
+    range = ((dx - cx >> 1) + 1) * scale;
+    hw = (float)(dx - cx) * (float)scale * 7.4505806e-09f;
+    hh = (float)(dy - cy) * (float)scale * 7.4505806e-09f;
+    Ghw_SelectMaterial(g_PlayerState.cmapperm ? g_MapMaterial2 : g_MapMaterial, 0x300000);
+    Ghw_SetColor(GColor(0xff7f7f7f));
+    u = (float)(x & 0x3ffffff) * 1.4901161e-08f;
+    t = (float)(-z & 0x3ffffff) * 1.4901161e-08f;
+    uv[0] = u - hw;
+    uv[1] = t - hh;
+    uv[2] = u + hw;
+    uv[3] = t + hh;
+    rect[0] = (float)cx;
+    rect[1] = (float)cy;
+    rect[2] = (float)dx;
+    rect[3] = (float)dy;
+    Ghw_DrawRect(uv, rect);
+    SetViewClip(v, cx, cy, dx, dy);
+    g_WorldX0 = x;
+    g_WorldZ0 = z;
+    g_MapZ0 = dy + cy >> 1;
+    g_MapX0 = dx + cx >> 1;
+    g_MapIconSize = w * 5 / 1024;
+    if (big)
+        g_MapIconSize <<= 1;
+    g_MapScale = scale;
+    g_MapRange = range;
+    if (grid) {
+        gx = (g_PlayerState.player->pos.x >> 16) / 100;
+        gy = (g_PlayerState.player->pos.y >> 16) / 100;
+        pos = (gx * 5 - 120) * 0x140000;
+        for (i = gx - 14; i - gx - 10 < 0x18; i++) {
+            c = i;
+            WRAP(c, 0x2be);
+            if (c < 26)
+                sprintf(name, "%c", c + 'A');
+            else
+                sprintf(name, "%c%c", c / 26 + '@', c % 26 + 'A');
+            DrawGridLineX(v, cy, dy, pos, name);
+            pos += 0x640000;
+        }
+        pos = (gy * 5 - 100) * 0x140000;
+        for (i = 40; i; i--) {
+            c = pos;
+            WRAP(c, 0x27100000);
+            c = 10 - c / 0x640000;
+            WRAP(c, 100);
+            sprintf(name, "%d", c);
+            DrawGridLineZ(v, cx, dx, pos, name);
+            pos += 0x640000;
+        }
+    }
+    for (m = g_MapMarks; m < g_MapMarks + 510; m++) {
+        if (m->obj == -1)
+            continue;
+        if (!(m->flags & 2)) {
+            color = m->color;
+            f2 = fl;
+        } else {
+            if (!(g_Time7c72c8 & 0x10))
+                continue;
+            color = 0xffffff00;
+            f2 = fl | 0x100;
+        }
+        DrawMapMark(v, &g_Objects[m->obj], m->shape, f2, color);
+    }
+    o = g_PathObjects;
+    for (i = 0; i < g_NumPathObjects; i++, o++) {
+        if (o->used && FIELD(o, 0xe6, short) && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+            DrawMapMark(v, o, FIELD(o, 0xe6, short), fl, 0);
+    }
+    if (fl & 8) {
+        for (i = 0; i < g_PlayerState.unknown23c; i++) {
+            o = g_PlayerState.objects[i];
+            if (o && o->def) {
+                if (!(o->def->flags & 0x8000)) {
+                    if (&g_PlayerState.objects[i] > &g_PlayerState.objects[0] && g_GameType == 2)
+                        DrawMapLine(v, (MAPAREA *)o, (MAPAREA *)prev, fl);
+                } else if (o->health > 0) {
+                    switch (o->side) {
+                    case 0:
+                        color = 0xff00ff00;
+                        break;
+                    case 1:
+                        color = 0xff00afff;
+                        break;
+                    case 2:
+                        color = 0xffff0000;
+                        break;
+                    case 3:
+                        color = 0xffffff00;
+                        break;
+                    case 4:
+                        color = 0xffff027f;
+                        break;
+                    default:
+                        color = 0xffff8000;
+                        break;
+                    }
+                    if (o == (OBJECT *)g_PlayerState.unknown240) {
+                        if (g_Time7c72c8 & 0x10)
+                            DrawMapMark(v, o, 6, fl | 0x100, color);
+                    } else
+                        DrawMapMark(v, o, 6, fl | 0x100, color);
+                }
+            }
+            prev = o;
+        }
+    }
+    o = g_ObjectsEnd;
+    for (i = 128; i; i--, o++) {
+        if (o->used && FIELD(o, 0xe6, short) && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+            DrawMapMark(v, o, FIELD(o, 0xe6, short), fl, 0);
+    }
+    DrawMapMark(v, g_PlayerState.player, 5, fl, 0);
+    if (g_PlayerState.player && (o = FIELD(g_PlayerState.player, 0x174, OBJECT *)) != 0 && o->def) {
+        c = o->def->kind;
+        if (c == 0xfff)
+            color = 0xff00ff00;
+        else if (c == 0xffd)
+            color = 0xffff0000;
+        else if (c == 0xffb)
+            color = 0xff00afff;
+        else
+            goto modes;
+        DrawMapMark(v, g_PlayerState.player, 8, fl | 0x100, color);
+    }
+modes:
+    if (g_Multiplayer) {
+        switch (g_GameType) {
+        case 3:
+        case 4:
+            o = g_PathObjects;
+            for (i = 0; i < g_NumPathObjects; i++, o++)
+                if (o->used && o->def->kind == 0x1776)
+                    DrawMapArea(v, (MAPAREA *)o);
+            break;
+        case 7:
+        case 8:
+            o = g_ObjectsB;
+            for (i = 0; i < g_NumObjectsB; i++, o++) {
+                if (!o->used || (o->flags & 2))
+                    continue;
+                c = o->def->kind;
+                if (c == 0x1002 || c == 0x1004 || c == 0x1006 || c == 0x1007) {
+                    if (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10))
+                        DrawMapMark(v, o, 1, fl, 0);
+                } else if ((c == 0xffb || c == 0xffd || c == 0xfff)
+                           && (o != (OBJECT *)g_PlayerState.unknown240 || (g_Time7c72c8 & 0x10)))
+                    DrawMapMark(v, o, 8, fl, 0);
+            }
+            break;
+        }
+    }
+    if ((fl & 0x4000) && g_TerrainFlag
+        && (!(((OBJECT *)g_TerrainFlag)->flags & 1) || ((OBJECT *)g_TerrainFlag)->side == g_PlayerState.player->side))
+        DrawMapMark(v, (OBJECT *)g_TerrainFlag, g_SelectedShape, fl, 0);
+    ResetViewClip(v);
+    if (grid) {
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x32, y1 + 0x46, 0, g_TextColor);
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x28, y1 + 0x28, 0, g_TextColor);
+        DrawViewLineB(v, x2 - 0x32, y1 + 0x14, 0, x2 - 0x3c, y1 + 0x28, 0, g_TextColor);
+        DrawTextAt2(&g_SmallFont, x2 - 0x46, y1 + 0x14, "N", g_TextColor, 1);
+    }
+}
 
 // 0x46b5c0: the line of the grid of the map at the world x (from y1 to
 // y2 in the view), and the label of the next line (50 m on) at its top.

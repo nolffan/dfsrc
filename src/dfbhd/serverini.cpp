@@ -6,7 +6,10 @@
 
 #include <windows.h>
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <io.h>
+#include <fcntl.h>
 #include <string.h>
 #include "world.h"
 
@@ -117,4 +120,84 @@ read:
     }
     free(text);
     return list;
+}
+
+// The rule of the head of the ban list (.data 0x63ca18).
+char *g_BanRule = "//---------------------------------------------------\r\n";
+
+// A line of the ban list file: the text goes through buf.
+#define PUTLINE(f, buf, s) \
+    strcpy(buf, s); \
+    _hwrite(f, buf, strlen(buf))
+
+// 0x4868e0: the save of the ban list into the file (an old file is cut to
+// nothing first): the comments of the head, the version and the BAN
+// lines (with the name of the player when there is one). The result is 0,
+// or -1 when the file cannot be written.
+int NAMELIST::Save(char *file)
+{
+    HANDLE h;
+    int fd;
+    HFILE f;
+    NAMEVALUE *v;
+    WIN32_FIND_DATA next;
+    WIN32_FIND_DATA found;
+    char buf[0x200];
+
+    if (!file)
+        return -1;
+    h = FindFirstFile(file, &found);
+    if (h != INVALID_HANDLE_VALUE) {
+        if (FindNextFile(h, &next))
+            FindClose(h);
+        else if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            FindClose(h);
+        else {
+            FindClose(h);
+            fd = _open(file, _O_WRONLY | _O_TRUNC);
+            if (fd == -1)
+                return -1;
+            _close(fd);
+        }
+    }
+    f = _lopen(file, OF_WRITE | OF_SHARE_EXCLUSIVE);
+    if (f == HFILE_ERROR && (f = _lcreat(file, 0)) == HFILE_ERROR)
+        return -1;
+    PUTLINE(f, buf, g_BanRule);
+    PUTLINE(f, buf, "// NovaLogic Ban List File\r\n");
+    PUTLINE(f, buf, g_BanRule);
+    PUTLINE(f, buf, "\r\n");
+    PUTLINE(f, buf, "// This file contains a list of PCID's (Public Customer ID's)\r\n");
+    PUTLINE(f, buf, "// that you, as a game server host, chose to exclude from\r\n");
+    PUTLINE(f, buf, "// joining your game server.\r\n");
+    PUTLINE(f, buf, "//\r\n");
+    PUTLINE(f, buf, "// This file loads into memory when the game is run, and\r\n");
+    PUTLINE(f, buf, "// is modified by the game server when people are BANNED or UNBANNED using\r\n");
+    PUTLINE(f, buf, "// the BAN and UNBAN commands on the ~ command line in the game.\r\n");
+    PUTLINE(f, buf, "//\r\n");
+    PUTLINE(f, buf, "// Do not modify this file while the game is running!\r\n");
+    PUTLINE(f, buf, "//\r\n");
+    PUTLINE(f, buf, "// You must run your server as a NOVAWORLD server with the REQUIRES NOVAWORLD LOGIN\r\n");
+    PUTLINE(f, buf, "// feature turned on for this ban list to operate.\r\n");
+    PUTLINE(f, buf, "\r\n");
+    PUTLINE(f, buf, "\r\n");
+    sprintf(buf, "VERSION %ld\r\n", 1);
+    _hwrite(f, buf, strlen(buf));
+    PUTLINE(f, buf, "\r\n");
+    PUTLINE(f, buf, "\r\n");
+    PUTLINE(f, buf, "// Usage:  BAN \"<pcid goes here>\" \"<optional player name>\"\r\n");
+    PUTLINE(f, buf, "//\r\n");
+    PUTLINE(f, buf, "// Example:\r\n");
+    PUTLINE(f, buf, "// BAN \"A-MM-WXXIB2\" \"Knightmare\"\r\n");
+    PUTLINE(f, buf, "// BAN \"A-WC-WXXIAD\"\r\n");
+    PUTLINE(f, buf, "\r\n");
+    for (v = head; v; v = v->next) {
+        if (*v->value)
+            sprintf(buf, "BAN \"%s\" \"%s\"\r\n", v->name, v->value);
+        else
+            sprintf(buf, "BAN \"%s\"\r\n", v->name);
+        _hwrite(f, buf, strlen(buf));
+    }
+    _lclose(f);
+    return 0;
 }

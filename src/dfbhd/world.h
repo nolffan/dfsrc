@@ -77,6 +77,7 @@ struct NAMELIST {
     NAMEVALUE *head;
     NAMEVALUE *tail;
     int count;
+    int Save(char *file);                       // 0x4868e0 (serverini.cpp)
 };
 
 // The length of (x, y, z), rounded by the FPU (as script.h's Length3).
