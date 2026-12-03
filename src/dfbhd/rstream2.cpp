@@ -97,6 +97,7 @@ int g_StreamSize;                                            // 0xe19df4
 int g_StreamMask;                                            // 0xe3bf94
 unsigned short *g_StreamHeights;                             // 0xe3b72c
 unsigned char g_StreamColor[4];                              // 0xe3bf90
+unsigned int g_StreamSeed;                                   // 0xe3b720
 
 // The memory of the buffers of the streams.
 struct RSTREAMMEM {
@@ -300,6 +301,176 @@ void SetStreamColors(CColor fog, CColor ambient)
     g_StreamColor[0] = n;
     if (n >= 255)
         g_StreamColor[0] = 255;
+}
+
+extern "C" {
+int InSector(int x, int y, int r);                           // 0x540650 (polytrnmp.cpp)
+unsigned int TerrainColorAt(int x, int y);                   // 0x53f810 (polytrn2.cpp)
+int TileFlagsAt(int x, int y);                               // 0x5408b0 (polytrnmp.cpp)
+unsigned int TerrainLightAt(int x, int y);                   // 0x53f840 (polytrn2.cpp)
+int GroundZSmooth(int x, int y);                             // 0x540bb0 (polytrnmp.cpp)
+}
+#include <math.h>
+
+// The key flags of the stream i (+0x214) and its two colour modes
+// (+0x100: the low vertices, +0x104: the others).
+#define KEYINT(i, off) (*(int *)((char *)&g_StreamKeys[i] + (off)))
+#define MODELSRC(m) (*(char **)((char *)(m) + 0x04))
+#define MODELIDX(m) (*(unsigned short **)((char *)(m) + 0x0c))
+
+// 0x537b20: the vertices and the indices of the tile id: 36 copies of the
+// model of the stream at random places of a grid of 6 x 6 in the tile
+// (not in a sector, on a tile of the kind of the stream), each turned
+// at random, with the colour of the light of the terrain and on the
+// ground. Returns the counts.
+// near: the registers.
+void RSTREAM::Fill(int id, BYTE *verts, unsigned short *indices, int *a, int *count, int *b)
+{
+    int tx, ty;
+    unsigned int seed;
+    int n;
+    int k;
+    int r;
+    float ox, oy, ang;
+    float ftx, fty;
+    float fx, fy;
+    float sn, cs;
+    float px, pz, h;
+    int wx, wy;
+    int gx, gy;
+    int j, off;
+    char *src;
+    BYTE *dst;
+    unsigned int c1, c2, c3, c4;
+    unsigned int alpha, rgb;
+    int mode;
+    int t, i, base;
+
+    tx = id & 0x3ff;
+    ty = (id >> 16) & 0x3ff;
+    n = 0;
+    if ((unsigned int)id >> 31) {
+        *a = 0;
+        *count = 0;
+        *b = 0;
+        return;
+    }
+    id &= 0x7fffffff;
+    seed = id;
+    seed = _rotl(0xa55b1eed, seed & 0x1f) + seed;
+    fty = (float)ty;
+    g_StreamSeed = seed;
+    ftx = (float)tx;
+    dst = verts;
+    for (k = 0; k < 0x24; k++) {
+        seed = g_StreamSeed;
+        __asm {
+            mov eax, seed
+            rol eax, 11
+            add eax, seed
+            rol eax, 4
+            xor eax, 1
+            mov seed, eax
+            and eax, 0xffff
+            mov r, eax
+        }
+        g_StreamSeed = seed;
+        ox = k % 6 * 2.6f + 1.0f + r * 2.746581958490424e-05f;
+        __asm {
+            mov eax, seed
+            rol eax, 11
+            add eax, seed
+            rol eax, 4
+            xor eax, 1
+            mov seed, eax
+            and eax, 0xffff
+            mov r, eax
+        }
+        g_StreamSeed = seed;
+        oy = k / 6 * 2.6f + 1.0f + r * 2.746581958490424e-05f;
+        __asm {
+            mov eax, seed
+            rol eax, 11
+            add eax, seed
+            rol eax, 4
+            xor eax, 1
+            mov seed, eax
+            and eax, 0xffff
+            mov r, eax
+        }
+        g_StreamSeed = seed;
+        ang = r * 9.587372187525034e-05f;
+        wx = (int)((fty + ox) * 65536.0f);
+        wy = (int)((ftx + oy) * 65536.0f);
+        if (!(KEYINT(index, 0x214) & 1)) {
+            if (InSector((int)((float)(((((int)(id << 1) >> 27) << 9) + (((unsigned int)id >> 16) & 0x1ff)) << 16) + ox * 65536.0f),
+                         (int)((float)(((((int)(id << 17) >> 27) << 9) + (id & 0x1ff)) << 16) + oy * 65536.0f), 0x20000))
+                continue;
+        }
+        TerrainColorAt(wx, -wy);
+        TerrainColorAt(wx + 0x10000, -wy);
+        TerrainColorAt(wx, -wy - 0x10000);
+        TerrainColorAt(wx + 0x10000, -wy - 0x10000);
+        if (!(TileFlagsAt(wx, -wy) & (1 << index)))
+            continue;
+        sn = (float)sin(ang);
+        cs = (float)cos(ang);
+        if (g_StreamModels[index].numverts > 0) {
+            fx = (float)(tx & 0x1ff);
+            fy = (float)(ty & 0x1ff);
+            for (j = 0, off = 0; j < g_StreamModels[index].numverts; j++, off += 0x28) {
+                src = MODELSRC(&g_StreamModels[index]) + off;
+                *(int *)(dst + 0x0c) = *(int *)(src + 0x14);
+                *(int *)(dst + 0x10) = *(int *)(src + 0x10);
+                *(int *)(dst + 0x14) = *(int *)(src + 0x14);
+                *(int *)(dst + 0x1c) = *(int *)(src + 0x18);
+                *(int *)(dst + 0x20) = *(int *)(src + 0x1c);
+                px = cs * ((float *)src)[0] + ox - sn * ((float *)src)[2];
+                h = ((float *)src)[1] * 0.5f;
+                pz = sn * ((float *)src)[0] + cs * ((float *)src)[2] + oy;
+                ((float *)dst)[0] = fx + pz;
+                ((float *)dst)[2] = fy + px;
+                gx = (int)((fty + px) * 65536.0f);
+                gy = (int)((ftx + pz) * 65536.0f);
+                c1 = TerrainLightAt(gx - 0x8000, -gy + 0x8000);
+                c2 = TerrainLightAt(gx + 0x8000, -gy + 0x8000);
+                c3 = TerrainLightAt(gx - 0x8000, -gy - 0x8000);
+                c4 = TerrainLightAt(gx + 0x8000, -gy - 0x8000);
+                alpha = ((c3 >> 24) + (c4 >> 24) + (c2 >> 24) + (c1 >> 24)) >> 2;
+                rgb = ((c4 & 0xf0f0f0) + (c3 & 0xf0f0f0) + (c2 & 0xf0f0f0) + (c1 & 0xf0f0f0)) >> 2 & 0xf0f0f0;
+                rgb += ((c4 & 0xf0f0f) + (c3 & 0xf0f0f) + (c2 & 0xf0f0f) + (c1 & 0xf0f0f)) >> 2 & 0xf0f0f;
+                if (((float *)src)[1] <= 0.125f)
+                    mode = KEYINT(index, 0x100);
+                else
+                    mode = KEYINT(index, 0x104);
+                switch (mode) {
+                case 0:
+                    *(DWORD *)(dst + 0x18) = rgb;
+                    break;
+                case 1:
+                    *(DWORD *)(dst + 0x18) = (rgb >> 1 & 0x7f7f7f) + 0xff404040;
+                    break;
+                case 2:
+                    *(DWORD *)(dst + 0x18) = alpha * 0x10101 - 0x1000000;
+                    break;
+                default:
+                    *(DWORD *)(dst + 0x18) = 0xffff2020;
+                    break;
+                }
+                ((float *)dst)[1] = GroundZSmooth(gx, gy) * (1.0f / 65536.0f) + h;
+                dst += 0x24;
+            }
+        }
+        n++;
+    }
+    for (t = 0, base = 0; t < n; t++) {
+        for (i = 0; i < g_StreamModels[index].numindices; i++)
+            *indices++ = MODELIDX(&g_StreamModels[index])[i] + base;
+        base += g_StreamModels[index].numverts;
+    }
+    *a = g_StreamModels[index].numindices * n;
+    *count = g_StreamModels[index].numverts * n;
+    *b = 0;
 }
 
 // 0x5380b0
