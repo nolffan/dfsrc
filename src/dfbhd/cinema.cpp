@@ -4,6 +4,7 @@
 // (couri20b.fnt). Reconstructed for dfsrc from dfbhd.exe
 // (0x4ed580..0x4efd52). The name of the file is ours.
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "object.h"
@@ -233,7 +234,7 @@ struct CINEFONT {
 CINEFONT g_CinemaFonts[16] = {                               // 0x648fe8
     { "Courier New", 20, 9 },
 };
-char g_CinemaName[0x80];                                     // 0xb5a480
+char g_CinemaName[0x100];                                    // 0xb5a480
 int g_NumActors;                                             // 0xb5ba74
 CActor *g_LastActor;                                         // 0xb5b904
 
@@ -488,6 +489,7 @@ FRECT g_CinemaInner;                                         // 0xb5b3e8
 FRECT g_CinemaTop;                                           // 0xb5b378
 FRECT g_CinemaBottom;                                        // 0xb5b868
 
+#pragma auto_inline(off)
 // 0x4f07f0: the bars make the picture 16:9. near: retail keeps four of
 // the values in stack slots and copies them with integer moves (the
 // parameters of an inline function?).
@@ -512,6 +514,7 @@ void SetLetterbox(void)
     g_CinemaTop.top = (float)g_CinemaRect[1];
     g_CinemaBottom.left = g_CinemaInner.left;
 }
+#pragma auto_inline(on)
 
 // The camera that the renderer takes (game.h's CAMERA).
 struct CINEVIEW {
@@ -959,11 +962,24 @@ void CLetterbox::Save()
 }
 
 // A move of the camera between two places (vtable 0x611a70, type 10).
+// How a camera of a move follows objects (0x3c bytes).
+struct CAMSPEC {
+    int posmode;                                // +0x00, 1: at the object + offset; 2: offset in its frame
+    int unknown04;
+    OBJECT *posobj;                             // +0x08
+    VECTOR offset;                              // +0x0c
+    int angmode;                                // +0x18, 1: its angles + angle; 2: looks at it; 3: shakes
+    int unknown1c;
+    OBJECT *angobj;                             // +0x20
+    VECTOR angle;                               // +0x24
+    VECTOR amp;                                 // +0x30, the angles of mode 2, the shake of mode 3
+};
+
 class CCameraMove : public CActor {
 public:
     int camera;                                 // +0x020
-    char name1[0x3c];                           // +0x024
-    char name2[0x3c];                           // +0x060
+    CAMSPEC spec1;                              // +0x024, of the camera at the start
+    CAMSPEC spec2;                              // +0x060, at the end
     CINECAMERA from;                            // +0x09c
     CINECAMERA to;                              // +0x0f4
     CINECAMERA cur;                             // +0x14c
@@ -978,6 +994,7 @@ public:
     void Load() {}
     void Start() {}
     void Update();                                               // 0x4f19a0
+    void Place(PLACE *out, CAMSPEC *spec);                       // 0x4f16f0
     void Draw() {}
     void End() {}
     void Free() {}
@@ -999,12 +1016,12 @@ CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CIN
         this->length = length - skip;
     }
     this->camera = camera;
-    memset(this->name1, 0, sizeof(this->name1));
-    memset(this->name2, 0, sizeof(this->name2));
+    memset(&spec1, 0, sizeof(spec1));
+    memset(&spec2, 0, sizeof(spec2));
     if (name1)
-        memcpy(this->name1, name1, sizeof(this->name1));
+        memcpy(&spec1, name1, sizeof(spec1));
     if (name2)
-        memcpy(this->name2, name2, sizeof(this->name2));
+        memcpy(&spec2, name2, sizeof(spec2));
     this->from = *from;
     this->to = *to;
     cur = *from;
@@ -1014,6 +1031,157 @@ CCameraMove::CCameraMove(int time, int length, int camera, CINECAMERA *from, CIN
     unknown1b4 = 0;
     unknown1b8 = 0;
     scene = 1;
+}
+
+// The tables of the waves (rstream1.cpp); its destructor is not inlined
+// here (a folded empty function).
+class CWaveTables {
+public:
+    unsigned char table[11][0x100];
+    CWaveTables();                                              // 0x536b20
+    ~CWaveTables();                                             // (0x5382e0)
+    int Value(int wave, int phase);                             // 0x536dc0
+};
+extern "C" {
+void SinCos(int angle, int *sin, int *cos);                  // 0x55e750 (fixmath.cpp)
+void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0 (fixmath.cpp)
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+}
+#define OBJMATRIX(obj) ((MATRIX *)((char *)(obj) + 0x88))
+
+// 0x4f16f0: the place of a camera of the move from its spec (its object
+// and the mode of its position and of its angles). near: retail keeps
+// the flags of the object in a register; the shakes add, ours subtract a
+// negated product.
+void CCameraMove::Place(PLACE *out, CAMSPEC *spec)
+{
+    VECTOR v;
+    MATRIX m;
+    int dx, dy, dz;
+    int s, c;
+    OBJECT *obj;
+    int mode;
+
+    mode = spec->posmode;
+    obj = spec->posobj;
+    if (mode && obj) {
+        if (mode == 1) {
+            out->pos.x = obj->pos.x + spec->offset.x;
+            out->pos.y = obj->pos.y + spec->offset.y;
+            out->pos.z = obj->pos.z + spec->offset.z;
+        } else if (mode == 2) {
+            v.x = -spec->offset.x;
+            v.y = -spec->offset.y;
+            v.z = spec->offset.z;
+            if (obj->flags & 0x80000) {
+                TransformPoint(OBJMATRIX(obj), &v, &out->pos);
+            } else {
+                PlaceMatrix(&m, &obj->place);
+                TransformPoint(&m, &v, &out->pos);
+            }
+        }
+    }
+    mode = spec->angmode;
+    obj = spec->angobj;
+    if (!mode || !obj)
+        return;
+    if (mode == 1) {
+        out->angle.x = obj->angle.x + spec->amp.x;
+        out->angle.y = obj->angle.y + spec->amp.y;
+        out->angle.z = obj->angle.z + spec->amp.z;
+        return;
+    }
+    if (mode == 2) {
+        dx = obj->pos.x - cur.place.pos.x;
+        dy = obj->pos.y - cur.place.pos.y;
+        dz = obj->pos.z - cur.place.pos.z;
+        out->angle.x = spec->amp.x - (int)(atan2((double)dy, (double)dx) * -683565275.5764316);
+        SinCos(out->angle.x, &s, &c);
+        dx = FixedMul22(dx, c) + FixedMul22(dy, s);
+        out->angle.y = spec->amp.y - (int)(atan2((double)dz, (double)dx) * -683565275.5764316);
+        out->angle.z = spec->amp.z;
+        return;
+    }
+    if (mode == 3) {
+        CWaveTables w;
+
+        out->angle.x = spec->angle.x + (int)((float)(w.Value(7, g_CinemaTime % 0xffff) - 0x8000) * spec->amp.x * (1.0f / 32768));
+        out->angle.y = spec->angle.y + (int)((float)(w.Value(7, (g_CinemaTime + 20000) % 0xffff) - 0x8000) * spec->amp.y * (1.0f / 32768));
+        out->angle.z = spec->angle.z + (int)((float)(w.Value(7, (g_CinemaTime + 40000) % 0xffff) - 0x8000) * spec->amp.z * (1.0f / 32768));
+    }
+}
+
+// The rotations of fixmath.cpp.
+struct MATRIX3F {
+    float m[3][3];
+};
+struct QUAT {
+    float x, y, z, w;
+    QUAT();                                                     // 0x560470
+};
+extern "C" {
+void QuatToMatrix3(float *q, MATRIX3F *m);                   // 0x560480
+void MatrixToQuat3(MATRIX3F *m, float *q);                   // 0x560550
+void QuatSlerp(float *from, float *to, float t, float *res); // 0x5606d0
+void AnglesToMatrix3(MATRIX3F *m, float x, float y, float z); // 0x5608d0
+void Matrix3ToAngles(MATRIX3F *m, float *x, float *y, float *z); // 0x560a80
+}
+
+// An angle (0x100000000 is a turn) in degrees.
+static inline float AngleDegrees(unsigned int a)
+{
+    float f = (float)a;
+
+    if (f > 0.0f)
+        return f * 8.381903171539307e-08f;
+    if (f < 0.0f)
+        return f * 8.381903171539307e-08f + 360.0f;
+    return 0.0f;
+}
+
+// 0x4f19a0: the camera between its two places at the part frac of the
+// move (linear, or eased by the kind 1..3); the angles through
+// quaternions. near: ours computes frac * pi + pi as (frac + 1) * pi.
+void CCameraMove::Update()
+{
+    float f;
+    float ax, ay, az;
+    MATRIX3F m1, m2, m3;
+
+    Place(&from.place, &spec1);
+    Place(&to.place, &spec2);
+    switch (unknown1a8) {
+    case 1:
+        f = 1.0f - (float)cos(frac * 1.5707963267948966);
+        break;
+    case 2:
+        f = (float)sin(frac * 1.5707963267948966);
+        break;
+    case 3:
+        f = ((float)cos(frac * 3.141592653589793 + 3.141592653589793) + 1.0f) * 0.5f;
+        break;
+    default:
+        f = frac;
+        break;
+    }
+    cur.place.pos.x = (int)((to.place.pos.x - from.place.pos.x) * f + from.place.pos.x);
+    cur.place.pos.y = (int)((to.place.pos.y - from.place.pos.y) * f + from.place.pos.y);
+    cur.place.pos.z = (int)((to.place.pos.z - from.place.pos.z) * f + from.place.pos.z);
+    QUAT q1, q2, q3;
+    AnglesToMatrix3(&m1, AngleDegrees(from.place.angle.x), AngleDegrees(from.place.angle.y),
+                    AngleDegrees(from.place.angle.z));
+    AnglesToMatrix3(&m2, AngleDegrees(to.place.angle.x), AngleDegrees(to.place.angle.y),
+                    AngleDegrees(to.place.angle.z));
+    MatrixToQuat3(&m1, &q1.x);
+    MatrixToQuat3(&m2, &q2.x);
+    QuatSlerp(&q1.x, &q2.x, f, &q3.x);
+    QuatToMatrix3(&q3.x, &m3);
+    Matrix3ToAngles(&m3, &ax, &ay, &az);
+    cur.place.angle.x = (int)(ax * 11930465.0f);
+    cur.place.angle.y = (int)(ay * 11930465.0f);
+    cur.place.angle.z = (int)(az * 11930465.0f);
+    g_CinemaCameras[camera] = cur;
+    (&g_Unknownb5b02c)[camera] = 1;
 }
 
 // EDITFADE (vtable 0x6119a4): the cut from one camera to another, with
@@ -1505,6 +1673,7 @@ void CChapterMarker::Save()
     fprintf(g_CinemaFile, "END\n\n");
 }
 
+#pragma auto_inline(off)
 // 0x4f0d70: a scene of one picture (a fade out of the file). near: ours
 // inlines ~CActor into the delete loop, retail calls it here (and inlines
 // it into FreeCinema).
@@ -1528,6 +1697,7 @@ void ShowCinemaImage(char *file)
     for (a = g_Actors; a; a = a->next)
         a->Load();
 }
+#pragma auto_inline(on)
 
 // 0x4f0eb0: the scene of the loading screen: loadscrn.pcx fades out,
 // with the bars of the letterbox in and out.
@@ -1588,5 +1758,125 @@ void StartEpilogue(void)
     g_CinemaMode = 2;
     g_Unknownb5b8e0 = 0;
     g_Unknownb5a474 = 0;
+    HideOverlays();
+}
+
+extern "C" int file_ExistsEx(char *name);                    // 0x564200 (nlib.h)
+int g_CinemaLast;                                            // 0xb5b884, the last frame of the scene
+int g_CinemaStage;                                           // 0xb5b3e0, the stage of Unknown4ef9b0
+int g_Unknownb5b028;                                         // 0xb5b028
+int g_Unknownb5b03c;                                         // 0xb5b03c
+int g_Unknownb5b048;                                         // 0xb5b048
+int g_Unknownb5b8fc;                                         // 0xb5b8fc
+
+static inline void SetCinemaName(char *name)
+{
+    if (name && *name) {
+        strncpy(g_CinemaName, name, sizeof(g_CinemaName));
+        g_CinemaName[sizeof(g_CinemaName) - 1] = 0;
+    } else {
+        g_CinemaName[0] = 0;
+    }
+}
+
+// 0x4ed780: a scene: the script name (else <mission>.cin), else the
+// picture <mission>.pcx, in the letterbox.
+void PlayCinema(char *name)
+{
+    char pic[0x80];
+
+    SetLetterbox();
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5afc8 = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    g_CinemaMode = 0;
+    SetCinemaName(name);
+    if (file_ExistsEx(g_CinemaName)) {
+        LoadCinema(g_CinemaName);
+    } else {
+        strcpy(pic, g_9f1f62);
+        SetExtension(pic, "pcx");
+        if (file_ExistsEx(pic)) {
+            ShowCinemaImage(pic);
+            SetCinemaColors();
+        } else {
+            g_CinemaOn = 1;
+        }
+    }
+}
+
+// 0x4ef500: the scene of the end of a mission: the script <mission>.end,
+// else the picture <mission>.pcx. Without a scene, a camera move of 600
+// frames from the player. Then the letterbox comes in and the scene
+// player (Unknown4ef9b0) starts. near: as StartEpilogue (retail calls the
+// scalar deleting destructor of CActor 0x4ef930, and ~CActor in the
+// second loop).
+void StartMissionEnd(void)
+{
+    CActor *a;
+    char path[0x100];
+    CINECAMERA from, to;
+
+    g_CinemaMode = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Free();
+    while (g_Actors)
+        delete g_Actors;
+    FreeCinemaFont(&g_CinemaFonts[0]);
+    g_CinemaName[0] = 0;
+    g_CinemaTime = -1;
+    g_CinemaCamera = g_Unknownb5ab40;
+    g_CinemaCamera2 = 0;
+    g_Unknownb5b36c = 0;
+    g_Unknownb5a998 = 0;
+    g_Unknownb5b044 = 0;
+    SetCinemaColors();
+    strcpy(path, g_9f1f62);
+    SetExtension(path, "end");
+    if (file_ExistsEx(path))
+        PlayCinema(path);
+    CinemaTimes();
+    g_CinemaLast = g_CinemaEnd - 1;
+    if (g_CinemaLast <= 0) {
+        for (;;) {
+            for (a = g_Actors; a; a = a->next) {
+                if (a->Type() == 2)
+                    break;
+            }
+            if (!a)
+                break;
+            delete a;
+        }
+        from.place.pos.x = g_PlayerState.player->place.pos.x;
+        from.place.pos.y = g_PlayerState.player->place.pos.y;
+        from.place.pos.z = g_PlayerState.player->place.pos.z;
+        from.place.angle.x = g_PlayerState.player->place.angle.x;
+        from.place.angle.y = g_PlayerState.player->place.angle.y;
+        from.place.angle.z = 0;
+        to.place.pos.x = g_PlayerState.player->place.pos.x;
+        to.place.pos.y = g_PlayerState.player->place.pos.y;
+        to.place.pos.z = g_PlayerState.player->place.pos.z;
+        to.place.angle.x = g_PlayerState.player->place.angle.x;
+        to.place.angle.y = g_PlayerState.player->place.angle.y;
+        to.place.angle.z = 0;
+        new CCameraMove(0, 600, 1, &from, &to, 0x500000, 0, 0, 0, 0, 0);
+        g_CinemaLast = 0x253;
+        g_CinemaCamera = 0;
+        g_Unknownb5ab40 = 0;
+    }
+    new CLetterbox(0, 0x3e, 1);
+    g_CinemaOn = 1;
+    g_Unknownb5b90c = 0;
+    g_Unknownb5b394 = 0;
+    for (a = g_Actors; a; a = a->next)
+        a->Load();
+    g_CinemaMode = 1;
+    g_CinemaStage = 0;
+    g_Unknownb5b028 = 0;
+    g_Unknownb5b03c = 0;
+    g_Unknownb5b048 = -1;
+    g_Unknownb5b8fc = 0;
     HideOverlays();
 }

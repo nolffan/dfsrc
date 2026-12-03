@@ -2233,12 +2233,6 @@ dfbhd.exe	ours	DINPUT8.dll
 dfbhd.exe	ours	Particle Effect Not Found! (%s)
 dfbhd.exe	ours	import APIClient.dll #5
 
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	crngPID
-dfbhd.exe	ours	crngPID
-dfbhd.exe	ours	rcrtPID
-dfbhd.exe	ours	tsfbpQD
-
 # the Bink imports by ordinal (src/dfbhd/implib/binkw32.def has ordinals; retail imports by name): build/mkdef.py to fix; and the tables of a four-character code and a function pointer
 dfbhd.exe	ours	import binkw32.dll #16
 dfbhd.exe	ours	import binkw32.dll #19
@@ -2248,3 +2242,11 @@ dfbhd.exe	ours	import binkw32.dll #36
 dfbhd.exe	ours	import binkw32.dll #37
 dfbhd.exe	ours	import binkw32.dll #53
 dfbhd.exe	ours	import binkw32.dll #57
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	0pwp`JD
+dfbhd.exe	ours	crng0ID
+dfbhd.exe	ours	crng0ID
+dfbhd.exe	ours	npwe`FD
+dfbhd.exe	ours	rcrt0ID
+dfbhd.exe	ours	tsfbPQD

@@ -581,6 +581,77 @@ void DrawTeamText(void)
         DrawFontText(&g_SmallFont, w + x + 5, y, text, color, 1);
 }
 
+extern int g_Unknownbf6e90;                                  // 0xbf6e90 (hud.cpp): the start of the fade
+HUDTEX g_StanceTex[5];                                       // 0xbf6bb4, the pictures of the stances
+DWORD g_StanceColors[3];                                     // 0xbf6ca8, by the health
+int g_StanceX;                                               // 0xbf6cb4
+int g_StanceY;                                               // 0xbf6cb8
+int g_StanceDX[5];                                           // 0xbf6cd4
+int g_StanceDY[5];                                           // 0xbf6ce8
+char g_Stance;                                               // 0xbf00a8
+char g_StancePrev;                                           // 0xbf6e94
+char g_StanceLast;                                           // 0xbf6e95
+
+static inline DWORD StanceColor(void)
+{
+    if (g_HealthFrac > 0xc000)
+        return g_StanceColors[0];
+    if (g_HealthFrac > 0x6fff)
+        return g_StanceColors[1];
+    return g_StanceColors[2];
+}
+
+// 0x50a600: the picture of the stance of the player (in the colour of its
+// health), faded in from the frame it changed over the picture of the
+// stance before. The pictures are scaled to 128 units. near: retail puts
+// the blocks of the first two colours after the x offset (out of line).
+void DrawStanceIcon(void)
+{
+    DWORD color;
+    int s;
+    int t, e, a, w, ox, oy;
+
+    if (!g_IconFade || !g_StanceTex[0].mat || !g_StanceTex[1].mat || !g_StanceTex[2].mat
+        || !g_StanceTex[3].mat || !g_StanceTex[4].mat)
+        return;
+    color = StanceColor();
+    if (g_StanceLast != g_Stance) {
+        g_StancePrev = g_StanceLast;
+        g_StanceLast = g_Stance;
+        g_Unknownbf6e90 = g_Frame;
+    }
+    t = g_Frame - g_Unknownbf6e90;
+    if (t > g_IconFade)
+        t = g_IconFade;
+    e = 255 - ((((t << 16) / g_IconFade - 1) >> 8) & 0xff);
+    a = g_IconAlphaMin + e;
+    if (a > 255)
+        a = 255;
+    color |= a << 24;
+    s = g_StanceTex[0].width;
+    if (s < g_StanceTex[0].height)
+        s = g_StanceTex[0].height;
+    s = FixedDiv(0x80, s);
+    w = FixedMul(g_StanceTex[0].width, s);
+    if (w > 0x80)
+        return;
+    ox = w < 0x7f ? (0x80 - w) / 2 : 0;
+    w = FixedMul(g_StanceTex[0].height, s);
+    if (w > 0x80)
+        return;
+    oy = w < 0x7f ? (0x80 - w) / 2 : 0;
+    DrawHudQuad(g_StanceDX[g_Stance] + g_StanceX + ox, g_StanceDY[g_Stance] + g_StanceY + oy,
+                g_StanceTex[g_Stance].width, g_StanceTex[g_Stance].height,
+                FixedMul(g_StanceTex[g_Stance].width, s), FixedMul(g_StanceTex[g_Stance].height, s),
+                g_StanceTex[g_Stance].mat, color);
+    if (e) {
+        DrawHudQuad(g_StanceDX[g_StancePrev] + g_StanceX + ox, g_StanceDY[g_StancePrev] + g_StanceY + oy,
+                    g_StanceTex[g_StancePrev].width, g_StanceTex[g_StancePrev].height,
+                    FixedMul(g_StanceTex[g_StancePrev].width, s), FixedMul(g_StanceTex[g_StancePrev].height, s),
+                    g_StanceTex[g_StancePrev].mat, (color & 0xffffff) | ((e >> 2) << 24));
+    }
+}
+
 // 0x50a8e0: the icon, faded in from the frame it changed.
 // near: VC6 reassociates 255 - b + avg; retail computes 255 - b first.
 void DrawWeaponIcon(void)
@@ -791,6 +862,43 @@ extern int g_CounterTime2;                                   // 0x7c7214
 extern int g_CounterTime3;                                   // 0x7c7218
 extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
 extern "C" void DrawProgressBar(int x1, int y1, int x2, int y2, DWORD c1, DWORD c2, float frac, int vertical); // 0x50b390
+
+// 0x50b390: a bar in the box x1, y1 .. x2, y2: the frame in c2, a black
+// inside and the part frac of it in c1 (from the left, or from the centre
+// when centred).
+void DrawProgressBar(int x1, int y1, int x2, int y2, DWORD c1, DWORD c2, float frac, int centred)
+{
+    HUDVERT v[12];
+    unsigned short idx[18] = {0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6, 8, 9, 10, 9, 11, 10};
+    int i;
+
+    memset(v, 0, sizeof(v));
+    for (i = 0; i < 12; i++) {
+        v[i].z = 0.5f;
+        v[i].rhw = 1.0f;
+        v[i].specular = 0xff000000;
+    }
+    for (i = 0; i < 4; i++) {
+        v[i].x = (float)((i & 1) ? x1 : x2);
+        v[i].y = (float)((i & 2) ? y1 : y2);
+        v[i].diffuse = c2;
+    }
+    for (i = 4; i < 8; i++) {
+        v[i].x = (float)((i & 1) ? x1 + 1 : x2 - 1);
+        v[i].y = (float)((i & 2) ? y1 + 1 : y2 - 1);
+        v[i].diffuse = 0xff000000;
+    }
+    for (i = 8; i < 12; i++) {
+        if (centred)
+            v[i].x = ((i & 1) ? (x2 - x1 - 4) * frac * -0.5f : (x2 - x1 - 4) * frac * 0.5f) + (x2 + x1) / 2;
+        else
+            v[i].x = (i & 1) ? x1 + 2 : (x2 - x1 - 4) * frac + (x1 + 2);
+        v[i].y = (float)((i & 2) ? y1 + 2 : y2 - 2);
+        v[i].diffuse = c1;
+    }
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0x700000);
+    Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)v, 12, idx, 18);
+}
 
 // 0x50b5c0: the bar of the take-over of an object and its text.
 void DrawTakeOver(void)

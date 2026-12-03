@@ -301,12 +301,48 @@ struct MDTPART {
     unsigned char flags;                        // +0x45
     char unknown46[0x48 - 0x46];
 };
+// A primitive of a rigid mesh (0x30 bytes and its nidx indices).
+struct MDTPRIM {
+    int tex;                                    // +0x00
+    int first;                                  // +0x04, the first index
+    unsigned short nidx;                        // +0x08
+    short unknown0a;
+    int strip;                                  // +0x0c, 1: a strip, 0: a list
+    int vbase;                                  // +0x10
+    int nverts;                                 // +0x14
+    char bone0;                                 // +0x18
+    char bone1;                                 // +0x19
+    char unknown1a[0x30 - 0x1a];
+};
+// The two lists of primitives of a rigid mesh (the second one drawn after
+// the first one).
+struct MDTLISTS {
+    MDTPRIM *p0;                                // +0x00
+    int n0;                                     // +0x04
+    MDTPRIM *p1;                                // +0x08
+    int n1;                                     // +0x0c
+};
+// The buffers of a rigid mesh.
+struct MDTBUFS {
+    IDirect3DVertexBuffer8 *vb;                 // +0x00
+    IDirect3DIndexBuffer8 *ib;                  // +0x04
+    int vbase;                                  // +0x08
+    int ibase;                                  // +0x0c
+    int stride;                                 // +0x10
+};
+struct MDTRIGID {
+    MDTLISTS *lists;                            // +0x00
+    int unknown04;
+    MDTBUFS *bufs;                              // +0x08
+};
 // A mesh of the model draw.
 struct MDTMESH {
     char unknown00[0x10];
     int numparts;                               // +0x10
     MDTPART *parts;                             // +0x14
-    char unknown18[0x70 - 0x18];
+    char unknown18[0x54 - 0x18];
+    MDTRIGID *rigid;                            // +0x54, of the type 2
+    char unknown58[0x70 - 0x58];
     int type;                                   // +0x70, 2 or 3
 };
 extern "C" {
@@ -503,4 +539,65 @@ void ShaderSkinPart(MDTSKIN *s, D3DXMATRIX *mats, IDirect3DVertexBuffer8 *vb, ID
     dev->SetStreamSource(0, vb, st->stride);
     dev->SetIndices(ib, s->first + st->base);
     dev->SetVertexShader(shader);
+}
+
+extern int g_Unknown64b4f8;                                  // 0x64b4f8 (gsys.cpp), the passes of the textures
+extern "C" {
+D3DMATRIX *AnimateParts(MDTMESH *m, int a, int b);           // 0x4fd850
+int Unknown4fd460(int tex, int pass);                        // 0x4fd460
+}
+
+// 0x500750: a rigid mesh (type 2): for each pass of the textures, the
+// primitives of its two lists, each one with the matrices of its two
+// bones. The counts of the frame are in g_GClip (indices, vertices,
+// lists, strips).
+void Unknown500750(MDTMESH *m, int a, int b, int c)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    MDTBUFS *bufs = m->rigid->bufs;
+    MDTLISTS *lists = m->rigid->lists;
+    IDirect3DVertexBuffer8 *vb = bufs->vb;
+    IDirect3DIndexBuffer8 *ib = bufs->ib;
+    D3DMATRIX *mats;
+    MDTPRIM *p;
+    int list, pass, n;
+
+    if (!vb)
+        return;
+    mats = AnimateParts(m, a, b);
+    SetVertexBlend(4);
+    for (list = 0; list < 2; list++) {
+        for (pass = 0; pass < g_Unknown64b4f8; pass++) {
+            if (list == 0) {
+                n = lists->n0;
+                p = lists->p0;
+            } else {
+                n = lists->n1;
+                p = lists->p1;
+            }
+            for (; n > 0; n--) {
+                if (Unknown4fd460(p->tex, pass)) {
+                    dev->SetTransform(D3DTS_WORLDMATRIX(0), &mats[p->bone0]);
+                    dev->SetTransform(D3DTS_WORLDMATRIX(1), &mats[p->bone1]);
+                    dev->SetStreamSource(0, vb, bufs->stride);
+                    dev->SetIndices(ib, bufs->vbase + p->vbase);
+                    dev->SetVertexShader(0x216);
+                    if (!p->strip) {
+                        dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, p->nverts, p->first + bufs->ibase, p->nidx / 3);
+                        g_GClip.left += p->nidx / 3;
+                        g_GClip.top += p->nverts + 1;
+                        g_GClip.right++;
+                    } else {
+                        dev->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, p->nverts, p->first + bufs->ibase, p->nidx - 2);
+                        g_GClip.left += p->nidx - 2;
+                        g_GClip.top += p->nverts + 1;
+                        g_GClip.bottom++;
+                    }
+                }
+                p = (MDTPRIM *)((char *)p + sizeof(MDTPRIM) + p->nidx * 2);
+            }
+        }
+    }
+    SetVertexBlend(0);
+    Ghw_Draw2D(0, 1, (int)&s_Identity);
 }

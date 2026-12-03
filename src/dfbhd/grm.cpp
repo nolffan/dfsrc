@@ -401,7 +401,7 @@ void FreeFont(GAMEFONT *font)
     InitFont(font);
 }
 
-// 0x4f6ba0: scale is in 1/64 (?)
+// 0x4f6ba0: scale is 16.16
 void LoadFont(char *name, GAMEFONT *font, unsigned scale)
 {
     GFont *f = new GFont;
@@ -410,7 +410,7 @@ void LoadFont(char *name, GAMEFONT *font, unsigned scale)
     f->Load(data);
     fmem_Free(data);
     font->font = f;
-    font->sy = font->sx = scale * (1.0f / 64);
+    font->sy = font->sx = scale * (1.0f / 65536);
 }
 
 // 0x4f6c10

@@ -322,6 +322,12 @@ Sources: `src/dfbhd/`.
   the control registers 0x21 bytes at a time (they are 0x20 bytes apart)
   and stops at the first name that is not empty. The first name is
   "LOD_FRAC", thus it clears no register.
+* `HullUpdate` (0x4f3fb0, P9 `hull.cpp`) gets the height of the ground
+  at (x, x), not at (x, y): a part that a blast throws away bounces and
+  stops at the wrong height.
+* `SaveImage` (0x4ec4a0, P9 `dxt.cpp`) puts the three planes of a line w
+  bytes apart, but the coder reads 3 * bpl bytes (bpl is w + 1 when w is
+  odd). For an odd width each plane gets one byte of the next plane.
 * `UpdateHudHits` (0x50a9d0, P9 `hudmisc.cpp`): for a hit of the kind
   0xff it marks the sectors from the index of the hit to 11, and it uses
   the counter of the loop over the 128 hits for this. Thus it marks no

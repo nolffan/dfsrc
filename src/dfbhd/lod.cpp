@@ -138,6 +138,67 @@ void CLod::SetDist(float d)
     Fill();
 }
 
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_EyePos (*(VECTOR *)(g_Camera + 0x04))             // 0x715934
+extern "C" void VecToD3D(D3DVECTOR *out, VECTOR *v);         // 0x55d5d0
+
+static inline void LodMatrix(D3DMATRIX *m, float x, float y, float z)
+{
+    memset(m, 0, sizeof(*m));
+    m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
+    m->_41 = x;
+    m->_42 = y;
+    m->_43 = z;
+}
+
+// 0x4f34f0: the far terrain round the eye, in the colour of the clouds; the
+// two textures move with the clouds.
+void CLod::Draw()
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    int c;
+    VECTOR v;
+    D3DVECTOR d;
+    D3DMATRIX m;
+    D3DMATERIAL8 mat;
+
+    if (!m_Mat)
+        return;
+    v.x = g_EyePos.x;
+    v.y = g_EyePos.y;
+    v.z = g_EyePos.z >> 2;
+    VecToD3D(&d, &v);
+    LodMatrix(&m, d.x, d.y, d.z);
+    dev->SetTransform(D3DTS_WORLD, &m);
+    Ghw_SetBlendMode(0);
+    c = g_Sky.fades[1].cur;
+    memset(&mat, 0, sizeof(mat));
+    mat.Diffuse.a = 1.0f;
+    mat.Ambient.r = ((unsigned char *)&c)[2] * (1.0f / 255);
+    mat.Ambient.g = ((unsigned char *)&c)[1] * (1.0f / 255);
+    mat.Ambient.b = (c & 0xff) * (1.0f / 255);
+    dev->SetMaterial(&mat);
+    dev->SetRenderState(D3DRS_AMBIENT, 0xffffff);
+    Ghw_SelectMaterial(m_Mat, 0x300000);
+    memset(&m, 0, sizeof(m));
+    m._44 = 1.0f;
+    m._33 = 1.0f;
+    m._22 = 1.0f;
+    m._11 = 1.0f;
+    m._32 = m._31 = (g_Sky.cloudtime >> 10) * (1.0f / 1048576);
+    Ghw_Draw2D(0, 8, (int)&m);
+    m._31 = (g_Sky.cloudtime >> 11) * (1.0f / 1048576);
+    m._32 = (g_Sky.cloudtime >> 12) * (-1.0f / 1048576);
+    Ghw_Draw2D(1, 8, (int)&m);
+    dev->SetStreamSource(0, m_pVB, sizeof(LODVERT));
+    dev->SetIndices(m_pIB, 0);
+    dev->SetVertexShader(0x2c2);
+    dev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, 0x121, 0, 0x200);
+    Ghw_Draw2D(0, 1, 0);
+    Ghw_Draw2D(1, 1, 0);
+    Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
+}
+
 // 0x4f3740
 void DrawLod(void)
 {

@@ -264,6 +264,122 @@ GImage *LoadHudImage(char *name, int format, unsigned long flags)
     return img;
 }
 
+extern "C" char g_Camera[];                                  // 0x715930 (render.cpp)
+#define g_ViewMatrix (*(MATRIX *)(g_Camera + 0xbc))          // 0x7159ec
+extern "C" {
+void TransformPoint(MATRIX *m, VECTOR *in, VECTOR *out);     // 0x560160 (fixmath.cpp)
+void Unknown52daa0(struct VIEWPORT *view, int x1, int y1, int x2, int y2, int color, int a); // 0x52daa0
+}
+int g_HudCenterX;                                            // 0xbf6ee0
+int g_HudCenterY;                                            // 0xbf6ee4
+int g_HudFocal;                                              // 0xbf6ee8
+
+// 0x501840: a line of the world (a to b) on the HUD, clipped at the near
+// plane (x is the depth); n > 0 gives its alpha (n * 255). 1 when it is
+// drawn. near: retail keeps az in the home slot of a and bz in a slot of
+// its own; ours the reverse (also x1).
+int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n)
+{
+    VECTOR pa, pb;
+    float ax, ay, az, bx, by, bz;
+    float t, u, d, sa, sb;
+    float x1, y1, x2, y2;
+
+    if (n >= 256)
+        return 0;
+    TransformPoint(&g_ViewMatrix, a, &pa);
+    TransformPoint(&g_ViewMatrix, b, &pb);
+    if (pa.x <= 0x8000 && pb.x <= 0x8000)
+        return 0;
+    ay = pa.y * (1.0f / 65536);
+    az = pa.z * (1.0f / 65536);
+    ax = pa.x * (1.0f / 65536);
+    by = pb.y * (1.0f / 65536);
+    bz = pb.z * (1.0f / 65536);
+    bx = pb.x * (1.0f / 65536);
+    if (ax >= 0.5f) {
+        if (bx >= 0.5f)
+            goto project;
+    } else {
+        t = ay;
+        ay = by;
+        by = t;
+        t = az;
+        az = bz;
+        bz = t;
+        t = ax;
+        ax = bx;
+        bx = t;
+    }
+    t = (ax - 0.5f) / (ax - bx);
+    u = 1.0f - t;
+    by = by * t + u * ay;
+    bz = bz * t + u * az;
+    bx = bx * t + u * ax;
+project:
+    d = (float)-g_HudFocal;
+    sa = d / ax;
+    x1 = (ay * sa + g_HudCenterX) * (1.0f / 65536);
+    y1 = (az * sa + g_HudCenterY) * (1.0f / 65536);
+    sb = d / bx;
+    x2 = (by * sb + g_HudCenterX) * (1.0f / 65536);
+    y2 = (bz * sb + g_HudCenterY) * (1.0f / 65536);
+    if (n <= 0)
+        DrawViewLine(&g_Viewport, (int)x1, (int)y1, (int)ax, (int)x2, (int)y2, (int)bx, color);
+    else
+        Unknown52daa0(&g_Viewport, (int)x1, (int)y1, (int)x2, (int)y2, color, n * 255);
+    return 1;
+}
+
+extern "C" {
+void Cross(VECTOR *out, VECTOR *a, VECTOR *b);               // 0x55e8b0 (fixmath.cpp)
+int Distance(int adx, int ady, int adz);                     // 0x55e6a0 (fixmath.cpp)
+}
+
+// 0x501a60: an arrow of the world from a to b on the HUD (aitask.cpp
+// calls it DrawLine): the line and a head of three lines.
+int DrawHudArrow(VECTOR *a, VECTOR *b, int color, int n)
+{
+    VECTOR d, up, r1, r2, q, p;
+    float f;
+    int x, y, z;
+
+    up.x = 0;
+    up.y = 0;
+    up.z = 0x10000;
+    if (!DrawHudLine(a, b, color, n))
+        return 0;
+    d.x = b->x - a->x;
+    d.y = b->y - a->y;
+    d.z = b->z - a->z;
+    Cross(&p, &d, &up);
+    p.z = 0;
+    f = Distance(abs(p.x), abs(p.y), abs(p.z)) * (1.0f / 16384);
+    if (f == 0.0f) {
+        p.x = 0x10000;
+        p.y = 0x10000;
+        f = Distance(abs(p.x), abs(p.y), abs(p.z)) * (1.0f / 16384);
+    }
+    p.x = (int)(p.x / f);
+    p.y = (int)(p.y / f);
+    x = (int)((b->x * 5.0f + a->x) * (1.0f / 6));
+    y = (int)((b->y * 5.0f + a->y) * (1.0f / 6));
+    z = (int)((b->z * 5.0f + a->z) * (1.0f / 6));
+    q.x = (int)((b->x * 12.0f + a->x) * (1.0f / 13));
+    q.y = (int)((b->y * 12.0f + a->y) * (1.0f / 13));
+    q.z = (int)((b->z * 12.0f + a->z) * (1.0f / 13));
+    r1.x = x + p.x;
+    r1.y = y + p.y;
+    r1.z = z;
+    DrawHudLine(&q, &r1, color, n);
+    r2.x = x - p.x;
+    r2.y = y - p.y;
+    r2.z = z;
+    DrawHudLine(&q, &r2, color, n);
+    DrawHudLine(&r1, &r2, color, n);
+    return 1;
+}
+
 // 0x501c80: a circle of eight lines around c (in the plane x, y).
 int DrawHudCircle(VECTOR *c, int r, int color, int n)
 {
@@ -502,7 +618,6 @@ void DrawMsText(void)
 
 extern "C" {
 void Unknown503880(int a);                                   // 0x503880
-void Unknown50a600(void);                                    // 0x50a600 (hudmisc.cpp)
 void Unknown50b050(void);                                    // 0x50b050 (hudmisc.cpp)
 }
 extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
@@ -527,7 +642,7 @@ void DrawHudItems(int a)
     if (g_HudItemOn[8]) {
         DrawAmmoText();
         DrawAmmoIcons();
-        Unknown50a600();
+        DrawStanceIcon();
         DrawWeaponIcon();
     }
     held = g_MapObj->holder;
@@ -595,6 +710,183 @@ void WaypointName(OBJECT *obj, char **name)
     if (*name && **name)
         return;
     *name = MenuText("WPNames", key);
+}
+
+extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
+
+// 0x502840: a picture of the HUD as a quad of w x h centred on x, y
+// (screen units of the HUD view), kept on the screen; a quad that is
+// moved gets the colour g_Color9f367c.
+void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
+{
+    int x0, y0, x1, y1;
+    float fy0, fy1, fu, fv;
+    HUDVERT v[4];
+
+    x0 = x - w / 2;
+    y0 = y - h / 2;
+    x1 = x + w / 2;
+    y1 = y + h / 2;
+    if (x0 < 0) {
+        color = g_Color9f367c;
+        x1 += abs(x0) + 1;
+        x0 = 1;
+    }
+    if (x1 > 0x400) {
+        color = g_Color9f367c;
+        x0 += 0x3ff - x1;
+        x1 = 0x3ff;
+    }
+    if (y0 < 0) {
+        color = g_Color9f367c;
+        y1 += abs(y0) + 1;
+        y0 = 1;
+    }
+    if (y1 > 0x300) {
+        color = g_Color9f367c;
+        y0 += 0x2ff - y1;
+        y1 = 0x2ff;
+    }
+    if (mat) {
+        Ghw_SelectMaterial(mat, 0x300000);
+        ViewPoint(&g_Viewport, &x0, &y0);
+        ViewPoint(&g_Viewport, &x1, &y1);
+        v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+        v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+        v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        v[0].x = v[2].x = (float)x0;
+        v[1].x = v[3].x = (float)x1;
+        v[0].y = v[1].y = fy0 = (float)y0;
+        v[2].y = v[3].y = fy1 = (float)y1;
+        fu = 0.05f / w;
+        fv = 0.05f / h;
+        v[0].u0 = v[2].u0 = fu;
+        v[0].v0 = v[1].v0 = fv;
+        v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
+        v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
+        Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    }
+}
+
+GMaterial *g_CompassMat;                                     // 0xbf6b78
+int g_CompassNorth;                                          // 0xbf6ef4
+
+// 0x503400: the picture of the compass in the box x1, y1 .. x2, y2 (1.25
+// times larger), turned by the heading of the map object. near: the x87
+// order (retail loads the four corners first and keeps y1 and x1 on the
+// stack).
+void DrawCompassRose(int x1, int y1, int x2, int y2)
+{
+    float fx1, fy1, fx2, fy2;
+    float cx, cy, r, a, s, c, t, b;
+    HUDVERT v[4];
+
+    if (!g_CompassMat)
+        return;
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    fx1 = (float)x1;
+    fy1 = (float)y1;
+    fx2 = (float)x2;
+    fy2 = (float)y2;
+    cx = (fx2 + fx1) * 0.5f;
+    cy = (fy2 + fy1) * 0.5f;
+    r = cx - fx1;
+    Ghw_SelectMaterial(g_CompassMat, 0x1300000);
+    r *= 1.25f;
+    v[0].x = v[2].x = cx - r;
+    v[1].x = v[3].x = r + cx;
+    v[0].y = v[1].y = cy - r;
+    v[2].y = v[3].y = r + cy;
+    a = (float)((unsigned)(g_CompassNorth - g_MapObj->angle.x + 0x3fffffc0) >> 16) * 9.58738019107841e-05f;
+    s = (float)sin(a);
+    c = (float)cos(a) * 0.45f;
+    t = 0.5f - c;
+    s *= 0.45f;
+    v[0].u0 = s + t;
+    b = 0.5f - s;
+    v[0].v0 = b - c;
+    v[1].u0 = s + c + 0.5f;
+    v[1].v0 = s + 0.5f - c;
+    v[2].u0 = t - s;
+    v[2].v0 = b + c;
+    v[3].u0 = c + 0.5f - s;
+    v[3].v0 = s + c + 0.5f;
+    v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = 0xffffffff;
+    v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+    v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+    v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+    Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+}
+
+#include "session.h"
+extern char g_HitSectors[2][12];                             // 0xbf6920 (hudmisc.cpp)
+extern int g_Frame;                                          // 0x9f374c
+GMaterial *g_HitMat;                                         // 0xbf6b84
+int g_HitBox[4];                                             // 0xbf6978: x1, x2, y1, y2
+
+// 0x5035f0: the marks of the hits in the 12 sectors around the box of the
+// hits (they blink): red for the hits of kind 0, yellow for kind 1. Not
+// in some game modes (flag 1). near: the x87 order (as DrawCompassRose).
+void DrawHitSectors(void)
+{
+    int x1;
+    int x2;
+    int y2;
+    int y1;
+    int i;
+    unsigned int a;
+    float fx1, fy1, fx2, fy2;
+    float cx, cy, r, f, s, c, t, b;
+    DWORD color;
+    HUDVERT v[4];
+
+    if (!g_HitMat || (g_GameFlags & 1))
+        return;
+    x1 = g_HitBox[0];
+    y1 = g_HitBox[2];
+    x2 = g_HitBox[1];
+    y2 = g_HitBox[3];
+    ViewPoint(&g_Viewport, &x1, &y1);
+    ViewPoint(&g_Viewport, &x2, &y2);
+    fx1 = (float)x1;
+    fy1 = (float)y1;
+    fx2 = (float)x2;
+    fy2 = (float)y2;
+    cx = (fx2 + fx1) * 0.5f;
+    cy = (fy2 + fy1) * 0.5f;
+    r = cx - fx1;
+    for (i = 0, a = 0x15555540; i < 12; i++, a += 0x15555540) {
+        if ((!g_HitSectors[0][i] && !g_HitSectors[1][i]) || !(g_Frame & 8))
+            continue;
+        color = g_HitSectors[0][i] ? 0xffff2020 : 0xff808020;
+        Ghw_SelectMaterial(g_HitMat, 0x1300000);
+        f = r * 1.25f;
+        v[0].x = v[2].x = cx - f;
+        v[1].x = v[3].x = f + cx;
+        v[0].y = v[1].y = cy - f;
+        v[2].y = v[3].y = f + cy;
+        v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
+        v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
+        v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
+        f = (float)((a + 0xc0000040) >> 16) * 9.58738019107841e-05f;
+        s = (float)sin(f);
+        c = (float)cos(f) * 0.45f;
+        t = 0.5f - c;
+        s *= 0.45f;
+        v[0].u0 = s + t;
+        b = 0.5f - s;
+        v[0].v0 = b - c;
+        v[1].u0 = s + c + 0.5f;
+        v[1].v0 = s + 0.5f - c;
+        v[2].u0 = t - s;
+        v[2].v0 = b + c;
+        v[3].u0 = c + 0.5f - s;
+        v[3].v0 = s + c + 0.5f;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
+    }
 }
 
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y

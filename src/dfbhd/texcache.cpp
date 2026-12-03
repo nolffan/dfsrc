@@ -423,18 +423,81 @@ void LightsOff(void)
 }
 
 extern D3DMATRIX g_StageMatrix[24];                          // 0xe9f128 (gpermute.cpp)
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8, the inverse of the view
+extern "C" {
+D3DXMATRIX *FMatrixFromDir(D3DVECTOR *dir);                  // 0x55dfe0 (fixmath.cpp)
+D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmath.cpp)
+}
+
+// The matrix of the direction dir, scaled by s, that moves pos to 0 (in
+// the view of the shadows when inv).
+static inline void ShadowTexMatrix(D3DXMATRIX *m, D3DVECTOR *dir, float s, float *pos, int inv)
+{
+    *m = *FMatrixFromDir(dir);
+    m->_11 *= s;
+    m->_12 *= s;
+    m->_13 *= s;
+    m->_21 *= s;
+    m->_22 *= s;
+    m->_23 *= s;
+    m->_31 *= s;
+    m->_32 *= s;
+    m->_33 *= s;
+    m->_41 = -(m->_11 * pos[0] + m->_21 * pos[1] + m->_31 * pos[2]);
+    m->_42 = -(m->_12 * pos[0] + m->_22 * pos[1] + m->_32 * pos[2]);
+    m->_43 = -(m->_13 * pos[0] + m->_23 * pos[1] + m->_33 * pos[2]);
+    if (inv)
+        *m = *FMulMatrix(&g_b808c8, m);
+}
+
+// 0x4fb510: the two texture matrices of a shadow of size at pos: the
+// first one from dir, the second one from dir2 (its x and the z of the
+// first one, 1/3 of it).
+void ShadowTexMatrices(D3DMATRIX *m1, D3DMATRIX *m2, D3DVECTOR *dir, float size,
+                       float *pos, D3DVECTOR *dir2, int inv)
+{
+    float c[4];
+    D3DXMATRIX m;
+    D3DMATRIX r;
+
+    size = 0.5f / size;
+    ShadowTexMatrix(&m, dir, size, pos, inv);
+    m._12 *= -1.0f;
+    m._22 *= -1.0f;
+    m._32 *= -1.0f;
+    m._42 *= -1.0f;
+    m._41 += 0.5f;
+    m._42 += 0.5f;
+    c[0] = m._13;
+    *m1 = m;
+    c[1] = m._23;
+    c[2] = m._33;
+    c[3] = m._43;
+    ShadowTexMatrix(&m, dir2, size, pos, inv);
+    memset(&r, 0, sizeof(r));
+    r._11 = m._13;
+    r._21 = m._23;
+    r._31 = m._33;
+    r._41 = m._43 + 0.5f;
+    r._12 = c[0] * size * 0.333f;
+    r._22 = c[1] * size * 0.333f;
+    r._32 = c[2] * size * 0.333f;
+    r._42 = c[3] * size * 0.333f + 0.5f;
+    *m2 = r;
+}
 
 // 0x4fb7e0: the matrices of the view to the vertex shader constants 0x20
-// and 0x24 (Unknown4fb510 makes them; with 1 first, kept in the globals).
-void SetShaderMatrices(int a, int b, int c, int d)
+// and 0x24 (ShadowTexMatrices makes them; with 1 first, kept in the
+// globals).
+void SetShaderMatrices(D3DVECTOR *dir, float size, float *pos, D3DVECTOR *dir2)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     D3DMATRIX m1, m2;
 
-    Unknown4fb510(&m1, &m2, a, b, c, d, 1);
+    ShadowTexMatrices(&m1, &m2, dir, size, pos, dir2, 1);
     g_StageMatrix[10] = m1;
     g_StageMatrix[11] = m2;
-    Unknown4fb510(&m1, &m2, a, b, c, d, 0);
+    ShadowTexMatrices(&m1, &m2, dir, size, pos, dir2, 0);
     dev->SetVertexShaderConstant(0x20, &m1, 4);
     dev->SetVertexShaderConstant(0x24, &m2, 4);
 }
@@ -451,9 +514,9 @@ extern D3DMATRIX g_Unknownbe8a70[4];                         // 0xbe8a70 (mdtcac
 extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
 #define GSYSCAP(off) (*(int *)((char *)&g_GSysCaps + (off)))
 extern "C" {
-D3DXMATRIX *FMatrixFromDir(D3DVECTOR *dir);                  // 0x55dfe0 (fixmath.cpp)
 D3DXMATRIX *FMatrixInvert(D3DXMATRIX *m);                    // 0x55d920 (fixmath.cpp)
 void SetViewMatrix(D3DXMATRIX *m, float fov);                // 0x4fbcc0
+void SetTopShadowView(D3DVECTOR *dir, float size);           // 0x4fba40
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0
 }
 
@@ -478,17 +541,79 @@ static inline D3DXMATRIX *ShadowProjection(D3DXMATRIX *m, float size)
 void Unknown4fb880(D3DVECTOR *dir, float size)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DXMATRIX p;
 
     g_Unknownbea768 = *FMatrixFromDir(dir);
     g_b808c8 = *FMatrixInvert(&g_Unknownbea768);
     g_Unknownbea7a0 = size + size;
     dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
-    {
+    dev->SetTransform(D3DTS_PROJECTION, ShadowProjection(&p, size));
+    g_Unknownb79eb8 = p;
+    D3DXMatrixMultiply(&g_Unknownbea700, &g_Unknownbea768, &g_Unknownb79eb8);
+    if (GSYSCAP(0x6c)) {
+        g_Unknownbe8a70[0] = g_Unknownbea700;
+        g_Unknownbe8a70[1] = g_Unknownbea700;
+        g_Unknownbe8a70[2] = g_Unknownbea700;
+        g_Unknownbe8a70[3] = g_Unknownbea700;
+    }
+    D3DXMatrixTranspose((D3DXMATRIX *)g_Unknownb7fe60, &g_Unknownbea700);
+    if (GSYSCAP(0x58)) {
+        D3DXMATRIX m = g_b808c8;
+
+        m._14 = m._24 = m._34 = m._41 = m._42 = m._43 = 0;
+        m._44 = 1.0f;
+        g_StageMatrix[2] = m;
+    } else {
         D3DXMATRIX m;
 
-        dev->SetTransform(D3DTS_PROJECTION, ShadowProjection(&m, size));
-        g_Unknownb79eb8 = m;
+        memset(&m, 0, sizeof(m));
+        m._11 = m._22 = m._33 = m._44 = 1.0f;
+        g_StageMatrix[2] = m;
     }
+}
+
+// The orthographic projection of the terrain shadows.
+static inline D3DXMATRIX *ShadowProjection2(D3DXMATRIX *m, float size)
+{
+    float f = 1.0f / size;
+
+    memset(m, 0, sizeof(*m));
+    m->_33 = 0.0005000000237487257f;
+    m->_43 = -5.0000002374872565e-05f;
+    m->_34 = 0;
+    m->_44 = 1.0f;
+    m->_22 = m->_11 = f;
+    return m;
+}
+
+// 0x4fba40: the same as Unknown4fb880 for a view from above: x of the view
+// is -y of the world, y of the view is the direction dir.
+void SetTopShadowView(D3DVECTOR *dir, float size)
+{
+    IDirect3DDevice8 *dev = Ghw_GetDevice();
+    D3DXVECTOR3 d;
+    D3DMATRIX v;
+    D3DXMATRIX p;
+
+    d = *(D3DXVECTOR3 *)dir;
+    D3DXVec3Normalize(&d, &d);
+    memset(&v, 0, sizeof(v));
+    v._11 = 0;
+    v._12 = -1.0f;
+    v._13 = 0;
+    v._21 = d.z;
+    v._22 = -d.x;
+    v._23 = d.y;
+    v._31 = 1.0f;
+    v._32 = 0;
+    v._33 = 0;
+    v._44 = 1.0f;
+    *(D3DMATRIX *)&g_Unknownbea768 = v;
+    g_b808c8 = *FMatrixInvert(&g_Unknownbea768);
+    g_Unknownbea7a0 += 0.1f;
+    dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
+    dev->SetTransform(D3DTS_PROJECTION, ShadowProjection2(&p, size));
+    g_Unknownb79eb8 = p;
     D3DXMatrixMultiply(&g_Unknownbea700, &g_Unknownbea768, &g_Unknownb79eb8);
     if (GSYSCAP(0x6c)) {
         g_Unknownbe8a70[0] = g_Unknownbea700;
