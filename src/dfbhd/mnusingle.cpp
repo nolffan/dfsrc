@@ -54,6 +54,8 @@ extern "C" {
 int HasExtension(char *name, char *ext);                     // 0x4c5e90 (tokfile.cpp)
 int ReadMapHeader(char *name, void *h);                      // 0x416b10 (items.cpp)
 int ReadPackMapHeader(char *name, void *h);                  // 0x416bb0 (items.cpp)
+int ReadMapHeaderBlocks(char *name, void *h, void *block1, void *block2);     // 0x416c20 (items.cpp)
+int ReadPackMapHeaderBlocks(char *name, void *h, void *block1, void *block2); // 0x416cf0 (items.cpp)
 }
 extern int g_NumPffs;                                        // 0x63b698 (main.cpp)
 
@@ -810,6 +812,207 @@ int ParseMisList(TOKENS *t)
     return 0;
 }
 
+// Has the pilot played the mission needed of the campaign num to its end?
+#define MISSIONDONE(r, c, m) \
+    ((r)->used == (c) && (r)->unknown01 == (m) && (r)->unknown02 > (r)->unknown03)
+
+// near: the registers and the order of some blocks.
+// 0x4e08d0: the list of the missions (g_Saves): the maps (*.bms) of the
+// disk that are not of a type in mask, then the missions of the campaigns
+// of MisList.txt that are in the packs, with their state for the pilot
+// (1: open, 2: closed, 0x80000000: the mission before it is not done).
+// Returns the count.
+int ListCampaignMissions(int mask)
+{
+    int n;
+    HANDLE h;
+    int super;
+    int i;
+    PFF *pff;
+    CAMPAIGN *c;
+    int idx;
+    int maxnum;
+    int done;
+    int j;
+    int k;
+    CAMPAIGN *p;
+    MISSIONREC *r;
+    char *dot;
+    STRINGPRIM *none;
+    TEXTENTRY *e;
+    SAVEGAME *s;
+    char block[0x258];
+    WIN32_FIND_DATA fd;
+    char hdr[0x268];
+
+    memset(g_Saves, 0, sizeof(g_Saves));
+    n = 0;
+    maxnum = -1;
+    h = FindFirstFile("*.bms", &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        s = &g_Saves[0];
+        do {
+            block[0] = 0;
+            ReadPackMapHeaderBlocks(fd.cFileName, hdr, s->loadout, block);
+            if (mask & MAPHDR_FLAGS(hdr))
+                continue;
+            strncpy(s->name, fd.cFileName, 0x104);
+            s->unknown518 = *(short *)(hdr + 0x242);
+            LoadoutAvail((int *)(s->loadout + 0x100), 0, block);
+            s->flags |= 1;
+            *(int *)(s->unknown728 + 0) = (unsigned char)hdr[0x22a];
+            s->valid = 1;
+            *(int *)(s->unknown728 + 4) = (unsigned char)hdr[0x22b];
+            strcpy(s->desc, s->name);
+            SetExtension(s->desc, "bin");
+            if (file_Exists(s->desc))
+                s->image = text_Load(s->desc, 0x2000);
+            if (s->image) {
+                e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                if (e && e->text) {
+                    strcpy(s->text, e->text);
+                } else {
+                    dot = strchr(s->desc, '.');
+                    if (dot)
+                        *dot = 0;
+                    s->text[0] = 0;
+                }
+                e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                if (e && e->text) {
+                    s->brief2 = e->text;
+                } else {
+                    none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                    if (none && none->text)
+                        s->brief2 = none->text;
+                }
+            } else {
+                if (MAPHDR_NAME(hdr)[0]) {
+                    strncpy(s->desc, MAPHDR_NAME(hdr), 0xff);
+                } else {
+                    dot = strchr(s->desc, '.');
+                    if (dot)
+                        *dot = 0;
+                    s->text[0] = 0;
+                }
+                if (MAPHDR_BRIEF(hdr)[0]) {
+                    strncpy(s->brief, MAPHDR_BRIEF(hdr), 0xff);
+                } else {
+                    none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                    if (none && none->text)
+                        s->brief2 = none->text;
+                }
+            }
+            n++;
+            s++;
+        } while (FindNextFile(h, &fd));
+        FindClose(h);
+    }
+    g_a78e88 = 0;
+    ParseFile("MisList.txt", (PARSEFN)ParseMisList, 0x2a5a8ead);
+    if (!g_a78e88)
+        return n;
+    super = 0;
+    if (!_stricmp(g_Pilot->name, *GetText(g_GameText, "Menu", "CS_SUPERFUZZY")))
+        super = 1;
+    for (i = 0; i < g_NumPffs; i++) {
+        pff = file_GetPff(i);
+        if (!pff || !g_Campaigns[0].name[0])
+            continue;
+        s = &g_Saves[n];
+        idx = -1;
+        c = g_Campaigns;
+        do {
+            if (c->num > maxnum)
+                maxnum = c->num;
+            if (pff_Exists(c->name, pff)) {
+                block[0] = 0;
+                ReadMapHeaderBlocks(c->name, hdr, s->loadout, block);
+                strncpy(s->name, c->name, 0x20);
+                s->unknown518 = *(short *)(hdr + 0x242);
+                LoadoutAvail((int *)(s->loadout + 0x100), 0, block);
+                *(int *)(s->unknown728 + 0) = (unsigned char)hdr[0x22a];
+                SAVECAMPAIGN(s) = c->num;
+                *(int *)(s->unknown728 + 4) = (unsigned char)hdr[0x22b];
+                *(int *)(s->name + 0x108) = c->needed;
+                s->flags = c->flags;
+                s->valid = 0;
+                strcpy(s->unknown110, c->param1);
+                done = 0;
+                r = PLAYERMISSIONS(g_Pilot);
+                for (j = 0; j < 128; j++, r++)
+                    if (MISSIONDONE(r, SAVECAMPAIGN(s), *(int *)(s->name + 0x108))) {
+                        done = 1;
+                        break;
+                    }
+                if (super || done)
+                    s->flags |= 1;
+                if (!(s->flags & 1)) {
+                    s->flags |= 2;
+                    if (*(int *)(s->name + 0x108) != 1 && !(c->flags & 0x10)) {
+                        if (c->flags & 0x20) {
+                            for (k = idx, p = c - 1; k >= 0; k--, p--) {
+                                if (p->num != maxnum || (p->flags & 0x20))
+                                    break;
+                                r = PLAYERMISSIONS(g_Pilot);
+                                for (j = 0; j < 128; j++, r++)
+                                    if (MISSIONDONE(r, p->num, p->needed))
+                                        break;
+                                if (j >= 128) {
+                                    s->flags |= 0x80000000;
+                                    break;
+                                }
+                            }
+                        } else {
+                            r = PLAYERMISSIONS(g_Pilot);
+                            for (j = 0; j < 128; j++, r++)
+                                if (MISSIONDONE(r, SAVECAMPAIGN(s), *(int *)(s->name + 0x108) - 1))
+                                    break;
+                            if (j >= 128)
+                                s->flags |= 0x80000000;
+                        }
+                    }
+                }
+                strcpy(s->desc, s->name);
+                SetExtension(s->desc, "bin");
+                if (pff_Exists(s->desc, pff))
+                    s->image = text_Load(s->desc, 0x2000);
+                if (s->image) {
+                    e = text_Find((TEXTRES *)s->image, "Info", "TITLE");
+                    if (e && e->text) {
+                        strcpy(s->text, e->text);
+                    } else {
+                        dot = strchr(s->desc, '.');
+                        if (dot)
+                            *dot = 0;
+                        s->text[0] = 0;
+                    }
+                    e = text_Find((TEXTRES *)s->image, "Info", "BRIEFING");
+                    if (e && e->text) {
+                        s->brief2 = e->text;
+                    } else {
+                        none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                        if (none && none->text)
+                            s->brief2 = none->text;
+                    }
+                } else {
+                    dot = strchr(s->desc, '.');
+                    if (dot)
+                        *dot = 0;
+                    s->text[0] = 0;
+                    none = (STRINGPRIM *)string_Find("NO_BRIEFING");
+                    if (none && none->text)
+                        s->brief2 = none->text;
+                }
+                n++;
+                s++;
+            }
+            c++;
+            idx++;
+        } while (c->name[0]);
+    }
+    return n;
+}
+
 // 0x4e1220: the screen "initnewgame": the list of the missions (of the
 // names in its data, or of SELECT_MISSION), the saved games, the loadout
 // of the pilot and the campaigns that it may play; the first time that
@@ -826,7 +1029,7 @@ void initnewgame(SCREENITEM *s)
     g_a78e8c = 1;
     g_a35fb4 = 0;
     g_a35884 = -1;
-    g_NumSaves = Unknown4e08d0(0xfe800000);
+    g_NumSaves = ListCampaignMissions(0xfe800000);
     if (CampaignsOpen() && !g_Pilot->unknown3544) {
         g_Pilot->unknown3544 = 1;
         SavePlayers();
