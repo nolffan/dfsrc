@@ -51,7 +51,7 @@ void UpdateCinema(void)
             Unknown4ef9b0();
             break;
         case 2:
-            Unknown4f2cd0();
+            UpdateEpilogue();
             break;
         }
     }

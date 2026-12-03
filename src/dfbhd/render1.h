@@ -71,7 +71,7 @@ void StartMissionEnd(void);                                  // 0x4ef500
 void Unknown4ef9b0(void);                                    // 0x4ef9b0
 void UpdateActors(void);                                     // 0x4f0500
 void Unknown4f0bf0(void);                                    // 0x4f0bf0
-void Unknown4f2cd0(void);                                    // 0x4f2cd0
+void UpdateEpilogue(void);                                   // 0x4f2cd0
 void DrawActors(void);                                       // 0x4f05b0
 void FreeCinema(void);                                       // 0x4ed5f0
 void LoadCinema(char *name);                                 // 0x4f06a0

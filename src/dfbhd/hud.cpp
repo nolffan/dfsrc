@@ -618,7 +618,6 @@ void DrawMsText(void)
 
 extern "C" {
 void Unknown503880(int a);                                   // 0x503880
-void Unknown50b050(void);                                    // 0x50b050 (hudmisc.cpp)
 }
 extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
 extern int g_FlagColor;                                      // 0x9f368c
@@ -663,7 +662,7 @@ void DrawHudItems(int a)
         DrawFontText(&g_SmallFont, x, a, text, g_HudColor, 1);
     }
     if (!IsThirdPerson())
-        Unknown50b050();
+        DrawUserPointLabels();
     if (g_HudOn && g_HudItemOn[2])
         DrawWaypointDist();
     if (g_HudItemOn[7])
