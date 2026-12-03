@@ -177,7 +177,12 @@ void ScriptSave(SCRIPTSTATE *s);
 void ScriptLoad(SCRIPTSTATE *s);
 void ScriptVars(void);
 int ScriptInit(void);
-void ScriptCompile(char *name, unsigned int **code, unsigned int *data, char *text, int size);
+int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *text, int size);
+int *GetMusicVar(int var);                                   // 0x561160 (sndbank.c)
+int FindParticle(char *name);                                // 0x55cb30
+int FindSoundSet(char *name, void *bank);                    // 0x562a40 (sndtrig.c)
+int AnimId(char *name);                                      // 0x4114f0 (animmap.c)
+int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
 void SetExtension(char *name, char *ext);                     // 0x4c5f90
 int ScriptTick(void);
 int ScriptRun(int code);
@@ -186,6 +191,9 @@ void ScriptSquadEvent(int a, int b, int id, int time);
 }
 
 void DoorUpdate(OBJECT *obj, int event, int arg);            // 0x404cb0 (objtype.cpp)
+int FindBlendMode(char *name);                               // 0x4f6b00 (grm.cpp)
+extern char g_SoundBank[];                                     // 0x9fb900
+extern char g_SoundBank2[];                                    // 0x9fb9d0
 
 extern int g_NumObjects;                                     // 0x683f10
 extern int g_NumObjects2;                                    // 0x683f14
@@ -347,17 +355,124 @@ SCRIPTCMD g_ScriptCmds[] = {                                 // 0x63d3c0
     { "ssnguard", (SCRIPTFN)ScSSNGuard, 2 },
     { "blockfire", (SCRIPTFN)ScBlockFire, 2 },
 };
+// The variables of the scripts (defined below ScriptInit).
+extern int g_VarGameOver;
+extern int g_VarWin;
+extern int g_VarLose;
+extern int g_VarHealth;
+extern int g_VarMana;
+extern int g_VarMove;
+extern int g_VarFace;
+extern int g_VarSSN;
+extern int g_VarNearTSSN;
+extern int g_VarNearDist;
+extern int g_VarNearType;
+extern int g_VarNearSSN;
+extern int g_VarNearAtMax;
+extern int g_VarNearEDMax;
+extern int g_VarNearEDMin;
+extern int g_VarNearFlying;
+extern int g_VarNearGuard;
+extern int g_VarNearBlind;
+extern int g_VarNearCoward;
+extern int g_VarNearWP;
+extern int g_VarNearSubWP;
+extern int g_VarNearGroup;
+extern int g_VarNearTeam;
+extern int g_VarNearMode;
+extern int g_VarNearMove;
+extern int g_VarNearFace;
+extern int g_VarNearHP;
+extern int g_VarNearFire;
+extern int g_VarDeadDist;
+extern int g_VarDeadType;
+extern int g_VarDeadSSN;
+extern int g_VarDeadMove;
+extern int g_VarDeadGroup;
+extern int g_VarBadDist;
+extern int g_VarBadType;
+extern int g_VarBadSSN;
+extern int g_VarBadMove;
+extern int g_VarBadGroup;
+extern int g_VarTSSN;                                        // 0x9d7b20
+extern int g_b635d0;                                         // 0xb635d0, the wind (not defined yet)
+extern int g_ScriptResult;
+extern SCRIPTSTATE g_ScriptState;
+extern int g_9dadbc;
+extern int g_RandomValue;
+extern int g_SquadA;
+extern int g_SquadB;
+extern int g_Unknown9d84a8;
+// A variable of the scripts by its name (16 bytes).
+struct SCRIPTVAR {
+    char name[12];
+    int *var;                                   // +0x0c
+};
+int g_NumScriptConds = sizeof(g_ScriptConds) / sizeof(g_ScriptConds[0]); // 0x63da3c
+int g_NumScriptCmds = sizeof(g_ScriptCmds) / sizeof(g_ScriptCmds[0]);   // 0x63da40
+int g_63da44[1] = { 0 };                                     // 0x63da44, not used
+
+// The variables of the scripts by their names (.data 0x63da48).
+SCRIPTVAR g_ScriptVarNames[] = {                             // 0x63da48
+    { "result", &g_ScriptResult },
+    { "ticks", &g_ScriptState.time },
+    { "GameOver", &g_VarGameOver },
+    { "Win", &g_VarWin },
+    { "Lose", &g_VarLose },
+    { "SquadSSN", &g_SquadA },
+    { "SquadWho", &g_SquadB },
+    { "wind", &g_b635d0 },
+    { "NearTSSN", &g_VarNearTSSN },
+    { "NearDist", &g_VarNearDist },
+    { "NearType", &g_VarNearType },
+    { "NearSSN", &g_VarNearSSN },
+    { "NearAtMax", &g_VarNearAtMax },
+    { "NearEDMax", &g_VarNearEDMax },
+    { "NearEDMin", &g_VarNearEDMin },
+    { "NearFlying", &g_VarNearFlying },
+    { "NearGuard", &g_VarNearGuard },
+    { "NearBlind", &g_VarNearBlind },
+    { "NearCoward", &g_VarNearCoward },
+    { "NearWP", &g_VarNearWP },
+    { "NearSubWP", &g_VarNearSubWP },
+    { "NearGroup", &g_VarNearGroup },
+    { "NearTeam", &g_VarNearTeam },
+    { "NearMode", &g_VarNearMode },
+    { "NearMove", &g_VarNearMove },
+    { "NearFace", &g_VarNearFace },
+    { "NearHP", &g_VarNearHP },
+    { "NearFire", &g_VarNearFire },
+    { "DeadDist", &g_VarDeadDist },
+    { "DeadType", &g_VarDeadType },
+    { "DeadSSN", &g_VarDeadSSN },
+    { "DeadMove", &g_VarDeadMove },
+    { "DeadGroup", &g_VarDeadGroup },
+    { "BadDist", &g_VarBadDist },
+    { "BadType", &g_VarBadType },
+    { "BadSSN", &g_VarBadSSN },
+    { "BadMove", &g_VarBadMove },
+    { "BadGroup", &g_VarBadGroup },
+    { "seatbelt", &g_Unknown9d84a8 },
+    { "health", &g_VarHealth },
+    { "mana", &g_VarMana },
+    { "move", &g_VarMove },
+    { "face", &g_VarFace },
+    { "SSN", &g_VarSSN },
+    { "TSSN", &g_VarTSSN },
+    { "RND", &g_RandomValue },
+};
+int g_NumScriptVarNames = sizeof(g_ScriptVarNames) / sizeof(g_ScriptVarNames[0]); // 0x63dd28
 unsigned int *g_ScriptCode;                                  // 0x9d7b40
 int g_ScriptPaused;                                          // 0x9d84a4
 unsigned int *g_ScriptData;                                  // 0x9d7b3c
 int g_Unknown9d7b48;                                         // 0x9d7b48
 int g_Unknown9d7b68;                                         // 0x9d7b68
-int g_Unknown9d7b80;                                         // 0x9d7b80
-char g_Unknown9d7a98;                                        // 0x9d7a98
+unsigned int g_ScriptStrLen;                                 // 0x9d7b80, the used bytes of g_ScriptStrings
+char g_ScriptError[0x80];                                    // 0x9d7a98, the first error of the compiler
 char g_TokenClass[256];                                      // 0x9d7b94
-int g_Unknown9d7c94;                                         // 0x9d7c94
+int g_ScriptNums[0x200];                                     // 0x9d7c94, the numbers of the scripts
 unsigned int *g_ScriptEnd;                                   // 0x9d84b0
-int g_Unknown9d9d70;                                         // 0x9d9d70
+unsigned int g_ScriptNumCount;                               // 0x9d9d70, the used entries of g_ScriptNums
 int g_Unknown9d9d94;                                         // 0x9d9d94
 extern char g_MissionName[];                                 // 0x9f1f62
 extern int g_GameState;                                      // 0x9f3704
@@ -2069,23 +2184,23 @@ int ScriptInit(void)
     g_TokenClass[0x67] = 2;
     g_TokenClass[0x6c] = 2;
     g_TokenClass[0x6d] = 6;
-    g_Unknown9d7a98 = 0;
+    g_ScriptError[0] = 0;
     g_ScriptCode = (unsigned int *)fmem_AllocNamed(0x4000, 0x10, 0, "WacScript");
     code = g_ScriptCode;
     data = g_ScriptCode ? g_ScriptCode + 0xff4 : 0;
     g_ScriptData = data;
     g_ScriptLine = 0;
-    g_Unknown9d7b80 = 0;
-    g_Unknown9d7c94 = 0;
-    g_Unknown9d9d70 = 1;
+    g_ScriptStrLen = 0;
+    g_ScriptNums[0] = 0;
+    g_ScriptNumCount = 1;
     LoadScriptFile("game.wac", &code, data);
     strcpy(name, g_MissionName);
     SetExtension(name, "wac");
     LoadScriptFile(name, &code, g_ScriptData);
     *code++ = 0x78787878;
     g_ScriptEnd = code;
-    g_Unknown9d7b68 = g_Unknown9d7b80;
-    g_Unknown9d9d94 = g_Unknown9d9d70;
+    g_Unknown9d7b68 = g_ScriptStrLen;
+    g_Unknown9d9d94 = g_ScriptNumCount;
     g_Unknown9d7b48 = g_ScriptLine;
     memset(g_ScriptState.vars, 0, sizeof(g_ScriptState.vars));
     memset(g_ScriptState.times, -1, sizeof(g_ScriptState.times));
@@ -2111,6 +2226,333 @@ int ScriptInit(void)
         g_ScriptState.squadid[i] = 0;
     }
     ScriptTick();
+    return 0;
+}
+
+char g_ScriptStrings[0x1010];                                // 0x9d9dac, the texts of the scripts
+
+// The first error of the compiler, with the name of the file and the line.
+#define SCRIPTERROR(msg) \
+    if (!g_ScriptError[0]) \
+        sprintf(g_ScriptError, "%s (%d) %s", name, line, msg)
+
+// The number that is the argument of a command: the index of its entry in
+// g_ScriptNums (one entry for each value).
+#define SCRIPTNUM() \
+    v = g_ScriptNums[g_ScriptNumCount]; \
+    for (j = 0; j <= g_ScriptNumCount; j++) \
+        if (g_ScriptNums[j] == v) \
+            break; \
+    if (j == g_ScriptNumCount) \
+        g_ScriptNumCount++; \
+    if (g_ScriptNumCount >= 0x200) { \
+        SCRIPTERROR("Out of num space"); \
+        g_ScriptNumCount--; \
+    } \
+    *out = (unsigned int)&g_ScriptNums[j]
+
+// near: registers (retail keeps the name in memory and the code pointer
+// in ebx while it reads the arguments; ours keeps the name in ebx), thus
+// VC6 does not join the tails of the error messages (169 bytes more).
+// Retail jumps from "Unknown '%s'" into the code of an argument with ebx
+// = j (docs/RETAIL_BUGS.md); this source goes to the next word.
+// 0x496f00: compiles the text of a script file (.wac) to the code that
+// ScriptRun runs: IF, THEN, ELSE, ENDIF, AND, OR, XOR, NOT, the conditions
+// and the commands, and their arguments (the variables by name, M#, V#, G#,
+// the effects, the faces, the sound sets, the animations, the ammunition,
+// the texts and the numbers). It returns 1 when the code is full.
+int ScriptCompile(char *name, unsigned int **code, unsigned int *limit, char *text, int size)
+{
+    int line;
+    unsigned int *out;
+    char *p;
+    int nargs;
+    char not;
+    int depth;
+    int cond;
+    char comb;
+    char *end;
+    int tok;
+    int v;
+    unsigned int i;
+    unsigned int j;
+    int k;
+    char c;
+    char buf[72];
+    char cmd[80];
+    char msg[128];
+    unsigned int *ifpos[50];
+    int ifline[50];
+
+    out = *code;
+    end = text + size;
+    line = 1;
+    cond = 0;
+    comb = 0;
+    not = 0;
+    depth = 0;
+    nargs = 0;
+    for (p = text; p < end; ) {
+        if (out <= limit) {
+            c = *p++;
+            if (c == '\r') {
+                line++;
+            } else if (c > ' ' && c != ',' && c != '(' && c != ')') {
+                if (c != ';' && c != '/') {
+                    i = 0;
+                    if (c == '"') {
+                        while (i < 64) {
+                            if (p >= end)
+                                break;
+                            buf[i++] = c;
+                            c = *p;
+                            if (c == '"') {
+                                p++;
+                                break;
+                            }
+                            if (c < ' ')
+                                break;
+                            p++;
+                        }
+                    } else {
+                        while (i < 64) {
+                            if (p > end)
+                                break;
+                            if (c > '`')
+                                c -= 0x20;
+                            buf[i++] = c;
+                            c = *p;
+                            if (c <= ' ' || c == ',' || c == ';' || c == '/' || c == ')' || c == '(')
+                                break;
+                            p++;
+                        }
+                    }
+                    buf[i] = '-';
+                    buf[i + 1] = '-';
+                    buf[i + 2] = '-';
+                    tok = (((((buf[0] << 8) + buf[1]) << 8) + buf[2]) << 8) + buf[3];
+                    buf[i] = 0;
+                    while (nargs) {
+                        for (j = 0; j < (unsigned int)g_NumScriptVarNames; j++)
+                            if (!_stricmp(g_ScriptVarNames[j].name, buf)) {
+                                *out = (unsigned int)g_ScriptVarNames[j].var;
+                                goto arg;
+                            }
+                        if (buf[0] == 'M' && buf[1] >= '0' && buf[1] <= '9') {
+                            *out = (unsigned int)GetMusicVar(atoi(&buf[1]));
+                            if (!*out)
+                                *out = (unsigned int)&g_9dadbc;
+                            goto arg;
+                        } else if (buf[0] == 'V' && buf[1] >= '0' && buf[1] <= '9') {
+                            k = atoi(&buf[1]);
+                            if (k >= 0x100) {
+                                SCRIPTERROR("V# too big");
+                                k = 0xff;
+                            }
+                            *out = (unsigned int)&g_ScriptState.vars[k];
+                            goto arg;
+                        } else if (buf[0] == 'G' && buf[1] >= '0' && buf[1] <= '9') {
+                            k = atoi(&buf[1]);
+                            if (k >= 0x100) {
+                                SCRIPTERROR("G# too big");
+                                k = 0xff;
+                            }
+                            *out = (unsigned int)&g_ScriptState.gvars[k];
+                            goto arg;
+                        } else if (buf[0] == 'E' && buf[1] == 'F' && buf[2] == 'F') {
+                            g_ScriptNums[g_ScriptNumCount] = FindParticle(buf);
+                            if (!g_ScriptNums[g_ScriptNumCount]) {
+                                SCRIPTERROR("Unknown effect");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == 'F' && buf[1] == 'X' && buf[2] == '_') {
+                            g_ScriptNums[g_ScriptNumCount] = FindParticle(&buf[3]);
+                            if (!g_ScriptNums[g_ScriptNumCount]) {
+                                SCRIPTERROR("Unknown FX_");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == 'F' && buf[1] == 'A' && buf[2] == 'C') {
+                            g_ScriptNums[g_ScriptNumCount] = FindBlendMode(&buf[5]);
+                            if (g_ScriptNums[g_ScriptNumCount] == -1) {
+                                SCRIPTERROR("Unknown face expression");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == 'S') {
+                            k = 1;
+                            if (buf[1] == 'S' && buf[2] == '_')
+                                k = 3;
+                            g_ScriptNums[g_ScriptNumCount] = FindSoundSet(&buf[k], g_SoundBank);
+                            if (!g_ScriptNums[g_ScriptNumCount])
+                                g_ScriptNums[g_ScriptNumCount] = FindSoundSet(&buf[k], g_SoundBank2);
+                            if (!g_ScriptNums[g_ScriptNumCount]) {
+                                SCRIPTERROR("Unknown Soundset");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == 'A' && buf[1] == 'N' && buf[2] == 'I') {
+                            g_ScriptNums[g_ScriptNumCount] = AnimId(buf);
+                            if (g_ScriptNums[g_ScriptNumCount] == -1) {
+                                SCRIPTERROR("Unknown anim_???");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == 'A' && buf[1] == 'M' && buf[2] == 'M') {
+                            g_ScriptNums[g_ScriptNumCount] = FindAmmoDef(&buf[5]);
+                            if (!g_ScriptNums[g_ScriptNumCount]) {
+                                SCRIPTERROR("Unknown ammo_???");
+                                g_ScriptNums[g_ScriptNumCount] = 0;
+                            }
+                            goto num;
+                        } else if (buf[0] == '"') {
+                            k = g_ScriptStrLen;
+                            for (char *s = &buf[1]; *s; s++) {
+                                g_ScriptStrings[g_ScriptStrLen] = *s;
+                                if (g_ScriptStrLen < 0x100f)
+                                    g_ScriptStrLen++;
+                            }
+                            g_ScriptStrings[g_ScriptStrLen] = 0;
+                            if (g_ScriptStrLen < 0x100f)
+                                g_ScriptStrLen++;
+                            if (g_ScriptStrLen >= 0x1000)
+                                SCRIPTERROR("Out of string space");
+                            *out = (unsigned int)&g_ScriptStrings[k];
+                            goto arg;
+                        } else if ((buf[0] >= '0' && buf[0] <= '9') || buf[0] == '-') {
+                            g_ScriptNums[g_ScriptNumCount] = atoi(buf);
+                        num:
+                            SCRIPTNUM();
+                            goto arg;
+                        }
+                        sprintf(msg, "%s is missing parameter", cmd);
+                        SCRIPTERROR(msg);
+                        SCRIPTERROR("Missing Parameter");
+                        *out++ = (unsigned int)&g_9dadbc;
+                        nargs--;
+                    }
+                    switch (tok) {
+                    case 'ELSE':
+                        if (cond) {
+                            SCRIPTERROR("ELSE before THEN");
+                            break;
+                        }
+                        *out++ = 'E' << 24;
+                        if (!depth) {
+                            SCRIPTERROR("ELSE without IF");
+                            break;
+                        }
+                        depth--;
+                        *ifpos[depth] |= out - g_ScriptCode;
+                        ifpos[depth] = out - 1;
+                        ifline[depth] = line;
+                        depth++;
+                        break;
+                    case 'AND-':
+                        if (comb || not) {
+                            SCRIPTERROR("Unexpected AND");
+                            break;
+                        }
+                        comb = 'A';
+                        break;
+                    case 'ENDI':
+                        if (!depth) {
+                            SCRIPTERROR("Unexpected ENDIF");
+                            break;
+                        }
+                        depth--;
+                        *ifpos[depth] |= out - g_ScriptCode;
+                        break;
+                    case 'IF--':
+                        if (cond) {
+                            SCRIPTERROR("Unexpected IF");
+                            break;
+                        }
+                        *out++ = g_ScriptLine + ('I' << 24);
+                        cond = 1;
+                        if (++g_ScriptLine >= 0x400)
+                            SCRIPTERROR("Out of IF space");
+                        break;
+                    case 'NOT-':
+                        if (not) {
+                            SCRIPTERROR("Unexpected NOT");
+                            break;
+                        }
+                        not = (char)0x80;
+                        break;
+                    default:
+                        for (j = 0; j < (unsigned int)g_NumScriptConds; j++)
+                            if (!_stricmp(g_ScriptConds[j].name, buf)) {
+                                strcpy(cmd, buf);
+                                nargs = g_ScriptConds[j].nargs;
+                                *out++ = ((((comb + (unsigned char)not) << 8) + nargs) << 16) + j;
+                                comb = 0;
+                                not = 0;
+                                goto next;
+                            }
+                        for (j = 0; j < (unsigned int)g_NumScriptCmds; j++)
+                            if (!_stricmp(g_ScriptCmds[j].name, buf)) {
+                                strcpy(cmd, buf);
+                                nargs = g_ScriptCmds[j].nargs;
+                                *out++ = ((((comb + (unsigned char)not) << 8) + nargs) << 16) + j + 0x8000;
+                                comb = 0;
+                                not = 0;
+                                goto next;
+                            }
+                        sprintf(msg, "Unknown '%s'", buf);
+                        SCRIPTERROR(msg);
+                        break;
+                    case 'XOR-':
+                        if (comb || not) {
+                            SCRIPTERROR("Unexpected XOR");
+                            break;
+                        }
+                        comb = 'X';
+                        break;
+                    case 'THEN':
+                        if (!cond || not) {
+                            SCRIPTERROR("THEN without IF");
+                            break;
+                        }
+                        ifpos[depth] = out;
+                        *out++ = 'T' << 24;
+                        ifline[depth] = line;
+                        depth++;
+                        cond = 0;
+                        break;
+                    case 'OR--':
+                        if (comb || not) {
+                            SCRIPTERROR("Unexpected OR");
+                            break;
+                        }
+                        comb = 'O';
+                        break;
+                    }
+                    continue;
+                arg:
+                    out++;
+                    nargs--;
+                next:
+                    ;
+                } else {
+                    while (*p != '\r' && p < end)
+                        p++;
+                }
+            }
+        } else {
+            SCRIPTERROR("Over Buffersize");
+            *code = out;
+            fmem_Free(text);
+            return 1;
+        }
+    }
+    for (; depth; depth--) {
+        if (!g_ScriptError[0])
+            sprintf(g_ScriptError, "%s (%d) %s", name, ifline[depth - 1], "Missing ENDIF");
+        *ifpos[depth - 1] |= out - g_ScriptCode;
+    }
+    *code = out;
     return 0;
 }
 
@@ -2154,6 +2596,7 @@ int g_VarBadType;                                            // 0x9dadc0
 int g_VarBadSSN;                                             // 0x9d9d84
 int g_VarBadMove;                                            // 0x9d7b5c
 int g_VarBadGroup;                                           // 0x9d9da0
+int g_VarTSSN;                                               // 0x9d7b20, "TSSN"
 OBJECT *g_DeadObj;                                           // 0x9d7b24, the nearest dead soldier
 OBJECT *g_BadObj;                                            // 0x9d7b64, the nearest enemy (side 2)
 int g_9dadbc;                                                // 0x9dadbc

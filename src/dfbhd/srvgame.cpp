@@ -17,9 +17,11 @@
 #include "netqueue.h"
 #include <math.h>
 
-// The ban list (novaworld.cpp's list of names with values).
-struct BANLIST {
-    int Save(char *file);                       // 0x4868e0
+// The ban list (novaworld.cpp's list of names with values, NAMELIST of
+// world.h; serverstat.cpp defines g_BanList as a BANLIST).
+struct BANLIST;
+struct NAMELIST {
+    int Save(char *file);                       // 0x4868e0 (serverini.cpp)
 };
 
 extern "C" {
@@ -205,6 +207,7 @@ struct GAMESTATS {
 };
 
 GAMESTATS g_Stats;                                           // 0x9eaa30
+int g_9eaab4;                                                // 0x9eaab4, the place of the dot of the server screen
 #define g_StatAI g_Stats.ai
 #define g_StatSides g_Stats.sides
 #define g_StatEnemies g_Stats.enemies
@@ -942,6 +945,312 @@ char *ClassText(int c)
     return g_ClassText;
 }
 
+extern "C" {
+char *MenuTextDefault(char *section, char *key, char *def);  // 0x4b4e10 (gameloop.cpp)
+void DrawViewText(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align); // 0x52dd90
+void DrawViewTextFlags(VIEWPORT *view, int x, int y, int a, char *text, GAMEFONT *font, int color, int align, int flags); // 0x52dec0
+int TakeA03390(void);                                        // 0x4bf3c0 (dbf.cpp)
+void DrawTextLog(VIEWPORT *view, int x, int unused, int y);  // 0x51c580 (scores.cpp)
+void DrawPlayerList(void);                                   // 0x4afa70 (units.cpp)
+void DrawEndGame(void);                                      // 0x51acd0 (scores.cpp)
+int Asking(void);                                            // 0x462820 (overlay.cpp)
+void DrawAskBox(VIEWPORT *view, int x, int y);               // 0x51b1b0 (scores.cpp)
+void DrawQuitBox(VIEWPORT *view);                            // 0x51b120 (scores.cpp)
+void DrawNetCounts(void);                                    // 0x432350 (netmsg.cpp)
+void Unknown4b5c20(void);                                    // 0x4b5c20 (gameloop.cpp)
+void DrawServerScreen(void);
+}
+// GLib2 (glib.h, C++ linkage).
+int Ghw_TestDevice();                                        // 0x5a9410
+int Ghw_BeginScene();                                        // 0x5a9690
+int Ghw_EndScene();                                          // 0x5a96e0
+void Ghw_SetClearColor(GColor c);                            // 0x5a9d10
+void Ghw_SetClearZ(float z);                                 // 0x5a9d40
+void Ghw_Clear(RECT *r, int flags);                          // 0x5a9dd0
+void DrawChatBox(VIEWPORT *view);                            // 0x51c3b0 (scores.cpp)
+extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gameloop.cpp)
+extern GAMEFONT g_GameFonts[4];                              // 0x95b9b0 (main.cpp)
+struct CLIENTCLOCK;
+extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
+#define g_Time7c72c8 (*(unsigned int *)((char *)&g_Clock + 0x10)) // 0x7c72c8
+extern char g_SessionName[];                                 // 0x9f2008 (links.cpp)
+extern int g_MaxPlayers;                                     // 0x9f2198 (links.cpp)
+extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)
+extern int g_Color9f367c;                                    // 0x9f367c (gameloop.cpp)
+extern int g_Unknown9f3680;                                  // 0x9f3680 (gameloop.cpp), a colour
+extern int g_ReplayTime;                                     // 0x9f3740 (gameloop.cpp)
+extern int g_Unknown9f3724;                                  // 0x9f3724 (gameloop.cpp)
+extern int g_Unknown9f36c4;                                  // 0x9f36c4 (gameloop.cpp)
+extern int g_Unknown9f36a4;                                  // 0x9f36a4 (gameloop.cpp)
+extern int g_unk65dcc0;                                      // 0x65dcc0 (netapi.cpp), the messages sent
+extern int g_NetReceived;                                    // 0x65dcc4 (netapi.cpp)
+extern int g_9e0650;                                         // 0x9e0650 (units.cpp)
+extern int g_9ed638;                                         // 0x9ed638 (not defined yet), the clock of the last draw
+extern unsigned int g_9ed63c;                                // 0x9ed63c (not defined yet), GetTickCount of the last draw
+extern int g_ecdbe4;                                         // 0xecdbe4 (not defined yet)
+#define g_ServerFont (&g_GameFonts[1])                       // 0x95b9bc
+extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
+extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
+
+// near: retail keeps the 0 of the clear colour in ebx and moves an offset
+// of the player through the loop; the multiplication by 100.
+// 0x4a8410: the screen of the dedicated server, four times in each second:
+// the players in columns of 17 (the class, the name, the idle time and the
+// ping, or the network values), the session, the counts of the teams for
+// the game types 1, 7 and 3, the port, the time of the game, the counts
+// of the network, the text log and the boxes.
+void DrawServerScreen(void)
+{
+    char locked[0x200];
+    char empty[0x40];
+    char more[0x40];
+    int bad;
+    char line[0x78];
+    SVRPLAYER *q;
+    int y;
+    int cols;
+    char mode[0x10];
+    int x;
+    int i;
+    int color;
+    int def;
+    unsigned int now;
+    int n;
+
+    def = 0;
+    if (Ghw_TestDevice())
+        return;
+    now = GetTickCount();
+    if (!g_9ed63c)
+        g_9ed63c = GetTickCount() - 1000;
+    if (now - g_9ed63c < 250)
+        return;
+    g_9ed63c = now;
+    if (Ghw_BeginScene())
+        return;
+    Ghw_SetClearColor(def);
+    Ghw_SetClearZ(0);
+    Ghw_Clear(0, 3);
+    strcpy(empty, MenuText("Server", "STRSRV01"));
+    def = g_ReportColor;
+    g_9ed638 = g_Time7c72c8;
+    bad = g_Color9f367c;
+    color = def;
+    switch (g_GameType) {
+    case 2:
+        sprintf(mode, "COOP");
+        break;
+    case 0:
+        sprintf(mode, "DM");
+        break;
+    case 1:
+        sprintf(mode, "TDM");
+        break;
+    case 4:
+        sprintf(mode, "KOTH");
+        break;
+    case 3:
+        sprintf(mode, "TKOTH");
+        break;
+    case 7:
+        sprintf(mode, "CTF");
+        break;
+    case 5:
+        sprintf(mode, "S&D");
+        break;
+    case 6:
+        sprintf(mode, "A&D");
+        break;
+    case 8:
+        sprintf(mode, "FBALL");
+        break;
+    case 9:
+        sprintf(mode, "FMAT");
+        break;
+    default:
+        sprintf(mode, "UNK");
+        break;
+    }
+    n = g_Server->count / 17;
+    if (n * 17 < g_Server->count)
+        n++;
+    if (n > 0) {
+        i = 1;
+        x = 10;
+        cols = n;
+        do {
+            y = 0x30;
+            do {
+                if (i >= g_MaxPlayers)
+                    sprintf(line, g_NoText);
+                else if (!(q = PlayerAt(i))) {
+                    color = def;
+                    sprintf(line, "#%02ld %s", i, empty);
+                } else if (!q->used) {
+                    color = def;
+                    sprintf(line, "#%02ld %s", i, empty);
+                } else {
+                    switch (q->team) {
+                    case 0:
+                        color = 0xff00ff00;
+                        break;
+                    case 1:
+                        color = 0xff00afff;
+                        break;
+                    case 2:
+                        color = 0xffff0000;
+                        break;
+                    case 3:
+                        color = 0xffffff00;
+                        break;
+                    case 4:
+                        color = 0xffff027f;
+                        break;
+                    default:
+                        color = def;
+                        break;
+                    }
+                    if (OBJ_FIELD(q, int, 0xa8) || q->jumped)
+                        color = bad;
+                    if (q->state != 8)
+                        color = g_Unknown9f3680;
+                    if (g_9dda38) {
+                        if (q->idle < 2)
+                            sprintf(line, "#%02ld %5i %3i", i, OBJ_FIELD(q, int, 0xad998), OBJ_FIELD(q, int, 0xad99c));
+                        else
+                            sprintf(line, "#%02ld %5i %3i (%i)", i, OBJ_FIELD(q, int, 0xad998), OBJ_FIELD(q, int, 0xad99c), q->idle);
+                    } else {
+                        sprintf(line, "#%02ld %s:%s", i, ClassText(q->charid), q->name);
+                        if (!q->unknownade0b && !q->bot && q->idle >= 2) {
+                            sprintf(more, " (%ld)", q->idle);
+                            strcat(line, more);
+                        }
+                    }
+                    if (!q->bot && !q->unknownade0b && q->ping) {
+                        sprintf(more, " [%ld%s]", q->ping, MenuTextDefault("Server", "MS", "!ms"));
+                        strcat(line, more);
+                    }
+                }
+                DrawViewTextFlags(&g_Viewport, x, y, 0, line, g_ServerFont, color, 0, 0x100);
+                i++;
+                y += 0x1c;
+            } while (y < 0x20c);
+            x += 0xf0;
+        } while (--cols);
+    }
+    if (g_9f218c == 1) {
+        locked[0] = 0;
+        if (g_ReportOn)
+            strcat(locked, " (LOCKED!)");
+        sprintf(line, "%s %s [%s] (%i)%s", MenuText("Server", "STRSRV02"), g_SessionName, mode, g_9dda44, locked);
+        DrawViewText(&g_Viewport, 0x200, 10, 0, line, g_ServerFont, def, 2);
+    } else {
+        sprintf(line, "%s %s [%s]", MenuText("Server", "STRSRV03"), g_SessionName, mode);
+        DrawViewText(&g_Viewport, 0x200, 10, 0, line, g_ServerFont, def, 2);
+    }
+    if (g_GameType == 1) {
+        sprintf(line, MenuText("Server", "STRSRV04"));
+        DrawViewText(&g_Viewport, 800, 100, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb8, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x82, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb4, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0xa0, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcc4 - g_9ddcb4 - g_9ddcb8, MenuText("Server", "STRSRV07"));
+        DrawViewText(&g_Viewport, 800, 0xbe, 0, line, g_ServerFont, def, 0);
+        sprintf(line, MenuText("Server", "STRSRV08"));
+        DrawViewText(&g_Viewport, 800, 0xe6, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[2].values[35];
+        sprintf(line, "  %2i %s", n, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x104, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[1].values[35];
+        sprintf(line, "  %2i %s", n, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0x122, 0, line, g_ServerFont, def, 0);
+    } else if (g_GameType == 7) {
+        sprintf(line, MenuText("Server", "STRSRV04"));
+        DrawViewText(&g_Viewport, 800, 100, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb8, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x82, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb4, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0xa0, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcc4 - g_9ddcb4 - g_9ddcb8, MenuText("Server", "STRSRV07"));
+        DrawViewText(&g_Viewport, 800, 0xbe, 0, line, g_ServerFont, def, 0);
+        sprintf(line, MenuText("Server", "STRSRV08"));
+        DrawViewText(&g_Viewport, 800, 0xe6, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[2].values[16];
+        sprintf(line, "  %2i %s", n, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x104, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[1].values[16];
+        sprintf(line, "  %2i %s", n, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0x122, 0, line, g_ServerFont, def, 0);
+    } else if (g_GameType == 3) {
+        sprintf(line, MenuText("Server", "STRSRV04"));
+        DrawViewText(&g_Viewport, 800, 100, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb8, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x82, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcb4, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0xa0, 0, line, g_ServerFont, def, 0);
+        sprintf(line, "  %2i %s", g_9ddcc4 - g_9ddcb4 - g_9ddcb8, MenuText("Server", "STRSRV07"));
+        DrawViewText(&g_Viewport, 800, 0xbe, 0, line, g_ServerFont, def, 0);
+        sprintf(line, MenuText("Server", "STRSRV08"));
+        DrawViewText(&g_Viewport, 800, 0xe6, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[2].unknowne4;
+        sprintf(line, "  %2i:%02i %s", n / 60, n % 60, MenuText("Server", "STRSRV05"));
+        DrawViewText(&g_Viewport, 800, 0x104, 0, line, g_ServerFont, def, 0);
+        n = g_Teams[1].unknowne4;
+        sprintf(line, "  %2i:%02i %s", n / 60, n % 60, MenuText("Server", "STRSRV06"));
+        DrawViewText(&g_Viewport, 800, 0x122, 0, line, g_ServerFont, def, 0);
+    }
+    if (g_9f218c == 1) {
+        sprintf(line, "%s 0x%04x", MenuText("Server", "STRSRV09"), g_9dda40);
+        DrawViewText(&g_Viewport, 10, 10, 0, line, g_ServerFont, def, 0);
+    }
+    if (g_ReplayTime >= 0) {
+        n = g_ReplayTime / 62;
+        sprintf(line, "%i:%02i:%02i", n / 60 / 60, n / 60 % 60, n % 60);
+        DrawViewText(&g_Viewport, 1000, 10, 0, line, g_ServerFont, def, 1);
+    }
+    if (g_Unknown9f3724 > 60)
+        sprintf(line, "%s 63+", MenuText("Server", "STRSRV10"));
+    else
+        sprintf(line, "%s %i", MenuText("Server", "STRSRV10"), g_Unknown9f3724);
+    DrawViewText(&g_Viewport, 0x10, 0x2c0, 0, line, g_ServerFont, def, 0);
+    n = TakeA03390();
+    if (n > 1000)
+        n = 1000;
+    sprintf(line, "%s %i%%", MenuText("Server", "STRSRV17"), n * 100 / 1000);
+    DrawViewText(&g_Viewport, 200, 0x2c0, 0, line, g_ServerFont, def, 0);
+    sprintf(line, "%s %i:%02i ", MenuText("Server", "STRSRV24"), (unsigned)g_9dae04 / 60, (unsigned)g_9dae04 % 60);
+    DrawViewText(&g_Viewport, 0x140, 0x2c0, 0, line, g_ServerFont, def, 0);
+    sprintf(line, "%s %i", MenuText("Server", "STRSRV11"), g_ecdbe4);
+    DrawViewText(&g_Viewport, 0x200, 0x2c0, 0, line, g_ServerFont, def, 0);
+    n = 0;
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
+        if (q->used && !q->bot)
+            n++;
+    sprintf(line, "%s %i", MenuText("Server", "STRSRV25"), n);
+    DrawViewText(&g_Viewport, 700, 0x2c0, 0, line, g_ServerFont, def, 0);
+    sprintf(line, "%s %i", MenuText("Server", "STRSRV12"), g_unk65dcc0);
+    DrawViewText(&g_Viewport, 0x10, 0x2e0, 0, line, g_ServerFont, def, 0);
+    sprintf(line, "%s %i", MenuText("Server", "STRSRV13"), g_NetReceived);
+    DrawViewText(&g_Viewport, 200, 0x2e0, 0, line, g_ServerFont, def, 0);
+    DrawViewText(&g_Viewport, g_9eaab4 < 16 ? g_9eaab4 * 5 + 700 : (0xac - g_9eaab4) * 5, 0x2e0, 0, ".", g_ServerFont, def, 0);
+    g_9eaab4 = (g_9eaab4 + 1) & 0x1f;
+    DrawTextLog(&g_Viewport, 10, 0x200, 600);
+    if (g_9e0650)
+        DrawPlayerList();
+    if (g_9f3710 && g_GameType != 2)
+        DrawEndGame();
+    if (g_Unknown9f36c4)
+        DrawChatBox(&g_Viewport);
+    if (Asking())
+        DrawAskBox(&g_Viewport, 0x32, 0x1e0);
+    if (g_Unknown9f36a4)
+        DrawQuitBox(&g_Viewport);
+    DrawNetCounts();
+    Ghw_EndScene();
+    Unknown4b5c20();
+}
+
 // 0x4a4440 (clientovr.cpp's ReplayState2; the function table has no row
 // for it: its call is a jump)
 int ReplayState2(void)
@@ -1030,7 +1339,7 @@ void LoadBanList(void)
     if (!g_BanList) {
         g_BanList = NameListNew2();
         if (g_BanList)
-            g_BanList->Save("banlist.txt");
+            ((NAMELIST *)g_BanList)->Save("banlist.txt");
     }
 }
 
@@ -2207,6 +2516,298 @@ void ClearServerCounts(void)
     g_9dadf8 = 0;
     g_9dadec = 0;
     g_9dadfc = 0;
+}
+
+extern "C" {
+void ServerDrown(void);                                      // 0x4ac980 (psp.cpp)
+void UpdateTriggers(void);                                   // 0x444f80 (triggers.cpp)
+void AgeTimedMarks(void);                                    // 0x43d170 (savegame.cpp)
+void ClearMarks1(void);                                      // 0x43d190 (savegame.cpp)
+void CountAliveGroups(void);                                 // 0x416a10 (items.cpp)
+void MarkCounts(NETCOUNTS *c);                               // 0x432400 (netmsg.cpp)
+void ClearCounts(NETCOUNTS *c);                              // 0x432420 (netmsg.cpp)
+void ReleaseQueued(QUEUED **pq);                             // 0x432440 (netmsg.cpp)
+void Unknown4b40b0(void);                                    // 0x4b40b0 (cheats.cpp)
+void ServerFrame(void);
+}
+void ServerReport(int a);                                    // 0x4ad230 (serverstat.cpp)
+extern SVRSTATUS g_ServerStatus;                             // 0x9e4748 (serverlog.cpp)
+extern SVRKEYS g_ServerKeys;                                 // 0x9eaa10 (server.cpp)
+extern int g_9ed5e0;                                         // 0x9ed5e0 (not defined yet)
+extern int g_9ed5e4;                                         // 0x9ed5e4 (not defined yet), the frames to the next increment of g_9ed5e0
+extern int g_9ed5e8;                                         // 0x9ed5e8 (serverstat.cpp), the frames of the server
+extern int g_9f219c;                                         // 0x9f219c (links.cpp), the kind of the session
+#define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0
+extern int g_NumObjects;                                     // 0x683f10
+extern OBJECT *g_Objects;                                    // 0x715900
+extern int g_NumObjectsB;                                    // 0x70dddc
+extern OBJECT *g_ObjectsB;                                   // 0x715904
+int g_9e0654;                                                // 0x9e0654, the frames to the next time message 0x54
+int g_9e0658;                                                // 0x9e0658, the frames to the next scores (message 0x58)
+int g_9e065c;                                                // 0x9e065c, the frames to the next state of the dead players
+
+// The network counts and the queue of the client part of a player.
+#define PLAYERCOUNTS(pl) ((NETCOUNTS *)((char *)(pl) + 0xad990))
+#define PLAYERQUEUE(pl) OBJ_FIELD(pl, QUEUED *, 0x6970)
+
+// near: registers (retail keeps 0 in eax for the clear of the network
+// statistics) and the order of some stores.
+// 0x4aabd0: the server in each frame: the flags of the objects, the bots,
+// the messages of the players, the strikes, the triggers, the updates and
+// the keys; in each second the network statistics of the players, the
+// countdown of the start of a game, the zones, the checks of the players
+// (a player that is dead for 0x168 frames is kicked), the scores, the
+// times and the states of the dead players; the queues of the players.
+void ServerFrame(void)
+{
+    SVRPLAYER *q;
+    QUEUED *m;
+    QUEUED *next;
+    OBJECT *o;
+    int i;
+    int n;
+
+    if (g_9ed5e4 > 0 && !--g_9ed5e4)
+        g_9ed5e0++;
+    if ((unsigned)g_9dadf0 > 0)
+        g_9dadf0--;
+    if (!g_9dadf0) {
+        for (i = 0, o = g_Objects; i < g_NumObjects; i++, o++)
+            o->flags &= ~0x08004000;
+        for (i = 0, o = g_ObjectsB; i < g_NumObjectsB; i++, o++)
+            o->flags &= ~0x08004000;
+        g_9dadf0 = 0x2e8;
+    }
+    if ((unsigned)g_9dadf4 > 0)
+        g_9dadf4--;
+    if (!g_9dadf4) {
+        UpdateBots();
+        g_9dadf4 = 3;
+    }
+    if (g_Multiplayer && !g_Replay)
+        return;
+    ServerUpdatePlayers();
+    ServerReceive();
+    CountStaticObjects();
+    UpdateStrikes();
+    ServerDrown();
+    if (!g_9dae04 && ++g_9dade8 > 15) {
+        if (!g_Unknown7c72c0)
+            UpdateTriggers();
+        g_9dade8 = 0;
+    }
+    if ((unsigned)++g_9dadec > 0x136) {
+        ServerSendUpdate();
+        ServerCheckKeys();
+        g_9dadec = 0;
+    }
+    AgeTimedMarks();
+    if ((unsigned)++g_9dadf8 > 0x1b2) {
+        ClearMarks1();
+        g_9dadf8 = 0;
+    }
+    if (--g_9dadfc <= 0) {
+        g_9dadfc = 0x744;
+        ServerReport(0);
+        if ((unsigned)++g_ServerKeys.index >= 6)
+            g_ServerKeys.index = 0;
+        g_ServerKeys.Add(SVRKEYS::NewKey());
+    }
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
+        if (q->used && q->state == 8)
+            q->unknown8c++;
+    if (g_Multiplayer && g_9f3710 && !--g_9dae00) {
+        if (g_9f219c) {
+            g_GameState = 4;
+            if (g_9dda34)
+                g_GameState = 3;
+        } else
+            g_GameState = 3;
+    }
+    if (g_9dae1c > 0)
+        g_9dae1c--;
+    if (!g_9dae1c) {
+        g_9dae1c = 0x3e;
+        if (g_Multiplayer && !g_9ed5e4)
+            for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++) {
+                if (!q->used || q->state != 2 || !OBJ_FIELD(q, int, 0xaee80))
+                    continue;
+                OBJ_FIELD(q, int, 0xaee80) = 0;
+                q->unknownaee30 = 0;
+                q->frames = 0;
+                q->movetime = 0;
+                OBJ_FIELD(q, short, 0xaee86) = 0;
+                q->stats.count8 = 0;
+                q->stats.countc = 0;
+                q->stats.count10 = 0;
+                q->stats.count = 0;
+                q->stats.min = 0;
+                q->stats.max = 0;
+                q->stats.rate8 = 0;
+                q->stats.ratec = 0;
+                q->stats.rate10 = 0;
+                q->stats.rate = 0;
+                q->stats.mid = 0;
+                if (!q->stats.recs) {
+                    q->stats.recs = (NETREC *)malloc(0x2000);
+                    if (q->stats.recs)
+                        q->stats.maxrecs = 0x200;
+                    else
+                        q->stats.maxrecs = 0;
+                }
+                q->stats.nrecs = 0;
+                q->stats.start = GetTickCount();
+                OBJ_FIELD(q, int, 0xaee80) = 0;
+                g_SendFlags = SEND_PLAYER;
+                g_SendPlayer = q;
+                g_ServerMsg.len = BuildRandom(g_ServerMsg.data, sizeof(g_ServerMsg.data), (int)q, g_9ed5e0, 0x200, 0x100);
+                ServerSend(0x66, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                q->stats.count8 += 0x200;
+                q->stats.count10++;
+            }
+        CountAliveGroups();
+        if (!g_Multiplayer) {
+            g_9dae04 = 0;
+            g_9dae08 = 0;
+        } else {
+            if (g_9dae04 && !--g_9dae04 && g_Replay) {
+                g_ServerStatus.SetState(3);
+                if (g_Server)
+                    for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
+                        if (q->used && q->status.state == 2)
+                            q->status.SetState(3);
+            }
+            if (g_9dae08)
+                g_9dae08--;
+        }
+        ServerCheckZones();
+        UpdateTeamPoints();
+        ServerCheckGameOver();
+        ServerCheckPlayers();
+        ServerNextDoor();
+        for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
+            if (q->used && q->unknownaddec > 0 && !--q->unknownaddec) {
+                q->unknownadde4 = 0;
+                q->unknownadde8 = 0;
+            }
+        if (g_Replay && g_GameType == 2) {
+            g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+            g_ServerMsg.data[0] = (char)g_StrikesLeft;
+            g_ServerMsg.len = 1;
+            ServerSend(0x20, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
+        }
+        g_ServerLinks.Update();
+        n = 0;
+        for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
+            if (q->used && q->state == 8 && q->obj
+                && (!(q->obj->flags & 2) || (q->unknownade09 && q->unknownaee24)))
+                n++;
+        g_Difficulty = n;
+        for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) {
+            if (!q->used)
+                continue;
+            MarkCounts(PLAYERCOUNTS(q));
+            ClearCounts(PLAYERCOUNTS(q));
+            q->idle++;
+            if (q->unknown78 > 0)
+                q->unknown78--;
+            else
+                q->unknown78 = 0;
+            if (q->unknown70 > 0)
+                q->unknown70--;
+            else
+                q->unknown70 = 0;
+            if (q->unknown74 > 0)
+                q->unknown74--;
+            else
+                q->unknown74 = 0;
+            if (q->unknown80 > 0)
+                q->unknown80--;
+            else if (q->unknown80 < 0)
+                q->unknown80 = 0;
+            if (q->state == 8 && q->obj) {
+                if (q->obj->flags & 4)
+                    q->unknown68cc++;
+                else
+                    q->unknown68cc = 0;
+            }
+            if (g_Multiplayer && !q->bot && !q->unknownade0b && !q->unknownad9fc && q->unknown68cc > 0x168) {
+                PuntLog(q, "DEAD", g_NoText);
+                ServerCheat(i, 7, 0, 0);
+                ServerKick(i);
+            }
+        }
+        Unknown4b40b0();
+    }
+    if (g_Multiplayer) {
+        if (g_9dae18 > 0)
+            g_9dae18--;
+        if (!g_9dae18) {
+            g_9dae18 = 0x136;
+            for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++)
+                if (q->used && q->state == 8 && (q->unknownadb3c[0] & 1) && q->unknownadb20) {
+                    g_ServerMsg.len = BuildPlayerInfo2(g_ServerMsg.data, sizeof(g_ServerMsg.data), q, 1);
+                    g_SendFlags = SEND_PLAYER | SEND_STATE89;
+                    g_SendPlayer = q;
+                    ServerSend(0x4c, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+                    q->unknownadb20 = 0;
+                }
+        }
+        if (!g_9f3710) {
+            if (g_9e0654 > 0)
+                g_9e0654--;
+            if (!g_9e0654) {
+                g_9e0654 = 0x3e;
+                *(unsigned int *)g_ServerMsg.data = GetTickCount();
+                g_ServerMsg.data[4] = 1;
+                g_ServerMsg.len = 5;
+                g_SendFlags = SEND_STATE89;
+                ServerSend(0x54, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            }
+            if (g_9e0658 > 0)
+                g_9e0658--;
+            if (!g_9e0658) {
+                g_9e0658 = 0x136;
+                g_ServerMsg.len = BuildScores(g_ServerMsg.data, sizeof(g_ServerMsg.data));
+                g_SendFlags = SEND_STATE89;
+                ServerSend(0x58, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+            }
+        }
+    }
+    if (g_Multiplayer && (g_GameType == 2 || g_GameType == 1 || g_GameType == 3 || g_GameType == 7
+                          || g_GameType == 5 || g_GameType == 6 || g_GameType == 8)) {
+        if (g_9e065c > 0)
+            g_9e065c--;
+        if (!g_9e065c) {
+            g_9e065c = 0x3e;
+            for (i = g_Server->count, q = g_Server->players; i > 0; i--, q++)
+                if (q->used && q->obj && q->obj->health <= 0 && (q->obj->flags & 4) && !(q->obj->flags & 0x18000)) {
+                    g_ServerMsg.len = BuildPlayerInfo(g_ServerMsg.data, sizeof(g_ServerMsg.data), q, 8);
+                    g_SendFlags = SEND_STATE89 | SEND_TEAM;
+                    g_SendTeam = q->team;
+                    ServerSend(0x43, 1, 0, g_ServerMsg.data, g_ServerMsg.len);
+                }
+        }
+    }
+    for (i = 0, q = g_Server->players; i < g_Server->count; i++, q++) {
+        if (q->used) {
+            if ((unsigned short)q->unknownaee30 > 0)
+                q->unknownaee30--;
+            if (!q->unknownaee30) {
+                q->unknownaee30 = q->frames;
+                ServerPlayerStep(q);
+                ServerSendQueued(q);
+                if (q->used && !OBJ_FIELD(q, char, 0x697c))
+                    for (m = PLAYERQUEUE(q); m; m = next) {
+                        next = m->next;
+                        if (OBJ_FIELD(q, int, 0x6980) && m->Tick(q->frames))
+                            ReleaseQueued(&m);
+                    }
+            }
+        } else if (q->unknown84 < 0x7fffffff)
+            q->unknown84++;
+    }
+    g_9ed5e8++;
 }
 
 extern int g_SessionLost;                                    // 0x9f369c (gameloop.cpp)
