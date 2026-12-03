@@ -419,6 +419,10 @@ Sources: `src/dfbhd/`.
   is `g_FireReadyFrame` (0x96c764, `player.cpp`). The radio function
   (0x4be3f0) moves `sounds[i + 1]` to `sounds[i]` for `i <= count`, thus
   it also reads the ninth.
+* `DrawMissionScore` (0x519600, `scores.cpp`) writes the last value of
+  each line of the score of a mission (the points, the units, the save
+  bonus) into its text buffer, but it does not draw the text. The next
+  line overwrites it. Only the first value of each line shows.
 
 ## The mod tools
 

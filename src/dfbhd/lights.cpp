@@ -33,6 +33,16 @@ DWORD g_LightShader;                                         // 0xc4ef5c
 int g_NumLights;                                             // 0xc4ef68
 int g_ViewOwnerB;                                            // 0xc4ef6c
 int g_LightsOff;                                             // 0xc4ef74
+GMaterial *g_LightSpotMat;                                   // 0xbf6f10
+GMaterial *g_LightMat;                                       // 0xbf6f3c
+GMaterial *g_LightPSSpotMat;                                 // 0xbf6f2c
+GMaterial *g_LightPSMat;                                     // 0xc4ef64
+
+// The texture matrices of the stages 0 and 1 (GLib2's).
+extern D3DXMATRIX g_e9f528;                                  // 0xe9f528
+extern D3DXMATRIX g_e9f568;                                  // 0xe9f568
+extern D3DXMATRIX g_e9f5a8;                                  // 0xe9f5a8
+extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (render1.h)
 
 // 0x50c010
 void SetLightScale(int i, int on)
@@ -668,6 +678,154 @@ on:
         n++;
     }
     return 1;
+}
+
+// 0x50d790 (near: the order of the first factors of the colours and the
+// slots of r, g, b): the texture matrices that map the world to the light texture
+// of the light id (its place and its radius), the material of its colour
+// and the material of the light texture (spot: g_LightSpotMat).
+void SetLightTexture(int id, int spot)
+{
+    IDirect3DDevice8 *dev;
+    LIGHT *l;
+    float r, g, b;
+    D3DCOLORVALUE c;
+    D3DXVECTOR3 p;
+    D3DXMATRIX ma;
+    D3DXMATRIX mb;
+    D3DMATERIAL8 mat;
+
+    dev = Ghw_GetDevice();
+    l = &g_Lights[id & 0x7fff];
+    *(float *)&id = 32768.0f / l->radius;
+    VecToD3D((D3DVECTOR *)&p, &l->pos);
+    memset(&ma, 0, sizeof(ma));
+    ma._11 = g_b808c8._11 * *(float *)&id;
+    ma._21 = g_b808c8._21 * *(float *)&id;
+    memset(&mb, 0, sizeof(mb));
+    ma._31 = g_b808c8._31 * *(float *)&id;
+    ma._12 = g_b808c8._13 * *(float *)&id;
+    ma._44 = 1.0f;
+    mb._42 = 0.5f;
+    mb._44 = 1.0f;
+    ma._22 = g_b808c8._23 * *(float *)&id;
+    ma._32 = g_b808c8._33 * *(float *)&id;
+    ma._41 = (g_b808c8._41 - p.x) * *(float *)&id + 0.5f;
+    ma._42 = (g_b808c8._43 - p.z) * *(float *)&id + 0.5f;
+    g_e9f568 = ma;
+    mb._11 = g_b808c8._12 * *(float *)&id;
+    mb._21 = g_b808c8._22 * *(float *)&id;
+    mb._31 = g_b808c8._32 * *(float *)&id;
+    mb._41 = (g_b808c8._42 - p.y) * *(float *)&id + 0.5f;
+    g_e9f5a8 = mb;
+    r = l->r * g_LightColor[0] * g_AmbientR * l->intensity * 0.66f;
+    g = l->g * g_LightColor[1] * g_AmbientG * l->intensity * 0.66f;
+    b = l->b * g_LightColor[2] * g_AmbientB * l->intensity * 0.66f;
+    if (l->flicker) {
+        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+        c = FlickerColor(l->flicker);
+        r = c.r * r;
+        g = c.g * g;
+        b = c.b * b;
+    }
+    memset(&mat, 0, sizeof(mat));
+    mat.Ambient.r = r * 0.5f;
+    mat.Ambient.g = g * 0.5f;
+    mat.Diffuse.a = 1.0f;
+    mat.Ambient.a = 1.0f;
+    mat.Ambient.b = b * 0.5f;
+    dev->SetMaterial(&mat);
+    if (spot)
+        Ghw_SelectMaterial(g_LightSpotMat, 0);
+    else
+        Ghw_SelectMaterial(g_LightMat, 0);
+}
+
+// 0x50da40 (near: the schedule of the floats): SetLightTexture for the
+// pixel shaders: three texture matrices (the first one negated) and the
+// colour of the light in the constant 0.
+void SetLightTexturePS(int id, int spot)
+{
+    IDirect3DDevice8 *dev;
+    LIGHT *l;
+    float k;
+    float t11, t12, t13, t21, t22, t23, t31, t32, t33, t41, t42, t43;
+    D3DXVECTOR3 p;
+    D3DXMATRIX m;
+    D3DXMATRIX mb;
+    float col[4];
+    float c3[3];
+    D3DCOLORVALUE c;
+
+    dev = Ghw_GetDevice();
+    l = &g_Lights[id & 0x7fff];
+    k = 32768.0f / l->radius;
+    VecToD3D((D3DVECTOR *)&p, &l->pos);
+    t13 = g_b808c8._13 * k;
+    t23 = g_b808c8._23 * k;
+    t33 = g_b808c8._33 * k;
+    t43 = (g_b808c8._43 - p.z) * k;
+    t11 = g_b808c8._11 * k;
+    t21 = g_b808c8._21 * k;
+    t31 = g_b808c8._31 * k;
+    t41 = (g_b808c8._41 - p.x) * k;
+    t12 = g_b808c8._12 * k;
+    t22 = g_b808c8._22 * k;
+    t32 = g_b808c8._32 * k;
+    t42 = (g_b808c8._42 - p.y) * k;
+    memset(&m, 0, sizeof(m));
+    m._11 = -t13;
+    m._21 = -t23;
+    m._31 = -t33;
+    m._41 = -t43;
+    m._12 = -t11;
+    m._22 = -t21;
+    m._32 = -t31;
+    m._42 = -t41;
+    m._13 = -t12;
+    m._23 = -t22;
+    m._33 = -t32;
+    m._43 = -t42;
+    m._44 = 1.0f;
+    g_e9f528 = m;
+    memset(&m, 0, sizeof(m));
+    m._11 = t11;
+    m._12 = t13;
+    m._21 = t21;
+    m._22 = t23;
+    m._31 = t31;
+    m._32 = t33;
+    m._41 = t41 + 0.5f;
+    m._42 = t43 + 0.5f;
+    m._44 = 1.0f;
+    g_e9f568 = m;
+    memset(&mb, 0, sizeof(mb));
+    mb._11 = t12;
+    mb._21 = t22;
+    mb._31 = t32;
+    mb._41 = t42 + 0.5f;
+    mb._42 = 0.5f;
+    mb._44 = 1.0f;
+    g_e9f5a8 = mb;
+    c3[0] = l->r * l->intensity * g_LightColor[0] * g_AmbientR;
+    c3[1] = l->g * l->intensity * g_LightColor[1] * g_AmbientG;
+    c3[2] = l->b * l->intensity * g_LightColor[2] * g_AmbientB;
+    col[0] = c3[0];
+    if (l->flicker) {
+        g_FlickerRand = g_Sky.randtable[((l->pos.x >> 14) + (l->pos.y >> 14) + g_Sky.randindex + (l->pos.z >> 15)) & 0xff];
+        c = FlickerColor(l->flicker);
+        col[0] = c.r * c3[0];
+        c3[1] = c.g * c3[1];
+        c3[2] = c.b * c3[2];
+    }
+    col[1] = c3[1];
+    col[2] = c3[2];
+    col[3] = 1.0f;
+    dev->SetPixelShaderConstant(0, col, 1);
+    if (spot)
+        Ghw_SelectMaterial(g_LightPSSpotMat, 0);
+    else
+        Ghw_SelectMaterial(g_LightPSMat, 0);
 }
 
 // 0x50dd90
