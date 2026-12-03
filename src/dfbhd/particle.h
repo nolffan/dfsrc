@@ -424,11 +424,11 @@ public:
     virtual void Start(struct PTLSPAWN *s, class _ParticleEffect *e); // +0x04
     virtual int Vf08();                                          // 0x554000
     virtual int Update(float dt);                                // +0x0c, 0: ended
-    virtual void Vf10();
+    virtual void Move(float dt);                                 // +0x10, 0x5544c0
     virtual void Tick(float dt);                                 // +0x14, 0x555170
     virtual int Emit(D3DXVECTOR3 *dir, D3DXVECTOR3 *up, float a, float b, int index, _PtlEmitter *src, int e); // +0x18, 0x555680
-    virtual void Vf1c();
-    virtual void Vf20();
+    virtual void RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip); // +0x1c, 0x556540
+    virtual void RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip); // +0x20, 0x556220
     virtual void Draw(int pass);                                 // +0x24
     virtual void Vf28();
     virtual short Depths(class PtlArray *out, int stride, int start); // +0x2c, 0x555500

@@ -1917,10 +1917,248 @@ _PtlEmitter::~_PtlEmitter()
         mem_HeapFree((HEAP *)mgr->heap, buf);
 }
 
+extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
+
+// The creator of the emitter of a definition (PTLHANDLER.fn).
+typedef _PtlEmitter *(*PTLCREATEFN)(_ParticleManager *m, _ParticleDef *def, int data);
+
+// 0x553ae0: starts the emitter at the spawn s in the effect e: its place,
+// its frames, the values of its definition (the duration, the rate, the
+// gravity, the drag, the elasticity, the age), the number of its particles
+// and their memory; the emitter of the child definition is started too.
+void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
+{
+    PTLPARTICLEDATA *d;
+    _PtlParticleDef *def;
+    _PtlParticleDef *child;
+    PTLHANDLER *h;
+    _PtlEmitter *em;
+    int i;
+    int n;
+    float dur;
+    float rate;
+    float a;
+    float b;
+    float t;
+    unsigned char *tab;
+    PTLSPAWN sp;
+
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    for (i = 0; i < d->numparts; i++)
+        if (!d->parts[i].tex[0])
+            PDF(d, int, 0x84) |= 0x4000000;
+    unknown10 = (int)e;
+    unknown14 = 1;
+    unknown104 = s->lod;
+    stopped = s->unknown20;
+    unknown120 = 0;
+    PDF(this, char, 0x124) = 0;
+    pos = s->pos;
+    PDF(this, PTLVEC3, 0x24) = s->pos;
+    unknowne0 = pos;
+    unknownd4.x = pos.x;
+    unknownd4.y = pos.y;
+    unknownd4.z = pos.z;
+    if (PDF(d, int, 0x84) & 0x10000)
+        PDF(this, PTLVEC3, 0x30) = s->dir;
+    else
+        PDF(this, D3DXVECTOR3, 0x30) = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    D3DXMatrixIdentity(&PDF(this, D3DXMATRIX, 0x7c));
+    D3DXMatrixIdentity(&PDF(this, D3DXMATRIX, 0x3c));
+    if (PDF(d, int, 0xf40) == 0x3f800000 && PDF(d, int, 0xf48) == 0x3f800000 && PDF(d, int, 0xf44) == 0x3f800000)
+        PDF(this, int, 0xcc) = 0;
+    else
+        PDF(this, int, 0xcc) = 1;
+    def = (_PtlParticleDef *)unknown04;
+    carry = 0.0f;
+    PDF(this, int, 0xc8) = -1;
+    dur = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe20) + PDF(d, float, 0xe1c);
+    rate = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe28) + PDF(d, float, 0xe24);
+    PDF(this, float, 0x134) = PDF(d, float, 0xf3c) * -0.098f;
+    PDF(this, float, 0x138) = PDF(d, float, 0xf4c) * 0.01f;
+    PDF(this, float, 0x13c) = 1.0f - PDF(d, float, 0xf38) * 0.01f;
+    remaining = (int)(rate * dur) * PDF(d, int, 0xe78);
+    if (PDF(d, int, 0x84) & 0x40000)
+        remaining = 99999999;
+    if (!unknown104)
+        remaining = 99999999;
+    interval = PDF(def, float, 0xe7c);
+    tab = (unsigned char *)d->table5.table;
+    if (tab)
+        this->rate = 1.0f / (tab[0] * rate * 0.0078125f);
+    else
+        this->rate = 1.0f / rate;
+    PDF(this, int, 0x128) = PDF(d, int, 0xe80);
+    PDF(this, int, 0x12c) = PDF(d, int, 0xe84);
+    PDF(this, float, 0x140) = -PDF(d, float, 0xe8c);
+    PDF(this, int, 0x130) = PDF(d, int, 0xe18);
+    PDF(this, float, 0x10c) = 256.0f / (dur + PDF(d, float, 0xe74));
+    unknown110 = -(PDF(d, float, 0xe74) / PDF(this, float, 0x10c));
+    n = (int)s->scale;
+    a = PDF(def, float, 0xe28) + PDF(def, float, 0xe24);
+    b = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
+    if (PDF(def, int, 0xe78))
+        b += b;
+    if (!PDF(def, int, 0xe84)) {
+        t = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
+        a = a * t + 1.0f;
+        b = b * t + 1.0f;
+        if (a < b)
+            b = a;
+        unknownf4 = (int)(n * b) * PDF(def, int, 0xe80);
+    } else
+        unknownf4 = PDF(def, int, 0xe84);
+    if (PDF(def, int, 0x88)) {
+        child = (_PtlParticleDef *)def->unknown134c;
+        h = (PTLHANDLER *)child->unknown04;
+        if (!h)
+            em = 0;
+        else
+            em = ((PTLCREATEFN)h->fn)(child->mgr, child, h->data);
+        e->emitters.AddTail(em);
+        unknown0c = (int)em;
+        if (!em->unknown14) {
+            sp = *s;
+            sp.scale = (float)unknownf4;
+            sp.lod = 0;
+            sp.unknown20 = 1;
+            em->Start(&sp, e);
+        }
+    }
+    unknownfc = Vf08();
+    buf = mem_HeapAlloc((HEAP *)mgr->heap, unknownfc * unknownf4, 0x10, 0, ((_ParticleDef *)unknown04)->Name());
+    if (!buf) {
+        mgr->Log("SYSTEM: %s could not alloc mem for %d particles", ((_ParticleDef *)unknown04)->Name(), unknownf4);
+        unknownf4 = 0;
+    } else
+        mgr->Log("SYSTEM: %s Alloced mem for %d particles", ((_ParticleDef *)unknown04)->Name(), unknownf4);
+    unknownf8 = 0;
+    if (mgr->logfn)
+        mgr->logfn(mgr, 2, (char *)this, mgr->logdata);
+    unknownf0 = (int)buf + 0x48;
+}
+
 // 0x554000
 int _PtlEmitter::Vf08()
 {
     return unknown0c ? 0x54 : 0x48;
+}
+
+// 0x554010: moves the emitter on by dt: an emitter that is not visible
+// is not moved (NOVISNOUPDATE); the colour of the light; the particles of
+// the child emitter that each particle emits; the particles whose time
+// ended (or that fell under the emitter) are removed. 0: ended.
+int _PtlEmitter::Update(float dt)
+{
+    PTLPARTICLEDATA *d;
+    PTLPARTICLEDATA *cd;
+    _ParticleEffect *e;
+    char *p;
+    char *q;
+    int i;
+    int j;
+    int k;
+    int n;
+    int table;
+    int burst;
+    int idx;
+    int r;
+    float t;
+    float acc;
+    PSPHERE sph;
+
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    if (PDF(d, char, 0x84) & 1) {
+        if (!unknownf8) {
+            unknowne0 = pos;
+            unknownd4 = pos;
+        }
+        e = (_ParticleEffect *)unknown10;
+        if (!PDF(e, int, 0x64))
+            return Vf38();
+        ((PTLBOX *)&unknownd4)->Sphere(&sph);
+        if (sph.radius == 0.0f)
+            sph.radius = 0.01f;
+        if (!SphereVisible(&sph))
+            return Vf38();
+    }
+    if (PDF(d, int, 0x84) & 0x4000000) {
+        if (PDF(unknown10, int, 0x1c))
+            PDF(this, unsigned long, 0xc8) = mgr->ambient;
+        else
+            PDF(this, unsigned long, 0xc8) = mgr->light;
+    } else
+        PDF(this, unsigned long, 0xc8) = mgr->gain;
+    if (unknown0c && unknownf8) {
+        cd = (PTLPARTICLEDATA *)((char *)((_PtlEmitter *)unknown0c)->unknown04 + 8);
+        p = (char *)buf;
+        q = (char *)unknownf0;
+        table = cd->table5.table != 0;
+        burst = PDF(cd, int, 0x84) & 0x2000000;
+        for (i = 0; i < unknownf8; i++) {
+            if (PDF(q, int, 8) > 0) {
+                t = dt;
+                n = 0;
+                acc = 0.0f;
+                if (t - PDF(q, float, 0) > 0.0f) {
+                    do {
+                        t -= PDF(q, float, 0);
+                        if (table) {
+                            idx = (int)((int)PDF(p, float, 0x30) * 0.0078125f) % 256;
+                            PDF(q, float, 0) = 1.0f / (((unsigned char *)cd->table5.table)[idx] * (1.0f / PDF(q, float, 4)));
+                        } else
+                            PDF(q, float, 0) = PDF(q, float, 4);
+                        for (j = 0; j < PDF(cd, int, 0xe78); j++) {
+                            ((_PtlEmitter *)unknown0c)->Emit((D3DXVECTOR3 *)(p + 0x18), (D3DXVECTOR3 *)(p + 0x24), t, acc, i, this, j > 0 && burst ? 1 : 0);
+                            n++;
+                        }
+                        acc += PDF(q, float, 4);
+                    } while (t - PDF(q, float, 0) > 0.0f);
+                    if (n) {
+                        PDF(q, int, 8) -= n;
+                        q += unknownfc;
+                        p += unknownfc;
+                        continue;
+                    }
+                }
+                PDF(q, float, 0) -= t;
+            }
+            q += unknownfc;
+            p += unknownfc;
+        }
+    }
+    if (unknown120 <= unknownf8)
+        unknown120 = unknownf8;
+    if (PDF(d, char, 0x84) & 2) {
+        p = (char *)buf;
+        for (k = 0; k < unknownf8; k++) {
+            if (PDF(p, float, 0x10) < dt || PDF(p, float, 0x1c) < pos.y) {
+                memcpy(p, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
+                unknownf8--;
+                k--;
+            } else
+                p += unknownfc;
+        }
+    } else {
+        p = (char *)buf;
+        for (k = 0; k < unknownf8; k++) {
+            if (PDF(p, float, 0x10) < dt) {
+                memcpy(p, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
+                unknownf8--;
+                k--;
+            } else
+                p += unknownfc;
+        }
+    }
+    Move(dt);
+    if (unknown104)
+        Tick(dt);
+    PDF(this, PTLVEC3, 0x24) = pos;
+    unknown110 = dt * PDF(this, float, 0x10c) + unknown110;
+    r = Vf38();
+    if (!r && unknown0c)
+        ((_PtlEmitter *)unknown0c)->Stop();
+    return r;
 }
 
 // 0x554450: the sphere around the box.
@@ -1942,7 +2180,90 @@ struct PTLDVEC {
     ~PTLDVEC() {}
 };
 
-extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
+
+// 0x5544c0: moves the particles by dt ("move" 1: the gravity down; 2: the
+// gravity to the emitter, through the gravity mask), with the drag; their
+// age and their rotations; the bounds of the particles.
+void _PtlEmitter::Move(float dt)
+{
+    char *p;
+    int i;
+    unsigned int move;
+    float f;
+    D3DXVECTOR3 *v;
+    char *def;
+
+    unknownd4.z = 1e15f;
+    unknownd4.y = 1e15f;
+    unknownd4.x = 1e15f;
+    unknowne0.z = -1e15f;
+    unknowne0.y = -1e15f;
+    unknowne0.x = -1e15f;
+    move = PDF(unknown04, unsigned int, 0x90);
+    if (move & 1) {
+        p = (char *)buf;
+        for (i = 0; i < unknownf8; i++) {
+            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
+            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
+            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
+            PDF(p, float, 0x28) = dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
+            f = dt * PDF(this, float, 0x138);
+            v = (D3DXVECTOR3 *)(p + 0x24);
+            *v -= *v * f;
+        PDF(p, int, 0x44) = 0;
+        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
+        if (!(PDF(unknown04, char, 0x8c) & 4))
+            PDF(p, float, 0x10) -= dt;
+        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
+        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
+        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
+        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
+        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
+        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
+        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
+            p += unknownfc;
+        }
+    } else if (move & 2) {
+        p = (char *)buf;
+        for (i = 0; i < unknownf8; i++) {
+            static PTLDVEC t;
+            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
+            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
+            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
+            t.x = PDF(p, float, 0x18) - pos.x;
+            t.y = PDF(p, float, 0x1c) - pos.y;
+            t.z = PDF(p, float, 0x20) - pos.z;
+            D3DXVec3Normalize((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t);
+            if (PDF(this, int, 0xcc)) {
+                def = (char *)unknown04;
+                D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x7c));
+                t.x *= PDF(def, float, 0xf48);
+                t.y *= PDF(def, float, 0xf4c);
+                t.z *= PDF(def, float, 0xf50);
+                D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x3c));
+            }
+            PDF(p, float, 0x24) = t.x * dt * PDF(this, float, 0x134) + PDF(p, float, 0x24);
+            PDF(p, float, 0x28) = t.y * dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
+            PDF(p, float, 0x2c) = t.z * dt * PDF(this, float, 0x134) + PDF(p, float, 0x2c);
+            f = dt * PDF(this, float, 0x138);
+            PDF(p, float, 0x24) -= f * PDF(p, float, 0x24);
+            PDF(p, float, 0x28) -= f * PDF(p, float, 0x28);
+            PDF(p, float, 0x2c) -= f * PDF(p, float, 0x2c);
+        PDF(p, int, 0x44) = 0;
+        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
+        if (!(PDF(unknown04, char, 0x8c) & 4))
+            PDF(p, float, 0x10) -= dt;
+        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
+        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
+        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
+        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
+        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
+        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
+        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
+            p += unknownfc;
+        }
+    }
+}
 
 // 0x555170: moves the emitter on by dt: makes the emissions whose time
 // has come (each part of the definition emits; the interval comes from the
@@ -2063,11 +2384,115 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
     return unknownf8;
 }
 
+// 0x556220: a direction for a new particle: a random angle up to spread
+// (in degrees, at least skip) from the axis dir, turned around it by a
+// step of a full turn for each of the particles (the field +0xe80 of the
+// definition); the axis is then turned from up onto dir.
+void _PtlEmitter::RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
+{
+    float r;
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 d;
+    D3DXVECTOR3 axis;
+    D3DXVECTOR3 c;
+    D3DXMATRIX m;
+    D3DXMATRIX rx;
+    D3DXMATRIX ry;
+
+    r = (rand() & 0x3ff) * (1.0f / 1023);
+    rand();
+    skip *= 0.017453292f;
+    PDF(this, float, 0xd0) = (float)(1.0f / PDF(unknown04, int, 0xe80) * 6.283185307179586 + PDF(this, float, 0xd0));
+    D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
+    D3DXMatrixRotationY(&ry, PDF(this, float, 0xd0));
+    D3DXVec3TransformNormal(&v, &v, &rx);
+    D3DXVec3TransformNormal(&v, &v, &ry);
+    *out = v;
+    D3DXVec3Normalize(&dir, &dir);
+    if (dir.z * dir.z + dir.y * dir.y + dir.x * dir.x < 0.99f)
+        dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    if (D3DXVec3Dot(&up, &dir) == 1.0f)
+        return;
+    D3DXMatrixIdentity(&m);
+    d = dir;
+    axis = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+    if (dir.z == 1.0f)
+        axis = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+    D3DXVec3Cross(&c, &d, &axis);
+    D3DXVec3Normalize(&c, &c);
+    D3DXVec3Cross(&axis, &c, &d);
+    D3DXVec3Normalize(&axis, &axis);
+    m._11 = c.x;
+    m._12 = c.y;
+    m._13 = c.z;
+    m._21 = d.x;
+    m._22 = d.y;
+    m._23 = d.z;
+    m._31 = axis.x;
+    m._32 = axis.y;
+    m._33 = axis.z;
+    D3DXVec3TransformNormal(&v, out, &m);
+    *out = v;
+}
+
 // 0x556530
 void _PtlEmitter::Stop()
 {
     remaining = 0;
 }
+
+// 0x556540: the same as RandomDir with a random turn around the axis.
+void _PtlEmitter::RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
+{
+    float r;
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 d;
+    D3DXVECTOR3 axis;
+    D3DXVECTOR3 c;
+    D3DXMATRIX m;
+    D3DXMATRIX rx;
+    D3DXMATRIX ry;
+    float spin;
+
+
+    r = (rand() & 0x3ff) * (1.0f / 1023);
+    skip *= 0.017453292f;
+    spin = (rand() & 0x3ff) * (1.0f / 1023) * 6.2831855f;
+    PDF(this, float, 0xd0) = spin;
+    D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
+    D3DXMatrixRotationY(&ry, spin);
+    D3DXVec3TransformNormal(&v, &v, &rx);
+    D3DXVec3TransformNormal(&v, &v, &ry);
+    *out = v;
+    D3DXVec3Normalize(&dir, &dir);
+    if (dir.z * dir.z + dir.y * dir.y + dir.x * dir.x < 0.99f)
+        dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    if (D3DXVec3Dot(&up, &dir) == 1.0f)
+        return;
+    D3DXMatrixIdentity(&m);
+    d = dir;
+    axis = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+    if (dir.z == 1.0f)
+        axis = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+    D3DXVec3Cross(&c, &d, &axis);
+    D3DXVec3Normalize(&c, &c);
+    D3DXVec3Cross(&axis, &c, &d);
+    D3DXVec3Normalize(&axis, &axis);
+    m._11 = c.x;
+    m._12 = c.y;
+    m._13 = c.z;
+    m._21 = d.x;
+    m._22 = d.y;
+    m._23 = d.z;
+    m._31 = axis.x;
+    m._32 = axis.y;
+    m._33 = axis.z;
+    D3DXVec3TransformNormal(&v, out, &m);
+    *out = v;
+}
+
 
 // 0x556850
 int _PtlEmitter::Vf38()
