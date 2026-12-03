@@ -446,6 +446,134 @@ _PtlEmitterB::~_PtlEmitterB()
 {
 }
 
+// 0x55b3c0: draws the particles idx[0..n-1] of the second emitter (pass 0
+// only): each quad is turned to the direction of the motion of its
+// particle, on the screen (the inverse of the view) or, with the flag
+// 0x100 of the definition, around the up axis of the two angles of the
+// emitter. The angle goes into the particle.
+// near: see _PtlEmitter::Vf28 0x554960.
+void _PtlEmitterB::Vf28(int pass, unsigned short *idx, int n)
+{
+    int cnt;
+    int remaining;
+    unsigned short *ip;
+    int vbase;
+    PTLVERTEX *verts;
+    int first;
+    PTLTEXREF *tex;
+    int i;
+    int flag;
+    int turn;
+    char c;
+    int step;
+    char *p;
+    float *ext;
+    PTLVERTEX *v;
+    unsigned short *ix;
+    unsigned long color;
+    int frame;
+    int q;
+    float h;
+    float dot;
+    char *d;
+    D3DXVECTOR3 a, b, dir, up;
+    float det;
+    D3DXMATRIX inv;
+    PTLMATRIX view;
+
+    d = (char *)unknown04 + 8;
+    if (pass)
+        return;
+    verts = 0;
+    ix = 0;
+    vbase = 0;
+    if (!unknownf8)
+        return;
+    flag = *(int *)(d + 0x84) & 0x1000000;
+    step = (int)(1.0f / mgr->scale);
+    cnt = 0;
+    if (step == 1)
+        cnt = n;
+    else {
+        for (i = 0; i < n; i++)
+            if (!(((unsigned char *)buf)[idx[i] * unknownfc] % step))
+                cnt++;
+    }
+    mgr->Alloc(cnt, (void **)&verts, (void **)&ix, (short *)&vbase);
+    view = mgr->view;
+    D3DXMatrixInverse(&inv, &det, (D3DXMATRIX *)&view);
+    turn = *(int *)(d + 0x84) & 0x100;
+    first = 0;
+    remaining = cnt;
+    ip = idx;
+    for (i = 0; i < n; i++, ip++) {
+        static PTLDMAT m;
+        static PTLDMAT rot;
+        static PTLDMAT rz;
+
+        p = (char *)buf + *ip * unknownfc;
+        if (*(char *)(p + 4) & 0x20) {
+            frame = 0;
+            if (*(int *)((char *)unknown04 + 0x8c) & 0x200000)
+                frame = (((unsigned int)p >> 3) + (unsigned int)p)
+                        % (*(PTLPARTDEF **)(p + 0x14))->frames;
+            frame -= (int)(256.0f / *(float *)(p + 0x34) * (*(PTLPARTDEF **)(p + 0x14))->unknown2d0
+                           * *(float *)(p + 0x30) * -0.015625);
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[frame % (*(PTLPARTDEF **)(p + 0x14))->frames];
+        } else
+            tex = (*(PTLPARTDEF **)(p + 0x14))->tex[0];
+        c = *p;
+        if (flag) {
+            *(int *)(p + 0x10) = 0;
+            if (unknownf0 && (*(char *)((char *)unknown04 + 0x8c) & 0x10))
+                *(int *)((char *)unknownf0 + (p - (char *)buf) / unknownfc * unknownfc) = 0;
+        }
+        if ((unsigned char)c % step)
+            continue;
+        a = *(D3DXVECTOR3 *)(p + 0x18) + *(D3DXVECTOR3 *)(p + 0x24);
+        b = *(D3DXVECTOR3 *)(p + 0x18);
+        up = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+        if (turn) {
+            ext = (float *)(unknown14c + *ip * unknownfc);
+            D3DXMatrixRotationYawPitchRoll(&rot, ext[0] * 0.017453292f, ext[2] * 0.017453292f, 0.0f);
+            D3DXVec3TransformNormal(&up, &up, &rot);
+        } else {
+            D3DXVec3TransformCoord(&a, &a, &inv);
+            D3DXVec3TransformCoord(&b, &b, &inv);
+            a.z = 0.0f;
+            b.z = 0.0f;
+        }
+        dir = a - b;
+        D3DXVec3Normalize(&dir, &dir);
+        dot = D3DXVec3Dot(&up, &dir);
+        if (dir.x > 0.0f)
+            *(float *)(p + 0x3c) = -((float)acos(dot) * 57.29578f);
+        else
+            *(float *)(p + 0x3c) = (float)acos(dot) * 57.29578f;
+        D3DXMatrixRotationZ(&rz, *(float *)(p + 0x3c) * 0.017453292f);
+        D3DXMatrixMultiply(&m, &rz, turn ? (D3DXMATRIX *)&rot : (D3DXMATRIX *)&view);
+        if (mgr->curTex != tex->tex) {
+            mgr->SetTexture(tex->tex, remaining);
+            mgr->Alloc(remaining, (void **)&verts, (void **)&ix, (short *)&vbase);
+            vbase -= first;
+        }
+        v = verts;
+        color = PtlLook(this, p, &h);
+        PtlQuad(this, v, p, tex, &m, color, h);
+        verts += 4;
+        q = ((unsigned short)vbase + first) << 2;
+        ix[0] = q;
+        ix[1] = q + 1;
+        ix[2] = q + 2;
+        ix[3] = q + 2;
+        ix[4] = q + 3;
+        ix[5] = q;
+        ix += 6;
+        first++;
+        remaining--;
+    }
+}
+
 // 0x55bdc0
 _PtlEmitter *CreateEmitterB(_ParticleManager *m, int a)
 {
