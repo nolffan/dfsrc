@@ -71,4 +71,26 @@ struct BAYWEAPON {
     short unknown06;
 };
 
+// The state of the force feedback of the player's helicopter (0x817658,
+// farp.cpp; 0x2c bytes): the shared file mapping of the FARP gets a copy
+// of it. A byte that is 0xff starts its effect, then counts down.
+struct FFSTATE {
+    int unknown00[4];                           // +0x00
+    int rotor;                                  // +0x10 (0x817668)
+    int angle;                                  // +0x14 (0x81766c)
+    int unknown18;                              // +0x18
+    int rumble;                                 // +0x1c (0x817674)
+    unsigned char spring;                       // +0x20 (0x817678)
+    unsigned char crash;                        // +0x21 (0x817679)
+    unsigned char flare;                        // +0x22 (0x81767a)
+    unsigned char left;                         // +0x23 (0x81767b), a weapon of the left wing fired
+    unsigned char right;                        // +0x24 (0x81767c)
+    unsigned char unknown25;                    // +0x25 (0x81767d)
+    unsigned char baymove;                      // +0x26 (0x81767e): 1 open, 0xff closed
+    unsigned char baydone;                      // +0x27 (0x81767f)
+    unsigned char gearmove;                     // +0x28 (0x817680): 1 down, 0xff up
+    unsigned char geardone;                     // +0x29 (0x817681)
+    char unknown2a[2];
+};
+
 #endif

@@ -10,6 +10,8 @@
 #include "tokfile.h"
 #include "client.h"
 #include "player.h"
+#include "vehicle.h"
+#include "vecmath.h"
 
 // The file mapping of the FARP.
 struct FARPMAP {
@@ -29,8 +31,8 @@ int g_817644;                                                // 0x817644
 int g_817648;                                                // 0x817648
 FARPMAP *g_FarpMap;                                          // 0x817654
 int g_817650;                                                // 0x817650
-int g_817658[11];                                            // 0x817658
-int *g_817684;                                               // 0x817684
+FFSTATE g_FFState;                                           // 0x817658
+FFSTATE *g_817684;                                           // 0x817684, its copy in the file mapping
 int g_817688;                                                // 0x817688
 // The name of the file mapping of the FARPs (main.cpp uses the
 // pointers that follow it, 0x626c84..0x626c94: the version and the
@@ -458,6 +460,88 @@ void LoadFarpModels(void)
     }
 }
 
+// The values of farppos.def (the menu of the FARP).
+int g_FarpPosX;                                              // 0x817410
+int g_FarpPosY;                                              // 0x817414
+int g_FarpSizeX;                                             // 0x817418
+int g_FarpSizeY;                                             // 0x81741c
+unsigned int g_FarpColor;                                    // 0x817420
+unsigned int g_FarpFontColor;                                // 0x817424
+unsigned int g_FarpHighlight;                                // 0x817428
+unsigned int g_FarpGrayed;                                   // 0x81742c
+int g_FarpHydra[2];                                          // 0x817430
+int g_FarpStinger[2];                                        // 0x817438
+int g_FarpHellfire[2];                                       // 0x817440
+int g_FarpHardPoint[2];                                      // 0x817448
+int g_FarpArmX[14];                                          // 0x817464, "ARMHP"
+int g_FarpArmY[14];                                          // 0x81749c
+int g_FarpIconX[17];                                         // 0x8174d4, "iconpos"
+int g_FarpIconY[17];                                         // 0x817518
+
+// A colour of three values 0..255 (an alpha of 0xff).
+#define FARPRGB(r, g, b) ((((((r) - 0x100) << 8) + (g)) << 8) + (b))
+
+// 0x448e70: one line of farppos.def: the place and the size of the menu
+// of the FARP, its pieces, icons, hard points and colours, and the places
+// of the counts of the weapons.
+int ParseFarp(TOKENS *tokens, int line)
+{
+    int n;
+    int g;
+
+    if (!tokens)
+        return 0;
+    if (!_stricmp(tokens->token[0], "FARPPOSX"))
+        g_FarpPosX = (int)atof(tokens->token[1]);
+    if (!_stricmp(tokens->token[0], "FARPPOSY"))
+        g_FarpPosY = (int)atof(tokens->token[1]);
+    if (!_stricmp(tokens->token[0], "FARPSIZEX"))
+        g_FarpSizeX = (int)atof(tokens->token[1]);
+    if (!_stricmp(tokens->token[0], "FARPSIZEY")) {
+        g_FarpSizeY = (int)atof(tokens->token[1]);
+    } else if (!_stricmp(tokens->token[0], "displaypiece")) {
+        n = (int)atof(tokens->token[1]);
+        strcpy(g_FarpNames[n], tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "iconpos")) {
+        n = (int)atof(tokens->token[1]);
+        g_FarpIconX[n] = (int)atof(tokens->token[2]);
+        g_FarpIconY[n] = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "ARMHP")) {
+        n = (int)atof(tokens->token[1]);
+        g_FarpArmX[n] = (int)atof(tokens->token[2]);
+        g_FarpArmY[n] = (int)atof(tokens->token[3]);
+    } else if (!_stricmp(tokens->token[0], "FARPCOLOR")) {
+        n = (int)atof(tokens->token[1]);
+        g = (int)atof(tokens->token[2]);
+        g_FarpColor = FARPRGB(n, g, (int)atof(tokens->token[3]));
+    } else if (!_stricmp(tokens->token[0], "FARPGRAYED")) {
+        n = (int)atof(tokens->token[1]);
+        g = (int)atof(tokens->token[2]);
+        g_FarpGrayed = FARPRGB(n, g, (int)atof(tokens->token[3]));
+    } else if (!_stricmp(tokens->token[0], "fontcolor")) {
+        n = (int)atof(tokens->token[1]);
+        g = (int)atof(tokens->token[2]);
+        g_FarpFontColor = FARPRGB(n, g, (int)atof(tokens->token[3]));
+    } else if (!_stricmp(tokens->token[0], "highlight")) {
+        n = (int)atof(tokens->token[1]);
+        g = (int)atof(tokens->token[2]);
+        g_FarpHighlight = FARPRGB(n, g, (int)atof(tokens->token[3]));
+    } else if (!_stricmp(tokens->token[0], "Hydracount")) {
+        g_FarpHydra[0] = (int)atof(tokens->token[1]);
+        g_FarpHydra[1] = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "Stingercount")) {
+        g_FarpStinger[0] = (int)atof(tokens->token[1]);
+        g_FarpStinger[1] = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "Hellfirecount")) {
+        g_FarpHellfire[0] = (int)atof(tokens->token[1]);
+        g_FarpHellfire[1] = (int)atof(tokens->token[2]);
+    } else if (!_stricmp(tokens->token[0], "HardPointcount")) {
+        g_FarpHardPoint[0] = (int)atof(tokens->token[1]);
+        g_FarpHardPoint[1] = (int)atof(tokens->token[2]);
+    }
+    return 0;
+}
+
 // Maps the shared memory.
 inline void *MapShared(void)
 {
@@ -496,9 +580,9 @@ void FarpRearmPlayer(OBJECT *obj)
 void OpenFarpMap(void)
 {
     ff_StopAll();
-    g_817684 = (int *)MapShared();
-    memset(g_817684, 0, sizeof(g_817658));
-    memset(g_817658, 0, sizeof(g_817658));
+    g_817684 = (FFSTATE *)MapShared();
+    memset(g_817684, 0, sizeof(g_FFState));
+    memset(&g_FFState, 0, sizeof(g_FFState));
     g_817650 = 0;
     g_817688 = 0;
 }
@@ -506,8 +590,8 @@ void OpenFarpMap(void)
 // 0x449410
 void ClearFarp(void)
 {
-    memset(g_817684, 0, sizeof(g_817658));
-    memset(g_817658, 0, sizeof(g_817658));
+    memset(g_817684, 0, sizeof(g_FFState));
+    memset(&g_FFState, 0, sizeof(g_FFState));
     ff_StopAll();
 }
 
@@ -517,5 +601,105 @@ void CloseFarpMap(void)
     if (g_FarpMap) {
         UnmapViewOfFile(g_FarpMap->view);
         CloseHandle(g_FarpMap->handle);
+    }
+}
+
+extern int g_9f2114;                                         // 0x9f2114 (links.cpp): the force feedback is on
+extern "C" void SinCos(int angle, int *sin, int *cos);       // 0x55e750 (fixmath.cpp)
+
+// The time step of an effect: count down.
+#define FF_COUNT(b, n) { if ((b) > (n)) (b) -= (n); else (b) = 0; }
+
+// 0x449470: the force feedback of the player's helicopter at the time t:
+// a spring for each effect that starts (0xff: the rotor, the crash, the
+// gear, the bays, a flare, the weapons of the wings), the copy to the
+// FARP mapping, the count down of the effects and the shake (each 15
+// frames).
+void UpdateForceFeedback(int t)
+{
+    int f = 0;
+    int n;
+    int k;
+    int c, s;
+    int x, y;
+
+    if (t < g_817650)
+        g_817650 = t;
+    n = t - g_817650;
+    if (!n)
+        return;
+    g_817650 = t;
+    if (g_FFState.spring == 0xff) {
+        k = g_FFState.rotor;
+        if (g_9f2114) {
+            SinCos(g_FFState.angle, &s, &c);
+            x = FixedMul22(s, k << 16);
+            y = FixedMul22(c, k << 16);
+            ff_SetSpring(x, y, 100000, 1);
+        }
+    }
+    if (g_FFState.crash == 0xff && g_9f2114) {
+        SinCos(0x7fffff80, &c, &s);
+        x = FixedMul22(c, 0x2580000);
+        y = FixedMul22(s, 0x2580000);
+        ff_SetSpring(x, y, 100000, 0);
+    }
+    if (g_FFState.geardone == 0xff && g_9f2114) {
+        SinCos(0, &c, &s);
+        x = FixedMul22(c, 0x3200000);
+        y = FixedMul22(s, 0x3200000);
+        ff_SetSpring(x, y, 100000, 0);
+    }
+    if (g_FFState.baydone == 0xff && g_9f2114) {
+        SinCos(0, &c, &s);
+        x = FixedMul22(c, 0x3200000);
+        y = FixedMul22(s, 0x3200000);
+        ff_SetSpring(x, y, 100000, 0);
+    }
+    if (g_FFState.flare == 0xff && g_9f2114) {
+        SinCos(0, &c, &s);
+        x = FixedMul22(c, 0xc80000);
+        y = FixedMul22(s, 0xc80000);
+        ff_SetSpring(x, y, 100000, 0);
+    }
+    if (g_FFState.left == 0xff && g_9f2114) {
+        SinCos(0x55555500, &c, &s);
+        x = FixedMul22(c, 0x7d00000);
+        y = FixedMul22(s, 0x7d00000);
+        ff_SetSpring(x, y, 200000, 0);
+    }
+    if (g_FFState.right == 0xff && g_9f2114) {
+        SinCos(0xaaaaab00, &c, &s);
+        x = FixedMul22(c, 0x7d00000);
+        y = FixedMul22(s, 0x7d00000);
+        ff_SetSpring(x, y, 200000, 0);
+    }
+    if (g_817684)
+        *g_817684 = g_FFState;
+    FF_COUNT(g_FFState.spring, n);
+    FF_COUNT(g_FFState.crash, n);
+    FF_COUNT(g_FFState.geardone, n);
+    FF_COUNT(g_FFState.baydone, n);
+    FF_COUNT(g_FFState.flare, n);
+    FF_COUNT(g_FFState.left, n);
+    FF_COUNT(g_FFState.right, n);
+    if (g_FFState.unknown25)
+        f = 5000;
+    if (g_FFState.baymove)
+        f += 1000;
+    if (g_FFState.gearmove)
+        f += 2000;
+    if (g_FFState.rumble)
+        f += FixedMul(g_FFState.rumble, 2000);
+    if (g_9f2114) {
+        if (t < g_817688)
+            g_817688 = t;
+        if (t - g_817688 >= 15) {
+            g_817688 = t;
+            if (f)
+                ff_SetPeriodic(f);
+            else
+                ff_StopPeriodic();
+        }
     }
 }

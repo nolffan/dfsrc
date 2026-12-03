@@ -264,11 +264,10 @@ extern "C" unsigned char g_BayWeapons[16][2];               // 0x6258e4: [0] the
 extern BAYWEAPON g_BayWeaponDefs[];                          // 0x6259a8 (airweapons.cpp)
 extern "C++" int g_DebugFlags;                               // 0x9f3718, 0x100: the rounds are not used
 extern "C++" int g_StrikesLeft;                                    // 0x9dddd4 (server.cpp)
-// Bytes of the shared block of farp.cpp (0x817658, 0x2c bytes).
-extern "C++" int g_817658[11];                               // 0x817658 (farp.cpp)
-#define g_FlareFired (((unsigned char *)g_817658)[0x22])     // 0x81767a
-#define g_LeftFired (((unsigned char *)g_817658)[0x23])      // 0x81767b
-#define g_RightFired (((unsigned char *)g_817658)[0x24])     // 0x81767c
+extern "C++" FFSTATE g_FFState;                              // 0x817658 (farp.cpp)
+#define g_FlareFired (g_FFState.flare)                       // 0x81767a
+#define g_LeftFired (g_FFState.left)                         // 0x81767b
+#define g_RightFired (g_FFState.right)                       // 0x81767c
 
 void HeliGauges(OBJECT *obj);                                // 0x434070 (airweapons.cpp)
 void FPlaceMatrix(FMATRIX *m, PLACE *place);                 // 0x55db60 (fixmath.cpp)
@@ -745,10 +744,10 @@ extern "C++" int g_Snd_OCV_GEARUP;                                 // 0xa02034
 extern "C++" int g_Snd_OCV_GEARDOWN;                               // 0xa02038
 extern "C++" int g_Snd_OCV_BAYOPEN;                                // 0xa02040
 extern "C++" int g_Snd_OCV_BAYCLOSED;                              // 0xa02044
-#define g_GearMove (((unsigned char *)g_817658)[0x28])       // 0x817680: 1 down, -1 up
-#define g_GearDone (((unsigned char *)g_817658)[0x29])       // 0x817681
-#define g_BayMove (((unsigned char *)g_817658)[0x26])        // 0x81767e: 1 open, -1 closed
-#define g_BayDone (((unsigned char *)g_817658)[0x27])        // 0x81767f
+#define g_GearMove (g_FFState.gearmove)                      // 0x817680: 1 down, -1 up
+#define g_GearDone (g_FFState.geardone)                      // 0x817681
+#define g_BayMove (g_FFState.baymove)                        // 0x81767e: 1 open, -1 closed
+#define g_BayDone (g_FFState.baydone)                        // 0x81767f
 
 #define ROTOR_MAX 0x11c71c60                                 // the full speed of the rotor
 
