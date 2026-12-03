@@ -364,6 +364,8 @@ linkage has no unwind state for its own `new` expressions either
 * (P10, U2) A move of a member pointer written `o->a = o->b; o->b = 0; l = o->a;` keeps the copy in its own register in each branch (retail's two blocks, `DrawObject` 0x521d80); `l = o->a = o->b` lets VC6 merge the branches.
 * (P10, U2) Locals that hold the members of `this` (`msh = mesh; if (msh) ...`) keep them in registers over the calls; the members themselves are loaded again (`CModel::~CModel` 0x510c90).
 * (P10, Z7) A local `std::deque` in a function with `/GX` makes VC6 emit the destructor of the deque out of line for the unwind funclet (`jmp ~deque`), with `_Freefront` and `iterator()`; the inline budget of each instantiation decides which of these a function inlines (`CreateModelVB` 0x512c00 inlines `_Freefront`, the other five call it).
+* (P10, W7) Code that retail repeats in full in one function (the allocation loops of the heap of the scars in `BreakGlass` 0x529a00 and `AddScarTriangle` 0x529250, six and three copies) goes over the inline budget as an inline function: the later copies become calls. A macro gives retail's copies.
+* (P10, W7) Character arrays that are initialised where they are declared in one block take slots of their own and are copied just before their use (`InitShaderMaterials` 0x52a9d0); the same arrays in nested blocks share slots, and at the top of the block they are all copied first.
 * (P10, Z7) A variable that is declared in an inner block can share its stack slot with a compiler temporary of the function (the int of a `fild`); declared at the start of the function it takes a slot of its own (`InitLightShaders` 0x50c2b0: `code` in the block of the shader). Local `char ps[] = "..."` arrays with `code = 0;` before each `D3DXAssembleShader` give retail's shader functions (`InitPixelShaders` 0x5334c0 identical).
 * (P13) One 4-byte structure with an inline constructor and no copy
   constructor gives both forms: an explicit `GColor(c)` argument is `mov
@@ -1359,6 +1361,14 @@ make. Remove an item when it is done.
     then their heaps contradict the other rows. `CountScore` (srvgame.cpp)
     reads `g_Stats+0x7c`, and `StreamMusic` (sndbank.c) `g_Fade`, where
     the other rows give another retail address.
+* `DrawTeamLine` (0x51a010, scores.cpp) depends on the NUMBER of names
+  that the translation unit declares before it, not on what they are:
+  with render.h's declarations of the third round, one more or one less
+  declaration (any name, `void QQ(void);`) gives 604 bytes, not 640; two
+  more give 640 again. The register choice of VC6 probably follows the
+  order of a hash table of the symbols. render.h declares two more real
+  functions of scores.cpp for this (`DrawTeamScores`, `DrawMPBriefing`).
+  When a header that scores.cpp includes changes, check it with try.sh.
 * Six MN2 parse messages ("Starting MN2 Parse" and the parse errors) are
   in our image and not in retail (progress/data-known.txt). Find the
   code that uses them; retail probably compiles it out.

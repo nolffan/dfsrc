@@ -8,6 +8,7 @@
 #include <string.h>
 #include "render.h"
 #include "sky.h"
+#include <d3dx8core.h>
 
 // A mark of an object (0x2c bytes).
 struct MARK {
@@ -331,6 +332,133 @@ void UpdateOceanWaves(void)
     ((int (*)(GTexture *, DWORD *))Ghw_SetTextureLod)((GTexture *)g_OceanWaveOwned, g_OceanNormals);
 }
 
+// An 8 x 8 checker of white and black (0x64d250): the sky when its file
+// is not there.
+DWORD g_OceanChecker[64] = {
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0, 0, 0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+    0xffffffff, 0xffffffff, 0, 0, 0xffffffff, 0xffffffff, 0, 0,
+};
+GTexture *g_OceanSkyTex;                                     // 0xd96820
+GMaterial *g_OceanMat38;                                     // 0xd96838
+GMaterial *g_OceanMat44;                                     // 0xd96844
+extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting
+extern GHWCAPS g_GSysCaps;                                   // 0xb80720 (gsys.cpp)
+
+extern "C" {
+int file_ExistsEx(char *name);                               // 0x564200 (nlib.h)
+void *pcx_Load(char *name);                                  // 0x56d4c0 (nlib.h)
+void *fmem_Free(void *p);                                    // 0x563a20 (nlib.h)
+extern unsigned char g_Pal[0x300];                           // 0xf64b40 (nlib.h)
+extern unsigned int g_ImgWidth, g_ImgHeight;                 // 0xf64e40 (nlib.h)
+}
+
+// 0x51e650: the materials of the sea: the two textures of the sky that it
+// reflects (sky1, sky2 from the PCX files of the sky, or a checker), the
+// textures of the waves (w2a, w2b) and, at the detail 3 with pixel
+// shaders, the pixel shader of the waves. near: the loop of the palette
+// and the registers of the zero and of the device.
+void InitOceanMaterials(void)
+{
+    RGBQUAD pal[256];
+    int i;
+    RGBQUAD *q;
+    void *img;
+    DWORD flags;
+
+    g_OceanMat[0] = Ghw_GetMaterial(2);
+    if (g_Detail >= 3 && !g_GSysCaps.pshaders)
+        g_Detail = 2;
+    if (!g_OceanMat[1]) {
+        flags = 0;
+        if (g_Unknown9f20bc > 0)
+            flags = 0x10000;
+        if (g_Detail >= 2)
+            flags |= 1;
+        file_ExistsEx(g_Sky.lodtex);
+        if (file_ExistsEx(g_Sky.lodtex)) {
+            img = pcx_Load(g_Sky.lodtex);
+            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
+                q->rgbRed = g_Pal[i];
+                q->rgbGreen = g_Pal[i + 1];
+                q->rgbBlue = g_Pal[i + 2];
+                q->rgbReserved = 0xff;
+            }
+            g_OceanSkyTex = Ghw_CreatePalettedTexture("sky1", img, pal, g_ImgWidth, g_ImgHeight, 1, flags);
+            fmem_Free(img);
+        } else {
+            g_OceanSkyTex = Ghw_CreateTexture("sky1", g_OceanChecker, 8, 8, 1, flags);
+        }
+        file_ExistsEx(g_Sky.lodtex2);
+        if (file_ExistsEx(g_Sky.lodtex2)) {
+            img = pcx_Load(g_Sky.lodtex2);
+            for (i = 0, q = pal; i < 0x300; i += 3, q++) {
+                q->rgbRed = g_Pal[i];
+                q->rgbGreen = g_Pal[i + 1];
+                q->rgbBlue = g_Pal[i + 2];
+                q->rgbReserved = 0xff;
+            }
+            g_OceanTex[1] = Ghw_CreatePalettedTexture("sky2", img, pal, g_ImgWidth, g_ImgHeight, 0, flags);
+            fmem_Free(img);
+        } else {
+            g_OceanTex[1] = Ghw_CreateTexture("sky2", g_OceanChecker, 8, 8, 0, flags);
+        }
+        g_OceanMat[1] = Ghw_CreateMaterial2(g_OceanTex[1], g_OceanSkyTex, 0x20600, 0);
+    }
+    InitOceanNoise();
+    g_OceanWaveTex = Ghw_CreateTexture("w2a", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
+    g_OceanWaveOwned = (int)Ghw_CreateTexture("w2b", g_OceanBits, 0x80, 0x80, 0, 0x20140000);
+    g_OceanMats[0] = Ghw_NewMaterial(g_OceanWaveTex, 0x621);
+    g_OceanMats[2] = Ghw_CreateMaterial2(g_OceanWaveTex, g_OceanSkyTex, 0x20651, 0);
+    g_OceanMat38 = Ghw_NewMaterial((GTexture *)g_OceanTarget, 0x600);
+    if (g_Detail >= 3) {
+        char ps[] =
+        "\r\n"
+        " ps.1.1\r\n"
+        "\r\n"
+        "\r\n"
+        "  tex\t\t\tt0\r\n"
+        "  texm3x2pad\tt1, t0_bx2\r\n"
+        "  texm3x2tex\tt2, t0_bx2\r\n"
+        "  tex\t\t\tt3\r\n"
+        "\r\n"
+        "  mov\t\tr0, t2\r\n"
+        "  mul_x2\tr0.rgb, r0, v0\r\n"
+        "  mul_x4\tr0.rgb, r0, t3\r\n"
+        "  +mul_x2\tr0.a, t3.a, v0.a\r\n"
+        "\r\n";
+        IDirect3DDevice8 *dev = Ghw_GetDevice();
+        GSTAGEDESC desc;
+        ID3DXBuffer *code;
+
+        memset(&desc, 0, sizeof(desc));
+        desc.color[3] = 1;
+        desc.color[1] = 6;
+        desc.color[2] = 5;
+        g_OceanShader = 0;
+        code = 0;
+        D3DXAssembleShader(ps, sizeof(ps) - 1, 0, 0, &code, 0);
+        dev->CreatePixelShader((DWORD *)code->GetBufferPointer(), &g_OceanShader);
+        code->Release();
+        g_OceanMat3c = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
+                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+        desc.color[3] = 0;
+        desc.color[1] = 2;
+        desc.color[2] = 1;
+        g_OceanMat40 = Ghw_NewStageMaterial4((GTexture *)g_OceanWaveOwned, 0, (int)g_OceanTarget,
+                                             (DWORD)g_OceanWaveTex, &desc, g_OceanShader, 0x20000);
+    } else {
+        g_OceanMat3c = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x102065b, 7);
+        g_OceanMat40 = Ghw_NewMaterial2((GTexture *)g_OceanTarget, g_OceanWaveTex, 0x1020600, 7);
+    }
+    g_OceanMat44 = Ghw_NewMaterial(0, 0x222);
+}
+
 // 0x51ea30: the target of the reflection: 256 or 512 pixels.
 void CreateOceanTarget(void)
 {
@@ -453,6 +581,125 @@ void ClipToMap(float x, float y, float k, float *out)
         out[4] = 0;
 }
 
+// The horizon of the sea on the view (0x28 bytes): a point and the step
+// of the line, a second point, the normal of the line, and 1 when the
+// view is all on one side of it.
+struct SEAHORIZON {
+    float x, y;                                 // +0x00
+    float dx, dy;                               // +0x08
+    float x1, y1;                               // +0x10
+    float nx, ny;                               // +0x18
+    int full;                                   // +0x20
+    int full2;                                  // +0x24
+};
+
+extern "C" {
+void FTransform4(D3DXMATRIX *m, D3DXVECTOR3 *in, D3DXVECTOR4 *out); // 0x55e230 (fixmath.cpp)
+}
+extern D3DXMATRIX g_Unknownb79eb8;                           // 0xb79eb8 (texcache.cpp), the projection
+#define VFM (*(D3DXMATRIX *)(g_Camera + 0xfc))               // 0x715a2c, the view matrix
+#define CAMI(off) (*(int *)(g_Camera + (off)))
+
+// The place on the view of the point a of the world (Direct3D).
+#define SEA_PROJECT(a, sx, sy)                                                     \
+    {                                                                              \
+        D3DXVECTOR3 p_;                                                            \
+        D3DXVECTOR4 r_;                                                            \
+        float w_;                                                                  \
+        p_.x = VFM._21 * (a).y + VFM._31 * (a).z + VFM._11 * (a).x + VFM._41;      \
+        p_.y = VFM._32 * (a).z + VFM._22 * (a).y + VFM._12 * (a).x + VFM._42;      \
+        p_.z = VFM._33 * (a).z + VFM._23 * (a).y + VFM._13 * (a).x + VFM._43;      \
+        FTransform4(&g_Unknownb79eb8, &p_, &r_);                                   \
+        w_ = r_.w + r_.w;                                                          \
+        sx = r_.x / w_ * (float)(CAMI(0x2c) - CAMI(0x24));                         \
+        sy = r_.y / w_ * (float)(CAMI(0x30) - CAMI(0x28));                         \
+    }
+
+extern "C" void SeaHorizon(SEAHORIZON *h, int z);          // 0x51ed30
+
+// 0x51ed30: the horizon of the sea at the height z (16.16) on the view:
+// the points far ahead of the eye at that height.
+// near: the x87 order.
+void SeaHorizon(SEAHORIZON *h, int z)
+{
+    float ex, ey;
+    float fx, fz;
+    float len;
+    D3DXVECTOR3 a, b;
+    float sx, sy;
+    float clip[5];
+    float d, e, f;
+
+    ex = -CAMI(0x08) * (1.0f / 65536.0f);
+    ey = CAMI(0x04) * (1.0f / 65536.0f);
+    fz = VFM._33;
+    fx = VFM._13;
+    len = (float)sqrt(fz * fz + fx * fx);
+    if (len != 0.0f) {
+        len = 1.0f / len;
+        fx = len * fx;
+        fz = len * fz;
+    }
+    a.x = fx * 2000.0f + ex;
+    a.y = z * (1.0f / 65536.0f);
+    a.z = fz * 2000.0f + ey;
+    SEA_PROJECT(a, sx, sy);
+    h->x = CAMI(0x44) + sx;
+    h->y = CAMI(0x48) - sy;
+    b.x = VFM._11 * 1000.0f + a.x;
+    b.y = a.y;
+    b.z = VFM._31 * 1000.0f + a.z;
+    SEA_PROJECT(b, sx, sy);
+    h->dx = CAMI(0x44) + sx - h->x;
+    h->dy = CAMI(0x48) - sy - h->y;
+    if (h->dy == 0.0f)
+        h->dy = 1e-6f;
+    b.x = fx * 1000.0f + ex;
+    b.y = a.y;
+    b.z = fz * 1000.0f + ey;
+    SEA_PROJECT(b, sx, sy);
+    h->x1 = CAMI(0x44) + sx;
+    h->y1 = CAMI(0x48) - sy;
+    h->nx = h->x1 - h->x;
+    h->ny = h->y1 - h->y;
+    len = (float)sqrt(h->ny * h->ny + h->nx * h->nx);
+    if (len != 0.0f) {
+        len = 1.0f / len;
+        h->nx = h->nx * len;
+        h->ny = h->ny * len;
+    } else {
+        h->nx = 0;
+        h->ny = 1.0f;
+    }
+    h->full = 0;
+    if (h->x >= CAMI(0x24) && h->x <= CAMI(0x2c) && h->y >= CAMI(0x28) && h->y <= CAMI(0x30)) {
+        h->full = 1;
+    } else {
+        ClipToMap(h->x, h->y, h->dx / h->dy, clip);
+        h->full = *(int *)&clip[4];
+    }
+    h->full2 = h->full;
+    if (!h->full) {
+        d = -(h->ny * h->y + h->nx * h->x);
+        e = h->ny * h->y1 + h->nx * h->x1 + d;
+        f = CAMI(0x48) * h->ny + CAMI(0x44) * h->nx + d;
+        if (e > 0.0f && f > 0.0f)
+            h->full = 1;
+        else if (e < 0.0f && f < 0.0f)
+            h->full = 1;
+        if (h->full) {
+            if (h->ny > 0.0f)
+                h->y = (float)CAMI(0x28);
+            else
+                h->y = CAMI(0x30) + 1.0f;
+            if (h->nx > 0.0f)
+                h->x = (float)CAMI(0x24);
+            else
+                h->x = CAMI(0x2c) + 1.0f;
+        }
+    }
+}
+
 extern "C" {
 void Unknown4fd330(void);                                    // 0x4fd330 (render1.h)
 void SetUnknownb7a03c(int v);                                // 0x4fd440 (render1.h)
@@ -560,4 +807,181 @@ void DrawOcean(void)
     p.angle.y = g_CamPlace.angle.y;
     p.angle.z = g_CamPlace.angle.z;
     DrawOceanFrom(&p);
+}
+
+#include "player.h"
+#include "terrain.h"
+#include "game.h"
+#include "render1.h"
+extern "C" {
+void SetCamera(void *camera, CAMERA *view);                  // 0x4181a0 (chardefs.cpp)
+void TerrainFn53f720(struct TERRAINVIEW *v);                 // 0x53f720 (polytrn2.cpp)
+void TerrainFn53f790(struct TERRAINVIEW *v);                 // 0x53f790 (polytrn2.cpp)
+void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy); // 0x4fbed0 (texcache.cpp)
+int IsThirdPerson(void);                                     // 0x52ce00 (shaders.cpp)
+int WeaponMode1(void);                                       // 0x488d90 (P5)
+int WeaponMode2(void);                                       // 0x488dc0 (P5)
+int ClampZoom(void);                                         // 0x488260 (waypoint.cpp)
+}
+extern int g_9f371c;                                         // 0x9f371c
+
+// 0x520fd0: draws the reflection of the world from p (mirrored in the sea
+// when p is over it) into the target of the sea: the terrain, the
+// views, the reflection, the darkening of the detail 3 and the rain, and
+// a black frame.
+// near: the registers.
+void DrawOceanFrom(PLACE *p)
+{
+    float fov;
+    int terrain;
+    CAMERA cam;
+    CAMERA cam2;
+    float uv[4];
+    float pos[4];
+    RVERTEX quad[4];
+    struct TERRAINVIEW tv;
+    DWORD c;
+    IDirect3DDevice8 *dev;
+    float fs;
+
+    if (g_Detail < 2 || !g_Sky.water)
+        return;
+    fov = (float)g_Sky.unknown280;
+    if (IsThirdPerson()) {
+        if (WeaponMode1())
+            fov = 1.0f / ClampZoom() * 5242880.0f;
+        if (WeaponMode2())
+            fov = 4194304.0f;
+    }
+    if (g_PlayerState.unknown220)
+        fov = 1310720.0f;
+    terrain = 1;
+    if (g_9f371c & 2)
+        terrain = 0;
+    if (p->pos.z >= g_Sky.water) {
+        cam.pos[0] = p->pos.x;
+        cam.pos[1] = p->pos.y;
+        cam.pos[2] = g_Sky.water * 2 - p->pos.z;
+        cam.yaw = p->angle.x;
+        cam.pitch = -p->angle.y;
+        cam.roll = -p->angle.z;
+        if (g_PlayerState.unknown220) {
+            cam.yaw += g_PlayerState.swayx;
+            cam.pitch -= g_PlayerState.swayy;
+        }
+    } else {
+        cam.pos[0] = p->pos.x;
+        cam.pos[1] = p->pos.y;
+        cam.pos[2] = p->pos.z;
+        cam.yaw = p->angle.x;
+        cam.pitch = p->angle.y;
+        cam.roll = p->angle.z;
+        if (g_PlayerState.unknown220) {
+            cam.yaw += g_PlayerState.swayx;
+            cam.pitch += g_PlayerState.swayy;
+        }
+    }
+    cam.width = g_OceanSize;
+    cam.height = g_OceanSize;
+    cam.left = 0;
+    cam.top = 0;
+    cam.right = g_OceanSize - 1;
+    cam.bottom = g_OceanSize - 1;
+    cam.fov = (int)fov;
+    SetCamera(g_Camera, &cam);
+    if (terrain) {
+        tv.matrix = VFM;
+        tv.eye.x = -CAMI(0x08) * (1.0f / 65536.0f);
+        tv.eye.y = CAMI(0x0c) * (1.0f / 65536.0f);
+        tv.eye.z = CAMI(0x04) * (1.0f / 65536.0f);
+        tv.fov = CAMI(0x3c) * (1.0f / 65536.0f);
+        tv.unknown54 = 1.0f;
+        tv.unknown5c = 0;
+        tv.unknown60 = 0;
+        tv.unknown68 = 0;
+        tv.unknown6c = 4;
+        tv.unknown70 = 0;
+        tv.farclip = (float)(g_Sky.fogdist >> 16);
+        if (g_Sky.water) {
+            tv.unknown64 = 1;
+            *(float *)&tv.unknown50 = g_Sky.water * (1.0f / 65536.0f) - 0.1f;
+        } else {
+            tv.unknown64 = 0;
+        }
+        TerrainFn53f720(&tv);
+        c = g_Sky.fades[4].cur;
+    } else {
+        c = 0;
+    }
+    Ghw_SetClearColor(c);
+    Ghw_SetClearZ(0.999969482421875f);
+    GTarget_Select(g_OceanTarget, c, 0.999969482421875f);
+    if (!Ghw_BeginScene()) {
+        SetViewport3D(CAMI(0x24), CAMI(0x28), CAMI(0x2c) - CAMI(0x24) + 1, CAMI(0x30) - CAMI(0x28) + 1);
+        SetViewMatrixAt(&VFM, CAMI(0x3c) * (1.0f / 65536.0f), 1.0f, 0.75f);
+        Unknown4fd330();
+        Ghw_SetBackColor(c);
+        Ghw_SetBlendMode(0);
+        if (terrain) {
+            DrawLod();
+            TerrainFn53f790(&tv);
+        }
+        cam2 = cam;
+        *(PLACE *)cam2.pos = *p;
+        SetCamera(g_Camera, &cam2);
+        RenderViews(p->pos.z < g_Sky.water);
+        SetCamera(g_Camera, &cam);
+        // DrawReflection (render.cpp) does not use its argument.
+        ((void (*)(int))DrawReflection)(p->pos.z < g_Sky.water);
+        if (g_Detail >= 3) {
+            Unknown4fd330();
+            dev = Ghw_GetDevice();
+            fs = (float)g_OceanSize;
+            quad[0].x = 0;
+            quad[0].y = 0;
+            quad[1].x = fs;
+            quad[1].y = 0;
+            quad[2].x = 0;
+            quad[2].y = fs;
+            quad[3].x = fs;
+            quad[3].y = fs;
+            quad[3].z = quad[2].z = quad[1].z = quad[0].z = 0.5f;
+            quad[3].rhw = quad[2].rhw = quad[1].rhw = quad[0].rhw = 0.5f;
+            quad[0].u0 = 0;
+            quad[0].v0 = 0;
+            quad[1].u0 = 1.0f;
+            quad[1].v0 = 0;
+            quad[2].u0 = 0;
+            quad[2].v0 = 1.0f;
+            quad[3].u0 = 1.0f;
+            quad[3].v0 = 1.0f;
+            quad[1].v1 = quad[1].u1 = 0;
+            quad[0].v1 = quad[0].u1 = 0;
+            quad[3].v1 = quad[3].u1 = 0;
+            quad[2].v1 = quad[2].u1 = 0;
+            Ghw_SelectMaterial(Ghw_GetMaterial(2), 0x300000);
+            dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+            dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+            quad[3].diffuse = quad[2].diffuse = quad[1].diffuse = quad[0].diffuse = 0xff404040;
+            Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)quad, 4);
+            dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        }
+        DrawRain();
+        FlushObjects();
+        LightingOff();
+        uv[0] = 0;
+        uv[1] = 0;
+        uv[2] = 1.0f;
+        uv[3] = 1.0f;
+        pos[0] = 0;
+        pos[1] = 0;
+        pos[2] = pos[3] = (float)g_OceanSize;
+        Ghw_SelectMaterial(g_OceanMat44, 0x700000);
+        Ghw_SetColor(0xff000000);
+        Ghw_SetZ(0.1f);
+        Ghw_DrawRect(uv, pos);
+        Ghw_EndScene();
+    }
+    GTarget_End(g_OceanTarget);
 }

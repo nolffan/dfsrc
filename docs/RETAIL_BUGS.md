@@ -498,6 +498,21 @@ Sources: `src/dfbhd/`.
   32 texels (128 KiB) on the stack that nothing uses. It also does not
   release the buffer of the code of its pixel shader (no
   `code->Release()`, which `InitPixelShaders` 0x5334c0 has).
+* `DrawLightGlares` (0x50f760, `models.cpp`): the four cases of the
+  jitter of the glares have no `break`. Each case falls into the next
+  ones, thus only the frames of case 3 move the point (y - 0x200); the
+  other cases give no move.
+* `scorch.cpp`: the search of a kind of glass or scar in `g_GlassKinds`
+  (0x64da08; `HitGlass` 0x527240, `AddScar` 0x527e10, `BreakGlass`
+  0x529a00) stops at the kind -1, but the table ends with a kind 0. An
+  unknown kind reads past the table into the data after it.
+* `BreakGlass` (0x529a00, `scorch.cpp`) sets `g_ScarObject` to the object
+  before it makes the scars, and sets it to 0 only on success. On each
+  failure it calls `FreeObjectScars`, which returns at once for
+  `g_ScarObject`: the scars that it made are not freed, and the next call
+  of `FreeObjectScars` from the allocator does not free them either.
+* `HitGlass` (0x527240) gets the size of the kind of the glass and does
+  not use it.
 
 * `SetPriorities` (0x4ae850, `serverstat.cpp`): the loop over the players
   in turn does not move to the next player after it marks one. It marks

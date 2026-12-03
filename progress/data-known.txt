@@ -76,7 +76,6 @@ dfbhd.exe	retail	 TimeLeft = %s
 dfbhd.exe	retail	 TimeOfDay = %s
 dfbhd.exe	retail	 Tracers = %s
 dfbhd.exe	retail	 Version = %s
-dfbhd.exe	retail	!Emotes
 dfbhd.exe	retail	!FlagCarrier:
 dfbhd.exe	retail	!Gametype:
 dfbhd.exe	retail	!Max Players:
@@ -201,7 +200,6 @@ dfbhd.exe	retail	BadMove
 dfbhd.exe	retail	BadSSN
 dfbhd.exe	retail	BadType
 dfbhd.exe	retail	Banned Player #%ld "%s".
-dfbhd.exe	retail	Binoculr.tga
 dfbhd.exe	retail	BoxCtr%p
 dfbhd.exe	retail	BoxMG%p
 dfbhd.exe	retail	BoxTexA%p
@@ -268,151 +266,6 @@ dfbhd.exe	retail	EWeap
 dfbhd.exe	retail	Ease In
 dfbhd.exe	retail	Ease Out
 dfbhd.exe	retail	Edit Fade
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldDustExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldFireExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldGlassExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Effect_BldPaperExp
-dfbhd.exe	retail	Emotes
 dfbhd.exe	retail	Ending MN2 Parse\n
 dfbhd.exe	retail	Error while loading mission file!
 dfbhd.exe	retail	Expected ';' got '%c' at line %d\n
@@ -452,80 +305,9 @@ dfbhd.exe	retail	GAMEMUS.BIN
 dfbhd.exe	retail	GAMEMUS.SBF
 dfbhd.exe	retail	GAMETYPE "%s"
 dfbhd.exe	retail	GATEAPI Version 1.0.1
-dfbhd.exe	retail	GLASS
-dfbhd.exe	retail	GLASS
-dfbhd.exe	retail	GLASS
-dfbhd.exe	retail	GLASS01
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS02
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS1
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS2
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS3
-dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS4
-dfbhd.exe	retail	GLASS4
 dfbhd.exe	retail	GPM CtrlReg
 dfbhd.exe	retail	GPM Lightinfo
 dfbhd.exe	retail	GPM RMatrix
-dfbhd.exe	retail	GPM RModel
 dfbhd.exe	retail	GPM RPSVerts
 dfbhd.exe	retail	GPM RVerts
 dfbhd.exe	retail	GPM VStream
@@ -844,10 +626,6 @@ dfbhd.exe	retail	RoundFired: Rejected - Too far, Player:%s
 dfbhd.exe	retail	Rounds Divide Error: %i / %i
 dfbhd.exe	retail	S%ldW%ldH%ld
 dfbhd.exe	retail	S-curve
-dfbhd.exe	retail	SCAR RDATA
-dfbhd.exe	retail	SCAR RFACES
-dfbhd.exe	retail	SCAR RNDR INFO
-dfbhd.exe	retail	SCAR RVERTS
 dfbhd.exe	retail	SELECT_DEVICE
 dfbhd.exe	retail	SLOT=
 dfbhd.exe	retail	SMIRK
@@ -965,23 +743,15 @@ dfbhd.exe	retail	STROVER22
 dfbhd.exe	retail	STROVER23
 dfbhd.exe	retail	STROVER24
 dfbhd.exe	retail	STROVER25
-dfbhd.exe	retail	STROVER54
-dfbhd.exe	retail	STROVER59
-dfbhd.exe	retail	STROVER6
 dfbhd.exe	retail	STROVER60
-dfbhd.exe	retail	STROVER63
 dfbhd.exe	retail	STROVER67
 dfbhd.exe	retail	STROVER68
 dfbhd.exe	retail	STROVER69
-dfbhd.exe	retail	STROVER7
 dfbhd.exe	retail	STROVER70
 dfbhd.exe	retail	STROVER71
 dfbhd.exe	retail	STROVER72
-dfbhd.exe	retail	STROVER_ARMORY_INFO
-dfbhd.exe	retail	STROVER_ARMORY_NOKEY
 dfbhd.exe	retail	STROVER_CALLMEDIC
 dfbhd.exe	retail	STROVER_CALLMEDIC_NOKEY
-dfbhd.exe	retail	STROVER_EMOTES
 dfbhd.exe	retail	STROVER_ENDGAMECOND_TITLEWIN
 dfbhd.exe	retail	STROVER_FLAGCARRIER
 dfbhd.exe	retail	STROVER_GAMETYPE
@@ -1156,7 +926,6 @@ dfbhd.exe	retail	ai_function
 dfbhd.exe	retail	ai_launch
 dfbhd.exe	retail	ai_launcheffect
 dfbhd.exe	retail	aim_skill
-dfbhd.exe	retail	airtowr1
 dfbhd.exe	retail	alert
 dfbhd.exe	retail	allammo
 dfbhd.exe	retail	alphafadetime
@@ -1174,27 +943,6 @@ dfbhd.exe	retail	anim_def
 dfbhd.exe	retail	animcal
 dfbhd.exe	retail	arm_age
 dfbhd.exe	retail	armor
-dfbhd.exe	retail	atrm1a
-dfbhd.exe	retail	atrm1a
-dfbhd.exe	retail	atrm1a
-dfbhd.exe	retail	atrm1a
-dfbhd.exe	retail	atrm1b
-dfbhd.exe	retail	atrm1b
-dfbhd.exe	retail	atrm1b
-dfbhd.exe	retail	atrm1b
-dfbhd.exe	retail	atrm1c
-dfbhd.exe	retail	atrm1c
-dfbhd.exe	retail	atrm1c
-dfbhd.exe	retail	atrm1c
-dfbhd.exe	retail	atrm2a
-dfbhd.exe	retail	atrm2a
-dfbhd.exe	retail	atrm2a
-dfbhd.exe	retail	atrm2b
-dfbhd.exe	retail	atrm2b
-dfbhd.exe	retail	atrm2b
-dfbhd.exe	retail	atrm2c
-dfbhd.exe	retail	atrm2c
-dfbhd.exe	retail	atrm2c
 dfbhd.exe	retail	attachtextid
 dfbhd.exe	retail	attack_anim
 dfbhd.exe	retail	attrib:
@@ -1238,10 +986,6 @@ dfbhd.exe	retail	could not find file
 dfbhd.exe	retail	couldn't find ammodef frndlyTrcrID
 dfbhd.exe	retail	couldn't find ammodef type_id
 dfbhd.exe	retail	crosshair
-dfbhd.exe	retail	ctrblda
-dfbhd.exe	retail	ctrblda
-dfbhd.exe	retail	ctrbldb
-dfbhd.exe	retail	ctrbldb
 dfbhd.exe	retail	deathfx
 dfbhd.exe	retail	deathtime
 dfbhd.exe	retail	debris_scale
@@ -1262,15 +1006,6 @@ dfbhd.exe	retail	effects_table
 dfbhd.exe	retail	error
 dfbhd.exe	retail	error_hip
 dfbhd.exe	retail	error_up
-dfbhd.exe	retail	eurhr1
-dfbhd.exe	retail	eurhr1b
-dfbhd.exe	retail	eurhr1c
-dfbhd.exe	retail	eurhr2
-dfbhd.exe	retail	eurhr2a
-dfbhd.exe	retail	eurhr2b
-dfbhd.exe	retail	eurhr3
-dfbhd.exe	retail	eurhr3b
-dfbhd.exe	retail	eurhr3c
 dfbhd.exe	retail	experience points: #%ld
 dfbhd.exe	retail	false
 dfbhd.exe	retail	fgrenade
@@ -1340,7 +1075,6 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
 dfbhd.exe	retail	import KERNEL32.dll GetSystemInfo
-dfbhd.exe	retail	import KERNEL32.dll OutputDebugStringA
 dfbhd.exe	retail	import USER32.dll CheckRadioButton
 dfbhd.exe	retail	import USER32.dll DialogBoxParamA
 dfbhd.exe	retail	import USER32.dll EndDialog
@@ -1479,12 +1213,6 @@ dfbhd.exe	retail	rank out of range, reset to zero
 dfbhd.exe	retail	rank: "%s"
 dfbhd.exe	retail	react_time
 dfbhd.exe	retail	redefining the effect
-dfbhd.exe	retail	render_TOC() : too many planes generated!\n
-dfbhd.exe	retail	render_VPT() : too many global frustum planes generated! [%ld]\n
-dfbhd.exe	retail	render_VPT() : too many global frustums generated! [%ld]\n
-dfbhd.exe	retail	render_VPT() : too many global viewthru planes generated! [%ld]\n
-dfbhd.exe	retail	render_VPT() : too many global viewthrus generated! [%ld]\n
-dfbhd.exe	retail	render_VPT() : too many planes generated!\n
 dfbhd.exe	retail	render_function
 dfbhd.exe	retail	renderfov
 dfbhd.exe	retail	respawn
@@ -1611,3 +1339,6 @@ dfbhd.exe	retail	water_opacity
 dfbhd.exe	retail	water_rgb
 dfbhd.exe	retail	weapon didn't have an end
 dfbhd.exe	retail	wrong number of columns
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	mdnl`<H

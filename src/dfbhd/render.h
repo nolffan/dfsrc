@@ -74,6 +74,7 @@ int EnableFoundLights(void);                                 // 0x50d6c0
 void SetLightsOff(int off);                                  // 0x50dd90
 void EnableLight(int id);                                    // 0x50dda0
 void SetLightColor(int color);                               // 0x50ddd0
+void DrawLightHalos(int masked);                             // 0x50de30
 
 // Of other packages (P9, P11): the colour of a flickering light, and a
 // position in the coordinates of Direct3D.
@@ -235,6 +236,7 @@ public:
     void SetAnim(int a, int b, int c, int d, int e, int arg, int id); // 0x511eb0
     GPMMESH *ReadMesh();                                        // 0x514d70
     struct GPMOCC *ReadOccluders();                             // 0x514fb0
+    GPMOBJ *ReadObject();                                       // 0x5157f0
     void GetIndices(unsigned short *out, int *count);           // 0x515e30
 };
 
@@ -383,7 +385,8 @@ void SetModelDrawn(CModel *m);                               // 0x518b50
 
 void PrintVBStats(void);                                     // 0x512b00
 void FreeModelLists(void);                                   // 0x514c80
-void DrawModelEx(int a, int b, int c, int d, int e, int f, int g); // 0x515280
+void PortalPlanes(struct GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
+                  D3DXVECTOR4 *front, int *nfront);           // 0x515280
 void MakeStageDesc(struct GPMSTAGEDESC *d, struct GPMSURFDESC *s); // 0x517c60
 void RestoreModelShaders(void);                              // 0x517d20
 void FreeModelBuffers(void);                                 // 0x518080
@@ -397,6 +400,7 @@ void DrawRain(void);                                         // 0x50ea20
 int SunOnWater(int depth, VECTOR *out);                      // 0x50edd0
 void DrawSnow(void);                                         // 0x50f190
 void DrawSunGlare(void);                                     // 0x50f490
+void DrawLightGlares(OBJECT *obj, CModel *model);            // 0x50f760
 CModel *LoadGpmModel(char *name, int *size);                 // 0x5187a0 (gpm.cpp)
 
 // scores.cpp
@@ -422,6 +426,9 @@ void ShowObjective(int i, int win, int show);                // 0x51c6d0
 void DrawDirectives(struct VIEWPORT *view);                  // 0x51c7b0
 void ToggleMarks(void);                                      // 0x51d360
 void ScrollScores(int n);                                    // 0x51dc30
+void DrawGameOverlays(struct VIEWPORT *view);                // 0x51cc20
+void DrawTeamScores(void);                                   // 0x51a530
+void DrawMPBriefing(void);                                   // 0x51b5b0
 void DrawZoneMeter(struct VIEWPORT *view, int x, int y);     // 0x51dc70
 void GetScoreTab(int i, int *a, int *b);                     // 0x51de20
 void FreeScoreIcons(void);                                   // 0x51de40
@@ -431,6 +438,7 @@ void DrawMarks(int a, int b, int c, int d, int e, int f);    // 0x51dea0
 void UpdateMarks(int dt);                                    // 0x51e030
 void ClearMarks(void);                                       // 0x51e070
 void CreateOceanTarget(void);                                // 0x51ea30
+void InitOceanMaterials(void);                               // 0x51e650
 void FreeOceanTarget(void);                                  // 0x51eb60
 void FreeOceanMaterials(void);                               // 0x51ea70
 void FreeOceanVB(void);                                      // 0x51eb80
@@ -478,15 +486,20 @@ void ResetScorch(void);                                      // 0x527190
 void DiscardScorchBuffers(void);                             // 0x5271d0
 float NormalizeVec(D3DXVECTOR3 *out, D3DXVECTOR3 *v);        // 0x5271f0
 int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind); // 0x527240
+void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name); // 0x527850
 void AddScar(OBJECT *obj, int part, int x, int y, int z, int a, int b); // 0x527e10
 void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind); // 0x5283d0
+void DrawVisibleScars(void);                                 // 0x528660
 int RemoveObjectScars(OBJECT *obj);                          // 0x528be0
 void FreeObjectScars(OBJECT *obj);                           // 0x528e50
+int BreakGlass(OBJECT *obj, int part, int x, int y, int z, int kind, int a); // 0x529a00
+void DrawObjectScars(OBJECT *obj, int lod);                  // 0x52a510
 
 // shaders.cpp
 int GetShaderVersion(void);                                  // 0x52a900
 void InitShaderCaps(void);                                   // 0x52a910
 void FreeShaderTargets(void);                                // 0x52a970
+void InitShaderMaterials(void);                              // 0x52a9d0
 void FreeShaderMaterials(void);                              // 0x52aef0
 void DrawCameraView(void);                                   // 0x52b0d0
 void DrawSightView(PLACE *p, int a, int b);                  // 0x52b160

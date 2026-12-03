@@ -407,6 +407,8 @@ void DrawMissionScore(VIEWPORT *view)
     sprintf(text, "%d", c);
 }
 
+// DrawGameOverlays (0x51cc20) calls it.
+#pragma auto_inline(off)
 // 0x519940: the bar of the time that is left, and its title.
 void DrawTimeBar(VIEWPORT *view, int x, int y)
 {
@@ -430,6 +432,7 @@ void DrawTimeBar(VIEWPORT *view, int x, int y)
     }
     DrawTextAt2(&g_GameFonts[1], x, y + 15, MenuText("Overlays", "STROVER91"), color, 1);
 }
+#pragma auto_inline(on)
 
 // 0x519a40
 void StartScores(void)
@@ -1148,6 +1151,8 @@ void ShowObjective(int i, int win, int show)
         ShowText(text, -1, 0x3a2);
 }
 
+// DrawGameOverlays (0x51cc20) calls it.
+#pragma auto_inline(off)
 // 0x51c7b0: the box of the directives of the mission.
 void DrawDirectives(VIEWPORT *view)
 {
@@ -1165,6 +1170,7 @@ void DrawDirectives(VIEWPORT *view)
         g_DirectiveTime = strlen(g_Directive) * 4;
     }
 }
+#pragma auto_inline(on)
 
 // 0x51c8a0: the box of the objectives of the mission at x, y: a box for
 // each objective that is shown, with a red cross when it is done.
@@ -1234,6 +1240,213 @@ void DrawObjectives(VIEWPORT *view, int x, int y)
             DrawViewTextA(view, x + 0x18, y - 2, 0, text, &g_GameFonts[2],
                           (bit ? 0x808080 : 0xffffff) + (g_Unknown9f36d0 << 24), 0);
             y += *h;
+        }
+    }
+}
+
+// A command of the keys (pilot.h's KEYCMD, 0x64 bytes): +0x10 and +0x12
+// are its two keys.
+struct KEYCMDENTRY {
+    char unknown00[0x10];
+    short key;                                  // +0x10
+    short key2;                                 // +0x12
+    char unknown14[0x64 - 0x14];
+};
+extern "C" {
+extern KEYCMDENTRY g_KeyCmdDefs[768];                        // 0x627bf0 (pilot.cpp)
+void KeyCmdName(KEYCMDENTRY *cmd, char *out);                // 0x45c2b0 (pilot.h)
+int GetPing16(void);                                         // 0x425850 (clientovr.cpp)
+int GetState4(void);                                         // 0x425830 (clientovr.cpp)
+extern "C++" int Unknown4e9330(void);                                     // 0x4e9330 (mnupost.cpp)
+void DrawOverlay(int unknown);                               // 0x425380 (clientovr.cpp)
+void DrawHelp(void);                                         // 0x45e4c0
+void TextSize(char *text, GAMEFONT *font, int *width, int *height); // 0x4f70e0
+void ViewPointInv(struct VIEWPORT *view, int *x, int *y);    // 0x52cf20 (vshaders.cpp)
+void DoCommand(int cmd, int a, int b, int c, int flag);      // 0x460550 (overlay.cpp)
+int Asking(void);                                            // 0x462820 (pilot.cpp)
+void DrawViewText(struct VIEWPORT *view, int x, int y, int a, char *text, struct GAMEFONT *font, int color,
+                  int align);                                // 0x52dd90 (vshaders.cpp)
+void DrawMPBriefing(void);                                   // 0x51b5b0
+}
+extern int g_9f3710;                                         // 0x9f3710
+extern int g_9f36f4;                                         // 0x9f36f4
+extern int g_9f36f8;                                         // 0x9f36f8
+extern int g_FlagColor;                                      // 0x9f368c
+extern int g_Unknown9f36a4;                                  // 0x9f36a4
+extern int g_Unknown9f36b0;                                  // 0x9f36b0
+extern int g_Unknown9f36d4;                                  // 0x9f36d4
+extern int g_SessionLost;                                    // 0x9f369c
+extern int g_ReportColor2;                                   // 0x9f3674
+extern int g_879b4c;                                         // 0x879b4c, the line of the question
+#define g_Unknown7c72bc (*(int *)((char *)&g_Clock + 0x04))  // 0x7c72bc
+
+// 0x51cc20: the overlays of the game over the view: the time bar, the
+// zone meter, the ping, the time of the round, the armory, the scores,
+// the briefing, the objectives, the help, the message of the centre, the
+// quit box, the scores of the end, the chat, the emotes, the lost session,
+// the pause and the question.
+// near: the registers.
+void DrawGameOverlays(VIEWPORT *view)
+{
+    char hdr[0x428];
+    char tline[0x40];
+    char name[0x20];
+    int t;
+    int color;
+    int h;
+    int i, n, y;
+    char *ans;
+    int len;
+
+    if (!g_9f3710)
+        DrawTimeBar(view, 0x200, g_9f36f4 + 0x50);
+    DrawZoneMeter(view, 0x26e, 0x294);
+    y = g_9f36f4 + 0x46;
+    if (g_Multiplayer && !g_Replay && !g_9f3710) {
+        char line[0x40];
+
+        t = GetPing16();
+        if (t > 2) {
+            sprintf(line, "%s (%i)", MenuText("Overlays", "STROVER54"), t);
+            DrawTextAt3(&g_GameFonts[1], 1000, y, line, -1, 1);
+        }
+    }
+    color = g_TextColor;
+    t = GetState4();
+    if (t) {
+        DrawTextBox3(&g_Viewport, 0x106, 0xf, 0x2fa, 0x5f, 0, 0xff);
+        sprintf(tline, "%s %i:%02i", MenuText("Overlays", "STROVER59"), t / 60, t % 60);
+        DrawTextAt2(&g_GameFonts[2], 0x200, 0x1c, tline, color, 1);
+        DrawTextAt2(&g_GameFonts[2], 0x200, 0x37, MenuText("Overlays", "STROVER63"), color, 1);
+    }
+    if (((g_PlayerState.player->flags & 0x1000000) || GetState4()) && !Unknown4e9330()) {
+        char line[0x40];
+        char armory[0x100];
+
+        if (!g_KeyCmdDefs[217].key && !g_KeyCmdDefs[217].key2) {
+            DrawViewText(view, 0x200, 0x118, 0, MenuText("Overlays", "STROVER_ARMORY_NOKEY"), &g_GameFonts[2],
+                         g_FlagColor, 2);
+        } else {
+            KeyCmdName(&g_KeyCmdDefs[217], line);
+            sprintf(armory, MenuText("Overlays", "STROVER_ARMORY_INFO"), line);
+            DrawViewText(view, 0x200, 0x118, 0, armory, &g_GameFonts[2], g_FlagColor, 2);
+        }
+    }
+    if (!(g_PlayerState.player->flags & 4))
+        DrawOverlay((int)view);
+    if (g_Unknown9f36cc) {
+        if (g_Multiplayer)
+            DrawMPBriefing();
+        else
+            DrawBriefing();
+    }
+    if (g_Unknown9f36d0)
+        DrawObjectives(view, 8, g_ViewTop + 0xa0);
+    DrawHelp();
+    if (g_unkd0c0f8) {
+        t = g_Frame - g_unkd0c0f8;
+        if (t <= 0x136) {
+            int w;
+
+            TextSize(g_unkd0c240, &g_GameFonts[1], &w, &h);
+            ViewPointInv(view, &w, &h);
+            w = w / 2 + 0x60;
+            DrawTextBox3(view, 0x200 - w, 0x30, w + 0x200, h + 0x70, 0, 0xff);
+            DrawTextAt2(&g_GameFonts[1], 0x200, 0x4c, g_unkd0c240, -1, 1);
+        } else if (t > 0x174) {
+            g_unkd0c0f8 = 0;
+        }
+        if (g_unkd0cec4)
+            g_unkd0cec4 = g_Frame;
+    } else if (g_unkd0cec4) {
+        DrawDirectives(&g_Viewport);
+    }
+    if (g_Unknown9f36a4) {
+        int c = g_ChatColor;
+
+        DrawTextBox3(view, 0x118, 0x154, 0x2e8, 0x1ac, 0, 0xff);
+        if (g_Multiplayer) {
+            if (g_Replay)
+                DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITSERVER"), c, 1);
+            else
+                DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER_QUITCLIENT"), c, 1);
+        } else {
+            DrawTextAt2(&g_GameFonts[3], 0x200, 0x16c, MenuText("Overlays", "STROVER5"), c, 1);
+        }
+        if (!g_Multiplayer) {
+            n = 0;
+            for (i = 1; i <= g_SaveCount.max; i++) {
+                SaveFileName(g_9f25a4, g_9f1f62, i, name);
+                if (Unknown43c150(name, hdr))
+                    n++;
+            }
+            if (n)
+                DrawSlots(view, 1);
+        }
+    }
+    if (g_9f3710) {
+        ((void (*)(VIEWPORT *))StartScores)(view);
+    } else {
+        if (g_Unknown9f36b0)
+            DrawMissionScore(view);
+        if (g_Unknown9f36c4)
+            DrawChatBox(view);
+        if (g_Unknown9f36d4) {
+            char section[0x20];
+            char emote[0x100];
+            int c = g_TextColor;
+
+            DrawTextBox3(view, 0x80, 0xb4, 0x380, 0x226, MenuTextDefault("Overlays", "STROVER_EMOTES", "!Emotes"), 0xff);
+            strcpy(section, "Emotes");
+            for (i = 1, y = 0xeb; y < 0x1f9; y += 0x1e, i++) {
+                sprintf(name, "EMO%i", i);
+                sprintf(emote, "%i - %s", i, MenuText(section, name));
+                DrawTextAt(&g_GameFonts[1], 0xc8, y, emote, c, 1);
+            }
+        }
+    }
+    if (g_SessionLost) {
+        if (g_9f3710) {
+            DoCommand(3, 0, 0, 0, 0);
+        } else {
+            int c = g_ReportColor2;
+
+            DrawTextBox3(view, 0x136, 0xc8, 0x2ca, 0x12c, 0, 0xff);
+            DrawTextAt2(&g_GameFonts[2], 0x200, 0xf0, MenuText("Overlays", "STROVER6"), c, 1);
+        }
+    }
+    if (g_Unknown7c72bc) {
+        int c = g_ChatColor;
+
+        DrawTextBox3(view, 0x136, 0x140, 0x2ca, 0x1c0, 0, 0xff);
+        DrawViewText(view, 0x200, 0x16c, 0, MenuText("Overlays", "STROVER7"), &g_GameFonts[3], c, 2);
+    }
+    if (Asking()) {
+        if (Asking() != 3) {
+            int c;
+
+            y = g_9f36f8 - 0xa0;
+            c = g_TextColor;
+            DrawTextBox3(view, 0x32, y, 0x3ce, y + 0x40, AskTitle(), 0xff);
+            ans = AskAnswer();
+            len = strlen(ans);
+            if (g_Time7c72c8 & 0x30) {
+                ans[len] = '_';
+                ans[len + 1] = 0;
+            }
+            DrawTextAt(&g_GameFonts[1], 0x52, y + 0x18, ans, c, 0x101);
+            ans[len] = 0;
+        } else {
+            int k = g_879b4c;
+
+            ans = AskAnswer();
+            len = strlen(ans);
+            if (g_Time7c72c8 & 0x30) {
+                ans[len] = '_';
+                ans[len + 1] = 0;
+            }
+            DrawTextAt(&g_GameFonts[2], 0xe6, k * 30 + 0x50, ans, -1, 1);
+            ans[len] = 0;
         }
     }
 }

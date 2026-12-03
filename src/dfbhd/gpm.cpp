@@ -1238,6 +1238,333 @@ GPMOCC *CModel::ReadOccluders()
     return occ;
 }
 
+// A part of kind 2, 3 or 5 of a model (a portal or an occluder, 0x3c
+// bytes; render.cpp's RPORTAL).
+struct GPMPORTALFACE {
+    unsigned char v;                            // +0x00, the first vertex
+    unsigned char unknown01[2];
+    unsigned char plane;                        // +0x03
+    unsigned short edges[3];                    // +0x04: two vertices, bit 15 the direction
+    short unknown0a;
+};
+
+struct GPMPORTAL {
+    char unknown00[0x18];
+    D3DXVECTOR3 *verts;                         // +0x18
+    int unknown1c;
+    D3DXVECTOR4 *planes;                        // +0x20
+    int nfaces;                                 // +0x24
+    GPMPORTALFACE *faces;                       // +0x28
+};
+
+// v moved by the matrix m.
+#define GPM_POINT(r, m, v)                                                         \
+    {                                                                              \
+        (r).x = (m)->_21 * (v).y + (m)->_11 * (v).x + (m)->_31 * (v).z + (m)->_41; \
+        (r).y = (m)->_22 * (v).y + (m)->_12 * (v).x + (m)->_32 * (v).z + (m)->_42; \
+        (r).z = (m)->_13 * (v).x + (m)->_33 * (v).z + (m)->_23 * (v).y + (m)->_43; \
+    }
+
+// n turned by the matrix m.
+#define GPM_DIR(r, m, n)                                                           \
+    {                                                                              \
+        (r).x = (m)->_31 * (n).z + (m)->_11 * (n).x + (m)->_21 * (n).y;            \
+        (r).y = (m)->_32 * (n).z + (m)->_22 * (n).y + (m)->_12 * (n).x;            \
+        (r).z = (m)->_13 * (n).x + (m)->_33 * (n).z + (m)->_23 * (n).y;            \
+    }
+
+// 0x515280: the planes of the part (a portal) of a model at m, seen from
+// eye: back (nback) are the planes through the eye and each edge of the
+// outline of the faces that face away from the eye; front (nfront) are
+// the planes of the faces that face the eye, one for each plane.
+// near: the x87 order.
+void PortalPlanes(GPMPORTAL *part, D3DXMATRIX *m, D3DXVECTOR3 *eye, D3DXVECTOR4 *back, int *nback,
+                  D3DXVECTOR4 *front, int *nfront)
+{
+    unsigned short fronts[0x80];
+    unsigned short edges[0x80];
+    GPMPORTALFACE *f;
+    int nf;
+    int ne;
+    int k, c, q;
+    unsigned short e;
+    unsigned short code;
+    D3DXVECTOR3 p, n, a, b, u, w, nrm;
+    float len;
+
+    nf = 0;
+    ne = 0;
+    for (k = 0, f = part->faces; k < part->nfaces; k++, f++) {
+        GPM_POINT(p, m, part->verts[f->v]);
+        GPM_DIR(n, m, part->planes[f->plane]);
+        if ((p.x - eye->x) * n.x + (p.y - eye->y) * n.y + (p.z - eye->z) * n.z <= 0.0f) {
+            for (c = 0; c < 3; c++) {
+                e = f->edges[c];
+                for (q = 0; q < ne; q++) {
+                    if (!((edges[q] ^ e) & 0x7fff)) {
+                        edges[q--] = edges[--ne];
+                        break;
+                    }
+                }
+                if (q >= ne)
+                    edges[ne++] = e;
+            }
+        } else {
+            code = (f->v << 8) + f->plane;
+            for (q = 0; q < nf; q++) {
+                if ((unsigned char)code == (unsigned char)fronts[q])
+                    break;
+            }
+            if (q >= nf)
+                fronts[nf++] = code;
+        }
+    }
+    for (k = 0; k < ne; k++, back++) {
+        e = edges[k];
+        GPM_POINT(a, m, part->verts[e & 0xff]);
+        GPM_POINT(b, m, part->verts[(e >> 8) & 0x7f]);
+        u.x = b.x - a.x;
+        u.y = b.y - a.y;
+        u.z = b.z - a.z;
+        w.x = eye->x - a.x;
+        w.y = eye->y - a.y;
+        w.z = eye->z - a.z;
+        if (e & 0x8000)
+            D3DXVec3Cross(&nrm, &u, &w);
+        else
+            D3DXVec3Cross(&nrm, &w, &u);
+        len = D3DXVec3Length(&nrm);
+        if (len != 0.0f) {
+            len = 1.0f / len;
+            nrm.x = len * nrm.x;
+            nrm.y = len * nrm.y;
+            nrm.z = len * nrm.z;
+        } else {
+            nrm.x = nrm.y = nrm.z = 0.0f;
+        }
+        back->x = nrm.x;
+        back->y = nrm.y;
+        back->z = nrm.z;
+        back->w = -(nrm.z * a.z + nrm.y * a.y + nrm.x * a.x);
+    }
+    *nback = ne;
+    for (k = 0; k < nf; k++, front++) {
+        code = fronts[k];
+        GPM_DIR(n, m, part->planes[code & 0xff]);
+        GPM_POINT(p, m, part->verts[code >> 8]);
+        front->x = n.x;
+        front->y = n.y;
+        front->z = n.z;
+        front->w = -(n.z * p.z + n.y * p.y + n.x * p.x);
+    }
+    *nfront = nf;
+}
+
+#define I32(p, off) (*(int *)((char *)(p) + (off)))
+#define U16(p, off) (*(unsigned short *)((char *)(p) + (off)))
+#define U8(p, off) (*(unsigned char *)((char *)(p) + (off)))
+#define PTR(p, off) (*(char **)((char *)(p) + (off)))
+
+// 0x5157f0: reads an object (a level of detail) of the model from the open
+// file: its header and its data (the sum of its bytes into id[3]); sets
+// the lists in the data, the surfaces of the records and the counts of
+// the indices.
+// near: the registers.
+GPMOBJ *CModel::ReadObject()
+{
+    GPMOBJ *o;
+    char *q;
+    char *r;
+    char *rl;
+    char *ent;
+    char *g;
+    char *d;
+    char *t;
+    unsigned char *p;
+    int i, j, k, n;
+    int total;
+    int idx;
+
+    o = (GPMOBJ *)operator new(0x88);
+    file_ReadEx(o, 0x88);
+    o->data = fmem_AllocAlign(I32(o, 0), 16, 0, "GPM RModel", 0xaaaa);
+    if (!o->data)
+        return 0;
+    file_ReadEx(o->data, I32(o, 0));
+    n = 0;
+    p = (unsigned char *)o->data;
+    for (i = I32(o, 0); i > 0; i--)
+        n += *p++;
+    id[3] = n;
+    q = (char *)o->data;
+    PTR(o, 0x1c) = q;
+    q += I32(o, 0x18) * 12;
+    o->groups = q;
+    if (o->flags & 1) {
+        if (unknownfc == 3) {
+            rl = q + o->numgroups * 0x48;
+            o->reclist = (GPMRECLIST **)rl;
+            ent = rl + 0x1c;
+            r = ent + I32(rl, 4) * 0x20;
+            PTR(rl, 0) = ent;
+            for (i = 0; i < I32(rl, 4); i++, ent += 0x20) {
+                PTR(ent, 0) = r;
+                for (k = I32(ent, 4); k > 0; k--)
+                    r += 0x30 + U16(r, 8) * 2;
+                PTR(ent, 8) = r;
+                for (k = I32(ent, 0xc); k > 0; k--)
+                    r += 0x30 + U16(r, 8) * 2;
+            }
+        } else {
+            rl = q + o->numgroups * 0x48;
+            o->reclist = (GPMRECLIST **)rl;
+            ent = rl + 0x1c;
+            r = ent + I32(rl, 4) * 0x20;
+            PTR(rl, 0) = ent;
+            for (i = 0; i < I32(rl, 4); i++, ent += 0x20) {
+                U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                I32(r, 0x14)++;
+                U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                U8(r, 0x2f) = 2;
+                PTR(ent, 0) = r;
+                for (k = 0; k < I32(ent, 4); k++) {
+                    U8(r, 0x5f + U16(r, 8) * 2) = 2;
+                    r += 0x30 + U16(r, 8) * 2;
+                    U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                    U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                    I32(r, 0x14)++;
+                }
+                PTR(ent, 8) = r;
+                for (k = 0; k < I32(ent, 0xc); k++) {
+                    U8(r, 0x5f + U16(r, 8) * 2) = 2;
+                    r += 0x30 + U16(r, 8) * 2;
+                    U8(r, 0x18) = (unsigned char)I32(r, 0x18);
+                    U8(r, 0x19) = (unsigned char)I32(r, 0x1c);
+                    I32(r, 0x14)++;
+                }
+            }
+        }
+    } else {
+        r = q + o->numgroups * 0x48;
+        for (i = 0, g = q; i < o->numgroups; i++, g += 0x48) {
+            PTR(g, 0) = r;
+            r += I32(g, 4) * 0x20;
+        }
+        for (i = 0, g = q; i < o->numgroups; i++, g += 0x48) {
+            for (j = 0; j < I32(g, 4); j++) {
+                ent = PTR(g, 0) + j * 0x20;
+                PTR(ent, 0) = r;
+                for (k = I32(ent, 4); k > 0; k--)
+                    r += 0x28 + U16(r, 8) * 2;
+                PTR(ent, 8) = r;
+                for (k = I32(ent, 0xc); k > 0; k--)
+                    r += 0x28 + U16(r, 8) * 2;
+            }
+        }
+    }
+    o->descs = r;
+    r += o->numdescs * 0x98;
+    if (o->flags & 2) {
+        PTR(o, 0x58) = r;
+        r += o->numgroups * 0x5c;
+    } else {
+        PTR(o, 0x58) = 0;
+    }
+    if (o->numrecs) {
+        o->recs = r;
+        for (k = o->numrecs; k > 0; k--)
+            r += 0x58 + U16(r, 0x38) * 2;
+    } else {
+        o->recs = 0;
+    }
+    if (o->numsurf)
+        o->surf = (GPMSURF *)r;
+    else
+        o->surf = 0;
+    if (o->flags & 1) {
+        rl = (char *)o->reclist;
+        for (i = 0; i < I32(rl, 4); i++) {
+            ent = PTR(rl, 0) + i * 0x20;
+            r = PTR(ent, 0);
+            total = I32(ent, 4) + I32(ent, 0xc);
+            for (k = 0; k < total; k++) {
+                PTR(r, 0) = o->descs + I32(r, 0) * 0x98;
+                I32(r, 4) = numindices;
+                numindices += U16(r, 8);
+                if (g_VBSize <= I32(r, 0x14))
+                    g_VBSize = I32(r, 0x14);
+                if (g_IBSize <= U16(r, 8))
+                    g_IBSize = U16(r, 8);
+                r += 0x30 + U16(r, 8) * 2;
+            }
+        }
+    } else {
+        for (i = 0, g = o->groups; i < o->numgroups; i++, g += 0x48) {
+            for (j = 0; j < I32(g, 4); j++) {
+                ent = PTR(g, 0) + j * 0x20;
+                r = PTR(ent, 0);
+                for (k = 0; k < I32(ent, 4) + I32(ent, 0xc); k++) {
+                    PTR(r, 0) = o->descs + I32(r, 0) * 0x98;
+                    I32(r, 4) = numindices;
+                    numindices += U16(r, 8);
+                    r += 0x28 + U16(r, 8) * 2;
+                }
+            }
+        }
+    }
+    if (o->recs) {
+        r = o->recs;
+        for (k = 0; k < o->numrecs; k++) {
+            PTR(r, 0x30) = o->descs + I32(r, 0x30) * 0x98;
+            I32(r, 0x34) = numindices;
+            numindices += U16(r, 0x38);
+            r += 0x58 + U16(r, 0x38) * 2;
+        }
+    }
+    if (o->surf) {
+        for (k = 0; k < o->numsurf; k++)
+            o->surf[k].texinfo = o->descs + (int)o->surf[k].texinfo * 0x98;
+    }
+    for (i = 0; i < o->numdescs; i++) {
+        d = o->descs + i * 0x98;
+        if (U8(d, 0x10) & 0x10)
+            *(short *)(d + 0x14) = (short)(*(short *)(d + 0x14) * 0.62);
+        if (U8(d, 0x38) == 2)
+            idx = *(signed char *)(d + g_d06284 + 0x28);
+        else if (U8(d, 0x39) == 2)
+            idx = *(signed char *)(d + 0x2b);
+        else
+            idx = -1;
+        t = d + g_d06284 * 3 + 0x1f;
+        I32(d, 0x18) = (U8(t, 0) << 8 | U8(t, 1)) << 8 | U8(t, 2);
+        if (idx >= 0) {
+            t = (char *)buff0;
+            for (k = 0; k < unknownf4; k++, t += 0x3c) {
+                if (*(short *)(t + 0x24) == idx) {
+                    PTR(d, 0x74) = t;
+                    break;
+                }
+            }
+        } else {
+            PTR(d, 0x74) = 0;
+        }
+    }
+    if (o->flags & 1) {
+        PTR(o->reclist, 8) = (char *)anim;
+        return o;
+    }
+    for (i = 0; i < o->numgroups; i++)
+        PTR(o->groups + i * 0x48, 8) = (char *)anim;
+    if (o->recs) {
+        r = o->recs;
+        for (k = 0; k < o->numrecs; k++) {
+            PTR(r, 0x1c) = (char *)anim;
+            r += 0x58 + U16(r, 0x38) * 2;
+        }
+    }
+    return o;
+}
+
 // 0x515e30: the indices of all the records of the objects, one after the
 // other, into out; their number into count.
 void CModel::GetIndices(unsigned short *out, int *count)
@@ -2005,7 +2332,8 @@ USERPOINT *FindUserPoint(MODEL *model, char *name)
 // 0x518b20
 void DrawModel(int a, int b, int c, int d, int e, int f, int g)
 {
-    DrawModelEx(a, b, c, d, e, f, g);
+    PortalPlanes((GPMPORTAL *)a, (D3DXMATRIX *)b, (D3DXVECTOR3 *)c, (D3DXVECTOR4 *)d, (int *)e,
+                 (D3DXVECTOR4 *)f, (int *)g);
 }
 
 // 0x518b50

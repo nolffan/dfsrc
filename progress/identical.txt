@@ -6054,6 +6054,7 @@ dfbhdlc.exe	sub_51dea0
 dfbhdlc.exe	sub_51e1e0
 dfbhdlc.exe	sub_51f4a0
 dfbhdlc.exe	sub_51f7b0
+dfbhdlc.exe	sub_51fd50
 dfbhdlc.exe	sub_5205c0
 dfbhdlc.exe	sub_520790
 dfbhdlc.exe	sub_520b10
