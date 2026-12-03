@@ -30,7 +30,7 @@ struct TERRAINVIEW {
     D3DXMATRIX matrix;                          // +0x00
     D3DXVECTOR3 eye;                            // +0x40
     float fov;                                  // +0x4c
-    int unknown50;
+    float unknown50;                            // +0x50
     float unknown54;                            // +0x54
     float farclip;                              // +0x58
     int unknown5c;
@@ -41,18 +41,33 @@ struct TERRAINVIEW {
     int unknown70;
 };
 
+// A foliage of the polygon terrain (0x218 bytes, a "foliage" ... "end"
+// block of the settings).
+struct FOLIAGE {
+    char graphic[0x100];                        // +0x000
+    int lower;                                  // +0x100, color_lower
+    int upper;                                  // +0x104, color_upper
+    char match[4];                              // +0x108 (up to 7 values: see RETAIL_BUGS.md)
+    char file[0x100];                           // +0x10c, stampdown_file
+    int color;                                  // +0x20c, stampdown_color
+    int radius;                                 // +0x210, stampdown_radius (16.16)
+    int attrib;                                 // +0x214, 1: forceon
+};
+
 // The settings of the polygon terrain of a map (the file of LoadSky), and
 // the 16x16 cells of its sectors (one structure: a store to a cell makes
 // VC6 load the shift again).
 struct POLYTRN {
-    char unknown000[0x100];
+    char unknown000[0x100];                     // +0x000, the depth map
     char colormap[0x100];                       // +0x100
-    char detailmap[0x300];                      // +0x200
+    char detailmap[0x100];                      // +0x200
+    char charmap[0x200];                        // +0x300
     char polydata[0x100];                       // +0x500
     char tga[0x100];                            // +0x600
     char tsd[0x100];                            // +0x700
     char til[0x100];                            // +0x800
-    char til2[0x300];                           // +0x900
+    char til2[0x100];                           // +0x900
+    char foliagemap[0x200];                     // +0xa00
     int left;                                   // +0xc00
     int up;                                     // +0xc04
     int cells[16][16];                          // +0xc08
@@ -63,7 +78,7 @@ struct POLYTRN {
     int unknown1038;                            // +0x1038
     int shiftx;                                 // +0x103c
     int shifty;                                 // +0x1040
-    char unknown1044[0x18a4 - 0x1044];
+    FOLIAGE foliage[4];                         // +0x1044
 };
 
 extern POLYTRN g_Polytrn;                                    // 0xe8ef48 (polytrnmp.cpp)
@@ -116,9 +131,15 @@ struct SECTORDATA {
 // The files and the settings of the polygon terrain that InitPolytrn
 // (0x53f1b0) copies from the start of a POLYTRN (0x103c bytes).
 struct POLYFILES {
-    char depthmap[0x300];                       // +0x000
-    char charmap[0x700];                        // +0x300
-    char foliagemap[0x614];                     // +0xa00
+    char depthmap[0x100];                       // +0x000
+    char colormap[0x100];                       // +0x100
+    char detailmap[0x100];                      // +0x200
+    char charmap[0x300];                        // +0x300
+    char tga[0x100];                            // +0x600, the colours of the sectors
+    char tsd[0x100];                            // +0x700, the names of the tile sets
+    char unknown800[0x200];
+    char foliagemap[0x610];                     // +0xa00
+    int unknown1010;                            // +0x1010
     QUARTER quarters[4];                        // +0x1014, the edges of the four quarters
     int scale;                                  // +0x1034
     int bigtargets;                             // +0x1038

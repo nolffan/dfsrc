@@ -44,7 +44,7 @@ void *(PtrList::*g_PtrListGetFirst)(int) = &PtrList::GetFirst;
 D3DXVECTOR3 (D3DXVECTOR3::*g_Vec3Minus)(CONST D3DXVECTOR3 &) const = &D3DXVECTOR3::operator-;
 
 // The same for std::map::find (0x557600) and std::string::compare
-// (0x559100), which ParseDefs 0x54ee50 (todo) uses.
+// (0x559100), which ParseDefs 0x54ee50 uses.
 PDEFSECTIONS::iterator (PDEFSECTIONS::*g_PdefFind)(const std::string &) = &PDEFSECTIONS::find;
 int (std::string::*g_StrCompare)(std::string::size_type, std::string::size_type,
     const char *, std::string::size_type) const = &std::string::compare;
@@ -72,18 +72,6 @@ void PdefCopyString(std::string *d, const std::string &s)
 }
 #pragma inline_depth()
 
-// Not in the game: ParseDefs (0x54ee50, todo) creates the definitions
-// (their constructors are inline); this emits their vtables and their
-// inline methods here.
-_ParticleDef *NewPtlDef(int kind)
-{
-    if (kind == 0)
-        return new _PtlTableDef(0);
-    if (kind == 1)
-        return new _PtlEffectDef;
-    return new _PtlParticleDef(0);
-}
-
 // The copy of PtlArray::Reserve that is not inlined (0x553230).
 int (PtlArray::*g_PtlArrayReserve)(int) = &PtlArray::Reserve;
 
@@ -92,8 +80,13 @@ extern "C" void mem_FreeHeap(HEAP *heap);                    // 0x563e00
 extern "C" char g_NoText[];                                  // 0x71e014
 extern "C" void LoadProgressNow(void);                       // 0x4b8f30 (gameloop.cpp)
 _PtlEmitter *CreateEmitter(_ParticleManager *m, int a);      // 0x54bbd0
+void SplitTableRef(PTLTABLEREF *r);                          // 0x556b30
+int ParseBlend(char *s);                                     // 0x556b90
 struct EFFECTMASK;
 extern "C" int EffectVisible(EFFECTMASK *e);                            // 0x55d330 (ptlfiles.cpp)
+
+// A field of a structure at its offset.
+#define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
 
 // 0x54b490: the pools, the lists, the heap of the particles and the factory
 // of the plain emitter.
@@ -491,6 +484,218 @@ _ParticleDef *_ParticleManager::FindDef(char *name)
     return 0;
 }
 
+// 0x54c650: the data of an effect definition from its group: the name
+// ("id") and the names of its particle definitions ("pdefs").
+void LoadEffectData(PDEFGROUP *g, PTLEFFECTDATA *d)
+{
+    PDEFSECTION *sec;
+    std::vector<PDEFVALUE>::iterator v;
+
+    g->GetText("id", d->name);
+    d->numdefs = 0;
+    sec = g->Find("pdefs");
+    if (sec) {
+        for (v = sec->values.begin(); v != sec->values.end(); v++) {
+            strcpy(d->defnames[d->numdefs], (*v).text.c_str());
+            d->numdefs++;
+        }
+    }
+}
+
+// The names of the flags of a particle definition (its lines "flags" and
+// "move").
+struct PTLFLAGNAME {
+    int index;                                  // +0x00
+    int mask;                                   // +0x04
+    char *name;                                 // +0x08
+};
+
+PTLFLAGNAME g_PtlFlagNames[27] = {                           // 0x653628
+    { 0, 0x1, "NOVISNOUPDATE" },
+    { 1, 0x2, "INITIALYCLIP" },
+    { 2, 0x4, "NEVERAGE" },
+    { 3, 0x8, "TOPALIGN" },
+    { 4, 0x10, "ONMYDEATH" },
+    { 5, 0x20, "USEPARENTSCALE" },
+    { 6, 0x40, "USEPARENTCOLOR" },
+    { 7, 0x80, "USEPARENTALPHA" },
+    { 8, 0x100, "YAWANDPITCH" },
+    { 9, 0x200, "HAZE" },
+    { 10, 0x400, "GLOBALWIND" },
+    { 11, 0x800, "FOCALWIND" },
+    { 12, 0x1000, "FOCALWINDFORCEAGING" },
+    { 13, 0x2000, "COLLIDEBOUNCE" },
+    { 14, 0x4000, "COLLIDESLIDE" },
+    { 15, 0x8000, "COLLIDEKILL" },
+    { 16, 0x10000, "EMITVECTOR" },
+    { 17, 0x20000, "POSITIONINTERPOLATE" },
+    { 18, 0x40000, "FOREVEREMIT" },
+    { 19, 0x80000, "POSITIONRELATIVE" },
+    { 20, 0x100000, "USEPARENTROTATIONS" },
+    { 21, 0x200000, "GFXFLIPRAND" },
+    { 22, 0x400000, "CONTROLEDALLIGNMENT" },
+    { 23, 0x800000, "SIGNEDROTATIONS" },
+    { 24, 0x1000000, "ONEFRAME" },
+    { 25, 0x2000000, "BURSTDISTRIBUTE" },
+    { 26, 0x4000000, "AMBIENTCOLOR" },
+};
+int g_NumPtlFlagNames = 27;                                  // 0x65376c
+// The names of the movements of a particle definition (its line "move").
+PTLFLAGNAME g_PtlMoveNames[5] = {                            // 0x653770
+    { 0, 1, "NORMAL" },
+    { 1, 2, "GRAVITATE" },
+    { 3, 8, "WANDER" },
+    { 4, 16, "BUBBLE" },
+    { 2, 4, "ORBIT" },
+};
+int g_NumPtlMoveNames = 5;                                   // 0x6537ac
+int g_PtlBumpEnv = 1;                                        // 0x6537b0, the device has D3DTOP_BUMPENVMAP
+
+// 0x54c840: the data of a particle definition from its group: the shared
+// values, then the parts "graphic1".."graphic4" (each with the values
+// "g1_scale", ... of its own).
+void LoadParticleData(PDEFGROUP *g, PTLPARTICLEDATA *d)
+{
+    int i;
+    int m;
+    int n;
+    int k;
+    PDEFSECTION *sec;
+    PTLPARTDEF *part;
+    char buf[512];
+    char key[40];
+    std::string nums[4] = { "1", "2", "3", "4" };
+
+    g->GetText("id", d->name);
+    PDF(d, int, 0x80) = g->GetText("child_id", (char *)d + 0x40);
+    if (g->GetText("flags", buf)) {
+        m = 0;
+        for (i = 0; i < g_NumPtlFlagNames; i++)
+            if (strstr(buf, g_PtlFlagNames[i].name))
+                m |= g_PtlFlagNames[i].mask;
+        PDF(d, int, 0x84) = m;
+    }
+    if (g->GetText("move", buf)) {
+        m = 0;
+        for (i = 0; i < g_NumPtlMoveNames; i++)
+            if (strstr(buf, g_PtlMoveNames[i].name))
+                m |= g_PtlMoveNames[i].mask;
+        PDF(d, int, 0x88) = m;
+    }
+    g->GetFloat("emit_dur", &PDF(d, float, 0xe1c));
+    g->GetFloat("emit_dur_adj", &PDF(d, float, 0xe20));
+    g->GetFloat("emit_rate", &PDF(d, float, 0xe24));
+    g->GetFloat("emit_rate_adj", &PDF(d, float, 0xe28));
+    g->GetText("emit_rate_func", d->table5.name);
+    g->GetFloat("emit_delay", &PDF(d, float, 0xe74));
+    g->GetInt("emit_burst", &PDF(d, int, 0xe78));
+    n = PDF(d, int, 0xe78);
+    if (n < 1)
+        n = 1;
+    PDF(d, int, 0xe78) = n;
+    g->GetInt("emit_maxoverride", &PDF(d, int, 0xe7c));
+    g->GetInt("emit_shape", &PDF(d, int, 0xf50));
+    g->GetVector("emit_shape_size", &PDF(d, float, 0xf54));
+    g->GetVector("emit_shape_size_skip", &PDF(d, float, 0xf60));
+    g->GetFloat("y_offset", &PDF(d, float, 0xe88));
+    g->GetFloat("z_offset", &PDF(d, float, 0xe8c));
+    g->GetFloat("age", &PDF(d, float, 0xe80));
+    g->GetFloat("age_adj", &PDF(d, float, 0xe84));
+    g->GetFloat("scale", &PDF(d, float, 0xe90));
+    g->GetFloat("scale_adj", &PDF(d, float, 0xe98));
+    g->GetText("scale_func", d->table6.name);
+    SplitTableRef(&d->table6);
+    g->GetFloat("alpha", &PDF(d, float, 0xce4));
+    g->GetText("alpha_func", d->table1.name);
+    g->GetText("red_func", d->table2.name);
+    g->GetText("blue_func", d->table4.name);
+    g->GetText("green_func", d->table3.name);
+    SplitTableRef(&d->table1);
+    SplitTableRef(&d->table2);
+    SplitTableRef(&d->table4);
+    SplitTableRef(&d->table3);
+    g->GetColor("color1", &PDF(d, unsigned long, 0xe08));
+    g->GetColor("color2", &PDF(d, unsigned long, 0xe0c));
+    g->GetColor("color3", &PDF(d, unsigned long, 0xe10));
+    g->GetColor("color4", &PDF(d, unsigned long, 0xe14));
+    g->GetFloat("bump_scale", &PDF(d, float, 0xe18));
+    g->GetFloat("spread", &PDF(d, float, 0xf28));
+    g->GetFloat("spread_skip", &PDF(d, float, 0xf2c));
+    g->GetVector("orientation", &PDF(d, float, 0xee4));
+    g->GetVector("orientationadj", &PDF(d, float, 0xef0));
+    g->GetFloat("yaw_rot", &PDF(d, float, 0xefc));
+    g->GetFloat("yaw_rot_adj", &PDF(d, float, 0xf00));
+    g->GetFloat("pitch_rot", &PDF(d, float, 0xf04));
+    g->GetFloat("pitch_rot_adj", &PDF(d, float, 0xf08));
+    g->GetFloat("roll_rot", &PDF(d, float, 0xf0c));
+    g->GetFloat("roll_rot_adj", &PDF(d, float, 0xf10));
+    g->GetFloat("speed", &PDF(d, float, 0xf30));
+    g->GetFloat("speed_adj", &PDF(d, float, 0xf34));
+    g->GetFloat("elastic", &PDF(d, float, 0xf38));
+    g->GetFloat("gravity", &PDF(d, float, 0xf3c));
+    g->GetVector("gravity_mask", &PDF(d, float, 0xf40));
+    g->GetFloat("drag", &PDF(d, float, 0xf4c));
+    g->GetFloat("orbitalspeed", &PDF(d, float, 0xf14));
+    g->GetFloat("orbitalspeed_adj", &PDF(d, float, 0xf18));
+    if (!g->GetVector("orbital_axis", &PDF(d, float, 0xf1c))) {
+        PDF(d, float, 0xf1c) = 0.0f;
+        PDF(d, float, 0xf20) = 1.0f;
+        PDF(d, float, 0xf24) = 0.0f;
+    }
+    for (i = 0; i < 20; i++) {
+        sprintf(key, "collide_sound%d", i);
+        g->GetText(key, (char *)d + 0xf6c + i * 0x20);
+    }
+    d->numparts = 0;
+    for (k = 0; k < 4; k++) {
+        std::string prefix = std::string("g") + std::string(nums[k]) + std::string("_");
+        std::string name = std::string("graphic") + std::string(nums[k]);
+        sec = g->Find(name);
+        if (sec) {
+            part = &d->parts[k];
+            strcpy(part->texname, sec->values[0].text.c_str());
+            if (sec->values.size() > 1)
+                strcpy(part->texname + 0x104, sec->values[1].text.c_str());
+            _strlwr(part->texname + 0x104);
+            part->format = ParseBlend(part->texname + 0x104);
+            PDF(part, unsigned long, 0x2bc) = PDF(d, unsigned long, 0xe08);
+            PDF(part, unsigned long, 0x2c0) = PDF(d, unsigned long, 0xe0c);
+            PDF(part, unsigned long, 0x2c4) = PDF(d, unsigned long, 0xe10);
+            PDF(part, unsigned long, 0x2c8) = PDF(d, unsigned long, 0xe14);
+            part->unknown198 = PDF(d, int, 0xce4);
+            PDF(part, int, 0x148) = PDF(d, int, 0xe90);
+            PDF(part, int, 0x14c) = PDF(d, int, 0xe98);
+            part->table0 = d->table6;
+            part->table1 = d->table1;
+            part->table2 = d->table2;
+            part->table3 = d->table3;
+            part->table4 = d->table4;
+            if (!g->GetInt(prefix + "flip_frames", &part->frames))
+                part->frames = 1;
+            else
+                g->GetInt(prefix + "flip_rate", &part->unknown2d0);
+            g->GetFloat(prefix + "scale", &PDF(part, float, 0x148));
+            g->GetFloat(prefix + "scale_adj", &PDF(part, float, 0x14c));
+            g->GetText(prefix + "scale_func", part->table0.name);
+            g->GetText(prefix + "alpha_func", part->table1.name);
+            g->GetText(prefix + "red_func", part->table2.name);
+            g->GetText(prefix + "green_func", part->table3.name);
+            g->GetText(prefix + "blue_func", part->table4.name);
+            SplitTableRef(&part->table0);
+            SplitTableRef(&part->table1);
+            SplitTableRef(&part->table2);
+            SplitTableRef(&part->table3);
+            SplitTableRef(&part->table4);
+            g->GetFloat(prefix + "alpha", &PDF(part, float, 0x198));
+            g->GetColor(prefix + "color1", &PDF(part, unsigned long, 0x2bc));
+            g->GetColor(prefix + "color2", &PDF(part, unsigned long, 0x2c0));
+            g->GetColor(prefix + "color3", &PDF(part, unsigned long, 0x2c4));
+            g->GetColor(prefix + "color4", &PDF(part, unsigned long, 0x2c8));
+            d->numparts++;
+        }
+    }
+}
+
 // 0x54e830: a table definition from its group: the name ("id") and the
 // rows "tl1" .. "tl32", eight values each.
 // near: our compiler inlines string::_Eos into the second temporary string
@@ -533,6 +738,104 @@ int _ParticleManager::LoadDefs(char *buf, int len, char *name)
     std::strstream in(buf, len, std::ios::in);
     PDEFFILE f(in);
     return ParseDefs(f, name);
+}
+
+void PdefLoadTable(PDEFGROUP *g, _PtlTableDef *t);           // 0x54e830
+void LoadParticleData(PDEFGROUP *g, PTLPARTICLEDATA *d);      // 0x54c840
+void PtlDefaults(PTLPARTICLEDATA *d);                        // 0x551aa0
+
+// 0x54ee50: makes the definitions of the groups of the file f (particledef,
+// effectdef, tabledef). A definition whose name is known already goes to
+// the log function, which can keep it (not 2 or 3); without a log function
+// it is freed. The count of the groups.
+int _ParticleManager::ParseDefs(PDEFFILE &f, char *file)
+{
+    int n;
+    IDirect3DDevice8 *dev;
+    _PtlParticleDef *pd;
+    _PtlEffectDef *ed;
+    _PtlTableDef *td;
+    PtrNode *p;
+    char *name;
+    int i;
+    int r;
+    D3DCAPS8 caps;
+    PTLEFFECTDATA edata;
+    PTLPARTICLEDATA pdata;
+
+    n = 0;
+    dev = Ghw_GetDevice();
+    memset(&caps, 0, sizeof(caps));
+    dev->GetDeviceCaps(&caps);
+    g_PtlBumpEnv = (caps.TextureOpCaps >> 23) & 1;
+    std::vector<PDEFGROUP> groups(f.groups);
+    for (std::vector<PDEFGROUP>::iterator g = groups.begin(); g != groups.end(); g++) {
+        std::string type = (*g).name;
+        if (type == "particledef") {
+            PtlDefaults(&pdata);
+            LoadParticleData(&*g, &pdata);
+            pd = new _PtlParticleDef(this);
+            memcpy(pd->name, &pdata, 0x123c);
+            pd->unknown04 = (int)pd->mgr->FindHandler(PDF(pd, int, 0x8c), PDF(pd, int, 0x90));
+            pd->SetClass(file);
+            name = pd->Name();
+            if (FindDef2(name) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, pd->Name(), logdata)) == 2) {
+                    delete pd;
+                    goto next;
+                }
+                if (r == 3) {
+                    delete pd;
+                    goto next;
+                }
+            }
+            pd->LoadPartTextures();
+            unknown104.AddTail(pd);
+        } else if (type == "effectdef") {
+            memset(&edata, 0, sizeof(edata));
+            LoadEffectData(&*g, &edata);
+            ed = new _PtlEffectDef(edata.name, this);
+            strcpy(ed->name, edata.name);
+            for (i = 0; i < edata.numdefs; i++)
+                strcpy(ed->defnames[i], edata.defnames[i]);
+            ed->numdefs = edata.numdefs;
+            ed->unknown14c = 0;
+            ed->SetClass(file);
+            name = ed->Name();
+            for (p = unknown104.First(1); p && !p->sentinel; p = p->next)
+                if (!_stricmp(((_ParticleDef *)p->data)->Name(), name))
+                    break;
+            if ((p && !p->sentinel && p->data) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, ed->Name(), logdata)) == 2) {
+                    delete ed;
+                    goto next;
+                }
+                if (r == 3) {
+                    delete ed;
+                    goto next;
+                }
+            }
+            defs.AddTail(ed);
+        } else if (type == "tabledef") {
+            td = new _PtlTableDef(this);
+            PdefLoadTable(&*g, td);
+            td->SetClass(file);
+            name = td->Name();
+            for (p = unknown104.First(1); p && !p->sentinel; p = p->next)
+                if (!_stricmp(((_ParticleDef *)p->data)->Name(), name))
+                    break;
+            if ((p && !p->sentinel && p->data) || FindDef(name) || FindTable(name, 0)) {
+                if (!logfn || (r = logfn(this, 4, td->Name(), logdata)) == 2 || r == 3) {
+                    delete td;
+                    goto next;
+                }
+            }
+            tables.AddTail(td);
+        }
+next:
+        n++;
+    }
+    return n;
 }
 
 // 0x54f620
@@ -1277,7 +1580,6 @@ struct PTL4 {
     }
 };
 
-#define PDF(d, T, off) (*(T *)((char *)(d) + (off)))
 
 // 0x551910: the textures of the parts (a part of more than one frame has
 // the files name_01.tga, name_02.tga, ...); frees the textures that they
@@ -1438,6 +1740,208 @@ _ParticleDef *_PtlParticleDef::Clone(char *n)
     d->LoadPartTextures();
     m->unknown104.AddTail(d);
     return d;
+}
+
+// The text of the flags of a table reference ("invert", "reverse").
+static inline void TableFlagText(char *buf, int flags)
+{
+    if (flags == 1)
+        strcpy(buf, " invert");
+    else if (flags == 2)
+        strcpy(buf, " reverse");
+    else if (flags == 3)
+        strcpy(buf, " invert reverse");
+    else
+        strcpy(buf, g_NoText);
+}
+
+// The name of a blend of a texture (the inverse of ParseBlend).
+static inline char *BlendName(int blend)
+{
+    if (blend == 1)
+        return "additive";
+    if (blend == 0)
+        return "blend";
+    if (blend == 2)
+        return "premult";
+    if (blend == 3)
+        return "bump";
+    if (blend == 4)
+        return "mod";
+    if (blend == 5)
+        return "mod2x";
+    if (blend == 6)
+        return "bumpadd";
+    return "blend";
+}
+
+// 0x5521b0: writes the definition to a definition file.
+int _PtlParticleDef::Save(void *file)
+{
+    FILE *f = (FILE *)file;
+    int fl;
+    int i;
+    char *p;
+    unsigned long c;
+    char key[40];
+    char buf[512];
+    char pre[20];
+
+    fprintf(f, "\n[particledef]\n{\n");
+    fprintf(f, "id\t= %s;\n", name);
+    if (PDF(this, int, 0x88))
+        fprintf(f, "child_id\t= %s;\n", (char *)this + 0x48);
+    if ((fl = PDF(this, int, 0x8c)) != 0) {
+        strcpy(buf, " ");
+        for (i = 0; i < (g_NumPtlFlagNames < 32 ? g_NumPtlFlagNames : 32); i++) {
+            if (fl & g_PtlFlagNames[i].mask) {
+                strcat(buf, g_PtlFlagNames[i].name);
+                strcat(buf, " ");
+            }
+        }
+        fprintf(f, "flags\t= %s;\n", buf);
+    }
+    if ((fl = PDF(this, int, 0x90)) != 0) {
+        strcpy(buf, " ");
+        for (i = 0; i < (g_NumPtlMoveNames < 32 ? g_NumPtlMoveNames : 32); i++) {
+            if (fl & g_PtlMoveNames[i].mask) {
+                strcat(buf, g_PtlMoveNames[i].name);
+                strcat(buf, " ");
+            }
+        }
+        fprintf(f, "move\t= %s;\n", buf);
+    }
+    fprintf(f, "lod\t= %5.3f;\n", PDF(this, float, 0x94));
+    fprintf(f, "\n");
+    fprintf(f, "\temit_dur\t= %5.3f;\n", PDF(this, float, 0xe24));
+    fprintf(f, "\temit_dur_adj\t= %5.3f;\n", PDF(this, float, 0xe28));
+    fprintf(f, "\temit_rate\t= %5.3f;\n", PDF(this, float, 0xe2c));
+    fprintf(f, "\temit_rate_adj\t= %5.3f;\n", PDF(this, float, 0xe30));
+    if (PDF(this, char, 0xe34)) {
+        TableFlagText(buf, PDF(this, int, 0xe74));
+        fprintf(f, "\temit_rate_func\t= %s%s;\n", (char *)this + 0xe34, buf);
+    }
+    fprintf(f, "\temit_delay\t= %5.3f;\n", PDF(this, float, 0xe7c));
+    fprintf(f, "\temit_burst\t= %d;\n", PDF(this, int, 0xe80));
+    fprintf(f, "\temit_maxoverride\t= %d;\n", PDF(this, int, 0xe84));
+    fprintf(f, "\temit_dur\t= %5.3f;\n", PDF(this, float, 0xe24));
+    fprintf(f, "\ty_offset\t= %5.3f;\n", PDF(this, float, 0xe90));
+    fprintf(f, "\tz_offset\t= %5.3f;\n", PDF(this, float, 0xe94));
+    fprintf(f, "\temit_shape\t= %d;\n", PDF(this, int, 0xf58));
+    fprintf(f, "\temit_shape_size\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf5c), PDF(this, float, 0xf60), PDF(this, float, 0xf64));
+    fprintf(f, "\temit_shape_size_skip\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf68), PDF(this, float, 0xf6c), PDF(this, float, 0xf70));
+    fprintf(f, "\n");
+    fprintf(f, "\tage\t= %5.3f;\n", PDF(this, float, 0xe88));
+    fprintf(f, "\tage_adj\t= %5.3f;\n", PDF(this, float, 0xe8c));
+    fprintf(f, "\talpha\t= %5.3f;\n", PDF(this, float, 0xcec));
+    c = PDF(this, unsigned long, 0xe10);
+    fprintf(f, "\tcolor1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe14);
+    fprintf(f, "\tcolor2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe18);
+    fprintf(f, "\tcolor3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    c = PDF(this, unsigned long, 0xe1c);
+    fprintf(f, "\tcolor4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+    fprintf(f, "\tbump_scale\t= %5.3f;\n", PDF(this, float, 0xe20));
+    fprintf(f, "\tscale\t= %5.3f;\n", PDF(this, float, 0xe98));
+    fprintf(f, "\tscale_adj\t= %5.3f;\n", PDF(this, float, 0xea0));
+    if (PDF(this, char, 0xea4)) {
+        TableFlagText(buf, PDF(this, int, 0xee4));
+        fprintf(f, "\tscale_func\t= %s%s;\n", (char *)this + 0xea4, buf);
+    }
+    if (PDF(this, char, 0xcf0)) {
+        TableFlagText(buf, PDF(this, int, 0xd30));
+        fprintf(f, "\talpha_func\t= %s%s;\n", (char *)this + 0xcf0, buf);
+    }
+    if (PDF(this, char, 0xd38)) {
+        TableFlagText(buf, PDF(this, int, 0xd78));
+        fprintf(f, "\tred_func\t= %s%s;\n", (char *)this + 0xd38, buf);
+    }
+    if (PDF(this, char, 0xd80)) {
+        TableFlagText(buf, PDF(this, int, 0xdc0));
+        fprintf(f, "\tgreen_func\t= %s%s;\n", (char *)this + 0xd80, buf);
+    }
+    if (PDF(this, char, 0xdc8)) {
+        TableFlagText(buf, PDF(this, int, 0xe08));
+        fprintf(f, "\tblue_func\t= %s%s;\n", (char *)this + 0xdc8, buf);
+    }
+    fprintf(f, "\n");
+    fprintf(f, "\torientation\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xeec), PDF(this, float, 0xef0), PDF(this, float, 0xef4));
+    fprintf(f, "\torientationadj\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xef8), PDF(this, float, 0xefc), PDF(this, float, 0xf00));
+    fprintf(f, "\tyaw_rot\t= %5.3f;\n", PDF(this, float, 0xf04));
+    fprintf(f, "\tyaw_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf08));
+    fprintf(f, "\tpitch_rot\t= %5.3f;\n", PDF(this, float, 0xf0c));
+    fprintf(f, "\tpitch_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf10));
+    fprintf(f, "\troll_rot\t= %5.3f;\n", PDF(this, float, 0xf14));
+    fprintf(f, "\troll_rot_adj\t= %5.3f;\n", PDF(this, float, 0xf18));
+    fprintf(f, "\tspeed\t= %5.3f;\n", PDF(this, float, 0xf38));
+    fprintf(f, "\tspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf3c));
+    fprintf(f, "\telastic\t= %5.3f;\n", PDF(this, float, 0xf40));
+    fprintf(f, "\tgravity\t= %5.3f;\n", PDF(this, float, 0xf44));
+    fprintf(f, "\tgravity_mask\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf48), PDF(this, float, 0xf4c), PDF(this, float, 0xf50));
+    fprintf(f, "\tdrag\t= %5.3f;\n", PDF(this, float, 0xf54));
+    fprintf(f, "\tspread\t= %5.3f;\n", PDF(this, float, 0xf30));
+    fprintf(f, "\tspread_skip\t= %5.3f;\n", PDF(this, float, 0xf34));
+    fprintf(f, "\torbitalspeed\t= %5.3f;\n", PDF(this, float, 0xf1c));
+    fprintf(f, "\torbitalspeed_adj\t= %5.3f;\n", PDF(this, float, 0xf20));
+    fprintf(f, "\torbital_axis\t= %5.3f, %5.3f, %5.3f;\n", PDF(this, float, 0xf24), PDF(this, float, 0xf28), PDF(this, float, 0xf2c));
+    for (i = 1, p = (char *)this + 0x354; i - 1 < PDF(this, int, 0xce8); i++, p += 0x314) {
+        fprintf(f, "\tgraphic%d =\t%s, %s;\n", i, p - 0x2bc, BlendName(PDF(p, int, -0x178)));
+        sprintf(pre, "\tg%d_", i);
+        fprintf(f, pre);
+        fprintf(f, "flip_frames\t= %d;\n", PDF(p, int, 0x10));
+        fprintf(f, pre);
+        fprintf(f, "flip_rate\t= %d;\n", PDF(p, int, 0x14));
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x0);
+        fprintf(f, "color1\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x4);
+        fprintf(f, "color2\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0x8);
+        fprintf(f, "color3\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        c = PDF(p, unsigned long, 0xc);
+        fprintf(f, "color4\t= %d, %d, %d;\n", ((unsigned char *)&c)[2], ((unsigned char *)&c)[1], c & 0xff);
+        fprintf(f, pre);
+        fprintf(f, "scale\t= %5.3f;\n", PDF(p, float, -0x174));
+        fprintf(f, pre);
+        fprintf(f, "scale_adj\t= %5.3f;\n", PDF(p, float, -0x170));
+        if (PDF(p, char, -0x16c)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x12c));
+            fprintf(f, "scale_func\t= %s%s;\n", p + -0x16c, buf);
+        }
+        if (PDF(p, char, -0x120)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0xe0));
+            fprintf(f, "alpha_func\t= %s%s;\n", p + -0x120, buf);
+        }
+        if (PDF(p, char, -0xd8)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x98));
+            fprintf(f, "red_func\t= %s%s;\n", p + -0xd8, buf);
+        }
+        if (PDF(p, char, -0x90)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x50));
+            fprintf(f, "green_func\t= %s%s;\n", p + -0x90, buf);
+        }
+        if (PDF(p, char, -0x48)) {
+            fprintf(f, pre);
+            TableFlagText(buf, PDF(p, int, -0x8));
+            fprintf(f, "blue_func\t= %s%s;\n", p + -0x48, buf);
+        }
+    }
+    for (i = 0, p = (char *)this + 0xf74; i < 20; i++, p += 0x20) {
+        if (*p) {
+            sprintf(key, "collide_sound%d", i);
+            fprintf(f, "%s\t= %s;\n", key, p);
+        }
+    }
+    fprintf(f, "\n}\n");
+    return 1;
 }
 
 // 0x5531b0
@@ -1624,10 +2128,248 @@ _PtlEmitter::~_PtlEmitter()
         mem_HeapFree((HEAP *)mgr->heap, buf);
 }
 
+extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
+
+// The creator of the emitter of a definition (PTLHANDLER.fn).
+typedef _PtlEmitter *(*PTLCREATEFN)(_ParticleManager *m, _ParticleDef *def, int data);
+
+// 0x553ae0: starts the emitter at the spawn s in the effect e: its place,
+// its frames, the values of its definition (the duration, the rate, the
+// gravity, the drag, the elasticity, the age), the number of its particles
+// and their memory; the emitter of the child definition is started too.
+void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
+{
+    PTLPARTICLEDATA *d;
+    _PtlParticleDef *def;
+    _PtlParticleDef *child;
+    PTLHANDLER *h;
+    _PtlEmitter *em;
+    int i;
+    int n;
+    float dur;
+    float rate;
+    float a;
+    float b;
+    float t;
+    unsigned char *tab;
+    PTLSPAWN sp;
+
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    for (i = 0; i < d->numparts; i++)
+        if (!d->parts[i].tex[0])
+            PDF(d, int, 0x84) |= 0x4000000;
+    unknown10 = (int)e;
+    unknown14 = 1;
+    unknown104 = s->lod;
+    stopped = s->unknown20;
+    unknown120 = 0;
+    PDF(this, char, 0x124) = 0;
+    pos = s->pos;
+    PDF(this, PTLVEC3, 0x24) = s->pos;
+    unknowne0 = pos;
+    unknownd4.x = pos.x;
+    unknownd4.y = pos.y;
+    unknownd4.z = pos.z;
+    if (PDF(d, int, 0x84) & 0x10000)
+        PDF(this, PTLVEC3, 0x30) = s->dir;
+    else
+        PDF(this, D3DXVECTOR3, 0x30) = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    D3DXMatrixIdentity(&PDF(this, D3DXMATRIX, 0x7c));
+    D3DXMatrixIdentity(&PDF(this, D3DXMATRIX, 0x3c));
+    if (PDF(d, int, 0xf40) == 0x3f800000 && PDF(d, int, 0xf48) == 0x3f800000 && PDF(d, int, 0xf44) == 0x3f800000)
+        PDF(this, int, 0xcc) = 0;
+    else
+        PDF(this, int, 0xcc) = 1;
+    def = (_PtlParticleDef *)unknown04;
+    carry = 0.0f;
+    PDF(this, int, 0xc8) = -1;
+    dur = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe20) + PDF(d, float, 0xe1c);
+    rate = 2.0f * ((rand() & 0x3ff) * (1.0f / 1023) - 0.5f) * PDF(d, float, 0xe28) + PDF(d, float, 0xe24);
+    PDF(this, float, 0x134) = PDF(d, float, 0xf3c) * -0.098f;
+    PDF(this, float, 0x138) = PDF(d, float, 0xf4c) * 0.01f;
+    PDF(this, float, 0x13c) = 1.0f - PDF(d, float, 0xf38) * 0.01f;
+    remaining = (int)(rate * dur) * PDF(d, int, 0xe78);
+    if (PDF(d, int, 0x84) & 0x40000)
+        remaining = 99999999;
+    if (!unknown104)
+        remaining = 99999999;
+    interval = PDF(def, float, 0xe7c);
+    tab = (unsigned char *)d->table5.table;
+    if (tab)
+        this->rate = 1.0f / (tab[0] * rate * 0.0078125f);
+    else
+        this->rate = 1.0f / rate;
+    PDF(this, int, 0x128) = PDF(d, int, 0xe80);
+    PDF(this, int, 0x12c) = PDF(d, int, 0xe84);
+    PDF(this, float, 0x140) = -PDF(d, float, 0xe8c);
+    PDF(this, int, 0x130) = PDF(d, int, 0xe18);
+    PDF(this, float, 0x10c) = 256.0f / (dur + PDF(d, float, 0xe74));
+    unknown110 = -(PDF(d, float, 0xe74) / PDF(this, float, 0x10c));
+    n = (int)s->scale;
+    a = PDF(def, float, 0xe28) + PDF(def, float, 0xe24);
+    b = PDF(def, float, 0xe30) + PDF(def, float, 0xe2c);
+    if (PDF(def, int, 0xe78))
+        b += b;
+    if (!PDF(def, int, 0xe84)) {
+        t = PDF(this, float, 0x128) + PDF(this, float, 0x12c);
+        a = a * t + 1.0f;
+        b = b * t + 1.0f;
+        if (a < b)
+            b = a;
+        unknownf4 = (int)(n * b) * PDF(def, int, 0xe80);
+    } else
+        unknownf4 = PDF(def, int, 0xe84);
+    if (PDF(def, int, 0x88)) {
+        child = (_PtlParticleDef *)def->unknown134c;
+        h = (PTLHANDLER *)child->unknown04;
+        if (!h)
+            em = 0;
+        else
+            em = ((PTLCREATEFN)h->fn)(child->mgr, child, h->data);
+        e->emitters.AddTail(em);
+        unknown0c = (int)em;
+        if (!em->unknown14) {
+            sp = *s;
+            sp.scale = (float)unknownf4;
+            sp.lod = 0;
+            sp.unknown20 = 1;
+            em->Start(&sp, e);
+        }
+    }
+    unknownfc = Vf08();
+    buf = mem_HeapAlloc((HEAP *)mgr->heap, unknownfc * unknownf4, 0x10, 0, ((_ParticleDef *)unknown04)->Name());
+    if (!buf) {
+        mgr->Log("SYSTEM: %s could not alloc mem for %d particles", ((_ParticleDef *)unknown04)->Name(), unknownf4);
+        unknownf4 = 0;
+    } else
+        mgr->Log("SYSTEM: %s Alloced mem for %d particles", ((_ParticleDef *)unknown04)->Name(), unknownf4);
+    unknownf8 = 0;
+    if (mgr->logfn)
+        mgr->logfn(mgr, 2, (char *)this, mgr->logdata);
+    unknownf0 = (int)buf + 0x48;
+}
+
 // 0x554000
 int _PtlEmitter::Vf08()
 {
     return unknown0c ? 0x54 : 0x48;
+}
+
+// 0x554010: moves the emitter on by dt: an emitter that is not visible
+// is not moved (NOVISNOUPDATE); the colour of the light; the particles of
+// the child emitter that each particle emits; the particles whose time
+// ended (or that fell under the emitter) are removed. 0: ended.
+int _PtlEmitter::Update(float dt)
+{
+    PTLPARTICLEDATA *d;
+    PTLPARTICLEDATA *cd;
+    _ParticleEffect *e;
+    char *p;
+    char *q;
+    int i;
+    int j;
+    int k;
+    int n;
+    int table;
+    int burst;
+    int idx;
+    int r;
+    float t;
+    float acc;
+    PSPHERE sph;
+
+    d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
+    if (PDF(d, char, 0x84) & 1) {
+        if (!unknownf8) {
+            unknowne0 = pos;
+            unknownd4 = pos;
+        }
+        e = (_ParticleEffect *)unknown10;
+        if (!PDF(e, int, 0x64))
+            return Vf38();
+        ((PTLBOX *)&unknownd4)->Sphere(&sph);
+        if (sph.radius == 0.0f)
+            sph.radius = 0.01f;
+        if (!SphereVisible(&sph))
+            return Vf38();
+    }
+    if (PDF(d, int, 0x84) & 0x4000000) {
+        if (PDF(unknown10, int, 0x1c))
+            PDF(this, unsigned long, 0xc8) = mgr->ambient;
+        else
+            PDF(this, unsigned long, 0xc8) = mgr->light;
+    } else
+        PDF(this, unsigned long, 0xc8) = mgr->gain;
+    if (unknown0c && unknownf8) {
+        cd = (PTLPARTICLEDATA *)((char *)((_PtlEmitter *)unknown0c)->unknown04 + 8);
+        p = (char *)buf;
+        q = (char *)unknownf0;
+        table = cd->table5.table != 0;
+        burst = PDF(cd, int, 0x84) & 0x2000000;
+        for (i = 0; i < unknownf8; i++) {
+            if (PDF(q, int, 8) > 0) {
+                t = dt;
+                n = 0;
+                acc = 0.0f;
+                if (t - PDF(q, float, 0) > 0.0f) {
+                    do {
+                        t -= PDF(q, float, 0);
+                        if (table) {
+                            idx = (int)((int)PDF(p, float, 0x30) * 0.0078125f) % 256;
+                            PDF(q, float, 0) = 1.0f / (((unsigned char *)cd->table5.table)[idx] * (1.0f / PDF(q, float, 4)));
+                        } else
+                            PDF(q, float, 0) = PDF(q, float, 4);
+                        for (j = 0; j < PDF(cd, int, 0xe78); j++) {
+                            ((_PtlEmitter *)unknown0c)->Emit((D3DXVECTOR3 *)(p + 0x18), (D3DXVECTOR3 *)(p + 0x24), t, acc, i, this, j > 0 && burst ? 1 : 0);
+                            n++;
+                        }
+                        acc += PDF(q, float, 4);
+                    } while (t - PDF(q, float, 0) > 0.0f);
+                    if (n) {
+                        PDF(q, int, 8) -= n;
+                        q += unknownfc;
+                        p += unknownfc;
+                        continue;
+                    }
+                }
+                PDF(q, float, 0) -= t;
+            }
+            q += unknownfc;
+            p += unknownfc;
+        }
+    }
+    if (unknown120 <= unknownf8)
+        unknown120 = unknownf8;
+    if (PDF(d, char, 0x84) & 2) {
+        p = (char *)buf;
+        for (k = 0; k < unknownf8; k++) {
+            if (PDF(p, float, 0x10) < dt || PDF(p, float, 0x1c) < pos.y) {
+                memcpy(p, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
+                unknownf8--;
+                k--;
+            } else
+                p += unknownfc;
+        }
+    } else {
+        p = (char *)buf;
+        for (k = 0; k < unknownf8; k++) {
+            if (PDF(p, float, 0x10) < dt) {
+                memcpy(p, (char *)buf + (unknownf8 - 1) * unknownfc, unknownfc);
+                unknownf8--;
+                k--;
+            } else
+                p += unknownfc;
+        }
+    }
+    Move(dt);
+    if (unknown104)
+        Tick(dt);
+    PDF(this, PTLVEC3, 0x24) = pos;
+    unknown110 = dt * PDF(this, float, 0x10c) + unknown110;
+    r = Vf38();
+    if (!r && unknown0c)
+        ((_PtlEmitter *)unknown0c)->Stop();
+    return r;
 }
 
 // 0x554450: the sphere around the box.
@@ -1649,7 +2391,90 @@ struct PTLDVEC {
     ~PTLDVEC() {}
 };
 
-extern "C" int SphereVisible(PSPHERE *s);                    // 0x55d260 (ptlfiles.cpp)
+
+// 0x5544c0: moves the particles by dt ("move" 1: the gravity down; 2: the
+// gravity to the emitter, through the gravity mask), with the drag; their
+// age and their rotations; the bounds of the particles.
+void _PtlEmitter::Move(float dt)
+{
+    char *p;
+    int i;
+    unsigned int move;
+    float f;
+    D3DXVECTOR3 *v;
+    char *def;
+
+    unknownd4.z = 1e15f;
+    unknownd4.y = 1e15f;
+    unknownd4.x = 1e15f;
+    unknowne0.z = -1e15f;
+    unknowne0.y = -1e15f;
+    unknowne0.x = -1e15f;
+    move = PDF(unknown04, unsigned int, 0x90);
+    if (move & 1) {
+        p = (char *)buf;
+        for (i = 0; i < unknownf8; i++) {
+            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
+            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
+            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
+            PDF(p, float, 0x28) = dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
+            f = dt * PDF(this, float, 0x138);
+            v = (D3DXVECTOR3 *)(p + 0x24);
+            *v -= *v * f;
+        PDF(p, int, 0x44) = 0;
+        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
+        if (!(PDF(unknown04, char, 0x8c) & 4))
+            PDF(p, float, 0x10) -= dt;
+        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
+        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
+        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
+        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
+        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
+        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
+        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
+            p += unknownfc;
+        }
+    } else if (move & 2) {
+        p = (char *)buf;
+        for (i = 0; i < unknownf8; i++) {
+            static PTLDVEC t;
+            PDF(p, float, 0x18) = dt * PDF(p, float, 0x24) + PDF(p, float, 0x18);
+            PDF(p, float, 0x1c) = dt * PDF(p, float, 0x28) + PDF(p, float, 0x1c);
+            PDF(p, float, 0x20) = dt * PDF(p, float, 0x2c) + PDF(p, float, 0x20);
+            t.x = PDF(p, float, 0x18) - pos.x;
+            t.y = PDF(p, float, 0x1c) - pos.y;
+            t.z = PDF(p, float, 0x20) - pos.z;
+            D3DXVec3Normalize((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t);
+            if (PDF(this, int, 0xcc)) {
+                def = (char *)unknown04;
+                D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x7c));
+                t.x *= PDF(def, float, 0xf48);
+                t.y *= PDF(def, float, 0xf4c);
+                t.z *= PDF(def, float, 0xf50);
+                D3DXVec3TransformNormal((D3DXVECTOR3 *)&t, (D3DXVECTOR3 *)&t, &PDF(this, D3DXMATRIX, 0x3c));
+            }
+            PDF(p, float, 0x24) = t.x * dt * PDF(this, float, 0x134) + PDF(p, float, 0x24);
+            PDF(p, float, 0x28) = t.y * dt * PDF(this, float, 0x134) + PDF(p, float, 0x28);
+            PDF(p, float, 0x2c) = t.z * dt * PDF(this, float, 0x134) + PDF(p, float, 0x2c);
+            f = dt * PDF(this, float, 0x138);
+            PDF(p, float, 0x24) -= f * PDF(p, float, 0x24);
+            PDF(p, float, 0x28) -= f * PDF(p, float, 0x28);
+            PDF(p, float, 0x2c) -= f * PDF(p, float, 0x2c);
+        PDF(p, int, 0x44) = 0;
+        PDF(p, float, 0x3c) = dt * PDF(p, float, 0x40) + PDF(p, float, 0x3c);
+        if (!(PDF(unknown04, char, 0x8c) & 4))
+            PDF(p, float, 0x10) -= dt;
+        PDF(p, float, 0x30) = dt * PDF(p, float, 0x34) + PDF(p, float, 0x30);
+        unknownd4.x = unknownd4.x <= PDF(p, float, 0x18) ? unknownd4.x : PDF(p, float, 0x18);
+        unknownd4.y = unknownd4.y <= PDF(p, float, 0x1c) ? unknownd4.y : PDF(p, float, 0x1c);
+        unknownd4.z = unknownd4.z <= PDF(p, float, 0x20) ? unknownd4.z : PDF(p, float, 0x20);
+        unknowne0.x = PDF(p, float, 0x18) <= unknowne0.x ? unknowne0.x : PDF(p, float, 0x18);
+        unknowne0.y = PDF(p, float, 0x1c) <= unknowne0.y ? unknowne0.y : PDF(p, float, 0x1c);
+        unknowne0.z = PDF(p, float, 0x20) <= unknowne0.z ? unknowne0.z : PDF(p, float, 0x20);
+            p += unknownfc;
+        }
+    }
+}
 
 // 0x555170: moves the emitter on by dt: makes the emissions whose time
 // has come (each part of the definition emits; the interval comes from the
@@ -1770,11 +2595,115 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
     return unknownf8;
 }
 
+// 0x556220: a direction for a new particle: a random angle up to spread
+// (in degrees, at least skip) from the axis dir, turned around it by a
+// step of a full turn for each of the particles (the field +0xe80 of the
+// definition); the axis is then turned from up onto dir.
+void _PtlEmitter::RandomDir(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
+{
+    float r;
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 d;
+    D3DXVECTOR3 axis;
+    D3DXVECTOR3 c;
+    D3DXMATRIX m;
+    D3DXMATRIX rx;
+    D3DXMATRIX ry;
+
+    r = (rand() & 0x3ff) * (1.0f / 1023);
+    rand();
+    skip *= 0.017453292f;
+    PDF(this, float, 0xd0) = (float)(1.0f / PDF(unknown04, int, 0xe80) * 6.283185307179586 + PDF(this, float, 0xd0));
+    D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
+    D3DXMatrixRotationY(&ry, PDF(this, float, 0xd0));
+    D3DXVec3TransformNormal(&v, &v, &rx);
+    D3DXVec3TransformNormal(&v, &v, &ry);
+    *out = v;
+    D3DXVec3Normalize(&dir, &dir);
+    if (dir.z * dir.z + dir.y * dir.y + dir.x * dir.x < 0.99f)
+        dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    if (D3DXVec3Dot(&up, &dir) == 1.0f)
+        return;
+    D3DXMatrixIdentity(&m);
+    d = dir;
+    axis = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+    if (dir.z == 1.0f)
+        axis = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+    D3DXVec3Cross(&c, &d, &axis);
+    D3DXVec3Normalize(&c, &c);
+    D3DXVec3Cross(&axis, &c, &d);
+    D3DXVec3Normalize(&axis, &axis);
+    m._11 = c.x;
+    m._12 = c.y;
+    m._13 = c.z;
+    m._21 = d.x;
+    m._22 = d.y;
+    m._23 = d.z;
+    m._31 = axis.x;
+    m._32 = axis.y;
+    m._33 = axis.z;
+    D3DXVec3TransformNormal(&v, out, &m);
+    *out = v;
+}
+
 // 0x556530
 void _PtlEmitter::Stop()
 {
     remaining = 0;
 }
+
+// 0x556540: the same as RandomDir with a random turn around the axis.
+void _PtlEmitter::RandomDir2(D3DXVECTOR3 *out, D3DXVECTOR3 dir, float spread, float skip)
+{
+    float r;
+    D3DXVECTOR3 v(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 up(0.0f, 1.0f, 0.0f);
+    D3DXVECTOR3 d;
+    D3DXVECTOR3 axis;
+    D3DXVECTOR3 c;
+    D3DXMATRIX m;
+    D3DXMATRIX rx;
+    D3DXMATRIX ry;
+    float spin;
+
+
+    r = (rand() & 0x3ff) * (1.0f / 1023);
+    skip *= 0.017453292f;
+    spin = (rand() & 0x3ff) * (1.0f / 1023) * 6.2831855f;
+    PDF(this, float, 0xd0) = spin;
+    D3DXMatrixRotationX(&rx, (spread * 0.017453292f - skip) * r + skip);
+    D3DXMatrixRotationY(&ry, spin);
+    D3DXVec3TransformNormal(&v, &v, &rx);
+    D3DXVec3TransformNormal(&v, &v, &ry);
+    *out = v;
+    D3DXVec3Normalize(&dir, &dir);
+    if (dir.z * dir.z + dir.y * dir.y + dir.x * dir.x < 0.99f)
+        dir = D3DXVECTOR3(0.0f, 1.0f, 0.0f);
+    if (D3DXVec3Dot(&up, &dir) == 1.0f)
+        return;
+    D3DXMatrixIdentity(&m);
+    d = dir;
+    axis = D3DXVECTOR3(0.0f, 0.0f, 1.0f);
+    if (dir.z == 1.0f)
+        axis = D3DXVECTOR3(0.0f, -1.0f, 0.0f);
+    D3DXVec3Cross(&c, &d, &axis);
+    D3DXVec3Normalize(&c, &c);
+    D3DXVec3Cross(&axis, &c, &d);
+    D3DXVec3Normalize(&axis, &axis);
+    m._11 = c.x;
+    m._12 = c.y;
+    m._13 = c.z;
+    m._21 = d.x;
+    m._22 = d.y;
+    m._23 = d.z;
+    m._31 = axis.x;
+    m._32 = axis.y;
+    m._33 = axis.z;
+    D3DXVec3TransformNormal(&v, out, &m);
+    *out = v;
+}
+
 
 // 0x556850
 int _PtlEmitter::Vf38()

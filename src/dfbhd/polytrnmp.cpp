@@ -8,6 +8,7 @@
 #include "object.h"
 #include "terrain.h"
 #include "render1.h"
+#include "tokfile.h"
 
 extern "C" {
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align);  // 0x563930
@@ -739,6 +740,199 @@ extern "C" int GroundZSmooth(int x, int y)
 
 extern SECTORDATA *g_SectorData;                             // 0xe6f274
 
+int ClipTriangle(GVERTEX *v, int *pCount, WORD *idx, WORD *out, int first); // 0x5b75a0 (gtexture.cpp)
+extern GMaterial *g_ColorMats[4];                            // 0xe8ef18 (polytrn2.cpp)
+extern int g_e71020;                                         // 0xe71020
+
+// 0x540f30: draws the colour map of the terrain around the point center
+// into rect (left, top, right, bottom): scale world units (16.16) for each
+// pixel, turned by angle; flat: the other blend. Each block of 512 is two
+// triangles clipped to rect. The map is kept for MapPoint.
+extern "C" void DrawMap(int *center, float *rect, float scale, int angle, int flat, DWORD color)
+{
+    float cx;
+    float cy;
+    int blend;
+    int r;
+    int x0, y0, x1, y1;
+    int w, h;
+    float a;
+    float s, c;
+    int i;
+    int x, y, ny;
+    int bx, by;
+    int count;
+    int n;
+    int q;
+    float u, v;
+    float px, py;
+    float dx, dy;
+    int k;
+    int nidx;
+    int nv;
+    GVERTEXDATA *p;
+    float t;
+    GVERTEXDATA quad[4];
+    GVERTEXDATA buf[12];
+    WORD idx[3];
+    WORD out[32];
+
+    cx = (rect[0] + rect[2]) * 0.5f;
+    blend = flat ? 0x500000 : 0x600000;
+    cy = (rect[1] + rect[3]) * 0.5f;
+    dx = rect[2] - rect[0];
+    dy = rect[3] - rect[1];
+    r = (int)((float)sqrt(dy * dy + dx * dx) * 0.8f * scale * 65536.0f);
+    x0 = (center[0] - r) & 0xfe000000;
+    y0 = (center[1] - r) & 0xfe000000;
+    x1 = (center[0] + r + 0x1ffffff) & 0xfe000000;
+    y1 = (center[1] + r + 0x1ffffff) & 0xfe000000;
+    quad[0].diffuse = color;
+    quad[1].diffuse = color;
+    quad[2].diffuse = color;
+    quad[3].diffuse = color;
+    quad[0].specular = 0xff000000;
+    quad[1].specular = 0xff000000;
+    quad[2].specular = 0xff000000;
+    quad[3].specular = 0xff000000;
+    a = (float)((unsigned int)(angle - 0x40000000) >> 16) * 9.58738e-05f;
+    quad[0].z = 0.99f;
+    quad[1].z = 0.99f;
+    quad[2].z = 0.99f;
+    quad[3].z = 0.99f;
+    quad[0].rhw = 1.0f;
+    quad[1].rhw = 1.0f;
+    quad[2].rhw = 1.0f;
+    quad[3].rhw = 1.0f;
+    s = (float)sin(a);
+    c = (float)cos(a);
+    w = x1 - x0;
+    for (i = 0; i <= w; i += 0x2000000) {
+        h = y1 - y0;
+        if (h < 0)
+            continue;
+        x = i + x0;
+        y = y0;
+        ny = 0xff000000 - y0;
+        bx = (i + x0 + 0x1000000) >> 25;
+        for (count = (unsigned int)(h + 0x2000000) >> 25; count; count--) {
+            k = bx - g_BlockX0;
+            by = (ny >> 25) - g_BlockY0;
+            if (k & g_BlockXMask)
+                k = ~(k >> 31);
+            if (by & g_BlockYMask)
+                by = ~(by >> 31);
+            n = g_Blocks[(by & 15) * 16 + (k & 15)] - 1;
+            if (n >= 0) {
+                v = 0.0f;
+                u = 0.0f;
+            }
+            px = (x - center[0]) / scale * (1.0f / 65536) + cx;
+            quad[0].x = px;
+            py = cy - (y - center[1]) / scale * (1.0f / 65536);
+            quad[0].y = py;
+            if (n < 0) {
+                quad[0].v0 = 0.0f;
+                quad[0].u0 = 0.0f;
+            } else {
+                quad[0].u0 = u;
+                quad[0].v0 = v + 1.0f;
+            }
+            quad[1].y = py;
+            quad[1].x = (x + 0x2000000 - center[0]) / scale * (1.0f / 65536) + cx;
+            if (n < 0) {
+                quad[1].v0 = 0.0f;
+                quad[1].u0 = 0.0f;
+            } else {
+                quad[1].u0 = u + 1.0f;
+                quad[1].v0 = v + 1.0f;
+            }
+            quad[3].x = px;
+            quad[3].y = cy - (y + 0x2000000 - center[1]) / scale * (1.0f / 65536);
+            if (n < 0) {
+                quad[3].v0 = 0.0f;
+                quad[3].u0 = 0.0f;
+            } else {
+                quad[3].u0 = u;
+                quad[3].v0 = v;
+            }
+            quad[2].x = quad[1].x;
+            quad[2].y = quad[3].y;
+            if (n < 0) {
+                quad[2].v0 = 0.0f;
+                quad[2].u0 = 0.0f;
+            } else {
+                quad[2].u0 = u + 1.0f;
+                quad[2].v0 = v;
+            }
+            for (k = 0; k < 4; k++) {
+                dx = quad[k].x - cx;
+                dy = quad[k].y - cy;
+                quad[k].x = dx * c + cx - dy * s;
+                quad[k].y = dx * s + dy * c + cy;
+            }
+            q = n < 0 ? 0 : n;
+            Ghw_SetClipRect((RECT *)rect);
+            buf[0] = quad[0];
+            buf[1] = quad[1];
+            buf[2] = quad[2];
+            idx[0] = 0;
+            idx[1] = 1;
+            idx[2] = 2;
+            nv = 3;
+            nidx = ClipTriangle((GVERTEX *)buf, &nv, idx, out, 0);
+            if (nidx) {
+                for (k = nv, p = buf; k; k--, p++)
+                    p->diffuse = color;
+                Ghw_SelectMaterial(g_ColorMats[q], blend);
+                Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)buf, nv, out, nidx);
+                for (k = nv, p = buf; k; k--, p++) {
+                    p->u0 *= 0.5f;
+                    t = p->v0 * 0.5f;
+                    p->v0 = t;
+                    if (n & 1)
+                        p->v0 = t + 0.5f;
+                    if (n & 2)
+                        p->u0 += 0.5f;
+                }
+            }
+            buf[0] = quad[0];
+            buf[1] = quad[2];
+            buf[2] = quad[3];
+            idx[0] = 0;
+            idx[1] = 1;
+            idx[2] = 2;
+            nv = 3;
+            nidx = ClipTriangle((GVERTEX *)buf, &nv, idx, out, 0);
+            if (nidx) {
+                for (k = nv, p = buf; k; k--, p++)
+                    p->diffuse = color;
+                Ghw_SelectMaterial(g_ColorMats[q], blend);
+                Ghw_DrawIndexed(D3DPT_TRIANGLELIST, (GVERTEX *)buf, nv, out, nidx);
+                for (k = nv, p = buf; k; k--, p++) {
+                    p->u0 *= 0.5f;
+                    t = p->v0 * 0.5f;
+                    p->v0 = t;
+                    if (n & 1)
+                        p->v0 = t + 0.5f;
+                    if (n & 2)
+                        p->u0 += 0.5f;
+                }
+            }
+            ny -= 0x2000000;
+            y += 0x2000000;
+        }
+    }
+    g_MapX0 = center[0];
+    g_MapY0 = center[1];
+    g_e71020 = center[2];
+    g_MapCX = (int)cx;
+    g_MapCY = (int)cy;
+    g_e75238 = scale;
+    g_MapSin = s;
+    g_MapCos = c;
+}
+
 // 0x5415a0: the message of the sectors from the sector *next on: the
 // header first (its number is then -1), then as many sectors as fit.
 // Returns 1 when there is nothing more to send.
@@ -1013,7 +1207,7 @@ int LoadSky(char *trn, char *env, int arg);                  // 0x4f4580
 void SetExtension(char *name, char *ext);                    // 0x4c5f90
 void FatalError2(char *text);                                // 0x469860
 void ResetModelLight(DWORD light);                           // 0x518770 (it has no parameter)
-int PolytrnLine(struct TSDLINE *l);                               // 0x541b70
+int PolytrnLine(TOKENS *t);                                  // 0x541b70
 }
 extern int g_Unknown9f20b4;                                  // 0x9f20b4
 extern int g_ShotFlags;                                      // 0x95b9e8
@@ -1074,4 +1268,162 @@ extern "C" void LoadPolytrn(char *trn, char *env)
     if (ShiftMapCells())
         FatalError2("!Polytrn Sector Map error");
     ResetModelLight(g_Sky.unknown250);
+}
+
+// 0x541b70: a line of the settings of the polygon terrain (LoadSky): the
+// files, the wraps, the sectors, the origin, the scale and the locks; the
+// lines from "foliage" to "end" are a foliage (at most 4).
+extern "C" int PolytrnLine(TOKENS *t)
+{
+    int i;
+
+    i = 0;
+    if (!t)
+        return 0;
+    switch (g_PolytrnState) {
+    case 1:
+        if (g_PolytrnCount >= 4)
+            break;
+        if (!_stricmp(t->token[1], "end")) {
+            g_PolytrnState = 0;
+            g_PolytrnCount++;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "graphic")) {
+            strcpy(g_Polytrn.foliage[g_PolytrnCount].graphic, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "stampdown_file")) {
+            strcpy(g_Polytrn.foliage[g_PolytrnCount].file, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "stampdown_color")) {
+            g_Polytrn.foliage[g_PolytrnCount].color = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "stampdown_radius")) {
+            g_Polytrn.foliage[g_PolytrnCount].radius = (int)(atof(t->token[2]) * 65536.0);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "color_lower")) {
+            g_Polytrn.foliage[g_PolytrnCount].lower = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "color_upper")) {
+            g_Polytrn.foliage[g_PolytrnCount].upper = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "match")) {
+            for (i = 1; i < t->count; i++) {
+                if (i >= 8)
+                    break;
+                g_Polytrn.foliage[g_PolytrnCount].match[i - 1] = (char)atoi(t->token[i + 1]);
+            }
+        } else if (!_stricmp(t->token[1], "attrib")) {
+            for (i = 1; i < t->count; i++) {
+                if (i >= 8)
+                    break;
+                if (!_stricmp(t->token[i + 1], "forceon"))
+                    g_Polytrn.foliage[g_PolytrnCount].attrib |= 1;
+            }
+        }
+        break;
+    case 0:
+        if (!_stricmp(t->token[1], "foliage")) {
+            g_PolytrnState = 1;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_colormap")) {
+            strcpy(g_Polytrn.colormap, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_detailmap")) {
+            strcpy(g_Polytrn.detailmap, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_charmap")) {
+            strcpy(g_Polytrn.charmap, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_depthmap")) {
+            strcpy(g_Polytrn.unknown000, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_polydata")) {
+            strcpy(g_Polytrn.polydata, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_tilestrip")) {
+            strcpy(g_Polytrn.tga, t->token[2]);
+            strcpy(g_Polytrn.tsd, t->token[2]);
+            SetExtension(g_Polytrn.tsd, "TSD");
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_foliagemap")) {
+            strcpy(g_Polytrn.foliagemap, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_tileinfo")) {
+            strcpy(g_Polytrn.til, t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_wrapx")) {
+            g_Polytrn.left = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_wrapy")) {
+            g_Polytrn.up = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_detaildensity")) {
+            g_Polytrn.unknown1034 = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_sectorcount")) {
+            g_Polytrn.shiftx = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_sectors")) {
+            if (g_UnknownE90a08 < 16) {
+                for (i = 0; i < g_Polytrn.shiftx; i++) {
+                    if (i >= 16)
+                        break;
+                    g_Polytrn.cells[g_UnknownE90a08][i] = atoi(t->token[i + 2]);
+                }
+            }
+            g_UnknownE90a08++;
+            g_Polytrn.shifty = g_UnknownE90a08;
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_origin")) {
+            g_Polytrn.unknown1008[0] = atoi(t->token[2]);
+            g_Polytrn.unknown1008[1] = atoi(t->token[3]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "polytrn_scale")) {
+            g_Polytrn.unknown1010 = atoi(t->token[2]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "lock_topleft")) {
+            g_Polytrn.unknown1014[0] = atoi(t->token[2]);
+            g_Polytrn.unknown1014[1] = atoi(t->token[3]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "lock_topright")) {
+            g_Polytrn.unknown1014[2] = atoi(t->token[2]);
+            g_Polytrn.unknown1014[3] = atoi(t->token[3]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "lock_bottomleft")) {
+            g_Polytrn.unknown1014[4] = atoi(t->token[2]);
+            g_Polytrn.unknown1014[5] = atoi(t->token[3]);
+            return 0;
+        }
+        if (!_stricmp(t->token[1], "lock_bottomright")) {
+            g_Polytrn.unknown1014[6] = atoi(t->token[2]);
+            g_Polytrn.unknown1014[7] = atoi(t->token[3]);
+        }
+        break;
+    }
+    return 0;
 }
