@@ -290,35 +290,6 @@ dfbhd.exe	retail	CHOOSE_CARD
 dfbhd.exe	retail	CINDEX
 dfbhd.exe	retail	CINDEX_BEGIN
 dfbhd.exe	retail	CINDEX_END
-dfbhd.exe	retail	CMAP_BTN_BOZO
-dfbhd.exe	retail	CMAP_BTN_BUILDINGS
-dfbhd.exe	retail	CMAP_BTN_DELETE
-dfbhd.exe	retail	CMAP_BTN_GRIDLINES
-dfbhd.exe	retail	CMAP_BTN_HP
-dfbhd.exe	retail	CMAP_BTN_HPCM
-dfbhd.exe	retail	CMAP_BTN_HPHF
-dfbhd.exe	retail	CMAP_BTN_MAKEPERM
-dfbhd.exe	retail	CMAP_BTN_NAMES
-dfbhd.exe	retail	CMAP_BTN_NOORDER
-dfbhd.exe	retail	CMAP_BTN_PEOPLE
-dfbhd.exe	retail	CMAP_BTN_RENAME
-dfbhd.exe	retail	CMAP_BTN_SENDTO
-dfbhd.exe	retail	CMAP_BTN_SETWAY
-dfbhd.exe	retail	CMAP_BTN_VEHICLES
-dfbhd.exe	retail	CMAP_BTN_WAYPOINTS
-dfbhd.exe	retail	CMAP_COL_LISTENING
-dfbhd.exe	retail	CMAP_COL_MUTED
-dfbhd.exe	retail	CMAP_COL_PLAYER
-dfbhd.exe	retail	CMAP_COL_RECIPIENT
-dfbhd.exe	retail	CMAP_COL_VIOCECHAT
-dfbhd.exe	retail	CMAP_HEADING_NAME
-dfbhd.exe	retail	CMAP_HEADING_WEAPON
-dfbhd.exe	retail	CMAP_MUTE
-dfbhd.exe	retail	CMAP_RECEIVE
-dfbhd.exe	retail	CMAP_SETPLAN
-dfbhd.exe	retail	CMAP_SETTEAMMATE
-dfbhd.exe	retail	CMAP_TEXT_CHAT
-dfbhd.exe	retail	CMAP_WAYPOINTS
 dfbhd.exe	retail	CMAP_WEAPON_AUX1
 dfbhd.exe	retail	CMAP_WEAPON_AUX2
 dfbhd.exe	retail	CMAP_WEAPON_GRENADE
@@ -805,7 +776,6 @@ dfbhd.exe	retail	INFORMATION
 dfbhd.exe	retail	INITIAL=
 dfbhd.exe	retail	INITIALYCLIP
 dfbhd.exe	retail	IgnorFoilage
-dfbhd.exe	retail	Illegal Item Type, dcb_EnableItemType
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
@@ -871,7 +841,6 @@ dfbhd.exe	retail	Memory:    Physical:  %4iMb  (%iMb available)\n
 dfbhd.exe	retail	Message from Game Server
 dfbhd.exe	retail	MisList.txt
 dfbhd.exe	retail	Missile
-dfbhd.exe	retail	Missing 3di(s) from %s/n
 dfbhd.exe	retail	Missing ENDIF
 dfbhd.exe	retail	Missing Parameter
 dfbhd.exe	retail	Mission is too large
@@ -911,7 +880,6 @@ dfbhd.exe	retail	NearType
 dfbhd.exe	retail	NearWP
 dfbhd.exe	retail	Neutral/Green
 dfbhd.exe	retail	Night
-dfbhd.exe	retail	No Recv
 dfbhd.exe	retail	NoCTool
 dfbhd.exe	retail	NoDItems
 dfbhd.exe	retail	NoDie
@@ -1075,7 +1043,6 @@ dfbhd.exe	retail	STRKEYPRESS_NO
 dfbhd.exe	retail	STRKEYPRESS_RESTART
 dfbhd.exe	retail	STRKEYPRESS_SAVE
 dfbhd.exe	retail	STRKEYPRESS_YES
-dfbhd.exe	retail	STRLOSEMSG%03i
 dfbhd.exe	retail	STRLTEXT1
 dfbhd.exe	retail	STRLTEXT2
 dfbhd.exe	retail	STRLTEXT3
@@ -1189,13 +1156,9 @@ dfbhd.exe	retail	STRSRV33
 dfbhd.exe	retail	STRSRV34
 dfbhd.exe	retail	STRSRV35
 dfbhd.exe	retail	STRSRV36
-dfbhd.exe	retail	STRWINMSG%03i
 dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	SYSTEM: %s Alloced mem for %d particles
 dfbhd.exe	retail	SYSTEM: %s could not alloc mem for %d particles
-dfbhd.exe	retail	S_HPCM
-dfbhd.exe	retail	S_HPHF
-dfbhd.exe	retail	S_NONE
 dfbhd.exe	retail	Save Scores: Off
 dfbhd.exe	retail	Save Scores: On
 dfbhd.exe	retail	Shaky
@@ -1916,3 +1879,9 @@ dfbhd.exe	retail	y_offset
 dfbhd.exe	retail	yaw_rot
 dfbhd.exe	retail	yaw_rot_adj
 dfbhd.exe	retail	z_offset
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	crngpHE
+dfbhd.exe	ours	crngpHE
+dfbhd.exe	ours	prgt@?O
+dfbhd.exe	ours	rcrtpHE

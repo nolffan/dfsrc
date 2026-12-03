@@ -141,6 +141,122 @@ extern int g_GameState;                                      // 0x9f3704
 extern int g_7fab10;                                         // 0x7fab10
 extern OBJECT *g_bf01bc;                                     // 0xbf01bc
 
+extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8 (itemdefs.cpp)
+extern int g_NumObjDefs;                                     // 0x87a7cc (itemdefs.cpp)
+extern "C" {
+void Error(char *message);                                   // 0x4c5ee0 (tokfile.cpp)
+void GetModelFns(int tag, void *draw, void *before);         // 0x48da20 (effects.cpp)
+void *GetMatrixFn(int tag);                                  // 0x48dac0 (effects.cpp)
+void SetNoShadowMask(int mask);                              // 0x518780 (gpm.cpp)
+char *LoadGpmModel(char *name, int *size);                   // 0x5187a0 (gpm.cpp)
+int LoadModel(char *file);                                   // 0x4f66d0 (grm.cpp)
+}
+
+#define MDL_INT(m, off) (*(int *)((m) + (off)))
+
+// The functions of the parts of a loaded model from its tags (+0x40..).
+inline void ModelFns(char *m, char *scratch)
+{
+    GetModelFns(MDL_INT(m, 0x40), m + 0x70, scratch);
+    GetModelFns(MDL_INT(m, 0x44), m + 0x74, scratch);
+    GetModelFns(MDL_INT(m, 0x48), m + 0x78, scratch);
+    GetModelFns(MDL_INT(m, 0x4c), m + 0x7c, scratch);
+    MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
+}
+
+#define DEF_PTR(i, off) (*(char **)((char *)&g_ObjDefs[i] + (off)))
+#define DEF_STR(i, off) ((char *)&g_ObjDefs[i] + (off))
+
+// 0x43d6a0: loads the models of an object type (the model, the model of
+// the far view, the damaged one, the "xb" of an "xa", the shadow and the
+// model of the cockpit); a missing model is told.
+// near: retail keeps loaded in the slot of item, and reads the first
+// name into a register.
+void LoadItem(int item)
+{
+    int tag;
+    int missing;
+    OBJDEF *def;
+    int i;
+    char *m;
+    int loaded;
+    char scratch[4];
+    char name[16];
+    char text[128];
+
+    tag = 0;
+    missing = 0;
+    if (item < 0 || item >= g_NumObjDefs)
+        Error("Illegal Item Type, dcb_EnableItemType");
+    i = item;
+    def = &g_ObjDefs[i];
+    if (DEF_PTR(i, 0xbc))
+        return;
+    if (*((char *)def + 0x3c)) {
+        if (OBJ_FIELD(def, int, 0x38) == 3)
+            SetNoShadowMask(1);
+        DEF_PTR(i, 0xbc) = LoadGpmModel(DEF_STR(i, 0x3c), &loaded);
+        SetNoShadowMask(0);
+        if (loaded) {
+            m = DEF_PTR(i, 0xbc);
+            ModelFns(m, scratch);
+            tag = MDL_INT(m, 0x40);
+        }
+        if (!DEF_PTR(i, 0xbc))
+            missing = 1;
+    }
+    if (*DEF_STR(i, 0x4c)) {
+        DEF_PTR(i, 0xc0) = LoadGpmModel(DEF_STR(i, 0x4c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc0), scratch);
+        if (!DEF_PTR(i, 0xc0) && *(short *)DEF_STR(i, 0x15c))
+            missing++;
+        sprintf(name, "%s", DEF_STR(i, 0x4c));
+        _strlwr(name);
+        if (name[strlen(name) - 2] == 'x' && name[strlen(name) - 1] == 'a') {
+            name[strlen(name) - 1] = 'b';
+            DEF_PTR(i, 0xc4) = LoadGpmModel(name, &loaded);
+            if (loaded)
+                ModelFns(DEF_PTR(i, 0xc4), scratch);
+        }
+    }
+    if (!DEF_PTR(i, 0xc4) && *DEF_STR(i, 0x5c)) {
+        DEF_PTR(i, 0xc4) = LoadGpmModel(DEF_STR(i, 0x5c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc4), scratch);
+    }
+    if (*DEF_STR(i, 0x6c)) {
+        DEF_PTR(i, 0xc8) = LoadGpmModel(DEF_STR(i, 0x6c), &loaded);
+        if (loaded)
+            ModelFns(DEF_PTR(i, 0xc8), scratch);
+    }
+    if (*DEF_STR(i, 0x8c)) {
+        DEF_PTR(i, 0xe4) = LoadGpmModel(DEF_STR(i, 0x8c), &loaded);
+        if (loaded) {
+            m = DEF_PTR(i, 0xe4);
+            tag = tag == 'org0' ? 'shd2' : 'shdw';
+            GetModelFns(tag, m + 0x70, scratch);
+            GetModelFns(tag, m + 0x74, scratch);
+            GetModelFns(tag, m + 0x78, scratch);
+            GetModelFns(tag, m + 0x7c, scratch);
+            MDL_INT(m, 0x80) = (int)GetMatrixFn(MDL_INT(m, 0x40));
+        }
+    }
+    if (*DEF_STR(i, 0xac)) {
+        DEF_PTR(i, 0x100) = LoadGpmModel(DEF_STR(i, 0xac), &loaded);
+        if (!DEF_PTR(i, 0x100))
+            missing++;
+    }
+    if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 8 && DEF_PTR(i, 0xbc))
+        OBJ_FIELD(&g_ObjDefs[i], int, 0x180) = 0x3c;
+    if (OBJ_FIELD(&g_ObjDefs[i], int, 0x38) == 3)
+        LoadModel(DEF_STR(i, 0x3c));
+    if (missing) {
+        sprintf(text, "Missing 3di(s) from %s/n", def);
+        Error(text);
+    }
+}
+
 // 0x43dc00: the animation of a hit (type 1: of the kind and side; 2: of
 // the side; 3..5: fixed).
 int ChooseAnim(OBJECT *obj, int kind, int side, int type)
@@ -674,31 +790,31 @@ void SetGroupValue0(int group, int value)
     }
 
 // 0x43f760
-void SetObjectValue3(int id, short value)
+void SetObjectValue3(int id, int value)
 {
     OBJECTVALUE(0x122)
 }
 
 // 0x43f7d0
-void SetObjectValue2(int id, short value)
+void SetObjectValue2(int id, int value)
 {
     OBJECTVALUE(0x120)
 }
 
 // 0x43f840
-void SetObjectValue1(int id, short value)
+void SetObjectValue1(int id, int value)
 {
     OBJECTVALUE(0x11e)
 }
 
 // 0x43f8b0
-void SetObjectValue0(int id, short value)
+void SetObjectValue0(int id, int value)
 {
     OBJECTVALUE(0x11c)
 }
 
 // 0x43f920: sets the side of an object.
-void SetObjectSide(int id, char side)
+void SetObjectSide(int id, int side)
 {
     OBJECT *o;
     int i;
@@ -772,10 +888,22 @@ void KillObjectId(int id)
 }
 
 // The data of a squib (OBJECT+0x18c, 0x88 bytes).
+#define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
+
 struct SQUIB {
-    char unknown00[0x14];
+    int speed;                                  // +0x00 (OBJECT+0x18c)
+    int start;                                  // +0x04 (OBJECT+0x190), the frame of the start
+    int steps;                                  // +0x08 (OBJECT+0x194)
+    int target;                                 // +0x0c (OBJECT+0x198)
+    char unknown10[0x14 - 0x10];
     int unknown14;                              // +0x14 (OBJECT+0x1a0)
-    char unknown18[0x88 - 0x18];
+    WEAPONDEF *weapon;                          // +0x18 (OBJECT+0x1a4)
+    char unknown1c[0x2c - 0x1c];
+    VECTOR mid;                                 // +0x2c (OBJECT+0x1b8), the top of the curve
+    VECTOR from;                                // +0x38 (OBJECT+0x1c4)
+    VECTOR step;                                // +0x44 (OBJECT+0x1d0)
+    VECTOR dir;                                 // +0x50 (OBJECT+0x1dc)
+    char unknown5c[0x88 - 0x5c];
 };
 
 // 0x43fac0
@@ -795,6 +923,117 @@ void SquibInit(OBJECT *obj, int event, int arg)
         obj->unknown16c = wd->item;
     }
     s->unknown14 = OBJ_FIELD(def, int, 0x798);
+}
+
+extern "C" {
+void Destroyed(OBJECT *obj, int how);                        // 0x4a58e0 (srvgame.cpp)
+void IdentityMatrix(MATRIX *m);                              // 0x55e960 (fixmath.cpp)
+void RotateMatrix(MATRIX *m, int yaw, int pitch, int roll);  // 0x55fe00 (fixmath.cpp)
+int FindAmmoDef(char *name);                                 // 0x40f520 (ammodef.cpp)
+}
+
+// 0x43fb40: the function of a squib: when it starts (4), it takes the
+// place of the object of its path identifier (OBJECT+0x164) as its
+// target, and a copy of it flies on a curve to it.
+// near: retail repeats the end of the function in the loop of the free
+// object, and the order of the sums of the middle point.
+void SquibUpdate(OBJECT *obj, int event, int arg)
+{
+    SQUIB *s = (SQUIB *)&obj->doormask;
+    OBJECT *o;
+    int id;
+    int i;
+    int d;
+    int n;
+    int angle;
+    int x;
+    VECTOR step;
+    MATRIX m;
+
+    if (event != 4) {
+        obj->delay = 0x7ffffff;
+        return;
+    }
+    s->target = 0;
+    if (g_Multiplayer && g_Replay)
+        Destroyed(obj, 0);
+    id = OBJ_FIELD(obj, int, 0x164);
+    if (id) {
+        for (i = 0, o = g_PathObjects; i < g_NumPathObjects; i++, o++) {
+            if (o->used && o->pathid == id) {
+                if (OBJ_FIELD(o->def, char, 0x539))
+                    s->target = id;
+                else
+                    s->target = OBJ_FIELD(o, int, 0x164);
+                break;
+            }
+        }
+        s->dir.x = o->pos.x - obj->pos.x;
+        s->dir.y = o->pos.y - obj->pos.y;
+        s->dir.z = o->pos.z - obj->pos.z;
+        d = Distance(abs(s->dir.x), abs(s->dir.y), abs(s->dir.z));
+        if (d < OBJ_FIELD(obj->def, int, 0x794)) {
+            step.x = 0;
+            step.y = 0;
+            step.z = 0;
+            s->steps = 1;
+        } else {
+            n = d / OBJ_FIELD(obj->def, int, 0x794);
+            step.x = s->dir.x / n;
+            s->steps = n;
+            step.y = s->dir.y / n;
+            step.z = s->dir.z / n;
+        }
+        s->start = g_Frame;
+        s->speed = OBJ_FIELD(obj->def, int, 0x790);
+        s->from = obj->pos;
+        s->step = step;
+        IdentityMatrix(&m);
+        if (d) {
+            s->dir.x = FixedDiv(s->dir.x, d);
+            s->dir.y = FixedDiv(s->dir.y, d);
+            s->dir.z = FixedDiv(s->dir.z, d);
+            x = s->dir.x;
+            angle = (int)(atan2((double)s->dir.y, (double)x) * RAD2ANGLE);
+            if (x <= 0) {
+                angle += 0x7fffff80;
+                RotateMatrix(&m, 0, 0x3fffffc0, 0);
+            } else
+                RotateMatrix(&m, 0, 0xc0000040, 0);
+        } else {
+            s->dir.x = 0;
+            s->dir.y = 0x10000;
+            s->dir.z = 0;
+        }
+        RotateMatrix(&m, -(obj->yaw + angle), 0, 0);
+        TransformPoint(&m, &s->dir, &s->dir);
+        s->mid.x = (o->pos.x + obj->pos.x) / 2 - FixedMul(s->dir.x, d * 2);
+        s->mid.y = (obj->pos.y + o->pos.y) / 2 - FixedMul(s->dir.y, d * 2);
+        s->mid.z = (obj->pos.z + o->pos.z) / 2 - FixedMul(s->dir.z, d * 2);
+        if (OBJ_FIELD(obj->def, char, 0x539))
+            OBJ_FIELD(obj, short, 0xf4) = FindAmmoDef(&OBJ_FIELD(obj->def, char, 0x539));
+        if (OBJ_FIELD(obj, int, 0x178))
+            s->weapon = WeaponDef(OBJ_FIELD(obj, int, 0x178));
+        else
+            s->weapon = 0;
+        if (OBJ_FIELD(obj, short, 0xf4)) {
+            for (i = 0, o = g_ObjectsB; o->used || OBJ_FIELD(o, int, 0x298); ) {
+                i++;
+                o++;
+                if (i < 0x4b0)
+                    continue;
+                obj->delay = 0x7ffffff;
+                return;
+            }
+            if (i + 1 > g_NumObjectsB)
+                g_NumObjectsB = i + 1;
+            if (o) {
+                *o = *obj;
+                OBJ_FIELD(o, int, 0x150) = g_Frame;
+            }
+        }
+    }
+    obj->delay = 0x7ffffff;
 }
 
 // 0x440900: puts the object of an identifier (a soldier or a static

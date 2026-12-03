@@ -92,7 +92,7 @@ extern SCROLLBAR *g_CurScroll;                               // 0x7c73e0
 extern OBJECT *g_CmapSel;                                    // 0x7cfd08, the selected waypoint
 extern int g_Scroll1, g_Scroll2, g_Scroll3, g_Scroll4, g_Scroll5; // 0x7cfec4..0x7cfed4
 extern int g_CmapDone;                                       // 0x7cfed8
-extern CMAPPLAYER g_CmapPlayers[];                           // 0x7d0710
+extern CMAPLINE g_VonLines[];                                // 0x7d06e0 (cmap.cpp)
 
 // The globals of this file (.bss 0x7e3fa8..0x7ecbf0: after those of
 // briefing.cpp, before those of netmsg.cpp). Most of them are the command
@@ -196,7 +196,7 @@ void CmapUnmute(int up)
     OBJECT *o;
 
     if (!up) {
-        o = g_CmapPlayers[g_CurButton->bar].obj;
+        o = g_VonLines[g_CurButton->bar].obj;
         if (o->flags & 1)
             SendMark(OBJ_CHAR(o, 0x124), 2);
     }
@@ -282,7 +282,7 @@ void CmapMute(int up)
     OBJECT *o;
 
     if (!up) {
-        o = g_CmapPlayers[g_CurButton->bar].obj;
+        o = g_VonLines[g_CurButton->bar].obj;
         if (o->flags & 1)
             SendMark(OBJ_CHAR(o, 0x124), 1);
     }

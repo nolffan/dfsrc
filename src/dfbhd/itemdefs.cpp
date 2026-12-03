@@ -50,15 +50,15 @@ int g_95b7e0;                                                // 0x95b7e0
 extern "C" {
 void Unknown434170(void);                                    // 0x434170 (airweapons.cpp)
 void Unknown434830(void);                                    // 0x434830 (airweapons.cpp)
-void Unknown4338c0(void);                                    // 0x4338c0 (airweapons.cpp)
+void HeliEvent(void);                                    // 0x4338c0 (airweapons.cpp)
 void Unknown435120(void);                                    // 0x435120 (airweapons.cpp)
 void HeliInit(void);                                    // 0x435a70 (airweapons.cpp)
 void Unknown437100(void);                                    // 0x437100 (helicopter.cpp)
 void Unknown44bab0(void);                                    // 0x44bab0 (flares.cpp)
 void Unknown455050(void);                                    // 0x455050 (explode.cpp)
-void Unknown455db0(void);                                    // 0x455db0 (explode.cpp)
-void Unknown456300(void);                                    // 0x456300 (explode.cpp)
-void Unknown456860(void);                                    // 0x456860 (explode.cpp)
+void BoatUpdate(void);                                    // 0x455db0 (explode.cpp)
+void RotorBoatUpdate(void);                                    // 0x456300 (explode.cpp)
+void JetBoatUpdate(void);                                    // 0x456860 (explode.cpp)
 void Unknown456d60(void);                                    // 0x456d60 (explode.cpp)
 void Unknown458470(void);                                    // 0x458470 (explode.cpp)
 void Unknown467d70(void);                                    // 0x467d70 (main.cpp)
@@ -134,7 +134,7 @@ MODELFNS g_ItemModelFns[] = {                                // 0x63b190
 };
 
 OBJTYPE g_ObjTypes2[] = {                                    // 0x63b1f0
-    { "cmch", { OFN(Unknown4338c0), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
+    { "cmch", { OFN(HeliEvent), OFN(HeliInit), OFN(HeliAim), OFN(Unknown437100) } },
     { "CHel", { OFN(RocketVehicleEvent), OFN(GunVehicleInit), OFN(VehicleTarget), OFN(Unknown44bab0) } },
     { "tgrp", { OFN(BreakUpdate), OFN(LoadPointModels), 0, 0 } },
     { "rokt", { OFN(MissileInit), OFN(RoktInit), 0, OFN(RoktIO) } },
@@ -157,9 +157,9 @@ OBJFNS g_ObjFns[] = {                                        // 0x63b328
     { "hlfr", OFN(Unknown4d2a70), 0 },
     { "arty", OFN(ArtyUpdate), 0 },
     { "cveh", OFN(Unknown455050), 0 },
-    { "cbot", OFN(Unknown455db0), 0 },
-    { "cbbt", OFN(Unknown456300), 0 },
-    { "cjbt", OFN(Unknown456860), 0 },
+    { "cbot", OFN(BoatUpdate), 0 },
+    { "cbbt", OFN(RotorBoatUpdate), 0 },
+    { "cjbt", OFN(JetBoatUpdate), 0 },
     { "cpln", OFN(Unknown456d60), 0 },
     { "ctrn", OFN(Call455050), 0 },
     { "aflr", OFN(RoundUpdate), 0 },

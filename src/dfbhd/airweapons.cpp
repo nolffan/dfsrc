@@ -15,6 +15,7 @@
 #include "client.h"
 #include "player.h"
 #include "gcolor.h"
+#include "game.h"
 
 // The loadout that the player permits (0x71e4f0): not 0, the weapon can
 // be used.
@@ -254,6 +255,356 @@ void UpdateHeliView(OBJECT *obj)
     MatrixToPlace(&obj->place, OBJ_MATRIX(obj));
     obj->flags |= 0x80000;
     UpdateListener();
+}
+
+}
+extern "C++" {
+extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server.cpp)
+extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
+extern int g_TargetKind;                                     // 0x96c6f4 (player.cpp)
+extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
+extern int g_Snd_GS_20MMTAIL;                                // 0xa02008 (dbf.cpp)
+extern short g_RotorVol, g_RotorVol2, g_RotorVol3, g_RotorVol4; // 0x7f2c90, 0x7f2d10, 0x7f2d12, 0x7f2d8c (helicopter.cpp)
+extern int g_RotorPitch, g_RotorPitch2, g_RotorPitch3, g_RotorPitch4; // 0x7f2d20, 0x7f2d1c, 0x7f2d18, 0x7f2d88
+extern int g_RotorSpeed;                                     // 0x7f2d24
+
+extern PLACE g_HeliEyePlace;                                 // 0x7f2cf8 (helicopter.cpp)
+extern WEAPON g_HeliFlare;                                   // 0x7f2c98 (helicopter.cpp)
+extern FFSTATE g_FFState;                                    // 0x817658 (farp.cpp)
+extern int g_Frame;                                          // 0x9f374c
+extern PATH g_Paths[];                                       // 0x70fff0 (items.cpp)
+extern OBJECT *g_PathObjects;                                // 0x71590c (items.cpp)
+void ClearFarp(void);                                        // 0x449410 (farp.cpp)
+void FarpCheckPlayer(OBJECT *obj);                           // 0x448b90 (farp.cpp)
+int FarpRefuel(OBJECT *obj);                                 // 0x447af0 (farp.cpp)
+void FarpPlayer(OBJECT *obj);                                // 0x447c10 (farp.cpp)
+}
+extern "C" {
+void HeliCrash(OBJECT *obj);                                 // 0x43b310 (helicopter.cpp)
+void HeliRanges(OBJECT *obj);                                // 0x43b200 (helicopter.cpp)
+void MoveHeliParts(OBJECT *obj);                             // 0x437d30 (helicopter.cpp)
+void Unknown438150(OBJECT *obj);                             // 0x438150 (helicopter.cpp): the flight of the player's helicopter
+int AddRenderItem(int a, int b, int c, int d);               // 0x526070 (render.cpp)
+void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d); // 0x5260f0 (render.cpp)
+void FixInterp(int *out, int x, int x0, int x1, int y0, int y1); // 0x4be950 (dbf.cpp)
+void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660 (dbf.cpp)
+void MoveLight(int id, VECTOR *pos);                         // 0x50cd30 (lights.cpp)
+void SetLightIntensity(int id, float v);                     // 0x50cbf0 (lights.cpp)
+extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
+extern int g_a34384;                                         // 0xa34384: the volume of the engine (not defined yet)
+extern int g_a3437c;                                         // 0xa3437c: the volume of the rotor (not defined yet)
+// The sound of the dialog channels (dbf.cpp's PlayDialog 0x4bda00).
+struct DLGSOUND {
+    int unknown00;                              // +0x00, the object
+    int sound;                                  // +0x04
+    int unknown08;                              // +0x08, its position
+    int unknown0c;                              // +0x0c, its move
+    int channel;                                // +0x10
+    int unknown14;                              // +0x14
+    int volume;                                 // +0x18
+    short unknown1c;                            // +0x1c
+};
+void PlayDialog(DLGSOUND *sound);                            // 0x4bda00 (dbf.cpp)
+PLACE *HeliAimPoint(OBJECT *obj, int keep, int a);           // 0x43a960 (helicopter.cpp)
+int FarpDistance(OBJECT *obj);                               // 0x448bc0 (farp.cpp)
+int HeightAt(OBJECT *obj, int a, int b, int c, int d, int e); // 0x47fd80 (bms.cpp)
+EVENT *GetEvent(void);                                       // 0x494110 (glass.cpp)
+int BuildCoded(char *buf, int size, OBJECT *obj, int a);     // 0x49e130 (server.cpp)
+int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fcd0 (server.cpp)
+void PlayDialogSound(OBJECT *obj, int sound, VECTOR *pos, int a, int b, int c, int d, int *handle); // 0x4bd9b0 (dbf.cpp)
+int ScanTarget(SCAN *scan, OBJECT *obj, void *bearing);      // 0x4c3480 (scan.cpp)
+int Fire(WEAPON *w);                                         // 0x4c8e30 (weapon.cpp)
+void PathNodeReached(int who, int path, int node);           // 0x444960 (triggers.cpp)
+void PathNodeScript(unsigned int id, int path, int node);    // 0x444990 (triggers.cpp)
+void SetTrigBit444a20(int a, int b);                         // 0x444a20 (triggers.cpp)
+void SetTrigBit444ab0(unsigned int a, int b);                // 0x444ab0 (triggers.cpp)
+void SetTrigBit444b40(int b, unsigned int a);                // 0x444b40 (triggers.cpp)
+void SetTrigBit444bf0(unsigned int a, unsigned int b);       // 0x444bf0 (triggers.cpp)
+int BuildObjState(char *buf, int size, OBJECT *obj, int a);  // 0x422e70
+void NetSend(int type, int a, int to, void *data, int len);  // 0x4238a0
+
+// The flares of the player's helicopter (the fields 0x96c430..0x96c43c of
+// g_PlayerState): the volume of their sound, the sound, the frame of the
+// last pair and the frame of the first.
+#define g_FlareVolume PLAYERSTATE_INT(0x1a0)                 // 0x96c430
+#define g_FlareSound PLAYERSTATE_INT(0x1a4)                  // 0x96c434
+#define g_FlareLast PLAYERSTATE_INT(0x1a8)                   // 0x96c438
+#define g_FlareFirst PLAYERSTATE_INT(0x1ac)                  // 0x96c43c
+#define PLAYERSTATE_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
+#define INFO_INT(i, off) (*(int *)((char *)(i) + (off)))
+
+// 0x433300: the update of a helicopter: for the player's its flight
+// (0x438150), its parts and its render item; for the others the move to
+// the place from the server, the parts, the rotor sounds and the sound of
+// the gun; then the light of the helicopter, and the next update of the
+// player's.
+// near: the order of the loads of the move to the place from the server.
+void UpdateHeli(OBJECT *obj)
+{
+    HELI *h = HELIOF(obj);
+    unsigned int speed;
+    int rpm;
+    int vol;
+    int v;
+    DLGSOUND s;
+    VECTOR pos;
+
+    HeliRanges(obj);
+    if (obj == g_PlayerState.player) {
+        QueueRadio(obj, 0);
+        Unknown438150(obj);
+        MoveHeliParts(obj);
+        speed = h->unknown04 / 0x11c7;
+        if (!h->sound)
+            h->sound = AddRenderItem((int)obj, 0xc0000, 0xf0000, speed);
+        MoveRenderItem(h->sound, (int)obj, OBJ_MATRIX(obj), 0x1e0000, speed);
+        g_FFState.unknown18 = speed;
+    } else {
+        if (!(obj->flags & 4)) {
+            OBJ_FIELD(obj, VECTOR, 0x1f4).x += obj->motion[0];
+            OBJ_FIELD(obj, VECTOR, 0x1f4).y += obj->motion[1];
+            OBJ_FIELD(obj, VECTOR, 0x1f4).z += obj->motion[2];
+            OBJ_FIELD(obj, VECTOR, 0x1e0).x += obj->motion[0];
+            OBJ_FIELD(obj, VECTOR, 0x1e0).y += obj->motion[1];
+            OBJ_FIELD(obj, VECTOR, 0x1e0).z += obj->motion[2];
+            obj->pos.x += (OBJ_FIELD(obj, VECTOR, 0x1f4).x - obj->pos.x) >> 4;
+            obj->pos.y += (OBJ_FIELD(obj, VECTOR, 0x1f4).y - obj->pos.y) >> 4;
+            obj->pos.z += (OBJ_FIELD(obj, VECTOR, 0x1f4).z - obj->pos.z) >> 4;
+            obj->roll += (OBJ_FIELD(obj, int, 0x208) - obj->roll) >> 4;
+            obj->yaw += (OBJ_FIELD(obj, int, 0x200) - obj->yaw) >> 4;
+            obj->pitch += (OBJ_FIELD(obj, int, 0x204) - obj->pitch) >> 4;
+            if (obj->unknown12c)
+                PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->unknown12c);
+            else if (obj->def && obj->def->unknown184)
+                PlaceMatrixEx(OBJ_MATRIX(obj), &obj->place, obj->def->unknown184);
+            else
+                PlaceMatrix(OBJ_MATRIX(obj), &obj->place);
+            obj->flags |= 0x80000;
+        }
+        MoveHeliParts(obj);
+        if (obj->flags & 0x800)
+            h->unknown66 = 10;
+        if (g_Unknowna0224c && !(obj->flags & 2)) {
+            rpm = ((h->unknown26 * 0x28f5c + 0x80) >> 8) - 0x800;
+            s.unknown08 = (int)&obj->pos;
+            g_RotorSpeed = h->unknown04 / 0x11c7;
+            s.unknown00 = (int)obj;
+            s.unknown14 = 0xf;
+            s.unknown0c = (int)obj->motion;
+            if (g_RotorSpeed > 0x10000)
+                g_RotorSpeed = 0x10000;
+            g_RotorPitch = 0;
+            g_RotorVol = 0;
+            g_RotorPitch3 = 0;
+            g_RotorVol4 = 0;
+            g_RotorPitch4 = 0;
+            g_RotorVol2 = 0;
+            g_RotorPitch2 = 0;
+            g_RotorVol3 = 0;
+            if (h->flags & 0x10) {
+                v = 0;
+                if (g_RotorSpeed <= g_RotorLoops[1])
+                    FixInterp(&v, g_RotorSpeed, g_RotorLoops[0], g_RotorLoops[1], 0, 0xffff);
+                else if (g_RotorSpeed <= g_RotorLoops[2])
+                    v = 0xffff;
+                else if (g_RotorSpeed <= g_RotorLoops[3])
+                    FixInterp(&v, g_RotorSpeed, g_RotorLoops[2], g_RotorLoops[3], 0xffff, 0);
+                g_RotorVol = v;
+                FixInterp(&g_RotorPitch, g_RotorSpeed, g_RotorLoops[4], g_RotorLoops[5], g_RotorLoops[6], g_RotorLoops[7]);
+                FixInterp(&v, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], 0, 0xffff);
+                FixInterp(&g_RotorPitch3, g_RotorSpeed, g_RotorLoops[8], g_RotorLoops[9], g_RotorLoops[10], g_RotorLoops[11]);
+                if (rpm > 0xffff)
+                    rpm = 0xffff;
+                vol = ((rpm & 0xffff) * g_a3437c + 0x80) >> 8;
+                g_RotorVol = ((g_RotorVol & 0xffff) * g_a3437c + 0x80) >> 8;
+                g_RotorVol4 = ((v & 0xffff) * g_a3437c + 0x80) >> 8;
+                if (OBJ_FIELD(obj->def, int, 0x240)) {
+                    s.channel = 3;
+                    s.sound = OBJ_FIELD(obj->def, int, 0x240);
+                    s.volume = g_RotorPitch3;
+                    s.unknown1c = g_RotorVol4;
+                    PlayDialog(&s);
+                }
+                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                    s.channel = 0;
+                    s.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    s.volume = g_RotorSpeed;
+                    s.unknown1c = vol;
+                    PlayDialog(&s);
+                }
+            } else {
+                if (rpm > 0xffff)
+                    rpm = 0xffff;
+                if (OBJ_FIELD(obj->def, int, 0x234)) {
+                    s.channel = 0;
+                    s.sound = OBJ_FIELD(obj->def, int, 0x234);
+                    s.volume = g_RotorSpeed;
+                    s.unknown1c = ((rpm & 0xffff) * g_a34384 + 0x80) >> 8;
+                    PlayDialog(&s);
+                }
+            }
+            if (h->unknown66 && OBJ_FIELD(obj->def, int, 0x24c)) {
+                s.unknown14 = h->unknown66;
+                s.channel = 6;
+                s.sound = OBJ_FIELD(obj->def, int, 0x24c);
+                s.volume = 0x10000;
+                s.unknown1c = (short)0xffff;
+                PlayDialog(&s);
+            }
+        }
+        if (h->unknown66 && !--h->unknown66)
+            PlaySoundDelayed(g_Snd_GS_20MMTAIL, &obj->pos, obj);
+    }
+    if (OBJ_FIELD(obj, unsigned short, 0x158) && g_TerrainE9191c) {
+        if (obj->flags & 2)
+            SetLightIntensity(OBJ_FIELD(obj, unsigned short, 0x158), 0);
+        else if (obj->flags & 4)
+            SetLightIntensity(OBJ_FIELD(obj, unsigned short, 0x158), 0);
+        else {
+            v = OBJ_FIELD(obj, unsigned short, 0x1b8);
+            SetLightIntensity(OBJ_FIELD(obj, unsigned short, 0x158), v * (1.0f / 65536.0f));
+            pos = obj->pos;
+            pos.z -= 0x24000;
+            MoveLight(OBJ_FIELD(obj, unsigned short, 0x158), &pos);
+        }
+    }
+    if (obj == g_PlayerState.player) {
+        g_PlayerState.player->delay--;
+        if (g_PlayerState.player->delay <= 0)
+            g_PlayerState.player->func22c(g_PlayerState.player, 0, 0);
+    }
+}
+
+// 0x4338c0: the function of the events of a helicopter: the crash (4),
+// the force feedback of a hit (1); then for the player's helicopter of a
+// client its update: the FARP, the flares, the lock of the target, the
+// triggers of the target and of the nodes of its path.
+// near: the registers of the target of the triggers.
+void HeliEvent(OBJECT *obj, int event)
+{
+    EVENT *e;
+    OBJECT *t;
+    OBJECT *node;
+    unsigned int dx, dz, r, d;
+    int path;
+    int i;
+    int frames;
+    SCAN scan;
+
+    if (event == 4) {
+        HeliCrash(obj);
+        if (obj == g_PlayerState.player)
+            ClearFarp();
+    } else if (event == 1) {
+        if (obj == g_PlayerState.player) {
+            e = GetEvent();
+            g_FFState.spring = 0xff;
+            g_FFState.angle = OBJ_FIELD(e, int, 0xc);
+            g_FFState.rotor = OBJ_FIELD(e, int, 0x30) << 6;
+        }
+        return;
+    }
+    if (!g_9f2194 || obj != g_PlayerState.player)
+        return;
+    obj->delay = 8;
+    if (!obj->def || !OBJ_FIELD(obj->def, int, 0xbc))
+        return;
+    OBJ_FIELD(obj, int, 0x1a8) = abs(OBJ_FIELD(OBJ_FIELD(OBJ_FIELD(obj->def, char *, 0xbc), char *, 0x84), int, 0x28));
+    obj->delay = 8;
+    HeightAt(obj, 0, 0, 0, 0x10000, 0);
+    if (!(obj->flags & 4)) {
+        if (!(HELIOF(obj)->flags & 0x10) && (HELIOF(obj)->flags & 0x10000) && (HELIOF(obj)->flags & 8)
+            && obj->motion[0] < 0x10000 && obj->motion[1] < 0x10000 && obj->motion[2] < 0x10000)
+            FarpCheckPlayer(obj);
+        if ((HELIOF(obj)->flags & 0x10000) && (HELIOF(obj)->flags & 8)
+            && obj->motion[0] < 0x10000 && obj->motion[1] < 0x10000 && obj->motion[2] < 0x10000
+            && !(HELIOF(obj)->flags & 0x40000) && FarpDistance(obj) < 0x1800) {
+            FarpRefuel(obj);
+            HELIOF(obj)->flags |= 0x40000;
+        }
+    }
+    if (!(HELIOF(obj)->flags & 0x10000) && (HELIOF(obj)->flags & 0x40000)) {
+        HELIOF(obj)->flags &= ~0x40000;
+        FarpPlayer(obj);
+    }
+    if (g_FlareVolume) {
+        PlayDialogSound(obj, g_FlareSound, &obj->pos, 0xfe, g_FlareVolume, 0x1c000, 0xffff, 0);
+        g_FlareVolume -= obj->delay;
+        if (g_FlareVolume < 0)
+            g_FlareVolume = 0;
+        if (g_Frame - g_FlareLast > 12) {
+            g_FlareLast = g_Frame;
+            if (!g_FlareFirst)
+                g_FlareFirst = g_Frame;
+            if (g_Frame - g_FlareFirst < 0x5d) {
+                Fire(&g_HeliFlare);
+                Fire(&g_HeliFlare);
+            }
+        }
+    } else
+        g_FlareFirst = 0;
+    if (obj->info->target) {
+        HeliAimPoint(g_PlayerState.player, 1, 1);
+        scan.place = &g_HeliEyePlace;
+        scan.self = g_PlayerState.player;
+        scan.flags = 0xf7;
+        scan.kind = g_TargetKind;
+        scan.range2 = 0x7d00000;
+        scan.range1 = 0x7d00000;
+        scan.range10 = 0xc80000;
+        scan.fov4 = 0x238e38c0;
+        scan.fov2 = 0x238e38c0;
+        scan.fov1 = 0x238e38c0;
+        scan.side = g_PlayerState.player->side;
+        if (!ScanTarget(&scan, obj->info->target, 0)) {
+            obj->info->target = 0;
+            INFO_INT(obj->info, 0x38) &= ~1;
+            if (g_Multiplayer) {
+                if (g_Replay) {
+                    if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
+                        g_SendFlags = 0xc;
+                        ServerSend(0x12, 1, 0x50, g_ServerMsg.data, g_ServerMsg.len);
+                    }
+                } else if (g_9f2194 && obj == g_PlayerState.player) {
+                    if ((g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 1)) > 0)
+                        NetSend(10, 1, -1, g_Msg.data, g_Msg.len);
+                }
+            }
+        }
+    }
+    // The target: the locked one, else the one of the sensors.
+    if (obj && &obj) {
+        t = obj->info->target;
+        if (!t)
+            t = OBJ_FIELD(obj, OBJECT *, 0x1ac);
+    } else
+        t = obj;
+    if (t) {
+        SetTrigBit444a20(obj->group, t->group);
+        SetTrigBit444ab0(obj->pathid, t->group);
+        SetTrigBit444b40(obj->group, t->pathid);
+        SetTrigBit444bf0(obj->pathid, t->pathid);
+    }
+    path = obj->info->path;
+    if (path && (obj->side == 1 || obj->side == 2)) {
+        for (i = 0; i < g_Paths[path].count; i++) {
+            node = &g_PathObjects[g_Paths[path].nodes[i]];
+            dx = abs(node->pos.x - obj->pos.x);
+            dz = abs(node->pos.y - obj->pos.y);
+            r = node->size;
+            if (dx <= r && dz <= r) {
+                if (dx > dz)
+                    d = (dz >> 1) + dx;
+                else
+                    d = (dx >> 1) + dz;
+                if (d <= r) {
+                    PathNodeReached(obj->group, path, i);
+                    PathNodeScript(obj->pathid, obj->info->path, i);
+                }
+            }
+            path = obj->info->path;
+        }
+    }
 }
 
 // 0x433d60: the matrices of the parts of a helicopter (the model's
