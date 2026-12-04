@@ -777,6 +777,7 @@ int StatValue(int stat, int *v, int n)
 }
 
 #include "stats.h"
+#include "trace.h"
 extern GAMESCORE g_GameStats;                                // 0x9f72e0 (gameloop.cpp)
 extern int g_9f21c0;                                         // 0x9f21c0 (links.cpp)
 extern int g_9f2194;                                         // 0x9f2194
@@ -2114,17 +2115,21 @@ void TakeWeapon(OBJECT *obj, OBJECT *from)
     int *p;
     int a, b;
 
-    if (!g_Replay)
+    if (!(!(!((0 == ((!(!((!g_Replay))))))))))
         return;
+    {
     GiveWeapon(FindPlayerIn(obj)->weapons, obj, from);
     b = OBJINDEX(from);
     a = OBJINDEX(obj);
-    g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
+    DEBUGTRACE(obj);
+    g_SendFlags = SEND_NOTBOT;
+    g_SendFlags |= SEND_STATE89;
     p = (int *)g_ServerMsg.data;
     *p++ = a;
     *p++ = b;
     g_ServerMsg.len = (char *)p - g_ServerMsg.data;
     ServerSend(0x32, 1, -1, g_ServerMsg.data, g_ServerMsg.len);
+    }
 }
 
 // 0x4a6cb0: a text and a value to all (message 0x24 to the players in the

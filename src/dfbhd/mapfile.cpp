@@ -12,6 +12,7 @@
 #include "objtype.h"
 #include "world.h"
 #include "server.h"
+#include "trace.h"
 
 struct TEAMSAVE;
 struct BRAINSAVE;
@@ -1823,7 +1824,9 @@ int WriteObjectSections(HANDLE f, char *header)
 {
     FIELD(header, 0xf8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
     FIELD(header, 0x100, int) = 0x5b4;
-    if ((FIELD(header, 0xfc, int) = WriteObjects(f, g_Objects, 0x100)) == -1)
+    OBJECT *objs = g_Objects;
+    DEBUGTRACE(header);
+    if (-1 == (FIELD(header, 0xfc, int) = WriteObjects(f, objs, 0x100)))
         return 0;
     FIELD(header, 0xd8, int) = SetFilePointer(f, 0, 0, FILE_CURRENT);
     FIELD(header, 0xe0, int) = 0x5b4;

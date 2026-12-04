@@ -962,14 +962,22 @@ void InitCommands(void)
             g_HeldCmds[g_NumHeldCmds++] = i;
     }
     g_NumActiveCmds = 0;
-    for (i = 0; i < 768; i++) {
-        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
+    {
+    i = 0;
+    while (i < 768)
+    {
+        int keys;
+        keys = (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000));
+        if (g_KeyCmdDefs[i].id && keys
             && (g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
             g_ActiveCmds[g_NumActiveCmds++] = i;
+        i++;
     }
-    for (i = 0; i < 768; i++) {
-        if (g_KeyCmdDefs[i].id && (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000))
-            && !(g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4))
+    }
+    for (i = 0; 768 > i; i++) {
+        int keys2 = (g_KeyCmdDefs[i].key2 | (g_KeyCmdDefs[i].flags & 0x300000));
+        if (g_KeyCmdDefs[i].id && keys2
+            && ((g_KeyCmdDefs[i].key3 | g_KeyCmdDefs[i].key4) == 0))
             g_ActiveCmds[g_NumActiveCmds++] = i;
     }
     g_NumJoyCmds = 0;

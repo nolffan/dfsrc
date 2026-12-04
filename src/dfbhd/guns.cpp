@@ -9,6 +9,7 @@
 #include "trigger.h"
 #include "sky.h"
 #include "player.h"
+#include "trace.h"
 
 extern AMMODEF *g_AmmoDefs;                                  // 0x683ee8 (ammodef.cpp)
 extern int g_Frame;                                          // 0x9f374c
@@ -312,7 +313,9 @@ int VehAttack(OBJECT *obj)
     behind = 0;
     if (!ai)
         return 0;
-    p = ai->def + 0x3c;
+    p = ai->def;
+    p += 0x3c;
+    DEBUGTRACE(ai);
     t = ai->target;
     if (t) {
         dx = t->pos.x - obj->pos.x;
@@ -321,10 +324,12 @@ int VehAttack(OBJECT *obj)
         d = (unsigned int)(angle - obj->yaw) >> 24;
         if (d >= 0x80)
             d = 0x100 - d;
-        if (d < 0x40 || (behind = 1, ai->unknowna4 > 0xba))
-            ai->unknown20c = angle;
+        // !((!x) == 0) is !x, but only this form gives retail's code (the
+        // permuter farm found it)
+        if (!(((!(d < 0x40 || (behind = 1, ai->unknowna4 > 0xba))) == 0)))
+        ai->unknown20c = obj->yaw;
         else
-            ai->unknown20c = obj->yaw;
+        ai->unknown20c = angle;
         h = GroundAround(obj);
         ai->ground = OBJ_FIELD(ai, int, 0xd0) + *(int *)(p + 0x9c);
         dist = Distance(abs(dx), abs(dy), 0);

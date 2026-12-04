@@ -598,10 +598,18 @@ int SCORETEAM::Save(char *name)
     char text[0x200];
 
     if (!name)
-        return -1;
+        {
+            short fail = -1;
+            return fail;
+        }
+    {
     DeleteFileA(name);
     if (OpenLog(name, &file, 2) < 0)
-        return -1;
+        {
+            int fail2 = -1;
+            return fail2;
+        }
+    {
     WriteLogLine(file, g_ScoreSep);
     WriteLogLine(file, "// NovaLogic Score INI file");
     WriteLogLine(file, g_ScoreSep);
@@ -625,6 +633,7 @@ int SCORETEAM::Save(char *name)
         WriteLogLine(file, g_NoText);
         WriteLogLine(file, g_NoText);
         sprintf(text, "GAMETYPE \"%s\"", t->name);
+        f = t->fields;
         WriteLogLine(file, text);
         WriteLogLine(file, g_NoText);
         for (k = 0; k < t->count; k++, f++) {
@@ -645,6 +654,8 @@ int SCORETEAM::Save(char *name)
     }
     CloseLog(file);
     return 0;
+    }
+    }
 }
 
 // 0x4c00d0: the default score of the nine game types (DM, TDM, COOP,

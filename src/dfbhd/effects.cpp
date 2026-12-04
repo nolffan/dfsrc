@@ -10,6 +10,7 @@
 #include "game.h"
 #include "objtype.h"
 #include "world.h"
+#include "trace.h"
 
 extern "C" {
 void PlaceMatrix(MATRIX *m, PLACE *place);                   // 0x55eee0
@@ -497,15 +498,22 @@ void DrawDoor(GMODEL *model, int unused, OBJECT *obj)
         FMatrixFrom(&m, OBJMATRIX(obj));
     for (i = 0; i < model->numparts; i++)
         g_DrawMatrices[i] = m;
-    for (i = 0; i < model->numparts; i++) {
+    {
+    i = 0;
+    while (i < model->numparts)
+    {
         if ((g_HiddenParts | obj->partmask) & (1 << i))
             FIELD(&g_DrawMatrices[i].m[15], 0, int) = 0;
+        i++;
     }
-    for (i = 0; i < n; i++) {
+    }
+    for (i = 0; i < n; ++i) {
         if ((d = obj->firstdoor + i) >= 0)
             g_DoorAnim[i] = FIELD(&g_Doors[d], 4, int);
     }
-    if (model->flags & 1)
+    int flags = model->flags;
+    DEBUGTRACE(model);
+    if (flags & 1)
         DrawModels2(model, g_DrawMatrices);
     else
         DrawModels(model, g_DrawMatrices);
@@ -516,8 +524,9 @@ void DrawDoor(GMODEL *model, int unused, OBJECT *obj)
 // near: retail loads n before obj after the first loop.
 MATRIX *DoorMatrices(MODEL *model, OBJECT *obj)
 {
-    GMODEL *gm;
     FMATRIX *fm;
+    DEBUGTRACE(fm);
+    GMODEL *gm;
     int n;
     int i;
     int d;

@@ -9,6 +9,7 @@
 #include "render.h"
 #include "sky.h"
 #include <d3dx8core.h>
+#include "trace.h"
 
 extern int g_CtrlRegs[256];                                  // 0xb5baf4 (lod.cpp)
 #define g_FlickerRand (g_CtrlRegs[9])                       // 0xb5bb18
@@ -383,6 +384,7 @@ int AddLight(VECTOR *pos, int radius, int color, int mode, int time)
     if (g_NumLights >= MAX_LIGHTS)
         return 0;
     l = &g_Lights[g_NumLights++];
+    DEBUGTRACE(l);
 found:
     l->flags = 1;
     l->pos = *pos;

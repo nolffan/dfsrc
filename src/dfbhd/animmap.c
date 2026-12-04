@@ -1211,9 +1211,9 @@ int BoneAnim2(ANIMOBJ *obj, ANIMMATRIX *m, BONEMODEL2 *model)
             v[0] = pt[0] * p.m[0] + pt[1] * p.m[4] + pt[2] * p.m[8] + p.m[12];
             v[1] = pt[0] * p.m[1] + pt[1] * p.m[5] + pt[2] * p.m[9] + p.m[13];
             v[2] = pt[0] * p.m[2] + pt[1] * p.m[6] + pt[2] * p.m[10] + p.m[14];
-            t.m[12] += v[0] + pos[i][0];
-            t.m[13] += v[1] + pos[i][1];
-            t.m[14] += v[2] + pos[i][2];
+            t.m[12] = t.m[12] + (pos[i][0] + v[0]);
+            t.m[13] = t.m[13] + (v[1] + pos[i][1]);
+            t.m[14] = t.m[14] + (pos[i][2] + v[2]);
         }
         m[i] = t;
     }

@@ -9,6 +9,7 @@
 #include "terrain.h"
 #include "render1.h"
 #include "tokfile.h"
+#include "trace.h"
 
 extern "C" {
 void *fmem_AllocAlign(int size, int unused1, int unused2, char *name, int align);  // 0x563930
@@ -1087,8 +1088,10 @@ int DepthAt(int x, int y, int z)
     int py;
     int d;
     unsigned short *map;
+    bx = (x >> 25);
 
-    bx = (x >> 25) - g_BlockX0;
+    DEBUGTRACE(map);
+    bx -= g_BlockX0;
     ny = -y;
     by = (ny >> 25) - g_BlockY0;
     if (bx & g_BlockXMask)

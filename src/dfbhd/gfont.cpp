@@ -11,6 +11,7 @@
 #include <windows.h>
 #include <d3d8.h>
 #include "glib.h"
+#include "trace.h"
 
 GFont *g_FontList;                  // 0xe9bc6c
 
@@ -79,30 +80,43 @@ int GFont::Load(GFONTFILE *data)
 // whose sum is 255 or more sets the four.
 void GrowPixels(DWORD *pix, int size, int passes)
 {
-    DWORD *tmp, *s, *d;
-    int n, x, y;
+    // dead locals: the source of GrowPixels was larger (the inline budget)
+    int unused1 = passes * 2;
+    int unused0 = 0;
+    DWORD *s, *tmp, *d;
+    DEBUGTRACE(s);
+    DEBUGTRACE(tmp);
+    int x, n, y;
     DWORD m;
 
     n = size * size * 4;
     tmp = (DWORD *)operator new(n);
-    for (; passes > 0; passes--) {
-        memcpy(tmp, pix, n);
+    while (passes > 0)
+    {
         s = tmp;
         d = pix;
+        memcpy(tmp, pix, n);
         for (y = size - 1; y > 0; y--) {
-            for (x = size - 1; x > 0; x--) {
-                m = ((s[0] & 0xff) + (s[1] & 0xff) + (s[size] & 0xff)
-                     + (s[size + 1] & 0xff) < 0xff) - 1;
+            {
+            x = size - 1;
+            while (x > 0)
+            {
+                int sum = ((0xff & s[0]) + ((s[1] & 0xff)) + (s[size] & 0xff)
+                     + (s[1 + size] & 0xff) < 0xff);
+                m = sum - 1;
                 d[0] |= m;
                 d[1] |= m;
                 d[size] |= m;
                 d[size + 1] |= m;
+                ++d;
                 s++;
-                d++;
+                x--;
             }
-            s++;
+            }
             d++;
+            s++;
         }
+        passes--;
     }
     operator delete(tmp);
 }

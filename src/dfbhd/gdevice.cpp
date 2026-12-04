@@ -834,13 +834,13 @@ int GHW::SetWorkarounds()
 // "return -1" block, ours: the last one).
 int GHW::ValidateDisplayMode(unsigned adapter, int width, int height, int mode)
 {
-    int found;
     GCARDFIX *fix;
-    GMODEFIX *m;
+    int found;
     GDISPFMT *f;
+    GMODEFIX *m;
+    int sel;
     int n;
     int i;
-    int sel;
 
     found = 0;
     if (!g_ModeIdValid || g_ModeIdAdapter != adapter) {
@@ -899,7 +899,10 @@ int GHW::ValidateDisplayMode(unsigned adapter, int width, int height, int mode)
     }
     if (sel == -1)
         return -1;
+    else
+    {
     return found ? 0 : 0xffff800f;
+    }
 }
 
 // The sample counts 2..16 of multisampling that the device takes (bit n),

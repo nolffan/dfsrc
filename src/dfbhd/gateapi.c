@@ -93,17 +93,20 @@ int gate_Tokenize(char *s, char *buf, char **argv)
     word = 0;
     if (!s)
         return 0;
+    p = buf;
     if (!buf)
         return 0;
     if (!argv)
         return 0;
+    {
     quote = 0;
     n = 0;
-    while (*s) {
+    while (*s)
+    {
         if (!isspace(*s) || quote) {
-            if (!word) {
+            if ((word == 0)) {
+                ++n;
                 *argv++ = p;
-                n++;
                 word = 1;
             }
             if (*s == '"')
@@ -121,6 +124,7 @@ int gate_Tokenize(char *s, char *buf, char **argv)
     if (word)
         *p = 0;
     return n;
+    }
 }
 
 /* 0x5b8e40: 1 if a and b are equal (the case is ignored). */

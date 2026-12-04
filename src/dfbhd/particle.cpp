@@ -520,9 +520,14 @@ void LoadEffectData(PDEFGROUP *g, PTLEFFECTDATA *d)
     g->GetText("id", d->name);
     d->numdefs = 0;
     sec = g->Find("pdefs");
-    if (sec) {
-        for (v = sec->values.begin(); v != sec->values.end(); v++) {
+    if (!(sec))
+        return;
+    {
+        v = sec->values.begin();
+        while (v != sec->values.end())
+        {
             strcpy(d->defnames[d->numdefs], (*v).text.c_str());
+            v++;
             d->numdefs++;
         }
     }

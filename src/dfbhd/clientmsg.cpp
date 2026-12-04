@@ -2664,8 +2664,8 @@ int BuildAmmoCrc(char *buf, int size, int slot, unsigned int key)
     if (slot < 0 || slot >= g_NumAmmoDefs)
         crc = 0;
     else {
-        b = g_AmmoDefs[slot].unknown5c;
         a = g_AmmoDefs[slot].unknown50;
+        b = g_AmmoDefs[slot].unknown5c;
         c = (int)g_AmmoDefs[slot].effects;
         g_AmmoDefs[slot].unknown50 = 0;
         g_AmmoDefs[slot].unknown5c = 0;

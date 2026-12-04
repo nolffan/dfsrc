@@ -1097,7 +1097,9 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
     dev->SetTransform(D3DTS_VIEW, &g_Unknownbea768);
     w = (float)g_Viewport3D.Width;
     h = (float)g_Viewport3D.Height;
-    fovy = (float)(atan(tan(0.5f * (3.1415920f * (fov * 0.0055555557f))) * (h / w)) * 2);
+    // the brackets are needed: without them VC6 makes other code (the
+    // permuter farm found this form)
+    fovy = (float)(((((atan(tan(0.5f * (3.1415920f * (0.0055555557f * fov))) * (h / w)))) * 0x2)));
     aspect = w / h;
     {
         D3DXMATRIX p;

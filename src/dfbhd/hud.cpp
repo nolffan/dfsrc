@@ -41,7 +41,7 @@ int g_HudItemOn[23];                                         // 0xbf6ddc
 unsigned char g_HudItemMask[23];                             // 0xbf6e38
 int g_Unknownbf6eec;                                         // 0xbf6eec
 int g_Unknownbf6ef0;                                         // 0xbf6ef0
-int g_Unknownbf6ea0;                                         // 0xbf6ea0
+extern int g_AmmoFadeStart;                                  // 0xbf6ea0 (hudmisc.cpp)
 int g_Unknownbf6e90;                                         // 0xbf6e90
 int g_Unknownbf6eb0;                                         // 0xbf6eb0
 
@@ -174,7 +174,10 @@ void InitHud(void)
             break;
         }
     }
-    g_CompassNorth = (g_Unknown715720 & 0x20) ? 0x80000000 : 0;
+    if ((g_Unknown715720 & 0x20) != 0)
+        g_CompassNorth = 0x80000000;
+    else
+        g_CompassNorth = 0;
 }
 
 // 0x500f70
@@ -201,7 +204,7 @@ void ResetHud(void)
         g_HudItemOn[i] = (g_HudItemMask[i] & (1 << g_Unknown9f2124)) != 0;
     g_Unknownbf6eec = 0;
     g_Unknownbf6ef0 = 0;
-    g_Unknownbf6ea0 = 0;
+    g_AmmoFadeStart = 0;
     g_Unknownbf6e90 = 0;
     g_Unknownbf6eb0 = 0;
     g_HudOn = 1;

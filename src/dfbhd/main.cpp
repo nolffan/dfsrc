@@ -9,6 +9,7 @@
 #include "startup.h"
 #include "netlib.h"
 #include "sky.h"
+#include "trace.h"
 
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern char *g_SwapWarning;                                  // 0x626c90 (farp.cpp)
@@ -187,13 +188,14 @@ void UpdateScoreAvg(void)
 // near: retail stores max2 and keeps max on the x87 stack (8 bytes).
 void UpdateHealthBars(void)
 {
-    OBJDEF *def;
     float max;
-    float max2;
+    OBJDEF *def;
     float r;
+    float max2;
 
     def = g_PlayerState.player->def;
     max = def->maxhealth;
+    DEBUGTRACE(def);
     max2 = DEFSHORT(def, 0x15e);
     r = g_Score2Avg / max;
     if (r < 0.0f)
