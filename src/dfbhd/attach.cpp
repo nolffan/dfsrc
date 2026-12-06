@@ -1290,7 +1290,8 @@ inline void UpdateFlares(OBJECT *obj, VEHAI *ai, char *def)
 // it goes back to its state; a dead plane falls (the command 4, or 3 on
 // the ground).
 // near: retail adds def+0xe8 through ecx, not edx (registers). Tried: h >
-// ai->ground, h += in a second statement, ai->def, an early return.
+// ai->ground, h += in a second statement, ai->def, an early return,
+// def+0xe8 as the first operand.
 void PlaneUpdate(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -2174,7 +2175,10 @@ extern "C" VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x4
 // none, 1, escort the player or its target, follow the target of the
 // player, go to the player or back to the start. 1: the command is used.
 // near: retail puts the change of the state after case 14, ours after the
-// last case.
+// last case. Tried: a label in case 14 that the other cases go to (VC6
+// moves it to the end); the change of the state and "return 1" in each
+// case (the tail then comes after case 14, but the return of case 13 is
+// the shared one and "pop edi" moves before the store: 2 blocks).
 int VehLinkCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai;

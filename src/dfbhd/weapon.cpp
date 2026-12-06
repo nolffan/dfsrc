@@ -160,7 +160,7 @@ int CmdActive(int what);                                 // 0x462830
 void EyePlace(PLACE *pl, OBJECT *obj, WEAPON *w);     // 0x488450
 int SoundLength(int sound);                                  // 0x4be1d0
 void AddTimedMark(VECTOR *pos, int kind, int a, int flags, int b, int c, int d); // 0x43d290
-int PlaySoundSet(int soundset, VECTOR *pos, OBJECT *obj);    // 0x4be5d0
+int PlaySound3(int soundset, VECTOR *pos, OBJECT *obj);      // 0x4be5d0 (dbf.cpp)
 void LowerWeapon(int raise);                                 // 0x48b090 (player.cpp)
 int SendObjFlag(OBJECT *obj, int v);                         // 0x423e40 (clientmsg.cpp: a char)
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
@@ -783,8 +783,8 @@ void WeaponParticleEnd(int particle, WEAPON *w)
 // the round, the bursts (the flag "Burst": three shots), the change to
 // the mode recoil, the particle, the noise of the shot, the sound and
 // the heat of the weapon.
-// near: retail loads obj->weapondef again for the second test of
-// unknown44 (after the store of a byte of obj).
+// Retail loads obj->weapondef again for the second test (after the store
+// of a byte of obj): a volatile read gives it.
 int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 {
     PLACE pl;
@@ -814,7 +814,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
         memset(&pl, 0, sizeof(pl));
         if (g_WeaponDefs[obj->weapondef].attackanim == 1)
             *((char *)obj + 0x216) = 0x28;
-        if (g_WeaponDefs[obj->weapondef].attackanim == 2)
+        if (g_WeaponDefs[*(volatile int *)&obj->weapondef].attackanim == 2)
             *((char *)obj + 0x215) = 8;
         EyePlace(&pl, obj, w);
         ClientShot(&pl, owner, 0, 2, owner->weapondef, w->unknown5b, arg);
@@ -835,7 +835,7 @@ int FireAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
             AddTimedMark(&owner->pos, len, owner->side, 2, 0, (int)owner, 0x3e);
     }
     if (!w->heat && w->def->soundset && obj)
-        PlaySoundSet(w->def->soundset, &obj->pos, obj);
+        PlaySound3(w->def->soundset, &obj->pos, obj);
     w->heat += w->def->stats->unknown24 + w->def->stats->unknown20 + w->unknown00 + 4;
     if (w->heat > 20)
         w->heat = 20;
@@ -919,7 +919,9 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 // 0x4c9d70: the action of the mode reload: at its start it sends the
 // reload of w (its place in the slots); at its end it changes to idle.
 // near: retail adds slot * 25 to index (ours: index to slot * 25). Tried:
-// index + slot * 25, a def local, slot * 5 * 5, index in a local.
+// index + slot * 25, a def local, slot * 5 * 5, index in a local,
+// 25 * slot, an inline function for the sum, a char parameter (as
+// clientmsg.cpp has it: worse).
 int ReloadAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
     OBJECT *o;

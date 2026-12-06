@@ -414,7 +414,9 @@ extern "C" int ClampZoom(void);                              // 0x488260 (waypoi
 // buttons (key2) of the held commands. The zoom of the weapon divides the
 // speed. near: our build pushes the two zeros of the calls of the first
 // loop before the test of the flag 0x100000 (retail after it), and places
-// the loop exits in the other order.
+// the loop exits in the other order. Retail puts the calls with x of the
+// first loop after the second loop. Tried: one if with "||" for the three
+// tests in each loop (51 bytes shorter: worse).
 extern "C" void MouseCommands(int target)
 {
     int dx, dy;
