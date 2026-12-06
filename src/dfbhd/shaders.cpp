@@ -586,7 +586,7 @@ void DrawWorldView(PLACE *place, int fov, float aspect, int terrain, int weapon,
     float pos[4];
     int sn;
     int n;
-    int fardist;
+    float fardist;
     int ang;
     int a;
     int k;
@@ -606,7 +606,7 @@ void DrawWorldView(PLACE *place, int fov, float aspect, int terrain, int weapon,
     cam.bottom = g_TargetHeight - 1;
     cam.fov = fov;
     SetCamera(g_Camera, &cam);
-    fardist = g_Sky.fogdist >> 16;
+    fardist = (float)(g_Sky.fogdist >> 16);
     t = 1;
     if (g_9f371c & 2) {
         t = 0;
@@ -619,7 +619,7 @@ void DrawWorldView(PLACE *place, int fov, float aspect, int terrain, int weapon,
         tv.unknown54 = 1.66f;
         if (!terrain)
             tv.unknown54 = 0.5f;
-        tv.farclip = (float)fardist;
+        tv.farclip = fardist;
         tv.unknown5c = 0;
         tv.unknown60 = 0;
         tv.unknown68 = t;
