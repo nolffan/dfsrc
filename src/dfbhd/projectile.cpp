@@ -1029,6 +1029,7 @@ rest:
 // 0x4d0f70: message 86. A round of the same type (or of the same owner and
 // type2) takes the new place; else obj is made.
 // near: retail reloads m before type after the matrix (one swap).
+// "found = 1" after SetRoundPlace is worse (other stores).
 void MsgRound(int from, MSGROUND *m)
 {
     OBJECT *obj;

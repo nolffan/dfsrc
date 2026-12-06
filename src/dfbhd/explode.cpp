@@ -1467,7 +1467,10 @@ extern "C" void VehSinkObject(OBJECT *obj);
 // the water, to the ground (or 0x19 below it in deep water, where it is
 // finished).
 // near: retail keeps the model in the home slot of obj and loads the
-// place before the motion (registers, scheduling).
+// place before the motion (registers, scheduling). Retail chooses the
+// model with an if/else and a store in each arm; "if (field) model =
+// field; else model = 2c" (533 bytes) and a volatile model (536) do not
+// give the two stores.
 void VehSinkObject(OBJECT *obj)
 {
     int deep;
