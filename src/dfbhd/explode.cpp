@@ -1253,7 +1253,10 @@ void ObjectLight2(OBJECT *obj)
     ObjectLight(obj);
 }
 
-// 0x459090: near: register allocation. The light of a vehicle with a
+// 0x459090: near: register allocation (retail keeps obj in eax and the
+// values in ecx and edx; ours obj in ecx and the values in eax). Tried:
+// "< 0x10001", the store of 0x10000 first, a local copy of obj. The light
+// of a vehicle with a
 // turret.
 void TurretLight(OBJECT *obj)
 {
@@ -2195,7 +2198,8 @@ void Explode45b330(OBJECT *obj, int a, int b)
 }
 
 // 0x45b370: near: retail stores the two zeros as constants, VC6 here with
-// a zero register. An object stops moving: the effect of its stop, and its
+// a zero register (retail also pops the argument of RemoveHullSounds after
+// the copy of the place). Tried: volatile stores, i set before the loop. An object stops moving: the effect of its stop, and its
 // sounds and effects end.
 void StopObjectMove(OBJECT *obj)
 {
@@ -2251,7 +2255,8 @@ int DetachObject(OBJECT *obj, OBJECT *other)
 }
 
 // 0x45bfb0: near: retail pushes esi and edi after the first call
-// (shrink-wrapping) and keeps other registers. Kills an object with the effect of its kind.
+// (shrink-wrapping) and keeps other registers. Tried: the part after
+// ClearMineField in a block, or in a static function that VC6 inlines. Kills an object with the effect of its kind.
 void KillObjectBy(OBJECT *obj, int arg)
 {
     DEATHFX *d;
@@ -2308,7 +2313,6 @@ void DrawModels(char *model, FMATRIX *m);                    // 0x4ffb20
 // 0x458ca0: the draw of the muzzle flash of the weapon that a vehicle has
 // chosen (type 0x1132, or 0x1133 for flag 0x1000), at the level lod of
 // its model: at the place of the weapon in the matrix of the vehicle.
-// near: registers (retail keeps obj in edi and i in esi).
 void DrawVehicleFlash(OBJECT *obj, int lod)
 {
     FMATRIX f;
@@ -2339,7 +2343,11 @@ void DrawVehicleFlash(OBJECT *obj, int lod)
     part = model->lods[lod];
     if (!part)
         return;
-    f = GetUnknownbe96e0()[i];
+    {
+        FMATRIX *fp = GetUnknownbe96e0();
+
+        f = fp[i];
+    }
     MatrixFromF(&m, &f);
     v.x = w[0];
     v.y = w[1];

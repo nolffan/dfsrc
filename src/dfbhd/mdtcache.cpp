@@ -80,9 +80,8 @@ MDTMATRIX *FMulMatrix(MDTMATRIX *a, MDTMATRIX *b);                 // 0x55d780 (
 MDTMATRIX *FMatrixInvert(MDTMATRIX *m);                          // 0x55d920 (fixmath.cpp)
 }
 
-// 0x4fcbf0: the bones of a model in the space of the camera m. near: the
-// stack slots of the two inductions are swapped (retail keeps the pointer
-// into g_ViewBones in the home slot of model).
+// 0x4fcbf0: the bones of a model in the space of the camera m. (The step
+// of v is the last statement of the body, not in the for.)
 void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
 {
     MDTSET *set = model->set;
@@ -94,7 +93,7 @@ void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
 
     g_Unknownb807b8 = 0;
     v = g_ViewBones;
-    for (i = 0; i < set->numbones; i++, v++) {
+    for (i = 0; i < set->numbones; i++) {
         b = &set->bones[i];
         v->bone = *b;
         inv = *FMatrixInvert(m);
@@ -106,6 +105,7 @@ void Unknown4fcbf0(MDTMODEL *model, MDTMATRIX *m)
         v->pos[0] = inv.m[8] * z + inv.m[4] * y + inv.m[0] * x;
         v->pos[1] = inv.m[9] * z + inv.m[5] * y + inv.m[1] * x;
         v->pos[2] = inv.m[10] * z + inv.m[6] * y + inv.m[2] * x;
+        v++;
     }
 }
 
