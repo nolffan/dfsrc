@@ -219,8 +219,9 @@ void UpdateHealthBars(void)
 
 // 0x467b40: the default video settings from the hardware and the speed of
 // the processor (MHz: fast over 1050, slow under 680). near: ours keeps
-// a zero in ebx for the whole function and spills one flag; retail makes
-// its zeros where it stores them.
+// a zero in ebx for the whole function and spills one flag (fast); retail
+// keeps fast in ebx and makes its zeros where it stores them. Tried: an
+// early return for !cfg, other orders and types of the declarations.
 void DefaultVideo(int *cfg)
 {
     unsigned mhz;
@@ -961,9 +962,11 @@ int LoadPffs(char *dir)
 // The line n of earlyerr.txt (the messages of the errors before the
 // texts of the game are loaded) in a message box. The file is not closed
 // (docs/RETAIL_BUGS.md).
+// The line buffer is 0x200 bytes, but fgets reads 0x400 (a retail bug: the
+// frame of GameInit, 0x468f10, has room for 0x200 bytes only).
 inline void EarlyError(int n)
 {
-    char line[0x400];
+    char line[0x200];
     char text[0x400];
     FILE *f;
     int i = 0;
@@ -995,8 +998,12 @@ inline void CopyText(char *dst, char *src, int n)
         *dst = 0;
         return;
     }
-    while (src[0]) {
-        *dst++ = *src++;
+    while (1) {
+        char c = *src;
+        if (!c)
+            break;
+        *dst++ = c;
+        src++;
         if (--n <= 1)
             break;
     }
@@ -1006,7 +1013,11 @@ inline void CopyText(char *dst, char *src, int n)
 // 0x468f10: the settings of the start: the keys of the toggles, the
 // options of the command line, the NovaWorld server of _devnova.txt, the
 // memory and the names of the system, the CPU (no MMX: an error).
-// near: the copy of the server name (CopyText) and the order of a store.
+// near: the same code, but other stack slots: retail puts fd, fd2, help, then
+// the line and text of EarlyError, ours help, fd, line, fd2, text; retail
+// also exchanges the slots -4 and -8 (i). The names and the order of the
+// declarations do not change them. A help buffer in the "/?" block or in an
+// inline function moves it to the top of the frame.
 int GameInit(void)
 {
     CPUSYSINFO info;
@@ -1140,7 +1151,7 @@ int GameInit(void)
     g_Sys.sysMemSize = 0x100000;
     g_Sys.timerRate = 50;
     g_Sys.title = g_95bb8c;
-    g_Sys.memSize = (g_ShotFlags & 1 ? 0x2000000 : 0) + 0x6000000;
+    g_Sys.memSize = g_ShotFlags & 1 ? 0x8000000 : 0x6000000;
     g_Sys.mapName = g_95bb24;
     g_Sys.version = g_95d3f8;
     g_Sys.unknown0c = 1;
@@ -1326,8 +1337,10 @@ int ErrorCount(void)
 #pragma auto_inline(off)
 // 0x469f70: the 3D devices (at most 3); 0 and a message if there is
 // none.
-// near: retail jumps from n = 3 to the test of the loop; ours copies the
-// test.
+// near: retail puts the "else if (g_NumCards == 0)" block after n = 3 (which
+// jumps to the test of the loop); ours puts it at the end and jumps back.
+// Tried: two separate ifs, the message in the else-if block, the test
+// written the other way (if <= 3 ... else), a goto from n = 3 to the loop.
 int ListDevices(void)
 {
     int caps[0x21];

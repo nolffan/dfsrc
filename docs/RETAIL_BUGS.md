@@ -681,6 +681,12 @@ Sources: `src/dfbhd/`.
   `FLAG_DO_T`) with `FLAG_VXDO_T`. In the game types other than 7 and 8
   it plays `FLAG_DO_T`, but the other two sides play no sound there.
 
+* `GameInit` (0x468f10, `main.cpp`), the inlined `EarlyError`: the
+  buffer of a line of `earlyerr.txt` is 0x200 bytes, but `fgets` reads at
+  most 0x400 bytes into it (the frame of `GameInit` has room for 0x200
+  bytes only). A line of more than 511 characters writes over the help
+  text and the second `WIN32_FIND_DATA` of `GameInit`.
+
 ### Calls with other arguments than the function takes
 
 The link of our build shows calls whose callers and callee disagree; each

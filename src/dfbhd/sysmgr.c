@@ -101,7 +101,6 @@ int str_Set(char **p, char *s)
     return 0;
 }
 
-/* near: registers (retail keeps max in edi, dst in esi). */
 /* 0x567b50: copies the line at src to dst (at most max - 1 characters);
  * *next is the line after it. */
 int str_ReadLine(char *src, char **next, char *dst, int max)
@@ -116,14 +115,17 @@ int str_ReadLine(char *src, char **next, char *dst, int max)
         return -1;
     if (max < 1)
         return -1;
+    p = src;
     if (!*src) {
         if (next)
             *next = src;
         return -1;
     }
-    p = src;
     n = 0;
-    while (max > 1) {
+    while (1) {
+        int left = max;
+        if (left <= 1)
+            break;
         c = *p;
         if (!c || c == '\n')
             break;
@@ -186,7 +188,10 @@ int str_Split(char *s, char *out, char **argv)
     return n;
 }
 
-/* near: retail loads *s again from memory where ours uses al. */
+/* near: retail loads *s again from memory where ours uses al (the first
+ * isdigit of the loop), and pushes ebx before the early return. Tried:
+ * while (*s) with s++ (pushes ebx first, but no early return), s[0],
+ * strlen(s) == 0, the early return before a while loop. */
 /* 0x567c70: the value of a hexadecimal number. */
 unsigned int str_Hex(char *s)
 {
