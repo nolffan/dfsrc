@@ -1817,16 +1817,14 @@ extern "C" void LoadColorMap(char *name)
 }
 
 // 0x53d1d0: a line INDEX_n = name: the number of the name for the tile n.
-// near: retail tests the address of the table before the loop.
 int TsdIndex(TSDLINE *l)
 {
     int idx = 0;
     int n;
-    TSDNAME *t;
 
     if (l) {
-        for (n = 0, t = g_TsdNames; t->name; n++, t++) {
-            if (!_stricmp(l->value, t->name)) {
+        for (n = 0; g_TsdNames[n].name; n++) {
+            if (!_stricmp(l->value, g_TsdNames[n].name)) {
                 idx = n;
                 break;
             }

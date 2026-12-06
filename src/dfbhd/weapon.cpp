@@ -2448,6 +2448,8 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n)
 // 0x4cd480: the rounds of the class cls that obj has (the class 1,
 // CLASS_MANA, is OBJECT+0xe4).
 // near: retail pushes esi after the test of obj (shrink-wrapping).
+// Tried: "if (obj) { ... } return 0;", a result local for the first two
+// returns (the RayHitObject form, also with the first test in it).
 int AmmoCount(int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
