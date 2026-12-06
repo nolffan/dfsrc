@@ -487,6 +487,8 @@ int VehMode4519a0(OBJECT *obj)
 
 // 0x451a40: near: retail keeps the speed in edi, not &ai->unknown38
 // (registers). A vehicle follows its path (slower near the end of a leg).
+// Tried: the speed with ?:, "(char *)ai + 0x38", "== -1" with a goto, the
+// two tests of the leg as one ?: (worse) and with a shared goto.
 void VehFollowPath(OBJECT *obj, VEHAI *ai)
 {
     int speed;

@@ -387,6 +387,25 @@ file.
 * A float constant must have retail's exact bits: `0.99997f` is
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
+* A field that is read again in each expression, in place of a local
+  copy, changes the bias of a loop pointer and the register allocation
+  (`InvalidateTargets` 0x53efb0, `AddCrater` 0x53f040, `RoundRicochet`
+  0x48eed0).
+* Two loops `for (i = 0; i < n; i++)` on the same n: each loop tests n
+  at its head (`FireArty` 0x43cb00).
+* `(unsigned short)(t * rate)` gives a 16-bit `imul`; an int local and
+  `& 0xffff` keep a 32-bit `imul` (`CtrlValueNow`).
+* A countdown `for (k = 15; k > -1; k--)` gives `jg` against the last
+  value minus one (`DrawChatBox`).
+* A local in the block that uses it makes the frame smaller (`AddScar`
+  0x2c: the temporary vectors in blocks).
+* A chain `a = b = c = d = x` stores in the reverse order (`DrawMapQuad`).
+* When VC6 puts a local into the slot of a dead parameter and retail has
+  a new slot, a dead use of the address of the local
+  (`{ int t = 0; if (t) f(&len); }`) gives the new slot (`LineOfFire`).
+* try.sh masks the relocations: a wrong global or function name that
+  agrees by position in try.sh can make wrong votes in the linked score
+  (a function then seems identical only through these votes).
 
 ## The translation units
 

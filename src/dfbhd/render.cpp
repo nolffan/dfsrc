@@ -1454,8 +1454,13 @@ void DrawRoundsAndSoldiers(void)
     ResetUnknownb807b8();
 }
 
-// 0x5240b0 (near: the order of the stores of the corners): a quad over the whole view in the colour color; mode
-// selects the blend (0: material 3, 1 and 2: material 2).
+// 0x5240b0: a quad over the whole view in the colour color; mode selects
+// the blend (0: material 3, 1 and 2: material 2).
+// near: retail's frame has one more float slot (-0x4): it stores right
+// there (fsts), pops it into v[1].x and copies the slot into v[3].x with
+// an integer move. Tried: a float local t ("v[1].x = t = ...; v[3].x =
+// t;", "v[1].x = v[3].x = t"), "v[3].x = v[1].x = ...", "v[3].x =
+// v[1].x" and the reverse (VC6 gives the same code for each).
 void DrawViewQuad(int a, int b, int c, DWORD color, int mode)
 {
     static RVERTS<4> s;
@@ -1504,6 +1509,9 @@ struct WORLDLIGHT {
 // colour by the light of obj (0x10000 - light / 2) and, when obj is under a
 // roof (OBJECT +0x220), by the part of the four lines from it to the sky
 // that nothing blocks.
+// Tried: "p = obj->pos" (VC6 then copies through ebx), a volatile store
+// of p.z (it stays before the memset, as in retail, and p.z is read
+// again), and also a volatile obj->pos.z (then VC6 adds in memory).
 void SetObjectLightAt(OBJECT *obj, int light)
 {
     VECTOR p;
@@ -2428,7 +2436,8 @@ void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
         p->min.y = p->pos.y - p->c3 - radius;
         p->max.y = p->pos.y + r;
         p->min.z = p->pos.z - p->c3 - radius;
-        p->max.z = r + p->pos.z;
+        r += p->pos.z;
+        p->max.z = r;
         p->d = d;
         p->time = g_Frame;
     }

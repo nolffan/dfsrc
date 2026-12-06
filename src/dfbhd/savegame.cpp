@@ -354,6 +354,10 @@ inline float SoldierItem(int cls)
 }
 
 // 0x43c560: makes the soldier of a player in a free object of g_Objects.
+// near: retail does not pop the arguments of GetCammo in each case of
+// SoldierItem: it pops them with the argument of FindObjDef (add $0xc).
+// Tried: SoldierItem with a float or int local and break, as if/else, and
+// the switch written in CreateSoldier.
 OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
 {
     OBJDEF *def;
@@ -385,7 +389,7 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     o->model = def->model;
     o->unknown2c = OBJ_INT(def, 0xc0);
     OBJ_INT(o, 0x30) = OBJ_INT(def, 0xc4);
-    o->deathtime = OBJ_INT(def, 0x170);
+    OBJ_INT(o, 0x154) = OBJ_INT(def, 0x170);
     NewObjInfo(o);
     SetupObject(o);
     if (OBJ_CHAR(o->def, 0x9c)) {
@@ -415,8 +419,8 @@ OBJECT *CreateSoldier(PLAYERSLOT *p, int ammo, int unused, int cls)
     }
     if (o->health < health)
         o->health = health;
-    OBJ_INT(o, 0x244) = (char)cls;
     *(short *)((char *)o + 0xe4) = *(short *)((char *)def + 0x15e);
+    OBJ_INT(o, 0x244) = (char)cls;
     return o;
 }
 
