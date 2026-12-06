@@ -391,11 +391,12 @@ int socket_SendPort(void *data, int size, int to, short port)
     return r;
 }
 
-// 0x5c01a0 (near: retail shares the hi = x - 1 of the start and of the
-// loop; a form with two labels, "again: hi = mid - 1;" and "test: if
-// (hi >= lo)", with the start in a local, gives that shape, but lo and hi
-// are then in the other registers): 1 when addr is in a banned range
-// (a binary search).
+// 0x5c01a0 (near, 89/89 bytes: lo and hi in the other registers, edi and
+// esi in retail; all else is identical): 1 when addr is in a banned range
+// (a binary search). The "goto again" with mid = the count gives retail's
+// shared "hi = mid - 1"; the local st gives its load of the start. Tried
+// for the registers: other names, the order of the declarations and of the
+// first stores, "hi + lo", "lo <= hi".
 int socket_IsBanned(u_long addr)
 {
     int lo;
@@ -407,15 +408,20 @@ int socket_IsBanned(u_long addr)
     if (!g_NumBanRanges)
         return 0;
     a = ntohl(addr);
+    mid = g_NumBanRanges;
     found = 0;
     lo = 0;
-    hi = g_NumBanRanges - 1;
-    while (lo <= hi) {
+again:
+    hi = mid - 1;
+    while (hi >= lo) {
+        u_long st;
+
         mid = (lo + hi) >> 1;
-        if (a > g_BanRanges[mid].start + g_BanRanges[mid].count) {
+        st = g_BanRanges[mid].start;
+        if (a > st + g_BanRanges[mid].count) {
             lo = mid + 1;
-        } else if (a < g_BanRanges[mid].start) {
-            hi = mid - 1;
+        } else if (a < st) {
+            goto again;
         } else {
             found = 1;
             break;
@@ -687,7 +693,11 @@ int compress_SendPort(void *data, unsigned int size, int to, short port)
     return r;
 }
 
-// 0x5c08a0 (near: retail keeps the 0 of the result in edi): the address
+// near (76/70 bytes): retail keeps the 0 of the result in edi (pushed in
+// the prologue) and returns inet_addr's value from eax. Tried: "addr = 0"
+// in the branch (then addr goes in esi), a local r = 0 (VC6 folds it),
+// r set in the success path (then edi is pushed late), a dead "if (t)".
+// 0x5c08a0: the address
 // of a name ("1.2.3.4", or a host name when lookup is set). INADDR_NONE
 // for "255.255.255.255", 0 when it is not found.
 u_long net_Address(const char *name, int lookup)

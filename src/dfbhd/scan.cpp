@@ -432,26 +432,34 @@ int RankTarget(SCAN *scan, OBJECT *obj, int range, unsigned int angle)
     return rank;
 }
 
-// near: retail goes from the break straight to the next id (no test
-// of j), and its loops end with a jump back to their test.
 // 0x4c3420: the first of the n ids of list that is not in used (m ids);
-// when all are used, used is cleared and the first id is given.
+// when all are used, used is cleared and the first id is given. The flag
+// found, the test after the step and the volatile reads of n give
+// retail's code (it reads n two times after the loop).
 int PickUnused(int unused, int n, int *list, int *used, int m)
 {
     int i;
     int j;
     int id;
 
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < n; ) {
+        int found = 0;
+
         id = list[i];
         for (j = 0; j < m; j++)
-            if (id == used[j])
+            if (id == used[j]) {
+                found = 1;
                 break;
-        if (j >= m)
+            }
+        if (!found)
             return id;
+        i++;
+        if (i >= n)
+            goto clear;
     }
-    if (i != n)
-        return n;
+    if (i != *(volatile int *)&n)
+        return *(volatile int *)&n;
+clear:
     memset(used, 0, m * sizeof(int));
     return list[0];
 }

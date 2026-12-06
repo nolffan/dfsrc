@@ -314,8 +314,15 @@ inline void DecodeData(char *data, int count, int key)
     }
 }
 
-// near: retail enters the line loop by a jump to its test, and its
-// TOKENS copy is one copy less (see aipath.cpp's loops).
+// Tokenize as the caller sees it: the result goes through the hidden
+// pointer and comes back in eax.
+typedef TOKENS *(*TOKENIZEFN)(TOKENS *out, char *line);
+
+// near (444/451 bytes): retail enters the line loop by a jump to its
+// test and jumps back to it (VC6 here copies the test to the end of the
+// loop), and r and line are in other frame slots. The call through
+// TOKENIZEFN gives retail's one TOKENS copy. Tried: "goto test" into a
+// for (;;), #pragma optimize("s") (much worse).
 // 0x4c6230: parses a token file line by line (fn gets each line, then 0
 // at the end); a file that starts with "SCR\1" is decoded with magic.
 // Returns 1 when the file is missing, 2 without memory, else the first
@@ -329,6 +336,8 @@ int ParseFile(char *file, PARSEFN fn, int magic)
     char *end;
     int r;
     int line;
+    TOKENS tokens;
+    TOKENS tmp;
 
     if (!file_ExistsEx(file))
         return 1;
@@ -359,8 +368,7 @@ int ParseFile(char *file, PARSEFN fn, int magic)
             q++;
         }
         *q = 0;
-        TOKENS tokens = Tokenize(p);
-
+        tokens = *((TOKENIZEFN)Tokenize)(&tmp, p);
         p = q + 2;
         if (tokens.count && tokens.token[0][0] != '/')
             r = fn(&tokens, line);
@@ -375,7 +383,11 @@ int ParseFile(char *file, PARSEFN fn, int magic)
     return r;
 }
 
-// near: one TOKENS copy more than retail.
+// near (229/254 bytes): retail keeps r in ebx and line in a frame slot
+// (ours the reverse), does not rotate the loop, and has 8 more bytes of
+// frame between buffer and the two TOKENS. A TOKENS local that is given
+// the result (in place of "TOKENS tokens = Tokenize(...)") still makes two
+// copies; the call through TOKENIZEFN makes one, as retail.
 // 0x4c63f0: parses a text file line by line.
 // Retail bug: a line without an end of line (the last line, or a line
 // of more than 1023 characters) makes strchr give 0, and the parser
@@ -386,6 +398,8 @@ int ParseTextFile(char *file, PARSEFN fn)
     FILE *f;
     int r;
     int line;
+    TOKENS tokens;
+    TOKENS tmp;
 
     r = 0;
     line = 1;
@@ -394,8 +408,7 @@ int ParseTextFile(char *file, PARSEFN fn)
         return 1;
     while (fgets(buffer, 0x400, f)) {
         *strchr(buffer, '\n') = 0;
-        TOKENS tokens = Tokenize(buffer);
-
+        tokens = *((TOKENIZEFN)Tokenize)(&tmp, buffer);
         if (tokens.count && tokens.token[0][0] != '/')
             r = fn(&tokens, line);
         line++;

@@ -2728,8 +2728,12 @@ void _PtlEmitter::Vf28(int pass, unsigned short *idx, int n)
 // rate table of the definition when it has one). The time that is left
 // is kept for the next call. (The first loop computes nothing that is
 // used.)
-// near (494 bytes, as retail): retail puts the test of n after the loop and
-// the end of the loop before the returns (the order of the blocks).
+// The count of each emission is emit_burst (+0xe78) and the flags are at
+// +0x84 (not numparts and +0x7c: retail reads these).
+// near (496 bytes, ours 518): VC6 copies the test of the time
+// at the top of the loop to its end; retail jumps back to it. Tried:
+// for (;;) with a break, a goto to the top, the inverted test, a while
+// on remaining (it then loads n again).
 void _PtlEmitter::Tick(float dt)
 {
     PTLPARTICLEDATA *d;
@@ -2756,31 +2760,35 @@ void _PtlEmitter::Tick(float dt)
             left -= iv;
             if (left <= 0.0f)
                 break;
-            count -= d->numparts;
+            count -= PDF(d, int, 0xe78);
             iv = rate;
         }
     }
-    if (n > 0) do {
-        if (dt - interval <= 0.0f) {
-            carry = dt;
-            return;
-        }
-        more = PDF(d, int, 0x7c) & 0x2000000;
-        for (i = 0; i < d->numparts; i++) {
-            Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
-                 i > 0 && more ? 1 : 0);
-            if (!(PDF(d, int, 0x7c) & 0x40000))
-                remaining--;
-        }
-        dt -= interval;
-        table = (unsigned char *)d->table5.table;
-        if (table)
-            interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
-        else
-            interval = rate;
-        t += interval;
-        k += 1.0f;
+    if (n > 0) {
+        do {
+            if (dt - interval <= 0.0f) {
+                carry = dt;
+                return;
+            }
+            more = PDF(d, int, 0x84) & 0x2000000;
+            for (i = 0; i < PDF(d, int, 0xe78); i++) {
+                Emit((D3DXVECTOR3 *)&pos, (D3DXVECTOR3 *)&unknown24[0x30 - 0x24], dt - interval, t, -1, 0,
+                     i > 0 && more ? 1 : 0);
+                if (!(PDF(d, int, 0x84) & 0x40000))
+                    remaining--;
+            }
+            dt -= interval;
+            table = (unsigned char *)d->table5.table;
+            if (table)
+                interval = 1.0f / ((1.0f / rate) * table[(int)unknown110 % 256] * 0.0078125f);
+            else
+                interval = rate;
+            t += interval;
+            k += 1.0f;
     } while (remaining > 0);
+        carry = dt;
+        return;
+    }
     carry = dt;
 }
 

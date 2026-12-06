@@ -365,6 +365,9 @@ static inline int AttrBit(char *name)
     return 0;
 }
 
+// near (859/856 bytes): retail ends the loop with "cmp $0xe" on i (in its
+// stack slot); ours compares the pointer c with its end (0x6d4). Tried:
+// "c->id = ++i", "i++; c->id = i".
 // 0x418a20: reads the 14 character classes of "charattr.def".
 int LoadCharAttrs(void)
 {
@@ -374,8 +377,8 @@ int LoadCharAttrs(void)
     CHARATTR *c;
     int n;
 
-    memset(g_CharAttrs, 0, sizeof(g_CharAttrs));
     i = 0;
+    memset(g_CharAttrs, 0, sizeof(g_CharAttrs));
     if (CfgOpen("charattr.def", &f)) {
         for (; i < 14; i++) {
             sprintf(g_CharSection, "CHARACTER%d", i + 1);
@@ -556,6 +559,10 @@ int SetCharValue(char id, char attr, float value)
     return 0;
 }
 
+// near (77/65 bytes): retail computes &g_CharAttrs[i] in ecx before the
+// test of used, and loads used into esi (pushed and popped around the
+// test only, as a local of an inline function would be). Tried: c set
+// before the test, a local "used", c initialised at its declaration.
 // 0x419130: the checksum of the class id, xor crc (0: the same class).
 int CharAttrCheck(char id, int crc)
 {

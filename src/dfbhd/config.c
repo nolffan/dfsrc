@@ -15,7 +15,10 @@
 CFGFILE g_Config;                       /* at 0xf65600, the default file */
 int g_CfgSorted;                        /* at 0xf6566c, the labels are sorted */
 
-/* near: retail reloads the character of the first loop from memory. */
+/* near (287/287 bytes): retail reads the character again for isdigit (in
+ * the two arms of the macro), before the push of _DIGIT. The volatile
+ * read gives the loads, but after the push (one instruction order). The
+ * order of the cases is retail's. */
 /* 0x565200: 0 if s is not a number, 1 if it is an integer, 2 if it is a
  * real number. */
 int cfg_IsNumber(char *s)
@@ -25,11 +28,12 @@ int cfg_IsNumber(char *s)
 
     if (!s)
         return 0;
-    while (*s && !isdigit(*s)) {
+    while (*s && !isdigit(*(volatile char *)s)) {
         switch (*s) {
-        case ' ':
+        case '.':
             if (dot)
                 return 0;
+            dot = 1;
             break;
         case '+':
         case '-':
@@ -37,10 +41,9 @@ int cfg_IsNumber(char *s)
                 return 0;
             sign = 1;
             break;
-        case '.':
+        case ' ':
             if (dot)
                 return 0;
-            dot = 1;
             break;
         default:
             return 0;
@@ -195,21 +198,25 @@ void cfg_CountValues(CFGFILE *f)
     CFGKEY *k;
 
     l = f->labels;
-    for (i = f->numLabels; i; i--, l++) {
-        k = l->keys;
-        for (j = l->count; j; j--, k++) {
-            char sep[3] = ", ";
-
+    for (i = f->numLabels; i; l++, i--) {
+        j = l->count;
+        if (!j)
+            continue;
+        for (k = l->keys; j; k++, j--) {
             if (!k)
                 break;
-            f->line = k->line;
-            f->cur = k->text;
-            n = 0;
-            if (sscanf(f->cur, "%[^;\n\r=]=%[^\n\r;]", key, value) == 2) {
-                if (strtok(value, sep)) {
-                    do
-                        n++;
-                    while (strtok(0, sep));
+            {
+                char sep[3] = ", ";
+
+                f->line = k->line;
+                n = 0;
+                f->cur = k->text;
+                if (sscanf(f->cur, "%[^;\n\r=]=%[^\n\r;]", key, value) == 2) {
+                    if (strtok(value, sep)) {
+                        do
+                            n++;
+                        while (strtok(0, sep));
+                    }
                 }
             }
             k->count = n;
@@ -228,21 +235,22 @@ void cfg_CountValues(CFGFILE *f)
     }
 }
 
-/* near: registers (the key pointer in edi). */
 /* 0x565960: fills the values of the keys. */
 void cfg_ReadValues(CFGFILE *f)
 {
     char buf[256];
-    int i, j, n, idx, t;
+    int i, j, n, idx, t, len;
     CFGLABEL *l;
     CFGKEY *k;
     CFGVALUE *v;
 
     l = f->labels;
-    for (i = f->numLabels; i; i--, l++) {
+    for (i = f->numLabels; i; l++, i--) {
         CfgFindSection(l->name, f);
-        k = l->keys;
-        for (j = l->count; j; j--, k++) {
+        j = l->count;
+        if (!j)
+            continue;
+        for (k = l->keys; j; k++, j--) {
             if (!k)
                 break;
             n = k->count;
@@ -251,7 +259,7 @@ void cfg_ReadValues(CFGFILE *f)
             v = f->valueCur;
             k->values = v;
             f->valueCur += n;
-            for (idx = 1; n; n--, idx++, v++) {
+            for (idx = 1; n; v++, idx++, n--) {
                 if (!v)
                     break;
                 v->index = idx;
@@ -262,17 +270,20 @@ void cfg_ReadValues(CFGFILE *f)
                 else
                     CfgGetNext(v->key, buf, sizeof(buf), 0, CFG_STRING, idx, f);
                 t = cfg_IsNumber(buf);
-                if (!t) {
+                if (t) {
+                    if (t == 2) {
+                        v->v.f = (float)atof(buf);
+                        v->type = CFG_FLOAT;
+                    } else {
+                        v->v.i = atoi(buf);
+                        v->type = CFG_INT;
+                    }
+                } else {
+                    len = strlen(buf);
                     v->v.s = f->valueStrCur;
-                    f->valueStrCur += strlen(buf) + 1;
+                    f->valueStrCur += len + 1;
                     strcpy(v->v.s, buf);
                     v->type = CFG_STRING;
-                } else if (t == 2) {
-                    v->v.f = (float)atof(buf);
-                    v->type = CFG_FLOAT;
-                } else {
-                    v->v.i = atoi(buf);
-                    v->type = CFG_INT;
                 }
             }
         }
@@ -299,7 +310,6 @@ static __inline int cfg_LabelKeys(CFGFILE *f, CFGLABEL *l)
     return n;
 }
 
-/* near: the stack slot of the buffer of the first loop (0x114 in retail). */
 /* 0x565b20: parses a text file: counts and makes the tables of the labels,
  * the keys and the values. */
 int cfg_ParseText(CFGFILE *f)
@@ -334,6 +344,7 @@ int cfg_ParseText(CFGFILE *f)
     f->keyStrs = 0;
     f->valueStrs = 0;
     {
+        char label[256];
         char tmp[256];
 
         for (f->line = 0; f->line < f->lines; f->line++) {
@@ -341,20 +352,18 @@ int cfg_ParseText(CFGFILE *f)
                 n++;
             f->cur += strlen(f->cur) + 1;
         }
-    }
-    f->numLabels = n;
-    if (!n)
-        f->labelStrSize = 0;
-    else {
-        char label[256];
-
-        for (f->line = 0, f->cur = f->data; f->line < f->lines; f->line++) {
-            if (sscanf(f->cur, "[%[A-Z_0123456789]", label))
-                f->labelStrSize += strlen(label) + 1;
-            f->cur += strlen(f->cur) + 1;
+        f->numLabels = n;
+        if (!n)
+            f->labelStrSize = 0;
+        else {
+            for (f->line = 0, f->cur = f->data; f->line < f->lines; f->line++) {
+                if (sscanf(f->cur, "[%[A-Z_0123456789]", label))
+                    f->labelStrSize += strlen(label) + 1;
+                f->cur += strlen(f->cur) + 1;
+            }
         }
     }
-    f->labelStrCur = f->labelStrs = fmem_SysAlloc(f->labelStrSize, "label strings");
+    f->labelStrs = f->labelStrCur = fmem_SysAlloc(f->labelStrSize, "label strings");
     memset(f->labelStrs, 0, f->labelStrSize);
     cfg_ReadLabels(f);
 
@@ -368,9 +377,9 @@ int cfg_ParseText(CFGFILE *f)
         }
     }
 
-    f->keyCur = f->keys = fmem_SysAlloc(f->numKeys * sizeof(CFGKEY), "element structs");
+    f->keys = f->keyCur = fmem_SysAlloc(f->numKeys * sizeof(CFGKEY), "element structs");
     memset(f->keys, 0, f->numKeys * sizeof(CFGKEY));
-    f->keyStrCur = f->keyStrs = fmem_SysAlloc(f->keyStrSize, "element strings");
+    f->keyStrs = f->keyStrCur = fmem_SysAlloc(f->keyStrSize, "element strings");
     memset(f->keyStrs, 0, f->keyStrSize);
     l = f->labels;
     for (i = f->numLabels; i; i--, l++) {
@@ -383,9 +392,9 @@ int cfg_ParseText(CFGFILE *f)
     }
     cfg_CountValues(f);
 
-    f->valueCur = f->values = fmem_SysAlloc(f->numValues * sizeof(CFGVALUE), "data structs");
+    f->values = f->valueCur = fmem_SysAlloc(f->numValues * sizeof(CFGVALUE), "data structs");
     memset(f->values, 0, f->numValues * sizeof(CFGVALUE));
-    f->valueStrCur = f->valueStrs = fmem_SysAlloc(f->valueStrSize, "data strings");
+    f->valueStrs = f->valueStrCur = fmem_SysAlloc(f->valueStrSize, "data strings");
     /* retail bug: it clears numValues bytes of the valueStrSize bytes */
     memset(f->valueStrs, 0, f->numValues);
     cfg_ReadValues(f);
@@ -778,13 +787,12 @@ static __inline char *cfg_NextLine(CFGFILE *f, char *buf, int size)
         return 0;
     s = f->cur;
     cfg_Copy(buf, s, size);
-    f->line++;
     f->last = s;
     f->cur = s + strlen(buf) + 1;
+    f->line++;
     return buf;
 }
 
-/* near: scheduling (the increment of the line). */
 /* 0x566750: reads the next line of a key of the current label: its text
  * after the "=" and its value as an integer. */
 int CfgReadKey(char *key, char *buf, int size, int *num, CFGFILE *f)

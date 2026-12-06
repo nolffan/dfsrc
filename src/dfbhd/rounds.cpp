@@ -358,22 +358,25 @@ int FireShot(SHOTREQ *req)
 // count +0x40 of the definition, 1..32) from place, each turned at random
 // in the spread +0x4c (the yaw both ways, the pitch only up: see
 // RETAIL_BUGS.md), with the id id. Returns the number of the last round.
-// near: retail keeps place in a frame slot and the yaw in ebx (ours keeps
-// place in ebx).
+// near (460/458 bytes): the slots of yaw and pitch are exchanged, and
+// retail adds the yaw to t before the pushes of the first SinCos2 (ours
+// after them). Tried: other names and order of yaw and pitch, t and p
+// completed in statements before the calls.
 int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
 {
     AMMODEF *ammo;
     OBJECT *r;
-    int d;
-    int c;
-    int b;
-    int a;
+    int cs2;
+    int sn2;
+    int sn;
+    int cs;
     int speed;
     int i;
     int n;
     int t;
     int yaw;
     int pitch;
+    int p;
 
     ammo = &g_AmmoDefs[type];
     yaw = place->angle.x & 0xffff0000;
@@ -386,15 +389,16 @@ int FireSpread(PLACE *place, OBJECT *owner, int type, short id)
     for (i = 0; i < n; i++) {
         r = NewRound();
         r->unknown15e = id;
-        t = FixedMul(Random(), ammo->unknown4c * 2) - ammo->unknown4c + yaw;
-        SinCos2(FixedMul(Random(), ammo->unknown4c) + pitch, &b, &a);
-        SinCos2(t, &c, &d);
-        d = FixedMul22(d, a);
-        c = FixedMul22(c, a);
+        t = FixedMul(Random(), ammo->unknown4c * 2);
+        p = FixedMul(Random(), ammo->unknown4c);
+        SinCos2(p + pitch, &sn, &cs);
+        SinCos2(t - ammo->unknown4c + yaw, &sn2, &cs2);
+        cs2 = FixedMul22(cs2, cs);
+        sn2 = FixedMul22(sn2, cs);
         speed = (ammo->unknown04 << 16) / 62;
-        r->vel.x = FixedMul22(d, speed);
-        r->vel.y = FixedMul22(c, speed);
-        r->vel.z = FixedMul22(b, speed);
+        r->vel.x = FixedMul22(cs2, speed);
+        r->vel.y = FixedMul22(sn2, speed);
+        r->vel.z = FixedMul22(sn, speed);
         FIELD(r, 0xd8, int) = ammo->unknown00;
         if (owner && (owner->flags & 0x10))
             FIELD(r, 0xd8, int) |= 0x200;

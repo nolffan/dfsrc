@@ -1709,7 +1709,7 @@ extern int g_879b4c;                                         // 0x879b4c, the li
 // the briefing, the objectives, the help, the message of the centre, the
 // quit box, the scores of the end, the chat, the emotes, the lost session,
 // the pause and the question.
-// near: the registers.
+// The text of an emote is a buffer of 0x80 bytes (its frame slot).
 void DrawGameOverlays(VIEWPORT *view)
 {
     char hdr[0x428];
@@ -1769,7 +1769,10 @@ void DrawGameOverlays(VIEWPORT *view)
     DrawHelp();
     if (g_unkd0c0f8) {
         t = g_Frame - g_unkd0c0f8;
-        if (t <= 0x136) {
+        if (t > 0x136) {
+            if (t > 0x174)
+                g_unkd0c0f8 = 0;
+        } else {
             int w;
 
             TextSize(g_unkd0c240, &g_GameFonts[1], &w, &h);
@@ -1777,8 +1780,6 @@ void DrawGameOverlays(VIEWPORT *view)
             w = w / 2 + 0x60;
             DrawTextBox3(view, 0x200 - w, 0x30, w + 0x200, h + 0x70, 0, 0xff);
             DrawTextAt2(&g_GameFonts[1], 0x200, 0x4c, g_unkd0c240, -1, 1);
-        } else if (t > 0x174) {
-            g_unkd0c0f8 = 0;
         }
         if (g_unkd0cec4)
             g_unkd0cec4 = g_Frame;
@@ -1817,12 +1818,13 @@ void DrawGameOverlays(VIEWPORT *view)
             DrawChatBox(view);
         if (g_Unknown9f36d4) {
             char section[0x20];
-            char emote[0x100];
+            char emote[0x80];
             int c = g_TextColor;
+            char *title = MenuTextDefault("Overlays", "STROVER_EMOTES", "!Emotes");
 
-            DrawTextBox3(view, 0x80, 0xb4, 0x380, 0x226, MenuTextDefault("Overlays", "STROVER_EMOTES", "!Emotes"), 0xff);
+            DrawTextBox3(view, 0x80, 0xb4, 0x380, 0x226, title, 0xff);
             strcpy(section, "Emotes");
-            for (i = 1, y = 0xeb; y < 0x1f9; y += 0x1e, i++) {
+            for (i = 1, y = 0xeb; y < 0x1f9; i++, y += 0x1e) {
                 sprintf(name, "EMO%i", i);
                 sprintf(emote, "%i - %s", i, MenuText(section, name));
                 DrawTextAt(&g_GameFonts[1], 0xc8, y, emote, c, 1);

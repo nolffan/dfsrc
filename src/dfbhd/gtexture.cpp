@@ -549,7 +549,9 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
     return dst;
 }
 
-// 0x5b7e30. near: as InitFromFile (the test of flag 0x100000).
+// 0x5b7e30. near (422/424 bytes): as InitFromFile (the test of flag
+// 0x100000 keeps a "je" to the next instruction). An inline function
+// with two returns loses the test.
 // Makes the texture from 32-bit pixels (made smaller first,
 // see Reduce) with its levels.
 void GTexture::Create(int width, int height, void *data, DWORD flags)
@@ -562,10 +564,10 @@ void GTexture::Create(int width, int height, void *data, DWORD flags)
 
     if (flags & 0x10000000)
         return;
-    m_10 = height;
     m_0c = width;
+    m_10 = height;
     pix = Reduce((DWORD *)data, flags);
-    m_Size = m_0c * m_10 * 4;
+    m_Size = m_10 * m_0c * 4;
     g_TexMem += m_Size;
     levels = 0;
     for (n = m_0c < m_10 ? m_0c : m_10; n > 2; n >>= 1)
@@ -583,7 +585,9 @@ void GTexture::Create(int width, int height, void *data, DWORD flags)
         else
             fmt = (flags & 0x200000) ? D3DFMT_A8R8G8B8 : D3DFMT_R5G6B5;
     } else {
-        fmt = (flags & 0x100000) ? D3DFMT_A8R8G8B8 : D3DFMT_A8R8G8B8;
+        fmt = D3DFMT_A8R8G8B8;
+        if (flags & 0x100000)
+            fmt = D3DFMT_A8R8G8B8;
     }
     D3DXCreateTexture(g_Ghw.m_pDevice, m_0c, m_10, m_68, 0, fmt, D3DPOOL_MANAGED, &m_pTex);
     if (!m_pTex) {
@@ -669,9 +673,12 @@ void GTexture::CreatePaletted(int width, int height, const BYTE *data,
         D3DXFilterTexture(m_pTex, 0, 0, D3DX_FILTER_BOX);
 }
 
-// 0x5b81b0. near: retail keeps a test of flag 0x100000 whose two
-// formats are the same (if/else, a switch and a dead local in the two
-// branches all lose the test here).
+// 0x5b81b0. near (199/201 bytes): retail keeps a test of flag 0x100000
+// whose two formats are the same, without a jump. "fmt = A8R8G8B8; if
+// (flags & 0x100000) fmt = A8R8G8B8;" keeps the test but also a "je" to
+// the next instruction (2 bytes); if/else, a switch, a goto pair, an empty
+// if, the inverted test and a dead local in the two branches lose the
+// test (6 bytes short). The rest is identical.
 // Loads the texture from a file with D3DX (flag 0x10000000:
 // not at all; 0x40000: one level; 0x80000: three levels at most;
 // 0x80000000: one level in the format of the file).
@@ -690,13 +697,15 @@ void GTexture::InitFromFile(const char *name, DWORD flags)
     if (flags & 0x80000000) {
         m_68 = fmt = D3DFMT_UNKNOWN;
     } else {
-        fmt = (flags & 0x100000) ? D3DFMT_A8R8G8B8 : D3DFMT_A8R8G8B8;
+        fmt = D3DFMT_A8R8G8B8;
+        if (flags & 0x100000)
+            fmt = D3DFMT_A8R8G8B8;
     }
     D3DXCreateTextureFromFileExA(g_Ghw.m_pDevice, name, D3DX_DEFAULT, D3DX_DEFAULT, m_68, 0,
                                  fmt, D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_LINEAR,
                                  0, &info, 0, &m_pTex);
-    m_10 = info.Height;
     m_0c = info.Width;
+    m_10 = info.Height;
     m_Size = info.Height * info.Width * 4;
     g_TexMem += m_Size;
     Ghw_StatAdd(1, m_Size);
