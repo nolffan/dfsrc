@@ -1402,7 +1402,9 @@ void QuatSlerp(float *from, float *to, float t, float *res)
 }
 
 // 0x5607e0: out = a * b.
-// near: the order of the terms (a and b in other registers).
+// near: the order of the terms (a and b in other registers). The literal
+// order of retail's terms (fld x; fmul y as x * y) does not give it: VC6
+// reorders the sums.
 void MulMatrix3(MATRIX3F *a, MATRIX3F *b, MATRIX3F *out)
 {
     out->m[0][0] = b->m[1][0] * a->m[0][1] + b->m[2][0] * a->m[0][2] + a->m[0][0] * b->m[0][0];

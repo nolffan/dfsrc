@@ -1717,14 +1717,6 @@ int _PtlEffectDef::Save(void *file)
 // Four values (a rectangle, -1: none).
 struct PTL4 {
     int a, b, c, d;
-
-    void Clear()
-    {
-        a = -1;
-        b = -1;
-        c = -1;
-        d = -1;
-    }
 };
 
 
@@ -1771,8 +1763,10 @@ void _PtlParticleDef::LoadPartTextures()
 
 // 0x551aa0: the default values of the data of a particle definition; its
 // four parts get the shared values.
-// near: retail stores the -1s through a copy of the pointer to them, and
-// keeps 1.0 and 10.0 in two registers.
+// near (size exact): retail keeps 1.0 and 10.0 in two registers (eax,
+// ecx) and pushes ebx before the xor. memset(r, -1, 16) gives retail's
+// stores of the -1s through a copy of r. Tried: chains of the stores, the
+// 1.0 stores first.
 void PtlDefaults(PTLPARTICLEDATA *d)
 {
     PTL4 *r;
@@ -1781,7 +1775,7 @@ void PtlDefaults(PTLPARTICLEDATA *d)
 
     memset(d, 0, 0x123c);
     r = &PDF(d, PTL4, 0xe08);
-    r->Clear();
+    memset(r, -1, sizeof(PTL4));
     PDF(d, float, 0xe1c) = 10.0f;
     PDF(d, float, 0xf28) = 10.0f;
     PDF(d, float, 0xce4) = 1.0f;

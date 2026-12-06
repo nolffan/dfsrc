@@ -418,16 +418,18 @@ void bmp_Palette(void)
     fmem_Free(buf);
 }
 
-/* 0x56dc90: the palette in pixels of 16 bits (colour 0 is 0). */
+/* 0x56dc90: the palette in pixels of 16 bits (colour 0 is 0). The order
+ * of the initialised locals (bs, gs, rs) and of the terms sets the
+ * registers of the shifts. */
 void pcx_Make16(void)
 {
-    unsigned char gs = 8 - g_GBits16, bs = 8 - g_BBits16, rs = 8 - g_RBits16;
+    unsigned char bs = 8 - g_BBits16, gs = 8 - g_GBits16, rs = 8 - g_RBits16;
     int i;
 
     for (i = 1; i < 256; i++)
-        g_Pal16[i] = (unsigned short)(g_Pal[i * 3] >> rs) << g_RShift16 |
-                     (unsigned short)(g_Pal[i * 3 + 2] >> bs) << g_BShift16 |
-                     (unsigned short)(g_Pal[i * 3 + 1] >> gs) << g_GShift16;
+        g_Pal16[i] = (unsigned short)(g_Pal[i * 3 + 2] >> bs) << g_BShift16 |
+                     (unsigned short)(g_Pal[i * 3 + 1] >> gs) << g_GShift16 |
+                     (unsigned short)(g_Pal[i * 3] >> rs) << g_RShift16;
     g_Pal16[0] = 0;
 }
 
@@ -437,14 +439,17 @@ void pcx_Make16(void)
  * terms, the order of the definitions and a local pointer do not change
  * it). The order red | green | blue points the loop at the green byte,
  * but then the red shift is in a register and blue in memory; a PALRGB
- * structure, r, g, b locals and the statement form do not help. */
+ * structure, r, g, b locals and the statement form do not help. The
+ * order red | green | blue is kept (two instructions differ: the shift
+ * registers). Locals for two or three of the shifts in all six orders of
+ * the terms (round 2) do not help either. */
 void pcx_Make32(void)
 {
     int i;
 
     for (i = 1; i < 256; i++)
-        g_Pal32[i] = g_Pal[i * 3 + 2] << g_BShift32 | g_Pal[i * 3] << g_RShift32 |
-                     g_Pal[i * 3 + 1] << g_GShift32;
+        g_Pal32[i] = g_Pal[i * 3] << g_RShift32 | g_Pal[i * 3 + 1] << g_GShift32 |
+                     g_Pal[i * 3 + 2] << g_BShift32;
     g_Pal32[0] = 0;
 }
 

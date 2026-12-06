@@ -182,7 +182,9 @@ int g_Gesture;                                               // 0xb79e20
 // (their UV and name), the triangles, the gestures and their parameters,
 // the eyes. A retail bug: an index is tested with > against the count,
 // not >=. The names are given to sprintf as the format. near: retail
-// returns at a null t before it pushes edi (an epilogue of its own).
+// returns at a null t before it pushes edi (an epilogue of its own; 15
+// epilogues, here 14: the null t jumps to the last one). Tried: the body
+// in `if (t) { ... }`.
 int GRMMESH::ParseLine(TOKENS *t, int line)
 {
     int i;

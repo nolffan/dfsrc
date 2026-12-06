@@ -628,7 +628,7 @@ static inline void DrownWarning(VECTOR *pos)
 // near: retail tests 0x900 after the warning and jumps back to it; ours
 // tests the three values before it (block order). Tried: a switch, the
 // three values in other orders, two and three separate ifs (each with its
-// own DrownWarning).
+// own DrownWarning), a goto back to the warning from a third if.
 void ServerDrown(void)
 {
     SVRPLAYER *pl;
