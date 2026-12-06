@@ -420,7 +420,7 @@ void ServerDoorState(OBJECT *obj, int n)
     if (!obj)
         return;
     if (n <= obj->def->numdoors)
-        state = g_Doors[obj->firstdoor + n].state;
+        state = g_Doors[obj->firstdoor + n - 1].state;
     else
         state = 0;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;

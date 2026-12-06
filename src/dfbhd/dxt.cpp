@@ -775,7 +775,9 @@ int LoadTGA(IMAGEFILE *img, char *name)
 // 0x4ed1c0: a .pcx file of 8-bit pixels (with its palette) or of three
 // planes, as 32-bit pixels. 1: there is no file; 2: no memory; 3: not 8
 // bits. near: retail loads the byte of the memset with `mov al` (ours
-// extends it).
+// extends it). Tried: unsigned char v, (unsigned char)v, v & 0xff (all
+// give a dword load and an and); *(int *)&v gives mov al, but moves v
+// out of its byte slot at -5.
 int LoadPicture(IMAGEFILE *img, char *name)
 {
     unsigned char c;
