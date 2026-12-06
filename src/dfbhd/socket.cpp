@@ -430,8 +430,11 @@ again:
     return found;
 }
 
-// 0x5c0200 (near: 9 bytes longer): receives a datagram, checks its CRC (of the header of 4 or of
-// 12 bytes) and expands it.
+// 0x5c0200 (near: 11 bytes longer; registers: retail keeps n in ebp, the
+// buffer in esi, the key of the first loop in edx): receives a datagram,
+// checks its CRC (of the header of 4 or of 12 bytes) and expands it.
+// Found: one call of WSAGetLastError (retail returns its value). Tried: a
+// separate local for the key of the first loop.
 int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int *size)
 {
     int hdr;
@@ -452,10 +455,12 @@ int socket_Receive(void *data, int max, u_long *from, unsigned short *port, int 
         *from = 0;
         *port = 0;
         *size = 0;
-        if (WSAGetLastError() == WSAEWOULDBLOCK)
+        int err = WSAGetLastError();
+
+        if (err == WSAEWOULDBLOCK)
             goto done;
         g_NetAPI.stats.errors++;
-        return WSAGetLastError();
+        return err;
     }
     g_NetAPI.stats.received++;
     if (socket_IsBanned(sa.sin_addr.s_addr)) {

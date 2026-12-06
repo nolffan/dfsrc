@@ -291,7 +291,8 @@ static __inline FFDEV *ff_Find(GUID *g)
  * (sub %eax,%esi; mov 1(%esi,%eax),%bl). Tried: b set before the test of
  * a or of the first bytes, the order of the increments, a for loop with
  * the increments in its step, unsigned char, a dead use of b after the
- * loop, a separate inline compare function. */
+ * loop, a separate inline compare function, b + 1 on an unsigned, a
+ * dead use of b in the loop. */
 int ff_Open(void)
 {
     FFDEV *d;
@@ -468,9 +469,7 @@ void ff_SetSpring(int x, int y, unsigned int time, int shake)
         env.dwFadeTime = time == INFINITE ? 0 : time;
         e.dwSize = sizeof(e);
         e.dwFlags = DIEFF_OBJECTIDS | DIEFF_OBJECTOFFSETS;
-        e.dwDuration = INFINITE;
-        if (time != INFINITE)
-            e.dwDuration = time;
+        e.dwDuration = time == INFINITE ? INFINITE : time;
         e.cAxes = 0;
         e.rglDirection = 0;
         e.lpEnvelope = &env;
@@ -527,10 +526,7 @@ void ff_StopPeriodic(void)
 }
 
 /* 0x56c720: a shake of the magnitude v (0..10000) that fades in time
- * (-1: for ever).
- * near: retail stores the duration after the pop of edi. The stores of
- * the duration after cAxes do not give it (and make ff_SetSpring, before it
- * in the file, not identical). */
+ * (-1: for ever). */
 void ff_SetShake(int v, unsigned int time)
 {
     DIPERIODIC p;
@@ -558,9 +554,7 @@ void ff_SetShake(int v, unsigned int time)
         env.dwFadeTime = time == INFINITE ? 0 : time;
         e.dwSize = sizeof(e);
         e.dwFlags = DIEFF_OBJECTIDS | DIEFF_OBJECTOFFSETS;
-        e.dwDuration = INFINITE;
-        if (time != INFINITE)
-            e.dwDuration = time;
+        e.dwDuration = time == INFINITE ? INFINITE : time;
         e.cAxes = 0;
         e.rglDirection = 0;
         e.lpEnvelope = &env;

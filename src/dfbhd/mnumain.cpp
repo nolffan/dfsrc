@@ -1318,23 +1318,21 @@ void mp_joingame(BUTTONPRIM *b, int state)
         menus_JoinSelected(button_Find("bMPSearch"), 1);
 }
 
-// 0x4de340 (near: registers; retail keeps the result in ebx, also its zero
-// register): the button "searchgames": starts the search for games of the
+// 0x4de340: the button "searchgames": starts the search for games of the
 // network of the options (2 TCP/IP, 3 the LAN, 4 the Internet, 5 a modem,
 // 6 a serial cable); a second press stops it.
 void searchgames(BUTTONPRIM *b, int state)
 {
     char *address;
-    char *phone;
+    char *phone = 0;
     int serial[5] = { 0 };
     char name[0x100];
     int r;
     int i;
-    char *p;
+    int n;
     BUTTONPRIM *bt;
 
     r = 0;
-    phone = 0;
     address = 0;
     if (!state)
         return;
@@ -1344,17 +1342,17 @@ void searchgames(BUTTONPRIM *b, int state)
         return;
     }
     memset(g_Saves, 0, sizeof(g_Saves));
-    p = g_Saves[g_a34840].text;
+    n = g_a34840;
     g_NumSaves = 0;
     g_a348d0 = -1;
-    for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+    for (i = 0; i < 10; i++) {
         sprintf(name, "%s%d", g_a356ec, i);
         bt = button_Find(name);
         if (bt) {
-            if (*p)
-                strncpy(bt->unknown1e8, p, 0xff);
+            if (g_Saves[n + i].text[0])
+                strncpy(bt->unknown1e8, g_Saves[n + i].text, 0xff);
             else
-                strncpy(bt->unknown1e8, p - 0x205, 0xff);
+                strncpy(bt->unknown1e8, g_Saves[n + i].desc, 0xff);
         }
     }
     b->unknown2ec = 1;
@@ -1588,15 +1586,14 @@ void uninitmp(SCREENITEM *s)
     }
 }
 
-// 0x4dea80 (near: as mpgame_scroll, the pointer of the list and the zero
-// register): the screen "inithostgame": the missions of the game type of
+// 0x4dea80: the screen "inithostgame": the missions of the game type of
 // the options in the list (the buttons <data><n>, else bHost_Mis<n>) and
 // in its scroll bar.
 void inithostgame(SCREENITEM *s)
 {
     char name[0x100];
     int i;
-    char *p;
+    int n;
     unsigned int mask;
     BUTTONPRIM *b;
     SCROLLPRIM *sc;
@@ -1637,27 +1634,27 @@ void inithostgame(SCREENITEM *s)
     g_a348d0 = -1;
     g_NumSaves = ListMissions(mask);
     if (s) {
-        p = g_Saves[g_a34840].text;
-        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+        n = g_a34840;
+        for (i = 0; i < 10; i++) {
             sprintf(name, "%s%d", s->u.cb.data, i);
             b = button_Find(name);
             if (b) {
-                if (*p)
-                    strncpy(b->unknown1e8, p, 0xff);
+                if (g_Saves[n + i].text[0])
+                    strncpy(b->unknown1e8, g_Saves[n + i].text, 0xff);
                 else
-                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+                    strncpy(b->unknown1e8, g_Saves[n + i].desc, 0xff);
             }
         }
     } else {
-        p = g_Saves[g_a34840].text;
-        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+        n = g_a34840;
+        for (i = 0; i < 10; i++) {
             sprintf(name, "%s%d", "bHost_Mis", i);
             b = button_Find(name);
             if (b) {
-                if (*p)
-                    strncpy(b->unknown1e8, p, 0xff);
+                if (g_Saves[n + i].text[0])
+                    strncpy(b->unknown1e8, g_Saves[n + i].text, 0xff);
                 else
-                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+                    strncpy(b->unknown1e8, g_Saves[n + i].desc, 0xff);
             }
         }
     }
@@ -1684,7 +1681,7 @@ void ScrollListDown(BUTTONPRIM *b, int state)
 int mpgame_scroll(SCROLLPRIM *s, int pos)
 {
     char name[256];
-    char *p;
+    int n;
     BUTTONPRIM *b;
     int i;
 
@@ -1696,15 +1693,15 @@ int mpgame_scroll(SCROLLPRIM *s, int pos)
     }
     if (g_a34840 != s->pos) {
         g_a34840 = s->pos;
-        p = g_Saves[g_a34840].text;
-        for (i = 0; i < 10; i++, p += sizeof(SAVEGAME)) {
+        n = g_a34840;
+        for (i = 0; i < 10; i++) {
             sprintf(name, "%s%d", g_a356ec, i);
             b = button_Find(name);
             if (b) {
-                if (*p)
-                    strncpy(b->unknown1e8, p, 0xff);
+                if (g_Saves[n + i].text[0])
+                    strncpy(b->unknown1e8, g_Saves[n + i].text, 0xff);
                 else
-                    strncpy(b->unknown1e8, p - 0x205, 0xff);
+                    strncpy(b->unknown1e8, g_Saves[n + i].desc, 0xff);
             }
         }
     }

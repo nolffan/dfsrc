@@ -207,6 +207,12 @@ inline int FixedLength(int x, int y, int z)
     return x;
 }
 
+// near (768 bytes, the size of retail): registers only. Retail stores the
+// arguments of the inline FixedLength in the slots 0x10, 0xc, 0x8 (we 0x8,
+// 0xc, 0x10) and loads the arguments of GroundZ into eax, ecx (we ecx,
+// edx). Found: TerrainTypeAt into a local before AmmoEffect. Tried: other
+// names of the parameters of FixedLength, the zero stores of vel in the
+// other order.
 // 0x490d60: the round r hits the water at x, y, z: the plane under that
 // place (g_PassBy), the mark (when the ammunition makes one and r is
 // still fast), the effect of the impact on the ground type there, the
@@ -214,12 +220,11 @@ inline int FixedLength(int x, int y, int z)
 // 0x100000 of +0xd8) is slowed down in the water and rests on the ground
 // when it is slow; another one ends.
 // Retail bug: it reads OBJECT+0x16c of r before it tests r for 0.
-// near: retail pops the arguments of GroundHeight and TerrainTypeAt with
-// those of the later calls.
 void RoundHitWater(OBJECT *r, int x, int y, int z)
 {
     AMMODEF *a;
     int v;
+    int t;
     IMPACT e;
     PLACE pl;
 
@@ -252,7 +257,8 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
     e.pos.z = GroundHeight(x, y);
     e.flags = 0xc0000200;
     e.unknown18 = (int)r;
-    AmmoEffect(a, TerrainTypeAt(x, y) + 4, &e);
+    t = TerrainTypeAt(x, y);
+    AmmoEffect(a, t + 4, &e);
     MapCrater(x, y, *(unsigned short *)((char *)a + 0x84));
     MakeEvent(r, &g_Event);
     FIELD(&g_Event, 0x30, int) = 0;
@@ -448,6 +454,9 @@ void RoundHitObject(OBJECT *r, int x, int y, int z, char *hit, char *res, int *o
 // effect of the impact a little above the ground (0x6000 along n), and the
 // end of r.
 // near: retail keeps z in ebx and x in its home slot (ours: x in ebx).
+// Retail puts x + FixedMul(0x6000, n->x) in edi and keeps y in its slot
+// (y += ...): the inline FixedMul then uses the dead slot of x. Tried: a
+// new local for that x (then y goes to ebx, z to edi), and also for y.
 void RoundHitGround(OBJECT *r, int x, int y, int z, VECTOR *n)
 {
     AMMODEF *a;

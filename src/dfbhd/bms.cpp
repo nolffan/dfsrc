@@ -760,6 +760,8 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
 // the requests of the view flags.
 // near: retail also computes keys & 0x20 into esi, which it does not use
 // (a dead value: no form of the source keeps it), thus edi is its zero.
+// Tried also: walk = keys & 0x20 with a dead use (IOTRACE) after it and at
+// the end, and in an if with a dead call.
 void PlayerTurnKeys(void)
 {
     OBJECT *obj;
@@ -6316,13 +6318,13 @@ OBJECT *SoldierTarget(OBJECT *obj, int range)
 // for each of 33 steps hits (it is turned by g_PartsYaw and g_PartsPitch
 // for an object of flag 0x400000). OBJECT+0x13c gets that part. The
 // points are ints in fours (`i` steps by 4: retail's `sar $2`).
-// near: the registers of the arguments of GroundHeight, the stack slots of
-// the sines and cosines, and a second epilogue (retail jumps to one).
+// near: the registers of the arguments of GroundHeight (retail: dy in
+// ebx, dx in edx) and of the first SinCos (retail: the angle in ecx).
+// Found: s1 and c1 in the block (retail's slots). Tried: other names, the
+// operands of the adds the other way, new locals for the loop of the parts.
 int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all)
 {
-    int s1;
     int s2;
-    int c1;
     int stepx;
     int best;
     int stepz;
@@ -6346,6 +6348,9 @@ int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all)
         stepx = 0;
         stepz = len;
         if (obj->flags & 0x400000) {
+            int s1;
+            int c1;
+
             SinCos(g_PartsYaw, &s1, &c1);
             SinCos(g_PartsPitch, &s2, &stepy);
             t = FixedMul22(len, s1);
