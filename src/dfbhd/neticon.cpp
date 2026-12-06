@@ -760,6 +760,10 @@ void SetPlayer29(PLAYER *p, char v)
 }
 
 // 0x4288d0: one block for the list, its entries and their texts.
+// near: retail stores l->players first and reads it again from memory for
+// the first loop; ours keeps it in a register. Tried: s from (PLAYER *)(l
+// + 1), a volatile read for the loop (the load comes, but VC6 then keeps
+// it after the stores), an inline function that clears the chains (worse).
 PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
 {
     PLAYERLIST *l;

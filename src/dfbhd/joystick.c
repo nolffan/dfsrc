@@ -126,8 +126,6 @@ __inline void joy_ClearBit(unsigned int i)
 /* 0x56a940: selects a joystick (0 none) and copies its description. */
 void joy_Select(JOYDEV *d)
 {
-    memset(&g_JoyCaps.guidProduct, 0, sizeof(GUID));
-    memset(&g_JoyCaps.guidInstance, 0, sizeof(GUID));
     g_JoyCaps.has[0] = 0;
     g_JoyCaps.has[1] = 0;
     g_JoyCaps.has[2] = 0;
@@ -138,6 +136,8 @@ void joy_Select(JOYDEV *d)
     g_JoyCaps.has[7] = 0;
     g_JoyCaps.name[0] = 0;
     g_JoyCaps.product[0] = 0;
+    memset(&g_JoyCaps.guidInstance, 0, sizeof(GUID));
+    memset(&g_JoyCaps.guidProduct, 0, sizeof(GUID));
     if (!d) {
         g_JoySel = 0;
         return;
@@ -191,7 +191,8 @@ static __inline void joy_Free(JOYDEV *d)
  * axes and POV hats by GetObjectInfo, force feedback) or a joystick of
  * joyGetDevCaps; the two names follow the structure.
  * near: retail adds 0x89 and 1 apart in the size, sets the flag 0x80
- * through a register, and loads the Release slot into edx. */
+ * through a register, and loads the Release slot into edx. Tried:
+ * "+ (strlen(product) + 1)" (VC6 folds the constants to 0x8a again). */
 JOYDEV *joy_Add(int type, char *name, char *product, GUID *inst, GUID *prod, UINT id)
 {
     JOYDEV *d;

@@ -50,7 +50,10 @@ extern int g_DoorNext;                                       // 0x9ed648
 // one whose nearest other active object is the farthest; when no other
 // object is active, one at random.
 // near: retail keeps 0 in esi for the last argument of Distance and the
-// store of any; ours pushes an immediate.
+// store of any; ours pushes an immediate. Retail also subtracts
+// p->pos.x from memory, and its stack slot of any is the first (-8, ours
+// -0x18). Tried: other names for any (none, flag, random, rnd, first),
+// any declared first.
 void PlaceAtPathObject(OBJECT *obj, int kind)
 {
     int n;

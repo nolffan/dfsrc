@@ -508,6 +508,7 @@ void SaveWeapons(WEAPON *slots, WEAPONSAVE *save)
 // +0x178) in slots, started for owner if it is new. The place 0 of the
 // slots gives from itself.
 // near: retail loads from again from its stack slot and pushes esi later.
+// Tried: if/else in place of ?: (both orders).
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from)
 {
     WEAPONDEF *def;
@@ -2609,6 +2610,11 @@ int AddAmmo(int n, int cls, OBJECT *obj)
 }
 
 // 0x4cd7e0: sets the rounds of the class cls of obj to n, to the maximum.
+// near: retail keeps &g_PlayerState.ammo[cls] in eax (lea) and loads the
+// maximum before the store of n (it compares n, not *a); ours addresses
+// the global at each use. Tried: "if (n > max)", an inline function
+// SetClamped(int *a, int n, int max) (VC6 folds the address in both).
+// AddAmmo (0x4cd6e0) has the same difference.
 int SetAmmo(int n, int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
