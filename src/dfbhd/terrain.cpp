@@ -1520,7 +1520,9 @@ void Unknown46d670(OBJECT *obj)
 // (OBJECT+0x6c, +0x70) at the height +0x198, turns to its target yaw and
 // rolls (+0x18c) from side to side; dead, it falls (+0x19c) and bounces
 // on the ground with a sound.
-// near: registers and the order of the loads of the moves.
+// near: registers and the order of the loads of the moves (retail adds
+// state to z in eax; it loads motion[0] before pos.x). Tried: the moves
+// as x = m + x and x = x + m, motion[0] in a local, a pointer to pos.
 void GullFly(OBJECT *obj)
 {
     int g;
