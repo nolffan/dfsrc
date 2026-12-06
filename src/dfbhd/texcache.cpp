@@ -707,10 +707,15 @@ float CtrlValue(CTRLSPEC *c, int time)
 }
 
 // 0x4fc3f0: the value now (the time of the frame in 1/256 s), << 8.
-// near: registers and the order of the loads.
+// The time in an int local and "& 0xffff" give retail's 32-bit imul
+// (a cast to unsigned short gives a 16-bit imul) and c in esi.
+// near: retail pushes esi first and ebx and edi after the first return
+// (here: ebx, esi, edi at the start), and loads t before rate for the
+// imul. Tried: "c->rate * t" and "t * c->rate".
 float CtrlValueNow(CTRLSPEC *c)
 {
     int lo, range;
+    int t;
 
     if (!(c->kind & 0xf0))
         return 0.0f;
@@ -720,7 +725,8 @@ float CtrlValueNow(CTRLSPEC *c)
         return (float)lo;
     if (c->kind == 0x71)
         return (float)(((g_CtrlRegs[c->reg] * range) >> 8) + lo);
-    return (float)(((g_WaveTables.Value(c->kind, (unsigned short)((((unsigned int)g_Unknownb807bc << 8) / 1000) * c->rate) + (c->reg << 8)) * range) >> 8) + lo);
+    t = ((unsigned int)g_Unknownb807bc << 8) / 1000;
+    return (float)(((g_WaveTables.Value(c->kind, (t * c->rate & 0xffff) + (c->reg << 8)) * range) >> 8) + lo);
 }
 
 // The lights of the scene (0x60 bytes, copied in as one block).

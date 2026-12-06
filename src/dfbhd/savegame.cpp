@@ -114,7 +114,6 @@ void FireRound(ROUNDPOS *pos, OBJECT *obj, int delay);   // 0x48ed90
 void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 EVENT *GetEvent(void);                                       // 0x494110
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
-void SpawnParticle(PARTDEF *p, VECTOR *pos, int a);          // 0x4be660
 void PlaySoundDelayed(SOUNDFILE *sound, VECTOR *pos, OBJECT *src); // 0x4be660
 void PlaySound2(int sound, VECTOR *pos);                     // 0x4be910
 void RemoveObjectScars(OBJECT *obj);                             // 0x528be0
@@ -547,9 +546,8 @@ OBJECT *SpawnObject(OBJECT *t)
 // 0x43cb00: the rounds of an artillery strike at pos (n at most 8): the
 // sound, the explosion, the marks of the replay and, in a single player
 // game, the rounds around it.
-// near: the two Random() values in locals before the stores (as FireSmoke)
-// give the retail loops; retail keeps n in edi and pos in esi, ours the
-// other way round.
+// The two Random() values in locals before the stores (as FireSmoke) and
+// two loops "for (i = 0; i < n; i++)" give the retail loops (each tests n).
 void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
 {
     int a;
@@ -566,21 +564,21 @@ void FireArty(OBJECT *obj, ARTYPOS *pos, int n)
         part = AmmoParticle(OBJ_INT(obj, 0x16c));
     else
         part = AmmoParticle(0);
-    SpawnParticle(part, (VECTOR *)pos, (int)obj);
+    PlaySoundDelayed((SOUNDFILE *)part, (VECTOR *)pos, obj);
     AddMarker(pos->x, pos->y, pos->z, 0xc80000, 0, 0, 0, 0);
     if (!g_Multiplayer) {
         n >>= 1;
         r.x = pos->x;
         r.y = pos->y;
         r.z = pos->z;
-        for (i = n; i > 0; i--) {
+        for (i = 0; i < n; i++) {
             a = Random() << 16;
             b = Random() << 15;
             r.yaw = pos->unknown0c + a;
             r.pitch = b;
             FireRound(&r, obj, (Random() | 0x100) * 20);
         }
-        for (; n > 0; n--) {
+        for (i = 0; i < n; i++) {
             a = Random() << 16;
             b = Random() << 16;
             r.yaw = pos->unknown0c + a;

@@ -1281,6 +1281,10 @@ TILEMATRIX g_TileMatrices[64];                               // 0xe73208, by the
 // 0x53c300: draws the shadows of the vehicles and of the static things
 // (only the kinds 0x1002, 0x1004..0x1007) that are over the tile (level,
 // key, ox, oy) into g_TerrainTarget, seen from the sun. 0: no object.
+// near: retail computes kx before ky, keeps x0 (not x1) in -0x30, and
+// computes size << 16 two times; its pass loop is in edi and tests pass
+// at the top (here a jmp into the loop). Tried: the order of ky and x0,
+// "ox + (key & 0x1ff)", "<< 16", "kx + oy".
 extern "C" int DrawTileShadows(int level, int key, int ox, int oy)
 {
     IDirect3DDevice8 *dev;

@@ -209,7 +209,9 @@ void GFont::Filter(DWORD *pix)
 // 1024x1024 picture, a cell after the other; each full picture is made a
 // page (see Filter). The cells are larger for the italic (2), the thicker
 // (4) and the shadowed (8) characters.
-// near: registers and the order of the stores of the cell sizes.
+// near: registers and the order of the stores of the cell sizes. Retail's
+// frame is 4 bytes larger (0x18c): one more scalar slot (bits at 0x18,
+// sz at 0x28, dc at 0x50, against 0x20, 0x24 and 0x4c here).
 int GFont::Create(const char *name, int height, DWORD flags)
 {
     HDC dc;
