@@ -435,6 +435,10 @@ int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, 
 
 // 0x44ca30: near: retail reads obj again for the second result (1 byte;
 // registers). The type of the plane is tested with two equal branches.
+// Also retail loads the type into esi before the four loads of def (ours
+// loads it into ecx after the first one). Tried: the type loaded after
+// the loads of def, the test without the local type, "type != 1", the
+// arms of the d8 test the other way round (all worse or the same).
 // Tests that the target of a vehicle is in the view of its first
 // weapon (if it has one; else the vehicle itself is returned), or of its
 // second one (turned with the vehicle).

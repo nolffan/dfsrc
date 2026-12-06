@@ -118,8 +118,7 @@ void ibrowse_InitEx2(int width, int height, int bytes);        // 0x56f1d8 (IBro
 }
 void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size); // 0x4e1e50
 
-// 0x4e1b90 (near: our compiler puts the test of the CRC before the page
-// GOODCRC, retail after the page BADCRC): the title of the page of the browser: "UC=" starts the update
+// 0x4e1b90: the title of the page of the browser: "UC=" starts the update
 // (a retail bug: the command line is made, but not run), "UK=" compares
 // the CRC of df3.cmd with its value and opens the page GOODCRC or BADCRC,
 // "NK=" is the login of NovaWorld: the multiplayer game starts.
@@ -169,15 +168,14 @@ int Unknown4e1b90(void)
                 }
             }
             CloseHandle(h);
-            if (fail) {
-            } else {
-                if (good[0])
-                    ibrowse_OpenURL(good);
-                return 1;
-            }
         }
-        if (bad[0])
-            ibrowse_OpenURL(bad);
+        if (fail) {
+            if (bad[0])
+                ibrowse_OpenURL(bad);
+            return 1;
+        }
+        if (good[0])
+            ibrowse_OpenURL(good);
         return 1;
     }
     if (strstr(title, "NK=")) {

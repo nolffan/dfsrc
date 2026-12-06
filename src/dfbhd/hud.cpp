@@ -1480,14 +1480,14 @@ GTexture *LoadHudTexture(char *name, int *width, int *height)
     return tex;
 }
 
-// 0x502d10. near: retail keeps width in the home slot of name and pops
-// the arguments of both calls at once. A texture of the HUD and its size;
+// 0x502d10. A texture of the HUD and its size;
 // nothing if there is no file.
 void LoadHudTex(char *name, HUDTEX *tex)
 {
     if (file_ExistsEx(name)) {
         int width, height;
-        GMaterial *mat = Ghw_CreateMaterial(LoadHudTexture(name, &width, &height), 0x651);
+        GTexture *t = LoadHudTexture(name, &width, &height);
+        GMaterial *mat = Ghw_CreateMaterial(t, 0x651);
         if (mat) {
             tex->mat = mat;
             tex->width = width;

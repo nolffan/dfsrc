@@ -152,7 +152,7 @@ float g_Unknownb7a008;                                       // 0xb7a008, the al
 // 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the
 // device, the first state, the matrices of the stages. near: retail
 // keeps 1 in ebx and 0 in esi (and tests the flag 1 with bl); ours the
-// reverse.
+// reverse. Tried: "n <= 0" (worse: 0 in ebx before the test).
 void InitGSys(int n)
 {
     D3DMATRIX m;
