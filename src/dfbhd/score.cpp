@@ -1515,7 +1515,10 @@ int ScoreValue(int unused, int i)
 // records): the name, the mission, the time, the values of the game type
 // and the scores of the sides. The loop over the players of the server
 // has no effect (a local that is not used).
-// near: registers and the order of the loads (572 against 560 bytes).
+// near (560 of 560 bytes): the dead loop: retail reads the byte through
+// a pointer 1 byte after it (lea 0x68c5; mov -1(%eax)). Tried: a
+// structure of 0xaf33c bytes, *p++ with a step. The value v read first in
+// the cases gives retail's shared store of pairs[0].value.
 void CSCORE::Make(void)
 {
     volatile char used2;
@@ -1546,15 +1549,17 @@ void CSCORE::Make(void)
     switch (g_GameType) {
     case 0:
     case 1:
+        v = g_9f21ac;
         count = 1;
         pairs[0].team = 1;
-        pairs[0].value = g_9f21ac;
+        pairs[0].value = v;
         break;
     case 3:
     case 4:
+        v = g_9f21b8;
         count = 1;
         pairs[0].team = 2;
-        pairs[0].value = g_9f21b8;
+        pairs[0].value = v;
         break;
     case 5:
     case 6:
@@ -1567,9 +1572,10 @@ void CSCORE::Make(void)
         break;
     case 8:
     case 9:
+        v = g_9f21ac;
         count = 1;
         pairs[0].team = 5;
-        pairs[0].value = g_9f21ac;
+        pairs[0].value = v;
         break;
     }
     if (g_Multiplayer) {
