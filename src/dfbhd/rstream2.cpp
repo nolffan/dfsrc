@@ -174,14 +174,17 @@ void InitStreams(int size, int unused, unsigned short *heights)
 }
 
 // 0x5376b0: make the buffers of the stream i.
-// near: retail compares with the zero of size (edi); we make a zero in ecx.
+// near: only the operands of the imul of ibsize: retail loads numindices
+// and multiplies by numtiles in memory; ours the other way. Tried: all
+// orders of the three factors, sizeof(short), parentheses, unsigned
+// fields, ib = 0 first. (size = 0 next to count = 0 gives retail's zero
+// register edi.)
 void RSTREAM::Reset(int i)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
     int size, count, k;
     GHWCAPS caps;
 
-    size = 0;
     index = i;
     if (!g_StreamModels[i].model)
         return;
@@ -195,6 +198,7 @@ void RSTREAM::Reset(int i)
         usage = D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC;
         lock = D3DLOCK_NOOVERWRITE;
     }
+    size = 0;
     count = 0;
     for (k = 0; k < 0x80; k++) {
         if (numverts + size < 0xffff) {

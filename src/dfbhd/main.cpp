@@ -272,7 +272,8 @@ void DefaultVideo(int *cfg)
 }
 
 // 0x467ca0: the default video settings of the menus from the hardware.
-// near: retail keeps 2 in eax, ours in edi (scheduling).
+// near: retail keeps 2 in eax, ours in edi (scheduling). Tried: 2 + (x
+// != 0), x ? 3 : 2, the order of the locals.
 void DefaultVideo2(int *cfg)
 {
     int big;
@@ -597,7 +598,10 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
 
 // 0x468380: the models of the user points of an object (their names up
 // to a space) go to OBJECT+0x18c.
-// near: the stack slots of i and out are exchanged.
+// near: the stack slots of i and out are exchanged, and retail makes the
+// zero (edx) before the lea of out. Tried: the order of the declarations,
+// out set in the if or in the for, out[i] or an index in place of out++,
+// i = 0 before or after the other statements.
 void LoadPointModels(OBJECT *obj)
 {
     int i;

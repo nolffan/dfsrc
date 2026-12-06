@@ -349,7 +349,11 @@ int PageFileUsed(void)
 }
 
 #pragma auto_inline(off)
-// near: retail pushes the saved registers late (shrink-wrapping).
+// near: retail pushes the saved registers late (shrink-wrapping): only
+// edi before the test of t, with a copy of the epilogue for !t, and esi
+// after it; it also computes sym with a lea. Tried: if (t) { ... },
+// a result local set in each branch (r = 0; ... return r;), without the
+// inner return, if (t && g_MapCount), return (int)t, two early returns.
 // 0x4c6fa0: the parser of the second pass of the map file: the address
 // of the current symbol, then its size (to the last "ret" before the next
 // symbol).
