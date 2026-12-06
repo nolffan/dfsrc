@@ -770,8 +770,6 @@ extern "C++" int g_Snd_OCV_BAYCLOSED;                              // 0xa02044
 
 #define ROTOR_MAX 0x11c71c60                                 // the full speed of the rotor
 
-// near: retail adds and masks the two fields of the first branch in
-// memory; ours loads both, then stores both.
 // The save and the load of the state of an object (the fourth function of
 // its type; arty.cpp's OBJIO), and the player that sent it.
 struct HELIIO {
@@ -1045,7 +1043,10 @@ void MoveHeliParts(OBJECT *obj)
     int a, b, c, d;
 
     if (obj->flags & 4) {
-        obj->motion[4] -= 0x100000;
+        // The pointer gives retail's "add" and "and" in memory.
+        int *m = &obj->motion[4];
+
+        *m -= 0x100000;
         HELIOF(obj)->flags &= ~0x10;
     } else if (g_Replay && obj->health <= 0)
         HeliCrash(obj);
@@ -2446,12 +2447,14 @@ void ClearKills(OBJECT *obj)
     }
 }
 
-// 0x43ad70: empties the bays.
-// near: retail puts the address in eax and the zero in ecx; ours the
-// reverse. A pointer local does not change it.
-void ClearBays(OBJECT *obj)
+// 0x43ad70: empties the bays. It returns the result of memset (the
+// bays): this gives retail's registers (the address in eax, the zero in
+// ecx). The callers do not use the result (farp.cpp declares it void).
+char *ClearBays(OBJECT *obj)
 {
-    memset(HELIOF(obj)->bays, 0, HELI_BAYS);
+    char *b = (char *)HELIOF(obj)->bays;
+
+    return (char *)memset(b, 0, HELI_BAYS);
 }
 
 // 0x43ad90: the first empty bay (-1: none). The second search is the
@@ -2460,7 +2463,11 @@ void ClearBays(OBJECT *obj)
 // bits; ours reads one zero-extended byte. Tried: the cast after the
 // and, an int expression (gives byte operations and sar), a local int
 // (no change), a volatile char read in a local (movsx, but other
-// registers), two statements.
+// registers), two statements. A dead use of an int local with the value
+// ("int f = (char)flags; { int t = 0; if (t) Trace(f); }") gives movsx,
+// but in eax with a copy to ecx (1 byte longer). No change: an inline
+// function with a char, int or unsigned parameter, a char field, a
+// bit-field of 8 bits (VC6 then shifts after the or).
 int FreeBay(OBJECT *obj)
 {
     unsigned int n;

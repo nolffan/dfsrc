@@ -527,28 +527,38 @@ void ForgetVehObject(OBJECT *obj)
     ForgetIn(g_ObjectsB, g_NumObjectsB, obj);
 }
 
-// 0x44d2b0: near: register allocation of the compares. The highest ground under and around an object.
+// 0x44d2b0: the highest ground under and around an object. The arguments
+// are read into locals, y first: this gives the registers of retail.
 int GroundAround(OBJECT *obj)
 {
     int h = Unknown53fb90(obj->pos.x, obj->pos.y);
     int t;
+    int x, y;
 
-    t = Unknown53fb90(obj->pos.x + 0x200000, obj->pos.y);
+    y = obj->pos.y;
+    x = obj->pos.x + 0x200000;
+    t = Unknown53fb90(x, y);
     if (t > h)
         h = t;
-    t = Unknown53fb90(obj->pos.x - 0x200000, obj->pos.y);
+    y = obj->pos.y;
+    x = obj->pos.x - 0x200000;
+    t = Unknown53fb90(x, y);
     if (t > h)
         h = t;
-    t = Unknown53fb90(obj->pos.x, obj->pos.y + 0x200000);
+    y = obj->pos.y + 0x200000;
+    x = obj->pos.x;
+    t = Unknown53fb90(x, y);
     if (t > h)
         h = t;
-    t = Unknown53fb90(obj->pos.x, obj->pos.y - 0x200000);
+    y = obj->pos.y - 0x200000;
+    x = obj->pos.x;
+    t = Unknown53fb90(x, y);
     if (t > h)
         h = t;
     t = Unknown44d360(obj, 0x200000);
     if (t > h)
         h = t;
-    return h < g_Sky.water ? g_Sky.water : h;
+    return g_Sky.water > h ? g_Sky.water : h;
 }
 
 // 0x44d360: the height of a vehicle above the ground at its place (r: the
