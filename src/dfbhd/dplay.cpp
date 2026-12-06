@@ -688,7 +688,9 @@ int dplay_DestroyPlayer(void)
     return g_DPlay->DestroyPlayer(g_NetPlayerId);
 }
 
-// 0x5bc240 (near: the tree of the switch; retail tests 0x103 first): a
+// 0x5bc240 (near: the tree of the switch; retail tests 0x103 first, and
+// keeps that case, which ours drops; one more empty case 0x104 is much
+// worse): a
 // system message of DirectPlay. The cases without code keep a dead load
 // (id) so that the compiler keeps their labels.
 extern "C" void dplay_SysMessage(DPMSG_GENERIC *m)
