@@ -446,7 +446,8 @@ int g_HudFocal;                                              // 0xbf6ee8
 // 0x501840: a line of the world (a to b) on the HUD, clipped at the near
 // plane (x is the depth); n > 0 gives its alpha (n * 255). 1 when it is
 // drawn. near: retail keeps az in the home slot of a and bz in a slot of
-// its own; ours the reverse (also x1).
+// its own; ours the reverse (also x1). Tried: the swaps in the order x,
+// y, z (6 bytes more) and z, y, x (no better).
 int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n)
 {
     VECTOR pa, pb;
