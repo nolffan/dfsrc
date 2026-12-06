@@ -183,6 +183,8 @@ void PowerupPickup(OBJECT *taker, OBJECT *obj)
 // near: retail loads obj (esi) before the jump of the test of g_Replay.
 // The volatile store of -1 puts the load of the action after it, as
 // retail. Tried without result: early returns, nested ifs, a copy of obj.
+// Tried in the m7 round, without result: a dead use of obj before and
+// after the test.
 void PowerupUpdate(OBJECT *obj)
 {
     ACTION *a;
@@ -289,6 +291,9 @@ int PickupAction(ACTION *action, OBJECT *obj, OBJECT *taker)
 
 // 0x48b890: the respawn action of a powerup ("powerup_respawn").
 // near: the unused user point, as in PickupAction.
+// Tried in the m7 round, without result: a dead use of point (before and
+// after the call), an inline function with a point argument, an empty if
+// (point).
 int RespawnAction(ACTION *action, OBJECT *obj, OBJECT *taker)
 {
     USERPOINT *point;

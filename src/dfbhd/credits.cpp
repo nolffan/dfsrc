@@ -411,6 +411,8 @@ void credits_Unknown4d6ed0(void)
 // place and the speed), then a line for each key of the section "TEXT"
 // (its text, then its font); "<CR>" is an empty line.
 // near: registers of the window of a line ("~name").
+// Tried in the m7 round, without result: bottom + y, a WNDPRIM local, an
+// inline function that sets active.
 void credits_Load(char *file)
 {
     CREDITLINE cur;

@@ -159,6 +159,39 @@ file.
   use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
 * In `DrawUserPointLabels` (0x50b050) the order of the declarations does
   not change the stack slots of the spilled locals.
+* An inline search that returns a pointer (`return pl;` ... `return 0;`)
+  keeps a test of its result in the caller. When retail does not test the
+  result, the inline function returns 1 or 0 (`srvgame.cpp`
+  `PlayerKilledPlayer`, 0x4a60a0).
+* The test of the result of an inline function that returns a pointer
+  can give a redundant `je; jne` pair (`dlgitems.cpp` `AttachPoint`,
+  0x441800, with `PlaceModel`).
+* A `switch` with two cases that have code gives a chain of tests. When
+  retail has a jump table, the other cases are not empty: a dead use
+  (`MSGTRACE`) in them keeps the table (`clientmsg.cpp` `MsgDoor`,
+  0x421360).
+* A loop on a string with an index (`for (i = 0; text[i]; i++)`) gives
+  `cmpb $0,(%esi)` before the loop and a load of the character again in
+  the body; a pointer loop keeps the character in a register
+  (`clientmsg.cpp` `BuildKeyMsg`, 0x423370).
+* A dead store of a call result (`r = f();` and r is not used) is kept
+  in a dead parameter slot when the local is `volatile` and in its own
+  block (`powerup.cpp` `LoadPowerups`, 0x48b430).
+* `i = 0;` as a statement before the other set-up of a loop (and
+  `for (; ...)`) can change the registers of the set-up
+  (`ainode.cpp` `FindNodeLink`, 0x407470).
+* `(GetTickCount() + rand())` calls `rand` first. When retail calls
+  `GetTickCount` first and keeps its result in a register, the source
+  puts it in a local first: `t = GetTickCount(); x = (t + rand()) % n;`
+  (`srvgame.cpp` `ServerInit`, 0x4a49b0).
+* VC6 merges the same statements at the end of the two branches of an
+  if/else (an inline call too). When retail has the code two times, put
+  the statements in each branch, with the statement that follows them
+  (`ServerInit`: `SetSendRate(host); host->unknownaee38 = 0;`).
+* Before you work a near function, compare it with the identical
+  functions of the same file that do almost the same thing: their source
+  form is often the answer (`farp.cpp` `FarpBays`, 0x447f20, has the form
+  of `FarpBays1` and `FarpBays5`).
 
 ## The translation units
 

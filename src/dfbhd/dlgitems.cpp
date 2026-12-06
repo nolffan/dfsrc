@@ -488,6 +488,9 @@ void SetScriptTimer(int n, int seconds)
 // 0x43e3d0: near: retail keeps the height in edi for the two points
 // (registers). A flag that is not at its home goes back to it (when it is
 // near its home, it is only put there again). 1 if it moved.
+// Tried in the m7 round, without result: z -= 0xa0000, to.z -= 0xa0000,
+// struct copies of the position, no x/y/z locals, the stores of to before
+// from, a dead use of z.
 int ReturnFlag(OBJECT *obj)
 {
     OBJINFO *info;
@@ -2191,6 +2194,8 @@ void FindMarks(void)
 // 0x441da0: near: retail loads `save` before the test of `event` (6
 // bytes). The save (event 1) and the load (event 0) of the pointers of
 // an object.
+// Tried in the m7 round, without result: a switch, else if, a dead use of
+// save in the branch of event 0, a local copy of save.
 int SaveObjectLinks(OBJECT *obj, char *save, int event)
 {
     if (event == 0) {

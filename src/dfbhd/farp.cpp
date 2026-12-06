@@ -382,6 +382,9 @@ inline void SendPlayerState(OBJECT *obj, int kind)
 
 // 0x447af0: near: the compiler drops the second test of `replay` (4
 // bytes). Refuels and rearms the helicopter of the player.
+// Tried in the m7 round, without result: g_Replay read again in the else,
+// no locals, the block in an inline function (also with replay as an
+// argument), a return in the first branch.
 int FarpRefuel(OBJECT *obj)
 {
     if (obj == g_PlayerState.player) {
@@ -889,6 +892,9 @@ void FarpCheckPlayer(OBJECT *obj)
 // The distance of the player to the nearest other FARP, in its
 // radii (16.16); 0x7fffffff when there is none. The length is in x and y
 // only (1/256 of the units, in the FPU).
+// Tried in the m7 round, without result: dx, dy and len in the block of
+// the loop, o as the first local, other names for o, the order of the loop
+// steps.
 int FarpDistance(OBJECT *obj)
 {
     int i;

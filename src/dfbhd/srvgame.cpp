@@ -4165,14 +4165,15 @@ extern PUNT g_Punts[256];                                    // 0x9e4bb8 (server
 // 0x4a49b0: the start of the server: its lists, the players (the host is
 // the player 0), the callbacks of the network library, the ban list, the
 // random keys of the session.
-// near: retail makes the tests of the send rate of the host (SetSendRate)
-// in each branch of the test of g_9f2194, and stores aee38 three times.
+// Retail makes the tests of the send rate of the host (SetSendRate) in
+// each branch of the test of g_9f2194, and stores aee38 three times.
 void ServerInit(void)
 {
     SVRPLAYER *pl;
     SVRPLAYER *host;
     int n;
     int i;
+    unsigned int t;
 
     g_ServerLock.Init(0x400, "ServerGameOverStats");
     g_ServerLinks.~CLINKS();
@@ -4210,11 +4211,15 @@ void ServerInit(void)
     host = 0;
     if (g_Server) {
         host = g_Server->players;
-        if (g_9f2194)
+        if (g_9f2194) {
             host->unknownaee3c = 2;
-        else
+            SetSendRate(host);
+            host->unknownaee38 = 0;
+        } else {
             host->unknownaee3c = 1;
-        SetSendRate(host);
+            SetSendRate(host);
+            host->unknownaee38 = 0;
+        }
         host->unknownaee38 = 0;
         host->unknownaee34 = 0;
         host->unknownaee84 = 0;
@@ -4269,8 +4274,10 @@ void ServerInit(void)
         g_Unknown9f3700 = 1;
     else
         g_Unknown9f3700 = 0;
-    g_9dda44 = (GetTickCount() + rand()) % 9000 + 1000;
-    g_9dda48 = (GetTickCount() + rand()) % 900000 + 100000;
+    t = GetTickCount();
+    g_9dda44 = (t + rand()) % 9000 + 1000;
+    t = GetTickCount();
+    g_9dda48 = (t + rand()) % 900000 + 100000;
     g_ServerKeys.Reset();
     g_NetAPI.echokey = g_9dda48;
     if (g_Replay && g_Multiplayer && g_9f218c == 1)

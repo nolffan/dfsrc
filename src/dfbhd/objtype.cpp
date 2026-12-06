@@ -1819,6 +1819,8 @@ move:
 // obj (within 16/256 of a turn in yaw and pitch, nearer than 1000) that obj
 // can see. The score falls with the distance and the angle. *score gets
 // the best score.
+// Tried in the m7 round, without result: nine other names for scale, with
+// and without w = FixedMul(scale, w).
 OBJECT *FindTarget(OBJECT *obj, int *score)
 {
     OBJECT *o;
@@ -2226,6 +2228,9 @@ done:
 // near: retail loads pos x, z, y and copies z before it subtracts 0xa0000 (load order only)
 // 0x406340: the second function of the gnrc, gnrl and gnl2 types. It finds
 // what is below the object (to 10 units down), one time.
+// Tried in the m7 round, without result: struct copies of pos, to = from,
+// the stores of to before from, a pointer to pos, to.z -= 0xa0000, a dead
+// use of the values.
 void GenericInit(OBJECT *obj)
 {
     VECTOR from, to;

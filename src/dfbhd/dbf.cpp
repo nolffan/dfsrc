@@ -515,6 +515,8 @@ void DialogText(char *text)
 // near: retail computes the address of name (lea edx) before the choice
 // of the source of the strcpy; ours after it. Tried: the condition the
 // other way, *g_DialogName, != 0, a local for the source (?: and if).
+// Tried in the m7 round, without result: a local pointer to name,
+// &name[0].
 void LoadMissionSounds(char *bank, char *bank2)
 {
     char name[80];

@@ -403,6 +403,9 @@ void DrawOverlay(int unknown)
 
 // 0x4253c0: sends the waiting messages in one packet.
 // near: registers (q and next are swapped).
+// Tried in the m7 round, without result: the order of the declarations,
+// other names for q and next, the test written the other way, next in the
+// block of the loop, q set before e.
 void SendQueued(void)
 {
     unsigned long now;

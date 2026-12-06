@@ -1707,6 +1707,9 @@ void Msg421980(int from, int a, int b)
 // 0x4219b0: the objects in the message are destroyed; the client confirms
 // it.
 // near: the register and the order of the two int stores of the answer.
+// Tried in the m7 round, without result: the other order of the two
+// stores, MSGWRITE of the two values, locals for the two values, q set
+// first.
 void MsgKilled(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2017,6 +2020,8 @@ void MsgPingTime(int from, char *msg)
 // with its state.
 // near: retail computes end - p at each test; ours makes a counter of it
 // (MSGREADU and MSGTRACE do not change it).
+// Tried in the m7 round, without result: MSGTRACE(end) at three places,
+// MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
