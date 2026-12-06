@@ -942,7 +942,9 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
 // header first (its number is then -1), then as many sectors as fit.
 // Returns 1 when there is nothing more to send.
 // near: retail puts the block of the failure after the tests, copies the
-// header through another register and gives add -4.
+// header through another register and gives add -4. Tried: the success
+// as the if body (with and without else, and as a goto ok), size += -4
+// (sub), n = size - 4 (lea), an int *h for the header (VC6 joins it to p).
 int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len)
 {
     short i;
@@ -1280,6 +1282,10 @@ extern "C" void LoadPolytrn(char *trn, char *env)
 // 0x541b70: a line of the settings of the polygon terrain (LoadSky): the
 // files, the wraps, the sectors, the origin, the scale and the locks; the
 // lines from "foliage" to "end" are a foliage (at most 4).
+// near: only the exit of !t: retail gives it its own epilogue and pushes
+// edi after the test (shrink-wrapping); ours pushes edi first and jumps to
+// the last exit. Tried: return i, i = 0 after the test, if (!t) i = 0;
+// else switch, if (t) switch.
 extern "C" int PolytrnLine(TOKENS *t)
 {
     int i;
@@ -1331,7 +1337,7 @@ extern "C" int PolytrnLine(TOKENS *t)
                 if (i >= 8)
                     break;
                 if (!_stricmp(t->token[i + 1], "forceon"))
-                    g_Polytrn.foliage[g_PolytrnCount].attrib |= 1;
+                    *(char *)&g_Polytrn.foliage[g_PolytrnCount].attrib |= 1; // a byte (orb)
             }
         }
         break;

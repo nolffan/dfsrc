@@ -435,6 +435,30 @@ file.
   Trace(&out); }`) makes VC6 read the parameter from its stack slot at
   each use, as retail does (`FormatTime` 0x4e7210).
 
+* VC6 joins two identical `return f(...)` calls (a jump into the other
+  copy). A dead `FILETRACE(0)` after the last `return` keeps the two
+  copies apart, as retail has them (`file_SeekEx` 0x564670, as
+  `file_ReadEx`). `FILETRACE(&offset)` there does not.
+* The inline budget: when retail calls the LAST of many uses of an inline
+  function (`MenuText`: 13 inlined, the 14th called in `SetObjectNames`
+  0x4bc7b0), dead locals in the CALLEE stop it (three `int dd = (int)key *
+  2;` in `MenuText`; four stop two calls). 24 dead locals in the caller
+  did not change the decision. Check the other callers in the file: they
+  must stay identical.
+* A function that retail declares with a return type but that returns
+  what is in eax has no `return` statement: `#pragma warning(disable:
+  4716)` before it (C4716 is an error by default) (`LoadTeams` 0x40ee50).
+* Retail's pointer with a bias (`lea 0xc(%ecx),%esi`, then `-0xc(%esi)`
+  for the first field) in a loop over an array of structures comes from
+  an index `s[i].field`, not from `s++` (`LoadTeams` 0x40ee50; `SaveTeams`
+  with an index `k` that only goes up for some entries).
+* A value that each branch of an if chain computes (`digit = v / 100 %
+  10;` in each branch), not a common `n` and one `digit = n % 10;` after
+  the chain, gives retail's registers (`DrawLoadScreen` 0x4b8ba0).
+* The unrotated loop of `while (1) { if (n <= 0) break; ... }` also
+  closes loops with a second exit at the end (`if (cover >= 1.0f)
+  break;`): `FindCoverPath` 0x408a30.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

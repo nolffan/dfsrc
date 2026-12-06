@@ -687,6 +687,11 @@ Sources: `src/dfbhd/`.
   bytes only). A line of more than 511 characters writes over the help
   text and the second `WIN32_FIND_DATA` of `GameInit`.
 
+* `LoadTeams` (0x40ee50, `aiteam.cpp`) is declared to return an
+  `unsigned int`, but it has no return statement: it returns what is in
+  eax (the quotient of the size, `g_NumObjects` or the last task). Its
+  only caller (`mapfile.cpp`) does not use the value (harmless).
+
 ### Calls with other arguments than the function takes
 
 The link of our build shows calls whose callers and callee disagree; each

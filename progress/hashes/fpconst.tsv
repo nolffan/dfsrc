@@ -16,6 +16,9 @@ dfbhd.exe	objtype.obj	?FindTargetLow@@YAPAUOBJECT@@PAU1@PAH@Z	159	8	88ce105dd7ac
 dfbhd.exe	objtype.obj	?SlgtThink@@YAXPAUOBJECT@@@Z	530	8	7fb616d2205af2746f6b507636ee62ecc3cc35e40b18fb11a055869916f5429e
 dfbhd.exe	objtype.obj	?SlgtThink@@YAXPAUOBJECT@@@Z	621	8	7fb616d2205af2746f6b507636ee62ecc3cc35e40b18fb11a055869916f5429e
 dfbhd.exe	objtype.obj	?PrnhAttack@@YAXPAUOBJECT@@@Z	297	8	88ce105dd7ac99d1fc036d803e54a4f8973517bb88ce61b103b391df3ed8327a
+dfbhd.exe	aipath.obj	_FindCoverPath	104	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+dfbhd.exe	aipath.obj	_FindCoverPath	568	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
+dfbhd.exe	aipath.obj	_FindCoverPath	990	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	8	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	20	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	aitask.obj	?AttackRoomPriority@@YAMPAVCAITeam@@_N@Z	177	4	9a8208635e00348ab64aac2b759e76391fd47089e9a749bbcec770d9eb5c6421

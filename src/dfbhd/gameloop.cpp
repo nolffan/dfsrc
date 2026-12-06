@@ -898,6 +898,11 @@ char *MenuText(char *section, char *key)
 {
     static char none[] = "&";
     char **text;
+    // Dead locals: they make the source as large as retail's for the
+    // inline budget (SetObjectNames calls the last MenuText).
+    int dd = (int)key * 2;
+    int de = (int)section * 3;
+    int df = (int)key * 5;
 
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
@@ -2543,12 +2548,11 @@ void SaveTGA(char *name, void *pixels, int w, int h)
 // percent (it moves to value + 10 by one each draw) and, with
 // g_LoadDigits, the percent in segment digits. Not more than one draw
 // in g_LoadInterval ms for the same value.
-// near: retail keeps the number of a digit in eax, ours in edx (same size).
 void DrawLoadScreen(int value)
 {
     int x, y;
     int i;
-    unsigned int n, digit;
+    unsigned int digit;
     int seg;
     int rect[4];
     int bx, bw, by, bh;
@@ -2592,12 +2596,11 @@ void DrawLoadScreen(int value)
             // 0x10 bottom left, 0x20 top left, 0x40 middle
             seg = 0;
             if (i == 0)
-                n = (unsigned int)g_LoadProgress / 100;
+                digit = (unsigned int)g_LoadProgress / 100 % 10;
             else if (i == 1)
-                n = (unsigned int)g_LoadProgress / 10;
+                digit = (unsigned int)g_LoadProgress / 10 % 10;
             else
-                n = g_LoadProgress;
-            digit = n % 10;
+                digit = (unsigned int)g_LoadProgress % 10;
             switch (digit) {
             case 0: seg = 0x3f; break;
             case 1: seg = 0x06; break;
@@ -3773,7 +3776,6 @@ start:
 // 0x4bc7b0: the names of the objects of g_ObjectsB on the map (OBJECT+0xc8,
 // from the section "Overlays"): the flags of the sides (with their
 // marks, OBJECT+0xe6) and the vehicles and the places of the missions.
-// near: written from the disassembly, not compared in detail.
 void SetObjectNames(void)
 {
     OBJECT *o;
