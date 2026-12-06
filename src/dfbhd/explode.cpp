@@ -3411,7 +3411,9 @@ extern int g_Replay;                                         // 0x9f2190
 // near: retail loads the count of the points before the three stores to p
 // (and puts the jle of the test of the loop after them). The stores in the
 // init of the for keep the order; an early return and a do-while load the
-// count first, but then the jle comes before the stores.
+// count first, but then the jle comes before the stores. Also tried: i = 0
+// before the stores with for (; ...), a local n of the count with a return
+// before the loop (much worse).
 void DeathBridge(OBJECT *obj, int a, int b)
 {
     PARTICLE p;

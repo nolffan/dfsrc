@@ -683,38 +683,41 @@ int g_HudTargetSize;                                            // 0xbf6998
 #define g_bf0060 (*(int *)(g_bf0058 + 8))                    // 0xbf0060
 #define g_bf0064 (*(int *)(g_bf0058 + 0xc))                  // 0xbf0064
 
-// 0x503880 (near: registers): the marks of the
+// 0x503880: the marks of the
 // target (g_bf01bc) and of the aim of the player in the HUD: the target
 // in the colour of its side, a square around a target of kind 3.
 void DrawTargetMarks(OBJECT *player)
 {
     int friendly, show, color, c;
+    unsigned int flags;
     int sx, sy, x, y;
     int x1, y1, x2, y2, x3, y3;
     HUDTEX *icon, *tex;
-    OBJECT *t;
     int side;
     PLACE pl;
     VECTOR v;
 
+    flags = g_GameFlags;
     friendly = 0;
     show = 0;
-    t = g_bf01bc;
-    if (t && (unsigned)((char *)t - (char *)g_Objects) / sizeof(OBJECT) < 256) {
-        side = t->side;
+    if (g_bf01bc && (unsigned)((char *)g_bf01bc - (char *)g_Objects) / sizeof(OBJECT) < 256) {
+        side = g_bf01bc->side;
         if (side == player->side || (side != 1 && side != 2))
             friendly = 1;
         else
             friendly = 0;
         if (g_Multiplayer && (g_GameType == 0 || g_GameType == 4 || g_GameType == 9))
             friendly = 0;
-        show = (g_9f2194 ? ~g_GameFlags >> 3 : ~g_GameFlags >> 8) & 1;
+        if (g_9f2194)
+            show = (~flags >> 3) & 1;
+        else
+            show = (~flags >> 8) & 1;
     }
     sx = g_HudTargetSize;
     y = g_HudTargetSize;
     ViewPointInv(&g_Viewport, &sx, &y);
-    icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
     tex = &g_TargetTex;
+    icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
     if (!g_HudIcon || !g_HudItemOn[14] || g_PlayerState.unknown220)
         return;
     if (g_TargetTex.mat && g_bf01bc && g_bf0060) {
@@ -742,34 +745,36 @@ void DrawTargetMarks(OBJECT *player)
         v.y = g_Viewport.height / 2;
         color = g_ReportColor;
     } else {
-        TransformPoint(&g_ViewMatrix, Hook467950(g_PlayerState.player, 1, 1), &v);
+        VECTOR *aim = Hook467950(g_PlayerState.player, 1, 1);
+
+        TransformPoint(&g_ViewMatrix, aim, &v);
         color = g_ReportColor;
         if (HudProject(&v))
             color = g_ReportColor2;
         if (g_bf0064)
             color = g_Unknown9f3680;
     }
-    if (g_bf01bc && !g_bf0060 && g_bf01bc->side == player->side && friendly && show)
-        color = g_ReportColor2;
     x = v.x;
     y = v.y;
+    if (g_bf01bc && !g_bf0060 && g_bf01bc->side == player->side && friendly && show)
+        color = g_ReportColor2;
     ViewPointInv(&g_Viewport, &x, &y);
-    if (!IsThirdPerson() && (!g_MapObj || !(g_MapObj->flags & 0x2000) || OBJ_FIELD(g_MapObj, int, 0x74) < 1))
+    if (!IsThirdPerson() && (!g_MapObj || !(g_MapObj->flags & 0x2000) || OBJ_FIELD(g_MapObj, int, 0x74) <= 0))
         DrawHudQuadAt(x, y, tex->width, tex->height, tex->mat, color);
     if (g_bf01bc && g_bf01bc->def && g_bf01bc->def->category == 3 && show && friendly) {
         x = v.x;
         y = v.y;
         ViewPointInv(&g_Viewport, &x, &y);
         color = g_ReportColor2;
+        x3 = x + 13;
+        y3 = y + 13;
         x1 = x + 3;
         y1 = y + 3;
         x2 = x - 3;
         y2 = y - 3;
-        y3 = y + 13;
-        y = y - 13;
-        x3 = x + 13;
         x = x - 13;
-        DrawViewLineB(&g_Viewport, x, y, 0, x2, y2, 0, g_ReportColor2);
+        y = y - 13;
+        DrawViewLineB(&g_Viewport, x, y, 0, x2, y2, 0, color);
         DrawViewLineB(&g_Viewport, x, y3, 0, x2, y1, 0, color);
         DrawViewLineB(&g_Viewport, x3, y3, 0, x1, y1, 0, color);
         DrawViewLineB(&g_Viewport, x3, y, 0, x1, y2, 0, color);

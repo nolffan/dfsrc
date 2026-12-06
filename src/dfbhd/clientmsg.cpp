@@ -2350,7 +2350,13 @@ void MsgTimeRequest(int from, char *msg)
 // with its sequence number and the number that the server acknowledges;
 // sequence 0 lists the numbers that the server has lost. A message that
 // comes too early is kept in g_ClientFiles. 1: the message is handled.
-// near: registers (retail keeps end in a stack slot).
+// near: registers. Retail keeps end in a stack slot (frame 0x14, three
+// slots that no code uses), loads it into edi before the loop of the lost
+// packets and computes end - p in each iteration; our loop counts end - p
+// down in a register. MSGREADU and MSGTRACE give retail's reads of seq and
+// ack. Tried: MSGTRACE(&end) (end in memory, but reloaded), MSGTRACE(end)
+// in the loop, the loop in an inline function, block locals, an unused
+// array.
 int ClientRecv(char *msg, int len, unsigned int flags)
 {
     char *p;
@@ -2368,8 +2374,9 @@ int ClientRecv(char *msg, int len, unsigned int flags)
     if (flags & 0x10)
         g_GameEvents += len;
     p = msg;
-    seq = MSGREAD(p, unsigned int);
-    ack = MSGREAD(p, int);
+    seq = MSGREADU(p, unsigned int);
+    ack = MSGREADU(p, int);
+    MSGTRACE(p);
     if (!seq && !(flags & 2)) {
         if (GetTickCount() >= g_71f2a4) {
             g_71f290 |= 1;
@@ -2377,7 +2384,7 @@ int ClientRecv(char *msg, int len, unsigned int flags)
         }
         found = 0;
         while (end - p > 0) {
-            v = MSGREAD(p, unsigned int);
+            v = MSGREADU(p, unsigned int);
             if (!v)
                 v = g_71f4f0 + 1;
             if (v == g_71f4f0 + 1)
@@ -2472,7 +2479,9 @@ int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 // 0x422e70: the state of an object that is alive (0x485cc0 writes it).
 // near: retail loads len into ecx and copies it to eax (MSGTRACE(end) gives
 // the end - p of retail). Tried: len <= end - p, two ifs, p = p + len,
-// MSGTRACE(p) after the copy, the copy through the return of memcpy.
+// MSGTRACE(p) after the copy, the copy through the return of memcpy, a local
+// n = len (before the test and in the block), p + len <= end. Unknown4240c0
+// inlines this function: a larger source (two ifs, MSGTRACE(p)) stops that.
 int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 {
     char *p;
@@ -3135,8 +3144,9 @@ int Unknown423f90(void)
 // and (every g_7c7246 frames) the state of the player, the check of the
 // clock of the computer, the ping.
 // (Named Unknown4240c0 because gameloop.cpp calls it so.)
-// near: retail tests the timer of a player with test and jbe; the order of
-// two loads of the clock check.
+// near: only the inline BuildObjState is different (the register of len,
+// as in BuildObjState). The clock check: the nop and the separate time()
+// local (now) give retail's code.
 void Unknown4240c0(void)
 {
     int i;
@@ -3144,10 +3154,7 @@ void Unknown4240c0(void)
     PLAYER *pl;
     int *q;
     char *c;
-    unsigned long t1, t2;
-    unsigned int dt;
     unsigned long t;
-    int tm;
 
     if (g_7c7250 && ++g_7c7250 - g_7c7254 > 0x7440) {
         q = (int *)g_Msg.data;
@@ -3185,7 +3192,7 @@ void Unknown4240c0(void)
         g_CounterTime = 0;
         g_CounterTime2 = 0;
     }
-    if (g_7c7248 && --g_7c7248)
+    if (g_7c7248 > 0 && --g_7c7248)
         return;
     g_7c7248 = g_7c7246;
     if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
@@ -3194,17 +3201,27 @@ void Unknown4240c0(void)
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 10);
         if (g_Msg.len > 0)
             g_Net.Send(0xa, 4, 0, g_Msg.data, g_Msg.len);
-        if (!g_ClientUnknown6239e0) {
-            if (!g_7c7264) {
-                g_7c7268 = GetTickCount();
-                g_7c7264 = GetTickCount();
-                g_7c726c = time(0);
-            } else {
-                t1 = GetTickCount();
-                t2 = GetTickCount();
-                dt = time(0) - g_7c726c;
-                tm = time(0);
-                if (t2 - g_7c7264 > 10000 && dt < 9) {
+        if (!g_ClientUnknown6239e0)
+            __asm nop;              // a breakpoint of the debug build
+        if (!g_7c7264) {
+            g_7c7268 = GetTickCount();
+            g_7c7264 = GetTickCount();
+            g_7c726c = time(0);
+        } else {
+            unsigned long t1, t2;
+            unsigned int dt;
+            int now;
+            unsigned long dtick;
+            int tm;
+
+            t1 = GetTickCount();
+            t2 = GetTickCount();
+            now = time(0);
+            dtick = t2 - g_7c7264;
+            dt = now - g_7c726c;
+            tm = time(0);
+            if (dtick > 10000) {
+                if (dt < 9) {
                     QueueCommand(3, 0, 0, 0, 0);
                     g_GameState = 6;
                 }
@@ -3220,8 +3237,8 @@ void Unknown4240c0(void)
             c = g_Msg.data;
             *(int *)c = t;
             c += sizeof(int);
-            *c++ = 1;
             g_7c7240 = 0x3e;
+            *c++ = 1;
             g_Msg.len = c - g_Msg.data;
             g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
         }

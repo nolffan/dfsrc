@@ -96,22 +96,18 @@ CColor::CColor(unsigned long c)
 
 // 0x41a7b0: the newest actor of type 3 with this id; an older one only
 // if there is no other.
-// near: retail tests best (edi) after best = age; ours tests age (eax).
-// best = age before found = a removes one of the two differences.
-// Tried (no change): if ((best = age) < 0); the test written as
-// "if ((age < 0 || age >= best) && found) continue;" before the body.
+// The age is written three times (VC6 computes it once): with a local
+// for it, VC6 tests the local in place of best after best = age.
 CActor *FindActor(int id)
 {
     CActor *a;
     CActor *found = 0;
     int best = 0x1000;
-    int age;
 
     for (a = g_Actors; a; a = a->next) {
         if (a->Type() == 3 && a->id == id) {
-            age = g_ActorTime - a->time;
-            if ((age >= 0 && age < best) || !found) {
-                best = age;
+            if ((g_ActorTime - a->time >= 0 && g_ActorTime - a->time < best) || !found) {
+                best = g_ActorTime - a->time;
                 found = a;
                 if (best < 0)
                     best = 0x1000;
