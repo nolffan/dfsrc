@@ -1167,6 +1167,9 @@ flags:
 // moves and turns with it (from the place of the carrier in the last
 // frame, OBJECT+0x54). When the carrier sinks (its flag 4), obj falls.
 // near: retail keeps rz in edi over the calls of SinCos2 (registers).
+// Retail stores the first difference of each rotation (t) at once and
+// uses its slot as the new rx. Tried: dx, dy, dz again for rx, ry, rz;
+// new locals for each step of the first three rotations (smaller).
 void RideCarrier(OBJECT *obj)
 {
     OBJECT *c;

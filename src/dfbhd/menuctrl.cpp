@@ -412,7 +412,11 @@ MENUMODEL *LoadMenuModel(char *name, char *file)
 // START=, END=, DELTA=, RATE=, LOOP=, INITIAL=) and "CAMERA=" (X=, Y=,
 // Z=, TX=, TY=, TZ=, FOV=), the fields separated by ';'. A retail bug: the
 // camera adds one to the count of the MOUSE_IN_CTRLREG registers.
-// near: retail does not keep 0 in a register.
+// near: retail does not keep 0 in a register (edi) for the LIGHT= loop:
+// it zeroes pos with ecx, stores color = 0 as an immediate and tests tok
+// with test. Found: memcpy (not strcpy) for the three copies. Tried: a
+// volatile store of color, pos[0] = pos[1] = pos[2] = 0, tok != 0 and
+// strtok(NULL).
 void init_3di(char *name, char *file, int n, char **lines)
 {
     unsigned long color;
@@ -432,7 +436,7 @@ void init_3di(char *name, char *file, int n, char **lines)
         if (!_strnicmp(lines[i], "LIGHT=", 6)) {
             buf = (char *)fmem_Alloc(strlen(lines[i] + 6) + 1, 1, 0);
             if (buf) {
-                strcpy(buf, lines[i] + 6);
+                memcpy(buf, lines[i] + 6, strlen(lines[i] + 6) + 1);
                 pos[0] = 0;
                 pos[1] = 0;
                 color = 0;
@@ -464,7 +468,7 @@ void init_3di(char *name, char *file, int n, char **lines)
             if (!_strnicmp(lines[i], "CAMERA=", 7)) {
                 buf = (char *)fmem_Alloc(strlen(lines[i] + 7) + 1, 1, 0);
                 if (buf) {
-                    strcpy(buf, lines[i] + 7);
+                    memcpy(buf, lines[i] + 7, strlen(lines[i] + 7) + 1);
                     m->camera.fov = 90.0f;
                     for (tok = strtok(buf, ";"); tok; tok = strtok(0, ";")) {
                         if (!_strnicmp(tok, "X=", 2))
@@ -500,7 +504,7 @@ void init_3di(char *name, char *file, int n, char **lines)
             }
             buf = (char *)fmem_Alloc(strlen(lines[i] + len) + 1, 1, 0);
             if (buf) {
-                strcpy(buf, lines[i] + len);
+                memcpy(buf, lines[i] + len, strlen(lines[i] + len) + 1);
                 for (tok = strtok(buf, ";"); tok; tok = strtok(0, ";")) {
                     if (!_strnicmp(tok, "SLOT=", 5))
                         c->reg = FindCtrlReg(tok + 5);

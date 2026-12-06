@@ -760,6 +760,8 @@ int MoveSoldier(OBJECT *obj, int lo, int hi)
 // the requests of the view flags.
 // near: retail also computes keys & 0x20 into esi, which it does not use
 // (a dead value: no form of the source keeps it), thus edi is its zero.
+// Tried also: walk = keys & 0x20 with a dead use (IOTRACE) after it and at
+// the end, and in an if with a dead call.
 void PlayerTurnKeys(void)
 {
     OBJECT *obj;
@@ -1413,7 +1415,9 @@ void Unknown472ab0(int frame)
 // normal of the polygon (with a loss); without a polygon it turns back
 // (once: OBJECT+0x84).
 // near: retail keeps other in edx and the mesh of the model in ecx
-// (registers).
+// (registers). Found: the two tests of +0x84 and +0x80 are separate ifs
+// (the order of the TURNBACK copies). Tried: a local for +0x84, the call
+// through (*fn).
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
 {
     MODEL *model;
@@ -1433,7 +1437,9 @@ void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
         if (!model)
             TURNBACK(obj);
     }
-    if (!FIELD(model, 0x84, char *) || !FIELD(model, 0x80, MATRIXFN3))
+    if (!FIELD(model, 0x84, char *))
+        TURNBACK(obj);
+    if (!FIELD(model, 0x80, MATRIXFN3))
         TURNBACK(obj);
     m = FIELD(model, 0x80, MATRIXFN3)(FIELD(model, 0x84, char *), other, 0);
     part = FIELD(hit, 0x68, int);
@@ -2085,6 +2091,11 @@ void FindObjectPlane(OBJECT *obj)
 // 0x475920: obj is attached to the static thing with the path id id, at
 // its user point "attach" (the last one); 0 detaches it.
 // near: retail keeps the name pointer in the slot of id and j in ebx.
+// Retail also tests j < numpoints before the loop, sets the start of name
+// after that test, and adds 0x30 to name after the load of numpoints.
+// Tried: IOTRACE(&name) (gives ebx and the slot, 3 bytes shorter); a
+// do-while in an if; name computed from j; char *volatile name; the
+// increments in the other order; obj->unknown1e0 = j in the else.
 void AttachTo(OBJECT *obj, int id)
 {
     int j;
@@ -6312,13 +6323,13 @@ OBJECT *SoldierTarget(OBJECT *obj, int range)
 // for each of 33 steps hits (it is turned by g_PartsYaw and g_PartsPitch
 // for an object of flag 0x400000). OBJECT+0x13c gets that part. The
 // points are ints in fours (`i` steps by 4: retail's `sar $2`).
-// near: the registers of the arguments of GroundHeight, the stack slots of
-// the sines and cosines, and a second epilogue (retail jumps to one).
+// near: the registers of the arguments of GroundHeight (retail: dy in
+// ebx, dx in edx) and of the first SinCos (retail: the angle in ecx).
+// Found: s1 and c1 in the block (retail's slots). Tried: other names, the
+// operands of the adds the other way, new locals for the loop of the parts.
 int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all)
 {
-    int s1;
     int s2;
-    int c1;
     int stepx;
     int best;
     int stepz;
@@ -6342,6 +6353,9 @@ int HeightAt(OBJECT *obj, int dx, int dy, int up, int len, int all)
         stepx = 0;
         stepz = len;
         if (obj->flags & 0x400000) {
+            int s1;
+            int c1;
+
             SinCos(g_PartsYaw, &s1, &c1);
             SinCos(g_PartsPitch, &s2, &stepy);
             t = FixedMul22(len, s1);

@@ -387,6 +387,37 @@ file.
 * A float constant must have retail's exact bits: `0.99997f` is
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
+* A loop over a global array from a start index in a global: copy the
+  start into a local (`n = g_a34840;`) and index `g_Saves[n + i].field`.
+  VC6 then folds the base and the field offset into one `add $imm` and
+  keeps a pointer to the field, as retail does. A `char *` that steps by
+  `sizeof` keeps the pointer minus the offset; a pointer to the record
+  gives a `lea` (`pumpmpgamesearch`, `mpgame_scroll`, `searchgames`,
+  `inithostgame` in `mnumain.cpp`).
+* A `switch` where each case does `task = new X; task->Load(); break;`
+  and one `return task;` at the end keeps 0 in esi for the constructors
+  and the null tests (`CreateTeamTask` 0x40c2e0). For one shared call
+  after the switch, write `default: goto done;` and `done: return task;`
+  (`CreateTask`): a `return task;` in the default case is folded to 0.
+* Write the tests that each end in the same macro as separate `if`s, not
+  as one `||`: this gives retail's place of the merged copies
+  (`BounceObject` in `bms.cpp`).
+* `memcpy(d, s, strlen(s) + 1)` is a different inline copy from
+  `strcpy(d, s)` (`init_3di` in `menuctrl.cpp`).
+* A local initialised in its declaration before an array initialised
+  to `{0}` gives the order of the zero stores (`searchgames`).
+* `x = c ? K : v;` gives another schedule than `x = v; if (c) x = K;`
+  (`ff_SetShake` in `reverb.c`).
+* For a nested call `f(a, g(x, y) + 4, &e)`, put the result of g into a
+  local first: this gives retail's deferred stack pops and order of the
+  pushes (`RoundHitWater` in `glass.cpp`).
+* Locals whose address is used (SinCos outputs) get their slots from the
+  block of their declaration, not from their names (`HeightAt`).
+* A field that the default constructor sets two times moves its store
+  after the store of the vtable (`_AITaskGuard` in `ai.h`).
+* A dead use of the address of a parameter (`{ int trace = 0; if (trace)
+  Trace(&out); }`) makes VC6 read the parameter from its stack slot at
+  each use, as retail does (`FormatTime` 0x4e7210).
 
 ## The translation units
 

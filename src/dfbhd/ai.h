@@ -170,7 +170,8 @@ struct GUARDDATA {
 
 class _AITaskGuard : public _AITask {
 public:
-    _AITaskGuard() { unknown48 = 0; }
+    // brain again: the second store moves after the vtable (CreateTask).
+    _AITaskGuard() { brain = 0; unknown48 = 0; }
     // To guard at pos (the team tasks of the rooms).
     _AITaskGuard(CAIBrain *b, VECTOR *pos) : _AITask(b), unknown48(1)
     {
