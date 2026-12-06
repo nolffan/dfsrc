@@ -138,10 +138,11 @@ void FreePaths(void)
 // 0x408620: the path of obj from the node start to the node goal. The
 // nodes that other soldiers use cost more, if the brain of obj has
 // unknown10 clear.
-// near: at the end of the search loop retail jumps back to the test of
-// the loop; cl 8966 copies the test there (see docs/DFBHD.md, the 8799
-// objects). Two stack slots (rec, and the pointer to the links) are
-// exchanged.
+// near (ours 1034, retail 1035 bytes): only the end of the search loop: retail
+// tests cur != goal and jumps back (jne top; jmp out), ours je out; jmp
+// top. Tried: if (cur != goal) continue; break;, a goto to the code after
+// the loop, else continue, for (;;) and do-while (worse). The rec of the
+// loop in the block of the loop (and r after it) gives retail's slots.
 int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
 {
     int found = 0;
@@ -149,7 +150,7 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
     CAIBrain *brain;
     int crowd;
     unsigned short cur;
-    unsigned short rec;
+    unsigned short r;
     int i;
     unsigned short next;
     int cost;
@@ -172,7 +173,11 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
             crowd = 0;
         cur = start;
         PushRecord(start, 0, 0, 0);
-        while (g_Search.open.count > 0) {
+        while (1) {
+            if (g_Search.open.count <= 0)
+                break;
+            unsigned short rec;
+
             cur = g_Search.open.data[0].node;
             rec = PopRecord();
             if (!g_Visited[cur] && cur != goal) {
@@ -192,8 +197,8 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
                 break;
         }
         if (cur == goal) {
-            for (rec = g_Search.records.count - 1; rec; rec = g_Search.records.data[rec].parent)
-                ARRAY_ADD100(path->nodes, g_Search.records.data[rec].node);
+            for (r = g_Search.records.count - 1; r; r = g_Search.records.data[r].parent)
+                ARRAY_ADD100(path->nodes, g_Search.records.data[r].node);
             obj->info->pathindex = path->nodes.count - 1;
             found = 1;
         }
@@ -210,9 +215,8 @@ int FindNodePath(OBJECT *obj, unsigned short start, unsigned short goal)
 // 0x408a30: the path of obj from the node start to the node that gives
 // the best cover from threat. The search stops at a cover of 1, and it
 // does not go nearer to threat than half the distance of obj.
-// near: only the end of the search loop, as in FindNodePath. The node
-// of the loop is the parameter start (retail keeps it in the slot of
-// start).
+// The node of the loop is the parameter start (retail keeps it in the
+// slot of start).
 int FindCoverPath(OBJECT *obj, unsigned short start, OBJECT *threat)
 {
     int found = 0;
@@ -245,7 +249,9 @@ int FindCoverPath(OBJECT *obj, unsigned short start, OBJECT *threat)
         bestcover = 0.0f;
         half = DIST(obj->pos.x - threat->pos.x, obj->pos.y - threat->pos.y,
                     obj->pos.z - threat->pos.z) >> 1;
-        while (g_Search.open.count > 0) {
+        while (1) {
+            if (g_Search.open.count <= 0)
+                break;
             start = g_Search.open.data[0].node;
             rec = PopRecord();
             cover = NodeCover(start, threat);

@@ -1126,7 +1126,6 @@ void SavePlayers(void)
 // and indexes the store as (dst - src)[s] (mov ecx,edi; sub eax,edi;
 // mov cl,(edi,eax)), ours as dst[i] (cl,(esi,edi)); retail tests the first
 // dst with cmp edi(0),ecx. Tried: *(dst + i), src[i] in place of s (worse).
-
 void InitPlayer(PLAYER *p, char *loadout)
 {
     char name[] = "MACRO_0";

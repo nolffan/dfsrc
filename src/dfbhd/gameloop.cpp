@@ -898,6 +898,11 @@ char *MenuText(char *section, char *key)
 {
     static char none[] = "&";
     char **text;
+    // Dead locals: they make the source as large as retail's for the
+    // inline budget (SetObjectNames calls the last MenuText).
+    int dd = (int)key * 2;
+    int de = (int)section * 3;
+    int df = (int)key * 5;
 
     if (g_MenuTexts) {
         if (g_DebugFlags & 0x10000)
@@ -2544,7 +2549,6 @@ void SaveTGA(char *name, void *pixels, int w, int h)
 // g_LoadDigits, the percent in segment digits. Not more than one draw
 // in g_LoadInterval ms for the same value.
 void DrawLoadScreen(int value)
-
 {
     int x, y;
     int i;
@@ -3772,7 +3776,6 @@ start:
 // 0x4bc7b0: the names of the objects of g_ObjectsB on the map (OBJECT+0xc8,
 // from the section "Overlays"): the flags of the sides (with their
 // marks, OBJECT+0xe6) and the vehicles and the places of the missions.
-// near: written from the disassembly, not compared in detail.
 void SetObjectNames(void)
 {
     OBJECT *o;
@@ -3915,18 +3918,11 @@ IDNAME *FindIdName(IDNAME *list, int id)
 // &list->name))" (a second load, no lea), "p = &list->name" in the body,
 // the comma form, (&list->name)[0].
 // 0x4bd0d0: the entry of name (any case) in the same list.
-// near: retail tests list->name in ecx and keeps &list->name in eax (lea)
-// for the argument of _stricmp ((%eax)), also at the end of the loop.
-// Tried: a char **s set in the condition (s = &list->name, list->name;
-// *(s = &list->name)) or declared in the body.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {
     if (list)
         while (list->name) {
             if (!_stricmp(list->name, name))
-
-
-
                 return list;
             list++;
         }

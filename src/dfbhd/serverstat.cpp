@@ -990,7 +990,6 @@ static inline void SendObjectData(SVRPLAYER *pl, OBJECT *obj)
 // the data (as ServerSendObjects). Tried in SendObjectData: p = (char *)
 // memcpy(p, buf, len) + len, p = g_ServerMsg.data + len, p += len before
 // the memcpy.
-
 void ServerSendNearObjects(SVRPLAYER *pl)
 {
     int i;

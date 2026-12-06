@@ -1285,7 +1285,6 @@ extern "C" void LoadPolytrn(char *trn, char *env)
 // the last exit. Tried: return i, i = 0 after the test, if (!t) i = 0;
 // else switch, if (t) switch.
 extern "C" int PolytrnLine(TOKENS *t)
-
 {
     int i;
 
@@ -1337,7 +1336,6 @@ extern "C" int PolytrnLine(TOKENS *t)
                     break;
                 if (!_stricmp(t->token[i + 1], "forceon"))
                     *(char *)&g_Polytrn.foliage[g_PolytrnCount].attrib |= 1; // a byte (orb)
-
             }
         }
         break;

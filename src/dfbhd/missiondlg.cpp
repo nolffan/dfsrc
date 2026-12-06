@@ -310,7 +310,6 @@ void Report(char *text, int color, int time);                // 0x462eb0
 // p--, p += strlen(p), (int) casts, s + strlen(p + 0x1c) - 1, s - 1 then
 // p += strlen(s), &s[strlen(s)] - 1, an unsigned n in a block. SayDialog
 // has the same difference.
-
 void PlayDialogPart(DLGENTRY *e, int part, int *time)
 {
     char buf[0x100];

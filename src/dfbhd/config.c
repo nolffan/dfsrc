@@ -976,7 +976,6 @@ int cfg_GetNext(char *key, char *buf, int size, void *num, int type, int index)
  * for size - 1 in the default case and loads l again from its spill slot
  * after the copy; ours takes ebx (v, dead there). Tried: s = v->v.s in a
  * block, a break after the default case. */
-
 /* 0x566f00: finds the next line of a key of the current label of a parsed
  * file and reads its value index (from 1), as cfg_GetParsed. */
 int cfg_FirstParsed(char *key, char *buf, int size, void *num, int type, int index, CFGFILE *f)
