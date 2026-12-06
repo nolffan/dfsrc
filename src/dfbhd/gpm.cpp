@@ -3072,8 +3072,10 @@ inline GPMMATERIAL *AddShaderMaterial(GPMMATDESC *d)
 }
 
 // 0x517d20 (near: in the last material VC6 puts the two byte stores
-// before the copy of the stage): the materials of the vertex shaders of
-// the models.
+// before the copy of the stage; in the third material retail loads v08
+// into eax and the shader into ecx, ours the reverse. The order of the
+// stores in the source changes the stores, not the loads): the materials
+// of the vertex shaders of the models.
 void RestoreModelShaders(void)
 {
     GPMMATDESC d;

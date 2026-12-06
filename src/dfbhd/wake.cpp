@@ -77,7 +77,9 @@ struct SPLASHVERT {
 // 0x4eb790: the buffers of the splashes: a disc of 9 rings of 19 points
 // (every 20 degrees) and the 8 x 18 quads between them. near: retail
 // converts the ring through the slot of r (-0xc), ours through that of
-// the point (-0x10).
+// the point (-0x10). Function-scope locals, the order of the declarations,
+// n in the inner block, j and i for the loops and a float local for the
+// ring do not change it.
 void CreateWakeBuffers(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -230,19 +232,18 @@ void InitWakeBuffers(void)
     g_WakeIB.Init(0x400);
 }
 
-// 0x4ebb60. near: the jump of the test of g_WakeMat goes to the return
-// after Set44 in retail, to the shared return at the end in ours.
+// 0x4ebb60: the test of g_WakeMat is a separate statement after the if/else
+// (the zero path then jumps over it).
 void LoadWakeTextures(void)
 {
     g_WakeTex = LoadTexture2("wake5.tga", g_NoText, 0, 0x100000);
     g_WakeGrad = LoadTexture2("wakegrad.tga", g_NoText, 0, 0x100000);
-    if (g_WakeTex && g_WakeGrad) {
+    if (g_WakeTex && g_WakeGrad)
         g_WakeMat = Ghw_NewMaterial2(g_WakeTex, g_WakeGrad, 0x651, 2);
-        if (g_WakeMat)
-            g_WakeMat->Set44(1, 0, 0, 0);
-    } else {
+    else
         g_WakeMat = 0;
-    }
+    if (g_WakeMat)
+        g_WakeMat->Set44(1, 0, 0, 0);
 }
 
 // 0x4ebbe0

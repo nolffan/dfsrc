@@ -395,9 +395,7 @@ inline void NormalizeF(D3DXVECTOR3 &v)
 }
 
 // 0x55dfe0: a rotation whose z axis is the direction dir (Direct3D), in a
-// static matrix.
-// near: the stack slots of x and y (4 loads; the order of declaration
-// does not change them).
+// static matrix. The axes are stored a column after the other.
 FMATRIX *FMatrixFromDir(D3DXVECTOR3 *dir)
 {
     static FMATRIX r;
@@ -414,13 +412,13 @@ FMATRIX *FMatrixFromDir(D3DXVECTOR3 *dir)
 
     memset(&r, 0, sizeof(r));
     r.m[0] = x.x;
-    r.m[1] = y.x;
-    r.m[2] = z.x;
     r.m[4] = x.y;
-    r.m[5] = y.y;
-    r.m[6] = z.y;
     r.m[8] = x.z;
+    r.m[1] = y.x;
+    r.m[5] = y.y;
     r.m[9] = y.z;
+    r.m[2] = z.x;
+    r.m[6] = z.y;
     r.m[10] = z.z;
     r.m[15] = 1.0f;
     return &r;
