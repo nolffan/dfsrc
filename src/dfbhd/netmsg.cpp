@@ -91,9 +91,7 @@ extern int g_StateSize3;                                     // 0x9fb3e4
 
 NETQUEUE g_LoopQueue;                                        // 0x7f0c20
 NETQUEUE g_ReplayQueue;                                      // 0x7ecbf0
-int g_7eebf8;                                                // 0x7eebf8 (dcb.cpp: a position x, y, z)
-int g_7eebfc;                                                // 0x7eebfc
-int g_7eec00;                                                // 0x7eec00 (the next global is at 0x7eec10)
+PLACE g_7eebf8;                                              // 0x7eebf8: a place (dcb.cpp sets its position, psp.cpp all of it)
 char g_RecvBuf[0x2000];                                      // 0x7eec10
 void *g_RecvData;                                            // 0x7f0c10
 int g_RecvSize;                                              // 0x7f0c14

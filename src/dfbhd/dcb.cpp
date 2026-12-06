@@ -387,7 +387,7 @@ extern int g_9f371c;                                         // 0x9f371c
 extern char g_96c774[];                                      // 0x96c774
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_Multiplayer;                                    // 0x9f2188
-extern int g_7eebf8, g_7eebfc, g_7eec00;                     // 0x7eebf8
+extern PLACE g_7eebf8;                                       // 0x7eebf8 (netmsg.cpp)
 extern unsigned long g_7c7264;                               // 0x7c7264
 extern unsigned long g_7c7268;                               // 0x7c7268
 // Fields of g_NetTimer (0x71f288, neticon.cpp).
@@ -509,9 +509,9 @@ void MsgStart(int from, char *msg)
         g_PlayerState.ammo[i] = MSGREAD(p, int);
     count = MSGREAD(p, short);
     if (!g_Replay) {
-        g_7eebf8 = x;
-        g_7eebfc = y;
-        g_7eec00 = z;
+        g_7eebf8.pos.x = x;
+        g_7eebf8.pos.y = y;
+        g_7eebf8.pos.z = z;
     }
     g_ClientUnknown6239e0 = 0;
     g_7c7264 = 0;

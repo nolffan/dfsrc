@@ -136,7 +136,11 @@ extern int g_NumPathObjects;                                 // 0x70ddd8
 extern int g_NumObjectsB;                                    // 0x70dddc
 extern int g_GameType;                                       // 0x9f21a4
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
-extern struct MAPMARK g_MapMarks[510];                       // 0xd06924 (not defined yet)
+// The marks of the map (ocean.cpp: MARK, 0x2c bytes each); this file reads
+// the marks from the second on as MAPMARKs.
+struct MARK { char bytes[0x2c]; };
+extern "C++" MARK g_Marks[0x200];                            // (its file)
+#define g_MapMarks ((struct MAPMARK *)((char *)&g_Marks + 0x2c)) // 0xd06924
 extern int g_ChatColor;                                      // 0x9f3668
 extern int g_TeamColor;                                      // 0x9f366c
 struct CLIENTCLOCK;

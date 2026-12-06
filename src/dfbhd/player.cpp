@@ -96,9 +96,10 @@ extern "C" char g_Camera[];                                  // 0x715930 (render
 #define g_CamX1 (*(int *)(g_Camera + 0x2c))                  // 0x71595c
 #define g_CamY1 (*(int *)(g_Camera + 0x30))                  // 0x715960
 #define g_ViewFMatrix (*(struct D3DXMATRIX *)(g_Camera + 0xfc)) // 0x715a2c
-extern int g_be8b74;                                         // 0xbe8b74, the frame of the flash 1 (not defined yet)
-extern int g_be8b78;                                         // 0xbe8b78, the frame of the flash 2 (not defined yet)
-extern int g_be8b80;                                         // 0xbe8b80, the side of the lights (not defined yet)
+extern "C++" int g_AnimRegs[16];                             // (its file)
+#define g_be8b74 (*(int *)((char *)&g_AnimRegs + 0x4))       // 0xbe8b74
+#define g_be8b78 (*(int *)((char *)&g_AnimRegs + 0x8))       // 0xbe8b78
+#define g_be8b80 (*(int *)((char *)&g_AnimRegs + 0x10))      // 0xbe8b80
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
 extern char g_9f21e8;                                        // 0x9f21e8 (links.cpp)
 extern int g_96c76c;                                         // 0x96c76c

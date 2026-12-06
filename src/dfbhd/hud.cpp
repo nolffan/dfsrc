@@ -996,7 +996,8 @@ extern int g_Color9f367c;                                    // 0x9f367c (gamelo
 
 extern "C++" int g_9f3710;                                   // 0x9f3710 (gameloop.cpp)
 extern int g_9f212c;                                         // 0x9f212c, 1: the camera of the player, 2: the HUD
-extern int g_9f3730;                                         // 0x9f3730
+extern "C++" int g_Unknown9f3730;                            // (its file)
+#define g_9f3730 (*(int *)((char *)&g_Unknown9f3730))        // 0x9f3730
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
 extern int g_Unknown9f36c8;                                  // 0x9f36c8: 1: names, 2: marks
 extern int g_FlagColor;                                      // 0x9f368c
@@ -1005,7 +1006,7 @@ extern int g_NumHudBlips;                                    // 0xbf00a0 (hudmis
 extern int g_NumHudTargets;                                  // 0xbea81c (hudmisc.cpp)
 extern int g_HudValue[23];                                   // 0xbf6e50 (hudmisc.cpp)
 extern "C" char g_Score[];                                   // 0xa033c8 (score.cpp, CSCORE)
-extern "C" struct CLIENTCLOCK g_Clock;                       // 0x7c72b8
+extern "C++" struct CLIENTCLOCK g_Clock;                       // 0x7c72b8
 extern VECTOR g_HudEye;                                      // 0xbf57b0
 extern int g_HitBox[4];                                      // 0xbf6978
 int g_HudTitleX;                                             // 0xbf6a34

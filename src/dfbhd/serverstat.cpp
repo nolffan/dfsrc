@@ -103,7 +103,7 @@ extern int g_ReportOn;                                       // 0x9e064c (psp.cp
 extern int g_ReplayTime;                                     // 0x9f3740
 extern char g_9f2028[];                                      // 0x9f2028, the password of the game
 extern char g_95d484[];                                      // 0x95d484 (main.cpp), the mod
-extern char g_9f207d[];                                      // 0x9f207d, the country
+#define g_9f207d ((char *)((char *)&g_9f2028 + 0x55))        // 0x9f207d
 extern char g_CustomText[];                                  // 0x9f2224 (gameloop.cpp)
 extern int g_9f21ec;                                         // 0x9f21ec
 extern int g_9f22cc;                                         // 0x9f22cc, the time of the day (1..4)

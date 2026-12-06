@@ -1681,16 +1681,16 @@ void ShipSinkObject(OBJECT *obj)
     }
 }
 
-extern int g_Snd_SHIP_GONE;                                  // 0xa020bc (dbf.cpp)
-extern int g_Snd_SHIP_HEEL;                                  // 0xa020c0
-extern int g_Snd_SHIP_WATERFLOW;                             // 0xa020c4
-extern int g_Snd_SHIP_CREAK;                                 // 0xa020c8
-extern int g_Snd_SHIP_GURGLE;                                // 0xa020cc
-extern int g_Snd_SHIP_CRUSH;                                 // 0xa020d0
-extern int g_Snd_SHIP_WATERSUCK;                             // 0xa020d4
-extern int g_Snd_FLAME_ON;                                   // 0xa020d8
-extern int g_Snd_FLAME_OFF;                                  // 0xa020dc
-extern int g_Effect_Boatexp_Bub2m;                           // 0xe91dd8 (ptlfiles.cpp)
+extern "C++" int g_Snd_SHIP_GONE;                                  // 0xa020bc (dbf.cpp)
+extern "C++" int g_Snd_SHIP_HEEL;                                  // 0xa020c0
+extern "C++" int g_Snd_SHIP_WATERFLOW;                             // 0xa020c4
+extern "C++" int g_Snd_SHIP_CREAK;                                 // 0xa020c8
+extern "C++" int g_Snd_SHIP_GURGLE;                                // 0xa020cc
+extern "C++" int g_Snd_SHIP_CRUSH;                                 // 0xa020d0
+extern "C++" int g_Snd_SHIP_WATERSUCK;                             // 0xa020d4
+extern "C++" int g_Snd_FLAME_ON;                                   // 0xa020d8
+extern "C++" int g_Snd_FLAME_OFF;                                  // 0xa020dc
+extern "C++" int g_Effect_Boatexp_Bub2m;                           // 0xe91dd8 (ptlfiles.cpp)
 
 // 0x459f90: a destroyed ship burns and sinks (as ShipSinkObject, 0x459b40):
 // the alarms, fire and smoke on its parts (+0x1e0) above the water and an

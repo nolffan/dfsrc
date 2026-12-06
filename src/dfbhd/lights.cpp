@@ -989,7 +989,8 @@ void SetLightColor(int color)
     g_LightColor[2] = ((unsigned char *)&color)[0] * (1.0f / 64);
 }
 
-extern D3DXMATRIX g_bea768;                                  // 0xbea768 (P9: a matrix of the fog)
+extern "C++" D3DXMATRIX g_Unknownbea768;                     // (its file)
+#define g_bea768 (*(D3DXMATRIX *)((char *)&g_Unknownbea768)) // 0xbea768
 extern "C" {
 void MatrixRow0(MATRIX *m, VECTOR *v);                       // 0x55e310 (fixmath.cpp)
 void MatrixRow1(MATRIX *m, VECTOR *v);                       // 0x55e2f0 (fixmath.cpp)

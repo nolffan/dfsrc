@@ -110,7 +110,7 @@ extern int g_9e05e0, g_9e05e4, g_9e05e8, g_9e05ec, g_9e05f0; // the path objects
 extern int g_9e05f4, g_9e05f8, g_9e05fc, g_9e0600, g_9e0604;
 extern int g_9e0608, g_9e060c;
 extern int g_7fab10;                                         // 0x7fab10
-extern PLACE g_7eebf8;                                       // 0x7eebf8 (not defined yet)
+extern PLACE g_7eebf8;                                       // 0x7eebf8 (netmsg.cpp)
 extern PLACE g_9eaab8;                                       // 0x9eaab8 (not defined yet)
 extern int g_63e410;                                         // 0x63e410 (not defined yet; 1 at the start)
 extern int g_9ed5f0;                                         // 0x9ed5f0 (not defined yet)
@@ -372,10 +372,11 @@ void Set9dda30(int v)
 }
 
 extern int g_9f21b0;                                         // 0x9f21b0, the team of the host (srvgame.cpp)
-extern char g_TeamPass2[17];                                 // 0x9f2039, the passwords of the teams
-extern char g_TeamPass1[17];                                 // 0x9f204a
-extern char g_TeamPass3[17];                                 // 0x9f205b
-extern char g_TeamPass4[17];                                 // 0x9f206c
+extern "C++" char g_9f2028[0x74];                            // (its file)
+#define g_TeamPass2 ((char *)((char *)&g_9f2028 + 0x11))     // 0x9f2039
+#define g_TeamPass1 ((char *)((char *)&g_9f2028 + 0x22))     // 0x9f204a
+#define g_TeamPass3 ((char *)((char *)&g_9f2028 + 0x33))     // 0x9f205b
+#define g_TeamPass4 ((char *)((char *)&g_9f2028 + 0x44))     // 0x9f206c
 extern int g_9f21c0;                                         // 0x9f21c0 (links.cpp)
 
 // The player joins team t (its soldier gets the side t and the group g).

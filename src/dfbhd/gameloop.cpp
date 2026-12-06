@@ -3018,9 +3018,10 @@ extern int g_9ed5e0;                                         // 0x9ed5e0
 extern int g_9ed5e4;                                         // 0x9ed5e4
 extern int g_Player9f1f38;                                   // 0x9f1f38 (links.cpp)
 extern int g_Player9f1f3c;                                   // 0x9f1f3c (links.cpp)
-extern char g_9f1f28[];                                      // 0x9f1f28 (links.cpp)
+extern "C++" char g_PlayerName[0x10];                        // (its file)
+#define g_9f1f28 ((char *)((char *)&g_PlayerName))           // 0x9f1f28
 extern char g_9f1f51[];                                      // 0x9f1f51 (menus.cpp)
-extern char g_9f1f82[];                                      // 0x9f1f82, the title of the mission
+#define g_9f1f82 ((char *)((char *)&g_9f1f62 + 0x20))        // 0x9f1f82
 extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
 extern char g_9f1fc8[];                                      // 0x9f1fc8, the music of the mission
 extern int g_Unknown9f20bc;                                  // 0x9f20bc, a detail setting

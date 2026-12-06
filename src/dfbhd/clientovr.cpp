@@ -148,7 +148,8 @@ inline char *ClassName(int c)
     return MenuText("Overlays", "STROVR_UNKNOWN");
 }
 
-extern int g_9f368c;                                         // 0x9f368c, the color of the scores
+extern "C++" int g_FlagColor;                                // (its file)
+#define g_9f368c (*(int *)((char *)&g_FlagColor))            // 0x9f368c
 extern OBJECT *g_7c721c;                                     // 0x7c721c, the flag carrier
 // The score of an entry of the score list (in the name field of the kill
 // list).

@@ -228,7 +228,9 @@ struct LINKMSG {
     char data[0x400];
     int len;                                    // +0x400
 };
-extern LINKMSG g_ServerMsg;                                  // 0x9e47b0 (server.cpp)
+struct MSGBUF;
+extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server.cpp)
+#define g_LinkMsg (*(LINKMSG *)&g_ServerMsg)                   // as this file sees it
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 extern "C" unsigned int g_Unknown9f22a8;                     // 0x9f22a8: the frames of a capture (not defined yet)
 
@@ -263,21 +265,21 @@ void CLINKS::Update(void)
             l2->b = link->b;
             l2->count = 0;
             g_SendFlags = 4;
-            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, link->b, 0, 0);
-            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            g_LinkMsg.len = BuildObjFlags(g_LinkMsg.data, 0x400, obj, side, link->b, 0, 0);
+            ServerSend(0x50, 1, -1, &g_LinkMsg, g_LinkMsg.len);
             i++;
             continue;
         }
         if (++l2->count < l2->limit) {
             g_SendFlags = 4;
-            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
-            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            g_LinkMsg.len = BuildObjFlags(g_LinkMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+            ServerSend(0x50, 1, -1, &g_LinkMsg, g_LinkMsg.len);
             Remove((int)obj);
             i++;
         } else {
             g_SendFlags = 4;
-            g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
-            ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+            g_LinkMsg.len = BuildObjFlags(g_LinkMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+            ServerSend(0x50, 1, -1, &g_LinkMsg, g_LinkMsg.len);
             ServerSetSide(obj, b, l2->unknown10);
             UnitScore(obj, l2->unknown10);
             ServerFlagCaptured(obj, l2->unknown10);
@@ -315,8 +317,8 @@ void CLINKS::Update(void)
                 }
                 if (l2 && changed) {
                     g_SendFlags = 4;
-                    g_ServerMsg.len = BuildObjFlags(g_ServerMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
-                    ServerSend(0x50, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+                    g_LinkMsg.len = BuildObjFlags(g_LinkMsg.data, 0x400, obj, side, b, l2->count, l2->limit);
+                    ServerSend(0x50, 1, -1, &g_LinkMsg, g_LinkMsg.len);
                     ServerFlagEvent(obj, b, l2->unknown10);
                 }
             } else {

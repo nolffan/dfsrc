@@ -92,7 +92,7 @@ extern int g_Multiplayer;                                    // 0x9f2188
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 extern OBJDEF *g_ObjDefs;                                    // 0x87a7c8
 extern int g_7f569c;                                         // 0x7f569c (dlgitems.cpp)
-extern int g_be8b74;                                         // 0xbe8b74 (not defined yet)
+#define g_be8b74 (*(int *)((char *)&g_AnimRegs + 0x4))       // 0xbe8b74
 #define g_b5bb20 (g_CtrlRegs[11])                            // 0xb5bb20
 extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698
 #define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720

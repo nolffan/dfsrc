@@ -1263,7 +1263,8 @@ extern GAMEOVER g_GameOver;                              // 0x71f1a8 (clientmsg.
 extern int g_Multiplayer;                                    // 0x9f2188
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_9f22d0;                                         // 0x9f22d0
-extern int g_9f2468;                                         // 0x9f2468
+extern "C++" int g_Player9f2468;                             // 0x9f2468 (gameloop.cpp)
+#define g_9f2468 (*(int *)((char *)&g_Player9f2468))         // 0x9f2468
 extern int g_9f3710;                                         // 0x9f3710
 
 // A field of a pilot (PLAYER) that menu.h does not name.
@@ -1412,16 +1413,16 @@ extern int g_Player9f1f38;                                   // 0x9f1f38
 extern int g_Player9f1f3c;                                   // 0x9f1f3c
 extern char g_9f1f51[];                                      // 0x9f1f51
 extern char g_9f1f62[];                                      // 0x9f1f62
-extern char g_9f1f82[];                                      // 0x9f1f82, the title of the mission
+#define g_9f1f82 ((char *)((char *)&g_9f1f62 + 0x20))        // 0x9f1f82
 extern char g_Unknown9f1fe8[];                               // 0x9f1fe8
 extern char g_SessionName[];                                 // 0x9f2008
 extern char g_9f2028[];                                      // 0x9f2028
-extern char g_9f2039[];                                      // 0x9f2039, the passwords of the teams
-extern char g_9f204a[];                                      // 0x9f204a
-extern char g_9f205b[];                                      // 0x9f205b
-extern char g_9f206c[];                                      // 0x9f206c
-extern char g_9f207d[];                                      // 0x9f207d, the country
-extern char g_9f2081[];                                      // 0x9f2081, the message
+#define g_9f2039 ((char *)((char *)&g_9f2028 + 0x11))        // 0x9f2039
+#define g_9f204a ((char *)((char *)&g_9f2028 + 0x22))        // 0x9f204a
+#define g_9f205b ((char *)((char *)&g_9f2028 + 0x33))        // 0x9f205b
+#define g_9f206c ((char *)((char *)&g_9f2028 + 0x44))        // 0x9f206c
+#define g_9f207d ((char *)((char *)&g_9f2028 + 0x55))        // 0x9f207d
+#define g_9f2081 ((char *)((char *)&g_9f2028 + 0x59))        // 0x9f2081
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
 extern float g_9f20a4;                                       // 0x9f20a4, the gamma
@@ -1510,7 +1511,8 @@ struct MACROS {
     char text[10][0x28];
 };
 extern MACROS g_9f22d8;                                      // 0x9f22d8, the macros of the pilot
-extern int g_9f2574;                                         // 0x9f2574
+extern "C++" char g_9f2470[0x12c];                           // (its file)
+#define g_9f2574 (*(int *)((char *)&g_9f2470 + 0x104))       // 0x9f2574
 extern int g_Unknown9f259c;                                  // 0x9f259c
 extern int g_Unknown9f25a0;                                  // 0x9f25a0
 extern int g_9f25a4;                                         // 0x9f25a4

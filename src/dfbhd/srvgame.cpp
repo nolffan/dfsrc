@@ -984,7 +984,7 @@ extern int g_Unknown9f3724;                                  // 0x9f3724 (gamelo
 extern int g_Unknown9f36c4;                                  // 0x9f36c4 (gameloop.cpp)
 extern int g_Unknown9f36a4;                                  // 0x9f36a4 (gameloop.cpp)
 extern int g_unk65dcc0;                                      // 0x65dcc0 (netapi.cpp), the messages sent
-extern int g_NetReceived;                                    // 0x65dcc4 (netapi.cpp)
+extern "C" int g_NetReceived;                                    // 0x65dcc4 (netapi.cpp)
 extern int g_9e0650;                                         // 0x9e0650 (units.cpp)
 extern int g_9ed638;                                         // 0x9ed638 (not defined yet), the clock of the last draw
 extern unsigned int g_9ed63c;                                // 0x9ed63c (not defined yet), GetTickCount of the last draw

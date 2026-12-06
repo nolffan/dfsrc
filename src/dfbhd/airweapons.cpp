@@ -1312,7 +1312,7 @@ extern "C++" int g_9f210c;                                   // 0x9f210c (mnumai
 extern "C++" int g_Snd_ENG_CMNCH_STRT;                       // 0xa02004 (dbf.cpp)
 extern int g_TerrainE9191c;                                  // 0xe9191c (tiles.cpp)
 extern "C++" WEAPON g_HeliFlare;                             // 0x7f2c98 (helicopter.cpp)
-extern short g_87238c;                                       // 0x87238c (pilot.cpp's .bss; not defined yet)
+#define g_87238c (*(short *)((char *)&g_CmdAxes + 0x8))      // 0x87238c
 extern int g_a34384;                                         // 0xa34384: the volume of the engine (not defined yet)
 extern short g_96c770;                                       // 0x96c770 (player.cpp's .bss; not defined yet)
 extern struct MAPHEADER g_MapHeader;                         // 0x715698 (items.cpp)
@@ -1321,19 +1321,20 @@ extern struct MAPHEADER g_MapHeader;                         // 0x715698 (items.
 
 // The keys and the axes of the controls (overlay.cpp's .bss, not defined
 // yet).
-extern int g_872360;                                         // 0x872360, the keys
-extern int g_872364;                                         // 0x872364
-extern int g_ControlKeys;                                    // 0x87236c
-extern short g_872384;                                       // 0x872384
-extern short g_872386;                                       // 0x872386
-extern short g_872388;                                       // 0x872388
-extern short g_87238a;                                       // 0x87238a
-extern short g_87238e;                                       // 0x87238e
-extern short g_872390;                                       // 0x872390
-extern short g_872392;                                       // 0x872392
-extern int g_Unknown9f2124;                                  // 0x9f2124 (hud.cpp)
+extern "C++" int g_872360;                                         // 0x872360, the keys
+extern "C++" int g_872364;                                         // 0x872364
+extern "C++" int g_ControlKeys;                                    // 0x87236c
+extern "C++" short g_CmdAxes[8];                             // (its file)
+#define g_872384 (*(short *)((char *)&g_CmdAxes))            // 0x872384
+#define g_872386 (*(short *)((char *)&g_CmdAxes + 0x2))      // 0x872386
+#define g_872388 (*(short *)((char *)&g_CmdAxes + 0x4))      // 0x872388
+#define g_87238a (*(short *)((char *)&g_CmdAxes + 0x6))      // 0x87238a
+#define g_87238e (*(short *)((char *)&g_CmdAxes + 0xa))      // 0x87238e
+#define g_872390 (*(short *)((char *)&g_CmdAxes + 0xc))      // 0x872390
+#define g_872392 (*(short *)((char *)&g_CmdAxes + 0xe))      // 0x872392
+extern "C++" int g_Unknown9f2124;                                  // 0x9f2124 (hud.cpp)
 extern "C++" int g_DebugFlags;                               // 0x9f3718
-extern int g_9f2170;                                         // 0x9f2170
+extern "C++" int g_9f2170;                                         // 0x9f2170
 extern "C" {
 int GetState4(void);                                         // 0x425830 (clientovr.cpp)
 void SetHudItems(int bit);                                   // 0x50ae50

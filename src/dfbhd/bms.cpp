@@ -4899,7 +4899,8 @@ extern int g_b63584;                                         // 0xb63584, the ra
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the next map
 extern int g_9f1fc4;                                         // 0x9f1fc4 (links.cpp)
 extern int g_GameState;                                      // 0x9f3704 (gameloop.cpp)
-extern int g_9d7b20;                                         // 0x9d7b20 (script.cpp's .bss, not defined yet)
+extern "C++" int g_VarTSSN;                                  // (its file)
+#define g_9d7b20 (*(int *)((char *)&g_VarTSSN))              // 0x9d7b20
 extern int g_Poof;                                           // 0x7c724c (client.cpp)
 // A region of the map (script.h's REGION, 0x24 bytes).
 struct REGION {

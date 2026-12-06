@@ -161,7 +161,8 @@ public:
 extern "C" NetAPI g_NetAPI;                                      // 0xecdb98
 extern int g_9e0644;                                         // 0x9e0644, the names are coded
 extern int g_9e0648;                                         // 0x9e0648, the key of the code of the names
-extern int g_625530;                                         // 0x625530, the version of the protocol
+extern "C++" int g_Version;                                  // (its file)
+#define g_625530 (*(int *)((char *)&g_Version))              // 0x625530
 extern int g_9ed5e0;                                         // 0x9ed5e0
 extern unsigned int g_9dda44;                                // 0x9dda44, a random key (srvgame.cpp)
 extern int g_ReportOn;                                       // 0x9e064c (psp.cpp)

@@ -129,7 +129,8 @@ void DrawTextBox3(VIEWPORT *view, int x, int y, int x2, int y2, char *text, int 
 void DrawFontText(GAMEFONT *font, int x, int y, char *text, int color, int flags); // 0x4f6cd0 (grm.cpp)
 int DrawWingmanMenu(void);
 }
-extern GAMEFONT g_GameFont;                                  // 0x95b9bc
+extern "C++" GAMEFONT g_GameFonts[4];                        // (its file)
+#define g_GameFont (*(GAMEFONT *)((char *)&g_GameFonts + 0xc)) // 0x95b9bc
 extern VIEWPORT g_Viewport;                                  // 0x9f72c0
 extern int g_FlagColor;                                      // 0x9f368c
 

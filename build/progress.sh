@@ -140,8 +140,9 @@ print("PASS: no call to a wrong function that progress/calls-known.txt does not 
 PY
 # ... and the names that the link of the game cannot take (build/dupcheck.py):
 # a symbol that two objects define outside COMDATs (two functions with one
-# name) fails unless progress/dups-known.txt lists it; a global that the
-# objects declare with two types or linkages is only counted.
+# name) fails unless progress/dups-known.txt lists it, and so does a global
+# that the objects declare with two types or linkages (the link makes two
+# variables of it: one of them is a stub).
 echo
 echo "names for the link (build/dupcheck.py, dfbhd.exe's objects):"
 python3 build/dupcheck.py src/built/Release/dfbhd/*.obj > out/progress/dups.txt 2>&1 || true
@@ -158,10 +159,16 @@ for l in open("out/progress/dups.txt"):
 for l in bad:
     print("  NEW " + l)
 print("  %d global(s) declared with two types or linkages (out/progress/dups.txt)" % two)
+for l in open("out/progress/dups.txt"):
+    if l.startswith("TWO TYPES"):
+        print("  NEW " + l.rstrip())
 if bad:
     print("FAIL: %d symbol(s) defined twice; give one of them another name, or list it in progress/dups-known.txt" % len(bad))
+if two:
+    print("FAIL: %d global(s) with two types or linkages: give every declaration the type and the linkage of the definition (or a macro on it)" % two)
+if bad or two:
     sys.exit(1)
-print("PASS: no symbol defined twice that progress/dups-known.txt does not list")
+print("PASS: no symbol defined twice that progress/dups-known.txt does not list, and one type and linkage for each global")
 PY
 # ... and what all of it rested on, kept with the baseline when one is
 # recorded

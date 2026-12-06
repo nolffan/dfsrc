@@ -1107,14 +1107,21 @@ int ServerSend(int type, int flags, int retries, void *data, int len); // 0x49fc
 int Distance(int adx, int ady, int adz);                     // 0x55e6a0
 int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other);
 }
-extern char g_Teams[];                                       // 0x9e06b8 (server.cpp: SVRTEAM, 0xe8 bytes)
-extern char *g_SendPlayer;                                   // 0x9e479c (server.cpp)
+// The teams of the server (srvgame.cpp: SVRTEAM, 0xe8 bytes each); this file
+// reads their bytes.
+struct SVRTEAM { char bytes[0xe8]; };
+extern SVRTEAM g_Teams[70];                                  // 0x9e06b8 (srvgame.cpp)
+#define g_TeamBytes ((char *)g_Teams)
+struct SVRPLAYER;
+extern SVRPLAYER *g_SendPlayer;                              // 0x9e479c (server.cpp)
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
 struct SCOREMSG {
     char data[0x400];
     int len;                                    // +0x400
 };
-extern SCOREMSG g_ServerMsg;                                 // 0x9e47b0 (server.cpp)
+struct MSGBUF;
+extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server.cpp)
+#define g_ScoreMsg (*(SCOREMSG *)&g_ServerMsg)                 // as this file sees it
 #ifndef FIELD
 #define FIELD(p, offset, type) (*(type *)((char *)(p) + (offset)))
 #endif
@@ -1157,7 +1164,7 @@ int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
     team = 0;
     if (obj) {
         if (type && type != 4 && type != 9)
-            team = &g_Teams[obj->side * 0xe8];
+            team = &g_TeamBytes[obj->side * 0xe8];
         if (obj->flags & 1)
             p = FindPlayer(obj);
     }
@@ -1165,7 +1172,7 @@ int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
     oteam = 0;
     if (other) {
         if (type && type != 4 && type != 9)
-            oteam = &g_Teams[other->side * 0xe8];
+            oteam = &g_TeamBytes[other->side * 0xe8];
         if (other->flags & 1)
             po = FindPlayer(other);
     }
@@ -1176,9 +1183,9 @@ int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
         if (other) {
             v = FIELD(other->def, 0x30, int);
             if (v == 0xffb)
-                team = &g_Teams[2 * 0xe8];
+                team = &g_TeamBytes[2 * 0xe8];
             else if (v == 0xffd)
-                team = &g_Teams[1 * 0xe8];
+                team = &g_TeamBytes[1 * 0xe8];
             else if (v != 0xfff)
                 return 0;
             if (team) {
@@ -1335,14 +1342,14 @@ int ScoreEvent(int type, OBJECT *obj, int event, OBJECT *other)
             if (team)
                 ScoreStat(TEAMSTATSOF(team), 0x12, lo);
             if (lo > 0 && g_Replay && g_Multiplayer) {
-                g_SendPlayer = p;
+                g_SendPlayer = (SVRPLAYER *)p;
                 g_SendFlags = 6;
-                g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, 0x400, 0x2e, (char)OBJINDEX(obj), 0, lo << 16, 0);
-                ServerSend(0x19, 1, -1, &g_ServerMsg, g_ServerMsg.len);
-                g_SendPlayer = p;
+                g_ScoreMsg.len = BuildFlagsPlace(g_ScoreMsg.data, 0x400, 0x2e, (char)OBJINDEX(obj), 0, lo << 16, 0);
+                ServerSend(0x19, 1, -1, &g_ScoreMsg, g_ScoreMsg.len);
+                g_SendPlayer = (SVRPLAYER *)p;
                 g_SendFlags = 1;
-                g_ServerMsg.len = BuildFlagsPlace(g_ServerMsg.data, 0x400, 0x2f, (char)OBJINDEX(obj), 0, lo << 16, 0);
-                ServerSend(0x19, 1, -1, &g_ServerMsg, g_ServerMsg.len);
+                g_ScoreMsg.len = BuildFlagsPlace(g_ScoreMsg.data, 0x400, 0x2f, (char)OBJINDEX(obj), 0, lo << 16, 0);
+                ServerSend(0x19, 1, -1, &g_ScoreMsg, g_ScoreMsg.len);
             }
         }
         if (FIELD(other, 0x244, int) == 7) {

@@ -60,8 +60,8 @@ struct MATLOSS {
     int material;
     int loss;
 };
-extern MATLOSS g_MatLoss[5];                                 // 0x63d060 (rounds.cpp)
-extern OBJECT *g_Objects2;                                   // 0x715908
+extern "C++" MATLOSS g_MatLoss[5];                                 // 0x63d060 (rounds.cpp)
+extern "C++" OBJECT *g_Objects2;                                   // 0x715908
 extern OBJECT *g_ObjectsB;                                   // 0x715904
 extern "C++" int ChooseAnim(OBJECT *obj, int kind, int side, int flags);  // 0x43dc00 (dlgitems.cpp)
 void Killed(OBJECT *obj, OBJECT *other, float how);          // 0x4a5f90 (server.h: its int is a float)

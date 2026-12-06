@@ -102,7 +102,8 @@ extern int g_Multiplayer;                                    // 0x9f2188 (links.
 extern int g_MaxPlayers;                                     // 0x9f2198 (links.cpp)
 extern int g_GameType;                                       // 0x9f21a4 (links.cpp)
 extern int g_9f21c0;                                         // 0x9f21c0 (clientovr.cpp)
-extern int g_9f2574;                                         // 0x9f2574
+extern "C++" char g_9f2470[0x12c];                           // (its file)
+#define g_9f2574 (*(int *)((char *)&g_9f2470 + 0x104))       // 0x9f2574
 extern int g_NumDoors;                                       // 0x95b7d8 (itemdefs.cpp)
 
 int g_NumObjects;                                            // 0x683f10

@@ -48,7 +48,8 @@ GMaterial *g_DownMat;                                        // 0xe04994
 GMaterial *g_BlurMat;                                        // 0xe049b4
 
 // The target that GLib2 takes as the texture of the next stage (glib).
-extern GTarget *g_e9f72c;                                    // 0xe9f72c
+extern "C++" GTexture *g_StageTex[32];                       // (its file)
+#define g_e9f72c (*(GTarget * *)((char *)&g_StageTex + 0x4)) // 0xe9f72c
 
 // GTarget_Select with the colour as a structure: the callers give it by
 // value (mov $c,%eax; push %eax) or make it in place (CColor).
