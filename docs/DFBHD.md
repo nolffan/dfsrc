@@ -159,6 +159,21 @@ file.
   use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
 * In `DrawUserPointLabels` (0x50b050) the order of the declarations does
   not change the stack slots of the spilled locals.
+* `x -= k` gives `sub $k`; a new local `n = x - k` gives `add $-k`
+  (`connect_HandleJoinReply`, 0x5c0a70).
+* A dead use of the ADDRESS of a local (`{ int t = 0; if (t) f(&ret); }`,
+  f not defined) keeps the local in its stack slot, as an address-taken
+  local (`CAIBrain::Think`, 0x409900: a bool that retail loads with
+  `mov -4(%ebp),%eax; and $0xff`).
+* A store through a pointer to a field (`int *z = &obj->pos.z; *z += a;
+  ... *z -= b;`) keeps the store of the add and a `sub` in memory after a
+  char store through obj; with `obj->pos.z` VC6 joins the add and the sub
+  (`AnimMove`, 0x481090).
+* A `volatile` read of a field gives retail's second load of a value that
+  VC6 otherwise keeps in a register (`DrawWeaponView`, 0x488a10).
+* A field that is set two times keeps only the second store, at its place
+  in the source: use this to move a store that an inline function makes
+  (`CmapWeapons`, 0x42d530).
 
 ## The translation units
 
