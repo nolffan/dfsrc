@@ -153,7 +153,11 @@ int key_NumLock(void)
     return keys[VK_NUMLOCK] != 0;
 }
 
-/* near: registers (retail keeps vk in edx). */
+/* near: registers (retail keeps vk in edx and *k in al, and makes the
+ * WORD with "xor ax,ax; mov al,dl"; ours has vk in eax, *k in dl and a
+ * movzx). The order of the stores is retail's. Tried: a BYTE parameter
+ * (with nlib.h), a BYTE local for vk, keys[vk & 0xff] in the test,
+ * keys[(BYTE)vk], (WORD)(vk & 0xff). */
 /* 0x56a490: sets a lock key on or off (a press and a release of the
  * key through SendInput). */
 void key_SetToggle(int vk, int on)
@@ -170,13 +174,13 @@ void key_SetToggle(int vk, int on)
     in[0].type = 1;
     in[1].type = 1;
     in[0].wVk = in[0].wScan = (BYTE)vk;
+    in[0].dwExtraInfo = 0;
     in[0].dwFlags = 0;
     in[0].time = 0;
-    in[0].dwExtraInfo = 0;
     in[1].wVk = in[1].wScan = (BYTE)vk;
+    in[1].dwExtraInfo = 0;
     in[1].dwFlags = 2;                  /* KEYEVENTF_KEYUP */
     in[1].time = 10;
-    in[1].dwExtraInfo = 0;
     SendInput(2, in, sizeof(KEYINPUT));
     *k = (BYTE)on;
     sys_Pump();

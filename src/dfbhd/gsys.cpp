@@ -152,7 +152,7 @@ float g_Unknownb7a008;                                       // 0xb7a008, the al
 // 0x4f90c0: the start of GSys (n: a count, at least 1): the caps of the
 // device, the first state, the matrices of the stages. near: retail
 // keeps 1 in ebx and 0 in esi (and tests the flag 1 with bl); ours the
-// reverse.
+// reverse. Tried: "n <= 0" (worse: 0 in ebx before the test).
 void InitGSys(int n)
 {
     D3DMATRIX m;
@@ -212,6 +212,8 @@ extern GTexture *g_GSysPhong;                                // 0xbea760 (mdtcac
 // and the phong map (256 x 256: alpha, red, green and blue are the four
 // highlights 1, 4, 16 and 64 of the two coordinates). near: our compiler
 // takes `a * 0xffff00` out of the inner loop; retail takes only `a << 8`.
+// Tried: (a << 24) - (a << 8), a * 0x1000000 - a * 0x100, (a << 8) *
+// 0xffff, a shifted by 8 where it is set and a * 0xffff (all hoisted).
 extern "C" void Unknown4f92c0(void)
 {
     DWORD *p, *q;

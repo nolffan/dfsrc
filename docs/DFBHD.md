@@ -257,6 +257,31 @@ file.
   `e = &g_VBs[g_NumVB]` gives `lea` and short displacements
   (`CreateModelVB`, `gpm.cpp`).
 
+* `f(g(a, b), k)` pushes `k` before the arguments of `g`. When retail
+  pushes `k` after the call of `g`, put the result of `g` in a local
+  first (`LoadHudTex` 0x502d10).
+* A second read of the same field that retail does from memory (after a
+  store of a byte of the same object, or in the second compare of
+  `a == 1 || a == 2`) is a `volatile` read in our source (`FireAction`
+  0x4c98f0, `NewVehAI` 0x44b6a0).
+* A loop on an index into a global array of structures
+  (`for (n = 0; g_TsdNames[n].name; n++)`) gives retail's register for
+  the strength-reduced pointer and its test before the loop; the same loop
+  on a pointer (`t = g_TsdNames; t->name; t++`) does not (`TsdIndex`
+  0x53d1d0).
+* The order of simple assignments from parameters (`x = x1; y = y1;
+  start = text;`) sets the registers of the loads; try all orders
+  (`DrawWrapped` 0x428be0). There, one local for the result of the two
+  branches (`if (nowrap) len = n - 1; else if (...) len = n - 1;`) also
+  gave retail's stack slots.
+* The zero registers of the stores of `joy_Select` (0x56a940) come in the
+  order of the statements: the byte stores first (eax), then the two
+  `memset`s of 16 bytes (ecx, then edx).
+* A branch with its own `return` that retail places first:
+  `if (fail) { ...; return 1; } ...; return 1;` (`Unknown4e1b90`
+  0x4e1b90). A `goto` to a label at the end, or the `if` with an empty
+  arm, gives the other block order.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

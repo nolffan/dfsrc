@@ -760,6 +760,10 @@ void SetPlayer29(PLAYER *p, char v)
 }
 
 // 0x4288d0: one block for the list, its entries and their texts.
+// near: retail stores l->players first and reads it again from memory for
+// the first loop; ours keeps it in a register. Tried: s from (PLAYER *)(l
+// + 1), a volatile read for the loop (the load comes, but VC6 then keeps
+// it after the stores), an inline function that clears the chains (worse).
 PLAYERLIST *NewPlayerList(int count, int namesize, int size18, int size1c)
 {
     PLAYERLIST *l;
@@ -1059,9 +1063,9 @@ int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2,
     lineh = FontHeight('A', font);
     ViewPoint(v, &x1, &y1);
     ViewPoint(v, &x2, &y2);
+    x = x1;
     y = y1;
     start = text;
-    x = x1;
     sep = nowrap ? -1 : ' ';
     for (;;) {
         s = start;
@@ -1079,13 +1083,11 @@ int DrawWrapped(VIEWPORT *v, char *text, GAMEFONT *font, int x1, int y1, int x2,
             n = s - start;
             *d++ = ' ';
         } while (w < x2 - x1 && c != '~' && c != '\r' && c != '\n' && c);
-        if (nowrap) {
-            count = n - 1;
-        } else {
-            if (w < x2 - x1)
-                len = n - 1;
-            count = len;
-        }
+        if (nowrap)
+            len = n - 1;
+        else if (w < x2 - x1)
+            len = n - 1;
+        count = len;
         if (skip > 0) {
             skip--;
         } else if (count > 0) {
@@ -1339,6 +1341,10 @@ void HoverButtons(int x, int y)
 
 // 0x429470: a scroll bar of five buttons: the arrows, the track above
 // and below the thumb, and the thumb.
+// near: in the block of the down button ours does the "and" of the flags
+// two instructions earlier, and at the end ours makes the address for
+// g_CurScroll in ecx (retail eax). Tried: g_CurScroll =
+// &g_ScrollBars[g_NumScrollBars++].
 void AddScrollBar(VIEWPORT *v, int unused, int x, int y, int y2, SCROLLFN changed)
 {
     BUTTON *b;

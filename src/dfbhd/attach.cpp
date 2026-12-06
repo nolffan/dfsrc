@@ -435,6 +435,10 @@ int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, 
 
 // 0x44ca30: near: retail reads obj again for the second result (1 byte;
 // registers). The type of the plane is tested with two equal branches.
+// Also retail loads the type into esi before the four loads of def (ours
+// loads it into ecx after the first one). Tried: the type loaded after
+// the loads of def, the test without the local type, "type != 1", the
+// arms of the d8 test the other way round (all worse or the same).
 // Tests that the target of a vehicle is in the view of its first
 // weapon (if it has one; else the vehicle itself is returned), or of its
 // second one (turned with the vehicle).
@@ -797,7 +801,10 @@ int VehOrderCommand(OBJECT *obj, int *msg)
 // does not loop it stops.
 // near: retail loads def+0xe8 into ecx and compares the height in memory;
 // VC6 folds our int load into the add (a char load gives all the rest of
-// retail's code). PlaneUpdate 0x44e810 has the same difference.
+// retail's code). PlaneUpdate 0x44e810 has the same difference. Tried:
+// a volatile read of def+0xe8 (still folded into the add here; in
+// PlaneUpdate it loads into ecx but the compare then reads memory),
+// "ai->ground < h", "h = e8 + h".
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai)
 {
     char *def = ai->def;
@@ -1286,7 +1293,8 @@ inline void UpdateFlares(OBJECT *obj, VEHAI *ai, char *def)
 // it goes back to its state; a dead plane falls (the command 4, or 3 on
 // the ground).
 // near: retail adds def+0xe8 through ecx, not edx (registers). Tried: h >
-// ai->ground, h += in a second statement, ai->def, an early return.
+// ai->ground, h += in a second statement, ai->def, an early return,
+// def+0xe8 as the first operand.
 void PlaneUpdate(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -2040,7 +2048,9 @@ void VehicleMode10d(OBJECT *obj)
 }
 
 // 0x450630: near: retail keeps a zero in ebx (t) for the compares and
-// the stores of zero. A vehicle looks for a target (it attacks it: the state 8, and
+// the stores of zero (ours also has t = 0 in ebx, but tests ai with
+// "test" and pushes and stores immediates on the path of a dead vehicle).
+// Tried: t = 0 as a statement after ai. A vehicle looks for a target (it attacks it: the state 8, and
 // the bits of the triggers of the two groups and paths); a dead vehicle
 // falls (the command 4, or 3 on the ground).
 void Unknown450630(OBJECT *obj)
@@ -2170,7 +2180,10 @@ extern "C" VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target); // 0x4
 // none, 1, escort the player or its target, follow the target of the
 // player, go to the player or back to the start. 1: the command is used.
 // near: retail puts the change of the state after case 14, ours after the
-// last case.
+// last case. Tried: a label in case 14 that the other cases go to (VC6
+// moves it to the end); the change of the state and "return 1" in each
+// case (the tail then comes after case 14, but the return of case 13 is
+// the shared one and "pop edi" moves before the store: 2 blocks).
 int VehLinkCommand(OBJECT *obj, int *msg)
 {
     VEHAI *ai;

@@ -50,7 +50,10 @@ extern int g_DoorNext;                                       // 0x9ed648
 // one whose nearest other active object is the farthest; when no other
 // object is active, one at random.
 // near: retail keeps 0 in esi for the last argument of Distance and the
-// store of any; ours pushes an immediate.
+// store of any; ours pushes an immediate. Retail also subtracts
+// p->pos.x from memory, and its stack slot of any is the first (-8, ours
+// -0x18). Tried: other names for any (none, flag, random, rnd, first),
+// any declared first.
 void PlaceAtPathObject(OBJECT *obj, int kind)
 {
     int n;
@@ -623,7 +626,9 @@ static inline void DrownWarning(VECTOR *pos)
 // and 0xa80. Out of the water a soldier that was under it for more than
 // 0x3c frames gasps for air.
 // near: retail tests 0x900 after the warning and jumps back to it; ours
-// tests the three values before it (block order).
+// tests the three values before it (block order). Tried: a switch, the
+// three values in other orders, two and three separate ifs (each with its
+// own DrownWarning).
 void ServerDrown(void)
 {
     SVRPLAYER *pl;
@@ -709,6 +714,9 @@ extern int g_9ddcb0;                                         // 0x9ddcb0
 // first) and of the teams (message 0x11 to the players in the states 8,
 // 9).
 // near: registers (the loads of the arguments of the team scores).
+// Retail also puts the arms n = 0 and n = 2 out of line (after the block
+// of g_GameType == 3, with jumps back) and loads 2 into ebx before the
+// test of g_9f21c0. Tried: "n = 2" before that test (8 blocks: worse).
 void ServerSendUpdate(void)
 {
     UPDATEMSG u;

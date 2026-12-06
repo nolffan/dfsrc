@@ -43,8 +43,8 @@ extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0 (dcb.cp
 extern SVRCOUNTS g_ServerCounts;                             // 0x9e06a8 (serverlog.cpp)
 
 
-// 0x44b6a0: near: retail reads the kind of the definition again for the
-// second compare (1 byte). Gives a free AI to the vehicle obj with the definition name,
+// 0x44b6a0: retail reads the kind of the definition again for the second
+// compare (a volatile read gives it). Gives a free AI to the vehicle obj with the definition name,
 // and finds the points of its weapons and flares in its model.
 void NewVehAI(OBJECT *obj, char *name)
 {
@@ -77,7 +77,7 @@ void NewVehAI(OBJECT *obj, char *name)
     ai->unknown1b4 = *(int *)(def + 0x38);
     ai->unknown2d4 = -0x30000;
     ai->unknown2d8 = 0;
-    if (*(int *)(def + 0x10) == 1 || *(int *)(def + 0x10) == 2) {
+    if (*(int *)(def + 0x10) == 1 || *(volatile int *)(def + 0x10) == 2) {
         ai->unknown318 = *(int *)(def + 0xb4);
         ai->unknown318 = *(int *)(def + 0x94);
     }

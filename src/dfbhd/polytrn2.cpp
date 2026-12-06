@@ -1817,16 +1817,14 @@ extern "C" void LoadColorMap(char *name)
 }
 
 // 0x53d1d0: a line INDEX_n = name: the number of the name for the tile n.
-// near: retail tests the address of the table before the loop.
 int TsdIndex(TSDLINE *l)
 {
     int idx = 0;
     int n;
-    TSDNAME *t;
 
     if (l) {
-        for (n = 0, t = g_TsdNames; t->name; n++, t++) {
-            if (!_stricmp(l->value, t->name)) {
+        for (n = 0; g_TsdNames[n].name; n++) {
+            if (!_stricmp(l->value, g_TsdNames[n].name)) {
                 idx = n;
                 break;
             }
@@ -2673,7 +2671,11 @@ extern "C" void LoadDepthMap(void)
 // near: the pointer of the loop points at key in retail, at oy here (the
 // other offsets follow). "* 0x10000" keeps the shift of the sum (with
 // "<< 16" VC6 folds it into one mask and add). x adds oy (+0x0c) and y
-// adds ox (+0x08), as in retail.
+// adds ox (+0x08), as in retail. Tried: "TERRAINTARGET *t = &...[i]" (the
+// pointer then points at key as in retail, but the registers change: key in
+// eax, the pointer in esi), the same with t->key read again in place of the
+// local key, "ox + (key & 0x1ff)", the test written as "if ((key = ...) !=
+// -1) {", a loop on the pointer (t < &g_TerrainTargets[72]; worse).
 void InvalidateTargets(int *lo, int *hi)
 {
     int i;
