@@ -1775,12 +1775,21 @@ void DrawStanceIcon(void)
     }
 }
 
+// Never defined: a dead use that only the back end removes.
+void HudTrace(int v);
+
 // 0x50a8e0: the icon, faded in from the frame it changed.
-// near: VC6 reassociates 255 - b + avg; retail computes 255 - b first.
+// near: retail keeps icon in edi and turns it into tex (add 0xe0), and
+// keeps the alpha maximum in esi; ours keeps icon in esi and reads tex
+// by displacement. A dead use of 255 - b (HudTrace) keeps retail's order
+// of the alpha (VC6 reassociates 255 - b + avg without it); the fields of
+// tex are read into locals before the test, as retail does.
 void DrawWeaponIcon(void)
 {
     HUDICON *icon;
     HUDTEX *tex;
+    GMaterial *mat;
+    int w, h;
     int t, a;
 
     if (!g_IconFade)
@@ -1797,12 +1806,17 @@ void DrawWeaponIcon(void)
         t = g_IconFade;
     if (!t)
         t = 1;
-    a = 255 - ((((t << 16) / g_IconFade - 1) >> 8) & 0xff) + (g_IconAlphaMin + g_IconAlphaMax) / 2;
+    a = 255 - ((((t << 16) / g_IconFade - 1) >> 8) & 0xff);
+    { int hudtrace = 0; if (hudtrace) HudTrace(a); }
+    a = (g_IconAlphaMin + g_IconAlphaMax) / 2 + a;
     if (a > g_IconAlphaMax)
         a = g_IconAlphaMax;
     tex = &icon->tex;
-    if (tex->mat)
-        DrawHudQuad(g_IconX, g_IconY, tex->width, tex->height, tex->width, tex->height, tex->mat, (a << 24) | 0xffffff);
+    mat = tex->mat;
+    w = tex->width;
+    h = tex->height;
+    if (mat)
+        DrawHudQuad(g_IconX, g_IconY, w, h, w, h, mat, (a << 24) | 0xffffff);
 }
 
 // 0x50a990

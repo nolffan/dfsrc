@@ -1365,6 +1365,9 @@ int ScSSNWave(int *id, char *name, int *range)
 // wav_Load; the order of the stores after it.
 // 0x495800: "SSNradio id name": a radio message of a person (0: of
 // nobody) that the player hears.
+// near: retail loads name before the stores of g_SpeechObj in each branch
+// and merges only the calls of wav_Load; ours merges the load and the
+// push too. Tried: the other order of the two stores (worse).
 int ScSSNRadio(int *id, char *name)
 {
     OBJECT *obj = g_Objects;
@@ -1390,9 +1393,9 @@ found:
         g_SpeechObj2 = obj;
         g_SpeechWave = wav_Load(name);
     }
-    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
     g_SpeechRange = 0x640000;
     g_SpeechPitch = 0x10000;
+    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
     if (!g_SpeechWave)
         return 1;
     ScriptSpeech(g_SpeechWave);
@@ -1747,6 +1750,9 @@ int ScGroupHP(int *group, int *v)
 // near: registers (the object and the counter of the loops swap eax and
 // ecx).
 // 0x496210: "SSNHP id v"
+// near: retail has obj in ecx and i in eax (ours the other way). Tried:
+// obj = ..., i = 0 in the for, the other order of the declarations, the
+// name p.
 int ScSSNHP(int *id, int *v)
 {
     OBJECT *obj;
