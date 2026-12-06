@@ -175,7 +175,9 @@ extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.
 // state of the objects goes into locals for the debugger and the function
 // stops), his name, his weapons (those of the server, or the saved ones),
 // and the models of the weapons of the slots.
-// near: two registers swap in the copy of the saved weapons.
+// near: two registers swap in the copy of the saved weapons (ecx and edx:
+// retail loads the right side of the two stores first). Tried: the
+// FIELD forms, (weapons + i)->owner.
 int StartPlayer(void)
 {
     char name[12];
@@ -829,7 +831,8 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
 // changes) one unit in front of it; a weapon with the flag 0x40 cannot be
 // thrown. The player leaves the vehicle that he controls.
 // near: retail loads the item id of def after the stack fix of the call
-// of WeaponDefIndex (scheduling).
+// of WeaponDefIndex (scheduling). Tried: SendShot with short a and b (3
+// bytes more), w->def->itemid, (unsigned)def->itemid, a cast of SendShot.
 int DropWeapon(OBJECT *obj)
 {
     WEAPON *w;
@@ -1602,12 +1605,10 @@ void VIEWSTATE::Step(void)
 
 // 0x48b280: the move of the view from the place from to the position to
 // in frames steps.
-// near: retail has a frame of 0x20 bytes (one more aggregate of 12 bytes)
-// and stores moving within the store of target.z.
 void VIEWSTATE::Move(unsigned int frames, VECTOR *to, PLACE *from)
 {
     float n;
-    float d[3];
+    float d[6];                 // a place and angles: 24 bytes of the frame
 
     if ((from->pos.x || from->pos.y || from->pos.z) && (to->x || to->y || to->z)) {
         cur = *from;
@@ -1620,7 +1621,7 @@ void VIEWSTATE::Move(unsigned int frames, VECTOR *to, PLACE *from)
         step.z = d[2] / n;
         target.x = (float)to->x;
         target.y = (float)to->y;
-        moving = 1;
         target.z = (float)to->z;
+        moving = 1;
     }
 }

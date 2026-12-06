@@ -547,6 +547,12 @@ int FindSaves(void)
 }
 
 // 0x4dca20: sorts the saved games, the newest first.
+// near (150 bytes, the size of retail): only registers. Retail keeps
+// n - 1 in edx and swapped in ecx (the count of the rep movs); ours keeps
+// n - 1 in ecx and swapped in esi. Tried: the order and the types of the
+// locals, a local for n - 1, while in place of do, swapped = 1 first,
+// memcpy, the compares written the other way, a pointer to the entry,
+// unsigned __int64 compares (shorter).
 void SortSaves(int n)
 {
     SAVEGAME t;
