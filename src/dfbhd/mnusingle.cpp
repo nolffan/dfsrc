@@ -195,7 +195,9 @@ int ListMissions(unsigned int mask)
     return n;
 }
 
-// 0x4df630 (near: registers, the scroll bar in edx, not eax): the names of
+// 0x4df630 (near: registers: retail has the scroll bar in eax, first in
+// edx and last in ecx; we edx, ecx, eax. Tried: last = first + items, n = 0
+// first, a local for the scroll bar, other names, an early return): the names of
 // the weapons of the multiplayer host in the
 // texts "t<button><n>" of the visible lines of the scroll bar.
 void Unknown4df630(void)

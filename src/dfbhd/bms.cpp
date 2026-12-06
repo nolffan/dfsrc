@@ -1413,7 +1413,9 @@ void Unknown472ab0(int frame)
 // normal of the polygon (with a loss); without a polygon it turns back
 // (once: OBJECT+0x84).
 // near: retail keeps other in edx and the mesh of the model in ecx
-// (registers).
+// (registers). Found: the two tests of +0x84 and +0x80 are separate ifs
+// (the order of the TURNBACK copies). Tried: a local for +0x84, the call
+// through (*fn).
 void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
 {
     MODEL *model;
@@ -1433,7 +1435,9 @@ void BounceObject(OBJECT *obj, char *hit, OBJECT *other)
         if (!model)
             TURNBACK(obj);
     }
-    if (!FIELD(model, 0x84, char *) || !FIELD(model, 0x80, MATRIXFN3))
+    if (!FIELD(model, 0x84, char *))
+        TURNBACK(obj);
+    if (!FIELD(model, 0x80, MATRIXFN3))
         TURNBACK(obj);
     m = FIELD(model, 0x80, MATRIXFN3)(FIELD(model, 0x84, char *), other, 0);
     part = FIELD(hit, 0x68, int);

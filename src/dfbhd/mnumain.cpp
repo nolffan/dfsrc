@@ -1392,9 +1392,7 @@ void searchgames(BUTTONPRIM *b, int state)
         g_a356e8 = 1;
 }
 
-// 0x4de530 (near: retail starts the loop of the buttons at
-// &g_Saves[g_a34840].text, a char pointer; with a char pointer VC6 keeps
-// p - 0x205 in a register): the screen "pumpmpgamesearch": while the search runs, the
+// 0x4de530: the screen "pumpmpgamesearch": while the search runs, the
 // games of the network (of the service of the options) become the list of
 // the saved games (their type and their name), and the ten buttons of the
 // list show them.
@@ -1404,7 +1402,6 @@ void pumpmpgamesearch(void)
     NETAPISESSION *s;
     BUTTONPRIM *b;
     char *t;
-    SAVEGAME *sv;
     int n;
     int i;
 
@@ -1467,15 +1464,15 @@ void pumpmpgamesearch(void)
         g_Saves[g_NumSaves].gametype = s->user[0];
         g_NumSaves++;
     }
-    sv = &g_Saves[g_a34840];
-    for (i = 0; i < 10; i++, sv++) {
+    n = g_a34840;
+    for (i = 0; i < 10; i++) {
         sprintf(name, "%s%d", g_a356ec, i);
         b = button_Find(name);
         if (b) {
-            if (sv->text[0])
-                strncpy(b->unknown1e8, sv->text, 0xff);
+            if (g_Saves[n + i].text[0])
+                strncpy(b->unknown1e8, g_Saves[n + i].text, 0xff);
             else
-                strncpy(b->unknown1e8, sv->desc, 0xff);
+                strncpy(b->unknown1e8, g_Saves[n + i].desc, 0xff);
         }
     }
     if (g_a348d0 > g_NumSaves - 1)

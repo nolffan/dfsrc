@@ -311,6 +311,10 @@ void Decode(char *p, int n, unsigned int key)
 // exit), for (; *s; s++), *s != 0, s[0].
 // 0x4c6e20: the value of a hexadecimal number (no "0x"); it stops at the
 // first character that is not a hexadecimal digit.
+// near: retail pushes ebx before the test of the first character, and
+// loads *s again (movsbl (%esi)) for the first ISDIGIT; we keep it in al.
+// Tried: for (; *s; s++), while (*s) with and without the early return
+// (without it, ebx is pushed first, but the return 0 copy is lost).
 int HexNumber(char *s)
 {
     int v;

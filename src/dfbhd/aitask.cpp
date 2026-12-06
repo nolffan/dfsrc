@@ -1577,9 +1577,9 @@ void ShowPendingRoom(void)
     FlushObjects();
 }
 
-// near: retail keeps task (0) in esi and uses it as the zero of the
-// constructors and of the null tests; ours uses xor ecx,ecx in each case.
-// 0x40d530: a task from its save record.
+// 0x40d530: a task from its save record. The default goes to the return
+// of task (not "return task" in the case: VC6 then folds task to 0 and
+// keeps no 0 in esi).
 _AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t)
 {
     _AITask *task = 0;
@@ -1604,18 +1604,14 @@ _AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t)
         task = new _AITaskThrowGrenade;
         break;
     default:
-        return task;
+        goto done;
     }
     // RETAIL BUG: no test of the new task.
     task->Load(s, b, t);
+done:
     return task;
 }
 
-// near: retail keeps a 0 in esi and another in eax (the default return);
-// ours sets esi in each case. Retail uses the 0 in esi for the null test
-// of new (cmp) and for the 0 of the constructor. Tried: "return task" at
-// the end; a switch with breaks and one Load after it (larger: then
-// the constants are immediates).
 // 0x40d650: a team task from its save record.
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
 {
@@ -1625,17 +1621,17 @@ _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
     case 1:
         task = new _AITeamTaskFollowLeader;
         task->Load(s, t);
-        return task;
+        break;
     case 2:
         task = new _AITeamTaskAttackRoom;
         task->Load(s, t);
-        return task;
+        break;
     case 3:
         task = new _AITeamTaskAutoAttackRoom;
         task->Load(s, t);
-        return task;
+        break;
     }
-    return 0;
+    return task;
 }
 
 // Not in the game: a pointer to the out-of-line std::vector<CAIBrain *>::size
