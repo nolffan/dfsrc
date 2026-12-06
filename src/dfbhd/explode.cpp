@@ -718,7 +718,9 @@ void VehicleLight(OBJECT *obj)
 
 // 0x457e10: near: retail keeps obj in edi and the pitch in esi (registers).
 // Initialisers in the declarations, an if/else chain and no locals (the
-// same code) do not change it.
+// same code) do not change it. Tried in wave 2: the orders of the
+// declarations and of the two loads, obj->pitch -= d, register, a local
+// copy of obj.
 // Turns the pitch of an object to the wanted pitch (at most
 // 0x16c16c0 in a step); it stops there.
 void TurnPitch(OBJECT *obj)
@@ -1041,10 +1043,8 @@ void MoveDeathEffects(OBJECT *obj)
 // it slows down in the water, else it turns and falls faster; on the
 // ground it stops and turns to the pitch of the ground (TurnPitch).
 // The splash where it enters the water uses p, which is never set (a
-// retail bug).
-// near: retail keeps the speed down (motion[2]) in edi from the start.
-// A local for it (read at the start, written back in the else) loads it
-// early, but into ecx, and the other registers change (26 blocks).
+// retail bug). The else block changes motion[2] first: then VC6 loads
+// it once at the start, as retail does.
 void FallMove(OBJECT *obj, int event, int arg)
 {
     VECTOR p;
@@ -1066,9 +1066,9 @@ void FallMove(OBJECT *obj, int event, int arg)
         if (obj->motion[2] < -0x800)
             obj->motion[2] = -0x800;
     } else {
+        obj->motion[2] -= 0x14e;
         obj->roll += obj->motion[5];
         obj->pitch += obj->motion[4];
-        obj->motion[2] -= 0x14e;
     }
     obj->pos.x += obj->motion[0];
     obj->pos.y += obj->motion[1];
@@ -1076,8 +1076,8 @@ void FallMove(OBJECT *obj, int event, int arg)
     MoveDeathEffects(obj);
     h = GroundTilt(obj, &pitch, &roll, 1);
     if (obj->pos.z > g_Sky.water && obj->pos.z < h) {
-        obj->pos.z = h - 0x8000;
         obj->func224 = (OBJFN)TurnPitch;
+        obj->pos.z = h - 0x8000;
         obj->motion[4] = pitch;
         SpawnEffect(0, 0, &obj->pos, g_e91e70);
         MapCrater(obj->pos.x, obj->pos.y, 7);

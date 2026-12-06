@@ -284,7 +284,8 @@ void ResetCmap429d80(void)
 // near: registers of the test of the box (retail keeps the mouse x in ecx
 // and the mouse y in eax; ours the reverse). The mouse is the first
 // operand of each test, as in retail. Tried without result: other names,
-// the other order of the copies in the drag block, locals for the mouse.
+// the other order of the copies in the drag block, locals for the mouse;
+// in wave 2: the bounds as first operands (all four, or of x or y only).
 void CmapMapInput(VIEWPORT *v)
 {
     int x1, x2, y1, y2;

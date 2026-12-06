@@ -163,9 +163,9 @@ void ServerFiredRound(struct SHOTINFO *shot);                        // 0x4a9bc0
 OBJECT *GetRounds(void);                                 // 0x48e210
 int FireShot(struct SHOTREQ *req);                      // 0x48e2c0
 int WeaponItem(int i);                                       // 0x4cad60
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90 (weapon.cpp)
 int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
-             short c, short d, int e, char f, char g);
+             int c, int d, int e, char f, char g);
 void Unknown4240c0(void);
 SORTLIST *NewSortList(int max);                              // 0x4bd200
 void FreeSortList(SORTLIST **list);                          // 0x4bd260
@@ -2020,7 +2020,8 @@ void MsgPingTime(int from, char *msg)
 // 0x4222d0: the values of the players of the list; the client answers
 // with its state.
 // near: retail computes end - p at each test; ours makes a counter of it
-// (MSGREADU and MSGTRACE do not change it).
+// (MSGREADU and MSGTRACE do not change it). See docs/DFBHD.md, "Not
+// solved: the loops while (end - p > 0)".
 // Tried in the m7 round, without result: MSGTRACE(end) at three places,
 // MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
 // Tried in wave 2: (int)end - (int)p, MSGTRACE of left, of &left (left in
@@ -2222,7 +2223,9 @@ void MsgLoadout(int from, char *msg)
 
 // 0x4227c0: the objects in the message are removed, with their players.
 // near: retail computes end - p at each test; ours makes a counter of it
-// (MSGREADU and MSGTRACE do not change it).
+// (MSGREADU and MSGTRACE do not change it). See docs/DFBHD.md, "Not
+// solved: the loops while (end - p > 0)"; wave 2 also tried an unsigned
+// char p or end, and len - (p - msg).
 void MsgRemoveObjects(int from, char *msg, int len)
 {
     char *p;
@@ -2511,7 +2514,7 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 // 0x422f00: a hit of a shot of obj at the place pl (the target, if any),
 // with the place relative to obj.
 int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
-             short c, short d, int e, char f, char g)
+             int c, int d, int e, char f, char g)
 {
     char *p = buf;
     char *end = buf + size;
@@ -2973,7 +2976,6 @@ int AmmoBar(int scoped, int index)
 // 0x423bf0: a shot of obj from the place pl: in a replay it is fired here;
 // in a game the client sends it to the server (with the ammunition bar of
 // the player, +0x80 in the third person view).
-// near: the order of the stores of the two records and registers.
 int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d)
 {
     unsigned char b = 0;
@@ -2998,10 +3000,11 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     e = g_Seed;
     if (g_Replay) {
         ammo = FindPlayer(obj);
-        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo
-            && !ServerPlayerReady(ammo, g_7c7250))
-            return 0;
-        OBJF(ammo, char, 0xade0a) = 0;
+        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo) {
+            if (!ServerPlayerReady(ammo, g_7c7250))
+                return 0;
+            OBJF(ammo, char, 0xade0a) = 0;
+        }
         memset(&shot, 0, sizeof(shot));
         shot.flags = flags;
         shot.weapon = weapon;
@@ -3009,9 +3012,9 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.obj = obj;
         shot.place = *pl;
         shot.place2 = *pl;
-        shot.bar = bar;
         shot.unknown44 = 0;
         shot.unknown48 = g_RoundId;
+        shot.bar = bar;
         shot.unknown4c = 0;
         shot.unknown04 = 0;
         shot.c = c;
@@ -3024,15 +3027,15 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         id = weapon;
     else if (flags & 2) {
         WeaponItem(weapon);
-        def = FindWeaponDef(weapon);
+        def = WeaponDef(weapon);
         id = def->item;
     } else
         return 0;
     place = *pl;
     memset(&req, 0, sizeof(req));
     req.pl = pl;
-    req.def = def;
     req.id = id;
+    req.def = def;
     req.obj = obj;
     req.bar = bar;
     req.c = c;
