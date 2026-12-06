@@ -523,7 +523,7 @@ extern "C" int TerrainTypeAt(int x, int y)
 }
 
 // 0x5407f0: the flags of the tile at (x, y) of the map of 16 blocks.
-// near: as GroundZ (registers, the order of the first loads).
+// The two reads of -y (not of ny) give retail's registers; ny is dead.
 int BlockTileFlags(int x, int y)
 {
     unsigned char *flags = g_TileFlags;
@@ -539,7 +539,7 @@ int BlockTileFlags(int x, int y)
         return 0;
     bx = (x >> 25) - g_BlockX0;
     ny = -y;
-    by = (ny >> 25) - g_BlockY0;
+    by = (-y >> 25) - g_BlockY0;
     if (bx & g_BlockXMask)
         bx = ~(bx >> 31);
     if (by & g_BlockYMask)
@@ -548,7 +548,7 @@ int BlockTileFlags(int x, int y)
     if (n < 0)
         return 0;
     px = (x >> 16) & 0x1ff;
-    py = (ny >> 16) & 0x1ff;
+    py = (-y >> 16) & 0x1ff;
     if (n & 1)
         py += 0x200;
     if (n & 2)
@@ -569,8 +569,9 @@ int TileFlagsAt(int x, int y)
         + (((x >> 16) & 0x3ff) >> shift)];
 }
 
-// 0x540900: the height of the ground at (x, y) (16.16).
-// near: registers and the order of the first loads.
+// 0x540900: the height of the ground at (x, y) (16.16). The two reads of
+// -y (not of ny) give retail's registers. ny is dead, but it must stay:
+// without it, VC6 inlines GroundZ into TerrainSight and TerrainRayMarch.
 int GroundZ(int x, int y)
 {
     int bx;
@@ -582,7 +583,7 @@ int GroundZ(int x, int y)
 
     bx = (x >> 25) - g_BlockX0;
     ny = -y;
-    by = (ny >> 25) - g_BlockY0;
+    by = (-y >> 25) - g_BlockY0;
     if (bx & g_BlockXMask)
         bx = ~(bx >> 31);
     if (by & g_BlockYMask)
@@ -591,7 +592,7 @@ int GroundZ(int x, int y)
     if (n < 0)
         return 0;
     px = (x >> 16) & 0x1ff;
-    py = (ny >> 16) & 0x1ff;
+    py = (-y >> 16) & 0x1ff;
     if (n & 1)
         py += 0x200;
     if (n & 2)

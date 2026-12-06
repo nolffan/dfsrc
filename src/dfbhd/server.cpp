@@ -1549,6 +1549,10 @@ void ServerPlayerTime(SVRPLAYER *pl, int *msg)
 }
 
 // 0x49c5f0: the text of a player (at most 0x33 characters).
+// near (78 of 76 bytes): retail keeps end in edi and calculates end - msg
+// in each iteration; ours makes a counter of end - msg (dec %edi). Tried:
+// MSGTRACE(end) before, in and after the loop, MSGTRACE(msg) in the loop,
+// MSGREAD and an unsigned address for the read, (int) casts in the test.
 void ServerPlayerTextMsg(SVRPLAYER *pl, char *msg, int len)
 {
     char *end = msg + len;
@@ -1601,20 +1605,24 @@ extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg
 // a value msg[2] and len bytes: the network statistics of the player, its
 // send rate, its place (message 0x1a) and its rate (message 0x65); then
 // the player goes to the state 3.
-// near: retail keeps the increments of msg (add 4, then add 8 after the
-// reads); ours drops the last one and gets other registers for the reads.
+// near (448 of 445 bytes): retail keeps the increments of the pointer
+// (add 4, the read of v at +4, then add 8); ours drops the add 8 and reads
+// v before the add 4. The local m (not msg) gives the rest of retail's
+// code. Tried: MSGTRACE before and after GetTickCount, MSGREADU for some
+// or all reads, m += 4 and ((int *)m)[1] for the skipped int.
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len)
 {
-    int t = MSGREADU(msg, int);
-    MSGREADU(msg, int);
-    int v = MSGREADU(msg, int);
+    char *m = msg;
+    int t = MSGREAD(m, int);
+    MSGREAD(m, int);
+    int v = MSGREAD(m, int);
     int id = g_9ed5e8;
     int dt;
     NETSTATS *st;
     short *p;
 
     dt = GetTickCount() - t;
-    MSGTRACE(msg);
+    MSGTRACE(m);
     st = &pl->stats;
     st->Add(dt, 0, id, v);
     st->countc += len;
@@ -3411,8 +3419,10 @@ void ExplodeAt(int type, PLACE *place, int size)
 // 0x4a1f90: in turn, each human player in the game gets the random key of
 // the check (message 0x2c: 0xff and the key), or a random key of his
 // weapon.
-// near: retail loads the key as an int and stores 0xff late (the order of
-// the stores of the message).
+// The 0xff is written after the key, as in retail (it is stored last).
+// near (260 of 262 bytes): retail loads the key as an int (mov, then a
+// store of %ax); ours loads a short. Tried: a local int key, a volatile
+// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes.
 void ServerCheckKeys(void)
 {
     SVRPLAYER *pl;
@@ -3427,10 +3437,10 @@ void ServerCheckKeys(void)
                     pl->checkkey = RandomB();
                 g_SendFlags = SEND_PLAYER;
                 g_SendPlayer = pl;
-                p = g_ServerMsg.data;
+                p = g_ServerMsg.data + 1;
                 end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
-                PutChar(p, end, (char)0xff);
                 PutShort(p, end, pl->checkkey);
+                g_ServerMsg.data[0] = (char)0xff;
                 g_ServerMsg.len = p - g_ServerMsg.data;
                 ServerSend(0x2c, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
             } else if (WeaponDef(pl->obj->weapondef) && !pl->weaponkey)

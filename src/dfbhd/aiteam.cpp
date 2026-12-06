@@ -144,11 +144,13 @@ int CAITeam::RemoveBrain(CAIBrain *brain)
             if (*it == brain) {
                 members.erase(it);
             } else {
-                obj = (*it)->obj;
+                CAIBrain *b = *it;
+                int n = b->unknown14;
+                obj = b->obj;
                 if (obj && !(obj->flags & 1) && obj->info->path == 0x7e)
                     busy = 1;
-                if ((*it)->unknown14 > index)
-                    (*it)->unknown14--;
+                if (n > index)
+                    b->unknown14 = n - 1;
                 it++;
             }
         }
@@ -706,6 +708,10 @@ void AttackPendingRoom(void)
 }
 
 // 0x40ec60
+// near (127 of 129 bytes): retail loads team->task into ecx (the this of
+// GetName) for its test; ours loads eax and copies it to ecx. Tried: a
+// task local (in the test and in an inner block), early returns, an
+// inline function for the compare.
 int PlayerTeamFollows(void)
 {
     CAITeam *team = GetTeam(PlayerTeam());

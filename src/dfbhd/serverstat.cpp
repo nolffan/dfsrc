@@ -814,7 +814,10 @@ void SetPriorities(SVRPLAYER *pl)
 // the other players in the game, the 10 of the largest keys first
 // (message 0x12 for each).
 // near: retail loads len into ecx and copies it to eax for the end of the
-// message; ours loads eax (registers).
+// message; ours loads eax (registers). Tried: the inline SendObjectData
+// for the loop body, a nested if, a copy of len (before and after the
+// test), the bound as end - p >= len, p + len <= end (this loads ecx first,
+// but compares the pointer unsigned) and an inline PutData.
 void ServerSendObjects(SVRPLAYER *pl)
 {
     char buf[0x400];
