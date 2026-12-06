@@ -571,7 +571,10 @@ void NearestFlagBase(void)
 // 0x489200: in the games of the types 7 and 8, the nearest base of the
 // side of the player (the object types 0xffb and 0xffd) is his target.
 // near: retail keeps the pointer and the counter of the loop in stack
-// slots and loads the player again after the call.
+// slots and loads the player again after the call (the player is in edi,
+// thus no register is free for them). Tried: objects[i] without the
+// pointer, a local for the player set in the loop, or before the loop
+// and again after the call (230 bytes, not 239).
 void NearestBase(void)
 {
     int best;
