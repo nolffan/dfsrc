@@ -2406,7 +2406,10 @@ int AddRenderItem(int a, int b, int c, int d)
 }
 
 // 0x5260f0: moves the item id (that a made) to the matrix m.
-// near: the registers of the last sum and the place of a store.
+// near: the registers of the last sum (retail adds pos.z to r in esi; ours
+// r to pos.z in edi) and the place of the store of min.y. Tried without
+// result: pos.z + r, r += pos.z, the sums without r, other names, max.y
+// before min.y.
 void MoveRenderItem(int id, int a, MATRIX *m, int radius, int d)
 {
     int i = id & 0x7fff;
