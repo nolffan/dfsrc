@@ -112,7 +112,9 @@ extern "C" int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit)
 // 0x53fb90: the shade of the ground at (x, y) - (1, 1) (16.16): the high
 // bytes of the 64x64 shade map of the block, interpolated.
 // near: VC6 folds -(y + 0x100000) (retail: add, then neg) and the
-// registers of the first loads differ.
+// registers of the first loads differ. Tried: -y in each expression (as
+// GroundZ), a local ny, y = -(y + 0x100000), a dead DEBUGTRACE of y (and
+// of x) between the add and the neg.
 extern "C" int Unknown53fb90(int x, int y)
 {
     int bx, by;

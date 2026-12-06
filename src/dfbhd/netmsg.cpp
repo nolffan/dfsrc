@@ -572,10 +572,17 @@ int NetRecv(void *buf, int size, int *len, int *from, int *source)
 }
 
 // 0x432210: sends a message to the host (to the replay queue in a replay).
+// near (174 of 174 bytes): only the targets of the two jumps of the
+// failures of the inline Put: retail jumps to the return -1 of the test
+// of 100, ours to the return -1 of the rand() test. Tried: one combined
+// loss test, the replay as the else, a result local r (several forms).
 int SendToHost(void *data, int size)
 {
-    if (g_Replay)
-        return g_ReplayQueue.Put(data, size);
+    if (g_Replay) {
+        if (g_ReplayQueue.Put(data, size))
+            return -1;
+        return 0;
+    }
     if (g_ClientLossOut) {
         if (g_ClientLossOut == 100)
             return -1;
@@ -1199,6 +1206,10 @@ void CFileList::Reset()
 
 // 0x432f50: takes the first message of the queue into buf (size bytes at
 // most). Returns 0, -1 (no room) or -2 (the queue is empty).
+// near (189 of 186 bytes): retail keeps next in eax up to the copy loop
+// (it loads it again from its slot only after the memcpy) and loads got
+// into ecx; ours keeps next only in its slot. Tried: next = s, then
+// next += n; the order of the assignments; other names for next.
 int NETQUEUE::Get(void *buf, int size, int *got)
 {
     int n, rest, ret;

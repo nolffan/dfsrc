@@ -1431,7 +1431,10 @@ int ReadLine(char *src, char **next, char *dst, int size)
             *next = src;
         return -2;
     }
-    for (n = 0; size > 1; n++, size--) {
+    n = 0;
+    while (1) {
+        if (size <= 1)
+            break;
         c = *p;
         if (!c || c == '\n')
             break;
@@ -1442,6 +1445,8 @@ int ReadLine(char *src, char **next, char *dst, int size)
         }
         *dst++ = c;
         p++;
+        n++;
+        size--;
     }
     *dst = 0;
     if (next)

@@ -1130,6 +1130,11 @@ void CountTeams(void)
 }
 
 // 0x4af9b0: writes the punts to punt.log.
+// near (182 of 186 bytes): retail has a frame of 4 bytes (ours 8, with a
+// slot that is not used), reads the byte 2 of ip as a byte (ours as a
+// dword and 0xff), tests the reason through %al and bases the loop
+// pointer on the field ip (+0x18). Tried: casts of the four bytes, a
+// PUNT pointer loop, ip in the loop block, other names for ip.
 void WritePuntLog(void)
 {
     FILE *f;

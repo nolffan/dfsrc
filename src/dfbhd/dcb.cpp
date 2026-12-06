@@ -57,8 +57,12 @@ static inline void CopyText(char *d, char *s, int n)
     n--;
     if (d) {
         if (s) {
-            while (*s) {
-                *d++ = *s++;
+            while (1) {
+                char c = *s;
+                if (!c)
+                    break;
+                *d++ = c;
+                s++;
                 if (--n <= 1)
                     break;
             }

@@ -1112,6 +1112,11 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
 
 // 0x49b450: the animation of the soldier of a player (message 0x39 to
 // the players in the states 8, 9).
+// near (107 of 103 bytes): retail loads the animation into %ax and then
+// extends it (movswl %ax,%ecx), keeps pl in edx and loads g_Objects
+// before the subtraction; ours uses movswl from memory. Tried: an int
+// anim, a short temp in a block, MSGREAD with MSGTRACE, an inline reader,
+// volatile short and unsigned short reads.
 void ServerPlayerAnim(SVRPLAYER *pl, char *msg)
 {
     short *p;
