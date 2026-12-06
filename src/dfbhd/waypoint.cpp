@@ -144,7 +144,10 @@ void SelectWeapon(WEAPON *w)
         g_View.weapon = w->def->slot == 2 ? w : 0;
 }
 
-// near: registers (the index of the loops in ecx, not edx).
+// near: retail computes the address of the name (lea -0x1d4) before the
+// test of name, and loads the return value 0 into eax before the second
+// loop (its pointer in esi). Tried: a local o = 0 returned at the end, a
+// default name set before strcpy (worse).
 // 0x4873a0: a waypoint (the object 0x17c9) at x, y with name, from owner;
 // it takes the place of the waypoint of owner of the same place and name.
 // A waypoint of another player is told.
@@ -152,6 +155,7 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
 {
     char text[128];
     OBJECT wp;
+    OBJECT *o;
     int i;
 
     memset(&wp, 0, sizeof(wp));
@@ -176,11 +180,12 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
     for (i = 0; i < 128; i++) {
         if (!g_ObjectsEnd[i].used) {
             g_ObjectsEnd[i] = wp;
-            if (&g_ObjectsEnd[i] && owner != g_PlayerState.player) {
+            o = &g_ObjectsEnd[i];
+            if (o && owner != g_PlayerState.player) {
                 sprintf(text, "Waypoint \"%s\" received from %s.", name, &FIELD(owner, 0xc8, char));
                 Report(text, -1, 0x3a2);
             }
-            return &g_ObjectsEnd[i];
+            return o;
         }
     }
     return 0;
@@ -189,9 +194,8 @@ OBJECT *AddWaypoint(int x, int y, char *name, OBJECT *owner)
 // 0x487570: the range of the sight of the weapon of the player (in steps
 // of WEAPONDEF+0x38, at most WEAPONDEF+0x30; -1 is no range, except in a
 // network game without the flag 0x10000) and its drop angle, that is
-// added to the pitch of the player.
-// near: retail reads WEAPON+0xc again for the test of the change; our
-// compiler keeps the first read.
+// added to the pitch of the player. Retail reads WEAPON+0xc again for the
+// test of the change (a volatile read).
 void ChangeRange(int delta)
 {
     WEAPON *w;
@@ -201,7 +205,7 @@ void ChangeRange(int delta)
 
     if (IsThirdPerson() && (w = CURWEAPON(g_PlayerState.player)) != 0 && w->def
         && (max = w->def->unknown30) != 0) {
-        r = delta + w->clips;
+        r = w->clips + delta;
         if (r > max)
             r = max;
         if (g_Multiplayer && !(g_GameFlags & 0x10000)) {
@@ -209,7 +213,7 @@ void ChangeRange(int delta)
                 r = 0;
         } else if (r < -1)
             r = -1;
-        if (w->clips != r)
+        if (*(volatile char *)&w->clips != r)
             PlayMenuSound(g_RangeSound);
         old = w->unknown08;
         w->clips = (char)r;
@@ -230,7 +234,9 @@ void ChangeRange(int delta)
 // when the player is at it). (Our name: PlayerViewFrame; clientmsg.cpp
 // calls it Unknown487650.)
 // near: retail keeps the found flag in the zero register ebx without a new
-// xor, and the object in esi (registers).
+// xor, and the object in esi (registers). Tried: found declared (and set to
+// 0) at the top of the function (it goes to a stack slot), found declared
+// at the top and set in the block.
 void Unknown487650(void)
 {
     OBJECT *p;
@@ -505,7 +511,9 @@ done:
 // 0x4880b0: the next (dir > 0) or the previous weapon of the player that
 // is in his slots.
 // near: retail has an epilogue of its own for the end of the loop
-// (block order).
+// (block order). Tried: if (i == start) return; a do-while with a goto to
+// the select; the select and a return in the loop. All jump to the last
+// epilogue.
 void CycleWeapon(int dir)
 {
     WEAPONDEF *def;

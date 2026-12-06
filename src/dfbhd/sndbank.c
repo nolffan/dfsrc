@@ -115,7 +115,8 @@ int OpenBank(char *name, char *script)
 
 /* 0x560d70: opens a bank and starts a program of its script.
  * near: retail compares the result of OpenBank with the zero register
- * (cmp esi,eax) and loads 0 again for the return; this gives test. */
+ * (cmp esi,eax) and loads 0 again for the return; this gives test.
+ * Tried: == 0, == 0L, a local ok returned at the end. */
 int PlayMusic(char *name, char *script, char *program)
 {
     if (g_PlayHook)

@@ -241,6 +241,22 @@ file.
   copies `AltLockType` to `g_9f210c`; `out/progress/datarefs.csv` showed
   the swapped operands.
 
+* A loop whose test block is reached by the entry and by an
+  unconditional back edge (not rotated) comes from `while (1)` with the
+  test as a `break` on a named value: `int left = max; if (left <= 1)
+  break;` (`str_ReadLine`, 0x567b50), or the test after an assignment
+  that the loop needs (`e = p; if (p >= end) break;`, `LoadText`,
+  0x4f81a0). `while (max > 1)`, `for (;;)` with the test as a `break` and
+  a backward `goto` give the rotated loop.
+* A `char` parameter in the prototype drops the `and $0xff` of an
+  argument `v & 0xff`. When retail keeps it, call the function through a
+  cast to a type with `int` parameters (`ScriptSpeech`, 0x494400; the
+  same as `missiondlg.cpp`).
+* A store of an element of a global array written `g_VBs[g_NumVB].f = v`
+  gives `mov v,base+f(%eax)` (the base in the displacement); a pointer
+  `e = &g_VBs[g_NumVB]` gives `lea` and short displacements
+  (`CreateModelVB`, `gpm.cpp`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

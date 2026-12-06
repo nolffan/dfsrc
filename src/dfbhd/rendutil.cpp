@@ -69,9 +69,11 @@ TOKENS GRMMESH::Tokens(char *line)
     return g_MeshTokens;
 }
 
-// 0x4f81a0: reads a text file of the mesh line by line (CR LF). near:
-// retail enters the loop with a jump to its test and jumps back to it
-// (see docs/DFBHD.md, the end of a while loop); ours copies the test.
+// 0x4f81a0: reads a text file of the mesh line by line (CR LF). The test
+// of the loop comes after e = p (this keeps the loop unrotated, as in
+// retail). near: retail keeps data in esi for the end of the loop (it loads
+// it again after the copy of the tokens); ours reads it from its slot at
+// the end and the return of an error.
 int GRMMESH::LoadText(char *name)
 {
     int size;
@@ -93,8 +95,10 @@ int GRMMESH::LoadText(char *name)
     end = data + size;
     err = 0;
     line = 1;
-    while (p < end) {
+    while (1) {
         e = p;
+        if (p >= end)
+            break;
         while (!(*e == '\r' && e[1] == '\n')) {
             if (e >= end) {
                 e--;
@@ -161,6 +165,10 @@ int GRMMESH::Load(char *name)
 
 // 0x4f8500: the names of the entries of all parts, each once ("xxx" is
 // the first).
+// near: retail stores g_NumMeshNames = 1 as an immediate within the copy
+// of "xxx", keeps 0 in ebx, and loads g_NumMeshNames again at the head of
+// the name loop; ours keeps it in eax from the store. Tried: the store
+// before strcpy, a volatile read in the loop test (both worse).
 void GRMMESH::CollectNames()
 {
     GRMPART *p;

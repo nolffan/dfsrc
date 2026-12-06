@@ -109,6 +109,7 @@ dfbhd.exe	rounds.obj	_RandomSpread	54	4	bebeabd9ddf445d3a744f71a1dae078fdfd86f70
 dfbhd.exe	rounds.obj	_RandomSpread	76	4	ed7c99e294ebb77b73bdcd37db9ffdfd84082788f790234e6e52d68951f17864
 dfbhd.exe	rounds.obj	_FireCone	122	4	24ee4aa87ad4afc4c804ecdfb5cb1698010908c7774c53dafca15edecdd05d7a
 dfbhd.exe	rounds.obj	_FireCone	151	4	ed7c99e294ebb77b73bdcd37db9ffdfd84082788f790234e6e52d68951f17864
+dfbhd.exe	script.obj	_ScriptSpeech	149	8	7fb616d2205af2746f6b507636ee62ecc3cc35e40b18fb11a055869916f5429e
 dfbhd.exe	script.obj	_ScFogType	17	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
 dfbhd.exe	server.obj	?ServerPingAnswer@@YAXPAUSVRPLAYER@@PAD@Z	148	4	5de3f426ebc68a0362ddeada2cb434ba3accf5c74577d07d4e64f2eac79069f3
 dfbhd.exe	server.obj	?ServerPingAnswer@@YAXPAUSVRPLAYER@@PAD@Z	190	4	5de3f426ebc68a0362ddeada2cb434ba3accf5c74577d07d4e64f2eac79069f3

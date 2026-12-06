@@ -640,7 +640,10 @@ extern "C" int netfile_Exists(const char *name)
 }
 
 // 0x5bd680 (near: block order and registers; retail puts the success
-// after the shared close): the file in a block of net_Alloc.
+// after the shared close, and f in esi, n in edi. Tried: the success test
+// written as r != -1 && r == n, a goto to a success block at the end of
+// the function, a goto fail for r == -1): the file in a block of
+// net_Alloc.
 extern "C" void *netfile_Load(const char *name, int *size)
 {
     HFILE f;

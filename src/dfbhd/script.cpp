@@ -503,10 +503,10 @@ char g_9dda90[0x20];                                         // 0x9dda90 (the me
 
 #define RAD2ANGLE 683565275.57643158                // 0x611420, 2^31/pi
 
-// near: snd_Unknown56bba0 has char parameters in nlib.h; retail passes
-// ints (it keeps the `and $0xff` of vol & 0xff).
 // 0x494400: plays the speech of a script with the distance and the pan
-// of the object that speaks.
+// of the object that speaks. snd_Unknown56bba0 has char parameters in
+// nlib.h; retail passes ints (it keeps the `and $0xff` of vol & 0xff), as
+// missiondlg.cpp does with the same cast.
 void ScriptSpeech(void *sound)
 {
     int dx, dy, dz;
@@ -528,7 +528,7 @@ void ScriptSpeech(void *sound)
             pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
     }
     vol = SoundVolume(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
-    g_Speech = (void *)snd_Unknown56bba0(0, sound, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
+    g_Speech = (void *)((int (*)(int, void *, int, int, int, int))snd_Unknown56bba0)(0, sound, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
 }
 
 // 0x4944f0: an object says a sound of the speech bank.
@@ -1365,6 +1365,9 @@ int ScSSNWave(int *id, char *name, int *range)
 // wav_Load; the order of the stores after it.
 // 0x495800: "SSNradio id name": a radio message of a person (0: of
 // nobody) that the player hears.
+// near: retail loads name before the stores of g_SpeechObj in each branch
+// and merges only the calls of wav_Load; ours merges the load and the
+// push too. Tried: the other order of the two stores (worse).
 int ScSSNRadio(int *id, char *name)
 {
     OBJECT *obj = g_Objects;
@@ -1390,17 +1393,18 @@ found:
         g_SpeechObj2 = obj;
         g_SpeechWave = wav_Load(name);
     }
-    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
     g_SpeechRange = 0x640000;
     g_SpeechPitch = 0x10000;
+    g_SpeechVolume = (g_DialogVolume * 210 + 0x80) >> 8;
     if (!g_SpeechWave)
         return 1;
     ScriptSpeech(g_SpeechWave);
     return 0;
 }
 
-// near: retail keeps 0 in ebx through the function, and the char
-// parameters of snd_Unknown56bad0 (see ScriptSpeech).
+// near: retail keeps 0 in ebx through the function (cmp ebx in place of
+// test, and stores of ebx). snd_Unknown56bad0 takes ints here (the cast, as
+// in ScriptSpeech). Tried: the early return and one if block (the same).
 // 0x495910: the speech of a script in each frame: it ends when its
 // object is gone, and follows the object.
 int ScriptSpeechUpdate(void)
@@ -1410,36 +1414,36 @@ int ScriptSpeechUpdate(void)
     int pan;
     int vol;
 
-    if (!g_Speech)
-        return 0;
-    if (!g_SpeechObj || !g_SpeechObj->def || (g_SpeechObj->flags & 4)) {
-        snd_Unknown56ba40(g_Speech);
-        g_Speech = 0;
-        g_SpeechObj = 0;
-        g_SpeechObj2 = 0;
-    }
-    g_Speech = (void *)snd_Unknown56bb80(g_Speech);
-    if (!g_Speech) {
-        if (g_SpeechWave)
-            fmem_Free(g_SpeechWave);
-        g_SpeechWave = 0;
-        return 0;
-    }
-    if (g_SpeechObj == g_PlayerState.player) {
-        dist = 0;
-        pan = 0;
-    } else {
-        dx = g_SpeechObj->pos.x - g_Listener.x;
-        dy = g_SpeechObj->pos.y - g_Listener.y;
-        dz = g_SpeechObj->pos.z - g_Listener.z;
-        dist = Length3(abs(dx), abs(dy), abs(dz));
-        if (abs(dx) + abs(dy) < 0x4000)
+    if (g_Speech) {
+        if (!g_SpeechObj || !g_SpeechObj->def || (g_SpeechObj->flags & 4)) {
+            snd_Unknown56ba40(g_Speech);
+            g_Speech = 0;
+            g_SpeechObj = 0;
+            g_SpeechObj2 = 0;
+        }
+        g_Speech = (void *)snd_Unknown56bb80(g_Speech);
+        if (!g_Speech) {
+            if (g_SpeechWave)
+                fmem_Free(g_SpeechWave);
+            g_SpeechWave = 0;
+            return 0;
+        }
+        if (g_SpeechObj == g_PlayerState.player) {
+            dist = 0;
             pan = 0;
-        else
-            pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
+        } else {
+            dx = g_SpeechObj->pos.x - g_Listener.x;
+            dy = g_SpeechObj->pos.y - g_Listener.y;
+            dz = g_SpeechObj->pos.z - g_Listener.z;
+            dist = Length3(abs(dx), abs(dy), abs(dz));
+            if (abs(dx) + abs(dy) < 0x4000)
+                pan = 0;
+            else
+                pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
+        }
+        vol = SoundVolume(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
+        ((int (*)(void *, int, int, int, int))snd_Unknown56bad0)(g_Speech, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
     }
-    vol = SoundVolume(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
-    snd_Unknown56bad0(g_Speech, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
     return 0;
 }
 
@@ -1747,6 +1751,9 @@ int ScGroupHP(int *group, int *v)
 // near: registers (the object and the counter of the loops swap eax and
 // ecx).
 // 0x496210: "SSNHP id v"
+// near: retail has obj in ecx and i in eax (ours the other way). Tried:
+// obj = ..., i = 0 in the for, the other order of the declarations, the
+// name p.
 int ScSSNHP(int *id, int *v)
 {
     OBJECT *obj;
