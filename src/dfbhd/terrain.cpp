@@ -955,6 +955,8 @@ void TurnToTarget(OBJECT *obj)
 // model of the partner); there it is dead and its update becomes
 // ObjectEffects.
 // near: retail loads the model of the partner into eax (registers).
+// Tried: locals for the partner, the model, the mesh and part (also in the
+// block), the two abs in locals, h = h + ..., h initialised.
 void CraneFall(OBJECT *obj, int event, int arg)
 {
     int h;

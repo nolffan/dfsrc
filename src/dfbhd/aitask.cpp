@@ -111,16 +111,35 @@ _AITask::~_AITask()
 }
 
 // 0x409e80
-// near: retail loads the vtable into eax for the first five GetName calls
-// and edx for the call of Save; ours alternates eax and edx.
+// One if for each name, each with its own call of Save: VC6 merges the
+// calls; one condition with || gives other registers.
 void _AITask::Save(TASKSAVE *s)
 {
     memset(s, 0, sizeof(TASKSAVE));
-    if (_stricmp(GetName(), "_AITaskGuard") && _stricmp(GetName(), "_AITaskGuardTeammate")
-        && _stricmp(GetName(), "_AITaskGoTo") && _stricmp(GetName(), "_AITaskFollow")
-        && _stricmp(GetName(), "_AITaskOverwatch") && _stricmp(GetName(), "_AITaskThrowGrenade"))
+    if (!_stricmp(GetName(), "_AITaskGuard")) {
+        Save(s);
         return;
-    Save(s);
+    }
+    if (!_stricmp(GetName(), "_AITaskGuardTeammate")) {
+        Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITaskGoTo")) {
+        Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITaskFollow")) {
+        Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITaskOverwatch")) {
+        Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITaskThrowGrenade")) {
+        Save(s);
+        return;
+    }
 }
 
 // 0x409f40
@@ -314,7 +333,10 @@ void _AITaskGoTo::Load(TASKSAVE *s, CAIBrain *b, CAITeam *t)
 }
 
 // near: the registers of the first MoveState call and the load order of
-// target and st after it.
+// target and st after it; retail also has `je` (not `jmp`) after near2 = 1.
+// Tried: saved = st in the if, in a comma expression, after n; the test
+// of target2 again (`if (target2 && n > 0)`: VC6 then keeps node in
+// memory).
 // 0x40a500: follows the target, and the second target when the first is
 // near.
 int _AITaskFollow::Update()
@@ -758,13 +780,22 @@ _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
 }
 
 // 0x40b200
-// near: the registers of the vtable loads, as in _AITask::Save.
+// As _AITask::Save.
 void _AITeamTask::Save(TEAMTASKSAVE *s)
 {
     memset(s, 0, sizeof(TEAMTASKSAVE));
-    if (!_stricmp(GetName(), "_AITeamTaskFollowLeader") || !_stricmp(GetName(), "_AITeamTaskAttackRoom")
-        || !_stricmp(GetName(), "_AITeamTaskAutoAttackRoom"))
+    if (!_stricmp(GetName(), "_AITeamTaskFollowLeader")) {
         Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITeamTaskAttackRoom")) {
+        Save(s);
+        return;
+    }
+    if (!_stricmp(GetName(), "_AITeamTaskAutoAttackRoom")) {
+        Save(s);
+        return;
+    }
 }
 
 // 0x40b270

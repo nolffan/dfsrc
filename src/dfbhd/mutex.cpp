@@ -52,17 +52,19 @@ int Mutex::Unlock(void)
     return ReleaseMutex(h) ? 0 : -1;
 }
 
-// 0x446ed0: near: retail keeps dst in ecx and size in edx (registers).
+// 0x446ed0
 // Copies src to dst (size bytes with the end).
 void StrCopy(char *dst, char *src, int size)
 {
     if (!dst || size < 1)
         return;
-    if (src) {
-        while (size > 1 && *src) {
-            *dst++ = *src++;
-            size--;
-        }
+    if (!src) {
+        *dst = 0;
+        return;
+    }
+    while (size > 1 && *src) {
+        *dst++ = *src++;
+        size--;
     }
     *dst = 0;
 }
