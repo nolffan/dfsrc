@@ -1109,7 +1109,7 @@ void PlaceMatrix2(MATRIX *m, PLACE *p)
 // length 1 (2.22).
 // near: in the third column retail squares m[10] (kept in a stack slot)
 // first; this squares m[2] first (the order of the source does not change
-// it).
+// it: five orders of the three squares and parentheses were tried).
 void OrthoMatrix(MATRIX *mat)
 {
     int *m = mat->m;

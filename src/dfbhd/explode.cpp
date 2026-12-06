@@ -1042,6 +1042,8 @@ void MoveDeathEffects(OBJECT *obj)
 // The splash where it enters the water uses p, which is never set (a
 // retail bug).
 // near: retail keeps the speed down (motion[2]) in edi from the start.
+// A local for it (read at the start, written back in the else) loads it
+// early, but into ecx, and the other registers change (26 blocks).
 void FallMove(OBJECT *obj, int event, int arg)
 {
     VECTOR p;
