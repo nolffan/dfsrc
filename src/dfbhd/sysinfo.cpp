@@ -110,8 +110,12 @@ inline void CacheDescriptors(CPUSYSINFO *info, unsigned int r)
 // version of Windows. A retail bug: for the size of the second cache of
 // an AMD processor, it compares the signature of cpuid 0x80000001 (not the
 // highest function of cpuid 0x80000000) with 6.
-// near: the stack slots of the registers of cpuid and the order of a few
-// stores.
+// near: the stack slots of the registers of cpuid (retail: a at -0x8, d
+// at -0x4; ours the other way) and the order of a few stores (amd3dnow
+// before simd; the store of n after the test). The order of the
+// declarations does not change the slots; a real store d = 0 at the start
+// gives d -0x4 (thus the slots follow the uses, not the declarations).
+// Tried also: simd after amd3dnow, if ((n = a & 0xff) > 0).
 void GetSysInfo(CPUSYSINFO *info)
 {
     unsigned int a;

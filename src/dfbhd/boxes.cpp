@@ -90,7 +90,10 @@ static inline void SetBoxCell(BOXCELL *cell, int bw, int bh, int x, int y, float
 // The centre part of the frame (column 1, row 1) becomes a texture of its
 // own. A retail bug: the texture of the tile is released only when the
 // frame texture is set (the test is of tex[0] two times).
-// near: retail stores mat[2] before the conversion of the height.
+// near: retail stores mat[2] before the store of the height for its
+// conversion (8(%ebp)). Tried: an int local for the height, the
+// conversion of the height in other places, width in the conversion,
+// mat[2] after width.
 void LoadBoxImage(BOXIMAGE *img, char *frame, char *tile, char *mono)
 {
     int width;

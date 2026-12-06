@@ -531,8 +531,11 @@ extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
 #endif
 
-// near: as FindPlaneTarget (the address of the priorities, the test of
-// the flags of the info).
+// near: only the stack slots of the locals (the instructions are
+// retail's): retail has passes, n, second, air and def at -0x4..-0x14 and
+// i at -0x28, ours a value of the score at -0x8 and i at -0x24. The
+// pointer prio and the int test of the flags give retail's instructions
+// (FindPlaneTarget in attach.cpp can take the same changes).
 // 0x451b70: the target of a ground vehicle: as FindPlaneTarget
 // (attach.cpp, 0x44de30), without the target of its leader.
 OBJECT *FindVehicleTarget(OBJECT *obj)
@@ -544,6 +547,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     int second;
     int air;
     char *def;
+    int *prio;
     int fov1, fov2;
     int k;
     int n;
@@ -567,6 +571,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     if (!ai)
         return 0;
     def = ai->def;
+    prio = (int *)(def + 0x28);
     if (!obj->side && !(OBJ_FIELD(obj->info, int, 0x34) & 0x200))
         return 0;
     if (g_9f3710)
@@ -574,7 +579,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     fov1 = (*(unsigned int *)(def + 0x48) | 0x1000000) >> 24;
     fov2 = (*(unsigned int *)(def + 0x40) | 0x1000000) >> 24;
     for (k = 0; k < 4; k++) {
-        switch (((int *)(def + 0x28))[k]) {
+        switch (prio[k]) {
         case 0:
             if (!*(int *)(def + 0x50))
                 continue;
