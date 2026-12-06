@@ -188,6 +188,14 @@ file.
   if/else (an inline call too). When retail has the code two times, put
   the statements in each branch, with the statement that follows them
   (`ServerInit`: `SetSendRate(host); host->unknownaee38 = 0;`).
+* A copy of a function at the end of its file (a test of source forms)
+  can get another order of its stores than the function in its place
+  (`credits.cpp` `PlayBink`, 0x4d6750: the stores of desc). Test the
+  last candidates in the place of the function.
+* `while (1)` and `for (;;)` can give different code: with `for (;;)`
+  VC6 put a copy of the loop head (two calls and a test) at the end of
+  the loop; with `while (1)` the loop jumps back to its head, as retail
+  (`PlayBink`).
 * Before you work a near function, compare it with the identical
   functions of the same file that do almost the same thing: their source
   form is often the answer (`farp.cpp` `FarpBays`, 0x447f20, has the form

@@ -141,8 +141,8 @@ void VideoFrame(void)
 
 // 0x4d6750: plays the Bink video path (the intro) on the whole screen,
 // until its last frame or a key Escape or Space.
-// near: ours puts a copy of the loop head at the end of the loop (retail
-// jumps back to it); the stores of desc are in a different order.
+// The loop is "while (1)" (a "for (;;)" makes a copy of the loop head
+// at its end). The clear depth is 32767/32768.
 void PlayBink(char *path)
 {
     D3DLOCKED_RECT lr;
@@ -154,7 +154,7 @@ void PlayBink(char *path)
     BinkSetSoundSystem(BinkOpenDirectSound, 0);
     if (!Ghw_BeginScene()) {
         Ghw_SetClearColor(0);
-        Ghw_SetClearZ(0.99999f);
+        Ghw_SetClearZ(0.99996948f);
         Ghw_Clear(0, 3);
         Ghw_EndScene();
         Ghw_Present();
@@ -167,19 +167,19 @@ void PlayBink(char *path)
     g_VideoState.open = 1;
     Ghw_SetE9eeb8((int)VideoDone, (int)VideoFrame);
     memset(&desc, 0, sizeof(desc));
-    desc.color[0] = 1;
+    desc.color[3] = 0;
     desc.color[1] = 2;
     desc.color[2] = 1;
-    desc.color[3] = 0;
-    desc.stage0.state[0] = 3;
-    desc.stage0.state[2] = 2;
-    desc.stage0.state[3] = 0;
     desc.stage0.state[4] = 2;
     desc.stage0.state[6] = 2;
     desc.stage0.state[7] = 0;
+    desc.stage0.state[0] = 3;
+    desc.stage0.state[2] = 2;
+    desc.stage0.state[3] = 0;
+    desc.color[0] = 1;
     g_VideoState.mat = Ghw_NewStageMaterial(0, &desc, 0x700000);
     Ghw_EndScene();
-    for (;;) {
+    while (1) {
         sys_Pump();
         Sleep(0);
         if (g_Sys.quit)
@@ -197,7 +197,7 @@ void PlayBink(char *path)
             }
             if (!Ghw_BeginScene()) {
                 Ghw_SetClearColor(0);
-                Ghw_SetClearZ(0.99999f);
+                Ghw_SetClearZ(0.99996948f);
                 Ghw_Clear(0, 3);
                 dev = Ghw_GetDevice();
                 Ghw_SelectMaterial(g_VideoState.mat, 0);
