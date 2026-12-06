@@ -1164,7 +1164,10 @@ void MoveHeliParts(OBJECT *obj)
 // 0x4380c0: moves *v by step to the value to and keeps it between min and
 // max. Returns -1 when it was kept, 1 when it reached to, else 0.
 // near: retail tests reached and returns 1 or 0 with branches; ours uses
-// setne.
+// setne. Retail also jumps back to the first "return -1". Tried (no
+// change): "if (reached) return 1; return 0;", a goto, "return clamped"
+// or "return reached" as the last return, "clamped = 1" in the min
+// branch, the -1 return last; "reached == 1" gives sete.
 int Approach(int *v, int to, int step, int max, int min)
 {
     int clamped = 0;
@@ -2437,6 +2440,8 @@ void ClearKills(OBJECT *obj)
 }
 
 // 0x43ad70: empties the bays.
+// near: retail puts the address in eax and the zero in ecx; ours the
+// reverse. A pointer local does not change it.
 void ClearBays(OBJECT *obj)
 {
     memset(HELIOF(obj)->bays, 0, HELI_BAYS);
@@ -2444,6 +2449,11 @@ void ClearBays(OBJECT *obj)
 
 // 0x43ad90: the first empty bay (-1: none). The second search is the
 // same as the first.
+// near: retail reads the flags with movsx and does the and/or/shr on 32
+// bits; ours reads one zero-extended byte. Tried: the cast after the
+// and, an int expression (gives byte operations and sar), a local int
+// (no change), a volatile char read in a local (movsx, but other
+// registers), two statements.
 int FreeBay(OBJECT *obj)
 {
     unsigned int n;
@@ -2468,6 +2478,8 @@ void ClearBay(OBJECT *obj, int bay)
 }
 
 // 0x43ae00: the last bay that holds a weapon (-1: none).
+// near: as FreeBay, retail reads the flags with movsx; ours reads a
+// zero-extended byte.
 int FindBayWeapon(OBJECT *obj, unsigned int weapon)
 {
     int i;
