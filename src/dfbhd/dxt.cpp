@@ -458,7 +458,9 @@ void SetImageInfo(IMAGEFILE *img, char *path)
 // colours after the pixels). 1: there is no file; 2: no memory; 3: not
 // 8 bits. near: retail keeps pic in edi and the zero in esi (thus it loads
 // pic again after the memset, and g gets a slot of its own); ours the
-// reverse.
+// reverse. Tried: a zero initialiser on each of the locals (no change).
+// The fill is possibly a loop, as in LoadPicture (0x4ed1c0); with the
+// registers wrong, the loop is 3 bytes longer than the memset here.
 int LoadPcxPicture(PICTURE *pic, char *name)
 {
     unsigned char g;
@@ -605,7 +607,9 @@ struct TGAHEAD {
 // there is no file; 2: no memory. near: retail adds the palette to the
 // pixels as (n + p) + 2 * n, ours as (p + 2 * n) + n. Tried: n * 2 + n,
 // (n << 1) + n, 3 * n, n in a local, &src[...], the sum from buf,
-// src + n + n * 2, n + src + n * 2, (int) and (unsigned) casts of n.
+// src + n + n * 2, n + src + n * 2, (int) and (unsigned) casts of n, a
+// pointer to a structure of 3 bytes plus n, two or three statements
+// (idx = src; idx += n; idx += n * 2).
 int LoadTGA(IMAGEFILE *img, char *name)
 {
     TGAHEAD head;
@@ -775,10 +779,7 @@ int LoadTGA(IMAGEFILE *img, char *name)
 
 // 0x4ed1c0: a .pcx file of 8-bit pixels (with its palette) or of three
 // planes, as 32-bit pixels. 1: there is no file; 2: no memory; 3: not 8
-// bits. near: retail loads the byte of the memset with `mov al` (ours
-// extends it). Tried: unsigned char v, (unsigned char)v, v & 0xff (all
-// give a dword load and an and); *(int *)&v gives mov al, but moves v
-// out of its byte slot at -5.
+// bits.
 int LoadPicture(IMAGEFILE *img, char *name)
 {
     unsigned char c;
@@ -826,7 +827,14 @@ int LoadPicture(IMAGEFILE *img, char *name)
                     file_ReadEx(&v, 1);
                     n = c;
                     if (n > 0) {
-                        memset(line + x, v, n);
+                        // VC6 makes an inline memset from this loop, with
+                        // retail's byte load of the value.
+                        unsigned char *d = line + x;
+                        char t = v;
+                        int k;
+
+                        for (k = n; k; k--)
+                            *d++ = t;
                         x += n;
                     }
                 } else {

@@ -388,6 +388,84 @@ file.
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
 
+* Retail keeps the address of an element of a global array in a register
+  (`lea reg,[array+idx*4]`, then `[reg]`) when the source writes the
+  element through the array first, then takes a pointer to it, and then
+  puts another value into the index variable:
+  `g_PlayerState.ammo[cls] = n; a = &g_PlayerState.ammo[cls]; cls =
+  g_MaxAmmo[cls]; if (n > cls) *a = cls; return *a;` (`weapon.cpp`
+  `SetAmmo` 0x4cd7e0; `AddAmmo` 0x4cd6e0 with `+= n` and `if (*a > cls)`).
+  The pointer alone (`a = &...; *a = n;`) is folded into each operand.
+  The new value in the index variable alone gives `lea reg,[idx*4]` (VC6
+  keeps `idx * 4`, not the address). The same idea for a field of a
+  structure: `n = &p->slots[i]; slot = *n; if (slot) *n = slot - 1;` with
+  `slot` a variable that had another value before (`UseRound` 0x4cd590).
+* Retail saves a register (`push esi`) after the first tests and their
+  early returns (the returns before it have `pop ebp; ret` only) when the
+  code after the tests is an inline function: `if (!obj) return 0;
+  return ObjAmmoCount(cls, obj);` (`weapon.cpp` `AmmoCount` 0x4cd480).
+  The register of a parameter of the outer function is saved at the
+  entry; the copy of the parameter that the inline function makes is a
+  new variable, and VC6 saves its register where that variable starts.
+  This is the "shrink-wrapping" of `ParseItemHealth` (0x466a50) and
+  `GRMMESH::ParseLine`. The reverse case (ours saves the registers after
+  the test, retail at the entry: `dbf.cpp` `SetGameMenu` 0x4bf120) is
+  open: an inline function for the body does not change it.
+* A `volatile` read of a global in a test (`if (!*(volatile int
+  *)&g_9f2194)`) compares the global in memory with the zero register
+  (`cmp %edx,g`). Without it VC6 loads the global into a register first
+  (`dbf.cpp` `PlayDialog` 0x4bda00). This is one of the "zero register"
+  differences of wave 1; it does not explain a compare of a call result
+  with the zero register (`sndbank.c` `PlayMusic` 0x560d70).
+* Two updates of fields of one object, one after the other
+  (`obj->motion[4] -= 0x100000; h->flags &= ~0x10;`), give two loads, the
+  two operations, then two stores. When retail has `addl $k,mem` and
+  `andl $k,mem`, the first update is done through a pointer local to the
+  field: `int *m = &obj->motion[4]; *m -= 0x100000;`
+  (`helicopter.cpp` `MoveHeliParts` 0x437d30).
+* A pointer local to a field that is set before the first test
+  (`int *t = &obj->unknown18c; if (g_Replay && obj->rank) { if (*t > 0)
+  ...`) makes VC6 load the object into its register before the jump of
+  that test; the operands stay `0x18c(%esi)` (`powerup.cpp`
+  `PowerupUpdate` 0x48b580).
+* The inline `memset` puts the zero in eax and the address in ecx. When
+  retail has the address in eax and the zero in ecx, the function
+  returns the result of `memset`: `char *b = h->bays; return (char
+  *)memset(b, 0, 14);` (`helicopter.cpp` `ClearBays` 0x43ad70).
+* VC6 changes a loop that fills bytes (`for (k = n; k; k--) *d++ = t;`,
+  t a `char` local) into the code of the inline `memset` (`mov %al,%bl;
+  mov %bl,%bh; ... rep stos`). The value is then loaded with `mov
+  mem,%al`; `memset(d, v, n)` with a `char` v loads it with `movsbl`
+  (`dxt.cpp` `LoadPicture` 0x4ed1c0). `while (k--)` gives `lea
+  (%esi),%ecx` for the count, `for (k = n; k; k--)` gives `mov
+  %esi,%ecx`. The value must be a local whose address is not taken (copy
+  it: `char t = v;`), or the loop stays a loop.
+* Three branches that end at one statement (`if (a) { n = ...; } else
+  if (b) { n = ...; } else if (c) { n = ...; } else return -1; pos = n;
+  return n;`) give a copy of that statement and of the return in the
+  first branches, and no merged tails. A `return pos = n;` in each
+  branch lets VC6 merge the tails of two branches (`databuf.cpp`
+  `CDataBuf::Seek` 0x446960).
+* The arguments of a call read into locals, in the order of retail's
+  loads (`y = obj->pos.y; x = obj->pos.x + 0x200000; t = f(x, y);`),
+  give retail's registers and the pushes after the arithmetic
+  (`attach.cpp` `GroundAround` 0x44d2b0). `a > b ? a : b` and `b < a ?
+  a : b` give the compare with the operands in the other order.
+* `if (!clamped) { if (reached) return 1; return 0; } return -1;` gives
+  a branch back to an earlier `return -1` (`jne` to its `or
+  $-1,%eax`), as retail's `Approach` (0x4380c0) has; `if (clamped)
+  return -1;` first gives a second copy of the return. The `setne` of
+  the last test stays (open; not from the flags /G5, /GB, /O1, /Ox).
+* Open, with what was tried (wave 2): retail's `movsbl` of the low byte
+  of an int field before `and $0x40` (`helicopter.cpp` `FreeBay`
+  0x43ad90, `FindBayWeapon`): VC6 makes a zero-extended byte load from
+  each form of the cast. A dead use of the value (`int f = (char)flags;
+  { int t = 0; if (t) Trace(f); }`) gives the `movsbl`, but in eax with
+  a copy. The lea of `&list->name` next to the test of `list->name`
+  (`gameloop.cpp` `FindNameId` 0x4bd0d0): the comma form, a `for` with
+  the pointer as its variable and the test `*(int *)p` all give a
+  second load from `4(%esi)` and no lea.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
