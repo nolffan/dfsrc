@@ -77,34 +77,29 @@ void CDataBuf::Truncate(int n)
         pos = n;
 }
 
-// 0x446960: near: retail loads the field first and adds the offset (the
-// operands of 2 adds). A local (n = pos; n += offset) gives that order in
-// one branch, but when both branches use it, VC6 merges their tails (65
-// bytes). Tried for the second add: offset = len + offset, a cast, a
-// second local (also with another name), a ternary, a switch, a dead
-// use of the local (before the clamp, after it, after the store). Moves the position (whence 0: from
-// the start, 1: from the position, 2: from the end).
+// 0x446960: moves the position (whence 0: from the start, 1: from the
+// position, 2: from the end). The three branches end at one store of the
+// position: VC6 copies that store and the return into the first two.
 int CDataBuf::Seek(int whence, int offset)
 {
+    int n;
+
     if (whence == 0) {
-        if (offset < 0)
-            offset = 0;
-        return pos = offset;
-    }
-    if (whence == 1) {
-        int n = pos;
-        n += offset;
+        n = offset;
         if (n < 0)
             n = 0;
-        return pos = n;
-    }
-    if (whence == 2) {
-        offset += len;
-        if (offset < 0)
-            offset = 0;
-        return pos = offset;
-    }
-    return -1;
+    } else if (whence == 1) {
+        n = pos + offset;
+        if (n < 0)
+            n = 0;
+    } else if (whence == 2) {
+        n = len + offset;
+        if (n < 0)
+            n = 0;
+    } else
+        return -1;
+    pos = n;
+    return n;
 }
 
 // 0x4469b0: changes the size of the block (the new bytes are zero).

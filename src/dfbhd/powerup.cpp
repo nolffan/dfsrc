@@ -180,20 +180,19 @@ void PowerupPickup(OBJECT *taker, OBJECT *obj)
 
 // 0x48b580: the update of a powerup (OBJDEF+0x12c): in a network game
 // it comes back after its time.
-// near: retail loads obj (esi) before the jump of the test of g_Replay.
-// The volatile store of -1 puts the load of the action after it, as
-// retail. Tried without result: early returns, nested ifs, a copy of obj.
-// Tried in the m7 round, without result: a dead use of obj before and
-// after the test.
+// The pointer to the timer, set before the test of g_Replay, makes VC6
+// load obj (esi) before the jump of that test, as retail. The volatile
+// store of -1 puts the load of the action after it.
 void PowerupUpdate(OBJECT *obj)
 {
     ACTION *a;
+    int *t = &obj->unknown18c;
 
     if (g_Replay && obj->rank) {
-        if (obj->unknown18c > 0)
-            obj->unknown18c--;
-        else if (obj->unknown18c == 0) {
-            FIELD(obj, 0x18c, volatile int) = -1;
+        if (*t > 0)
+            (*t)--;
+        else if (*t == 0) {
+            *(volatile int *)t = -1;
             a = (ACTION *)obj->turning;
             if (a) {
                 ((POWERUPFN)a->handler)(a, obj, obj);

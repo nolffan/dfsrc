@@ -513,11 +513,6 @@ void DialogText(char *text)
 
 // 0x4bd620: loads the sound banks and the dialog file of a mission and
 // finds the sounds of the table.
-// near: retail computes the address of name (lea edx) before the choice
-// of the source of the strcpy; ours after it. Tried: the condition the
-// other way, *g_DialogName, != 0, a local for the source (?: and if).
-// Tried in the m7 round, without result: a local pointer to name,
-// &name[0].
 void LoadMissionSounds(char *bank, char *bank2)
 {
     char name[80];
@@ -532,7 +527,10 @@ void LoadMissionSounds(char *bank, char *bank2)
         g_HaveBank2 = 0;
     for (i = 0; i < 6; i++)
         SetChannel(i + 4, 1);
-    strcpy(name, g_DialogName[0] ? g_DialogName : g_9f1f62);
+    if (g_DialogName[0])
+        strcpy(name, g_DialogName);
+    else
+        strcpy(name, g_9f1f62);
     SetExtension(name, "dbf");
     if (file_ExistsEx(name)) {
         LoadDialogs(name);
@@ -681,8 +679,14 @@ static void StopDialogSound(int sound, int channel)
 // channel gets the new position, else a free channel gets them. Without a
 // volume (or with the flag unknown1c 0) it stops the sound on the channel.
 // Retail bug: c and found are not set again for each part (RETAIL_BUGS.md).
-// near: retail compares g_9f2194 with the zero register of found; ours
-// loads it into a register first (2 bytes longer).
+// The volatile read of g_9f2194 gives retail's compare of the global with
+// the zero register. The search of a free channel sets c before i.
+// near: same size; the first instructions have another order. Retail
+// loads data and channel one after the other into ecx (load, store, load,
+// store), compares g_9f2194, then sets c and found before the branch.
+// Ours loads them into eax and ecx, stores all the locals, then compares.
+// Tried: all 24 orders of the four declarations, c and found assigned
+// after the test (they go after the branch), found only before the test.
 void PlayDialog(DLGSOUND *s)
 {
     SOUNDDATA *data = (SOUNDDATA *)s->sound;
@@ -692,7 +696,7 @@ void PlayDialog(DLGSOUND *s)
     unsigned int part;
     int i;
 
-    if (!g_9f2194)
+    if (!*(volatile int *)&g_9f2194)
         return;
     if ((s->unknown1c == 0) | (s->volume == 0)) {
         StopDialogSound(s->unknown00, channel);
@@ -705,7 +709,7 @@ void PlayDialog(DLGSOUND *s)
                 break;
             }
         if (!found) {
-            for (i = 0, c = g_DialogChannels; i < 511; i++, c++)
+            for (c = g_DialogChannels, i = 0; i < 511; i++, c++)
                 if (!c->sound) {
                     c->data = data;
                     c->part = part;

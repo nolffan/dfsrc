@@ -2235,7 +2235,10 @@ done:
 // what is below the object (to 10 units down), one time.
 // Tried in the m7 round, without result: struct copies of pos, to = from,
 // the stores of to before from, a pointer to pos, to.z -= 0xa0000, a dead
-// use of the values.
+// use of the values. Tried in wave 2: locals x, z, y in retail's load
+// order (the loads are then retail's) with `tz = z; tz -= 0xa0000` or
+// `to.z = z; to.z -= 0xa0000` before `from.z = z`: VC6 stores z first
+// and subtracts in place (add or lea), it makes no copy.
 void GenericInit(OBJECT *obj)
 {
     VECTOR from, to;
