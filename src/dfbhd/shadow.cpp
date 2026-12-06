@@ -1086,7 +1086,11 @@ struct SHADOWZERO {
     ~SHADOWZERO() {}
 };
 
-// 0x535c20 (near: retail does not rotate the two loops of the search):
+// near (1084/1096 bytes): retail does not copy the test of the two loops
+// of the search to their ends (it jumps back to the test). The for (;;),
+// a goto loop, a do-while on the light and a while on the count all give
+// the copy here. The rest is scheduling of the float stores.
+// 0x535c20:
 // the next shadow of the list of FindLitShadows that has a light
 // (lit) or that has none: its object in *obj, its target as the texture
 // of stage 8, and its light (half grey, negative) as the light 4 and the
@@ -1328,8 +1332,7 @@ extern VIEWPORT g_Viewport;                                  // 0x9f72c0 (gamelo
 #define CAMFOV (*(int *)(g_Camera + 0x3c))                   // 0x71596c
 #define CAMMATRIX (*(D3DXMATRIX *)(g_Camera + 0xfc))         // 0x715a2c
 
-// 0x5361b0 (near: retail pushes the saved registers after the zoom):
-// the view from place (with the zoom and the sway of the
+// 0x5361b0: the view from place (with the zoom and the sway of the
 // player) drawn into the second target (g_ShadowTarget2): the terrain,
 // the models, the shadows, the world and the sights of the weapon.
 void DrawViewTarget2(PLACE *place)
@@ -1355,9 +1358,9 @@ void DrawViewTarget2(PLACE *place)
         view.place.angle.x += g_PlayerState.swayx;
         view.place.angle.y += g_PlayerState.swayy;
     }
-    view.width = view.height = g_ShadowTarget2W;
-    view.left = view.top = 0;
-    view.right = view.bottom = g_ShadowTarget2W - 1;
+    view.height = view.width = g_ShadowTarget2W;
+    view.top = view.left = 0;
+    view.bottom = view.right = g_ShadowTarget2W - 1;
     view.fov = (int)fov;
     SetCamera(g_Camera, &view);
     tv.matrix = CAMMATRIX;
@@ -1380,9 +1383,9 @@ void DrawViewTarget2(PLACE *place)
     }
     TerrainFn53f720(&tv);
     color = g_Sky.fades[4].cur;
-    Ghw_SetClearColor(color);
-    Ghw_SetClearZ(0.99997f);
-    GTarget_Select(g_ShadowTarget2, color, 0.99997f);
+    Ghw_SetClearColor(GColor(color));
+    Ghw_SetClearZ(0.99996948f);
+    GTarget_Select(g_ShadowTarget2, color, 0.99996948f);
     Ghw_BeginScene();
     SetViewport3D(CAMX0, CAMY0, CAMX1 - CAMX0 + 1, CAMY1 - CAMY0 + 1);
     SetViewMatrixAt(&CAMMATRIX, (float)CAMFOV * (1.0f / 65536.0f), 1.0f, 0.75f);

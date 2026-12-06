@@ -15,7 +15,10 @@
 CFGFILE g_Config;                       /* at 0xf65600, the default file */
 int g_CfgSorted;                        /* at 0xf6566c, the labels are sorted */
 
-/* near: retail reloads the character of the first loop from memory. */
+/* near (287/287 bytes): retail reads the character again for isdigit (in
+ * the two arms of the macro), before the push of _DIGIT. The volatile
+ * read gives the loads, but after the push (one instruction order). The
+ * order of the cases is retail's. */
 /* 0x565200: 0 if s is not a number, 1 if it is an integer, 2 if it is a
  * real number. */
 int cfg_IsNumber(char *s)
@@ -25,11 +28,12 @@ int cfg_IsNumber(char *s)
 
     if (!s)
         return 0;
-    while (*s && !isdigit(*s)) {
+    while (*s && !isdigit(*(volatile char *)s)) {
         switch (*s) {
-        case ' ':
+        case '.':
             if (dot)
                 return 0;
+            dot = 1;
             break;
         case '+':
         case '-':
@@ -37,10 +41,9 @@ int cfg_IsNumber(char *s)
                 return 0;
             sign = 1;
             break;
-        case '.':
+        case ' ':
             if (dot)
                 return 0;
-            dot = 1;
             break;
         default:
             return 0;
