@@ -155,7 +155,12 @@ GTexture *LoadBrightTexture(char *name, int c, unsigned flags)
 // 0x4fa360: the texture of the file in the colour c ("%s:%c", c + '1'),
 // from the cache or loaded (.TGA, .MDT or .PCX; the PCX pixels become the
 // alpha of white), with a sum of its bytes in m_24. near: retail keeps
-// the sum in esi and counts in eax (ours: the sum in edx, the count in esi).
+// the sum in esi and counts in eax (ours: the sum in edx, the count in esi),
+// and loads height before width for the count. Tried: ByteSum (as
+// LoadTexture), the product in other orders, the order of n, p and sum,
+// the declarations, "sum + *p", a dead use of p, the count in n,
+// "(unsigned)(p += 2) - 2", a while loop. "p += 2; sum += p[-2];" gives
+// retail's registers but a bias of +2 on the pointer.
 GTexture *LoadColorTexture(char *name, int c, unsigned flags)
 {
     char key[0x100];
