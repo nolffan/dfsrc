@@ -833,6 +833,7 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
 // near: retail loads the item id of def after the stack fix of the call
 // of WeaponDefIndex (scheduling). Tried: SendShot with short a and b (3
 // bytes more), w->def->itemid, (unsigned)def->itemid, a cast of SendShot.
+// A volatile read of itemid gives the order, but loads it into ecx.
 int DropWeapon(OBJECT *obj)
 {
     WEAPON *w;

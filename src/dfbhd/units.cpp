@@ -1445,6 +1445,12 @@ check:
 
 // Sends a text (message 0xf, kind 8) to the team (in the states 8, 9),
 // through a text buffer.
+// Note for the nears ListUnits, UnitJoin, UnitInvite, UnitDisband (retail
+// loads b.start before b.cur in these inlines): `start = *(char *volatile
+// *)&b.start; len = b.cur - start;` gives retail's order of the loads, and
+// `-(*(char *volatile *)&b.start - b.cur)` too, but both change the
+// registers (ListUnits, UnitJoin) and none makes a function identical.
+// Ten plain forms of the subtraction all give mov cur; sub start.
 static inline void SendUnitText(int team, char *text)
 {
     TEXTBUF b;
