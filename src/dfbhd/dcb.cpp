@@ -801,6 +801,10 @@ void MsgHit(int from, char *msg)
 }
 
 // 0x41b580: a sound at a place.
+// near: the schedule of the reads (retail stores pos.x after the second add
+// and pushes esi later). Tried: all 81 forms of the four reads (MSGREAD,
+// with volatile, MSGREADU), reads into locals first, MSGTRACE after each
+// read.
 void MsgSound(int from, char *msg)
 {
     char *p;

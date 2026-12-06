@@ -942,9 +942,10 @@ int FarpDistance(OBJECT *obj)
     return 0x7fffffff;
 }
 
-// 0x448cf0: near: retail loads pos->y first (the order of the first
-// loads). The nearest FARP to pos (not the FARP of the player); pos
+// 0x448cf0: the nearest FARP to pos (not the FARP of the player); pos
 // becomes its place. 0 if there is none.
+// near: retail loads pos->y first (the order of the first loads). Tried: the
+// orders of the three loads and of *found = 0, a VECTOR copy of pos.
 int FarpCheck(VECTOR *pos, OBJECT **found)
 {
     int i;

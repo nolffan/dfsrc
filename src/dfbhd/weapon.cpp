@@ -673,8 +673,12 @@ int WeaponRounds(WEAPONDEF *def, int mode)
 
 // 0x4c95c0: the shot of obj from pl with the ammunition ammo: its sound,
 // its effect (in the direction of pl) and the shake of the camera.
-// near: retail keeps cy in the home slot of pl and cp in a frame slot (the
-// order of the declarations does not change it).
+// near: the stack slots of the sines and cosines. Retail: cy in the home
+// slot of pl, sp in that of ammo, sy at -8, cp at -4. With cy and sy at
+// function scope and sp and cp in a block the frame slots are those of
+// retail but sy (not cy) takes the home slot of pl. Tried: the order of
+// the declarations and all the splits of the four locals between the
+// function and an inner block.
 void ShotEffects(PLACE *pl, OBJECT *obj, int ammo)
 {
     EFFECTPARAMS params;
@@ -914,7 +918,8 @@ int RecoilAction(ACTION *action, WEAPON *w, OBJECT *obj, VECTOR *pos)
 
 // 0x4c9d70: the action of the mode reload: at its start it sends the
 // reload of w (its place in the slots); at its end it changes to idle.
-// near: retail adds slot * 25 to index (ours: index to slot * 25).
+// near: retail adds slot * 25 to index (ours: index to slot * 25). Tried:
+// index + slot * 25, a def local, slot * 5 * 5, index in a local.
 int ReloadAction(ACTION *action, WEAPON *w, OBJECT *owner, VECTOR *pos)
 {
     OBJECT *o;

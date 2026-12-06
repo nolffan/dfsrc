@@ -1088,7 +1088,8 @@ void FindNearObjects(OBJECT *obj)
 // the other side takes it; 0xfff: any side takes it); a base (0x1002,
 // 0x1004, 0x1007, 0x1006 for the sides 1..4) where it brings the flag
 // that it carries.
-// near: retail keeps obj in esi and item in edi (registers).
+// near: retail keeps obj in esi and item in edi (registers). Tried: the
+// first test as four ifs, the tests written with == 0.
 void FlagTouch(OBJECT *obj, OBJECT *item)
 {
     int f;
@@ -6431,7 +6432,10 @@ int GroundTilt(OBJECT *obj, int *pitch, int *roll, int all)
 // 0x4801f0: the place (pos) and the yaw of the user point name of the
 // model of obj (OBJECT+0x2c with the flag 8, else OBJECT+0x28); without
 // it, the place of obj and 0.
-// near: m and pt are in the other registers (edi/esi).
+// near: m and pt are in the other registers (retail: m, fn and mats in edi,
+// pt in esi). Tried: no fn local, the order of the declarations,
+// register, the forms of the loop (index, pt++ in the body, both in the
+// for).
 int UserPointPlace(OBJECT *obj, char *name, VECTOR *pos, int *yaw)
 {
     MODEL *m;
@@ -6505,7 +6509,10 @@ void UpdateObjectsLate(void)
 }
 
 // 0x480410: the place and the target of obj (OBJINFO+0x5c).
-// near: registers (eax and ecx exchanged in the last store).
+// near: registers. Retail loads target into ecx and the chain obj->info->
+// target into eax for the last store; ours the other way round. Tried: an
+// OBJINFO local, a local for the target, nested ifs, an early return for
+// info, memcpy for the place, target != 0, target[0].
 MATRIX *TargetPlace(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
 {
     if (!obj)

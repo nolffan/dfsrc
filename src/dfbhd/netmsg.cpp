@@ -998,6 +998,8 @@ int UnpackInt(short v)
 
 // 0x432ab0: lists the sequence numbers of the files that did not come
 // (after the last one that the connection took). Returns the count.
+// near: ids and left are in the other registers (retail: ids in eax, left in
+// ebx). Tried: the order of the first statements, *ids = seq; ids++.
 int ListMissing(int *ids, int max, CNetClient *net, CFileList *files, int all)
 {
     int seq, n, left, last;

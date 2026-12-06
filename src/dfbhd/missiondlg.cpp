@@ -301,10 +301,13 @@ void PlayDialogPart(DLGENTRY *e, int part, int *time);       // 0x442d00
 void Report(char *text, int color, int time);                // 0x462eb0
 }
 
-// 0x442d00: near: one `lea` has its base and index registers swapped (the
-// end of the name). Says a part of a dialog: its sound (time: its length) and its
+// 0x442d00: says a part of a dialog: its sound (time: its length) and its
 // text (the "Mission Dialog" texts by the name of the part, else by the
 // number after its last '_').
+// near: one lea has its base and index registers swapped (the end of the
+// name: retail lea -1(s, len), ours lea -1(len, s)). Tried: strlen(s) + s,
+// &s[strlen(s) - 1], s + (strlen(s) - 1), s - 1 + strlen(s), a len local,
+// p--, p += strlen(p), (int) casts. SayDialog has the same difference.
 void PlayDialogPart(DLGENTRY *e, int part, int *time)
 {
     char buf[0x100];
