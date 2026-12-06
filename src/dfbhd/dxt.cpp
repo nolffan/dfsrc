@@ -604,7 +604,8 @@ struct TGAHEAD {
 // of the picture is the file name without its path and extension. 1:
 // there is no file; 2: no memory. near: retail adds the palette to the
 // pixels as (n + p) + 2 * n, ours as (p + 2 * n) + n. Tried: n * 2 + n,
-// (n << 1) + n, 3 * n, n in a local, &src[...], the sum from buf.
+// (n << 1) + n, 3 * n, n in a local, &src[...], the sum from buf,
+// src + n + n * 2, n + src + n * 2, (int) and (unsigned) casts of n.
 int LoadTGA(IMAGEFILE *img, char *name)
 {
     TGAHEAD head;
@@ -775,7 +776,9 @@ int LoadTGA(IMAGEFILE *img, char *name)
 // 0x4ed1c0: a .pcx file of 8-bit pixels (with its palette) or of three
 // planes, as 32-bit pixels. 1: there is no file; 2: no memory; 3: not 8
 // bits. near: retail loads the byte of the memset with `mov al` (ours
-// extends it).
+// extends it). Tried: unsigned char v, (unsigned char)v, v & 0xff (all
+// give a dword load and an and); *(int *)&v gives mov al, but moves v
+// out of its byte slot at -5.
 int LoadPicture(IMAGEFILE *img, char *name)
 {
     unsigned char c;

@@ -420,7 +420,7 @@ void ServerDoorState(OBJECT *obj, int n)
     if (!obj)
         return;
     if (n <= obj->def->numdoors)
-        state = g_Doors[obj->firstdoor + n].state;
+        state = g_Doors[obj->firstdoor + n - 1].state;
     else
         state = 0;
     g_SendFlags = SEND_STATE89 | SEND_NOTBOT;
@@ -755,6 +755,11 @@ extern int g_9ed5e8;                                         // 0x9ed5e8
 
 // 0x4b1690: the player pl changes to the state s (-1..9); it adds the
 // time in the last state.
+// near: retail uses direct jump tables (state 0..9, s -1..9) and ends the
+// second switch with two nops (the default at the first, the end of the
+// switch at the second); ours uses a byte index table for the first
+// switch and drops the empty cases of the second. Tried: default: break;
+// no case 1, 2 in the first switch; no empty cases in the second.
 void SetPlayerState(SVRPLAYER *pl, int s)
 {
     if (!pl || s < -1 || s > 9 || s == pl->state)
@@ -1440,6 +1445,12 @@ check:
 
 // Sends a text (message 0xf, kind 8) to the team (in the states 8, 9),
 // through a text buffer.
+// Note for the nears ListUnits, UnitJoin, UnitInvite, UnitDisband (retail
+// loads b.start before b.cur in these inlines): `start = *(char *volatile
+// *)&b.start; len = b.cur - start;` gives retail's order of the loads, and
+// `-(*(char *volatile *)&b.start - b.cur)` too, but both change the
+// registers (ListUnits, UnitJoin) and none makes a function identical.
+// Ten plain forms of the subtraction all give mov cur; sub start.
 static inline void SendUnitText(int team, char *text)
 {
     TEXTBUF b;

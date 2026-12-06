@@ -2017,31 +2017,22 @@ int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
 
 // 0x4753a0: the plane (four ints) of the static object (category 5) that
 // pos hits, and its number.
-// near: our compiler keeps the zero in ebx for the test of the count
-// (retail: ecx for the stores, test for the count).
 void FindStaticHit(VECTOR *pos, int *plane, int *hit)
 {
     int i;
     OBJECT *o;
-    int dist;
-    STATICRAY r;
+    PLANERAY r;
 
     r.pos = *pos;
-    g_HitPlane[0] = 0;
-    g_HitPlane[1] = 0;
-    g_HitPlane[2] = 0;
-    dist = 0x8000;
-    g_HitPlane[3] = 0;
+    r.dist = 0x8000;
+    memset(g_HitPlane, 0, sizeof(g_HitPlane));
     g_HitObject = 0;
     g_HitUnknown961640 = 0;
     o = g_Objects2;
     for (i = 0; i < g_NumObjects2; i++, o++)
         if (o->def && o->def->category == 5)
-            StaticPartsHit((VECTOR4 *)&r, &dist, 1, o);
-    plane[0] = g_HitPlane[0];
-    plane[1] = g_HitPlane[1];
-    plane[2] = g_HitPlane[2];
-    plane[3] = g_HitPlane[3];
+            StaticPartsHit((VECTOR4 *)&r, &r.dist, 1, o);
+    memcpy(plane, g_HitPlane, sizeof(g_HitPlane));
     *hit = g_HitObject;
 }
 
@@ -6902,23 +6893,24 @@ void PlayerInit(OBJECT *obj, int event, int arg)
 #pragma auto_inline(off)
 // 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
 // up and down; it stays on what is under it.
-// near: our compiler joins the first add and the sub of pos.z (retail
-// stores the add, then subtracts in memory).
+// The pointer z keeps retail's store of the add and the sub in memory
+// (with obj->pos.z VC6 joins them).
 void AnimMove(OBJECT *obj)
 {
     int h;
     int step[5];
+    int *z = &obj->pos.z;
 
     if (obj->info && FIELD(obj, 0x27c, int)) {
         AnimStep(step, FIELD(obj, 0x27c, int), obj);
-        obj->pos.z += step[2];
+        *z += step[2];
         FIELD(obj, 0x217, char) = 0;
-        obj->pos.z -= step[3];
+        *z -= step[3];
         h = MoveSoldier(obj, step[3], step[4]);
-        obj->pos.z += step[3];
+        *z += step[3];
         FIELD(obj, 0x217, char) = 0;
         if (h < 0x10000)
-            obj->pos.z -= h;
+            *z -= h;
     }
 }
 #pragma auto_inline(on)

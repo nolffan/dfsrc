@@ -306,7 +306,14 @@ void DrawSun(void)
 // 0x50edd0: where the line from the eye to the sun meets the water, depth
 // under it.
 // near: retail computes the three ends before the test and subtracts the
-// eye again; our compilers fold (d << 11) + eye - eye.
+// eye again; our compilers fold (d << 11) + eye - eye. A dead use of x, y
+// and z after their computation (`{ int t = 0; if (t) SunTrace(x, y, z);
+// }`, SunTrace not defined) and the test written as `if (h < water) {
+// ...; return 1; } return 0;` give 185 of 189 bytes, but then `make
+// progress` finds the cinema.cpp and render.cpp nears at 0x4f0d70 and
+// 0x521620 nowhere (unwritten 1 -> 2), thus it is not kept. Left: retail
+// keeps the three results in ebx, edi, esi and stores them after the last
+// ftol.
 int SunOnWater(int depth, VECTOR *out)
 {
     VECTOR d, eye;

@@ -125,6 +125,8 @@ inline char *AnimKey(ANIM *a, float t)
 // Tried: a ternary, if/else, "!= NULL", a block pointer, explicit zero
 // stores, braces, a return.
 // 0x4170f0
+// near: retail stores DefaultBoneFn after the pop of esi; ours before it.
+// Tried (no change): if/else, fn != 0, a cast, a dead use of fn.
 void InitBones(int n, int rate, BONEFN fn)
 {
     memset(&g_Bones, 0, sizeof(g_Bones));

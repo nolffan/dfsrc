@@ -159,7 +159,9 @@ extern NOTE g_Notes[16];                                     // 0x71e018
 extern int g_Bell0;                                          // 0xa02218
 extern int g_Bell1;                                          // 0xa0221c
 
-extern MARK g_Marks[64];                                     // 0x71e8d4
+// 0x71e8d4, in dcb.cpp's .bss after g_ClientLock2 (not defined yet).
+// Not ocean.cpp's g_Marks (0xd068f8).
+extern MARK g_ClientMarks[64];
 extern int g_OverlayMode;                                    // 0x7c6568
 extern int g_7c656c;                                         // 0x7c656c
 extern int g_7c6570;                                         // 0x7c6570
@@ -282,7 +284,7 @@ void InitClient(void)
     g_NetPlayerId = 0;
     for (i = 0; i < 16; i++)
         g_Notes[i].used = 0;
-    memset(g_Marks, 0, sizeof(g_Marks));
+    memset(g_ClientMarks, 0, sizeof(g_ClientMarks));
     g_ClientLock1.Init(0x400, "ClientGameOverStats");
 }
 
@@ -728,14 +730,16 @@ void SendLoadout(char id, char *list)
 
 // 0x426490
 // near: retail loads the mark byte with xor %ecx,%ecx; mov ...,%cl; mov
-// %ecx,%eax (8 forms of the bit read give mov ...,%al).
+// %ecx,%eax (8 forms of the bit read give mov ...,%al). Also tried: a MARK
+// pointer, an int or unsigned local, an inline helper, ?:, a volatile
+// read, a positive if. Only a signed % 2 gives the xor form.
 int IsMarked2(OBJECT *obj)
 {
     if (!obj)
         return 0;
     if (!(obj->flags & 1))
         return 0;
-    return g_Marks[OBJF(obj, char, 0x124)].marked2;
+    return g_ClientMarks[OBJF(obj, char, 0x124)].marked2;
 }
 
 // 0x4264c0
@@ -746,19 +750,21 @@ int IsMarked1(OBJECT *obj)
         return 0;
     if (!(obj->flags & 1))
         return 0;
-    return g_Marks[OBJF(obj, char, 0x124)].marked;
+    return g_ClientMarks[OBJF(obj, char, 0x124)].marked;
 }
 
 // 0x4264f0
 void ClearMark(OBJECT *obj)
 {
     if (obj && (obj->flags & 1))
-        *(unsigned char *)&g_Marks[OBJF(obj, char, 0x124)] = 0;
+        *(unsigned char *)&g_ClientMarks[OBJF(obj, char, 0x124)] = 0;
 }
 
 // 0x426510: asks the server to use the door door (1..) of obj.
 // near: retail loads the state of the door as a dword and stores it before
-// the index of the object.
+// the index of the object. Tried (no change): int locals for the state and
+// the index, the state written first, a DOOR pointer, a short pointer,
+// MSGTRACE after the state.
 void SendUseDoor(OBJECT *obj, int door)
 {
     int i;

@@ -79,7 +79,7 @@ struct SPLASHVERT {
 // converts the ring through the slot of r (-0xc), ours through that of
 // the point (-0x10). Function-scope locals, the order of the declarations,
 // n in the inner block, j and i for the loops and a float local for the
-// ring do not change it.
+// ring do not change it, nor other names of r, fv, fv1, a, ring and n.
 void CreateWakeBuffers(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();

@@ -40,11 +40,14 @@ void connect_Join(int addr, short port)
     connect_Begin();
 }
 
-// 0x5c0a70 (near: registers, size and r swap ebx and ebp; retail adds
-// -0x14): the answer of the server to the join request.
+// 0x5c0a70: the answer of the server to the join request.
+// near: registers: retail keeps size in ebx and r in ebp. The local n gives
+// retail's add of -0x14 (size -= 0x14 gives sub). Tried (no change): other
+// names of n, r and size; n in the block; the size test as its own if.
 void connect_HandleJoinReply(int addr, int port, NETJOINREPLY *r, int size)
 {
     void *p;
+    int n;
 
     if (size < sizeof(NETJOINREPLY) || r->size < sizeof(NETJOINREPLY)
         || r->type != 0x1021 || r->key != g_NetSock.sessionid)
@@ -54,13 +57,13 @@ void connect_HandleJoinReply(int addr, int port, NETJOINREPLY *r, int size)
             net_Free(g_ConnectData);
             g_ConnectData = 0;
         }
-        size -= sizeof(NETJOINREPLY);
+        n = size - sizeof(NETJOINREPLY);
         g_ConnectDataSize = 0;
-        if (size > 0) {
-            p = net_Alloc(size, 0, "connect_data_ptr");
+        if (n > 0) {
+            p = net_Alloc(n, 0, "connect_data_ptr");
             if (p) {
-                memcpy(p, r + 1, size);
-                g_ConnectDataSize = size;
+                memcpy(p, r + 1, n);
+                g_ConnectDataSize = n;
                 g_ConnectData = p;
             }
         }

@@ -35,4 +35,8 @@ done
 # the build's rules (dsp2mk.py writes them at a build): build/try.sh reads
 # its compile line from them, so it works before the worktree's first build
 [ -d "$REPO/.build" ] && cp -r "$REPO/.build" "$wt/.build"
+# ... and the scorer's extents (out/progress/functions.csv), which try.sh
+# and fndiff.py read, until the worktree's first make progress
+[ -f "$REPO/out/progress/functions.csv" ] && mkdir -p "$wt/out/progress" \
+  && cp "$REPO/out/progress/functions.csv" "$wt/out/progress/"
 echo "worktree.sh: $wt on branch wt/$name (from $base)"

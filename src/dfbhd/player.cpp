@@ -177,7 +177,7 @@ extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.
 // and the models of the weapons of the slots.
 // near: two registers swap in the copy of the saved weapons (ecx and edx:
 // retail loads the right side of the two stores first). Tried: the
-// FIELD forms, (weapons + i)->owner.
+// FIELD forms, (weapons + i)->owner, a local for the player in the loop.
 int StartPlayer(void)
 {
     char name[12];
@@ -308,7 +308,7 @@ no:             return 0;
 // weapon for all its parts, the two flashes (parts 1 and 2: the frames
 // of the flags 0x800 and 0x1000 of the player, else hidden), and the
 // model at WEAPONDEF+0xc4.
-// near: registers (retail loads WEAPONDEF+0xd0 again for the bones).
+// Retail loads WEAPONDEF+0xd0 again for the bones: the volatile read.
 void DrawWeaponView(float zoom)
 {
     WEAPON *w;
@@ -363,7 +363,7 @@ void DrawWeaponView(float zoom)
         g_be8b74 = 0;
         g_be8b78 = 0;
     } else {
-        BoneMatricesAt(bones, fm, gm, (int)w->def->animobj);
+        BoneMatricesAt(bones, fm, gm, FIELD(w->def, 0xd0, volatile int));
         if (gm->flags & 1)
             DrawModels2(gm, bones);
         else
@@ -833,6 +833,7 @@ void PlayerHitFlash(OBJECT *obj, VECTOR *pos)
 // near: retail loads the item id of def after the stack fix of the call
 // of WeaponDefIndex (scheduling). Tried: SendShot with short a and b (3
 // bytes more), w->def->itemid, (unsigned)def->itemid, a cast of SendShot.
+// A volatile read of itemid gives the order, but loads it into ecx.
 int DropWeapon(OBJECT *obj)
 {
     WEAPON *w;
@@ -1402,7 +1403,9 @@ int TroopCommand(int cmd, int a, int b, int c, int d)
 // a move takes the scope of a weapon of the mode 1 down, no move brings it
 // up again; then the flags of the other keys.
 // near: block order (retail puts the block without a move before the
-// switch).
+// switch, and the cases 3, 12, 15 and 1, 13 jump into it). Tried: the test
+// written the other way (!dir && !(g_872360 & 1)) with the block first;
+// a goto to the block from the cases 3, 12, 15. No change.
 void TroopKeys(void)
 {
     int dir;
