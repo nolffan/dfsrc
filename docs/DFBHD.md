@@ -392,6 +392,10 @@ file.
   not). The order is not alphabetical and no simple hash of the name
   was found (`xa`..`xi` moves the last one to the top). When only the
   slots differ, try such a series of names.
+* The names also set the order of two stack slots of the same size in
+  a function without `__try`: `ArtyUpdate` (0x4d30d0) is identical with
+  the locals `s` and `c` of SinCos, and near with `sin` and `cos` (the
+  slots of the two change places).
 * A buffer of a block that retail does not share with the buffer of an
   inlined function can be of a larger size in a block of its own: then
   both start at the top of the frame. `PlayCinema` (0x4ed780): `char

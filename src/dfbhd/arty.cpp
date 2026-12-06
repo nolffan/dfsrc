@@ -550,17 +550,14 @@ void HlfrUpdate(OBJECT *obj, int event, int arg)
 // 0x4d30d0: the frame of a round of artillery: after its delay, a shell
 // falls at a random place near it on each 32nd frame, until its count
 // is 0. The server sends the state of the round (message 0x41).
-// near: retail puts seed at -8 and sin at -4 (ours: the other way).
-// Tried (no change): seed and a in the if block; a before seed; cos
-// before sin; the FixedMul result in a new local (frame 4 bytes less).
-// sin in the function scope moves sin to 8(ebp) and retries to -0x10.
+// The locals of the shell are in the if block (seed is used by __asm,
+// thus its scope sets its slot); the names s and c give retail's slots
+// of the sine and the cosine (sin and cos do not).
 void ArtyUpdate(OBJECT *obj, int event, int arg)
 {
     char buf[0x80];
     int retries;
     PLACE p;
-    int seed;
-    int a;
     ARTYSTATE *st;
     int n;
 
@@ -571,6 +568,10 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
     st = ARTY(obj);
     if (st->time && st->count && (n = g_Frame - st->time) > st->unknown10
         && (int)(((unsigned int)obj->roll >> 16) & 0x1f) == (n & 0x1f)) {
+        int seed;
+        int a;
+        int s, c;
+
         seed = obj->pitch;
         __asm {
             mov eax, seed
@@ -588,15 +589,10 @@ void ArtyUpdate(OBJECT *obj, int event, int arg)
         }
         obj->pitch = seed;
         p = obj->place;
-        {
-            int sin;
-            int cos;
-
-            SinCos(obj->yaw - (seed << 16), &sin, &cos);
-            seed = FixedMul(0x320000, a & 0x1ffff);
-            p.pos.x += FixedMul22(seed, cos);
-            p.pos.y += FixedMul22(seed, sin);
-        }
+        SinCos(obj->yaw - (seed << 16), &s, &c);
+        seed = FixedMul(0x320000, a & 0x1ffff);
+        p.pos.x += FixedMul22(seed, c);
+        p.pos.y += FixedMul22(seed, s);
         p.pos.z = Unknown53fb90(p.pos.x, p.pos.y) + 0x2bc0000;
         p.angle.y = 0xc0000040;
         ShotEffects(&p, (OBJECT *)obj->unknown134, obj->weapondef);
