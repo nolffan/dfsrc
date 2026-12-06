@@ -410,8 +410,11 @@ extern "C" void inet_SysMessage(NETSYSMSG *m)
     }
 }
 
-// 0x5bd1d0 (near: retail keeps the 0 in esi): the next message of a
-// player (the messages of the socket layer are handled here).
+// 0x5bd1d0 (near: retail keeps the 0 in esi, for the two stores of 0 and
+// as `cmp %esi` for the tests of g_NetAPI.init and g_NetFromId; ours uses
+// immediates and test. Tried in wave 2: == 0, a local zero, an inline
+// helper for the two stores): the next message of a player (the messages
+// of the socket layer are handled here).
 extern "C" void *inet_Receive(void)
 {
     int size;

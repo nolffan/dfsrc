@@ -312,6 +312,10 @@ file.
 * A `nop` after a `jne` in retail comes from `if (!x) __asm nop;`
   (`clientmsg.cpp` `Unknown4240c0` 0x4240c0).
 * A test `> 0` of an unsigned short field gives `jbe`.
+* The place of one chain assignment changes the stack slots of the
+  float locals: `v[0].diffuse = v[1].diffuse = ... = color;` as the last
+  statement gives retail's slots, two statements (one early, one late)
+  do not (`hud.cpp` `DrawHudQuad` 0x502a60).
 * Locals that the `__asm` blocks use get their stack slots by their
   scope: one `work` and `count` in each block of a function, not one for
   the whole function, gives retail's slots (`pcx.c` `pcx_Load` 0x56d4c0).

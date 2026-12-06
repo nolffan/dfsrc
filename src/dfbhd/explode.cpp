@@ -507,7 +507,8 @@ void Call455050(OBJECT *obj)
 
 // 0x457390: near: register allocation (retail keeps ai in eax, ours in
 // edx; early returns, ai in an inner block and a local for the target do not
-// change it). The place and the object of the target of a vehicle.
+// change it; in wave 2: ai from a ternary, obj reused for ai). The place
+// and the object of the target of a vehicle.
 void VehicleTarget(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
 {
     VEHAI *ai;
@@ -1255,9 +1256,9 @@ void ObjectLight2(OBJECT *obj)
 
 // 0x459090: near: register allocation (retail keeps obj in eax and the
 // values in ecx and edx; ours obj in ecx and the values in eax). Tried:
-// "< 0x10001", the store of 0x10000 first, a local copy of obj. The light
-// of a vehicle with a
-// turret.
+// "< 0x10001", the store of 0x10000 first, a local copy of obj; in wave 2:
+// v set in the test, a ternary, a dead store to obj before the call. The
+// light of a vehicle with a turret.
 void TurretLight(OBJECT *obj)
 {
     unsigned int v;
@@ -2202,7 +2203,9 @@ void Explode45b330(OBJECT *obj, int a, int b)
 
 // 0x45b370: near: retail stores the two zeros as constants, VC6 here with
 // a zero register (retail also pops the argument of RemoveHullSounds after
-// the copy of the place). Tried: volatile stores, i set before the loop. An object stops moving: the effect of its stop, and its
+// the copy of the place). Tried: volatile stores, i set before the loop; in wave 2:
+// float, __int64 and double zeros, memcpy for the copy, the copy and the
+// zeros in a static helper. An object stops moving: the effect of its stop, and its
 // sounds and effects end.
 void StopObjectMove(OBJECT *obj)
 {

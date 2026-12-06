@@ -1421,10 +1421,8 @@ void DrawHitSectors(void)
 }
 
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y
-// (screen units of the HUD view). near: retail keeps fv in the slot of w
-// (ours: in the slot of color). Tried (no change): the four orders of
-// the float locals. v[0].diffuse is set last, as in DrawHudQuadAt
-// (retail stores it after the pushes of Ghw_DrawPrimitive).
+// (screen units of the HUD view). The four diffuse colours are set in one
+// statement at the end: then fv gets the slot of w, as in retail.
 void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color)
 {
     int x0, y0, x1, y1;
@@ -1442,7 +1440,6 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
-        v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         v[0].x = v[2].x = (float)x0;
         v[1].x = v[3].x = (float)x1;
         v[0].y = v[1].y = fy0 = (float)y0;
@@ -1453,7 +1450,7 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].v0 = v[1].v0 = fv;
         v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
         v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
-        v[0].diffuse = color;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
     }
 }

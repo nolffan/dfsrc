@@ -689,7 +689,10 @@ void MsgObjState(char *msg, int len)
 // near: retail takes the address of d into eax before the stores, and
 // computes the length in eax (registers). Tried without result: a pointer
 // to d, the length in a local (as ServerRoundData), the store of
-// unknown1c first.
+// unknown1c first. In wave 2: (short)len - 5 (no truncation) gives
+// retail's registers, but retail truncates (add, then movsx); all forms
+// that truncate ((short)(len + -5), a local l, an int len, (int)n) give
+// the other registers.
 void MsgRoundData(char *msg, short len)
 {
     char n;

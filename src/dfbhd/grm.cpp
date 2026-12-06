@@ -126,7 +126,8 @@ extern "C" VIEWCAM g_Camera;                                 // 0x715930
 // not drawn); the three nearest get the render targets of the shadows.
 // near: the last loop has ecx and edx swapped (the pointer to the entries
 // and the slot). A block-scope local for the slot and k++ after the if do
-// not give it.
+// not give it. Tried in wave 2: a function-level local for the slot (n =
+// k++, and n = k; k++), the test != with the arms swapped, k = i = 0.
 void Unknown4f6860(void)
 {
     GRMINST *inst;
