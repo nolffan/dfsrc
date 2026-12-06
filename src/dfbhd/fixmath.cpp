@@ -235,30 +235,34 @@ FMATRIX *FMulMatrix(FMATRIX *a, FMATRIX *b)
 // 0x55d920: the inverse of a matrix (its last column is 0, 0, 0, 1), in a
 // static matrix.
 // near: retail stores d and multiplies c0 by it from memory (fstps,
-// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping).
+// fmuls); this keeps d on the FPU stack (FPU stack bookkeeping). Also,
+// retail loads m[1] before m[10] (r.m[1]) and m[1], m[2] before m[6],
+// m[5] (r.m[2]); ours the other way. VC6 ignores the source order of
+// these operands. m->m[i] (not a pointer local a) gives retail's order in
+// c0 and d. Tried: c0 * d, a volatile d, d assigned after its
+// declaration.
 FMATRIX *FMatrixInvert(FMATRIX *m)
 {
     static FMATRIX r;
-    float *a = m->m;
-    float c0 = a[5] * a[10] - a[9] * a[6];
-    float d = 1.0f / (c0 * a[0] - (a[4] * a[10] - a[8] * a[6]) * a[1]
-        + (a[9] * a[4] - a[8] * a[5]) * a[2]);
+    float c0 = m->m[5] * m->m[10] - m->m[9] * m->m[6];
+    float d = 1.0f / (c0 * m->m[0] - (m->m[4] * m->m[10] - m->m[8] * m->m[6]) * m->m[1]
+        + (m->m[9] * m->m[4] - m->m[8] * m->m[5]) * m->m[2]);
 
     r.m[0] = d * c0;
-    r.m[1] = -((a[1] * a[10] - a[9] * a[2]) * d);
-    r.m[2] = (a[1] * a[6] - a[2] * a[5]) * d;
+    r.m[1] = -((m->m[1] * m->m[10] - m->m[9] * m->m[2]) * d);
+    r.m[2] = (m->m[1] * m->m[6] - m->m[2] * m->m[5]) * d;
     r.m[3] = 0.0f;
-    r.m[4] = -((a[4] * a[10] - a[8] * a[6]) * d);
-    r.m[5] = (a[0] * a[10] - a[8] * a[2]) * d;
-    r.m[6] = -((a[0] * a[6] - a[4] * a[2]) * d);
+    r.m[4] = -((m->m[4] * m->m[10] - m->m[8] * m->m[6]) * d);
+    r.m[5] = (m->m[0] * m->m[10] - m->m[8] * m->m[2]) * d;
+    r.m[6] = -((m->m[0] * m->m[6] - m->m[4] * m->m[2]) * d);
     r.m[7] = 0.0f;
-    r.m[8] = (a[9] * a[4] - a[8] * a[5]) * d;
-    r.m[9] = -((a[9] * a[0] - a[8] * a[1]) * d);
-    r.m[10] = (a[5] * a[0] - a[4] * a[1]) * d;
+    r.m[8] = (m->m[9] * m->m[4] - m->m[8] * m->m[5]) * d;
+    r.m[9] = -((m->m[9] * m->m[0] - m->m[8] * m->m[1]) * d);
+    r.m[10] = (m->m[5] * m->m[0] - m->m[4] * m->m[1]) * d;
     r.m[11] = 0.0f;
-    r.m[12] = -(r.m[0] * a[12] + r.m[8] * a[14] + r.m[4] * a[13]);
-    r.m[13] = -(r.m[1] * a[12] + r.m[9] * a[14] + r.m[5] * a[13]);
-    r.m[14] = -(r.m[2] * a[12] + r.m[10] * a[14] + r.m[6] * a[13]);
+    r.m[12] = -(r.m[0] * m->m[12] + r.m[8] * m->m[14] + r.m[4] * m->m[13]);
+    r.m[13] = -(r.m[1] * m->m[12] + r.m[9] * m->m[14] + r.m[5] * m->m[13]);
+    r.m[14] = -(r.m[2] * m->m[12] + r.m[10] * m->m[14] + r.m[6] * m->m[13]);
     r.m[15] = 1.0f;
     return &r;
 }

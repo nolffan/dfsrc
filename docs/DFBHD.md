@@ -159,6 +159,18 @@ file.
   use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
 * In `DrawUserPointLabels` (0x50b050) the order of the declarations does
   not change the stack slots of the spilled locals.
+* `x -= 0x400` on a local gives `sub $0x400`. `obj->f -= 0x400` on a
+  field gives `add $0xfffffc00` (load, add, store), also when VC6 keeps
+  the value in a register after it (`Ele1Update`, 0x467470;
+  `SinkObject`, 0x46d520).
+* VC6 can change the order of the operands of a float product. Through
+  a pointer local (`float *a = m->m; a[5] * a[10]`) it loads `a[10]`
+  first; through the parameter (`m->m[5] * m->m[10]`) it keeps the source
+  order (`FMatrixInvert`, 0x55d920).
+* A field in the wrong place gives a function that is identical in
+  try.sh and near in the linked score. `SetGameOptions` (0x4dcbd0)
+  copies `AltLockType` to `g_9f210c`; `out/progress/datarefs.csv` showed
+  the swapped operands.
 
 ## The translation units
 

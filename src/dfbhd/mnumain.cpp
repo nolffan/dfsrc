@@ -621,8 +621,8 @@ void SetGameOptions(void)
 {
     g_9f25a4 = g_Options.player_index;
     g_9f218c = g_Options.mp_service;
-    g_9f210c = g_Options.AltLock;
-    g_9f2110 = g_Options.AltLockType;
+    g_9f210c = g_Options.AltLockType;   /* retail: +0x174 to g_9f210c */
+    g_9f2110 = g_Options.AltLock;
     if (!g_Multiplayer)
         g_9f2194 = 1;
     else if (!g_Replay)
