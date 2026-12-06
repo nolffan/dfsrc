@@ -179,15 +179,14 @@ int CAIBrain::Load(BRAINSAVE *s)
     return 1;
 }
 
-// near: esi and ebx are swapped (s, i).
 // 0x409cb0: saves the brains of all objects (0xff for an object with no
 // brain) and gives the size of the save.
 int SaveBrains(BRAINSAVE *s)
 {
-    int i;
+    int i = 0;
 
     if (s && g_NumObjects > 0) {
-        for (i = 0; i < g_NumObjects; i++, s++) {
+        for (; i < g_NumObjects; s++, i++) {
             if (g_Objects[i].info && g_Objects[i].info->brain)
                 g_Objects[i].info->brain->Save(s);
             else

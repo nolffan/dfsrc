@@ -901,7 +901,9 @@ extern int g_9f21c8;                                         // 0x9f21c8 (not de
 // 0x49ad20: a player throws an object (msg: the kind of its definition,
 // the place, the yaw and the pitch, the flags 1 and 2); the players in
 // the game that are not bots get its state (message 0x1e).
-// near: the order of the message reads and their stores.
+// near: the order of the message reads and their stores (the scheduler;
+// the order of the stores of o.pos gives the stack slots of x and y;
+// MSGREADU does not change the order).
 void ServerThrowRequest(SVRPLAYER *pl, char *msg)
 {
     int type;
@@ -922,8 +924,8 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     flags = MSGREAD(msg, unsigned char);
     MSGTRACE(msg);
     memset(&o, 0, sizeof(o));
-    o.pos.y = y;
     o.pos.x = x;
+    o.pos.y = y;
     o.pos.z = z;
     o.yaw = yaw;
     o.pitch = 0;

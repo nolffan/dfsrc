@@ -1964,12 +1964,10 @@ void menus_SetVideo(void)
 int CB_Resolution(BUTTONPRIM *b, int state)
 {
     int old = g_Options.game_res;
-    int res = old;
+    int res = g_Options.game_res;
     int i;
 
-    // near: retail loads game_res into res (esi) and copies it to old
-    // (edi); ours the other way round.
-    b->unknown2ec = res;
+    b->unknown2ec = old;
     if (state) {
         for (i = 0; i < 11; i++) {
             res += atoi(b->param1);
