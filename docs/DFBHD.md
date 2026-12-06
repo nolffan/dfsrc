@@ -830,6 +830,12 @@ linkage has no unwind state for its own `new` expressions either
 * (P10, X1) A pointer to the element (`st = &a[i]; st->vb = 0; g.vb -= st->vbsize;`) loads the field before the store of 0 and gives `mov; sub; mov` of the global; the same through `a[i]` gives `sub %edx,mem` or a load after the store (`FreeStreams` 0x5381c0).
 * (P10, X1) Parameters changed in place before common stores (`if (bits > 8) { byte += bits >> 3; bits &= 7; } pos = byte; bit = bits;`) give retail's registers (`CBitStream::Seek` 0x537350). A value computed in one expression with its shift (`a = (90 - e) * 65536 / 360 << 16;`) is computed first; `a <<= 16` later moves it after the other stores (`SetSun` 0x5370e0).
 * (P1, X1) After `last = g;`, a difference written with the global (`n = g - level`) uses retail's copy in `eax`; with `last` it reloads `esi` (`ClientNetFrame` 0x4255d0).
+* (N1) In `buf[n]` (a byte store, scale 1), the local that the source sets first is the index register of the address and the other one is the base. `map_LoadText` 0x5679c0 is identical when `n` takes the result of the `_llseek` before `buf = malloc(...)`: then `n` is the older local and `buf` is the base (`(%ebx,%eax,1)`).
+* (N1) An initialiser in the declaration (`int i = 0;`, then `for (; ...)`) gives other registers than `for (i = 0; ...)`; the order of the steps of the loop (`s++, i++`) changes the order of the increments (`SaveBrains` 0x409cb0).
+* (N1) Two locals that read the same global (`old = g; res = g;`) give one load into the second local and a copy into the first. `res = old` (or `old = res`) gives other registers or a spill (`CB_Resolution` 0x4e6c20).
+* (N1) Values that only depend on the outer loops can be written in the inner loop: VC6 moves them out, but in another order than when the source computes them in the outer loop (the x87 order of `fy * fy + fx * fx`, the place of `xor esi,esi` of the loop counter). Locals that are declared in the body of a loop free their stack slot for a later block (`InitLightShaders` 0x50c2b0: `code` shares the slot of `fx`).
+* (N1) An unused local array in an inline function still takes space in the frame of the caller (`sys_Filter` in `WinMain` 0x569e60: 4 bytes more).
+* (N1) Not changed by the order or the names of the declarations: the stack slots of the scalars that `__asm` blocks use (`LogSysInfo` 0x5af3b0) and the order of the aggregates (`GetCpuSpeed` 0x5af1a0). Not changed by the order of the terms: the x87 order of `l->r * g_LightColor[0]` (`SetLightTexture` 0x50d790).
 Known so far:
 
 | Range | File | State |

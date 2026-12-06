@@ -407,7 +407,9 @@ void pcx_Make16(void)
  * near: retail keeps the blue and green shifts in registers and points
  * the loop at the green byte; ours keeps blue and red (the order of the
  * terms, the order of the definitions and a local pointer do not change
- * it). */
+ * it). The order red | green | blue points the loop at the green byte,
+ * but then the red shift is in a register and blue in memory; a PALRGB
+ * structure, r, g, b locals and the statement form do not help. */
 void pcx_Make32(void)
 {
     int i;

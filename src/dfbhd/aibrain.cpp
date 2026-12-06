@@ -124,7 +124,8 @@ int CAIBrain::Think(int *pstate)
 
 // 0x409a10
 // near: the order of the store of points and the copy (instruction
-// scheduling) and the reload of b in the inline constructor.
+// scheduling) and the reload of b in the inline constructor (ai.h; only
+// this file uses the constructor, a change of the header is not tried).
 void CAIBrain::ThrowGrenade(VECTOR *targets, int count, int a, int b)
 {
     SetTask(new _AITaskThrowGrenade(this, targets, count, a, b));

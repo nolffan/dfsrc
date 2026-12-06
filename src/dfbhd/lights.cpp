@@ -785,7 +785,8 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
 }
 
 // 0x50d6c0 (near: the compiler puts the block of the owner before the
-// disable, retail after it): enables the lights that FindLights found and that the view
+// disable, retail after it; the blocks after the return with gotos and
+// one condition with ?: do not give it; retail's lea has id as the base): enables the lights that FindLights found and that the view
 // can see (four at most) and disables the others.
 int EnableFoundLights(void)
 {
@@ -825,7 +826,9 @@ on:
 }
 
 // 0x50d790 (near: the order of the first factors of the colours and the
-// slots of r, g, b): the texture matrices that map the world to the light texture
+// slots of r, g, b: retail has 8 bytes more of scalars, and g is not in
+// the home slot of id; g_LightColor[i] * l->r and a float local for the
+// scale do not change it): the texture matrices that map the world to the light texture
 // of the light id (its place and its radius), the material of its colour
 // and the material of the light texture (spot: g_LightSpotMat).
 void SetLightTexture(int id, int spot)

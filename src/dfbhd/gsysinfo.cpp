@@ -16,7 +16,9 @@ unsigned g_RdtscOverhead = 0xffffff; // 0x65c760
 // 0x5af1a0. near: the stack frame (retail 0x5c bytes, ours 0x58: retail
 // puts the overhead's two stamps near the top of the frame, over the
 // dead variables; the order of the declarations and the scopes tried
-// do not change ours). The speed of the CPU in Hz (rounded up to
+// do not change ours; ours also puts cur above t0, retail t0 above cur;
+// __int64 for o0 and o1, q at the top and p in the loop do not change
+// it). The speed of the CPU in Hz (rounded up to
 // MHz): rdtsc against 1/10 s of QueryPerformanceCounter, with the
 // process and the thread at the highest priority (up to 10 tries);
 // the cost of cpuid + rdtsc (the least of 50) is subtracted.
@@ -163,7 +165,7 @@ struct GCPUINFO {
 // the log f.
 // near: the stack slots of the register copies (retail: a -4, d -8, n
 // -0xc, c -0x10, b -0x14; ours swaps a with d and n with c; the order and
-// the names of the declarations do not change it).
+// the names of the declarations, and extra uses, do not change it).
 void GHW::LogSysInfo(FILE *f)
 {
     DWORD d;

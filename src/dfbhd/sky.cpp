@@ -402,7 +402,8 @@ void StartColorFade(COLORFADE *f, int time)
 // colour and of its base, times the colour of the next fade (of the sun
 // for fades[8]; grey for fades[9]) and the light of the sky (MMX).
 // near: registers (retail keeps the colour in edx and d0 there, d3 in
-// esi; ours the reverse).
+// esi; ours the reverse; the 24 orders of the first four statements and
+// of the declarations, and d0 from u.c & 0xff, do not change it).
 void UpdateColorFade(COLORFADE *f)
 {
     union {
