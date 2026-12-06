@@ -343,8 +343,7 @@ void DrawSlots(VIEWPORT *view, int load)
 // GAMESTATS, by offset: see above).
 #define STATCOUNT(off) (*(int *)((char *)&g_Stats + (off)))
 
-// 0x519600 (near: registers of the first counts): the score of the end
-// of a mission: the bonus of the
+// 0x519600: the score of the end of a mission: the bonus of the
 // objectives, the units of the enemy, of the team and of the friends, and
 // the bonus of the saves. Retail bug: the last value of each line is
 // written into text but not drawn.
@@ -366,45 +365,45 @@ void DrawMissionScore(VIEWPORT *view)
     }
     y += 0x30;
     DrawTextBox2(view, 0x80, top, 0x380, bottom - 0x8c, MenuText("Score", "SCORE_TITLE"));
-    pts = STATCOUNT(0x4c);
     a = STATCOUNT(0x48);
     b = STATCOUNT(0x04);
-    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_OBJECTIVEBONUS"), -1, 1);
+    pts = STATCOUNT(0x4c);
+    DrawTextAt(&g_GameFonts[2], 200, y, MenuText("Epilog", "STREPILOG_OBJECTIVEBONUS"), -1, 1);
     sprintf(text, "%d/%d", a, b);
-    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    DrawTextAt3(&g_GameFonts[2], 0x26c, y, text, -1, 1);
     sprintf(text, "%d", pts);
-    a = STATCOUNT(0x60) + STATCOUNT(0x90) + STATCOUNT(0x58) + STATCOUNT(0x88) + STATCOUNT(0x50) + STATCOUNT(0x80);
     y += 0x30;
+    a = STATCOUNT(0x20) + STATCOUNT(0x50) + STATCOUNT(0x28) + STATCOUNT(0x58) + STATCOUNT(0x30) + STATCOUNT(0x60);
     *(int *)&view = STATCOUNT(0x08);
     if (a < 0)
         a = 0;
     else if (a > *(int *)&view)
         a = *(int *)&view;
-    c = STATCOUNT(0x94) + STATCOUNT(0x8c) + STATCOUNT(0x84);
-    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_ENEMYUNITS"), -1, 1);
+    c = STATCOUNT(0x54) + STATCOUNT(0x5c) + STATCOUNT(0x64);
+    DrawTextAt(&g_GameFonts[2], 200, y, MenuText("Epilog", "STREPILOG_ENEMYUNITS"), -1, 1);
     sprintf(text, "%d/%d", a, *(int *)&view);
-    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    DrawTextAt3(&g_GameFonts[2], 0x26c, y, text, -1, 1);
     sprintf(text, "%d", c);
-    a = STATCOUNT(0x98) + STATCOUNT(0x68);
+    a = STATCOUNT(0x38) + STATCOUNT(0x68);
     y += 0x30;
-    c = STATCOUNT(0x9c) + STATCOUNT(0x6c);
-    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_TEAMUNITS"), -1, 1);
+    c = STATCOUNT(0x3c) + STATCOUNT(0x6c);
+    DrawTextAt(&g_GameFonts[2], 200, y, MenuText("Epilog", "STREPILOG_TEAMUNITS"), -1, 1);
     sprintf(text, "%d", a);
-    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    DrawTextAt3(&g_GameFonts[2], 0x26c, y, text, -1, 1);
     sprintf(text, "%d", c);
     y += 0x30;
-    a = STATCOUNT(0xa0) + STATCOUNT(0x70);
-    c = STATCOUNT(0xa4) + STATCOUNT(0x74);
-    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_FRIENDLYUNITS"), -1, 1);
+    a = STATCOUNT(0x40) + STATCOUNT(0x70);
+    c = STATCOUNT(0x44) + STATCOUNT(0x74);
+    DrawTextAt(&g_GameFonts[2], 200, y, MenuText("Epilog", "STREPILOG_FRIENDLYUNITS"), -1, 1);
     sprintf(text, "%d", a);
-    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    DrawTextAt3(&g_GameFonts[2], 0x26c, y, text, -1, 1);
     sprintf(text, "%d", c);
     y += 0x30;
     a = g_SaveCount.used;
     c = MissionRating();
-    DrawTextAt(&g_GameFonts[1], 200, y, MenuText("Epilog", "STREPILOG_SAVEGAME_BONUS"), -1, 1);
+    DrawTextAt(&g_GameFonts[2], 200, y, MenuText("Epilog", "STREPILOG_SAVEGAME_BONUS"), -1, 1);
     sprintf(text, "%d", a);
-    DrawTextAt3(&g_GameFonts[1], 0x26c, y, text, -1, 1);
+    DrawTextAt3(&g_GameFonts[2], 0x26c, y, text, -1, 1);
     sprintf(text, "%d", c);
 }
 

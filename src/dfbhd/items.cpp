@@ -1238,21 +1238,17 @@ struct SAVECOUNT {
 extern GAMESTATS g_Stats;                                    // 0x9eaa30
 #define g_SaveCount (*(SAVECOUNT *)((char *)&g_Stats + 0x7c)) // 0x9eaaac, a field of g_Stats
 
-// near: retail adds the first two terms as two loaded values (faddp), and
-// takes `used` with xor edx,edx; mov dl,ch.
 // 0x416eb0: a rating of the mission from the statistics, scaled by the
-// part of the save games that were used.
-// near: retail loads n[7] with fild and adds it with faddp; ours uses
-// fiadd. The form `total = (float)g_Stats.n[7]; total = (float)(n[9] +
-// n[21]) + total;` is identical, but then the linked check finds that
-// srvgame.cpp ObjectKilled (0x4a5e60) names g_Stats fields 0x30 bytes
-// too high (retail: 0x9eaa48..0x9eaa74), and it is no longer identical.
-// Use that form when srvgame.cpp is corrected.
+// part of the save games that were used. (n[7] in its own statement:
+// retail loads it with fild and adds it with faddp.)
 extern "C" int MissionRating(void)
 {
-    float total = (float)(g_Stats.n[9] + g_Stats.n[21]) + (float)g_Stats.n[7];
+    float total;
     int max;
     int used;
+
+    total = (float)g_Stats.n[7];
+    total = (float)(g_Stats.n[9] + g_Stats.n[21]) + total;
 
     total += g_Stats.n[11] + g_Stats.n[23];
     total += g_Stats.n[13] + g_Stats.n[25];

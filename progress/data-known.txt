@@ -104,3 +104,5 @@ dfbhd.exe	ours	hcmc ;C
 dfbhd.exe	ours	prgtptF
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)

@@ -34,6 +34,9 @@ dfbhd.exe	animmap.obj	_StepAnim	194	4	e00e5eb9444182f352323374ef4e08ebcb784725fd
 dfbhd.exe	animmap.obj	_StepAnim	254	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	animmap.obj	_StepAnim	392	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	animmap.obj	_StepAnim	458	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	items.obj	_MissionRating	118	4	75e253f50979177eba47b2d0805ad36038789108924514d2a761a70de057d16f
+dfbhd.exe	items.obj	_MissionRating	124	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+dfbhd.exe	items.obj	_MissionRating	139	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	neticon.obj	?Draw@CNetIcon@@QAEXXZ	73	4	4acfc2dd7c69f396516aae65fe483aa703801d7b3ce0c57bb31183a40ad4f689
 dfbhd.exe	neticon.obj	?Draw@CNetIcon@@QAEXXZ	79	4	80c8a717ccd70c8809eb78e6a9591c003e11c721fe0ccaf62fd592abda1a5593
 dfbhd.exe	neticon.obj	?Draw@CNetIcon@@QAEXXZ	98	4	eccdfb58c503250cfa8094f5caf5a903dbabcf1c4e89d7afa81889bcd85bccce
