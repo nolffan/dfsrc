@@ -731,72 +731,79 @@ void ClearPlayerTeamTask(void)
 }
 
 // 0x40ed70: saves the teams and gives the size of the save.
-// near (210 of 189 bytes): retail bases the pointer of the save on its
-// flags (esi = s + 0xc, ebx = s), keeps &g_Teams[i] in the slot of the
-// parameter and counts n down in a stack slot. Tried: a pointer to the
-// flags.
+// near (ours 213, retail 210 bytes): the index k (s[k], as LoadTeams)
+// gives retail's pointer (s + 0xc) and slots. Left: ours makes the first
+// "flags |= 1" a "movl $1" (the flags are 0 there), retail keeps the
+// orl; and the store of &g_Teams[0] in the slot of s comes before the
+// add $0xc in ours. Tried for the flags: a volatile store of 0, (s +
+// k)->flags, a pointer to the flags. The pointer form s++ keeps the orl
+// but not the bias.
 int SaveTeams(TEAMSAVE *s)
 {
     int n;
     int i;
+    int k;
     CAITeam *team;
 
     CompactTeams();
     n = g_NumTeams;
+    k = 0;
     if (s && n > 0) {
         for (i = 0; i < n; i++) {
             team = g_Teams[i];
             if (team) {
-                memset(s, 0, sizeof(TEAMSAVE));
-                s->spacing = team->unknown34;
-                s->formation = team->unknown1c;
-                s->flags = 0;
+                memset(&s[k], 0, sizeof(TEAMSAVE));
+                s[k].spacing = team->unknown34;
+                s[k].formation = team->unknown1c;
+                s[k].flags = 0;
                 if (team->unknown24)
-                    s->flags |= 1;
+                    s[k].flags |= 1;
                 if (team->unknown28)
-                    s->flags |= 2;
+                    s[k].flags |= 2;
                 if (team->unknown2c)
-                    s->flags |= 4;
+                    s[k].flags |= 4;
                 if (team->unknown30)
-                    s->flags |= 8;
+                    s[k].flags |= 8;
                 if (team->task)
-                    team->task->Save(&s->task);
-                s->id = g_Teams[i]->id;
-                s++;
+                    team->task->Save(&s[k].task);
+                s[k].id = g_Teams[i]->id;
+                k++;
             }
         }
     }
     return n * sizeof(TEAMSAVE);
 }
 
+// The function has no return statement (retail returns what is in eax).
+#pragma warning(disable: 4716)
 // 0x40ee50
 unsigned int LoadTeams(TEAMSAVE *s, unsigned int size)
 {
-    unsigned int n = size / sizeof(TEAMSAVE);
+    int n;
     int i;
     OBJECT *obj;
     CAITeam *team;
 
     if (size % sizeof(TEAMSAVE) == 0) {
+        n = size / sizeof(TEAMSAVE);
         for (i = 0; i < g_NumObjects; i++) {
             obj = &g_Objects[i];
             if (obj && obj->info && obj->info->brain && obj->info->brain->team)
                 obj->info->brain->team->RemoveBrain(obj->info->brain);
         }
-        n = g_NumObjects;
-        for (i = size / sizeof(TEAMSAVE); i; i--, s++) {
-            team = GetTeam(s->id);
-            team->unknown1c = s->formation;
-            team->unknown34 = s->spacing;
-            team->unknown24 = s->flags & 1;
-            team->unknown28 = s->flags >> 1 & 1;
-            team->unknown2c = s->flags >> 2 & 1;
-            team->unknown30 = s->flags >> 3 & 1;
-            team->task = CreateTeamTask(&s->task, team);
+        for (i = 0; i < n; i++) {
+            team = GetTeam(s[i].id);
+            team->unknown1c = s[i].formation;
+            team->unknown34 = s[i].spacing;
+            team->unknown24 = s[i].flags & 1;
+            team->unknown28 = s[i].flags >> 1 & 1;
+            team->unknown2c = s[i].flags >> 2 & 1;
+            team->unknown30 = s[i].flags >> 3 & 1;
+            team->task = CreateTeamTask(&s[i].task, team);
         }
     }
-    return n;
 }
+#pragma warning(default: 4716)
 
 // 0x40ef30: removes the teams with no members. Retail moves the list with
 // memcpy on overlapping memory; the inline copy goes forward, thus it
