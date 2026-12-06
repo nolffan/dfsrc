@@ -624,8 +624,10 @@ void CModel::CountRecords(int *a, int *b)
     }
 }
 
-// 0x511c50 (near: retail stores mat before it loads tex for the second
-// material; o->surf[j] in place of the surf pointer is 33 bytes longer):
+// 0x511c50 (near: the volatile store of mat keeps it before the load of
+// tex for the second material, as retail; but retail then loads tex into
+// eax, ours into ecx. A volatile read of tex does not change it;
+// o->surf[j] in place of the surf pointer is 33 bytes longer):
 // makes the vertex and index buffers of the surfaces again (the
 // memory of the vertex buffers in id[1]) and loads the textures and the
 // materials of the surfaces.
@@ -673,7 +675,7 @@ void CModel::Restore()
             for (j = 0; j < o->numsurf; j++) {
                 surf = &o->surf[j];
                 surf->tex = LoadTexture(*(char **)(surf->texinfo + 0x74) + 0x10, 0, 0x40001);
-                surf->mat = Ghw_NewMaterial(surf->tex, 0x406);
+                *(GMaterial * volatile *)&surf->mat = Ghw_NewMaterial(surf->tex, 0x406);
                 surf->mat2 = Ghw_CreateMaterial(surf->tex, 0x632);
             }
         }
@@ -3092,17 +3094,16 @@ inline GPMMATERIAL *AddShaderMaterial(GPMMATDESC *d)
     if (g_NumMaterials >= 0x1000)
         return 0;
     m->stage[0] = *(GPMSTAGE *)d;
-    m->numstages = 1;
-    m->unknownb0 = 1;
+    *(volatile unsigned char *)&m->numstages = 1;
+    *(volatile char *)&m->unknownb0 = 1;
     g_NumMaterials++;
     return m;
 }
 
-// 0x517d20 (near: in the last material VC6 puts the two byte stores
-// before the copy of the stage; in the third material retail loads v08
-// into eax and the shader into ecx, ours the reverse. The order of the
-// stores in the source changes the stores, not the loads): the materials
-// of the vertex shaders of the models.
+// 0x517d20: the materials of the vertex shaders of the models. The
+// volatile byte stores of AddShaderMaterial keep them after the copy of
+// the stage in the last material; the third material reads v08 into a
+// local first (retail loads it before the shader).
 void RestoreModelShaders(void)
 {
     GPMMATDESC d;
@@ -3117,8 +3118,12 @@ void RestoreModelShaders(void)
     d.v08 = g_VShadere0890c;
     g_ShaderMat1 = AddShaderMaterial(&d);
     memset(&d, 0, sizeof(d));
-    d.v08 = g_VShadere0890c;
-    d.shader = g_VShadere0ca34;
+    {
+        DWORD v = g_VShadere0890c;
+
+        d.shader = g_VShadere0ca34;
+        d.v08 = v;
+    }
     d.b07 = 3;
     g_ShaderMat2 = AddShaderMaterial(&d);
     memset(&d, 0, sizeof(d));
