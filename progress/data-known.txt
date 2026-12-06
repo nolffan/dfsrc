@@ -21,8 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	AGGRESSIVE
-dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Attached
 dfbhd.exe	retail	CMAP_WEAPON_AUX1
 dfbhd.exe	retail	CMAP_WEAPON_AUX2
@@ -34,7 +32,6 @@ dfbhd.exe	retail	Chapter Mark
 dfbhd.exe	retail	Client halted parsing at line %d\n
 dfbhd.exe	retail	Copyright Novalogic, Inc.
 dfbhd.exe	retail	Courier New Bold
-dfbhd.exe	retail	DISGUST
 dfbhd.exe	retail	Default Application Id
 dfbhd.exe	retail	Dnw;lkjnsbdsfg
 dfbhd.exe	retail	Ease In
@@ -59,7 +56,6 @@ dfbhd.exe	retail	GATEAPI Version 1.0.1
 dfbhd.exe	retail	Game Console
 dfbhd.exe	retail	Game Console Lg
 dfbhd.exe	retail	Game Hud
-dfbhd.exe	retail	HAPPY
 dfbhd.exe	retail	Illegal character '%c' at line %d\n
 dfbhd.exe	retail	Illegal quote at line %d\n
 dfbhd.exe	retail	Image Fade
@@ -80,8 +76,6 @@ dfbhd.exe	retail	RANK_WO3
 dfbhd.exe	retail	RANK_WO4
 dfbhd.exe	retail	Relative
 dfbhd.exe	retail	S-curve
-dfbhd.exe	retail	SMIRK
-dfbhd.exe	retail	SURPRISE
 dfbhd.exe	retail	Shaky
 dfbhd.exe	retail	Show_Ticks
 dfbhd.exe	retail	SineWave
@@ -107,17 +101,3 @@ dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	mdnl`;M
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)

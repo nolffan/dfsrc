@@ -326,9 +326,10 @@ void ClearModelTargets(void)
     SetModelTarget2(0);
 }
 
-// The blend modes by name (.rdata 0x611b30).
+// The blend modes by name (.rdata 0x611b30): the expressions of a face.
 static const char s_BlendModes[9][64] = {
-    "NORMAL",
+    "NORMAL", "HAPPY", "SAD", "SMIRK", "ANGRY", "SURPRISE", "DISGUST",
+    "FEAR", "AGGRESSIVE",
 };
 
 // 0x4f6b00

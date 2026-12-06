@@ -55,6 +55,7 @@ import re, subprocess, sys
 src, obj, miss = sys.argv[1:]
 lines = open('src/dfbhd/' + src, encoding='latin-1').read().splitlines()
 names = {}
+shorts = {}
 # the scorer's sizes (the function table with its corrections), when there is a run
 size = {}
 try:
@@ -71,14 +72,22 @@ for i, l in enumerate(lines):
         t = lines[j].lstrip()
         if t.startswith(('//', '/*', '*')) or not t: continue
         mm = re.search(r'([A-Za-z_][\w]*(?:::~?[A-Za-z_]\w*)?)\s*\(', lines[j])
-        if mm: names.setdefault(mm.group(1).split('::')[-1].lstrip('~'), m.group(1))
+        if mm:
+            q = mm.group(1)
+            names.setdefault(q, m.group(1))                 # Class::Method or a C name
+            shorts.setdefault(q.split('::')[-1].lstrip('~'), set()).add(m.group(1))
         break
 for l in open(miss):
     m = re.match(r'----\s+(\S+)', l)
     if not m: continue
     sym = m.group(1)
     short = re.sub(r'^[_?]', '', sym).split('@')[0]
-    addr = names.get(short)
+    # a member's class from the decorated name (?Load@CTextFade@@...): the
+    # qualified name first, the short one only when one function has it
+    cm = re.match(r'^\?(\w+)@(\w+)@@', sym)
+    addr = names.get(cm.group(2) + '::' + cm.group(1)) if cm else None
+    if not addr and len(shorts.get(short, ())) == 1:
+        addr = next(iter(shorts[short]))
     if not addr:
         print(f'  not identical  {sym}  (no "// 0xADDR" comment found)'); continue
     end = ['--end=+' + size[addr]] if addr in size else []

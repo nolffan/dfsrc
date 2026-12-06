@@ -9,7 +9,8 @@
 # (out/retail) and the reference images (out/reference) are HARD LINKS of
 # this tree's files: no disk space, and nothing in the build writes to them.
 # The build directory, out/progress and the Wine prefixes are the
-# worktree's own, so builds and scores in different worktrees do not
+# worktree's own (.build/, the build's rules, starts as a copy of this
+# tree's), so builds and scores in different worktrees do not
 # disturb each other.
 #
 # To remove it: git worktree remove ../dfsrc-wt/<name> (and the branch,
@@ -31,4 +32,7 @@ mkdir -p "$wt/out"
 for d in retail reference; do
   [ -d "$REPO/out/$d" ] && cp -al "$REPO/out/$d" "$wt/out/$d"
 done
+# the build's rules (dsp2mk.py writes them at a build): build/try.sh reads
+# its compile line from them, so it works before the worktree's first build
+[ -d "$REPO/.build" ] && cp -r "$REPO/.build" "$wt/.build"
 echo "worktree.sh: $wt on branch wt/$name (from $base)"
