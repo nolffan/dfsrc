@@ -181,6 +181,21 @@ extern int g_9f217c;                                         // 0x9f217c, -1: ea
 SVRTEAM g_Teams[70];                                         // 0x9e06b8
 // The statistics of the game (0x84 bytes: StartStats clears them; the
 // addresses come from PlayerKilled and CountScore).
+// One set of the counts of the statistics (0x30 bytes; two in GAMESTATS).
+struct STATSET {
+    int ai;                                     // +0x00
+    int aipoints;                               // +0x04
+    int soldiers;                               // +0x08
+    int soldierpoints;                          // +0x0c
+    int vehicles;                               // +0x10
+    int vehiclepoints;                          // +0x14
+    int aircraft;                               // +0x18
+    int aircraftpoints;                         // +0x1c
+    int side1;                                  // +0x20
+    int side1points;                            // +0x24
+    int side0;                                  // +0x28
+    int side0points;                            // +0x2c
+};
 struct GAMESTATS {
     int ai;                                     // 0x9eaa30
     int sides;                                  // 0x9eaa34
@@ -188,24 +203,9 @@ struct GAMESTATS {
     int vehicles;                               // 0x9eaa3c
     int soldiers;                               // 0x9eaa40
     int aircraft;                               // 0x9eaa44
-    int playerai;                               // 0x9eaa48, the AI that the player killed (PlayerKilled)
-    int playeraipoints;                         // 0x9eaa4c
-    int unknown20[(0x48 - 0x20) / 4];
-    int killedai;                               // 0x9eaa78
-    int killedaipoints;                         // 0x9eaa7c
-    int killedsoldiers;                         // 0x9eaa80
-    int killedsoldierpoints;                    // 0x9eaa84
-    int killedvehicles;                         // 0x9eaa88
-    int killedvehiclepoints;                    // 0x9eaa8c
-    int killedaircraft;                         // 0x9eaa90
-    int killedaircraftpoints;                   // 0x9eaa94
-    int killedside1;                            // 0x9eaa98
-    int killedside1points;                      // 0x9eaa9c
-    int killedside0;                            // 0x9eaaa0
-    int killedside0points;                      // 0x9eaaa4
-    int scores;                                 // 0x9eaaa8
-    int points;                                 // 0x9eaaac
-    int unknown80;                              // 0x9eaab0
+    STATSET player;                             // 0x9eaa48, what the player killed (ObjectKilled; PlayerKilled counts the AI)
+    STATSET killed;                             // 0x9eaa78 (PlayerKilled, CountScore)
+    int unknown78[3];                           // 0x9eaaa8
 };
 
 GAMESTATS g_Stats;                                           // 0x9eaa30
@@ -216,8 +216,8 @@ int g_9eaab4;                                                // 0x9eaab4, the pl
 #define g_StatVehicles g_Stats.vehicles
 #define g_StatSoldiers g_Stats.soldiers
 #define g_StatAircraft g_Stats.aircraft
-#define g_StatScores g_Stats.killedai          // CountScore adds to the counts of the AI
-#define g_StatPoints g_Stats.killedaipoints
+#define g_StatScores g_Stats.killed.ai          // CountScore adds to the counts of the AI
+#define g_StatPoints g_Stats.killed.aipoints
 
 OBJECT g_EffectObj;                                          // 0x9ed338
 int g_9ed618;                                                // 0x9ed618
@@ -1650,32 +1650,32 @@ void PlayerKilled(OBJECT *obj, OBJECT *other, float how)
     else if (g_9f217c == 1)
         points = points * 3 >> 1;
     if (OBJ_FIELD(other, char, 0x286)) {
-        g_Stats.playerai++;
-        g_Stats.playeraipoints += points;
+        g_Stats.player.ai++;
+        g_Stats.player.aipoints += points;
     } else if (other->side == 0) {
         if (OBJ_FIELD(def, int, 0x38) == 3) {
-            g_Stats.killedside0++;
-            g_Stats.killedside0points -= points;
-            if (g_Stats.killedside0 == 1) {
+            g_Stats.killed.side0++;
+            g_Stats.killed.side0points -= points;
+            if (g_Stats.killed.side0 == 1) {
                 if (g_PlayerState.player->info->flags & 0x200)
                     goto done;
                 PlayRadio(g_Snd_VX_WARN_NEUT, &g_PlayerState.player->pos);
             }
-            if (g_Stats.killedside0 >= 10 && !(g_PlayerState.player->info->flags & 0x200)) {
+            if (g_Stats.killed.side0 >= 10 && !(g_PlayerState.player->info->flags & 0x200)) {
                 PlayRadio(g_Snd_VX_BERZERKER_NEUT, &g_PlayerState.player->pos);
                 g_PlayerState.player->info->flags |= 0x200;
             }
         }
     } else if (other->side == 1) {
         if (OBJ_FIELD(def, int, 0x38) == 3) {
-            g_Stats.killedside1++;
-            g_Stats.killedside1points -= points;
-            if (g_Stats.killedside1 == 1) {
+            g_Stats.killed.side1++;
+            g_Stats.killed.side1points -= points;
+            if (g_Stats.killed.side1 == 1) {
                 if (g_PlayerState.player->info->flags & 0x200)
                     goto done;
                 PlayRadio(g_Snd_VX_WARN_TEAM, &g_PlayerState.player->pos);
             }
-            if (g_Stats.killedside1 >= 2 && !(g_PlayerState.player->info->flags & 0x200)) {
+            if (g_Stats.killed.side1 >= 2 && !(g_PlayerState.player->info->flags & 0x200)) {
                 PlayRadio(g_Snd_VX_BERZERKER, &g_PlayerState.player->pos);
                 g_PlayerState.player->info->flags |= 0x200;
             }
@@ -1684,10 +1684,10 @@ void PlayerKilled(OBJECT *obj, OBJECT *other, float how)
         switch (OBJ_FIELD(def, unsigned char, 0x166)) {
         case 3:
         case 4:
-            g_Stats.killedvehicles++;
-            g_Stats.killedvehiclepoints += points;
-            if (g_Stats.killedvehicles > g_Stats.vehicles) {
-                points = g_Stats.killedvehicles - g_Stats.vehicles;
+            g_Stats.killed.vehicles++;
+            g_Stats.killed.vehiclepoints += points;
+            if (g_Stats.killed.vehicles > g_Stats.vehicles) {
+                points = g_Stats.killed.vehicles - g_Stats.vehicles;
                 g_Stats.vehicles += points;
                 g_Stats.enemies += points;
             }
@@ -1699,28 +1699,28 @@ void PlayerKilled(OBJECT *obj, OBJECT *other, float how)
         case 7:
         case 8:
         case 10:
-            g_Stats.killedsoldiers++;
-            g_Stats.killedsoldierpoints += points;
-            if (g_Stats.killedsoldiers > g_Stats.soldiers) {
-                points = g_Stats.killedsoldiers - g_Stats.soldiers;
+            g_Stats.killed.soldiers++;
+            g_Stats.killed.soldierpoints += points;
+            if (g_Stats.killed.soldiers > g_Stats.soldiers) {
+                points = g_Stats.killed.soldiers - g_Stats.soldiers;
                 g_Stats.soldiers += points;
                 g_Stats.enemies += points;
             }
             break;
         case 9:
-            g_Stats.killedaircraft++;
-            g_Stats.killedaircraftpoints += points;
-            if (g_Stats.killedaircraft > g_Stats.aircraft) {
-                points = g_Stats.killedaircraft - g_Stats.aircraft;
+            g_Stats.killed.aircraft++;
+            g_Stats.killed.aircraftpoints += points;
+            if (g_Stats.killed.aircraft > g_Stats.aircraft) {
+                points = g_Stats.killed.aircraft - g_Stats.aircraft;
                 g_Stats.aircraft += points;
                 g_Stats.enemies += points;
             }
             break;
         default:
-            g_Stats.killedsoldiers++;
-            g_Stats.killedsoldierpoints += points;
-            if (g_Stats.killedsoldiers > g_Stats.soldiers) {
-                points = g_Stats.killedsoldiers - g_Stats.soldiers;
+            g_Stats.killed.soldiers++;
+            g_Stats.killed.soldierpoints += points;
+            if (g_Stats.killed.soldiers > g_Stats.soldiers) {
+                points = g_Stats.killed.soldiers - g_Stats.soldiers;
                 g_Stats.soldiers += points;
                 g_Stats.enemies += points;
             }
@@ -1741,25 +1741,25 @@ done:
 void ObjectKilled(OBJECT *obj, OBJECT *other, float how)
 {
     if (OBJ_FIELD(other, char, 0x286)) {
-        g_Stats.killedai++;
-        g_Stats.killedaipoints += OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.ai++;
+        g_Stats.player.aipoints += OBJ_FIELD(other->def, short, 0x164);
         return;
     }
     if (other->side == 0) {
-        g_Stats.killedside0++;
-        g_Stats.killedside0points -= OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.side0++;
+        g_Stats.player.side0points -= OBJ_FIELD(other->def, short, 0x164);
         return;
     }
     if (other->side == 1) {
-        g_Stats.killedside1++;
-        g_Stats.killedside1points -= OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.side1++;
+        g_Stats.player.side1points -= OBJ_FIELD(other->def, short, 0x164);
         return;
     }
     switch (OBJ_FIELD(other->def, unsigned char, 0x166)) {
     case 3:
     case 4:
-        g_Stats.killedvehicles++;
-        g_Stats.killedvehiclepoints += OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.vehicles++;
+        g_Stats.player.vehiclepoints += OBJ_FIELD(other->def, short, 0x164);
         return;
     case 1:
     case 2:
@@ -1768,16 +1768,16 @@ void ObjectKilled(OBJECT *obj, OBJECT *other, float how)
     case 7:
     case 8:
     case 10:
-        g_Stats.killedsoldiers++;
-        g_Stats.killedsoldierpoints += OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.soldiers++;
+        g_Stats.player.soldierpoints += OBJ_FIELD(other->def, short, 0x164);
         return;
     case 9:
-        g_Stats.killedaircraft++;
-        g_Stats.killedaircraftpoints += OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.aircraft++;
+        g_Stats.player.aircraftpoints += OBJ_FIELD(other->def, short, 0x164);
         return;
     default:
-        g_Stats.killedsoldiers++;
-        g_Stats.killedsoldierpoints += OBJ_FIELD(other->def, short, 0x164);
+        g_Stats.player.soldiers++;
+        g_Stats.player.soldierpoints += OBJ_FIELD(other->def, short, 0x164);
         return;
     }
 }
