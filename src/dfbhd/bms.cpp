@@ -2017,31 +2017,22 @@ int StaticPartsHit(VECTOR4 *pts, int *radius, int n, OBJECT *obj)
 
 // 0x4753a0: the plane (four ints) of the static object (category 5) that
 // pos hits, and its number.
-// near: our compiler keeps the zero in ebx for the test of the count
-// (retail: ecx for the stores, test for the count).
 void FindStaticHit(VECTOR *pos, int *plane, int *hit)
 {
     int i;
     OBJECT *o;
-    int dist;
-    STATICRAY r;
+    PLANERAY r;
 
     r.pos = *pos;
-    g_HitPlane[0] = 0;
-    g_HitPlane[1] = 0;
-    g_HitPlane[2] = 0;
-    dist = 0x8000;
-    g_HitPlane[3] = 0;
+    r.dist = 0x8000;
+    memset(g_HitPlane, 0, sizeof(g_HitPlane));
     g_HitObject = 0;
     g_HitUnknown961640 = 0;
     o = g_Objects2;
     for (i = 0; i < g_NumObjects2; i++, o++)
         if (o->def && o->def->category == 5)
-            StaticPartsHit((VECTOR4 *)&r, &dist, 1, o);
-    plane[0] = g_HitPlane[0];
-    plane[1] = g_HitPlane[1];
-    plane[2] = g_HitPlane[2];
-    plane[3] = g_HitPlane[3];
+            StaticPartsHit((VECTOR4 *)&r, &r.dist, 1, o);
+    memcpy(plane, g_HitPlane, sizeof(g_HitPlane));
     *hit = g_HitObject;
 }
 
