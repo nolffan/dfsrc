@@ -3911,7 +3911,10 @@ IDNAME *FindIdName(IDNAME *list, int id)
 }
 
 // near: retail keeps a pointer to the name of the entry (8 bytes
-// longer; source shape not found).
+// longer; source shape not found). Retail: lea 4(esi),eax next to the
+// test of list->name, then the call reads (eax). Tried: "while (*(p =
+// &list->name))" (a second load, no lea), "p = &list->name" in the body,
+// the comma form, (&list->name)[0].
 // 0x4bd0d0: the entry of name (any case) in the same list.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {

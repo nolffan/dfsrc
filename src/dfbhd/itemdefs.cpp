@@ -925,7 +925,8 @@ int ParseItemDef(TOKENS *t, int line)
 // 0x466a50: a line of the health file: the id (+1000000) of a definition
 // and its four health values.
 // near: retail returns for t == 0 before it saves ebx and edi
-// (shrink-wrapping).
+// (shrink-wrapping). "if (!t) return 0;" first gives the same code as the
+// nested if (also GRMMESH::ParseLine, eyes.cpp).
 int ParseItemHealth(TOKENS *t, int line)
 {
     int id;

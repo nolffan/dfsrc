@@ -293,6 +293,9 @@ void remap_SetKey4(int k, int key)
 
     // near: retail keeps both the count and the offset of the key, and
     // clears the binding through a pointer (lea); ours folds the pointer.
+    // Tried: the direct form, p set in the if, a local for the value, a
+    // dead use of p (the trace form of guide 10), an inline helper that
+    // takes the pointer.
     for (i = 0; i < g_Pilot->numKeys; i++) {
         p = &g_Pilot->keys[i].bind[2];
         if (*p == key)
@@ -805,7 +808,9 @@ void WriteKeyList(void)
     fclose(f);
 }
 
-// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx): the
+// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx, and
+// its pointer d points to the start of the KEYDEF, ours to +8. Tried: four
+// names for n, "n++; if (n == 190)", ">= 190"): the
 // key map of the game: def_keys.bin (a player), else the
 // commands of the table that can be remapped (190 at most); then the keys
 // of zboard.key (when the API is registered) and of default.key.
