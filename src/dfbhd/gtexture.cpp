@@ -30,10 +30,8 @@ void Ghw_SetClipRect(const RECT *r)
     g_ClipRect = *r;
 }
 
-// 0x5b6e60. near (as 0x5b6f40, 0x5b7020, 0x5b7100): retail computes
-// t * b->rhw before s * a->rhw; our compiler puts the products of a
-// first, in all orders of the source, also with temporaries and inline
-// functions. The other lines are identical.
+// 0x5b6e60. The parentheses in the rhw line are necessary: without them
+// VC6 computes s * a->rhw first, in all orders of the source.
 // The clip of a line from a to b at an edge: out gets the point on
 // the edge. 0: both are inside, -1: both are outside, 1: a is outside,
 // 2: b is outside.
@@ -57,7 +55,7 @@ int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->x = e;
     out->y = s * a->y + t * b->y;
     out->z = s * a->z + t * b->z;
-    out->rhw = t * b->rhw + s * a->rhw;
+    out->rhw = (t * b->rhw) + (s * a->rhw);
     out->u = (t * (b->u * b->rhw) + s * a->u * a->rhw) / out->rhw;
     out->v = (t * (b->v * b->rhw) + s * a->v * a->rhw) / out->rhw;
     out->diffuse = a->diffuse;
@@ -65,7 +63,7 @@ int ClipLeft(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     return r;
 }
 
-// 0x5b6f40: near (see ClipLeft).
+// 0x5b6f40.
 int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
 {
     float t, s;
@@ -86,7 +84,7 @@ int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->x = e;
     out->y = s * a->y + t * b->y;
     out->z = s * a->z + t * b->z;
-    out->rhw = t * b->rhw + s * a->rhw;
+    out->rhw = (t * b->rhw) + (s * a->rhw);
     out->u = (t * (b->u * b->rhw) + s * a->u * a->rhw) / out->rhw;
     out->v = (t * (b->v * b->rhw) + s * a->v * a->rhw) / out->rhw;
     out->diffuse = a->diffuse;
@@ -94,7 +92,7 @@ int ClipRight(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     return r;
 }
 
-// 0x5b7020: near (see ClipLeft).
+// 0x5b7020.
 int ClipTop(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
 {
     float t, s;
@@ -115,7 +113,7 @@ int ClipTop(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->x = s * a->x + t * b->x;
     out->y = e;
     out->z = s * a->z + t * b->z;
-    out->rhw = t * b->rhw + s * a->rhw;
+    out->rhw = (t * b->rhw) + (s * a->rhw);
     out->u = (a->u * a->rhw * s + b->u * b->rhw * t) / out->rhw;
     out->v = (a->v * a->rhw * s + b->v * b->rhw * t) / out->rhw;
     out->diffuse = a->diffuse;
@@ -123,7 +121,7 @@ int ClipTop(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     return r;
 }
 
-// 0x5b7100: near (see ClipLeft).
+// 0x5b7100.
 int ClipBottom(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
 {
     float t, s;
@@ -144,7 +142,7 @@ int ClipBottom(GCLIPVERTEX *a, GCLIPVERTEX *b, GCLIPVERTEX *out, float e)
     out->x = s * a->x + t * b->x;
     out->y = e;
     out->z = s * a->z + t * b->z;
-    out->rhw = t * b->rhw + s * a->rhw;
+    out->rhw = (t * b->rhw) + (s * a->rhw);
     out->u = (a->u * a->rhw * s + b->u * b->rhw * t) / out->rhw;
     out->v = (a->v * a->rhw * s + b->v * b->rhw * t) / out->rhw;
     out->diffuse = a->diffuse;
