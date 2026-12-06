@@ -17,6 +17,10 @@
 #include "netlib.h"
 #include "menustack.h"
 
+// The menu records (retail passes their names: the records' addresses).
+extern MENUREC g_MainMenuRec;                                // 0x647cf0 (mnumain.cpp)
+extern MENUREC g_PreMenuRec;                                 // 0x648b30
+
 // The data of a sound that the menus play (PlaySoundSet).
 struct MNUSOUND {
     int pitch;                                  // 0x10000 is 1
@@ -129,7 +133,7 @@ int menus_PostStart(void)
                 if (g_9f219c == 2)
                     NameListNext(g_9f1f62, &g_9f1fc4);
                 g_aa7a4c = 7;
-                SetGameMenu("PreMenu");
+                SetGameMenu(g_PreMenuRec.name);
                 return 1;
             }
         }
@@ -151,7 +155,7 @@ int menus_PostStart(void)
     }
     g_aa7a4c = 1;
     g_a34714 = 1;
-    SetGameMenu("MainMenu");
+    SetGameMenu(g_MainMenuRec.name);
     return 1;
 }
 
@@ -257,7 +261,7 @@ int menus_PostPump(void)
                 SetGameMenu(0);
                 return 1;
             }
-            SetGameMenu("MainMenu");
+            SetGameMenu(g_MainMenuRec.name);
             return 1;
         case 4:
             g_aa7a4c = 0;
@@ -272,7 +276,7 @@ int menus_PostPump(void)
                 SetGameMenu(0);
                 return 1;
             }
-            SetGameMenu("MainMenu");
+            SetGameMenu(g_MainMenuRec.name);
             return 1;
         }
     }
@@ -712,7 +716,7 @@ void pumpPreGame(void)
         break;
     case 7:
         g_aa7a4c = 0;
-        SetGameMenu("PreMenu");
+        SetGameMenu(g_PreMenuRec.name);
         g_Menus.unknown = 1;
         break;
     }
