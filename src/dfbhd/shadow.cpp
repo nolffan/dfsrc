@@ -175,6 +175,14 @@ void SHADOW::MakeGrid()
 #define DEFSHADOWMAT(d) (*(GMaterial **)((char *)(d) + 0xe0))
 #define DEFFLOAT(d, off) (*(float *)((char *)(d) + (off)))
 
+// The two sizes of a definition (+0xe8, +0xec). Read through a local
+// pointer: then VC6 compares with "fcomp mem" as retail does (when each
+// operand reads obj->def again, it loads both and uses fcompp).
+struct DEFSIZES {
+    char pad[0xe8];
+    float size1, size2;
+};
+
 extern D3DXMATRIX g_b808c8;                                  // 0xb808c8 (render1.h)
 extern D3DXMATRIX g_e9f3a8;                                  // 0xe9f3a8, the texture matrix of the stage 0 (glib)
 
@@ -183,8 +191,7 @@ D3DXMATRIX *FMulMatrix(D3DXMATRIX *a, D3DXMATRIX *b);        // 0x55d780 (fixmat
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0 (fixmath.cpp)
 }
 
-// 0x533f40 (near: retail loads the 1.0 first in the two reciprocals):
-// draws the grid of the shadow on the ground with the shadow
+// 0x533f40: draws the grid of the shadow on the ground with the shadow
 // texture of the definition of the object, turned with the object.
 void SHADOW::Draw()
 {
@@ -196,6 +203,8 @@ void SHADOW::Draw()
     float sx, sz;
     int s, c;
     SHADOW *sh = this;
+    DEFSIZES *d;
+    D3DXMATRIX *p;
 
     dev = Ghw_GetDevice();
     if (!DEFSHADOWMAT(obj->def))
@@ -206,8 +215,9 @@ void SHADOW::Draw()
     dev->SetMaterial(&mat);
     D3DXMatrixIdentity(&world);
     dev->SetTransform(D3DTS_WORLD, &world);
-    sx = 1.0f / DEFFLOAT(obj->def, 0xe8);
-    sz = 1.0f / DEFFLOAT(obj->def, 0xec);
+    d = (DEFSIZES *)obj->def;
+    sx = 1.0f / d->size1;
+    sz = 1.0f / d->size2;
     memset(&tm, 0, sizeof(tm));
     tm._11 = 1.0f;
     tm._32 = 1.0f;
@@ -224,7 +234,9 @@ void SHADOW::Draw()
     rm._41 = DEFFLOAT(sh->obj->def, 0xf0) + 0.5f;
     rm._42 = DEFFLOAT(sh->obj->def, 0xf4) + 0.5f;
     rm._44 = 1.0f;
-    g_e9f3a8 = tm = *FMulMatrix(&tm, &rm);
+    p = FMulMatrix(&tm, &rm);
+    tm = *p;
+    g_e9f3a8 = *p;
     Ghw_SelectMaterial(DEFSHADOWMAT(sh->obj->def), 0x100000);
     dev->SetStreamSource(0, (IDirect3DVertexBuffer8 *)g_ShadowIB, sizeof(SHADOWVERT));
     dev->SetIndices((IDirect3DIndexBuffer8 *)g_ShadowVB, sh->vbase);
@@ -554,13 +566,6 @@ void RemoveShadow(OBJECT *obj)
 }
 
 // The size of an object for its shadow (OBJDEF +0xe8, +0xec).
-// The two sizes of a definition (+0xe8, +0xec). Read through a local
-// pointer: then VC6 compares with "fcomp mem" as retail does (when each
-// operand reads obj->def again, it loads both and uses fcompp).
-struct DEFSIZES {
-    char pad[0xe8];
-    float size1, size2;
-};
 
 // 0x534c20: the shadow of obj (a new one if it has none); its id is the
 // index | 0x8000, 0 when all 256 are used.

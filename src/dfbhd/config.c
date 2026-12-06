@@ -784,13 +784,12 @@ static __inline char *cfg_NextLine(CFGFILE *f, char *buf, int size)
         return 0;
     s = f->cur;
     cfg_Copy(buf, s, size);
-    f->line++;
     f->last = s;
     f->cur = s + strlen(buf) + 1;
+    f->line++;
     return buf;
 }
 
-/* near: scheduling (the increment of the line). */
 /* 0x566750: reads the next line of a key of the current label: its text
  * after the "=" and its value as an integer. */
 int CfgReadKey(char *key, char *buf, int size, int *num, CFGFILE *f)

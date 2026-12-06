@@ -344,13 +344,17 @@ int GMaterial::SetLighting(DWORD flags)
     return 0;
 }
 
-// 0x5b2b30. near: retail tests the byte of a stage before it widens
-// it (with b a pointer to the byte, only the address of the load
-// differs; with b an unsigned char, VC6 spills it).
+// 0x5b2b30. near (150/152 bytes): retail tests the byte of a stage
+// before it widens it. With b a pointer to the byte (this form), only the
+// load differs: retail loads the byte in each branch, ours makes the
+// address in each branch and loads it once after them. With b an int,
+// VC6 widens the byte at the load; with b (or a and b) an unsigned char,
+// it spills b; a BYTE temporary for the test of a spills it too.
 // The states of the four stages.
 int GMaterial::SetStageStates()
 {
-    int i, a, b;
+    int i, a;
+    BYTE *b;
 
     if (!(m_Flags & 4)) {
         GMaterial_Draw2D(0, 1, 0);
@@ -362,14 +366,14 @@ int GMaterial::SetStageStates()
     for (i = 0; i < 4; i++) {
         if (g_ForceA[i]) {
             a = g_ForceA[i];
-            b = g_ForceB[i];
+            b = &g_ForceB[i];
         } else {
             if (!m_StageA[i])
                 continue;
             a = m_StageA[i];
-            b = m_StageB[i];
+            b = &m_StageB[i];
         }
-        GMaterial_Draw2D(i, a, b ? (int)&g_StageMatrix[b] : 0);
+        GMaterial_Draw2D(i, a, *b ? (int)&g_StageMatrix[*b] : 0);
     }
     return 0;
 }
