@@ -429,8 +429,9 @@ void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
 // the rest matrices of the bones of the bind animation (the animation if
 // there is none). With the points of the bones when the animation has
 // them (flag 2).
-// near: ours keeps a zero in esi for the tests; retail keeps anim in the
-// slot of s and the second loop's counter on the stack.
+// near: ours keeps a zero in esi for the tests and s in edi; retail keeps
+// s in esi, anim in the slot of s, i in esi in the first loop, out in its
+// slot, and the second loop's counter on the stack.
 void ComputeBones(ANIMSTATE *s, float *out)
 {
     ANIM *anim;

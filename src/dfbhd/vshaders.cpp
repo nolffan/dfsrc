@@ -194,7 +194,7 @@ void DrawViewLineB(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
     }
     ViewPoint(view, &x0, &y0);
     ViewPoint(view, &x1, &y1);
-    if (x1 != x0 || y1 != y0) {
+    if (x1 - x0 || y1 - y0) {
         v[0].x = (float)x0;
         v[0].y = (float)y0;
         v[0].z = 0.5f;
@@ -295,7 +295,7 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
     }
     ViewPoint(view, &x0, &y0);
     ViewPoint(view, &x1, &y1);
-    if (x1 != x0 || y1 != y0) {
+    if (x1 - x0 || y1 - y0) {
         v[0].x = (float)x0;
         v[0].y = (float)y0;
         v[0].z = 0.5f;
@@ -316,7 +316,14 @@ void DrawViewLineA(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
 // 0x52d600: a line in pixels, clipped to the rectangle of the view
 // (Cohen-Sutherland). near: retail keeps the top and the bottom of the
 // clip in the slots of view and y0 (we: one more slot), and pushes the
-// saved registers after the guard of the static.
+// saved registers after the guard of the static. Retail keeps c0 in its
+// stack slot (orl to memory) and c1 in edx; ours the other way. Found:
+// GColor(color) (retail pushes the colour as a register) and the test
+// "x1 - x0 || y1 - y0" (retail subtracts). Tried for the outcodes: the
+// order of the declarations and of the zero stores, c0 = c1 = 0, |= 8,
+// an inline outcode function, the operands of &, | and ^, locals or a
+// pointer for the clip rectangle. The same residual is in DrawViewLineA,
+// B, C and D.
 void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1, int color)
 {
     static GVERTEX v;
@@ -396,7 +403,7 @@ void DrawViewLine(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a1
         }
     }
     if (x1 - x0 || y1 - y0) {
-        Ghw_SetColor(color);
+        Ghw_SetColor(GColor(color));
         Ghw_LineXY(x0, y0, x1, y1);
     }
 }
@@ -481,8 +488,8 @@ void DrawViewLineC(VIEWPORT *view, int x0, int y0, int a0, int x1, int y1, int a
             }
         }
     }
-    if (x1 != x0 || y1 != y0) {
-        Ghw_SetColor(color);
+    if (x1 - x0 || y1 - y0) {
+        Ghw_SetColor(GColor(color));
         Ghw_LineXY(x0, y0, x1, y1);
     }
 }
@@ -568,7 +575,7 @@ void DrawViewLineD(VIEWPORT *view, int x0, int y0, int x1, int y1, int color, in
             }
         }
     }
-    if (x1 != x0 || y1 != y0) {
+    if (x1 - x0 || y1 - y0) {
         v[0].x = (float)x0;
         v[0].y = (float)y0;
         v[0].z = 0.5f;

@@ -551,7 +551,8 @@ void SetCampaign_chooser(BUTTONPRIM *b, int state)
 }
 
 // 0x4e0010 (near: esi and edi change places in the search loop, and the
-// store of g_9f1fc4 comes later): the hover of a button of the list of the missions (as
+// store of g_9f1fc4 comes later; tried: the two stores in the other order,
+// the operands of the tests, a local copy of kind): the hover of a button of the list of the missions (as
 // SetMission): the mission of the line becomes the current mission, its
 // briefing goes into the text PARAM2, its loadout to the pilot. Retail
 // bug: in state 0 it reads the name of the mission without a test of the
