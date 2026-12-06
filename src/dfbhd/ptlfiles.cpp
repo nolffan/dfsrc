@@ -1276,7 +1276,12 @@ struct PTLRGBA {
 // 0x55c830: the light of the particles from the sky: the direction of the
 // sun, the colour of the sun and the sky, the ambient colour of the
 // ceiling and the floor, and the gain. Then moves the effects on.
-// near: the schedule of the loads of the colours (2 bytes more).
+// Which of the fades 0 and 2 is the ceiling is not known: these names
+// give retail's registers and stack slots.
+// near: the ambient colour: retail adds the three pairs of bytes before
+// it stores the first byte of out (ours stores out.r first). Tried: the
+// three values in BYTE locals first, the other order of the operands of
+// the sums. The (int) compares of gain give retail's cmp $0x40,%al.
 void SetParticleLight(int frame)
 {
     PTLRGBA gain;
@@ -1298,8 +1303,8 @@ void SetParticleLight(int frame)
     sun = *(PTLRGBA *)&g_Sky.fades[5].cur;
     gain = *(PTLRGBA *)&g_Sky.fades[8].cur;
     sky = *(PTLRGBA *)&g_Sky.fades[6].cur;
-    floor = *(PTLRGBA *)&g_Sky.fades[2].cur;
-    ceiling = *(PTLRGBA *)&g_Sky.fades[0].cur;
+    ceiling = *(PTLRGBA *)&g_Sky.fades[2].cur;
+    floor = *(PTLRGBA *)&g_Sky.fades[0].cur;
     s.r = sun.r * (1.0f / 255.0f);
     s.g = sun.g * (1.0f / 255.0f);
     s.b = sun.b * (1.0f / 255.0f);
@@ -1317,20 +1322,20 @@ void SetParticleLight(int frame)
     if (c.b < 1.0f)
         out.b = (BYTE)(c.b * 255.0f);
     g_ParticleManager->light = *(DWORD *)&out;
-    out.r = (BYTE)((floor.r + ceiling.r) >> 1) / 2 + 0x80;
-    out.g = (BYTE)((floor.g + ceiling.g) >> 1) / 2 + 0x80;
-    out.b = (BYTE)((floor.b + ceiling.b) >> 1) / 2 + 0x80;
+    out.r = (BYTE)((ceiling.r + floor.r) >> 1) / 2 + 0x80;
+    out.g = (BYTE)((ceiling.g + floor.g) >> 1) / 2 + 0x80;
+    out.b = (BYTE)((ceiling.b + floor.b) >> 1) / 2 + 0x80;
     g_ParticleManager->ambient = *(DWORD *)&out;
-    if (gain.r < 0x40)
-        gain.r <<= 2;
+    if ((int)gain.r < 0x40)
+        gain.r = gain.r * 4;
     else
         gain.r = 0xff;
-    if (gain.g < 0x40)
-        gain.g <<= 2;
+    if ((int)gain.g < 0x40)
+        gain.g = gain.g * 4;
     else
         gain.g = 0xff;
-    if (gain.b < 0x40)
-        gain.b <<= 2;
+    if ((int)gain.b < 0x40)
+        gain.b = gain.b * 4;
     else
         gain.b = 0xff;
     g_ParticleManager->gain = *(DWORD *)&gain;

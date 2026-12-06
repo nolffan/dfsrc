@@ -355,7 +355,10 @@ void RadioConvoy(int id, int marker)
 }
 
 // 0x443df0: near: retail keeps a zero in edx from the entry (the compares
-// and the two zero angles); the same size. A radio slot for the object id: a Black Hawk comes from a
+// and the two zero angles) and clears eax for each VEHMSG; ours keeps a
+// zero in edi only after NewRadioHeli. Tried: m = 0 at the top with o,
+// the VEHMSG stores in an inline function (the frame becomes smaller).
+// A radio slot for the object id: a Black Hawk comes from a
 // marker (0x258 units in x, 0x50 above it) with two soldiers. Retail uses
 // the helicopter before it tests that there is one.
 void RadioHeli(int id, int marker)
