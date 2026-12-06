@@ -144,19 +144,11 @@ static inline void TranslateMatrix(D3DMATRIX *m, float x, float y, float z)
     m->_43 = z;
 }
 
-static inline void TextureMatrix(D3DMATRIX *m, float u, float v)
-{
-    memset(m, 0, sizeof(*m));
-    m->_31 = u;
-    m->_32 = v;
-    m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
-}
 // Ghw_Draw2D (glib.h) with its third argument as a matrix.
 typedef void (*DRAW2DFN)(int a, int b, D3DMATRIX *m);
 
 // 0x4eb960: the splash at the water level, its texture moved by the time.
-// near: retail pushes the address of the texture matrix before the store
-// of _31, ours after the store of _32.
+// The texture matrix is written in the function, not by an inline function.
 void SPLASH::Draw()
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -181,7 +173,10 @@ void SPLASH::Draw()
     mat.Diffuse.a = scale;
     dev->SetMaterial(&mat);
     Ghw_SelectMaterial(g_WakeMat, 0x100000);
-    TextureMatrix(&m, (g_Unknown9f3730 & 0x1ff) * 0.001953125f, (g_Unknown9f3730 & 0x3ff) * -0.01171875f);
+    memset(&m, 0, sizeof(m));
+    m._31 = (g_Unknown9f3730 & 0x1ff) * 0.001953125f;
+    m._32 = (g_Unknown9f3730 & 0x3ff) * -0.01171875f;
+    m._11 = m._22 = m._33 = m._44 = 1.0f;
     ((DRAW2DFN)Ghw_Draw2D)(0, 8, &m);
     dev->SetStreamSource(0, g_SplashVB, 0x24);
     dev->SetIndices(g_SplashIB, 0);

@@ -611,7 +611,9 @@ inline void SinCosLerp(int angle, int *sin, int *cos)
 
 // 0x55e450: the place of a matrix: the angles (yaw, pitch, roll) of the
 // rotation and the translation.
-// near: retail loads m[0] after the first fild (the register of the load).
+// near: the stack slots of s2 and c2 (retail puts s2 in the slot of p and
+// c2 at -0x8, ours the reverse; the order of the declarations and the names
+// do not change it).
 void MatrixToPlace(PLACE *p, MATRIX *m)
 {
     int x0, y0, z0;
@@ -623,9 +625,9 @@ void MatrixToPlace(PLACE *p, MATRIX *m)
     y2 = -m->m[6];
     z2 = m->m[10];
     y0 = -m->m[4];
-    x0 = m->m[0];
     x2 = m->m[2];
     z0 = m->m[8];
+    x0 = m->m[0];
     p->angle.x = (int)(atan2((double)y0, (double)x0) * -683565275.5764316);
     SinCosLerp(p->angle.x, &s, &c);
     ROTATE22(y2, x2, c, s);

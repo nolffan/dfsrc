@@ -1135,8 +1135,11 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
     }
 }
 
-// 0x4fbed0: the same with the viewport scaled by sx, sy. near: as
-// SetViewMatrix (and the load of the far plane).
+// 0x4fbed0: the same with the viewport scaled by sx, sy. near: retail
+// loads the far plane after the multiply by sx, ours before it. The form
+// of SetViewMatrix's expression for fovy and sx * width do not give it;
+// note: sx * width here makes SetViewMatrix (before it in the file) not
+// identical.
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();

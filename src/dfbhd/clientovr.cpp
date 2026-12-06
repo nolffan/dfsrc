@@ -300,7 +300,9 @@ void DrawScores(VIEWPORT *view)
 // side (with the class of the players of our side) or in columns of 16,
 // and the ping of each player.
 // near: retail keeps the shared call of the class names at the last case
-// (the default), we at the first.
+// (the default), we at the first. A default case in the switch, the switch
+// written here with a store to cls in each case (both keep the first copy),
+// and a key local with one call (a mov to eax in each case) do not give it.
 void DrawKillList(void)
 {
     char side;

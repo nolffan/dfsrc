@@ -623,7 +623,8 @@ void CModel::CountRecords(int *a, int *b)
 }
 
 // 0x511c50 (near: retail stores mat before it loads tex for the second
-// material): makes the vertex and index buffers of the surfaces again (the
+// material; o->surf[j] in place of the surf pointer is 33 bytes longer):
+// makes the vertex and index buffers of the surfaces again (the
 // memory of the vertex buffers in id[1]) and loads the textures and the
 // materials of the surfaces.
 void CModel::Restore()
