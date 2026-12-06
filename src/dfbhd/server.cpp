@@ -865,6 +865,11 @@ void ServerObjectRequest(SVRPLAYER *pl, short *msg)
 
 // 0x49ac70: a player calls an artillery strike at its place; the answer
 // (message 0x1f) is 1 if a strike was free.
+// near (173 of 172 bytes): retail sets a zero register (xor edx,edx) for
+// the compares with 0 and the store of the 0 answer, and does the
+// decrement of g_StrikesLeft in esi. Tried: a local zero (int and char)
+// for the answer and the compares, one shared answer with break, a store
+// of 0 before the loop. None sets the zero register.
 void ServerArtyRequest(SVRPLAYER *pl)
 {
     char *p;
@@ -1324,8 +1329,8 @@ void ServerPingAnswer(SVRPLAYER *pl, char *msg)
 void ServerPlayerInfoRequest(SVRPLAYER *pl, char *msg)
 {
     char *p = msg;
-    char c = *p++;
-    unsigned char a = *p;
+    char c = MSGREAD(p, char);
+    unsigned char a = MSGREAD(p, unsigned char);
     MSGTRACE(p);
     int i = c;
     SVRPLAYER *other;
@@ -2776,19 +2781,18 @@ extern "C" unsigned int Crc32(char *p, int n);               // 0x4c6010 (tokfil
 // definition without its three pointers. A wrong answer of a human player
 // goes to the punt log ("ACRC").
 // A retail bug: the text of the failure is made but not written.
-// near: retail reads the CRC (msg + 1) before the increment of msg and the
-// index after it; ours reads the CRC later.
 void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg)
 {
+    char *p = msg;
     int i;
     unsigned int crc;
     int a, b, c;
     unsigned int want;
     char text[0x200];
 
-    i = MSGREAD(msg, char);
-    crc = MSGREAD(msg, unsigned int);
-    MSGTRACE(msg);
+    i = MSGREAD(p, char);
+    crc = MSGREAD(p, unsigned int);
+    MSGTRACE(p);
     if (i < 0 || i >= g_NumAmmoDefs)
         return;
     a = g_AmmoDefs[i].unknown50;

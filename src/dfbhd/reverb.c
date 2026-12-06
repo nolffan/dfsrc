@@ -255,33 +255,43 @@ void ff_Free(FFDEV *d)
 
 static __inline FFDEV *ff_Find(GUID *g)
 {
-    FFDEV *d = s_Head;
+    FFDEV *d = 0;
     char *a, *b;
     int n;
 
-    if (g)
-        for (; d; d = d->next) {
+    if (g) {
+        d = s_Head;
+        while (d) {
             a = (char *)&d->guid;
             n = 16;
-            if (a && *a == *(char *)g) {
+            if (a) {
                 b = (char *)g;
-                do {
-                    if (n < 1)
+                while (*a == *b) {
+                    if (n <= 0)
                         break;
                     a++;
                     b++;
                     n--;
-                } while (*a == *b);
+                }
                 if (!n)
                     break;
             }
+            d = d->next;
+            if (!d)
+                break;
         }
+    }
     return d;
 }
 
 /* 0x56c110: the force feedback of the selected joystick; -1 if it has
  * none.
- * near: the loop of the search (the inline ff_Find). */
+ * near (180 of 182 bytes): only the compare loop of the inline ff_Find:
+ * retail increments a second pointer b (inc %esi), ours keeps b - a
+ * (sub %eax,%esi; mov 1(%esi,%eax),%bl). Tried: b set before the test of
+ * a or of the first bytes, the order of the increments, a for loop with
+ * the increments in its step, unsigned char, a dead use of b after the
+ * loop, a separate inline compare function. */
 int ff_Open(void)
 {
     FFDEV *d;
@@ -291,11 +301,12 @@ int ff_Open(void)
         s_DI = g_DirectInput;
         if (ff_Create(&g_JoySel->guidInstance)) {
             d = ff_Find(&g_JoySel->guidInstance);
-            if (d) {
+            if (!d)
+                ff_Select(0);
+            else {
                 ff_Select(d);
                 return 0;
             }
-            ff_Select(0);
         }
         ff_Select(0);
     }
