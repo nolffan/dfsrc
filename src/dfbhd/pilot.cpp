@@ -348,7 +348,10 @@ static inline int AxisOrMouse(int c, int target)
 }
 
 // 0x45fbe0: the commands of the joystick.
-// near: register allocation (esi and edi are exchanged).
+// near: register allocation (esi and edi are exchanged: retail keeps c in
+// edi and the offset of the command in esi). Tried: no k, k first, the
+// order and the types of the locals, an early return, an AxisOrMouse
+// with k.
 void JoyCommands(int target)
 {
     KEYCMD *k;

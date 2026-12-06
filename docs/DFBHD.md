@@ -99,6 +99,21 @@ file.
   and the network library have the same mutex class). Thus a function
   that has no address can be a folded copy: search the image for its
   bytes.
+* The zero stores of `memset(a, 0, 8)` on global arrays use eax, ecx and
+  edx in turn, by statement order. The order of the stores (and thus of
+  the arrays at the relocations) follows the source order of the
+  memsets, also when exematch masks the relocations: check
+  out/progress/datarefs.csv (`InitVertexShaders`, 0x52e830).
+* In a loop, `if (out) { ... } else break;` and `if (!out) break; ...`
+  give the same code, but the order of the epilogue blocks after the
+  loop changes (`ScanTargets`, 0x4c2790).
+* VC6 keeps a load through a pointer parameter (`*sel`) in a register or
+  a stack slot for the whole loop when the loop does not write memory.
+  When retail loads it again in each iteration, read it through a
+  `volatile` pointer (`NextLoadout`, 0x45f440).
+* Two `int n = field; n += param;` blocks with the same tail are merged
+  by VC6 (a jump into the other block), but `param += field;` blocks are
+  not (`CDataBuf::Seek`, 0x446960).
 
 ## The translation units
 

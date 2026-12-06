@@ -1321,6 +1321,10 @@ void Unknown4e1020(int pos, char *name, int kind)
     }
 }
 
+// near: in the third block retail computes the index in ecx and loads
+// none->text into edx; ours uses eax and ecx. Tried: the form of the
+// first block, a pointer to the weapon, a second local, an index local,
+// a ternary, "!= NULL", the else first.
 // 0x4e1180: the names of the weapons of the loadout (NONE for none).
 void Unknown4e1180(char *loadout)
 {

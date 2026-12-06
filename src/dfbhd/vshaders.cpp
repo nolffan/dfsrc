@@ -851,8 +851,7 @@ void InitShaders(int flags)
 // The text of a vertex shader while it is assembled (0x4000 bytes).
 char g_ShaderText[0x4000];                                   // 0xe08934
 
-// 0x52e830 (near: VC6 puts three stores of the zeros of the handles
-// before the single handles; retail after them): assembles the vertex
+// 0x52e830: assembles the vertex
 // shaders (vs.1.1) of the models from parts of their text and makes them:
 // the shaders of the first group with the declaration of one stream, the
 // shaders of the second group (two of each: without and with the
@@ -1621,9 +1620,6 @@ void InitVertexShaders(void)
         memset(g_VShadere08904, 0, sizeof(g_VShadere08904));
         memset(g_VShadere088d8, 0, sizeof(g_VShadere088d8));
         memset(g_VShadere088a4, 0, sizeof(g_VShadere088a4));
-        memset(g_VShadere088d0, 0, sizeof(g_VShadere088d0));
-        memset(g_VShadere0ca1c, 0, sizeof(g_VShadere0ca1c));
-        memset(g_VShadere0892c, 0, sizeof(g_VShadere0892c));
         g_VShadere0c93c = 0;
         g_VShadere0c934 = 0;
         g_VShadere0ca44 = 0;
@@ -1643,14 +1639,17 @@ void InitVertexShaders(void)
         g_VShadere0890c = 0;
         g_VShadere0c94c = 0;
         g_VShadere088e4 = 0;
-        memset(g_VShadere088ec, 0, sizeof(g_VShadere088ec));
-        memset(g_VShadere0c988, 0, sizeof(g_VShadere0c988));
+        memset(g_VShadere088d0, 0, sizeof(g_VShadere088d0));
+        memset(g_VShadere0ca1c, 0, sizeof(g_VShadere0ca1c));
+        memset(g_VShadere0892c, 0, sizeof(g_VShadere0892c));
         memset(g_VShadere088c4, 0, sizeof(g_VShadere088c4));
+        memset(g_VShadere088ec, 0, sizeof(g_VShadere088ec));
         memset(g_VShadere0ca24, 0, sizeof(g_VShadere0ca24));
-        memset(g_VShadere0c940, 0, sizeof(g_VShadere0c940));
         memset(g_VShadere0ca48, 0, sizeof(g_VShadere0ca48));
+        memset(g_VShadere0c988, 0, sizeof(g_VShadere0c988));
         memset(g_VShadere0ca3c, 0, sizeof(g_VShadere0ca3c));
         memset(g_VShadere0c97c, 0, sizeof(g_VShadere0c97c));
+        memset(g_VShadere0c940, 0, sizeof(g_VShadere0c940));
         memset(g_VShadere08918, 0, sizeof(g_VShadere08918));
         dev->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING, sw1);
         dev->CreateVertexShader(dbc, (DWORD *)bfc->GetBufferPointer(), &g_VShadere0c93c, u1);

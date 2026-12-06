@@ -96,8 +96,6 @@ static inline void SortHits(SCANHIT *hits, int n)
             }
 }
 
-// near: the order of two instructions at the start; retail has a separate
-// epilogue for each exit of the result loop.
 // 0x4c2790: the targets that scan finds (at most max, the best first, in
 // out); the best target, or 0.
 OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
@@ -121,8 +119,8 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
     PLACE eye;
     PLACE place;
 
-    flags = scan->flags;
     first = 0;
+    flags = scan->flags;
     scan->flags = flags | SCAN_NOSIGHT;
     if (max > 128)
         max = 128;
@@ -288,10 +286,11 @@ OBJECT *ScanTargets(SCAN *scan, OBJECT **out, int max)
                 && Visible(scan->self, obj, &side.pos, &place.pos, 0))) {
             if (!first)
                 first = obj;
-            if (!out)
-                break;
-            out[found] = obj;
-            if (++found == max)
+            if (out) {
+                out[found] = obj;
+                if (++found == max)
+                    break;
+            } else
                 break;
         }
     }
@@ -803,7 +802,9 @@ int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h)
     return RayObjectsEx(g_ObjectsB, g_NumObjectsB, &ray, 0) != 0;
 }
 
-// near: registers of the second GroundZ call.
+// near: registers of the second GroundZ call (retail: eax and ecx, as
+// the first call; ours: edx and eax), and of &ray after it. Tried: <=,
+// the operands of the compares, nested ifs, an int cast.
 // 0x4c3fa0: the same test against the parts of a (all: every part, else
 // only those of category 5); the part that blocks the line in hit.
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit)

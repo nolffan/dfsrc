@@ -107,7 +107,10 @@ unsigned long g_CrcTable[256] = {                            // 0x65e748
     0xbcb4666d, 0xb8757bda, 0xb5365d03, 0xb1f740b4,
 };
 
-// 0x5bfb40 (near: register allocation): copies at most size - 1 characters and a 0.
+// 0x5bfb40 (near: register allocation; retail pushes esi before the first
+// test and keeps dst in ecx, size in edx; tried: one guard around the body,
+// two returns, a for loop, /G6, /G5, /Ox and cl 8799): copies at most
+// size - 1 characters and a 0.
 void net_StrCopy(char *dst, const char *src, int size)
 {
     if (!dst || size < 1)
@@ -259,7 +262,11 @@ int socket_Init(int mode, unsigned short *port, short sendport)
     return socket_CommonInit();
 }
 
-// 0x5bff30 (near: register allocation; retail counts down size in ebp):
+// 0x5bff30 (near: register allocation; retail counts down size in ebp,
+// reads size from its argument slot after the loop and keeps c in cl; ours
+// keeps size in ebx and c on the stack. A dead use of &size (as MSGTRACE)
+// keeps size in memory, but c stays on the stack. Tried also: n tested in
+// place of size, n-- in the body, the operands of the CRC):
 // sends a datagram with a header of 4 bytes (the CRC).
 int socket_Send(void *data, int size, int to)
 {
