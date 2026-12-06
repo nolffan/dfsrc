@@ -830,6 +830,28 @@ linkage has no unwind state for its own `new` expressions either
 * (P10, X1) A pointer to the element (`st = &a[i]; st->vb = 0; g.vb -= st->vbsize;`) loads the field before the store of 0 and gives `mov; sub; mov` of the global; the same through `a[i]` gives `sub %edx,mem` or a load after the store (`FreeStreams` 0x5381c0).
 * (P10, X1) Parameters changed in place before common stores (`if (bits > 8) { byte += bits >> 3; bits &= 7; } pos = byte; bit = bits;`) give retail's registers (`CBitStream::Seek` 0x537350). A value computed in one expression with its shift (`a = (90 - e) * 65536 / 360 << 16;`) is computed first; `a <<= 16` later moves it after the other stores (`SetSun` 0x5370e0).
 * (P1, X1) After `last = g;`, a difference written with the global (`n = g - level`) uses retail's copy in `eax`; with `last` it reloads `esi` (`ClientNetFrame` 0x4255d0).
+* (N5) The stack slots of locals that VC6 keeps in memory follow the
+  order of the source statements that USE them, not the order of the
+  declarations: the local whose store comes first in the source gets the
+  higher slot (`MsgObjectB` 0x41b6b0: `obj->hitmask = mask;` before
+  `obj->pitch = pitch;`; `MsgObject` 0x41b950: the short fields in the
+  order 0xf4, 0xe8, 0xea, ..., 0xf2, then the int fields). The scheduler
+  can move the stores after that, thus the order in the image does not
+  give the order of the source.
+* (N5) A loop that clears an array of `int` (`for (i = 0; i < 9; i++)
+  l->unknown[i] = 0;`) gives a `rep stos` with `lea` before `mov $9,%ecx`;
+  `memset` of the same size gives `mov $9,%ecx` first (`LoadObjectInfo`
+  0x441ec0).
+* (N5) `(r - 0x100) << 8 ... << 8` (the alpha 0xff of a colour): our VC6
+  adds 0xff00 to r (it keeps only the bits that the shifts do not
+  remove), retail adds 0xffffff00 (`ParseFarp` 0x448e70, near). No
+  source form found. fndiff hides immediates and calls this identical;
+  exematch and the score do not.
+* (N5) A counted loop `for (j = 0; j < 40; j++) f(j * 25 * 0x10000)` and
+  a loop on the value (`range += 25 * 0x10000`) give a different order of
+  the induction stores (`MakeDropTables` 0x4cce30: retail is the counted
+  loop).
+
 Known so far:
 
 | Range | File | State |

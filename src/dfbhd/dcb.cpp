@@ -853,7 +853,6 @@ void MsgNote(int from, char *msg)
 }
 
 // 0x41b6b0: a static thing that the server sends.
-// near: the order of the first stores and one addition to p.
 void MsgObjectB(int from, char *msg)
 {
     char *p;
@@ -923,8 +922,8 @@ void MsgObjectB(int from, char *msg)
     obj->pos.y = y;
     obj->pos.z = z;
     obj->yaw = yaw;
-    obj->pitch = pitch;
     obj->hitmask = mask;
+    obj->pitch = pitch;
     obj->side = side;
     OBJF(obj, short, 0xe6) = ue6;
     OBJF(obj, char, 0x285) = u285;
@@ -961,7 +960,6 @@ void MsgObjectB(int from, char *msg)
 // server sends. It counts the object in g_NumObjectsB with its index in
 // g_ObjectsB (g_Objects + 256; for an id below 256 the unsigned index is
 // very large: docs/RETAIL_BUGS.md).
-// near: the order of the stores of the short fields, one addition to p.
 void MsgObject(int from, char *msg)
 {
     char *p;
@@ -1028,17 +1026,17 @@ void MsgObject(int from, char *msg)
     memset(obj, 0, sizeof(OBJECT));
     OBJF(obj, short, 0xf4) = uf4;
     OBJF(obj, short, 0xe8) = ue8;
-    OBJF(obj, short, 0xec) = uec;
     OBJF(obj, short, 0xea) = uea;
-    OBJF(obj, short, 0xf0) = uf0;
+    OBJF(obj, short, 0xec) = uec;
     OBJF(obj, short, 0xee) = uee;
-    obj->flags = flags;
+    OBJF(obj, short, 0xf0) = uf0;
     OBJF(obj, short, 0xf2) = uf2;
-    obj->pos.y = y;
+    obj->flags = flags;
     obj->pos.x = x;
-    obj->pitch = pitch;
+    obj->pos.y = y;
     obj->pos.z = z;
     obj->yaw = yaw;
+    obj->pitch = pitch;
     obj->side = side;
     if (goal)
         obj->unknown134 = (int)&g_Objects[goal - 1];

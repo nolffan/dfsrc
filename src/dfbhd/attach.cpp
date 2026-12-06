@@ -558,16 +558,16 @@ int Unknown44d360(OBJECT *obj, int r)
     if (r) {
         h = HeightAt(obj, 0, 0, r << 4, r, 0);
         t = GroundHeight(obj->pos.x + r, obj->pos.y);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x - r, obj->pos.y);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x, obj->pos.y + r);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x, obj->pos.y - r);
-        if (h < t)
+        if (t > h)
             h = t;
     } else
         h = HeightAt(obj, 0, 0, 0x200000, 0x20000, 0);

@@ -1031,6 +1031,14 @@ int g_FarpIconY[17];                                         // 0x817518
 // 0x448e70: one line of farppos.def: the place and the size of the menu
 // of the FARP, its pieces, icons, hard points and colours, and the places
 // of the counts of the weapons.
+// near: only the immediate of the four colours is different. Retail adds
+// 0xffffff00 to r (81 c7 00 ff ff ff), our compiler adds 0xff00 (it
+// keeps only the bits that the two shifts do not remove). fndiff shows
+// no difference (it hides immediates); exematch does. Tried, all give
+// 0xff00: r - 0x100, r + 0xffffff00, (-1 << 8) + r, (0xff << 8) + r,
+// 0xff000000 + (r << 16) + ..., * 256 for the shifts, an unsigned r, an
+// inline function (expression or statements), cl 8168, 8447 and 8799.
+// A separate statement n = ... - 0x100 changes the schedule.
 int ParseFarp(TOKENS *tokens, int line)
 {
     int n;
