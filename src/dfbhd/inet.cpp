@@ -362,7 +362,9 @@ extern "C" int inet_Zero(void)
     return 0;
 }
 
-// 0x5bd0c0 (near: registers; retail keeps edi for the whole function):
+// 0x5bd0c0 (near: retail pushes edi at the start and keeps m in ecx;
+// ours pushes edi only in the case 0x1050; the returns after the calls
+// are as in retail):
 // a message of the socket layer to the application.
 extern "C" void inet_SysMessage(NETSYSMSG *m)
 {
@@ -378,24 +380,32 @@ extern "C" void inet_SysMessage(NETSYSMSG *m)
         netsock_GetPlayerInfo(g_NetFromId, &info);
         g_NetJoinUserData = info.userbuffer;
         g_NetJoinUserSize = info.usersize;
-        if (g_NetAPI.onjoin)
+        if (g_NetAPI.onjoin) {
             g_NetAPI.onjoin();
+            return;
+        }
         break;
     case 0x1051:
         if (g_NetIsHost) {
             g_NetFromId = m->id;
             g_NetPlayers--;
-            if (g_NetAPI.onremove)
+            if (g_NetAPI.onremove) {
                 g_NetAPI.onremove();
+                return;
+            }
         }
         break;
     case 0x1052:
-        if (g_NetAPI.onsys52)
+        if (g_NetAPI.onsys52) {
             g_NetAPI.onsys52();
+            return;
+        }
         break;
     case 0x1053:
-        if (g_NetAPI.onsys53)
+        if (g_NetAPI.onsys53) {
             g_NetAPI.onsys53(m->id);
+            return;
+        }
         break;
     }
 }

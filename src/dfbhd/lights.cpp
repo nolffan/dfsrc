@@ -138,7 +138,9 @@ void FillLightTexture(unsigned int *bits, int size, int kind)
     }
 }
 
-// 0x50c2b0 (near: the x87 registers of the two squares): the textures of the lights (texlight2d: a spot, 64 x 64;
+// 0x50c2b0 (near: the stack slot of code: retail shares it with fx, ours
+// with y; the order of the declarations does not change it. The factors
+// are computed in the inner loops, as in retail: VC6 moves them out): the textures of the lights (texlight2d: a spot, 64 x 64;
 // texlightspot1d: the falloff of a spot, 64 x 8; texlightcrn: a cone,
 // 128 x 128), their materials and, when the card has pixel shaders, the
 // pixel shader of the lit textures and its two materials. Retail bug:
@@ -175,9 +177,9 @@ void InitLightShaders(void)
     }
     g_TexLightSpot1d = Ghw_CreateTexture("texlightspot1d", bits2, 64, 8, 0, 0x40001);
     for (y = 0; y < 128; y++) {
-        fy = abs(y - 64) * (1.0f / 64.0f);
         for (x = 0; x < 128; x++) {
             fx = abs(x - 64) * (1.0f / 64.0f);
+            fy = abs(y - 64) * (1.0f / 64.0f);
             if (x == 0 || x == 127 || y == 0 || y == 127) {
                 bits[y * 128 + x] = 0;
             } else {
@@ -190,11 +192,11 @@ void InitLightShaders(void)
     }
     g_TexLightCrn = Ghw_CreateTexture("texlightcrn", bits, 128, 128, 0, 1);
     for (z = 0; z < 32; z++) {
-        fz = abs(z - 16) * (1.0f / 14.0f);
         for (y = 0; y < 32; y++) {
-            fy = abs(y - 16) * (1.0f / 14.0f);
             for (x = 0; x < 32; x++) {
                 fx = abs(x - 16) * (1.0f / 14.0f);
+                fy = abs(y - 16) * (1.0f / 14.0f);
+                fz = abs(z - 16) * (1.0f / 14.0f);
                 if (x == 0 || x == 31 || y == 0 || y == 31 || z == 0 || z == 31) {
                     cube[(z * 32 + y) * 32 + x] = 0;
                 } else {
@@ -219,7 +221,7 @@ void InitLightShaders(void)
     g_LightCrnMat = Ghw_NewMaterial(g_TexLightCrn, 0x20602);
     g_LightCrnMat->Set44((BYTE *)0);
     Ghw_GetDeviceCaps(&caps);
-    if (caps.pshaders && caps.filter >= 4) {
+    if (caps.pshaders && (unsigned)caps.filter >= 4) {
         char ps[] =
         "\r\n"
         " ps.1.1\r\n"
