@@ -792,7 +792,15 @@ void DoCommand(int cmd, int a, int b, int c, int flag)
 // file, which are written to the record file). near: retail clears the
 // bits of g_ControlKeys through edi (a load, and, store) and keeps frame
 // in edi and the zero in esi; ours uses `andl` on the global and the other
-// registers. 0x872360..0x872394 are perhaps one structure.
+// registers. 0x872360..0x872394 are perhaps one structure. More of retail:
+// n is in esi and esi is also the zero of the first part (`xor esi,esi` at
+// the top, after the copy loop of g_Cmds2 and after DoCommand); cmd (ebx)
+// gets frame before the loop (`mov 8(%ebp),%ebx`); the tests after the loop
+// have no zero register. Tried (wave 3): `n = 0` at the top and at the end
+// of the loop body (two zero registers, 663 to 666 bytes), `n = 0` before
+// the loop, `cmd = frame` before the loop, the stores as `= n`, the mask in
+// two statements, through a local in a block (all `andl`), through n, i,
+// cmd, a or flag (load, and, store, but other registers), a bit field.
 void Unknown461f90(int frame)
 {
     CMDREC rec;

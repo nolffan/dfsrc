@@ -389,7 +389,10 @@ void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, unsigned int frame, 
  * 600 screen, or calls its RENDERCB.
  * near: the test of the mouse copies the top to edx first. Tried: the
  * operands of the compares the other way, an inline test of the
- * rectangle (smaller). */
+ * rectangle (smaller). Wave 3: a local for the top (in a block, in the
+ * comma form, in nested ifs), the parameters x and y as the copies of
+ * r[0] and r[1], if/else for in, two statements: all give the same
+ * code. */
 void image_DrawImage(IMAGEPRIM *img, int x, int y, unsigned int w, unsigned int h,
                      int arg)
 {

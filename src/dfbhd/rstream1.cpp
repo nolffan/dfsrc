@@ -146,16 +146,15 @@ int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19d
 
 // 0x536f90: moves the ripples with the sun (the wind) and starts new ones
 // near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
-// near: registers (retail keeps the sink speed and n in stack slots and
-// the count in ebx, which is also its zero register from the first test).
-// Tried: added = 0 after the test of the mode, z = added, z = added = 0.
+// The angle has a local of its own (a), not the x that SinCos writes. The
+// `volatile` read of g_RippleZ keeps its load after the store of y.
 void UpdateRipples(int x, int y, int z)
 {
     int n;
     int s;
     int limit;
     int wx, wy;
-    int added;
+    int added, a;
     int i;
 
     added = 0;
@@ -186,12 +185,12 @@ void UpdateRipples(int x, int y, int z)
             RIP[i].y += wy;
             RIP[i].z += z;
         } else if (added < n) {
-            x = RandomB() << 16;
+            a = RandomB() << 16;
             s = RandomB() << 6;
-            SinCos(x, &y, &x);
+            SinCos(a, &y, &x);
             RIP[i].x = FixedMul22(s, x) + g_RippleX;
             RIP[i].y = FixedMul22(s, y) + g_RippleY;
-            RIP[i].z = g_RippleZ + 0x100000;
+            RIP[i].z = *(volatile int *)&g_RippleZ + 0x100000;
             RIP[i].active = 1;
             added++;
         }

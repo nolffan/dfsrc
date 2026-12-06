@@ -1758,7 +1758,10 @@ void PengMove(OBJECT *obj)
 // OBJINFO+0x5c). +0x198 is the phase of its wake.
 // near: retail loads OBJINFO+0x5c before OBJDEF+0x794 (scheduling).
 // Tried: the flag in a local, s in each branch, s before the moves, the
-// store of +0x174 before the test, s * 4, <<=, a comma expression.
+// store of +0x174 before the test, s * 4, <<=, a comma expression. Wave
+// 3: the flag in a local (in a block, or t) and locals for info and def
+// give retail's order of the two loads but change the code of the moves
+// before them (581 bytes).
 void PrnhMove(OBJECT *obj)
 {
     int want;

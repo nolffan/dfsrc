@@ -184,7 +184,11 @@ int g_Gesture;                                               // 0xb79e20
 // not >=. The names are given to sprintf as the format. near: retail
 // returns at a null t before it pushes edi (an epilogue of its own; 15
 // epilogues, here 14: the null t jumps to the last one). Tried: the body
-// in `if (t) { ... }`.
+// in `if (t) { ... }`. Wave 3: the form of ParseItemHealth (the code
+// after the test as an inline member of a derived structure, `inline` and
+// `__forceinline`) is not inlined here (too large: 24 bytes and a call);
+// the locals in a block after the test and `return (int)t;` change
+// nothing. A new declaration before the function changes its registers.
 int GRMMESH::ParseLine(TOKENS *t, int line)
 {
     int i;
