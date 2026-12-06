@@ -638,7 +638,9 @@ OBJECT *GetRounds(void);                                     // 0x48e210
 }
 
 // 0x46ec20: near: the order of the stores of the request (the address of
-// the place is computed before the store of g_RoundId). The section of the rounds that fly (+0x138: the offset,
+// the place is computed before the store of g_RoundId; tried: id before
+// pl (2 bytes less), g_RoundId first, obj after pl or after g_RoundId).
+// The section of the rounds that fly (+0x138: the offset,
 // +0x13c: the count, +0x140: the size of a record): each is fired again
 // and gets its flags, motion and time. Retail reads the definition of the
 // owner also when the record has none (number 0).

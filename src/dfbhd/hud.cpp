@@ -825,7 +825,9 @@ int g_WaypointTextY;                                         // 0xbf6a30
 
 // 0x503f10: the name of the waypoint of the player and its distance in a
 // frame, when it is one of the objects of the map. near: the registers of
-// y + h - 1 (lea) are swapped.
+// y + h - 1 (lea) are swapped: retail lea -1(ecx=y,edx=h), ours
+// lea -1(edx,ecx). Tried (no change): h + y - 1, y + (h - 1), y - 1 + h,
+// h - 1 + y, y - 2 + h + 1, y + h + -1, h + (y - 1).
 void DrawWaypointDist(void)
 {
     int x, y, w;
@@ -1271,7 +1273,7 @@ void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
         v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
-        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         v[0].x = v[2].x = (float)x0;
         v[1].x = v[3].x = (float)x1;
         v[0].y = v[1].y = fy0 = (float)y0;
@@ -1282,6 +1284,7 @@ void DrawHudQuadAt(int x, int y, int w, int h, GMaterial *mat, DWORD color)
         v[0].v0 = v[1].v0 = fv;
         v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
         v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
+        v[0].diffuse = color;
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
     }
 }
@@ -1408,8 +1411,10 @@ void DrawHitSectors(void)
 }
 
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y
-// (screen units of the HUD view). near: the stack slots of the four
-// points (retail puts y0 in a slot of its own and x1 in the slot of y).
+// (screen units of the HUD view). near: retail keeps fv in the slot of w
+// (ours: in the slot of color). Tried (no change): the four orders of
+// the float locals. v[0].diffuse is set last, as in DrawHudQuadAt
+// (retail stores it after the pushes of Ghw_DrawPrimitive).
 void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color)
 {
     int x0, y0, x1, y1;
@@ -1417,8 +1422,8 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
     HUDVERT v[4];
 
     x0 = x;
-    x1 = x + tw;
     y0 = y;
+    x1 = x + tw;
     y1 = y + th;
     if (mat) {
         Ghw_SelectMaterial(mat, 0x300000);
@@ -1427,7 +1432,7 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
-        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
+        v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         v[0].x = v[2].x = (float)x0;
         v[1].x = v[3].x = (float)x1;
         v[0].y = v[1].y = fy0 = (float)y0;
@@ -1438,6 +1443,7 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].v0 = v[1].v0 = fv;
         v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
         v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
+        v[0].diffuse = color;
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
     }
 }

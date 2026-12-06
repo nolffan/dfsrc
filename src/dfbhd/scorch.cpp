@@ -727,7 +727,8 @@ void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
 // 0x5284c0: the list of the scars that can be seen: near the camera, on
 // an object that is drawn (or that holds a drawn object), and in the view.
 // near: we keep r + range in a slot over the loop of the held objects;
-// retail adds it again after the loop (one slot fewer).
+// retail adds it again after the loop (one slot fewer). Tried: range + r
+// (no change), s->radius + range in the last test (2 bytes more).
 void FindVisibleScars(void)
 {
     int vis;

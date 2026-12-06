@@ -449,7 +449,8 @@ void CycleBase(int dir)
 // none has one. In a game of the types 5 and 6 of the server, a dead
 // object of the flag 0x8000 is passed over.
 // near: from the search of the current camera on, i and j are in the
-// other registers (retail: i in eax, j in ecx).
+// other registers (retail: i in eax, j in ecx). Tried (no change): j
+// declared first; a third variable for the first search.
 void CycleCamera(int dir)
 {
     int i;

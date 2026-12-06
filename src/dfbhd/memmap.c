@@ -129,7 +129,8 @@ void mm_FreeHeap(HEAP *heap)
     heap->allocs = 0;
 }
 
-/* near: the three loops end with "je; jmp" in retail, "jne; jmp" here. */
+/* The three loops test b twice (at the top and after b->next): retail
+ * ends them with "je; jmp", which a plain for loop does not give. */
 /* 0x56e680: writes the heap, its free and used blocks and all blocks to
  * the file (appended to it if append). */
 int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
@@ -184,7 +185,8 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
     fprintf(f, buf);
     sprintf(buf, "%s# +-----------+\n", prefix);
     fprintf(f, buf);
-    for (b = heap->freeFirst; b; b = b->next) {
+    b = heap->freeFirst;
+    while (b) {
         sprintf(buf, "%s# FREE $%8.8lx-$%8.8lx : $%8.8lx : 32+%ld bytes\n", prefix,
                 b, (char *)b + b->size + 31, b + 1, b->size);
         fprintf(f, buf);
@@ -193,6 +195,9 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
             fprintf(f, buf);
             break;
         }
+        b = b->next;
+        if (!b)
+            break;
     }
     sprintf(buf, "%s#\n", prefix);
     fprintf(f, buf);
@@ -202,7 +207,8 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
     fprintf(f, buf);
     sprintf(buf, "%s# +-----------+\n", prefix);
     fprintf(f, buf);
-    for (b = heap->usedFirst; b; b = b->next) {
+    b = heap->usedFirst;
+    while (b) {
         sprintf(buf, "%s# USED $%8.8lx-$%8.8lx : $%8.8lx : 32+%ld bytes : id=$%8.8lx, \"%s\"\n",
                 prefix, b, (char *)b + b->size + 31, b + 1, b->size, b->id, b->name);
         fprintf(f, buf);
@@ -211,6 +217,9 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
             fprintf(f, buf);
             break;
         }
+        b = b->next;
+        if (!b)
+            break;
     }
     sprintf(buf, "%s#\n", prefix);
     fprintf(f, buf);
@@ -220,7 +229,8 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
     fprintf(f, buf);
     sprintf(buf, "%s# +-----------+\n", prefix);
     fprintf(f, buf);
-    for (b = heap->first; b; b = b->anext) {
+    b = heap->first;
+    while (b) {
         if (b->name) {
             sprintf(buf, "%s# USED $%8.8lx-$%8.8lx : $%8.8lx : 32+%ld bytes : id=$%8.8lx, \"%s\"\n",
                     prefix, b, (char *)b + b->size + 31, b + 1, b->size, b->id, b->name);
@@ -235,6 +245,9 @@ int mm_Dump(HEAP *heap, char *file, int append, char *prefix)
             fprintf(f, buf);
             break;
         }
+        b = b->anext;
+        if (!b)
+            break;
     }
     sprintf(buf, "%s#\n", prefix);
     fprintf(f, buf);
