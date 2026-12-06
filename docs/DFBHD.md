@@ -159,6 +159,37 @@ file.
   use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
 * In `DrawUserPointLabels` (0x50b050) the order of the declarations does
   not change the stack slots of the spilled locals.
+* A loop that retail does not rotate (one test at the top and a `jmp`
+  back) can be `while (1)` with the test as the first `break`, and the
+  increments at the end of the body: `ReadLine` 0x4c20a0 (`while (1) {
+  if (size <= 1) break; ... n++; size--; }`). `while (size > 1)` and
+  `for (n = 0; ; n++, size--)` with the same `break` rotate the loop. A
+  copy loop that enters at the test of the character is `while (1) {
+  char c = *s; if (!c) break; ... }`, with `c` local to the loop
+  (`CopyText` in `MsgObjText` 0x41c590).
+* `-y` written in each expression and a local `ny = -y` give different
+  registers (`GroundZ` 0x540900, `BlockTileFlags` 0x5407f0: `-y` in each
+  expression). If you remove the local, the function is smaller for the
+  inline budget: `GroundZ` then is inlined into `TerrainSight` and
+  `TerrainRayMarch`. Thus `GroundZ` keeps the dead `ny = -y;`.
+* `MSGREAD` on a local copy of the message pointer (`char *p = msg;`)
+  and `MSGREAD` on the parameter give different schedules
+  (`ServerAmmoCrcCheck` 0x49ba00: only the local is identical).
+* A field that retail loads before the tests that come first in the
+  source is read into a local at the start of the block
+  (`CAITeam::RemoveBrain` 0x40d9f0: `int n = b->unknown14;` before the
+  test of `b->obj`).
+* Retail copies overlapping memory with `memcpy` (inline `rep movs`,
+  forward) where `memmove` (a call) is correct (`CompactTeams`
+  0x40ef30).
+* A one-operand `imul` with memory operands, then `idiv`, is an inline
+  assembly multiply and divide (`a * b / c` with a 64-bit product); VC6
+  does not make it from C (`WaterCross` 0x4f6080, as `helicopter.cpp`'s
+  `HeliMulDiv`).
+* For a product of two globals, VC6 loads the right operand and
+  multiplies by the left one in memory: `g_DsRate * g_DsBlockAlign`
+  gives retail's `mov g_DsBlockAlign; imul g_DsRate` (`dsound_Fill`
+  0x56e310).
 
 ## The translation units
 
