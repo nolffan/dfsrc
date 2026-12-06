@@ -942,7 +942,9 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
 // header first (its number is then -1), then as many sectors as fit.
 // Returns 1 when there is nothing more to send.
 // near: retail puts the block of the failure after the tests, copies the
-// header through another register and gives add -4.
+// header through another register and gives add -4. Tried: the success
+// as the if body (with and without else, and as a goto ok), size += -4
+// (sub), n = size - 4 (lea), an int *h for the header (VC6 joins it to p).
 int BuildSectorMsg(char *buf, unsigned int size, short *next, int *len)
 {
     short i;
