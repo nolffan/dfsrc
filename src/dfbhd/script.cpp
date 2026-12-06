@@ -20,7 +20,7 @@
 #include "grminst.h"
 
 extern "C" {
-int Unknown563790(int dist, int range, int a, int b);        // 0x563790
+int SoundVolume(int dist, int range, int vol, int max);      // 0x563790 (sndtrig.c)
 void *PickSetSound(char *name, int *a, int *b, int *c);     // 0x562a90
 void PlaySound3(int sound, VECTOR *pos, OBJECT *src);        // 0x4be5d0
 void PlayBankSoundEx(int sound, int a, int b);                 // 0x4be350
@@ -527,7 +527,7 @@ void ScriptSpeech(void *sound)
         else
             pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
     }
-    vol = Unknown563790(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
+    vol = SoundVolume(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
     g_Speech = (void *)snd_Unknown56bba0(0, sound, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
 }
 
@@ -1438,7 +1438,7 @@ int ScriptSpeechUpdate(void)
         else
             pan = (unsigned int)(-g_Listener.yaw - (int)(atan2((double)dy, (double)dx) * -RAD2ANGLE)) >> 24;
     }
-    vol = Unknown563790(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
+    vol = SoundVolume(dist, g_SpeechRange, g_SpeechVolume, g_SpeechVolume);
     snd_Unknown56bad0(g_Speech, pan, vol >> 8, vol & 0xff, g_SpeechPitch);
     return 0;
 }

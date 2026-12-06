@@ -848,6 +848,11 @@ SOURCE=.\dplay.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\folded.cpp
+# SUBTRACT CPP /Oy- /Ob2 /G6
+# End Source File
+# Begin Source File
+
 SOURCE=.\inet.cpp
 # SUBTRACT CPP /Oy- /Ob2 /G6
 # End Source File

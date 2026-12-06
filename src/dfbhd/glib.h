@@ -565,8 +565,10 @@ public:
     int DrawSoft(float x, float y, DWORD color, const unsigned char *text,
                  DWORD flags, GTEXTSTATE *state);               // 0x5aea60
     void BlendGlyph(int x, int y, DWORD color, GGLYPH *g);     // 0x5aee60: software draw
+    // (an older name of DrawSoft: no file calls it; kept because
+    // DrawTeamLine 0x51a010 depends on the number of declarations)
     int Unknown5aea60(float x, float y, DWORD color, const unsigned char *text,
-                      DWORD flags, GTEXTSTATE *state);          // 0x5aea60
+                      DWORD flags, GTEXTSTATE *state);
     void Restore() {}
 };
 

@@ -10,8 +10,8 @@
 class LodStorageStream {
 public:
     void FillVerts(int id, void *verts);                        // 0x539100
-    void MakeLevels(int id);                                    // 0x539460
-    void FillLevel(unsigned short *p, int *count, int *a, int *b); // 0x5395b0
+    void Select(int key);                                       // 0x539460 (polytrn.cpp)
+    void ReadHeights(short *out, int *count, int *base, int *flag); // 0x5395b0 (polytrn.cpp)
 };
 
 extern "C" {
@@ -207,12 +207,12 @@ next:   ;
         }
         t = &tiles[oldest];
         t->numlevels = 8;
-        ls->MakeLevels(want[w] & 0x83ff03ff);
+        ls->Select(want[w] & 0x83ff03ff);
         if (ib->Lock(numindices * oldest * 2, numindices * 2, (BYTE **)&ip, pool) >= 0) {
             p = ip;
             for (j = 0; j < t->numlevels; j++) {
                 t->levels[j].start = p - (ip - numindices * oldest);
-                ls->FillLevel(p, &t->levels[j].count, &t->levels[j].a, &t->levels[j].b);
+                ls->ReadHeights((short *)p, &t->levels[j].count, &t->levels[j].a, &t->levels[j].b);
                 p += t->levels[j].count;
             }
             ib->Unlock();

@@ -31,7 +31,7 @@ void SetModelFns(void *model);                               // 0x414840 (animma
 void NewAnimObj(OBJECT *obj);                             // 0x414960
 void TouchObject(OBJECT *obj);                             // 0x441a80
 void SetupObject(OBJECT *obj);                             // 0x415740
-void Unlock(int target, int unknown);                        // 0x489680
+void SelectSlotWeapon(int n, int unused);                    // 0x489680 (player.cpp)
 void PlayerUse(OBJECT *obj, int unknown);                       // 0x489a30
 void PickupWeapon(OBJECT *from, OBJECT *to);                   // 0x489a60
 void MsgUnknown41d120(int from, int *msg);
@@ -437,7 +437,7 @@ void MsgUnlock(int from, int *msg)
 
     MSGTRACE(p);
     if (target && OBJF(g_PlayerState.player, int, 0x110) == target) {
-        Unlock(a, 0);
+        SelectSlotWeapon(a, 0);
         OBJF(g_PlayerState.player, int, 0x110) = 0;
         OBJF(g_PlayerState.player, int, 0x10c) = 0;
     }

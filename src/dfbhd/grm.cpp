@@ -807,7 +807,7 @@ int DrawWrappedText(char *text, GFont *f, int x0, int y0, int x1, int y1, int al
                 save = *end;
                 *end = 0;
                 if (w <= indent) {
-                    f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
+                    f->DrawSoft((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
                     y += half;
                     *end = save;
                     indent = indent1 ? f->m_Tab : 0;
@@ -815,14 +815,14 @@ int DrawWrappedText(char *text, GFont *f, int x0, int y0, int x1, int y1, int al
                     switch (align) {
                     case 4:
                         x = x0 + (width >> 1);
-                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 1, &st);
+                        f->DrawSoft((float)indent + x, (float)y, color, (unsigned char *)line, 1, &st);
                         break;
                     case 5:
                         x = x0 + width;
-                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 2, &st);
+                        f->DrawSoft((float)indent + x, (float)y, color, (unsigned char *)line, 2, &st);
                         break;
                     default:
-                        f->Unknown5aea60((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
+                        f->DrawSoft((float)indent + x, (float)y, color, (unsigned char *)line, 0, &st);
                         break;
                     }
                     y += lh;

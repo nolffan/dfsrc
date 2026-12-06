@@ -21,47 +21,6 @@ dfbhd.exe	ours	Unexpected end of file at line %d
 dfbhd.exe	ours	Unexpected new line in quoted string at line %d
 dfbhd.exe	ours	import DSOUND.dll #1
 dfbhd.exe	ours	import WSOCK32.dll #15
-dfbhd.exe	retail	.?AUctype_base@std@@
-dfbhd.exe	retail	.?AUmessages_base@std@@
-dfbhd.exe	retail	.?AUmoney_base@std@@
-dfbhd.exe	retail	.?AUtime_base@std@@
-dfbhd.exe	retail	.?AV?$_Mpunct@D@std@@
-dfbhd.exe	retail	.?AV?$_Mpunct@G@std@@
-dfbhd.exe	retail	.?AV?$basic_iostream@DU?$char_traits@D@std@@@std@@
-dfbhd.exe	retail	.?AV?$codecvt@DDH@std@@
-dfbhd.exe	retail	.?AV?$codecvt@GDH@std@@
-dfbhd.exe	retail	.?AV?$collate@D@std@@
-dfbhd.exe	retail	.?AV?$collate@G@std@@
-dfbhd.exe	retail	.?AV?$ctype@D@std@@
-dfbhd.exe	retail	.?AV?$ctype@G@std@@
-dfbhd.exe	retail	.?AV?$messages@D@std@@
-dfbhd.exe	retail	.?AV?$messages@G@std@@
-dfbhd.exe	retail	.?AV?$money_get@DV?$istreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$money_get@GV?$istreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$money_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$money_put@GV?$ostreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$moneypunct@D$00@std@@
-dfbhd.exe	retail	.?AV?$moneypunct@D$0A@@std@@
-dfbhd.exe	retail	.?AV?$moneypunct@G$00@std@@
-dfbhd.exe	retail	.?AV?$moneypunct@G$0A@@std@@
-dfbhd.exe	retail	.?AV?$num_get@DV?$istreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$num_get@GV?$istreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$num_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$num_put@GV?$ostreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$numpunct@D@std@@
-dfbhd.exe	retail	.?AV?$numpunct@G@std@@
-dfbhd.exe	retail	.?AV?$time_get@DV?$istreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$time_get@GV?$istreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$time_put@DV?$ostreambuf_iterator@DU?$char_traits@D@std@@@std@@@std@@
-dfbhd.exe	retail	.?AV?$time_put@GV?$ostreambuf_iterator@GU?$char_traits@G@std@@@std@@@std@@
-dfbhd.exe	retail	.?AVbad_alloc@std@@
-dfbhd.exe	retail	.?AVbad_cast@std@@
-dfbhd.exe	retail	.?AVcodecvt_base@std@@
-dfbhd.exe	retail	.?AVstrstream@std@@
-dfbhd.exe	retail	.?AVstrstreambuf@std@@
-dfbhd.exe	retail	0123456789abcdefABCDEF
-dfbhd.exe	retail	:Jan:January:Feb:February:Mar:March:Apr:April:May:May:Jun:June:Jul:July:Aug:August:Sep:September:Oct:October:Nov:November:Dec:December
-dfbhd.exe	retail	:Sun:Sunday:Mon:Monday:Tue:Tuesday:Wed:Wednesday:Thu:Thursday:Fri:Friday:Sat:Saturday
 dfbhd.exe	retail	AGGRESSIVE
 dfbhd.exe	retail	ANGRY
 dfbhd.exe	retail	Attached
@@ -135,10 +94,7 @@ dfbhd.exe	retail	Unexpected end of file at line %d\n
 dfbhd.exe	retail	Unexpected new line in quoted string at line %d\n
 dfbhd.exe	retail	Unnamed Application
 dfbhd.exe	retail	Use_System_Events
-dfbhd.exe	retail	am/pm
-dfbhd.exe	retail	bad allocation
 dfbhd.exe	retail	comdlg32.dll
-dfbhd.exe	retail	false
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	import DSOUND.dll #11
 dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
@@ -156,19 +112,16 @@ dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
 dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
 dfbhd.exe	retail	lehcpzE
 dfbhd.exe	retail	mcia0HC
-dfbhd.exe	retail	missing locale facet
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	no menu
 dfbhd.exe	retail	novaworld.net
-dfbhd.exe	retail	particle pool
-dfbhd.exe	retail	particle wrap
 dfbhd.exe	retail	prgtp}F
-dfbhd.exe	retail	ptl\\*.ptg
-dfbhd.exe	retail	ptl\\*.ptl
-dfbhd.exe	retail	ptl\\*.ptu
 dfbhd.exe	retail	startup
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
 dfbhd.exe	ours	mciaPAC
-dfbhd.exe	ours	prgt pF
+
+# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
+dfbhd.exe	ours	mdnl ;M
+dfbhd.exe	ours	peweP2M

@@ -100,7 +100,7 @@ void UpdateObjectsLate(void);
 int menus_Loaded(void);
 void mouse_Read(void);
 void NetUpdate(void);
-void Unknown443140(int a);
+void UpdateDialogs(int pause);                               // 0x443140 (missiondlg.cpp)
 int SysTicks(void);
 void TickClock(void);
 int Get9dae04(void);
@@ -759,7 +759,7 @@ int GameLoop(void)
         return 1;
     NetUpdate();
     if (!g_Unknown7c72bc) {
-        Unknown443140(g_Unknown9f3748);
+        UpdateDialogs(g_Unknown9f3748);
         g_Unknown9f3748 = 0;
         g_Frame++;
         if (!g_Unknown9dae0c)
@@ -2957,7 +2957,7 @@ void CreateTerrainTargets(void);                             // 0x542550
 void SetTerrainColors(void);                                 // 0x5425e0
 void ResetTerrain2(void);                                    // 0x542660
 void ClearPair(int *a, int *b);                              // 0x5434e0
-int Unknown55c1d0(unsigned int key);                         // 0x55c1d0: loads the particle definitions
+int InitParticles(unsigned int key);                         // 0x55c1d0 (ptlfiles.cpp): loads the particle definitions
 void LoadStockEffects(void);                                 // 0x55c790
 void ResetParticles(void);                                   // 0x55c800
 void RestartParticles(void);                                 // 0x55ce80
@@ -3213,7 +3213,7 @@ void StartMission(int restart)
     ClientReplayLevel();
     LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 1);
     if (full) {
-        if (!Unknown55c1d0(0x2a5a8ead))
+        if (!InitParticles(0x2a5a8ead))
             ((void (*)(char *))Unknown5382e0)("Fatal error loading particle definitions.");
         LoadMessage(MenuText("LoadingText", "STRLTEXT1"), 0xff8040, 2);
         LoadStockEffects();
