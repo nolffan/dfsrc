@@ -385,9 +385,8 @@ void NextLoadout(BUTTONPRIM *b, int *sel, int wclass, int dir)
     int i;
 
     mask = ClassMask();
-    i = *sel;
-    do {
-        i += dir;
+    // Retail reads *sel again in each loop (volatile gives that load).
+    for (i = *sel + dir; ; i += dir) {
         if (g_Loadouts[i].wclass == wclass && g_Loadouts[i].selectable
             && (g_Loadouts[i].classes & mask)
             && (!g_a78e8c || (g_CurMission && MISSIONWEAPON(g_CurMission, i) == 1)))
@@ -396,9 +395,9 @@ void NextLoadout(BUTTONPRIM *b, int *sel, int wclass, int dir)
             i = g_NumLoadouts - 1;
         else if (i >= g_NumLoadouts)
             i = 0;
-    } while (i != *sel);
-    // near: retail reads *sel and dir again in the loop and keeps
-    // g_NumLoadouts and g_CurMission in registers.
+        if (i == *(volatile int *)sel)
+            break;
+    }
     *sel = i;
     SelectLoadout(b, i);
 }

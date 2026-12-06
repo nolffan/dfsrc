@@ -1810,7 +1810,11 @@ move:
 }
 
 // near: retail stores FixedMul(scale, w) in the stack slot of w (-0x1c),
-// ours in the slot of scale (-0x4); 2 instructions.
+// ours in the slot of scale (-0x4); 2 instructions. Tried: w = FixedMul
+// (the frame becomes 4 bytes smaller), a nested FixedMul or a new local
+// for the product (the product goes to -0x1c, but scale then moves to the
+// slot of dz, -0x10), other locals for the product, the order of the
+// declarations, a ternary for scale, scale in the block.
 // 0x405620: the best target of obj: an object of another side in front of
 // obj (within 16/256 of a turn in yaw and pitch, nearer than 1000) that obj
 // can see. The score falls with the distance and the angle. *score gets

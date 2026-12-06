@@ -989,8 +989,7 @@ void DrawTeamScores(void)
     ScoreText(0x200, 0x2dc, text, color);
 }
 
-// 0x51acd0 (near: registers of y and of the text of the page): the end
-// of the game: the box, a page of 17 top players with
+// 0x51acd0: the end of the game: the box, a page of 17 top players with
 // the lines of their statistics (the player of the end blinks) and the
 // number of the page. In the games of teams, DrawTeamScores; in the first
 // six seconds, DrawGameOver.
@@ -1030,7 +1029,8 @@ void DrawEndGame(void)
         {
             int y;
 
-            for (y = 0x66; first <= last; first++, y += 0x19) {
+            for (y = 0x66; first <= last; y += 0x19, first++) {
+
                 color = g_TextColor;
                 if (first == g_GameOver.unknown18) {
                     int c;
@@ -1592,6 +1592,10 @@ void DrawDirectives(VIEWPORT *view)
 }
 #pragma auto_inline(on)
 
+// near: retail keeps x in edi and the bit of the objective in ebx in the
+// second loop; ours has them in the other registers. Tried: bit = done &
+// bit, the operands of the tests, bit in the block or unsigned, the order
+// of the declarations and of the loop increments, x = x + 0x18.
 // 0x51c8a0: the box of the objectives of the mission at x, y: a box for
 // each objective that is shown, with a red cross when it is done.
 void DrawObjectives(VIEWPORT *view, int x, int y)

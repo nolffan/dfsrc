@@ -66,7 +66,9 @@ int cfg_IsNumber(char *s)
     return dot ? 2 : 1;
 }
 
-/* near: scheduling (the pushes of esi and edi). */
+/* near: scheduling (the pushes of esi and edi). Tried: while and for
+ * loops, the order of the first two stores, an early return, cl 8799 and
+ * other /G flags. */
 /* 0x565320: adds the size of the key names of a label to keyStrSize. */
 void cfg_CountKeys(CFGFILE *f, CFGLABEL *l)
 {

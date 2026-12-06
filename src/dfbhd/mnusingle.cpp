@@ -551,7 +551,8 @@ void SetCampaign_chooser(BUTTONPRIM *b, int state)
 }
 
 // 0x4e0010 (near: esi and edi change places in the search loop, and the
-// store of g_9f1fc4 comes later): the hover of a button of the list of the missions (as
+// store of g_9f1fc4 comes later; tried: the two stores in the other order,
+// the operands of the tests, a local copy of kind): the hover of a button of the list of the missions (as
 // SetMission): the mission of the line becomes the current mission, its
 // briefing goes into the text PARAM2, its loadout to the pilot. Retail
 // bug: in state 0 it reads the name of the mission without a test of the
@@ -1321,6 +1322,10 @@ void Unknown4e1020(int pos, char *name, int kind)
     }
 }
 
+// near: in the third block retail computes the index in ecx and loads
+// none->text into edx; ours uses eax and ecx. Tried: the form of the
+// first block, a pointer to the weapon, a second local, an index local,
+// a ternary, "!= NULL", the else first.
 // 0x4e1180: the names of the weapons of the loadout (NONE for none).
 void Unknown4e1180(char *loadout)
 {

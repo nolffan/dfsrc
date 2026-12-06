@@ -78,8 +78,11 @@ void CDataBuf::Truncate(int n)
 }
 
 // 0x446960: near: retail loads the field first and adds the offset (the
-// operands of 2 adds). Moves the position (whence 0: from the start, 1:
-// from the position, 2: from the end).
+// operands of 2 adds). A local (n = pos; n += offset) gives that order in
+// one branch, but when both branches use it, VC6 merges their tails (65
+// bytes). Tried for the second add: offset = len + offset, a cast, a
+// second local, a ternary, a switch. Moves the position (whence 0: from
+// the start, 1: from the position, 2: from the end).
 int CDataBuf::Seek(int whence, int offset)
 {
     if (whence == 0) {
@@ -88,10 +91,11 @@ int CDataBuf::Seek(int whence, int offset)
         return pos = offset;
     }
     if (whence == 1) {
-        offset += pos;
-        if (offset < 0)
-            offset = 0;
-        return pos = offset;
+        int n = pos;
+        n += offset;
+        if (n < 0)
+            n = 0;
+        return pos = n;
     }
     if (whence == 2) {
         offset += len;

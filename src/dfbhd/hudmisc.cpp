@@ -2012,7 +2012,12 @@ inline int HudLength3(int x, int y, int z)
 // 0x50b050: the labels of the user points of the objects near g_MapObj
 // ("sit": attach, "control", "USEGUN": the name of the weapon) that it can
 // see, closer than 8 m (in the chat colour closer than 5 m). near: the
-// code is retail's; the stack slots of the locals are in another order.
+// code is retail's; the stack slots of the locals are in another order
+// (for example obj: ours -0x34, retail -0x30; the VECTOR pos at
+// ours -0x30 is at retail's -0x28). Retail's slots from -0x4 down:
+// color, text, model, pt, list and i, j, pos, dz, obj, dy, size, v, m.
+// The order of the declarations does not change our slots (tried: that
+// order, and two others).
 void DrawUserPointLabels(void)
 {
     int color;

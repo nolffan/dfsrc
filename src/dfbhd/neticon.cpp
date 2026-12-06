@@ -1282,6 +1282,10 @@ void DrawButtons(VIEWPORT *v)
     }
 }
 
+// near: retail keeps g_HoverButton in ecx and the address of the button
+// in edx (ours: the other way), and reloads the two globals in the other
+// order. Tried: a pointer to the button (as a local, as the loop
+// variable), the operands of the compares.
 // 0x429310: the mouse is at x, y.
 void HoverButtons(int x, int y)
 {
@@ -1388,12 +1392,12 @@ void PlaceThumb(SCROLLBAR *s)
 {
     int x1 = s->tx1 + 1;
     int x2 = s->tx2 - 2;
-    int off = s->pos - s->min;
-    int bottom = s->ty2;
     int top = s->ty1 + 3;
-    int range = s->max - s->min;
-    int a = off * (bottom - top) / range + top;
-    int b = (s->page + off) * (bottom - top) / range + top;
+    int bottom = s->ty2;
+    int h = bottom - top;
+    int off = s->pos - s->min;
+    int a = off * h / (s->max - s->min) + top;
+    int b = (s->page + off) * h / (s->max - s->min) + top;
 
     if (b > bottom)
         b = bottom;

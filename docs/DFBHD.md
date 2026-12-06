@@ -136,6 +136,30 @@ file.
   work and returns in its body (`particle.cpp`
   `_ParticleManager::AddTexture`).
 
+* The zero stores of `memset(a, 0, 8)` on global arrays use eax, ecx and
+  edx in turn, by statement order. The order of the stores (and thus of
+  the arrays at the relocations) follows the source order of the
+  memsets, also when exematch masks the relocations: check
+  out/progress/datarefs.csv (`InitVertexShaders`, 0x52e830).
+* In a loop, `if (out) { ... } else break;` and `if (!out) break; ...`
+  give the same code, but the order of the epilogue blocks after the
+  loop changes (`ScanTargets`, 0x4c2790).
+* VC6 keeps a load through a pointer parameter (`*sel`) in a register or
+  a stack slot for the whole loop when the loop does not write memory.
+  When retail loads it again in each iteration, read it through a
+  `volatile` pointer (`NextLoadout`, 0x45f440).
+* Two `int n = field; n += param;` blocks with the same tail are merged
+  by VC6 (a jump into the other block), but `param += field;` blocks are
+  not (`CDataBuf::Seek`, 0x446960).
+* `if (x1 - x0 || y1 - y0)` gives `sub` and `jne` (the register of the
+  value is lost, thus it is read again from its slot); `if (x1 != x0 ||
+  y1 != y0)` gives `cmp` (`DrawViewLine`, 0x52d600).
+* A local is computed where it is declared. An expression that is written
+  two times (`/ (s->max - s->min)`) is computed one time, at its first
+  use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
+* In `DrawUserPointLabels` (0x50b050) the order of the declarations does
+  not change the stack slots of the spilled locals.
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

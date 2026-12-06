@@ -122,6 +122,8 @@ inline char *AnimKey(ANIM *a, float t)
 
 // near: the last store of g_BoneFn is after "pop esi" in retail, before it
 // in ours (the memset of the structure gives the zero stores of retail).
+// Tried: a ternary, if/else, "!= NULL", a block pointer, explicit zero
+// stores, braces, a return.
 // 0x4170f0
 void InitBones(int n, int rate, BONEFN fn)
 {
@@ -380,7 +382,9 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
     }
 }
 
-// near: the scheduling of two loads (the same size).
+// near: the scheduling of two loads (the same size): retail loads
+// anim->unknown0c before the first fild. Tried: an inline AnimSpeed, casts
+// to float, the order of the stores, a local for frames.
 // 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
 // the animation).
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
@@ -425,8 +429,9 @@ void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
 // the rest matrices of the bones of the bind animation (the animation if
 // there is none). With the points of the bones when the animation has
 // them (flag 2).
-// near: ours keeps a zero in esi for the tests; retail keeps anim in the
-// slot of s and the second loop's counter on the stack.
+// near: ours keeps a zero in esi for the tests and s in edi; retail keeps
+// s in esi, anim in the slot of s, i in esi in the first loop, out in its
+// slot, and the second loop's counter on the stack.
 void ComputeBones(ANIMSTATE *s, float *out)
 {
     ANIM *anim;
