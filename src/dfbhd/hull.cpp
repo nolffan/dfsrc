@@ -391,17 +391,20 @@ extern int g_Frame;                                          // 0x9f374c
 // 0x4f3fb0: the hull falls and turns; it bounces on the ground until it
 // has no bounces, then it stops (or is removed); in the water it sinks
 // and is removed. A retail bug: the height of the ground is that at
-// (x, x), not at (x, y). near: the order of the first loads and stores
-// (retail adds vel.y to the matrix before the stores of the place).
+// (x, x), not at (x, y). near: registers only (the size is retail's
+// with m[7] changed before vel.z): eax and ecx swapped in the first add,
+// and the registers of the loads before MapCrater and at the end. Tried
+// in wave 2: pos for the place in the copies, pos->y and pos->z at the
+// end and in the MapCrater call.
 void HullUpdate(HULL *h)
 {
     VECTOR *pos;
     int ground;
 
     h->matrix.m[3] += h->vel.x;
+    h->matrix.m[7] += h->vel.y;
     h->vel.z -= 0x14e;
     h->matrix.m[11] += h->vel.z;
-    h->matrix.m[7] += h->vel.y;
     h->place.angle.x += h->spin[0];
     h->place.angle.y += h->spin[1];
     h->place.pos.x = h->matrix.m[3];
@@ -427,8 +430,8 @@ void HullUpdate(HULL *h)
                     if (h->bounceEffect2)
                         SpawnEffect(0, 0, pos, h->bounceEffect2);
                 }
-                h->unknown75--;
                 h->spin[0] = (unsigned int)h->spin[0] >> 1;
+                h->unknown75--;
                 h->spin[1] = (unsigned int)h->spin[1] >> 1;
                 h->vel.x = (int)(h->vel.x * 0.95f);
                 h->vel.y = (int)(h->vel.y * 0.95f);

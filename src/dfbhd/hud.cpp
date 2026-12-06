@@ -238,7 +238,11 @@ GMaterial *g_HudScanMat;                                     // 0xbf6d08
 GMaterial *g_Unknownbea820;                                  // 0xbea820
 GMaterial *g_Unknownbf5d14;                                  // 0xbf5d14
 
-// 0x501020 (near: the inlined LoadHudTex and the loops): the textures,
+// 0x501020 (near: in the loop of the scan lines retail keeps x in ebx and
+// y & 1 in edi; ours the reverse. The ternary for the pixel gives
+// retail's single store. Tried in wave 2: the orders of the declarations,
+// x up from 0, x > 0, a block local for y & 1 or for x, the arms of the
+// ternary swapped): the textures,
 // the pictures and the font of the HUD; the
 // noise (HudNz) and the scan lines (HudScn) are made here.
 void LoadHudTextures(void)
@@ -288,10 +292,7 @@ void LoadHudTextures(void)
     p = pixels;
     for (y = 0; y < 0x20; y++) {
         for (x = 0x20; x; x--) {
-            if (y & 1)
-                *p++ = (rand() & 0x3f) * 0x10101 - 0x3f3f40;
-            else
-                *p++ = 0xff000000;
+            *p++ = (y & 1) ? (rand() & 0x3f) * 0x10101 - 0x3f3f40 : 0xff000000;
         }
     }
     g_HudScan = Ghw_CreateTexture("HudScn", pixels, 0x20, 0x20, 0, 0x40000);
@@ -351,7 +352,10 @@ DWORD g_MfdColors[4] = {                                     // 0x64b5e8
 // MFD_<screen>_<corner> of the model of the player. The v of the screens
 // 2 and 3 keeps the values of screen 1. near: retail keeps i in a stack
 // slot and indexes the colours by it; ours makes i a pointer into the
-// colours.
+// colours (and replaces the tests of i by tests of that pointer). Retail
+// also computes &g_MfdVerts[i][0] again in each outer iteration. Tried in
+// wave 2: a pointer vt = g_MfdVerts[i] (that part then matches), a dead
+// use of &i (i in memory, but the frame is 4 bytes short), a switch on i.
 void InitMfdVerts(void)
 {
     MODEL *model;
@@ -447,7 +451,9 @@ int g_HudFocal;                                              // 0xbf6ee8
 // plane (x is the depth); n > 0 gives its alpha (n * 255). 1 when it is
 // drawn. near: retail keeps az in the home slot of a and bz in a slot of
 // its own; ours the reverse (also x1). Tried: the swaps in the order x,
-// y, z (6 bytes more) and z, y, x (no better).
+// y, z (6 bytes more) and z, y, x (no better); in wave 2: four orders of
+// the declarations, an other temporary for the swap of z, the operands of
+// the sum of bz swapped.
 int DrawHudLine(VECTOR *a, VECTOR *b, int color, int n)
 {
     VECTOR pa, pb;
@@ -683,38 +689,41 @@ int g_HudTargetSize;                                            // 0xbf6998
 #define g_bf0060 (*(int *)(g_bf0058 + 8))                    // 0xbf0060
 #define g_bf0064 (*(int *)(g_bf0058 + 0xc))                  // 0xbf0064
 
-// 0x503880 (near: registers): the marks of the
+// 0x503880: the marks of the
 // target (g_bf01bc) and of the aim of the player in the HUD: the target
 // in the colour of its side, a square around a target of kind 3.
 void DrawTargetMarks(OBJECT *player)
 {
     int friendly, show, color, c;
+    unsigned int flags;
     int sx, sy, x, y;
     int x1, y1, x2, y2, x3, y3;
     HUDTEX *icon, *tex;
-    OBJECT *t;
     int side;
     PLACE pl;
     VECTOR v;
 
+    flags = g_GameFlags;
     friendly = 0;
     show = 0;
-    t = g_bf01bc;
-    if (t && (unsigned)((char *)t - (char *)g_Objects) / sizeof(OBJECT) < 256) {
-        side = t->side;
+    if (g_bf01bc && (unsigned)((char *)g_bf01bc - (char *)g_Objects) / sizeof(OBJECT) < 256) {
+        side = g_bf01bc->side;
         if (side == player->side || (side != 1 && side != 2))
             friendly = 1;
         else
             friendly = 0;
         if (g_Multiplayer && (g_GameType == 0 || g_GameType == 4 || g_GameType == 9))
             friendly = 0;
-        show = (g_9f2194 ? ~g_GameFlags >> 3 : ~g_GameFlags >> 8) & 1;
+        if (g_9f2194)
+            show = (~flags >> 3) & 1;
+        else
+            show = (~flags >> 8) & 1;
     }
     sx = g_HudTargetSize;
     y = g_HudTargetSize;
     ViewPointInv(&g_Viewport, &sx, &y);
-    icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
     tex = &g_TargetTex;
+    icon = (HUDTEX *)((char *)g_HudIcon + 0xd4);
     if (!g_HudIcon || !g_HudItemOn[14] || g_PlayerState.unknown220)
         return;
     if (g_TargetTex.mat && g_bf01bc && g_bf0060) {
@@ -742,34 +751,36 @@ void DrawTargetMarks(OBJECT *player)
         v.y = g_Viewport.height / 2;
         color = g_ReportColor;
     } else {
-        TransformPoint(&g_ViewMatrix, Hook467950(g_PlayerState.player, 1, 1), &v);
+        VECTOR *aim = Hook467950(g_PlayerState.player, 1, 1);
+
+        TransformPoint(&g_ViewMatrix, aim, &v);
         color = g_ReportColor;
         if (HudProject(&v))
             color = g_ReportColor2;
         if (g_bf0064)
             color = g_Unknown9f3680;
     }
-    if (g_bf01bc && !g_bf0060 && g_bf01bc->side == player->side && friendly && show)
-        color = g_ReportColor2;
     x = v.x;
     y = v.y;
+    if (g_bf01bc && !g_bf0060 && g_bf01bc->side == player->side && friendly && show)
+        color = g_ReportColor2;
     ViewPointInv(&g_Viewport, &x, &y);
-    if (!IsThirdPerson() && (!g_MapObj || !(g_MapObj->flags & 0x2000) || OBJ_FIELD(g_MapObj, int, 0x74) < 1))
+    if (!IsThirdPerson() && (!g_MapObj || !(g_MapObj->flags & 0x2000) || OBJ_FIELD(g_MapObj, int, 0x74) <= 0))
         DrawHudQuadAt(x, y, tex->width, tex->height, tex->mat, color);
     if (g_bf01bc && g_bf01bc->def && g_bf01bc->def->category == 3 && show && friendly) {
         x = v.x;
         y = v.y;
         ViewPointInv(&g_Viewport, &x, &y);
         color = g_ReportColor2;
+        x3 = x + 13;
+        y3 = y + 13;
         x1 = x + 3;
         y1 = y + 3;
         x2 = x - 3;
         y2 = y - 3;
-        y3 = y + 13;
-        y = y - 13;
-        x3 = x + 13;
         x = x - 13;
-        DrawViewLineB(&g_Viewport, x, y, 0, x2, y2, 0, g_ReportColor2);
+        y = y - 13;
+        DrawViewLineB(&g_Viewport, x, y, 0, x2, y2, 0, color);
         DrawViewLineB(&g_Viewport, x, y3, 0, x2, y1, 0, color);
         DrawViewLineB(&g_Viewport, x3, y3, 0, x1, y1, 0, color);
         DrawViewLineB(&g_Viewport, x3, y, 0, x1, y2, 0, color);
@@ -777,8 +788,10 @@ void DrawTargetMarks(OBJECT *player)
 }
 
 // 0x503c80: the rounds (and the clips) of the weapon as text, and the
-// name of the weapon. near: retail compares the mode with the zero of
-// none (esi) and has esi and edi swapped.
+// name of the weapon. near: retail keeps none in esi and clips in edi;
+// ours the reverse. The name in a local gives retail's call before the
+// pushes. Tried in wave 2: five orders of the three initialised locals,
+// other names for none, clips and rounds.
 void DrawAmmoText(void)
 {
     int y, x, w, h;
@@ -787,6 +800,7 @@ void DrawAmmoText(void)
     int none = 0;
     int clips = g_HudClips;
     int single, mode;
+    char *name;
 
     if (!g_HudIcon)
         return;
@@ -810,7 +824,8 @@ void DrawAmmoText(void)
     x = g_WeaponNameX;
     y = g_WeaponNameY;
     ViewPoint(&g_Viewport, &x, &y);
-    DrawFontText(&g_SmallFont, x, y, MenuText("WepDes", g_HudIcon->name), g_HudColor, 1);
+    name = MenuText("WepDes", g_HudIcon->name);
+    DrawFontText(&g_SmallFont, x, y, name, g_HudColor, 1);
 }
 
 extern "C" char *MenuTextDefault(char *section, char *key, char *def); // 0x4b4e10 (gameloop.cpp)
@@ -828,7 +843,8 @@ int g_WaypointTextY;                                         // 0xbf6a30
 // frame, when it is one of the objects of the map. near: the registers of
 // y + h - 1 (lea) are swapped: retail lea -1(ecx=y,edx=h), ours
 // lea -1(edx,ecx). Tried (no change): h + y - 1, y + (h - 1), y - 1 + h,
-// h - 1 + y, y - 2 + h + 1, y + h + -1, h + (y - 1).
+// h - 1 + y, y - 2 + h + 1, y + h + -1, h + (y - 1), y - (1 - h),
+// y + h + ~0, (h + y) - 1, y - -h - 1.
 void DrawWaypointDist(void)
 {
     int x, y, w;
@@ -1412,10 +1428,8 @@ void DrawHitSectors(void)
 }
 
 // 0x502a60: a picture of the HUD as a quad of the size tw x th at x, y
-// (screen units of the HUD view). near: retail keeps fv in the slot of w
-// (ours: in the slot of color). Tried (no change): the four orders of
-// the float locals. v[0].diffuse is set last, as in DrawHudQuadAt
-// (retail stores it after the pushes of Ghw_DrawPrimitive).
+// (screen units of the HUD view). The four diffuse colours are set in one
+// statement at the end: then fv gets the slot of w, as in retail.
 void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWORD color)
 {
     int x0, y0, x1, y1;
@@ -1433,7 +1447,6 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].z = v[1].z = v[2].z = v[3].z = 0.9f;
         v[0].rhw = v[1].rhw = v[2].rhw = v[3].rhw = 1.0f;
         v[0].specular = v[1].specular = v[2].specular = v[3].specular = 0;
-        v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         v[0].x = v[2].x = (float)x0;
         v[1].x = v[3].x = (float)x1;
         v[0].y = v[1].y = fy0 = (float)y0;
@@ -1444,7 +1457,7 @@ void DrawHudQuad(int x, int y, int w, int h, int tw, int th, GMaterial *mat, DWO
         v[0].v0 = v[1].v0 = fv;
         v[1].u0 = v[3].u0 = 1.0f / ((float)x1 - (float)x0) + (1.0f - fu);
         v[2].v0 = v[3].v0 = 1.0f / (fy1 - fy0) + (1.0f - fv);
-        v[0].diffuse = color;
+        v[0].diffuse = v[1].diffuse = v[2].diffuse = v[3].diffuse = color;
         Ghw_DrawPrimitive(D3DPT_TRIANGLESTRIP, (GVERTEX *)v, 4);
     }
 }

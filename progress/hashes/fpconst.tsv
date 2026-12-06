@@ -411,6 +411,12 @@ dfbhd.exe	hud.obj	_DrawHudQuadAt	449	4	e00e5eb9444182f352323374ef4e08ebcb784725f
 dfbhd.exe	hud.obj	_DrawHudQuadAt	455	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	hud.obj	_DrawHudQuadAt	481	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	hud.obj	_DrawHudQuadAt	487	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	hud.obj	_DrawHudQuad	244	4	0b9d79ff0fc4d0a77ef398763bbe45c445501e826219f2b6a1aa709411ab631d
+dfbhd.exe	hud.obj	_DrawHudQuad	253	4	0b9d79ff0fc4d0a77ef398763bbe45c445501e826219f2b6a1aa709411ab631d
+dfbhd.exe	hud.obj	_DrawHudQuad	290	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	hud.obj	_DrawHudQuad	296	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	hud.obj	_DrawHudQuad	322	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	hud.obj	_DrawHudQuad	328	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	hud.obj	?ParseHudPos@@YAHPAUTOKENS@@H@Z	2988	8	87df3238644f66646ff80ccf5f09cce8bbc497932ccac2c738169d15868ccab1
 dfbhd.exe	hud.obj	?ParseHudPos@@YAHPAUTOKENS@@H@Z	3044	8	87df3238644f66646ff80ccf5f09cce8bbc497932ccac2c738169d15868ccab1
 dfbhd.exe	hud.obj	?ParseHudPos@@YAHPAUTOKENS@@H@Z	3100	8	f1c0979054e4db8d5ed54a2f4f78c21d3710beb06dc01032b06910830c1328eb

@@ -73,7 +73,7 @@ TOKENS GRMMESH::Tokens(char *line)
 // of the loop comes after e = p (this keeps the loop unrotated, as in
 // retail). near: retail keeps data in esi for the end of the loop (it loads
 // it again after the copy of the tokens); ours reads it from its slot at
-// the end and the return of an error.
+// the end and the return of an error. Tried in wave 2: volatile err.
 int GRMMESH::LoadText(char *name)
 {
     int size;

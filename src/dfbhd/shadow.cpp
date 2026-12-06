@@ -432,7 +432,9 @@ void InitShadowLight(void)
 // and the materials that draw with it.
 // near: the pointer of the first loop is in edx (retail: esi) and -1 in esi
 // (retail: edx). Tried: tex[x + y * 32], the tests the other way round,
-// (DWORD)-1, a two-dimensional array.
+// (DWORD)-1, a two-dimensional array; in wave 2: the order of x and y, of
+// tex and d, the white test first, ++ in the for, a constant index 16, a
+// local for white, two ifs in place of else-if.
 void InitShadowZTex(void)
 {
     DWORD tex[4 * 32];

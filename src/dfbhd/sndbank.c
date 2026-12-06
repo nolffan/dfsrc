@@ -116,7 +116,8 @@ int OpenBank(char *name, char *script)
 /* 0x560d70: opens a bank and starts a program of its script.
  * near: retail compares the result of OpenBank with the zero register
  * (cmp esi,eax) and loads 0 again for the return; this gives test.
- * Tried: == 0, == 0L, a local ok returned at the end. */
+ * Tried: == 0, == 0L, a local ok returned at the end, a switch with one
+ * case 0. */
 int PlayMusic(char *name, char *script, char *program)
 {
     if (g_PlayHook)
@@ -185,7 +186,8 @@ int StreamMusic(void)
         if (ReadFile(g_BankFile, g_SongData, g_SongBlock, &read, NULL)) {
             right = g_SongData;
             if (g_BankHdr.stereo != 1) {
-                snd_SetVolume(((g_MusicVolume >> 16) * (g_Fade >> 16)) >> 8);
+                /* the product loads its right operand first */
+                snd_SetVolume(((g_Fade >> 16) * (g_MusicVolume >> 16)) >> 8);
                 __asm {
                     pushad
                     mov ecx, g_BlockSamples

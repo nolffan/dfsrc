@@ -467,6 +467,7 @@ dfbhd.exe	sub_419250
 dfbhd.exe	sub_41a690
 dfbhd.exe	sub_41a740
 dfbhd.exe	sub_41a7a0
+dfbhd.exe	sub_41a7b0
 dfbhd.exe	sub_41a810
 dfbhd.exe	sub_41a850
 dfbhd.exe	sub_41a870
@@ -566,6 +567,7 @@ dfbhd.exe	sub_423830
 dfbhd.exe	sub_4238a0
 dfbhd.exe	sub_423a30
 dfbhd.exe	sub_423ab0
+dfbhd.exe	sub_423bf0
 dfbhd.exe	sub_423e40
 dfbhd.exe	sub_423e90
 dfbhd.exe	sub_423f00
@@ -1057,6 +1059,7 @@ dfbhd.exe	sub_4574b0
 dfbhd.exe	sub_457740
 dfbhd.exe	sub_457a00
 dfbhd.exe	sub_457a70
+dfbhd.exe	sub_457ea0
 dfbhd.exe	sub_458090
 dfbhd.exe	sub_458240
 dfbhd.exe	sub_458c20
@@ -1283,6 +1286,7 @@ dfbhd.exe	sub_485f60
 dfbhd.exe	sub_486150
 dfbhd.exe	sub_4861c0
 dfbhd.exe	sub_4862e0
+dfbhd.exe	sub_4863c0
 dfbhd.exe	sub_486450
 dfbhd.exe	sub_486500
 dfbhd.exe	sub_486530
@@ -2084,7 +2088,10 @@ dfbhd.exe	sub_4e2730
 dfbhd.exe	sub_4e27b0
 dfbhd.exe	sub_4e2800
 dfbhd.exe	sub_4e2880
+dfbhd.exe	sub_4e28d0
 dfbhd.exe	sub_4e29c0
+dfbhd.exe	sub_4e3270
+dfbhd.exe	sub_4e32f0
 dfbhd.exe	sub_4e3370
 dfbhd.exe	sub_4e3420
 dfbhd.exe	sub_4e3490
@@ -2349,6 +2356,7 @@ dfbhd.exe	sub_4f6dc0
 dfbhd.exe	sub_4f6e40
 dfbhd.exe	sub_4f6eb0
 dfbhd.exe	sub_4f6f30
+dfbhd.exe	sub_4f6fa0
 dfbhd.exe	sub_4f7080
 dfbhd.exe	sub_4f70b0
 dfbhd.exe	sub_4f70e0
@@ -2439,9 +2447,11 @@ dfbhd.exe	sub_501a60
 dfbhd.exe	sub_501c80
 dfbhd.exe	sub_501d60
 dfbhd.exe	sub_502840
+dfbhd.exe	sub_502a60
 dfbhd.exe	sub_502be0
 dfbhd.exe	sub_502d10
 dfbhd.exe	sub_503230
+dfbhd.exe	sub_503880
 dfbhd.exe	sub_503de0
 dfbhd.exe	sub_5040d0
 dfbhd.exe	sub_504230
@@ -2647,6 +2657,7 @@ dfbhd.exe	sub_528be0
 dfbhd.exe	sub_528c20
 dfbhd.exe	sub_528e50
 dfbhd.exe	sub_52a900
+dfbhd.exe	sub_52a910
 dfbhd.exe	sub_52a970
 dfbhd.exe	sub_52aef0
 dfbhd.exe	sub_52afd0
@@ -3226,6 +3237,7 @@ dfbhd.exe	sub_560bd0
 dfbhd.exe	sub_560c40
 dfbhd.exe	sub_560e00
 dfbhd.exe	sub_560e10
+dfbhd.exe	sub_560eb0
 dfbhd.exe	sub_561040
 dfbhd.exe	sub_561070
 dfbhd.exe	sub_5610b0
@@ -4419,6 +4431,7 @@ dfbhdlc.exe	sub_419060
 dfbhdlc.exe	sub_41a4a0
 dfbhdlc.exe	sub_41a550
 dfbhdlc.exe	sub_41a5b0
+dfbhdlc.exe	sub_41a5c0
 dfbhdlc.exe	sub_41a620
 dfbhdlc.exe	sub_41a660
 dfbhdlc.exe	sub_41a740
@@ -4510,6 +4523,7 @@ dfbhdlc.exe	sub_423640
 dfbhdlc.exe	sub_4236b0
 dfbhdlc.exe	sub_423840
 dfbhdlc.exe	sub_4238c0
+dfbhdlc.exe	sub_423a00
 dfbhdlc.exe	sub_423c50
 dfbhdlc.exe	sub_423ca0
 dfbhdlc.exe	sub_423d10
@@ -4974,6 +4988,7 @@ dfbhdlc.exe	sub_4571f0
 dfbhdlc.exe	sub_457480
 dfbhdlc.exe	sub_457740
 dfbhdlc.exe	sub_4577b0
+dfbhdlc.exe	sub_457be0
 dfbhdlc.exe	sub_457dd0
 dfbhdlc.exe	sub_457f80
 dfbhdlc.exe	sub_458960
@@ -5189,6 +5204,7 @@ dfbhdlc.exe	sub_4857a0
 dfbhdlc.exe	sub_485990
 dfbhdlc.exe	sub_485a00
 dfbhdlc.exe	sub_485b20
+dfbhdlc.exe	sub_485c00
 dfbhdlc.exe	sub_485c90
 dfbhdlc.exe	sub_485d40
 dfbhdlc.exe	sub_485d70
@@ -5919,7 +5935,10 @@ dfbhdlc.exe	sub_4dee00
 dfbhdlc.exe	sub_4dee80
 dfbhdlc.exe	sub_4deed0
 dfbhdlc.exe	sub_4def50
+dfbhdlc.exe	sub_4defa0
 dfbhdlc.exe	sub_4df090
+dfbhdlc.exe	sub_4df940
+dfbhdlc.exe	sub_4df9c0
 dfbhdlc.exe	sub_4dfa40
 dfbhdlc.exe	sub_4dfaf0
 dfbhdlc.exe	sub_4dfb60
@@ -6170,6 +6189,7 @@ dfbhdlc.exe	sub_4f2ee0
 dfbhdlc.exe	sub_4f2f60
 dfbhdlc.exe	sub_4f2fd0
 dfbhdlc.exe	sub_4f3050
+dfbhdlc.exe	sub_4f30c0
 dfbhdlc.exe	sub_4f31a0
 dfbhdlc.exe	sub_4f31d0
 dfbhdlc.exe	sub_4f3200
@@ -6256,9 +6276,11 @@ dfbhdlc.exe	sub_4fdb80
 dfbhdlc.exe	sub_4fdda0
 dfbhdlc.exe	sub_4fde80
 dfbhdlc.exe	sub_4fe960
+dfbhdlc.exe	sub_4feb80
 dfbhdlc.exe	sub_4fed00
 dfbhdlc.exe	sub_4fee30
 dfbhdlc.exe	sub_4ff350
+dfbhdlc.exe	sub_4ff9a0
 dfbhdlc.exe	sub_4fff00
 dfbhdlc.exe	sub_5001f0
 dfbhdlc.exe	sub_500350

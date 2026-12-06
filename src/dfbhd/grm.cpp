@@ -126,7 +126,8 @@ extern "C" VIEWCAM g_Camera;                                 // 0x715930
 // not drawn); the three nearest get the render targets of the shadows.
 // near: the last loop has ecx and edx swapped (the pointer to the entries
 // and the slot). A block-scope local for the slot and k++ after the if do
-// not give it.
+// not give it. Tried in wave 2: a function-level local for the slot (n =
+// k++, and n = k; k++), the test != with the arms swapped, k = i = 0.
 void Unknown4f6860(void)
 {
     GRMINST *inst;
@@ -346,7 +347,9 @@ int FindBlendMode(char *name)
 
 // 0x4f63a0: the eyes of the model into its two render targets (A: the
 // first pass, B: the second), each fourth frame when it is far. near:
-// retail keeps 0 in ebx for the tests and the rectangle.
+// retail keeps 0 in ebx for the tests and the rectangle, and 0x808080
+// in edi from the start (ours pushes the constants). inet_Receive
+// (inet.cpp) has the same difference.
 void GRMINST::Unknown4f63a0()
 {
     float t;
@@ -558,13 +561,14 @@ void DrawFontText3A(GAMEFONT *font, int x, int y, char *text, int color, int fla
 }
 
 // 0x4f6fa0: the lines of a text that is broken at spaces to fit the
-// width (the next lines start with an indent of two spaces). near (220
-// of 219 bytes): retail tests the first character from memory (cmpb) and
-// loads it again (xor eax; mov al) at the top of the loop; ours loads it
-// once before the test (the same in StrCat, mutex.cpp). Tried: a char
-// local, casts to unsigned char in the test of the space and in the
-// call, a for loop. The stores of space and lines before f = font->font
-// give retail's registers.
+// width (the next lines start with an indent of two spaces). The test of
+// the loop reads the character through another type (a short, masked to
+// its low byte): VC6 then does not join it with the reads of the body. It
+// tests the character in memory (cmpb) and loads it again at the top of
+// the body, as retail. With *text, a char or an unsigned char cast, VC6
+// loads it once. (A plain char read reads the same byte; the short read
+// also reads the byte after the character.) The stores of space and lines
+// before f = font->font give retail's registers.
 int CountLines(GAMEFONT *font, char *text, int width, int indent)
 {
     GFont *f;
@@ -582,7 +586,7 @@ int CountLines(GAMEFONT *font, char *text, int width, int indent)
     if (size[0] < width + indent)
         return 1;
     w = indent;
-    while (*text) {
+    while (*(short *)text & 0xff) {
         if (*text == ' ')
             space = text;
         f->GetCharSize(*text, size);

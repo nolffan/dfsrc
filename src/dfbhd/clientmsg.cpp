@@ -163,9 +163,9 @@ void ServerFiredRound(struct SHOTINFO *shot);                        // 0x4a9bc0
 OBJECT *GetRounds(void);                                 // 0x48e210
 int FireShot(struct SHOTREQ *req);                      // 0x48e2c0
 int WeaponItem(int i);                                       // 0x4cad60
-WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
+WEAPONDEF *WeaponDef(int i);                                 // 0x4cab90 (weapon.cpp)
 int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
-             short c, short d, int e, char f, char g);
+             int c, int d, int e, char f, char g);
 void Unknown4240c0(void);
 SORTLIST *NewSortList(int max);                              // 0x4bd200
 void FreeSortList(SORTLIST **list);                          // 0x4bd260
@@ -2020,9 +2020,13 @@ void MsgPingTime(int from, char *msg)
 // 0x4222d0: the values of the players of the list; the client answers
 // with its state.
 // near: retail computes end - p at each test; ours makes a counter of it
-// (MSGREADU and MSGTRACE do not change it).
+// (MSGREADU and MSGTRACE do not change it). See docs/DFBHD.md, "Not
+// solved: the loops while (end - p > 0)".
 // Tried in the m7 round, without result: MSGTRACE(end) at three places,
 // MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
+// Tried in wave 2: (int)end - (int)p, MSGTRACE of left, of &left (left in
+// memory, still a counter) and of end, the step of p in unsigned numbers
+// (worse). ClientRecv (0x422a80) has the same loop.
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2219,7 +2223,9 @@ void MsgLoadout(int from, char *msg)
 
 // 0x4227c0: the objects in the message are removed, with their players.
 // near: retail computes end - p at each test; ours makes a counter of it
-// (MSGREADU and MSGTRACE do not change it).
+// (MSGREADU and MSGTRACE do not change it). See docs/DFBHD.md, "Not
+// solved: the loops while (end - p > 0)"; wave 2 also tried an unsigned
+// char p or end, and len - (p - msg).
 void MsgRemoveObjects(int from, char *msg, int len)
 {
     char *p;
@@ -2350,7 +2356,13 @@ void MsgTimeRequest(int from, char *msg)
 // with its sequence number and the number that the server acknowledges;
 // sequence 0 lists the numbers that the server has lost. A message that
 // comes too early is kept in g_ClientFiles. 1: the message is handled.
-// near: registers (retail keeps end in a stack slot).
+// near: registers. Retail keeps end in a stack slot (frame 0x14, three
+// slots that no code uses), loads it into edi before the loop of the lost
+// packets and computes end - p in each iteration; our loop counts end - p
+// down in a register. MSGREADU and MSGTRACE give retail's reads of seq and
+// ack. Tried: MSGTRACE(&end) (end in memory, but reloaded), MSGTRACE(end)
+// in the loop, the loop in an inline function, block locals, an unused
+// array.
 int ClientRecv(char *msg, int len, unsigned int flags)
 {
     char *p;
@@ -2368,8 +2380,9 @@ int ClientRecv(char *msg, int len, unsigned int flags)
     if (flags & 0x10)
         g_GameEvents += len;
     p = msg;
-    seq = MSGREAD(p, unsigned int);
-    ack = MSGREAD(p, int);
+    seq = MSGREADU(p, unsigned int);
+    ack = MSGREADU(p, int);
+    MSGTRACE(p);
     if (!seq && !(flags & 2)) {
         if (GetTickCount() >= g_71f2a4) {
             g_71f290 |= 1;
@@ -2377,7 +2390,7 @@ int ClientRecv(char *msg, int len, unsigned int flags)
         }
         found = 0;
         while (end - p > 0) {
-            v = MSGREAD(p, unsigned int);
+            v = MSGREADU(p, unsigned int);
             if (!v)
                 v = g_71f4f0 + 1;
             if (v == g_71f4f0 + 1)
@@ -2472,7 +2485,9 @@ int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 // 0x422e70: the state of an object that is alive (0x485cc0 writes it).
 // near: retail loads len into ecx and copies it to eax (MSGTRACE(end) gives
 // the end - p of retail). Tried: len <= end - p, two ifs, p = p + len,
-// MSGTRACE(p) after the copy, the copy through the return of memcpy.
+// MSGTRACE(p) after the copy, the copy through the return of memcpy, a local
+// n = len (before the test and in the block), p + len <= end. Unknown4240c0
+// inlines this function: a larger source (two ifs, MSGTRACE(p)) stops that.
 int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 {
     char *p;
@@ -2499,7 +2514,7 @@ int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 // 0x422f00: a hit of a shot of obj at the place pl (the target, if any),
 // with the place relative to obj.
 int BuildHit(char *buf, int size, OBJECT *obj, char a, short b, PLACE *pl, OBJECT *target,
-             short c, short d, int e, char f, char g)
+             int c, int d, int e, char f, char g)
 {
     char *p = buf;
     char *end = buf + size;
@@ -2961,7 +2976,6 @@ int AmmoBar(int scoped, int index)
 // 0x423bf0: a shot of obj from the place pl: in a replay it is fired here;
 // in a game the client sends it to the server (with the ammunition bar of
 // the player, +0x80 in the third person view).
-// near: the order of the stores of the two records and registers.
 int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, char c, int d)
 {
     unsigned char b = 0;
@@ -2986,10 +3000,11 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
     e = g_Seed;
     if (g_Replay) {
         ammo = FindPlayer(obj);
-        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo
-            && !ServerPlayerReady(ammo, g_7c7250))
-            return 0;
-        OBJF(ammo, char, 0xade0a) = 0;
+        if (g_Multiplayer && g_9f2194 && obj == g_PlayerState.player && ammo) {
+            if (!ServerPlayerReady(ammo, g_7c7250))
+                return 0;
+            OBJF(ammo, char, 0xade0a) = 0;
+        }
         memset(&shot, 0, sizeof(shot));
         shot.flags = flags;
         shot.weapon = weapon;
@@ -2997,9 +3012,9 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         shot.obj = obj;
         shot.place = *pl;
         shot.place2 = *pl;
-        shot.bar = bar;
         shot.unknown44 = 0;
         shot.unknown48 = g_RoundId;
+        shot.bar = bar;
         shot.unknown4c = 0;
         shot.unknown04 = 0;
         shot.c = c;
@@ -3012,15 +3027,15 @@ int ClientShot(PLACE *pl, OBJECT *obj, OBJECT *target, int flags, int weapon, ch
         id = weapon;
     else if (flags & 2) {
         WeaponItem(weapon);
-        def = FindWeaponDef(weapon);
+        def = WeaponDef(weapon);
         id = def->item;
     } else
         return 0;
     place = *pl;
     memset(&req, 0, sizeof(req));
     req.pl = pl;
-    req.def = def;
     req.id = id;
+    req.def = def;
     req.obj = obj;
     req.bar = bar;
     req.c = c;
@@ -3135,8 +3150,9 @@ int Unknown423f90(void)
 // and (every g_7c7246 frames) the state of the player, the check of the
 // clock of the computer, the ping.
 // (Named Unknown4240c0 because gameloop.cpp calls it so.)
-// near: retail tests the timer of a player with test and jbe; the order of
-// two loads of the clock check.
+// near: only the inline BuildObjState is different (the register of len,
+// as in BuildObjState). The clock check: the nop and the separate time()
+// local (now) give retail's code.
 void Unknown4240c0(void)
 {
     int i;
@@ -3144,10 +3160,7 @@ void Unknown4240c0(void)
     PLAYER *pl;
     int *q;
     char *c;
-    unsigned long t1, t2;
-    unsigned int dt;
     unsigned long t;
-    int tm;
 
     if (g_7c7250 && ++g_7c7250 - g_7c7254 > 0x7440) {
         q = (int *)g_Msg.data;
@@ -3185,7 +3198,7 @@ void Unknown4240c0(void)
         g_CounterTime = 0;
         g_CounterTime2 = 0;
     }
-    if (g_7c7248 && --g_7c7248)
+    if (g_7c7248 > 0 && --g_7c7248)
         return;
     g_7c7248 = g_7c7246;
     if (g_Multiplayer && !g_Replay && !g_ClientUnknown6239e0 && !g_9f3710 && !g_GameState4) {
@@ -3194,17 +3207,27 @@ void Unknown4240c0(void)
         g_Msg.len = BuildObjState(g_Msg.data, 0x400, g_PlayerState.player, 10);
         if (g_Msg.len > 0)
             g_Net.Send(0xa, 4, 0, g_Msg.data, g_Msg.len);
-        if (!g_ClientUnknown6239e0) {
-            if (!g_7c7264) {
-                g_7c7268 = GetTickCount();
-                g_7c7264 = GetTickCount();
-                g_7c726c = time(0);
-            } else {
-                t1 = GetTickCount();
-                t2 = GetTickCount();
-                dt = time(0) - g_7c726c;
-                tm = time(0);
-                if (t2 - g_7c7264 > 10000 && dt < 9) {
+        if (!g_ClientUnknown6239e0)
+            __asm nop;              // a breakpoint of the debug build
+        if (!g_7c7264) {
+            g_7c7268 = GetTickCount();
+            g_7c7264 = GetTickCount();
+            g_7c726c = time(0);
+        } else {
+            unsigned long t1, t2;
+            unsigned int dt;
+            int now;
+            unsigned long dtick;
+            int tm;
+
+            t1 = GetTickCount();
+            t2 = GetTickCount();
+            now = time(0);
+            dtick = t2 - g_7c7264;
+            dt = now - g_7c726c;
+            tm = time(0);
+            if (dtick > 10000) {
+                if (dt < 9) {
                     QueueCommand(3, 0, 0, 0, 0);
                     g_GameState = 6;
                 }
@@ -3220,8 +3243,8 @@ void Unknown4240c0(void)
             c = g_Msg.data;
             *(int *)c = t;
             c += sizeof(int);
-            *c++ = 1;
             g_7c7240 = 0x3e;
+            *c++ = 1;
             g_Msg.len = c - g_Msg.data;
             g_Net.Send(0x2c, 0, 0, g_Msg.data, g_Msg.len);
         }

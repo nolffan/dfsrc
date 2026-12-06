@@ -287,6 +287,35 @@ file.
   g_ImgHeight; imul g_ImgWidth`. The try.sh compare masks the
   relocations, thus only the linked score (out/progress/datarefs.csv)
   shows the wrong order (`pcx.c`: `bmp_Read32` 0x56db10, `bmp_Flip`).
+  The same is true for a chain of assignments: `a = b = 0x200;` stores
+  b first; write `b = a = 0x200;` to store a first (`shaders.cpp`
+  `InitShaderCaps` 0x52a910, `sndbank.c` `StreamMusic` 0x560eb0).
+* A char read through a wider type in a loop test
+  (`while (*(short *)text & 0xff)`) is not joined with the reads of the
+  same char in the body: it gives `cmpb $0,(%esi)` at the test and a new
+  load at the top of the body (`grm.cpp` `CountLines` 0x4f6fa0).
+* `memset(p, 0, sizeof(*p))` on a scalar keeps the pointer in a
+  register (a `lea`, then a store through it); `*p = 0` puts the
+  address into the store (`keyremap.cpp` `remap_SetKey4` 0x4e3270,
+  `remap_SetButton` 0x4e32f0).
+* `s = string_Find(...); f(name, s->text, k1, k2);` with a local makes
+  VC6 call string_Find first, push the other arguments after it, and
+  remove all of them with one `add esp` (`keyremap.cpp`
+  `select_control` 0x4e28d0).
+* An expression that is written again at each use, in place of a local,
+  can change which value VC6 tests and keeps (`actor.cpp` `FindActor`
+  0x41a7b0).
+* `if (c) x = A; else x = B;` in place of `x = c ? A : B;` can change
+  the order of the stack slots (`hud.cpp` `DrawTargetMarks` 0x503880).
+  A local copy of a global (`t = g_x`) can change the registers of the
+  whole function: use the global directly when retail loads it again.
+* A `nop` after a `jne` in retail comes from `if (!x) __asm nop;`
+  (`clientmsg.cpp` `Unknown4240c0` 0x4240c0).
+* A test `> 0` of an unsigned short field gives `jbe`.
+* The place of one chain assignment changes the stack slots of the
+  float locals: `v[0].diffuse = v[1].diffuse = ... = color;` as the last
+  statement gives retail's slots, two statements (one early, one late)
+  do not (`hud.cpp` `DrawHudQuad` 0x502a60).
 * Locals that the `__asm` blocks use get their stack slots by their
   scope: one `work` and `count` in each block of a function, not one for
   the whole function, gives retail's slots (`pcx.c` `pcx_Load` 0x56d4c0).

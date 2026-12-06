@@ -550,8 +550,10 @@ DWORD *GTexture::Reduce(DWORD *pix, DWORD flags)
 }
 
 // 0x5b7e30. near (422/424 bytes): as InitFromFile (the test of flag
-// 0x100000 keeps a "je" to the next instruction). An inline function
-// with two returns loses the test.
+// 0x100000 keeps a "je" to the next instruction; retail keeps the test
+// without the je). An inline function with two returns loses the test, and
+// so do: c ? A8R8G8B8 : A8R8G8B8, if/else with the same store, an empty
+// if body, a dead if (t) in the body, a goto to the end.
 // Makes the texture from 32-bit pixels (made smaller first,
 // see Reduce) with its levels.
 void GTexture::Create(int width, int height, void *data, DWORD flags)

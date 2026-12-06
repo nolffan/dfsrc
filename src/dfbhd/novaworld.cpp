@@ -689,7 +689,10 @@ void MsgObjState(char *msg, int len)
 // near: retail takes the address of d into eax before the stores, and
 // computes the length in eax (registers). Tried without result: a pointer
 // to d, the length in a local (as ServerRoundData), the store of
-// unknown1c first.
+// unknown1c first. In wave 2: (short)len - 5 (no truncation) gives
+// retail's registers, but retail truncates (add, then movsx); all forms
+// that truncate ((short)(len + -5), a local l, an int len, (int)n) give
+// the other registers.
 void MsgRoundData(char *msg, short len)
 {
     char n;
@@ -928,7 +931,9 @@ void NameValueRemove(NAMEVALUE **pnode)
 // tests *b in memory, and calls toupper on *a first; ours keeps *b in al
 // and calls toupper on *b first. Tried: the two operands of != in both
 // orders, the test of *b in the body, "*b && *a", locals for the two
-// results (larger), a char local for *a (larger), other declarations.
+// results (larger), a char local for *a (larger), other declarations,
+// a - b in place of !=, a short read of *b in the test or in the call
+// (the trick of CountLines in grm.cpp).
 NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 {
     NAMEVALUE *node;
@@ -961,9 +966,8 @@ NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 // characters); *next is the start of the next line. The count of the
 // characters that were read (with the end of the line), -2 at the end of
 // the text, -1 for bad arguments.
-// near: registers, and retail tests size at the top of the loop and jumps
-// back to it (the loop is not rotated). Tried: for (;;) with the tests
-// as breaks, a continue at the end, a loop of gotos: VC6 rotates them all.
+// The loop is `while (1)` with each test as a break: then VC6 does not
+// rotate it, as in retail.
 int ReadTextLine(char *text, char **next, char *line, int size)
 {
     char *p;
@@ -983,7 +987,12 @@ int ReadTextLine(char *text, char **next, char *line, int size)
         return -2;
     }
     n = 0;
-    while (size > 1 && (c = *p) != 0) {
+    while (1) {
+        if (size <= 1)
+            break;
+        c = *p;
+        if (!c)
+            break;
         if (c == '\n') {
             n++;
             break;
