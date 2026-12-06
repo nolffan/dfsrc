@@ -2302,7 +2302,7 @@ void _PtlEmitter::Start(PTLSPAWN *s, _ParticleEffect *e)
 
     d = (PTLPARTICLEDATA *)((char *)unknown04 + 8);
     for (i = 0; i < d->numparts; i++)
-        if (!d->parts[i].tex[0])
+        if (!d->parts[i].format)
             PDF(d, int, 0x84) |= 0x4000000;
     unknown10 = (int)e;
     unknown14 = 1;

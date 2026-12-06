@@ -73,17 +73,27 @@ void button_DrawRect(int x0, int y0, int x1, int y1, unsigned long color)
 /* 0x571120: the place of the text of a button in its window, by the
  * alignment of its flags; a check box puts it beside its image, and the
  * text of the text entry scrolls to keep its cursor in the button.
- * near: retail keeps px in ebx and b in ebp, and loads the unset lo and hi
- * from the stack two times. */
+ * lo and hi are not set for a button without an image (retail loads them
+ * from the stack).
+ * near (2 bytes less): one block. For `*x += unknownd4` retail has `mov
+ * %eax,%ecx; add %edx,%ecx; mov %ecx,(%ebx)`; ours adds into edx. Tried:
+ * `*x = cw + unknownd4` and the operands in the other order (these put b
+ * in ebx and x in ebp, 17 bytes more), `*x = *x + unknownd4`, a block
+ * local for the sum, the order of the declarations. The same statement
+ * gives retail's code in button_DrawText. */
 void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
 {
-    int tw, th, cw;
-    int flags = 0;
-    char buf[256];
-    int lo, hi;
     int align;
+    int tw;
+    int flags;
+    int th;
+    int hi;
+    int cw;
+    int lo;
+    char buf[256];
 
     *x = b->x + w->x;
+    flags = 0;
     *y = b->y + w->y;
     strcpy(buf, text);
     if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name))
@@ -91,9 +101,6 @@ void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
     if (b->img) {
         lo = *x + 5;
         hi = *x + b->img->w - 5;
-    } else {
-        lo = tw;
-        hi = tw;
     }
     font_SizeEx(text, b->fnt, &tw, &th, b->scale, flags);
     align = 1;
@@ -129,7 +136,7 @@ void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
         }
         if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name)) {
             cw = *x;
-            *x = cw + g_TextEntry->unknownd4;
+            *x += g_TextEntry->unknownd4;
             g_TextEntry->unknownd4 = cw;
             buf[g_TextEntry->cursor] = 0;
             font_SizeEx(buf, b->fnt, &cw, &th, b->scale, flags);
@@ -148,16 +155,24 @@ void button_TextPos(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
 /* 0x5713b0: draws the text of a button in its window: the place as
  * button_TextPos; in a button with an image the text is cut at the left
  * and at the right to stay in the image.
- * near: the order of the loads and the registers of the two loops. */
+ * near (9 bytes more): retail has the slots of cw and th the other way
+ * round (cw 0x20, th 0x28) and one slot less (ours keeps the address of
+ * buf for the copy in the first loop in a slot; retail has it in edx). In
+ * the first loop retail loads *x again for the test after the copy; ours
+ * keeps the sum in edx. Tried: other names for th, the order of the
+ * declarations, cw as a local of the two blocks (much worse), `tw -= cw`
+ * first, `strcpy(buf, p); p++;`, `&buf[0]`, a volatile read of *x in the
+ * test (the loop is then nearer, but the zero register of the function
+ * goes). */
 void button_DrawText(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
 {
     int align;
     int tw;
     char ch[2];
     int flags;
-    int cw;
-    int hi;
     int th;
+    int hi;
+    int cw;
     char *p;
     int lo;
     char buf[256];
@@ -210,7 +225,7 @@ void button_DrawText(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
             }
             if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name)) {
                 cw = *x;
-                *x = cw + g_TextEntry->unknownd4;
+                *x += g_TextEntry->unknownd4;
                 g_TextEntry->unknownd4 = cw;
                 buf[g_TextEntry->cursor] = 0;
                 font_SizeEx(buf, b->fnt, &cw, &th, b->scale, flags);
@@ -221,6 +236,7 @@ void button_DrawText(WNDPRIM *w, BUTTONPRIM *b, char *text, int *x, int *y)
                 g_TextEntry->unknownd4 = *x - g_TextEntry->unknownd4;
             }
             strcpy(buf, text);
+            ch[1] = 0;
             p = text + 1;
             while (*x < lo) {
                 ch[0] = buf[0];
@@ -566,7 +582,12 @@ void button_Timer(void)
  * box changes its state). A callback ends the walk (g_ScreenChanged).
  * Retail does not step the primitive after it sets the cursor of the text
  * entry: the next index looks at the same button again.
- * near: registers and the order of the adds to the rectangle. */
+ * near (1 byte less): one instruction. For the state of a button that the
+ * mouse left, retail has `movsbl %al,%edx; and $4,%edx; shr $1,%edx`; ours
+ * has `mov %al,%dl` (the open movsbl class of helicopter.cpp FreeBay).
+ * Tried: `(char)f & 4u`, `/ 2`, a char local, an inline function with a
+ * char parameter, a dead use of `(char)f` (this gives the movsbl, but with
+ * other registers and `shr; and $2`). */
 void button_UpdateAll(WNDPRIM *w)
 {
     int i, n;
@@ -576,6 +597,7 @@ void button_UpdateAll(WNDPRIM *w)
     CURSORPRIM *c;
     RECT r;
     int tx, ty, th;
+    int mx;
     char buf[256];
 
     if (!w || g_ButtonLock)
@@ -593,8 +615,8 @@ void button_UpdateAll(WNDPRIM *w)
         pt.x = (int)(pt.x * g_MouseScaleX);
         pt.y = (int)(pt.y * g_MouseScaleY);
         r = *(RECT *)&b->x0;
-        r.right += w->x;
         r.left += w->x;
+        r.right += w->x;
         r.top += w->y;
         r.bottom += w->y;
         if (b->state != 3 && PtInRect(&r, pt) && (g_Mouse.buttons & 1)) {
@@ -622,9 +644,9 @@ void button_UpdateAll(WNDPRIM *w)
             if (g_TextEntry && PtInRect(&r, pt) && (g_Mouse.buttons & 1)) {
                 if (!s_Drag) {
                     strcpy(buf, g_TextEntry->text);
-                    for (n = strlen(buf); n > 0; n--) {
+                    for (n = strlen(buf); n > 0;) {
                         buf[n] = 0;
-                        font_SizeEx(buf, b->fnt, &g_TextWidths[n], &th, b->scale, 0x100);
+                        font_SizeEx(buf, b->fnt, &g_TextWidths[n--], &th, b->scale, 0x100);
                     }
                     g_TextWidths[0] = 0;
                     s_Drag = 1;
@@ -641,10 +663,10 @@ void button_UpdateAll(WNDPRIM *w)
                     continue;
                 }
                 button_TextPos(w, b, g_TextEntry->text, &tx, &ty);
-                pt.x -= tx;
-                for (n = strlen(g_TextEntry->text); n && g_TextWidths[n] > pt.x; n--)
+                mx = pt.x - tx;
+                for (n = strlen(g_TextEntry->text); n && g_TextWidths[n] > mx; n--)
                     ;
-                if (pt.x - g_TextWidths[n] > g_TextWidths[n + 1] - pt.x &&
+                if (mx - g_TextWidths[n] > g_TextWidths[n + 1] - mx &&
                     n < (int)strlen(g_TextEntry->text))
                     n++;
                 g_TextEntry->cursor = n;
@@ -674,9 +696,12 @@ void button_UpdateAll(WNDPRIM *w)
                 if (!(g_Mouse.buttons & 1) && (b->pending & 1))
                     b->pending = (b->pending & ~1) | 2;
             } else {
+                int f;
+
                 b->pending &= ~1;
-                b->state = ((char)b->pending & 4) >> 1;
-                if (b->pending & 0x10) {
+                f = b->pending;
+                b->state = ((unsigned int)(char)f & 4) >> 1;
+                if (f & 0x10) {
                     mnu_SoundHoverOut(b);
                     if (b->hoverOutFn)
                         b->hoverOutFn(b, b->data);
@@ -711,14 +736,13 @@ void button_UpdateAll(WNDPRIM *w)
 /* 0x572ca0: the key of the next key event activates the button of an
  * active window that has it ([ESCAPECB], [ENTERCB]); the game can take
  * the key first (g_ButtonKeyFunc).
- * near: retail keeps the window on the stack and walks the primitives
- * with two pointers; it skips the pointer steps when g_ScreenChanged is
- * set. */
+ * The walk stops when g_ScreenChanged is set; the pointers are stepped
+ * only while it is not set. */
 void button_Keys(void)
 {
     int key;
     int i, j;
-    PRIM *p;
+    PRIM *p, *q;
     WNDPRIM *w;
     BUTTONPRIM *b;
 
@@ -727,36 +751,49 @@ void button_Keys(void)
         return;
     if (g_ButtonKeyFunc && g_ButtonKeyFunc(key))
         return;
-    for (i = 0, p = g_Wnds.items; i < g_Wnds.count && !g_ScreenChanged; p++, i++) {
+    for (i = 0, p = g_Wnds.items; i < g_Wnds.count; i++) {
+        if (g_ScreenChanged)
+            return;
         w = p->data;
-        if (!w || w->active != 1)
-            continue;
-        for (j = 0; j < w->prims.count && !g_ScreenChanged; j++) {
-            if (w->prims.items[j].type != PRIM_BUTTON || !(b = w->prims.items[j].data))
-                continue;
-            if (b->state == 2 && GetTickCount() < b->time)
-                continue;
-            if (b->state != 3) {
-                if (key && ((KEYEVENT *)&key)->ch && toupper(((KEYEVENT *)&key)->ch) == b->key) {
-                    b->pending |= 2;
-                    key = 0;
+        if (w && w->active == 1) {
+            for (j = 0, q = w->prims.items; j < w->prims.count; j++) {
+                if (g_ScreenChanged)
+                    break;
+                if (q->type != PRIM_BUTTON || !(b = q->data)) {
+                    q++;
+                    continue;
                 }
-                if (b->pending & 2) {
-                    b->state = 2;
-                    b->pending &= ~2;
-                    b->time = GetTickCount() + 250;
-                    mnu_SoundDown(b);
-                    if (b->callbackFn) {
-                        if (b->group)
-                            button_Select(b);
-                        if (g_TextEntry)
-                            txt_End();
-                        b->callbackFn(b, b->data);
-                        g_ScreenChanged = 1;
+                if (b->state == 2 && GetTickCount() < b->time) {
+                    q++;
+                    continue;
+                }
+                if (b->state != 3) {
+                    if (key && ((KEYEVENT *)&key)->ch &&
+                        toupper(((KEYEVENT *)&key)->ch) == b->key) {
+                        b->pending |= 2;
+                        key = 0;
+                    }
+                    if (b->pending & 2) {
+                        b->state = 2;
+                        b->pending &= ~2;
+                        b->time = GetTickCount() + 250;
+                        mnu_SoundDown(b);
+                        if (b->callbackFn) {
+                            if (b->group)
+                                button_Select(b);
+                            if (g_TextEntry)
+                                txt_End();
+                            b->callbackFn(b, b->data);
+                            g_ScreenChanged = 1;
+                        }
                     }
                 }
+                if (!g_ScreenChanged)
+                    q++;
             }
         }
+        if (!g_ScreenChanged)
+            p++;
     }
 }
 
@@ -824,8 +861,7 @@ void hot_Layout(BUTTONPRIM *b)
  * element, or from its string), the line under the hot key, and for the
  * button of the text entry the selection and the blinking cursor. Each
  * callback is told before (0x1000) and after (0x2000) the draw.
- * near: registers (retail keeps the string in esi) and the order of the
- * loads of the line under the hot key. */
+ */
 void button_DrawAll(WNDPRIM *w)
 {
     static int s_BlinkRate = 32;
@@ -840,6 +876,7 @@ void button_DrawAll(WNDPRIM *w)
     int align;
     unsigned long color;
     int lx, ly;
+    int hx;
     int x0, x1, y0, y1;
     int lo, hi;
     int cw, ch;
@@ -874,7 +911,10 @@ void button_DrawAll(WNDPRIM *w)
                 b->str = (STRINGPRIM *)string_Find(b->string);
             }
         }
-        strcpy(buf, b->str ? b->str->text : b->unknown1e8);
+        if (!b->str)
+            strcpy(buf, b->unknown1e8);
+        else
+            strcpy(buf, b->str->text);
         if (b->fnt) {
             if (buf[0]) {
                 font_Size(buf, b->fnt, &tw, &th, b->scale);
@@ -927,9 +967,10 @@ void button_DrawAll(WNDPRIM *w)
                     }
                     g_MnuGhw.fn[0x1d](color);
                     ly = (int)((th - 2) * g_MnuScaleY + 0.5) + (int)(y * g_MnuScaleY + 0.5);
+                    hx = b->hotX;
                     lx = (int)(x * g_MnuScaleX + 0.5);
-                    g_MnuGhw.fn[0x27]((int)(b->hotX * g_MnuScaleX + 0.5) + lx, ly,
-                                      (int)((b->hotX + b->hotW) * g_MnuScaleX + 0.5) + lx, ly);
+                    g_MnuGhw.fn[0x27]((int)(hx * g_MnuScaleX + 0.5) + lx, ly,
+                                      (int)((hx + b->hotW) * g_MnuScaleX + 0.5) + lx, ly);
                 }
             }
             if (g_TextEntry && !_stricmp(b->string, g_TextEntry->name)) {
