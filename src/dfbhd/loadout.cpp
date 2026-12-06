@@ -149,7 +149,9 @@ static inline unsigned int ClassMask(void)
 // (names, each ended by a 0, then a 0); the first that the pilot can
 // choose of each class, or else the next one.
 // near: retail does not keep 0 in a register for the stores to the
-// three choices (12 bytes shorter).
+// three choices (12 bytes shorter), and saves ebx, esi and edi after the
+// mask. Tried: a chained store of 0, "!= 0", a bool found, found in a
+// block, the mask in a static function (inlined).
 void SetLoadout(char *loadout)
 {
     unsigned int mask;

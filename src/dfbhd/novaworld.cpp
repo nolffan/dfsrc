@@ -961,7 +961,9 @@ NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 // characters); *next is the start of the next line. The count of the
 // characters that were read (with the end of the line), -2 at the end of
 // the text, -1 for bad arguments.
-// near: registers.
+// near: registers, and retail tests size at the top of the loop and jumps
+// back to it (the loop is not rotated). Tried: for (;;) with the tests
+// as breaks, a continue at the end, a loop of gotos: VC6 rotates them all.
 int ReadTextLine(char *text, char **next, char *line, int size)
 {
     char *p;
