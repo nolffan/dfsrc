@@ -1138,8 +1138,9 @@ void netsock_LogRemove(NETPLAYER *p, int addr)
 }
 
 // 0x5bf370 (near: block order and registers; retail puts the shared
-// refusal before the success, ours after it): the creation of a player
-// of a client.
+// refusal before the success, ours after it; tried: the success in an
+// if/else, a goto to the second refusal, one refusal after an if around
+// the body): the creation of a player of a client.
 void netsock_HandleCreate(NETCREATE *msg, int addr, int port)
 {
     NETCONN *c;

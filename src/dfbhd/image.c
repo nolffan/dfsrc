@@ -289,8 +289,8 @@ IMAGEPRIM *image_Find(char *name)
     return 0;
 }
 
-/* 0x576a00: a block [IMAGE].
- * near: the place of the blocks of INIT_DATA. */
+/* 0x576a00: a block [IMAGE]. (Retail copies the text of INIT_DATA with
+ * memcpy of strlen + 1, not with strcpy: the two give other code.) */
 int image_Parse(MNUBLOCK *b)
 {
     IMAGEPRIM img;
@@ -327,7 +327,7 @@ int image_Parse(MNUBLOCK *b)
                 img.data = data;
                 img.data[img.count] = fmem_Alloc(strlen(b->pair[i].value) + 1, 1, 0);
                 if (img.data[img.count]) {
-                    strcpy(img.data[img.count], b->pair[i].value);
+                    memcpy(img.data[img.count], b->pair[i].value, strlen(b->pair[i].value) + 1);
                     img.count++;
                 }
             }
@@ -342,7 +342,10 @@ int image_Parse(MNUBLOCK *b)
 /* 0x576ce0: draws a frame of the image at x, y of the 800 x 600 screen
  * (w and h 0: its size), or calls its RENDERCB with the rectangle and
  * whether the mouse is in it.
- * near: retail keeps the number of frames in the slot of arg. */
+ * near (529 of 521 bytes): retail keeps the number of frames in the slot
+ * of arg and g in the slot of img, img in ebp and a zero in esi, and
+ * makes w and h with an if/else; the test of the mouse copies the top to
+ * edx first (as image_DrawImage). Tried: a block local for the frames. */
 void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, unsigned int frame, int arg)
 {
     int r[4];
@@ -365,7 +368,10 @@ void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, unsigned int frame, 
                 r[1] = (int)(y * g_MnuScaleY + 0.5);
                 r[2] = (int)((unsigned int)w * g_MnuScaleX + 0.5) + r[0];
                 r[3] = (int)((unsigned int)h / img->frames * g_MnuScaleY + 0.5) + r[1];
-                GImage_DrawFrame(g, r, g_MnuGhwState[6] ? 0xff7f7f7f : 0xffffffff, frame);
+                if (g_MnuGhwState[6])
+                    GImage_DrawFrame(g, r, 0xff7f7f7f, frame);
+                else
+                    GImage_DrawFrame(g, r, 0xffffffff, frame);
             }
         } else if (img->state == 2) {
             r[0] = (int)(x * g_MnuScaleX + 0.5);
@@ -381,7 +387,9 @@ void image_Draw(IMAGEPRIM *img, int x, int y, int w, int h, unsigned int frame, 
 
 /* 0x576f00: draws the image (its first frame size) at x, y of the 800 x
  * 600 screen, or calls its RENDERCB.
- * near: the test of the mouse copies the top to edx first. */
+ * near: the test of the mouse copies the top to edx first. Tried: the
+ * operands of the compares the other way, an inline test of the
+ * rectangle (smaller). */
 void image_DrawImage(IMAGEPRIM *img, int x, int y, unsigned int w, unsigned int h,
                      int arg)
 {

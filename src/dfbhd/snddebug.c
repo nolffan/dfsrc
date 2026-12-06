@@ -108,7 +108,9 @@ void ScriptTrace(unsigned char *pc, VM *vm)
 }
 
 /* 0x561fb0
- * near: retail gives row + 1 with lea (row stays in esi); this gives inc. */
+ * near: retail gives row + 1 with lea (row stays in esi); this gives inc.
+ * Tried: a local r = row + 1 (in the block or at the top), a dead use of
+ * row after the block, row++ after the call. */
 void DbgNoSource(int row)
 {
     char buf[128];

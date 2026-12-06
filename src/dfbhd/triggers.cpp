@@ -215,8 +215,7 @@ void TriggerWaypoints(TRIGGER *t);                           // 0x444d90
 void CycleCamera(int dir);                                   // 0x487f30 (waypoint.cpp)
 }
 
-// 0x444d90: near: retail tests the head in eax and copies it to esi after
-// the tests (1 byte). The objects of the map that wait for the trigger t (+0x280: its
+// 0x444d90: the objects of the map that wait for the trigger t (+0x280: its
 // number) are reached, with those before them that are linked (+0x287);
 // then the reached ones at the head advance.
 void TriggerWaypoints(TRIGGER *t)
@@ -241,10 +240,14 @@ void TriggerWaypoints(TRIGGER *t)
         }
     }
     o = ((OBJECT*)g_PlayerState.unknown240);
-    if (o && OBJ_FIELD(o, char, 0x288)) {
-        do
+    if (o) {
+        OBJECT *first = o;
+        while (OBJ_FIELD(o, char, 0x288)) {
             CycleCamera(1);
-        while (((OBJECT*)g_PlayerState.unknown240) != o && OBJ_FIELD(((OBJECT*)g_PlayerState.unknown240), char, 0x288));
+            o = ((OBJECT*)g_PlayerState.unknown240);
+            if (o == first)
+                break;
+        }
     }
 }
 
@@ -300,24 +303,25 @@ void RunTrigger(TRIGGER *t)
     }
 }
 
-// 0x444f80: near: retail compares the count in memory before the loop (1
-// byte). Runs a quarter of the triggers (each frame another quarter).
+// 0x444f80: runs a quarter of the triggers (each frame another quarter).
 void UpdateTriggers(void)
 {
     int n = (g_NumTriggers + 7) >> 2;
     int i = g_TriggerPhase * n;
+    int start;
     TRIGGER *t;
 
     if (g_TriggerPhase == 0)
         UpdateOutTime();
     t = &g_Triggers[i];
-    for (n += i; i < g_NumTriggers && i < n; i++, t++) {
+    for (start = i; i < g_NumTriggers && i < start + n; i++, t++) {
         if (!(t->flags & 6))
             RunTrigger(t);
     }
     g_TriggerPhase = (g_TriggerPhase + 1) & 3;
 }
 
+// 0x444f80
 // 0x444ff0: tests that a trigger has the action 0x27 with the argument 1
 // or 2.
 int HasAction27(void)
@@ -609,6 +613,12 @@ void ResolveAreas(void)
 // 0x445a40: the actions on an area: the area is copied into the action;
 // an action on an empty or unknown area is removed. (Retail writes the
 // index of the area to +0x0c and then x1 to the same field.)
+// near (252 of 254 bytes): retail makes a with lea from t->actions and
+// then reads the type through it, and keeps the count of the areas in
+// eax; ours reads the type with an index and uses ebx. Tried: a with
+// "t->actions + j", the type in a local, a made after the test,
+// g_Areas[k], ar set before the loop or first in the for, a declared
+// in the loop, a made from a byte offset.
 void ResolveActionAreas(void)
 {
     TRIGGER *t;

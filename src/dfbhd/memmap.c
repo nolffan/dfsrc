@@ -411,10 +411,13 @@ void mm_Free(void *p)
         mm_Join(b, a);
 }
 
-/* near: registers (retail keeps b in edi and n, then the new block, in
- * ebx). */
+/* Retail calls memcpy in mm_Realloc (not the intrinsic). */
+#pragma function(memcpy)
 /* 0x56ef80: grows the block into the free block after it, or moves it
- * (sizes in steps of 32 bytes). */
+ * (sizes in steps of 32 bytes).
+ * near (452 of 452 bytes): registers in the inline mm_Free and before
+ * the call of mm_Alloc (eax, ecx and edx in another order). The reads of
+ * name and id in the other order do not help. */
 void *mm_Realloc(void *p, int size)
 {
     MEMBLOCK *b, *n;
@@ -457,6 +460,7 @@ void *mm_Realloc(void *p, int size)
     mm_Free(p);
     return q;
 }
+#pragma intrinsic(memcpy)
 
 /* 0x56f150 */
 void mm_SetId(void *p, int id)

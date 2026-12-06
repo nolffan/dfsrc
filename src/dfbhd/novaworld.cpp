@@ -843,27 +843,28 @@ void NwDecode(char *p, int n, char *key)
 
 // 0x486150: the bytes of a text of letters 'A'..'P' (two for each byte,
 // the low half first). The count of bytes, or -1.
-// near: retail keeps text in esi (registers).
 int HexLetters(unsigned char *text, unsigned char *out, int size)
 {
+    int len;
     int n;
     int i;
     unsigned char c;
 
-    n = strlen((char *)text);
-    if (!(n & 1)) {
-        n >>= 1;
+    len = strlen((char *)text);
+    if (!(len & 1)) {
+        n = len >> 1;
         if (size >= n) {
+            unsigned char *d = out;
             for (i = n; i > 0; i--) {
                 c = *text++;
                 if (c < 'A' || c > 'P')
                     return -1;
-                *out = c - 'A';
+                *d = c - 'A';
                 c = *text++;
                 if (c < 'A' || c > 'P')
                     return -1;
-                *out |= (c - 'A') << 4;
-                out++;
+                *d |= (c - 'A') << 4;
+                d++;
             }
             return n;
         }
@@ -923,8 +924,11 @@ void NameValueRemove(NAMEVALUE **pnode)
 }
 
 // 0x486340: the node of list with this name (the case is ignored).
-// near: retail keeps the name of the node in esi and tests it first
-// (registers and block order).
+// near (126 of 126 bytes): in the compare loop retail keeps *a in al and
+// tests *b in memory, and calls toupper on *a first; ours keeps *b in al
+// and calls toupper on *b first. Tried: the two operands of != in both
+// orders, the test of *b in the body, "*b && *a", locals for the two
+// results (larger), a char local for *a (larger), other declarations.
 NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 {
     NAMEVALUE *node;
@@ -932,26 +936,34 @@ NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
     char *a;
 
     if (list && name) {
-        for (node = list->head; node; node = node->next) {
+        node = list->head;
+        while (node) {
             a = node->name;
             if (a) {
                 for (b = name; *a && *b; a++, b++) {
-                    if (toupper(*a) != toupper(*b))
+                    if (toupper(*b) != toupper(*a))
                         break;
                 }
                 if (!*a && !*b)
                     return node;
             }
+            node = node->next;
+            if (!node)
+                break;
         }
     }
     return 0;
 }
 
+
+
 // 0x4863c0: the first line of text into line (at most size - 1
 // characters); *next is the start of the next line. The count of the
 // characters that were read (with the end of the line), -2 at the end of
 // the text, -1 for bad arguments.
-// near: registers.
+// near: registers, and retail tests size at the top of the loop and jumps
+// back to it (the loop is not rotated). Tried: for (;;) with the tests
+// as breaks, a continue at the end, a loop of gotos: VC6 rotates them all.
 int ReadTextLine(char *text, char **next, char *line, int size)
 {
     char *p;
@@ -1053,20 +1065,16 @@ NAMELIST *NameListNew2(void)
     return list;
 }
 
-// 0x486530: free the list *plist and its nodes.
-// near: retail loads the list of the node after the test of prev
-// (registers).
+// 0x486530: free the list *plist and its nodes (NameValueRemove is
+// inlined).
 void NameListFree(NAMELIST **plist)
 {
     NAMEVALUE *node;
-    NAMELIST *list;
 
     if (*plist) {
         node = (*plist)->head;
         while (node) {
-            list = node->list;
-            NV_UNLINK(list, node);
-            free(node);
+            NameValueRemove(&node);
             node = (*plist)->head;
         }
         free(*plist);

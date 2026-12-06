@@ -282,6 +282,42 @@ file.
   0x4e1b90). A `goto` to a label at the end, or the `if` with an empty
   arm, gives the other block order.
 
+* A product of globals is loaded in the reverse order of the source:
+  `g_ImgWidth * g_ImgHeight * g_ImgBits` gives `mov g_ImgBits; imul
+  g_ImgHeight; imul g_ImgWidth`. The try.sh compare masks the
+  relocations, thus only the linked score (out/progress/datarefs.csv)
+  shows the wrong order (`pcx.c`: `bmp_Read32` 0x56db10, `bmp_Flip`).
+* Locals that the `__asm` blocks use get their stack slots by their
+  scope: one `work` and `count` in each block of a function, not one for
+  the whole function, gives retail's slots (`pcx.c` `pcx_Load` 0x56d4c0).
+* `strcpy(d, s)` and `memcpy(d, s, strlen(s) + 1)` give other inline
+  code: memcpy keeps s in esi for the copy, strcpy makes it again from
+  the end of the scan (`image.c` `image_Parse` 0x576a00).
+* `#pragma function(memcpy)` around one function gives a call of
+  memcpy where retail calls it (`memmap.c` `mm_Realloc` 0x56ef80).
+* The step of a pointer as the last statement of the loop body, not in
+  the `for` (`v++`), changes which induction gets the dead slot of a
+  parameter (`mdtcache.cpp` `Unknown4fcbf0` 0x4fcbf0).
+* A pointer passed again as `HELIOF(obj)` to an inline function, not the
+  local `h` with the same value, keeps the tests of the inline body that
+  VC6 removes when it knows the value (`helicopter.cpp` `RearmHeli`
+  0x43b080, `ToggleWings`).
+* A test written as a separate first local (`first = o; while
+  (o->x) { ...; o = next; if (o == first) break; }`) moves the copy of
+  the head after the tests (`triggers.cpp` `TriggerWaypoints` 0x444d90).
+* A memset of an array that is really a field of a global structure
+  (`g_PlayerState` + 0x48c) makes VC6 read the other fields of that
+  structure again after it; a memset of a separate global does not
+  (`helicopter.cpp` `ClearKills` 0x43ac90).
+* A short field read zero-extended into an `unsigned int` local and
+  used as `(unsigned short)` gives `xor eax,eax; mov ax,...; cmp ax`
+  and an `and $0xffff` before the compare with the count
+  (`aitask.cpp` `_AITaskGuard::Update` 0x409f50).
+* Known open class (no source form found): retail branches for the last
+  test of a chain of returns and jumps back to an earlier identical
+  return, where VC6 here gives a setcc (`helicopter.cpp` `Approach`,
+  `dplay.cpp` `dplay_Enum` and `dplay_Host`).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of

@@ -164,7 +164,11 @@ extern "C" BOOL FAR PASCAL dplay_ModemCallback(REFGUID type, DWORD size, LPCVOID
 }
 
 // 0x5bb300 (near: registers and the compare of size): the name of the
-// first modem (g_DPlayModem).
+// first modem (g_DPlayModem). Retail loads size into eax for the compare
+// and loads the vtable of dp3 before the jump, which goes into the
+// Release call. Tried (no change): "<= sizeof(buf) - 1", one && test,
+// a signed compare, a copy of size, a goto to the Release; a volatile
+// read gives the register load but moves the stack slots.
 extern "C" void dplay_GetModemName(void)
 {
     LPDIRECTPLAY3A dp3;
@@ -366,7 +370,8 @@ void dplay_Disconnect(void)
     }
 }
 
-// 0x5bb9f0 (near: retail saves ebp and esi at the start): the callback of
+// 0x5bb9f0 (near: retail saves ebp and esi at the start; tried: the test
+// of sd around the body, one && test, GUID pointer locals): the callback of
 // EnumSessions: a session of the game goes to
 // the list of NetAPI.
 extern "C" BOOL FAR PASCAL dplay_EnumCallback(LPCDPSESSIONDESC2 sd, LPDWORD timeout, DWORD flags,
@@ -569,9 +574,12 @@ int dplay_Join(NETAPISESSION *s, const char *password)
     return 0;
 }
 
-// 0x5bbf60 (near: retail branches for dwFlags where this gives a setcc):
-// 0 created, 1 connecting, -2 the password, -1 an error. The results of
-// GetCaps go to the unused argument (as in retail).
+// 0x5bbf60 (near: retail branches for the last test of hr and jumps back
+// to the "return -1" before it, where this gives a setcc (as dplay_Enum);
+// "!=" with the returns the other way and an else do not change it): 0
+// created, 1 connecting, -2 the password, -1 an error. Retail stores the
+// results of GetCaps in the slot of maxplayers (volatile here, else VC6
+// removes the stores).
 int dplay_Host(const char *name, int unused, int maxplayers, const char *password,
                int u0, int u1, int u2, int u3)
 {
@@ -584,9 +592,8 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
         desc.dwSize = sizeof(desc);
         g_NetAPI.GetGuid(&g);
         desc.guidApplication = g;
-        if (g_NetAPI.u08)
-            desc.dwFlags = DPSESSION_KEEPALIVE;
-        else
+        desc.dwFlags = DPSESSION_KEEPALIVE;
+        if (!g_NetAPI.u08)
             desc.dwFlags = DPSESSION_KEEPALIVE | DPSESSION_DIRECTPLAYPROTOCOL;
         desc.lpszSessionNameA = (LPSTR)name;
         desc.dwMaxPlayers = maxplayers;
@@ -625,8 +632,8 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
         g_NetIsHost = 1;
         memset(&g_DPlayCaps, 0, sizeof(g_DPlayCaps));
         g_DPlayCaps.dwSize = sizeof(g_DPlayCaps);
-        unused = g_DPlay->GetCaps(&g_DPlayCaps, 0);
-        unused = g_DPlay->GetCaps(&g_DPlayCaps, DPGETCAPS_GUARANTEED);
+        *(volatile int *)&maxplayers = g_DPlay->GetCaps(&g_DPlayCaps, 0);
+        *(volatile int *)&maxplayers = g_DPlay->GetCaps(&g_DPlayCaps, DPGETCAPS_GUARANTEED);
     }
     return 0;
 }
@@ -681,7 +688,9 @@ int dplay_DestroyPlayer(void)
     return g_DPlay->DestroyPlayer(g_NetPlayerId);
 }
 
-// 0x5bc240 (near: the tree of the switch; retail tests 0x103 first): a
+// 0x5bc240 (near: the tree of the switch; retail tests 0x103 first, and
+// keeps that case, which ours drops; one more empty case 0x104 is much
+// worse): a
 // system message of DirectPlay. The cases without code keep a dead load
 // (id) so that the compiler keeps their labels.
 extern "C" void dplay_SysMessage(DPMSG_GENERIC *m)

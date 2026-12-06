@@ -1048,13 +1048,13 @@ int Asking(void)
 }
 
 // 0x462830: a key, a joystick button or a mouse button of the command i
-// is down.
-// near: retail tests the key in memory (cmpw) and loads it again.
+// is down. (Retail tests the key in memory and loads it again: the test
+// reads it as volatile.)
 int CmdActive(int i)
 {
     int b;
 
-    if (g_KeyCmdDefs[i].key) {
+    if (*(volatile short *)&g_KeyCmdDefs[i].key) {
         if (g_KeyDown[g_KeyCmdDefs[i].key])
             return 1;
     }

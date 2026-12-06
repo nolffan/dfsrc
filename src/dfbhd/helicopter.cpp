@@ -611,7 +611,9 @@ FMATRIX *AnimateParts(GMODEL *model, FMATRIX *m, int a);     // 0x4fd850
 void FTransformPoint(FMATRIX *m, VECTOR *in, VECTOR *out);   // 0x55e1a0
 
 // near: the stack slots of the counts (the declaration order and the names
-// do not change them), and the operand order of two compares.
+// do not change them), and the operand order of two compares. The operands
+// of "|" the other way do not change it; the sums of the compares the
+// other way make it 12 bytes shorter.
 // 0x436dd0: the bay to fire the weapon of the slot from (-1: none). The
 // slots 6 (the gun), 7 (the air strikes) and 9 (the flares) have no bay.
 // Of the bays of the types 10 and 11 (and 12 and 13), it takes the side
@@ -1164,7 +1166,10 @@ void MoveHeliParts(OBJECT *obj)
 // 0x4380c0: moves *v by step to the value to and keeps it between min and
 // max. Returns -1 when it was kept, 1 when it reached to, else 0.
 // near: retail tests reached and returns 1 or 0 with branches; ours uses
-// setne.
+// setne. Retail also jumps back to the first "return -1". Tried (no
+// change): "if (reached) return 1; return 0;", a goto, "return clamped"
+// or "return reached" as the last return, "clamped = 1" in the min
+// branch, the -1 return last; "reached == 1" gives sete.
 int Approach(int *v, int to, int step, int max, int min)
 {
     int clamped = 0;
@@ -2414,16 +2419,20 @@ void HeliNextTarget(OBJECT *obj)
     }
 }
 
-// 0x43ac90: clears the kills of an object and tells it to the others.
+// 0x43ac90: clears the target of an object (and, for the player, the
+// last targets) and tells it to the others. (The name is old: it is the
+// target at +0x5c, not the kills.)
 void ClearKills(OBJECT *obj)
 {
-    int old;
+    OBJECT *old;
 
-    old = obj->info->time;
-    obj->info->time = 0;
+    old = obj->info->target;
+    obj->info->target = 0;
+    // Retail clears the last targets as a part of g_PlayerState (0x96c290
+    // + 0x48c): thus VC6 reads g_PlayerState.player again after it.
     if (obj == g_PlayerState.player)
-        memset(g_LastTargets, 0, sizeof(g_LastTargets));
-    if (g_Multiplayer && old != obj->info->time) {
+        memset((char *)&g_PlayerState + 0x48c, 0, sizeof(g_LastTargets));
+    if (g_Multiplayer && old != obj->info->target) {
         if (g_Replay) {
             if ((g_ServerMsg.len = BuildCoded(g_ServerMsg.data, 0x400, obj, 1)) > 0) {
                 g_SendFlags = 0xc;
@@ -2437,6 +2446,8 @@ void ClearKills(OBJECT *obj)
 }
 
 // 0x43ad70: empties the bays.
+// near: retail puts the address in eax and the zero in ecx; ours the
+// reverse. A pointer local does not change it.
 void ClearBays(OBJECT *obj)
 {
     memset(HELIOF(obj)->bays, 0, HELI_BAYS);
@@ -2444,6 +2455,11 @@ void ClearBays(OBJECT *obj)
 
 // 0x43ad90: the first empty bay (-1: none). The second search is the
 // same as the first.
+// near: retail reads the flags with movsx and does the and/or/shr on 32
+// bits; ours reads one zero-extended byte. Tried: the cast after the
+// and, an int expression (gives byte operations and sar), a local int
+// (no change), a volatile char read in a local (movsx, but other
+// registers), two statements.
 int FreeBay(OBJECT *obj)
 {
     unsigned int n;
@@ -2468,6 +2484,8 @@ void ClearBay(OBJECT *obj, int bay)
 }
 
 // 0x43ae00: the last bay that holds a weapon (-1: none).
+// near: as FreeBay, retail reads the flags with movsx; ours reads a
+// zero-extended byte.
 int FindBayWeapon(OBJECT *obj, unsigned int weapon)
 {
     int i;
@@ -2621,7 +2639,7 @@ void RearmHeli(OBJECT *obj)
     if (!(h->flags & HELI_WINGS)) {
         for (i = 6; i < HELI_BAYS; i++) {
             if (h->bays[i] & 0xf) {
-                ToggleWings(h, 1);
+                ToggleWings(HELIOF(obj), 1);
                 break;
             }
         }

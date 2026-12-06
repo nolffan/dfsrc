@@ -378,27 +378,31 @@ int GFont::SetTab(int tab)
     return 0;
 }
 
-// 0x5ada90. near: retail keeps c in its stack slot and computes the
-// glyph address without its offset.
+// 0x5ada90. near (199 of 199 bytes): retail loads u0 first and keeps it
+// on the FPU stack (fsub st(1); a fstp st(0) after the floor), and makes
+// the glyph address without its offset (a dead lea). Tried: "-u0 + u1".
+// (The copy ch of c gives retail's store of c to its slot.)
 // The width of a character and the height of the font.
 int GFont::GetCharSize(unsigned char c, int *size)
 {
     GGLYPH *g;
+    unsigned char ch;
 
     if (!size)
         return -1;
-    if (c == '\t') {
+    ch = c;
+    if (ch == '\t') {
         if (m_Tab) {
             size[0] = m_Tab;
             goto height;
         }
-        c = ' ';
-    } else if (c < ' ') {
+        ch = ' ';
+    } else if (ch < ' ') {
         size[0] = 0;
         size[1] = 0;
         return -1;
     }
-    g = &m_Glyphs[c - 0x20];
+    g = &m_Glyphs[ch - 0x20];
     size[0] = (int)floor(((g->u1 - g->u0) * 256.0f + m_Spacing - 1.0f) * m_Scale + 0.5f);
 height:
     size[1] = (int)((m_Glyphs[0].v1 - m_Glyphs[0].v0) * m_Scale * 256.0f);

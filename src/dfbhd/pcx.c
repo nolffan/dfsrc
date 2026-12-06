@@ -3,10 +3,9 @@
  * bits), made into pixels of 8, 16 or 32 bits in the format of the
  * screen.
  * Reconstructed for dfsrc from dfbhd.exe (0x56d4c0..0x56de50); a C object
- * of NovaLogic's C library. /G6. Near: pcx_Load (the registers around
- * the __asm blocks), pcx_Header (VC6 copies the tail), bmp_Flip, bmp_Header,
- * bmp_Read32, bmp_Palette, pcx_Make16, pcx_Make32 (the registers of the
- * shifts), bmp_24To16.
+ * of NovaLogic's C library. /G6. Near: pcx_Header (VC6 copies the
+ * tail), bmp_Header, bmp_Palette, pcx_Make16, pcx_Make32 (the registers
+ * of the shifts), bmp_24To16.
  */
 
 #include <windows.h>
@@ -25,6 +24,9 @@ int g_RShift16, g_GShift16, g_BShift16;
 int g_RBits16, g_GBits16, g_BBits16;
 int g_RShift32, g_GShift32, g_BShift32;
 unsigned int g_ImgDepth;
+/* 0xf64474: the level of the memory debug for the names of the images
+ * (pcx_Load reads it unsigned; not g_MemDebug 0xe93708 of memmgr.c). */
+unsigned int g_PcxMemDebug;
 
 /* A .pcx header (128 bytes). */
 typedef struct PCXHEADER {
@@ -38,8 +40,6 @@ typedef struct PCXHEADER {
 /* 0x56d4c0: loads the image in pixels of g_ImgDepth bits (8, 16 or 32). */
 void *pcx_Load(char *name)
 {
-    int count;
-    unsigned char *work;
     void *dest;
     int type, size;
     char *s;
@@ -47,7 +47,7 @@ void *pcx_Load(char *name)
 
     g_ImgDepth = 8;
     if (file_OpenEx(name) == -1)
-        return 0;
+        goto none;
     type = pcx_Type();
     if (type == -1) {
         file_CloseEx();
@@ -58,6 +58,7 @@ void *pcx_Load(char *name)
     else
         bmp_Header();
     if (!g_ImgSize)
+none:
         return 0;
     dest = fmem_AllocNamed(g_ImgSize, 4, 0, "PCX Image");
     if (!dest) {
@@ -71,6 +72,9 @@ void *pcx_Load(char *name)
         else {
             if (type == 0) {
                 if (g_ImgDepth == 8) {
+                    unsigned char *work;
+                    int count;
+
                     pcx_Header();
                     size = file_SeekEx(0, 2) - 0x380;
                     work = fmem_Alloc(size, 4, 0);
@@ -118,6 +122,9 @@ void *pcx_Load(char *name)
                     fmem_Free(work);
                     pcx_Palette();
                 } else if (g_ImgDepth == 16) {
+                    unsigned char *work;
+                    int count;
+
                     pcx_Header();
                     pcx_Palette();
                     size = file_SeekEx(0, 2) - 0x380;
@@ -170,6 +177,9 @@ void *pcx_Load(char *name)
                     }
                     fmem_Free(work);
                 } else if (g_ImgDepth == 32) {
+                    unsigned char *work;
+                    int count;
+
                     pcx_Header();
                     pcx_Palette();
                     size = file_SeekEx(0, 2) - 0x380;
@@ -231,9 +241,12 @@ void *pcx_Load(char *name)
             } else if (g_ImgDepth == 16) {
                 bmp_Header();
                 bmp_Palette();
-                size = (g_ImgBits * g_ImgHeight * g_ImgWidth) >> 3;
+                size = (g_ImgWidth * g_ImgHeight * g_ImgBits) >> 3;
                 buf = fmem_Alloc(size, 4, 0);
-                file_SeekEx((g_ImgBits == 24 ? 0 : g_ImgColours * 4) + 0x36, 0);
+                type = g_ImgColours * 4;
+                if (g_ImgBits == 24)
+                    type = 0;
+                file_SeekEx(type + 0x36, 0);
                 file_ReadEx(buf, size);
                 if (g_ImgBits == 8)
                     bmp_8To16(dest, buf, g_ImgHeight * g_ImgWidth);
@@ -249,7 +262,7 @@ void *pcx_Load(char *name)
             file_CloseEx();
         }
     }
-    if (g_MemDebug >= 2) {
+    if (g_PcxMemDebug >= 2) {
         s = fmem_AllocNamed(0x20, 4, 0, "PCX NAME");
         sprintf(s, "<<< %s", name);
         fmem_SetName(dest, s);
@@ -293,32 +306,34 @@ void pcx_Palette(void)
     file_ReadEx(g_Pal, 0x300);
 }
 
-/* 0x56d9f0: turns the image upside down (the lines of a .bmp file go up).
- * near: retail keeps the column counter in the place of the argument p
- * and p + i in ebp (2 bytes). */
+/* 0x56d9f0: turns the image upside down (the lines of a .bmp file go up). */
 void bmp_Flip(unsigned char *p)
 {
     unsigned int pitch, i, j;
-    unsigned char *line, *s, *d;
+    unsigned char *line, *s, *d, *col;
 
-    pitch = (g_ImgDepth * g_ImgWidth) >> 3;
+    pitch = (g_ImgWidth * g_ImgDepth) >> 3;
     line = fmem_Alloc(g_ImgHeight, 4, 0);
-    for (i = 0; i < pitch; i++) {
-        s = p + i + (g_ImgHeight - 1) * pitch;
+    col = p;
+    for (i = 0; i < pitch; i++, col++) {
+        s = col + (g_ImgHeight - 1) * pitch;
         d = line;
-        for (j = 0; j < g_ImgHeight; j++, s -= pitch)
-            *d++ = *s;
+        for (j = 0; j < g_ImgHeight; j++, s -= pitch, d++)
+            *d = *s;
+        d = col;
         s = line;
-        d = p + i;
-        for (j = 0; j < g_ImgHeight; j++, d += pitch)
-            *d = *s++;
+        for (j = 0; j < g_ImgHeight; j++, d += pitch, s++)
+            *d = *s;
     }
     fmem_Free(line);
 }
 
 /* 0x56da80: the size of a .bmp image.
  * near: registers (retail keeps the bit count in esi and the colours in
- * edi; ours computes the second size in edi). */
+ * edi; ours computes the second size in edi). Retail also loads the
+ * height before the width. Tried (no change): the factors in other
+ * orders, a local for the colours, h.biBitCount or g_ImgBits in place of
+ * bits, a WORD bits. */
 void bmp_Header(void)
 {
     BITMAPINFOHEADER h;
@@ -348,9 +363,12 @@ void bmp_Read32(unsigned int *out)
     unsigned int *d;
     int n;
 
-    size = (g_ImgBits * g_ImgHeight * g_ImgWidth) >> 3;
+    size = (g_ImgWidth * g_ImgHeight * g_ImgBits) >> 3;
     buf = fmem_Alloc(size, 4, 0);
-    file_SeekEx((g_ImgBits == 24 ? 0 : g_ImgColours * 4) + 0x36, 0);
+    n = g_ImgColours * 4;
+    if (g_ImgBits == 24)
+        n = 0;
+    file_SeekEx(n + 0x36, 0);
     file_ReadEx(buf, size);
     if (g_ImgBits == 8) {
         n = g_ImgHeight * g_ImgWidth;
@@ -364,25 +382,35 @@ void bmp_Read32(unsigned int *out)
         n = g_ImgHeight * g_ImgWidth;
         d = out;
         s = buf;
-        for (; n > 0; n--, s += 3)
-            *d++ = s[0] << g_BShift32 | s[1] << g_GShift32 | s[2] << g_RShift32;
+        for (; n > 0; n--) {
+            unsigned int v = *s++ << g_BShift32;
+            v |= *s++ << g_GShift32;
+            v |= *s++ << g_RShift32;
+            *d++ = v;
+        }
     }
     bmp_Flip((unsigned char *)out);
     fmem_Free(buf);
 }
 
-/* 0x56dc20: the palette of a .bmp file (blue, green, red, 0). */
+/* 0x56dc20: the palette of a .bmp file (blue, green, red, 0).
+ * near (112 of 106 bytes): retail makes the size of the read with lea
+ * into ecx, and loads the count into edx in each iteration and compares
+ * registers; ours uses shl, and the volatile read compares with memory.
+ * Without volatile, ours keeps the count out of the loop (d points into
+ * g_Pal, thus the stores cannot change it). Tried: g_Pal and buf with
+ * indexes, the count through a pointer local, a volatile d. */
 void bmp_Palette(void)
 {
     unsigned char *buf, *s, *d;
     unsigned int i;
 
-    buf = fmem_Alloc(0x400, 4, 0);
+    s = fmem_Alloc(0x400, 4, 0);
+    buf = s;
     file_SeekEx(0x36, 0);
-    file_ReadEx(buf, g_ImgColours * 4);
-    s = buf;
+    file_ReadEx(s, g_ImgColours * 4);
     d = g_Pal;
-    for (i = 0; i < g_ImgColours; i++, s += 4, d += 3) {
+    for (i = 0; i < *(volatile unsigned int *)&g_ImgColours; i++, s += 4, d += 3) {
         d[0] = s[2];
         d[1] = s[1];
         d[2] = s[0];

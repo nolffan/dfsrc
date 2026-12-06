@@ -1029,6 +1029,7 @@ rest:
 // 0x4d0f70: message 86. A round of the same type (or of the same owner and
 // type2) takes the new place; else obj is made.
 // near: retail reloads m before type after the matrix (one swap).
+// "found = 1" after SetRoundPlace is worse (other stores).
 void MsgRound(int from, MSGROUND *m)
 {
     OBJECT *obj;
@@ -1100,8 +1101,9 @@ void MsgRound(int from, MSGROUND *m)
 // position; where it meets the model of the carrier, obj turns to the
 // normal there (when turn is set) and slides down the slope. 1 when it
 // slides. Nothing calls it.
-// near: retail keeps k in esi and stores it for each FixedMul, and
-// subtracts 0x1000 after the copy of the position.
+// near: retail keeps k in esi and stores it for each FixedMul (in the
+// slots of turn and obj; ours keeps k in the slot of turn). Tried: k at
+// the top, a dead use of k after the calls, a volatile read of k.
 int SlideOnCarrier(OBJECT *obj, int turn)
 {
     HITRAY2 ray;
@@ -1109,14 +1111,15 @@ int SlideOnCarrier(OBJECT *obj, int turn)
     VECTOR v;
     int x, y, len, z;
     float d;
+    int k;
 
     if (!obj->carrier)
         return 0;
     memset(&ray, 0, sizeof(ray));
     ray.start = obj->aim;
+    ray.start.z -= 0x1000;
     ray.end = obj->pos;
     ray.from = OBJPTR(obj, 0x134);
-    ray.start.z -= 0x1000;
     ray.dir.x = 0;
     ray.dir.y = 0;
     ray.dir.z = -0x10000;
@@ -1157,7 +1160,7 @@ int SlideOnCarrier(OBJECT *obj, int turn)
     obj->roll = 0;
     d = FixedDot(&v, &ray.dir) / 65536.0f;
     if (d < 0.0f && d > -0.5) {
-        int k = (int)((d + 1.0f) * 512.0f);
+        k = (int)((d + 1.0f) * 512.0f);
         obj->motion[0] += FixedMul(v.x, k);
         obj->motion[1] += FixedMul(v.y, k);
         return 1;
