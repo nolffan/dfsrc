@@ -99,6 +99,27 @@ file.
   and the network library have the same mutex class). Thus a function
   that has no address can be a folded copy: search the image for its
   bytes.
+* A list walk `for (b = first; b; b = b->next)` with a `break` in its
+  body ends with `jne top; jmp exit`. When retail ends it with
+  `je exit; jmp top`, the source tests the pointer again after the
+  step: `while (b) { ...; b = b->next; if (!b) break; }` (`memmap.c`
+  `mm_Dump`).
+* The order of the assignments (not of the declarations) decides which
+  dead parameter slots the address-taken locals get. `hud.cpp`
+  `DrawHudQuad`: `x0 = x; y0 = y; x1 = ...; y1 = ...;` gives retail's
+  slots, `x0, x1, y0, y1` does not.
+* A value that is stored last in the source can also be stored last in
+  the code: `hud.cpp` `DrawHudQuadAt` sets `v[0].diffuse` just before
+  the call, after the other vertex fields (retail stores it after the
+  pushes of the arguments).
+* A countdown loop on a new variable (`for (j = n - 1; j >= 0; j--)`)
+  keeps an explicit `test` of the start value; the same loop on `n`
+  (`for (n--; n >= 0; n--)`) uses the flags of the `dec`
+  (`tokfile.cpp` `HexValue`).
+* A loop that leaves through `goto` to a label after the code that
+  follows the loop can give other registers than a loop that does the
+  work and returns in its body (`particle.cpp`
+  `_ParticleManager::AddTexture`).
 
 ## The translation units
 

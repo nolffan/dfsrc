@@ -551,6 +551,9 @@ void HlfrUpdate(OBJECT *obj, int event, int arg)
 // falls at a random place near it on each 32nd frame, until its count
 // is 0. The server sends the state of the round (message 0x41).
 // near: retail puts seed at -8 and sin at -4 (ours: the other way).
+// Tried (no change): seed and a in the if block; a before seed; cos
+// before sin; the FixedMul result in a new local (frame 4 bytes less).
+// sin in the function scope moves sin to 8(ebp) and retries to -0x10.
 void ArtyUpdate(OBJECT *obj, int event, int arg)
 {
     char buf[0x80];
@@ -981,7 +984,9 @@ void EwepPlace(OBJECT *obj)
 
 // 0x4d43f0: obj takes the emplaced weapon veh (force: also when another
 // object holds it). The player takes its weapon in his hands.
-// near: the registers (retail: veh in ebx, ok in edi).
+// near: the registers (retail: veh in ebx, loaded before the pushes of
+// esi and edi; ok in edi). The rest is identical. Tried (no change): ok
+// set with if/else, the locals in the other order, w set at the start.
 int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force)
 {
     int ok;
@@ -994,7 +999,7 @@ int EwepEnter(OBJECT *obj, OBJECT *veh, unsigned char seat, int force)
         ok = 1;
     else if (!ok)
         goto end;
-    if (obj == g_PlayerState.player && OBJFIELD(obj, 0xdc)) {
+    if (g_PlayerState.player == obj && OBJFIELD(obj, 0xdc)) {
         w = (WEAPON *)((char *)veh + 0x1a4);
         if ((WEAPON *)OBJFIELD(obj, 0xdc) != w)
             OBJFIELD(veh, 0x194) = OBJFIELD(obj, 0xdc);

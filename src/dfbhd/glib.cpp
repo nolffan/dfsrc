@@ -67,7 +67,10 @@ extern int g_TexNew;                // 0xecd828 (gtexture.cpp)
 extern int g_TexMem;                // 0xecd830
 
 // 0x5a8a70
-// near: the registers of the window offsets (dx, dy) in the windowed branch.
+// near: the registers of the window offsets (dx, dy) in the windowed branch
+// (retail adds cur.right in edx and loads cur.top into eax early; ours
+// the other way). Tried (no change): other orders of the four adds and of
+// the width and height, width and height as arguments of MoveWindow.
 int Ghw_Init(int a, HWND hwnd, int b, int width, int height, int c,
              int windowed, int d, int e)
 {
@@ -727,7 +730,8 @@ void Ghw_LineToXY(int x, int y)
 // caller's memory; for another type it returns an undefined value
 // (docs/RETAIL_BUGS.md).
 // near: retail keeps `start` in the home slot of `count` and has one more
-// zeroed local; the code is the same.
+// zeroed local; the code is the same. A second local that is set to 0 and
+// not used is removed (the frame becomes push ecx).
 int Ghw_DrawPrimitive(D3DPRIMITIVETYPE type, GVERTEX *v, unsigned count)
 {
     GVERTEX *p;

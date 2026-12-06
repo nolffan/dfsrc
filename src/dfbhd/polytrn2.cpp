@@ -786,6 +786,9 @@ D3DVECTOR g_LastEye;                                         // 0xe6d930
 // the 11x11 blocks around the eye. When the LODs are all ready, the LODs
 // of the next frames are found from the movement of the view since the
 // last frame (up to 7 steps ahead), until FindLod finds work.
+// near: the stack slots: retail puts ex at -0xc, ez at -0x10 and the
+// counter of the k loop at -8 (ours: -0x10, -8, -0xc). Tried (no change):
+// other orders of the declarations, x before y in the loop.
 extern "C" void UpdateTerrain(TERRAINVIEW *v)
 {
     static TERRAINSTATIC s;

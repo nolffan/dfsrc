@@ -1700,6 +1700,14 @@ int VehicleCommand454240(OBJECT *obj, int *msg)
     return 1;
 }
 
+// 0x4542b0: the messages of the vehicles each frame (a jump to
+// UpdateVehMsgs, dialog.h: VC6 makes a call at the end a jump).
+extern "C" void UpdateVehMsgs(void);                         // 0x44b9c0
+extern "C" void Hook4542b0(void)
+{
+    UpdateVehMsgs();
+}
+
 // 0x454580
 void Call4545a0(OBJECT *obj)
 {

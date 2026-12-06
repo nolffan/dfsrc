@@ -761,6 +761,12 @@ void DrawShaderTargets(void)
     Ghw_SelectMaterial(Ghw_GetMaterial(1), 0);
 }
 
+// 0x52bf20: a jump to DrawShaderTargets.
+extern "C" void Hook52bf20(void)
+{
+    DrawShaderTargets();
+}
+
 // 0x52bf30
 void DrawShaderPass0(void)
 {

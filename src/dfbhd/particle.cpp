@@ -252,19 +252,19 @@ _PtlEmitter *CreateEmitter(_ParticleManager *m, int a)
 
 // 0x54bc30: the reference to the texture file name of the format; a new
 // one if there is none.
-// near: the result of the new is in edx, retail moves it to esi before the
-// join of the null test (registers).
 PTLTEXREF *_ParticleManager::AddTexture(char *name, int format)
 {
     PTLTEXREF *r;
 
     for (r = (PTLTEXREF *)texrefs.GetFirst(1); r; r = (PTLTEXREF *)texrefs.GetNext()) {
         if (format == r->format && !_stricmp(r->name, name))
-            goto found;
+        {
+            r->refs++;
+            return r;
+        }
     }
     r = new PTLTEXREF(name, format);
     texrefs.AddTail(r);
-found:
     r->refs++;
     return r;
 }
@@ -437,7 +437,10 @@ void _ParticleManager::FreeTextures()
 }
 
 // 0x54c3b0: starts an effect of the definition def.
-// near: retail loads the first emitter among the stores of s.
+// near: retail loads the first emitter among the stores of s (after the
+// store of s.dir.z, which retail does before s.dir.x and s.dir.y).
+// Tried (no change or worse): s.dir before s.pos; the first emitter read
+// into em before the stores of lod, scale and unknown20 (4 bytes longer).
 _ParticleEffect *_ParticleManager::Spawn(_ParticleDef *def, D3DXVECTOR3 *pos, D3DXVECTOR3 *dir, int lod)
 {
     _ParticleEffect *e;
@@ -1816,6 +1819,8 @@ extern "C" SNDSET *FindEffectSound(char *name);              // 0x55d310 (ptlfil
 // 0x551c90: resolves the definition: the definition that it is made from
 // (its name at +0x48), the tables of the definition and of its parts, and
 // the sounds. Returns 1 when all of them are found.
+// near: retail keeps this in edi (ours: esi) and pushes edi first. Tried
+// (no change): d as a macro of name, the first if written the other way.
 int _PtlParticleDef::Vf08()
 {
     PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;
@@ -2151,8 +2156,6 @@ void _ParticleEffect::SetPos(D3DXVECTOR3 *pos)
 
 // 0x5536c0: the frame of the emitters that move with the effect: the
 // direction vel (y of the frame), and its inverse.
-// near: the order of the factors of two products of the second cross
-// product (fwd.z is loaded first here).
 void _ParticleEffect::SetVel(D3DXVECTOR3 *vel)
 {
     PtrNode *n = emitters.First(1);
@@ -2173,7 +2176,7 @@ void _ParticleEffect::SetVel(D3DXVECTOR3 *vel)
         up.x = 0.0f;
         up.y = 0.0f;
         up.z = 1.0f;
-        if (dir.z == 1.0f) {
+        if (fwd.z == 1.0f) {
             up.y = -1.0f;
             up.z = 0.0f;
         }
@@ -2200,7 +2203,7 @@ void _ParticleEffect::SetVel(D3DXVECTOR3 *vel)
             *(D3DXMATRIX *)((char *)em + 0x3c) = m;
             *(D3DXMATRIX *)((char *)em + 0x7c) = inv;
         }
-        D3DXVec3TransformCoord((D3DXVECTOR3 *)((char *)em + 0xbc), (D3DXVECTOR3 *)(def + 0xf48),
+        D3DXVec3TransformNormal((D3DXVECTOR3 *)((char *)em + 0xbc), (D3DXVECTOR3 *)(def + 0xf48),
             (D3DXMATRIX *)((char *)em + 0x3c));
     }
 }
@@ -2813,8 +2816,6 @@ void _PtlEmitter::Draw(int pass)
 
 // 0x555500: the depths of the particles in the view, to the elements start..
 // of out (stride bytes apart); returns their number.
-// near: in the first inline Reserve retail loads this again between the
-// stores of the capacity and of the count.
 short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
 {
     PTLMATRIX *v = &mgr->view;
@@ -2822,7 +2823,8 @@ short _PtlEmitter::Depths(PtlArray *out, int stride, int start)
     char *p;
     int i;
 
-    out->Reserve(start + unknownf8);
+    if (!out->Reserve(start + unknownf8))
+        return 0;
     d = (char *)out->At(start);
     if (!d)
         return 0;

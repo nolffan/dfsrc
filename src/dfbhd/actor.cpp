@@ -98,6 +98,8 @@ CColor::CColor(unsigned long c)
 // if there is no other.
 // near: retail tests best (edi) after best = age; ours tests age (eax).
 // best = age before found = a removes one of the two differences.
+// Tried (no change): if ((best = age) < 0); the test written as
+// "if ((age < 0 || age >= best) && found) continue;" before the body.
 CActor *FindActor(int id)
 {
     CActor *a;

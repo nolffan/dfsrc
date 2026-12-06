@@ -126,13 +126,13 @@ void DbgNoSource(int row)
 /* 0x562050: count lines of the listing from the line first; the line cur
  * is in inverse video, an arrow marks the line arrow and "B>" the
  * breakpoints.
- * near: the same instructions; the loads of row and of the mark are
- * scheduled in another order. */
+ * near: the same instructions; retail pushes esi and loads row before the
+ * first test of count, and steps the line pointer before first. Tried (no
+ * change): the steps in the other order ("first++, count--"). */
 void DbgPrintSource(DBGSOURCE *src, int row, int count, int first, int cur, int arrow)
 {
     char mark[8];
     char buf[128];
-    int *b;
     int n;
 
     for (; count > 0; count--, first++) {
@@ -144,8 +144,8 @@ void DbgPrintSource(DBGSOURCE *src, int row, int count, int first, int cur, int 
         mark[4] = 0;
         if (first == arrow)
             mark[0] = 0x10;
-        for (n = g_NumBreaks, b = g_Breaks; n > 0; n--, b++) {
-            if (first == *b) {
+        for (n = 0; n < g_NumBreaks; n++) {
+            if (first == g_Breaks[n]) {
                 mark[1] = 'B';
                 mark[2] = '>';
             }

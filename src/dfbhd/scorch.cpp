@@ -466,7 +466,10 @@ int HitGlass(char *name, OBJECT *obj, int part, int x, int y, int z, int kind)
 // 0x527850: a blast at pos with the radius r on the glass name of obj (a
 // static object): each user point of the glass in the radius that is not
 // broken yet breaks or gets a scar, with the effects of the glass.
-// near: the registers.
+// near: the registers; our frame is 8 bytes larger (0x68, retail 0x60),
+// and retail tests the model after the join of its two choices (ours
+// tests it in the second choice). The if/else and ?: forms of the choice
+// of the model change nothing.
 void BlastGlass(OBJECT *obj, VECTOR *pos, int r, char *name)
 {
     PARTICLE p;
@@ -727,7 +730,8 @@ void ImpactMark(OBJECT *obj, int part, int x, int y, int z, int kind)
 // 0x5284c0: the list of the scars that can be seen: near the camera, on
 // an object that is drawn (or that holds a drawn object), and in the view.
 // near: we keep r + range in a slot over the loop of the held objects;
-// retail adds it again after the loop (one slot fewer).
+// retail adds it again after the loop (one slot fewer). Tried: range + r
+// (no change), s->radius + range in the last test (2 bytes more).
 void FindVisibleScars(void)
 {
     int vis;

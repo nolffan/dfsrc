@@ -181,7 +181,7 @@ void LoadVehicleItems(void)
 // 0x467710: the running averages of the two scores.
 void UpdateScoreAvg(void)
 {
-    UpdateVehMsgs();
+    Hook4542b0();
     UpdateWakes();
     UpdateCinema();
     g_Score2Avg = ((short)GetScore2() + g_Score2Avg * 7.0f) * 0.125f;

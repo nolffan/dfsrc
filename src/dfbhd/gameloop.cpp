@@ -1749,6 +1749,7 @@ void DisableAllLights(void);                                 // 0x50d3f0 (lights
 void EndLightFades(void);                                    // 0x50c9f0 (lights.cpp)
 void LightingOff(void);                                      // 0x4fb430 (texcache.cpp)
 void DrawShaderTargets(void);                                // 0x52bdb0 (shaders.cpp)
+void Hook52bf20(void);                                       // 0x52bf20 (shaders.cpp: a jump to DrawShaderTargets)
 void DrawShaderRect(void);                                   // 0x52b050 (shaders.cpp)
 void DrawShaderPass0(void);                                  // 0x52bf30 (shaders.cpp)
 void DrawShaderPass1(void);                                  // 0x52bf40 (shaders.cpp)
@@ -1957,7 +1958,7 @@ void DrawGameFrame(void)
             } else if (mode1)
                 DrawShaderPass1();
             else if (mode2)
-                DrawShaderTargets();                     // retail: the jump to it at 0x52bf20
+                Hook52bf20();
             else
                 DrawShaderTargets();
             if (!g_ShowHelp) {

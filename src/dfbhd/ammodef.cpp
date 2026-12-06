@@ -75,8 +75,13 @@ PARTDEF *AmmoParticle(int id)
     return p;
 }
 
-// near: the loop that clears g_ParsedEffects addresses the fields from
-// another base (4 bytes differ).
+// near: the loop that clears g_ParsedEffects: retail stores type,
+// unknown0c, sound, particle with the base register at sound (+4). Our
+// build always takes the field of the SECOND statement as the base and
+// keeps the source order of the stores (all 24 orders of the four
+// statements give that rule). Also tried: a pointer loop (4 bytes
+// longer), "sound = unknown0c = 0". Thus the source of this loop is not
+// four plain stores; not found yet.
 // 0x40f2e0: reads the ammo file: the first pass counts the "ammo"
 // records, the second one parses them.
 // Retail bug: with more than 256 records it allocates 256 but clears and
@@ -231,7 +236,9 @@ inline void CopyName(char *dst, char *src, int n)
 }
 
 // near: retail saves ebx with esi and edi at the start; ours saves it at
-// the name copy (shrink-wrapping).
+// the name copy (shrink-wrapping). Tried in CopyName (no change): an
+// early "if (!dst) return;", a for loop, a char local for *src; "if (dst
+// && src)" and a second "if (dst)" is 4 bytes longer.
 // 0x40f750: the next free definition, cleared, with the name.
 AMMODEF *NewAmmoDef(char *name)
 {
