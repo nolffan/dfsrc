@@ -164,7 +164,11 @@ extern "C" BOOL FAR PASCAL dplay_ModemCallback(REFGUID type, DWORD size, LPCVOID
 }
 
 // 0x5bb300 (near: registers and the compare of size): the name of the
-// first modem (g_DPlayModem).
+// first modem (g_DPlayModem). Retail loads size into eax for the compare
+// and loads the vtable of dp3 before the jump, which goes into the
+// Release call. Tried (no change): "<= sizeof(buf) - 1", one && test,
+// a signed compare, a copy of size, a goto to the Release; a volatile
+// read gives the register load but moves the stack slots.
 extern "C" void dplay_GetModemName(void)
 {
     LPDIRECTPLAY3A dp3;
@@ -366,7 +370,8 @@ void dplay_Disconnect(void)
     }
 }
 
-// 0x5bb9f0 (near: retail saves ebp and esi at the start): the callback of
+// 0x5bb9f0 (near: retail saves ebp and esi at the start; tried: the test
+// of sd around the body, one && test, GUID pointer locals): the callback of
 // EnumSessions: a session of the game goes to
 // the list of NetAPI.
 extern "C" BOOL FAR PASCAL dplay_EnumCallback(LPCDPSESSIONDESC2 sd, LPDWORD timeout, DWORD flags,

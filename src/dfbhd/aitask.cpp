@@ -147,19 +147,19 @@ void _AITask::Load(TASKSAVE *s, CAIBrain *b, CAITeam *t)
 {
 }
 
-// near: retail has a second xor eax,eax (the two returns are not merged).
 // 0x409f50: moves to the first guard node (kind 7) of the team of the
-// node that the soldier is at.
+// node that the soldier is at. (The node is read zero-extended into an
+// int and used as an unsigned short.)
 int _AITaskGuard::Update()
 {
     OBJECT *obj = brain->obj;
-    unsigned short node;
+    unsigned int node;
     TEAMNODES *nodes;
 
     brain->SetState(1);
     node = obj->info->ainode;
-    if (node != 0xffff && node < g_AINodes.count) {
-        nodes = GetTeamNodes(g_AINodes.data[node].team);
+    if ((unsigned short)node != 0xffff && (unsigned short)node < g_AINodes.count) {
+        nodes = GetTeamNodes(g_AINodes.data[(unsigned short)node].team);
         if (nodes && nodes->d.count > 0) {
             SortNodes(&obj->pos, nodes->d.data, nodes->d.count);
             FaceTo(obj, (VECTOR *)&g_AINodes.data[nodes->d.data[0]]);
@@ -747,27 +747,31 @@ _AITeamTask::~_AITeamTask()
 
 // 0x40b140: the task that the team should do now: the current one, follow
 // the leader, or attack a room.
+// near (182 of 182 bytes): retail reads task before the call of
+// UpdateTeam (thus pri gets the slot of task, not of team), puts the
+// block "pri = 0.1" after the test of 0.1 and the second test of 1.0
+// after it, and the shared "return task" last, after the two cases.
+// Tried: the two if/else orders, the cases in both orders, the returns
+// as gotos (needed for one shared return), the test of 1.0 in the &&.
 _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
 {
     int change = 0;
     float pri;
 
     UpdateTeam(team);
-    if (task) {
-        pri = task->Priority();
+    if (task && (pri = task->Priority()) >= 1.0f)
+        goto done;
+    if (task && !(0.1f > pri)) {
         if (pri >= 1.0f)
-            return task;
-    }
-    if (!task || 0.1f > pri) {
+            goto done;
+    } else {
         pri = 0.1f;
         change = 1;
-    } else if (pri >= 1.0f) {
-        return task;
     }
     if (AttackRoomPriority(team, 0) > pri)
         change = 2;
     else if (!change)
-        return task;
+        goto done;
     if (task)
         delete task;
     switch (change) {
@@ -776,6 +780,7 @@ _AITeamTask *ChooseTeamTask(CAITeam *team, _AITeamTask *task)
     case 2:
         return NewAttackRoom(team);
     }
+done:
     return task;
 }
 
@@ -1607,7 +1612,10 @@ _AITask *CreateTask(TASKSAVE *s, CAIBrain *b, CAITeam *t)
 }
 
 // near: retail keeps a 0 in esi and another in eax (the default return);
-// ours sets esi in each case.
+// ours sets esi in each case. Retail uses the 0 in esi for the null test
+// of new (cmp) and for the 0 of the constructor. Tried: "return task" at
+// the end; a switch with breaks and one Load after it (larger: then
+// the constants are immediates).
 // 0x40d650: a team task from its save record.
 _AITeamTask *CreateTeamTask(TEAMTASKSAVE *s, CAITeam *t)
 {
