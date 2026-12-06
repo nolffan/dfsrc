@@ -928,7 +928,9 @@ void NameValueRemove(NAMEVALUE **pnode)
 // tests *b in memory, and calls toupper on *a first; ours keeps *b in al
 // and calls toupper on *b first. Tried: the two operands of != in both
 // orders, the test of *b in the body, "*b && *a", locals for the two
-// results (larger), a char local for *a (larger), other declarations.
+// results (larger), a char local for *a (larger), other declarations,
+// a - b in place of !=, a short read of *b in the test or in the call
+// (the trick of CountLines in grm.cpp).
 NAMEVALUE *NameValueFind(NAMELIST *list, char *name)
 {
     NAMEVALUE *node;

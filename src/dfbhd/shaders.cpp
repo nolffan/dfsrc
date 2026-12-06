@@ -72,7 +72,7 @@ void InitShaderCaps(void)
 
     Ghw_GetDeviceCaps(&caps);
     if ((g_SquareTargets = *(int *)((char *)&caps + 0x50)) != 0) {
-        g_TargetWidth = g_TargetHeight = 0x200;
+        g_TargetHeight = g_TargetWidth = 0x200;     // VC6 stores the width first
         MakeDropTables();
     } else {
         g_TargetWidth = 0x200;

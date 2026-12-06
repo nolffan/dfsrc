@@ -351,7 +351,10 @@ DWORD g_MfdColors[4] = {                                     // 0x64b5e8
 // MFD_<screen>_<corner> of the model of the player. The v of the screens
 // 2 and 3 keeps the values of screen 1. near: retail keeps i in a stack
 // slot and indexes the colours by it; ours makes i a pointer into the
-// colours.
+// colours (and replaces the tests of i by tests of that pointer). Retail
+// also computes &g_MfdVerts[i][0] again in each outer iteration. Tried in
+// wave 2: a pointer vt = g_MfdVerts[i] (that part then matches), a dead
+// use of &i (i in memory, but the frame is 4 bytes short), a switch on i.
 void InitMfdVerts(void)
 {
     MODEL *model;
@@ -833,7 +836,8 @@ int g_WaypointTextY;                                         // 0xbf6a30
 // frame, when it is one of the objects of the map. near: the registers of
 // y + h - 1 (lea) are swapped: retail lea -1(ecx=y,edx=h), ours
 // lea -1(edx,ecx). Tried (no change): h + y - 1, y + (h - 1), y - 1 + h,
-// h - 1 + y, y - 2 + h + 1, y + h + -1, h + (y - 1).
+// h - 1 + y, y - 2 + h + 1, y + h + -1, h + (y - 1), y - (1 - h),
+// y + h + ~0, (h + y) - 1, y - -h - 1.
 void DrawWaypointDist(void)
 {
     int x, y, w;

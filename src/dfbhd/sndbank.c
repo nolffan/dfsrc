@@ -186,7 +186,8 @@ int StreamMusic(void)
         if (ReadFile(g_BankFile, g_SongData, g_SongBlock, &read, NULL)) {
             right = g_SongData;
             if (g_BankHdr.stereo != 1) {
-                snd_SetVolume(((g_MusicVolume >> 16) * (g_Fade >> 16)) >> 8);
+                /* the product loads its right operand first */
+                snd_SetVolume(((g_Fade >> 16) * (g_MusicVolume >> 16)) >> 8);
                 __asm {
                     pushad
                     mov ecx, g_BlockSamples

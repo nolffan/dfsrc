@@ -2023,6 +2023,9 @@ void MsgPingTime(int from, char *msg)
 // (MSGREADU and MSGTRACE do not change it).
 // Tried in the m7 round, without result: MSGTRACE(end) at three places,
 // MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
+// Tried in wave 2: (int)end - (int)p, MSGTRACE of left, of &left (left in
+// memory, still a counter) and of end, the step of p in unsigned numbers
+// (worse). ClientRecv (0x422a80) has the same loop.
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;

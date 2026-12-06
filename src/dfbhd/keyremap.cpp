@@ -62,26 +62,27 @@ int CompareKeys(const void *a, const void *b);               // 0x4e42b0
 int select_control(BUTTONPRIM *b, int state)
 {
     char name[0x40];
+    STRINGDATA *s;
 
-    // near: retail pops the argument of string_Find with those of
-    // txt_SetBuffer (add $0x18 after the shared call); ours pops it after
-    // string_Find.
+    // The text in a local s (not in the argument list) makes VC6 push the
+    // other arguments after the call of string_Find and pop its argument
+    // with those of txt_SetBuffer, as retail.
     if (state) {
         g_a78fb4 = atoi(b->param1);
         strncpy(name, b->name, 0x40);
         name[strlen(name) - 1] = 0;
         switch (g_a78fb4) {
         case 0:
-            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Keyboard"))->text, 0x80,
-                          menus_TextDone, menus_TextDone);
+            s = (STRINGDATA *)string_Find("REMAP_Keyboard");
+            txt_SetBuffer(name, s->text, 0x80, menus_TextDone, menus_TextDone);
             break;
         case 1:
-            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Mouse"))->text, 0x80,
-                          menus_TextDone, menus_TextDone);
+            s = (STRINGDATA *)string_Find("REMAP_Mouse");
+            txt_SetBuffer(name, s->text, 0x80, menus_TextDone, menus_TextDone);
             break;
         case 2:
-            txt_SetBuffer(name, ((STRINGDATA *)string_Find("REMAP_Joystick"))->text, 0x80,
-                          menus_TextDone, menus_TextDone);
+            s = (STRINGDATA *)string_Find("REMAP_Joystick");
+            txt_SetBuffer(name, s->text, 0x80, menus_TextDone, menus_TextDone);
             break;
         }
         Unknown4e39e0(g_a8703c, b->param2);
@@ -291,15 +292,13 @@ void remap_SetKey4(int k, int key)
 
     short *p;
 
-    // near: retail keeps both the count and the offset of the key, and
-    // clears the binding through a pointer (lea); ours folds the pointer.
-    // Tried: the direct form, p set in the if, a local for the value, a
-    // dead use of p (the trace form of guide 10), an inline helper that
-    // takes the pointer.
+    // Retail clears the binding through a pointer (lea): the clear is a
+    // memset of the binding (VC6 inlines it as one store through the
+    // pointer). With *p = 0 VC6 folds the pointer into the address.
     for (i = 0; i < g_Pilot->numKeys; i++) {
         p = &g_Pilot->keys[i].bind[2];
         if (*p == key)
-            *p = 0;
+            memset(p, 0, sizeof(*p));
     }
     g_Pilot->keys[k].bind[3] = key;
     g_Pilot->keys[k].bind1d = 0;
@@ -315,11 +314,11 @@ void remap_SetButton(int k, int button)
 
     char *p;
 
-    // near: as remap_SetKey4 (the pointer of the binding, registers).
+    // The clear is a memset, as in remap_SetKey4.
     for (i = 0; i < g_Pilot->numKeys; i++) {
         p = &g_Pilot->keys[i].bind1c;
         if ((unsigned char)*p == button)
-            *p = 0;
+            memset(p, 0, sizeof(*p));
     }
     g_Pilot->keys[k].bind1d = button;
     Unknown4e37e0();
