@@ -96,6 +96,10 @@ file.
 * VC6 makes `a * c + c` (one constant twice) into `(a + 1) * c`. A cast
   of the product (`(double)(a * c) + c`) keeps the multiplication and
   the addition (`cinema.cpp`: `CCameraMove::Update`).
+* A dead use of a value in a branch that only the back end removes
+  (`{ int t = 0; if (t) Trace(v); }`, as the dead pointer increments of
+  guide 10) stops VC6 from folding `p - (a - k)` into `p - a + k`
+  (`render.cpp`: `FindRenderItemAxis`).
 * A `volatile` store keeps its place before the loads that come after it
   in the source (`powerup.cpp`: `PowerupObject`, the store of -1 before
   the load of the model).

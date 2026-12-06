@@ -1282,13 +1282,16 @@ void DrawRenderList(void)
 
 // 0x523b50: the lights of obj: those of the vehicle that holds it, or
 // those of its place.
-// near: the registers of the arguments of 0x540c80 and of the last sum.
+// near: the registers of the arguments of 0x540c80 (retail: z eax, y ecx,
+// x edx; ours: edx, eax, ecx). The local r gives the last sum of retail.
+// Tried without result: the depth in a local, a pointer to the position.
 void SetObjectLights(OBJECT *obj)
 {
     OBJECT *c;
     MODEL *m;
     VECTOR min, max;
     D3DXMATRIX mat;
+    int r;
 
     if (OBJHELD(obj)) {
         int part;
@@ -1306,12 +1309,13 @@ void SetObjectLights(OBJECT *obj)
         SetObjectLightAt(obj, DepthAt(obj->pos.x, obj->pos.y, obj->pos.z));
         SetLightView(0, 0);
     }
-    min.x = obj->pos.x - obj->radius;
-    min.y = obj->pos.y - obj->radius;
-    min.z = obj->pos.z - obj->radius;
-    max.x = obj->pos.x + obj->radius;
-    max.y = obj->pos.y + obj->radius;
-    max.z = obj->pos.z + obj->radius;
+    r = obj->radius;
+    min.x = obj->pos.x - r;
+    min.y = obj->pos.y - r;
+    min.z = obj->pos.z - r;
+    max.x = obj->pos.x + r;
+    max.y = obj->pos.y + r;
+    max.z = obj->pos.z + r;
     SetBoxLights(&min, &max);
 }
 
@@ -1739,6 +1743,8 @@ void RenderViews(int a)
 
 // 0x524b50: the world in the water, upside down.
 // near: retail puts a push and two stores before the float subtraction.
+// Tried without result: an inline function with a pointer to the matrix,
+// the value in a local before the memset, volatile stores.
 void DrawReflection(void)
 {
     Unknown4fd330();
@@ -2050,7 +2056,11 @@ inline int RenderLenSq(int x, int y, int z)
 #pragma warning(default: 4035)
 
 
-// 0x525640 (near: registers, obj in edi, not esi): the centre (OBJECT
+// near: the registers (retail: obj esi, the box values ebx, miny edi; ours
+// obj edi, the box values esi, miny ebx). Tried without result: other
+// names, the centre written in place of the minimum, a local for the box
+// value.
+// 0x525640: the centre (OBJECT
 // +0x268) and the radius (+0x274) of the box
 // of the model of obj, scaled by the scale of the object or of its
 // definition.
@@ -2566,8 +2576,13 @@ void RenderItemWash(void)
     }
 }
 
-// 0x526550 (near: VC6 folds p->z - (pos.z - k) into p->z - pos.z + k;
-// retail computes the point on the axis first): the item of the render
+// A use of v that only the back end of VC6 removes (docs/DFBHD.md: as the
+// dead pointer increments). RenderTrace is not defined: no call is made.
+void RenderTrace(int v);
+#define RENDERTRACE(v) { int rendertrace = 0; if (rendertrace) RenderTrace(v); }
+
+// 0x526550: the dead use of z (RENDERTRACE) stops VC6 from folding
+// p->z - (pos.z - k) into p->z - pos.z + k, as in retail. The item of the render
 // whose box holds p and whose axis
 // (the third row of its matrix) passes near p (within its range c3): its
 // id (index | 0x8000), the strength of the hit in *strength (1 at the
@@ -2600,9 +2615,10 @@ int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
         v.x = p->x - x;
         v.y = p->y - y;
         v.z = p->z - z;
+        RENDERTRACE(z);
         d = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
         if (d < r->c3) {
-            *strength = (int)(65536.0f - d * 65536.0f / r->d);
+            *strength = (int)(65536.0f - d * 65536.0f / r->c3);
             d = FixedDiv(0x10000, d);
             dir->x = FixedMul(v.x, d);
             dir->y = FixedMul(v.y, d);
