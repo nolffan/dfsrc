@@ -801,7 +801,10 @@ int VehOrderCommand(OBJECT *obj, int *msg)
 // does not loop it stops.
 // near: retail loads def+0xe8 into ecx and compares the height in memory;
 // VC6 folds our int load into the add (a char load gives all the rest of
-// retail's code). PlaneUpdate 0x44e810 has the same difference.
+// retail's code). PlaneUpdate 0x44e810 has the same difference. Tried:
+// a volatile read of def+0xe8 (still folded into the add here; in
+// PlaneUpdate it loads into ecx but the compare then reads memory),
+// "ai->ground < h", "h = e8 + h".
 void PlaneFollowPath(OBJECT *obj, VEHAI *ai)
 {
     char *def = ai->def;
@@ -2045,7 +2048,9 @@ void VehicleMode10d(OBJECT *obj)
 }
 
 // 0x450630: near: retail keeps a zero in ebx (t) for the compares and
-// the stores of zero. A vehicle looks for a target (it attacks it: the state 8, and
+// the stores of zero (ours also has t = 0 in ebx, but tests ai with
+// "test" and pushes and stores immediates on the path of a dead vehicle).
+// Tried: t = 0 as a statement after ai. A vehicle looks for a target (it attacks it: the state 8, and
 // the bits of the triggers of the two groups and paths); a dead vehicle
 // falls (the command 4, or 3 on the ground).
 void Unknown450630(OBJECT *obj)
