@@ -187,6 +187,12 @@ file.
   0x5b7d30. No source form gives it here: `for (;;)` with a break, a
   `goto` loop, `do`-`while`, `while`, `goto` into the loop, and
   `#pragma optimize("s")` or `/Os` (much worse).
+* When retail calls a text function (`MenuTextDefault`) before it pushes
+  the constant arguments of the outer call, the text was read into a
+  local first (`char *title = MenuText...; DrawTextBox3(..., title,
+  0xff);`). When a block's buffer shares a slot that retail does not
+  share, try other sizes for the buffer: the emote text of
+  `DrawGameOverlays` (0x51cc20) is 0x80 bytes, not 0x100.
 * A float constant must have retail's exact bits: `0.99997f` is
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
