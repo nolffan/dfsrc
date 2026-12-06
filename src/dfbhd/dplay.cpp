@@ -574,9 +574,12 @@ int dplay_Join(NETAPISESSION *s, const char *password)
     return 0;
 }
 
-// 0x5bbf60 (near: retail branches for dwFlags where this gives a setcc):
-// 0 created, 1 connecting, -2 the password, -1 an error. The results of
-// GetCaps go to the unused argument (as in retail).
+// 0x5bbf60 (near: retail branches for the last test of hr and jumps back
+// to the "return -1" before it, where this gives a setcc (as dplay_Enum);
+// "!=" with the returns the other way and an else do not change it): 0
+// created, 1 connecting, -2 the password, -1 an error. Retail stores the
+// results of GetCaps in the slot of maxplayers (volatile here, else VC6
+// removes the stores).
 int dplay_Host(const char *name, int unused, int maxplayers, const char *password,
                int u0, int u1, int u2, int u3)
 {
@@ -589,9 +592,8 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
         desc.dwSize = sizeof(desc);
         g_NetAPI.GetGuid(&g);
         desc.guidApplication = g;
-        if (g_NetAPI.u08)
-            desc.dwFlags = DPSESSION_KEEPALIVE;
-        else
+        desc.dwFlags = DPSESSION_KEEPALIVE;
+        if (!g_NetAPI.u08)
             desc.dwFlags = DPSESSION_KEEPALIVE | DPSESSION_DIRECTPLAYPROTOCOL;
         desc.lpszSessionNameA = (LPSTR)name;
         desc.dwMaxPlayers = maxplayers;
@@ -630,8 +632,8 @@ int dplay_Host(const char *name, int unused, int maxplayers, const char *passwor
         g_NetIsHost = 1;
         memset(&g_DPlayCaps, 0, sizeof(g_DPlayCaps));
         g_DPlayCaps.dwSize = sizeof(g_DPlayCaps);
-        unused = g_DPlay->GetCaps(&g_DPlayCaps, 0);
-        unused = g_DPlay->GetCaps(&g_DPlayCaps, DPGETCAPS_GUARANTEED);
+        *(volatile int *)&maxplayers = g_DPlay->GetCaps(&g_DPlayCaps, 0);
+        *(volatile int *)&maxplayers = g_DPlay->GetCaps(&g_DPlayCaps, DPGETCAPS_GUARANTEED);
     }
     return 0;
 }
