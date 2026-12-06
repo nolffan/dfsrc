@@ -909,6 +909,10 @@ void TryTakeObject(OBJECT *holder, OBJECT *obj)
 }
 
 // 0x43d420: a soldier drops the object that he carries.
+// near: the stack slots and the scratch registers of the two SinCos2 calls
+// (retail: s1 in the home slot of holder, c1 -0xc, c2 -8, s2 -4; the angle
+// in eax). Tried: the 24 orders of the declarations, an unsigned angle, s1
+// and c1 in a block.
 void DropObject(OBJECT *holder)
 {
     OBJECT *o;

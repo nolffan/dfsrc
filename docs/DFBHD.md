@@ -929,6 +929,29 @@ linkage has no unwind state for its own `new` expressions either
 * (N1) Values that only depend on the outer loops can be written in the inner loop: VC6 moves them out, but in another order than when the source computes them in the outer loop (the x87 order of `fy * fy + fx * fx`, the place of `xor esi,esi` of the loop counter). Locals that are declared in the body of a loop free their stack slot for a later block (`InitLightShaders` 0x50c2b0: `code` shares the slot of `fx`).
 * (N1) An unused local array in an inline function still takes space in the frame of the caller (`sys_Filter` in `WinMain` 0x569e60: 4 bytes more).
 * (N1) Not changed by the order or the names of the declarations: the stack slots of the scalars that `__asm` blocks use (`LogSysInfo` 0x5af3b0) and the order of the aggregates (`GetCpuSpeed` 0x5af1a0). Not changed by the order of the terms: the x87 order of `l->r * g_LightColor[0]` (`SetLightTexture` 0x50d790).
+
+* (N5) The stack slots of locals that VC6 keeps in memory follow the
+  order of the source statements that USE them, not the order of the
+  declarations: the local whose store comes first in the source gets the
+  higher slot (`MsgObjectB` 0x41b6b0: `obj->hitmask = mask;` before
+  `obj->pitch = pitch;`; `MsgObject` 0x41b950: the short fields in the
+  order 0xf4, 0xe8, 0xea, ..., 0xf2, then the int fields). The scheduler
+  can move the stores after that, thus the order in the image does not
+  give the order of the source.
+* (N5) A loop that clears an array of `int` (`for (i = 0; i < 9; i++)
+  l->unknown[i] = 0;`) gives a `rep stos` with `lea` before `mov $9,%ecx`;
+  `memset` of the same size gives `mov $9,%ecx` first (`LoadObjectInfo`
+  0x441ec0).
+* (N5) `(r - 0x100) << 8 ... << 8` (the alpha 0xff of a colour): our VC6
+  adds 0xff00 to r (it keeps only the bits that the shifts do not
+  remove), retail adds 0xffffff00 (`ParseFarp` 0x448e70, near). No
+  source form found. fndiff hides immediates and calls this identical;
+  exematch and the score do not.
+* (N5) A counted loop `for (j = 0; j < 40; j++) f(j * 25 * 0x10000)` and
+  a loop on the value (`range += 25 * 0x10000`) give a different order of
+  the induction stores (`MakeDropTables` 0x4cce30: retail is the counted
+  loop).
+
 Known so far:
 
 | Range | File | State |

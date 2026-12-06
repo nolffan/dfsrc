@@ -1610,6 +1610,12 @@ SCOREPAIR *CSCORE::Pair(int i)
 
 // Copies the string at src into dst (when there is one); returns the
 // next string.
+// The reads of a message (as MSGREAD, MSGREADU and MSGTRACE in client.h).
+#define SCOREREAD(p, T) (*(T *)(((p) += sizeof(T)) - sizeof(T)))
+#define SCOREREADU(p, T) (*(T *)((unsigned)((p) += sizeof(T)) - sizeof(T)))
+void ScoreReadTrace(const void *p);
+#define SCORETRACE(p) { int scoretrace = 0; if (scoretrace) ScoreReadTrace(p); }
+
 inline char *ReadString(char *dst, char *src, int size)
 {
     int n;
@@ -1651,8 +1657,14 @@ int CSCORE::Build(char *buf, int size, int *len)
     return 0;
 }
 
-// near: the order of the pointer increments of the reads.
 // 0x4c2680: reads the score from a message of the server.
+// near: one instruction. After the first string, retail computes the
+// pointer as lea 1(%edi,%ebx) (base n, index data); ours as
+// lea 1(%ebx,%edi). The second string is as in retail. Tried: the forms of
+// the return of ReadString (n + src + 1, &src[n + 1], src + (n + 1),
+// &src[n] + 1, src += n), an unsigned n, n with an initializer, a copy of
+// data, &name[0]. The message reads (SCOREREAD, SCOREREADU) and i =
+// count++ give all the rest of retail's code.
 void CSCORE::Read(char *data, int size)
 {
     int i;
@@ -1663,24 +1675,20 @@ void CSCORE::Read(char *data, int size)
     Reset();
     data = ReadString(name, data, sizeof(name));
     data = ReadString(mission, data, sizeof(mission));
-    unknown64 = (unsigned char)*data++;
-    unknown68 = (unsigned char)*data++;
-    time = *(int *)data;
-    data += 4;
-    for (i = 0; i < 29; i++) {
-        values[i] = *(int *)data;
-        data += 4;
-    }
+    unknown64 = SCOREREAD(data, unsigned char);
+    unknown68 = SCOREREAD(data, unsigned char);
+    time = SCOREREAD(data, int);
+    for (i = 0; i < 29; i++)
+        values[i] = SCOREREADU(data, int);
     count = 0;
-    n = (unsigned char)*data++;
+    n = SCOREREAD(data, unsigned char);
     for (; n > 0; n--) {
-        team = (unsigned char)*data++;
-        value = *(int *)data;
-        data += 4;
+        team = SCOREREADU(data, unsigned char);
+        value = SCOREREAD(data, int);
         if (count < 8 && team >= 0 && team <= 8) {
-            pairs[count].team = team;
-            pairs[count].value = value;
-            count++;
+            i = count++;
+            pairs[i].team = team;
+            pairs[i].value = value;
         }
     }
     start = GetTickCount();

@@ -2235,12 +2235,15 @@ struct LINKS {
     int unknown[9];
 };
 
-// 0x441ec0: near: the order of the two set-up instructions of the
-// `rep stos`.
+// 0x441ec0: clears the links of obj and gives it an OBJINFO if its
+// definition asks for one. The loop that clears the links (VC6 makes a
+// `rep stos` of it) gives retail's order of the set-up; a memset does not.
 int LoadObjectInfo(OBJECT *obj, char *save, int event)
 {
     if (event == 0) {
-        memset(&obj->damage[0x1e0 - 0x1d4], 0, sizeof(LINKS));
+        LINKS *l = (LINKS *)&obj->damage[0x1e0 - 0x1d4];
+        for (int i = 0; i < 9; i++)
+            l->unknown[i] = 0;
         if (obj->info == 0 && (obj->def->flags & 0x100000))
             NewObjInfo(obj);
     }

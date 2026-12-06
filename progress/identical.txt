@@ -474,6 +474,8 @@ dfbhd.exe	sub_41b4a0
 dfbhd.exe	sub_41b520
 dfbhd.exe	sub_41b5f0
 dfbhd.exe	sub_41b630
+dfbhd.exe	sub_41b6b0
+dfbhd.exe	sub_41b950
 dfbhd.exe	sub_41bc30
 dfbhd.exe	sub_41be50
 dfbhd.exe	sub_41bf90
@@ -729,6 +731,7 @@ dfbhd.exe	sub_432a10
 dfbhd.exe	sub_432a20
 dfbhd.exe	sub_432a70
 dfbhd.exe	sub_432c50
+dfbhd.exe	sub_432d50
 dfbhd.exe	sub_432df0
 dfbhd.exe	sub_432e50
 dfbhd.exe	sub_432e70
@@ -844,6 +847,7 @@ dfbhd.exe	sub_441bf0
 dfbhd.exe	sub_441c00
 dfbhd.exe	sub_441c20
 dfbhd.exe	sub_441ea0
+dfbhd.exe	sub_441ec0
 dfbhd.exe	sub_442070
 dfbhd.exe	sub_442110
 dfbhd.exe	sub_442130
@@ -1206,6 +1210,7 @@ dfbhd.exe	sub_477310
 dfbhd.exe	sub_47c8b0
 dfbhd.exe	sub_47c8c0
 dfbhd.exe	sub_47ca40
+dfbhd.exe	sub_47ff30
 dfbhd.exe	sub_480090
 dfbhd.exe	sub_480340
 dfbhd.exe	sub_480460
@@ -1804,6 +1809,7 @@ dfbhd.exe	sub_4caeb0
 dfbhd.exe	sub_4cc680
 dfbhd.exe	sub_4cca10
 dfbhd.exe	sub_4ccb40
+dfbhd.exe	sub_4cce30
 dfbhd.exe	sub_4cd030
 dfbhd.exe	sub_4cd070
 dfbhd.exe	sub_4cd0b0
@@ -4292,6 +4298,8 @@ dfbhdlc.exe	sub_41b2b0
 dfbhdlc.exe	sub_41b330
 dfbhdlc.exe	sub_41b400
 dfbhdlc.exe	sub_41b440
+dfbhdlc.exe	sub_41b4c0
+dfbhdlc.exe	sub_41b760
 dfbhdlc.exe	sub_41ba40
 dfbhdlc.exe	sub_41bc60
 dfbhdlc.exe	sub_41bdb0
@@ -4537,6 +4545,7 @@ dfbhdlc.exe	sub_432760
 dfbhdlc.exe	sub_432770
 dfbhdlc.exe	sub_4327c0
 dfbhdlc.exe	sub_4329a0
+dfbhdlc.exe	sub_432aa0
 dfbhdlc.exe	sub_432b40
 dfbhdlc.exe	sub_432ba0
 dfbhdlc.exe	sub_432bc0
@@ -4646,6 +4655,7 @@ dfbhdlc.exe	sub_441930
 dfbhdlc.exe	sub_441950
 dfbhdlc.exe	sub_441970
 dfbhdlc.exe	sub_441bf0
+dfbhdlc.exe	sub_441c10
 dfbhdlc.exe	sub_441dc0
 dfbhdlc.exe	sub_441e60
 dfbhdlc.exe	sub_441e90
@@ -4988,6 +4998,7 @@ dfbhdlc.exe	sub_476f50
 dfbhdlc.exe	sub_47c4f0
 dfbhdlc.exe	sub_47c500
 dfbhdlc.exe	sub_47c680
+dfbhdlc.exe	sub_47fb70
 dfbhdlc.exe	sub_47fcd0
 dfbhdlc.exe	sub_47ff80
 dfbhdlc.exe	sub_4800a0
@@ -5563,6 +5574,7 @@ dfbhdlc.exe	sub_4ca240
 dfbhdlc.exe	sub_4cba10
 dfbhdlc.exe	sub_4cbda0
 dfbhdlc.exe	sub_4cbed0
+dfbhdlc.exe	sub_4cc1c0
 dfbhdlc.exe	sub_4cc3c0
 dfbhdlc.exe	sub_4cc400
 dfbhdlc.exe	sub_4cc440

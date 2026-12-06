@@ -363,6 +363,9 @@ void txt_SaveUndo(void)
 /* 0x574e20: the keys of the text entry.
  * near: VC6 pushes esi and edi after the first tests; retail pushes them
  * in the prologue. */
+// near: retail pushes esi and edi before the first test (no shrink-wrap).
+// Tried: the first tests as early returns, nested ifs, a while loop and a
+// for loop (both change the body).
 void txt_Keys(void)
 {
     union {

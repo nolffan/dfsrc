@@ -418,6 +418,9 @@ void InitShadowLight(void)
 // 0x5348e0: the depth texture of the shadows ("shadowztex", 32 x 4: grey
 // at column 16 and black after it in the three first rows, white else)
 // and the materials that draw with it.
+// near: the pointer of the first loop is in edx (retail: esi) and -1 in esi
+// (retail: edx). Tried: tex[x + y * 32], the tests the other way round,
+// (DWORD)-1, a two-dimensional array.
 void InitShadowZTex(void)
 {
     DWORD tex[4 * 32];

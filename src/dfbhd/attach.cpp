@@ -547,8 +547,11 @@ int GroundAround(OBJECT *obj)
     return h < g_Sky.water ? g_Sky.water : h;
 }
 
-// 0x44d360: near: register allocation. The height of a vehicle above the ground at its place (r: the
+// 0x44d360: the height of a vehicle above the ground at its place (r: the
 // distance of the four points around it).
+// near: registers and the schedule of the arguments of GroundHeight.
+// `if (t > h)` gives the compares of retail (21 bytes differ, not 29).
+// Tried: r + obj->pos.x, a temporary for the x argument.
 int Unknown44d360(OBJECT *obj, int r)
 {
     VEHAI *ai = VEHAI_OF(obj);
@@ -558,16 +561,16 @@ int Unknown44d360(OBJECT *obj, int r)
     if (r) {
         h = HeightAt(obj, 0, 0, r << 4, r, 0);
         t = GroundHeight(obj->pos.x + r, obj->pos.y);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x - r, obj->pos.y);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x, obj->pos.y + r);
-        if (h < t)
+        if (t > h)
             h = t;
         t = GroundHeight(obj->pos.x, obj->pos.y - r);
-        if (h < t)
+        if (t > h)
             h = t;
     } else
         h = HeightAt(obj, 0, 0, 0x200000, 0x20000, 0);
@@ -637,9 +640,11 @@ int Unknown44d450(VEHPATH *p, OBJECT *obj)
     return -1;
 }
 
-// 0x44d5e0: near: retail keeps ai in ecx and the kind in eax (registers).
-// The state of a vehicle for a mode of its orders (planes of
+// 0x44d5e0: the state of a vehicle for a mode of its orders (planes of
 // the kinds 1 and 2).
+// near: retail keeps ai in ecx and the kind in eax (registers). Tried: a
+// switch on the kind, a kind local, if (ai) around the body, the two
+// stores in the other order or as two statements.
 void SetVehMode(VEHAI *ai, int mode)
 {
     if (!ai)
@@ -1280,6 +1285,8 @@ inline void UpdateFlares(OBJECT *obj, VEHAI *ai, char *def)
 // A plane flies its current mode (VEHEXTRA): when the mode ends,
 // it goes back to its state; a dead plane falls (the command 4, or 3 on
 // the ground).
+// near: retail adds def+0xe8 through ecx, not edx (registers). Tried: h >
+// ai->ground, h += in a second statement, ai->def, an early return.
 void PlaneUpdate(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
