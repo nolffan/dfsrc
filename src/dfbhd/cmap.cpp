@@ -281,7 +281,10 @@ void ResetCmap429d80(void)
 // 0x429d90: the input of the page of the map: the right button moves the
 // map, the left button selects a waypoint and moves it, or puts a new
 // waypoint (after the button "new waypoint").
-// near: registers of the test of the box (retail keeps the mouse x in ecx).
+// near: registers of the test of the box (retail keeps the mouse x in ecx
+// and the mouse y in eax; ours the reverse). The mouse is the first
+// operand of each test, as in retail. Tried without result: other names,
+// the other order of the copies in the drag block, locals for the mouse.
 void CmapMapInput(VIEWPORT *v)
 {
     int x1, x2, y1, y2;
@@ -293,7 +296,7 @@ void CmapMapInput(VIEWPORT *v)
     y2 = 0x290;
     ViewPoint(v, &x1, &y1);
     ViewPoint(v, &x2, &y2);
-    if (x1 < g_CmapMouseX && g_CmapMouseX < x2 && y1 < g_CmapMouseY && g_CmapMouseY < y2) {
+    if (g_CmapMouseX > x1 && g_CmapMouseX < x2 && g_CmapMouseY > y1 && g_CmapMouseY < y2) {
         if (g_Mouse.buttons & 2) {
             if (g_CmapDragging) {
                 int ax, ay, bx, by;
@@ -1137,7 +1140,7 @@ inline BUTTON *WeapButton(VIEWPORT *v, int x, int y)
 // slots and the button "request weapons" (the player may change his
 // weapons only in some states).
 // near: retail stores the flags of the second button after its image and
-// its slot (scheduling).
+// its slot (scheduling of the inline WeapButton).
 void CmapWeapons(VIEWPORT *v)
 {
     int want;

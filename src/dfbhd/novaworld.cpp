@@ -686,8 +686,10 @@ void MsgObjState(char *msg, int len)
 
 // 0x485eb0: a message with data for a round (its number at +2, a count
 // at +4, the data from +5): the function of the definition of the round.
-// near: retail takes the address of d into eax before the stores
-// (registers).
+// near: retail takes the address of d into eax before the stores, and
+// computes the length in eax (registers). Tried without result: a pointer
+// to d, the length in a local (as ServerRoundData), the store of
+// unknown1c first.
 void MsgRoundData(char *msg, short len)
 {
     char n;
