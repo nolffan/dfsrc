@@ -488,6 +488,9 @@ void SetScriptTimer(int n, int seconds)
 // 0x43e3d0: near: retail keeps the height in edi for the two points
 // (registers). A flag that is not at its home goes back to it (when it is
 // near its home, it is only put there again). 1 if it moved.
+// Tried in the m7 round, without result: z -= 0xa0000, to.z -= 0xa0000,
+// struct copies of the position, no x/y/z locals, the stores of to before
+// from, a dead use of z.
 int ReturnFlag(OBJECT *obj)
 {
     OBJINFO *info;
@@ -2122,24 +2125,14 @@ void GetCameraPos(VECTOR *pos, VECTOR *angle)
     *angle = g_CameraAngle;
 }
 
-// Tests that an object has a model.
-inline int HasModel(OBJECT *obj)
-{
-    MODEL *m = obj->model;
-
-    if (m == 0 && (obj->flags & 4))
-        m = (MODEL *)obj->unknown2c;
-    return m != 0;
-}
-
-// 0x441800: near: retail has a redundant "je; jne" after the test of
-// OBJECT+0x2c (2 bytes). The point of an object where its attachment is (OBJECT+0x268)
+// 0x441800: the point of an object where its attachment is (OBJECT+0x268)
 // in the world. Returns 2 when the object has no model (its position).
+// The test of the inlined PlaceModel gives retail's "je; jne".
 int AttachPoint(VECTOR *out, OBJECT *obj)
 {
     MATRIX m;
 
-    if (!HasModel(obj)) {
+    if (!PlaceModel(obj)) {
         out->x = obj->pos.x;
         out->y = obj->pos.y;
         out->z = obj->pos.z;
@@ -2201,6 +2194,8 @@ void FindMarks(void)
 // 0x441da0: near: retail loads `save` before the test of `event` (6
 // bytes). The save (event 1) and the load (event 0) of the pointers of
 // an object.
+// Tried in the m7 round, without result: a switch, else if, a dead use of
+// save in the branch of event 0, a local copy of save.
 int SaveObjectLinks(OBJECT *obj, char *save, int event)
 {
     if (event == 0) {

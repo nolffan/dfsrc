@@ -248,6 +248,8 @@ unsigned char g_GrayTable[0x100];                            // 0xb79ef8
 // each pixel of alpha is its alpha). Its +0x24 is the sum of every second
 // byte of the data. near: the registers of the last sum loop (as
 // LoadColorTexture).
+// Tried in the m7 round, without result: ByteSum, sum += q[i], a count
+// down do-while, the count in the loop test.
 GTexture *LoadTexture2(char *name, char *alpha, int c, unsigned flags)
 {
     char key[0x100];

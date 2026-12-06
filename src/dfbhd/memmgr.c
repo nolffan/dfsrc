@@ -28,8 +28,6 @@ static __inline void Stats(int *count, unsigned int *used, unsigned int *wasted)
     }
 }
 
-/* near: retail ends the loop with a jump back to its top and puts the
- * corrupt block before the statistics (the block order). */
 /* 0x563ba0: writes the blocks of the current heap and its statistics to
  * f. A block whose next block is not in the heap stops the list. */
 void mem_DumpStats(FILE *f)
@@ -52,14 +50,16 @@ void mem_DumpStats(FILE *f)
             else
                 fprintf(f, "ptr %7x, size = %7x, end = %7x, next = %7x, id = %7x\n",
                         b + 1, b->size, (char *)(b + 1) + b->size, next + 1, b->id);
-            if (corrupt)
+            if (corrupt) {
+                fprintf(f, " **** Corrupt PTR %x ****", b + 1);
                 break;
+            }
             b = next;
+            if (!b)
+                break;
         }
         if (!corrupt)
             Stats(&count, &used, &wasted);
-        else
-            fprintf(f, " **** Corrupt PTR %x ****", b + 1);
         fprintf(f, "\nMax Pointers used = %d. Total Memory used = %u bytes (%.2f megs)\n",
                 count, used, used / 1048576.0f);
         fprintf(f, "Bytes Wasted = %d bytes (%.2fk)\n", wasted, wasted / 1024.0f);

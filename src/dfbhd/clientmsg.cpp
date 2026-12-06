@@ -1456,8 +1456,8 @@ void MsgSoundName(int from, char *msg)
 }
 
 // 0x421360: the state of a door of an object (0 closed, 2 open).
-// near: retail switches with a jump table of the cases 0 to 3; ours tests
-// the cases.
+// Retail switches with a jump table of the cases 0 to 3: the cases 1 and
+// 3 have a dead use (a branch that only the back end removes).
 void MsgDoor(int from, char *msg)
 {
     char *p = msg;
@@ -1473,14 +1473,17 @@ void MsgDoor(int from, char *msg)
         door = &g_Doors[i];
         door->state = state;
         switch (state) {
-        case 0:
-            OBJF(door, int, 4) = 0;
-            break;
         case 2:
             OBJF(door, int, 4) = 0x10000;
             break;
+        case 0:
+            OBJF(door, int, 4) = 0;
+            break;
         case 1:
+            MSGTRACE(door);
+            break;
         case 3:
+            MSGTRACE(door);
             break;
         }
         door->state = state;
@@ -1704,6 +1707,9 @@ void Msg421980(int from, int a, int b)
 // 0x4219b0: the objects in the message are destroyed; the client confirms
 // it.
 // near: the register and the order of the two int stores of the answer.
+// Tried in the m7 round, without result: the other order of the two
+// stores, MSGWRITE of the two values, locals for the two values, q set
+// first.
 void MsgKilled(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2014,6 +2020,8 @@ void MsgPingTime(int from, char *msg)
 // with its state.
 // near: retail computes end - p at each test; ours makes a counter of it
 // (MSGREADU and MSGTRACE do not change it).
+// Tried in the m7 round, without result: MSGTRACE(end) at three places,
+// MSGREAD in place of MSGREADU, while (end - p > 0), while (p < end).
 void MsgPlayerValues(int from, char *msg, int len)
 {
     char *p = msg;
@@ -2632,20 +2640,17 @@ int BuildInt2(int *buf, int size, int a, int b)
 
 // 0x423370: an id and a key word (each letter with its halves swapped and
 // xor 0xea).
-// near: retail tests the first letter in memory (cmpb $0,(%esi)) and loads
-// it again in the loop body; ours keeps it in %cl (for, do-while and a char
-// local give the same).
 int BuildKeyMsg(char *buf, int size, char id, char *text)
 {
     char *p = buf;
     char *end = buf + size;
+    int i;
 
     if (++p < end)
         p[-1] = id;
-    while (*text) {
+    for (i = 0; text[i]; i++) {
         if (++p < end)
-            p[-1] = ((*text >> 4) | (*text << 4)) ^ 0xea;
-        text++;
+            p[-1] = ((text[i] >> 4) | (text[i] << 4)) ^ 0xea;
     }
     if (++p < end)
         p[-1] = 0;

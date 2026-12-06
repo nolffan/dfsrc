@@ -382,6 +382,9 @@ inline void SendPlayerState(OBJECT *obj, int kind)
 
 // 0x447af0: near: the compiler drops the second test of `replay` (4
 // bytes). Refuels and rearms the helicopter of the player.
+// Tried in the m7 round, without result: g_Replay read again in the else,
+// no locals, the block in an inline function (also with replay as an
+// argument), a return in the first branch.
 int FarpRefuel(OBJECT *obj)
 {
     if (obj == g_PlayerState.player) {
@@ -488,8 +491,7 @@ void FarpLand(OBJECT *obj)
     FarpPlayer(obj);
 }
 
-// 0x447f20: near: retail shares the `return 0` of the second branch with
-// the third (tail merge). Rearms (1), unloads one (-1) or all (0) of the bays of a
+// 0x447f20: rearms (1), unloads one (-1) or all (0) of the bays of a
 // helicopter.
 int FarpBays(OBJECT *obj, int how)
 {
@@ -497,33 +499,33 @@ int FarpBays(OBJECT *obj, int how)
 
     if (!g_71e4f1)
         return 0;
-    switch (how) {
-    case 1:
+    if (how == 1) {
         bay = FreeBay(obj);
         if (bay == -1)
             return 0;
         SetBay(obj, 3, bay);
         return 1;
-    case -1:
+    }
+    if (how == -1) {
         bay = FindBayWeapon(obj, 3);
         if (bay == -1)
             return 0;
         ClearBay(obj, bay);
         return 1;
-    case 0:
+    }
+    if (how == 0) {
         bay = FindBayWeapon(obj, 3);
-        if (bay == -1)
+        if (bay != -1) {
+            do {
+                ClearBay(obj, bay);
+            } while ((bay = FindBayWeapon(obj, 3)) != -1);
+        } else
             return 0;
-        do {
-            ClearBay(obj, bay);
-        } while ((bay = FindBayWeapon(obj, 3)) != -1);
-        break;
     }
     return 1;
 }
 
-// 0x447fd0: near: as 0x447f20 (the shared `return 0`). The same for the
-// weapon 1 of the bays.
+// 0x447fd0: the same for the weapon 1 of the bays.
 int FarpBays1(OBJECT *obj, int how)
 {
     int bay;
@@ -556,8 +558,7 @@ int FarpBays1(OBJECT *obj, int how)
     return 1;
 }
 
-// 0x448080: near: as 0x447f20 (the shared `return 0`). The same for the
-// weapon 5 of the bays.
+// 0x448080: the same for the weapon 5 of the bays.
 int FarpBays5(OBJECT *obj, int how)
 {
     int bay;
@@ -891,6 +892,9 @@ void FarpCheckPlayer(OBJECT *obj)
 // The distance of the player to the nearest other FARP, in its
 // radii (16.16); 0x7fffffff when there is none. The length is in x and y
 // only (1/256 of the units, in the FPU).
+// Tried in the m7 round, without result: dx, dy and len in the block of
+// the loop, o as the first local, other names for o, the order of the loop
+// steps.
 int FarpDistance(OBJECT *obj)
 {
     int i;

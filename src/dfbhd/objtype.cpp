@@ -1515,13 +1515,14 @@ static void DoorSound(OBJECT *obj, int n, int sound)
     PlaySoundDelayed(sound, &obj->pos, obj);
 }
 
-// near: the switch: retail places the blocks of case 1, case 3 and the
-// "open" code after the call of ServerDoorState, and jumps between the
-// shared "open"/"close" code; ours keeps the case order with one test per
-// fall-through. And the node address: retail computes it in eax, then
-// moves it to edi. Ours is 468 of 472 bytes.
 // 0x404cb0: a door. Event 6 toggles the doors of obj->doormask, event 7
 // opens all the doors, event 8 closes all the doors.
+// near (472 of 472 bytes): retail's jump table is the cases 0, 1, 2, 3 at
+// the code of this order 0, 2, 1, 3 (with goto). Retail puts the code of
+// the cases 1 and 3 (and of the open) after the code that follows the
+// switch, and the test of case 2 jumps out (je) where ours jumps to the
+// close (jne). The node address: retail computes it in eax, then moves
+// it to edi. Tried: the cases 0, 2, 3, 1; fall-through cases 1, 2, 3, 0.
 void DoorUpdate(OBJECT *obj, int event, int arg)
 {
     int dir;
@@ -1548,23 +1549,27 @@ void DoorUpdate(OBJECT *obj, int event, int arg)
             if (mask & (1 << i)) {
                 DOOR *door = &g_Doors[obj->firstdoor + i];
                 switch (door->state) {
-                case 3:
-                    if (dir != 1)
-                        break;
                 case 0:
                     if (dir == -1)
                         break;
-                    door->state = 1;
-                    sound = obj->def->sound;
+                    goto open;
+                case 2:
+                    if (dir == 1)
+                        break;
+                close:
+                    door->state = 3;
+                    sound = obj->def->sound2;
                     break;
                 case 1:
                     if (dir != -1)
                         break;
-                case 2:
-                    if (dir == 1)
+                    goto close;
+                case 3:
+                    if (dir != 1)
                         break;
-                    door->state = 3;
-                    sound = obj->def->sound2;
+                open:
+                    door->state = 1;
+                    sound = obj->def->sound;
                     break;
                 }
                 if (g_Replay)
@@ -1819,6 +1824,8 @@ move:
 // obj (within 16/256 of a turn in yaw and pitch, nearer than 1000) that obj
 // can see. The score falls with the distance and the angle. *score gets
 // the best score.
+// Tried in the m7 round, without result: nine other names for scale, with
+// and without w = FixedMul(scale, w).
 OBJECT *FindTarget(OBJECT *obj, int *score)
 {
     OBJECT *o;
@@ -2226,6 +2233,9 @@ done:
 // near: retail loads pos x, z, y and copies z before it subtracts 0xa0000 (load order only)
 // 0x406340: the second function of the gnrc, gnrl and gnl2 types. It finds
 // what is below the object (to 10 units down), one time.
+// Tried in the m7 round, without result: struct copies of pos, to = from,
+// the stores of to before from, a pointer to pos, to.z -= 0xa0000, a dead
+// use of the values.
 void GenericInit(OBJECT *obj)
 {
     VECTOR from, to;

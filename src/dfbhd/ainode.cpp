@@ -332,6 +332,8 @@ hit:
 #define NODEDIST(n, p) \
     (MAX(DIST((n)->x - (p)->x, (n)->y - (p)->y, 0) - ((n)->radius << 12), 0) \
      + MAX(abs((n)->z - (p)->z) - 0x10000, 0))
+void AiTrace(int a, int b);                 // never defined: no call is emitted
+
 #define NODEDIST3(n, p) DIST((n)->x - (p)->x, (n)->y - (p)->y, (n)->z - (p)->z)
 
 // near: retail computes abs(0) at run time for the z of the planar
@@ -444,28 +446,33 @@ int NodeDistance(unsigned short a, unsigned short b)
 }
 
 // 0x4073c0: the qsort order of nodes by their distance from g_SortPos.
-// near: retail loads the two indices as shorts (mov (%ecx),%cx) and
-// computes both node addresses first; ours zero-extends them at the use.
+// The dead use of the two indices (a branch that only the back end
+// removes) keeps retail's 16-bit loads (mov (%ecx),%cx; and $0xffff).
 int CompareNodes(const void *a, const void *b)
 {
-    unsigned short ia = *(unsigned short *)a;
-    unsigned short ib = *(unsigned short *)b;
-    AINODE *na = &g_AINodes.data[ia];
-    AINODE *nb = &g_AINodes.data[ib];
+    unsigned short ia, ib;
+    AINODE *na, *nb;
+    int db;
 
-    return NODEDIST3(g_SortPos, na) - NODEDIST3(g_SortPos, nb);
+    ia = *(unsigned short *)a;
+    ib = *(unsigned short *)b;
+    { int trace = 0; if (trace) AiTrace(ia, ib); }
+    nb = &g_AINodes.data[ib];
+    na = &g_AINodes.data[ia];
+    db = NODEDIST3(g_SortPos, nb);
+    return NODEDIST3(g_SortPos, na) - db;
 }
 
 // 0x407470: the index of the link from node a to node b, or -1.
-// near: retail computes the node address in ecx (and ecx,0xffff), ours in eax.
 int FindNodeLink(unsigned short a, unsigned short b)
 {
-    AINODE *node;
     int i;
+    AINODE *node;
 
     if (b != 0xffff && b < g_AINodes.count) {
+        i = 0;
         node = &g_AINodes.data[a];
-        for (i = 0; i < node->numlinks; i++) {
+        for (; i < node->numlinks; i++) {
             if (node->links[i] == b)
                 return i;
         }

@@ -1412,6 +1412,9 @@ void SetAIMode10(OBJECT *obj)
 // the zero argument and the zero fields (as 0x450630). A mode of a vehicle: it looks for a target (the bits of the
 // triggers of the two sides are set) and attacks it, else it follows its
 // path; a dead one sends the command 4 when it has stopped, else 3.
+// Tried in the m7 round, without result: t in the dead path (a dead use, t
+// as the third argument of Distance), the order of the declarations, ai ==
+// 0.
 void VehHunt(OBJECT *obj)
 {
     OBJECT *t = 0;
