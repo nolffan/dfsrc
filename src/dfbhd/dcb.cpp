@@ -100,7 +100,9 @@ struct EVENT *GetEvent(void);                                // 0x494110
 void PlaySound2(int unknown, VECTOR *pos);                  // 0x4be910
 void SetMapHeader(int unknown);                              // 0x518630
 void ClearMarks(void);                                    // 0x51e070
-extern "C++" void AddMark(short a, char b, char c, char d);         // 0x51e0a0
+extern "C++" void AddMark(int id, unsigned char kind, unsigned char ci, unsigned char flags); // 0x51e0a0 (ocean.cpp)
+// retail's caller below passes a short and three chars (its own declaration)
+typedef void (*ADDMARK_DCB)(short a, char b, char c, char d);
 void Unknown5382e0(short a, char b, char c, int d, int e, int f, int g, int h); // 0x5382e0
 void SpawnEffect(OBJECT *owner, void *params, VECTOR *pos, int effect); // 0x55c0e0
 int FindSoundSet(char *name, void *sets);                    // 0x562a40
@@ -158,7 +160,10 @@ void MsgShot(int from, char *msg);
 int FireShot(SHOTREQ *req);                             // 0x48e2c0
 WEAPONDEF *FindWeaponDef(int id);                            // 0x4cab90
 WEAPON *VehicleWeapon(OBJECT *obj);                          // 0x4d47b0
-extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target); // 0x401100
+extern "C++" int DefaultAction(ACTION *action, WEAPON *weapon, OBJECT *target, VECTOR *pos); // 0x401100 (action.cpp)
+// retail's calls below push three arguments: pos is what the stack holds
+// (docs/RETAIL_BUGS.md)
+typedef int (*DEFAULTACTION3)(ACTION *action, WEAPON *weapon, OBJECT *target);
 void PlaySoundDelayed(int sound, VECTOR *pos, OBJECT *src);  // 0x4be660
 void SinCos2(int angle, int *sin, int *cos);                 // 0x55e6e0
 void MsgObject(int from, char *msg);
@@ -675,7 +680,7 @@ void MsgUnknown41b230(int from, char *msg)
     MSGTRACE(p);
     char d = *p;
 
-    AddMark(a, b, c, d);
+    ((ADDMARK_DCB)AddMark)(a, b, c, d);
 }
 
 // 0x41b270: the server checks the class of the player.
@@ -1331,8 +1336,8 @@ void MsgShot(int from, char *msg)
             OBJF(w, char, 0x58) = 1;
             w->unknown5b = c;
             OBJF(w, int, 0x5c) = 0;
-            DefaultAction(def->actions[2], w, obj);
-            DefaultAction(def->actions[3], w, obj);
+            ((DEFAULTACTION3)DefaultAction)(def->actions[2], w, obj);
+            ((DEFAULTACTION3)DefaultAction)(def->actions[3], w, obj);
             OBJF(w, int, 0x5c) = 0;
             OBJF(w, char, 0x58) = 0;
         } else {
@@ -1346,8 +1351,8 @@ void MsgShot(int from, char *msg)
             w->def = def;
             w->unknown5b = c;
             OBJF(w, int, 0x5c) = 0;
-            DefaultAction(def->actions[2], w, obj);
-            DefaultAction(def->actions[3], w, obj);
+            ((DEFAULTACTION3)DefaultAction)(def->actions[2], w, obj);
+            ((DEFAULTACTION3)DefaultAction)(def->actions[3], w, obj);
             OBJF(w, int, 0x5c) = 0;
             OBJF(w, char, 0x58) = 0;
             if (OBJF(def, int, 0x44) == 1)

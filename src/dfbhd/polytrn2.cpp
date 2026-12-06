@@ -1984,11 +1984,11 @@ public:
 
 extern "C" {
 LodStorageStream *GetLodStream(int i);                       // 0x538a80 (polytrn.cpp)
-extern "C++" GTexture *LoadBumpTexture(char *name, int a, int flags, float f); // 0x4faa50
+extern "C++" GTexture *LoadBumpTexture(char *name, int a, unsigned flags, float f); // 0x4faa50
 int RandomD(void);                                           // 0x55e870 (fixmath.cpp)
 int ParseFile(char *file, void *fn, int magic);              // 0x4c6230
 }
-extern "C++" GTexture *LoadTexture(char *name, int a, int flags); // 0x4f9f30 (texcache.cpp)
+extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags); // 0x4f9f30 (texcache.cpp)
 extern int g_9f52a4;                                         // 0x9f52a4 (gameloop.cpp), the sum of the detail map
 extern int g_9f52a8;                                         // 0x9f52a8 (gameloop.cpp), the sum of the colour map
 extern int g_9f52b0;                                         // 0x9f52b0 (gameloop.cpp)

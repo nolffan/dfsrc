@@ -84,7 +84,7 @@ int StartHost(void);                                         // 0x4e8720
 int JoinGame(void);                                          // 0x4e8a60
 extern "C" int GetState4(void);                                       // 0x425830 (clientovr.cpp)
 void InitWeaponsDialog(void);                                    // 0x4e9340
-void Unknown4e1b90(void);                                    // 0x4e1b90
+int Unknown4e1b90(void);                                     // 0x4e1b90
 
 extern "C" int NetOpenDriver(int type, char **phone, int *serial, char **address);  // 0x4a5350
 

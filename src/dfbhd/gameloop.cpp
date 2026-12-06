@@ -221,7 +221,7 @@ void Ghw_LineXY(int x1, int y1, int x2, int y2);             // 0x5aa040
 }
 void DrawBar(int x, int y, int w, int h, int mark, int percent, int color);
 void SetUnknown63fc38(int value);
-extern "C++" void Ghw_Snapshot(int a, void *buffer, int size, int b);       // 0x5aa7e0
+extern "C++" int Ghw_Snapshot(struct tagRECT *rect, DWORD *out, int count, int mode);       // 0x5aa7e0
 extern "C" void SetExtension(char *name, char *ext);         // 0x4c5f90 (tokfile.cpp)
 void SaveTGA(char *name, void *pixels, int w, int h);        // 0x4b8910
 void SavePCXShot(char *name);                                // 0x4b8550
@@ -1321,7 +1321,8 @@ void GameLoopRestart(void)
 
 // The functions that MakeLoadScreen calls.
 struct GHWCAPS;
-extern "C++" void Ghw_GetDeviceCaps(int *caps);              // 0x5a9210 (glib.h: GHWCAPS *)
+struct GHWCAPS;
+extern "C++" void Ghw_GetDeviceCaps(GHWCAPS *caps);              // 0x5a9210 (glib.h: GHWCAPS *)
 class GFont;
 extern "C" {
 int DrawWrappedText(char *text, GFont *f, int x0, int y0, int x1, int y1, int align, int color,
@@ -1371,7 +1372,7 @@ void MakeLoadScreen(void)
     char body[0x2000];
     int caps[0x60];
 
-    Ghw_GetDeviceCaps(caps);
+    Ghw_GetDeviceCaps((GHWCAPS *)caps);
     g_LoadColor = caps[6] ? 0xff7f7f7f : 0xffffffff;
     if (g_Unknown9fb148) {
         GImage_Delete(g_Unknown9fb148);
@@ -1749,7 +1750,7 @@ void DrawShaderRect(void);                                   // 0x52b050 (shader
 void DrawShaderPass0(void);                                  // 0x52bf30 (shaders.cpp)
 void DrawShaderPass1(void);                                  // 0x52bf40 (shaders.cpp)
 int GetShaderVersion(void);                                  // 0x52a900 (shaders.cpp)
-extern "C++" void Unknown501fc0(void);                                    // 0x501fc0
+extern "C++" int Unknown501fc0(void);                                    // 0x501fc0
 int DrawWingmanMenu(void);                                   // 0x4cdbc0 (wingman.cpp)
 void ResetZoom(void);                                        // 0x4889f0 (player.cpp)
 void DrawTerrainLit(int zoom);                               // 0x5428b0 (tiles.cpp)
@@ -2255,7 +2256,7 @@ inline void SnapTGA(char *name)
     size = w * h;
     buffer = fmem_AllocNamed(size * 4, 0x20, 0, "Snap Buffer for TGA ss");
     if (buffer) {
-        Ghw_Snapshot(0, buffer, size, 1);
+        Ghw_Snapshot(0, (DWORD *)buffer, size, 1);
         SaveTGA(name, buffer, w, h);
         fmem_Free(buffer);
     }
@@ -2351,7 +2352,7 @@ void SavePCXShot(char *name)
         fclose(f);
         return;
     }
-    Ghw_Snapshot(0, pixels, size, 1);
+    Ghw_Snapshot(0, (DWORD *)pixels, size, 1);
     hdr.xmax = w - 1;
     hdr.ymax = h - 1;
     hdr.hdpi = 75;
@@ -2989,12 +2990,15 @@ void LoadFarps(void);                                        // 0x446f60 (farp.c
 void LoadFarpModels(void);                                   // 0x448e30 (farp.cpp)
 void ClearRadio(void);                                       // 0x443510 (radiomsg.cpp)
 void InitCommands(void);                                     // 0x462360 (overlay.cpp)
-int StartPlayer(int restart);                                // 0x4884f0 (player.cpp)
+int StartPlayer(void);                                       // 0x4884f0 (player.cpp)
+// retail's caller pushes an argument that StartPlayer does not read
+typedef int (*STARTPLAYER1)(int restart);
 void StartStats(void);                                       // 0x4a51f0 (srvgame.cpp)
 void InitGSys(int n);                                        // 0x4f90c0 (gsys.cpp)
 void InitHud(void);                                          // 0x500bd0 (hud.cpp)
 void LoadHudTextures(void);                                  // 0x501020 (hud.cpp)
-GMaterial *Ghw_CreateMaterial(void *t, DWORD blend);         // 0x5a9ad0 (glib.h)
+class GTexture;
+GMaterial *Ghw_CreateMaterial(GTexture *t, DWORD blend);         // 0x5a9ad0 (glib.h)
 }
 // The state of the server log (serverlog.cpp).
 struct SVRSTATUS {
@@ -3645,7 +3649,7 @@ start:
     InitCommands();
     ResetClock();
     ServerRespawnAll();
-    StartPlayer(restart);
+    ((STARTPLAYER1)StartPlayer)(restart);
     InitMfdVerts();
     g_DebugFlags &= ~0x80;
     g_9f371c &= ~0x3e;

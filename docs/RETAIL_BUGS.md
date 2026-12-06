@@ -681,6 +681,19 @@ Sources: `src/dfbhd/`.
   `FLAG_DO_T`) with `FLAG_VXDO_T`. In the game types other than 7 and 8
   it plays `FLAG_DO_T`, but the other two sides play no sound there.
 
+### Calls with other arguments than the function takes
+
+The link of our build shows calls whose callers and callee disagree; each
+caller is byte-identical to retail, so retail has the same calls:
+
+* `dcb.cpp` (0x41b2c0 and others) calls `DefaultAction` (0x401100) with
+  three arguments; it takes four. The fourth, `pos`, is whatever the stack
+  holds there.
+* `gameloop.cpp` pushes an argument to `StartPlayer` (0x4884f0), which takes
+  none (harmless: the caller removes it).
+* `objtype.cpp` passes `HitImpulse` (0x4755b0) a whole int where it takes a
+  char and an unsigned char, and an int for the source object.
+
 ## The mod tools
 * `PlayDialog` (0x4bda00) does not set the channel pointer and the flag
   `found` again for each part of a sound. The search for the channel of

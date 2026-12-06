@@ -38,7 +38,8 @@ void StepAnim(ANIMOBJ *obj);                                 // 0x414640 (animma
 int LoadAnimMap(char *name, int magic, ANIMOBJ **obj);       // 0x413260
 int AnimId(char *name);                                      // 0x4114f0
 int ActionCheck(ACTION *action);                             // 0x44dbe0 (return 0)
-extern "C++" void *LoadTexture(char *name, int a, int b);                 // 0x4f9f30
+class GTexture;
+extern "C++" GTexture *LoadTexture(char *name, int a, unsigned flags);                 // 0x4f9f30
 PLAYERAMMO *FindPlayer(OBJECT *obj);                         // 0x4b1650
 int VehicleAmmo(OBJECT *obj, int cls);                       // 0x4d47d0
 int VehicleUseAmmo(int n, OBJECT *obj, int cls);             // 0x4d47e0

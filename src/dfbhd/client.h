@@ -271,8 +271,8 @@ extern CLIENTCOUNTS g_ClientCounts;                          // 0x71f3d0
 // the fields: netmsg.h).
 class CNetClient {
 public:
-    void Ack(int seq);                                       // 0x4325b0
-    void Send(int type, int a, int to, void *data, int len); // 0x432640
+    void Ack(unsigned int seq);                                       // 0x4325b0
+    int Send(int type, unsigned int flags, int retries, void *data, int len); // 0x432640
 
     char unknown00[0xa7050];
 };

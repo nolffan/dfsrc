@@ -61,7 +61,7 @@ public:
     int mask;                                   // +0x18, of the last read
     int unknown1c;
     CBitStream(int n);                                          // 0x5372d0
-    void SetData(void *p, int n);                               // 0x537310
+    void SetData(char *p, int n);                               // 0x537310
     void Seek(int byte, int bits);                              // 0x537350
 
     BITPOS *Tell();                                             // 0x537390
@@ -262,7 +262,7 @@ void LoadLods(char *name)
     file_ReadEx(g_LodBuffer, size);
     file_CloseEx();
     g_9f52b4 = ByteSum((unsigned char *)g_LodBuffer, size);
-    g_TerrainBits.SetData(g_LodBuffer, size);
+    g_TerrainBits.SetData((char *)g_LodBuffer, size);
     g_TerrainBits.Seek(0xa0, 0);
     if (*(int *)hdr == *(int *)"CPT0") {
         g_TerrainBits.AlignDword();
@@ -389,7 +389,7 @@ void LodStorageStream::FillVerts(int key, void *verts)
     off = offset1[i];
     if (unknown200c)
         off = offset1[0];
-    g_TerrainBits.SetData(g_LodBuffer, g_LodDataSize);
+    g_TerrainBits.SetData((char *)g_LodBuffer, g_LodDataSize);
     g_TerrainBits.Seek(off, 0);
     g_TerrainBits.Skip(10);
     g_TerrainBits.Skip(10);
@@ -449,7 +449,7 @@ void LodStorageStream::Select(int key)
 {
     int i = (key & 0xfff) / tile * (g_LodSize / tile) + (int)((unsigned int)key >> 16 & 0xfff) / tile;
 
-    g_TerrainBits.SetData(g_LodBuffer, g_LodDataSize);
+    g_TerrainBits.SetData((char *)g_LodBuffer, g_LodDataSize);
     g_TerrainBits.Seek(unknown200c ? offset1[0] : offset1[i], 0);
     g_TerrainBits.Skip(10);
     g_TerrainBits.Skip(10);

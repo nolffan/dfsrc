@@ -94,7 +94,7 @@ int hostgame_inc(BUTTONPRIM *b, int a);                      // 0x4dd1b0
 int init_3di(BUTTONPRIM *b, int a);                          // 0x4d5ea0
 int pumpctrlremap(BUTTONPRIM *b, int a);                     // 0x4e2a40
 int render_3di(BUTTONPRIM *b, int a);                        // 0x4d57f0
-extern "C++" int wd_accept(BUTTONPRIM *b, int a);                         // 0x4e99f0
+extern "C++" void wd_accept(BUTTONPRIM *b, int a);                         // 0x4e99f0
 }
 
 // The table of the callbacks of the menus (227 entries, the last one

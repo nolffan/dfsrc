@@ -898,7 +898,7 @@ void DrawMsText(void)
 }
 
 extern "C" {
-extern "C++" void DrawTargetMarks(int a);                                   // 0x503880
+extern "C++" void DrawTargetMarks(OBJECT *player);                                   // 0x503880
 }
 extern int g_ReplayTime;                                     // 0x9f3740 (clientmsg.cpp), frames
 extern int g_FlagColor;                                      // 0x9f368c
@@ -918,7 +918,7 @@ void DrawHudItems(int a)
     OBJECT *held;
     int k, s, m;
 
-    DrawTargetMarks(a);
+    DrawTargetMarks((OBJECT *)a);
     if (g_HudItemOn[8]) {
         DrawAmmoText();
         DrawAmmoIcons();

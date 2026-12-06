@@ -1239,7 +1239,7 @@ struct CSCORE {
 
     int Value(int i);                                        // 0x4c24d0
     int Time(void);                                          // 0x4c2500
-    ENDCOND *Pair(int i);                                    // 0x4c2520
+    struct SCOREPAIR *Pair(int i);                           // 0x4c2520 (score.cpp)
 };
 
 extern "C" CSCORE g_Score;                                   // 0xa033c8 (score.cpp)
@@ -1317,7 +1317,7 @@ void DrawMPBriefing(void)
         strcat(text, "\r\n");
         n = g_Score.count;
         for (i = 0; i < n; i++) {
-            EndCondText(cond, g_Score.Pair(i));
+            EndCondText(cond, (ENDCOND *)g_Score.Pair(i));
             if (!i)
                 sprintf(line, "%s\t%s\r\n", MenuTextDefault("Overlays", "STROVER_ENDGAMECOND_TITLEWIN", "!Win Condition:"), cond);
             else

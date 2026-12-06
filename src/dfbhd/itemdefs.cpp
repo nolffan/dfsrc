@@ -62,8 +62,8 @@ void JetBoatUpdate(void);                                    // 0x456860 (explod
 void FlyUpdate(OBJECT *obj);                               // 0x456d60 (explode.cpp)
 void HeliUpdate(OBJECT *obj);                                // 0x458470 (explode.cpp)
 void DrawSway(GMODEL *model, int unused, OBJECT *obj);       // 0x467d70 (main.cpp)
-extern "C++" void StngUpdate(void);                                    // 0x4d22f0 (arty.cpp)
-extern "C++" void HlfrUpdate(void);                                    // 0x4d2a70 (arty.cpp)
+extern "C++" void StngUpdate(OBJECT *obj, int event, int arg);                                    // 0x4d22f0 (arty.cpp)
+extern "C++" void HlfrUpdate(OBJECT *obj, int event, int arg);                                    // 0x4d2a70 (arty.cpp)
 void RoktIO(void);                                    // 0x4d35c0 (arty.cpp)
 void Nop44dbe0(void);                                        // 0x44dbe0
 void dplay_Nop(void);                                        // 0x5382e0 (one copy of many empty functions)

@@ -46,7 +46,8 @@ unsigned char WriteSaveGame(char *name, char *slot);
 char *MenuText(char *section, char *key);                    // 0x4b4e50 (gameloop.cpp)
 int GetNodeVars(int *vars);                                  // 0x4084b0 (ainode.cpp)
 void ScriptSave(void *s);                                    // 0x496ae0 (script.cpp: a SCRIPTSTATE)
-extern "C++" void SaveRadio(void *s);                                     // 0x443550 (radiomsg.cpp: a RADIOMSG)
+struct RADIOMSG;
+extern "C++" void SaveRadio(RADIOMSG *s);                                     // 0x443550 (radiomsg.cpp: a RADIOMSG)
 void SaveMusic(void *save);                                  // 0x5610f0 (a VMSAVE)
 int SaveHudState(void *file, void *dir);                     // 0x50bfa0 (hud.cpp: a SAVEDIR)
 void GetSky(void *sky);                                      // 0x4f6130 (sky.cpp: a SKYINFO)
@@ -57,7 +58,7 @@ int ReadObjectSections(HANDLE f, char *header);
 int ReadRoundsSection(HANDLE f, char *header);
 int GetUnknown70dde0(void);                                  // 0x416b00 (items.cpp)
 void SetNodeVars(int *vars, int size);                       // 0x4084e0 (ainode.cpp)
-extern "C++" void LoadRadio(void *s);                                     // 0x443650 (dlgitems.cpp: a RADIOMSG)
+extern "C++" void LoadRadio(RADIOMSG *s);                                     // 0x443650 (dlgitems.cpp: a RADIOMSG)
 void ScriptLoad(void *s);                                    // 0x496b00 (script.cpp: a SCRIPTSTATE)
 void SetSky(void *sky);                                      // 0x4f6110 (sky.cpp: a SKYINFO)
 int LoadHudState(void *file, void *dir);                     // 0x50bf40 (hud.cpp: a SAVEDIR)
@@ -147,9 +148,9 @@ void Ele1Update(void);                                       // 0x467470 (itemde
 void GullFly(void);                                          // 0x46d6f0 (terrain.cpp)
 void PrnhMove(void);                                         // 0x46df40 (terrain.cpp)
 void SinkObject(void);                                       // 0x46d520 (terrain.cpp)
-extern "C++" void PengMove(void);                                    // 0x46d950 (terrain.cpp)
+extern "C++" void PengMove(OBJECT *obj);                                    // 0x46d950 (terrain.cpp)
 void DoorModelFns(void);                                     // 0x46d580 (terrain.cpp)
-extern "C++" void PartUpdate(void);                                       // 0x46c780 (terrain.cpp)
+extern "C++" void PartUpdate(OBJECT *obj);                                       // 0x46c780 (terrain.cpp)
 void RideCarrier(void);                                    // 0x46cc40 (terrain.cpp)
 void SoldierInit2(void);                                     // 0x477310 (bms.cpp)
 void SoldierUpdate2(void);                                   // 0x477350 (bms.cpp)
@@ -159,7 +160,7 @@ void NadeMove(void);                                    // 0x4cf2c0 (projectile.
 void RockMove(void);                                    // 0x4cfa80 (projectile.cpp)
 void SchlMove(void);                                    // 0x4d1580 (projectile.cpp)
 void ClymMove(void);                                    // 0x4d0710 (projectile.cpp)
-extern "C++" void SquibMove(void);                                    // 0x43ff30 (dlgitems.cpp)
+extern "C++" void SquibMove(OBJECT *obj);                                    // 0x43ff30 (dlgitems.cpp)
 }
 #define OFN(f) ((OBJFN)(f))
 
@@ -494,7 +495,7 @@ int ReadSaveGame(char *name)
     ReadFile(f, radio, m, &n, 0);
     if (n != m)
         goto done;
-    LoadRadio(radio);
+    LoadRadio((RADIOMSG *)radio);
     m = SEC_LEN(header, 0x298);
     SetFilePointer(f, SEC_OFS(header, 0x298), 0, FILE_BEGIN);
     ReadFile(f, music, m, &n, 0);
@@ -1322,7 +1323,7 @@ unsigned char WriteSaveGame(char *name, char *slot)
     WriteFile(f, script, sizeof(script), &m, 0);
     if (m != sizeof(script))
         SAVEFAIL
-    SaveRadio(radio);
+    SaveRadio((RADIOMSG *)radio);
     SEC_SET(header, 0x2a8, 1, sizeof(radio));
     WriteFile(f, radio, sizeof(radio), &m, 0);
     if (m != sizeof(radio))

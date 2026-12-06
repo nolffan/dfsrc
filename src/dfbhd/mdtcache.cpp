@@ -700,7 +700,8 @@ public:
     static GIndexBuffer s_IB;
 };
 #define g_SkinVB CModelBuffers<CModel>::s_VB
-extern "C++" void SkinVertices(MDTVERT *src, void *dst, unsigned count, D3DMATRIX *mats); // 0x536950 (P10)
+struct SKINVERT; struct SKINOUT; struct D3DXMATRIX;
+extern "C++" void SkinVertices(SKINVERT *in, SKINOUT *out, int n, D3DXMATRIX *m); // 0x536950 (P10)
 
 // 0x4fff70: a skinned part in software: its bone matrices, its vertices
 // transformed into the vertex buffer, and its stream. (The row 0x500000
@@ -719,7 +720,7 @@ void SkinPart(MDTSKIN *s, D3DMATRIX *mats, int a, IDirect3DIndexBuffer8 *ib, int
     for (i = 0; i < s->numbones; i++)
         m[i] = mats[s->bones[i]];
     if (g_SkinVB.Lock(s->count, &start, &data) >= 0) {
-        SkinVertices(verts + s->first, data, s->count, m);
+        SkinVertices((SKINVERT *)(verts + s->first), (SKINOUT *)data, s->count, (D3DXMATRIX *)m);
         g_SkinVB.Unlock(s->count);
     }
     dev->SetStreamSource(0, g_SkinVB.m_pVB, 0x2c);

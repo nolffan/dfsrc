@@ -76,8 +76,10 @@ extern "C" void SetTrigBit444b70(int a, int b);                               //
 void KillObjectBy(OBJECT *obj, int arg);                     // 0x45bfb0
 extern "C" void Report(char *text, unsigned int color, int time);  // 0x462eb0
 void CraneFall(OBJECT *obj, int event, int arg);             // 0x46c5b0
-void PartUpdate(OBJECT *obj, int event, int arg);            // 0x46c780
-void HitImpulse(OBJECT *obj, int a, int b, POINT3 pos, int c); // 0x4755b0
+void PartUpdate(OBJECT *obj);                                // 0x46c780 (terrain.cpp)
+void HitImpulse(OBJECT *obj, char flag, unsigned char kind, POINT3 pos, OBJECT *src); // 0x4755b0 (bms.cpp)
+// retail's calls below pass three ints
+typedef void (*HITIMPULSE_INT)(OBJECT *obj, int a, int b, POINT3 pos, int c);
 extern "C" void SoldierHit(OBJECT *obj, HITDEF *def, int a);             // 0x4758c0
 extern "C" void AddHole(void *list, VECTOR *pos, OBJECT *obj, int a, int b, int c, int d, int e); // 0x492c50
 extern "C" EVENT *GetEvent(void);                                       // 0x494110
@@ -171,7 +173,8 @@ void ClymUpdate(OBJECT *obj, int event, int arg);            // 0x4d0440
 void ClymInit(OBJECT *obj, int event, int arg);              // 0x4cf280
 void LndmUpdate(OBJECT *obj, int event, int arg);            // 0x4d5030
 void LndmInit(OBJECT *obj, int event, int arg);              // 0x4d4e00
-void LndmFn4(OBJECT *obj, int event, int arg);               // 0x4d5420
+struct OBJIO;
+int LndmFn4(OBJIO *io);                                      // 0x4d5420 (landmine.cpp)
 
 #define F(f) ((OBJFN)(f))
 
@@ -208,7 +211,7 @@ OBJTYPE g_ObjTypes[] = {
     { "nade",   { 0, NadeInit, 0, 0 } },
     { "schl",   { SchlUpdate, SchlInit, 0, 0 } },
     { "clym",   { ClymUpdate, ClymInit, 0, 0 } },
-    { "lndm",   { LndmUpdate, LndmInit, 0, LndmFn4 } },
+    { "lndm",   { LndmUpdate, LndmInit, 0, (void (*)(OBJECT *, int, int))LndmFn4 } },
 };
 int g_NumObjTypes = sizeof(g_ObjTypes) / sizeof(g_ObjTypes[0]);  // 0x61f7b0
 
@@ -641,7 +644,7 @@ void OrgUpdate(OBJECT *obj, int event)
         side = (unsigned)((int)(atan2((double)source->vel.y, (double)source->vel.x) * RAD2ANGLE)
                           - obj->angle.x - 0x60000002) >> 30;
         obj->anim = ChooseAnim(obj, hit->kind, side, 1);
-        HitImpulse(obj, def->unknownc8, def->unknownc9, source->pos, source->unknown134);
+        ((HITIMPULSE_INT)HitImpulse)(obj, def->unknownc8, def->unknownc9, source->pos, source->unknown134);
         if (particle) {
             memset(&p, 0, sizeof(p));
             if (obj->effect) {
@@ -753,7 +756,7 @@ void PlayerUpdate(OBJECT *obj, int event)
             side = (unsigned)((int)(atan2((double)source->vel.y, (double)source->vel.x) * RAD2ANGLE)
                               - obj->angle.x - 0x60000002) >> 30;
             obj->anim = ChooseAnim(obj, hit->kind, side, 1);
-            HitImpulse(obj, def->unknownc8, def->unknownc9, source->pos, source->unknown134);
+            ((HITIMPULSE_INT)HitImpulse)(obj, def->unknownc8, def->unknownc9, source->pos, source->unknown134);
             if (particle) {
                 memset(&p, 0, sizeof(p));
                 if (obj->effect) {
@@ -1347,7 +1350,7 @@ void BreakPart(OBJECT *obj, int part, PLACE *hit)
     tmpl.model = model;
     tmpl.unknown12c = obj->unknown12c;
     tmpl.func22c = (OBJFN)NullUpdate;
-    tmpl.func224 = PartUpdate;
+    tmpl.func224 = (void (*)(OBJECT *, int, int))PartUpdate;
     tmpl.health = 0x14;
     tmpl.flags = 0xc;
     parts = model->mesh->parts + part;

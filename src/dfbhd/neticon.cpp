@@ -967,7 +967,7 @@ void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); /
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
 void SetTexture(int tex, int flags);                         // 0x5a9ca0
 extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
-extern "C++" void Ghw_DrawRect(float *uv, float *rect);                       // 0x5aa550
+extern "C++" int Ghw_DrawRect(const float *uv, const float *rect);                       // 0x5aa550
 void PlayMenuSound(int sound);                                  // 0x4be3a0
 void Nothing(void);                                          // 0x5382e0
 }
