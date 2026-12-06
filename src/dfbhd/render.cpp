@@ -2632,9 +2632,9 @@ int FindRenderItemAxis(VECTOR *p, int *strength, VECTOR *dir)
     return 0;
 }
 
-// 0x526780 (near: as FindRenderItemAxis, VC6 folds p->z - (pos.z - k)):
-// the push of the item id (a rotor) on the point p, near its
-// axis (the third row of its matrix): down near the axis, away from the
+// 0x526780 (RENDERTRACE(z), as FindRenderItemAxis; the force read into
+// fx and fy before the stores; y then x before GroundZ): the push of the
+// item id (a rotor) on the point p, near its axis (the third row of its matrix): down near the axis, away from the
 // axis further out. The point stays over the ground and over the water.
 void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
 {
@@ -2667,6 +2667,7 @@ void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
     v.x = p->x - x;
     v.y = p->y - y;
     v.z = p->z - z;
+    RENDERTRACE(z);
     d = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
     if (d > 0x100) {
         k = FixedDiv(0x10000, d);
@@ -2678,13 +2679,15 @@ void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
         n.y = v.y << 4;
         n.z = v.z << 4;
     }
-    ground = GroundZ(p->x, p->y) + 0x1c000;
+    y = p->y;
+    x = p->x;
+    ground = GroundZ(x, y) + 0x1c000;
     if (g_Sky.water + 0x1c000 > ground)
         ground = g_Sky.water + 0x1c000;
     if (d < r->b) {
         if (t < r->radius >> 1) {
             f = (abs(t) << 8) / r->radius;
-            force->z -= f > 0xff ? 0 : FixedMul((0x100 - f) << 3, r->d);
+            force->z -= f <= 0xff ? FixedMul((0x100 - f) << 3, r->d) : 0;
         }
         if (force->z > 0)
             force->z -= 0x400;
@@ -2699,8 +2702,10 @@ void RenderItemAxisForce(int id, VECTOR *p, VECTOR *force)
             force->y += FixedMul(n.y, r->d) >> 8;
         }
     } else if (d < r->c) {
-        force->x = force->x - (force->x >> 4) - (n.x >> 7);
-        force->y = force->y - (force->y >> 4) - (n.y >> 7);
+        int fx = force->x;
+        int fy = force->y;
+        force->x = fx - (fx >> 4) - (n.x >> 7);
+        force->y = fy - (fy >> 4) - (n.y >> 7);
         if (force->z < 0x800)
             force->z += 0x80;
     }
