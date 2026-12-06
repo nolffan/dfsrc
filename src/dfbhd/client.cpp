@@ -154,7 +154,7 @@ extern int g_ClientLevel;                                    // 0x71f4c8
 extern int g_Ping;                                           // 0x71f4d0
 extern CFileList g_ClientFiles;                              // 0x71f3a8
 extern CLock g_ClientLock1;                                  // 0x71f3e0
-#define g_NetSession (*(CNetSession *)&g_Net)                 // 0x71f4d4
+#define g_NetSession (*(CNetClient *)&g_Net)                 // 0x71f4d4
 extern NOTE g_Notes[16];                                     // 0x71e018
 extern int g_Bell0;                                          // 0xa02218
 extern int g_Bell1;                                          // 0xa0221c

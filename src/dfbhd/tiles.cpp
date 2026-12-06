@@ -1261,3 +1261,8 @@ PtrNode *PtrList::Find(void *data)
             break;
     return n->data == data ? n : 0;
 }
+
+#pragma auto_inline(off)
+// An empty method (folded into 0x5382e0 by the retail link).
+void CLodEx::Nop() {}
+#pragma auto_inline(on)

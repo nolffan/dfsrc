@@ -478,7 +478,7 @@ extern int g_NumObjects;                                     // 0x683f10
 // The score of the game (0xa033c8).
 class CSCORE {
 public:
-    void Update(void);                          // 0x4c2250
+    void Make(void);                            // 0x4c2250 (score.cpp)
     int Build(char *buf, int size, int *len);   // 0x4c2550
 };
 
@@ -1484,7 +1484,7 @@ void ServerScoreRequest(SVRPLAYER *pl)
     int len;
     int n;
 
-    g_Score.Update();
+    g_Score.Make();
     if (g_Score.Build(g_ServerMsg.data, sizeof(g_ServerMsg.data), &len) < 0)
         n = 0;
     else

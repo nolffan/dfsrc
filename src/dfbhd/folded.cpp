@@ -8,6 +8,14 @@
 // linkage. They are not scored (no address comment: the address is
 // shared). Member functions are defined with their classes.
 
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include <d3d8.h>
+#include "glib.h"
+#include "render1.h"
+#include "object.h"
+
 struct OBJECT;
 
 extern "C" {
@@ -43,3 +51,9 @@ int sys_Idle(void) { return 0; }
 void EwepFn3(OBJECT *obj, int event, int arg) {}
 void Ghw_Idle() {}
 int Ghw_Zero() { return 0; }
+
+// Members with the same bodies. The classes are those of the headers.
+GVertexBuffer::~GVertexBuffer() {}                          // ret (0x5382e0)
+GIndexBuffer::~GIndexBuffer() {}                            // ret (0x5382e0)
+GRMMESH::~GRMMESH() {}                                      // ret (0x5382e0)
+void GTexture::SetFlags(DWORD flags) { m_Flags = flags; }   // a setter (0x5b2560)

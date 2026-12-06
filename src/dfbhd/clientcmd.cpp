@@ -19,7 +19,6 @@ int isspace(int c);                                          // 0x5c32ca
 void *NameValueFind(void *list, char *pcid);                       // 0x486340
 int NameValueAdd(void *list, char *pcid, char *name);              // 0x4861c0
 void NameValueRemove(void **ban);                                  // 0x4862e0
-void SaveBans(char *file);                                   // 0x4868e0
 int LoadGame(void);                                     // 0x43c370
 int ClientCommand(char *cmd);
 void SendUnknown30(void);
@@ -36,6 +35,10 @@ extern int g_DirtyMode;                                      // 0x9f2220, 0: PRE
 extern int g_ReportColor;                                    // 0x9f3660
 extern int g_GameState;                                      // 0x9f3704
 struct BANLIST;
+// The ban list (serverini.cpp's list of names: only the method this file calls).
+struct NAMELIST {
+    int Save(char *file);                       // 0x4868e0 (serverini.cpp)
+};
 extern struct BANLIST *g_BanList;                                    // 0x9ed5d4
 extern int g_7fab10;                                         // 0x7fab10
 
@@ -155,7 +158,7 @@ int ClientCommand(char *cmd)
                     return 1;
                 }
                 if (NameValueAdd(g_BanList, pl->text1c, pl->name))
-                    SaveBans("banlist.txt");
+                    ((NAMELIST *)g_BanList)->Save("banlist.txt");
                 sprintf(text, "Added player #%ld \"%s\" to ban list.", n, pl->name);
                 Report(text, g_ReportColor, 0x3a2);
                 return 1;
@@ -195,7 +198,7 @@ int ClientCommand(char *cmd)
             if (ban) {
                 if (g_BanList) {
                     NameValueRemove(&ban);
-                    SaveBans("banlist.txt");
+                    ((NAMELIST *)g_BanList)->Save("banlist.txt");
                 }
                 sprintf(text, "Removed player #%ld \"%s\" from ban list.", n, pl->name);
                 Report(text, g_ReportColor, 0x3a2);

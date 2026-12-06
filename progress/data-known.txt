@@ -97,19 +97,6 @@ dfbhd.exe	retail	Use_System_Events
 dfbhd.exe	retail	comdlg32.dll
 dfbhd.exe	retail	hcmcpAC
 dfbhd.exe	retail	import DSOUND.dll #11
-dfbhd.exe	retail	import IBrowse.dll ibrowse_EnableRender
-dfbhd.exe	retail	import IBrowse.dll ibrowse_GetMetaValue
-dfbhd.exe	retail	import IBrowse.dll ibrowse_GetTitle
-dfbhd.exe	retail	import IBrowse.dll ibrowse_InitEx2
-dfbhd.exe	retail	import IBrowse.dll ibrowse_OnChar
-dfbhd.exe	retail	import IBrowse.dll ibrowse_OnKeyDown
-dfbhd.exe	retail	import IBrowse.dll ibrowse_OnKeyUp
-dfbhd.exe	retail	import IBrowse.dll ibrowse_OnMouse
-dfbhd.exe	retail	import IBrowse.dll ibrowse_OpenURL
-dfbhd.exe	retail	import IBrowse.dll ibrowse_Render
-dfbhd.exe	retail	import IBrowse.dll ibrowse_SetCallback
-dfbhd.exe	retail	import IBrowse.dll ibrowse_Sleep
-dfbhd.exe	retail	import IBrowse.dll ibrowse_Wake
 dfbhd.exe	retail	lehcpzE
 dfbhd.exe	retail	mcia0HC
 dfbhd.exe	retail	no menu
@@ -120,8 +107,5 @@ dfbhd.exe	retail	startup
 dfbhd.exe	retail	vidtest.txt
 
 # tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mciaPAC
-
-# tables of a four-character code and a function pointer: the bytes of our code addresses read as text (they change with the layout)
-dfbhd.exe	ours	mdnl ;M
-dfbhd.exe	ours	peweP2M
+dfbhd.exe	ours	mdnl@;M
+dfbhd.exe	ours	pewep2M

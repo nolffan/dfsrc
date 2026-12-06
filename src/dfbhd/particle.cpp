@@ -3520,3 +3520,10 @@ void PtlNormalMap(unsigned long *p, int w, int h, float s)
         p[i] = out[i];
     delete out;
 }
+
+#pragma auto_inline(off)
+// Slots +0x30 and +0x34 of the emitter: empty (folded into 0x55bf30 by the
+// retail link).
+void _PtlEmitter::Vf30() {}
+void _PtlEmitter::Vf34() {}
+#pragma auto_inline(on)

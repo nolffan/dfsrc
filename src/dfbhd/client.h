@@ -273,6 +273,7 @@ class CNetClient {
 public:
     void Ack(unsigned int seq);                                       // 0x4325b0
     int Send(int type, unsigned int flags, int retries, void *data, int len); // 0x432640
+    void Open(int mode);                        // 0x432510 (netmsg.cpp)
 
     char unknown00[0xa7050];
 };

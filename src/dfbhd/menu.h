@@ -491,7 +491,7 @@ void init_controls(SCREENITEM *s);                           // 0x4e52b0
 void initibrowse(SCREENITEM *s);                             // 0x4e21f0
 void uninitibrowse(void);                                    // 0x4e2580
 void browse_Mouse(UINT event, int buttons);                  // 0x4e2610
-void Unknown56f19c(void *pixels);                            // 0x56f19c
+void ibrowse_Render(void *pixels);                            // 0x56f19c
 
 // keyremap.cpp
 void Unknown4e39e0(int pos, char *name);                     // 0x4e39e0
@@ -535,13 +535,13 @@ void CB_TextureQuality(BUTTONPRIM *b, int state);            // 0x4e7030
 void CB_WaterQuality(BUTTONPRIM *b, int state);              // 0x4e70b0
 void CB_ShadowQuality(BUTTONPRIM *b, int state);             // 0x4e7130
 void CB_ParticleDensity(BUTTONPRIM *b, int state);           // 0x4e71a0
-void Unknown56f1a2(int a);                                   // 0x56f1a2
-void Unknown56f1ba(int key);                                 // 0x56f1ba
-void Unknown56f1c0(int c);                                   // 0x56f1c0
-void Unknown56f1c6(int key);                                 // 0x56f1c6
-void Unknown56f1d2(int which, void (*fn)(void));             // 0x56f1d2
-void Unknown56f1de(void);                                    // 0x56f1de
-void Unknown56f1e4(int x, int y, int flags);                 // 0x56f1e4
+void ibrowse_EnableRender(int a);                                   // 0x56f1a2
+void ibrowse_OnKeyUp(int key);                                 // 0x56f1ba
+void ibrowse_OnChar(int c);                                   // 0x56f1c0
+void ibrowse_OnKeyDown(int key);                                 // 0x56f1c6
+void ibrowse_SetCallback(int which, void (*fn)(void));             // 0x56f1d2
+void ibrowse_Sleep(void);                                    // 0x56f1de
+void ibrowse_OnMouse(int x, int y, int flags);                 // 0x56f1e4
 int GImage_CreateFrames(void *img, void *data, int width, int height,
                         int frameHeight, int format, unsigned long flags); // 0x5acf30
 void Unknown4e1020(int a, char *name, int c);                // 0x4e1020

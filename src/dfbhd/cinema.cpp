@@ -2549,3 +2549,11 @@ void UpdateEpilogue(void)
         break;
     }
 }
+
+#pragma auto_inline(off)
+// An empty destructor (folded into 0x5382e0 by the retail link).
+CWaveTables::~CWaveTables() {}
+
+// The type of the actor: 1 (folded into 0x558ff0, `return 1`).
+int CImageFade::Type() { return 1; }
+#pragma auto_inline(on)

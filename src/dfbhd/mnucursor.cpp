@@ -67,7 +67,7 @@ int browse_UpdateImage(void)
     if (WaitForSingleObject(g_MenuMutex, 1))
         return 0;
     if (g_BrowsePixels) {
-        Unknown56f19c(g_BrowsePixels);
+        ibrowse_Render(g_BrowsePixels);
         GImage_CreateFrames(g_BrowseButton->img->gimage, g_BrowsePixels, g_BrowseW, g_BrowseH,
                             g_BrowseH, 0x600, 0x40000);
     }
@@ -110,11 +110,11 @@ int g_a78fa0;                                                // 0xa78fa0 (menu.h
 extern "C" {
 unsigned int Crc32(char *p, int n);                          // 0x4c6010 (tokfile.cpp)
 void Unknown4b8fb0(void);                                    // 0x4b8fb0
-void Unknown56f1a8(char *url);                               // 0x56f1a8: the browser opens the address
-void Unknown56f1ae(char *name, char *value, int size);       // 0x56f1ae: a meta value of the page
-void Unknown56f1b4(char *title);                             // 0x56f1b4: the title of the page
-void Unknown56f1cc(void);                                    // 0x56f1cc
-void Unknown56f1d8(int width, int height, int bytes);        // 0x56f1d8: the size of the picture
+void ibrowse_OpenURL(char *url);                               // 0x56f1a8 (IBrowse.dll): the browser opens the address
+void ibrowse_GetMetaValue(char *name, char *value, int size);       // 0x56f1ae (IBrowse.dll): a meta value of the page
+void ibrowse_GetTitle(char *title);                             // 0x56f1b4 (IBrowse.dll): the title of the page
+void ibrowse_Wake(void);                                    // 0x56f1cc
+void ibrowse_InitEx2(int width, int height, int bytes);        // 0x56f1d8 (IBrowse.dll): the size of the picture
 }
 void browse_ParseLogin(char *url, char *nk, char *port, char *ck, char *ni, char *np, char *bk, int size); // 0x4e1e50
 
@@ -135,7 +135,7 @@ int Unknown4e1b90(void)
     unsigned int crc;
     int fail;
 
-    Unknown56f1b4(title);
+    ibrowse_GetTitle(title);
     if (strstr(title, "UC=")) {
         if (!g_a78f98) {
             g_a78f98 = 1;
@@ -154,8 +154,8 @@ int Unknown4e1b90(void)
         sscanf(p + 3, "%x", &crc);
         bad[0] = 0;
         good[0] = 0;
-        Unknown56f1ae("GOODCRC", good, 0x400);
-        Unknown56f1ae("BADCRC", bad, 0x400);
+        ibrowse_GetMetaValue("GOODCRC", good, 0x400);
+        ibrowse_GetMetaValue("BADCRC", bad, 0x400);
         h = CreateFile("df3.cmd", GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
         if (h != INVALID_HANDLE_VALUE) {
             size = GetFileSize(h, 0);
@@ -172,16 +172,16 @@ int Unknown4e1b90(void)
             if (fail) {
             } else {
                 if (good[0])
-                    Unknown56f1a8(good);
+                    ibrowse_OpenURL(good);
                 return 1;
             }
         }
         if (bad[0])
-            Unknown56f1a8(bad);
+            ibrowse_OpenURL(bad);
         return 1;
     }
     if (strstr(title, "NK=")) {
-        Unknown56f1a2(0);
+        ibrowse_EnableRender(0);
         g_Multiplayer = 1;
         g_9f2194 = 1;
         g_Replay = 0;
@@ -355,10 +355,10 @@ int browse_Key(int key)
     c = ((unsigned char *)&key)[1];
     if (c == 0x1b)
         return 0;
-    Unknown56f1c6(key & 0xff);
+    ibrowse_OnKeyDown(key & 0xff);
     if (c)
-        Unknown56f1c0(c);
-    Unknown56f1ba(key & 0xff);
+        ibrowse_OnChar(c);
+    ibrowse_OnKeyUp(key & 0xff);
     return 1;
 }
 
@@ -413,17 +413,17 @@ void initibrowse(SCREENITEM *s)
         }
     }
     g_a78f2c = 1;
-    Unknown56f1d8(g_BrowseW, g_BrowseH, 4);
-    Unknown56f1a2(1);
-    Unknown56f1d2(5, browse_Unknown4e1a60);
-    Unknown56f1d2(1, browse_Unknown4e1a70);
-    Unknown56f1d2(2, (void (*)(void))browse_SetCursor);
-    Unknown56f1d2(3, browse_ResetCursor);
+    ibrowse_InitEx2(g_BrowseW, g_BrowseH, 4);
+    ibrowse_EnableRender(1);
+    ibrowse_SetCallback(5, browse_Unknown4e1a60);
+    ibrowse_SetCallback(1, browse_Unknown4e1a70);
+    ibrowse_SetCallback(2, (void (*)(void))browse_SetCursor);
+    ibrowse_SetCallback(3, browse_ResetCursor);
     cursor_Set("HAND_CURSOR");
     cursor_Set("IBAR_CURSOR");
     cursor_Set("HOURGLASS_CURSOR");
     cursor_Set("CURSOR_1");
-    Unknown56f1cc();
+    ibrowse_Wake();
     g_a78f30 = 1;
     memset(key, 0, sizeof(key));
     ok = 0;
@@ -450,7 +450,7 @@ void initibrowse(SCREENITEM *s)
             CloseHandle(h);
         }
     }
-    Unknown56f1a8("file://lstartup.htm");
+    ibrowse_OpenURL("file://lstartup.htm");
     g_a78f24 = 0;
     g_a78f28 = 1;
 }
@@ -461,12 +461,12 @@ void uninitibrowse(void)
     g_a78f28 = 0;
     mouse_AddHandler(NULL, &g_a78f18);
     g_ButtonKeyFunc = NULL;
-    Unknown56f1a2(0);
-    Unknown56f1d2(5, NULL);
-    Unknown56f1d2(1, NULL);
-    Unknown56f1d2(2, NULL);
-    Unknown56f1d2(3, NULL);
-    Unknown56f1de();
+    ibrowse_EnableRender(0);
+    ibrowse_SetCallback(5, NULL);
+    ibrowse_SetCallback(1, NULL);
+    ibrowse_SetCallback(2, NULL);
+    ibrowse_SetCallback(3, NULL);
+    ibrowse_Sleep();
     if (WaitForSingleObject(g_MenuMutex, INFINITE) == 0) {
         fmem_Free(g_BrowsePixels);
         g_BrowsePixels = NULL;
@@ -513,5 +513,5 @@ void browse_Mouse(UINT event, int buttons)
         x >>= g_BrowseShift;
         y >>= g_BrowseShift;
     }
-    Unknown56f1e4(x, y, f);
+    ibrowse_OnMouse(x, y, f);
 }

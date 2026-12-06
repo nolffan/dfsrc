@@ -131,7 +131,7 @@ __declspec(dllimport) char RegisterClient(int a);            // APIClient.dll
 void LoadItem(int item);                                     // 0x43d6a0 (dialog.h)
 void LoadHeliControls(int magic);                            // 0x4364d0 (helicopter.cpp: no argument)
 extern "C++" void LoadFarpDef(void);                                      // 0x446f90 (farp.cpp)
-void Unknown4542b0(void);                                    // 0x4542b0
+void UpdateVehMsgs(void);                                    // 0x44b9c0 (retail calls the jump to it at 0x4542b0)
 void UpdateWakes(void);                                      // 0x4ebcf0 (wake.cpp)
 void UpdateCinema(void);                                     // 0x4eef70 (cinema.cpp)
 void ResetCinemaTime(void);                                  // 0x4eefa0

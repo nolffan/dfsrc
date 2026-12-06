@@ -493,3 +493,8 @@ void LodStorageStream::ReadHeights(short *out, int *count, int *base, int *flag)
     *base = b;
     *flag = f;
 }
+
+#pragma auto_inline(off)
+// An empty destructor (folded into 0x5382e0 by the retail link).
+CTerrainBits::~CTerrainBits() {}
+#pragma auto_inline(on)

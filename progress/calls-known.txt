@@ -4,3 +4,4 @@
 ## callcheck prints, a TAB, the reason. Remove a line when it is fixed.
 SPLIT  _malloc is called from several of our functions	P6: server.cpp and units.cpp call the C library malloc (0x5c2969) as retail does; the callers that reach 0x5c1d69 (operator new) declare new as malloc (owners of those files)
 SPLIT  _free is called from several of our functions	P6: server.cpp and units.cpp call the C library free (0x5c2aa3) as retail does; the callers that reach 0x5c1d5e (operator delete) declare delete as free (owners of those files)
+WRONG  main.obj _UpdateScoreAvg+4: source calls _UpdateVehMsgs, which is at 0x0044b9c0, but the shipped call goes to 0x004542b0	0x4542b0 is only `jmp 0x44b9c0` (a jump that retail's link kept); main.cpp calls its target

@@ -965,7 +965,8 @@ void ViewPoint(VIEWPORT *v, int *x, int *y);                 // 0x52ced0
 void DrawMenuText(VIEWPORT *v, int x, int y, int a, char *text, GAMEFONT *font, int color, int b); // 0x52de40
 void DrawFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color); // 0x52e2c0
 void FillFrame(VIEWPORT *v, int x1, int y1, int x2, int y2, int a, int color, int fill); // 0x52e340
-void SetTexture(int tex, int flags);                         // 0x5a9ca0
+class GMaterial;
+extern "C++" int Ghw_SelectMaterial(GMaterial *m, DWORD flags); // 0x5a9ca0 (glib.cpp)
 extern "C++" void Ghw_SetColor(GCOLOR color);                             // 0x5a9d20
 extern "C++" int Ghw_DrawRect(const float *uv, const float *rect);                       // 0x5aa550
 void PlayMenuSound(int sound);                                  // 0x4be3a0
@@ -1235,7 +1236,7 @@ void DrawButtons(VIEWPORT *v)
             rc[1] = y + 0.5f;
             rc[2] = img->width + (float)x + 0.5f;
             rc[3] = img->height + (float)y + 0.5f;
-            SetTexture(img->tex, 0x300000);
+            Ghw_SelectMaterial((GMaterial *)img->tex, 0x300000);
             Ghw_SetColor(GCOLOR(0xff7f7f7f));
             Ghw_DrawRect(uv, rc);
         } else if ((flags & 5) == 5) {
@@ -1253,7 +1254,7 @@ void DrawButtons(VIEWPORT *v)
             rc2[1] = y + 0.5f;
             rc2[2] = img->width + (float)x + 0.5f;
             rc2[3] = img->height + (float)y + 0.5f;
-            SetTexture(img->tex, 0x300000);
+            Ghw_SelectMaterial((GMaterial *)img->tex, 0x300000);
             Ghw_SetColor(GCOLOR(0xff7f7f7f));
             Ghw_DrawRect(uv2, rc2);
             x = b->image->width + 2 + x;

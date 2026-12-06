@@ -251,8 +251,12 @@ void Unknown4b4960(void);
 }
 
 class CScore;
-struct CLIENTSTATE {
-    void Unknown427bb0(void);                                // 0x427bb0
+// The icon of the connection (neticon.cpp; g_NetTimer is one).
+class CNetIcon {
+public:
+    void Free(void);                                         // 0x427bb0
+    void Draw();                                             // 0x427c40
+    void Load();                                             // 0x427b20
 };
 // The score of the game from the server (score.cpp: only the method that
 // this file calls).
@@ -292,7 +296,7 @@ extern char g_9f2f0d;                                 // 0x9f2f0d
 // CNetIcon::Free.
 class CNetTimer;
 extern CNetTimer g_NetTimer;                                 // 0x71f288
-#define g_Client (*(CLIENTSTATE *)&g_NetTimer)
+#define g_Client (*(CNetIcon *)&g_NetTimer)
 extern int g_VideoMode;                                  // 0x95b850
 extern int g_Unknown9f209c;                                  // 0x9f209c
 extern int g_Unknown9f20a0;                                  // 0x9f20a0
@@ -619,7 +623,7 @@ void EndGame(void)
     FreeMissionSounds();
     // the client's branch first, as retail lays it out
     if ((g_Multiplayer && g_Replay && !g_9f2194) == 0) {
-        g_Client.Unknown427bb0();
+        g_Client.Free();
         Unknown4f65c0();
         FreeShaderMaterials();
         FreeWakeTextures();
@@ -1745,7 +1749,6 @@ void DisableAllLights(void);                                 // 0x50d3f0 (lights
 void EndLightFades(void);                                    // 0x50c9f0 (lights.cpp)
 void LightingOff(void);                                      // 0x4fb430 (texcache.cpp)
 void DrawShaderTargets(void);                                // 0x52bdb0 (shaders.cpp)
-void Unknown52bf20(void);                                    // 0x52bf20 (shaders.cpp: a jump to 0x52bdb0)
 void DrawShaderRect(void);                                   // 0x52b050 (shaders.cpp)
 void DrawShaderPass0(void);                                  // 0x52bf30 (shaders.cpp)
 void DrawShaderPass1(void);                                  // 0x52bf40 (shaders.cpp)
@@ -1773,12 +1776,6 @@ extern "C++" {
 void Ghw_SetZ(float z);                                      // 0x5a9d50 (glib.h)
 void DrawScopeRing(void);                                    // 0x52c470 (shaders.cpp)
 }
-// The icon of the connection (neticon.cpp; g_NetTimer is one).
-class CNetIcon {
-public:
-    void Draw();                                             // 0x427c40
-    void Load();                                             // 0x427b20
-};
 extern int g_CamMode;                                        // 0x7f2dd0 (rotor.cpp)
 extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
 extern int g_CamAngle;                                       // 0x7f2e08 (rotor.cpp)
@@ -1960,7 +1957,7 @@ void DrawGameFrame(void)
             } else if (mode1)
                 DrawShaderPass1();
             else if (mode2)
-                Unknown52bf20();
+                DrawShaderTargets();                     // retail: the jump to it at 0x52bf20
             else
                 DrawShaderTargets();
             if (!g_ShowHelp) {

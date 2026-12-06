@@ -71,7 +71,8 @@ static inline void CopyText(char *d, char *s, int n)
 class CFileList {
 public:
     CFileList();                                // 0x432e70
-    ~CFileList();                               // 0x432e90
+    ~CFileList() { Free(); }                    // inline (netmsg.h)
+    void Free();                                // 0x432e90 (netmsg.cpp)
     char unknown00[0x28];
 };
 

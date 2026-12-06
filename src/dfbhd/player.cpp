@@ -79,7 +79,8 @@ int WeaponReloading(void);
 void SetTarget(OBJECT *obj);
 void NewSway(void);
 int PlayerUse(OBJECT *obj, int arg);
-int UseObject(OBJECT *obj, int arg);
+// retail's PlayerUse passes a second argument that DropWeapon does not read
+typedef int (*DROPWEAPON2)(OBJECT *obj, int arg);
 void CopyPlayerWeapons(void);
 void StepLevel(void);
 void ToggleOverlayMenu(void);
@@ -867,7 +868,7 @@ int PlayerUse(OBJECT *obj, int arg)
         return 0;
     if (!ClientIdle())
         return 0;
-    return UseObject(obj, arg);
+    return ((DROPWEAPON2)DropWeapon)(obj, arg);
 }
 
 // 0x489a60: the player picks up the weapon item: the server is told.
