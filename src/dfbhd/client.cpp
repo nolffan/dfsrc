@@ -159,7 +159,7 @@ extern NOTE g_Notes[16];                                     // 0x71e018
 extern int g_Bell0;                                          // 0xa02218
 extern int g_Bell1;                                          // 0xa0221c
 
-// 0x71e8d4, in dcb.cpp's .bss after g_ClientLock2 (not defined yet).
+// 0x71e8d4, in dcb.cpp's .bss after g_ClientLock2.
 // Not ocean.cpp's g_Marks (0xd068f8).
 extern MARK g_ClientMarks[64];
 extern int g_OverlayMode;                                    // 0x7c6568

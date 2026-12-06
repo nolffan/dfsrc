@@ -564,6 +564,7 @@ dfbhd.exe	sub_423ab0
 dfbhd.exe	sub_423e40
 dfbhd.exe	sub_423e90
 dfbhd.exe	sub_423f00
+dfbhd.exe	sub_423f30
 dfbhd.exe	sub_425380
 dfbhd.exe	sub_4254f0
 dfbhd.exe	sub_4255d0

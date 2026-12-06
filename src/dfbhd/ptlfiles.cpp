@@ -1262,7 +1262,10 @@ void UpdateParticles(void)
 struct CLIENTCLOCK;
 extern CLIENTCLOCK g_Clock;                                  // 0x7c72b8 (neticon.cpp)
 #define g_Unknown7c72c0 (*(int *)((char *)&g_Clock + 0x08))  // 0x7c72c0, the game is paused
-extern VECTOR g_Wind;                                        // 0xe19dc0 (rstream1.cpp), the direction of the sun
+struct SUN;
+extern SUN g_Sun;                                            // 0xe19db0 (rstream1.cpp)
+// the direction of the sun: g_Sun's x, y, z (0xe19dc0)
+#define g_Wind (*(VECTOR *)((char *)&g_Sun + 0x10))
 extern D3DXVECTOR3 g_PtlAxis;                                // 0xe91b18 (particle.cpp)
 
 // The bytes of a colour 0xaarrggbb.

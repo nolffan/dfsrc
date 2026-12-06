@@ -420,6 +420,7 @@ CFileList g_ClientFiles;                                     // 0x71f3a8 (0x41a8
 CLIENTEMPTY g_ClientEmpty;                                   // 0x41a8a0
 CLock g_ClientLock1;                                         // 0x71f3e0 (0x41a8b0)
 CLock g_ClientLock2;                                         // 0x71e7a0 (0x41a8e0)
+MARK g_ClientMarks[64];                                      // 0x71e8d4, the marks of the players (client.cpp)
 CLIENTCOUNTS g_ClientCounts;                                 // 0x71f3d0 (0x41a910)
 // 0x71e014: the empty text that many files use (C linkage: the C library
 // uses it too). Its place is before this file's other .bss; the size: the

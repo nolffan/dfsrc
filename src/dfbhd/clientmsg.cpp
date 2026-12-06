@@ -237,7 +237,7 @@ inline int GetBytes(void *dst, char *src, int n)
     return n;
 }
 
-extern MARK g_Marks[64];                                     // 0x71e8d4
+extern MARK g_ClientMarks[64];                               // 0x71e8d4 (dcb.cpp), not ocean.cpp's g_Marks
 
 extern char g_ExpandBuf[];                                   // 0x71f2a8
 extern "C" char g_NoText[];                                  // 0x71e014 (dcb.cpp)
@@ -3087,7 +3087,7 @@ void SendMark(int index, int on)
         *q++ = index;
         *q++ = v;
         SendMsgEnd(0x14, q);
-        *(unsigned char *)&g_Marks[index] ^= v;
+        *(unsigned char *)&g_ClientMarks[index] ^= v;
     }
 }
 
