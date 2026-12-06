@@ -159,6 +159,37 @@ file.
   use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
 * In `DrawUserPointLabels` (0x50b050) the order of the declarations does
   not change the stack slots of the spilled locals.
+* A float field that each operand reads through `obj->def` again gives
+  `fld a; fld b; fcompp` (and `fld x; fdivr 1.0`). Read through a local
+  pointer (`DEFSIZES *d = obj->def;`), VC6 compares with `fcomp mem` and
+  divides with `fld 1.0; fdiv mem`, as retail does (`AddShadow` 0x534c20,
+  `SHADOW::Draw` 0x533f40).
+* The order of the expressions in the increment of a `for` changes the
+  registers: `k++, j--` keeps the count in a frame slot, `j--, k++` puts
+  it in a register (`cfg_CountValues` 0x5657f0, `cfg_ReadValues`
+  0x565960). Also try the order of the increments of the outer loop.
+* `a = b = x` stores `b` first. When retail stores the other field first,
+  write the chain the other way round (`cfg_ParseText` 0x565b20,
+  `DrawViewTarget2` 0x5361b0).
+* Two buffers of two disjoint blocks share one slot; the slots of a
+  following inline function's buffers then move. Retail's slots came
+  from both buffers in one block (`cfg_ParseText` 0x565b20).
+* `TOKENS t = Tokenize(s);` and `t = Tokenize(s);` copy the returned
+  structure two times (a temporary, then `t`). Retail copies it once:
+  call the function through a pointer type that returns the hidden
+  pointer, `t = *((TOKENIZEFN)Tokenize)(&tmp, s);` (`ParseFile`
+  0x4c6230, `ParseTextFile` 0x4c63f0).
+* A loop with an exit in its middle (`if (...) return;` or `goto found`
+  before the end of the body): VC6 copies the part of the body before
+  the exit (or the head test) to the end of the loop. In four retail
+  functions there is no copy (a jump back to the head): `Tick` 0x555170,
+  `NextLitShadow` 0x535c20, `ParseFile` 0x4c6230, `GTexture::Reduce`
+  0x5b7d30. No source form gives it here: `for (;;)` with a break, a
+  `goto` loop, `do`-`while`, `while`, `goto` into the loop, and
+  `#pragma optimize("s")` or `/Os` (much worse).
+* A float constant must have retail's exact bits: `0.99997f` is
+  0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
+  `0.99996948f`; `DrawViewTarget2` 0x5361b0).
 
 ## The translation units
 
