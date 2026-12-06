@@ -90,14 +90,18 @@ void CAIBrain::ClearTask()
         task = 0;
 }
 
-// near: retail keeps ret in its stack slot and stores 0 again on the
-// done path; ours folds it to xor eax,eax.
+// Not defined: a dead use of the address of ret that only the back end
+// removes. It keeps ret in its stack slot, as in retail.
+void ThinkTrace(bool *ret);
+
 // 0x409900: updates the team and runs the task; tells the team when the
 // soldier falls below 3/4 or 1/2 of its health.
 int CAIBrain::Think(int *pstate)
 {
     CAITeam *t = team;
     bool ret = false;
+
+    { int trace = 0; if (trace) ThinkTrace(&ret); }
 
     if (t)
         t->Update();
@@ -114,10 +118,10 @@ int CAIBrain::Think(int *pstate)
         if (result && result == 1) {
             ClearTask();
             ret = false;
-            return ret;
+        } else {
+            ret = true;
+            *pstate = state;
         }
-        ret = true;
-        *pstate = state;
     }
     return ret;
 }
@@ -198,14 +202,14 @@ int SaveBrains(BRAINSAVE *s)
 }
 
 // 0x409d30
-// near: callee-saved push order (ebx before edi in retail).
-void LoadBrains(BRAINSAVE *s, unsigned int size)
+void LoadBrains(BRAINSAVE *save, unsigned int size)
 {
     int i;
     OBJECT *obj;
+    BRAINSAVE *s = save;
 
     if (size >= g_NumObjects * sizeof(BRAINSAVE)) {
-        for (i = 0; i < g_NumObjects; i++, s++) {
+        for (i = 0; i < g_NumObjects; s++, i++) {
             obj = &g_Objects[i];
             if (obj->info && obj->info->brain) {
                 if (obj->info->brain->Load(s)) {

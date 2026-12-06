@@ -303,10 +303,16 @@ void DrawSun(void)
     }
 }
 
+// Not defined: a dead use that only the back end removes.
+void SunTrace(int x, int y, int z);
+
 // 0x50edd0: where the line from the eye to the sun meets the water, depth
 // under it.
-// near: retail computes the three ends before the test and subtracts the
-// eye again; our compilers fold (d << 11) + eye - eye.
+// near: the dead use of x, y and z (SunTrace) keeps retail's three ends
+// and the subtraction of the eye. Left: retail keeps the three results in
+// ebx, edi and esi and stores them after the last ftol; ours stores each
+// at once. Tried: += on eye, the result + eye, a dead use before the
+// stores, a VECTOR copy (all worse).
 int SunOnWater(int depth, VECTOR *out)
 {
     VECTOR d, eye;
@@ -318,15 +324,20 @@ int SunOnWater(int depth, VECTOR *out)
     x = (d.x << 11) + eye.x;
     y = (d.y << 11) + eye.y;
     z = (d.z << 11) + eye.z;
+    { int t = 0; if (t) SunTrace(x, y, z); }
     h = g_Sky.water * 2 - g_EyePos.z - depth;
-    if (h >= g_Sky.water)
-        return 0;
-    dz = (float)(z - h);
-    f = (g_Sky.water - h) / dz;
-    out->x = eye.x + (int)((x - eye.x) * f);
-    out->y = eye.y + (int)((y - eye.y) * f);
-    out->z = h + (int)(dz * f);
-    return 1;
+    if (h < g_Sky.water) {
+        dz = (float)(z - h);
+        f = (g_Sky.water - h) / dz;
+        x = eye.x + (int)((x - eye.x) * f);
+        y = eye.y + (int)((y - eye.y) * f);
+        z = h + (int)(dz * f);
+        out->x = x;
+        out->y = y;
+        out->z = z;
+        return 1;
+    }
+    return 0;
 }
 
 // 0x50ee90 (near: as DrawSun): the glare of the reflection of the sun on

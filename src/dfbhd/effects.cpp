@@ -714,7 +714,8 @@ void DrawBfst(GMODEL *model, int unused, OBJECT *obj)
 // Retail bug: for a carried object with OBJDEF flag 0x2000 the place of
 // the carried model is not set (the stack slot).
 // near: registers (retail copies the definition of the carried object to
-// another register).
+// another register). Tried (no change): def assigned in the test, no def
+// local, a local for the holder.
 void DrawOrg(GMODEL *model, int unused, OBJECT *obj, int lod)
 {
     GMODEL *gm;

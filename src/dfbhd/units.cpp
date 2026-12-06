@@ -755,6 +755,11 @@ extern int g_9ed5e8;                                         // 0x9ed5e8
 
 // 0x4b1690: the player pl changes to the state s (-1..9); it adds the
 // time in the last state.
+// near: retail uses direct jump tables (state 0..9, s -1..9) and ends the
+// second switch with two nops (the default at the first, the end of the
+// switch at the second); ours uses a byte index table for the first
+// switch and drops the empty cases of the second. Tried: default: break;
+// no case 1, 2 in the first switch; no empty cases in the second.
 void SetPlayerState(SVRPLAYER *pl, int s)
 {
     if (!pl || s < -1 || s > 9 || s == pl->state)

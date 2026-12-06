@@ -6902,23 +6902,24 @@ void PlayerInit(OBJECT *obj, int event, int arg)
 #pragma auto_inline(off)
 // 0x481090: one step of the animation of obj (OBJECT+0x27c) that moves it
 // up and down; it stays on what is under it.
-// near: our compiler joins the first add and the sub of pos.z (retail
-// stores the add, then subtracts in memory).
+// The pointer z keeps retail's store of the add and the sub in memory
+// (with obj->pos.z VC6 joins them).
 void AnimMove(OBJECT *obj)
 {
     int h;
     int step[5];
+    int *z = &obj->pos.z;
 
     if (obj->info && FIELD(obj, 0x27c, int)) {
         AnimStep(step, FIELD(obj, 0x27c, int), obj);
-        obj->pos.z += step[2];
+        *z += step[2];
         FIELD(obj, 0x217, char) = 0;
-        obj->pos.z -= step[3];
+        *z -= step[3];
         h = MoveSoldier(obj, step[3], step[4]);
-        obj->pos.z += step[3];
+        *z += step[3];
         FIELD(obj, 0x217, char) = 0;
         if (h < 0x10000)
-            obj->pos.z -= h;
+            *z -= h;
     }
 }
 #pragma auto_inline(on)
