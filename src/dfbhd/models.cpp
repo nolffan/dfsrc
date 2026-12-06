@@ -168,19 +168,24 @@ void ClearWeatherModels(void)
     g_Upl = 0;
 }
 
-// 0x50e7f0 (near: the schedule of the stores of pos.y and of the
-// normal): the splashes at random places around the eye, their sizes,
+// 0x50e7f0 (near, the same size: retail loads normal.y before it stores
+// the z argument of WeatherDot3; ours after. Tried: volatile stores or
+// reads of each of x, y, z, the store of normal.z in the argument, a
+// VECTOR pointer to the normal (another bias of the loop pointer)): the
+// splashes at random places around the eye, their sizes,
 // their values and their normals.
 void InitWeather(void)
 {
     SPLASH *s;
     int y, d;
     int len, inv;
+    int i;
 
-    for (s = g_Splashes; s < &g_Splashes[256]; s++) {
+    for (i = 0; i < 256; i++) {
+        s = &g_Splashes[i];
         s->pos.x = (WeatherRand() - 0x8000) << 9;
         y = (WeatherRand() - 0x8000) << 9;
-        s->pos.y = y;
+        *(volatile int *)&s->pos.y = y;
         d = (abs(s->pos.x) + abs(y)) >> 3;
         s->pos.z = ((WeatherRand() + 0x20000) << 6) - d;
         s->scale = (WeatherRand() & 0x3ff) + 0x3000;
@@ -190,14 +195,14 @@ void InitWeather(void)
         d = 0xff - s->mask;
         if (s->base > d)
             s->base = d;
-        s->normal.x = s->pos.x >> 8;
-        s->normal.y = s->pos.y >> 8;
+        *(volatile int *)&s->normal.x = s->pos.x >> 8;
+        *(volatile int *)&s->normal.y = s->pos.y >> 8;
         s->normal.z = s->pos.z >> 8;
-        len = WeatherSqrt(WeatherDot3(s->normal.x, s->normal.y, s->normal.z)) << 8;
+        len = WeatherSqrt(WeatherDot3(*(volatile int *)&s->normal.x, *(volatile int *)&s->normal.y, s->normal.z)) << 8;
         if (len) {
             inv = FixedDiv(0x10000, len);
             s->normal.x = FixedMul(s->normal.x, inv);
-            s->normal.y = FixedMul(s->normal.y, inv);
+            *(volatile int *)&s->normal.y = FixedMul(s->normal.y, inv);
             s->normal.z = FixedMul(s->normal.z, inv);
         }
     }

@@ -1784,14 +1784,15 @@ void HudTrace(int v);
 // keeps the alpha maximum in esi; ours keeps icon in esi and reads tex
 // by displacement. A dead use of 255 - b (HudTrace) keeps retail's order
 // of the alpha (VC6 reassociates 255 - b + avg without it); the fields of
-// tex are read into locals before the test, as retail does.
+// tex are read into locals before the test, as retail does. The sum in
+// a new local b gives retail's eax. Tried for tex: a dead use of tex.
 void DrawWeaponIcon(void)
 {
     HUDICON *icon;
     HUDTEX *tex;
     GMaterial *mat;
     int w, h;
-    int t, a;
+    int t, a, b;
 
     if (!g_IconFade)
         return;
@@ -1809,15 +1810,15 @@ void DrawWeaponIcon(void)
         t = 1;
     a = 255 - ((((t << 16) / g_IconFade - 1) >> 8) & 0xff);
     { int hudtrace = 0; if (hudtrace) HudTrace(a); }
-    a = (g_IconAlphaMin + g_IconAlphaMax) / 2 + a;
-    if (a > g_IconAlphaMax)
-        a = g_IconAlphaMax;
+    b = (g_IconAlphaMin + g_IconAlphaMax) / 2 + a;
+    if (b > g_IconAlphaMax)
+        b = g_IconAlphaMax;
     tex = &icon->tex;
     mat = tex->mat;
     w = tex->width;
     h = tex->height;
     if (mat)
-        DrawHudQuad(g_IconX, g_IconY, w, h, w, h, mat, (a << 24) | 0xffffff);
+        DrawHudQuad(g_IconX, g_IconY, w, h, w, h, mat, (b << 24) | 0xffffff);
 }
 
 // 0x50a990

@@ -1242,6 +1242,12 @@ extern GAMESTATS g_Stats;                                    // 0x9eaa30
 // takes `used` with xor edx,edx; mov dl,ch.
 // 0x416eb0: a rating of the mission from the statistics, scaled by the
 // part of the save games that were used.
+// near: retail loads n[7] with fild and adds it with faddp; ours uses
+// fiadd. The form `total = (float)g_Stats.n[7]; total = (float)(n[9] +
+// n[21]) + total;` is identical, but then the linked check finds that
+// srvgame.cpp ObjectKilled (0x4a5e60) names g_Stats fields 0x30 bytes
+// too high (retail: 0x9eaa48..0x9eaa74), and it is no longer identical.
+// Use that form when srvgame.cpp is corrected.
 extern "C" int MissionRating(void)
 {
     float total = (float)(g_Stats.n[9] + g_Stats.n[21]) + (float)g_Stats.n[7];
@@ -1262,6 +1268,6 @@ extern "C" int MissionRating(void)
         max = 1;
     else if (max > 9)
         max = 9;
-    used = g_SaveCount.used;
+    used = ((unsigned char *)&g_SaveCount)[1];
     return (int)((float)used / max * total);
 }

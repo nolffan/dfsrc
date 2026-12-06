@@ -1804,6 +1804,7 @@ C	dfbhd.exe	004c5f90	128	tokfile.obj:_SetExtension	-	6c3a4f1f94e96316c8446b661aa
 C	dfbhd.exe	004c6010	51	tokfile.obj:_Crc32	37+4	de2bff04032cc1f2bc5957ad88a6473a7f96cc3a083023efa51ad894672b11e3
 C	dfbhd.exe	004c6050	51	tokfile.obj:_Crc32More	37+4	eaaa14415fb29f9eb5b988a48e67813d23a7cd67e3a27f774d3d30d3d3893195
 C	dfbhd.exe	004c6090	415	tokfile.obj:_HexValue	151+4,158+4,292+68	5e241046bbe843b0a5e43441635a58400a1994d5b1ffefd7015030a568783993
+C	dfbhd.exe	004c64e0	315	tokfile.obj:_Tokenize	8+4,20+4,25+4,30+4,35+4,102+4,109+4,115+4,132+4,150+4,159+4,256+4,263+4,269+4,277+4,302+4	51399902c013f7349cf9b3463e977b435b809c8579a2ead1a3f511c95de64961
 C	dfbhd.exe	004c6dc0	89	sysinfo.obj:_Decode	-	1bd863bc3c41ed19371d251d79501d5db32c8d220ceedcc7a0aeb51dd4e8a6db
 C	dfbhd.exe	004c6f20	99	sysinfo.obj:_UpdateMemoryStatus	32+4,41+4,49+4,55+4,62+4,71+4,78+4,84+4,91+4	f96d49fee5dd01a02f3a0feb3b4c27ae69b2babfbb6f92ffe5417a97bdecc622
 C	dfbhd.exe	004c6f90	12	sysinfo.obj:_PageFileUsed	1+4,7+4	02718876ed2573c982d7074d515da0d83123069f1ace2da4d558a16db8006a93
@@ -2534,6 +2535,7 @@ C	dfbhd.exe	00514d70	574	gpm.obj:?ReadMesh@CModel@@QAEPAUGPMMESH@@XZ	14+4,27+4,4
 C	dfbhd.exe	00515e30	531	gpm.obj:?GetIndices@CModel@@QAEXPAGPAH@Z	-	2bac382309889d32a920161ca23ccd515045e1b203d10aa0c437ec3011a5b392
 C	dfbhd.exe	005163f0	192	gpm.obj:?SurfFlags@CModel@@QAEIPAUGPMSURFDESC@@@Z	-	8f3b3cda10db05633c524f13c297a4e57a270a1b6987abd410fe90ac40ab1021
 C	dfbhd.exe	00517c60	183	gpm.obj:_MakeStageDesc	-	869a386c0b8e541a91c0c25ed111a3f005c3127a6dde5b30e7bf3991b573bc89
+C	dfbhd.exe	00517d20	859	gpm.obj:_RestoreModelShaders	11+4,40+4,66+4,107+4,114+4,119+4,145+4,151+4,183+4,222+4,229+4,234+4,260+4,266+4,298+4,337+4,344+4,349+4,375+4,461+4,500+4,507+4,512+4,538+4,624+4,663+4,670+4,675+4,701+4,787+4,798+4,836+4,845+4,850+4	54cc545753d5cea4aeba4d93ee818d4a3261961b95239aee36db9ca2a488c1e5
 C	dfbhd.exe	00518080	15	gpm.obj:_FreeModelBuffers	1+4,6+4,11+4	25334f69981649277d85bf85fac4059aaf3f0366535ceb2ab38bc77e60aad4bd
 C	dfbhd.exe	00518630	13	gpm.obj:_SetMapHeader	7+4	853614f932b92aabfabcaf30e3e552135a7bbe6d37eee2bd04b87b7e40630daa
 C	dfbhd.exe	00518640	24	gpm.obj:_SetLoadFlags	12+4,18+4	4540f1c86f2b2d05aff3ced07ee3113abb4da999213d1850342bc773603fd228
@@ -2932,6 +2934,7 @@ C	dfbhd.exe	00548bf0	81	tiles.obj:?_Dec@const_iterator@?$_Tree@V?$basic_string@D
 C	dfbhd.exe	00548c50	510	tiles.obj:?use_facet@std@@YAABV?$ctype@D@1@ABVlocale@1@PBV21@_N@Z	6+4,12+4,20+4,34+4,47+4,53+4,63+4,70+4,76+4,84+4,97+4,123+4,137+4,152+4,184+4,189+4,194+4,206+4,218+4,227+4,257+4,272+4,278+4,283+4,297+4,309+4,323+4,334+4,349+4,364+4,377+4,382+4,402+4,407+4,412+4,426+4,432+4,447+4,462+4,480+4,485+4,490+4,501+4,506+4	dfa291716edb083780a60a6484fe2d3e4bb10a27628a0758fbd3fafdcdc926bf
 C	dfbhd.exe	00548e50	350	tiles.obj:?fill@std@@YAXPAUPDEFVALUE@@0ABU2@@Z	28+4,56+4,63+4,96+4,114+4,126+4,133+4,160+4,198+4,225+4,255+4,274+4	8e08f85090e8fc76d6913ba5ddfc2fb6a096c654fb2128e924030f1890aa3d52
 C	dfbhd.exe	00548fb0	360	tiles.obj:?copy_backward@std@@YAPAUPDEFVALUE@@PAU2@00@Z	26+4,63+4,70+4,103+4,121+4,133+4,140+4,167+4,206+4,233+4,263+4,282+4	41e83a7c754666ee08b65915b2e22b6aa858a17f13076fcb737533e79060462c
+C	dfbhd.exe	00549120	357	tiles.obj:?_Construct@std@@YAXPAUPDEFVALUE@@ABU2@@Z	6+4,12+4,20+4,71+4,102+4,109+4,142+4,160+4,172+4,179+4,204+4,219+4,234+4,264+4,283+4,349+4	90b223c393f2401d9c5ab04f22736d323fd332f574740d1700915aaee17c79a2
 C	dfbhd.exe	00549290	13	tiles.obj:?_Destroy@std@@YAXPAUPDEFVALUE@@@Z	7+4	335eabc521ee75e310b387b9a3c8f286b54701b327955b0befef345664a706f6
 C	dfbhd.exe	005492a0	292	tiles.obj:?_Construct@std@@YAXPAUPDEFGROUP@@ABU2@@Z	6+4,12+4,20+4,87+4,108+4,125+4,172+4,177+4,208+4,230+4,244+4,271+4,284+4	2109cf38e07f687e0560550001e353e42a2913a2dacbc540fba07ce369fa3a57
 C	dfbhd.exe	005493d0	232	tiles.obj:?_Copy@?$_Tree@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@U?$pair@$$CBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UPDEFSECTION@@@2@U_Kfn@?$map@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@UPDEFSECTION@@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@UPDEFSECTION@@@2@@2@U?$less@V?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@2@V?$allocator@UPDEFSECTION@@@2@@std@@IAEXABV12@@Z	13+4,45+4,82+4,98+4,107+4,151+4,186+4	79ef54fa43111ebdaca358d3ee29aefc32dc850f9ea5af9e9c6448f9a0ec321b
@@ -3886,6 +3889,7 @@ C	dfbhd.exe	005b8960	103	gobject.obj:?GObject_Report@@YAXXZ	11+4,24+4,36+4,41+4,
 C	dfbhd.exe	005b89d0	96	gobject.obj:?GObject_TypeName@@YAPBDH@Z	13+4,18+4,24+4,30+4,36+4,42+4,48+4,54+4,60+4,68+28	09af519283bcd94ca131c59fd3c92fe5261b1f4434e3a7d0fbd26790b79bac99
 C	dfbhd.exe	005b8a30	547	gobject.obj:?Ghw_FormatName@@YAPBDW4_D3DFORMAT@@@Z	37+4,44+4,49+4,55+4,61+4,67+4,73+4,79+4,85+4,91+4,97+4,103+4,109+4,115+4,121+4,127+4,133+4,139+4,145+4,151+4,157+4,163+4,169+4,175+4,181+4,187+4,193+4,199+4,205+4,211+4,217+4,223+4,229+4,235+4,241+4,277+4,283+4,289+4,295+4,315+4,321+4,327+4,332+132	c5780df6c65ebf67ad6c5304d5222a9b8c9acecac0529b5fb95284335bf13437
 C	dfbhd.exe	005b8c60	100	gobject.obj:?Ghw_DepthModeName@@YAPBDH@Z	14+4,21+4,26+4,32+4,38+4,44+4,52+16	3a5d5f9543a836fe990de66d5f3daf01c8f3a224f6a9510f380478b2fbd31dd6
+C	dfbhd.exe	005b8cd0	133	gateapi.obj:_gate_ReadLine	-	95f70116ebb6d37453b7233649a7165d5e5b38bcfa8a2d9fd419eddcfe753111
 C	dfbhd.exe	005b8d60	219	gateapi.obj:_gate_Tokenize	72+4,86+4,97+4	4941dc70fe580bafec64e748cb06cec7ff32fdeb67945836bb6b2117575f067f
 C	dfbhd.exe	005b8e40	91	gateapi.obj:_gate_StrEqual	35+4,46+4	03a0c10901a1e22cfba635d5f2d6658acd358d2ca195c543dfcd439a579aa12e
 C	dfbhd.exe	005b8ea0	60	gateapi.obj:_gate_CharConst	-	0a6333b5cbcd089ccc2e568d4e7d9038e3d2ab81349fe99a9f85b32ed0bfa327

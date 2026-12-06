@@ -264,6 +264,10 @@ int PLAYERSTATS::Get(int what, int def)
 // 26 with the next case (retail keeps them).
 // 0x4bf5c0: counts an event (1..27) of the player; -1 for an unknown
 // event.
+// near (576 of 576 bytes): case 25 compares with cmp %edx,%eax, retail
+// cmp %eax,%edx. stat[26] != old gives retail's operands, but then VC6
+// joins the tail of case 25 to the tail of case 26 (16 bytes less).
+// Tried: == with break, a sum local, an else break, a dead ScoreTrace.
 int PLAYERSTATS::Event(int event, int value)
 {
     int old;
@@ -365,25 +369,29 @@ int PLAYERSTATS::Event(int event, int value)
     case 25:
         old = stat[26];
         stat[26] += value;
-        if (stat[26] == old)
+        if (old != stat[26]) {
+            dirty = 1;
             return 0;
-        dirty = 1;
-        return 0;
+        }
+        break;
     case 26:
         old = stat[27];
         stat[27] += value;
         if (stat[27] < 0)
             stat[27] = 0;
-        if (stat[27] == old)
+        if (stat[27] != old) {
+            dirty = 1;
             return 0;
-        dirty = 1;
-        return 0;
+        }
+        break;
     case 27:
         stat[28]++;
         dirty = 1;
-        return 0;
+        break;
+    default:
+        return -1;
     }
-    return -1;
+    return 0;
 }
 
 // 0x4bf870: adds a field to a line of the score file (at most 24).
@@ -1507,7 +1515,10 @@ int ScoreValue(int unused, int i)
 // records): the name, the mission, the time, the values of the game type
 // and the scores of the sides. The loop over the players of the server
 // has no effect (a local that is not used).
-// near: registers and the order of the loads (572 against 560 bytes).
+// near (560 of 560 bytes): the dead loop: retail reads the byte through
+// a pointer 1 byte after it (lea 0x68c5; mov -1(%eax)). Tried: a
+// structure of 0xaf33c bytes, *p++ with a step. The value v read first in
+// the cases gives retail's shared store of pairs[0].value.
 void CSCORE::Make(void)
 {
     volatile char used2;
@@ -1538,15 +1549,17 @@ void CSCORE::Make(void)
     switch (g_GameType) {
     case 0:
     case 1:
+        v = g_9f21ac;
         count = 1;
         pairs[0].team = 1;
-        pairs[0].value = g_9f21ac;
+        pairs[0].value = v;
         break;
     case 3:
     case 4:
+        v = g_9f21b8;
         count = 1;
         pairs[0].team = 2;
-        pairs[0].value = g_9f21b8;
+        pairs[0].value = v;
         break;
     case 5:
     case 6:
@@ -1559,9 +1572,10 @@ void CSCORE::Make(void)
         break;
     case 8:
     case 9:
+        v = g_9f21ac;
         count = 1;
         pairs[0].team = 5;
-        pairs[0].value = g_9f21ac;
+        pairs[0].value = v;
         break;
     }
     if (g_Multiplayer) {

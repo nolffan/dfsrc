@@ -43,10 +43,8 @@ int g_GateOptions[11];                  /* 0xf664e0 */
 
 #define GATE_ERR(e) { e, #e }
 
-/* 0x5b8cd0 (near: retail saves ebx, esi and edi before the first test;
- * registers; the copy loop is not rotated: it jumps back to the test of
- * size. p = s before the test of *s saves the three registers first, but a
- * for (;;) with breaks and a goto loop are rotated as the while is):
+/* 0x5b8cd0: the loop is while (1) with the test of size as the first
+ * break (retail does not rotate it):
  * copies the first line of s (at most size - 1 characters) to
  * line; *next is the start of the next line. The length, or -1. */
 int gate_ReadLine(char *s, char **next, char *line, int size)
@@ -60,14 +58,18 @@ int gate_ReadLine(char *s, char **next, char *line, int size)
         return -1;
     if (size < 1)
         return -1;
+    p = s;
     if (!*s) {
         if (next)
             *next = s;
         return -1;
     }
-    p = s;
     n = 0;
-    while (size > 1 && *p && *p != '\n') {
+    while (1) {
+        if (size <= 1)
+            break;
+        if (!*p || *p == '\n')
+            break;
         if (*p == '\r') {
             if (p[1] == '\n')
                 n++;
@@ -1067,8 +1069,12 @@ void gate_Cleanup(void)
     }
 }
 
-/* 0x5ba2f0 (near: retail keeps 0 in ebp and the options search and
- * user in memory): a new UDP socket (not blocking). opts is a list of pairs
+/* 0x5ba2f0 (near: retail reads the value of an option with a pointer
+ * that is 4 bytes after the option (add $4 before the loop, add $8 in
+ * it); opts[1] gives retail's registers (0 in ebp, search and user in
+ * memory), but 0x4(%eax). switch (*opts++) with *opts gives the add, but
+ * user in ebp; a for loop with opts++ and *opts++ in each case are
+ * worse): a new UDP socket (not blocking). opts is a list of pairs
  * (option, value) that ends with 0: GATEOPT_PORT, GATEOPT_SNDBUF,
  * GATEOPT_RCVBUF, GATEOPT_BROADCAST, GATEOPT_SEARCH (from the port & 0xfff,
  * try each 0x1000th port), GATEOPT_USER. */
@@ -1096,29 +1102,29 @@ GATESOCK *gate_SockOpen(int *opts)
     user = 0;
     if (opts) {
         while (*opts) {
-            switch (*opts++) {
+            switch (*opts) {
             case GATEOPT_PORT:
-                port = *opts;
+                port = opts[1];
                 break;
             case GATEOPT_SNDBUF:
-                sndbuf = *opts;
+                sndbuf = opts[1];
                 break;
             case GATEOPT_RCVBUF:
-                rcvbuf = *opts;
+                rcvbuf = opts[1];
                 break;
             case GATEOPT_BROADCAST:
-                broadcast = *opts;
+                broadcast = opts[1];
                 break;
             case GATEOPT_SEARCH:
-                search = *opts;
+                search = opts[1];
                 break;
             case GATEOPT_USER:
-                user = *opts;
+                user = opts[1];
                 break;
             default:
                 return 0;
             }
-            opts++;
+            opts += 2;
         }
     }
     s = socket(AF_INET, SOCK_DGRAM, 0);

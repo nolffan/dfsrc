@@ -23,6 +23,8 @@ struct PDEFVALUE {
     float f;                                    // +0x18
 
     PDEFVALUE(std::string s);                                   // 0x543fc0
+    // inline in std::_Construct (0x549120)
+    PDEFVALUE(const PDEFVALUE &v) { text = v.text; i = v.i; unknown14 = v.unknown14; f = v.f; }
 };
 
 // A section of a group (0x20 bytes): "name = value, value, ... \"text\"".

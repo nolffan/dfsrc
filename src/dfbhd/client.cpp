@@ -540,7 +540,10 @@ inline void MoveText(char *d, char *s)
 // 0x426020: removes the bell codes (7 and two hexadecimal digits) from
 // the text and plays their sounds. 1: a code was found. The search goes
 // on after the removed code, thus it skips the next three letters.
-// near: registers of the copy loop and of the constant 1.
+// near: registers of the copy loops: retail keeps the destination pointer in edx
+// and s - d in eax (ours: the reverse). Tried: a pointer loop (*d++ =
+// *s++, worse), *(d + i), a copy of d in a local, the loop in place of the
+// inline function, the parameters of MoveText in the other order.
 int PlayBells(char *text)
 {
     int found = 0;
@@ -577,18 +580,13 @@ int PlayBells(char *text)
                 code = code * 16 + *s - 'a' + 10;
             s++;
             MoveText(text, s);
-            if (code == 0) {
+            if (code == 0)
                 PlayMenuSound(g_Bell0);
-                found = 1;
-            } else if (code == 1) {
+            else if (code == 1)
                 PlayMenuSound(g_Bell1);
-                found = 1;
-            } else if (code == 2) {
+            else if (code == 2)
                 PlayMenuSound(g_Bell1);
-                found = 1;
-            } else {
-                found = 1;
-            }
+            found = 1;
         } else {
             s++;
         }

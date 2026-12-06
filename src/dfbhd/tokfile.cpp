@@ -449,22 +449,22 @@ TOKENS Tokenize(char *line)
             for (i = 0; i < n; i++)
                 g_TokenLine[i] = line[i];
             g_TokenLine[i] = 0;
-            quote = 0;
             start = 1;
+            quote = 0;
             for (i = 0; i < n; i++) {
                 p = &g_TokenLine[i];
-                if (*p == '/' && !quote && p[1] == *p)
+                if (g_TokenLine[i] == '/' && !quote && g_TokenLine[i + 1] == g_TokenLine[i])
                     break;
-                if (*p == ';' && !quote)
+                if (g_TokenLine[i] == ';' && !quote)
                     break;
-                if ((*p == ' ' || *p == ',' || *p == '\t') && !quote) {
+                if ((g_TokenLine[i] == ' ' || g_TokenLine[i] == ',' || g_TokenLine[i] == '\t') && !quote) {
                     *p = 0;
                     start = 1;
-                } else if (*p == '"' && !quote) {
+                } else if (g_TokenLine[i] == '"' && !quote) {
                     quote = 1;
                     start = quote;
                     *p = 0;
-                } else if (*p == '"' && quote) {
+                } else if (g_TokenLine[i] == '"') {
                     quote = 0;
                     start = 1;
                     *p = 0;
