@@ -2445,20 +2445,12 @@ void SetSlotAmmo(int slot, OBJECT *obj, int n)
     g_PlayerState.slotammo[slot] = n;
 }
 
-#pragma auto_inline(off)
-// 0x4cd480: the rounds of the class cls that obj has (the class 1,
-// CLASS_MANA, is OBJECT+0xe4).
-// near: retail pushes esi after the test of obj (shrink-wrapping).
-// Tried: "if (obj) { ... } return 0;", a result local for the first two
-// returns (the RayHitObject form, also with the first test in it).
-int AmmoCount(int cls, OBJECT *obj)
+// The rounds of the class cls that obj (not 0) has. AmmoCount has it
+// inline: this gives retail's push of esi after the test of obj.
+inline int ObjAmmoCount(int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
 
-    if (g_DebugFlags & 0x100)
-        return g_MaxAmmo[cls];
-    if (!obj)
-        return 0;
     if (cls == 1) {
         if (obj->attach)
             return OBJMANA(obj->attached);
@@ -2474,6 +2466,18 @@ int AmmoCount(int cls, OBJECT *obj)
             return p->ammo[cls];
     }
     return g_PlayerState.ammo[cls];
+}
+
+#pragma auto_inline(off)
+// 0x4cd480: the rounds of the class cls that obj has (the class 1,
+// CLASS_MANA, is OBJECT+0xe4).
+int AmmoCount(int cls, OBJECT *obj)
+{
+    if (g_DebugFlags & 0x100)
+        return g_MaxAmmo[cls];
+    if (!obj)
+        return 0;
+    return ObjAmmoCount(cls, obj);
 }
 
 #pragma auto_inline(on)
@@ -2504,8 +2508,10 @@ void UseRound(WEAPON *w, OBJECT *obj)
 {
     PLAYERAMMO *p;
     int *n;
+    int slot;
 
-    if (w->def->ammoslot) {
+    slot = w->def->ammoslot;
+    if (slot) {
         if (obj->attach) {
             VehicleUseAmmo(w->def->ammoper, obj->attached, w->def->ammoclass);
             return;
@@ -2514,13 +2520,15 @@ void UseRound(WEAPON *w, OBJECT *obj)
             p = FindPlayer(obj);
             if (p) {
                 n = &p->slots[w->def->ammoslot];
-                if (*n)
-                    (*n)--;
+                slot = *n;
+                if (slot)
+                    *n = slot - 1;
                 return;
             }
+            slot = w->def->ammoslot;
         }
-        if (g_PlayerState.slotammo[w->def->ammoslot])
-            g_PlayerState.slotammo[w->def->ammoslot]--;
+        if (g_PlayerState.slotammo[slot])
+            g_PlayerState.slotammo[slot]--;
     } else if (w->rounds)
         w->rounds--;
 }
@@ -2596,25 +2604,26 @@ int AddAmmo(int n, int cls, OBJECT *obj)
                 p->ammo[cls] = g_MaxAmmo[cls];
             return p->ammo[cls];
         }
+        g_PlayerState.ammo[cls] += n;
         a = &g_PlayerState.ammo[cls];
-        *a += n;
-        if (*a > g_MaxAmmo[cls])
-            *a = g_MaxAmmo[cls];
+        cls = g_MaxAmmo[cls];
+        if (*a > cls)
+            *a = cls;
         return *a;
     }
+    g_PlayerState.ammo[cls] += n;
     a = &g_PlayerState.ammo[cls];
-    *a += n;
-    if (*a > g_MaxAmmo[cls])
-        *a = g_MaxAmmo[cls];
+    cls = g_MaxAmmo[cls];
+    if (*a > cls)
+        *a = cls;
     return *a;
 }
 
 // 0x4cd7e0: sets the rounds of the class cls of obj to n, to the maximum.
-// near: retail keeps &g_PlayerState.ammo[cls] in eax (lea) and loads the
-// maximum before the store of n (it compares n, not *a); ours addresses
-// the global at each use. Tried: "if (n > max)", an inline function
-// SetClamped(int *a, int n, int max) (VC6 folds the address in both).
-// AddAmmo (0x4cd6e0) has the same difference.
+// The count of the local player is written through the array, then through
+// a pointer to the same element, and the maximum goes into cls: this gives
+// retail's lea of the element and the maximum in the register of cls.
+// AddAmmo (0x4cd6e0) has the same form.
 int SetAmmo(int n, int cls, OBJECT *obj)
 {
     PLAYERAMMO *p;
@@ -2641,16 +2650,18 @@ int SetAmmo(int n, int cls, OBJECT *obj)
                 p->ammo[cls] = g_MaxAmmo[cls];
             return p->ammo[cls];
         }
+        g_PlayerState.ammo[cls] = n;
         a = &g_PlayerState.ammo[cls];
-        *a = n;
-        if (*a > g_MaxAmmo[cls])
-            *a = g_MaxAmmo[cls];
+        cls = g_MaxAmmo[cls];
+        if (n > cls)
+            *a = cls;
         return *a;
     }
+    g_PlayerState.ammo[cls] = n;
     a = &g_PlayerState.ammo[cls];
-    *a = n;
-    if (*a > g_MaxAmmo[cls])
-        *a = g_MaxAmmo[cls];
+    cls = g_MaxAmmo[cls];
+    if (n > cls)
+        *a = cls;
     return *a;
 }
 
