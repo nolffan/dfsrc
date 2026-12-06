@@ -370,19 +370,22 @@ struct LODQUARTER {
 
 // 0x539100: the vertices of the tile key (x | y << 16; bit 31: flat, without
 // heights).
-// near: retail computes x and y after the first division (the schedule of
-// the start).
+// near (851 of 851 bytes): the schedule in the loop (retail loads bit
+// before pos in the first Read, and compares flat after the last store).
+// Tried: the index of g_LodParam in the other order, bx before ay, the
+// bit in a local in Read (worse).
 void LodStorageStream::FillVerts(int key, void *verts)
 {
-    int flat = key & 0x80000000;
     int x = key & 0xfff;
     int y = (unsigned int)key >> 16 & 0xfff;
+    int flat = key & 0x80000000;
     int i = x / tile * (g_LodSize / tile) + y / tile;
     LODQUARTER *q;
     LODVERTEX *v = (LODVERTEX *)verts;
     int n, bits;
     int masky, offy, maskx, offx;
     int a, b;
+    int ay, bx;
     int off;
     int j;
 
@@ -429,12 +432,14 @@ void LodStorageStream::FillVerts(int key, void *verts)
         b = g_TerrainBits.Read();
         v->x = (float)((x & 0x1ff) + b);
         v->y = (float)((y & 0x1ff) + a);
-        v->z = (float)g_LodParam[((b + x & maskx) + offx) * g_LodSize + (a + y & masky) + offy] * (1.0f / 256.0f);
+        ay = a + y;
+        bx = b + x;
+        v->z = (float)g_LodParam[((bx & maskx) + offx) * g_LodSize + (ay & masky) + offy] * (1.0f / 256.0f);
         v->color = 0xffffffff;
         v->u = 1.0f / tile * a;
         v->v = 1.0f / tile * b;
-        v->u2 = (a + y) * g_TerrainScale;
-        v->v2 = (b + x) * g_TerrainScale;
+        v->u2 = ay * g_TerrainScale;
+        v->v2 = bx * g_TerrainScale;
         if (flat) {
             v->z = 0;
             v->u = 0;
@@ -464,7 +469,8 @@ void LodStorageStream::Select(int key)
 // 0x5395b0: the heights of the selected tile: count values, in runs of
 // at most g_LodE6d900, each run a width of bits and a base.
 // near: retail loads the byte position again at the top of the inner loop
-// (here after the store of a height).
+// (here after the store of a height). Tried: Read() + lo, the value of Read
+// in a local of the loop (no change).
 void LodStorageStream::ReadHeights(short *out, int *count, int *base, int *flag)
 {
     int n, b, f;

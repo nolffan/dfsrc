@@ -52,7 +52,9 @@ void que_Free(QUE *q)
 }
 
 // 0x5c19e0 (near: register allocation; retail keeps 0 in ebp only until
-// the entry is found). Adds a copy of data. With limit 1, a queue of 0x800 or more
+// the entry is found, then the copy of e that becomes next. Tried: next = e
+// before the stores and next++ (worse: another function of the file
+// changes too)). Adds a copy of data. With limit 1, a queue of 0x800 or more
 // messages takes no more.
 void que_Add(void *data, int size, QUE *q, int user1, int user2, int limit)
 {

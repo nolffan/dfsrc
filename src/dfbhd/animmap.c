@@ -1063,7 +1063,9 @@ typedef struct BONEMODEL {
 
 /* near: the sums of the position: retail adds v, pos, then t (v kept on
  * the FPU stack); ours adds t, pos, then v (all the forms of the sum give
- * this order). */
+ * this order). Also tried: v as three scalars (all three stay on the
+ * FPU stack), only v[0] as a scalar (another function of the file
+ * changes). */
 /* 0x413a40: the matrices of the parts of model from the bones of the anim
  * object obj: the matrix of each bone, then each part turned about its
  * pivot and moved by the bone of its parent. Returns the number of

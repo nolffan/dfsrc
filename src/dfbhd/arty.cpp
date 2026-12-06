@@ -907,71 +907,73 @@ extern "C" void PlayDialog(DLGSOUND *sound);                 // 0x4bda00 (dbf.cp
 // point OBJECT+0x211 of the carrier, else at the place of the carrier),
 // the limits of its angles (the definition at OBJECT+0x1dc) and the
 // sounds and the recoil of its shots (OBJECT+0x1fe, +0x213).
-// near: registers (retail keeps the carrier in edi and the definition in
-// the place of the argument).
+// near (781 of 783 bytes): the sound block (retail stores s.sound from eax
+// late and leaves al unused, then `decb 0x1fe(%ebx)`; ours stores s.sound
+// first and decrements al). Tried: other orders of the stores of s, s.sound
+// read again from def (a reload), the test and the decrement with other
+// types, a volatile decrement (load, dec, store).
 void EwepPlace(OBJECT *obj)
 {
     char *def;
     OBJECT *carrier;
     USERPOINT *pt;
-    MATRIX *m;
     OBJECT *gunner;
-    int yaw, pitch;
     DLGSOUND s;
+    int snd;
     char c;
 
     def = (char *)OBJFIELD(obj, 0x1dc);
-    carrier = obj->carrier;
-    if (carrier) {
+    if (obj->carrier) {
+        carrier = obj->carrier;
         if (OBJCHAR(obj, 0x211) && carrier->model) {
-            pt = &carrier->model->points[OBJCHAR(obj, 0x211) - 1];
+            pt = &((MODEL * volatile *)&carrier->model)[0]->points[OBJCHAR(obj, 0x211) - 1];
             if (pt) {
                 UpdateObjMatrix(carrier);
                 PartPointMatrix(OBJMATRIX(obj), OBJMATRIX(carrier), obj->carrier, (PARTPOINT *)pt, (GMODELINST *)obj->carrier->model);
-                obj->aim = obj->pos;
-                FIELD(obj, 0x60, VECTOR) = obj->angle;
+                FIELD(obj, 0x54, PLACE) = obj->place;
                 MatrixToPlace(&obj->place, OBJMATRIX(obj));
             }
         } else if (!(carrier->flags & 0x80000)) {
-            m = OBJMATRIX(carrier);
             if (carrier->unknown12c)
-                PlaceMatrixEx(m, &carrier->place, carrier->unknown12c);
+                PlaceMatrixEx(OBJMATRIX(carrier), &carrier->place, carrier->unknown12c);
             else if (carrier->def && carrier->def->unknown184)
-                PlaceMatrixEx(m, &carrier->place, carrier->def->unknown184);
+                PlaceMatrixEx(OBJMATRIX(carrier), &carrier->place, carrier->def->unknown184);
             else
-                PlaceMatrix(m, &carrier->place);
+                PlaceMatrix(OBJMATRIX(carrier), &carrier->place);
             obj->place = carrier->place;
             FIELD(obj, 0x54, PLACE) = FIELD(carrier, 0x54, PLACE);
-            *OBJMATRIX(obj) = *m;
+            *OBJMATRIX(obj) = *OBJMATRIX(carrier);
         }
         obj->flags |= 0x80000;
     }
     gunner = (OBJECT *)obj->unknown134;
     if (gunner && gunner->attached == obj) {
+        int yaw, pitch;
+
         yaw = OBJWORD(obj, 0x204) << 16;
         pitch = OBJWORD(obj, 0x206) << 16;
         if (ClampInt(&yaw, FIELD(def, 0xb4, int), FIELD(def, 0xb8, int))) {
-            OBJWORD(obj, 0x204) = (unsigned int)yaw >> 16;
+            FIELD(obj, 0x204, volatile short) = (unsigned int)yaw >> 16;
             ((OBJECT *)obj->unknown134)->yaw = obj->yaw - yaw;
         }
         if (ClampInt(&pitch, FIELD(def, 0xac, int), FIELD(def, 0xb0, int))) {
-            OBJWORD(obj, 0x206) = (unsigned int)pitch >> 16;
+            FIELD(obj, 0x206, volatile short) = (unsigned int)pitch >> 16;
             ((OBJECT *)obj->unknown134)->pitch = obj->pitch - pitch;
         }
     }
-    if (g_Unknowna0224c && OBJCHAR(obj, 0x1fe) && FIELD(def, 0x1b0, int)) {
-        s.obj = obj;
-        s.sound = FIELD(def, 0x1b0, int);
+    if (g_Unknowna0224c && OBJCHAR(obj, 0x1fe) && (snd = FIELD(def, 0x1b0, int)) != 0) {
         s.pos = &obj->pos;
+        s.count = OBJCHAR(obj, 0x1fe);
+        s.obj = obj;
         s.vel = &obj->vel;
         s.channel = 0;
-        s.count = OBJCHAR(obj, 0x1fe);
+        s.sound = snd;
         s.volume = 0x10000;
         s.unknown1c = -1;
         PlayDialog(&s);
     }
     if (OBJCHAR(obj, 0x1fe)) {
-        OBJCHAR(obj, 0x213) = 60;
+        FIELD(obj, 0x213, volatile char) = 60;
         if (!--OBJCHAR(obj, 0x1fe))
             PlaySoundDelayed(FIELD(def, 0x1b4, int), &obj->pos, obj);
     }
@@ -1018,7 +1020,8 @@ end:
 // 0x4d4480: obj leaves the emplaced weapon veh. The player takes his own
 // weapon again.
 // near: retail saves ebx and edi before the first test (no shrink-wrapping)
-// and keeps w in ebx.
+// and keeps w in ebx. Tried: w set before the test of veh->def, w declared
+// after the tests, one positive guard `if (veh && veh->def) {...}` (worse).
 int EwepLeave(OBJECT *obj, OBJECT *veh)
 {
     WEAPON *w;
