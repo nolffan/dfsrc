@@ -124,7 +124,9 @@ extern "C" VIEWCAM g_Camera;                                 // 0x715930
 
 // 0x4f6860: the models of the objects sorted by their distance (0x40000000:
 // not drawn); the three nearest get the render targets of the shadows.
-// near: the last loop has ecx and edx swapped.
+// near: the last loop has ecx and edx swapped (the pointer to the entries
+// and the slot). A block-scope local for the slot and k++ after the if do
+// not give it.
 void Unknown4f6860(void)
 {
     GRMINST *inst;

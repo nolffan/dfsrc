@@ -31,22 +31,32 @@ extern "C" struct FILESTATE g_File;                          // 0xf65680 (file.c
 #define g_FileSource (*(int *)((char *)&g_File + 0x14))      // 0xf65694, g_File.diskFirst
 }
 
-// The sum of every second byte of a texture (its +0x24).
+// The sum of every second byte of a texture (its +0x24). The count down
+// from (n + 1) / 2 is retail's form of the loop.
 static inline int ByteSum(unsigned char *p, int n)
 {
     int sum = 0;
-    int i;
+    unsigned int k;
 
-    for (i = 0; i < n; i += 2)
-        sum += p[i];
+    if (n > 0) {
+        k = (unsigned int)(n + 1) >> 1;
+        do {
+            sum += *p;
+            p += 2;
+        } while (--k);
+    }
     return sum;
 }
 
 // 0x4f9f30: the texture of the file in the colour c ("%s:%c", c + '1'),
 // from the cache, from a .dds file of the same name, or loaded (.TGA,
 // .MDT or .PCX). Its +0x24 is the sum of every second byte of the data.
-// near: retail counts the sum loops down from (n + 1) / 2 with a pointer;
-// ours keeps the index (also with a pointer, unsigned, a count down).
+// near: the registers after the .dds path (retail loads the address of img
+// for InitImage into ecx, ours into eax, and the three strstr calls all use
+// ecx in retail) and those of the second sum loop. The sum loop with an
+// explicit count down from (n + 1) / 2 and the goto to the shared FreeImage
+// give the retail shape; a separate test of .MDT, err = 1 first and a return
+// in each branch do not give the registers.
 GTexture *LoadTexture(char *name, int c, unsigned flags)
 {
     char key[0x100];
@@ -73,8 +83,7 @@ GTexture *LoadTexture(char *name, int c, unsigned flags)
                 return 0;
             tex = Ghw_LoadTextureFromMemory(key, img.data, img.size, c, flags | 0x80100000);
             tex->m_24 = ByteSum((unsigned char *)img.data, img.size);
-            FreeImage(&img);
-            return tex;
+            goto done;
         }
     }
     InitImage(&img);
@@ -92,6 +101,7 @@ GTexture *LoadTexture(char *name, int c, unsigned flags)
         flags |= 0x100000;
     tex = Ghw_CreateTexture(key, img.data, img.width, img.height, c, flags);
     tex->m_24 = ByteSum((unsigned char *)img.data, img.width * img.height * 4);
+done:
     FreeImage(&img);
     return tex;
 }
@@ -1135,8 +1145,11 @@ void SetViewMatrix(D3DXMATRIX *m, float fov)
     }
 }
 
-// 0x4fbed0: the same with the viewport scaled by sx, sy. near: as
-// SetViewMatrix (and the load of the far plane).
+// 0x4fbed0: the same with the viewport scaled by sx, sy. near: retail
+// loads the far plane after the multiply by sx, ours before it. The form
+// of SetViewMatrix's expression for fovy and sx * width do not give it;
+// note: sx * width here makes SetViewMatrix (before it in the file) not
+// identical.
 void SetViewMatrixAt(D3DXMATRIX *m, float fov, float sx, float sy)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();

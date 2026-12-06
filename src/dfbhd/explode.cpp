@@ -505,7 +505,9 @@ void Call455050(OBJECT *obj)
     GroundVehicleUpdate(obj);
 }
 
-// 0x457390: near: register allocation. The place and the object of the target of a vehicle.
+// 0x457390: near: register allocation (retail keeps ai in eax, ours in
+// edx; early returns, ai in an inner block and a local for the target do not
+// change it). The place and the object of the target of a vehicle.
 void VehicleTarget(OBJECT *obj, int unused, PLACE *place, OBJECT **target)
 {
     VEHAI *ai;
@@ -714,6 +716,8 @@ void VehicleLight(OBJECT *obj)
 }
 
 // 0x457e10: near: retail keeps obj in edi and the pitch in esi (registers).
+// Initialisers in the declarations, an if/else chain and no locals (the
+// same code) do not change it.
 // Turns the pitch of an object to the wanted pitch (at most
 // 0x16c16c0 in a step); it stops there.
 void TurnPitch(OBJECT *obj)
@@ -1038,6 +1042,8 @@ void MoveDeathEffects(OBJECT *obj)
 // The splash where it enters the water uses p, which is never set (a
 // retail bug).
 // near: retail keeps the speed down (motion[2]) in edi from the start.
+// A local for it (read at the start, written back in the else) loads it
+// early, but into ecx, and the other registers change (26 blocks).
 void FallMove(OBJECT *obj, int event, int arg)
 {
     VECTOR p;
@@ -2600,7 +2606,8 @@ void DrawTurretVehicle(char *model, int unused, OBJECT *obj, int lod)
 // 0x455c50: the riders of a vehicle move with it: each takes the place of
 // its seat (and the speed of the vehicle while it lives).
 // near: scheduling (retail loads the rider for its test before the store
-// of z, and reloads ai before obj at the end of the loop).
+// of z, and reloads ai before obj at the end of the loop). A struct copy of
+// the position and the test the other way do not change it.
 void MoveRiders(OBJECT *obj)
 {
     MATRIX m;
@@ -3390,7 +3397,10 @@ extern int g_Replay;                                         // 0x9f2190
 
 // 0x45b600: the death of a bridge: the marks "KZ" in a network game and a
 // shock wave on the water at each user point "DEAD" of its model.
-// near: retail loads the count of the points before the three stores to p.
+// near: retail loads the count of the points before the three stores to p
+// (and puts the jle of the test of the loop after them). The stores in the
+// init of the for keep the order; an early return and a do-while load the
+// count first, but then the jle comes before the stores.
 void DeathBridge(OBJECT *obj, int a, int b)
 {
     PARTICLE p;

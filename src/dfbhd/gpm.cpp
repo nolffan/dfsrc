@@ -623,7 +623,8 @@ void CModel::CountRecords(int *a, int *b)
 }
 
 // 0x511c50 (near: retail stores mat before it loads tex for the second
-// material): makes the vertex and index buffers of the surfaces again (the
+// material; o->surf[j] in place of the surf pointer is 33 bytes longer):
+// makes the vertex and index buffers of the surfaces again (the
 // memory of the vertex buffers in id[1]) and loads the textures and the
 // materials of the surfaces.
 void CModel::Restore()
@@ -3072,8 +3073,10 @@ inline GPMMATERIAL *AddShaderMaterial(GPMMATDESC *d)
 }
 
 // 0x517d20 (near: in the last material VC6 puts the two byte stores
-// before the copy of the stage): the materials of the vertex shaders of
-// the models.
+// before the copy of the stage; in the third material retail loads v08
+// into eax and the shader into ecx, ours the reverse. The order of the
+// stores in the source changes the stores, not the loads): the materials
+// of the vertex shaders of the models.
 void RestoreModelShaders(void)
 {
     GPMMATDESC d;

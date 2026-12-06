@@ -591,6 +591,8 @@ int HeliFireFlare(ACTION *a, WEAPON *w, OBJECT *obj)
 
 // 0x436d80: the aim of a helicopter: its point (+0x1e0) and its target.
 // near: retail loads target into eax and the target of the AI into ecx.
+// A local for the value, a separate test and an early return do not change
+// it.
 VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target)
 {
     if (obj) {
@@ -2592,7 +2594,9 @@ inline int ToggleWings(HELI *h, int keep)
     return 1;
 }
 
-// 0x43b030
+// 0x43b030 (near: retail loads keep after the store of the flags; ours
+// loads it before. An own body, the wing pointer in each arm, the arms in the
+// other order and two returns do not change it.)
 int SetWings(OBJECT *obj, int keep)
 {
     return ToggleWings(HELIOF(obj), keep);
@@ -2748,13 +2752,15 @@ void HeliCrash(OBJECT *obj)
 // 0x43b3c0: stops a helicopter and keeps its place.
 void StopHeli(OBJECT *obj)
 {
+    PLACE *old = (PLACE *)((char *)obj + 0x1f4);
+
     obj->motion[0] = 0;
     obj->motion[1] = 0;
     obj->motion[2] = 0;
     obj->motion[3] = 0;
     obj->motion[4] = 0;
     obj->motion[5] = 0;
-    *(PLACE *)((char *)obj + 0x1f4) = obj->place;
+    *old = obj->place;
     obj->aim.x = 0;
     obj->aim.y = 0;
     obj->aim.z = 0;

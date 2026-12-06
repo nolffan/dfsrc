@@ -77,7 +77,9 @@ struct SPLASHVERT {
 // 0x4eb790: the buffers of the splashes: a disc of 9 rings of 19 points
 // (every 20 degrees) and the 8 x 18 quads between them. near: retail
 // converts the ring through the slot of r (-0xc), ours through that of
-// the point (-0x10).
+// the point (-0x10). Function-scope locals, the order of the declarations,
+// n in the inner block, j and i for the loops and a float local for the
+// ring do not change it.
 void CreateWakeBuffers(void)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -142,19 +144,11 @@ static inline void TranslateMatrix(D3DMATRIX *m, float x, float y, float z)
     m->_43 = z;
 }
 
-static inline void TextureMatrix(D3DMATRIX *m, float u, float v)
-{
-    memset(m, 0, sizeof(*m));
-    m->_31 = u;
-    m->_32 = v;
-    m->_11 = m->_22 = m->_33 = m->_44 = 1.0f;
-}
 // Ghw_Draw2D (glib.h) with its third argument as a matrix.
 typedef void (*DRAW2DFN)(int a, int b, D3DMATRIX *m);
 
 // 0x4eb960: the splash at the water level, its texture moved by the time.
-// near: retail pushes the address of the texture matrix before the store
-// of _31, ours after the store of _32.
+// The texture matrix is written in the function, not by an inline function.
 void SPLASH::Draw()
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -179,7 +173,10 @@ void SPLASH::Draw()
     mat.Diffuse.a = scale;
     dev->SetMaterial(&mat);
     Ghw_SelectMaterial(g_WakeMat, 0x100000);
-    TextureMatrix(&m, (g_Unknown9f3730 & 0x1ff) * 0.001953125f, (g_Unknown9f3730 & 0x3ff) * -0.01171875f);
+    memset(&m, 0, sizeof(m));
+    m._31 = (g_Unknown9f3730 & 0x1ff) * 0.001953125f;
+    m._32 = (g_Unknown9f3730 & 0x3ff) * -0.01171875f;
+    m._11 = m._22 = m._33 = m._44 = 1.0f;
     ((DRAW2DFN)Ghw_Draw2D)(0, 8, &m);
     dev->SetStreamSource(0, g_SplashVB, 0x24);
     dev->SetIndices(g_SplashIB, 0);
@@ -230,19 +227,18 @@ void InitWakeBuffers(void)
     g_WakeIB.Init(0x400);
 }
 
-// 0x4ebb60. near: the jump of the test of g_WakeMat goes to the return
-// after Set44 in retail, to the shared return at the end in ours.
+// 0x4ebb60: the test of g_WakeMat is a separate statement after the if/else
+// (the zero path then jumps over it).
 void LoadWakeTextures(void)
 {
     g_WakeTex = LoadTexture2("wake5.tga", g_NoText, 0, 0x100000);
     g_WakeGrad = LoadTexture2("wakegrad.tga", g_NoText, 0, 0x100000);
-    if (g_WakeTex && g_WakeGrad) {
+    if (g_WakeTex && g_WakeGrad)
         g_WakeMat = Ghw_NewMaterial2(g_WakeTex, g_WakeGrad, 0x651, 2);
-        if (g_WakeMat)
-            g_WakeMat->Set44(1, 0, 0, 0);
-    } else {
+    else
         g_WakeMat = 0;
-    }
+    if (g_WakeMat)
+        g_WakeMat->Set44(1, 0, 0, 0);
 }
 
 // 0x4ebbe0

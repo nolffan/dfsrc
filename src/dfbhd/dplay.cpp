@@ -192,7 +192,10 @@ extern "C" void dplay_GetModemName(void)
     dp->Release();
 }
 
-// 0x5bb3f0 (near: one register): 0, or 1 (DirectPlay does not start).
+// 0x5bb3f0 (near: one register: retail loads the vtable of g_DPlayLobby
+// into ecx in the failure of CoCreateInstance, ours into edx; the test the
+// other way and an own release of g_DPlayLobby1 there do not give it): 0, or
+// 1 (DirectPlay does not start).
 int dplay_Init(void)
 {
     CoInitialize(0);
@@ -389,7 +392,10 @@ extern "C" BOOL FAR PASCAL dplay_EnumCallback(LPCDPSESSIONDESC2 sd, LPDWORD time
     return TRUE;
 }
 
-// 0x5bba90 (near: retail branches where this gives a setcc)
+// 0x5bba90 (near: retail branches where this gives a setcc: it jumps back
+// to the first "return -1". The tests the other way and a switch keep the
+// setcc; a goto to a label at the first return removes it, but VC6 then
+// keeps the last copy of the return, not the first)
 int dplay_Enum(void)
 {
     GUID g;
