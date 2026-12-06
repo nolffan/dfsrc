@@ -175,8 +175,9 @@ void PowerupPickup(OBJECT *taker, OBJECT *obj)
 
 // 0x48b580: the update of a powerup (OBJDEF+0x12c): in a network game
 // it comes back after its time.
-// near: retail loads obj before the test of g_Replay, and the action
-// after the store of -1 (scheduling).
+// near: retail loads obj (esi) before the jump of the test of g_Replay.
+// The volatile store of -1 puts the load of the action after it, as
+// retail. Tried without result: early returns, nested ifs, a copy of obj.
 void PowerupUpdate(OBJECT *obj)
 {
     ACTION *a;
@@ -185,7 +186,7 @@ void PowerupUpdate(OBJECT *obj)
         if (obj->unknown18c > 0)
             obj->unknown18c--;
         else if (obj->unknown18c == 0) {
-            obj->unknown18c = -1;
+            FIELD(obj, 0x18c, volatile int) = -1;
             a = (ACTION *)obj->turning;
             if (a) {
                 ((POWERUPFN)a->handler)(a, obj, obj);
@@ -498,8 +499,8 @@ static POWERUPDEF *FindPowerup(char *name)
 // 0x48c6b0: an object of the map that is a powerup: its definition by the
 // name of its type (OBJDEF+0x790), its actions, the user point "EFFECT"
 // and its particle. Without a definition, it is removed.
-// near: retail puts the store of -1 to rank before the jump over it
-// (block order).
+// The store of -1 to unknown18c is volatile: retail does it before the
+// load of the model.
 void PowerupObject(OBJECT *obj)
 {
     OBJDEF *def;
@@ -520,7 +521,7 @@ void PowerupObject(OBJECT *obj)
             obj->rank = FIELD(p, 0xb4, unsigned int) - 1;
         else
             obj->rank = -1;
-        obj->unknown18c = -1;
+        FIELD(obj, 0x18c, volatile int) = -1;
         model = obj->model;
         point = 0;
         if (model && (point = FindUserPoint(model, "EFFECT")) != 0)
