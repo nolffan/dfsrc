@@ -138,9 +138,7 @@ void FillLightTexture(unsigned int *bits, int size, int kind)
     }
 }
 
-// 0x50c2b0 (near: the stack slot of code: retail shares it with fx, ours
-// with y; the order of the declarations does not change it. The factors
-// are computed in the inner loops, as in retail: VC6 moves them out): the textures of the lights (texlight2d: a spot, 64 x 64;
+// 0x50c2b0: the textures of the lights (texlight2d: a spot, 64 x 64;
 // texlightspot1d: the falloff of a spot, 64 x 8; texlightcrn: a cone,
 // 128 x 128), their materials and, when the card has pixel shaders, the
 // pixel shader of the lit textures and its two materials. Retail bug:
@@ -152,7 +150,6 @@ void InitLightShaders(void)
     DWORD *bits;
     DWORD *bits2;
     int x, y, z;
-    float fx, fy, fz;
     int v;
     GHWCAPS caps;
     GPERMDATA p;
@@ -178,6 +175,8 @@ void InitLightShaders(void)
     g_TexLightSpot1d = Ghw_CreateTexture("texlightspot1d", bits2, 64, 8, 0, 0x40001);
     for (y = 0; y < 128; y++) {
         for (x = 0; x < 128; x++) {
+            float fx, fy;
+
             fx = abs(x - 64) * (1.0f / 64.0f);
             fy = abs(y - 64) * (1.0f / 64.0f);
             if (x == 0 || x == 127 || y == 0 || y == 127) {
@@ -194,6 +193,8 @@ void InitLightShaders(void)
     for (z = 0; z < 32; z++) {
         for (y = 0; y < 32; y++) {
             for (x = 0; x < 32; x++) {
+                float fx, fy, fz;
+
                 fx = abs(x - 16) * (1.0f / 14.0f);
                 fy = abs(y - 16) * (1.0f / 14.0f);
                 fz = abs(z - 16) * (1.0f / 14.0f);
