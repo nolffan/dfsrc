@@ -173,6 +173,11 @@ file.
   and tests it against the end in place of `n >= max`. When retail's
   pointer has another bias, write `array[n].field` (`Unknown4e34e0`,
   0x4e34e0, identical; `LoadKeyDefs`, 0x4e45c0).
+* Retail can store a value in a stack slot and load it again at once
+  (`mov %eax,-0xc(%ebp); mov -0xc(%ebp),%eax`) before an inline call:
+  the source copies the value into a local that VC6 keeps in memory, and
+  gives that local to the inline function (`k = v.y; v.y = FixedDiv(k,
+  dist);`, `RenderItemForce`, 0x526d20).
 * A field in the wrong place gives a function that is identical in
   try.sh and near in the linked score. `SetGameOptions` (0x4dcbd0)
   copies `AltLockType` to `g_9f210c`; `out/progress/datarefs.csv` showed

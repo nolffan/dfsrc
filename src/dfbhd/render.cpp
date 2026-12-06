@@ -2782,7 +2782,11 @@ RITEM *FindRenderItemNear(VECTOR *p, int range)
 }
 
 
-// 0x526d20: the push of the item id (a rotor) on the point p: the force
+// 0x526d20 (near, 601 of 601 bytes: retail keeps the second k in the
+// slot of the first (-0xc), ours in the slot of az (-8). Tried: k at the
+// level of the function (any order of the declarations, ten names: then
+// k gets -4), k in the block of "if (f)" or of "dist > 0x100", another
+// name): the push of the item id (a rotor) on the point p: the force
 // (x and y away from the axis, z down) and the strength. The point stays
 // over the ground and over the water.
 void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
@@ -2793,6 +2797,7 @@ void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
     VECTOR v;
     int dist;
     int fz, f, az;
+    int px, py;
 
     i = id & 0x7fff;
     r = &g_RenderItems[i];
@@ -2804,19 +2809,24 @@ void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
     dist = RenderSqrt(FixedMul(v.x, v.x) + FixedMul(v.y, v.y)) << 8;
     fz = 0;
     f = 0;
-    ground = GroundZ(p->x, p->y) + 0x1c000;
-    if (ground < g_Sky.water)
+    py = p->y;
+    px = p->x;
+    ground = GroundZ(px, py) + 0x1c000;
+    if (g_Sky.water > ground)
         ground = g_Sky.water;
     az = abs(v.z);
     if (az <= r->c3 && dist < r->c3) {
-        fz = f = 0x10000 - FixedDiv(az, r->c3);
+        f = fz = 0x10000 - FixedDiv(az, r->c3);
         if (f < 0)
             fz = 0;
         force->z = -fz >> 2;
         if (dist > r->b) {
+            int k;
+
             if (dist > r->c3)
                 dist = r->c3;
-            f -= FixedMul(FixedDiv(v.z, dist) * 4, FixedDiv(dist, r->c3));
+            k = FixedDiv(v.z, dist) * 4;
+            f -= FixedMul(k, FixedDiv(dist, r->c3));
         }
     }
     if (force->z + p->z <= ground) {
@@ -2831,9 +2841,13 @@ void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
             float x = (float)v.x;
             dist = (int)sqrt(x * x + y * y + z * z);
             if (dist) {
+                int k;
+
                 v.x = FixedDiv(v.x, dist);
-                v.y = FixedDiv(v.y, dist);
-                v.z = FixedDiv(v.z, dist);
+                k = v.y;
+                v.y = FixedDiv(k, dist);
+                k = v.z;
+                v.z = FixedDiv(k, dist);
             } else {
                 v.z = 0;
                 v.y = 0;
@@ -2847,5 +2861,6 @@ void RenderItemForce(int id, VECTOR *p, VECTOR *force, int *strength)
         force->x = FixedMul(v.x, f) >> 4;
         force->y = FixedMul(v.y, f) >> 4;
     }
-    *strength = abs(f + fz);
+    f += fz;
+    *strength = abs(f);
 }
