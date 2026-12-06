@@ -14,6 +14,7 @@
 #include "vehicle.h"
 #include "client.h"
 #include "player.h"
+#include "playertail.h"
 #include "gcolor.h"
 #include "game.h"
 
@@ -261,7 +262,7 @@ void UpdateHeliView(OBJECT *obj)
 extern "C++" {
 extern MSGBUF g_ServerMsg;                                   // 0x9e47b0 (server.cpp)
 extern int g_SendFlags;                                      // 0x9e4798 (server.cpp)
-extern int g_TargetKind;                                     // 0x96c6f4 (player.cpp)
+// g_TargetKind: a field of g_PlayerState (player.h)
 extern int g_Unknowna0224c;                                  // 0xa0224c (dbf.cpp)
 extern int g_Snd_GS_20MMTAIL;                                // 0xa02008 (dbf.cpp)
 extern short g_RotorVol, g_RotorVol2, g_RotorVol3, g_RotorVol4; // 0x7f2c90, 0x7f2d10, 0x7f2d12, 0x7f2d8c (helicopter.cpp)

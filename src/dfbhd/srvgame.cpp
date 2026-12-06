@@ -14,6 +14,7 @@
 #include "server.h"
 #include "weapon.h"
 #include "player.h"
+#include "playertail.h"
 #include "netqueue.h"
 #include <math.h>
 
@@ -2372,7 +2373,7 @@ void LoadWeaponSlots(WEAPON *slots, OBJECT *owner, WPNSLOT *list); // 0x4c9160 (
 extern int g_9f3710;                                         // 0x9f3710 (gameloop.cpp)
 extern int g_9f2194;                                         // 0x9f2194
 extern int g_Unknown9f36c0;                                  // 0x9f36c0
-extern char g_96c774[];                                      // 0x96c774 (player.cpp)
+// g_96c774: a field of g_PlayerState (player.h)
 extern int g_GameState;                                      // 0x9f3704
 extern int g_b635c0;                                         // 0xb635c0, the shake of the view
 extern int g_b635c4;                                         // 0xb635c4

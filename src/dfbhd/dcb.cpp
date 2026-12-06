@@ -87,6 +87,7 @@ struct CLIENTEMPTY {
 
 #include "databuf.h"
 #include "player.h"
+#include "playertail.h"
 
 extern char g_DefLoadout[6][0x258];                         // 0x643700 (menus.cpp), the default loadouts
 // The data buffer of 0x4467e0..0x446c00 (databuf.cpp).
@@ -388,7 +389,7 @@ CLIENTMSGFN g_ClientTable[] = {                              // 0x6239e8
 };
 extern int g_DebugFlags;                                     // 0x9f3718
 extern int g_9f371c;                                         // 0x9f371c
-extern char g_96c774[];                                      // 0x96c774
+// g_96c774: a field of g_PlayerState (player.h)
 extern int g_GameType;                                       // 0x9f21a4
 extern int g_Multiplayer;                                    // 0x9f2188
 extern PLACE g_7eebf8;                                       // 0x7eebf8 (netmsg.cpp)

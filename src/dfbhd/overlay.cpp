@@ -108,7 +108,10 @@ extern int g_CamMode;                                        // 0x7f2dd0 (rotor.
 extern int g_CamDist;                                        // 0x7f2e0c (rotor.cpp)
 extern int g_CamHeight;                                      // 0x7f2e10 (rotor.cpp)
 extern int g_7fab20;                                         // 0x7fab20, the editor of dlgmgr.cpp is on (not defined yet)
-extern int g_96c768;                                         // 0x96c768 (player.cpp)
+// 0x96c768: a field of g_PlayerState (player.h)
+struct PLAYERSTATE;
+extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
+#define g_96c768 (*(int *)((char *)&g_PlayerState + 0x4d8))
 extern int g_ClientUnknown6239e0;                            // 0x6239e0 (dcb.cpp)
 extern int g_Snd_PU_EXIT_CONFIRM;                            // 0xa02214 (dbf.cpp)
 extern OBJECT *g_Objects;                                    // 0x715900 (items.cpp)

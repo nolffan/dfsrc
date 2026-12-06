@@ -95,6 +95,12 @@ dfbhd.exe	main.obj	_UpdateHealthBars	205	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc
 dfbhd.exe	main.obj	_MakeRay	120	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
 dfbhd.exe	terrain.obj	_ObjectEffects	110	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 dfbhd.exe	bms.obj	_FaceTo	39	8	88ce105dd7ac99d1fc036d803e54a4f8973517bb88ce61b103b391df3ed8327a
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	11	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	28	4	b1801134f2c71f5540537dc8ab78eb44398b15f76af4ab4fdf3a24468d8e50d6
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	211	4	b1801134f2c71f5540537dc8ab78eb44398b15f76af4ab4fdf3a24468d8e50d6
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	219	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	234	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+dfbhd.exe	player.obj	?StartPlayer@@YAHXZ	240	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
 dfbhd.exe	player.obj	?Step@VIEWSTATE@@QAEXXZ	42	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	player.obj	?Step@VIEWSTATE@@QAEXXZ	58	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 dfbhd.exe	player.obj	?Step@VIEWSTATE@@QAEXXZ	74	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119

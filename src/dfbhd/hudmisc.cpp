@@ -16,6 +16,7 @@
 #include "session.h"
 #include <d3dx8math.h>
 #include "player.h"
+#include "playertail.h"
 
 #ifndef OBJ_FIELD
 #define OBJ_FIELD(o, type, off) (*(type *)((char *)(o) + (off)))
@@ -1489,7 +1490,7 @@ void DrawHealthBar(void)
 }
 
 extern "C" int HasRounds(WEAPON *w, OBJECT *obj);            // 0x4ca630 (weapon.cpp)
-extern int g_FireReadyFrame;                                 // 0x96c764 (player.cpp): the frame when the weapon was ready
+// g_FireReadyFrame: a field of g_PlayerState (player.h)
 RECT g_ChargeBar;                                            // 0xbf6ab8: x, y, width, height
 
 // 0x50a190: the bar of the charge of the weapon of the player (of the

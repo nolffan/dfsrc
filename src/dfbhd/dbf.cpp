@@ -17,6 +17,7 @@
 #include "nlib.h"
 #include "menustack.h"
 #include "player.h"
+#include "playertail.h"
 
 // A sound of the table of the game (0x24 bytes, .data 0x6403d8).
 struct SOUNDNAME {

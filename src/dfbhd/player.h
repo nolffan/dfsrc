@@ -54,8 +54,12 @@ struct PLAYERSTATE {
     int unknown238;                             // 0x96c4c8
     int unknown23c;                             // 0x96c4cc
     int unknown240;                             // 0x96c4d0
-    OBJECT *objects[1];                         // 0x96c4d4, the objects of the map (the count is not known;
-                                                //  0x96c6dc, g_Level, is the next global known)
+    // 0x96c4d4: the objects of the map (130), then the fields of
+    // PLAYERTAIL (playertail.h, 0x96c6dc..0x96d0d8). Retail clears, saves and loads all
+    // 0xe48 bytes (player.cpp's memset, mapfile.cpp's player record).
+    // One more member here changes the registers of scores.cpp's
+    // DrawEndGame (0x51acd0), so the tail is a part of this array.
+    OBJECT *objects[(0xe48 - 0x244) / 4];
 };
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player.cpp)
 
@@ -65,6 +69,7 @@ struct RADIOQUEUE {
     int count;                                  // +0x04
     int sounds[8];                              // +0x08 (dbf.cpp clears 9: RETAIL_BUGS.md)
 };
-extern RADIOQUEUE g_Radio;                                   // 0x96c73c (player.cpp)
+
+
 
 #endif

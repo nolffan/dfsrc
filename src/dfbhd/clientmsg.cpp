@@ -202,7 +202,7 @@ extern int g_ClientUnknown6239e0;                            // 0x6239e0
 extern int g_872360;                                         // 0x872360
 extern int g_CamMode;                                      // 0x7f2dd0
 
-extern int g_96c76c;                                         // 0x96c76c
+// g_96c76c: a field of g_PlayerState (player.h)
 extern int g_Seed;                                           // 0xe934f8 (fixmath.cpp)
 extern unsigned short g_RoundId;                             // 0x9d7a7c (glass.cpp)
 
@@ -310,6 +310,7 @@ extern int g_7f2c28;                                         // 0x7f2c28
 #include "databuf.h"                                         // CDataBuf, 0x4467e0..0x446c00
 #include "stats.h"                                           // GAMESCORE, g_GameStats
 #include "player.h"
+#include "playertail.h"
 
 extern CDataBuf g_ClientLock1;                               // 0x71f3e0 (dcb.cpp)
 extern CDataBuf g_ClientLock2;                               // 0x71e7a0 (dcb.cpp)
@@ -2065,7 +2066,7 @@ void ReloadWeapons(int *unused, WEAPON *slots, OBJECT *obj); // 0x4cd120
 void SelectWeaponId(int a);                                  // 0x489570
 void SelectWeapon(WEAPON *w);                                // 0x487270
 }
-extern char g_96c774[];                                      // 0x96c774 (player.cpp), 60 WPNSLOT
+// g_96c774: a field of g_PlayerState (player.h)
 extern char g_DefLoadout[6][0x258];                          // 0x643700 (menus.cpp)
 extern char g_9f2f11[0x258];                                 // 0x9f2f11 (not defined yet)
 extern unsigned char g_9f2150;                               // 0x9f2150 (links.cpp; here an int)

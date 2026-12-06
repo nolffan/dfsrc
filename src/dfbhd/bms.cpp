@@ -8,6 +8,7 @@
 #include <string>
 #include "objtype.h"
 #include "world.h"
+#include "playertail.h"
 #include "game.h"
 #include "weapon.h"
 #include "session.h"
@@ -391,9 +392,9 @@ int g_LastZ;                                                 // 0x9651c4
 int g_Still;                                                 // 0x9651c8, it did not move
 int g_StillBob;                                              // 0x9651cc
 int g_LastDz;                                                // 0x9651d0
-extern int g_BobOffset;                                      // 0x96c6e8 (player.cpp)
-extern int g_BobSpeed;                                       // 0x96c6ec
-extern int g_BobPush;                                        // 0x96c6f0
+// g_BobOffset: a field of g_PlayerState (player.h)
+// g_BobSpeed: a field of g_PlayerState (player.h)
+// g_BobPush: a field of g_PlayerState (player.h)
 
 int g_HitUnknown961640;                                      // 0x961640
 int g_PartsYaw;                                              // 0x961644
@@ -4884,8 +4885,8 @@ extern int g_AnimEvents;                                     // 0x683f04 (animma
 extern char g_TokenClass[256];                               // 0x9d7b94 (script.cpp)
 extern int g_CamMode;                                        // 0x7f2dd0
 extern PLACE g_CamPlace;                                     // 0x7f2dd8 (rotor.cpp)
-extern int g_96c768;                                         // 0x96c768 (waypoint.cpp)
-extern int g_96c76c;                                         // 0x96c76c, the distance to the aim point
+// g_96c768: a field of g_PlayerState (player.h)
+// g_96c76c: a field of g_PlayerState (player.h)
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 extern int g_b63584;                                         // 0xb63584, the range of the near objects
 extern char g_9f1f62[];                                      // 0x9f1f62, the name of the next map

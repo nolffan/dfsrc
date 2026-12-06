@@ -13,6 +13,7 @@
 #include "sound.h"
 #include "object.h"
 #include "player.h"
+#include "playertail.h"
 #include "weapon.h"
 #include "netlib.h"
 #include "menustack.h"
@@ -845,7 +846,7 @@ int WeaponRounds(WEAPONDEF *def, int mode);                  // 0x4c9550 (weapon
 extern int g_SideState[60];                                  // 0x9f316c (gameloop.cpp)
 extern int g_Slots[60];                                      // 0x870130 (loadout.cpp)
 extern "C" int g_MultiPlayer;                                // 0x95bafc (main.cpp)
-extern char g_96c774[];                                      // 0x96c774 (player.cpp), 60 WPNSLOT
+// g_96c774: a field of g_PlayerState (player.h)
 #define WDEF_FLAGS(d) (*(unsigned int *)((char *)(d) + 0x28))
 #define WDEF_CLASSES(d) (*(unsigned int *)((char *)(d) + 0x2c))
 #define WDEF_LIST(d) (*(int *)((char *)(d) + 0x288))

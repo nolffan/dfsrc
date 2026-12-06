@@ -15,6 +15,7 @@
 #include "vehicle.h"
 #include "game.h"
 #include "world.h"
+#include "playertail.h"
 #include "action.h"
 #include "sky.h"
 #include "ammodef.h"
@@ -96,10 +97,10 @@ struct SERVERINFO;
 extern SERVERINFO g_ServerInfo;                              // 0x71e4c8 (dcb.cpp)
 #define g_AirCfg ((unsigned char *)&g_ServerInfo + 0x28)     // 0x71e4f0 (+6: the targeting)
 extern int g_SvrAirCfg[7];                                   // 0x9f22b0 (+6: the targeting)
-extern int g_TargetKind;                                     // 0x96c6f4
-extern OBJECT *g_Targets[8];                                 // 0x96c6fc
-extern int g_LastTarget;                                     // 0x96c6f8
-extern OBJECT *g_LastTargets[8];                             // 0x96c71c
+// g_TargetKind: a field of g_PlayerState (player.h)
+// g_Targets: a field of g_PlayerState (player.h)
+// g_LastTarget: a field of g_PlayerState (player.h)
+// g_LastTargets: a field of g_PlayerState (player.h)
 extern int g_9f2170;                                         // 0x9f2170
 
 extern "C" {

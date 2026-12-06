@@ -9,6 +9,7 @@
 #include <string>
 #include "action.h"
 #include "world.h"
+#include "playertail.h"
 #include "stats.h"
 #include "grminst.h"
 #include "glib.h"
@@ -102,9 +103,7 @@ extern "C++" int g_AnimRegs[16];                             // (its file)
 #define g_be8b80 (*(int *)((char *)&g_AnimRegs + 0x10))      // 0xbe8b80
 extern struct VIEWPORT g_Viewport;                           // 0x9f72c0 (gameloop.cpp)
 extern char g_9f21e8;                                        // 0x9f21e8 (links.cpp)
-extern int g_96c76c;                                         // 0x96c76c
 extern VECTOR g_CamSpeed;                                    // 0x7f2dc0 (rotor.cpp)
-extern int g_FireReadyFrame;                                 // 0x96c764
 extern int g_CamMode;                                         // 0x7f2dd0
 extern OBJECT *g_Objects;                                    // 0x715900
 extern int g_GameType;                                       // 0x9f21a4
@@ -127,17 +126,6 @@ PLAYERSTATE g_PlayerState;                                   // 0x96c290
 WEAPON *g_SavedWeapon;                                       // 0x96b674
 WEAPON g_SavedWeapons[250];                                  // 0x965858
 WEAPONSAVE g_WeaponSaves[250];                               // 0x96b678
-int g_Level;                                                 // 0x96c6dc
-int g_ShownLevel;                                            // 0x96c6e0
-int g_SightZoom;                                             // 0x96c6e4, the zoom of the lines of the sight
-int g_BobOffset;                                             // 0x96c6e8, the bob of the view (bms.cpp)
-int g_BobSpeed;                                              // 0x96c6ec
-int g_BobPush;                                               // 0x96c6f0
-int g_TargetKind;                                            // 0x96c6f4, the targets of the player's helicopter (helicopter.cpp)
-int g_LastTarget;                                            // 0x96c6f8
-OBJECT *g_Targets[8];                                        // 0x96c6fc
-OBJECT *g_LastTargets[8];                                    // 0x96c71c, ClearKills clears it too
-RADIOQUEUE g_Radio;                                          // 0x96c73c (dbf.cpp)
 
 // player_initplayer (0x4884f0) and the functions that it calls.
 extern "C" {
@@ -161,7 +149,6 @@ extern char g_9f2f0d;                                        // 0x9f2f0d (gamelo
 extern char g_9f2f11[];                                      // 0x9f2f11 (not defined yet)
 extern char g_SoundBank[];                                   // 0x9fb900
 extern "C" int g_NetPlayerId;                                // 0x65dcb0 (netapi.cpp)
-extern char g_96c774[];                                      // 0x96c774, the weapon slots (WPNSLOT)
 extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.cpp)
 #define g_Unknown715720 (*(int *)((char *)&g_MapHeader + 0x88)) // 0x715720
 #define PLAYERSTATE_INT(off) (*(int *)((char *)&g_PlayerState + (off)))
@@ -914,11 +901,6 @@ extern "C" KEYSTATE g_Keys;                                  // 0xf64ec0
 extern "C" struct MOUSESTATE g_Mouse;                        // 0xf655e0 (nlib.h)
 #define g_JoyButtons (*(unsigned int *)((char *)&g_Mouse + 8)) // 0xf655e8, g_Mouse.buttons
 extern int g_Frame;                                          // 0x9f374c
-int g_FireReadyFrame;                                        // 0x96c764
-int g_96c768;                                                // 0x96c768 (waypoint.cpp), counts down
-int g_96c76c;                                                // 0x96c76c (clientmsg.cpp)
-// 60 weapon slots (WPNSLOT, 0x28 bytes; dcb.cpp): to 0x96d0d4.
-char g_96c774[0x960];                                        // 0x96c774
 OBJECT *g_LastCamera;                                        // 0x96d0d8 (waypoint.cpp)
 
 // 0x489b00: an event of the input: the command map takes the mouse; the

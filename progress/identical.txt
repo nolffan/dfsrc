@@ -1281,6 +1281,7 @@ dfbhd.exe	sub_487a30
 dfbhd.exe	sub_488150
 dfbhd.exe	sub_488260
 dfbhd.exe	sub_488450
+dfbhd.exe	sub_4884f0
 dfbhd.exe	sub_488920
 dfbhd.exe	sub_4889f0
 dfbhd.exe	sub_488a10
@@ -5142,6 +5143,7 @@ dfbhdlc.exe	sub_487270
 dfbhdlc.exe	sub_487990
 dfbhdlc.exe	sub_487aa0
 dfbhdlc.exe	sub_487c90
+dfbhdlc.exe	sub_487d30
 dfbhdlc.exe	sub_488160
 dfbhdlc.exe	sub_488230
 dfbhdlc.exe	sub_488250
