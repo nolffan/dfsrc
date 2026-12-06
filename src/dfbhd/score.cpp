@@ -264,6 +264,10 @@ int PLAYERSTATS::Get(int what, int def)
 // 26 with the next case (retail keeps them).
 // 0x4bf5c0: counts an event (1..27) of the player; -1 for an unknown
 // event.
+// near (576 of 576 bytes): case 25 compares with cmp %edx,%eax, retail
+// cmp %eax,%edx. stat[26] != old gives retail's operands, but then VC6
+// joins the tail of case 25 to the tail of case 26 (16 bytes less).
+// Tried: == with break, a sum local, an else break, a dead ScoreTrace.
 int PLAYERSTATS::Event(int event, int value)
 {
     int old;
@@ -365,25 +369,29 @@ int PLAYERSTATS::Event(int event, int value)
     case 25:
         old = stat[26];
         stat[26] += value;
-        if (stat[26] == old)
+        if (old != stat[26]) {
+            dirty = 1;
             return 0;
-        dirty = 1;
-        return 0;
+        }
+        break;
     case 26:
         old = stat[27];
         stat[27] += value;
         if (stat[27] < 0)
             stat[27] = 0;
-        if (stat[27] == old)
+        if (stat[27] != old) {
+            dirty = 1;
             return 0;
-        dirty = 1;
-        return 0;
+        }
+        break;
     case 27:
         stat[28]++;
         dirty = 1;
-        return 0;
+        break;
+    default:
+        return -1;
     }
-    return -1;
+    return 0;
 }
 
 // 0x4bf870: adds a field to a line of the score file (at most 24).

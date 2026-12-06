@@ -107,9 +107,12 @@ void SetLodDetail(float detail)
 }
 
 // 0x538380: make the buffers of the stream i.
+// The usage of a software device is D3DUSAGE_DYNAMIC (0x208), not
+// D3DUSAGE_SOFTWAREPROCESSING.
 // near: retail keeps the device in a stack slot and i and the counter in
 // ebx. Tried: i as the counter (no n), dev assigned after the
-// declarations.
+// declarations, a dead use of &dev (dev then goes to the stack slot, but
+// VC6 then keeps a zero in ebx and reloads dev for each call).
 void LODSTREAM::Reset(int i)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -125,7 +128,7 @@ void LODSTREAM::Reset(int i)
         usage = D3DUSAGE_WRITEONLY;
         pool = 0;
     } else {
-        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_SOFTWAREPROCESSING;
+        usage = D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC;
         pool = 0x1000;
     }
     n = (1 << (i * 2)) * 3;
