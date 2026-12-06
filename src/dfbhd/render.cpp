@@ -2459,7 +2459,9 @@ extern int g_9f20d4;                                         // 0x9f20d4
 // 0x5261a0: the wash of the rotors of the items of the render (strength d
 // at least 0x2000) near the camera: dust, water, snow or grass where
 // random rays down the axis of the rotor meet the ground, and splashes on
-// the water under it.
+// the water under it. near (930 of 935 bytes): retail's frame is 0x50,
+// ours 0x40 (16 bytes of locals are missing, perhaps a VECTOR and an int),
+// and retail tests the two globals of the start in the other order.
 void RenderItemWash(void)
 {
     RITEM *r;
