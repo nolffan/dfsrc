@@ -545,8 +545,13 @@ extern "C" int PutQueued(char *buf, int flags, char type, int unused, void *data
 // 0x4a4030: sends the waiting messages of the player pl in one packet
 // (as the client's SendQueued 0x4253c0); a player in the game (states
 // 8, 9) with the bytes +0xad9bc and +0xad9bd gets a message 0x3a instead.
-// near: registers (retail loads the bytes +0xad9bc again; the increment
-// of the sequence number uses two registers), as SendQueued.
+// near (454 of 454 bytes): the volatile reads give retail's second loads
+// of the bytes +0xad9bc and +0xad9bd, and ++ gives the increment in two
+// registers. Left: retail stores the sequence number in pl just after the
+// load of the ack (ours after the pushes of ebx and esi), and in the loop
+// it loads e->len before pl's sequence number. Tried: a volatile ++ (the
+// store goes first), n = e->len before the store of e->seq (worse), a
+// local n for the new number (worse).
 void ServerSendQueued(SVRPLAYER *pl)
 {
     SVRPACKET pkt;
@@ -561,10 +566,10 @@ void ServerSendQueued(SVRPLAYER *pl)
         return;
     if (!(pl->unknownad9bd && pl->unknownad9bc) && !pl->net.changed && !pl->net.unknown19)
         return;
-    pl->net.unknown1c = pkt.seq = pl->net.unknown1c + 1;
+    pkt.seq = ++pl->net.unknown1c;
     pkt.ack = pl->net.unknown20;
     q = pkt.data;
-    if ((pl->state == 8 || pl->state == 9) && pl->unknownad9bc && pl->unknownad9bd) {
+    if ((pl->state == 8 || pl->state == 9) && *(volatile char *)&pl->unknownad9bc && *(volatile char *)&pl->unknownad9bd) {
         w = (int *)m;
         *w++ = pl->unknownad9c0;
         n = (char *)w - m;
