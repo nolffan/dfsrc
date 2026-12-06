@@ -388,6 +388,29 @@ file.
   0x3f7ffe09, retail's clear depth is 0x3f7ffe00 (1 - 2^-15,
   `0.99996948f`; `DrawViewTarget2` 0x5361b0).
 
+* `(float)(a + b) + (float)g` gives `fiadd g`. When retail loads g with
+  `fild` and adds with `faddp`, the source converts g first into the
+  float local: `t = (float)g; t = (float)(a + b) + t;` (`MissionRating`
+  0x416eb0).
+* The tests of a loop on a global array written with the index
+  (`g_TokenLine[i] == '/'`) and the stores through a pointer
+  (`p = &g_TokenLine[i]; *p = 0;`) give retail's registers (the character
+  in dl, the pointer in eax); the tests through p give the reverse
+  (`Tokenize` 0x4c64e0).
+* A `volatile` store in an inline function keeps it after a structure
+  copy that comes before it in the source; VC6 otherwise can put it
+  before the copy in one of the inlined copies (`AddShaderMaterial` in
+  `RestoreModelShaders` 0x517d20).
+* Two globals stored to fields (`d.v08 = g1; d.shader = g2;`): when
+  retail loads them in the other order, read one into a local first
+  (`RestoreModelShaders` 0x517d20).
+* A structure copied by `std::_Construct` (a vector element) with a
+  `std::string` member: the copy constructor that VC6 generates copies
+  the allocator from the source. When retail takes the allocator byte
+  from a dead stack slot and sets the EH state to 1 before the copy of
+  the text, the structure has a written copy constructor that assigns
+  the members (`text = v.text; ...`): `PDEFVALUE` (0x549120).
+
 ## The translation units
 
 The game has about 230 objects (Rich header: 167 C++ and 40 C objects of
