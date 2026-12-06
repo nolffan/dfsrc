@@ -854,6 +854,11 @@ linkage has no unwind state for its own `new` expressions either
   `DrawTeamLine` 0x51a010 of `scores.cpp`, which reacts to the declarations
   of its translation unit. Name such fields with `FIELD` macros in the file
   that uses them (`waypoint.cpp`).
+  The same is true for `DrawEndGame` 0x51acd0: one more member of
+  `PLAYERSTATE` changes its registers, a longer last array does not. So
+  the end of `g_PlayerState` (0x96c6dc..0x96d0d8) is a part of the
+  `objects` array, and `playertail.h` (`PLAYERTAIL`, included only by the
+  files that use it) names its fields.
 * (P5, Z3) The inline `FixedDiv` of a vector local: retail copies the y
   and the z into one temporary home slot (`mov -0x18,%ecx; mov %ecx,-4`)
   and reads the x from its own slot. The form is `v.x = FixedDiv(v.x,
