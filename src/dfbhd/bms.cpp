@@ -2091,6 +2091,11 @@ void FindObjectPlane(OBJECT *obj)
 // 0x475920: obj is attached to the static thing with the path id id, at
 // its user point "attach" (the last one); 0 detaches it.
 // near: retail keeps the name pointer in the slot of id and j in ebx.
+// Retail also tests j < numpoints before the loop, sets the start of name
+// after that test, and adds 0x30 to name after the load of numpoints.
+// Tried: IOTRACE(&name) (gives ebx and the slot, 3 bytes shorter); a
+// do-while in an if; name computed from j; char *volatile name; the
+// increments in the other order; obj->unknown1e0 = j in the else.
 void AttachTo(OBJECT *obj, int id)
 {
     int j;

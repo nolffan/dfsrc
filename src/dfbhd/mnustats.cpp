@@ -46,14 +46,17 @@ int g_aa7a40;                                                // 0xaa7a40 (menu.h
 
 // 0x4e7210: a time in seconds as text: days, hours, minutes and seconds
 // (from the first that is not 0).
-// near: retail keeps t in ebx and reads out from its parameter each time;
-// ours keeps out in a register (69 bytes longer).
+// Retail reads out from its parameter each time: a dead use of its
+// address (TimeTrace is not defined; no call is made) keeps it there.
+void TimeTrace(char **p);
+
 void FormatTime(int t, char *out)
 {
     char buf[0x20];
     int n;
 
     *out = 0;
+    { int trace = 0; if (trace) TimeTrace(&out); }
     n = t / 86400;
     if (n) {
         ADDTIME(out, n, "TIME_DAYS")
