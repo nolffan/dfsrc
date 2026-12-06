@@ -902,13 +902,16 @@ void gate_SockError(void)
 }
 
 
-/* 0x5ba000 (near: registers; retail counts down in ebp and copies with
- * the offset dst - src, as socket_Send): the datagram of len bytes of src in dst (*size bytes): a
+/* 0x5ba000 (near: registers; retail counts down in ebp, keeps data in a
+ * stack slot of its own (push ecx) and c in ecx; ours spills c. The copy
+ * with the offset data - src is retail's): the datagram of len bytes of src in dst (*size bytes): a
  * header of 4 bytes (the CRC; from 32 bytes it is hidden in the low bits
  * of the first 32 bytes, and the header has those bits). *size gets the
  * size of the datagram. */
 int gate_Pack(unsigned char *src, int len, unsigned char *dst, int *size)
 {
+    unsigned char *data;
+    unsigned char *start = src;
     unsigned char *p;
     unsigned long crc;
     unsigned long bits;
@@ -920,21 +923,20 @@ int gate_Pack(unsigned char *src, int len, unsigned char *dst, int *size)
         return -1;
     if (len > *size - 4)
         return -1;
-    p = dst + 4;
+    data = dst + 4;
     crc = 0xffffffff;
     n = len;
     do {
         c = *src;
-        *p = c;
+        data[src - start] = c;
         crc = (crc << 8) ^ g_GateCrcTable[((crc >> 24) ^ c) & 0xff];
-        p++;
         src++;
     } while (--n);
     if (len < 32) {
         bits = crc;
     } else {
         bits = 0;
-        p = dst + 4;
+        p = data;
         for (i = 0; i < 32; i++) {
             c = *p;
             bits |= (c & 1) << i;

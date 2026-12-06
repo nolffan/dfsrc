@@ -150,6 +150,10 @@ void CheckCheats(SVRPLAYER *pl, char *msg)
 
 // 0x4b3fc0: the CRCs that the player pl sends (at most 50, from the
 // number msg[0]) against those of the server.
+// near: retail's frame has 0x18 bytes (three dwords that no instruction
+// uses) and p at -0xc; ours has 0x8 bytes and puts p in the slot of pl
+// (other registers follow). Tried: MSGTRACE after the reads, a dead
+// array; the reads are retail's (MSGREADU in the loop).
 void CheckCrcs(SVRPLAYER *pl, char *msg)
 {
     int *crcs;
@@ -159,10 +163,11 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
     int crc;
     int v;
     int id;
+    char *p;
 
     GetIdList(&crcs, &n);
     i = *(unsigned int *)msg;
-    msg += 4;
+    p = msg + 4;
     if (i < n) {
         for (k = 0; k < 50; k++, i++) {
             if (i >= n) {
@@ -170,7 +175,7 @@ void CheckCrcs(SVRPLAYER *pl, char *msg)
                 return;
             }
             crc = crcs[i];
-            v = MSGREAD(msg, int);
+            v = MSGREADU(p, int);
             if (v != crc) {
                 id = pl->id;
                 ServerCheat(id, 0x20, crc, v);

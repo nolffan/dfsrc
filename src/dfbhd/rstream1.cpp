@@ -148,7 +148,8 @@ int g_RippleX, g_RippleY, g_RippleZ;                         // 0xe19dd4..0xe19d
 // 0x536f90: moves the ripples with the sun (the wind) and starts new ones
 // near x, y, z: 5 a frame that sink (mode 1), 1 that sinks slowly (mode 2).
 // near: registers (retail keeps the sink speed and n in stack slots and
-// the count in ebx).
+// the count in ebx, which is also its zero register from the first test).
+// Tried: added = 0 after the test of the mode, z = added, z = added = 0.
 void UpdateRipples(int x, int y, int z)
 {
     int n;
