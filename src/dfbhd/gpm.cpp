@@ -572,7 +572,9 @@ fail:
     return 0;
 }
 
-// 0x511b10 (near: registers; retail keeps a in ecx): the counts of the
+// 0x511b10 (near: registers; retail keeps a in ecx, this in eax and its
+// spill at -0xc, i at -0x10; ours this at -0x10. Other names of i do not
+// change the slots): the counts of the
 // records of the surfaces of the objects
 // that have indices: with the flag +0x0c not set in *a, set in *b.
 void CModel::CountRecords(int *a, int *b)
@@ -595,10 +597,10 @@ void CModel::CountRecords(int *a, int *b)
             r = l->a;
             for (k = 0; k < l->numa; k++) {
                 if (GPMREC_COUNT(r)) {
-                    if (GPMREC_FLAG(r))
-                        (*b)++;
-                    else
+                    if (!GPMREC_FLAG(r))
                         (*a)++;
+                    else
+                        (*b)++;
                 }
                 r += 0x30 + GPMREC_COUNT(r) * 2;
             }
@@ -734,8 +736,9 @@ void CModel::SetAnim(int a, int b, int c, int d, int e, int arg, int id)
     animtime = (int)verts;
 }
 
-// 0x511f70 (near: retail loads numparts again after the test): reports the models without bounding data and the models
-// with ladder volumes (into a text that nothing shows).
+// 0x511f70: reports the models without bounding data and the models
+// with ladder volumes (into a text that nothing shows). Retail loads
+// numparts again after the test (a volatile read in the test).
 void ReportModels(void)
 {
     CModel *m;
@@ -749,7 +752,7 @@ void ReportModels(void)
             sprintf(g_ModelText, "'%s' has no bounding data\n", m->name);
     }
     for (m = g_ModelList; m; m = m->next) {
-        if (m->mesh->numparts) {
+        if (*(volatile int *)&m->mesh->numparts) {
             part = m->mesh->parts;
             n = 0;
             for (i = 0; i < m->mesh->numparts; i++, part++) {
@@ -902,6 +905,10 @@ struct GPMVERT56 {
 // one buffer until it has 0x7fff vertices. bufs: the vertex and the index
 // buffer to use, or 0 to make them (mem 1: in system memory, 2: in video
 // memory).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -919,7 +926,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *lis
     int hastan;
     unsigned char *dst;
     int i;
-    MODELVB *e;
+    int isize;
 
     switch (mem) {
     case 0:
@@ -954,19 +961,19 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *lis
                 vb = 0;
                 if (dev->CreateVertexBuffer(nverts * 64, usage, 0, (D3DPOOL)pool, &vb) < 0)
                     return;
+                isize = ninds * 2;
                 ib = 0;
-                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                if (dev->CreateIndexBuffer(isize, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 64;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 2;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 64;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = isize;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 2;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - SegTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 64) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 64) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1003,6 +1010,10 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegTangent *> *lis
 }
 
 // 0x513240: as the SegTangent list (Segmented1, 0x20 bytes for each vertex: the first 0x20 bytes of the vertex of the file).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1018,7 +1029,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *lis
     unsigned char *vdata;
     GPMVERT32 *dst;
     int i;
-    MODELVB *e;
+    int isize;
 
     switch (mem) {
     case 0:
@@ -1053,19 +1064,19 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *lis
                 vb = 0;
                 if (dev->CreateVertexBuffer(nverts * 32, usage, 0, (D3DPOOL)pool, &vb) < 0)
                     return;
+                isize = ninds * 2;
                 ib = 0;
-                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                if (dev->CreateIndexBuffer(isize, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 32;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 1;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 32;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = isize;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 1;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Segmented1: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 32) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 32) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1095,6 +1106,10 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented1 *> *lis
 }
 
 // 0x513780: as the SegTangent list (Segmented2, 0x28 bytes for each vertex: the vertices of the file).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1107,7 +1122,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *lis
     unsigned short *idata;
     int n;
     unsigned char *vdata;
-    MODELVB *e;
+    int isize;
 
     switch (mem) {
     case 0:
@@ -1142,19 +1157,19 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *lis
                 vb = 0;
                 if (dev->CreateVertexBuffer(nverts * 40, usage, 0, (D3DPOOL)pool, &vb) < 0)
                     return;
+                isize = ninds * 2;
                 ib = 0;
-                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                if (dev->CreateIndexBuffer(isize, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 40;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 1;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 40;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = isize;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 1;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Segmented2: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 40) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 40) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1178,6 +1193,10 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSegmented2 *> *lis
 }
 
 // 0x513ca0: as the SegTangent list (Skinned OLD, 0x2c bytes for each vertex; always in system memory).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1190,7 +1209,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *lis
     unsigned short *idata;
     int n;
     unsigned char *vdata;
-    MODELVB *e;
+    int isize;
 
     switch (mem) {
     case 0:
@@ -1225,19 +1244,19 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *lis
                 vb = 0;
                 if (dev->CreateVertexBuffer(nverts * 44, usage, 0, (D3DPOOL)pool, &vb) < 0)
                     return;
+                isize = ninds * 2;
                 ib = 0;
-                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                if (dev->CreateIndexBuffer(isize, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 44;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 3;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 44;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = isize;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 3;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Skinned OLD: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 44) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 44) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1261,6 +1280,10 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinnedOld *> *lis
 }
 
 // 0x5141d0: as the SegTangent list (Skinned, 0x38 bytes for each vertex).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1273,7 +1296,7 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
     unsigned short *idata;
     int n;
     unsigned char *vdata;
-    MODELVB *e;
+    int isize;
 
     switch (mem) {
     case 0:
@@ -1308,19 +1331,19 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
                 vb = 0;
                 if (dev->CreateVertexBuffer(nverts * 56, usage, 0, (D3DPOOL)pool, &vb) < 0)
                     return;
+                isize = ninds * 2;
                 ib = 0;
-                if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
+                if (dev->CreateIndexBuffer(isize, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 56;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 4;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 56;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = isize;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 4;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - Skinned: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 56) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 56) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -1344,6 +1367,10 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinned *> *list, 
 }
 
 // 0x514710: as the SegTangent list (SkinnedTangent, 0x50 bytes for each vertex: the vertex (0x38 bytes) and its tangent).
+// near: at the end, the inlined destructor of batch calls the
+// const_iterator constructor (iterator()) where retail inlines it (the
+// inline budget; more source makes it worse: dead locals, an isize local in
+// the SkinTangent list). The stores of the entry of g_VBs are retail's.
 void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *list, int mem)
 {
     IDirect3DDevice8 *dev = Ghw_GetDevice();
@@ -1398,16 +1425,15 @@ void CreateModelVB(IDirect3DVertexBuffer8 **bufs, std::deque<CSkinTangent *> *li
                 ib = 0;
                 if (dev->CreateIndexBuffer(ninds * 2, usage, D3DFMT_INDEX16, (D3DPOOL)pool, &ib) < 0)
                     return;
-                e = &g_VBs[g_NumVB];
-                e->vb = vb;
-                e->ib = ib;
-                e->size = nverts * 80;
-                e->isize = ninds * 2;
-                e->vid = mem == 2;
-                e->kind = 5;
+                g_VBs[g_NumVB].vb = vb;
+                g_VBs[g_NumVB].size = nverts * 80;
+                g_VBs[g_NumVB].ib = ib;
+                g_VBs[g_NumVB].isize = ninds * 2;
+                g_VBs[g_NumVB].vid = mem == 2;
+                g_VBs[g_NumVB].kind = 5;
                 g_NumVB++;
                 sprintf(g_ModelText, "Created VB - SkinnedTangent: %ld models  (%ldk)  v =%5ld i =%5ld\n",
-                    batch.size(), (nverts * 80) >> 10, nverts, ninds);
+                    batch.size(), (unsigned)(nverts * 80) >> 10, nverts, ninds);
             }
             if (vb->Lock(0, 0, &vdata, 0) >= 0) {
                 if (ib->Lock(0, 0, (BYTE **)&idata, 0) >= 0) {
@@ -3145,7 +3171,8 @@ void FreeModelBuffers(void)
 }
 
 // 0x518090 (near: retail adds the offset of the entry to its base in
-// another register): makes the shaders, the shadows, the vertex and index buffers
+// another register; tried: k * 0x98 + descs, &descs[k * 0x98], a
+// GPMSURFDESC index, descs then += , an int sum): makes the shaders, the shadows, the vertex and index buffers
 // and the materials of the models again (a new device).
 void RebuildModels(void)
 {
@@ -3425,7 +3452,9 @@ void SetModelDetail(int detail)
 // 0x5187a0: the model of the file name (with the extension .3DI): the one
 // that is loaded, or a new one (then *loaded is 1); 0 if it fails. It
 // gives the model from its field +4.
-// near: registers (retail keeps loaded in ebx and m in esi).
+// near: registers (retail keeps loaded in ebx and m in esi). Retail makes
+// the new model in a temporary (t, as a constructor that takes the name
+// would); its init code is probably that constructor.
 CModel *LoadGpmModel(char *name, int *loaded)
 {
     char file[0x80];
@@ -3444,15 +3473,16 @@ CModel *LoadGpmModel(char *name, int *loaded)
             break;
     }
     if (!m) {
-        m = new CModel;
-        if (m) {
-            strcpy(m->name, file);
-            m->flagsor = g_LoadFlags;
-            m->flagsand = g_LoadMask;
-            m->next = g_ModelList;
-            g_ModelList = m;
+        CModel *t = new CModel;
+        if (t) {
+            strcpy(t->name, file);
+            t->flagsor = g_LoadFlags;
+            t->flagsand = g_LoadMask;
+            t->next = g_ModelList;
+            g_ModelList = t;
             g_ModelCount++;
         }
+        m = t;
         if (m->Load(file)) {
             delete m;
             return 0;
