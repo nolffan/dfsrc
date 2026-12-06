@@ -2632,20 +2632,17 @@ int BuildInt2(int *buf, int size, int a, int b)
 
 // 0x423370: an id and a key word (each letter with its halves swapped and
 // xor 0xea).
-// near: retail tests the first letter in memory (cmpb $0,(%esi)) and loads
-// it again in the loop body; ours keeps it in %cl (for, do-while and a char
-// local give the same).
 int BuildKeyMsg(char *buf, int size, char id, char *text)
 {
     char *p = buf;
     char *end = buf + size;
+    int i;
 
     if (++p < end)
         p[-1] = id;
-    while (*text) {
+    for (i = 0; text[i]; i++) {
         if (++p < end)
-            p[-1] = ((*text >> 4) | (*text << 4)) ^ 0xea;
-        text++;
+            p[-1] = ((text[i] >> 4) | (text[i] << 4)) ^ 0xea;
     }
     if (++p < end)
         p[-1] = 0;

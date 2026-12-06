@@ -148,8 +148,13 @@ int LoadPowerups(char *file)
         }
     }
     memset(g_Powerups, 0, g_NumPowerups * sizeof(POWERUPDEF));
-    // near: retail keeps the dead store of r (in the slot of file).
-    r = ParseFile(file, ParsePowerup, 0x2a5a8ead);
+    // retail keeps the dead store of the result (in the slot of file): a
+    // volatile local.
+    {
+        volatile int r2;
+
+        r2 = ParseFile(file, ParsePowerup, 0x2a5a8ead);
+    }
     return 0;
 }
 

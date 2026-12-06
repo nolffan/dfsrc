@@ -2122,24 +2122,14 @@ void GetCameraPos(VECTOR *pos, VECTOR *angle)
     *angle = g_CameraAngle;
 }
 
-// Tests that an object has a model.
-inline int HasModel(OBJECT *obj)
-{
-    MODEL *m = obj->model;
-
-    if (m == 0 && (obj->flags & 4))
-        m = (MODEL *)obj->unknown2c;
-    return m != 0;
-}
-
-// 0x441800: near: retail has a redundant "je; jne" after the test of
-// OBJECT+0x2c (2 bytes). The point of an object where its attachment is (OBJECT+0x268)
+// 0x441800: the point of an object where its attachment is (OBJECT+0x268)
 // in the world. Returns 2 when the object has no model (its position).
+// The test of the inlined PlaceModel gives retail's "je; jne".
 int AttachPoint(VECTOR *out, OBJECT *obj)
 {
     MATRIX m;
 
-    if (!HasModel(obj)) {
+    if (!PlaceModel(obj)) {
         out->x = obj->pos.x;
         out->y = obj->pos.y;
         out->z = obj->pos.z;

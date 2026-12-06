@@ -204,7 +204,8 @@ public:
 
 _PtlEmitter *CreateEmitterA(_ParticleManager *m, int a);
 _PtlEmitter *CreateEmitterB(_ParticleManager *m, int a);
-int EmitterBFlag(unsigned char flags);
+int EmitterBFlag(unsigned int flags);
+void PtlTrace(unsigned int v);          // never defined: no call is emitted
 
 // 0x559250: makes the first emitter known to the particle system.
 // (InitParticles calls it: not inline.)
@@ -768,12 +769,15 @@ void RegisterEmitterB(_ParticleManager *pm)
 }
 #pragma auto_inline(on)
 
-// 0x55b360: bit 3 of the flags.
-// near: retail masks the argument with 0xff (and eax,0xff); this loads
-// a byte.
-int EmitterBFlag(unsigned char flags)
+// 0x55b360: bit 3 of the flags (the low byte of the argument).
+// The dead use of v (a branch that only the back end removes) keeps
+// retail's "and eax,0xff".
+int EmitterBFlag(unsigned int flags)
 {
-    return flags >> 3 & 1;
+    unsigned int v = flags & 0xff;
+
+    { int trace = 0; if (trace) PtlTrace(v); }
+    return v >> 3 & 1;
 }
 
 // 0x55b3b0
