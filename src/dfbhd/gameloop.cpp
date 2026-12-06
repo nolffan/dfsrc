@@ -1634,7 +1634,8 @@ void RenderEnvFace(int unused, int face, int size)
 // side of the player, then the four classes (CQB, medic, sniper, gunner)
 // with the players of each.
 // near: retail keeps y in edi and i in esi (ours: the reverse; the order of
-// the declarations and an index loop do not change it).
+// the declarations and an index loop do not change it). The rest of the
+// code is the same.
 void DrawRespawnMenu(void)
 {
     char *text;

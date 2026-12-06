@@ -449,6 +449,25 @@ linkage has no unwind state for its own `new` expressions either
   the helper inside `#pragma auto_inline(off)`. Dead locals in the callee
   did not change the decision there, nor in `RemoveEmitter` (the
   thresholds of `Update` 0x54ff80 and of `Free` 0x553520 are the same).
+* (N6) Tests of one value against a list (`!_stricmp(GetName(), "A") ||
+  ...`) in one condition make VC6 load the vtable into `eax` and `edx` in
+  turn. One `if` for each test, each with its own call and `return`, keeps
+  `eax` for all the tests, and VC6 merges the calls into one block
+  (`_AITask::Save` 0x409e80, `_AITeamTask::Save` 0x40b200).
+* (N6) A `switch` in which each case has its own `return`: of two cases
+  with the same code, VC6 keeps the FIRST and the case jumps to it. With
+  one result variable, `break` and one `return` after the `switch`, VC6
+  keeps the LAST, as retail (`StatValue` 0x4a37d0: the cases 18 and 28).
+* (N6) `if (!dst || n < 1) return; if (!src) { *dst = 0; return; } while
+  ...` (two early returns): VC6 pushes the saved register in the prologue,
+  as retail. With `if (src) { while ... } *dst = 0;` it pushes it after
+  the first tests (`StrCopy` 0x446ed0).
+* (N6) A local array is not put in the home slot of a dead parameter; a
+  scalar can be. Two out-parameters of `SinCos` as an array `c[2]` let
+  VC6 give the home slots to the other two (`ScFx2Tgt` 0x4968a0).
+* (N6) `head = a[i]; p = a[i];` (the slot read two times) keeps the copy
+  in another register than `head = a[i]; p = head;` (`AddAnimSeq`
+  0x413920).
 
 * (P1, W1) A float zero that retail adds from the stack (`movl $0` to a
   slot, then `fadds` of the slot) is a `volatile float` local set to 0;

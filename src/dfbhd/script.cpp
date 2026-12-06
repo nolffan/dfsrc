@@ -2020,29 +2020,33 @@ int ScFxRain(int *fx)
     return 0;
 }
 
-// near: stack slots (retail keeps sy and sp in the home slots of fx and
-// tgt; the order of the declarations does not change it).
+// near: the order of the loads and stores of p.particle and p.pos (retail
+// stores p.particle after two loads of the position). The two cosines are
+// an array: thus VC6 puts sy and sp (not the cosines) in the home slots of
+// fx and tgt, as retail. Tried: the four statements in other orders, the
+// position field by field.
 // 0x4968a0: "fx2tgt fx tgt": a particle effect at a target, in its
 // direction.
 int ScFx2Tgt(int *fx, int *tgt)
 {
     OBJECT *obj = FindTarget(*tgt);
     PARTICLE p;
-    int sp, sy, cp, cy;
+    int sp, sy;
+    int c[2];
 
     if (!obj)
         return 1;
     if (!*fx)
         return 1;
     memset(&p, 0, sizeof(p));
-    SinCos(obj->yaw, &sy, &cy);
-    SinCos(obj->pitch, &sp, &cp);
+    SinCos(obj->yaw, &sy, &c[0]);
+    SinCos(obj->pitch, &sp, &c[1]);
     p.particle = *fx;
     p.pos = obj->pos;
     p.type = 1;
     p.target = g_PlayerState.player;
-    p.dir.x = FixedMul22(cy, cp) >> 6;
-    p.dir.y = FixedMul22(sy, cp) >> 6;
+    p.dir.x = FixedMul22(c[0], c[1]) >> 6;
+    p.dir.y = FixedMul22(sy, c[1]) >> 6;
     p.dir.z = sp >> 6;
     p.unknown08 = 0;
     SpawnParticle(&p, 0);
