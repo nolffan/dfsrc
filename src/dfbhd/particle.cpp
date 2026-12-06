@@ -1819,6 +1819,8 @@ extern "C" SNDSET *FindEffectSound(char *name);              // 0x55d310 (ptlfil
 // 0x551c90: resolves the definition: the definition that it is made from
 // (its name at +0x48), the tables of the definition and of its parts, and
 // the sounds. Returns 1 when all of them are found.
+// near: retail keeps this in edi (ours: esi) and pushes edi first. Tried
+// (no change): d as a macro of name, the first if written the other way.
 int _PtlParticleDef::Vf08()
 {
     PTLPARTICLEDATA *d = (PTLPARTICLEDATA *)name;

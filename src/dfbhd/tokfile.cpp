@@ -190,8 +190,8 @@ int HexValue(char *s)
     int d;
     char *start;
 
-    len = strlen(s);
     i = 0;
+    len = strlen(s);
     if (!s)
         return 0;
     while (s[i] == ' ')
@@ -208,8 +208,8 @@ int HexValue(char *s)
         return 0;
     value = 0;
     mul = 1;
-    for (n--; n >= 0; n--) {
-        switch (start[n]) {
+    for (j = n - 1; j >= 0; j--) {
+        switch (start[j]) {
         case '0':
             d = 0;
             break;
