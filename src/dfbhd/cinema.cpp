@@ -152,7 +152,11 @@ int g_Unknownb5b87c;                                         // 0xb5b87c
 // 0x4ef1e0: the scene over the picture of the game: its actors, the bars
 // (black, or with the alpha of the fade) and the colour over the picture.
 // near: retail puts the block of the fade after the return (and keeps a
-// second epilogue); ours keeps it in place.
+// second epilogue); ours keeps it in place. Retail jumps from the fade
+// block to the call of Ghw_SetColor in the other block (a merged tail).
+// Tried: the two blocks written out in full (VC6 merges the tails as
+// retail does, but keeps the order), if (!fade) {...} else {...}, the
+// fade block after the return with goto (VC6 moves it back).
 void DrawCinemaOver(void)
 {
     float uv[4];
@@ -582,7 +586,8 @@ extern int g_ScreenH;                                        // 0x95b8b0
 // screen (with the clear, the far terrain and the zoom of the player) or
 // in the render target (scaled to the picture). near: retail pops the
 // arguments of the clear before the push of DrawLodView, and the
-// registers of the viewport.
+// registers of the viewport. Tried: a dead branch after Ghw_Clear, the
+// three calls of the clear in an inline function (no change).
 void RenderCinema(int target)
 {
     float sx, sy;
@@ -1332,14 +1337,17 @@ void CCineText::Load()
 // 0x4f2010: the time of the text is 62 frames, 4 more for each
 // character and 12 for each line; at most three lines. near: as
 // CTextFade's constructor (retail computes this->ttid again for
-// GameText2 and pushes esi first).
+// GameText2 and pushes esi first). The local d gives retail's lea of the
+// destination before the test of ttid. Tried: if (!ttid) ttid = ... before
+// strcpy (no change).
 CTeletype::CTeletype(int time, int length, char *ttid, int x, int y, int font, int flags)
 {
     int lines = 0;
     int ticks = 0x3e;
     char *p;
+    char *d = this->ttid;
 
-    strcpy(this->ttid, ttid ? ttid : "!EMPTY_TTID");
+    strcpy(d, ttid ? ttid : "!EMPTY_TTID");
     text = GameText2("CineText", this->ttid);
     if (!text)
         text = this->ttid;
@@ -1770,8 +1778,6 @@ static inline void SetCinemaName(char *name)
 // picture <mission>.pcx, in the letterbox.
 void PlayCinema(char *name)
 {
-    char pic[0x80];
-
     SetLetterbox();
     g_CinemaOn = 1;
     g_Unknownb5b90c = 0;
@@ -1783,6 +1789,8 @@ void PlayCinema(char *name)
     if (file_ExistsEx(g_CinemaName)) {
         LoadCinema(g_CinemaName);
     } else {
+        char pic[0x100];
+
         strcpy(pic, g_9f1f62);
         SetExtension(pic, "pcx");
         if (file_ExistsEx(pic)) {

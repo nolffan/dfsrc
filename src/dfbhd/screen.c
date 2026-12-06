@@ -143,7 +143,8 @@ void screen_DestroyAll(void)
  * u.bms.fn) after the test of SCR_CINE; ours puts it at the end of the chain.
  * "(BMS || CINE) && fn" in one test puts it in retail's place, but then the
  * pointer goes in ecx (not eax) and a null fn goes on to the next tests.
- * Tried: an empty "if (!fn) ;", "else continue". The p++ that only occurs
+ * Tried: an empty "if (!fn) ;", "else continue", "if (!fn) goto" the
+ * end of the loop body, fn in a local. The p++ that only occurs
  * when !g_ScreenChanged gives retail's registers and its jump past the
  * add. */
 /* 0x5704b0: starts the items of the screen. */

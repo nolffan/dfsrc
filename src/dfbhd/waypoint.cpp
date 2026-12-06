@@ -514,7 +514,8 @@ done:
 // near: retail has an epilogue of its own for the end of the loop
 // (block order). Tried: if (i == start) return; a do-while with a goto to
 // the select; the select and a return in the loop. All jump to the last
-// epilogue.
+// epilogue. Also tried: early returns for the tests of the weapon, a
+// do-while with both tests (worse).
 void CycleWeapon(int dir)
 {
     WEAPONDEF *def;
