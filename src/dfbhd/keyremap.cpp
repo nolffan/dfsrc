@@ -382,15 +382,13 @@ void Key_listDOWN(BUTTONPRIM *b, int state)
     }
 }
 
-// 0x4e34e0 (near: the bias of the pointer of the line and the test of the
-// count): the lines of the list of the remap: the keys of the player
+// 0x4e34e0: the lines of the list of the remap: the keys of the player
 // that can be remapped (flag 0x800, not 0x20), with their texts, sorted
 // (CompareKeys); their count.
 int Unknown4e34e0(void)
 {
     char mod[0x20];
     char key[0x20];
-    REMAPLINE *l;
     int n;
     short i;
     KEYDEF *k;
@@ -398,27 +396,26 @@ int Unknown4e34e0(void)
 
     memset(g_RemapLines, 0, sizeof(g_RemapLines));
     n = 0;
-    l = g_RemapLines;
     for (i = 0; i < g_Pilot->numKeys; i++) {
         k = &g_Pilot->keys[i];
         if ((k->flags & 0x20) || !(k->flags & 0x800))
             continue;
-        l->id = k->id;
-        l->flags = k->flags;
-        l->order = k->order;
-        l->order2 = k->order2;
-        l->bind[0] = k->bind[0];
-        l->bind[1] = k->bind[1];
-        l->bind[2] = k->bind[2];
-        l->bind[3] = k->bind[3];
-        l->bind1c = k->bind1c;
-        l->bind1d = k->bind1d;
-        l->cmd = k->cmd;
-        l->index = i;
-        strcpy(l->desc, MenuText2Default("Text", k->name, g_KeyCmdDefs[k->cmd].text));
+        g_RemapLines[n].id = k->id;
+        g_RemapLines[n].flags = k->flags;
+        g_RemapLines[n].order = k->order;
+        g_RemapLines[n].order2 = k->order2;
+        g_RemapLines[n].bind[0] = k->bind[0];
+        g_RemapLines[n].bind[1] = k->bind[1];
+        g_RemapLines[n].bind[2] = k->bind[2];
+        g_RemapLines[n].bind[3] = k->bind[3];
+        g_RemapLines[n].bind1c = k->bind1c;
+        g_RemapLines[n].bind1d = k->bind1d;
+        g_RemapLines[n].cmd = k->cmd;
+        g_RemapLines[n].index = i;
+        strcpy(g_RemapLines[n].desc, MenuText2Default("Text", k->name, g_KeyCmdDefs[k->cmd].text));
         KeyName(mod, key, k->bind[0]);
         if (k->bind[0]) {
-            t = l->text;
+            t = g_RemapLines[n].text;
             *t = 0;
             if (k->flags & 0x100)
                 strcat(t, MenuText2Default("Keys", "Ctrl-", "XXCtrl - "));
@@ -428,7 +425,6 @@ int Unknown4e34e0(void)
                 strcat(t, MenuText2Default("Keys", "Shift-", "XXShift - "));
             strcat(t, MenuText2Default("Keys", mod, key));
         }
-        l++;
         if (++n >= 190)
             break;
     }
@@ -808,9 +804,9 @@ void WriteKeyList(void)
     fclose(f);
 }
 
-// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx, and
-// its pointer d points to the start of the KEYDEF, ours to +8. Tried: four
-// names for n, "n++; if (n == 190)", ">= 190"): the
+// 0x4e45c0 (near: registers; retail keeps n in memory and i in ebx.
+// g_KeyDefs[n].field (not a pointer d) gives retail's pointer. Tried: five
+// names for n and for i, "n++; if (n == 190)", ">= 190"): the
 // key map of the game: def_keys.bin (a player), else the
 // commands of the table that can be remapped (190 at most); then the keys
 // of zboard.key (when the API is registered) and of default.key.
@@ -819,7 +815,6 @@ void LoadKeyDefs(void)
     PLAYER p;
     FILE *f;
     short i;
-    KEYDEF *d;
     int n;
     int old;
 
@@ -836,19 +831,18 @@ void LoadKeyDefs(void)
         for (i = 0; i < 0x300; i++) {
             if (!(g_KeyCmdDefs[i].flags & 0x4000000))
                 continue;
-            d = &g_KeyDefs[n];
-            d->cmd = i;
-            d->id = g_KeyCmdDefs[i].id;
-            d->flags = g_KeyCmdDefs[i].flags;
-            d->order = g_KeyCmdDefs[i].type;
-            d->order2 = g_KeyCmdDefs[i].order;
-            d->bind[0] = g_KeyCmdDefs[i].key;
-            d->bind[1] = g_KeyCmdDefs[i].key3;
-            d->bind[2] = g_KeyCmdDefs[i].key2;
-            d->bind[3] = g_KeyCmdDefs[i].key4;
-            d->bind1c = g_KeyCmdDefs[i].button;
-            d->bind1d = g_KeyCmdDefs[i].button2;
-            strcpy(d->name, g_KeyCmdDefs[i].name);
+            g_KeyDefs[n].cmd = i;
+            g_KeyDefs[n].id = g_KeyCmdDefs[i].id;
+            g_KeyDefs[n].flags = g_KeyCmdDefs[i].flags;
+            g_KeyDefs[n].order = g_KeyCmdDefs[i].type;
+            g_KeyDefs[n].order2 = g_KeyCmdDefs[i].order;
+            g_KeyDefs[n].bind[0] = g_KeyCmdDefs[i].key;
+            g_KeyDefs[n].bind[1] = g_KeyCmdDefs[i].key3;
+            g_KeyDefs[n].bind[2] = g_KeyCmdDefs[i].key2;
+            g_KeyDefs[n].bind[3] = g_KeyCmdDefs[i].key4;
+            g_KeyDefs[n].bind1c = g_KeyCmdDefs[i].button;
+            g_KeyDefs[n].bind1d = g_KeyCmdDefs[i].button2;
+            strcpy(g_KeyDefs[n].name, g_KeyCmdDefs[i].name);
             if (++n == 190)
                 break;
         }
