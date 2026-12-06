@@ -93,6 +93,9 @@ file.
   `FireCone` are identical with the names `sn`, `cs`, `sn2`, `cs2` and
   near with `a`, `b`, `c`, `d`). When two stack slots are exchanged and
   no other thing is different, try other names.
+* VC6 makes `a * c + c` (one constant twice) into `(a + 1) * c`. A cast
+  of the product (`(double)(a * c) + c`) keeps the multiplication and
+  the addition (`cinema.cpp`: `CCameraMove::Update`).
 * A `volatile` store keeps its place before the loads that come after it
   in the source (`powerup.cpp`: `PowerupObject`, the store of -1 before
   the load of the model).

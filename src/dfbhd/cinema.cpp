@@ -359,16 +359,18 @@ int g_Unknownb5b8f0[3];                                    // 0xb5b8f0
 int g_Unknownb5b030[3];                                    // 0xb5b030
 int g_Unknownb5b02c;                                         // 0xb5b02c
 
-// 0x4f0500: the next frame of the scene. near: retail clears the two
-// arrays with two zero registers (ecx, edx); ours with edi, which it
-// also compares with the actor.
+// 0x4f0500: the next frame of the scene. The two arrays are cleared in
+// one loop (VC6 unrolls it).
 void UpdateActors(void)
 {
     CActor *a;
+    int i;
 
     g_CinemaTime++;
-    g_Unknownb5b8f0[0] = g_Unknownb5b8f0[1] = g_Unknownb5b8f0[2] = 0;
-    g_Unknownb5b030[0] = g_Unknownb5b030[1] = g_Unknownb5b030[2] = 0;
+    for (i = 0; i < 3; i++) {
+        g_Unknownb5b8f0[i] = 0;
+        g_Unknownb5b030[i] = 0;
+    }
     g_Unknownb5b02c = 1;
     for (a = g_Actors; a; a = a->next) {
         if (g_CinemaTime >= a->time && g_CinemaTime <= a->time + a->length) {
@@ -1126,6 +1128,8 @@ static inline float AngleDegrees(unsigned int a)
 // 0x4f19a0: the camera between its two places at the part frac of the
 // move (linear, or eased by the kind 1..3); the angles through
 // quaternions. near: ours computes frac * pi + pi as (frac + 1) * pi.
+// In case 3 the cast to double keeps the product and the sum: without it
+// VC6 makes frac * c + c into (frac + 1) * c.
 void CCameraMove::Update()
 {
     float f;
@@ -1142,7 +1146,7 @@ void CCameraMove::Update()
         f = (float)sin(frac * 1.5707963267948966);
         break;
     case 3:
-        f = ((float)cos(frac * 3.141592653589793 + 3.141592653589793) + 1.0f) * 0.5f;
+        f = ((float)cos((double)(frac * 3.141592653589793) + 3.141592653589793) + 1.0f) * 0.5f;
         break;
     default:
         f = frac;
@@ -1485,20 +1489,25 @@ CTextFade::CTextFade(int time, int length, char *section, char *ttid, int x, int
     this->h = (float)h;
 }
 
-// 0x4f2500: the font of the text (couri20b.fnt). near: retail keeps the
-// byte offset of the font (i * 0x10c) in a register, ours the index.
+// The font of the byte offset o in g_CinemaFonts.
+#define FONTAT(o) (*(GFont **)((char *)&g_CinemaFonts[0].font + (o)))
+
+// 0x4f2500: the font of the text (couri20b.fnt). Retail keeps the byte
+// offset of the font (i * 0x10c) in a register: o.
 void CTextFade::Load()
 {
     int i = font;
     void *data;
+    unsigned o;
 
     if (i < 0)
         return;
-    if (g_CinemaFonts[i].font)
+    o = i * sizeof(CINEFONT);
+    if (FONTAT(o))
         return;
-    g_CinemaFonts[i].font = new GFont;
+    FONTAT(o) = new GFont;
     data = file_LoadFileEx("couri20b.fnt");
-    g_CinemaFonts[i].font->Load((GFONTFILE *)data);
+    FONTAT(o)->Load((GFONTFILE *)data);
     fmem_Free(data);
 }
 
