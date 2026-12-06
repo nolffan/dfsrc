@@ -1709,8 +1709,8 @@ void Call4545a0(OBJECT *obj)
 // 0x4542c0: the soldiers of the same team byte (+0x285) as the vehicle
 // obj become its riders (at most 16); each takes the nearest free "agun"
 // point of its model as its seat. MoveRiders then moves them with it.
-// near: the induction pointers of the two loops over pos (retail points
-// at .z) and registers.
+// The pointer p in the two loops over pos gives retail's induction
+// pointers (at .z).
 void SeatRiders(OBJECT *obj)
 {
     VEHAI *ai;
@@ -1721,6 +1721,7 @@ void SeatRiders(OBJECT *obj)
     MATRIX m;
     VECTOR pos[16];
     VECTOR v;
+    VECTOR *p;
     OBJECT *r;
     unsigned int bestd;
     unsigned int d;
@@ -1765,11 +1766,14 @@ void SeatRiders(OBJECT *obj)
     else
         PlaceMatrix(&m, &obj->place);
     for (i = 0; i < count; i++) {
-        v = *offs[i];
+        v.x = offs[i]->x;
+        v.y = offs[i]->y;
+        v.z = offs[i]->z;
         TransformPoint(&m, &v, &v);
-        pos[i].x = v.x;
-        pos[i].y = v.y;
-        pos[i].z = v.z;
+        p = &pos[i];
+        p->x = v.x;
+        p->y = v.y;
+        p->z = v.z;
     }
     for (i = 0; i < ai->numseats; i++) {
         r = ai->seats[i].obj;
@@ -1778,9 +1782,10 @@ void SeatRiders(OBJECT *obj)
         for (j = 0; j < count; j++) {
             if (!offs[j])
                 continue;
-            dx = r->pos.x - pos[j].x;
-            dy = r->pos.y - pos[j].y;
-            dz = r->pos.z - pos[j].z;
+            p = &pos[j];
+            dx = r->pos.x - p->x;
+            dy = r->pos.y - p->y;
+            dz = r->pos.z - p->z;
             d = FixedMul(dx, dx) + FixedMul(dy, dy) + FixedMul(dz, dz);
             if (d < bestd) {
                 best = j;

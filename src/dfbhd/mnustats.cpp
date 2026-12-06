@@ -72,8 +72,7 @@ void FormatTime(int t, char *out)
     ADDTIME(out, t, "TIME_SECONDS")
 }
 
-// 0x4e7400 (near: the base of the induction pointer of the loop of the sums,
-// +0x08 for +0x02): the texts of the statistics of the pilot: of the multiplayer
+// 0x4e7400: the texts of the statistics of the pilot: of the multiplayer
 // games, and the sums of its missions. Retail bug: the loop clears the first
 // text of the multiplayer statistics eleven times, not each one.
 void Unknown4e7400(void)
@@ -101,22 +100,23 @@ void Unknown4e7400(void)
     sprintf(g_PilotStatsMp[9].text, "%d", g_Pilot->mpstats[11]);
     sprintf(g_PilotStatsMp[10].text, "%d", g_Pilot->mpstats[12]);
     memset(&sum, 0, sizeof(sum));
+    // The records without a pointer local give retail's induction pointer
+    // (the address of unknown02).
     for (i = 0; i < 128; i++) {
-        r = &PLAYERMISSIONS(g_Pilot)[i];
-        if (r->used) {
-            sum.unknown02 += r->unknown02;
-            sum.unknown08 += r->unknown08;
-            sum.unknown0c += r->unknown0c;
-            sum.unknown03 += r->unknown03;
-            sum.unknown0a += r->unknown0a;
-            sum.unknown16 += r->unknown16;
-            sum.unknown04 += r->unknown04;
-            sum.unknown14 += r->unknown14;
-            sum.unknown0e += r->unknown0e;
-            sum.unknown10 += r->unknown10;
-            sum.unknown12 += r->unknown12;
-            sum.unknown15 += r->unknown15;
-            sum.unknown18 += r->unknown18;
+        if (PLAYERMISSIONS(g_Pilot)[i].used) {
+            sum.unknown02 += PLAYERMISSIONS(g_Pilot)[i].unknown02;
+            sum.unknown08 += PLAYERMISSIONS(g_Pilot)[i].unknown08;
+            sum.unknown0c += PLAYERMISSIONS(g_Pilot)[i].unknown0c;
+            sum.unknown0a += PLAYERMISSIONS(g_Pilot)[i].unknown0a;
+            sum.unknown03 += PLAYERMISSIONS(g_Pilot)[i].unknown03;
+            sum.unknown16 += PLAYERMISSIONS(g_Pilot)[i].unknown16;
+            sum.unknown04 += PLAYERMISSIONS(g_Pilot)[i].unknown04;
+            sum.unknown14 += PLAYERMISSIONS(g_Pilot)[i].unknown14;
+            sum.unknown0e += PLAYERMISSIONS(g_Pilot)[i].unknown0e;
+            sum.unknown10 += PLAYERMISSIONS(g_Pilot)[i].unknown10;
+            sum.unknown12 += PLAYERMISSIONS(g_Pilot)[i].unknown12;
+            sum.unknown15 += PLAYERMISSIONS(g_Pilot)[i].unknown15;
+            sum.unknown18 += PLAYERMISSIONS(g_Pilot)[i].unknown18;
         }
     }
     n = 0;
