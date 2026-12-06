@@ -714,7 +714,8 @@ void Unknown543350(PLACE *eye, VECTOR *in, VECTOR *out)
 // the point itself, then moved down and to the side by a fraction of h, then
 // to the other side.
 // near: the stack slots (retail has three scalar slots under the vectors;
-// this puts one above them and one in the home slot of p).
+// this puts one above them and one in the home slot of p). The scalars in
+// an inner block after the first test do not change it.
 int PointHidden(VECTOR *p, int h)
 {
     VECTOR eye;

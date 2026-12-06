@@ -789,6 +789,9 @@ char *TextBufAdd(TEXTBUF *b, char *s)
 #pragma auto_inline(on)
 
 // 0x49aa60: the respawn record of a player starts again at its place.
+// near: retail copies spawn.y and spawn.z through esi and loads pl->obj
+// after them; ours uses ecx and loads pl->obj first (registers; a local
+// for spawn.x does not change it).
 void ServerSpawnReset(SVRPLAYER *pl, int *msg)
 {
     int n = *msg;
@@ -901,7 +904,9 @@ extern int g_9f21c8;                                         // 0x9f21c8 (not de
 // 0x49ad20: a player throws an object (msg: the kind of its definition,
 // the place, the yaw and the pitch, the flags 1 and 2); the players in
 // the game that are not bots get its state (message 0x1e).
-// near: the order of the message reads and their stores.
+// near: the order of the message reads and their stores (the scheduler;
+// the order of the stores of o.pos gives the stack slots of x and y;
+// MSGREADU does not change the order).
 void ServerThrowRequest(SVRPLAYER *pl, char *msg)
 {
     int type;
@@ -922,8 +927,8 @@ void ServerThrowRequest(SVRPLAYER *pl, char *msg)
     flags = MSGREAD(msg, unsigned char);
     MSGTRACE(msg);
     memset(&o, 0, sizeof(o));
-    o.pos.y = y;
     o.pos.x = x;
+    o.pos.y = y;
     o.pos.z = z;
     o.yaw = yaw;
     o.pitch = 0;
@@ -1206,7 +1211,8 @@ void ServerSetTarget(SVRPLAYER *pl, char *msg)
 
 // 0x49b6e0: an emote of a player (message 0x29, once).
 // near: retail stores the zero of the memset before the load of *msg; ours
-// loads first (memset, a short store, an initialiser).
+// loads first (memset, a short store, an initialiser, MSGREAD, a volatile
+// store, a pointer to m, a structure, m in an inner block: no change).
 void ServerPlayerEmote(SVRPLAYER *pl, char *msg)
 {
     char m[2];
@@ -1237,7 +1243,8 @@ extern DOOR g_Doors[];                                       // 0x87a7d8
 // door and n). A closed or closing door only opens (state 1); an opening or
 // open door changes only for n == 3.
 // near: retail loads the state of the door as a dword and stores %ax; ours
-// loads a word (the source form of the store is not known).
+// loads a word (the source form of the store is not known: casts, a copy
+// in state and an inline function with an int argument do not change it).
 void ServerDoorRequest(SVRPLAYER *pl, char *msg)
 {
     int id = MSGREAD(msg, short);
@@ -2252,6 +2259,9 @@ int BuildObjectStates(char *buf, int size, SVRPLAYER *pl)
 }
 
 // 0x49e130: a coded block (BuildRoundData) as the message.
+// near: retail loads len into ecx (the count of the copy) and copies it to
+// eax; ours the reverse (PutData written out, len <= end - p, a copy of
+// len and an unsigned count do not change it).
 int BuildCoded(char *buf, int size, int a, int b)
 {
     char *p = buf;
@@ -2734,7 +2744,7 @@ int ext_Call(int a, int b, int c);                           // 0x56f1f0 (nlib.h
 // of the check. A wrong answer of a human player goes to the punt log
 // ("GCRC"), counts as a cheat (0x15) and kicks the player.
 // near: registers (retail tests the time buffer of PuntLog in ecx, ours
-// in eax).
+// in eax; an early return or a nested if does not change it).
 void ServerCrcCheck(SVRPLAYER *pl, char *msg)
 {
     int i = MSGREAD(msg, char);
@@ -3239,7 +3249,9 @@ void ReaderInit(MSGREADER *r, char *data, int len)
 
 // 0x4a1920: a ping to the player pl (message 0x40: its number); a ping
 // that has no answer yet is sent again with the same number.
-// near: retail pushes esi and edi before the test of g_Replay.
+// near: retail pushes esi and edi before the test of g_Replay (ours after
+// it: shrink-wrapping); an early return, a goto to the end and an
+// initialiser of p do not change it.
 void ServerPing(SVRPLAYER *pl)
 {
     int *p;
@@ -3673,6 +3685,9 @@ extern int g_9ddcb0;                                         // 0x9ddcb0
 // objectives; at the end of the time the best team wins (0: no winner).
 // Retail bug: in the type 3 the team 4 with the most time gives the win
 // to the team 1.
+// near: registers only (retail loads g_9f21b8 before g_Server after the
+// call in the loop of the type 4, and other registers in the compares of
+// the types 1 and 3; not tried yet).
 void ServerCheckGameOver(void)
 {
     SVRPLAYER *pl;
@@ -4601,8 +4616,10 @@ static inline void PutObjNumber(char *q, OBJECT *obj)
 // each player of the team of pl (of all the teams when its byte
 // +0xade09 is set) its id and the number of its soldier. The bots only
 // when 0x9f2194 is set.
-// near: the stack slots (retail: a frame of 0xb0 bytes) and the branch
-// order of on.
+// near: the stack slots (retail: a frame of 0xb0 bytes, count above end
+// and one more scalar slot) and the branch order of on (retail puts on = 0
+// first; the inverted test, ?: and on = a with a later test of 0 do not
+// give it).
 int BuildState(char *buf, int size, SVRPLAYER *pl, int a)
 {
     int count;

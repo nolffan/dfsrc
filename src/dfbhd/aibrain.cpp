@@ -124,7 +124,8 @@ int CAIBrain::Think(int *pstate)
 
 // 0x409a10
 // near: the order of the store of points and the copy (instruction
-// scheduling) and the reload of b in the inline constructor.
+// scheduling) and the reload of b in the inline constructor (ai.h; only
+// this file uses the constructor, a change of the header is not tried).
 void CAIBrain::ThrowGrenade(VECTOR *targets, int count, int a, int b)
 {
     SetTask(new _AITaskThrowGrenade(this, targets, count, a, b));
@@ -179,15 +180,14 @@ int CAIBrain::Load(BRAINSAVE *s)
     return 1;
 }
 
-// near: esi and ebx are swapped (s, i).
 // 0x409cb0: saves the brains of all objects (0xff for an object with no
 // brain) and gives the size of the save.
 int SaveBrains(BRAINSAVE *s)
 {
-    int i;
+    int i = 0;
 
     if (s && g_NumObjects > 0) {
-        for (i = 0; i < g_NumObjects; i++, s++) {
+        for (; i < g_NumObjects; s++, i++) {
             if (g_Objects[i].info && g_Objects[i].info->brain)
                 g_Objects[i].info->brain->Save(s);
             else

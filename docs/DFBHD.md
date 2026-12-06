@@ -922,6 +922,13 @@ linkage has no unwind state for its own `new` expressions either
 * (N8) The order of stores of the axes to a static matrix decides the order of the loads into registers: `FMatrixFromDir` 0x55dfe0 stores the axes a column after the other (`m[0], m[4], m[8], m[1], ...`).
 * (N8) A loop `for (i = 0; i < n; i += 2) sum += p[i];` keeps the index. Retail's form (`lea 1(n); shr 1` and a `dec`/`jne` count, the pointer `add 2`) comes from an explicit count down: `if (n > 0) { k = (unsigned)(n + 1) >> 1; do { sum += *p; p += 2; } while (--k); }` (`LoadTexture` 0x4f9f30).
 * (N8) A change in a later function of a file can change an earlier function: in `texcache.cpp`, `sx * width` in place of `width * sx` in `SetViewMatrixAt` 0x4fbed0 makes `SetViewMatrix` 0x4fbcc0 not identical. Run `try.sh` on the whole file after each change.
+
+* (N1) In `buf[n]` (a byte store, scale 1), the local that the source sets first is the index register of the address and the other one is the base. `map_LoadText` 0x5679c0 is identical when `n` takes the result of the `_llseek` before `buf = malloc(...)`: then `n` is the older local and `buf` is the base (`(%ebx,%eax,1)`).
+* (N1) An initialiser in the declaration (`int i = 0;`, then `for (; ...)`) gives other registers than `for (i = 0; ...)`; the order of the steps of the loop (`s++, i++`) changes the order of the increments (`SaveBrains` 0x409cb0).
+* (N1) Two locals that read the same global (`old = g; res = g;`) give one load into the second local and a copy into the first. `res = old` (or `old = res`) gives other registers or a spill (`CB_Resolution` 0x4e6c20).
+* (N1) Values that only depend on the outer loops can be written in the inner loop: VC6 moves them out, but in another order than when the source computes them in the outer loop (the x87 order of `fy * fy + fx * fx`, the place of `xor esi,esi` of the loop counter). Locals that are declared in the body of a loop free their stack slot for a later block (`InitLightShaders` 0x50c2b0: `code` shares the slot of `fx`).
+* (N1) An unused local array in an inline function still takes space in the frame of the caller (`sys_Filter` in `WinMain` 0x569e60: 4 bytes more).
+* (N1) Not changed by the order or the names of the declarations: the stack slots of the scalars that `__asm` blocks use (`LogSysInfo` 0x5af3b0) and the order of the aggregates (`GetCpuSpeed` 0x5af1a0). Not changed by the order of the terms: the x87 order of `l->r * g_LightColor[0]` (`SetLightTexture` 0x50d790).
 Known so far:
 
 | Range | File | State |

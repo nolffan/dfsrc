@@ -138,7 +138,7 @@ void FillLightTexture(unsigned int *bits, int size, int kind)
     }
 }
 
-// 0x50c2b0 (near: the x87 registers of the two squares): the textures of the lights (texlight2d: a spot, 64 x 64;
+// 0x50c2b0: the textures of the lights (texlight2d: a spot, 64 x 64;
 // texlightspot1d: the falloff of a spot, 64 x 8; texlightcrn: a cone,
 // 128 x 128), their materials and, when the card has pixel shaders, the
 // pixel shader of the lit textures and its two materials. Retail bug:
@@ -150,7 +150,6 @@ void InitLightShaders(void)
     DWORD *bits;
     DWORD *bits2;
     int x, y, z;
-    float fx, fy, fz;
     int v;
     GHWCAPS caps;
     GPERMDATA p;
@@ -175,9 +174,11 @@ void InitLightShaders(void)
     }
     g_TexLightSpot1d = Ghw_CreateTexture("texlightspot1d", bits2, 64, 8, 0, 0x40001);
     for (y = 0; y < 128; y++) {
-        fy = abs(y - 64) * (1.0f / 64.0f);
         for (x = 0; x < 128; x++) {
+            float fx, fy;
+
             fx = abs(x - 64) * (1.0f / 64.0f);
+            fy = abs(y - 64) * (1.0f / 64.0f);
             if (x == 0 || x == 127 || y == 0 || y == 127) {
                 bits[y * 128 + x] = 0;
             } else {
@@ -190,11 +191,13 @@ void InitLightShaders(void)
     }
     g_TexLightCrn = Ghw_CreateTexture("texlightcrn", bits, 128, 128, 0, 1);
     for (z = 0; z < 32; z++) {
-        fz = abs(z - 16) * (1.0f / 14.0f);
         for (y = 0; y < 32; y++) {
-            fy = abs(y - 16) * (1.0f / 14.0f);
             for (x = 0; x < 32; x++) {
+                float fx, fy, fz;
+
                 fx = abs(x - 16) * (1.0f / 14.0f);
+                fy = abs(y - 16) * (1.0f / 14.0f);
+                fz = abs(z - 16) * (1.0f / 14.0f);
                 if (x == 0 || x == 31 || y == 0 || y == 31 || z == 0 || z == 31) {
                     cube[(z * 32 + y) * 32 + x] = 0;
                 } else {
@@ -219,7 +222,7 @@ void InitLightShaders(void)
     g_LightCrnMat = Ghw_NewMaterial(g_TexLightCrn, 0x20602);
     g_LightCrnMat->Set44((BYTE *)0);
     Ghw_GetDeviceCaps(&caps);
-    if (caps.pshaders && caps.filter >= 4) {
+    if (caps.pshaders && (unsigned)caps.filter >= 4) {
         char ps[] =
         "\r\n"
         " ps.1.1\r\n"
@@ -782,7 +785,8 @@ void SetBoxLights(VECTOR *min, VECTOR *max)
 }
 
 // 0x50d6c0 (near: the compiler puts the block of the owner before the
-// disable, retail after it): enables the lights that FindLights found and that the view
+// disable, retail after it; the blocks after the return with gotos and
+// one condition with ?: do not give it; retail's lea has id as the base): enables the lights that FindLights found and that the view
 // can see (four at most) and disables the others.
 int EnableFoundLights(void)
 {
@@ -822,7 +826,9 @@ on:
 }
 
 // 0x50d790 (near: the order of the first factors of the colours and the
-// slots of r, g, b): the texture matrices that map the world to the light texture
+// slots of r, g, b: retail has 8 bytes more of scalars, and g is not in
+// the home slot of id; g_LightColor[i] * l->r and a float local for the
+// scale do not change it): the texture matrices that map the world to the light texture
 // of the light id (its place and its radius), the material of its colour
 // and the material of the light texture (spot: g_LightSpotMat).
 void SetLightTexture(int id, int spot)

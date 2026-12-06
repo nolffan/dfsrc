@@ -38,7 +38,6 @@ static char *s_MapData;                 /* at 0xe93714, the text of the map file
 static void (*s_MapNotify)(int done);   /* at 0xe93718 */
 static char s_None[4];                  /* at 0xe9371c */
 
-/* near: retail indexes buf[n] with the base and the index the other way. */
 /* 0x5679c0: loads a text file (with a 0 at its end). */
 char *map_LoadText(char *name, int *size)
 {
@@ -55,7 +54,8 @@ char *map_LoadText(char *name, int *size)
         _lclose(f);
         return 0;
     }
-    if (_llseek(f, 0, FILE_BEGIN) == HFILE_ERROR) {
+    n = _llseek(f, 0, FILE_BEGIN);
+    if (n == HFILE_ERROR) {
         _lclose(f);
         return 0;
     }
@@ -1024,6 +1024,8 @@ void sys_Capture(void)
 /* The filter of the exceptions of the game: the report, then the exit. */
 static __inline int sys_Filter(EXCEPTION_POINTERS *info)
 {
+    int unused[1];  /* not used: retail's frame has these 4 bytes (WinMain) */
+
     if (s_Crashed)
         return 0;
     s_Crashed = 1;
@@ -1076,7 +1078,6 @@ static __inline void sys_StartTimer(void)
     g_Timer.on = 1;
 }
 
-/* near: retail's frame has 4 bytes more (an unknown local). */
 /* 0x569e60 */
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {

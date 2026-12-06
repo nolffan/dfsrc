@@ -1007,7 +1007,8 @@ inline void SelectRemapLine(BUTTONPRIM *b)
 }
 
 // near: retail tests b before it pushes the registers (an early return),
-// and its blocks of the device switch come in another order.
+// and its blocks of the device switch come in another order. `if (b)
+// switch` and a result local (r = 0) do not change it.
 // 0x4e4a70: the buttons "Input_remap" (DATA 0: the selection of the line,
 // 1: the remap for the device), "Input_remapKM" and the others (DATA 3..8:
 // the column of the remap): the line of the button waits for the new key,
@@ -1964,12 +1965,10 @@ void menus_SetVideo(void)
 int CB_Resolution(BUTTONPRIM *b, int state)
 {
     int old = g_Options.game_res;
-    int res = old;
+    int res = g_Options.game_res;
     int i;
 
-    // near: retail loads game_res into res (esi) and copies it to old
-    // (edi); ours the other way round.
-    b->unknown2ec = res;
+    b->unknown2ec = old;
     if (state) {
         for (i = 0; i < 11; i++) {
             res += atoi(b->param1);

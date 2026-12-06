@@ -1634,7 +1634,10 @@ extern "C" int HeliKey(int cmd, int a, int b, int c, int d)
     return r;
 }
 
-// near: retail sets its zero register (edi) before the first store.
+// near: retail sets its zero register (edi) before the first store (of
+// flags); ours sets it after that store. With the store of 0 to unknown04
+// first, ours sets edi first, but then the order of the two stores is
+// wrong. The other orders of the three first stores do not give it.
 // 0x435a70: starts a helicopter: its flags, its gear and doors down and
 // closed, the loadout (the .ldo file of the map for the player's), the
 // rearm at a FARP, its matrix, the engine sound, its shadow and light, the
