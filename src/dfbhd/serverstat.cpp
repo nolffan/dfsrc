@@ -987,7 +987,10 @@ static inline void SendObjectData(SVRPLAYER *pl, OBJECT *obj)
 // player pl in the game: at most 8, the nearest first; five of them in
 // turn (from pl's index) go first.
 // near: retail loads len into ecx and copies it to eax for the copy of
-// the data (as ServerSendObjects).
+// the data (as ServerSendObjects). Tried in SendObjectData: p = (char *)
+// memcpy(p, buf, len) + len, p = g_ServerMsg.data + len, p += len before
+// the memcpy.
+
 void ServerSendNearObjects(SVRPLAYER *pl)
 {
     int i;

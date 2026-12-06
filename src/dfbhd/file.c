@@ -310,7 +310,6 @@ int file_ReadEx(void *buf, int size)
     FILETRACE(buf);
 }
 
-/* near: as file_ReadEx (pff_Seek). */
 /* 0x564670 */
 int file_SeekEx(int offset, int whence)
 {
@@ -319,6 +318,7 @@ int file_SeekEx(int offset, int whence)
     if (g_File.inPff)
         return pff_Seek(offset, whence, g_File.pff);
     return _llseek(g_File.handle, offset, whence);
+    FILETRACE(0);
 }
 
 /* 0x5646d0 */

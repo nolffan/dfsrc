@@ -2543,12 +2543,12 @@ void SaveTGA(char *name, void *pixels, int w, int h)
 // percent (it moves to value + 10 by one each draw) and, with
 // g_LoadDigits, the percent in segment digits. Not more than one draw
 // in g_LoadInterval ms for the same value.
-// near: retail keeps the number of a digit in eax, ours in edx (same size).
 void DrawLoadScreen(int value)
+
 {
     int x, y;
     int i;
-    unsigned int n, digit;
+    unsigned int digit;
     int seg;
     int rect[4];
     int bx, bw, by, bh;
@@ -2592,12 +2592,11 @@ void DrawLoadScreen(int value)
             // 0x10 bottom left, 0x20 top left, 0x40 middle
             seg = 0;
             if (i == 0)
-                n = (unsigned int)g_LoadProgress / 100;
+                digit = (unsigned int)g_LoadProgress / 100 % 10;
             else if (i == 1)
-                n = (unsigned int)g_LoadProgress / 10;
+                digit = (unsigned int)g_LoadProgress / 10 % 10;
             else
-                n = g_LoadProgress;
-            digit = n % 10;
+                digit = (unsigned int)g_LoadProgress % 10;
             switch (digit) {
             case 0: seg = 0x3f; break;
             case 1: seg = 0x06; break;
@@ -3916,11 +3915,18 @@ IDNAME *FindIdName(IDNAME *list, int id)
 // &list->name))" (a second load, no lea), "p = &list->name" in the body,
 // the comma form, (&list->name)[0].
 // 0x4bd0d0: the entry of name (any case) in the same list.
+// near: retail tests list->name in ecx and keeps &list->name in eax (lea)
+// for the argument of _stricmp ((%eax)), also at the end of the loop.
+// Tried: a char **s set in the condition (s = &list->name, list->name;
+// *(s = &list->name)) or declared in the body.
 IDNAME *FindNameId(IDNAME *list, char *name)
 {
     if (list)
         while (list->name) {
             if (!_stricmp(list->name, name))
+
+
+
                 return list;
             list++;
         }

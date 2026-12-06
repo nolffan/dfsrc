@@ -1122,6 +1122,11 @@ void SavePlayers(void)
 }
 
 // 0x4da1d0: a new player: the default options, macros, loadouts and keys.
+// near: only the five inline CopyString copies: retail keeps dst in ecx
+// and indexes the store as (dst - src)[s] (mov ecx,edi; sub eax,edi;
+// mov cl,(edi,eax)), ours as dst[i] (cl,(esi,edi)); retail tests the first
+// dst with cmp edi(0),ecx. Tried: *(dst + i), src[i] in place of s (worse).
+
 void InitPlayer(PLAYER *p, char *loadout)
 {
     char name[] = "MACRO_0";

@@ -216,8 +216,8 @@ int g_9eaab4;                                                // 0x9eaab4, the pl
 #define g_StatVehicles g_Stats.vehicles
 #define g_StatSoldiers g_Stats.soldiers
 #define g_StatAircraft g_Stats.aircraft
-#define g_StatScores g_Stats.scores
-#define g_StatPoints g_Stats.points
+#define g_StatScores g_Stats.killedai          // CountScore adds to the counts of the AI
+#define g_StatPoints g_Stats.killedaipoints
 
 OBJECT g_EffectObj;                                          // 0x9ed338
 int g_9ed618;                                                // 0x9ed618
