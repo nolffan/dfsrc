@@ -44,7 +44,10 @@ int g_GateOptions[11];                  /* 0xf664e0 */
 #define GATE_ERR(e) { e, #e }
 
 /* 0x5b8cd0 (near: retail saves ebx, esi and edi before the first test;
- * registers): copies the first line of s (at most size - 1 characters) to
+ * registers; the copy loop is not rotated: it jumps back to the test of
+ * size. p = s before the test of *s saves the three registers first, but a
+ * for (;;) with breaks and a goto loop are rotated as the while is):
+ * copies the first line of s (at most size - 1 characters) to
  * line; *next is the start of the next line. The length, or -1. */
 int gate_ReadLine(char *s, char **next, char *line, int size)
 {
@@ -1037,7 +1040,9 @@ int gate_Unpack(unsigned char *p, int n, unsigned char *dst, int *size)
     return 0;
 }
 
-/* 0x5ba290 (near: retail has 0x194 bytes of locals, WSADATA is 0x190):
+/* 0x5ba290 (near: retail has 0x194 bytes of locals, WSADATA is 0x190;
+ * an unused char[4], an err local and a dead branch with &err do not add
+ * the 4 bytes):
  * starts Winsock 1.1. */
 int gate_Startup(void)
 {

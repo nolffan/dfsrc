@@ -517,7 +517,9 @@ void ff_StopPeriodic(void)
 
 /* 0x56c720: a shake of the magnitude v (0..10000) that fades in time
  * (-1: for ever).
- * near: retail stores the duration after the pop of edi. */
+ * near: retail stores the duration after the pop of edi. The stores of
+ * the duration after cAxes do not give it (and make ff_SetSpring, before it
+ * in the file, not identical). */
 void ff_SetShake(int v, unsigned int time)
 {
     DIPERIODIC p;
