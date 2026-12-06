@@ -531,8 +531,11 @@ extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
 #endif
 
-// near: as FindPlaneTarget (the address of the priorities, the test of
-// the flags of the info).
+// near: only the stack slots of the locals (the instructions are
+// retail's): retail has passes, n, second, air and def at -0x4..-0x14 and
+// i at -0x28, ours a value of the score at -0x8 and i at -0x24. The
+// pointer prio and the int test of the flags give retail's instructions
+// (FindPlaneTarget in attach.cpp can take the same changes).
 // 0x451b70: the target of a ground vehicle: as FindPlaneTarget
 // (attach.cpp, 0x44de30), without the target of its leader.
 OBJECT *FindVehicleTarget(OBJECT *obj)
@@ -544,6 +547,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     int second;
     int air;
     char *def;
+    int *prio;
     int fov1, fov2;
     int k;
     int n;
@@ -567,6 +571,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     if (!ai)
         return 0;
     def = ai->def;
+    prio = (int *)(def + 0x28);
     if (!obj->side && !(OBJ_FIELD(obj->info, int, 0x34) & 0x200))
         return 0;
     if (g_9f3710)
@@ -574,7 +579,7 @@ OBJECT *FindVehicleTarget(OBJECT *obj)
     fov1 = (*(unsigned int *)(def + 0x48) | 0x1000000) >> 24;
     fov2 = (*(unsigned int *)(def + 0x40) | 0x1000000) >> 24;
     for (k = 0; k < 4; k++) {
-        switch (((int *)(def + 0x28))[k]) {
+        switch (prio[k]) {
         case 0:
             if (!*(int *)(def + 0x50))
                 continue;
@@ -1717,8 +1722,8 @@ void Call4545a0(OBJECT *obj)
 // 0x4542c0: the soldiers of the same team byte (+0x285) as the vehicle
 // obj become its riders (at most 16); each takes the nearest free "agun"
 // point of its model as its seat. MoveRiders then moves them with it.
-// near: the induction pointers of the two loops over pos (retail points
-// at .z) and registers.
+// The pointer p in the two loops over pos gives retail's induction
+// pointers (at .z).
 void SeatRiders(OBJECT *obj)
 {
     VEHAI *ai;
@@ -1729,6 +1734,7 @@ void SeatRiders(OBJECT *obj)
     MATRIX m;
     VECTOR pos[16];
     VECTOR v;
+    VECTOR *p;
     OBJECT *r;
     unsigned int bestd;
     unsigned int d;
@@ -1773,11 +1779,14 @@ void SeatRiders(OBJECT *obj)
     else
         PlaceMatrix(&m, &obj->place);
     for (i = 0; i < count; i++) {
-        v = *offs[i];
+        v.x = offs[i]->x;
+        v.y = offs[i]->y;
+        v.z = offs[i]->z;
         TransformPoint(&m, &v, &v);
-        pos[i].x = v.x;
-        pos[i].y = v.y;
-        pos[i].z = v.z;
+        p = &pos[i];
+        p->x = v.x;
+        p->y = v.y;
+        p->z = v.z;
     }
     for (i = 0; i < ai->numseats; i++) {
         r = ai->seats[i].obj;
@@ -1786,9 +1795,10 @@ void SeatRiders(OBJECT *obj)
         for (j = 0; j < count; j++) {
             if (!offs[j])
                 continue;
-            dx = r->pos.x - pos[j].x;
-            dy = r->pos.y - pos[j].y;
-            dz = r->pos.z - pos[j].z;
+            p = &pos[j];
+            dx = r->pos.x - p->x;
+            dy = r->pos.y - p->y;
+            dz = r->pos.z - p->z;
             d = FixedMul(dx, dx) + FixedMul(dy, dy) + FixedMul(dz, dz);
             if (d < bestd) {
                 best = j;

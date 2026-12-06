@@ -206,13 +206,16 @@ static inline void GameTypeText(char *tmp, int t)
 // 0x4985a0: the status of the player pl (a block "PLAYER": the times in
 // each state, the versions and the ids) to the address of the reports,
 // scrambled.
-// near: retail loads the start time into a register before the
-// difference (as ServerStatusReport).
+// near: the port: retail pushes a 32-bit load of g_StatusPort; our
+// conversion to the short argument loads 16 bits after a xor (also with
+// (short), (unsigned short) and *(short *)&g_StatusPort). The time of the
+// call in a local t gives retail's load of the start time.
 void PlayerStatusReport(SVRPLAYER *pl)
 {
     char buf[0x4000];
     char tmp[0x200];
     int n;
+    DWORD t;
 
     if (!pl || !g_Multiplayer || g_9f218c != 1 || pl->bot || pl->unknownade0b || !g_StatusAddr)
         return;
@@ -224,7 +227,8 @@ void PlayerStatusReport(SVRPLAYER *pl)
     sprintf(buf + strlen(buf), "\tLOBBY \"%s\"\r\n", tmp);
     GameTypeText(tmp, g_GameType);
     sprintf(buf + strlen(buf), "\tGAMETYPE \"%s\"\r\n", tmp);
-    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (GetTickCount() - pl->status.start) / 1000);
+    t = GetTickCount();
+    sprintf(buf + strlen(buf), "\tRUNNING %ld\r\n", (t - pl->status.start) / 1000);
     sprintf(buf + strlen(buf), "\tLOADINGMISSION %ld\r\n", (unsigned int)pl->status.times[0] / 1000);
     sprintf(buf + strlen(buf), "\tWAITINGTOBEGIN %ld\r\n", (unsigned int)pl->status.times[1] / 1000);
     sprintf(buf + strlen(buf), "\tPLAYING %ld\r\n", (unsigned int)pl->status.times[2] / 1000);

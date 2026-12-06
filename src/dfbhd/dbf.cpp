@@ -512,6 +512,9 @@ void DialogText(char *text)
 
 // 0x4bd620: loads the sound banks and the dialog file of a mission and
 // finds the sounds of the table.
+// near: retail computes the address of name (lea edx) before the choice
+// of the source of the strcpy; ours after it. Tried: the condition the
+// other way, *g_DialogName, != 0, a local for the source (?: and if).
 void LoadMissionSounds(char *bank, char *bank2)
 {
     char name[80];
@@ -1609,7 +1612,7 @@ void RunMenus(MENUREC *rec)
 // 0x4bf120: the record rec of the menus goes on the top of their stack
 // (at most 50; the last place is written again); it becomes 0xa02254.
 // near: retail pushes the saved registers before the call of key_Flush
-// (ours after the test of rec; also with SP4).
+// (ours after the test of rec; also with SP4). Tried: if (rec) { ... }.
 void SetGameMenu(MENUREC *rec)
 {
     MENUREC *r;

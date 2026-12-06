@@ -110,8 +110,12 @@ inline void CacheDescriptors(CPUSYSINFO *info, unsigned int r)
 // version of Windows. A retail bug: for the size of the second cache of
 // an AMD processor, it compares the signature of cpuid 0x80000001 (not the
 // highest function of cpuid 0x80000000) with 6.
-// near: the stack slots of the registers of cpuid and the order of a few
-// stores.
+// near: the stack slots of the registers of cpuid (retail: a at -0x8, d
+// at -0x4; ours the other way) and the order of a few stores (amd3dnow
+// before simd; the store of n after the test). The order of the
+// declarations does not change the slots; a real store d = 0 at the start
+// gives d -0x4 (thus the slots follow the uses, not the declarations).
+// Tried also: simd after amd3dnow, if ((n = a & 0xff) > 0).
 void GetSysInfo(CPUSYSINFO *info)
 {
     unsigned int a;
@@ -349,7 +353,11 @@ int PageFileUsed(void)
 }
 
 #pragma auto_inline(off)
-// near: retail pushes the saved registers late (shrink-wrapping).
+// near: retail pushes the saved registers late (shrink-wrapping): only
+// edi before the test of t, with a copy of the epilogue for !t, and esi
+// after it; it also computes sym with a lea. Tried: if (t) { ... },
+// a result local set in each branch (r = 0; ... return r;), without the
+// inner return, if (t && g_MapCount), return (int)t, two early returns.
 // 0x4c6fa0: the parser of the second pass of the map file: the address
 // of the current symbol, then its size (to the last "ret" before the next
 // symbol).

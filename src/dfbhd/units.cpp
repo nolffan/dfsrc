@@ -1082,6 +1082,12 @@ void ServerPlaceMsg(SVRPLAYER *pl, int *msg)
 }
 
 // 0x4b3430: a move of a player from its last place (msg: three shorts).
+// near (150 bytes, the size of retail): retail reads x at (p) before
+// two adds of p, keeps x in edx and i in ebx (pushed after the first
+// test), and stores x and y at once; ours keeps i in edx. Tried: volatile
+// reads (all, some), MSGTRACE, MSGREADU, a short pointer, locals x, y, z,
+// x read before the increment, pt.n = 1 first, if/else in place of the
+// early return.
 void ServerMoveMsg(SVRPLAYER *pl, char *msg)
 {
     SPAWNPT pt;

@@ -272,7 +272,8 @@ void DefaultVideo(int *cfg)
 }
 
 // 0x467ca0: the default video settings of the menus from the hardware.
-// near: retail keeps 2 in eax, ours in edi (scheduling).
+// near: retail keeps 2 in eax, ours in edi (scheduling). Tried: 2 + (x
+// != 0), x ? 3 : 2, the order of the locals.
 void DefaultVideo2(int *cfg)
 {
     int big;
@@ -443,7 +444,9 @@ int Hook467ad0(int a, int b, int c, int d, int e)
 // 0x467d70: the draw of a thing that sways in the wind of a helicopter
 // (a tree): the part 1 turns about its pivot by the strength of the wind
 // at the object and a sum of sines of the time and the place.
-// near: registers (retail keeps &obj->place in ebx from the start).
+// near: registers (retail keeps &obj->place in ebx and obj in esi from the
+// start, model in edi; ours obj in ebx). Tried: pl initialised in its
+// declaration (also as the first local), &obj->place in FPlaceMatrix.
 void DrawSway(GMODEL *model, int unused, OBJECT *obj)
 {
     int strength;
@@ -597,7 +600,10 @@ void BreakUpdate(OBJECT *obj, int event, int arg)
 
 // 0x468380: the models of the user points of an object (their names up
 // to a space) go to OBJECT+0x18c.
-// near: the stack slots of i and out are exchanged.
+// near: the stack slots of i and out are exchanged, and retail makes the
+// zero (edx) before the lea of out. Tried: the order of the declarations,
+// out set in the if or in the for, out[i] or an index in place of out++,
+// i = 0 before or after the other statements.
 void LoadPointModels(OBJECT *obj)
 {
     int i;
@@ -1398,10 +1404,13 @@ inline int ReadCCValue(void)
     return v;
 }
 
-// A byte of g_95bb00 (retail loads each one).
+// A byte of g_95bb00 that VC6 does not join with the byte next to it.
 #define CCBYTE(i) (((volatile char *)g_95bb00)[i])
 
-// 0x46a160 (near: the order of the loads of the bytes of g_95bb00): the
+// 0x46a160 (near: retail loads byte 0 of g_95bb00 before the second shl,
+// ours before the third; all four bytes volatile load them in source
+// order, bytes 0 and 1 not volatile are one load; tried also 1 and 0
+// volatile, 0 first in the or, int locals): the
 // start of the game: the memory, the input, the files and
 // the texts of the game, the API client, the CD and CC.BIN, the system,
 // the 3D device, the definitions and the fonts; 0 if the game cannot run.
@@ -1442,7 +1451,7 @@ int GameStart(char *cmdline)
     strcpy(g_GameDir, g_AssetsCd);
     CheckCD();
     ReadCCBin(g_95bb00, 4);
-    g_95bb04 = (((CCBYTE(3) << 8 | CCBYTE(2)) << 8 | CCBYTE(1)) << 8 | CCBYTE(0)) ^ 0xabadabad;
+    g_95bb04 = (((g_95bb00[3] << 8 | g_95bb00[2]) << 8 | g_95bb00[1]) << 8 | CCBYTE(0)) ^ 0xabadabad;
     g_95bb08 = ReadCCValue();
     SortKeyCmds();
     Nothing();
@@ -1571,8 +1580,10 @@ void SystemInfoBox(void)
 // hardware does not take it.
 // Retail bug: the centred window is clamped at left and right, not at
 // left and top (docs/RETAIL_BUGS.md).
-// near: register allocation (retail keeps windowed in ebx, bits and mode
-// in memory).
+// near: register allocation (retail keeps windowed in ebx and a copy at
+// -0x8, bits at -0x4, mode at 8(%ebp), w and h in esi and edi, and the
+// address of GetWindowRect in ebx; its frame is 0x28 bytes, ours 0x24:
+// ours keeps windowed only at -0x4 and bits in a register).
 int SetVideoMode(int mode)
 {
     RECT win;

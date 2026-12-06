@@ -547,6 +547,12 @@ int FindSaves(void)
 }
 
 // 0x4dca20: sorts the saved games, the newest first.
+// near (150 bytes, the size of retail): only registers. Retail keeps
+// n - 1 in edx and swapped in ecx (the count of the rep movs); ours keeps
+// n - 1 in ecx and swapped in esi. Tried: the order and the types of the
+// locals, a local for n - 1, while in place of do, swapped = 1 first,
+// memcpy, the compares written the other way, a pointer to the entry,
+// unsigned __int64 compares (shorter).
 void SortSaves(int n)
 {
     SAVEGAME t;
@@ -979,8 +985,7 @@ void hostgame_inc(BUTTONPRIM *b, int state)
     }
 }
 
-// 0x4dd830 (near: retail keeps the tab in ecx, we in eax; the test of the
-// game type is the other way): the buttons "hostgame_OptionTab": the four tabs of the options
+// 0x4dd830: the buttons "hostgame_OptionTab": the four tabs of the options
 // of the host (PARAM1 is the step; the tab of the teams needs a game type,
 // the tab of NovaWorld not the service 2). The first tab shows the score
 // limit of the game type, which the variable control 0xa35650 changes.
@@ -994,13 +999,17 @@ void hostgame_OptionTab(BUTTONPRIM *b, int state)
         return;
     }
     if (b)
-        state = atoi(b->param1) + g_a356e0;
-    g_a356e0 = state;
+        g_a356e0 += atoi(b->param1);
+    else
+        g_a356e0 = state;
     if (g_a356e0 < 1)
         g_a356e0 = 4;
     else if (g_a356e0 > 4)
         g_a356e0 = 1;
-    if (g_a356e0 == 2 && !g_Options.mp_gametype || g_a356e0 == 4 && g_Options.mp_service == 2)
+    if (g_a356e0 == 2) {
+        if (!g_Options.mp_gametype)
+            g_a356e0 += atoi(b->param1);
+    } else if (g_a356e0 == 4 && g_Options.mp_service == 2)
         g_a356e0 += atoi(b->param1);
     if (g_a356e0 < 1)
         g_a356e0 = 4;
