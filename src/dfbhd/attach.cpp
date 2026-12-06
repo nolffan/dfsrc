@@ -438,7 +438,9 @@ int VehWeaponAim(OBJECT *obj, PLACE *out, unsigned int n, char **pts, char *wd, 
 // Also retail loads the type into esi before the four loads of def (ours
 // loads it into ecx after the first one). Tried: the type loaded after
 // the loads of def, the test without the local type, "type != 1", the
-// arms of the d8 test the other way round (all worse or the same).
+// arms of the d8 test the other way round, ternaries for w1 and w2, w1
+// before the test, a local for ai->def in the test, the copy of the
+// place before scan.self (all worse or the same).
 // Tests that the target of a vehicle is in the view of its first
 // weapon (if it has one; else the vehicle itself is returned), or of its
 // second one (turned with the vehicle).
@@ -563,53 +565,59 @@ int GroundAround(OBJECT *obj)
 
 // 0x44d360: the height of a vehicle above the ground at its place (r: the
 // distance of the four points around it).
-// near: registers and the schedule of the arguments of GroundHeight.
-// `if (t > h)` gives the compares of retail (21 bytes differ, not 29).
-// Tried: r + obj->pos.x, a temporary for the x argument.
 int Unknown44d360(OBJECT *obj, int r)
 {
     VEHAI *ai = VEHAI_OF(obj);
     int h;
     int t;
+    int x, y;
 
     if (r) {
         h = HeightAt(obj, 0, 0, r << 4, r, 0);
-        t = GroundHeight(obj->pos.x + r, obj->pos.y);
+        y = obj->pos.y;
+        x = r + obj->pos.x;
+        t = GroundHeight(x, y);
         if (t > h)
             h = t;
-        t = GroundHeight(obj->pos.x - r, obj->pos.y);
+        y = obj->pos.y;
+        x = obj->pos.x - r;
+        t = GroundHeight(x, y);
         if (t > h)
             h = t;
-        t = GroundHeight(obj->pos.x, obj->pos.y + r);
+        y = obj->pos.y + r;
+        x = obj->pos.x;
+        t = GroundHeight(x, y);
         if (t > h)
             h = t;
-        t = GroundHeight(obj->pos.x, obj->pos.y - r);
+        y = obj->pos.y - r;
+        x = obj->pos.x;
+        t = GroundHeight(x, y);
         if (t > h)
             h = t;
     } else
         h = HeightAt(obj, 0, 0, 0x200000, 0x20000, 0);
-    if (h < g_Sky.water)
-        h = g_Sky.water;
+    t = g_Sky.water;
+    if (t > h)
+        h = t;
     if (ai) {
-        if (((obj->flags & 4) || obj->health < 1) && obj->unknown2c)
-            return h + ai->height2;
-        h += ai->height;
+        if (((obj->flags & 4) || obj->health <= 0) && obj->unknown2c)
+            h += ai->height2;
+        else
+            h += ai->height;
     }
     return h;
 }
 
-// 0x44d450: near: registers (retail keeps obj in ecx and dz in ebx). The
+// 0x44d450: the
 // heading and an estimate of the distance from obj to the
 // next node of its path (mode 1) or to its point (mode 3); -1 when there
 // is no way.
 int Unknown44d450(VEHPATH *p, OBJECT *obj)
 {
     VECTOR d;
-    int dz;
     int ax;
     int ay;
     int az;
-    OBJECT *o;
 
     switch (p->mode) {
     case 1:
@@ -617,14 +625,13 @@ int Unknown44d450(VEHPATH *p, OBJECT *obj)
             return -1;
         if (!g_Paths[p->path].count)
             return -1;
-        o = &g_PathObjects[g_Paths[p->path].nodes[p->node]];
-        p->nodeobj = o;
-        d.x = o->pos.x - obj->pos.x;
-        d.y = o->pos.y - obj->pos.y;
-        dz = o->pos.z - obj->pos.z;
+        p->nodeobj = &g_PathObjects[g_Paths[p->path].nodes[p->node]];
+        d.x = p->nodeobj->pos.x - obj->pos.x;
+        d.y = p->nodeobj->pos.y - obj->pos.y;
+        d.z = p->nodeobj->pos.z - obj->pos.z;
         ax = abs(d.x);
         ay = abs(d.y);
-        az = abs(dz);
+        az = abs(d.z);
         if (ax > ay)
             p->dist = ax + ((az + ay) * 5 >> 16);
         else
@@ -638,10 +645,10 @@ int Unknown44d450(VEHPATH *p, OBJECT *obj)
     case 3:
         d.x = p->pos.x - obj->pos.x;
         d.y = p->pos.y - obj->pos.y;
-        dz = p->pos.z - obj->pos.z;
+        d.z = p->pos.z - obj->pos.z;
         ax = abs(d.x);
         ay = abs(d.y);
-        az = abs(dz);
+        az = abs(d.z);
         if (ax > ay)
             p->dist = ax + ((az + ay) * 5 >> 16);
         else
@@ -658,7 +665,8 @@ int Unknown44d450(VEHPATH *p, OBJECT *obj)
 // the kinds 1 and 2).
 // near: retail keeps ai in ecx and the kind in eax (registers). Tried: a
 // switch on the kind, a kind local, if (ai) around the body, the two
-// stores in the other order or as two statements.
+// stores in the other order or as two statements, a local for the new
+// state in each case, one local for the kind and the new state.
 void SetVehMode(VEHAI *ai, int mode)
 {
     if (!ai)
@@ -901,8 +909,12 @@ extern "C" int ObjectsVisible(OBJECT *a, OBJECT *b);         // 0x468de0
 #define RAD2ANGLE 683565275.57643158                         // 0x611420, 2^31/pi
 #endif
 
-// near: retail computes the address of the priorities (def+0x28) before
-// the first tests, then tests the flags of the info in memory.
+// near: the same instructions as retail; only the stack slots differ
+// (50 operands). Retail has dx at -0x20 (shared with s1), dz at -0x18
+// (shared with s2) and n at -0x8; ours has dx at -0x8 (shared with s2)
+// and dz at -0x34 (shared with s1). Tried: the order of the declarations
+// (s1/s2, d/dist, dx/dy/dz, n or h first), the names of s1 and s2
+// exchanged: no change.
 // 0x44de30: the target of a plane: for each of the four priorities of its
 // definition (def+0x28: 0 the planes, then the objects of g_Objects; 1 the
 // static objects; 2 g_Objects; 3 the vehicles) the enemy in one of its two
@@ -931,7 +943,8 @@ OBJECT *FindPlaneTarget(OBJECT *obj)
     int s1, s2;
     int w3, w4;
     int score;
-    unsigned short h;
+    unsigned int h;
+    int *prio;
 
     best = 0;
     bestscore = 0;
@@ -942,6 +955,7 @@ OBJECT *FindPlaneTarget(OBJECT *obj)
     if (!ai)
         return 0;
     def = ai->def;
+    prio = (int *)(def + 0x28);
     fov1 = (*(int *)(def + 0x48) | 0x1000000) >> 24;
     fov2 = (*(int *)(def + 0x40) | 0x1000000) >> 24;
     if (!obj->side && !(OBJ_FIELD(obj->info, int, 0x34) & 0x200))
@@ -949,7 +963,7 @@ OBJECT *FindPlaneTarget(OBJECT *obj)
     if (g_9f3710)
         return 0;
     for (k = 0; k < 4; k++) {
-        switch (((int *)(def + 0x28))[k]) {
+        switch (prio[k]) {
         case 0:
             if (!*(int *)(def + 0x50))
                 continue;
@@ -1044,7 +1058,7 @@ OBJECT *FindPlaneTarget(OBJECT *obj)
                     s2 = 0x640000 / dist;
                 w3 = (o->flags & 0x4000) ? 0x60000 : 0x10000;
                 h = OBJ_FIELD(o, unsigned short, 0x282);
-                if (h) {
+                if ((unsigned short)h) {
                     if ((short)h < 0x10)
                         w4 = 0x10000 - (1 << (16 - h));
                     else
@@ -2057,16 +2071,19 @@ void VehicleMode10d(OBJECT *obj)
     VEHAI_OF(obj)->mode = 0x10;
 }
 
-// 0x450630: near: retail keeps a zero in ebx (t) for the compares and
-// the stores of zero (ours also has t = 0 in ebx, but tests ai with
-// "test" and pushes and stores immediates on the path of a dead vehicle).
-// Tried: t = 0 as a statement after ai. A vehicle looks for a target (it attacks it: the state 8, and
+// 0x450630: near: in the second arm of `if (VEHAI_OF(t))` retail loads
+// ai->def into ecx, ours into edx (2 instructions). The two arms have the
+// same text. Tried in the second arm: a local for the definition or for
+// the value, the assignment in the test, a goto, the two stores in the
+// other order, VEHAI_OF(obj) for ai. The zero in ebx for the compares,
+// the push and the stores comes from `else t = 0;` (not `t = 0` at the
+// declaration). A vehicle looks for a target (it attacks it: the state 8, and
 // the bits of the triggers of the two groups and paths); a dead vehicle
 // falls (the command 4, or 3 on the ground).
 void Unknown450630(OBJECT *obj)
 {
     VEHAI *ai = VEHAI_OF(obj);
-    OBJECT *t = 0;
+    OBJECT *t;
     VEHMSG m;
 
     if (!ai)
@@ -2074,6 +2091,8 @@ void Unknown450630(OBJECT *obj)
     if (obj->health > 0) {
         if (!(ai->def[0x64] & 2))
             t = FindPlaneTarget(obj);
+        else
+            t = 0;
         UpdateFlares(obj, ai, ai->def);
         if (t) {
             SetTrigBit4449c0(obj->group, t->group);

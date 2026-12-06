@@ -417,6 +417,32 @@ file.
   (`dbf.cpp` `PlayDialog` 0x4bda00). This is one of the "zero register"
   differences of wave 1; it does not explain a compare of a call result
   with the zero register (`sndbank.c` `PlayMusic` 0x560d70).
+* The zero register, the form that works: a local that gets its zero in
+  an `else` branch, not at its declaration. `OBJECT *t; ... if (!(flags
+  & 2)) t = FindPlaneTarget(obj); else t = 0;` gives `xor %ebx,%ebx` at
+  the top of the function, and then VC6 uses ebx for each zero of the
+  function: `cmp %ebx,%esi` for `if (!ai)`, `push %ebx` for an argument
+  0, `mov %bx,mem` for a store of 0 (`attach.cpp` `Unknown450630`
+  0x450630: all the zero differences went). With `OBJECT *t = 0;` at the declaration
+  the zero is a constant of the variable: VC6 uses ebx only for
+  `cmp %bx,mem` and has immediates in the other places. To write the
+  zero local into the expressions (`f(obj, (int)t)`) changes nothing.
+  Try this form in the functions where retail has the zero register and
+  a variable that is 0 or a result (`VehHunt`, `PlaceAtPathObject`,
+  `ServerArtyRequest`, `inet_Receive`, `UpdateRipples`,
+  `DefaultVideo`).
+* The operands of a difference read through a pointer that is also
+  stored in a field: `p->nodeobj = &g_PathObjects[i]; d.x =
+  p->nodeobj->pos.x - obj->pos.x;` keeps the pointer in a scratch
+  register and loads it again from the field after a call. A local (`o
+  = &...; p->nodeobj = o; d.x = o->pos.x - ...`) keeps it in ebx for
+  the whole function (`attach.cpp` `Unknown44d450` 0x44d450). In the
+  same function `d.z` of a `VECTOR` local, which only a register holds,
+  gives retail's registers; an `int dz` local does not.
+* A pointer into a table for a loop (`prio = (int *)(def + 0x28);`
+  directly after `def = ai->def;`, then `prio[k]` in the loop) gives
+  `lea 0x28(%esi),%edx` before the first tests and the stepped pointer
+  in a stack slot (`attach.cpp` `FindPlaneTarget` 0x44de30).
 * Two updates of fields of one object, one after the other
   (`obj->motion[4] -= 0x100000; h->flags &= ~0x10;`), give two loads, the
   two operations, then two stores. When retail has `addl $k,mem` and
