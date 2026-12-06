@@ -534,7 +534,14 @@ int TestTarget(OBJECT *obj, SCAN *scan, BEARING *bearing, MATRIX *m, PLACE *eye,
     return result;
 }
 
-// near: registers (retail keeps hit in ebx and len in esi).
+// near (1 instruction): retail saves esi (len) after the first return
+// (`push esi` at `len = ray.len`); ours saves it at the entry. All other
+// code is retail's. Found: len gets ray2.t before the FixedMul calls, and
+// `found = 1` in the RayWorld branch with one `if (found)` after it.
+// Tried for the late push: len declared at its first use or in a block,
+// an inline function for the read of ray.len, an inline function for the
+// code after MakeRay, `return hit` for the first return, a second
+// variable for the debug path.
 // 0x4c3700: the first object on the line from a to b (the line starts at
 // from); b becomes the point where the line is blocked.
 OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags)
@@ -590,15 +597,18 @@ OBJECT *RayHit(OBJECT *from, VECTOR *a, VECTOR *b, int flags)
         ray2.unknown7c = ray.unknown68;
         ray2.unknown80 = ray.unknown6c;
         if (!RayWorld(&ray2, 0) && ray2.t <= len && ray2.hit) {
+            len = ray2.t;
             hit = &g_Objects[ray2.index];
-            ray.end.x = FixedMul(ray2.t, ray.dir.x) + ray.start.x;
-            ray.end.y = FixedMul(ray2.t, ray.dir.y) + ray.start.y;
-            ray.end.z = FixedMul(ray2.t, ray.dir.z) + ray.start.z;
-        } else if (!found)
-            return hit;
-        b->x = ray.end.x;
-        b->y = ray.end.y;
-        b->z = ray.end.z;
+            ray.end.x = FixedMul(len, ray.dir.x) + ray.start.x;
+            ray.end.y = FixedMul(len, ray.dir.y) + ray.start.y;
+            ray.end.z = FixedMul(len, ray.dir.z) + ray.start.z;
+            found = 1;
+        }
+        if (found) {
+            b->x = ray.end.x;
+            b->y = ray.end.y;
+            b->z = ray.end.z;
+        }
         return hit;
     }
     if (!RayObjects(g_Objects2, g_NumObjects2, &ray) && ray.t < len) {
@@ -756,7 +766,8 @@ OBJECT *RayHitObject(OBJECT *from, VECTOR *a, VECTOR *b)
 // The terrain test of the lines of sight from p to q (h lower): the
 // function gives 0 when the terrain is between them. A line between two
 // objects that both have the flag 0x10 is not tested, and a line from a
-// point below the ground neither.
+// point below the ground neither. The arguments of GroundZ are read into
+// locals (y, then x): this gives retail's registers for the second call.
 #define TERRAIN_TEST(a, b, p, q, h) \
     if (a && b) { \
         if (!(a->flags & 0x10) || !(b->flags & 0x10)) { \
@@ -768,14 +779,23 @@ OBJECT *RayHitObject(OBJECT *from, VECTOR *a, VECTOR *b)
             if (!r) \
                 return 0; \
         } \
-    } else if (!(GroundZ(p->x, p->y) > p->z) && !(GroundZ(q->x, q->y) > q->z)) { \
-        p->z -= h; \
-        q->z -= h; \
-        r = TerrainSight(p, q, 0); \
-        p->z += h; \
-        q->z += h; \
-        if (!r) \
-            return 0; \
+    } else { \
+        int x, y; \
+        y = p->y; \
+        x = p->x; \
+        if (!(GroundZ(x, y) > p->z)) { \
+            y = q->y; \
+            x = q->x; \
+            if (!(GroundZ(x, y) > q->z)) { \
+                p->z -= h; \
+                q->z -= h; \
+                r = TerrainSight(p, q, 0); \
+                p->z += h; \
+                q->z += h; \
+                if (!r) \
+                    return 0; \
+            } \
+        } \
     }
 
 // The objects at the two ends of a line and their holders.
@@ -794,7 +814,6 @@ OBJECT *RayHitObject(OBJECT *from, VECTOR *a, VECTOR *b)
     else \
         ray.toholder = 0;
 
-// near: registers of the second GroundZ call.
 // 0x4c3e30: can a at p see b at q (the line h lower)?
 int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h)
 {
@@ -810,9 +829,6 @@ int Visible(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h)
     return RayObjectsEx(g_ObjectsB, g_NumObjectsB, &ray, 0) != 0;
 }
 
-// near: registers of the second GroundZ call (retail: eax and ecx, as
-// the first call; ours: edx and eax), and of &ray after it. Tried: <=,
-// the operands of the compares, nested ifs, an int cast.
 // 0x4c3fa0: the same test against the parts of a (all: every part, else
 // only those of category 5); the part that blocks the line in hit.
 int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJECT **hit)
@@ -845,7 +861,6 @@ int VisibleParts(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h, int all, OBJ
     return 1;
 }
 
-// near: registers of the second GroundZ call.
 // 0x4c4140: the same test against the parts of a that have the flag
 // 0x40000000 (not of category 1), or else the parts of g_Objects2.
 int VisibleParts2(OBJECT *a, OBJECT *b, VECTOR *p, VECTOR *q, int h)

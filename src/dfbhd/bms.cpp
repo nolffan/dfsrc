@@ -2047,8 +2047,15 @@ void FindStaticHit(VECTOR *pos, int *plane, int *hit)
 // (OBJECT+0x234; a static object takes its own, +0x190) and the flag 0x10
 // of obj when the hit has the flag 2. For the player, the flags of the hit
 // also go into 0x9f371c.
-// near: obj and o are in the other registers (esi/edi), and retail loads
-// the first int of the plane before the address of the copy.
+// near: retail has obj in edi and o in esi (ours: the reverse, and edi
+// saved late), and the scratch registers after the test of the category
+// are one step earlier (eax for unknown190; ecx, edx for the two lea).
+// Found: `r.pos = obj->pos` gives retail's esi/edi but a lea for the
+// copy. Tried (no change): the null test as a block, the order of the
+// declarations, the loop as while / with an index / with o in the for,
+// continue forms, the player in a local, a pointer to flags, r as two
+// locals or an int array, memcpy for the plane, the last if/else the
+// other way round.
 void FindObjectPlane(OBJECT *obj)
 {
     int i;

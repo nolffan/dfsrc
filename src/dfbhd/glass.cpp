@@ -196,7 +196,7 @@ static void EndRound(OBJECT *r)
 }
 
 // The length of (x, y, z) (16.16; the square root is rounded by the FPU).
-inline int FixedLength(int x, int y, int z)
+inline int FixedLength(int z, int y, int x)
 {
     x = FixedMul(x, x) + FixedMul(y, y) + FixedMul(z, z);
     __asm {
@@ -207,12 +207,6 @@ inline int FixedLength(int x, int y, int z)
     return x;
 }
 
-// near (768 bytes, the size of retail): registers only. Retail stores the
-// arguments of the inline FixedLength in the slots 0x10, 0xc, 0x8 (we 0x8,
-// 0xc, 0x10) and loads the arguments of GroundZ into eax, ecx (we ecx,
-// edx). Found: TerrainTypeAt into a local before AmmoEffect. Tried: other
-// names of the parameters of FixedLength, the zero stores of vel in the
-// other order.
 // 0x490d60: the round r hits the water at x, y, z: the plane under that
 // place (g_PassBy), the mark (when the ammunition makes one and r is
 // still fast), the effect of the impact on the ground type there, the
@@ -264,7 +258,7 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
     FIELD(&g_Event, 0x30, int) = 0;
     FIELD(&g_Event, 0x48, int) = 0;
     if (FIELD(r, 0xd8, int) & 0x100000) {
-        v = FixedLength(r->vel.x, r->vel.y, r->vel.z);
+        v = FixedLength(r->vel.z, r->vel.y, r->vel.x);
         r->vel.x -= FixedMul(r->vel.x, 0x8000);
         r->vel.y -= FixedMul(r->vel.y, 0x8000);
         r->vel.z -= FixedMul(r->vel.z, 0x18000);
@@ -272,7 +266,9 @@ void RoundHitWater(OBJECT *r, int x, int y, int z)
             r->vel.x = 0;
             r->vel.y = 0;
             r->vel.z = 0;
-            r->pos.z = GroundZ(r->pos.x, r->pos.y);
+            y = r->pos.y;
+            x = r->pos.x;
+            r->pos.z = GroundZ(x, y);
             FIELD(r, 0xd8, int) |= 0x402;
         }
         return;
