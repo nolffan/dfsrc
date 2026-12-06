@@ -114,6 +114,14 @@ file.
 * Two `int n = field; n += param;` blocks with the same tail are merged
   by VC6 (a jump into the other block), but `param += field;` blocks are
   not (`CDataBuf::Seek`, 0x446960).
+* `if (x1 - x0 || y1 - y0)` gives `sub` and `jne` (the register of the
+  value is lost, thus it is read again from its slot); `if (x1 != x0 ||
+  y1 != y0)` gives `cmp` (`DrawViewLine`, 0x52d600).
+* A local is computed where it is declared. An expression that is written
+  two times (`/ (s->max - s->min)`) is computed one time, at its first
+  use (`PlaceThumb`, 0x4296e0). Use this to move a computation.
+* In `DrawUserPointLabels` (0x50b050) the order of the declarations does
+  not change the stack slots of the spilled locals.
 
 ## The translation units
 
