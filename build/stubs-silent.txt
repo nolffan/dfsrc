@@ -1,0 +1,23 @@
+# Function stubs that return 0 instead of stopping the game (build/mkstubs.py).
+# Only code that has no C source: the hand-written assembly of the sound
+# mixer (_text, _TEXT). With these the game runs without sound until the
+# assembly is reconstructed. Symbol, a tab, the reason.
+_SoundDoneThunk	the sound mixer (hand-written assembly in _text/_TEXT)
+_dsnd_Restore	the sound mixer (hand-written assembly in _text/_TEXT)
+_dsnd_Suspend	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_5e5047	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_5e50a3	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_5e50ba	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_60534d	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_605d34	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_605de3	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_605e62	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_605e75	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_605e8e	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Fill	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Init	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Load	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Mono	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Queued	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Reset	the sound mixer (hand-written assembly in _text/_TEXT)
+_mix_Stereo	the sound mixer (hand-written assembly in _text/_TEXT)

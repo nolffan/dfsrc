@@ -62,7 +62,7 @@ tr -d '\r' < "$OUT/pass1.log" | grep 'unresolved external symbol' \
   | sed -E 's/.*unresolved external symbol ([^ ]+)$/\1/; s/.*\((\?[^()]+)\)$/\1/' \
   | sort -u > "$OUT/stubs.txt"
 rm -f "$OUT/pass1.exe"
-python3 build/mkstubs.py "$OUT/stubs.txt" "$OUT/stubs.obj"
+python3 build/mkstubs.py "$OUT/stubs.txt" "$OUT/stubs.obj" build/stubs-silent.txt
 
 # 3. the link
 rc=0

@@ -1352,3 +1352,12 @@ int Unknown4ea530(void)
     }
     return 0;
 }
+
+// 0x648b30: the record of the menus after a mission, which RunMenus
+// (dbf.cpp) runs. Its two last functions are empty ones (retail's link
+// folded them into 0x5382e0).
+extern "C" void Nothing(void);                               // (folded.cpp)
+MENUREC g_PreMenuRec = {                                     // 0x648b30
+    "PreMenu", (int)Unknown4e7f80, (int)menus_PostPump, 0,
+    Nothing, (int)Nothing, ""
+};

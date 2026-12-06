@@ -105,7 +105,8 @@ void menus_Free(void);                                       // 0x4d78c0
 void SaveOptions(void);                                      // 0x4d7900
 int Unknown4de010(char *name);                               // 0x4de010
 void Unknown4b8fb0(void);                                    // 0x4b8fb0 (gameloop.cpp)
-void RunMenus(char *screen);                            // 0x4beca0
+struct MENUREC;
+void RunMenus(MENUREC *rec);                                 // 0x4beca0 (dbf.cpp)
 void FreePowerups(void);                                     // 0x48b530 (powerup.cpp)
 void FreeAmmoDefs(void);                                     // 0x40f460 (ammodef.cpp)
 int CloseBank(void);                                         // 0x5610b0 (sndbank.c)

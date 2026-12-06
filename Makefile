@@ -105,6 +105,11 @@ reference: check-tools retail
 link: game
 	$(DOCKER_RUN) bash build/link.sh
 
+# run the game under Wine on a virtual display (build/run.sh): EXE=retail
+# runs retail's dfbhd.exe, to check the environment; SECS how long
+run: link
+	$(DOCKER_RUN) bash build/run.sh $(or $(EXE),ours) $(or $(SECS),60)
+
 progress: check-tools retail link
 	$(DOCKER_RUN) bash -c '$(if $(COMPLETE),COMPLETE=1) $(if $(COVERED),COVERED=1) bash build/progress.sh check'
 

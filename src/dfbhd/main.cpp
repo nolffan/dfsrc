@@ -11,6 +11,10 @@
 #include "sky.h"
 #include "trace.h"
 
+// The records of the menus that the game runs (mnumain.cpp, mnupost.cpp).
+extern MENUREC g_MainMenuRec;                                // 0x647cf0
+extern MENUREC g_PreMenuRec;                                 // 0x648b30
+
 extern PLAYERSTATE g_PlayerState;                            // 0x96c290
 extern char *g_SwapWarning;                                  // 0x626c90 (farp.cpp)
 extern char *g_626c88;                                       // 0x626c88 (farp.cpp)
@@ -1172,12 +1176,12 @@ void GameMain(char *cmdline)
                 g_MissionsOver = 0;
                 Unknown4b8fb0();
                 menus_Free();
-                RunMenus("PreMenu");
+                RunMenus(&g_PreMenuRec);
             } else {
-                RunMenus("MainMenu");
+                RunMenus(&g_MainMenuRec);
             }
         } else {
-            RunMenus("MainMenu");
+            RunMenus(&g_MainMenuRec);
         }
     }
     SaveOptions();

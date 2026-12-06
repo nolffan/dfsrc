@@ -14,6 +14,7 @@
 #include "menu.h"
 #include "pilot.h"
 #include "netlib.h"
+#include "menustack.h"
 
 extern int g_VideoMode;                                         // 0x95b850
 extern int g_DefBits;                                       // 0x95b8b4
@@ -1859,3 +1860,10 @@ int hostgame_SelMisson(BUTTONPRIM *b, int state)
     }
     return 0;
 }
+
+// 0x647cf0: the record of the main menu, which RunMenus (dbf.cpp) runs:
+// its start, its pump, its end, and the screen that it goes to.
+MENUREC g_MainMenuRec = {                                    // 0x647cf0
+    "MainMenu", (int)menus_Start, (int)menus_Pump, 0,
+    (void (*)(void))menus_Unknown4dc140, (int)menus_End, "startup"
+};

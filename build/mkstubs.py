@@ -3,7 +3,7 @@
 cannot resolve yet: the functions that are not written, and the globals
 that no source defines.
 
-  build/mkstubs.py <unresolved.txt> <out.obj>
+  build/mkstubs.py <unresolved.txt> <out.obj> [<silent.txt>]
 
 <unresolved.txt> has one symbol a line (the names that the first pass of
 build/link.sh reports as unresolved). Each FUNCTION gets 16 bytes of int3
@@ -12,6 +12,11 @@ Each DATA symbol gets 0x1000 bytes in .bss. A symbol is data when it is a
 C name that starts with g_, or a C++ name whose storage class (the first
 character after its first "@@") is a digit (global or static member data,
 vtables).
+
+A function listed in build/stubs-silent.txt (one symbol a line, then a
+tab and the reason) gets `xor eax,eax; ret` instead: code that is not C
+source at all (the hand-written assembly of the sound mixer), so that the
+game can run without it. Every other function stub stops the game.
 
 The stubs are made again at each link: when a function is written, its
 stub goes away. They are not part of the retail game.
@@ -30,10 +35,21 @@ def is_data(sym):
     return sym.startswith("_g_")
 
 
-def write(syms, out):
+SILENT = b"\x33\xc0\xc3" + b"\xcc" * (FUNC_SIZE - 3)     # xor eax,eax; ret
+
+
+def silent_list(path):
+    try:
+        return {l.split("\t")[0].strip() for l in open(path)
+                if l.strip() and not l.startswith("#")}
+    except FileNotFoundError:
+        return set()
+
+
+def write(syms, out, silent=frozenset()):
     funcs = [s for s in syms if not is_data(s)]
     data = [s for s in syms if is_data(s)]
-    text = b"\xcc" * (FUNC_SIZE * len(funcs))
+    text = b"".join(SILENT if s in silent else b"\xcc" * FUNC_SIZE for s in funcs)
     bss = DATA_SIZE * len(data)
     nsec = 2
     hdr_size = 20 + 40 * nsec
@@ -69,8 +85,10 @@ def write(syms, out):
 
 def main():
     syms = sorted({l.strip() for l in open(sys.argv[1]) if l.strip()})
-    nf, nd = write(syms, sys.argv[2])
-    print(f"{sys.argv[2]}: {nf} function stub(s), {nd} data stub(s)")
+    silent = silent_list(sys.argv[3]) if len(sys.argv) > 3 else set()
+    nf, nd = write(syms, sys.argv[2], silent)
+    ns = len([s for s in syms if s in silent])
+    print(f"{sys.argv[2]}: {nf} function stub(s) ({ns} silent), {nd} data stub(s)")
 
 
 if __name__ == "__main__":
