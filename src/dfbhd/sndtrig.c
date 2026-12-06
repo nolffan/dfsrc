@@ -245,8 +245,11 @@ SNDSET *FindSoundSet(char *name, SNDBANK *bank)
 /* 0x562a90: picks a sound of the first layer of a set that g_SoundOption
  * selects; gives its volume (the pitch of the set times the volume of the
  * member, both with a random part), its parameters and its pan.
- * near: retail has five stack slots (the random number of the shuffle has
- * a slot of its own, which the pitch shares); this gives four. */
+ * near: the order of the five stack slots (retail, from -4: layer, i, n,
+ * pitch, r; ours: r, n, layer, pitch, i). The random number of the
+ * shuffle shares the slot of pitch (thus it is pitch here). Not changed by
+ * the order or the names of the declarations, nor by a second r for the
+ * pitch and the volume. */
 void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
 {
     SNDLAYER **layer;
@@ -281,8 +284,8 @@ void *PickSetSound(SNDSET *set, int *volume, int *params, int *pan)
         } else if (l->flags & 0x80) {
             if (!(l->flags & 0x100)) {
                 n = count;
-                RANDOM(n, r);
-                l->start = r;
+                RANDOM(n, pitch);
+                l->start = pitch;
                 m = l->members[l->start];
                 l->flags |= 0x100;
             } else {

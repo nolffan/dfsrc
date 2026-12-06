@@ -485,7 +485,8 @@ void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
 
 // 0x46bf60: the circle of an area on the map.
 // near: retail loads v after the zero register of the last stores (the
-// order of the last loads).
+// order of the last loads). Tried: the two zeros in one statement or
+// before the radius, v through a local in a block.
 void DrawMapArea(MAPVIEW *v, MAPAREA *a)
 {
     int dz;
@@ -955,6 +956,8 @@ void TurnToTarget(OBJECT *obj)
 // model of the partner); there it is dead and its update becomes
 // ObjectEffects.
 // near: retail loads the model of the partner into eax (registers).
+// Tried: locals for the partner, the model, the mesh and part (also in the
+// block), the two abs in locals, h = h + ..., h initialised.
 void CraneFall(OBJECT *obj, int event, int arg)
 {
     int h;
@@ -1517,7 +1520,9 @@ void Unknown46d670(OBJECT *obj)
 // (OBJECT+0x6c, +0x70) at the height +0x198, turns to its target yaw and
 // rolls (+0x18c) from side to side; dead, it falls (+0x19c) and bounces
 // on the ground with a sound.
-// near: registers and the order of the loads of the moves.
+// near: registers and the order of the loads of the moves (retail adds
+// state to z in eax; it loads motion[0] before pos.x). Tried: the moves
+// as x = m + x and x = x + m, motion[0] in a local, a pointer to pos.
 void GullFly(OBJECT *obj)
 {
     int g;
@@ -1747,6 +1752,8 @@ void PengMove(OBJECT *obj)
 // target yaw at OBJDEF+0x794 degrees a frame (four times that with
 // OBJINFO+0x5c). +0x198 is the phase of its wake.
 // near: retail loads OBJINFO+0x5c before OBJDEF+0x794 (scheduling).
+// Tried: the flag in a local, s in each branch, s before the moves, the
+// store of +0x174 before the test, s * 4, <<=, a comma expression.
 void PrnhMove(OBJECT *obj)
 {
     int want;

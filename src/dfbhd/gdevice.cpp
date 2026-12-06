@@ -1049,7 +1049,9 @@ void GHW::GetCurrentCaps(GHWCAPS *caps)
 // specular light, the filters and the addresses of the four stages, the
 // texture factor, the cull mode, the stencil mode (with a stencil
 // buffer) and the fog colour.
-// near: registers (retail keeps the device in ebp).
+// near: registers: in the four blocks of m_TexClamp retail reads the
+// member into ebp (the register of f) and compares it there; ours reads
+// it into eax. Tried: f = m_TexClamp[i] before the test.
 int GHW::Flush()
 {
     int f;

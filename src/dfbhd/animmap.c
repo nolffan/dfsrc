@@ -1003,9 +1003,7 @@ ANIMSEQ *LoadAnimSeq(char *name)
 
 /* 0x413920: adds the animation seq to the id id of the map file of obj (a
  * new map file if obj has none yet). The animations of an id are a ring of
- * variants; the ids without an animation take the animation 0.
- * near: retail keeps the head of the ring in esi and the walk in eax; ours
- * the other way. */
+ * variants; the ids without an animation take the animation 0. */
 void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id)
 {
     ANIMMAP *map;
@@ -1024,7 +1022,7 @@ void AddAnimSeq(ANIMSEQ *seq, ANIMOBJ *obj, int id)
             ANIMOBJ_NEXT(obj) = 0;
         }
         head = map->anims[id];
-        p = head;
+        p = map->anims[id];
         if (p && id && p != map->anims[0]) {
             while (p->next != head)
                 p = p->next;
@@ -1316,8 +1314,10 @@ void AnimStep(int *out, ANIMOBJ *ao, ANIMSOLDIER *obj)
 }
 
 /* 0x414560: the motion of the channel c at its time, between two keys.
- * near: in the second branch retail loads out after the first fld (x
- * only). */
+ * near: in the second branch retail loads out after the first fld and
+ * multiplies s * k[0].x before t * k[1].x (x only). Tried: the operands
+ * of x in the other order, k->x, x in a local, out in a local, a return
+ * at the end of the first branch. */
 void AnimMotion(ANIMCHAN *c, ANIMMOVE *out)
 {
     ANIMDEF *anim = c->anim;

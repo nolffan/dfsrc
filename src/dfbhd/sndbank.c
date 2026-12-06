@@ -521,7 +521,9 @@ void FreeScript(void)
  * does not move the pointer: the next entries are not made pointers
  * (docs/RETAIL_BUGS.md).
  * near: retail loads table, code and entries in this order; all six
- * orders of the three statements give another schedule. */
+ * orders of the three statements give another schedule; so do the
+ * forms (T)((int)f + (int)prog), (T)((char *)prog + (int)f), a local
+ * base, and the assignment of entry before or after the three ifs. */
 void FixProgram(PROGRAM *prog)
 {
     unsigned char **entry;

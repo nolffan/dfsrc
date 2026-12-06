@@ -1081,6 +1081,8 @@ void AddHole2(OBJECT *obj, PLACE *place, int a, int d, short b, int dx, int dy, 
 // first 256 that is not the player; +0x20 the shooter): the animation of
 // the hit from its side, and the kill.
 // near: retail keeps health in bx and hit in edi (ours: the other way).
+// Tried: the order of the declarations, initialisers, before from
+// obj->health, health -= damage, the flags test through hit again.
 void SoldierRoundHit(OBJECT *obj, char *hit)
 {
     short health;
