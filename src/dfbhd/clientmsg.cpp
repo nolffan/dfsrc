@@ -1841,7 +1841,8 @@ void MsgObjSide(int from, short *msg)
 // 0x421d90: the counter of an object (a timer that the HUD shows): the
 // client keeps the one of the nearest object.
 // near: retail loads time again from its stack slot; ours copies the
-// register.
+// register. Tried: a block local copy of time, a cast of time, the last
+// test written the other way (`if (ok) ...; else return;`): no change.
 void MsgCounter(int from, char *msg)
 {
     char *p = msg;

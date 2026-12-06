@@ -145,12 +145,20 @@ void FreeBones(void)
     fmem_Free(g_BonePoints);
 }
 
-// near: retail computes t and stores it before the test of the key, and
-// keeps the channel in ebx; ours computes t in the branch (the permuter
-// did not find the form).
+void BoneTrace(float t);    // never defined: no call is emitted
+#define BONETRACE(t) { int bonetrace = 0; if (bonetrace) BoneTrace(t); }
+
 // 0x4171a0: the matrices of the bones of anim at the time time (0..1):
 // for each bone the two keys of its rotation around the frame, and with
 // flag 2 its point between two frames.
+// near: the code is retail's but for the stack slots (retail: i -0xc,
+// t -0x10, frame -0x14, step -0x18; in the second loop step and t share
+// -0x10) and the place of `mats += 0x30` in the first loop (retail adds
+// through edx and stores at once). A dead use of t (BONETRACE) keeps its
+// store before the test of the key; `sum += *times; j++;` in the body
+// gives retail's registers. Tried for the slots: other names for step and
+// t, one variable for step and t in the second loop, the locals in the
+// blocks of the loops (a larger frame), the order of `mats += 0x30; ch++`.
 void AnimBones(ANIM *anim, float time)
 {
     char *mats = g_BoneMatrices;
@@ -161,7 +169,6 @@ void AnimBones(ANIM *anim, float time)
     unsigned int j;
     unsigned int frame;
     unsigned int sum;
-    unsigned int next;
     unsigned short *times;
     QUAT *key;
     float step;
@@ -177,22 +184,23 @@ void AnimBones(ANIM *anim, float time)
             times = ch->times;
             key = ch->keys;
             sum = 0;
-            for (j = 0; j < ch->count; j++) {
-                next = *times + sum;
-                if (next > frame) {
+            for (j = 0; j < ch->count; ) {
+                if (*times + sum > frame) {
                     t = (time - sum * step) / (*times * step);
+                    BONETRACE(t);
                     if (key) {
                         QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
                         QuatToMatrix3(&q.x, (MATRIX3F *)mats);
                     }
                     break;
                 }
-                sum = next;
+                sum += *times;
+                j++;
                 key++;
                 times++;
             }
-            ch++;
             mats += 0x30;
+            ch++;
         }
     } else {
         for (i = 0; i < anim->numbones; i++) {
@@ -201,10 +209,10 @@ void AnimBones(ANIM *anim, float time)
             times = ch->times;
             key = ch->keys;
             sum = 0;
-            for (j = 0; j < ch->count; j++) {
-                next = *times + sum;
-                if (next > frame) {
+            for (j = 0; j < ch->count; ) {
+                if (*times + sum > frame) {
                     t = (time - sum * step) / (*times * step);
+                    BONETRACE(t);
                     if (key) {
                         QuatSlerp(&key[0].x, &key[1].x, t, &q.x);
                         QuatToMatrix3(&q.x, (MATRIX3F *)mats);
@@ -223,7 +231,8 @@ void AnimBones(ANIM *anim, float time)
                     }
                     break;
                 }
-                sum = next;
+                sum += *times;
+                j++;
                 key++;
                 times++;
             }
@@ -245,15 +254,14 @@ inline QUAT *FindBoneKey(ANIM *anim, BONECHAN *ch, float time, float *t)
     QUAT *key = ch->keys;
     unsigned int sum = 0;
     unsigned int j;
-    unsigned int next;
 
-    for (j = 0; j < ch->count; j++) {
-        next = *times + sum;
-        if (next > frame) {
+    for (j = 0; j < ch->count; ) {
+        if (*times + sum > frame) {
             *t = (time - sum * step) / (*times * step);
             return key;
         }
-        sum = next;
+        sum += *times;
+        j++;
         key++;
         times++;
     }
