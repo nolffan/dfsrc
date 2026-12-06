@@ -386,7 +386,9 @@ void BlendBones(ANIMSTATE *s, ANIMCHANNEL *c, float blend)
 
 // near: the scheduling of two loads (the same size): retail loads
 // anim->unknown0c before the first fild. Tried: an inline AnimSpeed, casts
-// to float, the order of the stores, a local for frames.
+// to float, the order of the stores, a local for frames, locals for
+// frames and unknown0c in the two orders, an inline for the key of the
+// state.
 // 0x417ef0: starts the channel c of s on anim (flags 0x1000: the flags of
 // the animation).
 void SetAnimChannel(ANIMSTATE *s, ANIMCHANNEL *c, ANIM *anim, unsigned int flags, float time)
@@ -433,7 +435,12 @@ void BlendAnim(ANIMSTATE *s, ANIM *anim, int steps, unsigned int flags)
 // them (flag 2).
 // near: ours keeps a zero in esi for the tests and s in edi; retail keeps
 // s in esi, anim in the slot of s, i in esi in the first loop, out in its
-// slot, and the second loop's counter on the stack.
+// slot, and the second loop's counter on the stack. The cause: VC6 puts
+// the zero of the two `i = 0` at the top of the function. Tried: a
+// counter for each loop (unsigned or int, at the function or in the
+// block), `i = 0` before the test of the flags, the branches in the
+// other order, an early return after one loop, a local for out in the
+// second loop, a count down, `!=`: the zero stays at the top.
 void ComputeBones(ANIMSTATE *s, float *out)
 {
     ANIM *anim;

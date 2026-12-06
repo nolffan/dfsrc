@@ -443,6 +443,17 @@ file.
   directly after `def = ai->def;`, then `prio[k]` in the loop) gives
   `lea 0x28(%esi),%edx` before the first tests and the stepped pointer
   in a stack slot (`attach.cpp` `FindPlaneTarget` 0x44de30).
+* An inline `strcpy` from one of two sources: `if (c) strcpy(d, a);
+  else strcpy(d, b);` computes the address of d (`lea`) before the
+  choice of the source, and VC6 merges the two copies into one.
+  `strcpy(d, c ? a : b)` computes the address of d after the choice
+  (`dbf.cpp` `LoadMissionSounds` 0x4bd620).
+* A `volatile` read of a parameter (`w = n ? &slots[n] : *(WEAPON
+  *volatile *)&from;`) keeps the parameter out of a callee-saved
+  register: each use loads it from its stack slot, and the `push esi`
+  of the function moves down to after the first test (`weapon.cpp`
+  `GiveWeapon` 0x4c90e0). Use it when retail loads a parameter a second
+  time from `0xNN(%ebp)` and ours keeps it in esi or edi.
 * Two updates of fields of one object, one after the other
   (`obj->motion[4] -= 0x100000; h->flags &= ~0x10;`), give two loads, the
   two operations, then two stores. When retail has `addl $k,mem` and

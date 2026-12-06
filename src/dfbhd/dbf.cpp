@@ -513,11 +513,6 @@ void DialogText(char *text)
 
 // 0x4bd620: loads the sound banks and the dialog file of a mission and
 // finds the sounds of the table.
-// near: retail computes the address of name (lea edx) before the choice
-// of the source of the strcpy; ours after it. Tried: the condition the
-// other way, *g_DialogName, != 0, a local for the source (?: and if).
-// Tried in the m7 round, without result: a local pointer to name,
-// &name[0].
 void LoadMissionSounds(char *bank, char *bank2)
 {
     char name[80];
@@ -532,7 +527,10 @@ void LoadMissionSounds(char *bank, char *bank2)
         g_HaveBank2 = 0;
     for (i = 0; i < 6; i++)
         SetChannel(i + 4, 1);
-    strcpy(name, g_DialogName[0] ? g_DialogName : g_9f1f62);
+    if (g_DialogName[0])
+        strcpy(name, g_DialogName);
+    else
+        strcpy(name, g_9f1f62);
     SetExtension(name, "dbf");
     if (file_ExistsEx(name)) {
         LoadDialogs(name);

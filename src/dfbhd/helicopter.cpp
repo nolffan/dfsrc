@@ -593,7 +593,8 @@ int HeliFireFlare(ACTION *a, WEAPON *w, OBJECT *obj)
 // 0x436d80: the aim of a helicopter: its point (+0x1e0) and its target.
 // near: retail loads target into eax and the target of the AI into ecx.
 // A local for the value, a separate test and an early return do not change
-// it.
+// it; nor do a local for the pointer or for the info, the test of *target
+// after the store, an OBJECT ** cast.
 VECTOR *HeliAim(OBJECT *obj, int a, VECTOR *pos, int *target)
 {
     if (obj) {

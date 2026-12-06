@@ -507,8 +507,6 @@ void SaveWeapons(WEAPON *slots, WEAPONSAVE *save)
 // 0x4c90e0: the weapon of the definition that from names (its int at
 // +0x178) in slots, started for owner if it is new. The place 0 of the
 // slots gives from itself.
-// near: retail loads from again from its stack slot and pushes esi later.
-// Tried: if/else in place of ?: (both orders).
 WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from)
 {
     WEAPONDEF *def;
@@ -519,7 +517,8 @@ WEAPON *GiveWeapon(WEAPON *slots, OBJECT *owner, char *from)
     if (!def)
         return 0;
     n = def->slot * 25 + def->index;
-    w = n ? &slots[n] : (WEAPON *)from;
+    // The volatile read: retail loads from again from its stack slot.
+    w = n ? &slots[n] : *(WEAPON *volatile *)&from;
     if (!w->def)
         SetWeapon(w, def, owner);
     return w;
@@ -1164,7 +1163,9 @@ int WeaponActionStep2(ACTION *action, WEAPON *w, OBJECT *target, PARTICLEDONE do
 // definition) or in the third person view.
 // near: retail pushes the arguments once, before the test of particle, and
 // keeps the call for the other objects apart (ours merges it with the
-// first call).
+// first call). Tried: a ternary of the two calls, if/else, the test the
+// other way, a local for the result, an inline function for the choice
+// (no change); a ternary of the two functions (an indirect call).
 int WeaponActionEnd(ACTION *action, WEAPON *w, OBJECT *owner, PARTICLEDONE done)
 {
     int particle;
