@@ -2462,7 +2462,8 @@ int BuildText3(char *buf, int size, char *s, int a, int b, int c)
 
 // 0x422e70: the state of an object that is alive (0x485cc0 writes it).
 // near: retail loads len into ecx and copies it to eax (MSGTRACE(end) gives
-// the end - p of retail).
+// the end - p of retail). Tried: len <= end - p, two ifs, p = p + len,
+// MSGTRACE(p) after the copy, the copy through the return of memcpy.
 int BuildObjState(char *buf, int size, OBJECT *obj, int a)
 {
     char *p;
@@ -3089,7 +3090,9 @@ void SendMark(int index, int on)
 // are next in sequence; asks the server again for the lost ones (after
 // 10 s). Returns the number of handled messages.
 // (Named Unknown423f90 because client.cpp and gameloop.cpp call it so.)
-// near: registers in the second loop.
+// near: registers in the second loop (retail reads f->data into eax, ours
+// into edx). Tried: the loop as while and with the call at its end, len
+// from f->len, n += ... ? 1 : 0.
 int Unknown423f90(void)
 {
     int n = 0;

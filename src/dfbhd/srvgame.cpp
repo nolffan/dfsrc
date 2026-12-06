@@ -178,7 +178,8 @@ int g_9ddcc4;                                                // 0x9ddcc4
 extern int g_9f217c;                                         // 0x9f217c, -1: easy, 1: hard
 
 SVRTEAM g_Teams[70];                                         // 0x9e06b8
-// The statistics of the game (0x84 bytes: StartStats clears them).
+// The statistics of the game (0x84 bytes: StartStats clears them; the
+// addresses come from PlayerKilled and CountScore).
 struct GAMESTATS {
     int ai;                                     // 0x9eaa30
     int sides;                                  // 0x9eaa34
@@ -189,21 +190,21 @@ struct GAMESTATS {
     int playerai;                               // 0x9eaa48, the AI that the player killed (PlayerKilled)
     int playeraipoints;                         // 0x9eaa4c
     int unknown20[(0x48 - 0x20) / 4];
-    int killedai;                               // 0x9eaa48, the AI that the player killed
-    int killedaipoints;                         // 0x9eaa4c
-    int killedsoldiers;                         // 0x9eaa50
-    int killedsoldierpoints;                    // 0x9eaa54
-    int killedvehicles;                         // 0x9eaa58
-    int killedvehiclepoints;                    // 0x9eaa5c
-    int killedaircraft;                         // 0x9eaa60
-    int killedaircraftpoints;                   // 0x9eaa64
-    int killedside1;                            // 0x9eaa68
-    int killedside1points;                      // 0x9eaa6c
-    int killedside0;                            // 0x9eaa70
-    int killedside0points;                      // 0x9eaa74
-    int scores;                                 // 0x9eaa78
-    int points;                                 // 0x9eaa7c
-    int unknown50[(0x84 - 0x50) / 4];
+    int killedai;                               // 0x9eaa78
+    int killedaipoints;                         // 0x9eaa7c
+    int killedsoldiers;                         // 0x9eaa80
+    int killedsoldierpoints;                    // 0x9eaa84
+    int killedvehicles;                         // 0x9eaa88
+    int killedvehiclepoints;                    // 0x9eaa8c
+    int killedaircraft;                         // 0x9eaa90
+    int killedaircraftpoints;                   // 0x9eaa94
+    int killedside1;                            // 0x9eaa98
+    int killedside1points;                      // 0x9eaa9c
+    int killedside0;                            // 0x9eaaa0
+    int killedside0points;                      // 0x9eaaa4
+    int scores;                                 // 0x9eaaa8
+    int points;                                 // 0x9eaaac
+    int unknown80;                              // 0x9eaab0
 };
 
 GAMESTATS g_Stats;                                           // 0x9eaa30
@@ -704,76 +705,111 @@ void ServerShutdown(void)
 
 // 0x4a37d0: the value of the statistic stat (1..30) of the record v (n:
 // the factor of the statistic 5; 21 is a ratio, -1 when its divisor is 0).
-// near: retail puts the one body of the cases 18 and 28 at the place of
-// 28 (ours: of 18; with "case 18: case 28:" the registers of 19, 20 change).
+// One result and one return: VC6 then merges the case 18 into the case 28
+// (with a return in each case it merges it the other way).
 int StatValue(int stat, int *v, int n)
 {
+    int r;
+
     switch (stat) {
     case 1:
-        return v[0];
+        r = v[0];
+        break;
     case 2:
-        return v[1];
+        r = v[1];
+        break;
     case 3:
-        return v[2];
+        r = v[2];
+        break;
     case 4:
-        return v[3];
+        r = v[3];
+        break;
     case 5:
-        return v[4] * n;
+        r = v[4] * n;
+        break;
     case 6:
-        return v[7];
+        r = v[7];
+        break;
     case 7:
-        return v[8];
+        r = v[8];
+        break;
     case 8:
-        return v[9];
+        r = v[9];
+        break;
     case 9:
-        return v[10];
+        r = v[10];
+        break;
     case 10:
-        return v[11];
+        r = v[11];
+        break;
     case 11:
-        return v[12];
+        r = v[12];
+        break;
     case 12:
-        return v[13];
+        r = v[13];
+        break;
     case 13:
-        return v[14];
+        r = v[14];
+        break;
     case 14:
-        return v[15];
+        r = v[15];
+        break;
     case 15:
-        return v[16];
+        r = v[16];
+        break;
     case 16:
-        return v[17];
+        r = v[17];
+        break;
     case 17:
-        return v[18];
+        r = v[18];
+        break;
     case 18:
-        return v[20];
+        r = v[20];
+        break;
     case 19:
-        return v[26];
+        r = v[26];
+        break;
     case 20:
-        return v[27];
+        r = v[27];
+        break;
     case 21:
         if (v[2])
-            return v[10] / v[2];
-        return -1;
+            r = v[10] / v[2];
+        else
+            r = -1;
+        break;
     case 22:
-        return v[21];
+        r = v[21];
+        break;
     case 23:
-        return v[22];
+        r = v[22];
+        break;
     case 24:
-        return v[23];
+        r = v[23];
+        break;
     case 25:
-        return v[24];
+        r = v[24];
+        break;
     case 26:
-        return v[25];
+        r = v[25];
+        break;
     case 27:
-        return v[19];
+        r = v[19];
+        break;
     case 28:
-        return v[20];
+        r = v[20];
+        break;
     case 29:
-        return v[21];
+        r = v[21];
+        break;
     case 30:
-        return v[28];
+        r = v[28];
+        break;
     default:
-        return 0;
+        r = 0;
+        break;
     }
+    return r;
 }
 
 #include "stats.h"
@@ -3883,7 +3919,8 @@ extern "C" void CountVehicles(void);                         // 0x4a5520
 // 0x4a51f0: the statistics of a new game: the counts of the objects of
 // some kinds and of the two sides, the time, the artillery strikes.
 // near: registers (retail keeps the count of g_ObjectsB for the third loop
-// in edx and counts in esi; ours the reverse).
+// in edx and counts in esi; ours the reverse). Tried: a counter for each
+// loop, the count in a local.
 void StartStats(void)
 {
     int n;
@@ -3967,7 +4004,9 @@ static inline void SetFlying(OBJECT *obj)
 // 0x4a5520: counts the vehicles of the mission by their kind; those that
 // are high above the ground fly.
 // near: our compiler merges the equal tails of the cases; retail keeps
-// them apart (other registers) but for the case 0x17c8.
+// them apart (other registers) but for the case 0x17c8. Tried: SetFlying
+// as a macro (with and without a block), with the height or the
+// difference in a local.
 void CountVehicles(void)
 {
     OBJECT *obj;

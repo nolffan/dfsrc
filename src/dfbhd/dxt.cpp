@@ -603,7 +603,8 @@ struct TGAHEAD {
 // true colour) as 32-bit pixels; other kinds give black pixels. The name
 // of the picture is the file name without its path and extension. 1:
 // there is no file; 2: no memory. near: retail adds the palette to the
-// pixels as (n + p) + 2 * n, ours as (p + 2 * n) + n.
+// pixels as (n + p) + 2 * n, ours as (p + 2 * n) + n. Tried: n * 2 + n,
+// (n << 1) + n, 3 * n, n in a local, &src[...], the sum from buf.
 int LoadTGA(IMAGEFILE *img, char *name)
 {
     TGAHEAD head;

@@ -485,7 +485,8 @@ void DrawGridLineZ(MAPVIEW *v, int x1, int x2, int z, char *label)
 
 // 0x46bf60: the circle of an area on the map.
 // near: retail loads v after the zero register of the last stores (the
-// order of the last loads).
+// order of the last loads). Tried: the two zeros in one statement or
+// before the radius, v through a local in a block.
 void DrawMapArea(MAPVIEW *v, MAPAREA *a)
 {
     int dz;
@@ -1749,6 +1750,8 @@ void PengMove(OBJECT *obj)
 // target yaw at OBJDEF+0x794 degrees a frame (four times that with
 // OBJINFO+0x5c). +0x198 is the phase of its wake.
 // near: retail loads OBJINFO+0x5c before OBJDEF+0x794 (scheduling).
+// Tried: the flag in a local, s in each branch, s before the moves, the
+// store of +0x174 before the test, s * 4, <<=, a comma expression.
 void PrnhMove(OBJECT *obj)
 {
     int want;
