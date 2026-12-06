@@ -714,6 +714,9 @@ extern int g_9ddcb0;                                         // 0x9ddcb0
 // first) and of the teams (message 0x11 to the players in the states 8,
 // 9).
 // near: registers (the loads of the arguments of the team scores).
+// Retail also puts the arms n = 0 and n = 2 out of line (after the block
+// of g_GameType == 3, with jumps back) and loads 2 into ebx before the
+// test of g_9f21c0. Tried: "n = 2" before that test (8 blocks: worse).
 void ServerSendUpdate(void)
 {
     UPDATEMSG u;
