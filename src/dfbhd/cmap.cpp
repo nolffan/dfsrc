@@ -1139,8 +1139,8 @@ inline BUTTON *WeapButton(VIEWPORT *v, int x, int y)
 // 0x42d530: the page of the weapons: two buttons for each of the six
 // slots and the button "request weapons" (the player may change his
 // weapons only in some states).
-// near: retail stores the flags of the second button after its image and
-// its slot (scheduling of the inline WeapButton).
+// The flags of the second button are set again after its image and its
+// slot: retail stores them there (the store of WeapButton is folded).
 void CmapWeapons(VIEWPORT *v)
 {
     int want;
@@ -1170,6 +1170,7 @@ void CmapWeapons(VIEWPORT *v)
             b = WeapButton(v, 0x17c, y + 0x1c);
             b->image = g_WeapImage2;
             b->bar = i;
+            b->flags = b->flags & ~1 | 0x84;
             b->group = 1;
         }
     }

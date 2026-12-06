@@ -177,7 +177,7 @@ extern "C" struct MAPHEADER g_MapHeader;                     // 0x715698 (items.
 // and the models of the weapons of the slots.
 // near: two registers swap in the copy of the saved weapons (ecx and edx:
 // retail loads the right side of the two stores first). Tried: the
-// FIELD forms, (weapons + i)->owner.
+// FIELD forms, (weapons + i)->owner, a local for the player in the loop.
 int StartPlayer(void)
 {
     char name[12];
