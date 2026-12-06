@@ -543,8 +543,10 @@ extern "C" char g_Camera[];                                  // 0x715930
 
 // 0x51ebb0: the line through x, y with the slope k, cut by the edges of
 // the viewport: the points out[0..1] and out[2..3]; out[4] is 1 when both are
-// on the edges of the viewport. near: retail copies the bounds to stack
-// slots before it converts them; VC6 here loads x0 from the global.
+// on the edges of the viewport. near (383 of 378 bytes): retail copies
+// the bounds to stack slots before it converts them; VC6 here loads x0
+// from the global. Tried: a volatile x0 (it gives the store to the slot,
+// but also a load and a store more).
 void ClipToMap(float x, float y, float k, float *out)
 {
     float inv = 1.0f / k;

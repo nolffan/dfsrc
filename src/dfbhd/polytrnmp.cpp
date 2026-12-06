@@ -36,7 +36,8 @@ extern int g_BlockY0;                                        // 0xe730d8
 extern int g_BlockXMask;                                     // 0xe71014
 extern int g_BlockYMask;                                     // 0xe75a20
 extern int g_Blocks[256];                                    // 0xe75a24
-extern int g_MapX0;                                          // 0xe71028
+extern int g_e71028;                                         // 0xe71028, the x of the map centre
+// (not terrain.cpp's g_MapX0 0x95d600)
 extern int g_MapY0;                                          // 0xe7102c
 extern float g_e75238;                                     // 0xe75238
 extern int g_MapCX;                                          // 0xe6f31c
@@ -927,7 +928,7 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
             y += 0x2000000;
         }
     }
-    g_MapX0 = center[0];
+    g_e71028 = center[0];
     g_MapY0 = center[1];
     g_e71020 = center[2];
     g_MapCX = (int)cx;
@@ -1122,7 +1123,7 @@ int DepthAt(int x, int y, int z)
 // 0x540de0: a point of the world on the map, turned by (c, s).
 void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
 {
-    float x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    float x = (p->x - g_e71028) / g_e75238 * (1.0f / 65536.0f);
     float y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
     float z = p->z / g_e75238 * (1.0f / 65536.0f);
 
@@ -1140,7 +1141,7 @@ void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
     float s = g_MapSin;
     c = g_MapCos;
 
-    x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    x = (p->x - g_e71028) / g_e75238 * (1.0f / 65536.0f);
     y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
     z = p->z / g_e75238 * (1.0f / 65536.0f);
     out->x = x * c + g_MapCX - y * s;

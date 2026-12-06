@@ -490,7 +490,10 @@ void FindStreamTiles(int i, int *ids, int n)
 }
 
 // 0x538100: where the tile id of the stream i is.
-// near: the registers of the counter and of the stream.
+// near (184 of 180 bytes): the registers of the counter and of the stream
+// (retail: s in eax, k in ecx, the count in edx; it addresses the tile as
+// offset + s, ours with a lea). Tried: other names for k, no s local, a
+// tile pointer local, numtiles > k, a count local, k = 0 before s.
 int GetStreamTile(int i, int id, int unused, RTILEINFO *out)
 {
     RSTREAM *s;

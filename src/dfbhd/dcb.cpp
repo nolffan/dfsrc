@@ -701,13 +701,18 @@ void MsgCharCheck(int from, char *msg)
 }
 
 // 0x41b2c0: a new object (a DCB) from the server.
+// near (469 of 469 bytes): retail stores the field 0x48 after the start
+// of the strlen and puts &obj+0xc8 in edx (ours: eax, and the store
+// before mov %ebx,%edi). Tried: the value in a local stored after the
+// strlen, a name pointer local, (char *)obj + 0xc8, a MSGTRACE.
 void MsgNewDcb(int from, char *msg)
 {
     char *p;
     int id;
     OBJECT *obj;
     int len;
-    short s;
+    int n;
+    int s;
 
     if (g_ClientLevel < 4)
         g_ClientLevel = 4;
@@ -724,7 +729,8 @@ void MsgNewDcb(int from, char *msg)
         NewObjInfo(obj);
         if (!obj->info)
             return;
-        obj->used = FindObjDef(MSGREAD(p, short));
+        n = MSGREAD(p, short);
+        obj->used = FindObjDef(n);
         InitObject(obj);
         OBJF(obj, int, 0x48) = MSGREAD(p, int);
         len = strlen(p);
