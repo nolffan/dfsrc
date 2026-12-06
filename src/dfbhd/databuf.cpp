@@ -81,7 +81,8 @@ void CDataBuf::Truncate(int n)
 // operands of 2 adds). A local (n = pos; n += offset) gives that order in
 // one branch, but when both branches use it, VC6 merges their tails (65
 // bytes). Tried for the second add: offset = len + offset, a cast, a
-// second local, a ternary, a switch. Moves the position (whence 0: from
+// second local (also with another name), a ternary, a switch, a dead
+// use of the local (before the clamp, after it, after the store). Moves the position (whence 0: from
 // the start, 1: from the position, 2: from the end).
 int CDataBuf::Seek(int whence, int offset)
 {

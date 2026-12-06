@@ -1514,6 +1514,10 @@ void ServerScoreRequest(SVRPLAYER *pl)
 
 // 0x49c4e0: the numbers of the free objects to the player pl (message
 // 0x5a).
+// near (118 of 109 bytes): retail loads g_Objects and g_NumObjects again in
+// each iteration (as after a store through an unknown pointer); ours keeps
+// them in registers. Tried: an inline builder with buf and size
+// parameters, a short pointer for the store.
 void ServerFreeObjects(SVRPLAYER *pl)
 {
     char *p = g_ServerMsg.data;

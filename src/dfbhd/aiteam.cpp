@@ -731,6 +731,10 @@ void ClearPlayerTeamTask(void)
 }
 
 // 0x40ed70: saves the teams and gives the size of the save.
+// near (210 of 189 bytes): retail bases the pointer of the save on its
+// flags (esi = s + 0xc, ebx = s), keeps &g_Teams[i] in the slot of the
+// parameter and counts n down in a stack slot. Tried: a pointer to the
+// flags.
 int SaveTeams(TEAMSAVE *s)
 {
     int n;
@@ -739,7 +743,7 @@ int SaveTeams(TEAMSAVE *s)
 
     CompactTeams();
     n = g_NumTeams;
-    if (s && g_NumTeams > 0) {
+    if (s && n > 0) {
         for (i = 0; i < n; i++) {
             team = g_Teams[i];
             if (team) {
@@ -794,7 +798,9 @@ unsigned int LoadTeams(TEAMSAVE *s, unsigned int size)
     return n;
 }
 
-// 0x40ef30: removes the teams with no members.
+// 0x40ef30: removes the teams with no members. Retail moves the list with
+// memcpy on overlapping memory; the inline copy goes forward, thus it
+// works.
 void CompactTeams(void)
 {
     int n = g_NumTeams;
@@ -804,7 +810,7 @@ void CompactTeams(void)
     for (i = 0; i < n; i++) {
         team = g_Teams[i];
         if (team->members.empty()) {
-            memmove(&g_Teams[i], &g_Teams[i + 1], (63 - i) * sizeof(CAITeam *));
+            memcpy(&g_Teams[i], &g_Teams[i + 1], (63 - i) * sizeof(CAITeam *));
             n--;
             g_NumTeams--;
             for (j = 0; j < 64; j++) {
