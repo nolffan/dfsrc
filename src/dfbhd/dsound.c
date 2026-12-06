@@ -216,7 +216,7 @@ void dsound_Fill(LPDIRECTSOUNDBUFFER b)
         g_DsFill = pos - g_DsPlayPos;
     else
         g_DsFill = g_DsBufSize - g_DsPlayPos + pos;
-    max = g_DsBlockAlign * g_DsRate / 5;
+    max = g_DsRate * g_DsBlockAlign / 5;
     if (max > g_DsBufSize)
         max = g_DsBufSize;
     if (g_DsFill < max) {

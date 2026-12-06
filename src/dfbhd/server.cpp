@@ -865,6 +865,11 @@ void ServerObjectRequest(SVRPLAYER *pl, short *msg)
 
 // 0x49ac70: a player calls an artillery strike at its place; the answer
 // (message 0x1f) is 1 if a strike was free.
+// near (173 of 172 bytes): retail sets a zero register (xor edx,edx) for
+// the compares with 0 and the store of the 0 answer, and does the
+// decrement of g_StrikesLeft in esi. Tried: a local zero (int and char)
+// for the answer and the compares, one shared answer with break, a store
+// of 0 before the loop. None sets the zero register.
 void ServerArtyRequest(SVRPLAYER *pl)
 {
     char *p;
@@ -1107,6 +1112,11 @@ void ServerFireObject(SVRPLAYER *pl, char *msg)
 
 // 0x49b450: the animation of the soldier of a player (message 0x39 to
 // the players in the states 8, 9).
+// near (107 of 103 bytes): retail loads the animation into %ax and then
+// extends it (movswl %ax,%ecx), keeps pl in edx and loads g_Objects
+// before the subtraction; ours uses movswl from memory. Tried: an int
+// anim, a short temp in a block, MSGREAD with MSGTRACE, an inline reader,
+// volatile short and unsigned short reads.
 void ServerPlayerAnim(SVRPLAYER *pl, char *msg)
 {
     short *p;
@@ -1324,8 +1334,8 @@ void ServerPingAnswer(SVRPLAYER *pl, char *msg)
 void ServerPlayerInfoRequest(SVRPLAYER *pl, char *msg)
 {
     char *p = msg;
-    char c = *p++;
-    unsigned char a = *p;
+    char c = MSGREAD(p, char);
+    unsigned char a = MSGREAD(p, unsigned char);
     MSGTRACE(p);
     int i = c;
     SVRPLAYER *other;
@@ -1504,6 +1514,10 @@ void ServerScoreRequest(SVRPLAYER *pl)
 
 // 0x49c4e0: the numbers of the free objects to the player pl (message
 // 0x5a).
+// near (118 of 109 bytes): retail loads g_Objects and g_NumObjects again in
+// each iteration (as after a store through an unknown pointer); ours keeps
+// them in registers. Tried: an inline builder with buf and size
+// parameters, a short pointer for the store.
 void ServerFreeObjects(SVRPLAYER *pl)
 {
     char *p = g_ServerMsg.data;
@@ -1544,6 +1558,10 @@ void ServerPlayerTime(SVRPLAYER *pl, int *msg)
 }
 
 // 0x49c5f0: the text of a player (at most 0x33 characters).
+// near (78 of 76 bytes): retail keeps end in edi and calculates end - msg
+// in each iteration; ours makes a counter of end - msg (dec %edi). Tried:
+// MSGTRACE(end) before, in and after the loop, MSGTRACE(msg) in the loop,
+// MSGREAD and an unsigned address for the read, (int) casts in the test.
 void ServerPlayerTextMsg(SVRPLAYER *pl, char *msg, int len)
 {
     char *end = msg + len;
@@ -1596,20 +1614,24 @@ extern "C" int NetRateOfGame(int type, int *kind);           // 0x431950 (netmsg
 // a value msg[2] and len bytes: the network statistics of the player, its
 // send rate, its place (message 0x1a) and its rate (message 0x65); then
 // the player goes to the state 3.
-// near: retail keeps the increments of msg (add 4, then add 8 after the
-// reads); ours drops the last one and gets other registers for the reads.
+// near (448 of 445 bytes): retail keeps the increments of the pointer
+// (add 4, the read of v at +4, then add 8); ours drops the add 8 and reads
+// v before the add 4. The local m (not msg) gives the rest of retail's
+// code. Tried: MSGTRACE before and after GetTickCount, MSGREADU for some
+// or all reads, m += 4 and ((int *)m)[1] for the skipped int.
 void ServerPlayerStats(SVRPLAYER *pl, char *msg, int len)
 {
-    int t = MSGREADU(msg, int);
-    MSGREADU(msg, int);
-    int v = MSGREADU(msg, int);
+    char *m = msg;
+    int t = MSGREAD(m, int);
+    MSGREAD(m, int);
+    int v = MSGREAD(m, int);
     int id = g_9ed5e8;
     int dt;
     NETSTATS *st;
     short *p;
 
     dt = GetTickCount() - t;
-    MSGTRACE(msg);
+    MSGTRACE(m);
     st = &pl->stats;
     st->Add(dt, 0, id, v);
     st->countc += len;
@@ -2695,7 +2717,9 @@ int BuildObjectRange(char *buf, int size, unsigned int lo, unsigned int hi, int 
 // 0x49bca0: a text of a player with a place, to its team (id -1) or to
 // the player id of its team (message 0x30 to the players in the states 8,
 // 9 that do not mute it).
-// near: retail keeps text in edx and y in ebx (registers).
+// near: retail keeps text in edx and y in ebx (registers), and reads x, y
+// and z each with its own add. Tried: MSGREADU, MSGTRACE after each read,
+// no MSGTRACE after the id or the text, other names for text.
 void ServerPlayerTextPlace(SVRPLAYER *pl, char *msg)
 {
     SVRPLAYER *to;
@@ -2776,19 +2800,18 @@ extern "C" unsigned int Crc32(char *p, int n);               // 0x4c6010 (tokfil
 // definition without its three pointers. A wrong answer of a human player
 // goes to the punt log ("ACRC").
 // A retail bug: the text of the failure is made but not written.
-// near: retail reads the CRC (msg + 1) before the increment of msg and the
-// index after it; ours reads the CRC later.
 void ServerAmmoCrcCheck(SVRPLAYER *pl, char *msg)
 {
+    char *p = msg;
     int i;
     unsigned int crc;
     int a, b, c;
     unsigned int want;
     char text[0x200];
 
-    i = MSGREAD(msg, char);
-    crc = MSGREAD(msg, unsigned int);
-    MSGTRACE(msg);
+    i = MSGREAD(p, char);
+    crc = MSGREAD(p, unsigned int);
+    MSGTRACE(p);
     if (i < 0 || i >= g_NumAmmoDefs)
         return;
     a = g_AmmoDefs[i].unknown50;
@@ -3407,8 +3430,11 @@ void ExplodeAt(int type, PLACE *place, int size)
 // 0x4a1f90: in turn, each human player in the game gets the random key of
 // the check (message 0x2c: 0xff and the key), or a random key of his
 // weapon.
-// near: retail loads the key as an int and stores 0xff late (the order of
-// the stores of the message).
+// The 0xff is written after the key, as in retail (it is stored last).
+// near (260 of 262 bytes): retail loads the key as an int (mov, then a
+// store of %ax); ours loads a short. Tried: a local int key, a volatile
+// int read, (short)(key & 0xffff), (unsigned short), memcpy of 2 bytes,
+// a block-scoped unsigned int temp (guide 09).
 void ServerCheckKeys(void)
 {
     SVRPLAYER *pl;
@@ -3423,10 +3449,10 @@ void ServerCheckKeys(void)
                     pl->checkkey = RandomB();
                 g_SendFlags = SEND_PLAYER;
                 g_SendPlayer = pl;
-                p = g_ServerMsg.data;
+                p = g_ServerMsg.data + 1;
                 end = g_ServerMsg.data + sizeof(g_ServerMsg.data);
-                PutChar(p, end, (char)0xff);
                 PutShort(p, end, pl->checkkey);
+                g_ServerMsg.data[0] = (char)0xff;
                 g_ServerMsg.len = p - g_ServerMsg.data;
                 ServerSend(0x2c, 0, 0, g_ServerMsg.data, g_ServerMsg.len);
             } else if (WeaponDef(pl->obj->weapondef) && !pl->weaponkey)

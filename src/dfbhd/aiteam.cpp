@@ -144,11 +144,13 @@ int CAITeam::RemoveBrain(CAIBrain *brain)
             if (*it == brain) {
                 members.erase(it);
             } else {
-                obj = (*it)->obj;
+                CAIBrain *b = *it;
+                int n = b->unknown14;
+                obj = b->obj;
                 if (obj && !(obj->flags & 1) && obj->info->path == 0x7e)
                     busy = 1;
-                if ((*it)->unknown14 > index)
-                    (*it)->unknown14--;
+                if (n > index)
+                    b->unknown14 = n - 1;
                 it++;
             }
         }
@@ -706,6 +708,10 @@ void AttackPendingRoom(void)
 }
 
 // 0x40ec60
+// near (127 of 129 bytes): retail loads team->task into ecx (the this of
+// GetName) for its test; ours loads eax and copies it to ecx. Tried: a
+// task local (in the test and in an inner block), early returns, an
+// inline function for the compare.
 int PlayerTeamFollows(void)
 {
     CAITeam *team = GetTeam(PlayerTeam());
@@ -725,6 +731,10 @@ void ClearPlayerTeamTask(void)
 }
 
 // 0x40ed70: saves the teams and gives the size of the save.
+// near (210 of 189 bytes): retail bases the pointer of the save on its
+// flags (esi = s + 0xc, ebx = s), keeps &g_Teams[i] in the slot of the
+// parameter and counts n down in a stack slot. Tried: a pointer to the
+// flags.
 int SaveTeams(TEAMSAVE *s)
 {
     int n;
@@ -733,7 +743,7 @@ int SaveTeams(TEAMSAVE *s)
 
     CompactTeams();
     n = g_NumTeams;
-    if (s && g_NumTeams > 0) {
+    if (s && n > 0) {
         for (i = 0; i < n; i++) {
             team = g_Teams[i];
             if (team) {
@@ -788,7 +798,9 @@ unsigned int LoadTeams(TEAMSAVE *s, unsigned int size)
     return n;
 }
 
-// 0x40ef30: removes the teams with no members.
+// 0x40ef30: removes the teams with no members. Retail moves the list with
+// memcpy on overlapping memory; the inline copy goes forward, thus it
+// works.
 void CompactTeams(void)
 {
     int n = g_NumTeams;
@@ -798,7 +810,7 @@ void CompactTeams(void)
     for (i = 0; i < n; i++) {
         team = g_Teams[i];
         if (team->members.empty()) {
-            memmove(&g_Teams[i], &g_Teams[i + 1], (63 - i) * sizeof(CAITeam *));
+            memcpy(&g_Teams[i], &g_Teams[i + 1], (63 - i) * sizeof(CAITeam *));
             n--;
             g_NumTeams--;
             for (j = 0; j < 64; j++) {

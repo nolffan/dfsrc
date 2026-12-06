@@ -90,8 +90,11 @@ extern PLAYERSTATE g_PlayerState;                            // 0x96c290 (player
     __asm emms \
 }
 
-// 0x4f43e0: the default settings of the sky. near: retail puts the
-// colour 0xc0c0ff and the zeros in ecx, ours in eax.
+// 0x4f43e0: the default settings of the sky. near (416 of 412 bytes):
+// retail puts the colour 0xc0c0ff and the zeros in ecx, ours in eax; ours
+// also sets ecx to -1 (for the strcpy) just after the memset, retail just
+// before the strcpy. Tried: chained assignments (both orders), a block
+// local for the colour and the zero.
 void InitSky(void)
 {
     memset(&g_Sky, 0, sizeof(g_Sky));
@@ -690,9 +693,27 @@ nofog:
     SetLightColor(g_Sky.fades[8].cur);
 }
 
+#pragma warning(disable: 4035)
+// a * b / c with a 64-bit product.
+inline int SkyMulDiv(int a, int b, int c)
+{
+    __asm {
+        mov eax, a
+        imul b
+        idiv c
+    }
+}
+#pragma warning(default: 4035)
+
 // 0x4f6080: the point where the line a-b crosses the water level (out is
-// not changed when it does not cross it). near: retail keeps the point b
-// in stack slots and the differences in the slots of the parameters.
+// not changed when it does not cross it). Retail calculates d * h / dz
+// with a 64-bit product (imul and idiv with memory operands): the inline
+// SkyMulDiv. Thus b and the differences are in stack slots.
+// near (143 of 146 bytes): retail loads b before a, puts dx in the slot of
+// a and dz in the slot of b (ours the reverse), and tests dz with the
+// flags of its sub (jns). Writing dz first gives retail's registers; dx
+// first gives the jns but other registers. Tried: the loads of b first,
+// other names for all the locals.
 void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out)
 {
     int ax, ay, az, bx, by, bz, dx, dy, dz;
@@ -704,9 +725,9 @@ void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out)
     bx = b->x;
     by = b->y;
     bz = b->z;
-    dx = bx - ax;
-    dy = by - ay;
     dz = bz - az;
+    dy = by - ay;
+    dx = bx - ax;
 
     if (dz < 0) {
         ax = bx;
@@ -719,7 +740,7 @@ void WaterCross(VECTOR *a, VECTOR *b, VECTOR *out)
     h = g_Sky.water - az;
     if (h >= 0 && h <= dz && dz) {
         out->z = g_Sky.water;
-        out->x = dx * h / dz + ax;
-        out->y = dy * h / dz + ay;
+        out->x = SkyMulDiv(dx, h, dz) + ax;
+        out->y = SkyMulDiv(dy, h, dz) + ay;
     }
 }

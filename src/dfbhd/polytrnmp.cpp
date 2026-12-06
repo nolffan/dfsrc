@@ -36,7 +36,8 @@ extern int g_BlockY0;                                        // 0xe730d8
 extern int g_BlockXMask;                                     // 0xe71014
 extern int g_BlockYMask;                                     // 0xe75a20
 extern int g_Blocks[256];                                    // 0xe75a24
-extern int g_MapX0;                                          // 0xe71028
+extern int g_e71028;                                         // 0xe71028, the x of the map centre
+// (not terrain.cpp's g_MapX0 0x95d600)
 extern int g_MapY0;                                          // 0xe7102c
 extern float g_e75238;                                     // 0xe75238
 extern int g_MapCX;                                          // 0xe6f31c
@@ -112,7 +113,9 @@ extern "C" int TerrainRayHit(VECTOR *a, VECTOR *b, VECTOR *hit)
 // 0x53fb90: the shade of the ground at (x, y) - (1, 1) (16.16): the high
 // bytes of the 64x64 shade map of the block, interpolated.
 // near: VC6 folds -(y + 0x100000) (retail: add, then neg) and the
-// registers of the first loads differ.
+// registers of the first loads differ. Tried: -y in each expression (as
+// GroundZ), a local ny, y = -(y + 0x100000), a dead DEBUGTRACE of y (and
+// of x) between the add and the neg.
 extern "C" int Unknown53fb90(int x, int y)
 {
     int bx, by;
@@ -523,7 +526,7 @@ extern "C" int TerrainTypeAt(int x, int y)
 }
 
 // 0x5407f0: the flags of the tile at (x, y) of the map of 16 blocks.
-// near: as GroundZ (registers, the order of the first loads).
+// The two reads of -y (not of ny) give retail's registers; ny is dead.
 int BlockTileFlags(int x, int y)
 {
     unsigned char *flags = g_TileFlags;
@@ -539,7 +542,7 @@ int BlockTileFlags(int x, int y)
         return 0;
     bx = (x >> 25) - g_BlockX0;
     ny = -y;
-    by = (ny >> 25) - g_BlockY0;
+    by = (-y >> 25) - g_BlockY0;
     if (bx & g_BlockXMask)
         bx = ~(bx >> 31);
     if (by & g_BlockYMask)
@@ -548,7 +551,7 @@ int BlockTileFlags(int x, int y)
     if (n < 0)
         return 0;
     px = (x >> 16) & 0x1ff;
-    py = (ny >> 16) & 0x1ff;
+    py = (-y >> 16) & 0x1ff;
     if (n & 1)
         py += 0x200;
     if (n & 2)
@@ -569,8 +572,9 @@ int TileFlagsAt(int x, int y)
         + (((x >> 16) & 0x3ff) >> shift)];
 }
 
-// 0x540900: the height of the ground at (x, y) (16.16).
-// near: registers and the order of the first loads.
+// 0x540900: the height of the ground at (x, y) (16.16). The two reads of
+// -y (not of ny) give retail's registers. ny is dead, but it must stay:
+// without it, VC6 inlines GroundZ into TerrainSight and TerrainRayMarch.
 int GroundZ(int x, int y)
 {
     int bx;
@@ -582,7 +586,7 @@ int GroundZ(int x, int y)
 
     bx = (x >> 25) - g_BlockX0;
     ny = -y;
-    by = (ny >> 25) - g_BlockY0;
+    by = (-y >> 25) - g_BlockY0;
     if (bx & g_BlockXMask)
         bx = ~(bx >> 31);
     if (by & g_BlockYMask)
@@ -591,7 +595,7 @@ int GroundZ(int x, int y)
     if (n < 0)
         return 0;
     px = (x >> 16) & 0x1ff;
-    py = (ny >> 16) & 0x1ff;
+    py = (-y >> 16) & 0x1ff;
     if (n & 1)
         py += 0x200;
     if (n & 2)
@@ -924,7 +928,7 @@ extern "C" void PolytrnDrawMap(int *center, float *rect, float scale, int angle,
             y += 0x2000000;
         }
     }
-    g_MapX0 = center[0];
+    g_e71028 = center[0];
     g_MapY0 = center[1];
     g_e71020 = center[2];
     g_MapCX = (int)cx;
@@ -1119,7 +1123,7 @@ int DepthAt(int x, int y, int z)
 // 0x540de0: a point of the world on the map, turned by (c, s).
 void MapPointRotated(D3DXVECTOR3 *out, VECTOR *p, float c, float s)
 {
-    float x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    float x = (p->x - g_e71028) / g_e75238 * (1.0f / 65536.0f);
     float y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
     float z = p->z / g_e75238 * (1.0f / 65536.0f);
 
@@ -1137,7 +1141,7 @@ void MapPoint(D3DXVECTOR3 *out, VECTOR *p)
     float s = g_MapSin;
     c = g_MapCos;
 
-    x = (p->x - g_MapX0) / g_e75238 * (1.0f / 65536.0f);
+    x = (p->x - g_e71028) / g_e75238 * (1.0f / 65536.0f);
     y = (p->y - g_MapY0) / g_e75238 * (-1.0f / 65536.0f);
     z = p->z / g_e75238 * (1.0f / 65536.0f);
     out->x = x * c + g_MapCX - y * s;

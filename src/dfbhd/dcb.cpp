@@ -57,8 +57,12 @@ static inline void CopyText(char *d, char *s, int n)
     n--;
     if (d) {
         if (s) {
-            while (*s) {
-                *d++ = *s++;
+            while (1) {
+                char c = *s;
+                if (!c)
+                    break;
+                *d++ = c;
+                s++;
                 if (--n <= 1)
                     break;
             }
@@ -621,6 +625,8 @@ void MsgStart(int from, char *msg)
 
 // 0x41b110: an order to an object (0xaa, 0xab, 0xad).
 // near: retail loads the flag byte with movsx; ours with xor and mov.
+// Tried: char, signed char and volatile char reads, a cast to unsigned
+// before the mask, >> then & 1, a char cast of the int field.
 void MsgOrder(int from, char *msg)
 {
     char *p = msg;
@@ -695,13 +701,18 @@ void MsgCharCheck(int from, char *msg)
 }
 
 // 0x41b2c0: a new object (a DCB) from the server.
+// near (469 of 469 bytes): retail stores the field 0x48 after the start
+// of the strlen and puts &obj+0xc8 in edx (ours: eax, and the store
+// before mov %ebx,%edi). Tried: the value in a local stored after the
+// strlen, a name pointer local, (char *)obj + 0xc8, a MSGTRACE.
 void MsgNewDcb(int from, char *msg)
 {
     char *p;
     int id;
     OBJECT *obj;
     int len;
-    short s;
+    int n;
+    int s;
 
     if (g_ClientLevel < 4)
         g_ClientLevel = 4;
@@ -718,7 +729,8 @@ void MsgNewDcb(int from, char *msg)
         NewObjInfo(obj);
         if (!obj->info)
             return;
-        obj->used = FindObjDef(MSGREAD(p, short));
+        n = MSGREAD(p, short);
+        obj->used = FindObjDef(n);
         InitObject(obj);
         OBJF(obj, int, 0x48) = MSGREAD(p, int);
         len = strlen(p);

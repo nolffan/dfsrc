@@ -1467,9 +1467,12 @@ public:
     int Type() { return 7; }                                     // 0x4f24f0
 };
 
-// 0x4f2440. near: the order of the pushes and of the last stores. A
-// retail bug: the constructor of CActor sorts the actor by
-// its time before the time is set.
+// 0x4f2440. near (166 of 163 bytes): the order of the pushes and of the
+// last stores; retail pushes esi in the prologue, calculates &this->ttid
+// before the test of ttid and again for GameText2. Tried: ttid replaced in
+// the parameter, a local for the destination, GameText2 of the result of
+// strcpy. A retail bug: the constructor of CActor sorts the actor by its
+// time before the time is set.
 CTextFade::CTextFade(int time, int length, char *section, char *ttid, int x, int y, int font,
                      int fadein, int fadeout, int w, int h, int flags)
 {

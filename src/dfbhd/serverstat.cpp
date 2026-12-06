@@ -814,7 +814,10 @@ void SetPriorities(SVRPLAYER *pl)
 // the other players in the game, the 10 of the largest keys first
 // (message 0x12 for each).
 // near: retail loads len into ecx and copies it to eax for the end of the
-// message; ours loads eax (registers).
+// message; ours loads eax (registers). Tried: the inline SendObjectData
+// for the loop body, a nested if, a copy of len (before and after the
+// test), the bound as end - p >= len, p + len <= end (this loads ecx first,
+// but compares the pointer unsigned) and an inline PutData.
 void ServerSendObjects(SVRPLAYER *pl)
 {
     char buf[0x400];
@@ -1127,6 +1130,11 @@ void CountTeams(void)
 }
 
 // 0x4af9b0: writes the punts to punt.log.
+// near (182 of 186 bytes): retail has a frame of 4 bytes (ours 8, with a
+// slot that is not used), reads the byte 2 of ip as a byte (ours as a
+// dword and 0xff), tests the reason through %al and bases the loop
+// pointer on the field ip (+0x18). Tried: casts of the four bytes, a
+// PUNT pointer loop, ip in the loop block, other names for ip.
 void WritePuntLog(void)
 {
     FILE *f;
